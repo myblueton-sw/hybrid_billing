@@ -66,7 +66,7 @@ import Closing from "../modules/operations/pages/core-index-close/Screen";
 import logo from "../../../../packages/design-system/assets/logo/hb-lockup-color.svg";
 import "../planning/planning.css";
 import { guardUnload } from "../shared/unload-intent";
-import { clearPlaces } from "../shared/list-place";
+import { clearPlaces, setPlaceFrame } from "../shared/list-place";
 const personas = ["all", "OP", "AM", "PR", "BL", "AP", "CP", "AU", "CU", "IA"];
 export default function App() {
   const serviceSession = useService();
@@ -105,6 +105,7 @@ export default function App() {
     : presentationAudience(hash);
   const persona = developer ? personaPreview : "all";
   const scenario = developer ? scenarioPreview : "normal";
+  setPlaceFrame({ audience, persona, scenario, mode });
   useEffect(() => { clearPlaces(); }, [audience, persona, scenario, mode]);
   const context = useMemo(
     () => ({

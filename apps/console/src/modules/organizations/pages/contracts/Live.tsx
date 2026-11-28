@@ -11,6 +11,8 @@ import { k } from "./live-copy";
 import { activeFilters, filtered, filtersOf, forget, legalEntities, paths, periodOf, setScope, settlements, states, validDay, type Filters } from "./live-model";
 import { Detail, Settlement } from "./LiveDetail";
 import { day, ltr, nameOf } from "./live-format";
+import { anchorOffset, armRestore, pageScroller, placeContext, savePlace, takePlace } from "../../../../shared/list-place";
+import { closeObject, consumeReturn, openObject } from "../../../../shared/object-history";
 import "../../../identity/pages/users/live.css";
 import "./live.css";
 
@@ -114,6 +116,28 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
     return () => { live = false; };
   }, [api]);
 
+  const listKey = ["on", "state", "settlement", "path", "buyer"].map((k) => `${k}=${params.get(k) ?? ""}`).join("&");
+  const where = placeContext(session, "O03", "", listKey);
+  const restoring = useRef<ReturnType<typeof armRestore> | null>(null);
+  const [placeNote, setPlaceNote] = useState("");
+  useEffect(() => {
+    if (selectedId || !consumeReturn("O03")) return;
+    restoring.current?.dispose();
+    restoring.current = armRestore(window);
+    return () => restoring.current?.dispose();
+  }, [selectedId]);
+  useEffect(() => {
+    const armed = restoring.current;
+    if (!armed || selectedId || !page) return;
+    restoring.current = null;
+    const place = takePlace(where);
+    if (!place) { armed.dispose(); return; }
+    const find = (id: string) => document.querySelector<HTMLElement>(`[data-place="${CSS.escape(id)}"]`);
+    const outcome = armed.run(place, pageScroller(), find, true);
+    if (outcome === "restored") find(place.anchor)?.querySelector<HTMLElement>("button.live-open, button.o03-item")?.focus({ preventScroll: true });
+    else if (outcome === "gone") { document.getElementById("o03-view-title")?.focus({ preventScroll: true }); setPlaceNote(""); setTimeout(() => setPlaceNote(k.placeGone(l)), 50); }
+  });
+
   const reloadAll = async () => {
     await Promise.all([load(), loadDetail()]);
   };
@@ -145,7 +169,14 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
   const split = wide && !!selectedId;
   const stepped = !wide && !!selectedId;
   const impactKnown = page ? Object.values(page.impact).every((v) => v === "not_computed") : true;
-  const select = (id: string) => onParams({ contract: id, from: null, until: null });
+  const select = (id: string) => {
+    if (!selectedId) {
+      const row = document.querySelector<HTMLElement>(`[data-place="${CSS.escape(id)}"]`);
+      if (row) savePlace(where, { anchor: id, offset: anchorOffset(pageScroller(), row), pages: 1 });
+    }
+    openObject("O03", { contract: id, from: null, until: null });
+  };
+  const close = () => closeObject("O03", { contract: null, from: null, until: null });
 
   const list = (
     <div className="live-list o03-list" aria-busy={busy || undefined}>
@@ -160,7 +191,7 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
         </p>
       )}
       {shown.length > 0 && (split ? <Rail l={l} rows={shown} parties={parties} selected={selectedId} onSelect={select} /> : <Table l={l} rows={shown} parties={parties} on={page?.on ?? ""} selected={selectedId} onSelect={select} />)}
-      {split && <button type="button" className="service-button-link o03-show-all" onClick={() => onParams({ contract: null })}>{k.showAll(l)}</button>}
+      {split && <button type="button" className="service-button-link o03-show-all" onClick={close}>{k.showAll(l)}</button>}
     </div>
   );
 
@@ -185,16 +216,17 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
           <button type="button" className="live-secondary" onClick={() => void load()}>{sc.tryAgain(l)}</button>
         </div>
       )}
+      <p className="visually-hidden" role="status">{placeNote}</p>
       <div className="live-toolbar"><h2 id="o03-view-title" tabIndex={-1}>{k.viewTitle(l, view)}</h2></div>
       <div className="live-users o03-open" data-wide={split ? "true" : "false"}>
         {!stepped && list}
         {selectedId && (
           <aside className="live-panel o03-panel" aria-busy={busy || undefined} aria-labelledby="o03-contract-title">
-            {stepped && <button type="button" className="service-button-link live-back" onClick={() => onParams({ contract: null })}>{k.back(l)}</button>}
+            {stepped && <button type="button" className="service-button-link live-back" onClick={close}>{k.back(l)}</button>}
             {detail === "missing" || (page && !selected && !detail && !detailError && !detailPending) ? (
               <div className="live-note-rule" role="status">
                 <p>{k.notFound(l)}</p>
-                <button type="button" className="service-button-link" onClick={() => onParams({ contract: null })}>{k.showAll(l)}</button>
+                <button type="button" className="service-button-link" onClick={close}>{k.showAll(l)}</button>
               </div>
             ) : detailError && !detail ? (
               <div className="live-error" role="alert">
@@ -305,7 +337,7 @@ function Table({ l, rows, parties, on, selected, onSelect }: {
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.id} className={r.id === selected ? "live-selected" : undefined} aria-current={r.id === selected || undefined}>
+            <tr key={r.id} data-place={r.id} className={r.id === selected ? "live-selected" : undefined} aria-current={r.id === selected || undefined}>
               <td>
                 <button type="button" className="live-open" onClick={() => onSelect(r.id)}><bdi>{r.name || r.id}</bdi></button>
                 <span className="live-sub live-mono">{ltr(r.id)}</span>

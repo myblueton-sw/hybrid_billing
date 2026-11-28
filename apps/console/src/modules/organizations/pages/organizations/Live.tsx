@@ -16,6 +16,8 @@ import { usePages, type Fetched, type Pager } from "./use-pages";
 import { fill, handoffHref } from "../changes/live-model";
 import { DraftPanel, DraftsSection, HeaderCheck, RowCheck, SelectionBar, useDraftEditor, useDraftList } from "./drafts";
 import { allShown, header, toggled } from "./drafts-model";
+import { anchorOffset, armRestore, pageScroller, placeContext, savePlace, takePlace } from "../../../../shared/list-place";
+import { closeObject, consumeReturn, openObject } from "../../../../shared/object-history";
 import "../../../identity/pages/users/live.css";
 import "./live.css";
 
@@ -259,6 +261,8 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
     if (view === "tree" && !base && status !== "error") void store.prime(store.epoch);
   }, [view, base, status, store.epoch]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setStepped(false); }, [view]);
+  const stepParam = params.get("o01-step") === "detail";
+  useEffect(() => { if (params.has("o01-step")) onParams({ "o01-step": null }); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!focusTo) return;
     document.querySelector<HTMLElement>(focusTo)?.focus();
@@ -387,23 +391,58 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
     apply(clearedAll(view, filters));
     setFocusTo(fallbackFocus);
   };
+  const placeList = [view, ...["entity", "rk", "ua", "q", "on"].map((k) => `${k}=${params.get(k) ?? ""}`)].join("&");
+  const where = placeContext(session, "O01", view, placeList);
+  const opener = (id: string) => (id ? document.querySelector<HTMLElement>(`#o01-list .live-open[data-id="${CSS.escape(id)}"]`) : null);
+  const enterStep = (id: string) => {
+    if (wide) return;
+    setStepped(true);
+    if (!id) return;
+    const row = opener(id);
+    if (row) savePlace(where, { anchor: id, offset: anchorOffset(pageScroller(), row), pages: 1 });
+    openObject("O01", { "o01-step": "detail" });
+  };
+  const hadStep = useRef(stepParam);
+  useEffect(() => {
+    if (hadStep.current && !stepParam && stepped) {
+      setStepped(false);
+      setFocusTo(editor.target ? "#o01-return-draft" : `.live-open[data-id="${selectedGroup || selected}"]`);
+    }
+    hadStep.current = stepParam;
+  }, [stepParam]); // eslint-disable-line react-hooks/exhaustive-deps
   const selectNode = (id: string) => editor.guarded(() => {
     editor.drop();
     setSelected(id);
     if (id !== selected) onParams({ sel: id });
     setSelectedGroup("");
-    if (!wide) { setStepped(true); setFocusTo("#o01-detail-title"); }
+    if (!wide) { enterStep(id); setFocusTo("#o01-detail-title"); }
   });
   const selectGroup = (id: string) => editor.guarded(() => {
     editor.drop();
     setSelectedGroup(id);
-    if (!wide) { setStepped(true); setFocusTo("#o01-detail-title"); }
+    if (!wide) { enterStep(id); setFocusTo("#o01-detail-title"); }
   });
   const back = () => {
     setStepped(false);
+    if (!editor.target && params.get("o01-step") === "detail") closeObject("O01", { "o01-step": null });
     setFocusTo(editor.target ? "#o01-return-draft" : `.live-open[data-id="${selectedGroup || selected}"]`);
   };
-  const stepIn = () => { if (!wide) setStepped(true); };
+  const stepIn = () => enterStep("");
+  const restoring = useRef<ReturnType<typeof armRestore> | null>(null);
+  useEffect(() => {
+    if (stepped || !consumeReturn("O01")) return;
+    restoring.current?.dispose();
+    restoring.current = armRestore(window);
+    return () => restoring.current?.dispose();
+  }, [stepped]);
+  useEffect(() => {
+    const armed = restoring.current;
+    if (!armed || stepped || !opener(selectedGroup || selected)) return;
+    restoring.current = null;
+    const place = takePlace(where);
+    if (!place) { armed.dispose(); return; }
+    if (armed.run(place, pageScroller(), opener, true) === "restored" && !editor.target) opener(place.anchor)?.focus({ preventScroll: true });
+  });
   const toHistory = (member: string) => {
     setHistoryMember(member);
     setPicking(false);

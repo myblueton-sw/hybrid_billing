@@ -13,6 +13,8 @@ const context = await browser.newContext({ viewport: { width: 1440, height: 700 
 const page = await context.newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
+const dialogs = [];
+page.on("dialog", (d) => { dialogs.push(d.message()); void d.dismiss(); });
 const password = "Qa-" + Math.random().toString(36).slice(2) + "-Zz9!";
 const lines = (await readFile(args.activation, "utf8")).trim().split("\n");
 const activation = new URL(lines.find((x) => x.startsWith("admin@example.invalid ")).split(" ")[1]);
@@ -45,7 +47,7 @@ async function o03(width, lang) {
   const length = await page.evaluate(() => history.length);
   await pick.locator("button.live-open").click();
   await settle();
-  check(`${at}: opening adds one history entry and carries the contract`, (await page.evaluate(() => history.length)) === length + 1 && (await hashOf()).includes(`contract=${encodeURIComponent(id)}`));
+  check(`${at}: opening adds one history entry and carries the contract`, (await page.evaluate((n) => history.length === n + 1 || (n >= 50 && history.state?.hb === "object"), length)) && (await page.evaluate(() => history.state?.hb === "object")) && (await hashOf()).includes(`contract=${encodeURIComponent(id)}`));
   const back = page.locator(".o03-panel .live-back, .o03-show-all").first();
   await back.click();
   await settle();
@@ -110,7 +112,74 @@ async function o03(width, lang) {
 }
 
 for (const [w, lang] of [[1440, "en"], [1440, "ko"], [390, "ar"], [390, "en"]]) await o03(w, lang);
+
+async function o01(lang) {
+  const at = `O01 ${lang} 390`;
+  await page.setViewportSize({ width: 390, height: 360 });
+  const url = `${base}/?service=api&lang=${lang}#/organizations?lang=${lang}&view=accounts`;
+  await page.goto(url);
+  const rows = page.locator("#o01-list .live-open[data-id]");
+  await rows.first().waitFor();
+  const count = await rows.count();
+  check(`${at}: the account list has at least three rows`, count >= 3, String(count));
+  const pick = rows.nth(Math.min(count - 1, 2));
+  const id = await pick.getAttribute("data-id");
+  await pick.scrollIntoViewIfNeeded();
+  await page.evaluate(() => scrollBy(0, -60));
+  check(`${at}: the list scrolls, so its position can be lost`, (await page.evaluate(() => scrollY)) > 0, String(await page.evaluate(() => scrollY)));
+  const before = await pick.evaluate((e) => Math.round(e.getBoundingClientRect().top));
+  await pick.click();
+  await settle();
+  check(`${at}: stepping into an account adds a marked history entry`, (await page.evaluate(() => history.state?.hb === "object" && history.state?.screen === "O01")) && (await hashOf()).includes("o01-step=detail"), await hashOf());
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await page.locator(".live-back").first().click();
+  await settle();
+  const focusedId = () => page.evaluate(() => document.activeElement?.getAttribute("data-id") ?? "");
+  const after = await page.locator(`#o01-list .live-open[data-id="${id}"]`).evaluate((e) => Math.round(e.getBoundingClientRect().top));
+  check(`${at}: the back control returns to the list`, !(await hashOf()).includes("o01-step=") && (await page.locator("#o01-list").count()) === 1);
+  check(`${at}: focus returns to the opened account`, (await focusedId()) === id, await focusedId());
+  check(`${at}: the account is back at its earlier position`, Math.abs(after - before) <= 2, `${before} -> ${after}`);
+  await page.locator(`#o01-list .live-open[data-id="${id}"]`).click();
+  await settle();
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  const beforeBack = await page.evaluate(() => scrollY);
+  await page.goBack();
+  await settle();
+  const afterBack = await page.locator(`#o01-list .live-open[data-id="${id}"]`).evaluate((e) => Math.round(e.getBoundingClientRect().top));
+  check(`${at}: browser Back puts the account back at its earlier position`, Math.abs(afterBack - before) <= 2, `${before} -> ${afterBack} (detail scroll ${beforeBack})`);
+  await settle();
+  check(`${at}: browser Back leaves the detail for the list`, !(await hashOf()).includes("o01-step=") && (await page.locator("#o01-list").count()) === 1, await hashOf());
+  check(`${at}: browser Back also returns focus to the account`, (await focusedId()) === id, await focusedId());
+  await page.locator(`#o01-list .live-open[data-id="${id}"]`).click();
+  await settle();
+  await page.evaluate((lg) => { location.hash = `#/contracts?lang=${lg}&view=list`; }, lang);
+  await settle();
+  await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
+  await page.evaluate((lg) => { location.hash = `#/organizations?lang=${lg}&view=accounts`; }, lang);
+  await rows.first().waitFor();
+  await settle();
+  check(`${at}: a fresh visit restores nothing`, (await focusedId()) === "", await focusedId());
+}
+
+for (const lang of ["en", "ko", "ar"]) await o01(lang);
+
+async function o01Stale(lang) {
+  const at = `O01 ${lang} 390 stale step`;
+  await page.setViewportSize({ width: 390, height: 360 });
+  await page.goto(`${base}/?service=api&lang=${lang}#/organizations?lang=${lang}&view=accounts&o01-step=detail`);
+  const rows = page.locator("#o01-list .live-open[data-id]");
+  await rows.first().waitFor();
+  await settle();
+  check(`${at}: a leftover step parameter is removed on arrival`, !(await hashOf()).includes("o01-step="), await hashOf());
+  await rows.nth(1).click();
+  await settle();
+  await page.goBack();
+  await settle();
+  check(`${at}: browser Back still returns to the list`, (await page.locator("#o01-list").count()) === 1 && !(await hashOf()).includes("o01-step="), await hashOf());
+}
+for (const lang of ["en", "ar"]) await o01Stale(lang);
 check("no page errors", errors.length === 0, JSON.stringify(errors.slice(0, 3)));
+check("no confirmation dialog appeared", dialogs.length === 0, JSON.stringify(dialogs.slice(0, 3)));
 console.log(`RESULT ${passed} passed ${failed} failed`);
 await browser.close();
 process.exit(failed ? 1 : 0);

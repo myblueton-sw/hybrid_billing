@@ -244,6 +244,19 @@ async function o02Resize(lang) {
 }
 for (const lang of ["en", "ar"]) await o02Resize(lang);
 
+async function o02Search(lang) {
+  const at = `O02 ${lang} closed search`;
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await page.goto(`${base}/?service=api&lang=${lang}#/organization-changes?lang=${lang}&view=result&hq=acct`);
+  await page.locator("#o02-closed-q").waitFor();
+  check(`${at}: the search from the address fills the field`, (await page.locator("#o02-closed-q").inputValue()) === "acct");
+  check(`${at}: the applied search is stated`, (await page.locator(".o02-closed-applied").count()) === 1);
+  await page.locator(".o02-closed-clear").click();
+  await settle();
+  check(`${at}: clearing the search removes it from the address`, !(await hashOf()).includes("hq="), await hashOf());
+}
+for (const lang of ["en", "ko"]) await o02Search(lang);
+
 async function m01(lang) {
   const at = `M01 ${lang} 390`;
   await page.setViewportSize({ width: 390, height: 360 });

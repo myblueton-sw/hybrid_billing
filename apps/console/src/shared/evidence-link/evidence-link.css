@@ -1,0 +1,36 @@
+.evidence-link {
+  display: grid;
+  gap: 6px;
+  inline-size: 100%;
+}
+.evidence-link p {
+  margin: 0;
+  font-size: 14px;
+}
+.evidence-link-title {
+  font-weight: 600;
+}
+.evidence-link-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  font-size: 14px;
+}
+.evidence-link-facts div {
+  display: flex;
+  gap: 6px;
+}
+.evidence-link-facts dt,
+.evidence-link-note {
+  color: var(--text-muted);
+}
+.evidence-link-facts dd {
+  margin: 0;
+}
+.evidence-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

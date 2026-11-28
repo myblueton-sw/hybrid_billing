@@ -113,6 +113,29 @@ async function o03(width, lang) {
 
 for (const [w, lang] of [[1440, "en"], [1440, "ko"], [390, "ar"], [390, "en"]]) await o03(w, lang);
 
+async function o03Language() {
+  const at = "O03 language change over an open contract";
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await page.goto(`${base}/?service=api&lang=en#/organizations?lang=en`);
+  await settle();
+  await page.evaluate(() => { location.hash = "#/contracts?lang=en&view=list"; });
+  await page.locator("[data-place] button.live-open").first().waitFor();
+  await page.locator("[data-place] button.live-open").nth(1).click();
+  await settle();
+  await page.locator("#language").click();
+  await page.locator("#language-options [role=option]", { hasText: "한국어" }).click();
+  await settle();
+  check(`${at}: the contract stays open in the new language`, (await hashOf()).includes("contract=") && (await hashOf()).includes("lang=ko"), await hashOf());
+  check(`${at}: the entry keeps its marker`, await page.evaluate(() => history.state?.hb === "object"));
+  await page.locator(".o03-panel .live-back, .o03-show-all").first().click();
+  await settle();
+  check(`${at}: closing returns to the list in the new language`, !(await hashOf()).includes("contract=") && (await hashOf()).includes("lang=ko"), await hashOf());
+  await page.goBack();
+  await settle();
+  check(`${at}: browser Back from the list does not reopen the contract`, !(await hashOf()).includes("contract="), await hashOf());
+}
+await o03Language();
+
 async function o01(lang) {
   const at = `O01 ${lang} 390`;
   await page.setViewportSize({ width: 390, height: 360 });

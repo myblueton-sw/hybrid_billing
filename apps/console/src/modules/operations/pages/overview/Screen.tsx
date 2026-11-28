@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from "react";
+import { PermittedOptions } from "../../../../shared/PermittedOptions";
 import SlowReadHint from "../../../../shared/SlowReadHint";
 import type { ScreenProps } from "../../../../shared/types";
 import { text as t } from "../../../../shared/copy";
@@ -266,9 +267,7 @@ export default function Overview({
                 "كل الفترات المجمعة",
               )}
             </option>
-            {(data?.options.periods ?? []).map((p) => (
-              <option key={p}>{p}</option>
-            ))}
+            <PermittedOptions l={l} current={query.get("period") ?? ""} listed={data?.options.periods} skip={["all"]} />
           </select>
         </label>
         <label>
@@ -282,9 +281,7 @@ export default function Overview({
             <option value="">
               {t(l, "All providers", "전체 공급사", "كل المزودين")}
             </option>
-            {(data?.options.providers ?? []).map((p) => (
-              <option key={p}>{p}</option>
-            ))}
+            <PermittedOptions l={l} current={query.get("provider") ?? ""} listed={data?.options.providers} />
           </select>
         </label>
         <fieldset className="focus-basis">

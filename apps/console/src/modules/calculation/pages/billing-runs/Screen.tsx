@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { PermittedOptions } from "../../../../shared/PermittedOptions";
 import SlowReadHint from "../../../../shared/SlowReadHint";
 import type { Locale } from "../../../../shared/types";
 import { load, query, ServiceError, type OverviewData } from "./api";
@@ -238,16 +239,7 @@ export default function Screen({
                 "كل المزوّدين المصرّح بهم",
               )}
             </option>
-            {[
-              ...new Set([
-                q.get("provider") ?? "",
-                ...(data?.options.providers ?? []),
-              ]),
-            ]
-              .filter(Boolean)
-              .map((p) => (
-                <option key={p}>{p}</option>
-              ))}
+            {<PermittedOptions l={l} current={q.get("provider") ?? ""} listed={data?.options.providers} skip={[]} />}
           </select>
         </label>
         <label htmlFor="b08-period">
@@ -265,16 +257,7 @@ export default function Screen({
                 "كل أشهر بدء الرسوم",
               )}
             </option>
-            {[
-              ...new Set([
-                q.get("period") ?? "",
-                ...(data?.options.periods ?? []),
-              ]),
-            ]
-              .filter((p) => p && p !== "all")
-              .map((p) => (
-                <option key={p}>{p}</option>
-              ))}
+            {<PermittedOptions l={l} current={q.get("period") ?? ""} listed={data?.options.periods} skip={["all"]} />}
           </select>
         </label>
         <label htmlFor="b08-search">

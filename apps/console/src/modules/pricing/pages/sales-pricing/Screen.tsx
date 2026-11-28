@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { PermittedOptions } from "../../../../shared/PermittedOptions";
 import SlowReadHint from "../../../../shared/SlowReadHint";
 import type { Locale } from "../../../../shared/types";
 import { setNavigationGuard } from "../../../../shared/navigation";
@@ -413,16 +414,7 @@ export default function Screen({
                 "كل المزوّدين المصرّح بهم",
               )}
             </option>
-            {Array.from(
-              new Set([
-                query.get("provider") ?? "",
-                ...(current?.data?.options.providers ?? []),
-              ]),
-            )
-              .filter(Boolean)
-              .map((p) => (
-                <option key={p}>{p}</option>
-              ))}
+            {<PermittedOptions l={l} current={query.get("provider") ?? ""} listed={current?.data?.options.providers} skip={[]} />}
           </select>
         </label>
         <label htmlFor="pricing-period">
@@ -435,16 +427,7 @@ export default function Screen({
             <option value="all">
               {t(l, "All months", "전체 월", "كل الأشهر")}
             </option>
-            {Array.from(
-              new Set([
-                query.get("period") ?? "",
-                ...(current?.data?.options.periods ?? []),
-              ]),
-            )
-              .filter((p) => p && p !== "all")
-              .map((p) => (
-                <option key={p}>{p}</option>
-              ))}
+            {<PermittedOptions l={l} current={query.get("period") ?? ""} listed={current?.data?.options.periods} skip={["all"]} />}
           </select>
         </label>
         <label htmlFor="pricing-basis">

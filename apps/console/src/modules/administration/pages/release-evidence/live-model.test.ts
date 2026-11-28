@@ -1083,3 +1083,18 @@ test("a chosen replacement stays an option only when the form knows it", () => {
   assert.equal(replacementProblem("trace-requirement-9", true, replacementChoices(listed, "trace-requirement-9", "", {})), "required");
   assert.equal(replacementProblem("trace-requirement-9", true, replacementChoices(listed, "trace-requirement-9", "", { "trace-requirement-9": "a/nine" })), "");
 });
+
+test("closing a requirement keeps the compared build pair in the address", () => {
+  const p = page(() => undefined);
+  const first = p.requirements.requirements.rows?.[0];
+  assert.ok(first, "the fixture has a requirement");
+  const id = first!.target.replace(/^trace-requirement-/, "");
+  for (const mode of ["split", "step"] as const) {
+    const out = html(RequirementsView, p, { mode, selection: { path: "", requirement: id, from: "0.0.1", to: "0.0.2", build: "", profile: "", proposal: "" } });
+    const links = [...out.matchAll(/href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&")).filter((h) => h.includes("view=requirements") && !h.includes("requirement="));
+    assert.ok(links.length > 0, mode);
+    for (const h of links) assert.ok(h.includes("from=0.0.1") && h.includes("to=0.0.2"), `${mode} ${h}`);
+  }
+  const none = html(RequirementsView, p, { mode: "step", selection: { path: "", requirement: id, from: "", to: "", build: "", profile: "", proposal: "" } });
+  assert.equal(/href="[^"]*from=/.test(none), false);
+});

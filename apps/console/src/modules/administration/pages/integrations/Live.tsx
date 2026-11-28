@@ -1,5 +1,6 @@
 import { DiagnosticDetails } from "../../../../service/CommandDiagnostics";
 import type { CommandDiagnostic } from "../../../../service/command-diagnostics";
+import { diagnosticCopy } from "../../../../service/diagnostic-copy";
 import { currentScope, withMoreDeliveries } from "./live-model";
 import "../../../../service/command-diagnostics.css";
 import { CommandDiagnostics, ErrorDiagnostics, useCommandDiagnostics } from "../../../../service/CommandDiagnostics";
@@ -215,6 +216,7 @@ export default function LiveIntegrations({ locale: l, view: rawView, params, ses
           <button type="button" className="live-secondary" onClick={() => refresh(true)}>{sc.tryAgain(l)}</button>
         </div>
       )}
+      {status === "error" && page && <p id="p02-stale" className="live-note-rule" role="status">{diagnosticCopy.stale(l)}</p>}
       <div className="live-toolbar"><h2 id="p02-view-title" tabIndex={-1}>{k.viewTitle(l, view)}</h2></div>
       {status === "loading" && !page && <p className="live-meta" role="status">{k.loading(l)}</p>}
       {page && page.state === "not_configured" && (

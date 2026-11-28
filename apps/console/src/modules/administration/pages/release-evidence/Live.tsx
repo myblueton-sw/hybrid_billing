@@ -1,5 +1,6 @@
 import { DiagnosticDetails } from "../../../../service/CommandDiagnostics";
 import type { CommandDiagnostic } from "../../../../service/command-diagnostics";
+import { diagnosticCopy } from "../../../../service/diagnostic-copy";
 import { currentScope } from "./live-model";
 import "../../../../service/command-diagnostics.css";
 import { CommandDiagnostics, ErrorDiagnostics, useCommandDiagnostics } from "../../../../service/CommandDiagnostics";
@@ -467,6 +468,7 @@ export default function LiveReleaseEvidence({ locale: l, view: rawView, params, 
           <button type="button" className="live-secondary" onClick={() => refresh(true)}>{sc.tryAgain(l)}</button>
         </div>
       )}
+      {status === "error" && page && <p id="p05-stale" className="live-note-rule" role="status">{diagnosticCopy.stale(l)}</p>}
       {gone.length > 0 && !step && (
         <div className="p05-vanished" role="status">
           {gone.map((g) => (

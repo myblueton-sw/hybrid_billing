@@ -104,11 +104,19 @@ const impactWord = (l: Locale, v: string) => {
   return i === "computed" ? c.computedImpact(l) : i === "not_computed" ? c.notComputed(l) : c.unknownImpact(l);
 };
 
-type FurtherMembers = { key: string; rows: PlanMember[]; next: Record<string, string>; status: Record<string, "loading" | "failed"> };
+export type FurtherMembers = { key: string; rows: PlanMember[]; next: Record<string, string>; status: Record<string, "loading" | "failed" | "changed"> };
+
+export function appendFurther(now: FurtherMembers, got: { rows: PlanMember[]; next: string; state?: string }, kind: string, shownState: string): FurtherMembers {
+  const status = { ...now.status };
+  const serving = (s: string) => s === "sealed" || s === "activated";
+  if (got.state && got.state !== shownState && !(serving(got.state) && serving(shownState))) return { ...now, status: { ...status, [kind]: "changed" } };
+  delete status[kind];
+  return { ...now, rows: [...now.rows, ...got.rows.map((m) => ({ ...m, kind: m.kind ?? kind }))], next: { ...now.next, [kind]: got.next }, status };
+}
 
 export function Detail({ l, p, page, parties, members, full, titleRef, readMembers, onRefused }: {
   l: Locale; p: PlanRow; page: PlansPage; parties: OrgParty[]; members: OrgMember[]; full: boolean; titleRef?: React.Ref<HTMLHeadingElement>;
-  readMembers?: (plan: string, kind: string, after: string) => Promise<{ rows: PlanMember[]; next: string }>;
+  readMembers?: (plan: string, kind: string, after: string) => Promise<{ rows: PlanMember[]; next: string; state?: string }>;
   onRefused?: (e: unknown) => boolean;
 }) {
   const named = (id: string) => nameOf(id, parties, members);
@@ -132,9 +140,7 @@ export function Detail({ l, p, page, parties, members, full, titleRef, readMembe
         if (mine !== furtherToken.current) return;
         setExtra((was) => {
           const now = was.key === furtherKey ? was : blankFurther();
-          const status = { ...now.status };
-          delete status[kind];
-          return { key: furtherKey, rows: [...now.rows, ...got.rows.map((m) => ({ ...m, kind: m.kind ?? kind }))], next: { ...now.next, [kind]: got.next }, status };
+          return appendFurther({ ...now, key: furtherKey }, got, kind, p.state);
         });
       })
       .catch((e: unknown) => {
@@ -244,9 +250,9 @@ export function Detail({ l, p, page, parties, members, full, titleRef, readMembe
                       return (
                         <div key={k.kind} className="o02-members-more">
                           {status === "failed" && <p role="alert">{c.membersFailed(l)}</p>}
-                          <button type="button" className="live-secondary o02-members-more-button" aria-disabled={status === "loading" || undefined} onClick={() => { if (status !== "loading") moreMembers(k.kind); }}>
+                          {status === "changed" ? <p className="live-note-rule o02-members-changed" role="status">{c.membersChanged(l)}</p> : <button type="button" className="live-secondary o02-members-more-button" aria-disabled={status === "loading" || undefined} onClick={() => { if (status !== "loading") moreMembers(k.kind); }}>
                             {status === "failed" ? c.membersTryAgain(l, o.kind(l, k.kind)) : status === "loading" ? c.membersLoading(l) : c.membersMore(l, o.kind(l, k.kind))}
-                          </button>
+                          </button>}
                         </div>
                       );
                     })}

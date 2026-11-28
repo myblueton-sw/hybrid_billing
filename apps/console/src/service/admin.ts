@@ -320,9 +320,9 @@ export function planMemberOf(m: PlanMember | Record<string, unknown>): PlanMembe
   };
 }
 
-export function planMembersPageOf(body: Record<string, unknown>): { rows: PlanMember[]; next: string } | null {
+export function planMembersPageOf(body: Record<string, unknown>): { rows: PlanMember[]; next: string; state: string } | null {
   if (!Array.isArray(body.members) || typeof body.next !== "string") return null;
-  return { rows: body.members.filter((m): m is Record<string, unknown> => !!m && typeof m === "object" && !Array.isArray(m)).map(planMemberOf), next: body.next };
+  return { rows: body.members.filter((m): m is Record<string, unknown> => !!m && typeof m === "object" && !Array.isArray(m)).map(planMemberOf), next: body.next, state: typeof body.state === "string" ? body.state : "" };
 }
 export type ImpactState = "computed" | "not_computed" | "unknown";
 export type PlanImpact = { money: ImpactState; publication: ImpactState; erp: ImpactState };
@@ -1103,7 +1103,7 @@ export function adminClient(csrf: string, f: Fetch = fetch.bind(globalThis), ste
         closed: closedFactsOf(body.closed),
       };
     },
-    async planMembers(plan: string, kind: string, after: string): Promise<{ rows: PlanMember[]; next: string }> {
+    async planMembers(plan: string, kind: string, after: string): Promise<{ rows: PlanMember[]; next: string; state: string }> {
       const got = planMembersPageOf(await send("/organizations/plans/members?" + new URLSearchParams({ plan, kind, limit: "50", after }).toString(), { method: "GET" }, attempt().request));
       if (!got) throw new AdminError("invalid");
       return got;

@@ -12,6 +12,7 @@ type planMembersPage struct {
 	Revision   string       `json:"revision"`
 	ServerTime string       `json:"server_time"`
 	Plan       string       `json:"plan"`
+	State      string       `json:"state"`
 	Kind       string       `json:"kind"`
 	Order      string       `json:"order"`
 	Members    []changedRow `json:"members"`
@@ -72,7 +73,7 @@ func (s *Server) listPlanMembers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	info := s.planState(m)
-	page := planMembersPage{Revision: s.Revision(), ServerTime: stamp(s.clock()), Plan: m.id, Kind: kind, Order: retentionOrder, Members: []changedRow{}, Total: info.Kinds[relationships.Kind(kind)].Changed}
+	page := planMembersPage{Revision: s.Revision(), ServerTime: stamp(s.clock()), Plan: m.id, State: string(info.State), Kind: kind, Order: retentionOrder, Members: []changedRow{}, Total: info.Kinds[relationships.Kind(kind)].Changed}
 	if info.State == relationships.PlanSealed || info.State == relationships.PlanActivated {
 		rows, err := s.changedRows(m, kind, values.Get("after"), limit+1)
 		if err != nil {

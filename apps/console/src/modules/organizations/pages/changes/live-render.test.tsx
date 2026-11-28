@@ -11,7 +11,7 @@ import { refusal } from "./live-model";
 const assetStub = /\.(css|svg)(\?.*)?$/;
 if (typeof nodeModule.registerHooks === "function") nodeModule.registerHooks({ load: (url, context, next) => (assetStub.test(url) ? { format: "module", source: "export default ''", shortCircuit: true } : next(url, context)) });
 else nodeModule.register("data:text/javascript," + encodeURIComponent(`export async function load(url, context, next) { return ${assetStub}.test(url) ? { format: "module", source: "export default ''", shortCircuit: true } : next(url, context); }`));
-const { Approval, BaseFact, DatedRange, Detail, GroupHandoff, HandoffNote, ImpactActions, ReadAt, Steps, decisionLabel } = await import("./Live");
+const { Approval, BaseFact, DatedRange, Detail, GroupHandoff, HandoffNote, ImpactActions, ReadAt, Steps, appendFurther, decisionLabel } = await import("./Live");
 
 const locales: Locale[] = ["en", "ko", "ar"];
 const computed = { money: "computed", publication: "computed", erp: "computed" };
@@ -307,4 +307,20 @@ test("the scope bar states when the data was read, or that the time is not avail
     assert.ok(missing.includes(c.notStated(l)));
     assert.equal(/2026|UTC</.test(missing.replace(c.readAt(l), "")), false);
   }
+});
+
+test("a further member page is appended only while the plan is in the state that was shown", async () => {
+  const { planMembersPageOf } = await import("../../../../service/admin");
+  assert.equal(planMembersPageOf({ members: [], next: "", state: "sealed" })?.state, "sealed");
+  assert.equal(planMembersPageOf({ members: [], next: "", state: 3 })?.state, "");
+  const now = { key: "k", rows: [], next: {}, status: { payer: "loading" as const } };
+  const row = { member: "acct-9", name: "", differs: [], before: [], after: [] } as unknown as Parameters<typeof appendFurther>[1]["rows"][number];
+  const same = appendFurther(now, { rows: [row], next: "acct-9", state: "sealed" }, "payer", "sealed");
+  assert.deepEqual([same.rows.length, same.next, same.status], [1, { payer: "acct-9" }, {}]);
+  const changed = appendFurther(now, { rows: [row], next: "acct-9", state: "discarded" }, "payer", "sealed");
+  assert.deepEqual([changed.rows.length, changed.next, changed.status], [0, {}, { payer: "changed" }]);
+  assert.equal(appendFurther(now, { rows: [row], next: "", state: "activated" }, "payer", "sealed").rows.length, 1);
+  const unstated = appendFurther(now, { rows: [row], next: "" }, "payer", "sealed");
+  assert.equal(unstated.rows.length, 1);
+  for (const l of locales) assert.ok(c.membersChanged(l).length > 20);
 });

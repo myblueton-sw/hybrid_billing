@@ -25,7 +25,7 @@ func TestPlanMembersAreReadByMemberAndKind(t *testing.T) {
 	path := "/api/v1/organizations/plans/members?plan=" + plan + "&kind=" + kind
 	whole := f.readAs(root, path)
 	if whole.status != 200 || !reflect.DeepEqual(whole.body["members"], row["members"]) || whole.body["next"] != "" || fmt.Sprint(whole.body["total"]) != "3" || whole.body["order"] != "identifier" ||
-		whole.body["plan"] != plan || whole.body["kind"] != kind {
+		whole.body["plan"] != plan || whole.body["kind"] != kind || whole.body["state"] != row["state"] || whole.body["state"] == "" {
 		t.Fatalf("the whole list: %s", whole.raw[:min(len(whole.raw), 300)])
 	}
 	seen, after := []any{}, ""
@@ -46,6 +46,12 @@ func TestPlanMembersAreReadByMemberAndKind(t *testing.T) {
 	}
 	if !reflect.DeepEqual(seen, main) {
 		t.Fatalf("one at a time gives %d rows, not the main read's three in order", len(seen))
+	}
+	if got := f.run(root, "relationship.discard", plan, nil); got.status != 200 {
+		t.Fatalf("discard %+v", got)
+	}
+	if gone := f.readAs(root, path); gone.status != 200 || gone.body["state"] != "discarded" || len(gone.body["members"].([]any)) != 0 {
+		t.Fatalf("a discarded plan's page names its state and lists no members: %s", gone.raw[:min(len(gone.raw), 300)])
 	}
 	if past := f.readAs(root, path+"&after=zzzz"); past.status != 200 || len(past.body["members"].([]any)) != 0 || past.body["next"] != "" {
 		t.Errorf("past the end: %s", past.raw[:min(len(past.raw), 200)])

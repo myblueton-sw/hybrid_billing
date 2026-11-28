@@ -363,7 +363,7 @@ export type PlansPage = {
 };
 export type ClosedFacts = KeptFacts;
 export type ClosedPlansQuery = { after?: string; limit?: number; q?: string };
-export type ClosedPlansPage = { plans: PlanRow[]; next: string; matching: number; closed: ClosedFacts; q: string };
+export type ClosedPlansPage = { plans: PlanRow[]; next: string; matching: number; closed: ClosedFacts; q: string; server_time: string };
 
 export function planOf(v: unknown): PlanRow {
   const r = (v ?? {}) as Record<string, unknown>;
@@ -1116,7 +1116,7 @@ export function adminClient(csrf: string, f: Fetch = fetch.bind(globalThis), ste
       const qs = q.toString();
       const body = await send("/organizations/plans/closed" + (qs ? "?" + qs : ""), { method: "GET" }, attempt().request);
       if (!Array.isArray(body.plans) || typeof body.next !== "string") throw new AdminError("invalid");
-      return { plans: body.plans.map(planOf), next: body.next, matching: Number(body.matching ?? 0), closed: closedFactsOf(body.closed), q: String(body.q ?? "") };
+      return { server_time: typeof body.server_time === "string" ? body.server_time : "", plans: body.plans.map(planOf), next: body.next, matching: Number(body.matching ?? 0), closed: closedFactsOf(body.closed), q: String(body.q ?? "") };
     },
     async viewGroupDrafts(after = "", limit = 0): Promise<DraftsPage> {
       const q = new URLSearchParams();

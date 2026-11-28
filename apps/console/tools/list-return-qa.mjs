@@ -178,6 +178,71 @@ async function o01Stale(lang) {
   check(`${at}: browser Back still returns to the list`, (await page.locator("#o01-list").count()) === 1 && !(await hashOf()).includes("o01-step="), await hashOf());
 }
 for (const lang of ["en", "ar"]) await o01Stale(lang);
+
+const plan = (n) => ({ id: `qa-return-${n}`, state: "sealed", created: "2026-11-24T00:00:00Z", proposer: "sample-admin-2", proposer_login: "admin2@example.invalid", reason: "synthetic return check", change: { kind: "hierarchy", member: `sample-acct-0${n}`, action: "move", target: "", from: "2026-12-01" }, member_name: `Account 0${n} (sample)`, base: 1, kinds: [], violations: [], members: [], impact: {} });
+await page.route((u) => u.pathname === "/api/v1/organizations/plans", async (route) => {
+  const response = await route.fetch();
+  const body = await response.json();
+  body.plans = [...(Array.isArray(body.plans) ? body.plans : []), ...[1, 2, 3, 4, 5, 6].map(plan)];
+  await route.fulfill({ response, json: body });
+});
+
+async function o02(lang) {
+  const at = `O02 ${lang} 390`;
+  await page.setViewportSize({ width: 390, height: 360 });
+  await page.goto(`${base}/?service=api&lang=${lang}#/organization-changes?lang=${lang}&view=impact`);
+  const rows = page.locator(".live-list [data-plan]");
+  await rows.first().waitFor();
+  const count = await rows.count();
+  check(`${at}: the plan list has at least three rows`, count >= 3, String(count));
+  const pick = rows.nth(Math.min(count - 1, 3));
+  const id = await pick.getAttribute("data-plan");
+  await pick.scrollIntoViewIfNeeded();
+  await page.evaluate(() => scrollBy(0, -60));
+  check(`${at}: the list scrolls, so its position can be lost`, (await page.evaluate(() => scrollY)) > 0);
+  const before = await pick.evaluate((e) => Math.round(e.getBoundingClientRect().top));
+  await pick.click();
+  await settle();
+  check(`${at}: opening a plan adds a marked history entry`, (await page.evaluate(() => history.state?.hb === "object" && history.state?.screen === "O02")) && (await hashOf()).includes(`plan=${encodeURIComponent(id)}`), await hashOf());
+  const focusedPlan = () => page.evaluate(() => document.activeElement?.getAttribute("data-plan") ?? "");
+  const at2 = async (label) => {
+    await settle();
+    const after = await page.locator(`.live-list [data-plan="${id}"]`).evaluate((e) => Math.round(e.getBoundingClientRect().top));
+    check(`${at}: ${label} returns to the list without the plan`, !(await hashOf()).includes("plan="), await hashOf());
+    check(`${at}: ${label} returns focus to the plan`, (await focusedPlan()) === id, await focusedPlan());
+    check(`${at}: ${label} puts the plan back at its earlier position`, Math.abs(after - before) <= 2, `${before} -> ${after}`);
+  };
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await page.locator(".live-back").first().click();
+  await at2("the back control");
+  await page.locator(`.live-list [data-plan="${id}"]`).click();
+  await settle();
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await page.goBack();
+  await at2("browser Back");
+}
+for (const lang of ["en", "ko", "ar"]) await o02(lang);
+
+async function o02Resize(lang) {
+  const at = `O02 ${lang} wide to narrow`;
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await page.goto(`${base}/?service=api&lang=${lang}#/organization-changes?lang=${lang}&view=impact`);
+  const rows = page.locator(".live-list [data-plan]");
+  await rows.first().waitFor();
+  await rows.nth(0).click();
+  await settle();
+  await page.setViewportSize({ width: 390, height: 360 });
+  await settle();
+  check(`${at}: the list shows after narrowing, with the earlier plan still in the address`, (await page.locator(".live-list").count()) >= 1 && (await hashOf()).includes("plan="), await hashOf());
+  const other = await rows.nth(2).getAttribute("data-plan");
+  await rows.nth(2).click();
+  await settle();
+  check(`${at}: the other plan opens`, (await hashOf()).includes(`plan=${encodeURIComponent(other)}`), await hashOf());
+  await page.goBack();
+  await settle();
+  check(`${at}: browser Back returns to the list, not the earlier plan`, (await page.locator(".live-list [data-plan]").count()) >= 3 && !(await hashOf()).includes("plan="), await hashOf());
+}
+for (const lang of ["en", "ar"]) await o02Resize(lang);
 check("no page errors", errors.length === 0, JSON.stringify(errors.slice(0, 3)));
 check("no confirmation dialog appeared", dialogs.length === 0, JSON.stringify(dialogs.slice(0, 3)));
 console.log(`RESULT ${passed} passed ${failed} failed`);

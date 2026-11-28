@@ -21,6 +21,8 @@ import {
 import { Named, Picker, resultPage, unitChoices, usePresent } from "./choices";
 import { usePages } from "../organizations/use-pages";
 import { MoreBar, SearchForm } from "../organizations/filters";
+import { anchorOffset, armRestore, pageScroller, placeContext, savePlace, takePlace } from "../../../../shared/list-place";
+import { closeObject, consumeReturn, hashWith, openObject } from "../../../../shared/object-history";
 import "../../../identity/pages/users/live.css";
 import "./live.css";
 
@@ -812,6 +814,9 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
     }
   };
 
+  const placeList = [view, ...["q", "kind", "state"].map((k) => `${k}=${params.get(k) ?? ""}`)].join("&");
+  const where = placeContext(session, "O02", view, placeList);
+  const planOpener = (id: string) => (id ? document.querySelector<HTMLElement>(`.live-list [data-plan="${CSS.escape(id)}"]`) : null);
   const select = (id: string) => {
     attempts.current.activate = undefined;
     attempts.current.discard = undefined;
@@ -820,11 +825,47 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
     setActError("");
     setNotice(null);
     setFailure(null);
-    onParams({ plan: id });
-    if (!split) setStepped(true);
+    if (split) onParams({ plan: id });
+    else {
+      if (!stepped) {
+        if (selectedId) window.history.replaceState(window.history.state, "", hashWith({ plan: null }));
+        const row = planOpener(id);
+        if (row) savePlace(where, { anchor: id, offset: anchorOffset(pageScroller(), row), pages: 1 });
+      }
+      setStepped(true);
+      openObject("O02", { plan: id });
+    }
     setFocusTo("#o02-plan-title");
   };
-  const back = () => { setStepped(false); setFocusTo(`[data-plan="${typeof CSS !== "undefined" && CSS.escape ? CSS.escape(selectedId) : selectedId}"]`); };
+  const back = () => {
+    const id = selectedId;
+    setStepped(false);
+    closeObject("O02", { plan: null });
+    setFocusTo(`[data-plan="${typeof CSS !== "undefined" && CSS.escape ? CSS.escape(id) : id}"]`);
+  };
+  const hadPlan = useRef(!!selectedId);
+  useEffect(() => {
+    if (hadPlan.current && !selectedId && stepped) {
+      setStepped(false);
+      setFocusTo("#o02-view-title");
+    }
+    hadPlan.current = !!selectedId;
+  }, [selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const restoring = useRef<ReturnType<typeof armRestore> | null>(null);
+  useEffect(() => {
+    if (stepped || !consumeReturn("O02")) return;
+    restoring.current?.dispose();
+    restoring.current = armRestore(window);
+    return () => restoring.current?.dispose();
+  }, [stepped]);
+  useEffect(() => {
+    const armed = restoring.current;
+    if (!armed || stepped || !page) return;
+    restoring.current = null;
+    const place = takePlace(where);
+    if (!place) { armed.dispose(); return; }
+    if (armed.run(place, pageScroller(), planOpener, true) === "restored") planOpener(place.anchor)?.focus({ preventScroll: true });
+  });
 
   const adoptBase = () => {
     if (!page || !handoff) return;

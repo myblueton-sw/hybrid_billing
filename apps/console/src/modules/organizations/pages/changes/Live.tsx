@@ -479,7 +479,8 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
   const [notice, setNotice] = useState<Notice>(null);
   const [failure, setFailure] = useState<Failure>(null);
   const [denied, setDenied] = useState(false);
-  const [historyQ, setHistoryQ] = useState("");
+  const historyQ = (params.get("hq") ?? "").slice(0, 200);
+  const setHistoryQ = (q: string) => onParams({ hq: q.trim() || null });
   const [historyMore, setHistoryMore] = useState(false);
   const [matching, setMatching] = useState<Record<string, number>>({});
   const [historyReset, setHistoryReset] = useState(false);
@@ -814,7 +815,7 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
     }
   };
 
-  const placeList = [view, ...["q", "kind", "state"].map((k) => `${k}=${params.get(k) ?? ""}`)].join("&");
+  const placeList = [view, ...["q", "kind", "state", "hq"].map((k) => `${k}=${params.get(k) ?? ""}`)].join("&");
   const where = placeContext(session, "O02", view, placeList);
   const planOpener = (id: string) => (id ? document.querySelector<HTMLElement>(`.live-list [data-plan="${CSS.escape(id)}"]`) : null);
   const select = (id: string) => {

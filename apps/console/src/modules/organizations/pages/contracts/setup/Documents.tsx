@@ -64,6 +64,7 @@ export function Documents({ l, session, contract, on, parties, part, onPart, onS
    <div className="o03-docs-heading"><h3 id="o03-docs-scope" ref={scopeHeading} tabIndex={-1}>{text(l, "scope")}</h3><button type="button" className="live-secondary" disabled={state.context.loading || state.options.loading} onClick={reloadSource}>{text(l, "reload")}</button></div>
    <p>{text(l, "selectedDate")}: {on ? day(l, on) : text(l, "unknown")}</p>
    <ReadFeedback l={l} state={state.context} />
+   {context && <p className="live-meta">{text(l, "readAt")}: {stamp(l, context.at)}</p>}
    {context && <div className="o03-docs-scope">
     <div><h4>{text(l, "contractBasis")}</h4><dl className="live-facts">
      <Fact label={text(l, "contractRevision")}>{ltr(context.contractRevision)}</Fact>
@@ -75,7 +76,7 @@ export function Documents({ l, session, contract, on, parties, part, onPart, onS
   <section aria-labelledby="o03-docs-history" aria-busy={state.history.loading || undefined}>
    <div className="o03-docs-heading"><h3 id="o03-docs-history" ref={historyHeading} tabIndex={-1}>{text(l, "history")}</h3><button type="button" className="live-secondary" disabled={state.history.loading} onClick={() => reloadHistory()}>{text(l, "reload")}</button></div>
    <ReadFeedback l={l} state={state.history} />
-   {page && <><p className="live-meta">{text(l, "total")}: {page.count} · {text(l, "showing")}: {page.rows.length}</p>
+   {page && <><p className="live-meta">{text(l, "readAt")}: {stamp(l, page.at)} · {text(l, "total")}: {page.count} · {text(l, "showing")}: {page.rows.length}</p>
     {page.rows.length === 0 ? <p className="live-empty">{text(l, "empty")}</p> : <div className="live-table"><table className="o03-docs-table"><thead><tr>{(["state", "settings", "scope", "people", "recorded"] as const).map(key => <th key={key} scope="col">{text(l, key)}</th>)}<th scope="col">{partText(l, "action")}</th></tr></thead><tbody>{page.rows.map(row => <HistoryRow key={row.configuration} l={l} row={row} scope={scope} onUse={() => scopes.choose(row)} />)}</tbody></table></div>}
     <div className="o03-docs-pages">{state.historyAfter && <button type="button" className="live-secondary" onClick={() => reloadHistory()}>{text(l, "first")}</button>}{page.next && <button type="button" className="live-secondary" onClick={() => reloadHistory(true)}>{text(l, "next")}</button>}</div>
    </>}

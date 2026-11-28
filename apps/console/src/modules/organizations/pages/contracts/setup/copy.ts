@@ -11,6 +11,7 @@ const words = {
  sample: ["Synthetic ERP sample", "합성 ERP 샘플", "نموذج ERP اصطناعي"],
  sampleNote: ["Sample installation only. Viewing settings does not issue a document.", "샘플 설치용 설정입니다. 조회만으로 문서가 발행되지는 않습니다.", "إعدادات خاصة بالتثبيت التجريبي. عرض الإعدادات لا يصدر مستندًا."],
  selectedDate: ["Selected State-on date", "선택한 상태 조회 기준일", "تاريخ الحالة المحدد"],
+ readAt: ["Read at", "조회 시각", "وقت القراءة"],
  contractRevision: ["Contract revision on selected date", "기준일의 계약 개정", "مراجعة العقد في التاريخ المحدد"],
  recordedContractRevision: ["Recorded contract revision", "기록된 계약 개정", "مراجعة العقد المسجلة"],
  recordedProfileVersion: ["Recorded billing profile version", "기록된 청구 프로필 버전", "إصدار ملف الفوترة المسجل"],

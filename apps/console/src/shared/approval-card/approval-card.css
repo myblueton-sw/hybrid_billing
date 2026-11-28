@@ -1,0 +1,63 @@
+.approval-card {
+  display: grid;
+  gap: 12px;
+  inline-size: 100%;
+  box-sizing: border-box;
+  padding: 16px;
+  border: 1px solid var(--border-control);
+  border-radius: 0;
+  background: var(--surface-page);
+}
+.approval-card-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.approval-card-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 6px 20px;
+  margin: 0;
+  font-size: 14px;
+}
+.approval-card-facts dt {
+  color: var(--text-muted);
+}
+.approval-card-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.approval-card-part {
+  display: grid;
+  gap: 6px;
+}
+.approval-card-part :is(h3, h4, h5) {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.approval-card-part ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-inline-start: 20px;
+}
+.approval-card-amounts,
+.approval-card-evidence {
+  padding-inline-start: 0;
+  list-style: none;
+}
+.approval-card p {
+  margin: 0;
+  font-size: 14px;
+}
+.approval-card-recheck,
+.approval-card-unavailable {
+  color: var(--text-muted);
+}
+.approval-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}

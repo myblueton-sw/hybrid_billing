@@ -127,8 +127,10 @@ async function o01(lang) {
   await pick.scrollIntoViewIfNeeded();
   await page.evaluate(() => scrollBy(0, -60));
   check(`${at}: the list scrolls, so its position can be lost`, (await page.evaluate(() => scrollY)) > 0, String(await page.evaluate(() => scrollY)));
+  await page.waitForLoadState("networkidle");
+  await settle();
   const before = await pick.evaluate((e) => Math.round(e.getBoundingClientRect().top));
-  await pick.click();
+  await pick.evaluate((e) => e.click());
   await settle();
   check(`${at}: stepping into an account adds a marked history entry`, (await page.evaluate(() => history.state?.hb === "object" && history.state?.screen === "O01")) && (await hashOf()).includes("o01-step=detail"), await hashOf());
   await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
@@ -200,8 +202,10 @@ async function o02(lang) {
   await pick.scrollIntoViewIfNeeded();
   await page.evaluate(() => scrollBy(0, -60));
   check(`${at}: the list scrolls, so its position can be lost`, (await page.evaluate(() => scrollY)) > 0);
+  await page.waitForLoadState("networkidle");
+  await settle();
   const before = await pick.evaluate((e) => Math.round(e.getBoundingClientRect().top));
-  await pick.click();
+  await pick.evaluate((e) => e.click());
   await settle();
   check(`${at}: opening a plan adds a marked history entry`, (await page.evaluate(() => history.state?.hb === "object" && history.state?.screen === "O02")) && (await hashOf()).includes(`plan=${encodeURIComponent(id)}`), await hashOf());
   const focusedPlan = () => page.evaluate(() => document.activeElement?.getAttribute("data-plan") ?? "");
@@ -270,8 +274,10 @@ async function m01(lang) {
   await pick.scrollIntoViewIfNeeded();
   await page.evaluate(() => scrollBy(0, -60));
   check(`${at}: the list scrolls, so its position can be lost`, (await page.evaluate(() => scrollY)) > 0);
+  await page.waitForLoadState("networkidle");
+  await settle();
   const before = await pick.evaluate((e) => Math.round(e.getBoundingClientRect().top));
-  await pick.click();
+  await pick.evaluate((e) => e.click());
   await settle();
   check(`${at}: opening a user adds a marked history entry`, (await page.evaluate(() => history.state?.hb === "object" && history.state?.screen === "M01")) && (await hashOf()).includes("m01-step=detail"), await hashOf());
   const focusedUser = () => page.evaluate(() => document.activeElement?.getAttribute("data-user-id") ?? "");

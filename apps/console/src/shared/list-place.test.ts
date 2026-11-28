@@ -64,3 +64,26 @@ test("sign-out, expiry, revocation, a new sign-in and a workspace switch all cou
   for (const next of [null, undefined, { ...s, user: "u2" }, { ...s, workspace: "w2" }, { ...s, csrf: "c2" }]) assert.equal(identityChanged(s, next), true, JSON.stringify(next));
   assert.equal(identityChanged(undefined, s), true);
 });
+
+test("a restored place is applied again after the browser's own scroll restoration, unless the user interrupts", () => {
+  const target = new EventTarget();
+  const steps: (() => void)[] = [];
+  const later = [(f: () => void) => { steps.push(f); }, (f: () => void) => { steps.push(f); }];
+  let rowTop = 400;
+  const container = { getBoundingClientRect: () => ({ top: 100 }), scrollTop: 0 };
+  const row = { getBoundingClientRect: () => ({ top: rowTop - container.scrollTop }) };
+  assert.equal(armRestore(target, 1500, () => 0, later).run(place, container, () => row, true), "restored");
+  assert.equal(container.scrollTop, 260);
+  container.scrollTop = 0;
+  steps.shift()!();
+  assert.equal(container.scrollTop, 260);
+  const kept: (() => void)[] = [];
+  const late = [(f: () => void) => { kept.push(f); }];
+  container.scrollTop = 0;
+  armRestore(target, 1500, () => 0, late).run(place, container, () => row, true);
+  container.scrollTop = 0;
+  target.dispatchEvent(new Event("wheel"));
+  kept.shift()!();
+  assert.equal(container.scrollTop, 0);
+  rowTop = 400;
+});

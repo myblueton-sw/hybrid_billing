@@ -145,7 +145,10 @@ export function LocalForm({
     form.current?.reset();
     form.current
       ?.querySelectorAll("[aria-invalid]")
-      .forEach((e) => e.removeAttribute("aria-invalid"));
+      .forEach((e) => {
+        e.removeAttribute("aria-invalid");
+        describeError(e, false);
+      });
     setDirty(false);
     onDirty(false);
     setErrors([]);
@@ -165,7 +168,10 @@ export function LocalForm({
         onInput={() => {
           form.current
             ?.querySelectorAll("[aria-invalid]")
-            .forEach((e) => e.removeAttribute("aria-invalid"));
+            .forEach((e) => {
+              e.removeAttribute("aria-invalid");
+              describeError(e, false);
+            });
           setDirty(true);
           onDirty(true);
           setStage("editing");
@@ -182,11 +188,13 @@ export function LocalForm({
             if (
               input instanceof HTMLInputElement ||
               input instanceof HTMLSelectElement
-            )
+            ) {
               input.setAttribute(
                 "aria-invalid",
                 String(next.includes(input.name)),
               );
+              describeError(input, next.includes(input.name));
+            }
           }
           if (next.length)
             (
@@ -210,10 +218,10 @@ export function LocalForm({
         >
           {stage === "invalid" ? (
             <>
-              <p>{say(l, common.invalid)}</p>
+              <p id="security-invalid-note">{say(l, common.invalid)}</p>
               <ul>
                 {errors.map((f) => (
-                  <li key={f}>
+                  <li key={f} id={`security-error-${f}`}>
                     <a
                       href={`#security-${f}`}
                       onClick={(e) => {
@@ -285,4 +293,17 @@ export function Links({
       ))}
     </nav>
   );
+}
+
+export function describedIds(base: string, field: string, invalid: boolean): string {
+  const own = base.split(/\s+/).filter(Boolean);
+  return (invalid ? ["security-invalid-note", `security-error-${field}`, ...own] : own).join(" ");
+}
+
+function describeError(element: Element, invalid: boolean) {
+  if (!element.hasAttribute("data-described")) element.setAttribute("data-described", element.getAttribute("aria-describedby") ?? "");
+  const name = element.getAttribute("name") ?? "";
+  const ids = describedIds(element.getAttribute("data-described") ?? "", name, invalid);
+  if (ids) element.setAttribute("aria-describedby", ids);
+  else element.removeAttribute("aria-describedby");
 }

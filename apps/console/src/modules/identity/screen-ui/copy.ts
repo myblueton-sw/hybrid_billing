@@ -132,9 +132,9 @@ export const common = {
     "تم فحص الحقول محلياً. لم تُرسل أو تُحفظ؛ لم تتغير الصلاحيات أو الإعدادات الحالية.",
   ],
   invalid: [
-    "Check the highlighted fields. This check cannot verify identity, permissions or policy eligibility.",
-    "표시된 입력을 확인하세요. 이 검사는 신원·권한·정책 적격성을 검증하지 않습니다.",
-    "راجع الحقول المحددة. لا يتحقق هذا الفحص من الهوية أو الصلاحيات أو أهلية السياسة.",
+    "Check the fields listed below. This check cannot verify identity, permissions or policy eligibility.",
+    "아래 목록의 입력을 확인하세요. 이 검사는 신원·권한·정책 적격성을 검증하지 않습니다.",
+    "راجع الحقول المدرجة أدناه. لا يتحقق هذا الفحص من الهوية أو الصلاحيات أو أهلية السياسة.",
   ],
   boundary: [
     "Only prepare nonsensitive references here. Do not enter passwords, verification codes, tokens or private keys. Inputs are cleared when this view or scope changes.",

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { diagnosticCopy } from "../../../../service/diagnostic-copy";
 import type { Locale } from "../../../../shared/types";
 import { AdminError, sequence, type AdminClient, type SelfPage } from "../../../../service/admin";
 import { useAdminClient } from "../../../../service/context";
@@ -209,7 +210,7 @@ export default function LiveMySecurity({ locale: l, view, session, onSignOut, on
   const say = (text: string) => { if (guard.token.active) setNotice(text); };
   const announcer = <p role="status" aria-live="polite" className="visually-hidden">{notice}</p>;
   const toolbar = (id: string,title: string,meta: ReactNode,tools?: ReactNode) => <div className="live-toolbar"><div className="live-heading"><h2 id={id} tabIndex={-1}>{title}</h2>{meta}{page && <p className="live-meta">{w.loadedAt(l,when(l,page.now))}</p>}</div><div className="live-tools">{tools}<button type="button" className="live-secondary" onClick={load}>{w.reload(l)}</button></div></div>;
-  const loadState = <>{status === "loading" && !page && <p role="status">{m.loading(l)}</p>}{status === "error" && <section className="live-error" role="alert"><h2>{m.loadFailed(l)}</h2><p>{m.loadRetry(l)}</p><button type="button" className="live-secondary" onClick={load}>{c.tryAgain(l)}</button></section>}</>;
+  const loadState = <>{status === "loading" && !page && <p role="status">{m.loading(l)}</p>}{status === "error" && <section className="live-error" role="alert"><h2>{m.loadFailed(l)}</h2><p>{m.loadRetry(l)}</p>{page && <p className="m05-kept">{diagnosticCopy.kept(l)}</p>}<button type="button" className="live-secondary" onClick={load}>{c.tryAgain(l)}</button></section>}</>;
   const prelaunch = (text: string) => <div className="live-note-rule"><p><strong>{m.prelaunch(l)}</strong> {text}</p></div>;
   if (view === "account") {
     return (

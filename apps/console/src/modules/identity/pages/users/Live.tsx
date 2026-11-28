@@ -115,6 +115,12 @@ export function FailureBox({ l, error, focusKey, describe = commandFailure }: {
   );
 }
 
+export function serverStamp(l: Locale, iso: string | undefined): string | null {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return null;
+  return new Intl.DateTimeFormat(tags[l], { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(d) + " UTC";
+}
+
 export function settles(e: unknown): boolean {
   return !(e instanceof AdminError) || !["unavailable", "limited", "unauthenticated", "reauth", "reauth_cancelled"].includes(e.failure);
 }
@@ -855,7 +861,7 @@ export default function LiveUsers({ locale: l, view, session, onSignOut, onView,
               <h2>{title}</h2>
               {status === "ready" && users.length > 0 && <p className="live-meta m01-count">{count}</p>}
               <p className="live-meta m01-order">{fc.order(l)}</p>
-              {data && <p className="live-meta">{fill(w.loadedAt(l, "{at}"), <bdi className="m01-part">{new Intl.DateTimeFormat(tags[l], { timeStyle: "short" }).format(data.at)}</bdi>)}</p>}
+              {data && <p className="live-meta">{fill(w.loadedAt(l, "{at}"), <bdi className="m01-part" dir="ltr">{serverStamp(l, data.clock?.server_time) ?? new Intl.DateTimeFormat(tags[l], { timeStyle: "short" }).format(data.at)}</bdi>)}</p>}
               {wide && !panel && <p className="live-meta">{w.pick(l)}</p>}
             </div>
             <div className="live-tools">
@@ -919,6 +925,7 @@ export default function LiveUsers({ locale: l, view, session, onSignOut, onView,
           {stepping && (
             <button type="button" className="service-button-link live-back" onClick={close}>{w.back(l)}</button>
           )}
+          {!stepping && panel && status === "error" && failure && <p className="live-note-rule m01-panel-stale" role="status">{diagnosticCopy.kept(l)}</p>}
           {stepping && status === "error" && failure && (
             <section className="live-error m01-panel-kept" role="alert">
               <h2>{w.loadFailed(l)}</h2>

@@ -1,0 +1,124 @@
+.planning-page-header.page-header {
+  display: grid;
+  row-gap: var(--hb-sp-10);
+  margin-block-end: var(--hb-sp-16);
+  container-type: inline-size;
+}
+.page-header-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin: 0;
+  font-size: var(--ui-small);
+  line-height: 20px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+[lang="ar"] .page-header-crumbs {
+  line-height: var(--hb-lh-arabic);
+}
+[lang="ko"] .page-header-crumbs {
+  word-break: keep-all;
+}
+.page-header-crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  row-gap: var(--hb-sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.page-header-crumbs li {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.page-header-crumbs li + li::before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  flex: none;
+  inline-size: 6px;
+  block-size: 6px;
+  margin-inline: var(--hb-sp-10);
+  border-top: 1px solid currentColor;
+  border-right: 1px solid currentColor;
+  transform: rotate(45deg);
+}
+[dir="rtl"] .page-header-crumbs li + li::before {
+  transform: rotate(-135deg);
+}
+.page-header-crumbs a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 24px;
+  color: var(--text-link);
+  text-decoration: underline 1px;
+  text-underline-offset: 3px;
+}
+.page-header-crumbs a:hover {
+  text-decoration-thickness: 2px;
+}
+.page-header-crumbs [aria-current="page"] {
+  color: var(--text-body);
+}
+.page-header-plain {
+  color: var(--text-muted);
+}
+.crumb-id {
+  margin-inline-start: var(--hb-sp-12);
+  font-family: var(--hb-font-mono);
+  font-size: var(--ui-caption);
+  color: var(--text-muted);
+}
+.page-header-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hb-sp-12);
+}
+.page-header-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hb-sp-12);
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+.planning-page-header.page-header h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.page-header-tag[data-cue="confirm"] {
+  border: 2px solid var(--hb-ink);
+}
+.page-header-tag[data-cue="stale"] {
+  border: 1px dashed var(--border-control);
+}
+.page-header-tag[data-cue="code"] {
+  font-family: var(--hb-font-mono);
+}
+.page-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hb-sp-12);
+  margin-inline-start: auto;
+  flex: 0 0 auto;
+}
+@container (max-width: 600px) {
+  .page-header-actions {
+    flex-basis: 100%;
+    margin-inline-start: 0;
+    justify-content: flex-start;
+  }
+}
+.object-gone-actions {
+  margin: var(--hb-sp-12) 0 0;
+}
+.object-gone-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+}

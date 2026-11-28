@@ -189,8 +189,9 @@ try {
   await page.goto(url + "#/invoices/OTHER-ID/body?lang=en");
   assert.match(
     await page.locator("#content").innerText(),
-    /Object unavailable/,
+    /can't be shown here/,
   );
+  assert.equal((await page.locator("#content").innerText()).includes("OTHER-ID"), false);
   await page.goto(url + "#/rates?lang=en");
   await page.locator("#confirm-review").click();
   assert.match(

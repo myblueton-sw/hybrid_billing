@@ -8,6 +8,8 @@ import type { Locale, Mode } from "../shared/types";
 import { serviceQuery } from "./service-navigation";
 import ServiceNavigation from "./ServiceNavigation";
 import { sectionFor, relatedScreens, navigationLabels } from "./service-ia";
+import { PageHeader } from "../shared/page-header/PageHeader";
+import "../shared/page-header/page-header.css";
 import "./service-shell.css";
 import { useLocation, setNavigationGuard } from "../shared/navigation";
 import {
@@ -196,6 +198,22 @@ export default function App() {
     liveConnections ||
     connectionInspection ||
     liveOnboarding;
+  const pageTitle = !screen ? "" : screen.id === "U01"
+                      ? local(l, [
+                          "통합 빌링 현황",
+                          "Billing overview",
+                          "نظرة عامة على الفوترة",
+                        ])
+                      : liveCredits
+                        ? credits.title(l)
+                        : liveClaims
+                          ? claimTab(l, "ledger")
+                          : local(
+                              l,
+                              liveCollectedSource
+                                ? navigationLabels.S04
+                                : titles[screen.id],
+                            );
   const screenKey = `${liveService}:${screen?.id ?? route.path}:${audience}:${scope}:${params.get("period")}:${params.get("le")}:${params.get("ccy")}:${route.objectId ?? ""}:${mode}:${scenario}:${persona}:${liveOverview || liveCollectedSource || liveReadWorkbench || liveSourceData || liveEvidence || liveOnboarding || connectionInspection ? params.toString() : ""}`;
   const tabs =
     screen?.id === "U02" ? screen.tabs.slice(0, 2) : (screen?.tabs ?? []);
@@ -821,47 +839,16 @@ export default function App() {
             </>
           ) : screen ? (
             <>
-              <header className="planning-page-header">
-                <p className="crumb">
-                  {local(
-                    l,
-                    sectionFor(screen.id)?.label ?? menuNames[screen.menu],
-                  )}
-                  {developer && (
-                    <>
-                      {" "}
-                      / <bdi>{screen.id}</bdi>
-                    </>
-                  )}
-                </p>
-                <div>
-                  <h1>
-                    {screen.id === "U01"
-                      ? local(l, [
-                          "통합 빌링 현황",
-                          "Billing overview",
-                          "نظرة عامة على الفوترة",
-                        ])
-                      : liveCredits
-                        ? credits.title(l)
-                        : liveClaims
-                          ? claimTab(l, "ledger")
-                          : local(
-                              l,
-                              liveCollectedSource
-                                ? navigationLabels.S04
-                                : titles[screen.id],
-                            )}
-                  </h1>
-                  <span className="tag" hidden={!developer}>
-                    {local(l, [
-                      "검토 시안",
-                      "Review candidate",
-                      "معاينة للمراجعة",
-                    ])}
-                  </span>
-                </div>
-              </header>
+              <PageHeader
+                l={l}
+                crumbs={[
+                  { label: local(l, sectionFor(screen.id)?.label ?? menuNames[screen.menu]) },
+                  { label: pageTitle },
+                ]}
+                devId={developer ? screen.id : undefined}
+                tags={developer ? [{ label: local(l, ["검토 시안", "Review candidate", "معاينة للمراجعة"]), cue: "plain" }] : []}
+                title={pageTitle}
+              />
               {relatedScreens(screen.id).some((id) =>
                 allowed.some((s) => s.id === id),
               ) && (

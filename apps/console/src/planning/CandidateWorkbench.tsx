@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { ObjectGone } from "../shared/page-header/ObjectGone";
 import { StateView } from "../shared/state-view/StateView";
 import { previewEvidence } from "../shared/state-view/preview";
 import "../shared/state-view/state-view.css";
@@ -6,7 +7,7 @@ import type { Locale, Mode } from "../shared/types";
 import type { PlanningScreen } from "./registry";
 import { candidateModels } from "./models";
 import { customerTasks } from "../modules/customer-portal/shared-candidates";
-import { local, tabLabel } from "./copy";
+import { local, tabLabel, titles } from "./copy";
 import { field, valueText } from "./fields";
 import CandidateTable, { type CandidateRow } from "./CandidateTable";
 import CandidateDetail from "./CandidateDetail";
@@ -201,22 +202,7 @@ export default function CandidateWorkbench({
   }
   if (objectId && !filtered.length)
     return (
-      <section className="planning-panel" role="status">
-        <h2>
-          {local(l, [
-            "대상을 표시할 수 없습니다",
-            "Object unavailable",
-            "العنصر غير متاح",
-          ])}
-        </h2>
-        <p>
-          {local(l, [
-            "현재 범위의 목록으로 돌아가세요.",
-            "Return to the list in the current scope.",
-            "عد إلى القائمة ضمن النطاق الحالي.",
-          ])}
-        </p>
-      </section>
+      <ObjectGone l={l} listHref={`#${screen.path}?lang=${l}`} listLabel={local(l, titles[screen.id])} />
     );
   if (screen.id === "A01") return <Conversation locale={l} onDirty={onDirty} />;
   if (!model) throw Error(`Missing candidate body ${screen.id}`);

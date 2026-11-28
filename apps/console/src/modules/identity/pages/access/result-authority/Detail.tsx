@@ -30,6 +30,7 @@ export default function Detail({detail,actor,locale:l,busy,onSend,onEditing,onDr
    <dt>{t(l,"Proposed by","제안자","مقدّم المقترح")}</dt><dd><bdi dir="ltr">{row.proposer}</bdi></dd>
    <dt>{t(l,"Proposal expires (UTC)","제안 만료 (UTC)","انتهاء المقترح (UTC)")}</dt><dd><bdi dir="ltr">{row.expires_at}</bdi></dd>
    <dt>{t(l,"Rationale","사유","المبرر")}</dt><dd>{detail.rationale}</dd>
+   <dt>{t(l,"Observed (UTC)","조회 시각 (UTC)","وقت القراءة (UTC)")}</dt><dd>{detail.at?<bdi dir="ltr">{detail.at}</bdi>:t(l,"Not available","확인할 수 없음","غير متاح")}</dd>
   </dl>
   {detail.decision&&<section><h4>{t(l,"Recorded decision","기록된 결정","القرار المسجل")}</h4><p><bdi dir="ltr">{detail.decision.actor}</bdi> · <bdi dir="ltr">{detail.decision.at}</bdi></p><p>{detail.decision.rationale}</p></section>}
   <p>{t(l,"This is a historical record. Current permission and decision conditions are checked when you submit.","과거 처리 기록입니다. 현재 권한과 결정 조건은 제출 시 확인합니다.","هذا سجل سابق. تُفحص الصلاحية الحالية وشروط القرار عند الإرسال.")}</p>

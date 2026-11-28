@@ -339,6 +339,7 @@ export default function Entry(props: Props) {
     );
   return (
     <div className="security-entry entry-welcome">
+      <section className="entry-access security-entry-access">{body}</section>
       <section className="entry-intro">
         <h2>{say(l, intro)}</h2>
         <p>{say(l, purpose)}</p>
@@ -355,7 +356,6 @@ export default function Entry(props: Props) {
           ]}
         />
       </section>
-      <section className="entry-access security-entry-access">{body}</section>
     </div>
   );
 }

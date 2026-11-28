@@ -1,4 +1,5 @@
 import RemainingScreens from "./RemainingScreens";
+import { previewLabel, previewScenarios } from "../shared/state-view/preview";
 import RemainingEntryShell from "./RemainingEntryShell";
 import { remainingIds, presentationAudience } from "./remaining-screens";
 import ScreenTabLabel from "./ScreenTabLabel";
@@ -522,11 +523,11 @@ export default function App() {
               }
             }}
           >
-            {["normal", "loading", "empty", "partial", "error", "revoked"].map(
-              (s) => (
-                <option key={s}>{s}</option>
-              ),
-            )}
+            {previewScenarios.map((s) => (
+              <option key={s} value={s}>
+                {local(l, [previewLabel[s][1], previewLabel[s][0], previewLabel[s][2]])}
+              </option>
+            ))}
           </select>
         </label>
         {audience === "admin" && (

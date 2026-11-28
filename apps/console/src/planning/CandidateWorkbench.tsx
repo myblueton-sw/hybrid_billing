@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { StateView } from "../shared/state-view/StateView";
+import { previewEvidence } from "../shared/state-view/preview";
+import "../shared/state-view/state-view.css";
 import type { Locale, Mode } from "../shared/types";
 import type { PlanningScreen } from "./registry";
 import { candidateModels } from "./models";
@@ -147,7 +150,19 @@ export default function CandidateWorkbench({
     screen.id,
     onState,
   ]);
-  if (!ready)
+  if (!ready) {
+    const unconnected = local(l, [
+      "실제 서비스 상태는 미연결입니다. 아래 내용은 상태 예제입니다.",
+      "Actual service status is not connected. This is a state example.",
+      "حالة الخدمة الفعلية غير متصلة. هذا مثال على الحالة.",
+    ]);
+    const evidence = mode === "unconnected" ? null : previewEvidence(scenario);
+    if (evidence)
+      return (
+        <div className="planning-panel planning-state">
+          <StateView l={l} evidence={evidence} headingLevel={2} note={unconnected} id="candidate-state" />
+        </div>
+      );
     return (
       <section className="planning-panel planning-state" role="status">
         <h2>
@@ -155,30 +170,35 @@ export default function CandidateWorkbench({
             l,
             mode === "unconnected"
               ? ["서비스 미연결", "Service not connected", "الخدمة غير متصلة"]
-              : scenario === "empty"
-                ? ["조회 대상 없음", "No results", "لا توجد نتائج"]
-                : scenario === "loading"
-                  ? ["조회 중", "Loading", "جار التحميل"]
-                  : scenario === "revoked"
-                    ? ["접근 철회", "Access revoked", "تم إلغاء الوصول"]
-                    : scenario === "partial"
-                      ? [
-                          "일부 데이터 확인 대기",
-                          "Partial data awaiting verification",
-                          "بيانات جزئية بانتظار التحقق",
-                        ]
-                      : ["조회 실패", "Unable to load", "تعذر التحميل"],
+              : ["접근 철회", "Access revoked", "تم إلغاء الوصول"],
           )}
         </h2>
         <p>
-          {local(l, [
-            "현재 상태에서 대상 정보를 표시하지 않습니다. 실제 서비스 상태는 미연결입니다.",
-            "No target data is shown in this state. Actual service status is not connected.",
-            "لا تعرض بيانات الأهداف في هذه الحالة. حالة الخدمة الفعلية غير متصلة.",
-          ])}
+          {local(
+            l,
+            mode === "unconnected"
+              ? [
+                  "현재 상태에서 대상 정보를 표시하지 않습니다. 실제 서비스 상태는 미연결입니다.",
+                  "No target data is shown in this state. Actual service status is not connected.",
+                  "لا تعرض بيانات الأهداف في هذه الحالة. حالة الخدمة الفعلية غير متصلة.",
+                ]
+              : [
+                  "보호된 내용을 지웠습니다. 계속하려면 다시 로그인하세요.",
+                  "Protected content was cleared. Sign in again to continue.",
+                  "تمت إزالة المحتوى المحمي. سجّل الدخول مجددًا للمتابعة.",
+                ],
+          )}
         </p>
+        {mode !== "unconnected" && (
+          <p>
+            <a className="service-button-link" href={`#/login?lang=${l}`}>
+              {local(l, ["다시 로그인", "Sign in again", "تسجيل الدخول مجددًا"])}
+            </a>
+          </p>
+        )}
       </section>
     );
+  }
   if (objectId && !filtered.length)
     return (
       <section className="planning-panel" role="status">

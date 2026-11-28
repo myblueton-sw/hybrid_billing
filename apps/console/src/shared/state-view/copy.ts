@@ -1,0 +1,80 @@
+import type { Locale } from "../types";
+
+export type Words = readonly [en: string, ko: string, ar: string];
+
+export const pick = (l: Locale, w: Words) => (l === "ko" ? w[1] : l === "ar" ? w[2] : w[0]);
+
+export const titles = {
+  loading: ["Loading or computing", "로딩·계산 중", "جارٍ التحميل أو الحساب"],
+  "verified-zero": ["Verified zero", "정상 0", "صفر مُتحقَّق منه"],
+  none: ["None", "없음", "لا يوجد"],
+  "not-received": ["Not received or waiting", "미수신·생성 대기", "لم يُستلم أو قيد الانتظار"],
+  unsupported: ["Unsupported", "미지원", "غير مدعوم"],
+  denied: ["Insufficient permission", "권한 부족", "صلاحية غير كافية"],
+  stale: ["Stale value", "오래된 값", "قيمة قديمة"],
+  blocked: ["Blocked", "차단", "محظور"],
+  "outcome-unknown": ["Outcome unknown", "결과 미확인", "النتيجة غير معروفة"],
+  partial: ["Partial", "부분 완료", "مكتمل جزئيًا"],
+  failure: ["Service failure", "서비스 장애", "عطل في الخدمة"],
+} as const satisfies Record<string, Words>;
+
+export const facts = {
+  scope: ["Requested scope", "요청 범위", "النطاق المطلوب"],
+  stage: ["Progress stage", "진행 상태", "مرحلة التقدّم"],
+  checkedAt: ["Last checked", "마지막 확인 시각", "آخر تحقق"],
+  value: ["Value", "값", "القيمة"],
+  basis: ["Basis", "근거", "الأساس"],
+  object: ["Absent object", "없는 대상", "العنصر غير الموجود"],
+  awaited: ["Awaited", "대기 대상", "المنتظَر"],
+  limit: ["Limit", "제한", "القيد"],
+  action: ["Missing action", "부족한 행위", "الإجراء الناقص"],
+  target: ["Request target", "요청 대상", "هدف الطلب"],
+  asOf: ["Last successful as-of", "마지막 성공 기준시각", "آخر وقت مرجعي ناجح"],
+  refresh: ["Refresh failure", "갱신 실패", "فشل التحديث"],
+  impact: ["Impact", "영향", "الأثر"],
+  code: ["Block code", "차단 코드", "رمز الحظر"],
+  owner: ["Owner", "담당자", "المسؤول"],
+  condition: ["Resolution condition", "해결 조건", "شرط الحل"],
+  requestId: ["Request ID", "요청 ID", "معرّف الطلب"],
+  lookedUp: ["Last lookup", "마지막 조회", "آخر استعلام"],
+  targets: ["Targets", "대상", "الأهداف"],
+  succeeded: ["Succeeded", "성공", "نجح"],
+  held: ["Held", "보류", "معلّق"],
+  failed: ["Failed", "실패", "فشل"],
+  unprocessed: ["Unprocessed", "미처리", "لم يُعالَج"],
+  explanation: ["What happened", "오류 설명", "ما حدث"],
+  retry: ["Retry", "재시도", "إعادة المحاولة"],
+} as const satisfies Record<string, Words>;
+
+export const guidance = {
+  loading: ["View the job. Cancellation can be requested only where the step allows it.", "작업을 확인하세요. 취소는 허용되는 단계에서만 요청할 수 있습니다.", "اعرض المهمة. لا يمكن طلب الإلغاء إلا حيث تسمح المرحلة بذلك."],
+  "verified-zero": ["Open the basis to see why the value is zero.", "근거를 열어 값이 0인 이유를 확인하세요.", "افتح الأساس لمعرفة سبب كون القيمة صفرًا."],
+  none: ["Use a permitted registration path to add one.", "허용된 등록 경로에서 추가하세요.", "استخدم مسار تسجيل مسموحًا لإضافة عنصر."],
+  "not-received": ["Check with the owner or the expected external step, then check again.", "담당자 또는 예상 외부 단계를 확인한 뒤 다시 확인하세요.", "تحقق مع المسؤول أو الخطوة الخارجية المتوقعة، ثم أعد التحقق."],
+  unsupported: ["Use a verified file path or an alternative owner.", "검증된 파일 경로나 대체 담당자를 이용하세요.", "استخدم مسار ملف مُتحقَّقًا منه أو مسؤولًا بديلًا."],
+  denied: ["Hand the limited task to someone permitted, then check again.", "권한 있는 사람에게 제한 작업을 인계한 뒤 다시 확인하세요.", "سلّم المهمة المحدودة إلى شخص مخوَّل، ثم أعد التحقق."],
+  stale: ["The value is kept but is not current.", "값은 유지되지만 최신값이 아닙니다.", "القيمة محفوظة لكنها ليست حديثة."],
+  blocked: ["Resolve the cause. Approval cannot bypass a block.", "원인을 해결하세요. 승인으로 차단을 우회할 수 없습니다.", "عالج السبب. لا يمكن للموافقة تجاوز الحظر."],
+  "outcome-unknown": ["Look up the state again or ask the owner to review it. Do not issue it again.", "상태를 다시 조회하거나 담당자 검토를 요청하세요. 다시 발행하지 마세요.", "استعلم عن الحالة مجددًا أو اطلب مراجعة المسؤول. لا تُصدره مرة أخرى."],
+  partial: ["Resolve the failed or held items, then resume only that scope.", "실패·보류 항목을 해소한 뒤 해당 범위만 재개하세요.", "عالج العناصر الفاشلة أو المعلقة، ثم استأنف ذلك النطاق فقط."],
+  failure: ["Your input is kept. Return to the last successful point.", "입력은 보존됩니다. 마지막 성공 지점으로 돌아가세요.", "إدخالك محفوظ. عُد إلى آخر نقطة ناجحة."],
+} as const satisfies Record<string, Words>;
+
+export const misc = {
+  missing: ["Not available", "확인할 수 없음", "غير متاح"],
+  needsConfirmation: ["Needs confirmation", "확인 필요", "يحتاج إلى تأكيد"],
+  staleTag: ["Stale", "오래됨", "قديم"],
+  computing: ["Computing", "계산 중", "جارٍ الحساب"],
+  unbalanced: ["These counts do not add up to the targets.", "이 건수의 합이 대상 수와 맞지 않습니다.", "هذه الأعداد لا يساوي مجموعها عدد الأهداف."],
+  retrySafe: ["Safe to retry", "재시도 안전", "إعادة المحاولة آمنة"],
+  retryUnsafe: ["Not safe to retry", "재시도 불안전", "إعادة المحاولة غير آمنة"],
+  verified: ["verified", "확인됨", "مُتحقَّق"],
+} as const satisfies Record<string, Words>;
+
+export const marks = {
+  none: ["None", "없음", "لا يوجد"],
+  "not-aggregated": ["Not aggregated", "미집계", "غير مُجمَّع"],
+  unmeasurable: ["Unmeasurable", "측정불가", "غير قابل للقياس"],
+  unsupported: ["Unsupported", "미지원", "غير مدعوم"],
+  "outcome-unknown": ["Outcome unknown", "결과 미확인", "النتيجة غير معروفة"],
+} as const satisfies Record<string, Words>;

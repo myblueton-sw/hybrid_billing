@@ -314,3 +314,11 @@ test("review state includes structural change identity without input values or s
   assert.equal(Object.hasOwn(state, "values"), false);
   assert.equal(Object.hasOwn(state, "result"), false);
 });
+
+test("an invalid entry field is described by the summary note and its own item, keeping its hint", async () => {
+  const { describedIds } = await import("./primitives");
+  assert.equal(describedIds("", "workspace", true), "security-invalid-note security-error-workspace");
+  assert.equal(describedIds("hint-1", "loginId", true), "security-invalid-note security-error-loginId hint-1");
+  assert.equal(describedIds("hint-1", "loginId", false), "hint-1");
+  assert.equal(describedIds("", "loginId", false), "");
+});

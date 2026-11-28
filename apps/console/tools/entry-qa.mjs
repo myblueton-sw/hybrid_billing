@@ -1,319 +1,62 @@
 import { createRequire } from "node:module";
-import { mkdir, writeFile, readFile } from "node:fs/promises";
-import assert from "node:assert/strict";
-const args = Object.fromEntries(
-  process.argv
-    .slice(2)
-    .reduce(
-      (a, v, i, all) =>
-        v.startsWith("--") ? [...a, [v.slice(2), all[i + 1]]] : a,
-      [],
-    ),
-);
-const { chromium } = createRequire(import.meta.url)(
-  args["playwright-module"] || "playwright",
-);
-const url = args.url || "http://127.0.0.1:8787/",
-  out = "qa-output/entry";
-await mkdir(out, { recursive: true });
-const b = await chromium.launch({
-    headless: true,
-    ...(args.chromium ? { executablePath: args.chromium } : {}),
-  }),
-  c = await b.newContext({ viewport: { width: 1440, height: 1000 } }),
-  p = await c.newPage();
-const checks = [],
-  errors = [],
-  external = [],
-  requests = [],
-  logs = [];
-p.on("pageerror", (e) => errors.push(e.message));
-p.on("console", (m) => logs.push(m.text()));
-p.on("request", (r) => {
-  requests.push(r.url());
-  if (!r.url().startsWith(url)) external.push(r.url());
-});
-const ok = (n) => checks.push(n),
-  go = async (id, query = "lang=en") => {
-    await p.goto(url + "#" + id + "?" + query);
-    await p.locator("h1").waitFor();
-  };
+const args = Object.fromEntries(process.argv.slice(2).flatMap((v, i, all) => (v.startsWith("--") ? [[v.slice(2), all[i + 1]]] : [])));
+const { chromium } = createRequire(import.meta.url)(args["playwright-module"] || "playwright");
+const base = (args.url || "http://127.0.0.1:8787").replace(/\/$/, "");
+const browser = await chromium.launch({ headless: true, ...(args.chromium ? { executablePath: args.chromium } : {}) });
+const page = await browser.newPage();
+const results = [], errors = [], sent = [];
+const check = (name, ok, detail = "") => { results.push(`${ok ? "PASS" : "FAIL"} ${name}${!ok && detail ? " " + String(detail).slice(0, 300) : ""}`); if (!ok) process.exitCode = 1; };
+page.on("pageerror", (e) => errors.push(e.message));
+page.on("request", (r) => { if (r.method() !== "GET" || !r.url().startsWith(base)) sent.push(r.method() + " " + r.url()); });
+const secret = "SENSITIVE-EXAMPLE-NOT-A-REAL-SECRET", mail = "private-example@example.invalid";
+const routes = [["/login", "method"], ["/login", "mfa"], ["/activate", "inv"], ["/recover", ""]];
 try {
-  await p.goto(url);
-  await p.locator(".entry-main-action").waitFor();
-  assert.equal(
-    await p.locator(".rail,.tnb,#design-directory-results").count(),
-    0,
-  );
-  ok("service entry is default without authenticated rail or directory");
-  await p.locator(".entry-main-action").click();
-  await p.locator("#entry-workspace").waitFor();
-  ok("principal sign-in navigation");
-  for (const id of [
-    "entry-login",
-    "entry-bootstrap",
-    "entry-invite",
-    "entry-challenge",
-  ]) {
-    await go(id);
-    const hash = await p.evaluate(() => location.hash);
-    await p.locator("form button[type=submit]").click();
-    assert.equal(await p.locator(".entry-feedback").count(), 0);
-    await p
-      .locator(id === "entry-login" ? "#entry-workspace" : "#entry-proof")
-      .fill("SENSITIVE-EXAMPLE-NOT-A-REAL-SECRET");
-    await p.locator("#entry-email").fill("private-example@example.invalid");
-    await p.locator(".entry-review-tools").evaluate((e) => (e.open = true));
-    await p.locator("#confirm-review").click();
-    await p.locator("#owner-ack").check();
-    await p.locator("#save-review").click();
-    await p.waitForFunction(() =>
-      document.querySelector("#review-status")?.textContent.includes("FIX"),
-    );
-    await p.locator(".entry-review-tools").evaluate((e) => (e.open = true));
-    await p.locator("#confirm-review").click();
-    const download = p.waitForEvent("download");
-    await p.getByRole("button", { name: "Export review evidence" }).click();
-    const file = await download;
-    const exported = await readFile(await file.path(), "utf8");
-    assert(!exported.includes("SENSITIVE-EXAMPLE"));
-    assert(!exported.includes("private-example"));
-    await p.getByRole("button", { name: "Cancel", exact: true }).click();
-    await p.locator("form button[type=submit]").click();
-    await p.locator(".entry-feedback").waitFor();
-    assert.equal(
-      await p
-        .locator(".entry-feedback")
-        .evaluate((e) => getComputedStyle(e).borderInlineStartWidth),
-      "0px",
-    );
-    assert.equal(await p.locator("#entry-email").inputValue(), "");
-    assert.equal(await p.evaluate(() => location.hash), hash);
-    assert.match(
-      await p.locator(".entry-feedback").innerText(),
-      /no account, session or membership/,
-    );
-    const persisted = await p.evaluate(() =>
-      JSON.stringify({
-        local: { ...localStorage },
-        session: { ...sessionStorage },
-      }),
-    );
-    assert(!persisted.includes("SENSITIVE-EXAMPLE"));
-    assert(!persisted.includes("private-example"));
-    ok(id + " validation, reset, no auth success or input persistence/export");
-  }
-  await go("entry-challenge");
-  await p.getByRole("button", { name: "Recover access", exact: true }).click();
-  await p.locator(".entry-review-tools").evaluate((e) => (e.open = true));
-  await p.locator("#confirm-review").click();
-  await p.locator("#owner-ack").check();
-  await p.locator("#save-review").click();
-  await p.waitForFunction(() =>
-    document.querySelector("#review-status")?.textContent.includes("FIX"),
-  );
-  await p.reload();
-  await p.locator("#entry-proof").fill("ONE-EDIT");
-  assert(!(await p.locator("#review-status").innerText()).includes("FIX"));
-  ok("recovery and verification states cannot reuse FIX after reload/edit");
-  await p.getByRole("button", { name: "Recover access", exact: true }).click();
-  assert.equal(await p.locator("#entry-proof").inputValue(), "");
-  ok("switching recovery variant clears fields");
-  await go("entry-scope");
-  assert.equal(await p.locator(".entry-workspace").count(), 2);
-  assert(
-    await p
-      .getByRole("button", { name: "Open workspace preview" })
-      .isDisabled(),
-  );
-  await p.locator("#workspace-search").fill("no-such-workspace");
-  assert.equal(await p.locator(".entry-workspace").count(), 0);
-  await p.locator("#workspace-search").fill("");
-  await p.locator("input[value=sample-a]").check();
-  await p.getByRole("button", { name: "Open workspace preview" }).click();
-  await p.waitForURL(/#my-tasks/);
-  assert((await p.evaluate(() => location.hash)).includes("scope=sample-a"));
-  ok("workspace search/empty/selection and fixed preview destination");
-  await go("entry-scope", "lang=en&mode=unconnected");
-  assert.equal(await p.locator(".entry-workspace").count(), 0);
-  assert(await p.locator("#workspace-search").isDisabled());
-  ok("unconnected membership has no synthetic choices");
-  await go("entry-login");
-  await p.locator("#entry-workspace").fill("EPHEMERAL");
-  await p.locator('#content a[href^="#entry-start"]').click();
-  await p.locator(".entry-main-action").waitFor();
-  await p.goBack();
-  await p.locator("#entry-workspace").waitFor();
-  assert.equal(await p.locator("#entry-workspace").inputValue(), "");
-  ok("browser back does not restore identity field contents");
-  for (const lang of ["ko", "en", "ar"])
-    for (const width of [1440, 390])
-      for (const id of [
-        "entry-start",
-        "entry-login",
-        "entry-bootstrap",
-        "entry-invite",
-        "entry-challenge",
-        "entry-scope",
-      ]) {
-        await p.setViewportSize({ width, height: 1000 });
-        await go(id, "lang=" + lang);
-        await p.evaluate(() => document.fonts.ready);
-        assert.equal(
-          await p.locator("html").getAttribute("dir"),
-          lang === "ar" ? "rtl" : "ltr",
-        );
-        assert(
-          await p.evaluate(
-            () => document.documentElement.scrollWidth <= innerWidth + 1,
-          ),
-        );
-        assert.equal(await p.locator(".tnb,.rail").count(), 0);
-        if (id === "entry-login") {
-          assert.equal(
-            await p
-              .locator(".entry-note")
-              .evaluate((e) => getComputedStyle(e).borderInlineStartWidth),
-            "0px",
-          );
-        }
-        if (id === "entry-challenge") {
-          assert.equal(
-            await p
-              .locator('.entry-tabs [aria-pressed="true"]')
-              .evaluate((e) => getComputedStyle(e).borderColor),
-            await p
-              .locator(".entry-card")
-              .evaluate((e) => getComputedStyle(e).borderColor),
-          );
-        }
-        if (id === "entry-scope") {
-          const border = await p
-            .locator(".entry-workspace")
-            .first()
-            .evaluate((e) => getComputedStyle(e).borderColor);
-          await p.locator('input[value="sample-a"]').check();
-          assert.equal(
-            await p
-              .locator(".entry-workspace.selected")
-              .evaluate((e) => getComputedStyle(e).borderColor),
-            border,
-          );
-        }
-        assert(
-          await p
-            .locator(".brand-logo")
-            .evaluate((e) => e.complete && e.naturalWidth > 0),
-        );
-        assert(await p.locator(".entry-review-tools > summary").isVisible());
-        assert(
-          await p
-            .locator(".entry-main")
-            .evaluate(
-              (e) => Math.abs(e.getBoundingClientRect().width - innerWidth) < 2,
-            ),
-        );
-        assert(
-          await p.evaluate(
-            () =>
-              document.querySelector("#content").getBoundingClientRect()
-                .bottom <=
-              document
-                .querySelector(".entry-review-tools")
-                .getBoundingClientRect().top,
-          ),
-        );
-        if (id === "entry-start") {
-          await p.locator("#language").click();
-          assert.equal(
-            await p.locator("#language").getAttribute("aria-expanded"),
-            "true",
-          );
-          assert(
-            await p.locator('[role="listbox"]').evaluate((e) => {
-              const r = e.getBoundingClientRect();
-              return r.left >= 0 && r.right <= innerWidth;
-            }),
-          );
-          assert.equal(
-            await p
-              .locator('[role="option"][aria-selected="true"]')
-              .evaluate((e) => getComputedStyle(e).borderInlineStartWidth),
-            "0px",
-          );
-          await p.screenshot({
-            path: `${out}/language-${lang}-${width}.png`,
-            fullPage: true,
-          });
-          await p.keyboard.press("Escape");
-        }
-        if (id === "entry-start" && width === 390) {
-          assert(
-            await p.evaluate(() => {
-              const intro = document
-                  .querySelector(".entry-intro")
-                  .getBoundingClientRect(),
-                copy = document
-                  .querySelector(".entry-intro>p")
-                  .getBoundingClientRect();
-              return Math.abs(intro.bottom - copy.bottom - 24) < 2;
-            }),
-          );
-        }
-        if (id === "entry-login") {
-          assert(
-            await p.evaluate(
-              () =>
-                document.querySelector("form button").getBoundingClientRect()
-                  .top -
-                  document.querySelector(".entry-note").getBoundingClientRect()
-                    .bottom >=
-                24,
-            ),
-          );
-        }
-        await p.locator("h1").click();
-        await p.screenshot({
-          path: `${out}/${id}-${lang}-${width}.png`,
-          fullPage: true,
-        });
-        ok(`${id} ${lang} ${width} render`);
-      }
-  await p.setViewportSize({ width: 1440, height: 1000 });
-  await go("entry-start");
-  await p.locator("#language").focus();
-  await p.keyboard.press("Enter");
-  await p.keyboard.press("ArrowDown");
-  await p.keyboard.press("Escape");
-  assert.equal(await p.evaluate(() => document.activeElement.id), "language");
-  ok("entry language keyboard focus return");
-  const failed = await b.newContext();
-  await failed.addInitScript(() => {
-    Object.defineProperty(crypto.subtle, "digest", {
-      value: () => Promise.reject(new Error("test digest failure")),
+  for (const lang of ["en", "ko", "ar"]) for (const [path, view] of routes) {
+    const at = `${path}${view ? "?" + view : ""} ${lang}`;
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${base}/?lang=${lang}#${path}?lang=${lang}${view ? "&view=" + view : ""}`);
+    await page.locator(".security-entry-access form").first().waitFor();
+    const layout = await page.evaluate(() => {
+      const a = document.querySelector(".security-entry-access").getBoundingClientRect(), c = document.querySelector(".security-entry .entry-intro").getBoundingClientRect();
+      return { action: Math.round(a.width), context: Math.round(c.width), actionFirst: document.dir === "rtl" ? a.left > c.left : a.left < c.left, overflow: document.documentElement.scrollWidth - innerWidth };
     });
-  });
-  const fp = await failed.newPage();
-  await fp.goto(url + "#entry-start?lang=en");
-  await fp.locator(".entry-review-tools").evaluate((e) => (e.open = true));
-  await fp.getByRole("alert").waitFor();
-  assert(await fp.locator("#confirm-review").isDisabled());
-  assert.match(
-    await fp.getByRole("alert").innerText(),
-    /fingerprint unavailable/,
-  );
-  await failed.close();
-  ok("digest failure remains visible outside disabled review dialog");
-  assert.equal(external.length, 0);
-  assert.equal(errors.length, 0);
-  assert(!JSON.stringify({ requests, logs }).includes("SENSITIVE-EXAMPLE"));
-  assert(!JSON.stringify({ requests, logs }).includes("private-example"));
-  ok("no runtime errors, external requests or input values in diagnostics");
-  await writeFile(
-    out + "/report.json",
-    JSON.stringify({ checks, errors, external, browser: b.version() }, null, 2),
-  );
-  console.log(`${checks.length} entry checks PASS`);
+    check(`${at}: action column 440px before a 400px context column, no overflow`, layout.action === 440 && layout.context === 400 && layout.actionFirst && layout.overflow <= 1, JSON.stringify(layout));
+    const submit = page.locator(".security-entry-access form button[type=submit]").first();
+    await submit.focus(); await page.keyboard.press("Enter");
+    const empty = await page.evaluate(() => {
+      const box = document.querySelector(".security-entry-access");
+      const invalid = [...box.querySelectorAll("[aria-invalid=true]")];
+      const described = invalid.every((f) => (f.getAttribute("aria-describedby") ?? "").split(/\s+/).some((id) => (document.getElementById(id)?.textContent ?? "").trim()));
+      return { invalid: invalid.length, described, focus: document.activeElement === invalid[0], alert: !!box.querySelector("[role=alert]")?.textContent.trim() };
+    });
+    check(`${at}: an empty check marks the fields, describes each, focuses the first and states the problem`, empty.invalid > 0 && empty.described && empty.focus && empty.alert, JSON.stringify(empty));
+    const inputs = page.locator(".security-entry-access form input:visible");
+    for (let i = 0; i < (await inputs.count()); i++) await inputs.nth(i).fill(i === 0 ? secret : mail);
+    const selects = page.locator(".security-entry-access form select:visible");
+    for (let i = 0; i < (await selects.count()); i++) await selects.nth(i).selectOption({ index: 1 });
+    await page.waitForTimeout(100);
+    const typed = await page.evaluate(() => document.querySelectorAll(".security-entry-access [aria-invalid=true]").length);
+    check(`${at}: typing clears the invalid marks`, typed === 0, String(typed));
+    await submit.focus(); await page.keyboard.press("Enter");
+    const stored = await page.evaluate(() => JSON.stringify({ l: { ...localStorage }, s: { ...sessionStorage } }));
+    check(`${at}: entered values are not stored in the browser`, !stored.includes("SENSITIVE-EXAMPLE") && !stored.includes("private-example"));
+    await page.locator(".security-entry-access form button[type=button]").first().click();
+    const cleared = await page.evaluate(() => [...document.querySelectorAll(".security-entry-access form input")].every((e) => !e.value));
+    check(`${at}: clear empties every field`, cleared);
+  }
+  for (const [w, lang] of [[390, "en"], [1024, "ko"]]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    await page.goto(`${base}/?lang=${lang}#/login?lang=${lang}`);
+    await page.locator(".security-entry-access form").first().waitFor();
+    const m = await page.evaluate(() => { const a = document.querySelector(".security-entry-access").getBoundingClientRect(), c = document.querySelector(".security-entry .entry-intro").getBoundingClientRect(); return { stacked: c.top >= a.bottom - 1, action: Math.round(a.width), overflow: document.documentElement.scrollWidth - innerWidth }; });
+    check(`/login ${lang} ${w}: ${w < 1024 ? "columns stack" : "columns fit"} without overflow`, m.overflow <= 1 && (w < 1024 ? m.stacked : m.action <= 440), JSON.stringify(m));
+  }
+  check("no request other than a read of this origin was sent", sent.length === 0, sent.join(" | "));
+  check("no page error", errors.length === 0, errors.join(" | "));
+} catch (e) {
+  check("the script ran to the end", false, e.stack || e.message);
 } finally {
-  await b.close();
+  await browser.close();
+  for (const r of results) if (!args.quiet || r.startsWith("FAIL")) console.log(r);
+  console.log(`RESULT ${results.filter((r) => r.startsWith("PASS")).length} passed ${results.filter((r) => r.startsWith("FAIL")).length} failed`);
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { diagnosticCopy } from "../../../../service/diagnostic-copy";
 import type { Locale } from "../../../../shared/types";
 import { AdminError, type AdminClient } from "../../../../service/admin";
 import { c } from "../../../../service/copy";
@@ -317,7 +318,7 @@ export default function RevocationJobs({ l, api, wide, initial, self, revision, 
         <div className="live-tools"><button type="button" className="live-secondary" onClick={load}>{w.reload(l)}</button></div>
       </div>
       {page?.started_at && <p className="m01-note"><At l={l} template={b.notKept(l)} iso={page.started_at} /></p>}
-      {error !== null && <section className="live-error" role="alert"><h2>{w.loadFailed(l)}</h2><p>{failureText(l, error).body}</p><button type="button" className="live-secondary" onClick={load}>{c.tryAgain(l)}</button></section>}
+      {error !== null && <section className="live-error" role="alert"><h2>{w.loadFailed(l)}</h2><p>{failureText(l, error).body}</p>{page && <p className="m01-jobs-kept">{diagnosticCopy.kept(l)}</p>}<button type="button" className="live-secondary" onClick={load}>{c.tryAgain(l)}</button></section>}
       {!page && error === null && <p role="status" className="live-meta">{w.loading(l)}</p>}
       {page && open && !opened && error === null && <p role="status" className="live-meta m01-job-loading">{w.loading(l)}</p>}
       {page && (

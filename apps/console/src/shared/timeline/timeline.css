@@ -1,0 +1,47 @@
+.timeline {
+  display: grid;
+  gap: 8px;
+  inline-size: 100%;
+}
+.timeline-order,
+.timeline-empty {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.timeline-events {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.timeline-event {
+  display: grid;
+  gap: 6px;
+  padding-block: 12px;
+  border-block-end: 1px solid var(--border-control);
+}
+.timeline-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.timeline-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  font-size: 14px;
+}
+.timeline-facts div {
+  display: flex;
+  gap: 6px;
+}
+.timeline-facts dt,
+.timeline-late {
+  color: var(--text-muted);
+}
+.timeline-facts dd {
+  margin: 0;
+}

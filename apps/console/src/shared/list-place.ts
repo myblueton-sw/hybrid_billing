@@ -74,7 +74,14 @@ export function anchorOffset(container: Box, row: Box): number {
 
 const interrupts = ["wheel", "keydown", "pointerdown", "touchstart"] as const;
 
-export function armRestore(target: EventTarget, timeoutMs = 1500, now: () => number = () => Date.now()) {
+type Later = (step: () => void) => void;
+
+const defaultLater = (): readonly Later[] =>
+  typeof requestAnimationFrame === "function"
+    ? [(step) => { requestAnimationFrame(() => step()); }, (step) => { setTimeout(step, 120); }]
+    : [];
+
+export function armRestore(target: EventTarget, timeoutMs = 1500, now: () => number = () => Date.now(), later: readonly Later[] = defaultLater()) {
   const start = now();
   let cancelled = false;
   const stop = () => { cancelled = true; off(); };
@@ -82,12 +89,17 @@ export function armRestore(target: EventTarget, timeoutMs = 1500, now: () => num
   for (const e of interrupts) target.addEventListener(e, stop, true);
   return {
     run(place: Place, container: Scroller, find: (anchor: string) => Box | null, loadedAll: boolean): Outcome {
-      off();
-      if (cancelled) return "cancelled";
-      if (now() - start > timeoutMs) return "expired";
-      const row = find(place.anchor);
-      if (!row) return loadedAll ? "gone" : "beyond";
-      container.scrollTop += anchorOffset(container, row) - place.offset;
+      if (cancelled) { off(); return "cancelled"; }
+      if (now() - start > timeoutMs) { off(); return "expired"; }
+      const settle = () => {
+        const row = find(place.anchor);
+        if (row) container.scrollTop += anchorOffset(container, row) - place.offset;
+        return row;
+      };
+      if (!settle()) { off(); return loadedAll ? "gone" : "beyond"; }
+      let left = later.length;
+      if (left === 0) off();
+      for (const wait of later) wait(() => { if (!cancelled) settle(); if (--left === 0) off(); });
       return "restored";
     },
     dispose: off,

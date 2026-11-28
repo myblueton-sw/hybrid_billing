@@ -41,10 +41,11 @@ No screen saves or restores a scroll offset. No source file uses sessionStorage.
 
 **D1. Filters live in the address.**
 - A list's allowed filters, page size, cursor or snapshot, and view are address parameters. Each screen's record names them; that record is the allowlist (condition 2).
-- Filter, page-size, cursor and view changes **replace** the address entry. Two screens push today and move to replace:
-  - M03 (`access/Permissions.tsx:146`);
-  - B08 (`billing-runs/Screen.tsx:155`).
-  Browser Back therefore never steps through filter history.
+- Each screen keeps its existing history rule for filter, page-size, cursor and view changes:
+  - The identity lists push one entry per apply, clear, page-size change and page step, so that Back and Forward restore the list exactly. This is the HYB-304 plan's common contract item 6, applied in [HYB-379](../HYB-379/design.md) decision 1. M03 is one of these screens.
+  - B08 also pushes (`billing-runs/Screen.tsx:155`).
+  - Screens that replace today keep replacing.
+- This corrects the first version of D1, which moved M03 and B08 to replace. That would have contradicted the contract above. The design review took the first version's wording at face value, so the conflict was missed then.
 - O02's closed-history search moves into the address.
 - The P02–P05 link helper keeps each screen's allowlisted parameters, instead of keeping only `lang` and `view`.
 
@@ -111,8 +112,7 @@ Independent design review, 2026-11-29: approved with conditions, then approved o
 4. B09, B10, B11 and S04 collected: a trace that confirms no place is lost, and an amendment of D2 ([step 4](step-4-workbenches.md)).
 5. Under D1:
    - the P02–P05 link helper;
-   - the O02 history search;
-   - moving M03 (`access/Permissions.tsx:146`) and B08 (`billing-runs/Screen.tsx:155`) from push to replace.
+   - the O02 history search.
 6. Browser checks per screen, in EN, KO and AR: open an object, go back by the control and by browser Back, and confirm that filters, scroll anchor and focus are restored. `receipt-reader-qa`, `entry-qa` and `service-accounts-qa` must still pass.
 
 Each step merges on its own. The steps after 2 may be split into follow-up tickets if they grow.

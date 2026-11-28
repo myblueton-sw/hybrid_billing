@@ -264,7 +264,14 @@ export default function App() {
     if (connectionInspection)
       for (const key of [...next.keys()])
         if (key.startsWith("connection-")) next.delete(key);
-    location.hash = planningUrl(route.path, next, { ...changes, view: tab });
+    const url = planningUrl(route.path, next, { ...changes, view: tab });
+    const keys = Object.keys(changes);
+    if (keys.length > 0 && keys.every((k) => k === "lang")) {
+      history.replaceState(history.state, "", url);
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+      return;
+    }
+    location.hash = url;
   }
   function previewAudience(next: Audience, path?: string) {
     if (!canLeave()) return;

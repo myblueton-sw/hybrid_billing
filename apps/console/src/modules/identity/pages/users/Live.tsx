@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { anchorOffset, armRestore, pageScroller, placeContext, savePlace, takePlace } from "../../../../shared/list-place";
+import { closeObject, consumeReturn, openObject } from "../../../../shared/object-history";
 import { diagnosticCopy } from "../../../../service/diagnostic-copy";
 import type { Locale } from "../../../../shared/types";
 import { AdminError, attempt, pickupGone, sequence, type AdminClient, type Attempt, type ClockState, type CommandId, type SettingRow, type UserRow, type UsersPage } from "../../../../service/admin";
@@ -26,6 +28,7 @@ import "./live.css";
 import "./bulk.css";
 import { At, fill, Stamp } from "./Stamp";
 import { bare, fc } from "./filter-copy";
+import { filterKeys } from "./filter-model";
 import { appliedKeys, filterViews, linkOf, selectableIds, loginParts, lostPerson, membershipEnded, merge, noFilters, parseLink, queryOf, sameInstant, without as dropFilter, type FilterKey, type UserFilters } from "./filter-model";
 import { FilterBand, PagingArea, ScopeLine, type Paging } from "./filters";
 
@@ -693,8 +696,47 @@ export default function LiveUsers({ locale: l, view, session, onSignOut, onView,
     settings: data?.settings ?? [], own: self?.membership?.role_until ?? "" };
   const limit = setting(ctx.settings, "bulk_revocation_max_targets", 500);
   const days = data?.warning_days || setting(ctx.settings, "role_period_warning_days", 14);
-  const open = (id: string) => { setSelected(id); setNotice(""); setActionResult(null); setMode({ kind: "detail" }); setFocusTo(wide ? "" : "#live-detail-title"); };
-  const close = () => { const id = selected; setMode({ kind: "none" }); setSelected(""); setFocusTo(row(id)); };
+  const placeList = [view, ...filterKeys.map((k) => `${k}=${params.get(k) ?? ""}`)].join("&");
+  const where = placeContext(session, "M01", view, placeList);
+  const opener = (id: string) => (id ? document.querySelector<HTMLElement>(row(id)) : null);
+  const open = (id: string) => {
+    if (!wide && mode.kind === "none") {
+      const at = opener(id);
+      if (at) savePlace(where, { anchor: id, offset: anchorOffset(pageScroller(), at), pages: 1 });
+      openObject("M01", { "m01-step": "detail" });
+    }
+    setSelected(id); setNotice(""); setActionResult(null); setMode({ kind: "detail" }); setFocusTo(wide ? "" : "#live-detail-title");
+  };
+  const close = () => {
+    const id = selected;
+    if (params.get("m01-step") === "detail") closeObject("M01", { "m01-step": null });
+    setMode({ kind: "none" }); setSelected(""); setFocusTo(row(id));
+  };
+  const stepParam = params.get("m01-step") === "detail";
+  const hadStep = useRef(stepParam);
+  useEffect(() => {
+    if (hadStep.current && !stepParam && mode.kind !== "none") {
+      const id = selected;
+      setMode({ kind: "none" }); setSelected(""); setFocusTo(row(id));
+    }
+    hadStep.current = stepParam;
+  }, [stepParam]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (params.has("m01-step")) onParams({ "m01-step": null }); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
+  const restoring = useRef<ReturnType<typeof armRestore> | null>(null);
+  useEffect(() => {
+    if (mode.kind !== "none" || !consumeReturn("M01")) return;
+    restoring.current?.dispose();
+    restoring.current = armRestore(window);
+    return () => restoring.current?.dispose();
+  }, [mode.kind]);
+  useEffect(() => {
+    const armed = restoring.current;
+    if (!armed || mode.kind !== "none" || !data) return;
+    restoring.current = null;
+    const place = takePlace(where);
+    if (!place) { armed.dispose(); return; }
+    if (armed.run(place, pageScroller(), opener, true) === "restored") opener(place.anchor)?.focus({ preventScroll: true });
+  });
   const backToDetail = (action?: Action) => { setMode({ kind: "detail" }); setFocusTo(action ? `[data-action="${action}"]` : "#live-detail-title"); };
   const stranded = ctx.clock.recovery.stranded;
   const scope = <ScopeLine l={l} workspace={session.workspace} />;

@@ -243,6 +243,58 @@ async function o02Resize(lang) {
   check(`${at}: browser Back returns to the list, not the earlier plan`, (await page.locator(".live-list [data-plan]").count()) >= 3 && !(await hashOf()).includes("plan="), await hashOf());
 }
 for (const lang of ["en", "ar"]) await o02Resize(lang);
+
+async function m01(lang) {
+  const at = `M01 ${lang} 390`;
+  await page.setViewportSize({ width: 390, height: 360 });
+  await page.goto(`${base}/?service=api&lang=${lang}#/users?lang=${lang}`);
+  const rows = page.locator(".live-open[data-user-id]");
+  await rows.first().waitFor();
+  const count = await rows.count();
+  check(`${at}: the user list has at least three rows`, count >= 3, String(count));
+  const pick = rows.nth(Math.min(count - 1, 2));
+  const id = await pick.getAttribute("data-user-id");
+  await pick.scrollIntoViewIfNeeded();
+  await page.evaluate(() => scrollBy(0, -60));
+  check(`${at}: the list scrolls, so its position can be lost`, (await page.evaluate(() => scrollY)) > 0);
+  const before = await pick.evaluate((e) => Math.round(e.getBoundingClientRect().top));
+  await pick.click();
+  await settle();
+  check(`${at}: opening a user adds a marked history entry`, (await page.evaluate(() => history.state?.hb === "object" && history.state?.screen === "M01")) && (await hashOf()).includes("m01-step=detail"), await hashOf());
+  const focusedUser = () => page.evaluate(() => document.activeElement?.getAttribute("data-user-id") ?? "");
+  const back = async (label) => {
+    await settle();
+    const after = await page.locator(`.live-open[data-user-id="${id}"]`).evaluate((e) => Math.round(e.getBoundingClientRect().top));
+    check(`${at}: ${label} returns to the list`, !(await hashOf()).includes("m01-step=") && (await rows.count()) >= 3, await hashOf());
+    check(`${at}: ${label} returns focus to the user`, (await focusedUser()) === id, await focusedUser());
+    check(`${at}: ${label} puts the user back at its earlier position`, Math.abs(after - before) <= 2, `${before} -> ${after}`);
+  };
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await page.locator(".live-back").first().click();
+  await back("the back control");
+  await page.locator(`.live-open[data-user-id="${id}"]`).click();
+  await settle();
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await page.goBack();
+  await back("browser Back");
+}
+for (const lang of ["en", "ko", "ar"]) await m01(lang);
+
+async function m01Stale(lang) {
+  const at = `M01 ${lang} 390 stale step`;
+  await page.setViewportSize({ width: 390, height: 360 });
+  await page.goto(`${base}/?service=api&lang=${lang}#/users?lang=${lang}&m01-step=detail`);
+  const rows = page.locator(".live-open[data-user-id]");
+  await rows.first().waitFor();
+  await settle();
+  check(`${at}: a leftover step parameter is removed on arrival`, !(await hashOf()).includes("m01-step="), await hashOf());
+  await rows.nth(1).click();
+  await settle();
+  await page.goBack();
+  await settle();
+  check(`${at}: browser Back still returns to the list`, (await rows.count()) >= 3 && !(await hashOf()).includes("m01-step="), await hashOf());
+}
+for (const lang of ["en", "ar"]) await m01Stale(lang);
 check("no page errors", errors.length === 0, JSON.stringify(errors.slice(0, 3)));
 check("no confirmation dialog appeared", dialogs.length === 0, JSON.stringify(dialogs.slice(0, 3)));
 console.log(`RESULT ${passed} passed ${failed} failed`);

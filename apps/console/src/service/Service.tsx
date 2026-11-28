@@ -13,6 +13,7 @@ import { leaveDeliberately, stayAgain, watchRestore } from "../shared/unload-int
 import "./service.css";
 import { localPreviewLogin } from "./local-preview";
 import { afterSignIn, emailValid, localeOf, loginValid, passwordProblem, serviceUrl, shellLocale } from "./helpers";
+import { clearPlaces, identityChanged } from "../shared/list-place";
 export { serviceMode } from "./helpers";
 
 export function Notice({ locale: l }: { locale: Locale }) {
@@ -385,7 +386,11 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
   const [locale, setLocale] = useState<Locale>(() => localeOf(location.search));
   const [session, setSessionState] = useState<Session | null | undefined>(undefined);
   const sessionRef = useRef<Session | null | undefined>(undefined);
-  const setSession = useCallback((next: Session | null | undefined) => { sessionRef.current = next; setSessionState(next); }, []);
+  const setSession = useCallback((next: Session | null | undefined) => {
+    if (identityChanged(sessionRef.current, next)) clearPlaces();
+    sessionRef.current = next;
+    setSessionState(next);
+  }, []);
   const [failed, setFailed] = useState(false);
   const [hash, setHash] = useState(location.hash);
   useEffect(() => {

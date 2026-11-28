@@ -93,6 +93,18 @@ export function AppliedFilters({ l, id, chips, onRemove, onClear, fallback }: {
   );
 }
 
+export type RestartSelection = "none" | "kept" | "rebuild";
+
+export function ListRestart({ l, id, selection, onRestart, className }: { l: Locale; id: string; selection: RestartSelection; onRestart: () => void; className?: string }) {
+  const rest = selection === "kept" ? lc.restartKept(l) : selection === "rebuild" ? lc.restartRebuild(l) : lc.restartNone(l);
+  return (
+    <div className={className ? `list-restart ${className}` : "list-restart"} role="alert" data-selection={selection}>
+      <p><span className="live-strong">{lc.restartLead(l)}</span> {rest}</p>
+      <button type="button" id={id} className="live-secondary" onClick={onRestart}>{lc.startAgain(l)}</button>
+    </div>
+  );
+}
+
 export function ListSettings({ l, rows }: { l: Locale; rows: AccessSetting[] }) {
   if (rows.length === 0) return null;
   return (

@@ -90,3 +90,17 @@ test("permissions: the rows per page live in the address and the chips come from
     assert.ok(chips.every((c) => c.value !== "" && c.label !== ""));
   }
 });
+
+test("the list-restart notice says what happens to the selection, in every language", async () => {
+  const { ListRestart } = await import("./ListParts");
+  for (const l of ["en", "ko", "ar"] as const) {
+    const html = (selection: "none" | "kept" | "rebuild") => renderToStaticMarkup(<ListRestart l={l} id="x-start" selection={selection} onRestart={() => undefined} />);
+    for (const [s, words] of [["none", lc.restartNone(l)], ["kept", lc.restartKept(l)], ["rebuild", lc.restartRebuild(l)]] as const) {
+      const out = html(s);
+      assert.ok(out.includes(lc.restartLead(l)) && out.includes(words) && out.includes(lc.startAgain(l)), `${l} ${s}`);
+      assert.match(out, /role="alert"/);
+      assert.match(out, /id="x-start"/);
+    }
+    assert.notEqual(lc.restartKept(l), lc.restartRebuild(l));
+  }
+});

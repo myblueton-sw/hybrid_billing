@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { lc } from "../../../../shared/list/list-copy";
 import assert from "node:assert/strict";
 import * as nodeModule from "node:module";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -70,7 +71,9 @@ test("the paging area words counts, scan stops, failures and restarts truthfully
     assert.ok(squash(departed).includes(squash(fc.searchedUser(l).replace("{id}", "user-9"))), l);
     assert.ok(area({ next: "a:u1", paging: "failed" }).includes(fc.nextFailed(l)), l);
     const restart = area({ next: "a:u1", paging: "restart" });
-    assert.ok(restart.includes(fc.restart(l)[0]) && restart.includes(fc.startAgain(l)), l);
+    assert.ok(restart.includes(lc.restartLead(l)) && restart.includes(lc.restartNone(l)) && restart.includes(lc.startAgain(l)), l);
+    const keptPick = area({ next: "a:u1", paging: "restart", picked: 3 });
+    assert.ok(keptPick.includes(lc.restartKept(l)) && !keptPick.includes(lc.restartRebuild(l)), l);
     const changed = area({ next: "a:u1", changed: true });
     assert.ok(fc.changed(l).every((s) => changed.includes(s)), l);
     assert.ok(area({ next: "a:u1", compact: true }).includes("c"), l);

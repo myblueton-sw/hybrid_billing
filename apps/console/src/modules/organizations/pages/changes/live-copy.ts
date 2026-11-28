@@ -121,6 +121,7 @@ export const c = {
   membersMore: (l: Locale, kind: string) => t(l, `Load more changed members: ${kind}`, `변경된 구성원 더 불러오기: ${kind}`, `تحميل أعضاء متغيّرين آخرين: ${kind}`),
   membersShown: (l: Locale, n: number, total: number) => t(l, `Showing ${n} of ${total} changed members.`, `변경된 구성원 ${total}개 중 ${n}개를 표시합니다.`, `يُعرض ${n} من ${total} من الأعضاء المتغيّرين.`),
   membersLoading: (l: Locale) => t(l, "Loading…", "불러오는 중…", "جارٍ التحميل…"),
+  membersChanged: (l: Locale) => t(l, "This plan changed after it was shown, so no more members are added. The members shown are from the earlier read. Reload the page to see the plan's current state.", "이 계획은 표시된 뒤에 바뀌어 구성원을 더 추가하지 않습니다. 표시된 구성원은 이전 조회 기준입니다. 페이지를 새로 고쳐 계획의 현재 상태를 확인하세요.", "تغيّرت هذه الخطة بعد عرضها، لذا لا يُضاف أعضاء آخرون. الأعضاء المعروضون من القراءة السابقة. أعد تحميل الصفحة لرؤية الحالة الحالية للخطة."),
   membersFailed: (l: Locale) => t(l, "More changed members could not be loaded. The members already shown are unchanged.", "변경된 구성원을 더 불러오지 못했습니다. 이미 표시된 구성원은 그대로입니다.", "تعذّر تحميل أعضاء متغيّرين آخرين. لم يتغيّر الأعضاء المعروضون."),
   membersTryAgain: (l: Locale, kind: string) => t(l, `Try again: ${kind}`, `다시 시도: ${kind}`, `إعادة المحاولة: ${kind}`),
   diff: (l: Locale) => t(l, "Changed members", "변경된 구성원", "الأعضاء المتغيّرون"),

@@ -475,12 +475,14 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
   const [historyMore, setHistoryMore] = useState(false);
   const [matching, setMatching] = useState<Record<string, number>>({});
   const [historyReset, setHistoryReset] = useState(false);
+  const [historyRead, setHistoryRead] = useState<Record<string, string>>({});
   const lastRevision = useRef("");
   const historyKey = view !== "result" || !page ? null : historyQ ? `q|${page.revision}|${historyQ}` : historyMore && page.closed.next ? `more|${page.revision}` : null;
   const history = usePages<PlanRow>(historyKey, async (after) => {
     const asked = historyKey ?? "";
     const got = await api.closedPlans({ q: historyQ || undefined, after: after || (historyQ ? undefined : page?.closed.next), limit: 50 });
     setMatching((was) => ({ ...was, [asked]: got.matching }));
+    setHistoryRead((was) => ({ ...was, ...Object.fromEntries(got.plans.map((p) => [p.id, got.server_time])) }));
     return { rows: got.plans, next: got.next, stopped: false };
   }, (e) => { if (e instanceof AdminError && e.failure === "denied") { setDenied(true); return true; } return false; });
   const pageRevision = page?.revision ?? "";
@@ -1090,6 +1092,7 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
     main = list(open);
     panel = selected ? (
       <section className="live-step o02-detail" aria-labelledby="o02-plan-title">
+        {!page.plans.some((p) => p.id === selected.id) && selected.id in historyRead && <dl className="o02-history-read"><ReadAt l={l} at={historyRead[selected.id]} /></dl>}
         <Detail l={l} p={selected} page={page} parties={parties} members={allMembers} full={view === "impact"} readMembers={api.planMembers} onRefused={membersRefused} />
         {view === "impact" ? (
           <ImpactActions l={l} p={selected} onDecision={() => onView("approval", { plan: selected.id, done: "open" })} onAnother={() => onView("targets")} />
@@ -1148,6 +1151,7 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
     );
     panel = selected ? (
       <section className="live-step o02-detail" aria-labelledby="o02-plan-title">
+        {!page.plans.some((p) => p.id === selected.id) && selected.id in historyRead && <dl className="o02-history-read"><ReadAt l={l} at={historyRead[selected.id]} /></dl>}
         <Detail l={l} p={selected} page={page} parties={parties} members={allMembers} full readMembers={api.planMembers} onRefused={membersRefused} />
         <p className="live-note">{c.readOnly(l)}</p>
         {selected.state === "activated" && selected.activated_revision > 0 && <p className="o02-link"><a href={o01Href(selected)}>{c.o01Link(l, day(l, selected.change.from), selected.activated_revision)}</a></p>}

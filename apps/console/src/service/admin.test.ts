@@ -618,13 +618,15 @@ test("the plans read carries the closed history facts and the closed plans read 
   assert.deepEqual(bare.closed, { total: 0, next: "", kept: 0, dropped: 0 });
   const odd = await adminClient("t", fake(200, { revision: "r", plans: [], closed: { total: "5", next: 7, kept: -1, dropped: 1.5 } }).f).plans();
   assert.deepEqual(odd.closed, { total: 0, next: "", kept: 0, dropped: 0 });
-  const r = fake(200, { plans: [{ id: "p-1", state: "discarded" }], next: "12", matching: 40, closed: facts, q: "ann" });
+  const r = fake(200, { plans: [{ id: "p-1", state: "discarded" }], next: "12", matching: 40, closed: facts, q: "ann", server_time: "2026-11-29T10:05:00Z" });
   const got = await adminClient("t", r.f).closedPlans({ after: "71", limit: 50, q: "a b" });
   assert.equal(r.calls[0].url, "/api/v1/organizations/plans/closed?after=71&limit=50&q=a+b");
   assert.deepEqual([got.plans.length, got.plans[0].id, got.next, got.matching, got.q, got.closed.total], [1, "p-1", "12", 40, "ann", 120]);
   const none = fake(200, { plans: [], next: "", matching: 0, closed: facts, q: "" });
   await adminClient("t", none.f).closedPlans();
   assert.equal(none.calls[0].url, "/api/v1/organizations/plans/closed");
+  assert.equal(got.server_time, "2026-11-29T10:05:00Z");
+  assert.equal((await adminClient("t", fake(200, { plans: [], next: "", server_time: 5 }).f).closedPlans()).server_time, "");
   for (const bad of [{}, { plans: [] }, { plans: "x", next: "" }, { plans: [], next: 5 }]) {
     await assert.rejects(adminClient("t", fake(200, bad).f).closedPlans(), (e: AdminError) => e.failure === "invalid", JSON.stringify(bad));
   }

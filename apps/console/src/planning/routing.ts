@@ -22,6 +22,16 @@ export type ResolvedRoute = {
   legacyId?: string;
   denied: boolean;
 };
+export const onboardingStage: Record<string, string> = {
+  start: "path",
+  profile: "path",
+  attribution: "path",
+  connection: "permissions",
+  diagnostics: "permissions",
+  schedule: "permissions",
+  "first-receipt": "first-data",
+  readiness: "activation",
+};
 const interimSteps = new Set([
   "start",
   "profile",
@@ -113,7 +123,7 @@ export function resolveRoute(
         !(screen.id === "S02" && interimSteps.has(suffix[0])))
     )
       return fallback();
-    step = suffix[0];
+    step = screen.id === "S02" && suffix[0] ? (onboardingStage[suffix[0]] ?? suffix[0]) : suffix[0];
   } else {
     if (suffix.length > 2) return fallback();
     objectId = suffix[0];

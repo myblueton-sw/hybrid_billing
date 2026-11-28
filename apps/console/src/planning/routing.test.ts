@@ -92,10 +92,9 @@ test("object tabs and interim wizard steps resolve deterministically", () => {
   assert.equal(r.objectId, "RUN-0001");
   assert.equal(r.tab, "comparison");
   assert.equal(r.query.get("period"), "2026-10");
-  assert.equal(
-    resolveRoute("#/onboarding/first-receipt", context("admin")).step,
-    "first-receipt",
-  );
+  for (const [old, stage] of [["start", "path"], ["profile", "path"], ["attribution", "path"], ["connection", "permissions"], ["diagnostics", "permissions"], ["schedule", "permissions"], ["first-receipt", "first-data"], ["readiness", "activation"]])
+    assert.equal(resolveRoute("#/onboarding/" + old, context("admin")).step, stage, old);
+  assert.equal(resolveRoute("#/onboarding/first-data", context("admin")).step, "first-data");
 });
 test("unbound actions confer no permissions; view catalog refuses wrong classes and grants", () => {
   for (const p of viewPermissions) {

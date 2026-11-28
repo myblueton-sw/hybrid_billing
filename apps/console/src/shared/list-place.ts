@@ -44,6 +44,22 @@ export function clearPlaces(): void {
 
 export const placeCount = (): number => places.size;
 
+type Frame = Pick<PlaceContext, "audience" | "mode" | "scenario" | "persona">;
+let frame: Frame = { audience: "", mode: "", scenario: "", persona: "" };
+
+export function setPlaceFrame(f: Frame): void {
+  frame = { audience: f.audience, mode: f.mode, scenario: f.scenario, persona: f.persona };
+}
+
+export const placeContext = (who: { workspace: string; user: string }, screen: string, scope: string, list: string): PlaceContext =>
+  ({ workspace: who.workspace, user: who.user, ...frame, screen, scope, list });
+
+export const pageScroller = () => ({
+  getBoundingClientRect: () => ({ top: 0 }),
+  get scrollTop() { return scrollY; },
+  set scrollTop(v: number) { scrollTo({ top: v, behavior: "instant" }); },
+});
+
 type Identity = { user: string; workspace: string; csrf: string } | null | undefined;
 
 export const identityChanged = (was: Identity, next: Identity): boolean =>

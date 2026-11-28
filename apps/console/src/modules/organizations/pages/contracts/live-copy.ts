@@ -122,6 +122,7 @@ export const k = {
   filters: (l: Locale, n: number) => (n ? t(l, `Filters · ${n} active`, `필터 · ${n}개 적용`, `عوامل التصفية · ${n} نشطة`) : t(l, "Filters", "필터", "عوامل التصفية")),
   any: (l: Locale) => t(l, "Any", "전체", "الكل"),
   countOf: (l: Locale, n: number, m: number) => t(l, `${n} of ${m} contracts`, `계약 ${m}개 중 ${n}개`, `${n} من ${m} عقود`),
+  placeGone: (l: Locale) => t(l, "The contract you were looking at is no longer in this list.", "보던 계약이 더 이상 이 목록에 없습니다.", "العقد الذي كنت تنظر إليه لم يعد في هذه القائمة."),
   notFound: (l: Locale) => t(l, "This contract is not available.", "이 계약을 볼 수 없습니다.", "هذا العقد غير متاح."),
   showAll: (l: Locale) => t(l, "Show all contracts", "모든 계약 보기", "عرض كل العقود"),
   back: (l: Locale) => t(l, "Back to contracts", "계약 목록으로", "العودة إلى العقود"),

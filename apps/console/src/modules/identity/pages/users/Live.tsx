@@ -838,7 +838,7 @@ export default function LiveUsers({ locale: l, view, session, onSignOut, onView,
   const failure = error ? failureText(l, error) : null;
   const count = data ? countLine(data) : "";
   const paging_ = data && (
-    <PagingArea l={l} next={data.next} nextLogin={data.next_login} stopped={data.scan_stopped} paging={paging} changed={changed} count={count} compact={!wide && typeof matchMedia === "function" && matchMedia("(max-width: 767px)").matches}
+    <PagingArea l={l} next={data.next} nextLogin={data.next_login} stopped={data.scan_stopped} paging={paging} changed={changed} count={count} picked={picked.size} compact={!wide && typeof matchMedia === "function" && matchMedia("(max-width: 767px)").matches}
       onMore={more} onReload={() => void load()} onRestart={() => void load()} />
   );
   const filtered = applied > 0;

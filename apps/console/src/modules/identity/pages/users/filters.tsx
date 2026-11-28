@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { ListRestart } from "../../../../shared/list/ListParts";
 import type { Locale } from "../../../../shared/types";
 import close from "../../../../../../../packages/design-system/assets/icons/close.svg";
 import chevron from "../../../../../../../packages/design-system/assets/icons/chevron-down.svg";
@@ -141,8 +142,8 @@ export function SearchedUpTo({ l, next, login }: { l: Locale; next: string; logi
 
 export type Paging = "idle" | "more" | "failed" | "restart";
 
-export function PagingArea({ l, next, nextLogin, stopped, paging, changed, count, compact, onMore, onReload, onRestart }: {
-  l: Locale; next: string; nextLogin: string; stopped: boolean; paging: Paging; changed: boolean; count: string; compact: boolean;
+export function PagingArea({ l, next, nextLogin, stopped, paging, changed, count, compact, picked = 0, onMore, onReload, onRestart }: {
+  l: Locale; next: string; nextLogin: string; stopped: boolean; paging: Paging; changed: boolean; count: string; compact: boolean; picked?: number;
   onMore: () => void; onReload: () => void; onRestart: () => void;
 }) {
   const busy = paging === "more";
@@ -156,10 +157,7 @@ export function PagingArea({ l, next, nextLogin, stopped, paging, changed, count
         </div>
       )}
       {paging === "restart" ? (
-        <div className="m01-restart m01-more" role="alert">
-          <p>{fc.restart(l).map((s, i) => <span key={i} className={i === 0 ? "live-strong" : undefined}>{i ? " " : ""}{s}</span>)}</p>
-          <button type="button" id="m01-start-again" className="live-secondary m01-more-button" onClick={onRestart}>{fc.startAgain(l)}</button>
-        </div>
+        <ListRestart l={l} id="m01-start-again" className="m01-restart m01-more" selection={picked > 0 ? "kept" : "none"} onRestart={onRestart} />
       ) : paging === "failed" ? (
         <div className="m01-more" role="alert">
           <p>{fc.nextFailed(l)}</p>

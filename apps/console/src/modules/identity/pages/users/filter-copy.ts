@@ -112,11 +112,6 @@ export const fc = {
     t(l, "Changes that come only from time passing, such as a role period ending, are not detected.", "역할 기간 종료처럼 시간이 지나서 생기는 변화는 감지하지 않습니다.",
       "التغييرات الناتجة عن مرور الوقت فقط، مثل انتهاء مدة الدور، لا تُكتشف."),
   ],
-  restart: (l: Locale) => [
-    t(l, "The list changed while you were paging.", "페이지를 넘기는 동안 목록이 바뀌었습니다.", "تغيّرت القائمة أثناء التنقل بين الصفحات."),
-    t(l, "Start again from the first page.", "첫 페이지부터 다시 시작하세요.", "ابدأ من جديد من الصفحة الأولى."),
-  ],
-  startAgain: (l: Locale) => t(l, "Start again", "처음부터 다시", "البدء من جديد"),
   departedRow: (l: Locale) => t(l, "Departed (login and email removed)", "퇴사(로그인 ID·이메일 삭제됨)", "مغادر (أُزيل اسم الدخول والبريد الإلكتروني)"),
   linkIssued: (l: Locale) => t(l, "Issued, expires {at}", "발급됨 · {at} 만료", "صادر، ينتهي في {at}"),
   linkWithInvitation: (l: Locale) => t(l, "Issued, expires with the invitation", "발급됨 · 초대와 함께 만료", "صادر، وينتهي مع الدعوة"),

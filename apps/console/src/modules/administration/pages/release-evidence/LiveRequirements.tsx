@@ -360,13 +360,13 @@ function RequirementBody({ r, reduced, ...shared }: Shared & { r: RequirementRow
   );
 }
 
-function RequirementDetail({ l, page, r, mode }: { l: Locale; page: EvidencePage; r: RequirementRow; mode: "split" | "step" }) {
+function RequirementDetail({ l, page, r, mode, keep }: { l: Locale; page: EvidencePage; r: RequirementRow; mode: "split" | "step"; keep: Record<string, string> }) {
   const n = r.target.slice("trace-requirement-".length);
   const already = r.retire !== null ? pendingRetire(page, "release_trace", r.retire) : null;
   const sample = page.requirements.origin === "sample_seed";
   const states = sortBuilds(Object.keys(r.states ?? {})).map((b) => [b, (r.states ?? {})[b]] as const);
   return (
-    <DetailShell l={l} mode={mode} title={<Label value={r.label} />} closeTo={href(l, "requirements")} opener={rowId("evidence-requirement", n)}>
+    <DetailShell l={l} mode={mode} title={<Label value={r.label} />} closeTo={href(l, "requirements", keep)} opener={rowId("evidence-requirement", n)}>
       <dl className="p05-sum">
         <div><dt>{k.source(l)}</dt><dd><Known l={l} value={r.source} /></dd></div>
         <div><dt>{k.ownerRef(l)}</dt><dd><Known l={l} value={r.owner} /> <span className="p05-small p05-muted">{k.ownerHint(l)}</span></dd></div>
@@ -486,7 +486,8 @@ export function RequirementsView(shared: Shared & { table?: RequirementsTable })
   const list = { ...page.requirements.requirements, rows: table.rows };
   const active = filtering(table.filter);
   const selected = selection.requirement ? requirementByTarget(page, "trace-requirement-" + selection.requirement) : undefined;
-  if (selected && mode === "step") return <RequirementDetail l={l} page={page} r={selected} mode="step" />;
+  const keep: Record<string, string> = Object.fromEntries(([["from", selection.from], ["to", selection.to]] as const).filter(([, v]) => v !== ""));
+  if (selected && mode === "step") return <RequirementDetail l={l} page={page} r={selected} mode="step" keep={keep} />;
   const open = !!selected;
   const reduced = open && mode === "split";
   return (
@@ -531,7 +532,7 @@ export function RequirementsView(shared: Shared & { table?: RequirementsTable })
           </ListOr>}
           <TableFoot l={l} table={table} />
         </div>
-        {reduced && selected && <RequirementDetail l={l} page={page} r={selected} mode="split" />}
+        {reduced && selected && <RequirementDetail l={l} page={page} r={selected} mode="split" keep={keep} />}
       </div>
     </>
   );

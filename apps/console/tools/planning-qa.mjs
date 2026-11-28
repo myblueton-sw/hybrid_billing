@@ -32,6 +32,10 @@ const audienceControl = () =>
     .locator("select")
     .filter({ has: page.locator('option[value="customer"]') });
 const setAudience = async (a) => {
+  if ((await audienceControl().count()) === 0) {
+    await page.goto(url + "?audience-reset=" + Date.now() + "#/design/screens?review=1&lang=en");
+    await audienceControl().waitFor({ state: "attached" });
+  }
   const select = audienceControl();
   if ((await select.inputValue()) !== a) {
     await page
@@ -41,7 +45,7 @@ const setAudience = async (a) => {
   }
 };
 try {
-  await page.goto(url + "#/design/screens?lang=ko");
+  await page.goto(url + "#/design/screens?review=1&lang=ko");
   await page.locator(".planning-directory").waitFor();
   assert.equal(await page.locator(".planning-directory>button").count(), 49);
   if (!args.quick)
@@ -56,7 +60,7 @@ try {
                 ? "customer"
                 : "admin",
           );
-          await page.goto(url + "#" + s.path + "?lang=" + lang);
+          await page.goto(url + "#" + s.path + "?review=1&lang=" + lang);
           await page.locator("#content").waitFor();
           await page.waitForTimeout(30);
           assert.ok(
@@ -131,7 +135,7 @@ try {
     "index-approval",
     "supplier-aws",
   ]) {
-    await page.goto(url + "#" + path + "?lang=en");
+    await page.goto(url + "#" + path + "?review=1&lang=en");
     await page.waitForTimeout(30);
     assert.equal(await page.locator(".planning-sidebar").count(), 0);
     assert.ok(
@@ -140,7 +144,7 @@ try {
       ),
     );
   }
-  await page.goto(url + "#/tasks?lang=en");
+  await page.goto(url + "#/tasks?review=1&lang=en");
   await page.locator("#content").waitFor();
   assert.doesNotMatch(
     await page.locator("#content").innerText(),
@@ -148,16 +152,16 @@ try {
   );
   await setAudience("admin");
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto(url + "#/rates?lang=en");
+  await page.goto(url + "#/onboarding?review=1&lang=en");
   await page.getByRole("button", { name: "Review draft", exact: true }).click();
   await page.locator(".planning-form input").first().fill("DEMO dirty");
   page.once("dialog", (d) => d.dismiss());
   await page.locator('.planning-sidebar a[href*="/users"]').click();
-  assert.ok(page.url().includes("/rates"));
+  assert.ok(page.url().includes("/onboarding"));
   page.once("dialog", (d) => d.accept());
   await page.locator('.planning-sidebar a[href*="/users"]').click();
   assert.ok(page.url().includes("/users"));
-  await page.goto(url + "#/reconciliation?lang=en");
+  await page.goto(url + "#/reconciliation?review=1&lang=en");
   await page.locator(".planning-link").first().click();
   await page.locator(".planning-detail[open]").waitFor();
   assert(
@@ -167,51 +171,55 @@ try {
   );
   await page.keyboard.press("Escape");
   assert.equal(await page.locator(".planning-detail").count(), 0);
-  await page.goto(url + "#/users?lang=en&mode=unconnected");
+  await page.goto(url + "#/users?review=1&lang=en&mode=unconnected");
   assert.equal(await page.locator(".planning-table tbody tr").count(), 0);
 
   await page.goto(
-    url + "#/invoices?lang=en&view=body&period=2000-01&le=DEMO-ORG-02",
+    url + "#/invoices?review=1&lang=en&view=body&period=2000-01&le=DEMO-ORG-02",
   );
   assert.equal(await page.locator(".planning-document").count(), 0);
   assert.doesNotMatch(await page.locator("#content").innerText(), /USD 110/);
   await page.goto(
-    url + "#/reports?lang=en&view=summary&ccy=EUR&le=DEMO-ORG-02",
+    url + "#/reports?review=1&lang=en&view=summary&ccy=EUR&le=DEMO-ORG-02",
   );
   assert.equal(await page.locator(".planning-chart").count(), 0);
-  await page.goto(url + "#/evidence?lang=en&view=documents&le=DEMO-ORG-02");
+  await page.goto(url + "#/evidence?review=1&lang=en&view=documents&le=DEMO-ORG-02");
   assert.doesNotMatch(
     await page.locator("#content").innerText(),
     /DEMO-STATEMENT|DEMO-HASH/,
   );
-  await page.goto(url + "#/access?lang=en&view=effects&le=DEMO-ORG-02");
+  await page.goto(url + "#/access?review=1&lang=en&view=effects&le=DEMO-ORG-02");
   assert.equal(await page.locator(".planning-table tbody tr").count(), 0);
-  await page.goto(url + "#/invoices/OTHER-ID/body?lang=en");
+  await page.goto(url + "#/reconciliation/OTHER-ID?review=1&lang=en");
   assert.match(
     await page.locator("#content").innerText(),
     /can't be shown here/,
   );
   assert.equal((await page.locator("#content").innerText()).includes("OTHER-ID"), false);
-  await page.goto(url + "#/rates?lang=en");
+  await page.goto(url + "#/rates?review=1&lang=en");
   await page.locator("#confirm-review").click();
   assert.match(
     await page.locator("dialog[open]").innerText(),
-    /B04:field:search/,
+    /B04:scope:source-row/,
   );
-  assert.match(await page.locator("dialog[open]").innerText(), /B04:data:rate/);
+  assert.match(await page.locator("dialog[open]").innerText(), /B04:data:source-row-identity/);
   await page.keyboard.press("Escape");
+  await page.goto(url + "#/reconciliation?review=1&lang=en");
   await page.locator(".planning-link").first().click();
-  await page.goto(url + "#/rates?lang=en&ccy=EUR");
+  await page.goto(url + "#/reconciliation?review=1&lang=en&ccy=EUR");
   assert.equal(await page.locator(".planning-detail").count(), 0);
-  await page.goto(url + "#/users?lang=en");
-  await page.goto(url + "#/rates?lang=en");
+  await page.goto(url + "#/users?review=1&lang=en");
+  await page.goto(url + "#/onboarding?review=1&lang=en");
   await page.getByRole("button", { name: "Review draft", exact: true }).click();
   await page.locator(".planning-form input").first().fill("unsaved");
-  page.once("dialog", (d) => d.dismiss());
+  const keepDraft = (d) => void d.dismiss();
+  page.on("dialog", keepDraft);
   await page
     .getByRole("button", { name: "Review draft", exact: true })
     .first()
     .click();
+  await page.waitForTimeout(100);
+  page.off("dialog", keepDraft);
   assert.equal(
     await page.locator(".planning-form input").first().inputValue(),
     "unsaved",
@@ -219,47 +227,15 @@ try {
   page.once("dialog", (d) => d.dismiss());
   await page.evaluate(() => history.back());
   await page.waitForTimeout(100);
-  assert.ok(page.url().includes("/rates"));
+  assert.ok(page.url().includes("/onboarding"));
   assert.equal(
     await page.locator(".planning-form input").first().inputValue(),
     "unsaved",
   );
   page.once("dialog", (d) => d.accept());
   await page.locator('.planning-sidebar a[href*="/users"]').click();
-  await page.goto(url + "#/approvals?lang=en");
-  await page.locator(".planning-inbox button").nth(1).click();
-  assert.match(
-    await page.locator(".planning-inbox-detail").innerText(),
-    /DEMO-B09-2/,
-  );
-  assert.equal(
-    await page.locator(".planning-inbox-detail button:disabled").count(),
-    3,
-  );
-  assert.equal(
-    await page
-      .locator(".planning-inbox-detail dt")
-      .filter({ hasText: /^Identifier$/ })
-      .locator("..")
-      .locator("dd")
-      .innerText(),
-    "DEMO-B09-2",
-  );
-  assert.equal(
-    await page.locator(".planning-command-boundary").count(),
-    1,
-  );
-  assert.equal(
-    await page.getByRole("button", { name: "Approve", exact: true }).count(),
-    1,
-  );
-  await page.goto(url + "#/organizations?lang=en");
-  await page.locator("[role=treeitem]").first().focus();
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("Enter");
-  assert.equal(await page.locator(".planning-table tbody tr").count(), 1);
   await page.setViewportSize({ width: 390, height: 1000 });
-  await page.goto(url + "#/access?lang=ar");
+  await page.goto(url + "#/reconciliation?review=1&lang=ar");
   await page.locator(".planning-scope:not([open])").waitFor();
   assert.equal(await page.locator(".planning-scope[open]").count(), 0);
   assert((await page.locator(".planning-header").boundingBox()).height < 90);

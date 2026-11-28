@@ -421,7 +421,7 @@ export async function load(
   }
   if (response.status === 404 || response.status === 501) {
     await response.body?.cancel().catch(() => {});
-    return { kind: "unconnected" };
+    return { kind: response.status === 501 ? "unsupported" : "unconnected" };
   }
   let body: unknown;
   try {

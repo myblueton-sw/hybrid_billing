@@ -286,12 +286,12 @@ test("request transport is same-origin read-only, uncached and never follows red
   );
   assert.equal(calls, 1);
 });
-test("only route-not-supported statuses are unconnected and delegation performs no fetch", async () => {
-  for (const status of [404, 501])
+test("a missing route is unconnected, an unsupported capability is unsupported, and delegation performs no fetch", async () => {
+  for (const [status, kind] of [[404, "unconnected"], [501, "unsupported"]] as const)
     await withFetch(
       async () => new Response("not a DTO", { status }),
       async () =>
-        assert.deepEqual(await load(q(), signal()), { kind: "unconnected" }),
+        assert.deepEqual(await load(q(), signal()), { kind }),
     );
   await withFetch(
     async () => {

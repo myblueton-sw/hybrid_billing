@@ -124,7 +124,9 @@ function ApprovalScreen({
         ? "loaded"
         : current?.result?.kind === "unconnected"
           ? "unconnected"
-          : "loading";
+          : current?.result?.kind === "unsupported"
+            ? "unsupported"
+            : "loading";
   const decision = useDecision(data, selected, JSON.stringify([key, data?.snapshot, data?.permission_revision]), phase === "loading" || phase === "error", () => reload(false));
   const documents = useDocuments(data, selected, JSON.stringify([key, data?.snapshot, data?.permission_revision]), phase === "loading" || phase === "error");
   const drafts=useDrafts(),[draftEditing,setDraftEditing]=useState(false);
@@ -341,7 +343,7 @@ function ApprovalScreen({
               "요청을 불러오는 중입니다…",
               "جارٍ قراءة الطلبات…",
             )
-          : phase === "unconnected"
+          : phase === "unconnected" || phase === "unsupported"
             ? t(
                 l,
                 "Request count is unconfirmed",
@@ -416,6 +418,11 @@ function ApprovalScreen({
               </bdi>
             </p>
           </details>
+        </section>
+      ) : phase === "unsupported" ? (
+        <section className="b09-unconnected b09-unsupported" role="status">
+          <h2>{t(l, "This request type is not supported yet", "이 요청 유형은 아직 지원하지 않습니다", "نوع الطلب هذا غير مدعوم بعد")}</h2>
+          <p>{t(l, "The service does not serve this request type, so no requests are shown. Choose another type.", "서비스가 이 요청 유형을 제공하지 않아 요청을 표시하지 않습니다. 다른 유형을 선택하세요.", "لا تقدم الخدمة نوع الطلب هذا، لذا لا تُعرض طلبات. اختر نوعًا آخر.")}</p>
         </section>
       ) : phase === "unconnected" ? (
         <section className="b09-unconnected">

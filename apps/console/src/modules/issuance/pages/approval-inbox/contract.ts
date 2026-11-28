@@ -82,4 +82,4 @@ export type Data = {
   records: ApprovalRecord[];
 };
 export type ReadResult =
-  { kind: "loaded"; data: Data } | { kind: "unconnected" };
+  { kind: "loaded"; data: Data } | { kind: "unconnected" } | { kind: "unsupported" };

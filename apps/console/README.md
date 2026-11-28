@@ -35,12 +35,12 @@ Standard and Evidence share the same intake implementation. Evidence adds the `e
 Every implemented screen exposes a review button and stable item IDs. FIX is scoped to the source fingerprint, locale, exact width, profile, mode, visible state and item list. Only an explicit owner acknowledgment writes a local record. This is not authenticated or durable project acceptance. Export and reconcile evidence through the ticket/Git process. Backend integration, other variants and native-language acceptance remain excluded.
 
 ```sh
-npm run qa -- --playwright-module "path to installed playwright" --chromium "path to chromium executable"
+npm run qa:planning -- --url http://127.0.0.1:5173/ --playwright-module "path to installed playwright" --chromium "path to chromium executable"
 npm run qa:work -- --playwright-module "path to installed playwright" --chromium "path to chromium executable"
 npm run qa:entry -- --playwright-module "path to installed playwright" --chromium "path to chromium executable"
 ```
 
-All runners accept `--url`; the original `qa` runner also accepts `--output`. Playwright/browser are QA prerequisites, not application runtime dependencies. Reports/screenshots go to ignored `qa-output`. Tests use isolated browser storage and never record real owner acceptance.
+All runners accept `--url`. `qa:planning` runs against the console without a service session and opens every screen in review mode (`review=1`). It is the only mode in which the design directory and the audience preview exist. Add `--quick 1` to skip the per-screen pass. Playwright/browser are QA prerequisites, not application runtime dependencies. Reports/screenshots go to ignored `qa-output`. Tests use isolated browser storage and never record real owner acceptance.
 
 The header account chooser currently offers two synthetic scopes; the full baseline searchable account workflow and background-job engine are not ported. Profiles/data modes are in separate review tools below the screen.
 

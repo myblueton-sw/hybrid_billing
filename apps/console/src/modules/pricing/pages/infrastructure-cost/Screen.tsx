@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { PermittedOptions } from "../../../../shared/PermittedOptions";
 import SlowReadHint from "../../../../shared/SlowReadHint";
 import { setNavigationGuard } from "../../../../shared/navigation";
 import type { Locale } from "../../../../shared/types";
@@ -338,13 +339,7 @@ export default function Screen({
             <option value="">
               {t(l, "All providers", "전체 공급사", "كل المزوّدين")}
             </option>
-            {(data?.options.providers ?? [query.get("provider") ?? "VMware"])
-              .filter(Boolean)
-              .map((v) => (
-                <option value={v} key={v}>
-                  {v}
-                </option>
-              ))}
+            <PermittedOptions l={l} current={query.get("provider") ?? ""} listed={data?.options.providers} />
           </select>
         </label>
         <label htmlFor="infra-period">
@@ -363,11 +358,7 @@ export default function Screen({
                 "كل أشهر بدء الرسوم",
               )}
             </option>
-            {data?.options.periods.map((v) => (
-              <option key={v} value={v}>
-                {v}
-              </option>
-            ))}
+            <PermittedOptions l={l} current={query.get("period") ?? ""} listed={data?.options.periods} skip={["all"]} />
           </select>
         </label>
         <label htmlFor="infra-basis">

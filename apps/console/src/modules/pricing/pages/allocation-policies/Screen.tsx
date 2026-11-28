@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { PermittedOptions } from "../../../../shared/PermittedOptions";
 import SlowReadHint from "../../../../shared/SlowReadHint";
 import type { Locale } from "../../../../shared/types";
 import { text as t } from "../../../../shared/copy";
@@ -375,13 +376,7 @@ export default function Screen({
                 "كل المزوّدين المصرّح بهم",
               )}
             </option>
-            {(source?.data.options.providers ?? [query.get("provider") ?? ""])
-              .filter(Boolean)
-              .map((v) => (
-                <option key={v} value={v}>
-                  {v}
-                </option>
-              ))}
+            <PermittedOptions l={l} current={query.get("provider") ?? ""} listed={source?.data.options.providers} />
           </select>
         </label>
         <label htmlFor="allocation-month">
@@ -400,11 +395,7 @@ export default function Screen({
                 "كل أشهر بدء الرسوم",
               )}
             </option>
-            {source?.data.options.periods.map((v) => (
-              <option key={v} value={v}>
-                {v}
-              </option>
-            ))}
+            <PermittedOptions l={l} current={query.get("period") ?? ""} listed={source?.data.options.periods} skip={["all"]} />
           </select>
         </label>
         <label htmlFor="allocation-basis">

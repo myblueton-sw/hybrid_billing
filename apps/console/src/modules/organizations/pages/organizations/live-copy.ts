@@ -129,6 +129,7 @@ export const o = {
   providerNote: (l: Locale) =>
     t(l, "Not available yet: source accounts are not linked to provider connections.", "아직 사용할 수 없습니다. 원천 계정과 공급사 연결이 연계되어 있지 않습니다.", "غير متاح بعد: حسابات المصدر غير مرتبطة باتصالات المزوّدين."),
   appliedFilters: (l: Locale) => t(l, "Applied filters:", "적용한 필터:", "عوامل التصفية المطبّقة:"),
+  entityUnavailable: (l: Locale) => t(l, "Not available", "선택할 수 없음", "غير متاح"),
   clearAll: (l: Locale) => t(l, "Clear all filters", "필터 모두 제거", "مسح كل عوامل التصفية"),
   removeFilter: (l: Locale, chip: string) => t(l, `Remove filter ${chip}`, `필터 제거: ${chip}`, `إزالة عامل التصفية ${chip}`),
   chip: (field: string, value: string) => `${field}: ${value}`,

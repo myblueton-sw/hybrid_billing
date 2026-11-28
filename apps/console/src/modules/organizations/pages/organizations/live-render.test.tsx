@@ -54,7 +54,9 @@ test("chips appear only for applied filters, carry a removal name and keep IDs i
     assert.equal(chipText(l, "accounts", "entity", { ...f, entity: "le-gone" }, entities), o.chip(o.entity(l), "le-gone"));
     assert.equal(chipText(l, "accounts", "entity", { ...f, entity: "le-old" }, entities), o.chip(o.entity(l), `le-old · ${o.stateSuspended(l)}`));
   }
-  assert.ok(/<option value="le-gone"[^>]*>le-gone<\/option>/.test(band("en", "accounts", { ...noFilters, entity: "le-gone" })));
+  const gone = band("en", "accounts", { ...noFilters, entity: "le-gone" });
+  assert.ok(/<option value="le-gone" disabled=""( selected="")?>Not available<\/option>/.test(gone));
+  assert.equal(/<option value="le-gone"[^>]*>le-gone<\/option>/.test(gone), false);
 });
 
 test("below 1280 the band is a toggle with the applied count and the chips stay outside the body", () => {

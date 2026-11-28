@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { permittedChoice } from "../../../../shared/PermittedOptions";
 import type { Locale } from "../../../../shared/types";
 import type { OrgParty, RelationKind } from "../../../../service/admin";
 import close from "../../../../../../../packages/design-system/assets/icons/close.svg";
@@ -55,7 +56,7 @@ function EntitySelect({ l, value, entities, onChange }: { l: Locale; value: stri
       <label htmlFor="o01-entity">{o.entity(l)}</label>
       <select id="o01-entity" className="live-select" value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">{o.allEntities(l)}</option>
-        {value && !entities.some((e) => e.id === value) && <option value={value}>{value}</option>}
+        {permittedChoice(value, entities.map((e) => e.id)) === "unavailable" && <option value={value} disabled>{o.entityUnavailable(l)}</option>}
         {entities.map((e) => <option key={e.id} value={e.id}>{entityName(entities, e.id, l)}</option>)}
       </select>
     </div>

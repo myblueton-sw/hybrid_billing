@@ -318,6 +318,7 @@ test("the plans read defaults missing parts and never invents a computed impact"
       { id: "plan-3", impact: { money: "computed", publication: "Computed", erp: "computed" } }, { id: "plan-4", impact: "computed" },
       { id: "plan-5", impact: { money: "computed", publication: "computed", erp: "computed" } }] });
   const got = await adminClient("t", r.f).plans();
+  assert.equal(got.server_time, "");
   assert.equal(r.calls[0].url, "/api/v1/organizations/plans");
   assert.equal("impact" in got, false);
   assert.deepEqual(got.plans[0].impact, { money: "not_computed", publication: "unknown", erp: "unknown" });
@@ -627,4 +628,11 @@ test("the plans read carries the closed history facts and the closed plans read 
   for (const bad of [{}, { plans: [] }, { plans: "x", next: "" }, { plans: [], next: 5 }]) {
     await assert.rejects(adminClient("t", fake(200, bad).f).closedPlans(), (e: AdminError) => e.failure === "invalid", JSON.stringify(bad));
   }
+});
+
+test("the plans read keeps the service's read time", async () => {
+  const got = await adminClient("t", fake(200, { revision: "r", active_revision: 2, server_time: "2026-11-29T10:00:00Z", plans: [] }).f).plans();
+  assert.equal(got.server_time, "2026-11-29T10:00:00Z");
+  const bad = await adminClient("t", fake(200, { revision: "r", active_revision: 2, server_time: 5, plans: [] }).f).plans();
+  assert.equal(bad.server_time, "");
 });

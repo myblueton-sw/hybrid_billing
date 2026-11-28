@@ -565,6 +565,7 @@ type planDraftRow struct {
 
 type plansPage struct {
 	Revision   string            `json:"revision"`
+	ServerTime string            `json:"server_time"`
 	Active     uint64            `json:"active_revision"`
 	OpenPlans  int               `json:"open_plans"`
 	OpenLimit  int               `json:"open_limit"`
@@ -655,7 +656,7 @@ func (s *Server) listPlans(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := s.clock()
-	page := plansPage{Revision: s.Revision(), Active: active, OpenLimit: RelationshipLimits().OpenPlans, Plans: []planRow{}, ReaderUser: answer.User(),
+	page := plansPage{Revision: s.Revision(), ServerTime: stamp(now), Active: active, OpenLimit: RelationshipLimits().OpenPlans, Plans: []planRow{}, ReaderUser: answer.User(),
 		Impact: map[string]string{"money": "not_computed", "publication": "not_computed", "erp": "not_computed"}}
 	mine := []*planMeta{}
 	for _, m := range s.plans.byKey {

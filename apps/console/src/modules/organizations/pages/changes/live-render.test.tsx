@@ -11,14 +11,14 @@ import { refusal } from "./live-model";
 const assetStub = /\.(css|svg)(\?.*)?$/;
 if (typeof nodeModule.registerHooks === "function") nodeModule.registerHooks({ load: (url, context, next) => (assetStub.test(url) ? { format: "module", source: "export default ''", shortCircuit: true } : next(url, context)) });
 else nodeModule.register("data:text/javascript," + encodeURIComponent(`export async function load(url, context, next) { return ${assetStub}.test(url) ? { format: "module", source: "export default ''", shortCircuit: true } : next(url, context); }`));
-const { Approval, BaseFact, DatedRange, Detail, GroupHandoff, HandoffNote, ImpactActions, Steps, decisionLabel } = await import("./Live");
+const { Approval, BaseFact, DatedRange, Detail, GroupHandoff, HandoffNote, ImpactActions, ReadAt, Steps, decisionLabel } = await import("./Live");
 
 const locales: Locale[] = ["en", "ko", "ar"];
 const computed = { money: "computed", publication: "computed", erp: "computed" };
 const notComputed = { money: "not_computed", publication: "not_computed", erp: "not_computed" };
 const plan = (over: Record<string, unknown>): PlanRow =>
   planOf({ id: "plan-1", state: "sealed", change: { kind: "hierarchy", member: "acct-1", action: "set", target: "unit-1", from: "2026-12-01" }, impact: notComputed, blocked: "impact_not_computed", ...over });
-const page: PlansPage = { revision: "r", active_revision: 1, open_plans: 1, open_limit: 16, plans: [], you: "u", closed: { total: 0, next: "", kept: 200, dropped: 0 } };
+const page: PlansPage = { revision: "r", active_revision: 1, server_time: "", open_plans: 1, open_limit: 16, plans: [], you: "u", closed: { total: 0, next: "", kept: 200, dropped: 0 } };
 const noop = () => undefined;
 const approval = (l: Locale, p: PlanRow) =>
   renderToStaticMarkup(<Approval l={l} p={p} sentence="s" kindName="k" confirm={null} busy={null} reason={null} onOpen={noop} onDecide={noop} onCancel={noop} />);
@@ -296,4 +296,15 @@ test("a plan whose reasons were cut says so in words about reasons, and a plan o
   assert.ok(/reasons/.test(c.truncated("en")) && !/members/i.test(c.truncated("en")));
   assert.ok(c.truncated("ko").includes("사유") && !c.truncated("ko").includes("구성원"));
   assert.ok(c.truncated("ar").includes("الأسباب") && !c.truncated("ar").includes("الأعضاء"));
+});
+
+test("the scope bar states when the data was read, or that the time is not available", () => {
+  for (const l of locales) {
+    const shown = renderToStaticMarkup(React.createElement("dl", null, React.createElement(ReadAt, { l, at: "2026-11-29T10:05:00Z" })));
+    assert.ok(shown.includes(c.readAt(l)));
+    assert.match(shown, /<bdi dir="ltr">[^<]*2026[^<]*UTC<\/bdi>/);
+    const missing = renderToStaticMarkup(React.createElement("dl", null, React.createElement(ReadAt, { l, at: "" })));
+    assert.ok(missing.includes(c.notStated(l)));
+    assert.equal(/2026|UTC</.test(missing.replace(c.readAt(l), "")), false);
+  }
 });

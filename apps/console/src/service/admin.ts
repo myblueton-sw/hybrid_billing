@@ -355,6 +355,7 @@ export type PlansPage = {
   revision: string;
   active_revision: number;
   open_plans: number;
+  server_time: string;
   open_limit: number;
   plans: PlanRow[];
   you: string;
@@ -1094,6 +1095,7 @@ export function adminClient(csrf: string, f: Fetch = fetch.bind(globalThis), ste
       return {
         revision: String(body.revision ?? ""),
         active_revision: Number(body.active_revision ?? 0),
+        server_time: typeof body.server_time === "string" ? body.server_time : "",
         open_plans: Number(body.open_plans ?? 0),
         open_limit: Number(body.open_limit ?? 0),
         plans: (Array.isArray(body.plans) ? body.plans : []).map(planOf),

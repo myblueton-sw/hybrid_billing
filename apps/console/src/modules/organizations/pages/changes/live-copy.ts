@@ -5,6 +5,8 @@ const iso = (s: string) => (s ? "\u2068" + s + "\u2069" : s);
 
 export const c = {
   revision: (l: Locale) => t(l, "Relationship revision", "관계 리비전", "مراجعة العلاقات"),
+  readAt: (l: Locale) => t(l, "Read at (UTC)", "조회 시각(UTC)", "وقت القراءة (UTC)"),
+  notStated: (l: Locale) => t(l, "Not available", "확인할 수 없음", "غير متاح"),
   active: (l: Locale, n: number) => t(l, `Active revision ${n}`, `활성 리비전 ${n}`, `المراجعة النشطة ${n}`),
   openCount: (l: Locale, n: number, max: number) => t(l, `${n} of ${max} open`, `열린 계획 ${n}/${max}개`, `${n} من ${max} مفتوحة`),
   openPlans: (l: Locale) => t(l, "Open plans", "열린 변경 계획", "الخطط المفتوحة"),

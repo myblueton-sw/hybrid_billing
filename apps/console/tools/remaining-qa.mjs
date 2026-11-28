@@ -166,10 +166,12 @@ try {
             controls: measured.styles.length,
           });
           if (index === 0)
-            await page.screenshot({
-              path: resolve(output, `${screen.id}-${locale}-${width}.png`),
-              fullPage: true,
-            });
+            await page
+              .screenshot({
+                path: resolve(output, `${screen.id}-${locale}-${width}.png`),
+                timeout: 15000,
+              })
+              .catch(() => findings.push({ identity, problems: ["screenshot timed out"], measured: {} }));
         }
         console.log(
           `${screen.id} ${locale} ${width} ${screen.tabs.length} views`,
@@ -179,7 +181,7 @@ try {
   }
   assert.deepEqual(errors, [], "unexpected page errors");
   assert.deepEqual(requests, [], "external requests or non-GET commands");
-  const build=JSON.parse(await readFile(new URL("../dist/build-manifest.json",import.meta.url),"utf8"));
+  const build = await readFile(new URL("../dist/build-manifest.json", import.meta.url), "utf8").then(JSON.parse, () => ({ revision: "not built" }));
   const summary = {
     buildRevision:build.revision,
     checks: checks.length,

@@ -1,0 +1,42 @@
+.job-progress {
+  display: grid;
+  gap: 12px;
+  inline-size: 100%;
+  box-sizing: border-box;
+  padding: 12px 16px;
+  border: 1px solid var(--border-control);
+  border-radius: 0;
+  background: var(--surface-page);
+}
+.job-progress-facts,
+.job-progress-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  font-size: 14px;
+}
+.job-progress-facts div,
+.job-progress-counts div {
+  display: flex;
+  gap: 6px;
+}
+.job-progress-facts dt,
+.job-progress-counts dt {
+  color: var(--text-muted);
+}
+.job-progress-facts dd,
+.job-progress-counts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.job-progress-line,
+.job-progress-problem,
+.job-progress-cancel p {
+  margin: 0;
+  font-size: 14px;
+}
+.job-progress-cancel {
+  display: grid;
+  gap: 6px;
+}

@@ -100,6 +100,9 @@ func TestProposeAndActivateMovesAttribution(t *testing.T) {
 	if targetIDs(after["sample-acct-01"]) != "sample-unit-north-data" || targetIDs(before["sample-acct-01"]) != "sample-unit-north-ops" {
 		t.Errorf("attribution %v %v", after["sample-acct-01"], before["sample-acct-01"])
 	}
+	if at, ok := f.plansRead(root).body["server_time"].(string); !ok || at == "" {
+		t.Fatalf("plans page carries no server_time: %v", f.plansRead(root).body["server_time"])
+	}
 	if fmt.Sprint(f.plansRead(root).body["open_plans"]) != "0" {
 		t.Error("an activated plan still counts as open")
 	}

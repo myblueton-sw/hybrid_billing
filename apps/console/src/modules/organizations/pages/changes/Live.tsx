@@ -39,6 +39,10 @@ function stamp(l: Locale, iso: string): string {
 
 const ltr = (s: string) => <bdi dir="ltr">{s}</bdi>;
 
+export function ReadAt({ l, at }: { l: Locale; at: string }) {
+  return <div><dt>{c.readAt(l)}</dt><dd>{at ? <bdi dir="ltr">{stamp(l, at)}</bdi> : c.notStated(l)}</dd></div>;
+}
+
 type Choices = { parties: OrgParty[]; revision: number };
 
 async function readChoices(api: AdminClient, on: string): Promise<Choices> {
@@ -850,6 +854,7 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
       {page && (
         <dl className="o02-scope-facts">
           <div><dt>{c.revision(l)}</dt><dd>{c.active(l, page.active_revision)}</dd></div>
+          <ReadAt l={l} at={page.server_time} />
           {showOpenCount(page.open_limit) && <div><dt>{c.openPlans(l)}</dt><dd>{c.openCount(l, page.open_plans, page.open_limit)}</dd></div>}
         </dl>
       )}

@@ -56,7 +56,7 @@ History entries follow these rules (condition 6):
 - **Closing.** The screen's close control calls `history.back()` only when the current entry carries the app marker. Otherwise, for example after a deep link or in a new tab, it replaces the entry with the list address. Back never leaves the app or loops.
 - **Browser Back.** Browser Back from an object entry closes the object and returns to the list entry with its filters intact.
 - The screens that replace today move to push for the object step only: M01, O01, O02 and O03.
-- B09, B10, B11 and S04 collected put the selected item in the address. A remount then keeps it.
+- B09, B10, B11 and S04 collected are left unchanged; see [step 4](step-4-workbenches.md). Their lists stay mounted, and the screen key remounts them on any address change, so moving the selection into the address would refetch on every selection.
 - The page-header breadcrumb stays section → page. It is not an object-level back control.
 
 **D3. Scroll and loaded pages live in memory, not in browser storage.**
@@ -108,7 +108,7 @@ Independent design review, 2026-11-29: approved with conditions, then approved o
 1. This design and its independent review.
 2. `shared/list-place.ts` with unit tests: key, cap, clear events, ready-gated restore, cancel and timeout. App wiring for the clear events.
 3. Push-on-open (D2) and adoption of the place store (D3, D4) on M01, O01, O02 and O03.
-4. The same for B09, B10, B11 and S04 collected, with the selection in the address.
+4. B09, B10, B11 and S04 collected: a trace that confirms no place is lost, and an amendment of D2 ([step 4](step-4-workbenches.md)).
 5. Under D1:
    - the P02–P05 link helper;
    - the O02 history search;

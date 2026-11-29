@@ -151,3 +151,13 @@ export function clearOwned(
       .map((key) => [key, null]),
   );
 }
+
+export function filtersApplied(area: "accounts" | "credentials", query: AccountQuery | CredentialQuery): boolean {
+  const applied = query as Record<string, unknown>;
+  const fields = area === "accounts" ? ["q", "organization", "owner", "audience", "scope", "expiry", "state", "declaration"] : ["q", "service", "state", "collection"];
+  return fields.some((key) => { const value = String(applied[key] ?? ""); return value !== "" && value !== "all"; });
+}
+
+export function emptyLine(page: { next: string }, filtered: boolean, none: string | undefined, text: { incomplete: string; noMatch: string; empty: string }): string {
+  return page.next ? text.incomplete : filtered ? text.noMatch : none ?? text.empty;
+}

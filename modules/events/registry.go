@@ -259,6 +259,35 @@ func (r *Registry) ApproveType(workspace, name, version string, actor Actor) (Ty
 	return viewType(t), nil
 }
 
+func (r *Registry) RevokeType(workspace, name, version string, actor Actor) (TypeView, error) {
+	r.enter()
+	defer r.leave()
+	if !validID(workspace) || !validID(name) || !validID(version) || !actor.valid() {
+		return TypeView{}, ErrInvalid
+	}
+	if err := actor.human(); err != nil {
+		return TypeView{}, err
+	}
+	s := r.workspaces[workspace]
+	if s == nil || s.types[typeKey{name, version}] == nil {
+		return TypeView{}, ErrNotFound
+	}
+	t := s.types[typeKey{name, version}]
+	t.State = StateRevoked
+	return viewType(t), nil
+}
+
+func (r *Registry) Active(workspace, name, version string) bool {
+	r.enter()
+	defer r.leave()
+	s := r.workspaces[workspace]
+	if s == nil {
+		return false
+	}
+	t := s.types[typeKey{name, version}]
+	return t != nil && t.State == StateActive
+}
+
 func eventForm(e Event) bool {
 	if !validID(e.ID) || !validSource(e.Source) || !validID(e.Type) || !validID(e.SchemaVersion) || e.Subject != "" && !validID(e.Subject) || len(e.Data) > maxFields {
 		return false

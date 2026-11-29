@@ -79,6 +79,11 @@ type AccessSettings struct {
 	JobTerminalKept       int
 	JobChangeRing         int
 	JobUnknownDisplay     string
+
+	EventWorkspaces int
+	EventCapacity   int
+	OutboxStagedMax int
+	JobLaneRetryMax int
 }
 
 type AccessSetting struct {
@@ -145,6 +150,13 @@ var jobSettings = []AccessSetting{
 	{"job_change_ring", "job-change-ring", "changes", 100000, 1000, 10000000, func(s *AccessSettings) *int { return &s.JobChangeRing }},
 }
 
+var eventSettings = []AccessSetting{
+	{"event_workspaces", "event-workspaces", "workspaces", 16, 1, 1000, func(s *AccessSettings) *int { return &s.EventWorkspaces }},
+	{"event_capacity", "event-capacity", "events per workspace", 10000, 100, 1000000, func(s *AccessSettings) *int { return &s.EventCapacity }},
+	{"outbox_staged_max", "outbox-staged-max", "entries per workspace", 1000, 10, 100000, func(s *AccessSettings) *int { return &s.OutboxStagedMax }},
+	{"job_lane_retry_max", "job-lane-retry-max", "changes per workspace", 1000, 10, 100000, func(s *AccessSettings) *int { return &s.JobLaneRetryMax }},
+}
+
 const (
 	JobUnknownAlways   = "always"
 	JobUnknownWhenIdle = "when_idle"
@@ -168,7 +180,7 @@ func CredentialSettingList() []AccessSetting {
 }
 
 func settingGroups() [][]AccessSetting {
-	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings}
+	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings}
 }
 
 func allSettings() []AccessSetting {

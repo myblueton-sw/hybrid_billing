@@ -398,3 +398,34 @@ Implemented on 2026-11-29 in `/private/tmp/hyb181g` (branch `feat/HYB-181-step7-
 
 - **Result.** The independent security review approved step 7 with conditions. S1, rejecting API-client approval, and the extra ranges, truncation and source rename are applied.
 - **Residual (QA-05).** Outbound sending is a residual until a scheduled caller of `deliverWebhooks` exists.
+
+# 10. Step 2 implementation
+
+Implemented on 2026-11-29 in branch `feat/HYB-181-step2-outbox`. Each deviation from the text above and its decision:
+
+- **Revocation of a type.** `modules/events` had no way to revoke a type, so the "revoked after staging" case could not arise. An additive `RevokeType(workspace, name, version, actor)` was added beside `Active`. One human may revoke, as `UnbindSource` does; no server command calls it yet. Decision: kept; a revocation command belongs with the event-type commands, not this step.
+- **No production business producer.** Steps 4 and 5 are the first callers of `withEvents`. Step 2 provides `stageRoom`, `withEvents` and `stageEvent`, and tests them through a registered test command. Decision: kept.
+- **Refusal codes.** A full stage refuses with `dependency_unavailable`. A type that is not active refuses with `prerequisite_failed`, which the design does not name. Decision: kept.
+- **Write-lock guard.** `inDomain` panics when `TryRLock` succeeds, so it catches no lock and a read lock. It cannot tell whether the write lock belongs to the caller. The `-race` test covers that case. Decision: kept.
+- **Relay batch.** Each round publishes up to 100 business entries per workspace and 100 job changes, so a busy workspace cannot starve the others. Decision: kept.
+- **Held entries.** A conflict on publish, and any other permanent refusal such as an undeclared field, keeps the entry held with attention and does not retry it. The entry keeps its slot and holds back its own subject. Capacity refusals and relay faults retry with the job backoff values. Decision: kept, so that nothing is dropped silently.
+- **Dropped entries.** A revoked type moves the entry to a terminal `dropped` record and frees the slot. The last 100 records are kept per workspace, and the total is counted. Decision: kept.
+- **Job lane.** Each event has source `urn:hybrid-billing:jobs`, id `<job>:<revision>`, subject `<job>` and object revision `<revision>`. `reason` is left out when it is empty, because event data values must not be empty. A conflict or other permanent refusal on a job event is counted as attention and skipped. Per-workspace gaps merge consecutive losses, and at most 100 gaps are kept. An expired cursor records one global gap `{cursor+1, floor-1}`. Decision: kept.
+- **`job_lane_retry_max` range.** 10–100000 is inferred, because N1 gives only the value 1000. Decision: kept, for the owner's confirmation.
+- **Seed.** `job.state_changed` v1 is approved only in the boot workspace, through the existing dual-controlled seed path. Other workspaces skip the lane until a type is approved there. Decision: kept.
+- **Guard tests.** `TestIntegrationActorsAndEffectsAreConfined` now also allows `outbox.go` `relayPublish` to name `events.KindSystem` and call `Publish`. It is the only new exception. The seed and read-shape tests expect the third seeded type. Decision: kept.
+- **Residual.** No read route shows outbox or lane attention yet (`outboxStatus`, `jobLane`). Step 3's read route or a later screen ticket consumes them.
+
+## Step 2 review (2026-11-29): approved with conditions before the first producer
+
+These two conditions apply before any production command calls `withEvents`. Steps 4 and 5 add the first producers, so these conditions come first:
+
+- **C1.** A held entry (a publish conflict or refusal) must not permanently use capacity or block its subject. Add a dual-controlled dismiss or redrive, or move held entries to the dropped list with attention, outside capacity. Test: one held entry plus later entries on its subject do not exhaust `outbox_staged_max`.
+- **C2.** `events.RevokeType` is exposed only through an audited stop command behind its stop permission. It refuses assistants and is allowed under a trust hold, as a reduction.
+
+The non-blocking notes are open:
+- bound the job event id (job id plus `:<revision>`) to the events id length, or test it;
+- count skipped job changes per workspace;
+- align the job event source name with the design (`hybrid-billing/jobs`).
+
+The `TryRLock` guard is a best-effort, test-time tripwire, not a guarantee.

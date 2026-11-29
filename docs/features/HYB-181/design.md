@@ -429,3 +429,63 @@ The non-blocking notes are open:
 - align the job event source name with the design (`hybrid-billing/jobs`).
 
 The `TryRLock` guard is a best-effort, test-time tripwire, not a guarantee.
+
+# 11. Step 6 implementation
+
+Implemented on 2026-11-30 in `/private/tmp/hyb181f` (branch `feat/HYB-181-step6-envelope`). No server file changed.
+
+## What was built
+
+- `modules/sourceenvelope`: `types.go`, `envelope.go` (validation and normalisation), `store.go` (envelope store and correction revision store), with tests.
+- **Separate envelope store.** The envelope has 25 fields, beyond the 16-field cap of `events.Event.Data`, so it is stored in its own `Store`, keyed by workspace, then source, then scope and `source_event_id`. The inbox is not changed.
+- **Validation.**
+  - The 12 common fields, the class (`meter`, `request`, `workload` or `cost`) and the measurement kind (`cumulative`, `interval` or `instant`) are required.
+  - `request` and `workload` require `request_id`, `attempt_id` and `workload_id`. `cost` requires `amount`, `currency`, `cost_origin` and `cost_status`. A class field present on another class is refused.
+  - `quantity` and `amount` are parsed with `packages/primitives/decimal` and stored in canonical form. Times are RFC 3339 with an offset and are stored in UTC. `period_end` must not precede `period_start`. `source_revision` is an unsigned integer of at most 20 digits.
+  - Each refusal names its field (`FieldError`).
+- **Tenant boundary.** The connection supplies the workspace, source and scopes. The envelope's workspace, source and scope must equal them. Reads name a scope, which must be one of the connection's scopes; anything else answers `ErrNotFound`. Envelopes, corrections and meters are keyed by scope, so one scope never learns that another scope's id exists. The same id in another scope is a separate envelope, and a correction naming it is `unknown_predecessor`.
+- **Duplicates.** The same id with the same canonical digest is a `duplicate`. A different digest is `ErrConflict`.
+- **Corrections.** A separate store, bounded by `Limits.Corrections` per source, records predecessor and successor links. A correction must name an envelope stored for the same workspace and source that is not already superseded, must not name itself, must be in the same scope, must keep the class, resource and meter, and must carry a higher `source_revision`. Cycles cannot form, because a correction id must be new. `Revisions` returns the chain, oldest first. The inbox's duplicate window is not used.
+
+## Blocked rules
+
+- **Billing application.** Every stored envelope carries `Application: blocked` with the rules `data_grace_period`, `calculation_lock`, `issuance_lock` and `late_data_after_confirmation` (`detailed-requirements.md:501`, `:503`). `Apply` always refuses with `ErrBlocked` and those rules. No envelope reaches rating, calculation or issuance.
+- **Unit conversion.** The first envelope of a meter in a source and scope fixes its unit and measurement kind. A later envelope or correction with another unit is refused with `ErrBlocked` (`unit_conversion`), because no conversion source exists. Another measurement kind is refused as `measurement_kind_mismatch`.
+
+## Approved result return: blocked
+
+- **Fact.** The financial document records (`financialerpprepare.go:31`, `financialdocumentgovernance.go:13-27`) hold only a review state (`pending`, `confirmed` or `revoked`) over a synthetic basis. They carry no `invoice_id`, no publication state and no download reference. `rg download_ref` finds nothing in the code. The server's issuance registry uses a renderer that refuses (`financialissuance.go:38-42`).
+- **Decision.** The result return is not built, and `apps/api/server/sourceresult.go` and `result.go` do not exist. No other source was substituted.
+
+## Deviations
+
+- `store.go` replaces `result.go`, which is not built.
+- Two envelope fields are added beyond RT-01: `workspace` and `scope`, which carry the tenant and scope that are compared with the connection.
+- The class field is inferred. RT-01 names request, workload and cost events but no class field.
+- `quality` and `cost_origin` are identifier tokens, because planning gives no value list. `cost_status` reuses `final` and `provisional` from `modules/hawkeye`.
+- Fixing a meter's unit and kind on first arrival, and requiring a higher `source_revision` on a correction, are inferred consistency rules. They are recorded for the owner's confirmation.
+- Envelopes have no retention. Capacity is bounded by `Limits`, and the values are for step wiring to set.
+
+## Residuals
+
+- The approved result return (RT-01, AUD-RT-01 "미승인문서 … 실리지 않는다") is blocked until a published document with an invoice id and a download reference exists.
+- The grace period, the calculation and issuance locks, late data after confirmation, and the unit-conversion source are blocked in planning.
+- No caller exists. The inbound endpoint and connection authentication (AR-02), the inbox wiring and the installation limit settings are later work.
+- No persistence.
+- An independent change review is required (tenant boundary).
+
+## Change review (2026-11-30): approved, two scope fixes applied
+
+- **Existence leak across scopes.** Scope is checked first. A connection without scope x gets the answer it would get if the id did not exist.
+- **Meters by scope.** Meters are keyed by scope and meter, so one scope cannot fix another scope's unit or kind.
+- Tests: `TestScopesDoNotRevealEachOther` and `TestMetersAreKeyedByScope`.
+
+## Provisional and residual points
+
+- **Result return.** It is a blocked residual: STOP, as recorded above.
+- **Inferred items.** The class field, the unit and kind fixed per scope and meter, and the higher `source_revision` on a correction are inferred. They await the owner's confirmation.
+- **Negative quantities.** They are accepted, because no planning rule refuses them. The sign rule is still open.
+- **Cost permission.** Any read path must apply the cost permission (`view_cost`) before any `View` is exposed, because a cost `View` carries `amount` (AUD-RT-01, 권한밖원가).
+- **No retention.** When `Limits` are full, the store refuses with `ErrLimit`.
+- **Connection.** The server must build `Connection` (workspace, source and scopes) from the authenticated binding, never from the payload.
+- **`cost_origin`.** It is to be aligned with `modules/hawkeye` `CostOrigin` later.

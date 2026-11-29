@@ -28,6 +28,7 @@ import {
   cursorTrail,
   navigation,
   queryKey,
+  filtersApplied,
 } from "./query-model";
 import { Facts, Moment, PagePager, PageSummary, Picker, ReadBoundary, bdi, usePageFocus } from "./query-ui";
 import { QueryFilters, filterValue } from "./QueryFilters";
@@ -479,7 +480,7 @@ function AccountWorkspace({
                     ],
                   ]}
                 />
-                <PageSummary l={l} page={page} summaryRef={focus.summary} />
+                <PageSummary l={l} page={page} summaryRef={focus.summary} none={v.noAccounts(l)} filtered={filtersApplied("accounts", query)} />
                 {page.rows.length > 0 && (
                 <AccountTable
                   l={l}
@@ -690,7 +691,7 @@ function CredentialWorkspace({
       >
         {(page) => (
           <div className="svc-list-body">
-            <PageSummary l={l} page={page} summaryRef={focus.summary} />
+            <PageSummary l={l} page={page} summaryRef={focus.summary} none={v.noCredentials(l)} filtered={filtersApplied("credentials", query)} />
             {page.rows.length > 0 && (
             <CredentialTable
               l={l}

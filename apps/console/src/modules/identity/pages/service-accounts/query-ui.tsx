@@ -1,4 +1,5 @@
 import { shownTime } from "./live-model";
+import { lc } from "../../../../shared/list/list-copy";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ListPager, ListSummary } from "../../../../shared/list/ListParts";
 import type { Locale } from "../../../../shared/types";
@@ -14,7 +15,7 @@ import { ErrorDiagnostics } from "../../../../service/CommandDiagnostics";
 import { qcopy as t } from "./query-copy";
 import { FieldMessage, fieldAttributes } from "./form-validation";
 import type { FormField } from "./form-validation";
-import { cursorTrail, queryKey } from "./query-model";
+import { cursorTrail, emptyLine, queryKey } from "./query-model";
 import { readIdentity, useScopedRead, type ReadState } from "./scoped-read";
 import type { Recovery } from "./recovery-context";
 
@@ -108,10 +109,14 @@ export function PageSummary<T>({
   l,
   page,
   summaryRef,
+  none,
+  filtered = false,
 }: {
   l: Locale;
   page: ServicePage<T>;
   summaryRef?: RefObject<HTMLDivElement | null>;
+  none?: string;
+  filtered?: boolean;
 }) {
   return (
     <>
@@ -124,7 +129,7 @@ export function PageSummary<T>({
         extra={<>{t(l, "observed")}: <Moment l={l} iso={page.observed_at} /></>}
       />
       {page.rows.length === 0 && (
-        <p className="live-empty">{t(l, page.next ? "incomplete" : "empty")}</p>
+        <p className="live-empty">{emptyLine(page, filtered, none, { incomplete: t(l, "incomplete"), noMatch: lc.noMatch(l), empty: t(l, "empty") })}</p>
       )}
     </>
   );

@@ -27,6 +27,9 @@ type financialERPLedger interface {
 	Observe(string, erpledger.Observation, erpledger.Actor) (erpledger.ObservationView, error)
 	Due(string, time.Time) ([]string, error)
 	Checked(string, string, string, erpledger.Actor) (erpledger.SubmissionView, error)
+	Polled(string, string, int, string, erpledger.Actor) (erpledger.SubmissionView, error)
+	EvictObservations(time.Time) (int, error)
+	Workspaces() []string
 }
 
 var errFinancialERPUncertain = errors.New("ERP preparation outcome remains unresolved")

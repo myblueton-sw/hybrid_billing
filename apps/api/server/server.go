@@ -219,6 +219,8 @@ type Server struct {
 	jobKindTable        map[string]jobKind
 	resolutions         *resolutionBook
 	inbound             SourceVerifier
+	status              StatusSource
+	reconcile           *reconcileState
 }
 
 func IdentityLimits() identity.Limits {
@@ -295,7 +297,7 @@ func New(cfg Config) (*Server, error) {
 	s.serviceDeclarations = map[serviceDeclarationKey][]serviceDeclaration{}
 	s.serviceQueryKey = random(32)
 	s.outbox, s.inbound = newOutbox(), standInVerifier{}
-	s.jobKindTable, s.resolutions = jobKindTable(), newResolutionBook()
+	s.jobKindTable, s.resolutions, s.reconcile = jobKindTable(), newResolutionBook(), newReconcileState()
 	s.time = newServerClock(cfg.Clock, cfg.Elapsed, cfg.Log)
 	s.clock = s.time.now
 	for _, origin := range cfg.Origins {

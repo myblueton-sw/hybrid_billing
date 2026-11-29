@@ -61,11 +61,18 @@ func (r *Registry) Observe(workspace string, o Observation, actor Actor) (Observ
 	if len(s.observations) >= r.limits.Observations {
 		return ObservationView{}, ErrLimit
 	}
+	ref := orphanRef(o)
+	if target == nil && !s.orphanSeen[ref] && len(s.orphans) >= r.limits.Observations {
+		return ObservationView{}, ErrLimit
+	}
 	view := &ObservationView{Observation: o, Actor: actor.ID, At: now}
 	s.observations[id] = view
 	if target == nil {
 		view.Outcome = "orphan"
-		s.orphans = append(s.orphans, *view)
+		if !s.orphanSeen[ref] {
+			s.orphanSeen[ref] = true
+			s.orphans = append(s.orphans, *view)
+		}
 		return *view, nil
 	}
 	view.Outcome = s.apply(target, o, now)

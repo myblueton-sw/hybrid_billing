@@ -32,6 +32,7 @@ const (
 	maxLinks          = 10000
 	maxSurveys        = 1000000
 	postedWatch       = 30 * 24 * time.Hour
+	maxBackoff        = 24 * time.Hour
 	ResolveAccept     = "accept"
 	ResolveKeep       = "keep"
 	ResolveSuperseded = "superseded"
@@ -101,6 +102,7 @@ const (
 	ReasonConnectionMismatch = "connection_mismatch"
 	ReasonDiverged           = "diverged"
 	ReasonTemplateUnverified = "template_unverified"
+	ReasonNewerRevision      = "newer_revision"
 )
 
 var (

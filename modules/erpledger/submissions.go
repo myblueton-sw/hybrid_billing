@@ -270,7 +270,8 @@ func (r *Registry) Checked(workspace, key, outcome string, actor Actor) (Submiss
 		return SubmissionView{}, refuse(ReasonWrongState)
 	}
 	w := sub.view.Watch
-	w.Last, w.Next, w.Retries = now, now.Add(sub.conn.view.Connection.Interval), w.Retries+1
+	w.Retries++
+	w.Last, w.Next = now, now.Add(errorBackoff(sub.conn.view.Connection.Interval, w.Retries))
 	if sub.view.State == StateSent {
 		sub.view.State = StateUnknown
 	}

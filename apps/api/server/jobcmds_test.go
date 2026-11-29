@@ -310,7 +310,7 @@ func TestAcceptedOutcomesLinkToJobs(t *testing.T) {
 		t.Errorf("the accepted job %s", read.raw)
 	}
 	for name, k := range jobKindTable() {
-		if !f.s.mutating[k.startedBy] {
+		if !k.scheduled && !f.s.mutating[k.startedBy] {
 			t.Errorf("kind %s names %s, which is not a mutating command", name, k.startedBy)
 		}
 	}

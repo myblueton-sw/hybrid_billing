@@ -189,7 +189,8 @@ try {
       new Intl.DateTimeFormat("en-US", {
         dateStyle: "medium",
         timeStyle: "short",
-      }).format(new Date(iso)),
+        timeZone: "UTC",
+      }).format(new Date(iso)) + " UTC",
     canonicalExpiry,
   );
   await page.waitForFunction(

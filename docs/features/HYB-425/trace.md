@@ -40,7 +40,7 @@ This was traced on main on 2026-11-29 by a delegated reader. Paths are relative 
 
 # Gaps, filed as HYB-434
 
-1. **Offset paging without a snapshot.** P02 deliveries (`integrationdeliveries.go:93`) and the P03 recovery rows (`recoveryrows.go:106-162`) page by offset with no snapshot. They report `RowsCanMove`, so their order across pages is not guaranteed.
+1. **Offset paging without a snapshot.** P02 deliveries (`integrationdeliveries.go:93`) and the P03 recovery rows (`recoveryrows.go:106-162`) page by offset with no snapshot. They report `RowsCanMove`, so their order across pages is not guaranteed. Status: P02 deliveries were fixed in HYB-434 step 1, and P03 open calls and pending events in step 2. P03 unknown targets stay offset-paged, because that list is append-only during a recovery ([step 2](../HYB-434/step-2-recovery.md)).
 2. **No explicit ID as the last key.** The FOCUS overview detail order (`overview.py:111`, `:118`) ends without an explicit unique ID. A missing sub-account maps to `''`, so two accounts could share a key. This is inferred.
 
 # Not covered

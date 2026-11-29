@@ -308,8 +308,7 @@ func (s *Server) isolationRow(f recoveryFacts, workspace string) recoveryIsolati
 		for _, c := range v.OpenCalls {
 			row.OtherScope = row.OtherScope || c.Target.Workspace != workspace
 		}
-		row.OpenCalls, row.OpenTotal = openCallRows(f, workspace, 0, recoveryShown)
-		row.OpenNext = nextOf(len(row.OpenCalls), row.OpenTotal, 0)
+		row.OpenCalls, row.OpenTotal, row.OpenNext = openCallRows(f, workspace, "", recoveryShown)
 	}
 	first, facts := newestOf(len(i.locks), recoveryShown)
 	for index := first; index < len(i.locks); index++ {
@@ -339,8 +338,7 @@ func (s *Server) resumeRow(f recoveryFacts) recoveryResumeRow {
 	switch v := f.view; {
 	case v != nil:
 		row.Mode, row.Phase, row.PendingTotal, row.Lost = modeRecoveryResume, v.Phase, len(v.Pending), append(row.Lost, v.Lost...)
-		row.Pending = pendingRows(f, 0, recoveryShown)
-		row.PendingNext = nextOf(len(row.Pending), row.PendingTotal, 0)
+		row.Pending, row.PendingNext = pendingRows(f, 0, recoveryShown)
 	case f.state == recovery.StateLocked:
 		row.Mode = modeLockRelease
 	}

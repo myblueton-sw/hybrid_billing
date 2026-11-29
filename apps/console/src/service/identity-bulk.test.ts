@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { adminClient, AdminError, attempt } from "./admin";
-import { batches, bulkClient, bulkPageOf, countPath, detailOf, jobOf, matchValues, stage, StageError, stagedBatches } from "./identity-bulk";
+import { batches, bulkClient, bulkPageOf, countPath, detailOf, jobOf, matchValues, stage, StageError, stagedBatches, stageRetries } from "./identity-bulk";
 
 type Call = { url: string; body: Record<string, unknown> };
 
@@ -131,4 +131,24 @@ test("filter-wide rows, the count read and the command values", async () => {
   assert.equal(calls[0].url, "/api/v1/identity/users/count?membership=active");
   assert.deepEqual(c, { count: 12, complete: true, over_limit: false, limit: 5000, scan_budget: 20000, list_version: "3.4", server_time: "2026-11-19T10:00:00Z" });
   assert.deepEqual(await b.count({}), { count: 0, complete: false, over_limit: false, limit: 0, scan_budget: 0, list_version: "", server_time: "" });
+});
+
+test("staging retries a batch a bounded number of times, then stops where it can resume", async () => {
+  for (const [code, status, limit] of [["revision_conflict", 409, stageRetries.conflicts], ["rate_limited", 429, stageRetries.waits]] as const) {
+    const replies: [number, unknown][] = Array.from({ length: limit + 5 }, () => [status, { code }]);
+    const { f, calls } = scripted(replies);
+    let waited = 0;
+    const tries = [attempt()];
+    try {
+      await stage(adminClient("t", f), [id(1)], { rationale: "x", revision: "r1", reload: async () => "r1", progress: () => {}, tries, wait: async () => { waited++; } });
+      assert.fail("no error");
+    } catch (e) {
+      assert.ok(e instanceof StageError, code);
+      assert.equal(e.staged, 0, code);
+      assert.ok(e.cause instanceof AdminError, code);
+    }
+    assert.equal(calls.length, limit + 1, code + " sends the batch once and retries it at most " + limit + " times");
+    assert.ok(calls.every((c) => c.body.idempotency_key === tries[0].key), code);
+    if (code === "rate_limited") assert.equal(waited, limit);
+  }
 });

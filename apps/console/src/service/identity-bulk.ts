@@ -245,6 +245,8 @@ export type StageOptions = {
 
 const pause = (seconds: number) => new Promise<void>((resolve) => setTimeout(resolve, seconds * 1000));
 
+export const stageRetries = { conflicts: 3, waits: 5 } as const;
+
 export async function stage(api: AdminClient, ids: string[], o: StageOptions): Promise<StageResult> {
   const groups = batches(ids);
   let draft = o.draft ?? "";
@@ -257,6 +259,8 @@ export async function stage(api: AdminClient, ids: string[], o: StageOptions): P
   for (let i = start; i < groups.length; i++) {
     const values: Record<string, string> = { users: groups[i].join("\n") };
     if (draft) values.draft = draft;
+    let conflicts = 0;
+    let waits = 0;
     for (;;) {
       try {
         const out = await api.command("bulk_revocation.add_targets", "bulk-revocations", revision, o.rationale, values, tries[i]);
@@ -266,12 +270,12 @@ export async function stage(api: AdminClient, ids: string[], o: StageOptions): P
         o.progress({ sent, total: ids.length, waiting: false });
         break;
       } catch (e) {
-        if (e instanceof AdminError && e.failure === "conflict") {
+        if (e instanceof AdminError && e.failure === "conflict" && conflicts++ < stageRetries.conflicts) {
           o.progress({ sent, total: ids.length, waiting: false, resent: true });
           revision = await o.reload();
           continue;
         }
-        if (e instanceof AdminError && e.failure === "limited") {
+        if (e instanceof AdminError && e.failure === "limited" && waits++ < stageRetries.waits) {
           o.progress({ sent, total: ids.length, waiting: true });
           await wait(e.retryAfter || 1);
           continue;

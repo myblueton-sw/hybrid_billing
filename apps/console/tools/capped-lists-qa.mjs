@@ -79,9 +79,9 @@ try {
   }
 
   const p05 = {
-    en: { shown: /Waiting for approval \(\d+ shown\)[\s\S]*Closed \(\d+ shown\)/, plain: /Waiting for approval \(\d+\)[\s\S]*Closed \(\d+\)/, older: "Older proposals waiting for approval may not be listed.", limited: "This comparison covers only the requirements listed on this screen, which may not be all of them." },
-    ko: { shown: /승인 대기\(표시된 \d+건\)[\s\S]*종료됨\(표시된 \d+건\)/, plain: /승인 대기\(\d+\)[\s\S]*종료됨\(\d+\)/, older: "이전 승인 대기 제안은 목록에 없을 수 있습니다.", limited: "이 비교는 이 화면에 표시된 요구사항만 대상으로 하며, 전체가 아닐 수 있습니다." },
-    ar: { shown: /بانتظار الاعتماد \(المعروض: \d+\)[\s\S]*مغلقة \(المعروض: \d+\)/, plain: /بانتظار الاعتماد \(\d+\)[\s\S]*مغلقة \(\d+\)/, older: "قد لا تُدرج مقترحات أقدم بانتظار الاعتماد.", limited: "تشمل هذه المقارنة المتطلبات المدرجة في هذه الشاشة فقط، وقد لا تكون جميعها." },
+    en: { waitingShown: /Waiting for approval \(\d+ shown\)/, closedShown: /Closed \(\d+ shown\)/, shown: /Waiting for approval \(\d+ shown\)[\s\S]*Closed \(\d+ shown\)/, plain: /Waiting for approval \(\d+\)[\s\S]*Closed \(\d+\)/, older: "Older proposals waiting for approval may not be listed.", limited: "This comparison covers only the requirements listed on this screen, which may not be all of them." },
+    ko: { waitingShown: /승인 대기\(표시된 \d+건\)/, closedShown: /종료됨\(표시된 \d+건\)/, shown: /승인 대기\(표시된 \d+건\)[\s\S]*종료됨\(표시된 \d+건\)/, plain: /승인 대기\(\d+\)[\s\S]*종료됨\(\d+\)/, older: "이전 승인 대기 제안은 목록에 없을 수 있습니다.", limited: "이 비교는 이 화면에 표시된 요구사항만 대상으로 하며, 전체가 아닐 수 있습니다." },
+    ar: { waitingShown: /بانتظار الاعتماد \(المعروض: \d+\)/, closedShown: /مغلقة \(المعروض: \d+\)/, shown: /بانتظار الاعتماد \(المعروض: \d+\)[\s\S]*مغلقة \(المعروض: \d+\)/, plain: /بانتظار الاعتماد \(\d+\)[\s\S]*مغلقة \(\d+\)/, older: "قد لا تُدرج مقترحات أقدم بانتظار الاعتماد.", limited: "تشمل هذه المقارنة المتطلبات المدرجة في هذه الشاشة فقط، وقد لا تكون جميعها." },
   };
   const evidence = async (lang, view) => {
     await page.goto(`${base}/?service=api&lang=${lang}&qa=${++navigation}#/release-evidence?lang=${lang}&view=${view}`);
@@ -99,7 +99,9 @@ try {
       check(`${lang} ${width} P05 comparison of a complete list has no note about a limited comparison`, !text.includes(p05[lang].limited));
       await page.route((url) => at(url.toString(), "release-evidence"), async (route) => {
         const response = await route.fetch();
-        await route.fulfill({ response, json: cutEvery(await response.json()) });
+        const json = cutEvery(await response.json());
+        if (json.decisions) json.decisions.proposal_history = null;
+        await route.fulfill({ response, json });
       });
       text = await evidence(lang, "decisions");
       check(`${lang} ${width} P05 decisions with a cut list mark their counts as shown and say older proposals may be missing`, p05[lang].shown.test(text) && text.includes(p05[lang].older), text.slice(0, 300));
@@ -109,6 +111,17 @@ try {
       check(`${lang} ${width} P05 comparison over a cut list says it covers only the listed requirements`, text.includes(p05[lang].limited));
       await contained(`${lang} ${width} P05 requirements with a cut list`);
       if (args.shots) await page.screenshot({ path: `${args.shots}/p05-requirements-cut-${lang}-${width}.png`, fullPage: true });
+      await page.unrouteAll({ behavior: "wait" });
+      let servedHistory = false;
+      await page.route((url) => at(url.toString(), "release-evidence"), async (route) => {
+        const response = await route.fetch();
+        const json = await response.json();
+        const history = json.decisions?.proposal_history;
+        if (history && typeof history.total === "number") { history.total += 25; servedHistory = true; }
+        await route.fulfill({ response, json });
+      });
+      text = await evidence(lang, "decisions");
+      check(`${lang} ${width} P05 decisions with a cut closed history mark only the closed count as shown and say nothing about older waiting proposals`, servedHistory && p05[lang].closedShown.test(text) && !p05[lang].waitingShown.test(text) && !text.includes(p05[lang].older), text.slice(0, 300));
       await page.unrouteAll({ behavior: "wait" });
     }
   }

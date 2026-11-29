@@ -938,7 +938,7 @@ function PendingCollection({
   );
   const focus = usePageFocus(read.result.state, read.result.state === "ready" ? read.result.value : null);
   return (
-    <section className="live-sections">
+    <section className="live-sections svc-pending">
       <h3>{t(l, "pending")}</h3>
       <p>{t(l, "pendingLead")}</p>
       <ReadBoundary

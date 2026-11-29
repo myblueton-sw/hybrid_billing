@@ -152,8 +152,13 @@ func TestUsersCountIsRecordedInTheDocument(t *testing.T) {
 		!strings.Contains(bulk["x-search-masked"].(string), "display rule") {
 		t.Errorf("bulk reads %+v", bulk)
 	}
-	command := doc.body["paths"].(map[string]any)["/commands/bulk_revocation.add_matching"].(map[string]any)["post"].(map[string]any)
-	if command["x-step-up"] != true {
-		t.Errorf("add_matching %+v", command)
+	paths := doc.body["paths"].(map[string]any)
+	if _, gone := paths["/commands/bulk_revocation.add_matching"]; gone {
+		t.Error("add_matching is retired")
+	}
+	for _, id := range []string{"target_list.fix", "bulk_revocation.add_target_list"} {
+		if command := paths["/commands/"+id].(map[string]any)["post"].(map[string]any); command["x-step-up"] != true {
+			t.Errorf("%s %+v", id, command)
+		}
 	}
 }

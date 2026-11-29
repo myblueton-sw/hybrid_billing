@@ -27,7 +27,24 @@ func fieldsOf(query string) map[string]string {
 
 func (f world) match(a actor, query string) reply {
 	f.t.Helper()
-	return f.run(a, "bulk_revocation.add_matching", bulkTarget, fieldsOf(query))
+	return f.matchFields(a, fieldsOf(query))
+}
+
+func (f world) fixFields(fields map[string]string) map[string]string {
+	out := map[string]string{"area": areaUsers, "seen_basis": f.s.listVersion(), "seen_count": "0"}
+	for k, v := range fields {
+		out[k] = v
+	}
+	return out
+}
+
+func (f world) matchFields(a actor, fields map[string]string) reply {
+	f.t.Helper()
+	fixed := f.run(a, "target_list.fix", targetListTarget, f.fixFields(fields))
+	if fixed.status != 200 {
+		return fixed
+	}
+	return f.run(a, "bulk_revocation.add_target_list", bulkTarget, map[string]string{"target_list": field(fixed, "target_list"), "digest": field(fixed, "digest")})
 }
 
 func (f world) discard(a actor, id string) {
@@ -90,7 +107,7 @@ func code(got reply) string {
 	return value
 }
 
-func TestAddMatchingFixesTheListsSet(t *testing.T) {
+func TestSelectAllMatchingFixesTheListsSet(t *testing.T) {
 	f, _, root := swept(filteredWorld(t))
 	for _, query := range []string{"", "membership=active", "role=member", "q=ANN", "signin=password_set", "status=departed", "membership=none", "period=ends_soon",
 		"holder=true", "invitation=pending", "q=u-&status=active&role=member"} {
@@ -116,7 +133,7 @@ func TestAddMatchingFixesTheListsSet(t *testing.T) {
 	}
 }
 
-func TestAddMatchingRefusals(t *testing.T) {
+func TestSelectAllMatchingRefusals(t *testing.T) {
 	f, _, root := swept(filteredWorld(t))
 	if got := f.match(root, "q=nobody-at-all"); code(got) != "prerequisite_failed" {
 		t.Errorf("nobody matches %s", got.raw)
@@ -124,16 +141,16 @@ func TestAddMatchingRefusals(t *testing.T) {
 	if got := f.match(root, "method=password"); code(got) != "unsupported_capability" {
 		t.Errorf("method %s", got.raw)
 	}
-	f.fieldRefused(t, "workspace", f.run(root, "bulk_revocation.add_matching", bulkTarget, map[string]string{"workspace": SampleWorkspace}), "workspace")
-	f.fieldRefused(t, "empty search", f.run(root, "bulk_revocation.add_matching", bulkTarget, map[string]string{"q": ""}), "q")
-	f.fieldRefused(t, "blank search", f.run(root, "bulk_revocation.add_matching", bulkTarget, map[string]string{"q": "   "}), "q")
-	f.fieldRefused(t, "long search", f.run(root, "bulk_revocation.add_matching", bulkTarget, map[string]string{"q": strings.Repeat("a", 65)}), "q")
-	f.fieldRefused(t, "unknown status", f.run(root, "bulk_revocation.add_matching", bulkTarget, map[string]string{"status": "gone"}), "status")
-	f.fieldRefused(t, "after", f.run(root, "bulk_revocation.add_matching", bulkTarget, map[string]string{"after": "a:u-ann"}), "after")
+	f.fieldRefused(t, "workspace", f.run(root, "target_list.fix", targetListTarget, f.fixFields(map[string]string{"workspace": SampleWorkspace})), "workspace")
+	f.fieldRefused(t, "empty search", f.run(root, "target_list.fix", targetListTarget, f.fixFields(map[string]string{"q": ""})), "q")
+	f.fieldRefused(t, "blank search", f.run(root, "target_list.fix", targetListTarget, f.fixFields(map[string]string{"q": "   "})), "q")
+	f.fieldRefused(t, "long search", f.run(root, "target_list.fix", targetListTarget, f.fixFields(map[string]string{"q": strings.Repeat("a", 65)})), "q")
+	f.fieldRefused(t, "unknown status", f.run(root, "target_list.fix", targetListTarget, f.fixFields(map[string]string{"status": "gone"})), "status")
+	f.fieldRefused(t, "after", f.run(root, "target_list.fix", targetListTarget, f.fixFields(map[string]string{"after": "a:u-ann"})), "after")
 	if got := f.match(f.as(Admin3Login), "role=member"); code(got) != "permission_denied" {
 		t.Errorf("without the bulk right %s", got.raw)
 	}
-	if got := f.call("bulk_revocation.add_matching", `{"request_id":"r-x","target_id":"bulk-revocations","idempotency_key":"k-x","expected_revision":"r1","rationale":"x","body":{"role":"member"}}`, nil, ""); got.status != 401 {
+	if got := f.call("target_list.fix", `{"request_id":"r-x","target_id":"target-lists","idempotency_key":"k-x","expected_revision":"r1","rationale":"x","body":{"area":"identity.users","seen_basis":"b","seen_count":"0","role":"member"}}`, nil, ""); got.status != 401 {
 		t.Errorf("no session %s", got.raw)
 	}
 	staged := f.stage(root, "", "u-ann")
@@ -164,7 +181,7 @@ func TestAddMatchingRefusals(t *testing.T) {
 	}
 }
 
-func TestAddMatchingLimits(t *testing.T) {
+func TestSelectAllMatchingLimits(t *testing.T) {
 	f, _, root := swept(filteredWorld(t))
 	members, _ := f.walk(root, "role=member")
 	n := len(members)
@@ -296,7 +313,7 @@ func TestFilterListSearchIsShownToThePreparerOnly(t *testing.T) {
 	if executed.status != 202 {
 		t.Fatalf("execute %s", executed.raw)
 	}
-	if !strings.Contains(logs.String(), `"msg":"bulk_revocation_matched"`) || !strings.Contains(logs.String(), `"filters":"q,role"`) || strings.Contains(logs.String(), "U-AN") ||
+	if !strings.Contains(logs.String(), `"msg":"target_list_fixed"`) || !strings.Contains(logs.String(), `"msg":"bulk_revocation_from_target_list"`) || !strings.Contains(logs.String(), `"filters":"q,role"`) || strings.Contains(logs.String(), "U-AN") ||
 		strings.Contains(logs.String(), "ann@example.invalid") {
 		t.Errorf("logs %s", logs.String())
 	}
@@ -414,9 +431,9 @@ func TestMatchingSettings(t *testing.T) {
 		t.Error("notes")
 	}
 	f, _, root := swept(filteredWorld(t))
-	body := `{"request_id":"r-f","target_id":"bulk-revocations","idempotency_key":"k-f","expected_revision":"` + f.revision(root) + `","rationale":"x","body":{"role":"member"}}`
+	body := `{"request_id":"r-f","target_id":"target-lists","idempotency_key":"k-f","expected_revision":"` + f.revision(root) + `","rationale":"x","body":{"area":"identity.users","seen_basis":"b","seen_count":"0","role":"member"}}`
 	f.s.fault = func(at string) bool { return at == "people" }
-	if got := f.call("bulk_revocation.add_matching", body, root.cookie, root.csrf); code(got) != "dependency_unavailable" {
+	if got := f.call("target_list.fix", body, root.cookie, root.csrf); code(got) != "dependency_unavailable" {
 		t.Errorf("people fault %s", got.raw)
 	}
 }
@@ -453,14 +470,14 @@ func TestPeopleFailureInTheLoginSegmentFailsTheWholeWalk(t *testing.T) {
 				return true
 			}
 		}
-		body := `{"request_id":"r-p","target_id":"bulk-revocations","idempotency_key":"k-p","expected_revision":"` + f.revision(root) + `","rationale":"x","body":{}}`
+		body := `{"request_id":"r-p","target_id":"target-lists","idempotency_key":"k-p","expected_revision":"` + f.revision(root) + `","rationale":"x","body":{"area":"identity.users","seen_basis":"b","seen_count":"0"}}`
 		fault()
 		if got := f.count(root, "?role=member"); code(got) != "dependency_unavailable" {
 			t.Errorf("once %v: count %s", once, got.raw)
 		}
 		fault()
-		if got := f.call("bulk_revocation.add_matching", body, root.cookie, root.csrf); code(got) != "dependency_unavailable" {
-			t.Errorf("once %v: add_matching %s", once, got.raw)
+		if got := f.call("target_list.fix", body, root.cookie, root.csrf); code(got) != "dependency_unavailable" {
+			t.Errorf("once %v: target_list.fix %s", once, got.raw)
 		}
 		f.s.fault = nil
 		if pending, open := f.s.bulk.Limits(SampleWorkspace, SampleAdmin); pending != 0 || open {

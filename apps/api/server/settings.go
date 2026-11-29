@@ -35,6 +35,11 @@ type AccessSettings struct {
 	BulkMinutes             int
 	BulkPending             int
 	BulkKept                int
+	TargetListMax           int
+	TargetListChange        int
+	TargetListOpen          int
+	TargetListCapacity      int
+	TargetListMinutes       int
 	UserFilterScan          int
 	UserCountScan           int
 	SessionQueryPage        int
@@ -134,7 +139,7 @@ func CredentialSettingList() []AccessSetting {
 }
 
 func settingGroups() [][]AccessSetting {
-	return [][]AccessSetting{accessSettings, identitySettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings}
+	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings}
 }
 
 func allSettings() []AccessSetting {
@@ -204,6 +209,8 @@ func (s AccessSettings) validate() error {
 		return settingError("credential_overlap_max_minutes")
 	case s.BulkMaxMatching < s.BulkMaxTargets:
 		return settingError("bulk_revocation_max_matching")
+	case s.TargetListCapacity < s.TargetListMax:
+		return settingError("target_list_capacity")
 	case s.RetainedPeople() > s.BulkRetainedMax:
 		return fmt.Errorf("%w: bulk_revocation_retained_people_max %d is below %s = %d", ErrConfig, s.BulkRetainedMax, retainedFormula(s), s.RetainedPeople())
 	}

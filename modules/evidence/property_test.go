@@ -394,12 +394,12 @@ func (m *model) release(id string, reason ReleaseReason) string {
 
 func TestRandomHistoriesAgainstAModelAndInvariants(t *testing.T) {
 	random := rand.New(rand.NewSource(19000))
-	limits := Limits{Artifacts: 11, Bundles: 4, Holds: 3, Gaps: 5, Instances: 3, Items: 12, HoldBundles: 2, Restricted: 5, Page: 20, Listed: 100}
+	limits := Limits{Workspaces: 2, Tombstones: 10, RecordDays: 30, Artifacts: 11, Bundles: 4, Holds: 3, Gaps: 5, Instances: 3, Items: 12, HoldBundles: 2, Restricted: 5, Page: 20, Listed: 100}
 	kindOf := []Kind{SourceOriginal, InputManifest, Mapping, Attribution, Policy, Engine, Result, Document, SourceOriginal, FX, Module, Policy}
 	reached := map[string]int{}
 	for history := 0; history < 300; history++ {
 		clock := &testClock{at: start}
-		r, err := NewRegistry(limits, clock.read)
+		r, err := NewRegistry(limits, clock.read, newBook())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -553,7 +553,7 @@ func TestRandomHistoriesAgainstAModelAndInvariants(t *testing.T) {
 				names, err := r.DeleteArtifact("ws1", id, reason)
 				got := errName(err)
 				if err == ErrRejected {
-					got += fmt.Sprintf(":%d", names.Total)
+					got += fmt.Sprintf(":%d", names.Blocking.Total)
 				}
 				want := m.remove(id, reason)
 				if want == "ok" && err == nil {
@@ -627,8 +627,8 @@ func TestRandomHistoriesAgainstAModelAndInvariants(t *testing.T) {
 				}
 			}
 			for id, held := range ws.artifacts {
-				far, near := r.now.Add(60*day), r.now.Add(7*day)
-				if held.heldUntil(r.now, far) && !held.heldUntil(r.now, near) {
+				far, near := ws.now.Add(60*day), ws.now.Add(7*day)
+				if held.heldUntil(ws.now, far) && !held.heldUntil(ws.now, near) {
 					t.Fatalf("history %d step %d: %s is held until a later time and not until an earlier one", history, step, id)
 				}
 				if (held.state == Deleted) != m.artifacts[id].deleted {

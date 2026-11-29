@@ -122,7 +122,7 @@ func TestPreservedBillingSurvivesTheLossOfItsSources(t *testing.T) {
 		}
 	}
 	for _, item := range items {
-		if names, err := h.r.DeleteArtifact("ws1", item.Artifact, DeleteRetentionEnded); err != ErrRejected || names.Total != 1 {
+		if names, err := h.r.DeleteArtifact("ws1", item.Artifact, DeleteRetentionEnded); err != ErrRejected || names.Blocking.Total != 1 {
 			t.Fatal(names, err)
 		}
 	}

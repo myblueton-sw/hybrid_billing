@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -22,13 +23,45 @@ func (c *testClock) read() time.Time { return c.at }
 func (c *testClock) advance(d time.Duration) { c.at = c.at.Add(d) }
 
 func testLimits() Limits {
-	return Limits{Artifacts: 500, Bundles: 100, Holds: 50, Gaps: 50, Instances: 6, Items: 40, HoldBundles: 10, Restricted: 10, Page: 5, Listed: 3}
+	return Limits{Workspaces: 8, Tombstones: 100, RecordDays: 30, Artifacts: 500, Bundles: 100, Holds: 50, Gaps: 50, Instances: 6, Items: 40, HoldBundles: 10, Restricted: 10, Page: 5, Listed: 3}
+}
+
+type receiptBook struct {
+	mu     sync.Mutex
+	strict bool
+	issued map[string]bool
+	asked  int
+}
+
+func newBook() *receiptBook { return &receiptBook{issued: map[string]bool{}} }
+
+func (b *receiptBook) issue(workspaceID, artifactID, digest, location, receipt string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.issued[join(workspaceID, artifactID, digest, location, receipt)] = true
+}
+
+func (b *receiptBook) Confirm(workspaceID, artifactID, digest, location, receipt string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.asked++
+	if b.issued[join(workspaceID, artifactID, digest, location, receipt)] {
+		return true
+	}
+	return !b.strict && (receipt == "receipt:"+strings.TrimPrefix(location, "store:") || receipt == "rc-"+location)
+}
+
+func (b *receiptBook) count() int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.asked
 }
 
 type harness struct {
 	t     testing.TB
 	r     *Registry
 	clock *testClock
+	book  *receiptBook
 }
 
 func newHarness(t testing.TB, change func(*Limits)) *harness {
@@ -38,11 +71,12 @@ func newHarness(t testing.TB, change func(*Limits)) *harness {
 		change(&limits)
 	}
 	clock := &testClock{at: start}
-	r, err := NewRegistry(limits, clock.read)
+	book := newBook()
+	r, err := NewRegistry(limits, clock.read, book)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &harness{t: t, r: r, clock: clock}
+	return &harness{t: t, r: r, clock: clock, book: book}
 }
 
 func digestOf(parts ...string) string {
@@ -83,7 +117,7 @@ func (h *harness) set(prefix string, names ...string) []Item {
 	var items []Item
 	for _, name := range names {
 		id := prefix + "-" + name
-		if h.r.artifact("ws1", id) == nil {
+		if _, err := h.r.Artifact("ws1", id); err == ErrNotFound {
 			h.register(art(id, roles[strings.SplitN(name, ".", 2)[0]], product(id)))
 		}
 		items = append(items, Item{Role: roles[strings.SplitN(name, ".", 2)[0]], Artifact: id})
@@ -133,9 +167,9 @@ func codes(reasons []Reason) string {
 }
 
 func (r *Registry) dump() string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	var lines []string
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	lines := []string{fmt.Sprintf("tombstones %d", r.tombstones)}
 	for location, held := range r.locations {
 		lines = append(lines, fmt.Sprintf("location %s %v", location, held))
 	}
@@ -143,10 +177,17 @@ func (r *Registry) dump() string {
 		lines = append(lines, "restricted "+key+" "+reason)
 	}
 	for id, ws := range r.workspaces {
+		ws.mu.Lock()
+		for key, at := range ws.tombs {
+			lines = append(lines, fmt.Sprintf("tomb %s/%s %s", id, key, at.Format(time.RFC3339Nano)))
+		}
 		for name, a := range ws.artifacts {
 			line := fmt.Sprintf("artifact %s/%s %s %s %s bundles=%d %s %s", id, name, a.print, a.state, a.reason, len(a.bundles), a.registered.Format(time.RFC3339Nano), a.changed.Format(time.RFC3339Nano))
 			for _, held := range a.instances {
 				line += fmt.Sprintf(" [%+v %v %s %d]", held.custody, held.lost, held.reason, held.order)
+			}
+			for location, made := range a.tokens {
+				line += fmt.Sprintf(" token %s %s %v", location, made.value, made.used)
 			}
 			lines = append(lines, line)
 		}
@@ -160,11 +201,12 @@ func (r *Registry) dump() string {
 				b.confirmed.Format(time.RFC3339Nano), b.changed.Format(time.RFC3339Nano)))
 		}
 		for name, held := range ws.holds {
-			lines = append(lines, fmt.Sprintf("hold %s/%s %s %s %s", id, name, held.print, held.state, held.reason))
+			lines = append(lines, fmt.Sprintf("hold %s/%s %s %s %s %s", id, name, held.print, held.state, held.reason, held.ended.Format(time.RFC3339Nano)))
 		}
 		for name, held := range ws.gaps {
-			lines = append(lines, fmt.Sprintf("gap %s/%s %s %s %s", id, name, held.print, held.state, held.artifact))
+			lines = append(lines, fmt.Sprintf("gap %s/%s %s %s %s %s", id, name, held.print, held.state, held.artifact, held.ended.Format(time.RFC3339Nano)))
 		}
+		ws.mu.Unlock()
 	}
 	sort.Strings(lines)
 	return strings.Join(lines, "\n")

@@ -15,7 +15,7 @@ import SessionSelection, { IntentRecovery, sessionStateLabel } from "./SessionSe
 import SessionOperations, { summarySentence, ReferencedOperation } from "./SessionOperations";
 import AccessHistory from "./AccessHistory";
 import { SessionSettings } from "./SessionSettings";
-import { AppliedFilters, ListPager, ListSummary, type Chip } from "../../../../shared/list/ListParts";
+import { AppliedFilters, ListPager, ListSummary, ScanRange, type Chip } from "../../../../shared/list/ListParts";
 import { lc } from "../../../../shared/list/list-copy";
 import { qcopy } from "../service-accounts/query-copy";
 import "./session-query.css";
@@ -152,7 +152,7 @@ function ScopedSessions({ l,api,self,params,onParams,onRefresh,onSignOut,onSigne
         {busy && <p role="status">{m.loading(l)}</p>}
         {failure !== null && <section className="live-error" role="alert"><h3>{m.loadFailed(l)}</h3><p>{failure instanceof AdminError && failure.code === "revision_conflict" ? sq.expired(l) : failure instanceof AdminError && failure.code === "invalid_request" ? sq.invalid(l) : m.loadRetry(l)}</p><button type="button" className="live-secondary" onClick={() => { navigate(navigation.filters);setRefresh(value => value+1); }}>{sq.first(l)}</button></section>}
         {page && <><ListSummary l={l} count={String(page.count.value)} exact={page.count.certainty === "exact"} reference={<time dateTime={page.reference_at}>{whenSeconds(l,page.reference_at)}</time>} summaryRef={summary} />
-          {page.scan_stopped && <p role="status">{sq.stopped(l)}</p>}
+          {page.scan_stopped && <ScanRange l={l} checked={Number(page.settings.find((setting) => setting.name === "session_query_scan")?.value ?? 0)} />}
           <SessionSettings l={l} settings={page.settings} />
           <SessionRows l={l} rows={page.rows} locked={locked} onEnd={open} onOperation={viewOperation} />{page.rows.length === 0 && <p>{sq.empty(l)}</p>}
           <ListPager l={l} title={m.sessionsTitle(l)} first={!navigation.after} hasNext={!!page.next} rows={page.rows.length} previousUnavailable={!parents.current.has(navigation.after)}

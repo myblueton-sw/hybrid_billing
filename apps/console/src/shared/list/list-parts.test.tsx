@@ -6,7 +6,8 @@ import { qcopy } from "../../modules/identity/pages/service-accounts/query-copy"
 import { chipsOf, permissionFilters, requestedSize } from "../../modules/identity/pages/access/Permissions";
 import { lc } from "./list-copy";
 import { lowered, nextFocusAfterRemoval, pageSizeOptions, sizeSelectShown } from "./list-model";
-import { AppliedFilters, ListPager, ListSettings, ListSummary } from "./ListParts";
+import { AppliedFilters, ListPager, ListSettings, ListSummary, ScanRange } from "./ListParts";
+import type { Locale } from "../types";
 
 const noop = () => undefined;
 const langs = ["en", "ko", "ar"] as const;
@@ -103,4 +104,16 @@ test("the list-restart notice says what happens to the selection, in every langu
     }
     assert.notEqual(lc.restartKept(l), lc.restartRebuild(l));
   }
+});
+
+test("a stopped scan states its range per step in every language, and says only that it stopped when the range is unknown", () => {
+  for (const l of ["en", "ko", "ar"] as Locale[]) {
+    const html = renderToStaticMarkup(<ScanRange l={l} checked={1000} />);
+    assert.ok(html.includes('role="status"') && html.includes("1,000"), l);
+    assert.ok(renderToStaticMarkup(<ScanRange l={l} checked={0} />).includes(lc.scanStopped(l).replace(/'/g, "&#x27;")), l);
+  }
+  assert.ok(renderToStaticMarkup(<ScanRange l="en" checked={1} />).includes("up to 1 record per step"));
+  assert.ok(renderToStaticMarkup(<ScanRange l="ar" checked={2} />).includes("سجلّين"));
+  assert.ok(renderToStaticMarkup(<ScanRange l="ar" checked={5} />).includes("5 سجلات"));
+  assert.ok(renderToStaticMarkup(<ScanRange l="ko" checked={1000} />).includes("최대 1,000건"));
 });

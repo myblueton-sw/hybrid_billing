@@ -3,7 +3,9 @@ package server
 import (
 	"errors"
 	"net/http"
+	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/webhooks"
@@ -30,15 +32,15 @@ func (s *Server) listDeliveries(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	after, limit, valid := 0, shownDeliveries, true
+	after, limit, valid := deliveryMark{}, shownDeliveries, true
 	values := r.URL.Query()
 	for name, given := range values {
 		switch {
 		case len(given) != 1 || given[0] == "":
 			valid = false
 		case name == "after":
-			n, err := strconv.Atoi(given[0])
-			after, valid = n, valid && err == nil && n >= 1 && strconv.Itoa(n) == given[0]
+			mark, ok := deliveryMarkOf(given[0])
+			after, valid = mark, valid && ok
 		case name == "limit":
 			n, err := strconv.Atoi(given[0])
 			limit, valid = n, valid && err == nil && n >= 1 && n <= shownDeliveries && strconv.Itoa(n) == given[0]
@@ -90,18 +92,60 @@ func (s *Server) listDeliveries(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, request, page)
 }
 
-func othersAfter(all []webhooks.DeliveryView, after, limit int) ([]webhooks.DeliveryView, int, string) {
-	listed, total := []webhooks.DeliveryView{}, 0
-	for _, d := range all {
-		if needsAction(d) {
+type deliveryMark struct {
+	sequence uint64
+	id       string
+}
+
+func markOf(d webhooks.DeliveryView) deliveryMark { return deliveryMark{d.Sequence, d.ID} }
+
+func (m deliveryMark) String() string { return strconv.FormatUint(m.sequence, 10) + "." + m.id }
+
+func (m deliveryMark) before(d webhooks.DeliveryView) bool {
+	return m.sequence < d.Sequence || m.sequence == d.Sequence && m.id < d.ID
+}
+
+func deliveryMarkOf(text string) (deliveryMark, bool) {
+	seq, id, found := strings.Cut(text, ".")
+	n, err := strconv.ParseUint(seq, 10, 64)
+	if !found || err != nil || strconv.FormatUint(n, 10) != seq || !validWorkspace(id) {
+		return deliveryMark{}, false
+	}
+	return deliveryMark{n, id}, true
+}
+
+func inRecordedOrder(all []webhooks.DeliveryView) []webhooks.DeliveryView {
+	sorted := append([]webhooks.DeliveryView{}, all...)
+	sort.SliceStable(sorted, func(i, j int) bool { return markOf(sorted[i]).before(sorted[j]) })
+	return sorted
+}
+
+func othersInOrder(all []webhooks.DeliveryView) []webhooks.DeliveryView {
+	others := []webhooks.DeliveryView{}
+	for _, d := range inRecordedOrder(all) {
+		if !needsAction(d) {
+			others = append(others, d)
+		}
+	}
+	return others
+}
+
+func othersAfter(all []webhooks.DeliveryView, after deliveryMark, limit int) ([]webhooks.DeliveryView, int, string) {
+	others := othersInOrder(all)
+	listed, remaining := []webhooks.DeliveryView{}, false
+	for _, d := range others {
+		if after != (deliveryMark{}) && !after.before(d) {
 			continue
 		}
-		if total++; total > after && len(listed) < limit {
+		if len(listed) < limit {
 			listed = append(listed, d)
+		} else {
+			remaining = true
+			break
 		}
 	}
-	if after+len(listed) < total {
-		return listed, total, strconv.Itoa(after + len(listed))
+	if remaining {
+		return listed, len(others), markOf(listed[len(listed)-1]).String()
 	}
-	return listed, total, ""
+	return listed, len(others), ""
 }

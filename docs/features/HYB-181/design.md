@@ -337,7 +337,26 @@ The re-review's non-blocking notes are also adopted:
 - orphan observations replayed after eviction are deduplicated by (submission, revision) and bounded;
 - an entry whose type was revoked after staging is moved to a terminal "dropped with attention" state and frees its slot.
 
-# 8. Step 7 implementation
+# 8. Step 1 implementation
+
+Implemented on 2026-11-29 in branch `feat/HYB-181-step1-jobs`. Each deviation from the text above and its decision:
+
+- **Worker lists.** They are kept in `KindLimits.Workers`, as R-N gives, instead of a separate `Limits.Workers`. The registry derives the worker-to-kinds map at `NewRegistry`. Decision: R-N supersedes step 1's `Limits.Workers`.
+- **Ring size.** `job_change_ring` is passed as `Limits.Changes`. Decision: kept.
+- **Expired cursor.** `Expired` carries `Floor` and `Head`, as `events.Expired` does, and unwraps to `ErrExpired`. Decision: kept for consistency with `modules/events`.
+- **Tombstone bound.** It is per workspace, like `Limits.Jobs`. Decision: kept.
+- **Kind refusals.**
+  - `Create` refuses an unregistered kind, or a repeatable task in a non-repeatable kind, with `ErrInvalid`.
+  - `Cancel` refuses a non-cancellable kind with `ErrRejected`. Step 3 maps this to `not_cancellable` from the kind table.
+  - An evicted id with the same content gives `ErrEvicted`, which wraps `ErrRejected`.
+  - Decision: kept.
+- **`job_terminal_kept` range.** 1–10000 is inferred, because the defaults table gives only the value 100. Start refuses a `bulk_revocation_jobs_kept` above it, so a retained bulk entry never loses its cleanup status. Decision: kept, for the owner's confirmation.
+- **ERP status kind.** It is not in the server kind table yet, because it has no producer and its cancellable value is undecided. Decision: step 5 adds it with 4 / 2 / 10.
+- **Queue delay target.** `job_queue_delay_target_seconds` is defined and checked at start only. Decision: the step 3 read route consumes it.
+- **Change fields.** `Change` uses `Workspace` and `Job`, as R2 names them. Decision: kept.
+- **Residual.** No caller outside `modules/jobs` reads `Retention(workspace).Full` (the tombstones-full attention) yet. Decision: the step 3 read route shows it.
+
+# 9. Step 7 implementation
 
 Implemented on 2026-11-29 in `/private/tmp/hyb181g` (branch `feat/HYB-181-step7-egress`).
 

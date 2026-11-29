@@ -66,7 +66,7 @@ func rule(view JobView, granted, cancelled bool) JobState {
 
 func TestRandomHistoriesKeepTheLedger(t *testing.T) {
 	random := rand.New(rand.NewSource(180))
-	limits := Limits{Jobs: 3, Tasks: 5, Attempts: 3, PerType: 4, PerWorkspace: 2, Batch: 3}
+	limits := limitsOf(3, 5, 3, 4, 2, 3)
 	kinds := []string{"close", "send"}
 	reached := map[string]int{}
 	for round := 0; round < 300; round++ {
@@ -130,12 +130,12 @@ func TestRandomHistoriesKeepTheLedger(t *testing.T) {
 				}
 			}
 			for kind, count := range leasedKind {
-				if count > limits.PerType {
+				if count > limits.Kinds[kind].PerType {
 					t.Fatalf("round %d step %d: %d leases of type %s", round, step, count, kind)
 				}
 			}
 			for slot, count := range leasedPair {
-				if count > limits.PerWorkspace {
+				if count > limits.Kinds["close"].PerWorkspace {
 					t.Fatalf("round %d step %d: %d leases of %s", round, step, count, slot)
 				}
 			}

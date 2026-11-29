@@ -386,7 +386,7 @@ func New(cfg Config) (*Server, error) {
 			return
 		},
 		func() (err error) {
-			s.jobs, err = jobs.NewRegistry(cleanupLimits(cfg.Access.BulkMaxMatching), s.clock)
+			s.jobs, err = jobs.NewRegistry(cfg.Access.jobLimits(), s.clock)
 			return
 		},
 		s.initApprovals,

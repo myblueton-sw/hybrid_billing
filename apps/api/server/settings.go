@@ -68,6 +68,17 @@ type AccessSettings struct {
 	ServiceQueryScan      int
 	ServiceQuerySeconds   int
 	CredentialWarningDays int
+
+	JobLeaseSeconds       int
+	JobLeaseLifeMinutes   int
+	JobRetryAttempts      int
+	JobBackoffBaseSeconds int
+	JobBackoffCapSeconds  int
+	JobQueueDelaySeconds  int
+	JobRetentionDays      int
+	JobTerminalKept       int
+	JobChangeRing         int
+	JobUnknownDisplay     string
 }
 
 type AccessSetting struct {
@@ -122,6 +133,23 @@ var credentialSettings = []AccessSetting{
 	{"credential_overlap_max_minutes", "credential-overlap-max-minutes", "minutes", 10080, 10, 43200, func(s *AccessSettings) *int { return &s.CredentialOverlapMax }},
 }
 
+var jobSettings = []AccessSetting{
+	{"job_lease_seconds", "job-lease-seconds", "seconds", 30, 5, 600, func(s *AccessSettings) *int { return &s.JobLeaseSeconds }},
+	{"job_lease_life_minutes", "job-lease-life-minutes", "minutes", 60, 1, 1440, func(s *AccessSettings) *int { return &s.JobLeaseLifeMinutes }},
+	{"job_retry_attempts", "job-retry-attempts", "attempts", 3, 1, jobAttemptsMax, func(s *AccessSettings) *int { return &s.JobRetryAttempts }},
+	{"job_backoff_base_seconds", "job-backoff-base-seconds", "seconds", 1, 1, 300, func(s *AccessSettings) *int { return &s.JobBackoffBaseSeconds }},
+	{"job_backoff_cap_seconds", "job-backoff-cap-seconds", "seconds", 10, 1, 3600, func(s *AccessSettings) *int { return &s.JobBackoffCapSeconds }},
+	{"job_queue_delay_target_seconds", "job-queue-delay-target-seconds", "seconds", 300, 10, 86400, func(s *AccessSettings) *int { return &s.JobQueueDelaySeconds }},
+	{"job_terminal_retention_days", "job-terminal-retention-days", "days", 30, 1, 3650, func(s *AccessSettings) *int { return &s.JobRetentionDays }},
+	{"job_terminal_kept", "job-terminal-kept", "jobs", 100, 1, 10000, func(s *AccessSettings) *int { return &s.JobTerminalKept }},
+	{"job_change_ring", "job-change-ring", "changes", 100000, 1000, 10000000, func(s *AccessSettings) *int { return &s.JobChangeRing }},
+}
+
+const (
+	JobUnknownAlways   = "always"
+	JobUnknownWhenIdle = "when_idle"
+)
+
 const (
 	ClockBaseLedger = "ledger"
 	ClockBaseWall   = "wall"
@@ -140,7 +168,7 @@ func CredentialSettingList() []AccessSetting {
 }
 
 func settingGroups() [][]AccessSetting {
-	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings}
+	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings}
 }
 
 func allSettings() []AccessSetting {
@@ -154,7 +182,7 @@ func allSettings() []AccessSetting {
 func AllAccessSettingList() []AccessSetting { return allSettings() }
 
 func DefaultAccessSettings() AccessSettings {
-	s := AccessSettings{Given: map[string]bool{}}
+	s := AccessSettings{Given: map[string]bool{}, JobUnknownDisplay: JobUnknownAlways}
 	for _, a := range allSettings() {
 		a.Set(&s, a.Default)
 	}
@@ -184,6 +212,9 @@ func (s AccessSettings) withDefaults() AccessSettings {
 	}
 	out.AcceptNewLedger, out.AcceptTrustReset, out.CarryTrustFrom, out.TrustGeneration, out.ClockBase = s.AcceptNewLedger, s.AcceptTrustReset, s.CarryTrustFrom, s.TrustGeneration, s.ClockBase
 	out.AcceptShortening, out.AcceptHistoryClock, out.ReleaseMarker, out.ReleaseReason = s.AcceptShortening, s.AcceptHistoryClock, s.ReleaseMarker, s.ReleaseReason
+	if s.JobUnknownDisplay != "" {
+		out.JobUnknownDisplay = s.JobUnknownDisplay
+	}
 	return out
 }
 
@@ -208,12 +239,20 @@ func (s AccessSettings) validate() error {
 		return settingError("clock_base")
 	case s.CredentialOverlapMax < s.CredentialOverlap:
 		return settingError("credential_overlap_max_minutes")
+	case s.JobBackoffCapSeconds < s.JobBackoffBaseSeconds:
+		return settingError("job_backoff_cap_seconds")
+	case s.JobLeaseLifeMinutes*60 < s.JobLeaseSeconds:
+		return settingError("job_lease_life_minutes")
+	case s.JobUnknownDisplay != JobUnknownAlways && s.JobUnknownDisplay != JobUnknownWhenIdle:
+		return settingError("job_unknown_display")
 	case s.BulkMaxMatching < s.BulkMaxTargets:
 		return settingError("bulk_revocation_max_matching")
 	case s.TargetListCapacity < s.TargetListMax:
 		return settingError("target_list_capacity")
 	case s.RetainedPeople() > s.BulkRetainedMax:
 		return fmt.Errorf("%w: bulk_revocation_retained_people_max %d is below %s = %d", ErrConfig, s.BulkRetainedMax, retainedFormula(s), s.RetainedPeople())
+	case s.BulkKept > s.JobTerminalKept:
+		return settingError("job_terminal_kept")
 	}
 	return nil
 }
@@ -227,6 +266,9 @@ func retainedFormula(s AccessSettings) string {
 }
 
 var settingNotes = map[string]string{
+	"job_backoff_cap_seconds":             "; at least job_backoff_base_seconds",
+	"job_lease_life_minutes":              "; at least job_lease_seconds",
+	"job_terminal_kept":                   "; finished jobs kept per workspace beyond job_terminal_retention_days",
 	"bulk_revocation_retained_people_max": "; start is refused when (2 × bulk_revocation_jobs_kept + bulk_revocation_pending) × bulk_revocation_max_matching exceeds it",
 	"org_hierarchy_depth":                 "; ancestors on a dated hierarchy chain; 2 allows account → unit → legal entity and refuses account → unit → unit → legal entity",
 }

@@ -15,27 +15,28 @@ func TestChangesDuringPausedRead(t *testing.T) {
 		want   error
 	}{
 		{"grant removal", func(t *testing.T, f *fixture) {
-			f.subject.Grants = nil
-			v, err := f.store.PutSubject(f.subject, 1)
+			v, err := f.store.PutGrants("subject-a", nil, 1)
 			requireWrite(t, v, err)
 		}, ca.ErrDenied},
 		{"revoke and regrant", func(t *testing.T, f *fixture) {
-			removed := f.subject
-			removed.Grants = nil
-			v, err := f.store.PutSubject(removed, 1)
+			v, err := f.store.PutGrants("subject-a", nil, 1)
 			requireWrite(t, v, err)
-			v, err = f.store.PutSubject(f.subject, v)
-			requireWrite(t, v, err)
+			f.putGrants(t, v)
 		}, ca.ErrDenied},
 		{"epoch rotation", func(t *testing.T, f *fixture) {
-			f.subject.Epoch = 2
-			v, err := f.store.PutSubject(f.subject, 1)
-			requireWrite(t, v, err)
+			f.source.change("subject-a", func(u *fakeUser) { u.epoch = 2 })
 		}, ca.ErrDenied},
 		{"subject disabled", func(t *testing.T, f *fixture) {
-			f.subject.Active = false
-			v, err := f.store.PutSubject(f.subject, 1)
-			requireWrite(t, v, err)
+			f.source.change("subject-a", func(u *fakeUser) { u.active = false })
+		}, ca.ErrDenied},
+		{"membership removal", func(t *testing.T, f *fixture) {
+			f.source.change("subject-a", func(u *fakeUser) { u.member = false })
+		}, ca.ErrDenied},
+		{"membership recreated", func(t *testing.T, f *fixture) {
+			f.source.change("subject-a", func(u *fakeUser) { u.joined = 2 })
+		}, ca.ErrDenied},
+		{"unrelated identity change", func(t *testing.T, f *fixture) {
+			f.source.human("unrelated")
 		}, ca.ErrDenied},
 		{"company inactive and restored", func(t *testing.T, f *fixture) {
 			v, err := f.store.PutCompany(ca.Company{ID: scopeA.CompanyID}, 1)
@@ -50,8 +51,7 @@ func TestChangesDuringPausedRead(t *testing.T) {
 			requireWrite(t, v, err)
 		}, ca.ErrDenied},
 		{"equivalent relevant update", func(t *testing.T, f *fixture) {
-			v, err := f.store.PutSubject(f.subject, 1)
-			requireWrite(t, v, err)
+			f.putGrants(t, 1)
 		}, ca.ErrDenied},
 		{"expiry equality during read", func(t *testing.T, f *fixture) { f.now.Store(f.base.Add(time.Hour).UnixNano()) }, ca.ErrDenied},
 		{"grant expiry during read", func(t *testing.T, f *fixture) { f.now.Store(f.base.Add(time.Minute).UnixNano()) }, ca.ErrDenied},
@@ -77,12 +77,11 @@ func TestChangesDuringPausedRead(t *testing.T) {
 			requireWrite(t, v, err)
 		}, nil},
 		{"unrelated subject", func(t *testing.T, f *fixture) {
-			v, err := f.store.PutSubject(ca.Subject{ID: "unrelated", Active: true, Epoch: 1}, 0)
+			v, err := f.store.PutGrants("unrelated", f.grants, 0)
 			requireWrite(t, v, err)
 		}, nil},
 		{"stale write rejected", func(t *testing.T, f *fixture) {
-			f.subject.Grants = nil
-			if _, err := f.store.PutSubject(f.subject, 0); err != ca.ErrConflict {
+			if _, err := f.store.PutGrants("subject-a", nil, 0); err != ca.ErrConflict {
 				t.Fatalf("stale write: %v", err)
 			}
 		}, nil},
@@ -90,10 +89,12 @@ func TestChangesDuringPausedRead(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t)
+			if tc.name == "unrelated subject" {
+				f.source.human("unrelated")
+			}
 			if tc.name == "grant expiry during read" {
-				f.subject.Grants[0].ExpiresAt = f.base.Add(time.Minute)
-				v, err := f.store.PutSubject(f.subject, 1)
-				requireWrite(t, v, err)
+				f.grants[0].ExpiresAt = f.base.Add(time.Minute)
+				f.putGrants(t, 1)
 			}
 			started := make(chan struct{})
 			release := make(chan struct{})
@@ -136,10 +137,10 @@ func TestChangesDuringPausedRead(t *testing.T) {
 func TestCallerSelectionCopiedBeforeVerifierAndRead(t *testing.T) {
 	f := newFixture(t)
 	request := f.request
-	s, err := ca.NewService(func(context.Context) (ca.Principal, error) {
+	s, err := ca.NewService(func(context.Context) (ca.Admitted, error) {
 		request.Scopes[0] = scopeB
 		request.Fields[0] = "quantity"
-		return f.principal, nil
+		return f.mint(f.principal)
 	}, f.store, func(ctx context.Context, selection ca.Selection) ([]ca.Row, error) {
 		if selection.Scopes[0] != scopeA || selection.Fields[0] != "amount" {
 			t.Fatal("request aliases reader")

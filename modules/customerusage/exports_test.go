@@ -11,21 +11,12 @@ import (
 	ca "github.com/myblueton-sw/hybrid_billing/modules/customeraccess"
 )
 
-type exportIdentityKey struct{}
-
-func exportFixture(t *testing.T, mode string) (*Exports, *ca.Store, ca.Subject, *atomic.Int64, string) {
+func exportFixture(t *testing.T, mode string) (*Exports, *usageWorld, *atomic.Int64, string) {
 	t.Helper()
-	g, store, subject, _, marker := testGateway(t, mode, 5*time.Second)
-	subject.Grants[0].Action = ca.UsageExport
-	if _, err := store.PutSubject(subject, 1); err != nil {
+	g, w, _, marker := testGateway(t, mode, 5*time.Second)
+	w.grants[0].Action = ca.UsageExport
+	if _, err := w.store.PutGrants("subject", w.grants, 1); err != nil {
 		t.Fatal(err)
-	}
-	g.verify = func(ctx context.Context) (ca.Principal, error) {
-		id := "subject"
-		if value, ok := ctx.Value(exportIdentityKey{}).(string); ok {
-			id = value
-		}
-		return ca.Principal{Installation: g.profile.Installation, SubjectID: id, Epoch: 1, ValidUntil: time.Now().Add(time.Minute)}, nil
 	}
 	clock := &atomic.Int64{}
 	clock.Store(time.Now().UnixNano())
@@ -33,7 +24,7 @@ func exportFixture(t *testing.T, mode string) (*Exports, *ca.Store, ca.Subject, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	return e, store, subject, clock, marker
+	return e, w, clock, marker
 }
 
 func createJob(t *testing.T, e *Exports) string {
@@ -46,7 +37,7 @@ func createJob(t *testing.T, e *Exports) string {
 }
 
 func TestExportGenerateDownloadAndCopiedArtifact(t *testing.T) {
-	e, _, _, _, _ := exportFixture(t, "formula")
+	e, _, _, _ := exportFixture(t, "formula")
 	id := createJob(t, e)
 	if download, err := e.Download(context.Background(), id); download != nil || err == nil {
 		t.Fatal("pending job downloaded")
@@ -83,7 +74,7 @@ func TestExportGenerateDownloadAndCopiedArtifact(t *testing.T) {
 }
 
 func TestReadGrantCannotQueueExport(t *testing.T) {
-	g, _, _, _, _ := testGateway(t, "ok", time.Second)
+	g, _, _, _ := testGateway(t, "ok", time.Second)
 	e, err := NewExports(g, ExportLimits{MaxJobs: 1, MaxRows: 10, MaxBytes: 4096, TTL: time.Minute}, time.Now)
 	if err != nil {
 		t.Fatal(err)
@@ -94,14 +85,13 @@ func TestReadGrantCannotQueueExport(t *testing.T) {
 }
 
 func TestOtherRecipientCannotDiscoverOrInvalidateJob(t *testing.T) {
-	e, store, subject, _, _ := exportFixture(t, "ok")
-	other := subject
-	other.ID = "other"
-	if _, err := store.PutSubject(other, 0); err != nil {
+	e, w, _, _ := exportFixture(t, "ok")
+	w.member("other")
+	if _, err := w.store.PutGrants("other", w.grants, 0); err != nil {
 		t.Fatal(err)
 	}
 	id := createJob(t, e)
-	ctx := context.WithValue(context.Background(), exportIdentityKey{}, "other")
+	ctx := as("other")
 	if err := e.Run(ctx, id); err != ca.ErrDenied {
 		t.Fatal("foreign worker allowed")
 	}
@@ -122,20 +112,18 @@ func TestOtherRecipientCannotDiscoverOrInvalidateJob(t *testing.T) {
 func TestRegrantInvalidatesPendingAndReadyJobs(t *testing.T) {
 	for _, ready := range []bool{false, true} {
 		t.Run(map[bool]string{false: "pending", true: "ready"}[ready], func(t *testing.T) {
-			e, store, subject, _, _ := exportFixture(t, "ok")
+			e, w, _, _ := exportFixture(t, "ok")
 			id := createJob(t, e)
 			if ready {
 				if err := e.Run(context.Background(), id); err != nil {
 					t.Fatal(err)
 				}
 			}
-			removed := subject
-			removed.Grants = nil
-			v, err := store.PutSubject(removed, 2)
+			v, err := w.store.PutGrants("subject", nil, 2)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := store.PutSubject(subject, v); err != nil {
+			if _, err := w.store.PutGrants("subject", w.grants, v); err != nil {
 				t.Fatal(err)
 			}
 			if ready {
@@ -155,7 +143,7 @@ func TestRegrantInvalidatesPendingAndReadyJobs(t *testing.T) {
 }
 
 func TestExpiryPurgeAndAdmissionLimits(t *testing.T) {
-	e, _, _, clock, _ := exportFixture(t, "ok")
+	e, _, clock, _ := exportFixture(t, "ok")
 	id := createJob(t, e)
 	createJob(t, e)
 	if _, err := e.Create(context.Background()); err != ca.ErrUnavailable {
@@ -182,7 +170,7 @@ func TestBadSourceAndPackageBudgetNeverPublish(t *testing.T) {
 			if mode == "byte-budget" {
 				helper = "ok"
 			}
-			e, _, _, _, _ := exportFixture(t, helper)
+			e, _, _, _ := exportFixture(t, helper)
 			if mode == "byte-budget" {
 				e.limits.MaxBytes = 128
 			}
@@ -203,7 +191,7 @@ func TestBadSourceAndPackageBudgetNeverPublish(t *testing.T) {
 func TestDownloadRejectsCorruptionAndChangedSource(t *testing.T) {
 	for _, mode := range []string{"corrupt", "changed"} {
 		t.Run(mode, func(t *testing.T) {
-			e, _, _, _, _ := exportFixture(t, "ok")
+			e, _, _, _ := exportFixture(t, "ok")
 			id := createJob(t, e)
 			if err := e.Run(context.Background(), id); err != nil {
 				t.Fatal(err)
@@ -226,7 +214,7 @@ func TestDownloadRejectsCorruptionAndChangedSource(t *testing.T) {
 func TestPausedExportConcurrencyRevocationAndExpiry(t *testing.T) {
 	for _, mode := range []string{"duplicate", "revoked", "expired"} {
 		t.Run(mode, func(t *testing.T) {
-			e, store, subject, clock, marker := exportFixture(t, "paused")
+			e, w, clock, marker := exportFixture(t, "paused")
 			id := createJob(t, e)
 			done := make(chan error, 1)
 			go func() { done <- e.Run(context.Background(), id) }()
@@ -246,8 +234,7 @@ func TestPausedExportConcurrencyRevocationAndExpiry(t *testing.T) {
 					t.Fatal("duplicate worker accepted")
 				}
 			case "revoked":
-				subject.Grants = nil
-				if _, err := store.PutSubject(subject, 2); err != nil {
+				if _, err := w.store.PutGrants("subject", nil, 2); err != nil {
 					t.Fatal(err)
 				}
 			case "expired":
@@ -270,7 +257,7 @@ func TestPausedExportConcurrencyRevocationAndExpiry(t *testing.T) {
 }
 
 func TestExpiryDuringPausedDownloadDiscardsBytes(t *testing.T) {
-	e, _, _, clock, marker := exportFixture(t, "ok")
+	e, _, clock, marker := exportFixture(t, "ok")
 	id := createJob(t, e)
 	if err := e.Run(context.Background(), id); err != nil {
 		t.Fatal(err)
@@ -304,5 +291,55 @@ func TestExpiryDuringPausedDownloadDiscardsBytes(t *testing.T) {
 	defer e.mu.Unlock()
 	if job := e.jobs[id]; job != nil && job.data != nil {
 		t.Fatal("expired artifact bytes retained after final check")
+	}
+}
+
+func TestDownloadAfterTheOwnersSuspensionIsDenied(t *testing.T) {
+	for _, stage := range []string{"pending", "ready"} {
+		t.Run(stage, func(t *testing.T) {
+			e, w, _, _ := exportFixture(t, "ok")
+			id := createJob(t, e)
+			if stage == "ready" {
+				if err := e.Run(context.Background(), id); err != nil {
+					t.Fatal(err)
+				}
+			}
+			_, _, epoch, _ := w.reg.Subjects().Subject("subject")
+			w.must(w.reg.Installation().SuspendUser(usageOperator, "subject", epoch))
+			if stage == "ready" {
+				if d, err := e.Download(context.Background(), id); d != nil || err != ca.ErrDenied {
+					t.Fatalf("suspended owner downloaded: %v %v", d, err)
+				}
+			} else if err := e.Run(context.Background(), id); err != ca.ErrDenied {
+				t.Fatalf("suspended owner generated: %v", err)
+			}
+			if _, err := e.Create(context.Background()); err != ca.ErrDenied {
+				t.Fatalf("suspended owner created an export: %v", err)
+			}
+		})
+	}
+}
+
+func TestDownloadByAnotherAdmittedUserIsDenied(t *testing.T) {
+	e, w, _, _ := exportFixture(t, "ok")
+	w.member("other")
+	if _, err := w.store.PutGrants("other", w.grants, 0); err != nil {
+		t.Fatal(err)
+	}
+	id := createJob(t, e)
+	if err := e.Run(context.Background(), id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Create(as("other")); err != nil {
+		t.Fatal("the other user cannot export", err)
+	}
+	if d, err := e.Download(as("other"), id); d != nil || err != ca.ErrDenied {
+		t.Fatalf("another user downloaded: %v %v", d, err)
+	}
+	if d, err := e.Download(as("nobody"), id); d != nil || err != ca.ErrDenied {
+		t.Fatalf("an unadmitted caller downloaded: %v %v", d, err)
+	}
+	if d, err := e.Download(context.Background(), id); err != nil || d == nil {
+		t.Fatal("owner download failed", err)
 	}
 }

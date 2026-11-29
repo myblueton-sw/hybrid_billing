@@ -24,28 +24,13 @@ func TestEngineGateway(t *testing.T) {
 	if err := json.Unmarshal(data, &profile); err != nil {
 		t.Fatal(err)
 	}
-	store, err := ca.NewStore(profile.Installation, Fields(), time.Now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.PutCompany(ca.Company{ID: profile.CompanyID, Active: true}, 0); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.PutTenant(ca.Tenant{ID: profile.TenantID, CompanyID: profile.CompanyID, Active: true}, 0); err != nil {
-		t.Fatal(err)
-	}
+	w := newUsageWorld(t, profile)
+	store := w.store
 	scope := ca.Scope{CompanyID: profile.CompanyID, TenantID: profile.TenantID}
-	subject := ca.Subject{ID: "synthetic-user", Active: true, Epoch: 1, Grants: []ca.Grant{{Scope: scope, Action: ca.UsageRead, Fields: Fields(), ExpiresAt: time.Now().Add(time.Hour)}}}
-	if _, err := store.PutSubject(subject, 0); err != nil {
-		t.Fatal(err)
-	}
-	verify := func(context.Context) (ca.Principal, error) {
-		return ca.Principal{Installation: profile.Installation, SubjectID: subject.ID, Epoch: 1, ValidUntil: time.Now().Add(time.Minute)}, nil
-	}
 	command := []string{os.Getenv("HB34_USAGE_PYTHON"), os.Getenv("HB34_USAGE_BRIDGE")}
 	request := ca.Selection{Scopes: []ca.Scope{scope}, Fields: Fields(), Limit: 10}
 	makeGateway := func(p Profile) *Gateway {
-		g, e := NewGateway(verify, store, command, p, Budget{Rows: 10, Bytes: 65536, Timeout: 20 * time.Second})
+		g, e := NewGateway(w.admit, store, command, p, Budget{Rows: 10, Bytes: 65536, Timeout: 20 * time.Second})
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -84,10 +69,9 @@ func TestEngineGateway(t *testing.T) {
 			}
 		})
 	}
-	exportGrant := subject.Grants[0]
+	exportGrant := w.grants[0]
 	exportGrant.Action = ca.UsageExport
-	subject.Grants = append(subject.Grants, exportGrant)
-	if _, err := store.PutSubject(subject, 1); err != nil {
+	if _, err := store.PutGrants("subject", append(append([]ca.Grant(nil), w.grants...), exportGrant), 1); err != nil {
 		t.Fatal(err)
 	}
 	exports, err := NewExports(makeGateway(profile), ExportLimits{MaxJobs: 2, MaxRows: 1000, MaxBytes: 65536, TTL: time.Minute}, time.Now)
@@ -117,8 +101,7 @@ func TestEngineGateway(t *testing.T) {
 			t.Fatal("hidden source data in artifact")
 		}
 	}
-	subject.Grants = subject.Grants[:1]
-	if _, err := store.PutSubject(subject, 2); err != nil {
+	if _, err := store.PutGrants("subject", w.grants, 2); err != nil {
 		t.Fatal(err)
 	}
 	if data, err := exports.Download(context.Background(), id); data != nil || err != ca.ErrDenied {

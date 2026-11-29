@@ -24,9 +24,11 @@ type recipient struct {
 	epoch        uint64
 }
 
-func recipientOf(p ca.Principal) recipient {
-	return recipient{p.Installation, p.SubjectID, p.Epoch}
+func recipientOf(admitted ca.Admitted) recipient {
+	return recipient{admitted.Installation(), admitted.Subject(), admitted.Epoch()}
 }
+
+func noRows(context.Context, ca.Selection) ([]ca.Row, error) { return nil, nil }
 
 type exportJob struct {
 	owner      recipient
@@ -73,17 +75,26 @@ func (e *Exports) Create(ctx context.Context) (string, error) {
 	if ctx == nil {
 		return "", ca.ErrDenied
 	}
-	p, err := e.gateway.verify(ctx)
-	if err != nil || p.Installation != e.gateway.profile.Installation {
-		return "", ca.ErrDenied
-	}
-	service, err := e.gateway.exportService(func(context.Context) (ca.Principal, error) { return p, nil }, func(context.Context, ca.Selection) ([]ca.Row, error) { return nil, nil }, e.limits.MaxRows)
+	var owner recipient
+	admissions := 0
+	service, err := e.gateway.exportService(func(ctx context.Context) (ca.Admitted, error) {
+		admissions++
+		admitted, err := e.gateway.admitted(ctx)
+		if err != nil {
+			return ca.Admitted{}, err
+		}
+		owner = recipientOf(admitted)
+		return admitted, nil
+	}, noRows, e.limits.MaxRows)
 	if err != nil {
 		return "", err
 	}
 	checkpoint, err := service.Capture(ctx, e.gateway.exportSelection(e.limits.MaxRows))
 	if err != nil {
 		return "", err
+	}
+	if admissions != 1 {
+		return "", ca.ErrDenied
 	}
 	var random [32]byte
 	if _, err := rand.Read(random[:]); err != nil {
@@ -99,7 +110,7 @@ func (e *Exports) Create(ctx context.Context) (string, error) {
 	if _, exists := e.jobs[id]; exists {
 		return "", ca.ErrUnavailable
 	}
-	e.jobs[id] = &exportJob{owner: recipientOf(p), checkpoint: checkpoint, expires: e.clock().Add(e.limits.TTL), state: "pending"}
+	e.jobs[id] = &exportJob{owner: owner, checkpoint: checkpoint, expires: e.clock().Add(e.limits.TTL), state: "pending"}
 	return id, nil
 }
 
@@ -117,19 +128,19 @@ func (e *Exports) authorizedJob(ctx context.Context, id string) (*exportJob, err
 	if ctx == nil {
 		return nil, ca.ErrDenied
 	}
-	p, err := e.gateway.verify(ctx)
+	admitted, err := e.gateway.admitted(ctx)
 	if err != nil {
 		return nil, ca.ErrDenied
 	}
 	e.mu.Lock()
 	e.purge()
 	job := e.jobs[id]
-	if job == nil || job.owner != recipientOf(p) {
+	if job == nil || job.owner != recipientOf(admitted) {
 		e.mu.Unlock()
 		return nil, ca.ErrDenied
 	}
 	e.mu.Unlock()
-	service, err := e.gateway.exportService(func(context.Context) (ca.Principal, error) { return p, nil }, func(context.Context, ca.Selection) ([]ca.Row, error) { return nil, nil }, e.limits.MaxRows)
+	service, err := e.gateway.exportService(e.gateway.admitted, noRows, e.limits.MaxRows)
 	if err == nil {
 		_, err = service.QueryPinned(ctx, e.gateway.exportSelection(e.limits.MaxRows), job.checkpoint)
 	}

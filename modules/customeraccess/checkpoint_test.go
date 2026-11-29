@@ -10,7 +10,7 @@ import (
 
 func exportService(t *testing.T, f *fixture, read ca.ReadFunc) *ca.Service {
 	t.Helper()
-	s, err := ca.NewServiceForAction(verify, f.store, read, ca.Limits{MaxRows: 10, MaxScopes: 2, MaxFields: 3}, ca.UsageExport)
+	s, err := ca.NewServiceForAction(f.admit, f.store, read, ca.Limits{MaxRows: 10, MaxScopes: 2, MaxFields: 3}, ca.UsageExport)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,9 +25,8 @@ func TestExportActionAndCheckpointBinding(t *testing.T) {
 	if _, err := s.Capture(f.ctx(), f.request); err != ca.ErrDenied {
 		t.Fatal("read grant authorized export")
 	}
-	f.subject.Grants[0].Action = ca.UsageExport
-	v, err := f.store.PutSubject(f.subject, 1)
-	requireWrite(t, v, err)
+	f.grants[0].Action = ca.UsageExport
+	f.putGrants(t, 1)
 	if _, err := f.service(t, reader).Query(f.ctx(), f.request); err != ca.ErrDenied {
 		t.Fatal("export grant authorized read")
 	}
@@ -53,9 +52,8 @@ func TestExportActionAndCheckpointBinding(t *testing.T) {
 		t.Fatalf("unexpected reader calls %d", calls)
 	}
 	other := newFixture(t)
-	other.subject.Grants[0].Action = ca.UsageExport
-	v, err = other.store.PutSubject(other.subject, 1)
-	requireWrite(t, v, err)
+	other.grants[0].Action = ca.UsageExport
+	other.putGrants(t, 1)
 	if _, err := exportService(t, other, reader).QueryPinned(other.ctx(), other.request, checkpoint); err != ca.ErrDenied {
 		t.Fatal("another store accepted checkpoint")
 	}
@@ -65,12 +63,12 @@ func TestExportActionAndCheckpointBinding(t *testing.T) {
 }
 
 func TestCheckpointRejectsRegrantAndAvailabilityABA(t *testing.T) {
-	for _, mode := range []string{"regrant", "availability", "epoch", "unrelated"} {
+	for _, mode := range []string{"regrant", "revoke", "availability", "epoch", "identity", "unrelated"} {
 		t.Run(mode, func(t *testing.T) {
 			f := newFixture(t)
-			f.subject.Grants[0].Action = ca.UsageExport
-			v, err := f.store.PutSubject(f.subject, 1)
-			requireWrite(t, v, err)
+			f.source.human("other")
+			f.grants[0].Action = ca.UsageExport
+			v := f.putGrants(t, 1)
 			s := exportService(t, f, func(context.Context, ca.Selection) ([]ca.Row, error) { return []ca.Row{rowA()}, nil })
 			pin, err := s.Capture(f.ctx(), f.request)
 			if err != nil {
@@ -78,11 +76,11 @@ func TestCheckpointRejectsRegrantAndAvailabilityABA(t *testing.T) {
 			}
 			switch mode {
 			case "regrant":
-				removed := f.subject
-				removed.Grants = nil
-				v, err = f.store.PutSubject(removed, v)
+				v, err = f.store.PutGrants("subject-a", nil, v)
 				requireWrite(t, v, err)
-				v, err = f.store.PutSubject(f.subject, v)
+				f.putGrants(t, v)
+			case "revoke":
+				v, err = f.store.PutGrants("subject-a", nil, v)
 				requireWrite(t, v, err)
 			case "availability":
 				if err := f.store.SetAvailable(false); err != nil {
@@ -92,12 +90,12 @@ func TestCheckpointRejectsRegrantAndAvailabilityABA(t *testing.T) {
 					t.Fatal(err)
 				}
 			case "epoch":
-				f.subject.Epoch = 2
-				v, err = f.store.PutSubject(f.subject, v)
-				requireWrite(t, v, err)
+				f.source.change("subject-a", func(u *fakeUser) { u.epoch = 2 })
 				f.principal.Epoch = 2
+			case "identity":
+				f.source.change("other", func(u *fakeUser) { u.active = false })
 			case "unrelated":
-				v, err = f.store.PutSubject(ca.Subject{ID: "other", Epoch: 1, Active: true}, 0)
+				v, err = f.store.PutGrants("other", f.grants, 0)
 				requireWrite(t, v, err)
 			}
 			rows, err := s.QueryPinned(f.ctx(), f.request, pin)

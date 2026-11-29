@@ -15,7 +15,7 @@ export function duration(l: Locale, seconds: number): string {
 export function when(l: Locale, iso: string): string {
   const d = new Date(iso);
   if (!iso || Number.isNaN(d.getTime())) return "";
-  return new Intl.DateTimeFormat(tags[l], { dateStyle: "medium", timeStyle: "short" }).format(d);
+  return new Intl.DateTimeFormat(tags[l], { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(d) + " UTC";
 }
 
 export function policyStep(r: RevisionRow): number {

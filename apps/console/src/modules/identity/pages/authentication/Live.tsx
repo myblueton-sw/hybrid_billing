@@ -54,7 +54,7 @@ function Providers({ l, onView }: { l: Locale; onView: (view: string) => void })
             <tbody role="rowgroup">
               {rows.map(([name, on, note]) => (
                 <tr key={name} role="row">
-                  <td role="cell" className="live-user"><bdi>{name}</bdi></td>
+                  <td role="cell" className="live-user">{name}</td>
                   <td role="cell" data-label={p.colStatus(l)} className={on ? "live-strong" : "live-quiet"}>{on ? p.active(l) : p.notAvail(l)}</td>
                   <td role="cell" data-label={p.colNotes(l)} className="live-quiet">{note || "—"}</td>
                 </tr>

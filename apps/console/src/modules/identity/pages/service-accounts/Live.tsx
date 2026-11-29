@@ -956,7 +956,7 @@ function PendingCollection({
       >
         {(page) => (
           <div className="svc-list-body">
-            <PageSummary l={l} page={page} summaryRef={focus.summary} />
+            <PageSummary l={l} page={page} summaryRef={focus.summary} none={v.noPending(l)} />
             {page.rows.length > 0 && <ul>
               {page.rows.map((row) => (
                 <li key={row.id}>

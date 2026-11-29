@@ -12,7 +12,7 @@ import (
 
 var (
 	start      = time.Date(2026, 11, 13, 9, 0, 0, 0, time.UTC)
-	testLimits = Limits{Jobs: 4, Tasks: 6, Attempts: 5, PerType: 4, PerWorkspace: 2, Batch: 8}
+	testLimits = limitsOf(4, 6, 5, 4, 2, 8)
 	testPolicy = Policy{Lease: 10 * time.Minute, Life: 25 * time.Minute, Attempts: 3, BackoffBase: time.Minute, BackoffCap: 3 * time.Minute}
 )
 
@@ -20,6 +20,16 @@ type bench struct {
 	t   testing.TB
 	r   *Registry
 	now *time.Time
+}
+
+var testWorkers = []string{"worker", "worker-1", "w", "worker-0", "worker-2", "worker-3", "worker-4", "worker-5", "worker-6", "worker-7"}
+
+func limitsOf(jobs, tasks, attempts, perType, perWorkspace, batch int) Limits {
+	kinds := map[string]KindLimits{}
+	for _, kind := range []string{"close", "send", "archive"} {
+		kinds[kind] = KindLimits{PerType: perType, PerWorkspace: perWorkspace, Batch: batch, Workers: testWorkers, Repeatable: true, Cancellable: true}
+	}
+	return Limits{Jobs: jobs, Tasks: tasks, Attempts: attempts, Changes: 1000, UnknownDisplay: UnknownWhenIdle, Kinds: kinds}
 }
 
 func open(t testing.TB, limits Limits) bench {
@@ -687,7 +697,7 @@ func TestCancellation(t *testing.T) {
 }
 
 func TestSelectionIsFairAndLimited(t *testing.T) {
-	b := open(t, Limits{Jobs: 4, Tasks: 6, Attempts: 5, PerType: 3, PerWorkspace: 2, Batch: 8})
+	b := open(t, limitsOf(4, 6, 5, 3, 2, 8))
 	b.create("w1", "old", "close", testPolicy, "a", "b", "c", "d")
 	b.create("w2", "new", "close", testPolicy, "p", "q")
 	b.create("w1", "later", "close", testPolicy, "x")
@@ -702,7 +712,7 @@ func TestSelectionIsFairAndLimited(t *testing.T) {
 		t.Errorf("a single worker taking one task at a time:\n got %s\nwant %s", strings.Join(order, " "), want)
 	}
 
-	c := open(t, Limits{Jobs: 4, Tasks: 6, Attempts: 5, PerType: 3, PerWorkspace: 2, Batch: 8})
+	c := open(t, limitsOf(4, 6, 5, 3, 2, 8))
 	c.create("w1", "j1", "close", testPolicy, "a", "b", "c")
 	c.create("w2", "j1", "close", testPolicy, "p", "q", "r")
 	c.create("w3", "j1", "close", testPolicy, "x")
@@ -746,7 +756,7 @@ func TestSelectionIsFairAndLimited(t *testing.T) {
 }
 
 func TestOneCompletionPerTaskUnderConcurrency(t *testing.T) {
-	b := open(t, Limits{Jobs: 10, Tasks: 50, Attempts: 5, PerType: 16, PerWorkspace: 8, Batch: 4})
+	b := open(t, limitsOf(10, 50, 5, 16, 8, 4))
 	for _, workspace := range []string{"w1", "w2", "w3"} {
 		tasks := []string{}
 		for index := 0; index < 40; index++ {
@@ -798,8 +808,35 @@ func TestOneCompletionPerTaskUnderConcurrency(t *testing.T) {
 }
 
 func TestARegistryThatIsNotBuilt(t *testing.T) {
-	for name, limits := range map[string]Limits{"jobs": {0, 1, 1, 1, 1, 1}, "tasks": {1, 0, 1, 1, 1, 1}, "attempts": {1, 1, 0, 1, 1, 1}, "per type": {1, 1, 1, 0, 1, 1},
-		"per workspace": {1, 1, 1, 1, 0, 1}, "batch": {1, 1, 1, 1, 1, 0}, "per workspace above per type": {1, 1, 1, 1, 2, 1}} {
+	mutated := func(change func(*Limits)) Limits {
+		limits := limitsOf(1, 1, 1, 1, 1, 1)
+		change(&limits)
+		return limits
+	}
+	kind := func(change func(*KindLimits)) func(*Limits) {
+		return func(l *Limits) {
+			held := l.Kinds["close"]
+			change(&held)
+			l.Kinds["close"] = held
+		}
+	}
+	for name, limits := range map[string]Limits{
+		"jobs":                         mutated(func(l *Limits) { l.Jobs = 0 }),
+		"tasks":                        mutated(func(l *Limits) { l.Tasks = 0 }),
+		"attempts":                     mutated(func(l *Limits) { l.Attempts = 0 }),
+		"changes":                      mutated(func(l *Limits) { l.Changes = 0 }),
+		"a display":                    mutated(func(l *Limits) { l.UnknownDisplay = "" }),
+		"a display that is unknown":    mutated(func(l *Limits) { l.UnknownDisplay = "sometimes" }),
+		"kinds":                        mutated(func(l *Limits) { l.Kinds = nil }),
+		"a kind that is text":          mutated(func(l *Limits) { l.Kinds["month close"] = l.Kinds["close"] }),
+		"per type":                     mutated(kind(func(k *KindLimits) { k.PerType = 0 })),
+		"per workspace":                mutated(kind(func(k *KindLimits) { k.PerWorkspace = 0 })),
+		"batch":                        mutated(kind(func(k *KindLimits) { k.Batch = 0 })),
+		"per workspace above per type": mutated(kind(func(k *KindLimits) { k.PerWorkspace = 2 })),
+		"workers":                      mutated(kind(func(k *KindLimits) { k.Workers = nil })),
+		"a worker that is text":        mutated(kind(func(k *KindLimits) { k.Workers = []string{"worker one"} })),
+		"a worker twice":               mutated(kind(func(k *KindLimits) { k.Workers = []string{"w", "w"} })),
+	} {
 		if _, err := NewRegistry(limits, time.Now); !errors.Is(err, ErrInvalid) {
 			t.Errorf("limits without %s: %v", name, err)
 		}
@@ -814,7 +851,8 @@ func TestARegistryThatIsNotBuilt(t *testing.T) {
 			"create": second(r.Create("w1", "j1", "close", testPolicy, specs("a"))), "lease": second(r.Lease("w", []string{"close"}, 1)), "sweep": r.Sweep(),
 			"extend": second(r.Extend(ref)), "checkpoint": r.Checkpoint(ref, "p"), "complete": second(r.Complete(ref, "p")), "fail": second(r.Fail(ref, "x", true)),
 			"unknown": second(r.Unknown(ref, "x")), "resolve": second(r.Resolve("w1", "j1", "a", 1, ResolveFailed)), "cancel": r.Cancel("w1", "j1", Requested),
-			"job": second(r.Job("w1", "j1")), "transitions": second(r.Transitions("w1", "j1")),
+			"job": second(r.Job("w1", "j1")), "transitions": second(r.Transitions("w1", "j1")), "changes": func() error { _, _, err := r.Changes(0, 1); return err }(),
+			"evict": second(r.Evict(start, time.Hour, 1)), "retention": second(r.Retention("w1")),
 		} {
 			if !errors.Is(err, ErrInvalid) {
 				t.Errorf("%s on a registry that is not built: %v", name, err)
@@ -857,7 +895,7 @@ func TestTheRecordOfAHistory(t *testing.T) {
 }
 
 func TestATokenOfAnotherWorkspaceNeverMatches(t *testing.T) {
-	b := open(t, Limits{Jobs: 4, Tasks: 6, Attempts: 5, PerType: 4, PerWorkspace: 4, Batch: 8})
+	b := open(t, limitsOf(4, 6, 5, 4, 4, 8))
 	b.create("w1", "j1", "close", testPolicy, "a")
 	b.create("w2", "j1", "close", testPolicy, "a")
 	leases := b.lease("close", 2)
@@ -930,7 +968,7 @@ func TestTheStateRule(t *testing.T) {
 		{"cancelled although everything succeeded", map[TaskState]int{TaskSucceeded: 3}, true, true, Cancelled, ""},
 	}
 	for _, c := range cases {
-		state, reason := derive(c.counts, c.cancel, c.granted)
+		state, reason := derive(c.counts, c.cancel, c.granted, UnknownWhenIdle)
 		if state != c.state || reason != c.reason {
 			t.Errorf("%s: %s %s; want %s %s", c.name, state, reason, c.state, c.reason)
 		}

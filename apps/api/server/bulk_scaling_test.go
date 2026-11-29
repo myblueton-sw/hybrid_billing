@@ -38,7 +38,7 @@ func TestCleanupOfMoreThanTenThousandPeople(t *testing.T) {
 	if got.Counts.Succeeded != 10001 || got.Counts.Unprocessed != 0 {
 		t.Errorf("counts %+v", got.Counts)
 	}
-	if cleanupLimits(100000).Tasks != 1000 || cleanupLimits(5000).Tasks != 100 || cleanupLimits(10001).Tasks != 101 || cleanupLimits(1).Tasks != 100 {
+	if cleanupTasks(100000) != 1000 || cleanupTasks(5000) != 100 || cleanupTasks(10001) != 101 || cleanupTasks(1) != 100 {
 		t.Error("task limits")
 	}
 }

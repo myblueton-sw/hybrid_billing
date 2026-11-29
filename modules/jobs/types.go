@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -12,7 +13,18 @@ var (
 	ErrStale    = errors.New("the attempt is not the open, latest attempt of the task")
 	ErrRejected = errors.New("the state of the job or task does not allow this step")
 	ErrLimit    = errors.New("a configured limit is exceeded")
+	ErrExpired  = errors.New("the change cursor is below the retained floor")
+	ErrEvicted  = fmt.Errorf("%w: the job id was evicted and cannot run again", ErrRejected)
 )
+
+type Expired struct {
+	Floor uint64
+	Head  uint64
+}
+
+func (e Expired) Error() string { return ErrExpired.Error() }
+
+func (e Expired) Unwrap() error { return ErrExpired }
 
 const maxIDBytes = 128
 
@@ -189,20 +201,75 @@ type Transition struct {
 	State    JobState
 }
 
-type Limits struct {
-	Jobs         int
-	Tasks        int
-	Attempts     int
+type UnknownDisplay string
+
+const (
+	UnknownAlways   UnknownDisplay = "always"
+	UnknownWhenIdle UnknownDisplay = "when_idle"
+)
+
+type KindLimits struct {
 	PerType      int
 	PerWorkspace int
 	Batch        int
+	Workers      []string
+	Repeatable   bool
+	Cancellable  bool
+}
+
+func (k KindLimits) valid() bool {
+	if k.PerType < 1 || k.PerWorkspace < 1 || k.PerWorkspace > k.PerType || k.Batch < 1 || len(k.Workers) == 0 {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, worker := range k.Workers {
+		if !validID(worker) || seen[worker] {
+			return false
+		}
+		seen[worker] = true
+	}
+	return true
+}
+
+type Limits struct {
+	Jobs           int
+	Tasks          int
+	Attempts       int
+	Changes        int
+	UnknownDisplay UnknownDisplay
+	Kinds          map[string]KindLimits
 }
 
 func (l Limits) valid() bool {
-	return l.Jobs > 0 && l.Tasks > 0 && l.Attempts > 0 && l.PerType > 0 && l.PerWorkspace > 0 && l.PerWorkspace <= l.PerType && l.Batch > 0
+	if l.Jobs < 1 || l.Tasks < 1 || l.Attempts < 1 || l.Changes < 1 || len(l.Kinds) == 0 ||
+		(l.UnknownDisplay != UnknownAlways && l.UnknownDisplay != UnknownWhenIdle) {
+		return false
+	}
+	for kind, limits := range l.Kinds {
+		if !validID(kind) || !limits.valid() {
+			return false
+		}
+	}
+	return true
 }
 
-func derive(counts map[TaskState]int, cancelRequested, granted bool) (JobState, WaitReason) {
+type Change struct {
+	Seq       uint64
+	Workspace string
+	Job       string
+	State     JobState
+	Reason    WaitReason
+	Revision  uint64
+	At        time.Time
+}
+
+type RetentionView struct {
+	Jobs       int
+	Tombstones int
+	Full       bool
+}
+
+func derive(counts map[TaskState]int, cancelRequested, granted bool, display UnknownDisplay) (JobState, WaitReason) {
 	total := 0
 	for _, count := range counts {
 		total += count
@@ -212,6 +279,8 @@ func derive(counts map[TaskState]int, cancelRequested, granted bool) (JobState, 
 		return Cancelled, ""
 	case cancelRequested:
 		return Waiting, CancelPending
+	case display == UnknownAlways && counts[Unknown] > 0:
+		return Waiting, OutcomeUnknown
 	case counts[TaskSucceeded] == total:
 		return Succeeded, ""
 	case counts[Pending] == 0 && counts[Leased] == 0 && counts[Unknown] == 0:

@@ -112,6 +112,14 @@ func accessFlags(fs *flag.FlagSet) (*server.AccessSettings, func()) {
 		access.ClockBase = raw
 		return nil
 	})
+	fs.Func("job-unknown-display", "job_unknown_display: always or when_idle (default always); always shows a job as waiting with outcome_unknown while any task outcome is unknown", func(raw string) error {
+		if raw != server.JobUnknownAlways && raw != server.JobUnknownWhenIdle {
+			return fmt.Errorf("job-unknown-display must be %s or %s", server.JobUnknownAlways, server.JobUnknownWhenIdle)
+		}
+		access.JobUnknownDisplay = raw
+		access.Given["job_unknown_display"] = true
+		return nil
+	})
 	fs.Func("accept-access-history-shortening", "one-time: apply a shorter access_history_days; the value must equal the new access_history_days", func(raw string) error {
 		n, ok := settingNumber(raw)
 		if !ok || n < 1 {

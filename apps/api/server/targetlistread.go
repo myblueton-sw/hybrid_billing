@@ -107,22 +107,63 @@ func (s *Server) readTargetList(w http.ResponseWriter, r *http.Request) {
 		failCode(w, commands.UnsupportedCommand, request)
 		return
 	}
+	out, err := s.summaryOf(area, actor, workspace, owner, v)
+	if err != nil {
+		failCode(w, readFailure(err), request)
+		return
+	}
+	writeJSON(w, http.StatusOK, request, out)
+}
+
+func (s *Server) summaryOf(area targetArea, actor identity.Verifier, workspace, owner string, v targetlists.View) (targetListSummary, error) {
 	out := targetListSummary{Revision: s.Revision(), ServerTime: stamp(s.clock()), ID: v.ID, Area: v.Area, Filter: []targetFilterTerm{}, Digest: v.Digest, Basis: v.Basis,
 		CurrentBasis: area.basis(s), FixedRevision: v.Revision, MatchedAtFix: v.Matched, State: v.State, FixedAt: stamp(v.FixedAt), ExpiresAt: stamp(v.ExpiresAt)}
 	out.BasisChanged = out.CurrentBasis != v.Basis
 	for _, t := range v.Filter {
 		out.Filter = append(out.Filter, targetFilterTerm{Key: t.Key, Value: t.Value})
 	}
-	if _, err := s.visibleTargets(area, actor, workspace, owner, v.ID, "", -1, func(t targetlists.Target, _ listedTarget) {
+	_, err := s.visibleTargets(area, actor, workspace, owner, v.ID, "", -1, func(t targetlists.Target, _ listedTarget) {
 		out.VisibleNow++
 		if t.Reason != "" {
 			out.ExcludedVisible++
 		}
-	}); err != nil {
-		failCode(w, readFailure(err), request)
+	})
+	return out, err
+}
+
+type ownListsPage struct {
+	Revision string              `json:"revision"`
+	Area     string              `json:"area"`
+	Lists    []targetListSummary `json:"lists"`
+}
+
+func (s *Server) listOwnTargetLists(w http.ResponseWriter, r *http.Request) {
+	request := r.Header.Get("X-Request-Id")
+	for name, given := range r.URL.Query() {
+		if name != "area" || len(given) != 1 {
+			failCode(w, commands.InvalidRequest, request)
+			return
+		}
+	}
+	s.domain.RLock()
+	defer s.domain.RUnlock()
+	area, actor, workspace, owner, ok := s.targetListReader(w, r)
+	if !ok {
 		return
 	}
-	writeJSON(w, http.StatusOK, request, out)
+	page := ownListsPage{Revision: s.Revision(), Area: area.name, Lists: []targetListSummary{}}
+	for _, v := range s.targets.Open(area.name, workspace, owner) {
+		out, err := s.summaryOf(area, actor, workspace, owner, v)
+		if errors.Is(err, targetlists.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			failCode(w, readFailure(err), request)
+			return
+		}
+		page.Lists = append(page.Lists, out)
+	}
+	writeJSON(w, http.StatusOK, request, page)
 }
 
 func (s *Server) readTargetListTargets(w http.ResponseWriter, r *http.Request) {
@@ -174,6 +215,13 @@ func targetListReadPaths() map[string]any {
 	row := map[string]any{"type": "object", "properties": map[string]any{"id": str, "login": str, "state": str, "excluded": map[string]any{"type": "boolean"}, "excluded_reason": str}}
 	params := []any{map[string]any{"name": "area", "in": "query", "required": true, "schema": map[string]any{"type": "string", "enum": []string{areaUsers}}}}
 	return map[string]any{
+		"/target-lists": map[string]any{"get": map[string]any{"operationId": "target_lists.own", "parameters": params,
+			"responses": serviceReadResponses(map[string]any{"type": "object", "properties": map[string]any{"revision": str, "area": str,
+				"lists": map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{"revision": str, "server_time": str,
+					"target_list": str, "area": str, "filter": map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{"key": str, "value": str}}},
+					"digest": str, "basis": str, "current_basis": str, "basis_changed": map[string]any{"type": "boolean"}, "fixed_revision": str, "matched_at_fix": count,
+					"visible_now": count, "excluded_visible": count, "state": map[string]any{"type": "string", "enum": []string{"open"}}, "fixed_at": str, "expires_at": str}}}}}, false),
+			"x-visibility": "the caller's own open lists for the area in its workspace, oldest first; counts cover only targets the caller can see now; another caller's lists are never listed; a list that closes during the read is left out"}},
 		"/target-lists/{id}": map[string]any{"get": map[string]any{"operationId": "target_lists.read", "parameters": params,
 			"responses": serviceReadResponses(map[string]any{"type": "object", "properties": map[string]any{"revision": str, "server_time": str, "target_list": str, "area": str,
 				"filter": map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{"key": str, "value": str}}}, "digest": str, "basis": str,

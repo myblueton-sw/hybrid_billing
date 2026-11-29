@@ -93,8 +93,12 @@ export function targetListClient(api: AdminClient, area: TargetListArea) {
     async include(list: FixedList, ids: string[], expected: string, rationale: string, tried: Attempt): Promise<FixedList> {
       return changedOf(list, await api.command("target_list.include", list.id, expected, rationale, { area, digest: list.digest, ids: ids.join("\n") }, tried));
     },
-    async discard(list: FixedList, expected: string, rationale: string, tried: Attempt): Promise<void> {
+    async discard(list: { id: string }, expected: string, rationale: string, tried: Attempt): Promise<void> {
       await api.command("target_list.discard", list.id, expected, rationale, { area }, tried);
+    },
+    async open(): Promise<TargetListSummary[]> {
+      const body = await api.read("/" + collection + "?" + new URLSearchParams({ area }).toString());
+      return validatedRead(() => array(summaryOf)(body.lists));
     },
     async summary(id: string): Promise<TargetListSummary> {
       const body = await api.read(path(id) + "?" + new URLSearchParams({ area }).toString());

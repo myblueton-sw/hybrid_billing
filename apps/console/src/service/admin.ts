@@ -681,6 +681,10 @@ export type CommandId =
   | "bulk_revocation.prepare"
   | "bulk_revocation.execute"
   | "bulk_revocation.discard"
+  | "target_list.fix"
+  | "target_list.exclude"
+  | "target_list.include"
+  | "target_list.discard"
   | "trust.propose"
   | "trust.validate"
   | "trust.approve"
@@ -788,7 +792,7 @@ export function credentialRowOf(raw: unknown): CredentialRow {
   return validatedRead(() => credentialOf(raw));
 }
 
-function validatedRead<T>(parse: () => T): T {
+export function validatedRead<T>(parse: () => T): T {
   try {
     return parse();
   } catch (error) {

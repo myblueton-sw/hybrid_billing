@@ -43,8 +43,8 @@ export function HeaderCheck({ l, selected, loaded, onAll, cell, keeping = false 
   return cell ? <th scope="col" className="m01-check">{input}</th> : input;
 }
 
-export function SelectionBar({ l, selected, loaded, limit, atLimit, names, match, onPrepare, onClear, onRemove, onAll }: {
-  l: Locale; selected: Selection; loaded: string[]; limit: number; atLimit: boolean; names: Record<string, string>; match?: ReactNode;
+export function SelectionBar({ l, selected, loaded, limit, atLimit, names, match, filtered = true, onPrepare, onClear, onRemove, onAll }: {
+  l: Locale; selected: Selection; loaded: string[]; limit: number; atLimit: boolean; names: Record<string, string>; match?: ReactNode; filtered?: boolean;
   onPrepare: () => void; onClear: () => void; onRemove: (id: string) => void; onAll: () => void;
 }) {
   const missing = notLoaded(selected, loaded);
@@ -53,7 +53,7 @@ export function SelectionBar({ l, selected, loaded, limit, atLimit, names, match
       <h3 id="m01-selbar-h" className="visually-hidden">{b.barHeading(l)}</h3>
       <HeaderCheck l={l} selected={selected} loaded={loaded} onAll={onAll} cell={false} />
       <p className={"m01-selcount" + (selected.size ? "" : " m01-muted")} tabIndex={-1}>
-        {selected.size ? fill(b.selectedRest(l, limit), <strong>{selected.size}</strong>, "{n}") : match ? m.none(l) : b.none(l)}
+        {selected.size ? fill(b.selectedRest(l, limit), <strong>{selected.size}</strong>, "{n}") : match ? m.none(l, filtered) : b.none(l)}
       </p>
       {selected.size > 0 && (
         <div className="m01-selactions">

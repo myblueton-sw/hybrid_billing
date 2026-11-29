@@ -59,6 +59,11 @@ test("the selection bar has no filter-wide note and offers the action after the 
   assert.ok(withMatch.indexOf("m01-selactions") < withMatch.indexOf("m01-match-open"));
   const none = renderToStaticMarkup(<SelectionBar l="ko" selected={new Set()} loaded={["u1"]} limit={500} atLimit={false} names={{}} match={<span />} onPrepare={() => {}} onClear={() => {}} onRemove={() => {}} onAll={() => {}} />);
   assert.ok(none.includes(esc(m.none("ko"))));
+  for (const l of ["en", "ko", "ar"] as const) {
+    const unfiltered = renderToStaticMarkup(<SelectionBar l={l} selected={new Set()} loaded={["u1"]} limit={500} atLimit={false} names={{}} match={<span />} filtered={false}
+      onPrepare={() => {}} onClear={() => {}} onRemove={() => {}} onAll={() => {}} />);
+    assert.ok(unfiltered.includes(esc(m.none(l, false))) && m.none(l, false) !== m.none(l, true), "with no filters the sentence names the whole list, as the button does: " + l);
+  }
 });
 
 const filterJob = (o: Record<string, unknown> = {}) => jobOf({ id: "bulk-revocation-5", state: "prepared", effect: "suspend_membership", preparer: "me", selection: "filter", matched: 10,

@@ -70,9 +70,10 @@ export function canActivate(p: PlanRow): boolean {
   return p.state === "sealed" && p.can_activate && impactDone(p);
 }
 
-export type Blocked = "own" | "own_draft" | "stale" | "passed" | "impact" | "impact_unknown" | "other" | "";
+export type Blocked = "own" | "own_draft" | "stale" | "passed" | "impact" | "impact_unknown" | "violations" | "other" | "";
 export function blocked(p: PlanRow): Blocked {
   if (p.state !== "sealed" || canActivate(p)) return "";
+  if (p.blocked === "violations") return "violations";
   if (p.blocked === "own_proposal") return "own";
   if (p.blocked === "own_draft") return "own_draft";
   if (p.blocked === "stale") return "stale";
@@ -104,7 +105,7 @@ export function closing(p: PlanRow): Closing {
   return "other";
 }
 
-export const knownRules = ["no_change", "cycle", "depth", "payer_chain", "member_and_target", "plan_limit"];
+export const knownRules = ["no_change", "cycle", "depth", "payer_chain", "member_and_target", "plan_limit", "binding", "legal_entity", "workspace"];
 
 export function minFrom(today: string, from: string): boolean {
   return from >= today;

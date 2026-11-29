@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/myblueton-sw/hybrid_billing/modules/relationships"
 )
 
 func TestOrgSettings(t *testing.T) {
@@ -27,7 +29,7 @@ func TestOrgSettings(t *testing.T) {
 		t.Errorf("a given value %+v", given)
 	}
 	list := OrgSettingList()
-	if len(list) != 6 || list[0].Flag != "org-filter-scan" || list[0].Unit != "timelines" || list[0].Min != 100 || list[0].Max != 10000 || list[0].Default != 1000 {
+	if len(list) != 7 || list[0].Flag != "org-filter-scan" || list[0].Unit != "timelines" || list[0].Min != 100 || list[0].Max != 10000 || list[0].Default != 1000 {
 		t.Errorf("list %+v", list)
 	}
 	list[0].Name = "changed"
@@ -51,6 +53,7 @@ func TestDraftSettingsBoundsAndRelations(t *testing.T) {
 		"view_group_draft_members":  {DraftMembers: 10001},
 		"view_group_drafts_kept":    {DraftsKept: 49},
 		"view_group_activated_kept": {ActivatedKept: 100001},
+		"org_hierarchy_depth":       {HierarchyDepth: relationships.MaxDepth + 1},
 	} {
 		_, err := New(Config{Data: t.TempDir() + "/d", Seed: SeedSample, Org: c})
 		if !errors.Is(err, ErrConfig) || !strings.HasSuffix(err.Error(), name) {
@@ -62,6 +65,7 @@ func TestDraftSettingsBoundsAndRelations(t *testing.T) {
 		"view_group_drafts_kept":    {DraftsKept: 10001},
 		"view_group_activated_kept": {ActivatedKept: 99},
 		"view_group_draft_members":  {DraftMembers: -1},
+		"org_hierarchy_depth":       {HierarchyDepth: 1},
 	} {
 		if err := c.withDefaults().validate(); !strings.HasSuffix(fmt.Sprint(err), name) {
 			t.Errorf("%s: %v", name, err)
@@ -70,8 +74,8 @@ func TestDraftSettingsBoundsAndRelations(t *testing.T) {
 	if err := (OrgSettings{Given: map[string]bool{"view_group_drafts_open": true}}).withDefaults().validate(); !strings.HasSuffix(fmt.Sprint(err), "view_group_drafts_open") {
 		t.Errorf("a given zero is kept and refused %v", err)
 	}
-	lowest := OrgSettings{FilterScan: 100, DraftsOpen: 1, DraftMembers: 1, DraftsKept: 50, ActivatedKept: 100, ContractScan: 100}
-	highest := OrgSettings{FilterScan: 10000, DraftsOpen: 200, DraftMembers: RelationshipLimits().TimelinesPerPlan, DraftsKept: 10000, ActivatedKept: 100000, ContractScan: 10000}
+	lowest := OrgSettings{FilterScan: 100, DraftsOpen: 1, DraftMembers: 1, DraftsKept: 50, ActivatedKept: 100, ContractScan: 100, HierarchyDepth: 2}
+	highest := OrgSettings{FilterScan: 10000, DraftsOpen: 200, DraftMembers: RelationshipLimits().TimelinesPerPlan, DraftsKept: 10000, ActivatedKept: 100000, ContractScan: 10000, HierarchyDepth: relationships.MaxDepth}
 	for _, c := range []OrgSettings{lowest, highest} {
 		if err := c.validate(); err != nil {
 			t.Errorf("%+v: %v", c, err)

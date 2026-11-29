@@ -189,6 +189,12 @@ func TestFilteredPagesMatchABruteForceFilter(t *testing.T) {
 				}
 				for _, m := range page.Members {
 					got = append(got, m.Member)
+					if w.parties[m.Member] == string(organizations.InternalUnit) && filter.entity != "" && w.lines[relationships.Hierarchy][m.Member][0].target != filter.entity {
+						t.Fatalf("round %d trial %d: unit %s listed under %s", round, trial, m.Member, filter.entity)
+					}
+					if w.parties[m.Member] == string(organizations.InternalUnit) && m.LegalEntity != w.lines[relationships.Hierarchy][m.Member][0].target {
+						t.Fatalf("round %d trial %d: unit %s reports legal entity %q", round, trial, m.Member, m.LegalEntity)
+					}
 				}
 				if page.Next == "" {
 					break

@@ -328,6 +328,40 @@ func TestViewGroupDraftFlags(t *testing.T) {
 		}
 	}
 }
+func TestOrgHierarchyDepthFlag(t *testing.T) {
+	for name, args := range map[string][]string{
+		"below":             {"--org-hierarchy-depth", "1"},
+		"above":             {"--org-hierarchy-depth", "33"},
+		"units per day":     {"--org-account-units-per-day", "1"},
+		"missing history":   {"--org-missing-history-hold", "1"},
+		"payer chain steps": {"--org-payer-chain-length", "1"},
+	} {
+		full := append([]string{"--listen", "127.0.0.1:0", "--data", t.TempDir() + "/d"}, args...)
+		if err := run(full, make(chan os.Signal)); err == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+	fs := flag.NewFlagSet("t", flag.ContinueOnError)
+	org, given := orgFlags(fs)
+	given()
+	if org.HierarchyDepth != 32 || org.Given["org_hierarchy_depth"] {
+		t.Errorf("default %+v", org)
+	}
+	if err := fs.Parse([]string{"--org-hierarchy-depth", "2"}); err != nil {
+		t.Fatal(err)
+	}
+	given()
+	if org.HierarchyDepth != 2 || !org.Given["org_hierarchy_depth"] {
+		t.Errorf("flag %+v", org)
+	}
+	var usage strings.Builder
+	fs.SetOutput(&usage)
+	fs.PrintDefaults()
+	if !strings.Contains(usage.String(), "org_hierarchy_depth in levels, 2 to 32 (default 32); ancestors on a dated hierarchy chain; 2 allows account → unit → legal entity and refuses account → unit → unit → legal entity") {
+		t.Errorf("usage %s", usage.String())
+	}
+}
+
 func TestUserFilterScanFlag(t *testing.T) {
 	for name, args := range map[string][]string{
 		"below":        {"--user-filter-scan", "99"},

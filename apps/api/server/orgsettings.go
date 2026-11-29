@@ -1,13 +1,16 @@
 package server
 
+import "github.com/myblueton-sw/hybrid_billing/modules/relationships"
+
 type OrgSettings struct {
-	FilterScan    int
-	DraftsOpen    int
-	DraftMembers  int
-	DraftsKept    int
-	ActivatedKept int
-	ContractScan  int
-	Given         map[string]bool
+	FilterScan     int
+	DraftsOpen     int
+	DraftMembers   int
+	DraftsKept     int
+	ActivatedKept  int
+	ContractScan   int
+	HierarchyDepth int
+	Given          map[string]bool
 }
 
 type OrgSetting struct {
@@ -31,6 +34,19 @@ var orgSettings = []OrgSetting{
 	{"view_group_drafts_kept", "view-group-drafts-kept", "drafts", 200, 50, 10000, func(s *OrgSettings) *int { return &s.DraftsKept }},
 	{"view_group_activated_kept", "view-group-activated-kept", "drafts", 1000, 100, 100000, func(s *OrgSettings) *int { return &s.ActivatedKept }},
 	{"contract_list_scan", "contract-list-scan", "contracts", 1000, 100, 10000, func(s *OrgSettings) *int { return &s.ContractScan }},
+	{"org_hierarchy_depth", "org-hierarchy-depth", "levels", relationships.MaxDepth, 2, relationships.MaxDepth, func(s *OrgSettings) *int { return &s.HierarchyDepth }},
+}
+
+const (
+	accountUnitsPerDay = 1
+	missingHistoryHold = 1
+	payerChainLength   = 1
+)
+
+var orgDecisions = []settingRow{
+	{Name: "org_account_units_per_day", Value: accountUnitsPerDay, Unit: "units", Default: accountUnitsPerDay, Min: accountUnitsPerDay, Max: accountUnitsPerDay, Source: SourceFixed},
+	{Name: "org_missing_history_hold", Value: missingHistoryHold, Unit: "mode", Default: missingHistoryHold, Min: missingHistoryHold, Max: missingHistoryHold, Source: SourceFixed},
+	{Name: "org_payer_chain_length", Value: payerChainLength, Unit: "steps", Default: payerChainLength, Min: payerChainLength, Max: payerChainLength, Source: SourceFixed},
 }
 
 func OrgSettingList() []OrgSetting { return append([]OrgSetting(nil), orgSettings...) }
@@ -79,5 +95,5 @@ func (s *Server) orgSettingRows() []settingRow {
 		}
 		out = append(out, settingRow{Name: o.Name, Value: o.Value(s.cfg.Org), Unit: o.Unit, Default: o.Default, Min: o.Min, Max: o.Max, Source: source})
 	}
-	return out
+	return append(out, orgDecisions...)
 }

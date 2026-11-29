@@ -71,13 +71,47 @@ func (m model) chain(member string, d int) ([]string, Rule) {
 	}
 }
 
-func (m model) violations() []Violation {
+type modelDir map[string]Node
+
+func (dir modelDir) bound(m model, id modelKey, d int, set map[Violation]bool) {
+	if dir == nil {
+		return
+	}
+	member := dir[id.member]
+	for _, target := range m.targets(id.kind, id.member, d) {
+		above := dir[target]
+		var refused []Rule
+		switch id.kind {
+		case Hierarchy:
+			if member.Class == NodeLegalEntity || above.Class == NodeOther {
+				refused = append(refused, RuleBinding)
+			}
+			if member.Class == NodeUnit && above.Class != NodeOther && above.LegalEntity != member.LegalEntity {
+				refused = append(refused, RuleLegalEntity)
+			}
+		case Payer:
+			if member.Class != NodeOther || above.Class != NodeLegalEntity {
+				refused = append(refused, RuleBinding)
+			}
+		default:
+			if member.Class != NodeOther || above.Class != NodeOther {
+				refused = append(refused, RuleBinding)
+			}
+		}
+		for _, rule := range refused {
+			set[Violation{id.kind, id.member, rule}] = true
+		}
+	}
+}
+
+func (m model) violations(dir modelDir) []Violation {
 	set := map[Violation]bool{}
 	for id, entries := range m {
 		if len(entries) == 0 {
 			continue
 		}
 		for d := 1; d <= modelDays; d++ {
+			dir.bound(m, id, d, set)
 			switch id.kind {
 			case Payer:
 				for _, payer := range m.targets(Payer, id.member, d) {
@@ -353,13 +387,85 @@ func checkPreview(t *testing.T, f fixture, plan string, before, after model, rou
 	}
 }
 
+var modelLimits = Limits{Depth: modelDepth, EntriesPerTimeline: 16, TimelinesPerChunk: 8, ChunksPerPlan: 4, TimelinesPerPlan: 16, EntriesPerPlan: 200, OpenPlans: 2, Violations: 100, PageSize: 3}
+
 func TestPlansAgreeWithABruteForceModel(t *testing.T) {
-	limits := Limits{Depth: modelDepth, EntriesPerTimeline: 16, TimelinesPerChunk: 8, ChunksPerPlan: 4, TimelinesPerPlan: 16, EntriesPerPlan: 200, OpenPlans: 2, Violations: 100, PageSize: 3}
-	r := rand.New(rand.NewSource(170))
+	accepted, counts := agreeWithModel(t, 170, nil)
+	for _, rule := range []Rule{RuleCycle, RuleDepth, RulePayerChain, RuleRoles, RuleNoChange} {
+		if counts[rule] < 15 {
+			t.Errorf("the generator reached %s only %d times", rule, counts[rule])
+		}
+	}
+	if accepted < 300 {
+		t.Errorf("only %d plans were accepted", accepted)
+	}
+	t.Logf("%d accepted; rejected by rule %v", accepted, counts)
+}
+
+func randomDir(r *rand.Rand) modelDir {
+	dir := modelDir{"e0": {Class: NodeLegalEntity, LegalEntity: "e0", Active: true}}
+	entities := []string{"e0"}
+	for _, id := range []string{"u0", "u1"} {
+		if r.Intn(2) == 0 {
+			dir[id] = Node{Class: NodeLegalEntity, LegalEntity: id, Active: true}
+			entities = append(entities, id)
+		}
+	}
+	for _, id := range []string{"u0", "u1", "u2", "u3", "u4", "u5"} {
+		if _, set := dir[id]; set || r.Intn(6) == 0 {
+			continue
+		}
+		dir[id] = Node{Class: NodeUnit, LegalEntity: entities[r.Intn(len(entities))], Active: r.Intn(4) > 0}
+	}
+	for _, id := range []string{"a0", "a1", "a2", "a3"} {
+		if r.Intn(3) == 0 {
+			dir[id] = Node{Class: NodeLegalEntity, LegalEntity: id, Active: true}
+		}
+	}
+	if r.Intn(3) == 0 {
+		dir["t1"] = Node{Class: NodeUnit, LegalEntity: "e0", Active: true}
+	}
+	if r.Intn(3) == 0 {
+		dir["m2"] = Node{Class: NodeLegalEntity, LegalEntity: "m2", Active: true}
+	}
+	return dir
+}
+
+type modelBinder struct{ dir modelDir }
+
+func (b modelBinder) Directory(workspaceID string) (Directory, error) { return b, nil }
+
+func (b modelBinder) Node(id string) Node { return b.dir[id] }
+
+func TestBoundPlansAgreeWithABruteForceModel(t *testing.T) {
+	accepted, counts := agreeWithModel(t, 171, randomDir)
+	for _, rule := range []Rule{RuleBinding, RuleLegalEntity, RuleCycle, RulePayerChain} {
+		if counts[rule] < 15 {
+			t.Errorf("the generator reached %s only %d times", rule, counts[rule])
+		}
+	}
+	if accepted < 150 {
+		t.Errorf("only %d plans were accepted", accepted)
+	}
+	t.Logf("%d accepted; rejected by rule %v", accepted, counts)
+}
+
+func agreeWithModel(t *testing.T, seed int64, directory func(*rand.Rand) modelDir) (int, map[Rule]int) {
+	t.Helper()
+	r := rand.New(rand.NewSource(seed))
 	counts := map[Rule]int{}
 	accepted := 0
 	for world := 0; world < 60; world++ {
-		f := setupWith(t, limits)
+		f := setupWith(t, modelLimits)
+		var dir modelDir
+		if directory != nil {
+			dir = directory(r)
+			bound, err := NewBoundRegistry(modelLimits, f.clock, modelBinder{dir})
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.Registry = bound
+		}
 		current := model{}
 		history := []model{current}
 		for step := 0; step < 25; step++ {
@@ -399,7 +505,7 @@ func TestPlansAgreeWithABruteForceModel(t *testing.T) {
 				}
 			}
 			preview, err := f.Seal("w1", plan, 2)
-			want := candidate.violations()
+			want := candidate.violations(dir)
 			if reflect.DeepEqual(candidate, current) {
 				want = []Violation{{Rule: RuleNoChange}}
 			}
@@ -429,13 +535,5 @@ func TestPlansAgreeWithABruteForceModel(t *testing.T) {
 			checkRevision(t, f, uint64(number), past, r, world*100+99, false)
 		}
 	}
-	for _, rule := range []Rule{RuleCycle, RuleDepth, RulePayerChain, RuleRoles, RuleNoChange} {
-		if counts[rule] < 15 {
-			t.Errorf("the generator reached %s only %d times", rule, counts[rule])
-		}
-	}
-	if accepted < 300 {
-		t.Errorf("only %d plans were accepted", accepted)
-	}
-	t.Logf("%d accepted; rejected by rule %v", accepted, counts)
+	return accepted, counts
 }

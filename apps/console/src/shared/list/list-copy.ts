@@ -38,7 +38,8 @@ export const lc = {
   range: (l: Locale, min: number, max: number, def: number) =>
     t(l, `${min}–${max}, default ${def}`, `${min}~${max}, 기본값 ${def}`, `من ${min} إلى ${max}، الافتراضي ${def}`),
   source: (l: Locale, source: string) =>
-    source === "start_flag" ? t(l, "Set when the server started", "서버 시작 시 지정", "حُدّد عند بدء الخادم") : t(l, "Installation default", "설치 기본값", "الإعداد الافتراضي للتثبيت"),
+    source === "start_flag" ? t(l, "Set when the server started", "서버 시작 시 지정", "حُدّد عند بدء الخادم")
+      : source === "fixed" ? t(l, "Fixed until decided", "결정 전까지 고정", "ثابت حتى يُتّخذ القرار") : t(l, "Installation default", "설치 기본값", "الإعداد الافتراضي للتثبيت"),
   name: {
     service_query_page_size: (l: Locale) => t(l, "Most rows per page", "페이지당 최대 항목 수", "الحد الأقصى للصفوف في الصفحة"),
     service_query_scan: (l: Locale) => t(l, "Records checked per read, at most", "조회당 최대 확인 항목 수", "الحد الأقصى للسجلات المفحوصة في كل قراءة"),

@@ -52,10 +52,41 @@ type historyRow struct {
 }
 
 type timelineRow struct {
-	Member  string       `json:"member"`
-	Name    string       `json:"name"`
-	Targets []namedRow   `json:"targets"`
-	History []historyRow `json:"history"`
+	Member      string       `json:"member"`
+	Name        string       `json:"name"`
+	Targets     []namedRow   `json:"targets"`
+	History     []historyRow `json:"history"`
+	LegalEntity string       `json:"legal_entity"`
+	Attribution string       `json:"attribution"`
+}
+
+const (
+	attributed   = "attributed"
+	attributeGap = "gap"
+	attributeNot = "none"
+)
+
+func attribution(entries []relationships.Entry, day relationships.Day) string {
+	switch {
+	case len(covering(entries, day)) > 0:
+		return attributed
+	case len(entries) > 0:
+		return attributeGap
+	}
+	return attributeNot
+}
+
+func (s *Server) memberLegalEntity(ws string, number uint64, member string, day relationships.Day, parties map[string]bool) (string, error) {
+	chain, err := s.rels.Chain(ws, number, member, day)
+	if err != nil {
+		return "", err
+	}
+	for _, id := range append([]string{member}, chain...) {
+		if parties[id] {
+			return s.orgs.LegalEntityOf(ws, id)
+		}
+	}
+	return "", nil
 }
 
 type workspaceRow struct {
@@ -208,7 +239,12 @@ func (s *Server) readOrganizations(ws string, q orgQuery) (orgPage, error) {
 	}
 	page.Next, page.ScanStopped = found.next, found.stopped
 	for _, line := range found.lines {
-		page.Members = append(page.Members, timelineRow{Member: line.Member, Name: orgName(line.Member), Targets: s.labelled(ws, covering(line.Entries, q.on)), History: s.labelledHistory(ws, historyOf(line.Entries))})
+		entity, err := s.memberLegalEntity(ws, number, line.Member, q.on, scan.parties)
+		if err != nil {
+			return orgPage{}, err
+		}
+		page.Members = append(page.Members, timelineRow{Member: line.Member, Name: orgName(line.Member), Targets: s.labelled(ws, covering(line.Entries, q.on)), History: s.labelledHistory(ws, historyOf(line.Entries)),
+			LegalEntity: entity, Attribution: attribution(line.Entries, q.on)})
 	}
 	return page, nil
 }

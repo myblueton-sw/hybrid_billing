@@ -148,7 +148,7 @@ func orgFlags(fs *flag.FlagSet) (*server.OrgSettings, func()) {
 	byFlag := map[string]server.OrgSetting{}
 	for _, setting := range server.OrgSettingList() {
 		byFlag[setting.Flag] = setting
-		numberFlag(fs, setting.Flag, setting.Name, setting.Unit, setting.Min, setting.Max, setting.Default, "", func(n int) { setting.Set(&org, n) })
+		numberFlag(fs, setting.Flag, setting.Name, setting.Unit, setting.Min, setting.Max, setting.Default, server.SettingNote(setting.Name), func(n int) { setting.Set(&org, n) })
 	}
 	return &org, func() {
 		fs.Visit(func(f *flag.Flag) {

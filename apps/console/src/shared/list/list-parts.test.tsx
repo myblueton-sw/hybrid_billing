@@ -73,6 +73,11 @@ test("list parts: the list settings name the three settings with their units and
   const en = renderToStaticMarkup(<ListSettings l="en" rows={rows} />);
   assert.ok(en.includes(">10 rows<") && en.includes(">1000 records<") && en.includes(">300 seconds<"));
   assert.equal(renderToStaticMarkup(<ListSettings l="en" rows={[]} />), "");
+  for (const l of langs) {
+    const fixed = lc.source(l, "fixed");
+    assert.ok(fixed !== lc.source(l, "default") && fixed !== lc.source(l, "start_flag"), l);
+    assert.ok(renderToStaticMarkup(<ListSettings l={l} rows={[row("service_query_scan", 1, "work units", "fixed")]} />).includes(fixed), l);
+  }
 });
 
 test("permissions: the rows per page live in the address and the chips come from the applied filters", () => {

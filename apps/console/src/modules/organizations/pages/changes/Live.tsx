@@ -186,7 +186,7 @@ export function Detail({ l, p, page, parties, members, full, titleRef, readMembe
         <div className="live-sections o02-sections">
           {p.violations.length > 0 && (
             <section aria-labelledby="o02-violations-title">
-              <h3 id="o02-violations-title">{c.violations(l)}</h3>
+              <h3 id="o02-violations-title">{p.state === "sealed" ? c.violationsHeld(l) : c.violations(l)}</h3>
               <ul className="o02-violations">
                 {p.violations.map((v, i) => {
                   const [title, body] = c.rule(l, v.rule);
@@ -323,7 +323,7 @@ export function Approval({ l, p, sentence, kindName, confirm, busy, reason, onOp
         {held(b) ? null : !canActivate(p) ? (
           <div className="live-blocked">
             <p><strong>{c.blockedTitle(l)}</strong></p>
-            <ul><li>{b === "own" ? c.own(l) : b === "own_draft" ? c.ownDraft(l) : b === "stale" ? c.staleBlock(l) : b === "passed" ? c.passed(l) : c.otherBlock(l)}</li></ul>
+            <ul><li>{b === "own" ? c.own(l) : b === "own_draft" ? c.ownDraft(l) : b === "stale" ? c.staleBlock(l) : b === "passed" ? c.passed(l) : b === "violations" ? c.violationsBlock(l) : c.otherBlock(l)}</li></ul>
             {(b === "stale" || b === "passed") && <p className="live-note">{c.next(l)}</p>}
           </div>
         ) : confirm !== "activate" ? (

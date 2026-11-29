@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
-import { AdminError, attempt, type AdminClient, type UsersFilter, type UsersQuery } from "../../../../service/admin";
+import { AdminError, type AdminClient, type UsersFilter, type UsersQuery } from "../../../../service/admin";
 import { c as copy } from "../../../../service/copy";
-import { bulkClient, matchValues, type BulkJob, type MatchCount } from "../../../../service/identity-bulk";
+import { bulkClient, type BulkJob, type MatchCount } from "../../../../service/identity-bulk";
+import { fixThroughList } from "./match-fix";
 import { b } from "./bulk-copy";
 import { fc } from "./filter-copy";
 import { appliedKeys, type UserFilters } from "./filter-model";
@@ -188,16 +189,14 @@ export function MatchAction({ l, api, query, filters, picked, pendingLimit, relo
   const fix = async (c: MatchCount) => {
     const n = ++asked.current;
     setRegion({ kind: "fixing", count: c });
-    const tried = attempt();
-    for (let retry = 0; ; retry++) {
+    for (;;) {
       try {
-        const out = await api.command("bulk_revocation.add_matching", "bulk-revocations", await reload(), m.matchRationale(l), matchValues(query), tried);
+        const out = await fixThroughList(api, query, c, reload, m.matchRationale(l));
         if (n !== asked.current) return;
         setRegion({ kind: "closed" });
         onFixed(fixedOfFields(out.fields, c.count, !c.complete));
         return;
       } catch (e) {
-        if (e instanceof AdminError && e.failure === "conflict" && retry === 0) continue;
         if (n !== asked.current) return;
         if (e instanceof AdminError && e.failure === "reauth_cancelled") { setRegion({ kind: "counted", count: c }); return; }
         if (!(e instanceof AdminError) || e.failure !== "refused") { setRegion({ kind: "refused", cause: "other", error: e, limit: c.limit }); return; }

@@ -4,7 +4,7 @@ title: Outbox, inbox, webhook security, ERP status reconciliation and job comman
 description: Records what of W-34 already exists after HB-180, HB-239, HB-240 and HB-241, and designs the missing outbox, inbox wiring, source envelope, reconciliation, job commands, worker authority and job retention as seven independently mergeable steps with provisional installation defaults.
 status: stable
 ticket: HYB-181
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
 # 1. Facts
@@ -489,3 +489,62 @@ Implemented on 2026-11-30 in `/private/tmp/hyb181f` (branch `feat/HYB-181-step6-
 - **No retention.** When `Limits` are full, the store refuses with `ErrLimit`.
 - **Connection.** The server must build `Connection` (workspace, source and scopes) from the authenticated binding, never from the payload.
 - **`cost_origin`.** It is to be aligned with `modules/hawkeye` `CostOrigin` later.
+
+# 12. Step 3 implementation
+
+Implemented on 2026-11-30 in `/private/tmp/hyb181c` (branch `feat/HYB-181-step3-commands`). The step 2 review conditions C1 and C2 and its three notes are in the same change.
+
+## What was built
+
+- **Permissions.** `modules/auth` adds the installation actions `cancel_job` and `resolve_job_outcome`, and `JobRights()`. Like other installation actions, they can be granted only to active human subjects and the console client, and they cannot be delegated. The sample seed grants both to the first two sample administrators, inside the existing `bulk-grants` step.
+- **Kind table** (`apps/api/server/jobcmds.go`). For each kind it records the limits, the kind's own action, the accepted command that starts it and whether the task input records the target's idempotency key. The only kind is `bulk_revocation_cleanup`: it uses `revoke_access_in_bulk`, is started by `bulk_revocation.execute`, and is not cancellable.
+- **Commands.** Each one is mutating, needs a rationale, refuses any client other than the console and any non-human answer, and checks the kind's own action through the gate on the same answer:
+  - `jobs.cancel` on target `job:<id>`, with `cancel_job`. A non-cancellable kind is refused with `not_cancellable`. A repeat with the same reason answers `repeat: true`. A terminal job is refused with `invalid_stage`.
+  - `jobs.resolution_propose` on target `job:<id>`, with `resolve_job_outcome`. It takes the fields `task` and `resolution`. It records the task token from the registry, so the client never supplies or sees it. It refuses a task that is not unknown and a second open proposal for the same task. For a task that is not repeatable, `retry` is refused with `retry_not_safe` unless the kind records the idempotency key.
+  - `jobs.resolution_approve` on target `job-resolution:<n>`, with `resolve_job_outcome`. The proposer gets `self_approval_denied`. If the task moved on, the approval fails with `approval_stale` and the proposal is closed as stale. If the proposer has lost the right, the proposal is closed.
+  - `integrations.event_type_revoke` (C2) on target `event-type:<name>:<version>`, with `stop_channels`. It calls `events.RevokeType` with a human actor, and the module itself refuses assistant and system actors. The call is recorded in the command journal and the log. The integrations read then shows the type as `revoked`, and new subscriptions cannot name it.
+- **Trust hold.** `jobs.cancel` and `integrations.event_type_revoke` are allowed, because they stop an effect. Both resolution commands are refused.
+- **Read route** `GET /api/v1/jobs/{id}` (`jobread.go`). It admits the caller with the installation read admission and then requires the kind's own action. It is limited to the caller's workspace. Another workspace's job and a missing job both answer 404. It returns:
+  - the state, the reason, the cancel reason and whether the kind is cancellable;
+  - all six task counts, the unknown tasks and the overdue leases;
+  - the creation time, the age and `over_queue_delay_target`;
+  - `retention_full`, which resolves step 1's residual;
+  - `attention`;
+  - the tasks and the transitions.
+
+  It never shows a token, worker, input or checkpoint. The route and the four commands are in the OpenAPI document.
+- **Accepted-outcome linking.** `bulk_revocation.execute` returns the cleanup job id as `job_id`, and that id is readable through the route. Accepted producers whose id is not a job get 404 there.
+- **C1.** A held entry (a publish conflict or another permanent refusal) now moves to the dropped list with its reason, the same way a revoked type does. It frees its slot and its subject, and it is counted as attention.
+  - **Why this option.** A held entry cannot succeed on a redrive. A conflict means a different event with the same source and id is already published. Any other refusal comes from the event content itself.
+  - **Why no dismiss.** A dual-controlled dismiss would only decide when the slot is freed. Until then, one bad entry would keep blocking its subject.
+  - **What is kept.** The full event stays visible among the last 100 dropped records per workspace, and the dropped total is counted.
+- **Step 2 notes.**
+  - **Job event id.** `maxJobIDBytes` is 107, so a job id plus `:` plus the longest revision fits the 128-byte event id. A test checks this bound, a longer id being refused, and that bulk ids fit.
+  - **Skipped changes.** They are now counted per workspace (`outboxStatus.Skipped`) as well as in total.
+  - **Event source.** The job event source is now `hybrid-billing/jobs`, as the design names it.
+
+## Deviations
+
+- **Command names.** The commands are named `jobs.cancel`, `jobs.resolution_propose` and `jobs.resolution_approve` instead of `job_cancel` and so on, to follow the existing `<area>.<verb>` convention.
+- **Approval.** Approval does not use `Definition.Approval`. The console always sends `Client: console`, and `execute.go:290` refuses any client on an `Approval` definition. Self-approval and API-client refusal therefore happen in the handler, as `egresscmds.go` does, and `self_approval_denied` is a declared refusal.
+- **New codes.** `not_cancellable` and `retry_not_safe` are added to `modules/commands` as declarable handler codes, both 422 with no next action. This is an additive public contract change.
+- **Read admission.** The design says `view` plus the kind's action. The installation-kind read admission in this codebase is `administer_installation`, which the bulk reads use, so that is used in place of `view`.
+- **Kind-action refusal on the read.** When the caller is admitted but lacks the kind's action, the read answers 403 rather than 404, because the job is in the caller's own workspace.
+- **Stand-in kinds.** No production kind is cancellable or non-repeatable yet. Tests use two test-only kinds for those paths.
+- **Read gaps.** No route shows outbox or lane attention yet. The resolution proposals have no withdraw command and no read.
+- **Proposal store.** Pending resolution proposals are a new proposal store, `job_resolutions`, which is rechecked. The bulk impact counts it, and `TestProposalStoresCoverEveryProposingNamespace` requires it.
+- **Guard tests updated.**
+  - The trust-hold table now has 219 rows.
+  - `grantJobs` is an allowed grant site.
+  - `integrations.event_type_revoke` is in the integration command and rights lists.
+  - The auth installation-action list now has 16 entries, and the auth separation test includes the job rights.
+  - The commands error catalogue now has 21 codes, 15 of them handler codes.
+- **Golden snapshots.** The result-authority read snapshots (`resultauthorityreadsgolden_test.go`) changed. Their proposal digests hash the proposer's authorized grants, and the seed now grants the job rights. The new values are recorded.
+
+## Verification
+
+- `go build ./...` and `go vet` on the changed packages.
+- `go test -race -count=1` on `modules/jobs`, `modules/events`, `modules/auth`, `modules/gate` and `modules/commands`.
+- `go test -count=1 ./apps/api/...`.
+- The commands golden OpenAPI document was regenerated. The change is additive: two error codes.
+- The independent review that the design requires for a public permission contract has not been done yet.

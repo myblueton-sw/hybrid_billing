@@ -165,7 +165,7 @@ func TestOpenAPIDocument(t *testing.T) {
 		codes = append(codes, string(code))
 	}
 	sort.Strings(codes)
-	if strings.Join(listed, ",") != strings.Join(codes, ",") || len(codes) != 19 {
+	if strings.Join(listed, ",") != strings.Join(codes, ",") || len(codes) != 21 {
 		t.Errorf("error catalogue %v", listed)
 	}
 	empty, err := New(f.g, testLimits)
@@ -190,7 +190,7 @@ func TestTheErrorCatalogue(t *testing.T) {
 		AuthorityUnavailable: {503, true, NextRetry}, DependencyUnavailable: {503, true, NextRetry}, InternalError: {500, false, NextNone},
 		RateLimited: {429, true, NextRetry}, IdempotencyKeyExpired: {409, false, NextInspect},
 		AuthorityEpochConflict: {409, false, NextInspect}, ApprovalStale: {409, false, NextInspect}, EvidenceStale: {409, false, NextInspect},
-		IndependentApprovalRequired: {422, false, NextCorrect},
+		IndependentApprovalRequired: {422, false, NextCorrect}, NotCancellable: {422, false, NextNone}, RetryNotSafe: {422, false, NextNone},
 	}
 	if len(errorRules) != len(want) {
 		t.Fatalf("%d codes", len(errorRules))
@@ -205,12 +205,12 @@ func TestTheErrorCatalogue(t *testing.T) {
 			t.Errorf("handler code %s is not in the catalogue", code)
 		}
 	}
-	for _, code := range []Code{SelfApprovalDenied, AuthorityEpochConflict, ApprovalStale, EvidenceStale, IndependentApprovalRequired} {
-		if !handlerCodes[code] {
+	for _, code := range []Code{SelfApprovalDenied, AuthorityEpochConflict, ApprovalStale, EvidenceStale, IndependentApprovalRequired, NotCancellable, RetryNotSafe} {
+		if !handlerCodes[code] || !declarable[code] {
 			t.Errorf("%s is not accepted from handlers", code)
 		}
 	}
-	if len(handlerCodes) != 13 || !handlerCodes[AuthorityUnavailable] || handlerCodes[Unauthenticated] || handlerCodes[InternalError] || handlerCodes[IdempotencyConflict] {
+	if len(handlerCodes) != 15 || !handlerCodes[AuthorityUnavailable] || handlerCodes[Unauthenticated] || handlerCodes[InternalError] || handlerCodes[IdempotencyConflict] {
 		t.Errorf("handler codes %v", handlerCodes)
 	}
 }

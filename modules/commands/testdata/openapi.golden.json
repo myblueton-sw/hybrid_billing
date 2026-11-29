@@ -16,9 +16,11 @@
               "internal_error",
               "invalid_request",
               "invalid_stage",
+              "not_cancellable",
               "permission_denied",
               "prerequisite_failed",
               "rate_limited",
+              "retry_not_safe",
               "revision_conflict",
               "self_approval_denied",
               "unauthenticated",
@@ -810,6 +812,12 @@
       "status": 422
     },
     {
+      "code": "not_cancellable",
+      "next_action": "none",
+      "retry": false,
+      "status": 422
+    },
+    {
       "code": "permission_denied",
       "next_action": "none",
       "retry": false,
@@ -826,6 +834,12 @@
       "next_action": "retry_later",
       "retry": true,
       "status": 429
+    },
+    {
+      "code": "retry_not_safe",
+      "next_action": "none",
+      "retry": false,
+      "status": 422
     },
     {
       "code": "revision_conflict",

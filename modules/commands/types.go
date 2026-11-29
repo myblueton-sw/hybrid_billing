@@ -36,6 +36,8 @@ const (
 	ApprovalStale               Code = "approval_stale"
 	EvidenceStale               Code = "evidence_stale"
 	IndependentApprovalRequired Code = "independent_approval_required"
+	NotCancellable              Code = "not_cancellable"
+	RetryNotSafe                Code = "retry_not_safe"
 )
 
 type NextAction string
@@ -76,15 +78,19 @@ var errorRules = map[Code]errorRule{
 	ApprovalStale:               {409, false, NextInspect},
 	EvidenceStale:               {409, false, NextInspect},
 	IndependentApprovalRequired: {422, false, NextCorrect},
+	NotCancellable:              {422, false, NextNone},
+	RetryNotSafe:                {422, false, NextNone},
 }
 
 var handlerCodes = map[Code]bool{
 	UnsupportedCapability: true, InvalidStage: true, RevisionConflict: true, PrerequisiteFailed: true,
 	DependencyUnavailable: true, PermissionDenied: true, InvalidRequest: true, SelfApprovalDenied: true,
 	AuthorityEpochConflict: true, ApprovalStale: true, EvidenceStale: true, IndependentApprovalRequired: true, AuthorityUnavailable: true,
+	NotCancellable: true, RetryNotSafe: true,
 }
 
-var declarable = map[Code]bool{SelfApprovalDenied: true, AuthorityEpochConflict: true, ApprovalStale: true, EvidenceStale: true, IndependentApprovalRequired: true}
+var declarable = map[Code]bool{SelfApprovalDenied: true, AuthorityEpochConflict: true, ApprovalStale: true, EvidenceStale: true, IndependentApprovalRequired: true,
+	NotCancellable: true, RetryNotSafe: true}
 
 func declares(definition Definition, code Code) bool {
 	for _, c := range definition.Refusals {

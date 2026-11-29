@@ -20,9 +20,11 @@ const (
 )
 
 func jobKinds() map[string]jobs.KindLimits {
-	return map[string]jobs.KindLimits{
-		cleanupKind: {PerType: 1, PerWorkspace: 1, Batch: 1, Workers: []string{cleanupWorker}, Repeatable: true, Cancellable: false},
+	out := map[string]jobs.KindLimits{}
+	for name, kind := range jobKindTable() {
+		out[name] = kind.limits
 	}
+	return out
 }
 
 func cleanupTasks(maxMatching int) int { return max(100, (maxMatching+cleanupChunk-1)/cleanupChunk) }

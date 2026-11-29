@@ -69,11 +69,15 @@ const (
 	ApproveChannels        Action = "approve_channels"
 	StopChannels           Action = "stop_channels"
 	ReprocessEvents        Action = "reprocess_events"
+	CancelJob              Action = "cancel_job"
+	ResolveJobOutcome      Action = "resolve_job_outcome"
 )
 
 func IntegrationRights() []Action {
 	return []Action{AdministerAPIClients, AdministerModules, ApproveModules, StopModules, AdministerChannels, ApproveChannels, StopChannels, ReprocessEvents}
 }
+
+func JobRights() []Action { return []Action{CancelJob, ResolveJobOutcome} }
 
 const InstallationKind = "installation"
 
@@ -96,7 +100,7 @@ var actions = map[Action]struct{}{
 	Approve: {}, Issue: {}, Download: {}, Deliver: {}, ApproveSupportSession: {}, AdministerInstallation: {},
 	TrustPropose: {}, TrustValidate: {}, TrustApprove: {}, TrustActivate: {}, RevokeAccessInBulk: {},
 	AdministerAPIClients: {}, AdministerModules: {}, ApproveModules: {}, StopModules: {}, AdministerChannels: {}, ApproveChannels: {}, StopChannels: {},
-	ReprocessEvents: {}, ConfirmInput: {},
+	ReprocessEvents: {}, ConfirmInput: {}, CancelJob: {}, ResolveJobOutcome: {},
 	ProposePricingPolicy: {}, ApprovePricingPolicy: {}, RevokePricingPolicy: {}, UsePricingPolicy: {},
 }
 
@@ -117,7 +121,8 @@ func directHuman(action Action) bool {
 func InstallationAction(action Action) bool {
 	switch action {
 	case AdministerInstallation, TrustPropose, TrustValidate, TrustApprove, TrustActivate, RevokeAccessInBulk,
-		AdministerAPIClients, AdministerModules, ApproveModules, StopModules, AdministerChannels, ApproveChannels, StopChannels, ReprocessEvents:
+		AdministerAPIClients, AdministerModules, ApproveModules, StopModules, AdministerChannels, ApproveChannels, StopChannels, ReprocessEvents,
+		CancelJob, ResolveJobOutcome:
 		return true
 	}
 	return false

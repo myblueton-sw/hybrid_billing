@@ -17,11 +17,11 @@ const (
 	outboxDroppedKept = 100
 	outboxGapsKept    = 100
 	relayIdentity     = "system:outbox-relay"
-	jobEventSource    = "urn:hybrid-billing:jobs"
+	jobEventSource    = "hybrid-billing/jobs"
+	maxJobIDBytes     = 107
 
 	entryStaged   = "staged"
 	entryRetrying = "retrying"
-	entryHeld     = "held"
 	entryDropped  = "dropped"
 
 	reasonCapacity    = "capacity"
@@ -65,13 +65,14 @@ type outbox struct {
 	cursor  uint64
 	gaps    []laneGap
 	skipped int
+	skips   map[string]int
 }
 
 type outboxStatus struct {
 	Staged    int
 	Retrying  int
-	Held      int
 	Dropped   int
+	Skipped   int
 	Published int
 	LaneRetry int
 	LaneSent  int
@@ -87,7 +88,7 @@ type jobLaneStatus struct {
 	Attention bool
 }
 
-func newOutbox() *outbox { return &outbox{spaces: map[string]*outboxSpace{}} }
+func newOutbox() *outbox { return &outbox{spaces: map[string]*outboxSpace{}, skips: map[string]int{}} }
 
 func (o *outbox) space(workspace string) *outboxSpace {
 	sp := o.spaces[workspace]
@@ -201,7 +202,7 @@ func (s *Server) relaySpace(workspace string, sp *outboxSpace, now time.Time) {
 	kept := make([]*outboxEntry, 0, len(sp.entries))
 	for _, e := range sp.entries {
 		subject := e.event.Subject
-		if e.state == entryHeld || budget == 0 || subject != "" && blocked[subject] || now.Before(e.next) {
+		if budget == 0 || subject != "" && blocked[subject] || now.Before(e.next) {
 			blocked[subject] = true
 			kept = append(kept, e)
 			continue
@@ -211,23 +212,21 @@ func (s *Server) relaySpace(workspace string, sp *outboxSpace, now time.Time) {
 		switch {
 		case err == nil:
 			sp.published++
-			continue
 		case refusedFor(err, events.ReasonUnknownType) && !s.events.Active(workspace, e.event.Type, e.event.SchemaVersion):
 			s.dropEntry(sp, e, reasonRevoked)
-			continue
 		case transient(err):
 			e.state, e.attempts = entryRetrying, e.attempts+1
 			e.next, e.reason = now.Add(s.relayBackoff(e.attempts)), reasonUnavailable
 			if errors.Is(err, events.ErrLimit) {
 				e.reason = reasonCapacity
 			}
+			blocked[subject] = true
+			kept = append(kept, e)
 		case errors.Is(err, events.ErrConflict):
-			e.state, e.reason = entryHeld, reasonConflict
+			s.dropEntry(sp, e, reasonConflict)
 		default:
-			e.state, e.reason = entryHeld, reasonRefused
+			s.dropEntry(sp, e, reasonRefused)
 		}
-		blocked[subject] = true
-		kept = append(kept, e)
 	}
 	clear(sp.entries)
 	sp.entries = kept
@@ -274,11 +273,18 @@ func (s *Server) sendChange(sp *outboxSpace, c jobs.Change) bool {
 	case transient(err):
 		return false
 	case refusedFor(err, events.ReasonUnknownType):
-		s.outbox.skipped++
+		s.skipChange(c.Workspace)
 	default:
 		sp.refused++
 	}
 	return true
+}
+
+func (s *Server) skipChange(workspace string) {
+	s.outbox.skipped++
+	if _, known := s.outbox.skips[workspace]; known || len(s.outbox.skips) < s.cfg.Access.EventWorkspaces {
+		s.outbox.skips[workspace]++
+	}
 }
 
 func (s *Server) queueChange(sp *outboxSpace, c jobs.Change) {
@@ -295,7 +301,7 @@ func (s *Server) drainLane(sp *outboxSpace) {
 	done := 0
 	for _, c := range sp.retry {
 		if !s.jobLaneActive(c.Workspace) {
-			s.outbox.skipped++
+			s.skipChange(c.Workspace)
 			done++
 			continue
 		}
@@ -327,7 +333,7 @@ func (s *Server) relayJobs() {
 	for _, c := range changes {
 		s.outbox.cursor = c.Seq
 		if !s.jobLaneActive(c.Workspace) {
-			s.outbox.skipped++
+			s.skipChange(c.Workspace)
 			continue
 		}
 		sp := s.outbox.space(c.Workspace)
@@ -344,20 +350,18 @@ func (s *Server) relayJobs() {
 func (s *Server) outboxStatus(workspace string) outboxStatus {
 	sp := s.outbox.spaces[workspace]
 	if sp == nil {
-		return outboxStatus{LaneGaps: []laneGap{}}
+		return outboxStatus{Skipped: s.outbox.skips[workspace], LaneGaps: []laneGap{}}
 	}
-	out := outboxStatus{Dropped: sp.removed, Published: sp.published, LaneRetry: len(sp.retry), LaneSent: sp.lane, Refused: sp.refused, LaneGaps: append([]laneGap{}, sp.gaps...)}
+	out := outboxStatus{Skipped: s.outbox.skips[workspace], Dropped: sp.removed, Published: sp.published, LaneRetry: len(sp.retry), LaneSent: sp.lane, Refused: sp.refused, LaneGaps: append([]laneGap{}, sp.gaps...)}
 	for _, e := range sp.entries {
 		switch e.state {
 		case entryStaged:
 			out.Staged++
 		case entryRetrying:
 			out.Retrying++
-		case entryHeld:
-			out.Held++
 		}
 	}
-	out.Attention = out.Retrying > 0 || out.Held > 0 || out.Dropped > 0 || out.LaneRetry > 0 || len(out.LaneGaps) > 0 || out.Refused > 0
+	out.Attention = out.Retrying > 0 || out.Dropped > 0 || out.LaneRetry > 0 || len(out.LaneGaps) > 0 || out.Refused > 0
 	return out
 }
 

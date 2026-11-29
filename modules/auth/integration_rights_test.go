@@ -11,7 +11,7 @@ func TestIntegrationRightsAreSeparateFromEveryOtherRight(t *testing.T) {
 	if err := f.SetInstallationWorkspace("w1"); err != nil {
 		t.Fatal(err)
 	}
-	all := append(append([]Action{AdministerInstallation, RevokeAccessInBulk}, trustRights...), IntegrationRights()...)
+	all := append(append(append([]Action{AdministerInstallation, RevokeAccessInBulk}, trustRights...), IntegrationRights()...), JobRights()...)
 	for _, right := range all {
 		f.clientGrant(string(right)+"-app", termsFor(right, "w1"))
 	}
@@ -31,7 +31,7 @@ func TestIntegrationRightsAreSeparateFromEveryOtherRight(t *testing.T) {
 			}
 		}
 	}
-	for _, right := range IntegrationRights() {
+	for _, right := range append(IntegrationRights(), JobRights()...) {
 		if err := f.AddGrant(Grant{ID: "robot-" + string(right), SubjectID: "robot", Terms: termsFor(right, "w1"), Validity: always}); err == nil {
 			t.Errorf("a service subject received %s", right)
 		}

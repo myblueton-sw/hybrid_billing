@@ -736,7 +736,7 @@ func letterActions(d webhooks.DeliveryView, state string, redeliver, dismiss *re
 
 func needingActionAnd(list []webhooks.DeliveryView, others int) ([]webhooks.DeliveryView, bool) {
 	out, kept, more := []webhooks.DeliveryView{}, 0, false
-	for _, d := range list {
+	for _, d := range inRecordedOrder(list) {
 		switch {
 		case needsAction(d):
 			out = append(out, d)
@@ -747,6 +747,14 @@ func needingActionAnd(list []webhooks.DeliveryView, others int) ([]webhooks.Deli
 		}
 	}
 	return out, more
+}
+
+func lastShownMark(list []webhooks.DeliveryView, others int) string {
+	rest := othersInOrder(list)
+	if len(rest) <= others || others == 0 {
+		return ""
+	}
+	return markOf(rest[others-1]).String()
 }
 
 func (s *Server) deliveriesFor(id string, reader *viewer) ([]webhooks.DeliveryView, error) {
@@ -766,10 +774,14 @@ func (s *Server) deliveriesFor(id string, reader *viewer) ([]webhooks.DeliveryVi
 	return all, err
 }
 
-func (s *Server) deliveriesOf(id, state string, reader *viewer) ([]deliveryRow, bool, error) {
+func (s *Server) deliveriesOf(id, state string, reader *viewer) ([]deliveryRow, string, error) {
 	all, err := s.deliveriesFor(id, reader)
 	list, more := needingActionAnd(all, shownDeliveries)
-	return s.deliveryRows(list, state, reader), more, err
+	next := ""
+	if more {
+		next = lastShownMark(all, shownDeliveries)
+	}
+	return s.deliveryRows(list, state, reader), next, err
 }
 
 func (s *Server) deliveryRows(list []webhooks.DeliveryView, state string, reader *viewer) []deliveryRow {
@@ -815,11 +827,11 @@ func (s *Server) channelsAndEvents(reader *viewer) (channelsSection, eventsSecti
 			continue
 		}
 		row, rerr := s.subscriptionRowOf(e, v, head, reader)
-		rows, more, derr := s.deliveriesOf(e.id, v.State, reader)
+		rows, next, derr := s.deliveriesOf(e.id, v.State, reader)
 		channels.Subscriptions, feed.Deliveries = append(channels.Subscriptions, row), append(feed.Deliveries, rows...)
-		if more {
+		if next != "" {
 			feed.More = append(feed.More, e.id)
-			feed.Next[e.id] = strconv.Itoa(shownDeliveries)
+			feed.Next[e.id] = next
 		}
 		errs = append(errs, err, rerr, derr)
 	}

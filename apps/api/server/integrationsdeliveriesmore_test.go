@@ -11,7 +11,7 @@ func TestIntegrationsReadListsEveryDeliveryNeedingActionAndSaysWhichListsWereCut
 	of := func(kinds ...string) []webhooks.DeliveryView {
 		list := make([]webhooks.DeliveryView, len(kinds))
 		for n, kind := range kinds {
-			list[n] = webhooks.DeliveryView{ID: fmt.Sprint("delivery-", n), Kind: kind}
+			list[n] = webhooks.DeliveryView{ID: fmt.Sprint("delivery-", n), Sequence: uint64(n + 1), Kind: kind}
 		}
 		return list
 	}
@@ -95,7 +95,7 @@ func TestDeliveriesReadPagesTheDeliveriesThatNeedNoAction(t *testing.T) {
 	}
 	mixed := []webhooks.DeliveryView{}
 	for n := 0; n < 130; n++ {
-		d := webhooks.DeliveryView{ID: fmt.Sprint("d-", n), Kind: webhooks.KindRedelivery}
+		d := webhooks.DeliveryView{ID: fmt.Sprint("d-", n), Sequence: uint64(n + 1), Kind: webhooks.KindRedelivery}
 		switch {
 		case n%13 == 5:
 			d.Kind = webhooks.KindDead
@@ -105,10 +105,11 @@ func TestDeliveriesReadPagesTheDeliveriesThatNeedNoAction(t *testing.T) {
 		mixed = append(mixed, d)
 	}
 	main, cut := needingActionAnd(mixed, shownDeliveries)
-	got, passed := []string{}, shownDeliveries
+	got, passed := []string{}, deliveryMark{}
 	for _, d := range main {
 		if !needsAction(d) {
 			got = append(got, d.ID)
+			passed = markOf(d)
 		}
 	}
 	for cut {
@@ -125,12 +126,16 @@ func TestDeliveriesReadPagesTheDeliveriesThatNeedNoAction(t *testing.T) {
 		if next == "" {
 			break
 		}
-		fmt.Sscan(next, &passed)
+		mark, ok := deliveryMarkOf(next)
+		if !ok {
+			t.Fatalf("the cursor %q is not a delivery mark", next)
+		}
+		passed = mark
 	}
 	if len(got) != 110 || got[0] != "d-0" || got[50] != mixed[59].ID || got[109] != "d-129" {
 		t.Fatalf("the main read's fifty and the further rows give %d of 110 in order: %s %s %s", len(got), got[0], got[50], got[len(got)-1])
 	}
-	if rows, total, next := othersAfter(mixed, 500, 25); len(rows) != 0 || total != 110 || next != "" {
+	if rows, total, next := othersAfter(mixed, deliveryMark{sequence: 500, id: "d-999"}, 25); len(rows) != 0 || total != 110 || next != "" {
 		t.Errorf("past the end: %d rows, next %q", len(rows), next)
 	}
 	path := "/api/v1/integrations/deliveries?subscription=" + subscription
@@ -168,11 +173,11 @@ func TestDeliveriesReadPagesTheDeliveriesThatNeedNoAction(t *testing.T) {
 			t.Errorf("%s is not among the main read's deliveries of the subscription", id)
 		}
 	}
-	if past := f.readAs(root, path+"&after=500"); past.status != 200 || len(past.body["deliveries"].([]any)) != 0 || past.body["next"] != "" {
+	if past := f.readAs(root, path+"&after=99999.zz"); past.status != 200 || len(past.body["deliveries"].([]any)) != 0 || past.body["next"] != "" {
 		t.Errorf("past the end: %s", past.raw[:min(len(past.raw), 200)])
 	}
 	base := "/api/v1/integrations/deliveries"
-	for _, query := range []string{"", "?subscription=", "?subscription=never-proposed", "?after=1", "?subscription=" + subscription + "&after=0", "?subscription=" + subscription + "&after=x",
+	for _, query := range []string{"", "?subscription=", "?subscription=never-proposed", "?after=1", "?subscription=" + subscription + "&after=0", "?subscription=" + subscription + "&after=x", "?subscription=" + subscription + "&after=5", "?subscription=" + subscription + "&after=01.d-1",
 		"?subscription=" + subscription + "&limit=0", "?subscription=" + subscription + "&limit=51", "?subscription=" + subscription + "&q=a", "?subscription=" + subscription + "&subscription=" + subscription} {
 		if refused := f.readAs(root, base+query); refused.status != 422 {
 			t.Errorf("%q: %d", query, refused.status)
@@ -188,5 +193,33 @@ func TestDeliveriesReadPagesTheDeliveriesThatNeedNoAction(t *testing.T) {
 	f.s.bootWorkspace = "elsewhere"
 	if out := f.readAs(root, path); out.status != 422 {
 		t.Errorf("another workspace: %d", out.status)
+	}
+}
+
+func TestFurtherDeliveriesKeepTheirOrderWhenRowsArriveBetweenPages(t *testing.T) {
+	list := []webhooks.DeliveryView{}
+	for n := 1; n <= 6; n++ {
+		list = append(list, webhooks.DeliveryView{ID: fmt.Sprint("d-", n), Sequence: uint64(n), Kind: webhooks.KindRedelivery})
+	}
+	first, _, next := othersAfter(list, deliveryMark{}, 3)
+	if len(first) != 3 || first[2].ID != "d-3" || next != "3.d-3" {
+		t.Fatalf("first page: %v next %q", first, next)
+	}
+	arrived := append([]webhooks.DeliveryView{{ID: "d-0b", Sequence: 2, Kind: webhooks.KindRedelivery}, {ID: "d-9", Sequence: 9, Kind: webhooks.KindRedelivery}}, list...)
+	mark, ok := deliveryMarkOf(next)
+	if !ok {
+		t.Fatalf("cursor %q", next)
+	}
+	second, total, last := othersAfter(arrived, mark, 10)
+	ids := []string{}
+	for _, d := range second {
+		ids = append(ids, d.ID)
+	}
+	if fmt.Sprint(ids) != "[d-4 d-5 d-6 d-9]" || total != 8 || last != "" {
+		t.Fatalf("after rows arrived: %v of %d, next %q", ids, total, last)
+	}
+	same := []webhooks.DeliveryView{{ID: "r-b", Sequence: 7, Kind: webhooks.KindRedelivery}, {ID: "r-a", Sequence: 7, Kind: webhooks.KindRedelivery}}
+	if got := othersInOrder(same); got[0].ID != "r-a" || got[1].ID != "r-b" {
+		t.Fatalf("redeliveries of one event are ordered by delivery ID: %v", got)
 	}
 }

@@ -147,7 +147,7 @@ Blocked, recorded and not simplified:
 
 - Real remote stores (object lock, immutable blob, customer WORM): no adapter and no permission to connect. Their verification is never claimed.
 - Customer-managed keys and KMS: no external key service. Only the `installation` key is operable.
-- Persistence of the registry and the product store across restarts: excluded by the owner for pre-launch. `local_fs` remote fixtures survive a restart, but the product neither owns nor deletes them.
+- Persistence of the registry and the product store across restarts: excluded by the owner for pre-launch. `local_fs` remote fixtures do not survive a restart (the store key lives only for one process, so local_fs records written before a restart read as unavailable and are withdrawn), but the product neither owns nor deletes them.
 - Running an old engine or module binary in isolation: there is no isolated execution environment. Only the running build reproduces (`engine_unavailable` otherwise).
 - AR-03 in the server: there is no PDF/OCR or derived intake path (`candidatesource.go:241`). Only the module and the linker are built.
 - The QA-02 bridge (step 8): coverage spans, the contract-to-customer mapping and two-registry recovery are undefined. Ordering against an actual withdrawal of source access is also blocked, because no server operation withdraws source access (`modules/connectors.AccessLost` is unwired).
@@ -318,3 +318,71 @@ The security review approved with four conditions, all fixed in this change:
 4. The zeroing, `key_unavailable` and nonce limits are recorded above.
 
 After the fixes, gofmt reported no files and `go vet ./modules/evidence/... ./modules/evidencestore/...` passed. `go test -race -count=1 ./modules/evidence/... ./modules/evidencestore/...` passed.
+
+# 10. Step 3 implementation
+
+Branch `feat/HYB-191-step3-remote`, worktree `/private/tmp/hyb191c`, base main `2f49e8dd` (steps 1 and 2 included). Scope: `modules/evidencestore` only. `crypto.go` gains shared `bind` and `keyring.open` helpers, and `types.go` gains `ErrUnsafe`. `modules/evidence` is unchanged.
+
+## What was built
+
+- **Remote stores** (`remote.go`): `Store.OpenRemote(RemoteConfig{Kind, Name, Root, Mode})` builds a `*RemoteStore`. Only the kinds `synthetic` and `local_fs` are accepted, and only under the explicit mode `sample_seed` or `test`. Any other kind or mode is refused with `ErrRejected`. The mode is a value passed in by the caller; nothing reads the environment. `*RemoteStore` can be built only by `OpenRemote`, so no other store type can reach the verifier. `Describe()` always returns `Enforced: false` and `Assurance` = `declared, not enforced`.
+- **Remote bytes are ciphertext**: `Write` reads exactly the declared size, checks the SHA-256, and seals with the step 2 keyring. It shares the per-key seal count and uses a fresh 96-bit nonce. The AAD has its own domain, `hb_evidencestore_remote_v1`, and binds the store name, kind, workspace, artifact, digest, size, location, key identifier and declared lock end. A record therefore cannot be moved, re-dated or swapped with a product object. Locations are `rl-` followed by 128 random bits. `Read` checks the header, opens, and checks the size and SHA-256 before it returns plaintext and the declared lock end.
+- **Local filesystem** (`localfs.go`, `localfs_unix.go`, `localfs_windows.go`): the root is given by the caller. It must be absolute and clean, and is created as 0700 if absent. Each workspace has the directory `ws-<sha256(workspace)>`, mode 0700, and objects are files with mode 0600. `confine` refuses empty parts, `.`, `..`, absolute paths, volume names, separators and `:`, and checks that the joined path stays under the root. On every access, the root and workspace directory are checked with `Lstat`: not a symlink, a directory, mode exactly 0700, owned by the effective user. Files are opened with `O_NOFOLLOW` and must be regular, mode 0600, owned by the user and have one link. A write creates a temporary file `O_EXCL|O_NOFOLLOW`, writes and fsyncs it, renames it into place and fsyncs the directory. On failure the temporary file is removed. On Windows, symlinks are refused by `Lstat` plus `SameFile`; modes, owner and link count are not checked.
+- **Synthetic** (`remote.go`): the same records, held in memory.
+- **Verifier** (`verify.go`): `NewVerifier(store, VerifierConfig{RecheckHours, Clock})` takes the setting `evidence_remote_recheck_hours` (1–720, default 24). `Verify(remote, workspace, artifact, digest, size, location, T)` reads the object back with digest and size checks and refuses a lock that ends before T. It returns `Verification` with `VerifiedUntil` equal to the declared lock end, an `rv-` evidence identifier, `Enforced: false` and `Assurance`. `Verification.Custody()` gives the `evidence.Custody` for `Register`. `Attach` verifies and then calls `AddCustody`. `Lookup` answers not found for another workspace. `Recheck()` re-reads verifications that are due. A missing object reports `deleted`; a failed read or a changed lock reports `verification_withdrawn`. Both go through the bound registry ledger, and no lock is held during the call.
+- **Receipts**: `Store.Import(remote, …)` reads a remote object through the verified `Read` and stores it with `Put`. The resulting product receipt is accepted by `AddCustody` through step 1's `Receipts`.
+
+## Deviations from the step text
+
+1. **`local_fs` writes.** The step text says the product only reads `local_fs`. This step adds an atomic `Write` for fixtures and the sample seed, as the order requires. The whole `local_fs` kind, writes included, exists only in seed or test mode.
+2. **No `store.json`.** Each object file declares its own lock end in its header, bound by the AAD. A separate descriptor could be edited without detection.
+3. **Synthetic is also gated** to seed or test mode, and also carries `Enforced: false`.
+4. **The root comes from the caller.** The `<data>/evidence-remote/<store>` path is for step 7 to pass in. Only the last component of the root is checked for a symlink, because macOS temporary paths pass through `/var`.
+5. **Recheck reasons.** A corrupt remote object reports `verification_withdrawn`, not `corrupted`, as the step text names only `verification_withdrawn` and `deleted`. Verifications past their lock end are no longer rechecked: the registry already treats them as unverified by time.
+6. **`MaxVerifications` = 100000** is a constant (inferred, matching `evidence_artifacts`) and gives `ErrLimit`.
+
+## Recorded limits
+
+- **The registry trusts the caller's remote custody.** `Register` and `AddCustody` still accept any remote custody whose `VerifiedUntil` and `Evidence` are given. No interface confirms the custody with the verifier the way `Receipts` confirms a product receipt. Step 7 must add remote custody only through `Attach` or `Verification.Custody()`. A registry-side confirmation would change `modules/evidence` and needs its own review.
+- **Restart.** The key exists only in memory, so after a restart `local_fs` files from an earlier process read as `ErrKeyUnavailable`, which the test covers.
+- **Untested platforms.** A foreign owner was not tested, because changing a file's owner needs root. The Windows variant was compiled with `GOOS=windows go vet` but not executed. Only macOS was executed.
+
+## Verification (2026-11-30, macOS)
+
+These checks passed:
+- `go build ./...`;
+- `go vet ./modules/evidence/... ./modules/evidencestore/...`, and the same under `GOOS=windows` and `GOOS=linux`;
+- `go test -race -count=1 ./modules/evidence/... ./modules/evidencestore/...`.
+
+`gofmt -l` reported no files. The largest file has 507 lines. Statement coverage of `modules/evidencestore` is 87.3%.
+
+Seven manual mutations were made and each was caught:
+- the mode gate removed;
+- `O_NOFOLLOW` removed;
+- the link-count check removed;
+- the lock-before-T check removed;
+- the lock end left out of the AAD;
+- `Enforced` set to true;
+- the verifiable-kind check removed.
+
+No scripted mutation run was performed. The security change review is still due.
+
+## Step 3 review (2026-11-30): approved with conditions
+
+**Required before step 7 merges (B5).** The registry still accepts any remote custody a caller supplies, and `evidence.Custody` carries no `Enforced` field. Before step 7, either:
+- add a remote-custody confirmer to the registry, as `Receipts` does for products, so that only verifier-attached custody is accepted; or
+- prove that `Attach` is the only caller.
+
+Reads must show "declared, not enforced" from the registry as well.
+
+**Root path.**
+- Only the last component of the store root is checked for a symlink, so intermediate symlinks are followed.
+- Step 7 builds the root only from the checked `--data` directory, never from user input.
+- `os.Root` is the preferred hardening, because it also closes the window between the `Lstat` checks and `open`. That window is exploitable only by the owning user, because the directories are 0700.
+
+**Restart.** `local_fs` records do not survive a restart. Section 6 above is corrected accordingly.
+
+**Recorded limits:**
+- **Verification counter.** `MaxVerifications` is one installation-wide counter, and withdrawn records are never removed, so a full counter refuses every workspace until restart.
+- **Rename.** The existence check before `os.Rename` is not atomic. This is acceptable only because locations are 128 random bits.
+- **Temp files.** A crash leaves `.tmp-` files that nothing cleans up.

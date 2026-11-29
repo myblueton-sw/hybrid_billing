@@ -41,6 +41,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/resultauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/retention"
 	"github.com/myblueton-sw/hybrid_billing/modules/servicecatalog"
+	"github.com/myblueton-sw/hybrid_billing/modules/targetlists"
 	"github.com/myblueton-sw/hybrid_billing/modules/termsauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/trustchange"
 	"github.com/myblueton-sw/hybrid_billing/modules/webhooks"
@@ -177,6 +178,7 @@ type Server struct {
 	memberLedger     map[string]string
 	roleEnds         uint64
 	bulk             *bulkrevoke.Registry
+	targets          *targetlists.Registry
 	jobs             *jobs.Registry
 	answer           gate.Answer
 	stranded         []uint64
@@ -362,6 +364,7 @@ func New(cfg Config) (*Server, error) {
 		func() (err error) { s.perf, err = perfgate.NewRegistry(s.clock); return },
 		func() (err error) { s.changes, err = accesschange.NewRegistry(s.clock, cfg.Access.limits()); return },
 		func() (err error) { s.bulk, err = bulkrevoke.New(cfg.Access.bulkLimits(), s.clock); return },
+		func() (err error) { s.targets, err = targetlists.New(cfg.Access.targetListLimits(), s.clock); return },
 		func() (err error) {
 			s.jobs, err = jobs.NewRegistry(cleanupLimits(cfg.Access.BulkMaxMatching), s.clock)
 			return

@@ -51,6 +51,9 @@ func (s *Server) Document() ([]byte, error) {
 	for path, entry := range trustChangePaths() {
 		reads[path] = entry
 	}
+	for path, entry := range targetListReadPaths() {
+		reads[path] = entry
+	}
 	doc["x-reads"] = reads
 	doc["x-self"] = selfPaths()
 	return json.MarshalIndent(doc, "", "  ")

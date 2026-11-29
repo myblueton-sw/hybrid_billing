@@ -333,7 +333,7 @@ export const k = {
   destinationState: (l: Locale, s: string) => words(l, destinationWords, s),
   source: (l: Locale, s: string) => words(l, sourceWords, s),
   destinationsNote: (l: Locale) =>
-    t(l, "Destination addresses and redirects are not checked in this build; the list is a fixed sample allowlist.", "이 빌드에서는 목적지 주소와 리디렉션을 확인하지 않으며, 목록은 고정된 샘플 허용 목록입니다.", "لا يُتحقَّق من عناوين الوجهات وإعادات التوجيه في هذا الإصدار؛ والقائمة قائمة سماح تجريبية ثابتة."),
+    t(l, "Destinations are approved by two different people. Each address is checked against blocked ranges before every delivery, and redirects are refused. Scheduled delivery does not run in this build.", "목적지는 서로 다른 두 사람이 승인합니다. 전달할 때마다 주소를 차단 범위와 대조하며, 리디렉션은 거부합니다. 이 빌드에서는 예약 전달이 실행되지 않습니다.", "يعتمد الوجهاتِ شخصان مختلفان. ويُتحقَّق من كل عنوان مقابل النطاقات المحظورة قبل كل تسليم، وتُرفض إعادات التوجيه. لا يعمل التسليم المجدول في هذا الإصدار."),
   noDestinations: (l: Locale) => t(l, "No destinations.", "목적지가 없습니다.", "لا توجد وجهات."),
   subscriptionsTitle: (l: Locale) => t(l, "Subscriptions", "구독", "الاشتراكات"),
   noSubscriptions: (l: Locale) => t(l, "No subscriptions.", "구독이 없습니다.", "لا توجد اشتراكات."),

@@ -78,6 +78,8 @@ func fieldsFor(kind string) map[string]string {
 		return map[string]string{"kind": "enable"}
 	case subProposeKind:
 		return map[string]string{"destination": "sample-erp-webhook", "types": typePayment}
+	case destProposeKind:
+		return map[string]string{"destination": "matrix-hook", "url": "https://matrix.example.com/in"}
 	}
 	return map[string]string{}
 }
@@ -158,8 +160,8 @@ func TestIntegrationsReadShape(t *testing.T) {
 		t.Errorf("key %s", s)
 	}
 	channels := part(got, "channels")
-	if s := fmt.Sprint(channels["state"], channels["subscribers"], channels["destinations"]); s != "configured[sample-erp-connector] [map[id:sample-erp-webhook source:sample_allowlist state:active] "+
-		"map[id:sample-legacy-webhook source:sample_allowlist state:inactive] map[id:sample-payments-webhook source:sample_allowlist state:active]]" {
+	if s := fmt.Sprint(channels["state"], channels["subscribers"], channels["destinations"]); s != "configured[sample-erp-connector] [map[id:sample-erp-webhook source:approved_registry state:active] "+
+		"map[id:sample-legacy-webhook source:approved_registry state:inactive] map[id:sample-payments-webhook source:approved_registry state:active]]" {
 		t.Errorf("channels %s", s)
 	}
 	invoices := subscriptionRowFor(t, got, sampleSubscription)

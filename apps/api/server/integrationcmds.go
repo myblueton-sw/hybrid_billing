@@ -321,7 +321,11 @@ func (s *Server) duplicateOf(want webhooks.Subscription) (*subscriptionEntry, we
 func (s *Server) subscriptionProposeCommand(ctx commands.Context, reader webhooks.Actor) (integrationResult, error) {
 	destination := ctx.Fields["destination"]
 	types, ok := s.requestedTypes(ctx.Fields["types"])
-	if _, listed := destinationState(destination); !listed {
+	_, listed, err := s.destinationState(s.bootWorkspace, destination)
+	switch {
+	case err != nil:
+		return integrationResult{}, refuse(commands.DependencyUnavailable)
+	case !listed:
 		return integrationResult{}, refuse(commands.InvalidRequest, "destination")
 	}
 	if !ok {

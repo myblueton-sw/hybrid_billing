@@ -28,6 +28,7 @@ var wantRights = map[string]string{
 	"subscription_withdraw": "administer_channels", "subscription_withdraw_resume": "administer_channels", "letter_request_redeliver": "reprocess_events",
 	"letter_approve_redeliver": "reprocess_events", "letter_request_dismiss": "reprocess_events", "letter_approve_dismiss": "reprocess_events",
 	"letter_withdraw_redeliver": "reprocess_events", "letter_withdraw_dismiss": "reprocess_events", "redelivery_reapprove": "reprocess_events",
+	"destination_propose": "administer_channels", "destination_approve": "approve_channels", "destination_stop": "stop_channels", "destination_revoke": "stop_channels",
 }
 
 var wantAuthor = map[string]bool{"plugin_withdraw": true, "subscription_withdraw": true, "subscription_withdraw_resume": true, "letter_withdraw_redeliver": true,
@@ -46,7 +47,7 @@ func TestIntegrationDefinitionsCarryTheirRights(t *testing.T) {
 			t.Errorf("%s still uses installation administration", d.ID)
 		}
 	}
-	if len(seen) != len(wantRights) || len(seen) != 20 {
+	if len(seen)+len(egressRight) != len(wantRights) || len(seen) != 20 {
 		t.Errorf("definitions %v", seen)
 	}
 	f := setup(t, SeedSample).ready()
@@ -109,8 +110,10 @@ func matrixTarget(kind string) string {
 		return pluginProposalAt(8)
 	case strings.HasPrefix(kind, "plugin_"):
 		return samplePluginAt
-	case kind == subProposeKind:
+	case kind == subProposeKind, kind == destProposeKind:
 		return webhooksTarget
+	case strings.HasPrefix(kind, "destination_"):
+		return destinationTarget + "sample-erp-webhook"
 	case kind == subApproveKind:
 		return subscriptionAt(samplePayments)
 	case strings.HasPrefix(kind, "subscription_"):
@@ -161,7 +164,7 @@ func TestEveryIntegrationCommandNeedsExactlyItsRight(t *testing.T) {
 			cases++
 		}
 	}
-	if cases != 14*12 {
+	if cases != 18*12 {
 		t.Errorf("%d cases", cases)
 	}
 }

@@ -22,6 +22,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/decisionledger"
 	"github.com/myblueton-sw/hybrid_billing/modules/documentauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/draftauthority"
+	"github.com/myblueton-sw/hybrid_billing/modules/egress"
 	"github.com/myblueton-sw/hybrid_billing/modules/events"
 	"github.com/myblueton-sw/hybrid_billing/modules/financialpermission"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
@@ -146,6 +147,8 @@ type Server struct {
 	install          *installStore
 	plugins          *plugins.Registry
 	webhooks         *webhooks.Registry
+	egress           *egress.Registry
+	sender           *webhookSender
 	events           *events.Registry
 	integ            *integrationStore
 	signer           *seedSigner
@@ -282,7 +285,7 @@ func New(cfg Config) (*Server, error) {
 	}
 	s := &Server{cfg: cfg, log: cfg.Log, mutating: map[string]bool{}, sessions: newSessions(), sessionCursorKey: random(32), sessionRecords: map[string]*sessionRecord{}, sessionOperations: map[string]*sessionRecord{}, sessionOperationRecords: map[sessionOwner][]*sessionRecord{}, sessionOperationVersions: map[sessionOwner]uint64{}, sessionOtherOperations: map[sessionOwner]*sessionRecord{}, origins: map[string]bool{}, hosts: map[string]bool{},
 		limit: &limiter{}, slots: make(chan struct{}, derivations), dir: newDirectory(), failures: map[identity.Verifier]int{}, selfEnds: map[string][]*selfEnd{}, retries: map[identity.Verifier]*selfRetry{}, plans: newPlanStore(), drafts: newDraftStore(), relLimits: RelationshipLimits(),
-		contracts: newContractStore(), install: newInstallStore(), integ: newIntegrationStore(), signer: newSeedSigner(), rec: newRecoveryStore(),
+		contracts: newContractStore(), install: newInstallStore(), integ: newIntegrationStore(), signer: newSeedSigner(), sender: newWebhookSender(), rec: newRecoveryStore(),
 		ret: newRetentionStore(), ev: newEvidenceStore(), progress: map[string]trustProgress{}, random: rand.Reader, memberLedger: map[string]string{},
 		replayNotes: map[string]string{}, awaiting: map[string]awaitingReplay{}, stop: make(chan struct{}), wake: make(chan struct{}, 1)}
 	s.serviceDeclarations = map[serviceDeclarationKey][]serviceDeclaration{}
@@ -361,6 +364,7 @@ func New(cfg Config) (*Server, error) {
 			return
 		},
 		func() (err error) { s.events, err = events.NewRegistry(EventLimits(), s.clock); return },
+		func() (err error) { s.egress, err = egress.NewRegistry(EgressLimits()); return },
 		func() (err error) {
 			s.plugins, err = plugins.NewRegistry(plugins.Config{Core: pluginCore, Destinations: integrationDestinations{s: s}, Random: rand.Reader, Licenses: licenses}, PluginLimits(), s.clock)
 			return

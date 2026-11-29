@@ -110,7 +110,7 @@ export const destinationWords: Words = {
 };
 
 export const sourceWords: Words = {
-  sample_allowlist: ["Sample allowlist", "샘플 허용 목록", "قائمة السماح التجريبية"],
+  approved_registry: ["Approved registry", "승인된 등록 목록", "السجل المعتمد"],
 };
 
 export const subscriptionWords: Words = {

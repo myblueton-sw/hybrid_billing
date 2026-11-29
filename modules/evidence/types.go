@@ -13,7 +13,10 @@ var (
 	ErrLimit    = errors.New("a configured limit is exceeded")
 )
 
-const maxIDBytes = 128
+const (
+	maxIDBytes    = 128
+	maxRecordDays = 36500
+)
 
 func validID(id string) bool {
 	if id == "" || len(id) > maxIDBytes {
@@ -342,7 +345,31 @@ type Download struct {
 	Instances []Custody
 }
 
+type Receipts interface {
+	Confirm(workspaceID, artifactID, digest, location, receipt string) bool
+}
+
+type DeletionToken struct {
+	Location string
+	Token    string
+}
+
+type Deletion struct {
+	Blocking Listed
+	Tokens   []DeletionToken
+}
+
+type Compaction struct {
+	Artifacts int
+	Bundles   int
+	Holds     int
+	Gaps      int
+}
+
 type Limits struct {
+	Workspaces  int
+	Tombstones  int
+	RecordDays  int
 	Artifacts   int
 	Bundles     int
 	Holds       int
@@ -356,5 +383,5 @@ type Limits struct {
 }
 
 func (l Limits) valid() bool {
-	return l.Artifacts > 0 && l.Bundles > 0 && l.Holds > 0 && l.Gaps > 0 && l.Instances > 0 && l.Items > 0 && l.HoldBundles > 0 && l.Restricted > 0 && l.Page > 0 && l.Listed > 0
+	return l.Workspaces > 0 && l.Tombstones > 0 && l.RecordDays > 0 && l.RecordDays <= maxRecordDays && l.Artifacts > 0 && l.Bundles > 0 && l.Holds > 0 && l.Gaps > 0 && l.Instances > 0 && l.Items > 0 && l.HoldBundles > 0 && l.Restricted > 0 && l.Page > 0 && l.Listed > 0
 }

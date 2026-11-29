@@ -230,3 +230,44 @@ The re-review approved the design: B1–B5 are all resolved. These conditions ar
 - then steps 6, 7, 9 and 10.
 
 Step 8 stays blocked until the owner decides.
+
+# 8. Step 1 implementation
+
+Branch `feat/HYB-191-step1-workspaces`, worktree `/private/tmp/hyb191a`, base main `410510d9`. Scope: `modules/evidence` only. Nothing outside the package imports it.
+
+## What was built
+
+- **Limits** (`types.go`): `Workspaces`, `Tombstones` and `RecordDays` (1–36500). `NewRegistry(limits, clock, receipts)` refuses a nil `Receipts`.
+- **Locks** (`artifact.go`): an installation `sync.RWMutex` guards the workspace map, product locations, restrictions and the tombstone count. Each workspace has its own `sync.Mutex`, its own monotonic `now` and its own loss counter. A new workspace beyond `Workspaces` is refused with `ErrLimit` (`obtain`). Reads and refused writes do not create workspaces, except that an otherwise valid `Register` that then meets a taken location leaves its new, empty workspace in place.
+- **Receipts** (`artifact.go`): `Receipts.Confirm(workspace, artifact, digest, location, receipt)`. `Register` and `AddCustody` accept a new `product` custody only when the store confirms the receipt. Otherwise they return `ErrRejected` and write nothing. The check runs before the taken-location check, so another workspace cannot probe a location. Repeats, conflicts and unknown artifacts are answered without asking the store.
+- **Deletion tokens** (`artifact.go`): `DeleteArtifact` returns `Deletion{Blocking, Tokens}` with one random token (`crypto/rand.Text`) per product instance, lost ones included. A repeat returns the unused tokens. `ConsumeDeletion` compares in constant time and accepts a token once (`ErrConflict` afterwards).
+- **Transaction** (`tx.go`): `Begin` takes the workspace lock and reads the clock once. `Check` evaluates validation, the item limit, tombstones, repeats, the reasons and then the bundle limit, and writes nothing. `Commit` writes the checked bundle at the frozen time and fails only without a successful `Check`. `Abort` writes nothing and is idempotent, so `defer tx.Abort()` is safe after `Commit` and on panic. `Confirm` runs this sequence.
+- **Compaction** (`compact.go`): `Compact()` tombstones records that ended at least `RecordDays` before each workspace's clock: deleted artifacts whose tokens are all used, purged bundles, released holds, and closed gaps that no live bundle binds. The whole tombstone budget is checked before anything is written (`ErrLimit`, nothing compacted).
+- **Tombstones**: every write that names a tombstoned identifier returns `ErrConflict`, repeats included. Reads return `ErrNotFound`. A bundle item naming one is refused as `deleted_artifact`, and a hold naming one is refused as `ErrRejected` at that position. Locations of compacted artifacts stay reserved.
+
+## Deviations from the step text
+
+1. **Lock nesting.** The installation lock is a leaf: it is never held while a workspace lock is awaited. It is taken alone to look up or create a workspace. Inside a workspace lock, it is taken only briefly to reserve a location or read restrictions. A strict installation-then-workspace nesting would let a held transaction block other workspaces.
+2. **The compaction clock.** `Compact` takes no time argument. It reads the registry clock, so a caller cannot compact early. `RecordDays` is a limit (setting `evidence_record_days`). Step 1 named only `Workspaces` and `Tombstones`.
+3. **A compaction race.** The installation-wide budget check covers the ordinary case. If records become due between the check and the writes, the over-budget workspace is refused whole, and workspaces already compacted stay compacted.
+4. **Calls to the store.** `Receipts` is never called while a registry lock is held. `AddCustody` reads the digest, releases the lock, confirms, then relocks and checks again.
+5. **Tests.** The HB-190 reference model was not extended for compaction. A separate seeded random history over two workspaces checks that tombstoned identifiers are never accepted and that no live bundle names a deleted artifact. Existing tests use a pattern-accepting receipt book. Receipt binding is tested with a strict book.
+6. **A same-goroutine call.** A caller that holds a `Tx` must not call the registry for the same workspace from the same goroutine, or it deadlocks. Step 7 must respect this.
+
+## Verification (2026-11-30, macOS)
+
+`go build ./...` passed. `go vet ./modules/evidence/...` passed. `go test -race -count=1 ./modules/evidence/...` passed (`ok`, 3.7 s). `gofmt -l` reported no files. No file exceeds 501 lines. No mutation run was performed for this step.
+
+## Step 1 review (2026-11-30): approved with conditions
+
+**Lock order, as built.** The design text earlier said "installation then workspace"; that is corrected here. Every path takes the workspace lock first and the installation lock second, briefly. No path holds the installation lock while it waits for a workspace lock.
+
+**Conditions:**
+- **Step 7:** call `defer tx.Abort()` straight after `Begin`. Never call the registry for the same workspace inside an open transaction, because that deadlocks the goroutine.
+- **Partial compaction:** `Compact` can return `ErrLimit` after earlier workspaces were already compacted. This partial result is the accepted behaviour; it is not "nothing compacted".
+
+**Recorded limits:**
+- **Shared tombstone counter.** One installation-wide counter means one workspace can exhaust it for all others.
+- **Unbounded location index.** `locations` grows without limit and is never compacted.
+- **Empty workspaces.** A refused `Register` or gap can leave an empty workspace counted against the workspace limit. This is acceptable while the workspace comes from the authenticated context.
+- **Unknown workspace.** `Begin` on an unknown workspace locks a detached empty workspace. It is harmless; returning `ErrNotFound` is a later cleanup.

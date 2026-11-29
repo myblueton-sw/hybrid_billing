@@ -11,15 +11,19 @@ func TestConstruction(t *testing.T) {
 	changes := []func(*Limits){
 		func(l *Limits) { l.Artifacts = 0 }, func(l *Limits) { l.Bundles = 0 }, func(l *Limits) { l.Holds = 0 }, func(l *Limits) { l.Gaps = 0 }, func(l *Limits) { l.Instances = 0 },
 		func(l *Limits) { l.Items = 0 }, func(l *Limits) { l.HoldBundles = 0 }, func(l *Limits) { l.Restricted = 0 }, func(l *Limits) { l.Page = 0 }, func(l *Limits) { l.Listed = 0 },
+		func(l *Limits) { l.Workspaces = 0 }, func(l *Limits) { l.Tombstones = 0 }, func(l *Limits) { l.RecordDays = 0 }, func(l *Limits) { l.RecordDays = 36501 },
 	}
 	for index, change := range changes {
 		limits := testLimits()
 		change(&limits)
-		if _, err := NewRegistry(limits, clock.read); err != ErrInvalid {
+		if _, err := NewRegistry(limits, clock.read, newBook()); err != ErrInvalid {
 			t.Fatalf("limit %d: %v", index, err)
 		}
 	}
-	if _, err := NewRegistry(testLimits(), nil); err != ErrInvalid {
+	if _, err := NewRegistry(testLimits(), nil, newBook()); err != ErrInvalid {
+		t.Fatal(err)
+	}
+	if _, err := NewRegistry(testLimits(), clock.read, nil); err != ErrInvalid {
 		t.Fatal(err)
 	}
 	var none *Registry

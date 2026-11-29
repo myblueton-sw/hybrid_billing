@@ -287,7 +287,7 @@ func TestDeletionWaitsForPurgeAndPurgeForProtection(t *testing.T) {
 		wantErr(t, err, c.want, "delete")
 		wantErr(t, h.r.Purge(c.ws, strings.Replace(c.id, "b1-src", "b1", 1), PurgedBy), c.want, "purge")
 	}
-	if names, err := h.r.DeleteArtifact("ws1", "loose", DeleteRetentionEnded); err != nil || names.Total != 0 {
+	if names, err := h.r.DeleteArtifact("ws1", "loose", DeleteRetentionEnded); err != nil || names.Blocking.Total != 0 || len(names.Tokens) != 1 {
 		t.Fatal(names, err)
 	}
 	if _, err := h.r.DeleteArtifact("ws1", "loose", DeleteRetentionEnded); err != nil {
@@ -299,7 +299,7 @@ func TestDeletionWaitsForPurgeAndPurgeForProtection(t *testing.T) {
 		t.Helper()
 		before := h.r.dump()
 		names, err := h.r.DeleteArtifact("ws1", id, DeletedBy)
-		if err != ErrRejected || !reflect.DeepEqual(names, Listed{Total: len(want), Items: want}) {
+		if err != ErrRejected || !reflect.DeepEqual(names, Deletion{Blocking: Listed{Total: len(want), Items: want}}) {
 			t.Fatalf("delete %s: %+v %v", id, names, err)
 		}
 		h.unchanged(before, "a refused deletion")
@@ -311,7 +311,7 @@ func TestDeletionWaitsForPurgeAndPurgeForProtection(t *testing.T) {
 	for _, id := range []string{"c4", "c2", "c1", "c3"} {
 		many.confirm(bundleSpec(id, common))
 	}
-	if names, err := many.r.DeleteArtifact("ws1", "c-pol", DeletedBy); err != ErrRejected || !reflect.DeepEqual(names, Listed{Total: 4, Items: []string{"c1", "c2", "c3"}}) {
+	if names, err := many.r.DeleteArtifact("ws1", "c-pol", DeletedBy); err != ErrRejected || !reflect.DeepEqual(names.Blocking, Listed{Total: 4, Items: []string{"c1", "c2", "c3"}}) {
 		t.Fatalf("%+v %v", names, err)
 	}
 	before := h.r.dump()

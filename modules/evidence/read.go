@@ -6,39 +6,46 @@ func (r *Registry) live(workspaceID, id string) (*workspace, *bundle, error) {
 	if !validID(workspaceID) || !validID(id) {
 		return nil, nil, ErrInvalid
 	}
-	held := r.bundle(workspaceID, id)
+	ws := r.find(workspaceID)
+	if ws == nil {
+		return nil, nil, ErrNotFound
+	}
+	r.enter(ws)
+	held := ws.bundles[id]
 	if held == nil {
+		ws.mu.Unlock()
 		return nil, nil, ErrNotFound
 	}
 	if held.state == Purged {
+		ws.mu.Unlock()
 		return nil, nil, ErrRejected
 	}
-	return r.workspaces[workspaceID], held, nil
+	return ws, held, nil
 }
 
 func (r *Registry) Inspect(workspaceID, id string) (Inspection, error) {
-	defer r.leave()
-	if !r.enter() {
+	if !r.ready() {
 		return Inspection{}, ErrInvalid
 	}
 	ws, held, err := r.live(workspaceID, id)
 	if err != nil {
 		return Inspection{}, err
 	}
-	out := Inspection{Verdict: Held, Rerun: Operational, Protected: held.protected(r.now), BoundTotal: len(held.gaps)}
+	defer ws.mu.Unlock()
+	out := Inspection{Verdict: Held, Rerun: Operational, Protected: held.protected(ws.now), BoundTotal: len(held.gaps)}
 	for _, item := range held.entries {
 		if (item.role == Engine || item.role == Module) && r.barred(item.artifact) {
 			out.Rerun = IsolatedOnly
 		}
 		switch {
-		case !item.artifact.heldUntil(r.now, r.now):
+		case !item.artifact.heldUntil(ws.now, ws.now):
 			out.Verdict = Broken
 			out.BrokenTotal++
 			if len(out.Broken) < r.limits.Listed {
 				cause, reason := item.artifact.cause()
 				out.Broken = append(out.Broken, BrokenItem{Role: item.role, Artifact: item.artifact.spec.ID, Cause: cause, Reason: reason})
 			}
-		case r.risky(held, item.artifact):
+		case ws.risky(held, item.artifact):
 			out.AtRiskTotal++
 			if len(out.AtRisk) < r.limits.Listed {
 				out.AtRisk = append(out.AtRisk, Item{Role: item.role, Artifact: item.artifact.spec.ID})
@@ -56,14 +63,15 @@ func (r *Registry) Inspect(workspaceID, id string) (Inspection, error) {
 }
 
 func (r *Registry) Exposed(workspaceID string) (Listed, error) {
-	defer r.leave()
-	if !r.enter() || !validID(workspaceID) {
+	if !r.ready() || !validID(workspaceID) {
 		return Listed{}, ErrInvalid
 	}
-	ws := r.workspaces[workspaceID]
+	ws := r.find(workspaceID)
 	if ws == nil {
 		return Listed{}, nil
 	}
+	r.enter(ws)
+	defer ws.mu.Unlock()
 	names := make([]string, 0, len(ws.bundles))
 	for name := range ws.bundles {
 		names = append(names, name)
@@ -72,24 +80,24 @@ func (r *Registry) Exposed(workspaceID string) (Listed, error) {
 }
 
 func (r *Registry) Download(workspaceID, id string, role Kind, artifactID string) (Download, error) {
-	defer r.leave()
-	if !r.enter() || role.rank() < 0 || !validID(artifactID) {
+	if !r.ready() || role.rank() < 0 || !validID(artifactID) {
 		return Download{}, ErrInvalid
 	}
-	_, held, err := r.live(workspaceID, id)
+	ws, held, err := r.live(workspaceID, id)
 	if err != nil {
 		return Download{}, err
 	}
+	defer ws.mu.Unlock()
 	for _, item := range held.entries {
 		if item.role != role || item.artifact.spec.ID != artifactID {
 			continue
 		}
-		if !item.artifact.heldUntil(r.now, r.now) {
+		if !item.artifact.heldUntil(ws.now, ws.now) {
 			return Download{}, ErrRejected
 		}
 		out := Download{ID: artifactID, Version: item.artifact.spec.Version, Digest: item.artifact.spec.Digest, Size: item.artifact.spec.Size}
 		for _, stored := range item.artifact.instances {
-			if !stored.lost && (stored.custody.Kind == Product || !stored.custody.VerifiedUntil.IsZero() && !stored.custody.VerifiedUntil.Before(r.now)) {
+			if !stored.lost && (stored.custody.Kind == Product || !stored.custody.VerifiedUntil.IsZero() && !stored.custody.VerifiedUntil.Before(ws.now)) {
 				out.Instances = append(out.Instances, stored.custody)
 			}
 		}
@@ -105,14 +113,14 @@ func (r *Registry) Download(workspaceID, id string, role Kind, artifactID string
 }
 
 func (r *Registry) Items(workspaceID, id string, after, limit int) ([]Item, error) {
-	defer r.leave()
-	if !r.enter() || after < 0 || limit < 1 || limit > r.limits.Page {
+	if !r.ready() || after < 0 || limit < 1 || limit > r.limits.Page {
 		return nil, ErrInvalid
 	}
-	_, held, err := r.live(workspaceID, id)
+	ws, held, err := r.live(workspaceID, id)
 	if err != nil {
 		return nil, err
 	}
+	defer ws.mu.Unlock()
 	if after > len(held.spec.Items) {
 		after = len(held.spec.Items)
 	}
@@ -124,11 +132,16 @@ func (r *Registry) Items(workspaceID, id string, after, limit int) ([]Item, erro
 }
 
 func (r *Registry) Bundle(workspaceID, id string) (BundleView, error) {
-	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(id) {
+	if !r.ready() || !validID(workspaceID) || !validID(id) {
 		return BundleView{}, ErrInvalid
 	}
-	held := r.bundle(workspaceID, id)
+	ws := r.find(workspaceID)
+	if ws == nil {
+		return BundleView{}, ErrNotFound
+	}
+	r.enter(ws)
+	defer ws.mu.Unlock()
+	held := ws.bundles[id]
 	if held == nil {
 		return BundleView{}, ErrNotFound
 	}

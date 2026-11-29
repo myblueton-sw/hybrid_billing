@@ -3,9 +3,11 @@ package server
 import (
 	"errors"
 	"net/http"
+	"sort"
 	"strconv"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/recovery"
 )
 
 const (
@@ -50,17 +52,28 @@ func historyRows(f recoveryFacts, before, shown int) ([]recoveryHistoryRow, stri
 	return out, next
 }
 
-func openCallRows(f recoveryFacts, workspace string, passed, shown int) ([]recoveryCallRow, int) {
-	out, total := []recoveryCallRow{}, 0
-	for _, c := range f.view.OpenCalls {
+func openCallRows(f recoveryFacts, workspace, after string, shown int) ([]recoveryCallRow, int, string) {
+	out, total, more := []recoveryCallRow{}, 0, false
+	calls := append([]recovery.CallView{}, f.view.OpenCalls...)
+	sort.SliceStable(calls, func(a, b int) bool { return calls[a].ID < calls[b].ID })
+	for _, c := range calls {
 		if c.Target.Workspace != workspace {
 			continue
 		}
-		if total++; total > passed && len(out) < shown {
+		total++
+		if after != "" && c.ID <= after {
+			continue
+		}
+		if len(out) < shown {
 			out = append(out, recoveryCallRow{ID: c.ID, Writer: c.Writer, Deadline: stamp(c.Deadline), Key: c.Target.Key, Series: c.Target.Series, Number: c.Target.Number})
+		} else {
+			more = true
 		}
 	}
-	return out, total
+	if more {
+		return out, total, out[len(out)-1].ID
+	}
+	return out, total, ""
 }
 
 func (s *Server) unknownRows(f recoveryFacts, workspace string, passed, shown int) ([]recoveryTargetRow, int, error) {
@@ -84,14 +97,22 @@ func (s *Server) unknownRows(f recoveryFacts, workspace string, passed, shown in
 	return out, total, errors.Join(errs...)
 }
 
-func pendingRows(f recoveryFacts, passed, shown int) []recoveryEventRow {
-	out := []recoveryEventRow{}
-	for index, e := range f.view.Pending {
-		if index >= passed && len(out) < shown {
+func pendingRows(f recoveryFacts, after uint64, shown int) ([]recoveryEventRow, string) {
+	out, more := []recoveryEventRow{}, false
+	for _, e := range f.view.Pending {
+		if e.Sequence <= after {
+			continue
+		}
+		if len(out) < shown {
 			out = append(out, recoveryEventRow{Sequence: e.Sequence, Kind: e.Event.Kind, Domain: e.Event.Domain, At: stamp(e.At)})
+		} else {
+			more = true
 		}
 	}
-	return out
+	if more {
+		return out, strconv.FormatUint(out[len(out)-1].Sequence, 10)
+	}
+	return out, ""
 }
 
 func (s *Server) listRecoveryRows(w http.ResponseWriter, r *http.Request) {
@@ -103,14 +124,13 @@ func (s *Server) listRecoveryRows(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	values := r.URL.Query()
-	after, limit, valid := 0, recoveryShown, true
+	after, mark, limit, valid := 0, "", recoveryShown, true
 	for name, given := range values {
 		switch {
 		case len(given) != 1 || given[0] == "":
 			valid = false
 		case name == "after":
-			n, err := strconv.Atoi(given[0])
-			after, valid = n, valid && err == nil && n >= 1 && strconv.Itoa(n) == given[0]
+			mark = given[0]
 		case name == "limit":
 			n, err := strconv.Atoi(given[0])
 			limit, valid = n, valid && err == nil && n >= 1 && n <= recoveryShown && strconv.Itoa(n) == given[0]
@@ -120,6 +140,19 @@ func (s *Server) listRecoveryRows(w http.ResponseWriter, r *http.Request) {
 	}
 	list := values.Get("list")
 	valid = valid && (list == listHistory || list == listOpenCalls || list == listUnknown || list == listPending)
+	sequence := uint64(0)
+	if mark != "" {
+		switch list {
+		case listOpenCalls:
+			valid = valid && validWorkspace(mark)
+		case listPending:
+			n, err := strconv.ParseUint(mark, 10, 64)
+			sequence, valid = n, valid && err == nil && n >= 1 && strconv.FormatUint(n, 10) == mark
+		default:
+			n, err := strconv.Atoi(mark)
+			after, valid = n, valid && err == nil && n >= 1 && strconv.Itoa(n) == mark
+		}
+	}
 	var install *recoveryInstall
 	for _, i := range s.visibleInstalls(answer.Workspace()) {
 		if i.id == values.Get("installation") {
@@ -147,8 +180,8 @@ func (s *Server) listRecoveryRows(w http.ResponseWriter, r *http.Request) {
 	case f.view == nil:
 		page.Rows = []any{}
 	case list == listOpenCalls:
-		rows, total := openCallRows(f, answer.Workspace(), after, limit)
-		page.Rows, page.Total, page.Next = rows, total, nextOf(len(rows), total, after)
+		rows, total, next := openCallRows(f, answer.Workspace(), mark, limit)
+		page.Rows, page.Total, page.Next, page.Order = rows, total, next, "id"
 	case list == listUnknown:
 		rows, total, err := s.unknownRows(f, answer.Workspace(), after, limit)
 		if err != nil {
@@ -157,9 +190,8 @@ func (s *Server) listRecoveryRows(w http.ResponseWriter, r *http.Request) {
 		}
 		page.Rows, page.Total, page.Next = rows, total, nextOf(len(rows), total, after)
 	default:
-		rows := pendingRows(f, after, limit)
-		page.Rows, page.Total = rows, len(f.view.Pending)
-		page.Next = nextOf(len(rows), page.Total, after)
+		rows, next := pendingRows(f, sequence, limit)
+		page.Rows, page.Total, page.Next, page.Order = rows, len(f.view.Pending), next, "sequence"
 	}
 	writeJSON(w, http.StatusOK, request, page)
 }

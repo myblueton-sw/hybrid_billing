@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"reflect"
+	"sort"
 	"testing"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/recovery"
@@ -25,7 +26,7 @@ func TestRecoveryMemberRowsAreWindowed(t *testing.T) {
 	facts := recoveryFacts{install: f.s.rec.install(recoveryPrimary), state: recovery.StateRecovering, view: &v, history: history}
 	set, iso, resume := setRow(facts), f.s.isolationRow(facts, SampleWorkspace), f.s.resumeRow(facts)
 	rec, err := f.s.reconcileRow(facts, SampleWorkspace)
-	if err != nil || set.HistoryNext != "71" || iso.OpenNext != "50" || iso.OpenTotal != 108 || rec.UnknownNext != "50" || rec.UnknownTotal != 108 || resume.PendingNext != "50" || !iso.OtherScope || !rec.OtherScope {
+	if err != nil || set.HistoryNext != "71" || len(iso.OpenCalls) != recoveryShown || iso.OpenNext != iso.OpenCalls[recoveryShown-1].ID || iso.OpenTotal != 108 || rec.UnknownNext != "50" || rec.UnknownTotal != 108 || resume.PendingNext != "50" || !iso.OtherScope || !rec.OtherScope {
 		t.Fatalf("the main rows say where they stopped: history %q open %q of %d unknown %q of %d pending %q %v", set.HistoryNext, iso.OpenNext, iso.OpenTotal, rec.UnknownNext, rec.UnknownTotal, resume.PendingNext, err)
 	}
 	seen, before := []string{}, 0
@@ -51,20 +52,29 @@ func TestRecoveryMemberRowsAreWindowed(t *testing.T) {
 	if rows, _ := historyRows(facts, 71, 2); len(rows) != 2 || rows[0].Recovery != "recovery-70" || rows[1].Recovery != "recovery-69" {
 		t.Errorf("when the oldest entry is dropped a row is repeated, none is skipped: %v", rows)
 	}
-	calls, passed := []string{}, 0
+	calls, passed := []string{}, ""
 	for {
-		rows, total := openCallRows(facts, SampleWorkspace, passed, 40)
+		rows, total, next := openCallRows(facts, SampleWorkspace, passed, 40)
+		if total != 108 {
+			t.Fatalf("the workspace's open calls: %d", total)
+		}
 		for _, c := range rows {
 			calls = append(calls, c.ID)
 		}
-		next := nextOf(len(rows), total, passed)
 		if next == "" {
 			break
 		}
-		fmt.Sscan(next, &passed)
+		passed = next
 	}
-	if len(calls) != 108 || calls[0] != "call-0" || calls[9] != "call-10" || calls[107] != "call-118" {
-		t.Fatalf("the open calls of the workspace in the module's order: %d, %s %s %s", len(calls), calls[0], calls[9], calls[len(calls)-1])
+	want := []string{}
+	for _, c := range v.OpenCalls {
+		if c.Target.Workspace == SampleWorkspace {
+			want = append(want, c.ID)
+		}
+	}
+	sort.Strings(want)
+	if !reflect.DeepEqual(calls, want) {
+		t.Fatalf("the open calls of the workspace by ID without gaps or repeats: %d of %d, %v", len(calls), len(want), calls[:min(len(calls), 5)])
 	}
 	unknown, total, err := f.s.unknownRows(facts, SampleWorkspace, 100, 50)
 	if err != nil || total != 108 || len(unknown) != 8 || unknown[0].Key != "k-111" || nextOf(len(unknown), total, 100) != "" {
@@ -73,9 +83,19 @@ func TestRecoveryMemberRowsAreWindowed(t *testing.T) {
 	if past, total, _ := f.s.unknownRows(facts, SampleWorkspace, 500, 50); len(past) != 0 || total != 108 {
 		t.Errorf("past the end: %d of %d", len(past), total)
 	}
-	pending := pendingRows(facts, 100, 50)
-	if len(pending) != 20 || pending[0].Sequence != 101 || nextOf(len(pending), 120, 100) != "" || nextOf(50, 120, 50) != "100" {
-		t.Errorf("the last pending events: %d first %v", len(pending), pending)
+	pending, last := pendingRows(facts, 100, 50)
+	if len(pending) != 20 || pending[0].Sequence != 101 || last != "" {
+		t.Errorf("the last pending events: %d first %v next %q", len(pending), pending, last)
+	}
+	if page, next := pendingRows(facts, 0, 50); len(page) != 50 || next != "50" {
+		t.Errorf("the first pending page ends at the last listed sequence: %d next %q", len(page), next)
+	}
+	facts.view.Pending = facts.view.Pending[10:]
+	if page, _ := pendingRows(facts, 50, 1); len(page) != 1 || page[0].Sequence != 51 {
+		t.Errorf("applied events before the cursor shift nothing after it: %v", page)
+	}
+	if page, _, _ := openCallRows(facts, SampleWorkspace, calls[39], 1); len(page) != 1 || page[0].ID != calls[40] {
+		t.Errorf("the open call after the cursor is the next one by ID: %v", page)
 	}
 }
 
@@ -91,16 +111,13 @@ func TestRecoveryRowsRead(t *testing.T) {
 	path := "/api/v1/recovery/rows?installation=" + recoveryPrimary
 	for list, want := range map[string]any{"open_calls": iso["open_calls"], "unknown": rec["unknown_targets"], "pending": resume["pending_events"], "history": set["history"]} {
 		page := f.readAs(root, path+"&list="+list)
-		order, moves := "recorded", true
-		if list == "history" {
-			order, moves = "newest_first", false
-		}
+		order, moves := map[string]string{"open_calls": "id", "pending": "sequence", "unknown": "recorded", "history": "newest_first"}[list], list != "history"
 		if page.status != 200 || !reflect.DeepEqual(page.body["rows"], want) || page.body["next"] != "" || whole(page.body["total"]) != len(want.([]any)) || page.body["list"] != list ||
 			page.body["installation"] != recoveryPrimary || page.body["order"] != order || page.body["rows_can_move"] != moves {
 			t.Errorf("%s: %s", list, page.raw[:min(len(page.raw), 300)])
 		}
 	}
-	if past := f.readAs(root, path+"&list=open_calls&after=5"); past.status != 200 || len(past.body["rows"].([]any)) != 0 || past.body["next"] != "" || whole(past.body["total"]) != 1 {
+	if past := f.readAs(root, path+"&list=open_calls&after=zzzz"); past.status != 200 || len(past.body["rows"].([]any)) != 0 || past.body["next"] != "" || whole(past.body["total"]) != 1 {
 		t.Errorf("past the end: %s", past.raw[:min(len(past.raw), 200)])
 	}
 	if idle := f.readAs(root, "/api/v1/recovery/rows?installation="+recoveryStandby+"&list=pending"); idle.status != 200 || len(idle.body["rows"].([]any)) != 0 || whole(idle.body["total"]) != 0 {
@@ -108,7 +125,7 @@ func TestRecoveryRowsRead(t *testing.T) {
 	}
 	base := "/api/v1/recovery/rows"
 	for _, query := range []string{"", "?installation=" + recoveryPrimary, "?list=history", "?installation=never&list=history", "?installation=" + recoveryPrimary + "&list=locks",
-		"?installation=" + recoveryPrimary + "&list=history&after=0", "?installation=" + recoveryPrimary + "&list=history&after=x", "?installation=" + recoveryPrimary + "&list=history&limit=0",
+		"?installation=" + recoveryPrimary + "&list=history&after=0", "?installation=" + recoveryPrimary + "&list=history&after=x", "?installation=" + recoveryPrimary + "&list=pending&after=0", "?installation=" + recoveryPrimary + "&list=pending&after=07", "?installation=" + recoveryPrimary + "&list=open_calls&after=a%20b", "?installation=" + recoveryPrimary + "&list=history&limit=0",
 		"?installation=" + recoveryPrimary + "&list=history&limit=51", "?installation=" + recoveryPrimary + "&list=history&q=a", "?installation=" + recoveryPrimary + "&list=history&list=pending",
 		"?installation=" + recoveryPrimary + "&installation=" + recoveryPrimary + "&list=history", "?installation=&list=history"} {
 		if refused := f.readAs(root, base+query); refused.status != 422 {

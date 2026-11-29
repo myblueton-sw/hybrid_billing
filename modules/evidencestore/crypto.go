@@ -54,13 +54,17 @@ func newKeyring(random io.Reader) (*keyring, error) {
 	return &keyring{current: id, keys: map[string]cipher.AEAD{id: aead}, limit: MaxSealsPerKey}, nil
 }
 
-func aad(workspaceID, artifactID, digest, location, keyID string) []byte {
+func bind(fields ...string) []byte {
 	var out []byte
-	for _, field := range []string{aadDomain, workspaceID, artifactID, digest, location, keyID} {
+	for _, field := range fields {
 		out = binary.BigEndian.AppendUint64(out, uint64(len(field)))
 		out = append(out, field...)
 	}
 	return out
+}
+
+func aad(workspaceID, artifactID, digest, location, keyID string) []byte {
+	return bind(aadDomain, workspaceID, artifactID, digest, location, keyID)
 }
 
 func digestOf(plain []byte) string {
@@ -77,18 +81,22 @@ func (o *object) seal(aead cipher.AEAD, plain []byte) {
 }
 
 func (o *object) open(ring *keyring) ([]byte, error) {
-	aead := ring.keys[o.keyID]
+	return ring.open(o.keyID, o.nonce, o.sealed, o.size, o.digest, aad(o.workspace, o.artifact, o.digest, o.location, o.keyID))
+}
+
+func (k *keyring) open(keyID string, iv, sealed []byte, size int64, digest string, data []byte) ([]byte, error) {
+	aead := k.keys[keyID]
 	if aead == nil {
 		return nil, ErrKeyUnavailable
 	}
-	if len(o.nonce) != aead.NonceSize() || int64(len(o.sealed)) != o.size+int64(aead.Overhead()) {
+	if len(iv) != aead.NonceSize() || int64(len(sealed)) != size+int64(aead.Overhead()) {
 		return nil, ErrCorrupted
 	}
-	plain, err := aead.Open(nil, o.nonce, o.sealed, aad(o.workspace, o.artifact, o.digest, o.location, o.keyID))
+	plain, err := aead.Open(nil, iv, sealed, data)
 	if err != nil {
 		return nil, ErrCorrupted
 	}
-	if int64(len(plain)) != o.size || !sameDigest(digestOf(plain), o.digest) {
+	if int64(len(plain)) != size || !sameDigest(digestOf(plain), digest) {
 		clear(plain)
 		return nil, ErrCorrupted
 	}

@@ -14,6 +14,7 @@ var (
 	ErrLimit          = errors.New("a configured limit is exceeded")
 	ErrCorrupted      = errors.New("object failed its integrity check")
 	ErrKeyUnavailable = errors.New("the key that sealed this object is unavailable")
+	ErrUnsafe         = errors.New("remote store path, type, owner or mode is unsafe")
 )
 
 const (

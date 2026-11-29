@@ -244,7 +244,7 @@ function Rows({ l, rows, self, selected, onRevokeGrant, onRevokeDelegation }: {
                 <td role="cell" className="acc-parent" data-label={p.colParent(l)}>{row.parent ? <bdi dir="ltr" className="live-mono">{row.parent}</bdi> : <span className="live-quiet">{p.none(l)}</span>}</td>
                 <td role="cell" className="acc-validity" data-label={p.colValidity(l)}><span>{from}</span><span className="live-sub">{a.until(l, when(l, row.not_after))}</span></td>
                 <td role="cell" data-label={p.colEffective(l)} data-state={row.state} className={row.state !== "active" || !row.effective ? "live-strong" : ""}>
-                  <span className="acc-state">{state}</span><span className="live-sub">{why}</span>
+                  <span className="acc-state">{state}</span><span className={row.state === "active" && row.effective !== false ? "live-sub acc-folded acc-same-until" : "live-sub"}>{why}</span>
                   {row.revocation_requested && <span className="live-sub" data-requested={row.id}>{q.revocationRequested(l)}</span>}
                   <span className="live-sub acc-folded acc-folded-validity">{from}</span>
                 </td>

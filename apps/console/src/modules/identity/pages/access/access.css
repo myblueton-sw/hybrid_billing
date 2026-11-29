@@ -155,13 +155,13 @@
   font-weight: 600;
 }
 .acc-col-holder { inline-size: 13%; }
-.acc-col-access { inline-size: 16%; }
-.acc-col-scope { inline-size: 13%; }
-.acc-col-source { inline-size: 8%; }
-.acc-col-parent { inline-size: 11%; }
-.acc-col-validity { inline-size: 13%; }
-.acc-col-effective { inline-size: 13%; }
-.acc-col-action { inline-size: 13%; }
+.acc-col-access { inline-size: 14%; }
+.acc-col-scope { inline-size: 11%; }
+.acc-col-source { inline-size: 9%; }
+.acc-col-parent { inline-size: 10%; }
+.acc-col-validity { inline-size: 16%; }
+.acc-col-effective { inline-size: 12%; }
+.acc-col-action { inline-size: 15%; }
 .remaining-security .access-permissions td > .acc-folded {
   display: none;
 }

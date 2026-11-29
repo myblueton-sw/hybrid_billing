@@ -77,6 +77,7 @@ type typeRecord struct {
 	fields   []string
 	proposer string
 	approver string
+	revoker  string
 }
 
 type integrationStore struct {
@@ -164,7 +165,7 @@ func (c *integrationStore) dropLetter(e *subscriptionEntry, id string) {
 
 func (c *integrationStore) approvedType(name string) bool {
 	for _, t := range c.types {
-		if t.name == name {
+		if t.name == name && t.revoker == "" {
 			return true
 		}
 	}

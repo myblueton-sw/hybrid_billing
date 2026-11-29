@@ -55,6 +55,7 @@ func (s *Server) Document() ([]byte, error) {
 		reads[path] = entry
 	}
 	reads["/contracts"] = contractsReadPath()
+	reads["/jobs/{id}"] = s.jobReadPath()
 	reads["/licenses"] = licensesReadPath()
 	reads["/licenses/keys/{key}"] = licenseTrustReadPath("key")
 	reads["/licenses/key-changes/{number}"] = licenseTrustReadPath("number")

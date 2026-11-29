@@ -259,7 +259,8 @@ func (s *Server) grantTrust(user string, now time.Time) error {
 }
 
 func (s *Server) seedBulkGrants(now time.Time) error {
-	return run(func() error { return s.grantBulk(SampleAdmin, now) }, func() error { return s.grantBulk(SampleAdmin2, now) })
+	return run(func() error { return s.grantBulk(SampleAdmin, now) }, func() error { return s.grantBulk(SampleAdmin2, now) },
+		func() error { return s.grantJobs(SampleAdmin, now) }, func() error { return s.grantJobs(SampleAdmin2, now) })
 }
 
 func (s *Server) grantBulk(user string, now time.Time) error {

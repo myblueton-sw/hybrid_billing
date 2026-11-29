@@ -204,6 +204,9 @@ func TestJobLaneSkipsAnInactiveWorkspace(t *testing.T) {
 	if lane.Cursor != 4 || lane.Skipped != 2 || lane.Attention || f.s.outbox.spaces["wa"] != nil {
 		t.Errorf("lane %+v", lane)
 	}
+	if a, b := f.s.outboxStatus("wa"), f.s.outboxStatus("wb"); a.Skipped != 2 || b.Skipped != 0 {
+		t.Errorf("skipped per workspace %+v %+v", a, b)
+	}
 	page, _ := f.s.events.Read("wb", 0, 10, outboxReaderActor)
 	if e := page.Events[0].Event; e.Source != jobEventSource || e.Subject != "jb1" || e.ObjectRevision != "1" || e.Data["job_id"] != "jb1" || e.Data["state"] != string(jobs.Queued) {
 		t.Errorf("the job event %+v", e)
@@ -325,7 +328,7 @@ func subjectEvent(id, subject, revision string) events.Event {
 		Data: map[string]string{"invoice_id": id}}
 }
 
-func TestOutboxRefusedEntryDoesNotBlockOtherSubjects(t *testing.T) {
+func TestOutboxRefusedEntryIsDroppedAndFreesItsSubject(t *testing.T) {
 	f := newLaneWorld(t, 100, 1000)
 	f.activate("wa", typeInvoice, "invoice_id")
 	clash := subjectEvent("a1", "inv-a", "1")
@@ -348,29 +351,55 @@ func TestOutboxRefusedEntryDoesNotBlockOtherSubjects(t *testing.T) {
 	}
 	f.s.relayRound()
 	st := f.s.outboxStatus("wa")
-	if st.Held != 1 || st.Staged != 1 || st.Retrying != 1 || st.Published != 1 || !st.Attention {
+	if st.Dropped != 1 || st.Staged != 0 || st.Retrying != 1 || st.Published != 2 || !st.Attention {
 		t.Fatalf("after one round %+v", st)
 	}
-	if got := f.ids("wa", ""); !same(got, []string{"a1", "c1"}) {
+	if got := f.ids("wa", ""); !same(got, []string{"a1", "b1", "c1"}) {
 		t.Errorf("published %v", got)
-	}
-	f.s.relayRound()
-	if got := f.ids("wa", ""); !same(got, []string{"a1", "c1"}) {
-		t.Errorf("a retry before its backoff %v", got)
 	}
 	f.advance(time.Second)
 	f.s.relayRound()
-	if got := f.ids("wa", ""); !same(got, []string{"a1", "c1", "b1"}) {
-		t.Errorf("after the backoff %v", got)
-	}
-	if st := f.s.outboxStatus("wa"); st.Held != 1 || st.Staged != 1 || st.Retrying != 0 {
-		t.Errorf("the conflicting entry is held and its subject waits %+v", st)
+	if got := f.ids("wa", ""); !same(got, []string{"a1", "b1", "c1", "a2"}) {
+		t.Errorf("the subject after the dropped entry %v", got)
 	}
 	f.s.domain.Lock()
-	head := f.s.outbox.spaces["wa"].entries[0]
+	sp := f.s.outbox.spaces["wa"]
+	dropped, left := sp.dropped, len(sp.entries)
 	f.s.domain.Unlock()
-	if head.reason != reasonConflict || head.event.ID != "a1" {
-		t.Errorf("the held entry %+v", head)
+	if left != 0 || len(dropped) != 1 || dropped[0].reason != reasonConflict || dropped[0].event.ID != "a1" || dropped[0].state != entryDropped {
+		t.Errorf("the dropped entry %+v, %d left", dropped, left)
+	}
+}
+
+func TestOutboxHeldEntriesDoNotExhaustTheStage(t *testing.T) {
+	f := newLaneWorld(t, 100, 1000)
+	f.s.cfg.Access.OutboxStagedMax = 3
+	f.activate("wa", typeInvoice, "invoice_id")
+	for _, id := range []string{"a1", "a2"} {
+		clash := subjectEvent(id, "inv-a", "1")
+		clash.Data["invoice_id"] = "other"
+		if _, err := f.s.events.Publish("wa", clash, outboxReaderActor); err != nil {
+			t.Fatal(err)
+		}
+	}
+	refused := subjectEvent("a3", "inv-a", "3")
+	refused.Data["undeclared"] = "x"
+	for round := 0; round < 4; round++ {
+		staged := []events.Event{subjectEvent("a1", "inv-a", "1"), subjectEvent("a2", "inv-a", "2"), refused}
+		if round > 0 {
+			n := strconv.Itoa(round)
+			staged = []events.Event{subjectEvent("n"+n+"a", "inv-a", n+"0"), subjectEvent("n"+n+"b", "inv-a", n+"1"), subjectEvent("n"+n+"c", "inv-a", n+"2")}
+		}
+		for _, e := range staged {
+			if err := stageOne(f.s, "wa", e); err != nil {
+				t.Fatalf("round %d %s: %v", round, e.ID, err)
+			}
+		}
+		f.s.relayRound()
+	}
+	st := f.s.outboxStatus("wa")
+	if st.Dropped != 3 || st.Staged != 0 || st.Retrying != 0 || st.Published != 9 || !st.Attention {
+		t.Errorf("status %+v", st)
 	}
 }
 

@@ -101,6 +101,12 @@ var proposalStores = []proposalStore{
 				visit(e.proposer)
 			}
 		}
+	}}, {"job_resolutions", "jobs", true, func(s *Server, visit func(string)) {
+		for _, r := range s.resolutions.records {
+			if r.state == resolutionPending {
+				visit(r.proposer)
+			}
+		}
 	}},
 }
 

@@ -81,6 +81,8 @@ const (
 	ApproveChannels        = auth.ApproveChannels
 	StopChannels           = auth.StopChannels
 	ReprocessEvents        = auth.ReprocessEvents
+	CancelJob              = auth.CancelJob
+	ResolveJobOutcome      = auth.ResolveJobOutcome
 	InstallationKind       = auth.InstallationKind
 
 	Active    = auth.Active
@@ -156,3 +158,5 @@ type Decision struct {
 func InstallationAction(action Action) bool { return auth.InstallationAction(action) }
 
 func IntegrationRights() []Action { return auth.IntegrationRights() }
+
+func JobRights() []Action { return auth.JobRights() }

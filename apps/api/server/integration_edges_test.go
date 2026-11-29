@@ -388,7 +388,7 @@ func TestIntegrationCommandSet(t *testing.T) {
 	}
 	sort.Strings(ids)
 	if strings.Join(ids, " ") != "integrations.destination_approve integrations.destination_propose integrations.destination_revoke integrations.destination_stop "+
-		"integrations.letter_approve_dismiss integrations.letter_approve_redeliver integrations.letter_request_dismiss integrations.letter_request_redeliver "+
+		"integrations.event_type_revoke integrations.letter_approve_dismiss integrations.letter_approve_redeliver integrations.letter_request_dismiss integrations.letter_request_redeliver "+
 		"integrations.letter_withdraw_dismiss integrations.letter_withdraw_redeliver integrations.plugin_approve integrations.plugin_disable integrations.plugin_propose "+
 		"integrations.plugin_stop integrations.plugin_withdraw integrations.redelivery_reapprove integrations.subscription_approve integrations.subscription_approve_resume "+
 		"integrations.subscription_pause integrations.subscription_propose integrations.subscription_request_resume integrations.subscription_revoke "+

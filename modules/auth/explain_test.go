@@ -17,10 +17,10 @@ func requestFor(action Action, workspace string) Request {
 	return Request{Action: action, Kind: InstallationKind, Resource: Resource{WorkspaceID: workspace}}
 }
 
-func TestInstallationActionsAreExactlyTheFourteen(t *testing.T) {
+func TestInstallationActionsAreExactlyTheSixteen(t *testing.T) {
 	named := map[Action]bool{"administer_installation": true, "trust_propose": true, "trust_validate": true, "trust_approve": true, "trust_activate": true,
 		"revoke_access_in_bulk": true, "administer_api_clients": true, "administer_modules": true, "approve_modules": true, "stop_modules": true,
-		"administer_channels": true, "approve_channels": true, "stop_channels": true, "reprocess_events": true}
+		"administer_channels": true, "approve_channels": true, "stop_channels": true, "reprocess_events": true, "cancel_job": true, "resolve_job_outcome": true}
 	for action := range actions {
 		if InstallationAction(action) != named[action] {
 			t.Errorf("%s: %v", action, InstallationAction(action))
@@ -31,12 +31,15 @@ func TestInstallationActionsAreExactlyTheFourteen(t *testing.T) {
 			t.Errorf("%s is not in the catalogue", action)
 		}
 	}
-	if InstallationAction("trust_unknown") || InstallationAction("administer_integrations") || len(named) != 14 {
+	if InstallationAction("trust_unknown") || InstallationAction("administer_integrations") || len(named) != 16 {
 		t.Error("an unknown action is an installation action")
 	}
 	rights := IntegrationRights()
 	if len(rights) != 8 || rights[0] != AdministerAPIClients || rights[7] != ReprocessEvents {
 		t.Errorf("integration rights %v", rights)
+	}
+	if jobs := JobRights(); len(jobs) != 2 || jobs[0] != CancelJob || jobs[1] != ResolveJobOutcome {
+		t.Errorf("job rights %v", jobs)
 	}
 	rights[0] = View
 	if IntegrationRights()[0] != AdministerAPIClients {

@@ -816,7 +816,11 @@ func (s *Server) channelsAndEvents(reader *viewer) (channelsSection, eventsSecti
 		channels.Destinations = append(channels.Destinations, destinationRow{ID: d.Destination.ID, State: hookState(d.State), Source: allowlistSource})
 	}
 	for _, t := range c.types {
-		feed.Types = append(feed.Types, typeRow{Name: t.name, SchemaVersion: t.version, Fields: append([]string{}, t.fields...), State: "active", Proposer: t.proposer,
+		state := "active"
+		if t.revoker != "" {
+			state = eventTypeRevoked
+		}
+		feed.Types = append(feed.Types, typeRow{Name: t.name, SchemaVersion: t.version, Fields: append([]string{}, t.fields...), State: state, Proposer: t.proposer,
 			ProposerLogin: s.loginOf(t.proposer), Approver: t.approver, ApproverLogin: s.loginOf(t.approver)})
 	}
 	floor, head, berr := newOutboxReader(s).Bounds(s.bootWorkspace)

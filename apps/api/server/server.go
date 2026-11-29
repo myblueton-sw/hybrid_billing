@@ -216,6 +216,8 @@ type Server struct {
 	serviceDeclarations map[serviceDeclarationKey][]serviceDeclaration
 	serviceQueryKey     []byte
 	outbox              *outbox
+	jobKindTable        map[string]jobKind
+	resolutions         *resolutionBook
 }
 
 func IdentityLimits() identity.Limits {
@@ -292,6 +294,7 @@ func New(cfg Config) (*Server, error) {
 	s.serviceDeclarations = map[serviceDeclarationKey][]serviceDeclaration{}
 	s.serviceQueryKey = random(32)
 	s.outbox = newOutbox()
+	s.jobKindTable, s.resolutions = jobKindTable(), newResolutionBook()
 	s.time = newServerClock(cfg.Clock, cfg.Elapsed, cfg.Log)
 	s.clock = s.time.now
 	for _, origin := range cfg.Origins {

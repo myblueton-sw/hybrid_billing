@@ -218,6 +218,7 @@ type Server struct {
 	outbox              *outbox
 	jobKindTable        map[string]jobKind
 	resolutions         *resolutionBook
+	inbound             SourceVerifier
 }
 
 func IdentityLimits() identity.Limits {
@@ -293,7 +294,7 @@ func New(cfg Config) (*Server, error) {
 		replayNotes: map[string]string{}, awaiting: map[string]awaitingReplay{}, stop: make(chan struct{}), wake: make(chan struct{}, 1)}
 	s.serviceDeclarations = map[serviceDeclarationKey][]serviceDeclaration{}
 	s.serviceQueryKey = random(32)
-	s.outbox = newOutbox()
+	s.outbox, s.inbound = newOutbox(), standInVerifier{}
 	s.jobKindTable, s.resolutions = jobKindTable(), newResolutionBook()
 	s.time = newServerClock(cfg.Clock, cfg.Elapsed, cfg.Log)
 	s.clock = s.time.now

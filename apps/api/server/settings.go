@@ -84,6 +84,11 @@ type AccessSettings struct {
 	EventCapacity   int
 	OutboxStagedMax int
 	JobLaneRetryMax int
+
+	InboxRetentionHours int
+	InboxSources        int
+	InboxSeen           int
+	InboxRevisions      int
 }
 
 type AccessSetting struct {
@@ -155,6 +160,10 @@ var eventSettings = []AccessSetting{
 	{"event_capacity", "event-capacity", "events per workspace", 10000, 100, 1000000, func(s *AccessSettings) *int { return &s.EventCapacity }},
 	{"outbox_staged_max", "outbox-staged-max", "entries per workspace", 1000, 10, 100000, func(s *AccessSettings) *int { return &s.OutboxStagedMax }},
 	{"job_lane_retry_max", "job-lane-retry-max", "changes per workspace", 1000, 10, 100000, func(s *AccessSettings) *int { return &s.JobLaneRetryMax }},
+	{"event_inbox_retention_hours", "event-inbox-retention-hours", "hours", 72, 1, 720, func(s *AccessSettings) *int { return &s.InboxRetentionHours }},
+	{"event_inbox_sources", "event-inbox-sources", "sources per workspace", 16, 1, 10000, func(s *AccessSettings) *int { return &s.InboxSources }},
+	{"event_inbox_seen", "event-inbox-seen", "event ids per workspace", 100000, 100, 10000000, func(s *AccessSettings) *int { return &s.InboxSeen }},
+	{"event_inbox_revisions", "event-inbox-revisions", "subjects per workspace", 100000, 100, 10000000, func(s *AccessSettings) *int { return &s.InboxRevisions }},
 }
 
 const (

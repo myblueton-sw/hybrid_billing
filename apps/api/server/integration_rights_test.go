@@ -29,7 +29,7 @@ var wantRights = map[string]string{
 	"letter_approve_redeliver": "reprocess_events", "letter_request_dismiss": "reprocess_events", "letter_approve_dismiss": "reprocess_events",
 	"letter_withdraw_redeliver": "reprocess_events", "letter_withdraw_dismiss": "reprocess_events", "redelivery_reapprove": "reprocess_events",
 	"destination_propose": "administer_channels", "destination_approve": "approve_channels", "destination_stop": "stop_channels", "destination_revoke": "stop_channels",
-	"event_type_revoke": "stop_channels",
+	"event_type_revoke": "stop_channels", "event_source_bind": "administer_channels", "event_source_approve": "approve_channels", "event_source_unbind": "stop_channels",
 }
 
 var wantAuthor = map[string]bool{"plugin_withdraw": true, "subscription_withdraw": true, "subscription_withdraw_resume": true, "letter_withdraw_redeliver": true,
@@ -48,7 +48,7 @@ func TestIntegrationDefinitionsCarryTheirRights(t *testing.T) {
 			t.Errorf("%s still uses installation administration", d.ID)
 		}
 	}
-	if len(seen)+len(egressRight)+len(s.eventTypeDefinitions()) != len(wantRights) || len(seen) != 20 {
+	if len(seen)+len(egressRight)+len(s.eventTypeDefinitions())+len(s.sourceDefinitions()) != len(wantRights) || len(seen) != 20 {
 		t.Errorf("definitions %v", seen)
 	}
 	f := setup(t, SeedSample).ready()
@@ -117,6 +117,12 @@ func matrixTarget(kind string) string {
 		return destinationTarget + "sample-erp-webhook"
 	case kind == eventTypeRevokeKind:
 		return eventTypeTarget + typeJobState + ":" + schemaVersion
+	case kind == sourceBindKind:
+		return eventSourcesTarget
+	case kind == sourceApproveKind:
+		return eventSourceTarget + samplePending
+	case kind == sourceUnbindKind:
+		return eventSourceTarget + sampleERPSource
 	case kind == subApproveKind:
 		return subscriptionAt(samplePayments)
 	case strings.HasPrefix(kind, "subscription_"):
@@ -167,7 +173,7 @@ func TestEveryIntegrationCommandNeedsExactlyItsRight(t *testing.T) {
 			cases++
 		}
 	}
-	if cases != 19*12 {
+	if cases != 22*12 {
 		t.Errorf("%d cases", cases)
 	}
 }

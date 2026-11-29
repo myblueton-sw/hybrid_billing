@@ -80,6 +80,8 @@ func fieldsFor(kind string) map[string]string {
 		return map[string]string{"destination": "sample-erp-webhook", "types": typePayment}
 	case destProposeKind:
 		return map[string]string{"destination": "matrix-hook", "url": "https://matrix.example.com/in"}
+	case sourceBindKind:
+		return map[string]string{"source": "urn:matrix-erp", "connection": syntheticDocumentConnection}
 	}
 	return map[string]string{}
 }
@@ -186,7 +188,8 @@ func TestIntegrationsReadShape(t *testing.T) {
 	if s := fmt.Sprint(feed["state"], feed["outbox"], feed["dispatcher"], feed["types"]); s != "configuredmap[floor:0 head:3]not_connected[map[approver:sample-admin-2 approver_login:admin2@example.invalid "+
 		"fields:[invoice_id] name:invoice.issued proposer:sample-admin proposer_login:admin@example.invalid schema_version:1 state:active] map[approver:sample-admin-2 approver_login:admin2@example.invalid "+
 		"fields:[payment_id] name:payment.received proposer:sample-admin proposer_login:admin@example.invalid schema_version:1 state:active] map[approver:sample-admin-2 approver_login:admin2@example.invalid "+
-		"fields:[job_id state reason] name:job.state_changed proposer:sample-admin proposer_login:admin@example.invalid schema_version:1 state:active]]" {
+		"fields:[job_id state reason] name:job.state_changed proposer:sample-admin proposer_login:admin@example.invalid schema_version:1 state:active] map[approver:sample-admin-2 approver_login:admin2@example.invalid "+
+		"fields:[connection subject state outcome] name:erp.submission_observed proposer:sample-admin proposer_login:admin@example.invalid schema_version:1 state:active]]" {
 		t.Errorf("events %s", s)
 	}
 	if n := len(feed["deliveries"].([]any)); n != 2 {

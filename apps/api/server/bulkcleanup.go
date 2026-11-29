@@ -12,15 +12,34 @@ import (
 )
 
 const (
-	cleanupKind   = "bulk_revocation_cleanup"
-	cleanupWorker = "system:bulk-cleanup"
-	cleanupChunk  = 100
+	cleanupKind    = "bulk_revocation_cleanup"
+	cleanupWorker  = "system:bulk-cleanup"
+	cleanupChunk   = 100
+	jobsPerSpace   = 100000
+	jobAttemptsMax = 10
 )
 
-var cleanupPolicy = jobs.Policy{Lease: 30 * time.Second, Life: time.Hour, Attempts: 3, BackoffBase: time.Second, BackoffCap: 10 * time.Second}
+func jobKinds() map[string]jobs.KindLimits {
+	return map[string]jobs.KindLimits{
+		cleanupKind: {PerType: 1, PerWorkspace: 1, Batch: 1, Workers: []string{cleanupWorker}, Repeatable: true, Cancellable: false},
+	}
+}
 
-func cleanupLimits(maxMatching int) jobs.Limits {
-	return jobs.Limits{Jobs: 100000, Tasks: max(100, (maxMatching+cleanupChunk-1)/cleanupChunk), Attempts: 3, PerType: 1, PerWorkspace: 1, Batch: 1}
+func cleanupTasks(maxMatching int) int { return max(100, (maxMatching+cleanupChunk-1)/cleanupChunk) }
+
+func (s AccessSettings) jobLimits() jobs.Limits {
+	return jobs.Limits{Jobs: jobsPerSpace, Tasks: cleanupTasks(s.BulkMaxMatching), Attempts: jobAttemptsMax, Changes: s.JobChangeRing,
+		UnknownDisplay: jobs.UnknownDisplay(s.JobUnknownDisplay), Kinds: jobKinds()}
+}
+
+func (s AccessSettings) jobPolicy() jobs.Policy {
+	return jobs.Policy{Lease: time.Duration(s.JobLeaseSeconds) * time.Second, Life: time.Duration(s.JobLeaseLifeMinutes) * time.Minute, Attempts: s.JobRetryAttempts,
+		BackoffBase: time.Duration(s.JobBackoffBaseSeconds) * time.Second, BackoffCap: time.Duration(s.JobBackoffCapSeconds) * time.Second}
+}
+
+func (s *Server) sweepJobs() {
+	_ = s.jobs.Sweep()
+	_, _ = s.jobs.Evict(s.clock(), time.Duration(s.cfg.Access.JobRetentionDays)*24*time.Hour, s.cfg.Access.JobTerminalKept)
 }
 
 func bulkCleanupItems(restarted bool) []bulkrevoke.Cleanup {
@@ -69,7 +88,7 @@ func (s *Server) startCleanup(v bulkrevoke.View) {
 	if len(tasks) == 0 {
 		return
 	}
-	_, err := s.jobs.Create(v.Workspace, v.ID, cleanupKind, cleanupPolicy, tasks)
+	_, err := s.jobs.Create(v.Workspace, v.ID, cleanupKind, s.cfg.Access.jobPolicy(), tasks)
 	if s.faulty("cleanup-create") || err != nil {
 		s.log.Error("bulk_cleanup_not_started", "bulk", v.ID)
 		_ = s.bulk.Cleanup(v.Workspace, v.ID, false)
@@ -209,6 +228,7 @@ func (s *Server) runWorker() {
 		every(sweepEvery, s.stop, nil, func() {
 			s.domain.Lock()
 			s.sweepRoles()
+			s.sweepJobs()
 			s.domain.Unlock()
 		})
 	}()

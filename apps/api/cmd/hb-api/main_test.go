@@ -492,3 +492,39 @@ func TestLicenseInstallationFlagRejectsInvalidBinding(t *testing.T) {
 		t.Fatalf("invalid binding: %v", err)
 	}
 }
+
+func TestJobFlags(t *testing.T) {
+	fs := flag.NewFlagSet("t", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	access, given := accessFlags(fs)
+	given()
+	if access.JobUnknownDisplay != server.JobUnknownAlways || access.JobChangeRing != 100000 || access.Given["job_unknown_display"] {
+		t.Errorf("default %+v", access)
+	}
+	if err := fs.Parse([]string{"--job-unknown-display", "when_idle", "--job-change-ring", "5000", "--job-lease-seconds", "45"}); err != nil {
+		t.Fatal(err)
+	}
+	given()
+	if access.JobUnknownDisplay != server.JobUnknownWhenIdle || access.JobChangeRing != 5000 || access.JobLeaseSeconds != 45 ||
+		!access.Given["job_unknown_display"] || !access.Given["job_change_ring"] {
+		t.Errorf("flags %+v", access)
+	}
+	other := flag.NewFlagSet("t", flag.ContinueOnError)
+	other.SetOutput(io.Discard)
+	accessFlags(other)
+	if err := other.Parse([]string{"--job-unknown-display", "sometimes"}); err == nil {
+		t.Error("an unknown display accepted")
+	}
+	full := []string{"--listen", "127.0.0.1:0", "--data", t.TempDir() + "/d", "--bulk-revocation-jobs-kept", "200", "--job-terminal-kept", "100", "--bulk-revocation-retained-people-max", "3000000"}
+	if err := run(full, make(chan os.Signal)); err == nil || !strings.Contains(err.Error(), "job_terminal_kept") {
+		t.Errorf("bulk entries kept beyond the finished jobs kept: %v", err)
+	}
+	var usage strings.Builder
+	other.SetOutput(&usage)
+	other.PrintDefaults()
+	for _, want := range []string{"job_change_ring in changes, 1000 to 10000000 (default 100000)", "job_terminal_kept in jobs, 1 to 10000 (default 100)", "job_unknown_display: always or when_idle (default always)"} {
+		if !strings.Contains(usage.String(), want) {
+			t.Errorf("usage missing %s", want)
+		}
+	}
+}

@@ -53,6 +53,7 @@ type job struct {
 	attention int
 	cancel    CancelReason
 	granted   bool
+	ended     time.Time
 	log       []Transition
 }
 
@@ -69,13 +70,32 @@ type Registry struct {
 	order     []*job
 	perSpace  map[string]int
 	lastGrant map[pair]uint64
+	workers   map[string]map[string]bool
+	ring      []Change
+	changeSeq uint64
+	tombs     map[key]tombstone
+	tombCount map[string]int
+	full      map[string]bool
 }
 
 func NewRegistry(limits Limits, clock func() time.Time) (*Registry, error) {
 	if !limits.valid() || clock == nil {
 		return nil, ErrInvalid
 	}
-	return &Registry{built: true, limits: limits, clock: clock, jobs: map[key]*job{}, perSpace: map[string]int{}, lastGrant: map[pair]uint64{}}, nil
+	kinds, workers := map[string]KindLimits{}, map[string]map[string]bool{}
+	for kind, held := range limits.Kinds {
+		held.Workers = append([]string(nil), held.Workers...)
+		kinds[kind] = held
+		for _, worker := range held.Workers {
+			if workers[worker] == nil {
+				workers[worker] = map[string]bool{}
+			}
+			workers[worker][kind] = true
+		}
+	}
+	limits.Kinds = kinds
+	return &Registry{built: true, limits: limits, clock: clock, jobs: map[key]*job{}, perSpace: map[string]int{}, lastGrant: map[pair]uint64{},
+		workers: workers, ring: make([]Change, 0, min(limits.Changes, 1024)), tombs: map[key]tombstone{}, tombCount: map[string]int{}, full: map[string]bool{}}, nil
 }
 
 func (r *Registry) enter() bool {
@@ -103,9 +123,10 @@ func (j *job) counts() map[TaskState]int {
 	return counts
 }
 
-func (j *job) change(held *task, worker string, event Event, at time.Time) {
+func (r *Registry) change(j *job, held *task, worker string, event Event, at time.Time) {
 	counts := j.counts()
-	j.state, j.reason = derive(counts, j.cancel != "", j.granted)
+	state, reason := j.state, j.reason
+	j.state, j.reason = derive(counts, j.cancel != "", j.granted, r.limits.UnknownDisplay)
 	j.attention = counts[Unknown]
 	j.revision++
 	name := ""
@@ -113,9 +134,15 @@ func (j *job) change(held *task, worker string, event Event, at time.Time) {
 		name = held.spec.ID
 	}
 	j.log = append(j.log, Transition{Revision: j.revision, At: at, Task: name, Worker: worker, Event: event, State: j.state})
+	if j.state.Terminal() && j.ended.IsZero() {
+		j.ended = at
+	}
+	if j.state != state || j.reason != reason {
+		r.record(Change{Workspace: j.workspace, Job: j.id, State: j.state, Reason: j.reason, Revision: j.revision, At: at})
+	}
 }
 
-func (j *job) sweep(at time.Time) {
+func (r *Registry) sweep(j *job, at time.Time) {
 	for _, held := range j.tasks {
 		if held.state != Leased || at.Before(held.expiry) {
 			continue
@@ -125,7 +152,7 @@ func (j *job) sweep(at time.Time) {
 		} else {
 			held.state, held.code = Unknown, CodeLeaseExpired
 		}
-		j.change(held, held.worker, EventExpired, at)
+		r.change(j, held, held.worker, EventExpired, at)
 	}
 }
 
@@ -140,20 +167,26 @@ func (r *Registry) Create(workspace, id, kind string, policy Policy, tasks []Tas
 	if !validID(workspace) || !validID(id) || !validID(kind) || !policy.valid() || len(tasks) == 0 {
 		return false, ErrInvalid
 	}
+	limits, known := r.limits.Kinds[kind]
+	if !known {
+		return false, ErrInvalid
+	}
 	seen := map[string]bool{}
 	for _, spec := range tasks {
-		if !validID(spec.ID) || !validID(spec.Input) || seen[spec.ID] {
+		if !validID(spec.ID) || !validID(spec.Input) || seen[spec.ID] || (spec.Repeatable && !limits.Repeatable) {
 			return false, ErrInvalid
 		}
 		seen[spec.ID] = true
 	}
 	if stored := r.jobs[key{workspace, id}]; stored != nil {
-		specs := make([]TaskSpec, len(stored.tasks))
-		for index, held := range stored.tasks {
-			specs[index] = held.spec
-		}
-		if stored.kind == kind && stored.policy == policy && reflect.DeepEqual(specs, tasks) {
+		if stored.kind == kind && stored.policy == policy && reflect.DeepEqual(stored.specs(), tasks) {
 			return false, nil
+		}
+		return false, ErrConflict
+	}
+	if tomb, evicted := r.tombs[key{workspace, id}]; evicted {
+		if tomb.digest == digest(kind, policy, tasks) {
+			return false, ErrEvicted
 		}
 		return false, ErrConflict
 	}
@@ -168,14 +201,14 @@ func (r *Registry) Create(workspace, id, kind string, policy Policy, tasks []Tas
 		made.tasks = append(made.tasks, held)
 		made.index[spec.ID] = held
 	}
-	made.change(nil, "", EventCreated, at)
+	r.change(made, nil, "", EventCreated, at)
 	r.jobs[key{workspace, id}] = made
 	r.order = append(r.order, made)
 	r.perSpace[workspace]++
 	return true, nil
 }
 
-func (r *Registry) candidate(kinds map[string]bool, at time.Time) (*job, *task) {
+func (r *Registry) candidate(kinds map[string]bool, granted map[string]int, at time.Time) (*job, *task) {
 	leasedKind, leasedPair := map[string]int{}, map[pair]int{}
 	for _, stored := range r.order {
 		for _, held := range stored.tasks {
@@ -189,8 +222,9 @@ func (r *Registry) candidate(kinds map[string]bool, at time.Time) (*job, *task) 
 	var bestTask *task
 	for _, stored := range r.order {
 		slot := pair{stored.workspace, stored.kind}
+		limits := r.limits.Kinds[stored.kind]
 		if !kinds[stored.kind] || stored.state.Terminal() || stored.cancel != "" ||
-			leasedKind[stored.kind] >= r.limits.PerType || leasedPair[slot] >= r.limits.PerWorkspace {
+			leasedKind[stored.kind] >= limits.PerType || leasedPair[slot] >= limits.PerWorkspace || granted[stored.kind] >= limits.Batch {
 			continue
 		}
 		var eligible *task
@@ -225,9 +259,6 @@ func (r *Registry) Lease(worker string, kinds []string, limit int) ([]Lease, err
 	if !validID(worker) || len(kinds) == 0 || limit < 1 {
 		return nil, ErrInvalid
 	}
-	if limit > r.limits.Batch {
-		return nil, ErrLimit
-	}
 	wanted := map[string]bool{}
 	for _, kind := range kinds {
 		if !validID(kind) || wanted[kind] {
@@ -235,16 +266,27 @@ func (r *Registry) Lease(worker string, kinds []string, limit int) ([]Lease, err
 		}
 		wanted[kind] = true
 	}
+	allowed, batch := r.workers[worker], 0
+	for kind := range wanted {
+		if !allowed[kind] {
+			return nil, ErrRejected
+		}
+		batch = max(batch, r.limits.Kinds[kind].Batch)
+	}
+	if limit > batch {
+		return nil, ErrLimit
+	}
 	at := r.now()
 	for _, stored := range r.order {
-		stored.sweep(at)
+		r.sweep(stored, at)
 	}
-	leases := []Lease{}
+	leases, granted := []Lease{}, map[string]int{}
 	for len(leases) < limit {
-		stored, held := r.candidate(wanted, at)
+		stored, held := r.candidate(wanted, granted, at)
 		if stored == nil {
 			break
 		}
+		granted[stored.kind]++
 		r.tokens++
 		r.grants++
 		r.lastGrant[pair{stored.workspace, stored.kind}] = r.grants
@@ -252,7 +294,7 @@ func (r *Registry) Lease(worker string, kinds []string, limit int) ([]Lease, err
 		held.attempts++
 		held.granted, held.expiry = at, at.Add(stored.policy.Lease)
 		stored.granted = true
-		stored.change(held, worker, EventGranted, at)
+		r.change(stored, held, worker, EventGranted, at)
 		leases = append(leases, Lease{WorkspaceID: stored.workspace, JobID: stored.id, TaskID: held.spec.ID, Input: held.spec.Input, Checkpoint: held.checkpoint,
 			Token: held.token, Attempt: held.attempts, Expiry: held.expiry})
 	}
@@ -269,7 +311,7 @@ func (r *Registry) Sweep() error {
 	defer r.mu.Unlock()
 	at := r.now()
 	for _, stored := range r.order {
-		stored.sweep(at)
+		r.sweep(stored, at)
 	}
 	return nil
 }
@@ -283,7 +325,7 @@ func (r *Registry) find(workspace, id, name string) (*job, *task, time.Time, err
 		return nil, nil, time.Time{}, ErrNotFound
 	}
 	at := r.now()
-	stored.sweep(at)
+	r.sweep(stored, at)
 	return stored, stored.index[name], at, nil
 }
 
@@ -365,7 +407,7 @@ func (r *Registry) Complete(ref Ref, checkpoint string) (Report, error) {
 	}
 	held.state, held.checkpoint, held.open = TaskSucceeded, checkpoint, false
 	held.closing = &closing{complete: true, checkpoint: checkpoint}
-	stored.change(held, held.worker, EventCompleted, at)
+	r.change(stored, held, held.worker, EventCompleted, at)
 	return Report{State: TaskSucceeded}, nil
 }
 
@@ -400,7 +442,7 @@ func (r *Registry) Fail(ref Ref, code string, permanent bool) (Report, error) {
 	}
 	held.code, held.open = code, false
 	held.closing = &closing{code: code, permanent: permanent}
-	stored.change(held, held.worker, EventFailed, at)
+	r.change(stored, held, held.worker, EventFailed, at)
 	return Report{State: held.state}, nil
 }
 
@@ -426,7 +468,7 @@ func (r *Registry) Unknown(ref Ref, code string) (Report, error) {
 		return Report{State: Unknown, Replay: true}, nil
 	}
 	held.state, held.code = Unknown, code
-	stored.change(held, held.worker, EventUnknown, at)
+	r.change(stored, held, held.worker, EventUnknown, at)
 	return Report{State: Unknown}, nil
 }
 
@@ -463,7 +505,7 @@ func (r *Registry) Resolve(workspace, id, name string, token uint64, resolution 
 		held.state, held.notBefore = Pending, at
 	}
 	held.open, held.closing, held.resolution = false, nil, resolution
-	stored.change(held, "", EventResolved, at)
+	r.change(stored, held, "", EventResolved, at)
 	return Report{State: held.state}, nil
 }
 
@@ -482,6 +524,9 @@ func (r *Registry) Cancel(workspace, id string, reason CancelReason) error {
 	if stored == nil {
 		return ErrNotFound
 	}
+	if !r.limits.Kinds[stored.kind].Cancellable {
+		return ErrRejected
+	}
 	if stored.cancel != "" {
 		if stored.cancel == reason {
 			return nil
@@ -492,7 +537,7 @@ func (r *Registry) Cancel(workspace, id string, reason CancelReason) error {
 		return ErrRejected
 	}
 	at := r.now()
-	stored.sweep(at)
+	r.sweep(stored, at)
 	stored.cancel = reason
 	for _, held := range stored.tasks {
 		switch {
@@ -502,7 +547,7 @@ func (r *Registry) Cancel(workspace, id string, reason CancelReason) error {
 			held.state = TaskCancelled
 		}
 	}
-	stored.change(nil, "", EventCancel, at)
+	r.change(stored, nil, "", EventCancel, at)
 	return nil
 }
 

@@ -221,7 +221,7 @@ func TestBulkCleanupNotStartedAndStaleLeases(t *testing.T) {
 	if items := g.items(groot, gid, ""); items[0]["state"] != bulkrevoke.Complete {
 		t.Errorf("after a fresh lease %+v", items)
 	}
-	_, err = g.s.jobs.Create(SampleWorkspace, "bulk-revocation-77", cleanupKind, cleanupPolicy, []jobs.TaskSpec{{ID: "chunk-1", Input: "0:0", Repeatable: true}})
+	_, err = g.s.jobs.Create(SampleWorkspace, "bulk-revocation-77", cleanupKind, g.s.cfg.Access.jobPolicy(), []jobs.TaskSpec{{ID: "chunk-1", Input: "0:0", Repeatable: true}})
 	if err != nil {
 		t.Fatal(err)
 	}

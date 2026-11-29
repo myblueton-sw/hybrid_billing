@@ -59,6 +59,8 @@ test("dates and failures", () => {
   assert.equal(when("en", ""), "");
   assert.equal(when("en", "nope"), "");
   assert.notEqual(when("ar", "2026-11-16T09:00:00Z"), "");
+  assert.ok(when("en", "2026-11-16T23:30:00Z").includes("11:30") && when("en", "2026-11-16T23:30:00Z").endsWith(" UTC"));
+  assert.ok(when("ko", "2026-11-16T23:30:00Z").includes("16") && when("ko", "2026-11-16T23:30:00Z").endsWith(" UTC"));
   const kinds = ["refused", "stage", "conflict", "busy", "denied", "unauthenticated", "limited", "partial", "unavailable"] as const;
   const bodies = kinds.map((k) => policyFailure("en", new AdminError(k, [], 2, "op-3")).body);
   assert.equal(new Set(bodies).size, kinds.length);

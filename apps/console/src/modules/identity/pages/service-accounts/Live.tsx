@@ -435,7 +435,7 @@ function AccountWorkspace({
         <h2 id="svc-list-title" tabIndex={-1}>
           {v.listTitle(l)}
         </h2>
-        <div className="live-buttons">
+        <div className="live-tools">
           <button
             className="live-primary"
             type="button"
@@ -662,9 +662,11 @@ function CredentialWorkspace({
         <h2 id="svc-cred-title" tabIndex={-1}>
           {v.credTitle(l)}
         </h2>
-        <button type="button" className="live-secondary" onClick={refresh}>
-          {w.reload(l)}
-        </button>
+        <div className="live-tools">
+          <button type="button" className="live-secondary" onClick={refresh}>
+            {w.reload(l)}
+          </button>
+        </div>
       </div>
       <p className="live-meta">{t(l, "noGrant")}</p>
       <div className="svc-list-stack">

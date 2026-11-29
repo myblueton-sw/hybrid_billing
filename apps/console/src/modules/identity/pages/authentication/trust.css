@@ -125,7 +125,12 @@ dialog.m02-confirm .m02-wide dd .live-mono {
   margin-block-end: 24px;
 }
 .remaining-security .m02-changes-head .m02-toolbar {
+  align-items: center;
   margin-block-end: 4px;
+}
+@media (min-width: 1024px) {
+  .remaining-security table.m02-methods th:nth-child(1) { inline-size: 24%; }
+  .remaining-security table.m02-methods th:nth-child(2) { inline-size: 26%; }
 }
 .remaining-security .m02-split {
   display: grid;

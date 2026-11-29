@@ -255,3 +255,38 @@ func TestTargetListNeedsTheInstallationRightAsWellAsTheBulkRight(t *testing.T) {
 		}
 	}
 }
+
+func TestOwnOpenTargetListsAreListedForTheOwnerOnly(t *testing.T) {
+	f, _, root := swept(filteredWorld(t))
+	first := field(f.fixList(root, "role=member", "b", "0"), "target_list")
+	second := field(f.fixList(root, "", "b", "0"), "target_list")
+	own := f.readAs(root, "/api/v1/target-lists?area="+areaUsers)
+	lists, _ := own.body["lists"].([]any)
+	if own.status != 200 || len(lists) != 2 || lists[0].(map[string]any)["target_list"] != first || lists[1].(map[string]any)["target_list"] != second {
+		t.Fatalf("the owner's open lists, oldest first: %s", own.raw)
+	}
+	if whole(lists[0].(map[string]any)["visible_now"]) == 0 {
+		t.Errorf("each list carries its current visible count: %v", lists[0])
+	}
+	f.must(f.s.grantBulk(SampleAdmin3, f.s.clock()))
+	other := f.readAs(f.as(Admin3Login), "/api/v1/target-lists?area="+areaUsers)
+	if other.status != 200 || len(other.body["lists"].([]any)) != 0 {
+		t.Errorf("another holder sees none of the owner's lists: %s", other.raw)
+	}
+	other3 := f.as(Admin3Login)
+	f.fixList(other3, "role=member", "b", "0")
+	f.withoutThirdAdmin()
+	if lost := f.readAs(other3, "/api/v1/target-lists?area="+areaUsers); lost.status != 403 {
+		t.Errorf("a holder who lost the installation right cannot list their lists: %s", lost.raw)
+	}
+	f.run(root, "target_list.discard", first, map[string]string{"area": areaUsers})
+	if got := f.readAs(root, "/api/v1/target-lists?area="+areaUsers); len(got.body["lists"].([]any)) != 1 {
+		t.Errorf("a discarded list is no longer listed: %s", got.raw)
+	}
+	for _, path := range []string{"/api/v1/target-lists", "/api/v1/target-lists?area=other", "/api/v1/target-lists?area=" + areaUsers + "&x=1",
+		"/api/v1/target-lists?area=" + areaUsers + "&area=" + areaUsers} {
+		if got := f.readAs(root, path); got.status != 422 && got.status != 400 {
+			t.Errorf("%s: %d %s", path, got.status, got.raw)
+		}
+	}
+}

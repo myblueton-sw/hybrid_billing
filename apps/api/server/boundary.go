@@ -29,6 +29,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/identity/bulk-revocations/{id}", s.readBulk)
 	mux.HandleFunc("GET /api/v1/identity/bulk-revocations/{id}/items", s.readBulkItems)
 	mux.HandleFunc("GET /api/v1/identity/bulk-revocations/{id}/targets", s.readBulkTargets)
+	mux.HandleFunc("GET /api/v1/target-lists", s.listOwnTargetLists)
 	mux.HandleFunc("GET /api/v1/target-lists/{id}", s.readTargetList)
 	mux.HandleFunc("GET /api/v1/target-lists/{id}/targets", s.readTargetListTargets)
 	mux.HandleFunc("GET /api/v1/identity/links/{ref}", s.collect)

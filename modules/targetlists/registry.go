@@ -221,6 +221,24 @@ func (r *Registry) Discard(area, workspace, owner, id string) (View, error) {
 	return r.close(area, workspace, owner, id, "", Discarded)
 }
 
+func (r *Registry) Open(area, workspace, owner string) []View {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.expire(r.now())
+	out := []View{}
+	for _, e := range r.entries {
+		if e.v.Area == area && e.v.Workspace == workspace && e.v.Owner == owner && e.v.State == Open {
+			out = append(out, copyView(e.v))
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, _ := numberOf(out[i].ID)
+		b, _ := numberOf(out[j].ID)
+		return out[i].FixedAt.Before(out[j].FixedAt) || out[i].FixedAt.Equal(out[j].FixedAt) && a < b
+	})
+	return out
+}
+
 func (r *Registry) Reserved() int {
 	r.mu.Lock()
 	defer r.mu.Unlock()

@@ -318,3 +318,47 @@ func TestConcurrentCallersKeepTheReservationExact(t *testing.T) {
 		t.Fatalf("twenty open lists of five hold 100 targets, reserved %d", got)
 	}
 }
+
+func TestOpenListsAreTheOwnersOwnInFixedOrder(t *testing.T) {
+	r, c := setup(t, Limits{MaxTargets: 100, MaxChange: 10, OpenPer: 3, Capacity: 1000, Lifetime: 30 * time.Minute})
+	a, _ := r.Fix(fixOf("o1", ids(2)))
+	c.at = c.at.Add(time.Minute)
+	b, _ := r.Fix(fixOf("o1", ids(3)))
+	other, _ := r.Fix(fixOf("o2", ids(2)))
+	got := r.Open("identity.users", "w1", "o1")
+	if len(got) != 2 || got[0].ID != a.ID || got[1].ID != b.ID {
+		t.Fatalf("the owner's open lists, oldest first: %+v", got)
+	}
+	if theirs := r.Open("identity.users", "w1", "o2"); len(theirs) != 1 || theirs[0].ID != other.ID {
+		t.Errorf("another owner sees only their own list: %+v", theirs)
+	}
+	for name, list := range map[string][]View{"owner with none": r.Open("identity.users", "w1", "o3"), "other workspace": r.Open("identity.users", "w2", "o1"),
+		"other area": r.Open("access.lists", "w1", "o1")} {
+		if len(list) != 0 {
+			t.Errorf("%s: %+v", name, list)
+		}
+	}
+	if _, err := r.Discard("identity.users", "w1", "o1", a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.Open("identity.users", "w1", "o1"); len(got) != 1 || got[0].ID != b.ID {
+		t.Errorf("a discarded list is no longer open: %+v", got)
+	}
+	c.at = c.at.Add(time.Hour)
+	if got := r.Open("identity.users", "w1", "o1"); len(got) != 0 {
+		t.Errorf("an expired list is no longer open: %+v", got)
+	}
+}
+
+func TestOpenListsFixedAtOnceAreOrderedByNumber(t *testing.T) {
+	r, _ := setup(t, Limits{MaxTargets: 10, MaxChange: 5, OpenPer: 20, Capacity: 1000, Lifetime: time.Hour})
+	for i := 0; i < 11; i++ {
+		if _, err := r.Fix(fixOf("o1", ids(1))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := r.Open("identity.users", "w1", "o1")
+	if got[8].ID != "tl-9" || got[9].ID != "tl-10" {
+		t.Errorf("tl-9 comes before tl-10: %s %s", got[8].ID, got[9].ID)
+	}
+}

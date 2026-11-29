@@ -60,3 +60,14 @@ test("a summary or page that breaks its shape is an invalid read", async () => {
   const bad = { read: async () => whole } as unknown as AdminClient;
   await assert.rejects(targetListClient(bad, "identity.users").summary("tl-4"), (e) => e instanceof AdminError && e.failure === "invalid");
 });
+
+test("the owner's open lists are read for the area", async () => {
+  const seen: string[] = [];
+  const list = { revision: "r", server_time: "T", target_list: "tl-4", area: "identity.users", filter: [], digest, basis: "b", current_basis: "b", basis_changed: false,
+    fixed_revision: "r", matched_at_fix: 2, visible_now: 2, excluded_visible: 0, state: "open", fixed_at: "T1", expires_at: "T2" };
+  const api = { read: async (path: string) => { seen.push(path); return { revision: "r", area: "identity.users", lists: [list] }; } } as unknown as AdminClient;
+  const got = await targetListClient(api, "identity.users").open();
+  assert.deepEqual([seen[0], got.length, got[0].target_list], ["/target-lists?area=identity.users", 1, "tl-4"]);
+  const broken = { read: async () => ({ lists: [{ target_list: 4 }] }) } as unknown as AdminClient;
+  await assert.rejects(targetListClient(broken, "identity.users").open(), (e) => e instanceof AdminError && e.failure === "invalid");
+});

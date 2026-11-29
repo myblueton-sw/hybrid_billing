@@ -10,6 +10,7 @@ export const v = {
   listTitle: (l: Locale) => t(l, "Service accounts", "서비스 계정", "حسابات الخدمة"),
   credTitle: (l: Locale) => t(l, "Credentials", "자격 증명", "بيانات الاعتماد"),
   noAccounts: (l: Locale) => t(l, "No service accounts are recorded yet.", "아직 기록된 서비스 계정이 없습니다.", "لا توجد حسابات خدمة مسجّلة بعد."),
+  noPending: (l: Locale) => t(l, "No credentials are awaiting collection.", "수령을 기다리는 자격 증명이 없습니다.", "لا توجد بيانات اعتماد بانتظار الاستلام."),
   noCredentials: (l: Locale) => t(l, "No credentials are recorded yet.", "아직 기록된 자격 증명이 없습니다.", "لا توجد بيانات اعتماد مسجّلة بعد."),
   count: (l: Locale, n: number, max: number) => t(l, `${n} of ${max} service accounts`, `서비스 계정 ${n}/${max}개`, `${n} من ${max} حساب خدمة`),
   colService: (l: Locale) => t(l, "Service account", "서비스 계정", "حساب الخدمة"),

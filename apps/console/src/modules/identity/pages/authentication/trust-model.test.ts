@@ -52,7 +52,7 @@ test("next steps and state sentences per state", () => {
   assert.match(stateSentence("en", changeFixture({ state: "independently_approved", validation: { result: "validated", evidence_current: false, items: [] } })), /recorded approval cannot be used to activate/);
   assert.deepEqual(whyNot("en", changeFixture({ state: "independently_approved", why_not: { approve: "not_validated", activate: "approver" }, validation: { result: "validated", evidence_current: true, items: [] } })), [ty.why.approver("en")]);
   assert.deepEqual(whyNot("en", changeFixture({ state: "validated", why_not: { approve: "evidence_stale", activate: "needs_approval" }, validation: { result: "validated", evidence_current: false, items: [] } })), []);
-  assert.match(stateSentence("en", changeFixture({ state: "superseded" })), /Another change was activated on the same epoch/);
+  assert.match(stateSentence("en", changeFixture({ state: "superseded" })), /Another change was activated on the same trust version/);
   assert.doesNotMatch(stateSentence("en", changeFixture({ state: "activation_unknown" })), /Activated/);
   for (const l of ["en", "ko", "ar"] as const) assert.doesNotMatch(ty.state(l, "activation_unknown"), new RegExp(ty.state(l, "activated")));
 });

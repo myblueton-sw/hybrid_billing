@@ -9,7 +9,7 @@ import { credentialOf, selfPageOf } from "./account-read";
 import { organizationsPageOf, organizationTreeOf } from "./organization-read";
 import { ReadParseError, boolean as readFlag, text as readText } from "./strict-read";
 import { accessHistoryOf, HistoryParseError, type AccessHistoryPage, type AccessHistoryQuery } from "./access-history";
-import { contractDetailOf, contractsPageOf, type ContractDetail, type ContractsPage } from "./contracts";
+import { contractDetailOf, contractsPageOf, contractsQueryString, type ContractDetail, type ContractsPage, type ContractsQuery } from "./contracts";
 import { installationOf, proposalOf as installProposalOf, type InstallationPage, type InstallProposal } from "./installation";
 import { keptFactsOf, keptPageOf, type KeptFacts, type KeptPage } from "./kept";
 import { deliveriesPageOf, type Delivery as IntegrationDelivery, historyPageOf, integrationsOf, pluginProposalOf, type HistoryEntry, type IntegrationsPage, type PluginProposal } from "./integrations";
@@ -1151,9 +1151,8 @@ export function adminClient(csrf: string, f: Fetch = fetch.bind(globalThis), ste
         throw e;
       }
     },
-    async contracts(on = ""): Promise<ContractsPage> {
-      const q = on ? "?" + new URLSearchParams({ on }).toString() : "";
-      return contractsPageOf(await send("/contracts" + q, { method: "GET" }, attempt().request));
+    async contracts(query: ContractsQuery = {}): Promise<ContractsPage> {
+      return contractsPageOf(await send("/contracts" + contractsQueryString(query), { method: "GET" }, attempt().request));
     },
     async contract(id: string, from = "", until = ""): Promise<ContractDetail | "missing"> {
       const q = new URLSearchParams();

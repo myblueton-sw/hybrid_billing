@@ -21,7 +21,12 @@ export type ContractRow = {
 
 export type ContractImpact = { money: string; proration: string; publication: string; erp: string; final_amount_decision: string };
 
-export type ContractsPage = { revision: string; on: string; today: string; impact: ContractImpact; contracts: ContractRow[] };
+export type ContractCount = { value: number; certainty: "exact" | "lower_bound" };
+export type ContractsPage = {
+  revision: string; on: string; today: string; impact: ContractImpact; contracts: ContractRow[]; next: string; count: ContractCount | null; buyers: string[] | null;
+  scan_stopped: boolean; scan_budget: number;
+};
+export type ContractsQuery = { on?: string; state?: string; settlement?: string; path?: string; buyer?: string; after?: string; limit?: number };
 
 export type ContractComponent = { id: string; kind: string; provider_payment_responsible: string; seller_billable: boolean | null };
 export type ContractTerms = { revision: number | null; customer: string; seller: string; path: string; components: ContractComponent[] };
@@ -133,8 +138,26 @@ export function contractRowOf(r: Raw): ContractRow {
   };
 }
 
+function countOf(v: unknown): ContractCount | null {
+  const c = obj(v);
+  const value = c.value;
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) return null;
+  return { value, certainty: c.certainty === "exact" ? "exact" : "lower_bound" };
+}
+
 export function contractsPageOf(body: Raw): ContractsPage {
-  return { revision: str(body.revision), on: str(body.on), today: str(body.today), impact: impactOf(body.impact), contracts: rows(body.contracts, contractRowOf) };
+  const buyers = Array.isArray(body.buyers) ? body.buyers.filter((b): b is string => typeof b === "string" && b !== "") : null;
+  const budget = typeof body.scan_budget === "number" && Number.isSafeInteger(body.scan_budget) && body.scan_budget > 0 ? body.scan_budget : 0;
+  return { revision: str(body.revision), on: str(body.on), today: str(body.today), impact: impactOf(body.impact), contracts: rows(body.contracts, contractRowOf),
+    next: str(body.next), count: countOf(body.count), buyers, scan_stopped: body.scan_stopped === true, scan_budget: budget };
+}
+
+export function contractsQueryString(q: ContractsQuery): string {
+  const p = new URLSearchParams();
+  for (const key of ["on", "state", "settlement", "path", "buyer", "after"] as const) if (q[key]) p.set(key, q[key] as string);
+  if (q.limit) p.set("limit", String(q.limit));
+  const s = p.toString();
+  return s ? "?" + s : "";
 }
 
 function actionOf(v: unknown): ContractAction {

@@ -8,7 +8,8 @@ import type { Session } from "../../../../service/api";
 import { c as sc, retryPhrase } from "../../../../service/copy";
 import { useWide } from "../../../identity/pages/users/Live";
 import { k } from "./live-copy";
-import { activeFilters, filtered, filtersOf, forget, legalEntities, paths, periodOf, setScope, settlements, states, validDay, type Filters } from "./live-model";
+import { activeFilters, countText, filtersOf, forget, legalEntities, merged, paths, periodOf, queryOf, setScope, settlements, states, validDay, type Filters } from "./live-model";
+import { ScanRange } from "../../../../shared/list/ListParts";
 import { Detail, Settlement } from "./LiveDetail";
 import { day, ltr, nameOf } from "./live-format";
 import { anchorOffset, armRestore, pageScroller, placeContext, savePlace, takePlace } from "../../../../shared/list-place";
@@ -50,6 +51,8 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
   const [signedOut, setSignedOut] = useState(false);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [paging, setPaging] = useState<"idle" | "more" | "failed">("idle");
+  const [loadedWith, setLoadedWith] = useState<Filters | null>(null);
   const seq = useRef(0);
   const detailSeq = useRef(0);
   const selectedId = params.get("contract") ?? "";
@@ -66,11 +69,14 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
   const load = useCallback(async () => {
     if (!onValid) return;
     const n = ++seq.current;
+    const asked = filters;
     setBusy(true);
+    setPaging("idle");
     try {
-      const got = await api.contracts(on);
+      const got = await api.contracts(queryOf(on, asked));
       if (n !== seq.current) return;
       setPage(got);
+      setLoadedWith(asked);
       setStatus("ready");
       setLoadError(null);
     } catch (e) {
@@ -81,7 +87,28 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
     } finally {
       if (n === seq.current) setBusy(false);
     }
-  }, [api, on, onValid]);
+  }, [api, on, onValid, filters.state, filters.settlement, filters.path, filters.buyer]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const loadMore = async () => {
+    if (!page?.next || !loadedWith || paging === "more" || busy) return;
+    const n = seq.current;
+    setPaging("more");
+    try {
+      const got = await api.contracts({ ...queryOf(page.on, loadedWith), after: page.next });
+      if (n !== seq.current) return;
+      setPage((prev) => (prev ? merged(prev, got) : got));
+      setPaging("idle");
+    } catch (e) {
+      if (n !== seq.current) return;
+      if (e instanceof AdminError && e.failure === "conflict") {
+        setNotice(k.listChanged(l));
+        void load();
+        return;
+      }
+      fail(e);
+      setPaging("failed");
+    }
+  };
 
   const shownId = useRef("");
   const loadDetail = useCallback(async () => {
@@ -164,7 +191,8 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
   }
 
   const rows = page?.contracts ?? [];
-  const shown = filtered(rows, filters);
+  const shown = rows;
+  const total = page ? countText(page) : null;
   const selected = rows.find((r) => r.id === selectedId);
   const split = wide && !!selectedId;
   const stepped = !wide && !!selectedId;
@@ -180,17 +208,26 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
 
   const list = (
     <div className="live-list o03-list" aria-busy={busy || undefined}>
-      <FilterPanel l={l} filters={filters} rows={rows} parties={parties} wide={wide} rail={split} onParams={onParams} />
-      {page && <p className="live-counter">{k.countOf(l, shown.length, rows.length)}</p>}
+      <FilterPanel l={l} filters={filters} rows={rows} buyers={page?.buyers ?? null} parties={parties} wide={wide} rail={split} onParams={onParams} />
+      {page && total && <p className="live-counter">{k.matching(l, total.n, total.exact)}{page.next ? " · " + k.shownOf(l, rows.length) : ""}</p>}
       {status === "loading" && !page && <p className="live-meta" role="status">{k.loading(l)}</p>}
-      {page && rows.length === 0 && <p className="live-empty">{k.emptyAll(l)}</p>}
-      {page && rows.length > 0 && shown.length === 0 && (
+      {page && rows.length === 0 && !page.next && activeFilters(filters) === 0 && <p className="live-empty">{k.emptyAll(l)}</p>}
+      {page && rows.length === 0 && !page.next && activeFilters(filters) > 0 && (
         <p className="live-empty">
           {k.emptyFiltered(l)}{" "}
           <button type="button" className="service-button-link" onClick={() => onParams({ state: null, settlement: null, path: null, buyer: null })}>{k.clearFilters(l)}</button>
         </p>
       )}
       {shown.length > 0 && (split ? <Rail l={l} rows={shown} parties={parties} selected={selectedId} onSelect={select} /> : <Table l={l} rows={shown} parties={parties} on={page?.on ?? ""} selected={selectedId} onSelect={select} />)}
+      {page?.next && (
+        <div className="o03-more">
+          {page.scan_stopped && <ScanRange l={l} checked={page.scan_budget} />}
+          {paging === "failed" && <p role="alert">{k.moreFailed(l)}</p>}
+          <button type="button" className="live-secondary o03-more-button" aria-disabled={paging === "more" || busy || undefined} onClick={() => void loadMore()}>
+            {paging === "more" ? k.loadingMore(l) : paging === "failed" ? k.tryAgain(l) : page.scan_stopped ? k.continueSearching(l) : k.showMore(l)}
+          </button>
+        </div>
+      )}
       {split && <button type="button" className="service-button-link o03-show-all" onClick={close}>{k.showAll(l)}</button>}
     </div>
   );
@@ -202,7 +239,7 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
         <dl className="o03-scope-facts">
           <div><dt>{k.today(l)}</dt><dd>{page ? day(l, page.today) : "—"}</dd></div>
           <div><dt>{k.revision(l)}</dt><dd>{page ? ltr(page.revision) : "—"}</dd></div>
-          <div><dt>{k.contractsCount(l)}</dt><dd>{page ? rows.length : "—"}</dd></div>
+          <div><dt>{k.contractsCount(l)}</dt><dd>{page && total ? (total.exact ? total.n : k.atLeast(l, total.n)) : "—"}</dd></div>
         </dl>
         <button type="button" className="live-secondary o03-reload" onClick={() => void reloadAll()}>{k.reload(l)}</button>
       </div>
@@ -272,11 +309,11 @@ function OnField({ l, value, valid, onChange }: { l: Locale; value: string; vali
   );
 }
 
-function FilterPanel({ l, filters, rows, parties, wide, rail, onParams }: {
-  l: Locale; filters: Filters; rows: ContractRow[]; parties: OrgParty[]; wide: boolean; rail: boolean; onParams: (extra: Record<string, string | null>) => void;
+function FilterPanel({ l, filters, rows, buyers: listed, parties, wide, rail, onParams }: {
+  l: Locale; filters: Filters; rows: ContractRow[]; buyers: string[] | null; parties: OrgParty[]; wide: boolean; rail: boolean; onParams: (extra: Record<string, string | null>) => void;
 }) {
   const n = activeFilters(filters);
-  const buyers = legalEntities(rows);
+  const buyers = legalEntities(rows, filters.buyer ? [...(listed ?? []), filters.buyer] : listed);
   const select = (id: string, label: string, value: string, options: [string, string][], key: string) => (
     <div className="service-field">
       <label htmlFor={id}>{label}</label>

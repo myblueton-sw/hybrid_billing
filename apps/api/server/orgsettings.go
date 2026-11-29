@@ -6,6 +6,7 @@ type OrgSettings struct {
 	DraftMembers  int
 	DraftsKept    int
 	ActivatedKept int
+	ContractScan  int
 	Given         map[string]bool
 }
 
@@ -29,6 +30,7 @@ var orgSettings = []OrgSetting{
 	{"view_group_draft_members", "view-group-draft-members", "members", 1000, 1, 10000, func(s *OrgSettings) *int { return &s.DraftMembers }},
 	{"view_group_drafts_kept", "view-group-drafts-kept", "drafts", 200, 50, 10000, func(s *OrgSettings) *int { return &s.DraftsKept }},
 	{"view_group_activated_kept", "view-group-activated-kept", "drafts", 1000, 100, 100000, func(s *OrgSettings) *int { return &s.ActivatedKept }},
+	{"contract_list_scan", "contract-list-scan", "contracts", 1000, 100, 10000, func(s *OrgSettings) *int { return &s.ContractScan }},
 }
 
 func OrgSettingList() []OrgSetting { return append([]OrgSetting(nil), orgSettings...) }

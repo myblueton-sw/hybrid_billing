@@ -20,11 +20,12 @@ test("contracts list parses rows and keeps missing numbers as null", async () =>
     impact: { money: "not_computed", proration: "" },
     contracts: [{ id: "c1", state: "active", lifecycle_revision: 2, sequence: 3, open_gaps: 0, start: "2026-01-01" }, null, { id: "c2", open_gaps: "1", lifecycle_revision: null }, [1]],
   });
-  const got = await adminClient("t", r.f).contracts("2026-11-16");
+  const got = await adminClient("t", r.f).contracts({ on: "2026-11-16" });
   assert.equal(r.calls[0], "/api/v1/contracts?on=2026-11-16");
   assert.equal(got.revision, "r9");
   assert.deepEqual(got.impact, { money: "not_computed", proration: "unknown", publication: "unknown", erp: "unknown", final_amount_decision: "unknown" });
   assert.equal(got.contracts.length, 2);
+  assert.deepEqual([got.next, got.count, got.buyers, got.scan_stopped, got.scan_budget], ["", null, null, false, 0], "missing paging fields read as no more and unknown");
   assert.deepEqual([got.contracts[0].lifecycle_revision, got.contracts[0].sequence, got.contracts[0].open_gaps], [2, 3, 0]);
   assert.deepEqual([got.contracts[1].open_gaps, got.contracts[1].lifecycle_revision, got.contracts[1].sequence, got.contracts[1].end], [null, null, null, ""]);
   const bare = await adminClient("t", fake(200, {}).f).contracts();
@@ -102,4 +103,11 @@ test("contract commands post the envelope and a resend reuses the attempt identi
   const ok = (async () => new Response(JSON.stringify({ business_state: "pending_final", fields: { write: "cw-1", sequence: 4 } }), { status: 200 })) as unknown as typeof fetch;
   const out = await adminClient("t", ok).command("contract.evidence", "c3", "r8", "why", { kind: "secured", reference: "x", covered_until: "2026-10-01" }, tried);
   assert.deepEqual({ state: out.state, fields: out.fields }, { state: "pending_final", fields: { write: "cw-1", sequence: "4" } });
+});
+
+test("the contracts read sends the filters and the cursor and reads the paging fields", async () => {
+  const r = fake(200, { revision: "r9", contracts: [], next: "abcd.c9", count: { value: 12, certainty: "lower_bound" }, buyers: ["le-1", 3, ""], scan_stopped: true, scan_budget: 100 });
+  const got = await adminClient("t", r.f).contracts({ on: "2026-11-16", state: "active", buyer: "le-1", after: "abcd.c3", limit: 50 });
+  assert.equal(r.calls[0], "/api/v1/contracts?on=2026-11-16&state=active&buyer=le-1&after=abcd.c3&limit=50");
+  assert.deepEqual([got.next, got.count, got.buyers, got.scan_stopped, got.scan_budget], ["abcd.c9", { value: 12, certainty: "lower_bound" }, ["le-1"], true, 100]);
 });

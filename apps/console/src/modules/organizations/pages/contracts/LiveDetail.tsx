@@ -103,12 +103,12 @@ function Parties({ l, detail, parties }: { l: Locale; detail: ContractDetail; pa
         {detail.terms.length === 0 ? <p className="live-empty">{k.noTerms(l)}</p> : (
           <div className="live-table">
             <table className="o03-terms o03-fixed">
-              <colgroup><col className="o03-c10" /><col className="o03-c30" /><col className="o03-c30" /><col className="o03-c30" /></colgroup>
+              <colgroup><col className="o03-c16" /><col className="o03-c28" /><col className="o03-c28" /><col className="o03-c28" /></colgroup>
               <thead><tr><th scope="col">{k.colRevision(l)}</th><th scope="col">{k.customer(l)}</th><th scope="col">{k.seller(l)}</th><th scope="col">{k.transactionPath(l)}</th></tr></thead>
               <tbody>
                 {detail.terms.map((t, i) => (
                   <tr key={String(t.revision) + i}>
-                    <td className="o03-num">{t.revision === null ? k.unknown(l) : t.revision}</td>
+                    <td className="o03-num" data-label={k.colRevision(l)}>{t.revision === null ? k.unknown(l) : t.revision}</td>
                     <td data-label={k.customer(l)}><Party l={l} id={t.customer} parties={parties} /></td>
                     <td data-label={k.seller(l)}>{t.seller ? <Party l={l} id={t.seller} parties={parties} /> : k.noSeller(l)}</td>
                     <td data-label={k.transactionPath(l)}>{k.path(l, t.path)}</td>

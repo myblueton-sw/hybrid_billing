@@ -363,8 +363,8 @@ function Table({ l, rows, parties, on, selected, onSelect }: {
     <div className="live-table">
       <table className="o03-table">
         <colgroup>
-          <col className="o03-c18" /><col className="o03-c14" /><col className="o03-c12" /><col className="o03-c10" />
-          <col className="o03-c12" /><col className="o03-c12" /><col className="o03-c14" /><col className="o03-c8" />
+          <col className="o03-c19" /><col className="o03-c14" /><col className="o03-c13" /><col className="o03-c9" />
+          <col className="o03-c15" /><col className="o03-c11" /><col className="o03-c13" /><col className="o03-c6" />
         </colgroup>
         <thead>
           <tr>
@@ -383,8 +383,8 @@ function Table({ l, rows, parties, on, selected, onSelect }: {
               <td data-label={k.colPayer(l)}><bdi>{nameOf(r.payer, parties) || k.notRecorded(l)}</bdi></td>
               <td data-label={k.colPath(l)}>{k.path(l, r.path)}</td>
               <td data-label={k.colPeriod(l)}>
-                {r.start ? k.since(l, day(l, r.start)) : k.notRecorded(l)}
-                <span className="live-sub">{r.end ? k.until(l, day(l, r.end)) : k.noEnd(l)}</span>
+                {r.start ? <Dated text={k.since(l, "\u0000")} at={day(l, r.start)} /> : k.notRecorded(l)}
+                <span className="live-sub">{r.end ? <Dated text={k.until(l, "\u0000")} at={day(l, r.end)} /> : k.noEnd(l)}</span>
               </td>
               <td data-label={k.colStateOn(l, day(l, on))}><span className="o03-tag">{k.state(l, r.state)}</span></td>
               <td data-label={k.colSettlement(l)}><Settlement l={l} value={r.settlement} /></td>
@@ -395,4 +395,9 @@ function Table({ l, rows, parties, on, selected, onSelect }: {
       </table>
     </div>
   );
+}
+
+function Dated({ text, at }: { text: string; at: string }) {
+  const [before, after = ""] = text.split("\u0000");
+  return <>{before}<span className="o03-nowrap">{at}</span>{after}</>;
 }

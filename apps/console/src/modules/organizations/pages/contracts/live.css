@@ -167,8 +167,24 @@
   overflow-wrap: break-word;
 }
 .o03-live td .o03-tag {
-  white-space: normal;
   max-inline-size: 100%;
+}
+.o03-live .live-table th {
+  vertical-align: bottom;
+}
+#o03-contract-title:focus:not(:focus-visible) {
+  outline: none;
+}
+#o03-contract-title:focus-visible {
+  outline-offset: -2px;
+}
+.o03-pair + .o03-sections {
+  border-block-start: 0;
+}
+@media (max-width: 1023px) {
+  .o03-live td .o03-tag {
+    white-space: normal;
+  }
 }
 .o03-nowrap,
 .o03-keep {
@@ -204,6 +220,13 @@
 .o03-c12 { inline-size: 12%; }
 .o03-c14 { inline-size: 14%; }
 .o03-c20 { inline-size: 20%; }
+.o03-c6 { inline-size: 6%; }
+.o03-c15 { inline-size: 15%; }
+.o03-c19 { inline-size: 19%; }
+.o03-c9 { inline-size: 9%; }
+.o03-c11 { inline-size: 11%; }
+.o03-c13 { inline-size: 13%; }
+.o03-c28 { inline-size: 28%; }
 .o03-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

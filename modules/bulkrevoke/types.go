@@ -63,7 +63,11 @@ const (
 	ExcludedAlreadyRevoked  = "already_revoked"
 	ExcludedNoLongerMatches = "no_longer_matches"
 	ExcludedChosen          = "chosen"
+	ExcludedPermission      = "permission_changed"
+	ExcludedNotAvailable    = "not_available"
 	HeldChanged             = "changed_since_preview"
+	HeldPermission          = "permission_changed"
+	HeldNotAvailable        = "not_available"
 	HeldSelf                = "self"
 	RecordNotConfirmed      = "record_not_confirmed"
 )

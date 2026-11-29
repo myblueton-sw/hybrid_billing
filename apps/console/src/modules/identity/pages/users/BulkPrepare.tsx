@@ -55,8 +55,8 @@ function Excluded({ l, api, id, total }: { l: Locale; api: AdminClient; id: stri
   );
 }
 
-const filterReasons = ["self", "not_found", "no_longer_matches", "no_membership", "already_revoked", "chosen"];
-const explicitReasons = ["self", "not_found", "no_membership", "already_revoked"];
+const filterReasons = ["self", "not_found", "no_longer_matches", "no_membership", "already_revoked", "chosen", "permission_changed", "not_available"];
+const explicitReasons = ["self", "not_found", "no_membership", "already_revoked", "permission_changed", "not_available"];
 
 export function PreviewBody({ l, api, prepared, onMore, moreFailed = false, days = 14 }: { l: Locale; api: AdminClient; prepared: Prepared; onMore: () => void; moreFailed?: boolean; days?: number }) {
   const { detail, targets } = prepared;

@@ -108,7 +108,7 @@ export const titles: Record<string, Tr> = {
   M01: [
     "사용자·초대·회수",
     "Users, invitations and revocation",
-    "المستخدمون والدعوات والإلغاء",
+    "المستخدمون والدعوات والإبطال",
   ],
   M02: [
     "인증 제공자·로그인 정책",
@@ -277,7 +277,7 @@ const arabicTabs: Record<string, string> = {
   users: "المستخدمون",
   invitations: "الدعوات",
   membership: "العضوية",
-  revocation: "الإلغاء",
+  revocation: "الإبطال",
   providers: "المزودون",
   test: "الاختبار",
   keys: "المفاتيح",

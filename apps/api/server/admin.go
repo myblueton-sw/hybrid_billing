@@ -477,6 +477,8 @@ func (s *Server) registerUsers() error {
 	definitions = append(definitions, s.grantAuthorityDefinitions(termGrantAuthority)...)
 	definitions = append(definitions, s.grantAuthorityDefinitions(draftGrantAuthority)...)
 	definitions = append(definitions, s.resultAuthorityReadDefinitions()...)
+	definitions = append(definitions, s.licenseDefinitions()...)
+	definitions = append(definitions, s.licenseTrustDefinitions()...)
 	for _, d := range definitions {
 		if err := s.Register(d); err != nil {
 			return err

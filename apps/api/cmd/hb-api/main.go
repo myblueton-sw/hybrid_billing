@@ -32,6 +32,7 @@ func run(args []string, stop <-chan os.Signal) error {
 	fs := flag.NewFlagSet("hb-api", flag.ContinueOnError)
 	listen := fs.String("listen", "127.0.0.1:8820", "loopback address")
 	data := fs.String("data", ".hb-api", "data directory")
+	licenseInstallation := fs.String("license-installation", "", "stable product installation identifier; initialization requires an authenticated administrator; no time authority is configured by this flag")
 	seed := fs.String("seed", server.SeedSample, "sample or none")
 	var catalogFile catalogFileFlag
 	fs.Var(&catalogFile, "service-catalog", "optional nonsecret service audience/scope catalog file; at most 1 MiB; supplied once")
@@ -66,7 +67,7 @@ func run(args []string, stop <-chan os.Signal) error {
 	if err != nil {
 		return err
 	}
-	s, err := server.New(server.Config{Origins: list, Data: *data, Seed: *seed, Log: log, Readers: routes, Access: *access, Org: *org, Plugins: *licenses, ServiceCatalog: catalog})
+	s, err := server.New(server.Config{Origins: list, Data: *data, Seed: *seed, Log: log, Readers: routes, Access: *access, Org: *org, Plugins: *licenses, ServiceCatalog: catalog, License: server.LicenseSettings{Installation: *licenseInstallation}})
 	if err != nil {
 		return err
 	}

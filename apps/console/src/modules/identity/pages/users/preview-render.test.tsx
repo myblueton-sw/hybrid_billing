@@ -123,3 +123,15 @@ test("final approval and submission permission proposal counts remain distinct i
     }
   }
 });
+
+test("license key proposals render localized counts without implying proposer reauthorization", () => {
+  const labels = { en: "License key change proposals", ko: "라이선스 키 변경 제안", ar: "مقترحات تغيير مفاتيح الترخيص" };
+  const scoped = { ...detail, impact: { ...detail.impact, pending: [{ store: "license_key_changes", count: 3, rechecked: false }] } };
+  for (const l of ["en", "ko", "ar"] as Locale[]) {
+    const html = renderToStaticMarkup(<PreviewBody l={l} api={api} prepared={{ detail: scoped, targets: null }} onMore={() => {}} />);
+    assert.ok(html.includes(labels[l]), l);
+    assert.ok(html.includes('class="m01-line">3</span>'), l);
+    assert.ok(html.includes(b.notRechecked(l)), l);
+    assert.ok(!html.includes("license_key_changes"), l);
+  }
+});

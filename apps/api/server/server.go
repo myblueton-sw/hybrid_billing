@@ -29,6 +29,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/inputauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/installer"
 	"github.com/myblueton-sw/hybrid_billing/modules/jobs"
+	"github.com/myblueton-sw/hybrid_billing/modules/licensemode"
 	"github.com/myblueton-sw/hybrid_billing/modules/organizations"
 	"github.com/myblueton-sw/hybrid_billing/modules/passwords"
 	"github.com/myblueton-sw/hybrid_billing/modules/perfgate"
@@ -84,6 +85,7 @@ type Config struct {
 	Org            OrgSettings
 	Plugins        PluginSettings
 	ServiceCatalog []byte
+	License        LicenseSettings
 }
 
 type Server struct {
@@ -111,6 +113,8 @@ type Server struct {
 	pricingAuthority *serverGrantAuthority
 	inputReviews     *candidateInputReviews
 	cfg              Config
+	license          *licensemode.Durable
+	licenseFailed    bool
 	clock            func() time.Time
 	time             *serverClock
 	log              *slog.Logger
@@ -264,6 +268,9 @@ func cutScheme(origin string) (string, bool) {
 }
 
 func New(cfg Config) (*Server, error) {
+	if cfg.License.Installation != "" && !validRequestID(cfg.License.Installation) || cfg.License.Installation == "" && cfg.License.Authority != nil {
+		return nil, ErrConfig
+	}
 	if cfg.Log == nil {
 		cfg.Log = slog.New(slog.DiscardHandler)
 	}

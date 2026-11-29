@@ -18,7 +18,8 @@ const actual = files(root)
   .sort();
 assert.deepEqual(manifest.files.map((f) => f.path).sort(), actual);
 assert(actual.includes("index.html"));
-assert.equal(actual.filter((p) => p.startsWith("licenses/")).length, 7);
+assert.equal(actual.filter((p) => p.startsWith("licenses/") && p !== "licenses/manifest.json").length, 7);
+assert(actual.includes("licenses/manifest.json"));
 for (const entry of manifest.files)
   assert.equal(
     createHash("sha256")

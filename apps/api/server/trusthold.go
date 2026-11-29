@@ -235,6 +235,15 @@ var holdTable = map[string]holdRule{
 	"trust.activate":                               {holdRefuse, reasonTrust},
 	"trust.reject":                                 {holdRefuse, reasonTrust},
 	"trust.cancel":                                 {holdRefuse, reasonTrust},
+	"licenses.initialize":                          {holdRefuse, reasonChange},
+	"licenses.select_mode":                         {holdRefuse, reasonChange},
+	"licenses.register":                            {holdRefuse, reasonChange},
+	"licenses.activate":                            {holdRefuse, reasonChange},
+	"licenses.propose_key":                         {holdRefuse, reasonChange},
+	"licenses.propose_retirement":                  {holdRefuse, reasonChange},
+	"licenses.propose_compromise":                  {holdRefuse, reasonChange},
+	"licenses.approve_key_change":                  {holdRefuse, reasonChange},
+	"licenses.withdraw_key_change":                 {holdAllow, reasonPending},
 }
 
 var holdRoutes = map[string]holdRule{

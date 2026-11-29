@@ -43,9 +43,10 @@ try {
     await page.goto(`${base}/?service=api&lang=en&qa=${++navigation}#${screens[0].path}?lang=en&view=${screens[0].tabs[0].key}`);
     await page.locator("main").waitFor(); await page.waitForLoadState("networkidle");
     await page.evaluate(() => { const m = document.querySelector("main"); const a = document.createElement("p"); a.id = "qa-low"; a.textContent = "low contrast probe"; a.style.cssText = "color: rgb(170,170,170); background: rgb(255,255,255)"; const b = document.createElement("div"); b.id = "qa-wide"; b.textContent = "wide probe"; b.style.cssText = "inline-size: 900px"; const c = document.createElement("div"); c.id = "qa-cut"; c.style.cssText = "inline-size: 100px; overflow: hidden; white-space: nowrap"; c.textContent = "a probe that is certainly longer than one hundred pixels"; m.append(a, b, c); });
+    await page.evaluate(() => { const s = document.createElement("select"); s.id = "qa-narrow"; s.style.cssText = "inline-size: 26px"; s.append(new Option("All")); const t = document.createElement("label"); t.id = "qa-squeezed"; t.textContent = "Membership in this workspace"; t.style.cssText = "display: block; inline-size: 12px; overflow-wrap: anywhere"; document.querySelector("main").prepend(s, t); });
     await page.evaluate(() => { const d = document.createElement("div"); d.id = "qa-vcut"; d.textContent = "vertical probe line one and line two and line three"; d.style.cssText = "inline-size: 80px; block-size: 12px; overflow: hidden"; document.querySelector("main").prepend(d); });
     const probe = await inspect();
-    check("the detectors find a planted low-contrast text, a planted wide box, a planted cut-off text and a planted vertically cut text", probe.low.some((x) => x.el.includes("qa-low")) && probe.clipped.some((x) => x.el.includes("qa-wide")) && probe.cut.some((x) => x.el.includes("qa-cut")) && probe.vcut.some((x) => x.el.includes("qa-vcut")) && probe.overflow > 1, JSON.stringify({ low: probe.low.length, clipped: probe.clipped.length, cut: probe.cut.length, overflow: probe.overflow }));
+    check("the detectors find a planted low-contrast text, a planted wide box, a planted cut-off text, a planted vertically cut text and a planted squeezed control and label", probe.low.some((x) => x.el.includes("qa-low")) && probe.clipped.some((x) => x.el.includes("qa-wide")) && probe.cut.some((x) => x.el.includes("qa-cut")) && probe.vcut.some((x) => x.el.includes("qa-vcut")) && probe.squeezed.some((x) => x.el.includes("qa-narrow")) && probe.squeezed.some((x) => x.el.includes("qa-squeezed")) && probe.overflow > 1, JSON.stringify({ low: probe.low.length, clipped: probe.clipped.length, cut: probe.cut.length, overflow: probe.overflow }));
   }
   for (const [lang, w] of combos) {
     const width = Number(w);
@@ -110,10 +111,11 @@ try {
       check(`${at}: nothing extends past the viewport outside a scrolling region`, found.clipped.length === 0, JSON.stringify(found.clipped.slice(0, 3)));
       check(`${at}: nothing is cut off inside a box that hides its overflow`, found.cut.length === 0, JSON.stringify(found.cut.slice(0, 3)));
       check(`${at}: no text is cut off vertically by a box that hides its overflow or clamps its lines`, found.vcut.length === 0, JSON.stringify(found.vcut.slice(0, 3)));
+      check(`${at}: no form control or label is squeezed below a readable width`, found.squeezed.length === 0, JSON.stringify(found.squeezed.slice(0, 3)));
       check(`${at}: text was measured`, found.measured > 0, `${found.measured} measured, ${found.unsure} not measurable`);
       check(`${at}: text contrast meets 4.5:1 (3:1 large)`, found.low.length === 0, JSON.stringify(found.low.slice(0, 3)));
       check(`${at}: control contrast candidates`, controls.length === 0, JSON.stringify(controls.slice(0, 3)));
-      if (args.shots && (found.overflow > 1 || found.clipped.length || found.cut.length || found.vcut.length || found.low.length)) await page.screenshot({ path: `${args.shots}/${screen.id}-${tab.key}-${lang}-${width}.png`, fullPage: true });
+      if (args.shots && (found.overflow > 1 || found.clipped.length || found.cut.length || found.vcut.length || found.squeezed.length || found.low.length)) await page.screenshot({ path: `${args.shots}/${screen.id}-${tab.key}-${lang}-${width}.png`, fullPage: true });
     }
   }
   check("no page error", errors.length === 0, errors.join(" | "));

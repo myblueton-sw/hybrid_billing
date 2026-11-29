@@ -461,8 +461,10 @@
 .remaining-security .live-hint-below {
   margin-block: 8px 0;
 }
-.remaining-security .live-effects-form > button {
-  margin-block-start: 36px;
+.remaining-security .live-effects-run {
+  flex-basis: 100%;
+}
+.remaining-security .live-effects-run > button {
   min-block-size: 44px;
 }
 .remaining-security .live-count {
@@ -516,9 +518,6 @@
   .remaining-security .live-effects-form .live-customer,
   .remaining-security .live-effects-form button {
     inline-size: 100%;
-  }
-  .remaining-security .live-effects-form > button {
-    margin-block-start: 0;
   }
   .remaining-security .live-revoke,
   .remaining-security .live-rotate {

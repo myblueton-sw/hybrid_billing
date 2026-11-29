@@ -548,3 +548,82 @@ Implemented on 2026-11-30 in `/private/tmp/hyb181c` (branch `feat/HYB-181-step3-
 - `go test -count=1 ./apps/api/...`.
 - The commands golden OpenAPI document was regenerated. The change is additive: two error codes.
 - The independent review that the design requires for a public permission contract has not been done yet.
+
+# 13. Step 4 implementation
+
+Implemented on 2026-11-30 in `/private/tmp/hyb181d` (branch `feat/HYB-181-step4-inbound`). Step 5 is not part of this change. That means no reconciliation driver, no `erpledger.Polled` and no observation retention.
+
+## What was built
+
+- **Source binding commands** (`apps/api/server/inboxcmds.go`). Each one is mutating and needs a rationale. Each refuses any client other than the console and any non-human answer:
+  - `integrations.event_source_bind` on target `event-sources`, with `administer_channels`. It takes the fields `source` and `connection`. The connection must exist in the caller's workspace in the ERP ledger, so another workspace's connection is refused as `invalid_request` (`connection`). A repeat by the same proposer answers the existing proposal.
+  - `integrations.event_source_approve` on target `event-source:<source>`, with `approve_channels`, not `reprocess_events`. The proposer gets `self_approval_denied`. If the proposer has lost `administer_channels`, the proposal is closed with `requester_lost_right`. The approval rechecks that the connection still exists.
+  - `integrations.event_source_unbind` on target `event-source:<source>`, with `stop_channels`.
+- **Trust hold.** Unbind is allowed, because it stops an effect. Bind and approve are refused. The hold table has 222 rows.
+- **Reception** (`apps/api/server/inbox.go`). `receiveERPEvent(workspace, connection, verified, e)` takes the domain write lock and then follows these steps:
+  1. It maps the event to an observation. Anything malformed is refused before the inbox is touched.
+  2. It calls `events.Receive`. Duplicates, stale or older revisions, conflicts and events already in progress return their decision and apply nothing.
+  3. On acceptance, it rechecks the connection in the binding's workspace.
+  4. It applies `erpledger.Observe(source=webhook)` inside step 2's outbox admission. `erp.submission_observed` is staged only for the outcomes `applied` and `diverged`.
+  5. It calls `Commit`. Any refusal after the reservation calls `Abandon`.
+- **Additive module read.** `events.SourceOf(workspace, source)` returns a copy of the binding.
+- **Ledger interface.** `financialERPLedger` gains `Observe`, `Due` and `Checked`. It already had `SubmissionOf`.
+- **Settings.** The following settings are added. They replace `Sources: 1, Seen: 1, Revisions: 1, InboxRetention: 1h`. The reservation remains the 60 s constant.
+  - `event_inbox_retention_hours`: 72 (1–720);
+  - `event_inbox_sources`: 16 (1–10000);
+  - `event_inbox_seen`: 100000 (100–10000000);
+  - `event_inbox_revisions`: 100000 (100–10000000).
+- **Seed.**
+  - `erp.submission_observed` v1 (`connection`, `subject`, `state`, `outcome`) is approved in the boot workspace through the dual-controlled seed path.
+  - `urn:sample-erp:status` is bound to `synthetic-document-erp` and approved.
+  - `urn:sample-erp:pending` is proposed.
+- **OpenAPI.** The four commands appear in the catalogue. `x-inbound.erp_status` documents the event shape, the tenant rule, the decisions, the refusal reasons, the staged event and the stand-in.
+
+## Review decisions (2026-11-30)
+
+- **N-b, inactive type.** When `erp.submission_observed` is not active in the workspace, for example after `integrations.event_type_revoke`, the observation is still applied and no event is staged. The webhook is not abandoned. Without an approved type, no subscriber can exist (`integrationdeps.go:79`), so nothing deliverable is lost. A full stage still refuses with `stage_full`.
+- **N-c, future endpoint.** The inbound endpoint must take the workspace and connection from the authenticated connection (AR-02), never from the request. It must refuse every event while `SourceVerifier.Mode()` reports `sample_stand_in`.
+- **Closing by unbinding (recorded decision).** A lost-right approval closes the proposal through `UnbindSource`, so the binding shows `revoked` without a reason. Follow-up: add a closing reason, such as `requester_lost_right`, to `events.Binding`.
+- **Inferred inbound shape (recorded decision).** The type is `erp.submission_status` v1. The data fields are `submission`, `external` and `state` only. The subject rule and the positive integer revision await the owner's confirmation, with the AR-02 connection contract.
+- **Trust hold (recorded decision).** Reception is allowed under a hold. It records an external ERP status, never prepares or submits anything, and widens no right.
+
+## Inbound signature verification: RESIDUAL
+
+Inbound signature verification is not covered. `SourceVerifier` has one implementation, `standInVerifier`, with mode `sample_stand_in`. It lists every event id as verified. Every reception reports `Verification: sample_stand_in`, and the OpenAPI `x-inbound` entry carries `x-residual`. The inbox's own refusal of ids outside the verified list is tested. Verification that the sender holds a key is not tested, because none exists. This remains a residual until AR-02 provides connection authentication.
+
+## Deviations
+
+- **Command names.** The commands use the `integrations.` prefix, as `integrations.event_type_revoke` does.
+- **Approval checks.** Approval checks the console client, the human answer and self-approval in the handler. It does not use `Definition.Approval`, for the reason given in step 3.
+- **Closing a lost-right proposal.** The binding has no close operation. A lost-right proposal is therefore closed by `UnbindSource`. The binding becomes `revoked`, and the reason is in the command result and the log.
+- **Inbound contract, inferred.**
+  - The event is type `erp.submission_status` v1 with the data fields `submission`, `external` and `state` only.
+  - `subject` equals `submission` when present, and `external` otherwise. `object_revision` is a positive integer.
+  - A field such as `workspace` is refused, so the tenant can never come from the payload.
+- **Observation id.** It is `webhook-` plus 40 hex characters of SHA-256 over the length-prefixed source and event id. It is unique per source and id, and stable when a lost commit is replayed.
+- **Staging (review N-a).** `erp.submission_observed` (`connection`, `subject`, `state`, `outcome`) is staged only when the ledger outcome is `applied` or `diverged`. A `stale`, `orphan` or `repeated` outcome stages nothing. Staging goes through `withEventsFrom`, which admits the room before the change and stages only what the apply returns. `withEvents` now calls it.
+- **Trust hold.** Reception is allowed under a hold. It records an external observation and widens nothing.
+- **Refusals.** There is no endpoint, so refusals are `inboundRefusal{Reason}` tokens rather than HTTP codes.
+- **Lost commit.** The result has `Committed: false`. The reservation holds a redelivery as `in_progress` for 60 s. After that, `Observe` returns the stored view, and the relay deduplicates the second staged copy on publish.
+- **Guard tests updated.**
+  - The trust-hold rows.
+  - The integration rights matrix (22 × 12).
+  - The integration command set.
+  - The seeded-types read shape, and the seed type count in `TestIntegrationSeed` (4).
+  - The confinement test, which allows `inbox.go` `inboxActor` to name `events.KindSystem`, so 5 uses are counted.
+
+## Residuals
+
+- Inbound signature verification, described above.
+- The inbound HTTP endpoint is out of scope, so `erpWebhook` has no production caller.
+- No read or screen shows source bindings.
+- ERP observation capacity is unchanged (`Observations: 100` in `financialerpseed.go`). The `erp_observations` and `erp_observation_retention_days` settings and `EvictObservations` belong to step 5 with R3.
+- No persistence.
+- An independent change review is required, because this step touches a tenant boundary, permissions and a public contract.
+
+## Verification
+
+- `go build ./...` and `go vet ./apps/api/... ./modules/events/`.
+- `go test -race -count=1 ./modules/events/ ./modules/erpledger/`.
+- `go test -race -count=1` on the new server tests (`TestInbox|TestERPWebhook|TestSource|TestSampleSeedBinds`).
+- `go test -count=1 -timeout 40m ./apps/api/...`.

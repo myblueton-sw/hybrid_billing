@@ -110,7 +110,7 @@ func TestIntegrationSeed(t *testing.T) {
 	}
 	c := s.integ
 	if len(c.entries) != 10 || strings.Join(c.publishers, ",") != samplePublisher || len(c.plugins) != 1 || strings.Join(c.plugins[0].versions, ",") != "1.0.0,1.1.0,1.2.0" ||
-		c.workspace != SampleWorkspace || len(c.subscriptions) != 2 || fmt.Sprint(c.subscriptions[0].letters) != "[delivery-3]" || len(c.types) != 3 ||
+		c.workspace != SampleWorkspace || len(c.subscriptions) != 2 || fmt.Sprint(c.subscriptions[0].letters) != "[delivery-3]" || len(c.types) != 4 ||
 		fmt.Sprint(c.redeliver) != "map[delivery-3:{letter-request-1 sample-admin Sample data}]" || len(c.dismiss) != 0 || s.signer.keys != nil {
 		t.Fatalf("seed store %+v", c)
 	}
@@ -388,7 +388,7 @@ func TestIntegrationCommandSet(t *testing.T) {
 	}
 	sort.Strings(ids)
 	if strings.Join(ids, " ") != "integrations.destination_approve integrations.destination_propose integrations.destination_revoke integrations.destination_stop "+
-		"integrations.event_type_revoke integrations.letter_approve_dismiss integrations.letter_approve_redeliver integrations.letter_request_dismiss integrations.letter_request_redeliver "+
+		"integrations.event_source_approve integrations.event_source_bind integrations.event_source_unbind integrations.event_type_revoke integrations.letter_approve_dismiss integrations.letter_approve_redeliver integrations.letter_request_dismiss integrations.letter_request_redeliver "+
 		"integrations.letter_withdraw_dismiss integrations.letter_withdraw_redeliver integrations.plugin_approve integrations.plugin_disable integrations.plugin_propose "+
 		"integrations.plugin_stop integrations.plugin_withdraw integrations.redelivery_reapprove integrations.subscription_approve integrations.subscription_approve_resume "+
 		"integrations.subscription_pause integrations.subscription_propose integrations.subscription_request_resume integrations.subscription_revoke "+
@@ -498,7 +498,7 @@ func TestIntegrationActorsAndEffectsAreConfined(t *testing.T) {
 				name := sel.Sel.Name
 				if pkg, ok := sel.X.(*ast.Ident); ok && modules[pkg.Name] && (name == "KindSystem" || name == "KindAssistant") {
 					checked++
-					if fn.Name.Name != "seedIntegrations" && fn.Name.Name != "newOutboxReader" && !(src.name == "outbox.go" && fn.Name.Name == "relayPublish") {
+					if fn.Name.Name != "seedIntegrations" && fn.Name.Name != "newOutboxReader" && !(src.name == "outbox.go" && fn.Name.Name == "relayPublish") && !(src.name == "inbox.go" && fn.Name.Name == "inboxActor") {
 						t.Errorf("%s %s names %s.%s", src.name, fn.Name.Name, pkg.Name, name)
 					}
 				}
@@ -534,7 +534,7 @@ func TestIntegrationActorsAndEffectsAreConfined(t *testing.T) {
 			}
 		}
 	}
-	if checked != 4 {
+	if checked != 5 {
 		t.Errorf("non-human actor kinds found %d times", checked)
 	}
 }

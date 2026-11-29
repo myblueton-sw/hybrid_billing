@@ -142,11 +142,19 @@ func (s *Server) stageRoom(workspace string, staged []events.Event) error {
 }
 
 func (s *Server) withEvents(workspace string, staged []events.Event, apply func() error) error {
-	if err := s.stageRoom(workspace, staged); err != nil {
+	return s.withEventsFrom(workspace, staged, func() ([]events.Event, error) { return staged, apply() })
+}
+
+func (s *Server) withEventsFrom(workspace string, prospective []events.Event, apply func() ([]events.Event, error)) error {
+	if err := s.stageRoom(workspace, prospective); err != nil {
 		return err
 	}
-	if err := apply(); err != nil {
+	staged, err := apply()
+	if err != nil {
 		return err
+	}
+	if len(staged) > len(prospective) {
+		panic("staged events exceed the admitted room")
 	}
 	s.stageEvent(workspace, staged...)
 	return nil

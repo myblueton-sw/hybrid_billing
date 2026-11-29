@@ -8,6 +8,7 @@ import (
 
 	"github.com/myblueton-sw/hybrid_billing/modules/bulkrevoke"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/events"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
 )
 
@@ -61,6 +62,7 @@ func (s *Server) Document() ([]byte, error) {
 	reads["/licenses/key-changes/{number}"] = licenseTrustReadPath("number")
 	doc["x-reads"] = reads
 	doc["x-self"] = selfPaths()
+	doc["x-inbound"] = inboundERPDocument()
 	return json.MarshalIndent(doc, "", "  ")
 }
 
@@ -173,4 +175,17 @@ func licensesReadPath() map[string]any {
 
 func licenseTrustReadPath(parameter string) map[string]any {
 	return map[string]any{"get": map[string]any{"operationId": "licenses.trust." + parameter, "x-admission": []string{string(gate.AdministerInstallation)}, "parameters": []any{map[string]any{"name": parameter, "in": "path", "required": true, "schema": map[string]any{"type": "string"}}}, "x-number": "canonical positive uint64 string; no leading zero", "x-boundary": "known-ID lookup only; fingerprint is SHA-256 of decoded Ed25519 public key; proof of possession does not establish legal issuer authority", "responses": map[string]any{"200": map[string]any{"description": "state not_configured/uninitialized/not_found, or configured with revision and explicit record; no private key or raw proof"}, "401": readError(commands.Unauthenticated), "403": readCodes(readError(commands.PermissionDenied), CodeCSRF, string(commands.PermissionDenied)), "422": readError(commands.InvalidRequest), "503": readCodes(readError(commands.DependencyUnavailable), string(commands.AuthorityUnavailable), string(commands.DependencyUnavailable))}}}
+}
+
+func inboundERPDocument() map[string]any {
+	return map[string]any{"erp_status": map[string]any{"x-endpoint": "not_connected", "type": typeERPStatus, "schema_version": schemaVersion,
+		"x-fields": []string{"submission", "external", "state"}, "x-required": []string{"id", "source", "subject", "object_revision", "state"},
+		"x-subject":      "equals submission when it is given, otherwise external",
+		"x-tenant":       "the workspace and connection come from the approved source binding, never from the payload",
+		"x-binding":      []string{integrationCommand + sourceBindKind, integrationCommand + sourceApproveKind, integrationCommand + sourceUnbindKind},
+		"x-verification": map[string]any{"mode": inboundStandIn, "x-residual": "inbound signature verification is not implemented; a sample stand-in marks every event id as verified until AR-02 connection authentication exists"},
+		"x-decisions":    []string{events.DecisionAccepted, events.DecisionDuplicate, events.DecisionConflict, events.DecisionInProgress, events.DecisionStale},
+		"x-refusals": []string{inboundInvalid, events.ReasonUnverified, events.ReasonSourceNotBound, events.ReasonInboxCapacity, events.ReasonRevisionLimit, inboundConnectionMismatch,
+			inboundObservationConflict, inboundObservationCapacity, inboundObservationRefused, inboundStageRefused, inboundStageFull, inboundUnavailable},
+		"x-staged": map[string]any{"type": typeERPObserved, "source": erpEventSource, "x-fields": []string{"connection", "subject", "state", "outcome"}, "x-when": []string{"applied", "diverged"}, "x-inactive-type": "the observation is applied and no event is staged"}}}
 }

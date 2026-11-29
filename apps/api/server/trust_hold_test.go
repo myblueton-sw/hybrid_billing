@@ -20,7 +20,7 @@ var holdAllowed = []string{
 	"document_evidence.revoke", "erp_final.reject", "erp_final_authority.revoke", "erp_final_permission.reject", "erp_final_permission.withdraw", "erp_final_request_permission.reject",
 	"erp_final_request_permission.withdraw", "financial_authority.revoke", "financial_charge.reject", "financial_permission.reject", "financial_permission.withdraw", "financial_request_permission.reject",
 	"financial_request_permission.withdraw", "identity.depart_user", "identity.remove_membership", "identity.revoke_invitation", "identity.suspend_membership", "identity.suspend_user",
-	"input.reject", "input_authority.reject", "input_authority.withdraw", "installation.withdraw", "integrations.destination_revoke", "integrations.destination_stop", "integrations.event_type_revoke", "integrations.letter_withdraw_dismiss", "integrations.letter_withdraw_redeliver",
+	"input.reject", "input_authority.reject", "input_authority.withdraw", "installation.withdraw", "integrations.destination_revoke", "integrations.destination_stop", "integrations.event_source_unbind", "integrations.event_type_revoke", "integrations.letter_withdraw_dismiss", "integrations.letter_withdraw_redeliver",
 	"integrations.plugin_disable", "integrations.plugin_stop", "integrations.plugin_withdraw", "integrations.subscription_pause", "integrations.subscription_revoke", "integrations.subscription_withdraw",
 	"integrations.subscription_withdraw_resume", "issuance_draft_authority.reject", "issuance_draft_authority.withdraw", "issuance_protected_authority.reject", "issuance_protected_authority.withdraw", "issuance_term_authority.reject",
 	"issuance_term_authority.withdraw", "jobs.cancel", "licenses.withdraw_key_change", "pricing_authority.reject", "pricing_authority.withdraw", "pricing_policy.revoke", "recovery.lock",
@@ -40,7 +40,7 @@ var holdRefused = []string{
 	"financial_charge.request", "financial_permission.approve", "financial_permission.propose", "financial_policy.confirm", "financial_policy.propose", "financial_request_permission.approve",
 	"financial_request_permission.propose_console", "financial_request_permission.propose_human", "identity.create_user", "identity.invite", "identity.issue_reset_link", "identity.issue_set_link",
 	"identity.reinstate_membership", "identity.reinstate_user", "input.confirm_publish", "input_authority.approve", "input_authority.propose_console", "input_authority.propose_human",
-	"installation.approve", "installation.propose_plan", "integrations.destination_approve", "integrations.destination_propose", "integrations.letter_approve_dismiss", "integrations.letter_approve_redeliver", "integrations.letter_request_dismiss", "integrations.letter_request_redeliver",
+	"installation.approve", "installation.propose_plan", "integrations.destination_approve", "integrations.destination_propose", "integrations.event_source_approve", "integrations.event_source_bind", "integrations.letter_approve_dismiss", "integrations.letter_approve_redeliver", "integrations.letter_request_dismiss", "integrations.letter_request_redeliver",
 	"integrations.plugin_approve", "integrations.plugin_propose", "integrations.redelivery_reapprove", "integrations.subscription_approve", "integrations.subscription_approve_resume", "integrations.subscription_propose",
 	"integrations.subscription_request_resume", "issuance_draft.approve", "issuance_draft.prepare_approval", "issuance_draft.submit", "issuance_draft_authority.approve", "issuance_draft_authority.propose_console",
 	"issuance_draft_authority.propose_human", "issuance_protected_authority.approve", "issuance_protected_authority.propose_console", "issuance_protected_authority.propose_human", "issuance_setup.admit_channel", "issuance_setup.approve_term",
@@ -91,7 +91,7 @@ func TestHoldTableIsExplicitAndComplete(t *testing.T) {
 			t.Errorf("%s rows\n%v\nwant\n%v", key, got, want)
 		}
 	}
-	if len(registered) != 219 || len(holdTable) != 219 {
+	if len(registered) != 222 || len(holdTable) != 222 {
 		t.Errorf("registered %d rows %d", len(registered), len(holdTable))
 	}
 	data, err := os.ReadFile("boundary.go")

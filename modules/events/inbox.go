@@ -135,6 +135,19 @@ func (r *Registry) UnbindSource(workspace, source string, actor Actor) (Binding,
 	return *b, nil
 }
 
+func (r *Registry) SourceOf(workspace, source string) (Binding, error) {
+	r.enter()
+	defer r.leave()
+	if !validID(workspace) || !validSource(source) {
+		return Binding{}, ErrInvalid
+	}
+	s := r.workspaces[workspace]
+	if s == nil || s.bindings[source] == nil {
+		return Binding{}, ErrNotFound
+	}
+	return *s.bindings[source], nil
+}
+
 func (r *Registry) sweepSeen(s *space, now time.Time) {
 	for s.queued < len(s.queue) {
 		key := s.queue[s.queued]

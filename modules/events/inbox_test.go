@@ -362,3 +362,25 @@ func TestEdges(t *testing.T) {
 		t.Errorf("the rebuilt queue %d expired, %d slots", tidy.expired, len(tidy.expiring))
 	}
 }
+
+func TestSourceOfReadsTheBinding(t *testing.T) {
+	f := setup(t)
+	expect(t, "no workspace", second(f.r.SourceOf("", "urn:erp")), ErrInvalid)
+	expect(t, "a malformed source", second(f.r.SourceOf("w1", "urn:e rp")), ErrInvalid)
+	expect(t, "an unknown workspace", second(f.r.SourceOf("w1", "urn:erp")), ErrNotFound)
+	f.must(second(f.r.BindSource("w1", "urn:erp", "c1", ann)))
+	expect(t, "an unknown source", second(f.r.SourceOf("w1", "urn:other")), ErrNotFound)
+	if b, err := f.r.SourceOf("w1", "urn:erp"); err != nil || b != (Binding{Source: "urn:erp", Connection: "c1", State: StateProposed, Proposer: "ann"}) {
+		t.Errorf("proposed %+v %v", b, err)
+	}
+	f.must(second(f.r.ApproveSource("w1", "urn:erp", bob)))
+	b, err := f.r.SourceOf("w1", "urn:erp")
+	if err != nil || b.State != StateActive || b.Approver != "bob" {
+		t.Errorf("active %+v %v", b, err)
+	}
+	b.State = StateRevoked
+	if again, _ := f.r.SourceOf("w1", "urn:erp"); again.State != StateActive {
+		t.Error("the read returned shared state")
+	}
+	expect(t, "another workspace", second(f.r.SourceOf("w2", "urn:erp")), ErrNotFound)
+}

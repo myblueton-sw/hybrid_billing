@@ -25,6 +25,8 @@ const (
 	typeInvoice     = "invoice.issued"
 	typePayment     = "payment.received"
 	typeJobState    = "job.state_changed"
+	sampleERPSource = "urn:sample-erp:status"
+	samplePending   = "urn:sample-erp:pending"
 	schemaVersion   = "1"
 )
 
@@ -185,8 +187,8 @@ func WebhookLimits() webhooks.Limits {
 func EventLimits() events.Limits { return DefaultAccessSettings().eventLimits() }
 
 func (s AccessSettings) eventLimits() events.Limits {
-	return events.Limits{Workspaces: s.EventWorkspaces, Types: 16, Events: s.EventCapacity, Retention: 30 * 24 * time.Hour, Page: 100, Sources: 1, Seen: 1,
-		InboxRetention: time.Hour, Revisions: 1, Reservation: time.Minute}
+	return events.Limits{Workspaces: s.EventWorkspaces, Types: 16, Events: s.EventCapacity, Retention: 30 * 24 * time.Hour, Page: 100, Sources: s.InboxSources,
+		Seen: s.InboxSeen, InboxRetention: time.Duration(s.InboxRetentionHours) * time.Hour, Revisions: s.InboxRevisions, Reservation: inboxReservation}
 }
 
 func (s *Server) moduleCall(name string, fault error, call func() error) error {
@@ -437,6 +439,10 @@ func (s *Server) seedIntegrations(now time.Time) error {
 		func() error { return s.approveType(typeInvoice, []string{"invoice_id"}, first, second) },
 		func() error { return s.approveType(typePayment, []string{"payment_id"}, first, second) },
 		func() error { return s.approveType(typeJobState, []string{"job_id", "state", "reason"}, first, second) },
+		func() error {
+			return s.approveType(typeERPObserved, []string{"connection", "subject", "state", "outcome"}, first, second)
+		},
+		func() error { return s.seedSources(first, second) },
 		func() error { return s.seedPlugins(now) },
 		s.seedDestinations,
 		func() (err error) {
@@ -479,6 +485,27 @@ func (s *Server) seedIntegrations(now time.Time) error {
 			_, _, err := s.subscriptionPropose(webhooks.Subscription{ID: samplePayments, Subscriber: sampleSubscriber, Destination: "sample-payments-webhook",
 				Types: []string{typePayment}}, bob, installSeedReason)
 			return err
+		},
+	)
+}
+
+func (s *Server) seedSources(first, second events.Actor) error {
+	ws := s.Workspace()
+	return run(
+		func() error {
+			return s.eventCall("bind", func() (err error) {
+				_, err = s.events.BindSource(ws, sampleERPSource, syntheticDocumentConnection, first)
+				return
+			})
+		},
+		func() error {
+			return s.eventCall("approve_source", func() (err error) { _, err = s.events.ApproveSource(ws, sampleERPSource, second); return })
+		},
+		func() error {
+			return s.eventCall("bind", func() (err error) {
+				_, err = s.events.BindSource(ws, samplePending, syntheticDocumentConnection, first)
+				return
+			})
 		},
 	)
 }

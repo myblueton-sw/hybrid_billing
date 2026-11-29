@@ -24,6 +24,9 @@ type financialERPLedger interface {
 	SubmissionOf(string, string) (erpledger.SubmissionView, error)
 	CheckPreparation(string, erpledger.Submission, erpledger.Actor) (erpledger.PreparationCheck, error)
 	Prepare(string, erpledger.Submission, erpledger.Actor) (erpledger.SubmissionView, error)
+	Observe(string, erpledger.Observation, erpledger.Actor) (erpledger.ObservationView, error)
+	Due(string, time.Time) ([]string, error)
+	Checked(string, string, string, erpledger.Actor) (erpledger.SubmissionView, error)
 }
 
 var errFinancialERPUncertain = errors.New("ERP preparation outcome remains unresolved")

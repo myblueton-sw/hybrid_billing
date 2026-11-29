@@ -149,6 +149,7 @@ var holdTable = map[string]holdRule{
 	"bulk_revocation.execute":                      {holdAllow, reasonReduce},
 	"bulk_revocation.add_targets":                  {holdAllow, "stages a reduction and changes no access"},
 	"bulk_revocation.add_matching":                 {holdAllow, "stages a reduction and changes no access"},
+	"bulk_revocation.add_target_list":              {holdAllow, "stages a reduction and changes no access"},
 	"bulk_revocation.prepare":                      {holdAllow, "freezes a reduction and changes no access"},
 	"bulk_revocation.remove_targets":               {holdAllow, "narrows a staged reduction and changes no access"},
 	"bulk_revocation.discard":                      {holdAllow, reasonPending},

@@ -125,10 +125,11 @@ const (
 	AccessRevoked         LossReason = "access_revoked"
 	Corrupted             LossReason = "corrupted"
 	VerificationWithdrawn LossReason = "verification_withdrawn"
+	KeyUnavailable        LossReason = "key_unavailable"
 )
 
 func (r LossReason) known() bool {
-	return r == Expired || r == LostDeleted || r == AccessRevoked || r == Corrupted || r == VerificationWithdrawn
+	return r == Expired || r == LostDeleted || r == AccessRevoked || r == Corrupted || r == VerificationWithdrawn || r == KeyUnavailable
 }
 
 type DeleteReason string

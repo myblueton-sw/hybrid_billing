@@ -271,3 +271,50 @@ Branch `feat/HYB-191-step1-workspaces`, worktree `/private/tmp/hyb191a`, base ma
 - **Unbounded location index.** `locations` grows without limit and is never compacted.
 - **Empty workspaces.** A refused `Register` or gap can leave an empty workspace counted against the workspace limit. This is acceptable while the workspace comes from the authenticated context.
 - **Unknown workspace.** `Begin` on an unknown workspace locks a detached empty workspace. It is harmless; returning `ErrNotFound` is a later cleanup.
+
+# 9. Step 2 implementation
+
+Branch `feat/HYB-191-step2-store`, worktree `/private/tmp/hyb191b`, base main `71ff4d7a` (step 1 included). Scope: new `modules/evidencestore` and one loss reason in `modules/evidence`.
+
+## What was built
+
+- **Store** (`store.go`, `memory.go`): `New(Config{BudgetMiB})` with the budget 16–8192 MiB (setting `evidence_store_max_mib`, default 512). The backend is the constant `memory`. `Put(workspace, artifact, digest, size, reader)` reserves the sealed size against the budget, reads exactly `size` bytes, refuses a short or long source or a SHA-256 mismatch with `ErrRejected` (nothing stored, reservation released), and returns `Receipt{Location, KeyID, Sealed, Receipt}`. Locations (`pl-` and 128 random bits) and receipt tokens (`rc-` and 128 random bits) come from `crypto/rand`. A location is refused only while an object holds it. Removed locations are not remembered: with 128 random bits, reuse is negligible. The plaintext buffer is cleared before `Put` returns.
+- **Encryption** (`crypto.go`): one AES-256-GCM key, generated from `crypto/rand` at `New` and held only as a `cipher.AEAD`; the raw key bytes are cleared after setup. The key identifier is `installation:` and 64 random bits (constant `KeyResponsibility = installation`). Each object has a random 96-bit nonce. **Nonce limit:** every seal under a key, copies included, is counted, and the store refuses with `ErrLimit` once a key has sealed 2^32 objects (`MaxSealsPerKey`), the bound for random 96-bit GCM nonces. Each seal attempt is counted before sealing, so a refused or retried attempt still uses up budget. The AAD is a domain label followed by workspace, artifact, digest, location and key identifier, each prefixed with its 8-byte big-endian length. Sealing is single-shot; an object over 64 MiB (`MaxObject`) is refused with `ErrLimit` before any byte is read.
+- **Reads**: `Get(workspace, artifact, digest, location)` answers `ErrNotFound` when any of the first three does not match the object, so another workspace cannot read or probe it. It checks the nonce and sealed lengths, opens, then checks size and SHA-256 again. An unknown key identifier gives `ErrKeyUnavailable` and reports `key_unavailable`. Every other failure gives `ErrCorrupted` and reports `corrupted`. The object is then marked failed and `Confirm` stops confirming it. `Sweep()` re-reads every object and returns the failures it reported.
+- **Copy**: `Copy(workspace, artifact, digest, location)` reads through the verified `Get` and stores the bytes again under a new location, nonce and receipt. A copy of a corrupt object is refused.
+- **Step 1 integration**: `Store` implements `evidence.Receipts`. `Bind(ledger)` attaches the registry once, after `NewRegistry(limits, clock, store)`. `Remove(workspace, receipt, token)` answers not found when the workspace is not the object's, so a leaked receipt cannot remove another workspace's object. It requires the receipt token and the registry's deletion token for that location, consumes it through `ConsumeDeletion`, and only then drops the object. A used token answers `ErrConflict`. No registry call runs while the store lock is held.
+- **Registry** (`modules/evidence`): the loss reason `key_unavailable`. It is refused for a remote instance, as `verification_withdrawn` is refused for a product one.
+- **Key exposure**: no logging. `Store` and the key ring implement `fmt.Formatter` and print a fixed redacted text. Receipts, errors, sweeps and failures hold no key material.
+
+## Deviations from the step text
+
+1. **`Get` signature.** It takes the digest as well as the workspace, artifact and location, and refuses a mismatch as not found, so a caller's registered digest is checked against the object record.
+2. **`Copy`.** The step text names no copy operation. `Copy` duplicates an existing product object with verification. Copies from remote stores belong to step 3 and step 7 and use `Put`.
+3. **Binding.** The registry needs the store at construction, and the store needs the registry to report losses and consume tokens, so the store is bound once with `Bind`. `Get`, `Copy`, `Remove` and `Sweep` refuse with `ErrInvalid` until it is bound. `Put` and `Confirm` work before.
+4. **`Remove` signature.** It takes the workspace, the `Receipt` and the registry's `DeletionToken`. The token's location must equal the receipt's.
+5. **Failure is sticky.** After a failed check, the object answers the same error on every later read without opening again, and the loss is reported again each time (the registry treats a repeat as idempotent).
+6. **Retired locations** are not kept (security review condition 3), because 128-bit random locations make reuse negligible.
+
+## Recorded limits
+
+- **Zeroing.** Clearing is best-effort only. `clear` empties the buffers the store owns: the key material after setup, and the plaintext in `Put`, `Copy` and `Sweep`. The AES round keys stay inside the `cipher.AEAD` for the life of the process. The Go garbage collector may have copied any buffer before it was cleared. Plaintext returned by `Get` belongs to the caller, and the store does not clear it.
+- **`key_unavailable` in production.** The build has one installation key that is never removed, so `key_unavailable` cannot occur in production; only tests produce it. Reads and screens must not suggest that a key can be lost, rotated or recovered.
+- **Nonce limit.** 2^32 seals per key. There is no rotation, so a store that reaches the limit refuses every further `Put` and `Copy` until the process restarts with a new key.
+
+## Tests
+
+Round trip and copy; cross-workspace, cross-artifact and wrong-digest reads not found; `Put` refusals with no state left; over-size refused without reading; the budget edge (two objects fill 16 MiB exactly, a third is refused, a removal frees space); a 64 MiB object; tampered ciphertext, tag, nonce and truncation as `corrupted`; ciphertexts swapped between locations, artifacts and workspaces, and each changed AAD field, failing to open; a wrong and a deleted key identifier as `key_unavailable`, reported and swept; a resealed authentic object whose bytes or size differ from the digest refused after `Open`; 5,000 objects with unique nonces, locations and receipts; forged receipts refused in `Register` and `AddCustody`; a leaked receipt that cannot remove another workspace's object; the seal limit, lowered to 3 for the test and refusing both `Put` and `Copy` (default 2^32 asserted); the deletion token flow (before deletion, wrong location, forged, wrong receipt, empty, success, repeat, a token used elsewhere); concurrent put, register, get, delete, a raced double removal and sweeps under `-race`; the key absent from every `fmt` verb of every exported type and from every error.
+
+## Verification (2026-11-30, macOS)
+
+`go build ./...` passed. `go vet ./modules/evidence/... ./modules/evidencestore/...` passed. `go test -race -count=1 ./modules/evidence/... ./modules/evidencestore/...` passed. `gofmt -l` reported no files. Statement coverage of `modules/evidencestore` was 91.7% before the review fixes. One manual mutation, dropping the workspace from the AAD, was caught by the swap test. No scripted mutation run was performed. The security change review is still due.
+
+## Step 2 review (2026-11-30): approved with conditions, corrected
+
+The security review approved with four conditions, all fixed in this change:
+1. `Remove` checks the workspace.
+2. Seals are counted per key, up to 2^32.
+3. Removed locations are no longer remembered.
+4. The zeroing, `key_unavailable` and nonce limits are recorded above.
+
+After the fixes, gofmt reported no files and `go vet ./modules/evidence/... ./modules/evidencestore/...` passed. `go test -race -count=1 ./modules/evidence/... ./modules/evidencestore/...` passed.

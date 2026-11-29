@@ -351,6 +351,8 @@ func (r *Registry) ReportLoss(workspaceID, id string, kind CustodyKind, location
 		return Listed{}, ErrConflict
 	case !stored.lost && reason == VerificationWithdrawn && kind == Product:
 		return Listed{}, ErrRejected
+	case !stored.lost && reason == KeyUnavailable && kind == Remote:
+		return Listed{}, ErrRejected
 	case !stored.lost:
 		ws.losses++
 		stored.lost, stored.reason, stored.order = true, reason, ws.losses

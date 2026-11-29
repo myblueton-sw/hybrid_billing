@@ -155,6 +155,9 @@ func (r *Registry) Execute(workspace, id, digest, executor string, generation ui
 		item := Item{Index: len(items), Target: t, Outcome: OutcomeUnprocessed, State: Received}
 		if reason, ok := held[t.User]; ok {
 			item.Outcome, item.Reason, item.State = OutcomeHeld, reason, ""
+			if reason == HeldNotAvailable {
+				item.Target = Target{User: t.User}
+			}
 		}
 		items = append(items, item)
 	}
@@ -190,5 +193,17 @@ func (r *Registry) Targets(workspace, owner, id string, after, limit int) ([]Tar
 	}
 	start := min(after, len(e.v.Targets))
 	end := min(start+limit, len(e.v.Targets))
-	return append([]Target(nil), e.v.Targets[start:end]...), len(e.v.Targets), true
+	out := append([]Target(nil), e.v.Targets[start:end]...)
+	unseen := map[string]bool{}
+	for _, item := range e.v.Items {
+		if item.Outcome == OutcomeHeld && item.Reason == HeldNotAvailable {
+			unseen[item.Target.User] = true
+		}
+	}
+	for i, t := range out {
+		if unseen[t.User] {
+			out[i] = Target{User: t.User}
+		}
+	}
+	return out, len(e.v.Targets), true
 }

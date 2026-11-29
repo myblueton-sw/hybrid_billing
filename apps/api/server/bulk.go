@@ -51,13 +51,26 @@ func prepareBulk(s *Server, ctx commands.Context, user string) (commands.Outcome
 		}
 		targets = kept
 	}
-	leaving := map[string]bool{}
-	for _, t := range targets {
-		if !s.mayChangeRole(user, t.Role, now) {
-			return commands.Outcome{}, commands.Fail(commands.PermissionDenied)
-		}
-		leaving[t.User] = true
+	blocked, err := s.mayAct(user, targets, now)
+	if err != nil {
+		return commands.Outcome{}, mapIdentity(err)
 	}
+	leaving, kept := map[string]bool{}, targets[:0]
+	for _, t := range targets {
+		switch blocked[t.User] {
+		case bulkrevoke.ExcludedNotAvailable:
+			exclusions = append(exclusions, bulkrevoke.Exclusion{User: t.User, Reason: bulkrevoke.ExcludedNotAvailable})
+			continue
+		case bulkrevoke.ExcludedPermission:
+			exclusions = append(exclusions, bulkrevoke.Exclusion{User: t.User, Login: t.Login, Reason: bulkrevoke.ExcludedPermission})
+			continue
+		}
+		kept, leaving[t.User] = append(kept, t), true
+	}
+	if len(kept) == 0 && len(targets) > 0 {
+		return commands.Outcome{}, commands.Fail(commands.PermissionDenied)
+	}
+	targets = kept
 	if s.strandsAnchors(r.members, leaving, now) {
 		return commands.Outcome{}, commands.Fail(commands.PrerequisiteFailed)
 	}
@@ -117,11 +130,17 @@ func executeBulk(s *Server, ctx commands.Context, user string) (commands.Outcome
 	if err != nil {
 		return commands.Outcome{}, mapIdentity(err)
 	}
+	blocked, err := s.mayAct(user, m.Targets, now)
+	if err != nil {
+		return commands.Outcome{}, mapIdentity(err)
+	}
 	held, denied, leaving := map[string]string{}, []bulkrevoke.Target{}, map[string]bool{}
 	for _, t := range m.Targets {
 		switch {
 		case changedSince(t, r):
 			held[t.User] = bulkrevoke.HeldChanged
+		case blocked[t.User] != "":
+			held[t.User] = blocked[t.User]
 		default:
 			denied, leaving[t.User] = append(denied, t), true
 		}
@@ -206,4 +225,24 @@ func (s *Server) recordJob(v bulkrevoke.View) {
 		}
 		_ = s.bulk.Record(v.Workspace, v.ID, indexes, receipts)
 	}
+}
+
+func (s *Server) mayAct(user string, targets []bulkrevoke.Target, now time.Time) (map[string]string, error) {
+	ids := make([]string, len(targets))
+	for i, t := range targets {
+		ids[i] = t.User
+	}
+	visible, err := s.targetAreas()[areaUsers].visible(s, s.caller, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(targets))
+	for _, t := range targets {
+		if _, seen := visible[t.User]; !seen {
+			out[t.User] = bulkrevoke.ExcludedNotAvailable
+		} else if !s.mayChangeRole(user, t.Role, now) {
+			out[t.User] = bulkrevoke.ExcludedPermission
+		}
+	}
+	return out, nil
 }

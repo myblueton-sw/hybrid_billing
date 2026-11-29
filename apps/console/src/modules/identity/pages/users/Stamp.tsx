@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import { dateParts } from "./period-model";
+import { tags } from "./live-model";
 
 export function Stamp({ l, iso, date = true, time = true, zone = true }: { l: Locale; iso: string; date?: boolean; time?: boolean; zone?: boolean }) {
   if (!iso) return <>—</>;
@@ -21,4 +22,10 @@ export function fill(template: string, node: ReactNode, token = "{at}"): ReactNo
 
 export function At({ l, template, iso, date, time, zone }: { l: Locale; template: string; iso: string; date?: boolean; time?: boolean; zone?: boolean }) {
   return fill(template, <Stamp l={l} iso={iso} date={date} time={time} zone={zone} />);
+}
+
+export function serverStamp(l: Locale, iso: string | undefined): string | null {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return null;
+  return new Intl.DateTimeFormat(tags[l], { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(d) + " UTC";
 }

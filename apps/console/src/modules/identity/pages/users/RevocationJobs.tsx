@@ -8,7 +8,7 @@ import { b } from "./bulk-copy";
 import { groups, itemWords, jobWords, number, split } from "./bulk-model";
 import { ConfirmDialog, PreviewBody } from "./BulkPrepare";
 import { failureText, roleName } from "./live-model";
-import { At, fill, Stamp } from "./Stamp";
+import { At, Stamp, fill, serverStamp } from "./Stamp";
 import { Settings } from "./RolePeriod";
 import { w } from "./live-copy";
 import { m } from "./match-copy";
@@ -313,11 +313,11 @@ export default function RevocationJobs({ l, api, wide, initial, self, revision, 
       <div className="live-toolbar">
         <div className="live-heading">
           <h2 id="m01-jobs-title">{b.jobs(l)}</h2>
-          {at && <p className="live-meta">{fill(w.loadedAt(l, "{at}"), <bdi className="m01-part">{new Intl.DateTimeFormat(l === "ko" ? "ko-KR" : l === "ar" ? "ar" : "en-US", { timeStyle: "short" }).format(at)}</bdi>)}</p>}
+          {at && <p className="live-meta">{fill(w.loadedAt(l, "{at}"), <bdi className="m01-part">{serverStamp(l, at.toISOString())}</bdi>)}</p>}
         </div>
         <div className="live-tools"><button type="button" className="live-secondary" onClick={load}>{w.reload(l)}</button></div>
       </div>
-      {page?.started_at && <p className="m01-note"><At l={l} template={b.notKept(l)} iso={page.started_at} /></p>}
+      {page?.started_at && <p className="m01-note">{fill(b.notKept(l), <bdi className="m01-part">{serverStamp(l, page.started_at) ?? page.started_at}</bdi>)}</p>}
       {error !== null && <section className="live-error" role="alert"><h2>{w.loadFailed(l)}</h2><p>{failureText(l, error).body}</p>{page && <p className="m01-jobs-kept">{diagnosticCopy.kept(l)}</p>}<button type="button" className="live-secondary" onClick={load}>{c.tryAgain(l)}</button></section>}
       {!page && error === null && <p role="status" className="live-meta">{w.loading(l)}</p>}
       {page && open && !opened && error === null && <p role="status" className="live-meta m01-job-loading">{w.loading(l)}</p>}

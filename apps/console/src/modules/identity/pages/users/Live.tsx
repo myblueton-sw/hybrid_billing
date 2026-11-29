@@ -26,7 +26,7 @@ import { p } from "./period-copy";
 import { setting } from "./period-model";
 import "./live.css";
 import "./bulk.css";
-import { At, fill, Stamp } from "./Stamp";
+import { At, fill, serverStamp, Stamp } from "./Stamp";
 import { bare, fc } from "./filter-copy";
 import { filterKeys } from "./filter-model";
 import { appliedKeys, filterViews, linkOf, selectableIds, loginParts, lostPerson, membershipEnded, merge, noFilters, parseLink, queryOf, sameInstant, without as dropFilter, type FilterKey, type UserFilters } from "./filter-model";
@@ -118,11 +118,6 @@ export function FailureBox({ l, error, focusKey, describe = commandFailure }: {
   );
 }
 
-export function serverStamp(l: Locale, iso: string | undefined): string | null {
-  const d = iso ? new Date(iso) : null;
-  if (!d || Number.isNaN(d.getTime())) return null;
-  return new Intl.DateTimeFormat(tags[l], { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(d) + " UTC";
-}
 
 export function settles(e: unknown): boolean {
   return !(e instanceof AdminError) || !["unavailable", "limited", "unauthenticated", "reauth", "reauth_cancelled"].includes(e.failure);
@@ -903,7 +898,7 @@ export default function LiveUsers({ locale: l, view, session, onSignOut, onView,
               <h2>{title}</h2>
               {status === "ready" && users.length > 0 && <p className="live-meta m01-count">{count}</p>}
               <p className="live-meta m01-order">{fc.order(l)}</p>
-              {data && <p className="live-meta">{fill(w.loadedAt(l, "{at}"), <bdi className="m01-part" dir="ltr">{serverStamp(l, data.clock?.server_time) ?? new Intl.DateTimeFormat(tags[l], { timeStyle: "short" }).format(data.at)}</bdi>)}</p>}
+              {data && <p className="live-meta">{fill(w.loadedAt(l, "{at}"), <bdi className="m01-part">{serverStamp(l, data.clock?.server_time) ?? new Intl.DateTimeFormat(tags[l], { timeStyle: "short" }).format(data.at)}</bdi>)}</p>}
               {wide && !panel && <p className="live-meta">{w.pick(l)}</p>}
             </div>
             <div className="live-tools">

@@ -206,7 +206,7 @@ export const b = {
   endedN: (l: Locale, n: number) => t(l, `Discarded and expired (${n})`, `버림 및 만료(${n})`, `المتجاهَلة والمنتهية (${n})`),
   noJobsYet: (l: Locale) => t(l, "No revocation jobs.", "회수 작업이 없습니다.", "لا توجد مهام إبطال."),
   fromEarlier: (l: Locale) => t(l, "From an earlier server run", "이전 서버 실행에서 기록됨", "من تشغيل سابق للخادم"),
-  notKept: (l: Locale) => t(l, "Prepared lists from before the server started at {at} are not kept", "서버가 {at}에 시작되기 전의 준비 목록은 보관되지 않습니다", "لا تُحفظ القوائم المحضَّرة قبل بدء الخادم في {at}"),
+  notKept: (l: Locale) => t(l, "Prepared lists from before the server started at {at} are not kept.", "서버가 {at}에 시작되기 전의 준비 목록은 보관되지 않습니다.", "لا تُحفظ القوائم المحضَّرة قبل بدء الخادم في {at}."),
   words: (l: Locale, w: string) =>
     ({ draft: t(l, "Draft, not prepared", "초안, 준비 전", "مسودة، لم تُحضَّر"), prepared: t(l, "Prepared, not executed", "준비됨, 실행 전", "محضَّرة، لم تُنفَّذ"),
       running: t(l, "Running", "진행 중", "قيد التنفيذ"), unconfirmed: t(l, "Waiting: decision not confirmed", "대기: 결정 기록 미확정", "بانتظار: القرار غير مؤكَّد"),

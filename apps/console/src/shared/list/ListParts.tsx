@@ -137,3 +137,9 @@ export function ListSettings({ l, rows }: { l: Locale; rows: AccessSetting[] }) 
     </details>
   );
 }
+
+export function ScanRange({ l, checked, id }: { l: Locale; checked: number; id?: string }) {
+  const tag = l === "ko" ? "ko-KR" : l === "ar" ? "ar-u-nu-latn" : "en-US";
+  const text = checked > 0 ? counted(l, checked, lc.scanRange, { n: new Intl.NumberFormat(tag).format(checked) }) : lc.scanStopped(l);
+  return <p className="list-scan-range" id={id} role="status">{text}</p>;
+}

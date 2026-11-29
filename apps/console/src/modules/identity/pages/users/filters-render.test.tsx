@@ -67,6 +67,8 @@ test("the paging area words counts, scan stops, failures and restarts truthfully
     const stopped = area({ next: "a:u1", nextLogin: "ann@example.invalid", stopped: true });
     const squash = (t: string) => t.replace(/\s+/g, "");
     assert.ok(squash(stopped).includes(squash(fc.searchedUpTo(l).replace("{login}", "ann@example.invalid"))) && stopped.includes(fc.continueSearching(l)), l);
+    assert.ok(area({ next: "a:u1", nextLogin: "ann@example.invalid", stopped: true, checked: 1000 }).includes("1,000"), "the stopped search states its range: " + l);
+    assert.ok(!area({ next: "a:u1", checked: 1000 }).includes("1,000"), "the range is said only when the search stopped: " + l);
     const departed = area({ next: "d:user-9", nextLogin: "", stopped: true });
     assert.ok(squash(departed).includes(squash(fc.searchedUser(l).replace("{id}", "user-9"))), l);
     assert.ok(area({ next: "a:u1", paging: "failed" }).includes(fc.nextFailed(l)), l);

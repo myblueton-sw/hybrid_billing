@@ -17,7 +17,6 @@ export const sq = {
   previous: (l: Locale) => t(l,"Previous page","이전 페이지","الصفحة السابقة"),
   first: (l: Locale) => t(l,"First page","첫 페이지","الصفحة الأولى"),
   shown: (l: Locale,n: number) => t(l,`Rows on this page: ${n}`,`이 페이지의 행 ${n}개`,`صفوف هذه الصفحة: ${n}`),
-  stopped: (l: Locale) => t(l,"The scan limit was reached. This is not a final total; continue when available or narrow the filters.","조회 한도에 도달했습니다. 최종 전체 건수가 아닙니다. 다음 페이지가 있으면 계속하거나 필터를 좁히세요.","تم بلوغ حد الفحص. هذا ليس الإجمالي النهائي؛ انتقل إلى الصفحة التالية إن توفّرت أو ضيّق عوامل التصفية."),
   empty: (l: Locale) => t(l,"No matching recorded sessions on this page.","이 페이지에 일치하는 기록 세션이 없습니다.","لا توجد جلسات مسجّلة مطابقة في هذه الصفحة."),
   readFailed: (l: Locale) => t(l,"Could not read the fixed list. Retry without assuming any result.","고정 목록을 읽지 못했습니다. 결과를 추정하지 말고 다시 확인하세요.","تعذّرت قراءة القائمة الثابتة. أعد المحاولة دون افتراض أي نتيجة."),
   capacity: (l: Locale) => t(l,"The service cannot accept this request yet. Its configured capacity or request limit was reached. Try again later.","아직 이 요청을 접수할 수 없습니다. 설정된 용량 또는 요청 한도에 도달했습니다. 나중에 다시 시도하세요.","لا يمكن للخدمة قبول هذا الطلب بعد. تم بلوغ السعة أو حد الطلبات المعيّن. أعد المحاولة لاحقًا."),

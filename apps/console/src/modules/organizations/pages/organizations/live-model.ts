@@ -145,14 +145,14 @@ export function nextFocus(keys: FilterKey[], removed: FilterKey): FilterKey | ""
   return keys[at + 1] ?? keys[at - 1] ?? "";
 }
 
-export type Paged<T> = { rows: T[]; next: string; stopped: boolean; status: "loading" | "ready" | "error" | "more" | "moreFailed"; error: unknown };
+export type Paged<T> = { rows: T[]; next: string; stopped: boolean; checked?: number; status: "loading" | "ready" | "error" | "more" | "moreFailed"; error: unknown };
 
 export function firstPage<T>(): Paged<T> {
-  return { rows: [], next: "", stopped: false, status: "loading", error: null };
+  return { rows: [], next: "", stopped: false, checked: 0, status: "loading", error: null };
 }
 
-export function appended<T>(prev: Paged<T>, rows: T[], next: string, stopped: boolean): Paged<T> {
-  return { rows: [...prev.rows, ...rows], next, stopped, status: "ready", error: null };
+export function appended<T>(prev: Paged<T>, rows: T[], next: string, stopped: boolean, checked = 0): Paged<T> {
+  return { rows: [...prev.rows, ...rows], next, stopped, checked, status: "ready", error: null };
 }
 
 export type Count = { n: number; more: boolean };

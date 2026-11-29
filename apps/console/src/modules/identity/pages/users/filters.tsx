@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ListRestart } from "../../../../shared/list/ListParts";
+import { ListRestart, ScanRange } from "../../../../shared/list/ListParts";
 import type { Locale } from "../../../../shared/types";
 import close from "../../../../../../../packages/design-system/assets/icons/close.svg";
 import chevron from "../../../../../../../packages/design-system/assets/icons/chevron-down.svg";
@@ -142,8 +142,8 @@ export function SearchedUpTo({ l, next, login }: { l: Locale; next: string; logi
 
 export type Paging = "idle" | "more" | "failed" | "restart";
 
-export function PagingArea({ l, next, nextLogin, stopped, paging, changed, count, compact, picked = 0, onMore, onReload, onRestart }: {
-  l: Locale; next: string; nextLogin: string; stopped: boolean; paging: Paging; changed: boolean; count: string; compact: boolean; picked?: number;
+export function PagingArea({ l, next, nextLogin, stopped, checked = 0, paging, changed, count, compact, picked = 0, onMore, onReload, onRestart }: {
+  l: Locale; next: string; nextLogin: string; stopped: boolean; checked?: number; paging: Paging; changed: boolean; count: string; compact: boolean; picked?: number;
   onMore: () => void; onReload: () => void; onRestart: () => void;
 }) {
   const busy = paging === "more";
@@ -166,6 +166,7 @@ export function PagingArea({ l, next, nextLogin, stopped, paging, changed, count
       ) : next ? (
         <div className="m01-more">
           {stopped && <p role="status"><SearchedUpTo l={l} next={next} login={nextLogin} /></p>}
+          {stopped && <ScanRange l={l} checked={checked} />}
           <button type="button" className="live-secondary m01-more-button live-more" aria-disabled={busy || undefined} onClick={press}>
             {busy ? fc.loadingMore(l) : stopped ? fc.continueSearching(l) : w.more(l)}
           </button>

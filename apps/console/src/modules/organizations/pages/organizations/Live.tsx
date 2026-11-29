@@ -310,7 +310,7 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
     const ids = page.members.map((m) => m.member);
     const joined: Partial<Record<RelationKind, OrgMember[]>> = {};
     for (const k of ids.length ? joinKinds(rk) : []) joined[k] = (await store.org({ kind: k, member: ids })).members;
-    return { rows: accountRows(page.members, rk, joined, on), next: page.next, stopped: page.scan_stopped };
+    return { rows: accountRows(page.members, rk, joined, on), next: page.next, stopped: page.scan_stopped, checked: page.scan_budget };
   }, fail);
   const groupList = usePages<OrgTargetRow>(view === "groups" ? `g|${scope}|${groupKind}|${filters.q}` : null, async (after) => {
     const page = await store.targets({ kind: groupKind, q: filters.q || undefined, after: after || undefined, limit: listPage });
@@ -319,15 +319,15 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
   const memberFilter = { entity: filters.entity || undefined };
   const outside = usePages<OrgMember>(view === "groups" ? `o|${scope}|${groupKind}|${filters.entity}` : null, async (after) => {
     const page = await store.org({ kind: groupKind, subject: "account", unattributed: true, entity: memberFilter.entity, after: after || undefined, limit: listPage });
-    return { rows: page.members, next: page.next, stopped: page.scan_stopped };
+    return { rows: page.members, next: page.next, stopped: page.scan_stopped, checked: page.scan_budget };
   }, fail);
   const groupMembers = usePages<OrgMember>(view === "groups" && selectedGroup ? `m|${scope}|${groupKind}|${selectedGroup}|${filters.entity}` : null, async (after) => {
     const page = await store.org({ kind: groupKind, target: selectedGroup, ...memberFilter, after: after || undefined, limit: listPage });
-    return { rows: page.members, next: page.next, stopped: page.scan_stopped };
+    return { rows: page.members, next: page.next, stopped: page.scan_stopped, checked: page.scan_budget };
   }, fail);
   const results = usePages<OrgMember>(view === "history" && picking && historyQ ? `s|${scope}|${rk}|${historyQ}` : null, async (after) => {
     const page = await store.org({ kind: rk, q: historyQ, after: after || undefined, limit: searchPage });
-    return { rows: page.members, next: page.next, stopped: page.scan_stopped };
+    return { rows: page.members, next: page.next, stopped: page.scan_stopped, checked: page.scan_budget };
   }, fail);
   const timeline = usePages<OrgMember>(view === "history" && historyMember ? `t|${scope}|${rk}|${historyMember}` : null, async () => {
     const page = await store.org({ kind: rk, member: [historyMember] });
@@ -519,7 +519,7 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
   const pagedMeta = (p: Pager<unknown>, groups = false): ReactNode =>
     p.current && p.status !== "loading" && p.status !== "error" ? <>{countOf(p).n > 0 && <>{countText(l, countOf(p), groups)} · </>}{dated(o.relationshipsOn(l, day(l, on)))}</> : null;
   const more = (p: Pager<unknown>, groups = false) => (
-    <MoreBar l={l} next={p.next} stopped={p.stopped} status={p.status} count={countText(l, countOf(p), groups)} compact={!wide} onMore={p.more} />
+    <MoreBar l={l} next={p.next} stopped={p.stopped} checked={p.checked} status={p.status} count={countText(l, countOf(p), groups)} compact={!wide} onMore={p.more} />
   );
   const dated = (text: string): ReactNode => {
     const at = text.indexOf(day(l, on));
@@ -531,7 +531,7 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
   const readTree = async (list: string, after: string): Promise<Fetched<OrgTreeNode>> => {
     if (list === "unattributed") {
       const page = await store.org({ kind: "hierarchy", unattributed: true, after: after || undefined, limit: listPage });
-      return { rows: page.members.map((m) => unplaced(m, page.parties)), next: page.next, stopped: page.scan_stopped };
+      return { rows: page.members.map((m) => unplaced(m, page.parties)), next: page.next, stopped: page.scan_stopped, checked: page.scan_budget };
     }
     const page = await store.tree(list === "roots" ? {} : list === "detached" ? { group: "detached" } : { parent: list.slice(parentList.length) }, after);
     return { rows: page.nodes, next: page.next, stopped: page.scan_stopped };
@@ -720,7 +720,7 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
           )
         )}
         {groupMembers.current && groupMembers.rows.length === 0 && groupMembers.stopped && <p className="live-empty">{o.noMatchesYet(l)}</p>}
-        {groupMembers.current && <MoreBar l={l} next={groupMembers.next} stopped={groupMembers.stopped} status={groupMembers.status} count={countText(l, countOf(groupMembers))} compact={false} onMore={groupMembers.more} />}
+        {groupMembers.current && <MoreBar l={l} next={groupMembers.next} stopped={groupMembers.stopped} checked={groupMembers.checked} status={groupMembers.status} count={countText(l, countOf(groupMembers))} compact={false} onMore={groupMembers.more} />}
       </section>
     ) : !selected ? null : outsideRow ? memberDetail(facts?.hier, !!facts, outsideRow.name, true, planFor(groupKind, selected), !facts) : notInView;
     main = (
@@ -798,7 +798,7 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
               </>
             ))}
             {results.current && results.rows.length === 0 && results.stopped && <p className="live-empty">{o.noMatchesYet(l)}</p>}
-            {results.current && <MoreBar l={l} next={results.next} stopped={results.stopped} status={results.status} count={countText(l, countOf(results))} compact={!wide} onMore={results.more} />}
+            {results.current && <MoreBar l={l} next={results.next} stopped={results.stopped} checked={results.checked} status={results.status} count={countText(l, countOf(results))} compact={!wide} onMore={results.more} />}
           </>
         )}
         {historyMember && (

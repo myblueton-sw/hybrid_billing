@@ -6,6 +6,7 @@ import close from "../../../../../../../packages/design-system/assets/icons/clos
 import chevron from "../../../../../../../packages/design-system/assets/icons/chevron-down.svg";
 import { o } from "./live-copy";
 import { appliedKeys, label, relationKinds, validSearch, type Count, type FilterKey, type Filters } from "./live-model";
+import { ScanRange } from "../../../../shared/list/ListParts";
 
 export function entityName(entities: OrgParty[], id: string, l: Locale): string {
   const p = entities.find((e) => e.id === id);
@@ -173,8 +174,8 @@ export function SearchedThrough({ l, id }: { l: Locale; id: string }) {
   return <>{before}<bdi dir="ltr" className="live-mono">{id}</bdi>{after}</>;
 }
 
-export function MoreBar({ l, next, stopped, status, count, compact, onMore }: {
-  l: Locale; next: string; stopped: boolean; status: string; count: string; compact: boolean; onMore: () => void;
+export function MoreBar({ l, next, stopped, checked = 0, status, count, compact, onMore }: {
+  l: Locale; next: string; stopped: boolean; checked?: number; status: string; count: string; compact: boolean; onMore: () => void;
 }) {
   const busy = status === "more";
   if (status === "moreFailed") {
@@ -192,6 +193,7 @@ export function MoreBar({ l, next, stopped, status, count, compact, onMore }: {
       {stopped ? (
         <>
           <p role="status"><SearchedThrough l={l} id={next} /></p>
+          <ScanRange l={l} checked={checked} />
           <button type="button" className="live-secondary o01-more-button" aria-disabled={busy || undefined} onClick={press}>{busy ? o.loadingMore(l) : o.continueSearching(l)}</button>
         </>
       ) : (

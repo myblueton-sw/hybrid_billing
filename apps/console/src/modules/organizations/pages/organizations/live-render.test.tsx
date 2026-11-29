@@ -94,6 +94,7 @@ test("paging controls state certainty, scan stops and failures in text", () => {
     const busy = renderToStaticMarkup(<MoreBar l={l} next="m-9" stopped={false} status="more" count="" compact={false} onMore={noop} />);
     assert.ok(busy.includes('aria-disabled="true"') && plain(busy).includes(o.loadingMore(l)), l);
     const stopped = renderToStaticMarkup(<MoreBar l={l} next="m-9" stopped status="ready" count="" compact={false} onMore={noop} />);
+    assert.ok(renderToStaticMarkup(<MoreBar l={l} next="m-9" stopped checked={1000} status="ready" count="" compact={false} onMore={noop} />).includes("1,000"), "the range is stated when known");
     assert.ok(stopped.includes('role="status"') && stopped.includes('<bdi dir="ltr" class="live-mono">m-9</bdi>') && plain(stopped).includes(o.continueSearching(l)), l);
     assert.ok(stopped.replace(/<[^>]+>/g, "").includes(o.searchedThrough(l).replace("{id}", "m-9")), l);
     const failed = renderToStaticMarkup(<MoreBar l={l} next="m-9" stopped={false} status="moreFailed" count="" compact={false} onMore={noop} />);

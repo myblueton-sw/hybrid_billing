@@ -49,4 +49,18 @@ export const lc = {
     "work units": { en: ["1 record", "{n} records"], ko: "{n}건", ar: ["{n} سجل", "سجل واحد", "سجلّان", "{n} سجلات", "{n} سجلًا", "{n} سجل"] },
     seconds: { en: ["1 second", "{n} seconds"], ko: "{n}초", ar: ["{n} ثانية", "ثانية واحدة", "ثانيتان", "{n} ثوانٍ", "{n} ثانية", "{n} ثانية"] },
   } as Record<string, Plural>,
+  scanRange: {
+    en: ["The search checks up to 1 record per step and stopped before the end of the list. There may be more matches: continue, or change the filters.",
+      "The search checks up to {n} records per step and stopped before the end of the list. There may be more matches: continue, or change the filters."],
+    ko: "검색은 한 번에 최대 {n}건을 확인하며, 목록 끝에 닿기 전에 멈췄습니다. 일치하는 항목이 더 있을 수 있으니 계속 검색하거나 필터를 바꾸세요.",
+    ar: ["يفحص البحث حتى {n} سجل في كل خطوة، وتوقف قبل نهاية القائمة. قد توجد نتائج مطابقة أخرى: تابع البحث أو غيّر عوامل التصفية.",
+      "يفحص البحث سجلًا واحدًا في كل خطوة، وتوقف قبل نهاية القائمة. قد توجد نتائج مطابقة أخرى: تابع البحث أو غيّر عوامل التصفية.",
+      "يفحص البحث حتى سجلّين في كل خطوة، وتوقف قبل نهاية القائمة. قد توجد نتائج مطابقة أخرى: تابع البحث أو غيّر عوامل التصفية.",
+      "يفحص البحث حتى {n} سجلات في كل خطوة، وتوقف قبل نهاية القائمة. قد توجد نتائج مطابقة أخرى: تابع البحث أو غيّر عوامل التصفية.",
+      "يفحص البحث حتى {n} سجلًا في كل خطوة، وتوقف قبل نهاية القائمة. قد توجد نتائج مطابقة أخرى: تابع البحث أو غيّر عوامل التصفية.",
+      "يفحص البحث حتى {n} سجل في كل خطوة، وتوقف قبل نهاية القائمة. قد توجد نتائج مطابقة أخرى: تابع البحث أو غيّر عوامل التصفية."],
+  } as Plural,
+  scanStopped: (l: Locale) => t(l, "The search stopped before the end of the list. There may be more matches: continue, or change the filters.",
+    "목록 끝에 닿기 전에 검색이 멈췄습니다. 일치하는 항목이 더 있을 수 있으니 계속 검색하거나 필터를 바꾸세요.",
+    "توقف البحث قبل نهاية القائمة. قد توجد نتائج مطابقة أخرى: تابع البحث أو غيّر عوامل التصفية."),
 };

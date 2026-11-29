@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { appended, firstPage, type Paged } from "./live-model";
 
-export type Fetched<T> = { rows: T[]; next: string; stopped: boolean };
+export type Fetched<T> = { rows: T[]; next: string; stopped: boolean; checked?: number };
 export type Pager<T> = Paged<T> & { key: string | null; current: boolean; more: () => void; retry: () => void };
 
 export function usePages<T>(key: string | null, fetch: (after: string) => Promise<Fetched<T>>, onError: (err: unknown) => boolean): Pager<T> {
@@ -16,7 +16,7 @@ export function usePages<T>(key: string | null, fetch: (after: string) => Promis
     try {
       const page = await fetchRef.current(after);
       if (mine !== token.current) return;
-      setState({ ...appended(prev ?? firstPage<T>(), page.rows, page.next, page.stopped), key: owner });
+      setState({ ...appended(prev ?? firstPage<T>(), page.rows, page.next, page.stopped, page.checked ?? 0), key: owner });
     } catch (err) {
       if (mine !== token.current) return;
       if (errorRef.current(err)) return;

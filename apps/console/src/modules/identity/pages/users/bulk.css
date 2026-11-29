@@ -954,3 +954,15 @@ dialog.m01-confirm .m01-ink strong {
   font-weight: 600;
   line-height: 20px;
 }
+@media (min-width: 1024px) {
+  [data-security-screen="M01"] .m01-filter-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  }
+  [data-security-screen="M01"] .m01-filter-fields > .service-field { inline-size: auto; }
+  [data-security-screen="M01"] .m01-filter-fields .service-field select { inline-size: 100%; }
+  [data-security-screen="M01"] .m01-filter-fields > .m01-search { grid-column: span 2; }
+  [data-security-screen="M01"] .m01-filter-fields .m01-search input[type="search"] { inline-size: 100%; }
+  [data-security-screen="M01"] .m01-filter-fields .m01-search-row input[type="search"] { flex: 1 1 auto; min-inline-size: 0; }
+  [data-security-screen="M01"] .m01-filter-fields > .m01-field-adm { align-self: end; }
+}

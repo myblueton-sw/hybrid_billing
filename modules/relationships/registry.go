@@ -49,6 +49,7 @@ type Registry struct {
 	mu         sync.RWMutex
 	limits     Limits
 	clock      func() time.Time
+	binder     Binder
 	workspaces map[string]*workspace
 }
 
@@ -59,6 +60,18 @@ func NewRegistry(limits Limits, clock func() time.Time) (*Registry, error) {
 		return nil, ErrInvalid
 	}
 	return &Registry{limits: limits, clock: clock, workspaces: map[string]*workspace{}}, nil
+}
+
+func NewBoundRegistry(limits Limits, clock func() time.Time, binder Binder) (*Registry, error) {
+	if binder == nil {
+		return nil, ErrInvalid
+	}
+	r, err := NewRegistry(limits, clock)
+	if err != nil {
+		return nil, err
+	}
+	r.binder = binder
+	return r, nil
 }
 
 func (r *Registry) space(id string) *workspace {
@@ -218,7 +231,7 @@ func (r *Registry) Chain(workspaceID string, number uint64, member string, day D
 		return nil, ErrInvalid
 	}
 	chain := []string{}
-	for current := member; len(chain) <= MaxDepth; {
+	for current := member; len(chain) <= r.limits.Depth; {
 		parent, has := targetOn(found.timelines[key{Hierarchy, current}], day)
 		if !has {
 			break

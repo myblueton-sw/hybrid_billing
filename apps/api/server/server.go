@@ -318,6 +318,7 @@ func New(cfg Config) (*Server, error) {
 	if err := cfg.Org.validate(); err != nil {
 		return nil, err
 	}
+	s.relLimits.Depth = cfg.Org.HierarchyDepth
 	licenses, err := cfg.Plugins.licenses()
 	if err != nil {
 		return nil, err
@@ -345,7 +346,10 @@ func New(cfg Config) (*Server, error) {
 		func() (err error) { s.policy, err = authpolicy.NewRegistry(s.clock); return },
 		func() (err error) { s.passwords, err = passwords.New(s.clock, cfg.Passwords); return },
 		func() (err error) { s.orgs, err = organizations.NewRegistry(Installation); return },
-		func() (err error) { s.rels, err = relationships.NewRegistry(s.relLimits, s.clock); return },
+		func() (err error) {
+			s.rels, err = relationships.NewBoundRegistry(s.relLimits, s.clock, orgBinder{s.orgs})
+			return
+		},
 		func() (err error) {
 			s.lifecycleLimits = ContractLimits()
 			s.lifecycles, err = contracts.NewRegistry(s.lifecycleLimits, s.clock)

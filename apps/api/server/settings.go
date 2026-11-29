@@ -11,6 +11,7 @@ import (
 const (
 	SourceDefault   = "default"
 	SourceStartFlag = "start_flag"
+	SourceFixed     = "fixed"
 )
 
 type AccessSettings struct {
@@ -227,6 +228,7 @@ func retainedFormula(s AccessSettings) string {
 
 var settingNotes = map[string]string{
 	"bulk_revocation_retained_people_max": "; start is refused when (2 × bulk_revocation_jobs_kept + bulk_revocation_pending) × bulk_revocation_max_matching exceeds it",
+	"org_hierarchy_depth":                 "; ancestors on a dated hierarchy chain; 2 allows account → unit → legal entity and refuses account → unit → unit → legal entity",
 }
 
 func SettingNote(name string) string { return settingNotes[name] }

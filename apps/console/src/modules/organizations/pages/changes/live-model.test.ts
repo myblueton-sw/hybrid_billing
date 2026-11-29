@@ -4,7 +4,8 @@ import type { OrgMember, OrgParty, PlanRow } from "../../../../service/admin";
 import { planOf } from "../../../../service/admin";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
-import { arrival, currentView, draftLoad, groupRefusal, planTitle } from "./live-model";
+import { arrival, currentView, draftLoad, groupRefusal, knownRules, planTitle } from "./live-model";
+import { c as copy } from "./live-copy";
 import { adopted, afterConflict, baseBlocks, baseField, baseStale, canonicalRevision, conflictShown, fill, formStep, handoffHref, memberMode, prefilled, readHandoff, type Carried } from "./live-model";
 import { canActivate, showOpenCount, actionsFor, held, impactDone, impactOf, impactUnread, keepsAttempt, lead, membersKept, nameOf, react, refusal, blocked, closing, currentOn, findPlan, minFrom, needsTarget, partition, steps, targetChoices } from "./live-model";
 
@@ -305,4 +306,21 @@ test("an arrival is announced only when the loaded plan is in that state", () =>
   for (const [text, plan] of [["activated:9", p({})], ["activated:9", p({ state: "activated" })], ["discarded", p({})], ["sealed", undefined], ["rejected", p({ state: "discarded" })], ["sealed:x", p({})], ["", p({})]] as const) {
     assert.equal(arrival(text, plan), null, text);
   }
+});
+
+test("every known rule, including the binding, legal entity and workspace refusals, has its own copy in each language", () => {
+  for (const code of ["binding", "legal_entity", "workspace"]) assert.ok(knownRules.includes(code), code);
+  for (const code of knownRules) {
+    const titles = new Set<string>();
+    for (const l of ["en", "ko", "ar"] as const) {
+      const [title, body] = copy.rule(l, code);
+      assert.ok(title !== "" && !title.includes(code) && body !== "", `${code} ${l}`);
+      titles.add(title);
+    }
+    assert.equal(titles.size, 3, code);
+  }
+  assert.ok(copy.rule("ko", "legal_entity")[1].includes("법인") && copy.rule("ar", "legal_entity")[1].includes("كيان قانوني"));
+  assert.ok(copy.rule("ko", "workspace")[0].includes("업무 공간") && copy.rule("ar", "workspace")[0].includes("مساحة العمل"));
+  assert.ok(copy.rule("ko", "binding")[1].includes("원천 계정") && copy.rule("ar", "binding")[1].includes("حسابات مصدر"));
+  assert.deepEqual(copy.rule("en", "unheard_of"), ["Rule unheard_of", ""]);
 });

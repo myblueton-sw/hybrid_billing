@@ -148,12 +148,15 @@ func (l Limits) valid() bool {
 type Rule string
 
 const (
-	RuleRoles      Rule = "member_and_target"
-	RulePayerChain Rule = "payer_chain"
-	RuleCycle      Rule = "cycle"
-	RuleDepth      Rule = "depth"
-	RulePlanLimit  Rule = "plan_limit"
-	RuleNoChange   Rule = "no_change"
+	RuleRoles       Rule = "member_and_target"
+	RulePayerChain  Rule = "payer_chain"
+	RuleCycle       Rule = "cycle"
+	RuleDepth       Rule = "depth"
+	RulePlanLimit   Rule = "plan_limit"
+	RuleNoChange    Rule = "no_change"
+	RuleBinding     Rule = "binding"
+	RuleLegalEntity Rule = "legal_entity"
+	RuleWorkspace   Rule = "workspace"
 )
 
 type Violation struct {

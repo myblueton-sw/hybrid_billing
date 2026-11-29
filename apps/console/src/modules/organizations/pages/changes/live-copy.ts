@@ -101,7 +101,8 @@ export const c = {
       : s === "stopped" ? t(l, "Ends here", "여기서 종료", "تنتهي هنا") : s === "na" ? t(l, "Not reached", "진행 전", "لم تبدأ") : t(l, "Unknown", "알 수 없음", "غير معروفة"),
   approvalHeld: (l: Locale, b: string) =>
     b === "own" ? t(l, "Proposed by you", "직접 제안함", "اقترحتها أنت") : b === "own_draft" ? t(l, "Draft created or edited by you", "직접 만들거나 고친 초안", "مسودة أنشأتَها أو عدّلتها") : b === "stale" ? t(l, "Base changed", "기준 변경됨", "تغيّر الأساس")
-      : b === "passed" ? t(l, "Effective date passed", "적용 시작일 지남", "انقضى تاريخ السريان") : t(l, "Not available", "사용할 수 없음", "غير متاح"),
+      : b === "passed" ? t(l, "Effective date passed", "적용 시작일 지남", "انقضى تاريخ السريان")
+        : b === "violations" ? t(l, "Fails a relationship rule", "관계 규칙 위반", "يخالف قاعدة علاقات") : t(l, "Not available", "사용할 수 없음", "غير متاح"),
   heldLead: (l: Locale) => t(l, "Activation is held: the impact of this change on amounts, publication and ERP has not been calculated.", "활성화 보류: 이 변경의 금액·공개·ERP 영향이 계산되지 않았습니다.", "التفعيل معلَّق: لم يُحتسب أثر هذا التغيير على المبالغ والنشر وERP."),
   heldNext: (l: Locale) => t(l, "Impact calculation and the approval request are planned with the billing modules. Until then this plan can only be discarded.", "영향 계산과 승인 요청은 과금 모듈과 함께 제공될 예정입니다. 그전까지 이 계획은 폐기만 할 수 있습니다.", "سيُتاح احتساب الأثر وطلب الاعتماد مع وحدات الفوترة. حتى ذلك الحين لا يمكن إلا تجاهل هذه الخطة."),
   heldUnknownLead: (l: Locale) => t(l, "Activation is held: the impact of this change could not be read.", "활성화 보류: 이 변경의 영향을 확인하지 못했습니다.", "التفعيل معلَّق: تعذّرت قراءة أثر هذا التغيير."),
@@ -143,6 +144,7 @@ export const c = {
   kinds: (l: Locale) => t(l, "Changes by relationship", "관계 종류별 변경", "التغييرات حسب نوع العلاقة"),
   kindCols: (l: Locale) => [t(l, "Relationship", "관계 종류", "نوع العلاقة"), t(l, "Changed members", "변경된 구성원", "الأعضاء المتغيّرون"), t(l, "Entries before", "변경 전 항목", "الإدخالات قبل"), t(l, "Entries after", "변경 후 항목", "الإدخالات بعد"), t(l, "Earliest change", "가장 이른 변경일", "أقرب تاريخ تغيير")],
   violations: (l: Locale) => t(l, "Why this plan was rejected", "거부 사유", "سبب رفض الخطة"),
+  violationsHeld: (l: Locale) => t(l, "Why this plan cannot be activated", "활성화할 수 없는 사유", "سبب تعذّر تفعيل الخطة"),
   rule: (l: Locale, code: string): [string, string] =>
     code === "no_change" ? [t(l, "No change", "변경 없음", "لا تغيير"), t(l, "The change leaves the relationship as it is.", "이 변경으로 관계가 달라지지 않습니다.", "يترك التغيير العلاقة كما هي.")]
       : code === "cycle" ? [t(l, "Cycle", "순환", "حلقة"), t(l, "The organization would end up above itself.", "조직이 자기 자신의 상위가 됩니다.", "ستصبح المؤسسة فوق نفسها.")]
@@ -150,7 +152,19 @@ export const c = {
           : code === "payer_chain" ? [t(l, "Payer chain", "지급 주체 연쇄", "سلسلة جهات دافعة"), t(l, "The payer would itself have a payer at the same time.", "지급 주체에게 같은 기간에 또 다른 지급 주체가 생깁니다.", "سيكون للجهة الدافعة جهة دافعة أخرى في الوقت نفسه.")]
             : code === "member_and_target" ? [t(l, "Member and target", "구성원이자 대상", "عضو وهدف"), t(l, "The same ID would be both a member and a pool in this relationship.", "같은 ID가 이 관계에서 구성원이자 풀이 됩니다.", "سيكون المعرّف نفسه عضوًا ومجمعًا في هذه العلاقة.")]
               : code === "plan_limit" ? [t(l, "Too many problems", "문제 과다", "مشكلات كثيرة"), t(l, "More problems were found than can be listed.", "표시할 수 있는 것보다 많은 문제가 발견되었습니다.", "وُجدت مشكلات أكثر مما يمكن عرضه.")]
-                : [t(l, `Rule ${code}`, `규칙 ${code}`, `القاعدة ${code}`), ""],
+                : code === "binding" ? [t(l, "ID in the wrong place", "허용되지 않는 ID 위치", "معرّف في موضع غير مسموح"), t(l,
+                  "An ID is used where its kind is not allowed. A parent must be a registered legal entity or internal unit, and a legal entity has no parent. Only source accounts can be members of payers, pools and view groups, a payer must be a legal entity, and a pool or view group cannot be a legal entity or internal unit.",
+                  "ID가 그 종류에 허용되지 않는 위치에 쓰였습니다. 상위 조직은 등록된 법인 또는 내부 조직이어야 하며, 법인에는 상위 조직이 없습니다. 지급 주체·풀·조회 그룹의 구성원은 원천 계정만 될 수 있고, 지급 주체는 법인이어야 하며, 풀이나 조회 그룹은 법인이나 내부 조직일 수 없습니다.",
+                  "استُخدم معرّف في موضع لا يسمح به نوعه. يجب أن تكون الجهة الأم كيانًا قانونيًا أو وحدة داخلية مسجّلة، ولا تكون للكيان القانوني جهة أم. لا يكون أعضاء الجهات الدافعة والمجمعات ومجموعات العرض إلا حسابات مصدر، ويجب أن تكون الجهة الدافعة كيانًا قانونيًا، ولا يكون المجمع أو مجموعة العرض كيانًا قانونيًا أو وحدة داخلية.")]
+                  : code === "legal_entity" ? [t(l, "Another legal entity", "다른 법인", "كيان قانوني آخر"), t(l,
+                    "An internal unit would sit under another legal entity or under a unit of another legal entity. It can only be placed under its registered legal entity or a unit of that legal entity.",
+                    "내부 조직이 다른 법인이나 다른 법인의 내부 조직 아래에 놓이게 됩니다. 내부 조직은 등록된 법인 또는 그 법인의 내부 조직 아래에만 둘 수 있습니다.",
+                    "ستقع وحدة داخلية تحت كيان قانوني آخر أو تحت وحدة داخلية تابعة لكيان قانوني آخر. لا يمكن وضعها إلا تحت كيانها القانوني المسجّل أو تحت وحدة داخلية تابعة له.")]
+                    : code === "workspace" ? [t(l, "Workspace not available", "업무 공간 사용 불가", "مساحة العمل غير متاحة"), t(l,
+                      "This workspace is not registered or is suspended, so relationship changes cannot be checked or activated.",
+                      "이 업무 공간이 등록되어 있지 않거나 정지되어 관계 변경을 검사하거나 활성화할 수 없습니다.",
+                      "مساحة العمل هذه غير مسجّلة أو معلّقة، لذا لا يمكن فحص تغييرات العلاقات أو تفعيلها.")]
+                      : [t(l, `Rule ${code}`, `규칙 ${code}`, `القاعدة ${code}`), ""],
   impact: (l: Locale) => t(l, "Impact on amounts, publication and ERP", "금액·공개·ERP 영향", "الأثر على المبالغ والنشر وERP"),
   impactRows: (l: Locale) => [t(l, "Amounts", "금액", "المبالغ"), t(l, "Publication", "공개", "النشر"), "ERP"],
   notComputed: (l: Locale) => t(l, "Not calculated", "계산되지 않음", "لم يُحتسب"),
@@ -179,6 +193,7 @@ export const c = {
   activateBtn: (l: Locale, d: string) => t(l, `Activate, effective ${d}`, `활성화(${d}부터 적용)`, `تفعيل (يسري من ${d})`),
   activating: (l: Locale) => t(l, "Activating…", "활성화하는 중…", "جارٍ التفعيل…"),
   cancel: (l: Locale) => t(l, "Cancel", "취소", "إلغاء"),
+  violationsBlock: (l: Locale) => t(l, "This plan no longer passes the relationship rules, so it cannot be activated. See the reasons above, then discard it and propose the change again.", "이 계획은 더 이상 관계 규칙을 통과하지 못해 활성화할 수 없습니다. 위의 사유를 확인한 뒤 계획을 폐기하고 변경을 다시 제안하세요.", "لم تعد هذه الخطة تستوفي قواعد العلاقات، لذا لا يمكن تفعيلها. راجع الأسباب أعلاه، ثم تجاهل الخطة واقترح التغيير مرة أخرى."),
   blockedTitle: (l: Locale) => t(l, "Activation is not available", "지금은 활성화할 수 없습니다", "التفعيل غير متاح"),
   own: (l: Locale) => t(l, "You proposed this change. Another administrator must activate it.", "직접 제안한 변경입니다. 다른 관리자가 활성화해야 합니다.", "أنت من اقترح هذا التغيير، ويجب أن يفعّله مسؤول آخر."),
   ownDraft: (l: Locale) =>

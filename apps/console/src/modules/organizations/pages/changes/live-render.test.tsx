@@ -324,3 +324,33 @@ test("a further member page is appended only while the plan is in the state that
   assert.equal(unstated.rows.length, 1);
   for (const l of locales) assert.ok(c.membersChanged(l).length > 20);
 });
+
+test("binding, legal entity and workspace reasons render in each language, and a sealed plan's reasons say why it cannot be activated", () => {
+  const violations = [
+    { kind: "hierarchy", member: "unit-1", rule: "legal_entity" },
+    { kind: "payer", member: "le-1", rule: "binding" },
+    { kind: "", member: "", rule: "workspace" },
+  ];
+  for (const l of locales) {
+    const rejected = plain(detail(l, plan({ state: "rejected", blocked: "", violations })));
+    for (const v of violations) {
+      const [title, body] = c.rule(l, v.rule);
+      assert.ok(rejected.includes(title) && rejected.includes(body), `${l} ${v.rule}`);
+    }
+    assert.ok(rejected.includes(c.violations(l)) && !rejected.includes(c.violationsHeld(l)), l);
+    const held = plain(detail(l, plan({ violations: [{ kind: "hierarchy", member: "acct-1", rule: "binding" }] })));
+    assert.ok(held.includes(c.violationsHeld(l)) && !held.includes(c.violations(l)) && held.includes(c.rule(l, "binding")[0]), l);
+  }
+});
+
+test("a sealed plan that fails a relationship rule is blocked, says why and offers no activation", async () => {
+  const { blocked } = await import("./live-model");
+  const p = plan({ impact: computed, blocked: "violations", can_activate: false, violations: [{ kind: "hierarchy", member: "acct-1", rule: "binding" }] });
+  assert.equal(blocked(p), "violations");
+  for (const l of locales) {
+    const html = approval(l, p);
+    assert.ok(plain(html).includes(c.violationsBlock(l)) && plain(html).includes(c.blockedTitle(l)), l);
+    assert.ok(!html.includes("o02-open-activate"), l);
+    assert.ok(c.approvalHeld(l, "violations") !== c.approvalHeld(l, "other"), l);
+  }
+});

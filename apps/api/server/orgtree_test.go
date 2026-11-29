@@ -226,6 +226,11 @@ func buildTree(t *testing.T, s *Server, w treeWorld) bool {
 			t.Fatal(err)
 		}
 	}
+	return sealTree(t, s, w)
+}
+
+func sealTree(t *testing.T, s *Server, w treeWorld) bool {
+	t.Helper()
 	day := func(raw string) relationships.Day {
 		d, _ := parseDay(raw)
 		return d
@@ -375,6 +380,43 @@ func (f world) checkTree(w treeWorld, day string, limit int, exact bool, undecid
 	return len(detached), len(ref.cycles)
 }
 
+func (w treeWorld) bindable() bool {
+	entityOf := func(id string) string {
+		if w.kinds[id] == organizations.InternalUnit {
+			return w.parents[id]
+		}
+		return id
+	}
+	for member, spans := range w.lines {
+		for _, sp := range spans {
+			if _, party := w.kinds[sp.target]; !party || w.kinds[member] == organizations.LegalEntity {
+				return false
+			}
+			if w.kinds[member] == organizations.InternalUnit && entityOf(sp.target) != w.parents[member] {
+				return false
+			}
+		}
+	}
+	for _, day := range []string{"2026-01-01", "2026-05-01", "2026-07-01"} {
+		ref := w.reference(day)
+		for _, id := range ref.nodes {
+			if ref.onCycle(id) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func unboundRelationships(t *testing.T, s *Server) {
+	t.Helper()
+	unbound, err := relationships.NewRegistry(s.relLimits, s.clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.rels = unbound
+}
+
 func randomTree(r *rand.Rand, id string) treeWorld {
 	w := treeWorld{id: id, kinds: map[string]organizations.PartyKind{}, parents: map[string]string{}, lines: map[string][]spanned{}}
 	starts, ends := []string{"2026-01-01", "2026-05-01"}, []string{"", "2026-07-01"}
@@ -400,20 +442,37 @@ func randomTree(r *rand.Rand, id string) treeWorld {
 		}
 		return all[r.Intn(len(all))]
 	}
-	for _, unit := range units {
-		if r.Intn(3) == 0 {
-			w.lines[unit] = span(anyOf(entities, units))
+	arbitrary := r.Intn(4) == 0
+	for index, unit := range units {
+		if r.Intn(3) != 0 {
+			continue
 		}
+		same := []string{w.parents[unit]}
+		for _, below := range units[:index] {
+			if w.parents[below] == w.parents[unit] {
+				same = append(same, below)
+			}
+		}
+		target := same[r.Intn(len(same))]
+		if arbitrary {
+			target = anyOf(entities, units)
+		}
+		w.lines[unit] = span(target)
 	}
 	for _, le := range entities {
-		if r.Intn(2) == 0 && len(units) > 0 {
+		if arbitrary && r.Intn(2) == 0 && len(units) > 0 {
 			w.lines[le] = span(units[r.Intn(len(units))])
 		}
 	}
 	for _, account := range accounts {
-		if r.Intn(5) > 0 {
-			w.lines[account] = span(anyOf(entities, units, accounts[:1]))
+		if r.Intn(5) == 0 {
+			continue
 		}
+		target := slices.Concat(entities, units)[r.Intn(len(entities)+len(units))]
+		if arbitrary {
+			target = anyOf(entities, units, accounts[:1])
+		}
+		w.lines[account] = span(target)
 	}
 	for member, spans := range w.lines {
 		if spans[0].target == member {
@@ -426,29 +485,44 @@ func randomTree(r *rand.Rand, id string) treeWorld {
 func TestTreePagesMatchTheTreeBuiltFromEveryMember(t *testing.T) {
 	f := setup(t, SeedNone).ready()
 	r := rand.New(rand.NewSource(320))
-	built, withCycle, hanging := 0, 0, 0
+	built, refused, withCycle := 0, 0, 0
 	for round := 0; round < 400; round++ {
 		w := randomTree(r, fmt.Sprintf("tree-%03d", round))
-		if !buildTree(t, f.s, w) {
+		ok := buildTree(t, f.s, w)
+		if ok != w.bindable() {
+			t.Fatalf("%s: sealed %v, bindable %v: %+v", w.id, ok, w.bindable(), w)
+		}
+		if !ok {
+			refused++
 			continue
 		}
 		built++
 		for _, day := range []string{"2025-12-31", "2026-03-01", "2026-06-01", "2026-09-01"} {
-			entities, nodes := f.checkTree(w, day, 1+r.Intn(4), true)
-			if entities > 0 {
-				withCycle++
+			on, _ := parseDay(day)
+			for id, kind := range w.kinds {
+				active, _ := f.s.rels.Active(w.id)
+				chain, err := f.s.rels.Chain(w.id, active, id, on)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, above := range chain {
+					if w.kinds[above] == organizations.LegalEntity && (kind == organizations.LegalEntity || above != w.parents[id]) {
+						t.Fatalf("%s on %s: %s reaches %s, registered under %q", w.id, day, id, above, w.parents[id])
+					}
+				}
 			}
-			if nodes > entities {
-				hanging++
+			entities, nodes := f.checkTree(w, day, 1+r.Intn(4), true)
+			if entities > 0 || nodes > 0 {
+				withCycle++
 			}
 		}
 	}
-	if built < 100 || withCycle < 20 || hanging < 10 {
-		t.Fatalf("too little was compared: %d revisions, %d days with a cycle, %d with nodes hanging below one", built, withCycle, hanging)
+	if built < 200 || refused < 50 || withCycle != 0 {
+		t.Fatalf("%d revisions, %d refused, %d days with a cycle", built, refused, withCycle)
 	}
 }
 
-func TestTreeCycleThroughSeveralLegalEntities(t *testing.T) {
+func TestTreeCycleThroughSeveralLegalEntitiesNeedsUnboundData(t *testing.T) {
 	f := setup(t, SeedNone).ready()
 	w := treeWorld{id: "ring", kinds: map[string]organizations.PartyKind{}, parents: map[string]string{}, lines: map[string][]spanned{}}
 	const entities, stretch = 6, 30
@@ -465,8 +539,21 @@ func TestTreeCycleThroughSeveralLegalEntities(t *testing.T) {
 		w.lines[fmt.Sprintf("acct-%d", i)] = []spanned{{target: unit, from: "2026-01-01"}}
 	}
 	w.kinds["le-free"] = organizations.LegalEntity
-	if !buildTree(t, f.s, w) {
-		t.Fatal("the ring was refused")
+	if buildTree(t, f.s, w) {
+		t.Fatal("the ring was sealed through the bound registry")
+	}
+	info, err := f.s.rels.Plan("ring", "tree")
+	if err != nil || info.State != relationships.PlanRejected {
+		t.Fatalf("the ring plan %+v %v", info, err)
+	}
+	for _, v := range []relationships.Violation{{Kind: relationships.Hierarchy, Member: "le-0", Rule: relationships.RuleBinding}, {Kind: relationships.Hierarchy, Member: "mid-0-00", Rule: relationships.RuleBinding}} {
+		if !slices.Contains(info.Violations, v) {
+			t.Errorf("the ring was not refused for %+v", v)
+		}
+	}
+	unboundRelationships(t, f.s)
+	if !sealTree(t, f.s, w) {
+		t.Fatal("the ring was refused without binding")
 	}
 	if entities*(stretch+2) <= RelationshipLimits().Depth+2 {
 		t.Fatal("the ring is not longer than one stretch may be")
@@ -484,6 +571,7 @@ func TestTreeCycleThroughSeveralLegalEntities(t *testing.T) {
 
 func TestTreeStaysWithinItsScanBudget(t *testing.T) {
 	f := setup(t, SeedNone).ready()
+	unboundRelationships(t, f.s)
 	w := treeWorld{id: "wide", kinds: map[string]organizations.PartyKind{"le-0": organizations.LegalEntity, "unit-0": organizations.InternalUnit}, parents: map[string]string{"unit-0": "le-0"}, lines: map[string][]spanned{}}
 	for i := 0; i < 60; i++ {
 		to := "2026-03-01"

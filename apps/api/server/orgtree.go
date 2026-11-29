@@ -199,7 +199,7 @@ func (c *treeScan) detached() ([]placement, error) {
 	const unvisited, onPath, done = 0, 1, 2
 	colour := map[string]int{}
 	found := map[string]bool{}
-	steps, most := 0, (orgCap+1)*(RelationshipLimits().Depth+2)
+	steps, most := 0, (orgCap+1)*(c.s.relLimits.Depth+2)
 	for _, start := range c.parties {
 		if start.party.Kind != organizations.LegalEntity || start.source != "relationship" {
 			continue

@@ -238,9 +238,10 @@ func (s *Server) checkIDs(ws string, active uint64, kind relationships.Kind, c p
 	for _, p := range parties {
 		party[p.ID] = p
 	}
-	if p, isParty := party[c.Member]; isParty && (p.Kind == organizations.LegalEntity || kind != relationships.Hierarchy || p.State != organizations.Active) {
+	member, memberParty := party[c.Member]
+	if memberParty && (member.Kind == organizations.LegalEntity || kind != relationships.Hierarchy || member.State != organizations.Active) {
 		return refuse(commands.InvalidRequest, "member")
-	} else if !isParty {
+	} else if !memberParty {
 		found, err := s.knownIn(ws, active, func(_ relationships.Kind, line relationships.Timeline) bool { return line.Member == c.Member }, relationKinds...)
 		if err != nil {
 			return err
@@ -256,6 +257,9 @@ func (s *Server) checkIDs(ws string, active uint64, kind relationships.Kind, c p
 	case relationships.Hierarchy, relationships.Payer:
 		p, ok := party[c.Target]
 		if !ok || p.State != organizations.Active || (kind == relationships.Payer && p.Kind != organizations.LegalEntity) {
+			return refuse(commands.InvalidRequest, "target")
+		}
+		if memberParty && kind == relationships.Hierarchy && partyLegalEntity(p) != member.ParentID {
 			return refuse(commands.InvalidRequest, "target")
 		}
 		return nil
@@ -402,7 +406,7 @@ func (s *Server) sealPlan(ws string, active uint64, timelines []relationships.Ti
 		err = s.rels.Draft(ws, id, active)
 	}
 	if err != nil {
-		if errors.Is(err, relationships.ErrLimit) {
+		if errors.Is(err, relationships.ErrLimit) || errors.Is(err, relationships.ErrNotFound) || errors.Is(err, relationships.ErrState) {
 			return "", refuse(commands.PrerequisiteFailed)
 		}
 		return "", refuse(commands.InternalError)
@@ -457,6 +461,9 @@ func (h relationshipCommand) activate(ctx commands.Context) (string, map[string]
 		number, err = s.rels.Activate(ws, m.id, info.Digest, active)
 	}
 	if err != nil {
+		if errors.Is(err, relationships.ErrConflict) && len(s.planState(m).Violations) > 0 {
+			return "", nil, refuse(commands.PrerequisiteFailed)
+		}
 		return "", nil, refuse(commands.InvalidStage)
 	}
 	m.activated = number
@@ -625,6 +632,8 @@ func (s *Server) planRow(m *planMeta, active uint64, reader string, now time.Tim
 func blockedOf(m *planMeta, info relationships.PlanInfo, active uint64, impact planImpact, impactErr error, reader string, now time.Time) string {
 	from, _ := parseDay(m.change.From)
 	switch {
+	case len(info.Violations) > 0:
+		return "violations"
 	case info.Base != active:
 		return "stale"
 	case from.Before(today(now)):

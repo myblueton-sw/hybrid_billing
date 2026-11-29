@@ -323,7 +323,7 @@ func TestPlanReadsAcrossPagesAndLimits(t *testing.T) {
 	}
 	f.failed(t, "timelines fault on the target", f.proposeChange(root, "allocation_pool", "sample-acct-01", "set", "sample-pool-shared", "2026-12-01"), commands.DependencyUnavailable)
 	f.s.fault = func(at string) bool { return at == "plan-timelines" }
-	f.failed(t, "timelines fault while building a unit timeline", f.proposeChange(root, "hierarchy", "sample-unit-north-ops", "set", "sample-le-south", "2026-12-01"), commands.DependencyUnavailable)
+	f.failed(t, "timelines fault while building a unit timeline", f.proposeChange(root, "hierarchy", "sample-unit-north-ops", "set", "sample-unit-north-data", "2026-12-01"), commands.DependencyUnavailable)
 	f.s.fault = func(at string) bool { return at == "plan-draft" }
 	f.failed(t, "draft collision", f.proposeChange(root, "hierarchy", "sample-acct-01", "set", "sample-unit-north-data", "2026-12-01"), commands.InternalError)
 	f.s.fault = func(at string) bool { return at == "plan-activate" }

@@ -73,6 +73,9 @@ func (r *Registry) Draft(workspaceID, planID string, base uint64) error {
 	if !validID(workspaceID) || !validID(planID) {
 		return ErrInvalid
 	}
+	if _, err := r.directory(workspaceID); err != nil {
+		return err
+	}
 	if existing := r.workspaces[workspaceID]; existing == nil {
 		if base != 0 {
 			return ErrConflict
@@ -168,6 +171,13 @@ func (r *Registry) Seal(workspaceID, planID string, chunks int) (Preview, error)
 	if found.base != space.active {
 		return Preview{}, ErrConflict
 	}
+	dir, err := r.directory(workspaceID)
+	if unavailable(err) {
+		return reject(space, found, []Violation{{Rule: RuleWorkspace}}, false)
+	}
+	if err != nil {
+		return Preview{}, err
+	}
 	base := space.revisions[space.active]
 	manifest := []Timeline{}
 	entries := 0
@@ -192,7 +202,7 @@ func (r *Registry) Seal(workspaceID, planID string, chunks int) (Preview, error)
 		return reject(space, found, []Violation{{Rule: RuleNoChange}}, false)
 	}
 	candidate := apply(base, changed)
-	if violations, truncated := candidate.violations(r.limits); len(violations) > 0 {
+	if violations, truncated := candidate.violations(r.limits, dir); len(violations) > 0 {
 		return reject(space, found, violations, truncated)
 	}
 	found.digest = manifestDigest(workspaceID, base, manifest)
@@ -258,6 +268,21 @@ func (r *Registry) Activate(workspaceID, planID string, digest [32]byte, expecte
 		return 0, ErrConflict
 	}
 	next := apply(space.revisions[space.active], found.changed)
+	dir, err := r.directory(workspaceID)
+	if unavailable(err) {
+		found.violations, found.truncated = []Violation{{Rule: RuleWorkspace}}, false
+		return 0, ErrConflict
+	}
+	if err != nil {
+		return 0, err
+	}
+	set := map[Violation]struct{}{}
+	next.bind(dir, set)
+	if len(set) > 0 {
+		found.violations, found.truncated = bounded(set, r.limits)
+		return 0, ErrConflict
+	}
+	found.violations, found.truncated = nil, false
 	next.info = RevisionInfo{Number: space.active + 1, Recorded: r.clock(), Plan: planID, Digest: found.digest}
 	space.revisions = append(space.revisions, next)
 	space.active = next.info.Number

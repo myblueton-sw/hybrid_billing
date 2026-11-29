@@ -132,8 +132,9 @@ func (found *revision) walk(path []string, node string, interval Interval, depth
 	}
 }
 
-func (found *revision) violations(limits Limits) ([]Violation, bool) {
+func (found *revision) violations(limits Limits, dir Directory) ([]Violation, bool) {
 	set := map[Violation]struct{}{}
+	found.bind(dir, set)
 	for id := range found.members {
 		if disjointRoles(id.kind) {
 			if _, member := found.timelines[id]; member {

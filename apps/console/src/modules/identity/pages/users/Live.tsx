@@ -897,8 +897,10 @@ export default function LiveUsers({ locale: l, view, session, onSignOut, onView,
             <div className="live-heading">
               <h2>{title}</h2>
               {status === "ready" && users.length > 0 && <p className="live-meta m01-count">{count}</p>}
-              <p className="live-meta m01-order">{view === "invitations" ? fc.orderLogin(l) : fc.order(l)}</p>
-              {data && <p className="live-meta">{fill(w.loadedAt(l, "{at}"), <bdi className="m01-part">{serverStamp(l, data.clock?.server_time) ?? new Intl.DateTimeFormat(tags[l], { timeStyle: "short" }).format(data.at)}</bdi>)}</p>}
+              <p className="live-meta m01-listmeta">
+                <span className="m01-order">{view === "invitations" ? fc.orderLogin(l) : fc.order(l)}</span>
+                {data && <>{" · "}{fill(w.loadedAt(l, "{at}"), <bdi className="m01-part">{serverStamp(l, data.clock?.server_time) ?? new Intl.DateTimeFormat(tags[l], { timeStyle: "short" }).format(data.at)}</bdi>)}</>}
+              </p>
               {wide && !panel && <p className="live-meta">{w.pick(l)}</p>}
             </div>
             <div className="live-tools">

@@ -966,3 +966,7 @@ dialog.m01-confirm .m01-ink strong {
   [data-security-screen="M01"] .m01-filter-fields .m01-search-row input[type="search"] { flex: 1 1 auto; min-inline-size: 0; }
   [data-security-screen="M01"] .m01-filter-fields > .m01-field-adm { align-self: end; }
 }
+[data-security-screen="M01"] .live-heading .m01-listmeta {
+  flex-basis: 100%;
+  margin: 0;
+}

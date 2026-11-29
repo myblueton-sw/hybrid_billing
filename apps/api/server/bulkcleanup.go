@@ -30,7 +30,7 @@ func jobKinds() map[string]jobs.KindLimits {
 func cleanupTasks(maxMatching int) int { return max(100, (maxMatching+cleanupChunk-1)/cleanupChunk) }
 
 func (s AccessSettings) jobLimits() jobs.Limits {
-	return jobs.Limits{Jobs: jobsPerSpace, Tasks: cleanupTasks(s.BulkMaxMatching), Attempts: jobAttemptsMax, Changes: s.JobChangeRing,
+	return jobs.Limits{Jobs: jobsPerSpace, Tasks: max(cleanupTasks(s.BulkMaxMatching), s.ERPReconcileBatch), Attempts: jobAttemptsMax, Changes: s.JobChangeRing,
 		UnknownDisplay: jobs.UnknownDisplay(s.JobUnknownDisplay), Kinds: jobKinds()}
 }
 
@@ -226,7 +226,7 @@ func (s *Server) runWorker() {
 	if s.manual {
 		return
 	}
-	s.workers.Add(3)
+	s.workers.Add(4)
 	go func() {
 		defer s.workers.Done()
 		every(cleanupEvery, s.stop, s.wake, func() { s.drainCleanup() })
@@ -241,7 +241,12 @@ func (s *Server) runWorker() {
 			s.domain.Lock()
 			s.sweepRoles()
 			s.sweepJobs()
+			s.sweepObservations()
 			s.domain.Unlock()
 		})
+	}()
+	go func() {
+		defer s.workers.Done()
+		every(time.Duration(s.cfg.Access.ERPReconcileSeconds)*time.Second, s.stop, nil, s.reconcileRound)
 	}()
 }

@@ -627,3 +627,54 @@ Inbound signature verification is not covered. `SourceVerifier` has one implemen
 - `go test -race -count=1 ./modules/events/ ./modules/erpledger/`.
 - `go test -race -count=1` on the new server tests (`TestInbox|TestERPWebhook|TestSource|TestSampleSeedBinds`).
 - `go test -count=1 -timeout 40m ./apps/api/...`.
+
+# 14. Step 5 implementation
+
+Implemented on 2026-11-30 in `/private/tmp/hyb181e` (branch `feat/HYB-181-step5-reconcile`).
+
+## What was built
+
+- **`erpledger.Polled`** (R3, `modules/erpledger/poll.go`). For an equal revision and the same last observed state, it sets `Last`, moves `Next` by the connection interval, sets `Retries` to 0 and records `Watch.Revision`. It stores no observation and uses no slot. A lower revision, or an equal revision with a different state, is `ErrConflict`. A higher revision is refused with the new reason `newer_revision`, so the caller passes it to `Observe`. A submission that is no longer watched is refused with `wrong_state`, as `Checked` does. Assistants are refused.
+- **Error backoff.** `Checked` sets `Next` to now + Interval × 2^(Retries−1), capped at 24 h. A successful poll resets `Retries` to 0.
+- **Observation retention and capacity.** `EvictObservations(before)` drops observation records older than the cutoff and frees their slots. A replayed old observation is then `stale` and applies nothing. The settings `erp_observation_retention_days` (90, 1–3650) and `erp_observations` (100000, 100–10000000) replace `Observations: 100` in the seed. The sweep loop calls the eviction every 30 s.
+- **Orphans.** Orphans are deduplicated by connection, key, external reference and revision. Each one keeps its first record. They are bounded by `erp_observations`. A new distinct orphan beyond the bound is refused with `ErrLimit`, and a known one is still accepted.
+- **Additive reads.** `Workspaces()` and `ObservationCount(workspace)` were added.
+- **Kind `erp_status_reconcile`.** The worker is `system:erp-status`. The limits are 4 / 2 / 10, and the kind is repeatable and not cancellable. The read action is `reprocess_events`, and the kind is marked `scheduled`.
+- **Scheduler** (`apps/api/server/erpreconcile.go`). It runs every `erp_reconcile_round_seconds` (60, 10–3600). For each ledger workspace, it reads `Due` and groups the keys by connection through `SubmissionOf`. It keeps only connections that have `get_status`. It creates at most one open job per connection, with id `erp-status-<connection>-<round>`, holding at most `erp_reconcile_batch` (50, 1–1000) tasks.
+- **Worker.** It reads `StatusSource.Status` outside the domain lock. Then, under the lock, it rechecks the lease, the connection and the submission. It takes exactly one of these paths:
+  - an equal or lower revision goes to `Polled`;
+  - a higher revision goes to `Observe(source=poll)` with a deterministic `poll-` id, through `withEventsFrom`, so `erp.submission_observed` is staged only for `applied` or `diverged`;
+  - a timeout or error goes to `Checked`.
+
+  A conflict is counted as attention per connection, logged and checked as `error`. The task then fails permanently, and the ledger watch schedules the next read.
+- **Read-only.** The worker calls only `SubmissionOf`, `ConnectionOf`, `Polled`, `Observe` and `Checked`. It never calls `Prepare` or `Command`, and it changes no amount or authority.
+
+## Deviations
+
+- **The state after a timeout.** The rule "a single timeout does not move" is applied to the schedule: the first failure waits exactly one interval. The existing rule that a check failure moves `sent` to `unknown` is kept, because existing tests and the resend block depend on it.
+- **Orphans have no retention.** They outlive observation eviction, so that a replay after eviction is deduplicated. No dismiss operation exists.
+- **No manual run.** `erp_status_reconcile_request` was not built. The kind-table test now exempts scheduled kinds from naming a mutating command.
+- **Read action.** `prepare_erp_record` is not an installation action, so the kind uses `reprocess_events`.
+- **Cancellable.** This value was undecided, and it is set to false.
+- **Long ids.** A connection whose job id would exceed 107 bytes is skipped and counted.
+
+## Review conditions (2026-11-30): approved with two conditions, both applied
+
+- **C-a, behind.** When the ERP reports a revision lower than the recorded one, `Polled` treats it as behind. It sets `Last`, moves `Next` by the normal interval, leaves `Retries` unchanged and applies nothing. The worker counts it per connection (`reconcileView.Behind`), logs `erp_status_behind` and completes the task, without calling `Checked`. Only an equal revision with a different state is still `ErrConflict` and takes the error path. Tests: `TestPolledBehindMovesNextWithoutBackoff` and `TestReconcileBehindIsNotAnError`.
+- **C-b, orphans bounded by age.** `EvictObservations` now also evicts orphans older than the cutoff, together with the observations, and frees their deduplication keys. Within the window, a replay with any observation id is deduplicated by connection, key, external reference and revision. After the window, the same orphan is recorded again. Orphans also stay capped by `erp_observations`. Test: `TestOrphansAreDeduplicatedWithinTheWindowAndEvictedByAge`. This replaces the "orphans have no retention" deviation above.
+
+## Residuals
+
+- **DB-12 is not live.** No status source is connected, so no submission is reconciled by polling.
+- **No manual-run command.** `erp_status_reconcile_request` does not exist.
+- **No ERP status source is connected.** `Server.status` is nil in production, so the scheduler creates no jobs, and `reconcileStatus().Source` is `none`. The sample connection has no `get_status`. Only a test-only synthetic source exists. A real adapter is out of scope (section 6).
+- No route shows the reconcile attention or the orphans.
+- There is no persistence.
+- An independent change review is required, because this step touches a tenant boundary and DB-12.
+
+## Verification
+
+- `go build ./...`, `go vet` and gofmt.
+- `go test -race -count=1 ./modules/erpledger ./modules/jobs`.
+- `go test -race -run TestReconcile ./apps/api/server`.
+- `go test -count=1 -timeout 40m ./apps/api/...`.

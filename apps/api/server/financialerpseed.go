@@ -20,7 +20,7 @@ func (s *Server) seedDocumentERP() error {
 	if err != nil {
 		return err
 	}
-	r, err := erpledger.NewRegistry(numbers, erpledger.Limits{Workspaces: 2, Connections: 10, Mappings: 1000, Anchors: 100, Submissions: 100, Lines: 100, Documents: 100, Rows: 100, Observations: 100, Links: 100, Surveys: 100}, s.clock)
+	r, err := erpledger.NewRegistry(numbers, erpledger.Limits{Workspaces: 2, Connections: 10, Mappings: 1000, Anchors: 100, Submissions: 100, Lines: 100, Documents: 100, Rows: 100, Observations: s.cfg.Access.ERPObservations, Links: 100, Surveys: 100}, s.clock)
 	if err != nil {
 		return err
 	}

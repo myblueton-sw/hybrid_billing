@@ -42,6 +42,7 @@ type space struct {
 	documents    map[string]*document
 	observations map[string]*ObservationView
 	orphans      []ObservationView
+	orphanSeen   map[string]bool
 }
 
 type Registry struct {
@@ -133,7 +134,7 @@ func (r *Registry) Connect(workspace string, c Connection, actor Actor) (Connect
 			connections: map[string]*connection{}, mappings: map[mappingKey]*MappingView{}, anchors: map[string]*Anchor{},
 			anchorAuthor: map[string]string{}, covering: map[string][]*Anchor{}, surveys: map[surveyKey]*SurveyView{},
 			submissions: map[string]*submission{}, bySource: map[string][]*submission{}, externals: map[string]*submission{},
-			documents: map[string]*document{}, observations: map[string]*ObservationView{},
+			documents: map[string]*document{}, observations: map[string]*ObservationView{}, orphanSeen: map[string]bool{},
 		}
 		r.workspaces[workspace] = s
 	} else if len(s.connections) >= r.limits.Connections {

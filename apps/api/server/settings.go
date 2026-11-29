@@ -89,6 +89,11 @@ type AccessSettings struct {
 	InboxSources        int
 	InboxSeen           int
 	InboxRevisions      int
+
+	ERPObservationDays  int
+	ERPObservations     int
+	ERPReconcileSeconds int
+	ERPReconcileBatch   int
 }
 
 type AccessSetting struct {
@@ -166,6 +171,13 @@ var eventSettings = []AccessSetting{
 	{"event_inbox_revisions", "event-inbox-revisions", "subjects per workspace", 100000, 100, 10000000, func(s *AccessSettings) *int { return &s.InboxRevisions }},
 }
 
+var erpSettings = []AccessSetting{
+	{"erp_observation_retention_days", "erp-observation-retention-days", "days", 90, 1, 3650, func(s *AccessSettings) *int { return &s.ERPObservationDays }},
+	{"erp_observations", "erp-observations", "observations per workspace", 100000, 100, 10000000, func(s *AccessSettings) *int { return &s.ERPObservations }},
+	{"erp_reconcile_round_seconds", "erp-reconcile-round-seconds", "seconds", 60, 10, 3600, func(s *AccessSettings) *int { return &s.ERPReconcileSeconds }},
+	{"erp_reconcile_batch", "erp-reconcile-batch", "submissions per connection", 50, 1, 1000, func(s *AccessSettings) *int { return &s.ERPReconcileBatch }},
+}
+
 const (
 	JobUnknownAlways   = "always"
 	JobUnknownWhenIdle = "when_idle"
@@ -189,7 +201,7 @@ func CredentialSettingList() []AccessSetting {
 }
 
 func settingGroups() [][]AccessSetting {
-	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings}
+	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings, erpSettings}
 }
 
 func allSettings() []AccessSetting {

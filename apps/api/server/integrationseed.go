@@ -8,6 +8,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/myblueton-sw/hybrid_billing/modules/egress"
 	"github.com/myblueton-sw/hybrid_billing/modules/events"
 	"github.com/myblueton-sw/hybrid_billing/modules/plugins"
 	"github.com/myblueton-sw/hybrid_billing/modules/webhooks"
@@ -432,6 +433,7 @@ func (s *Server) seedIntegrations(now time.Time) error {
 		func() error { return s.approveType(typeInvoice, []string{"invoice_id"}, first, second) },
 		func() error { return s.approveType(typePayment, []string{"payment_id"}, first, second) },
 		func() error { return s.seedPlugins(now) },
+		s.seedDestinations,
 		func() (err error) {
 			feed, _, err = s.subscriptionPropose(webhooks.Subscription{ID: sampleSubscription, Subscriber: sampleSubscriber, Destination: "sample-erp-webhook",
 				Types: []string{typeInvoice}}, ann, installSeedReason)
@@ -474,4 +476,23 @@ func (s *Server) seedIntegrations(now time.Time) error {
 			return err
 		},
 	)
+}
+
+func (s *Server) seedDestinations() error {
+	ws := s.Workspace()
+	ann, bob := egress.Actor{ID: SampleAdmin, Kind: egress.KindHuman}, egress.Actor{ID: SampleAdmin2, Kind: egress.KindHuman}
+	for _, d := range sampleDestinations {
+		if _, err := s.egress.Propose(ws, egress.Destination{ID: d.id, URL: d.url}, ann); err != nil {
+			return err
+		}
+		if _, err := s.egress.Approve(ws, d.id, bob); err != nil {
+			return err
+		}
+		if d.state == egress.StateStopped {
+			if _, err := s.egress.Stop(ws, d.id, ann); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

@@ -336,3 +336,46 @@ The re-review's non-blocking notes are also adopted:
 - `erpledger.Polled` refuses a submission that is no longer watched, as `Checked` does;
 - orphan observations replayed after eviction are deduplicated by (submission, revision) and bounded;
 - an entry whose type was revoked after staging is moved to a terminal "dropped with attention" state and frees its slot.
+
+# 8. Step 7 implementation
+
+Implemented on 2026-11-29 in `/private/tmp/hyb181g` (branch `feat/HYB-181-step7-egress`).
+
+## What was built
+
+- `modules/egress`: the destination registry and the address policy.
+  - The URL must be `https` and must carry no user info.
+  - One human proposes and a different human approves. Stopping or revoking takes `stop_channels`.
+  - A URL or allowlist change is a new proposal. The approved configuration stays in effect until the new proposal is approved.
+  - A stopped destination becomes active again when a new proposal is approved. A revoked destination is terminal.
+- `apps/api/server/egresscmds.go` adds four commands:
+  - `integrations.destination_propose` (`administer_channels`);
+  - `integrations.destination_approve` (`approve_channels`), which refuses any client other than the console, so a human approves;
+  - `integrations.destination_stop` and `integrations.destination_revoke` (`stop_channels`).
+- `apps/api/server/webhooksender.go` holds the sender and `deliverWebhooks`, which runs Confirm, then the registry target, then the send, then Report.
+- The seeded sample destinations are created through propose and approve. `integrationDestinations` reads the registry.
+
+## Address policy after the security review (S1)
+
+- **Allowlistable ranges.** Only `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10` and `fc00::/7` can be allowlisted. Any other prefix is refused when it is proposed.
+- **Never permitted, even when allowlisted.** `Permitted` also enforces these ranges.
+  - Loopback, unspecified (`0.0.0.0/8`, `::/96`), link-local (`169.254.0.0/16`, `fe80::/10`), multicast and broadcast.
+  - `192.0.0.0/24`, `198.18.0.0/15` and `240.0.0.0/4`.
+  - `64:ff9b::/96`, `64:ff9b:1::/48`, `2002::/16`, `2001::/32` and `100::/64`.
+- **Metadata.** `169.254.169.254` and `fd00:ec2::254` are always refused. This includes `169.254.170.2`, which falls in the link-local range.
+- **Normalisation.** Addresses are unmapped and their zone is removed before the check.
+
+## Deviations
+
+- **No scheduled caller.** Nothing calls `deliverWebhooks` on a schedule. The seeded destinations use `.invalid` hosts, so a loop would trigger real DNS lookups. The seed keeps its scripted outcomes.
+- **Blocked address.** A resolved address that is blocked is reported as `rejected` and dead-lettered.
+- **Oversized response.** A response body over 64 KiB is classified by its status code. The send is marked truncated and logged as `webhook_response_truncated`.
+- **Guard-test exemptions.** Both exemptions are limited to `webhooksender.go`:
+  - two `context.WithTimeout` calls, for the network deadlines;
+  - Confirm and Report, called only from `deliverWebhooks`.
+- **Source value.** The destination `source` value changed from `sample_allowlist` to `approved_registry`. The console label was updated. Its Korean and Arabic text is unreviewed. The console sentence that says the destinations are a fixed sample allowlist is now inaccurate and needs a reviewed copy change.
+
+## Review
+
+- **Result.** The independent security review approved step 7 with conditions. S1, rejecting API-client approval, and the extra ranges, truncation and source rename are applied.
+- **Residual (QA-05).** Outbound sending is a residual until a scheduled caller of `deliverWebhooks` exists.

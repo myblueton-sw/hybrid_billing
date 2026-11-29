@@ -36,7 +36,7 @@ const sample = {
   },
   channels: {
     state: "configured",
-    destinations: [{ id: "sample-erp-webhook", state: "active", source: "sample_allowlist" }],
+    destinations: [{ id: "sample-erp-webhook", state: "active", source: "approved_registry" }],
     subscribers: ["sample-erp-connector"],
     subscriptions: [{ id: "s1", target: "webhook-subscription:s1", types: ["invoice.issued"], state: "active", cursor: 3, lag: 0, gaps: [{ after: 1, to: "x" }], actions: { pause: { allowed: true, blocked: "" }, revoke: { allowed: true, blocked: "x" } } }],
   },

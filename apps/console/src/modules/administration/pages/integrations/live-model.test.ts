@@ -45,7 +45,7 @@ function page(over: { modules?: Record<string, unknown>; channels?: Record<strin
     },
     channels: {
       state: "configured",
-      destinations: [{ id: "erp", state: "active", source: "sample_allowlist" }, { id: "legacy", state: "inactive", source: "sample_allowlist" }],
+      destinations: [{ id: "erp", state: "active", source: "approved_registry" }, { id: "legacy", state: "inactive", source: "approved_registry" }],
       subscribers: ["sample-erp-connector"],
       subscriptions: [sub("s1", "active", other, ["invoice.issued"])],
       ...over.channels,

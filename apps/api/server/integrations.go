@@ -811,16 +811,17 @@ func (s *Server) channelsAndEvents(reader *viewer) (channelsSection, eventsSecti
 	channels := channelsSection{State: configured(len(c.subscriptions) > 0), Destinations: []destinationRow{}, Subscribers: []string{sampleSubscriber},
 		Subscriptions: []subscriptionRow{}, Actions: map[string]availability{"propose": allow(reader.blocked(subProposeKind, ""))}}
 	feed := eventsSection{State: configured(len(c.types) > 0), Types: []typeRow{}, Deliveries: []deliveryRow{}, More: []string{}, Next: map[string]string{}, Dispatcher: notConnected}
-	for _, d := range webhookDestinations {
-		channels.Destinations = append(channels.Destinations, destinationRow{ID: d.id, State: d.state, Source: allowlistSource})
+	listed, err := s.egress.List(s.bootWorkspace)
+	for _, d := range listed {
+		channels.Destinations = append(channels.Destinations, destinationRow{ID: d.Destination.ID, State: hookState(d.State), Source: allowlistSource})
 	}
 	for _, t := range c.types {
 		feed.Types = append(feed.Types, typeRow{Name: t.name, SchemaVersion: t.version, Fields: append([]string{}, t.fields...), State: "active", Proposer: t.proposer,
 			ProposerLogin: s.loginOf(t.proposer), Approver: t.approver, ApproverLogin: s.loginOf(t.approver)})
 	}
-	floor, head, err := newOutboxReader(s).Bounds(s.bootWorkspace)
+	floor, head, berr := newOutboxReader(s).Bounds(s.bootWorkspace)
 	feed.Outbox = outboxRow{Floor: floor, Head: head}
-	errs := []error{err}
+	errs := []error{err, berr}
 	for _, e := range c.subscriptions {
 		v, err := s.subscriptionOf(e.id)
 		if errors.Is(err, webhooks.ErrNotFound) {

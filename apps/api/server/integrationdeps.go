@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sync"
 
+	"github.com/myblueton-sw/hybrid_billing/modules/egress"
 	"github.com/myblueton-sw/hybrid_billing/modules/events"
 	"github.com/myblueton-sw/hybrid_billing/modules/webhooks"
 )
@@ -17,7 +18,7 @@ const (
 	samplePayments     = "sample-payments-feed"
 	sampleWebhookKey   = "sample-webhook-key-1"
 	sampleEgress       = "sample-erp"
-	allowlistSource    = "sample_allowlist"
+	allowlistSource    = "approved_registry"
 )
 
 var (
@@ -26,24 +27,39 @@ var (
 	errRedirect = errors.New("redirects are not connected")
 )
 
-type sampleDestination struct {
+func EgressLimits() egress.Limits {
+	return egress.Limits{Workspaces: 2, Destinations: 16, Allowlist: 8}
+}
+
+var sampleDestinations = []struct {
 	id    string
+	url   string
 	state string
+}{
+	{"sample-erp-webhook", "https://sample-erp.invalid/webhooks", egress.StateActive},
+	{"sample-legacy-webhook", "https://sample-legacy.invalid/webhooks", egress.StateStopped},
+	{"sample-payments-webhook", "https://sample-payments.invalid/webhooks", egress.StateActive},
 }
 
-var webhookDestinations = []sampleDestination{
-	{"sample-erp-webhook", webhooks.DestinationActive},
-	{"sample-legacy-webhook", webhooks.DestinationInactive},
-	{"sample-payments-webhook", webhooks.DestinationActive},
-}
-
-func destinationState(id string) (string, bool) {
-	for _, d := range webhookDestinations {
-		if d.id == id {
-			return d.state, true
-		}
+func hookState(state string) string {
+	switch state {
+	case egress.StateActive:
+		return webhooks.DestinationActive
+	case egress.StateRevoked:
+		return webhooks.DestinationRevoked
 	}
-	return webhooks.DestinationInactive, false
+	return webhooks.DestinationInactive
+}
+
+func (s *Server) destinationState(workspace, id string) (string, bool, error) {
+	v, err := s.egress.Destination(workspace, id)
+	switch {
+	case errors.Is(err, egress.ErrNotFound), errors.Is(err, egress.ErrInvalid):
+		return webhooks.DestinationInactive, false, nil
+	case err != nil:
+		return "", false, err
+	}
+	return hookState(v.State), true, nil
 }
 
 type integrationDestinations struct{ s *Server }
@@ -52,11 +68,8 @@ func (d integrationDestinations) State(workspace, destination string) (string, e
 	if d.s.faulty("destinations") {
 		return "", errStandIn
 	}
-	state, _ := destinationState(destination)
-	if workspace != d.s.bootWorkspace {
-		state = webhooks.DestinationInactive
-	}
-	return state, nil
+	state, _, err := d.s.destinationState(workspace, destination)
+	return state, err
 }
 
 func (d integrationDestinations) Active(workspace, destination string) (bool, error) {

@@ -449,6 +449,11 @@ function AccountWorkspace({
           </button>
         </div>
       </div>
+      {read.result.state === "ready" && (
+        <div className="svc-admission">
+          <Facts items={[[t(l, "admission"), bdi(read.result.value.admission.recorded + " / " + read.result.value.admission.limit)]]} />
+        </div>
+      )}
       <div className="live-users" data-wide={wide && panel ? "true" : "false"}>
         <div className="live-list live-sections" hidden={!!panel && !wide}>
           <div className="svc-list-stack">
@@ -470,16 +475,6 @@ function AccountWorkspace({
           >
             {(page) => (
               <div className="svc-list-body">
-                <Facts
-                  items={[
-                    [
-                      t(l, "admission"),
-                      bdi(
-                        page.admission.recorded + " / " + page.admission.limit,
-                      ),
-                    ],
-                  ]}
-                />
                 <PageSummary l={l} page={page} summaryRef={focus.summary} none={v.noAccounts(l)} filtered={filtersApplied("accounts", query)} />
                 {page.rows.length > 0 && (
                 <AccountTable

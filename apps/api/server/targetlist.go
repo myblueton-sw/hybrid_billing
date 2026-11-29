@@ -40,9 +40,11 @@ type targetArea struct {
 	visible func(s *Server, actor identity.Verifier, ids []string) (map[string]listedTarget, error)
 }
 
-func (s *Server) targetAreas() map[string]targetArea {
+func targetAreaTable() map[string]targetArea {
 	return map[string]targetArea{areaUsers: {name: areaUsers, allowed: usersAreaAllowed, match: usersAreaMatch, basis: (*Server).listVersion, visible: usersAreaVisible}}
 }
+
+func (s *Server) targetAreas() map[string]targetArea { return s.areas }
 
 func usersAreaAllowed(s *Server, answer gate.Answer, workspace string) bool {
 	if workspace != s.bootWorkspace {

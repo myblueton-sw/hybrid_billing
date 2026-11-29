@@ -133,6 +133,56 @@ func addMatching(s *Server, ctx commands.Context, user string) (commands.Outcome
 	return commands.Outcome{ResultRevision: s.Next(), BusinessState: "draft", Fields: fields}, nil
 }
 
+func addTargetList(s *Server, ctx commands.Context, user string) (commands.Outcome, error) {
+	area := s.targetAreas()[areaUsers]
+	if !area.allowed(s, s.answer, ctx.Workspace) {
+		return commands.Outcome{}, commands.Fail(commands.PermissionDenied)
+	}
+	list, ids, err := s.targets.Effective(areaUsers, ctx.Workspace, user, ctx.Fields["target_list"], ctx.Fields["digest"])
+	if err != nil {
+		return commands.Outcome{}, targetListError(err)
+	}
+	seen, err := area.visible(s, s.caller, ids)
+	if err != nil {
+		return commands.Outcome{}, mapIdentity(err)
+	}
+	r, err := s.everyone()
+	if err != nil {
+		return commands.Outcome{}, mapIdentity(err)
+	}
+	now := s.clock()
+	keep, held := make([]string, 0, len(ids)), 0
+	for _, id := range ids {
+		if _, ok := seen[id]; !ok {
+			continue
+		}
+		if m, member := r.members[id]; member && !s.mayChangeRole(user, string(m.Role), now) {
+			held++
+			continue
+		}
+		keep = append(keep, id)
+	}
+	terms := make([]bulkrevoke.FilterTerm, 0, len(list.Filter))
+	for _, t := range list.Filter {
+		terms = append(terms, bulkrevoke.FilterTerm{Key: t.Key, Value: t.Value})
+	}
+	v, err := s.bulk.AddMatching(ctx.Workspace, user, terms, keep, list.FixedAt, list.Revision)
+	if err != nil {
+		return commands.Outcome{}, bulkError(err)
+	}
+	if _, err := s.targets.Use(areaUsers, ctx.Workspace, user, list.ID, list.Digest); err != nil {
+		_, _ = s.bulk.Discard(ctx.Workspace, user, v.ID)
+		return commands.Outcome{}, targetListError(err)
+	}
+	fields := map[string]string{"draft": v.ID, "count": strconv.Itoa(v.Count), "matched": strconv.Itoa(v.Matched), "fixed_at": stamp(v.FixedAt), "fixed_revision": v.FixedRevision,
+		"target_list": list.ID, "excluded_by_you": strconv.Itoa(list.Excluded), "not_available": strconv.Itoa(len(ids) - len(keep) - held), "permission_changed": strconv.Itoa(held)}
+	for _, term := range terms {
+		fields["filter."+term.Key] = term.Value
+	}
+	s.log.Info("bulk_revocation_from_target_list", "draft", v.ID, "target_list", list.ID, "count", v.Count, "not_available", len(ids)-len(keep)-held, "permission_changed", held)
+	return commands.Outcome{ResultRevision: s.Next(), BusinessState: "draft", Fields: fields}, nil
+}
+
 func discardBulk(s *Server, ctx commands.Context, user string) (commands.Outcome, error) {
 	v, err := s.bulk.Discard(ctx.Workspace, user, ctx.Target)
 	if err != nil {
@@ -157,6 +207,7 @@ func (s *Server) bulkDefinitions() []commands.Definition {
 	return []commands.Definition{
 		define("bulk_revocation.add_targets", true, []commands.Field{{Name: "users", Type: commands.Text, Required: true}, {Name: "draft", Type: commands.ID}}, addTargets),
 		define("bulk_revocation.add_matching", true, matchingDefinition(), addMatching),
+		define("bulk_revocation.add_target_list", true, []commands.Field{{Name: "target_list", Type: commands.ID, Required: true}, {Name: "digest", Type: commands.Text, Required: true}}, addTargetList),
 		define("bulk_revocation.remove_targets", false, []commands.Field{{Name: "users", Type: commands.Text, Required: true}}, removeTargets),
 		define("bulk_revocation.prepare", false, []commands.Field{{Name: "effect", Type: commands.Enum, Required: true,
 			Values: []string{string(bulkrevoke.SuspendMembership), string(bulkrevoke.SuspendUser)}}}, prepareBulk),

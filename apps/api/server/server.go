@@ -179,6 +179,7 @@ type Server struct {
 	roleEnds         uint64
 	bulk             *bulkrevoke.Registry
 	targets          *targetlists.Registry
+	areas            map[string]targetArea
 	jobs             *jobs.Registry
 	answer           gate.Answer
 	stranded         []uint64
@@ -364,7 +365,11 @@ func New(cfg Config) (*Server, error) {
 		func() (err error) { s.perf, err = perfgate.NewRegistry(s.clock); return },
 		func() (err error) { s.changes, err = accesschange.NewRegistry(s.clock, cfg.Access.limits()); return },
 		func() (err error) { s.bulk, err = bulkrevoke.New(cfg.Access.bulkLimits(), s.clock); return },
-		func() (err error) { s.targets, err = targetlists.New(cfg.Access.targetListLimits(), s.clock); return },
+		func() (err error) {
+			s.targets, err = targetlists.New(cfg.Access.targetListLimits(), s.clock)
+			s.areas = targetAreaTable()
+			return
+		},
 		func() (err error) {
 			s.jobs, err = jobs.NewRegistry(cleanupLimits(cfg.Access.BulkMaxMatching), s.clock)
 			return

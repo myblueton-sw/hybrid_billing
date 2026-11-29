@@ -306,8 +306,10 @@ function Effects({ l, api, page, onRefresh }: { l: Locale; api: AdminClient; pag
           <input id="effect-customer" className="live-mono live-customer" dir="ltr" value={customer} aria-describedby="effect-customer-hint" onChange={(e) => change(setCustomer)(e.target.value)} />
           <p className="service-hint live-hint-below" id="effect-customer-hint">{a.customerOptHint(l)}</p>
         </div>
-        <button type="submit" className="live-primary" disabled={!subject || !kind || state === "loading"} aria-describedby={kind ? undefined : "effect-no-kind"}>{a.showEffect(l)}</button>
-        {!kind && <p className="live-error" role="alert" id="effect-no-kind">{page.catalog_incomplete ? a.kindsNone(l) : a.noKind(l)}</p>}
+        <div className="live-effects-run">
+          <button type="submit" className="live-primary" disabled={!subject || !kind || state === "loading"} aria-describedby={kind ? undefined : "effect-no-kind"}>{a.showEffect(l)}</button>
+          {!kind && <p className="live-error" role="alert" id="effect-no-kind">{page.catalog_incomplete ? a.kindsNone(l) : a.noKind(l)}</p>}
+        </div>
       </form>
       <p className="live-preview-note"><strong>{a.previewLead(l)}</strong> {a.previewNote(l)}</p>
       {state === "start" && kind && <p className="live-empty">{a.startHint(l)}</p>}

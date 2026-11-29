@@ -59,7 +59,6 @@ export function PersonPicker({ l, api, id, self, pageLimit, onRefresh, chosen, e
   return (
     <div className="service-field person-picker" data-person={chosen?.user_id ?? ""}>
       <label htmlFor={id} id={id + "-label"}>{a.person(l)}</label>
-      <p className="service-hint" id={id + "-hint"}>{pc.hint(l)}</p>
       {error && <p className="service-field-error" id={id + "-error"}><span className="visually-hidden">{c.errorPrefix(l)} </span>{error}</p>}
       {chosen && (
         <div className="person-chosen" role="group" aria-labelledby={id + "-label"}>
@@ -77,6 +76,7 @@ export function PersonPicker({ l, api, id, self, pageLimit, onRefresh, chosen, e
           <button type="button" className="live-secondary person-search-button" disabled={disabled} onClick={run}>{pc.search(l)}</button>
         </div>
       )}
+      <p className="service-hint live-hint-below" id={id + "-hint"}>{pc.hint(l)}</p>
       {open && <p className="live-meta person-status" role="status" id={id + "-status"}>{status}</p>}
       {open && read.state === "failed" && (
         <div className="live-error person-failed" role="alert">

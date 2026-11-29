@@ -2,7 +2,6 @@ package server
 
 import (
 	"errors"
-	"net/url"
 	"strconv"
 	"strings"
 
@@ -99,40 +98,6 @@ func removeTargets(s *Server, ctx commands.Context, user string) (commands.Outco
 
 var matchingFields = []string{"q", "status", "membership", "role", "period", "signin", "invitation", "holder", "method"}
 
-func addMatching(s *Server, ctx commands.Context, user string) (commands.Outcome, error) {
-	values := url.Values{}
-	for _, name := range matchingFields {
-		if value, given := ctx.Fields[name]; given {
-			values.Set(name, value)
-		}
-	}
-	query, code, field := parseUsersQuery(values)
-	switch code {
-	case commands.UnsupportedCapability:
-		return commands.Outcome{}, commands.Fail(code)
-	case commands.InvalidRequest:
-		return commands.Outcome{}, commands.Fail(code, field)
-	}
-	now := s.clock()
-	walk := s.matchWalk(s.caller, query.filter, now, 0)
-	if _, err := walk.all(s.dir.order, s.dir.departed); err != nil {
-		return commands.Outcome{}, mapIdentity(err)
-	}
-	terms := query.filter.terms()
-	v, err := s.bulk.AddMatching(ctx.Workspace, user, terms, walk.matched, now, s.Revision())
-	if err != nil {
-		return commands.Outcome{}, bulkError(err)
-	}
-	keys := make([]string, 0, len(terms))
-	fields := map[string]string{"draft": v.ID, "count": strconv.Itoa(v.Count), "matched": strconv.Itoa(v.Matched), "fixed_at": stamp(v.FixedAt), "fixed_revision": v.FixedRevision}
-	for _, term := range terms {
-		keys = append(keys, term.Key)
-		fields["filter."+term.Key] = term.Value
-	}
-	s.log.Info("bulk_revocation_matched", "draft", v.ID, "matched", v.Matched, "filters", strings.Join(keys, ","))
-	return commands.Outcome{ResultRevision: s.Next(), BusinessState: "draft", Fields: fields}, nil
-}
-
 func addTargetList(s *Server, ctx commands.Context, user string) (commands.Outcome, error) {
 	area := s.targetAreas()[areaUsers]
 	if !area.allowed(s, s.answer, ctx.Workspace) {
@@ -206,7 +171,6 @@ func (s *Server) bulkDefinitions() []commands.Definition {
 	}
 	return []commands.Definition{
 		define("bulk_revocation.add_targets", true, []commands.Field{{Name: "users", Type: commands.Text, Required: true}, {Name: "draft", Type: commands.ID}}, addTargets),
-		define("bulk_revocation.add_matching", true, matchingDefinition(), addMatching),
 		define("bulk_revocation.add_target_list", true, []commands.Field{{Name: "target_list", Type: commands.ID, Required: true}, {Name: "digest", Type: commands.Text, Required: true}}, addTargetList),
 		define("bulk_revocation.remove_targets", false, []commands.Field{{Name: "users", Type: commands.Text, Required: true}}, removeTargets),
 		define("bulk_revocation.prepare", false, []commands.Field{{Name: "effect", Type: commands.Enum, Required: true,

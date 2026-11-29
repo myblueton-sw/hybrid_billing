@@ -175,7 +175,7 @@ func TestScaleFilterListsOverHTTP(t *testing.T) {
 	}{{5000, "q=x5-"}, {20000, "q=x20-"}, {100000, "q=xall"}} {
 		swept(f, p, root)
 		base := heap()
-		fixed := f.timed(fmt.Sprintf("%d add_matching", c.size), func() reply { return f.match(root, c.query) })
+		fixed := f.timed(fmt.Sprintf("%d fix and stage", c.size), func() reply { return f.match(root, c.query) })
 		if fixed.status != 200 || field(fixed, "matched") != strconv.Itoa(c.size) {
 			t.Fatalf("fix %s", fixed.raw)
 		}

@@ -676,7 +676,6 @@ export type CommandId =
   | "identity.revoke_invitation"
   | "identity.set_role_period"
   | "bulk_revocation.add_targets"
-  | "bulk_revocation.add_matching"
   | "bulk_revocation.add_target_list"
   | "bulk_revocation.remove_targets"
   | "bulk_revocation.prepare"

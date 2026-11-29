@@ -151,7 +151,7 @@ Read: `GET /api/v1/identity/users?limit=100` (`boundary.go:25`), client `admin.t
 
 ### Select everyone matching a filter (HYB-323)
 
-Read: `GET /api/v1/identity/users/count` (`boundary.go:26`, `userscount.go`) through `bulkClient.count` (`identity-bulk.ts:174`, path built at `:133`, parsed at `:128`). Command: `bulk_revocation.add_matching` (`bulkstage.go:150`), sent at `users/Matching.tsx:176` with the users query's filter values (`identity-bulk.ts` `matchValues`).
+Read: `GET /api/v1/identity/users/count` (`boundary.go:26`, `userscount.go`) through `bulkClient.count` (`identity-bulk.ts:174`, path built at `:133`, parsed at `:128`). Commands: `target_list.fix` with area `identity.users`, the users query's filter values (`identity-bulk.ts` `matchValues`) and the count's `list_version` and count as seen basis and count, then `bulk_revocation.add_target_list` with the list ID and digest. Both are sent by `users/match-fix.ts` `fixThroughList`, called from `users/Matching.tsx`. `bulk_revocation.add_matching` was retired in HYB-438.
 
 | View/area | Displayed field, column or state | Source | Parser | Rendered at |
 | --- | --- | --- | --- | --- |

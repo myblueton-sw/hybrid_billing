@@ -197,7 +197,7 @@ func TestFilterListsMatchAnIndependentModel(t *testing.T) {
 			for key := range filter {
 				fields[key] = filter.Get(key)
 			}
-			fixed := f.run(root, "bulk_revocation.add_matching", bulkTarget, fields)
+			fixed := f.matchFields(root, fields)
 			if len(want) == 0 && len(seedMatches) == 0 {
 				if code(fixed) != "prerequisite_failed" {
 					t.Fatalf("round %d trial %d %v: nobody matches but %s", round, trial, filter, fixed.raw)

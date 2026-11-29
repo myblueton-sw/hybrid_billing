@@ -3,27 +3,27 @@ package customeraccess
 import "context"
 
 type Service struct {
-	verify VerifyFunc
+	admit  AdmitFunc
 	store  *Store
 	read   ReadFunc
 	limits Limits
 	action Action
 }
 
-func NewService(verify VerifyFunc, store *Store, read ReadFunc, limits Limits) (*Service, error) {
-	return NewServiceForAction(verify, store, read, limits, UsageRead)
+func NewService(admit AdmitFunc, store *Store, read ReadFunc, limits Limits) (*Service, error) {
+	return NewServiceForAction(admit, store, read, limits, UsageRead)
 }
 
-func NewServiceForAction(verify VerifyFunc, store *Store, read ReadFunc, limits Limits, action Action) (*Service, error) {
-	if verify == nil || store == nil || read == nil || limits.MaxRows <= 0 || limits.MaxScopes <= 0 || limits.MaxFields <= 0 || (action != UsageRead && action != UsageExport) {
+func NewServiceForAction(admit AdmitFunc, store *Store, read ReadFunc, limits Limits, action Action) (*Service, error) {
+	if admit == nil || store == nil || read == nil || limits.MaxRows <= 0 || limits.MaxScopes <= 0 || limits.MaxFields <= 0 || (action != UsageRead && action != UsageExport) {
 		return nil, ErrInvalidPolicy
 	}
 	store.mu.RLock()
 	defer store.mu.RUnlock()
-	if store.clock == nil {
+	if store.clock == nil || store.source == nil {
 		return nil, ErrInvalidPolicy
 	}
-	return &Service{verify: verify, store: store, read: read, limits: limits, action: action}, nil
+	return &Service{admit: admit, store: store, read: read, limits: limits, action: action}, nil
 }
 
 func (s *Service) Query(ctx context.Context, request Selection) ([]Row, error) {
@@ -48,17 +48,20 @@ func (s *Service) query(ctx context.Context, request Selection, checkpoint *Chec
 		return nil, ErrDenied
 	}
 	request = copySelection(request)
-	principal, err := s.verify(ctx)
+	admitted, err := s.admit(ctx)
 	if err != nil {
 		return nil, ErrDenied
 	}
+	if err := admitted.confirm(); err != nil {
+		return nil, err
+	}
 	s.store.mu.RLock()
-	before, err := s.store.authorize(principal, request, s.action)
+	before, err := s.store.authorize(admitted, request, s.action)
 	s.store.mu.RUnlock()
 	if err != nil {
 		return nil, err
 	}
-	if checkpoint != nil && !checkpoint.matches(s, principal, request, before) {
+	if checkpoint != nil && !checkpoint.matches(s, admitted, request, before) {
 		return nil, ErrDenied
 	}
 	if err := ctx.Err(); err != nil {
@@ -71,9 +74,23 @@ func (s *Service) query(ctx context.Context, request Selection, checkpoint *Chec
 	if err != nil {
 		return nil, ErrUnavailable
 	}
+	result, err := s.settle(admitted, request, rows, before)
+	if err != nil {
+		return nil, err
+	}
+	if err := admitted.confirm(); err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func (s *Service) settle(admitted Admitted, request Selection, rows []Row, before authorityStamp) ([]Row, error) {
 	s.store.mu.RLock()
 	defer s.store.mu.RUnlock()
-	after, err := s.store.authorize(principal, request, s.action)
+	after, err := s.store.authorize(admitted, request, s.action)
 	if err != nil {
 		return nil, err
 	}
@@ -84,10 +101,7 @@ func (s *Service) query(ctx context.Context, request Selection, checkpoint *Chec
 	if err != nil {
 		return nil, err
 	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	if _, err := s.store.authorize(principal, request, s.action); err != nil {
+	if _, err := s.store.authorize(admitted, request, s.action); err != nil {
 		return nil, err
 	}
 	return result, nil

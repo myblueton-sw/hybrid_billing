@@ -1,24 +1,47 @@
 package customeraccess
 
 type authorityStamp struct {
-	subject    uint64
+	grants     uint64
 	generation uint64
+	source     uint64
 	companies  map[string]uint64
 	tenants    map[string]uint64
 }
 
-func (s *Store) authorize(principal Principal, request Selection, action Action) (authorityStamp, error) {
+func (s *Store) authorize(admitted Admitted, request Selection, action Action) (authorityStamp, error) {
 	stamp := authorityStamp{}
-	if !s.available {
+	if !s.available || s.source == nil {
 		return stamp, ErrUnavailable
 	}
-	now := s.clock()
-	subject := s.subjects[principal.SubjectID]
-	if principal.Installation != s.installation || !validID(principal.SubjectID) || !now.Before(principal.ValidUntil) || subject.version == 0 || !subject.value.Active || principal.Epoch != subject.value.Epoch {
+	if !admitted.seal.Valid() || admitted.seal.Key() != s.source.Key() || admitted.recheck == nil {
 		return stamp, ErrDenied
 	}
-	stamp.subject = subject.version
+	now := s.clock()
+	if admitted.installation != s.installation || admitted.workspace != s.workspace || !validID(admitted.subject) || !now.Before(admitted.validUntil) {
+		return stamp, ErrDenied
+	}
+	generation := s.source.Generation()
+	if generation == 0 {
+		return stamp, ErrUnavailable
+	}
+	kind, active, epoch, found := s.source.Subject(admitted.subject)
+	if !found || !active || kind != kindHuman || epoch != admitted.epoch {
+		return stamp, ErrDenied
+	}
+	joined, member := s.source.Member(s.workspace, admitted.subject)
+	if !member || joined == 0 {
+		return stamp, ErrDenied
+	}
+	if s.source.Generation() != generation {
+		return stamp, ErrDenied
+	}
+	held := s.grants[admitted.subject]
+	if held.version == 0 || held.value.joined != joined {
+		return stamp, ErrDenied
+	}
+	stamp.grants = held.version
 	stamp.generation = s.generation
+	stamp.source = generation
 	stamp.companies = make(map[string]uint64, len(request.Scopes))
 	stamp.tenants = make(map[string]uint64, len(request.Scopes))
 	for _, scope := range request.Scopes {
@@ -28,7 +51,7 @@ func (s *Store) authorize(principal Principal, request Selection, action Action)
 			return authorityStamp{}, ErrDenied
 		}
 		allowed := make(map[string]struct{})
-		for _, grant := range subject.value.Grants {
+		for _, grant := range held.value.grants {
 			if grant.Scope == scope && grant.Action == action && now.Before(grant.ExpiresAt) {
 				for _, field := range grant.Fields {
 					allowed[field] = struct{}{}
@@ -47,7 +70,7 @@ func (s *Store) authorize(principal Principal, request Selection, action Action)
 }
 
 func (a authorityStamp) equals(b authorityStamp) bool {
-	if a.subject != b.subject || a.generation != b.generation || len(a.companies) != len(b.companies) || len(a.tenants) != len(b.tenants) {
+	if a.grants != b.grants || a.generation != b.generation || a.source != b.source || len(a.companies) != len(b.companies) || len(a.tenants) != len(b.tenants) {
 		return false
 	}
 	for id, version := range a.companies {

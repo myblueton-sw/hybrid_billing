@@ -88,11 +88,11 @@ func validProfile(p Profile) bool {
 	return true
 }
 
-func NewGateway(verify ca.VerifyFunc, store *ca.Store, command []string, profile Profile, budget Budget) (*Gateway, error) {
+func NewGateway(admit ca.AdmitFunc, store *ca.Store, command []string, profile Profile, budget Budget) (*Gateway, error) {
 	if len(command) == 0 || !filepath.IsAbs(command[0]) || !validProfile(profile) || budget.Rows < 1 || budget.Rows > 100 || budget.Bytes < 128 || budget.Bytes > 1048576 || budget.Timeout <= 0 || budget.Timeout > 30*time.Second {
 		return nil, ca.ErrInvalidPolicy
 	}
-	if _, err := ca.NewService(verify, store, func(_ctx context.Context, _selection ca.Selection) ([]ca.Row, error) { return nil, nil }, ca.Limits{MaxRows: budget.Rows, MaxScopes: 1, MaxFields: len(Fields())}); err != nil {
+	if _, err := ca.NewService(admit, store, func(_ctx context.Context, _selection ca.Selection) ([]ca.Row, error) { return nil, nil }, ca.Limits{MaxRows: budget.Rows, MaxScopes: 1, MaxFields: len(Fields())}); err != nil {
 		return nil, err
 	}
 	raw, err := json.Marshal(profile)
@@ -104,5 +104,5 @@ func NewGateway(verify ca.VerifyFunc, store *ca.Store, command []string, profile
 		return nil, ca.ErrInvalidPolicy
 	}
 	digest := sha256.Sum256(raw)
-	return &Gateway{verify: verify, store: store, command: append([]string(nil), command...), profile: owned, raw: string(raw), revision: hex.EncodeToString(digest[:]), budget: budget}, nil
+	return &Gateway{admit: admit, store: store, command: append([]string(nil), command...), profile: owned, raw: string(raw), revision: hex.EncodeToString(digest[:]), budget: budget}, nil
 }

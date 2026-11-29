@@ -10,6 +10,7 @@ import (
 	"time"
 
 	ca "github.com/myblueton-sw/hybrid_billing/modules/customeraccess"
+	"github.com/myblueton-sw/hybrid_billing/modules/customeraccess/internal/seal"
 )
 
 var scopeA = ca.Scope{CompanyID: "company-a", TenantID: "tenant-a"}
@@ -17,13 +18,24 @@ var scopeB = ca.Scope{CompanyID: "company-b", TenantID: "tenant-b"}
 
 type identityKey struct{}
 
+type principal struct {
+	Installation string
+	Workspace    string
+	SubjectID    string
+	Epoch        uint64
+	ValidUntil   time.Time
+}
+
 type fixture struct {
-	store     *ca.Store
-	now       atomic.Int64
-	base      time.Time
-	principal ca.Principal
-	subject   ca.Subject
-	request   ca.Selection
+	store       *ca.Store
+	source      *fakeSource
+	now         atomic.Int64
+	base        time.Time
+	principal   principal
+	grants      []ca.Grant
+	request     ca.Selection
+	rechecks    atomic.Int64
+	failRecheck atomic.Int64
 }
 
 func requireWrite(t *testing.T, version uint64, err error) uint64 {
@@ -36,12 +48,13 @@ func requireWrite(t *testing.T, version uint64, err error) uint64 {
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	f := &fixture{base: time.Date(2026, 10, 28, 0, 0, 0, 0, time.UTC)}
+	f := &fixture{base: time.Date(2026, 10, 28, 0, 0, 0, 0, time.UTC), source: newSource()}
 	f.now.Store(f.base.UnixNano())
+	f.source.human("subject-a")
 	var err error
-	f.store, err = ca.NewStore("installation-a", []string{"amount", "currency", "quantity"}, func() time.Time {
+	f.store, err = ca.NewStore("installation-a", "workspace-a", []string{"amount", "currency", "quantity"}, func() time.Time {
 		return time.Unix(0, f.now.Load())
-	})
+	}, f.source)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,33 +64,55 @@ func newFixture(t *testing.T) *fixture {
 		v, err = f.store.PutTenant(ca.Tenant{ID: scope.TenantID, CompanyID: scope.CompanyID, Active: true}, 0)
 		requireWrite(t, v, err)
 	}
-	f.subject = ca.Subject{ID: "subject-a", Active: true, Epoch: 1, Grants: []ca.Grant{{Scope: scopeA, Action: ca.UsageRead, Fields: []string{"amount", "currency"}, ExpiresAt: f.base.Add(time.Hour)}}}
-	v, err := f.store.PutSubject(f.subject, 0)
+	f.grants = []ca.Grant{{Scope: scopeA, Action: ca.UsageRead, Fields: []string{"amount", "currency"}, ExpiresAt: f.base.Add(time.Hour)}}
+	v, err := f.store.PutGrants("subject-a", f.grants, 0)
 	requireWrite(t, v, err)
-	f.principal = ca.Principal{Installation: "installation-a", SubjectID: "subject-a", Epoch: 1, ValidUntil: f.base.Add(time.Hour)}
+	f.principal = principal{Installation: "installation-a", Workspace: "workspace-a", SubjectID: "subject-a", Epoch: 1, ValidUntil: f.base.Add(time.Hour)}
 	f.request = ca.Selection{Scopes: []ca.Scope{scopeA}, Fields: []string{"amount", "currency"}, Limit: 10}
 	return f
 }
 
-func verify(ctx context.Context) (ca.Principal, error) {
-	p, ok := ctx.Value(identityKey{}).(ca.Principal)
-	if !ok {
-		return ca.Principal{}, errors.New("private verifier diagnostics")
+func (f *fixture) recheck() error {
+	n := f.rechecks.Add(1)
+	if fail := f.failRecheck.Load(); fail != 0 && n >= fail {
+		return errors.New("private recheck diagnostics")
 	}
-	return p, nil
+	return nil
+}
+
+func (f *fixture) mint(p principal) (ca.Admitted, error) {
+	return ca.Admit(seal.New(f.source.key), p.Installation, p.Workspace, p.SubjectID, p.Epoch, p.ValidUntil, f.recheck)
+}
+
+func (f *fixture) admit(ctx context.Context) (ca.Admitted, error) {
+	p, ok := ctx.Value(identityKey{}).(principal)
+	if !ok {
+		return ca.Admitted{}, errors.New("private verifier diagnostics")
+	}
+	return f.mint(p)
 }
 
 func (f *fixture) ctx() context.Context {
 	return context.WithValue(context.Background(), identityKey{}, f.principal)
 }
 
+func (f *fixture) as(p principal) context.Context {
+	return context.WithValue(context.Background(), identityKey{}, p)
+}
+
 func (f *fixture) service(t *testing.T, reader ca.ReadFunc) *ca.Service {
 	t.Helper()
-	s, err := ca.NewService(verify, f.store, reader, ca.Limits{MaxRows: 10, MaxScopes: 2, MaxFields: 3})
+	s, err := ca.NewService(f.admit, f.store, reader, ca.Limits{MaxRows: 10, MaxScopes: 2, MaxFields: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return s
+}
+
+func (f *fixture) putGrants(t *testing.T, expected uint64) uint64 {
+	t.Helper()
+	v, err := f.store.PutGrants("subject-a", f.grants, expected)
+	return requireWrite(t, v, err)
 }
 
 func rowA() ca.Row {
@@ -113,6 +148,7 @@ func TestDeniedRequestsNeverRead(t *testing.T) {
 	cases := map[string]func(*testing.T, *fixture){
 		"unknown subject":          func(t *testing.T, f *fixture) { f.principal.SubjectID = "foreign" },
 		"wrong installation":       func(t *testing.T, f *fixture) { f.principal.Installation = "installation-b" },
+		"wrong workspace":          func(t *testing.T, f *fixture) { f.principal.Workspace = "workspace-b" },
 		"stale epoch":              func(t *testing.T, f *fixture) { f.principal.Epoch = 2 },
 		"identity expiry equality": func(t *testing.T, f *fixture) { f.principal.ValidUntil = f.base },
 		"zero identity expiry":     func(t *testing.T, f *fixture) { f.principal.ValidUntil = time.Time{} },
@@ -142,24 +178,19 @@ func TestDeniedRequestsNeverRead(t *testing.T) {
 			requireWrite(t, v, err)
 		},
 		"inactive subject": func(t *testing.T, f *fixture) {
-			f.subject.Active = false
-			v, err := f.store.PutSubject(f.subject, 1)
-			requireWrite(t, v, err)
+			f.source.change("subject-a", func(u *fakeUser) { u.active = false })
 		},
 		"removed grants": func(t *testing.T, f *fixture) {
-			f.subject.Grants = nil
-			v, err := f.store.PutSubject(f.subject, 1)
-			requireWrite(t, v, err)
+			f.grants = nil
+			f.putGrants(t, 1)
 		},
 		"expired grant": func(t *testing.T, f *fixture) {
-			f.subject.Grants[0].ExpiresAt = f.base
-			v, err := f.store.PutSubject(f.subject, 1)
-			requireWrite(t, v, err)
+			f.grants[0].ExpiresAt = f.base
+			f.putGrants(t, 1)
 		},
 		"export does not grant read": func(t *testing.T, f *fixture) {
-			f.subject.Grants[0].Action = ca.UsageExport
-			v, err := f.store.PutSubject(f.subject, 1)
-			requireWrite(t, v, err)
+			f.grants[0].Action = ca.UsageExport
+			f.putGrants(t, 1)
 		},
 	}
 	for name, change := range cases {
@@ -182,16 +213,15 @@ func TestPerScopeFieldGrantComposition(t *testing.T) {
 	for _, splitAcrossScopes := range []bool{false, true} {
 		t.Run(map[bool]string{false: "same scope union", true: "cross scope denied"}[splitAcrossScopes], func(t *testing.T) {
 			f := newFixture(t)
-			grant := f.subject.Grants[0]
+			grant := f.grants[0]
 			grant.Fields = []string{"currency"}
-			f.subject.Grants[0].Fields = []string{"amount"}
+			f.grants[0].Fields = []string{"amount"}
 			if splitAcrossScopes {
 				grant.Scope = scopeB
 				f.request.Scopes = append(f.request.Scopes, scopeB)
 			}
-			f.subject.Grants = append(f.subject.Grants, grant)
-			v, err := f.store.PutSubject(f.subject, 1)
-			requireWrite(t, v, err)
+			f.grants = append(f.grants, grant)
+			f.putGrants(t, 1)
 			calls := 0
 			s := f.service(t, func(context.Context, ca.Selection) ([]ca.Row, error) { calls++; return []ca.Row{rowA()}, nil })
 			rows, err := s.Query(f.ctx(), f.request)
@@ -275,11 +305,12 @@ func TestVerifierReaderAndCancellationFailures(t *testing.T) {
 
 func TestExplicitMultiTenantGrantAndConcurrentIsolation(t *testing.T) {
 	f := newFixture(t)
-	subjectB := ca.Subject{ID: "subject-b", Active: true, Epoch: 1, Grants: []ca.Grant{{Scope: scopeB, Action: ca.UsageRead, Fields: []string{"amount", "currency"}, ExpiresAt: f.base.Add(time.Hour)}}}
-	v, err := f.store.PutSubject(subjectB, 0)
+	f.source.human("subject-b")
+	f.source.human("msp")
+	grantsB := []ca.Grant{{Scope: scopeB, Action: ca.UsageRead, Fields: []string{"amount", "currency"}, ExpiresAt: f.base.Add(time.Hour)}}
+	v, err := f.store.PutGrants("subject-b", grantsB, 0)
 	requireWrite(t, v, err)
-	msp := ca.Subject{ID: "msp", Active: true, Epoch: 1, Grants: append([]ca.Grant{f.subject.Grants[0]}, subjectB.Grants...)}
-	v, err = f.store.PutSubject(msp, 0)
+	v, err = f.store.PutGrants("msp", append([]ca.Grant{f.grants[0]}, grantsB...), 0)
 	requireWrite(t, v, err)
 	s := f.service(t, func(ctx context.Context, selection ca.Selection) ([]ca.Row, error) {
 		rows := make([]ca.Row, 0, len(selection.Scopes))
@@ -295,7 +326,7 @@ func TestExplicitMultiTenantGrantAndConcurrentIsolation(t *testing.T) {
 	})
 	p := f.principal
 	p.SubjectID = "msp"
-	rows, err := s.Query(context.WithValue(context.Background(), identityKey{}, p), ca.Selection{Scopes: []ca.Scope{scopeA, scopeB}, Fields: []string{"amount", "currency"}, Limit: 2})
+	rows, err := s.Query(f.as(p), ca.Selection{Scopes: []ca.Scope{scopeA, scopeB}, Fields: []string{"amount", "currency"}, Limit: 2})
 	if err != nil || len(rows) != 2 || rows[0].Values["amount"] != "12345678901234567890.000000001" || rows[1].Values["amount"] != "2.00" {
 		t.Fatalf("MSP result: %v %v", rows, err)
 	}
@@ -313,7 +344,7 @@ func TestExplicitMultiTenantGrantAndConcurrentIsolation(t *testing.T) {
 				want = "2.00"
 			}
 			request := ca.Selection{Scopes: []ca.Scope{scope}, Fields: []string{"amount", "currency"}, Limit: 1}
-			rows, err := s.Query(context.WithValue(context.Background(), identityKey{}, p), request)
+			rows, err := s.Query(f.as(p), request)
 			if err != nil || len(rows) != 1 || rows[0].Scope != scope || rows[0].Values["amount"] != want {
 				t.Errorf("isolated result: %v %v", rows, err)
 			}

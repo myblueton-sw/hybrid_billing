@@ -13,7 +13,7 @@ import (
 )
 
 type Gateway struct {
-	verify   ca.VerifyFunc
+	admit    ca.AdmitFunc
 	store    *ca.Store
 	command  []string
 	profile  Profile
@@ -127,6 +127,14 @@ func (g *Gateway) start(ctx context.Context, selection ca.Selection, mode string
 	return b, response.Rows, nil
 }
 
+func (g *Gateway) admitted(ctx context.Context) (ca.Admitted, error) {
+	admitted, err := g.admit(ctx)
+	if err != nil || admitted.Installation() != g.profile.Installation {
+		return ca.Admitted{}, ca.ErrDenied
+	}
+	return admitted, nil
+}
+
 func (g *Gateway) Query(ctx context.Context, request ca.Selection) (*Page, error) {
 	if ctx == nil || g == nil || len(request.Scopes) != 1 || request.Scopes[0] != (ca.Scope{CompanyID: g.profile.CompanyID, TenantID: g.profile.TenantID}) || !reflect.DeepEqual(request.Fields, Fields()) {
 		return nil, ca.ErrDenied
@@ -135,13 +143,7 @@ func (g *Gateway) Query(ctx context.Context, request ca.Selection) (*Page, error
 	defer cancel()
 	var held *bridge
 	defer func() { held.abort() }()
-	service, err := ca.NewService(func(ctx context.Context) (ca.Principal, error) {
-		p, err := g.verify(ctx)
-		if err != nil || p.Installation != g.profile.Installation {
-			return ca.Principal{}, ca.ErrDenied
-		}
-		return p, nil
-	}, g.store, func(ctx context.Context, selection ca.Selection) ([]ca.Row, error) {
+	service, err := ca.NewService(g.admitted, g.store, func(ctx context.Context, selection ca.Selection) ([]ca.Row, error) {
 		var rows []ca.Row
 		var err error
 		held, rows, err = g.start(ctx, selection, "page")

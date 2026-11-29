@@ -11,20 +11,27 @@ type record[T any] struct {
 	version uint64
 }
 
+type grantSet struct {
+	grants []Grant
+	joined uint64
+}
+
 type Store struct {
 	mu           sync.RWMutex
 	installation string
+	workspace    string
 	fields       map[string]struct{}
 	clock        func() time.Time
+	source       SubjectSource
 	companies    map[string]record[Company]
 	tenants      map[string]record[Tenant]
-	subjects     map[string]record[Subject]
+	grants       map[string]record[grantSet]
 	available    bool
 	generation   uint64
 }
 
-func NewStore(installation string, fields []string, clock func() time.Time) (*Store, error) {
-	if !validID(installation) || len(fields) == 0 || clock == nil {
+func NewStore(installation, workspace string, fields []string, clock func() time.Time, source SubjectSource) (*Store, error) {
+	if !validID(installation) || !validID(workspace) || len(fields) == 0 || clock == nil || source == nil || !source.Key().Owns(source) {
 		return nil, ErrInvalidPolicy
 	}
 	catalog := make(map[string]struct{}, len(fields))
@@ -38,9 +45,9 @@ func NewStore(installation string, fields []string, clock func() time.Time) (*St
 		catalog[field] = struct{}{}
 	}
 	return &Store{
-		installation: installation, fields: catalog, clock: clock,
+		installation: installation, workspace: workspace, fields: catalog, clock: clock, source: source,
 		companies: make(map[string]record[Company]), tenants: make(map[string]record[Tenant]),
-		subjects: make(map[string]record[Subject]), available: true, generation: 1,
+		grants: make(map[string]record[grantSet]), available: true, generation: 1,
 	}, nil
 }
 
@@ -79,22 +86,18 @@ func (s *Store) PutTenant(tenant Tenant, expected uint64) (uint64, error) {
 	return version, nil
 }
 
-func (s *Store) PutSubject(subject Subject, expected uint64) (uint64, error) {
+func (s *Store) PutGrants(subjectID string, grants []Grant, expected uint64) (uint64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.clock == nil || !validID(subject.ID) || subject.Epoch == 0 {
+	if s.clock == nil || s.source == nil || !validID(subjectID) {
 		return 0, ErrInvalidPolicy
 	}
-	old := s.subjects[subject.ID]
-	version, err := nextVersion(old.version, expected)
+	version, err := nextVersion(s.grants[subjectID].version, expected)
 	if err != nil {
 		return 0, err
 	}
-	if old.version != 0 && (subject.Epoch < old.value.Epoch || (!old.value.Active && subject.Active && subject.Epoch <= old.value.Epoch)) {
-		return 0, ErrInvalidPolicy
-	}
-	grants := make([]Grant, len(subject.Grants))
-	for i, grant := range subject.Grants {
+	owned := make([]Grant, len(grants))
+	for i, grant := range grants {
 		tenant := s.tenants[grant.Scope.TenantID]
 		if tenant.version == 0 || tenant.value.CompanyID != grant.Scope.CompanyID || grant.ExpiresAt.IsZero() || len(grant.Fields) == 0 || (grant.Action != UsageRead && grant.Action != UsageExport) {
 			return 0, ErrInvalidPolicy
@@ -109,11 +112,29 @@ func (s *Store) PutSubject(subject Subject, expected uint64) (uint64, error) {
 			}
 			seen[field] = struct{}{}
 		}
-		grants[i] = grant
-		grants[i].Fields = append([]string(nil), grant.Fields...)
+		owned[i] = grant
+		owned[i].Fields = append([]string(nil), grant.Fields...)
 	}
-	subject.Grants = grants
-	s.subjects[subject.ID] = record[Subject]{subject, version}
+	set := grantSet{grants: owned}
+	if len(owned) != 0 {
+		generation := s.source.Generation()
+		if generation == 0 {
+			return 0, ErrUnavailable
+		}
+		kind, active, _, found := s.source.Subject(subjectID)
+		if !found || !active || kind != kindHuman {
+			return 0, ErrInvalidPolicy
+		}
+		joined, member := s.source.Member(s.workspace, subjectID)
+		if !member || joined == 0 {
+			return 0, ErrInvalidPolicy
+		}
+		if s.source.Generation() != generation {
+			return 0, ErrConflict
+		}
+		set.joined = joined
+	}
+	s.grants[subjectID] = record[grantSet]{set, version}
 	return version, nil
 }
 

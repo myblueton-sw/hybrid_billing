@@ -10,8 +10,8 @@ func (g *Gateway) exportSelection(maxRows int) ca.Selection {
 	return ca.Selection{Scopes: []ca.Scope{{CompanyID: g.profile.CompanyID, TenantID: g.profile.TenantID}}, Fields: Fields(), Limit: maxRows}
 }
 
-func (g *Gateway) exportService(verify ca.VerifyFunc, read ca.ReadFunc, maxRows int) (*ca.Service, error) {
-	return ca.NewServiceForAction(verify, g.store, read, ca.Limits{MaxRows: maxRows, MaxScopes: 1, MaxFields: len(Fields())}, ca.UsageExport)
+func (g *Gateway) exportService(admit ca.AdmitFunc, read ca.ReadFunc, maxRows int) (*ca.Service, error) {
+	return ca.NewServiceForAction(admit, g.store, read, ca.Limits{MaxRows: maxRows, MaxScopes: 1, MaxFields: len(Fields())}, ca.UsageExport)
 }
 
 func (g *Gateway) exportSource(ctx context.Context, checkpoint *ca.Checkpoint, maxRows int, consume func([]ca.Row) error) error {
@@ -19,7 +19,7 @@ func (g *Gateway) exportSource(ctx context.Context, checkpoint *ca.Checkpoint, m
 	defer cancel()
 	var held *bridge
 	defer func() { held.abort() }()
-	service, err := g.exportService(g.verify, func(ctx context.Context, selection ca.Selection) ([]ca.Row, error) {
+	service, err := g.exportService(g.admitted, func(ctx context.Context, selection ca.Selection) ([]ca.Row, error) {
 		var rows []ca.Row
 		var err error
 		held, rows, err = g.start(ctx, selection, "export")

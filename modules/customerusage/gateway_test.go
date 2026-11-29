@@ -10,10 +10,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	ca "github.com/myblueton-sw/hybrid_billing/modules/customeraccess"
+	"github.com/myblueton-sw/hybrid_billing/modules/customeraccess/identityadmit"
+	"github.com/myblueton-sw/hybrid_billing/modules/identity"
 )
 
 func TestBridgeHelper(t *testing.T) {
@@ -105,33 +108,113 @@ func TestBridgeHelper(t *testing.T) {
 	os.Exit(0)
 }
 
-func testGateway(t *testing.T, mode string, timeout time.Duration) (*Gateway, *ca.Store, ca.Subject, ca.Selection, string) {
+type usageIdentityKey struct{}
+
+type usageWorld struct {
+	t       *testing.T
+	reg     *identity.Registry
+	binding *identityadmit.Binding
+	store   *ca.Store
+	grants  []ca.Grant
+	mu      sync.Mutex
+	answers map[string]identity.Answer
+	count   int
+}
+
+var usageOperator = identity.Operator{Reference: "synthetic-operator", Reason: "synthetic-reason"}
+
+func usageVerifier(label string) identity.Verifier {
+	return identity.Verifier(sha256.Sum256([]byte("synthetic-secret-" + label)))
+}
+
+func usageTriple(subject string) identity.Triple {
+	return identity.Triple{Connection: "synthetic-connection", Issuer: "https://issuer.invalid", Subject: subject}
+}
+
+func newUsageWorld(t *testing.T, p Profile) *usageWorld {
 	t.Helper()
-	p := Profile{Kind: "source-usage-v1", Installation: "00000000-0000-0000-0000-000000000002", Source: "synthetic", Actor: "reader-synthetic", CompanyID: "company-a", TenantID: "00000000-0000-0000-0000-000000000001", Snapshot: strings.Repeat("a", 64), Start: "2026-08-01T00:00:00Z", End: "2026-09-01T00:00:00Z", Grain: "month", Services: map[string]string{"source": "Compute"}, Units: map[string]string{"source": "hours"}}
-	store, err := ca.NewStore(p.Installation, Fields(), time.Now)
+	limits := identity.Limits{BootstrapValidity: time.Hour, InvitationValidity: 72 * time.Hour, CredentialValidity: 720 * time.Hour,
+		SessionIdle: 30 * time.Minute, SessionAbsolute: 8 * time.Hour, Reauthentication: 5 * time.Minute,
+		Attempts: 3, PendingInvitations: 100, SessionsPerUser: 100, CredentialsPerServiceUser: 2, PageSize: 100}
+	reg, err := identity.New(p.Installation, limits, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.PutCompany(ca.Company{ID: p.CompanyID, Active: true}, 0); err != nil {
-		t.Fatal(err)
+	w := &usageWorld{t: t, reg: reg, binding: identityadmit.New(reg), answers: map[string]identity.Answer{}}
+	w.must(reg.Installation().ArmBootstrap(usageVerifier("boot"), identity.Validity{NotBefore: time.Now().Add(-time.Minute), NotAfter: time.Now().Add(50 * time.Minute)}, "w1"))
+	w.must(reg.Boundary().Bootstrap(usageVerifier("boot"), "root", usageTriple("root"), ""))
+	w.store, err = ca.NewStore(p.Installation, "w1", Fields(), time.Now, w.binding.Source())
+	w.must(err)
+	_, err = w.store.PutCompany(ca.Company{ID: p.CompanyID, Active: true}, 0)
+	w.must(err)
+	_, err = w.store.PutTenant(ca.Tenant{ID: p.TenantID, CompanyID: p.CompanyID, Active: true}, 0)
+	w.must(err)
+	w.grants = []ca.Grant{{Scope: ca.Scope{CompanyID: p.CompanyID, TenantID: p.TenantID}, Action: ca.UsageRead, Fields: Fields(), ExpiresAt: time.Now().Add(time.Hour)}}
+	w.member("subject")
+	_, err = w.store.PutGrants("subject", w.grants, 0)
+	w.must(err)
+	return w
+}
+
+func (w *usageWorld) must(err error) {
+	w.t.Helper()
+	if err != nil {
+		w.t.Fatal(err)
 	}
-	if _, err := store.PutTenant(ca.Tenant{ID: p.TenantID, CompanyID: p.CompanyID, Active: true}, 0); err != nil {
-		t.Fatal(err)
+}
+
+func (w *usageWorld) login(id string) identity.Verifier {
+	w.t.Helper()
+	w.count++
+	verifier := usageVerifier(fmt.Sprintf("session-%s-%d", id, w.count))
+	w.must(w.reg.Boundary().OpenSession(usageTriple(id), verifier, 30*time.Minute, 8*time.Hour))
+	return verifier
+}
+
+func (w *usageWorld) member(id string) {
+	w.t.Helper()
+	w.must(w.reg.Installation().CreateUser(usageOperator, id, usageTriple(id), ""))
+	w.count++
+	invitation := fmt.Sprintf("invitation-%d", w.count)
+	w.must(w.reg.Workspace().Invite(w.login("root"), "w1", invitation, identity.Member, usageVerifier(invitation), identity.Validity{NotBefore: time.Now().Add(-time.Minute), NotAfter: time.Now().Add(48 * time.Hour)}, id))
+	w.must(w.reg.Workspace().Accept("w1", invitation, usageVerifier(invitation), w.login(id)))
+	answer, err := w.reg.Boundary().Access(w.login(id), "w1")
+	w.must(err)
+	w.mu.Lock()
+	w.answers[id] = answer
+	w.mu.Unlock()
+}
+
+func (w *usageWorld) admit(ctx context.Context) (ca.Admitted, error) {
+	id := "subject"
+	if value, ok := ctx.Value(usageIdentityKey{}).(string); ok {
+		id = value
 	}
+	w.mu.Lock()
+	answer := w.answers[id]
+	w.mu.Unlock()
+	return w.binding.Admit(answer)
+}
+
+func as(id string) context.Context {
+	return context.WithValue(context.Background(), usageIdentityKey{}, id)
+}
+
+func testProfile() Profile {
+	return Profile{Kind: "source-usage-v1", Installation: "00000000-0000-0000-0000-000000000002", Source: "synthetic", Actor: "reader-synthetic", CompanyID: "company-a", TenantID: "00000000-0000-0000-0000-000000000001", Snapshot: strings.Repeat("a", 64), Start: "2026-08-01T00:00:00Z", End: "2026-09-01T00:00:00Z", Grain: "month", Services: map[string]string{"source": "Compute"}, Units: map[string]string{"source": "hours"}}
+}
+
+func testGateway(t *testing.T, mode string, timeout time.Duration) (*Gateway, *usageWorld, ca.Selection, string) {
+	t.Helper()
+	p := testProfile()
+	w := newUsageWorld(t, p)
 	scope := ca.Scope{CompanyID: p.CompanyID, TenantID: p.TenantID}
-	subject := ca.Subject{ID: "subject", Active: true, Epoch: 1, Grants: []ca.Grant{{Scope: scope, Action: ca.UsageRead, Fields: Fields(), ExpiresAt: time.Now().Add(time.Hour)}}}
-	if _, err := store.PutSubject(subject, 0); err != nil {
-		t.Fatal(err)
-	}
-	verify := func(context.Context) (ca.Principal, error) {
-		return ca.Principal{Installation: p.Installation, SubjectID: "subject", Epoch: 1, ValidUntil: time.Now().Add(time.Minute)}, nil
-	}
 	executable, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
 	marker := filepath.Join(t.TempDir(), "marker")
-	g, err := NewGateway(verify, store, []string{executable, "-test.run=^TestBridgeHelper$", "usage-helper", mode, marker}, p, Budget{Rows: 10, Bytes: 4096, Timeout: timeout})
+	g, err := NewGateway(w.admit, w.store, []string{executable, "-test.run=^TestBridgeHelper$", "usage-helper", mode, marker}, p, Budget{Rows: 10, Bytes: 4096, Timeout: timeout})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,11 +222,11 @@ func testGateway(t *testing.T, mode string, timeout time.Duration) (*Gateway, *c
 	if g.profile.Services["source"] != "Compute" {
 		t.Fatal("profile aliased")
 	}
-	return g, store, subject, ca.Selection{Scopes: []ca.Scope{scope}, Fields: Fields(), Limit: 2}, marker
+	return g, w, ca.Selection{Scopes: []ca.Scope{scope}, Fields: Fields(), Limit: 2}, marker
 }
 
 func TestSuccessfulHeldBridge(t *testing.T) {
-	g, _, _, request, _ := testGateway(t, "ok", 5*time.Second)
+	g, _, request, _ := testGateway(t, "ok", 5*time.Second)
 	page, err := g.Query(context.Background(), request)
 	if err != nil || page == nil || len(page.Rows) != 1 {
 		t.Fatalf("page=%v err=%v", page, err)
@@ -160,7 +243,7 @@ func TestBridgeFailuresReturnNoPage(t *testing.T) {
 			if mode == "timeout" {
 				timeout = 100 * time.Millisecond
 			}
-			g, _, _, request, _ := testGateway(t, mode, timeout)
+			g, _, request, _ := testGateway(t, mode, timeout)
 			page, err := g.Query(context.Background(), request)
 			if page != nil || err == nil {
 				t.Fatalf("page=%v err=%v", page, err)
@@ -170,7 +253,7 @@ func TestBridgeFailuresReturnNoPage(t *testing.T) {
 }
 
 func TestRevocationWhileBridgeIsPaused(t *testing.T) {
-	g, store, subject, request, marker := testGateway(t, "paused", 5*time.Second)
+	g, w, request, marker := testGateway(t, "paused", 5*time.Second)
 	type result struct {
 		page *Page
 		err  error
@@ -187,8 +270,7 @@ func TestRevocationWhileBridgeIsPaused(t *testing.T) {
 		}
 		time.Sleep(time.Millisecond)
 	}
-	subject.Grants = nil
-	if _, err := store.PutSubject(subject, 1); err != nil {
+	if _, err := w.store.PutGrants("subject", nil, 1); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(marker+"-release", []byte("release"), 0600); err != nil {
@@ -201,7 +283,7 @@ func TestRevocationWhileBridgeIsPaused(t *testing.T) {
 }
 
 func TestCallerCannotChooseSourceOrHiddenField(t *testing.T) {
-	g, _, _, request, _ := testGateway(t, "timeout", time.Second)
+	g, _, request, _ := testGateway(t, "timeout", time.Second)
 	request.Fields = []string{"cost"}
 	if p, e := g.Query(context.Background(), request); p != nil || e != ca.ErrDenied {
 		t.Fatal("hidden field allowed")

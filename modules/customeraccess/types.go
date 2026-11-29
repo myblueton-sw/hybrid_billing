@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/myblueton-sw/hybrid_billing/modules/customeraccess/internal/seal"
 )
 
 var (
@@ -14,6 +16,8 @@ var (
 	ErrInvalidPolicy = errors.New("invalid authority configuration")
 	ErrConflict      = errors.New("authority version conflict")
 )
+
+const kindHuman = "human"
 
 type Action string
 
@@ -45,18 +49,41 @@ type Grant struct {
 	ExpiresAt time.Time
 }
 
-type Subject struct {
-	ID     string
-	Active bool
-	Epoch  uint64
-	Grants []Grant
+type SubjectSource interface {
+	Subject(id string) (kind string, active bool, epoch uint64, ok bool)
+	Member(workspace, id string) (joined uint64, ok bool)
+	Generation() uint64
+	Key() seal.Key
 }
 
-type Principal struct {
-	Installation string
-	SubjectID    string
-	Epoch        uint64
-	ValidUntil   time.Time
+type Admitted struct {
+	installation string
+	workspace    string
+	subject      string
+	epoch        uint64
+	validUntil   time.Time
+	seal         seal.Seal
+	recheck      func() error
+}
+
+func Admit(token seal.Seal, installation, workspace, subject string, epoch uint64, validUntil time.Time, recheck func() error) (Admitted, error) {
+	if !token.Valid() || recheck == nil {
+		return Admitted{}, ErrDenied
+	}
+	return Admitted{installation: installation, workspace: workspace, subject: subject, epoch: epoch, validUntil: validUntil, seal: token, recheck: recheck}, nil
+}
+
+func (a Admitted) Installation() string  { return a.installation }
+func (a Admitted) Workspace() string     { return a.workspace }
+func (a Admitted) Subject() string       { return a.subject }
+func (a Admitted) Epoch() uint64         { return a.epoch }
+func (a Admitted) ValidUntil() time.Time { return a.validUntil }
+
+func (a Admitted) confirm() error {
+	if !a.seal.Valid() || a.recheck == nil || a.recheck() != nil {
+		return ErrDenied
+	}
+	return nil
 }
 
 type Selection struct {
@@ -77,7 +104,7 @@ type Limits struct {
 	MaxFields int
 }
 
-type VerifyFunc func(context.Context) (Principal, error)
+type AdmitFunc func(context.Context) (Admitted, error)
 type ReadFunc func(context.Context, Selection) ([]Row, error)
 
 func validID(value string) bool {

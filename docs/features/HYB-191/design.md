@@ -1,0 +1,232 @@
+---
+type: Design
+title: Evidence preservation store, reproducible bundles, scope holds and wiring for W-08
+description: Records what of W-08 exists after HB-190 and designs the missing preservation store, encryption, AR-03 preservation, verified links to intake and normalize, scope holds, bundle correction, isolated reproduction, QA-02 and QA-06 bridges, registry exits, commands and screens as ten ordered, independently mergeable steps with provisional installation defaults.
+status: stable
+ticket: HYB-191
+updated: 2026-11-30
+---
+
+# 1. Facts
+
+Read on 2026-11-30 in the worktree `/private/tmp/hyb191` (branch `feat/HYB-191-preservation`, main `f91b11a3`). Planning: `docs/planning/v1.16/requirements.md:150-159` (HB-08), `work-breakdown.md:110-118` (W-08), `detailed-requirements.md:47-57` (AR-03), `:369-379` (QA-02), `:425-435` (QA-06), `retention-access.md:67-104`, `architecture.md:62-72`, `ui-design.md:117,158` (S05, P04). Prior design and record: `docs/features/HB-190/plan.md`, `verification.md`. The texts of DAT01, EX01, EX09 and REV04 are not in the planning files.
+
+## Exists in modules, not wired
+
+- `modules/evidence` (HB-190, 3,729 lines with tests). Nothing in the repository imports it: no Go file outside the package names `modules/evidence`. `apps/api/server/evidence.go` is the unrelated release-evidence screen (`perfgate`, `releasetrace`).
+- It stores no bytes. A custody is the caller's report (`types.go:79-98`); `held` is the predicate in `artifact.go:127-143`, not reproduction (`HB-190/plan.md:41`).
+- One `sync.Mutex` serves every workspace (`artifact.go:41-50`). Workspaces are created on first use with no limit (`artifact.go:97-104`). `Limits` has no workspace count (`types.go:345-360`). Deleted, purged, released and closed records count forever.
+- Ten kinds in a fixed order (`types.go:46-60`). The seven required roles are a package constant (`types.go:62`). Holds name a fixed bundle list (`hold.go:31-83`). `Confirm` binds open gaps and does not refuse for them (`bundle.go:92-200`). The caller chooses product locations, and they are exclusive installation-wide (`artifact.go:113-116`). `Restrict` is installation-wide (`artifact.go:303-320`).
+
+## Neighbouring modules that already cover parts of the ticket
+
+- `modules/intake`: `Spec` carries `Original`, `Method`, `Role` (`original`/`derived`) and checks (`types.go:98-120`). `Verify(workspace, id, digest, verifier, evidence)` (`registry.go:374-400`) is the AR-03 eligibility step from HB-186. `ManifestView` has `Content` and `Attribution` digests and record counts (`types.go:249-260`). `ManifestRecord.Artifact` names the source artifact of each row (`types.go:226-234`).
+- `modules/normalize`: `RevisionView` has no digest (`types.go:121-133`). A run records `ProfileID` and `ProfileRevision` (`read.go:21`, `run.go:168`).
+- `modules/contracts` (HB-178) already stores the QA-02 states, `active`/`suspended`/`ended` and `none`/`pending_final`/`settled` (`types.go:131-150`). It also stores final evidence, `secured` with an opaque `Reference` or `missing` with a reason, owner and follow-up (`types.go:167-192`, `registry.go:253-298`). `Settle` refuses while a gap is unresolved (`registry.go:300-337`, `HB-178/plan.md:99`). Wired: `apps/api/server/contracts.go:691`. Nothing checks the `Reference`.
+- `modules/plugins` already covers part of QA-06. It holds per-module storage rules: `Storage{Namespace, Owner, RetentionDays, Deletion, Migration}` with `delete_on_removal`/`retain_for_evidence` (`types.go:57-63,171-177`). A vulnerable version runs only in a verification workspace (`changes.go:98`, `tokens.go:91`). There is `MarkVulnerable` (`operations.go:253`). It is wired through `integrationseed.go`. There is no link to `evidence.Restrict`.
+- `modules/retention` (P04, HB-43) has its own artifacts (class, tenants, anchor, stores), `requires` references, holds, deletion runs and tombstones (`types.go:108-126`). It is in memory (`server.go:383`; `retention.go` `retentionLedger = "in_memory"`), with read routes at `boundary.go:93-102` and commands in `retentioncmds.go:384-398` (holds under `AdministerInstallation`). It does not know `modules/evidence`.
+
+## Wired in the server
+
+- Source packets are registered in `intake` with `Location: "synthetic-memory"` and always `Role: Original` (`candidatesource.go:241`). The whole packet, `json.Marshal(packet)`, is kept in `sourceAssembly.Packet` (`candidatesource.go:170-178`, `candidatesourceflow.go:65`). Each intake artifact's `Bytes` is SHA-256 of that artifact's own body, `json.Marshal(raw)` (`candidatesource.go:233-241`, `approvalnormalized.go:127-134`), not of the packet. The per-artifact body is not kept after preparation. The server has no PDF/OCR or derived intake path.
+- The charge approval builds a subject with digests `input`, `rule`, `mapping`, `attribution` and `result` (`financialsubject.go:126-158`). Every digest except `result` is `financialEvidenceDigest(kind, value)`: SHA-256 of `json.Marshal({"hb_financial_evidence_v1", kind, value})` (`financialsubject.go:49-54`). The values are these. `input` is the capture input provenance, not `ManifestView.Content`. `rule` is the pricing policy record. `mapping` is `{TargetDigest, MappingDigest, MappingKey, Revision}`. `attribution` is `{contract revision, billing profile, document key, lifecycle, pricing target}`. `result` is the candidate envelope digest. The subject target is `financialSubjectTarget`: workspace, customer, entity, contract, billing profile, provider, account, period, from and to (`financialsubject.go:169-174`). It is decided in `decideFinancialCharge` (`financialcharge.go:99-114`). That is the only "confirmed calculation" in the server (inferred). Approval is limited to the boot workspace (`financialcharge.go:23`, `financialchargecommands.go:33`).
+- `issuance` has no renderer (`approvalseed.go:117`), so the server produces no issued `document` artifacts.
+- Data-directory persistence follows one pattern. A subdirectory of `--data` (`cmd/hb-api/main.go:33`) is owner-only (0700), lock-owned (`owner` file created `O_EXCL`), and its files are 0600, regular, not symlinks, with one link, fsynced with their directory (`licensemode/durable_file.go:30-60`, `decisionledger/open_unix.go:19-37`; Windows variants in `open_windows.go`, `fs_windows.go`). Callers: `licensing.go:33,45`, `ledger.go:52`, `accesshistory.go:73`.
+- Settings: integer `AccessSetting` rows (`settings.go:142`) and enumerated strings (`main.go:115`, `job_unknown_display`).
+
+# 2. Decision
+
+`modules/evidence` stays the one authority on what may be deleted. HYB-191 adds the bytes beside it, the links that make a verdict stronger than `held`, and the wiring. The owner's direction of 2026-11-29 applies: the service is in memory, external systems are synthetic, and every undecided value is an installation default recorded below.
+
+- **Product store** (`modules/evidencestore`, new): a memory backend (constant for the pre-launch build). The store assigns every location itself (random 128-bit), so caller location conflicts disappear. `Put` streams bytes, computes SHA-256 and size, refuses a mismatch with the declared digest, encrypts and returns a receipt. `Get` decrypts and verifies the digest and size before it returns anything. A failed check reports `corrupted` to the registry. Bytes are lost on restart together with every registry, which is the owner's in-memory decision. Bytes are not written to disk, because nothing would survive to reference them after a restart. Files without records would become an uninventoried deletion liability (`retention-access.md:102`).
+- **Remote stores**: two kinds only, `synthetic` (memory, test- and seed-driven) and `local_fs`. `local_fs` is a directory under `<data>/evidence-remote/<store>/` opened with the data-directory pattern. The product only reads it; fixtures write it. A remote instance becomes verified only through `Verifier`: the read-back digest and size match, and the store's declared retention lock covers T. `VerifiedUntil` is the declared lock end, and a re-check runs on a schedule. A failed re-check reports `verification_withdrawn`. Every other store kind is unverifiable by construction. No real remote system is ever called verified. `local_fs` verification is available only under `--seed sample` or in tests, because a local directory enforces no lock. It is refused otherwise (R5). Every read, command result and screen shows its verification as `declared, not enforced`.
+- **Encryption**: AES-256-GCM per object, with a data key per installation generated from `crypto/rand` at start and held in memory. Each object gets a random 96-bit nonce. The AAD binds workspace, artifact, digest, location and key identifier. Sealing is single-shot up to the 64 MiB object maximum. After `Open`, the SHA-256 and size are checked again. The receipt carries the key identifier. An object whose key is unavailable reads as lost with the new loss reason `key_unavailable`. A key is destroyed only when no held instance uses it (`retention-access.md:102`).
+- **Stored bytes per role** (R2): the roles and their bytes are listed in section 7 (R2). Each item's artifact digest equals the matching subject digest byte for byte, because the bytes stored are the exact JSON that the digest is computed over.
+- **Holds from two registries**: a P04 hold in `modules/retention` that covers an evidence artifact (`HoldsCovering`, `exports.go:61`) blocks the purge and the shortening of every bundle that names it, as well as `DeleteArtifact`. Evidence holds, by list or by scope, do the same. Neither registry releases the other's hold.
+- **Reproducible**: the new package `modules/evidencelink` imports `evidence`, `intake`, `normalize` and `decimal`. That keeps `evidence` free of producer packages, which is the HB-190 boundary. It writes canonical encodings of a manifest with its records, a mapping revision and a decimal profile. At confirmation it verifies them against the producers and the preserved bytes, and records the result in the bundle. `Inspect` gains the verdict `reproducible` (held, and every link verified). `Reproduce` reruns intake and normalize, and rating where the engine is the running build, in fresh registries with no shared state and no egress, and compares digests.
+- **Deletion authority**: every evidence artifact is also registered in `modules/retention` (class `source` for originals and extractions, `final` otherwise; store `evidence-product`). Every non-purged bundle adds `requires` references. A retention run therefore sees `referenced` and cannot claim the artifact. Bytes go only after `evidence.DeleteArtifact` succeeds (HB-190 order). Alternative not taken: one merged registry. Rejected because retention and evidence have different keys (tenant lists against workspaces) and both are reviewed and merged.
+- **Confirmation in the server** (R4): one evidence transaction under the workspace lock. `Begin` takes the lock and reads the clock once. `Check` evaluates every reason and every limit. Then `approvals.Decide` runs. `Commit` writes the bundle at the frozen `now` and cannot fail after `Check`; on a decision error, `Abort` writes nothing. `Recheck`, `Sweep`, `ReportLoss` and `DeleteArtifact` wait for the lock, so a loss lands after the commit and shows the bundle as `broken`, truthfully. Lock order: evidence workspace, then approvals. Approvals never calls evidence. A reject or a withdrawal seals nothing.
+
+# 3. Provisional defaults
+
+All are recorded for the owner's confirmation. A setting is read at start and stored in each bundle header, so a later change does not alter a sealed bundle.
+
+| Decision | Value | Setting or constant | Reference |
+| --- | --- | --- | --- |
+| Retention period | 3650 days from confirmation (1–36500). This is a start-only seed: at start it registers the initial class `final` policy in `modules/retention`. New bundles take the period of the approved `final` policy. Lowering it later is a `retention.propose_policy` with an impact preview and a second approver, never a settings edit (`retention-access.md:82`) | setting `evidence_retention_days` (seed only) | HB-08 결정 필요; `retention-access.md:69,74,82`; `retentionMaxPeriod` |
+| Key responsibility | the installation holds the data key, in memory, per process; customer-managed keys blocked | constant `installation` (the only value operable without KMS) | HB-08 결정 필요; `retention-access.md:102` |
+| Remote store conditions | only `synthetic` and `local_fs` can be verified, and `local_fs` only under `--seed sample` or in tests; read-back digest and size match; declared lock end ≥ T; `VerifiedUntil` = lock end; shown as `declared, not enforced` | constant kinds and gate; setting `evidence_remote_recheck_hours` 24 (1–720) | HB-08 결정 필요; `architecture.md:66`; R5 |
+| Required roles | the seven of HB-190; any non-empty list of known kinds | setting `evidence_required_roles` (list) | `HB-190/plan.md:70`; `types.go:62` |
+| Confirm with open gaps | `bind`, the existing HB-190 behaviour: confirm and bind the gaps. `refuse` is available. **Flagged for the owner**: under `refuse`, a gap that can never close (an emergency revocation with no later source) blocks billing for that scope permanently | setting `evidence_confirm_open_gaps` | `HB-190/plan.md:65,77,140` |
+| Hold forces a copy | `copy`: a hold enqueues product copies of remote-only items and is never refused for it. A copy that fails, over budget included, records a gap with the new reason `copy_failed`, the hold's placer as owner and the hold as follow-up. `report` only lists the items | setting `evidence_hold_copy` | `HB-190/plan.md:140` |
+| Holds across registries | a P04 hold in `modules/retention` covering an evidence artifact blocks the purge and shortening of every bundle that names it, and `DeleteArtifact` | constant | `retention-access.md:88-90` |
+| Lost key | an instance whose key is unavailable is lost with the new reason `key_unavailable` | constant | `retention-access.md:102`; RET-04 |
+| Confirm with a restricted version | allowed, marked `isolated_only` | constant (HB-190 behaviour) | QA-06 |
+| Current bundle | exactly one per financial target (`financialSubjectTarget`: customer, entity, contract, billing profile, provider, account, period, from, to): the latest bundle that is neither superseded nor purged. A second bundle for the same target must name the one it supersedes. Several targets may share a customer and period. Scope holds stay keyed by customer and period | constant | `HB-190/plan.md:81`; `financialsubject.go:169-174`; R3 |
+| Correcting a bundle | `Supersede(old, new, reason)` with `wrong_items`, `wrong_subject`, `recalculated` or `confirmed_in_error`. Only `confirmed_in_error` may shorten the old retention to now, with two persons, an impact preview and no active hold | constant | `retention-access.md:82` (shortening needs a preview and approval) |
+| Who may act | read: `View`; byte download: `Download`; place a hold: `AdministerInstallation`; release, purge, delete, shorten: proposer ≠ approver, both `AdministerInstallation`; restrict: `AdministerModules` | constant per command | `ui-design.md:59-63`; `retentioncmds.go:387` |
+| Workspaces | 16 (1–1000) | setting `evidence_workspaces` | HB-190 exit |
+| Per-workspace capacity | artifacts 100000, bundles 10000, holds 1000, gaps 10000 | settings `evidence_artifacts`, `evidence_bundles`, `evidence_holds`, `evidence_gaps` | HB-190 exit |
+| Product store budget / object | 512 MiB (16–8192) / 64 MiB | setting `evidence_store_max_mib`; constant | inferred |
+| Registry record retention | purged, deleted, released and closed records compact to tombstones 365 days (30–36500) after their end; a tombstone refuses identifier reuse | setting `evidence_record_days`; `evidence_tombstones` 1000000 | HB-190 exit |
+| Product store backend | memory | constant (pre-launch, owner 2026-11-29) | owner direction |
+
+# 4. Steps
+
+Each step merges on its own with `gofmt -l`, `go vet ./...` and `go test -race -count=1 ./...` green. Steps 1–5 touch modules only. Step 5 adds one exported function to `modules/intake`. Steps 6–10 touch the server or the console. Order: 1 → 2 → 3, then 4 and 5 (independent of each other), then 6, 7, 9, 10. Step 8 is blocked.
+
+## Step 1. Registry exits: workspaces, locks, tombstones, receipts, the transaction (~800 lines). Review: tenant
+
+Files: `modules/evidence/{artifact,bundle,hold,read,types}.go`, new `compact.go` and `tx.go`, and tests. `Limits.Workspaces` and `Limits.Tombstones`. Two-level locking: an installation `RWMutex` for the workspace map, product locations and restrictions, then a per-workspace mutex. The order is fixed (installation then workspace), and the installation lock is held only to look up or reserve. Store-assigned product locations: both `Register` (first custody, `artifact.go:170,188`) and `AddCustody` accept a `product` custody only with a receipt that the store's `Receipts` interface confirms for that workspace, artifact, digest and location. `DeleteArtifact` returns a one-use deletion token per product instance, required by `Remove` in step 2. `Begin`/`Check`/`Commit`/`Abort` (R4): `Check` evaluates the reasons and then every limit, including `ErrLimit` for bundles (`bundle.go:168-174` checks it after the reasons), so `Commit` cannot fail. `Compact(now)` turns ended records into tombstones after the record days. Invariants: no bundle that is not purged names a deleted artifact (HB-190). A tombstone answers a repeat with conflict, never with success. Operations in different workspaces never wait on each other's workspace lock. A report waits while a transaction holds the workspace lock. Refusals: a new workspace beyond the limit (`ErrLimit`); a tombstone set that is full (`ErrLimit`, nothing compacted); reuse of a tombstoned identifier (`ErrConflict`); a product custody whose receipt the store did not issue, in `Register` or `AddCustody` (`ErrRejected`).
+
+## Step 2. Product store, digest verification, encryption (~800 lines). Review: security
+
+Files: `modules/evidencestore/{store,memory,crypto,types}.go` and tests. `Put(workspace, artifact, digest, size, reader)` returns a receipt (location, key identifier, sealed size). Sealing is AES-256-GCM, single-shot, at most 64 MiB, with a random 96-bit nonce per object and AAD = length-prefixed workspace, artifact, digest, location and key identifier. `Get` opens the object, then checks SHA-256 and size, and returns verified plaintext. A failure reports `corrupted`, or `key_unavailable` when the key is gone (a new `LossReason`, `types.go:117-129`). `Remove(receipt, deletion)` requires the registry's deletion token. `Sweep()` re-reads and reports corrupt objects. Invariants: bytes are returned only when SHA-256 and size equal the registered values. The location is unique across the installation. A removed object is never readable again. Plaintext is never kept after `Put` returns. The key never appears in an error, receipt or log. Refusals: a digest or size mismatch (nothing stored), the object or the budget too large (`ErrLimit`), a key that is unavailable, a removal without a token.
+
+## Step 3. Remote stores and the verifier (~700 lines). Review: security
+
+Files: `modules/evidencestore/{remote,localfs,localfs_unix,localfs_windows,verify}.go` and tests. `local_fs` opens `<data>/evidence-remote/<store>` with the data-directory checks (0700, owner, no symlink, one link) and reads only. Its descriptor (`store.json`) declares a lock end per object. `Verify(custody)` returns `VerifiedUntil` or a withdrawal. `Recheck` runs every `evidence_remote_recheck_hours` and reports `verification_withdrawn` or `deleted` to the registry. `local_fs` is constructed only with a `Synthetic` flag that the server sets only under `--seed sample` and tests set themselves. Every verification it yields carries `Enforced: false`, which reads and screens show as `declared, not enforced`. Invariants: a store kind other than `synthetic` or `local_fs` never yields a verification. A verification never ends after the declared lock. Refusals: `local_fs` without the synthetic flag, a path outside the store, a symlink, a wrong mode or owner, a digest mismatch, a lock before T.
+
+## Step 4. Scope holds, current bundle, correction, configurable rules (~900 lines). Review: financial, tenant
+
+Files: `modules/evidence/{hold,bundle,read,types}.go` and tests. `HoldSpec.Scope{Customer, Period}` as an alternative to a list. A scope hold protects every bundle of that scope, those confirmed later included. `Inspect` names the holds that protect. `Config{Required, OpenGaps, HoldCopy}` is passed at construction. `Confirm` refuses with `open_gap` under `refuse`. `BundleSpec.Target`, an identifier, and `Supersedes`, with the reason `current_exists`. `Supersede`/`Shorten` take two actors. `Current(workspace, target)`. `PlaceHold` returns `CopyNeeded` (the remote-only items) under `copy`. The gap reason `copy_failed` is added. An external-hold hook (`Held func(artifact) bool`) lets the server report P04 holds. Invariants: at most one current bundle per target. A superseded bundle stays protected by its own retention unless it was shortened. Shortening and purge are refused while any hold protects the bundle, whether a list hold, a scope hold or an external P04 hold on one of its artifacts. Refusals: self-approval, shortening under a hold, superseding a bundle of another target or another workspace, superseding a purged bundle.
+
+## Step 5. AR-03 preservation and verified links (~850 lines). Review: financial
+
+Files: `modules/evidence/types.go`, which appends the kinds `source_extraction` and `extraction_verification` after `document` so that v1 digests stay unchanged, plus `Links` on `ArtifactSpec`. New `modules/evidencelink/{encode,verify}.go` and tests. Rules: a `source_extraction` item requires its `source_original` and an `extraction_verification` that links both, in the same bundle (reason `link_missing`). The linker checks the intake artifact: `Role` derived; `Original` is the original's intake identifier; the extraction item's digest equals the intake `Spec.Bytes`; and `Verification` is present with that evidence identifier. `Verification.Digest` is the record digest of the staged rows (`registry.go:395`), not a byte digest, so it is compared with the sealed artifact's record `Digest`. The manifest, mapping, profile and subject bytes follow the R2 table. `modules/intake` gets an exported `ContentDigest(records)`, the same computation as `manifest.go:191`, so the linker can recompute `ManifestView.Content`. Every `ManifestRecord.Artifact` must be a `source_original` item whose digest equals that artifact's intake `Bytes` (R1). Invariants: `reproducible` implies `held` and every link verified at confirmation, and losing an item turns it back into `broken`. Refusals: a derived source without a verification, a manifest whose records name an artifact that is not an item, a profile revision mismatch.
+
+## Step 6. Isolated reproduction and restricted versions (~700 lines). Review: security, financial
+
+Files: `modules/evidencelink/reproduce.go`, a bridge in `apps/api/server/evidencerestrict.go`, and tests. This step touches the server. `Reproduce(bundle, store, rater)` reads preserved bytes and builds fresh `intake`/`normalize` registries with the bundle's mapping and profile. The rater is injected: the server passes a wrapper of `rateCandidateInput` (`approvalproducer.go:215`), so `evidencelink` does not import the server. Where the `engine` item equals the running build identifier, it reruns rating through the rater. It compares the manifest content, the normalized rows and the result digests. Outcomes: `reproduced`, `differs` with the first differing digest, or `not_reproducible` with `engine_unavailable`, `restricted_operational` or `not_held`. `plugins.MarkVulnerable` and `ConfirmMark` call `evidence.Restrict(module, plugin@version)`. A bundle that is `isolated_only` reproduces only in the plugins verification workspace context. Invariants: reproduction writes nothing to any operational registry. Downloading a `document` or `result` never depends on reproduction. Refusals: an operational context with a restricted item, an engine version other than the running build.
+
+## Step 7. Server preservation service and charge confirmation (~900 lines). Review: financial, tenant
+
+Files: `apps/api/server/{preservation,preservationseal,preservationretention}.go` and tests. Also touches `candidatesource.go`: `sourcePrepared` keeps each artifact's `body`. Constructed at `New` with the step 1–3 limits and the settings of section 3, in memory, for the boot workspace. The bytes of each role follow R2: each artifact body at source registration, the manifest at publication, and the rest at capture. The engine descriptor is built from `debug.ReadBuildInfo` (inferred). On approve, the R4 transaction runs with `Target` = `financialSubjectTarget`, and the customer and period come from the same input (`financialsubject.go:169-174`). Retention comes from the approved `final` policy, which the setting seeded. Every artifact goes into `modules/retention` with `requires` references, and P04 holds reach step 4's hook through `HoldsCovering`. A hold under `copy` runs copies; a failed copy records `copy_failed`. Invariants: an approved charge has exactly one bundle, the current one for its target. Rejecting or withdrawing writes no bundle. Each subject digest equals the digest of its R2 item. Refusals: approval with an item not held, with an open gap under `refuse`, at the bundle limit, or for another workspace. All of them come before `Decide`.
+
+## Step 8. QA-02 bridge: blocked
+
+Blocked, with the reasons recorded:
+- A secured contract record covers days up to `CoveredUntil` (`contracts/types.go:184-192`), while a bundle covers one period. Which bundles make up the coverage is undefined.
+- How a contract maps to an evidence customer is not defined in planning. `contracts` takes no customer (`HB-178/plan.md:28`).
+- Writing to two registries (contract evidence and evidence gaps) needs idempotent shared identifiers and recovery from a partial write. Neither is designed.
+
+The contract states stay as they are. `secure_before_withdrawal` and `record_emergency` are not built. Evidence gaps keep being recorded through `RecordGap` (step 9).
+
+## Step 9. Commands, permissions, reads (~800 lines). Review: tenant, security (permission and public contract)
+
+Files: `apps/api/server/{preservationcmds,preservationreads}.go`, `boundary.go`, `trusthold.go`, and the OpenAPI document where reads are declared. Commands `preservation.{place_hold,propose_release,approve,withdraw,extend,supersede,propose_shorten,purge,delete_artifact,restrict,record_gap,close_gap,reproduce}` with the permissions of section 3 and rationale required. Reads under `/api/v1/preservation/` for bundles, items, current, exposed, gaps, holds and stores, each paged with totals. There is a separate `download` route that checks `Download` on every request and the current state (`retention-access.md:59`). Invariants: the workspace comes from the authenticated context only. Another workspace answers not found. No read shows an installation-wide count or state: taken product locations, the total of restrictions, workspaces and tombstones. A workspace sees only the restrictions that match its own artifacts. No response carries a location of a remote store as a URL, or a key. A `local_fs` verification is shown as `declared, not enforced`. Refusals: self-approval, a missing rationale, download of an item that is not held.
+
+## Step 10. Screens S05 and P04 (~700 lines). Review: ui-designer design review; the owner verifies the screens
+
+Files: `apps/console/src/modules/sources/pages/evidence/*` and the P04 retention module. S05 gets a bundle panel with verdict, rerun mode, items, at-risk items, gaps and download, and the `declared, not enforced` label on `local_fs` verifications. P04 gets holds by scope, deletions blocked by reason, and exposed bundles. Loading, empty, failed and refused states in English, Korean and Arabic, following `service-screen-style.md` and the terminology guide. Logic tests by root; rendered acceptance by the owner.
+
+# 5. Tests
+
+- Steps 1–5: literal tables for every refusal above. Properties with a fixed seed over random histories that include compaction, scope holds, supersession and shortening, against the HB-190 reference model extended for them. Invariants after each step: none of the HB-190 invariants breaks; at most one current bundle per target; `reproducible` implies `held`; a tombstoned identifier is never accepted again.
+- Store (steps 2–3): flipped bytes, a truncated object, a wrong key, a removal without a token, and a budget at the edge. `local_fs` with a symlink, mode 0644, a foreign owner (Unix), a hard link, a lock that ends before T, and a file removed between verify and recheck, all done for real on the filesystem in a temporary data directory. Windows variants are compiled. Only macOS is executed, and that is recorded.
+- Concurrency under the race detector: two workspaces in parallel without waiting on each other; deletion against confirmation; scope hold against purge; recheck against download.
+- Acceptance at package level (HB-08): after every remote instance expired, was deleted or lost access, a bundle with product copies is still `reproducible`, `Reproduce` returns `reproduced`, and a download returns identical bytes. AUD-AR-03: an extraction whose decimal was misread is refused without verification evidence. AUD-QA-06: after a plugin is removed, `document` and `result` items still download, and a restricted engine is refused in operation.
+- Server (steps 7–9): approve, reject and withdraw paths; digests equal across subject and bundle; another workspace not found; a permission denied for every command.
+- Review additions:
+  - GCM: a ciphertext swapped between two objects, and a changed AAD field, both fail to open.
+  - A forged product receipt is refused in `Register` and in `AddCustody`; `Remove` without, or with a reused, deletion token.
+  - A start with a lower `evidence_retention_days` changes no sealed bundle. A lower `final` period without a second approver leaves new bundles at the old period.
+  - Under `refuse`, an emergency gap with no later source keeps approval refused (documents the owner flag). Under `bind`, the same approval seals and binds the gap.
+  - A hold copy over budget records `copy_failed`.
+  - A P04 hold blocks evidence purge and shortening.
+  - A second charge for the same customer and period but another contract or account gets its own current bundle; a second charge for the same target without `Supersedes` is refused.
+  - Workspace reads show no installation-wide counts.
+  - `local_fs` is refused without the synthetic flag.
+- R4 races (step 7), with a barrier in the test: (a) `Recheck` withdrawing a verification, and (b) `Sweep` marking an item corrupt, each released between `Check` and `Decide` and between `Decide` and `Commit`. In every order, either the approval and its bundle both exist, the bundle possibly `broken` afterwards, or neither exists. Also the bundle limit reached by a parallel confirmation and a `Decide` error after `Check`: no bundle and no approval.
+- R1 and R2 (step 7): each `source_original` digest equals its intake `Bytes`, and each subject digest equals its R2 item, recomputed from the stored bytes.
+- A mutation run per module step, by script, with results appended and never overwritten (`mutation-runs-fill-the-disk`).
+
+# 6. Out of scope and blocked
+
+Blocked, recorded and not simplified:
+
+- Real remote stores (object lock, immutable blob, customer WORM): no adapter and no permission to connect. Their verification is never claimed.
+- Customer-managed keys and KMS: no external key service. Only the `installation` key is operable.
+- Persistence of the registry and the product store across restarts: excluded by the owner for pre-launch. `local_fs` remote fixtures survive a restart, but the product neither owns nor deletes them.
+- Running an old engine or module binary in isolation: there is no isolated execution environment. Only the running build reproduces (`engine_unavailable` otherwise).
+- AR-03 in the server: there is no PDF/OCR or derived intake path (`candidatesource.go:241`). Only the module and the linker are built.
+- The QA-02 bridge (step 8): coverage spans, the contract-to-customer mapping and two-registry recovery are undefined. Ordering against an actual withdrawal of source access is also blocked, because no server operation withdraws source access (`modules/connectors.AccessLost` is unwired).
+- Enforced immutability of `local_fs`: a local directory cannot enforce a retention lock. Its verification is synthetic, gated to the sample seed and tests, and shown as `declared, not enforced` (R5).
+- `document` items from issuance: the renderer is unavailable (`approvalseed.go:117`).
+- Archive tiers, restore requests and backup expiry for evidence (`ui-design.md:117,158`, `retention-access.md:94-96`): not designed here.
+- Multiple workspaces in the server: approval runs for the boot workspace only. The module limits allow more.
+- The legal retention period: 3650 days is an installation default, not legal advice (`retention-access.md:69`).
+- System acceptance: DAT01, EX01, EX09, REV04, AUD-AR-03, AUD-QA-02 and AUD-QA-06 stay NOT_RUN at system level, because their texts are absent and no real store or source is involved.
+
+Not in this ticket: the external-app parts of QA-06 (`plugins`), settlement logic itself (`contracts`), and screens beyond S05 and P04.
+
+# 7. Review conditions
+
+The independent design review (2026-11-30, by reading) approved with conditions: five blocking findings, B1–B5, and non-blocking items. The resolutions are folded into sections 2–6 and summarized here.
+
+## R1 (B1): source bytes
+
+Intake `Bytes` is SHA-256 of each artifact's own `json.Marshal(raw)` (`candidatesource.go:233-241`), not of `Packet` (`candidatesource.go:170-178`). Step 7 keeps each artifact's body in `sourcePrepared` and stores that body as the artifact's `source_original`, so its item digest equals intake `Bytes` exactly. The packet itself is not stored as evidence: its run spec reaches the bundle through the manifest and mapping items.
+
+## R2 (B2): bytes per role and the subject digests
+
+| Role | Artifact | Stored bytes | Digest equals |
+| --- | --- | --- | --- |
+| `source_original` | one per intake artifact | that artifact's `json.Marshal(raw)` | intake `Spec.Bytes` |
+| `input_manifest` | the intake manifest | canonical `{"hb_evidence_manifest_v1", ManifestView, records}`; `ContentDigest(records)` must equal `ManifestView.Content` | the SHA-256 of those bytes |
+| `input_manifest` | the subject input | `json.Marshal({"hb_financial_evidence_v1","input",provenance})` | `Digests["input"]` |
+| `mapping` | the normalize revision | canonical `{"hb_evidence_mapping_v1", RevisionView}` | the SHA-256 of those bytes |
+| `mapping` | the subject mapping | the `financialEvidenceDigest` wrapper of `{TargetDigest, MappingDigest, Key, Revision}` | `Digests["mapping"]` |
+| `attribution` | the subject attribution | its wrapper bytes | `Digests["attribution"]` |
+| `policy` | the subject rule | the wrapper of the pricing policy record | `Digests["rule"]` |
+| `policy` | `decimal_profile` | canonical `ProfileSpec` with ID and revision | must match the run's `ProfileID`/`ProfileRevision` |
+| `engine` | the running build | canonical build descriptor (inferred) | the SHA-256 of those bytes |
+| `result` | the candidate envelope | `chargeRecord.envelope` | `Digests["result"]` (`approvalproducer.go:195-203`, sha256 of the envelope) |
+
+Step 5 verifies the links between the producer encodings (manifest, revision, profile). Step 7 verifies that each subject digest equals the digest of its subject item. Both rest on this one table.
+
+## R3 (B3): the current bundle is keyed by the financial target
+
+`Current` is keyed by `financialSubjectTarget`: customer, entity, contract, billing profile, provider, account, period, from and to (`financialsubject.go:169-174`). Scope holds stay keyed by customer and period. A test covers a second charge for the same customer and period.
+
+## R4 (B4): no approval without its bundle
+
+`Check` and `Commit` run under one workspace lock that losses, rechecks, sweeps and deletions also take. `Check` evaluates the reasons and every limit, the bundle limit included. `Commit` uses the frozen `now` and cannot fail, and `Abort` writes nothing. Races are tested in both orders (section 5).
+
+## R5 (B5): `local_fs` is synthetic
+
+Verification of `local_fs` is available only under `--seed sample` or in tests. It carries `Enforced: false` and is shown as `declared, not enforced`. Enforced immutability is listed as blocked.
+
+## Non-blocking items
+
+- **Encryption:** the parameters are in step 2.
+- **New reasons:** `key_unavailable` and `copy_failed`, and the deletion token (steps 1, 2 and 4).
+- **Receipts:** checked in `Register` as well as `AddCustody` (step 1).
+- **Verification digest:** `Verification.Digest` is compared as a record digest (step 5).
+- **Step 6:** stated to touch the server, with an injected rater.
+- **Step 8:** blocked.
+- **Holds across registries:** a P04 hold blocks evidence purge and shortening (section 2 and the defaults).
+- **Step 9 reads:** no installation-wide counts.
+- **Retention seed:** a lower period goes through a retention proposal.
+- **Open gaps:** `bind` is the default, flagged for the owner.
+
+## Steps that may start
+
+Steps 1, 2 and 3, in that order. Steps 4 and 5 may follow step 1 in parallel worktrees. Steps 6, 7, 9 and 10 follow. Step 8 waits for the owner's decision on the blocked points. Each step's change review uses the review marked in its heading.
+
+## Re-review conditions (2026-11-30)
+
+The re-review approved the design: B1–B5 are all resolved. These conditions are due in the step named:
+
+1. **Lock order (step 7).** Read the P04 holds through `retention.HoldsCovering` before taking the evidence workspace lock. Never call evidence while holding the retention lock.
+2. **Retention tenant mapping (step 4).** `HoldsCovering` filters by class only. Step 4 defines how an evidence artifact maps to a retention tenant and artifact (tenant-security.md:3).
+3. **Role markers (step 5).** A bundle can hold two `input_manifest`, two `mapping` and two `policy` items. Each item carries an explicit marker, `producer_encoding` or `subject_wrapper`, which the linker uses.
+4. **Byte-exact digests (step 7).** `financialEvidenceDigest` returns the exact bytes it hashes, and those bytes are what is stored, so stored bytes and subject digests cannot drift apart.
+5. **Panic safety (step 7).** Commit and Abort run from a deferred call, so a panic cannot leave the workspace lock held.
+
+**Order of steps:**
+- steps 1, 2 and 3, in that order;
+- then steps 4 and 5;
+- then steps 6, 7, 9 and 10.
+
+Step 8 stays blocked until the owner decides.

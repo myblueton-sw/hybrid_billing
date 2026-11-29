@@ -121,3 +121,11 @@ def test_quantity_with_missing_unit_does_not_invent_one():
     assert d['rows'][0]['consumed_quantity'] == '1'
     assert d['rows'][0]['consumed_unit'] is None
     assert 'consumed_quantity' not in d['amounts'][0]
+
+
+def test_accounts_with_one_sort_key_are_ordered_by_account_id():
+    pair = [row(subaccount=None), row(subaccount='')]
+    for given in (pair, pair[::-1]):
+        d = project(rows=[('w', 'b', i, 'north-a', r) for i, r in enumerate(given)])
+        ids = [a['id'] for a in d['accounts']]
+        assert len(ids) == 2 and ids == sorted(ids)

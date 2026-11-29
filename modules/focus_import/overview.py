@@ -108,7 +108,7 @@ class Projection:
             row = first[6]
             accounts.append({'id': key, 'tenant': first[2], 'provider': row['provider'], 'billing_account': row['account'],
                              'sub_account': row['subaccount'], 'native_ancestry': 'unverified', 'amounts': amounts([v[6] for v in values]), 'rows': len(values)})
-        accounts.sort(key=lambda a: (a['provider'], a['billing_account'], a['sub_account'] or '', a['tenant']))
+        accounts.sort(key=lambda a: (a['provider'], a['billing_account'], a['sub_account'] or '', a['tenant'], a['id']))
         search = p['q'].casefold()
         found = [a for a in accounts if not search or search in ' '.join(str(a[k] or '') for k in ['provider', 'billing_account', 'sub_account', 'tenant']).casefold()]
         a = p['account_after']

@@ -500,3 +500,17 @@ dialog.m02-confirm .m02-confirm-actions {
     background: var(--surface-hover);
   }
 }
+@media (max-width: 767px) {
+  .planning-main:has([data-security-screen="M02"]) .planning-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: visible;
+    white-space: normal;
+  }
+  .planning-main:has([data-security-screen="M02"]) .planning-tabs > :is(a, button) {
+    min-block-size: 44px;
+    white-space: normal;
+    text-align: start;
+    justify-content: start;
+  }
+}

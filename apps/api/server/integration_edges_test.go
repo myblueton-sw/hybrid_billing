@@ -110,7 +110,7 @@ func TestIntegrationSeed(t *testing.T) {
 	}
 	c := s.integ
 	if len(c.entries) != 10 || strings.Join(c.publishers, ",") != samplePublisher || len(c.plugins) != 1 || strings.Join(c.plugins[0].versions, ",") != "1.0.0,1.1.0,1.2.0" ||
-		c.workspace != SampleWorkspace || len(c.subscriptions) != 2 || fmt.Sprint(c.subscriptions[0].letters) != "[delivery-3]" || len(c.types) != 2 ||
+		c.workspace != SampleWorkspace || len(c.subscriptions) != 2 || fmt.Sprint(c.subscriptions[0].letters) != "[delivery-3]" || len(c.types) != 3 ||
 		fmt.Sprint(c.redeliver) != "map[delivery-3:{letter-request-1 sample-admin Sample data}]" || len(c.dismiss) != 0 || s.signer.keys != nil {
 		t.Fatalf("seed store %+v", c)
 	}
@@ -498,7 +498,7 @@ func TestIntegrationActorsAndEffectsAreConfined(t *testing.T) {
 				name := sel.Sel.Name
 				if pkg, ok := sel.X.(*ast.Ident); ok && modules[pkg.Name] && (name == "KindSystem" || name == "KindAssistant") {
 					checked++
-					if fn.Name.Name != "seedIntegrations" && fn.Name.Name != "newOutboxReader" {
+					if fn.Name.Name != "seedIntegrations" && fn.Name.Name != "newOutboxReader" && !(src.name == "outbox.go" && fn.Name.Name == "relayPublish") {
 						t.Errorf("%s %s names %s.%s", src.name, fn.Name.Name, pkg.Name, name)
 					}
 				}
@@ -507,7 +507,7 @@ func TestIntegrationActorsAndEffectsAreConfined(t *testing.T) {
 				}
 				owner, _ := sel.X.(*ast.SelectorExpr)
 				approvalSeed := src.name == "approvalseed.go" && fn.Name.Name == "seedApprovals" && name == "Confirm" && owner != nil && owner.Sel.Name == "approvals"
-				if restricted[name] && !approvalSeed && !sourceProtectedRulesConfirmation(src.name, fn, sel) && !sourceFinancialConfirmation(src.name, fn, sel) && !sourceFinancialAuthorityConfirmation(src.name, fn, sel) && !sourceInputCapabilityConstant(src.name, fn, sel) && !sourceDocumentCapabilityConstant(src.name, fn, sel) && !sourceResultCapabilityConstant(src.name, fn, sel) && !sourceInputConfirmation(src.name, fn, sel) && !sourceIntakePublication(src.name, fn, sel) && fn.Name.Name != "seedIntegrations" && !(name == "Publish" && fn.Name.Name == "publishTrust") &&
+				if restricted[name] && !approvalSeed && !sourceProtectedRulesConfirmation(src.name, fn, sel) && !sourceFinancialConfirmation(src.name, fn, sel) && !sourceFinancialAuthorityConfirmation(src.name, fn, sel) && !sourceInputCapabilityConstant(src.name, fn, sel) && !sourceDocumentCapabilityConstant(src.name, fn, sel) && !sourceResultCapabilityConstant(src.name, fn, sel) && !sourceInputConfirmation(src.name, fn, sel) && !sourceIntakePublication(src.name, fn, sel) && fn.Name.Name != "seedIntegrations" && !(name == "Publish" && fn.Name.Name == "publishTrust") && !(name == "Publish" && src.name == "outbox.go" && fn.Name.Name == "relayPublish") &&
 					!(name == "Dispatch" && fn.Name.Name == "dispatchDeliveries") && !(src.name == "webhooksender.go" && fn.Name.Name == "deliverWebhooks" && (name == "Confirm" || name == "Report")) {
 					owner, _ := sel.X.(*ast.SelectorExpr)
 					if name != "Report" || owner == nil || owner.Sel.Name != "installer" && !(owner.Sel.Name == "recovery" && fn.Name.Name == "seedRecovery") &&
@@ -534,7 +534,7 @@ func TestIntegrationActorsAndEffectsAreConfined(t *testing.T) {
 			}
 		}
 	}
-	if checked != 3 {
+	if checked != 4 {
 		t.Errorf("non-human actor kinds found %d times", checked)
 	}
 }

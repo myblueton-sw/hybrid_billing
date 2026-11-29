@@ -24,6 +24,7 @@ const (
 	sampleKeyLife   = 180 * 24 * time.Hour
 	typeInvoice     = "invoice.issued"
 	typePayment     = "payment.received"
+	typeJobState    = "job.state_changed"
 	schemaVersion   = "1"
 )
 
@@ -180,9 +181,11 @@ func WebhookLimits() webhooks.Limits {
 		MaxAge: 24 * time.Hour, Dead: 100, Batch: 10, Work: 4, Keys: 4, KeyLife: 400 * 24 * time.Hour}
 }
 
-func EventLimits() events.Limits {
-	return events.Limits{Workspaces: 2, Types: 16, Events: 1000, Retention: 30 * 24 * time.Hour, Page: 100, Sources: 1, Seen: 1, InboxRetention: time.Hour,
-		Revisions: 1, Reservation: time.Minute}
+func EventLimits() events.Limits { return DefaultAccessSettings().eventLimits() }
+
+func (s AccessSettings) eventLimits() events.Limits {
+	return events.Limits{Workspaces: s.EventWorkspaces, Types: 16, Events: s.EventCapacity, Retention: 30 * 24 * time.Hour, Page: 100, Sources: 1, Seen: 1,
+		InboxRetention: time.Hour, Revisions: 1, Reservation: time.Minute}
 }
 
 func (s *Server) moduleCall(name string, fault error, call func() error) error {
@@ -432,6 +435,7 @@ func (s *Server) seedIntegrations(now time.Time) error {
 	return run(
 		func() error { return s.approveType(typeInvoice, []string{"invoice_id"}, first, second) },
 		func() error { return s.approveType(typePayment, []string{"payment_id"}, first, second) },
+		func() error { return s.approveType(typeJobState, []string{"job_id", "state", "reason"}, first, second) },
 		func() error { return s.seedPlugins(now) },
 		s.seedDestinations,
 		func() (err error) {

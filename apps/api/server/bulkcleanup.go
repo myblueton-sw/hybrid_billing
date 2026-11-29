@@ -214,14 +214,24 @@ func (s *Server) cleanupProgress(v bulkrevoke.View) (int, int) {
 	return done, total
 }
 
+func (s *Server) relayRound() {
+	s.domain.Lock()
+	defer s.domain.Unlock()
+	s.relayOutbox()
+}
+
 func (s *Server) runWorker() {
 	if s.manual {
 		return
 	}
-	s.workers.Add(2)
+	s.workers.Add(3)
 	go func() {
 		defer s.workers.Done()
 		every(cleanupEvery, s.stop, s.wake, func() { s.drainCleanup() })
+	}()
+	go func() {
+		defer s.workers.Done()
+		every(outboxRelayEvery, s.stop, nil, s.relayRound)
 	}()
 	go func() {
 		defer s.workers.Done()

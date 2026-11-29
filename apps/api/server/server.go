@@ -215,6 +215,7 @@ type Server struct {
 
 	serviceDeclarations map[serviceDeclarationKey][]serviceDeclaration
 	serviceQueryKey     []byte
+	outbox              *outbox
 }
 
 func IdentityLimits() identity.Limits {
@@ -290,6 +291,7 @@ func New(cfg Config) (*Server, error) {
 		replayNotes: map[string]string{}, awaiting: map[string]awaitingReplay{}, stop: make(chan struct{}), wake: make(chan struct{}, 1)}
 	s.serviceDeclarations = map[serviceDeclarationKey][]serviceDeclaration{}
 	s.serviceQueryKey = random(32)
+	s.outbox = newOutbox()
 	s.time = newServerClock(cfg.Clock, cfg.Elapsed, cfg.Log)
 	s.clock = s.time.now
 	for _, origin := range cfg.Origins {
@@ -363,7 +365,7 @@ func New(cfg Config) (*Server, error) {
 			s.installer, err = installer.NewRegistry(installer.Config{Random: rand.Reader}, InstallerLimits(), s.clock)
 			return
 		},
-		func() (err error) { s.events, err = events.NewRegistry(EventLimits(), s.clock); return },
+		func() (err error) { s.events, err = events.NewRegistry(cfg.Access.eventLimits(), s.clock); return },
 		func() (err error) { s.egress, err = egress.NewRegistry(EgressLimits()); return },
 		func() (err error) {
 			s.plugins, err = plugins.NewRegistry(plugins.Config{Core: pluginCore, Destinations: integrationDestinations{s: s}, Random: rand.Reader, Licenses: licenses}, PluginLimits(), s.clock)

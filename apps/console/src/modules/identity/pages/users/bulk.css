@@ -14,6 +14,11 @@
 [data-security-screen="M01"] .live-table[data-check="true"] .live-col-user {
   inline-size: 26%;
 }
+@media (min-width: 1024px) {
+  [data-security-screen="M01"] .live-table[data-view="users"][data-check="true"] col:nth-last-of-type(2) {
+    inline-size: 24%;
+  }
+}
 [data-security-screen="M01"] th.m01-check,
 [data-security-screen="M01"] td.m01-check {
   padding-inline: 6px;

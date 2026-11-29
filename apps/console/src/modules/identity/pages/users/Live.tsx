@@ -897,7 +897,7 @@ export default function LiveUsers({ locale: l, view, session, onSignOut, onView,
             <div className="live-heading">
               <h2>{title}</h2>
               {status === "ready" && users.length > 0 && <p className="live-meta m01-count">{count}</p>}
-              <p className="live-meta m01-order">{fc.order(l)}</p>
+              <p className="live-meta m01-order">{view === "invitations" ? fc.orderLogin(l) : fc.order(l)}</p>
               {data && <p className="live-meta">{fill(w.loadedAt(l, "{at}"), <bdi className="m01-part">{serverStamp(l, data.clock?.server_time) ?? new Intl.DateTimeFormat(tags[l], { timeStyle: "short" }).format(data.at)}</bdi>)}</p>}
               {wide && !panel && <p className="live-meta">{w.pick(l)}</p>}
             </div>
@@ -924,7 +924,7 @@ export default function LiveUsers({ locale: l, view, session, onSignOut, onView,
                 onRemove: () => void removeSelected() }} />
           )}
           {selectable && view !== "invitations" && !fixedNow && (
-            <SelectionBar l={l} selected={picked} loaded={loaded} limit={limit} atLimit={limitHit || picked.size >= limit} names={names.current}
+            <SelectionBar l={l} selected={picked} loaded={loaded} limit={limit} atLimit={limitHit || picked.size >= limit} names={names.current} filtered={applied > 0}
               match={<MatchAction l={l} api={api} query={query} filters={filters} picked={picked.size} pendingLimit={pendingLimit} reload={reloadRevision} say={say}
                 onJobs={() => onView("revocation")}
                 onFixed={(f) => { setPicked(new Set()); setFixed(f); setFixError(null); setFocusTo(".m01-selcount"); say(m.afterFix(l, plainFixedLine(l, f, dateParts(l, f.fixed_at).time))); }} />}

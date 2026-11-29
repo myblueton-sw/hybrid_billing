@@ -96,6 +96,7 @@ export const fc = {
   chip: (field: string, value: string) => `${field}: ${value}`,
   withMembership: (l: Locale) => t(l, "(people with a membership)", "(소속이 있는 사람)", "(الأشخاص الذين لديهم عضوية)"),
   order: (l: Locale) => t(l, "By login. Departed people last.", "로그인 ID순. 퇴사한 사람은 맨 뒤.", "حسب اسم الدخول. يأتي المغادرون أخيرًا."),
+  orderLogin: (l: Locale) => t(l, "By login.", "로그인 ID순.", "حسب اسم الدخول."),
   noneShown: (l: Locale) => t(l, "No people shown.", "표시된 사람이 없습니다.", "لا يوجد أشخاص معروضون."),
   shownMore: (l: Locale, n: number) => t(l, `${people(l, n)} shown; more may exist`, `${people(l, n)} 표시, 더 있을 수 있음`, `المعروض: ${people(l, n)}؛ قد يوجد المزيد`),
   shownAll: (l: Locale, n: number) => t(l, `${people(l, n)} shown; end of list`, `${people(l, n)} 표시, 목록 끝`, `المعروض: ${people(l, n)}؛ نهاية القائمة`),

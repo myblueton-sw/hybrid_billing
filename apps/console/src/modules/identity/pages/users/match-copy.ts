@@ -13,9 +13,12 @@ const upTo = (l: Locale) => fc.searchedUpTo(l).replace(/\s*\{login\}/, l === "ko
 export const m = {
   selectMatching: (l: Locale) => t(l, "Select everyone who matches these filters", "이 필터에 맞는 사람 모두 선택", "تحديد كل من يطابق عوامل التصفية هذه"),
   selectAll: (l: Locale) => t(l, "Select everyone in the list", "목록의 모든 사람 선택", "تحديد كل من في القائمة"),
-  none: (l: Locale) =>
-    t(l, "No one selected. Use the checkboxes, or select everyone who matches.", "선택한 사람이 없습니다. 확인란으로 고르거나 조건에 맞는 사람을 모두 선택하세요.",
-      "لم يُحدَّد أحد. استخدم خانات الاختيار، أو حدّد كل من يطابق."),
+  none: (l: Locale, filtered = true) =>
+    filtered
+      ? t(l, "No one selected. Use the checkboxes, or select everyone who matches these filters.", "선택한 사람이 없습니다. 확인란으로 고르거나 이 필터에 맞는 사람을 모두 선택하세요.",
+        "لم يُحدَّد أحد. استخدم خانات الاختيار، أو حدّد كل من يطابق عوامل التصفية هذه.")
+      : t(l, "No one selected. Use the checkboxes, or select everyone in the list.", "선택한 사람이 없습니다. 확인란으로 고르거나 목록의 모든 사람을 선택하세요.",
+        "لم يُحدَّد أحد. استخدم خانات الاختيار، أو حدّد كل من في القائمة."),
   counting: (l: Locale) => t(l, "Counting people who match…", "조건에 맞는 사람을 세는 중…", "جارٍ عدّ المطابقين…"),
   countedAt: (l: Locale) =>
     t(l, "Counted at {at}. The number can change before the list is fixed.", "{at} 기준 집계입니다. 목록을 고정하기 전에 인원이 바뀔 수 있습니다.", "تم العدّ في {at}. قد يتغير العدد قبل تثبيت القائمة."),

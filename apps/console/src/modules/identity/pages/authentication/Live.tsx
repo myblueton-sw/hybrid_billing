@@ -49,7 +49,7 @@ function Providers({ l, onView }: { l: Locale; onView: (view: string) => void })
         <h2 id="policy-methods" className="live-title">{p.methodsTitle(l)}</h2>
         <p className="live-impact">{p.methodsLead(l)}</p>
         <div className="security-table-scroll live-table">
-          <table role="table">
+          <table role="table" className="m02-methods">
             <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">{p.colMethod(l)}</th><th scope="col" role="columnheader">{p.colStatus(l)}</th><th scope="col" role="columnheader">{p.colNotes(l)}</th></tr></thead>
             <tbody role="rowgroup">
               {rows.map(([name, on, note]) => (

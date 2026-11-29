@@ -31,7 +31,7 @@ test("an activated change shows the new version and the invalidation items", () 
     invalidation: { state: "complete", items: [{ item: "console_sessions", result: "done", ended: 4, remaining: 0, reason: "" }, { item: "admitted_reads", result: "unknown", reason: "admitted_before_activation" }] },
     validation: { result: "validated", evidence_current: true, items } });
   const out = detail(pageFixture(), c);
-  assert.match(out, /The new epoch and invalidation intent are committed/);
+  assert.match(out, /The new trust version and invalidation intent are committed/);
   assert.match(out, /<bdi dir="ltr" class="live-mono">0\.2<\/bdi>/);
   assert.match(out, /Invalidation progress/);
   assert.match(out, /Sessions ended: 4/);
@@ -57,7 +57,7 @@ test("a superseded change links to the activated one", () => {
   const winner = changeFixture({ id: "trust-0a1b2c3d-2", number: 2, state: "activated" });
   const c = changeFixture({ state: "superseded", superseded_by: winner.id, superseded_epoch: { value: "2", generation: 0, number: 2 } });
   const out = detail(pageFixture({}), c);
-  assert.match(out, /Another change was activated on the same epoch/);
+  assert.match(out, /Another change was activated on the same trust version/);
   assert.match(out, /Superseded by/);
   assert.match(out, /data-opens="trust-0a1b2c3d-2"/);
   assert.doesNotMatch(out, /Change 2/);

@@ -25,19 +25,19 @@ export const stateSentence: Record<string, [string, string, string]> = {
   draft: ["Trust change is a draft; active trust is unchanged.", "신뢰 변경 초안입니다. 현재 적용 중인 신뢰 설정은 바뀌지 않았습니다.", "تغيير الثقة مسودة؛ إعدادات الثقة النشطة لم تتغير."],
   validated: ["Exact proposal evidence is validated; independent approval is required.", "제안 내용의 근거가 검증되었습니다. 다른 관리자의 독립 승인이 필요합니다.", "تم التحقق من أدلة الاقتراح بدقة؛ يلزم اعتماد مستقل."],
   independently_approved: [
-    "Independent approval is recorded; activation still rechecks current authority and old epoch.",
+    "Independent approval is recorded; activation still rechecks current authority and the previous trust version.",
     "독립 승인이 기록되었습니다. 활성화할 때 현재 권한과 이전 신뢰 버전을 다시 확인합니다.",
     "تم تسجيل الاعتماد المستقل؛ يعيد التفعيل التحقق من الصلاحية الحالية وإصدار الثقة السابق.",
   ],
   activated: [
-    "The new epoch and invalidation intent are committed. Inspect remaining invalidation progress.",
+    "The new trust version and invalidation intent are committed. Inspect remaining invalidation progress.",
     "새 신뢰 버전과 무효화 의도가 확정되었습니다. 남은 무효화 진행 상황을 확인하세요.",
     "تم تثبيت إصدار الثقة الجديد ونية إلغاء الصلاحية. راجع تقدّم إلغاء الصلاحية المتبقي.",
   ],
   rejected: ["The proposal is rejected; active trust is unchanged.", "제안이 반려되었습니다. 현재 신뢰 설정은 바뀌지 않았습니다.", "تم رفض الاقتراح؛ إعدادات الثقة النشطة لم تتغير."],
   cancelled: ["The proposal is cancelled; active trust is unchanged.", "제안이 취소되었습니다. 현재 신뢰 설정은 바뀌지 않았습니다.", "تم إلغاء الاقتراح؛ إعدادات الثقة النشطة لم تتغير."],
   superseded: [
-    "Another change was activated on the same epoch. This proposal can no longer be activated; propose again if it is still needed.",
+    "Another change was activated on the same trust version. This proposal can no longer be activated; propose again if it is still needed.",
     "같은 신뢰 버전에서 다른 변경이 활성화되었습니다. 이 제안은 더 이상 활성화할 수 없으니 필요하면 다시 제안하세요.",
     "تم تفعيل تغيير آخر على إصدار الثقة نفسه. لا يمكن تفعيل هذا الاقتراح؛ اقترح مجددًا إذا لزم.",
   ],
@@ -409,7 +409,7 @@ export const ty = {
     ),
   afterUnclearTitle: (l: Locale) => t(l, "Result not confirmed", "결과 확인 안 됨", "لم تُؤكَّد النتيجة"),
   reload: (l: Locale) => t(l, "Reload", "다시 불러오기", "إعادة التحميل"),
-  stricterFields: (l: Locale) => t(l, "Rules tightened by the restored/default comparison", "복원값·기본값 비교로 강화된 규칙", "القواعد المشدّدة بمقارنة القيم المستعادة والافتراضية"),
+  stricterFields: (l: Locale) => t(l, "Stricter rules kept from the older ledger file", "이전 원장 파일에서 더 엄격해 유지된 규칙", "قواعد أشد أُبقيت من ملف الدفتر الأقدم"),
   fieldsUnknown: (l: Locale) => t(l, "Unknown", "알 수 없음", "غير معروف"),
   noStricterFields: (l: Locale) => t(l, "None", "없음", "لا شيء"),
   olderIgnored: (l: Locale) =>

@@ -57,9 +57,13 @@ for (const l of ["en", "ko", "ar"] as const) {
       assert.ok(html.includes(escape(evidenceCopy.noRunAtBuild(l))));
     }
   });
+  test(`${l}: the stricter-rule list shows only after an older ledger file and hides when none was ignored`, () => {
+    const plain = render(<CurrentRules l={l} page={pageFixture({ trust: { older_record_ignored: false, stricter_fields: [] } })} loading={false} onReload={noop} />);
+    assert.ok(!plain.includes(escape(ty.stricterFields(l))));
+  });
   test(`${l}: restored rule list keeps empty, unknown and named fields distinct`, () => {
     for (const fields of [undefined, [], ["max_age", "step_up"], ["future-field"]]) {
-      const page = pageFixture({ trust: { stricter_fields: fields } });
+      const page = pageFixture({ trust: { older_record_ignored: true, stricter_fields: fields } });
       const html = render(<CurrentRules l={l} page={page} loading={false} onReload={noop} />);
       assert.ok(html.includes(escape(ty.stricterFields(l))));
       if (!fields) assert.ok(html.includes(escape(ty.fieldsUnknown(l))));

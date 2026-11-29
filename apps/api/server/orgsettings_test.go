@@ -27,7 +27,7 @@ func TestOrgSettings(t *testing.T) {
 		t.Errorf("a given value %+v", given)
 	}
 	list := OrgSettingList()
-	if len(list) != 5 || list[0].Flag != "org-filter-scan" || list[0].Unit != "timelines" || list[0].Min != 100 || list[0].Max != 10000 || list[0].Default != 1000 {
+	if len(list) != 6 || list[0].Flag != "org-filter-scan" || list[0].Unit != "timelines" || list[0].Min != 100 || list[0].Max != 10000 || list[0].Default != 1000 {
 		t.Errorf("list %+v", list)
 	}
 	list[0].Name = "changed"
@@ -70,8 +70,8 @@ func TestDraftSettingsBoundsAndRelations(t *testing.T) {
 	if err := (OrgSettings{Given: map[string]bool{"view_group_drafts_open": true}}).withDefaults().validate(); !strings.HasSuffix(fmt.Sprint(err), "view_group_drafts_open") {
 		t.Errorf("a given zero is kept and refused %v", err)
 	}
-	lowest := OrgSettings{FilterScan: 100, DraftsOpen: 1, DraftMembers: 1, DraftsKept: 50, ActivatedKept: 100}
-	highest := OrgSettings{FilterScan: 10000, DraftsOpen: 200, DraftMembers: RelationshipLimits().TimelinesPerPlan, DraftsKept: 10000, ActivatedKept: 100000}
+	lowest := OrgSettings{FilterScan: 100, DraftsOpen: 1, DraftMembers: 1, DraftsKept: 50, ActivatedKept: 100, ContractScan: 100}
+	highest := OrgSettings{FilterScan: 10000, DraftsOpen: 200, DraftMembers: RelationshipLimits().TimelinesPerPlan, DraftsKept: 10000, ActivatedKept: 100000, ContractScan: 10000}
 	for _, c := range []OrgSettings{lowest, highest} {
 		if err := c.validate(); err != nil {
 			t.Errorf("%+v: %v", c, err)

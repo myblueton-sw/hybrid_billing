@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { ContractDetail, ContractRow } from "../../../../service/contracts";
 import { contractDetailOf } from "../../../../service/contracts";
 import {
-  actionOf, activeFilters, actorText, addDays, clearDraft, coversEnd, dayProblem, draftOf, filtered, filtersOf, forget, idProblem, keepDraft,
+  actionOf, activeFilters, actorText, addDays, clearDraft, countText, coversEnd, dayProblem, draftOf, filtersOf, merged, queryOf, forget, idProblem, keepDraft,
   keepsAttempt, knownBlockers, legalEntities, lifecycleBounds, minDay, offered, openGaps, pendingFor, pendingNow, periodOf, react, reasonTooLong, revisionText,
   setScope, settle, settleBounds, discard, bodyFor, commandFor, controlFor, canWithdraw, endPassed, spanDays, utf8Bytes, validDay, withdrawable,
 } from "./live-model";
@@ -20,9 +20,22 @@ test("filters read only known values and combine", () => {
   assert.equal(filtersOf(new URLSearchParams("buyer=has space")).buyer, "");
   assert.equal(activeFilters(f), 3);
   const rows = [row({ id: "a", state: "active", path: "external_invoice", buyer: "le-1" }), row({ id: "b", state: "active", path: "external_invoice", buyer: "le-2" }), row({ id: "c", state: "ended" })];
-  assert.deepEqual(filtered(rows, f).map((r) => r.id), ["a"]);
-  assert.deepEqual(filtered(rows, { state: "", settlement: "", path: "", buyer: "" }).length, 3);
+  assert.deepEqual(queryOf("2026-11-16", f), { on: "2026-11-16", state: "active", path: "external_invoice", buyer: "le-1" });
+  assert.deepEqual(queryOf("", { state: "", settlement: "", path: "", buyer: "" }), {});
   assert.deepEqual(legalEntities(rows), ["le-1", "le-2"]);
+  assert.deepEqual(legalEntities(rows, ["le-0", "le-2"]), ["le-0", "le-1", "le-2"], "the server's buyer choices are kept and loaded buyers added");
+});
+
+test("pages merge without repeats and the count is exact only when known", () => {
+  const page = (ids: string[], over: object = {}) => ({ revision: "r1", on: "2026-11-16", today: "2026-11-16", impact: {} as never, contracts: ids.map((id) => row({ id })), next: "",
+    count: null, buyers: null, scan_stopped: false, scan_budget: 1000, ...over });
+  const first = page(["a", "b"], { next: "m.b", count: { value: 5, certainty: "lower_bound" }, buyers: ["le-1"] });
+  const all = merged(first, page(["b", "c"], { next: "m.c" }));
+  assert.deepEqual(all.contracts.map((r) => r.id), ["a", "b", "c"]);
+  assert.deepEqual([all.next, all.count, all.buyers], ["m.c", { value: 5, certainty: "lower_bound" }, ["le-1"]], "a later page keeps the first page's count and buyers");
+  assert.deepEqual(countText(all), { n: 5, exact: false });
+  assert.deepEqual(countText({ ...all, next: "" }), { n: 3, exact: true }, "paged to the end, the loaded rows are the exact count");
+  assert.deepEqual(countText(page(["a"], { next: "m.a", count: { value: 9, certainty: "exact" } })), { n: 9, exact: true });
 });
 
 test("dates and periods are validated as UTC calendar days", () => {

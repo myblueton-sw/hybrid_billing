@@ -1,4 +1,4 @@
-import type { ContractAction, ContractActionKey, ContractDetail, ContractEvent, ContractEvidence, ContractRow } from "../../../../service/contracts";
+import type { ContractAction, ContractActionKey, ContractDetail, ContractEvent, ContractEvidence, ContractRow, ContractsPage, ContractsQuery } from "../../../../service/contracts";
 
 export type Filters = { state: string; settlement: string; path: string; buyer: string };
 
@@ -6,10 +6,23 @@ export const states = ["not_started", "active", "suspended", "ended"];
 export const settlements = ["none", "pending_final", "settled"];
 export const paths = ["external_invoice", "internal_chargeback"];
 
-export function filtered(rows: ContractRow[], f: Filters): ContractRow[] {
-  return rows.filter(
-    (r) => (!f.state || r.state === f.state) && (!f.settlement || r.settlement === f.settlement) && (!f.path || r.path === f.path) && (!f.buyer || r.buyer === f.buyer),
-  );
+export function queryOf(on: string, f: Filters): ContractsQuery {
+  const q: ContractsQuery = {};
+  if (on) q.on = on;
+  for (const key of ["state", "settlement", "path", "buyer"] as const) if (f[key]) q[key] = f[key];
+  return q;
+}
+
+export function merged(page: ContractsPage, more: ContractsPage): ContractsPage {
+  const seen = new Set(page.contracts.map((r) => r.id));
+  return { ...more, count: page.count, buyers: page.buyers, contracts: [...page.contracts, ...more.contracts.filter((r) => !seen.has(r.id))] };
+}
+
+export type CountText = { n: number; exact: boolean };
+
+export function countText(page: ContractsPage): CountText {
+  if (!page.next) return { n: page.contracts.length, exact: true };
+  return { n: Math.max(page.count?.value ?? 0, page.contracts.length), exact: page.count?.certainty === "exact" };
 }
 
 export function activeFilters(f: Filters): number {
@@ -186,8 +199,8 @@ export function coversEnd(covered: string, end: string): boolean {
   return !validDay(end) || (validDay(covered) && covered >= end);
 }
 
-export function legalEntities(rows: ContractRow[]): string[] {
-  return [...new Set(rows.map((r) => r.buyer).filter(Boolean))].sort();
+export function legalEntities(rows: ContractRow[], listed: string[] | null = null): string[] {
+  return [...new Set([...(listed ?? []), ...rows.map((r) => r.buyer)].filter(Boolean))].sort();
 }
 
 export type Pending = { key: string; request: string; expected: string; values: string };

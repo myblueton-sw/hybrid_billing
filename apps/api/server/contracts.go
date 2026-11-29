@@ -61,11 +61,18 @@ type contractRow struct {
 }
 
 type contractsPage struct {
-	Revision  string            `json:"revision"`
-	On        string            `json:"on"`
-	Today     string            `json:"today"`
-	Impact    map[string]string `json:"impact"`
-	Contracts []contractRow     `json:"contracts"`
+	Revision    string            `json:"revision"`
+	On          string            `json:"on"`
+	Today       string            `json:"today"`
+	Impact      map[string]string `json:"impact"`
+	Contracts   []contractRow     `json:"contracts"`
+	Next        string            `json:"next"`
+	Count       *contractCount    `json:"count"`
+	Buyers      *[]string         `json:"buyers"`
+	ScanStopped bool              `json:"scan_stopped"`
+	ScanBudget  int               `json:"scan_budget"`
+	Order       string            `json:"order"`
+	Filters     contractFilters   `json:"filters"`
 }
 
 type contractView struct {
@@ -143,37 +150,6 @@ func (s *Server) workspaceContracts(ws string) []*contractMeta {
 	}
 	sort.Slice(mine, func(a, b int) bool { return mine[a].id < mine[b].id })
 	return mine
-}
-
-func (s *Server) listContracts(w http.ResponseWriter, r *http.Request) {
-	request := r.Header.Get("X-Request-Id")
-	s.domain.RLock()
-	defer s.domain.RUnlock()
-	_, answer, ok := s.admitted(w, r)
-	if !ok {
-		return
-	}
-	today := contractToday(s.clock())
-	on := today
-	if raw := r.URL.Query().Get("on"); raw != "" {
-		day, valid := parseContractDay(raw)
-		if !valid {
-			failCode(w, commands.InvalidRequest, request)
-			return
-		}
-		on = day
-	}
-	page := contractsPage{Revision: s.Revision(), On: on.String(), Today: today.String(), Impact: contractImpact, Contracts: []contractRow{}}
-	mine := s.workspaceContracts(answer.Workspace())
-	for _, m := range mine {
-		row, _, err := s.contractRow(m, on)
-		if err != nil {
-			failCode(w, commands.DependencyUnavailable, request)
-			return
-		}
-		page.Contracts = append(page.Contracts, row)
-	}
-	writeJSON(w, http.StatusOK, request, page)
 }
 
 type eventRow struct {

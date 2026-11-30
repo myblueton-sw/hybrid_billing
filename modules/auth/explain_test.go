@@ -17,11 +17,12 @@ func requestFor(action Action, workspace string) Request {
 	return Request{Action: action, Kind: InstallationKind, Resource: Resource{WorkspaceID: workspace}}
 }
 
-func TestInstallationActionsAreExactlyTheNineteen(t *testing.T) {
+func TestInstallationActionsAreExactlyTheTwentyThree(t *testing.T) {
 	named := map[Action]bool{"administer_installation": true, "trust_propose": true, "trust_validate": true, "trust_approve": true, "trust_activate": true,
 		"revoke_access_in_bulk": true, "administer_api_clients": true, "administer_modules": true, "approve_modules": true, "stop_modules": true,
 		"administer_channels": true, "approve_channels": true, "stop_channels": true, "reprocess_events": true, "cancel_job": true, "resolve_job_outcome": true,
-		"administer_connectors": true, "operate_collections": true, "approve_collection_counting": true}
+		"administer_connectors": true, "operate_collections": true, "approve_collection_counting": true,
+		"import_sources": true, "verify_extractions": true, "publish_inputs": true, "retire_sources": true}
 	for action := range actions {
 		if InstallationAction(action) != named[action] {
 			t.Errorf("%s: %v", action, InstallationAction(action))
@@ -32,7 +33,7 @@ func TestInstallationActionsAreExactlyTheNineteen(t *testing.T) {
 			t.Errorf("%s is not in the catalogue", action)
 		}
 	}
-	if InstallationAction("trust_unknown") || InstallationAction("administer_integrations") || len(named) != 19 {
+	if InstallationAction("trust_unknown") || InstallationAction("administer_integrations") || len(named) != 23 {
 		t.Error("an unknown action is an installation action")
 	}
 	rights := IntegrationRights()
@@ -44,6 +45,9 @@ func TestInstallationActionsAreExactlyTheNineteen(t *testing.T) {
 	}
 	if connectors := ConnectorRights(); len(connectors) != 3 || connectors[0] != AdministerConnectors || connectors[2] != ApproveCollectionCount {
 		t.Errorf("connector rights %v", connectors)
+	}
+	if intake := IntakeRights(); len(intake) != 4 || intake[0] != ImportSources || intake[1] != VerifyExtractions || intake[2] != PublishInputs || intake[3] != RetireSources {
+		t.Errorf("intake rights %v", intake)
 	}
 	rights[0] = View
 	if IntegrationRights()[0] != AdministerAPIClients {

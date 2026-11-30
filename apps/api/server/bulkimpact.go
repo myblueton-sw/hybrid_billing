@@ -33,6 +33,13 @@ func (p proposalStore) tally(s *Server) map[string]int {
 }
 
 var proposalStores = []proposalStore{
+	{"intake_proposals", "intake", false, func(s *Server, visit func(string)) {
+		for _, id := range s.intakeBook.order() {
+			if r := s.intakeBook.records[id]; r.state == intakePending && r.workspace == s.bootWorkspace {
+				visit(r.proposer)
+			}
+		}
+	}},
 	{"connector_proposals", "connectors", false, func(s *Server, visit func(string)) {
 		for _, id := range s.connectorBook.order() {
 			if r := s.connectorBook.records[id]; r.state == connectorPending && r.workspace == s.bootWorkspace {

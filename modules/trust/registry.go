@@ -411,3 +411,29 @@ func (r *Registry) AdmissionRefusals() map[string]int {
 	}
 	return out
 }
+
+func (r *Registry) People(workspace, id string) ([]string, error) {
+	r.enter()
+	defer r.leave()
+	if !validID(workspace) || !validID(id) {
+		return nil, ErrInvalid
+	}
+	_, c, err := r.find(workspace, id)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	for _, person := range []string{c.proposer, c.approver} {
+		seen[person] = true
+	}
+	for _, held := range c.keys {
+		seen[held.view.Proposer], seen[held.view.Approver] = true, true
+	}
+	delete(seen, "")
+	out := make([]string, 0, len(seen))
+	for person := range seen {
+		out = append(out, person)
+	}
+	sort.Strings(out)
+	return out, nil
+}

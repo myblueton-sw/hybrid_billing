@@ -18,6 +18,7 @@ var (
 	ErrVerifier    = fmt.Errorf("%w: the verifier is not an independent human", ErrRejected)
 	ErrEvidence    = fmt.Errorf("%w: the evidence does not confirm every record", ErrRejected)
 	ErrUnavailable = fmt.Errorf("%w: originals_unavailable", ErrRejected)
+	ErrWithdrawn   = fmt.Errorf("%w: revision_withdrawn", ErrRejected)
 	ErrJournal     = errors.New("the intake journal could not record or replay a change")
 )
 
@@ -332,6 +333,12 @@ const (
 	DiffersAttribution = "attribution"
 	Blocked            = "blocked"
 )
+
+type Withdrawal struct {
+	Document string
+	Revision uint64
+	Highest  uint64
+}
 
 type Published struct {
 	Number       uint64

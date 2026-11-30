@@ -356,7 +356,7 @@ func (r *Registry) dump() string {
 		sort.Strings(documents)
 		for _, documentID := range documents {
 			d := ws.documents[documentID]
-			fmt.Fprintf(&out, " d %s %v %s highest=%d n=%d\n", documentID, d.subject, d.kind, d.highest, len(d.artifacts))
+			fmt.Fprintf(&out, " d %s %v %s highest=%d n=%d withdrawn=%v\n", documentID, d.subject, d.kind, d.highest, len(d.artifacts), d.withdrawn)
 		}
 		subjects := make([]string, 0, len(ws.subjects))
 		for at, sub := range ws.subjects {

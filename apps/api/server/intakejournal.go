@@ -110,6 +110,7 @@ func (s *Server) releaseIntakeJournal() {
 
 func (p *normalizedCharges) markUnavailable() error {
 	for _, stored := range p.intake.StoredArtifacts() {
+		p.restored[[2]string{stored.WorkspaceID, stored.ID}] = true
 		if p.keeper != nil && p.keeper.holdsSource(stored.WorkspaceID, stored.ID, stored.Bytes, stored.Size) {
 			continue
 		}

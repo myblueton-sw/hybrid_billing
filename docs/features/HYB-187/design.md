@@ -816,3 +816,87 @@ Both are computed with the cached picture, so `WouldRefuse` announces them as `b
 The financial and data-integrity review approved step 8 with no blocking findings. Carried forward:
 - **Replay determinism.** A replayed `Publish` may consult the live linker. That is harmless today, because no linked manifest is ever countable. Once linked publication becomes possible, replay must use the recorded link state, not the live one.
 - **Step 9.** After a manual re-attach, re-sending the same packet still conflicts with the old artifact id. This is a usability fix, not a correctness one.
+
+## Step 9 implementation
+
+**Actions.** Four new installation actions, human only, granted per workspace: `import_sources`, `verify_extractions`, `publish_inputs` and `retire_sources` (`auth.IntakeRights`, `gate.IntakeRights`). Sample admins 1 and 2 get them as seeded grants.
+
+**Commands** (`apps/api/server/intakecmds.go`, prefix `intake.`):
+
+| Command | Permission |
+| --- | --- |
+| `source_upload` | `import_sources` |
+| `source_reattach` | `import_sources` |
+| `source_abandon` | `import_sources` |
+| `extraction_verify` | `verify_extractions` |
+| `source_publish` | `publish_inputs` |
+| `source_retire_propose` | `retire_sources` |
+| `source_retire_approve` | `retire_sources` |
+| `source_revision_withdraw_propose` | `retire_sources` |
+| `source_revision_withdraw_approve` | `retire_sources` |
+
+- Actor and workspace always come from the session. An API client or a non-human answer is refused with `permission_denied`.
+- An approval refuses its proposer (`self_approval_denied`) and a closed proposal (`approval_stale`). It rechecks that the proposer still holds `retire_sources` and closes the proposal otherwise, as HYB-185 step 8 does.
+- `source_publish` refuses a publisher who uploaded any sealed artifact of the subject (`self_approval_denied`). A stale manifest number gives `approval_stale` (`manifest_changed`); a blocked subject gives `invalid_stage` (`blocked`).
+- The proposal book is in memory, like the connector book, and is listed in the bulk-impact proposal stores.
+
+**Upload** (`intakeupload.go`).
+- `POST /api/v1/intake/uploads` and `POST /api/v1/intake/artifacts/{id}/reattach` need a session and CSRF token, and `import_sources` is checked before any byte is read.
+- A body whose declared length is over `intake_max_file_mib` gets 413 before reading. The body is then streamed through the step 3 and step 4 checked pass.
+- The checked file is handed to the command framework (holds, idempotency, revision) through a one-request token bound to the session's user and workspace.
+- Expectations come from the named mapping revision. Its source columns are the allowlist; the request names the cost, currency and optional key columns.
+- Records are keyed by the key column (event keys) or by revision and locator (locator keys). Totals are the stated totals (`SourceStated`).
+- The artifact id is derived from subject, document, revision and digest, so a repeat upload is idempotent.
+- A sum gap leaves the artifact staging and lists its gaps. A refused file answers `invalid_request` (`upload`), and its metadata is readable at `GET /api/v1/intake/refusals`.
+
+**Re-attach.** Bytes come only from the request, the artifact only from the session's workspace, and the full checked pass runs. Different bytes are refused with `invalid_stage` (`digest_differs`).
+
+**Reads** (`intakeread.go`), all session- and CSRF-bound and scoped to the session's workspace; another workspace's record answers 404:
+- subject status, with `would_refuse`, blockers, `blocking_off` and the unavailable marks;
+- one artifact;
+- a manifest with a page of records and locators;
+- the safe view, in which formula prefixes `= + - @`, tab and CR get `'` and bidi controls become visible `\uXXXX` escapes;
+- the refusal metadata;
+- the blind verification sheet;
+- the original download.
+
+The download uses the evidence `download` permission and sends exactly `application/octet-stream`, `attachment`, `nosniff`, `sandbox; default-src 'none'` and `no-store`. The read paths are marked `x-additive` under `x-reads`; the two upload routes are listed under a new `x-uploads` key.
+
+**Blind verification.** The rubber-stamp condition is met, so AR-03 is closed at the API.
+- The verification sheet shows keys and locators only.
+- The artifact read hides an unverified extraction's sums and stated totals, and the safe view is refused until verification.
+- The verifier enters `key=amount:currency` for every record. The server adds only the staged locator and digest, and any mismatch fails (`evidence_mismatch`).
+
+**Approvers for pushed files.**
+- The server derives them as the trust connection's and its keys' proposers and approvers (`trust.People`), plus the proposer and approver of every provider binding of that connection.
+- Binding people are recorded in memory when a binding is approved. They are not journaled: after a restart they are unknown, and verification of a pushed file is refused (`prerequisite_failed`, `binding_people_unknown`). Never from the request.
+
+**Withdraw revision.** Two people (`retire_sources`) can withdraw a document revision that has no staging or sealed artifact.
+- `intake.WithdrawRevision` is journaled. It recomputes the highest revision from the remaining artifacts and refuses later registrations at that revision (`ErrWithdrawn`).
+- A mistyped revision 999 no longer blocks its subject for good.
+
+**Re-send after re-attach.** The candidate path accepts an existing artifact when it is still marked unavailable, or when it was restored from the journal and has equal bytes. An in-process registration of the same spec is still refused as unrelated.
+
+**Fixes found on the way.** `sourcefile` took short text ending in a multi-byte character as unknown; it now checks for a valid UTF-8 prefix.
+
+**Changed expectations.**
+- `TestHoldTableIsExplicitAndComplete`: 263 rows; 11 routes, the two upload routes being `holdPerCommand`; `source_abandon` allowed, the other eight refused.
+- `TestGrantChangesHaveFixedCallSites`: adds `grantIntake`.
+- `TestIntegrationActorsAndEffectsAreConfined`: allows `publishSource` to call `Publish`.
+- `TestPostRoutesAreClassified`: 11 POST routes. The two upload routes are step-up routes, because they run their commands through the same step-up check.
+- `TestResultAuthorityReadSnapshotsAreUnchanged`: three snapshots changed. Removing only the seeded intake grants restores the old hashes, so the grants alone account for the change.
+- `modules/auth`: 23 installation actions, and the intake rights are separate from service subjects.
+
+**Deviations and residuals.**
+- A command against another workspace's artifact resolves as not found, which the framework answers 403 `permission_denied`; reads answer 404.
+- `keepSource` runs before `Register`, so an upload refused at registration (for example at a withdrawn revision) leaves its bytes in the evidence store.
+- Uploads accept structured files only. PDF, HTML and SVG stay refused under the AR-05 residual, so `extraction_verify` today serves extractions registered by other paths.
+- The proposal book and binding people are in memory.
+
+## Step 9 review carry-forwards
+
+The tenant, permission, contract and financial review approved step 9 with no blocking findings. Carried forward:
+- **Upload step-up.** The step-up check runs after the file has been streamed and checked. This is not a bypass: nothing is kept and the buffer is wiped. Still, move the step-up before the stream.
+- **Orphan evidence (residual).** Bytes are stored before `Register`. If registration is then refused, they are left as evidence that nothing references. Evict that unreferenced evidence, or reserve the registration before committing the bytes.
+- **Equality oracle.** `evidence_mismatch` answers yes or no, so a verifier could probe a small extraction by guessing. Rate-limit or count failed verification attempts.
+- **Goldens.** The three changed result-authority goldens were restored by removing only the seeded intake grants.

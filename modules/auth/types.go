@@ -74,6 +74,10 @@ const (
 	AdministerConnectors   Action = "administer_connectors"
 	OperateCollections     Action = "operate_collections"
 	ApproveCollectionCount Action = "approve_collection_counting"
+	ImportSources          Action = "import_sources"
+	VerifyExtractions      Action = "verify_extractions"
+	PublishInputs          Action = "publish_inputs"
+	RetireSources          Action = "retire_sources"
 )
 
 func IntegrationRights() []Action {
@@ -84,6 +88,10 @@ func JobRights() []Action { return []Action{CancelJob, ResolveJobOutcome} }
 
 func ConnectorRights() []Action {
 	return []Action{AdministerConnectors, OperateCollections, ApproveCollectionCount}
+}
+
+func IntakeRights() []Action {
+	return []Action{ImportSources, VerifyExtractions, PublishInputs, RetireSources}
 }
 
 const InstallationKind = "installation"
@@ -109,6 +117,7 @@ var actions = map[Action]struct{}{
 	AdministerAPIClients: {}, AdministerModules: {}, ApproveModules: {}, StopModules: {}, AdministerChannels: {}, ApproveChannels: {}, StopChannels: {},
 	ReprocessEvents: {}, ConfirmInput: {}, CancelJob: {}, ResolveJobOutcome: {},
 	AdministerConnectors: {}, OperateCollections: {}, ApproveCollectionCount: {},
+	ImportSources: {}, VerifyExtractions: {}, PublishInputs: {}, RetireSources: {},
 	ProposePricingPolicy: {}, ApprovePricingPolicy: {}, RevokePricingPolicy: {}, UsePricingPolicy: {},
 }
 
@@ -130,7 +139,8 @@ func InstallationAction(action Action) bool {
 	switch action {
 	case AdministerInstallation, TrustPropose, TrustValidate, TrustApprove, TrustActivate, RevokeAccessInBulk,
 		AdministerAPIClients, AdministerModules, ApproveModules, StopModules, AdministerChannels, ApproveChannels, StopChannels, ReprocessEvents,
-		CancelJob, ResolveJobOutcome, AdministerConnectors, OperateCollections, ApproveCollectionCount:
+		CancelJob, ResolveJobOutcome, AdministerConnectors, OperateCollections, ApproveCollectionCount,
+		ImportSources, VerifyExtractions, PublishInputs, RetireSources:
 		return true
 	}
 	return false

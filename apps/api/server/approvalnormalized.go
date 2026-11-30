@@ -89,6 +89,7 @@ type normalizedCharges struct {
 	profileSpec     decimal.ProfileSpec
 	sourceChunk     int
 	inputLimits     intake.Limits
+	restored        map[[2]string]bool
 	files           *sourcefile.Checker
 	logger          *slog.Logger
 	sources         map[[2]string]*sourceAssembly
@@ -134,7 +135,7 @@ func newNormalizedCharges(orgs *organizations.Registry, lifecycles *contracts.Re
 	if err != nil {
 		return nil, err
 	}
-	return &normalizedCharges{limits: limits, normal: normal, orgs: orgs, lifecycles: lifecycles, domain: domain, target: target, page: page, intake: inputs, inputLimits: inputLimits, files: files, sourceProfile: profile, profileSpec: spec, sourceChunk: limits.ChunkRows, sources: make(map[[2]string]*sourceAssembly), sourceArtifacts: make(map[[2]string][2]string)}, nil
+	return &normalizedCharges{limits: limits, normal: normal, orgs: orgs, lifecycles: lifecycles, domain: domain, target: target, page: page, intake: inputs, inputLimits: inputLimits, restored: map[[2]string]bool{}, files: files, sourceProfile: profile, profileSpec: spec, sourceChunk: limits.ChunkRows, sources: make(map[[2]string]*sourceAssembly), sourceArtifacts: make(map[[2]string][2]string)}, nil
 }
 
 func normalizedDigest(value any) (string, error) {

@@ -398,6 +398,9 @@ func (s *Server) connectorApprove(ctx commands.Context, kind string) (map[string
 	switch kind {
 	case bindApproveKind:
 		_, err = s.connectors.Bind(ctx.Workspace, p.binding)
+		if err == nil {
+			s.bindingPeople[[2]string{ctx.Workspace, p.binding.Connection}] = [2]string{p.proposer, ctx.User}
+		}
 	case adoptApproveKind:
 		err = s.connectors.Adopt(ctx.Workspace, p.subject, p.pointer)
 	case retireApproveKind:

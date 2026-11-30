@@ -25,6 +25,13 @@ func New(limits Limits, scanner Scanner, clock func() time.Time) (*Checker, erro
 
 func (c *Checker) Scanning() bool { return c != nil && c.scanner != nil }
 
+func (c *Checker) Limit() int64 {
+	if c == nil {
+		return 0
+	}
+	return c.limits.MaxSize
+}
+
 type Held struct {
 	owner  *Checker
 	buffer *scratch

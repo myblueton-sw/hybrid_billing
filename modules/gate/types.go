@@ -86,6 +86,10 @@ const (
 	AdministerConnectors   = auth.AdministerConnectors
 	OperateCollections     = auth.OperateCollections
 	ApproveCollectionCount = auth.ApproveCollectionCount
+	ImportSources          = auth.ImportSources
+	VerifyExtractions      = auth.VerifyExtractions
+	PublishInputs          = auth.PublishInputs
+	RetireSources          = auth.RetireSources
 	InstallationKind       = auth.InstallationKind
 
 	Active    = auth.Active
@@ -165,3 +169,5 @@ func IntegrationRights() []Action { return auth.IntegrationRights() }
 func JobRights() []Action { return auth.JobRights() }
 
 func ConnectorRights() []Action { return auth.ConnectorRights() }
+
+func IntakeRights() []Action { return auth.IntakeRights() }

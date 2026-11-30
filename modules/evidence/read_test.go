@@ -76,7 +76,7 @@ func TestVerdictsExposureAndWhatALossReturns(t *testing.T) {
 	if err != nil || out.Total != 0 {
 		t.Fatalf("still held until the retention time through the remote instance: %+v %v", out, err)
 	}
-	if _, err := h.r.PlaceHold(HoldSpec{WorkspaceID: "ws1", ID: "h1", Reason: "case:1", Bundles: []string{"b3"}}); err != nil {
+	if _, err := h.r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: "ws1", ID: "h1", Reason: "case:1", Bundles: []string{"b3"}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := brief(h.inspect("b3")); got != "held[]/0 risk[shared]/1 operational protected=true" {
@@ -146,7 +146,7 @@ func TestVerdictsExposureAndWhatALossReturns(t *testing.T) {
 	h.register(art("r2", Document, remote("r2", retain)))
 	h.register(art("r3", Document, remote("r3", retain)))
 	h.confirm(bundleSpec("b7", append(h.set("b7"), Item{Document, "r1"}, Item{Document, "r2"}, Item{Document, "r3"})))
-	h.r.PlaceHold(HoldSpec{WorkspaceID: "ws1", ID: "h7", Reason: "case:7", Bundles: []string{"b7"}})
+	h.r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: "ws1", ID: "h7", Reason: "case:7", Bundles: []string{"b7"}})
 	if out := h.inspect("b7"); out.AtRiskTotal != 3 || len(out.AtRisk) != 2 || out.AtRisk[1].Artifact != "r2" {
 		t.Fatalf("items at risk are listed up to the bound: %+v", out)
 	}

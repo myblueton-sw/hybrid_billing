@@ -34,7 +34,10 @@ func (t *Tx) Check(spec BundleSpec) (Confirmation, error) {
 	}
 	t.made, t.repeat = nil, nil
 	r, ws := t.r, t.ws
-	if spec.WorkspaceID != t.id || !validID(spec.ID) || !validID(spec.Customer) || !validID(spec.Period) || spec.RetainUntil.IsZero() || len(spec.Items) == 0 {
+	if spec.WorkspaceID != t.id || !validID(spec.ID) || !validID(spec.Customer) || !validID(spec.Period) || !validID(spec.Target) || spec.RetainUntil.IsZero() || len(spec.Items) == 0 {
+		return Confirmation{}, ErrInvalid
+	}
+	if (spec.Supersedes == "") != (spec.Correction == "") || spec.Supersedes != "" && (!validID(spec.Supersedes) || spec.Supersedes == spec.ID || !spec.Correction.known()) {
 		return Confirmation{}, ErrInvalid
 	}
 	for _, item := range spec.Items {
@@ -49,7 +52,7 @@ func (t *Tx) Check(spec BundleSpec) (Confirmation, error) {
 		return Confirmation{}, ErrConflict
 	}
 	items := ordered(spec.Items)
-	prints := []string{spec.ID, spec.Customer, spec.Period, stamp(spec.RetainUntil), strconv.FormatBool(spec.FX), strconv.FormatBool(spec.Modules)}
+	prints := []string{spec.ID, spec.Customer, spec.Period, spec.Target, spec.Supersedes, string(spec.Correction), stamp(spec.RetainUntil), strconv.FormatBool(spec.FX), strconv.FormatBool(spec.Modules)}
 	for _, item := range items {
 		prints = append(prints, string(item.Role), item.Artifact)
 	}
@@ -97,7 +100,7 @@ func (t *Tx) Check(spec BundleSpec) (Confirmation, error) {
 	for _, id := range twice {
 		note(NamedTwice, "", id)
 	}
-	for _, role := range required {
+	for _, role := range r.config.Required {
 		if counts[role] == 0 {
 			note(RoleMissing, role, "")
 		}
@@ -111,12 +114,39 @@ func (t *Tx) Check(spec BundleSpec) (Confirmation, error) {
 	if !spec.RetainUntil.After(ws.now) {
 		note(RetentionNotAhead, "", "")
 	}
+	current := ws.current[spec.Target]
+	if spec.Supersedes == "" {
+		if current != "" {
+			note(CurrentExists, "", current)
+		}
+	} else {
+		switch named := ws.bundles[spec.Supersedes]; {
+		case named == nil:
+			note(SupersedeUnknown, "", spec.Supersedes)
+		case named.spec.Target != spec.Target:
+			note(SupersedeOtherTarget, "", spec.Supersedes)
+		case named.state == Purged:
+			note(SupersedePurged, "", spec.Supersedes)
+		case current != spec.Supersedes:
+			note(SupersedeNotCurrent, "", spec.Supersedes)
+		}
+	}
+	open := r.open(ws, spec.Customer, spec.Period)
+	sort.Strings(open)
+	if r.config.OpenGaps == RefuseGaps && len(open) > 0 {
+		note(OpenGap, "", "")
+	}
 	var reasons []Reason
-	for _, code := range []string{UnknownArtifact, DeletedArtifact, WrongKind, NamedTwice, RoleMissing, FXMismatch, ModuleMismatch, RetentionNotAhead, NotHeld} {
+	for _, code := range []string{UnknownArtifact, DeletedArtifact, WrongKind, NamedTwice, RoleMissing, FXMismatch, ModuleMismatch, RetentionNotAhead, NotHeld, CurrentExists, SupersedeUnknown, SupersedeOtherTarget,
+		SupersedePurged, SupersedeNotCurrent, OpenGap} {
 		reasons = append(reasons, byCode[code]...)
 	}
 	if len(reasons) > 0 {
-		return Confirmation{Reasons: reasons}, ErrRejected
+		out := Confirmation{Reasons: reasons}
+		if len(byCode[OpenGap]) > 0 {
+			out.Gaps = r.listed(append([]string(nil), open...))
+		}
+		return out, ErrRejected
 	}
 	if len(ws.bundles) >= r.limits.Bundles {
 		return Confirmation{}, ErrLimit
@@ -130,12 +160,11 @@ func (t *Tx) Check(spec BundleSpec) (Confirmation, error) {
 		put(h, item.artifact.spec.ID)
 		put(h, item.artifact.spec.Digest)
 	}
-	open := r.open(ws, spec.Customer, spec.Period)
-	sort.Strings(open)
 	stored := spec
 	stored.Items, stored.RetainUntil = items, spec.RetainUntil.UTC()
+	rules := Rules{Required: append([]Kind(nil), r.config.Required...), OpenGaps: r.config.OpenGaps}
 	t.made = &bundle{spec: stored, print: print, state: Confirmed, retained: stored.RetainUntil, counts: counts, digest: hex.EncodeToString(h.Sum(nil)), gaps: open,
-		holds: map[string]bool{}, entries: entries, confirmed: ws.now, changed: ws.now}
+		holds: map[string]bool{}, entries: entries, rules: rules, confirmed: ws.now, changed: ws.now}
 	return Confirmation{State: Confirmed, Gaps: r.listed(append([]string(nil), open...))}, nil
 }
 
@@ -147,11 +176,16 @@ func (t *Tx) Commit() (Confirmation, error) {
 	if t.repeat != nil {
 		return *t.repeat, nil
 	}
-	made := t.made
-	t.ws.bundles[made.spec.ID] = made
+	made, ws := t.made, t.ws
+	ws.bundles[made.spec.ID] = made
 	for _, item := range made.entries {
 		item.artifact.bundles[made.spec.ID] = made
 	}
+	if previous := ws.bundles[made.spec.Supersedes]; made.spec.Supersedes != "" && previous != nil {
+		previous.replaced = Correction{Old: previous.spec.ID, New: made.spec.ID, Reason: made.spec.Correction, At: ws.now}
+		previous.changed = ws.now
+	}
+	ws.current[made.spec.Target] = made.spec.ID
 	return Confirmation{State: Confirmed, Gaps: t.r.listed(append([]string(nil), made.gaps...))}, nil
 }
 

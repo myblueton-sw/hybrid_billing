@@ -224,7 +224,7 @@ func TestHoldAndExtensionAgainstPurge(t *testing.T) {
 			defer wait.Done()
 			var err error
 			if round%2 == 0 {
-				_, err = h.r.PlaceHold(HoldSpec{WorkspaceID: "ws1", ID: "h1", Reason: "case:1", Bundles: []string{"b1"}})
+				_, err = h.r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: "ws1", ID: "h1", Reason: "case:1", Bundles: []string{"b1"}})
 			} else {
 				_, err = h.r.Extend("ws1", "b1", start.Add(30*day))
 			}

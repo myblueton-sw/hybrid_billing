@@ -48,12 +48,15 @@ type workspace struct {
 	holds     map[string]*hold
 	gaps      map[string]*gap
 	tombs     map[string]time.Time
+	current   map[string]string
+	scoped    map[string]map[string]bool
 }
 
 type Registry struct {
 	mu         sync.RWMutex
 	built      bool
 	limits     Limits
+	config     Config
 	clock      func() time.Time
 	receipts   Receipts
 	tombstones int
@@ -63,14 +66,20 @@ type Registry struct {
 }
 
 func NewRegistry(limits Limits, clock func() time.Time, receipts Receipts) (*Registry, error) {
-	if !limits.valid() || clock == nil || receipts == nil {
+	return NewConfiguredRegistry(limits, clock, receipts, DefaultConfig())
+}
+
+func NewConfiguredRegistry(limits Limits, clock func() time.Time, receipts Receipts, config Config) (*Registry, error) {
+	config, ok := config.clean()
+	if !ok || !limits.valid() || clock == nil || receipts == nil {
 		return nil, ErrInvalid
 	}
-	return &Registry{built: true, limits: limits, clock: clock, receipts: receipts, locations: map[string]owner{}, restricted: map[string]string{}, workspaces: map[string]*workspace{}}, nil
+	return &Registry{built: true, limits: limits, config: config, clock: clock, receipts: receipts, locations: map[string]owner{}, restricted: map[string]string{}, workspaces: map[string]*workspace{}}, nil
 }
 
 func fresh() *workspace {
-	return &workspace{artifacts: map[string]*artifact{}, bundles: map[string]*bundle{}, holds: map[string]*hold{}, gaps: map[string]*gap{}, tombs: map[string]time.Time{}}
+	return &workspace{artifacts: map[string]*artifact{}, bundles: map[string]*bundle{}, holds: map[string]*hold{}, gaps: map[string]*gap{}, tombs: map[string]time.Time{},
+		current: map[string]string{}, scoped: map[string]map[string]bool{}}
 }
 
 func (r *Registry) ready() bool {
@@ -385,6 +394,7 @@ func (r *Registry) DeleteArtifact(workspaceID, id string, reason DeleteReason) (
 	if ws == nil {
 		return Deletion{}, ErrNotFound
 	}
+	external := r.externalArtifact(workspaceID, ws, id)
 	r.enter(ws)
 	defer ws.mu.Unlock()
 	if ws.buried(artifactRecord, id) {
@@ -406,6 +416,9 @@ func (r *Registry) DeleteArtifact(workspaceID, id string, reason DeleteReason) (
 			names = append(names, name)
 		}
 		return Deletion{Blocking: r.listed(names)}, ErrRejected
+	}
+	if external != ExternalNone {
+		return Deletion{}, heldRefusal(external)
 	}
 	held.tokens = map[string]*token{}
 	for _, stored := range held.instances {

@@ -386,3 +386,80 @@ Reads must show "declared, not enforced" from the registry as well.
 - **Verification counter.** `MaxVerifications` is one installation-wide counter, and withdrawn records are never removed, so a full counter refuses every workspace until restart.
 - **Rename.** The existence check before `os.Rename` is not atomic. This is acceptable only because locations are 128 random bits.
 - **Temp files.** A crash leaves `.tmp-` files that nothing cleans up.
+
+# 11. Step 4 implementation
+
+Branch `feat/HYB-191-step4-holds`, worktree `/private/tmp/hyb191d`, base main `1c8ac97b` (steps 1–3 included). Scope: `modules/evidence`, plus one test in `modules/evidencestore`. Step 5 runs in parallel in a separate worktree; this step does not touch intake, normalize or the step 5 links.
+
+## What was built
+
+- **Configurable rules** (`rules.go`, `artifact.go`): `NewConfiguredRegistry(limits, clock, receipts, Config{Required, OpenGaps, HoldCopy, Held})`. `NewRegistry` keeps its signature and uses `DefaultConfig()`: the seven HB-190 roles, `bind` and `copy`. The required list must be non-empty, contain only known kinds and contain none twice. Each bundle stores `Rules{Required, OpenGaps}` at confirmation, and `Bundle` returns them, so a later setting changes no sealed bundle.
+- **Current bundle by financial target** (R3; `tx.go`, `current.go`): `BundleSpec.Target` is required. The workspace keeps one current bundle per target. Without `Supersedes`, a target that already has a current bundle is refused with `current_exists`. With `Supersedes` and a `Correction` reason, the named bundle must be the current one for the same target; otherwise the reasons are `supersede_unknown`, `supersede_other_target`, `supersede_purged` and `supersede_not_current`. `Commit` makes the new bundle current and records the correction on the old one; it still cannot fail after `Check`. A purge of the current bundle leaves the target with no current bundle. `Current(workspace, target)` answers `ErrNotFound` when there is none.
+- **Correction** (`tx.go`): a mistaken bundle is corrected only by confirming a new bundle with `Supersedes` and one of the reasons `wrong_items`, `wrong_subject`, `recalculated` or `confirmed_in_error`. Only the current bundle of a target can be superseded. A superseded or shortened bundle therefore never becomes current again. A recorded `Correction` is never overwritten. A superseded bundle keeps its own retention.
+- **Shortening** (`current.go`): `ShortenPreview` and `Shorten(workspace, id, Approval, preview)` apply only to a bundle superseded with `confirmed_in_error`. Shortening needs two different people and a preview whose digest still matches and is at most one hour old. It is refused under any hold: a list hold, a scope hold or a P04 hold. It lowers the retention to the current time and records who shortened it and the earlier date.
+- **Scope holds** (`hold.go`, `bundle.go`): a hold names either bundles or `Scope{Customer, Period}`, never both. It requires a `Placer`. A scope hold protects every confirmed bundle in its scope, including bundles confirmed after it. It may be placed before any bundle exists. `Inspect` lists the protecting holds in `Holds`, and `BundleView.Holds` counts both kinds.
+- **Copy on hold** (`hold.go`, `current.go`): `Holding.RemoteOnly` lists the held items that have no product copy. Under `copy`, `CopyNeeded` returns those items, and a hold is never refused because of them. `RecordCopyFailure(workspace, hold, artifact)` records one `copy_failed` gap per customer and period of the covered bundles that name the artifact. The gap's owner is the hold's placer, and its follow-up is the hold. Its identifier is derived, so a repeat is idempotent. The gap limit is checked before anything is written.
+- **Open gaps** (`tx.go`): under `refuse`, an open gap for the customer and period refuses confirmation with `open_gap` and lists the gaps. Under `bind`, the HB-190 behaviour is unchanged.
+- **Retention mapping** (re-review condition 2; `rules.go`): `RetentionArtifact(workspace, artifact, kind)` gives the retention artifact `evidence:` followed by the SHA-256 of the length-prefixed workspace and artifact, the tenant equal to the workspace (as in `retentionseed.go:393`), and the class `source` for `source_*` kinds and `final` for every other kind. `ExternalHold.Covers` applies the retention rule (`exports.go:57-59`, `changes.go:127-137`): the artifact is listed, or the tenant matches and the class matches or no class is named. Released holds never cover. `Covering` filters a `HoldsCovering` snapshot by tenant, which `HoldsCovering` itself does not do.
+- **P04 hook** (`current.go`, `bundle.go`, `artifact.go`, `read.go`): `Config.Held func(RetentionRef) (bool, error)`. `Purge`, `Shorten`, `DeleteArtifact` and `Inspect` first read the bundle's or the artifact's references under the workspace lock, release it, call the hook, and then take the lock again. A covered item blocks the operation. An error from the hook fails closed: it reports `hold_unknown`, and `Inspect` shows `External: unknown`.
+
+## Deviations from the step text
+
+1. **The hook signature.** It is `func(RetentionRef) (bool, error)`, not `func(artifact) bool`. It fails closed on an error.
+2. **The hook runs outside the workspace lock** (re-review condition 1). There is a window between the hook call and the locked write. A P04 hold placed in that window does not stop that one call. This window is the same one that a snapshot taken before the lock leaves open.
+3. **`NewRegistry` kept.** Config is passed through `NewConfiguredRegistry`, so step 5 and the store tests keep compiling.
+4. **New files.** The rules, mapping and correction code is in the new files `rules.go` and `current.go`, which keeps the edits to `types.go` small, because step 5 also changes that file.
+5. **`Supersedes` carries a reason.** `Supersedes` requires `Correction` in the spec. `Confirm` takes no actors, because the charge approval is the two-person control (step 7).
+6. **`DeleteArtifact` also checks the P04 hook**, as section 2 states. Its refusals are `held` and `hold_unknown`.
+7. **`HoldSpec.Placer` is required.** Existing tests were updated to set it.
+8. **The bundle digest is unchanged** (`evidence-bundle-v1`). The target, supersession and correction are part of the idempotency print but not of the digest.
+9. **`Supersede` was removed** after the S1 fix (coordinator decision, 2026-11-30). Every bundle of a target is current or superseded, so `Supersede` could only refuse. A refusal-only exported call invites misuse and could be reopened by mistake. Corrections go only through `Confirm` with `Supersedes`. Its only readers were evidence tests, which now use `Confirm`. `Correction` has no `By` field. The refusals `not_current`, `other_target` and `superseded` were removed with it.
+
+## Recorded limits
+
+- **The `HoldsCovering` snapshot.** `HoldsCovering` omits holds that name only artifacts. Step 7 must also use `Standing(ref.ID).Held`, which the tests compare against, or a list of held artifacts.
+- **Correction history.** Each bundle keeps the one correction that superseded it, and that record is never overwritten. The chain of records across bundles is the history.
+- **Copies for later bundles.** The copy list for bundles confirmed later under a scope hold comes from repeating `PlaceHold`, which is idempotent. Nothing pushes it to the caller.
+- **At-risk items.** Only `Inspect` counts a P04 hold when it computes at-risk items. `Exposed` and `ReportLoss` do not call the hook.
+- **Required roles.** They apply only to new confirmations.
+
+## Tests
+
+- **Current bundles:** two charges for the same customer and period with three targets give three current bundles. The same target without `Supersedes` is refused, and with it the current bundle switches. Each `Supersedes` refusal and each malformed spec has a test.
+- **Correction, through `Confirm`:** superseding back to an older bundle is refused, and so is superseding back to a shortened bundle. The correction history of a chain of three bundles is kept. Superseding another target, a purged bundle, an unknown bundle or a bundle of another workspace is refused.
+- **Shortening:**
+  - refusals: without an approver, self-approval, no preview, a stale preview, an old preview, a preview of another bundle, a bundle that was never corrected;
+  - refusals under a list hold, a scope hold and a P04 hold;
+  - success, and a purge afterwards.
+- **Scope holds:** a bundle confirmed later is protected, another period is not, and so is a bundle in another workspace. Release, a repeat after release and the invalid specs have tests.
+- **Copy on hold:** `copy` against `report`. A copy over budget records the gap. This test runs in `evidencestore/hold_test.go` with a 17 MiB synthetic remote object, a 16 MiB budget, a real `Import` that fails with `ErrLimit`, and a successful small copy. Further tests cover a repeat, the gap limit and a released hold.
+- **Open gaps:** `bind` against `refuse`. An emergency gap with no later source stays refused across three rounds, 300 days in all.
+- **P04:**
+  - real `modules/retention` through both `Standing` and a `HoldsCovering` snapshot;
+  - a tenant hold of `ws1` blocks purge, shortening and deletion, and a hold of `ws2` does not;
+  - a hold that names one artifact;
+  - after a two-person release, both purge and deletion proceed;
+  - an error fails closed;
+  - the hook runs without the workspace lock;
+  - 300 seeded holds compare `ExternalHold.Covers` with retention's own `Held`.
+- **Cross-tenant:** current bundles, `Supersedes`, the preview, scope holds and copy failures are separate per workspace.
+- **Concurrency:** under `-race`, a scope hold against a purge, and four writers confirming corrections in parallel. Exactly one bundle stays current, and each bundle is superseded by at most one other.
+- **Manual mutations:** 11 were made before `Supersede` was removed, and the tests caught every one. One of them, `not_current`, was in `Supersede`.
+
+## Step 4 review (2026-11-30): approved with one blocking fix, corrected
+
+The financial and tenant review found one blocking issue, S1: `Supersede` could make a superseded or shortened bundle current again and overwrote correction records. It was fixed, and then `Supersede` was removed (deviation 9).
+
+**Conditions:**
+- **Step 7:** serialize P04 hold commands with evidence purge and delete, and re-check P04 holds before `Remove` (deviation 2; `retention-access.md:88`). Step 7 also uses `Standing(id).Held`.
+- **Supersede through `Confirm`:** this records a `Correction` without `By`. Step 7 supplies the reason from the dual-controlled approval. `Shorten` stays the only way to cut retention.
+- **`ReleaseHold`:** one actor releases a hold in the module. Step 9 enforces the two-person release.
+
+## Verification (2026-11-30, macOS)
+
+These checks passed:
+- `go build ./...`;
+- `go vet ./modules/evidence/... ./modules/evidencestore/... ./modules/retention/...`, and the same under `GOOS=windows` for `evidence` and `evidencestore`;
+- `go test -race -count=1 ./modules/evidence/... ./modules/evidencestore/... ./modules/retention/...`.
+
+`gofmt -l` reported no files. The largest file has 652 lines (`property_test.go`). No scripted mutation run was performed. After the S1 fix and the removal of `Supersede`, the same `gofmt`, `go vet` and `go test -race -count=1` commands passed again.

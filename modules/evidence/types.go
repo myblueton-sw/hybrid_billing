@@ -171,10 +171,11 @@ const (
 	CaptureFailed       GapReason = "capture_failed"
 	EmergencyRevocation GapReason = "emergency_revocation"
 	ReceivedAfterEnd    GapReason = "received_after_end"
+	CopyFailed          GapReason = "copy_failed"
 )
 
 func (r GapReason) known() bool {
-	return r == CaptureFailed || r == EmergencyRevocation || r == ReceivedAfterEnd
+	return r == CaptureFailed || r == EmergencyRevocation || r == ReceivedAfterEnd || r == CopyFailed
 }
 
 type InstanceView struct {
@@ -204,6 +205,9 @@ type BundleSpec struct {
 	ID          string
 	Customer    string
 	Period      string
+	Target      string
+	Supersedes  string
+	Correction  CorrectionReason
 	RetainUntil time.Time
 	FX          bool
 	Modules     bool
@@ -256,7 +260,9 @@ type HoldSpec struct {
 	WorkspaceID string
 	ID          string
 	Reason      string
+	Placer      string
 	Bundles     []string
+	Scope       Scope
 }
 
 type HoldState string
@@ -267,9 +273,11 @@ const (
 )
 
 type Holding struct {
-	State     HoldState
-	Positions []int
-	Exposed   Listed
+	State      HoldState
+	Positions  []int
+	Exposed    Listed
+	RemoteOnly Listed
+	CopyNeeded []string
 }
 
 type GapSpec struct {
@@ -320,6 +328,8 @@ type Inspection struct {
 	AtRiskTotal int
 	Rerun       string
 	Protected   bool
+	Holds       []string
+	External    string
 	Bound       []GapView
 	BoundTotal  int
 	Open        Listed
@@ -334,6 +344,10 @@ type BundleView struct {
 	Digest      string
 	Gaps        []string
 	Holds       int
+	Rules       Rules
+	Current     bool
+	Superseded  Correction
+	Shortened   Shortening
 	Confirmed   time.Time
 	Changed     time.Time
 }

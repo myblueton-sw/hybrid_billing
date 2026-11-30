@@ -71,7 +71,7 @@ func TestCompactionTurnsEndedRecordsIntoTombstones(t *testing.T) {
 	h.register(art("unsettled", Policy, product("unsettled")))
 	h.settle("gone")
 	h.r.DeleteArtifact("ws1", "unsettled", DeletedBy)
-	if _, err := h.r.PlaceHold(HoldSpec{WorkspaceID: "ws1", ID: "h1", Reason: "case", Bundles: []string{"b1"}}); err != nil {
+	if _, err := h.r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: "ws1", ID: "h1", Reason: "case", Bundles: []string{"b1"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.r.ReleaseHold("ws1", "h1", MatterClosed); err != nil {
@@ -115,7 +115,7 @@ func TestCompactionTurnsEndedRecordsIntoTombstones(t *testing.T) {
 		"confirm again":    second(h.r.Confirm(bundleSpec2("b1", start.Add(day), items))),
 		"extend":           second(h.r.Extend("ws1", "b1", start.Add(900*day))),
 		"purge again":      h.r.Purge("ws1", "b1", PurgeRetentionEnded),
-		"hold again":       second(h.r.PlaceHold(HoldSpec{WorkspaceID: "ws1", ID: "h1", Reason: "case", Bundles: []string{"b2"}})),
+		"hold again":       second(h.r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: "ws1", ID: "h1", Reason: "case", Bundles: []string{"b2"}})),
 		"release again":    h.r.ReleaseHold("ws1", "h1", MatterClosed),
 		"gap again":        second(h.r.RecordGap(gap)),
 		"close again":      h.r.CloseGap("ws1", "g1", "late"),
@@ -125,7 +125,7 @@ func TestCompactionTurnsEndedRecordsIntoTombstones(t *testing.T) {
 	for name, err := range map[string]error{"artifact": second(h.r.Artifact("ws1", "gone")), "bundle": second(h.r.Bundle("ws1", "b1")), "inspect": second(h.r.Inspect("ws1", "b1"))} {
 		wantErr(t, err, ErrNotFound, name)
 	}
-	if out, err := h.r.PlaceHold(HoldSpec{WorkspaceID: "ws1", ID: "h2", Reason: "case", Bundles: []string{"b2", "b1"}}); err != ErrRejected || !reflect.DeepEqual(out.Positions, []int{1}) {
+	if out, err := h.r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: "ws1", ID: "h2", Reason: "case", Bundles: []string{"b2", "b1"}}); err != ErrRejected || !reflect.DeepEqual(out.Positions, []int{1}) {
 		t.Fatalf("a hold on a tombstoned bundle: %+v %v", out, err)
 	}
 	reused := append(h.set("b3")[:6], Item{Result, "gone"})
@@ -267,7 +267,7 @@ func TestRandomHistoriesNeverAcceptATombstonedIdentifier(t *testing.T) {
 				h.r.Purge(ws, b, PurgedBy)
 			case 5:
 				id := fmt.Sprintf("h%d", random.Intn(3))
-				if _, err := h.r.PlaceHold(HoldSpec{WorkspaceID: ws, ID: id, Reason: "case", Bundles: []string{b}}); err == nil && buried[ws+"|"+join(holdRecord, id)] {
+				if _, err := h.r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: ws, ID: id, Reason: "case", Bundles: []string{b}}); err == nil && buried[ws+"|"+join(holdRecord, id)] {
 					t.Fatalf("history %d step %d: tombstoned hold %s placed", history, step, id)
 				}
 				h.r.ReleaseHold(ws, fmt.Sprintf("h%d", random.Intn(3)), MatterClosed)

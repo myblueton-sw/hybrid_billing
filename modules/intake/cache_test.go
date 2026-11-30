@@ -50,8 +50,9 @@ func TestStatusAnnouncesEveryPublishRefusal(t *testing.T) {
 func TestPublishRefusesExactlyWhatStatusAnnouncesAndTheCacheIsFresh(t *testing.T) {
 	random := rand.New(rand.NewSource(1871))
 	reached := map[string]int{}
-	for round := 0; round < 80; round++ {
-		h := newHarness(t, func(l *Limits) { l.Manifests = 3 })
+	for round := 0; round < 160; round++ {
+		behind, same := random.Intn(2) == 0, random.Intn(2) == 0
+		h := newHarness(t, func(l *Limits) { l.Manifests, l.AllowBehind, l.AllowSameBytes = 2, !behind, !same })
 		specs := []Spec{}
 		for step := 0; step < 40; step++ {
 			switch choice := random.Intn(10); {
@@ -62,6 +63,9 @@ func TestPublishRefusesExactlyWhatStatusAnnouncesAndTheCacheIsFresh(t *testing.T
 				s := original(t, id, document, uint64(1+random.Intn(2)), chunk)
 				if random.Intn(5) == 0 {
 					s = base(id, document, 1)
+				}
+				if len(specs) > 0 && random.Intn(4) == 0 {
+					s.Bytes = specs[random.Intn(len(specs))].Bytes
 				}
 				if _, _, err := h.r.Register(s); err != nil {
 					continue
@@ -86,18 +90,27 @@ func TestPublishRefusesExactlyWhatStatusAnnouncesAndTheCacheIsFresh(t *testing.T
 					t.Fatalf("round %d step %d: publish %v; status announced %s", round, step, err, view.WouldRefuse)
 				}
 				reached[view.WouldRefuse]++
+				for _, blocker := range view.Blockers {
+					if blocker.What == DocumentBehind && !behind || blocker.What == SameBytesTwice && !same {
+						t.Fatalf("round %d: %s blocked while its policy is off", round, blocker.What)
+					}
+					reached[blocker.What]++
+				}
+				if want := (Limits{AllowBehind: !behind, AllowSameBytes: !same}).policy().off(); !reflect.DeepEqual(view.BlockingOff, want) {
+					t.Fatalf("round %d: blocking off %v, want %v", round, view.BlockingOff, want)
+				}
 			}
 			ws := h.r.workspaces[october.WorkspaceID]
 			if ws == nil || ws.subjects[october] == nil {
 				continue
 			}
 			sub := ws.subjects[october]
-			if cached, fresh := sub.current(h.r.profile), sub.picture(h.r.profile); !reflect.DeepEqual(cached, fresh) {
+			if cached, fresh := sub.current(h.r.profile, h.r.limits.policy()), sub.picture(h.r.profile, h.r.limits.policy()); !reflect.DeepEqual(cached, fresh) {
 				t.Fatalf("round %d step %d: the cached picture differs from a fresh one", round, step)
 			}
 		}
 	}
-	for _, name := range []string{RefuseNone, RefuseBlocked, RefuseEmptyFirst, RefuseManifestLimit} {
+	for _, name := range []string{RefuseNone, RefuseBlocked, RefuseEmptyFirst, RefuseManifestLimit, DocumentBehind, SameBytesTwice} {
 		if reached[name] < 5 {
 			t.Errorf("%s was reached %d times", name, reached[name])
 		}

@@ -24,7 +24,7 @@ func (h *harness) evict(unsealed, retention time.Duration, keep func(Held) bool)
 func (h *harness) fresh(at Subject) {
 	h.t.Helper()
 	sub := h.r.workspaces[at.WorkspaceID].subjects[at]
-	if cached, made := sub.current(h.r.profile), sub.picture(h.r.profile); !reflect.DeepEqual(cached, made) {
+	if cached, made := sub.current(h.r.profile, h.r.limits.policy()), sub.picture(h.r.profile, h.r.limits.policy()); !reflect.DeepEqual(cached, made) {
 		h.t.Fatalf("the cached picture differs from a fresh one")
 	}
 }

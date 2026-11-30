@@ -141,6 +141,8 @@ type AccessSettings struct {
 	IntakeRetentionDays    int
 	IntakeRefusalDays      int
 	IntakeConcurrentChecks int
+	IntakeBlockBehind      int
+	IntakeBlockSameBytes   int
 }
 
 type AccessSetting struct {

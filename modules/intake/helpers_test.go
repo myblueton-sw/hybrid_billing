@@ -33,7 +33,7 @@ func testProfile(t testing.TB) decimal.Profile {
 }
 
 func testLimits() Limits {
-	return Limits{MaxSize: 1000, MaxRatio: 10, Chunks: 200, ChunkRecords: 1000, Artifacts: 1000, Records: 1000000, Manifests: 50, Page: 100, Listed: 3, TotalArtifacts: 100000, TotalRecords: 100000000}
+	return Limits{MaxSize: 1000, MaxRatio: 10, Chunks: 200, ChunkRecords: 1000, Artifacts: 1000, Records: 1000000, Manifests: 50, Page: 100, Listed: 3, TotalArtifacts: 100000, TotalRecords: 100000000, AllowBehind: true, AllowSameBytes: true}
 }
 
 type harness struct {

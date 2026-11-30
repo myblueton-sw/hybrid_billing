@@ -169,27 +169,29 @@ const (
 )
 
 const (
-	TooLarge      = "too_large"
-	RatioExceeded = "ratio_exceeded"
-	ScanFailed    = "scan_failed"
-	ScanNotRun    = "scan_not_run"
-	SyntaxFailed  = "syntax_failed"
-	SyntaxNotRun  = "syntax_not_run"
-	BodiesFound   = "bodies_found"
-	BodiesNotRun  = "bodies_not_run"
-	GapChunks     = "chunks_missing"
-	GapRows       = "rows_differ"
-	GapCurrency   = "currency_not_declared"
-	GapNoRows     = "declared_currency_without_rows"
-	GapSum        = "sum_differs"
-	GapOriginal   = "original_not_sealed"
-	GapVerified   = "not_verified"
-	Unreadable    = "unreadable"
-	InConflict    = "document_conflict"
-	KeyConflict   = "key_conflict"
-	SumOutside    = "sum_outside_profile"
-	NotEffective  = "collection_not_effective"
-	NotCountable  = "collection_not_countable"
+	TooLarge       = "too_large"
+	RatioExceeded  = "ratio_exceeded"
+	ScanFailed     = "scan_failed"
+	ScanNotRun     = "scan_not_run"
+	SyntaxFailed   = "syntax_failed"
+	SyntaxNotRun   = "syntax_not_run"
+	BodiesFound    = "bodies_found"
+	BodiesNotRun   = "bodies_not_run"
+	GapChunks      = "chunks_missing"
+	GapRows        = "rows_differ"
+	GapCurrency    = "currency_not_declared"
+	GapNoRows      = "declared_currency_without_rows"
+	GapSum         = "sum_differs"
+	GapOriginal    = "original_not_sealed"
+	GapVerified    = "not_verified"
+	Unreadable     = "unreadable"
+	InConflict     = "document_conflict"
+	KeyConflict    = "key_conflict"
+	SumOutside     = "sum_outside_profile"
+	NotEffective   = "collection_not_effective"
+	DocumentBehind = "document_behind"
+	SameBytesTwice = "same_bytes"
+	NotCountable   = "collection_not_countable"
 )
 
 type AbandonReason string
@@ -292,10 +294,12 @@ type ManifestView struct {
 	Staging     int
 	Behind      Listed
 	SameBytes   Listed
+	BlockingOff []string `json:",omitempty"`
 	At          time.Time
 }
 
 type StatusView struct {
+	BlockingOff  []string
 	Latest       uint64
 	Differs      string
 	WouldRefuse  string
@@ -339,7 +343,14 @@ type Limits struct {
 	Listed         int
 	TotalArtifacts int
 	TotalRecords   int
+	AllowBehind    bool
+	AllowSameBytes bool
 }
+
+const (
+	PolicyBehind    = "behind"
+	PolicySameBytes = "same_bytes"
+)
 
 func (l Limits) valid() bool {
 	return l.MaxSize > 0 && l.MaxRatio > 0 && l.Chunks > 0 && l.ChunkRecords > 0 && l.Artifacts > 0 && l.Records > 0 && l.Manifests > 0 && l.Page > 0 && l.Listed > 0 &&

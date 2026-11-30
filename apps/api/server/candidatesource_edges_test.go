@@ -92,7 +92,7 @@ func TestSourceAssemblyUnpublishedChangesAndHistory(t *testing.T) {
 func TestSourceAssemblyChecksCurrentAnnotations(t *testing.T) {
 	for _, condition := range []string{"staged_artifacts", "behind_revision"} {
 		t.Run(condition, func(t *testing.T) {
-			p, b, packet := normalizedFixtureSetup(t, false, nil)
+			p, b, packet := normalizedFixtureSetupWith(t, false, nil, func(l *intake.Limits) { l.AllowBehind = true })
 			if _, err := p.assembleSource(packet); err != nil {
 				t.Fatal(err)
 			}
@@ -124,6 +124,22 @@ func TestSourceAssemblyChecksCurrentAnnotations(t *testing.T) {
 			}
 		})
 	}
+	p, _, packet := normalizedFixtureSetup(t, false, nil)
+	if _, err := p.assembleSource(packet); err != nil {
+		t.Fatal(err)
+	}
+	p.domain.Lock()
+	defer p.domain.Unlock()
+	prepared, err := p.prepareSource(nextSourcePacket(t, packet, "pending", 2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := p.intake.Register(prepared.specs[0]); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := p.intake.Publish(prepared.subject, 1); !errors.Is(err, intake.ErrRejected) || out.Blockers[0].What != intake.DocumentBehind {
+		t.Fatal("a document behind published under the default policy", out, err)
+	}
 }
 
 func TestSourceAssemblyFullManifestCoverage(t *testing.T) {
@@ -149,14 +165,20 @@ func TestSourceAssemblyFullManifestCoverage(t *testing.T) {
 }
 
 func TestSourceAssemblyDuplicateBytesAndEconomicIdentity(t *testing.T) {
-	p, _, packet := normalizedFixtureSetup(t, false, nil)
-	copy := sourcePacketCopy(t, packet)
-	copy.Artifacts[1].Rows[0].Cells = copy.Artifacts[0].Rows[0].Cells
-	copy.Artifacts[1].Sums["USD"] = "2"
-	_, err := p.assembleSource(copy)
-	var refused sourceCondition
-	if !errors.As(err, &refused) || refused.Reason != "duplicate_byte_signal" || refused.Observed.SameBytes != 1 {
-		t.Fatal("known byte duplication not retained", err)
+	for _, blocked := range []bool{true, false} {
+		p, _, packet := normalizedFixtureSetupWith(t, false, nil, func(l *intake.Limits) { l.AllowSameBytes = !blocked })
+		copy := sourcePacketCopy(t, packet)
+		copy.Artifacts[1].Rows[0].Cells = copy.Artifacts[0].Rows[0].Cells
+		copy.Artifacts[1].Sums["USD"] = "2"
+		_, err := p.assembleSource(copy)
+		var refused sourceCondition
+		want := "duplicate_byte_signal"
+		if blocked {
+			want = "intake_blockers"
+		}
+		if !errors.As(err, &refused) || refused.Reason != want || refused.Observed.SameBytes != 1 {
+			t.Fatal("known byte duplication not retained", blocked, err)
+		}
 	}
 	q, _, duplicate := normalizedFixtureSetup(t, false, nil)
 	duplicate.Artifacts[1].Document = duplicate.Artifacts[0].Document

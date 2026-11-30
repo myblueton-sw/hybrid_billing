@@ -127,7 +127,7 @@ func (r *Registry) checked(at Subject) (*workspace, *subject, picture, error) {
 			return nil, nil, picture{}, ErrNotFound
 		}
 		items, epoch := sub.linkedLive(), sub.epoch
-		pic := sub.current(r.profile)
+		pic := sub.current(r.profile, r.limits.policy())
 		if len(items) == 0 {
 			return ws, sub, pic, nil
 		}
@@ -141,7 +141,7 @@ func (r *Registry) checked(at Subject) (*workspace, *subject, picture, error) {
 			ws.mu.Unlock()
 			continue
 		}
-		pic = sub.current(r.profile)
+		pic = sub.current(r.profile, r.limits.policy())
 		pic.blockers = append(append([]Blocker(nil), pic.blockers...), found...)
 		sortBlockers(pic.blockers)
 		return ws, sub, pic, nil

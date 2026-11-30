@@ -345,8 +345,10 @@ func (r *replay) verifier(original, extraction string) string {
 	return ""
 }
 
+func (r *replay) limits() intake.Limits { return r.p.config.Intake.Recorded(r.view.BlockingOff) }
+
 func (r *replay) reintake() (intake.ManifestView, []normalize.Row, *Reproduction, error) {
-	limits := r.p.config.Intake
+	limits := r.limits()
 	fresh, err := intake.NewReplayRegistry(limits, r.profile, r.p.config.Clock)
 	if err != nil {
 		return intake.ManifestView{}, nil, nil, err

@@ -47,6 +47,7 @@ var connectorSettings = []AccessSetting{
 	{"connector_push_skew_seconds", "connector-push-skew-seconds", "seconds", 300, 1, 3600, func(s *AccessSettings) *int { return &s.ConnectorPushSkewSeconds }},
 	{"connector_key_life_days", "connector-key-life-days", "days", 365, 1, 3650, func(s *AccessSettings) *int { return &s.ConnectorKeyLifeDays }},
 	{"connector_count_stale", "connector-count-stale", "0 or 1", 0, 0, 1, func(s *AccessSettings) *int { return &s.ConnectorCountStale }},
+	{"connector_collection_retention_days", "connector-collection-retention-days", "days", 3650, 30, 36500, func(s *AccessSettings) *int { return &s.ConnectorRetentionDays }},
 	{"connector_count_withdrawn", "connector-count-withdrawn", "0 or 1", 0, 0, 1, func(s *AccessSettings) *int { return &s.ConnectorCountWithdrawn }},
 	{"connector_journal_max_mib", "connector-journal-max-mib", "MiB", 256, 1, 4096, func(s *AccessSettings) *int { return &s.ConnectorJournalMiB }},
 }

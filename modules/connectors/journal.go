@@ -31,6 +31,9 @@ const (
 	OpProposeCorrect = "propose_correction"
 	OpApproveCorrect = "approve_correction"
 	OpSettings       = "settings"
+	OpHold           = "hold"
+	OpRelease        = "release_hold"
+	OpEvict          = "evict"
 )
 
 type Op struct {
@@ -66,6 +69,7 @@ type Op struct {
 	Proposal     uint64        `json:"proposal,omitempty"`
 	Again        bool          `json:"again,omitempty"`
 	Settings     *Settings     `json:"settings,omitempty"`
+	IDs          []string      `json:"ids,omitempty"`
 }
 
 type Settings struct {
@@ -254,6 +258,15 @@ func (r *Registry) apply(op Op) error {
 		return r.doRetire(op.Workspace, op.ID, op.Retire)
 	case OpProposeCorrect:
 		return errorOf(r.doProposeRevisionCorrection(deref(op.Subject), op.From, op.To, op.Rationale, deref(op.Actor)))
+	case OpHold:
+		return r.doHold(op.Workspace, op.ID, true, deref(op.Actor))
+	case OpRelease:
+		return r.doHold(op.Workspace, op.ID, false, deref(op.Actor))
+	case OpEvict:
+		if !r.enter() {
+			return ErrInvalid
+		}
+		return r.doEvict(op.Workspace, op.IDs)
 	case OpApproveCorrect:
 		return errorOf(r.doApproveRevisionCorrection(deref(op.Subject), op.Proposal, deref(op.Actor)))
 	}

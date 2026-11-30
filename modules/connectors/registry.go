@@ -49,6 +49,8 @@ type collection struct {
 	state         State
 	capability    uint64
 	evidence      string
+	held          bool
+	holder        string
 	manifest      bool
 	origin        Origin
 	parts         map[string]*part
@@ -85,6 +87,7 @@ type subject struct {
 	open      *correction
 	history   []CorrectionView
 	proposals uint64
+	highest   uint64
 }
 
 type space struct {
@@ -93,6 +96,7 @@ type space struct {
 	bindings    map[string]*bound
 	completions uint64
 	validations map[string]*validation
+	tombstones  map[string]Tombstone
 }
 
 type Registry struct {
@@ -132,7 +136,8 @@ func NewRegistry(limits Limits, clock func() time.Time, config Config) (*Registr
 func (r *Registry) workspace(id string) *space {
 	held := r.spaces[id]
 	if held == nil {
-		held = &space{collections: map[string]*collection{}, subjects: map[Subject]*subject{}, bindings: map[string]*bound{}, validations: map[string]*validation{}}
+		held = &space{collections: map[string]*collection{}, subjects: map[Subject]*subject{}, bindings: map[string]*bound{}, validations: map[string]*validation{},
+			tombstones: map[string]Tombstone{}}
 		r.spaces[id] = held
 	}
 	return held
@@ -199,6 +204,9 @@ func (r *Registry) doStart(spec Spec) error {
 			return nil
 		}
 		return ErrConflict
+	}
+	if _, gone := held.tombstones[spec.ID]; gone {
+		return Refusal{Reason: ReasonTombstoned}
 	}
 	link := held.bindings[spec.Connection]
 	if err := r.fits(spec.WorkspaceID, link, spec); err != nil {
@@ -587,6 +595,7 @@ func (r *Registry) doComplete(workspace, id string) ([]Gap, error) {
 		topic.pointer++
 	}
 	topic.completed++
+	topic.highest = max(topic.highest, found.spec.Revision)
 	return nil, nil
 }
 
@@ -640,7 +649,7 @@ func (r *Registry) doRetire(workspace, id string, reason RetireReason) error {
 }
 
 func (c *collection) view() CollectionView {
-	shown := CollectionView{Spec: c.spec, Subject: c.about, Provider: c.provider, Condition: c.condition, Mode: c.about.Mode, State: c.state, Capability: c.capability, Origin: c.origin, Declared: c.manifest, Pages: len(c.chain), Waiting: c.waiting, Ended: c.ended,
+	shown := CollectionView{Held: c.held, Spec: c.spec, Subject: c.about, Provider: c.provider, Condition: c.condition, Mode: c.about.Mode, State: c.state, Capability: c.capability, Origin: c.origin, Declared: c.manifest, Pages: len(c.chain), Waiting: c.waiting, Ended: c.ended,
 		Interruption: uint64(len(c.losses)), AbandonReason: c.abandon, RetireReason: c.retire, Throttles: c.throttles, LastWait: c.lastWait, Totals: c.totals, Digest: c.digest,
 		Empty: c.empty, Completion: c.completion, Contradiction: c.contradiction, Started: c.started, Changed: c.changed}
 	if len(c.losses) > 0 {

@@ -256,6 +256,15 @@ var holdTable = map[string]holdRule{
 	"licenses.approve_key_change":                  {holdRefuse, reasonChange},
 	"licenses.withdraw_key_change":                 {holdAllow, reasonPending},
 	"connectors.binding_retire":                    {holdAllow, reasonStop},
+	"intake.source_abandon":                        {holdAllow, reasonStop},
+	"intake.source_upload":                         {holdRefuse, reasonChange},
+	"intake.source_reattach":                       {holdRefuse, reasonChange},
+	"intake.extraction_verify":                     {holdRefuse, reasonChange},
+	"intake.source_publish":                        {holdRefuse, reasonChange},
+	"intake.source_retire_propose":                 {holdRefuse, reasonChange},
+	"intake.source_retire_approve":                 {holdRefuse, reasonChange},
+	"intake.source_revision_withdraw_propose":      {holdRefuse, reasonChange},
+	"intake.source_revision_withdraw_approve":      {holdRefuse, reasonChange},
 	"connectors.collection_abandon":                {holdAllow, reasonStop},
 	"connectors.source_connection_revoke":          {holdAllow, reasonStop},
 	"connectors.source_key_retire":                 {holdAllow, reasonStop},
@@ -290,15 +299,17 @@ var holdTable = map[string]holdRule{
 }
 
 var holdRoutes = map[string]holdRule{
-	"/api/v1/me/sessions/selections": {holdAllow, "prepares a read-only own-session snapshot without changing authority"},
-	"/api/v1/commands/{command}":     {holdPerCommand, "each command follows the command table"},
-	"/api/v1/me/sessions/end":        {holdAllow, "ends sessions"},
-	"/api/v1/me/password":            {holdAllow, "changes the caller's own password"},
-	"/api/v1/me/reauthenticate":      {holdAllow, "password confirmation for the allowed step-up commands"},
-	"/api/v1/auth/login":             {holdNoInvitations, "signs in to existing memberships only, so administrators can read and reduce"},
-	"/api/v1/auth/logout":            {holdAllow, "ends a session"},
-	"/api/v1/auth/link":              {holdAllow, "reads a link without using it"},
-	"/api/v1/auth/redeem":            {holdResetLinkOnly, "a reset link only rotates an existing credential; a set link or activation adds an account"},
+	"/api/v1/me/sessions/selections":         {holdAllow, "prepares a read-only own-session snapshot without changing authority"},
+	"/api/v1/commands/{command}":             {holdPerCommand, "each command follows the command table"},
+	"/api/v1/intake/uploads":                 {holdPerCommand, "runs intake.source_upload through the command table"},
+	"/api/v1/intake/artifacts/{id}/reattach": {holdPerCommand, "runs intake.source_reattach through the command table"},
+	"/api/v1/me/sessions/end":                {holdAllow, "ends sessions"},
+	"/api/v1/me/password":                    {holdAllow, "changes the caller's own password"},
+	"/api/v1/me/reauthenticate":              {holdAllow, "password confirmation for the allowed step-up commands"},
+	"/api/v1/auth/login":                     {holdNoInvitations, "signs in to existing memberships only, so administrators can read and reduce"},
+	"/api/v1/auth/logout":                    {holdAllow, "ends a session"},
+	"/api/v1/auth/link":                      {holdAllow, "reads a link without using it"},
+	"/api/v1/auth/redeem":                    {holdResetLinkOnly, "a reset link only rotates an existing credential; a set link or activation adds an account"},
 }
 
 func (s *Server) held() bool { return s.hold != nil }

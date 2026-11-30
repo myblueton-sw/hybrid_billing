@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"strings"
 
@@ -23,9 +24,9 @@ func (e sourceRefusal) Error() string {
 
 func (e sourceRefusal) Unwrap() error { return errCandidateInvalid }
 
-func (p *normalizedCharges) checkFile(workspace, id string, body []byte, expect sourcefile.Expect) (*sourcefile.Held, error) {
+func (p *normalizedCharges) checkFile(workspace, id string, body io.Reader, expect sourcefile.Expect) (*sourcefile.Held, error) {
 	expect.WorkspaceID = workspace
-	held, err := p.files.Check(bytes.NewReader(body), expect)
+	held, err := p.files.Check(body, expect)
 	var refused *sourcefile.RefusedError
 	switch {
 	case errors.As(err, &refused):
@@ -49,7 +50,7 @@ func (p *normalizedCharges) keepFile(spec intake.Spec) func([]byte) (string, err
 func (p *normalizedCharges) checkSource(spec intake.Spec, prepared sourcePrepared, index int) (intake.Spec, error) {
 	allow := func(field string) bool { return prepared.allow[field] }
 	cost, currency := prepared.packet.CostField, prepared.packet.CurrencyField
-	held, err := p.checkFile(spec.Subject.WorkspaceID, spec.ID, prepared.bodies[index], sourcefile.Expect{Layout: sourcefile.Cells, Allow: allow,
+	held, err := p.checkFile(spec.Subject.WorkspaceID, spec.ID, bytes.NewReader(prepared.bodies[index]), sourcefile.Expect{Layout: sourcefile.Cells, Allow: allow,
 		Required: []string{cost, currency}, Amount: cost, Currency: currency, Profile: p.sourceProfile})
 	if err != nil {
 		return spec, err
@@ -79,10 +80,14 @@ func (p *normalizedCharges) reattachSource(workspace, id string, body []byte, ex
 	if err != nil {
 		return err
 	}
-	held, err := p.checkFile(workspace, id, body, expect)
+	held, err := p.checkFile(workspace, id, bytes.NewReader(body), expect)
 	if err != nil {
 		return err
 	}
+	return p.reattachHeld(stored, held)
+}
+
+func (p *normalizedCharges) reattachHeld(stored intake.ArtifactView, held *sourcefile.Held) error {
 	result := held.Result()
 	if result.Digest != stored.Spec.Bytes || result.Size != stored.Spec.Size {
 		held.Wipe()
@@ -91,7 +96,7 @@ func (p *normalizedCharges) reattachSource(workspace, id string, body []byte, ex
 	if err := held.Commit(p.keepFile(stored.Spec)); err != nil {
 		return err
 	}
-	return p.intake.Reattach(workspace, id, result.Digest)
+	return p.intake.Reattach(stored.Spec.Subject.WorkspaceID, stored.Spec.ID, result.Digest)
 }
 
 func locateRows(parsed []sourcefile.Row, prepared sourcePrepared, index int) bool {
@@ -132,3 +137,5 @@ func (p *normalizedCharges) log() *slog.Logger {
 	}
 	return p.logger
 }
+
+func asRefusal(err error, into *sourceRefusal) bool { return errors.As(err, into) }

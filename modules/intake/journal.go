@@ -19,6 +19,7 @@ const (
 	OpPublish  = "publish"
 	OpEvict    = "evict"
 	OpReattach = "reattach"
+	OpWithdraw = "withdraw"
 )
 
 type Op struct {
@@ -138,6 +139,9 @@ func (r *Registry) apply(op Op) error {
 		return nil
 	case OpReattach:
 		return r.Reattach(op.Workspace, op.ID, op.Digest)
+	case OpWithdraw:
+		_, err := r.WithdrawRevision(op.Workspace, op.ID, op.Expected)
+		return err
 	}
 	return ErrInvalid
 }

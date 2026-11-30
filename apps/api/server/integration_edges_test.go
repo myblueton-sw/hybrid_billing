@@ -430,6 +430,9 @@ func receiverName(fn *ast.FuncDecl) string {
 }
 
 func sourceIntakePublication(filename string, fn *ast.FuncDecl, sel *ast.SelectorExpr) bool {
+	if filename == "intakecmds.go" && fn.Name.Name == "publishSource" && sel.Sel.Name == "Publish" && fn.Recv != nil {
+		return true
+	}
 	if filename != "candidatesourceflow.go" || fn.Name.Name != "assembleSourceLocked" || sel.Sel.Name != "Publish" || fn.Recv == nil || len(fn.Recv.List) != 1 || len(fn.Recv.List[0].Names) != 1 {
 		return false
 	}

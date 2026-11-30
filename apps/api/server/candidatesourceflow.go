@@ -34,6 +34,10 @@ func sourceObserve(status intake.StatusView, expected uint64) (sourceAdmission, 
 	return out, nil
 }
 
+func (p *normalizedCharges) resendable(stored intake.ArtifactView, spec intake.Spec) bool {
+	return stored.Unavailable || p.restored[[2]string{spec.Subject.WorkspaceID, spec.ID}] && stored.Spec.Bytes == spec.Bytes
+}
+
 func (p *normalizedCharges) reserveSource(prepared sourcePrepared) (*sourceAssembly, error) {
 	key := [2]string{prepared.packet.Run.WorkspaceID, prepared.packet.Run.ID}
 	if held := p.sources[key]; held != nil {
@@ -54,7 +58,7 @@ func (p *normalizedCharges) reserveSource(prepared sourcePrepared) (*sourceAssem
 		if _, exists := p.sourceArtifacts[[2]string{key[0], spec.ID}]; exists {
 			return nil, errCandidateConflict
 		}
-		if stored, err := p.intake.Artifact(key[0], spec.ID); err == nil && !stored.Unavailable {
+		if stored, err := p.intake.Artifact(key[0], spec.ID); err == nil && !p.resendable(stored, spec) {
 			return nil, errCandidateConflict
 		} else if err != nil && !sourceAbsent(err) {
 			return nil, err
@@ -75,7 +79,7 @@ func (p *normalizedCharges) reserveSource(prepared sourcePrepared) (*sourceAssem
 func (p *normalizedCharges) stageSourceArtifact(prepared sourcePrepared, held *sourceAssembly, index int) error {
 	spec := prepared.specs[index]
 	if !held.Artifacts[spec.ID] {
-		if stored, err := p.intake.Artifact(spec.Subject.WorkspaceID, spec.ID); err == nil && !stored.Unavailable {
+		if stored, err := p.intake.Artifact(spec.Subject.WorkspaceID, spec.ID); err == nil && !p.resendable(stored, spec) {
 			return errCandidateConflict
 		} else if err != nil && !sourceAbsent(err) {
 			return err

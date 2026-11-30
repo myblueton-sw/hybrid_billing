@@ -37,6 +37,8 @@ var postRoutes = []postRoute{
 	{"/api/v1/auth/logout", false},
 	{"/api/v1/auth/link", false},
 	{"/api/v1/auth/redeem", false},
+	{"/api/v1/intake/uploads", true},
+	{"/api/v1/intake/artifacts/{id}/reattach", true},
 }
 
 func (s *Server) stepUp(command string) bool { return s.mutating[command] && !exempt[command] }

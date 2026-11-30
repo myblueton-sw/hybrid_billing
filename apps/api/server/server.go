@@ -235,6 +235,9 @@ type Server struct {
 	trustJournal        *appendjournal.Journal
 	sourceTrust         *trust.Registry
 	connectorBook       *connectorBook
+	intakeBook          *intakeBook
+	uploads             *uploadBook
+	bindingPeople       map[[2]string][2]string
 	collectRuns         map[string]collectRequest
 	collectWake         chan struct{}
 	collectSequence     uint64
@@ -316,6 +319,7 @@ func New(cfg Config) (*Server, error) {
 	s.outbox, s.inbound = newOutbox(), standInVerifier{}
 	s.jobKindTable, s.resolutions, s.reconcile = jobKindTable(), newResolutionBook(), newReconcileState()
 	s.connectorBook, s.collectRuns, s.collectWake = newConnectorBook(), map[string]collectRequest{}, make(chan struct{}, 1)
+	s.intakeBook, s.uploads, s.bindingPeople = newIntakeBook(), newUploadBook(), map[[2]string][2]string{}
 	s.time = newServerClock(cfg.Clock, cfg.Elapsed, cfg.Log)
 	s.clock = s.time.now
 	for _, origin := range cfg.Origins {

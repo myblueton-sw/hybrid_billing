@@ -41,6 +41,7 @@ type document struct {
 	kind      KeyKind
 	highest   uint64
 	artifacts []*artifact
+	withdrawn map[uint64]bool
 }
 
 type manifest struct {
@@ -365,6 +366,9 @@ func (r *Registry) Register(s Spec) (State, []string, error) {
 	doc := ws.documents[s.Document]
 	if doc != nil && (doc.subject != s.Subject || doc.kind != s.Kind) {
 		return "", nil, ErrConflict
+	}
+	if doc != nil && doc.withdrawn[s.Revision] {
+		return "", nil, ErrWithdrawn
 	}
 	var original *artifact
 	if s.Role == Derived {

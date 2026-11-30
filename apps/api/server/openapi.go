@@ -44,6 +44,9 @@ func (s *Server) Document() ([]byte, error) {
 	}
 	reads := map[string]any{"/identity/users": usersReadPath(), "/identity/users/count": usersCountPath(), "/identity/bulk-revocations": bulkReadsPath(), "/integrations": integrationsReadPath(), "/charge-candidates": candidateReadPath(false), "/charge-candidates/{id}": candidateReadPath(true),
 		"/collections/{id}": connectorReadPath(false), "/collection-subjects": connectorReadPath(true)}
+	for path, entry := range intakeReadPaths(false) {
+		reads[path] = entry
+	}
 	for path, entry := range s.serviceQueryReadPaths() {
 		reads[path] = entry
 	}
@@ -69,6 +72,7 @@ func (s *Server) Document() ([]byte, error) {
 	reads["/licenses/keys/{key}"] = licenseTrustReadPath("key")
 	reads["/licenses/key-changes/{number}"] = licenseTrustReadPath("number")
 	doc["x-reads"] = reads
+	doc["x-uploads"] = intakeReadPaths(true)
 	doc["x-preservation"] = preservationCommandDocument()
 	doc["x-self"] = selfPaths()
 	doc["x-inbound"] = inboundERPDocument()

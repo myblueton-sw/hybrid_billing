@@ -425,3 +425,13 @@ func TestThePackageImportsNoNetworkRendererOrDisk(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestShortTextEndingInAWideCharacterIsDelimited(t *testing.T) {
+	c, _ := newChecker(t, Synthetic{}, nil)
+	if got := passed(t, c, []byte("billed,currency\n1,USD‮\n"), expect()); got.Format != CSV {
+		t.Errorf("%+v", got)
+	}
+	if sniff([]byte("abc\xff\xfe\xfd\xfc")) != Unknown {
+		t.Error("invalid text was taken as delimited")
+	}
+}

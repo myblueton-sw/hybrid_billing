@@ -212,3 +212,23 @@ func writeIntakeJournal(t *testing.T, dir string, records []intakeRecordBody) {
 		t.Fatal(err)
 	}
 }
+
+func TestAPacketCanBeResentAfterAManualReattach(t *testing.T) {
+	dir := t.TempDir() + "/data"
+	f := setupWith(t, func(c *Config) { c.Data = dir })
+	extra := checkedPacket(t, f, "extra", nil)
+	f.must(assembleChecked(f, extra))
+	prepared, err := f.s.chargeProducer.prepareSource(extra)
+	f.must(err)
+	f.must(f.s.Close())
+	g := setupWith(t, func(c *Config) { c.Data = dir })
+	q := g.s.chargeProducer
+	f.must(q.reattachSource(SampleWorkspace, "extra-source", prepared.bodies[0], cellsExpect(q)))
+	if err := assembleChecked(g, extra); err != nil {
+		t.Fatalf("re-sending the packet after a manual re-attach: %v", err)
+	}
+	if err := assembleChecked(g, checkedPacket(t, g, "extra", func(c map[string]normalize.Cell) { c["service"] = normalize.Cell{Text: "other"} })); err == nil {
+		t.Error("a changed packet reused the artifact")
+	}
+	f.must(g.s.Close())
+}

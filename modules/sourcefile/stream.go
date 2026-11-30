@@ -192,6 +192,15 @@ func (c *check) spend(n int64) bool {
 	return true
 }
 
+func textPrefix(head []byte) bool {
+	for cut := 0; cut < utf8.UTFMax && cut <= len(head); cut++ {
+		if utf8.Valid(head[:len(head)-cut]) {
+			return true
+		}
+	}
+	return false
+}
+
 func sniff(head []byte) Format {
 	head = bytes.TrimPrefix(head, []byte("\xef\xbb\xbf"))
 	switch {
@@ -213,7 +222,7 @@ func sniff(head []byte) Format {
 		return SVG
 	case trimmed[0] == '<':
 		return HTML
-	case utf8.Valid(head[:len(head)-min(len(head), utf8.UTFMax)]) && bytes.IndexByte(head, 0) < 0:
+	case textPrefix(head) && bytes.IndexByte(head, 0) < 0:
 		return CSV
 	}
 	return Unknown

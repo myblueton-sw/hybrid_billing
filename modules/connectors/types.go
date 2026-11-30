@@ -400,10 +400,11 @@ const (
 	LimitReached      AbandonReason = "limit_reached"
 	PartUnverifiable  AbandonReason = "part_unverifiable"
 	ByOperator        AbandonReason = "operator"
+	BindingRetired    AbandonReason = "binding_retired"
 )
 
 func (r AbandonReason) known() bool {
-	return r == CapabilityChanged || r == CursorExpired || r == LimitReached || r == PartUnverifiable || r == ByOperator
+	return r == CapabilityChanged || r == CursorExpired || r == LimitReached || r == PartUnverifiable || r == ByOperator || r == BindingRetired
 }
 
 type RetireReason string

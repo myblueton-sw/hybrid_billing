@@ -1,0 +1,81 @@
+package server
+
+import (
+	"time"
+
+	"github.com/myblueton-sw/hybrid_billing/modules/connectors"
+	"github.com/myblueton-sw/hybrid_billing/modules/sourceenvelope"
+	"github.com/myblueton-sw/hybrid_billing/modules/sourcesim"
+	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
+)
+
+const (
+	connectorPartBytes = 16 << 30
+	connectorPartRows  = 100_000_000
+	envelopeWorkspaces = 1000
+	envelopeSources    = 1000
+	envelopeCount      = 10_000_000
+	envelopeCorrected  = 1_000_000
+)
+
+var connectorSettings = []AccessSetting{
+	{"connector_calls_per_minute", "connector-calls-per-minute", "calls per provider and workspace", 60, 1, 6000, func(s *AccessSettings) *int { return &s.ConnectorCallsPerMinute }},
+	{"connector_concurrency", "connector-concurrency", "concurrent calls per provider and workspace", 2, 1, 64, func(s *AccessSettings) *int { return &s.ConnectorConcurrency }},
+	{"connector_collection_call_budget", "connector-collection-call-budget", "calls per collection lineage", 10000, 10, 1000000, func(s *AccessSettings) *int { return &s.ConnectorCallBudget }},
+	{"connector_max_wait_seconds", "connector-max-wait-seconds", "seconds", 900, 1, 86400, func(s *AccessSettings) *int { return &s.ConnectorMaxWaitSeconds }},
+	{"connector_evidence_validity_days", "connector-evidence-validity-days", "days", 90, 1, 3650, func(s *AccessSettings) *int { return &s.ConnectorEvidenceDays }},
+	{"connector_validate_attempts", "connector-validate-attempts", "attempts per configuration hash per day", 3, connectors.MinValidateAttempts, connectors.MaxValidateAttempts, func(s *AccessSettings) *int { return &s.ConnectorValidateAttempts }},
+	{"connector_capabilities", "connector-capabilities", "capabilities", 1000, 1, 100000, func(s *AccessSettings) *int { return &s.ConnectorCapabilities }},
+	{"connector_collections", "connector-collections", "collections per workspace", 10000, 1, 1000000, func(s *AccessSettings) *int { return &s.ConnectorCollections }},
+	{"connector_parts", "connector-parts", "parts per collection", 10000, 1, 1000000, func(s *AccessSettings) *int { return &s.ConnectorParts }},
+	{"connector_pages", "connector-pages", "pages per collection", 100000, 1, 10000000, func(s *AccessSettings) *int { return &s.ConnectorPages }},
+}
+
+func ConnectorSettingList() []AccessSetting {
+	return append([]AccessSetting(nil), connectorSettings...)
+}
+
+func (s AccessSettings) connectorLimits() connectors.Limits {
+	return connectors.Limits{Capabilities: s.ConnectorCapabilities, Collections: s.ConnectorCollections, Parts: s.ConnectorParts, Pages: s.ConnectorPages,
+		MaxBytes: connectorPartBytes, MaxRows: connectorPartRows, MaxWait: time.Duration(s.ConnectorMaxWaitSeconds) * time.Second}
+}
+
+func (s AccessSettings) connectorConfig() connectors.Config {
+	return connectors.Config{Simulators: map[string]string{sourcesim.Provider: sourcesim.Fixture()}, AllowVerified: false,
+		Validity: time.Duration(s.ConnectorEvidenceDays) * 24 * time.Hour, SubjectKey: connectors.SubjectKey(s.ConnectorSubjectKey), ValidateAttempts: s.ConnectorValidateAttempts}
+}
+
+func (s AccessSettings) collectorLimits() collectorLimits {
+	return collectorLimits{perMinute: s.ConnectorCallsPerMinute, concurrency: s.ConnectorConcurrency, budget: s.ConnectorCallBudget,
+		maxWait: time.Duration(s.ConnectorMaxWaitSeconds) * time.Second}
+}
+
+func envelopeProfile() decimal.ProfileSpec {
+	return decimal.ProfileSpec{ID: "connector-envelope", Revision: "1", InputIntegerDigits: 18, InputScale: 9, ResultIntegerDigits: 18, ResultScale: 9, IntermediateDigits: 40}
+}
+
+func (s *Server) buildConnectors(settings AccessSettings) error {
+	var err error
+	if s.connectors, err = connectors.NewRegistry(settings.connectorLimits(), s.clock, settings.connectorConfig()); err != nil {
+		return err
+	}
+	profile, err := decimal.NewProfile(envelopeProfile())
+	if err != nil {
+		return err
+	}
+	limits := sourceenvelope.Limits{Workspaces: envelopeWorkspaces, Sources: envelopeSources, Envelopes: envelopeCount, Corrections: envelopeCorrected}
+	if s.envelopes, err = sourceenvelope.NewStore(sourceenvelope.Config{Profile: profile, Now: s.clock}, limits); err != nil {
+		return err
+	}
+	simulator, err := sourcesim.New(sourcesim.FaultPlan{})
+	if err != nil {
+		return err
+	}
+	s.collector = newCollector(s, settings.collectorLimits(), map[string]connectors.Adapter{sourcesim.Provider: simulator})
+	return nil
+}
+
+const (
+	ConnectorKeySource     = string(connectors.KeySource)
+	ConnectorKeyConnection = string(connectors.KeyConnection)
+)

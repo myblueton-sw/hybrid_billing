@@ -78,6 +78,7 @@ All are recorded for the owner's confirmation. Integer settings use `AccessSetti
 | Push skew / key life | 300 s (1–3600) / 365 days (1–3650) | settings `connector_push_skew_seconds`, `connector_key_life_days` | AR-02 "설정 계약" |
 | Inbound listener | disabled. It starts only when address, server certificate, server key and client CA are all set | flags `--connector-inbound-address`, `--connector-tls-cert`, `--connector-tls-key`, `--connector-client-ca` | AR-02 |
 | Ledger capacity | capabilities 1000; collections 10000 per workspace; parts 10000; pages 100000; 16 GiB and 100 M rows per part | settings `connector_capabilities`, `connector_collections`, `connector_parts`, `connector_pages`; bytes and rows constant | HB-184 `Limits` |
+| Envelope decimal profile | `connector-envelope`: 18 integer digits, scale 9, 40 intermediate digits | constant | inferred (HYB-185 step 4) |
 | Collection retention | 3650 days (30–36500). Effective, held and manifest-referenced collections are never evicted. Tombstones keep id and digest | setting `connector_collection_retention_days` | retention-access.md:73 |
 
 # 4. Review conditions
@@ -467,3 +468,89 @@ The security change review approved step 3 with no blocking findings. Carried fo
 - **Step 4, fault plans.** The server builds the simulator only with `Empty()`, and a test asserts it.
 - **Pinned digest.** Pin the expected fixture digest as a test constant, so that any fixture change needs a reviewed constant change.
 - **Fault counter.** It is shared across targets. That is fine for tests, but make it per target before any concurrent use.
+
+# 11. Step 4 implementation
+
+Implemented on 2026-11-30 in the worktree `/private/tmp/hyb185d` (branch `feat/HYB-185-step4-runner`, main `c2fe271e`). Not committed; the financial and tenant review of this step is still open.
+
+## Files
+
+- **New server files:**
+  - `apps/api/server/collector.go` (415 lines): the runner.
+  - `collectorlimits.go`: the per-(workspace, provider) call gate.
+  - `connectorsettings.go` (81 lines): the settings, and construction of the registry, envelope store, simulator and collector.
+  - `collector_test.go` (553 lines).
+- **Changed server files:**
+  - `server.go`: the `connectors`, `envelopes` and `collector` fields, and a construction step.
+  - `settings.go`: the connector fields, the setting group and `connector_subject_key` validation.
+- **`hb-api` start command:** `apps/api/cmd/hb-api/main.go` gains the flag `--connector-subject-key`, with a test in `main_test.go`.
+- **`modules/connectors`:**
+  - `Recheck(workspace, connection)` exposes the binding and trust standing.
+  - `Admissible(spec)` checks the fit without starting a collection.
+  - The abandon reason `binding_retired` is new.
+- **`modules/sourcesim`:** the fault counter is per target, `Plan()` is new, and `pin_test.go` pins the fixture digest `1e48d57c…f048` and tests per-target counting.
+
+## As designed
+
+- **Construction.** The server builds the registry with these values:
+  - `Simulators{synthetic-cloud: sourcesim.Fixture()}`;
+  - `AllowVerified: false`;
+  - no extra `Profiles`;
+  - no trust registry, so provider bindings are refused until step 7;
+  - the subject key from the flag (default `source`).
+  It builds the envelope store, and the simulator only with `FaultPlan{}`. Tests check each of these, including a source scan for `AllowVerified` and `sourcesim.New`.
+- **Settings.** `connector_calls_per_minute` (60, 1–6000), `connector_concurrency` (2, 1–64), `connector_collection_call_budget` (10000, 10–1000000), `connector_max_wait_seconds` (900, 1–86400), `connector_evidence_validity_days` (90, 1–3650), `connector_validate_attempts` (3, 1–20) and the four capacities. Values out of range on either side are refused with the setting's name.
+- **Runner.** These steps run under `s.domain`:
+  - the binding lookup, `Recheck`, `Permit`, `Admissible`, `Start` and every report;
+  - before each `ReceivePart`, `ReceivePage` and `Complete`, a re-check of the binding, the trust connection and the permit revision. A retired binding gives `binding_retired`; any other failure gives `capability_changed`.
+  The adapter runs outside the lock, through a semaphore and spaced calls.
+  - A throttle records `Throttled`, with the wait capped at the setting.
+  - A spent lineage budget gives `Abandon(limit_reached)`, or a refusal before `Start`.
+  - A loss of access gives `AccessLost`, and a moved source gives `SourceChanged`.
+  - Envelopes go to the store with the binding's workspace, connection, source and scope. `Complete` runs only when none is unstored; otherwise the gap is `envelopes_unstored`.
+- **Refusals.** These are an unbound or retired connection, another workspace, no or an expired capability, an assistant actor, a missing actor, and a fit refusal before any call.
+
+## Review correction B1
+
+- `files()` calls `ReceivePart` first, and stores a part's rows only when the part reads back as verified with the same stated values.
+- A file or page batch whose line count differs from its stated rows (`Part.Rows`, `Batch.Rows`) is refused (`Refused`). It is neither reported nor stored, so its gap stays `part_missing` or `chain_unfinished`.
+- `TestBatchesThatDoNotMatchTheirPart` covers these cases with an adapter test double:
+  - a corrupt part that carries rows: none of them are stored;
+  - the correct part afterwards in a new collection: it is stored with no conflict;
+  - a part with a row fewer or more than stated, and a page with a row fewer.
+  Three mutations of the fix were each caught.
+
+## Correction re-collection (carry-forward)
+
+Defined and implemented here. An envelope that conflicts is re-submitted with the stored envelope's `SourceRevision`. When that copy is a duplicate, the only difference was the stated revision, and the envelope counts as `restated` and does not block. Any other difference stays unstored.
+
+The end-to-end test "too high, then corrected" needs step 5's correction, because `Start` refuses a revision below the known one. It is therefore deferred to step 5. Step 4 tests the store side directly.
+
+## Deviations and inferences
+
+- **Job kind deferred.** The kind `connector_collect` is not added to `jobKindTable` in this step. `TestJobsAccepted` requires every kind's `startedBy` to be a registered mutating command, and `collection_run` arrives in step 8. The runner is `collector.run`. Step 8 wraps it in the job kind and command, with worker `system:collector`.
+- **No capabilities or bindings at start.** The server declares no capabilities and binds nothing. Both come through step 8's commands.
+- **Pacing (inferred).** Calls are spaced at `60 s / calls_per_minute`, which is a token bucket of capacity one.
+- **Lineage (inferred).** A lineage is the collection subject. The budget is in memory until step 6 journals it.
+- **Envelope store (inferred).** The store uses a decimal profile `connector-envelope` (18.9). Its capacities are constants: 1000 workspaces, 1000 sources, 10 M envelopes and 1 M corrections.
+- **Trust re-check without a trust registry.** The server has no trust registry until step 7, so the runner tests cover the retired-binding and capability re-checks, and the trust re-check is covered in `modules/connectors`.
+- **Subject-key fixing.** Fixing the subject key once the journal holds a collection is step 6.
+- **A run with unstored envelopes** leaves its collection `Collecting`, with the gap `envelopes_unstored`. A later run is a new collection in the same lineage.
+- **The `used` and `gates` maps** of the collector never shrink. Bounding or journaling them is step 6 or later.
+- **Two guard tests changed.**
+  - `sleepFor` (the throttle and pacing wait) lives in `clock.go`, so `TestOneServerClock` now allows five wall-clock calls there instead of four.
+  - `connectorsettings.go` joins the `TestSourceRules` allowlist for `packages/primitives/decimal`, which the envelope store's profile needs.
+
+## Tests
+
+- **Runner tests (also under `-race`):**
+  - safe construction;
+  - settings at both bounds and out of range;
+  - a clean run with spacing, tenant isolation and duplicates;
+  - every refusal;
+  - the lineage budget;
+  - a throttle and six source faults;
+  - re-checks before the first report, the last report and the page reports, and on renewal and on expiry;
+  - the concurrency limit with six parallel runs;
+  - unstored and restated envelopes.
+- **Manual mutations.** Seven mutations of the runner were each killed.

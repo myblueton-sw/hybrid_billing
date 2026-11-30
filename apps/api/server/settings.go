@@ -6,6 +6,7 @@ import (
 
 	"github.com/myblueton-sw/hybrid_billing/modules/accesschange"
 	"github.com/myblueton-sw/hybrid_billing/modules/bulkrevoke"
+	"github.com/myblueton-sw/hybrid_billing/modules/connectors"
 	"github.com/myblueton-sw/hybrid_billing/modules/evidence"
 )
 
@@ -109,6 +110,18 @@ type AccessSettings struct {
 	EvidenceRequiredRoles string
 	EvidenceOpenGaps      string
 	EvidenceHoldCopy      string
+
+	ConnectorCallsPerMinute   int
+	ConnectorConcurrency      int
+	ConnectorCallBudget       int
+	ConnectorMaxWaitSeconds   int
+	ConnectorEvidenceDays     int
+	ConnectorValidateAttempts int
+	ConnectorCapabilities     int
+	ConnectorCollections      int
+	ConnectorParts            int
+	ConnectorPages            int
+	ConnectorSubjectKey       string
 }
 
 type AccessSetting struct {
@@ -216,7 +229,7 @@ func CredentialSettingList() []AccessSetting {
 }
 
 func settingGroups() [][]AccessSetting {
-	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings, erpSettings, evidenceSettings}
+	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings, erpSettings, evidenceSettings, connectorSettings}
 }
 
 func allSettings() []AccessSetting {
@@ -230,7 +243,7 @@ func allSettings() []AccessSetting {
 func AllAccessSettingList() []AccessSetting { return allSettings() }
 
 func DefaultAccessSettings() AccessSettings {
-	s := AccessSettings{Given: map[string]bool{}, JobUnknownDisplay: JobUnknownAlways, EvidenceRequiredRoles: defaultEvidenceRoles(), EvidenceOpenGaps: string(evidence.BindGaps), EvidenceHoldCopy: string(evidence.CopyOnHold)}
+	s := AccessSettings{Given: map[string]bool{}, JobUnknownDisplay: JobUnknownAlways, EvidenceRequiredRoles: defaultEvidenceRoles(), EvidenceOpenGaps: string(evidence.BindGaps), EvidenceHoldCopy: string(evidence.CopyOnHold), ConnectorSubjectKey: string(connectors.KeySource)}
 	for _, a := range allSettings() {
 		a.Set(&s, a.Default)
 	}
@@ -263,7 +276,7 @@ func (s AccessSettings) withDefaults() AccessSettings {
 	if s.JobUnknownDisplay != "" {
 		out.JobUnknownDisplay = s.JobUnknownDisplay
 	}
-	for _, text := range []struct{ from, to *string }{{&s.EvidenceRequiredRoles, &out.EvidenceRequiredRoles}, {&s.EvidenceOpenGaps, &out.EvidenceOpenGaps}, {&s.EvidenceHoldCopy, &out.EvidenceHoldCopy}} {
+	for _, text := range []struct{ from, to *string }{{&s.EvidenceRequiredRoles, &out.EvidenceRequiredRoles}, {&s.EvidenceOpenGaps, &out.EvidenceOpenGaps}, {&s.EvidenceHoldCopy, &out.EvidenceHoldCopy}, {&s.ConnectorSubjectKey, &out.ConnectorSubjectKey}} {
 		if *text.from != "" {
 			*text.to = *text.from
 		}
@@ -301,6 +314,8 @@ func (s AccessSettings) validate() error {
 		return settingError("job_lease_life_minutes")
 	case s.JobUnknownDisplay != JobUnknownAlways && s.JobUnknownDisplay != JobUnknownWhenIdle:
 		return settingError("job_unknown_display")
+	case s.ConnectorSubjectKey != string(connectors.KeySource) && s.ConnectorSubjectKey != string(connectors.KeyConnection):
+		return settingError("connector_subject_key")
 	case s.BulkMaxMatching < s.BulkMaxTargets:
 		return settingError("bulk_revocation_max_matching")
 	case s.TargetListCapacity < s.TargetListMax:

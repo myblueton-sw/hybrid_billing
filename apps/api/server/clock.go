@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"log/slog"
 	"sync"
 	"time"
@@ -104,5 +105,16 @@ func every(d time.Duration, stop <-chan struct{}, wake <-chan struct{}, run func
 		case <-wake:
 		}
 		run()
+	}
+}
+
+func sleepFor(ctx context.Context, wait time.Duration) error {
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 }

@@ -242,6 +242,15 @@ func (r *Registry) RetireBinding(workspace, connection string) (BindingView, err
 	return found.view(), nil
 }
 
+func (r *Registry) Recheck(workspace, connection string) error {
+	defer r.leave()
+	link, err := r.binding(workspace, connection)
+	if err != nil {
+		return err
+	}
+	return r.standing(workspace, link)
+}
+
 func (r *Registry) standing(workspace string, link *bound) error {
 	switch {
 	case link.retired:
@@ -312,6 +321,19 @@ func (r *Registry) SubjectOf(spec Spec) (Subject, error) {
 		return Subject{}, ErrNotFound
 	}
 	return r.subjectOf(held.bindings[spec.Connection], spec), nil
+}
+
+func (r *Registry) Admissible(spec Spec) error {
+	defer r.leave()
+	if !r.enter() || !spec.valid() {
+		return ErrInvalid
+	}
+	spec = spec.normal()
+	held := r.spaces[spec.WorkspaceID]
+	if held == nil || held.bindings[spec.Connection] == nil {
+		return ErrNotFound
+	}
+	return r.fits(spec.WorkspaceID, held.bindings[spec.Connection], spec)
 }
 
 func (r *Registry) Validate(workspace, connection string, again bool) (Validation, error) {

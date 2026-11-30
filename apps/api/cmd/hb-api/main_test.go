@@ -528,3 +528,29 @@ func TestJobFlags(t *testing.T) {
 		}
 	}
 }
+
+func TestConnectorFlags(t *testing.T) {
+	fs := flag.NewFlagSet("t", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	access, given := accessFlags(fs)
+	given()
+	if access.ConnectorSubjectKey != server.ConnectorKeySource || access.ConnectorCallsPerMinute != 60 || access.Given["connector_subject_key"] {
+		t.Errorf("default %+v", access)
+	}
+	if err := fs.Parse([]string{"--connector-subject-key", "connection", "--connector-concurrency", "4", "--connector-collection-call-budget", "10"}); err != nil {
+		t.Fatal(err)
+	}
+	given()
+	if access.ConnectorSubjectKey != server.ConnectorKeyConnection || access.ConnectorConcurrency != 4 || access.ConnectorCallBudget != 10 ||
+		!access.Given["connector_subject_key"] || !access.Given["connector_concurrency"] {
+		t.Errorf("flags %+v", access)
+	}
+	for _, args := range [][]string{{"--connector-subject-key", "scope"}, {"--connector-subject-key", ""}} {
+		other := flag.NewFlagSet("t", flag.ContinueOnError)
+		other.SetOutput(io.Discard)
+		accessFlags(other)
+		if err := other.Parse(args); err == nil {
+			t.Errorf("%v accepted", args)
+		}
+	}
+}

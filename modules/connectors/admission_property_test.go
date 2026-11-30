@@ -229,6 +229,14 @@ func TestTheAdmissionRuleHoldsInStartResumeAndComplete(t *testing.T) {
 				if view.Mode == ModeProvider && !config.AllowVerified {
 					t.Fatalf("round %d step %d: a provider-mode collection exists without verification", round, step)
 				}
+				if effective, err := registry.Effective(view.Subject); err == nil && effective.Countable {
+					reached["countable"]++
+					counted := effective.Collection
+					if effective.Mode != ModeProvider || !config.AllowVerified || effective.Present.Answer != Allowed || effective.Present.Revision != counted.Capability ||
+						!m.admits(m.collections[counted.Spec.ID]) && m.collections[counted.Spec.ID].state != Completed {
+						t.Fatalf("round %d step %d: %+v counts outside the B1 predicate", round, step, effective)
+					}
+				}
 				if effective, err := registry.Effective(view.Subject); err == nil && effective.Countable && effective.Mode == ModeSynthetic {
 					t.Fatalf("round %d step %d: a synthetic subject counts", round, step)
 				}
@@ -237,7 +245,7 @@ func TestTheAdmissionRuleHoldsInStartResumeAndComplete(t *testing.T) {
 	}
 	for _, name := range []string{"declare true", "declare false", "start synthetic true", "start synthetic false", "start provider true", "start provider false",
 		"complete synthetic true", "complete synthetic false", "complete provider true", "complete provider false", "resume synthetic true", "resume synthetic false",
-		"resume provider true", "resume provider false"} {
+		"resume provider true", "resume provider false", "countable"} {
 		if reached[name] < 10 {
 			t.Errorf("%s was reached %d times", name, reached[name])
 		}

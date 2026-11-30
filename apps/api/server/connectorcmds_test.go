@@ -315,3 +315,30 @@ func TestApprovalsRecheckTheProposerAndThePointer(t *testing.T) {
 	again := d.run(d.a, conn(retireProposeKind), collectionTarget+first, map[string]string{"reason": "conflict"})
 	d.expect(t, "a retirement proposed after the pointer moved", d.run(d.b, conn(retireApproveKind), fieldOf(again, "target"), nil), http.StatusOK, "")
 }
+
+func TestTheReadsReportTheRealPredicateWhichStaysFalseWithoutVerification(t *testing.T) {
+	c := connectorSetup(t)
+	c.bound(t)
+	first := c.collect(t, "2026-09")
+	second := c.collect(t, "2026-10")
+	for _, id := range []string{first, second} {
+		if got := c.read(c.a, "/api/v1/collections/"+id); got.status != http.StatusOK || got.body["countable"] != false {
+			t.Errorf("%s: %s", id, got.raw)
+		}
+	}
+	q := url.Values{"connection": {"conn-sim"}, "scope": {sourcesim.Parent}, "operation": {"fetch_costs"}, "kind": {"provider_original"},
+		"period_start": {"2026-09-01T00:00:00Z"}, "period_end": {"2026-10-01T00:00:00Z"}}
+	subject := c.read(c.a, "/api/v1/collection-subjects?"+q.Encode())
+	if subject.status != http.StatusOK || subject.body["countable"] != false || subject.body["covered"] != false {
+		t.Errorf("the subject: %s", subject.raw)
+	}
+	for _, setting := range []string{"connector_count_stale", "connector_count_withdrawn"} {
+		found := false
+		for _, s := range ConnectorSettingList() {
+			found = found || s.Name == setting && s.Default == 0 && s.Min == 0 && s.Max == 1
+		}
+		if !found {
+			t.Errorf("%s is not a 0-1 setting defaulting to 0", setting)
+		}
+	}
+}

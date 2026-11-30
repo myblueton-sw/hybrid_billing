@@ -228,7 +228,8 @@ func (s *Server) seedReaderGrants(now time.Time) error {
 
 func (s *Server) seedInstallationGrants(now time.Time) error {
 	return run(func() error { return s.grantInstallation(SampleAdmin, now) }, func() error { return s.grantInstallation(SampleAdmin2, now) },
-		func() error { return s.grantInstallation(SampleAdmin3, now) })
+		func() error { return s.grantInstallation(SampleAdmin3, now) }, func() error { return s.grantPreservation(SampleAdmin, now) },
+		func() error { return s.grantPreservation(SampleAdmin2, now) })
 }
 
 var trustRights = []gate.Action{gate.TrustPropose, gate.TrustValidate, gate.TrustApprove, gate.TrustActivate}

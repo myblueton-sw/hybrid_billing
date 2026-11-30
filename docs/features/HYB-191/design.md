@@ -70,6 +70,7 @@ All are recorded for the owner's confirmation. A setting is read at start and st
 | Product store budget / object | 512 MiB (16–8192) / 64 MiB | setting `evidence_store_max_mib`; constant | inferred |
 | Registry record retention | purged, deleted, released and closed records compact to tombstones 365 days (30–36500) after their end; a tombstone refuses identifier reuse | setting `evidence_record_days`; `evidence_tombstones` 1000000 | HB-190 exit |
 | Product store backend | memory | constant (pre-launch, owner 2026-11-29) | owner direction |
+| Concurrent reproductions | 1 per workspace, 4 per installation; a busy request is refused with `dependency_unavailable` (retry) | constants `reproductionsPerWorkspace`, `reproductionsPerInstallation` | inferred (step 9 review) |
 
 # 4. Steps
 
@@ -654,3 +655,96 @@ These checks passed:
 - `go test -count=1 -timeout 40m ./apps/api/...`, run alone (server 431 s).
 
 The first full run failed three tests, which are deviations 7 and 8. The largest new file has 365 lines (`preservationrace_test.go`). One manual mutation was made, running `Decide` before `Check`, and the barrier and limit tests caught it. No scripted mutation run was performed. The financial and tenant change review is still due.
+
+# 15. Step 9 implementation
+
+Branch `feat/HYB-191-step9-commands`, worktree `/private/tmp/hyb191i`, base main `5aeb184e` (steps 1–7 included). Scope: the server commands, reads and OpenAPI entries, and read-only list functions in `modules/evidence`. Line numbers refer to this change.
+
+## What was built
+
+- **Commands** (`server/preservationcmds.go`): `preservation.{place_hold, propose_release, approve, withdraw, extend, propose_shorten, purge, delete_artifact, restrict, record_gap, close_gap, reproduce}` (definitions at `:567`, registered at `admin.go:483`). Every command requires a rationale and refuses, at `:527`, any client other than the console and any subject that is not human. The workspace is always `ctx.Workspace`. `Resolve` finds only objects of that workspace, so another workspace's object is refused like a missing one (`permission_denied`, the command convention).
+- **Permissions** (section 3): every command needs `administer_installation`, except `restrict`, which needs `administer_modules` and is accepted only in the boot workspace (`:245`), and `reproduce`, which needs `view` on the new kind `evidence_preservation`, field `preserved_evidence` (catalogue at `server.go:245`).
+- **Two-person actions**: `propose_release`, `purge`, `delete_artifact` and `propose_shorten` only create a proposal. `approve` (`:382`) refuses the proposer (`self_approval_denied`, `:387`). A proposer who has lost `administer_installation` closes the proposal (`:390`). Otherwise it runs the module call: `ReleaseHold`, the step 7 `purge` and `deleteArtifact`, or `Shorten` with both people and the preview taken at proposal time (`:361`). A preview older than the module's hour answers `approval_stale` and marks the proposal stale. `withdraw` is author-checked by the gate, so only the proposer can withdraw. There is one pending proposal per kind and subject, and at most 100 pending proposals per workspace. The 1,000 most recent proposals are kept, the pending ones always.
+- **Single-actor actions**: `place_hold` takes either one bundle (`bundle:<id>`) or a scope (`evidence-scope` with `customer` and `period`). It runs through `preservation.placeHold`, so the `copy` rule and `copy_failed` apply. `extend` lengthens a retention, up to 36,500 days ahead. `restrict` restricts `engine` or `module` versions; a module version is keyed by `evidencelink.ModuleVersion`. `record_gap` (`:457`) records the reasons `capture_failed`, `emergency_revocation` and `received_after_end`, with an owner who must be an active member (`copy_failed` is recorded only by the system). `close_gap` closes a gap with an artifact.
+- **`Within`** (`:489`, `:503`): `reproduce` accepts `within` only when it names an approved plugins verification workspace whose tenant is the caller's workspace. Plugin workspaces can be proposed and approved only in the boot workspace (`integrationHandler.Resolve`), so their tenant is the boot workspace. Any other value is refused as `invalid_request` on `within`.
+- **Reads** (`server/preservationreads.go`, routes at `boundary.go:112-121`): `/api/v1/preservation/{bundles, bundles/{id}, bundles/{id}/items, current, exposed, gaps, holds, proposals, stores}`. They require `view` on `evidence_preservation` (`:175`) and accept no workspace parameter; any query parameter not listed is `invalid_request`. A missing object, or one of another workspace, is 404 (`unsupported_command`, as `jobs/{id}`). The lists are paged by `after` and `limit` (at most 100), with the total for the caller's workspace.
+- **What reads never show**: keys or key identifiers, locations, receipts, deletion tokens, verification evidence identifiers, store roots, stored bytes, or any installation-wide count or state. An item is marked `restricted` only when its own kind and version are restricted. Each instance shows `product_copy`, the registry's assurance (`declared, not enforced`, `:344`) or `unverified`. The stores read lists the product store (`memory`, key responsibility `installation`) and only the remote stores that hold an instance of this workspace. It shows only this workspace's instance and loss counts, never the budget.
+- **Download** (`:551`): `GET /api/v1/preservation/bundles/{id}/items/{artifact}/download?role=` checks `download` and calls `evidence.Download` on every request. It reads the bytes through `bytesOf` and checks their SHA-256 and size again before it answers with `application/octet-stream` and `X-Evidence-Digest`. An item that is not held is `prerequisite_failed`.
+- **Grants**: `grantPreservation` (`:600`) gives `view` and `download` on `evidence_preservation` to the console client and to the sample administrators 1 and 2, inside the existing `installation-grants` seed step, so the seed still counts 25 steps.
+- **Trust hold** (`trusthold.go:258-268`): `place_hold`, `extend`, `withdraw`, `restrict` and `record_gap` are allowed, because they protect or restrict. `propose_release`, `purge`, `delete_artifact`, `propose_shorten`, `approve` and `close_gap` are refused. `reproduce` is a read-only command and is allowed (`trusthold.go:308`).
+- **OpenAPI** (`server/preservationopenapi.go`, `openapi.go:62,71`): one `x-reads` entry per route, with its action, kind, scope, the fields it never shows and its error codes, and `x-preservation` for the two-person rules, the correction path, `within` and `restrict`. The command paths come from the definitions. The loss reasons listed omit `key_unavailable`, and the key note says only that one installation key is held in memory for the life of the process.
+- **Module reads** (`modules/evidence/list.go`): `BundleIDs`, `ArtifactIDs`, `Hold`, `HoldList`, `Gap` and `GapList`. All are read-only and scoped to one workspace, sorted by identifier and paged with totals. An unknown workspace gives an empty page.
+
+## Plugin commands
+
+No plugin mark or confirm command is exposed. `TestPluginMarksReachThePluginsRegistryOnlyThroughTheBridge` fails if any server source calls `MarkVulnerable`, `ConfirmMark` or `ClearMark` on a registry outside the two `pluginEvidenceBridge` methods. `TestPreservationDefinitionsCarryTheirRights` fails if the catalogue gains a command named `mark` or `supersede`.
+
+## Deviations
+
+1. **No `supersede` command.** Step 4 removed `Supersede`; a bundle is superseded only by a new approval through `financial_charge.request` with `correction` (step 7). A separate command could only refuse, so none is defined. `x-preservation` says so.
+2. **Module change.** The step names only server files, but the registry had no list of bundles, holds, gaps or artifacts. The six read-only functions were added to `modules/evidence/list.go`, with tests. No write path changed.
+3. **Permissions not in section 3 (inferred, for the owner).** `extend`, `record_gap` and `close_gap` use `administer_installation` with one actor, like placing a hold. `reproduce` uses `view`, because it exposes only digests and writes nothing to an operational registry.
+4. **Guard tests widened.**
+   - `TestIntegrationDefinitionsCarryTheirRights` allows `administer_modules` for `preservation.restrict`, which section 3 requires.
+   - `TestGrantChangesHaveFixedCallSites` allows `grantPreservation`.
+   - `TestHoldTableIsExplicitAndComplete` lists the eleven new mutating rows (233 in all).
+   - The seeded `preservation-*` grants appear in three existing expectations: the access read's grant list and catalogue (`access_test.go`), the console grants of the integrations read (`integrations_api_test.go`), and the three result-authority golden snapshots that cover grant state (`resultauthorityreadsgolden_test.go`). With the two grant calls removed from the seed, the old expectations pass unchanged, so the grants are the only cause.
+   - `TestProposalStoresCoverEveryProposingNamespace` required the proposals to be counted. `bulkimpact.go` gains `preservation_proposals`, which counts pending proposals of the boot workspace by proposer, so a bulk revocation reports them. It is marked `rechecked`, because `approve` re-checks the proposer's right; `TestBulkImpactCountsOnlyThePersonsOpenProposals` now expects that.
+5. **A list hold names one bundle.** `place_hold` holds one bundle per command; a scope hold covers many.
+6. **`exposed`** is the module's bounded list (the first 100 with the total and a `complete` flag), not a page. **`current`** answers one bundle.
+7. **Command targets** use the short prefixes `bundle:`, `artifact:`, `hold:`, `gap:` and `proposal:`, so a 119-byte artifact identifier still fits the 128-byte target limit.
+
+## Blocked and recorded limits
+
+- **The tenant of a verification workspace** is derived, not stored: `modules/plugins` records none. If plugin workspaces become per tenant, `verificationTenant` must read the owner from the record.
+- **Remote custody** is still attached only by tests and the step 7 hold copy. No command attaches a remote instance, because no real store may be connected.
+- **Proposals are in memory**, like every registry here, and are lost on restart together with the evidence.
+- **Offset paging** can skip or repeat a row when records are added between pages.
+- **The stores read** walks every artifact of the workspace (at most `evidence_artifacts`).
+- **Screens** are step 10.
+
+## Tests
+
+- `preservationcmds_test.go`:
+  - **definitions:** every command's right, kind, mutating flag, author flag and declared refusals;
+  - **refusals per command:** a member without the right, a service subject, a non-console client and no client, and another workspace's object;
+  - **two-person hold release:** self-approval, a second proposal, a withdrawal by someone else, the purge refused while held, approval by a third administrator, a repeat and a withdrawal;
+  - **lost right:** a suspended proposer closes the release, which stays unapplied;
+  - **purge, deletion and shortening:** refusals while protected or named, two people recorded on a shortening, and a stale preview;
+  - **single-actor commands:** their refusals, and `restrict` without `administer_modules`;
+  - **trust hold:** allowed and refused rows;
+  - **`within`:** an unknown workspace, an operational workspace and another tenant (calling the handler as `other-workspace`) are refused, and the verification workspace is accepted;
+  - **an approved charge:** it reproduces in both contexts, then `restricted_operational` after `restrict` and `reproduced` within the verification workspace;
+  - **guards:** the plugin bridge, and no `system` or `assistant` actor.
+- `preservationreads_test.go`:
+  - **every read:** no location, receipt, evidence identifier, data path, key identifier, stored bytes, `key_unavailable`, other-workspace object or installation-wide word;
+  - **shapes:** the row keys and totals, and a `local_fs` instance shown as `declared, not enforced` with its store;
+  - **stores:** unchanged after another workspace adds a remote store and a bundle;
+  - **scope:** 404 for another workspace's bundle, items, current target and download; the malformed queries and parameters, and 403 without `view`;
+  - **paging;**
+  - **download:** exact bytes and digest header; 404 for a wrong role; 422 when not held; 403 once the `download` grant is revoked while `view` stays;
+  - **OpenAPI:** the ten read entries, the command entries, the earlier entries kept, `x-preservation`, and no `key_unavailable`.
+- `modules/evidence/list_test.go`: order, paging, totals, copies, workspace scope, compacted records and malformed pages.
+
+## Step 9 review (2026-11-30): approved with conditions, corrected
+
+1. **`close_gap`** (`gapCloser`). The artifact must have the gap's role and be an item of a confirmed bundle of the gap's customer and period. Otherwise the request is refused with `prerequisite_failed`. Under `evidence_confirm_open_gaps` = `refuse`, closing a gap can unblock billing, so it becomes a two-person proposal (`close_gap`), approved through `preservation.approve` like a release. Under `bind` it stays single-actor.
+2. **`reproduce`.** `within` also requires `administer_modules`, the plugins verification right. At most one reproduction runs per workspace and four per installation; a busy request is refused with `dependency_unavailable` (retry later). The command framework passes fields only with `invalid_request`, so the reason is given in the log (`preservation_reproduction_busy`) and in `x-preservation.x-reproduce`. Commands already run under the server's domain lock, so the limit only takes effect if reproduction moves out of that lock.
+3. **Identifiers.** Hold (`ph-`) and gap (`pg-`) numbers are counted per workspace, so one workspace's identifiers say nothing about another's activity (`TestHoldAndGapIdsArePerWorkspace`).
+4. **Recorded for the owner:**
+   - **`record_gap` under `refuse`** lets one administrator block billing confirmations for a customer and period. This is the conservative trade-off, flagged for the owner; recording a gap releases nothing.
+   - **`extend`** stays single-actor. It only lengthens a retention, up to `preservationMaxExtend` (36,500 days).
+   - **The tenant of a verification workspace** is derived from the boot workspace. This holds only while the server has one workspace.
+   - **The three result-authority golden hashes** (`pending_history`, `applied_history`, `ceilings`) changed only because the seeded grant set changed. With the two `grantPreservation` calls removed, the old hashes pass unchanged. No amount, subject or approval digest changed.
+5. **OpenAPI and the trust hold.** The 12 commands come from their definitions, and every one has a path (`TestPreservationOpenAPIEntriesAreAdditive`). The ten read routes are added to `x-reads` next to the existing entries, which are kept. The document never contains `key_unavailable`. The trust-hold rows for the 11 mutating commands are present (`TestHoldTableIsExplicitAndComplete`), and `reproduce` is allowed as a read-only command.
+
+## Verification (2026-11-30, macOS)
+
+These checks passed:
+- `gofmt -l apps/api modules` reported no files;
+- `go build ./...`;
+- `go vet` over evidence, evidencestore, evidencelink and `./apps/api/...`;
+- `go test -race -count=1` over evidence, evidencestore and evidencelink;
+- `go test -count=1 -timeout 40m ./apps/api/...`, run alone (server 441 s; after the review fixes, passed again).
+
+The first two full runs failed five existing tests in all. Deviation 4 records each of them and its fix. The largest new file has 619 lines (`preservationcmds.go`). No mutation run was performed. The tenant and security change review (permission and public contract) is still due.

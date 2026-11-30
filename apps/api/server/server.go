@@ -160,6 +160,7 @@ type Server struct {
 	trace            *releasetrace.Registry
 	perf             *perfgate.Registry
 	ev               *evidenceStore
+	preserve         *preservation
 	changes          *accesschange.Registry
 	ledger           *decisionledger.Ledger
 	history          *accesshistory.History
@@ -398,6 +399,11 @@ func New(cfg Config) (*Server, error) {
 			return
 		},
 		s.initApprovals,
+		func() (err error) {
+			s.preserve, err = newPreservation(preservationParts{settings: cfg.Access, seed: cfg.Seed, data: cfg.Data, clock: s.clock, retention: s.retention, charges: s.chargeProducer,
+				isolated: pluginEvidenceBridge{plugins: s.plugins}.Isolated})
+			return
+		},
 
 		func() (err error) {
 			if cfg.Seed == SeedSample {

@@ -120,6 +120,21 @@ func accessFlags(fs *flag.FlagSet) (*server.AccessSettings, func()) {
 		access.Given["job_unknown_display"] = true
 		return nil
 	})
+	fs.Func("evidence-required-roles", "evidence_required_roles: comma-separated evidence kinds every new bundle must contain (default "+access.EvidenceRequiredRoles+")", func(raw string) error {
+		access.EvidenceRequiredRoles = raw
+		access.Given["evidence_required_roles"] = true
+		return nil
+	})
+	fs.Func("evidence-confirm-open-gaps", "evidence_confirm_open_gaps: bind or refuse (default bind); refuse blocks a charge approval while an evidence gap of its customer and period is open, permanently when the gap can never close", func(raw string) error {
+		access.EvidenceOpenGaps = raw
+		access.Given["evidence_confirm_open_gaps"] = true
+		return nil
+	})
+	fs.Func("evidence-hold-copy", "evidence_hold_copy: copy or report (default copy); copy makes product copies of remote-only items when a hold is placed", func(raw string) error {
+		access.EvidenceHoldCopy = raw
+		access.Given["evidence_hold_copy"] = true
+		return nil
+	})
 	fs.Func("accept-access-history-shortening", "one-time: apply a shorter access_history_days; the value must equal the new access_history_days", func(raw string) error {
 		n, ok := settingNumber(raw)
 		if !ok || n < 1 {

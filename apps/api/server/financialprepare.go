@@ -61,7 +61,8 @@ func (s *Server) prepareFinancialCharge(ctx commands.Context) (commands.Outcome,
 	} else if len(s.stranded) > 0 {
 		common = string(commands.DependencyUnavailable)
 	} else {
-		common = preparationEvidenceCode(s.checkFinancialChargeEvidence(ctx.Workspace, ctx.Target, b))
+		_, err := s.checkFinancialChargeEvidence(ctx.Workspace, ctx.Target, b)
+		common = preparationEvidenceCode(err)
 	}
 	outcomes := map[string]string{}
 	for _, action := range []string{approvals.VerdictApprove, approvals.VerdictReject} {

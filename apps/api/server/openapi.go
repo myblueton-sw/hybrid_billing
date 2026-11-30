@@ -9,6 +9,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/bulkrevoke"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/events"
+	"github.com/myblueton-sw/hybrid_billing/modules/evidence"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
 )
 
@@ -37,6 +38,9 @@ func (s *Server) Document() ([]byte, error) {
 		if command, ok := strings.CutPrefix(path, "/commands/"); ok && s.stepUp(command) {
 			item.(map[string]any)["post"].(map[string]any)["x-step-up"] = true
 		}
+	}
+	if item, ok := doc["paths"].(map[string]any)["/commands/financial_charge.request"].(map[string]any); ok {
+		item["post"].(map[string]any)["x-correction"] = financialCorrectionDocument()
 	}
 	reads := map[string]any{"/identity/users": usersReadPath(), "/identity/users/count": usersCountPath(), "/identity/bulk-revocations": bulkReadsPath(), "/integrations": integrationsReadPath(), "/charge-candidates": candidateReadPath(false), "/charge-candidates/{id}": candidateReadPath(true)}
 	for path, entry := range s.serviceQueryReadPaths() {
@@ -188,4 +192,14 @@ func inboundERPDocument() map[string]any {
 		"x-refusals": []string{inboundInvalid, events.ReasonUnverified, events.ReasonSourceNotBound, events.ReasonInboxCapacity, events.ReasonRevisionLimit, inboundConnectionMismatch,
 			inboundObservationConflict, inboundObservationCapacity, inboundObservationRefused, inboundStageRefused, inboundStageFull, inboundUnavailable},
 		"x-staged": map[string]any{"type": typeERPObserved, "source": erpEventSource, "x-fields": []string{"connection", "subject", "state", "outcome"}, "x-when": []string{"applied", "diverged"}, "x-inactive-type": "the observation is applied and no event is staged"}}}
+}
+
+func financialCorrectionDocument() map[string]any {
+	return map[string]any{"field": "correction", "required": false,
+		"enum":       []string{string(evidence.ConfirmedInError), string(evidence.Recalculated), string(evidence.WrongItems), string(evidence.WrongSubject)},
+		"x-set-by":   "the requester only; the approver decides it with the request",
+		"x-replay":   "a repeated request must carry the same value, otherwise evidence_stale",
+		"x-effect":   "on approval the new evidence bundle supersedes the current bundle of the same financial target with this reason; without it a second approval for that target is refused with prerequisite_failed",
+		"x-digest":   "not part of the approval subject digest",
+		"x-recorded": "financial_charge.review shows correction and, after approval, supersedes"}
 }

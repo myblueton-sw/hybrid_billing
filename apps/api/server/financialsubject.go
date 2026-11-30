@@ -16,34 +16,39 @@ import (
 )
 
 func (s *chargeCandidates) financialCandidate(workspace, id string) (chargeCandidate, error) {
+	value, _, err := s.financialRecord(workspace, id)
+	return value, err
+}
+
+func (s *chargeCandidates) financialRecord(workspace, id string) (chargeCandidate, []byte, error) {
 	if !validRequestID(workspace) || !validRequestID(id) {
-		return chargeCandidate{}, errCandidateInvalid
+		return chargeCandidate{}, nil, errCandidateInvalid
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	record, found := s.records[[2]string{workspace, id}]
 	if !found {
-		return chargeCandidate{}, errCandidateMissing
+		return chargeCandidate{}, nil, errCandidateMissing
 	}
 	if len(record.envelope) > candidateBytes || len(record.input) > candidateBytes {
-		return chargeCandidate{}, errCandidateLimit
+		return chargeCandidate{}, nil, errCandidateLimit
 	}
 	sum := sha256.Sum256(record.envelope)
 	if hex.EncodeToString(sum[:]) != record.digest {
-		return chargeCandidate{}, errCandidateConflict
+		return chargeCandidate{}, nil, errCandidateConflict
 	}
 	value, err := decodeCandidate(record)
 	if err != nil {
-		return chargeCandidate{}, err
+		return chargeCandidate{}, nil, err
 	}
 	input, err := json.Marshal(value.Envelope.Input)
 	if err != nil {
-		return chargeCandidate{}, err
+		return chargeCandidate{}, nil, err
 	}
 	if !bytes.Equal(input, record.input) {
-		return chargeCandidate{}, errCandidateConflict
+		return chargeCandidate{}, nil, errCandidateConflict
 	}
-	return value, nil
+	return value, bytes.Clone(record.envelope), nil
 }
 
 func financialEvidenceBytes(kind string, value any) ([]byte, error) {
@@ -62,117 +67,142 @@ func financialEvidenceDigest(kind string, value any) (string, error) {
 	return hex.EncodeToString(hash[:]), nil
 }
 
+type financialEvidence struct {
+	Subject  approvals.Subject
+	Input    chargeInput
+	Envelope []byte
+	Wrappers map[string][]byte
+	Target   string
+}
+
 func (s *Server) financialSubjectLocked(workspace, request, candidateID, digest string) (approvals.Subject, error) {
+	e, err := s.financialEvidenceLocked(workspace, request, candidateID, digest)
+	return e.Subject, err
+}
+
+func (s *Server) financialEvidenceLocked(workspace, request, candidateID, digest string) (financialEvidence, error) {
 	if s.cfg.Seed != SeedSample || s.chargeProducer == nil || s.approvals == nil {
-		return approvals.Subject{}, commands.Fail(commands.UnsupportedCapability)
+		return financialEvidence{}, commands.Fail(commands.UnsupportedCapability)
 	}
 	if workspace != s.bootWorkspace || !validRequestID(request) {
-		return approvals.Subject{}, errCandidateInvalid
+		return financialEvidence{}, errCandidateInvalid
 	}
 	p := s.chargeProducer
-	value, err := p.candidates.financialCandidate(workspace, candidateID)
+	value, envelope, err := p.candidates.financialRecord(workspace, candidateID)
 	if err != nil {
-		return approvals.Subject{}, err
+		return financialEvidence{}, err
 	}
 	in, origin := value.Envelope.Input, value.Envelope.Input.Normalized
 	if value.Envelope.Schema != "hb_charge_candidate_v7" || in.Workspace != workspace || in.ID != candidateID || value.Digest != digest || !candidateForm(in) || !validCandidateInput(in) || !validRequestID(origin.CaptureAuthor) || origin.InputEligibility == nil || origin.Pricing == nil || !value.Envelope.Result.NoRuleHeld || len(value.Envelope.Result.Excluded) != 0 {
-		return approvals.Subject{}, errCandidateInvalid
+		return financialEvidence{}, errCandidateInvalid
 	}
 	actual, err := normalizedDigest(value.Envelope)
 	if err != nil {
-		return approvals.Subject{}, err
+		return financialEvidence{}, err
 	}
 	if actual != digest {
-		return approvals.Subject{}, errCandidateConflict
+		return financialEvidence{}, errCandidateConflict
 	}
 	owned, err := p.captureBinding(workspace, origin.Binding.ID)
 	if err != nil {
-		return approvals.Subject{}, err
+		return financialEvidence{}, err
 	}
 	if owned.SourceRun != origin.Run || p.pricingPolicies == nil {
-		return approvals.Subject{}, errCandidateConflict
+		return financialEvidence{}, errCandidateConflict
 	}
 	from, e1 := time.Parse(time.DateOnly, in.From)
 	last, e2 := time.Parse(time.DateOnly, in.To)
 	if e1 != nil || e2 != nil || last.AddDate(0, 0, 1).Year() > 9999 {
-		return approvals.Subject{}, errCandidateInvalid
+		return financialEvidence{}, errCandidateInvalid
 	}
 	policy, err := p.pricingPolicies.CheckEvidence(owned.Scope, origin.Pricing.Proposal.ID, origin.Pricing.Digest, from, last.AddDate(0, 0, 1))
 	if err != nil {
-		return approvals.Subject{}, err
+		return financialEvidence{}, err
 	}
 	if !reflect.DeepEqual(policy, *origin.Pricing) {
-		return approvals.Subject{}, errCandidateConflict
+		return financialEvidence{}, errCandidateConflict
 	}
 	input, err := s.currentCaptureInputLocked(workspace, origin.InputEligibility.Review.ID, origin.InputEligibility.Review.Evidence.Digest, origin.InputEligibility.Publication.Revision, owned, policy)
 	if err != nil {
-		return approvals.Subject{}, err
+		return financialEvidence{}, err
 	}
 	b := owned.Binding
 	b.Policy, b.Profile, b.Limits = policy.Proposal.Spec.Policy, policy.Proposal.Spec.Profile, policy.Proposal.Spec.Limits
 	rebuilt, err := p.prepareEvidenceInputLocked(workspace, owned.SourceRun, candidateID, b, &policy, input, origin.CaptureAuthor)
 	if err != nil {
-		return approvals.Subject{}, err
+		return financialEvidence{}, err
 	}
 	if !reflect.DeepEqual(rebuilt, in) {
-		return approvals.Subject{}, errCandidateConflict
+		return financialEvidence{}, errCandidateConflict
 	}
 	result, err := rateCandidateInput(in)
 	if err != nil {
-		return approvals.Subject{}, err
+		return financialEvidence{}, err
 	}
 	if !reflect.DeepEqual(result, value.Envelope.Result) {
-		return approvals.Subject{}, errCandidateConflict
+		return financialEvidence{}, errCandidateConflict
 	}
 	financialPolicy, err := s.currentOwnedFinancialPolicyLocked(workspace)
 	if err != nil {
-		return approvals.Subject{}, err
+		return financialEvidence{}, err
 	}
 	target, err := financialSubjectTarget(in)
 	if err != nil {
-		return approvals.Subject{}, err
+		return financialEvidence{}, err
 	}
 	subject := approvals.Subject{ID: request, Stage: approvals.StageCharge, Target: "financial-target-" + target, Author: origin.CaptureAuthor, Amount: result.Total, Currency: result.Currency, Digests: map[string]string{}}
+	wrappers, err := financialWrappers(origin, input, policy)
+	if err != nil {
+		return financialEvidence{}, err
+	}
 	for _, kind := range financialPolicy.Required {
-		var evidence any
-		switch kind {
-		case "input":
-			evidence = input
-		case "rule":
-			evidence = policy
-		case "mapping":
-			evidence = struct {
-				Target, Mapping string
-				Key             normalize.MappingKey
-				Revision        uint64
-			}{origin.TargetDigest, origin.MappingDigest, origin.Mapping, origin.MappingRevision}
-		case "attribution":
-			evidence = struct {
-				Contract  organizations.ContractRevision
-				Profile   organizations.BillingProfile
-				Document  organizations.DocumentKey
-				Lifecycle candidateLifecycle
-				Target    pricingpolicy.Target
-			}{origin.Contract, origin.BillingProfile, origin.Document, origin.Lifecycle, policy.Proposal.Target}
-		case "result":
+		if kind == "result" {
 			subject.Digests[kind] = digest
 			continue
-		default:
-			return approvals.Subject{}, commands.Fail(commands.PrerequisiteFailed)
 		}
-		subject.Digests[kind], err = financialEvidenceDigest(kind, evidence)
-		if err != nil {
-			return approvals.Subject{}, err
+		data, known := wrappers[kind]
+		if !known {
+			return financialEvidence{}, commands.Fail(commands.PrerequisiteFailed)
 		}
+		hash := sha256.Sum256(data)
+		subject.Digests[kind] = hex.EncodeToString(hash[:])
 	}
 	prepared, err := s.approvals.PrepareSubject(subject)
 	if err != nil {
-		return approvals.Subject{}, err
+		return financialEvidence{}, err
 	}
 	if prepared.Amount != subject.Amount {
-		return approvals.Subject{}, errCandidateInvalid
+		return financialEvidence{}, errCandidateInvalid
 	}
-	return prepared, nil
+	return financialEvidence{Subject: prepared, Input: in, Envelope: envelope, Wrappers: wrappers, Target: target}, nil
+}
+
+func financialWrappers(origin normalizedOrigin, input *candidateInputProvenance, policy pricingpolicy.Record) (map[string][]byte, error) {
+	values := map[string]any{
+		"input": input,
+		"rule":  policy,
+		"mapping": struct {
+			Target, Mapping string
+			Key             normalize.MappingKey
+			Revision        uint64
+		}{origin.TargetDigest, origin.MappingDigest, origin.Mapping, origin.MappingRevision},
+		"attribution": struct {
+			Contract  organizations.ContractRevision
+			Profile   organizations.BillingProfile
+			Document  organizations.DocumentKey
+			Lifecycle candidateLifecycle
+			Target    pricingpolicy.Target
+		}{origin.Contract, origin.BillingProfile, origin.Document, origin.Lifecycle, policy.Proposal.Target},
+	}
+	out := make(map[string][]byte, len(values))
+	for kind, value := range values {
+		data, err := financialEvidenceBytes(kind, value)
+		if err != nil {
+			return nil, err
+		}
+		out[kind] = data
+	}
+	return out, nil
 }
 
 func financialSubjectTarget(in chargeInput) (string, error) {

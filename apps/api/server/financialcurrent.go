@@ -54,7 +54,7 @@ func (s *Server) currentFinancialChargeLocked(workspace, request, digest, consum
 	if len(s.stranded) > 0 {
 		return fail(commands.DependencyUnavailable)
 	}
-	if err := s.checkFinancialChargeEvidence(workspace, request, b); err != nil {
+	if _, err := s.checkFinancialChargeEvidence(workspace, request, b); err != nil {
 		return approvals.Subject{}, err
 	}
 	e := approvals.Execution{ID: request, Request: request, Stage: b.Subject.Stage, Target: b.Subject.Target, Digests: b.Subject.Digests, Amount: b.Subject.Amount, Currency: b.Subject.Currency}

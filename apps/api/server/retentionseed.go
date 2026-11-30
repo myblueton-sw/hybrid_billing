@@ -224,7 +224,9 @@ func (s *Server) retireRetention(e *retentionEntry, err error) error {
 
 func (s *Server) retentionApprove(e *retentionEntry, by retention.Actor, reviewed retention.Impact, rationale string) error {
 	var view retention.ProposalView
-	err := s.retentionCall("approve", func() (err error) { view, err = s.retention.Approve(e.view.Number, by, reviewed); return })
+	err := s.holdingP04(func() error {
+		return s.retentionCall("approve", func() (err error) { view, err = s.retention.Approve(e.view.Number, by, reviewed); return })
+	})
 	if err != nil {
 		return s.retireRetention(e, err)
 	}
@@ -252,7 +254,9 @@ func (s *Server) retentionWithdraw(e *retentionEntry, by retention.Actor, ration
 
 func (s *Server) retentionPlaceHold(h retention.Hold, by retention.Actor, workspace, rationale string) (retention.HoldView, error) {
 	var view retention.HoldView
-	if err := s.retentionCall("place_hold", func() (err error) { view, err = s.retention.PlaceHold(h, by); return }); err != nil {
+	if err := s.holdingP04(func() error {
+		return s.retentionCall("place_hold", func() (err error) { view, err = s.retention.PlaceHold(h, by); return })
+	}); err != nil {
 		return retention.HoldView{}, err
 	}
 	created := s.clock()
@@ -413,7 +417,7 @@ func (s *Server) seedRetention(now time.Time) error {
 			})
 		},
 		policy(retention.ClassSource, 365, 30),
-		policy(retention.ClassFinal, 3650, 0),
+		policy(retention.ClassFinal, s.cfg.Access.EvidenceRetentionDays, 0),
 		policy(retention.ClassTemporary, 7, 0),
 		hold(retention.Hold{ID: retentionDispute, Owner: SampleAdmin2, Reason: "Sample billing dispute hold", Artifacts: []string{"sample-source-4"}}, first),
 		plan(retention.DeletionPlan{Class: retention.ClassSource, Artifacts: []string{"sample-source-1", "sample-source-2", "sample-source-3", "sample-source-4"}, Chunk: 2,

@@ -586,3 +586,71 @@ Branch `feat/HYB-191-step6-isolation`, worktree `/private/tmp/hyb191f`, base mai
 ## Verification (2026-11-30, macOS)
 
 `gofmt -l modules/ apps/api/` reported no files. `go build ./...` passed. `go vet` passed over evidence, evidencestore, evidencelink, plugins and `./apps/api/...`. `go test -race -count=1` passed over evidence, evidencestore, evidencelink, plugins, intake and normalize. `go test -count=1 -timeout 40m ./apps/api/...` passed when run alone (server 427 s, and 419 s after the review fixes). The largest new file has 441 lines (`reproduce.go`). After the review fixes, two more manual mutations (the profile and the rule byte comparison) were caught. No scripted mutation run was performed. The security and financial review approved with conditions, all corrected above.
+
+# 14. Step 7 implementation
+
+Branch `feat/HYB-191-step7-seal`, worktree `/private/tmp/hyb191g`, base main `54c2b050` (steps 1–6 included). Scope: the B5 remote-custody confirmer in `modules/evidence` and `modules/evidencestore`, and the server preservation service with the charge confirmation. Line numbers refer to this change.
+
+## What was built
+
+- **Service** (`server/preservation.go`): `newPreservation` builds, in memory, the product store (`evidence_store_max_mib`), the verifier (`evidence_remote_recheck_hours`), the registry (`evidence_*` limits, required roles, open-gap and hold-copy rules, and the P04 hook), the linker and the reproducer. `New` constructs it after the approvals registry (`server.go:403`). `keep` stores bytes with `Put`, registers a product custody, and registers the retention record. A repeat with equal bytes returns the existing artifact, and a repeat with other bytes is refused. The worker re-checks remote verifications, sweeps the product store once per re-check period and compacts the registry (`bulkcleanup.go:246`).
+- **Settings** (`server/preservationsettings.go`): the integers of section 3 are start settings with flags. `evidence_required_roles`, `evidence_confirm_open_gaps` and `evidence_hold_copy` are text flags (`cmd/hb-api/main.go`). `evidence_retention_days` seeds the class `final` policy under the sample seed (`retentionseed.go:420`).
+- **Byte timing**: each source body is stored when its intake artifact is registered (`candidatesourceflow.go:90`). The manifest is stored when it is published (`candidatesourceflow.go:228`). The remaining items are stored when the charge is approved, just before the transaction.
+- **Charge confirmation** (`server/financialcharge.go:101-136`, `server/preservationseal.go`): an approval runs `prepareSeal` and then `seal`. A rejection runs `Decide` alone and seals nothing.
+- **Correction**: the request takes the optional enum field `correction` (`financialchargecommands.go`), and the review shows it.
+
+## The 14 conditions
+
+1. **B5** (step 3 review). `Receipts` gains `ConfirmRemote` (`evidence/types.go:372`). `Register` and `AddCustody` ask it for every verified remote custody, and for every extension of one, outside the workspace lock (`evidence/artifact.go:35-41`, `Register`, `addCustody`). The store answers through the verifiers built on it (`evidencestore/store.go:147`, `verify.go:78`): the evidence identifier, workspace, artifact, digest, size, location and verified end must all match a verification that has not been withdrawn. The registry stores the verifier's assurance and returns it as `InstanceView.Assurance` (`artifact.go:554`), which is `declared, not enforced`. Tests: `evidence/remote_test.go`, `evidencestore/confirm_test.go`.
+2. **R4** (`preservationseal.go:186-202`). `Begin`, then `defer tx.Abort()`, `Check`, `Decide`, and `Commit`. No registry call for the workspace runs inside the transaction. Barrier tests release a `Recheck` withdrawal between `Check` and `Decide` and between `Decide` and `Commit`, before `Begin`, and with a failing decision (`preservationrace_test.go`, `TestARecheckDuringTheSealLandsAfterTheBundle`). A real `Sweep` of a corrupted product object is tested in both orders, and with an abort, at module level (`evidencestore/confirm_test.go`, `TestASweepDuringAConfirmationLandsAfterItsCommit`). The bundle limit is tested against a parallel confirmation (`TestTheBundleLimitIsCheckedBeforeTheDecision`).
+3. **R1 and R2** (`preservationseal.go:84`, `:154`). Each `source_original` stores its own `json.Marshal(raw)` body. Its stored digest must equal intake `Bytes`. Each subject digest must equal the digest of its item, read back from the store. `TestAnApprovedChargeSealsOneReproducibleBundle` recomputes both from the stored bytes.
+4. **Byte-exact digests** (`financialsubject.go:154-168`, `:180`). `financialWrappers` produces the `financialEvidenceBytes` of all four wrapped kinds. The subject digests are SHA-256 of those bytes, and the same bytes are stored.
+5. **Lock order and P04** (`preservation.go:225`, `preservationretention.go:54-90`, `:137`). The registry hook reads `HoldsCovering` and then `Standing(id).Held`, and the registry calls it before taking the workspace lock (step 4). `holdingP04` serializes P04 hold placement and approvals (releases) with `purge` and `deleteArtifact` (`retentionseed.go:227`, `:257`). `deleteArtifact` re-checks the hook before each `Remove`. Test: `TestP04HoldsBlockPurgeAndDeletion` (a tenant hold, and an artifact hold read only through `Standing`).
+6. **Corrections** (`financialcharge.go:119`, `preservationseal.go:165-171`). The reason is the requester's `correction` field, decided by the dual-controlled approval. It supersedes the current bundle of the target. `Shorten` is not called: it stays the only way to cut retention. Without the field, a second approval for the same target is refused with `prerequisite_failed` and stays pending.
+7. **Identifiers** (`preservation.go:155`). A source artifact uses its intake identifier. The server has no derived path, so there is no `extraction_verification` item (section 6). The linker rule is unchanged.
+8. **Subject wrappers** (`preservationseal.go:124-133`, `:145-157`). The `input`, `mapping` and `rule` wrappers and the `attribution` item are stored from the subject's own bytes, and their digests are compared.
+9. **`Linked`** (`preservationseal.go:172-177`). It is set only to the `Proof` of a `Verify` outcome that is `Reproducible`. `TestLinkedIsSetOnlyFromAReproducibleVerification` shows that a profile whose content differs leaves it empty with `profile_mismatch`. The step 6 rater comparison is unchanged.
+10. **Decoder and row order** (`preservation.go:301`, `preservationseal.go:53-91`). Source items are written in packet order, originals first. `decodeSource` reads the stored `[]sourceRawRow` and takes the kind and the locator document from the manifest records. It takes the revision from the item version `r<revision>` and the declared sums from the record amounts. The sample charge reproduces (`reproduced`).
+11. **Root** (`preservation.go:243-290`). `remoteRoot` builds `<data>/evidence-remote/<store>` from the absolute, cleaned `--data` directory and a fixed store name. It refuses separators, `.` and `..`. `openRemote` checks the data directory and the parent as owner-only, and works only under the sample seed (`TestRemoteStoresAreRootedInTheDataDirectoryAndGated`).
+12. **Version keys** (`evidencerestrict.go:134`). Restrictions use `evidencelink.ModuleVersion`. The server seals no `module` items, because no plugin produces charge evidence.
+13. **Plugin sync** (`seed.go:130`). See deviation 1.
+14. **The approval is the confirmed calculation** (`financialcharge.go:110-131`). The bundle is committed in the same transaction as `approvals.Decide`. A refusal before `Decide` records no decision, and a failed `Decide` writes no bundle.
+
+## Deviations
+
+1. **The plugin sync runs in `Start`.** `seedIntegrations` runs in `Start`, not `New`. The sync is the step after every seed step and before the ledger is opened, so it runs before any request is served. It does not count as a seed step.
+2. **Bytes at approval, not at capture.** The four capture paths do not carry the financial subject, and the wrapper bytes exist only when the subject is built. Storing everything at approval keeps one computation (item 4). Items are content-addressed (`im-`, `mp-`, `dp-`, `si-`, `sm-`, `sr-`, `sa-`, `en-`, `rs-` followed by the SHA-256), so a repeat is idempotent.
+3. **`Receipts` carries the remote confirmation.** The registry asks the same dependency it asks for products, and no new constructor argument was added. Every `Receipts` implementation must now answer `ConfirmRemote`.
+4. **Source order.** The registry orders items by kind and then by identifier. A packet whose artifact identifiers are not ascending would reproduce with other row positions, so such a bundle is sealed without `Linked`, and its verdict is `held`.
+5. **Event-key document.** For event-key sources, the document key is not preserved. The replay registers the source under its artifact identifier, which neither the content nor the attribution digest includes.
+6. **Refusal codes.** A `Check` refusal or a limit gives `prerequisite_failed`. A digest or byte conflict gives `evidence_stale`, and any other failure gives `dependency_unavailable`.
+7. **Guard tests widened.** `TestRetentionActorsAndEffectsAreConfined` allowed system-actor `Register` and `Refer` only in `seedRetention`. It now also allows `preservation.go` `actor` and `preservationretention.go` `register` and `retainBundle`, as section 2 requires (the expected counts rise by one each). `TestSourceRules` allows `preservation.go` to import `decimal`, which the source decoder uses to sum the declared amounts.
+8. **One existing test changed.** `TestDocumentHistoryOtherRequestAndOwnerIntegrity` approves a second charge for the same financial target. It now sends `correction: recalculated`, because a second bundle for a target must supersede the current one (R3). No golden digest changed: the subject digests are computed from the same bytes as before.
+9. **Start step.** The plugin sync step returns "unchanged", so the sample seed still counts 25 steps.
+
+## Step 7 review (2026-11-30): approved with conditions, corrected
+
+1. **`correction` is audited, not digested.** It stays out of the approval subject digest, so no existing digest changes. The charge binding records the correction and, after approval, the bundle it superseded (`Supersedes`). `financial_charge.review` shows `correction` and `supersedes`. The OpenAPI document declares the field as `x-correction` on `financial_charge.request` (`openapi.go`): the enum values, optional, set only by the requester, replay-checked, and not part of the digest. The seal test reads the review after approval.
+2. **Retention references after the decision.** `prepareSeal` no longer adds the bundle's retention record or its `requires` references. `seal` adds them after a successful `Commit`, still inside the `s.domain` section of the command (`referBundle`). A failure is queued, and the worker retries it (`referPending`). The barrier test shows that a refused decision leaves no bundle record and no reference.
+3. **`deleteArtifact`** checks P04 holds before `DeleteArtifact`, through the same hook the registry uses. A retention error therefore refuses with `hold_unknown` before anything is marked deleted. The test injects a retention error and finds the artifact still registered with its bytes.
+4. **Plugin commands.** When step 9 or later exposes plugin mark or confirm commands, they must go through `pluginEvidenceBridge`, which writes the evidence restriction before the plugins mark. The start-up sync covers marks that existed before.
+
+## Blocked and recorded limits
+
+- **Under `--seed none`**, no class `final` policy is registered at start, because a policy needs two people and none exist yet. Approval is unavailable there in any case.
+- **Store objects of refused registrations.** If `Register` refuses after `Put`, for example at the artifact limit, the sealed object stays in the memory store until restart. No deletion token exists for it.
+- **Retention references.** `modules/retention` has no call to remove a reference, so a purged bundle's `requires` references stay until its retention record is deleted. Between a commit and a successful retry, a sealed bundle's items are not yet referenced in retention. `DeleteArtifact` still refuses them while the bundle names them.
+- **The preflight** (`financial_charge.prepare`) does not evaluate preservation.
+- **Server-level `Sweep` barrier.** The server package cannot corrupt a product object. The real-`Sweep` barrier test runs at module level, and the server test uses `Recheck`.
+
+## Verification (2026-11-30, macOS)
+
+These checks passed:
+- `gofmt -l modules apps/api` reported no files;
+- `go build ./...`;
+- `go vet` over evidence, evidencestore, evidencelink, intake, normalize, retention, plugins and `./apps/api/...`, and under `GOOS=windows` over evidence, evidencestore and the server;
+- `go test -race -count=1` over evidence, evidencestore, evidencelink, intake, normalize, retention and plugins;
+- the new server tests under `-race`;
+- `go test -count=1 -timeout 40m ./apps/api/...`, run alone (server 431 s).
+
+The first full run failed three tests, which are deviations 7 and 8. The largest new file has 365 lines (`preservationrace_test.go`). One manual mutation was made, running `Decide` before `Check`, and the barrier and limit tests caught it. No scripted mutation run was performed. The financial and tenant change review is still due.

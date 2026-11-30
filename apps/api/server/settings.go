@@ -6,6 +6,7 @@ import (
 
 	"github.com/myblueton-sw/hybrid_billing/modules/accesschange"
 	"github.com/myblueton-sw/hybrid_billing/modules/bulkrevoke"
+	"github.com/myblueton-sw/hybrid_billing/modules/evidence"
 )
 
 const (
@@ -94,6 +95,20 @@ type AccessSettings struct {
 	ERPObservations     int
 	ERPReconcileSeconds int
 	ERPReconcileBatch   int
+
+	EvidenceRetentionDays int
+	EvidenceRecheckHours  int
+	EvidenceWorkspaces    int
+	EvidenceArtifacts     int
+	EvidenceBundles       int
+	EvidenceHolds         int
+	EvidenceGaps          int
+	EvidenceStoreMiB      int
+	EvidenceRecordDays    int
+	EvidenceTombstones    int
+	EvidenceRequiredRoles string
+	EvidenceOpenGaps      string
+	EvidenceHoldCopy      string
 }
 
 type AccessSetting struct {
@@ -201,7 +216,7 @@ func CredentialSettingList() []AccessSetting {
 }
 
 func settingGroups() [][]AccessSetting {
-	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings, erpSettings}
+	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings, erpSettings, evidenceSettings}
 }
 
 func allSettings() []AccessSetting {
@@ -215,7 +230,7 @@ func allSettings() []AccessSetting {
 func AllAccessSettingList() []AccessSetting { return allSettings() }
 
 func DefaultAccessSettings() AccessSettings {
-	s := AccessSettings{Given: map[string]bool{}, JobUnknownDisplay: JobUnknownAlways}
+	s := AccessSettings{Given: map[string]bool{}, JobUnknownDisplay: JobUnknownAlways, EvidenceRequiredRoles: defaultEvidenceRoles(), EvidenceOpenGaps: string(evidence.BindGaps), EvidenceHoldCopy: string(evidence.CopyOnHold)}
 	for _, a := range allSettings() {
 		a.Set(&s, a.Default)
 	}
@@ -248,6 +263,11 @@ func (s AccessSettings) withDefaults() AccessSettings {
 	if s.JobUnknownDisplay != "" {
 		out.JobUnknownDisplay = s.JobUnknownDisplay
 	}
+	for _, text := range []struct{ from, to *string }{{&s.EvidenceRequiredRoles, &out.EvidenceRequiredRoles}, {&s.EvidenceOpenGaps, &out.EvidenceOpenGaps}, {&s.EvidenceHoldCopy, &out.EvidenceHoldCopy}} {
+		if *text.from != "" {
+			*text.to = *text.from
+		}
+	}
 	return out
 }
 
@@ -258,6 +278,9 @@ func (s AccessSettings) validate() error {
 		if v := a.Value(s); v < a.Min || v > a.Max {
 			return settingError(a.Name)
 		}
+	}
+	if name := s.evidenceTextError(); name != "" {
+		return settingError(name)
 	}
 	switch {
 	case s.SessionRecordBudget < 1+3*s.SessionSelectionTargets:

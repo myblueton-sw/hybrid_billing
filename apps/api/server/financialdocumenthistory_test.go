@@ -156,7 +156,7 @@ func TestDocumentHistoryOtherRequestAndOwnerIntegrity(t *testing.T) {
 	w, _ := publicDocument(t)
 	f := w.f
 	requester, approver, proposer := w.actors[Admin3Login], w.actors[AdminLogin], w.actors[Admin2Login]
-	request := f.run(requester, "financial_charge.request", "other-document-charge", map[string]string{"candidate": w.basis.Candidate, "digest": w.basis.CandidateDigest})
+	request := f.run(requester, "financial_charge.request", "other-document-charge", map[string]string{"candidate": w.basis.Candidate, "digest": w.basis.CandidateDigest, "correction": "recalculated"})
 	f.ok(t, "other request", request, "pending", "")
 	f.ok(t, "other approval", f.run(approver, "financial_charge.approve", "other-document-charge", map[string]string{"digest": field(request, "digest")}), "approved", "")
 	packet := packetFromBasis(w.basis)

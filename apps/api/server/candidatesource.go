@@ -96,6 +96,7 @@ type sourcePrepared struct {
 	print   string
 	subject intake.Subject
 	specs   []intake.Spec
+	bodies  [][]byte
 	records [][]intake.Record
 	rows    []normalize.Row
 	origins map[normalize.RowKey]candidateSourceRow
@@ -240,6 +241,7 @@ func (p *normalizedCharges) prepareSource(packet sourcePacket) (sourcePrepared, 
 		}
 		out.specs = append(out.specs, intake.Spec{ID: artifact.ID, Subject: out.subject, Document: artifact.Document, Kind: artifact.Kind, Revision: artifact.Revision, Bytes: sum, Role: intake.Original, Holds: intake.Rows, Chunks: (len(records) + p.sourceChunk - 1) / p.sourceChunk, Rows: len(records), Sums: artifact.Sums, Totals: intake.SourceStated, Size: int64(len(body)), Expanded: int64(len(body)), Location: "synthetic-memory", Scan: intake.Passed, Syntax: intake.Passed, Bodies: intake.Passed})
 		out.records = append(out.records, records)
+		out.bodies = append(out.bodies, body)
 	}
 	return out, nil
 }

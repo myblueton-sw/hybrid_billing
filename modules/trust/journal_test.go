@@ -163,3 +163,16 @@ func TestTrustRestoreUnderChangedLimitsAndFailures(t *testing.T) {
 		t.Errorf("a failed registry reports an active connection")
 	}
 }
+
+func TestPendingProposers(t *testing.T) {
+	f := setup(t)
+	f.must(second(f.r.ProposeConnection("w1", Connection{ID: "c1", Fingerprints: []Fingerprint{print("a")}, Endpoints: []string{"usage"}}, ann)))
+	f.connect("w1", "c2", print("b"))
+	f.must(second(f.r.AddKey("w1", "c2", Key{Version: "v1", Public: public("one"), NotBefore: start, NotAfter: start.Add(time.Hour)}, cat)))
+	if got := f.r.PendingProposers("w1"); strings.Join(got, ",") != "ann,cat" {
+		t.Errorf("pending proposers %v", got)
+	}
+	if got := f.r.PendingProposers("w2"); len(got) != 0 {
+		t.Errorf("another workspace %v", got)
+	}
+}

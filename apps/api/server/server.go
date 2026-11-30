@@ -232,6 +232,10 @@ type Server struct {
 	connectorJournal    *appendjournal.Journal
 	trustJournal        *appendjournal.Journal
 	sourceTrust         *trust.Registry
+	connectorBook       *connectorBook
+	collectRuns         map[string]collectRequest
+	collectWake         chan struct{}
+	collectSequence     uint64
 }
 
 func IdentityLimits() identity.Limits {
@@ -309,6 +313,7 @@ func New(cfg Config) (*Server, error) {
 	s.serviceQueryKey = random(32)
 	s.outbox, s.inbound = newOutbox(), standInVerifier{}
 	s.jobKindTable, s.resolutions, s.reconcile = jobKindTable(), newResolutionBook(), newReconcileState()
+	s.connectorBook, s.collectRuns, s.collectWake = newConnectorBook(), map[string]collectRequest{}, make(chan struct{}, 1)
 	s.time = newServerClock(cfg.Clock, cfg.Elapsed, cfg.Log)
 	s.clock = s.time.now
 	for _, origin := range cfg.Origins {

@@ -60,6 +60,7 @@ type collectRequest struct {
 	PeriodStart time.Time
 	PeriodEnd   time.Time
 	Actor       collectActor
+	Extend      func()
 }
 
 type collectResult struct {
@@ -238,6 +239,9 @@ func (x *collecting) call(ctx context.Context, attempt func() error) error {
 		}
 		err := attempt()
 		x.gate.leave()
+		if x.req.Extend != nil {
+			x.req.Extend()
+		}
 		var wait connectors.Throttle
 		if !errors.As(err, &wait) {
 			return err

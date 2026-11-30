@@ -803,3 +803,78 @@ Recorded:
 - The push capability version `sources.push` is a provisional constant.
 - A single-moment envelope may have an end equal to its start.
 - The refusal code `outside_relationship` reaches only an authenticated certificate holder.
+
+# 15. Step 8 implementation
+
+Implemented on 2026-11-30 in the worktree `/private/tmp/hyb185h` (branch `feat/HYB-185-step8-commands`, main `d7dd435f`). Not committed; the tenant, permission and public-contract review of this step is still open.
+
+## Permission actions
+
+`modules/auth` adds three installation actions: `administer_connectors`, `operate_collections` and `approve_collection_counting`. They are re-exported by `gate`, with `ConnectorRights()`. Like the other installation actions, they are granted only to people and are never delegated. The sample seed grants all three to `sample-admin` and `sample-admin-2` (grant ids `connector-<action>-<user>` and `-console`), inside the existing `integration-grants` seed step.
+
+## Commands (`connectors.` namespace, all mutating, rationale required)
+
+| Command | Permission |
+| --- | --- |
+| `capability_declare` | `administer_connectors` |
+| `binding_propose`, `binding_approve`, `binding_retire` | `administer_connectors` |
+| `source_connection_propose`, `_approve`, `_revoke` | `administer_connectors` |
+| `source_key_add`, `_approve`, `_retire` | `administer_connectors` |
+| `collection_run`, `collection_resume`, `collection_abandon` | `operate_collections` |
+| `collection_adopt_propose`, `collection_retire_propose`, `source_revision_correct_propose` | `operate_collections` |
+| `collection_adopt_approve`, `collection_retire_approve`, `source_revision_correct_approve` | `approve_collection_counting` |
+
+- **Actor and workspace.** They come only from the session (`ctx.User`, `ctx.Workspace`). A request never carries them. Every command refuses an API client and a non-human session (`permission_denied`).
+- **Two-person flows.**
+  - Bindings, adoptions and retirements use a server proposal book. Self-approval gives `self_approval_denied`. An approval that is no longer pending, or an adoption whose effective pointer moved, gives `approval_stale`.
+  - Source connections, keys and corrections use their module's own two-person rule. A changed proposal number gives `approval_stale`.
+- **Other workspaces.** A target in another workspace resolves as not found, and the command framework answers `permission_denied`.
+- **Verified capabilities.** `capability_declare` with state `verified` is refused with `unsupported_capability` before the registry is called. The registry has `AllowVerified=false` in any case.
+- **`collection_run`** answers 202 with a job id of kind `connector_collect`: worker `system:collector`, started by `connectors.collection_run`, action `operate_collections`, not repeatable, not cancellable.
+  - Admissibility is checked before the job is created.
+  - A sixth worker loop drains the jobs and runs `collector.run` outside the domain lock, extending the lease after each adapter call.
+  - The collection id is the job id.
+
+## Reads (additive in OpenAPI, `x-additive: true`)
+
+- `GET /api/v1/collections/{id}` and `GET /api/v1/collection-subjects?connection&scope&operation&kind&period_start&period_end`. Either connector right admits them.
+- The workspace comes from the session. Another workspace's collection or subject answers 404 (`unsupported_command`).
+- `countable` is false in every body until step 9.
+- `completion` is the per-workspace counter.
+
+## Changed expectations, each one necessary
+
+1. **`modules/auth` `TestInstallationActionsAreExactlyTheNineteen`** (renamed from `…Sixteen`): the three new installation actions. `TestIntegrationRightsAreSeparateFromEveryOtherRight` now also covers `ConnectorRights()`.
+2. **`trust_hold_test.go`:** 19 new hold rows. Four are allowed, because they stop something: `binding_retire`, `collection_abandon`, `source_connection_revoke` and `source_key_retire`. The other 15 are refused, because they change state. The registered count goes from 233 to 252.
+3. **`jobsettings_test.go`:** three job kinds instead of two.
+4. **`resultauthorityreadsgolden_test.go`:** the `pending_history`, `applied_history` and `ceilings` hashes. With only the connector grant seeding removed, the old hashes return, so the seeded grants change the result-authority proposal digest. `empty_history` and `recipients` are unchanged.
+5. **`integration_edges_test.go`:** a narrow exception. `connectorTrust` may call `ApproveKey` and `RetireKey` on `s.sourceTrust`; the guard targets the plugin key methods of the same names.
+6. **`revocations_test.go`:** the allowlist of grant call sites gains `connectorcmds.go grantConnectors AddGrant`. It follows the per-feature grant helpers `grantJobs` and `grantPreservation`. Reusing `grantIntegration` would have changed the integration-only console-grant count asserted by `TestSeedAndBootstrapGrantAllOrNothing`.
+7. **No changed expectation for the proposal store.** `bulkimpact.go` gains the `connector_proposals` store, which counts pending connector proposals, pending trust connections and keys, and open corrections, so the existing `TestProposalStoresCoverEveryProposingNamespace` passes unchanged. Two new listings support it: `trust.PendingProposers` and `connectors.OpenProposers`.
+
+## Deviations and inferences
+
+- **Verified refusal code.** The refusal for `verified` uses the fixed code `unsupported_capability`, because the command catalogue allows only declared codes. The reason `provider_verification_blocked` is logged, not returned.
+- **`collection_resume`.** It marks an interrupted collection as collecting again. The runner does not continue an existing collection; a new `collection_run` collects the lineage again.
+- **Key targets.** A key is addressed as `source-key:<connection>::<version>`, because target ids refuse `/`.
+- **In-memory state.** The binding proposal book and the queued run requests are in memory, not journaled. A restart drops pending proposals and queued runs; the jobs registry is in memory too.
+- **Other-workspace sessions untested.** The tests cannot open a session in a second workspace, so isolation is tested with records placed in `other-workspace`. Commands answer `permission_denied` and reads answer 404 for them.
+
+## Tests
+
+- **`connectorcmds_test.go`** (281 lines):
+  - the rights of all 19 definitions and the job kind;
+  - an end-to-end flow: declare (verified refused), propose and approve a binding (self-approval and repeat refused), run and drain a collection, both reads, adoption and a stale adoption, retirement, correction refusals, binding retirement and the run that is then refused;
+  - workspace isolation for proposals, collections, bindings and subjects, and `completion` per workspace;
+  - source connection and key commands;
+  - no path reaching `Verified`;
+  - pending proposals counted.
+- **Manual mutations.** Eight mutations were each killed, one after adding the cross-workspace proposal test.
+
+## Review conditions applied
+
+- **The proposer's right is re-checked at approval.** It uses the HYB-191 `starterCheck`: `administer_connectors` for bindings, `operate_collections` for adoptions and retirements. When the proposer has lost the right, the proposal is closed as `stale`, logged with `connector_proposal_closed` (`lost_right`), and the approval is refused with `approval_stale`. Source connections, keys and corrections keep their modules' own two-person rule. The bulk-impact store stays `rechecked: false`, because those module proposals are not re-checked this way.
+- **The effective pointer is re-checked for retirements too.** A retirement approval checks the pointer recorded at proposal, as an adoption approval does; if it moved, the proposal is closed as `stale`.
+- **Tests.** `TestApprovalsRecheckTheProposerAndThePointer` covers a binding whose proposer lost `administer_connectors`, and a retirement proposed before an adoption moved the pointer. Two mutations of these checks were each killed.
+- **Second-workspace session: blocked.** The identity module bootstraps exactly one administered workspace (`ArmBootstrap` and `Bootstrap`). `Invite` requires an administrator of the target workspace, and no API creates a second workspace's administrator, so a real session in a second workspace cannot be opened in this installation. Isolation stays tested with records placed in `other-workspace`. A real two-workspace session test needs an identity capability first.
+- **Availability limit only.** The in-memory binding, adoption and retirement proposals and the queued run requests are lost on a restart. Nothing is applied from them without a new approval or run, so a restart only makes the operator propose or run again. It cannot apply, count or leak anything.

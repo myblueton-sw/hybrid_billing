@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"time"
 )
 
@@ -297,3 +298,25 @@ func (r *Registry) Active(workspace string) bool {
 }
 
 func pushDigest(p Push) [32]byte { return sha256.Sum256(p.Body) }
+
+func (r *Registry) PendingProposers(workspace string) []string {
+	r.enter()
+	defer r.leave()
+	held := r.workspaces[workspace]
+	found := []string{}
+	if held == nil {
+		return found
+	}
+	for _, c := range held.connections {
+		if c.pending != nil {
+			found = append(found, c.proposer)
+		}
+		for _, k := range c.keys {
+			if k.view.State == StateProposed {
+				found = append(found, k.view.Proposer)
+			}
+		}
+	}
+	sort.Strings(found)
+	return found
+}

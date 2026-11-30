@@ -226,7 +226,7 @@ func (s *Server) runWorker() {
 	if s.manual {
 		return
 	}
-	s.workers.Add(4)
+	s.workers.Add(5)
 	go func() {
 		defer s.workers.Done()
 		every(cleanupEvery, s.stop, s.wake, func() { s.drainCleanup() })
@@ -234,6 +234,10 @@ func (s *Server) runWorker() {
 	go func() {
 		defer s.workers.Done()
 		every(outboxRelayEvery, s.stop, nil, s.relayRound)
+	}()
+	go func() {
+		defer s.workers.Done()
+		every(collectEvery, s.stop, s.collectWake, func() { s.drainCollect() })
 	}()
 	go func() {
 		defer s.workers.Done()

@@ -245,3 +245,23 @@ func TestARetiredCompletionStillBoundsACorrection(t *testing.T) {
 	refused(t, "below a retired completion", second(b.r.ProposeRevisionCorrection(about, 9, 2, "x", alice)), ReasonBelowCompletion)
 	b.ok("at the retired completion", second(b.r.ProposeRevisionCorrection(about, 9, 3, "x", alice)))
 }
+
+func TestOpenProposers(t *testing.T) {
+	b := open(t, testLimits)
+	b.ok("start", b.r.Start(files("a", 9)))
+	b.ok("abandon", b.r.Abandon("w1", "a", ByOperator))
+	if got := b.r.OpenProposers("w1"); len(got) != 0 {
+		t.Errorf("no open correction %v", got)
+	}
+	b.ok("propose", second(b.r.ProposeRevisionCorrection(b.about(files("a", 9)), 9, 3, "x", alice)))
+	if got := b.r.OpenProposers("w1"); len(got) != 1 || got[0] != "alice" {
+		t.Errorf("open proposers %v", got)
+	}
+	if got := b.r.OpenProposers("w2"); len(got) != 0 {
+		t.Errorf("another workspace %v", got)
+	}
+	var none *Registry
+	if got := none.OpenProposers("w1"); len(got) != 0 {
+		t.Errorf("a registry that is not built %v", got)
+	}
+}

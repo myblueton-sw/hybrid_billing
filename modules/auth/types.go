@@ -71,6 +71,9 @@ const (
 	ReprocessEvents        Action = "reprocess_events"
 	CancelJob              Action = "cancel_job"
 	ResolveJobOutcome      Action = "resolve_job_outcome"
+	AdministerConnectors   Action = "administer_connectors"
+	OperateCollections     Action = "operate_collections"
+	ApproveCollectionCount Action = "approve_collection_counting"
 )
 
 func IntegrationRights() []Action {
@@ -78,6 +81,10 @@ func IntegrationRights() []Action {
 }
 
 func JobRights() []Action { return []Action{CancelJob, ResolveJobOutcome} }
+
+func ConnectorRights() []Action {
+	return []Action{AdministerConnectors, OperateCollections, ApproveCollectionCount}
+}
 
 const InstallationKind = "installation"
 
@@ -101,6 +108,7 @@ var actions = map[Action]struct{}{
 	TrustPropose: {}, TrustValidate: {}, TrustApprove: {}, TrustActivate: {}, RevokeAccessInBulk: {},
 	AdministerAPIClients: {}, AdministerModules: {}, ApproveModules: {}, StopModules: {}, AdministerChannels: {}, ApproveChannels: {}, StopChannels: {},
 	ReprocessEvents: {}, ConfirmInput: {}, CancelJob: {}, ResolveJobOutcome: {},
+	AdministerConnectors: {}, OperateCollections: {}, ApproveCollectionCount: {},
 	ProposePricingPolicy: {}, ApprovePricingPolicy: {}, RevokePricingPolicy: {}, UsePricingPolicy: {},
 }
 
@@ -122,7 +130,7 @@ func InstallationAction(action Action) bool {
 	switch action {
 	case AdministerInstallation, TrustPropose, TrustValidate, TrustApprove, TrustActivate, RevokeAccessInBulk,
 		AdministerAPIClients, AdministerModules, ApproveModules, StopModules, AdministerChannels, ApproveChannels, StopChannels, ReprocessEvents,
-		CancelJob, ResolveJobOutcome:
+		CancelJob, ResolveJobOutcome, AdministerConnectors, OperateCollections, ApproveCollectionCount:
 		return true
 	}
 	return false

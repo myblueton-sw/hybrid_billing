@@ -41,6 +41,7 @@ func jobKindTable() map[string]jobKind {
 		cleanupKind: {limits: jobs.KindLimits{PerType: 1, PerWorkspace: 1, Batch: 1, Workers: []string{cleanupWorker}, Repeatable: true, Cancellable: false},
 			action: gate.RevokeAccessInBulk, startedBy: "bulk_revocation.execute"},
 		reconcileKind: reconcileKindEntry(),
+		collectKind:   collectKindEntry(),
 	}
 }
 

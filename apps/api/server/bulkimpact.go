@@ -33,6 +33,21 @@ func (p proposalStore) tally(s *Server) map[string]int {
 }
 
 var proposalStores = []proposalStore{
+	{"connector_proposals", "connectors", false, func(s *Server, visit func(string)) {
+		for _, id := range s.connectorBook.order() {
+			if r := s.connectorBook.records[id]; r.state == connectorPending && r.workspace == s.bootWorkspace {
+				visit(r.proposer)
+			}
+		}
+		if s.sourceTrust != nil {
+			for _, proposer := range s.sourceTrust.PendingProposers(s.bootWorkspace) {
+				visit(proposer)
+			}
+		}
+		for _, proposer := range s.connectors.OpenProposers(s.bootWorkspace) {
+			visit(proposer)
+		}
+	}},
 	{"trust_changes", "trust", true, func(s *Server, visit func(string)) {
 		for _, v := range s.trust.List(s.bootWorkspace) {
 			if trustchange.Open(v.State) {

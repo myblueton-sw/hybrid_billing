@@ -327,6 +327,7 @@ type Simulator struct {
 	fixture *fixture
 	plan    FaultPlan
 	calls   int
+	counts  map[string]int
 }
 
 var _ connectors.Adapter = (*Simulator)(nil)
@@ -339,7 +340,7 @@ func New(plan FaultPlan) (*Simulator, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Simulator{fixture: held, plan: plan}, nil
+	return &Simulator{fixture: held, plan: plan, counts: map[string]int{}}, nil
 }
 
 func refuse(reason string) error {
@@ -365,33 +366,34 @@ func (s *Simulator) source(target connectors.Target) error {
 	return nil
 }
 
-func (s *Simulator) locate(ctx context.Context, target connectors.Target) (*month, error) {
+func (s *Simulator) locate(ctx context.Context, target connectors.Target) (*month, int, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if err := s.source(target); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if target.Kind != connectors.ProviderOriginal {
-		return nil, refuse(ReasonWrongKind)
+		return nil, 0, refuse(ReasonWrongKind)
 	}
 	from, to, isMember := s.member(target.ScopeID)
 	switch {
 	case target.ScopeID != Parent && !isMember:
-		return nil, refuse(ReasonUnknownScope)
+		return nil, 0, refuse(ReasonUnknownScope)
 	case isMember && !s.plan.MemberExport:
-		return nil, refuse(ReasonMemberExport)
+		return nil, 0, refuse(ReasonMemberExport)
 	case isMember && (target.PeriodStart.Before(from) || target.PeriodEnd.After(to)):
-		return nil, refuse(ReasonUnknownPeriod)
+		return nil, 0, refuse(ReasonUnknownPeriod)
 	}
 	held := s.fixture.months[monthKey(target.ScopeID, target.PeriodStart)]
 	if held == nil || !held.end.Equal(target.PeriodEnd.UTC()) {
-		return nil, refuse(ReasonUnknownPeriod)
+		return nil, 0, refuse(ReasonUnknownPeriod)
 	}
-	if err := s.call(); err != nil {
-		return nil, err
+	count, err := s.call(target)
+	if err != nil {
+		return nil, count, err
 	}
-	return held, nil
+	return held, count, nil
 }
 
 func (s *Simulator) Discover(ctx context.Context, target connectors.Target) ([]connectors.Scope, error) {
@@ -403,7 +405,7 @@ func (s *Simulator) Discover(ctx context.Context, target connectors.Target) ([]c
 	if err := s.source(target); err != nil {
 		return nil, err
 	}
-	if err := s.call(); err != nil {
+	if _, err := s.call(target); err != nil {
 		return nil, err
 	}
 	scopes := []connectors.Scope{{ID: Parent, From: s.fixture.account.From.UTC(), To: s.fixture.account.To.UTC()}}
@@ -416,18 +418,18 @@ func (s *Simulator) Discover(ctx context.Context, target connectors.Target) ([]c
 func (s *Simulator) ValidateConnection(ctx context.Context, target connectors.Target) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, err := s.locate(ctx, target)
+	_, _, err := s.locate(ctx, target)
 	return err
 }
 
 func (s *Simulator) Checkpoint(ctx context.Context, target connectors.Target) (connectors.Listing, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	held, err := s.locate(ctx, target)
+	held, count, err := s.locate(ctx, target)
 	if err != nil {
 		return connectors.Listing{}, err
 	}
-	listing := connectors.Listing{Revision: s.revision(held)}
+	listing := connectors.Listing{Revision: s.revision(held, count)}
 	switch target.Operation {
 	case connectors.FetchCosts:
 		listing.Shape, listing.Origin = connectors.Files, connectors.SourceListed
@@ -454,11 +456,11 @@ func (s *Simulator) FetchCosts(ctx context.Context, fetch connectors.Fetch) (con
 	if fetch.Target.Operation != connectors.FetchCosts {
 		return connectors.Batch{}, refuse(ReasonWrongOperation)
 	}
-	held, err := s.locate(ctx, fetch.Target)
+	held, count, err := s.locate(ctx, fetch.Target)
 	if err != nil {
 		return connectors.Batch{}, err
 	}
-	if err := s.moved(held); err != nil {
+	if err := s.moved(held, count); err != nil {
 		return connectors.Batch{}, err
 	}
 	for _, part := range held.parts {
@@ -471,9 +473,9 @@ func (s *Simulator) FetchCosts(ctx context.Context, fetch connectors.Fetch) (con
 			return connectors.Batch{}, connectors.ErrPartGone
 		case s.plan.CorruptPart:
 			listed.Checksum = sum([]byte(part.listed.Checksum + ":corrupt"))
-			return connectors.Batch{Revision: s.revision(held), Part: listed}, nil
+			return connectors.Batch{Revision: s.revision(held, count), Part: listed}, nil
 		}
-		batch := connectors.Batch{Revision: s.revision(held), Part: listed}
+		batch := connectors.Batch{Revision: s.revision(held, count), Part: listed}
 		for _, given := range part.rows {
 			batch.Lines = append(batch.Lines, connectors.Line{Envelope: costEnvelope(fetch.Target, batch.Revision, given), Member: given.Member})
 		}
@@ -488,11 +490,11 @@ func (s *Simulator) FetchInvoices(ctx context.Context, fetch connectors.Fetch) (
 	if fetch.Target.Operation != connectors.FetchInvoices {
 		return connectors.Batch{}, refuse(ReasonWrongOperation)
 	}
-	held, err := s.locate(ctx, fetch.Target)
+	held, count, err := s.locate(ctx, fetch.Target)
 	if err != nil {
 		return connectors.Batch{}, err
 	}
-	if err := s.moved(held); err != nil {
+	if err := s.moved(held, count); err != nil {
 		return connectors.Batch{}, err
 	}
 	for index, entry := range held.pages {
@@ -503,7 +505,7 @@ func (s *Simulator) FetchInvoices(ctx context.Context, fetch connectors.Fetch) (
 		if fetch.Cursor == s.plan.RepeatedPage && index > 0 {
 			served = held.pages[index-1]
 		}
-		batch := connectors.Batch{Revision: s.revision(held), Cursor: entry.file.Cursor, Next: entry.file.Next, Rows: served.rows, Checksum: served.checksum}
+		batch := connectors.Batch{Revision: s.revision(held, count), Cursor: entry.file.Cursor, Next: entry.file.Next, Rows: served.rows, Checksum: served.checksum}
 		if fetch.Cursor == s.plan.LoopPage {
 			batch.Next = held.pages[0].file.Cursor
 		}

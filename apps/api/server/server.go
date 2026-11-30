@@ -18,6 +18,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/authpolicy"
 	"github.com/myblueton-sw/hybrid_billing/modules/bulkrevoke"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/connectors"
 	"github.com/myblueton-sw/hybrid_billing/modules/contracts"
 	"github.com/myblueton-sw/hybrid_billing/modules/decisionledger"
 	"github.com/myblueton-sw/hybrid_billing/modules/documentauthority"
@@ -43,6 +44,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/resultauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/retention"
 	"github.com/myblueton-sw/hybrid_billing/modules/servicecatalog"
+	"github.com/myblueton-sw/hybrid_billing/modules/sourceenvelope"
 	"github.com/myblueton-sw/hybrid_billing/modules/targetlists"
 	"github.com/myblueton-sw/hybrid_billing/modules/termsauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/trustchange"
@@ -222,6 +224,9 @@ type Server struct {
 	inbound             SourceVerifier
 	status              StatusSource
 	reconcile           *reconcileState
+	connectors          *connectors.Registry
+	envelopes           *sourceenvelope.Store
+	collector           *collector
 }
 
 func IdentityLimits() identity.Limits {
@@ -399,6 +404,7 @@ func New(cfg Config) (*Server, error) {
 			return
 		},
 		s.initApprovals,
+		func() error { return s.buildConnectors(cfg.Access) },
 		func() (err error) {
 			s.preserve, err = newPreservation(preservationParts{settings: cfg.Access, seed: cfg.Seed, data: cfg.Data, clock: s.clock, retention: s.retention, charges: s.chargeProducer,
 				isolated: pluginEvidenceBridge{plugins: s.plugins}.Isolated})

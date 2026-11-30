@@ -345,3 +345,27 @@ func TestBuiltInProfiles(t *testing.T) {
 		}
 	}
 }
+
+func TestRecheckAndAdmissible(t *testing.T) {
+	b, ledger := openBound(t, simulating)
+	b.ok("a standing binding", b.r.Recheck("w1", "conn-1"))
+	b.no("an unbound connection", b.r.Recheck("w1", "conn-9"), ErrNotFound)
+	b.no("a binding of another workspace", b.r.Recheck("w3", "conn-1"), ErrNotFound)
+	b.ok("a fitting spec", b.r.Admissible(files("a", 1)))
+	unbound := files("a", 1)
+	unbound.ScopeID = "payer-77"
+	unfit(t, "a scope that is not bound", b.r.Admissible(unbound), ReasonScopeUnbound, AnswerUnsupported, "file-import")
+	b.no("a malformed spec", b.r.Admissible(Spec{}), ErrInvalid)
+	if _, err := ledger.RevokeConnection("w1", "trust-1", ann); err != nil {
+		t.Fatal(err)
+	}
+	refused(t, "a revoked trust connection", b.r.Recheck("w1", "conn-1"), ReasonTrustUnapproved)
+	b.ok("retire", second(b.r.RetireBinding("w1", "conn-sim")))
+	refused(t, "a retired binding", b.r.Recheck("w1", "conn-sim"), ReasonBindingRetired)
+	if _, err := b.r.Collection("w1", "a"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("an admissibility check started a collection: %v", err)
+	}
+	if !BindingRetired.known() {
+		t.Errorf("binding_retired is not an abandon reason")
+	}
+}

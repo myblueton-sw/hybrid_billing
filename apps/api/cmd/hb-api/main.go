@@ -120,6 +120,14 @@ func accessFlags(fs *flag.FlagSet) (*server.AccessSettings, func()) {
 		access.Given["job_unknown_display"] = true
 		return nil
 	})
+	fs.Func("connector-subject-key", "connector_subject_key: source or connection (default source); connection keeps the collections of two connections to one source apart", func(raw string) error {
+		if raw != server.ConnectorKeySource && raw != server.ConnectorKeyConnection {
+			return fmt.Errorf("connector-subject-key must be %s or %s", server.ConnectorKeySource, server.ConnectorKeyConnection)
+		}
+		access.ConnectorSubjectKey = raw
+		access.Given["connector_subject_key"] = true
+		return nil
+	})
 	fs.Func("evidence-required-roles", "evidence_required_roles: comma-separated evidence kinds every new bundle must contain (default "+access.EvidenceRequiredRoles+")", func(raw string) error {
 		access.EvidenceRequiredRoles = raw
 		access.Given["evidence_required_roles"] = true

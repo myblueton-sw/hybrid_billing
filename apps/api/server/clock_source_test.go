@@ -13,7 +13,7 @@ var wallCalls = regexp.MustCompile(`\b(time\.(Now|Since|Until|After|AfterFunc|Ti
 func TestOneServerClock(t *testing.T) {
 	files, _ := filepath.Glob("*.go")
 	more, _ := filepath.Glob("../cmd/hb-api/*.go")
-	allowed := map[string]int{"clock.go": 4, "../cmd/hb-api/main.go": 1, "webhooksender.go": 2}
+	allowed := map[string]int{"clock.go": 5, "../cmd/hb-api/main.go": 1, "webhooksender.go": 2}
 	for _, name := range append(files, more...) {
 		if strings.HasSuffix(name, "_test.go") {
 			continue

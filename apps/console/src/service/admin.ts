@@ -18,6 +18,7 @@ import { replacementsAnswerOf, type TargetRow as ReplacementRow, buildsPageOf, e
 import { holdsPageOf, proposalOf as retentionProposalOf, artifactsPageOf, artifactsPath, outcomesPageOf, ownersPageOf, referencesPageOf, retentionOf, runItemsPageOf, runsPageOf, tombstonesPageOf, type ArtifactEntry, type HoldOutcome, type HoldRow, type Owner as HoldOwner, type Reference, type RunItem, type Proposal as RetentionProposal, type RetentionPage, type RunRow, type Tombstone } from "./retention";
 import { selfEndOf, type SelfEnd, type SelfSession } from "./self-end";
 import type { PreservationCommand } from "../shared/preservation/model";
+import { uploadQuery, type IntakeCommand } from "./intake";
 
 export type RolePeriod = "open" | "bounded" | "ends_soon" | "ended";
 
@@ -767,7 +768,8 @@ export type CommandId =
   | "release_evidence.withdraw"
   | "release_evidence.retire_requirement"
   | "release_evidence.retire_profile"
-  | PreservationCommand;
+  | PreservationCommand
+  | IntakeCommand;
 
 export type Outcome = { status: string; state: string; job_id: string; revision?: string; fields: Record<string, string> };
 
@@ -1000,6 +1002,14 @@ export function adminClient(csrf: string, f: Fetch = fetch.bind(globalThis), ste
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ request_id: tried.request, target_id: target, idempotency_key: tried.key, expected_revision: expected, rationale, body: values }),
         },
+        tried.request,
+      );
+      return outcomeOf(body);
+    },
+    async upload(path: string, fields: Record<string, string>, file: Blob, expected: string, rationale: string, tried: Attempt): Promise<Outcome> {
+      const body = await send(
+        path + "?" + uploadQuery(fields, { request: tried.request, key: tried.key, expected, rationale }),
+        { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file },
         tried.request,
       );
       return outcomeOf(body);

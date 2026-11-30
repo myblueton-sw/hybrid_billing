@@ -179,8 +179,13 @@ export default function App() {
       liveMarketplace) &&
     audience === "admin";
   const liveOverview = screen?.id === "U01" && audience === "admin";
+  const liveIntake =
+    screen?.id === "S03" &&
+    !liveImports &&
+    !!serviceSession &&
+    params.get("source") !== "receipts";
   const receiptInspection =
-    screen?.id === "S03" && !liveImports && audience === "admin";
+    screen?.id === "S03" && !liveImports && !liveIntake && audience === "admin";
   const connectionInspection =
     screen?.id === "S01" &&
     !liveConnections &&
@@ -705,6 +710,8 @@ export default function App() {
                   "Connection registration inspection",
                   "فحص تسجيلات الاتصال",
                 ])
+              : liveIntake
+                ? local(l, ["원천 파일 수집 서비스", "Source file intake service", "خدمة استلام ملفات المصدر"])
               : receiptInspection
                 ? local(l, [
                     "수집 접수 조회",
@@ -969,6 +976,8 @@ export default function App() {
                         producer: "connection-reader",
                         commands: "unconnected",
                       }
+                    : liveIntake
+                      ? { profile: "intake-service-v1", mode: "service", period: null, organization: null, currency: null, scope: null, producer: "intake", commands: "connected" }
                     : receiptInspection
                       ? {
                           profile: "retained-focus-receipts-v1",

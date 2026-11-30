@@ -145,8 +145,8 @@ test("rendered copies: a local_fs copy reads declared, not enforced in every lan
   }
 });
 
-test("S05 sections: evidence and documents list bundles, validation lists gaps, retention lists stores", () => {
-  assert.deepEqual(["evidence", "documents", "validation", "retention", "x"].map(sectionOf), ["bundles", "bundles", "gaps", "stores", "bundles"]);
+test("S05 sections: evidence lists bundles, documents lists source originals, validation lists gaps, retention lists stores", () => {
+  assert.deepEqual(["evidence", "documents", "validation", "retention", "x"].map(sectionOf), ["bundles", "originals", "gaps", "stores", "bundles"]);
 });
 
 test("copy: every visible term exists in English, Korean and Arabic", () => {

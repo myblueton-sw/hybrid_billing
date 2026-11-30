@@ -876,3 +876,26 @@ AI drafts written on 2026-11-30 for the preservation views; no native-speaker, p
 | restrict-version | 버전 사용 제한 | Restrict a version | تقييد إصدار | An engine or module version that may be rerun only in an isolated verification workspace. |
 
 Open questions for the terminology review: whether 폐기 or 삭제 suits a bundle purge next to artifact deletion; whether "Not fully held" should name the cause; the Arabic for purge (إتلاف) against deletion (حذف).
+
+## S03 and S05 source file intake (HYB-187 step 12)
+
+AI drafts written on 2026-12-01 for the Go intake panel on S03 and the S05 source originals view; no native-speaker, practitioner or technical-writing review has taken place. Identifiers, digests, reason codes and dates stay left-to-right; every reason is shown with its code.
+
+| Concept | Korean | English | Arabic | Contract and excluded implications |
+| --- | --- | --- | --- | --- |
+| source-file-intake | 원천 파일 수집 | Source file intake | استلام ملفات المصدر | The Go intake service (`/intake/*`). Separate from the local collection receipts (Python `focus_*`), which it never counts. |
+| intake-subject | 공급자·범위·기간 | Provider, scope and period | المزوّد والنطاق والفترة | One `intake.Subject`; scope is the source account. Not a customer or a billing period. |
+| sealed / receiving rows | 봉인됨 / 행 수신 중 | Sealed / Receiving rows | مختوم / جارٍ استلام الصفوف | Artifact states `sealed` and `staging`. Sealed is not published and not financially approved. |
+| retired / abandoned | 사용 중지됨 / 중단됨 | Retired / Abandoned | أُوقف استخدامه / متروك | Retire is a two-person proposal on a sealed file; abandon stops a file still receiving rows. Neither deletes bytes. |
+| refused-file | 거부된 파일 | Refused file | الملف المرفوض | Metadata only (digest, size, format, reasons, time); no content is kept. |
+| would-refuse | 게시 가능 / 차단됨 | Ready to publish / Blocked | جاهز للنشر / محظور | `would_refuse`; "ready" is not an approval. |
+| input-manifest | 입력 매니페스트 | Input manifest | بيان الإدخال | A published, complete set of a subject's sealed records. Publishing is refused to an uploader of its sealed files. |
+| original-not-held | 원본 미보유 | Original not held | الأصل غير محفوظ | `bytes_unavailable` / `originals_unavailable`; cleared only by re-attaching identical bytes. |
+| extraction / blind verification | 추출본 / 블라인드 검증 | Extraction / Verify blind | مستخرَج / تحقّق دون اطّلاع | The verifier sees keys and locators only and enters amount and currency; not an OCR accuracy claim. |
+| comparison-record-id | 대조 기록 ID | Comparison record ID | معرّف سجل المقارنة | The `evidence` field of `extraction_verify`. |
+| safe-view | 안전 열람본 | Safe view | عرض آمن | Formula prefixes and direction controls escaped for display; stored machine values unchanged. |
+| machine-records | 기계 판독 레코드 | Machine records | سجلات آلية | Values exactly as received, read by the service and not displayed. |
+| withdraw-revision | 개정 철회 | Withdraw a revision | سحب مراجعة | Two-person; only for a revision without a receiving or sealed file. |
+| synthetic-test-scanner | 합성 테스트 검사기 | Synthetic test scanner | ماسح اختباري اصطناعي | Sample and test only; detects a test signature, not antivirus protection. Without a scanner every upload is refused (`scan_not_run`). |
+
+Open questions: 봉인 against 확정 for `sealed`; whether 블라인드 검증 reads naturally to Korean finance staff; the Arabic for retire (إيقاف الاستخدام) against withdraw (سحب).

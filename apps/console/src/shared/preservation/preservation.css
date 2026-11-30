@@ -296,3 +296,16 @@
     background: none;
   }
 }
+.pv-live .pv-refusal {
+  margin-block: 8px 16px;
+  background: var(--surface-page);
+}
+.pv-live .pv-refusal-title {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--hb-danger);
+}
+.pv-live .pv-refusal p {
+  margin: 0;
+}

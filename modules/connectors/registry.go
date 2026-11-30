@@ -82,6 +82,9 @@ type subject struct {
 	moved     time.Time
 	members   []*collection
 	mode      Mode
+	open      *correction
+	history   []CorrectionView
+	proposals uint64
 }
 
 type space struct {
@@ -673,7 +676,7 @@ func (r *Registry) Effective(about Subject) (EffectiveView, error) {
 		return EffectiveView{}, ErrNotFound
 	}
 	topic := held.subjects[about]
-	shown := EffectiveView{Mode: topic.mode, Pointer: topic.pointer, Moved: topic.moved, Known: topic.known, Others: []Other{}}
+	shown := EffectiveView{Mode: topic.mode, Pointer: topic.pointer, Moved: topic.moved, Known: topic.known, Others: []Other{}, Corrections: topic.corrections()}
 	if topic.effective != nil {
 		view := topic.effective.view()
 		shown.Collection, shown.Stale, shown.Present = &view, topic.known > topic.effective.spec.Revision, r.permit(topic.effective.key())

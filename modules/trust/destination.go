@@ -138,9 +138,7 @@ func viewDestination(d *destination) DestinationView {
 	return v
 }
 
-func (r *Registry) ProposeDestination(workspace string, d Destination, actor Actor) (DestinationView, error) {
-	r.enter()
-	defer r.leave()
+func (r *Registry) doProposeDestination(workspace string, d Destination, actor Actor) (DestinationView, error) {
 	if err := r.configure(workspace, actor, d.ID); err != nil || len(d.Private) > r.limits.Allowlist {
 		return DestinationView{}, ErrInvalid
 	}
@@ -202,9 +200,7 @@ func (r *Registry) destinationOf(workspace, id string) (*space, *destination, er
 	return s, s.destinations[id], nil
 }
 
-func (r *Registry) ApproveDestination(workspace, id string, actor Actor) (DestinationView, error) {
-	r.enter()
-	defer r.leave()
+func (r *Registry) doApproveDestination(workspace, id string, actor Actor) (DestinationView, error) {
 	if err := r.configure(workspace, actor, id); err != nil {
 		return DestinationView{}, err
 	}
@@ -227,9 +223,7 @@ func (r *Registry) ApproveDestination(workspace, id string, actor Actor) (Destin
 	return viewDestination(d), nil
 }
 
-func (r *Registry) RevokeDestination(workspace, id string, actor Actor) (DestinationView, error) {
-	r.enter()
-	defer r.leave()
+func (r *Registry) doRevokeDestination(workspace, id string, actor Actor) (DestinationView, error) {
 	if err := r.configure(workspace, actor, id); err != nil {
 		return DestinationView{}, err
 	}

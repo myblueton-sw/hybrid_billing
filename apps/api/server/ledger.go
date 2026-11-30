@@ -93,6 +93,9 @@ func (s *Server) Close() error {
 	if s.connectorJournal != nil {
 		errs = append(errs, s.connectorJournal.Close())
 	}
+	if s.trustJournal != nil {
+		errs = append(errs, s.trustJournal.Close())
+	}
 	return errors.Join(errs...)
 }
 

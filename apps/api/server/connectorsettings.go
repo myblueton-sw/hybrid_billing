@@ -6,6 +6,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/connectors"
 	"github.com/myblueton-sw/hybrid_billing/modules/sourceenvelope"
 	"github.com/myblueton-sw/hybrid_billing/modules/sourcesim"
+	"github.com/myblueton-sw/hybrid_billing/modules/trust"
 	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
 )
 
@@ -16,6 +17,18 @@ const (
 	envelopeSources    = 1000
 	envelopeCount      = 10_000_000
 	envelopeCorrected  = 1_000_000
+	trustWorkspaces    = 1000
+	trustConnections   = 100
+	trustRetired       = 100000
+	trustEndpoints     = 4
+	trustKeys          = 4
+	trustDestinations  = 100
+	trustEvents        = 100000
+	trustItems         = 1000
+	trustQuarantine    = 10000
+	trustAllowlist     = 4
+	trustRedirects     = 3
+	trustBody          = 16 << 20
 )
 
 var simulatorDigest = sourcesim.Fixture
@@ -31,6 +44,8 @@ var connectorSettings = []AccessSetting{
 	{"connector_collections", "connector-collections", "collections per workspace", 10000, 1, 1000000, func(s *AccessSettings) *int { return &s.ConnectorCollections }},
 	{"connector_parts", "connector-parts", "parts per collection", 10000, 1, 1000000, func(s *AccessSettings) *int { return &s.ConnectorParts }},
 	{"connector_pages", "connector-pages", "pages per collection", 100000, 1, 10000000, func(s *AccessSettings) *int { return &s.ConnectorPages }},
+	{"connector_push_skew_seconds", "connector-push-skew-seconds", "seconds", 300, 1, 3600, func(s *AccessSettings) *int { return &s.ConnectorPushSkewSeconds }},
+	{"connector_key_life_days", "connector-key-life-days", "days", 365, 1, 3650, func(s *AccessSettings) *int { return &s.ConnectorKeyLifeDays }},
 	{"connector_journal_max_mib", "connector-journal-max-mib", "MiB", 256, 1, 4096, func(s *AccessSettings) *int { return &s.ConnectorJournalMiB }},
 }
 
@@ -53,13 +68,24 @@ func (s AccessSettings) collectorLimits() collectorLimits {
 		maxWait: time.Duration(s.ConnectorMaxWaitSeconds) * time.Second}
 }
 
+func (s AccessSettings) trustLimits() trust.Limits {
+	return trust.Limits{Workspaces: trustWorkspaces, Connections: trustConnections, Retired: trustRetired, Endpoints: trustEndpoints, Keys: trustKeys,
+		Destinations: trustDestinations, Events: trustEvents, Items: trustItems, Quarantine: trustQuarantine, Allowlist: trustAllowlist, Redirects: trustRedirects,
+		Body: trustBody, Skew: time.Duration(s.ConnectorPushSkewSeconds) * time.Second, KeyLife: time.Duration(s.ConnectorKeyLifeDays) * 24 * time.Hour}
+}
+
 func envelopeProfile() decimal.ProfileSpec {
 	return decimal.ProfileSpec{ID: "connector-envelope", Revision: "1", InputIntegerDigits: 18, InputScale: 9, ResultIntegerDigits: 18, ResultScale: 9, IntermediateDigits: 40}
 }
 
 func (s *Server) buildConnectors(settings AccessSettings) error {
 	var err error
-	if s.connectors, err = connectors.NewRegistry(settings.connectorLimits(), s.clock, settings.connectorConfig()); err != nil {
+	if s.sourceTrust, err = trust.NewRegistry(settings.trustLimits(), s.clock); err != nil {
+		return err
+	}
+	config := settings.connectorConfig()
+	config.Trust = s.sourceTrust
+	if s.connectors, err = connectors.NewRegistry(settings.connectorLimits(), s.clock, config); err != nil {
 		return err
 	}
 	profile, err := decimal.NewProfile(envelopeProfile())

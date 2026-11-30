@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"flag"
 	"fmt"
@@ -39,6 +40,7 @@ func run(args []string, stop <-chan os.Signal) error {
 	var list, readers origins
 	fs.Var(&list, "console-origin", "allowed console origin")
 	fs.Var(&readers, "reader", "reader path=http://127.0.0.1:port, repeatable; replaces the defaults")
+	inbound := inboundFlags(fs)
 	access, given := accessFlags(fs)
 	org, orgGiven := orgFlags(fs)
 	licenses, licensesGiven := pluginFlags(fs)
@@ -50,6 +52,9 @@ func run(args []string, stop <-chan os.Signal) error {
 	licensesGiven()
 	if !server.Loopback(*listen) {
 		return errors.New("listen address must be loopback")
+	}
+	if err := inbound.check(); err != nil {
+		return err
 	}
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	var routes map[string]string
@@ -85,8 +90,15 @@ func run(args []string, stop <-chan os.Signal) error {
 	}
 	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second,
 		IdleTimeout: 60 * time.Second, MaxHeaderBytes: server.MaxHeaderBytes, ErrorLog: slog.NewLogLogger(log.Handler(), slog.LevelError)}
-	errs := make(chan error, 1)
+	errs := make(chan error, 2)
 	go func() { errs <- srv.Serve(ln) }()
+	sources, err := inbound.serve(s, log, errs)
+	if err != nil {
+		return err
+	}
+	if sources != nil {
+		defer sources.Close()
+	}
 	log.Info("listening", "address", ln.Addr().String(), "seed", *seed)
 	select {
 	case err := <-errs:
@@ -233,4 +245,55 @@ func main() {
 		fmt.Fprintln(os.Stderr, "hb-api:", err)
 		os.Exit(1)
 	}
+}
+
+type inboundSettings struct {
+	address, certificate, key, clientCA string
+}
+
+func inboundFlags(fs *flag.FlagSet) *inboundSettings {
+	in := &inboundSettings{}
+	fs.StringVar(&in.address, "connector-inbound-address", "", "address of the source push listener; it starts only when this, connector-tls-cert, connector-tls-key and connector-client-ca are all set")
+	fs.StringVar(&in.certificate, "connector-tls-cert", "", "PEM server certificate of the source push listener")
+	fs.StringVar(&in.key, "connector-tls-key", "", "PEM server key of the source push listener")
+	fs.StringVar(&in.clientCA, "connector-client-ca", "", "PEM client certificate authorities whose certificates the source push listener requires and verifies")
+	return in
+}
+
+func (in *inboundSettings) enabled() bool { return in.address != "" }
+
+func (in *inboundSettings) check() error {
+	set := 0
+	for _, value := range []string{in.address, in.certificate, in.key, in.clientCA} {
+		if value != "" {
+			set++
+		}
+	}
+	if set != 0 && set != 4 {
+		return errors.New("connector-inbound-address, connector-tls-cert, connector-tls-key and connector-client-ca must be set together")
+	}
+	if set == 4 {
+		_, err := server.SourceTLSConfig(in.certificate, in.key, in.clientCA)
+		return err
+	}
+	return nil
+}
+
+func (in *inboundSettings) serve(s *server.Server, log *slog.Logger, errs chan<- error) (*http.Server, error) {
+	if !in.enabled() {
+		return nil, nil
+	}
+	config, err := server.SourceTLSConfig(in.certificate, in.key, in.clientCA)
+	if err != nil {
+		return nil, err
+	}
+	ln, err := net.Listen("tcp", in.address)
+	if err != nil {
+		return nil, err
+	}
+	sources := &http.Server{Handler: s.SourceHandler(), TLSConfig: config, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second,
+		IdleTimeout: 60 * time.Second, MaxHeaderBytes: server.MaxHeaderBytes, ErrorLog: slog.NewLogLogger(log.Handler(), slog.LevelError)}
+	go func() { errs <- sources.Serve(tls.NewListener(ln, config)) }()
+	log.Info("source push listening", "address", ln.Addr().String())
+	return sources, nil
 }

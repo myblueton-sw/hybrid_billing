@@ -80,6 +80,7 @@ All are recorded for the owner's confirmation. Integer settings use `AccessSetti
 | Ledger capacity | capabilities 1000; collections 10000 per workspace; parts 10000; pages 100000; 16 GiB and 100 M rows per part | settings `connector_capabilities`, `connector_collections`, `connector_parts`, `connector_pages`; bytes and rows constant | HB-184 `Limits` |
 | Envelope decimal profile | `connector-envelope`: 18 integer digits, scale 9, 40 intermediate digits | constant | inferred (HYB-185 step 4) |
 | Connector journal bound | 256 MiB (1–4096) | setting `connector_journal_max_mib` | HYB-185 step 6 |
+| Source trust capacities | 1000 workspaces, 100 connections, 4 endpoints, 4 keys, 100 destinations, 100000 replay ids, 1000 ids per push, 10000 quarantined, 16 MiB per push | constants | HYB-185 step 7 (inferred) |
 | Collection retention | 3650 days (30–36500). Effective, held and manifest-referenced collections are never evicted. Tombstones keep id and digest | setting `connector_collection_retention_days` | retention-access.md:73 |
 
 # 4. Review conditions
@@ -706,3 +707,99 @@ The financial and data-integrity review found one blocking problem: replay ran u
 Remaining hardening, recorded for a later step:
 - Require the first journal record to be a settings record.
 - Refuse `AllowVerified=true` in a recorded settings record.
+
+# 14. Step 7 implementation
+
+Implemented on 2026-11-30 in the worktree `/private/tmp/hyb185g` (branch `feat/HYB-185-step7-ar02`, main `2d72e5b9`). Not committed; the security and tenant review of this step is still open.
+
+## Files
+
+- **`modules/trust/journal.go`** (new, 299 lines):
+  - Every mutating method (connections, keys, destinations) is now a wrapper. The wrapper records an `Op` after the change succeeds.
+  - An accepted push is recorded as `accepted`, holding only its event ids, the body digest and the signed time; the body itself is never recorded. That is what restores the replay store.
+  - `Restore` replays under the recorded limits (a first `settings` record) and then applies the current ones.
+  - A record that cannot be written stops the registry. A failed registry refuses `Admit`, `Verify` and every change.
+  - `Active(workspace)` is new.
+- **`modules/connectors`:**
+  - `BindingsOfTrust(workspace, trustConnection)` lists the provider bindings that reference a trust connection and are not retired.
+  - During replay, the trust check answers as recorded, so a connection revoked later does not break start-up. New operations still check today's trust.
+- **`apps/api/server`:**
+  - `sourcetrust.go` (new): `trustVerifier`, `closedVerifier`, `verifierFor(workspace)`, `peerFingerprint` and `SourceTLSConfig`.
+  - `sourcepush.go` (new): `SourceHandler()` with `POST /api/v1/sources/{workspace}/push`.
+  - `inbox.go`: the `Verify(Inbound) (Admitted, error)` interface and `erpWebhook(Inbound)`.
+  - `connectorjournal.go`: the trust journal `connectors/trust.jsonl`, restored before the connector journal.
+  - `connectorsettings.go`: `connector_push_skew_seconds` (300, 1–3600), `connector_key_life_days` (365, 1–3650), the trust capacities, and the source trust registry passed to the connectors registry as `Config.Trust`.
+- **`hb-api`:** the flags `--connector-inbound-address`, `--connector-tls-cert`, `--connector-tls-key` and `--connector-client-ca`. They must be given all together or not at all, and the files are checked before anything listens. The listener serves only `SourceHandler()` over `tls.NewListener` with `RequireAndVerifyClientCert` and TLS 1.3.
+
+## As designed
+
+- **Verifier.** `SourceVerifier.Verify(Inbound{PathWorkspace, Endpoint, PeerFingerprint, Push, Event})` returns `Admitted{Workspace, Connection, EventIDs}`. `erpWebhook` takes the workspace and connection only from `Admitted`. It also requires that the admitted workspace is the path workspace and that the event id is among the admitted ids.
+- **Push admission:**
+  - The fingerprint is the SHA-256 of the verified leaf: `VerifiedChains[0][0]`, which must equal `PeerCertificates[0]`.
+  - `Admit` takes the `{workspace}` path segment and the fixed endpoint `sources.push`.
+  - The tenant check runs before `Verify`. Every envelope must carry the admitted workspace and the binding's source (`provider:account`), and its scope must be bound by a binding that references this trust connection. A refused push therefore does not consume its event ids.
+  - Only after `Verify` (signature, key, time and replay) are the envelopes stored, under the binding's connection.
+- **Stand-in.** It is used only for the sample workspace while that workspace has no active trust connection. The push endpoint refuses it (`stand_in_refused`). A workspace without a connection gets `not_connected`.
+- **Refusals tested:**
+  - no TLS, an unverified chain, or a leaf that is not the verified one;
+  - an unpinned certificate;
+  - a path workspace that is not the pinned one;
+  - an unapproved endpoint;
+  - a forged signature, or one made for another connection;
+  - an unknown or expired key;
+  - a stale or future push;
+  - a replayed or overlapping push;
+  - another tenant, source or unbound scope;
+  - malformed or oversized bodies;
+  - a revoked connection;
+  - a retired binding;
+  - a replay after a restart.
+
+## Deviations and inferences
+
+- **Verifier per workspace, derived.** It is computed from the journaled trust state rather than kept in a separately journaled map, because the selection rule depends only on that state.
+- **`Inbound.Claimed`.** This is a connection id that only the stand-in reads; the sample ERP webhook needs it. The trust verifier ignores it.
+- **Two journal files.** Trust has its own journal file, restored before the connector journal. Connector replay does not consult today's trust, so the order cannot break start-up.
+- **Not journaled.** Refusal counts and the quarantine are diagnostics and are lost on a restart.
+- **Commands deferred to step 8.** `source_connection_propose|approve|revoke` and `source_key_add|approve|retire` would change the command, permission and OpenAPI catalogues that several existing tests enumerate, which is step 8's scope. Until then, trust connections and keys are created only through the registry (tests).
+- **Provider bindings in production.** No real profile is decided, so in production every push is still refused with `tenant_mismatch`. The tests use a decided test profile.
+- **Outbound.** No adapter dials yet. `CheckAddress` and `CheckRedirect` remain covered by the `modules/trust` tests (forbidden and metadata addresses, redirects).
+- **Not exercised in tests.** The listener itself, because tests bind no port. The OpenAPI `x-inbound` residual text still describes the ERP webhook stand-in.
+
+## Tests
+
+- **`modules/trust`:** replay of every record kind, a replayed and an overlapping push refused after a restart, smaller limits, damaged journals, and a recorder failure.
+- **`modules/connectors`:** replay after the trust connection was revoked, and `BindingsOfTrust` scoping.
+- **`apps/api/server`:**
+  - a correctly signed push is admitted;
+  - 21 refusals;
+  - the stand-in rule;
+  - a replay after a restart through `Start`;
+  - the TLS configuration and its four refusals.
+- **`hb-api`:** the flags are all or none, and missing files are refused before listening.
+- **Manual mutations.** Nine mutations of the push, verifier selection, fingerprint and journal order were each killed.
+
+## Review correction B1: pushed data must fit the relationship
+
+- **The check.** `connectors.FitsData(workspace, connection, scope, start, end)` reuses the step 2 relationship check, now extracted into `relationship()`, which `fits` also calls. It also applies the binding standing (retired, trust, role, contract).
+- **On the push path.** `pushBinding` requires every envelope to pass it. Data outside the binding period, or outside a member's own membership period, is refused with `period_outside_relationship` before `Verify`, so its ids are not consumed. A period that is not RFC 3339 is `malformed_push`.
+- **Capability gate.** Before `Verify`, `Permit(provider, "sources.push", fetch_costs, provider_original, binding condition)` must answer `simulated` or `allowed`; otherwise the push is refused with `capability_not_permitted`. The version `sources.push` names the push path (inferred). With `AllowVerified=false` and no simulator for a real provider, every production push is refused here.
+- **Tests:**
+  - `TestPushedDataMustFitTheRelationshipAndCapability`: data before or past the binding, a member before its membership, the first and last day of the binding and of a membership, a malformed period, ids not consumed, and a limited, renewed and expired capability;
+  - `TestFitsData` in `modules/connectors`;
+  - `TestARevokedConnectionStaysRevokedAfterARestart`: after a restart, a revoked connection still refuses the push, and `FitsData` still refuses new data.
+- **Manual mutations.** Three mutations of the fix were each killed.
+
+## Step 7 operating notes
+
+- **Retry window.** `Verify` records the event ids before the envelopes are stored. If storing then fails (store capacity, unit or measurement conflict), the same ids are refused as `already_accepted` or `duplicate` until the skew window (`connector_push_skew_seconds`) passes. The source then re-signs with a fresh time. Refused envelopes are counted in the response (`refused`).
+- **Listener untested.** The TLS listener started by `--connector-inbound-address` is not exercised by any test, because tests bind no port. Only its configuration (`SourceTLSConfig`) and the flag validation are tested.
+
+## Step 7 review carry-forwards
+
+The security and tenant review found one blocking problem: push ignored the relationship and membership periods. It was fixed and approved on re-review.
+
+Recorded:
+- The push capability version `sources.push` is a provisional constant.
+- A single-moment envelope may have an end equal to its start.
+- The refusal code `outside_relationship` reaches only an authenticated certificate holder.

@@ -48,6 +48,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/sourceenvelope"
 	"github.com/myblueton-sw/hybrid_billing/modules/targetlists"
 	"github.com/myblueton-sw/hybrid_billing/modules/termsauthority"
+	"github.com/myblueton-sw/hybrid_billing/modules/trust"
 	"github.com/myblueton-sw/hybrid_billing/modules/trustchange"
 	"github.com/myblueton-sw/hybrid_billing/modules/webhooks"
 )
@@ -229,6 +230,8 @@ type Server struct {
 	envelopes           *sourceenvelope.Store
 	collector           *collector
 	connectorJournal    *appendjournal.Journal
+	trustJournal        *appendjournal.Journal
+	sourceTrust         *trust.Registry
 }
 
 func IdentityLimits() identity.Limits {

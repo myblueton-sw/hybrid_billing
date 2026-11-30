@@ -369,3 +369,39 @@ func TestRecheckAndAdmissible(t *testing.T) {
 		t.Errorf("binding_retired is not an abandon reason")
 	}
 }
+
+func TestFitsData(t *testing.T) {
+	b, ledger := openBound(t, simulating)
+	bounded := awsBinding()
+	bounded.Connection, bounded.From, bounded.To = "conn-bounded", october, october.AddDate(0, 2, 0)
+	bounded.Members = []Member{{Scope: "member-a", From: october.AddDate(0, 1, 0), To: october.AddDate(0, 2, 0)}}
+	b.ok("bind", second(b.r.Bind("w1", bounded)))
+	day := 24 * time.Hour
+	end := october.AddDate(0, 2, 0)
+	for name, c := range map[string]struct {
+		scope      string
+		start, end time.Time
+		reason     string
+	}{
+		"the first instant":              {"payer-1", october, october, ""},
+		"the last day":                   {"payer-1", end.Add(-day), end, ""},
+		"before the relationship":        {"payer-1", october.Add(-time.Hour), october.Add(time.Hour), ReasonOutsideRelationship},
+		"past the relationship":          {"payer-1", end.Add(-time.Hour), end.Add(time.Hour), ReasonOutsideRelationship},
+		"a member within its membership": {"member-a", october.AddDate(0, 1, 0), end, ""},
+		"a member before its membership": {"member-a", october, october.Add(day), ReasonOutsideRelationship},
+		"a scope that is not bound":      {"payer-77", october, october.Add(day), ReasonScopeUnbound},
+	} {
+		err := b.r.FitsData("w1", "conn-bounded", c.scope, c.start, c.end)
+		if c.reason == "" {
+			b.ok(name, err)
+			continue
+		}
+		unfit(t, name, err, c.reason, AnswerUnsupported, "file-import")
+	}
+	b.no("another workspace", b.r.FitsData("w2", "conn-bounded", "payer-1", october, october), ErrNotFound)
+	b.no("an end before the start", b.r.FitsData("w1", "conn-bounded", "payer-1", october, october.Add(-time.Hour)), ErrInvalid)
+	if _, err := ledger.RevokeConnection("w1", "trust-1", ann); err != nil {
+		t.Fatal(err)
+	}
+	refused(t, "a revoked trust connection", b.r.FitsData("w1", "conn-bounded", "payer-1", october, october), ReasonTrustUnapproved)
+}

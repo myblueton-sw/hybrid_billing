@@ -1,0 +1,2 @@
+{"id":"row-2026-10-006","member":"synthetic-member-b","resource":"vm-b-1","meter":"compute_hours","start":"2026-10-05T00:00:00Z","end":"2026-10-06T00:00:00Z","quantity":"12","unit":"hour","amount":"9.60","currency":"USD","status":"final"}
+{"id":"row-2026-10-007","member":"synthetic-member-b","resource":"db-b-1","meter":"database_hours","start":"2026-10-07T00:00:00Z","end":"2026-10-08T00:00:00Z","quantity":"24","unit":"hour","amount":"31.92","currency":"USD","status":"final"}

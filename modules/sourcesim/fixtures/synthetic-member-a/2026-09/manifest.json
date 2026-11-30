@@ -1,0 +1,14 @@
+{
+  "scope": "synthetic-member-a",
+  "period_start": "2026-09-01T00:00:00Z",
+  "period_end": "2026-10-01T00:00:00Z",
+  "revision": 1,
+  "costs": [
+    {
+      "id": "cost-1",
+      "bytes": 480,
+      "rows": 2,
+      "checksum": "1c1ea5242677d731dcb56b6544d09a4b48805f873b53050956d360ebee970700"
+    }
+  ]
+}

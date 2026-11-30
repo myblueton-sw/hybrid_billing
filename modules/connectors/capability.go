@@ -1,0 +1,99 @@
+package connectors
+
+func keyOf(c Capability) capKey {
+	return capKey{c.Provider, c.Version, c.Operation, c.Kind, c.Condition}
+}
+
+func (r *Registry) refusal(stated Capability) error {
+	if r.back {
+		return Refusal{ReasonClockBack}
+	}
+	evidence := stated.Evidence
+	switch {
+	case stated.State == Verified && !r.config.AllowVerified:
+		return Refusal{ReasonVerificationDisabled}
+	case stated.State == Unsupported:
+		return nil
+	case stated.State == Simulated && r.config.Simulators[stated.Provider] == "":
+		return Refusal{ReasonUnregistered}
+	case stated.State == Simulated && evidence.Reference != r.config.Simulators[stated.Provider]:
+		return Refusal{ReasonDigestMismatch}
+	case (stated.State == Simulated) != (evidence.Verifier == SimulatorVerifier):
+		return Refusal{ReasonVerifierMismatch}
+	case evidence.CheckedAt.After(r.last):
+		return Refusal{ReasonCheckedLater}
+	case !evidence.ValidUntil.After(r.last):
+		return Refusal{ReasonEvidenceExpired}
+	case evidence.ValidUntil.Sub(evidence.CheckedAt) > r.config.Validity:
+		return Refusal{ReasonValidityExceeded}
+	}
+	return nil
+}
+
+func (r *Registry) Declare(stated Capability) (uint64, error) {
+	defer r.leave()
+	if !r.enter() || !stated.valid() {
+		return 0, ErrInvalid
+	}
+	stated.Evidence = stated.Evidence.normal()
+	if err := r.refusal(stated); err != nil {
+		return 0, err
+	}
+	held := r.capabilities[keyOf(stated)]
+	switch {
+	case held == nil && len(r.capabilities) >= r.limits.Capabilities:
+		return 0, ErrLimit
+	case held == nil:
+		r.capabilities[keyOf(stated)] = &capability{stated: stated, revision: 1, at: r.last}
+		return 1, nil
+	case held.stated != stated:
+		held.stated, held.at = stated, r.last
+		held.revision++
+	}
+	return held.revision, nil
+}
+
+func (r *Registry) permit(key capKey) Permission {
+	held := r.capabilities[key]
+	if held == nil {
+		return Permission{Answer: Unknown}
+	}
+	answer := map[Support]Answer{Simulated: AnswerSimulated, Limited: AnswerLimited, Unsupported: AnswerUnsupported}[held.stated.State]
+	switch {
+	case held.stated.State == Verified && r.config.AllowVerified:
+		answer = Allowed
+	case held.stated.State == Verified:
+		answer = Unknown
+	}
+	if held.stated.State != Unsupported && !r.last.Before(held.stated.Evidence.ValidUntil) {
+		answer = Expired
+	}
+	return Permission{Answer: answer, Reason: held.stated.Reason, Alternative: held.stated.Alternative, Revision: held.revision}
+}
+
+func (r *Registry) Permit(provider, version string, operation Operation, kind Kind, condition Condition) (Permission, error) {
+	defer r.leave()
+	if !r.enter() || !validID(provider) || !validID(version) || !paired(operation, kind) || !condition.valid() {
+		return Permission{}, ErrInvalid
+	}
+	return r.permit(capKey{provider, version, operation, kind, condition}), nil
+}
+
+func (c *collection) key() capKey {
+	return capKey{c.spec.Provider, c.spec.Version, c.spec.Subject.Operation, c.spec.Subject.Kind, c.spec.Condition}
+}
+
+func (r *Registry) permitted(c *collection) bool {
+	answer := r.permit(c.key())
+	if answer.Revision != c.capability {
+		return false
+	}
+	switch answer.Answer {
+	case Allowed:
+		return c.spec.Mode == ModeProvider
+	case AnswerSimulated:
+		digest, registered := r.config.Simulators[c.spec.Provider]
+		return c.spec.Mode == ModeSynthetic && registered && digest == c.evidence
+	}
+	return false
+}

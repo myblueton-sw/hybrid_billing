@@ -585,9 +585,9 @@ func TestRandomHistoriesAgreeWithAModelOfTheAttempts(t *testing.T) {
 				stated := verified(FetchCosts, ProviderOriginal)
 				switch random.Intn(3) {
 				case 0:
-					stated.Evidence = fmt.Sprintf("evidence-%d", random.Intn(3))
+					stated.Evidence.Reference = fmt.Sprintf("evidence-%d", random.Intn(3))
 				case 1:
-					stated.State, stated.Evidence, stated.Reason = Unsupported, "", "parser-wrong"
+					stated.State, stated.Evidence, stated.Reason = Unsupported, Evidence{}, "parser-wrong"
 				}
 				_, err = b.r.Declare(stated)
 				m.declare(stated)

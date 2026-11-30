@@ -45,6 +45,7 @@ type collection struct {
 	spec          Spec
 	state         State
 	capability    uint64
+	evidence      string
 	manifest      bool
 	origin        Origin
 	parts         map[string]*part
@@ -77,30 +78,43 @@ type subject struct {
 	completed int
 	moved     time.Time
 	members   []*collection
+	mode      Mode
 }
 
 type space struct {
 	collections map[string]*collection
 	subjects    map[Subject]*subject
-	bindings    map[string]string
+	bindings    map[string]binding
+	completions uint64
+}
+
+type binding struct {
+	provider string
+	mode     Mode
 }
 
 type Registry struct {
 	mu           sync.Mutex
 	built        bool
 	limits       Limits
+	config       Config
 	clock        func() time.Time
 	last         time.Time
+	back         bool
 	capabilities map[capKey]*capability
 	spaces       map[string]*space
-	completions  uint64
 }
 
-func NewRegistry(limits Limits, clock func() time.Time) (*Registry, error) {
-	if !limits.valid() || clock == nil {
+func NewRegistry(limits Limits, clock func() time.Time, config Config) (*Registry, error) {
+	if !limits.valid() || clock == nil || !config.valid() {
 		return nil, ErrInvalid
 	}
-	return &Registry{built: true, limits: limits, clock: clock, capabilities: map[capKey]*capability{}, spaces: map[string]*space{}}, nil
+	simulators := make(map[string]string, len(config.Simulators))
+	for provider, digest := range config.Simulators {
+		simulators[provider] = digest
+	}
+	config.Simulators = simulators
+	return &Registry{built: true, limits: limits, config: config, clock: clock, capabilities: map[capKey]*capability{}, spaces: map[string]*space{}}, nil
 }
 
 func (r *Registry) enter() bool {
@@ -111,7 +125,9 @@ func (r *Registry) enter() bool {
 	if !r.built {
 		return false
 	}
-	if read := r.clock(); read.After(r.last) {
+	read := r.clock()
+	r.back = read.Before(r.last)
+	if read.After(r.last) {
 		r.last = read
 	}
 	return true
@@ -121,55 +137,6 @@ func (r *Registry) leave() {
 	if r != nil {
 		r.mu.Unlock()
 	}
-}
-
-func keyOf(c Capability) capKey {
-	return capKey{c.Provider, c.Version, c.Operation, c.Kind, c.Condition}
-}
-
-func (r *Registry) Declare(stated Capability) (uint64, error) {
-	defer r.leave()
-	if !r.enter() || !stated.valid() {
-		return 0, ErrInvalid
-	}
-	held := r.capabilities[keyOf(stated)]
-	switch {
-	case held == nil && len(r.capabilities) >= r.limits.Capabilities:
-		return 0, ErrLimit
-	case held == nil:
-		r.capabilities[keyOf(stated)] = &capability{stated: stated, revision: 1, at: r.last}
-		return 1, nil
-	case held.stated != stated:
-		held.stated, held.at = stated, r.last
-		held.revision++
-	}
-	return held.revision, nil
-}
-
-func (r *Registry) permit(key capKey) Permission {
-	held := r.capabilities[key]
-	if held == nil {
-		return Permission{Answer: Unknown}
-	}
-	answer := map[Support]Answer{Verified: Allowed, Limited: AnswerLimited, Unsupported: AnswerUnsupported}[held.stated.State]
-	return Permission{Answer: answer, Reason: held.stated.Reason, Alternative: held.stated.Alternative, Revision: held.revision}
-}
-
-func (r *Registry) Permit(provider, version string, operation Operation, kind Kind, condition Condition) (Permission, error) {
-	defer r.leave()
-	if !r.enter() || !validID(provider) || !validID(version) || !paired(operation, kind) || !condition.valid() {
-		return Permission{}, ErrInvalid
-	}
-	return r.permit(capKey{provider, version, operation, kind, condition}), nil
-}
-
-func (c *collection) key() capKey {
-	return capKey{c.spec.Provider, c.spec.Version, c.spec.Subject.Operation, c.spec.Subject.Kind, c.spec.Condition}
-}
-
-func (r *Registry) permitted(c *collection) bool {
-	answer := r.permit(c.key())
-	return answer.Answer == Allowed && answer.Revision == c.capability
 }
 
 func (c *collection) become(state State, at time.Time) {
@@ -210,13 +177,17 @@ func (r *Registry) Start(spec Spec) error {
 	}
 	made := &collection{spec: spec, state: Collecting, parts: map[string]*part{}, pages: map[string]page{}, sums: map[string]bool{}, waiting: spec.Cursor, started: r.last, changed: r.last}
 	answer := r.permit(made.key())
-	if answer.Answer != Allowed {
+	made.capability = answer.Revision
+	if stated := r.capabilities[made.key()]; stated != nil {
+		made.evidence = stated.stated.Evidence.Reference
+	}
+	if !r.permitted(made) {
 		return ErrRejected
 	}
-	made.capability = answer.Revision
 	var topic *subject
+	bound := binding{provider: spec.Provider, mode: spec.Mode}
 	if held != nil {
-		if bound, known := held.bindings[spec.Subject.ConnectionID]; known && bound != spec.Provider {
+		if existing, known := held.bindings[spec.Subject.ConnectionID]; known && existing != bound {
 			return ErrConflict
 		}
 		topic = held.subjects[spec.Subject]
@@ -228,14 +199,14 @@ func (r *Registry) Start(spec Spec) error {
 		}
 	}
 	if held == nil {
-		held = &space{collections: map[string]*collection{}, subjects: map[Subject]*subject{}, bindings: map[string]string{}}
+		held = &space{collections: map[string]*collection{}, subjects: map[Subject]*subject{}, bindings: map[string]binding{}}
 		r.spaces[spec.Subject.WorkspaceID] = held
 	}
 	if topic == nil {
-		topic = &subject{}
+		topic = &subject{mode: spec.Mode}
 		held.subjects[spec.Subject] = topic
 	}
-	held.bindings[spec.Subject.ConnectionID] = spec.Provider
+	held.bindings[spec.Subject.ConnectionID] = bound
 	topic.raise(spec.Revision, r.last)
 	made.subject = topic
 	topic.members = append(topic.members, made)
@@ -597,8 +568,9 @@ func (r *Registry) Complete(workspace, id string) ([]Gap, error) {
 		return missing, ErrRejected
 	}
 	found.seal()
-	r.completions++
-	found.completion = r.completions
+	held := r.spaces[workspace]
+	held.completions++
+	found.completion = held.completions
 	found.become(Completed, r.last)
 	topic := found.subject
 	if topic.completed == 0 {
@@ -658,7 +630,7 @@ func (r *Registry) Retire(workspace, id string, reason RetireReason) error {
 }
 
 func (c *collection) view() CollectionView {
-	shown := CollectionView{Spec: c.spec, State: c.state, Capability: c.capability, Origin: c.origin, Declared: c.manifest, Pages: len(c.chain), Waiting: c.waiting, Ended: c.ended,
+	shown := CollectionView{Spec: c.spec, State: c.state, Mode: c.spec.Mode, Capability: c.capability, Origin: c.origin, Declared: c.manifest, Pages: len(c.chain), Waiting: c.waiting, Ended: c.ended,
 		Interruption: uint64(len(c.losses)), AbandonReason: c.abandon, RetireReason: c.retire, Throttles: c.throttles, LastWait: c.lastWait, Totals: c.totals, Digest: c.digest,
 		Empty: c.empty, Completion: c.completion, Contradiction: c.contradiction, Started: c.started, Changed: c.changed}
 	if len(c.losses) > 0 {
@@ -690,7 +662,7 @@ func (r *Registry) Effective(about Subject) (EffectiveView, error) {
 		return EffectiveView{}, ErrNotFound
 	}
 	topic := held.subjects[about]
-	shown := EffectiveView{Pointer: topic.pointer, Moved: topic.moved, Known: topic.known, Others: []Other{}}
+	shown := EffectiveView{Mode: topic.mode, Pointer: topic.pointer, Moved: topic.moved, Known: topic.known, Others: []Other{}}
 	if topic.effective != nil {
 		view := topic.effective.view()
 		shown.Collection, shown.Stale, shown.Present = &view, topic.known > topic.effective.spec.Revision, r.permit(topic.effective.key())
@@ -716,5 +688,18 @@ func (r *Registry) Effective(about Subject) (EffectiveView, error) {
 		}
 		shown.Others = append(shown.Others, other)
 	}
+	shown.Countable = countable(shown)
 	return shown, nil
+}
+
+func countable(shown EffectiveView) bool {
+	if shown.Collection == nil || shown.Collection.Mode != ModeProvider || shown.Stale || shown.Present.Answer != Allowed {
+		return false
+	}
+	for _, other := range shown.Others {
+		if other.Standing == Conflicting {
+			return false
+		}
+	}
+	return true
 }

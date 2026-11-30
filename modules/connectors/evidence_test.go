@@ -15,17 +15,19 @@ const day = 24 * time.Hour
 var (
 	fixtureDigest = fmt.Sprintf("%x", sha256.Sum256([]byte("sourcesim-v1 fixture")))
 	otherDigest   = fmt.Sprintf("%x", sha256.Sum256([]byte("another fixture")))
-	simulating    = Config{Simulators: map[string]string{"synthetic-cloud": fixtureDigest}, Validity: 90 * day}
+	simulating    = Config{Simulators: map[string]string{"synthetic-cloud": fixtureDigest}, Validity: 90 * day, SubjectKey: KeySource, ValidateAttempts: 3}
 )
 
 func openWith(t testing.TB, config Config) bench {
 	t.Helper()
 	now := start
-	registry, err := NewRegistry(testLimits, func() time.Time { return now }, config)
+	registry, err := NewRegistry(testLimits, func() time.Time { return now }, configured(t, config))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return bench{t: t, r: registry, now: &now}
+	b := bench{t: t, r: registry, now: &now}
+	b.bindAll()
+	return b
 }
 
 func simulated(operation Operation, kind Kind) Capability {
@@ -35,8 +37,7 @@ func simulated(operation Operation, kind Kind) Capability {
 
 func synthetic(id, workspace string) Spec {
 	spec := files(id, 1)
-	spec.Subject.WorkspaceID, spec.Subject.ConnectionID = workspace, "conn-sim"
-	spec.Provider, spec.Version, spec.Mode = "synthetic-cloud", "sourcesim-v1", ModeSynthetic
+	spec.WorkspaceID, spec.Connection, spec.Version = workspace, "conn-sim", "sourcesim-v1"
 	return spec
 }
 
@@ -56,24 +57,41 @@ func (b bench) complete(workspace, id string) error {
 }
 
 func TestTheConfigurationIsFixedAndChecked(t *testing.T) {
-	for name, config := range map[string]Config{
-		"no validity": {}, "a validity below one day": {Validity: day - time.Nanosecond}, "a validity over 3650 days": {Validity: 3650*day + time.Nanosecond},
-		"a simulator that is text":       {Simulators: map[string]string{"synthetic cloud": fixtureDigest}, Validity: day},
-		"a simulator digest too short":   {Simulators: map[string]string{"synthetic-cloud": fixtureDigest[:63]}, Validity: day},
-		"a simulator digest in capitals": {Simulators: map[string]string{"synthetic-cloud": strings.ToUpper(fixtureDigest)}, Validity: day},
-		"a simulator without a digest":   {Simulators: map[string]string{"synthetic-cloud": ""}, Validity: day},
+	base := Config{Validity: day, SubjectKey: KeySource, ValidateAttempts: 1}
+	for name, change := range map[string]func(*Config){
+		"no validity": func(c *Config) { c.Validity = 0 }, "a validity below one day": func(c *Config) { c.Validity = day - time.Nanosecond },
+		"a validity over 3650 days":      func(c *Config) { c.Validity = 3650*day + time.Nanosecond },
+		"a simulator that is text":       func(c *Config) { c.Simulators = map[string]string{"synthetic cloud": fixtureDigest} },
+		"a simulator digest too short":   func(c *Config) { c.Simulators = map[string]string{"synthetic-cloud": fixtureDigest[:63]} },
+		"a simulator digest in capitals": func(c *Config) { c.Simulators = map[string]string{"synthetic-cloud": strings.ToUpper(fixtureDigest)} },
+		"a simulator without a digest":   func(c *Config) { c.Simulators = map[string]string{"synthetic-cloud": ""} },
+		"no subject key":                 func(c *Config) { c.SubjectKey = "" }, "an unknown subject key": func(c *Config) { c.SubjectKey = "scope" },
+		"no validation attempts": func(c *Config) { c.ValidateAttempts = 0 }, "21 validation attempts": func(c *Config) { c.ValidateAttempts = 21 },
+		"a profile that replaces a built-in one":     func(c *Config) { p := awsProfile; p.ID = SyntheticProfile; c.Profiles = []Profile{p} },
+		"a profile given twice":                      func(c *Config) { c.Profiles = []Profile{awsProfile, awsProfile} },
+		"a profile without account roles":            func(c *Config) { p := awsProfile; p.AccountRoles = nil; c.Profiles = []Profile{p} },
+		"a profile with an unknown revision rule":    func(c *Config) { p := awsProfile; p.Revision = "latest"; c.Profiles = []Profile{p} },
+		"a profile with a kind of no data":           func(c *Config) { p := awsProfile; p.Kinds = []Kind{NoKind}; c.Profiles = []Profile{p} },
+		"a profile with an alternative that is text": func(c *Config) { p := awsProfile; p.Alternative = "ask sales"; c.Profiles = []Profile{p} },
 	} {
+		config := base
+		change(&config)
 		if _, err := NewRegistry(testLimits, time.Now, config); !errors.Is(err, ErrInvalid) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	for name, validity := range map[string]time.Duration{"the minimum": MinValidity, "the maximum": MaxValidity} {
-		if _, err := NewRegistry(testLimits, time.Now, Config{Validity: validity}); err != nil {
-			t.Errorf("%s validity: %v", name, err)
+	for name, change := range map[string]func(*Config){
+		"the minimum validity": func(c *Config) { c.Validity = MinValidity }, "the maximum validity": func(c *Config) { c.Validity = MaxValidity },
+		"the connection key": func(c *Config) { c.SubjectKey = KeyConnection }, "20 validation attempts": func(c *Config) { c.ValidateAttempts = MaxValidateAttempts },
+	} {
+		config := base
+		change(&config)
+		if _, err := NewRegistry(testLimits, time.Now, config); err != nil {
+			t.Errorf("%s: %v", name, err)
 		}
 	}
 	given := map[string]string{"synthetic-cloud": fixtureDigest}
-	b := openWith(t, Config{Simulators: given, Validity: 90 * day})
+	b := openWith(t, Config{Simulators: given, Validity: 90 * day, SubjectKey: KeySource, ValidateAttempts: 3})
 	given["synthetic-cloud"], given["aws"] = otherDigest, otherDigest
 	b.ok("the registered digest after the caller changed its map", second(b.r.Declare(simulated(FetchCosts, ProviderOriginal))))
 	aws := simulated(FetchCosts, ProviderOriginal)
@@ -187,7 +205,7 @@ func TestSimulatedNeverAnswersAllowedAndExpires(t *testing.T) {
 	b.no("a completion after a renewal, like after a re-declaration", second(b.r.Complete("w1", "s1")), ErrRejected)
 	b.ok("a new start under the renewal", b.r.Start(synthetic("s4", "w1")))
 	b.ok("its completion", b.complete("w1", "s4"))
-	effective, err := b.r.Effective(synthetic("s4", "w1").Subject)
+	effective, err := b.r.Effective(b.about(synthetic("s4", "w1")))
 	if err != nil || effective.Collection == nil || effective.Collection.Spec.ID != "s4" || effective.Mode != ModeSynthetic || effective.Countable {
 		t.Errorf("a completed synthetic collection is never countable: %+v %v", effective, err)
 	}
@@ -197,41 +215,42 @@ func TestSimulatedNeverAnswersAllowedAndExpires(t *testing.T) {
 }
 
 func TestModesNeverCross(t *testing.T) {
-	b := openWith(t, Config{Simulators: map[string]string{"synthetic-cloud": fixtureDigest}, AllowVerified: true, Validity: 90 * day})
+	b := openWith(t, Config{Validity: 90 * day, AllowVerified: true, SubjectKey: KeySource, ValidateAttempts: 3})
 	b.ok("simulated", second(b.r.Declare(simulated(FetchCosts, ProviderOriginal))))
 	b.ok("verified", second(b.r.Declare(verified(FetchCosts, ProviderOriginal))))
-	other := synthetic("x", "w2")
-	other.Subject.ScopeID = "elsewhere"
-	b.ok("a collection so that the second workspace exists", b.r.Start(other))
-	for _, workspace := range []string{"w1", "w2"} {
-		asProvider := synthetic("p-"+workspace, workspace)
-		asProvider.Mode = ModeProvider
-		b.no("a provider-mode collection under a simulated capability in "+workspace, b.r.Start(asProvider), ErrRejected)
-		asSynthetic := files("q-"+workspace, 1)
-		asSynthetic.Subject.WorkspaceID, asSynthetic.Mode = workspace, ModeSynthetic
-		b.no("a synthetic collection under a verified capability in "+workspace, b.r.Start(asSynthetic), ErrRejected)
-		b.no("an unknown mode in "+workspace, b.r.Start(func() Spec { s := synthetic("m-"+workspace, workspace); s.Mode = "sandbox"; return s }()), ErrInvalid)
-	}
-	b.ok("a synthetic collection", b.r.Start(synthetic("s1", "w1")))
-	b.ok("a provider collection", b.r.Start(files("p1", 1)))
-	sameConnection := synthetic("s2", "w1")
-	sameConnection.Subject.ConnectionID = "conn-1"
-	b.no("a synthetic collection on a provider connection", b.r.Start(sameConnection), ErrConflict)
-	sameConnection = files("p2", 1)
-	sameConnection.Subject.ConnectionID = "conn-sim"
-	b.no("a provider collection on a synthetic connection", b.r.Start(sameConnection), ErrConflict)
 	sameProvider := verified(FetchCosts, ProviderOriginal)
-	sameProvider.Provider = "synthetic-cloud"
-	b.ok("a verified capability of the simulator's provider", second(b.r.Declare(sameProvider)))
-	sameConnection = synthetic("p3", "w1")
-	sameConnection.Version, sameConnection.Mode = "v1", ModeProvider
-	b.no("the same provider in provider mode on a synthetic connection", b.r.Start(sameConnection), ErrConflict)
+	sameProvider.Provider, sameProvider.Version = "synthetic-cloud", "sourcesim-v1"
+	b.ok("a verified capability of the simulator's provider at the simulator's version", second(b.r.Declare(sameProvider)))
+	for _, workspace := range []string{"w1", "w2"} {
+		b.no("a synthetic collection under a verified capability in "+workspace, b.r.Start(synthetic("q-"+workspace, workspace)), ErrRejected)
+	}
+	b.ok("simulated again", second(b.r.Declare(simulated(FetchCosts, ProviderOriginal))))
+	asProvider := awsBinding()
+	asProvider.Connection, asProvider.Provider, asProvider.Profile = "conn-x", "synthetic-cloud", SyntheticProfile
+	refused(t, "the simulator's provider in provider mode", second(b.r.Bind("w1", asProvider)), ReasonSimulatorProvider)
+	asSynthetic := simBinding()
+	asSynthetic.Connection, asSynthetic.Provider, asSynthetic.Profile = "conn-y", "aws", "aws-test"
+	refused(t, "a real provider in synthetic mode", second(b.r.Bind("w1", asSynthetic)), ReasonUnregistered)
+	b.ok("a synthetic collection", b.r.Start(synthetic("s1", "w1")))
+	b.ok("a provider collection of the same source account, scope and period", b.r.Start(files("p1", 1)))
 	b.ok("the synthetic collection completes", b.complete("w1", "s1"))
 	b.ok("the provider collection completes", b.complete("w1", "p1"))
-	real, _ := b.r.Effective(files("p1", 1).Subject)
-	fake, _ := b.r.Effective(synthetic("s1", "w1").Subject)
-	if !real.Countable || real.Mode != ModeProvider || fake.Countable || fake.Mode != ModeSynthetic {
-		t.Errorf("countable: provider %+v synthetic %+v", real, fake)
+	realAbout, fakeAbout := b.about(files("p1", 1)), b.about(synthetic("s1", "w1"))
+	if realAbout == fakeAbout || realAbout.Mode != ModeProvider || fakeAbout.Mode != ModeSynthetic || realAbout.ScopeID != fakeAbout.ScopeID || realAbout.SourceAccount != fakeAbout.SourceAccount {
+		t.Errorf("subjects: provider %+v synthetic %+v", realAbout, fakeAbout)
+	}
+	real, _ := b.r.Effective(realAbout)
+	fake, _ := b.r.Effective(fakeAbout)
+	if !real.Countable || real.Mode != ModeProvider || real.Collection.Spec.ID != "p1" || len(real.Others) != 0 {
+		t.Errorf("the provider subject: %+v", real)
+	}
+	if fake.Countable || fake.Mode != ModeSynthetic || fake.Collection.Spec.ID != "s1" || len(fake.Others) != 0 {
+		t.Errorf("the synthetic subject: %+v", fake)
+	}
+	crossed := fakeAbout
+	crossed.Mode = ModeProvider
+	if _, err := b.r.Effective(crossed); !errors.Is(err, ErrNotFound) {
+		t.Errorf("the synthetic subject read in provider mode: %v", err)
 	}
 }
 
@@ -240,7 +259,7 @@ func TestCompletionDoesNotLeakAcrossWorkspaces(t *testing.T) {
 	b.ok("simulated", second(b.r.Declare(simulated(FetchCosts, ProviderOriginal))))
 	for _, id := range []string{"a", "b"} {
 		spec := synthetic(id, "w1")
-		spec.Subject.ScopeID = "scope-" + id
+		spec.ScopeID = "scope-" + id
 		b.ok("start "+id, b.r.Start(spec))
 		b.ok("complete "+id, b.complete("w1", id))
 	}
@@ -281,15 +300,18 @@ func TestNothingIsAllowedWithoutVerification(t *testing.T) {
 		if stated.State == Verified {
 			refused(t, "a verified declaration", err, ReasonVerificationDisabled)
 		}
-		spec := synthetic(fmt.Sprintf("c%d", step), "w1")
-		spec.Provider, spec.Version, spec.Subject.Operation, spec.Subject.Kind = stated.Provider, stated.Version, stated.Operation, stated.Kind
-		spec.Subject.ConnectionID, spec.Mode = "conn-"+stated.Provider, ModeProvider
+		spec := files(fmt.Sprintf("c%d", step), 1)
+		spec.Version, spec.Operation, spec.Kind = stated.Version, stated.Operation, stated.Kind
 		b.no("a provider-mode start", b.r.Start(spec), ErrRejected)
+		spec.Version = "v1"
+		b.no("a provider-mode start at the provider's version", b.r.Start(spec), ErrRejected)
 		for _, provider := range providers {
 			for _, operation := range []Operation{FetchCosts, FetchInvoices} {
 				for _, kind := range []Kind{ProviderOriginal, ProForma} {
-					if answer, _ := b.r.Permit(provider, "sourcesim-v1", operation, kind, usEast); answer.Answer == Allowed {
-						t.Fatalf("step %d: %s %s %s answered allowed", step, provider, operation, kind)
+					for _, version := range []string{"sourcesim-v1", "v1"} {
+						if answer, _ := b.r.Permit(provider, version, operation, kind, usEast); answer.Answer == Allowed {
+							t.Fatalf("step %d: %s %s %s %s answered allowed", step, provider, version, operation, kind)
+						}
 					}
 				}
 			}

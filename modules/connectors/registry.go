@@ -43,6 +43,9 @@ type declared struct {
 
 type collection struct {
 	spec          Spec
+	about         Subject
+	provider      string
+	condition     Condition
 	state         State
 	capability    uint64
 	evidence      string
@@ -84,13 +87,9 @@ type subject struct {
 type space struct {
 	collections map[string]*collection
 	subjects    map[Subject]*subject
-	bindings    map[string]binding
+	bindings    map[string]*bound
 	completions uint64
-}
-
-type binding struct {
-	provider string
-	mode     Mode
+	validations map[string]*validation
 }
 
 type Registry struct {
@@ -103,6 +102,7 @@ type Registry struct {
 	back         bool
 	capabilities map[capKey]*capability
 	spaces       map[string]*space
+	profiles     map[string]Profile
 }
 
 func NewRegistry(limits Limits, clock func() time.Time, config Config) (*Registry, error) {
@@ -114,7 +114,21 @@ func NewRegistry(limits Limits, clock func() time.Time, config Config) (*Registr
 		simulators[provider] = digest
 	}
 	config.Simulators = simulators
-	return &Registry{built: true, limits: limits, config: config, clock: clock, capabilities: map[capKey]*capability{}, spaces: map[string]*space{}}, nil
+	profiles, ok := catalog(config.Profiles)
+	if !ok {
+		return nil, ErrInvalid
+	}
+	config.Profiles = nil
+	return &Registry{built: true, limits: limits, config: config, clock: clock, capabilities: map[capKey]*capability{}, spaces: map[string]*space{}, profiles: profiles}, nil
+}
+
+func (r *Registry) workspace(id string) *space {
+	held := r.spaces[id]
+	if held == nil {
+		held = &space{collections: map[string]*collection{}, subjects: map[Subject]*subject{}, bindings: map[string]*bound{}, validations: map[string]*validation{}}
+		r.spaces[id] = held
+	}
+	return held
 }
 
 func (r *Registry) enter() bool {
@@ -166,16 +180,24 @@ func (r *Registry) Start(spec Spec) error {
 	if !r.enter() || !spec.valid() {
 		return ErrInvalid
 	}
-	held := r.spaces[spec.Subject.WorkspaceID]
-	if held != nil {
-		if existing := held.collections[spec.ID]; existing != nil {
-			if existing.spec == spec {
-				return nil
-			}
-			return ErrConflict
-		}
+	spec = spec.normal()
+	held := r.spaces[spec.WorkspaceID]
+	if held == nil || held.bindings[spec.Connection] == nil {
+		return ErrNotFound
 	}
-	made := &collection{spec: spec, state: Collecting, parts: map[string]*part{}, pages: map[string]page{}, sums: map[string]bool{}, waiting: spec.Cursor, started: r.last, changed: r.last}
+	if existing := held.collections[spec.ID]; existing != nil {
+		if existing.spec == spec {
+			return nil
+		}
+		return ErrConflict
+	}
+	link := held.bindings[spec.Connection]
+	if err := r.fits(spec.WorkspaceID, link, spec); err != nil {
+		return err
+	}
+	about := r.subjectOf(link, spec)
+	made := &collection{spec: spec, about: about, provider: link.stated.Provider, condition: link.stated.Condition, state: Collecting, parts: map[string]*part{}, pages: map[string]page{},
+		sums: map[string]bool{}, waiting: spec.Cursor, started: r.last, changed: r.last}
 	answer := r.permit(made.key())
 	made.capability = answer.Revision
 	if stated := r.capabilities[made.key()]; stated != nil {
@@ -184,29 +206,17 @@ func (r *Registry) Start(spec Spec) error {
 	if !r.permitted(made) {
 		return ErrRejected
 	}
-	var topic *subject
-	bound := binding{provider: spec.Provider, mode: spec.Mode}
-	if held != nil {
-		if existing, known := held.bindings[spec.Subject.ConnectionID]; known && existing != bound {
-			return ErrConflict
-		}
-		topic = held.subjects[spec.Subject]
-		if topic != nil && spec.Revision < topic.known {
-			return ErrRejected
-		}
-		if len(held.collections) >= r.limits.Collections {
-			return ErrLimit
-		}
+	topic := held.subjects[about]
+	if topic != nil && spec.Revision < topic.known {
+		return ErrRejected
 	}
-	if held == nil {
-		held = &space{collections: map[string]*collection{}, subjects: map[Subject]*subject{}, bindings: map[string]binding{}}
-		r.spaces[spec.Subject.WorkspaceID] = held
+	if len(held.collections) >= r.limits.Collections {
+		return ErrLimit
 	}
 	if topic == nil {
-		topic = &subject{mode: spec.Mode}
-		held.subjects[spec.Subject] = topic
+		topic = &subject{mode: about.Mode}
+		held.subjects[about] = topic
 	}
-	held.bindings[spec.Subject.ConnectionID] = bound
 	topic.raise(spec.Revision, r.last)
 	made.subject = topic
 	topic.members = append(topic.members, made)
@@ -630,7 +640,7 @@ func (r *Registry) Retire(workspace, id string, reason RetireReason) error {
 }
 
 func (c *collection) view() CollectionView {
-	shown := CollectionView{Spec: c.spec, State: c.state, Mode: c.spec.Mode, Capability: c.capability, Origin: c.origin, Declared: c.manifest, Pages: len(c.chain), Waiting: c.waiting, Ended: c.ended,
+	shown := CollectionView{Spec: c.spec, Subject: c.about, Provider: c.provider, Condition: c.condition, Mode: c.about.Mode, State: c.state, Capability: c.capability, Origin: c.origin, Declared: c.manifest, Pages: len(c.chain), Waiting: c.waiting, Ended: c.ended,
 		Interruption: uint64(len(c.losses)), AbandonReason: c.abandon, RetireReason: c.retire, Throttles: c.throttles, LastWait: c.lastWait, Totals: c.totals, Digest: c.digest,
 		Empty: c.empty, Completion: c.completion, Contradiction: c.contradiction, Started: c.started, Changed: c.changed}
 	if len(c.losses) > 0 {
@@ -654,9 +664,10 @@ func (r *Registry) Collection(workspace, id string) (CollectionView, error) {
 
 func (r *Registry) Effective(about Subject) (EffectiveView, error) {
 	defer r.leave()
-	if !r.enter() || !about.valid() {
+	if !r.enter() || !about.valid() || (r.config.SubjectKey == KeySource) != (about.Connection == "") {
 		return EffectiveView{}, ErrInvalid
 	}
+	about = about.normal()
 	held := r.spaces[about.WorkspaceID]
 	if held == nil || held.subjects[about] == nil {
 		return EffectiveView{}, ErrNotFound

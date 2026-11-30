@@ -344,3 +344,67 @@ The financial and security change review approved step 1 with no blocking findin
 - **Steps 4 and 8** check that no production constructor sets `AllowVerified` to true.
 - **Step 9** makes `countable` compare the present capability revision with the collection's, together with the withdrawn setting.
 - **Turning `AllowVerified` on** requires a declarer field, so that a verifier can be required to differ from the declarer.
+
+# 9. Step 2 implementation
+
+Implemented on 2026-11-30 in the worktree `/private/tmp/hyb185b` (branch `feat/HYB-185-step2-subject`, main `f1ea736d`). Not committed; the tenant and financial review of this step is still open.
+
+## Files
+
+- `modules/connectors/bindings.go` (new, 350 lines): `Binding`, `Member`, `Bind`, `BindingOf`, `RetireBinding`, `SubjectOf`, `Validate`, the fit checks at `Start` and the credential deny list.
+- `modules/connectors/profiles.go` (new, 156 lines): `Profile`, `ProfileEvidence`, `RevisionRule`, the built-in profiles and `Profiles`.
+- `modules/connectors/types.go` (518 lines): the new `Subject`, `Spec`, `Config`, `SubjectKey`, `TrustConnections`, the refusal reasons, and `Refusal` with `Answer` and `Alternative`.
+- `modules/connectors/registry.go` (716 lines): `Start` derives the subject, provider, condition and mode from the binding.
+- Tests: `bindings_test.go` (new, 347 lines), `bench_test.go` (new, 97 lines), and the reworked `registry_test.go` (1028), `property_test.go` (659), `evidence_test.go` (321) and `admission_property_test.go` (246).
+
+## As designed
+
+- **Subject.** `Subject{WorkspaceID, Provider, Mode, SourceAccount, ScopeID, Operation, Kind, PeriodStart, PeriodEnd}` uses a half-open period normalised to UTC. `Provider` and `Mode` are in the subject, and `ConnectionID` is gone from the default key. The connection stays on the collection (`Spec.Connection`).
+- **Subject key.** `Config.SubjectKey` is `source` (the default) or `connection`. Under `connection`, `Subject.Connection` holds the connection and is part of the key. Under `source`, that field must be empty.
+- **Start.** `Start` takes the provider, condition, source account and mode only from the binding. An unbound connection, including one bound only in another workspace, is `ErrNotFound`.
+- **Fit refusals at `Start`** carry the answer and the profile's alternative path:
+  - a period outside the relationship or membership: `unsupported`;
+  - a scope that is not bound: `unsupported`;
+  - a wrong account role, or a setup-stage or writer-stage credential: `limited`;
+  - a wrong contract: `unsupported`;
+  - a wrong source kind: `unsupported`.
+- **Binding refusals:**
+  - a provider binding without an approved `modules/trust` connection in the same workspace: `trust_connection_unapproved`. This covers no trust connection, one that is only proposed, one in another workspace, one that is revoked, and no trust registry. It is checked again at `Start` and in `Validate`.
+  - a trust connection on a synthetic binding;
+  - the simulator's provider in provider mode, or a real provider in synthetic mode;
+  - an unknown profile, or a profile of another provider or mode;
+  - revision rule `undecided`;
+  - a broad credential: one whose name contains `root`, `admin`, `owner`, `superuser` or `full_access`;
+  - a second provider on one connection or on one trust connection;
+  - a member outside the parent;
+  - a retired binding.
+  The mode is immutable, because a binding cannot be changed (`ErrConflict`).
+- **Built-in profiles.** One per planning row of `provider-profiles.md:30-36`: AWS, Azure, GCP, OCI, Alibaba, VMware, HawkEye and TokenMeter. Each holds the role vocabularies marked `AsOfPlanning`. All have the revision rule `undecided`, so none can be bound. The synthetic profile `sourcesim-v1` uses revision rule `fixture`.
+- **Validation (AUD-DB-02).** `Validate` caches the result per configuration hash. The hash covers the binding, the profile, and the trust connection's revision and state. A repeat is counted against `ValidateAttempts` (1–20) per UTC day. Beyond that, `validation_repeated` is returned with the cached result.
+
+## Deviations and inferences
+
+- **Additions to `Binding`.** `AccountRole` and `Credential` were added to the designed field list. The design's "wrong role" and "root or broad administrator credential" refusals need them.
+- **Revision rule `source_stated`.** This rule exists so that a profile decided later can be passed through `Config.Profiles`. The built-in real profiles use `undecided`, and the server passes no profiles. The tests use decided test profiles (`aws-test`, `azure-test`) to keep the HB-184 provider path covered.
+- **Trust interface.** `Config.Trust` is an interface (`ConnectionOf`) that `*trust.Registry` satisfies. When it is nil, every provider binding is refused. The server wiring is step 4, together with the registry constructor. The subject-key flag `--connector-subject-key` is also added in step 4, because the server constructs no registry yet. The module validates the value.
+- **Membership periods.** Members need both `From` and `To`. A binding's `To` may be open.
+- **Retiring a binding.** Retirement does not change running collections. The step 4 runner abandons them (`binding_retired`).
+- **Validation scope.** `Validate` evaluates the binding-level fit only. The adapter's connection check arrives in step 3.
+
+## Tests
+
+- **Literal tests.** Every binding refusal and every refusal at `Start`, against a second workspace that exists.
+- **Synthetic and real apart.** A synthetic and a real collection of the same source account, scope and period complete under two subjects. Only the real one is countable, and the synthetic subject is not found in provider mode.
+- **Subject key.** Both values, the other key's subject refused, and the same period read in another zone.
+- **Validation.** Caching, the attempt bound, the daily reset, the hash change after the trust connection is re-approved, and revocation.
+- **Configuration bounds.** The bounds and the profile refusals.
+- **Manual mutations.** Eight manual mutations of the trust checks, the period check, the mode in the subject, the cache, the attempt bound and the deny list were each killed. This was not a full mutation run.
+
+## Step 2 review carry-forwards
+
+The tenant and financial change review approved step 2 with no blocking findings. Carried forward:
+- **Step 4, re-checking bindings.** `Resume` and `Complete` do not re-check the binding or the trust connection. The runner re-checks both before each report, with a test.
+- **Step 4, profiles.** The server passes no extra real `Profiles`, and a test asserts it.
+- **Owner decision.** An approved trust rotation keeps the connection active and does not block `Start`. Only the `Validate` cache key changes.
+- **Locks.** The trust registry is called while the connectors lock is held. The trust registry must never call the connectors registry.
+- **Cache.** The `Validate` cache holds 1,000 entries per workspace and never evicts; after that it answers `ErrLimit`. Add eviction in a later step.

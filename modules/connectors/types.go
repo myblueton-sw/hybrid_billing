@@ -4,6 +4,8 @@ import (
 	"errors"
 	"math"
 	"time"
+
+	"github.com/myblueton-sw/hybrid_billing/modules/trust"
 )
 
 var (
@@ -188,10 +190,28 @@ const (
 	ReasonValidityExceeded     = "validity_exceeded"
 	ReasonCheckedLater         = "checked_after_now"
 	ReasonClockBack            = "clock_went_back"
+	ReasonTrustUnapproved      = "trust_connection_unapproved"
+	ReasonTrustOnSynthetic     = "trust_connection_on_synthetic"
+	ReasonSimulatorProvider    = "simulator_provider_in_provider_mode"
+	ReasonUnknownProfile       = "unknown_profile"
+	ReasonProfileMismatch      = "profile_mismatch"
+	ReasonRevisionUndecided    = "revision_rule_undecided"
+	ReasonBroadCredential      = "broad_credential"
+	ReasonSecondProvider       = "second_provider"
+	ReasonBindingRetired       = "binding_retired"
+	ReasonMemberOutside        = "member_outside_parent"
+	ReasonOutsideRelationship  = "period_outside_relationship"
+	ReasonScopeUnbound         = "scope_not_bound"
+	ReasonWrongRole            = "wrong_role"
+	ReasonWrongContract        = "wrong_contract"
+	ReasonWrongSourceKind      = "wrong_source_kind"
+	ReasonValidationRepeated   = "validation_repeated"
 )
 
 type Refusal struct {
-	Reason string
+	Reason      string
+	Answer      Answer
+	Alternative string
 }
 
 func (e Refusal) Error() string { return ErrRejected.Error() + ": " + e.Reason }
@@ -203,10 +223,30 @@ const (
 	MaxValidity = 3650 * 24 * time.Hour
 )
 
+type SubjectKey string
+
+const (
+	KeySource     SubjectKey = "source"
+	KeyConnection SubjectKey = "connection"
+)
+
+const (
+	MinValidateAttempts = 1
+	MaxValidateAttempts = 20
+)
+
+type TrustConnections interface {
+	ConnectionOf(workspace, id string) (trust.ConnectionView, error)
+}
+
 type Config struct {
-	Simulators    map[string]string
-	AllowVerified bool
-	Validity      time.Duration
+	Simulators       map[string]string
+	AllowVerified    bool
+	Validity         time.Duration
+	SubjectKey       SubjectKey
+	ValidateAttempts int
+	Trust            TrustConnections
+	Profiles         []Profile
 }
 
 func validDigest(sum string) bool { return len(sum) == sha256Hex && validChecksum(sum) }
@@ -214,7 +254,10 @@ func validDigest(sum string) bool { return len(sum) == sha256Hex && validChecksu
 const sha256Hex = 64
 
 func (c Config) valid() bool {
-	if c.Validity < MinValidity || c.Validity > MaxValidity {
+	if c.Validity < MinValidity || c.Validity > MaxValidity || (c.SubjectKey != KeySource && c.SubjectKey != KeyConnection) {
+		return false
+	}
+	if c.ValidateAttempts < MinValidateAttempts || c.ValidateAttempts > MaxValidateAttempts {
 		return false
 	}
 	for provider, digest := range c.Simulators {
@@ -243,16 +286,33 @@ type Permission struct {
 }
 
 type Subject struct {
-	WorkspaceID  string
-	ConnectionID string
-	Operation    Operation
-	ScopeID      string
-	PeriodID     string
-	Kind         Kind
+	WorkspaceID   string
+	Provider      string
+	Mode          Mode
+	SourceAccount string
+	ScopeID       string
+	Operation     Operation
+	Kind          Kind
+	PeriodStart   time.Time
+	PeriodEnd     time.Time
+	Connection    string
 }
 
 func (s Subject) valid() bool {
-	return validID(s.WorkspaceID) && validID(s.ConnectionID) && s.Operation.fetches() && validID(s.ScopeID) && validID(s.PeriodID) && s.Kind.data()
+	return validID(s.WorkspaceID) && validID(s.Provider) && s.Mode.known() && validID(s.SourceAccount) && validID(s.ScopeID) && s.Operation.fetches() && s.Kind.data() &&
+		!s.PeriodStart.IsZero() && s.PeriodEnd.After(s.PeriodStart) && (s.Connection == "" || validID(s.Connection))
+}
+
+func (s Subject) normal() Subject {
+	s.PeriodStart, s.PeriodEnd = instant(s.PeriodStart), instant(s.PeriodEnd)
+	return s
+}
+
+func instant(t time.Time) time.Time {
+	if t.IsZero() {
+		return time.Time{}
+	}
+	return t.UTC().Round(0)
 }
 
 type Shape string
@@ -263,19 +323,30 @@ const (
 )
 
 type Spec struct {
-	ID        string
-	Subject   Subject
-	Provider  string
-	Version   string
-	Condition Condition
-	Mode      Mode
-	Revision  uint64
-	Shape     Shape
-	Cursor    string
+	ID          string
+	WorkspaceID string
+	Connection  string
+	Operation   Operation
+	Kind        Kind
+	ScopeID     string
+	PeriodStart time.Time
+	PeriodEnd   time.Time
+	Version     string
+	Revision    uint64
+	Shape       Shape
+	Cursor      string
+}
+
+func (s Spec) normal() Spec {
+	s.PeriodStart, s.PeriodEnd = instant(s.PeriodStart), instant(s.PeriodEnd)
+	return s
 }
 
 func (s Spec) valid() bool {
-	if !validID(s.ID) || !s.Subject.valid() || !validID(s.Provider) || !validID(s.Version) || !s.Condition.valid() || !s.Mode.known() || s.Revision == 0 {
+	if !validID(s.ID) || !validID(s.WorkspaceID) || !validID(s.Connection) || !s.Operation.fetches() || !s.Kind.data() || !validID(s.ScopeID) || !validID(s.Version) || s.Revision == 0 {
+		return false
+	}
+	if s.PeriodStart.IsZero() || !s.PeriodEnd.After(s.PeriodStart) {
 		return false
 	}
 	return (s.Shape == Files && s.Cursor == "") || (s.Shape == Pages && validID(s.Cursor))
@@ -368,8 +439,11 @@ type PartView struct {
 
 type CollectionView struct {
 	Spec          Spec
-	State         State
+	Subject       Subject
+	Provider      string
+	Condition     Condition
 	Mode          Mode
+	State         State
 	Capability    uint64
 	Origin        Origin
 	Declared      bool

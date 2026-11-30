@@ -422,6 +422,7 @@ func New(cfg Config) (*Server, error) {
 		},
 		s.initApprovals,
 		func() error { return s.buildConnectors(cfg.Access) },
+		func() error { return s.linkIntake() },
 		func() (err error) {
 			s.preserve, err = newPreservation(preservationParts{settings: cfg.Access, seed: cfg.Seed, data: cfg.Data, clock: s.clock, retention: s.retention, charges: s.chargeProducer,
 				isolated: pluginEvidenceBridge{plugins: s.plugins}.Isolated})

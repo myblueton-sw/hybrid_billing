@@ -9,6 +9,9 @@ func (h *harness) extraction(scanID, id string, uploader Actor, chunk []Record) 
 	h.t.Helper()
 	original := scan(scanID, "d-"+scanID, 1)
 	original.Uploader = uploader
+	if uploader.Kind == Connection {
+		original.Collection = "col-" + scanID
+	}
 	h.register(original)
 	s := derived(h.t, id, "d-"+scanID, 1, scanID, chunk)
 	h.register(s)
@@ -168,6 +171,7 @@ func TestArtifactsNameTheirActors(t *testing.T) {
 	}
 	pushed := base("pushed", "d3", 1)
 	pushed.Uploader = Actor{ID: "conn-1", Kind: Connection}
+	pushed.Collection = "col-pushed"
 	h.register(pushed)
 	changed := pushed
 	changed.Uploader.ID = "conn-2"

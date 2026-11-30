@@ -157,19 +157,7 @@ func (s *subject) picture(profile decimal.Profile) picture {
 			pic.blockers = append(pic.blockers, Blocker{What: SumOutside, Currency: currency})
 		}
 	}
-	sort.Slice(pic.blockers, func(i, j int) bool {
-		a, b := pic.blockers[i], pic.blockers[j]
-		if a.What != b.What {
-			return a.What < b.What
-		}
-		if a.Key != b.Key {
-			return a.Key < b.Key
-		}
-		if a.Currency != b.Currency {
-			return a.Currency < b.Currency
-		}
-		return a.Document < b.Document
-	})
+	sortBlockers(pic.blockers)
 	sort.Slice(pic.records, func(i, j int) bool {
 		a, b := pic.records[i], pic.records[j]
 		if a.kind != b.kind {
@@ -238,6 +226,25 @@ func (s *subject) current(profile decimal.Profile) picture {
 	return *s.cache
 }
 
+func sortBlockers(blockers []Blocker) {
+	sort.Slice(blockers, func(i, j int) bool {
+		a, b := blockers[i], blockers[j]
+		if a.What != b.What {
+			return a.What < b.What
+		}
+		if a.Key != b.Key {
+			return a.Key < b.Key
+		}
+		if a.Currency != b.Currency {
+			return a.Currency < b.Currency
+		}
+		if a.Document != b.Document {
+			return a.Document < b.Document
+		}
+		return a.Collection < b.Collection
+	})
+}
+
 func (r *Registry) wouldRefuse(sub *subject, pic picture) string {
 	var latest *manifest
 	if len(sub.manifests) > 0 {
@@ -274,12 +281,11 @@ func (r *Registry) Publish(at Subject, expected uint64) (Published, error) {
 	if !ok || !at.valid() {
 		return Published{}, ErrInvalid
 	}
-	ws, sub := r.subjectOf(at)
-	if sub == nil {
-		return Published{}, ErrNotFound
+	ws, sub, pic, err := r.checked(at)
+	if err != nil {
+		return Published{}, err
 	}
 	defer ws.mu.Unlock()
-	pic := sub.current(r.profile)
 	refusal := r.wouldRefuse(sub, pic)
 	if refusal == RefuseBlocked {
 		return Published{Blockers: r.bounded(pic.blockers), BlockerTotal: len(pic.blockers)}, ErrRejected
@@ -316,12 +322,11 @@ func (r *Registry) Status(at Subject) (StatusView, error) {
 	if _, ok := r.now(); !ok || !at.valid() {
 		return StatusView{}, ErrInvalid
 	}
-	ws, sub := r.subjectOf(at)
-	if sub == nil {
-		return StatusView{}, ErrNotFound
+	ws, sub, pic, err := r.checked(at)
+	if err != nil {
+		return StatusView{}, err
 	}
 	defer ws.mu.Unlock()
-	pic := sub.current(r.profile)
 	view := StatusView{Latest: uint64(len(sub.manifests)), Blockers: r.bounded(pic.blockers), BlockerTotal: len(pic.blockers),
 		Staging: pic.staging, Behind: r.listed(pic.behind), SameBytes: r.listed(pic.same), WouldRefuse: r.wouldRefuse(sub, pic)}
 	switch {

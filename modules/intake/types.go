@@ -188,6 +188,8 @@ const (
 	InConflict    = "document_conflict"
 	KeyConflict   = "key_conflict"
 	SumOutside    = "sum_outside_profile"
+	NotEffective  = "collection_not_effective"
+	NotCountable  = "collection_not_countable"
 )
 
 type AbandonReason string
@@ -240,6 +242,7 @@ type ArtifactView struct {
 	Digest        string
 	Sequence      uint64
 	Verification  *Verification
+	Link          *LinkState
 	Contradiction int
 	Registered    time.Time
 	Changed       time.Time
@@ -270,11 +273,12 @@ type Listed struct {
 }
 
 type Blocker struct {
-	What     string
-	Document string
-	Key      string
-	HeldBy   string
-	Currency string
+	What       string
+	Document   string
+	Key        string
+	HeldBy     string
+	Currency   string
+	Collection string
 }
 
 type ManifestView struct {

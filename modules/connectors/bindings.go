@@ -168,8 +168,7 @@ func (r *Registry) admissible(workspace string, b Binding) error {
 	return nil
 }
 
-func (r *Registry) Bind(workspace string, stated Binding) (BindingView, error) {
-	defer r.leave()
+func (r *Registry) doBind(workspace string, stated Binding) (BindingView, error) {
 	if !r.enter() || !validID(workspace) || !stated.valid() {
 		return BindingView{}, ErrInvalid
 	}
@@ -230,8 +229,7 @@ func (r *Registry) BindingOf(workspace, connection string) (BindingView, error) 
 	return found.view(), nil
 }
 
-func (r *Registry) RetireBinding(workspace, connection string) (BindingView, error) {
-	defer r.leave()
+func (r *Registry) doRetireBinding(workspace, connection string) (BindingView, error) {
 	found, err := r.binding(workspace, connection)
 	if err != nil {
 		return BindingView{}, err
@@ -336,8 +334,7 @@ func (r *Registry) Admissible(spec Spec) error {
 	return r.fits(spec.WorkspaceID, held.bindings[spec.Connection], spec)
 }
 
-func (r *Registry) Validate(workspace, connection string, again bool) (Validation, error) {
-	defer r.leave()
+func (r *Registry) doValidate(workspace, connection string, again bool) (Validation, error) {
 	link, err := r.binding(workspace, connection)
 	if err != nil {
 		return Validation{}, err
@@ -350,6 +347,9 @@ func (r *Registry) Validate(workspace, connection string, again bool) (Validatio
 	}
 	day := r.last.UTC().Truncate(24 * time.Hour)
 	if cached == nil {
+		if len(held.validations) >= maxBindings {
+			held.evict(day)
+		}
 		if len(held.validations) >= maxBindings {
 			return Validation{}, ErrLimit
 		}
@@ -369,4 +369,12 @@ func (r *Registry) Validate(workspace, connection string, again bool) (Validatio
 	}
 	cached.result = result
 	return result, nil
+}
+
+func (s *space) evict(day time.Time) {
+	for hash, cached := range s.validations {
+		if cached.day.Before(day) {
+			delete(s.validations, hash)
+		}
+	}
 }

@@ -30,8 +30,7 @@ func (r *Registry) refusal(stated Capability) error {
 	return nil
 }
 
-func (r *Registry) Declare(stated Capability) (uint64, error) {
-	defer r.leave()
+func (r *Registry) doDeclare(stated Capability) (uint64, error) {
 	if !r.enter() || !stated.valid() {
 		return 0, ErrInvalid
 	}

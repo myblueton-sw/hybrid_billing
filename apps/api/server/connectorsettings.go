@@ -18,6 +18,8 @@ const (
 	envelopeCorrected  = 1_000_000
 )
 
+var simulatorDigest = sourcesim.Fixture
+
 var connectorSettings = []AccessSetting{
 	{"connector_calls_per_minute", "connector-calls-per-minute", "calls per provider and workspace", 60, 1, 6000, func(s *AccessSettings) *int { return &s.ConnectorCallsPerMinute }},
 	{"connector_concurrency", "connector-concurrency", "concurrent calls per provider and workspace", 2, 1, 64, func(s *AccessSettings) *int { return &s.ConnectorConcurrency }},
@@ -29,6 +31,7 @@ var connectorSettings = []AccessSetting{
 	{"connector_collections", "connector-collections", "collections per workspace", 10000, 1, 1000000, func(s *AccessSettings) *int { return &s.ConnectorCollections }},
 	{"connector_parts", "connector-parts", "parts per collection", 10000, 1, 1000000, func(s *AccessSettings) *int { return &s.ConnectorParts }},
 	{"connector_pages", "connector-pages", "pages per collection", 100000, 1, 10000000, func(s *AccessSettings) *int { return &s.ConnectorPages }},
+	{"connector_journal_max_mib", "connector-journal-max-mib", "MiB", 256, 1, 4096, func(s *AccessSettings) *int { return &s.ConnectorJournalMiB }},
 }
 
 func ConnectorSettingList() []AccessSetting {
@@ -41,7 +44,7 @@ func (s AccessSettings) connectorLimits() connectors.Limits {
 }
 
 func (s AccessSettings) connectorConfig() connectors.Config {
-	return connectors.Config{Simulators: map[string]string{sourcesim.Provider: sourcesim.Fixture()}, AllowVerified: false,
+	return connectors.Config{Simulators: map[string]string{sourcesim.Provider: simulatorDigest()}, AllowVerified: false,
 		Validity: time.Duration(s.ConnectorEvidenceDays) * 24 * time.Hour, SubjectKey: connectors.SubjectKey(s.ConnectorSubjectKey), ValidateAttempts: s.ConnectorValidateAttempts}
 }
 

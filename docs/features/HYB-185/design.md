@@ -79,6 +79,7 @@ All are recorded for the owner's confirmation. Integer settings use `AccessSetti
 | Inbound listener | disabled. It starts only when address, server certificate, server key and client CA are all set | flags `--connector-inbound-address`, `--connector-tls-cert`, `--connector-tls-key`, `--connector-client-ca` | AR-02 |
 | Ledger capacity | capabilities 1000; collections 10000 per workspace; parts 10000; pages 100000; 16 GiB and 100 M rows per part | settings `connector_capabilities`, `connector_collections`, `connector_parts`, `connector_pages`; bytes and rows constant | HB-184 `Limits` |
 | Envelope decimal profile | `connector-envelope`: 18 integer digits, scale 9, 40 intermediate digits | constant | inferred (HYB-185 step 4) |
+| Connector journal bound | 256 MiB (1–4096) | setting `connector_journal_max_mib` | HYB-185 step 6 |
 | Collection retention | 3650 days (30–36500). Effective, held and manifest-referenced collections are never evicted. Tombstones keep id and digest | setting `connector_collection_retention_days` | retention-access.md:73 |
 
 # 4. Review conditions
@@ -281,7 +282,7 @@ Each step merges on its own, keeps `go test -race ./...` green, keeps files unde
   - The Python status declares no financial authority, unverified completeness and an unchecked original (`collection_status.py:85-92`).
   - Matching a delivery to a provider scope needs a stable key, which is D05.
   - The HB-184 limit "nothing may read both for one period" remains an operating rule.
-- **Blocked on RT-01 rules.** Envelope application (`sourceenvelope.Apply`). The result return stays with HYB-181.
+- **Blocked on RT-01 rules.** Envelope application (`sourceenvelope.Apply`). The result return stays with HYB-181. Also blocked until the envelope store is durable: after a restart, an effective collection has no stored envelopes (step 6).
 - **Blocked on D06.** The final retention policy and deletion of raw originals.
 - **Out of scope.**
   - Screens S01, S02, S03 and P02.
@@ -613,3 +614,95 @@ Conditions for step 8:
 Limits, which also block RT-01 `Apply`:
 - **Too-high revision.** Stored envelopes keep the too-high `SourceRevision`. A later source correction (`supersedes_id`) at that revision or lower is refused as `revision_not_newer`.
 - **Abandoned rows.** Rows from an abandoned too-high run that the corrected run does not repeat stay stored as current envelopes, with no collection id or lineage. Before RT-01 `Apply` is unblocked, envelopes must count only through the effective collection.
+
+# 13. Step 6 implementation
+
+Implemented on 2026-11-30 in the worktree `/private/tmp/hyb185f` (branch `feat/HYB-185-step6-journal`, main `0f91e839`). Not committed; the financial and security review of this step is still open.
+
+## The format check
+
+`decisionledger` was checked against the code and is not reused:
+- its line has a fixed schema of access-decision fields (`record.go:18`);
+- its records are capped at `LineLimit` 4096 bytes;
+- its kinds are genesis, recovery and decision.
+A connector record carries manifests, bindings and specs. As the design allowed, a sibling append-only file was built instead in a new module, `modules/appendjournal`. It follows the platform handling of `decisionledger` and `accesshistory`:
+- an owner-only directory and file on unix;
+- `O_NOFOLLOW`, a single link and an exclusive lock;
+- unix and windows variants;
+- a size bound with refusal.
+
+On Windows, ownership is not checked; the path is only required to be a regular file or directory, the lock is `LockFileEx`, and the variant is vetted but not run (untested).
+
+## Files
+
+- **`modules/appendjournal`** (new):
+  - `journal.go` (282 lines) holds hash-chained JSON lines (`seq`, `prev`, `kind`, `body`, `sum`) and a `.head` file that is replaced atomically after each append.
+  - `Open` refuses with `ErrTruncated` a partial last line, a journal shorter than its head, or a missing head with more than one record.
+  - It refuses with `ErrCorrupt` a changed byte, a broken chain, an unknown field, or more than one unconfirmed record.
+  - Other refusals are `ErrFull`, `ErrLocked` and `ErrUnsafe`.
+  - `fs_unix.go`, `fs_windows.go` and `journal_test.go` complete the module.
+- **`modules/connectors/journal.go`** (new, 317 lines):
+  - Every mutating method is now a wrapper around its inner `do…` form. Under the registry lock, the wrapper records an `Op` with the registry time to a `Recorder`, but only after the change succeeded. A stale correction approval is recorded with its outcome.
+  - When a record cannot be written, the call returns `ErrJournal` and the registry fails closed: every later call answers `ErrInvalid`.
+  - `Restore(ops, recorder)` replays into an unused registry at the recorded times. A record that does not replay to its recorded outcome, goes back in time or has an unknown kind fails the registry closed.
+  - `Running()` lists the running collections.
+- **`modules/connectors` changes:** the `Validate` cache evicts earlier days' entries when it is full, and a new abandon reason `restarted` is added.
+- **`apps/api/server/connectorjournal.go`** (new, 119 lines):
+  - The start step `connector-journal` runs after access history and before any command. It opens `<data>/connectors/journal.jsonl` within `connector_journal_max_mib` (256, 1–4096).
+  - It reads `config`, `op` and `spend` records strictly, restores the registry and the lineage budget, and records the subject key.
+  - It abandons collections that were running at the restart with `restarted`. The runner starts a new collection in the same lineage, with the budget already spent.
+  - Any refusal stops start-up with `ErrConfig`, as does a changed `connector_subject_key` once a collection is recorded. The key may change while no collection exists.
+- **`collector.go`:** each call's budget unit is journaled before the call is made. A spend that cannot be journaled refuses the call (`journal_unavailable`). Idle gates are pruned beyond 1,000.
+
+## Deviations and inferences
+
+- **Running collections are journaled.** All collection steps are journaled, so that replay reproduces lineages, supersession and corrections exactly. Running collections are then abandoned with `restarted` at start, and that abandonment is journaled too.
+- **Trust records are deferred to step 7.** The server constructs no `modules/trust` registry before step 7. The trust record kinds (connections, keys, tenant binds, replay entries, verifier selection) and `trust.Restore` are therefore written in step 7. Until then, a record of any kind other than `config`, `op` or `spend` fails start-up. The replay-after-restart test belongs to step 7.
+- **The lineage budget map never shrinks.** The budget must hold for the life of a lineage. It is restored from the journal.
+- **Envelopes are not journaled.** The `sourceenvelope` store is outside the design of this step. After a restart, re-collected rows are stored again rather than found as duplicates. This must be closed before RT-01 `Apply`, together with the step 5 carry-forward.
+
+## Tests
+
+- **`modules/appendjournal`:** reopen, eight kinds of damage, the bound, options, the lock, and an unsafe directory.
+- **`modules/connectors`, replay tests:**
+  - a scenario that writes every record kind, across two workspaces, replays to an identical snapshot;
+  - 40 random histories (seed 1856) replay identically;
+  - seven damaged journals fail closed;
+  - a recorder failure stops the registry;
+  - the cache evicts earlier days.
+- **`apps/api/server`, restart tests:**
+  - the state after a restart and a second restart is identical, a running collection is abandoned, and the other workspace still sees nothing;
+  - the budget holds across two restarts;
+  - seven damaged journals fail closed with `ErrConfig`;
+  - the subject key is fixed once a collection is recorded.
+- **Manual mutations.** Five mutations of the server journal were each killed.
+
+## Review correction B1: settings are replayed as recorded
+
+- **What is journaled.** The journal now records the effective settings: the limits, the simulator digests, `AllowVerified`, the evidence validity, the subject key, the validation attempts and the full profile list.
+  - A `settings` record is the first record of every journal.
+  - Another one is written at start whenever the current settings differ from the last ones recorded.
+- **How replay uses them.** `Restore` replays each record under the settings that were in force when it was recorded, then applies the current settings only to operations after the replay.
+- **Settings that no longer fail start-up:**
+  - lowering `connector_collections`, `connector_parts`, `connector_pages` or the evidence validity;
+  - changing `connector_validate_attempts`;
+  - changing the fixture.
+- **A changed fixture digest** keeps the replayed declaration's recorded digest. Under the current digest, that capability behaves like a re-declaration: earlier synthetic collections cannot complete, and new ones need a declaration of the new digest. The server reads the digest through `simulatorDigest`, so that a test can change it.
+- **Tests:**
+  - `TestRestoreUnderChangedSettings`: four changes, the history unchanged, the new values applied to new operations only, the settings recorded once, and a mutation that skips the replay of settings killed.
+  - `TestAStartAfterTheSettingsOrTheFixtureChanged`: a server restarted after lowering the limits, validity and attempts and changing the digest, and again after they return.
+  - `TestRestoreFailsClosed` also covers invalid or missing settings bodies.
+- **Unchanged.** The subject key remains fixed once a collection is recorded.
+
+## Operations notes
+
+- **Torn last line (repair procedure, not automated).** A crash during an append can leave the last line partial. If that line is beyond the confirmed head (its sequence is head + 1), start-up refuses with `ErrTruncated`. The operator stops the server, keeps a copy of `connectors/journal.jsonl` and `journal.head`, removes only the bytes after the last newline, and starts again. A partial line at or before the head sequence is real damage: restore the data directory from backup instead.
+- **Step 7 order.** The trust registry and its journal must be restored before the connector journal is replayed. Provider-mode `Bind` and `Start` records consult the trust registry during replay.
+
+## Step 6 review carry-forwards
+
+The financial and data-integrity review found one blocking problem: replay ran under the current settings. It was fixed and approved on re-review.
+
+Remaining hardening, recorded for a later step:
+- Require the first journal record to be a settings record.
+- Refuse `AllowVerified=true` in a recorded settings record.

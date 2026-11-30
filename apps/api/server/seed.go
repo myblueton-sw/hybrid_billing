@@ -130,7 +130,7 @@ func (s *Server) Start() error {
 	steps = append(steps, step{"evidence-restrictions", func() (bool, error) {
 		return false, syncPluginRestrictions(s.plugins, s.integ.plugins, s.preserve.registry)
 	}})
-	steps = append(steps, step{"decision-ledger", s.openLedger}, step{"access-history", s.openHistory}, step{"trust-replay", s.replayTrust}, step{"role-sweep", func() (bool, error) { return s.sweepRoles(), nil }})
+	steps = append(steps, step{"decision-ledger", s.openLedger}, step{"access-history", s.openHistory}, step{"connector-journal", s.openConnectorJournal}, step{"trust-replay", s.replayTrust}, step{"role-sweep", func() (bool, error) { return s.sweepRoles(), nil }})
 	for _, st := range steps {
 		if err := s.Change(st.name, st.run); err != nil {
 			return err

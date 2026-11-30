@@ -14,6 +14,7 @@ import (
 
 	"github.com/myblueton-sw/hybrid_billing/modules/accesschange"
 	"github.com/myblueton-sw/hybrid_billing/modules/accesshistory"
+	"github.com/myblueton-sw/hybrid_billing/modules/appendjournal"
 	"github.com/myblueton-sw/hybrid_billing/modules/approvals"
 	"github.com/myblueton-sw/hybrid_billing/modules/authpolicy"
 	"github.com/myblueton-sw/hybrid_billing/modules/bulkrevoke"
@@ -227,6 +228,7 @@ type Server struct {
 	connectors          *connectors.Registry
 	envelopes           *sourceenvelope.Store
 	collector           *collector
+	connectorJournal    *appendjournal.Journal
 }
 
 func IdentityLimits() identity.Limits {

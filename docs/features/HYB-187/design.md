@@ -704,3 +704,36 @@ The financial and tenant review approved step 6 with no blocking findings.
 Residual: any later consumer that counts a linked manifest must re-check the link at that moment, for effective, countable and not stale. A publication reflects the link state only as of its own check.
 
 Assumption: `linkMatches` checks neither the source account nor the mode. Today the countable gate covers both.
+
+## Step 7 implementation
+
+**Limits.** `intake.Limits` gains `AllowBehind` and `AllowSameBytes`. The picture turns them into blockers:
+- `document_behind` names the document;
+- `same_bytes` names the first document, with the second as `HeldBy`.
+
+Both are computed with the cached picture, so `WouldRefuse` announces them as `blocked` through the same function `Publish` uses.
+
+**Defaults.** The server settings `intake_block_behind` and `intake_block_same_bytes` (default 1, range 0–1) set them. Both defaults are provisional. The limits fields are `AllowBehind` and `AllowSameBytes`, so their zero value blocks.
+
+**Conflicts.** Document and key conflicts, unreadable documents, sums outside the profile and collection blockers always block, whatever the settings. No option publishes without the conflicting rows: every manifest is complete for its subject or is not written.
+
+**Blocking off.** The findings are still listed in `Behind` and `SameBytes`. `StatusView.BlockingOff` and `ManifestView.BlockingOff` name each policy that is off (`behind`, `same_bytes`), so status and every manifest written under it say so. `ManifestView.BlockingOff` is omitted from JSON when empty, so encodings under the default policy are unchanged.
+
+**Behaviour change.**
+- An abandoned or still-staging latest revision keeps its document behind until a later revision is sealed, so under the default the subject stays blocked until then.
+- The candidate source path now meets `intake_blockers` where it previously met its own `behind_revision` or `duplicate_byte_signal` refusals. The server tests cover both policies.
+
+**Tests.**
+- `modules/intake/policy_test.go`:
+  - a document behind and the same bytes under two documents, each with blocking on and off, including the manifest saying blocking was off;
+  - a conflict that blocks with both policies off;
+  - nothing off when both block.
+- The step 1 property test now draws the policies and reused bytes at random. It checks that `WouldRefuse` agrees with `Publish`, that no policy blocks while off, and that `BlockingOff` is reported. All outcomes, both new blockers included, are reached.
+- Server tests cover the settings and the source path under both policies.
+- Manual mutations of the policy code were all killed.
+
+### Step 7 hardening
+
+- **Zero value.** The policy fields are `AllowBehind` and `AllowSameBytes`; their zero value blocks. The server inverts its settings, and test limits that relied on blocking being off now allow explicitly.
+- **Reproduction.** Reproduction uses `Limits.Recorded(manifest.BlockingOff)`, the policy recorded on the reproduced manifest, never the current settings. Changing a setting after publication does not change reproduction (tested). A manifest with no `BlockingOff` was published with both policies blocking.
+- **Residual for step 9.** An abandoned or mistyped high revision (for example 999) raises the document's highest revision for good. Under `intake_block_behind=1` it then blocks its subject permanently. Step 9 needs a two-person "withdraw revision" command that recomputes the highest revision from the remaining artifacts.

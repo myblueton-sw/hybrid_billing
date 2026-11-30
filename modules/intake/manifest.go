@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"sort"
+	"strings"
 
 	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
 )
@@ -42,7 +43,38 @@ func (a *artifact) carries() bool {
 	return a.spec.Role == Derived || a.spec.Holds != AwaitingExtraction
 }
 
-func (s *subject) picture(profile decimal.Profile) picture {
+type policy struct {
+	behind bool
+	same   bool
+}
+
+func (l Limits) policy() policy { return policy{behind: !l.AllowBehind, same: !l.AllowSameBytes} }
+
+func (l Limits) Recorded(off []string) Limits {
+	l.AllowBehind, l.AllowSameBytes = false, false
+	for _, name := range off {
+		switch name {
+		case PolicyBehind:
+			l.AllowBehind = true
+		case PolicySameBytes:
+			l.AllowSameBytes = true
+		}
+	}
+	return l
+}
+
+func (p policy) off() []string {
+	var out []string
+	if !p.behind {
+		out = append(out, PolicyBehind)
+	}
+	if !p.same {
+		out = append(out, PolicySameBytes)
+	}
+	return out
+}
+
+func (s *subject) picture(profile decimal.Profile, rules policy) picture {
 	var pic picture
 	type readable struct {
 		doc  *document
@@ -122,6 +154,17 @@ func (s *subject) picture(profile decimal.Profile) picture {
 		}
 	}
 	pic.same = unique
+	if rules.behind {
+		for _, id := range pic.behind {
+			pic.blockers = append(pic.blockers, Blocker{What: DocumentBehind, Document: id})
+		}
+	}
+	if rules.same {
+		for _, pair := range pic.same {
+			first, second, _ := strings.Cut(pair, "+")
+			pic.blockers = append(pic.blockers, Blocker{What: SameBytesTwice, Document: first, HeldBy: second})
+		}
+	}
 	sort.Slice(readables, func(i, j int) bool { return readables[i].from.sequence < readables[j].from.sequence })
 	placed := map[recordKey]int{}
 	conflicted := map[string]bool{}
@@ -218,9 +261,9 @@ func (r *Registry) bounded(blockers []Blocker) []Blocker {
 	return append([]Blocker(nil), shown...)
 }
 
-func (s *subject) current(profile decimal.Profile) picture {
+func (s *subject) current(profile decimal.Profile, rules policy) picture {
 	if s.cache == nil {
-		made := s.picture(profile)
+		made := s.picture(profile, rules)
 		s.cache = &made
 	}
 	return *s.cache
@@ -310,7 +353,7 @@ func (r *Registry) Publish(at Subject, expected uint64) (Published, error) {
 			Currency: record.row.currency, Digest: record.row.digest, Artifact: record.artifact, Locator: record.row.locator}
 	}
 	made.view = ManifestView{Subject: at, Number: expected + 1, Records: len(pic.records), Content: pic.content, Attribution: pic.attribution,
-		Staging: pic.staging, Behind: r.listed(pic.behind), SameBytes: r.listed(pic.same), At: now}
+		Staging: pic.staging, Behind: r.listed(pic.behind), SameBytes: r.listed(pic.same), BlockingOff: r.limits.policy().off(), At: now}
 	if len(sub.manifests) > 0 {
 		sub.manifests[len(sub.manifests)-1].superseded = now
 	}
@@ -328,7 +371,7 @@ func (r *Registry) Status(at Subject) (StatusView, error) {
 	}
 	defer ws.mu.Unlock()
 	view := StatusView{Latest: uint64(len(sub.manifests)), Blockers: r.bounded(pic.blockers), BlockerTotal: len(pic.blockers),
-		Staging: pic.staging, Behind: r.listed(pic.behind), SameBytes: r.listed(pic.same), WouldRefuse: r.wouldRefuse(sub, pic)}
+		Staging: pic.staging, Behind: r.listed(pic.behind), SameBytes: r.listed(pic.same), WouldRefuse: r.wouldRefuse(sub, pic), BlockingOff: r.limits.policy().off()}
 	switch {
 	case len(pic.blockers) > 0:
 		view.Differs = Blocked
@@ -385,6 +428,7 @@ func (r *Registry) Manifest(at Subject, number uint64) (ManifestView, error) {
 		view.Sums[currency] = sum
 	}
 	view.Behind.Items = append([]string(nil), view.Behind.Items...)
+	view.BlockingOff = append([]string(nil), view.BlockingOff...)
 	view.SameBytes.Items = append([]string(nil), view.SameBytes.Items...)
 	return view, nil
 }

@@ -34,7 +34,7 @@ type plan struct {
 }
 
 func propertyLimits() Limits {
-	return Limits{MaxSize: 1000, MaxRatio: 10, Chunks: 3, ChunkRecords: 3, Artifacts: 8, Records: 14, Manifests: 3, Page: 100, Listed: 1000, TotalArtifacts: 100000, TotalRecords: 100000000}
+	return Limits{MaxSize: 1000, MaxRatio: 10, Chunks: 3, ChunkRecords: 3, Artifacts: 8, Records: 14, Manifests: 3, Page: 100, Listed: 1000, TotalArtifacts: 100000, TotalRecords: 100000000, AllowBehind: true, AllowSameBytes: true}
 }
 
 func randomPlan(t *testing.T, random *rand.Rand) plan {

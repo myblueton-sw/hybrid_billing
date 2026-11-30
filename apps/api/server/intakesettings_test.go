@@ -18,7 +18,7 @@ func smallIntake() AccessSettings {
 }
 
 func TestIntakeSettingsRanges(t *testing.T) {
-	if len(IntakeSettingList()) != 12 {
+	if len(IntakeSettingList()) != 14 {
 		t.Fatalf("intake settings %d", len(IntakeSettingList()))
 	}
 	for _, setting := range IntakeSettingList() {
@@ -70,7 +70,12 @@ func TestOneIntakeLimitsValueReachesTheProducer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := defaults.chargeProducer.inputLimits; got.MaxSize != 64*mib || got.Records != 2000000 || got.TotalRecords != 20000000 || got.TotalArtifacts != 100000 {
+	off := DefaultAccessSettings()
+	off.IntakeBlockBehind, off.IntakeBlockSameBytes = 0, 0
+	if got := off.intakeLimits(100); !got.AllowBehind || !got.AllowSameBytes {
+		t.Errorf("blocking turned off %+v", got)
+	}
+	if got := defaults.chargeProducer.inputLimits; got.AllowBehind || got.AllowSameBytes || got.MaxSize != 64*mib || got.Records != 2000000 || got.TotalRecords != 20000000 || got.TotalArtifacts != 100000 {
 		t.Errorf("default limits %+v", got)
 	}
 }

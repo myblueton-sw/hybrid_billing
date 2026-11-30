@@ -37,6 +37,8 @@ var intakeSettings = []AccessSetting{
 	{"intake_retention_days", "intake-retention-days", "days", 3650, 30, 36500, func(s *AccessSettings) *int { return &s.IntakeRetentionDays }},
 	{"intake_refusal_days", "intake-refusal-days", "days", 30, 1, 365, func(s *AccessSettings) *int { return &s.IntakeRefusalDays }},
 	{"intake_concurrent_checks", "intake-concurrent-checks", "files checked at once", 2, 1, 64, func(s *AccessSettings) *int { return &s.IntakeConcurrentChecks }},
+	{"intake_block_behind", "intake-block-behind", "0 or 1", 1, 0, 1, func(s *AccessSettings) *int { return &s.IntakeBlockBehind }},
+	{"intake_block_same_bytes", "intake-block-same-bytes", "0 or 1", 1, 0, 1, func(s *AccessSettings) *int { return &s.IntakeBlockSameBytes }},
 }
 
 func IntakeSettingList() []AccessSetting { return append([]AccessSetting(nil), intakeSettings...) }
@@ -60,7 +62,7 @@ func candidatePage(limits normalize.Limits) int {
 func (s AccessSettings) intakeLimits(page int) intake.Limits {
 	return intake.Limits{MaxSize: int64(s.IntakeMaxFileMiB) * mib, MaxRatio: int64(s.IntakeMaxRatio), Chunks: s.IntakeRecords, ChunkRecords: s.IntakeChunkRows,
 		Artifacts: s.IntakeArtifacts, Records: s.IntakeRecords, Manifests: s.IntakeManifests, Page: page, Listed: intakeListed,
-		TotalArtifacts: s.IntakeArtifactsTotal, TotalRecords: s.IntakeRecordsTotal}
+		TotalArtifacts: s.IntakeArtifactsTotal, TotalRecords: s.IntakeRecordsTotal, AllowBehind: s.IntakeBlockBehind == 0, AllowSameBytes: s.IntakeBlockSameBytes == 0}
 }
 
 func (s AccessSettings) sourceFileLimits() sourcefile.Limits {

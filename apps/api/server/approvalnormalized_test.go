@@ -32,6 +32,11 @@ func normalizedFixtureResult(t *testing.T, transform bool, alter func([]normaliz
 
 func normalizedFixtureSetup(t *testing.T, transform bool, alter func([]normalize.Row)) (*normalizedCharges, normalizedBinding, sourcePacket) {
 	t.Helper()
+	return normalizedFixtureSetupWith(t, transform, alter, nil)
+}
+
+func normalizedFixtureSetupWith(t *testing.T, transform bool, alter func([]normalize.Row), policy func(*intake.Limits)) (*normalizedCharges, normalizedBinding, sourcePacket) {
+	t.Helper()
 	input := candidateFixture()
 	target := normalize.Target{ID: "target", CostCurrency: "currency", PeriodStart: "start", PeriodEnd: "end", Fields: []normalize.Field{
 		{Name: "billed", Kind: normalize.Cost, Cost: normalize.Billed, Format: true, Billing: true},
@@ -47,7 +52,11 @@ func normalizedFixtureSetup(t *testing.T, transform bool, alter func([]normalize
 		t.Fatal(err)
 	}
 	life := lifecycleTestRegistry(t, []contracts.Event{{ID: "start", Kind: contracts.Start, From: contractDay(2026, 10, 1), Revision: 1}})
-	p, err := newNormalizedCharges(orgs, life, &sync.RWMutex{}, limits, DefaultAccessSettings().intakeLimits(candidatePage(limits)), testSourceFiles(t), input.Profile, target, func() time.Time { return time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC) })
+	inputLimits := DefaultAccessSettings().intakeLimits(candidatePage(limits))
+	if policy != nil {
+		policy(&inputLimits)
+	}
+	p, err := newNormalizedCharges(orgs, life, &sync.RWMutex{}, limits, inputLimits, testSourceFiles(t), input.Profile, target, func() time.Time { return time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC) })
 	if err != nil {
 		t.Fatal(err)
 	}

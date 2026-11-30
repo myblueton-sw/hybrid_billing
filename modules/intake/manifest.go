@@ -301,7 +301,7 @@ func (r *Registry) Publish(at Subject, expected uint64) (Published, error) {
 	made := &manifest{sums: texts(pic.sums), records: make([]ManifestRecord, len(pic.records))}
 	for index, record := range pic.records {
 		made.records[index] = ManifestRecord{Kind: record.kind, Document: record.document, Key: record.key, Amount: record.row.amount.String(),
-			Currency: record.row.currency, Digest: record.row.digest, Artifact: record.artifact}
+			Currency: record.row.currency, Digest: record.row.digest, Artifact: record.artifact, Locator: record.row.locator}
 	}
 	made.view = ManifestView{Subject: at, Number: expected + 1, Records: len(pic.records), Content: pic.content, Attribution: pic.attribution,
 		Staging: pic.staging, Behind: r.listed(pic.behind), SameBytes: r.listed(pic.same), At: now}

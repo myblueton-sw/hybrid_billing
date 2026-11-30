@@ -347,7 +347,7 @@ func (p *preservation) decodeSource(view evidence.ArtifactView, data []byte, rec
 			}
 			cells[cell.Name] = normalize.Cell{Text: cell.Text, Null: cell.Null}
 		}
-		out.Records = append(out.Records, intake.Record{Key: record.Key, Digest: record.Digest, Amount: record.Amount, Currency: record.Currency})
+		out.Records = append(out.Records, intake.Record{Key: record.Key, Digest: record.Digest, Amount: record.Amount, Currency: record.Currency, Locator: record.Locator})
 		out.Rows = append(out.Rows, normalize.Row{Key: normalize.RowKey{Kind: normalize.KeyKind(kind), Document: record.Document, Key: record.Key}, Cells: cells})
 	}
 	if kind == intake.EventKeys {

@@ -141,8 +141,10 @@ func newReplayFixture(t testing.TB) *replayFixture {
 		f.must(err, "decode")
 		spec := decoded.Spec
 		spec.ID, spec.Subject, spec.Bytes, spec.Role, spec.Size, spec.Expanded, spec.Location = source.id, october, Digest(data), intake.Original, int64(len(data)), int64(len(data)), "store:"+source.id
+		spec.Sender, spec.Recipient, spec.OriginalNumber, spec.StatedTotals = "Provider A", "Customer B", spec.Document, replayTotals(spec.Sums)
 		var links []string
 		if source.kind == evidence.SourceExtraction {
+			spec.Sender, spec.Recipient, spec.OriginalNumber, spec.StatedTotals = "", "", "", nil
 			spec.Role, spec.Original = intake.Derived, "scan-b"
 			links = []string{"scan-b"}
 		}

@@ -154,6 +154,15 @@ func fingerprint(s Spec, declared map[string]decimal.Decimal) string {
 	for _, currency := range currencies {
 		fields = append(fields, currency, declared[currency].String())
 	}
+	fields = append(fields, "\x01", s.Sender, s.Recipient, s.OriginalNumber)
+	stated := make([]string, 0, len(s.StatedTotals))
+	for currency := range s.StatedTotals {
+		stated = append(stated, currency)
+	}
+	sort.Strings(stated)
+	for _, currency := range stated {
+		fields = append(fields, currency, s.StatedTotals[currency])
+	}
 	return strings.Join(fields, "\x00")
 }
 
@@ -185,8 +194,14 @@ func (r *Registry) shape(s Spec) (map[string]decimal.Decimal, error) {
 		if s.Holds != "" || !validID(s.Original) || !validID(s.Method) {
 			return nil, ErrInvalid
 		}
+		if s.Sender != "" || s.Recipient != "" || s.OriginalNumber != "" || len(s.StatedTotals) != 0 {
+			return nil, ErrInvalid
+		}
 	default:
 		return nil, ErrInvalid
+	}
+	if err := r.stated(s); err != nil {
+		return nil, err
 	}
 	declared := make(map[string]decimal.Decimal, len(s.Sums))
 	for currency, text := range s.Sums {
@@ -208,6 +223,9 @@ func (r *Registry) shape(s Spec) (map[string]decimal.Decimal, error) {
 	if s.Totals != SourceStated && s.Totals != CallerComputed {
 		return nil, ErrInvalid
 	}
+	if s.Role == Original && s.Totals == SourceStated && !r.statesSums(s.StatedTotals, declared) {
+		return nil, ErrInvalid
+	}
 	if s.Chunks == 0 || len(s.Sums) == 0 || s.Rows < s.Chunks || len(s.Sums) > s.Rows {
 		return nil, ErrInvalid
 	}
@@ -218,6 +236,48 @@ func (r *Registry) shape(s Spec) (map[string]decimal.Decimal, error) {
 		return nil, ErrInvalid
 	}
 	return declared, nil
+}
+
+func (r *Registry) stated(s Spec) error {
+	if s.Role != Original {
+		return nil
+	}
+	if !validParty(s.Sender) || !validParty(s.Recipient) || !validParty(s.OriginalNumber) || len(s.StatedTotals) == 0 {
+		return ErrInvalid
+	}
+	for currency, text := range s.StatedTotals {
+		if _, err := decimal.Parse(r.profile, text); err != nil || !validCurrency(currency) {
+			return ErrInvalid
+		}
+	}
+	return nil
+}
+
+func (r *Registry) statesSums(stated map[string]string, declared map[string]decimal.Decimal) bool {
+	if len(stated) != len(declared) {
+		return false
+	}
+	for currency, text := range stated {
+		total, err := decimal.Parse(r.profile, text)
+		sum, found := declared[currency]
+		if err != nil || !found || !total.Equal(sum) {
+			return false
+		}
+	}
+	return true
+}
+
+func normalized(profile decimal.Profile, totals map[string]string) map[string]string {
+	if totals == nil {
+		return nil
+	}
+	out := make(map[string]string, len(totals))
+	for currency, text := range totals {
+		if value, err := decimal.Parse(profile, text); err == nil {
+			out[currency] = value.String()
+		}
+	}
+	return out
 }
 
 func (r *Registry) faults(s Spec) []string {
@@ -252,6 +312,7 @@ func (r *Registry) Register(s Spec) (State, []string, error) {
 	if err != nil {
 		return "", nil, err
 	}
+	s.StatedTotals = normalized(r.profile, s.StatedTotals)
 	print := fingerprint(s, declared)
 	if !reserve(&r.artifacts, 1, int64(r.limits.TotalArtifacts)) {
 		return "", nil, ErrLimit
@@ -315,6 +376,7 @@ func (r *Registry) Register(s Spec) (State, []string, error) {
 	for currency, sum := range declared {
 		stored.Sums[currency] = sum.String()
 	}
+	stored.StatedTotals = normalized(r.profile, s.StatedTotals)
 	made := &artifact{spec: stored, print: print, declared: declared, state: Staging, reasons: r.faults(s),
 		chunks: map[int]string{}, rows: map[string]row{}, sums: map[string]*exact{}, registered: now, changed: now, original: original}
 	if len(made.reasons) > 0 {
@@ -344,7 +406,7 @@ func (r *Registry) Stage(workspaceID, id string, number int, records []Record) (
 	keys := make([]string, len(records))
 	rows := make([]row, len(records))
 	for index, record := range records {
-		if !validID(record.Key) || !validDigest(record.Digest) || !validCurrency(record.Currency) {
+		if !validID(record.Key) || !validDigest(record.Digest) || !validCurrency(record.Currency) || !validID(record.Locator) {
 			return "", ErrInvalid
 		}
 		amount, err := decimal.Parse(r.profile, record.Amount)
@@ -352,7 +414,7 @@ func (r *Registry) Stage(workspaceID, id string, number int, records []Record) (
 			return "", ErrInvalid
 		}
 		keys[index] = record.Key
-		rows[index] = row{amount: amount, currency: record.Currency, digest: record.Digest}
+		rows[index] = row{amount: amount, currency: record.Currency, digest: record.Digest, locator: record.Locator}
 	}
 	if !reserve(&r.records, int64(len(records)), int64(r.limits.TotalRecords)) {
 		return "", ErrLimit
@@ -625,6 +687,7 @@ func (r *Registry) Artifact(workspaceID, id string) (ArtifactView, error) {
 	for currency, sum := range a.spec.Sums {
 		view.Spec.Sums[currency] = sum
 	}
+	view.Spec.StatedTotals = normalized(r.profile, a.spec.StatedTotals)
 	if a.verified != nil {
 		copied := *a.verified
 		view.Verification = &copied

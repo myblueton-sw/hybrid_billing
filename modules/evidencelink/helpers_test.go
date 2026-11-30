@@ -47,16 +47,20 @@ func (f *fixture) must(err error, what string) {
 }
 
 func intakeRecord(key, amount, currency string) intake.Record {
-	return intake.Record{Key: key, Digest: Digest([]byte(key + amount + currency))[:32], Amount: amount, Currency: currency}
+	return intake.Record{Key: key, Digest: Digest([]byte(key + amount + currency))[:32], Amount: amount, Currency: currency, Locator: "csv:" + key}
 }
 
 func intakeSpec(id, document string, body []byte) intake.Spec {
 	return intake.Spec{ID: id, Subject: october, Document: document, Kind: intake.EventKeys, Revision: 1, Bytes: Digest(body), Role: intake.Original, Holds: intake.Empty,
-		Size: int64(len(body)), Expanded: int64(len(body)), Location: "store:" + id, Scan: intake.Passed, Syntax: intake.Passed, Bodies: intake.Passed}
+		Size: int64(len(body)), Expanded: int64(len(body)), Location: "store:" + id, Scan: intake.Passed, Syntax: intake.Passed, Bodies: intake.Passed,
+		Sender: "Provider A", Recipient: "Customer B", OriginalNumber: document, StatedTotals: map[string]string{"USD": "0"}}
 }
 
 func withRows(spec intake.Spec, records []intake.Record, sums map[string]string) intake.Spec {
 	spec.Chunks, spec.Rows, spec.Sums = 1, len(records), sums
+	if spec.Role == intake.Original {
+		spec.StatedTotals = sums
+	}
 	return spec
 }
 
@@ -227,6 +231,7 @@ func (f *fixture) populate() {
 	rowsB := []intake.Record{intakeRecord("k3", "7.0001", "USD")}
 	extraction := withRows(intakeSpec("ext-b", "d2", extB), rowsB, map[string]string{"USD": "7.0001"})
 	extraction.Role, extraction.Holds, extraction.Original, extraction.Method, extraction.Totals = intake.Derived, "", "scan-b", "ocr:v1", intake.CallerComputed
+	extraction.Sender, extraction.Recipient, extraction.OriginalNumber, extraction.StatedTotals = "", "", "", nil
 	f.sealIntake(extraction, rowsB, "ver-b")
 	_, err := f.intake.Publish(october, 0)
 	f.must(err, "publish")

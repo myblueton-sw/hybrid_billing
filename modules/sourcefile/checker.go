@@ -28,7 +28,20 @@ type Held struct {
 	owner  *Checker
 	buffer *scratch
 	result Result
+	rows   []Row
 	once   sync.Once
+}
+
+func (h *Held) Rows() []Row {
+	out := make([]Row, len(h.rows))
+	for index, row := range h.rows {
+		cells := make(map[string]Cell, len(row.Cells))
+		for name, cell := range row.Cells {
+			cells[name] = cell
+		}
+		out[index] = Row{Locator: row.Locator, Key: row.Key, Cells: cells}
+	}
+	return out
 }
 
 func (h *Held) Result() Result { return h.result }
@@ -36,6 +49,7 @@ func (h *Held) Result() Result { return h.result }
 func (h *Held) Wipe() {
 	h.once.Do(func() {
 		h.buffer.wipe()
+		h.rows = nil
 		<-h.owner.slots
 	})
 }
@@ -96,6 +110,7 @@ func (c *Checker) Check(r io.Reader, expect Expect) (*Held, error) {
 		return nil, err
 	}
 	out.result = run.result(digest, size, format)
+	out.rows, run.rows = run.rows, nil
 	if out.result.Passed() {
 		kept = true
 		return out, nil

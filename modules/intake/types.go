@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 var (
@@ -37,6 +39,20 @@ func validDigest(sum string) bool {
 	for index := 0; index < len(sum); index++ {
 		c := sum[index]
 		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+const maxPartyBytes = 256
+
+func validParty(text string) bool {
+	if text == "" || len(text) > maxPartyBytes || !utf8.ValidString(text) {
+		return false
+	}
+	for _, r := range text {
+		if unicode.IsControl(r) {
 			return false
 		}
 	}
@@ -119,6 +135,11 @@ type Spec struct {
 	Scan       Check
 	Syntax     Check
 	Bodies     Check
+
+	Sender         string
+	Recipient      string
+	OriginalNumber string
+	StatedTotals   map[string]string
 }
 
 func (s Spec) carriesRows() bool { return s.Role == Derived || s.Holds == Rows }
@@ -128,6 +149,7 @@ type Record struct {
 	Digest   string
 	Amount   string
 	Currency string
+	Locator  string
 }
 
 type State string
@@ -233,6 +255,7 @@ type ManifestRecord struct {
 	Currency string
 	Digest   string
 	Artifact string
+	Locator  string `json:",omitempty"`
 }
 
 type Listed struct {

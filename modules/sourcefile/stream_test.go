@@ -92,7 +92,7 @@ func TestSizeLimitIsExact(t *testing.T) {
 	c, _ := newChecker(t, Synthetic{}, func(l *Limits) { l.MaxSize = int64(len(clean)) })
 	passed(t, c, []byte(clean), expect())
 	got := refused(t, c, []byte(clean+"3,USD\n"), expect())
-	if !reflect.DeepEqual(got.Reasons, []string{FieldsNotChecked, TooLarge}) || got.Bodies != intake.NotRun || got.Digest != "" || got.Size != int64(len(clean))+1 {
+	if !reflect.DeepEqual(got.Reasons, []string{FieldsNotChecked, TooLarge}) || got.Bodies != intake.NotRun || got.Scan != intake.NotRun || got.Syntax != intake.NotRun || got.Digest != "" || got.Size != int64(len(clean))+1 {
 		t.Errorf("too large %+v", got)
 	}
 }
@@ -154,7 +154,7 @@ func TestArchivesAreRefusedWhenNestedEncryptedOrTraversing(t *testing.T) {
 		}
 	}
 	many := []entry{}
-	for index := 0; index < 9; index++ {
+	for index := 0; index < 17; index++ {
 		many = append(many, entry{name: fmt.Sprintf("a%d.csv", index), data: []byte(clean)})
 	}
 	if got := refused(t, c, zipped(t, many...), expect()); !hasReason(got, ArchiveEntries) {
@@ -185,8 +185,8 @@ func TestTheMappingIsTheAllowlist(t *testing.T) {
 		data   string
 		layout Layout
 	}{
-		"cells key": {`[{"Key":"k1","Extra":1,"Cells":[]}]`, Cells}, "trailing": {`[{"billed":"1"}] []`, Records}, "empty": {`[]`, Records},
-		"broken": {`[{"billed":`, Records}, "object": {`{"billed":"1"}`, Records}, "csv quote": {"billed,currency\n\"1,USD\n", Records},
+		"cells key": {`[{"Key":"k1","Extra":1,"Cells":[]}]`, Cells}, "cells twice": {`[{"Key":"k1","Cells":[{"Name":"billed","Text":"1","Null":false},{"Name":"billed","Text":"2","Null":false}]}]`, Cells}, "trailing": {`[{"billed":"1"}] []`, Records}, "empty": {`[]`, Records},
+		"broken": {`[{"billed":`, Records}, "object line": {"{\"billed\":\"1\"}\n[1]", Records}, "nested": {`{"billed":{"x":1}}`, Records}, "cells object": {`{"Key":"k"}`, Cells}, "csv quote": {"billed,currency\n\"1,USD\n", Records},
 		"csv header": {"billed,billed\n1,2\n", Records}, "csv blank": {"billed,\n1,2\n", Records}, "csv width": {"billed,currency\n1\n", Records},
 	} {
 		e := expect()

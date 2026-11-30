@@ -3,8 +3,6 @@ package sourcefile
 import (
 	"bytes"
 	"compress/zlib"
-	"encoding/csv"
-	"encoding/json"
 	"io"
 	"regexp"
 	"strconv"
@@ -194,90 +192,4 @@ func (c *check) workbookEntry(name string, data []byte) {
 	if strings.HasSuffix(lower, ".rels") && bytes.Contains(bytes.ToLower(data), []byte(`targetmode="external"`)) {
 		c.reason(WorkbookExternalTarget)
 	}
-}
-
-func (c *check) fields(names []string) {
-	c.allowlist = true
-	seen := map[string]bool{}
-	for _, name := range names {
-		if c.expect.Allow(name) || seen[name] {
-			continue
-		}
-		seen[name] = true
-		c.unexpected = append(c.unexpected, name)
-	}
-}
-
-func (c *check) delimited(data []byte) {
-	reader := csv.NewReader(bytes.NewReader(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))))
-	header, err := reader.Read()
-	if err != nil {
-		c.syntax = true
-		return
-	}
-	names := map[string]bool{}
-	for index, name := range header {
-		header[index] = strings.TrimSpace(name)
-		if header[index] == "" || names[header[index]] {
-			c.syntax = true
-			return
-		}
-		names[header[index]] = true
-	}
-	for {
-		if _, err := reader.Read(); err == io.EOF {
-			break
-		} else if err != nil {
-			c.syntax = true
-			return
-		}
-	}
-	c.fields(header)
-}
-
-type cellRow struct {
-	Key   string
-	Cells []struct {
-		Name string
-		Text string
-		Null bool
-	}
-}
-
-func (c *check) document(data []byte) {
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	var names []string
-	switch c.expect.Layout {
-	case Cells:
-		decoder.DisallowUnknownFields()
-		var rows []cellRow
-		if err := decoder.Decode(&rows); err != nil || len(rows) == 0 {
-			c.syntax = true
-			return
-		}
-		for _, row := range rows {
-			for _, cell := range row.Cells {
-				names = append(names, cell.Name)
-			}
-		}
-	case Records:
-		var rows []map[string]json.RawMessage
-		if err := decoder.Decode(&rows); err != nil || len(rows) == 0 {
-			c.syntax = true
-			return
-		}
-		for _, row := range rows {
-			for name := range row {
-				names = append(names, name)
-			}
-		}
-	default:
-		c.syntax = true
-		return
-	}
-	if _, err := decoder.Token(); err != io.EOF {
-		c.syntax = true
-		return
-	}
-	c.fields(names)
 }

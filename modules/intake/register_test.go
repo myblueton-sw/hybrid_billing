@@ -366,9 +366,13 @@ func TestRegistrationRepeatsAndConflicts(t *testing.T) {
 		"holds":      func(c *Spec) { *c = base("a1", "d1", 3); c.Collection = "col:1" },
 		"chunks":     func(c *Spec) { c.Chunks = 2 },
 		"rows":       func(c *Spec) { c.Rows = 3 },
-		"sum":        func(c *Spec) { c.Sums = map[string]string{"USD": "1.5", "EUR": "2.1"} },
-		"currency":   func(c *Spec) { c.Sums = map[string]string{"USD": "1.5", "KRW": "2"} },
-		"fewer sums": func(c *Spec) { c.Sums = map[string]string{"USD": "1.5"} },
+		"sum":        func(c *Spec) { c.Sums = map[string]string{"USD": "1.5", "EUR": "2.1"}; stateSums(c) },
+		"currency":   func(c *Spec) { c.Sums = map[string]string{"USD": "1.5", "KRW": "2"}; stateSums(c) },
+		"fewer sums": func(c *Spec) { c.Sums = map[string]string{"USD": "1.5"}; stateSums(c) },
+		"stated": func(c *Spec) {
+			c.StatedTotals = map[string]string{"USD": "1.5", "EUR": "2.5"}
+			c.Totals = CallerComputed
+		},
 		"totals":     func(c *Spec) { c.Totals = CallerComputed },
 		"size":       func(c *Spec) { c.Size = 99 },
 		"expanded":   func(c *Spec) { c.Expanded = 201 },

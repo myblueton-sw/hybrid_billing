@@ -87,7 +87,8 @@ func testSourceFiles(t testing.TB) *sourcefile.Checker {
 func TestSourceFileLimitsFollowTheSettings(t *testing.T) {
 	access := DefaultAccessSettings()
 	access.IntakeMaxFileMiB, access.IntakeMaxRatio, access.IntakeConcurrentChecks, access.IntakeRefusalDays = 3, 7, 5, 9
-	want := sourcefile.Limits{MaxSize: 3 * mib, MaxRatio: 7, MaxExpanded: 12 * mib, Entries: sourceArchiveEntries, Concurrent: 5, Refusals: sourceRefusalsKept, RefusalKeep: 9 * 24 * time.Hour}
+	want := sourcefile.Limits{MaxSize: 3 * mib, MaxRatio: 7, MaxExpanded: 12 * mib, Entries: sourceArchiveEntries, Concurrent: 5, Refusals: sourceRefusalsKept, RefusalKeep: 9 * 24 * time.Hour,
+		Rows: access.IntakeRecords, Cells: sourceCellLimit, CellBytes: sourceCellBytes, SharedStrings: sourceSharedStrings, SheetBytes: 12 * mib}
 	if got := access.sourceFileLimits(); got != want {
 		t.Errorf("limits %+v", got)
 	}

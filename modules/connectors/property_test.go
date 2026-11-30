@@ -49,7 +49,6 @@ type model struct {
 	capabilities map[string]*modelCapability
 	collections  map[string]*modelCollection
 	subjects     map[Subject]*modelSubject
-	bindings     map[string]string
 	limit        int
 	pages        int
 }
@@ -59,7 +58,7 @@ func capName(provider, version string, operation Operation, kind Kind, condition
 }
 
 func (m *model) allowed(c *modelCollection) bool {
-	held := m.capabilities[capName(c.spec.Provider, c.spec.Version, c.spec.Subject.Operation, c.spec.Subject.Kind, c.spec.Condition)]
+	held := m.capabilities[capName("aws", c.spec.Version, c.spec.Operation, c.spec.Kind, usEast)]
 	return held != nil && held.stated.State == Verified && held.revision == c.capability
 }
 
@@ -92,26 +91,22 @@ func (m *model) start(spec Spec) bool {
 	if existing := m.collections[spec.ID]; existing != nil {
 		return existing.spec == spec
 	}
-	held := m.capabilities[capName(spec.Provider, spec.Version, spec.Subject.Operation, spec.Subject.Kind, spec.Condition)]
+	held := m.capabilities[capName("aws", spec.Version, spec.Operation, spec.Kind, usEast)]
 	if held == nil || held.stated.State != Verified {
 		return false
 	}
-	if bound, known := m.bindings[spec.Subject.ConnectionID]; known && bound != spec.Provider {
-		return false
-	}
-	if topic := m.subjects[spec.Subject]; topic != nil && spec.Revision < topic.known {
+	if topic := m.subjects[awsSubject(spec)]; topic != nil && spec.Revision < topic.known {
 		return false
 	}
 	if len(m.collections) >= m.limit {
 		return false
 	}
-	if m.subjects[spec.Subject] == nil {
-		m.subjects[spec.Subject] = &modelSubject{}
+	if m.subjects[awsSubject(spec)] == nil {
+		m.subjects[awsSubject(spec)] = &modelSubject{}
 	}
-	m.bindings[spec.Subject.ConnectionID] = spec.Provider
 	m.collections[spec.ID] = &modelCollection{spec: spec, state: Collecting, capability: held.revision, manifest: map[string]Part{}, verified: map[string]bool{}}
-	m.subjects[spec.Subject].members = append(m.subjects[spec.Subject].members, spec.ID)
-	m.learn(spec.Subject, spec.Revision)
+	m.subjects[awsSubject(spec)].members = append(m.subjects[awsSubject(spec)].members, spec.ID)
+	m.learn(awsSubject(spec), spec.Revision)
 	return true
 }
 
@@ -280,7 +275,7 @@ func (m *model) changed(id string, revision uint64) bool {
 	if c == nil || revision <= c.spec.Revision {
 		return false
 	}
-	m.learn(c.spec.Subject, revision)
+	m.learn(awsSubject(c.spec), revision)
 	return true
 }
 
@@ -330,7 +325,7 @@ func (m *model) complete(id string) bool {
 		}
 	}
 	c.state, c.content = Completed, strings.Join(texts, ";")
-	topic := m.subjects[c.spec.Subject]
+	topic := m.subjects[awsSubject(c.spec)]
 	if topic.completed == 0 {
 		topic.effective = id
 		topic.pointer++
@@ -344,7 +339,7 @@ func (m *model) adopt(id string, pointer uint64) bool {
 	if c == nil || c.state != Completed {
 		return false
 	}
-	topic := m.subjects[c.spec.Subject]
+	topic := m.subjects[awsSubject(c.spec)]
 	if pointer != topic.pointer {
 		return false
 	}
@@ -371,7 +366,7 @@ func (m *model) retireIt(id string, reason RetireReason) bool {
 		return false
 	}
 	c.state, c.retire = Retired, reason
-	if topic := m.subjects[c.spec.Subject]; topic.effective == id {
+	if topic := m.subjects[awsSubject(c.spec)]; topic.effective == id {
 		topic.effective = ""
 		topic.pointer++
 	}
@@ -425,7 +420,7 @@ func TestRandomHistoriesAgreeWithAModelOfTheAttempts(t *testing.T) {
 	final := map[State]bool{Completed: true, Superseded: true, Inconsistent: true, Abandoned: true, Retired: true}
 	for round := 0; round < 400; round++ {
 		b := open(t, limits)
-		m := &model{capabilities: map[string]*modelCapability{}, collections: map[string]*modelCollection{}, subjects: map[Subject]*modelSubject{}, bindings: map[string]string{}, limit: limits.Collections, pages: limits.Pages}
+		m := &model{capabilities: map[string]*modelCapability{}, collections: map[string]*modelCollection{}, subjects: map[Subject]*modelSubject{}, limit: limits.Collections, pages: limits.Pages}
 		for _, operation := range []Operation{FetchCosts, FetchInvoices} {
 			for _, kind := range []Kind{ProviderOriginal, ProForma} {
 				m.declare(verified(operation, kind))
@@ -467,12 +462,12 @@ func TestRandomHistoriesAgreeWithAModelOfTheAttempts(t *testing.T) {
 			case choice < 5:
 				kind = "start"
 				spec := files(id, uint64(1+random.Intn(4)))
-				spec.Subject.ScopeID = []string{"payer-1", "payer-2"}[random.Intn(2)]
+				spec.ScopeID = []string{"payer-1", "payer-2"}[random.Intn(2)]
 				if random.Intn(2) == 0 {
 					spec.Shape, spec.Cursor = Pages, "c0"
 				}
 				if random.Intn(12) == 0 {
-					spec.Subject.Kind = ProForma
+					spec.Kind = ProForma
 				}
 				err = b.r.Start(spec)
 				accepted = m.start(spec)
@@ -480,10 +475,10 @@ func TestRandomHistoriesAgreeWithAModelOfTheAttempts(t *testing.T) {
 					ids = append(ids, id)
 					seen := false
 					for _, known := range subjects {
-						seen = seen || known == spec.Subject
+						seen = seen || known == awsSubject(spec)
 					}
 					if !seen {
-						subjects = append(subjects, spec.Subject)
+						subjects = append(subjects, awsSubject(spec))
 					}
 				}
 			case choice < 8:
@@ -571,7 +566,7 @@ func TestRandomHistoriesAgreeWithAModelOfTheAttempts(t *testing.T) {
 				kind = "adopt"
 				pointer := uint64(random.Intn(4))
 				if held := m.collections[id]; held != nil && random.Intn(4) > 0 {
-					pointer = m.subjects[held.spec.Subject].pointer
+					pointer = m.subjects[awsSubject(held.spec)].pointer
 				}
 				err = b.r.Adopt("w1", id, pointer)
 				accepted = m.adopt(id, pointer)
@@ -642,7 +637,7 @@ func TestRandomHistoriesAgreeWithAModelOfTheAttempts(t *testing.T) {
 				}
 				pointers[about] = now
 				for _, known := range ids {
-					if member := b.view(known); member.Spec.Subject == about && member.State.running() && member.Spec.Revision < view.Known {
+					if member := b.view(known); member.Subject == about && member.State.running() && member.Spec.Revision < view.Known {
 						t.Fatalf("round %d step %d: %s runs at revision %d below the known %d", round, step, known, member.Spec.Revision, view.Known)
 					}
 				}

@@ -14,6 +14,8 @@ type admissionCapability struct {
 
 type admissionCollection struct {
 	spec       Spec
+	provider   string
+	mode       Mode
 	capability uint64
 	evidence   string
 	state      State
@@ -53,9 +55,9 @@ func (m *admissionModel) answer(key capKey) Permission {
 }
 
 func (m *admissionModel) admits(c *admissionCollection) bool {
-	answer := m.answer(keyOf(Capability{Provider: c.spec.Provider, Version: c.spec.Version, Operation: c.spec.Subject.Operation, Kind: c.spec.Subject.Kind, Condition: c.spec.Condition}))
-	allowed := answer.Answer == Allowed && answer.Revision == c.capability && c.spec.Mode == ModeProvider
-	simulated := answer.Answer == AnswerSimulated && answer.Revision == c.capability && c.spec.Mode == ModeSynthetic && m.config.Simulators[c.spec.Provider] == c.evidence && c.evidence != ""
+	answer := m.answer(keyOf(Capability{Provider: c.provider, Version: c.spec.Version, Operation: c.spec.Operation, Kind: c.spec.Kind, Condition: usEast}))
+	allowed := answer.Answer == Allowed && answer.Revision == c.capability && c.mode == ModeProvider
+	simulated := answer.Answer == AnswerSimulated && answer.Revision == c.capability && c.mode == ModeSynthetic && m.config.Simulators[c.provider] == c.evidence && c.evidence != ""
 	return allowed || simulated
 }
 
@@ -115,12 +117,13 @@ func TestTheAdmissionRuleHoldsInStartResumeAndComplete(t *testing.T) {
 	limits := Limits{Capabilities: 16, Collections: 4000, Parts: 2, Pages: 2, MaxBytes: 1 << 40, MaxRows: 1 << 30, MaxWait: time.Hour}
 	reached := map[string]int{}
 	for round := 0; round < 60; round++ {
-		config := Config{Simulators: map[string]string{"synthetic-cloud": fixtureDigest}, AllowVerified: round%3 == 0, Validity: 90 * day}
+		config := configured(t, Config{AllowVerified: round%3 == 0, Validity: 90 * day, SubjectKey: KeySource, ValidateAttempts: 3})
 		now := start
 		registry, err := NewRegistry(limits, func() time.Time { return now }, config)
 		if err != nil {
 			t.Fatal(err)
 		}
+		bench{t: t, r: registry, now: &now}.bindAll()
 		m := &admissionModel{config: config, now: now, capabilities: map[capKey]*admissionCapability{}, collections: map[string]*admissionCollection{}}
 		ids := []string{}
 		for step := 0; step < 300; step++ {
@@ -137,9 +140,13 @@ func TestTheAdmissionRuleHoldsInStartResumeAndComplete(t *testing.T) {
 				mode := []Mode{ModeProvider, ModeSynthetic}[random.Intn(2)]
 				kind = "start " + string(mode)
 				id := fmt.Sprintf("c%d", len(ids))
-				spec := Spec{ID: id, Subject: Subject{WorkspaceID: "w1", ConnectionID: stated.Provider + "-" + string(mode), Operation: stated.Operation, ScopeID: "payer-1", PeriodID: "2026-10", Kind: stated.Kind},
-					Provider: stated.Provider, Version: stated.Version, Condition: usEast, Mode: mode, Revision: 1, Shape: Files}
-				made := &admissionCollection{spec: spec, state: Collecting}
+				spec := files(id, 1)
+				spec.Operation, spec.Kind, spec.Version = stated.Operation, stated.Kind, stated.Version
+				stated.Provider = "aws"
+				if mode == ModeSynthetic {
+					spec.Connection, spec.Kind, stated.Provider, stated.Kind = "conn-sim", ProviderOriginal, "synthetic-cloud", ProviderOriginal
+				}
+				made := &admissionCollection{spec: spec, provider: stated.Provider, mode: mode, state: Collecting}
 				key := keyOf(stated)
 				made.capability = m.answer(key).Revision
 				if held := m.capabilities[key]; held != nil {
@@ -155,7 +162,7 @@ func TestTheAdmissionRuleHoldsInStartResumeAndComplete(t *testing.T) {
 				}
 			case choice < 13 && len(ids) > 0:
 				held := m.collections[ids[random.Intn(len(ids))]]
-				kind = "complete " + string(held.spec.Mode)
+				kind = "complete " + string(held.mode)
 				_, err = registry.Complete("w1", held.spec.ID)
 				switch held.state {
 				case Completed:
@@ -176,7 +183,7 @@ func TestTheAdmissionRuleHoldsInStartResumeAndComplete(t *testing.T) {
 				}
 			case choice < 18 && len(ids) > 0:
 				held := m.collections[ids[random.Intn(len(ids))]]
-				kind = "resume " + string(held.spec.Mode)
+				kind = "resume " + string(held.mode)
 				if held.losses == 0 {
 					continue
 				}
@@ -216,13 +223,13 @@ func TestTheAdmissionRuleHoldsInStartResumeAndComplete(t *testing.T) {
 			for _, id := range ids {
 				view, _ := registry.Collection("w1", id)
 				held := m.collections[id]
-				if view.State != held.state || view.Mode != held.spec.Mode {
-					t.Fatalf("round %d step %d: %s is %s/%s; the model says %s/%s", round, step, id, view.State, view.Mode, held.state, held.spec.Mode)
+				if view.State != held.state || view.Mode != held.mode {
+					t.Fatalf("round %d step %d: %s is %s/%s; the model says %s/%s", round, step, id, view.State, view.Mode, held.state, held.mode)
 				}
 				if view.Mode == ModeProvider && !config.AllowVerified {
 					t.Fatalf("round %d step %d: a provider-mode collection exists without verification", round, step)
 				}
-				if effective, err := registry.Effective(view.Spec.Subject); err == nil && effective.Countable && effective.Mode == ModeSynthetic {
+				if effective, err := registry.Effective(view.Subject); err == nil && effective.Countable && effective.Mode == ModeSynthetic {
 					t.Fatalf("round %d step %d: a synthetic subject counts", round, step)
 				}
 			}

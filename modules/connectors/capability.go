@@ -6,26 +6,26 @@ func keyOf(c Capability) capKey {
 
 func (r *Registry) refusal(stated Capability) error {
 	if r.back {
-		return Refusal{ReasonClockBack}
+		return Refusal{Reason: ReasonClockBack}
 	}
 	evidence := stated.Evidence
 	switch {
 	case stated.State == Verified && !r.config.AllowVerified:
-		return Refusal{ReasonVerificationDisabled}
+		return Refusal{Reason: ReasonVerificationDisabled}
 	case stated.State == Unsupported:
 		return nil
 	case stated.State == Simulated && r.config.Simulators[stated.Provider] == "":
-		return Refusal{ReasonUnregistered}
+		return Refusal{Reason: ReasonUnregistered}
 	case stated.State == Simulated && evidence.Reference != r.config.Simulators[stated.Provider]:
-		return Refusal{ReasonDigestMismatch}
+		return Refusal{Reason: ReasonDigestMismatch}
 	case (stated.State == Simulated) != (evidence.Verifier == SimulatorVerifier):
-		return Refusal{ReasonVerifierMismatch}
+		return Refusal{Reason: ReasonVerifierMismatch}
 	case evidence.CheckedAt.After(r.last):
-		return Refusal{ReasonCheckedLater}
+		return Refusal{Reason: ReasonCheckedLater}
 	case !evidence.ValidUntil.After(r.last):
-		return Refusal{ReasonEvidenceExpired}
+		return Refusal{Reason: ReasonEvidenceExpired}
 	case evidence.ValidUntil.Sub(evidence.CheckedAt) > r.config.Validity:
-		return Refusal{ReasonValidityExceeded}
+		return Refusal{Reason: ReasonValidityExceeded}
 	}
 	return nil
 }
@@ -80,7 +80,7 @@ func (r *Registry) Permit(provider, version string, operation Operation, kind Ki
 }
 
 func (c *collection) key() capKey {
-	return capKey{c.spec.Provider, c.spec.Version, c.spec.Subject.Operation, c.spec.Subject.Kind, c.spec.Condition}
+	return capKey{c.provider, c.spec.Version, c.spec.Operation, c.spec.Kind, c.condition}
 }
 
 func (r *Registry) permitted(c *collection) bool {
@@ -90,10 +90,10 @@ func (r *Registry) permitted(c *collection) bool {
 	}
 	switch answer.Answer {
 	case Allowed:
-		return c.spec.Mode == ModeProvider
+		return c.about.Mode == ModeProvider
 	case AnswerSimulated:
-		digest, registered := r.config.Simulators[c.spec.Provider]
-		return c.spec.Mode == ModeSynthetic && registered && digest == c.evidence
+		digest, registered := r.config.Simulators[c.provider]
+		return c.about.Mode == ModeSynthetic && registered && digest == c.evidence
 	}
 	return false
 }

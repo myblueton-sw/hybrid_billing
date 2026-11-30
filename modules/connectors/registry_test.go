@@ -13,7 +13,9 @@ var (
 	start      = time.Date(2026, 11, 13, 9, 0, 0, 0, time.UTC)
 	testLimits = Limits{Capabilities: 12, Collections: 12, Parts: 6, Pages: 6, MaxBytes: 1 << 40, MaxRows: 1 << 30, MaxWait: time.Hour}
 	usEast     = Condition{Contract: "direct", Region: "us-east", Source: "cur2"}
-	verifying  = Config{AllowVerified: true, Validity: 90 * 24 * time.Hour}
+	verifying  = Config{AllowVerified: true, Validity: 90 * 24 * time.Hour, SubjectKey: KeySource, ValidateAttempts: 3}
+	october    = time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
+	relation   = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 )
 
 func sandbox(reference string) Evidence {
@@ -29,11 +31,12 @@ type bench struct {
 func open(t testing.TB, limits Limits) bench {
 	t.Helper()
 	now := start
-	registry, err := NewRegistry(limits, func() time.Time { return now }, verifying)
+	registry, err := NewRegistry(limits, func() time.Time { return now }, configured(t, verifying))
 	if err != nil {
 		t.Fatal(err)
 	}
 	b := bench{t: t, r: registry, now: &now}
+	b.bindAll()
 	for _, operation := range []Operation{FetchCosts, FetchInvoices} {
 		for _, kind := range []Kind{ProviderOriginal, ProForma} {
 			b.ok("declare", second(registry.Declare(verified(operation, kind))))
@@ -47,11 +50,13 @@ func verified(operation Operation, kind Kind) Capability {
 }
 
 func subjectOf(workspace string) Subject {
-	return Subject{WorkspaceID: workspace, ConnectionID: "conn-1", Operation: FetchCosts, ScopeID: "payer-1", PeriodID: "2026-10", Kind: ProviderOriginal}
+	return Subject{WorkspaceID: workspace, Provider: "aws", Mode: ModeProvider, SourceAccount: "acct-1", ScopeID: "payer-1", Operation: FetchCosts, Kind: ProviderOriginal,
+		PeriodStart: october, PeriodEnd: october.AddDate(0, 1, 0)}
 }
 
 func files(id string, revision uint64) Spec {
-	return Spec{ID: id, Subject: subjectOf("w1"), Provider: "aws", Version: "v1", Condition: usEast, Mode: ModeProvider, Revision: revision, Shape: Files}
+	return Spec{ID: id, WorkspaceID: "w1", Connection: "conn-1", Operation: FetchCosts, Kind: ProviderOriginal, ScopeID: "payer-1", PeriodStart: october,
+		PeriodEnd: october.AddDate(0, 1, 0), Version: "v1", Revision: revision, Shape: Files}
 }
 
 func pages(id string, revision uint64) Spec {
@@ -250,10 +255,11 @@ func TestStarting(t *testing.T) {
 		t.Errorf("a new collection: %+v", view)
 	}
 	for name, change := range map[string]func(*Spec){
-		"no identifier": func(s *Spec) { s.ID = "" }, "no workspace": func(s *Spec) { s.Subject.WorkspaceID = "" }, "a connection that is an address": func(s *Spec) { s.Subject.ConnectionID = "db://x" },
-		"an operation that fetches nothing": func(s *Spec) { s.Subject.Operation = Discover }, "no data kind": func(s *Spec) { s.Subject.Kind = NoKind },
-		"a scope that is text": func(s *Spec) { s.Subject.ScopeID = "payer one" }, "no period": func(s *Spec) { s.Subject.PeriodID = "" },
-		"no provider": func(s *Spec) { s.Provider = "" }, "no condition": func(s *Spec) { s.Condition = Condition{} }, "a revision of zero": func(s *Spec) { s.Revision = 0 },
+		"no identifier": func(s *Spec) { s.ID = "" }, "no workspace": func(s *Spec) { s.WorkspaceID = "" }, "a connection that is an address": func(s *Spec) { s.Connection = "db://x" },
+		"an operation that fetches nothing": func(s *Spec) { s.Operation = Discover }, "no data kind": func(s *Spec) { s.Kind = NoKind },
+		"a scope that is text": func(s *Spec) { s.ScopeID = "payer one" }, "no period start": func(s *Spec) { s.PeriodStart = time.Time{} },
+		"a period that ends at its start": func(s *Spec) { s.PeriodEnd = s.PeriodStart }, "a period that ends before it starts": func(s *Spec) { s.PeriodEnd = s.PeriodStart.Add(-time.Hour) },
+		"no version": func(s *Spec) { s.Version = "" }, "a revision of zero": func(s *Spec) { s.Revision = 0 },
 		"an unknown shape": func(s *Spec) { s.Shape = "stream" }, "a cursor on files": func(s *Spec) { s.Cursor = "c0" },
 	} {
 		spec := files("b", 5)
@@ -263,10 +269,13 @@ func TestStarting(t *testing.T) {
 	noCursor := pages("b", 5)
 	noCursor.Cursor = ""
 	b.no("pages without a start cursor", b.r.Start(noCursor), ErrInvalid)
+	europe := awsBinding()
+	europe.Connection, europe.Condition.Region = "conn-eu", "eu-west"
+	b.ok("a binding in another region", second(b.r.Bind("w1", europe)))
 	for name, change := range map[string]func(*Spec){
 		"an unknown capability":       func(s *Spec) { s.Version = "v2" },
-		"another region":              func(s *Spec) { s.Condition.Region = "eu-west" },
-		"a kind that is not declared": func(s *Spec) { s.Subject.Kind = DistributorSales },
+		"another region":              func(s *Spec) { s.Connection = "conn-eu" },
+		"a kind that is not declared": func(s *Spec) { s.Kind = DistributorSales },
 	} {
 		spec := files("b", 5)
 		change(&spec)
@@ -276,18 +285,12 @@ func TestStarting(t *testing.T) {
 	limited.State, limited.Reason = Limited, "partial"
 	b.r.Declare(limited)
 	sales := files("b", 5)
-	sales.Subject.Kind = DistributorSales
+	sales.Kind = DistributorSales
 	b.no("a limited capability", b.r.Start(sales), ErrRejected)
-	azure := verified(FetchCosts, ProviderOriginal)
-	azure.Provider = "azure"
-	b.r.Declare(azure)
-	other := files("b", 5)
-	other.Provider = "azure"
-	other.Subject.ScopeID = "payer-2"
-	b.no("a connection started under a second provider", b.r.Start(other), ErrConflict)
-	elsewhere := other
-	elsewhere.Subject.WorkspaceID = "w2"
-	b.ok("the same connection identifier in another workspace under another provider", b.r.Start(elsewhere))
+	b.no("an unbound connection", b.r.Start(func() Spec { s := files("b", 5); s.Connection = "conn-9"; return s }()), ErrNotFound)
+	elsewhere := files("b", 5)
+	elsewhere.WorkspaceID, elsewhere.ScopeID = "w2", "payer-2"
+	b.ok("the same connection identifier in another workspace", b.r.Start(elsewhere))
 	b.no("a start below the known revision", b.r.Start(files("b", 4)), ErrRejected)
 	if _, err := b.r.Collection("w1", "b"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("a refused start left a collection: %v", err)
@@ -305,7 +308,7 @@ func TestStarting(t *testing.T) {
 	b.r.Collection("w1", "a")
 	*b.now = b.now.Add(-2 * time.Hour)
 	late := files("late", 6)
-	late.Subject.ScopeID = "payer-9"
+	late.ScopeID = "payer-9"
 	b.ok("a start after the clock went back", b.r.Start(late))
 	if view := b.view("late"); !view.Started.Equal(start.Add(time.Hour)) {
 		t.Errorf("the registry's time went backwards to %s", view.Started)
@@ -320,7 +323,7 @@ func TestStarting(t *testing.T) {
 	small.no("a third collection although one is final", small.r.Start(files("c", 1)), ErrLimit)
 	small.ok("a repeated start at the limit", small.r.Start(files("b", 1)))
 	inOther := files("c", 1)
-	inOther.Subject.WorkspaceID = "w2"
+	inOther.WorkspaceID = "w2"
 	small.ok("another workspace has its own room", small.r.Start(inOther))
 }
 
@@ -528,21 +531,21 @@ func TestPages(t *testing.T) {
 		index++
 		id := fmt.Sprintf("bad-%d", index)
 		spec := pages(id, 5)
-		spec.Subject.ScopeID = id
+		spec.ScopeID = id
 		b.ok("start", b.r.Start(spec))
 		got, err := attempt(id)
 		b.state(name, got, err, Inconsistent)
 		b.no(name+", then abandoned", b.r.Abandon("w1", id, ByOperator), ErrRejected)
 	}
 	mixed := pages("mixed", 5)
-	mixed.Subject.ScopeID = "mixed"
+	mixed.ScopeID = "mixed"
 	b.ok("start", b.r.Start(mixed))
 	b.state("a page with rows", first(b.r.ReceivePage("w1", "mixed", "c0", "c1", 4, sum(7))), nil, Collecting)
 	b.state("an empty page with the checksum of a page that had rows", first(b.r.ReceivePage("w1", "mixed", "c1", "c2", 0, sum(7))), nil, Collecting)
 	b.state("an empty page with a checksum of its own", first(b.r.ReceivePage("w1", "mixed", "c2", "c3", 0, sum(8))), nil, Collecting)
 	b.state("a page with rows and the checksum of an empty page", first(b.r.ReceivePage("w1", "mixed", "c3", "", 2, sum(8))), nil, Collecting)
 	same := pages("zero", 5)
-	same.Subject.ScopeID = "zero"
+	same.ScopeID = "zero"
 	b.ok("start", b.r.Start(same))
 	b.state("an empty page", first(b.r.ReceivePage("w1", "zero", "c0", "c1", 0, sum(7))), nil, Collecting)
 	b.state("a second empty page with the same checksum", first(b.r.ReceivePage("w1", "zero", "c1", "", 0, sum(7))), nil, Collecting)
@@ -550,7 +553,7 @@ func TestPages(t *testing.T) {
 		t.Errorf("an empty chain: %v %+v", got, b.view("zero"))
 	}
 	total := pages("total", 5)
-	total.Subject.ScopeID = "total"
+	total.ScopeID = "total"
 	b.ok("start", b.r.Start(total))
 	b.no("a total of no pages", second(b.r.DeclareTotal("w1", "total", 0, 0)), ErrInvalid)
 	b.no("a total of negative rows", second(b.r.DeclareTotal("w1", "total", 1, -1)), ErrInvalid)
@@ -562,7 +565,7 @@ func TestPages(t *testing.T) {
 		t.Errorf("declared totals met: %s", got)
 	}
 	long := pages("long", 5)
-	long.Subject.ScopeID = "long"
+	long.ScopeID = "long"
 	b.ok("start", b.r.Start(long))
 	for page := 0; page < 6; page++ {
 		b.ok("page", second(b.r.ReceivePage("w1", "long", fmt.Sprintf("c%d", page), fmt.Sprintf("c%d", page+1), 1, sum(page+1))))
@@ -699,7 +702,7 @@ func TestContradictionsWhileInterruptedAndOtherExits(t *testing.T) {
 		if c.paged {
 			spec = pages(id, 5)
 		}
-		spec.Subject.ScopeID = id
+		spec.ScopeID = id
 		b.ok("start", b.r.Start(spec))
 		c.before(id)
 		b.ok("lost", b.r.AccessLost("w1", id, 1, PermissionWithdrawn))
@@ -713,14 +716,14 @@ func TestContradictionsWhileInterruptedAndOtherExits(t *testing.T) {
 		b.no(name+", the same report again", second(c.report(id)), ErrRejected)
 	}
 	plain := files("new-part", 5)
-	plain.Subject.ScopeID = "new-part"
+	plain.ScopeID = "new-part"
 	b.ok("start", b.r.Start(plain))
 	b.r.DeclareManifest("w1", "new-part", SourceListed, three)
 	b.ok("lost", b.r.AccessLost("w1", "new-part", 1, PermissionWithdrawn))
 	b.no("a part that was not verified yet, while interrupted", second(b.r.ReceivePart("w1", "new-part", three[0])), ErrRejected)
 	b.ok("leaving a collection whose part never matches", b.r.Abandon("w1", "new-part", PartUnverifiable))
 	paged := pages("expired", 5)
-	paged.Subject.ScopeID = "expired"
+	paged.ScopeID = "expired"
 	b.ok("start", b.r.Start(paged))
 	b.r.ReceivePage("w1", "expired", "c0", "c1", 10, sum(1))
 	b.ok("lost", b.r.AccessLost("w1", "expired", 1, CredentialExpired))
@@ -729,7 +732,7 @@ func TestContradictionsWhileInterruptedAndOtherExits(t *testing.T) {
 		t.Errorf("abandoned: %+v", view)
 	}
 	big := files("big", 5)
-	big.Subject.ScopeID = "big"
+	big.ScopeID = "big"
 	b.ok("start", b.r.Start(big))
 	b.r.DeclareManifest("w1", "big", SourceListed, three)
 	b.state("a second manifest longer than the limit", first(b.r.DeclareManifest("w1", "big", SourceListed, parts(4))), nil, Inconsistent)
@@ -740,12 +743,12 @@ func TestContradictionsWhileInterruptedAndOtherExits(t *testing.T) {
 	sales := verified(FetchCosts, DistributorSales)
 	b.ok("declare", second(b.r.Declare(sales)))
 	third := files("sales", 2)
-	third.Subject.Kind = DistributorSales
+	third.Kind = DistributorSales
 	b.filled(third, 1)
 	b.gaps("sales")
 	b.filled(files("orig", 4), 2)
 	b.gaps("orig")
-	if got := b.standings(third.Subject); got != "sales @1 known 2" {
+	if got := b.standings(b.about(third)); got != "sales @1 known 2" {
 		t.Errorf("a distributor's sales data is a subject of its own: %s", got)
 	}
 	b.ok("retired", b.r.Retire("w1", "sales", RetireByOperator))
@@ -753,11 +756,11 @@ func TestContradictionsWhileInterruptedAndOtherExits(t *testing.T) {
 		t.Errorf("completing a retired collection again: %v %v", missing, err)
 	}
 	b.ok("a changed source reported through a retired collection", b.r.SourceChanged("w1", "sales", 3))
-	if view, _ := b.r.Effective(third.Subject); view.Known != 3 || view.Collection != nil || view.Others[0].Origin != SourceListed || !view.Moved.Equal(*b.now) {
+	if view, _ := b.r.Effective(b.about(third)); view.Known != 3 || view.Collection != nil || view.Others[0].Origin != SourceListed || !view.Moved.Equal(*b.now) {
 		t.Errorf("after the retirement: %+v", view)
 	}
 	waiting := files("waiting", 9)
-	waiting.Subject.ScopeID = "waiting"
+	waiting.ScopeID = "waiting"
 	b.ok("start", b.r.Start(waiting))
 	b.ok("a wait exactly at the bound", b.r.Throttled("w1", "waiting", time.Hour))
 }
@@ -841,17 +844,17 @@ func TestWhatCounts(t *testing.T) {
 	}
 
 	invoices := files("i", 3)
-	invoices.Subject.Operation = FetchInvoices
+	invoices.Operation = FetchInvoices
 	b.filled(invoices, 2)
 	b.gaps("i")
 	forma := files("p", 9)
-	forma.Subject.Kind = ProForma
+	forma.Kind = ProForma
 	b.filled(forma, 1)
 	b.gaps("p")
-	if got := b.standings(invoices.Subject); got != "i @1 known 3" {
+	if got := b.standings(b.about(invoices)); got != "i @1 known 3" {
 		t.Errorf("invoices are a subject of their own: %s", got)
 	}
-	if got := b.standings(forma.Subject); got != "p @1 known 9" {
+	if got := b.standings(b.about(forma)); got != "p @1 known 9" {
 		t.Errorf("a pro forma is a subject of its own: %s", got)
 	}
 	if got := b.standings(about); got != "a/stale b=duplicate c=retired d=retired e=newer @6 known 6" {
@@ -869,7 +872,7 @@ func TestWhatCounts(t *testing.T) {
 	}
 	twoPaged := func(id string, split int64) {
 		spec := pages(id, 1)
-		spec.Subject.ScopeID = "paged"
+		spec.ScopeID = "paged"
 		b.ok("start", b.r.Start(spec))
 		b.r.ReceivePage("w1", id, "c0", "c1", split, sum(int(split)))
 		b.r.ReceivePage("w1", id, "c1", "", 30-split, sum(int(100-split)))
@@ -888,7 +891,7 @@ func TestWhatCounts(t *testing.T) {
 	sums.ScopeID = "sums"
 	for index, id := range []string{"s1", "s2"} {
 		spec := pages(id, 1)
-		spec.Subject = sums
+		spec.ScopeID = sums.ScopeID
 		b.ok("start", b.r.Start(spec))
 		b.r.ReceivePage("w1", id, "c0", "", 30, sum(50+index))
 		b.gaps(id)
@@ -900,7 +903,7 @@ func TestWhatCounts(t *testing.T) {
 	bytes.ScopeID = "bytes"
 	for index, id := range []string{"f1", "f2"} {
 		spec := files(id, 1)
-		spec.Subject = bytes
+		spec.ScopeID = bytes.ScopeID
 		b.ok("start", b.r.Start(spec))
 		list := parts(1)
 		list[0].Checksum = sum(70 + index)
@@ -916,7 +919,7 @@ func TestWhatCounts(t *testing.T) {
 func TestTheOtherWorkspaceSeesNothing(t *testing.T) {
 	b := open(t, testLimits)
 	theirs := files("a", 5)
-	theirs.Subject.WorkspaceID = "w2"
+	theirs.WorkspaceID = "w2"
 	b.ok("their start", b.r.Start(theirs))
 	b.ok("a collection of our own, so that our workspace exists", b.r.Start(files("ours", 5)))
 	b.ok("their manifest", second(b.r.DeclareManifest("w2", "a", SourceListed, parts(1))))
@@ -953,7 +956,7 @@ func TestEachPartAndPageCountsOnceUnderConcurrency(t *testing.T) {
 	b.ok("start", b.r.Start(files("f", 1)))
 	b.ok("manifest", second(b.r.DeclareManifest("w1", "f", SourceListed, parts(40))))
 	paged := pages("p", 1)
-	paged.Subject.ScopeID = "paged"
+	paged.ScopeID = "paged"
 	b.ok("start", b.r.Start(paged))
 	var group sync.WaitGroup
 	for worker := 0; worker < 8; worker++ {

@@ -1,0 +1,294 @@
+---
+type: Design
+title: Synthetic first adapter, connection trust, provider profiles and collection operations for W-05
+description: Records what of W-05 exists after HB-184, HB-237, HB-182 and HYB-181, and designs a synthetic first adapter behind a structural mode, provider profiles and bindings, call budgets, revision correction, a durable journal, connection authentication and push verification, commands, overlap and retention as ten mergeable steps with provisional installation defaults and the independent review's conditions; the Python join is blocked.
+status: draft
+ticket: HYB-185
+updated: 2026-11-30
+---
+
+# 1. Facts
+
+Read on 2026-11-30 in the worktree `/private/tmp/hyb185` (branch `feat/HYB-185-adapter`, main `08dcabd5`). Planning: `docs/planning/v1.16/requirements.md:95-105` (HB-05), `detailed-requirements.md:33-41` (AR-02), `:173-181` (DB-02), `:439-447` (QA-07), `:495-505` (RT-01), `work-breakdown.md:77-84` (W-05), `delivery-plan.md:42` (D07: an adapter and a failure simulator are possible, a support declaration is not), `provider-profiles.md:13-58`. Previous record: `docs/features/HB-184/verification.md`.
+
+## Exists in modules, with no production caller
+
+- **Capability gate and collection ledger** (`modules/connectors`, HB-184). `Declare` (`registry.go:130`), `Permit` (`:158`), `Start` (`:197`), `DeclareManifest`/`ReceivePart` (`:261`, `:308`), `DeclareTotal`/`ReceivePage` (`:352`, `:380`), `Throttled` (`:425`), `AccessLost`/`Resume` (`:444`, `:467`), `SourceChanged` (`:490`), `Abandon` (`:503`), `Complete` (`:584`), `Adopt` (`:612`), `Retire` (`:634`), `Collection`/`Effective` (`:674`, `:683`). Support is `verified|limited|unsupported` and only `verified` proceeds (`types.go:84-117`); evidence is a bare ID (`types.go:98`). `Subject` includes `ConnectionID` and an opaque `PeriodID` (`types.go:145-156`). Capabilities are installation-wide, collections per workspace. `grep` finds no importer of `modules/connectors` outside the package.
+- **Connection trust** (`modules/trust`, HB-237). Two-person `ProposeConnection`/`ApproveConnection` with pinned fingerprints and endpoints (`registry.go:208`, `:260`), `Admit` of a presented fingerprint, workspace and endpoint (`:374`), Ed25519 keys with `NotBefore/NotAfter` (`push.go:80-170`), `Verify` of a signed push with skew, replay store and body-free quarantine (`push.go:226-275`), destinations checked on dialled address and redirects (`destination.go:271`, `:293`). No importer outside the package; the server's `s.trust` is `trustchange` (`server.go:181`). HB-237 residual: TLS termination and chain validation are not built.
+- **Source envelope** (`modules/sourceenvelope`, HYB-181 step 6). `Submit(Connection{ID, Workspace, Source, Scopes}, Envelope)` checks the RT-01 fields, tenant, source and scope (`store.go:72-125`), stores corrections; `Apply` always returns `Blocked` on data grace, calculation lock, issuance lock and late data (`store.go:242`, `types.go:64`). Not constructed in the server.
+- **Onboarding roles** (`modules/onboarding`, HB-182): `setup`, `export_writer`, `collector_reader` (`types.go:115-117`), runs and readiness. No server caller.
+- **ERP adapter precedent** (`modules/erpadapters`, HB-227): evidence levels `declared|simulated|sandbox|production` (`types.go:32-35`, `:68`) with actor, time and revocation (`:126-140`).
+- **Intake** (`modules/intake`, HB-186): staged artifacts and immutable manifests keyed by `Subject{WorkspaceID, Provider, Scope, Period}` (`types.go:48-57`); `Spec.Collection` is an optional free ID (`types.go:116`, `registry.go:133`). Used by the candidate source path (`apps/api/server/candidatesource.go:180`, `:242`, location `synthetic-memory`).
+
+## Wired in the server
+
+- Inbox: `erpWebhook` calls `s.inbound.Verified` and then `receiveERPEvent` (`inbox.go:142-216`). `s.inbound` is always `standInVerifier{}` (`server.go:300`), mode `sample_stand_in` (`inbox.go:42-48`); `erpWebhook` has no caller and there is no inbound HTTP endpoint. Source binding commands `event_source_bind|approve|unbind` use `administer_channels|approve_channels|stop_channels` (`inboxcmds.go:15-25`, `:167-177`).
+- Egress registry built with sample limits (`server.go:376`, `integrationdeps.go:30-59`); the webhook sender pins dialled addresses and refuses redirects (`webhooksender.go:61-112`). The server serves no TLS listener (`grep ServeTLS`: none).
+- Jobs: kind table `jobKindTable` (`jobcmds.go:39`), limits from it (`bulkcleanup.go:22-35`). Settings: `AccessSetting{Name, Flag, Unit, Default, Min, Max}` (`settings.go:114-126`); integers only.
+- Durable file ledgers exist for access decisions (`modules/decisionledger`, opened in `ledger.go:52` under `s.cfg.Data`).
+
+## Python import path
+
+`modules/focus_import` (HB-27, Postgres schema `hb_focus`): `configure_connection`, `register`, `collect`, `confirm`, `publish` and `query` (`collection.py:40-202`) with its own deliveries, manifests and `source_revision` (`collection.py:134`). Go reaches it only through the read proxy for six reader paths, including `/api/focus-collection-status` on `127.0.0.1:8810` (`readers.go:27-39`, `:73`). Nothing records a Python delivery in `modules/connectors`, so one period can be counted from both paths (HB-184 limit). No Go-workspace-to-Python-tenant mapping was found (inferred from the absence of any `tenant` handling in `readers.go`).
+
+## Conflicts found
+
+- **Planning** names `supported / limited / unsupported / unverified` (`provider-profiles.md:51`). **Code** has `verified`, and treats `unverified` as "not declared" (`Unknown`).
+- D07 forbids claiming support, but the gate lets only `verified` proceed. As it stands, a synthetic adapter could not run without a false `verified`.
+- `permitted()` admits only `Allowed` at the collection's capability revision (`registry.go:170-173`). It gates `Resume` (`:482`) and `Complete` (`:596`). `CollectionView.Completion` is an installation-wide counter (`registry.go:600-601`, `types.go:287`).
+- The Python collection status declares itself `financial_authority: False`, `upstream_completeness: unverified` and `original_availability: not-checked` (`collection_status.py:85-92`). D05 forbids fixing an operational key for export overlap (`delivery-plan.md:40`).
+
+# 2. Decision
+
+- Reuse `connectors`, `trust`, `sourceenvelope`, `intake`, `jobs`, `egress` and the inbox. Add one new package, `modules/sourcesim`, which is the synthetic provider. Its name is free (`ls modules` on 2026-11-30).
+- **Synthetic is a structural mode, never verification.**
+  - Add the state `Simulated` and the mode `synthetic`. They are admitted only for fixture digests registered with the registry when it is built.
+  - `Verified` is switched off when the registry is built.
+  - Synthetic collections are never countable on any billing path.
+  - A real provider can only be `limited` or `unsupported` (D07).
+- **The connection comes from an approved binding, not from the caller.** `Start` takes the condition, subject and mode from a binding. The binding references an approved trust connection. This replaces the HB-184 rule "whatever the caller states".
+- **Subject.** It is keyed by provider, source account, scope, operation, kind and a half-open period. The connection is recorded on each collection but is not in the subject (default).
+- **Overlap.** HB-05 decides only one thing: the parent payer's original is collected once and attribution is derived from it. Every other overlap is D05. Such overlaps are detected and not counted.
+- **Python join.** It is blocked; see section 7.
+- **Alternatives rejected:**
+  - Declaring the synthetic adapter `verified`: this breaks D07.
+  - Allowing any `synthetic-*` id: any caller could then name one.
+  - Recording Python deliveries as completed `source_listed` collections: Python states that it has no financial authority.
+
+# 3. Provisional defaults
+
+All are recorded for the owner's confirmation. Integer settings use `AccessSetting` and are read at start. String values are config flags.
+
+| Decision | Value | Setting or constant | Reference |
+| --- | --- | --- | --- |
+| First provider | `synthetic-cloud`, adapter `sourcesim-v1`, an embedded fixture simulator | constant | HB-184 undecided; D07 |
+| What counts as verification | simulated evidence equal to the embedded fixture SHA-256, with verifier `system:sourcesim`. No real verification: `AllowVerified=false` | constant | D07; `provider-profiles.md:54` |
+| Evidence validity | 90 days (1–3650); expiry answers `expired` | setting `connector_evidence_validity_days` | provider-profiles "진단 유효기간" |
+| Source revision per provider | synthetic: the fixture's integer `revision`. Real: `undecided`, and `Start` is refused | constant per profile | HB-184 undecided |
+| Invoice API and file paths | synthetic: `modules/sourcesim/fixtures/<scope>/<period>/{manifest.json,cost-<n>.jsonl,invoice-<n>.json}`. Real: blocked | constant | HB-05-D |
+| Call limits | 60 calls/min (1–6000); 2 concurrent calls (1–64) per provider and workspace; 10000 calls per collection lineage (10–1000000), journaled; wait cap 900 s (1–86400) | settings `connector_calls_per_minute`, `connector_concurrency`, `connector_collection_call_budget`, `connector_max_wait_seconds` | HB-05 대량 처리 |
+| Count stale / withdrawn | no | settings `connector_count_stale`, `connector_count_withdrawn` = 0 (0–1) | HB-184 undecided |
+| Count conflicted | never; no setting is offered | constant (D05) | D05 |
+| Count synthetic | never | constant | D07 |
+| Connection in the subject | no | flag `--connector-subject-key=source` (alternative: `connection`). It is fixed once the journal holds a collection, and a changed value refuses to start | HB-184 undecided |
+| Parent covers member | the parent original counts. A member export stands `covered` only for the same provider and `Kind`, within that member's membership period. Attribution is derived from the parent's parts | constant | HB-05; `provider-profiles.md:30` |
+| Containing period / partial overlap | both stand `overlapping`; neither counts until one is retired | constant (D05) | D05 |
+| Revision correction | two persons and a rationale; not below the highest completed revision | constant | HB-184 limit |
+| Validation repeats | 3 per configuration hash per day (1–20) | setting `connector_validate_attempts` | AUD-DB-02 |
+| Push skew / key life | 300 s (1–3600) / 365 days (1–3650) | settings `connector_push_skew_seconds`, `connector_key_life_days` | AR-02 "설정 계약" |
+| Inbound listener | disabled. It starts only when address, server certificate, server key and client CA are all set | flags `--connector-inbound-address`, `--connector-tls-cert`, `--connector-tls-key`, `--connector-client-ca` | AR-02 |
+| Ledger capacity | capabilities 1000; collections 10000 per workspace; parts 10000; pages 100000; 16 GiB and 100 M rows per part | settings `connector_capabilities`, `connector_collections`, `connector_parts`, `connector_pages`; bytes and rows constant | HB-184 `Limits` |
+| Collection retention | 3650 days (30–36500). Effective, held and manifest-referenced collections are never evicted. Tombstones keep id and digest | setting `connector_collection_retention_days` | retention-access.md:73 |
+
+# 4. Review conditions
+
+The independent design review returned these results:
+
+- **Approved with conditions:** steps 1–4 and 6 (old numbering).
+- **Corrections and re-review needed:** step 5 (overlap) and step 8 (AR-02).
+- **Rejected:** step 9 (the Python join).
+
+Each condition below is written into the steps. Steps 7 (AR-02) and 9 (overlap) must pass re-review of this revision before they start.
+
+- **B1, synthetic gate (step 1–2).**
+  - Exact admission rule: `permitted(c)` is `answer == Allowed && rev == c.capability && c.mode == provider`, or `answer == Simulated && rev == c.capability && c.mode == synthetic && simulators[c.provider] == c.evidenceDigest`. The same predicate is used in `Start`, `Resume` and `Complete`. `Allowed` is not widened.
+  - `Subject.Provider` is added in step 2.
+  - `Mode` is a field on `CollectionView` and `EffectiveView`. `Countable` is false for `synthetic` regardless of any setting.
+  - `NewRegistry(Config{Simulators map[provider]digest, AllowVerified bool})`. The server passes `sourcesim.Fixture()` and the constant `false`.
+- **B2, overlap (step 9).**
+  - Period containment and partial overlap become `overlapping` and are not counted (D05).
+  - Parent/member coverage needs the member's membership period and the same `Kind` and provider.
+- **B3, Python join.** Blocked on D05 and D07, and not redesigned. A non-countable observation would still need a stable key that matches a Python delivery to a provider scope, and that key is D05.
+- **B4, AR-02 (step 7).** The verifier interface changes; there is a verifier per workspace; the workspace comes from the path; server certificate and key flags are added; the binding references an approved trust connection.
+- **Also:**
+  - `Completion` is counted per workspace.
+  - The synthetic mode is bound to the connector binding and is immutable, because `Envelope` has no mode field.
+  - The subject key is a flag, not an `AccessSetting`.
+  - Counting a conflicted collection is not offered.
+
+# 5. Steps
+
+Each step merges on its own, keeps `go test -race ./...` green, keeps files under 1,500 lines, and records its review in `docs/features/HYB-185/review.md`. Sizes are estimates. `registry.go` (720 lines) is split in step 1.
+
+## Step 1. Evidence, simulated mode and the Verified switch (~650 lines; financial and security review)
+
+- **Files.** `modules/connectors`: new `capability.go` (moved from `registry.go:126-175`), `types.go`, tests.
+- **Changes.**
+  - `Evidence{Level, Reference, Verifier, ProductVersion, CheckedAt, ValidUntil}`.
+  - `Support` gains `Simulated`; `Answer` gains `simulated` and `expired`.
+  - `Config{Simulators, AllowVerified}` is fixed in `NewRegistry`.
+  - `Declare(Simulated)` needs a provider in `Simulators`, a `Reference` equal to its digest and verifier `system:sourcesim`.
+  - `Declare(Verified)` with `AllowVerified=false` gives `ErrRejected` (`verification_disabled`).
+  - `permitted` follows B1. `Start` stores the collection's mode and evidence digest.
+  - `Completion` becomes a per-workspace counter.
+- **Invariants.**
+  - Without `AllowVerified`, nothing answers `allowed`.
+  - Simulated is never `allowed`.
+  - A synthetic collection never completes under a provider capability, nor the reverse.
+  - Expiry blocks `Resume` and `Complete` like a re-declaration.
+- **Refusals.** A digest or verifier mismatch; a provider not registered as a simulator; validity past or over the setting; the clock going back.
+
+## Step 2. Subject, provider profiles and connection binding, DB-02 (~850 lines; tenant and financial review)
+
+- **Files.** New `modules/connectors/profiles.go` and `bindings.go`, `types.go`, tests.
+- **Subject.** `Subject{WorkspaceID, Provider, SourceAccount, ScopeID, Operation, Kind, PeriodStart, PeriodEnd}` (half-open, RFC 3339), with `ConnectionID` kept on the collection. The subject key follows the flag. Synthetic and real providers therefore never share a subject.
+- **Profile.** It holds the ProfileEvidence fields (`provider-profiles.md:24`), the revision rule and the alternative path. Role vocabularies are constants from `provider-profiles.md:30-36`, marked "as of planning, not re-verified". None of them can be activated.
+- **Binding.** `Binding{Connection, TrustConnection, Provider, Mode, Profile, Condition, SourceAccount, Scopes, Members[{Scope, From, To}], From, To}`.
+  - `Mode` is immutable.
+  - A provider-mode binding requires `TrustConnection` to be an approved `modules/trust` connection in the same workspace. That check is wired in step 7; until then only synthetic bindings, which need no trust connection, are accepted.
+  - `Start` derives condition, subject and mode from the binding, and refuses a period outside the relationship, a wrong role or a wrong source kind with `limited` or `unsupported` and the alternative path.
+  - Validation results are cached per configuration hash (AUD-DB-02).
+- **Refusals.**
+  - a second provider on one connection;
+  - another workspace;
+  - members outside the parent or with no membership period;
+  - a root or broad administrator credential (a deny list);
+  - revision rule `undecided`;
+  - a retired binding.
+
+## Step 3. Adapter interface and the synthetic provider (~850 lines; security review)
+
+- **Files.** New `modules/connectors/adapter.go`, which defines `Adapter` with `Discover`, `ValidateConnection`, `FetchCosts`, `FetchInvoices` and `Checkpoint`. New `modules/sourcesim` (`sim.go`, `faults.go`, `fixtures/`, tests).
+- **Simulator.**
+  - It reads embedded fixtures for parent `synthetic-payer` with members `synthetic-member-a` and `synthetic-member-b` (each with a membership period), over two months, with one invoice per month.
+  - `Fixture()` returns the digest.
+  - A `FaultPlan` injects: a missing or corrupt part, a repeated page, a loop, 429, a withdrawn permission, a changed source, a revision reported too high, and a member export.
+  - It imports no `net` package and has no dialer.
+- **Envelopes.** Rows map to `sourceenvelope.Envelope{Class: cost, CostOrigin: "synthetic", Quality: "synthetic"}`. These values are inferred, because no enumeration exists (`envelope.go:104`). The synthetic mode is read from the binding, never from the envelope.
+- **Refusals.** An unknown scope or period gives `unsupported` with an alternative. The server builds the simulator only with an empty fault plan.
+
+## Step 4. Collection runner, call budgets and envelopes (~800 lines; financial and tenant review)
+
+- **Files.** New `apps/api/server/collector.go`, `collectorlimits.go`, `connectorsettings.go` and tests. `server.go` builds `s.connectors` (with the B1 config), `s.envelopes` and `s.collector`. `jobcmds.go` adds kind `connector_collect` with worker `system:collector`, not repeatable.
+- **Runner.**
+  - `Permit` and `Start` run under `s.domain`. The adapter runs outside the lock, through a per-(workspace, provider) semaphore and a token bucket.
+  - Before each report, under the lock, it re-checks the permit revision and that the binding is not retired.
+  - 429 gives `Throttled`.
+  - When the lineage budget is spent it calls `Abandon(limit_reached)`.
+  - Rows go to `s.envelopes.Submit` with the binding's connection, workspace and scopes.
+  - `Complete` happens only after every envelope is stored or is a duplicate; otherwise gap `envelopes_unstored`.
+- **Invariants.**
+  - No call exceeds the budget or the concurrency limit.
+  - The tenant comes only from the binding.
+  - A binding retired mid-run gives `Abandon(binding_retired)`, a new reason.
+- **Refusals.** An unbound or retired connection; an expired capability; another workspace; an assistant actor.
+
+## Step 5. Operator correction of a revision reported too high (~350 lines; financial review)
+
+- **Files.** `modules/connectors`: new `correction.go` and tests.
+- **Changes.** `ProposeRevisionCorrection(subject, from, to, rationale, actor)` and `ApproveRevisionCorrection(..., approver)` lower the known revision. Superseded collections stay superseded. Both actors are recorded and shown in `Effective`.
+- **Refusals.**
+  - `to` below the highest completed revision;
+  - `from` that is not the current revision;
+  - self-approval;
+  - a non-human or assistant actor;
+  - a correction that is still open.
+
+## Step 6. Durable connector and trust journal (~750 lines; financial and security review)
+
+- **Files.** New `apps/api/server/connectorjournal.go` and tests. Small `Restore` entry points in `modules/connectors` and `modules/trust`.
+- **Journaled:**
+  - capability declarations;
+  - bindings and their retirement;
+  - proposals and approvals of adoption, retirement and revision correction;
+  - call budget consumed per collection lineage;
+  - record kinds that step 7 fills: trust connections, keys, replay-store entries until their skew window passes, and workspace verifier selection.
+- **Restart.** The journal is in the installation data directory and replays at start before any command is admitted. Running collections are not journaled; the runner restarts them as a new collection in the same lineage, with the consumed budget.
+- **Inferred.** Reusing the `decisionledger` file format must be checked; otherwise a sibling append-only file is used, with the same size bound and corruption refusal.
+- **Refusals.** A corrupt or truncated journal stops start-up with `ErrConfig`; a changed subject-key flag refuses to start.
+
+## Step 7. Connection authentication, tenant binding, endpoints and push, AR-02 (~900 lines; security and tenant review; re-review required)
+
+- **Files.** New `apps/api/server/sourcetrust.go`, `sourcepush.go` and `sourcetrustcmds.go`, with tests. `inbox.go` and `server.go`.
+- **Interface.** `SourceVerifier` becomes `Verify(in Inbound) (Admitted, error)` with:
+  - `Inbound{PathWorkspace, Endpoint, PeerFingerprint, Push trust.Push, Event events.Event}`;
+  - `Admitted{Workspace, Connection, EventIDs}`.
+  - `erpWebhook` and the source push take workspace and connection only from `Admitted`.
+- **Per workspace.** `s.verifiers map[workspace]SourceVerifier` is journaled. A workspace with an approved trust connection uses `trustVerifier`. The stand-in remains only for the sample workspace with no trust connection, and the push endpoint refuses it (N-c).
+- **Admit.** `Presented.Workspace` is the `{workspace}` segment of `POST /api/v1/sources/{workspace}/push`. `Endpoint` is the fixed endpoint ID `sources.push`, because `trust.validID` accepts only `[A-Za-z0-9._:-]` and refuses a path (re-review). A positive test admits a correctly signed push. And `Fingerprint` is the SHA-256 of the verified peer leaf certificate. `Admit` refuses a fingerprint that is not pinned in that workspace. `Verify` then checks signature, key version, time and event ids.
+- **Binding.** The workspace, source and scope of the push must equal the connector binding, which references this trust connection. Only then do the inbox or the envelope store see the push.
+- **TLS.** The listener uses `tls.RequireAndVerifyClientCert` with the client CA and the server certificate and key. Tests use handlers with a test CA and a synthetic `r.TLS`, and bind no port.
+- **Outbound.** Future adapters dial only through `CheckAddress` and `CheckRedirect`.
+- **Commands.** `source_connection_propose|approve|revoke` and `source_key_add|approve|retire`, two-person.
+- **Refusals.**
+  - another certificate;
+  - a mismatch between the path workspace and the pinned workspace;
+  - a tenant mismatch with the binding;
+  - a forged, expired, stale or replayed push, including one replayed after a restart;
+  - an unapproved endpoint;
+  - a forbidden address, metadata address or redirect;
+  - the stand-in on the endpoint.
+
+## Step 8. Commands, permissions and reads (~900 lines; tenant, security and public-contract review)
+
+- **Files.** New `apps/api/server/connectorcmds.go`, `connectorread.go` and tests. `modules/auth/types.go` gets new actions `administer_connectors`, `operate_collections` and `approve_collection_counting`, with the role mapping. Also `openapi.go` and `boundary.go`.
+- **Commands.**
+  - `connector_capability_declare`: simulated with a registered digest, limited or unsupported. `verified` gives `provider_verification_blocked`.
+  - `connector_binding_propose|approve|retire`.
+  - `collection_run`: accepted; returns the job id.
+  - `collection_resume|abandon`.
+  - `collection_adopt_propose|approve` and `collection_retire_propose|approve`.
+  - `source_revision_correct_propose|approve`.
+- **Reads.** `GET /api/v1/collections/{id}` and `GET /api/v1/collection-subjects?...`. Both are workspace-scoped, return 404 for another workspace, and carry `mode` and `countable`. Until step 9's coverage refusal exists, `countable` is false for every collection (re-review).
+- **Refusals.** Self-approval; an API client on an approval; an assistant actor; a stale proposal; another workspace, refused as `permission_denied`.
+
+## Step 9. Overlap and parent attribution (~650 lines; financial review; re-review required)
+
+- **Files.** New `modules/connectors/overlap.go` and tests.
+- **Coverage.** A completed parent collection covers a member subject only when all of these hold: the same provider, the same `Kind`, the member listed in the parent's binding, and the period within that member's membership period. The member then stands `covered`, and `Adopt` of it is refused. `Attribution(member)` returns the parent's parts tagged with that member.
+- **Other overlap.** Containing periods, partial overlap and two source accounts claiming one scope all give `overlapping` on every side. `Effective.Countable` is false for all of them until one is retired (D05).
+- **Countable.** `Countable` is false for synthetic, conflicted, `overlapping` and `covered` collections, and for stale or withdrawn ones unless the setting allows.
+- **Invariant.** This is a property test. Per source account, kind and instant, at most one collection's rows count, and none in synthetic mode.
+
+## Step 10. Retention (~450 lines; financial review)
+
+- **Files.** New `modules/connectors/retention.go`, the journal record kinds, and tests.
+- **Eviction.** `Evict(now, retention)` removes final collections older than the retention. It never removes an effective collection, one referenced by `intake.Spec.Collection`, or one under a hold. Each removal leaves a journaled tombstone, and reuse of a tombstoned id is refused.
+
+# 6. Tests
+
+- **Literal tests.** One per refusal above, run against a second workspace that exists. Every setting at its minimum and maximum and out of range.
+- **Reviewer additions.**
+  - A synthetic subject and a real subject of the same scope stay apart (step 2).
+  - With `AllowVerified=false`, no production path reaches `Verified` or `allowed`: every server constructor and command is checked (steps 1 and 8).
+  - `Countable` is false for synthetic collections on every read and every billing projection (steps 1 and 9).
+  - `Completion` does not leak across workspaces (step 1).
+  - A binding retired mid-run is caught (step 4).
+  - The call budget holds across a restart (step 6).
+  - A replay after a restart is refused (steps 6 and 7).
+  - A mismatch between the `Admit` path workspace and the pinned workspace is refused (step 7).
+- **Property tests.** Extensions of the HB-184 model, with fixed seeds:
+  - the B1 predicate;
+  - no double count under parent, member and period overlap;
+  - corrections never going below a completion.
+- **Synthetic fault scenarios.** The HB-05 injections run end to end through the runner against `sourcesim`. They are recorded as synthetic, not as HB-05 acceptance.
+- **AR-02 negatives.** Wrong certificate, wrong tenant, forged, expired, replayed, metadata address, forbidden redirect.
+- **Mutation runs.** One per step on the new files, cleaning GOCACHE per batch.
+- **Not tested.** Any real provider, real certificate authority, network or quota.
+
+# 7. Out of scope and blocked
+
+- **Blocked on D07.**
+  - Real provider adapters and verification, and `AllowVerified=true`.
+  - Real invoice APIs, file paths, revision rules and quotas.
+  - The TokenMeter and HawkEye full export contract (HB-05-D).
+  - HB-05 acceptance, BILL01, COM01, PO07 and FD03 stay NOT_RUN.
+- **Blocked on D05.**
+  - Which overlapping export, containing period or partial period counts.
+  - Counting conflicted collections.
+- **Blocked on D05 and D07: the Python join.**
+  - The Python status declares no financial authority, unverified completeness and an unchecked original (`collection_status.py:85-92`).
+  - Matching a delivery to a provider scope needs a stable key, which is D05.
+  - The HB-184 limit "nothing may read both for one period" remains an operating rule.
+- **Blocked on RT-01 rules.** Envelope application (`sourceenvelope.Apply`). The result return stays with HYB-181.
+- **Blocked on D06.** The final retention policy and deletion of raw originals.
+- **Out of scope.**
+  - Screens S01, S02, S03 and P02.
+  - QA-02 final evidence.
+  - QA-07 role wiring (HB-182).
+  - Certificate issuance and rotation.
+  - Deployment.
+- **Unchanged HB-184 limits.**
+  - A believed wrong page that never repeats.
+  - A contradiction after completion, recorded nowhere.
+  - Two honest identical pages ending a collection as `inconsistent`.

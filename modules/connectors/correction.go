@@ -117,8 +117,7 @@ func (r *Registry) topic(about Subject) (*subject, error) {
 	return held.subjects[about], nil
 }
 
-func (r *Registry) ProposeRevisionCorrection(about Subject, from, to uint64, rationale string, actor Actor) (CorrectionView, error) {
-	defer r.leave()
+func (r *Registry) doProposeRevisionCorrection(about Subject, from, to uint64, rationale string, actor Actor) (CorrectionView, error) {
 	if !r.enter() || from == 0 || to == 0 || !validRationale(rationale) {
 		return CorrectionView{}, ErrInvalid
 	}
@@ -148,8 +147,7 @@ func (r *Registry) ProposeRevisionCorrection(about Subject, from, to uint64, rat
 	return topic.open.view, nil
 }
 
-func (r *Registry) ApproveRevisionCorrection(about Subject, proposal uint64, approver Actor) (CorrectionView, error) {
-	defer r.leave()
+func (r *Registry) doApproveRevisionCorrection(about Subject, proposal uint64, approver Actor) (CorrectionView, error) {
 	if !r.enter() || proposal == 0 {
 		return CorrectionView{}, ErrInvalid
 	}

@@ -65,3 +65,9 @@ func (g *callGate) highest() int {
 	defer g.mu.Unlock()
 	return g.peak
 }
+
+func (g *callGate) idle(at time.Time) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.active == 0 && len(g.slots) == 0 && !g.next.After(at)
+}

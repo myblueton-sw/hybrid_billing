@@ -106,6 +106,10 @@ type Registry struct {
 	capabilities map[capKey]*capability
 	spaces       map[string]*space
 	profiles     map[string]Profile
+	recorder     Recorder
+	replaying    bool
+	replayAt     time.Time
+	failed       bool
 }
 
 func NewRegistry(limits Limits, clock func() time.Time, config Config) (*Registry, error) {
@@ -139,10 +143,13 @@ func (r *Registry) enter() bool {
 		return false
 	}
 	r.mu.Lock()
-	if !r.built {
+	if !r.built || r.failed {
 		return false
 	}
 	read := r.clock()
+	if r.replaying {
+		read = r.replayAt
+	}
 	r.back = read.Before(r.last)
 	if read.After(r.last) {
 		r.last = read
@@ -178,8 +185,7 @@ func (s *subject) raise(revision uint64, at time.Time) {
 	}
 }
 
-func (r *Registry) Start(spec Spec) error {
-	defer r.leave()
+func (r *Registry) doStart(spec Spec) error {
 	if !r.enter() || !spec.valid() {
 		return ErrInvalid
 	}
@@ -242,8 +248,7 @@ func (r *Registry) validPart(given Part) bool {
 	return validID(given.ID) && validChecksum(given.Checksum) && given.Bytes >= 0 && given.Bytes <= r.limits.MaxBytes && given.Rows >= 0 && given.Rows <= r.limits.MaxRows
 }
 
-func (r *Registry) DeclareManifest(workspace, id string, origin Origin, parts []Part) (State, error) {
-	defer r.leave()
+func (r *Registry) doDeclareManifest(workspace, id string, origin Origin, parts []Part) (State, error) {
 	found, err := r.find(workspace, id)
 	if err != nil {
 		return "", err
@@ -289,8 +294,7 @@ func (r *Registry) DeclareManifest(workspace, id string, origin Origin, parts []
 	return found.state, nil
 }
 
-func (r *Registry) ReceivePart(workspace, id string, given Part) (State, error) {
-	defer r.leave()
+func (r *Registry) doReceivePart(workspace, id string, given Part) (State, error) {
 	found, err := r.find(workspace, id)
 	if err != nil {
 		return "", err
@@ -333,8 +337,7 @@ func (c *collection) contradicted() bool {
 	return c.total != nil && (len(c.chain) > c.total.pages || (c.ended && (len(c.chain) != c.total.pages || c.rows() != c.total.rows)))
 }
 
-func (r *Registry) DeclareTotal(workspace, id string, pages int, rows int64) (State, error) {
-	defer r.leave()
+func (r *Registry) doDeclareTotal(workspace, id string, pages int, rows int64) (State, error) {
 	found, err := r.find(workspace, id)
 	if err != nil {
 		return "", err
@@ -361,8 +364,7 @@ func (r *Registry) DeclareTotal(workspace, id string, pages int, rows int64) (St
 	return found.state, nil
 }
 
-func (r *Registry) ReceivePage(workspace, id, cursor, next string, rows int64, checksum string) (State, error) {
-	defer r.leave()
+func (r *Registry) doReceivePage(workspace, id, cursor, next string, rows int64, checksum string) (State, error) {
 	found, err := r.find(workspace, id)
 	if err != nil {
 		return "", err
@@ -406,8 +408,7 @@ func (r *Registry) ReceivePage(workspace, id, cursor, next string, rows int64, c
 	return found.state, nil
 }
 
-func (r *Registry) Throttled(workspace, id string, wait time.Duration) error {
-	defer r.leave()
+func (r *Registry) doThrottled(workspace, id string, wait time.Duration) error {
 	found, err := r.find(workspace, id)
 	if err != nil {
 		return err
@@ -425,8 +426,7 @@ func (r *Registry) Throttled(workspace, id string, wait time.Duration) error {
 	return nil
 }
 
-func (r *Registry) AccessLost(workspace, id string, interruption uint64, reason LossReason) error {
-	defer r.leave()
+func (r *Registry) doAccessLost(workspace, id string, interruption uint64, reason LossReason) error {
 	found, err := r.find(workspace, id)
 	if err != nil {
 		return err
@@ -448,8 +448,7 @@ func (r *Registry) AccessLost(workspace, id string, interruption uint64, reason 
 	return nil
 }
 
-func (r *Registry) Resume(workspace, id string, interruption uint64) error {
-	defer r.leave()
+func (r *Registry) doResume(workspace, id string, interruption uint64) error {
 	found, err := r.find(workspace, id)
 	if err != nil {
 		return err
@@ -471,8 +470,7 @@ func (r *Registry) Resume(workspace, id string, interruption uint64) error {
 	return nil
 }
 
-func (r *Registry) SourceChanged(workspace, id string, revision uint64) error {
-	defer r.leave()
+func (r *Registry) doSourceChanged(workspace, id string, revision uint64) error {
 	found, err := r.find(workspace, id)
 	if err != nil {
 		return err
@@ -484,8 +482,7 @@ func (r *Registry) SourceChanged(workspace, id string, revision uint64) error {
 	return nil
 }
 
-func (r *Registry) Abandon(workspace, id string, reason AbandonReason) error {
-	defer r.leave()
+func (r *Registry) doAbandon(workspace, id string, reason AbandonReason) error {
 	found, err := r.find(workspace, id)
 	if err != nil {
 		return err
@@ -565,8 +562,7 @@ func (c *collection) seal() {
 	c.digest, c.empty = hex.EncodeToString(hash.Sum(nil)), c.totals.Rows == 0
 }
 
-func (r *Registry) Complete(workspace, id string) ([]Gap, error) {
-	defer r.leave()
+func (r *Registry) doComplete(workspace, id string) ([]Gap, error) {
 	found, err := r.find(workspace, id)
 	if err != nil {
 		return nil, err
@@ -594,8 +590,7 @@ func (r *Registry) Complete(workspace, id string) ([]Gap, error) {
 	return nil, nil
 }
 
-func (r *Registry) Adopt(workspace, id string, pointer uint64) error {
-	defer r.leave()
+func (r *Registry) doAdopt(workspace, id string, pointer uint64) error {
 	found, err := r.find(workspace, id)
 	if err != nil {
 		return err
@@ -616,8 +611,7 @@ func (r *Registry) Adopt(workspace, id string, pointer uint64) error {
 	return nil
 }
 
-func (r *Registry) Retire(workspace, id string, reason RetireReason) error {
-	defer r.leave()
+func (r *Registry) doRetire(workspace, id string, reason RetireReason) error {
 	found, err := r.find(workspace, id)
 	if err != nil {
 		return err

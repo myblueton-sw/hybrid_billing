@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/myblueton-sw/hybrid_billing/modules/appendjournal"
 	"github.com/myblueton-sw/hybrid_billing/modules/connectors"
 	"github.com/myblueton-sw/hybrid_billing/modules/sourceenvelope"
 	"github.com/myblueton-sw/hybrid_billing/modules/sourcesim"
@@ -22,6 +23,8 @@ const (
 	collectNotPermit   = "capability_not_permitted"
 	collectBudgetSpent = "call_budget_spent"
 	collectInvalid     = "request_invalid"
+	collectJournal     = "journal_unavailable"
+	maxIdleGates       = 1000
 
 	actorAssistant = "assistant"
 )
@@ -83,6 +86,7 @@ type collector struct {
 	mu       sync.Mutex
 	gates    map[[2]string]*callGate
 	used     map[string]int
+	journal  *appendjournal.Journal
 	now      func() time.Time
 	sleep    func(context.Context, time.Duration) error
 }
@@ -103,20 +107,37 @@ func (c *collector) gate(workspace, provider string) *callGate {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	key := [2]string{workspace, provider}
+	if c.gates[key] == nil && len(c.gates) >= maxIdleGates {
+		c.prune()
+	}
 	if c.gates[key] == nil {
 		c.gates[key] = newCallGate(c.limits)
 	}
 	return c.gates[key]
 }
 
-func (c *collector) spend(lineage string) bool {
+func (c *collector) prune() {
+	at := c.now()
+	for key, held := range c.gates {
+		if held.idle(at) {
+			delete(c.gates, key)
+		}
+	}
+}
+
+func (c *collector) spend(lineage string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.used[lineage] >= c.limits.budget {
-		return false
+		return collectRefusal{Reason: collectBudgetSpent}
+	}
+	if c.journal != nil {
+		if err := c.journal.Append(recordSpend, journalSpend{Lineage: lineage}); err != nil {
+			return collectRefusal{Reason: collectJournal, Cause: err}
+		}
 	}
 	c.used[lineage]++
-	return true
+	return nil
 }
 
 func (c *collector) spent(lineage string) int {
@@ -207,9 +228,9 @@ func (c *collector) prepare(req collectRequest) (*collecting, error) {
 
 func (x *collecting) call(ctx context.Context, attempt func() error) error {
 	for {
-		if !x.c.spend(x.lineage) {
+		if err := x.c.spend(x.lineage); err != nil {
 			x.exhausted()
-			return collectRefusal{Reason: collectBudgetSpent}
+			return err
 		}
 		x.result.Calls++
 		if err := x.gate.enter(ctx, x.c.now, x.c.sleep); err != nil {

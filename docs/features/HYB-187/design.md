@@ -961,3 +961,43 @@ The security and tenant review approved step 10 with no blocking findings. Carri
 - **Explicit endpoints.** New source connections hold both `sources.push` and `sources.files`. Make the endpoints an explicit proposal field that is shown to the approver.
 - **Staging recovery.** When `Stage` fails after the bytes are kept, the artifact stays in staging forever, because a retry takes the idempotent return. A retry must resume staging, or such artifacts must be abandoned.
 - **Candidate path.** It still keeps bytes before registering, so the retention residual there remains open.
+
+## Step 11 implementation
+
+**Fold.** `Registry.FoldEvents(subject, []EventRow)` (`modules/intake/events.go`) is a pure function. It reads no registry state, writes none and journals nothing.
+- An `EventRow` carries the RT-01 correction fields `source_event_id`, `supersedes_id` and `correction_reason` (the reason is required exactly when `supersedes_id` is set), plus the measurement kind, amount, currency and row digest.
+- The fold returns one event-key document version, an `EventVersion`. It holds one intake `Record` per correction chain:
+  - the key is the chain's root `source_event_id` (provisional default, section 3);
+  - the amount, currency and digest are those of the current member, the end of the chain;
+  - the locator is `event:<current id>`.
+
+  The version also lists each chain's root, current member and length, and carries a digest over its records in key order.
+- The records can be registered and staged as an event-key artifact (tested). Nothing does so today.
+
+**Refusals.** All are `FoldRefusal`, which wraps `ErrRejected`:
+- `conflicting_duplicate`: one id with different content. An identical duplicate is ignored.
+- `unknown_predecessor`.
+- `fork`: two corrections of one event.
+- `cycle`: no root, including an event that supersedes itself.
+- `mixed_kinds`.
+
+Malformed rows and more than 100000 rows give `ErrInvalid`. Rows are deduplicated and sorted by id before any check, so the result and the refusal (reason and event) do not depend on arrival order.
+
+**Blocked.** No server caller and no wiring into counting, publication or `sourceenvelope.Apply`. That waits for HYB-460 and the RT-01 rules: durable envelopes, too-high revisions, abandoned rows, counting only through the effective collection, and per-kind consumption. A second consumption path would bypass `Apply`.
+
+**Tests** (`events_test.go`):
+- chains folded to their current member, out of order and with duplicates;
+- every refusal under shuffles, with its reason and event;
+- every malformed field;
+- the row bound;
+- a property test with seed 1101: 200 rounds of random chains, duplicates and forks, each shuffled 5 times, giving identical versions or refusals.
+
+Mutations were all killed after two test additions.
+
+## Step 11 review carry-forwards
+
+The financial review approved step 11 with no blocking findings.
+
+Conditions for HYB-460:
+- **Wiring.** Feed the fold only envelopes that the `sourceenvelope` store has accepted, or make the fold re-check revision order and identity itself. Called directly, the fold accepts a late, older correction as current.
+- **Currency inside a chain.** A currency change between members of one chain is accepted at face value for now, pending the RT-01 unit and currency rules. Refuse such changes until those rules are decided.

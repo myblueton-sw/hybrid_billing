@@ -510,3 +510,79 @@ After the merge, gofmt and `go vet` passed. `go test -race -count=1` passed over
 1. **`Linked` only from `Verify`.** Step 7 sets `BundleSpec.Linked` only from the `Proof` of a `Verify` outcome that is `Reproducible`, and a test shows this. `LinkProof` is a link digest: it binds the workspace, bundle, roles, markers, identifiers and digests. It is not an attestation that the producers were checked.
 2. **Profile content.** Either the decoded profile is compared field by field with `chargeInput.Profile`, or `reproducible` is not claimed until step 6 reruns normalization. Comparing the ID and revision with the run is not enough on its own.
 3. **Subject wrappers.** Each `subject_wrapper` item's digest equals the matching subject digest (`input`, `mapping`, `rule`, and the `attribution` item), recomputed from the stored bytes.
+
+# 13. Step 6 implementation
+
+Branch `feat/HYB-191-step6-isolation`, worktree `/private/tmp/hyb191f`, base main `b5ed4e34` (steps 1–5 included). Scope: new `modules/evidencelink/reproduce.go` and tests, a refactor of the `evidencelink` test fixture into `bare` and `populate`, and the server bridge `apps/api/server/evidencerestrict.go` with tests. `modules/evidence`, `modules/plugins`, `modules/intake` and `modules/normalize` are unchanged. Nothing in the server calls the new code yet: step 7 constructs it and step 9 exposes it.
+
+## What was built
+
+- **Reproducer** (`evidencelink/reproduce.go`): `NewReproducer(ReproduceConfig)` and `Reproduce(Replay{WorkspaceID, Bundle, Within})`. The config injects read-only interfaces only: `Inspect`, `Items` and `Artifact` from the registry, the `Bytes` reader, a source `Decode`, the `Rater`, an `Isolated(workspace)` predicate, the normalize `Target`, and the intake and normalize limits for the fresh registries.
+- **The order of checks:**
+  1. The verdict must be `reproducible`. A `broken` bundle answers `not_held`, and a `held` bundle without links answers `not_linked`.
+  2. A bundle that `Inspect` marks `isolated_only` is refused with `restricted_operational` unless `Isolated(Within)` is true.
+  3. Every `engine` item must equal the rater's running build, both its version and its descriptor digest. A `module` item, a missing engine item or a missing rater gives `engine_unavailable`.
+  4. Every item's bytes are read and their size and SHA-256 checked again. A failure answers `not_held`.
+  5. The three producer encodings and at least one `result` item must decode, or the answer is `not_linked`.
+- **Fresh intake:** a new `intake.Registry` with the preserved decimal profile. The originals are registered first and then the extractions, each from its preserved bytes through `Decode`, which also receives the manifest records that name the artifact. The reproducer sets the identifier, subject, digest (`Bytes`), size, role, original link, chunks and rows itself. An extraction is verified with the bundle's `extraction_verification` item as evidence. After `Publish`, `Content` and then `Attribution` are compared with the preserved manifest.
+- **Fresh normalize:** a new `normalize.Registry` with the same profile, the configured `Target` and the preserved mapping entries. The fresh revision, re-encoded with the preserved number and time, must equal the preserved mapping bytes byte for byte. The decoded rows run through a fresh run (`reproduction`), laid out as the rater's `Plan` gives (chunk size, window, expected totals).
+- **Rating:** `Rater.Rate(result, rows)` gets each preserved `result` item and the fresh normalized rows. `ErrRowsDiffer` gives `differs` at `normalized_rows`. Any other error, or a digest that differs from the item, gives `differs` at `result`, with the wanted and the actual digest.
+- **Outcomes:** `reproduced`, `differs` (the step, the artifact, and the wanted and actual digest where known), or `not_reproducible` with `not_held`, `not_linked`, `restricted_operational` or `engine_unavailable`. A configuration or capacity error from a fresh registry is returned as an error, not as an outcome.
+- **Server rater** (`server/evidencerestrict.go`): `newChargeRater(chunk)` builds the engine descriptor from `debug.ReadBuildInfo` (schema `hb_evidence_engine_v1`, path, version, Go version, build settings). The version is `build-` followed by the first 32 hex characters of the descriptor digest. `Plan` reads the window from the envelope's `Normalized.WindowFrom`/`WindowTo`. `Rate` decodes the envelope and checks each fresh row's key, chunk, position and `normalizedDigest` against `Normalized.Rows`. It then reruns `rateCandidateInput` (`approvalproducer.go:215`, not moved) over the preserved input and re-encodes the envelope.
+- **Plugins bridge** (`server/evidencerestrict.go`): `pluginEvidenceBridge.MarkVulnerable` calls `evidence.Restrict(module, ModuleVersion(plugin, version), plugin_vulnerable)` and, if that succeeds, `plugins.MarkVulnerable`. `ConfirmMark` does the same, but only for `MarkVulnerable` targets. `Isolated(workspace)` is true only for an approved plugins workspace with `Verification`.
+
+## Deviations from the step text
+
+1. **The signature.** `Reproduce(bundle, store, rater)` became `NewReproducer(config).Reproduce(Replay)`, because the reproducer needs the decoder, target, limits and isolation predicate as well.
+2. **Version key** (corrected after review). `evidencelink.ModuleVersion(plugin, version)` returns `<len(plugin)>:<plugin>:<version>`, not `plugin@version`; `@` is outside the evidence identifier alphabet. The length prefix makes the key injective even when either part contains `:`. Step 7 must use the same function for `module` item versions. A key over 128 bytes, an empty part or a character outside the alphabet returns `ErrInvalid`.
+3. **New reason `not_linked`.** Reproduction requires the `reproducible` verdict, because without verified links the manifest records are not bound to the source items.
+4. **Rating input.** The rater reruns rating over the preserved candidate input in the envelope, not over lines rebuilt from the fresh rows. Rebuilding the lines needs the organization, contract and pricing registries (`approvalnormalized.go:262`). Instead, the fresh rows are bound to the input by comparing each row with the `Normalized.Rows` digests in the envelope.
+5. **Isolation context.** The caller names the plugins workspace in `Within`. The design did not say how the context is proved; the reproducer asks the injected predicate rather than trusting a flag.
+6. **Mark order** (reversed after review). The restriction is written first and the plugins mark second, so no mark exists without its restriction. A restriction that fails writes no mark.
+
+## Blocked, and refused rather than built
+
+- **Old engine or module binaries** (section 6). No isolated execution environment exists. An engine other than the running build, and every `module` item, answer `engine_unavailable`, in isolation too. No sandbox was invented.
+- **`ClearMark`.** `evidence.Restrict` has no inverse. A cleared pending plugins mark leaves the evidence restriction in place. This is the more restrictive side, and it is recorded here.
+
+## Recorded limits and conditions for later steps
+
+- **Step 7, decoder.** The server's `source_original` bytes are `json.Marshal(raw)`, a list of key and cells (R1). They lack document, kind, revision and declared sums. Step 7's `Decode` must take the document and kind from the manifest records it receives. The revision and the sums are not preserved and must be added to a preserved item, or the server's reproduction differs at `source`.
+- **Step 7, row order.** Fresh rows follow the order of the source items in the bundle, originals first. Step 7 must write source items in packet order, or the row positions differ.
+- **Target.** The normalize target is configuration, not a preserved item. A target that differs only in flags the revision does not record goes undetected; a different target identifier is detected at `mapping`.
+- **Expected totals** are not in the envelope, so the server `Plan` sets none. Only rows are compared, not the format or billing verdicts.
+- **Step 9** must bind `Within` to the authenticated tenant, and decide which tenant may use a verification workspace.
+- **Engine identity** covers the build settings that `debug.ReadBuildInfo` reports. It does not cover the dependency checksums.
+
+## Tests
+
+- **Module** (`evidencelink/reproduce_test.go`):
+  - a linked bundle with an original, a scan, an OCR extraction and its verification reproduces with the injected rater, in operational and in isolated context;
+  - neither the operational intake nor normalize gains a manifest or a run, and another workspace answers not found;
+  - each mismatch is detected: a different rating (`result`, both digests), a different chunk layout (`normalized_rows`), a misread extraction decimal (`manifest_content`, AUD-AR-03), an undecodable source (`source`) and another target (`mapping`);
+  - an engine version restricted with `Restrict` is refused with no context, an operational context, no isolation predicate, and no rater; it reproduces in the verification workspace, and the `result` and `attribution` items still download;
+  - the blocked cases are refused: no rater, an older engine version, the same version with another descriptor, and a module item in both contexts; `not_linked` and `not_held` are covered too;
+  - eight parallel reproductions run against concurrent restrictions, and the configuration refusals are tested.
+- **Server** (`server/evidencerestrict_test.go`):
+  - the rater reproduces a captured envelope byte for byte, and its engine identity is stable;
+  - it detects a changed input, an extra row, a moved, rekeyed or changed row, and a malformed window or envelope;
+  - against the sample seed, a vulnerable mark on `sample-ledger-export` 1.0.0 restricts the module evidence of that version in both tenants. It does not restrict 1.1.0, another plugin or 9.9.9;
+  - a key-compromise confirmation restricts nothing. A recorder shows exactly four calls to `Restrict`: from the mark, the refused self-confirmation, the confirmation and the repeat. A refused mark on 9.9.9 still leaves its restriction. A failing restriction writes neither the mark nor the confirmation. The start-up sync restricts a mark written directly to the plugins registry, as the seed does;
+  - the rater refuses another profile and another policy, from either side;
+  - another tenant's artifact answers not found;
+  - only an approved verification workspace counts as isolated.
+- **Manual mutations:** six were made and each was caught. They removed the isolation check, the content comparison, the module refusal, the target-kind check in `ConfirmMark` (caught after the recorder was added), the row digest comparison, and the restriction after `MarkVulnerable`.
+
+## Step 6 review (2026-11-30): approved with conditions, corrected
+
+1. **Reproduced is more than self-agreement.** `Rater.Rate` now receives `Bound{Profile, Rule}`: the stored bytes of the bundle's `decimal_profile` producer encoding and of its `rule` subject wrapper. The server rater refuses with `ErrProfileDiffer` unless `EncodeProfile(Input.Profile)` equals the profile bytes exactly. It refuses with `ErrPolicyDiffer` unless the input carries its pricing record, that record's spec carries the same policy and profile as the input, and `financialEvidenceBytes("rule", record)` equals the rule bytes exactly. The outcomes are `differs` at `profile` or `policy`. `financialEvidenceDigest` now hashes `financialEvidenceBytes`, so the stored bytes and the subject digest are one computation (re-review condition 4).
+2. **Version key.** See deviation 2. A test enumerates 100 pairs whose parts contain `:` and finds no collision.
+3. **No diverging marks.** The order is reversed (deviation 6). `syncPluginRestrictions(plugins, s.integ.plugins, evidence)` restricts every plugin version that carries a vulnerable mark, pending or confirmed, seeded marks included. It is idempotent. **Step 7 must call it** right after the evidence registry is built in `New`, after `seedIntegrations`, and before any reproduction is served. Step 9 must route the plugin mark commands, when they are exposed, through `pluginEvidenceBridge`.
+4. **Recorded:**
+   - **Step 9 binds `Within`** to the authenticated context. The named verification workspace must belong to the bundle's tenant; the module cannot check that.
+   - **Restrictions cannot be undone.** A mark that the plugins registry then refuses (an unknown version, a non-human actor, self-confirmation), and a mark that is cleared or rejected later, both leave their restriction. Tests assert this conservative outcome.
+   - **Isolation is a label only.** A reproduction "in" a verification workspace runs in the same process, with the same running build, as any other. Running an old engine or module in isolation stays blocked (`engine_unavailable`).
+
+## Verification (2026-11-30, macOS)
+
+`gofmt -l modules/ apps/api/` reported no files. `go build ./...` passed. `go vet` passed over evidence, evidencestore, evidencelink, plugins and `./apps/api/...`. `go test -race -count=1` passed over evidence, evidencestore, evidencelink, plugins, intake and normalize. `go test -count=1 -timeout 40m ./apps/api/...` passed when run alone (server 427 s, and 419 s after the review fixes). The largest new file has 441 lines (`reproduce.go`). After the review fixes, two more manual mutations (the profile and the rule byte comparison) were caught. No scripted mutation run was performed. The security and financial review approved with conditions, all corrected above.

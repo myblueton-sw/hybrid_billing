@@ -46,11 +46,20 @@ func (s *chargeCandidates) financialCandidate(workspace, id string) (chargeCandi
 	return value, nil
 }
 
-func financialEvidenceDigest(kind string, value any) (string, error) {
-	return normalizedDigest(struct {
+func financialEvidenceBytes(kind string, value any) ([]byte, error) {
+	return json.Marshal(struct {
 		Schema, Kind string
 		Value        any
 	}{"hb_financial_evidence_v1", kind, value})
+}
+
+func financialEvidenceDigest(kind string, value any) (string, error) {
+	data, err := financialEvidenceBytes(kind, value)
+	if err != nil {
+		return "", err
+	}
+	hash := sha256.Sum256(data)
+	return hex.EncodeToString(hash[:]), nil
 }
 
 func (s *Server) financialSubjectLocked(workspace, request, candidateID, digest string) (approvals.Subject, error) {

@@ -539,3 +539,20 @@ func (r *Registry) Artifact(workspaceID, id string) (ArtifactView, error) {
 	}
 	return view, nil
 }
+
+func (r *Registry) References(workspaceID, collection string) bool {
+	defer r.leave()
+	if !r.enter() || collection == "" {
+		return false
+	}
+	ws := r.workspaces[workspaceID]
+	if ws == nil {
+		return false
+	}
+	for _, held := range ws.artifacts {
+		if held.spec.Collection == collection {
+			return true
+		}
+	}
+	return false
+}

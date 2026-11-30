@@ -274,6 +274,8 @@ var holdTable = map[string]holdRule{
 	"connectors.source_connection_approve":         {holdRefuse, reasonChange},
 	"connectors.source_key_add":                    {holdRefuse, reasonChange},
 	"connectors.source_key_approve":                {holdRefuse, reasonChange},
+	"connectors.collection_hold":                   {holdAllow, reasonPlace},
+	"connectors.collection_release":                {holdRefuse, "could release a hold or start deletion"},
 	"preservation.place_hold":                      {holdAllow, reasonPlace},
 	"preservation.extend":                          {holdAllow, "lengthens a retention and deletes nothing"},
 	"preservation.withdraw":                        {holdAllow, reasonPending},

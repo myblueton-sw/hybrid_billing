@@ -75,7 +75,7 @@ func validRationale(text string) bool {
 }
 
 func (s *subject) highestCompleted() uint64 {
-	highest := uint64(0)
+	highest := s.highest
 	for _, member := range s.members {
 		if (member.state == Completed || member.state == Retired) && member.spec.Revision > highest {
 			highest = member.spec.Revision

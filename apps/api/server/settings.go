@@ -126,6 +126,7 @@ type AccessSettings struct {
 	ConnectorKeyLifeDays      int
 	ConnectorCountStale       int
 	ConnectorCountWithdrawn   int
+	ConnectorRetentionDays    int
 	ConnectorSubjectKey       string
 }
 

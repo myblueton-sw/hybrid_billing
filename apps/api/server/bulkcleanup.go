@@ -247,6 +247,7 @@ func (s *Server) runWorker() {
 			s.sweepJobs()
 			s.sweepObservations()
 			s.domain.Unlock()
+			s.evictCollections()
 			s.preserve.maintain()
 		})
 	}()

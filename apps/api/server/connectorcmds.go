@@ -47,6 +47,9 @@ const (
 	keyAddKind           = "source_key_add"
 	keyApproveKind       = "source_key_approve"
 	keyRetireKind        = "source_key_retire"
+	holdKind             = "collection_hold"
+	releaseKind          = "collection_release"
+	connectorsKept       = 1000
 	verificationBlocked  = "provider_verification_blocked"
 	connectorTimeFormat  = time.RFC3339Nano
 	connectorPublicBytes = 32
@@ -59,6 +62,7 @@ var connectorRights = map[string]gate.Action{
 	runKind: gate.OperateCollections, resumeKind: gate.OperateCollections, abandonKind: gate.OperateCollections, adoptProposeKind: gate.OperateCollections,
 	retireProposeKind: gate.OperateCollections, correctProposeKind: gate.OperateCollections,
 	adoptApproveKind: gate.ApproveCollectionCount, retireApproveKind: gate.ApproveCollectionCount, correctApproveKind: gate.ApproveCollectionCount,
+	holdKind: gate.OperateCollections, releaseKind: gate.ApproveCollectionCount,
 }
 
 var connectorTargets = map[string]string{
@@ -67,7 +71,7 @@ var connectorTargets = map[string]string{
 	bindRetireKind: bindingTarget, trustApproveKind: sourceConnTarget, trustRevokeKind: sourceConnTarget, keyAddKind: sourceConnTarget,
 	keyApproveKind: sourceKeyTarget, keyRetireKind: sourceKeyTarget,
 	resumeKind: collectionTarget, abandonKind: collectionTarget, adoptProposeKind: collectionTarget, retireProposeKind: collectionTarget,
-	correctProposeKind: collectionTarget, correctApproveKind: collectionTarget,
+	correctProposeKind: collectionTarget, correctApproveKind: collectionTarget, holdKind: collectionTarget, releaseKind: collectionTarget,
 }
 
 type connectorProposal struct {
@@ -117,6 +121,14 @@ func (b *connectorBook) add(p *connectorProposal) bool {
 	b.counter++
 	p.id, p.state = strconv.FormatUint(b.counter, 10), connectorPending
 	b.records[p.id] = p
+	for _, id := range b.order() {
+		if len(b.records) <= connectorsKept {
+			break
+		}
+		if b.records[id].state != connectorPending {
+			delete(b.records, id)
+		}
+	}
 	return true
 }
 
@@ -423,6 +435,10 @@ func (s *Server) connectorCollection(ctx commands.Context, kind string) (map[str
 		err = s.connectors.Resume(ctx.Workspace, id, view.Interruption)
 	case abandonKind:
 		err = s.connectors.Abandon(ctx.Workspace, id, connectors.ByOperator)
+	case holdKind:
+		err = s.connectors.Hold(ctx.Workspace, id, actor)
+	case releaseKind:
+		err = s.connectors.ReleaseHold(ctx.Workspace, id, actor)
 	case adoptProposeKind, retireProposeKind:
 		effective, readErr := s.connectors.Effective(view.Subject)
 		if readErr != nil || view.State != connectors.Completed {
@@ -585,6 +601,8 @@ func (s *Server) connectorDefinitions() []commands.Definition {
 		define(keyAddKind, nil, id("version", true), text("public_key", true), at("not_before", true), at("not_after", true)),
 		define(keyApproveKind, approvals),
 		define(keyRetireKind, nil),
+		define(holdKind, nil),
+		define(releaseKind, nil),
 	}
 }
 

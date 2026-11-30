@@ -98,14 +98,14 @@ func TestConnectorDefinitionsCarryTheirRights(t *testing.T) {
 	for _, kind := range []string{declareKind, bindProposeKind, bindApproveKind, bindRetireKind, trustProposeKind, trustApproveKind, trustRevokeKind, keyAddKind, keyApproveKind, keyRetireKind} {
 		want[kind] = gate.AdministerConnectors
 	}
-	for _, kind := range []string{runKind, resumeKind, abandonKind, adoptProposeKind, retireProposeKind, correctProposeKind} {
+	for _, kind := range []string{runKind, resumeKind, abandonKind, adoptProposeKind, retireProposeKind, correctProposeKind, holdKind} {
 		want[kind] = gate.OperateCollections
 	}
-	for _, kind := range []string{adoptApproveKind, retireApproveKind, correctApproveKind} {
+	for _, kind := range []string{adoptApproveKind, retireApproveKind, correctApproveKind, releaseKind} {
 		want[kind] = gate.ApproveCollectionCount
 	}
 	definitions := f.s.connectorDefinitions()
-	if len(definitions) != 19 || len(want) != 19 {
+	if len(definitions) != 21 || len(want) != 21 {
 		t.Fatalf("definitions %d", len(definitions))
 	}
 	for _, d := range definitions {

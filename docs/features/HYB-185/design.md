@@ -940,3 +940,150 @@ The financial change review approved step 9 with no blocking findings. Recorded:
 - **Scope ids are unique per provider (assumption).** Coverage links parent and member by scope id, not by source account.
 - **A non-countable parent still covers its member.** The result is a visible undercount, never a double count.
 - **Cost.** `relations` scans every subject in the workspace on each `Effective` read, which is acceptable at the current limits.
+
+# 17. Step 10 implementation
+
+Implemented on 2026-11-30 in the worktree `/private/tmp/hyb185j` (branch `feat/HYB-185-step10-retention`, main `7224406b`). Not committed; the financial review of this step is still open.
+
+## Files
+
+- `modules/connectors/retention.go` (new): `Hold`, `ReleaseHold`, `Evict(retention, keep)`, `TombstoneOf` and `Emptied`. It adds the journal record kinds `hold`, `release_hold` and `evict`; `Start` refuses a tombstoned id (`tombstoned`), and `CollectionView.Held` is new.
+- `modules/intake`: `References(workspace, collection)` reports whether any artifact's `Spec.Collection` names the collection.
+- **Server:**
+  - setting `connector_collection_retention_days` (3650, 30–36500);
+  - `evictCollections` in the 30-second sweep loop;
+  - commands `connectors.collection_hold` (`operate_collections`) and `connectors.collection_release` (`approve_collection_counting`);
+  - a `spend_reset` journal record;
+  - a bound on the proposal book.
+- **Tests:**
+  - `modules/connectors/retention_test.go`;
+  - `modules/intake/references_test.go`;
+  - `apps/api/server/collectorretention_test.go`.
+
+## As designed
+
+- **Eviction.** `Evict` removes only final collections whose last change is older than the retention. Final means superseded, inconsistent, abandoned, retired, or completed but not effective. It never removes:
+  - a running or effective collection;
+  - a held collection;
+  - one the `keep` predicate names. The server passes `intake.References`, which covers collections referenced by `intake.Spec.Collection`.
+- **Tombstones.** Each removal leaves a tombstone with the id, digest, final state, last change and eviction time, and the id is never reused.
+- **Replay.** Eviction is journaled as the exact evicted ids per workspace, not recomputed. A recorded eviction that would remove a running, held or effective collection fails start-up closed.
+- **Holds.** A hold is placed by one person and released only with `approve_collection_counting`.
+- **Settings.** The retention value is a provisional installation default; D06 decides the final policy.
+
+## Bounded maps
+
+- **Lineage budgets.** A lineage budget is forgotten only when eviction has emptied its subject (`Emptied`), and the forgetting is journaled as `spend_reset`. A lineage that still has a collection keeps its budget. This keeps the cap on a source that keeps failing before `Start`.
+- **Proposal book.** It keeps at most 1,000 records; closed ones go first, and pending ones are never dropped.
+- **Already bounded.** Call gates (step 6) and the `Validate` cache (step 6) were bounded earlier.
+- **Still never shrinking:** subjects (their known revision and correction history must outlive their collections) and tombstones (ids are never reused). See Residuals.
+
+## Deviations and inferences
+
+- **Holds are connector holds.** They are not linked to the preservation or retention holds of the server, which are keyed by customer and period, not by collection.
+- **References.** Intake references are read from the charge producer's intake registry, the only one the server constructs.
+- **Measuring age.** Age is measured from the collection's last state change.
+
+## Tests
+
+- **`modules/connectors`:** what eviction keeps; tombstones with digest; refusal to reuse an id; holds; `Emptied`; exact replay; a recorded eviction of an effective collection fails replay. Seven mutations were each killed.
+- **`apps/api/server`:**
+  - eviction survives a restart, including the tombstones and the forgotten budget, and refuses to reuse a tombstoned id;
+  - holds by command keep a collection;
+  - the proposal book is bounded.
+  Three mutations were each killed.
+- **Changed expectations:** the hold table gains 2 rows (254), and the connector definitions are 21.
+
+## Review correction B1: eviction keeps the facts
+
+The simpler correct option was chosen.
+
+- **Corrections.** Each subject now keeps `highest`, the highest revision that ever completed, set at `Complete` and never lowered. `highestCompleted` reads it before scanning the remaining members. Evicting a higher completed or retired collection therefore cannot let a correction go below it. The field needs no new journal record: replay reaches it through the journaled `Complete` records, which run before any `evict` record.
+- **Conflicts.** A completed collection that stands `Conflicting` against the effective one (same revision, different digest) is never evicted, and a recorded eviction of one fails replay. The conflict stays visible and keeps `countable` false until an operator retires one side; after that, the retired side may be evicted.
+- **Hold release.** A hold release by the person who placed the hold is refused (`release_by_holder`). Releasing a collection that is not held is refused (`not_held`). The journal records the actor.
+- **Tests.**
+  - `TestEvictionKeepsTheFactsThatBlockCountingAndCorrections`: a conflicting collection is kept and the subject stays uncountable; after retirement it is evicted. A correction below an evicted completed revision is refused.
+  - In `TestEvictionKeepsWhatMustBeKept` and `TestHoldsKeepCollectionsFromEviction`: release by the holder is refused, and release of nothing held is refused.
+  - Three mutations of the fix were each killed.
+- **Budget cap per retention period.** The call budget of a lineage is forgotten when eviction empties its subject. The cap of `connector_collection_call_budget` calls therefore applies per lineage within a retention period, not for all time.
+
+# 18. Residuals
+
+Everything below remains blocked, deferred or limited after steps 1–10.
+
+## Owner decisions
+
+- **D07 (provider verification and support claims):**
+  - Real provider adapters, verification and `AllowVerified=true` are blocked. It is fixed false in production, and a journal that recorded it true is refused. No real profile is decided: every built-in profile is `undecided`.
+  - Real invoice APIs, file paths, revision rules and quotas are blocked, and so is the TokenMeter and HawkEye full export contract (HB-05-D).
+  - Every production source push is refused (`capability_not_permitted`), because `Permit` can never answer `allowed`. The push capability version `sources.push` is a provisional constant.
+  - Turning verification on later requires a declarer field, so that a verifier can be required to differ from the declarer (step 1).
+  - HB-05 acceptance, BILL01, COM01, PO07 and FD03 stay NOT_RUN. The synthetic scenarios are not acceptance evidence.
+- **D05 (overlap authority):**
+  - Containing, partial, two-account and two-connection overlap all stay `overlapping` and never count. Which side counts is undecided.
+  - Counting conflicted collections is not offered.
+- **D06 (retention):**
+  - The final retention policy is undecided; `connector_collection_retention_days` (3650) is provisional.
+  - Deletion of raw originals is undecided. Eviction removes registry records only, not envelopes or source files.
+- **Python join (D05 and D07).** It stays blocked. The HB-184 rule "nothing may read both for one period" remains an operating rule.
+- **Provisional defaults.** Every value in section 3 is a provisional installation default awaiting confirmation. Added during the build:
+  - envelope decimal profile (18 integer digits, scale 9);
+  - journal bound 256 MiB;
+  - trust capacities;
+  - count settings 0;
+  - push skew 300 s and key life 365 days;
+  - validation attempts 3.
+
+## Before RT-01 `Apply` can be unblocked
+
+- **Durable envelopes.** The envelope store is not journaled. After a restart, an effective collection has no stored envelopes, and re-collected rows are stored again.
+- **Too-high revisions.** Stored envelopes keep a too-high `SourceRevision`; a later source correction at that revision or lower is refused as `revision_not_newer` (step 5).
+- **Abandoned rows.** Rows from an abandoned too-high run that the corrected run does not repeat stay current envelopes without a lineage. Envelopes must count only through the effective collection.
+- **Per kind.** `countable` must be consumed per `Kind`, never mixed (FD05). Coverage assumes scope ids are unique per provider.
+- **Attribution.** It is part-level only; the per-row member tag lives in adapter lines and envelopes.
+
+## Tests not possible or not run
+
+- **A second-workspace session test.** It is blocked: identity bootstraps exactly one administered workspace, and `Invite` needs an administrator of the target workspace. Isolation is tested with seeded records only.
+- **The TLS push listener.** It is untested, because tests bind no port. Only its configuration and the flag validation are tested.
+- **Windows.** Ownership of the journal file and directory is not checked, and the Windows variants are vetted but never run.
+- **Real systems.** No real provider, real certificate authority, network or quota was used.
+- **Mutation runs.** These were manual and targeted per step, not a full mutation run.
+
+## Availability and operations limits
+
+- **Not durable across restarts.** Binding, adoption and retirement proposals, queued collection runs and the jobs registry are in memory. A restart loses them; it never applies them.
+- **Trust diagnostics.** Trust refusal counts and the quarantine are not journaled.
+- **Resuming.** `collection_resume` only marks a collection collecting again; a new run collects the lineage again.
+- **Push retry window.** If storing fails after `Verify`, the same ids are refused until the skew window passes.
+- **Torn last journal line.** Repairing it is a documented manual procedure (step 6). The hardening "the first journal record must be a settings record" is not implemented.
+- **Never-shrinking maps.** Subjects and tombstones never shrink. `relations` scans every subject on each `Effective` read.
+- **The `verified` refusal code.** A `verified` declaration answers `unsupported_capability`; `provider_verification_blocked` is only logged.
+
+## Further residuals
+
+- **Budget cap.** The call cap applies per lineage within a retention period (see above).
+- **Hold scope.** Connector holds are not linked to the server's preservation or retention holds.
+- **Intake references.** They are checked only in the charge producer's intake registry.
+- **`Validate` cache.** It evicts by day only; it still answers `ErrLimit` when a single day fills 1,000 entries.
+- **Trust rotation.** An approved trust rotation keeps the connection active and does not block `Start`; only the `Validate` cache key changes (an owner decision, step 2).
+- **Connection subject key.** Two connections to one source under the connection key stand `overlapping` and never count.
+- **Trust before connector replay.** Connector replay does not consult today's trust; the trust journal is restored first and governs new operations only.
+
+## Fixed earlier, not open
+
+- **Proposer recheck at approval.** It is in `connectorcmds.go:385` (`starterCheck`), with `TestApprovalsRecheckTheProposerAndThePointer`.
+- **Retirement pointer recheck.** It is in `connectorcmds.go:394` (`pointerHolds`), with the same test.
+
+Both were fixed in step 8 and are not open.
+
+## Out of scope (unchanged)
+
+- Screens S01, S02, S03 and P02.
+- QA-02 final evidence.
+- QA-07 role wiring (HB-182).
+- Certificate issuance and rotation.
+- Deployment.
+- The HB-184 limits: a believed wrong page that never repeats; a contradiction after completion, recorded nowhere; two honest identical pages ending as `inconsistent`.
+
+- **Release.** A person who placed no hold but holds `approve_collection_counting` can release alone. This is intended (step 10 re-review).

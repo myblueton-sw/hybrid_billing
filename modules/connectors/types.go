@@ -442,6 +442,7 @@ type PartView struct {
 }
 
 type CollectionView struct {
+	Held          bool
 	Spec          Spec
 	Subject       Subject
 	Provider      string

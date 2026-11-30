@@ -6,6 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"sort"
+	"strings"
+	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/appendjournal"
 	"github.com/myblueton-sw/hybrid_billing/modules/connectors"
@@ -19,6 +22,7 @@ const (
 	recordConfig         = "config"
 	recordOp             = "op"
 	recordSpend          = "spend"
+	recordSpendReset     = "spend_reset"
 )
 
 type journalConfig struct {
@@ -44,6 +48,7 @@ func (c trustRecorder) Record(op trust.Op) error { return c.journal.Append(recor
 type journalContents struct {
 	ops     []connectors.Op
 	spends  []string
+	resets  []bool
 	key     string
 	started bool
 }
@@ -68,13 +73,14 @@ func readJournal(entries []appendjournal.Entry) (journalContents, error) {
 			err = strictDecode(entry.Body, &op)
 			read.ops = append(read.ops, op)
 			read.started = read.started || op.Kind == connectors.OpStart
-		case recordSpend:
+		case recordSpend, recordSpendReset:
 			var spend journalSpend
 			err = strictDecode(entry.Body, &spend)
 			if spend.Lineage == "" {
 				err = errors.New("a spend without a lineage")
 			}
 			read.spends = append(read.spends, spend.Lineage)
+			read.resets = append(read.resets, entry.Kind == recordSpendReset)
 		default:
 			err = errors.New("an unknown record kind")
 		}
@@ -134,7 +140,7 @@ func (s *Server) openConnectorJournal() (bool, error) {
 		return false, err
 	}
 	s.connectorJournal = journal
-	s.collector.restore(read.spends, journal)
+	s.collector.restore(read.spends, read.resets, journal)
 	for _, running := range s.connectors.Running() {
 		if err := s.connectors.Abandon(running.Workspace, running.ID, connectors.Restarted); err != nil {
 			return false, fmt.Errorf("%w: connector journal: %w", ErrStart, err)
@@ -143,11 +149,74 @@ func (s *Server) openConnectorJournal() (bool, error) {
 	return false, nil
 }
 
-func (c *collector) restore(spends []string, journal *appendjournal.Journal) {
+func (c *collector) restore(spends []string, resets []bool, journal *appendjournal.Journal) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	for _, lineage := range spends {
+	for index, lineage := range spends {
+		if resets[index] {
+			delete(c.used, lineage)
+			continue
+		}
 		c.used[lineage]++
 	}
 	c.journal = journal
+}
+
+func (c *collector) forget(lineages []string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, lineage := range lineages {
+		if _, known := c.used[lineage]; !known {
+			continue
+		}
+		if c.journal != nil {
+			if err := c.journal.Append(recordSpendReset, journalSpend{Lineage: lineage}); err != nil {
+				return err
+			}
+		}
+		delete(c.used, lineage)
+	}
+	return nil
+}
+
+func (c *collector) workspaces() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	seen := map[string]bool{}
+	found := []string{}
+	for lineage := range c.used {
+		workspace, _, _ := strings.Cut(lineage, "|")
+		if !seen[workspace] {
+			seen[workspace] = true
+			found = append(found, workspace)
+		}
+	}
+	sort.Strings(found)
+	return found
+}
+
+func (s *Server) collectionReferenced(workspace, id string) bool {
+	return s.chargeProducer != nil && s.chargeProducer.intake.References(workspace, id)
+}
+
+func (s *Server) evictCollections() int {
+	retention := time.Duration(s.cfg.Access.ConnectorRetentionDays) * 24 * time.Hour
+	evicted, err := s.connectors.Evict(retention, s.collectionReferenced)
+	if err != nil {
+		s.log.Warn("connector_eviction_failed", "error", err.Error())
+		return evicted
+	}
+	emptied := []string{}
+	for _, workspace := range s.collector.workspaces() {
+		for _, about := range s.connectors.Emptied(workspace) {
+			emptied = append(emptied, lineageOf(about))
+		}
+	}
+	if err := s.collector.forget(emptied); err != nil {
+		s.log.Warn("connector_budget_reset_failed", "error", err.Error())
+	}
+	if evicted > 0 {
+		s.log.Info("connector_collections_evicted", "count", evicted)
+	}
+	return evicted
 }

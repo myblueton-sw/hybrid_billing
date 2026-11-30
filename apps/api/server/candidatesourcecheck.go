@@ -23,37 +23,75 @@ func (e sourceRefusal) Error() string {
 
 func (e sourceRefusal) Unwrap() error { return errCandidateInvalid }
 
-func (p *normalizedCharges) checkSource(spec intake.Spec, prepared sourcePrepared, index int) (intake.Spec, error) {
-	allow := func(field string) bool { return prepared.allow[field] }
-	cost, currency := prepared.packet.CostField, prepared.packet.CurrencyField
-	held, err := p.files.Check(bytes.NewReader(prepared.bodies[index]), sourcefile.Expect{WorkspaceID: spec.Subject.WorkspaceID, Layout: sourcefile.Cells, Allow: allow,
-		Required: []string{cost, currency}, Amount: cost, Currency: currency, Profile: p.sourceProfile})
+func (p *normalizedCharges) checkFile(workspace, id string, body []byte, expect sourcefile.Expect) (*sourcefile.Held, error) {
+	expect.WorkspaceID = workspace
+	held, err := p.files.Check(bytes.NewReader(body), expect)
 	var refused *sourcefile.RefusedError
 	switch {
 	case errors.As(err, &refused):
 		result := refused.Result
-		p.log().Warn("source_file_refused", "workspace", spec.Subject.WorkspaceID, "artifact", spec.ID, "format", string(result.Format), "size", result.Size,
+		p.log().Warn("source_file_refused", "workspace", workspace, "artifact", id, "format", string(result.Format), "size", result.Size,
 			"digest", result.Digest, "reasons", result.Reasons, "field_count", len(result.Fields), "field_hashes", fieldHashes(result.Fields))
-		return spec, sourceRefusal{Reasons: result.Reasons, Fields: result.Fields}
+		return nil, sourceRefusal{Reasons: result.Reasons, Fields: result.Fields}
 	case errors.Is(err, sourcefile.ErrBusy):
-		return spec, fmt.Errorf("%w: %w", errCandidateLimit, err)
-	case err != nil:
+		return nil, fmt.Errorf("%w: %w", errCandidateLimit, err)
+	}
+	return held, err
+}
+
+func (p *normalizedCharges) keepFile(spec intake.Spec) func([]byte) (string, error) {
+	if p.keeper == nil {
+		return func(body []byte) (string, error) { return evidencelink.Digest(body), nil }
+	}
+	return func(body []byte) (string, error) { return p.keeper.keepSource(spec, body) }
+}
+
+func (p *normalizedCharges) checkSource(spec intake.Spec, prepared sourcePrepared, index int) (intake.Spec, error) {
+	allow := func(field string) bool { return prepared.allow[field] }
+	cost, currency := prepared.packet.CostField, prepared.packet.CurrencyField
+	held, err := p.checkFile(spec.Subject.WorkspaceID, spec.ID, prepared.bodies[index], sourcefile.Expect{Layout: sourcefile.Cells, Allow: allow,
+		Required: []string{cost, currency}, Amount: cost, Currency: currency, Profile: p.sourceProfile})
+	if err != nil {
 		return spec, err
 	}
 	result := held.Result()
-	if result.Digest != spec.Bytes || result.Size != spec.Size || result.Expanded != spec.Expanded || !locateRows(held.Rows(), prepared, index) {
+	stored, lookup := p.intake.Artifact(spec.Subject.WorkspaceID, spec.ID)
+	exists := lookup == nil
+	if result.Digest != spec.Bytes || result.Size != spec.Size || result.Expanded != spec.Expanded || !locateRows(held.Rows(), prepared, index) ||
+		exists && stored.Spec.Bytes != result.Digest {
 		held.Wipe()
 		return spec, errCandidateInvalid
 	}
 	spec.Scan, spec.Syntax, spec.Bodies = result.Scan, result.Syntax, result.Bodies
-	keep := func(body []byte) (string, error) { return evidencelink.Digest(body), nil }
-	if p.keeper != nil {
-		keep = func(body []byte) (string, error) { return p.keeper.keepSource(spec, body) }
-	}
-	if err := held.Commit(keep); err != nil {
+	if err := held.Commit(p.keepFile(spec)); err != nil {
 		return spec, err
 	}
+	if exists && stored.Unavailable {
+		if err := p.intake.Reattach(spec.Subject.WorkspaceID, spec.ID, result.Digest); err != nil {
+			return spec, err
+		}
+	}
 	return spec, nil
+}
+
+func (p *normalizedCharges) reattachSource(workspace, id string, body []byte, expect sourcefile.Expect) error {
+	stored, err := p.intake.Artifact(workspace, id)
+	if err != nil {
+		return err
+	}
+	held, err := p.checkFile(workspace, id, body, expect)
+	if err != nil {
+		return err
+	}
+	result := held.Result()
+	if result.Digest != stored.Spec.Bytes || result.Size != stored.Spec.Size {
+		held.Wipe()
+		return fmt.Errorf("%w: the bytes differ from the registered original", intake.ErrConflict)
+	}
+	if err := held.Commit(p.keepFile(stored.Spec)); err != nil {
+		return err
+	}
+	return p.intake.Reattach(workspace, id, result.Digest)
 }
 
 func locateRows(parsed []sourcefile.Row, prepared sourcePrepared, index int) bool {

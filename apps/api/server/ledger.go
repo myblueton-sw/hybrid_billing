@@ -90,6 +90,9 @@ func (s *Server) Close() error {
 	if s.ledger != nil {
 		errs = append(errs, s.ledger.Close())
 	}
+	if s.intakeJournal != nil {
+		errs = append(errs, s.intakeJournal.Close())
+	}
 	if s.connectorJournal != nil {
 		errs = append(errs, s.connectorJournal.Close())
 	}

@@ -47,6 +47,9 @@ func (r *Registry) currentLinker() Linker {
 }
 
 func (r *Registry) admitLink(s Spec, now time.Time) (*LinkState, error) {
+	if r.replaying {
+		return r.replayLink, nil
+	}
 	if s.Collection == "" {
 		if s.Uploader.Kind == Connection {
 			return nil, ErrInvalid
@@ -99,6 +102,9 @@ func (sub *subject) linkedLive() []linked {
 }
 
 func (r *Registry) linkBlockers(at Subject, items []linked) []Blocker {
+	if r.replaying {
+		return nil
+	}
 	linker := r.currentLinker()
 	answers := map[string]Link{}
 	var out []Blocker

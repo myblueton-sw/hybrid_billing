@@ -143,6 +143,7 @@ type AccessSettings struct {
 	IntakeConcurrentChecks int
 	IntakeBlockBehind      int
 	IntakeBlockSameBytes   int
+	IntakeJournalMiB       int
 }
 
 type AccessSetting struct {

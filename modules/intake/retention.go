@@ -1,6 +1,7 @@
 package intake
 
 import (
+	"fmt"
 	"sort"
 	"time"
 )
@@ -48,14 +49,18 @@ func (r *Registry) Evict(now time.Time, unsealed, retention time.Duration, keep 
 		if ws == nil {
 			continue
 		}
-		r.sweep(ws, id, now, unsealed, retention, keep, &out)
+		err := r.sweep(ws, id, now, unsealed, retention, keep, &out)
 		ws.mu.Unlock()
+		if err != nil {
+			return out, err
+		}
 	}
 	return out, nil
 }
 
-func (r *Registry) sweep(ws *workspace, id string, now time.Time, unsealed, retention time.Duration, keep func(Held) bool, out *Evicted) {
+func (r *Registry) sweep(ws *workspace, id string, now time.Time, unsealed, retention time.Duration, keep func(Held) bool, out *Evicted) error {
 	referenced := map[string]bool{}
+	var gone []Held
 	for at, sub := range ws.subjects {
 		for index, held := range sub.manifests {
 			if held.gone {
@@ -66,6 +71,7 @@ func (r *Registry) sweep(ws *workspace, id string, now time.Time, unsealed, rete
 					Content: held.view.Content, Attribution: held.view.Attribution, At: held.view.At}, gone: true}
 				sub.evicted++
 				out.Manifests++
+				gone = append(gone, Held{WorkspaceID: id, Subject: at, Manifest: held.view.Number})
 				continue
 			}
 			for _, record := range held.records {
@@ -111,7 +117,21 @@ func (r *Registry) sweep(ws *workspace, id string, now time.Time, unsealed, rete
 		}
 		doc.artifacts = kept
 		out.Artifacts++
+		gone = append(gone, Held{WorkspaceID: id, Artifact: a.spec.ID})
 	}
+	if len(gone) == 0 {
+		return nil
+	}
+	sort.Slice(gone, func(i, j int) bool {
+		if gone[i].Artifact != gone[j].Artifact {
+			return gone[i].Artifact < gone[j].Artifact
+		}
+		if gone[i].Subject != gone[j].Subject {
+			return fmt.Sprint(gone[i].Subject) < fmt.Sprint(gone[j].Subject)
+		}
+		return gone[i].Manifest < gone[j].Manifest
+	})
+	return r.note(Op{Kind: OpEvict, At: now, Unsealed: unsealed, Retention: retention, Gone: gone})
 }
 
 func (r *Registry) Tombstone(workspaceID, id string) (Tombstone, error) {

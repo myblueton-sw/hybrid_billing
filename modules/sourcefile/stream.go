@@ -20,10 +20,11 @@ import (
 )
 
 var (
-	ErrInvalid = errors.New("source file request is incomplete or malformed")
-	ErrBusy    = errors.New("too many source files are being checked")
-	ErrRefused = errors.New("source file did not pass its checks")
-	ErrDigest  = errors.New("kept bytes do not match the checked digest")
+	ErrInvalid  = errors.New("source file request is incomplete or malformed")
+	ErrBusy     = errors.New("too many source files are being checked")
+	ErrRefused  = errors.New("source file did not pass its checks")
+	ErrDigest   = errors.New("kept bytes do not match the checked digest")
+	ErrRecorded = errors.New("the refusal could not be recorded")
 )
 
 var errTooLarge = errors.New("source file exceeds its size limit")

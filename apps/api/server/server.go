@@ -231,6 +231,7 @@ type Server struct {
 	envelopes           *sourceenvelope.Store
 	collector           *collector
 	connectorJournal    *appendjournal.Journal
+	intakeJournal       *appendjournal.Journal
 	trustJournal        *appendjournal.Journal
 	sourceTrust         *trust.Registry
 	connectorBook       *connectorBook

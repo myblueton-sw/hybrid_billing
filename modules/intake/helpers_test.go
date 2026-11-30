@@ -335,6 +335,19 @@ func (r *Registry) dump() string {
 			}
 			fmt.Fprintf(&out, " a %s %q %s %v %s %s chunks=%v rows=%s count=%d held=%d sums=%v digest=%s seq=%d ver=%v contra=%d %s %s\n", artifactID, a.print, a.state, a.reasons, a.abandon, a.retire,
 				chunks, rows, a.count, a.held, texts(a.sums), a.digest, a.sequence, a.verified, a.contradiction, a.registered.Format(time.RFC3339Nano), a.changed.Format(time.RFC3339Nano))
+			if a.link != nil {
+				fmt.Fprintf(&out, "  link %+v unavailable=%v\n", *a.link, a.unavailable)
+			} else if a.unavailable {
+				out.WriteString("  unavailable\n")
+			}
+		}
+		gone := make([]string, 0, len(ws.gone))
+		for name, stone := range ws.gone {
+			gone = append(gone, fmt.Sprintf(" g %s %+v", name, stone))
+		}
+		sort.Strings(gone)
+		if len(gone) > 0 {
+			out.WriteString(strings.Join(gone, "\n") + "\n")
 		}
 		documents := make([]string, 0, len(ws.documents))
 		for documentID := range ws.documents {
@@ -349,7 +362,8 @@ func (r *Registry) dump() string {
 		for at, sub := range ws.subjects {
 			line := fmt.Sprintf(" s %v docs=%d", at, len(sub.documents))
 			for _, m := range sub.manifests {
-				line += fmt.Sprintf(" m%d:%s:%s:%d:%v:%v:%v:%d:%s", m.view.Number, m.view.Content, m.view.Attribution, m.view.Records, m.sums, m.view.Behind, m.view.SameBytes, m.view.Staging, m.view.At.Format(time.RFC3339Nano))
+				line += fmt.Sprintf(" m%d:%s:%s:%d:%v:%v:%v:%d:%s:%v:%v:%s:%v", m.view.Number, m.view.Content, m.view.Attribution, m.view.Records, m.sums, m.view.Behind, m.view.SameBytes, m.view.Staging,
+					m.view.At.Format(time.RFC3339Nano), m.gone, m.view.BlockingOff, m.superseded.Format(time.RFC3339Nano), m.records)
 			}
 			subjects = append(subjects, line)
 		}

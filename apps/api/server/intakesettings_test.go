@@ -18,7 +18,7 @@ func smallIntake() AccessSettings {
 }
 
 func TestIntakeSettingsRanges(t *testing.T) {
-	if len(IntakeSettingList()) != 14 {
+	if len(IntakeSettingList()) != 15 {
 		t.Fatalf("intake settings %d", len(IntakeSettingList()))
 	}
 	for _, setting := range IntakeSettingList() {

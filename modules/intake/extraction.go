@@ -134,6 +134,9 @@ func (r *Registry) Verify(workspaceID, id string, claim Claim) error {
 	if a.spec.Role != Derived {
 		return ErrRejected
 	}
+	if a.original.unavailable {
+		return ErrUnavailable
+	}
 	if held := a.verified; held != nil {
 		if !sameClaim(held, claim) {
 			return ErrConflict
@@ -153,7 +156,7 @@ func (r *Registry) Verify(workspaceID, id string, claim Claim) error {
 		return ErrEvidence
 	}
 	a.verified = &Verification{Digest: claim.Digest, Verifier: claim.Verifier, Evidence: claim.Evidence, Confirmed: len(claim.Confirmed), At: now}
-	return nil
+	return r.note(Op{Kind: OpVerify, At: now, Workspace: workspaceID, ID: id, Claim: &claim})
 }
 
 func (r *Registry) StagedRecords(workspaceID, id string) ([]Record, error) {

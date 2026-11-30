@@ -13,6 +13,7 @@ type Checker struct {
 	slots    chan struct{}
 	mu       sync.Mutex
 	refusals map[string][]Refusal
+	recorder func(workspace string, refusal Refusal) error
 }
 
 func New(limits Limits, scanner Scanner, clock func() time.Time) (*Checker, error) {
@@ -115,25 +116,66 @@ func (c *Checker) Check(r io.Reader, expect Expect) (*Held, error) {
 		kept = true
 		return out, nil
 	}
-	c.refuse(expect.WorkspaceID, out.result)
+	if err := c.refuse(expect.WorkspaceID, out.result); err != nil {
+		return nil, err
+	}
 	return nil, &RefusedError{Result: out.result}
 }
 
-func (c *Checker) refuse(workspace string, result Result) {
+func (c *Checker) UseRecorder(recorder func(workspace string, refusal Refusal) error) error {
+	if c == nil || recorder == nil {
+		return ErrInvalid
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.recorder != nil {
+		return ErrRecorded
+	}
+	c.recorder = recorder
+	return nil
+}
+
+func (c *Checker) RestoreRefusals(workspace string, held []Refusal) error {
+	if c == nil || workspace == "" {
+		return ErrInvalid
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.recorder != nil {
+		return ErrRecorded
+	}
+	for _, refusal := range held {
+		c.keepRefusal(workspace, refusal, refusal.At)
+	}
+	return nil
+}
+
+func (c *Checker) refuse(workspace string, result Result) error {
 	now := c.clock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	refusal := Refusal{Digest: result.Digest, Size: result.Size, Format: result.Format, Reasons: append([]string(nil), result.Reasons...), At: now}
+	if c.recorder != nil {
+		if err := c.recorder(workspace, refusal); err != nil {
+			return ErrRecorded
+		}
+	}
+	c.keepRefusal(workspace, refusal, now)
+	return nil
+}
+
+func (c *Checker) keepRefusal(workspace string, refusal Refusal, now time.Time) {
 	held := c.refusals[workspace]
 	kept := held[:0]
-	for _, refusal := range held {
-		if now.Sub(refusal.At) < c.limits.RefusalKeep {
-			kept = append(kept, refusal)
+	for _, earlier := range held {
+		if now.Sub(earlier.At) < c.limits.RefusalKeep {
+			kept = append(kept, earlier)
 		}
 	}
 	if len(kept) >= c.limits.Refusals {
 		kept = append(kept[:0], kept[1:]...)
 	}
-	c.refusals[workspace] = append(kept, Refusal{Digest: result.Digest, Size: result.Size, Format: result.Format, Reasons: append([]string(nil), result.Reasons...), At: now})
+	c.refusals[workspace] = append(kept, refusal)
 }
 
 func (c *Checker) Refusals(workspace string) []Refusal {

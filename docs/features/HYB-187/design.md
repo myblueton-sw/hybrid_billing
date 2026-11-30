@@ -900,3 +900,64 @@ The tenant, permission, contract and financial review approved step 9 with no bl
 - **Orphan evidence (residual).** Bytes are stored before `Register`. If registration is then refused, they are left as evidence that nothing references. Evict that unreferenced evidence, or reserve the registration before committing the bytes.
 - **Equality oracle.** `evidence_mismatch` answers yes or no, so a verifier could probe a small extraction by guessing. Rate-limit or count failed verification attempts.
 - **Goldens.** The three changed result-authority goldens were restored by removing only the seeded intake grants.
+
+## Step 10 implementation
+
+**Endpoint.** `POST /api/v1/sources/{workspace}/files` is served by the source listener next to `/push` (`apps/api/server/sourcefilepush.go`). It reuses the HYB-185 path:
+- the TLS peer fingerprint;
+- `verifierFor` (the sample stand-in is refused for files too);
+- the trust `Admit` with the path workspace, under a new fixed endpoint id `sources.files` (validID-safe). Proposed source connections now list both `sources.push` and `sources.files`;
+- the binding of that trust connection;
+- `FitsData` for the scope and the calendar month of the period;
+- the capability gate (`pushPermitted`);
+- the trust `Verify`, which journals the push id before anything is stored.
+
+**What is signed.**
+- The signed body is a JSON metadata block in the `X-Source-Metadata` header (base64, at most 16 KiB, unknown fields refused). It holds the push id (the replay id), the file's SHA-256, the subject, the document and revision, the AR-03 metadata, the mapping and its columns, and the collection.
+- The signature therefore covers the file digest. The file itself is the request body.
+
+**Order.**
+1. Certificate, verifier and metadata.
+2. The size cap on the declared length (413).
+3. Admission.
+4. `collection_required`.
+5. The binding: `provider_mismatch`, `outside_relationship` or `tenant_mismatch`.
+6. The capability.
+7. The mapping expectations.
+8. The trust verification, which journals the push id.
+9. The full step 3 and step 4 checked pass, streamed (`file_refused`).
+10. The digest must equal the signed digest (`file_digest_mismatch`).
+11. Registration, with the uploader being the trust connection (kind `connection`) and the named collection checked by the step 6 linker (`file_not_stored` when refused).
+12. Then the bytes.
+
+Refusals up to step 7 do not consume the push id. From step 8 on the id is consumed, and a refused file stores nothing.
+
+**Carry-forwards from step 9.**
+- **Reserve, then commit.** Uploads and file pushes now register first and keep the bytes after. A refused registration therefore leaves no evidence. If keeping the bytes fails after registration, the artifact is marked `bytes_unavailable`. The candidate source path keeps its order (keep, then register), because its registrations only repeat what its own packet stated. Its residual remains.
+- **Step-up before the stream.** The upload routes now run the step-up check before reading the body. A refused step-up reads nothing (tested: no refusal metadata is written).
+- **Equality oracle.** After 5 failed verifications of one extraction (`evidence_mismatch`, either an amount or currency mismatch or a wrong record set), further attempts are refused with `prerequisite_failed` (`verification_attempts_exceeded`). The count is in memory and resets on restart (residual).
+
+**Verification of pushed files.** The approvers are derived as in step 9: the trust connection, its keys and the provider bindings' people. While binding people are only in memory, verification after a restart is refused (`binding_people_unknown`).
+
+**Other change.** The intake linker resolves the connectors registry at call time instead of capturing it at start.
+
+**Tests** (`sourcefilepush_test.go`):
+- a signed file pushed into intake with the connection as uploader, then refused as a replay;
+- another workspace;
+- no collection, outside the binding period, and another provider;
+- a refused file, a digest mismatch and an unknown collection, each storing nothing in intake or evidence;
+- a file over the cap that keeps its push id usable;
+- metadata changed after signing;
+- no client certificate;
+- the capability gate;
+- a replay after a restart;
+- the connection, its trust people and its binding people all refused as verifiers, and an independent verifier accepted.
+
+`intakecmds_test.go` adds step-up before the stream and the verification attempt limit. Mutations of the new checks were all killed.
+
+## Step 10 review carry-forwards
+
+The security and tenant review approved step 10 with no blocking findings. Carried forward:
+- **Explicit endpoints.** New source connections hold both `sources.push` and `sources.files`. Make the endpoints an explicit proposal field that is shown to the approver.
+- **Staging recovery.** When `Stage` fails after the bytes are kept, the artifact stays in staging forever, because a retry takes the idempotent return. A retry must resume staging, or such artifacts must be abandoned.
+- **Candidate path.** It still keeps bytes before registering, so the retention residual there remains open.

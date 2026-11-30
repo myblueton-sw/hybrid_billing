@@ -487,7 +487,7 @@ func (s *Server) proposeSourceConnection(ctx commands.Context) (map[string]strin
 		return nil, refuse(commands.InvalidRequest, "fingerprint")
 	}
 	view, err := s.sourceTrust.ProposeConnection(ctx.Workspace, trust.Connection{ID: ctx.Fields["connection"], Fingerprints: []trust.Fingerprint{trust.Fingerprint(raw)},
-		Endpoints: []string{endpointPush}}, trust.Actor{ID: ctx.User, Kind: trust.KindHuman})
+		Endpoints: []string{endpointPush, endpointFiles}}, trust.Actor{ID: ctx.User, Kind: trust.KindHuman})
 	if err != nil {
 		return nil, mapSourceTrust(err)
 	}

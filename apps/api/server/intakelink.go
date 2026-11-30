@@ -11,7 +11,7 @@ import (
 const intakePeriod = "2006-01"
 
 type intakeLinker struct {
-	registry *connectors.Registry
+	server *Server
 }
 
 func linkMatches(view connectors.CollectionView, at intake.Subject) bool {
@@ -22,7 +22,11 @@ func linkMatches(view connectors.CollectionView, at intake.Subject) bool {
 }
 
 func (l intakeLinker) Link(at intake.Subject, id string) (intake.Link, error) {
-	view, err := l.registry.Collection(at.WorkspaceID, id)
+	registry := l.server.connectors
+	if registry == nil {
+		return intake.Link{}, errors.New("connectors are unavailable")
+	}
+	view, err := registry.Collection(at.WorkspaceID, id)
 	if errors.Is(err, connectors.ErrNotFound) {
 		return intake.Link{}, nil
 	}
@@ -33,7 +37,7 @@ func (l intakeLinker) Link(at intake.Subject, id string) (intake.Link, error) {
 	if !out.Matches {
 		return out, nil
 	}
-	effective, err := l.registry.Effective(view.Subject)
+	effective, err := registry.Effective(view.Subject)
 	if errors.Is(err, connectors.ErrNotFound) {
 		return out, nil
 	}
@@ -50,5 +54,5 @@ func (s *Server) linkIntake() error {
 	if s.chargeProducer == nil || s.connectors == nil {
 		return nil
 	}
-	return s.chargeProducer.intake.UseLinker(intakeLinker{registry: s.connectors})
+	return s.chargeProducer.intake.UseLinker(intakeLinker{server: s})
 }

@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/intake"
@@ -344,4 +345,41 @@ func TestAnUploadTokenServesOnlyItsOwnSession(t *testing.T) {
 		t.Error("the upload was not taken exactly once")
 	}
 	book.drop(token)
+}
+
+func TestUploadsStepUpBeforeTheFileIsRead(t *testing.T) {
+	w := intakeSetup(t)
+	old := w.signedIn(AdminLogin, pw)
+	w.advance(stepUpDefault + time.Nanosecond)
+	refused(t, "an upload past the step-up window", w.send(old, "/api/v1/intake/uploads", w.params("2026-01", 1, "USD=1"), "billed,currency,note\n1,USD,x\n"))
+	if got := w.s.chargeProducer.files.Refusals(SampleWorkspace); len(got) != 0 {
+		t.Errorf("the file was read before the step-up: %+v", got)
+	}
+}
+
+func TestFailedVerificationsAreCounted(t *testing.T) {
+	w := intakeSetup(t)
+	inputs := w.s.chargeProducer.intake
+	at := intake.Subject{WorkspaceID: SampleWorkspace, Provider: w.provider, Scope: "sample-acct-01", Period: "2026-01"}
+	scan := intake.Spec{ID: "scan-x", Subject: at, Document: "scanned", Kind: intake.EventKeys, Revision: 1, Bytes: strings.Repeat("b", 64), Role: intake.Original,
+		Holds: intake.AwaitingExtraction, Size: 10, Expanded: 10, Location: "x", Scan: intake.Passed, Syntax: intake.Passed, Bodies: intake.Passed, Sender: "s", Recipient: "r",
+		OriginalNumber: "n", StatedTotals: map[string]string{"USD": "12.5"}, Uploader: intake.Actor{ID: SampleAdmin3, Kind: intake.Human}}
+	ocr := intake.Spec{ID: "ocr-x", Subject: at, Document: "scanned", Kind: intake.EventKeys, Revision: 1, Bytes: strings.Repeat("b", 64), Role: intake.Derived, Original: "scan-x",
+		Method: "synthetic-fixture:v1", Chunks: 1, Rows: 1, Sums: map[string]string{"USD": "12.5"}, Totals: intake.CallerComputed, Size: 10, Expanded: 10, Location: "x",
+		Scan: intake.Passed, Syntax: intake.Passed, Bodies: intake.Passed, Extractor: intake.Actor{ID: "extractor-synthetic", Kind: intake.System}}
+	for _, spec := range []intake.Spec{scan, ocr} {
+		if _, _, err := inputs.Register(spec); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := inputs.Stage(SampleWorkspace, "ocr-x", 1, []intake.Record{{Key: "line-1", Digest: strings.Repeat("c", 32), Amount: "12.5", Currency: "USD", Locator: "p1:l3"}}); err != nil {
+		t.Fatal(err)
+	}
+	verify := func(entries string) reply {
+		return w.run(w.a, ik(intakeVerifyKind), intakeArtifactTarget+"ocr-x", map[string]string{"evidence": "c", "entries": entries})
+	}
+	for attempt := 0; attempt < intakeVerifyAttempts; attempt++ {
+		w.expect(t, "a guess", verify(fmt.Sprintf("line-1=%d:USD", attempt)), http.StatusUnprocessableEntity, string(commands.InvalidStage))
+	}
+	w.expect(t, "the right values after too many guesses", verify("line-1=12.5:USD"), http.StatusUnprocessableEntity, string(commands.PrerequisiteFailed))
 }

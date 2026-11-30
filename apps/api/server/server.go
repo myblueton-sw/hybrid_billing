@@ -238,6 +238,7 @@ type Server struct {
 	intakeBook          *intakeBook
 	uploads             *uploadBook
 	bindingPeople       map[[2]string][2]string
+	verifyFailures      map[[2]string]int
 	collectRuns         map[string]collectRequest
 	collectWake         chan struct{}
 	collectSequence     uint64
@@ -319,7 +320,7 @@ func New(cfg Config) (*Server, error) {
 	s.outbox, s.inbound = newOutbox(), standInVerifier{}
 	s.jobKindTable, s.resolutions, s.reconcile = jobKindTable(), newResolutionBook(), newReconcileState()
 	s.connectorBook, s.collectRuns, s.collectWake = newConnectorBook(), map[string]collectRequest{}, make(chan struct{}, 1)
-	s.intakeBook, s.uploads, s.bindingPeople = newIntakeBook(), newUploadBook(), map[[2]string][2]string{}
+	s.intakeBook, s.uploads, s.bindingPeople, s.verifyFailures = newIntakeBook(), newUploadBook(), map[[2]string][2]string{}, map[[2]string]int{}
 	s.time = newServerClock(cfg.Clock, cfg.Elapsed, cfg.Log)
 	s.clock = s.time.now
 	for _, origin := range cfg.Origins {

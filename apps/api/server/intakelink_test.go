@@ -23,7 +23,7 @@ func TestTheIntakeLinkFollowsTheEffectiveCollection(t *testing.T) {
 		t.Fatalf("%+v %v", got, err)
 	}
 	view := w.view("costs")
-	linker := intakeLinker{registry: w.s.connectors}
+	linker := intakeLinker{server: w.s}
 	at := intake.Subject{WorkspaceID: "w1", Provider: view.Subject.Provider, Scope: view.Subject.ScopeID, Period: "2026-09"}
 	if got, err := linker.Link(at, "costs"); err != nil || got != (intake.Link{Found: true, Matches: true, Effective: true}) {
 		t.Fatalf("a synthetic effective collection: %+v %v", got, err)

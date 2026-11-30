@@ -132,7 +132,7 @@ func (w pushWorld) key(workspace, id, version string, public ed25519.PublicKey, 
 
 func (w pushWorld) setUp() {
 	w.t.Helper()
-	w.connect("w1", "trust-1", []string{endpointPush}, fingerprintOf(w.client))
+	w.connect("w1", "trust-1", []string{endpointPush, endpointFiles}, fingerprintOf(w.client))
 	w.key("w1", "trust-1", "v1", w.signer.Public().(ed25519.PublicKey), pushAt.Add(-time.Hour), pushAt.Add(24*time.Hour))
 	binding := connectors.Binding{Connection: "conn-1", TrustConnection: "trust-1", Provider: "test-cloud", Mode: connectors.ModeProvider, Profile: pushProfile.ID,
 		Condition: connectors.Condition{Contract: "direct", Region: "us-east", Source: "cur2"}, SourceAccount: "acct-1", AccountRole: "payer",

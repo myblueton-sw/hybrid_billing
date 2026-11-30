@@ -29,6 +29,7 @@ import Onboarding from "../modules/onboarding/pages/onboarding/Screen";
 import Connections from "../modules/onboarding/pages/connections/Screen";
 import RetainedConnections from "../modules/onboarding/pages/retained-connections/Screen";
 import EvidenceScreen from "../modules/sources/pages/evidence/Screen";
+import EvidencePreservation from "../modules/sources/pages/evidence/Preservation";
 import SourceData from "../modules/sources/pages/source-data/Screen";
 import InputReview from "../modules/sources/pages/input-review/Screen";
 import { useService } from "../service/context";
@@ -147,6 +148,7 @@ export default function App() {
     screen?.id === "S05" &&
     audience === "admin" &&
     params.get("service") === "local";
+  const livePreservation = screen?.id === "S05" && !!serviceSession && !liveEvidence;
   const liveConnections =
     screen?.id === "S01" &&
     audience === "admin" &&
@@ -199,6 +201,7 @@ export default function App() {
     liveReconciliation ||
     liveSourceData ||
     liveEvidence ||
+    livePreservation ||
     liveConnections ||
     connectionInspection ||
     liveOnboarding;
@@ -1279,6 +1282,14 @@ export default function App() {
                       locale={l}
                       objectId={route.objectId}
                       onState={onState}
+                    />
+                  ) : livePreservation && serviceSession ? (
+                    <EvidencePreservation
+                      locale={l}
+                      view={tab}
+                      params={params}
+                      session={serviceSession.session}
+                      onSignOut={serviceSession.signOut}
                     />
                   ) : liveEvidence ? (
                     <EvidenceScreen

@@ -855,3 +855,24 @@ Regional usage was inspected on 2026-11-20: Microsoft Learn's Visual Studio lice
 
 Regional references inspected on 2026-11-20: [Microsoft Learn Korean public keys and signature verification](https://learn.microsoft.com/ko-kr/windows/win32/seccrypto/certificates-and-public-keys), and [Microsoft Learn Arabic public-key and certificate-fingerprint terminology](https://learn.microsoft.com/ar-sa/azure/security/fundamentals/azure-certificate-authority-details). They support public/private key and fingerprint vocabulary, not this product's cryptographic protocol or legal authority. In particular, the Arabic reference's certificate SHA-1 thumbprint is not the raw-public-key SHA-256 fingerprint exposed here. Exact retirement/compromise labels are product-specific candidates reviewed against the producer contract. Independent AI TW review and rendered EN/KO/AR checks do not establish native-language acceptance.
 
+
+## S05 and P04 evidence preservation (HYB-191 step 10)
+
+AI drafts written on 2026-11-30 for the preservation views; no native-speaker, practitioner or technical-writing review has taken place. Identifiers, digests, dates and codes stay left-to-right.
+
+| Concept | Korean | English | Arabic | Contract and excluded implications |
+| --- | --- | --- | --- | --- |
+| evidence-bundle | 증빙 묶음 | Evidence bundle | حزمة الأدلة | The items sealed with one approved charge (`/preservation/bundles`). Not an invoice or a document set. |
+| preservation-verdict | 보존 판정 | Preservation verdict | حكم الحفظ | `reproducible` 재현 가능 / Reproducible / قابلة لإعادة الإنتاج; `held` 보존됨 / Held / محفوظة; `broken` 일부 미보존 / Not fully held / غير محفوظة بالكامل; `purged` 폐기됨 / Purged / أُتلفت. |
+| rerun-mode | 재실행 방식 | Rerun mode | وضع إعادة التشغيل | `operational` 운영 서비스에서 가능 / In the running service; `isolated_only` 격리 검증 환경에서만 / Isolated verification only. |
+| declared-not-enforced | 선언됨, 강제되지 않음 | Declared, not enforced | مُعلَن، غير مُلزِم | A `local_fs` remote copy: its retention lock is declared by the store, and nothing enforces it. Never "verified". |
+| product-store-copy | 제품 저장소 사본 | Product store copy | نسخة في مخزن المنتج | A copy in the product's own (in-memory) store, key held by the installation. |
+| at-risk-item | 위험 항목 | At-risk item | عنصر معرّض للخطر | Held now, but no copy is held until the retention ends, or no product copy while a hold applies. |
+| evidence-gap | 증빙 공백 | Evidence gap | فجوة الأدلة | A known, owned missing item. Recordable reasons: capture failed, emergency revocation, received after the period ended. `copy_failed` is recorded only by the system. |
+| evidence-hold | 증빙 보존 보류 | Evidence hold | تعليق حذف الأدلة | Blocks purge, shortening and deletion of the covered bundles. Separate from the P04 retention hold (데이터 보관 보류); neither releases the other. |
+| purge | 폐기 | Purge | إتلاف | Removing a whole bundle after a two-person approval; irreversible. |
+| extend-retention / shorten | 보존 기한 연장 / 기한 단축 | Extend retention / Shorten | تمديد / تقصير مدة الاحتفاظ | Extend lengthens only, single actor. Shorten is a two-person proposal, only for a bundle replaced as confirmed in error. |
+| reproduce | 재현 실행 | Reproduce | إعادة الإنتاج | Rerun intake and normalisation in fresh registries and compare digests; changes nothing. |
+| restrict-version | 버전 사용 제한 | Restrict a version | تقييد إصدار | An engine or module version that may be rerun only in an isolated verification workspace. |
+
+Open questions for the terminology review: whether 폐기 or 삭제 suits a bundle purge next to artifact deletion; whether "Not fully held" should name the cause; the Arabic for purge (إتلاف) against deletion (حذف).

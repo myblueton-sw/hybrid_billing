@@ -748,3 +748,45 @@ These checks passed:
 - `go test -count=1 -timeout 40m ./apps/api/...`, run alone (server 441 s; after the review fixes, passed again).
 
 The first two full runs failed five existing tests in all. Deviation 4 records each of them and its fix. The largest new file has 619 lines (`preservationcmds.go`). No mutation run was performed. The tenant and security change review (permission and public contract) is still due.
+
+# 16. Step 10 implementation
+
+Branch `feat/HYB-191-step10-screens`, worktree `/private/tmp/hyb191j`, base main `caca2b79` (steps 1–9 included). Scope: console screens only; no server change.
+
+## What was built
+
+- **Shared parts** (`apps/console/src/shared/preservation/`): `api.ts` (strict parsers for the nine step 9 reads, and the download, which sends the CSRF header and returns the bytes with `X-Evidence-Digest`); `model.ts` (command identifiers, targets, verification labels, purge blocking reasons, offered actions, form checks); `copy.ts` (English, Korean and Arabic); `CommandPanel.tsx` (edit, check, confirm and send, the pattern of the P04 retention forms: required rationale up to 256 bytes, an error summary, a confirmation listing the facts and values, a note that two-person commands only propose, the irreversible effect on purge, deletion and shortening); `parts.tsx` (offset paging on the shared `ListSummary` and `ListPager`, read states); `preservation.css`.
+- **S05** (`modules/sources/pages/evidence/Preservation.tsx`, `PreservationBundle.tsx`), shown with a signed-in service session (`service=local` keeps the HB-94 local evidence screen). Tab `evidence` (and `documents`): the bundle list (bundle, customer, period, verdict with rerun mode, retained until, evidence holds) and, beside it from 1100 px of content, the bundle panel: verdict, rerun mode, state, retention, sealing time, current, protection, evidence holds, the P04 retention hold state, links, open-gap rule, target, digest, correction and shortening facts; items not held and at-risk items with totals; gaps bound at sealing and open gaps; items paged, with digest, size, copies and their verification, and a download per held item. Actions: place a hold, extend, propose purge (only when unprotected), propose shortening (only for a bundle replaced as `confirmed_in_error` with no hold), reproduce with an optional verification workspace, and the reproduction result. Tab `validation`: gaps (record, close), restrict a version. Tab `retention`: stores with key responsibility, copies and lost copies.
+- **P04** (`LivePreservation.tsx`, mounted by `Live.tsx` under the `holds` and `deletion` views): evidence holds by scope or bundle with propose release; evidence proposals with approve (another administrator) and withdraw (the proposer); bundles that cannot be purged, each with its reasons (evidence hold, retention hold, unknown retention hold, retention period); bundles with items not held or at risk, linked to S05; propose deletion of an evidence artifact.
+- `local_fs` copies and stores read **Declared, not enforced**. `key_unavailable` is never offered or named: an unlisted loss reason reads "Reason not recognised". `copy_failed` is not offered when recording a gap.
+- `views-qa.mjs` also loads the `sources` screens, so `--screens S05` works; the default list is unchanged.
+
+## Deviations
+
+1. **Revision source.** The preservation reads carry no revision, and mutating commands need `expected_revision`. The panel reads `/api/v1/retention` just before sending. A conflict keeps the confirmation and asks to confirm again.
+2. **Purge blocking reasons are derived.** No read states why a bundle is protected. The P04 list uses the bundle row's `holds` and each protected row's detail (`retention_holds`); "retention period" is named only when neither explains it. It covers the current page of bundles (25), one detail read per protected row.
+3. **S05 tabs.** The four existing tab keys are kept: `evidence` and `documents` show bundles, `validation` gaps and version restriction, `retention` stores. The selected bundle is component state, set from `bundle=` in the address on entry (P04 links use it); paging is not in the address.
+4. **No owner picker** for a gap owner: a user ID is typed, as the command takes it.
+5. **No ui-designer review was run** in this step, and no technical-writing review; the copy is an AI draft recorded in the glossary.
+
+## Verification (2026-11-30, macOS, Node 26.7.0, Chromium headless shell 1243)
+
+- `npx tsc --noEmit`: passed. `npm test`: 1685 tests, 1680 passed, 5 skipped, 0 failed (25 new in `shared/preservation/model.test.ts`; 28 after the review fixes, 1688 tests, 1683 passed).
+- `views-qa.mjs --screens S05,P04` against `hb-api --seed sample` on 8850 and Vite on 8851, at 320 (en, ko, ar), 390 (en, ko) and 1440 (en, ko, ar): 722 passed, 0 failed.
+- Commands against the sample API through the screens: P04 scope hold placed, release proposed, the proposer offered only Withdraw, the second administrator approved and the hold read Released; S05 gap recorded and listed, closing with an unknown artifact refused with a message (11 checks passed).
+- With populated data (a temporary test harness serving `remoteWorld`, removed afterwards): hold on a bundle with local field errors, extend, reproduce (result `not_reproducible`, `not_linked`, as the fixture bundles are unlinked), download of an item with the server digest shown; 116 capture checks for overflow, computed coloured borders, the `local_fs` label and the absence of `key_unavailable`, all passed.
+- Captures (not committed): 1440 px in English, Korean and Arabic and 390 px in English and Korean for S05 evidence, validation and retention and P04 holds and deletion.
+
+## Limits
+
+- A `CommandPanel` interaction test in the unit suite is absent; the flows were checked only in the browser runs above.
+- The sample seed seals no bundle, so populated captures came from the test fixture world.
+- Owner screen acceptance and the ui-designer rendered review are pending.
+
+## ui-designer review (2026-11-30): three must findings fixed
+
+1. **Stale notice.** Opening a command panel, or a refusal, now clears the earlier result notice (`NoticeReset` context in `CommandPanel.tsx`, `noticeAfter` in `model.ts`, tested).
+2. **Duplicate labels.** The approval confirmation names the two rationales "Proposer's rationale" / 제안자의 근거 / مبرّر المقترِح and "Your approval rationale" / 내 승인 근거 / مبرّر اعتمادك (tested).
+3. **Arabic order.** Customer and period are one left-to-right isolate with each value in its own `<bdi>` and the separator between them (`Pair` in `parts.tsx`, render-tested); this was the only place with two Latin values joined by a separator.
+
+Rechecked: `npx tsc --noEmit`; `npm test` 1688 tests, 1683 passed, 5 skipped; views-qa for S05 and P04 722 passed, 0 failed; the command run 11 passed; recaptured S05-gap-refused, P04-approve-confirm and S05-evidence-ar-1440. The review's should and could findings and the open terminology questions go to a follow-up issue.

@@ -292,3 +292,55 @@ Each step merges on its own, keeps `go test -race ./...` green, keeps files unde
   - A believed wrong page that never repeats.
   - A contradiction after completion, recorded nowhere.
   - Two honest identical pages ending a collection as `inconsistent`.
+
+# 8. Step 1 implementation
+
+Implemented on 2026-11-30 in the worktree `/private/tmp/hyb185a` (branch `feat/HYB-185-step1-evidence`, main `b04090a7`). Not committed; the financial and security review of this step is still open.
+
+## Files
+
+- `modules/connectors/capability.go` (new, 99 lines): `keyOf`, `Declare`, `permit`, `Permit`, `key` and `permitted`, moved from `registry.go:126-175`, and the evidence refusals.
+- `modules/connectors/types.go` (444 lines): `Evidence`, `Level`, `Simulated`, `AnswerSimulated`, `Expired`, `Mode`, `Config`, `Refusal` and the refusal reasons.
+- `modules/connectors/registry.go` (705 lines): `NewRegistry` with `Config`, the mode on bindings, subjects and views, and `Completion` per workspace.
+- Tests: `evidence_test.go` (new, 299 lines), `admission_property_test.go` (new, 239 lines), `registry_test.go` (1025 lines) and `property_test.go` (664 lines). The existing tests build the registry with `AllowVerified=true`, so the HB-184 behaviour remains tested.
+
+## As designed
+
+- `permitted(c)` is the B1 predicate: `Allowed`, the same revision and mode `provider`; or `simulated`, the same revision, mode `synthetic` and `Simulators[provider]` equal to the evidence digest stored at `Start`. `Start`, `Resume` and `Complete` use it. `Allowed` is not widened.
+- `Declare(Verified)` with `AllowVerified=false` is refused with `verification_disabled`. `Declare(Simulated)` needs a registered provider (`simulator_unregistered`), a `Reference` equal to its digest (`digest_mismatch`) and verifier `system:sourcesim` (`verifier_mismatch`).
+- Evidence whose validity has passed is refused (`evidence_expired`), as is a validity longer than the setting (`validity_exceeded`). Once `ValidUntil` passes, the answer is `expired`. That blocks `Start`, `Resume` and `Complete`. A renewal is a new revision, so it does not unblock a running collection.
+- `CollectionView.Mode`, `EffectiveView.Mode` and `EffectiveView.Countable` exist, and `Countable` is false for `synthetic`.
+- `Completion` is counted per workspace.
+- The `Simulators` map is copied when the registry is built.
+
+## Deviations and inferences
+
+- **Signature.** The signature is `NewRegistry(limits, clock, Config)`, which keeps `Limits` and the clock as they were. `Config` also has `Validity`, which is the setting `connector_evidence_validity_days` as a duration. It is bounded to 1–3650 days, and the module needs it for `validity_exceeded`.
+- **Mode.** `Spec.Mode` is stated by the caller until step 2 derives it from the binding. The per-connection binding now records the provider and the mode, and another mode on the same connection is `ErrConflict`. One subject therefore has one mode.
+- **Levels (inferred).** These follow `erpadapters` without `declared`: `simulated`, `sandbox` and `production`. `Simulated` needs `simulated`. `Verified` and `Limited` need `sandbox` or `production`. `Unsupported` carries no evidence. `Verifier`, `ProductVersion`, `CheckedAt` and `ValidUntil` (after `CheckedAt`) are required. A malformed evidence record is `ErrInvalid`.
+- **The simulator verifier on other evidence.** Verifier `system:sourcesim` on non-simulated evidence is also refused (`verifier_mismatch`).
+- **Clock.** The "clock going back" refusal is implemented twice:
+  - `Declare` is refused while the clock reads earlier than the registry's last time (`clock_went_back`);
+  - evidence checked after the registry's time is refused (`checked_after_now`).
+  Other operations keep the HB-184 behaviour of holding the latest time.
+- **Refusal type.** Refusals are `Refusal{Reason}` and unwrap to `ErrRejected`.
+- **Verified without `AllowVerified`.** A stored `Verified` answers `unknown` when `AllowVerified=false`. This is defensive, because such a capability cannot be declared.
+- **Countable before step 9.** `Countable` is true only for an effective `provider` collection that is not stale, whose present answer is `allowed`, and that has no `conflicting` other. Step 9 adds overlap and coverage. With `AllowVerified=false`, nothing is countable.
+- **Evidence times.** These are normalised to UTC without a monotonic reading, so the same instant in another zone is not a re-declaration.
+- **Server.** No package outside `modules/connectors` imports it (`grep`, 2026-11-30). The server constructor with `Simulators: sourcesim.Fixture()` and `AllowVerified: false` therefore remains step 4, after step 3 adds `sourcesim`.
+
+## Tests
+
+- **Literal refusals.** Every refusal above, the configuration bounds (minimum, maximum and either side of them), and the mode crossing in a second workspace that exists.
+- **`TestTheAdmissionRuleHoldsInStartResumeAndComplete`.** Seed 1851; 60 rounds of 300 steps; one round in three with `AllowVerified`. It checks `Start`, `Resume`, `Complete` and `Permit` against an independent model of the B1 predicate, and that no `allowed` answer and no provider-mode collection exists without `AllowVerified`.
+- **`TestNothingIsAllowedWithoutVerification`.** Seed 185, 2000 random declarations.
+- **`TestCompletionDoesNotLeakAcrossWorkspaces`.**
+- **Manual mutations.** Four mutations of `permitted` and expiry were each killed. The mode of `Allowed`, the mode of `simulated`, the revision check and expiry were mutated. This was not a full mutation run.
+
+## Step 1 review carry-forwards
+
+The financial and security change review approved step 1 with no blocking findings. Carried forward:
+- **Step 2** adds `Provider` and `Mode` to the subject before it removes `ConnectionID`.
+- **Steps 4 and 8** check that no production constructor sets `AllowVerified` to true.
+- **Step 9** makes `countable` compare the present capability revision with the collection's, together with the withdrawn setting.
+- **Turning `AllowVerified` on** requires a declarer field, so that a verifier can be required to differ from the declarer.

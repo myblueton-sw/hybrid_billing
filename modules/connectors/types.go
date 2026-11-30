@@ -85,9 +85,52 @@ type Support string
 
 const (
 	Verified    Support = "verified"
+	Simulated   Support = "simulated"
 	Limited     Support = "limited"
 	Unsupported Support = "unsupported"
 )
+
+type Level string
+
+const (
+	LevelSimulated  Level = "simulated"
+	LevelSandbox    Level = "sandbox"
+	LevelProduction Level = "production"
+)
+
+const SimulatorVerifier = "system:sourcesim"
+
+type Evidence struct {
+	Level          Level
+	Reference      string
+	Verifier       string
+	ProductVersion string
+	CheckedAt      time.Time
+	ValidUntil     time.Time
+}
+
+func (e Evidence) valid(state Support) bool {
+	if state == Unsupported {
+		return e == Evidence{}
+	}
+	if !validID(e.Reference) || !validID(e.Verifier) || !validID(e.ProductVersion) || e.CheckedAt.IsZero() || !e.ValidUntil.After(e.CheckedAt) {
+		return false
+	}
+	if state == Simulated {
+		return e.Level == LevelSimulated
+	}
+	return e.Level == LevelSandbox || e.Level == LevelProduction
+}
+
+func (e Evidence) normal() Evidence {
+	if !e.CheckedAt.IsZero() {
+		e.CheckedAt = e.CheckedAt.UTC().Round(0)
+	}
+	if !e.ValidUntil.IsZero() {
+		e.ValidUntil = e.ValidUntil.UTC().Round(0)
+	}
+	return e
+}
 
 type Capability struct {
 	Provider    string
@@ -96,22 +139,22 @@ type Capability struct {
 	Kind        Kind
 	Condition   Condition
 	State       Support
-	Evidence    string
+	Evidence    Evidence
 	Reason      string
 	Alternative string
 }
 
 func (c Capability) valid() bool {
-	if !validID(c.Provider) || !validID(c.Version) || !paired(c.Operation, c.Kind) || !c.Condition.valid() {
+	if !validID(c.Provider) || !validID(c.Version) || !paired(c.Operation, c.Kind) || !c.Condition.valid() || !c.Evidence.valid(c.State) {
 		return false
 	}
 	switch c.State {
-	case Verified:
-		return validID(c.Evidence) && c.Reason == "" && c.Alternative == ""
+	case Verified, Simulated:
+		return c.Reason == "" && c.Alternative == ""
 	case Limited:
-		return validID(c.Evidence) && validID(c.Reason) && c.Alternative == ""
+		return validID(c.Reason) && c.Alternative == ""
 	case Unsupported:
-		return c.Evidence == "" && validID(c.Reason) && (c.Alternative == "" || validID(c.Alternative))
+		return validID(c.Reason) && (c.Alternative == "" || validID(c.Alternative))
 	}
 	return false
 }
@@ -120,10 +163,67 @@ type Answer string
 
 const (
 	Allowed           Answer = "allowed"
+	AnswerSimulated   Answer = "simulated"
 	AnswerLimited     Answer = "limited"
 	AnswerUnsupported Answer = "unsupported"
+	Expired           Answer = "expired"
 	Unknown           Answer = "unknown"
 )
+
+type Mode string
+
+const (
+	ModeProvider  Mode = "provider"
+	ModeSynthetic Mode = "synthetic"
+)
+
+func (m Mode) known() bool { return m == ModeProvider || m == ModeSynthetic }
+
+const (
+	ReasonVerificationDisabled = "verification_disabled"
+	ReasonUnregistered         = "simulator_unregistered"
+	ReasonDigestMismatch       = "digest_mismatch"
+	ReasonVerifierMismatch     = "verifier_mismatch"
+	ReasonEvidenceExpired      = "evidence_expired"
+	ReasonValidityExceeded     = "validity_exceeded"
+	ReasonCheckedLater         = "checked_after_now"
+	ReasonClockBack            = "clock_went_back"
+)
+
+type Refusal struct {
+	Reason string
+}
+
+func (e Refusal) Error() string { return ErrRejected.Error() + ": " + e.Reason }
+
+func (e Refusal) Unwrap() error { return ErrRejected }
+
+const (
+	MinValidity = 24 * time.Hour
+	MaxValidity = 3650 * 24 * time.Hour
+)
+
+type Config struct {
+	Simulators    map[string]string
+	AllowVerified bool
+	Validity      time.Duration
+}
+
+func validDigest(sum string) bool { return len(sum) == sha256Hex && validChecksum(sum) }
+
+const sha256Hex = 64
+
+func (c Config) valid() bool {
+	if c.Validity < MinValidity || c.Validity > MaxValidity {
+		return false
+	}
+	for provider, digest := range c.Simulators {
+		if !validID(provider) || !validDigest(digest) {
+			return false
+		}
+	}
+	return true
+}
 
 const (
 	GapCapability = "capability_changed"
@@ -168,13 +268,14 @@ type Spec struct {
 	Provider  string
 	Version   string
 	Condition Condition
+	Mode      Mode
 	Revision  uint64
 	Shape     Shape
 	Cursor    string
 }
 
 func (s Spec) valid() bool {
-	if !validID(s.ID) || !s.Subject.valid() || !validID(s.Provider) || !validID(s.Version) || !s.Condition.valid() || s.Revision == 0 {
+	if !validID(s.ID) || !s.Subject.valid() || !validID(s.Provider) || !validID(s.Version) || !s.Condition.valid() || !s.Mode.known() || s.Revision == 0 {
 		return false
 	}
 	return (s.Shape == Files && s.Cursor == "") || (s.Shape == Pages && validID(s.Cursor))
@@ -268,6 +369,7 @@ type PartView struct {
 type CollectionView struct {
 	Spec          Spec
 	State         State
+	Mode          Mode
 	Capability    uint64
 	Origin        Origin
 	Declared      bool
@@ -313,6 +415,8 @@ type Other struct {
 
 type EffectiveView struct {
 	Collection *CollectionView
+	Mode       Mode
+	Countable  bool
 	Pointer    uint64
 	Moved      time.Time
 	Known      uint64

@@ -13,7 +13,12 @@ var (
 	start      = time.Date(2026, 11, 13, 9, 0, 0, 0, time.UTC)
 	testLimits = Limits{Capabilities: 12, Collections: 12, Parts: 6, Pages: 6, MaxBytes: 1 << 40, MaxRows: 1 << 30, MaxWait: time.Hour}
 	usEast     = Condition{Contract: "direct", Region: "us-east", Source: "cur2"}
+	verifying  = Config{AllowVerified: true, Validity: 90 * 24 * time.Hour}
 )
+
+func sandbox(reference string) Evidence {
+	return Evidence{Level: LevelSandbox, Reference: reference, Verifier: "operator-1", ProductVersion: "cur2-2026", CheckedAt: start.Add(-24 * time.Hour), ValidUntil: start.Add(60 * 24 * time.Hour)}
+}
 
 type bench struct {
 	t   testing.TB
@@ -24,7 +29,7 @@ type bench struct {
 func open(t testing.TB, limits Limits) bench {
 	t.Helper()
 	now := start
-	registry, err := NewRegistry(limits, func() time.Time { return now })
+	registry, err := NewRegistry(limits, func() time.Time { return now }, verifying)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +43,7 @@ func open(t testing.TB, limits Limits) bench {
 }
 
 func verified(operation Operation, kind Kind) Capability {
-	return Capability{Provider: "aws", Version: "v1", Operation: operation, Kind: kind, Condition: usEast, State: Verified, Evidence: "evidence-1"}
+	return Capability{Provider: "aws", Version: "v1", Operation: operation, Kind: kind, Condition: usEast, State: Verified, Evidence: sandbox("evidence-1")}
 }
 
 func subjectOf(workspace string) Subject {
@@ -46,7 +51,7 @@ func subjectOf(workspace string) Subject {
 }
 
 func files(id string, revision uint64) Spec {
-	return Spec{ID: id, Subject: subjectOf("w1"), Provider: "aws", Version: "v1", Condition: usEast, Revision: revision, Shape: Files}
+	return Spec{ID: id, Subject: subjectOf("w1"), Provider: "aws", Version: "v1", Condition: usEast, Mode: ModeProvider, Revision: revision, Shape: Files}
 }
 
 func pages(id string, revision uint64) Spec {
@@ -197,21 +202,23 @@ func TestCapabilities(t *testing.T) {
 		"an unknown operation": func(c *Capability) { c.Operation = "delete" }, "a fetch without a data kind": func(c *Capability) { c.Kind = NoKind },
 		"a data kind on a discovery": func(c *Capability) { c.Operation = Discover }, "an unknown kind": func(c *Capability) { c.Kind = "estimate" },
 		"no contract": func(c *Capability) { c.Condition.Contract = "" }, "no region": func(c *Capability) { c.Condition.Region = "" }, "no source version": func(c *Capability) { c.Condition.Source = "" },
-		"an unknown state": func(c *Capability) { c.State = "beta" }, "verified without evidence": func(c *Capability) { c.Evidence = "" },
+		"an unknown state": func(c *Capability) { c.State = "beta" }, "verified without evidence": func(c *Capability) { c.Evidence = Evidence{} },
 		"verified with a reason": func(c *Capability) { c.Reason = "x" }, "verified with an alternative": func(c *Capability) { c.Alternative = "x" },
 		"limited without a reason":     func(c *Capability) { c.State = Limited },
-		"limited without evidence":     func(c *Capability) { c.State, c.Reason, c.Evidence = Limited, "x", "" },
+		"limited without evidence":     func(c *Capability) { c.State, c.Reason, c.Evidence = Limited, "x", Evidence{} },
 		"unsupported with evidence":    func(c *Capability) { c.State, c.Reason = Unsupported, "x" },
-		"unsupported without a reason": func(c *Capability) { c.State, c.Evidence = Unsupported, "" },
-		"an alternative that is text":  func(c *Capability) { c.State, c.Evidence, c.Reason, c.Alternative = Unsupported, "", "x", "ask sales" },
-		"evidence that is an address":  func(c *Capability) { c.Evidence = "https://example.invalid/e" },
+		"unsupported without a reason": func(c *Capability) { c.State, c.Evidence = Unsupported, Evidence{} },
+		"an alternative that is text": func(c *Capability) {
+			c.State, c.Evidence, c.Reason, c.Alternative = Unsupported, Evidence{}, "x", "ask sales"
+		},
+		"evidence that is an address": func(c *Capability) { c.Evidence.Reference = "https://example.invalid/e" },
 	}
 	for name, change := range bad {
 		stated := verified(FetchCosts, ProviderOriginal)
 		change(&stated)
 		b.no(name, second(b.r.Declare(stated)), ErrInvalid)
 	}
-	unknownOperation := Capability{Provider: "aws", Version: "v1", Operation: "delete", Kind: NoKind, Condition: usEast, State: Verified, Evidence: "e"}
+	unknownOperation := Capability{Provider: "aws", Version: "v1", Operation: "delete", Kind: NoKind, Condition: usEast, State: Verified, Evidence: sandbox("e")}
 	b.no("an unknown operation without a data kind", second(b.r.Declare(unknownOperation)), ErrInvalid)
 	b.no("a kind with a discovery asked", second(b.r.Permit("aws", "v1", Discover, ProviderOriginal, usEast)), ErrInvalid)
 	b.no("a fetch without a kind asked", second(b.r.Permit("aws", "v1", FetchCosts, NoKind, usEast)), ErrInvalid)
@@ -224,7 +231,7 @@ func TestCapabilities(t *testing.T) {
 	over.Version = "v99"
 	b.no("a new capability beyond the limit", second(b.r.Declare(over)), ErrLimit)
 	withdrawn := verified(FetchCosts, ProviderOriginal)
-	withdrawn.State, withdrawn.Evidence, withdrawn.Reason = Unsupported, "", "parser-wrong"
+	withdrawn.State, withdrawn.Evidence, withdrawn.Reason = Unsupported, Evidence{}, "parser-wrong"
 	if revision, err := b.r.Declare(withdrawn); err != nil || revision != 2 {
 		t.Errorf("a withdrawal at the limit: %d %v", revision, err)
 	}
@@ -640,7 +647,7 @@ func TestInterruptionsAndSourceChanges(t *testing.T) {
 	b.filled(files("d", 7), 3)
 	b.ok("lost", b.r.AccessLost("w1", "d", 1, PermissionWithdrawn))
 	again := verified(FetchCosts, ProviderOriginal)
-	again.Evidence = "evidence-2"
+	again.Evidence.Reference = "evidence-2"
 	b.ok("the capability declared again with new evidence", second(b.r.Declare(again)))
 	b.no("resuming under a capability that was declared again", b.r.Resume("w1", "d", 1), ErrRejected)
 	b.ok("leaving it", b.r.Abandon("w1", "d", CapabilityChanged))
@@ -827,7 +834,7 @@ func TestWhatCounts(t *testing.T) {
 	b.no("retiring a running collection", b.r.Retire("w1", "f", RetireByOperator), ErrRejected)
 	b.no("adopting a running collection", b.r.Adopt("w1", "f", 6), ErrRejected)
 	withdrawn := verified(FetchCosts, ProviderOriginal)
-	withdrawn.State, withdrawn.Evidence, withdrawn.Reason = Unsupported, "", "parser-wrong"
+	withdrawn.State, withdrawn.Evidence, withdrawn.Reason = Unsupported, Evidence{}, "parser-wrong"
 	b.r.Declare(withdrawn)
 	if view, _ := b.r.Effective(about); view.Present.Answer != AnswerUnsupported || view.Present.Revision != 2 || view.Collection.Capability != 1 || view.Collection.Spec.ID != "a" {
 		t.Errorf("a capability withdrawn after completion is not visible: %+v", view.Present)
@@ -984,11 +991,11 @@ func TestARegistryThatIsNotBuilt(t *testing.T) {
 	for name, limits := range map[string]Limits{"capabilities": {0, 1, 1, 1, 1, 1, 1}, "collections": {1, 0, 1, 1, 1, 1, 1}, "parts": {1, 1, 0, 1, 1, 1, 1}, "pages": {1, 1, 1, 0, 1, 1, 1},
 		"bytes": {1, 1, 1, 1, 0, 1, 1}, "rows": {1, 1, 1, 1, 1, 0, 1}, "wait": {1, 1, 1, 1, 1, 1, 0},
 		"bytes that could overflow a total": {1, 1, 4, 1, 1 << 62, 1, 1}, "rows that could overflow a total": {1, 1, 1, 4, 1, 1 << 62, 1}} {
-		if _, err := NewRegistry(limits, time.Now); !errors.Is(err, ErrInvalid) {
+		if _, err := NewRegistry(limits, time.Now, verifying); !errors.Is(err, ErrInvalid) {
 			t.Errorf("limits without %s: %v", name, err)
 		}
 	}
-	if _, err := NewRegistry(testLimits, nil); !errors.Is(err, ErrInvalid) {
+	if _, err := NewRegistry(testLimits, nil, verifying); !errors.Is(err, ErrInvalid) {
 		t.Errorf("no clock: %v", err)
 	}
 	var none *Registry

@@ -467,7 +467,7 @@ func TestHeldLockFailsStart(t *testing.T) {
 	g := setup(t, SeedSample)
 	g.s.cfg.Data = f.s.cfg.Data
 	err := g.s.Start()
-	if !errors.Is(err, ErrStart) || !strings.Contains(err.Error(), "in use by another process") || g.s.counter != 24 {
+	if !errors.Is(err, ErrStart) || !strings.Contains(err.Error(), "in use by another process") || g.s.counter != 0 {
 		t.Errorf("held lock %v counter %d", err, g.s.counter)
 	}
 	for _, c := range []struct {

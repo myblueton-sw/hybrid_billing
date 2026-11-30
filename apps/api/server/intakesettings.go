@@ -39,6 +39,7 @@ var intakeSettings = []AccessSetting{
 	{"intake_concurrent_checks", "intake-concurrent-checks", "files checked at once", 2, 1, 64, func(s *AccessSettings) *int { return &s.IntakeConcurrentChecks }},
 	{"intake_block_behind", "intake-block-behind", "0 or 1", 1, 0, 1, func(s *AccessSettings) *int { return &s.IntakeBlockBehind }},
 	{"intake_block_same_bytes", "intake-block-same-bytes", "0 or 1", 1, 0, 1, func(s *AccessSettings) *int { return &s.IntakeBlockSameBytes }},
+	{"intake_journal_max_mib", "intake-journal-max-mib", "MiB", 256, 1, 4096, func(s *AccessSettings) *int { return &s.IntakeJournalMiB }},
 }
 
 func IntakeSettingList() []AccessSetting { return append([]AccessSetting(nil), intakeSettings...) }

@@ -23,6 +23,7 @@ const (
 	RestrictedOperational = "restricted_operational"
 	NotHeld               = "not_held"
 	NotLinked             = "not_linked"
+	OriginalsUnavailable  = "originals_unavailable"
 )
 
 const (
@@ -91,6 +92,11 @@ type ReproduceConfig struct {
 	Normalize normalize.Limits
 	Clock     func() time.Time
 	Page      int
+	Manifests Manifests
+}
+
+type Manifests interface {
+	Manifest(at intake.Subject, number uint64) (intake.ManifestView, error)
 }
 
 type Reproducer struct {
@@ -209,6 +215,11 @@ func (p *Reproducer) Reproduce(in Replay) (Reproduction, error) {
 	}
 	if !r.decoded() {
 		return refused(NotLinked), nil
+	}
+	if p.config.Manifests != nil {
+		if held, err := p.config.Manifests.Manifest(r.view.Subject, r.view.Number); err == nil && held.OriginalsUnavailable {
+			return refused(OriginalsUnavailable), nil
+		}
 	}
 	if out, err := r.run(); out != nil || err != nil {
 		if out == nil {

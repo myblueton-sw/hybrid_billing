@@ -25,6 +25,7 @@ type recordKey struct {
 }
 
 type picture struct {
+	missing     []string
 	blockers    []Blocker
 	behind      []string
 	same        []string
@@ -91,6 +92,9 @@ func (s *subject) picture(profile decimal.Profile, rules policy) picture {
 			if !a.live() {
 				continue
 			}
+			if a.unavailable {
+				pic.missing = append(pic.missing, doc.id)
+			}
 			if a.spec.Revision > counting {
 				counting = a.spec.Revision
 			}
@@ -154,6 +158,12 @@ func (s *subject) picture(profile decimal.Profile, rules policy) picture {
 		}
 	}
 	pic.same = unique
+	sort.Strings(pic.missing)
+	for index, id := range pic.missing {
+		if index == 0 || pic.missing[index-1] != id {
+			pic.blockers = append(pic.blockers, Blocker{What: BytesMissing, Document: id})
+		}
+	}
 	if rules.behind {
 		for _, id := range pic.behind {
 			pic.blockers = append(pic.blockers, Blocker{What: DocumentBehind, Document: id})
@@ -298,6 +308,8 @@ func (r *Registry) wouldRefuse(sub *subject, pic picture) string {
 		return RefuseBlocked
 	case latest != nil && latest.view.Attribution == pic.attribution:
 		return RefuseNone
+	case latest != nil && sub.unavailable(latest):
+		return RefuseUnavailable
 	case len(pic.records) == 0 && latest == nil:
 		return RefuseEmptyFirst
 	case len(sub.manifests)-sub.evicted >= r.limits.Manifests:
@@ -342,6 +354,8 @@ func (r *Registry) Publish(at Subject, expected uint64) (Published, error) {
 		return Published{}, ErrConflict
 	}
 	switch refusal {
+	case RefuseUnavailable:
+		return Published{}, ErrUnavailable
 	case RefuseEmptyFirst:
 		return Published{}, ErrRejected
 	case RefuseManifestLimit:
@@ -358,6 +372,9 @@ func (r *Registry) Publish(at Subject, expected uint64) (Published, error) {
 		sub.manifests[len(sub.manifests)-1].superseded = now
 	}
 	sub.manifests = append(sub.manifests, made)
+	if err := r.note(Op{Kind: OpPublish, At: now, Subject: &at, Expected: expected, Content: pic.content, Attribution: pic.attribution}); err != nil {
+		return Published{}, err
+	}
 	return Published{Number: made.view.Number, Written: true}, nil
 }
 
@@ -371,7 +388,11 @@ func (r *Registry) Status(at Subject) (StatusView, error) {
 	}
 	defer ws.mu.Unlock()
 	view := StatusView{Latest: uint64(len(sub.manifests)), Blockers: r.bounded(pic.blockers), BlockerTotal: len(pic.blockers),
-		Staging: pic.staging, Behind: r.listed(pic.behind), SameBytes: r.listed(pic.same), WouldRefuse: r.wouldRefuse(sub, pic), BlockingOff: r.limits.policy().off()}
+		Staging: pic.staging, Behind: r.listed(pic.behind), SameBytes: r.listed(pic.same), WouldRefuse: r.wouldRefuse(sub, pic), BlockingOff: r.limits.policy().off(),
+		BytesUnavailable: len(sub.missingArtifacts())}
+	if len(sub.manifests) > 0 {
+		view.OriginalsUnavailable = sub.unavailable(sub.manifests[len(sub.manifests)-1])
+	}
 	switch {
 	case len(pic.blockers) > 0:
 		view.Differs = Blocked
@@ -407,7 +428,37 @@ func (r *Registry) manifest(at Subject, number uint64) (*workspace, *manifest, e
 		ws.mu.Unlock()
 		return nil, held, ErrEvicted
 	}
+	if sub.unavailable(held) {
+		copied := *held
+		copied.view.OriginalsUnavailable = true
+		return ws, &copied, nil
+	}
 	return ws, held, nil
+}
+
+func (s *subject) missingArtifacts() map[string]bool {
+	out := map[string]bool{}
+	for _, doc := range s.documents {
+		for _, a := range doc.artifacts {
+			if a.unavailable || a.original != nil && a.original.unavailable {
+				out[a.spec.ID] = true
+			}
+		}
+	}
+	return out
+}
+
+func (s *subject) unavailable(m *manifest) bool {
+	missing := s.missingArtifacts()
+	if len(missing) == 0 {
+		return false
+	}
+	for _, record := range m.records {
+		if missing[record.Artifact] {
+			return true
+		}
+	}
+	return false
 }
 
 func (r *Registry) Manifest(at Subject, number uint64) (ManifestView, error) {

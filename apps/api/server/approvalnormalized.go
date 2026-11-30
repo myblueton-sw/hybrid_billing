@@ -106,6 +106,7 @@ type normalizedCharges struct {
 
 type sourceKeeper interface {
 	keepSource(spec intake.Spec, body []byte) (string, error)
+	holdsSource(workspace, id, digest string, size int64) bool
 	keepManifest(subject intake.Subject, number uint64) error
 }
 

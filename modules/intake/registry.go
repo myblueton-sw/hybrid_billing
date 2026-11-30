@@ -28,6 +28,7 @@ type artifact struct {
 	sequence      uint64
 	verified      *Verification
 	contradiction int
+	unavailable   bool
 	link          *LinkState
 	registered    time.Time
 	changed       time.Time
@@ -80,6 +81,11 @@ type Registry struct {
 	workspaces map[string]*workspace
 	artifacts  atomic.Int64
 	records    atomic.Int64
+	recorder   Recorder
+	replaying  bool
+	replayAt   time.Time
+	replayLink *LinkState
+	failed     atomic.Bool
 }
 
 func NewRegistry(limits Limits, profile decimal.Profile, clock func() time.Time) (*Registry, error) {
@@ -90,11 +96,17 @@ func NewRegistry(limits Limits, profile decimal.Profile, clock func() time.Time)
 }
 
 func (r *Registry) now() (time.Time, bool) {
-	if r == nil || !r.built {
+	if r == nil || !r.built || r.failed.Load() {
 		return time.Time{}, false
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.replaying {
+		if r.replayAt.After(r.last) {
+			r.last = r.replayAt
+		}
+		return r.replayAt, true
+	}
 	if read := r.clock(); read.After(r.last) {
 		r.last = read
 	}
@@ -399,6 +411,9 @@ func (r *Registry) Register(s Spec) (State, []string, error) {
 	doc.artifacts = append(doc.artifacts, made)
 	ws.touch(made)
 	kept = true
+	if err := r.note(Op{Kind: OpRegister, At: now, Spec: &s, Link: link}); err != nil {
+		return "", nil, err
+	}
 	return made.state, append([]string(nil), made.reasons...), nil
 }
 
@@ -470,6 +485,9 @@ func (r *Registry) Stage(workspaceID, id string, number int, records []Record) (
 		a.contradiction = number
 		a.changed = now
 		r.drop(ws, a)
+		if err := r.note(Op{Kind: OpStage, At: now, Workspace: workspaceID, ID: id, Number: number, Records: records}); err != nil {
+			return "", err
+		}
 		return a.state, nil
 	}
 	if len(records) > r.limits.Records-ws.records {
@@ -490,6 +508,9 @@ func (r *Registry) Stage(workspaceID, id string, number int, records []Record) (
 	ws.records += len(records)
 	a.changed = now
 	kept = true
+	if err := r.note(Op{Kind: OpStage, At: now, Workspace: workspaceID, ID: id, Number: number, Records: records}); err != nil {
+		return "", err
+	}
 	return a.state, nil
 }
 
@@ -584,6 +605,9 @@ func (r *Registry) Seal(workspaceID, id string) (State, []Gap, error) {
 	a.digest = recordDigest(a.rows)
 	a.changed = now
 	ws.touch(a)
+	if err := r.note(Op{Kind: OpSeal, At: now, Workspace: workspaceID, ID: id}); err != nil {
+		return "", nil, err
+	}
 	return a.state, nil, nil
 }
 
@@ -614,7 +638,7 @@ func (r *Registry) Abandon(workspaceID, id string, reason AbandonReason) error {
 	a.abandon = reason
 	a.changed = now
 	r.drop(ws, a)
-	return nil
+	return r.note(Op{Kind: OpAbandon, At: now, Workspace: workspaceID, ID: id, Abandon: reason})
 }
 
 func (r *Registry) Retire(workspaceID, id string, reason RetireReason) error {
@@ -644,7 +668,7 @@ func (r *Registry) Retire(workspaceID, id string, reason RetireReason) error {
 	a.retire = reason
 	a.changed = now
 	r.drop(ws, a)
-	return nil
+	return r.note(Op{Kind: OpRetire, At: now, Workspace: workspaceID, ID: id, Retire: reason})
 }
 
 func (r *Registry) Artifact(workspaceID, id string) (ArtifactView, error) {
@@ -675,6 +699,7 @@ func (r *Registry) Artifact(workspaceID, id string) (ArtifactView, error) {
 		copied := *a.link
 		view.Link = &copied
 	}
+	view.Unavailable = a.unavailable
 	return view, nil
 }
 

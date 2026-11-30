@@ -273,6 +273,10 @@ func (c *check) manifest() {
 		c.note(ProducerMissing, role, id)
 		return
 	}
+	if held.OriginalsUnavailable {
+		c.note(OriginalsUnavailable, role, id)
+		return
+	}
 	stored, err := c.records(view.Subject, view.Number)
 	if err != nil {
 		c.note(ProducerMissing, role, id)

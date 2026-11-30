@@ -9,14 +9,16 @@ import (
 )
 
 var (
-	ErrInvalid  = errors.New("request is incomplete or malformed")
-	ErrNotFound = errors.New("artifact, subject or manifest does not exist in this workspace")
-	ErrConflict = errors.New("request conflicts with what is stored")
-	ErrRejected = errors.New("the state of the artifact or subject does not allow this step")
-	ErrLimit    = errors.New("a configured limit is exceeded")
-	ErrEvicted  = fmt.Errorf("%w: removed by retention", ErrRejected)
-	ErrVerifier = fmt.Errorf("%w: the verifier is not an independent human", ErrRejected)
-	ErrEvidence = fmt.Errorf("%w: the evidence does not confirm every record", ErrRejected)
+	ErrInvalid     = errors.New("request is incomplete or malformed")
+	ErrNotFound    = errors.New("artifact, subject or manifest does not exist in this workspace")
+	ErrConflict    = errors.New("request conflicts with what is stored")
+	ErrRejected    = errors.New("the state of the artifact or subject does not allow this step")
+	ErrLimit       = errors.New("a configured limit is exceeded")
+	ErrEvicted     = fmt.Errorf("%w: removed by retention", ErrRejected)
+	ErrVerifier    = fmt.Errorf("%w: the verifier is not an independent human", ErrRejected)
+	ErrEvidence    = fmt.Errorf("%w: the evidence does not confirm every record", ErrRejected)
+	ErrUnavailable = fmt.Errorf("%w: originals_unavailable", ErrRejected)
+	ErrJournal     = errors.New("the intake journal could not record or replay a change")
 )
 
 const maxIDBytes = 128
@@ -190,6 +192,7 @@ const (
 	SumOutside     = "sum_outside_profile"
 	NotEffective   = "collection_not_effective"
 	DocumentBehind = "document_behind"
+	BytesMissing   = "bytes_unavailable"
 	SameBytesTwice = "same_bytes"
 	NotCountable   = "collection_not_countable"
 )
@@ -245,6 +248,7 @@ type ArtifactView struct {
 	Sequence      uint64
 	Verification  *Verification
 	Link          *LinkState
+	Unavailable   bool
 	Contradiction int
 	Registered    time.Time
 	Changed       time.Time
@@ -296,18 +300,22 @@ type ManifestView struct {
 	SameBytes   Listed
 	BlockingOff []string `json:",omitempty"`
 	At          time.Time
+
+	OriginalsUnavailable bool `json:"-"`
 }
 
 type StatusView struct {
-	BlockingOff  []string
-	Latest       uint64
-	Differs      string
-	WouldRefuse  string
-	Blockers     []Blocker
-	BlockerTotal int
-	Staging      int
-	Behind       Listed
-	SameBytes    Listed
+	BlockingOff          []string
+	OriginalsUnavailable bool
+	BytesUnavailable     int
+	Latest               uint64
+	Differs              string
+	WouldRefuse          string
+	Blockers             []Blocker
+	BlockerTotal         int
+	Staging              int
+	Behind               Listed
+	SameBytes            Listed
 }
 
 const (
@@ -315,6 +323,7 @@ const (
 	RefuseBlocked       = "blocked"
 	RefuseEmptyFirst    = "empty_first"
 	RefuseManifestLimit = "manifest_limit"
+	RefuseUnavailable   = "originals_unavailable"
 )
 
 const (

@@ -737,3 +737,82 @@ Both are computed with the cached picture, so `WouldRefuse` announces them as `b
 - **Zero value.** The policy fields are `AllowBehind` and `AllowSameBytes`; their zero value blocks. The server inverts its settings, and test limits that relied on blocking being off now allow explicitly.
 - **Reproduction.** Reproduction uses `Limits.Recorded(manifest.BlockingOff)`, the policy recorded on the reproduced manifest, never the current settings. Changing a setting after publication does not change reproduction (tested). A manifest with no `BlockingOff` was published with both policies blocking.
 - **Residual for step 9.** An abandoned or mistyped high revision (for example 999) raises the document's highest revision for good. Under `intake_block_behind=1` it then blocks its subject permanently. Step 9 needs a two-person "withdraw revision" command that recomputes the highest revision from the remaining artifacts.
+
+## Step 8 implementation
+
+**Journal.** `modules/intake/journal.go` defines `Op`, `Recorder` and `Restore`, as in `connectors/journal.go`.
+- Each change is recorded under its workspace lock before the call returns: registration (with the link state resolved at the time), new or contradicting chunks, verification (the full claim), seal, abandonment, retirement, publication (with content and attribution), eviction (the removed items) and re-attachment.
+- Repeats and refusals change nothing and are not recorded.
+- The first record is the settings, the full `intake.Limits` including the step 7 policies. A changed configuration appends a new settings record at start-up.
+- `apps/api/server/intakejournal.go` keeps the journal under `<data>/intake/journal` through `modules/appendjournal`. It is bounded by the new setting `intake_journal_max_mib` (default 256, range 1–4096).
+- Source refusal metadata is journaled as `refusal` records through a new `sourcefile.Checker` recorder and restored at start. A refusal that cannot be recorded fails the check with `ErrRecorded`.
+
+**Replay.**
+- Replay runs as the first start step, before any seed or command.
+- Every record replays under the settings recorded before it, never the current ones. Replay uses the recorded link state instead of asking connectors, and the recorded time instead of the clock.
+- A publication must reproduce its recorded content and attribution. An eviction must remove exactly its recorded items.
+- After replay the current limits must fit what is stored (`Fits`). Otherwise start-up stops. The current settings then take effect.
+
+**Fail closed.**
+- Start-up stops with `ErrConfig` when:
+  - the file is damaged (hash chain);
+  - a record has an unknown kind, an unknown field or no time;
+  - a record comes before any settings;
+  - the settings are invalid;
+  - a record does not replay;
+  - a publication or eviction differs from its record.
+- A failed replay or a failed append marks the registry failed, and every later call is refused.
+
+**Unavailable originals.**
+- After replay, each stored artifact is checked against the evidence store: a registered `source_original` with the same digest, size and readable bytes. Otherwise the artifact gets `bytes_unavailable` (`ArtifactView.Unavailable`). The mark is derived at each start and is not journaled.
+- Because the evidence store is in memory, after a restart every artifact is unavailable until re-attached.
+- A live artifact with unavailable bytes blocks its subject (`bytes_unavailable`).
+- A manifest that names an artifact whose bytes, or whose original's bytes, are unavailable shows `OriginalsUnavailable`. That is the design's `originals_unavailable`, a read-time flag not encoded in evidence.
+- Consumers:
+  - `Status` reports `OriginalsUnavailable` and `BytesUnavailable`, and `WouldRefuse` answers `originals_unavailable` when the latest manifest is the base.
+  - `Publish` refuses a new manifest on such a base with `ErrUnavailable`.
+  - The candidate path refuses with `originals_unavailable`, both in its admission check and when reading the manifest.
+  - The evidence linker records reason `originals_unavailable`.
+  - The reproducer, through its new `Manifests` port, refuses with `originals_unavailable`.
+  - `Verify` refuses an extraction whose original is unavailable with `ErrUnavailable`, the step 5 carry-forward.
+
+**Re-attach.**
+- `normalizedCharges.reattachSource(workspace, id, body, expect)` takes bytes only from the call. It finds the artifact only in the given workspace (another workspace answers not found) and runs the full step 3 checked pass.
+- It requires equal digest and size (otherwise `ErrConflict`), keeps the bytes through `keepSource`, and records `Reattach`, which clears the mark.
+- The candidate path re-attaches the same way when a restarted source assembly re-sends an unavailable artifact with equal bytes. This is how the sample seed restarts. Unequal bytes are refused before they are kept.
+- Step 9 exposes this as the `source_reattach` command. The session supplies the workspace, and the step 3 expectations come from the artifact's mapping.
+
+**Approvers for step 9.** The connector binding's proposer and approver belong to the connectors journal, not to intake: the `Bind` record and the in-memory proposal book. Journaling them is part of step 9's server-side derivation of approvers and is recorded there, not done here.
+
+**Tests.**
+- `modules/intake/journal_test.go`:
+  - 30 random histories, each replay identical after one and after two restarts;
+  - contradictions, extractions and empty sweeps replayed;
+  - a settings change between restarts, replayed under the recorded settings with the new ones then in force;
+  - a limit below what is stored;
+  - 13 damage cases;
+  - a busy registry;
+  - a recorder failure;
+  - unavailable originals refused by `Status`, `Publish` (blocker and base), `Manifest` and `Verify`, and cleared by re-attaching;
+  - a wrong digest and a wrong workspace.
+- `modules/evidencelink/unavailable_test.go`: linker and reproducer refusals, then recovery after re-attaching.
+- `modules/sourcefile/record_test.go`: refusal recording and restore.
+- `apps/api/server/intakejournal_test.go`:
+  - two restarts of a sample server with identical intake state;
+  - refusal metadata restored;
+  - the candidate-path refusal;
+  - re-attach in another workspace, with other bytes, failing checks, and success;
+  - a damaged file and bad records stopping start-up.
+- Manual mutations of the journal, mark and server wiring were all killed after test additions.
+
+**Start order.**
+- The intake journal is the first start step, so a second process on the same data directory now fails there, with `ErrStart` ("in use by another process"), before any seed runs. `TestHeldLockFailsStart` now expects a step counter of 0.
+- A failed start releases the intake journal.
+- Restarted source assemblies may reserve an artifact that is still marked unavailable.
+- The `apps/api/server` test suite takes longer, about 910 s instead of 670 s, because every intake change is appended and synced to the journal.
+
+## Step 8 review carry-forwards
+
+The financial and data-integrity review approved step 8 with no blocking findings. Carried forward:
+- **Replay determinism.** A replayed `Publish` may consult the live linker. That is harmless today, because no linked manifest is ever countable. Once linked publication becomes possible, replay must use the recorded link state, not the live one.
+- **Step 9.** After a manual re-attach, re-sending the same packet still conflicts with the old artifact id. This is a usability fix, not a correctness one.

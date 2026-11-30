@@ -15,6 +15,8 @@ func sourceObserve(status intake.StatusView, expected uint64) (sourceAdmission, 
 	}
 	reason := ""
 	switch {
+	case status.OriginalsUnavailable || status.BytesUnavailable != 0:
+		reason = "originals_unavailable"
 	case out.Latest != expected:
 		reason = "manifest_changed"
 	case out.Blockers != 0:
@@ -52,9 +54,9 @@ func (p *normalizedCharges) reserveSource(prepared sourcePrepared) (*sourceAssem
 		if _, exists := p.sourceArtifacts[[2]string{key[0], spec.ID}]; exists {
 			return nil, errCandidateConflict
 		}
-		if _, err := p.intake.Artifact(key[0], spec.ID); err == nil {
+		if stored, err := p.intake.Artifact(key[0], spec.ID); err == nil && !stored.Unavailable {
 			return nil, errCandidateConflict
-		} else if !sourceAbsent(err) {
+		} else if err != nil && !sourceAbsent(err) {
 			return nil, err
 		}
 	}
@@ -73,9 +75,9 @@ func (p *normalizedCharges) reserveSource(prepared sourcePrepared) (*sourceAssem
 func (p *normalizedCharges) stageSourceArtifact(prepared sourcePrepared, held *sourceAssembly, index int) error {
 	spec := prepared.specs[index]
 	if !held.Artifacts[spec.ID] {
-		if _, err := p.intake.Artifact(spec.Subject.WorkspaceID, spec.ID); err == nil {
+		if stored, err := p.intake.Artifact(spec.Subject.WorkspaceID, spec.ID); err == nil && !stored.Unavailable {
 			return errCandidateConflict
-		} else if !sourceAbsent(err) {
+		} else if err != nil && !sourceAbsent(err) {
 			return err
 		}
 	}
@@ -129,6 +131,9 @@ func (p *normalizedCharges) verifySource(prepared sourcePrepared, held *sourceAs
 	manifest, err := p.intake.Manifest(prepared.subject, held.Manifest)
 	if err != nil {
 		return out, err
+	}
+	if manifest.OriginalsUnavailable {
+		return out, sourceCondition{Reason: "originals_unavailable", Observed: admission, Expected: held.Manifest}
 	}
 	if manifest.Subject != prepared.subject || manifest.Number != held.Manifest || manifest.Records != len(prepared.origins) {
 		return out, errCandidateInvalid

@@ -408,3 +408,62 @@ The tenant and financial change review approved step 2 with no blocking findings
 - **Owner decision.** An approved trust rotation keeps the connection active and does not block `Start`. Only the `Validate` cache key changes.
 - **Locks.** The trust registry is called while the connectors lock is held. The trust registry must never call the connectors registry.
 - **Cache.** The `Validate` cache holds 1,000 entries per workspace and never evicts; after that it answers `ErrLimit`. Add eviction in a later step.
+
+# 10. Step 3 implementation
+
+Implemented on 2026-11-30 in the worktree `/private/tmp/hyb185c` (branch `feat/HYB-185-step3-simulator`, main `3f275c3b`). `ls modules/sourcesim` found nothing before scaffolding. Not committed; the security review of this step is still open.
+
+## Files
+
+- `modules/connectors/adapter.go` (new, 100 lines) defines these types:
+  - `Adapter` (`Discover`, `ValidateConnection`, `FetchCosts`, `FetchInvoices`, `Checkpoint`, each with a `context.Context`);
+  - `Target`, `Scope`, `Listing`, `Fetch`, `Batch` and `Line` (an envelope with its member scope);
+  - the outcomes `Throttle`, `AccessLoss`, `Moved` and `ErrPartGone`;
+  - `EnvelopeSource(provider, account)`.
+- `modules/connectors/adapter_test.go` (new, 28 lines).
+- `modules/sourcesim/sim.go` (541 lines), `faults.go` (73 lines), `sim_test.go` (509 lines), and the 18 files of `fixtures/`.
+
+## As designed
+
+- **Fixtures.** They are embedded with `//go:embed`. The parent `synthetic-payer` has members `synthetic-member-a` (September–October) and `synthetic-member-b` (October only). There are two months, September and October 2026. Each month's costs are file parts, and each month has one invoice, listed as two pages.
+- **Fixture check at load.** Every manifest is checked against its files: size, rows, SHA-256, the page chain and the totals. A changed, unlisted, stray or missing file, an unknown JSON field, or another account gives `ErrFixture`.
+- **Digest.** `Fixture()` is the SHA-256 over the length-prefixed path and content of every embedded file in sorted order. A registry built with `Simulators[synthetic-cloud] = Fixture()` accepts the simulator's own `Capabilities`, which answer `simulated`.
+- **Synthetic evidence.** `Evidence` is level `simulated`, reference `Fixture()`, verifier `system:sourcesim` and product version `sourcesim-v1`. `Capabilities` declares only `Simulated`.
+- **Real providers.** The simulator refuses any provider other than `synthetic-cloud` (`not_simulated`).
+- **Refusals.** These all answer `unsupported` with the alternative `approved_file_import`:
+  - an unknown account, scope or period, including a containing or partial period;
+  - a wrong kind or operation;
+  - an unknown part or cursor;
+  - a member's invoice;
+  - a member scope while member export is off.
+- **Faults.** `FaultPlan` injects these: a missing part, a corrupt part, a repeated page, a loop, throttles with a wait, a permission withdrawn at a given call, a source changed at a given call, a revision reported too high, and a member export. `FaultPlan{}.Empty()` marks the plan the server will use.
+- **Envelopes.** Each row becomes a `sourceenvelope.Envelope` of class `cost` with `CostOrigin` and `Quality` both `synthetic`. The test submits every envelope to a real `sourceenvelope.Store`. All 17 are stored, and a repeat run stores only duplicates.
+- **No network.** `sim.go` and `faults.go` import no `net`, `crypto/tls`, `os`, `os/exec` or `syscall` package, and a test parses their imports to check this.
+
+## Deviations and inferences
+
+- **Transitive imports.** `go list -deps` shows `net/netip` and `net/url` reached through `connectors` → `trust`. These are the address-check packages; there is no dialer.
+- **Inferred mappings.** Costs use `Files` (`source_listed`) and invoices use `Pages`. Invoice lines are `instant` cost envelopes with unit `invoice_line`. Cost rows are `interval` envelopes.
+- **Member tags.** The member tag travels on `Line.Member`, because the envelope has no field for it. Step 9 attribution reads it from there.
+- **Envelope revision.** Envelopes carry the revision the source states, including a revision reported too high.
+- **Corrupt part.** It returns a mismatched checksum and no rows.
+
+## Tests
+
+- **Simulator tests:**
+  - the digest is recomputed independently and compared with the files on disk;
+  - eight changed fixtures are refused;
+  - every refusal and every invalid fault plan;
+  - discovery;
+  - a clean run of both months through `connectors.Registry` and `sourceenvelope.Store`; the result stays non-countable;
+  - each fault, as the registry gap or contradiction it causes;
+  - concurrent call counting under `-race`.
+- **Manual mutations.** Seven were caught. One survivor (the checksum check of a part) was killed by adding a same-size change test.
+
+## Step 3 review carry-forwards
+
+The security change review approved step 3 with no blocking findings. Carried forward:
+- **Steps 4 and 5, re-collection after a correction.** Envelopes keep the too-high revision the source states, and `SourceRevision` is part of the envelope digest. Re-collecting the same event ids at the corrected revision would therefore conflict in the store and block `Complete` with `envelopes_unstored`. Define how this is handled, and test the end-to-end "too high, then corrected" scenario.
+- **Step 4, fault plans.** The server builds the simulator only with `Empty()`, and a test asserts it.
+- **Pinned digest.** Pin the expected fixture digest as a test constant, so that any fixture change needs a reviewed constant change.
+- **Fault counter.** It is shared across targets. That is fine for tests, but make it per target before any concurrent use.

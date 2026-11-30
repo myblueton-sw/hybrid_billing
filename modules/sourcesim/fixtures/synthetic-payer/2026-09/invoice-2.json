@@ -1,0 +1,12 @@
+{
+  "cursor": "page-2",
+  "next": "",
+  "lines": [
+    {
+      "id": "invoice-2026-09-2",
+      "member": "synthetic-member-a",
+      "amount": "41.52",
+      "currency": "USD"
+    }
+  ]
+}

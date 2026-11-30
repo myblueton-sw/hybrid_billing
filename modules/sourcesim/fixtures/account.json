@@ -1,0 +1,18 @@
+{
+  "account": "synthetic-account-1",
+  "parent": "synthetic-payer",
+  "from": "2026-09-01T00:00:00Z",
+  "to": "2026-11-01T00:00:00Z",
+  "members": [
+    {
+      "scope": "synthetic-member-a",
+      "from": "2026-09-01T00:00:00Z",
+      "to": "2026-11-01T00:00:00Z"
+    },
+    {
+      "scope": "synthetic-member-b",
+      "from": "2026-10-01T00:00:00Z",
+      "to": "2026-11-01T00:00:00Z"
+    }
+  ]
+}

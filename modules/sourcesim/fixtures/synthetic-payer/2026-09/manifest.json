@@ -1,0 +1,37 @@
+{
+  "scope": "synthetic-payer",
+  "period_start": "2026-09-01T00:00:00Z",
+  "period_end": "2026-10-01T00:00:00Z",
+  "revision": 1,
+  "costs": [
+    {
+      "id": "cost-1",
+      "bytes": 684,
+      "rows": 3,
+      "checksum": "f986427036a8d3a8c6601b25cfec6f2a41a99e32502c75731842381a20505b8a"
+    },
+    {
+      "id": "cost-2",
+      "bytes": 480,
+      "rows": 2,
+      "checksum": "1c1ea5242677d731dcb56b6544d09a4b48805f873b53050956d360ebee970700"
+    }
+  ],
+  "invoice": {
+    "cursor": "page-1",
+    "pages": 2,
+    "rows": 2,
+    "listing": [
+      {
+        "cursor": "page-1",
+        "rows": 1,
+        "checksum": "00df11eb6c5280ccdbb59cb86299af795557d01b2320f179baadd4ceeb762782"
+      },
+      {
+        "cursor": "page-2",
+        "rows": 1,
+        "checksum": "8ef8fd2c355faf66bc9a039aa95c6859c43fc711e9d9f419012da49e49e074c2"
+      }
+    ]
+  }
+}

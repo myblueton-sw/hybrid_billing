@@ -1,0 +1,223 @@
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import type { Locale } from "../types";
+import { AdminError, attempt, type AdminClient, type Attempt, type Outcome } from "../../service/admin";
+import { Summary, type Problems } from "../../service/Service";
+import { pc, rationaleLabelOf } from "./copy";
+import { noticeAfter, idProblem, mutating, rationaleProblem, refusalOf, twoPerson, untilProblem, untilValue, utf8Bytes, type PreservationCommand } from "./model";
+
+export type FieldSpec = {
+  name: string;
+  label: string;
+  kind: "id" | "text" | "select" | "datetime";
+  required?: boolean;
+  options?: { value: string; label: string }[];
+  hint?: string;
+};
+
+export type Fact = [string, ReactNode];
+
+type Props = {
+  l: Locale;
+  api: AdminClient;
+  command: PreservationCommand;
+  target: string;
+  action: string;
+  fields?: FieldSpec[];
+  facts?: Fact[];
+  note?: ReactNode;
+  approving?: boolean;
+  rationaleLabel?: string;
+  onDone: (out: Outcome) => void;
+  onClose: () => void;
+  onSignedOut?: () => void;
+};
+
+type Draft = Record<string, string>;
+
+export const NoticeReset = createContext<() => void>(() => undefined);
+
+export function useNotice(): [string, (text: string) => void, () => void] {
+  const [notice, setNotice] = useState("");
+  return [notice, (text) => setNotice((n) => noticeAfter(n, { kind: "done", text })), () => setNotice((n) => noticeAfter(n, { kind: "refused" }))];
+}
+
+function fieldProblem(l: Locale, f: FieldSpec, v: string): string {
+  if (f.kind === "datetime") {
+    const p = untilProblem(v, new Date());
+    return p === "missing" ? pc.field.missing(l) : p === "past" ? pc.field.past(l) : p === "invalid" ? pc.field.invalid(l) : "";
+  }
+  if (f.kind === "select") return f.required !== false && !v ? pc.field.missing(l) : "";
+  if (f.kind === "text") return f.required !== false && !v.trim() ? pc.field.missing(l) : "";
+  const p = idProblem(v, f.required !== false);
+  return p === "missing" ? pc.field.missing(l) : p === "invalid" ? pc.field.invalid(l) : "";
+}
+
+function valuesOf(fields: FieldSpec[], draft: Draft): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const f of fields) {
+    const v = f.kind === "datetime" ? untilValue(draft[f.name] ?? "") : (draft[f.name] ?? "").trim();
+    if (v) out[f.name] = v;
+  }
+  return out;
+}
+
+export function CommandPanel({ l, api, command, target, action, fields = [], facts = [], note, approving = false, rationaleLabel, onDone, onClose, onSignedOut }: Props) {
+  const id = "pv-" + command.slice("preservation.".length) + "-" + target.replace(/[^A-Za-z0-9-]/g, "");
+  const [draft, setDraft] = useState<Draft>({ rationale: "" });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [summaryKey, setSummaryKey] = useState(0);
+  const [step, setStep] = useState<"edit" | "confirm">("edit");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ text: string; alert: boolean } | null>(null);
+  const tried = useRef<Attempt | null>(null);
+  const sending = useRef(false);
+  const live = useRef(true);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const messageRef = useRef<HTMLDivElement>(null);
+
+  const resetNotice = useContext(NoticeReset);
+  const reason = rationaleLabelOf(l, rationaleLabel);
+  useEffect(() => { live.current = true; resetNotice(); return () => { live.current = false; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { heading.current?.focus(); }, [step]);
+  useEffect(() => { if (message) messageRef.current?.focus(); }, [message]);
+
+  const set = (name: string, v: string) => {
+    setDraft((d) => ({ ...d, [name]: v }));
+    setErrors((e) => { const next = { ...e }; delete next[name]; return next; });
+    tried.current = null;
+    setMessage(null);
+  };
+
+  const review = (e: FormEvent) => {
+    e.preventDefault();
+    const found: Record<string, string> = {};
+    for (const f of fields) {
+      const p = fieldProblem(l, f, draft[f.name] ?? "");
+      if (p) found[f.name] = p;
+    }
+    const r = rationaleProblem(draft.rationale ?? "");
+    if (r) found.rationale = r === "missing" ? pc.field.rationaleMissing(l) : pc.field.rationaleLong(l);
+    setErrors(found);
+    if (Object.keys(found).length > 0) { setSummaryKey((n) => n + 1); return; }
+    setStep("confirm");
+  };
+
+  const send = async () => {
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setMessage(null);
+    try {
+      let expected = "";
+      if (mutating(command)) {
+        try {
+          expected = (await api.retention()).revision;
+        } catch {
+          if (live.current) setMessage({ text: pc.revisionFailed(l), alert: true });
+          return;
+        }
+        if (!expected) { if (live.current) setMessage({ text: pc.revisionFailed(l), alert: true }); return; }
+      }
+      const request = tried.current ?? attempt();
+      tried.current = request;
+      const out = await api.command(command, target, expected, draft.rationale.trim(), valuesOf(fields, draft), mutating(command) ? request : { request: request.request, key: "" });
+      if (!live.current) return;
+      tried.current = null;
+      onDone(out);
+    } catch (err) {
+      if (!live.current) return;
+      const failure = err instanceof AdminError ? err.failure : "unavailable";
+      const kind = refusalOf(failure);
+      if (kind !== "other") tried.current = null;
+      resetNotice();
+      if (kind === "unauthenticated" && onSignedOut) { onSignedOut(); return; }
+      const named = err instanceof AdminError ? err.fields.filter((f) => fields.some((x) => x.name === f) || f === "rationale") : [];
+      if (kind === "invalid" && named.length > 0) {
+        setErrors(Object.fromEntries(named.map((f) => [f, f === "rationale" ? pc.field.rationaleLong(l) : pc.field.invalid(l)])));
+        setStep("edit");
+        setSummaryKey((n) => n + 1);
+        return;
+      }
+      setMessage({ text: pc.refusal(l, kind), alert: kind !== "conflict" });
+    } finally {
+      sending.current = false;
+      if (live.current) setBusy(false);
+    }
+  };
+
+  const problems: Problems = [...fields.filter((f) => errors[f.name]).map((f) => ({ field: id + "-" + f.name, message: errors[f.name] })),
+    ...(errors.rationale ? [{ field: id + "-rationale", message: errors.rationale }] : [])];
+  const shown = valuesOf(fields, draft);
+  const proposal = twoPerson.has(command);
+
+  return (
+    <div className="pv-panel" data-command={command}>
+      <h4 ref={heading} tabIndex={-1} className="pv-panel-title">{step === "edit" ? action : pc.confirmTitle(l, action)}</h4>
+      {message && (
+        <div ref={messageRef} tabIndex={-1} className={message.alert ? "live-error" : "live-note-rule"} role={message.alert ? "alert" : "status"}>
+          <p>{message.text}</p>
+        </div>
+      )}
+      {step === "edit" ? (
+        <form className="pv-form" noValidate onSubmit={review} aria-busy={busy || undefined}>
+          {problems.length > 0 && <Summary locale={l} title={pc.check(l)} problems={problems} focusKey={summaryKey} />}
+          {fields.map((f) => <Field key={f.name} l={l} id={id + "-" + f.name} f={f} value={draft[f.name] ?? ""} error={errors[f.name] ?? ""} set={(v) => set(f.name, v)} />)}
+          <div className="service-field">
+            <label htmlFor={id + "-rationale"}>{reason}</label>
+            {errors.rationale && <p className="service-field-error" id={id + "-rationale-error"}>{errors.rationale}</p>}
+            <textarea id={id + "-rationale"} rows={3} value={draft.rationale} aria-invalid={!!errors.rationale || undefined}
+              aria-describedby={[id + "-rationale-hint", errors.rationale ? id + "-rationale-error" : ""].filter(Boolean).join(" ")} onChange={(e) => set("rationale", e.target.value)} />
+            <p className="service-hint" id={id + "-rationale-hint"}>{pc.field.rationaleHint(l, utf8Bytes(draft.rationale.trim()))}</p>
+          </div>
+          <div className="live-buttons">
+            <button type="submit" className="live-secondary">{pc.review(l)}</button>
+            <button type="button" className="service-button-link" onClick={onClose}>{pc.cancel(l)}</button>
+          </div>
+        </form>
+      ) : (
+        <div className="pv-confirm" aria-busy={busy || undefined}>
+          {(proposal || approving || note) && (
+            <div className="live-note-rule pv-impact">
+              {proposal && <p>{pc.twoPersonNote(l)}</p>}
+              {approving && <p>{pc.approveNote(l)}</p>}
+              {note}
+            </div>
+          )}
+          <dl className="pv-facts">
+            {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+            {fields.filter((f) => shown[f.name]).map((f) => (
+              <div key={f.name}><dt>{f.label}</dt><dd>{f.kind === "select" ? f.options?.find((o) => o.value === shown[f.name])?.label ?? shown[f.name] : <bdi dir="ltr" className="live-mono">{shown[f.name]}</bdi>}</dd></div>
+            ))}
+            <div className="pv-span"><dt>{reason}</dt><dd className="pv-free">{draft.rationale.trim()}</dd></div>
+          </dl>
+          <div className="live-buttons">
+            <button type="button" className="live-primary" disabled={busy} onClick={() => void send()}>{busy ? pc.sending(l) : action}</button>
+            <button type="button" className="live-secondary" disabled={busy} onClick={() => setStep("edit")}>{pc.back(l)}</button>
+            <button type="button" className="service-button-link" disabled={busy} onClick={onClose}>{pc.cancel(l)}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Field({ l, id, f, value, error, set }: { l: Locale; id: string; f: FieldSpec; value: string; error: string; set: (v: string) => void }) {
+  const described = [f.hint || f.kind === "id" ? id + "-hint" : "", error ? id + "-error" : ""].filter(Boolean).join(" ") || undefined;
+  const hint = f.hint ?? (f.kind === "id" ? pc.field.idHint(l) : "");
+  return (
+    <div className="service-field">
+      <label htmlFor={id}>{f.label}</label>
+      {error && <p className="service-field-error" id={id + "-error"}>{error}</p>}
+      {f.kind === "select" ? (
+        <select id={id} className="live-select" value={value} aria-invalid={!!error || undefined} aria-describedby={described} onChange={(e) => set(e.target.value)}>
+          <option value="">{pc.field.choose(l)}</option>
+          {f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      ) : (
+        <input id={id} type={f.kind === "datetime" ? "datetime-local" : "text"} dir={f.kind === "id" ? "ltr" : undefined} value={value} aria-invalid={!!error || undefined}
+          aria-describedby={described} autoComplete="off" spellCheck={false} onChange={(e) => set(e.target.value)} />
+      )}
+      {hint && <p className="service-hint" id={id + "-hint"}>{hint}</p>}
+    </div>
+  );
+}

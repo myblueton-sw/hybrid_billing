@@ -17,6 +17,7 @@ import { recoveryRowsOf, type RecoveryList, locksPageOf, recoveryOf, recoveryPro
 import { replacementsAnswerOf, type TargetRow as ReplacementRow, buildsPageOf, evidenceOf, hardwareAnswerOf, hardwarePath, pathsAnswerOf, pathsPath, profilesAnswerOf, profilesPath, proposalOf as evidenceProposalOf, resultsPageOf, requirementsAnswerOf, requirementsPath, type EvidencePage, type BuildRow, type HardwareRow, type PathRow, type ProfileRow, type Proposal as EvidenceProposal, type ResultRow, type RequirementsAnswer, type RequirementsQuery } from "./release-evidence";
 import { holdsPageOf, proposalOf as retentionProposalOf, artifactsPageOf, artifactsPath, outcomesPageOf, ownersPageOf, referencesPageOf, retentionOf, runItemsPageOf, runsPageOf, tombstonesPageOf, type ArtifactEntry, type HoldOutcome, type HoldRow, type Owner as HoldOwner, type Reference, type RunItem, type Proposal as RetentionProposal, type RetentionPage, type RunRow, type Tombstone } from "./retention";
 import { selfEndOf, type SelfEnd, type SelfSession } from "./self-end";
+import type { PreservationCommand } from "../shared/preservation/model";
 
 export type RolePeriod = "open" | "bounded" | "ends_soon" | "ended";
 
@@ -765,7 +766,8 @@ export type CommandId =
   | "release_evidence.approve"
   | "release_evidence.withdraw"
   | "release_evidence.retire_requirement"
-  | "release_evidence.retire_profile";
+  | "release_evidence.retire_profile"
+  | PreservationCommand;
 
 export type Outcome = { status: string; state: string; job_id: string; revision?: string; fields: Record<string, string> };
 

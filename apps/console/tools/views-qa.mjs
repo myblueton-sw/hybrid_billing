@@ -17,7 +17,7 @@ const password = randomBytes(20).toString("base64url");
 const ends = (url, path) => new URL(url).pathname.endsWith("/api/v1/" + path);
 const load = async (name) => JSON.parse(await readFile(new URL(`../src/modules/${name}/screens.json`, import.meta.url), "utf8"));
 const wanted = (args.screens ?? "M01,M02,M03,M04,M05,O01,O02,O03,P01,P02,P03,P04,P05").split(",");
-const screens = [...(await load("identity")), ...(await load("organizations")), ...(await load("administration"))].filter((s) => wanted.includes(s.id));
+const screens = [...(await load("identity")), ...(await load("organizations")), ...(await load("administration")), ...(await load("sources"))].filter((s) => wanted.includes(s.id));
 const combos = (args.combos ?? "en:320,ko:320,ar:320,en:1440").split(",").map((c) => c.split(":"));
 const records = [];
 

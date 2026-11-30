@@ -21,6 +21,7 @@ import { HoldsView } from "./LiveHolds";
 import { DeletionView } from "./LiveDeletion";
 import { RestoreView } from "./LiveRestore";
 import { DecisionsView } from "./LiveDecisions";
+import { PreservationP04 } from "./LivePreservation";
 import "../../../../shared/domain-screen-ui/work/screen.css";
 import "../../../identity/pages/users/live.css";
 import "./live.css";
@@ -291,6 +292,7 @@ export default function LiveRetention({ locale: l, view: rawView, params, sessio
           )}
         </>
       )}
+      {(view === "holds" || view === "deletion") && status !== "loading" && <PreservationP04 l={l} view={view} session={session} onSignOut={onSignOut} />}
     </div>
   );
 }

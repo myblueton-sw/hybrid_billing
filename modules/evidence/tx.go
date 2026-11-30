@@ -34,7 +34,7 @@ func (t *Tx) Check(spec BundleSpec) (Confirmation, error) {
 	}
 	t.made, t.repeat = nil, nil
 	r, ws := t.r, t.ws
-	if spec.WorkspaceID != t.id || !validID(spec.ID) || !validID(spec.Customer) || !validID(spec.Period) || !validID(spec.Target) || spec.RetainUntil.IsZero() || len(spec.Items) == 0 {
+	if spec.WorkspaceID != t.id || !validID(spec.ID) || !validID(spec.Customer) || !validID(spec.Period) || !validID(spec.Target) || spec.RetainUntil.IsZero() || len(spec.Items) == 0 || spec.Linked != "" && !validDigest(spec.Linked) {
 		return Confirmation{}, ErrInvalid
 	}
 	if (spec.Supersedes == "") != (spec.Correction == "") || spec.Supersedes != "" && (!validID(spec.Supersedes) || spec.Supersedes == spec.ID || !spec.Correction.known()) {
@@ -55,6 +55,9 @@ func (t *Tx) Check(spec BundleSpec) (Confirmation, error) {
 	prints := []string{spec.ID, spec.Customer, spec.Period, spec.Target, spec.Supersedes, string(spec.Correction), stamp(spec.RetainUntil), strconv.FormatBool(spec.FX), strconv.FormatBool(spec.Modules)}
 	for _, item := range items {
 		prints = append(prints, string(item.Role), item.Artifact)
+	}
+	if spec.Linked != "" {
+		prints = append(prints, "linked", spec.Linked)
 	}
 	print := join(prints...)
 	if held := ws.bundles[spec.ID]; held != nil {
@@ -141,6 +144,7 @@ func (t *Tx) Check(spec BundleSpec) (Confirmation, error) {
 		SupersedePurged, SupersedeNotCurrent, OpenGap} {
 		reasons = append(reasons, byCode[code]...)
 	}
+	reasons = append(reasons, linkReasons(spec, items, entries)...)
 	if len(reasons) > 0 {
 		out := Confirmation{Reasons: reasons}
 		if len(byCode[OpenGap]) > 0 {
@@ -156,9 +160,13 @@ func (t *Tx) Check(spec BundleSpec) (Confirmation, error) {
 		put(h, field)
 	}
 	for _, item := range entries {
-		put(h, string(item.role))
+		put(h, tag(item.role, item.artifact.spec.Marker))
 		put(h, item.artifact.spec.ID)
 		put(h, item.artifact.spec.Digest)
+	}
+	if spec.Linked != "" {
+		put(h, "linked")
+		put(h, spec.Linked)
 	}
 	stored := spec
 	stored.Items, stored.RetainUntil = items, spec.RetainUntil.UTC()

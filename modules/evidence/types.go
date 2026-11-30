@@ -57,9 +57,12 @@ const (
 	Module         Kind = "module"
 	Result         Kind = "result"
 	Document       Kind = "document"
+
+	SourceExtraction       Kind = "source_extraction"
+	ExtractionVerification Kind = "extraction_verification"
 )
 
-var kinds = []Kind{SourceOriginal, InputManifest, Mapping, Attribution, Policy, FX, Engine, Module, Result, Document}
+var kinds = []Kind{SourceOriginal, InputManifest, Mapping, Attribution, Policy, FX, Engine, Module, Result, Document, SourceExtraction, ExtractionVerification}
 
 var required = []Kind{SourceOriginal, InputManifest, Mapping, Attribution, Policy, Engine, Result}
 
@@ -108,6 +111,8 @@ type ArtifactSpec struct {
 	Digest      string
 	Size        int64
 	Custody     Custody
+	Marker      Marker
+	Links       []string
 }
 
 type ArtifactState string
@@ -212,6 +217,7 @@ type BundleSpec struct {
 	FX          bool
 	Modules     bool
 	Items       []Item
+	Linked      string
 }
 
 type BundleState string

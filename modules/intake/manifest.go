@@ -193,6 +193,27 @@ func (s *subject) picture(profile decimal.Profile) picture {
 	return pic
 }
 
+func ContentDigest(records []ManifestRecord) string {
+	sorted := append([]ManifestRecord(nil), records...)
+	sort.SliceStable(sorted, func(i, j int) bool {
+		a, b := sorted[i], sorted[j]
+		if a.Kind != b.Kind {
+			return a.Kind < b.Kind
+		}
+		if a.Document != b.Document {
+			return a.Document < b.Document
+		}
+		return a.Key < b.Key
+	})
+	h := sha256.New()
+	for _, record := range sorted {
+		for _, field := range []string{string(record.Kind), record.Document, record.Key, record.Amount, record.Currency, record.Digest} {
+			put(h, field)
+		}
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
 func (r *Registry) listed(items []string) Listed {
 	shown := items
 	if len(shown) > r.limits.Listed {

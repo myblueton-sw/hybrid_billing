@@ -101,6 +101,7 @@ func TestRegisterRefusalsRepeatsAndConflicts(t *testing.T) {
 		other := newHarness(t, nil)
 		spec := art("a1", kind, remote("a1", time.Time{}))
 		spec.Size = int64(index + 1)
+		spec.Links = map[Kind][]string{SourceExtraction: {"o1"}, ExtractionVerification: {"o1", "e1"}}[kind]
 		other.register(spec)
 	}
 	spec := art("a1", Policy, remote("a1", later))

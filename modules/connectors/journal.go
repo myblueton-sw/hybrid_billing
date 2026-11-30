@@ -76,6 +76,8 @@ type Settings struct {
 	SubjectKey       SubjectKey        `json:"subject_key"`
 	ValidateAttempts int               `json:"validate_attempts"`
 	Profiles         []Profile         `json:"profiles"`
+	CountStale       bool              `json:"count_stale"`
+	CountWithdrawn   bool              `json:"count_withdrawn"`
 }
 
 type Recorder interface {
@@ -280,11 +282,12 @@ func (r *Registry) settings() Settings {
 	}
 	sort.Slice(profiles, func(i, j int) bool { return profiles[i].ID < profiles[j].ID })
 	return Settings{Limits: r.limits, Simulators: simulators, AllowVerified: r.config.AllowVerified, Validity: r.config.Validity, SubjectKey: r.config.SubjectKey,
-		ValidateAttempts: r.config.ValidateAttempts, Profiles: profiles}
+		ValidateAttempts: r.config.ValidateAttempts, Profiles: profiles, CountStale: r.config.CountStale, CountWithdrawn: r.config.CountWithdrawn}
 }
 
 func (r *Registry) adopt(given Settings) bool {
-	config := Config{Simulators: given.Simulators, AllowVerified: given.AllowVerified, Validity: given.Validity, SubjectKey: given.SubjectKey, ValidateAttempts: given.ValidateAttempts}
+	config := Config{Simulators: given.Simulators, AllowVerified: given.AllowVerified, Validity: given.Validity, SubjectKey: given.SubjectKey, ValidateAttempts: given.ValidateAttempts,
+		CountStale: given.CountStale, CountWithdrawn: given.CountWithdrawn}
 	if !given.Limits.valid() || !config.valid() {
 		return false
 	}
@@ -336,7 +339,7 @@ func (r *Registry) Restore(ops []Op, recorder Recorder) error {
 		if !back {
 			r.replayAt = op.At
 		}
-		adopted := op.Kind != OpSettings || op.Settings != nil && r.adopt(*op.Settings)
+		adopted := op.Kind != OpSettings || op.Settings != nil && (current.AllowVerified || !op.Settings.AllowVerified) && r.adopt(*op.Settings)
 		r.mu.Unlock()
 		switch {
 		case back:

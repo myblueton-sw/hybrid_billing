@@ -45,8 +45,8 @@ func subjectBody(about connectors.Subject) map[string]any {
 		"connection": about.Connection}
 }
 
-func collectionBody(view connectors.CollectionView) map[string]any {
-	return map[string]any{"id": view.Spec.ID, "state": string(view.State), "mode": string(view.Mode), "countable": false, "provider": view.Provider,
+func collectionBody(view connectors.CollectionView, countable bool) map[string]any {
+	return map[string]any{"id": view.Spec.ID, "state": string(view.State), "mode": string(view.Mode), "countable": countable, "provider": view.Provider,
 		"connection": view.Spec.Connection, "subject": subjectBody(view.Subject), "revision": view.Spec.Revision, "shape": string(view.Spec.Shape),
 		"capability": view.Capability, "origin": string(view.Origin), "declared": view.Declared, "parts": len(view.Parts), "pages": view.Pages,
 		"totals": map[string]any{"units": view.Totals.Units, "bytes": view.Totals.Bytes, "rows": view.Totals.Rows}, "digest": view.Digest, "empty": view.Empty,
@@ -68,7 +68,9 @@ func (s *Server) readCollection(w http.ResponseWriter, r *http.Request) {
 		failCode(w, commands.UnsupportedCommand, request)
 		return
 	}
-	writeJSON(w, http.StatusOK, request, collectionBody(view))
+	effective, err := s.connectors.Effective(view.Subject)
+	counts := err == nil && effective.Countable && effective.Collection != nil && effective.Collection.Spec.ID == view.Spec.ID
+	writeJSON(w, http.StatusOK, request, collectionBody(view, counts))
 }
 
 func (s *Server) readCollectionSubject(w http.ResponseWriter, r *http.Request) {
@@ -102,11 +104,12 @@ func (s *Server) readCollectionSubject(w http.ResponseWriter, r *http.Request) {
 		failCode(w, commands.UnsupportedCommand, request)
 		return
 	}
-	body := map[string]any{"subject": subjectBody(about), "mode": string(view.Mode), "countable": false, "known": view.Known, "pointer": view.Pointer,
+	body := map[string]any{"subject": subjectBody(about), "mode": string(view.Mode), "countable": view.Countable, "known": view.Known, "pointer": view.Pointer,
+		"covered": view.Covered, "covered_by": view.CoveredBy, "overlapping": view.Overlapping,
 		"moved": connectorTime(view.Moved), "stale": view.Stale, "present": map[string]any{"answer": string(view.Present.Answer), "revision": view.Present.Revision},
 		"effective": nil, "others": []any{}, "corrections": []any{}}
 	if view.Collection != nil {
-		body["effective"] = collectionBody(*view.Collection)
+		body["effective"] = collectionBody(*view.Collection, view.Countable)
 	}
 	others := []any{}
 	for _, other := range view.Others {
@@ -123,10 +126,10 @@ func (s *Server) readCollectionSubject(w http.ResponseWriter, r *http.Request) {
 }
 
 func connectorReadPath(subject bool) map[string]any {
-	operation, description := "collections.read", "one collection of the caller's workspace; mode and countable, which is false for every collection until overlap and coverage refusals exist"
+	operation, description := "collections.read", "one collection of the caller's workspace; countable is true only for the effective collection of a provider-mode subject that is neither covered, overlapping, conflicting, stale nor withdrawn (unless the settings allow); with verification disabled it is always false"
 	parameters := []any{map[string]any{"name": "id", "in": "path", "required": true, "schema": map[string]any{"type": "string"}}}
 	if subject {
-		operation, description = "collection_subjects.read", "the effective collection, the others and the corrections of one subject of the caller's workspace; countable is false"
+		operation, description = "collection_subjects.read", "the effective collection, the others, the corrections, coverage by a parent original and overlapping collections of one subject of the caller's workspace; countable follows the same predicate"
 		parameters = []any{}
 		for _, name := range []string{"connection", "scope", "operation", "kind", "period_start", "period_end"} {
 			parameters = append(parameters, map[string]any{"name": name, "in": "query", "required": true, "schema": map[string]any{"type": "string"}})

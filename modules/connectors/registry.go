@@ -606,6 +606,9 @@ func (r *Registry) doAdopt(workspace, id string, pointer uint64) error {
 	case topic.effective != nil && found.spec.Revision < topic.effective.spec.Revision:
 		return ErrRejected
 	}
+	if cover, _ := r.spaces[workspace].relations(found.about); cover != nil {
+		return Refusal{Reason: ReasonCovered}
+	}
 	topic.effective, topic.moved = found, r.last
 	topic.pointer++
 	return nil
@@ -696,18 +699,11 @@ func (r *Registry) Effective(about Subject) (EffectiveView, error) {
 		}
 		shown.Others = append(shown.Others, other)
 	}
-	shown.Countable = countable(shown)
+	cover, overlapping := held.relations(about)
+	shown.Covered, shown.Overlapping = cover != nil, overlapping
+	if cover != nil {
+		shown.CoveredBy = cover.spec.ID
+	}
+	shown.Countable = r.countable(shown, topic.effective)
 	return shown, nil
-}
-
-func countable(shown EffectiveView) bool {
-	if shown.Collection == nil || shown.Collection.Mode != ModeProvider || shown.Stale || shown.Present.Answer != Allowed {
-		return false
-	}
-	for _, other := range shown.Others {
-		if other.Standing == Conflicting {
-			return false
-		}
-	}
-	return true
 }

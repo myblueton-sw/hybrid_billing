@@ -878,3 +878,65 @@ Implemented on 2026-11-30 in the worktree `/private/tmp/hyb185h` (branch `feat/H
 - **Tests.** `TestApprovalsRecheckTheProposerAndThePointer` covers a binding whose proposer lost `administer_connectors`, and a retirement proposed before an adoption moved the pointer. Two mutations of these checks were each killed.
 - **Second-workspace session: blocked.** The identity module bootstraps exactly one administered workspace (`ArmBootstrap` and `Bootstrap`). `Invite` requires an administrator of the target workspace, and no API creates a second workspace's administrator, so a real session in a second workspace cannot be opened in this installation. Isolation stays tested with records placed in `other-workspace`. A real two-workspace session test needs an identity capability first.
 - **Availability limit only.** The in-memory binding, adoption and retirement proposals and the queued run requests are lost on a restart. Nothing is applied from them without a new approval or run, so a restart only makes the operator propose or run again. It cannot apply, count or leak anything.
+
+# 16. Step 9 implementation
+
+Implemented on 2026-11-30 in the worktree `/private/tmp/hyb185i` (branch `feat/HYB-185-step9-overlap`, main `e38f80ed`). Not committed; the financial review and the re-review of this step are still open.
+
+## Files
+
+- `modules/connectors/overlap.go` (new, 119 lines): `relations`, `countable` and `Attribution`.
+- `registry.go`: `Effective` gains `Covered`, `CoveredBy` and `Overlapping`, and `Adopt` refuses a covered member (`covered_by_parent`).
+- `types.go`: those fields, and `Config.CountStale` and `CountWithdrawn`.
+- `journal.go`: both settings are journaled.
+- `overlap_test.go` (new, 274 lines), and an extended `admission_property_test.go`.
+- Server: the settings `connector_count_stale` and `connector_count_withdrawn` (0, 0–1). The reads in `connectorread.go` now return the real predicate and the coverage fields.
+
+## The rules
+
+Two subjects of one workspace are compared only when they have the same mode, provider, operation and `Kind`, and their half-open periods intersect. Each side needs an effective collection.
+
+- **Same scope.** An intersecting different subject is `overlapping` on both sides (D05). This covers a containing period, a partial period, a second source account claiming the scope, and a second connection under the connection key. No authority rule picks a winner.
+- **Coverage.** A member subject is `covered` by a parent subject when:
+  - the parent's effective collection was collected through a binding that lists the parent scope among its `Scopes` and the member among its `Members`;
+  - both periods are identical;
+  - the member's period lies within its own membership period.
+  The member is then not countable, `Adopt` of it is refused, and `Attribution(member)` returns the parent collection, its subject, its parts, and the membership period.
+- **Member relations that are not coverage.** A member subject whose period differs from the parent's but intersects the membership is `overlapping` on both sides. A member outside its membership has no relation.
+- **Countable.** Countable requires all of these:
+  - an effective collection;
+  - mode `provider`;
+  - not covered, not overlapping, and no `conflicting` other;
+  - not stale, unless `connector_count_stale`;
+  - not withdrawn, unless `connector_count_withdrawn`. Withdrawn means the present answer is not `allowed`, or the present capability revision differs from the one the collection was collected under (the step 1 carry-forward).
+
+## Why the read now returns the predicate
+
+The predicate provably stays false while `AllowVerified` is false. A countable subject needs a completed provider-mode collection. `Complete` needs the B1 predicate, whose provider branch needs `allowed`, which needs a `Verified` capability, which `Declare` refuses without `AllowVerified`. Neither count setting can create such a collection.
+
+The step 6 hardening is now applied: `Restore` refuses a recorded settings record with `AllowVerified=true` while the current configuration has it false. A journal therefore cannot bring a provider collection back. The read then returns `Countable`; a collection is countable only when it is its subject's effective collection.
+
+## Deviations and inferences
+
+- **Attribution.** It is at part level. The per-row member tag stays on the adapter's `Line.Member` and in the envelope store; the registry stores no rows.
+- **Comparison.** It ignores the subject key's connection field. Two connections to one source under the connection key are therefore `overlapping`, not duplicates.
+
+## Tests
+
+- `TestAParentCoversItsMembersWithinTheirMembership`.
+- `TestOtherOverlapNeverCounts`: five overlap shapes, release by retirement, adjacent months, another operation, another kind.
+- `TestStaleAndWithdrawnCountOnlyWhenTheSettingsAllow`.
+- `TestNothingCountsWithoutVerificationEvenWhenTheSettingsAllow`.
+- `TestARecordedSettingThatAllowsVerificationIsRefusedWithoutIt`.
+- **No double count.** `TestNoDoubleCountUnderParentMemberAndPeriodOverlap` (seed 1859) uses 120 rounds of random completions, adoptions, retirements and renewals, with random count settings. Its model of double counting is independent: the same scope, or a parent original of `conn-parent` and a member whose period intersects its membership. No two countable subjects double count, and nothing synthetic counts.
+- **B1 predicate.** `TestTheAdmissionRuleHoldsInStartResumeAndComplete` now also checks that every countable subject is provider-mode, has verification on, and is `allowed` at the collected revision.
+- **Server.** `TestTheReadsReportTheRealPredicateWhichStaysFalseWithoutVerification`.
+- **Manual mutations.** Thirteen mutations were each killed, one after adding the other-kind case.
+
+## Step 9 review carry-forwards
+
+The financial change review approved step 9 with no blocking findings. Recorded:
+- **Separate kinds (FD05).** Subjects of different `Kind` are never compared, so provider originals and pro forma for the same scope and period are both countable. Before counting feeds amounts, `countable` must be consumed separately per kind, never mixed.
+- **Scope ids are unique per provider (assumption).** Coverage links parent and member by scope id, not by source account.
+- **A non-countable parent still covers its member.** The result is a visible undercount, never a double count.
+- **Cost.** `relations` scans every subject in the workspace on each `Effective` read, which is acceptable at the current limits.

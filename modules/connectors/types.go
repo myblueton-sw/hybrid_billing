@@ -247,6 +247,8 @@ type Config struct {
 	ValidateAttempts int
 	Trust            TrustConnections
 	Profiles         []Profile
+	CountStale       bool
+	CountWithdrawn   bool
 }
 
 func validDigest(sum string) bool { return len(sum) == sha256Hex && validChecksum(sum) }
@@ -500,6 +502,9 @@ type EffectiveView struct {
 	Present     Permission
 	Others      []Other
 	Corrections []CorrectionView
+	Covered     bool
+	CoveredBy   string
+	Overlapping []string
 }
 
 type Limits struct {

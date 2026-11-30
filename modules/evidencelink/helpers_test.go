@@ -182,14 +182,25 @@ func (f *fixture) openRun(id string, input normalize.Input) {
 	}
 }
 
+var intakeLimits = intake.Limits{MaxSize: 1000, MaxRatio: 10, Chunks: 10, ChunkRecords: 100, Artifacts: 100, Records: 1000, Manifests: 10, Page: 2, Listed: 3}
+
+var normalizeLimits = normalize.Limits{Targets: 4, Fields: 8, Mappings: 4, Revisions: 4, Runs: 10, Chunks: 4, ChunkRows: 100, Rows: 1000, Cells: 8, Text: 64, Findings: 100, Unused: 3, Page: 10}
+
 func newFixture(t testing.TB) *fixture {
+	t.Helper()
+	f := bare(t)
+	f.populate()
+	return f
+}
+
+func bare(t testing.TB) *fixture {
 	t.Helper()
 	f := &fixture{t: t, at: start, bytes: map[string][]byte{}, tamper: map[string][]byte{}}
 	profile, err := decimal.NewProfile(profileSpec)
 	f.must(err, "profile")
-	f.intake, err = intake.NewRegistry(intake.Limits{MaxSize: 1000, MaxRatio: 10, Chunks: 10, ChunkRecords: 100, Artifacts: 100, Records: 1000, Manifests: 10, Page: 2, Listed: 3}, profile, f.clock)
+	f.intake, err = intake.NewRegistry(intakeLimits, profile, f.clock)
 	f.must(err, "intake")
-	f.norm, err = normalize.NewRegistry(normalize.Limits{Targets: 4, Fields: 8, Mappings: 4, Revisions: 4, Runs: 10, Chunks: 4, ChunkRows: 100, Rows: 1000, Cells: 8, Text: 64, Findings: 100, Unused: 3, Page: 10}, profile, f.clock)
+	f.norm, err = normalize.NewRegistry(normalizeLimits, profile, f.clock)
 	f.must(err, "normalize")
 	f.store, err = evidencestore.New(evidencestore.Config{BudgetMiB: 16})
 	f.must(err, "store")
@@ -198,7 +209,11 @@ func newFixture(t testing.TB) *fixture {
 	f.must(f.store.Bind(f.registry), "bind")
 	f.linker, err = New(Config{Evidence: f.registry, Intake: f.intake, Normalize: f.norm, Bytes: f.preserved, Page: 2})
 	f.must(err, "linker")
+	return f
+}
 
+func (f *fixture) populate() {
+	f.t.Helper()
 	srcA := []byte(`{"source":"a","rows":[{"key":"k1","amount":"1.25"}]}`)
 	scanB := []byte(`{"scan":"b","pages":1}`)
 	extB := []byte(`{"extraction":"b","rows":[{"key":"k3","amount":"7.0001"}]}`)
@@ -213,7 +228,7 @@ func newFixture(t testing.TB) *fixture {
 	extraction := withRows(intakeSpec("ext-b", "d2", extB), rowsB, map[string]string{"USD": "7.0001"})
 	extraction.Role, extraction.Holds, extraction.Original, extraction.Method, extraction.Totals = intake.Derived, "", "scan-b", "ocr:v1", intake.CallerComputed
 	f.sealIntake(extraction, rowsB, "ver-b")
-	_, err = f.intake.Publish(october, 0)
+	_, err := f.intake.Publish(october, 0)
 	f.must(err, "publish")
 
 	f.must(f.norm.DeclareTarget(target()), "target")
@@ -239,7 +254,6 @@ func newFixture(t testing.TB) *fixture {
 		f.must(err, "artifact")
 		f.items = append(f.items, evidence.Item{Role: view.Spec.Kind, Artifact: id})
 	}
-	return f
 }
 
 func (f *fixture) bundle(id string, items []evidence.Item) evidence.BundleSpec {

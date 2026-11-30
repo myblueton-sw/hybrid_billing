@@ -313,3 +313,58 @@ The tenant and financial change review approved step 1 with no blocking findings
 - **Step 2.** Retention eviction must call `touch`, so that cached pictures are invalidated.
 - **Provisional (noisy neighbour).** The global caps are shared. One workspace can use up `TotalRecords` and leave other workspaces refused, while each workspace is capped separately.
 - **Unbounded map.** Refused registrations can leave empty workspace entries, so the workspace map can grow without bound. Prune it in a later step.
+
+## Step 2 implementation
+
+**Settings.** New `apps/api/server/intakesettings.go` adds ten settings. The step 1 constants are removed.
+
+| Setting | Default | Range |
+| --- | --- | --- |
+| `intake_max_file_mib` | 64 | 1–4096 |
+| `intake_max_ratio` | 20 | 1–1000 |
+| `intake_artifacts` | 10000 | 1–1000000 |
+| `intake_records` | 2000000 | 1000–100000000 |
+| `intake_chunk_rows` | 10000 | 1000–1000000 |
+| `intake_manifests` | 1000 | 1–100000 |
+| `intake_artifacts_total` | 100000 | 1–100000000 |
+| `intake_records_total` | 20000000 | 1000–1000000000 |
+| `intake_unsealed_days` | 30 | 1–365 |
+| `intake_retention_days` | 3650 | 30–36500 |
+
+- The design table gives ranges only for file size, ratio and retention. The other ranges, and `intake_artifacts_total`, are provisional choices.
+- Start-up refuses these combinations with `ErrConfig`:
+  - a global total below its per-workspace capacity;
+  - a chunk larger than the workspace record capacity.
+- The minimum for `intake_chunk_rows` is the producer's 1000-row chunk.
+- `Limits.Chunks` follows `intake_records`, because no chunk-count setting is planned.
+- The producer and the evidence reproducer receive the same `intake.Limits` value, built from the validated settings.
+
+**Retention** (`modules/intake/retention.go`).
+- `Evict(now, unsealed, retention, keep)` removes artifacts that were never sealed (Staging, Rejected, Inconsistent, Abandoned) once `unsealed` has passed since their last change.
+- It removes retired artifacts and superseded manifests after `retention`. A manifest's period runs from when it was superseded.
+- It always keeps:
+  - each subject's latest manifest;
+  - artifacts named in a remaining manifest;
+  - originals of remaining extractions;
+  - anything `keep` names (`Held` carries the workspace, subject, artifact, bytes, collection and manifest).
+- Eviction releases records and capacity and calls `touch`.
+- A removed artifact leaves a `Tombstone` (id, bytes, record digest, state, time). Every artifact call on that id answers `ErrEvicted`, which wraps `ErrRejected`.
+- A removed manifest keeps its number, content and attribution. `Manifest` returns that view marked `Evicted` together with `ErrEvicted`; `Records` refuses it. Removed manifests free their per-subject slot.
+- `Fits(limits)` refuses with `ErrLimit` a capacity below what is stored. Its caller arrives with the journal (step 8).
+- A derived registration in an unknown workspace no longer creates an empty workspace entry. That closes the unbounded-map carry-forward.
+
+**Not wired.** No server sweep calls `Evict` yet. A correct `keep` needs lookups for runs, bundles and holds that refer to intake manifests and artifacts, and none exist. Until a later step adds them, the retention settings are validated but have no effect.
+
+**Provisional pending D06.** The retention periods, tombstones kept without limit, and the final deletion of originals.
+
+**Tests.**
+- `retention_test.go`: periods, `keep`, originals of remaining extractions, tombstones, malformed calls, `Fits`, no empty workspace entry, and eviction beside writers under `-race`.
+- `intakesettings_test.go`: each setting at its minimum, maximum and out of range; the cross-setting refusals; one limits value reaching the producer.
+- 14 manual mutations, all killed.
+
+## Step 2 review carry-forwards
+
+The financial and data-integrity review approved step 2 with no blocking findings. Carried forward:
+- **Residual.** `Evict` must not be wired into a server sweep until `keep` covers runs, HYB-191 evidence bundles that cite older manifests, holds and connector references, with a test for each.
+- **Step 3.** `Stage` must update the artifact's `changed` time, so that an upload still receiving chunks cannot expire mid-upload.
+- **`Fits` is not atomic** across locks. That is acceptable only because it runs at start.

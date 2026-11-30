@@ -128,6 +128,17 @@ type AccessSettings struct {
 	ConnectorCountWithdrawn   int
 	ConnectorRetentionDays    int
 	ConnectorSubjectKey       string
+
+	IntakeMaxFileMiB     int
+	IntakeMaxRatio       int
+	IntakeArtifacts      int
+	IntakeRecords        int
+	IntakeChunkRows      int
+	IntakeManifests      int
+	IntakeArtifactsTotal int
+	IntakeRecordsTotal   int
+	IntakeUnsealedDays   int
+	IntakeRetentionDays  int
 }
 
 type AccessSetting struct {
@@ -235,7 +246,7 @@ func CredentialSettingList() []AccessSetting {
 }
 
 func settingGroups() [][]AccessSetting {
-	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings, erpSettings, evidenceSettings, connectorSettings}
+	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings, erpSettings, evidenceSettings, connectorSettings, intakeSettings}
 }
 
 func allSettings() []AccessSetting {
@@ -299,6 +310,9 @@ func (s AccessSettings) validate() error {
 		}
 	}
 	if name := s.evidenceTextError(); name != "" {
+		return settingError(name)
+	}
+	if name := s.intakeError(); name != "" {
 		return settingError(name)
 	}
 	switch {

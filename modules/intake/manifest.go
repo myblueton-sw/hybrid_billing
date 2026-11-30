@@ -250,7 +250,7 @@ func (r *Registry) wouldRefuse(sub *subject, pic picture) string {
 		return RefuseNone
 	case len(pic.records) == 0 && latest == nil:
 		return RefuseEmptyFirst
-	case len(sub.manifests) >= r.limits.Manifests:
+	case len(sub.manifests)-sub.evicted >= r.limits.Manifests:
 		return RefuseManifestLimit
 	}
 	return RefuseNone
@@ -305,6 +305,9 @@ func (r *Registry) Publish(at Subject, expected uint64) (Published, error) {
 	}
 	made.view = ManifestView{Subject: at, Number: expected + 1, Records: len(pic.records), Content: pic.content, Attribution: pic.attribution,
 		Staging: pic.staging, Behind: r.listed(pic.behind), SameBytes: r.listed(pic.same), At: now}
+	if len(sub.manifests) > 0 {
+		sub.manifests[len(sub.manifests)-1].superseded = now
+	}
 	sub.manifests = append(sub.manifests, made)
 	return Published{Number: made.view.Number, Written: true}, nil
 }
@@ -351,7 +354,12 @@ func (r *Registry) manifest(at Subject, number uint64) (*workspace, *manifest, e
 		ws.mu.Unlock()
 		return nil, nil, ErrNotFound
 	}
-	return ws, sub.manifests[number-1], nil
+	held := sub.manifests[number-1]
+	if held.gone {
+		ws.mu.Unlock()
+		return nil, held, ErrEvicted
+	}
+	return ws, held, nil
 }
 
 func (r *Registry) Manifest(at Subject, number uint64) (ManifestView, error) {
@@ -359,6 +367,9 @@ func (r *Registry) Manifest(at Subject, number uint64) (ManifestView, error) {
 		return ManifestView{}, ErrInvalid
 	}
 	ws, held, err := r.manifest(at, number)
+	if held != nil && err != nil {
+		return held.view, err
+	}
 	if err != nil {
 		return ManifestView{}, err
 	}

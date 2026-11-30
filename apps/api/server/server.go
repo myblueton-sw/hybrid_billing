@@ -382,7 +382,7 @@ func New(cfg Config) (*Server, error) {
 			s.lifecycles, err = contracts.NewRegistry(s.lifecycleLimits, s.clock)
 			return
 		},
-		func() (err error) { s.chargeProducer, err = s.newChargeProducer(); return },
+		func() (err error) { s.chargeProducer, err = s.newChargeProducer(cfg.Access); return },
 		func() (err error) {
 			s.installer, err = installer.NewRegistry(installer.Config{Random: rand.Reader}, InstallerLimits(), s.clock)
 			return

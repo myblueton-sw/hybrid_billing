@@ -48,6 +48,7 @@ type pushError struct {
 func (s *Server) SourceHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/v1/sources/{workspace}/push", s.sourcePush)
+	mux.HandleFunc("POST /api/v1/sources/{workspace}/files", s.sourceFilePush)
 	return mux
 }
 

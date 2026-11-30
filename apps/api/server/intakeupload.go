@@ -72,12 +72,15 @@ func (b *uploadBook) drop(token string) {
 }
 
 func (s *Server) uploadExpect(q map[string][]string) (sourcefile.Expect, bool) {
-	get := func(name string) string {
+	return s.mappingExpect(func(name string) string {
 		if values := q[name]; len(values) == 1 {
 			return values[0]
 		}
 		return ""
-	}
+	})
+}
+
+func (s *Server) mappingExpect(get func(string) string) (sourcefile.Expect, bool) {
 	revision, err := strconv.ParseUint(get("mapping_revision"), 10, 64)
 	if err != nil || revision == 0 {
 		return sourcefile.Expect{}, false
@@ -133,6 +136,16 @@ func (s *Server) receiveFile(w http.ResponseWriter, r *http.Request, command, ta
 		return
 	}
 	q := r.URL.Query()
+	s.domain.Lock()
+	stepCode := commands.Code("")
+	if s.stepUp(command) {
+		stepCode = s.stepUpCheck(found.verifier, answer.User(), command, target)
+	}
+	s.domain.Unlock()
+	if stepCode != "" {
+		writeResult(w, stepUpRefusal(stepCode, q.Get("request_id")))
+		return
+	}
 	allowed := map[string]bool{}
 	for _, name := range append(append([]string{}, names...), uploadCall...) {
 		allowed[name] = true
@@ -214,9 +227,9 @@ func statedTotals(text string) (map[string]string, bool) {
 	return out, len(out) > 0
 }
 
-func (s *Server) uploadRecords(ctx commands.Context, at intake.Subject, revision uint64, rows []sourcefile.Row) ([]intake.Record, intake.KeyKind, error) {
+func (s *Server) uploadRecords(f map[string]string, at intake.Subject, revision uint64, rows []sourcefile.Row) ([]intake.Record, intake.KeyKind, error) {
 	p := s.chargeProducer
-	cost, currency, keyField := ctx.Fields["cost_field"], ctx.Fields["currency_field"], ctx.Fields["key_field"]
+	cost, currency, keyField := f["cost_field"], f["currency_field"], f["key_field"]
 	kind := intake.LocatorKeys
 	if keyField != "" {
 		kind = intake.EventKeys
@@ -259,18 +272,24 @@ func (s *Server) applyUpload(ctx commands.Context) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	held := pending.held
-	defer held.Wipe()
+	defer pending.held.Wipe()
+	fields, err := s.storeChecked(ctx.Workspace, intake.Actor{ID: ctx.User, Kind: intake.Human}, ctx.Fields, pending.held)
+	if err == nil {
+		s.log.Info("intake_source_uploaded", "artifact", fields["artifact"], "state", fields["state"], "rows", fields["rows"], "user", ctx.User)
+	}
+	return fields, err
+}
+
+func (s *Server) storeChecked(workspace string, uploader intake.Actor, f map[string]string, held *sourcefile.Held) (map[string]string, error) {
 	p := s.chargeProducer
-	f := ctx.Fields
-	at := intake.Subject{WorkspaceID: ctx.Workspace, Provider: f["provider"], Scope: f["scope"], Period: f["period"]}
+	at := intake.Subject{WorkspaceID: workspace, Provider: f["provider"], Scope: f["scope"], Period: f["period"]}
 	revision, revErr := strconv.ParseUint(f["revision"], 10, 64)
 	totals, ok := statedTotals(f["stated_totals"])
 	if revErr != nil || revision == 0 || !ok {
 		return nil, refuse(commands.InvalidRequest, "stated_totals")
 	}
 	result := held.Result()
-	records, kind, err := s.uploadRecords(ctx, at, revision, held.Rows())
+	records, kind, err := s.uploadRecords(f, at, revision, held.Rows())
 	if err != nil {
 		return nil, err
 	}
@@ -286,30 +305,33 @@ func (s *Server) applyUpload(ctx commands.Context) (map[string]string, error) {
 	id := "upload-" + name[:32]
 	spec := intake.Spec{ID: id, Subject: at, Document: f["document"], Kind: kind, Revision: revision, Bytes: result.Digest, Role: intake.Original, Holds: intake.Empty,
 		Size: result.Size, Expanded: result.Expanded, Location: uploadLocation, Collection: f["collection"], Scan: result.Scan, Syntax: result.Syntax, Bodies: result.Bodies,
-		Sender: f["sender"], Recipient: f["recipient"], OriginalNumber: f["original_number"], StatedTotals: totals, Uploader: intake.Actor{ID: ctx.User, Kind: intake.Human}}
+		Sender: f["sender"], Recipient: f["recipient"], OriginalNumber: f["original_number"], StatedTotals: totals, Uploader: uploader}
 	if len(records) > 0 {
 		chunk := p.inputLimits.ChunkRecords
 		spec.Holds, spec.Rows, spec.Chunks, spec.Sums, spec.Totals = intake.Rows, len(records), (len(records)+chunk-1)/chunk, totals, intake.SourceStated
 	}
-	if existing, err := p.intake.Artifact(ctx.Workspace, id); err == nil {
+	if existing, err := p.intake.Artifact(workspace, id); err == nil {
 		return map[string]string{"state": string(existing.State), "artifact": id, "digest": result.Digest, "rows": strconv.Itoa(existing.Rows)}, nil
-	}
-	if err := held.Commit(p.keepFile(spec)); err != nil {
-		return nil, mapIntake(err)
 	}
 	state, _, err := p.intake.Register(spec)
 	if err != nil {
 		return nil, mapIntake(err)
 	}
+	if err := held.Commit(p.keepFile(spec)); err != nil {
+		if markErr := p.intake.MarkUnavailable(workspace, id); markErr != nil {
+			return nil, mapIntake(markErr)
+		}
+		return nil, mapIntake(err)
+	}
 	for number, start := 1, 0; start < len(records); number++ {
 		end := min(start+p.inputLimits.ChunkRecords, len(records))
-		if state, err = p.intake.Stage(ctx.Workspace, id, number, records[start:end]); err != nil {
+		if state, err = p.intake.Stage(workspace, id, number, records[start:end]); err != nil {
 			return nil, mapIntake(err)
 		}
 		start = end
 	}
 	fields := map[string]string{"artifact": id, "digest": result.Digest, "rows": strconv.Itoa(len(records))}
-	sealed, gaps, err := p.intake.Seal(ctx.Workspace, id)
+	sealed, gaps, err := p.intake.Seal(workspace, id)
 	if err == nil {
 		state = sealed
 	}
@@ -318,7 +340,6 @@ func (s *Server) applyUpload(ctx commands.Context) (map[string]string, error) {
 		names = append(names, gap.What)
 	}
 	fields["state"], fields["gaps"] = string(state), strings.Join(names, ",")
-	s.log.Info("intake_source_uploaded", "artifact", id, "state", string(state), "rows", len(records), "user", ctx.User)
 	return fields, nil
 }
 

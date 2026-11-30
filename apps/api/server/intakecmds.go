@@ -22,6 +22,7 @@ const (
 	intakeApproved       = "approved"
 	intakeStale          = "stale"
 	intakeOpen           = 1000
+	intakeVerifyAttempts = 5
 	intakeKept           = 1000
 
 	intakeUploadKind          = "source_upload"
@@ -258,6 +259,10 @@ func (s *Server) verifyExtraction(ctx commands.Context) (map[string]string, erro
 	if err != nil {
 		return nil, mapIntake(err)
 	}
+	attempt := [2]string{ctx.Workspace, id}
+	if s.verifyFailures[attempt] >= intakeVerifyAttempts {
+		return nil, refuse(commands.PrerequisiteFailed, "verification_attempts_exceeded")
+	}
 	entries, ok := parseEntries(ctx.Fields["entries"])
 	if !ok {
 		return nil, refuse(commands.InvalidRequest, "entries")
@@ -279,6 +284,7 @@ func (s *Server) verifyExtraction(ctx commands.Context) (map[string]string, erro
 		claim.Confirmed = append(claim.Confirmed, intake.Confirmation{Key: record.Key, Locator: record.Locator, Amount: entered[0], Currency: entered[1], Digest: record.Digest})
 	}
 	if len(entries) != len(claim.Confirmed) {
+		s.verifyFailures[attempt]++
 		return nil, refuse(commands.InvalidStage, "evidence_mismatch")
 	}
 	if original.Spec.Uploader.Kind == intake.Connection {
@@ -287,6 +293,9 @@ func (s *Server) verifyExtraction(ctx commands.Context) (map[string]string, erro
 		}
 	}
 	if err := inputs.Verify(ctx.Workspace, id, claim); err != nil {
+		if errors.Is(err, intake.ErrEvidence) {
+			s.verifyFailures[attempt]++
+		}
 		return nil, mapIntake(err)
 	}
 	s.log.Info("intake_extraction_verified", "artifact", id, "records", len(claim.Confirmed), "user", ctx.User)

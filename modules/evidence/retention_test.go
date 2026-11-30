@@ -106,7 +106,7 @@ func TestEvidenceArtifactsMapToARetentionTenantAndArtifact(t *testing.T) {
 	}
 	for _, kind := range kinds {
 		want := RetentionFinal
-		if kind == SourceOriginal {
+		if kind == SourceOriginal || kind == SourceExtraction {
 			want = RetentionSource
 		}
 		if got := RetentionArtifact("ws1", "x", kind).Class; got != want {

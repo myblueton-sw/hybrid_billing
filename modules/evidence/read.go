@@ -59,6 +59,9 @@ func (r *Registry) Inspect(workspaceID, id string) (Inspection, error) {
 			}
 		}
 	}
+	if out.Verdict == Held && held.spec.Linked != "" {
+		out.Verdict = Reproducible
+	}
 	for _, name := range held.gaps {
 		if len(out.Bound) == r.limits.Listed {
 			break

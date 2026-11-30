@@ -463,3 +463,50 @@ These checks passed:
 - `go test -race -count=1 ./modules/evidence/... ./modules/evidencestore/... ./modules/retention/...`.
 
 `gofmt -l` reported no files. The largest file has 652 lines (`property_test.go`). No scripted mutation run was performed. After the S1 fix and the removal of `Supersede`, the same `gofmt`, `go vet` and `go test -race -count=1` commands passed again.
+
+# 12. Step 5 implementation
+
+Branch `feat/HYB-191-step5-links`, worktree `/private/tmp/hyb191e`, base main `1c8ac97b` (steps 1–3 included). Scope: the AR-03 kinds and link hooks in `modules/evidence`, the new `modules/evidencelink`, and one exported function in `modules/intake`. Step 4 is built separately and is not included here.
+
+## What was built
+
+- **AR-03 kinds** (`evidence/types.go`): `source_extraction` and `extraction_verification` are appended after `document`, so the ranks of the v1 kinds do not change. `ArtifactSpec.Links` names the linked artifacts. An extraction links exactly its original. A verification links exactly the original and then the extraction. Links are distinct and never the artifact itself, and every other kind has none (`link.go` `linksValid`, checked in `Register`). Links are part of the repeat fingerprint and are copied on read.
+- **Kept together** (`evidence/link.go` `linkReasons`, called from `Tx.Check`): an extraction needs its original, as a `source_original` item, and a verification that links both, in the same bundle. A verification needs its original and its extraction, and the extraction's own link must name the same original. Anything else is refused with `link_missing`.
+- **Role markers** (re-review condition 3): `ArtifactSpec.Marker` is `producer_encoding` or `subject_wrapper`, and only `input_manifest`, `mapping` and `policy` accept one. The marker enters the bundle digest as `role@marker` only when set, so the digest of an unmarked bundle equals the v1 formula (tested).
+- **Verdict** (`evidence/read.go`): `BundleSpec.Linked` carries the linker's proof. `Check` recomputes `LinkProof` (workspace, bundle, and each item's role, marker, identifier and digest) and refuses a proof that does not match with `link_unverified`. `Inspect` returns `reproducible` only when the verdict would be `held` and the proof was accepted. Losing an item turns it to `broken`.
+- **`intake.ContentDigest(records)`** (`intake/manifest.go`): the content computation of the manifest over the record fields, sorted as the manifest sorts them. It ignores `Artifact`, as the content digest does.
+- **Encodings** (`evidencelink/encode.go`): every encoding is `{"Schema","Kind","Value"}`, the same shape as `financialEvidenceDigest`. The schemas are `hb_evidence_manifest_v1` (the view and all records), `hb_evidence_mapping_v1` (`RevisionView`) and `hb_evidence_decimal_profile_v1` (`ProfileSpec`). Nil lists become empty and times become UTC. Decoding is strict, and the decoded value must re-encode to the same bytes.
+- **Linker** (`evidencelink/verify.go`): `Verify(Request{Bundle, Run})` reads each item through the injected `Bytes` and checks SHA-256 and size against the registered digest, for every role (B2). It then checks:
+  - **markers:** the bytes' schema matches the marker. A subject wrapper must carry the matching kind (`input`, `mapping`, `rule`). Each of the three roles needs exactly one producer encoding and at most one wrapper.
+  - **manifest:** `ContentDigest` equals `Content`, the workspace is the request's, and the bytes equal the re-encoding of `intake.Manifest` and `Records`. The run's input names the same scope, period, provider and number. Every record's artifact is a source item.
+  - **mapping:** the bytes equal the re-encoding of `normalize.Revision`, and the run binds that key and number.
+  - **profile:** the profile is valid, and its ID and revision equal the run's `ProfileID` and `ProfileRevision`.
+  - **sources:** an original is intake `original` and sealed, and its intake `Bytes` equal the item digest. An extraction is `derived` and sealed, and its intake `Bytes` equal the item digest. Its `Original` equals its evidence link, and its `Verification` is present. `Verification.Digest` equals the sealed record `Digest`, and `Verification.Evidence` equals the identifier of the bundle's verification item.
+
+  With no reasons, it returns `Reproducible` and the proof.
+
+## Deviations from the step text
+
+1. **Marker on the artifact, not the item.** Adding a field to `Item` broke positional literals in existing and step-4 tests. On the artifact, one artifact also cannot be marked differently in two bundles. Each item takes its artifact's marker.
+2. **Identifiers.** An evidence source artifact uses the same identifier as its intake artifact, and the verification item's identifier is the intake `Verification.Evidence`. Step 7 must register them that way.
+3. **Derived records.** Manifest records of derived rows name the extraction, so a record may name a `source_extraction` item as well as a `source_original` one (R1 named only originals).
+4. **Run.** The linker takes the normalize run identifier, because the profile and the manifest–revision binding are recorded on the run.
+5. **No `modules/normalize` change.** `Revision` and `RunView.ProfileID`/`ProfileRevision` were enough. `decimal.Profile` exposes no full spec, so only the ID and revision are compared with the run.
+6. **Trust.** The registry checks that a proof binds exactly the confirmed items and digests. It cannot check that the producers were consulted, and a caller could compute a proof without verifying, as with remote custody (step 3). The verification item's bytes have no prescribed format and are only digest-checked.
+7. **Subject wrappers.** These are checked only for schema and kind. Equality with the subject digests is step 7.
+
+## Verification (2026-11-30, macOS)
+
+`gofmt -l modules/` reported no files. `go build ./...` passed. `go vet` passed over evidence, evidencestore, evidencelink, intake and normalize. `go test -race -count=1` passed over the same packages. Three manual mutations were each caught: the link hook removed from `Check`, the producer schema check removed, and the verification-evidence comparison removed. `go test -count=1 -timeout 40m ./apps/api/...` passed when run alone (the server imports `intake`). No scripted mutation run was performed. The financial change review is still due.
+
+## After merging step 4 (2026-11-30)
+
+Step 4 made `BundleSpec.Target` required. The linker fixtures now give each bundle its own target. Step 4's retention test expected only `source_original` to map to the class `source`. That expectation was stale: `RetentionArtifact` maps every `source_*` kind to `source`, and section 2 assigns extractions to `source`. The test now expects `source_extraction` there too, and `extraction_verification` stays `final`. No production code changed.
+
+After the merge, gofmt and `go vet` passed. `go test -race -count=1` passed over evidence, evidencestore, evidencelink, intake, normalize and retention.
+
+## Review conditions due in step 7
+
+1. **`Linked` only from `Verify`.** Step 7 sets `BundleSpec.Linked` only from the `Proof` of a `Verify` outcome that is `Reproducible`, and a test shows this. `LinkProof` is a link digest: it binds the workspace, bundle, roles, markers, identifiers and digests. It is not an attestation that the producers were checked.
+2. **Profile content.** Either the decoded profile is compared field by field with `chargeInput.Profile`, or `reproducible` is not claimed until step 6 reruns normalization. Comparing the ID and revision with the run is not enough on its own.
+3. **Subject wrappers.** Each `subject_wrapper` item's digest equals the matching subject digest (`input`, `mapping`, `rule`, and the `attribution` item), recomputed from the stored bytes.

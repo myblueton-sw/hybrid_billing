@@ -201,10 +201,10 @@ func (a *artifact) cause() (string, LossReason) {
 }
 
 func (r *Registry) Register(spec ArtifactSpec) (ArtifactState, error) {
-	if !r.ready() || !validID(spec.WorkspaceID) || !validID(spec.ID) || spec.Kind.rank() < 0 || !validID(spec.Version) || !validDigest(spec.Digest) || spec.Size <= 0 || !spec.Custody.valid() {
+	if !r.ready() || !validID(spec.WorkspaceID) || !validID(spec.ID) || spec.Kind.rank() < 0 || !validID(spec.Version) || !validDigest(spec.Digest) || spec.Size <= 0 || !spec.Custody.valid() || !spec.Marker.fits(spec.Kind) || !spec.linksValid() {
 		return "", ErrInvalid
 	}
-	print := join(spec.ID, string(spec.Kind), spec.Version, spec.Digest, strconv.FormatInt(spec.Size, 10), string(spec.Custody.Kind), spec.Custody.Location, spec.Custody.Receipt, stamp(spec.Custody.VerifiedUntil), spec.Custody.Evidence)
+	print := join(spec.ID, string(spec.Kind), spec.Version, spec.Digest, strconv.FormatInt(spec.Size, 10), string(spec.Custody.Kind), spec.Custody.Location, spec.Custody.Receipt, stamp(spec.Custody.VerifiedUntil), spec.Custody.Evidence, string(spec.Marker), join(spec.Links...))
 	confirmed := spec.Custody.Kind != Product
 	for {
 		ws := r.find(spec.WorkspaceID)
@@ -251,6 +251,7 @@ func (r *Registry) register(ws *workspace, spec ArtifactSpec, print string, conf
 		return "", true, ErrLimit
 	}
 	spec.Custody.VerifiedUntil = spec.Custody.VerifiedUntil.UTC()
+	spec.Links = append([]string(nil), spec.Links...)
 	made := &artifact{spec: spec, print: print, state: Registered, instances: []*instance{{custody: spec.Custody}}, bundles: map[string]*bundle{}, registered: ws.now, changed: ws.now}
 	if spec.Custody.Kind == Product {
 		r.locations[spec.Custody.Location] = owner{spec.WorkspaceID, spec.ID}
@@ -509,6 +510,7 @@ func (r *Registry) Artifact(workspaceID, id string) (ArtifactView, error) {
 		return ArtifactView{}, ErrNotFound
 	}
 	view := ArtifactView{Spec: held.spec, State: held.state, DeleteReason: held.reason, Restricted: r.barred(held), Bundles: len(held.bundles), Registered: held.registered, Changed: held.changed}
+	view.Spec.Links = append([]string(nil), held.spec.Links...)
 	for _, stored := range held.instances {
 		view.Instances = append(view.Instances, InstanceView{Custody: stored.custody, Lost: stored.lost, Reason: stored.reason})
 	}

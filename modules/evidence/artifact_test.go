@@ -31,7 +31,7 @@ func TestConstruction(t *testing.T) {
 		checks := []error{
 			second(r.Register(art("a", Policy, product("a")))), second(r.AddCustody("ws1", "a", product("b"))), second(r.ReportLoss("ws1", "a", Product, "store:a", Expired)),
 			second(r.DeleteArtifact("ws1", "a", DeletedBy)), r.Restrict(Engine, "v1", "cve"), second(r.Artifact("ws1", "a")), second(r.Confirm(bundleSpec("b", []Item{{Policy, "a"}}))),
-			second(r.Extend("ws1", "b", start)), r.Purge("ws1", "b", PurgedBy), second(r.PlaceHold(HoldSpec{WorkspaceID: "ws1", ID: "h", Reason: "case", Bundles: []string{"b"}})),
+			second(r.Extend("ws1", "b", start)), r.Purge("ws1", "b", PurgedBy), second(r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: "ws1", ID: "h", Reason: "case", Bundles: []string{"b"}})),
 			r.ReleaseHold("ws1", "h", MatterClosed), second(r.RecordGap(GapSpec{WorkspaceID: "ws1", ID: "g", Customer: "c", Period: "p", Role: Policy, Reason: CaptureFailed, Owner: "o", Path: "p"})),
 			r.CloseGap("ws1", "g", "a"), second(r.Gaps("ws1", "c", "p")), second(r.Inspect("ws1", "b")), second(r.Exposed("ws1")), second(r.Download("ws1", "b", Policy, "a")),
 			second(r.Items("ws1", "b", 0, 1)), second(r.Bundle("ws1", "b")),

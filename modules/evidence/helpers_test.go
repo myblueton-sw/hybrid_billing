@@ -126,7 +126,7 @@ func (h *harness) set(prefix string, names ...string) []Item {
 }
 
 func bundleSpec(id string, items []Item) BundleSpec {
-	return BundleSpec{WorkspaceID: "ws1", ID: id, Customer: "cust-1", Period: "2026-10", RetainUntil: start.Add(365 * day), Items: items}
+	return BundleSpec{WorkspaceID: "ws1", ID: id, Target: "target-" + id, Customer: "cust-1", Period: "2026-10", RetainUntil: start.Add(365 * day), Items: items}
 }
 
 func (h *harness) confirm(spec BundleSpec) Confirmation {

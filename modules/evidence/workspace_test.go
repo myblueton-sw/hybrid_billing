@@ -165,7 +165,7 @@ func TestWorkspacesAreIsolated(t *testing.T) {
 		"download": second(h.r.Download("ws2", "b1", Policy, "b1-pol")),
 		"extend":   second(h.r.Extend("ws2", "b1", start.Add(900*day))),
 		"purge":    h.r.Purge("ws2", "b1", PurgedBy),
-		"hold":     second(h.r.PlaceHold(HoldSpec{WorkspaceID: "ws2", ID: "h1", Reason: "case", Bundles: []string{"b1"}})),
+		"hold":     second(h.r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: "ws2", ID: "h1", Reason: "case", Bundles: []string{"b1"}})),
 		"loss":     second(h.r.ReportLoss("ws2", "b1-src", Product, "store:b1-src", Corrupted)),
 		"custody":  second(h.r.AddCustody("ws2", "b1-src", remote("x", time.Time{}))),
 	} {
@@ -218,7 +218,7 @@ func TestOtherWorkspacesDoNotWaitOnAHeldWorkspace(t *testing.T) {
 		spec := bundleSpec("b1", items)
 		spec.WorkspaceID = "ws2"
 		steps := []error{
-			second(h.r.Confirm(spec)), second(h.r.PlaceHold(HoldSpec{WorkspaceID: "ws2", ID: "h1", Reason: "case", Bundles: []string{"b1"}})),
+			second(h.r.Confirm(spec)), second(h.r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: "ws2", ID: "h1", Reason: "case", Bundles: []string{"b1"}})),
 			second(h.r.ReportLoss("ws2", "o-pol", Product, "store:o-pol", Corrupted)), second(h.r.Inspect("ws2", "b1")), second(h.r.Exposed("ws2")),
 			second(h.r.Download("ws2", "b1", Result, "o-res")), h.r.Restrict(Engine, "v9", "cve"), h.r.ReleaseHold("ws2", "h1", MatterClosed),
 			second(h.r.RecordGap(GapSpec{WorkspaceID: "ws2", ID: "g1", Customer: "c", Period: "p", Role: Policy, Reason: CaptureFailed, Owner: "o", Path: "p"})),
@@ -416,7 +416,7 @@ func TestConcurrentWorkspacesUnderTheRaceDetector(t *testing.T) {
 					failures <- fmt.Sprintf("%s commit %v", ws, err)
 					return
 				}
-				if _, err := h.r.PlaceHold(HoldSpec{WorkspaceID: ws, ID: "h" + prefix, Reason: "case", Bundles: []string{prefix}}); err != nil {
+				if _, err := h.r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: ws, ID: "h" + prefix, Reason: "case", Bundles: []string{prefix}}); err != nil {
 					failures <- fmt.Sprintf("%s hold %v", ws, err)
 					return
 				}

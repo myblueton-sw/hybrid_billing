@@ -23,19 +23,46 @@ type bundle struct {
 	gaps      []string
 	holds     map[string]bool
 	entries   []entry
+	rules     Rules
+	replaced  Correction
+	shortened Shortening
 	confirmed time.Time
 	changed   time.Time
 }
 
-func (b *bundle) protected(now time.Time) bool {
-	return b.state == Confirmed && (now.Before(b.retained) || len(b.holds) > 0)
+func (b *bundle) scope() string { return Scope{Customer: b.spec.Customer, Period: b.spec.Period}.key() }
+
+func (ws *workspace) holding(b *bundle) []string {
+	names := make([]string, 0, len(b.holds))
+	for name := range b.holds {
+		names = append(names, name)
+	}
+	if b.state == Confirmed {
+		for name := range ws.scoped[b.scope()] {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	return names
+}
+
+func (ws *workspace) underHold(b *bundle) bool {
+	return len(b.holds) > 0 || b.state == Confirmed && len(ws.scoped[b.scope()]) > 0
+}
+
+func (ws *workspace) protected(b *bundle) bool {
+	return b.state == Confirmed && (ws.now.Before(b.retained) || ws.underHold(b))
 }
 
 func (ws *workspace) risky(b *bundle, a *artifact) bool {
+	return ws.riskyUnder(b, a, ws.underHold(b))
+}
+
+func (ws *workspace) riskyUnder(b *bundle, a *artifact, held bool) bool {
 	if !a.heldUntil(ws.now, ws.now) {
 		return false
 	}
-	if len(b.holds) > 0 {
+	if held {
 		return !a.copied()
 	}
 	return !a.heldUntil(ws.now, b.retained)
@@ -126,6 +153,7 @@ func (r *Registry) Purge(workspaceID, id string, reason PurgeReason) error {
 	if ws == nil {
 		return ErrNotFound
 	}
+	external := r.external(workspaceID, ws, id)
 	r.enter(ws)
 	defer ws.mu.Unlock()
 	if ws.buried(bundleRecord, id) {
@@ -141,11 +169,14 @@ func (r *Registry) Purge(workspaceID, id string, reason PurgeReason) error {
 		}
 		return nil
 	}
-	if held.protected(ws.now) {
+	if ws.protected(held) || external != ExternalNone {
 		return ErrRejected
 	}
 	for _, item := range held.entries {
 		delete(item.artifact.bundles, id)
+	}
+	if ws.current[held.spec.Target] == id {
+		delete(ws.current, held.spec.Target)
 	}
 	held.state, held.reason, held.changed, held.entries = Purged, reason, ws.now, nil
 	held.spec.Items = nil

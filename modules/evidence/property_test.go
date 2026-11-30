@@ -485,6 +485,7 @@ func TestRandomHistoriesAgainstAModelAndInvariants(t *testing.T) {
 				check("loss", errName(err), want)
 			case roll < 56:
 				spec := BundleSpec{WorkspaceID: "ws1", ID: fmt.Sprintf("b%d", 1+random.Intn(5)), Customer: "c1", Period: "p1", RetainUntil: clock.at.Add(time.Duration([]int{10, 30, 90, 30, 10, 0}[random.Intn(6)]) * day).Truncate(time.Second)}
+				spec.Target = "t-" + spec.ID
 				for index := 1; index <= 7; index++ {
 					if random.Intn(30) > 0 {
 						spec.Items = append(spec.Items, Item{kindOf[index-1], fmt.Sprintf("a%d", index)})
@@ -534,7 +535,7 @@ func TestRandomHistoriesAgainstAModelAndInvariants(t *testing.T) {
 				}
 				check("extend", got, m.extend(id, until))
 			case roll < 72:
-				spec := HoldSpec{WorkspaceID: "ws1", ID: fmt.Sprintf("h%d", 1+random.Intn(4)), Reason: "case", Bundles: []string{fmt.Sprintf("b%d", 1+random.Intn(5))}}
+				spec := HoldSpec{Placer: "op-1", WorkspaceID: "ws1", ID: fmt.Sprintf("h%d", 1+random.Intn(4)), Reason: "case", Bundles: []string{fmt.Sprintf("b%d", 1+random.Intn(5))}}
 				if random.Intn(3) == 0 {
 					if other := fmt.Sprintf("b%d", 1+random.Intn(5)); other != spec.Bundles[0] {
 						spec.Bundles = append(spec.Bundles, other)

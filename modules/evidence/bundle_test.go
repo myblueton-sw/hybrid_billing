@@ -318,7 +318,7 @@ func TestDeletionWaitsForPurgeAndPurgeForProtection(t *testing.T) {
 	wantErr(t, h.r.Purge("ws1", "b1", PurgeRetentionEnded), ErrRejected, "purge under retention")
 	h.unchanged(before, "a refused purge")
 
-	if _, err := h.r.PlaceHold(HoldSpec{WorkspaceID: "ws1", ID: "h0", Reason: "case:0", Bundles: []string{"b1"}}); err != nil {
+	if _, err := h.r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: "ws1", ID: "h0", Reason: "case:0", Bundles: []string{"b1"}}); err != nil {
 		t.Fatal(err)
 	}
 	wantErr(t, h.r.Purge("ws1", "b1", PurgeRetentionEnded), ErrRejected, "purge under retention and a hold")
@@ -342,7 +342,7 @@ func TestDeletionWaitsForPurgeAndPurgeForProtection(t *testing.T) {
 	}
 	refuse("b1-pol", "b1")
 	refuse("b1-src", "b1", "b2")
-	hold, err := h.r.PlaceHold(HoldSpec{WorkspaceID: "ws1", ID: "h1", Reason: "case:7", Bundles: []string{"b1"}})
+	hold, err := h.r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: "ws1", ID: "h1", Reason: "case:7", Bundles: []string{"b1"}})
 	if err != nil || hold.State != Active || hold.Exposed.Total != 0 {
 		t.Fatalf("a hold after the retention time still finds every artifact: %+v %v", hold, err)
 	}
@@ -387,11 +387,11 @@ func TestDeletionWaitsForPurgeAndPurgeForProtection(t *testing.T) {
 	wantErr(t, err, ErrRejected, "items of a purged bundle")
 	_, err = h.r.Download("ws1", "b1", Policy, "b1-pol")
 	wantErr(t, err, ErrRejected, "download from a purged bundle")
-	held, err := h.r.PlaceHold(HoldSpec{WorkspaceID: "ws1", ID: "h2", Reason: "case:8", Bundles: []string{"b2", "b1"}})
+	held, err := h.r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: "ws1", ID: "h2", Reason: "case:8", Bundles: []string{"b2", "b1"}})
 	if err != ErrRejected || !reflect.DeepEqual(held.Positions, []int{1}) {
 		t.Fatalf("a hold on a purged bundle: %+v %v", held, err)
 	}
-	both, err := h.r.PlaceHold(HoldSpec{WorkspaceID: "ws1", ID: "h3", Reason: "case:9", Bundles: []string{"b1", "b9", "b2", "b8"}})
+	both, err := h.r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: "ws1", ID: "h3", Reason: "case:9", Bundles: []string{"b1", "b9", "b2", "b8"}})
 	if err != ErrNotFound || !reflect.DeepEqual(both.Positions, []int{1, 3}) {
 		t.Fatalf("missing bundles are reported before purged ones: %+v %v", both, err)
 	}
@@ -422,29 +422,29 @@ func TestHoldsAndExtensions(t *testing.T) {
 		t.Fatal(got)
 	}
 	for name, spec := range map[string]HoldSpec{
-		"workspace":      {ID: "h1", Reason: "case:1", Bundles: []string{"b1"}},
-		"id":             {WorkspaceID: "ws1", Reason: "case:1", Bundles: []string{"b1"}},
-		"reason":         {WorkspaceID: "ws1", ID: "h1", Reason: "a dispute", Bundles: []string{"b1"}},
-		"no bundle":      {WorkspaceID: "ws1", ID: "h1", Reason: "case:1"},
-		"a bundle twice": {WorkspaceID: "ws1", ID: "h1", Reason: "case:1", Bundles: []string{"b1", "b1"}},
-		"a bundle name":  {WorkspaceID: "ws1", ID: "h1", Reason: "case:1", Bundles: []string{"b1", ""}},
+		"workspace":      {Placer: "op-1", ID: "h1", Reason: "case:1", Bundles: []string{"b1"}},
+		"id":             {Placer: "op-1", WorkspaceID: "ws1", Reason: "case:1", Bundles: []string{"b1"}},
+		"reason":         {Placer: "op-1", WorkspaceID: "ws1", ID: "h1", Reason: "a dispute", Bundles: []string{"b1"}},
+		"no bundle":      {Placer: "op-1", WorkspaceID: "ws1", ID: "h1", Reason: "case:1"},
+		"a bundle twice": {Placer: "op-1", WorkspaceID: "ws1", ID: "h1", Reason: "case:1", Bundles: []string{"b1", "b1"}},
+		"a bundle name":  {Placer: "op-1", WorkspaceID: "ws1", ID: "h1", Reason: "case:1", Bundles: []string{"b1", ""}},
 	} {
 		_, err := h.r.PlaceHold(spec)
 		wantErr(t, err, ErrInvalid, name)
 	}
 	before := h.r.dump()
-	_, err := h.r.PlaceHold(HoldSpec{WorkspaceID: "ws1", ID: "h1", Reason: "case:1", Bundles: []string{"b1", "b2", "b3"}})
+	_, err := h.r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: "ws1", ID: "h1", Reason: "case:1", Bundles: []string{"b1", "b2", "b3"}})
 	wantErr(t, err, ErrLimit, "bundles per hold")
-	out, err := h.r.PlaceHold(HoldSpec{WorkspaceID: "ws1", ID: "h1", Reason: "case:1", Bundles: []string{"b9", "b1"}})
+	out, err := h.r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: "ws1", ID: "h1", Reason: "case:1", Bundles: []string{"b9", "b1"}})
 	if err != ErrNotFound || !reflect.DeepEqual(out.Positions, []int{0}) {
 		t.Fatalf("%+v %v", out, err)
 	}
-	out, err = h.r.PlaceHold(HoldSpec{WorkspaceID: "ws9", ID: "h1", Reason: "case:1", Bundles: []string{"b1"}})
+	out, err = h.r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: "ws9", ID: "h1", Reason: "case:1", Bundles: []string{"b1"}})
 	if err != ErrNotFound || !reflect.DeepEqual(out.Positions, []int{0}) {
 		t.Fatalf("%+v %v", out, err)
 	}
 	h.unchanged(before, "refused holds")
-	out, err = h.r.PlaceHold(HoldSpec{WorkspaceID: "ws1", ID: "h1", Reason: "case:1", Bundles: []string{"b2", "b1"}})
+	out, err = h.r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: "ws1", ID: "h1", Reason: "case:1", Bundles: []string{"b2", "b1"}})
 	if err != nil || out.State != Active || !reflect.DeepEqual(out.Exposed, Listed{Total: 1, Items: []string{"b1"}}) {
 		t.Fatalf("%+v %v", out, err)
 	}
@@ -455,13 +455,13 @@ func TestHoldsAndExtensions(t *testing.T) {
 		t.Fatal(exposed, err)
 	}
 	before = h.r.dump()
-	if again, err := h.r.PlaceHold(HoldSpec{WorkspaceID: "ws1", ID: "h1", Reason: "case:1", Bundles: []string{"b1", "b2"}}); err != nil || again.State != Active || again.Exposed.Total != 1 {
+	if again, err := h.r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: "ws1", ID: "h1", Reason: "case:1", Bundles: []string{"b1", "b2"}}); err != nil || again.State != Active || again.Exposed.Total != 1 {
 		t.Fatalf("%+v %v", again, err)
 	}
 	for name, spec := range map[string]HoldSpec{
-		"reason":  {WorkspaceID: "ws1", ID: "h1", Reason: "case:2", Bundles: []string{"b1", "b2"}},
-		"bundles": {WorkspaceID: "ws1", ID: "h1", Reason: "case:1", Bundles: []string{"b1", "b3"}},
-		"fewer":   {WorkspaceID: "ws1", ID: "h1", Reason: "case:1", Bundles: []string{"b1"}},
+		"reason":  {Placer: "op-1", WorkspaceID: "ws1", ID: "h1", Reason: "case:2", Bundles: []string{"b1", "b2"}},
+		"bundles": {Placer: "op-1", WorkspaceID: "ws1", ID: "h1", Reason: "case:1", Bundles: []string{"b1", "b3"}},
+		"fewer":   {Placer: "op-1", WorkspaceID: "ws1", ID: "h1", Reason: "case:1", Bundles: []string{"b1"}},
 	} {
 		_, err := h.r.PlaceHold(spec)
 		wantErr(t, err, ErrConflict, name)
@@ -480,22 +480,22 @@ func TestHoldsAndExtensions(t *testing.T) {
 	if got := brief(h.inspect("b1")); got != "held[]/0 risk[farther]/1 operational protected=true" {
 		t.Fatal(got)
 	}
-	second, err := h.r.PlaceHold(HoldSpec{WorkspaceID: "ws1", ID: "h2", Reason: "case:2", Bundles: []string{"b1"}})
+	second, err := h.r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: "ws1", ID: "h2", Reason: "case:2", Bundles: []string{"b1"}})
 	if err != nil || second.Exposed.Total != 1 {
 		t.Fatal(second, err)
 	}
-	_, err = h.r.PlaceHold(HoldSpec{WorkspaceID: "ws1", ID: "h3", Reason: "case:3", Bundles: []string{"b1"}})
+	_, err = h.r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: "ws1", ID: "h3", Reason: "case:3", Bundles: []string{"b1"}})
 	wantErr(t, err, ErrLimit, "hold limit")
 	far := art("far-pol", Policy, product("far-pol"))
 	far.WorkspaceID = "ws2"
 	h.register(far)
-	if out, err := h.r.PlaceHold(HoldSpec{WorkspaceID: "ws2", ID: "h1", Reason: "case:1", Bundles: []string{"b1"}}); err != ErrNotFound || len(out.Positions) != 1 {
+	if out, err := h.r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: "ws2", ID: "h1", Reason: "case:1", Bundles: []string{"b1"}}); err != ErrNotFound || len(out.Positions) != 1 {
 		t.Fatalf("the same hold identifier in another workspace is another hold: %+v %v", out, err)
 	}
 	for _, reason := range []ReleaseReason{MatterClosed, PlacedInError, ReleasedBy} {
 		other := newHarness(t, nil)
 		other.confirm(bundleSpec("b1", other.set("b1")))
-		other.r.PlaceHold(HoldSpec{WorkspaceID: "ws1", ID: "h1", Reason: "case:1", Bundles: []string{"b1"}})
+		other.r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: "ws1", ID: "h1", Reason: "case:1", Bundles: []string{"b1"}})
 		if err := other.r.ReleaseHold("ws1", "h1", reason); err != nil {
 			t.Fatal(reason, err)
 		}
@@ -514,7 +514,7 @@ func TestHoldsAndExtensions(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantErr(t, h.r.ReleaseHold("ws1", "h1", MatterClosed), ErrConflict, "released with another reason")
-	if again, err := h.r.PlaceHold(HoldSpec{WorkspaceID: "ws1", ID: "h1", Reason: "case:1", Bundles: []string{"b2", "b1"}}); err != nil || again.State != Released {
+	if again, err := h.r.PlaceHold(HoldSpec{Placer: "op-1", WorkspaceID: "ws1", ID: "h1", Reason: "case:1", Bundles: []string{"b2", "b1"}}); err != nil || again.State != Released {
 		t.Fatalf("%+v %v", again, err)
 	}
 	h.unchanged(before, "after the release")

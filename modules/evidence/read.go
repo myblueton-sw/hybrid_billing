@@ -27,12 +27,19 @@ func (r *Registry) Inspect(workspaceID, id string) (Inspection, error) {
 	if !r.ready() {
 		return Inspection{}, ErrInvalid
 	}
+	external := ExternalNone
+	if validID(workspaceID) && validID(id) {
+		if found := r.find(workspaceID); found != nil {
+			external = r.external(workspaceID, found, id)
+		}
+	}
 	ws, held, err := r.live(workspaceID, id)
 	if err != nil {
 		return Inspection{}, err
 	}
 	defer ws.mu.Unlock()
-	out := Inspection{Verdict: Held, Rerun: Operational, Protected: held.protected(ws.now), BoundTotal: len(held.gaps)}
+	under := ws.underHold(held) || external != ExternalNone
+	out := Inspection{Verdict: Held, Rerun: Operational, Protected: ws.protected(held) || external != ExternalNone, Holds: ws.holding(held), External: external, BoundTotal: len(held.gaps)}
 	for _, item := range held.entries {
 		if (item.role == Engine || item.role == Module) && r.barred(item.artifact) {
 			out.Rerun = IsolatedOnly
@@ -45,7 +52,7 @@ func (r *Registry) Inspect(workspaceID, id string) (Inspection, error) {
 				cause, reason := item.artifact.cause()
 				out.Broken = append(out.Broken, BrokenItem{Role: item.role, Artifact: item.artifact.spec.ID, Cause: cause, Reason: reason})
 			}
-		case ws.risky(held, item.artifact):
+		case ws.riskyUnder(held, item.artifact, under):
 			out.AtRiskTotal++
 			if len(out.AtRisk) < r.limits.Listed {
 				out.AtRisk = append(out.AtRisk, Item{Role: item.role, Artifact: item.artifact.spec.ID})
@@ -146,7 +153,8 @@ func (r *Registry) Bundle(workspaceID, id string) (BundleView, error) {
 		return BundleView{}, ErrNotFound
 	}
 	view := BundleView{Spec: held.spec, State: held.state, PurgeReason: held.reason, Retained: held.retained, Counts: map[Kind]int{}, Digest: held.digest,
-		Gaps: append([]string(nil), held.gaps...), Holds: len(held.holds), Confirmed: held.confirmed, Changed: held.changed}
+		Gaps: append([]string(nil), held.gaps...), Holds: len(ws.holding(held)), Rules: Rules{Required: append([]Kind(nil), held.rules.Required...), OpenGaps: held.rules.OpenGaps},
+		Current: ws.current[held.spec.Target] == id, Superseded: held.replaced, Shortened: held.shortened, Confirmed: held.confirmed, Changed: held.changed}
 	view.Spec.Items = nil
 	for role, count := range held.counts {
 		view.Counts[role] = count

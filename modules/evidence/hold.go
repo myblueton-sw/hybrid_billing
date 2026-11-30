@@ -33,8 +33,52 @@ func (r *Registry) uncovered(ws *workspace, names []string) Listed {
 	return r.listed(exposed)
 }
 
+func (r *Registry) remoteOnly(ws *workspace, bundles []*bundle) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, named := range bundles {
+		for _, item := range named.entries {
+			id := item.artifact.spec.ID
+			if !seen[id] && item.artifact.heldUntil(ws.now, ws.now) && !item.artifact.copied() {
+				out = append(out, id)
+			}
+			seen[id] = true
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func (r *Registry) holding(ws *workspace, h *hold) Holding {
+	covered := ws.covered(h)
+	names := make([]string, 0, len(covered))
+	for _, named := range covered {
+		names = append(names, named.spec.ID)
+	}
+	out := Holding{State: h.state, Exposed: r.uncovered(ws, names)}
+	if h.state != Active {
+		return out
+	}
+	remote := r.remoteOnly(ws, covered)
+	out.RemoteOnly = r.listed(append([]string(nil), remote...))
+	if r.config.HoldCopy == CopyOnHold {
+		out.CopyNeeded = remote
+	}
+	return out
+}
+
+func (spec HoldSpec) valid() bool {
+	if !validID(spec.WorkspaceID) || !validID(spec.ID) || !validID(spec.Reason) || !validID(spec.Placer) {
+		return false
+	}
+	if spec.Scope.set() {
+		return len(spec.Bundles) == 0 && validID(spec.Scope.Customer) && validID(spec.Scope.Period)
+	}
+	return len(spec.Bundles) > 0
+}
+
 func (r *Registry) PlaceHold(spec HoldSpec) (Holding, error) {
-	if !r.ready() || !validID(spec.WorkspaceID) || !validID(spec.ID) || !validID(spec.Reason) || len(spec.Bundles) == 0 {
+	if !r.ready() || !spec.valid() {
 		return Holding{}, ErrInvalid
 	}
 	seen := map[string]bool{}
@@ -49,8 +93,15 @@ func (r *Registry) PlaceHold(spec HoldSpec) (Holding, error) {
 	}
 	names := append([]string(nil), spec.Bundles...)
 	sort.Strings(names)
-	print := join(append([]string{spec.ID, spec.Reason}, names...)...)
+	print := join(append([]string{spec.ID, spec.Reason, spec.Placer, spec.Scope.Customer, spec.Scope.Period}, names...)...)
 	ws := r.find(spec.WorkspaceID)
+	if ws == nil && spec.Scope.set() {
+		made, err := r.obtain(spec.WorkspaceID)
+		if err != nil {
+			return Holding{}, err
+		}
+		ws = made
+	}
 	if ws == nil {
 		positions := make([]int, len(spec.Bundles))
 		for position := range positions {
@@ -67,7 +118,7 @@ func (r *Registry) PlaceHold(spec HoldSpec) (Holding, error) {
 		if held.print != print {
 			return Holding{}, ErrConflict
 		}
-		return Holding{State: held.state, Exposed: r.uncovered(ws, names)}, nil
+		return r.holding(ws, held), nil
 	}
 	var absent, gone []int
 	for position, name := range spec.Bundles {
@@ -91,11 +142,19 @@ func (r *Registry) PlaceHold(spec HoldSpec) (Holding, error) {
 	}
 	stored := spec
 	stored.Bundles = append([]string(nil), spec.Bundles...)
-	ws.holds[spec.ID] = &hold{spec: stored, print: print, state: Active}
+	made := &hold{spec: stored, print: print, state: Active}
+	ws.holds[spec.ID] = made
+	if spec.Scope.set() {
+		key := spec.Scope.key()
+		if ws.scoped[key] == nil {
+			ws.scoped[key] = map[string]bool{}
+		}
+		ws.scoped[key][spec.ID] = true
+	}
 	for _, name := range names {
 		ws.bundles[name].holds[spec.ID] = true
 	}
-	return Holding{State: Active, Exposed: r.uncovered(ws, names)}, nil
+	return r.holding(ws, made), nil
 }
 
 func (r *Registry) ReleaseHold(workspaceID, id string, reason ReleaseReason) error {
@@ -122,6 +181,12 @@ func (r *Registry) ReleaseHold(workspaceID, id string, reason ReleaseReason) err
 		return nil
 	}
 	held.state, held.reason, held.ended = Released, reason, ws.now
+	if key := held.spec.Scope.key(); held.spec.Scope.set() {
+		delete(ws.scoped[key], id)
+		if len(ws.scoped[key]) == 0 {
+			delete(ws.scoped, key)
+		}
+	}
 	for _, name := range held.spec.Bundles {
 		if named := ws.bundles[name]; named != nil {
 			delete(named.holds, id)

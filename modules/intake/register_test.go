@@ -13,6 +13,7 @@ func TestConstruction(t *testing.T) {
 	fields := []func(*Limits){
 		func(l *Limits) { l.MaxSize = 0 }, func(l *Limits) { l.MaxRatio = 0 }, func(l *Limits) { l.Chunks = 0 }, func(l *Limits) { l.ChunkRecords = 0 },
 		func(l *Limits) { l.Artifacts = 0 }, func(l *Limits) { l.Records = 0 }, func(l *Limits) { l.Manifests = 0 }, func(l *Limits) { l.Page = 0 }, func(l *Limits) { l.Listed = 0 },
+		func(l *Limits) { l.TotalArtifacts = 0 }, func(l *Limits) { l.TotalRecords = 0 },
 	}
 	for index, change := range fields {
 		limits := testLimits()
@@ -27,7 +28,7 @@ func TestConstruction(t *testing.T) {
 	if _, err := NewRegistry(testLimits(), testProfile(t), nil); err != ErrInvalid {
 		t.Fatal(err)
 	}
-	one := Limits{MaxSize: 1, MaxRatio: 1, Chunks: 1, ChunkRecords: 1, Artifacts: 1, Records: 1, Manifests: 1, Page: 1, Listed: 1}
+	one := Limits{MaxSize: 1, MaxRatio: 1, Chunks: 1, ChunkRecords: 1, Artifacts: 1, Records: 1, Manifests: 1, Page: 1, Listed: 1, TotalArtifacts: 1, TotalRecords: 1}
 	if _, err := NewRegistry(one, testProfile(t), clock.read); err != nil {
 		t.Fatal(err)
 	}

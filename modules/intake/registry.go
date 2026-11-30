@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
@@ -49,9 +50,11 @@ type manifest struct {
 type subject struct {
 	documents []*document
 	manifests []*manifest
+	cache     *picture
 }
 
 type workspace struct {
+	mu        sync.Mutex
 	artifacts map[string]*artifact
 	documents map[string]*document
 	subjects  map[Subject]*subject
@@ -67,6 +70,8 @@ type Registry struct {
 	clock      func() time.Time
 	last       time.Time
 	workspaces map[string]*workspace
+	artifacts  atomic.Int64
+	records    atomic.Int64
 }
 
 func NewRegistry(limits Limits, profile decimal.Profile, clock func() time.Time) (*Registry, error) {
@@ -76,32 +81,53 @@ func NewRegistry(limits Limits, profile decimal.Profile, clock func() time.Time)
 	return &Registry{built: true, limits: limits, profile: profile, clock: clock, workspaces: map[string]*workspace{}}, nil
 }
 
-func (r *Registry) enter() bool {
-	if r == nil {
-		return false
+func (r *Registry) now() (time.Time, bool) {
+	if r == nil || !r.built {
+		return time.Time{}, false
 	}
 	r.mu.Lock()
-	if !r.built {
-		return false
-	}
+	defer r.mu.Unlock()
 	if read := r.clock(); read.After(r.last) {
 		r.last = read
 	}
-	return true
+	return r.last, true
 }
 
-func (r *Registry) leave() {
-	if r != nil {
-		r.mu.Unlock()
+func (r *Registry) space(id string, create bool) *workspace {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	ws := r.workspaces[id]
+	if ws == nil && create {
+		ws = &workspace{artifacts: map[string]*artifact{}, documents: map[string]*document{}, subjects: map[Subject]*subject{}}
+		r.workspaces[id] = ws
+	}
+	return ws
+}
+
+func (r *Registry) locked(id string) *workspace {
+	ws := r.space(id, false)
+	if ws != nil {
+		ws.mu.Lock()
+	}
+	return ws
+}
+
+func reserve(counter *atomic.Int64, amount, limit int64) bool {
+	for {
+		held := counter.Load()
+		if held+amount > limit {
+			return false
+		}
+		if counter.CompareAndSwap(held, held+amount) {
+			return true
+		}
 	}
 }
 
-func (r *Registry) find(workspaceID, id string) (*workspace, *artifact) {
-	ws := r.workspaces[workspaceID]
-	if ws == nil {
-		return nil, nil
+func (ws *workspace) touch(a *artifact) {
+	if sub := ws.subjects[a.spec.Subject]; sub != nil {
+		sub.cache = nil
 	}
-	return ws, ws.artifacts[id]
 }
 
 func fingerprint(s Spec, declared map[string]decimal.Decimal) string {
@@ -207,8 +233,8 @@ func (r *Registry) faults(s Spec) []string {
 }
 
 func (r *Registry) Register(s Spec) (State, []string, error) {
-	defer r.leave()
-	if !r.enter() {
+	now, ok := r.now()
+	if !ok {
 		return "", nil, ErrInvalid
 	}
 	declared, err := r.shape(s)
@@ -216,27 +242,31 @@ func (r *Registry) Register(s Spec) (State, []string, error) {
 		return "", nil, err
 	}
 	print := fingerprint(s, declared)
-	ws := r.workspaces[s.Subject.WorkspaceID]
-	if ws != nil {
-		if held := ws.artifacts[s.ID]; held != nil {
-			if held.print != print {
-				return "", nil, ErrConflict
-			}
-			return held.state, append([]string(nil), held.reasons...), nil
+	if !reserve(&r.artifacts, 1, int64(r.limits.TotalArtifacts)) {
+		return "", nil, ErrLimit
+	}
+	kept := false
+	defer func() {
+		if !kept {
+			r.artifacts.Add(-1)
 		}
+	}()
+	ws := r.space(s.Subject.WorkspaceID, true)
+	ws.mu.Lock()
+	defer ws.mu.Unlock()
+	if held := ws.artifacts[s.ID]; held != nil {
+		if held.print != print {
+			return "", nil, ErrConflict
+		}
+		return held.state, append([]string(nil), held.reasons...), nil
 	}
-	var doc *document
-	if ws != nil {
-		doc = ws.documents[s.Document]
-	}
+	doc := ws.documents[s.Document]
 	if doc != nil && (doc.subject != s.Subject || doc.kind != s.Kind) {
 		return "", nil, ErrConflict
 	}
 	var original *artifact
 	if s.Role == Derived {
-		if ws != nil {
-			original = ws.artifacts[s.Original]
-		}
+		original = ws.artifacts[s.Original]
 		if original == nil {
 			return "", nil, ErrNotFound
 		}
@@ -247,12 +277,8 @@ func (r *Registry) Register(s Spec) (State, []string, error) {
 			return "", nil, ErrRejected
 		}
 	}
-	if ws != nil && len(ws.artifacts) >= r.limits.Artifacts {
+	if len(ws.artifacts) >= r.limits.Artifacts {
 		return "", nil, ErrLimit
-	}
-	if ws == nil {
-		ws = &workspace{artifacts: map[string]*artifact{}, documents: map[string]*document{}, subjects: map[Subject]*subject{}}
-		r.workspaces[s.Subject.WorkspaceID] = ws
 	}
 	if doc == nil {
 		doc = &document{id: s.Document, subject: s.Subject, kind: s.Kind}
@@ -273,25 +299,29 @@ func (r *Registry) Register(s Spec) (State, []string, error) {
 		stored.Sums[currency] = sum.String()
 	}
 	made := &artifact{spec: stored, print: print, declared: declared, state: Staging, reasons: r.faults(s),
-		chunks: map[int]string{}, rows: map[string]row{}, sums: map[string]*exact{}, registered: r.last, changed: r.last, original: original}
+		chunks: map[int]string{}, rows: map[string]row{}, sums: map[string]*exact{}, registered: now, changed: now, original: original}
 	if len(made.reasons) > 0 {
 		made.state = Rejected
 		made.rows = nil
 	}
 	ws.artifacts[s.ID] = made
 	doc.artifacts = append(doc.artifacts, made)
+	ws.touch(made)
+	kept = true
 	return made.state, append([]string(nil), made.reasons...), nil
 }
 
 func (r *Registry) drop(ws *workspace, a *artifact) {
 	ws.records -= a.held
+	r.records.Add(-int64(a.held))
 	a.held = 0
 	a.rows = nil
+	ws.touch(a)
 }
 
 func (r *Registry) Stage(workspaceID, id string, number int, records []Record) (State, error) {
-	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(id) || number < 1 || len(records) == 0 || len(records) > r.limits.ChunkRecords {
+	now, ok := r.now()
+	if !ok || !validID(workspaceID) || !validID(id) || number < 1 || len(records) == 0 || len(records) > r.limits.ChunkRecords {
 		return "", ErrInvalid
 	}
 	keys := make([]string, len(records))
@@ -307,7 +337,21 @@ func (r *Registry) Stage(workspaceID, id string, number int, records []Record) (
 		keys[index] = record.Key
 		rows[index] = row{amount: amount, currency: record.Currency, digest: record.Digest}
 	}
-	ws, a := r.find(workspaceID, id)
+	if !reserve(&r.records, int64(len(records)), int64(r.limits.TotalRecords)) {
+		return "", ErrLimit
+	}
+	kept := false
+	defer func() {
+		if !kept {
+			r.records.Add(-int64(len(records)))
+		}
+	}()
+	ws := r.locked(workspaceID)
+	if ws == nil {
+		return "", ErrNotFound
+	}
+	defer ws.mu.Unlock()
+	a := ws.artifacts[id]
 	if a == nil {
 		return "", ErrNotFound
 	}
@@ -333,7 +377,7 @@ func (r *Registry) Stage(workspaceID, id string, number int, records []Record) (
 	if contradicts {
 		a.state = Inconsistent
 		a.contradiction = number
-		a.changed = r.last
+		a.changed = now
 		r.drop(ws, a)
 		return a.state, nil
 	}
@@ -353,15 +397,20 @@ func (r *Registry) Stage(workspaceID, id string, number int, records []Record) (
 	a.count += len(records)
 	a.held += len(records)
 	ws.records += len(records)
+	kept = true
 	return a.state, nil
 }
 
 func (r *Registry) Staged(workspaceID, id string) (StagedView, error) {
-	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(id) {
+	if _, ok := r.now(); !ok || !validID(workspaceID) || !validID(id) {
 		return StagedView{}, ErrInvalid
 	}
-	_, a := r.find(workspaceID, id)
+	ws := r.locked(workspaceID)
+	if ws == nil {
+		return StagedView{}, ErrNotFound
+	}
+	defer ws.mu.Unlock()
+	a := ws.artifacts[id]
 	if a == nil {
 		return StagedView{}, ErrNotFound
 	}
@@ -372,11 +421,16 @@ func (r *Registry) Staged(workspaceID, id string) (StagedView, error) {
 }
 
 func (r *Registry) Verify(workspaceID, id, digest, verifier, evidence string) error {
-	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(id) || !validDigest(digest) || !validID(verifier) || !validID(evidence) {
+	now, ok := r.now()
+	if !ok || !validID(workspaceID) || !validID(id) || !validDigest(digest) || !validID(verifier) || !validID(evidence) {
 		return ErrInvalid
 	}
-	_, a := r.find(workspaceID, id)
+	ws := r.locked(workspaceID)
+	if ws == nil {
+		return ErrNotFound
+	}
+	defer ws.mu.Unlock()
+	a := ws.artifacts[id]
 	if a == nil {
 		return ErrNotFound
 	}
@@ -395,7 +449,7 @@ func (r *Registry) Verify(workspaceID, id, digest, verifier, evidence string) er
 	if recordDigest(a.rows) != digest {
 		return ErrConflict
 	}
-	a.verified = &Verification{Digest: digest, Verifier: verifier, Evidence: evidence, At: r.last}
+	a.verified = &Verification{Digest: digest, Verifier: verifier, Evidence: evidence, At: now}
 	return nil
 }
 
@@ -443,11 +497,16 @@ func (a *artifact) gaps() []Gap {
 }
 
 func (r *Registry) Seal(workspaceID, id string) (State, []Gap, error) {
-	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(id) {
+	now, ok := r.now()
+	if !ok || !validID(workspaceID) || !validID(id) {
 		return "", nil, ErrInvalid
 	}
-	ws, a := r.find(workspaceID, id)
+	ws := r.locked(workspaceID)
+	if ws == nil {
+		return "", nil, ErrNotFound
+	}
+	defer ws.mu.Unlock()
+	a := ws.artifacts[id]
 	if a == nil {
 		return "", nil, ErrNotFound
 	}
@@ -464,16 +523,22 @@ func (r *Registry) Seal(workspaceID, id string) (State, []Gap, error) {
 	a.state = Sealed
 	a.sequence = ws.sequence
 	a.digest = recordDigest(a.rows)
-	a.changed = r.last
+	a.changed = now
+	ws.touch(a)
 	return a.state, nil, nil
 }
 
 func (r *Registry) Abandon(workspaceID, id string, reason AbandonReason) error {
-	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(id) || !reason.known() {
+	now, ok := r.now()
+	if !ok || !validID(workspaceID) || !validID(id) || !reason.known() {
 		return ErrInvalid
 	}
-	ws, a := r.find(workspaceID, id)
+	ws := r.locked(workspaceID)
+	if ws == nil {
+		return ErrNotFound
+	}
+	defer ws.mu.Unlock()
+	a := ws.artifacts[id]
 	if a == nil {
 		return ErrNotFound
 	}
@@ -488,17 +553,22 @@ func (r *Registry) Abandon(workspaceID, id string, reason AbandonReason) error {
 	}
 	a.state = Abandoned
 	a.abandon = reason
-	a.changed = r.last
+	a.changed = now
 	r.drop(ws, a)
 	return nil
 }
 
 func (r *Registry) Retire(workspaceID, id string, reason RetireReason) error {
-	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(id) || !reason.known() {
+	now, ok := r.now()
+	if !ok || !validID(workspaceID) || !validID(id) || !reason.known() {
 		return ErrInvalid
 	}
-	ws, a := r.find(workspaceID, id)
+	ws := r.locked(workspaceID)
+	if ws == nil {
+		return ErrNotFound
+	}
+	defer ws.mu.Unlock()
+	a := ws.artifacts[id]
 	if a == nil {
 		return ErrNotFound
 	}
@@ -513,17 +583,21 @@ func (r *Registry) Retire(workspaceID, id string, reason RetireReason) error {
 	}
 	a.state = Retired
 	a.retire = reason
-	a.changed = r.last
+	a.changed = now
 	r.drop(ws, a)
 	return nil
 }
 
 func (r *Registry) Artifact(workspaceID, id string) (ArtifactView, error) {
-	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(id) {
+	if _, ok := r.now(); !ok || !validID(workspaceID) || !validID(id) {
 		return ArtifactView{}, ErrInvalid
 	}
-	_, a := r.find(workspaceID, id)
+	ws := r.locked(workspaceID)
+	if ws == nil {
+		return ArtifactView{}, ErrNotFound
+	}
+	defer ws.mu.Unlock()
+	a := ws.artifacts[id]
 	if a == nil {
 		return ArtifactView{}, ErrNotFound
 	}
@@ -541,14 +615,14 @@ func (r *Registry) Artifact(workspaceID, id string) (ArtifactView, error) {
 }
 
 func (r *Registry) References(workspaceID, collection string) bool {
-	defer r.leave()
-	if !r.enter() || collection == "" {
+	if _, ok := r.now(); !ok || collection == "" {
 		return false
 	}
-	ws := r.workspaces[workspaceID]
+	ws := r.locked(workspaceID)
 	if ws == nil {
 		return false
 	}
+	defer ws.mu.Unlock()
 	for _, held := range ws.artifacts {
 		if held.spec.Collection == collection {
 			return true

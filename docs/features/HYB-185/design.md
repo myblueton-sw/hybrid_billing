@@ -554,3 +554,62 @@ The end-to-end test "too high, then corrected" needs step 5's correction, becaus
   - the concurrency limit with six parallel runs;
   - unstored and restated envelopes.
 - **Manual mutations.** Seven mutations of the runner were each killed.
+
+# 12. Step 5 implementation
+
+Implemented on 2026-11-30 in the worktree `/private/tmp/hyb185e` (branch `feat/HYB-185-step5-correction`, main `993e86b2`). Not committed; the financial review of this step is still open.
+
+## Files
+
+- `modules/connectors/correction.go` (new, 184 lines): `Actor`, `CorrectionView`, `ProposeRevisionCorrection(subject, from, to, rationale, actor)` and `ApproveRevisionCorrection(subject, proposal, approver)`.
+- `registry.go` and `types.go`: the open correction and the history on the subject, and `EffectiveView.Corrections`.
+- Tests: `modules/connectors/correction_test.go` (new, 247 lines) and `apps/api/server/collectorcorrection_test.go` (new, 81 lines).
+
+## As designed
+
+- **Effect.** An approved correction lowers the subject's known revision from `from` to `to`. Superseded collections stay superseded. Proposer, approver, rationale and times are recorded and shown in `Effective`, together with stale corrections.
+- **Refusals:**
+  - `to` below the highest completed revision; a retired completion counts;
+  - `from` that is not the current known revision;
+  - `to` that does not lower it;
+  - self-approval;
+  - an assistant (`ai_not_allowed`) or another non-human actor (`not_human`);
+  - a second proposal while one is open;
+  - another proposal number;
+  - another workspace's subject (`ErrNotFound`, or `no_open_correction` when that subject exists).
+  An approval whose `from` is no longer current, or that would go below a completion, closes the correction as `stale`.
+
+## Deviations and inferences
+
+- **Running collections.** A correction is also refused while a collection of the subject is collecting or interrupted at a revision above `to` (`collection_running_above`). This is checked at proposal and at approval. Without it, the property test found that a collection running at the too-high revision could complete after the correction, and the known revision would then sit below a completion. The operator abandons or lets finish the too-high run first.
+- **Rationale.** It is free text of 1–2,000 bytes without control characters. Correction history is capped at 1,000 per subject (`ErrLimit`).
+- **Commands.** Commands and their gate actions remain step 8. The end-to-end test calls the registry directly.
+
+## End to end: too high, then corrected
+
+`TestARevisionReportedTooHighThenCorrected` runs these steps with the simulator:
+
+1. The source reports revision 7, and the run stores part 1 (three rows at revision 7) before access is lost.
+2. A run at the true revision 1 is refused, because the known revision is 7.
+3. The correction is refused while the too-high collection is interrupted.
+4. The operator abandons that collection. `alice` proposes 7 → 1; her self-approval and an approval through `w2` are refused, and `bob` approves.
+5. The re-collection completes. The three rows stored at revision 7 count as `restated` (step 4) and the two others are stored. There are no unstored envelopes and no duplicates, and each event id is stored exactly once.
+6. A later run is a `duplicate` of the effective collection. The stored too-high revision therefore neither blocks nor double counts.
+
+## Tests
+
+- **Property test.** `TestCorrectionsNeverGoBelowACompletion` uses seed 1855: 200 rounds of 50 steps over start, complete, abandon, propose and approve. It checks every outcome against a model, and that the known revision never falls below a completion and supersession is never undone.
+- **Literal tests.** Every refusal above, including the stale paths.
+- **Manual mutations.** Nine mutations were killed. One survivor (counting retired completions) was killed by `TestARetiredCompletionStillBoundsACorrection`.
+
+## Step 5 review carry-forwards
+
+The financial change review approved step 5 with no blocking findings.
+
+Conditions for step 8:
+- The actor id and kind for a correction come from the session, never from the request.
+- The workspace comes from the session.
+
+Limits, which also block RT-01 `Apply`:
+- **Too-high revision.** Stored envelopes keep the too-high `SourceRevision`. A later source correction (`supersedes_id`) at that revision or lower is refused as `revision_not_newer`.
+- **Abandoned rows.** Rows from an abandoned too-high run that the corrected run does not repeat stay stored as current envelopes, with no collection id or lineage. Before RT-01 `Apply` is unblocked, envelopes must count only through the effective collection.

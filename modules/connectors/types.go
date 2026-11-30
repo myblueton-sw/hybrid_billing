@@ -489,15 +489,16 @@ type Other struct {
 }
 
 type EffectiveView struct {
-	Collection *CollectionView
-	Mode       Mode
-	Countable  bool
-	Pointer    uint64
-	Moved      time.Time
-	Known      uint64
-	Stale      bool
-	Present    Permission
-	Others     []Other
+	Collection  *CollectionView
+	Mode        Mode
+	Countable   bool
+	Pointer     uint64
+	Moved       time.Time
+	Known       uint64
+	Stale       bool
+	Present     Permission
+	Others      []Other
+	Corrections []CorrectionView
 }
 
 type Limits struct {

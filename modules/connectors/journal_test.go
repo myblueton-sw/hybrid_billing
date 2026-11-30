@@ -424,3 +424,41 @@ func TestRestoreUnderChangedSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestReplayDoesNotDependOnTodaysTrust(t *testing.T) {
+	ledger := trusted(t, "w1", "w2")
+	config := configured(t, Config{AllowVerified: true, Validity: 90 * 24 * time.Hour, SubjectKey: KeySource, ValidateAttempts: 3, Trust: ledger})
+	now := start
+	registry, _ := NewRegistry(testLimits, func() time.Time { return now }, config)
+	tape := &memory{}
+	if err := registry.Restore(nil, tape); err != nil {
+		t.Fatal(err)
+	}
+	b := bench{t: t, r: registry, now: &now}
+	b.bindAll()
+	b.ok("declare", second(registry.Declare(verified(FetchCosts, ProviderOriginal))))
+	b.completed(files("a", 1))
+	if got, err := registry.BindingsOfTrust("w1", "trust-1"); err != nil || len(got) != 1 || got[0].Binding.Connection != "conn-1" {
+		t.Errorf("the bindings of a trust connection: %+v %v", got, err)
+	}
+	if got, _ := registry.BindingsOfTrust("w2", "trust-9"); len(got) != 0 {
+		t.Errorf("bindings of an unknown trust connection: %+v", got)
+	}
+	b.ok("retire", second(registry.RetireBinding("w2", "conn-1")))
+	if got, _ := registry.BindingsOfTrust("w2", "trust-1"); len(got) != 0 {
+		t.Errorf("a retired binding is listed: %+v", got)
+	}
+	b.no("a malformed request", second(registry.BindingsOfTrust("w 1", "trust-1")), ErrInvalid)
+	if _, err := ledger.RevokeConnection("w1", "trust-1", ann); err != nil {
+		t.Fatal(err)
+	}
+	later := now
+	again, _ := NewRegistry(testLimits, func() time.Time { return later }, config)
+	if err := again.Restore(tape.ops, nil); err != nil {
+		t.Fatalf("a replay after the trust connection was revoked: %v", err)
+	}
+	if view, err := again.Collection("w1", "a"); err != nil || view.State != Completed {
+		t.Errorf("the replayed collection: %+v %v", view, err)
+	}
+	refused(t, "a new start after the revocation", again.Start(files("b", 1)), ReasonTrustUnapproved)
+}

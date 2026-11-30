@@ -122,6 +122,8 @@ type AccessSettings struct {
 	ConnectorParts            int
 	ConnectorPages            int
 	ConnectorJournalMiB       int
+	ConnectorPushSkewSeconds  int
+	ConnectorKeyLifeDays      int
 	ConnectorSubjectKey       string
 }
 

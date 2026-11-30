@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -120,6 +121,9 @@ func within(from, to, start, end time.Time) bool {
 }
 
 func (r *Registry) approved(workspace, connection string) bool {
+	if r.replaying && connection != "" {
+		return true
+	}
 	if r.config.Trust == nil || connection == "" {
 		return false
 	}
@@ -278,25 +282,45 @@ func (r *Registry) fits(workspace string, link *bound, spec Spec) error {
 		return err
 	}
 	profile := r.profiles[link.stated.Profile]
-	unfit := func(reason string) error {
-		return Refusal{Reason: reason, Answer: AnswerUnsupported, Alternative: profile.Alternative}
-	}
 	if !listed(profile.Kinds, spec.Kind) {
-		return unfit(ReasonWrongSourceKind)
+		return Refusal{Reason: ReasonWrongSourceKind, Answer: AnswerUnsupported, Alternative: profile.Alternative}
 	}
-	from, to, scoped := link.stated.From, link.stated.To, listed(link.stated.Scopes, spec.ScopeID)
+	return r.relationship(link, spec.ScopeID, spec.PeriodStart, spec.PeriodEnd)
+}
+
+func (r *Registry) relationship(link *bound, scope string, start, end time.Time) error {
+	unfit := func(reason string) error {
+		return Refusal{Reason: reason, Answer: AnswerUnsupported, Alternative: r.profiles[link.stated.Profile].Alternative}
+	}
+	from, to, scoped := link.stated.From, link.stated.To, listed(link.stated.Scopes, scope)
 	for _, member := range link.stated.Members {
-		if member.Scope == spec.ScopeID {
+		if member.Scope == scope {
 			from, to, scoped = member.From, member.To, true
 		}
 	}
 	switch {
 	case !scoped:
 		return unfit(ReasonScopeUnbound)
-	case !within(from, to, spec.PeriodStart, spec.PeriodEnd):
+	case !within(from, to, start, end):
 		return unfit(ReasonOutsideRelationship)
 	}
 	return nil
+}
+
+func (r *Registry) FitsData(workspace, connection, scope string, start, end time.Time) error {
+	defer r.leave()
+	if !r.enter() || !validID(workspace) || !validID(connection) || !validID(scope) || start.IsZero() || end.Before(start) {
+		return ErrInvalid
+	}
+	held := r.spaces[workspace]
+	if held == nil || held.bindings[connection] == nil {
+		return ErrNotFound
+	}
+	link := held.bindings[connection]
+	if err := r.standing(workspace, link); err != nil {
+		return err
+	}
+	return r.relationship(link, scope, instant(start), instant(end))
 }
 
 func (r *Registry) subjectOf(link *bound, spec Spec) Subject {
@@ -377,4 +401,23 @@ func (s *space) evict(day time.Time) {
 			delete(s.validations, hash)
 		}
 	}
+}
+
+func (r *Registry) BindingsOfTrust(workspace, trustConnection string) ([]BindingView, error) {
+	defer r.leave()
+	if !r.enter() || !validID(workspace) || !validID(trustConnection) {
+		return nil, ErrInvalid
+	}
+	found := []BindingView{}
+	held := r.spaces[workspace]
+	if held == nil {
+		return found, nil
+	}
+	for _, link := range held.bindings {
+		if !link.retired && link.stated.Mode == ModeProvider && link.stated.TrustConnection == trustConnection {
+			found = append(found, link.view())
+		}
+	}
+	sort.Slice(found, func(i, j int) bool { return found[i].Binding.Connection < found[j].Binding.Connection })
+	return found, nil
 }

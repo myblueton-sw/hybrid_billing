@@ -554,3 +554,24 @@ func TestConnectorFlags(t *testing.T) {
 		}
 	}
 }
+
+func TestInboundFlagsAreAllOrNone(t *testing.T) {
+	dir := t.TempDir()
+	for name, args := range map[string][]string{
+		"only an address":     {"--connector-inbound-address", "127.0.0.1:0"},
+		"no client CA":        {"--connector-inbound-address", "127.0.0.1:0", "--connector-tls-cert", "c.pem", "--connector-tls-key", "k.pem"},
+		"only a certificate":  {"--connector-tls-cert", "c.pem"},
+		"files that are none": {"--connector-inbound-address", "127.0.0.1:0", "--connector-tls-cert", dir + "/c.pem", "--connector-tls-key", dir + "/k.pem", "--connector-client-ca", dir + "/ca.pem"},
+	} {
+		full := append([]string{"--listen", "127.0.0.1:0", "--data", t.TempDir() + "/d"}, args...)
+		if err := run(full, make(chan os.Signal)); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	fs := flag.NewFlagSet("t", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	in := inboundFlags(fs)
+	if err := fs.Parse(nil); err != nil || in.enabled() || in.check() != nil {
+		t.Errorf("no inbound flags: %+v", in)
+	}
+}

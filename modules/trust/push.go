@@ -77,9 +77,7 @@ func (r *Registry) live(workspace, id string) (*connection, error) {
 	return c, nil
 }
 
-func (r *Registry) AddKey(workspace, connectionID string, k Key, actor Actor) (KeyView, error) {
-	r.enter()
-	defer r.leave()
+func (r *Registry) doAddKey(workspace, connectionID string, k Key, actor Actor) (KeyView, error) {
 	if err := r.configure(workspace, actor, connectionID, k.Version); err != nil || k.NotBefore.IsZero() || !k.NotBefore.Before(k.NotAfter) {
 		return KeyView{}, ErrInvalid
 	}
@@ -134,9 +132,7 @@ func (r *Registry) keyOf(workspace, connectionID, version string, actor Actor) (
 	return c.keys[version], nil
 }
 
-func (r *Registry) ApproveKey(workspace, connectionID, version string, actor Actor) (KeyView, error) {
-	r.enter()
-	defer r.leave()
+func (r *Registry) doApproveKey(workspace, connectionID, version string, actor Actor) (KeyView, error) {
 	k, err := r.keyOf(workspace, connectionID, version, actor)
 	if err != nil {
 		return KeyView{}, err
@@ -153,9 +149,7 @@ func (r *Registry) ApproveKey(workspace, connectionID, version string, actor Act
 	return viewKey(k), nil
 }
 
-func (r *Registry) RetireKey(workspace, connectionID, version string, actor Actor) (KeyView, error) {
-	r.enter()
-	defer r.leave()
+func (r *Registry) doRetireKey(workspace, connectionID, version string, actor Actor) (KeyView, error) {
 	k, err := r.keyOf(workspace, connectionID, version, actor)
 	if err != nil {
 		return KeyView{}, err
@@ -223,9 +217,8 @@ func (r *Registry) pushForm(a Admission, p Push) bool {
 	return true
 }
 
-func (r *Registry) Verify(a Admission, p Push) error {
-	now := r.enter()
-	defer r.leave()
+func (r *Registry) doVerify(a Admission, p Push) error {
+	now := r.now
 	if !r.pushForm(a, p) {
 		return ErrInvalid
 	}

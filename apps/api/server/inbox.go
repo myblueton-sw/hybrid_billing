@@ -5,12 +5,14 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
+	"slices"
 	"strconv"
 	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/erpledger"
 	"github.com/myblueton-sw/hybrid_billing/modules/events"
+	"github.com/myblueton-sw/hybrid_billing/modules/trust"
 )
 
 const (
@@ -34,15 +36,30 @@ const (
 
 var erpStatusFields = map[string]bool{"submission": true, "external": true, "state": true}
 
+type Inbound struct {
+	PathWorkspace   string
+	Endpoint        string
+	Claimed         string
+	PeerFingerprint trust.Fingerprint
+	Push            trust.Push
+	Event           events.Event
+}
+
+type Admitted struct {
+	Workspace  string
+	Connection string
+	EventIDs   []string
+}
+
 type SourceVerifier interface {
-	Verified(workspace, connection string, e events.Event) ([]string, error)
+	Verify(in Inbound) (Admitted, error)
 	Mode() string
 }
 
 type standInVerifier struct{}
 
-func (standInVerifier) Verified(_, _ string, e events.Event) ([]string, error) {
-	return []string{e.ID}, nil
+func (standInVerifier) Verify(in Inbound) (Admitted, error) {
+	return Admitted{Workspace: in.PathWorkspace, Connection: in.Claimed, EventIDs: []string{in.Event.ID}}, nil
 }
 
 func (standInVerifier) Mode() string { return inboundStandIn }
@@ -139,12 +156,15 @@ func observationRefusal(err error) error {
 	return inboundRefusal{Reason: inboundUnavailable}
 }
 
-func (s *Server) erpWebhook(workspace, connection string, e events.Event) (erpReception, error) {
-	verified, err := s.inbound.Verified(workspace, connection, e)
-	if err != nil {
-		return erpReception{Verification: s.inbound.Mode()}, inboundRefusal{Reason: events.ReasonUnverified}
+func (s *Server) erpWebhook(in Inbound) (erpReception, error) {
+	verifier := s.verifierFor(in.PathWorkspace)
+	admitted, err := verifier.Verify(in)
+	if err != nil || admitted.Workspace != in.PathWorkspace || !slices.Contains(admitted.EventIDs, in.Event.ID) {
+		return erpReception{Verification: verifier.Mode()}, inboundRefusal{Reason: events.ReasonUnverified}
 	}
-	return s.receiveERPEvent(workspace, connection, verified, e)
+	out, err := s.receiveERPEvent(admitted.Workspace, admitted.Connection, admitted.EventIDs, in.Event)
+	out.Verification = verifier.Mode()
+	return out, err
 }
 
 func (s *Server) receiveERPEvent(workspace, connection string, verified []string, e events.Event) (erpReception, error) {

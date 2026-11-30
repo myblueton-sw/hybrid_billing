@@ -353,8 +353,8 @@ func TestInboxUnderDuplicatesAndReordering(t *testing.T) {
 
 type refusingVerifier struct{}
 
-func (refusingVerifier) Verified(string, string, events.Event) ([]string, error) {
-	return nil, errStandIn
+func (refusingVerifier) Verify(Inbound) (Admitted, error) {
+	return Admitted{}, errStandIn
 }
 
 func (refusingVerifier) Mode() string { return "refusing" }
@@ -365,12 +365,12 @@ func TestERPWebhookUsesTheMarkedStandIn(t *testing.T) {
 	if _, ok := f.s.inbound.(standInVerifier); !ok || f.s.inbound.Mode() != inboundStandIn {
 		t.Fatalf("verifier %T", f.s.inbound)
 	}
-	got, err := f.s.erpWebhook(SampleWorkspace, hookConnection, status("e1", "1", erpledger.StateDraft))
+	got, err := f.s.erpWebhook(Inbound{PathWorkspace: SampleWorkspace, Claimed: hookConnection, Event: status("e1", "1", erpledger.StateDraft)})
 	if err != nil || got.Verification != inboundStandIn || got.Decision != events.DecisionAccepted {
 		t.Errorf("stand-in %+v %v", got, err)
 	}
 	f.s.inbound = refusingVerifier{}
-	_, err = f.s.erpWebhook(SampleWorkspace, hookConnection, status("e2", "2", erpledger.StatePosted))
+	_, err = f.s.erpWebhook(Inbound{PathWorkspace: SampleWorkspace, Claimed: hookConnection, Event: status("e2", "2", erpledger.StatePosted)})
 	if refusal, ok := err.(inboundRefusal); !ok || refusal.Reason != events.ReasonUnverified {
 		t.Errorf("refusing verifier %v", err)
 	}

@@ -51,6 +51,10 @@ type Registry struct {
 	retired     map[Fingerprint]bool
 	refusals    map[string]int
 	retiredKeys uint64
+	recorder    Recorder
+	replaying   bool
+	replayAt    time.Time
+	failed      bool
 }
 
 func NewRegistry(limits Limits, clock func() time.Time) (*Registry, error) {
@@ -76,6 +80,9 @@ func (l Limits) valid() bool {
 func (r *Registry) enter() time.Time {
 	r.mu.Lock()
 	now := r.clock().UTC().Round(0)
+	if r.replaying {
+		now = r.replayAt
+	}
 	if now.After(r.now) {
 		r.now = now
 	}
@@ -205,9 +212,7 @@ func (r *Registry) usable(workspace string, c Connection) error {
 	return nil
 }
 
-func (r *Registry) ProposeConnection(workspace string, c Connection, actor Actor) (ConnectionView, error) {
-	r.enter()
-	defer r.leave()
+func (r *Registry) doProposeConnection(workspace string, c Connection, actor Actor) (ConnectionView, error) {
 	if err := r.configure(workspace, actor); err != nil || !r.connectionForm(c) {
 		return ConnectionView{}, ErrInvalid
 	}
@@ -257,9 +262,7 @@ func (r *Registry) find(workspace, id string) (*space, *connection, error) {
 	return s, s.connections[id], nil
 }
 
-func (r *Registry) ApproveConnection(workspace, id string, proposal int, actor Actor) (ConnectionView, error) {
-	r.enter()
-	defer r.leave()
+func (r *Registry) doApproveConnection(workspace, id string, proposal int, actor Actor) (ConnectionView, error) {
 	if err := r.configure(workspace, actor, id); err != nil || proposal < 1 {
 		return ConnectionView{}, ErrInvalid
 	}
@@ -317,9 +320,7 @@ func (r *Registry) retire(prints []Fingerprint) {
 	}
 }
 
-func (r *Registry) RevokeConnection(workspace, id string, actor Actor) (ConnectionView, error) {
-	r.enter()
-	defer r.leave()
+func (r *Registry) doRevokeConnection(workspace, id string, actor Actor) (ConnectionView, error) {
 	if err := r.configure(workspace, actor, id); err != nil {
 		return ConnectionView{}, err
 	}
@@ -341,9 +342,7 @@ func (r *Registry) RevokeConnection(workspace, id string, actor Actor) (Connecti
 	return viewConnection(c), nil
 }
 
-func (r *Registry) WithdrawConnection(workspace, id string, actor Actor) (ConnectionView, error) {
-	r.enter()
-	defer r.leave()
+func (r *Registry) doWithdrawConnection(workspace, id string, actor Actor) (ConnectionView, error) {
 	if err := r.configure(workspace, actor, id); err != nil {
 		return ConnectionView{}, err
 	}
@@ -374,6 +373,9 @@ func (r *Registry) ConnectionOf(workspace, id string) (ConnectionView, error) {
 func (r *Registry) Admit(p Presented) (Admission, error) {
 	r.enter()
 	defer r.leave()
+	if r.failed {
+		return Admission{}, ErrJournal
+	}
 	if p.Fingerprint == (Fingerprint{}) || !validID(p.Workspace) || !validID(p.Endpoint) {
 		return Admission{}, ErrInvalid
 	}

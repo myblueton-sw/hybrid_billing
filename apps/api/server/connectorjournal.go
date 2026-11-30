@@ -9,11 +9,13 @@ import (
 
 	"github.com/myblueton-sw/hybrid_billing/modules/appendjournal"
 	"github.com/myblueton-sw/hybrid_billing/modules/connectors"
+	"github.com/myblueton-sw/hybrid_billing/modules/trust"
 )
 
 const (
 	connectorJournalDir  = "connectors"
 	connectorJournalName = "journal"
+	trustJournalName     = "trust"
 	recordConfig         = "config"
 	recordOp             = "op"
 	recordSpend          = "spend"
@@ -32,6 +34,12 @@ type connectorRecorder struct {
 }
 
 func (c connectorRecorder) Record(op connectors.Op) error { return c.journal.Append(recordOp, op) }
+
+type trustRecorder struct {
+	journal *appendjournal.Journal
+}
+
+func (c trustRecorder) Record(op trust.Op) error { return c.journal.Append(recordOp, op) }
 
 type journalContents struct {
 	ops     []connectors.Op
@@ -77,7 +85,33 @@ func readJournal(entries []appendjournal.Entry) (journalContents, error) {
 	return read, nil
 }
 
+func (s *Server) openTrustJournal() error {
+	journal, entries, err := appendjournal.Open(appendjournal.Options{Dir: filepath.Join(s.cfg.Data, connectorJournalDir), Name: trustJournalName,
+		MaxBytes: int64(s.cfg.Access.ConnectorJournalMiB) * mib})
+	if err != nil {
+		return fmt.Errorf("%w: trust journal: %w", ErrConfig, err)
+	}
+	ops := make([]trust.Op, 0, len(entries))
+	for _, entry := range entries {
+		var op trust.Op
+		if entry.Kind != recordOp || strictDecode(entry.Body, &op) != nil {
+			journal.Close()
+			return fmt.Errorf("%w: trust journal record %d", ErrConfig, entry.Seq)
+		}
+		ops = append(ops, op)
+	}
+	if err := s.sourceTrust.Restore(ops, trustRecorder{journal: journal}); err != nil {
+		journal.Close()
+		return fmt.Errorf("%w: trust journal: %w", ErrConfig, err)
+	}
+	s.trustJournal = journal
+	return nil
+}
+
 func (s *Server) openConnectorJournal() (bool, error) {
+	if err := s.openTrustJournal(); err != nil {
+		return false, err
+	}
 	journal, entries, err := appendjournal.Open(appendjournal.Options{Dir: filepath.Join(s.cfg.Data, connectorJournalDir), Name: connectorJournalName,
 		MaxBytes: int64(s.cfg.Access.ConnectorJournalMiB) * mib})
 	if err != nil {

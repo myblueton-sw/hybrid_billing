@@ -16,6 +16,9 @@ const (
 const (
 	sourceArchiveEntries = 1000
 	sourceRefusalsKept   = 10000
+	sourceCellLimit      = 20000000
+	sourceCellBytes      = 32768
+	sourceSharedStrings  = 1000000
 	candidateChunkRows   = 1000
 	intakeListed         = 1000
 	intakePageMax        = 100
@@ -63,7 +66,8 @@ func (s AccessSettings) intakeLimits(page int) intake.Limits {
 func (s AccessSettings) sourceFileLimits() sourcefile.Limits {
 	size := int64(s.IntakeMaxFileMiB) * mib
 	return sourcefile.Limits{MaxSize: size, MaxRatio: int64(s.IntakeMaxRatio), MaxExpanded: 4 * size, Entries: sourceArchiveEntries, Concurrent: s.IntakeConcurrentChecks,
-		Refusals: sourceRefusalsKept, RefusalKeep: time.Duration(s.IntakeRefusalDays) * 24 * time.Hour}
+		Refusals: sourceRefusalsKept, RefusalKeep: time.Duration(s.IntakeRefusalDays) * 24 * time.Hour,
+		Rows: s.IntakeRecords, Cells: sourceCellLimit, CellBytes: sourceCellBytes, SharedStrings: sourceSharedStrings, SheetBytes: 4 * size}
 }
 
 func intakeScanner(choice, seed string) (sourcefile.Scanner, error) {

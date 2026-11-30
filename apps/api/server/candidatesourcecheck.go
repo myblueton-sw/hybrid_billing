@@ -25,7 +25,9 @@ func (e sourceRefusal) Unwrap() error { return errCandidateInvalid }
 
 func (p *normalizedCharges) checkSource(spec intake.Spec, prepared sourcePrepared, index int) (intake.Spec, error) {
 	allow := func(field string) bool { return prepared.allow[field] }
-	held, err := p.files.Check(bytes.NewReader(prepared.bodies[index]), sourcefile.Expect{WorkspaceID: spec.Subject.WorkspaceID, Layout: sourcefile.Cells, Allow: allow})
+	cost, currency := prepared.packet.CostField, prepared.packet.CurrencyField
+	held, err := p.files.Check(bytes.NewReader(prepared.bodies[index]), sourcefile.Expect{WorkspaceID: spec.Subject.WorkspaceID, Layout: sourcefile.Cells, Allow: allow,
+		Required: []string{cost, currency}, Amount: cost, Currency: currency, Profile: p.sourceProfile})
 	var refused *sourcefile.RefusedError
 	switch {
 	case errors.As(err, &refused):
@@ -39,7 +41,7 @@ func (p *normalizedCharges) checkSource(spec intake.Spec, prepared sourcePrepare
 		return spec, err
 	}
 	result := held.Result()
-	if result.Digest != spec.Bytes || result.Size != spec.Size || result.Expanded != spec.Expanded {
+	if result.Digest != spec.Bytes || result.Size != spec.Size || result.Expanded != spec.Expanded || !locateRows(held.Rows(), prepared, index) {
 		held.Wipe()
 		return spec, errCandidateInvalid
 	}
@@ -52,6 +54,28 @@ func (p *normalizedCharges) checkSource(spec intake.Spec, prepared sourcePrepare
 		return spec, err
 	}
 	return spec, nil
+}
+
+func locateRows(parsed []sourcefile.Row, prepared sourcePrepared, index int) bool {
+	rows, records := prepared.packet.Artifacts[index].Rows, prepared.records[index]
+	if len(parsed) != len(rows) || len(records) != len(rows) {
+		return false
+	}
+	for at, row := range rows {
+		read := parsed[at]
+		if read.Key != row.Key.Key || records[at].Key != row.Key.Key || len(read.Cells) != len(row.Cells) {
+			return false
+		}
+		for name, cell := range row.Cells {
+			if got, found := read.Cells[name]; !found || got.Text != cell.Text || got.Null != cell.Null {
+				return false
+			}
+		}
+	}
+	for at := range records {
+		records[at].Locator = parsed[at].Locator
+	}
+	return true
 }
 
 const fieldHashLength = 12

@@ -64,7 +64,7 @@ func digestOf(parts ...string) string {
 }
 
 func rec(key, amount, currency string) Record {
-	return Record{Key: key, Digest: digestOf(key, amount, currency)[:32], Amount: amount, Currency: currency}
+	return Record{Key: key, Digest: digestOf(key, amount, currency)[:32], Amount: amount, Currency: currency, Locator: "csv:r-" + key}
 }
 
 func scaled(t testing.TB, text string) int64 {
@@ -119,7 +119,8 @@ func totals(t testing.TB, chunks ...[]Record) (int, map[string]string) {
 
 func base(id, document string, revision uint64) Spec {
 	return Spec{ID: id, Subject: october, Document: document, Kind: EventKeys, Revision: revision, Bytes: digestOf("bytes", id), Role: Original, Holds: Empty,
-		Size: 100, Expanded: 200, Location: "store:" + id, Scan: Passed, Syntax: Passed, Bodies: Passed}
+		Size: 100, Expanded: 200, Location: "store:" + id, Scan: Passed, Syntax: Passed, Bodies: Passed,
+		Sender: "Provider A", Recipient: "Customer B", OriginalNumber: "No. " + document, StatedTotals: map[string]string{"USD": "0"}}
 }
 
 func original(t testing.TB, id, document string, revision uint64, chunks ...[]Record) Spec {
@@ -128,7 +129,18 @@ func original(t testing.TB, id, document string, revision uint64, chunks ...[]Re
 	s.Chunks = len(chunks)
 	s.Rows, s.Sums = totals(t, chunks...)
 	s.Totals = SourceStated
+	s.StatedTotals = map[string]string{}
+	for currency, sum := range s.Sums {
+		s.StatedTotals[currency] = sum
+	}
 	return s
+}
+
+func stateSums(s *Spec) {
+	s.StatedTotals = map[string]string{}
+	for currency, sum := range s.Sums {
+		s.StatedTotals[currency] = sum
+	}
 }
 
 func scan(id, document string, revision uint64) Spec {
@@ -144,6 +156,7 @@ func derived(t testing.TB, id, document string, revision uint64, from string, ch
 	s.Original = from
 	s.Method = "ocr:v1"
 	s.Totals = CallerComputed
+	s.Sender, s.Recipient, s.OriginalNumber, s.StatedTotals = "", "", "", nil
 	return s
 }
 

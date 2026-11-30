@@ -58,10 +58,10 @@ func TestStageRefusals(t *testing.T) {
 	h.register(full)
 	h.stage(full, three)
 	long := digestOf("a") + digestOf("b")
-	wide := []Record{{Key: "k", Digest: long, Amount: "1", Currency: "USD"}}
+	wide := []Record{{Key: "k", Digest: long, Amount: "1", Currency: "USD", Locator: "csv:r2"}}
 	edge := original(t, "a3", "d1", 1, wide)
 	h.seal(edge, wide)
-	short := []Record{{Key: "k", Digest: "0123abcd", Amount: "1", Currency: "USD"}}
+	short := []Record{{Key: "k", Digest: "0123abcd", Amount: "1", Currency: "USD", Locator: "csv:r2"}}
 	h.seal(original(t, "a4", "d1", 1, short), short)
 }
 
@@ -222,6 +222,7 @@ func TestSealListsEveryGap(t *testing.T) {
 		h := newHarness(t, nil)
 		s := original(t, "a1", "d1", 1, usd)
 		s.Chunks, s.Rows, s.Sums = 2, 4, map[string]string{"USD": "6", "EUR": "0"}
+		stateSums(&s)
 		h.register(s)
 		if c.first != nil {
 			h.stage(s, c.first)
@@ -322,6 +323,7 @@ func TestSumsDoNotDependOnTheOrderOfArrival(t *testing.T) {
 		}
 		s := base("a1", "d1", 1)
 		s.Holds, s.Chunks, s.Rows, s.Sums, s.Totals = Rows, 4, 4, map[string]string{"USD": "0.05"}, SourceStated
+		stateSums(&s)
 		if _, _, err := r.Register(s); err != nil {
 			t.Fatal(err)
 		}

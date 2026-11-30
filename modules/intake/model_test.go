@@ -114,6 +114,17 @@ func (m *model) shape(s Spec) string {
 	if s.Totals != SourceStated && s.Totals != CallerComputed {
 		return "invalid"
 	}
+	if s.Role == Original && s.Totals == SourceStated {
+		if len(s.StatedTotals) != len(s.Sums) {
+			return "invalid"
+		}
+		for currency, sum := range s.Sums {
+			stated, found := s.StatedTotals[currency]
+			if !found || !modelAmount.MatchString(stated) || mScaled(stated) != mScaled(sum) {
+				return "invalid"
+			}
+		}
+	}
 	if s.Chunks < 1 || s.Rows < s.Chunks || len(s.Sums) < 1 || len(s.Sums) > s.Rows {
 		return "invalid"
 	}

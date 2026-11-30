@@ -457,3 +457,120 @@ The financial and data-integrity review approved step 2 with no blocking finding
   - the limits mapping.
 - `modules/intake`: staging refreshes the change time.
 - Manual mutations were run; every survivor led to an added test and was then killed.
+
+## Step 4 implementation
+
+**Parsing.**
+- New `modules/sourcefile/parse.go` (CSV, JSON array, JSON lines and the existing `cells` layout) and `workbook.go` (XLSX).
+- Parsing runs inside the step 3 pass, before commit.
+- A passing file exposes its rows through `Held.Rows()` until it is committed or wiped. `Result`, `RefusedError` and refusal metadata never carry a value.
+
+**Locators.** Every row and cell records where it was read:
+
+| Format | Row | Cell |
+| --- | --- | --- |
+| CSV | `csv:r{record}` (the header is `r1`) | `…:c{column}` |
+| JSON array | `json:i{item}` | the row's locator |
+| JSON lines | `jsonl:l{physical line}` | the row's locator |
+| `cells` layout | `cells:i{item}` | the row's locator |
+| XLSX | `xlsx:s{N}:r{row}` | `xlsx:s{N}:{A1 reference}` |
+
+`N` is the sheet's position in `workbook.xml` (see the review fixes below).
+
+- Inside archives the locator is prefixed with `gzip:` or `zip:e{entry}:`.
+- JSON cells are located by row plus field name.
+
+**XLSX.**
+- Every listed worksheet is read in workbook order. The first row with cells is that sheet's header; a sheet without cells is ignored.
+- The header is checked against the mapping. Each header cell must be non-blank and unique.
+- A value in a column without a header refuses the file; blank or null cells in such columns are skipped.
+- Cell types `s`, `inlineStr`, `str`, `n`, `b`, `e` and `d` are read as text. Dates stay serial numbers. Phonetic runs (`rPh`) are excluded. Formula cells are refused (see the review fixes below).
+- XLSX now passes when its allowlist check passes. It is no longer refused with `fields_not_checked`.
+
+**Bounds.**
+- New `sourcefile.Limits`: `Rows` (`intake_records`), `Cells` (20000000), `CellBytes` (32768), `SharedStrings` (1000000) and `SheetBytes` (4 × the maximum file size).
+- New reasons: `row_limit`, `cell_limit`, `cell_too_long`, `shared_strings_limit` and `sheet_limit`.
+- A shared string repeated across many cells counts every cell.
+- The cell, shared-string and size limits are provisional constants.
+
+**Values.**
+- `Expect.Required` columns must exist; otherwise `missing_field`.
+- `Expect.Amount` must parse with the decimal profile; otherwise `malformed_amount`. Ids and decimals stay text, never floats.
+- `Expect.Currency` must be three upper-case letters; otherwise `malformed_currency`.
+- These reasons give `Syntax=Failed`.
+- The source path requires and checks the cost and currency fields.
+
+**Passed only when run.**
+- `Scan=Passed` needs the scanner to have run.
+- `Syntax=Passed` needs every content item to have been parsed completely.
+- `Bodies=Passed` needs the allowlist check to have run over every item.
+- Otherwise each check is `NotRun`. A too-large file is now `Scan` and `Syntax` `NotRun`.
+- PDF, HTML and SVG remain refused (`fields_not_checked`; the residual from step 3 stands).
+
+**Intake.**
+- `Record.Locator` is required (id form) and is part of the chunk digest, so the same chunk read from elsewhere is a contradiction. It is carried to `ManifestRecord.Locator` (JSON omitted when empty).
+- **Locators and digests.** Content and attribution digests deliberately exclude locators. Including them changed the preserved candidate v5 and v6 bytes, which are compatibility fixtures. Each manifest record still keeps its locator, and the evidence encoding of a manifest carries it (tested in intake and in the server path).
+- AR-03: originals require `Sender`, `Recipient` and `OriginalNumber` (non-empty UTF-8 text without control characters, at most 256 bytes) and `StatedTotals` (at least one currency with a decimal).
+- `StatedTotals` is normalized like `Sums` and is part of the registration fingerprint. Derived artifacts carry none of these fields, because they inherit them from their original.
+- For an original with `Totals=SourceStated`, `StatedTotals` must equal `Sums` by value, with the same currencies. A mismatch is `ErrInvalid`. With `CallerComputed` the two are independent. The reference model follows the same rule.
+
+**Source path.**
+- The synthetic sample sets the sender to the mapping provider, the recipient to the workspace, the original number to the document and the stated totals to the artifact sums.
+- **Row matching.** `checkSource` passes the cost and currency fields as required, amount and currency columns. `locateRows` then compares the parsed rows with the packet rows, in order:
+  - the row counts must be equal;
+  - each parsed row's key must equal the packet row's key and its intake record's key;
+  - the cell counts must be equal;
+  - every packet cell must exist in the parsed row with the same text and null flag.
+
+  Only when every row matches is each row's locator copied onto its intake record. Any difference refuses the artifact with `errCandidateInvalid` before `keepSource` runs.
+- The preservation decoder copies locators from the manifest.
+
+**Reproduction.**
+- The scratch replay registry fills placeholders for AR-03 metadata: party `reproduction`, the document as the number, and the sums as stated totals, or `XXX 0` for a scan.
+- Reproduction compares content, not this metadata.
+
+**Tests.**
+- Locator round trips:
+  - CSV locators re-read through `encoding/csv`;
+  - JSON, gzip and zip prefixes;
+  - XLSX references across two sheets;
+  - manifest records in the server path.
+- XLSX:
+  - allowlist pass and fail, including a second sheet;
+  - missing, duplicate and blank headers, and values without a header;
+  - malformed amounts and currencies, and bad references, types and XML;
+  - phonetic runs and sheet order.
+- Shared-string, cell, row and sheet bombs.
+- Sentinel tests: workbook values never appear in errors, results or refusals, at module and server level.
+- AR-03 metadata refusals, normalization and conflict; locator validation and contradiction.
+- Manual mutations of parsing, workbook, intake metadata and locator code were all killed after test additions.
+
+### Step 4 review fixes
+
+- **B1, workbook parts.** Sheets are resolved through `xl/workbook.xml` and `xl/_rels/workbook.xml.rels`, not through file names. Only these parts count as checked:
+  - `[Content_Types].xml`, `_rels/.rels`, `xl/workbook.xml` and its rels;
+  - the parts its rels name as styles and theme;
+  - the shared strings;
+  - the worksheets listed in `workbook.xml`.
+
+  Any other part makes the result `fields_not_checked`, with `Bodies=NotRun`. That includes comments, threaded comments, pivot caches, drawings and text boxes, customXml, tables, docProps, calcChain, sheet rels and unlisted sheets.
+- **Other unchecked content.** The same result follows when:
+  - `workbook.xml` holds any element other than `fileVersion`, `workbookPr`, `bookViews`, `sheets` and `calcPr` (for example `definedNames` or `extLst`);
+  - a sheet name is not Excel's default `Sheet{N}`;
+  - a worksheet has a top-level element outside `sheetPr`, `dimension`, `sheetViews`, `sheetFormatPr`, `cols`, `sheetData`, `mergeCells`, `printOptions`, `pageMargins` and `pageSetup` (for example `headerFooter`, `hyperlinks` or `dataValidations`).
+- **Structure.** Structural faults give `Syntax=Failed`:
+  - a missing workbook or rels part;
+  - a sheet whose relation is missing, external, not a worksheet or already used;
+  - a missing target part;
+  - a duplicated relation id or zip entry;
+  - a wrong root element.
+- **Practical effect (residual).** Workbooks saved by Excel normally carry docProps, named sheets and extension lists. They are therefore refused until an owner-confirmed AR-05 rule covers those parts.
+- **B2, formulas.** Any cell with `<f>` is refused with `formula_cell` (`Syntax=Failed`). This applies in the amount and currency columns and, by choice, everywhere else, because a cached value is not a checked reading.
+
+## Step 4 review carry-forwards
+
+The security and financial review found two blocking problems: unchecked workbook parts were passed, and cached formula values were used. Both were fixed and approved on re-review.
+
+Recorded:
+- **Possible widening.** `docProps/core.xml` and `docProps/app.xml` are written by Excel and are document metadata, not fields. Treating them as known would let ordinary Excel files pass. They can carry free text such as author or title, so the widening waits for the owner's AR-05 rule.
+- **Unreferenced shared strings.** Shared strings that no cell refers to are not checked against any field. Count them as unchecked in a later step.

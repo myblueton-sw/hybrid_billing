@@ -40,6 +40,7 @@ const (
 	replayRun      = "reproduction"
 	replayVerifier = "evidencelink-reproduction"
 	replayLocation = "reproduction"
+	replayParty    = "reproduction"
 )
 
 var (
@@ -393,7 +394,11 @@ func (r *replay) source(fresh *intake.Registry, item evidence.Item, chunk int) (
 		spec.Expanded = spec.Size
 	}
 	spec.Role, spec.Original = intake.Original, ""
+	if spec.Sender == "" && spec.Recipient == "" && spec.OriginalNumber == "" && len(spec.StatedTotals) == 0 {
+		spec.Sender, spec.Recipient, spec.OriginalNumber, spec.StatedTotals = replayParty, replayParty, spec.Document, replayTotals(spec.Sums)
+	}
 	if item.Role == evidence.SourceExtraction {
+		spec.Sender, spec.Recipient, spec.OriginalNumber, spec.StatedTotals = "", "", "", nil
 		if len(view.Spec.Links) != 1 {
 			return nil, fail
 		}
@@ -483,4 +488,15 @@ func (r *replay) renormalize(manifest uint64, rows []normalize.Row, plan Plan) (
 		}
 		out = append(out, page.Rows...)
 	}
+}
+
+func replayTotals(sums map[string]string) map[string]string {
+	if len(sums) == 0 {
+		return map[string]string{"XXX": "0"}
+	}
+	out := make(map[string]string, len(sums))
+	for currency, sum := range sums {
+		out[currency] = sum
+	}
+	return out
 }

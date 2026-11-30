@@ -57,7 +57,7 @@ func randomPlan(t *testing.T, random *rand.Rand) plan {
 			if random.Intn(12) == 0 {
 				digest = digestOf("variant")[:16]
 			}
-			chunk = append(chunk, Record{Key: key, Digest: digest, Amount: amount, Currency: currency})
+			chunk = append(chunk, Record{Key: key, Digest: digest, Amount: amount, Currency: currency, Locator: "csv:" + key})
 		}
 		chunks = append(chunks, chunk)
 	}

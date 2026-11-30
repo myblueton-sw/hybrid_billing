@@ -19,7 +19,8 @@ type testClock struct{ at time.Time }
 func (c *testClock) read() time.Time { return c.at }
 
 func testLimits() Limits {
-	return Limits{MaxSize: 4096, MaxRatio: 10, MaxExpanded: 16384, Entries: 8, Concurrent: 2, Refusals: 3, RefusalKeep: 30 * 24 * time.Hour}
+	return Limits{MaxSize: 4096, MaxRatio: 10, MaxExpanded: 16384, Entries: 16, Concurrent: 2, Refusals: 3, RefusalKeep: 30 * 24 * time.Hour,
+		Rows: 1000, Cells: 5000, CellBytes: 64, SharedStrings: 100, SheetBytes: 16384}
 }
 
 func allowed(field string) bool { return field == "billed" || field == "currency" }

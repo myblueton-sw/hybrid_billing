@@ -45,6 +45,7 @@ func TestInterruptedReceiptOfManyRecordsKeepsCountSumsAndDigest(t *testing.T) {
 	}
 	spec := base("a1", "d1", 1)
 	spec.Holds, spec.Chunks, spec.Rows, spec.Sums, spec.Totals = Rows, chunkCount, len(every), declared, SourceStated
+	stateSums(&spec)
 	change := func(l *Limits) { l.Page = 5000 }
 
 	straight := newHarness(t, change)
@@ -128,6 +129,7 @@ func TestInterruptedReceiptOfManyRecordsKeepsCountSumsAndDigest(t *testing.T) {
 		}
 		other.Sums[currency] = unscaled(sum)
 	}
+	stateSums(&other)
 	broken.register(other)
 	for number := chunkCount; number >= 1; number-- {
 		chunk := chunks[number-1]
@@ -222,7 +224,7 @@ func TestManifestsHoldExactlyWhatTheProviderFinallyStates(t *testing.T) {
 					if kind == LocatorKeys {
 						key = fmt.Sprintf("line-%d", index+1)
 					}
-					records = append(records, Record{Key: key, Digest: row.digest, Amount: row.amount, Currency: row.currency})
+					records = append(records, Record{Key: key, Digest: row.digest, Amount: row.amount, Currency: row.currency, Locator: "csv:" + key})
 				}
 				var chunks [][]Record
 				for from := 0; from < len(records); {

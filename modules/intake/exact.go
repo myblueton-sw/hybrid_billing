@@ -87,6 +87,7 @@ type row struct {
 	amount   decimal.Decimal
 	currency string
 	digest   string
+	locator  string
 }
 
 func (a row) same(b row) bool {
@@ -117,6 +118,7 @@ func chunkDigest(keys []string, rows []row) string {
 		put(h, rows[index].amount.String())
 		put(h, rows[index].currency)
 		put(h, rows[index].digest)
+		put(h, rows[index].locator)
 	}
 	return hex.EncodeToString(h.Sum(nil))
 }

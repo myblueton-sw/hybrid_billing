@@ -117,8 +117,8 @@ func TestLocatorRowsShiftAndStayInsideTheirDocument(t *testing.T) {
 		s.Kind = LocatorKeys
 		h.seal(s, rows)
 	}
-	same := Record{Key: "r2", Digest: digestOf("same"), Amount: "2", Currency: "USD"}
-	twin := Record{Key: "r3", Digest: digestOf("same"), Amount: "2", Currency: "USD"}
+	same := Record{Key: "r2", Digest: digestOf("same"), Amount: "2", Currency: "USD", Locator: "csv:r2"}
+	twin := Record{Key: "r3", Digest: digestOf("same"), Amount: "2", Currency: "USD", Locator: "csv:r3"}
 	locator("a1", "L1", 1, rec("r1", "1", "USD"), same, twin)
 	locator("b1", "L2", 1, rec("r1", "7", "USD"))
 	h.sealRows("c1", "E1", 1, []Record{rec("r1", "100", "USD")})
@@ -140,7 +140,7 @@ func TestLocatorRowsShiftAndStayInsideTheirDocument(t *testing.T) {
 	if view.Content != hex.EncodeToString(c[:]) || view.Attribution != hex.EncodeToString(a[:]) {
 		t.Fatal("manifest digests do not follow the stated encoding")
 	}
-	if records[0].Document != "" || records[1].Document != "L1" || records[0].Digest != rec("r1", "100", "USD").Digest {
+	if records[0].Document != "" || records[1].Document != "L1" || records[0].Digest != rec("r1", "100", "USD").Digest || records[1].Locator != "csv:r-r1" {
 		t.Fatalf("%+v", records)
 	}
 }

@@ -8,12 +8,15 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/intake"
+	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
 )
 
 var (
@@ -81,26 +84,45 @@ const (
 	WorkbookConnection     = "workbook_connection"
 	WorkbookEmbedded       = "workbook_embedded_object"
 	WorkbookExternalTarget = "workbook_external_target"
+	MissingField           = "missing_field"
+	MalformedAmount        = "malformed_amount"
+	MalformedCurrency      = "malformed_currency"
+	RowLimit               = "row_limit"
+	CellLimit              = "cell_limit"
+	CellTooLong            = "cell_too_long"
+	SharedStringsLimit     = "shared_strings_limit"
+	SheetLimit             = "sheet_limit"
+	FormulaCell            = "formula_cell"
 )
 
 type Limits struct {
-	MaxSize     int64
-	MaxRatio    int64
-	MaxExpanded int64
-	Entries     int
-	Concurrent  int
-	Refusals    int
-	RefusalKeep time.Duration
+	MaxSize       int64
+	MaxRatio      int64
+	MaxExpanded   int64
+	Entries       int
+	Concurrent    int
+	Refusals      int
+	RefusalKeep   time.Duration
+	Rows          int
+	Cells         int
+	CellBytes     int
+	SharedStrings int
+	SheetBytes    int64
 }
 
 func (l Limits) valid() bool {
-	return l.MaxSize > 0 && l.MaxRatio > 0 && l.MaxExpanded >= l.MaxSize && l.Entries > 0 && l.Concurrent > 0 && l.Refusals > 0 && l.RefusalKeep > 0
+	return l.MaxSize > 0 && l.MaxRatio > 0 && l.MaxExpanded >= l.MaxSize && l.Entries > 0 && l.Concurrent > 0 && l.Refusals > 0 && l.RefusalKeep > 0 &&
+		l.Rows > 0 && l.Cells > 0 && l.CellBytes > 0 && l.SharedStrings > 0 && l.SheetBytes > 0
 }
 
 type Expect struct {
 	WorkspaceID string
 	Layout      Layout
 	Allow       func(field string) bool
+	Required    []string
+	Amount      string
+	Currency    string
+	Profile     decimal.Profile
 }
 
 type Result struct {
@@ -141,14 +163,18 @@ type check struct {
 	reasons    map[string]bool
 	unexpected []string
 	syntax     bool
-	unchecked  bool
-	allowlist  bool
 	infected   bool
 	scanned    bool
 	failed     bool
 	spent      int64
 	cap        int64
 	scanner    Scanner
+	items      int
+	parsed     int
+	allowed    int
+	rowCount   int
+	cellCount  int
+	rows       []Row
 }
 
 func (c *check) reason(name string) { c.reasons[name] = true }
@@ -196,6 +222,7 @@ func (c *check) scan(data []byte) {
 		return
 	}
 	verdict, err := c.scanner.Scan(data)
+	c.scanned = true
 	switch {
 	case err != nil:
 		c.failed = true
@@ -206,7 +233,8 @@ func (c *check) scan(data []byte) {
 	}
 }
 
-func (c *check) content(format Format, data []byte, nested bool) {
+func (c *check) content(format Format, data []byte, nested bool, prefix string) {
+	c.items++
 	c.scan(data)
 	switch format {
 	case Gzip, Zip:
@@ -215,14 +243,12 @@ func (c *check) content(format Format, data []byte, nested bool) {
 		}
 	case PDF:
 		c.pdf(data)
-		c.unchecked = true
 	case HTML, SVG:
 		c.markup(data)
-		c.unchecked = true
 	case CSV:
-		c.delimited(data)
+		c.delimited(data, prefix)
 	case JSON:
-		c.document(data)
+		c.document(data, prefix)
 	default:
 		c.reason(UnknownFormat)
 	}
@@ -280,7 +306,11 @@ func (c *check) archive(stored []byte) (Format, bool) {
 			workbook = true
 		}
 	}
-	for _, file := range reader.File {
+	parts := map[string][]byte{}
+	if workbook {
+		c.items++
+	}
+	for index, file := range reader.File {
 		if file.Flags&0x1 != 0 {
 			c.reason(EncryptedArchive)
 			continue
@@ -306,16 +336,23 @@ func (c *check) archive(stored []byte) (Format, bool) {
 		if inner == Gzip || inner == Zip || archiveName(file.Name) {
 			c.reason(NestedArchive)
 		}
-		if workbook {
-			c.scan(data)
-			c.workbookEntry(file.Name, data)
-		} else {
-			c.content(inner, data, true)
+		if !workbook {
+			c.content(inner, data, true, "zip:e"+strconv.Itoa(index+1)+":")
+			clear(data)
+			continue
 		}
-		clear(data)
+		c.scan(data)
+		c.workbookEntry(file.Name, data)
+		if _, twice := parts[file.Name]; twice {
+			c.reason(UnreadableArchive)
+		}
+		parts[file.Name] = data
 	}
 	if workbook {
-		c.unchecked = true
+		c.workbook(parts, "")
+		for _, data := range parts {
+			clear(data)
+		}
 		return XLSX, true
 	}
 	return Zip, true
@@ -330,32 +367,37 @@ func (c *check) result(digest string, size int64, format Format) Result {
 	case c.failed:
 		out.Scan = intake.NotRun
 		c.reason(ScanUnavailable)
+	case !c.scanned:
+		out.Scan = intake.NotRun
 	}
 	if c.infected {
 		c.reason(ScanInfected)
 	}
 	sort.Strings(c.unexpected)
+	c.unexpected = slices.Compact(c.unexpected)
 	if len(c.unexpected) > 0 {
 		c.reason(UnexpectedField)
 		out.Bodies = intake.Failed
 		out.Fields = c.unexpected
 	}
-	if c.unchecked || !c.allowlist {
+	if c.items == 0 || c.allowed < c.items {
 		c.reason(FieldsNotChecked)
 		if out.Bodies == intake.Passed {
 			out.Bodies = intake.NotRun
 		}
 	}
+	if c.items == 0 || c.parsed < c.items {
+		out.Syntax = intake.NotRun
+	}
 	if c.syntax {
 		c.reason(SyntaxInvalid)
-		out.Syntax = intake.Failed
 	}
 	for name := range c.reasons {
 		out.Reasons = append(out.Reasons, name)
 		switch name {
-		case UnknownFormat, NestedArchive, EncryptedArchive, PathTraversal, ArchiveEntries, UnreadableArchive:
+		case UnknownFormat, NestedArchive, EncryptedArchive, PathTraversal, ArchiveEntries, UnreadableArchive, SyntaxInvalid, MissingField, MalformedAmount, MalformedCurrency, FormulaCell:
 			out.Syntax = intake.Failed
-		case TooLarge, RatioExceeded, ScanNotRun, ScanUnavailable, SyntaxInvalid, UnexpectedField, FieldsNotChecked:
+		case TooLarge, RatioExceeded, ScanNotRun, ScanUnavailable, UnexpectedField, FieldsNotChecked, RowLimit, CellLimit, CellTooLong, SharedStringsLimit, SheetLimit:
 		default:
 			out.Scan = intake.Failed
 		}
@@ -398,7 +440,7 @@ func expanded(held *scratch, c *check) (Format, error) {
 		if !ok {
 			return Gzip, nil
 		}
-		c.content(sniff(data[:min(len(data), 512)]), data, true)
+		c.content(sniff(data[:min(len(data), 512)]), data, true, "gzip:")
 		clear(data)
 		return Gzip, nil
 	case Zip:
@@ -407,6 +449,6 @@ func expanded(held *scratch, c *check) (Format, error) {
 		return format, nil
 	}
 	c.spend(int64(len(stored)))
-	c.content(format, stored, false)
+	c.content(format, stored, false, "")
 	return format, nil
 }

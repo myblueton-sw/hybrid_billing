@@ -12,7 +12,7 @@ func document() Expect { return Expect{WorkspaceID: "ws1", Layout: Records, Allo
 func unchecked(t testing.TB, c *Checker, data []byte, e Expect) Result {
 	t.Helper()
 	got := refused(t, c, data, e)
-	if !reflect.DeepEqual(got.Reasons, []string{FieldsNotChecked}) || got.Bodies != intake.NotRun || got.Scan != intake.Passed || got.Syntax != intake.Passed {
+	if !reflect.DeepEqual(got.Reasons, []string{FieldsNotChecked}) || got.Bodies != intake.NotRun || got.Scan != intake.Passed || got.Syntax != intake.NotRun {
 		t.Fatalf("expected only an unchecked body: %+v", got)
 	}
 	return got
@@ -134,12 +134,11 @@ func TestMarkupActiveContentIsFound(t *testing.T) {
 	}
 }
 
-func TestWorkbookRisksAreFoundAndFieldsWaitForParsing(t *testing.T) {
+func TestWorkbookRisksAreFound(t *testing.T) {
 	c, _ := newChecker(t, Synthetic{}, func(l *Limits) { l.MaxRatio = 1000 })
-	types := entry{name: "[Content_Types].xml", data: []byte("<Types/>")}
-	sheet := entry{name: "xl/worksheets/sheet1.xml", data: []byte("<worksheet/>")}
-	got := refused(t, c, zipped(t, types, sheet), document())
-	if got.Format != XLSX || got.Bodies != intake.NotRun || !reflect.DeepEqual(got.Reasons, []string{FieldsNotChecked}) {
+	sheet := []byte(`<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>billed</t></is></c></row></sheetData></worksheet>`)
+	base := bookEntries(nil, []bookPart{{"Sheet1", "worksheets/sheet1.xml", sheet}}, "")
+	if got := passed(t, c, zipped(t, base...), document()); got.Format != XLSX {
 		t.Errorf("a plain workbook %+v", got)
 	}
 	cases := map[string]struct {
@@ -151,10 +150,10 @@ func TestWorkbookRisksAreFoundAndFieldsWaitForParsing(t *testing.T) {
 		"connection": {entry{name: "xl/connections.xml", data: []byte("<x/>")}, WorkbookConnection},
 		"embedded":   {entry{name: "xl/embeddings/oleObject1.bin", data: []byte("x")}, WorkbookEmbedded},
 		"archive":    {entry{name: "xl/media/image1.png", data: zipped(t, entry{name: "a.csv", data: []byte("x")})}, NestedArchive},
-		"target":     {entry{name: "xl/_rels/workbook.xml.rels", data: []byte(`<Relationship Target="https://example.invalid" TargetMode="External"/>`)}, WorkbookExternalTarget},
+		"target":     {entry{name: "xl/worksheets/_rels/sheet1.xml.rels", data: []byte(`<Relationship Target="https://example.invalid" TargetMode="External"/>`)}, WorkbookExternalTarget},
 	}
 	for name, test := range cases {
-		got := refused(t, c, zipped(t, types, sheet, test.extra), document())
+		got := refused(t, c, zipped(t, append(append([]entry(nil), base...), test.extra)...), document())
 		if !hasReason(got, test.reason) || got.Scan == intake.Passed && got.Syntax == intake.Passed || got.Format != XLSX {
 			t.Errorf("%s: %+v", name, got)
 		}

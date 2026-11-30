@@ -1,6 +1,7 @@
 package server
 
 import (
+	"archive/zip"
 	"bytes"
 	"errors"
 	"fmt"
@@ -111,6 +112,30 @@ func TestRefusedSourceFilesLeaveNoByteBehind(t *testing.T) {
 	stored, _ := p.intake.Artifact(SampleWorkspace, "clean-source")
 	if err != nil || view.Spec.Digest != stored.Spec.Bytes || stored.Spec.Scan != intake.Passed || stored.Spec.Bodies != intake.Passed {
 		t.Errorf("a passing file %+v %+v %v", view.Spec, stored.Spec, err)
+	}
+	if stored.Spec.Sender == "" || stored.Spec.Recipient != SampleWorkspace || stored.Spec.OriginalNumber != "clean-document" || stored.Spec.StatedTotals["USD"] != "15" {
+		t.Errorf("AR-03 metadata %+v", stored.Spec)
+	}
+	at := intake.Subject{WorkspaceID: SampleWorkspace, Provider: stored.Spec.Subject.Provider, Scope: "sample-acct-01", Period: "2026-09"}
+	records, err := p.intake.Records(at, 1, 0, 10)
+	if err != nil || len(records) != 1 || records[0].Locator != "cells:i1" || records[0].Artifact != "clean-source" {
+		t.Errorf("located records %+v %v", records, err)
+	}
+	sheet := `<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>billed</t></is></c><c r="B1" t="inlineStr"><is><t>note</t></is></c></row>` +
+		`<row r="2"><c r="A2"><v>1</v></c><c r="B2" t="inlineStr"><is><t>` + bodySentinel + `</t></is></c></row></sheetData></worksheet>`
+	var book bytes.Buffer
+	writer := zip.NewWriter(&book)
+	for name, data := range map[string]string{"[Content_Types].xml": "<Types/>", "xl/worksheets/sheet1.xml": sheet} {
+		w, err := writer.Create(name)
+		f.must(err)
+		_, err = w.Write([]byte(data))
+		f.must(err)
+	}
+	f.must(writer.Close())
+	_, err = p.files.Check(bytes.NewReader(book.Bytes()), sourcefile.Expect{WorkspaceID: SampleWorkspace, Layout: sourcefile.Records, Allow: func(name string) bool { return name == "billed" }})
+	var workbook *sourcefile.RefusedError
+	if !errors.As(err, &workbook) || workbook.Result.Format != sourcefile.XLSX || strings.Contains(err.Error(), bodySentinel) || strings.Contains(fmt.Sprintf("%+v %+v", workbook.Result, p.files.Refusals(SampleWorkspace)), bodySentinel) {
+		t.Errorf("a refused workbook %v", err)
 	}
 	_, before, err := f.s.preserve.registry.ArtifactIDs(SampleWorkspace, 0, 100)
 	f.must(err)

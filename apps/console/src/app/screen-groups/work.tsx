@@ -6,6 +6,7 @@ import Contracts from "../../modules/organizations/pages/contracts/Screen";
 import Inbox from "../../modules/operations/pages/tasks/Screen";
 import Findings from "../../modules/operations/pages/billing-findings/Screen";
 import Imports from "../../modules/sources/pages/import-review/Screen";
+import IntakeService from "../../modules/sources/pages/imports-service/Screen";
 import Assistant from "../../modules/assistant/pages/conversation/Screen";
 import type { Props } from "../../shared/domain-screen-ui/work/contracts";
 import "../../shared/domain-screen-ui/work/screen.css";
@@ -57,6 +58,12 @@ export default function WorkRemaining(p: Props) {
     return (
       <div className="work-domain remaining-security" data-screen-id="O03" data-source-state="live" dir={p.locale === "ar" ? "rtl" : "ltr"} lang={p.locale} key={`O03:${p.locale}`}>
         <LiveContracts locale={p.locale} view={p.view} params={p.params} session={service.session} onSignOut={service.signOut} onView={toView} onParams={toParams} />
+      </div>
+    );
+  if (service && p.screenId === "S03" && p.params.get("source") !== "receipts")
+    return (
+      <div className="work-domain remaining-security" data-screen-id="S03" data-source-state="live" dir={p.locale === "ar" ? "rtl" : "ltr"} lang={p.locale} key={`S03:${p.locale}`}>
+        <IntakeService locale={p.locale} view={p.view} params={p.params} session={service.session} onSignOut={service.signOut} onReceipts={() => toParams({ source: "receipts" })} />
       </div>
     );
   const leaf =

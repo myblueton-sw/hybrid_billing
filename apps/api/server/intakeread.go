@@ -120,7 +120,7 @@ func (s *Server) readIntakeSubject(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, request, map[string]any{"provider": at.Provider, "scope": at.Scope, "period": at.Period, "latest_manifest": view.Latest,
 		"differs": view.Differs, "would_refuse": view.WouldRefuse, "blockers": blockersBody(view.Blockers), "blocker_total": view.BlockerTotal, "staging": view.Staging,
 		"behind": listedBody(view.Behind), "same_bytes": listedBody(view.SameBytes), "blocking_off": off, "originals_unavailable": view.OriginalsUnavailable,
-		"bytes_unavailable": view.BytesUnavailable})
+		"bytes_unavailable": view.BytesUnavailable, "revision": s.Revision()})
 }
 
 func (s *Server) intakeArtifactOf(w http.ResponseWriter, r *http.Request, workspace string) (intake.ArtifactView, bool) {
@@ -159,6 +159,10 @@ func (s *Server) readIntakeArtifact(w http.ResponseWriter, r *http.Request) {
 		"uploader": view.Spec.Uploader.ID, "uploader_kind": string(view.Spec.Uploader.Kind), "extractor": view.Spec.Extractor.ID,
 		"state": string(view.State), "reasons": append([]string{}, view.Reasons...), "rows": view.Rows, "sums": sums, "digest": view.Digest,
 		"unavailable": view.Unavailable, "verified": view.Verification != nil, "registered": intakeTime(view.Registered), "changed": intakeTime(view.Changed)}
+	if view.Verification != nil {
+		body["verification"] = map[string]any{"verifier": view.Verification.Verifier.ID, "evidence": view.Verification.Evidence, "confirmed": view.Verification.Confirmed,
+			"at": intakeTime(view.Verification.At)}
+	}
 	if view.Link != nil {
 		body["link"] = map[string]any{"collection": view.Link.Collection, "effective": view.Link.Effective, "countable": view.Link.Countable, "stale": view.Link.Stale,
 			"at": intakeTime(view.Link.At)}
@@ -342,7 +346,8 @@ func intakeReadPaths(files bool) map[string]any {
 			"/intake/artifacts/{id}/reattach": upload("intake_reattach.create", "runs intake.source_reattach with the checked file", artifact),
 		}
 	}
-	return map[string]any{
+	paths := intakeListPaths(rights, read, query)
+	for path, entry := range map[string]any{
 		"/intake/subjects": read("intake_subjects.read", "status of one intake subject with would_refuse, blockers, blocking_off and unavailable marks", rights,
 			query("provider", "scope", "period")),
 		"/intake/refusals": read("intake_refusals.read", "metadata of refused files of the caller's workspace: digest, size, format, reasons and time, never content",
@@ -356,7 +361,10 @@ func intakeReadPaths(files bool) map[string]any {
 			[]string{string(gate.VerifyExtractions)}, artifact),
 		"/intake/artifacts/{id}/original": read("intake_original.download", "the original bytes as an attachment with nosniff, octet-stream, a sandbox CSP and no-store",
 			[]string{string(gate.Download)}, artifact),
+	} {
+		paths[path] = entry
 	}
+	return paths
 }
 
 func (s *Server) readIntakeRefusals(w http.ResponseWriter, r *http.Request) {
@@ -370,5 +378,6 @@ func (s *Server) readIntakeRefusals(w http.ResponseWriter, r *http.Request) {
 	for _, refusal := range s.chargeProducer.files.Refusals(workspace) {
 		rows = append(rows, map[string]any{"digest": refusal.Digest, "size": refusal.Size, "format": string(refusal.Format), "reasons": refusal.Reasons, "at": intakeTime(refusal.At)})
 	}
-	writeJSON(w, http.StatusOK, r.Header.Get("X-Request-Id"), map[string]any{"refusals": rows})
+	writeJSON(w, http.StatusOK, r.Header.Get("X-Request-Id"), map[string]any{"refusals": rows, "scanning": s.chargeProducer.files.Scanning(),
+		"max_bytes": s.chargeProducer.files.Limit()})
 }

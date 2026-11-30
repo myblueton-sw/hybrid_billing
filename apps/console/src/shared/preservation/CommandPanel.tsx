@@ -1,9 +1,9 @@
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Locale } from "../types";
-import { AdminError, attempt, type AdminClient, type Attempt, type Outcome } from "../../service/admin";
+import { AdminError, attempt, type AdminClient, type Attempt, type CommandId, type Outcome } from "../../service/admin";
 import { Summary, type Problems } from "../../service/Service";
 import { pc, rationaleLabelOf } from "./copy";
-import { noticeAfter, idProblem, mutating, rationaleProblem, refusalOf, twoPerson, untilProblem, untilValue, utf8Bytes, type PreservationCommand } from "./model";
+import { noticeAfter, idProblem, mutating, rationaleProblem, refusalOf, twoPerson, untilProblem, untilValue, utf8Bytes } from "./model";
 
 export type FieldSpec = {
   name: string;
@@ -19,8 +19,14 @@ export type Fact = [string, ReactNode];
 type Props = {
   l: Locale;
   api: AdminClient;
-  command: PreservationCommand;
+  command: CommandId;
   target: string;
+  expected?: () => Promise<string>;
+  fixed?: Record<string, string>;
+  proposal?: boolean;
+  describe?: (err: unknown) => string;
+  refusalTitle?: string;
+  final?: (err: unknown) => boolean;
   action: string;
   fields?: FieldSpec[];
   facts?: Fact[];
@@ -61,14 +67,15 @@ function valuesOf(fields: FieldSpec[], draft: Draft): Record<string, string> {
   return out;
 }
 
-export function CommandPanel({ l, api, command, target, action, fields = [], facts = [], note, approving = false, rationaleLabel, onDone, onClose, onSignedOut }: Props) {
-  const id = "pv-" + command.slice("preservation.".length) + "-" + target.replace(/[^A-Za-z0-9-]/g, "");
+export function CommandPanel({ l, api, command, target, expected: revisionOf, fixed, proposal: twoPersonCommand, describe, refusalTitle, final, action, fields = [], facts = [], note, approving = false, rationaleLabel, onDone, onClose, onSignedOut }: Props) {
+  const id = "pv-" + command.replace(/^[a-z_]+\./, "") + "-" + target.replace(/[^A-Za-z0-9-]/g, "");
   const [draft, setDraft] = useState<Draft>({ rationale: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [summaryKey, setSummaryKey] = useState(0);
   const [step, setStep] = useState<"edit" | "confirm">("edit");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; alert: boolean } | null>(null);
+  const [closed, setClosed] = useState(false);
   const tried = useRef<Attempt | null>(null);
   const sending = useRef(false);
   const live = useRef(true);
@@ -111,7 +118,7 @@ export function CommandPanel({ l, api, command, target, action, fields = [], fac
       let expected = "";
       if (mutating(command)) {
         try {
-          expected = (await api.retention()).revision;
+          expected = revisionOf ? await revisionOf() : (await api.retention()).revision;
         } catch {
           if (live.current) setMessage({ text: pc.revisionFailed(l), alert: true });
           return;
@@ -120,7 +127,7 @@ export function CommandPanel({ l, api, command, target, action, fields = [], fac
       }
       const request = tried.current ?? attempt();
       tried.current = request;
-      const out = await api.command(command, target, expected, draft.rationale.trim(), valuesOf(fields, draft), mutating(command) ? request : { request: request.request, key: "" });
+      const out = await api.command(command, target, expected, draft.rationale.trim(), { ...valuesOf(fields, draft), ...fixed }, mutating(command) ? request : { request: request.request, key: "" });
       if (!live.current) return;
       tried.current = null;
       onDone(out);
@@ -138,7 +145,8 @@ export function CommandPanel({ l, api, command, target, action, fields = [], fac
         setSummaryKey((n) => n + 1);
         return;
       }
-      setMessage({ text: pc.refusal(l, kind), alert: kind !== "conflict" });
+      if (final?.(err)) setClosed(true);
+      setMessage({ text: describe?.(err) || pc.refusal(l, kind), alert: kind !== "conflict" });
     } finally {
       sending.current = false;
       if (live.current) setBusy(false);
@@ -148,13 +156,14 @@ export function CommandPanel({ l, api, command, target, action, fields = [], fac
   const problems: Problems = [...fields.filter((f) => errors[f.name]).map((f) => ({ field: id + "-" + f.name, message: errors[f.name] })),
     ...(errors.rationale ? [{ field: id + "-rationale", message: errors.rationale }] : [])];
   const shown = valuesOf(fields, draft);
-  const proposal = twoPerson.has(command);
+  const proposal = twoPersonCommand ?? twoPerson.has(command);
 
   return (
     <div className="pv-panel" data-command={command}>
       <h4 ref={heading} tabIndex={-1} className="pv-panel-title">{step === "edit" ? action : pc.confirmTitle(l, action)}</h4>
       {message && (
-        <div ref={messageRef} tabIndex={-1} className={message.alert ? "live-error" : "live-note-rule"} role={message.alert ? "alert" : "status"}>
+        <div ref={messageRef} tabIndex={-1} className={message.alert && refusalTitle ? "service-summary pv-refusal" : message.alert ? "live-error" : "live-note-rule"} role={message.alert ? "alert" : "status"}>
+          {message.alert && refusalTitle && <h5 className="pv-refusal-title">{refusalTitle}</h5>}
           <p>{message.text}</p>
         </div>
       )}
@@ -191,7 +200,7 @@ export function CommandPanel({ l, api, command, target, action, fields = [], fac
             <div className="pv-span"><dt>{reason}</dt><dd className="pv-free">{draft.rationale.trim()}</dd></div>
           </dl>
           <div className="live-buttons">
-            <button type="button" className="live-primary" disabled={busy} onClick={() => void send()}>{busy ? pc.sending(l) : action}</button>
+            {!closed && <button type="button" className="live-primary" disabled={busy} onClick={() => void send()}>{busy ? pc.sending(l) : action}</button>}
             <button type="button" className="live-secondary" disabled={busy} onClick={() => setStep("edit")}>{pc.back(l)}</button>
             <button type="button" className="service-button-link" disabled={busy} onClick={onClose}>{pc.cancel(l)}</button>
           </div>

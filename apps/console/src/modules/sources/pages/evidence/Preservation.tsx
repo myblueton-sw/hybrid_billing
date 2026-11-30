@@ -8,6 +8,7 @@ import { CommandPanel, NoticeReset, useNotice } from "../../../../shared/preserv
 import { Mono, PagedNav, PagedSummary, ReadState, Stamp, usePaged, useRead } from "../../../../shared/preservation/parts";
 import { evidenceRoles, recordableGapReasons, restrictKinds, sectionOf, storeVerification, target } from "../../../../shared/preservation/model";
 import { BundlePanel } from "./PreservationBundle";
+import { SourceOriginals } from "./SourceOriginals";
 import type { AdminClient, Outcome } from "../../../../service/admin";
 import "../../../../shared/domain-screen-ui/work/screen.css";
 import "../../../identity/pages/users/live.css";
@@ -39,6 +40,7 @@ export default function Preservation({ locale: l, view, params, session, onSignO
       <p className="pv-note">{pc.memoryNote(l)}</p>
       {notice && <div id="pv-notice" className="service-status" tabIndex={-1} role="status"><p>{notice}</p></div>}
       {section === "bundles" && <Bundles ctx={ctx} selected={selected} onSelect={setSelected} />}
+      {section === "originals" && <SourceOriginals ctx={ctx} />}
       {section === "gaps" && <><Gaps ctx={ctx} /><Restrict ctx={ctx} /></>}
       {section === "stores" && <Stores ctx={ctx} />}
       </div>

@@ -17,9 +17,9 @@ export type PreservationCommand =
   | "preservation.place_hold" | "preservation.propose_release" | "preservation.approve" | "preservation.withdraw" | "preservation.extend" | "preservation.propose_shorten"
   | "preservation.purge" | "preservation.delete_artifact" | "preservation.restrict" | "preservation.record_gap" | "preservation.close_gap" | "preservation.reproduce";
 
-export const twoPerson: ReadonlySet<PreservationCommand> = new Set(["preservation.propose_release", "preservation.purge", "preservation.delete_artifact", "preservation.propose_shorten"]);
+export const twoPerson: ReadonlySet<string> = new Set<PreservationCommand>(["preservation.propose_release", "preservation.purge", "preservation.delete_artifact", "preservation.propose_shorten"]);
 
-export function mutating(command: PreservationCommand): boolean {
+export function mutating(command: string): boolean {
   return command !== "preservation.reproduce";
 }
 
@@ -155,6 +155,6 @@ export function noticeAfter(current: string, event: NoticeEvent): string {
   return event.kind === "done" ? event.text : event.kind === "open" || event.kind === "refused" ? "" : current;
 }
 
-export function sectionOf(view: string): "bundles" | "gaps" | "stores" {
-  return view === "validation" ? "gaps" : view === "retention" ? "stores" : "bundles";
+export function sectionOf(view: string): "bundles" | "originals" | "gaps" | "stores" {
+  return view === "documents" ? "originals" : view === "validation" ? "gaps" : view === "retention" ? "stores" : "bundles";
 }

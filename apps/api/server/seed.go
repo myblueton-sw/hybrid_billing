@@ -106,7 +106,9 @@ func (s *Server) Start() error {
 			step{"reader-grants", func() (bool, error) { return true, s.seedReaderGrants(now) }},
 			step{"organizations", func() (bool, error) { return true, s.seedOrganizations() }},
 			step{"contracts", func() (bool, error) { return true, s.seedContracts() }},
-			step{"charge-candidates", func() (bool, error) { return true, s.seedChargeCandidates(now) }},
+			step{"charge-candidates", func() (bool, error) {
+				return true, run(func() error { return s.seedChargeCandidates(now) }, func() error { return s.seedIntakeExtraction(now) })
+			}},
 			step{"synthetic-document-erp", func() (bool, error) { return true, s.seedDocumentERP() }},
 			step{"input-review", func() (bool, error) { return true, s.seedInputReview() }},
 			step{"installation", func() (bool, error) { return true, s.seedInstallation(now) }},

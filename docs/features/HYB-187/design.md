@@ -1001,3 +1001,39 @@ The financial review approved step 11 with no blocking findings.
 Conditions for HYB-460:
 - **Wiring.** Feed the fold only envelopes that the `sourceenvelope` store has accepted, or make the fold re-check revision order and identity itself. Called directly, the fold accepts a late, older correction as current.
 - **Currency inside a chain.** A currency change between members of one chain is accepted at face value for now, pending the RT-01 unit and currency rules. Refuse such changes until those rules are decided.
+
+## Step 12 implementation
+
+**Where.** Under a Go service session, S03 renders the new intake panel (`apps/console/src/modules/sources/pages/imports-service/`), wired in `app/screen-groups/work.tsx` like O01–O03. The Python-backed receipt reader (`/api/focus-receipts`) and `LiveImports` (`?service=local`) are unchanged; the panel links to the receipt reader with `source=receipts`, and the header names the panel "Source file intake service". S05's "documents" tab, which repeated the bundle list, now shows `pages/evidence/SourceOriginals.tsx` inside the HYB-191 view.
+
+**S03 tabs.**
+- *Imports*: provider, scope and period form (or all subjects); upload; received files (shared list pattern, newest first) with checks, reasons, rows and times in UTC; a file detail with digest, AR-03 metadata, the collection link, the uploader, download, re-attach, abandon and the retire proposal; waiting approvals with Approve.
+- *Quarantine*: conflicts and blockers of the subject; refused-file metadata with every reason and its code.
+- *Completeness*: `would_refuse`, latest manifest, staging, documents behind, same bytes, the policies switched off, `originals_unavailable`; Publish; the latest manifest's records (shown with safe-view escaping); revision withdraw proposal.
+- *Extraction*: extractions with the blind sheet (keys and locators only; amount and currency entered per record; comparison record ID; the 5-attempt limit and the refusals seen in this session).
+
+**Upload.** The file is the request body (`AdminClient.upload`, streamed by the browser) with the subject, AR-03 metadata and mapping in the query; the step-up dialog runs through the existing client hook. A refused file is matched in `/intake/refusals` by the SHA-256 the browser computes, so its reasons (for example `fields_not_checked`, `unexpected_field`, `markup_script`) are shown truthfully. When `/intake/refusals` reports `scanning: false`, the panel states that every upload is refused.
+
+**Commands.** Shared `CommandPanel` gained optional `expected`, `fixed`, `proposal` and `describe` props (preservation behaviour unchanged). Publish, retire propose/approve, withdraw propose/approve and abandon use it; the expected revision comes from `/intake/proposals`.
+
+**Additive Go reads (public contract, need independent tenant and contract review).**
+- `GET /intake/artifacts` (optional provider, scope and period together; `after`, `limit` ≤ 100): the session workspace's artifacts without sums or values, with `revision`.
+- `GET /intake/proposals`: the workspace's retire and withdraw proposals.
+- `revision` on the subject read; `scanning` and `max_bytes` on the refusals read; `verification` (verifier, evidence, confirmed, time) on a verified artifact.
+- Sample seed only: a synthetic scanned original (`sample-scanned-invoice`, bytes kept) and its unverified extraction (`sample-scanned-extraction`, period 2025-12, uploader admin 3), folded into the `charge-candidates` step so the seed step count stays 25.
+
+**Refusal texts.** The command framework sends only the refusal code and declared field names, not detail reasons such as `blocked` or `evidence_mismatch`. The screen therefore names the causes each code allows per command (for example, verify `invalid_stage`: a mismatch, differing records, or an original not held) and counts such refusals as "refused here in this session".
+
+**Verified.** `go test ./apps/api/... ./modules/intake/...` passed except `TestSourceRules` (a float in the new test), fixed and rerun with the intake, step-up, route and source-rule tests; console `tsc --noEmit`; `npm test` 1699 tests, 0 failed; `views-qa` S03 and S05 290 passed, 0 failed; a scripted flow against the sample API (17 passed): upload sealed; refused CSV and HTML with their reasons; uploader's publish refused; second person publishes manifest 1; retire propose, self-approval refused, second approves; withdraw propose and approve; blind sheet without values, a misread refused and counted, a correct entry verified; S05 extraction by locator with its verifier and safe view; original download; no edge strip of 3 px or more.
+
+**Not verified.** Operational mode could not be rendered: with `--intake-scanner none` the sample seed itself refuses its candidate source (`scan_not_run`), so the no-scanner statement is covered only by its read field and copy. Owner screen acceptance, ui-designer rendered review and TW review are pending; copy is AI draft (glossary, S03 and S05 section).
+
+### Step 12 ui-designer review fixes
+
+The ui-designer rendered review returned four must findings, all fixed:
+- refusals show in the standard feedback box (neutral border) with a bold "Refused" heading and the reasons inside; shared `CommandPanel` gained an optional `refusalTitle`;
+- after the uploader's publish is refused, the send button is hidden (`final`), Back to edit and Cancel stay, and the status line adds "Another person must publish.";
+- approval confirmations name the action ("Approve file retirement", "Approve revision withdrawal"), show the proposer and the signed-in approver side by side and state "The proposer cannot approve.";
+- identifiers stay whole in left-to-right isolates and break only at the " · " separators; digests alone may break.
+
+The sidebar drop on tall pages is shell CSS and stays with HYB-458. The should and could findings and the open terminology questions (glossary, S03 and S05 section) go to a follow-up issue.

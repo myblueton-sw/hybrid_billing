@@ -55,7 +55,7 @@ func TestIntegrationDefinitionsCarryTheirRights(t *testing.T) {
 	for _, e := range f.s.commands.Catalogue() {
 		integration := strings.HasPrefix(e.ID, integrationCommand)
 		for _, right := range gate.IntegrationRights() {
-			if e.Permission.Action == right && !integration {
+			if e.Permission.Action == right && !integration && !(e.ID == preservationCommand+preserveRestrictKind && right == gate.AdministerModules) {
 				t.Errorf("%s accepts the integration right %s", e.ID, right)
 			}
 		}

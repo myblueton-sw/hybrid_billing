@@ -47,6 +47,16 @@ var proposalStores = []proposalStore{
 			}
 		}
 	}},
+	{"preservation_proposals", "preservation", true, func(s *Server, visit func(string)) {
+		if s.preserve == nil {
+			return
+		}
+		for _, id := range s.preserve.book.order {
+			if r := s.preserve.book.records[id]; r.state == preservationPending && r.workspace == s.bootWorkspace {
+				visit(r.proposer)
+			}
+		}
+	}},
 	{"retention_proposals", "retention", false, func(s *Server, visit func(string)) {
 		for _, e := range s.ret.entries {
 			if e.view.State == retention.ProposalPending {

@@ -480,6 +480,7 @@ func (s *Server) registerUsers() error {
 	definitions = append(definitions, s.resultAuthorityReadDefinitions()...)
 	definitions = append(definitions, s.licenseDefinitions()...)
 	definitions = append(definitions, s.licenseTrustDefinitions()...)
+	definitions = append(definitions, s.preservationDefinitions()...)
 	for _, d := range definitions {
 		if err := s.Register(d); err != nil {
 			return err

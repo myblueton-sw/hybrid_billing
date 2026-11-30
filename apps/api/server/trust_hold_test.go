@@ -23,7 +23,8 @@ var holdAllowed = []string{
 	"input.reject", "input_authority.reject", "input_authority.withdraw", "installation.withdraw", "integrations.destination_revoke", "integrations.destination_stop", "integrations.event_source_unbind", "integrations.event_type_revoke", "integrations.letter_withdraw_dismiss", "integrations.letter_withdraw_redeliver",
 	"integrations.plugin_disable", "integrations.plugin_stop", "integrations.plugin_withdraw", "integrations.subscription_pause", "integrations.subscription_revoke", "integrations.subscription_withdraw",
 	"integrations.subscription_withdraw_resume", "issuance_draft_authority.reject", "issuance_draft_authority.withdraw", "issuance_protected_authority.reject", "issuance_protected_authority.withdraw", "issuance_term_authority.reject",
-	"issuance_term_authority.withdraw", "jobs.cancel", "licenses.withdraw_key_change", "pricing_authority.reject", "pricing_authority.withdraw", "pricing_policy.revoke", "recovery.lock",
+	"issuance_term_authority.withdraw", "jobs.cancel", "licenses.withdraw_key_change", "preservation.extend", "preservation.place_hold", "preservation.record_gap",
+	"preservation.restrict", "preservation.withdraw", "pricing_authority.reject", "pricing_authority.withdraw", "pricing_policy.revoke", "recovery.lock",
 	"recovery.withdraw", "relationship.discard", "release_evidence.withdraw", "result_authority.reject", "result_authority.withdraw", "result_evidence.revoke",
 	"retention.place_hold", "retention.stop_run", "retention.withdraw", "service.retire", "service.revoke_credential", "service.suspend",
 	"target_list.discard", "target_list.exclude", "target_list.fix", "target_list.include", "view_group.discard_draft",
@@ -49,6 +50,7 @@ var holdRefused = []string{
 	"issuance_setup.register_channel", "issuance_setup.request_change", "issuance_setup.verify_change", "issuance_setup.withdraw_change_instruction", "issuance_setup.withdraw_change_verification", "issuance_setup.withdraw_channel_admission",
 	"issuance_setup.withdraw_channel_registration", "issuance_term_authority.approve", "issuance_term_authority.propose_console", "issuance_term_authority.propose_human", "jobs.resolution_approve", "jobs.resolution_propose", "licenses.activate", "licenses.approve_key_change",
 	"licenses.initialize", "licenses.propose_compromise", "licenses.propose_key", "licenses.propose_retirement", "licenses.register", "licenses.select_mode",
+	"preservation.approve", "preservation.close_gap", "preservation.delete_artifact", "preservation.propose_release", "preservation.propose_shorten", "preservation.purge",
 	"pricing_authority.approve", "pricing_authority.propose_console", "pricing_authority.propose_human", "pricing_policy.approve", "pricing_policy.capture", "pricing_policy.propose",
 	"recovery.approve", "recovery.propose_unlock", "relationship.activate", "relationship.propose", "release_evidence.approve", "release_evidence.retire_profile",
 	"release_evidence.retire_requirement", "result_authority.approve", "result_authority.propose_console", "result_authority.propose_human", "result_evidence.confirm", "result_evidence.propose",
@@ -91,7 +93,7 @@ func TestHoldTableIsExplicitAndComplete(t *testing.T) {
 			t.Errorf("%s rows\n%v\nwant\n%v", key, got, want)
 		}
 	}
-	if len(registered) != 222 || len(holdTable) != 222 {
+	if len(registered) != 233 || len(holdTable) != 233 {
 		t.Errorf("registered %d rows %d", len(registered), len(holdTable))
 	}
 	data, err := os.ReadFile("boundary.go")

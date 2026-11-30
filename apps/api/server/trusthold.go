@@ -255,6 +255,17 @@ var holdTable = map[string]holdRule{
 	"licenses.propose_compromise":                  {holdRefuse, reasonChange},
 	"licenses.approve_key_change":                  {holdRefuse, reasonChange},
 	"licenses.withdraw_key_change":                 {holdAllow, reasonPending},
+	"preservation.place_hold":                      {holdAllow, reasonPlace},
+	"preservation.extend":                          {holdAllow, "lengthens a retention and deletes nothing"},
+	"preservation.withdraw":                        {holdAllow, reasonPending},
+	"preservation.restrict":                        {holdAllow, "restricts a version to isolated reproduction and lifts nothing"},
+	"preservation.record_gap":                      {holdAllow, "records missing evidence and releases nothing"},
+	"preservation.close_gap":                       {holdRefuse, reasonChange},
+	"preservation.propose_release":                 {holdRefuse, "could release a hold or start deletion"},
+	"preservation.purge":                           {holdRefuse, "could release a hold or start deletion"},
+	"preservation.delete_artifact":                 {holdRefuse, "could release a hold or start deletion"},
+	"preservation.propose_shorten":                 {holdRefuse, "could release a hold or start deletion"},
+	"preservation.approve":                         {holdRefuse, "could release a hold or start deletion"},
 }
 
 var holdRoutes = map[string]holdRule{
@@ -294,7 +305,7 @@ func (s *Server) holdAllows(command string, call commands.Call, caller identity.
 	if command == "erp_final.preview" || command == "erp_final.review" || command == "erp_final.prepare" || command == "financial_charge.review" || command == "financial_charge.prepare" || command == "financial_request_permission.inspect" || command == "document_authority.inspect" || command == "result_authority.inspect" || command == "issuance_protected_authority.inspect" || command == "issuance_term_authority.inspect" || command == "issuance_draft_authority.inspect" {
 		return true
 	}
-	if command == "erp_final_permission.inspect" || command == "erp_final_request_permission.inspect" || command == "erp_final_authority.inspect" || command == "erp_final_policy.inspect" || command == "erp_final_policy.current" || command == "financial_permission.inspect" || command == "financial_authority.inspect" || command == "financial_policy.current" || command == "financial_policy.inspect" || command == "pricing_policy.prepare" || command == "pricing_policy.inspect" || command == "pricing_authority.inspect" || command == "input_authority.inspect" || command == "input.inspect" {
+	if command == "erp_final_permission.inspect" || command == "erp_final_request_permission.inspect" || command == "erp_final_authority.inspect" || command == "erp_final_policy.inspect" || command == "erp_final_policy.current" || command == "financial_permission.inspect" || command == "financial_authority.inspect" || command == "financial_policy.current" || command == "financial_policy.inspect" || command == "pricing_policy.prepare" || command == "pricing_policy.inspect" || command == "pricing_authority.inspect" || command == "input_authority.inspect" || command == "input.inspect" || command == "preservation.reproduce" {
 		return true
 	}
 	rule, known := holdTable[command]

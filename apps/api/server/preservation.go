@@ -63,6 +63,7 @@ type preservation struct {
 	stage      func(string)
 	p04        func(evidence.RetentionRef) (bool, error)
 	unreferred []evidence.BundleSpec
+	book       *preservationBook
 }
 
 type preservationParts struct {
@@ -92,7 +93,7 @@ func newPreservation(parts preservationParts) (*preservation, error) {
 		return nil, err
 	}
 	p := &preservation{store: store, verifier: verifier, retention: parts.retention, charges: parts.charges, rater: rater, engine: engine, clock: parts.clock, data: parts.data,
-		mode: evidencestore.Operational, remotes: map[string]*evidencestore.RemoteStore{}, every: time.Duration(parts.settings.EvidenceRecheckHours) * time.Hour, stage: func(string) {}}
+		mode: evidencestore.Operational, remotes: map[string]*evidencestore.RemoteStore{}, every: time.Duration(parts.settings.EvidenceRecheckHours) * time.Hour, stage: func(string) {}, book: newPreservationBook()}
 	if parts.seed == SeedSample {
 		p.mode = evidencestore.SampleSeed
 	}

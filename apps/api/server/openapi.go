@@ -59,12 +59,16 @@ func (s *Server) Document() ([]byte, error) {
 	for path, entry := range targetListReadPaths() {
 		reads[path] = entry
 	}
+	for path, entry := range preservationReadPaths() {
+		reads[path] = entry
+	}
 	reads["/contracts"] = contractsReadPath()
 	reads["/jobs/{id}"] = s.jobReadPath()
 	reads["/licenses"] = licensesReadPath()
 	reads["/licenses/keys/{key}"] = licenseTrustReadPath("key")
 	reads["/licenses/key-changes/{number}"] = licenseTrustReadPath("number")
 	doc["x-reads"] = reads
+	doc["x-preservation"] = preservationCommandDocument()
 	doc["x-self"] = selfPaths()
 	doc["x-inbound"] = inboundERPDocument()
 	return json.MarshalIndent(doc, "", "  ")

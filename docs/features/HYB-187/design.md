@@ -1,0 +1,295 @@
+---
+type: Design
+title: Stored and checked originals, extraction, collection links, persistence and screens for W-06
+description: Records what of W-06 exists after HB-186, HYB-181, HYB-185 and HYB-191, and designs byte storage with size, ratio and content-safety checks, parsing, verified extraction, a checked collection link, refusal announcements, per-workspace locking, limits, retention, persistence, commands, file push, a module-only RT-01 event fold and the S03 and S05 screens as twelve mergeable steps with provisional installation defaults and the independent review's conditions.
+status: draft
+ticket: HYB-187
+updated: 2026-11-30
+---
+
+# 1. Facts
+
+Read on 2026-11-30 in `/private/tmp/hyb187` (branch `feat/HYB-187-design`, main `26b48087`). Planning: `requirements.md:107-119` (HB-06), `work-breakdown.md:88-94` (W-06: AR-02, AR-03, AR-05, DB-06, RT-01), `detailed-requirements.md` AR-03, AR-05, DB-06, RT-01, `ui-design.md:115-117`, `:573`, `:584`, `delivery-plan.md:40-42` (D05, D07). Previous records: `docs/features/HB-186/{plan,verification}.md`, `docs/features/HYB-185/design.md:1037-1070`, `docs/features/HYB-191/design.md:34-41`, `:151`.
+
+## Intake (`modules/intake`, HB-186)
+
+- **API.** `Register` (`registry.go:209`), `Stage` (`:292`), `Verify` (`:374`), `Seal` (`:445`), `Abandon` (`:471`), `Retire` (`:496`), `Artifact` (`:521`), `References` (`:543`), `Publish` (`manifest.go:241`), `Status` (`:281`), `Manifest` (`:322`), `Records` (`:341`).
+- **Checks are declared, not run.** `Spec.Scan`, `Syntax` and `Bodies` are results stated by the caller; `NotRun` rejects (`registry.go:198-202`). `Size` and `Expanded` are declared numbers checked against `Limits.MaxSize`/`MaxRatio` (`types.go:286-296`). No bytes pass through the module.
+- **Locking and digests.** One registry mutex (`registry.go:63`, `:79`). Each `Status` and `Publish` recomputes the subject's whole picture and its digests (`manifest.go:250`, `:290`).
+- **Refusals that `Status` does not announce.** `Publish` refuses an empty first manifest (`manifest.go:264`) and the manifest limit (`:267`). `Status` reports neither (`manifest.go:291-300`, `types.go:262-270`).
+- **Extraction.** `Verify` binds a derived artifact to a verifier id and an evidence id (`registry.go:374-399`). Nothing records who may verify, and records carry no source locator (`types.go:124-129`).
+- **Collection link.** `Spec.Collection` is a free id checked only for form (`registry.go:133`).
+- **State.** Everything is in memory.
+
+## Wired
+
+- **Intake.** It is constructed only inside the charge producer (`apps/api/server/approvalnormalized.go:127`), with `MaxSize` 1 MiB (`approvalproducer.go:18`) and `MaxRatio` 1. Its only production caller is the sample seed: `candidateseed.go:56` → `assembleSourceLocked` (`candidatesourceflow.go:192-232`).
+  - The seed registers `Location: "synthetic-memory"` with all checks `Passed` (`candidatesource.go:242`).
+  - `Verify`, `Abandon` and `Retire` have no caller.
+- **Bytes.** `keepSource` puts each original into the HYB-191 evidence store as `evidence.SourceOriginal` (`candidatesourceflow.go:90`, `preservation.go:159-162`), and `keepManifest` encodes the manifest (`preservation.go:164-185`).
+  - `evidencestore` encrypts with AES-GCM (`crypto.go:45`) under a process-only key, in a memory backend (`memory.go`).
+  - Bytes and registries are lost on restart by the owner's pre-launch decision (`HYB-191/design.md:41`, `:151`).
+  - Holds go through `placeHold` (`preservationretention.go:111`).
+- **Connectors (HYB-185).**
+  - `s.envelopes` is built (`connectorsettings.go:100`).
+  - The collector submits envelopes (`collector.go:421-446`).
+  - The trust push admits by peer fingerprint and path workspace and submits envelopes only (`sourcepush.go:144-207`, `pushBody` `:34-36`).
+  - Collections are journaled through `modules/appendjournal` (`connectorjournal.go:40-46`, `:117`).
+  - `Effective` sets `Countable` (`connectors/registry.go:716`). Synthetic collections are never countable.
+  - Eviction keeps collections that `intake.References` names, read from the charge producer's registry only (`connectorjournal.go:198-199`).
+- **Envelopes.** `sourceenvelope.Apply` always returns `Blocked` on data grace, calculation lock, issuance lock and late data (`store.go:242-248`, `types.go:64`). Envelopes are not journaled.
+  - HYB-460 holds the prerequisites for unblocking it (`HYB-185/design.md:1037-1043`): durable envelopes, too-high revisions, abandoned rows, counting only through the effective collection, and per-kind consumption.
+- **S03.** The live S03 is `LiveImports` (`apps/console/src/App.tsx:1314`, `modules/sources/pages/live-imports/api.ts:45`). It is served by the Python `focus_local` service at `/api/local-imports` (`modules/focus_local/http_service.py:96-125`), not by Go intake. Without `service=local`, S03 is the receipt reader (`App.tsx:183`).
+- **S05.** `EvidenceScreen` is backed by the Python `/api/local-evidence` (`evidence/api.ts:143`). `EvidencePreservation` is the Go HYB-191 view (`App.tsx:151`, `:1286`).
+- **Python.** `modules/focus_import` and `modules/focus_local` keep their own receipts, quarantine and storage. The HYB-185 join is blocked on D05 and D07.
+
+- **Second `intake.Limits`.** `preservation.go:115` builds limits for the evidence reproducer. `evidencelink/reproduce.go:347-348` rebuilds a fresh intake registry from preserved bytes to replay a bundle. These limits must equal the producer's, or a reproduction refuses what was accepted (inferred risk). Step 2 derives both from one settings value.
+
+# 2. Decision
+
+- **Reuse what exists.** Extend `modules/intake`. Add one new package, `modules/sourcefile`, for streaming, limits, content-safety checks and parsing. Its name is free (`ls modules` on 2026-11-30).
+  - Bytes that pass go to the existing evidence store through `keepSource`.
+  - Persistence uses `appendjournal`.
+  - File push reuses the trust admission of `sourcePush`.
+- **Check before commit.** Size, ratio, structure, content safety, antivirus and the field allowlist all run during one streamed pass into a bounded, process-only scratch buffer. That buffer is encrypted with an ephemeral key and is never evidence.
+  - Only a file that passes every check reaches `keepSource` and intake.
+  - A refused file keeps only digest, size, format, reason and time. No byte of it is kept, logged or bundled.
+  - The mapping is the allowlist (AR-05 "허용 필드"): any column or field it does not name means `Bodies=Found`.
+- **Checks are run, not declared.** The server derives `Size`, `Expanded`, `Scan`, `Syntax` and `Bodies` itself. A caller-stated result is refused, except on the existing sample seed path.
+- **DB-06 detection is best effort.** The real control is serving. An original is only ever served as a download, with the constant headers in section 3, and is never rendered. Detection adds reasons and refusals. It does not claim completeness against hex-escaped PDF names, object streams, `javascript:` URLs, iframe, object or SVG.
+- **Antivirus is an external system.** Its only implementation is a synthetic test-signature scanner for sample and test modes. In operational mode, a missing scanner means `Scan=NotRun`, which rejects (D07).
+- **Synthetic stays synthetic.** An artifact linked to a non-countable collection may be sealed but never published as billing input.
+- **RT-01.** A pure module-level fold of envelope chains, with tests. Wiring it stays blocked on HYB-460 and the RT-01 rules, because a second consumption path would bypass `Apply` (stated).
+- **Persistence: journal now, and mark what lost its originals.**
+  - Intake metadata, staged rows and manifests are journaled. Bytes stay in memory under the owner's HYB-191 decision.
+  - After a restart, every artifact whose bytes are gone stands `bytes_unavailable`, and every manifest that names one stands `originals_unavailable`.
+  - Such a manifest is refused for final calculation, for reproduction and as the base of a new publication.
+  - Receiving the same bytes again (equal digest) re-attaches the original and clears the mark.
+  - Deferring was rejected: without the journal a restart loses the manifests themselves. With it, nothing is used without its original.
+- **Alternatives rejected:**
+  - Storing first and checking afterwards (review B1).
+  - Publishing without the conflicting rows (review B2).
+  - Treating the Python `focus_local` S03 as the Go intake view (D05, D07).
+
+# 3. Provisional defaults
+
+All are recorded for the owner's confirmation. Integer settings use `AccessSetting`; strings use flags.
+
+| Decision | Value | Setting or constant | Reference |
+| --- | --- | --- | --- |
+| Source stable identifier | document = provider, source account, scope, document number. Rows: the source's row id; without one, file revision plus row locator. Installation is omitted, because one installation holds one registry; it is added where keys leave the installation (exports, bundles) | constant | HB-06 (`requirements.md:113`) |
+| Event keys | `source_event_id`. A correction chain is keyed by its root; the newest current envelope wins | constant | RT-01 |
+| Preservation store | `evidencestore` memory backend, AES-GCM, process key; not durable | constant (owner, HYB-191) | HB-06-D |
+| Maximum file size | 64 MiB (1–4096) | setting `intake_max_file_mib` | HB-06-D |
+| Decompression ratio | 20 (1–1000); expanded total ≤ 4 × maximum file | setting `intake_max_ratio` | HB-06-D |
+| Antivirus | none in operational mode, so uploads are rejected; synthetic scanner in sample/test only | flag `--intake-scanner=none` | D07 |
+| Field allowlist (AR-05) | the mapping's columns; anything else gives `Bodies=Found` before commit | constant | AR-05; review B1 |
+| Refused files | metadata only (digest, size, format, reason, time), kept for 30 days (1–365) | setting `intake_refusal_days` | AR-05; review B1 |
+| Conflict scope | the whole subject blocks; publishing without conflicting keys is not offered | constant | HB-06 completeness; review B2 |
+| Document behind / equal bytes under two documents | blocking | settings `intake_block_behind` = 1, `intake_block_same_bytes` = 1 (0–1) | HB-186 plan.md:141, :196; review B2 |
+| Extraction verification | a human other than the uploader (the connection, for pushes) and the extractor confirms every amount and currency against its locator. Evidence: the comparison record id | constant | AR-03 |
+| Artifact metadata (AR-03) | sender, recipient, original number and stated totals are required on originals | constant | AR-03 |
+| Who publishes / retires | `publish_inputs`, not the uploader / `retire_sources` proposer plus a different approver | constant | HB-186 undecided |
+| Capacities | artifacts 10000 per workspace; records 2000000; chunk 10000 rows; manifests 1000 per subject; global records 20000000, reserved atomically | settings `intake_artifacts`, `intake_records`, `intake_chunk_rows`, `intake_manifests`, `intake_records_total` | HB-06 ≥ 100k rows |
+| Retention | unsealed 30 days (1–365); retired artifacts and superseded manifests 3650 days (30–36500); never while referenced or held | settings `intake_unsealed_days`, `intake_retention_days` | retention-access.md:73; D06 |
+| Safe view | cells starting with `=`, `+`, `-`, `@`, tab or CR get a `'` prefix. Bidi controls (U+202A–202E, U+2066–2069, U+200E, U+200F, U+061C) are shown as visible escapes. Machine values are unchanged | constant | DB-06 |
+| Original download | `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Content-Type: application/octet-stream`, `Content-Security-Policy: sandbox; default-src 'none'`, `Cache-Control: no-store` | constant | DB-06 |
+
+# 4. Review conditions
+
+The independent design review returned PASS with conditions and three blocking findings. Steps 3, 4, 7 and 8 need a bounded re-review of this revision before they start.
+
+- **B1, AR-05 and DB-06.**
+  - Check before commit: one streamed pass, an ephemeral scratch buffer, and storage only after passing.
+  - Refused files keep metadata only.
+  - The mapping is the allowlist.
+  - Applied in steps 3 and 4.
+- **B2, completeness.**
+  - Behind and same-bytes block by default.
+  - The option to publish without conflicting rows is dropped, so every manifest is complete or not published.
+  - Applied in step 7.
+- **B3, durable bytes.** Journal now, and mark `bytes_unavailable` and `originals_unavailable` on restart. Marked manifests are refused for final use, reproduction and as a base; re-attaching the same digest clears the mark. Applied in step 8, with consumer checks in the candidate source path and the evidence reproducer.
+- **Non-blocking findings, all applied:**
+  - the reproducer limits;
+  - best-effort detection plus the download control;
+  - full formula and bidi escaping;
+  - AR-03 metadata, and the verifier separated from a pushing connection;
+  - pushes gated by a collection link;
+  - an atomic global capacity;
+  - why installation is omitted from the receive key;
+  - the blocked list;
+  - the tests.
+
+# 5. Steps
+
+Each step merges on its own, keeps `go test -race ./...` green, keeps files under 1,500 lines, and records its review in `docs/features/HYB-187/review.md`. Sizes are estimates.
+
+## Step 1. Refusal announcements, per-workspace locking, cached pictures (~700; DBA and financial review)
+
+- **Files.** `modules/intake`: `registry.go`, `manifest.go`, `types.go`, a new `cache.go`, tests.
+- **Changes.**
+  - `StatusView.WouldRefuse` takes one of `blocked`, `empty_first`, `manifest_limit` or `none`. It is computed by the function `Publish` uses.
+  - Per-workspace mutexes guard workspace data.
+  - Global capacities (artifacts and records across workspaces) are reserved with an atomic compare-and-add before the workspace change and released on failure. The workspace lock is held only once the reservation has succeeded.
+  - Each subject caches its picture, invalidated on every change.
+- **Invariants.**
+  - `Publish` refuses if and only if `WouldRefuse` is not `none`.
+  - The cached picture equals a fresh one.
+  - The global total never exceeds its cap under concurrency.
+
+## Step 2. Limits as settings and retention (~600; DBA and financial review)
+
+- **Files.** New `apps/api/server/intakesettings.go`. `approvalnormalized.go:127` and `preservation.go:115` take one shared `intake.Limits`. New `modules/intake/retention.go`, tests.
+- **Changes.** `Evict(now, unsealed, retention, keep)` removes old artifacts and manifests. It keeps each subject's latest manifest and whatever `keep` names: runs, bundles, holds and connector references. Tombstones are id and digest, and re-registering a tombstoned id is refused.
+- **Refusals.** Out-of-range settings; a capacity below what is stored.
+
+## Step 3. Checked streaming, DB-06 and antivirus before commit (~900; security review; re-review)
+
+- **Files.** New `modules/sourcefile`: `stream.go`, `safety.go`, `scanner.go`, `scratch.go`, tests and fixtures. `candidatesourceflow.go` routes through it.
+- **Stream.**
+  - One pass computes SHA-256, size and a format sniff.
+  - gzip and zip are expanded under byte and ratio caps. Nested or encrypted archives and path traversal are refused.
+  - The pass writes to an ephemeral, encrypted scratch buffer capped at the maximum size. The buffer is wiped on every outcome.
+- **Checks.**
+  - XLSX: `vbaProject.bin`, `externalLinks/`, `connections.xml`, external relationship targets.
+  - PDF: `/JavaScript`, `/JS`, `/Launch`, `/URI`, `/GoToR`, `/OpenAction`, `/AA`, `/EmbeddedFile`, including hex-escaped names (`#4A`) and names inside object streams that the checker can inflate. An object stream it cannot inflate gives `Scan=Failed` (`unscannable_stream`).
+  - HTML and SVG: `<script>`, `<iframe>`, `<object>`, `<embed>`, `on*` attributes, `javascript:` URLs.
+  - The antivirus port.
+- **Commit.** Only a fully passing file goes to `keepSource`, which must return the same digest. Then it is registered.
+- **Invariants.**
+  - A refused file leaves no byte in the evidence store, logs or bundles.
+  - The package imports no `net` and no renderer.
+  - Detection is best effort; the download headers are the control.
+- **Refusals.** Size or ratio exceeded; a nested or encrypted archive; any safety reason; `Scan=NotRun`; a digest mismatch.
+
+## Step 4. Allowlisted parsing with locators, AR-05 (~800; financial and DBA review; re-review)
+
+- **Files.** New `modules/sourcefile/parse.go` (CSV and JSON lines). `modules/intake/types.go`: `Record.Locator` and the artifact metadata `Sender`, `Recipient`, `OriginalNumber`, `StatedTotals`. Tests.
+- **Ordering.** Parsing runs inside the step 3 pass, before commit. Any header or JSON field outside the mapping gives `Bodies=Found`, and the file is refused under B1.
+- **Values.** Amounts use `packages/primitives/decimal`, never floats. Ids and decimals are kept as text. Rows go to `Stage` in chunks after commit.
+- **Refusals.** A missing mapped column; a duplicated header; a malformed number or currency; row or cell limits; missing AR-03 metadata.
+
+## Step 5. Extraction candidates and verification, AR-03 (~700; financial review)
+
+- **Files.** `modules/intake/registry.go`, new `extraction.go`, `modules/sourcefile/extract.go` (port), tests.
+- **Changes.**
+  - A derived artifact names its original, method and a per-record locator.
+  - `Verify` needs a human other than the uploader and the extractor. For a pushed original, the uploader is the trust connection, and the verifier must be a human outside that connection's binding approvers.
+  - The evidence must confirm every record digest.
+  - The only extractor is a synthetic fixture extractor, which can produce decimal and currency misreads.
+- **Refusals.** Self-verification; an assistant or system actor; partial evidence; an original that is `bytes_unavailable`.
+
+## Step 6. Checked link to an effective collection (~450; financial and tenant review)
+
+- **Files.** `modules/intake` (`Linker` port), `apps/api/server/intakelink.go`, tests.
+- **Rules.**
+  - `Spec.Collection` must name a completed collection in the same workspace whose provider, scope, period and kind are `provider_original` and match the subject.
+  - `Status` and `Publish` re-check it: `collection_not_effective` or `collection_not_countable`.
+  - Another workspace answers not-found.
+
+## Step 7. Completeness policies (~400; financial review; re-review)
+
+- **Files.** `modules/intake/manifest.go`, tests.
+- **Changes.** The settings `intake_block_behind` and `intake_block_same_bytes` turn their lists into blockers. Conflicts always block the subject.
+- **Invariant.** A manifest exists only for a subject without conflict, unreadable document or enabled behind or same-bytes finding.
+
+## Step 8. Intake journal and unavailable originals (~850; DBA and financial review; re-review)
+
+- **Files.** New `apps/api/server/intakejournal.go` and `modules/intake/journal.go` (`Op`, `Restore`, `Recorder`, as in `connectors/journal.go`). `candidatesourceflow.go` (`verifySource`) and `evidencelink` reproducer checks. Tests.
+- **Journaled.** Registrations, chunks, verifications, seals, abandonments, retirements, manifests and tombstones, appended before the change is confirmed.
+- **Restart.**
+  - Replay runs before any command.
+  - Each artifact is checked against the evidence store, giving `bytes_unavailable` where its bytes are gone.
+  - Manifests naming such an artifact get `originals_unavailable`. `Manifest` and `Status` show it.
+  - The candidate path, the reproducer and `Publish` (as a base) refuse it with `originals_unavailable`.
+  - `source_reattach` with equal bytes clears the mark.
+- **Refusals.** A corrupt journal stops start-up with `ErrConfig`; a limit below stored content stops start-up; re-attaching with a different digest.
+
+## Step 9. Commands, permissions, upload, reads and download (~900; tenant, security and public-contract review)
+
+- **Files.** New `apps/api/server/intakecmds.go`, `intakeupload.go`, `intakeread.go`, tests. `modules/auth/types.go` gets new actions `import_sources`, `verify_extractions`, `publish_inputs` and `retire_sources`. Also `openapi.go` and `boundary.go`.
+- **Commands.**
+  - `source_upload`: streamed, behind session and CSRF, capped before reading.
+  - `source_reattach`.
+  - `extraction_verify`.
+  - `source_publish`.
+  - `source_retire_propose|approve`.
+  - `source_abandon`.
+- **Reads.** Subject status with `WouldRefuse` and marks; artifacts; manifest records; and the safe view, which escapes per section 3.
+- **Download.** `GET .../artifacts/{id}/original` uses the existing evidence download permission and the constant headers.
+- **Refusals.**
+  - another workspace (404);
+  - self-approval;
+  - an API client on an approval;
+  - an assistant actor;
+  - a stale manifest number;
+  - an upload over the cap.
+
+## Step 10. File push over trust connections, AR-02 (~600; security and tenant review)
+
+- **Files.** `sourcepush.go`, new `sourcefilepush.go`, tests.
+- **Admission.** `POST /api/v1/sources/{workspace}/files` reuses `peerFingerprint`, `verifierFor`, `admit`, `pushBinding` and `verify`. The signature covers the file digest.
+- **Collection required.** A pushed file must name a collection of the binding, which step 6 checks. A push without one is refused (`collection_required`), so a push cannot skip the countability gate.
+- **Refusals.** Every `sourcePush` refusal; a provider or scope mismatch; a file over the cap; the stand-in.
+
+## Step 11. RT-01 event fold, module only (~600; financial review)
+
+- **Files.** New `modules/intake/events.go`, tests.
+- **Changes.** `FoldEvents(subject, []EventRow)` returns one event-key document version holding the current member of each chain, keyed by the root.
+- **Refusals.** A cycle, a fork, an unknown predecessor, mixed kinds.
+- **Wiring.** No server caller; wiring is blocked.
+
+## Step 12. Screens S03 and S05 (~900; ui-designer review; owner screen verification)
+
+- **Files.** New `apps/console/src/modules/sources/pages/imports-service/` (S03 Go intake panel) and `pages/evidence/SourceOriginals.tsx`, API clients, EN/KO/AR copy, tests.
+- **S03.**
+  - Shows revisions, hashes, sizes, rows, check reasons, refused-file metadata, conflicts, behind and same-bytes findings, `WouldRefuse`, `originals_unavailable` and the collection link.
+  - Actions: upload, re-attach, verify, publish, retire and abandon.
+  - The Python S03 stays a separately labelled source.
+- **S05.** Shows the original (download only), the safe view and the machine file as distinct items, and the extraction side by side by locator with the verifier.
+- **Rules.** `service-screen-style.md`, the terminology guide and `hb-screen-regression`. Synthetic data is labelled.
+
+# 6. Tests
+
+- **Per step.** The literal refusals above, against a second workspace that exists, and every setting at its minimum, maximum and out of range.
+- **Properties.**
+  - `WouldRefuse` and cache equivalence (step 1).
+  - No conflicting key in any manifest (step 7).
+  - Fold order independence (step 11).
+  - Journal replay equals live state (step 8).
+- **Reviewer additions.**
+  - No byte of a body-bearing or refused file is found in the evidence store, logs or bundles: a sentinel byte string is searched for (steps 3 and 4).
+  - Hex-escaped PDF names and names inside object streams are detected; an uninflatable object stream is refused (step 3).
+  - The download response has exactly the constant headers (step 9).
+  - Concurrent workspaces hitting the global capacity never exceed it (step 1).
+  - A manifest with an unavailable original is refused by the candidate path, the reproducer and `Publish`, and accepted after re-attaching (step 8).
+  - A pushed file cannot be verified by its connection or that connection's binding approvers (step 5).
+  - Formula prefixes for `= + - @`, tab and CR, and bidi escapes (step 9).
+- **HB-06 acceptance, synthetic.** More than 100,000 rows uploaded, interrupted and received again; counts, sums and hashes equal; conflicts never published.
+- **Other fixtures.**
+  - DB-06: HTML, SVG and formula payloads; PDF with an external URI and JavaScript; XLSX with a macro and an external connection; a zip bomb; a nested archive; path traversal. Long ids and decimals are kept.
+  - AR-03: misreads blocked until verified.
+  - AR-02: the file-push negatives.
+- **Mutation runs.** Per step, cleaning GOCACHE per batch.
+- **Not tested.** Real provider files, a real antivirus or OCR engine, a real certificate authority, other operating systems.
+
+# 7. Out of scope and blocked
+
+- **Blocked on D07.**
+  - A real antivirus engine, so operational uploads are rejected until one is configured.
+  - Real OCR or PDF extraction.
+  - Real provider files and formats.
+  - A real supported spreadsheet application for the DB-06 format, precision and safety check (`detailed-requirements.md` DB-06).
+  - XLSX and Parquet parsing beyond the safety checks (inferred: no library in `go.mod`).
+- **Blocked on AR-05 policy per source.** Each source's allowed-field list beyond the mapping, and its approval. Until then, the mapping is the only allowlist.
+- **Blocked on HYB-460 and the RT-01 rules.** Wiring the event fold; manifests from envelopes; `sourceenvelope.Apply`.
+- **Blocked on D05 and D07: the Python join.** The `focus_import` and `focus_local` data stay separate; "nothing may read both for one period" remains an operating rule.
+- **Blocked on the owner's HYB-191 decision.** Durable bytes. Until then, `originals_unavailable` after a restart.
+- **Blocked on D06.** The final retention periods and deletion of originals.
+- **Owner screen verification for step 12.** Design review and source inspection are not screen acceptance.
+- **Out of scope.** HB-07 and later manifest consumers; deployment; screens other than S03 and S05.
+
+## Re-review conditions (steps 3 and 8)
+
+- **Scratch buffer.** If it is in memory, cap concurrent uploads, because each buffer can reach 64 MiB. If it is on disk, encrypt it under a key held only by the process, sweep it at start, and give it owner-only permissions. In both cases, logs carry field names and reasons, never values.
+- **Re-attach.** `source_reattach` takes its bytes only from the request, never from a digest lookup in the store. It finds the artifact only in the session's workspace (another workspace answers 404) and re-runs the full step 3 pass.

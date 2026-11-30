@@ -15,11 +15,12 @@ import (
 const locationAttempts = 4
 
 type Store struct {
-	mu     sync.RWMutex
-	ring   *keyring
-	random io.Reader
-	data   *memory
-	ledger Ledger
+	mu        sync.RWMutex
+	ring      *keyring
+	random    io.Reader
+	data      *memory
+	ledger    Ledger
+	verifiers []*Verifier
 }
 
 func New(config Config) (*Store, error) {
@@ -141,6 +142,21 @@ func (s *Store) Confirm(workspaceID, artifactID, digest, location, receipt strin
 	defer s.mu.RUnlock()
 	held := s.data.objects[location]
 	return held != nil && held.failed == nil && held.workspace == workspaceID && held.artifact == artifactID && held.digest == digest && sameDigest(held.receipt, receipt)
+}
+
+func (s *Store) ConfirmRemote(workspaceID, artifactID, digest string, size int64, custody evidence.Custody) (string, bool) {
+	if !s.ready() || custody.Kind != evidence.Remote || custody.Evidence == "" {
+		return "", false
+	}
+	s.mu.RLock()
+	verifiers := append([]*Verifier(nil), s.verifiers...)
+	s.mu.RUnlock()
+	for _, v := range verifiers {
+		if assurance, ok := v.attests(workspaceID, artifactID, digest, size, custody); ok {
+			return assurance, true
+		}
+	}
+	return "", false
 }
 
 func reasonOf(err error) evidence.LossReason {

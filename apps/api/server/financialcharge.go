@@ -8,6 +8,7 @@ import (
 
 	"github.com/myblueton-sw/hybrid_billing/modules/approvals"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/evidence"
 	"github.com/myblueton-sw/hybrid_billing/modules/pricingpolicy"
 )
 
@@ -16,6 +17,7 @@ type financialChargeBinding struct {
 	Subject                                                  approvals.Subject
 	Policy                                                   int
 	RequestReason, DecisionReason                            string
+	Correction, Supersedes                                   string
 }
 
 func (s *Server) financialChargeRecord(workspace, id string) (approvals.RequestView, financialChargeBinding, error) {
@@ -62,7 +64,7 @@ func (s *Server) requestFinancialCharge(ctx commands.Context) (approvals.Request
 	if !exists && s.financialApprovalCount() >= approvalCap {
 		return approvals.RequestView{}, commands.Fail(commands.PrerequisiteFailed)
 	}
-	if exists && (old.Workspace != ctx.Workspace || old.Requester != ctx.User || old.Candidate != ctx.Fields["candidate"] || old.CandidateDigest != ctx.Fields["digest"]) {
+	if exists && (old.Workspace != ctx.Workspace || old.Requester != ctx.User || old.Candidate != ctx.Fields["candidate"] || old.CandidateDigest != ctx.Fields["digest"] || old.Correction != ctx.Fields["correction"]) {
 		return approvals.RequestView{}, commands.Fail(commands.EvidenceStale)
 	}
 	if !exists {
@@ -92,7 +94,7 @@ func (s *Server) requestFinancialCharge(ctx commands.Context) (approvals.Request
 	if err != nil {
 		return v, financialPolicyError(err)
 	}
-	s.financialCharges[ctx.Target] = financialChargeBinding{Workspace: ctx.Workspace, Candidate: ctx.Fields["candidate"], CandidateDigest: ctx.Fields["digest"], Requester: ctx.User, Subject: subject, Policy: v.Policy, Digest: v.Digest, RequestReason: ctx.Rationale}
+	s.financialCharges[ctx.Target] = financialChargeBinding{Workspace: ctx.Workspace, Candidate: ctx.Fields["candidate"], CandidateDigest: ctx.Fields["digest"], Requester: ctx.User, Subject: subject, Policy: v.Policy, Digest: v.Digest, RequestReason: ctx.Rationale, Correction: ctx.Fields["correction"]}
 	return v, nil
 }
 
@@ -101,11 +103,32 @@ func (s *Server) decideFinancialCharge(ctx commands.Context, kind string) (appro
 	if err != nil || v.Digest != ctx.Fields["digest"] || v.State != approvals.StatePending {
 		return approvals.RequestView{}, commands.Fail(commands.EvidenceStale)
 	}
-	if err := s.checkFinancialChargeEvidence(ctx.Workspace, ctx.Target, b); err != nil {
+	e, err := s.checkFinancialChargeEvidence(ctx.Workspace, ctx.Target, b)
+	if err != nil {
 		return approvals.RequestView{}, err
 	}
-	v, err = s.approvals.Decide(ctx.Workspace, ctx.Target, approvals.Decision{Verdict: kind, Reason: ctx.Fields["reason"]}, approvals.Actor{ID: ctx.User, Kind: approvals.KindHuman})
-	if err != nil {
+	decide := func() error {
+		decided, err := s.approvals.Decide(ctx.Workspace, ctx.Target, approvals.Decision{Verdict: kind, Reason: ctx.Fields["reason"]}, approvals.Actor{ID: ctx.User, Kind: approvals.KindHuman})
+		v = decided
+		return err
+	}
+	if kind == approvals.VerdictApprove {
+		if s.preserve == nil {
+			return approvals.RequestView{}, commands.Fail(commands.DependencyUnavailable)
+		}
+		plan, err := s.preserve.prepareSeal(sealRequest{workspace: ctx.Workspace, request: ctx.Target, evidence: e, correction: evidence.CorrectionReason(b.Correction)})
+		if err != nil {
+			return approvals.RequestView{}, sealFailure(err)
+		}
+		if _, err := s.preserve.seal(plan.spec, decide); err != nil {
+			var refused decisionError
+			if errors.As(err, &refused) {
+				return v, financialPolicyError(refused.err)
+			}
+			return approvals.RequestView{}, sealFailure(err)
+		}
+		b.Supersedes = plan.spec.Supersedes
+	} else if err := decide(); err != nil {
 		return v, financialPolicyError(err)
 	}
 	b.DecisionReason = ctx.Rationale
@@ -125,23 +148,29 @@ func financialChargeReview(v approvals.RequestView, b financialChargeBinding) ma
 	for kind, digest := range v.Subject.Digests {
 		fields[kind+"_digest"] = digest
 	}
+	if b.Correction != "" {
+		fields["correction"] = b.Correction
+	}
+	if b.Supersedes != "" {
+		fields["supersedes"] = b.Supersedes
+	}
 	return fields
 }
 
-func (s *Server) checkFinancialChargeEvidence(workspace, target string, b financialChargeBinding) error {
-	subject, err := s.financialSubjectLocked(workspace, target, b.Candidate, b.CandidateDigest)
+func (s *Server) checkFinancialChargeEvidence(workspace, target string, b financialChargeBinding) (financialEvidence, error) {
+	e, err := s.financialEvidenceLocked(workspace, target, b.Candidate, b.CandidateDigest)
 	if err != nil {
-		return financialChargeEvidenceError(err)
+		return financialEvidence{}, financialChargeEvidenceError(err)
 	}
-	if !reflect.DeepEqual(subject, b.Subject) {
-		return commands.Fail(commands.EvidenceStale)
+	if !reflect.DeepEqual(e.Subject, b.Subject) {
+		return financialEvidence{}, commands.Fail(commands.EvidenceStale)
 	}
 	policy, err := s.currentOwnedFinancialPolicyLocked(workspace)
 	if err != nil {
-		return financialChargeEvidenceError(err)
+		return financialEvidence{}, financialChargeEvidenceError(err)
 	}
 	if policy.Revision != b.Policy || policy.Approvals != 1 {
-		return commands.Fail(commands.EvidenceStale)
+		return financialEvidence{}, commands.Fail(commands.EvidenceStale)
 	}
-	return nil
+	return e, nil
 }

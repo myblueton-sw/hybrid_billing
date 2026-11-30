@@ -11,10 +11,33 @@ import (
 )
 
 type instance struct {
-	custody Custody
-	lost    bool
-	reason  LossReason
-	order   uint64
+	custody   Custody
+	lost      bool
+	reason    LossReason
+	order     uint64
+	assurance string
+}
+
+type confirmation struct {
+	digest    string
+	size      int64
+	assurance string
+}
+
+func (c Custody) confirmable() bool {
+	return c.Kind == Product || c.Evidence != ""
+}
+
+func (a *artifact) confirmedBy(c *confirmation) bool {
+	return c != nil && c.digest == a.spec.Digest && c.size == a.spec.Size
+}
+
+func (r *Registry) confirm(workspaceID, id, digest string, size int64, c Custody) (string, bool) {
+	if c.Kind == Product {
+		return "", r.receipts.Confirm(workspaceID, id, digest, c.Location, c.Receipt)
+	}
+	assurance, ok := r.receipts.ConfirmRemote(workspaceID, id, digest, size, c)
+	return assurance, ok && assurance != ""
 }
 
 type artifact struct {
@@ -205,10 +228,13 @@ func (r *Registry) Register(spec ArtifactSpec) (ArtifactState, error) {
 		return "", ErrInvalid
 	}
 	print := join(spec.ID, string(spec.Kind), spec.Version, spec.Digest, strconv.FormatInt(spec.Size, 10), string(spec.Custody.Kind), spec.Custody.Location, spec.Custody.Receipt, stamp(spec.Custody.VerifiedUntil), spec.Custody.Evidence, string(spec.Marker), join(spec.Links...))
-	confirmed := spec.Custody.Kind != Product
+	var confirmed *confirmation
+	if !spec.Custody.confirmable() {
+		confirmed = &confirmation{digest: spec.Digest, size: spec.Size}
+	}
 	for {
 		ws := r.find(spec.WorkspaceID)
-		if confirmed && ws == nil {
+		if confirmed != nil && ws == nil {
 			made, err := r.obtain(spec.WorkspaceID)
 			if err != nil {
 				return "", err
@@ -220,14 +246,15 @@ func (r *Registry) Register(spec ArtifactSpec) (ArtifactState, error) {
 				return state, err
 			}
 		}
-		if !r.receipts.Confirm(spec.WorkspaceID, spec.ID, spec.Digest, spec.Custody.Location, spec.Custody.Receipt) {
+		assurance, ok := r.confirm(spec.WorkspaceID, spec.ID, spec.Digest, spec.Size, spec.Custody)
+		if !ok {
 			return "", ErrRejected
 		}
-		confirmed = true
+		confirmed = &confirmation{digest: spec.Digest, size: spec.Size, assurance: assurance}
 	}
 }
 
-func (r *Registry) register(ws *workspace, spec ArtifactSpec, print string, confirmed bool) (ArtifactState, bool, error) {
+func (r *Registry) register(ws *workspace, spec ArtifactSpec, print string, confirmed *confirmation) (ArtifactState, bool, error) {
 	r.enter(ws)
 	defer ws.mu.Unlock()
 	if ws.buried(artifactRecord, spec.ID) {
@@ -239,7 +266,7 @@ func (r *Registry) register(ws *workspace, spec ArtifactSpec, print string, conf
 		}
 		return held.state, true, nil
 	}
-	if !confirmed {
+	if confirmed == nil {
 		return "", false, nil
 	}
 	r.mu.Lock()
@@ -252,7 +279,7 @@ func (r *Registry) register(ws *workspace, spec ArtifactSpec, print string, conf
 	}
 	spec.Custody.VerifiedUntil = spec.Custody.VerifiedUntil.UTC()
 	spec.Links = append([]string(nil), spec.Links...)
-	made := &artifact{spec: spec, print: print, state: Registered, instances: []*instance{{custody: spec.Custody}}, bundles: map[string]*bundle{}, registered: ws.now, changed: ws.now}
+	made := &artifact{spec: spec, print: print, state: Registered, instances: []*instance{{custody: spec.Custody, assurance: confirmed.assurance}}, bundles: map[string]*bundle{}, registered: ws.now, changed: ws.now}
 	if spec.Custody.Kind == Product {
 		r.locations[spec.Custody.Location] = owner{spec.WorkspaceID, spec.ID}
 	}
@@ -278,59 +305,71 @@ func (r *Registry) AddCustody(workspaceID, id string, custody Custody) (time.Tim
 		return time.Time{}, ErrNotFound
 	}
 	custody.VerifiedUntil = custody.VerifiedUntil.UTC()
-	until, digest, err := r.addCustody(ws, workspaceID, id, custody, "")
-	if digest == "" {
+	until, need, err := r.addCustody(ws, workspaceID, id, custody, nil)
+	if need == nil {
 		return until, err
 	}
-	if !r.receipts.Confirm(workspaceID, id, digest, custody.Location, custody.Receipt) {
+	assurance, ok := r.confirm(workspaceID, id, need.digest, need.size, custody)
+	if !ok {
 		return time.Time{}, ErrRejected
 	}
-	until, _, err = r.addCustody(ws, workspaceID, id, custody, digest)
+	until, need, err = r.addCustody(ws, workspaceID, id, custody, &confirmation{digest: need.digest, size: need.size, assurance: assurance})
+	if need != nil {
+		return time.Time{}, ErrConflict
+	}
 	return until, err
 }
 
-func (r *Registry) addCustody(ws *workspace, workspaceID, id string, custody Custody, confirmed string) (time.Time, string, error) {
+func (r *Registry) addCustody(ws *workspace, workspaceID, id string, custody Custody, confirmed *confirmation) (time.Time, *confirmation, error) {
 	r.enter(ws)
 	defer ws.mu.Unlock()
 	if ws.buried(artifactRecord, id) {
-		return time.Time{}, "", ErrConflict
+		return time.Time{}, nil, ErrConflict
 	}
 	held := ws.artifacts[id]
 	if held == nil {
-		return time.Time{}, "", ErrNotFound
+		return time.Time{}, nil, ErrNotFound
 	}
 	if held.state == Deleted {
-		return time.Time{}, "", ErrRejected
+		return time.Time{}, nil, ErrRejected
 	}
+	need := &confirmation{digest: held.spec.Digest, size: held.spec.Size}
 	if stored := held.find(custody.Kind, custody.Location); stored != nil {
 		switch {
 		case stored.lost:
-			return time.Time{}, "", ErrRejected
+			return time.Time{}, nil, ErrRejected
 		case custody.Kind == Product && stored.custody.Receipt != custody.Receipt:
-			return time.Time{}, "", ErrConflict
+			return time.Time{}, nil, ErrConflict
 		case custody.VerifiedUntil.After(stored.custody.VerifiedUntil):
-			stored.custody.VerifiedUntil, stored.custody.Evidence = custody.VerifiedUntil, custody.Evidence
+			if !held.confirmedBy(confirmed) {
+				return time.Time{}, need, nil
+			}
+			stored.custody.VerifiedUntil, stored.custody.Evidence, stored.assurance = custody.VerifiedUntil, custody.Evidence, confirmed.assurance
 			held.changed = ws.now
 		}
-		return stored.custody.VerifiedUntil, "", nil
+		return stored.custody.VerifiedUntil, nil, nil
 	}
-	if custody.Kind == Product && confirmed != held.spec.Digest {
-		return time.Time{}, held.spec.Digest, nil
+	if custody.confirmable() && !held.confirmedBy(confirmed) {
+		return time.Time{}, need, nil
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.taken(custody, workspaceID, id) {
-		return time.Time{}, "", ErrConflict
+		return time.Time{}, nil, ErrConflict
 	}
 	if len(held.instances) >= r.limits.Instances {
-		return time.Time{}, "", ErrLimit
+		return time.Time{}, nil, ErrLimit
 	}
 	if custody.Kind == Product {
 		r.locations[custody.Location] = owner{workspaceID, id}
 	}
-	held.instances = append(held.instances, &instance{custody: custody})
+	made := &instance{custody: custody}
+	if confirmed != nil {
+		made.assurance = confirmed.assurance
+	}
+	held.instances = append(held.instances, made)
 	held.changed = ws.now
-	return custody.VerifiedUntil, "", nil
+	return custody.VerifiedUntil, nil, nil
 }
 
 func (r *Registry) ReportLoss(workspaceID, id string, kind CustodyKind, location string, reason LossReason) (Listed, error) {
@@ -512,7 +551,7 @@ func (r *Registry) Artifact(workspaceID, id string) (ArtifactView, error) {
 	view := ArtifactView{Spec: held.spec, State: held.state, DeleteReason: held.reason, Restricted: r.barred(held), Bundles: len(held.bundles), Registered: held.registered, Changed: held.changed}
 	view.Spec.Links = append([]string(nil), held.spec.Links...)
 	for _, stored := range held.instances {
-		view.Instances = append(view.Instances, InstanceView{Custody: stored.custody, Lost: stored.lost, Reason: stored.reason})
+		view.Instances = append(view.Instances, InstanceView{Custody: stored.custody, Lost: stored.lost, Reason: stored.reason, Assurance: stored.assurance})
 	}
 	return view, nil
 }

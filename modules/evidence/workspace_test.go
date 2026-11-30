@@ -86,8 +86,14 @@ func TestAddCustodyAcceptsOnlyReceiptsTheStoreIssued(t *testing.T) {
 	if _, err := h.r.AddCustody("ws1", "a1", copy); err != nil || h.book.count() != asked {
 		t.Fatalf("a repeated copy: %v", err)
 	}
-	if _, err := h.r.AddCustody("ws1", "a1", remote("mirror", start.Add(day))); err != nil || h.book.count() != asked {
-		t.Fatalf("a remote copy: %v", err)
+	mirror := remote("mirror", start.Add(day))
+	if _, err := h.r.AddCustody("ws1", "a1", mirror); err != ErrRejected || h.book.count() != asked+1 {
+		t.Fatalf("an unattested remote copy: %v", err)
+	}
+	h.book.attest("ws1", "a1", spec.Digest, spec.Size, mirror)
+	asked = h.book.count()
+	if _, err := h.r.AddCustody("ws1", "a1", mirror); err != nil || h.book.count() != asked+1 {
+		t.Fatalf("a verified remote copy is confirmed once: %v", err)
 	}
 }
 

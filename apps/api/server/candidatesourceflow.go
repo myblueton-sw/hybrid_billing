@@ -86,6 +86,11 @@ func (p *normalizedCharges) stageSourceArtifact(prepared sourcePrepared, held *s
 	if state != intake.Staging && state != intake.Sealed {
 		return errCandidateInvalid
 	}
+	if p.keeper != nil {
+		if err := p.keeper.keepSource(spec, prepared.bodies[index]); err != nil {
+			return err
+		}
+	}
 	held.Artifacts[spec.ID] = true
 	rows := prepared.records[index]
 	for after, chunk := 0, 1; after < len(rows); chunk++ {
@@ -218,6 +223,11 @@ func (p *normalizedCharges) assembleSourceLocked(packet sourcePacket) (candidate
 	origin, err := p.verifySource(prepared, held)
 	if err != nil {
 		return candidateSource{}, err
+	}
+	if p.keeper != nil {
+		if err := p.keeper.keepManifest(prepared.subject, held.Manifest); err != nil {
+			return candidateSource{}, err
+		}
 	}
 	run, err := p.sourceRun(prepared, held)
 	if err != nil {

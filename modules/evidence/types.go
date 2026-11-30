@@ -184,9 +184,10 @@ func (r GapReason) known() bool {
 }
 
 type InstanceView struct {
-	Custody Custody
-	Lost    bool
-	Reason  LossReason
+	Custody   Custody
+	Lost      bool
+	Reason    LossReason
+	Assurance string
 }
 
 type ArtifactView struct {
@@ -368,6 +369,7 @@ type Download struct {
 
 type Receipts interface {
 	Confirm(workspaceID, artifactID, digest, location, receipt string) bool
+	ConfirmRemote(workspaceID, artifactID, digest string, size int64, custody Custody) (string, bool)
 }
 
 type DeletionToken struct {

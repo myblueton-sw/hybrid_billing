@@ -68,7 +68,25 @@ func NewVerifier(store *Store, config VerifierConfig) (*Verifier, error) {
 	if !store.ready() || config.Clock == nil || config.RecheckHours < MinRecheckHours || config.RecheckHours > MaxRecheckHours {
 		return nil, ErrInvalid
 	}
-	return &Verifier{store: store, clock: config.Clock, every: time.Duration(config.RecheckHours) * time.Hour, random: rand.Reader, records: map[string]*check{}, byPlace: map[string]string{}}, nil
+	made := &Verifier{store: store, clock: config.Clock, every: time.Duration(config.RecheckHours) * time.Hour, random: rand.Reader, records: map[string]*check{}, byPlace: map[string]string{}}
+	store.mu.Lock()
+	store.verifiers = append(store.verifiers, made)
+	store.mu.Unlock()
+	return made, nil
+}
+
+func (v *Verifier) attests(workspaceID, artifactID, digest string, size int64, custody evidence.Custody) (string, bool) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	held := v.records[custody.Evidence]
+	if held == nil {
+		return "", false
+	}
+	view := held.view
+	if view.Withdrawn || view.Workspace != workspaceID || view.Artifact != artifactID || view.Digest != digest || view.Size != size || view.Location != custody.Location || !view.VerifiedUntil.Equal(custody.VerifiedUntil) {
+		return "", false
+	}
+	return view.Assurance, view.Assurance != ""
 }
 
 func (v *Verifier) ready() bool {

@@ -2,6 +2,7 @@ package server
 
 import (
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/evidence"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
 )
 
@@ -67,7 +68,8 @@ func (s *Server) financialChargeDefinitions() []commands.Definition {
 			permission = commands.Permission{Action: gate.View, Kind: approvalKind, Fields: []string{approvalField}}
 		}
 		if kind == "request" {
-			fields = []commands.Field{{Name: "candidate", Type: commands.ID, Required: true}, {Name: "digest", Type: commands.Text, Required: true}}
+			fields = []commands.Field{{Name: "candidate", Type: commands.ID, Required: true}, {Name: "digest", Type: commands.Text, Required: true},
+				{Name: "correction", Type: commands.Enum, Values: []string{string(evidence.WrongItems), string(evidence.WrongSubject), string(evidence.Recalculated), string(evidence.ConfirmedInError)}}}
 		}
 		if approval {
 			permission.Action = gate.Approve

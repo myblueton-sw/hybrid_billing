@@ -451,10 +451,11 @@ func TestRetentionActorsAndEffectsAreConfined(t *testing.T) {
 				continue
 			}
 			seed := fn.Name.Name == "seedRetention"
+			ingest := src.name == "preservation.go" && fn.Name.Name == "actor" || src.name == "preservationretention.go" && (fn.Name.Name == "register" || fn.Name.Name == "retainBundle")
 			ast.Inspect(fn, func(n ast.Node) bool {
 				if name, ok := packageSelector(n, "retention"); ok && (name == "KindSystem" || name == "KindAssistant") {
 					found[name]++
-					if !seed {
+					if !seed && !(ingest && name == "KindSystem") {
 						t.Errorf("%s %s names retention.%s", src.name, fn.Name.Name, name)
 					}
 				}
@@ -462,7 +463,7 @@ func TestRetentionActorsAndEffectsAreConfined(t *testing.T) {
 					if seedOnlyCalls[sel.Sel.Name] {
 						found[sel.Sel.Name]++
 					}
-					if seedOnlyCalls[sel.Sel.Name] && !seed || never[sel.Sel.Name] {
+					if seedOnlyCalls[sel.Sel.Name] && !seed && !(ingest && (sel.Sel.Name == "Register" || sel.Sel.Name == "Refer")) || never[sel.Sel.Name] {
 						t.Errorf("%s %s calls retention %s", src.name, fn.Name.Name, sel.Sel.Name)
 					}
 				}
@@ -509,7 +510,7 @@ func TestRetentionActorsAndEffectsAreConfined(t *testing.T) {
 			})
 		}
 	}
-	if fmt.Sprint(found) != "map[Claim:1 KindSystem:2 Proceed:1 Refer:2 Register:1 Report:1 human actors:4 member actors:1]" {
+	if fmt.Sprint(found) != "map[Claim:1 KindSystem:3 Proceed:1 Refer:3 Register:2 Report:1 human actors:4 member actors:1]" {
 		t.Errorf("found %v", found)
 	}
 }

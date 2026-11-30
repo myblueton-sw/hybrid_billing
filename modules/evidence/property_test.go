@@ -419,7 +419,7 @@ func TestRandomHistoriesAgainstAModelAndInvariants(t *testing.T) {
 			made := Custody{Kind: Remote, Location: fmt.Sprintf("r%d", random.Intn(4))}
 			if roll := random.Intn(8); roll > 0 {
 				made.VerifiedUntil = clock.at.Add(time.Duration([]int{-3, 5, 30, 90, 400, 400, 400, 400}[roll]) * day).Truncate(time.Second)
-				made.Evidence = "ev"
+				made.Evidence = "check:ev"
 			}
 			return made
 		}

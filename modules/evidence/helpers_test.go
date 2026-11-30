@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -49,6 +50,22 @@ func (b *receiptBook) Confirm(workspaceID, artifactID, digest, location, receipt
 		return true
 	}
 	return !b.strict && (receipt == "receipt:"+strings.TrimPrefix(location, "store:") || receipt == "rc-"+location)
+}
+
+func (b *receiptBook) attest(workspaceID, artifactID, digest string, size int64, c Custody) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.issued[join("remote", workspaceID, artifactID, digest, strconv.FormatInt(size, 10), c.Location, c.Evidence, stamp(c.VerifiedUntil))] = true
+}
+
+func (b *receiptBook) ConfirmRemote(workspaceID, artifactID, digest string, size int64, c Custody) (string, bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.asked++
+	if b.issued[join("remote", workspaceID, artifactID, digest, strconv.FormatInt(size, 10), c.Location, c.Evidence, stamp(c.VerifiedUntil))] {
+		return "attested", true
+	}
+	return "test pattern", !b.strict && strings.HasPrefix(c.Evidence, "check:")
 }
 
 func (b *receiptBook) count() int {

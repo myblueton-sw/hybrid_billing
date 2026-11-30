@@ -47,7 +47,7 @@ func normalizedFixtureSetup(t *testing.T, transform bool, alter func([]normalize
 		t.Fatal(err)
 	}
 	life := lifecycleTestRegistry(t, []contracts.Event{{ID: "start", Kind: contracts.Start, From: contractDay(2026, 10, 1), Revision: 1}})
-	p, err := newNormalizedCharges(orgs, life, &sync.RWMutex{}, limits, DefaultAccessSettings().intakeLimits(candidatePage(limits)), input.Profile, target, func() time.Time { return time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC) })
+	p, err := newNormalizedCharges(orgs, life, &sync.RWMutex{}, limits, DefaultAccessSettings().intakeLimits(candidatePage(limits)), testSourceFiles(t), input.Profile, target, func() time.Time { return time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC) })
 	if err != nil {
 		t.Fatal(err)
 	}

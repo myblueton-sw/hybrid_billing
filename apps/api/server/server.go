@@ -91,6 +91,7 @@ type Config struct {
 	Plugins        PluginSettings
 	ServiceCatalog []byte
 	License        LicenseSettings
+	IntakeScanner  string
 }
 
 type Server struct {
@@ -341,6 +342,9 @@ func New(cfg Config) (*Server, error) {
 	if err := cfg.Access.validate(); err != nil {
 		return nil, err
 	}
+	if _, err := intakeScanner(cfg.IntakeScanner, cfg.Seed); err != nil {
+		return nil, err
+	}
 	cfg.Org = cfg.Org.withDefaults()
 	if err := cfg.Org.validate(); err != nil {
 		return nil, err
@@ -382,7 +386,10 @@ func New(cfg Config) (*Server, error) {
 			s.lifecycles, err = contracts.NewRegistry(s.lifecycleLimits, s.clock)
 			return
 		},
-		func() (err error) { s.chargeProducer, err = s.newChargeProducer(cfg.Access); return },
+		func() (err error) {
+			s.chargeProducer, err = s.newChargeProducer(cfg.Access, cfg.IntakeScanner, cfg.Seed)
+			return
+		},
 		func() (err error) {
 			s.installer, err = installer.NewRegistry(installer.Config{Random: rand.Reader}, InstallerLimits(), s.clock)
 			return

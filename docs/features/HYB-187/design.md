@@ -368,3 +368,92 @@ The financial and data-integrity review approved step 2 with no blocking finding
 - **Residual.** `Evict` must not be wired into a server sweep until `keep` covers runs, HYB-191 evidence bundles that cite older manifests, holds and connector references, with a test for each.
 - **Step 3.** `Stage` must update the artifact's `changed` time, so that an upload still receiving chunks cannot expire mid-upload.
 - **`Fits` is not atomic** across locks. That is acceptable only because it runs at start.
+
+## Step 3 implementation
+
+**Package.** New `modules/sourcefile` with `stream.go`, `safety.go`, `scanner.go`, `scratch.go` and `checker.go`. It imports no `net`, `os` or renderer; a test enforces this.
+
+**One pass.**
+- `Checker.Check` reads the request stream once. As it reads, it computes SHA-256 and the size and writes into the scratch buffer. It stops one byte past the size limit.
+- The scratch buffer is in memory, in 64 KiB chunks sealed by AES-GCM under a random key that belongs to that buffer alone. It is wiped (ciphertext and key) on every outcome. It is never on disk, so no disk sweep is needed.
+- The scratch buffer is in memory, so `intake_concurrent_checks` caps how many files are checked at once (default 2, range 1–64). A check beyond the cap gets `ErrBusy`, which the source path reports as `errCandidateLimit`.
+- The checks then read a decrypted copy of the buffer: the format sniff, gzip and zip expansion, content safety, the antivirus port and the field allowlist.
+  - Expansion is capped at the lower of `size × intake_max_ratio` and 4 × the maximum file size. PDF stream inflation counts against the same budget.
+  - Every gzip member is read.
+- **Memory note.** While a check runs, plaintext sits transiently in memory, up to 5 × the maximum file size per check. The concurrency cap bounds the total.
+
+**Reasons.**
+- Size and expansion: `too_large`, `ratio_exceeded`.
+- Archives: `nested_archive` (by magic or by name), `encrypted_archive`, `path_traversal`, `archive_entries` (1000), `unreadable_archive`, `unknown_format`.
+- PDF names, including `#xx` escapes and names inside inflatable Flate streams: `pdf_javascript`, `pdf_launch`, `pdf_uri`, `pdf_gotor`, `pdf_open_action`, `pdf_additional_action`, `pdf_embedded_file`, `pdf_encrypted`.
+  - `unscannable_stream` covers a Flate stream that does not inflate, an object stream with any other filter, and a missing `endstream`.
+- HTML and SVG: `markup_script`, `markup_iframe`, `markup_object`, `markup_embed`, `markup_event_handler`, `markup_javascript_url`. The URL check runs after numeric and named entity decoding and after whitespace is removed.
+- XLSX: `workbook_macro`, `workbook_external_link`, `workbook_connection`, `workbook_embedded_object`, `workbook_external_target`.
+- Antivirus: `scan_not_run`, `scan_unavailable`, `scan_infected`.
+- Fields: `syntax_invalid`, `unexpected_field`, `fields_not_checked`.
+- Mapping to intake checks:
+  - Safety and antivirus reasons give `Scan=Failed`.
+  - A missing or failing engine gives `Scan=NotRun`.
+  - Structure reasons give `Syntax=Failed`.
+  - An unexpected field gives `Bodies=Failed`. (Intake's `Bodies` check uses `Failed` for this, which the design calls `Bodies=Found`.)
+
+**Allowlist.**
+- CSV headers and JSON record keys are checked against the mapping's source columns, as are the cell names of the existing `cells` layout.
+- `Bodies=Passed` is reported only when an allowlist check actually ran over the file's content. Every other case is refused with `Bodies=NotRun` and `fields_not_checked` (review B1):
+  - XLSX, until step 4 parses sheets;
+  - PDF, HTML and SVG;
+  - an archive holding none of the checked formats, or any one unchecked entry.
+
+**Commit.**
+- `candidatesourceflow.go` now checks each artifact before registering it, through the new `candidatesourcecheck.go`.
+- The intake spec takes `Scan`, `Syntax` and `Bodies` from the result. The digest, size and expansion must equal the declared ones.
+- `Held.Commit` hands the bytes to `keepSource`, which now returns the stored digest. A different digest is `ErrDigest`.
+- Only then does `Register` run. The old order was register first and keep after.
+- A refused file returns `sourceRefusal`, which wraps `errCandidateInvalid`. It is logged as `source_file_refused` with workspace, artifact, format, size, digest and reasons. Field names can themselves be body text, so the log carries only their count and the first 12 hex characters of each name's SHA-256, never the names or any values.
+
+**Refusal metadata.**
+- Digest, size, format, reasons and time are kept per workspace, at most 10000 entries, for `intake_refusal_days` (default 30, range 1–365).
+- A too-large file has no digest, because it is not read to the end.
+- The metadata is in memory and is lost on restart until step 8.
+
+**Antivirus.**
+- `Config.IntakeScanner` and the flag `--intake-scanner` accept `none` or `synthetic`.
+- Empty means `synthetic` for `seed=sample` and `none` otherwise. `synthetic` with `seed=none` refuses start-up with `ErrConfig`.
+- In operational mode every source file is refused with `scan_not_run`. `seed=sample` with `none` fails at the seed for the same reason.
+
+**Download.** The existing evidence download already sent `Content-Disposition: attachment`, `nosniff`, `application/octet-stream` and `no-store`. It now also sends `Content-Security-Policy: sandbox; default-src 'none'`. The intake original download (S05) remains step 9.
+
+**Carry-forward.** `Stage` now sets `changed` when it accepts a new chunk; a repeated chunk does not, so an upload still receiving chunks cannot expire.
+
+**Residual (owner rule required).** Document originals awaiting extraction (PDF, HTML, SVG) need an owner-confirmed AR-05 rule before any step may accept them. Until then they are refused; no rule is assumed here.
+
+**Slots.** `Check` releases its concurrency slot and wipes the scratch buffer in a `defer`, so a panic in a check or a scanner cannot leak a slot.
+
+**Idempotency.** Resending the same artifact runs the check again and reaches `keepSource` with the same digest. The evidence store keeps one unchanged artifact (tested).
+
+**Best effort.** Detection is best effort. Names hidden behind filters the checker cannot decode, scripts outside the listed markup forms, and engines beyond the synthetic signature are not claimed. The control is serving originals only as downloads with the headers above.
+- Entity-encoded bypasses beyond the decoding listed above are accepted risks, because downloads are sandboxed.
+- Plaintext copies made by `io.ReadAll`, `bytes.ToLower` and the CSV, JSON, gzip, zip and zlib decoders are not cleared. They live until garbage collection. Only the scratch buffer, its key and the decrypted copy the checker owns are cleared.
+
+**Tests.**
+- `modules/sourcefile`:
+  - size, ratio and expansion limits;
+  - nested, encrypted and traversing archives;
+  - PDF escaped names and object streams;
+  - `javascript:` URLs, iframe, object, embed, event handlers and SVG;
+  - workbook risks;
+  - the allowlist for CSV, JSON records and cells;
+  - antivirus outcomes, including a signature in a gzip header and in a second member;
+  - refusal metadata only, with its expiry and cap;
+  - concurrent checks under `-race`;
+  - scratch encryption and wiping;
+  - no forbidden imports.
+- `apps/api/server`:
+  - the sentinel test: no body byte in the evidence store, its bundles, logs or refusal metadata, and nothing registered in intake;
+  - the concurrency limit;
+  - the scanner choices;
+  - a sample seed without a scanner;
+  - the download headers;
+  - the limits mapping.
+- `modules/intake`: staging refreshes the change time.
+- Manual mutations were run; every survivor led to an added test and was then killed.

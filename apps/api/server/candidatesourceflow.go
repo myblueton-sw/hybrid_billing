@@ -79,17 +79,16 @@ func (p *normalizedCharges) stageSourceArtifact(prepared sourcePrepared, held *s
 			return err
 		}
 	}
+	spec, err := p.checkSource(spec, prepared, index)
+	if err != nil {
+		return err
+	}
 	state, _, err := p.intake.Register(spec)
 	if err != nil {
 		return err
 	}
 	if state != intake.Staging && state != intake.Sealed {
 		return errCandidateInvalid
-	}
-	if p.keeper != nil {
-		if err := p.keeper.keepSource(spec, prepared.bodies[index]); err != nil {
-			return err
-		}
 	}
 	held.Artifacts[spec.ID] = true
 	rows := prepared.records[index]

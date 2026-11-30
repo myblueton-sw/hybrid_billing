@@ -7,6 +7,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/intake"
 	"github.com/myblueton-sw/hybrid_billing/modules/normalize"
 	"github.com/myblueton-sw/hybrid_billing/modules/rating"
+	"github.com/myblueton-sw/hybrid_billing/modules/sourcefile"
 	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
 )
 
@@ -17,7 +18,15 @@ func candidateProfile() decimal.ProfileSpec {
 	return decimal.ProfileSpec{ID: "synthetic-charge", Revision: "1", InputIntegerDigits: 12, InputScale: 4, ResultIntegerDigits: 14, ResultScale: 4, IntermediateDigits: 60}
 }
 
-func (s *Server) newChargeProducer(settings AccessSettings) (*normalizedCharges, error) {
+func (s *Server) newChargeProducer(settings AccessSettings, scanner, seed string) (*normalizedCharges, error) {
+	engine, err := intakeScanner(scanner, seed)
+	if err != nil {
+		return nil, err
+	}
+	files, err := sourcefile.New(settings.sourceFileLimits(), engine, s.clock)
+	if err != nil {
+		return nil, err
+	}
 	target := normalize.Target{ID: "synthetic-charge-target", CostCurrency: "currency", PeriodStart: "start", PeriodEnd: "end", Fields: []normalize.Field{
 		{Name: "billed", Kind: normalize.Cost, Cost: normalize.Billed, Format: true, Billing: true},
 		{Name: "currency", Kind: normalize.Currency, Format: true, Billing: true},
@@ -25,7 +34,12 @@ func (s *Server) newChargeProducer(settings AccessSettings) (*normalizedCharges,
 		{Name: "class", Kind: normalize.Text, Format: true}, {Name: "service", Kind: normalize.Text, Format: true},
 	}}
 	limits := normalize.Limits{Targets: 10, Fields: 20, Mappings: 20, Revisions: 20, Runs: 1000, Chunks: 100, ChunkRows: candidateChunkRows, Rows: 100000, Cells: 20, Text: 128, Findings: 1000, Unused: 20, Page: 100}
-	return newNormalizedCharges(s.orgs, s.lifecycles, &s.domain, limits, settings.intakeLimits(candidatePage(limits)), candidateProfile(), target, s.clock)
+	p, err := newNormalizedCharges(s.orgs, s.lifecycles, &s.domain, limits, settings.intakeLimits(candidatePage(limits)), files, candidateProfile(), target, s.clock)
+	if err != nil {
+		return nil, err
+	}
+	p.logger = s.log
+	return p, nil
 }
 
 func (s *Server) seedChargeCandidates(now time.Time) error {

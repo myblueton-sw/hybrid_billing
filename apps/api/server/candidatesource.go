@@ -97,6 +97,7 @@ type sourcePrepared struct {
 	subject intake.Subject
 	specs   []intake.Spec
 	bodies  [][]byte
+	allow   map[string]bool
 	records [][]intake.Record
 	rows    []normalize.Row
 	origins map[normalize.RowKey]candidateSourceRow
@@ -189,6 +190,12 @@ func (p *normalizedCharges) prepareSource(packet sourcePacket) (sourcePrepared, 
 	}{packet, revision, p.target})
 	if err != nil {
 		return out, err
+	}
+	out.allow = map[string]bool{}
+	for _, entry := range revision.Entries {
+		if entry.Source != "" {
+			out.allow[entry.Source] = true
+		}
 	}
 	out.origins = make(map[normalize.RowKey]candidateSourceRow)
 	ids := make(map[string]bool)

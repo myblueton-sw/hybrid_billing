@@ -414,6 +414,7 @@ func (r *Registry) Stage(workspaceID, id string, number int, records []Record) (
 	a.count += len(records)
 	a.held += len(records)
 	ws.records += len(records)
+	a.changed = now
 	kept = true
 	return a.state, nil
 }

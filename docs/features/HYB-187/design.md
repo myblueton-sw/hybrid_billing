@@ -293,3 +293,23 @@ Each step merges on its own, keeps `go test -race ./...` green, keeps files unde
 
 - **Scratch buffer.** If it is in memory, cap concurrent uploads, because each buffer can reach 64 MiB. If it is on disk, encrypt it under a key held only by the process, sweep it at start, and give it owner-only permissions. In both cases, logs carry field names and reasons, never values.
 - **Re-attach.** `source_reattach` takes its bytes only from the request, never from a digest lookup in the store. It finds the artifact only in the session's workspace (another workspace answers 404) and re-runs the full step 3 pass.
+
+## Step 1 implementation
+
+- `StatusView.WouldRefuse` returns `none`, `blocked`, `empty_first` or `manifest_limit` (constants `Refuse*`). Both `Status` and `Publish` compute it through the same `wouldRefuse` function. `Publish` still checks `expected` (`ErrConflict`) after the unchanged-attribution answer, as before.
+- Each workspace has its own mutex. The registry mutex now guards only the clock read and the workspace map, and is never held while a workspace lock is held.
+- New `Limits.TotalArtifacts` and `Limits.TotalRecords` set the global caps. `Register` reserves one artifact, and `Stage` reserves its chunk's records, by compare-and-add before taking the workspace lock. The reservation is released whenever nothing is kept: a repeat, a conflict, a refusal or a contradiction. `drop` returns held records to the global count. Until step 2 adds the settings, the server constants are 100000 artifacts and 20000000 records.
+- Each subject caches its picture. `Register`, `Seal` and `drop` (which covers Abandon, Retire and contradiction) clear the cache of the affected subject. Views copy listed items and blockers, so callers cannot alter the cache.
+- Tests are in `cache_test.go`:
+  - a literal test for each refusal;
+  - a property test (seed 1871, 80 rounds) showing that `Publish` refuses if and only if `WouldRefuse` is not `none`, and that the cached picture equals a fresh one after every step; every refusal kind was reached;
+  - 8 concurrent workspaces against both global caps, under `-race`;
+  - release of the reservation on every path that keeps nothing.
+- Manual mutations of the cache invalidations, the release in `drop`, the cap comparison, the reservation, and the two refusal cases were all killed.
+
+## Step 1 review carry-forwards
+
+The tenant and financial change review approved step 1 with no blocking findings. Carried forward:
+- **Step 2.** Retention eviction must call `touch`, so that cached pictures are invalidated.
+- **Provisional (noisy neighbour).** The global caps are shared. One workspace can use up `TotalRecords` and leave other workspaces refused, while each workspace is capped separately.
+- **Unbounded map.** Refused registrations can leave empty workspace entries, so the workspace map can grow without bound. Prune it in a later step.

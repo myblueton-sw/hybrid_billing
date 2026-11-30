@@ -124,7 +124,8 @@ func newNormalizedCharges(orgs *organizations.Registry, lifecycles *contracts.Re
 	if page > 100 {
 		page = 100
 	}
-	inputs, err := intake.NewRegistry(intake.Limits{MaxSize: candidateBytes, MaxRatio: 1, Chunks: limits.Chunks, ChunkRecords: limits.ChunkRows, Artifacts: 1000, Records: limits.Rows, Manifests: 1000, Page: page, Listed: 1000}, profile, clock)
+	inputs, err := intake.NewRegistry(intake.Limits{MaxSize: candidateBytes, MaxRatio: 1, Chunks: limits.Chunks, ChunkRecords: limits.ChunkRows, Artifacts: 1000, Records: limits.Rows, Manifests: 1000, Page: page, Listed: 1000,
+		TotalArtifacts: intakeTotalArtifacts, TotalRecords: intakeTotalRecords}, profile, clock)
 	if err != nil {
 		return nil, err
 	}

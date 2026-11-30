@@ -262,12 +262,20 @@ type ManifestView struct {
 type StatusView struct {
 	Latest       uint64
 	Differs      string
+	WouldRefuse  string
 	Blockers     []Blocker
 	BlockerTotal int
 	Staging      int
 	Behind       Listed
 	SameBytes    Listed
 }
+
+const (
+	RefuseNone          = "none"
+	RefuseBlocked       = "blocked"
+	RefuseEmptyFirst    = "empty_first"
+	RefuseManifestLimit = "manifest_limit"
+)
 
 const (
 	Same               = ""
@@ -284,17 +292,20 @@ type Published struct {
 }
 
 type Limits struct {
-	MaxSize      int64
-	MaxRatio     int64
-	Chunks       int
-	ChunkRecords int
-	Artifacts    int
-	Records      int
-	Manifests    int
-	Page         int
-	Listed       int
+	MaxSize        int64
+	MaxRatio       int64
+	Chunks         int
+	ChunkRecords   int
+	Artifacts      int
+	Records        int
+	Manifests      int
+	Page           int
+	Listed         int
+	TotalArtifacts int
+	TotalRecords   int
 }
 
 func (l Limits) valid() bool {
-	return l.MaxSize > 0 && l.MaxRatio > 0 && l.Chunks > 0 && l.ChunkRecords > 0 && l.Artifacts > 0 && l.Records > 0 && l.Manifests > 0 && l.Page > 0 && l.Listed > 0
+	return l.MaxSize > 0 && l.MaxRatio > 0 && l.Chunks > 0 && l.ChunkRecords > 0 && l.Artifacts > 0 && l.Records > 0 && l.Manifests > 0 && l.Page > 0 && l.Listed > 0 &&
+		l.TotalArtifacts > 0 && l.TotalRecords > 0
 }

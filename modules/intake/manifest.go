@@ -219,7 +219,7 @@ func (r *Registry) listed(items []string) Listed {
 	if len(shown) > r.limits.Listed {
 		shown = shown[:r.limits.Listed]
 	}
-	return Listed{Total: len(items), Items: shown}
+	return Listed{Total: len(items), Items: append([]string(nil), shown...)}
 }
 
 func (r *Registry) bounded(blockers []Blocker) []Blocker {
@@ -227,44 +227,75 @@ func (r *Registry) bounded(blockers []Blocker) []Blocker {
 	if len(shown) > r.limits.Listed {
 		shown = shown[:r.limits.Listed]
 	}
-	return shown
+	return append([]Blocker(nil), shown...)
 }
 
-func (r *Registry) subject(at Subject) *subject {
-	ws := r.workspaces[at.WorkspaceID]
-	if ws == nil {
-		return nil
+func (s *subject) current(profile decimal.Profile) picture {
+	if s.cache == nil {
+		made := s.picture(profile)
+		s.cache = &made
 	}
-	return ws.subjects[at]
+	return *s.cache
 }
 
-func (r *Registry) Publish(at Subject, expected uint64) (Published, error) {
-	defer r.leave()
-	if !r.enter() || !at.valid() {
-		return Published{}, ErrInvalid
-	}
-	sub := r.subject(at)
-	if sub == nil {
-		return Published{}, ErrNotFound
-	}
-	pic := sub.picture(r.profile)
-	if len(pic.blockers) > 0 {
-		return Published{Blockers: r.bounded(pic.blockers), BlockerTotal: len(pic.blockers)}, ErrRejected
-	}
+func (r *Registry) wouldRefuse(sub *subject, pic picture) string {
 	var latest *manifest
 	if len(sub.manifests) > 0 {
 		latest = sub.manifests[len(sub.manifests)-1]
-		if latest.view.Attribution == pic.attribution {
+	}
+	switch {
+	case len(pic.blockers) > 0:
+		return RefuseBlocked
+	case latest != nil && latest.view.Attribution == pic.attribution:
+		return RefuseNone
+	case len(pic.records) == 0 && latest == nil:
+		return RefuseEmptyFirst
+	case len(sub.manifests) >= r.limits.Manifests:
+		return RefuseManifestLimit
+	}
+	return RefuseNone
+}
+
+func (r *Registry) subjectOf(at Subject) (*workspace, *subject) {
+	ws := r.locked(at.WorkspaceID)
+	if ws == nil {
+		return nil, nil
+	}
+	sub := ws.subjects[at]
+	if sub == nil {
+		ws.mu.Unlock()
+		return nil, nil
+	}
+	return ws, sub
+}
+
+func (r *Registry) Publish(at Subject, expected uint64) (Published, error) {
+	now, ok := r.now()
+	if !ok || !at.valid() {
+		return Published{}, ErrInvalid
+	}
+	ws, sub := r.subjectOf(at)
+	if sub == nil {
+		return Published{}, ErrNotFound
+	}
+	defer ws.mu.Unlock()
+	pic := sub.current(r.profile)
+	refusal := r.wouldRefuse(sub, pic)
+	if refusal == RefuseBlocked {
+		return Published{Blockers: r.bounded(pic.blockers), BlockerTotal: len(pic.blockers)}, ErrRejected
+	}
+	if len(sub.manifests) > 0 {
+		if latest := sub.manifests[len(sub.manifests)-1]; latest.view.Attribution == pic.attribution {
 			return Published{Number: latest.view.Number}, nil
 		}
 	}
 	if expected != uint64(len(sub.manifests)) {
 		return Published{}, ErrConflict
 	}
-	if len(pic.records) == 0 && latest == nil {
+	switch refusal {
+	case RefuseEmptyFirst:
 		return Published{}, ErrRejected
-	}
-	if len(sub.manifests) >= r.limits.Manifests {
+	case RefuseManifestLimit:
 		return Published{}, ErrLimit
 	}
 	made := &manifest{sums: texts(pic.sums), records: make([]ManifestRecord, len(pic.records))}
@@ -273,23 +304,23 @@ func (r *Registry) Publish(at Subject, expected uint64) (Published, error) {
 			Currency: record.row.currency, Digest: record.row.digest, Artifact: record.artifact}
 	}
 	made.view = ManifestView{Subject: at, Number: expected + 1, Records: len(pic.records), Content: pic.content, Attribution: pic.attribution,
-		Staging: pic.staging, Behind: r.listed(pic.behind), SameBytes: r.listed(pic.same), At: r.last}
+		Staging: pic.staging, Behind: r.listed(pic.behind), SameBytes: r.listed(pic.same), At: now}
 	sub.manifests = append(sub.manifests, made)
 	return Published{Number: made.view.Number, Written: true}, nil
 }
 
 func (r *Registry) Status(at Subject) (StatusView, error) {
-	defer r.leave()
-	if !r.enter() || !at.valid() {
+	if _, ok := r.now(); !ok || !at.valid() {
 		return StatusView{}, ErrInvalid
 	}
-	sub := r.subject(at)
+	ws, sub := r.subjectOf(at)
 	if sub == nil {
 		return StatusView{}, ErrNotFound
 	}
-	pic := sub.picture(r.profile)
+	defer ws.mu.Unlock()
+	pic := sub.current(r.profile)
 	view := StatusView{Latest: uint64(len(sub.manifests)), Blockers: r.bounded(pic.blockers), BlockerTotal: len(pic.blockers),
-		Staging: pic.staging, Behind: r.listed(pic.behind), SameBytes: r.listed(pic.same)}
+		Staging: pic.staging, Behind: r.listed(pic.behind), SameBytes: r.listed(pic.same), WouldRefuse: r.wouldRefuse(sub, pic)}
 	switch {
 	case len(pic.blockers) > 0:
 		view.Differs = Blocked
@@ -308,26 +339,30 @@ func (r *Registry) Status(at Subject) (StatusView, error) {
 	return view, nil
 }
 
-func (r *Registry) manifest(at Subject, number uint64) (*manifest, error) {
+func (r *Registry) manifest(at Subject, number uint64) (*workspace, *manifest, error) {
 	if !at.valid() || number < 1 {
-		return nil, ErrInvalid
+		return nil, nil, ErrInvalid
 	}
-	sub := r.subject(at)
-	if sub == nil || number > uint64(len(sub.manifests)) {
-		return nil, ErrNotFound
+	ws, sub := r.subjectOf(at)
+	if sub == nil {
+		return nil, nil, ErrNotFound
 	}
-	return sub.manifests[number-1], nil
+	if number > uint64(len(sub.manifests)) {
+		ws.mu.Unlock()
+		return nil, nil, ErrNotFound
+	}
+	return ws, sub.manifests[number-1], nil
 }
 
 func (r *Registry) Manifest(at Subject, number uint64) (ManifestView, error) {
-	defer r.leave()
-	if !r.enter() {
+	if _, ok := r.now(); !ok {
 		return ManifestView{}, ErrInvalid
 	}
-	held, err := r.manifest(at, number)
+	ws, held, err := r.manifest(at, number)
 	if err != nil {
 		return ManifestView{}, err
 	}
+	defer ws.mu.Unlock()
 	view := held.view
 	view.Sums = make(map[string]string, len(held.sums))
 	for currency, sum := range held.sums {
@@ -339,14 +374,14 @@ func (r *Registry) Manifest(at Subject, number uint64) (ManifestView, error) {
 }
 
 func (r *Registry) Records(at Subject, number uint64, after, limit int) ([]ManifestRecord, error) {
-	defer r.leave()
-	if !r.enter() || after < 0 || limit < 1 || limit > r.limits.Page {
+	if _, ok := r.now(); !ok || after < 0 || limit < 1 || limit > r.limits.Page {
 		return nil, ErrInvalid
 	}
-	held, err := r.manifest(at, number)
+	ws, held, err := r.manifest(at, number)
 	if err != nil {
 		return nil, err
 	}
+	defer ws.mu.Unlock()
 	if after >= len(held.records) {
 		return nil, nil
 	}

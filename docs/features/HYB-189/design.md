@@ -1,0 +1,300 @@
+---
+type: Design
+title: Pinned FOCUS target, provider mappings, SaleCharge, counted runs, manifest links, QA-07 roles, persistence and screens for W-07
+description: Records what of W-07 exists after HB-188, HB-182, HYB-185 and HYB-187, and designs a pinned FOCUS subset target with a fixed-version validator and two period pairs, provider mappings with field meanings, SaleCharge as its own model, a checked manifest link, the one counted run per subject and target, a journal, retention, QA-07 role separation, commands and screens as twelve mergeable steps with conservative provisional defaults and the review's conditions.
+status: draft
+ticket: HYB-189
+updated: 2026-12-01
+---
+
+# 1. Facts
+
+Read on 2026-12-01 in `/private/tmp/hyb189` (branch `feat/HYB-189-design`, main `92f58436`).
+
+- **Planning.**
+  - `requirements.md:125-137` (HB-07): the received and internal FOCUS versions are separate; billed, effective, list and contracted cost are never mixed with sale; null, not provided and 0 differ; the validator is a fixed-version candidate; SaleCharge is its own model.
+  - `work-breakdown.md:99-108` (W-07, QA-07).
+  - `detailed-requirements.md` QA-07 (`:439-447`).
+  - `provider-profiles.md` "권한 세 단계".
+  - `ui-design.md:116`, `:500` (S04, S02).
+  - `delivery-plan.md:38-42` (D03, D05, D07).
+- **Previous records.** `docs/features/HB-188/{plan,verification}.md`. Deferred: `plan.md:134-136`. Provisional and undecided: `verification.md` "Provisional choices".
+
+## Normalize (`modules/normalize`, HB-188)
+
+- **API.** `DeclareTarget` (`mapping.go:93`), `DeclareMapping` (`:240`), `Revision`/`Latest` (`:273`, `:285`), `Open` (`run.go:75`), `Check` (`:216`), `Close` (`:371`), `Abandon` (`:512`), `Discard` (`:535`), `Run`/`Rows`/`Findings`/`Quarantined` (`read.go:10-108`).
+- **Target.** `Target{ID, Fields, CostCurrency, PeriodStart, PeriodEnd}` has one period pair, and no version, source or verification (`types.go:73-79`). Cost kinds are `billed`, `effective`, `list`, `contracted` and `sale`; a target cost is never `sale` (`types.go:51-63`), but a mapping entry may read a sale source (`mapping.go:166`).
+- **Mappings.** They are keyed by `{Provider, SourceVersion, Target}` and are installation-wide (`types.go:111-119`).
+- **Runs.**
+  - `RunSpec.Input{Scope, Period, Manifest}` is a stated number that the module never checks (`types.go:167-171`, `run.go:80`).
+  - Verdicts: format `conformant|partial|nonconformant`, billing `ready|not_ready` (`types.go:236-241`).
+  - `Limits.Runs` is per workspace. `Limits.Rows` bounds both one run and a workspace's rows (`run.go:149`, `:244`). There is no limit on workspaces.
+- **State.** One mutex (`mapping.go:45`, `:63`). Everything is in memory; there is no journal.
+
+## Wired
+
+- **The charge producer is the only caller.**
+  - The registry is built at `apps/api/server/approvalnormalized.go:122`.
+  - The sample seed declares `synthetic-charge-target` and a mapping (`candidateseed.go:30-57`, limits `:36`).
+  - Runs are opened, checked and closed by `assembleSourceLocked` (`candidatesourceflow.go:245-270`). `sourceRun` copies the intake manifest number into `Input.Manifest` (`:172-174`).
+- **Capture rechecks at use.**
+  - `prepareEvidenceInputLocked` requires a run that is closed, conformant, ready and free of errors and quarantine (`approvalnormalized.go:281-290`).
+  - `sourceForRun` → `verifySource` re-reads intake `Status` and `Manifest` and refuses a changed manifest or `OriginalsUnavailable` (`candidatesourceflow.go:281-312`, `:122-144`, `:18`).
+  - This covers sample packets only (`p.sources`). It is not a general run-to-manifest link.
+- **Evidence.** `evidencelink` reproduces by rebuilding a fresh normalize registry (`modules/evidencelink/reproduce.go:461-486`).
+- **Intake (HYB-187).**
+  - Manifests carry `OriginalsUnavailable` (`intake/manifest.go:394`, `:433`; `types.go:305-327`).
+  - `Linker` (`link.go:30`), with the server linker requiring `Countable` (`apps/api/server/intakelink.go:17-53`).
+  - Journal and `Restore` (`intake/journal.go:149`), `MarkUnavailable`/`Reattach` (`:218`, `:247`), `Evict`/`Tombstone` (`retention.go:35`, `:137`).
+  - The journal is wired through `appendjournal` (`apps/api/server/intakejournal.go:8-38`).
+- **Connectors (HYB-185).** `Countable` comes from `Effective`. Per-kind consumption is an open HYB-460 prerequisite.
+- **Onboarding (HB-182).** Roles `setup`, `export_writer` and `collector_reader` (`modules/onboarding/types.go:115-117`), `GrantRole`/`WithdrawRole` (`registry.go:384`, `:414`). No server caller (`grep` on 2026-12-01).
+- **FOCUS material in the repository.**
+  - `packages/contracts/focus/1.2.json` (30 fields, pinned spec commit `7296e31`) and `1.3.json` (commit `c67b95b`). Both are `profile: synthetic-local-v1` column subsets with checks, used by the Python `focus_local` (`modules/focus_local/contract.py:13`).
+  - `packages/contracts/focus_import/versions.json` marks its versions `exploratory-query-only`.
+  - `THIRD_PARTY_NOTICES.md:11` and `LICENSING.md:19` record CC BY 4.0 for the FOCUS sample data only. The licence of the specification text is not recorded.
+- **Screens.**
+  - S04 is served by the Python `/api/local-source-data` (`apps/console/src/modules/sources/pages/source-data/api.ts:103`) and by collected FOCUS (`collected-source-data/`).
+  - No screen reads Go normalize runs.
+
+- **Precision profiles differ along the path.**
+  - Candidate intake: `synthetic-charge`, 12 integer and 4 fractional digits (`candidateseed.go:18`).
+  - Envelopes: 18.9 (`connectorsettings.go:82`).
+  - This design's normalize: 18.12.
+  - A row must pass every profile on its path. The narrowest one decides, and none of them rounds.
+
+# 2. Decision
+
+- **Extend `modules/normalize`.** Add an embedded contract package `packages/contracts/focus` (`embed.go`, inferred to be feasible beside the JSON). The Python path keeps reading the same files.
+- **FOCUS target: a pinned subset, behind a rights review.**
+  - Embedding derived spec content is redistribution. The FOCUS target step therefore merges only after a `LICENSING.md` rights review of `packages/contracts/focus`.
+  - The target carries version, dataset, spec commit, file digest and the state `unverified_subset`. Its format verdict reads `subset_conformant`, never "FOCUS conformant".
+  - Steps that do not need it run first.
+- **Two period pairs.** Each row has a billing pair and a charge pair. The charge period lies inside the billing period, and the billing period equals the run's period. A straddle or mismatch is an error row. This is generic and independent of FOCUS.
+- **Mappings.**
+  - Revisions are declared only by an installation role (`gate.InstallationKind`, as in `inboxcmds.go:169`).
+  - A workspace uses a revision only after a two-person adoption in that workspace. `Open` takes the adopted revision, never `Latest`.
+  - Entries state meaning, unit, sign and source reference.
+  - Real-provider mappings are blocked (D07).
+- **SaleCharge is separate.** It has its own target and runs, never feeds a cost target, and is refused by rating.
+- **One counted run per subject and target, with two different losses (review B1).**
+  - *A newer manifest supersedes for good.* The run becomes `input_superseded`, the pointer clears, and there is no fallback.
+  - *An unavailable original is temporary.* HYB-187 marks it after every restart until it is re-attached. The pointer stays, the run stands `originals_unavailable`, and every use is refused until re-attachment clears it.
+  - Every consumer rechecks both at the moment of use.
+- **Collection link at every use (review B2).** `Open`, `Close` and capture re-run the HYB-187 linker for every linked artifact of the manifest: effective, countable, not stale. Otherwise they refuse with `collection_not_countable`. This does not rely on "no linked manifest can publish" (HYB-187 step 6 residual).
+- **Lessons applied up front:**
+  - Replay runs under the recorded settings, and uses the recorded link and manifest state, never live intake.
+  - Zero means the conservative value.
+  - Refusals carry their true reason.
+  - Actors come from the session, and approvers are derived on the server.
+  - Two-person approval rechecks the proposer's right.
+  - Completed facts survive eviction.
+- **Alternatives rejected:**
+  - Clearing the pointer on `originals_unavailable`, which would wipe every counted run at each restart.
+  - Calling the 1.2 JSON "FOCUS 1.2".
+  - Keeping one row of a duplicated key (D05).
+  - Billing a `partial` run (owner direction).
+
+# 3. Provisional defaults
+
+All are provisional and conservative where undecided, recorded for the owner. Integer settings use `AccessSetting`, where 0 means the conservative value. Strings are flags fixed once the journal holds a run.
+
+| Decision | Value | Setting or constant | Reference |
+| --- | --- | --- | --- |
+| Internal target version and dataset | FOCUS 1.2 column subset, dataset `cost_and_usage`, spec commit `7296e31`, `unverified_subset`; only after the rights review | flag `--normalize-target=focus-1.2` (alternative `focus-1.3`) | HB-07-D; licensing |
+| Mapping scope per source | `synthetic-cloud` and `focus-1.2-export`; real providers blocked | constant | D07 |
+| Mappings per tenant | revisions declared by the installation role; usable per workspace only after a two-person adoption; `Open` uses the adopted revision | constant | review |
+| Precision | normalize input 18.12, intermediate 60, never rounded; a row must also pass the intake and envelope profiles on its path | settings `normalize_input_integer_digits` (1–30), `normalize_input_scale` (0–18) | D03 |
+| Partial run billable | no | setting `normalize_partial_billable` = 0 (0–1) | owner 2026-11-29 |
+| Duplicate key | every row quarantined; "keep one" is not offered | constant | D05 |
+| Expected sums, row reservation, window | expected sums for every mapped cost; rows reserved at `Open`; outside, straddling or undeclared window gives error rows | constant | HB-188 |
+| Period pairs | both checked; charge ⊆ billing; billing = run period | constant | HB-188 undecided |
+| Which run counts | the first run that is closed, subset- or target-conformant, ready, error-free and quarantine-free, on the latest available manifest with countable links; replacement by two persons | constant | HB-188 undecided |
+| Newer manifest | `input_superseded`; the pointer clears; no fallback | constant | review B1 |
+| Unavailable original | `originals_unavailable`; the pointer stays; unusable until re-attached | constant | review B1 |
+| Limits | runs 1000 per workspace; rows 2000000 per run; rows 20000000 per workspace; workspaces 1000; global rows 200000000, reserved atomically | settings `normalize_runs`, `normalize_run_rows`, `normalize_workspace_rows`, `normalize_workspaces`, `normalize_rows_total` | D02 |
+| Retention | counted and referenced runs never evicted; closed runs 3650 days (30–36500); discarded or abandoned 90 days (1–3650); tombstones keep id, digest, verdicts, counts and the counted fact | settings `normalize_retention_days`, `normalize_discarded_days` | D06 |
+| QA-07 role periods | setup at most 7 days (1–30); writer until withdrawn; reader 365 days (1–3650); withdrawing setup never withdraws the writer | settings `role_setup_days`, `role_reader_days` | QA-07 |
+| QA-07 guidance | storage cost, query cost and expected period are three separate fields per profile, each `unknown` until a real value is recorded | constant | QA-07; D07 |
+
+# 4. Review conditions
+
+The design review approved with conditions. B1 and B2 get a bounded re-review: steps 5 and 6 start only after it.
+
+- **B1, two different losses (step 6).**
+  - A newer manifest is permanent: `input_superseded`, the pointer clears.
+  - `originals_unavailable` is temporary: the pointer stays and use is refused until re-attachment.
+  - Tested by restart, re-attach and use.
+- **B2, linker at every use (step 5).** `Open`, `Close` and capture recheck effective, countable and not stale, and refuse with `collection_not_countable`.
+- **Non-blocking findings, all applied:**
+  - The precision chain (section 1).
+  - The FOCUS rights review gate (step 11 and blocked list).
+  - QA-07 (step 9): separate cost and period guidance; journaled grants; a sample-seed reader.
+  - Mapping tenancy (step 3).
+  - Reproduction compatibility (step 11).
+  - Replay from recorded link state (step 7).
+  - The blocked list and the tests.
+
+# 5. Steps
+
+Each step merges on its own, keeps `go test -race ./...` and `pytest` green, keeps files under 1,500 lines, and records its review in `docs/features/HYB-189/review.md`. Sizes are estimates.
+
+## Step 1. Per-workspace locking, limits as settings, a workspace limit (~650; DBA review)
+
+- **Files.** `modules/normalize` (`run.go`, `mapping.go`, `types.go`, a new `locks.go`), new `apps/api/server/normalizesettings.go`. `approvalnormalized.go:122` and `evidencelink/reproduce.go:461` share one `normalize.Limits`. Tests.
+- **Changes.**
+  - Mutexes are per workspace; targets and mappings sit under a read-write lock.
+  - The new limits are reserved atomically before the workspace lock.
+  - Rows are reserved at `Open`.
+- **Invariants.** No shared workspace lock; caps hold under concurrency; 0 is the conservative value.
+
+## Step 2. Second period pair and the precision chain (~450; financial review)
+
+- **Files.** `modules/normalize/types.go`, `run.go`, tests.
+- **Changes.** `Target` gains `BillingStart`/`BillingEnd` and the period-pair checks.
+- **Refusals.** A straddling charge period; a billing period that differs from the run period; a value outside the profile.
+
+## Step 3. Mappings with meaning, installation declaration, workspace adoption (~750; tenant and financial review)
+
+- **Files.** `modules/normalize/mapping.go`, new `adoption.go`, `apps/api/server/normalizemappings.go`, tests.
+- **Changes.**
+  - `Entry` gains `Meaning`, `Unit`, `Sign` and `SourceRef`.
+  - `ProposeAdoption`/`ApproveAdoption(workspace, key, revision)`: the approver differs from the proposer, and the proposer's right is rechecked.
+  - `RunSpec.Revision` must equal the workspace's adopted revision.
+  - Mapping `synthetic-cloud` is built. `focus-1.2-export` waits for step 11.
+- **Refusals.** Declaration outside the installation role; a cost entry without meaning; a sale source into a cost field; an unadopted revision or another workspace's adoption; `Latest` used by `Open`.
+
+## Step 4. SaleCharge model (~600; financial review)
+
+- **Files.** New `modules/normalize/sale.go`, target `sale_charge_v1` (sale amount, currency, seller, buyer, document number, charge period), tests. `approvalnormalized.go` refuses SaleCharge runs.
+- **Invariants.**
+  - Sale and cost values never cross.
+  - Connector kinds `pro_forma` and `distributor_sales` feed SaleCharge only.
+
+## Step 5. Checked links to an intake manifest and its collections (~650; financial and tenant review; re-review)
+
+- **Files.** `modules/normalize` (`Inputs` port: `Manifest`, `Records`, `Links(workspace, subject, number) []LinkState`), `apps/api/server/normalizelink.go`, tests.
+- **Changes.**
+  - `Open` checks that the manifest is in the same workspace and subject, is the latest, has its originals available, and that `Records` equals `Rows`.
+  - For every artifact of the manifest with a collection, `Open` checks that the linker answers effective, countable and not stale.
+  - `Check` matches each row key and digest to a manifest record.
+  - `Close` and capture re-run all of these.
+  - The recorded `LinkState` (manifest number, digests, link answers) is kept on the run.
+- **Refusals.** `manifest_not_latest`, `originals_unavailable`, `collection_not_countable`, `record_mismatch`, `subject_mismatch`.
+
+## Step 6. The counted run, supersession and temporary loss (~750; financial review; re-review)
+
+- **Files.** New `modules/normalize/effective.go`, tests. `approvalnormalized.go` captures only the counted, usable run.
+- **Changes.**
+  - `Effective(workspace, subject, target)` gives the pointer, standings (`counted`, `candidate`, `input_superseded`, `originals_unavailable`, `collection_not_countable`, `partial`, `not_ready`) and `Usable`.
+  - The first eligible close sets the pointer. `ProposeReplacement`/`ApproveReplacement` swap whole runs.
+  - A newer manifest clears the pointer for good.
+  - Unavailable originals, or a link that is no longer countable, keep the pointer with `Usable=false` until the condition is gone. Both are rechecked at each use.
+- **Invariants.**
+  - At most one counted run per subject and target.
+  - A restart never clears a pointer.
+  - No use while `Usable` is false.
+  - A partial run is never billable at the default.
+
+## Step 7. Normalize journal (~800; DBA and financial review)
+
+- **Files.** New `modules/normalize/journal.go` (`Op`, `Restore`, `Recorder`), `apps/api/server/normalizejournal.go`, tests.
+- **Journaled.** A settings record first; targets, mappings, adoptions, runs with their recorded `LinkState`, chunks, closes, pointer moves and tombstones.
+- **Replay.** `Open`, `Close` and pointer moves replay from the recorded link and manifest state, never from live intake. After replay, the live checks of steps 5 and 6 compute `Usable`.
+- **Refusals.** A corrupt or torn journal, or a missing settings record, gives `ErrConfig`; a changed setting below stored content refuses start.
+
+## Step 8. Retention (~450; financial review)
+
+- **Files.** New `modules/normalize/retention.go`, tests.
+- **Changes.** `Evict` keeps counted and referenced runs. Tombstones keep id, digest, verdicts, counts and the counted fact, and recreating the id is refused.
+
+## Step 9. QA-07 role separation per provider (~800; tenant and security review)
+
+- **Files.** New `apps/api/server/onboardingroles.go`, `onboardingjournal.go`, tests. `server.go` builds the onboarding registry. The sample seed grants `collector_reader` to the synthetic binding.
+- **Changes.**
+  - `setup`, `export_writer` and `collector_reader` are granted and withdrawn per provider connection, with periods.
+  - Grants are journaled and replayed.
+  - Withdrawing setup leaves the writer active.
+  - The collector refuses without a live reader grant, rechecked per call.
+  - An unsupported scope gives the alternative path.
+  - Each profile carries separate `storage_cost`, `query_cost` and `expected_period` guidance, each `unknown` until recorded.
+- **Refusals.** A setup grant past its maximum; another workspace's connection; a grant to an assistant.
+
+## Step 10. Commands, permissions and reads (~900; tenant, security and public-contract review)
+
+- **Files.** New `apps/api/server/normalizecmds.go`, `normalizeread.go`, tests. `modules/auth/types.go` gets new actions `declare_mappings` (installation kind), `adopt_mappings`, `run_normalization`, `replace_normalized_runs` and `administer_source_roles`. Also `openapi.go` and `boundary.go`.
+- **Commands.**
+  - `mapping_declare`.
+  - `mapping_adopt_propose|approve`.
+  - `normalization_run` (accepted, with a job id).
+  - `normalization_discard`.
+  - `normalized_run_replace_propose|approve`.
+  - `source_role_grant|withdraw`.
+- **Reads.** Targets with their state; adopted revisions; runs, verdicts and pages; the effective run with `Usable` and its reason.
+- **Refusals.** Another workspace (404); self-approval; a proposer who lost the right; an API client on an approval; an assistant actor; a stale revision.
+
+## Step 11. FOCUS subset target and fixed-version validator (~850; DBA, financial and licensing review; blocked on the rights review)
+
+- **Files.** New `packages/contracts/focus/embed.go`, `modules/normalize/focus.go` and `validate.go`, mapping `focus-1.2-export`, tests.
+- **Changes.**
+  - `TargetFromContract` builds the target, refusing unknown types and checks.
+  - The validator applies `nonnull_when` and product checks, in exact decimal arithmetic.
+  - The verdict names the subset and its digest.
+- **Compatibility.** Preserved candidate bundles in v5 and v6 still reproduce: they replay under their recorded `synthetic-charge-target`, and the new target is never applied retroactively.
+- **Refusals.** A digest mismatch; an unknown check (refused, not skipped); a target claiming `verified`.
+
+## Step 12. Screens S04 and S02 (~900; ui-designer review; owner screen verification)
+
+- **Files.** New `apps/console/src/modules/sources/pages/normalized-runs/` (S04 Go panel) and `pages/onboarding/SourceRoles.tsx` (S02), API clients, EN/KO/AR copy, tests.
+- **S04.**
+  - Target state ("FOCUS 1.2 subset, unverified" once step 11 lands); separate format and billing verdicts.
+  - Counts that add up to the input; null, not provided and 0 distinct; cost and sale apart.
+  - The counted run with `Usable` and its reason, and the superseded runs.
+  - The Python S04 stays a separately labelled source.
+- **S02.** The three roles with holders, periods and withdrawal effects. Storage cost, query cost and expected period are shown separately, as `unknown` where not recorded.
+- **Rules.** `service-screen-style.md`, the terminology guide and `hb-screen-regression`. Synthetic data is labelled.
+
+# 6. Tests
+
+- **Per step.** The literal refusals above, against a second workspace that exists, and every setting at minimum, maximum, out of range and 0.
+- **Properties.**
+  - Normal + error + quarantine = input rows.
+  - At most one counted run per subject and target.
+  - Sale and cost never cross.
+  - Replay equals live state.
+  - Concurrency across workspaces is safe.
+- **Reviewer additions.**
+  - Restart, re-attach, use: after a restart the counted run is kept but refused (`originals_unavailable`); after re-attachment it is usable again, and the pointer never moved (step 6).
+  - Capture after the linked collection becomes non-countable or stale is refused with `collection_not_countable`, and is accepted again once it is countable (step 5).
+  - Another tenant's mapping revision cannot be used without this workspace's adoption, and `Open` ignores `Latest` (step 3).
+  - Preserved v5 and v6 candidate bytes reproduce after the target change (step 11).
+  - Onboarding grants survive a restart; without a reader grant the collector is refused (step 9).
+- **Other.**
+  - A newer manifest clears the pointer with no fallback.
+  - The FOCUS subset fixtures for each `nonnull_when` and product check (step 11).
+  - 12-digit decimals kept exactly.
+  - A row that passes normalize but fails the narrower intake profile is refused.
+  - QA-07: withdrawing setup does not stop the writer.
+- **Mutation runs.** Per step, cleaning GOCACHE per batch.
+- **Not tested.** Real exports, an upstream FOCUS comparison, other operating systems.
+
+# 7. Out of scope and blocked
+
+- **Blocked on the FOCUS rights review.** Step 11 and `focus-1.2-export` need a `LICENSING.md` rights review of `packages/contracts/focus`, because embedding is redistribution.
+- **Blocked on D07 and licensing.** A verified copy of a FOCUS version: an upstream comparison and the specification licence. Until then the target stays `unverified_subset`.
+- **Blocked on D07.**
+  - Real provider mappings.
+  - The real QA-07 storage cost, query cost and expected period values.
+- **Blocked on D05.** Keeping one row of a duplicate key; authority between overlapping exports.
+- **Blocked on D03.** Final precision and rounding.
+- **Blocked on D02.** Final capacities (rows, runs, workspaces).
+- **Blocked on HYB-460.** Per-kind consumption of connector collections.
+- **HYB-187 residual on linked manifests.** That a linked manifest cannot publish is not relied on. Step 5 rechecks it, and the residual stays open in HYB-462.
+- **Blocked on D05 and D07: the Python join.** `focus_import` and `focus_local` stay separate.
+- **Blocked on D06.** Final retention.
+- **Owner screen verification for step 12.**
+- **Out of scope.** Rating changes beyond refusing SaleCharge and unusable runs; deployment.
+
+## Re-review note
+
+The bounded re-review approved B1 and B2. One addition: step 2 already changes `Target`, because it adds the billing period pair and its checks. The v5/v6 reproduction compatibility test therefore runs from step 2, not only from step 11.

@@ -156,9 +156,12 @@ func (p *preservation) keep(workspace string, item preservedItem) (evidence.Arti
 
 func sourceVersion(revision uint64) string { return "r" + strconv.FormatUint(revision, 10) }
 
-func (p *preservation) keepSource(spec intake.Spec, body []byte) error {
-	_, err := p.keep(spec.Subject.WorkspaceID, preservedItem{ID: spec.ID, Kind: evidence.SourceOriginal, Version: sourceVersion(spec.Revision), Body: body})
-	return err
+func (p *preservation) keepSource(spec intake.Spec, body []byte) (string, error) {
+	view, err := p.keep(spec.Subject.WorkspaceID, preservedItem{ID: spec.ID, Kind: evidence.SourceOriginal, Version: sourceVersion(spec.Revision), Body: body})
+	if err != nil {
+		return "", err
+	}
+	return view.Spec.Digest, nil
 }
 
 func (p *preservation) manifestBytes(subject intake.Subject, number uint64) ([]byte, error) {

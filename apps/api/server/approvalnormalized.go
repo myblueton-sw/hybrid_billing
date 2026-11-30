@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"log/slog"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -14,6 +15,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/organizations"
 	"github.com/myblueton-sw/hybrid_billing/modules/pricingpolicy"
 	"github.com/myblueton-sw/hybrid_billing/modules/rating"
+	"github.com/myblueton-sw/hybrid_billing/modules/sourcefile"
 	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
 )
 
@@ -87,6 +89,8 @@ type normalizedCharges struct {
 	profileSpec     decimal.ProfileSpec
 	sourceChunk     int
 	inputLimits     intake.Limits
+	files           *sourcefile.Checker
+	logger          *slog.Logger
 	sources         map[[2]string]*sourceAssembly
 	sourceArtifacts map[[2]string][2]string
 	lifecycles      *contracts.Registry
@@ -101,12 +105,12 @@ type normalizedCharges struct {
 }
 
 type sourceKeeper interface {
-	keepSource(spec intake.Spec, body []byte) error
+	keepSource(spec intake.Spec, body []byte) (string, error)
 	keepManifest(subject intake.Subject, number uint64) error
 }
 
-func newNormalizedCharges(orgs *organizations.Registry, lifecycles *contracts.Registry, domain *sync.RWMutex, limits normalize.Limits, inputLimits intake.Limits, spec decimal.ProfileSpec, target normalize.Target, clock func() time.Time) (*normalizedCharges, error) {
-	if orgs == nil || lifecycles == nil || domain == nil {
+func newNormalizedCharges(orgs *organizations.Registry, lifecycles *contracts.Registry, domain *sync.RWMutex, limits normalize.Limits, inputLimits intake.Limits, files *sourcefile.Checker, spec decimal.ProfileSpec, target normalize.Target, clock func() time.Time) (*normalizedCharges, error) {
+	if orgs == nil || lifecycles == nil || domain == nil || files == nil {
 		return nil, errCandidateInvalid
 	}
 	profile, err := decimal.NewProfile(spec)
@@ -129,7 +133,7 @@ func newNormalizedCharges(orgs *organizations.Registry, lifecycles *contracts.Re
 	if err != nil {
 		return nil, err
 	}
-	return &normalizedCharges{limits: limits, normal: normal, orgs: orgs, lifecycles: lifecycles, domain: domain, target: target, page: page, intake: inputs, inputLimits: inputLimits, sourceProfile: profile, profileSpec: spec, sourceChunk: limits.ChunkRows, sources: make(map[[2]string]*sourceAssembly), sourceArtifacts: make(map[[2]string][2]string)}, nil
+	return &normalizedCharges{limits: limits, normal: normal, orgs: orgs, lifecycles: lifecycles, domain: domain, target: target, page: page, intake: inputs, inputLimits: inputLimits, files: files, sourceProfile: profile, profileSpec: spec, sourceChunk: limits.ChunkRows, sources: make(map[[2]string]*sourceAssembly), sourceArtifacts: make(map[[2]string][2]string)}, nil
 }
 
 func normalizedDigest(value any) (string, error) {

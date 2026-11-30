@@ -217,7 +217,8 @@ func TestPreservationDownloadChecksTheRightAndTheStateEachTime(t *testing.T) {
 	f, p := preservedWorld(t)
 	root := f.as(AdminLogin)
 	got := f.preservationRead(root, "bundles/b1/items/b1-result/download?role=result")
-	if got.status != 200 || got.raw != "secret-bytes-"+SampleWorkspace+"-b1-result" || got.header.Get("Content-Type") != "application/octet-stream" || got.header.Get("Cache-Control") != "no-store" {
+	if got.status != 200 || got.raw != "secret-bytes-"+SampleWorkspace+"-b1-result" || got.header.Get("Content-Type") != "application/octet-stream" || got.header.Get("Cache-Control") != "no-store" ||
+		got.header.Get("Content-Disposition") != "attachment" || got.header.Get("X-Content-Type-Options") != "nosniff" || got.header.Get("Content-Security-Policy") != "sandbox; default-src 'none'" {
 		t.Fatalf("download %d %v %s", got.status, got.header, got.raw)
 	}
 	view, err := p.registry.Artifact(SampleWorkspace, "b1-result")

@@ -129,16 +129,18 @@ type AccessSettings struct {
 	ConnectorRetentionDays    int
 	ConnectorSubjectKey       string
 
-	IntakeMaxFileMiB     int
-	IntakeMaxRatio       int
-	IntakeArtifacts      int
-	IntakeRecords        int
-	IntakeChunkRows      int
-	IntakeManifests      int
-	IntakeArtifactsTotal int
-	IntakeRecordsTotal   int
-	IntakeUnsealedDays   int
-	IntakeRetentionDays  int
+	IntakeMaxFileMiB       int
+	IntakeMaxRatio         int
+	IntakeArtifacts        int
+	IntakeRecords          int
+	IntakeChunkRows        int
+	IntakeManifests        int
+	IntakeArtifactsTotal   int
+	IntakeRecordsTotal     int
+	IntakeUnsealedDays     int
+	IntakeRetentionDays    int
+	IntakeRefusalDays      int
+	IntakeConcurrentChecks int
 }
 
 type AccessSetting struct {

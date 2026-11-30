@@ -1,14 +1,24 @@
 package server
 
 import (
+	"time"
+
 	"github.com/myblueton-sw/hybrid_billing/modules/intake"
 	"github.com/myblueton-sw/hybrid_billing/modules/normalize"
+	"github.com/myblueton-sw/hybrid_billing/modules/sourcefile"
 )
 
 const (
-	candidateChunkRows = 1000
-	intakeListed       = 1000
-	intakePageMax      = 100
+	IntakeScannerNone      = "none"
+	IntakeScannerSynthetic = "synthetic"
+)
+
+const (
+	sourceArchiveEntries = 1000
+	sourceRefusalsKept   = 10000
+	candidateChunkRows   = 1000
+	intakeListed         = 1000
+	intakePageMax        = 100
 )
 
 var intakeSettings = []AccessSetting{
@@ -22,6 +32,8 @@ var intakeSettings = []AccessSetting{
 	{"intake_records_total", "intake-records-total", "records in the installation", 20000000, 1000, 1000000000, func(s *AccessSettings) *int { return &s.IntakeRecordsTotal }},
 	{"intake_unsealed_days", "intake-unsealed-days", "days", 30, 1, 365, func(s *AccessSettings) *int { return &s.IntakeUnsealedDays }},
 	{"intake_retention_days", "intake-retention-days", "days", 3650, 30, 36500, func(s *AccessSettings) *int { return &s.IntakeRetentionDays }},
+	{"intake_refusal_days", "intake-refusal-days", "days", 30, 1, 365, func(s *AccessSettings) *int { return &s.IntakeRefusalDays }},
+	{"intake_concurrent_checks", "intake-concurrent-checks", "files checked at once", 2, 1, 64, func(s *AccessSettings) *int { return &s.IntakeConcurrentChecks }},
 }
 
 func IntakeSettingList() []AccessSetting { return append([]AccessSetting(nil), intakeSettings...) }
@@ -46,4 +58,20 @@ func (s AccessSettings) intakeLimits(page int) intake.Limits {
 	return intake.Limits{MaxSize: int64(s.IntakeMaxFileMiB) * mib, MaxRatio: int64(s.IntakeMaxRatio), Chunks: s.IntakeRecords, ChunkRecords: s.IntakeChunkRows,
 		Artifacts: s.IntakeArtifacts, Records: s.IntakeRecords, Manifests: s.IntakeManifests, Page: page, Listed: intakeListed,
 		TotalArtifacts: s.IntakeArtifactsTotal, TotalRecords: s.IntakeRecordsTotal}
+}
+
+func (s AccessSettings) sourceFileLimits() sourcefile.Limits {
+	size := int64(s.IntakeMaxFileMiB) * mib
+	return sourcefile.Limits{MaxSize: size, MaxRatio: int64(s.IntakeMaxRatio), MaxExpanded: 4 * size, Entries: sourceArchiveEntries, Concurrent: s.IntakeConcurrentChecks,
+		Refusals: sourceRefusalsKept, RefusalKeep: time.Duration(s.IntakeRefusalDays) * 24 * time.Hour}
+}
+
+func intakeScanner(choice, seed string) (sourcefile.Scanner, error) {
+	switch {
+	case choice == IntakeScannerNone, choice == "" && seed != SeedSample:
+		return nil, nil
+	case choice == IntakeScannerSynthetic && seed == SeedSample, choice == "" && seed == SeedSample:
+		return sourcefile.Synthetic{}, nil
+	}
+	return nil, settingError("intake_scanner")
 }

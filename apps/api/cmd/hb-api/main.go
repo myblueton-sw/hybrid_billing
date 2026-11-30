@@ -35,6 +35,7 @@ func run(args []string, stop <-chan os.Signal) error {
 	data := fs.String("data", ".hb-api", "data directory")
 	licenseInstallation := fs.String("license-installation", "", "stable product installation identifier; initialization requires an authenticated administrator; no time authority is configured by this flag")
 	seed := fs.String("seed", server.SeedSample, "sample or none")
+	scanner := fs.String("intake-scanner", "", "antivirus for source files: none, or synthetic with seed sample only; empty means synthetic for seed sample and none otherwise, and none refuses every source file")
 	var catalogFile catalogFileFlag
 	fs.Var(&catalogFile, "service-catalog", "optional nonsecret service audience/scope catalog file; at most 1 MiB; supplied once")
 	var list, readers origins
@@ -72,7 +73,7 @@ func run(args []string, stop <-chan os.Signal) error {
 	if err != nil {
 		return err
 	}
-	s, err := server.New(server.Config{Origins: list, Data: *data, Seed: *seed, Log: log, Readers: routes, Access: *access, Org: *org, Plugins: *licenses, ServiceCatalog: catalog, License: server.LicenseSettings{Installation: *licenseInstallation}})
+	s, err := server.New(server.Config{Origins: list, Data: *data, Seed: *seed, Log: log, Readers: routes, Access: *access, Org: *org, Plugins: *licenses, ServiceCatalog: catalog, License: server.LicenseSettings{Installation: *licenseInstallation}, IntakeScanner: *scanner})
 	if err != nil {
 		return err
 	}

@@ -104,7 +104,7 @@ func TestStageRepeatsInAnyOrder(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(staged, want) {
 		t.Fatalf("%+v %v", staged, err)
 	}
-	if view := h.view("a1"); !view.Changed.Equal(start) || view.Rows != 4 {
+	if view := h.view("a1"); !view.Changed.Equal(start.Add(5*time.Second)) || view.Rows != 4 {
 		t.Fatalf("%+v", view)
 	}
 	if h.r.workspaces["ws1"].records != 4 {

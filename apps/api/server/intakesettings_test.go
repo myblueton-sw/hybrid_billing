@@ -4,8 +4,10 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/intake"
+	"github.com/myblueton-sw/hybrid_billing/modules/sourcefile"
 )
 
 func smallIntake() AccessSettings {
@@ -16,7 +18,7 @@ func smallIntake() AccessSettings {
 }
 
 func TestIntakeSettingsRanges(t *testing.T) {
-	if len(IntakeSettingList()) != 10 {
+	if len(IntakeSettingList()) != 12 {
 		t.Fatalf("intake settings %d", len(IntakeSettingList()))
 	}
 	for _, setting := range IntakeSettingList() {
@@ -70,5 +72,23 @@ func TestOneIntakeLimitsValueReachesTheProducer(t *testing.T) {
 	}
 	if got := defaults.chargeProducer.inputLimits; got.MaxSize != 64*mib || got.Records != 2000000 || got.TotalRecords != 20000000 || got.TotalArtifacts != 100000 {
 		t.Errorf("default limits %+v", got)
+	}
+}
+
+func testSourceFiles(t testing.TB) *sourcefile.Checker {
+	t.Helper()
+	files, err := sourcefile.New(DefaultAccessSettings().sourceFileLimits(), sourcefile.Synthetic{}, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
+}
+
+func TestSourceFileLimitsFollowTheSettings(t *testing.T) {
+	access := DefaultAccessSettings()
+	access.IntakeMaxFileMiB, access.IntakeMaxRatio, access.IntakeConcurrentChecks, access.IntakeRefusalDays = 3, 7, 5, 9
+	want := sourcefile.Limits{MaxSize: 3 * mib, MaxRatio: 7, MaxExpanded: 12 * mib, Entries: sourceArchiveEntries, Concurrent: 5, Refusals: sourceRefusalsKept, RefusalKeep: 9 * 24 * time.Hour}
+	if got := access.sourceFileLimits(); got != want {
+		t.Errorf("limits %+v", got)
 	}
 }

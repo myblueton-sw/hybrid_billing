@@ -258,3 +258,27 @@ func TestEvictionRunsBesideWritersInOtherWorkspaces(t *testing.T) {
 		t.Errorf("artifacts left %d: %v", h.r.artifacts.Load(), err)
 	}
 }
+
+func TestStagingKeepsAnUploadFromExpiring(t *testing.T) {
+	h := newHarness(t, nil)
+	chunk := []Record{rec("k1", "1", "USD")}
+	other := []Record{rec("k2", "1", "USD")}
+	s := original(t, "slow", "d1", 1, chunk, other)
+	h.register(s)
+	h.clock.advance(29 * day)
+	if _, err := h.r.Stage("ws1", "slow", 1, chunk); err != nil {
+		t.Fatal(err)
+	}
+	if view := h.view("slow"); !view.Changed.Equal(h.clock.at) {
+		t.Errorf("changed %v", view.Changed)
+	}
+	h.clock.advance(2 * day)
+	if out := h.evict(30*day, 3650*day, none); out != (Evicted{}) {
+		t.Fatalf("an upload still receiving chunks expired: %+v", out)
+	}
+	before := h.view("slow").Changed
+	h.clock.advance(day)
+	if _, err := h.r.Stage("ws1", "slow", 1, chunk); err != nil || !h.view("slow").Changed.Equal(before) {
+		t.Errorf("a repeated chunk moved the change time: %v", err)
+	}
+}

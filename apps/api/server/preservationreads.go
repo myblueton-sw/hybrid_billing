@@ -578,6 +578,7 @@ func (s *Server) downloadPreservedItem(w http.ResponseWriter, r *http.Request) {
 	h.Set("Content-Disposition", "attachment")
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Content-Security-Policy", "sandbox; default-src 'none'")
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("X-Request-Id", request)
 	h.Set("X-Evidence-Digest", held.Digest)

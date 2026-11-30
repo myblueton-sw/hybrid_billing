@@ -20,6 +20,8 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/approval-review", s.readApprovals)
 	mux.HandleFunc("GET /api/v1/health", s.health)
+	mux.HandleFunc("GET /api/v1/collections/{id}", s.readCollection)
+	mux.HandleFunc("GET /api/v1/collection-subjects", s.readCollectionSubject)
 	mux.HandleFunc("GET /api/v1/openapi.json", s.openapi)
 	mux.HandleFunc("GET /api/v1/session", s.current)
 	mux.HandleFunc("POST /api/v1/commands/{command}", s.command)

@@ -1,6 +1,9 @@
 package connectors
 
-import "time"
+import (
+	"sort"
+	"time"
+)
 
 const (
 	ActorHuman     = "human"
@@ -179,4 +182,23 @@ func (r *Registry) doApproveRevisionCorrection(about Subject, proposal uint64, a
 	topic.known = topic.open.view.To
 	topic.close(CorrectionApproved, "", r.last)
 	return topic.history[len(topic.history)-1], nil
+}
+
+func (r *Registry) OpenProposers(workspace string) []string {
+	defer r.leave()
+	found := []string{}
+	if !r.enter() {
+		return found
+	}
+	held := r.spaces[workspace]
+	if held == nil {
+		return found
+	}
+	for _, topic := range held.subjects {
+		if topic.open != nil {
+			found = append(found, topic.open.view.Proposer)
+		}
+	}
+	sort.Strings(found)
+	return found
 }

@@ -83,6 +83,9 @@ const (
 	ReprocessEvents        = auth.ReprocessEvents
 	CancelJob              = auth.CancelJob
 	ResolveJobOutcome      = auth.ResolveJobOutcome
+	AdministerConnectors   = auth.AdministerConnectors
+	OperateCollections     = auth.OperateCollections
+	ApproveCollectionCount = auth.ApproveCollectionCount
 	InstallationKind       = auth.InstallationKind
 
 	Active    = auth.Active
@@ -160,3 +163,5 @@ func InstallationAction(action Action) bool { return auth.InstallationAction(act
 func IntegrationRights() []Action { return auth.IntegrationRights() }
 
 func JobRights() []Action { return auth.JobRights() }
+
+func ConnectorRights() []Action { return auth.ConnectorRights() }

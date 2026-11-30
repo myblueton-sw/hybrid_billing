@@ -120,7 +120,7 @@ func totals(t testing.TB, chunks ...[]Record) (int, map[string]string) {
 func base(id, document string, revision uint64) Spec {
 	return Spec{ID: id, Subject: october, Document: document, Kind: EventKeys, Revision: revision, Bytes: digestOf("bytes", id), Role: Original, Holds: Empty,
 		Size: 100, Expanded: 200, Location: "store:" + id, Scan: Passed, Syntax: Passed, Bodies: Passed,
-		Sender: "Provider A", Recipient: "Customer B", OriginalNumber: "No. " + document, StatedTotals: map[string]string{"USD": "0"}}
+		Sender: "Provider A", Recipient: "Customer B", OriginalNumber: "No. " + document, StatedTotals: map[string]string{"USD": "0"}, Uploader: Actor{ID: "uploader:1", Kind: Human}}
 }
 
 func original(t testing.TB, id, document string, revision uint64, chunks ...[]Record) Spec {
@@ -134,6 +134,16 @@ func original(t testing.TB, id, document string, revision uint64, chunks ...[]Re
 		s.StatedTotals[currency] = sum
 	}
 	return s
+}
+
+func claimOf(r *Registry, ws, id, digest, verifier, evidence string) Claim {
+	claim := Claim{Digest: digest, Verifier: Actor{ID: verifier, Kind: Human}, Evidence: evidence}
+	if records, err := r.StagedRecords(ws, id); err == nil {
+		for _, record := range records {
+			claim.Confirmed = append(claim.Confirmed, Confirmation{Key: record.Key, Locator: record.Locator, Amount: record.Amount, Currency: record.Currency, Digest: record.Digest})
+		}
+	}
+	return claim
 }
 
 func stateSums(s *Spec) {
@@ -157,6 +167,7 @@ func derived(t testing.TB, id, document string, revision uint64, from string, ch
 	s.Method = "ocr:v1"
 	s.Totals = CallerComputed
 	s.Sender, s.Recipient, s.OriginalNumber, s.StatedTotals = "", "", "", nil
+	s.Uploader, s.Extractor = Actor{}, Actor{ID: "extractor:1", Kind: System}
 	return s
 }
 
@@ -189,7 +200,7 @@ func (h *harness) seal(s Spec, chunks ...[]Record) {
 		if err != nil {
 			h.t.Fatal(err)
 		}
-		if err := h.r.Verify(s.Subject.WorkspaceID, s.ID, staged.Digest, "verifier:1", "evidence:1"); err != nil {
+		if err := h.r.Verify(s.Subject.WorkspaceID, s.ID, claimOf(h.r, s.Subject.WorkspaceID, s.ID, staged.Digest, "verifier:1", "evidence:1")); err != nil {
 			h.t.Fatal(err)
 		}
 	}

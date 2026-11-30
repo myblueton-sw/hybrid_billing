@@ -69,6 +69,7 @@ type workspace struct {
 type Registry struct {
 	mu         sync.Mutex
 	built      bool
+	replay     bool
 	limits     Limits
 	profile    decimal.Profile
 	clock      func() time.Time
@@ -154,7 +155,7 @@ func fingerprint(s Spec, declared map[string]decimal.Decimal) string {
 	for _, currency := range currencies {
 		fields = append(fields, currency, declared[currency].String())
 	}
-	fields = append(fields, "\x01", s.Sender, s.Recipient, s.OriginalNumber)
+	fields = append(fields, "\x01", s.Sender, s.Recipient, s.OriginalNumber, s.Uploader.ID, string(s.Uploader.Kind), s.Extractor.ID, string(s.Extractor.Kind))
 	stated := make([]string, 0, len(s.StatedTotals))
 	for currency := range s.StatedTotals {
 		stated = append(stated, currency)
@@ -202,6 +203,9 @@ func (r *Registry) shape(s Spec) (map[string]decimal.Decimal, error) {
 	}
 	if err := r.stated(s); err != nil {
 		return nil, err
+	}
+	if !r.actors(s) {
+		return nil, ErrInvalid
 	}
 	declared := make(map[string]decimal.Decimal, len(s.Sums))
 	for currency, text := range s.Sums {
@@ -498,39 +502,6 @@ func (r *Registry) Staged(workspaceID, id string) (StagedView, error) {
 		return StagedView{}, ErrRejected
 	}
 	return StagedView{Chunks: len(a.chunks), Rows: a.count, Sums: texts(a.sums), Digest: recordDigest(a.rows), Complete: len(a.chunks) == a.spec.Chunks}, nil
-}
-
-func (r *Registry) Verify(workspaceID, id, digest, verifier, evidence string) error {
-	now, ok := r.now()
-	if !ok || !validID(workspaceID) || !validID(id) || !validDigest(digest) || !validID(verifier) || !validID(evidence) {
-		return ErrInvalid
-	}
-	ws := r.locked(workspaceID)
-	if ws == nil {
-		return ErrNotFound
-	}
-	defer ws.mu.Unlock()
-	a := ws.artifacts[id]
-	if a == nil {
-		return ws.missing(id)
-	}
-	if a.spec.Role != Derived {
-		return ErrRejected
-	}
-	if held := a.verified; held != nil {
-		if held.Digest != digest || held.Verifier != verifier || held.Evidence != evidence {
-			return ErrConflict
-		}
-		return nil
-	}
-	if a.state != Staging || len(a.chunks) != a.spec.Chunks {
-		return ErrRejected
-	}
-	if recordDigest(a.rows) != digest {
-		return ErrConflict
-	}
-	a.verified = &Verification{Digest: digest, Verifier: verifier, Evidence: evidence, At: now}
-	return nil
 }
 
 func (a *artifact) gaps() []Gap {

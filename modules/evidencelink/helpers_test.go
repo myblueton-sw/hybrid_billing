@@ -53,7 +53,7 @@ func intakeRecord(key, amount, currency string) intake.Record {
 func intakeSpec(id, document string, body []byte) intake.Spec {
 	return intake.Spec{ID: id, Subject: october, Document: document, Kind: intake.EventKeys, Revision: 1, Bytes: Digest(body), Role: intake.Original, Holds: intake.Empty,
 		Size: int64(len(body)), Expanded: int64(len(body)), Location: "store:" + id, Scan: intake.Passed, Syntax: intake.Passed, Bodies: intake.Passed,
-		Sender: "Provider A", Recipient: "Customer B", OriginalNumber: document, StatedTotals: map[string]string{"USD": "0"}}
+		Sender: "Provider A", Recipient: "Customer B", OriginalNumber: document, StatedTotals: map[string]string{"USD": "0"}, Uploader: intake.Actor{ID: "uploader-1", Kind: intake.Human}}
 }
 
 func withRows(spec intake.Spec, records []intake.Record, sums map[string]string) intake.Spec {
@@ -76,7 +76,13 @@ func (f *fixture) sealIntake(spec intake.Spec, records []intake.Record, evidence
 	if spec.Role == intake.Derived {
 		staged, err := f.intake.Staged(ws, spec.ID)
 		f.must(err, "staged")
-		f.must(f.intake.Verify(ws, spec.ID, staged.Digest, "verifier-1", evidenceID), "verify")
+		records, err := f.intake.StagedRecords(ws, spec.ID)
+		f.must(err, "staged records")
+		claim := intake.Claim{Digest: staged.Digest, Verifier: intake.Actor{ID: "verifier-1", Kind: intake.Human}, Evidence: evidenceID}
+		for _, record := range records {
+			claim.Confirmed = append(claim.Confirmed, intake.Confirmation{Key: record.Key, Locator: record.Locator, Amount: record.Amount, Currency: record.Currency, Digest: record.Digest})
+		}
+		f.must(f.intake.Verify(ws, spec.ID, claim), "verify")
 	}
 	_, gaps, err := f.intake.Seal(ws, spec.ID)
 	f.must(err, fmt.Sprintf("seal %s %v", spec.ID, gaps))
@@ -232,6 +238,7 @@ func (f *fixture) populate() {
 	extraction := withRows(intakeSpec("ext-b", "d2", extB), rowsB, map[string]string{"USD": "7.0001"})
 	extraction.Role, extraction.Holds, extraction.Original, extraction.Method, extraction.Totals = intake.Derived, "", "scan-b", "ocr:v1", intake.CallerComputed
 	extraction.Sender, extraction.Recipient, extraction.OriginalNumber, extraction.StatedTotals = "", "", "", nil
+	extraction.Uploader, extraction.Extractor = intake.Actor{}, intake.Actor{ID: "extractor-1", Kind: intake.System}
 	f.sealIntake(extraction, rowsB, "ver-b")
 	_, err := f.intake.Publish(october, 0)
 	f.must(err, "publish")

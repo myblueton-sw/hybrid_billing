@@ -347,7 +347,7 @@ func (r *replay) verifier(original, extraction string) string {
 
 func (r *replay) reintake() (intake.ManifestView, []normalize.Row, *Reproduction, error) {
 	limits := r.p.config.Intake
-	fresh, err := intake.NewRegistry(limits, r.profile, r.p.config.Clock)
+	fresh, err := intake.NewReplayRegistry(limits, r.profile, r.p.config.Clock)
 	if err != nil {
 		return intake.ManifestView{}, nil, nil, err
 	}
@@ -397,8 +397,10 @@ func (r *replay) source(fresh *intake.Registry, item evidence.Item, chunk int) (
 	if spec.Sender == "" && spec.Recipient == "" && spec.OriginalNumber == "" && len(spec.StatedTotals) == 0 {
 		spec.Sender, spec.Recipient, spec.OriginalNumber, spec.StatedTotals = replayParty, replayParty, spec.Document, replayTotals(spec.Sums)
 	}
+	spec.Uploader, spec.Extractor = intake.Actor{ID: replayParty, Kind: intake.Replay}, intake.Actor{}
 	if item.Role == evidence.SourceExtraction {
 		spec.Sender, spec.Recipient, spec.OriginalNumber, spec.StatedTotals = "", "", "", nil
+		spec.Uploader, spec.Extractor = intake.Actor{}, intake.Actor{ID: replayParty, Kind: intake.Replay}
 		if len(view.Spec.Links) != 1 {
 			return nil, fail
 		}
@@ -422,8 +424,16 @@ func (r *replay) source(fresh *intake.Registry, item evidence.Item, chunk int) (
 	}
 	if spec.Role == intake.Derived {
 		staged, err := fresh.Staged(r.ws, item.Artifact)
+		records, listed := fresh.StagedRecords(r.ws, item.Artifact)
 		evidenceID := r.verifier(spec.Original, item.Artifact)
-		if err != nil || evidenceID == "" || fresh.Verify(r.ws, item.Artifact, staged.Digest, replayVerifier, evidenceID) != nil {
+		if err != nil || listed != nil || evidenceID == "" {
+			return nil, fail
+		}
+		claim := intake.Claim{Digest: staged.Digest, Verifier: intake.Actor{ID: replayVerifier, Kind: intake.Replay}, Evidence: evidenceID}
+		for _, record := range records {
+			claim.Confirmed = append(claim.Confirmed, intake.Confirmation{Key: record.Key, Locator: record.Locator, Amount: record.Amount, Currency: record.Currency, Digest: record.Digest})
+		}
+		if fresh.Verify(r.ws, item.Artifact, claim) != nil {
 			return nil, fail
 		}
 	}

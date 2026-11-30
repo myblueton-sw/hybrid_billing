@@ -380,7 +380,7 @@ func TestVerificationBindsAnExtractionToItsContent(t *testing.T) {
 	h.stage(x, c1)
 	partial, _ := h.r.Staged("ws1", "x1")
 	before := h.r.dump()
-	wantErr(t, h.r.Verify("ws1", "x1", partial.Digest, "v:1", "e:1"), ErrRejected, "before every chunk")
+	wantErr(t, h.r.Verify("ws1", "x1", claimOf(h.r, "ws1", "x1", partial.Digest, "v:1", "e:1")), ErrRejected, "before every chunk")
 	h.unchanged(before, "early verification")
 	h.stage(x, c1, c2)
 	staged, _ := h.r.Staged("ws1", "x1")
@@ -407,29 +407,29 @@ func TestVerificationBindsAnExtractionToItsContent(t *testing.T) {
 		{"other workspace", "ws2", "x1", staged.Digest, "v:1", "e:1", ErrNotFound},
 		{"an original", "ws1", "o1", noRecords, "v:1", "e:1", ErrRejected},
 	} {
-		wantErr(t, h.r.Verify(c.ws, c.id, c.digest, c.verifier, c.note), c.want, c.name)
+		wantErr(t, h.r.Verify(c.ws, c.id, claimOf(h.r, c.ws, c.id, c.digest, c.verifier, c.note)), c.want, c.name)
 		h.unchanged(before, c.name)
 	}
 	h.clock.advance(time.Minute)
-	if err := h.r.Verify("ws1", "x1", staged.Digest, "v:1", "e:1"); err != nil {
+	if err := h.r.Verify("ws1", "x1", claimOf(h.r, "ws1", "x1", staged.Digest, "v:1", "e:1")); err != nil {
 		t.Fatal(err)
 	}
 	view := h.view("x1")
-	if view.Verification == nil || *view.Verification != (Verification{Digest: staged.Digest, Verifier: "v:1", Evidence: "e:1", At: start.Add(time.Minute)}) || !view.Changed.Equal(start) {
+	if view.Verification == nil || *view.Verification != (Verification{Digest: staged.Digest, Verifier: Actor{ID: "v:1", Kind: Human}, Evidence: "e:1", Confirmed: staged.Rows, At: start.Add(time.Minute)}) || !view.Changed.Equal(start) {
 		t.Fatalf("%+v", view.Verification)
 	}
-	view.Verification.Verifier = "changed"
-	if again := h.view("x1"); again.Verification.Verifier != "v:1" {
+	view.Verification.Verifier.ID = "changed"
+	if again := h.view("x1"); again.Verification.Verifier.ID != "v:1" {
 		t.Fatal("view shares the verification")
 	}
 	h.clock.advance(time.Minute)
 	before = h.r.dump()
-	if err := h.r.Verify("ws1", "x1", staged.Digest, "v:1", "e:1"); err != nil {
+	if err := h.r.Verify("ws1", "x1", claimOf(h.r, "ws1", "x1", staged.Digest, "v:1", "e:1")); err != nil {
 		t.Fatal(err)
 	}
-	wantErr(t, h.r.Verify("ws1", "x1", staged.Digest, "v:2", "e:1"), ErrConflict, "other verifier")
-	wantErr(t, h.r.Verify("ws1", "x1", staged.Digest, "v:1", "e:2"), ErrConflict, "other evidence")
-	wantErr(t, h.r.Verify("ws1", "x1", partial.Digest, "v:1", "e:1"), ErrConflict, "other digest afterwards")
+	wantErr(t, h.r.Verify("ws1", "x1", claimOf(h.r, "ws1", "x1", staged.Digest, "v:2", "e:1")), ErrConflict, "other verifier")
+	wantErr(t, h.r.Verify("ws1", "x1", claimOf(h.r, "ws1", "x1", staged.Digest, "v:1", "e:2")), ErrConflict, "other evidence")
+	wantErr(t, h.r.Verify("ws1", "x1", claimOf(h.r, "ws1", "x1", partial.Digest, "v:1", "e:1")), ErrConflict, "other digest afterwards")
 	state, gaps, err = h.r.Seal("ws1", "x1")
 	if err != ErrRejected || !reflect.DeepEqual(gaps, []Gap{{What: GapOriginal}}) {
 		t.Fatal(state, gaps, err)
@@ -443,7 +443,7 @@ func TestVerificationBindsAnExtractionToItsContent(t *testing.T) {
 		t.Fatal("sealed content is not the verified content")
 	}
 	before = h.r.dump()
-	if err := h.r.Verify("ws1", "x1", staged.Digest, "v:1", "e:1"); err != nil {
+	if err := h.r.Verify("ws1", "x1", claimOf(h.r, "ws1", "x1", staged.Digest, "v:1", "e:1")); err != nil {
 		t.Fatal(err)
 	}
 	h.unchanged(before, "verification repeated after sealing")
@@ -454,7 +454,7 @@ func TestVerificationBindsAnExtractionToItsContent(t *testing.T) {
 	if state, gaps, err := h.r.Seal("ws1", "x2"); err != ErrRejected || !reflect.DeepEqual(gaps, []Gap{{What: GapVerified}}) {
 		t.Fatal(state, gaps, err)
 	}
-	if err := h.r.Verify("ws1", "x2", staged.Digest, "v:1", "e:1"); err != nil {
+	if err := h.r.Verify("ws1", "x2", claimOf(h.r, "ws1", "x2", staged.Digest, "v:1", "e:1")); err != nil {
 		t.Fatal(err)
 	}
 	misread := []Record{rec("p1:l2", "20", "USD")}
@@ -470,7 +470,7 @@ func TestVerificationBindsAnExtractionToItsContent(t *testing.T) {
 	if err := h.r.Abandon("ws1", "x3", Superseded); err != nil {
 		t.Fatal(err)
 	}
-	wantErr(t, h.r.Verify("ws1", "x3", staged.Digest, "v:1", "e:1"), ErrRejected, "abandoned")
+	wantErr(t, h.r.Verify("ws1", "x3", claimOf(h.r, "ws1", "x3", staged.Digest, "v:1", "e:1")), ErrRejected, "abandoned")
 }
 
 func TestAbandonAndRetire(t *testing.T) {

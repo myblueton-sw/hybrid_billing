@@ -256,7 +256,7 @@ func TestRandomHistoriesAgainstAReferenceModel(t *testing.T) {
 				}
 				want = m.seal(a.ws, a.id)
 			case "verify":
-				got = errName(r.Verify(a.ws, a.id, a.digest, a.verifier, "e1"))
+				got = errName(r.Verify(a.ws, a.id, claimOf(r, a.ws, a.id, a.digest, a.verifier, "e1")))
 				want = m.verify(a.ws, a.id, a.digest, a.verifier, "e1")
 			case "abandon":
 				got = errName(r.Abandon(a.ws, a.id, a.abandon))

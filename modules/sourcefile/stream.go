@@ -175,6 +175,7 @@ type check struct {
 	rowCount   int
 	cellCount  int
 	rows       []Row
+	sharedUsed map[int]bool
 }
 
 func (c *check) reason(name string) { c.reasons[name] = true }

@@ -574,3 +574,68 @@ The security and financial review found two blocking problems: unchecked workboo
 Recorded:
 - **Possible widening.** `docProps/core.xml` and `docProps/app.xml` are written by Excel and are document metadata, not fields. Treating them as known would let ordinary Excel files pass. They can carry free text such as author or title, so the widening waits for the owner's AR-05 rule.
 - **Unreferenced shared strings.** Shared strings that no cell refers to are not checked against any field. Count them as unchecked in a later step.
+
+## Step 5 implementation
+
+**Actors.**
+- `modules/intake/extraction.go` adds `Actor{ID, Kind}` with kinds `human`, `assistant`, `system`, `connection` and `replay`.
+- An original names its `Uploader`: a human, a connection (pushes) or the system (the synthetic sample producer).
+- A derived artifact names its `Extractor`: a human, an assistant or the system. It has no uploader; an original has no extractor.
+- Both actors are part of the registration fingerprint.
+
+**Verification.** `Verify(workspace, id, Claim)` replaces the old string arguments. A `Claim` holds the staged digest, the verifier, the evidence (the comparison record id), one `Confirmation` per record and, for pushes, the connection's approvers.
+
+**Independence.** The verifier must be a human who is neither the extractor nor the original's uploader. Otherwise the claim is refused with `ErrVerifier`, which wraps `ErrRejected`. This covers self-verification, assistants and system actors.
+- For a pushed original, the uploader is the connection. The claim must state that connection's current binding approvers, and the verifier must be none of them and not the connection itself.
+- For any other original, approvers must be absent.
+- The server supplies the approvers when it wires `Verify` (step 9). No server caller exists yet.
+
+**Coverage.**
+- The confirmations must name every staged record exactly once. Each confirmation must carry the same locator, amount (compared by decimal value), currency and record digest as the staged record.
+- Partial, extra, duplicated or differing evidence is refused with `ErrEvidence`, which also wraps `ErrRejected`.
+- `StagedRecords` lists the staged records in key order for the comparison.
+
+**Gating.** An unverified extraction cannot be sealed (`not_verified`). It is therefore never live. Its subject is blocked as `unreadable`, and publication is refused. After verification the extraction seals and publishes with its locators (tested).
+
+**Extractor port.** `modules/sourcefile/extract.go` defines `Extractor`. The only implementation is `SyntheticExtractor` (`synthetic-fixture:v1`), which reads a synthetic JSON scan fixture.
+- It can misread decimals by dropping the point, or currencies (USD↔EUR, anything else → XXX).
+- A test runs the fixture through the extractor and verifies the result against the original's truth. A faithful extraction verifies; a misread one is refused and cannot seal (AUD-AR-03).
+
+**Reproduction.** The scratch registry is now `NewReplayRegistry`. Only there can the `replay` kind act as uploader, extractor or verifier, restating the verification recorded in the bundle; the production registry refuses `replay`. The reproducer confirms every replayed record.
+
+**Provisional (HB-186 undecided).** These are the design table's provisional defaults, not owner rules:
+- what counts as verification: every amount, currency, digest and locator confirmed by a comparison record;
+- who may verify: a human other than the uploader, the extractor and, for pushes, the connection's approvers.
+
+**Carried.**
+- `bytes_unavailable` does not exist before step 8; refusing to verify against such an original is added there.
+- Extraction cannot run on admitted files yet, because PDF, HTML and SVG originals stay refused until the owner's AR-05 rule.
+
+**Step 4 carry-forward.** A workbook whose shared strings are not all referenced by a checked cell is `fields_not_checked`.
+
+**Tests.**
+- `modules/intake/extraction_test.go`:
+  - independence, including pushes outside the approvers;
+  - every evidence defect;
+  - the gating, the actor rules, the replay registry and `StagedRecords`.
+- `modules/sourcefile/extract_test.go`:
+  - misreads end to end;
+  - the extractor fixture.
+- The shared-strings test.
+- 20 manual mutations, all killed.
+
+### Step 5 review fixes and step 9 conditions
+
+- **B1, approvers.** When the original's uploader is a connection, a missing or empty approver list is refused with `ErrVerifier` (tested).
+- **Approvers in step 9.** The server derives the approvers itself and never accepts them from a request. They are:
+  - the proposer and approver of the trust connection;
+  - the proposer and approver of each of the connection's keys, from the trust journal;
+  - the proposer and approver of the connector binding.
+- **Binding people (open).** The binding's proposer and approver are not journaled today: the connector proposal book is in memory, and the `Bind` record carries no actor. Step 9 must either journal them, or refuse verification of pushed files after a restart, when they are unknown.
+- **Rubber stamp (step 9 condition).** Verification must be blind:
+  - the verifier's read hides the extracted amount and currency;
+  - the verifier enters the values read from the original;
+  - any mismatch with the extraction fails.
+
+  If step 9 cannot provide this, AR-03 stays an open residual.
+- **Replay registry.** A guard test pins `NewReplayRegistry` to its single call site in `modules/evidencelink/reproduce.go`.

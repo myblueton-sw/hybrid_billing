@@ -28,6 +28,7 @@ type artifact struct {
 	sequence      uint64
 	verified      *Verification
 	contradiction int
+	link          *LinkState
 	registered    time.Time
 	changed       time.Time
 	original      *artifact
@@ -54,6 +55,7 @@ type subject struct {
 	manifests []*manifest
 	evicted   int
 	cache     *picture
+	epoch     uint64
 }
 
 type workspace struct {
@@ -70,6 +72,7 @@ type Registry struct {
 	mu         sync.Mutex
 	built      bool
 	replay     bool
+	linker     Linker
 	limits     Limits
 	profile    decimal.Profile
 	clock      func() time.Time
@@ -139,6 +142,7 @@ func (ws *workspace) missing(id string) error {
 func (ws *workspace) touch(a *artifact) {
 	if sub := ws.subjects[a.spec.Subject]; sub != nil {
 		sub.cache = nil
+		sub.epoch++
 	}
 }
 
@@ -318,6 +322,7 @@ func (r *Registry) Register(s Spec) (State, []string, error) {
 	}
 	s.StatedTotals = normalized(r.profile, s.StatedTotals)
 	print := fingerprint(s, declared)
+	link, linkErr := r.admitLink(s, now)
 	if !reserve(&r.artifacts, 1, int64(r.limits.TotalArtifacts)) {
 		return "", nil, ErrLimit
 	}
@@ -341,6 +346,9 @@ func (r *Registry) Register(s Spec) (State, []string, error) {
 			return "", nil, ErrConflict
 		}
 		return held.state, append([]string(nil), held.reasons...), nil
+	}
+	if linkErr != nil {
+		return "", nil, linkErr
 	}
 	doc := ws.documents[s.Document]
 	if doc != nil && (doc.subject != s.Subject || doc.kind != s.Kind) {
@@ -382,7 +390,7 @@ func (r *Registry) Register(s Spec) (State, []string, error) {
 	}
 	stored.StatedTotals = normalized(r.profile, s.StatedTotals)
 	made := &artifact{spec: stored, print: print, declared: declared, state: Staging, reasons: r.faults(s),
-		chunks: map[int]string{}, rows: map[string]row{}, sums: map[string]*exact{}, registered: now, changed: now, original: original}
+		chunks: map[int]string{}, rows: map[string]row{}, sums: map[string]*exact{}, registered: now, changed: now, original: original, link: link}
 	if len(made.reasons) > 0 {
 		made.state = Rejected
 		made.rows = nil
@@ -662,6 +670,10 @@ func (r *Registry) Artifact(workspaceID, id string) (ArtifactView, error) {
 	if a.verified != nil {
 		copied := *a.verified
 		view.Verification = &copied
+	}
+	if a.link != nil {
+		copied := *a.link
+		view.Link = &copied
 	}
 	return view, nil
 }

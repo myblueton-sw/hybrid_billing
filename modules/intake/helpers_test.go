@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -39,6 +40,40 @@ type harness struct {
 	t     testing.TB
 	r     *Registry
 	clock *testClock
+	links *fakeLinker
+}
+
+type fakeLinker struct {
+	mu      sync.Mutex
+	answers map[string]Link
+	asked   int
+	fail    bool
+	during  func(Subject, string)
+}
+
+func (f *fakeLinker) Link(at Subject, collection string) (Link, error) {
+	f.mu.Lock()
+	during := f.during
+	f.mu.Unlock()
+	if during != nil {
+		during(at, collection)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.asked++
+	if f.fail {
+		return Link{}, errors.New("connectors unavailable")
+	}
+	if answer, found := f.answers[collection]; found {
+		return answer, nil
+	}
+	return Link{Found: true, Matches: true, Effective: true, Countable: true}, nil
+}
+
+func (f *fakeLinker) set(collection string, answer Link) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.answers[collection] = answer
 }
 
 func newHarness(t testing.TB, change func(*Limits)) *harness {
@@ -52,7 +87,11 @@ func newHarness(t testing.TB, change func(*Limits)) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &harness{t: t, r: r, clock: clock}
+	links := &fakeLinker{answers: map[string]Link{}}
+	if err := r.UseLinker(links); err != nil {
+		t.Fatal(err)
+	}
+	return &harness{t: t, r: r, clock: clock, links: links}
 }
 
 var october = Subject{WorkspaceID: "ws1", Provider: "aws", Scope: "payer-1", Period: "2026-10"}

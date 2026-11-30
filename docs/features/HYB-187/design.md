@@ -639,3 +639,68 @@ Recorded:
 
   If step 9 cannot provide this, AR-03 stays an open residual.
 - **Replay registry.** A guard test pins `NewReplayRegistry` to its single call site in `modules/evidencelink/reproduce.go`.
+
+## Step 6 implementation
+
+**Port.** `modules/intake/link.go` defines the `Linker` port:
+
+```go
+type Linker interface {
+	Link(at Subject, collection string) (Link, error)
+}
+
+type Link struct {
+	Found     bool
+	Matches   bool
+	Effective bool
+	Countable bool
+	Stale     bool
+}
+```
+
+- The registry takes one linker through `UseLinker`. A second linker is refused with `ErrConflict`.
+- `apps/api/server/intakelink.go` adapts `modules/connectors` and installs the linker on the charge producer's registry right after the connectors are built.
+
+**Registration.** A non-empty `Spec.Collection` is checked before the workspace lock is taken. A connection-uploaded (pushed) original must name a collection; otherwise `ErrInvalid` (review condition). The check refuses:
+
+| Case | Refusal |
+| --- | --- |
+| No linker, or the linker fails | `ErrRejected` |
+| The collection does not exist in the subject's workspace (another workspace looks the same) | `ErrNotFound` |
+| The collection does not match the subject | `ErrRejected` |
+
+- A collection matches when it is `completed`, of kind `provider_original`, and has the subject's provider and scope (`ScopeID`).
+- The period must match too. The intake period `YYYY-MM` must equal a collection period that starts on the first of that month (UTC) and ends on the first of the next. This mapping is provisional.
+- The artifact records a `LinkState` (collection, effective, countable, stale, time), exposed as `ArtifactView.Link`. Later changes to the collection do not rewrite it.
+- A repeated registration of an already held artifact answers from the held state, even if the collection has since gone.
+
+**Re-check.** `Status` and `Publish` re-check every live linked artifact of the subject and add blockers:
+- `collection_not_effective`: missing, retired, no longer matching, or not the effective collection;
+- `collection_not_countable`: effective but `Countable` is false, which covers synthetic collections and stale or withdrawn ones under the HYB-185 `CountStale` and `CountWithdrawn` settings.
+
+Blockers carry the document and the collection. Counting is unchanged: nothing counts while `countable` is false, and the link only records and blocks. Unsealed artifacts are not checked.
+
+**Locks.**
+- Intake never calls the linker while holding a workspace lock. `checked` collects the live links and the subject's `epoch` under the lock, releases it, asks the linker, then re-locks.
+- If the subject changed in the meantime (`touch` increments `epoch`), it retries. After 4 attempts it answers `ErrConflict`.
+- Connectors call intake (`References`, during eviction) while holding their own lock. Intake never holds its lock while calling connectors, so the order is always connectors before intake.
+- A link answer can change after it is read. The publication reflects the state at its check.
+
+**Tests.**
+- `modules/intake/link_test.go`: registration refusals, the recorded link, re-checks for retired, gone, mismatched, synthetic and stale collections, unsealed artifacts ignored, a linker that calls back into intake (the lock is not held) and a subject that never settles, and concurrent linked publications under `-race`.
+- `apps/api/server/intakelink_test.go`, against the real connectors registry:
+  - workspace, period, scope and provider mismatches;
+  - a completed but not effective collection;
+  - stale, then retired;
+  - month boundaries;
+  - the installed linker;
+  - concurrent intake links beside connector eviction under `-race`.
+- Manual mutations of both files were all killed after test additions.
+
+## Step 6 review carry-forwards
+
+The financial and tenant review approved step 6 with no blocking findings.
+
+Residual: any later consumer that counts a linked manifest must re-check the link at that moment, for effective, countable and not stale. A publication reflects the link state only as of its own check.
+
+Assumption: `linkMatches` checks neither the source account nor the mode. Today the countable gate covers both.

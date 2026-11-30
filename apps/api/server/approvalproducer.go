@@ -17,11 +17,6 @@ import (
 
 const candidateBytes = 1 << 20
 
-const (
-	intakeTotalArtifacts = 100000
-	intakeTotalRecords   = 20000000
-)
-
 var (
 	errCandidateInvalid  = errors.New("invalid charge candidate")
 	errCandidateConflict = errors.New("charge candidate identity conflict")

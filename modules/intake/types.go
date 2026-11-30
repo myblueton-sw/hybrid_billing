@@ -2,6 +2,7 @@ package intake
 
 import (
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -11,6 +12,7 @@ var (
 	ErrConflict = errors.New("request conflicts with what is stored")
 	ErrRejected = errors.New("the state of the artifact or subject does not allow this step")
 	ErrLimit    = errors.New("a configured limit is exceeded")
+	ErrEvicted  = fmt.Errorf("%w: removed by retention", ErrRejected)
 )
 
 const maxIDBytes = 128
@@ -249,6 +251,7 @@ type Blocker struct {
 type ManifestView struct {
 	Subject     Subject
 	Number      uint64
+	Evicted     bool
 	Records     int
 	Sums        map[string]string
 	Content     string

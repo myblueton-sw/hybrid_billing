@@ -86,6 +86,7 @@ type normalizedCharges struct {
 	sourceProfile   decimal.Profile
 	profileSpec     decimal.ProfileSpec
 	sourceChunk     int
+	inputLimits     intake.Limits
 	sources         map[[2]string]*sourceAssembly
 	sourceArtifacts map[[2]string][2]string
 	lifecycles      *contracts.Registry
@@ -104,7 +105,7 @@ type sourceKeeper interface {
 	keepManifest(subject intake.Subject, number uint64) error
 }
 
-func newNormalizedCharges(orgs *organizations.Registry, lifecycles *contracts.Registry, domain *sync.RWMutex, limits normalize.Limits, spec decimal.ProfileSpec, target normalize.Target, clock func() time.Time) (*normalizedCharges, error) {
+func newNormalizedCharges(orgs *organizations.Registry, lifecycles *contracts.Registry, domain *sync.RWMutex, limits normalize.Limits, inputLimits intake.Limits, spec decimal.ProfileSpec, target normalize.Target, clock func() time.Time) (*normalizedCharges, error) {
 	if orgs == nil || lifecycles == nil || domain == nil {
 		return nil, errCandidateInvalid
 	}
@@ -120,16 +121,15 @@ func newNormalizedCharges(orgs *organizations.Registry, lifecycles *contracts.Re
 		return nil, err
 	}
 	target.Fields = append([]normalize.Field(nil), target.Fields...)
-	page := limits.Page
-	if page > 100 {
-		page = 100
+	page := candidatePage(limits)
+	if inputLimits.Page != page || inputLimits.ChunkRecords < limits.ChunkRows {
+		return nil, errCandidateInvalid
 	}
-	inputs, err := intake.NewRegistry(intake.Limits{MaxSize: candidateBytes, MaxRatio: 1, Chunks: limits.Chunks, ChunkRecords: limits.ChunkRows, Artifacts: 1000, Records: limits.Rows, Manifests: 1000, Page: page, Listed: 1000,
-		TotalArtifacts: intakeTotalArtifacts, TotalRecords: intakeTotalRecords}, profile, clock)
+	inputs, err := intake.NewRegistry(inputLimits, profile, clock)
 	if err != nil {
 		return nil, err
 	}
-	return &normalizedCharges{limits: limits, normal: normal, orgs: orgs, lifecycles: lifecycles, domain: domain, target: target, page: page, intake: inputs, sourceProfile: profile, profileSpec: spec, sourceChunk: limits.ChunkRows, sources: make(map[[2]string]*sourceAssembly), sourceArtifacts: make(map[[2]string][2]string)}, nil
+	return &normalizedCharges{limits: limits, normal: normal, orgs: orgs, lifecycles: lifecycles, domain: domain, target: target, page: page, intake: inputs, inputLimits: inputLimits, sourceProfile: profile, profileSpec: spec, sourceChunk: limits.ChunkRows, sources: make(map[[2]string]*sourceAssembly), sourceArtifacts: make(map[[2]string][2]string)}, nil
 }
 
 func normalizedDigest(value any) (string, error) {

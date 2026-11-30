@@ -42,14 +42,17 @@ type document struct {
 }
 
 type manifest struct {
-	view    ManifestView
-	sums    map[string]string
-	records []ManifestRecord
+	view       ManifestView
+	sums       map[string]string
+	records    []ManifestRecord
+	superseded time.Time
+	gone       bool
 }
 
 type subject struct {
 	documents []*document
 	manifests []*manifest
+	evicted   int
 	cache     *picture
 }
 
@@ -58,6 +61,7 @@ type workspace struct {
 	artifacts map[string]*artifact
 	documents map[string]*document
 	subjects  map[Subject]*subject
+	gone      map[string]Tombstone
 	records   int
 	sequence  uint64
 }
@@ -98,7 +102,7 @@ func (r *Registry) space(id string, create bool) *workspace {
 	defer r.mu.Unlock()
 	ws := r.workspaces[id]
 	if ws == nil && create {
-		ws = &workspace{artifacts: map[string]*artifact{}, documents: map[string]*document{}, subjects: map[Subject]*subject{}}
+		ws = &workspace{artifacts: map[string]*artifact{}, documents: map[string]*document{}, subjects: map[Subject]*subject{}, gone: map[string]Tombstone{}}
 		r.workspaces[id] = ws
 	}
 	return ws
@@ -122,6 +126,13 @@ func reserve(counter *atomic.Int64, amount, limit int64) bool {
 			return true
 		}
 	}
+}
+
+func (ws *workspace) missing(id string) error {
+	if _, gone := ws.gone[id]; gone {
+		return ErrEvicted
+	}
+	return ErrNotFound
 }
 
 func (ws *workspace) touch(a *artifact) {
@@ -251,9 +262,15 @@ func (r *Registry) Register(s Spec) (State, []string, error) {
 			r.artifacts.Add(-1)
 		}
 	}()
-	ws := r.space(s.Subject.WorkspaceID, true)
+	ws := r.space(s.Subject.WorkspaceID, s.Role != Derived)
+	if ws == nil {
+		return "", nil, ErrNotFound
+	}
 	ws.mu.Lock()
 	defer ws.mu.Unlock()
+	if _, gone := ws.gone[s.ID]; gone {
+		return "", nil, ErrEvicted
+	}
 	if held := ws.artifacts[s.ID]; held != nil {
 		if held.print != print {
 			return "", nil, ErrConflict
@@ -353,7 +370,7 @@ func (r *Registry) Stage(workspaceID, id string, number int, records []Record) (
 	defer ws.mu.Unlock()
 	a := ws.artifacts[id]
 	if a == nil {
-		return "", ErrNotFound
+		return "", ws.missing(id)
 	}
 	if number > a.spec.Chunks {
 		return "", ErrInvalid
@@ -412,7 +429,7 @@ func (r *Registry) Staged(workspaceID, id string) (StagedView, error) {
 	defer ws.mu.Unlock()
 	a := ws.artifacts[id]
 	if a == nil {
-		return StagedView{}, ErrNotFound
+		return StagedView{}, ws.missing(id)
 	}
 	if a.rows == nil {
 		return StagedView{}, ErrRejected
@@ -432,7 +449,7 @@ func (r *Registry) Verify(workspaceID, id, digest, verifier, evidence string) er
 	defer ws.mu.Unlock()
 	a := ws.artifacts[id]
 	if a == nil {
-		return ErrNotFound
+		return ws.missing(id)
 	}
 	if a.spec.Role != Derived {
 		return ErrRejected
@@ -508,7 +525,7 @@ func (r *Registry) Seal(workspaceID, id string) (State, []Gap, error) {
 	defer ws.mu.Unlock()
 	a := ws.artifacts[id]
 	if a == nil {
-		return "", nil, ErrNotFound
+		return "", nil, ws.missing(id)
 	}
 	if a.state == Sealed || a.state == Retired {
 		return a.state, nil, nil
@@ -540,7 +557,7 @@ func (r *Registry) Abandon(workspaceID, id string, reason AbandonReason) error {
 	defer ws.mu.Unlock()
 	a := ws.artifacts[id]
 	if a == nil {
-		return ErrNotFound
+		return ws.missing(id)
 	}
 	if a.state == Abandoned {
 		if a.abandon != reason {
@@ -570,7 +587,7 @@ func (r *Registry) Retire(workspaceID, id string, reason RetireReason) error {
 	defer ws.mu.Unlock()
 	a := ws.artifacts[id]
 	if a == nil {
-		return ErrNotFound
+		return ws.missing(id)
 	}
 	if a.state == Retired {
 		if a.retire != reason {
@@ -599,7 +616,7 @@ func (r *Registry) Artifact(workspaceID, id string) (ArtifactView, error) {
 	defer ws.mu.Unlock()
 	a := ws.artifacts[id]
 	if a == nil {
-		return ArtifactView{}, ErrNotFound
+		return ArtifactView{}, ws.missing(id)
 	}
 	view := ArtifactView{Spec: a.spec, State: a.state, Reasons: append([]string(nil), a.reasons...), AbandonReason: a.abandon, RetireReason: a.retire,
 		Rows: a.count, Sums: texts(a.sums), Digest: a.digest, Sequence: a.sequence, Contradiction: a.contradiction, Registered: a.registered, Changed: a.changed}

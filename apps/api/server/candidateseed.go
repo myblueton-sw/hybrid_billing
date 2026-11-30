@@ -17,15 +17,15 @@ func candidateProfile() decimal.ProfileSpec {
 	return decimal.ProfileSpec{ID: "synthetic-charge", Revision: "1", InputIntegerDigits: 12, InputScale: 4, ResultIntegerDigits: 14, ResultScale: 4, IntermediateDigits: 60}
 }
 
-func (s *Server) newChargeProducer() (*normalizedCharges, error) {
+func (s *Server) newChargeProducer(settings AccessSettings) (*normalizedCharges, error) {
 	target := normalize.Target{ID: "synthetic-charge-target", CostCurrency: "currency", PeriodStart: "start", PeriodEnd: "end", Fields: []normalize.Field{
 		{Name: "billed", Kind: normalize.Cost, Cost: normalize.Billed, Format: true, Billing: true},
 		{Name: "currency", Kind: normalize.Currency, Format: true, Billing: true},
 		{Name: "start", Kind: normalize.Time, Format: true}, {Name: "end", Kind: normalize.Time, Format: true},
 		{Name: "class", Kind: normalize.Text, Format: true}, {Name: "service", Kind: normalize.Text, Format: true},
 	}}
-	limits := normalize.Limits{Targets: 10, Fields: 20, Mappings: 20, Revisions: 20, Runs: 1000, Chunks: 100, ChunkRows: 1000, Rows: 100000, Cells: 20, Text: 128, Findings: 1000, Unused: 20, Page: 100}
-	return newNormalizedCharges(s.orgs, s.lifecycles, &s.domain, limits, candidateProfile(), target, s.clock)
+	limits := normalize.Limits{Targets: 10, Fields: 20, Mappings: 20, Revisions: 20, Runs: 1000, Chunks: 100, ChunkRows: candidateChunkRows, Rows: 100000, Cells: 20, Text: 128, Findings: 1000, Unused: 20, Page: 100}
+	return newNormalizedCharges(s.orgs, s.lifecycles, &s.domain, limits, settings.intakeLimits(candidatePage(limits)), candidateProfile(), target, s.clock)
 }
 
 func (s *Server) seedChargeCandidates(now time.Time) error {

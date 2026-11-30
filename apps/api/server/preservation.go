@@ -112,8 +112,7 @@ func newPreservation(parts preservationParts) (*preservation, error) {
 	}
 	limits := parts.charges.limits
 	p.reproducer, err = evidencelink.NewReproducer(evidencelink.ReproduceConfig{Evidence: p.registry, Bytes: p.bytesOf, Decode: p.decodeSource, Rater: rater, Isolated: parts.isolated, Target: parts.charges.target,
-		Intake: intake.Limits{MaxSize: candidateBytes, MaxRatio: 1, Chunks: limits.Chunks, ChunkRecords: limits.ChunkRows, Artifacts: 1000, Records: limits.Rows, Manifests: 1000, Page: page, Listed: 1000,
-			TotalArtifacts: intakeTotalArtifacts, TotalRecords: intakeTotalRecords},
+		Intake:    parts.charges.inputLimits,
 		Normalize: limits, Clock: parts.clock, Page: page})
 	if err != nil {
 		return nil, err

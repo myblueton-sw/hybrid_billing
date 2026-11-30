@@ -445,3 +445,15 @@ func TestWorkbookFormulasAreRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestUnreferencedSharedStringsAreNotChecked(t *testing.T) {
+	c, _ := newChecker(t, Synthetic{}, func(l *Limits) { l.MaxRatio = 1000 })
+	sheet := sheetXML(xcell{"A1", "s", "0"}, xcell{"B1", "s", "1"}, xcell{"A2", "", "1"}, xcell{"B2", "s", "2"})
+	if got := passed(t, c, workbook(t, sharedXML("billed", "currency", "USD"), sheet), valued(t)); got.Bodies != intake.Passed {
+		t.Errorf("every string referenced %+v", got)
+	}
+	got := refused(t, c, workbook(t, sharedXML("billed", "currency", "USD", "hidden text"), sheet), valued(t))
+	if !reflect.DeepEqual(got.Reasons, []string{FieldsNotChecked}) || got.Bodies != intake.NotRun {
+		t.Errorf("an unreferenced string %+v", got)
+	}
+}

@@ -23,7 +23,7 @@ func TestRefusalsRepeatNothingTheCallerSent(t *testing.T) {
 	_, _, invalid := h.r.Register(spec)
 	_, missing := h.r.Stage("ws1", secret, 1, []Record{rec(secret, "1", "USD")})
 	_, _, absent := h.r.Seal(secret, "a1")
-	wrong := h.r.Verify("ws1", "a1", digestOf(secret), secret, secret)
+	wrong := h.r.Verify("ws1", "a1", claimOf(h.r, "ws1", "a1", digestOf(secret), secret, secret))
 	_, unpublished := h.r.Publish(Subject{WorkspaceID: "ws1", Provider: secret, Scope: secret, Period: secret}, 0)
 	for index, pair := range []struct{ got, want error }{{conflict, ErrConflict}, {invalid, ErrInvalid}, {missing, ErrNotFound}, {absent, ErrNotFound}, {wrong, ErrRejected}, {unpublished, ErrNotFound}} {
 		if pair.got != pair.want || strings.Contains(pair.got.Error(), "customer") {

@@ -87,7 +87,7 @@ func TestUnsealedArtifactsAreEvictedAfterTheirPeriod(t *testing.T) {
 	}
 	for name, call := range map[string]func() error{
 		"staged":  func() error { _, err := h.r.Staged("ws1", "stale"); return err },
-		"verify":  func() error { return h.r.Verify("ws1", "stale", digestOf("x"), "v", "e") },
+		"verify":  func() error { return h.r.Verify("ws1", "stale", claimOf(h.r, "ws1", "stale", digestOf("x"), "v", "e")) },
 		"seal":    func() error { _, _, err := h.r.Seal("ws1", "stale"); return err },
 		"abandon": func() error { return h.r.Abandon("ws1", "stale", Superseded) },
 		"retire":  func() error { return h.r.Retire("ws1", "stale", Reissued) },

@@ -279,6 +279,7 @@ func (c *check) sheetCell(decoder *xml.Decoder, start xml.StartElement, shared [
 					return sheetCell{}, false
 				}
 				out.text = shared[index]
+				c.sharedUsed[index] = true
 			case "inlineStr":
 				out.text = inline
 			case "", "n", "str", "b", "e", "d":
@@ -445,6 +446,7 @@ func (c *check) workbook(parts map[string][]byte, prefix string) {
 		}
 	}
 	var rows []Row
+	c.sharedUsed = map[int]bool{}
 	for _, part := range sheets {
 		found, sheetClean, ok := c.sheet(part, shared, prefix)
 		if !ok {
@@ -452,6 +454,9 @@ func (c *check) workbook(parts map[string][]byte, prefix string) {
 		}
 		clean = clean && sheetClean
 		rows = append(rows, found...)
+	}
+	if len(c.sharedUsed) != len(shared) {
+		clean = false
 	}
 	c.keepRows(rows, clean)
 }

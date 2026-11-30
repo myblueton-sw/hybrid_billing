@@ -15,6 +15,8 @@ var (
 	ErrRejected = errors.New("the state of the artifact or subject does not allow this step")
 	ErrLimit    = errors.New("a configured limit is exceeded")
 	ErrEvicted  = fmt.Errorf("%w: removed by retention", ErrRejected)
+	ErrVerifier = fmt.Errorf("%w: the verifier is not an independent human", ErrRejected)
+	ErrEvidence = fmt.Errorf("%w: the evidence does not confirm every record", ErrRejected)
 )
 
 const maxIDBytes = 128
@@ -140,6 +142,9 @@ type Spec struct {
 	Recipient      string
 	OriginalNumber string
 	StatedTotals   map[string]string
+
+	Uploader  Actor
+	Extractor Actor
 }
 
 func (s Spec) carriesRows() bool { return s.Role == Derived || s.Holds == Rows }
@@ -217,10 +222,11 @@ type Gap struct {
 }
 
 type Verification struct {
-	Digest   string
-	Verifier string
-	Evidence string
-	At       time.Time
+	Digest    string
+	Verifier  Actor
+	Evidence  string
+	Confirmed int
+	At        time.Time
 }
 
 type ArtifactView struct {

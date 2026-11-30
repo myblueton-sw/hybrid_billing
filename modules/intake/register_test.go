@@ -46,7 +46,7 @@ func TestConstruction(t *testing.T) {
 	if _, err := unbuilt.Staged("ws1", "a"); err != ErrInvalid {
 		t.Fatal(err)
 	}
-	if err := unbuilt.Verify("ws1", "a", digestOf("x"), "v", "e"); err != ErrInvalid {
+	if err := unbuilt.Verify("ws1", "a", claimOf(unbuilt, "ws1", "a", digestOf("x"), "v", "e")); err != ErrInvalid {
 		t.Fatal(err)
 	}
 	if _, _, err := unbuilt.Seal("ws1", "a"); err != ErrInvalid {

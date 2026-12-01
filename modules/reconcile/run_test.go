@@ -515,9 +515,9 @@ func TestReadinessOfTheOtherBasesAndOfVoidedRuns(t *testing.T) {
 	want := map[string]string{
 		"complete":   "ready[] undetermined",
 		"incomplete": "not_ready[quantity_incomplete] undetermined",
-		"costed":     "ready[] declared",
-		"both":       "not_ready[quantity_incomplete] declared",
-		"pool":       "ready[] declared",
+		"costed":     "ready[] undetermined",
+		"both":       "not_ready[quantity_incomplete] undetermined",
+		"pool":       "not_ready[cost_pool_unavailable] undetermined",
 		"document":   "ready[] determined",
 		"still-open": "not_ready[not_closed] undetermined",
 	}
@@ -688,7 +688,7 @@ func TestRefusalsRepeatNothingAndNoFloatingPoint(t *testing.T) {
 			t.Fatalf("%s uses %q", file, found)
 		}
 	}
-	if checked != 11 || !banned.MatchString("x := float64(1)") || !banned.MatchString("new(big.Rat)") {
+	if checked != 12 || !banned.MatchString("x := float64(1)") || !banned.MatchString("new(big.Rat)") {
 		t.Fatalf("%d source files checked", checked)
 	}
 }

@@ -55,6 +55,9 @@ func (s *Server) openReconcileJournal() (bool, error) {
 	if err == nil {
 		err = registry.UseCounted(reconcileCounted{p: s.chargeProducer}, s.cfg.Access.ReconcileSyncRows)
 	}
+	if err == nil {
+		err = registry.UseEvidence(reconcileEvidence{p: s.chargeProducer})
+	}
 	if err != nil {
 		return false, fmt.Errorf("%w: reconcile journal: %w", ErrConfig, err)
 	}

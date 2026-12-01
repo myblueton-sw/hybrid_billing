@@ -178,7 +178,6 @@ const (
 	IsVoided           = "voided"
 
 	Determined   = "determined"
-	Declared     = "declared"
 	Undetermined = "undetermined"
 )
 
@@ -211,6 +210,7 @@ type Readiness struct {
 	Verdict string
 	Reasons []string
 	Cost    string
+	Notes   []string `json:",omitempty"`
 }
 
 type Listed struct {

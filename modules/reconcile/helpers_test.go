@@ -54,7 +54,26 @@ func newHarness(t testing.TB, change func(*Limits)) *harness {
 	if _, err := r.InstallProfile(DefaultProfile()); err != nil {
 		t.Fatal(err)
 	}
+	if err := r.UseEvidence(prefixEvidence{}); err != nil {
+		t.Fatal(err)
+	}
 	return &harness{t: t, r: r, clock: clock}
+}
+
+type prefixEvidence struct{}
+
+func (prefixEvidence) Price(workspaceID string, ref PriceRef) error {
+	if strings.HasPrefix(ref.Evidence, "pricebook:") {
+		return nil
+	}
+	return ErrPriceNotApproved
+}
+
+func (prefixEvidence) Quantity(workspaceID string, ref PriceRef) error {
+	if strings.HasPrefix(ref.Quantity, "usage:") {
+		return nil
+	}
+	return ErrQuantityNotCount
 }
 
 func doc(id string, revision int, currency, total string, parts int) RunSpec {

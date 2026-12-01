@@ -30,6 +30,7 @@ func (r *Registry) Readiness(workspaceID, id string) (Readiness, error) {
 	standing := r.documentStanding(workspaceID, id)
 	internal := r.countedStanding(workspaceID, id)
 	checked := r.lineStanding(workspaceID, id)
+	priced := r.priceStanding(workspaceID, id)
 	ws := r.locked(workspaceID)
 	if ws == nil {
 		return Readiness{}, ErrNotFound
@@ -46,14 +47,12 @@ func (r *Registry) Readiness(workspaceID, id string) (Readiness, error) {
 	case !r.openedUnder(held):
 		out.Reasons = []string{ScopeUndetermined}
 	case held.spec.Basis == InternalCost:
-		out.Cost = Declared
+		out.Reasons = []string{CostPoolUnavailable}
 	case held.spec.Basis == IndependentPrice:
 		if !held.spec.QuantityComplete {
 			out.Reasons = []string{QuantityIncomplete}
 		}
-		if held.cost != nil {
-			out.Cost = Declared
-		}
+		out.Reasons = append(out.Reasons, priced...)
 	default:
 		if held.state == Open {
 			out.Reasons = append(out.Reasons, NotClosed)
@@ -77,6 +76,9 @@ func (r *Registry) Readiness(workspaceID, id string) (Readiness, error) {
 		}
 		if len(out.Reasons) == 0 {
 			out.Cost = Determined
+		}
+		if held.internalZero() {
+			out.Notes = []string{InternalZero}
 		}
 	}
 	if len(out.Reasons) > 0 {

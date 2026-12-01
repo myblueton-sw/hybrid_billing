@@ -29,6 +29,7 @@ const (
 	OpCheckLine       = "line_check"
 	OpBillingLink     = "billing_link"
 	OpBillingSealed   = "billing_sealed"
+	OpPoolBalance     = "pool_balance"
 )
 
 type Settings struct {
@@ -55,6 +56,7 @@ type Op struct {
 	Counted    *CountedLink   `json:"counted,omitempty"`
 	Checked    *LineCheck     `json:"checked,omitempty"`
 	Billing    *BillingRecord `json:"billing,omitempty"`
+	Pool       *PoolBalance   `json:"pool,omitempty"`
 }
 
 type Recorder interface {
@@ -120,7 +122,7 @@ func (r *Registry) footprint(workspaceID, id string) string {
 	if held.billing != nil {
 		linked, sealed = true, len(held.billing.bundles)
 	}
-	return fmt.Sprintf("%s %v %s %d %d %d %d %v %d", held.state, held.wasClosed, held.reason, len(held.parts), len(held.lines), len(held.closes), held.unchecked(), linked, sealed)
+	return fmt.Sprintf("%s %v %s %d %d %d %d %v %d %v", held.state, held.wasClosed, held.reason, len(held.parts), len(held.lines), len(held.closes), held.unchecked(), linked, sealed, held.pool != nil)
 }
 
 func (r *Registry) profileMark() string {
@@ -188,6 +190,11 @@ func (r *Registry) apply(op Op) error {
 		_, err = r.recordCheck(workspaceID, id, op.Checked)
 	case OpBillingLink, OpBillingSealed:
 		err = r.applyBilling(op)
+	case OpPoolBalance:
+		if op.Pool == nil {
+			return ErrInvalid
+		}
+		_, err = r.recordPool(workspaceID, id, op.Pool)
 	default:
 		return ErrInvalid
 	}

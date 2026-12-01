@@ -646,3 +646,52 @@ Implemented on branch `feat/HYB-193-step8-links` from main `5d9037b5`. The finan
 The review found one blocking problem: the sealed mark could be lost after the charge was committed. It is fixed and the re-review approved it.
 
 Condition for later steps: bases other than the provider document take `spec.Customer`. Before any such basis can become ready, its customer must be resolved from the workspace's own bindings.
+
+## Step 9 implementation
+
+Implemented on branch `feat/HYB-193-step9-pools` from main `1b41c252`. The financial review is still outstanding.
+
+- **Pins.** `reconcilecompat_test.go` is unchanged and passes. No existing encoded type changed. `PoolBalance`, `PoolRef` and `Op.Pool` are `omitempty`.
+- **Port (`modules/reconcile/pools.go`).**
+  - `Pools.Allocation(workspace, PoolRef{kind, pool, version, run})` serves both pool kinds:
+    - `cost_pool` names a `costpool` version, with no run;
+    - `shared_pool` names a `sharedpool` version and run.
+  - It returns the currency, the pool amount, whether the allocation is final, and every share, each with its target, bearer, amount and residual flag. A `sharedpool` residual share, or a `costpool` idle share, is reported as a residual.
+  - Without a port, `BalancePool` refuses with `cost_pool_unavailable`.
+- **Balance.** `BalancePool(workspace, document run, ref)` requires a `provider_document` run that is ready under live readiness, and a final allocation (`pool_unsealed` otherwise). The following must hold exactly, otherwise `pool_sum_differs`:
+  - the currency is the same;
+  - the pool amount equals the document total;
+  - every share is read under the registry profile;
+  - the targets are distinct;
+  - the shares sum to the total.
+
+  There is no rounding. The residual is reported separately (`Residual`), never dropped, and a dropped share fails the sum. One pool run balances one document (`pool_balanced_twice`), and one document balances one pool run (`document_balanced_twice`). An identical repeat is a no-op. The balance (reference, total, allocated, residual, number of shares, share digest, time) is journaled as `pool_balance` and replayed without the port. The read is `RunPool`.
+- **Production wiring.**
+  - `costpool` and `sharedpool` have no server caller, so the server sets no `Pools` port, and every balance answers `cost_pool_unavailable`.
+  - `internal_cost` readiness stays `cost_pool_unavailable`.
+  - Both wait on W-12 and W-14.
+- **Tests.**
+  - Module, with the real `sharedpool` through a test adapter:
+    - the acceptance weights balance 1,000,000 KRW exactly across five shares;
+    - a capacity pool keeps its 150,000 remainder as an explicit residual share;
+    - a run that is not published is refused;
+    - a different total is refused;
+    - a document that is not ready is refused;
+    - a balance twice is refused, in either direction;
+    - another workspace is refused;
+    - a cost pool without a port is refused;
+    - a balance made before a restart still blocks one made after it.
+  - Module: an adapter that drops one share is refused, and nothing is stored.
+  - Server: both pool kinds refuse with `cost_pool_unavailable`, and an internal cost is not ready.
+- **Deviations.**
+  - `sharedpool` exposes shares only for a published run, so "final" means published. The test adapter accepts any published purpose; the production adapter (W-14) must also require a chargeback.
+  - Pool runs as a basis of their own are not added. A pool document is an ordinary `provider_document` run with a recorded balance.
+  - The no-float file count went from 13 to 14.
+
+## Step 9 review carry-forwards
+
+The financial review approved step 9 with no blocking findings.
+
+Conditions for wiring W-14:
+- When member billing consumes a recorded balance, recheck that the pool allocation is still final and that the run is still ready.
+- The production adapter must require a chargeback run.

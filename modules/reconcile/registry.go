@@ -45,6 +45,7 @@ type run struct {
 	replaced  bool
 	closes    []CloseRecord
 	link      *DocumentLink
+	counted   *CountedLink
 	opened    time.Time
 	changed   time.Time
 }
@@ -260,6 +261,10 @@ func (r *Registry) writable(ws *workspace, held *run, currency string) bool {
 }
 
 func (r *Registry) Post(workspaceID, id string, stated Part) (State, error) {
+	return r.post(workspaceID, id, stated, nil)
+}
+
+func (r *Registry) post(workspaceID, id string, stated Part, counted *CountedLink) (State, error) {
 	at, err := r.tick()
 	if err != nil {
 		return "", err
@@ -281,6 +286,9 @@ func (r *Registry) Post(workspaceID, id string, stated Part) (State, error) {
 		return "", ErrNotFound
 	}
 	print := join(stated.ID, amount.text(), stated.Currency, string(stated.Kind), stated.Source)
+	if counted != nil {
+		print = join(print, counted.print())
+	}
 	if earlier := held.parts[stated.ID]; earlier != nil {
 		if earlier.print != print {
 			return "", ErrConflict
@@ -290,13 +298,14 @@ func (r *Registry) Post(workspaceID, id string, stated Part) (State, error) {
 	if held.sources[stated.Source] {
 		return "", ErrConflict
 	}
-	if !r.writable(ws, held, stated.Currency) || held.wasClosed || stated.Kind != Billed || len(held.parts) >= held.spec.Parts {
+	if !r.writable(ws, held, stated.Currency) || held.wasClosed || stated.Kind != Billed || len(held.parts) >= held.spec.Parts || (counted == nil) != (held.link == nil) {
 		return "", ErrRejected
 	}
 	stated.Amount = amount.text()
 	held.parts[stated.ID] = &part{stated: stated, print: print, amount: amount}
 	held.sources[stated.Source] = true
-	if err := r.note(Op{Kind: OpPost, At: at, Workspace: workspaceID, ID: id, Part: &stated}); err != nil {
+	held.counted = counted
+	if err := r.note(Op{Kind: OpPost, At: at, Workspace: workspaceID, ID: id, Part: &stated, Counted: counted}); err != nil {
 		return "", err
 	}
 	return held.state, nil

@@ -445,3 +445,58 @@ Implemented on branch `feat/HYB-193-step4-documents` from main `a19eaf2f`. The f
   - The refusal names are reconcile errors that wrap `ErrRejected`.
   - The no-float file count went from 8 to 9.
   - `reconciledocs.go` does no decimal arithmetic. It calls the module function `reconcile.SumAmounts` with the source profile, so the server's decimal allowlist is unchanged and `approvalnormalized.go` is untouched.
+
+## Step 5 implementation
+
+Implemented on branch `feat/HYB-193-step5-internal` from main `946fe80a`. The financial and DBA reviews and the re-review are still outstanding.
+
+- **Pins.** `reconcilecompat_test.go` and `normalizecompat_test.go` are unchanged and pass. No field was added to `RunSpec`, `Part`, `RunView` or `Readiness`. The new `Op.Counted` and `CountedLink` fields are `omitempty`.
+- **Module (`modules/reconcile/internal.go`).**
+  - The `Counted` port has two calls: `Rows(workspace, scope, limit)` and `Recheck(workspace, scope, runs)`.
+  - `UseCounted(port, syncRows)` takes the cap separately, so `Limits`, and with it the settings journal, are unchanged.
+  - `ComputeInternal(workspace, id)` and the read `RunCounted`.
+  - The scope comes from the run's own profile version (`same_issuer_account_period_currency`): `{issuer, account, document period, currency}`.
+  - The port is called with no reconcile lock held. The module checks the result:
+    - it refuses more rows than the cap (`sync_rows_exceeded`, wrapping `ErrLimit`);
+    - it requires distinct run ids, each row belonging to one of them;
+    - it sums exactly under the registry's profile (`sum_outside_profile`);
+    - it digests the sorted rows and posts the one part `internal`, with `CountedLink{runs, rows, digest}` in its print and in the journaled `post`.
+  - A document run refuses caller-posted parts, and only a document run takes a computed part. Replay uses the recorded part and link without calling the port.
+  - At use, `Readiness` rechecks the recorded run ids, again outside the lock:
+    - `inputs_unavailable` is temporary;
+    - `counted_conflict` is reported as such;
+    - anything else is `input_superseded`.
+- **Server (`reconcilecounted.go`).**
+  - The count key is `{issuer, account, period, server target}`. Normalize `Effective` maps as follows:
+    - `counted` and `Usable` → use the run;
+    - `counted` but not usable, `originals_unavailable`, `collection_not_countable`, `inputs_unavailable` → temporary;
+    - `counted_conflict` → refuse;
+    - `input_superseded` → superseded;
+    - otherwise `run_not_counted`.
+  - The declared rows are checked against `reconcile_sync_rows` before paging. The adapter takes the billed field in the row's currency, and rows in other currencies are left out. `Effective` is checked again after paging, so a replacement during the read refuses.
+  - `Recheck` requires the recorded id to still be the counted run.
+- **Tests.**
+  - Module, with a fake port: the derived sum and digest, an identical repeat, conflicting sums, each temporary and permanent recheck and its recovery, a run id that changed, eleven refusals including the cap, replay without the port, and concurrency under `-race`.
+  - Server, with real counted runs: scope matching (account, issuer, period, currency), the cap, and a two-person replacement. Before approval the run stays ready, self-approval is refused, and afterwards the run stands `input_superseded` while a new run uses the replacement. A counted conflict also refuses.
+- **Deviations.**
+  - Only one account per document and the server's single normalize target. Multi-account documents need verified line accounts (later steps).
+  - Rows in another currency are left out, so a document whose currency the counted run lacks gets an internal sum of 0, and its residual shows the difference.
+  - The step 4 tests now refuse caller-posted parts on document runs.
+  - Above the cap the computation is refused. No job exists yet.
+  - The no-float file count went from 9 to 10.
+
+## Step 5 review fixes
+
+- **B1, internal side without rows.** A counted run with no row in the document's currency is refused with `internal_currency_absent` (`ErrCurrencyAbsent`), and nothing is posted. The module refuses an empty row set whatever the port answers, and the adapter refuses it too.
+  - The only other way to post a part on a document run is `Post`, which refuses document runs. So no path posts an internal 0 without matched rows.
+  - An internal 0 is still possible when matched rows sum to 0.
+  - The row filter is the server function `matchedRows`. Tests cover a missing currency (module and server), and mixed currencies, where only the matching rows count.
+  - The earlier deviation that a document whose currency the counted run lacks gets an internal sum of 0 no longer applies.
+- **Repeats.** A second `ComputeInternal` over the same counted rows is an identical repeat: it posts nothing and returns the state. Over different rows it is refused with `ErrConflict`. Both tests check that only one part exists.
+- **Condition for step 7.** Every readiness read, including charge capture and evidence-bundle checks, must go through `Readiness`, and so through `countedStanding` and `documentStanding`. No consumer may read the run's state or verdict alone as readiness.
+
+## Step 5 review carry-forwards
+
+The financial review found one blocking problem: a missing currency became an internal sum of 0. It was fixed, and the re-review approved the fix.
+
+Conditions for steps 7 and 12: when matched rows cancel to an internal sum of 0, readiness and S06 mark the run `internal_zero`, so that a person sees it.

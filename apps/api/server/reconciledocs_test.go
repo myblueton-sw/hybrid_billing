@@ -194,13 +194,14 @@ func TestDocumentTotalsComeFromEligibleIntakeRecords(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	f.must(errOf(r.Post(SampleWorkspace, "run-1", reconcile.Part{ID: "p1", Amount: "10", Currency: "USD", Kind: reconcile.Billed, Source: "run:1"})))
-	f.must(errOf3(r.Close(SampleWorkspace, "run-1")))
-	if ready, err := r.Readiness(SampleWorkspace, "run-1"); err != nil || ready.Verdict != reconcile.Ready {
+	if _, err := r.Post(SampleWorkspace, "run-1", reconcile.Part{ID: "p1", Amount: "10", Currency: "USD", Kind: reconcile.Billed, Source: "run:1"}); !errors.Is(err, reconcile.ErrRejected) {
+		t.Fatalf("a caller-posted part on a document run: %v", err)
+	}
+	if ready, err := r.Readiness(SampleWorkspace, "run-1"); err != nil || len(ready.Reasons) != 1 || ready.Reasons[0] != reconcile.NotClosed {
 		t.Fatalf("%+v %v", ready, err)
 	}
 	d.add("doc-1b", "inv-1", 2, "aws", "11", documentRecord("total", "11", intake.EntryTotal), documentRecord("l1", "11", intake.EntryLine))
-	if ready, err := r.Readiness(SampleWorkspace, "run-1"); err != nil || ready.Verdict != reconcile.NotReady || len(ready.Reasons) != 1 || ready.Reasons[0] != reconcile.InputSuperseded {
+	if ready, err := r.Readiness(SampleWorkspace, "run-1"); err != nil || ready.Verdict != reconcile.NotReady || len(ready.Reasons) != 2 || ready.Reasons[1] != reconcile.InputSuperseded {
 		t.Fatalf("a newer document revision: %+v %v", ready, err)
 	}
 	if _, err := r.OpenDocument(documentRun("run-9", "aws", "inv-1", 1), "2026-10"); !errors.Is(err, reconcile.ErrRevisionNewer) {

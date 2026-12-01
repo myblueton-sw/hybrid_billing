@@ -265,16 +265,12 @@ func (m *model) readiness(r *mRun) string {
 	case r.state == Voided:
 		return "not_ready[voided] undetermined"
 	case r.spec.Basis == InternalCost:
-		return "ready[] declared"
+		return "not_ready[cost_pool_unavailable] undetermined"
 	case r.spec.Basis == IndependentPrice:
-		cost := Undetermined
-		if r.spec.Cost != "" {
-			cost = Declared
-		}
 		if !r.spec.QuantityComplete {
-			return "not_ready[quantity_incomplete] " + cost
+			return "not_ready[quantity_incomplete] undetermined"
 		}
-		return "ready[] " + cost
+		return "ready[] undetermined"
 	}
 	var reasons []string
 	if r.state == Open {
@@ -526,7 +522,7 @@ func TestRandomHistoriesAgainstAModelAndInvariants(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"open ok", "open conflict", "open rejected", "post ok", "post conflict", "post rejected", "post notfound", "explain ok", "explain conflict", "explain rejected", "explain notfound",
-		"close ok", "close rejected", "close notfound", "void ok", "void conflict", "void notfound", "readiness ready[] determined", "readiness ready[] declared", "readiness ready[] undetermined",
+		"close ok", "close rejected", "close notfound", "void ok", "void conflict", "void notfound", "readiness ready[] determined", "readiness not_ready[cost_pool_unavailable] undetermined", "readiness ready[] undetermined",
 		"readiness not_ready[voided] undetermined", "readiness not_ready[superseded] undetermined", "readiness not_ready[unexplained_residual] undetermined", "readiness not_ready[not_closed] undetermined"} {
 		if reached[name] < 3 {
 			t.Errorf("the histories reached %q %d times", name, reached[name])

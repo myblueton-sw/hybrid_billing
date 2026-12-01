@@ -547,3 +547,44 @@ The financial review approved step 6 with no blocking findings.
 **Conditions for steps 7, 8 and 12.** `RunView.Reconciled` reflects the line checks as recorded. It is never authoritative. Readiness (step 7), capture and evidence bundles (step 8) and S06 (step 12) use the live `lineStanding`. A test must show that superseded evidence turns readiness off while the recorded flag is still true. S06 labels the recorded flag as "as recorded".
 
 **Recorded limit.** A run that has internal items or rounding lines cannot be reconciled yet (`line_check_unsupported`).
+
+## Step 7 implementation
+
+Implemented on branch `feat/HYB-193-step7-readiness` from main `cae224ca`. The financial review and the re-review of B1 are still outstanding.
+
+- **Pins.** `reconcilecompat_test.go` is unchanged and passes. `Readiness` gains `Notes`, which is `omitempty` and is nil for the HYB-225 sample. A caller-posted synthetic `provider_document` run keeps its earlier rules, so the sample's readiness and envelope are unchanged.
+- **Two outputs (B1).** `Verdict` comes from the basis rules. `Cost` is `determined` only for a ready `provider_document` run, and is otherwise `undetermined`. The value `declared` and its constant are removed: a declared cost on an independent price or an internal cost is a reference, not a determined cost.
+- **`independent_price` (`modules/reconcile/basis.go`).**
+  - A new `BasisEvidence` port, set with `UseEvidence`. The run's price evidence and quantity evidence are checked at every readiness read, outside the lock.
+  - The run is ready only when all of these hold:
+    - the quantity is declared complete;
+    - `Price` confirms an approved price for the period;
+    - `Quantity` confirms that the evidence names a counted, usable normalize run.
+  - The cost stays `undetermined`. This is the HB-09 acceptance case, tested in the module and on the server.
+  - Without a port the reason is `evidence_unchecked`, so a run is never ready on references alone. Other reasons: `price_not_approved`, `quantity_not_counted`, and `inputs_unavailable` (temporary).
+- **`internal_cost` and pool runs.** Not ready, with `cost_pool_unavailable`, until W-12 and W-14 provide an approved cost pool version.
+- **Live checks.** Every readiness read calls `documentStanding`, `countedStanding`, `lineStanding` and `priceStanding`. `RunView.Reconciled` is never read. A test shows that superseded line evidence turns readiness off while `Reconciled` is still true.
+- **Profile version.** `Readiness` evaluates the run under its own version (`openedUnder`). A test approves a version that drops both bases; existing runs stay ready, and a new run is refused.
+- **`internal_zero`.** When the computed internal part is 0, readiness adds the note `internal_zero` without blocking. Caller-posted runs carry no note.
+- **Server (`reconcileevidence.go`).**
+  - `Price` reads the `pricingpolicy` record named by the evidence. It requires the run's customer, then `CheckEvidence` over the calendar month of the run's period (`YYYY-MM`) with the record's own scope and digest.
+  - `Quantity` requires the named normalize run to be the counted, usable run of its key. Its temporary standings map to `inputs_unavailable`.
+- **Deviations.**
+  - The price semantics are provisional (HB-09-D). The run's charge is matched to the pricing policy id (`Spec.Policy.ID`), and the price period must be `YYYY-MM`.
+  - Opening an internal cost run is still allowed. Only its readiness is refused.
+  - The module test harness now installs a prefix-based evidence fake.
+  - The no-float file count went from 11 to 12.
+
+## Step 7 review fixes
+
+- **B1, independent prices are tied to their own charge.** `BasisEvidence.Quantity` now receives the run's whole `PriceRef`: customer, period, charge, price evidence and quantity evidence.
+  - **Price.** The record's customer must equal the run's customer, and its policy id must equal the run's charge. Otherwise the reason is `price_unmatched`. A period that is not `YYYY-MM` is also `price_unmatched`.
+  - **Quantity.** The named normalize run must first be the counted, usable run of its key. Then each of the following must match, or the reason is `quantity_unmatched`:
+    - its subject period must equal the run's period;
+    - the price record must match the run;
+    - the record's contract revision must name the run's customer and the normalize run's provider.
+  - **Charge.** A normalize run has no charge or meter identity, so the charge of a quantity cannot be determined. The server therefore answers `quantity_unmatched` (charge). In production, an independent price stays not ready until a meter identity exists (HB-09-D). It never falls back to "some run is counted". The module's ready-to-bill case remains tested with an evidence fake.
+  - **Period identifiers.** A normalize period is a free identifier (the fixture uses `october`), while a price period is `YYYY-MM`. Both must be equal to the run's period, so they must use the same identifier. This is recorded for HB-09-D.
+  - **Tests.** The server adapter is tested for each mismatch: price charge, customer and period; quantity period, customer and charge; and an unknown run. A registry wired to the adapter answers `[quantity_unmatched]` with an undetermined cost.
+- **Call path.** `Readiness(workspace, id)` calls these four in this order, each without holding a reconcile lock: `documentStanding`, `countedStanding`, `lineStanding`, `priceStanding`. It then locks the workspace and evaluates the basis rules only after `openedUnder(held)` has accepted the run's basis under the run's own profile version. The scope of the counted recheck comes from the link recorded when the run was opened. No standing reads the active profile.
+- **Condition for step 11.** The journaled production registry gets a constructor option that refuses `provider_document` runs without a document link, so caller-posted figures exist only in the synthetic HYB-225 registry. Step 11 adds this option with a test.

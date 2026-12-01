@@ -72,6 +72,9 @@ func restart(t testing.TB, clock *testClock, ops []Op, settings Settings) (*Regi
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := r.UseEvidence(prefixEvidence{}); err != nil {
+		t.Fatal(err)
+	}
 	journal := &memoryJournal{}
 	return r, journal, r.Restore(ops, journal, settings, DefaultProfile())
 }

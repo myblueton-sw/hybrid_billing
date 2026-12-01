@@ -27,6 +27,8 @@ const (
 	OpCorrectApprove  = "correction_approve"
 	OpCorrectWithdraw = "correction_withdraw"
 	OpCheckLine       = "line_check"
+	OpBillingLink     = "billing_link"
+	OpBillingSealed   = "billing_sealed"
 )
 
 type Settings struct {
@@ -36,22 +38,23 @@ type Settings struct {
 }
 
 type Op struct {
-	Kind       string        `json:"kind,omitempty"`
-	At         time.Time     `json:"at,omitempty"`
-	Workspace  string        `json:"workspace,omitempty"`
-	ID         string        `json:"id,omitempty"`
-	Settings   *Settings     `json:"settings,omitempty"`
-	Version    int           `json:"version,omitempty"`
-	Profile    *Profile      `json:"profile,omitempty"`
-	Actor      string        `json:"actor,omitempty"`
-	Spec       *RunSpec      `json:"spec,omitempty"`
-	Part       *Part         `json:"part,omitempty"`
-	Line       *Line         `json:"line,omitempty"`
-	Void       VoidReason    `json:"void,omitempty"`
-	Correction *Correction   `json:"correction,omitempty"`
-	Document   *DocumentLink `json:"document,omitempty"`
-	Counted    *CountedLink  `json:"counted,omitempty"`
-	Checked    *LineCheck    `json:"checked,omitempty"`
+	Kind       string         `json:"kind,omitempty"`
+	At         time.Time      `json:"at,omitempty"`
+	Workspace  string         `json:"workspace,omitempty"`
+	ID         string         `json:"id,omitempty"`
+	Settings   *Settings      `json:"settings,omitempty"`
+	Version    int            `json:"version,omitempty"`
+	Profile    *Profile       `json:"profile,omitempty"`
+	Actor      string         `json:"actor,omitempty"`
+	Spec       *RunSpec       `json:"spec,omitempty"`
+	Part       *Part          `json:"part,omitempty"`
+	Line       *Line          `json:"line,omitempty"`
+	Void       VoidReason     `json:"void,omitempty"`
+	Correction *Correction    `json:"correction,omitempty"`
+	Document   *DocumentLink  `json:"document,omitempty"`
+	Counted    *CountedLink   `json:"counted,omitempty"`
+	Checked    *LineCheck     `json:"checked,omitempty"`
+	Billing    *BillingRecord `json:"billing,omitempty"`
 }
 
 type Recorder interface {
@@ -113,7 +116,11 @@ func (r *Registry) footprint(workspaceID, id string) string {
 	if held == nil {
 		return ""
 	}
-	return fmt.Sprintf("%s %v %s %d %d %d %d", held.state, held.wasClosed, held.reason, len(held.parts), len(held.lines), len(held.closes), held.unchecked())
+	linked, sealed := false, 0
+	if held.billing != nil {
+		linked, sealed = true, len(held.billing.bundles)
+	}
+	return fmt.Sprintf("%s %v %s %d %d %d %d %v %d", held.state, held.wasClosed, held.reason, len(held.parts), len(held.lines), len(held.closes), held.unchecked(), linked, sealed)
 }
 
 func (r *Registry) profileMark() string {
@@ -179,6 +186,8 @@ func (r *Registry) apply(op Op) error {
 			return ErrInvalid
 		}
 		_, err = r.recordCheck(workspaceID, id, op.Checked)
+	case OpBillingLink, OpBillingSealed:
+		err = r.applyBilling(op)
 	default:
 		return ErrInvalid
 	}

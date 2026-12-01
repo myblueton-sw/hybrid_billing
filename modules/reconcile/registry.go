@@ -47,6 +47,7 @@ type run struct {
 	closes    []CloseRecord
 	link      *DocumentLink
 	counted   *CountedLink
+	billing   *billing
 	opened    time.Time
 	changed   time.Time
 }

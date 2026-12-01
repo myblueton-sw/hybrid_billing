@@ -23,6 +23,7 @@ type sealRequest struct {
 	request    string
 	evidence   financialEvidence
 	correction evidence.CorrectionReason
+	reconciled []evidence.Item
 }
 
 type sealed struct {
@@ -159,6 +160,7 @@ func (p *preservation) prepareSeal(r sealRequest) (sealed, error) {
 	if err != nil {
 		return sealed{}, commands.Fail(commands.PrerequisiteFailed)
 	}
+	items = append(items, r.reconciled...)
 	target := "ft-" + e.Target
 	spec := evidence.BundleSpec{WorkspaceID: ws, ID: bundleID(ws, r.request), Customer: e.Input.Customer, Period: origin.Binding.Period, Target: target,
 		RetainUntil: p.clock().AddDate(0, 0, policy.Policy.Period), Items: items}

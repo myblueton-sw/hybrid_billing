@@ -58,6 +58,9 @@ func (s *Server) openReconcileJournal() (bool, error) {
 	if err == nil {
 		err = registry.UseEvidence(reconcileEvidence{p: s.chargeProducer})
 	}
+	if err == nil {
+		err = registry.UseSealedBundles(reconcileSealed{s: s})
+	}
 	if err != nil {
 		return false, fmt.Errorf("%w: reconcile journal: %w", ErrConfig, err)
 	}

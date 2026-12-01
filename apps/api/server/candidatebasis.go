@@ -61,11 +61,11 @@ type candidateInputReviews struct {
 	envelopes map[string][]byte
 }
 
-func newCandidateInputReviews(p *normalizedCharges, authority inputreview.Authority, clock func() time.Time) (*candidateInputReviews, error) {
+func newCandidateInputReviews(p *normalizedCharges, authority inputreview.Authority, limits reconcile.Limits, clock func() time.Time) (*candidateInputReviews, error) {
 	if p == nil || p.domain == nil {
 		return nil, errCandidateInvalid
 	}
-	basis, err := reconcile.NewRegistry(reconcile.Limits{Runs: 1000, Parts: 1000, Lines: 1000, Page: 100, Listed: 1000}, nil, p.sourceProfile, clock)
+	basis, err := reconcile.NewRegistry(limits, nil, p.sourceProfile, clock)
 	if err != nil {
 		return nil, err
 	}

@@ -28,7 +28,9 @@ func testProfile(t testing.TB) decimal.Profile {
 	return made
 }
 
-func testLimits() Limits { return Limits{Runs: 100, Parts: 1000, Lines: 100, Page: 5, Listed: 3} }
+func testLimits() Limits {
+	return Limits{Runs: 100, Parts: 1000, Lines: 100, Page: 5, Listed: 3, Workspaces: 20, TotalRuns: 1000}
+}
 
 var testRounding = map[string]string{"USD": "0.05", "KRW": "1"}
 
@@ -142,9 +144,17 @@ func sums(view RunView) string {
 
 func (r *Registry) dump() string {
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	var out []string
+	spaces := map[string]*workspace{}
 	for id, ws := range r.workspaces {
+		spaces[id] = ws
+	}
+	r.mu.Unlock()
+	var out []string
+	if total := r.runs.Load(); total != 0 {
+		out = append(out, fmt.Sprintf("total runs=%d", total))
+	}
+	for id, ws := range spaces {
+		ws.mu.Lock()
 		for name, held := range ws.runs {
 			var parts, lines []string
 			for _, made := range held.parts {
@@ -171,6 +181,7 @@ func (r *Registry) dump() string {
 		for key, held := range ws.items {
 			out = append(out, fmt.Sprintf("item %s/%s %s", id, key, held.spec.ID))
 		}
+		ws.mu.Unlock()
 	}
 	sort.Strings(out)
 	return strings.Join(out, "\n")

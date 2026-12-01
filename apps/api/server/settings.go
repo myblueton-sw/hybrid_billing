@@ -159,6 +159,12 @@ type AccessSettings struct {
 	NormalizeSyncMiB       int
 	RoleSetupDays          int
 	RoleReaderDays         int
+	ReconcileRuns          int
+	ReconcileWorkspaces    int
+	ReconcileParts         int
+	ReconcileLines         int
+	ReconcileRunsTotal     int
+	ReconcileSyncRows      int
 }
 
 type AccessSetting struct {
@@ -266,7 +272,7 @@ func CredentialSettingList() []AccessSetting {
 }
 
 func settingGroups() [][]AccessSetting {
-	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings, erpSettings, evidenceSettings, connectorSettings, intakeSettings, normalizeSettings, sourceRoleSettings}
+	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings, erpSettings, evidenceSettings, connectorSettings, intakeSettings, normalizeSettings, sourceRoleSettings, reconcileSettings}
 }
 
 func allSettings() []AccessSetting {
@@ -336,6 +342,9 @@ func (s AccessSettings) validate() error {
 		return settingError(name)
 	}
 	if name := s.normalizeError(); name != "" {
+		return settingError(name)
+	}
+	if name := s.reconcileError(); name != "" {
 		return settingError(name)
 	}
 	switch {

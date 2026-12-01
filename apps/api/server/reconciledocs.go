@@ -135,3 +135,43 @@ func (d reconcileDocuments) Total(workspace string, ref reconcile.DocumentRef) (
 	}
 	return reconcile.DocumentTotal{Total: total, Manifest: status.Latest, Content: intake.ContentDigest(records), Artifact: artifact, Extracted: extracted, Lines: len(lines)}, nil
 }
+
+func (d reconcileDocuments) Line(workspace string, ref reconcile.DocumentRef, key string) (reconcile.DocumentLineRecord, error) {
+	p := d.s.chargeProducer
+	if p == nil {
+		return reconcile.DocumentLineRecord{}, reconcile.ErrInputsUnavailable
+	}
+	at := intake.Subject{WorkspaceID: workspace, Provider: ref.Issuer, Scope: ref.Account, Period: ref.Period, Purpose: intake.PurposeDocument}
+	status, err := p.intake.Status(at)
+	switch {
+	case err != nil || status.Latest == 0:
+		return reconcile.DocumentLineRecord{}, reconcile.ErrLineMissing
+	case status.OriginalsUnavailable:
+		return reconcile.DocumentLineRecord{}, reconcile.ErrInputsUnavailable
+	}
+	records, err := d.records(at, status.Latest, ref.Document)
+	if err != nil {
+		return reconcile.DocumentLineRecord{}, err
+	}
+	for _, record := range records {
+		if record.Key != key {
+			continue
+		}
+		if record.Entry != intake.EntryLine {
+			return reconcile.DocumentLineRecord{}, reconcile.ErrLineMissing
+		}
+		held, err := p.intake.Artifact(workspace, record.Artifact)
+		switch {
+		case err != nil || held.Unavailable:
+			return reconcile.DocumentLineRecord{}, reconcile.ErrInputsUnavailable
+		case held.Spec.Revision > uint64(ref.Revision):
+			return reconcile.DocumentLineRecord{}, reconcile.ErrRevisionNewer
+		case held.Spec.Revision < uint64(ref.Revision):
+			return reconcile.DocumentLineRecord{}, reconcile.ErrLineMissing
+		case held.Spec.Role == intake.Derived && held.Verification == nil:
+			return reconcile.DocumentLineRecord{}, reconcile.ErrNotVerified
+		}
+		return reconcile.DocumentLineRecord{Amount: record.Amount, Currency: record.Currency, Digest: record.Digest, Artifact: record.Artifact, Extracted: held.Spec.Role == intake.Derived}, nil
+	}
+	return reconcile.DocumentLineRecord{}, reconcile.ErrLineMissing
+}

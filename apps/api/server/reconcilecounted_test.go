@@ -20,6 +20,10 @@ func (d fixedDocument) Total(string, reconcile.DocumentRef) (reconcile.DocumentT
 
 func (fixedDocument) OnPremises(string) bool { return false }
 
+func (fixedDocument) Line(string, reconcile.DocumentRef, string) (reconcile.DocumentLineRecord, error) {
+	return reconcile.DocumentLineRecord{}, reconcile.ErrLineMissing
+}
+
 type countedFixture struct {
 	t    *testing.T
 	p    *normalizedCharges

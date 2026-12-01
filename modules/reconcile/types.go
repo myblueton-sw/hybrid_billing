@@ -201,6 +201,8 @@ type RunView struct {
 	Residual   string
 	Verdict    string
 	VoidReason VoidReason
+	Reconciled bool `json:",omitempty"`
+	Unchecked  int  `json:",omitempty"`
 	Opened     time.Time
 	Changed    time.Time
 }

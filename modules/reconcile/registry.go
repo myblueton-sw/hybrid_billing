@@ -16,6 +16,7 @@ type line struct {
 	stated Line
 	print  string
 	amount *number
+	check  *LineCheck
 }
 
 type run struct {

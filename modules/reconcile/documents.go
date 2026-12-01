@@ -79,6 +79,7 @@ func SumAmounts(profile decimal.Profile, texts []string) (string, bool) {
 
 type Documents interface {
 	Total(workspaceID string, ref DocumentRef) (DocumentTotal, error)
+	Line(workspaceID string, ref DocumentRef, key string) (DocumentLineRecord, error)
 	OnPremises(issuer string) bool
 }
 

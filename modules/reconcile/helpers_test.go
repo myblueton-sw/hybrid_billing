@@ -164,7 +164,11 @@ func (r *Registry) dump() string {
 				parts = append(parts, made.print)
 			}
 			for _, made := range held.lines {
-				lines = append(lines, made.print)
+				check := ""
+				if made.check != nil {
+					check = fmt.Sprintf(" %+v", *made.check)
+				}
+				lines = append(lines, made.print+check)
 			}
 			sort.Strings(parts)
 			sort.Strings(lines)

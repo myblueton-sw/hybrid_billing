@@ -29,6 +29,7 @@ func (r *Registry) Readiness(workspaceID, id string) (Readiness, error) {
 	}
 	standing := r.documentStanding(workspaceID, id)
 	internal := r.countedStanding(workspaceID, id)
+	checked := r.lineStanding(workspaceID, id)
 	ws := r.locked(workspaceID)
 	if ws == nil {
 		return Readiness{}, ErrNotFound
@@ -71,6 +72,9 @@ func (r *Registry) Readiness(workspaceID, id string) (Readiness, error) {
 		if internal != "" && internal != standing {
 			out.Reasons = append(out.Reasons, internal)
 		}
+		if checked != "" && checked != standing && checked != internal {
+			out.Reasons = append(out.Reasons, checked)
+		}
 		if len(out.Reasons) == 0 {
 			out.Cost = Determined
 		}
@@ -98,7 +102,7 @@ func (r *Registry) Run(workspaceID, id string) (RunView, error) {
 		return RunView{}, ErrNotFound
 	}
 	view := RunView{Spec: held.spec, State: held.state, WasClosed: held.wasClosed, Superseded: ws.superseded(held), Posted: len(held.parts), Lines: len(held.lines),
-		Verdict: held.verdict, VoidReason: held.reason, Opened: held.opened, Changed: held.changed}
+		Verdict: held.verdict, VoidReason: held.reason, Reconciled: held.reconciled(), Unchecked: held.unchecked(), Opened: held.opened, Changed: held.changed}
 	if held.residual != nil {
 		view.Internal, view.Explained, view.Residual = held.internal.text(), held.explained.text(), held.residual.text()
 		for _, category := range categories {

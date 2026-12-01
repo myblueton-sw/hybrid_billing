@@ -153,6 +153,8 @@ type AccessSettings struct {
 	NormalizeInputDigits   int
 	NormalizeInputScale    int
 	NormalizeJournalMiB    int
+	NormalizeRetentionDays int
+	NormalizeDiscardedDays int
 }
 
 type AccessSetting struct {

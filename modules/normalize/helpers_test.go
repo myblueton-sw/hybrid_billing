@@ -294,7 +294,7 @@ func counts(view RunView) string {
 func (r *Registry) dump() string {
 	r.defs.RLock()
 	defer r.defs.RUnlock()
-	lines := []string{fmt.Sprintf("total rows=%d", r.rows.Load())}
+	lines := []string{fmt.Sprintf("total rows=%d active=%d", r.rows.Load(), r.active.Load())}
 	for id, held := range r.targets {
 		lines = append(lines, "target "+id+" "+held.print)
 	}
@@ -341,6 +341,9 @@ func (r *Registry) dump() string {
 		}
 		for key, held := range ws.replacing {
 			lines = append(lines, fmt.Sprintf("replacing %s %v %s %s %s", id, key, held.run, held.proposer, held.proposed.Format(time.RFC3339Nano)))
+		}
+		for run, stone := range ws.gone {
+			lines = append(lines, fmt.Sprintf("gone %s %s %+v", id, run, stone))
 		}
 		for key, held := range ws.conflicts {
 			var runs []string

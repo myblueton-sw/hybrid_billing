@@ -607,3 +607,38 @@ Implemented on branch `feat/HYB-189-step7-journal` from main `6752d7f9`. The DBA
 The financial and data-integrity review approved step 7 with no blocking findings.
 - **Precision default.** The provisional default is 12.4, which keeps the existing pins. Rows outside the profile are error rows and are never rounded. Real cost data with more than four decimal places is therefore refused until the setting is raised. Raising it changes only digests produced from then on.
 - **Recorded for HYB-453:** the precision default 12.4 (design: 18.12), pending D03.
+
+## Step 8 implementation
+
+Implemented on branch `feat/HYB-189-step8-retention` from main `cb5c8d1e`. The financial review is still outstanding.
+
+- **Eviction (`modules/normalize/retention.go`).** `Evict(now, retention, discarded, keep)`:
+  - goes through workspaces and runs in sorted order;
+  - evicts a closed run `retention` after its last change, and a discarded, abandoned or inconsistent run `discarded` after it;
+  - asks `keep` only about runs that are due and not protected.
+- **Protected runs.** These are never evicted, whatever `keep` answers:
+  - an open run;
+  - the counted run;
+  - a run in `counted_conflict` against it;
+  - a run proposed as a replacement.
+- **Tombstones.**
+  - Each evicted run leaves a tombstone: id, digest of the fingerprint, content digest, final state, format and billing results, row counts, whether it was ever counted, whether it was superseded, and the eviction time.
+  - `Tombstone` reads it. An evicted id answers `ErrEvicted` on read, `Check`, `Close` and `Standing`, and `Open` never reuses it.
+  - The subject keeps the counted pointer, its conflict marker and the supersession marker.
+- **Capacity.**
+  - Eviction frees the run's rows from the workspace and installation counters exactly, and frees its slot under `Runs`.
+  - `Workspaces` now counts active workspaces, those holding at least one run. A workspace whose last run is evicted stops counting (the step 1 carry-forward). Its first new run counts it again.
+  - Admission refuses a new workspace while the active count is full.
+- **Journal.** Each workspace's eviction is journaled under that workspace's lock as `evict` with the exact run ids. Replay evicts the same ids and fails closed if one is missing or protected. Random histories now include eviction.
+- **Settings.** `normalize_retention_days` (3650, 30–36500) and `normalize_discarded_days` (90, 1–3650), provisional pending D06.
+- **Unwired.** `Evict` stays unwired, as in HYB-187 step 2. A server `keep` must first cover evidence bundles, holds and connector references, and that is not built here. A guard test fails if the server calls `normal.Evict(`. The two settings have no consumer until then.
+- **Deviations.**
+  - Workspace records themselves are no longer capped. Only active workspaces are, so a workspace that holds only adoptions or tombstones does not count.
+  - Tombstones are kept without limit, as in intake.
+
+## Step 8 review carry-forwards
+
+The financial and data-integrity review approved step 8 with no blocking findings.
+- **Condition for wiring `Evict`.** `keep` must cover candidate captures (`normalizedOrigin.Run`), HYB-191 evidence bundles, holds and preserved candidates, with a test for each.
+- **Uncapped workspace entries.** Adoptions and proposals create workspace entries that no cap covers. Workspace ids come from sessions.
+- **Tombstones never shrink.** They are recorded with the D06 retention residual.

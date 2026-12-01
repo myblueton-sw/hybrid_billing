@@ -92,12 +92,20 @@ func randomHistory(t *testing.T, seed int64) map[string]int {
 		}
 		return nil
 	})
+	h.eligible("seed-a")
+	h.eligible("seed-b")
+	if err := h.r.ProposeReplacement("ws1", countKey, "seed-b", "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.r.ApproveReplacement("ws1", countKey, "seed-b", "bob", allowed); err != nil {
+		t.Fatal(err)
+	}
 	spaces := []string{"ws1", "ws2", "ws3"}
-	var ids []string
-	for step := 0; step < 150; step++ {
+	ids := []string{"ws1/seed-a", "ws1/seed-b"}
+	for step := 0; step < 220; step++ {
 		h.clock.advance(time.Duration(random.Intn(90)) * time.Second)
 		space := spaces[random.Intn(len(spaces))]
-		switch random.Intn(12) {
+		switch random.Intn(13) {
 		case 0, 1:
 			rows := 1 + random.Intn(3)
 			s := in(space, spec(fmt.Sprintf("r%d", step), 1, rows))
@@ -164,6 +172,10 @@ func randomHistory(t *testing.T, seed int64) map[string]int {
 				h.r.ProposeReplacement(ws, countKey, id, "alice")
 				h.r.ApproveReplacement(ws, countKey, id, "bob", allowed)
 			}
+		case 11:
+			if random.Intn(2) == 0 {
+				h.r.Evict(h.clock.at, time.Duration(1+random.Intn(20))*time.Minute, time.Duration(1+random.Intn(20))*time.Minute, func(held Held) bool { return random.Intn(3) == 0 })
+			}
 		case 8:
 			h.r.ProposeAdoption(space, mapping, uint64(1+random.Intn(2)), "carol")
 			if random.Intn(2) == 0 {
@@ -203,7 +215,7 @@ func TestRandomHistoriesReplayIdentically(t *testing.T) {
 			seen[kind] += count
 		}
 	}
-	for _, kind := range []string{OpOpen, OpCheck, OpClose, OpAbandon, OpDiscard, OpSupersede, OpReplacePropose, OpReplaceApprove, OpPropose, OpApprove, OpWithdraw} {
+	for _, kind := range []string{OpOpen, OpCheck, OpClose, OpAbandon, OpDiscard, OpSupersede, OpReplacePropose, OpReplaceApprove, OpPropose, OpApprove, OpWithdraw, OpEvict} {
 		if seen[kind] == 0 {
 			t.Errorf("no history recorded %s", kind)
 		}

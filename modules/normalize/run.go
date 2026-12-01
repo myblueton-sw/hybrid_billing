@@ -65,6 +65,7 @@ type run struct {
 	openedInputs    ManifestState
 	closedInputs    *ManifestState
 	content         string
+	counted         bool
 }
 
 func (r *Registry) bind(spec RunSpec, parsed map[string]map[string]*number) (*revision, map[int]map[string]*number, error) {
@@ -153,8 +154,13 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 	print := join(prints...)
 	if ws := r.locked(spec.WorkspaceID); ws != nil {
 		held := ws.runs[spec.ID]
+		_, evicted := ws.gone[spec.ID]
 		var state State
 		conflict := held != nil && held.print != print
+		if evicted {
+			ws.mu.Unlock()
+			return "", ErrEvicted
+		}
 		if held != nil {
 			state = held.state
 		}
@@ -206,7 +212,13 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 	if held := ws.adopted[spec.Mapping]; held == nil || held.revision != spec.Revision {
 		return "", ErrRejected
 	}
+	if _, evicted := ws.gone[spec.ID]; evicted {
+		return "", ErrEvicted
+	}
 	if !reserved || len(ws.runs) >= r.limits.Runs || spec.Rows > r.limits.WorkspaceRows-ws.rows {
+		return "", ErrLimit
+	}
+	if len(ws.runs) == 0 && !r.activate() {
 		return "", ErrLimit
 	}
 	stored := spec
@@ -300,7 +312,7 @@ func (r *Registry) Check(workspaceID, id string, chunk int, rows []Row) (State, 
 	defer ws.mu.Unlock()
 	held := ws.runs[id]
 	if held == nil {
-		return "", ErrNotFound
+		return "", ws.missing(id)
 	}
 	if held.openedInputs.Holds == nil && fresh != nil {
 		held.openedInputs.Holds = fresh
@@ -494,12 +506,15 @@ func (r *Registry) Close(workspaceID, id string) (State, []string, error) {
 	held := ws.runs[id]
 	var spec RunSpec
 	open := false
+	missing := ErrNotFound
 	if held != nil {
 		spec, open = held.spec, held.state == Open
+	} else {
+		missing = ws.missing(id)
 	}
 	ws.mu.Unlock()
 	if held == nil {
-		return "", nil, ErrNotFound
+		return "", nil, missing
 	}
 	var recorded ManifestState
 	var code string
@@ -665,7 +680,7 @@ func (r *Registry) Abandon(workspaceID, id string, reason AbandonReason) error {
 	defer ws.mu.Unlock()
 	held := ws.runs[id]
 	if held == nil {
-		return ErrNotFound
+		return ws.missing(id)
 	}
 	if held.state == Abandoned {
 		if held.abandon != reason {
@@ -693,7 +708,7 @@ func (r *Registry) Discard(workspaceID, id string, reason DiscardReason) error {
 	defer ws.mu.Unlock()
 	held := ws.runs[id]
 	if held == nil {
-		return ErrNotFound
+		return ws.missing(id)
 	}
 	if held.state == Discarded {
 		if held.discard != reason {

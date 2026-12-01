@@ -50,7 +50,7 @@ func (f *fakeInputs) Manifest(at Subject, number uint64) (ManifestState, error) 
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls++
-	state := ManifestState{Number: number, Latest: number, Records: int(number)}
+	state := ManifestState{Number: number, Latest: number, Records: int(number), Holds: func(RowKey, string) bool { return true }}
 	if f.change != nil {
 		if err := f.change(at, &state); err != nil {
 			return ManifestState{}, err

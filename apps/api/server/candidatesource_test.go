@@ -162,7 +162,7 @@ func TestSourceAssemblyPartialNormalizationRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	held.Normalized = true
-	if _, err := p.normal.Check("workspace", "normalized", 1, prepared.rows[:1]); err != nil {
+	if _, err := p.normal.Check("workspace", "normalized", 1, prepared.digested(0, 1)); err != nil {
 		t.Fatal(err)
 	}
 	p.domain.Unlock()

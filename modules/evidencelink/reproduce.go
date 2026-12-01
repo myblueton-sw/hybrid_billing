@@ -458,7 +458,20 @@ func (r *replay) source(fresh *intake.Registry, item evidence.Item, chunk int) (
 	if state, _, err := fresh.Seal(r.ws, item.Artifact); err != nil || state != intake.Sealed {
 		return nil, fail
 	}
-	return decoded.Rows, nil
+	return withDigests(decoded.Rows, decoded.Records), nil
+}
+
+func withDigests(rows []normalize.Row, records []intake.Record) []normalize.Row {
+	digests := make(map[string]string, len(records))
+	for _, record := range records {
+		digests[record.Key] = record.Digest
+	}
+	out := make([]normalize.Row, len(rows))
+	for index, row := range rows {
+		row.Digest = digests[row.Key.Key]
+		out[index] = row
+	}
+	return out
 }
 
 func (r *replay) renormalize(manifest uint64, rows []normalize.Row, plan Plan) ([]normalize.OutRow, *Reproduction, error) {

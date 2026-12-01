@@ -275,6 +275,9 @@ func (m *modelRun) verdicts(expected map[string]map[string]string) (string, int)
 	if differ {
 		billing = append(billing, TotalsDiffer)
 	}
+	if len(m.seen) < len(m.rows) {
+		billing = append(billing, RecordsNotCovered)
+	}
 	if m.entries[5].Missing == "" && !m.window {
 		billing = append(billing, WindowNotDeclared)
 	}

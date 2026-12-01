@@ -321,6 +321,13 @@ func (p *normalizedCharges) prepareEvidenceInputLocked(workspace, runID, candida
 	} else if err != nil {
 		return chargeInput{}, err
 	}
+	counted, err := p.normal.Effective(workspace, normalize.CountKey{Provider: run.Spec.Mapping.Provider, Scope: run.Spec.Input.Scope, Period: run.Spec.Input.Period, Target: run.Spec.Mapping.Target})
+	if err != nil {
+		return chargeInput{}, err
+	}
+	if counted.Run != runID || !counted.Usable {
+		return chargeInput{}, errCandidateConflict
+	}
 	origin := normalizedOrigin{CaptureAuthor: author, InputEligibility: eligibility, Pricing: pricing, Source: source, Lifecycle: lifecycle, Binding: b, Run: runID, Mapping: run.Spec.Mapping, MappingRevision: run.Spec.Revision, Manifest: run.Spec.Input.Manifest,
 		Profile: run.ProfileID, ProfileRevision: run.ProfileRevision, WindowFrom: run.Spec.Window.From.UTC().Format(time.RFC3339Nano), WindowTo: run.Spec.Window.To.UTC().Format(time.RFC3339Nano), Contract: contract, BillingProfile: profile, Document: document}
 	origin.TargetDigest, err = normalizedDigest(p.target)

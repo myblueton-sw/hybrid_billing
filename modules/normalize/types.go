@@ -184,8 +184,9 @@ type Cell struct {
 }
 
 type Row struct {
-	Key   RowKey
-	Cells map[string]Cell
+	Key    RowKey
+	Cells  map[string]Cell
+	Digest string `json:",omitempty"`
 }
 
 type Input struct {
@@ -282,6 +283,7 @@ const (
 	SumOutsideProfile = "sum_outside_profile"
 	ChunksMissing     = "chunks_missing"
 	RowCountDiffers   = "rows_differ"
+	RecordsNotCovered = "records_not_covered"
 )
 
 type Verdict struct {

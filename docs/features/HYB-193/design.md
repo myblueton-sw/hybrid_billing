@@ -1,0 +1,287 @@
+---
+type: Design
+title: Computed internal side, eligible document totals, checked lines, evidence and billing links, pools, persistence and S06 for W-09
+description: Records what of W-09 exists after HB-192, HYB-225, HYB-187 and HYB-189, and designs locking and limits, a journal, an exit for a too-high revision, completion of unexplained runs, eligible document totals from intake, an internal side computed from counted normalize runs, line checks that turn explained into reconciled, basis evidence, evidence-bundle and billing links, shared-pool ports, retention, commands and the S06 screen as twelve mergeable steps with conservative provisional defaults, a provisional installation profile and the review's conditions.
+status: draft
+ticket: HYB-193
+updated: 2026-12-01
+---
+
+# 1. Facts
+
+Read on 2026-12-01 in `/private/tmp/hyb193` (branch `feat/HYB-193-design`, main `1b59c01c`).
+
+- **Planning.**
+  - `requirements.md` HB-09: residuals are explained per document scope and currency; EffectiveCost is never matched to the invoice total; independent prices and internal costs follow their own evidence; readiness is per `billing_basis`; no fake provider invoice for on-premises; "cost not determined" is shown.
+  - `work-breakdown.md:121-129` (W-09, AR-03).
+  - `ui-design.md:118` (S06).
+- **Previous records.** `docs/features/HB-192/{plan,verification}.md`. Deferred: `plan.md:126-128`. Provisional and undecided: `verification.md` "Provisional choices".
+
+## Reconcile (`modules/reconcile`, HB-192)
+
+- **API.** `Open` (`registry.go:218`), `Post` (`:279`), `Explain` (`:311`), `Close` (`:361`), `Void` (`:400`); `Readiness`, `Run`, `Parts`, `Lines`, `Holder`, `Current` (`read.go:17-166`).
+- **Spec.**
+  - `RunSpec` carries basis, issuer, account, document, revision, currency, `Total`, `Input`, `Parts`, `Rounding`, customer, period, charge, pool and evidence ids (`types.go:38-62`).
+  - Bases `provider_document`, `independent_price` and `internal_cost` are assumed (`:32-37`). Categories are tax, support, credit, commitment purchase, Marketplace and rounding (`:93-101`).
+- **What it does not check.**
+  - A caller posts every figure.
+  - `explained` needs only that lines sum to the residual; no line is checked against its evidence.
+  - `independent_price` and `internal_cost` are `ready` on references alone.
+  - Rounding is chosen by the caller within a per-currency maximum (`registry.go:70-82`, `:156-160`).
+- **Revisions.** A higher revision supersedes lower ones for good (`registry.go:243-263`, `ws.highest`). There is no exit from a mistaken high revision.
+- **Limits.** `Limits.Runs` counts per workspace and runs are never evicted (`registry.go:250`, `types.go:231-241`). There is no workspace limit, one mutex (`registry.go:60`, `:85`) and no journal.
+
+## Wired
+
+- **The only caller is the HYB-225 input review.**
+  - `newCandidateInputReviews` builds a registry with `Runs 1000, Parts 1000, Lines 1000` and no rounding (`apps/api/server/candidatebasis.go:68`).
+  - `prepareBindingLocked` posts one billed part per normalized row of a sample snapshot, against a synthetic document whose `Total` comes from the packet, with `Rounding: "0"` and no lines (`candidatebasis.go:100-170`).
+  - The only trigger is the sample seed (`inputreviewcommands.go:35-42`).
+  - The binding print hashes `reconcile.RunSpec` and the parts as JSON (`candidatebasis.go:163-170`, `normalizedDigest` `approvalnormalized.go:158`). New encoded fields would change that print.
+  - The current basis is rechecked at use (`candidatebasiscurrent.go:51`, `:82`).
+- **Normalize (HYB-189).**
+  - `Effective(workspace, CountKey{Provider, Scope, Period, Target})` gives `Run`, `Manifest`, `Standing` and `Usable` (`normalize/counted.go:26-58`, `:136`).
+  - Standings include `input_superseded` (permanent), and `originals_unavailable`, `collection_not_countable` and `inputs_unavailable` (temporary, `:14-23`). `counted_conflict` exists (`:23`).
+  - Also the `Inputs` port and `Recheck`/`Recorded` (`inputs.go:49-55`, `:124`, `:143`), journal `Restore` (`journal.go:237`) and `Evict` (`retention.go:85`).
+- **Intake (HYB-187).**
+  - Verified extraction (`intake/extraction.go:33-39`, `:120`).
+  - Artifact metadata `Sender`, `Recipient`, `OriginalNumber` and `StatedTotals` (`types.go:144-147`), and per-record locators.
+- **Evidence.**
+  - Kinds go up to `source_extraction` and `extraction_verification`; there is no reconciliation kind (`evidence/types.go:48-63`).
+  - `BundleSpec` carries `Customer`, `Period` and `Target` (`types.go:209-222`), confirmed by `Confirm` (`bundle.go`).
+  - `evidencelink.Verify` reproduces a run (`evidencelink/verify.go:74-102`).
+- **Pools and prices.**
+  - `modules/costpool` (HB-198) and `modules/sharedpool` (HB-202) have no server caller.
+  - `pricingpolicy.CheckEvidence` (`pricingpolicy/evidence.go:5`) is wired in the charge producer.
+- **Persistence.** `appendjournal` backs the connectors, intake and normalize journals.
+- **Screens.** S06 shows the Go `InputReview` with a session (`apps/console/src/App.tsx:140`, `:1359`), or the Python `Reconciliation` at `/api/local-reconciliation` (`modules/sources/pages/reconciliation/api.ts:57`). No screen shows a `modules/reconcile` run as such.
+
+- **Intake keys.** Intake knows only the record kinds `event` and `locator` (`intake/types.go:85-86`). Its `Subject{WorkspaceID, Provider, Scope, Period}` (`:71-76`) is the same key that cost data uses (`candidatesource.go:181`). Document records placed there would enter the manifest that normalize counts.
+
+# 2. Decision
+
+- **Extend `modules/reconcile`. No new package.** The server composes it with normalize, intake, evidence, pricing and pools through ports.
+- **Figures are derived, not posted.** In operational mode:
+  - the internal side is computed from counted, usable normalize runs inside the document's scope;
+  - the document total and the document lines come from intake records in a **separate document namespace** (review B2). Cost manifests can never hold them.
+  - Caller-posted figures remain only for the existing sample path and tests, marked `mode: synthetic`.
+- **Two separate outputs (review B1).**
+  - *Billing readiness* per basis:
+    - `provider_document`: reconciled;
+    - `independent_price`: an approved price for the period plus a counted, complete quantity;
+    - `internal_cost`: an approved cost pool version.
+  - *Cost status* is `determined` only when the internal cost is known: reconciled against a provider document, or an approved cost pool. Otherwise it is `undetermined`.
+  - An independent-price charge can therefore be ready to bill while its cost is shown as undetermined (the HB-09 acceptance).
+- **Scope and bases are an installation profile (review B3).**
+  - The reconciliation scope rule and the accepted `billing_basis` values form a versioned, changeable installation profile, `reconcile-profile-v1`, marked provisional and recorded in the journal.
+  - A document that the active profile cannot scope is refused with `scope_undetermined`.
+- **Explained versus reconciled.** `reconciled` needs every line checked by the server's comparison (`CheckLine`). A person adding a line cannot assert that it was checked.
+- **No rounding by default; inexact values are refused.**
+- **Temporary versus permanent.** A newer document revision, or `input_superseded` of a source run, supersedes for good. Unavailable originals, a non-countable link or unreadable inputs give `inputs_unavailable`, which recovers on recheck.
+- **Lessons applied up front:**
+  - Per-workspace locks and atomic caps; zero means conservative.
+  - Replay uses the recorded settings, profile and link state.
+  - `omitempty` on every new encoded field, with print-compatibility tests in every step that touches encoded types.
+  - Truthful refusals; the session actor; approvers derived on the server; proposer and opener rechecks.
+  - Facts survive eviction; links are rechecked at use, including the recorded run ids after a counted-run replacement.
+  - A failed journal write stops the registry; synchronous work is capped; `Evict` stays unwired until `keep` covers every reference.
+
+# 3. Provisional defaults
+
+All are provisional and conservative where undecided, recorded for the owner. Integer settings use `AccessSetting`, and 0 means conservative. The profile is a versioned installation record that is changed through a command with two persons.
+
+| Decision | Value | Setting or constant | Reference |
+| --- | --- | --- | --- |
+| Reconciliation scope | `same_issuer_account_period_currency`: one document revision against the counted, usable runs of that provider, account and period, billed cost in the document currency, all rows. A multi-account document lists its accounts from verified document lines; anything else gives `scope_undetermined` | installation profile `reconcile-profile-v1`, field `scope_rule` | HB-09-D undecided |
+| `billing_basis` values | `provider_document`, `independent_price`, `internal_cost`; a basis outside the profile is refused | profile field `bases` | HB-192 assumption |
+| One document per run | a document revision is balanced in exactly one run | profile field `split_documents` = false | HB-192 undecided |
+| Rounding | none; the residual must be exactly 0; rounding lines only against a checked document rounding record | setting `reconcile_rounding_allowed` = 0 (0–1) | HB-09-D; D03 |
+| Inexact values | refused | constant | D03 |
+| Independent price readiness | an approved `pricingpolicy` record for the period plus a counted, complete quantity. The cost status stays `undetermined` | profile field `price_evidence` | HB-09-D undecided |
+| Ready on references alone | never | constant | owner 2026-11-29 |
+| Document namespace | intake subjects with `Purpose: document`; records with `Entry: total` or `Entry: line` | constant | review B2 |
+| Eligible document total | a `total` record in a published document manifest, from a verified extraction or a machine original whose `StatedTotals` equals the sum of its line records | constant | AR-03 |
+| Line evidence | `CheckLine` on the server compares amount and currency with a current document `line` record, or with an internal item (a counted run sum, an approved price, a cost pool version) | constant | HB-09 |
+| Customer of a provider document | from the billing binding of the document's account and period (`organizations` contract revision); none gives `customer_unbound` | constant | inferred |
+| Who may void, correct and change the profile | a proposer and a different approver | constant | HB-192 undecided |
+| Limits | runs 1000 per workspace (10–100000); workspaces 1000; parts 10000; lines 1000; global runs 100000, reserved atomically; synchronous computation at most 10000 rows | settings `reconcile_runs`, `reconcile_workspaces`, `reconcile_parts`, `reconcile_lines`, `reconcile_runs_total`, `reconcile_sync_rows` | D02 |
+| Retention | ready, current or referenced runs never evicted; others 3650 days; tombstones keep the facts | setting `reconcile_retention_days` (30–36500) | D06 |
+
+# 4. Review conditions
+
+The design review approved with conditions. B1 to B3 get a bounded re-review: steps 4, 5 and 7 start only after it.
+
+- **B1, readiness and cost status.** Two outputs, `Readiness.Verdict` and `Readiness.Cost`, computed separately (step 7). A test covers ready to bill with an undetermined cost.
+- **B2, document namespace.**
+  - Intake gains `Subject.Purpose` and `Record.Entry` (step 4). Both are `omitempty`, so old encodings and prints stay identical.
+  - Normalize refuses non-cost subjects.
+  - A test shows that document records never enter a counted cost run.
+- **B3, the profile.**
+  - Scope and bases come from the installation profile.
+  - `scope_undetermined` is the refusal.
+  - The profile is journaled, and replay uses the recorded version.
+- **Non-blocking findings, all applied:**
+  - the HYB-225 print kept, and the customer mapping (step 8);
+  - recorded run ids rechecked after a replacement (step 5);
+  - derived rows unsupported (step 4);
+  - `CheckLine` is server-only (step 6);
+  - the blocked list and the tests.
+
+# 5. Steps
+
+Each step merges on its own, keeps `go test -race ./...` green, keeps files under 1,500 lines, and records its review in `docs/features/HYB-193/review.md`. Sizes are estimates. Every step that touches encoded types repeats the print-compatibility test of step 1.
+
+## Step 1. Locks, limits, settings, encoding compatibility (~650; DBA review)
+
+- **Files.** `modules/reconcile` (`registry.go`, `types.go`, a new `locks.go`), new `apps/api/server/reconcilesettings.go`, `candidatebasis.go:68`, tests.
+- **Changes.**
+  - Per-workspace mutexes.
+  - A workspace limit and a global run cap reserved atomically.
+  - Settings, where 0 is conservative.
+  - `omitempty` on every new field.
+- **Tests.** The HYB-225 candidate basis print and the sample input review digest are byte-identical before and after.
+
+## Step 2. Journal and the installation profile (~800; DBA and financial review)
+
+- **Files.** New `modules/reconcile/journal.go`, `profile.go`, `apps/api/server/reconcilejournal.go`, tests.
+- **Changes.**
+  - A settings record and the active profile version come first, then the run ops with their recorded link state.
+  - A failed append stops writes.
+  - Replay uses the recorded settings, profile and links.
+  - `ProposeProfile`/`ApproveProfile` create a new profile version. Runs keep the version they were opened under.
+- **Refusals.** A corrupt journal or a missing settings or profile record gives `ErrConfig`; self-approval of a profile.
+
+## Step 3. Revision correction and completion of unexplained runs (~650; financial review)
+
+- **Correction.** A two-person correction with a recheck of the proposer's right. It lowers `highest` and voids the mistaken run as `wrong_revision`. A new run may open at the true revision.
+- **Completion.** A closed `unexplained` run reopens to add lines only. Parts stay frozen, every close is kept in history, and the verdict is recomputed.
+- **Refusals.** `to` below an existing closed revision; self-approval; completing a run that is explained, voided or superseded.
+
+## Step 4. Document namespace and eligible totals, AR-03 (~850; financial and DBA review; re-review)
+
+- **Files.** `modules/intake/types.go`: `Subject.Purpose` (`""` = cost, `"document"`) and `Record.Entry` (`total`, `line`), both `omitempty`. `modules/normalize` link check. `modules/reconcile` (`Documents` port), `apps/api/server/reconciledocs.go`, tests.
+- **Rules.**
+  - Document subjects are a separate key space. A manifest holds records of one purpose only. Normalize `Open` refuses a subject whose purpose is not cost (`not_cost_subject`).
+  - One `total` record per currency, and any number of `line` records.
+  - `Sender`, `Recipient` and `OriginalNumber` must match the issuer, account and document.
+  - A verified extracted total may be the total. Its lines cannot be matched through normalize, so line checks against derived rows answer `derived_rows_unsupported` (recorded limit).
+- **Refusals.** `total_not_eligible`; an unverified extraction; `originals_unavailable` (temporary); a newer manifest (permanent); a metadata mismatch; a mixed-purpose manifest.
+- **Tests.**
+  - Document records never enter a counted cost run.
+  - Intake and normalize encodings and pins are unchanged for cost subjects.
+
+## Step 5. Internal side from counted normalize runs (~850; financial and DBA review; re-review)
+
+- **Changes.**
+  - The scope comes from the run's profile version. Each account's normalize `Effective` must be `counted` and `Usable`.
+  - Rows are paged up to the sync cap; larger scopes run as a job.
+  - One part per run holds the exact billed sum and the row-set digest.
+  - `counted_conflict` refuses.
+  - The recorded run ids are rechecked at use. After a counted-run replacement the run stands `input_superseded`.
+- **Refusals.** `scope_undetermined`, `run_not_counted`, `inputs_unavailable`, `input_superseded`, `sum_outside_profile`.
+
+## Step 6. Line checks: from explained to reconciled (~700; financial review)
+
+- **Changes.**
+  - `CheckLine` is a server comparison only; the line author supplies no check result.
+  - An item is linked to one line only.
+  - `RunView` gains `Reconciled` and `Unchecked`.
+- **Invariant.** A ready `provider_document` run has every line checked and current at use.
+
+## Step 7. Readiness and cost status per basis (~700; financial review; re-review)
+
+- **Changes.**
+  - `Readiness{Verdict, Reasons, Cost}`, where `Verdict` and `Cost` are computed independently.
+  - `independent_price`: `pricingpolicy.CheckEvidence` for the period plus a counted, complete quantity gives `ready`. The cost stays `undetermined` unless an internal cost is reconciled.
+  - `internal_cost`: an approved `costpool` version, through a port; its wiring waits for W-12.
+  - On-premises never takes `provider_document`.
+- **Refusals.** References without checks; an on-premises document used as a provider document; a stale price or cost version.
+
+## Step 8. Evidence bundle and billing link (~600; financial and tenant review)
+
+- **Changes.**
+  - Evidence kind `reconciliation` is appended without changing existing values.
+  - A ready run is preserved and named in its customer and period bundle. The customer of a provider document comes from the billing binding of its account and period; otherwise `customer_unbound`.
+  - Charge capture rechecks readiness at use.
+  - The HYB-225 sample path keeps its print; the new link is added beside it, not inside the print.
+- **Refusals.** Another workspace; another customer or period; a run that is not ready or not current.
+
+## Step 9. Shared pools (~600; financial review; with W-12 and W-14)
+
+- **Changes.** A pool run balances one pool document against a sealed `sharedpool` run. Allocated amounts sum exactly to the reconciled total.
+- **Wiring.** The ports only; the server wiring is blocked on W-12 and W-14.
+- **Refusals.** An unsealed pool run; a sum that differs; a document balanced twice.
+
+## Step 10. Retention (~450; financial review)
+
+- **Changes.** `Evict` keeps ready, current and referenced runs, and tombstones keep the facts.
+- **Wiring.** There is no server caller until `keep` covers bundles, candidates, pools and holds.
+
+## Step 11. Commands, permissions and reads (~900; tenant, security and public-contract review)
+
+- **Files.** New `apps/api/server/reconcilecmds.go`, `reconcileread.go`, tests. `modules/auth/types.go` gets new actions `run_reconciliation`, `explain_differences` and `approve_reconciliation_changes`.
+- **Commands.**
+  - `reconciliation_open`, accepted with a job id.
+  - `reconciliation_line_add` and `reconciliation_line_check` (the server compares).
+  - `reconciliation_close`.
+  - `reconciliation_complete`.
+  - `reconciliation_void_propose|approve`.
+  - `document_revision_correct_propose|approve`.
+  - `reconcile_profile_propose|approve`.
+- **Refusals.** Another workspace (404); self-approval; a proposer or opener without the right; an API client on an approval; an assistant actor.
+
+## Step 12. Screen S06 (~900; ui-designer review; owner screen verification)
+
+- **Content.**
+  - Document versus internal side.
+  - Residual, explained and reconciled sums.
+  - Lines with the server's check state.
+  - Readiness and cost status as two separate indicators, including "ready to bill, cost undetermined".
+  - Temporary `inputs_unavailable`, shown apart from supersession.
+  - The profile version.
+- **Separation.** The Python S06 and the input review stay separately labelled.
+
+# 6. Tests
+
+- **Per step.** The literal refusals above, against a second workspace that exists, and every setting at its minimum, maximum, out of range and 0.
+- **Properties.**
+  - Exact residual arithmetic.
+  - No item on two lines.
+  - At most one current run per document.
+  - Replay equals live state, under the recorded profile.
+  - Caps hold under concurrency.
+- **Reviewer additions.**
+  - An independent price that is ready to bill shows the cost `undetermined` (step 7).
+  - Document records never enter a counted cost run, and normalize refuses a document subject (step 4).
+  - An unknown basis, or a scope that the profile cannot resolve, gives `scope_undetermined` or a refusal, and a profile change applies only to new runs (step 2).
+  - Recorded run ids are rechecked after a counted-run replacement (step 5).
+  - An on-premises document never acts as a provider document (step 7).
+  - Print compatibility for the HYB-225 basis and for intake, normalize and evidence encodings in every step that touches them.
+- **Temporary and permanent.** A restart with unavailable originals, then re-attachment, makes the run ready again. A newer revision supersedes for good.
+- **Other.**
+  - AR-03: a misread extracted total is not used until it is verified; derived rows give `derived_rows_unsupported`.
+  - HB-09, synthetic: an unexplained difference of 0.
+  - A too-high revision is corrected by two persons.
+  - A failed journal append stops writes.
+- **Mutation runs.** Per step, cleaning GOCACHE per batch.
+- **Not tested.** Real documents and costs, other operating systems.
+
+# 7. Out of scope and blocked
+
+- **Blocked on HB-09-D.**
+  - The final scope rule, rounding policy, independent-price evidence and `billing_basis` values. The provisional profile stands in.
+  - The `pricingpolicy` period and record-approval semantics as price evidence.
+- **Acceptance cases.** REC01, REC02, COM02 and FD07 remain NOT_RUN acceptance; synthetic tests do not satisfy them.
+- **Blocked on D03.** Final rounding and precision.
+- **Blocked on W-12 and W-14.** Wiring `costpool` and `sharedpool`; until then `internal_cost` and pool runs are not ready in production.
+- **Recorded limit.** Line checks against rows derived from extractions (`derived_rows_unsupported`).
+- **Blocked on D07.** Real provider documents and invoice formats.
+- **Tax and FX rules.** Out of scope; their lines need checked document records.
+- **Blocked on D02 and D06.** Final capacities and retention.
+- **Python reconciliation.** It stays separate (D05, D07).
+- **Owner screen verification for step 12.**
+- **Out of scope.** Rating changes beyond the readiness check; deployment.
+
+## Re-review note
+
+The bounded re-review approved B1–B3. One addition: readiness checked at use runs under the run's own profile version, with a test.

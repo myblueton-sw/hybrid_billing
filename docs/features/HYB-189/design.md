@@ -435,3 +435,39 @@ Implemented on branch `feat/HYB-189-step3-mappings` from main `17e4189c`. The te
   - Evidence reproduction adopts in its own isolated registry with fixed reproduction actors and an always-true entitlement.
   - Adoption is not journaled yet (step 7).
   - The `synthetic-cloud` mapping is buildable but not seeded.
+
+## Step 4 implementation
+
+Implemented on branch `feat/HYB-189-step4-salecharge` from main `87523212`. The financial review is still outstanding.
+
+- **Model (`modules/normalize/sale.go`).**
+  - `Target.Model` is either the zero value (the cost model, as before) or `sale_charge`.
+  - In a sale target every cost-kind field must be `sale`. In a cost target none may be.
+  - A target that mixes the two, a sale target without a charge period or currency, a sale target with a billing pair, and an unknown model are all refused.
+  - `SaleChargeTarget()` declares `sale_charge_v1`. Its fields are sale amount, currency, seller, buyer, document number, and the charge period.
+- **Mappings.** An entry's source cost kind must equal the field's cost kind, so a cost source into a sale field, or a sale source into a cost field, is refused (`ErrRejected`). Sale entries need a meaning, like other cost-kind entries.
+- **Feeds.** `RunSpec.Feed` names the connector kind that fed the run:
+  - `pro_forma` and `distributor_sales` open sale runs only.
+  - `provider_original`, or an empty feed, opens cost runs only.
+  - A mismatched or unknown feed is refused with `ErrRejected`.
+  - The feed is part of the run fingerprint when set.
+- **Counting and precision.**
+  - A run is bound to one target, so its counts and sums are of one kind. `RunView.Model` names the kind.
+  - Sums use the same exact decimal arithmetic and profile as cost runs. In the test, `123456789012.3456 + 0.0001` gives `123456789012.3457`, and a 13-digit amount is an `outside_profile` error row.
+  - A column of the other kind is listed as unused and never read.
+- **Capture.** `prepareEvidenceInputLocked` refuses any run whose model is not the cost model.
+- **Encoding.** `Target.Model`, `RunSpec.Feed` and `RunView.Model` carry `json:",omitempty"`, so cost targets, runs without a feed, and cost run views encode as before. All existing pins pass unchanged.
+- **Deviations.**
+  - Per-kind consumption of connector collections is still blocked on HYB-460. Here, "per kind" is enforced at run level, through the target model and the run's feed.
+  - Nothing yet passes `Feed` from a connector collection. The server only pins the feed names against `connectors.Kind`.
+  - Rating has no SaleCharge path, and its refusal is the capture check above.
+
+## Step 4 review carry-forwards
+
+The financial review approved step 4 with no blocking findings.
+
+Conditions for HYB-460, when connectors are wired:
+- The server derives `Feed` from the collection's kind and never takes it from the request.
+- Connector-fed cost runs require `provider_original` explicitly; an empty feed is not accepted.
+
+Residual (HYB-460 and D07): a pro forma or distributor file uploaded through intake carries no kind. Only the step 3 mapping meanings stop a cost mapping from reading it as cost.

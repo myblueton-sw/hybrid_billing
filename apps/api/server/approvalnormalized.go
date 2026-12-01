@@ -282,7 +282,7 @@ func (p *normalizedCharges) prepareEvidenceInputLocked(workspace, runID, candida
 	if err != nil {
 		return chargeInput{}, err
 	}
-	if run.State != normalize.Closed || run.Spec.Rows < 1 || run.Spec.Rows > 1000 || run.Checked != run.Spec.Rows || run.Normal != run.Spec.Rows || run.Errors != 0 || run.Quarantined != 0 || run.Contradiction != 0 ||
+	if run.Model != normalize.CostModel || run.State != normalize.Closed || run.Spec.Rows < 1 || run.Spec.Rows > 1000 || run.Checked != run.Spec.Rows || run.Normal != run.Spec.Rows || run.Errors != 0 || run.Quarantined != 0 || run.Contradiction != 0 ||
 		run.Format == nil || run.Format.Result != normalize.Conformant || run.Billing == nil || run.Billing.Result != normalize.Ready ||
 		run.Spec.Mapping.Provider != b.Provider || run.Spec.Mapping.SourceVersion != b.SourceVersion || run.Spec.Mapping.Target != p.target.ID || run.Spec.Revision != b.MappingRevision ||
 		run.Spec.Input.Scope != b.Scope || run.Spec.Input.Period != b.Period || run.Spec.Input.Manifest == 0 || run.Spec.Window == nil {

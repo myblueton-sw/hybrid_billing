@@ -47,7 +47,7 @@ func join(fields ...string) string {
 }
 
 func (r *Registry) DeclareTarget(stated Target) error {
-	if _, ok := r.now(); !ok || !validID(stated.ID) || len(stated.Fields) == 0 {
+	if _, ok := r.now(); !ok || !validID(stated.ID) || len(stated.Fields) == 0 || !stated.Model.known() {
 		return ErrInvalid
 	}
 	if len(stated.Fields) > r.limits.Fields {
@@ -60,7 +60,7 @@ func (r *Registry) DeclareTarget(stated Target) error {
 		if _, twice := made.index[field.Name]; twice || !validID(field.Name) || !field.Kind.known() {
 			return ErrInvalid
 		}
-		if (field.Kind == Cost) != field.Cost.target() || (field.Kind != Cost && field.Cost != "") {
+		if field.Kind == Cost && !stated.Model.holds(field.Cost) || (field.Kind != Cost && field.Cost != "") {
 			return ErrInvalid
 		}
 		costs = costs || field.Kind == Cost
@@ -84,6 +84,12 @@ func (r *Registry) DeclareTarget(stated Target) error {
 		if made.start < 0 || made.end < 0 || made.start == made.end {
 			return ErrInvalid
 		}
+	}
+	if stated.Model == SaleCharge {
+		if made.start < 0 || made.currency < 0 || stated.BillingStart != "" || stated.BillingEnd != "" {
+			return ErrInvalid
+		}
+		prints = append(prints, "model", string(stated.Model))
 	}
 	if stated.BillingStart != "" || stated.BillingEnd != "" {
 		made.bstart, made.bend = named(stated.BillingStart, Time), named(stated.BillingEnd, Time)

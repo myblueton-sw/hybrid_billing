@@ -20,7 +20,7 @@ func (r *Registry) Run(workspaceID, id string) (RunView, error) {
 	if held == nil {
 		return RunView{}, ErrNotFound
 	}
-	view := RunView{Spec: held.spec, State: held.state, Checked: held.checked, Normal: held.counts[normal], Errors: held.counts[inError], Quarantined: held.counts[quarantined],
+	view := RunView{Model: held.revision.target.stated.Model, Spec: held.spec, State: held.state, Checked: held.checked, Normal: held.counts[normal], Errors: held.counts[inError], Quarantined: held.counts[quarantined],
 		Format: copied(held.format), Billing: copied(held.billing), FindingsTotal: held.findingsTotal, Unused: Listed{Total: held.names.Total, Items: append([]string(nil), held.names.Items...)},
 		ProfileID: held.profileID, ProfileRevision: held.profileRevision, AbandonReason: held.abandon, DiscardReason: held.discard, Contradiction: held.contradiction, Opened: held.opened, Changed: held.changed}
 	if held.spec.Window != nil {

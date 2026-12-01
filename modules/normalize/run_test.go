@@ -249,7 +249,7 @@ func TestDuplicateKeysQuarantineEveryRowThatHasThem(t *testing.T) {
 	if counts(view) != "9=3+1+5" || view.FindingsTotal != 1 || h.findings("r1") != "2.2/e/billed:not_decimal" {
 		t.Fatalf("%s %s", counts(view), h.findings("r1"))
 	}
-	if verdicts(view) != "nonconformant[rows_in_error rows_quarantined] not_ready[rows_in_error rows_quarantined totals_not_expected]" {
+	if verdicts(view) != "nonconformant[rows_in_error rows_quarantined] not_ready[rows_in_error rows_quarantined totals_not_expected records_not_covered]" {
 		t.Fatal(verdicts(view))
 	}
 	apart, err := h.r.Quarantined("ws1", "r1", 0, 100)
@@ -552,7 +552,7 @@ func TestVerdictsAreJudgedSeparately(t *testing.T) {
 		{"partial and not ready: mapping gap", nil, gap, nil, []Row{good("a", "1", "USD")}, "partial[mapping_partial] not_ready[mapping_gap]"},
 		{"nonconformant and not ready: rows in error", nil, fullEntries(), expect("USD", "1"), []Row{good("a", "1", "USD"), good("b", "x", "USD")}, "nonconformant[rows_in_error] not_ready[rows_in_error]"},
 		{"errors beside a partial mapping", nil, testEntries(), expect("USD", "1"), []Row{good("a", "1", "USD"), good("b", "x", "USD")}, "nonconformant[mapping_partial rows_in_error] not_ready[rows_in_error]"},
-		{"rows quarantined", nil, fullEntries(), expect(), []Row{good("a", "1", "USD"), good("a", "1", "USD")}, "nonconformant[rows_quarantined] not_ready[rows_quarantined]"},
+		{"rows quarantined", nil, fullEntries(), expect(), []Row{good("a", "1", "USD"), good("a", "1", "USD")}, "nonconformant[rows_quarantined] not_ready[rows_quarantined records_not_covered]"},
 		{"expected sums given with no currency, and no value", nil, fullEntries(), func(s *RunSpec) { s.Expected = map[string]map[string]string{"billed": {}, "effective": {}} },
 			[]Row{good("a", "x", "USD"), good("b", "y", "USD")}, "nonconformant[rows_in_error] not_ready[rows_in_error]"},
 		{"expected sums given with no currency, and a value", nil, fullEntries(), expect(), []Row{good("a", "0", "USD")}, "conformant[] not_ready[totals_differ]"},
@@ -571,7 +571,7 @@ func TestVerdictsAreJudgedSeparately(t *testing.T) {
 			[]Row{good("a", "1", "USD"), good("b", "1", "USD", "EffectiveCost", null)}, "conformant[] not_ready[rows_lacking]"},
 		{"every reason at once", lackingTarget, testEntries(), func(s *RunSpec) { s.Expected = map[string]map[string]string{"billed": {"USD": "9"}}; s.Window = nil },
 			[]Row{good("a", "1", "USD"), without(good("b", "1", "USD"), "EffectiveCost"), good("c", "x", "USD"), good("d", "1", "USD"), good("d", "1", "USD")},
-			"nonconformant[mapping_partial rows_in_error rows_quarantined] not_ready[rows_in_error rows_quarantined rows_lacking totals_not_expected totals_differ window_not_declared]"},
+			"nonconformant[mapping_partial rows_in_error rows_quarantined] not_ready[rows_in_error rows_quarantined rows_lacking totals_not_expected totals_differ records_not_covered window_not_declared]"},
 	}
 	seen := map[string]bool{}
 	for _, c := range cases {

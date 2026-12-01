@@ -511,3 +511,36 @@ The financial and tenant review approved step 5 with no blocking findings.
 **Prerequisite for steps 6 and 10.** `Check` must match each row's key and digest to a manifest record. This must land before step 6 lets a run count and before step 10 opens runs. Today only the count is checked. The only production caller, the sample path, already compares its rows to the manifest (approvalnormalized.go:315).
 
 **Recorded state in reproduction.** Reproduction uses the recorded link state, which can restore a link that has since stopped counting. The effect stays inside the isolated replay registry and counts nothing.
+
+## Step 6 implementation
+
+Implemented on branch `feat/HYB-189-step6-counted` from main `99dc203d`. The financial review and the bounded B1 re-review are still outstanding.
+
+- **Rows match manifest records, the step 5 prerequisite.**
+  - `Row.Digest` (`omitempty`) carries the manifest record digest.
+  - The port's `ManifestState.Holds(key, digest)` answers from the manifest's records. `normalizeinputs.Source` builds it from intake's record pages.
+  - `Check` refuses the whole chunk with `record_mismatch` (`ErrRecordMismatch`, nothing written) if any row has a key the manifest does not hold, another digest, or no digest.
+  - `Close` adds `records_not_covered` to the billing reasons when the distinct keys checked are fewer than the manifest's records, so the run is not ready.
+  - The server passes each row's `hb_source_row_v1` digest through `sourcePrepared.digested`. Reproduction attaches the decoded record digests (`withDigests`).
+- **The counted run (`modules/normalize/counted.go`).**
+  - The pointer is kept per workspace and `CountKey` (provider, scope, period, target). The first eligible `Close` sets it.
+  - A run is eligible when it is closed, `conformant` and `ready`, has no error or quarantined row, has every record covered, and passed the close-time input checks. A partial run, a run that is not ready, and a run with a duplicate key (all its rows quarantined) are never counted.
+  - A later run on the same manifest stays a `candidate`. `ProposeReplacement`, `ApproveReplacement` and `WithdrawReplacement` swap whole runs: two persons, the proposer's right rechecked, and the inputs rechecked before the swap.
+  - A discarded counted run clears the pointer.
+  - `Standing` gives `counted`, `candidate`, `input_superseded`, `partial` or `not_ready`.
+- **B1.** `Effective` reads the pointer, releases the lock, and reads the port.
+  - When the manifest is no longer the latest, the run becomes `input_superseded` for good and the pointer clears. Nothing falls back: an older run's manifest is no longer the latest, so it cannot be opened, closed or proposed. The first eligible close on the new manifest counts.
+  - Unavailable originals, a non-countable link, or an unreadable port keep the pointer with `Usable=false` and that standing, until the condition passes.
+  - A test against a real intake registry marks the original unavailable, as after a restart; the counted run is kept but unusable. It is then re-attached and used, the link stops and starts counting, and a newer manifest supersedes the run.
+- **Capture.** `prepareEvidenceInputLocked` requires `Effective` to name this run, and the run to be usable; otherwise it answers `evidence_stale`. The sample run is counted at seed.
+- **Counted conflict.**
+  - Each eligible run records a digest of its normal rows: keys, then field, state and text, in key order.
+  - When another eligible run closes on the counted run's manifest with a different digest, the key is marked `counted_conflict`. The pointer stays, `Effective` answers `Usable=false`, and capture refuses.
+  - The conflict ends in one of three ways: a two-person replacement picks one run; every conflicting run is discarded; or the counted run is discarded, which clears the pointer.
+  - A run with identical content changes nothing. A newer manifest's supersession clears the conflict with the pointer.
+- **Step 7 condition.** `Effective` is a read, yet it changes state when the counted run's manifest is no longer the latest: it clears the pointer and marks the run superseded (`counted.go`). The step 7 journal must record that change, or rebuild it identically on replay, and the same applies to `counted_conflict`, which is set at close and cleared by replacement or discard.
+- **Pins.** All pins are unchanged.
+- **Deviations.**
+  - A full process restart still loses normalize state, pointers included, until the step 7 journal. Here "restart" is the intake restart, which marks originals unavailable.
+  - Tests with duplicate keys now also show `records_not_covered`.
+  - Replacement is a module API only. The command arrives in step 10.

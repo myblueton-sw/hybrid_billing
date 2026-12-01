@@ -58,7 +58,7 @@ func TestManyRowsWithErrorsAndDuplicatesAddUp(t *testing.T) {
 	if !reflect.DeepEqual(view.Sums["billed"], expected) || view.FindingsTotal != 100 {
 		t.Fatalf("%v %d", view.Sums["billed"], view.FindingsTotal)
 	}
-	if verdicts(view) != "nonconformant[rows_in_error rows_quarantined] not_ready[rows_in_error rows_quarantined]" {
+	if verdicts(view) != "nonconformant[rows_in_error rows_quarantined] not_ready[rows_in_error rows_quarantined records_not_covered]" {
 		t.Fatal(verdicts(view))
 	}
 	rows := h.rows("big")

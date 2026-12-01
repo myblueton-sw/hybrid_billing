@@ -34,6 +34,7 @@ func (s Source) Manifest(at normalize.Subject, number uint64) (normalize.Manifes
 	}
 	state := normalize.ManifestState{Number: view.Number, Latest: status.Latest, Records: view.Records, OriginalsUnavailable: view.OriginalsUnavailable}
 	artifacts := map[string]bool{}
+	digests := map[normalize.RowKey]string{}
 	for after := 0; ; {
 		page, err := s.Intake.Records(subject, number, after, s.Page)
 		if err != nil {
@@ -44,8 +45,13 @@ func (s Source) Manifest(at normalize.Subject, number uint64) (normalize.Manifes
 		}
 		for _, record := range page {
 			artifacts[record.Artifact] = true
+			digests[normalize.RowKey{Kind: normalize.KeyKind(record.Kind), Document: record.Document, Key: record.Key}] = record.Digest
 		}
 		after += len(page)
+	}
+	state.Holds = func(key normalize.RowKey, digest string) bool {
+		held, found := digests[key]
+		return found && digest != "" && held == digest
 	}
 	ids := make([]string, 0, len(artifacts))
 	for id := range artifacts {

@@ -64,6 +64,7 @@ type run struct {
 	changed         time.Time
 	openedInputs    ManifestState
 	closedInputs    *ManifestState
+	content         string
 }
 
 func (r *Registry) bind(spec RunSpec, parsed map[string]map[string]*number) (*revision, map[int]map[string]*number, error) {
@@ -232,7 +233,7 @@ func put(h hash.Hash, field string) {
 func (r *Registry) digest(rows []Row) (string, bool) {
 	h := sha256.New()
 	for _, row := range rows {
-		if !row.Key.valid() || len(row.Cells) > r.limits.Cells {
+		if !row.Key.valid() || len(row.Cells) > r.limits.Cells || len(row.Digest) > 2*maxIDBytes {
 			return "", false
 		}
 		names := make([]string, 0, len(row.Cells))
@@ -246,6 +247,10 @@ func (r *Registry) digest(rows []Row) (string, bool) {
 		put(h, string(row.Key.Kind))
 		put(h, row.Key.Document)
 		put(h, row.Key.Key)
+		if row.Digest != "" {
+			put(h, "digest")
+			put(h, row.Digest)
+		}
 		put(h, strconv.Itoa(len(names)))
 		for _, name := range names {
 			put(h, name)
@@ -302,6 +307,12 @@ func (r *Registry) Check(workspaceID, id string, chunk int, rows []Row) (State, 
 	}
 	if len(rows) > held.spec.Rows-held.checked {
 		return "", ErrRejected
+	}
+	holds := held.openedInputs.Holds
+	for _, row := range rows {
+		if holds == nil || !holds(row.Key, row.Digest) {
+			return "", ErrRecordMismatch
+		}
 	}
 	made := make([]*record, len(rows))
 	for position, row := range rows {
@@ -533,6 +544,7 @@ func (r *Registry) Close(workspaceID, id string) (State, []string, error) {
 			}
 		}
 	}
+	covered := len(held.keys)
 	held.records, held.keys = nil, nil
 	names := make([]string, 0, len(held.unused))
 	for name := range held.unused {
@@ -599,6 +611,9 @@ func (r *Registry) Close(workspaceID, id string) (State, []string, error) {
 	if differ {
 		billing.Reasons = append(billing.Reasons, TotalsDiffer)
 	}
+	if covered < held.openedInputs.Records {
+		billing.Reasons = append(billing.Reasons, RecordsNotCovered)
+	}
 	if bound.period && held.spec.Window == nil {
 		billing.Reasons = append(billing.Reasons, WindowNotDeclared)
 	}
@@ -610,6 +625,7 @@ func (r *Registry) Close(workspaceID, id string) (State, []string, error) {
 	}
 	held.format, held.billing = format, billing
 	held.state, held.changed = Closed, at
+	ws.count(id, held)
 	return held.state, nil, nil
 }
 
@@ -665,6 +681,11 @@ func (r *Registry) Discard(workspaceID, id string, reason DiscardReason) error {
 		return ErrRejected
 	}
 	held.state, held.discard, held.changed = Discarded, reason, at
+	if current := ws.counted[countKeyOf(held.spec)]; current != nil && current.run == id {
+		delete(ws.counted, countKeyOf(held.spec))
+		delete(ws.conflicts, countKeyOf(held.spec))
+	}
+	ws.settle(countKeyOf(held.spec), id)
 	r.drop(ws, held)
 	return nil
 }

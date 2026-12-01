@@ -43,6 +43,7 @@ func (i *fixtureInputs) Manifest(at normalize.Subject, number uint64) (normalize
 	forged := i.forged
 	i.mu.Unlock()
 	if forged.Number != 0 {
+		forged.Holds = func(normalize.RowKey, string) bool { return true }
 		return forged, nil
 	}
 	return i.source.Manifest(at, number)
@@ -214,8 +215,8 @@ func (f *fixture) openRun(id string, input normalize.Input) {
 	latest, err := f.norm.Latest(mappingKey)
 	f.must(err, "latest")
 	f.adopt(latest.Number)
-	manifest, err := f.intake.Manifest(intake.Subject{WorkspaceID: "ws1", Provider: october.Provider, Scope: input.Scope, Period: input.Period}, input.Manifest)
-	if err != nil {
+	manifest, missing := f.intake.Manifest(intake.Subject{WorkspaceID: "ws1", Provider: october.Provider, Scope: input.Scope, Period: input.Period}, input.Manifest)
+	if missing != nil {
 		manifest.Records = 1
 		f.inputs.forge(normalize.ManifestState{Number: input.Manifest, Latest: input.Manifest, Records: 1})
 		defer f.inputs.forge(normalize.ManifestState{})
@@ -224,8 +225,19 @@ func (f *fixture) openRun(id string, input normalize.Input) {
 	_, err = f.norm.Open(spec)
 	f.must(err, "open run")
 	var rows []normalize.Row
-	for index := 1; index <= manifest.Records; index++ {
-		rows = append(rows, normalize.Row{Key: normalize.RowKey{Kind: normalize.EventKeys, Key: fmt.Sprintf("k%d", index)}, Cells: map[string]normalize.Cell{"BilledCost": {Text: "1.25"}, "BillingCurrency": {Text: "USD"}}})
+	if missing == nil {
+		var records []intake.ManifestRecord
+		for len(records) < manifest.Records {
+			page, err := f.intake.Records(october, input.Manifest, len(records), intakeLimits.Page)
+			f.must(err, "records")
+			records = append(records, page...)
+		}
+		for _, record := range records {
+			rows = append(rows, normalize.Row{Key: normalize.RowKey{Kind: normalize.KeyKind(record.Kind), Document: record.Document, Key: record.Key}, Digest: record.Digest,
+				Cells: map[string]normalize.Cell{"BilledCost": {Text: "1.25"}, "BillingCurrency": {Text: "USD"}}})
+		}
+	} else {
+		rows = append(rows, normalize.Row{Key: normalize.RowKey{Kind: normalize.EventKeys, Key: "k1"}, Cells: map[string]normalize.Cell{"BilledCost": {Text: "1.25"}, "BillingCurrency": {Text: "USD"}}})
 	}
 	_, err = f.norm.Check("ws1", id, 1, rows)
 	f.must(err, "check run")

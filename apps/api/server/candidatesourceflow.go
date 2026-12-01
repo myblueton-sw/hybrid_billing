@@ -258,7 +258,7 @@ func (p *normalizedCharges) assembleSourceLocked(packet sourcePacket) (candidate
 	held.Normalized = true
 	for after, chunk := 0, 1; after < len(prepared.rows); chunk++ {
 		end := min(after+p.sourceChunk, len(prepared.rows))
-		state, err = p.normal.Check(run.WorkspaceID, run.ID, chunk, prepared.rows[after:end])
+		state, err = p.normal.Check(run.WorkspaceID, run.ID, chunk, prepared.digested(after, end))
 		if err != nil {
 			return candidateSource{}, err
 		}
@@ -310,4 +310,13 @@ func (p *normalizedCharges) sourceForRun(workspace, id string, run normalize.Run
 		return candidateSource{}, errCandidateInvalid
 	}
 	return p.verifySource(prepared, held)
+}
+
+func (prepared sourcePrepared) digested(from, to int) []normalize.Row {
+	out := make([]normalize.Row, 0, to-from)
+	for _, row := range prepared.rows[from:to] {
+		row.Digest = prepared.origins[row.Key].Digest
+		out = append(out, row)
+	}
+	return out
 }

@@ -137,3 +137,134 @@ func TestTheSourceReadsTheManifestAndEveryLinkedCollection(t *testing.T) {
 		t.Fatalf("an unavailable original: %+v %v", state, err)
 	}
 }
+
+func normalizer(t *testing.T, r *intake.Registry, links *linker) *normalize.Registry {
+	t.Helper()
+	profile, err := decimal.NewProfile(decimal.ProfileSpec{ID: "synthetic", Revision: "1", InputIntegerDigits: 12, InputScale: 4, ResultIntegerDigits: 14, ResultScale: 4, IntermediateDigits: 40})
+	if err != nil {
+		t.Fatal(err)
+	}
+	limits := normalize.Limits{Targets: 4, Fields: 8, Mappings: 4, Revisions: 4, Runs: 10, Chunks: 4, ChunkRows: 100, Rows: 1000, WorkspaceRows: 1000, Workspaces: 4, TotalRows: 1000, Cells: 8, Text: 64, Findings: 100, Unused: 3, Page: 10}
+	n, err := normalize.NewRegistry(limits, profile, func() time.Time { return time.Date(2026, 11, 13, 9, 0, 0, 0, time.UTC) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := n.UseInputs(Source{Intake: r, Page: 2, Link: links.Link}); err != nil {
+		t.Fatal(err)
+	}
+	target := normalize.Target{ID: "t1", CostCurrency: "cur", Fields: []normalize.Field{{Name: "billed", Kind: normalize.Cost, Cost: normalize.Billed, Format: true, Billing: true}, {Name: "cur", Kind: normalize.Currency, Format: true, Billing: true}}}
+	if err := n.DeclareTarget(target); err != nil {
+		t.Fatal(err)
+	}
+	key := normalize.MappingKey{Provider: "aws", SourceVersion: "v1", Target: "t1"}
+	entries := []normalize.Entry{
+		{Field: "billed", Source: "BilledCost", SourceKind: normalize.Cost, SourceCost: normalize.Billed, Transform: normalize.Copy, Meaning: "billed", Unit: "amount", Sign: normalize.PositiveCharge, SourceRef: "BilledCost"},
+		{Field: "cur", Source: "BillingCurrency", SourceKind: normalize.Currency, Transform: normalize.Copy},
+	}
+	if _, err := n.DeclareMapping(key, 0, entries); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := n.ProposeAdoption("ws1", key, 1, "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := n.ApproveAdoption("ws1", key, 1, "bob", func(string) bool { return true }); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func countRun(t *testing.T, r *intake.Registry, n *normalize.Registry, id string, number uint64) error {
+	t.Helper()
+	var rows []normalize.Row
+	for after := 0; ; {
+		page, err := r.Records(october, number, after, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(page) == 0 {
+			break
+		}
+		for _, record := range page {
+			rows = append(rows, normalize.Row{Key: normalize.RowKey{Kind: normalize.KeyKind(record.Kind), Document: record.Document, Key: record.Key}, Digest: record.Digest,
+				Cells: map[string]normalize.Cell{"BilledCost": {Text: record.Amount}, "BillingCurrency": {Text: record.Currency}}})
+		}
+		after += len(page)
+	}
+	spec := normalize.RunSpec{WorkspaceID: "ws1", ID: id, Mapping: normalize.MappingKey{Provider: "aws", SourceVersion: "v1", Target: "t1"}, Revision: 1,
+		Input: normalize.Input{Scope: "payer-1", Period: "2026-10", Manifest: number}, Chunks: 1, Rows: len(rows), Expected: map[string]map[string]string{"billed": {"USD": strconv.Itoa(len(rows))}}}
+	if _, err := n.Open(spec); err != nil {
+		return err
+	}
+	if _, err := n.Check("ws1", id, 1, rows); err != nil {
+		t.Fatal(err)
+	}
+	_, reasons, err := n.Close("ws1", id)
+	if err != nil {
+		t.Fatal(reasons, err)
+	}
+	return nil
+}
+
+func TestTheCountedRunSurvivesARestartAndTheReattachOfItsOriginal(t *testing.T) {
+	r, links := registry(t)
+	seal(t, r, "a1", "d1", "col-1", "k1", "k2")
+	seal(t, r, "a2", "d2", "", "k3")
+	if _, err := r.Publish(october, 0); err != nil {
+		t.Fatal(err)
+	}
+	n := normalizer(t, r, links)
+	if err := countRun(t, r, n, "r1", 1); err != nil {
+		t.Fatal(err)
+	}
+	key := normalize.CountKey{Provider: "aws", Scope: "payer-1", Period: "2026-10", Target: "t1"}
+	effective := func() normalize.EffectiveView {
+		t.Helper()
+		view, err := n.Effective("ws1", key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return view
+	}
+	if view := effective(); view != (normalize.EffectiveView{Run: "r1", Manifest: 1, Standing: normalize.Counted, Usable: true}) {
+		t.Fatalf("%+v", view)
+	}
+	if err := r.MarkUnavailable("ws1", "a2"); err != nil {
+		t.Fatal(err)
+	}
+	if view := effective(); view != (normalize.EffectiveView{Run: "r1", Manifest: 1, Standing: normalize.StandingUnavailable}) {
+		t.Fatalf("after a restart: %+v", view)
+	}
+	if err := r.Reattach("ws1", "a2", digest("a2d2")); err != nil {
+		t.Fatal(err)
+	}
+	if view := effective(); view != (normalize.EffectiveView{Run: "r1", Manifest: 1, Standing: normalize.Counted, Usable: true}) {
+		t.Fatalf("after re-attach: %+v", view)
+	}
+	links.set(false, false)
+	if view := effective(); view.Run != "r1" || view.Usable || view.Standing != normalize.StandingNotCountable {
+		t.Fatalf("a collection that stops counting: %+v", view)
+	}
+	links.set(true, false)
+	if _, err := n.Recheck("ws1", "r1"); err != nil {
+		t.Fatal("use after the link counts again", err)
+	}
+	seal(t, r, "a3", "d3", "", "k4")
+	if _, err := r.Publish(october, 1); err != nil {
+		t.Fatal(err)
+	}
+	if view := effective(); view != (normalize.EffectiveView{Standing: normalize.InputSuperseded, Superseded: "r1"}) {
+		t.Fatalf("a newer manifest: %+v", view)
+	}
+	if err := countRun(t, r, n, "r2", 1); !errors.Is(err, normalize.ErrManifestNotLatest) {
+		t.Fatal("a run on the superseded manifest", err)
+	}
+	if view := effective(); view.Run != "" {
+		t.Fatal("no fallback", view)
+	}
+	if err := countRun(t, r, n, "r3", 2); err != nil {
+		t.Fatal(err)
+	}
+	if view := effective(); view.Run != "r3" || view.Manifest != 2 || !view.Usable {
+		t.Fatalf("%+v", view)
+	}
+}

@@ -43,6 +43,7 @@ type ManifestState struct {
 	Records              int
 	OriginalsUnavailable bool
 	Links                []LinkState
+	Holds                func(key RowKey, digest string) bool
 }
 
 type Inputs interface {

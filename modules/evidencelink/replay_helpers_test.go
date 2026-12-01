@@ -154,7 +154,7 @@ func newReplayFixture(t testing.TB) *replayFixture {
 			spec = withRows(spec, decoded.Records, spec.Sums)
 		}
 		f.sealIntake(spec, decoded.Records, "ver-b")
-		rows = append(rows, decoded.Rows...)
+		rows = append(rows, withDigests(decoded.Rows, decoded.Records)...)
 		f.put(source.id, source.kind, "", links, data)
 	}
 	_, err := f.intake.Publish(october, 0)

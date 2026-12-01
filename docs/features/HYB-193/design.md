@@ -372,3 +372,37 @@ Implemented on branch `feat/HYB-193-step2-journal` from main `dafda9bd`. The DBA
 The financial and data-integrity review approved step 2 with no blocking findings.
 - **Condition for step 7.** Readiness uses `RunProfile` for the run, never the active profile, and a test covers this.
 - **Sample path.** The HYB-225 sample registry keeps nothing across restarts. A capture made earlier becomes stale through the current-basis recheck.
+
+## Step 3 implementation
+
+Implemented on branch `feat/HYB-193-step3-correction` from main `49db2563`. The financial review is still outstanding.
+
+- **Compatibility pins.** `reconcilecompat_test.go` is unchanged and passes. No field was added to `RunSpec`, `Part`, `Line`, `RunView` or `Readiness`. The new `Correction` fields and `Op.Correction` are `omitempty`. The close history is read through `Closes`, not through `RunView`.
+- **Correction (`modules/reconcile/correction.go`).**
+  - `ProposeCorrection(workspace, {issuer, account, document, from, to}, proposer)`, `ApproveCorrection(..., approver, entitled)`, `WithdrawCorrection` and the read `Corrections`.
+  - `from` must be the known revision, with `1 ≤ to < from`. There is one pending correction per document, and at most 1000 per document.
+  - Refused both at proposal and at approval (`ErrRejected`):
+    - any non-voided run above `to` that is open, including a completion in progress;
+    - a non-voided closed run with a revision between `to` and `from`, which would put the known revision below a completion.
+  - At approval, self-approval is refused, the rights of the proposer and the approver are rechecked outside the workspace lock, and the pending correction is rechecked under it.
+  - An approval voids the closed runs at `from` as `wrong_revision` and lowers the known revision to `to`. `wrong_revision` is not accepted by the operator's `Void`.
+- **Supersession is permanent.** A run superseded by a higher revision keeps the new `replaced` flag after a correction. `Current` lists it as superseded. Its subject key stays held until it is voided.
+- **Completion.** `Complete` reopens a closed, unexplained, current `provider_document` run to add lines only. `Post` refuses once a run has been closed. Every close is kept: `Closes` lists time, verdict, lines, explained amount and residual, with at most 1000 closes per run. The line page cache is reset on reopening.
+- **Journal.** New records `complete`, `correction_propose`, `correction_approve` and `correction_withdraw`. Replay uses an allow-all right check, as for profiles. A record that changes nothing stops the replay.
+- **Tests.**
+  - The literal two-person scenario, including self-approval and a right lost before approval.
+  - Refusals.
+  - Completion, with its close history.
+  - `TestCorrectionsNeverGoBelowACompletion`: seed 1931, 200 rounds of 50 steps. It checks that the known revision is never below a completed run or an open run, that supersession is never undone, and that each round replays to the same state.
+  - Manual mutations, all killed: dropping the open-run refusal (by the literal tests only, because an approval would also void such a run), dropping the completion bound, and dropping permanent supersession.
+- **Deviations.**
+  - A correction with an open run above `to` is refused rather than voiding that run. A closed run at `from` is voided.
+  - An approval that is no longer valid leaves the correction pending (`ErrConflict` or `ErrRejected`) instead of closing it as stale. The proposer withdraws it.
+  - The no-float file count went from 7 to 8.
+
+## Step 3 review fixes
+
+- **B1, stale line pages.** `page` now rebuilds the part list and the line list each on its own whenever it is empty. Before, a `Lines` read between closes left `partIDs` set, so after `Complete` and a new close, `Lines` listed nothing. `TestAnUnexplainedRunIsCompleted` reads the pages between closes and after the final close. It checks that the old and the new lines are listed and that their sum equals the explained amount. Without the fix it fails.
+- **Condition for step 8.** An approved correction voids closed runs at `from` as `wrong_revision`, even when a capture has already used them. Today, consumers recheck the current basis at use, so such a capture becomes stale. Step 8 must do one of the following:
+  - refuse a correction that touches a run referenced by a sealed evidence bundle;
+  - record that the correction invalidates earlier captures, and show this.

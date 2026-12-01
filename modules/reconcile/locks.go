@@ -15,6 +15,8 @@ type workspace struct {
 	highest  map[string]int
 	byDoc    map[string][]*run
 	items    map[string]*run
+	pending  map[string]*correction
+	history  map[string][]*correction
 }
 
 type Registry struct {
@@ -81,7 +83,7 @@ func (r *Registry) admit(id string) (*workspace, error) {
 	if len(r.workspaces) >= r.limits.Workspaces {
 		return nil, ErrLimit
 	}
-	ws := &workspace{runs: map[string]*run{}, subjects: map[string]*run{}, highest: map[string]int{}, byDoc: map[string][]*run{}, items: map[string]*run{}}
+	ws := &workspace{runs: map[string]*run{}, subjects: map[string]*run{}, highest: map[string]int{}, byDoc: map[string][]*run{}, items: map[string]*run{}, pending: map[string]*correction{}, history: map[string][]*correction{}}
 	r.workspaces[id] = ws
 	return ws, nil
 }

@@ -157,6 +157,7 @@ const (
 	VoidSuperseded VoidReason = "superseded"
 	WrongFigures   VoidReason = "wrong_figures"
 	VoidedBy       VoidReason = "operator"
+	WrongRevision  VoidReason = "wrong_revision"
 )
 
 func (r VoidReason) known() bool {

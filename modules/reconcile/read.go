@@ -139,14 +139,17 @@ func (r *Registry) page(workspaceID, id string, after, limit int) (*workspace, *
 		return nil, nil, ErrRejected
 	}
 	if held.partIDs == nil {
-		held.partIDs, held.lineIDs = make([]string, 0, len(held.parts)), make([]string, 0, len(held.lines))
+		held.partIDs = make([]string, 0, len(held.parts))
 		for name := range held.parts {
 			held.partIDs = append(held.partIDs, name)
 		}
+		sort.Strings(held.partIDs)
+	}
+	if held.lineIDs == nil {
+		held.lineIDs = make([]string, 0, len(held.lines))
 		for name := range held.lines {
 			held.lineIDs = append(held.lineIDs, name)
 		}
-		sort.Strings(held.partIDs)
 		sort.Strings(held.lineIDs)
 	}
 	return ws, held, nil
@@ -237,7 +240,7 @@ func (r *Registry) Current(workspaceID, issuer, account, document string) (Curre
 	for _, held := range ws.byDoc[name] {
 		switch {
 		case held.state == Voided:
-		case held.spec.Revision == view.Revision:
+		case held.spec.Revision == view.Revision && !held.replaced:
 			view.Runs = append(view.Runs, CurrentRun{ID: held.spec.ID, Currency: held.spec.Currency, State: held.state, Verdict: held.verdict})
 		default:
 			earlier = append(earlier, held)

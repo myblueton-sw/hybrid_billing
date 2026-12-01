@@ -227,6 +227,8 @@ func (s *subject) picture(profile decimal.Profile, rules policy) picture {
 			put(content, field)
 			put(attribution, field)
 		}
+		putEntry(content, record.row.entry)
+		putEntry(attribution, record.row.entry)
 		put(attribution, record.artifact)
 	}
 	pic.content = hex.EncodeToString(content.Sum(nil))
@@ -251,6 +253,7 @@ func ContentDigest(records []ManifestRecord) string {
 		for _, field := range []string{string(record.Kind), record.Document, record.Key, record.Amount, record.Currency, record.Digest} {
 			put(h, field)
 		}
+		putEntry(h, record.Entry)
 	}
 	return hex.EncodeToString(h.Sum(nil))
 }
@@ -364,7 +367,7 @@ func (r *Registry) Publish(at Subject, expected uint64) (Published, error) {
 	made := &manifest{sums: texts(pic.sums), records: make([]ManifestRecord, len(pic.records))}
 	for index, record := range pic.records {
 		made.records[index] = ManifestRecord{Kind: record.kind, Document: record.document, Key: record.key, Amount: record.row.amount.String(),
-			Currency: record.row.currency, Digest: record.row.digest, Artifact: record.artifact, Locator: record.row.locator}
+			Currency: record.row.currency, Digest: record.row.digest, Artifact: record.artifact, Locator: record.row.locator, Entry: record.row.entry}
 	}
 	made.view = ManifestView{Subject: at, Number: expected + 1, Records: len(pic.records), Content: pic.content, Attribution: pic.attribution,
 		Staging: pic.staging, Behind: r.listed(pic.behind), SameBytes: r.listed(pic.same), BlockingOff: r.limits.policy().off(), At: now}

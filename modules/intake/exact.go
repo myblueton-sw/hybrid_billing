@@ -88,10 +88,17 @@ type row struct {
 	currency string
 	digest   string
 	locator  string
+	entry    string
 }
 
 func (a row) same(b row) bool {
-	return a.currency == b.currency && a.digest == b.digest && a.amount.Equal(b.amount)
+	return a.currency == b.currency && a.digest == b.digest && a.entry == b.entry && a.amount.Equal(b.amount)
+}
+
+func putEntry(h hash.Hash, entry string) {
+	if entry != "" {
+		put(h, entry)
+	}
 }
 
 func recordDigest(rows map[string]row) string {
@@ -107,6 +114,7 @@ func recordDigest(rows map[string]row) string {
 		put(h, held.amount.String())
 		put(h, held.currency)
 		put(h, held.digest)
+		putEntry(h, held.entry)
 	}
 	return hex.EncodeToString(h.Sum(nil))
 }
@@ -119,6 +127,7 @@ func chunkDigest(keys []string, rows []row) string {
 		put(h, rows[index].currency)
 		put(h, rows[index].digest)
 		put(h, rows[index].locator)
+		putEntry(h, rows[index].entry)
 	}
 	return hex.EncodeToString(h.Sum(nil))
 }

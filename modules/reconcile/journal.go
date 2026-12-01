@@ -35,19 +35,20 @@ type Settings struct {
 }
 
 type Op struct {
-	Kind       string      `json:"kind,omitempty"`
-	At         time.Time   `json:"at,omitempty"`
-	Workspace  string      `json:"workspace,omitempty"`
-	ID         string      `json:"id,omitempty"`
-	Settings   *Settings   `json:"settings,omitempty"`
-	Version    int         `json:"version,omitempty"`
-	Profile    *Profile    `json:"profile,omitempty"`
-	Actor      string      `json:"actor,omitempty"`
-	Spec       *RunSpec    `json:"spec,omitempty"`
-	Part       *Part       `json:"part,omitempty"`
-	Line       *Line       `json:"line,omitempty"`
-	Void       VoidReason  `json:"void,omitempty"`
-	Correction *Correction `json:"correction,omitempty"`
+	Kind       string        `json:"kind,omitempty"`
+	At         time.Time     `json:"at,omitempty"`
+	Workspace  string        `json:"workspace,omitempty"`
+	ID         string        `json:"id,omitempty"`
+	Settings   *Settings     `json:"settings,omitempty"`
+	Version    int           `json:"version,omitempty"`
+	Profile    *Profile      `json:"profile,omitempty"`
+	Actor      string        `json:"actor,omitempty"`
+	Spec       *RunSpec      `json:"spec,omitempty"`
+	Part       *Part         `json:"part,omitempty"`
+	Line       *Line         `json:"line,omitempty"`
+	Void       VoidReason    `json:"void,omitempty"`
+	Correction *Correction   `json:"correction,omitempty"`
+	Document   *DocumentLink `json:"document,omitempty"`
 }
 
 type Recorder interface {
@@ -150,7 +151,7 @@ func (r *Registry) apply(op Op) error {
 		if before != "" {
 			return errors.New("the run already existed")
 		}
-		_, err = r.Open(*op.Spec)
+		_, err = r.open(*op.Spec, op.Document)
 		if err == nil && r.versionOf(workspaceID, id) != op.Version {
 			return errors.New("the run was opened under another profile version")
 		}

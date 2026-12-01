@@ -111,6 +111,9 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 	if !validID(spec.Input.Scope) || !validID(spec.Input.Period) || spec.Input.Manifest < 1 || spec.Chunks < 1 || spec.Rows < spec.Chunks {
 		return "", ErrInvalid
 	}
+	if spec.Input.Purpose != "" {
+		return "", ErrNotCost
+	}
 	prints := []string{spec.WorkspaceID, spec.ID, spec.Mapping.Provider, spec.Mapping.SourceVersion, spec.Mapping.Target, strconv.FormatUint(spec.Revision, 10),
 		spec.Input.Scope, spec.Input.Period, strconv.FormatUint(spec.Input.Manifest, 10), strconv.Itoa(spec.Chunks), strconv.Itoa(spec.Rows)}
 	if spec.Window != nil {

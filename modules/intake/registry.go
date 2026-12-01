@@ -188,7 +188,7 @@ func (r *Registry) shape(s Spec) (map[string]decimal.Decimal, error) {
 	if !s.Subject.valid() || !validID(s.ID) || !validID(s.Document) || !validDigest(s.Bytes) || !validID(s.Location) {
 		return nil, ErrInvalid
 	}
-	if s.Kind != EventKeys && s.Kind != LocatorKeys {
+	if s.Kind != EventKeys && s.Kind != LocatorKeys || s.Subject.Purpose == PurposeDocument && s.Kind != LocatorKeys {
 		return nil, ErrInvalid
 	}
 	if s.Revision < 1 || s.Size <= 0 || s.Expanded < s.Size || s.Chunks < 0 {
@@ -241,7 +241,7 @@ func (r *Registry) shape(s Spec) (map[string]decimal.Decimal, error) {
 		}
 		return declared, nil
 	}
-	if s.Totals != SourceStated && s.Totals != CallerComputed {
+	if s.Totals != SourceStated && s.Totals != CallerComputed || s.Totals == SourceStated && s.Subject.Purpose == PurposeDocument {
 		return nil, ErrInvalid
 	}
 	if s.Role == Original && s.Totals == SourceStated && !r.statesSums(s.StatedTotals, declared) {
@@ -437,7 +437,7 @@ func (r *Registry) Stage(workspaceID, id string, number int, records []Record) (
 	keys := make([]string, len(records))
 	rows := make([]row, len(records))
 	for index, record := range records {
-		if !validID(record.Key) || !validDigest(record.Digest) || !validCurrency(record.Currency) || !validID(record.Locator) {
+		if !validID(record.Key) || !validDigest(record.Digest) || !validCurrency(record.Currency) || !validID(record.Locator) || record.Entry != "" && record.Entry != EntryTotal && record.Entry != EntryLine {
 			return "", ErrInvalid
 		}
 		amount, err := decimal.Parse(r.profile, record.Amount)
@@ -445,7 +445,7 @@ func (r *Registry) Stage(workspaceID, id string, number int, records []Record) (
 			return "", ErrInvalid
 		}
 		keys[index] = record.Key
-		rows[index] = row{amount: amount, currency: record.Currency, digest: record.Digest, locator: record.Locator}
+		rows[index] = row{amount: amount, currency: record.Currency, digest: record.Digest, locator: record.Locator, entry: record.Entry}
 	}
 	if !reserve(&r.records, int64(len(records)), int64(r.limits.TotalRecords)) {
 		return "", ErrLimit
@@ -467,6 +467,11 @@ func (r *Registry) Stage(workspaceID, id string, number int, records []Record) (
 	}
 	if number > a.spec.Chunks {
 		return "", ErrInvalid
+	}
+	for _, held := range rows {
+		if !a.spec.Subject.admits(held.entry) {
+			return "", ErrInvalid
+		}
 	}
 	sent := chunkDigest(keys, rows)
 	staged, known := a.chunks[number]

@@ -63,3 +63,9 @@ func TestRecordedMappingsAreDeclaredOnlyByTheSeedAndTheReproducer(t *testing.T) 
 		t.Fatalf("callers %v %v", names, got)
 	}
 }
+
+func TestEvictionStaysUnwired(t *testing.T) {
+	if got := productionCalls(t, "normal.Evict("); len(got) != 0 {
+		t.Fatalf("normalize eviction is wired before keep covers bundles, holds and connector references: %v", got)
+	}
+}

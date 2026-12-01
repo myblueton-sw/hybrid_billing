@@ -18,7 +18,7 @@ func (r *Registry) Run(workspaceID, id string) (RunView, error) {
 	defer ws.mu.Unlock()
 	held := ws.runs[id]
 	if held == nil {
-		return RunView{}, ErrNotFound
+		return RunView{}, ws.missing(id)
 	}
 	view := RunView{Model: held.revision.target.stated.Model, Spec: held.spec, State: held.state, Checked: held.checked, Normal: held.counts[normal], Errors: held.counts[inError], Quarantined: held.counts[quarantined],
 		Format: copied(held.format), Billing: copied(held.billing), FindingsTotal: held.findingsTotal, Unused: Listed{Total: held.names.Total, Items: append([]string(nil), held.names.Items...)},
@@ -57,7 +57,7 @@ func (r *Registry) closed(workspaceID, id string, after, limit int) (*workspace,
 	held := ws.runs[id]
 	if held == nil {
 		ws.mu.Unlock()
-		return nil, nil, ErrNotFound
+		return nil, nil, ws.missing(id)
 	}
 	if held.state != Closed {
 		ws.mu.Unlock()

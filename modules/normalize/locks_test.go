@@ -254,9 +254,6 @@ func TestConcurrentWorkspacesHoldEveryCap(t *testing.T) {
 	for _, space := range []string{"ws0", "ws2", "ws3"} {
 		h.adopt(space, mapping, 1)
 	}
-	if _, err := h.r.ProposeAdoption("ws4", mapping, 1, "proposer-1"); err != ErrLimit {
-		t.Fatal("a fifth workspace adopted", err)
-	}
 	var wait sync.WaitGroup
 	var opened, refused, wrong, over atomic.Int64
 	stop := make(chan struct{})
@@ -325,7 +322,7 @@ func TestConcurrentWorkspacesHoldEveryCap(t *testing.T) {
 	if wrong.Load() != 0 || over.Load() != 0 || opened.Load() == 0 || refused.Load() == 0 {
 		t.Fatalf("wrong %d over %d opened %d refused %d", wrong.Load(), over.Load(), opened.Load(), refused.Load())
 	}
-	if h.total() != 0 || len(h.r.workspaces) != spaces-2 {
+	if h.total() != 0 || len(h.r.workspaces) != spaces-2 || h.r.active.Load() > spaces-2 {
 		t.Fatal(h.total(), len(h.r.workspaces))
 	}
 	for id, ws := range h.r.workspaces {

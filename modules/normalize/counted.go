@@ -84,6 +84,7 @@ func (ws *workspace) count(id string, held *run) {
 		return
 	}
 	ws.counted[key] = &pointer{run: id, manifest: held.spec.Input.Manifest}
+	held.counted = true
 }
 
 func (held *run) digestRows() string {
@@ -191,7 +192,7 @@ func (r *Registry) Standing(workspaceID, id string) (Standing, error) {
 	held := ws.runs[id]
 	switch {
 	case held == nil:
-		return "", ErrNotFound
+		return "", ws.missing(id)
 	case ws.superseded[id]:
 		return InputSuperseded, nil
 	case ws.counted[countKeyOf(held.spec)] != nil && ws.counted[countKeyOf(held.spec)].run == id:
@@ -290,6 +291,7 @@ func (r *Registry) ApproveReplacement(workspaceID string, key CountKey, id, appr
 		return ErrConflict
 	}
 	ws.counted[key] = &pointer{run: id, manifest: held.spec.Input.Manifest}
+	held.counted = true
 	delete(ws.replacing, key)
 	delete(ws.conflicts, key)
 	return r.note(Op{Kind: OpReplaceApprove, At: at, Workspace: workspaceID, ID: id, Count: &key, Actor: approver, Inputs: &state})

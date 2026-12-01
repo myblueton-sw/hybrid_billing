@@ -18,6 +18,7 @@ type workspace struct {
 	superseded map[string]bool
 	replacing  map[CountKey]*replacement
 	conflicts  map[CountKey]map[string]bool
+	gone       map[string]Tombstone
 }
 
 type Registry struct {
@@ -38,6 +39,7 @@ type Registry struct {
 	replayAt   time.Time
 	replayed   *ManifestState
 	failed     atomic.Bool
+	active     atomic.Int64
 }
 
 func NewRegistry(limits Limits, profile decimal.Profile, clock func() time.Time) (*Registry, error) {
@@ -77,10 +79,10 @@ func (r *Registry) admit(id string) (*workspace, error) {
 	if ws := r.workspaces[id]; ws != nil {
 		return ws, nil
 	}
-	if !r.replaying.Load() && len(r.workspaces) >= r.limits.Workspaces {
+	if !r.replaying.Load() && r.active.Load() >= int64(r.limits.Workspaces) {
 		return nil, ErrLimit
 	}
-	ws := &workspace{runs: map[string]*run{}, adopted: map[MappingKey]*adoption{}, proposed: map[MappingKey]*adoption{}, counted: map[CountKey]*pointer{}, superseded: map[string]bool{}, replacing: map[CountKey]*replacement{}, conflicts: map[CountKey]map[string]bool{}}
+	ws := &workspace{runs: map[string]*run{}, adopted: map[MappingKey]*adoption{}, proposed: map[MappingKey]*adoption{}, counted: map[CountKey]*pointer{}, superseded: map[string]bool{}, replacing: map[CountKey]*replacement{}, conflicts: map[CountKey]map[string]bool{}, gone: map[string]Tombstone{}}
 	r.workspaces[id] = ws
 	return ws, nil
 }

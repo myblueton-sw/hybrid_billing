@@ -27,6 +27,7 @@ const (
 	OpReplacePropose  = "replacement_propose"
 	OpReplaceApprove  = "replacement_approve"
 	OpReplaceWithdraw = "replacement_withdraw"
+	OpEvict           = "evict"
 )
 
 type Settings struct {
@@ -54,6 +55,7 @@ type Op struct {
 	Abandon   AbandonReason  `json:"abandon,omitempty"`
 	Discard   DiscardReason  `json:"discard,omitempty"`
 	Count     *CountKey      `json:"count,omitempty"`
+	Gone      []string       `json:"gone,omitempty"`
 }
 
 type Recorder interface {
@@ -190,6 +192,8 @@ func (r *Registry) apply(op Op) error {
 		}
 		r.replayWith(op.Inputs)
 		return r.ApproveReplacement(op.Workspace, *op.Count, op.ID, op.Actor, allowAll)
+	case OpEvict:
+		return r.replayEvict(op.Workspace, op.Gone)
 	case OpReplaceWithdraw:
 		if op.Count == nil {
 			return ErrInvalid
@@ -340,7 +344,7 @@ func (r *Registry) Fits(limits Limits) error {
 	for _, ws := range r.workspaces {
 		spaces = append(spaces, ws)
 	}
-	over = over || len(spaces) > limits.Workspaces
+	over = over || r.active.Load() > int64(limits.Workspaces)
 	r.mu.Unlock()
 	for _, ws := range spaces {
 		ws.mu.Lock()

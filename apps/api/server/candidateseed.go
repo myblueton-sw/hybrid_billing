@@ -49,12 +49,15 @@ func (s *Server) seedChargeCandidates(now time.Time) error {
 	if err != nil {
 		return err
 	}
-	key := normalize.MappingKey{Provider: contract.ProviderRef, SourceVersion: "synthetic-source-v1", Target: p.target.ID}
+	key := normalize.MappingKey{Provider: contract.ProviderRef, SourceVersion: syntheticSources, Target: p.target.ID}
 	var entries []normalize.Entry
 	for _, field := range p.target.Fields {
 		entries = append(entries, normalize.Entry{Field: field.Name, Source: field.Name, SourceKind: field.Kind, SourceCost: field.Cost, Transform: normalize.Copy})
 	}
-	if _, err := p.normal.DeclareMapping(key, 0, entries); err != nil {
+	if _, err := p.normal.DeclareRecordedMapping(key, 0, entries); err != nil {
+		return err
+	}
+	if err := p.seedAdoption(ws, key, 1); err != nil {
 		return err
 	}
 	from := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
@@ -93,4 +96,12 @@ func (s *Server) seedChargeCandidates(now time.Time) error {
 		}
 	}
 	return nil
+}
+
+func (p *normalizedCharges) seedAdoption(workspace string, key normalize.MappingKey, revision uint64) error {
+	if _, err := p.normal.ProposeAdoption(workspace, key, revision, SampleAdmin); err != nil {
+		return err
+	}
+	_, err := p.normal.ApproveAdoption(workspace, key, revision, SampleAdmin2, func(actor string) bool { return actor == SampleAdmin || actor == SampleAdmin2 })
+	return err
 }

@@ -435,6 +435,7 @@ func TestTargetWithoutCosts(t *testing.T) {
 	if _, err := h.r.DeclareMapping(key, 0, []Entry{from("qty", "Usage", Quantity, ""), from("svc", "ServiceName", Text, "")}); err != nil {
 		t.Fatal(err)
 	}
+	h.adopt("ws1", key, 1)
 	s := spec("r1", 1, 2)
 	s.Mapping, s.Window = key, nil
 	h.open(s)

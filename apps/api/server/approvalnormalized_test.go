@@ -89,7 +89,7 @@ func normalizedFixtureSetupWith(t *testing.T, transform bool, alter func([]norma
 		entries[0].Power = 1
 		billed = "50"
 	}
-	_, err = p.normal.DeclareMapping(key, 0, entries)
+	_, err = p.declareAdopted("workspace", key, 0, entries)
 	check(err)
 	rows := []normalize.Row{
 		{Key: normalize.RowKey{Kind: normalize.LocatorKeys, Document: "doc-a", Key: "same"}, Cells: map[string]normalize.Cell{"start": {Text: "2026-10-01T00:00:00Z"}, "end": {Text: "2026-11-01T00:00:00Z"}, "note": {Text: "source"}, "billed": {Text: "2"}, "effective": {Text: "1"}, "currency": {Text: "USD"}, "class": {Text: "compute"}, "quantity": {Text: "2"}, "service": {Text: "vm"}}},
@@ -349,7 +349,7 @@ func TestNormalizedChargesMappingIdentity(t *testing.T) {
 			}
 			spec.Expected["billed"]["USD"] = "50"
 		}
-		spec.Revision, err = p.normal.DeclareMapping(spec.Mapping, expected, revision.Entries)
+		spec.Revision, err = p.declareAdopted("workspace", spec.Mapping, expected, revision.Entries)
 		if err != nil {
 			t.Fatal(err)
 		}

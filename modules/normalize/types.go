@@ -108,6 +108,27 @@ type Entry struct {
 	Transform  Transform
 	Power      int
 	Missing    MissingReason
+	Meaning    string `json:",omitempty"`
+	Unit       string `json:",omitempty"`
+	Sign       Sign   `json:",omitempty"`
+	SourceRef  string `json:",omitempty"`
+}
+
+type Sign string
+
+const (
+	PositiveCharge Sign = "positive_is_charge"
+	PositiveCredit Sign = "positive_is_credit"
+)
+
+func (s Sign) known() bool { return s == PositiveCharge || s == PositiveCredit }
+
+func (e Entry) states() bool {
+	return e.Meaning != "" || e.Unit != "" || e.Sign != "" || e.SourceRef != ""
+}
+
+func (e Entry) stated() bool {
+	return validID(e.Meaning) && validID(e.Unit) && e.Sign.known() && validID(e.SourceRef)
 }
 
 type MappingKey struct {

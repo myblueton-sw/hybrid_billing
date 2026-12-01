@@ -161,7 +161,7 @@ func TestCandidateBasisCurrentProducerChangesInvalidateConfirmation(t *testing.T
 						mapping.Entries[i].Source = "service"
 					}
 				}
-				if revision, err := p.normal.DeclareMapping(run.Spec.Mapping, run.Spec.Revision, mapping.Entries); err != nil || revision != 2 {
+				if revision, err := p.declareAdopted(SampleWorkspace, run.Spec.Mapping, run.Spec.Revision, mapping.Entries); err != nil || revision != 2 {
 					t.Fatal(revision, err)
 				}
 			} else {

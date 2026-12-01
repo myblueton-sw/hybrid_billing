@@ -159,6 +159,7 @@ func TestOpenRepeatsConflictsAndBinding(t *testing.T) {
 	h.unchanged(before, "open repeats")
 	elsewhere := third
 	elsewhere.WorkspaceID, elsewhere.ID = "ws2", "r1"
+	h.adopt("ws2", mapping, 2)
 	if state, err := h.r.Open(elsewhere); err != nil || state != Open {
 		t.Fatal(state, err)
 	}
@@ -406,6 +407,7 @@ func TestBoundsPagingAndOrder(t *testing.T) {
 func TestTenantBoundaryAndTime(t *testing.T) {
 	h := newHarness(t, nil)
 	h.declare(fullEntries())
+	h.adopt("ws2", mapping, 1)
 	h.clock.advance(time.Hour)
 	h.open(spec("r1", 1, 1))
 	other := spec("r1", 1, 2)
@@ -477,7 +479,7 @@ func TestSourceUsesNoFloatingPoint(t *testing.T) {
 			t.Fatalf("%s uses %q", file, found)
 		}
 	}
-	if checked != 6 {
+	if checked != 7 {
 		t.Fatalf("%d source files checked", checked)
 	}
 	if !banned.MatchString("x := float64(1)") || !banned.MatchString(`strconv.ParseFloat(s, 64)`) || !banned.MatchString(`fmt.Sprintf("%.2f", v)`) || !banned.MatchString("new(big.Rat)") {

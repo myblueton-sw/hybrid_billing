@@ -176,10 +176,19 @@ func entries() []normalize.Entry {
 	}
 }
 
+func (f *fixture) adopt(number uint64) {
+	f.t.Helper()
+	_, err := f.norm.ProposeAdoption("ws1", mappingKey, number, "proposer-1")
+	f.must(err, "propose adoption")
+	_, err = f.norm.ApproveAdoption("ws1", mappingKey, number, "approver-1", func(string) bool { return true })
+	f.must(err, "approve adoption")
+}
+
 func (f *fixture) openRun(id string, input normalize.Input) {
 	f.t.Helper()
 	latest, err := f.norm.Latest(mappingKey)
 	f.must(err, "latest")
+	f.adopt(latest.Number)
 	spec := normalize.RunSpec{WorkspaceID: "ws1", ID: id, Mapping: mappingKey, Revision: latest.Number, Input: input, Chunks: 1, Rows: 1}
 	_, err = f.norm.Open(spec)
 	f.must(err, "open run")
@@ -244,7 +253,7 @@ func (f *fixture) populate() {
 	f.must(err, "publish")
 
 	f.must(f.norm.DeclareTarget(target()), "target")
-	_, err = f.norm.DeclareMapping(mappingKey, 0, entries())
+	_, err = f.norm.DeclareRecordedMapping(mappingKey, 0, entries())
 	f.must(err, "mapping")
 	f.openRun("run-1", normalize.Input{Scope: "payer-1", Period: "2026-10", Manifest: 1})
 

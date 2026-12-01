@@ -148,6 +148,7 @@ func TestConcurrentDeclarersAppendOneRevision(t *testing.T) {
 func TestRunsOfTwoWorkspacesInParallel(t *testing.T) {
 	h := newHarness(t, nil)
 	h.declare(fullEntries())
+	h.adopt("ws0", mapping, 1)
 	var wait sync.WaitGroup
 	var failures atomic.Int64
 	for worker := 0; worker < 6; worker++ {

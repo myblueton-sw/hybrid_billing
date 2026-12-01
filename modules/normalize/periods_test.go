@@ -37,6 +37,7 @@ func (h *harness) billingRun(id string, rows ...Row) RunView {
 		if _, err := h.r.DeclareMapping(billingKey, 0, billingEntries()); err != nil {
 			h.t.Fatal(err)
 		}
+		h.adopt("ws1", billingKey, 1)
 	}
 	s := spec(id, 1, len(rows))
 	s.Mapping = billingKey
@@ -92,6 +93,7 @@ func TestBillingPairDeclaration(t *testing.T) {
 	if _, err := h.r.DeclareMapping(billingKey, 0, billingEntries()); err != nil {
 		t.Fatal(err)
 	}
+	h.adopt("ws1", billingKey, 1)
 	s := spec("r1", 1, 1)
 	s.Mapping, s.Window = billingKey, nil
 	before := h.r.dump()

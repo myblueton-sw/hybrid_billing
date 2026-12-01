@@ -396,3 +396,42 @@ Implemented on branch `feat/HYB-189-step2-periods` from main `fdbbf873`. The fin
 ## Step 2 review carry-forwards
 
 The financial review approved step 2 with no blocking findings. Every encoding of `Target` (the source fingerprint, the comparison, the target digest, reproduction) goes through JSON with `omitempty`, so preserved digests are unchanged. Charge-period containment within the billing period is a provisional constant, listed with the provisional defaults.
+
+## Step 3 implementation
+
+Implemented on branch `feat/HYB-189-step3-mappings` from main `17e4189c`. The tenant and financial reviews are still outstanding.
+
+- **Entries state their meaning (`modules/normalize`).**
+  - `Entry` gains `Meaning`, `Unit`, `Sign` (`positive_is_charge` or `positive_is_credit`) and `SourceRef`.
+  - All four carry `json:",omitempty"`, so an entry without them encodes as before.
+  - `DeclareMapping` refuses a mapped cost entry without a full meaning (`ErrRejected`). It refuses a partial meaning, or a meaning on a missing field (`ErrInvalid`).
+  - A sale source into a cost field is still refused.
+  - The meaning is part of the revision fingerprint only when it is stated.
+- **Recorded revisions.** `DeclareRecordedMapping` accepts only entries that state no meaning. It exists for revisions recorded before meanings:
+  - the legacy sample mapping `synthetic-source-v1`;
+  - evidence reproduction of preserved bundles, which declares a revision this way when none of its entries states a meaning.
+- **Adoption (`adoption.go`).**
+  - `ProposeAdoption` and `ApproveAdoption` work per workspace and mapping key.
+  - An identical repeat is idempotent, and a competing proposal answers `ErrConflict`.
+  - Self-approval is refused.
+  - At approval, both the proposer's and the approver's rights are rechecked through the caller's `entitled` function. The function is called outside the workspace lock, and the approval then rechecks that the proposal is unchanged.
+  - `Adoption` reads the adopted revision and the pending proposal.
+  - `WithdrawAdoption` lets the proposer drop a pending proposal, so a stale proposal cannot block the key. Another person, another revision or another workspace is refused.
+  - Guard tests in `modules/normalize/guard_test.go` pin the production callers:
+    - `ApproveAdoption`: the server approval in `normalizemappings.go`, the seed in `candidateseed.go`, and `evidencelink/reproduce.go`.
+    - `DeclareRecordedMapping`: the seed and the reproducer only.
+  - A proposal admits its workspace, so the workspace limit applies at adoption.
+- **Open.** `Open` drops the latest-revision rule. It requires `RunSpec.Revision` to equal the workspace's adopted revision, and otherwise refuses with `ErrRejected`. A run opened earlier keeps its revision.
+- **Server (`apps/api/server/normalizemappings.go`).**
+  - `declareMapping` requires `administer_installation`. It accepts only synthetic keys: source version `synthetic-cloud` and a `sample-provider-*` provider. Real providers, `focus-1.2-export` and the legacy version are refused.
+  - `syntheticCloudEntries` builds the `synthetic-cloud` mapping with meanings.
+  - Proposal and approval require `publish_inputs` in the boot workspace.
+  - The sample seed declares its legacy mapping as recorded and adopts it with `sample-admin` and `sample-admin-2`.
+  - The input-review comparison now treats a run as stale against the adopted revision instead of `Latest`.
+- **Compatibility.** No pinned expectation changed: v5, v6, legacy issuance and the step 2 compatibility pins all pass. The evidencelink fixtures use recorded declarations and adopt before opening.
+- **Deviations.**
+  - `declare_mappings` and `adopt_mappings` are not added yet; step 10 adds them with the commands. Until then, declaration uses `administer_installation` and adoption uses `publish_inputs`.
+  - The sample seed runs before grants exist, so its adoption uses an entitlement limited to the two sample administrators.
+  - Evidence reproduction adopts in its own isolated registry with fixed reproduction actors and an always-true entitlement.
+  - Adoption is not journaled yet (step 7).
+  - The `synthetic-cloud` mapping is buildable but not seeded.

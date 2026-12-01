@@ -390,6 +390,7 @@ func runGenerated(t *testing.T, random *rand.Rand, made generated, compare bool)
 	if _, err := h.r.DeclareMapping(mapping, 0, made.entries); err != nil {
 		t.Fatal(err)
 	}
+	h.adopt("ws1", mapping, 1)
 	chunks := chunked(random, made.rows)
 	s := spec("r1", len(chunks), len(made.rows))
 	if !made.window {

@@ -43,7 +43,7 @@ func (w pushWorld) filesMapping() {
 	for _, field := range p.target.Fields {
 		entries = append(entries, normalize.Entry{Field: field.Name, Source: field.Name, SourceKind: field.Kind, SourceCost: field.Cost, Transform: normalize.Copy})
 	}
-	if _, err := p.normal.DeclareMapping(key, 0, entries); err != nil {
+	if _, err := p.declareAdopted("w1", key, 0, entries); err != nil {
 		w.t.Fatal(err)
 	}
 }

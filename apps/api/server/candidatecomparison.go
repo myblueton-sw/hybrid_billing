@@ -30,11 +30,11 @@ func (p *normalizedCharges) comparisonSnapshotLocked(workspace, runID string, un
 	if err != nil {
 		return out, err
 	}
-	latest, err := p.normal.Latest(run.Spec.Mapping)
+	adopted, _, err := p.normal.Adoption(workspace, run.Spec.Mapping)
 	if err != nil {
 		return out, err
 	}
-	if latest.Number != run.Spec.Revision {
+	if adopted == nil || adopted.Revision != run.Spec.Revision {
 		return out, errCandidateConflict
 	}
 	if run.Spec.Rows < 1 || run.Spec.Rows > 1000 || run.Normal < 0 || run.Normal > run.Spec.Rows {

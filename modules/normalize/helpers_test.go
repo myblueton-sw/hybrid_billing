@@ -69,7 +69,19 @@ func testTarget() Target {
 var mapping = MappingKey{Provider: "aws", SourceVersion: "focus-1.0", Target: "t1"}
 
 func from(field, source string, kind Kind, cost CostKind) Entry {
-	return Entry{Field: field, Source: source, SourceKind: kind, SourceCost: cost, Transform: Copy}
+	return Entry{Field: field, Source: source, SourceKind: kind, SourceCost: cost, Transform: Copy, Meaning: "synthetic-" + field, Unit: "as-stated", Sign: PositiveCharge, SourceRef: "column:" + source}
+}
+
+func allowed(string) bool { return true }
+
+func (h *harness) adopt(workspace string, key MappingKey, number uint64) {
+	h.t.Helper()
+	if _, err := h.r.ProposeAdoption(workspace, key, number, "proposer-1"); err != nil {
+		h.t.Fatalf("propose %s %d: %v", workspace, number, err)
+	}
+	if _, err := h.r.ApproveAdoption(workspace, key, number, "approver-1", allowed); err != nil {
+		h.t.Fatalf("approve %s %d: %v", workspace, number, err)
+	}
 }
 
 func missing(field string, reason MissingReason) Entry {
@@ -108,6 +120,7 @@ func (h *harness) declare(entries []Entry) uint64 {
 	if err != nil {
 		h.t.Fatal(err)
 	}
+	h.adopt("ws1", mapping, number)
 	return number
 }
 

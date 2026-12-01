@@ -24,7 +24,7 @@ func TestFinancialSubjectRefusesNewMappingAndInputPublication(t *testing.T) {
 						mapping.Entries[i].Source = "service"
 					}
 				}
-				revision, err := p.normal.DeclareMapping(run.Spec.Mapping, run.Spec.Revision, mapping.Entries)
+				revision, err := p.declareAdopted(SampleWorkspace, run.Spec.Mapping, run.Spec.Revision, mapping.Entries)
 				if err != nil || revision != 2 {
 					t.Fatal(revision, err)
 				}

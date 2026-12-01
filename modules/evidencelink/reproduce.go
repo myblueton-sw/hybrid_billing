@@ -39,6 +39,8 @@ const (
 
 const (
 	replayRun      = "reproduction"
+	replayProposer = "reproduction-proposer"
+	replayApprover = "reproduction-approver"
 	replayVerifier = "evidencelink-reproduction"
 	replayLocation = "reproduction"
 	replayParty    = "reproduction"
@@ -467,7 +469,13 @@ func (r *replay) renormalize(manifest uint64, rows []normalize.Row, plan Plan) (
 	}
 	key := r.mapping.Key
 	mappingDiffers := differs(StepMapping, "", Digest(r.coded), "")
-	if _, err := fresh.DeclareMapping(key, 0, r.mapping.Entries); err != nil {
+	declare := fresh.DeclareRecordedMapping
+	for _, entry := range r.mapping.Entries {
+		if entry.Meaning != "" || entry.Unit != "" || entry.Sign != "" || entry.SourceRef != "" {
+			declare = fresh.DeclareMapping
+		}
+	}
+	if _, err := declare(key, 0, r.mapping.Entries); err != nil {
 		return nil, mappingDiffers, nil
 	}
 	latest, err := fresh.Latest(key)
@@ -482,6 +490,12 @@ func (r *replay) renormalize(manifest uint64, rows []normalize.Row, plan Plan) (
 		return nil, mappingDiffers, nil
 	}
 	rowsDiffer := differs(StepRows, "", "", "")
+	if _, err := fresh.ProposeAdoption(r.ws, key, number, replayProposer); err != nil {
+		return nil, nil, err
+	}
+	if _, err := fresh.ApproveAdoption(r.ws, key, number, replayApprover, func(string) bool { return true }); err != nil {
+		return nil, nil, err
+	}
 	chunks := (len(rows) + plan.ChunkRows - 1) / plan.ChunkRows
 	spec := normalize.RunSpec{WorkspaceID: r.ws, ID: replayRun, Mapping: key, Revision: number, Chunks: chunks, Rows: len(rows), Window: plan.Window, Expected: plan.Expected,
 		Input: normalize.Input{Scope: r.view.Subject.Scope, Period: r.view.Subject.Period, Manifest: manifest}}

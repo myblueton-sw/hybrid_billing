@@ -3,10 +3,7 @@ package normalize
 import (
 	"strconv"
 	"strings"
-	"sync"
 	"time"
-
-	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
 )
 
 type target struct {
@@ -36,50 +33,6 @@ type revision struct {
 
 func (v *revision) possible() bool { return len(v.gaps) == 0 && !v.noCost }
 
-type workspace struct {
-	runs map[string]*run
-	rows int
-}
-
-type Registry struct {
-	mu         sync.Mutex
-	built      bool
-	limits     Limits
-	profile    decimal.Profile
-	clock      func() time.Time
-	last       time.Time
-	targets    map[string]*target
-	mappings   map[MappingKey][]*revision
-	workspaces map[string]*workspace
-}
-
-func NewRegistry(limits Limits, profile decimal.Profile, clock func() time.Time) (*Registry, error) {
-	if !limits.valid() || !profile.Valid() || clock == nil {
-		return nil, ErrInvalid
-	}
-	return &Registry{built: true, limits: limits, profile: profile, clock: clock, targets: map[string]*target{}, mappings: map[MappingKey][]*revision{}, workspaces: map[string]*workspace{}}, nil
-}
-
-func (r *Registry) enter() bool {
-	if r == nil {
-		return false
-	}
-	r.mu.Lock()
-	if !r.built {
-		return false
-	}
-	if read := r.clock(); read.After(r.last) {
-		r.last = read
-	}
-	return true
-}
-
-func (r *Registry) leave() {
-	if r != nil {
-		r.mu.Unlock()
-	}
-}
-
 func join(fields ...string) string {
 	var out strings.Builder
 	for _, field := range fields {
@@ -91,8 +44,7 @@ func join(fields ...string) string {
 }
 
 func (r *Registry) DeclareTarget(stated Target) error {
-	defer r.leave()
-	if !r.enter() || !validID(stated.ID) || len(stated.Fields) == 0 {
+	if _, ok := r.now(); !ok || !validID(stated.ID) || len(stated.Fields) == 0 {
 		return ErrInvalid
 	}
 	if len(stated.Fields) > r.limits.Fields {
@@ -131,6 +83,8 @@ func (r *Registry) DeclareTarget(stated Target) error {
 		}
 	}
 	made.print = join(prints...)
+	r.defs.Lock()
+	defer r.defs.Unlock()
 	if held := r.targets[stated.ID]; held != nil {
 		if held.print != made.print {
 			return ErrConflict
@@ -238,10 +192,12 @@ func (r *Registry) arrange(key MappingKey, aim *target, entries []Entry) (*revis
 }
 
 func (r *Registry) DeclareMapping(key MappingKey, expected uint64, entries []Entry) (uint64, error) {
-	defer r.leave()
-	if !r.enter() || !key.valid() {
+	at, ok := r.now()
+	if !ok || !key.valid() {
 		return 0, ErrInvalid
 	}
+	r.defs.Lock()
+	defer r.defs.Unlock()
 	aim := r.targets[key.Target]
 	if aim == nil {
 		return 0, ErrNotFound
@@ -260,7 +216,7 @@ func (r *Registry) DeclareMapping(key MappingKey, expected uint64, entries []Ent
 	if !known && len(r.mappings) >= r.limits.Mappings || len(held) >= r.limits.Revisions {
 		return 0, ErrLimit
 	}
-	made.number, made.at = expected+1, r.last
+	made.number, made.at = expected+1, at
 	r.mappings[key] = append(held, made)
 	return made.number, nil
 }
@@ -271,10 +227,11 @@ func (v *revision) view() RevisionView {
 }
 
 func (r *Registry) Revision(key MappingKey, number uint64) (RevisionView, error) {
-	defer r.leave()
-	if !r.enter() || !key.valid() || number < 1 {
+	if _, ok := r.now(); !ok || !key.valid() || number < 1 {
 		return RevisionView{}, ErrInvalid
 	}
+	r.defs.RLock()
+	defer r.defs.RUnlock()
 	held := r.mappings[key]
 	if number > uint64(len(held)) {
 		return RevisionView{}, ErrNotFound
@@ -283,10 +240,11 @@ func (r *Registry) Revision(key MappingKey, number uint64) (RevisionView, error)
 }
 
 func (r *Registry) Latest(key MappingKey) (RevisionView, error) {
-	defer r.leave()
-	if !r.enter() || !key.valid() {
+	if _, ok := r.now(); !ok || !key.valid() {
 		return RevisionView{}, ErrInvalid
 	}
+	r.defs.RLock()
+	defer r.defs.RUnlock()
 	held := r.mappings[key]
 	if len(held) == 0 {
 		return RevisionView{}, ErrNotFound

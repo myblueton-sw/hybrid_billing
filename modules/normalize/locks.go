@@ -1,0 +1,88 @@
+package normalize
+
+import (
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
+)
+
+type workspace struct {
+	mu   sync.Mutex
+	runs map[string]*run
+	rows int
+}
+
+type Registry struct {
+	mu         sync.Mutex
+	defs       sync.RWMutex
+	built      bool
+	limits     Limits
+	profile    decimal.Profile
+	clock      func() time.Time
+	last       time.Time
+	targets    map[string]*target
+	mappings   map[MappingKey][]*revision
+	workspaces map[string]*workspace
+	rows       atomic.Int64
+}
+
+func NewRegistry(limits Limits, profile decimal.Profile, clock func() time.Time) (*Registry, error) {
+	if !limits.valid() || !profile.Valid() || clock == nil {
+		return nil, ErrInvalid
+	}
+	return &Registry{built: true, limits: limits, profile: profile, clock: clock, targets: map[string]*target{}, mappings: map[MappingKey][]*revision{}, workspaces: map[string]*workspace{}}, nil
+}
+
+func (r *Registry) now() (time.Time, bool) {
+	if r == nil || !r.built {
+		return time.Time{}, false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if read := r.clock(); read.After(r.last) {
+		r.last = read
+	}
+	return r.last, true
+}
+
+func (r *Registry) space(id string) *workspace {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.workspaces[id]
+}
+
+func (r *Registry) admit(id string) (*workspace, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if ws := r.workspaces[id]; ws != nil {
+		return ws, nil
+	}
+	if len(r.workspaces) >= r.limits.Workspaces {
+		return nil, ErrLimit
+	}
+	ws := &workspace{runs: map[string]*run{}}
+	r.workspaces[id] = ws
+	return ws, nil
+}
+
+func (r *Registry) locked(id string) *workspace {
+	ws := r.space(id)
+	if ws != nil {
+		ws.mu.Lock()
+	}
+	return ws
+}
+
+func reserve(counter *atomic.Int64, amount, limit int64) bool {
+	for {
+		held := counter.Load()
+		if amount < 0 || held+amount > limit {
+			return false
+		}
+		if counter.CompareAndSwap(held, held+amount) {
+			return true
+		}
+	}
+}

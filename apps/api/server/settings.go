@@ -144,6 +144,12 @@ type AccessSettings struct {
 	IntakeBlockBehind      int
 	IntakeBlockSameBytes   int
 	IntakeJournalMiB       int
+
+	NormalizeRuns          int
+	NormalizeRunRows       int
+	NormalizeWorkspaceRows int
+	NormalizeWorkspaces    int
+	NormalizeRowsTotal     int
 }
 
 type AccessSetting struct {
@@ -251,7 +257,7 @@ func CredentialSettingList() []AccessSetting {
 }
 
 func settingGroups() [][]AccessSetting {
-	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings, erpSettings, evidenceSettings, connectorSettings, intakeSettings}
+	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings, erpSettings, evidenceSettings, connectorSettings, intakeSettings, normalizeSettings}
 }
 
 func allSettings() []AccessSetting {
@@ -318,6 +324,9 @@ func (s AccessSettings) validate() error {
 		return settingError(name)
 	}
 	if name := s.intakeError(); name != "" {
+		return settingError(name)
+	}
+	if name := s.normalizeError(); name != "" {
 		return settingError(name)
 	}
 	switch {

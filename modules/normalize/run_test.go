@@ -468,8 +468,11 @@ func TestCloseNeedsEveryChunkAndTheDeclaredRows(t *testing.T) {
 	} {
 		wantErr(t, read(), ErrRejected, "reading an open run")
 	}
-	h.check("r1", 1, good("d", "1", "USD"))
-	refused(RowCountDiffers)
+	before := h.r.dump()
+	_, err := h.r.Check("ws1", "r1", 1, []Row{good("d", "1", "USD")})
+	wantErr(t, err, ErrRejected, "a row beyond the declared rows")
+	h.unchanged(before, "a row beyond the declared rows")
+	refused(ChunksMissing)
 	if err := h.r.Abandon("ws1", "r1", TransferFailed); err != nil {
 		t.Fatal(err)
 	}
@@ -488,14 +491,14 @@ func TestCloseNeedsEveryChunkAndTheDeclaredRows(t *testing.T) {
 		t.Fatalf("%+v", view)
 	}
 	h.clock.advance(time.Minute)
-	before := h.r.dump()
+	before = h.r.dump()
 	if state, reasons, err := h.r.Close("ws1", "r3"); err != nil || state != Closed || reasons != nil {
 		t.Fatal(state, reasons, err)
 	}
 	if state, err := h.r.Check("ws1", "r3", 2, []Row{good("b", "1", "USD")}); err != nil || state != Closed {
 		t.Fatal(state, err)
 	}
-	_, err := h.r.Check("ws1", "r3", 2, []Row{good("z", "1", "USD")})
+	_, err = h.r.Check("ws1", "r3", 2, []Row{good("z", "1", "USD")})
 	wantErr(t, err, ErrRejected, "another chunk after closing")
 	wantErr(t, h.r.Abandon("ws1", "r3", Superseded), ErrRejected, "abandoning a closed run")
 	h.unchanged(before, "after closing")

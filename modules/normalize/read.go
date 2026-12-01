@@ -8,11 +8,15 @@ func copied(v *Verdict) *Verdict {
 }
 
 func (r *Registry) Run(workspaceID, id string) (RunView, error) {
-	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(id) {
+	if _, ok := r.now(); !ok || !validID(workspaceID) || !validID(id) {
 		return RunView{}, ErrInvalid
 	}
-	_, held := r.find(workspaceID, id)
+	ws := r.locked(workspaceID)
+	if ws == nil {
+		return RunView{}, ErrNotFound
+	}
+	defer ws.mu.Unlock()
+	held := ws.runs[id]
 	if held == nil {
 		return RunView{}, ErrNotFound
 	}
@@ -42,18 +46,24 @@ func (r *Registry) Run(workspaceID, id string) (RunView, error) {
 	return view, nil
 }
 
-func (r *Registry) closed(workspaceID, id string, after, limit int) (*run, error) {
-	if !validID(workspaceID) || !validID(id) || after < 0 || limit < 1 || limit > r.limits.Page {
-		return nil, ErrInvalid
+func (r *Registry) closed(workspaceID, id string, after, limit int) (*workspace, *run, error) {
+	if _, ok := r.now(); !ok || !validID(workspaceID) || !validID(id) || after < 0 || limit < 1 || limit > r.limits.Page {
+		return nil, nil, ErrInvalid
 	}
-	_, held := r.find(workspaceID, id)
+	ws := r.locked(workspaceID)
+	if ws == nil {
+		return nil, nil, ErrNotFound
+	}
+	held := ws.runs[id]
 	if held == nil {
-		return nil, ErrNotFound
+		ws.mu.Unlock()
+		return nil, nil, ErrNotFound
 	}
 	if held.state != Closed {
-		return nil, ErrRejected
+		ws.mu.Unlock()
+		return nil, nil, ErrRejected
 	}
-	return held, nil
+	return ws, held, nil
 }
 
 func span(length, after, limit int) (int, int) {
@@ -68,14 +78,11 @@ func span(length, after, limit int) (int, int) {
 }
 
 func (r *Registry) Rows(workspaceID, id string, after, limit int) (RowsPage, error) {
-	defer r.leave()
-	if !r.enter() {
-		return RowsPage{}, ErrInvalid
-	}
-	held, err := r.closed(workspaceID, id, after, limit)
+	ws, held, err := r.closed(workspaceID, id, after, limit)
 	if err != nil {
 		return RowsPage{}, err
 	}
+	defer ws.mu.Unlock()
 	page := RowsPage{Format: *copied(held.format), Billing: *copied(held.billing)}
 	fields := held.revision.target.stated.Fields
 	from, to := span(len(held.rows), after, limit)
@@ -93,27 +100,21 @@ func (r *Registry) Rows(workspaceID, id string, after, limit int) (RowsPage, err
 }
 
 func (r *Registry) Findings(workspaceID, id string, after, limit int) ([]Finding, error) {
-	defer r.leave()
-	if !r.enter() {
-		return nil, ErrInvalid
-	}
-	held, err := r.closed(workspaceID, id, after, limit)
+	ws, held, err := r.closed(workspaceID, id, after, limit)
 	if err != nil {
 		return nil, err
 	}
+	defer ws.mu.Unlock()
 	from, to := span(len(held.findings), after, limit)
 	return append([]Finding(nil), held.findings[from:to]...), nil
 }
 
 func (r *Registry) Quarantined(workspaceID, id string, after, limit int) ([]QuarantinedRow, error) {
-	defer r.leave()
-	if !r.enter() {
-		return nil, ErrInvalid
-	}
-	held, err := r.closed(workspaceID, id, after, limit)
+	ws, held, err := r.closed(workspaceID, id, after, limit)
 	if err != nil {
 		return nil, err
 	}
+	defer ws.mu.Unlock()
 	from, to := span(len(held.apart), after, limit)
 	return append([]QuarantinedRow(nil), held.apart[from:to]...), nil
 }

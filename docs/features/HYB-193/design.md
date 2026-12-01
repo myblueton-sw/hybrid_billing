@@ -500,3 +500,50 @@ Implemented on branch `feat/HYB-193-step5-internal` from main `946fe80a`. The fi
 The financial review found one blocking problem: a missing currency became an internal sum of 0. It was fixed, and the re-review approved the fix.
 
 Conditions for steps 7 and 12: when matched rows cancel to an internal sum of 0, readiness and S06 mark the run `internal_zero`, so that a person sees it.
+
+## Step 6 implementation
+
+Implemented on branch `feat/HYB-193-step6-lines` from main `15dc65cf`. The financial review is still outstanding.
+
+- **Pins.** `reconcilecompat_test.go` is unchanged and passes. `RunView` gains `Reconciled` and `Unchecked`, both `omitempty`. They are false and 0 for every run without a document link, which includes the HYB-225 sample, so the sample envelope is unchanged. `LineCheck` and `Op.Checked` are `omitempty`.
+- **Module (`modules/reconcile/lines.go`).**
+  - `CheckLine(workspace, run, line)` takes only ids. `Line` has no check field, so a line's author cannot state a result.
+  - The server reads the line's evidence through the new `Documents.Line` port, with no reconcile lock held. It requires:
+    - a document run that is not voided or superseded;
+    - a `document_line` item;
+    - evidence from the run's own document artifact;
+    - the same currency and an exactly equal amount.
+  - Refusals: `line_mismatch`, `line_record_missing`, `line_check_unsupported` for internal items, which wait for the price and pool ports of steps 7 and 9, and `input_superseded` for another artifact. A refused check records nothing.
+  - A passed check stores the item, amount, currency, record digest, artifact, whether it was extracted, and the time. It is journaled as `line_check`. Replay applies the recorded check without calling the port. It stops on a check that does not fit its line, or a repeated check record.
+  - `Reconciled` means a document run that is closed and explained, with residual exactly 0 and every line checked.
+  - At use, `Readiness` adds the following, outside the lock:
+    - `lines_unchecked` while any line of a closed document run is unchecked;
+    - `inputs_unavailable`, temporary, when the evidence is unavailable;
+    - `line_evidence_superseded`, permanent, when the record's digest, artifact, amount or currency changed, or the port refuses.
+  - The read `LineChecks` lists the checks and the unchecked line ids. Lines added by a completion start unchecked.
+- **Server (`reconciledocs.go`).** `Line` finds the `line` record with that key in the latest document manifest and returns its amount, currency, digest and artifact.
+  - Unavailable originals or artifacts are temporary.
+  - A newer document revision gives `input_superseded`.
+  - A verified extraction's lines count as evidence, and an unverified one is refused.
+  - A `total` record or an unknown key gives `line_record_missing`.
+- **Tests.**
+  - Module: the following are refused: a mismatched amount, a mismatched currency, another artifact, and a missing record.
+  - Module: reconciled appears only after the last line passes.
+  - Module: unavailable evidence, then recovered.
+  - Module: superseded evidence.
+  - Module: no line field can carry a check, and forged or repeated check records stop the replay.
+  - Module: replay without the port, and an internal item that cannot be checked.
+  - Server: checks against real intake line records, a mismatch, a total key and a missing key, and a newer revision.
+- **Deviations.**
+  - Verified extraction lines count as evidence. This replaces step 4's recorded limit (`derived_rows_unsupported`), because a human verified each line.
+  - Only document-line items can be checked. Internal items (counted sums, prices, pool versions) and rounding lines stay unchecked, so a run that has them cannot be reconciled until steps 7 and 9 add their evidence and a rounding record check exists.
+  - `Reconciled` in `RunView` comes from the stored checks; whether they are still current is decided by `Readiness`.
+  - The no-float file count went from 10 to 11.
+
+## Step 6 review carry-forwards
+
+The financial review approved step 6 with no blocking findings.
+
+**Conditions for steps 7, 8 and 12.** `RunView.Reconciled` reflects the line checks as recorded. It is never authoritative. Readiness (step 7), capture and evidence bundles (step 8) and S06 (step 12) use the live `lineStanding`. A test must show that superseded evidence turns readiness off while the recorded flag is still true. S06 labels the recorded flag as "as recorded".
+
+**Recorded limit.** A run that has internal items or rounding lines cannot be reconciled yet (`line_check_unsupported`).

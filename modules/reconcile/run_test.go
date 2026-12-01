@@ -688,7 +688,7 @@ func TestRefusalsRepeatNothingAndNoFloatingPoint(t *testing.T) {
 			t.Fatalf("%s uses %q", file, found)
 		}
 	}
-	if checked != 10 || !banned.MatchString("x := float64(1)") || !banned.MatchString("new(big.Rat)") {
+	if checked != 11 || !banned.MatchString("x := float64(1)") || !banned.MatchString("new(big.Rat)") {
 		t.Fatalf("%d source files checked", checked)
 	}
 }

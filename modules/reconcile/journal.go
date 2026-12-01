@@ -26,6 +26,7 @@ const (
 	OpCorrectPropose  = "correction_propose"
 	OpCorrectApprove  = "correction_approve"
 	OpCorrectWithdraw = "correction_withdraw"
+	OpCheckLine       = "line_check"
 )
 
 type Settings struct {
@@ -50,6 +51,7 @@ type Op struct {
 	Correction *Correction   `json:"correction,omitempty"`
 	Document   *DocumentLink `json:"document,omitempty"`
 	Counted    *CountedLink  `json:"counted,omitempty"`
+	Checked    *LineCheck    `json:"checked,omitempty"`
 }
 
 type Recorder interface {
@@ -111,7 +113,7 @@ func (r *Registry) footprint(workspaceID, id string) string {
 	if held == nil {
 		return ""
 	}
-	return fmt.Sprintf("%s %v %s %d %d %d", held.state, held.wasClosed, held.reason, len(held.parts), len(held.lines), len(held.closes))
+	return fmt.Sprintf("%s %v %s %d %d %d %d", held.state, held.wasClosed, held.reason, len(held.parts), len(held.lines), len(held.closes), held.unchecked())
 }
 
 func (r *Registry) profileMark() string {
@@ -172,6 +174,11 @@ func (r *Registry) apply(op Op) error {
 		err = r.Void(workspaceID, id, op.Void)
 	case OpComplete:
 		_, err = r.Complete(workspaceID, id)
+	case OpCheckLine:
+		if op.Checked == nil {
+			return ErrInvalid
+		}
+		_, err = r.recordCheck(workspaceID, id, op.Checked)
 	default:
 		return ErrInvalid
 	}

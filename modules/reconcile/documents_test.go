@@ -9,11 +9,13 @@ import (
 )
 
 type fakeDocuments struct {
-	mu     sync.Mutex
-	answer DocumentTotal
-	err    error
-	calls  int
-	asked  DocumentRef
+	mu      sync.Mutex
+	answer  DocumentTotal
+	err     error
+	calls   int
+	asked   DocumentRef
+	lines   map[string]DocumentLineRecord
+	lineErr error
 }
 
 func (f *fakeDocuments) Total(workspaceID string, ref DocumentRef) (DocumentTotal, error) {
@@ -25,6 +27,20 @@ func (f *fakeDocuments) Total(workspaceID string, ref DocumentRef) (DocumentTota
 }
 
 func (f *fakeDocuments) OnPremises(issuer string) bool { return issuer == "vmware" }
+
+func (f *fakeDocuments) Line(workspaceID string, ref DocumentRef, key string) (DocumentLineRecord, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls++
+	if f.lineErr != nil {
+		return DocumentLineRecord{}, f.lineErr
+	}
+	found, known := f.lines[key]
+	if !known {
+		return DocumentLineRecord{}, ErrLineMissing
+	}
+	return found, nil
+}
 
 func (f *fakeDocuments) set(answer DocumentTotal, err error) {
 	f.mu.Lock()

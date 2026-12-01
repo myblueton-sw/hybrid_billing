@@ -1,5 +1,7 @@
 package normalize
 
+import "sort"
+
 func copied(v *Verdict) *Verdict {
 	if v == nil {
 		return nil
@@ -117,4 +119,26 @@ func (r *Registry) Quarantined(workspaceID, id string, after, limit int) ([]Quar
 	defer ws.mu.Unlock()
 	from, to := span(len(held.apart), after, limit)
 	return append([]QuarantinedRow(nil), held.apart[from:to]...), nil
+}
+
+func (r *Registry) RunIDs(workspaceID string) ([]string, []string, error) {
+	if _, ok := r.now(); !ok || !validID(workspaceID) {
+		return nil, nil, ErrInvalid
+	}
+	ws := r.locked(workspaceID)
+	if ws == nil {
+		return []string{}, []string{}, nil
+	}
+	defer ws.mu.Unlock()
+	live := make([]string, 0, len(ws.runs))
+	for id := range ws.runs {
+		live = append(live, id)
+	}
+	gone := make([]string, 0, len(ws.gone))
+	for id := range ws.gone {
+		gone = append(gone, id)
+	}
+	sort.Strings(live)
+	sort.Strings(gone)
+	return live, gone, nil
 }

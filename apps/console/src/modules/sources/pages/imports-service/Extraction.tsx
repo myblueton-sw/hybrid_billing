@@ -110,6 +110,7 @@ function SheetForm({ ctx, sheet, onClose }: { ctx: IntakeContext; sheet: Sheet; 
     if (r) found.rationale = r === "missing" ? pc.field.rationaleMissing(l) : pc.field.rationaleLong(l);
     setErrors(found);
     if (Object.keys(found).length > 0) { setSummaryKey((n) => n + 1); return; }
+    setMessage("");
     setStep("confirm");
   };
 
@@ -153,7 +154,7 @@ function SheetForm({ ctx, sheet, onClose }: { ctx: IntakeContext; sheet: Sheet; 
 
   return (
     <>
-      <h4 ref={heading} tabIndex={-1} className="pv-panel-title">{step === "edit" ? ic.sheet(l) : pc.confirmTitle(l, ic.verify(l))}</h4>
+      <h4 ref={heading} tabIndex={-1} className="pv-panel-title">{step === "edit" ? ic.sheet(l) : message ? ic.verify(l) : pc.confirmTitle(l, ic.verify(l))}</h4>
       <p className="pv-note">{ic.sheetLead(l)}</p>
       <dl className="pv-facts ik-facts">
         <div><dt>{ic.extraction(l)}</dt><dd><Mono v={sheet.artifact} /></dd></div>
@@ -213,6 +214,11 @@ function SheetForm({ ctx, sheet, onClose }: { ctx: IntakeContext; sheet: Sheet; 
             <button type="button" className="service-button-link" onClick={onClose}>{pc.cancel(l)}</button>
           </div>
         </form>
+      ) : message ? (
+        <div className="live-buttons pv-refused-actions">
+          <button type="button" className="live-secondary" onClick={() => setStep("edit")}>{pc.back(l)}</button>
+          <button type="button" className="service-button-link" onClick={onClose}>{pc.cancel(l)}</button>
+        </div>
       ) : (
         <div className="pv-confirm" aria-busy={busy || undefined}>
           <div className="live-table pv-table-wrap">

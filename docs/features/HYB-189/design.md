@@ -735,3 +735,35 @@ Implemented on branch `feat/HYB-189-step10-commands` from main `7f8b5c51`. The t
   - It sets no `Feed`. Uploads are cost-model runs; connector-fed runs, which must carry `provider_original`, wait for HYB-460.
   - Pending adoptions and replacements are listed in a new `normalization_proposals` bulk-impact store, marked not rechecked like the intake and connector stores.
   - An unknown run target answers 403, as for every command target.
+
+## Step 12 implementation
+
+**Where.** Under a Go service session, S04 renders the new normalization panel (`apps/console/src/modules/sources/pages/normalized-runs/`). The Python-backed collected FOCUS view stays unchanged and opens with `source=collected`. The panel links to it and the header names "Normalization service". S02's Permissions step renders `modules/onboarding/pages/onboarding/SourceRoles.tsx`; the other S02 steps and `?service=local` onboarding are unchanged. The screen tabs stay visible for both.
+
+**S04 tabs.**
+- *Rows*: provider, scope and period form; the target labelled "Synthetic target, not a FOCUS version"; the synchronous caps (`normalize_sync_rows`, `normalize_sync_mib`) stated with `run_too_large_for_sync`; Run normalization; runs (shared list pattern) and a run detail with counts that must add up, both verdicts with reason codes (for example `records_not_covered`), cost sums apart from sale sums, normal rows with Null, Not provided and 0 distinct; Close, Abandon, Discard and Propose as the counted run.
+- *Fields*: adoption of a mapping key: declared, adopted and pending revisions; declare (synthetic-cloud only), propose, approve ("Approve mapping adoption", proposer and you, "The proposer cannot approve") and withdraw.
+- *Usage*: the counted run, `Usable` with its reason, counted conflict, the last superseded run and the two losses; a pending replacement with proposer and opener; "Approve run replacement" is hidden from the proposer and the opener, and its panel names both and the approver.
+- *History*: discarded and abandoned runs, and tombstones of removed runs.
+
+**S02 Permissions.** Connection and provider; whether the collector may read; the three roles with holders, grant time and expiry (the reader's server-computed period is stated as such), withdrawal effects and Withdraw; grant with role, holder and holder kind; storage cost, query cost and expected period as three separate cards labelled synthetic placeholder or unknown; a "Role registry stopped" box for the 503.
+
+**Refusals.** Refusals use the shared refusal box. The service sends only the refusal code, so `invalid_stage` on a run lists every possible cause with its code (`run_too_large_for_sync`, `record_mismatch`, `manifest_not_latest`, and others); `CommandPanel.describe` now returns a node for that.
+
+**Additive Go read (public contract; needs tenant and contract review).**
+- `GET /normalization/runs` (optional provider, scope and period together; `after`, `limit` ≤ 100): the workspace's runs newest first with state, standing, counts, verdict results and opener; without a subject, tombstones follow. It carries `revision`, `target` and `sync` (`rows`, `mib`).
+- `normalize.Registry.RunIDs(workspace)` lists live and evicted run ids. Tests: `modules/normalize/runids_test.go`, `apps/api/server/normalizelist_test.go`.
+
+**Verified.** Targeted Go tests (the new tests, the normalization command tests and the OpenAPI and read-contract tests) pass; the full `go test ./apps/api/...` was left to the coordinator. Console `tsc --noEmit`; `npm test` 1703 tests, 0 failed; `views-qa` S04 and S02 146 passed, 0 failed; a scripted flow against the sample API, 26 passed: an intake manifest published through S03; a run counted; a candidate; a refused run with every cause and its code; the run detail; replacement proposed, hidden from the opener, withdrawn, proposed again and approved by a second person; a discard; a synthetic-cloud revision declared, proposed, hidden from the proposer and adopted by a second person; source roles shown, a second role for one holder refused, a writer granted, setup withdrawn leaving the writer and the reader.
+
+**Not verified or not reachable.** Tombstones and the 503 role-registry state cannot be produced against the sample API (retention eviction is not wired; the role journal cannot be failed from outside); both are covered by parser and copy tests only. Abandon needs an open run, which synchronous runs do not leave. Owner screen acceptance, ui-designer rendered review and TW review are pending; the copy is AI draft (glossary, S04 and S02 section).
+
+### Step 12 ui-designer review fixes
+
+The ui-designer rendered review returned four must findings, all fixed:
+- the S02 role table uses fixed column widths, so the shortened Withdraw buttons (full name in their accessible label) fit;
+- after a refusal the shared `CommandPanel` (and the HYB-187 upload and blind-sheet panels) closes the confirm view and keeps only the feedback box with one bold, neutral "Refused" heading, the reason without a repeated "Refused:" prefix, and Back to edit and Cancel; the HYB-187 S03 flow and views-qa for S03 pass with it;
+- run counts read as labelled values ("2 normal · 0 in error · 0 quarantined", each number isolated), so Arabic no longer reverses them;
+- normal rows are a full-width table under the run list with the locator or key as the first column and one column per field; Null, Not provided and Not mapped are bordered italic labels (solid, dashed, dotted) distinct from values such as 0. The sample data has no null or not-provided cell, so that difference is shown by CSS and tests, not in a capture.
+
+The should and could findings and the open terminology questions (glossary, S04 and S02 section) go to a follow-up issue.

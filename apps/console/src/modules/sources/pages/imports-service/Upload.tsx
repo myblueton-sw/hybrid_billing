@@ -3,7 +3,7 @@ import { AdminError, attempt, type Attempt } from "../../../../service/admin";
 import { Summary, type Problems } from "../../../../service/Service";
 import { NoticeReset } from "../../../../shared/preservation/CommandPanel";
 import { pc } from "../../../../shared/preservation/copy";
-import { idProblem, rationaleProblem, refusalOf, utf8Bytes } from "../../../../shared/preservation/model";
+import { idProblem, rationaleProblem, refusalOf, utf8Bytes, withoutRefusedPrefix } from "../../../../shared/preservation/model";
 import { Mono, ReadState, useRead } from "../../../../shared/preservation/parts";
 import { sha256Hex, type Refused } from "./api";
 import { ic } from "./copy";
@@ -84,7 +84,7 @@ export function UploadPanel({ ctx, mode, onClose }: { ctx: IntakeContext; mode: 
     setErrors(found);
     if (Object.keys(found).length > 0) { setSummaryKey((n) => n + 1); return; }
     setDigest(file ? await sha256Hex(file) : "");
-    if (live.current) setStep("confirm");
+    if (live.current) { setMessage(null); setStep("confirm"); }
   };
 
   const values = (): Record<string, string> => {
@@ -142,7 +142,7 @@ export function UploadPanel({ ctx, mode, onClose }: { ctx: IntakeContext; mode: 
 
   return (
     <div className="pv-panel ik-upload" data-command={mode.kind === "upload" ? "intake.source_upload" : "intake.source_reattach"}>
-      <h4 ref={heading} tabIndex={-1} className="pv-panel-title">{step === "edit" ? (mode.kind === "upload" ? ic.upload(l) : ic.reattach(l)) : pc.confirmTitle(l, action)}</h4>
+      <h4 ref={heading} tabIndex={-1} className="pv-panel-title">{step === "edit" ? (mode.kind === "upload" ? ic.upload(l) : ic.reattach(l)) : message?.alert ? action : pc.confirmTitle(l, action)}</h4>
       <ReadState l={l} title={ic.upload(l)} read={limits.read} onRetry={limits.reload}>
         {(lim) => (
           <div className={lim.scanning ? "live-note-rule" : "live-error ik-no-scanner"} role={lim.scanning ? undefined : "alert"}>
@@ -184,6 +184,11 @@ export function UploadPanel({ ctx, mode, onClose }: { ctx: IntakeContext; mode: 
             <button type="button" className="service-button-link" onClick={onClose}>{pc.cancel(l)}</button>
           </div>
         </form>
+      ) : message?.alert ? (
+        <div className="live-buttons pv-refused-actions">
+          <button type="button" className="live-secondary" onClick={() => setStep("edit")}>{pc.back(l)}</button>
+          <button type="button" className="service-button-link" onClick={onClose}>{pc.cancel(l)}</button>
+        </div>
       ) : (
         <div className="pv-confirm" aria-busy={busy || undefined}>
           <dl className="pv-facts">
@@ -224,7 +229,7 @@ export function RefusalBox({ l, boxRef, text, children }: { l: IntakeContext["l"
   return (
     <div ref={boxRef} tabIndex={-1} className="service-summary pv-refusal" role="alert">
       <h5 className="pv-refusal-title">{ic.refusedTitle(l)}</h5>
-      <p>{text}</p>
+      <p>{withoutRefusedPrefix(text)}</p>
       {children}
     </div>
   );

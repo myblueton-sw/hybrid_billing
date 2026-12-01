@@ -23,6 +23,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/collections/{id}", s.readCollection)
 	mux.HandleFunc("GET /api/v1/collection-subjects", s.readCollectionSubject)
 	mux.HandleFunc("GET /api/v1/intake/subjects", s.readIntakeSubject)
+	mux.HandleFunc("GET /api/v1/normalization/runs", s.readNormalizationRuns)
 	mux.HandleFunc("GET /api/v1/normalization/runs/{id}", s.readNormalizationRun)
 	mux.HandleFunc("GET /api/v1/normalization/runs/{id}/rows", s.readNormalizationRows)
 	mux.HandleFunc("GET /api/v1/normalization/effective", s.readNormalizationEffective)

@@ -209,7 +209,8 @@ func normalizeReadPaths() map[string]any {
 				"422": readError(commands.InvalidRequest),
 				"503": readCodes(readError(commands.DependencyUnavailable), string(commands.AuthorityUnavailable), string(commands.DependencyUnavailable))}}}
 	}
-	return map[string]any{
+	paths := normalizeListPath(read, query)
+	for path, entry := range map[string]any{
 		"/normalization/runs/{id}": read("normalization_runs.read", "one run with its state, standing, counts, sums and verdicts; an evicted run answers its tombstone", []any{path}),
 		"/normalization/runs/{id}/rows": read("normalization_rows.read", "a bounded page of the normal rows of a closed run with both verdicts",
 			append([]any{path}, query("after", "limit")...)),
@@ -218,5 +219,8 @@ func normalizeReadPaths() map[string]any {
 		"/normalization/adoptions": read("normalization_adoptions.read", "the declared, adopted and pending mapping revisions of this workspace", query("provider", "source_version")),
 		"/normalization/source-roles": read("source_roles.read", "QA-07 role holders of one connection and separate storage cost, query cost and expected period guidance",
 			query("connection", "provider")),
+	} {
+		paths[path] = entry
 	}
+	return paths
 }

@@ -62,6 +62,8 @@ import SalesPricing from "../modules/pricing/pages/sales-pricing/Screen";
 import AllocationPolicies from "../modules/pricing/pages/allocation-policies/Screen";
 import InfrastructureCost from "../modules/pricing/pages/infrastructure-cost/Screen";
 import CollectedSource from "../modules/sources/pages/collected-source-data/Screen";
+import NormalizationService from "../modules/sources/pages/normalized-runs/Screen";
+import SourceRoles from "../modules/onboarding/pages/onboarding/SourceRoles";
 import Overview from "../modules/operations/pages/overview/Screen";
 import Closing from "../modules/operations/pages/core-index-close/Screen";
 import logo from "../../../../packages/design-system/assets/logo/hb-lockup-color.svg";
@@ -157,10 +159,21 @@ export default function App() {
     screen?.id === "S02" &&
     audience === "admin" &&
     params.get("service") === "local";
+  const liveNormalized =
+    screen?.id === "S04" &&
+    !!serviceSession &&
+    params.get("service") !== "local" &&
+    params.get("source") !== "collected";
+  const liveRoles =
+    screen?.id === "S02" &&
+    !!serviceSession &&
+    !liveOnboarding &&
+    (params.get("view") ?? route.tab ?? route.step) === "permissions";
   const liveCollectedSource =
     screen?.id === "S04" &&
     audience === "admin" &&
-    params.get("service") !== "local";
+    params.get("service") !== "local" &&
+    !liveNormalized;
   const liveCredits = screen?.id === "B11" && audience === "admin";
   const liveClaims = screen?.id === "B10" && audience === "admin";
   const liveInbox = screen?.id === "B09" && audience === "admin";
@@ -207,6 +220,8 @@ export default function App() {
     liveSourceData ||
     liveEvidence ||
     livePreservation ||
+    liveNormalized ||
+    liveRoles ||
     liveConnections ||
     connectionInspection ||
     liveOnboarding;
@@ -712,6 +727,10 @@ export default function App() {
                 ])
               : liveIntake
                 ? local(l, ["원천 파일 수집 서비스", "Source file intake service", "خدمة استلام ملفات المصدر"])
+              : liveNormalized
+                ? local(l, ["정규화 서비스", "Normalization service", "خدمة التوحيد"])
+              : liveRoles
+                ? local(l, ["원천 역할 서비스", "Source role service", "خدمة أدوار المصدر"])
               : receiptInspection
                 ? local(l, [
                     "수집 접수 조회",
@@ -978,6 +997,8 @@ export default function App() {
                       }
                     : liveIntake
                       ? { profile: "intake-service-v1", mode: "service", period: null, organization: null, currency: null, scope: null, producer: "intake", commands: "connected" }
+                    : liveNormalized || liveRoles
+                      ? { profile: "normalization-service-v1", mode: "service", period: null, organization: null, currency: null, scope: null, producer: liveRoles ? "source-roles" : "normalization", commands: "connected" }
                     : receiptInspection
                       ? {
                           profile: "retained-focus-receipts-v1",
@@ -1084,6 +1105,8 @@ export default function App() {
                     !(
                       liveOverview ||
                       liveCollectedSource ||
+                      liveNormalized ||
+                      liveRoles ||
                       livePricing ||
                       liveBilling ||
                       liveInbox ||
@@ -1264,6 +1287,27 @@ export default function App() {
                       onState={onState}
                       onDirty={setDirty}
                       canDiscard={canLeave}
+                    />
+                  ) : liveNormalized && serviceSession ? (
+                    <NormalizationService
+                      locale={l}
+                      view={tab}
+                      params={params}
+                      session={serviceSession.session}
+                      onSignOut={serviceSession.signOut}
+                      onCollected={() => {
+                        const [path, query = ""] = location.hash.replace(/^#/, "").split("?");
+                        const q = new URLSearchParams(query);
+                        q.set("source", "collected");
+                        location.hash = path + "?" + q.toString();
+                      }}
+                    />
+                  ) : liveRoles && serviceSession ? (
+                    <SourceRoles
+                      locale={l}
+                      params={params}
+                      session={serviceSession.session}
+                      onSignOut={serviceSession.signOut}
                     />
                   ) : liveCollectedSource ? (
                     <CollectedSource

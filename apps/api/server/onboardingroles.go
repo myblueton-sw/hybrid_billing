@@ -203,7 +203,7 @@ func (r *sourceRoles) reading(workspace, connection string) bool {
 }
 
 func (s *Server) grantSourceRole(actor, actorKind, workspace, connection, provider string, role onboarding.Role, holder, holderKind string) error {
-	if workspace != s.bootWorkspace || actorKind == actorAssistant || !s.holdsRight(actor, gate.AdministerConnectors, s.clock()) {
+	if workspace != s.bootWorkspace || actorKind == actorAssistant || !s.holdsRight(actor, gate.AdministerSourceRoles, s.clock()) {
 		return errRoleDenied
 	}
 	if holderKind == actorAssistant {
@@ -213,7 +213,7 @@ func (s *Server) grantSourceRole(actor, actorKind, workspace, connection, provid
 }
 
 func (s *Server) withdrawSourceRole(actor, actorKind, workspace, connection string, role onboarding.Role) error {
-	if workspace != s.bootWorkspace || actorKind == actorAssistant || !s.holdsRight(actor, gate.AdministerConnectors, s.clock()) {
+	if workspace != s.bootWorkspace || actorKind == actorAssistant || !s.holdsRight(actor, gate.AdministerSourceRoles, s.clock()) {
 		return errRoleDenied
 	}
 	return s.roles.withdraw(workspace, connection, role)

@@ -78,6 +78,11 @@ const (
 	VerifyExtractions      Action = "verify_extractions"
 	PublishInputs          Action = "publish_inputs"
 	RetireSources          Action = "retire_sources"
+	DeclareMappings        Action = "declare_mappings"
+	AdoptMappings          Action = "adopt_mappings"
+	RunNormalization       Action = "run_normalization"
+	ReplaceNormalizedRuns  Action = "replace_normalized_runs"
+	AdministerSourceRoles  Action = "administer_source_roles"
 )
 
 func IntegrationRights() []Action {
@@ -92,6 +97,10 @@ func ConnectorRights() []Action {
 
 func IntakeRights() []Action {
 	return []Action{ImportSources, VerifyExtractions, PublishInputs, RetireSources}
+}
+
+func NormalizeRights() []Action {
+	return []Action{DeclareMappings, AdoptMappings, RunNormalization, ReplaceNormalizedRuns, AdministerSourceRoles}
 }
 
 const InstallationKind = "installation"
@@ -118,6 +127,7 @@ var actions = map[Action]struct{}{
 	ReprocessEvents: {}, ConfirmInput: {}, CancelJob: {}, ResolveJobOutcome: {},
 	AdministerConnectors: {}, OperateCollections: {}, ApproveCollectionCount: {},
 	ImportSources: {}, VerifyExtractions: {}, PublishInputs: {}, RetireSources: {},
+	DeclareMappings: {}, AdoptMappings: {}, RunNormalization: {}, ReplaceNormalizedRuns: {}, AdministerSourceRoles: {},
 	ProposePricingPolicy: {}, ApprovePricingPolicy: {}, RevokePricingPolicy: {}, UsePricingPolicy: {},
 }
 
@@ -140,7 +150,8 @@ func InstallationAction(action Action) bool {
 	case AdministerInstallation, TrustPropose, TrustValidate, TrustApprove, TrustActivate, RevokeAccessInBulk,
 		AdministerAPIClients, AdministerModules, ApproveModules, StopModules, AdministerChannels, ApproveChannels, StopChannels, ReprocessEvents,
 		CancelJob, ResolveJobOutcome, AdministerConnectors, OperateCollections, ApproveCollectionCount,
-		ImportSources, VerifyExtractions, PublishInputs, RetireSources:
+		ImportSources, VerifyExtractions, PublishInputs, RetireSources,
+		DeclareMappings, AdoptMappings, RunNormalization, ReplaceNormalizedRuns, AdministerSourceRoles:
 		return true
 	}
 	return false

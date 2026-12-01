@@ -211,6 +211,7 @@ type RunSpec struct {
 	Window      *Window
 	Expected    map[string]map[string]string
 	Feed        string `json:",omitempty"`
+	Opener      string `json:",omitempty"`
 }
 
 type State string

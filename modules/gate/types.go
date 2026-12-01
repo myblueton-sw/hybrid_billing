@@ -90,6 +90,11 @@ const (
 	VerifyExtractions      = auth.VerifyExtractions
 	PublishInputs          = auth.PublishInputs
 	RetireSources          = auth.RetireSources
+	DeclareMappings        = auth.DeclareMappings
+	AdoptMappings          = auth.AdoptMappings
+	RunNormalization       = auth.RunNormalization
+	ReplaceNormalizedRuns  = auth.ReplaceNormalizedRuns
+	AdministerSourceRoles  = auth.AdministerSourceRoles
 	InstallationKind       = auth.InstallationKind
 
 	Active    = auth.Active
@@ -171,3 +176,5 @@ func JobRights() []Action { return auth.JobRights() }
 func ConnectorRights() []Action { return auth.ConnectorRights() }
 
 func IntakeRights() []Action { return auth.IntakeRights() }
+
+func NormalizeRights() []Action { return auth.NormalizeRights() }

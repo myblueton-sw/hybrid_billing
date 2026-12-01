@@ -296,3 +296,39 @@ func (r *Registry) ApproveReplacement(workspaceID string, key CountKey, id, appr
 	delete(ws.conflicts, key)
 	return r.note(Op{Kind: OpReplaceApprove, At: at, Workspace: workspaceID, ID: id, Count: &key, Actor: approver, Inputs: &state})
 }
+
+func (r *Registry) Replacement(workspaceID string, key CountKey) (string, string, bool, error) {
+	if _, ok := r.now(); !ok || !validID(workspaceID) || !key.valid() {
+		return "", "", false, ErrInvalid
+	}
+	ws := r.locked(workspaceID)
+	if ws == nil {
+		return "", "", false, nil
+	}
+	defer ws.mu.Unlock()
+	pending := ws.replacing[key]
+	if pending == nil {
+		return "", "", false, nil
+	}
+	return pending.run, pending.proposer, true, nil
+}
+
+func (r *Registry) Proposers(workspaceID string) []string {
+	if _, ok := r.now(); !ok || !validID(workspaceID) {
+		return nil
+	}
+	ws := r.locked(workspaceID)
+	if ws == nil {
+		return nil
+	}
+	defer ws.mu.Unlock()
+	var out []string
+	for _, pending := range ws.proposed {
+		out = append(out, pending.proposer)
+	}
+	for _, pending := range ws.replacing {
+		out = append(out, pending.proposer)
+	}
+	sort.Strings(out)
+	return out
+}

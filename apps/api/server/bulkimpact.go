@@ -33,6 +33,14 @@ func (p proposalStore) tally(s *Server) map[string]int {
 }
 
 var proposalStores = []proposalStore{
+	{"normalization_proposals", "normalization", false, func(s *Server, visit func(string)) {
+		if s.chargeProducer == nil {
+			return
+		}
+		for _, proposer := range s.chargeProducer.normal.Proposers(s.bootWorkspace) {
+			visit(proposer)
+		}
+	}},
 	{"intake_proposals", "intake", false, func(s *Server, visit func(string)) {
 		for _, id := range s.intakeBook.order() {
 			if r := s.intakeBook.records[id]; r.state == intakePending && r.workspace == s.bootWorkspace {

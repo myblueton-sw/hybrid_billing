@@ -16,7 +16,7 @@ func smallNormalize() AccessSettings {
 }
 
 func TestNormalizeSettingsRanges(t *testing.T) {
-	if len(NormalizeSettingList()) != 10 {
+	if len(NormalizeSettingList()) != 12 {
 		t.Fatalf("normalize settings %d", len(NormalizeSettingList()))
 	}
 	for _, setting := range NormalizeSettingList() {

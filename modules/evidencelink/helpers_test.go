@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/evidencestore"
 	"github.com/myblueton-sw/hybrid_billing/modules/intake"
 	"github.com/myblueton-sw/hybrid_billing/modules/normalize"
+	"github.com/myblueton-sw/hybrid_billing/modules/normalizeinputs"
 	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
 )
 
@@ -24,7 +26,30 @@ var october = intake.Subject{WorkspaceID: "ws1", Provider: "aws", Scope: "payer-
 
 var mappingKey = normalize.MappingKey{Provider: "aws", SourceVersion: "focus-1.0", Target: "t1"}
 
+type fixtureInputs struct {
+	mu     sync.Mutex
+	source normalizeinputs.Source
+	forged normalize.ManifestState
+}
+
+func (i *fixtureInputs) forge(state normalize.ManifestState) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	i.forged = state
+}
+
+func (i *fixtureInputs) Manifest(at normalize.Subject, number uint64) (normalize.ManifestState, error) {
+	i.mu.Lock()
+	forged := i.forged
+	i.mu.Unlock()
+	if forged.Number != 0 {
+		return forged, nil
+	}
+	return i.source.Manifest(at, number)
+}
+
 type fixture struct {
+	inputs   *fixtureInputs
 	t        testing.TB
 	at       time.Time
 	intake   *intake.Registry
@@ -189,11 +214,20 @@ func (f *fixture) openRun(id string, input normalize.Input) {
 	latest, err := f.norm.Latest(mappingKey)
 	f.must(err, "latest")
 	f.adopt(latest.Number)
-	spec := normalize.RunSpec{WorkspaceID: "ws1", ID: id, Mapping: mappingKey, Revision: latest.Number, Input: input, Chunks: 1, Rows: 1}
+	manifest, err := f.intake.Manifest(intake.Subject{WorkspaceID: "ws1", Provider: october.Provider, Scope: input.Scope, Period: input.Period}, input.Manifest)
+	if err != nil {
+		manifest.Records = 1
+		f.inputs.forge(normalize.ManifestState{Number: input.Manifest, Latest: input.Manifest, Records: 1})
+		defer f.inputs.forge(normalize.ManifestState{})
+	}
+	spec := normalize.RunSpec{WorkspaceID: "ws1", ID: id, Mapping: mappingKey, Revision: latest.Number, Input: input, Chunks: 1, Rows: manifest.Records}
 	_, err = f.norm.Open(spec)
 	f.must(err, "open run")
-	row := normalize.Row{Key: normalize.RowKey{Kind: normalize.EventKeys, Key: "k1"}, Cells: map[string]normalize.Cell{"BilledCost": {Text: "1.25"}, "BillingCurrency": {Text: "USD"}}}
-	_, err = f.norm.Check("ws1", id, 1, []normalize.Row{row})
+	var rows []normalize.Row
+	for index := 1; index <= manifest.Records; index++ {
+		rows = append(rows, normalize.Row{Key: normalize.RowKey{Kind: normalize.EventKeys, Key: fmt.Sprintf("k%d", index)}, Cells: map[string]normalize.Cell{"BilledCost": {Text: "1.25"}, "BillingCurrency": {Text: "USD"}}})
+	}
+	_, err = f.norm.Check("ws1", id, 1, rows)
 	f.must(err, "check run")
 	state, reasons, err := f.norm.Close("ws1", id)
 	if err != nil || state != normalize.Closed {
@@ -221,6 +255,8 @@ func bare(t testing.TB) *fixture {
 	f.must(err, "intake")
 	f.norm, err = normalize.NewRegistry(normalizeLimits, profile, f.clock)
 	f.must(err, "normalize")
+	f.inputs = &fixtureInputs{source: normalizeinputs.Source{Intake: f.intake, Page: intakeLimits.Page}}
+	f.must(f.norm.UseInputs(f.inputs), "inputs")
 	f.store, err = evidencestore.New(evidencestore.Config{BudgetMiB: 16})
 	f.must(err, "store")
 	f.registry, err = evidence.NewRegistry(evidence.Limits{Workspaces: 4, Tombstones: 100, RecordDays: 30, Artifacts: 100, Bundles: 20, Holds: 10, Gaps: 10, Instances: 4, Items: 40, HoldBundles: 10, Restricted: 10, Page: 10, Listed: 10}, f.clock, f.store)

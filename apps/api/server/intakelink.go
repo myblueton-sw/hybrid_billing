@@ -54,5 +54,7 @@ func (s *Server) linkIntake() error {
 	if s.chargeProducer == nil || s.connectors == nil {
 		return nil
 	}
-	return s.chargeProducer.intake.UseLinker(intakeLinker{server: s})
+	linker := intakeLinker{server: s}
+	s.chargeProducer.links.use(linker)
+	return s.chargeProducer.intake.UseLinker(linker)
 }

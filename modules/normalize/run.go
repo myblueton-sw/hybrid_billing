@@ -62,6 +62,8 @@ type run struct {
 	contradiction   int
 	opened          time.Time
 	changed         time.Time
+	openedInputs    ManifestState
+	closedInputs    *ManifestState
 }
 
 func (r *Registry) bind(spec RunSpec, parsed map[string]map[string]*number) (*revision, map[int]map[string]*number, error) {
@@ -148,9 +150,28 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 		}
 	}
 	print := join(prints...)
+	if ws := r.locked(spec.WorkspaceID); ws != nil {
+		held := ws.runs[spec.ID]
+		var state State
+		conflict := held != nil && held.print != print
+		if held != nil {
+			state = held.state
+		}
+		ws.mu.Unlock()
+		if conflict {
+			return "", ErrConflict
+		}
+		if held != nil {
+			return state, nil
+		}
+	}
+	recorded, _, inputErr := r.inspect(spec)
 	bound, expected, refusal := r.bind(spec, parsed)
 	if refusal == nil {
 		refusal = r.capacity(spec)
+	}
+	if refusal == nil {
+		refusal = inputErr
 	}
 	reserved := refusal == nil && reserve(&r.rows, int64(spec.Rows), int64(r.limits.TotalRows))
 	kept := false
@@ -195,7 +216,7 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 		}
 	}
 	ws.runs[spec.ID] = &run{spec: stored, print: print, revision: bound, expected: expected, state: Open, chunks: map[int]string{}, records: map[int][]*record{},
-		keys: map[RowKey][]*record{}, unused: map[string]bool{}, held: spec.Rows, profileID: r.profile.ID(), profileRevision: r.profile.Revision(), opened: at, changed: at}
+		keys: map[RowKey][]*record{}, unused: map[string]bool{}, held: spec.Rows, openedInputs: recorded, profileID: r.profile.ID(), profileRevision: r.profile.Revision(), opened: at, changed: at}
 	ws.rows += spec.Rows
 	kept = true
 	return Open, nil
@@ -438,11 +459,24 @@ func (r *Registry) Close(workspaceID, id string) (State, []string, error) {
 	if ws == nil {
 		return "", nil, ErrNotFound
 	}
-	defer ws.mu.Unlock()
 	held := ws.runs[id]
+	var spec RunSpec
+	open := false
+	if held != nil {
+		spec, open = held.spec, held.state == Open
+	}
+	ws.mu.Unlock()
 	if held == nil {
 		return "", nil, ErrNotFound
 	}
+	var recorded ManifestState
+	var code string
+	var inputErr error
+	if open {
+		recorded, code, inputErr = r.inspect(spec)
+	}
+	ws.mu.Lock()
+	defer ws.mu.Unlock()
 	if held.state == Closed || held.state == Discarded {
 		return held.state, nil, nil
 	}
@@ -459,6 +493,10 @@ func (r *Registry) Close(workspaceID, id string) (State, []string, error) {
 	if len(reasons) > 0 {
 		return "", reasons, ErrRejected
 	}
+	if inputErr != nil {
+		return "", []string{code}, inputErr
+	}
+	held.closedInputs = &recorded
 	bound := held.revision
 	aim := bound.target
 	sums := map[int]map[string]*number{}

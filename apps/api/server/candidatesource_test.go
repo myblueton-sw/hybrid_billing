@@ -196,9 +196,14 @@ func TestSourceAssemblyRefusesUnrelatedRecords(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if _, err := p.normal.Open(spec); err != nil {
-					t.Fatal(err)
+				if _, err := p.normal.Open(spec); !errors.Is(err, normalize.ErrSubjectMismatch) {
+					t.Fatal("a run opened on a manifest that intake never published", err)
 				}
+				p.domain.Unlock()
+				if _, err := p.capture("workspace", "normalized", "candidate", b); err == nil || len(p.candidates.records) != 0 {
+					t.Fatal("unowned run captured")
+				}
+				return
 			} else {
 				if _, _, err := p.intake.Register(prepared.specs[0]); err != nil {
 					t.Fatal(err)

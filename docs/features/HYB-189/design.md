@@ -471,3 +471,43 @@ Conditions for HYB-460, when connectors are wired:
 - Connector-fed cost runs require `provider_original` explicitly; an empty feed is not accepted.
 
 Residual (HYB-460 and D07): a pro forma or distributor file uploaded through intake carries no kind. Only the step 3 mapping meanings stop a cost mapping from reading it as cost.
+
+## Step 5 implementation
+
+Implemented on branch `feat/HYB-189-step5-links` from main `877b10b4`. The financial and tenant reviews are still outstanding.
+
+- **Port (`modules/normalize/inputs.go`).**
+  - `Inputs.Manifest(subject, number)` returns a `ManifestState`: number, latest number, records, unavailable originals, and one `LinkState` per collection of the manifest's artifacts.
+  - `normalize` does not import intake. The registry takes the port once through `UseInputs`.
+  - Without a port, `Open` is refused with `inputs_unavailable`, which is the conservative zero value.
+- **Checks.** `Open`, `Close` and the new `Recheck` refuse with errors that wrap `ErrRejected`:
+  - `subject_mismatch`: the manifest is missing in this workspace and subject, or has another number;
+  - `manifest_not_latest`;
+  - `originals_unavailable`;
+  - `record_mismatch`: the record count differs from the run's rows;
+  - `collection_not_countable`: a link is not effective, not countable, or stale;
+  - `inputs_unavailable`: the port could not be read.
+
+  A refused `Close` returns the code as its reason, and the run stays open.
+- **Lock order.** The port is read with no normalize lock held. `Open` checks for an identical repeat under the workspace lock, releases it, reads the port, and then runs the locked path, which checks for a repeat again. `Close` reads the run's spec, releases the lock, reads the port, and relocks. An identical `Open` repeat, or a `Close` of a run that is no longer open, does not read the port. A test calls back into the registry from inside the port to show that nothing is held.
+- **Recorded state.** The run keeps the `ManifestState` from `Open`, and from a successful `Close`, for step 7. `Recorded` reads them. They are not added to `RunView`, so encodings are unchanged.
+- **Adapter (`modules/normalizeinputs`).**
+  - `Source` reads intake's `Manifest`, `Status.Latest` and the record pages, then each distinct artifact's collection.
+  - With a `Link` function, it asks the HYB-187 linker live. Without one, it uses the link state the artifact recorded at registration; evidence reproduction uses this, over its replay intake registry.
+- **Server.**
+  - `newNormalizedCharges` gives the registry a `Source` over its intake.
+  - The live linker is set in `linkIntake` through `chargeLinks` (`apps/api/server/normalizelink.go`). With no linker, a manifest that has a collection is refused.
+  - Capture calls `Recheck`, and a refusal there becomes `errCandidateConflict` (409 `evidence_stale`).
+- **Tests.** Every refusal, with nothing written; the collection stopping counting between `Open` and `Close`, and after close at use; superseded and unavailable originals against a real intake registry; and a `-race` test of concurrent closes while the link flips. All pins are unchanged.
+- **Deviations.**
+  - `Check` does not yet match each row key and digest to a manifest record (`record_mismatch` covers the count only). Rows carry no record digest today, and that match needs its own change to the row contract.
+  - Two server tests built a run on a manifest that intake never published. That is now refused, so they assert the refusal instead.
+  - The evidencelink test fixture can force a manifest state for its two runs on unpublished manifests, which test verification refusals.
+
+## Step 5 review carry-forwards
+
+The financial and tenant review approved step 5 with no blocking findings.
+
+**Prerequisite for steps 6 and 10.** `Check` must match each row's key and digest to a manifest record. This must land before step 6 lets a run count and before step 10 opens runs. Today only the count is checked. The only production caller, the sample path, already compares its rows to the manifest (approvalnormalized.go:315).
+
+**Recorded state in reproduction.** Reproduction uses the recorded link state, which can restore a link that has since stopped counting. The effect stays inside the isolated replay registry and counts nothing.

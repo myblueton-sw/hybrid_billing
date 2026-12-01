@@ -116,7 +116,7 @@ func TestOpenRepeatsConflictsAndBinding(t *testing.T) {
 		"provider":        func(x *RunSpec) { x.Mapping.Provider = "gcp" },
 		"scope":           func(x *RunSpec) { x.Input.Scope = "payer-2" },
 		"period":          func(x *RunSpec) { x.Input.Period = "2026-11" },
-		"manifest":        func(x *RunSpec) { x.Input.Manifest = 2 },
+		"manifest":        func(x *RunSpec) { x.Input.Manifest = 9 },
 		"chunks":          func(x *RunSpec) { x.Chunks = 1 },
 		"rows":            func(x *RunSpec) { x.Rows = 3 },
 		"no window":       func(x *RunSpec) { x.Window = nil },
@@ -479,7 +479,7 @@ func TestSourceUsesNoFloatingPoint(t *testing.T) {
 			t.Fatalf("%s uses %q", file, found)
 		}
 	}
-	if checked != 8 {
+	if checked != 9 {
 		t.Fatalf("%d source files checked", checked)
 	}
 	if !banned.MatchString("x := float64(1)") || !banned.MatchString(`strconv.ParseFloat(s, 64)`) || !banned.MatchString(`fmt.Sprintf("%.2f", v)`) || !banned.MatchString("new(big.Rat)") {

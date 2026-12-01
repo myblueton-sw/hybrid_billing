@@ -397,6 +397,11 @@ func (r *Registry) GrantRole(workspace, id string, expected uint64, write string
 	if !found.path.connected() || found.active[role].active(at) {
 		return Result{}, ErrRejected
 	}
+	for other, held := range found.active {
+		if other != role && held.active(at) && held.holder == holder {
+			return Result{}, ErrRejected
+		}
+	}
 	r.guard(found, at, EvidenceLapsed)
 	made := &grant{number: uint64(len(found.grants)) + 1, role: role, holder: holder, at: at, condition: condition}
 	if role == Setup {

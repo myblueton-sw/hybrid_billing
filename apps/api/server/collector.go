@@ -202,6 +202,9 @@ func (c *collector) prepare(req collectRequest) (*collecting, error) {
 	if err := s.connectors.Recheck(req.Workspace, req.Connection); err != nil {
 		return nil, collectRefusal{Reason: collectUnbound, Cause: err}
 	}
+	if !s.roles.reading(req.Workspace, req.Connection) {
+		return nil, collectRefusal{Reason: collectReaderMissing}
+	}
 	stated := binding.Binding
 	entry, known := c.adapters[stated.Provider]
 	if !known {
@@ -229,6 +232,9 @@ func (c *collector) prepare(req collectRequest) (*collecting, error) {
 
 func (x *collecting) call(ctx context.Context, attempt func() error) error {
 	for {
+		if !x.c.s.roles.reading(x.req.Workspace, x.req.Connection) {
+			return collectRefusal{Reason: collectReaderMissing}
+		}
 		if err := x.c.spend(x.lineage); err != nil {
 			x.exhausted()
 			return err

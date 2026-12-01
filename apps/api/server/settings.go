@@ -155,6 +155,8 @@ type AccessSettings struct {
 	NormalizeJournalMiB    int
 	NormalizeRetentionDays int
 	NormalizeDiscardedDays int
+	RoleSetupDays          int
+	RoleReaderDays         int
 }
 
 type AccessSetting struct {
@@ -262,7 +264,7 @@ func CredentialSettingList() []AccessSetting {
 }
 
 func settingGroups() [][]AccessSetting {
-	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings, erpSettings, evidenceSettings, connectorSettings, intakeSettings, normalizeSettings}
+	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings, erpSettings, evidenceSettings, connectorSettings, intakeSettings, normalizeSettings, sourceRoleSettings}
 }
 
 func allSettings() []AccessSetting {

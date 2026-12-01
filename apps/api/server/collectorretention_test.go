@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"github.com/myblueton-sw/hybrid_billing/modules/onboarding"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"net/http"
@@ -58,6 +59,12 @@ func TestEvictionSurvivesARestartAndForgetsEmptiedBudgets(t *testing.T) {
 		t.Errorf("budgets after a restart: october %d september %d", again.s.collector.spent(octoberLine), again.s.collector.spent(septemberLine))
 	}
 	again.declare()
+	if _, err := again.run(request("duplicate", connectors.FetchCosts, september)); err == nil {
+		t.Fatal("a reader past its period still collects")
+	}
+	if err := again.s.roles.grant("w1", "conn-sim", sourcesim.Provider, onboarding.CollectorReader, "collector:conn-sim"); err != nil {
+		t.Fatal(err)
+	}
 	var refusal connectors.Refusal
 	if _, err := again.run(request("duplicate", connectors.FetchCosts, september)); !errors.As(err, &refusal) || refusal.Reason != connectors.ReasonTombstoned {
 		t.Errorf("a run reusing a tombstoned id: %v", err)

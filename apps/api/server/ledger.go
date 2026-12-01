@@ -96,6 +96,9 @@ func (s *Server) Close() error {
 	if s.normalizeJournal != nil {
 		errs = append(errs, s.normalizeJournal.Close())
 	}
+	if s.roleJournal != nil {
+		errs = append(errs, s.roleJournal.Close())
+	}
 	if s.connectorJournal != nil {
 		errs = append(errs, s.connectorJournal.Close())
 	}

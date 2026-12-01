@@ -194,7 +194,7 @@ func (f *fixture) openRun(id string, input normalize.Input) {
 
 var intakeLimits = intake.Limits{MaxSize: 1000, MaxRatio: 10, Chunks: 10, ChunkRecords: 100, Artifacts: 100, Records: 1000, Manifests: 10, Page: 2, Listed: 3, TotalArtifacts: 1000, TotalRecords: 100000, AllowBehind: true, AllowSameBytes: true}
 
-var normalizeLimits = normalize.Limits{Targets: 4, Fields: 8, Mappings: 4, Revisions: 4, Runs: 10, Chunks: 4, ChunkRows: 100, Rows: 1000, Cells: 8, Text: 64, Findings: 100, Unused: 3, Page: 10}
+var normalizeLimits = normalize.Limits{Targets: 4, Fields: 8, Mappings: 4, Revisions: 4, Runs: 10, Chunks: 4, ChunkRows: 100, Rows: 1000, WorkspaceRows: 1000, Workspaces: 4, TotalRows: 1000, Cells: 8, Text: 64, Findings: 100, Unused: 3, Page: 10}
 
 func newFixture(t testing.TB) *fixture {
 	t.Helper()

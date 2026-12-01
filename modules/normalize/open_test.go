@@ -188,15 +188,17 @@ func TestOpenRepeatsConflictsAndBinding(t *testing.T) {
 }
 
 func TestAbandonDiscardAndRowsGivenBack(t *testing.T) {
-	h := newHarness(t, func(l *Limits) { l.Rows = 5 })
+	h := newHarness(t, func(l *Limits) { l.Rows, l.WorkspaceRows = 5, 6 })
 	h.declare(fullEntries())
 	three := []Row{good("a", "1", "USD"), good("b", "1", "USD"), good("c", "x", "USD")}
 	h.open(spec("r1", 2, 4))
 	h.check("r1", 1, three...)
-	h.open(spec("r2", 1, 3))
 	before := h.r.dump()
-	_, err := h.r.Check("ws1", "r2", 1, three)
-	wantErr(t, err, ErrLimit, "six of five")
+	_, err := h.r.Open(spec("r2", 1, 3))
+	wantErr(t, err, ErrLimit, "seven of six reserved")
+	h.unchanged(before, "seven of six reserved")
+	h.open(spec("r2", 2, 2))
+	before = h.r.dump()
 	for _, bad := range []AbandonReason{"", "wrong_input", "other"} {
 		wantErr(t, h.r.Abandon("ws1", "r1", bad), ErrInvalid, "abandon reason")
 	}
@@ -218,8 +220,8 @@ func TestAbandonDiscardAndRowsGivenBack(t *testing.T) {
 	}
 	h.unchanged(before, "refusals")
 	h.check("r2", 1, good("x", "1", "USD"), good("y", "1", "USD"))
-	if h.r.workspaces["ws1"].rows != 5 {
-		t.Fatal("five of five")
+	if h.r.workspaces["ws1"].rows != 6 || h.r.rows.Load() != 6 {
+		t.Fatal("six of six")
 	}
 	h.clock.advance(time.Minute)
 	for _, reason := range []AbandonReason{TransferFailed, Superseded, AbandonedBy} {
@@ -261,7 +263,7 @@ func TestAbandonDiscardAndRowsGivenBack(t *testing.T) {
 
 	h.check("r2", 1, good("x", "1", "USD"), good("y", "1", "USD"))
 	_, _, err = h.r.Close("ws1", "r2")
-	wantErr(t, err, ErrRejected, "two of three rows")
+	wantErr(t, err, ErrRejected, "one of two chunks")
 	if err := h.r.Abandon("ws1", "r2", TransferFailed); err != nil {
 		t.Fatal(err)
 	}
@@ -475,7 +477,7 @@ func TestSourceUsesNoFloatingPoint(t *testing.T) {
 			t.Fatalf("%s uses %q", file, found)
 		}
 	}
-	if checked != 5 {
+	if checked != 6 {
 		t.Fatalf("%d source files checked", checked)
 	}
 	if !banned.MatchString("x := float64(1)") || !banned.MatchString(`strconv.ParseFloat(s, 64)`) || !banned.MatchString(`fmt.Sprintf("%.2f", v)`) || !banned.MatchString("new(big.Rat)") {

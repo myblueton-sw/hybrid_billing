@@ -298,3 +298,49 @@ Each step merges on its own, keeps `go test -race ./...` and `pytest` green, kee
 ## Re-review note
 
 The bounded re-review approved B1 and B2. One addition: step 2 already changes `Target`, because it adds the billing period pair and its checks. The v5/v6 reproduction compatibility test therefore runs from step 2, not only from step 11.
+
+## Step 1 implementation
+
+Implemented on branch `feat/HYB-189-step1-locks` from main `cb016a6f`. The independent DBA review is still outstanding.
+
+- **Locks (`modules/normalize/locks.go`).**
+  - Each workspace has its own mutex.
+  - The registry mutex guards only the workspace map and the clock.
+  - Targets and mappings sit under a read-write lock. Revisions and targets do not change once stored, so a run reads its bound revision without that lock.
+  - No path holds the registry lock or the definitions lock together with a workspace lock. `Open` binds the revision under a read lock, releases it, reserves, and only then locks the workspace.
+- **Limits.**
+  - `Limits.Rows` now means rows per run.
+  - New `WorkspaceRows`, `Workspaces` and `TotalRows`.
+  - `NewRegistry` refuses 0 or a negative value for each limit, and refuses the order unless `Rows <= WorkspaceRows <= TotalRows`.
+- **Reservation at `Open`.**
+  - `Open` reserves the run's declared rows against the installation counter atomically, before taking the workspace lock. It then reserves them against the workspace under that lock.
+  - A `defer` keyed on `kept` gives the reservation back on every refusal, on an identical repeat and on a panic.
+  - `Abandon`, `Discard` and a contradiction (`Inconsistent`) give back both reservations.
+  - A refused `Open` admits no new workspace. Admission checks `Workspaces` under the registry lock.
+- **Settings (`apps/api/server/normalizesettings.go`).**
+  - `normalize_runs` (1000), `normalize_run_rows` (2000000), `normalize_workspace_rows` (20000000), `normalize_workspaces` (1000) and `normalize_rows_total` (200000000).
+  - Startup refuses `normalize_run_rows` above `normalize_workspace_rows`, and `normalize_workspace_rows` above `normalize_rows_total`.
+  - If every setting in the group is 0, the group takes the defaults. A single 0 is out of range and refuses start.
+  - Chunks are `ceil(run rows / 1000)`.
+  - The charge producer and the evidence reproducer still share the one `normalize.Limits` value (`parts.charges.limits`).
+- **Deviations.**
+  - `Check` now refuses rows beyond the run's declared rows with `ErrRejected`. Before, it accepted them, and `Close` then answered `rows_differ`. A reservation cannot be exceeded.
+  - The workspace limit is checked under the registry lock, not as an atomic counter. A workspace emptied by abandonment still counts until retention (step 8).
+  - Time is read before the workspace lock, as in intake. Two concurrent steps on one run may therefore record times in a different order from the order in which they apply.
+  - No cached view was introduced, so no cache property test was added.
+- **Tests.** `modules/normalize/locks_test.go` covers:
+  - limits that are zero or out of order;
+  - reservation and release across the workspace and the installation;
+  - the workspace cap;
+  - release on every refused path, and on a panic, with the lock freed afterwards;
+  - one workspace's held lock not blocking another;
+  - a `-race` concurrency test across workspaces that samples the installation cap.
+
+  `apps/api/server/normalizesettings_test.go` covers ranges, order, all-zero defaults and wiring. Existing tests were changed for rows being reserved at `Open`.
+
+## Step 1 review carry-forwards
+
+The tenant and financial review approved step 1 with no blocking findings.
+- **Deviation 5 (verified).** Reproduction derives the chunk count from the preserved plan's `ChunkRows` (evidencelink/reproduce.go:485). `Limits.Chunks` is only an upper cap, and raising it cannot refuse or change any preserved run.
+- **Timestamps.** Time is read before the workspace lock, so timestamps do not order concurrent operations.
+- **Empty workspaces.** A workspace emptied by abandonment still counts toward `Workspaces` until step 8.

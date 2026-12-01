@@ -29,7 +29,7 @@ func testProfile(t testing.TB) decimal.Profile {
 }
 
 func testLimits() Limits {
-	return Limits{Targets: 20, Fields: 12, Mappings: 20, Revisions: 20, Runs: 200, Chunks: 200, ChunkRows: 1000, Rows: 1000000, Cells: 16, Text: 64, Findings: 1000, Unused: 3, Page: 100}
+	return Limits{Targets: 20, Fields: 12, Mappings: 20, Revisions: 20, Runs: 200, Chunks: 200, ChunkRows: 1000, Rows: 1000000, WorkspaceRows: 1000000, Workspaces: 20, TotalRows: 4000000, Cells: 16, Text: 64, Findings: 1000, Unused: 3, Page: 100}
 }
 
 type harness struct {
@@ -248,9 +248,9 @@ func counts(view RunView) string {
 }
 
 func (r *Registry) dump() string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	var lines []string
+	r.defs.RLock()
+	defer r.defs.RUnlock()
+	lines := []string{fmt.Sprintf("total rows=%d", r.rows.Load())}
 	for id, held := range r.targets {
 		lines = append(lines, "target "+id+" "+held.print)
 	}
@@ -259,7 +259,14 @@ func (r *Registry) dump() string {
 			lines = append(lines, fmt.Sprintf("mapping %v %d %s %s", key, revision.number, revision.print, revision.at.Format(time.RFC3339Nano)))
 		}
 	}
+	r.mu.Lock()
+	spaces := map[string]*workspace{}
 	for id, ws := range r.workspaces {
+		spaces[id] = ws
+	}
+	r.mu.Unlock()
+	for id, ws := range spaces {
+		ws.mu.Lock()
 		lines = append(lines, fmt.Sprintf("ws %s rows=%d", id, ws.rows))
 		for runID, held := range ws.runs {
 			var chunks []string
@@ -270,6 +277,7 @@ func (r *Registry) dump() string {
 			lines = append(lines, fmt.Sprintf("run %s/%s %s %s %v %d %v held=%d unused=%d %v %v %v rows=%d findings=%d/%d apart=%d %v %s %s %d %s %s", id, runID, held.print, held.state, chunks, held.checked, held.counts, held.held, len(held.unused),
 				held.sums, held.format, held.billing, len(held.rows), len(held.findings), held.findingsTotal, len(held.apart), held.names, held.abandon, held.discard, held.contradiction, held.opened.Format(time.RFC3339Nano), held.changed.Format(time.RFC3339Nano)))
 		}
+		ws.mu.Unlock()
 	}
 	sort.Strings(lines)
 	return strings.Join(lines, "\n")

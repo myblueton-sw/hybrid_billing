@@ -46,7 +46,7 @@ func normalizedFixtureSetupWith(t *testing.T, transform bool, alter func([]norma
 		{Name: "start", Kind: normalize.Time}, {Name: "end", Kind: normalize.Time}, {Name: "note", Kind: normalize.Text},
 		{Name: "quantity", Kind: normalize.Quantity}, {Name: "service", Kind: normalize.Text},
 	}}
-	limits := normalize.Limits{Targets: 2, Fields: 10, Mappings: 10, Revisions: 10, Runs: 10, Chunks: 10, ChunkRows: 10, Rows: 100, Cells: 10, Text: 128, Findings: 100, Unused: 10, Page: 1}
+	limits := normalize.Limits{Targets: 2, Fields: 10, Mappings: 10, Revisions: 10, Runs: 10, Chunks: 10, ChunkRows: 10, Rows: 100, WorkspaceRows: 100, Workspaces: 4, TotalRows: 100, Cells: 10, Text: 128, Findings: 100, Unused: 10, Page: 1}
 	orgs, err := organizations.NewRegistry("installation")
 	if err != nil {
 		t.Fatal(err)

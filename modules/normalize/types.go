@@ -331,21 +331,25 @@ type RunView struct {
 }
 
 type Limits struct {
-	Targets   int
-	Fields    int
-	Mappings  int
-	Revisions int
-	Runs      int
-	Chunks    int
-	ChunkRows int
-	Rows      int
-	Cells     int
-	Text      int
-	Findings  int
-	Unused    int
-	Page      int
+	Targets       int
+	Fields        int
+	Mappings      int
+	Revisions     int
+	Runs          int
+	Chunks        int
+	ChunkRows     int
+	Rows          int
+	WorkspaceRows int
+	Workspaces    int
+	TotalRows     int
+	Cells         int
+	Text          int
+	Findings      int
+	Unused        int
+	Page          int
 }
 
 func (l Limits) valid() bool {
-	return l.Targets > 0 && l.Fields > 0 && l.Mappings > 0 && l.Revisions > 0 && l.Runs > 0 && l.Chunks > 0 && l.ChunkRows > 0 && l.Rows > 0 && l.Cells > 0 && l.Text > 0 && l.Findings > 0 && l.Unused > 0 && l.Page > 0
+	return l.Targets > 0 && l.Fields > 0 && l.Mappings > 0 && l.Revisions > 0 && l.Runs > 0 && l.Chunks > 0 && l.ChunkRows > 0 && l.Rows > 0 && l.Cells > 0 && l.Text > 0 && l.Findings > 0 && l.Unused > 0 && l.Page > 0 &&
+		l.Workspaces > 0 && l.Rows <= l.WorkspaceRows && l.WorkspaceRows <= l.TotalRows
 }

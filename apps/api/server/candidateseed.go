@@ -33,7 +33,7 @@ func (s *Server) newChargeProducer(settings AccessSettings, scanner, seed string
 		{Name: "start", Kind: normalize.Time, Format: true}, {Name: "end", Kind: normalize.Time, Format: true},
 		{Name: "class", Kind: normalize.Text, Format: true}, {Name: "service", Kind: normalize.Text, Format: true},
 	}}
-	limits := normalize.Limits{Targets: 10, Fields: 20, Mappings: 20, Revisions: 20, Runs: 1000, Chunks: 100, ChunkRows: candidateChunkRows, Rows: 100000, Cells: 20, Text: 128, Findings: 1000, Unused: 20, Page: 100}
+	limits := settings.normalizeLimits()
 	p, err := newNormalizedCharges(s.orgs, s.lifecycles, &s.domain, limits, settings.intakeLimits(candidatePage(limits)), files, candidateProfile(), target, s.clock)
 	if err != nil {
 		return nil, err

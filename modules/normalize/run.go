@@ -64,17 +64,44 @@ type run struct {
 	changed         time.Time
 }
 
-func (r *Registry) find(workspaceID, id string) (*workspace, *run) {
-	ws := r.workspaces[workspaceID]
-	if ws == nil {
-		return nil, nil
+func (r *Registry) bind(spec RunSpec, parsed map[string]map[string]*number) (*revision, map[int]map[string]*number, error) {
+	r.defs.RLock()
+	defer r.defs.RUnlock()
+	revisions := r.mappings[spec.Mapping]
+	if spec.Revision > uint64(len(revisions)) {
+		return nil, nil, ErrNotFound
 	}
-	return ws, ws.runs[id]
+	bound := revisions[spec.Revision-1]
+	if spec.Revision != uint64(len(revisions)) || spec.Window != nil && !bound.period {
+		return nil, nil, ErrRejected
+	}
+	expected := map[int]map[string]*number{}
+	for field, sums := range parsed {
+		position, known := bound.target.index[field]
+		if !known || bound.target.stated.Fields[position].Kind != Cost || bound.entries[position].Missing != "" {
+			return nil, nil, ErrRejected
+		}
+		expected[position] = sums
+	}
+	return bound, expected, nil
+}
+
+func (r *Registry) capacity(spec RunSpec) error {
+	if spec.Chunks > r.limits.Chunks {
+		return ErrLimit
+	}
+	if spec.Rows/spec.Chunks > r.limits.ChunkRows || spec.Rows/spec.Chunks == r.limits.ChunkRows && spec.Rows%spec.Chunks != 0 {
+		return ErrInvalid
+	}
+	if spec.Rows > r.limits.Rows || spec.Rows > r.limits.WorkspaceRows {
+		return ErrLimit
+	}
+	return nil
 }
 
 func (r *Registry) Open(spec RunSpec) (State, error) {
-	defer r.leave()
-	if !r.enter() || !validID(spec.WorkspaceID) || !validID(spec.ID) || !spec.Mapping.valid() || spec.Revision < 1 {
+	at, ok := r.now()
+	if !ok || !validID(spec.WorkspaceID) || !validID(spec.ID) || !spec.Mapping.valid() || spec.Revision < 1 {
 		return "", ErrInvalid
 	}
 	if !validID(spec.Input.Scope) || !validID(spec.Input.Period) || spec.Input.Manifest < 1 || spec.Chunks < 1 || spec.Rows < spec.Chunks {
@@ -115,43 +142,43 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 		}
 	}
 	print := join(prints...)
-	ws := r.workspaces[spec.WorkspaceID]
-	if ws != nil {
-		if held := ws.runs[spec.ID]; held != nil {
-			if held.print != print {
-				return "", ErrConflict
-			}
-			return held.state, nil
+	bound, expected, refusal := r.bind(spec, parsed)
+	if refusal == nil {
+		refusal = r.capacity(spec)
+	}
+	reserved := refusal == nil && reserve(&r.rows, int64(spec.Rows), int64(r.limits.TotalRows))
+	kept := false
+	defer func() {
+		if reserved && !kept {
+			r.rows.Add(-int64(spec.Rows))
 		}
-	}
-	revisions := r.mappings[spec.Mapping]
-	if spec.Revision > uint64(len(revisions)) {
-		return "", ErrNotFound
-	}
-	bound := revisions[spec.Revision-1]
-	if spec.Revision != uint64(len(revisions)) || spec.Window != nil && !bound.period {
-		return "", ErrRejected
-	}
-	expected := map[int]map[string]*number{}
-	for field, sums := range parsed {
-		position, known := bound.target.index[field]
-		if !known || bound.target.stated.Fields[position].Kind != Cost || bound.entries[position].Missing != "" {
-			return "", ErrRejected
-		}
-		expected[position] = sums
-	}
-	if spec.Chunks > r.limits.Chunks {
-		return "", ErrLimit
-	}
-	if spec.Rows/spec.Chunks > r.limits.ChunkRows || spec.Rows/spec.Chunks == r.limits.ChunkRows && spec.Rows%spec.Chunks != 0 {
-		return "", ErrInvalid
-	}
-	if spec.Rows > r.limits.Rows || ws != nil && len(ws.runs) >= r.limits.Runs {
-		return "", ErrLimit
-	}
+	}()
+	ws := r.space(spec.WorkspaceID)
 	if ws == nil {
-		ws = &workspace{runs: map[string]*run{}}
-		r.workspaces[spec.WorkspaceID] = ws
+		if refusal != nil {
+			return "", refusal
+		}
+		if !reserved {
+			return "", ErrLimit
+		}
+		var err error
+		if ws, err = r.admit(spec.WorkspaceID); err != nil {
+			return "", err
+		}
+	}
+	ws.mu.Lock()
+	defer ws.mu.Unlock()
+	if held := ws.runs[spec.ID]; held != nil {
+		if held.print != print {
+			return "", ErrConflict
+		}
+		return held.state, nil
+	}
+	if refusal != nil {
+		return "", refusal
+	}
+	if !reserved || len(ws.runs) >= r.limits.Runs || spec.Rows > r.limits.WorkspaceRows-ws.rows {
+		return "", ErrLimit
 	}
 	stored := spec
 	if spec.Window != nil {
@@ -165,7 +192,9 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 		}
 	}
 	ws.runs[spec.ID] = &run{spec: stored, print: print, revision: bound, expected: expected, state: Open, chunks: map[int]string{}, records: map[int][]*record{},
-		keys: map[RowKey][]*record{}, unused: map[string]bool{}, profileID: r.profile.ID(), profileRevision: r.profile.Revision(), opened: r.last, changed: r.last}
+		keys: map[RowKey][]*record{}, unused: map[string]bool{}, held: spec.Rows, profileID: r.profile.ID(), profileRevision: r.profile.Revision(), opened: at, changed: at}
+	ws.rows += spec.Rows
+	kept = true
 	return Open, nil
 }
 
@@ -209,20 +238,26 @@ func (r *Registry) digest(rows []Row) (string, bool) {
 
 func (r *Registry) drop(ws *workspace, held *run) {
 	ws.rows -= held.held
+	r.rows.Add(-int64(held.held))
 	held.held = 0
 	held.records, held.keys, held.rows, held.findings, held.apart, held.unused = nil, nil, nil, nil, nil, nil
 }
 
 func (r *Registry) Check(workspaceID, id string, chunk int, rows []Row) (State, error) {
-	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(id) || chunk < 1 || len(rows) == 0 || len(rows) > r.limits.ChunkRows {
+	at, ok := r.now()
+	if !ok || !validID(workspaceID) || !validID(id) || chunk < 1 || len(rows) == 0 || len(rows) > r.limits.ChunkRows {
 		return "", ErrInvalid
 	}
 	sent, formed := r.digest(rows)
 	if !formed {
 		return "", ErrInvalid
 	}
-	ws, held := r.find(workspaceID, id)
+	ws := r.locked(workspaceID)
+	if ws == nil {
+		return "", ErrNotFound
+	}
+	defer ws.mu.Unlock()
+	held := ws.runs[id]
 	if held == nil {
 		return "", ErrNotFound
 	}
@@ -237,12 +272,12 @@ func (r *Registry) Check(workspaceID, id string, chunk int, rows []Row) (State, 
 		return "", ErrRejected
 	}
 	if known {
-		held.state, held.contradiction, held.changed = Inconsistent, chunk, r.last
+		held.state, held.contradiction, held.changed = Inconsistent, chunk, at
 		r.drop(ws, held)
 		return held.state, nil
 	}
-	if len(rows) > r.limits.Rows-ws.rows {
-		return "", ErrLimit
+	if len(rows) > held.spec.Rows-held.checked {
+		return "", ErrRejected
 	}
 	made := make([]*record, len(rows))
 	for position, row := range rows {
@@ -262,8 +297,6 @@ func (r *Registry) Check(workspaceID, id string, chunk int, rows []Row) (State, 
 	held.chunks[chunk] = sent
 	held.records[chunk] = made
 	held.checked += len(rows)
-	held.held += len(rows)
-	ws.rows += len(rows)
 	return held.state, nil
 }
 
@@ -369,11 +402,16 @@ func (r *Registry) judge(held *run, chunk, position int, row Row) *record {
 }
 
 func (r *Registry) Close(workspaceID, id string) (State, []string, error) {
-	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(id) {
+	at, ok := r.now()
+	if !ok || !validID(workspaceID) || !validID(id) {
 		return "", nil, ErrInvalid
 	}
-	_, held := r.find(workspaceID, id)
+	ws := r.locked(workspaceID)
+	if ws == nil {
+		return "", nil, ErrNotFound
+	}
+	defer ws.mu.Unlock()
+	held := ws.runs[id]
 	if held == nil {
 		return "", nil, ErrNotFound
 	}
@@ -505,16 +543,21 @@ func (r *Registry) Close(workspaceID, id string) (State, []string, error) {
 		billing.Result = NotReady
 	}
 	held.format, held.billing = format, billing
-	held.state, held.changed = Closed, r.last
+	held.state, held.changed = Closed, at
 	return held.state, nil, nil
 }
 
 func (r *Registry) Abandon(workspaceID, id string, reason AbandonReason) error {
-	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(id) || !reason.known() {
+	at, ok := r.now()
+	if !ok || !validID(workspaceID) || !validID(id) || !reason.known() {
 		return ErrInvalid
 	}
-	ws, held := r.find(workspaceID, id)
+	ws := r.locked(workspaceID)
+	if ws == nil {
+		return ErrNotFound
+	}
+	defer ws.mu.Unlock()
+	held := ws.runs[id]
 	if held == nil {
 		return ErrNotFound
 	}
@@ -527,17 +570,22 @@ func (r *Registry) Abandon(workspaceID, id string, reason AbandonReason) error {
 	if held.state != Open {
 		return ErrRejected
 	}
-	held.state, held.abandon, held.changed = Abandoned, reason, r.last
+	held.state, held.abandon, held.changed = Abandoned, reason, at
 	r.drop(ws, held)
 	return nil
 }
 
 func (r *Registry) Discard(workspaceID, id string, reason DiscardReason) error {
-	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(id) || !reason.known() {
+	at, ok := r.now()
+	if !ok || !validID(workspaceID) || !validID(id) || !reason.known() {
 		return ErrInvalid
 	}
-	ws, held := r.find(workspaceID, id)
+	ws := r.locked(workspaceID)
+	if ws == nil {
+		return ErrNotFound
+	}
+	defer ws.mu.Unlock()
+	held := ws.runs[id]
 	if held == nil {
 		return ErrNotFound
 	}
@@ -550,7 +598,7 @@ func (r *Registry) Discard(workspaceID, id string, reason DiscardReason) error {
 	if held.state != Closed {
 		return ErrRejected
 	}
-	held.state, held.discard, held.changed = Discarded, reason, r.last
+	held.state, held.discard, held.changed = Discarded, reason, at
 	r.drop(ws, held)
 	return nil
 }

@@ -78,6 +78,7 @@ type Target struct {
 	PeriodEnd    string
 	BillingStart string `json:",omitempty"`
 	BillingEnd   string `json:",omitempty"`
+	Model        Model  `json:",omitempty"`
 }
 
 type Transform string
@@ -208,6 +209,7 @@ type RunSpec struct {
 	Rows        int
 	Window      *Window
 	Expected    map[string]map[string]string
+	Feed        string `json:",omitempty"`
 }
 
 type State string
@@ -353,6 +355,7 @@ type RunView struct {
 	Contradiction   int
 	Opened          time.Time
 	Changed         time.Time
+	Model           Model `json:",omitempty"`
 }
 
 type Limits struct {

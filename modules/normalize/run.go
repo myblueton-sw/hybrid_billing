@@ -72,7 +72,7 @@ func (r *Registry) bind(spec RunSpec, parsed map[string]map[string]*number) (*re
 		return nil, nil, ErrNotFound
 	}
 	bound := revisions[spec.Revision-1]
-	if spec.Window != nil && !bound.period || spec.Window == nil && bound.billing {
+	if spec.Window != nil && !bound.period || spec.Window == nil && bound.billing || !bound.target.stated.Model.feeds(spec.Feed) {
 		return nil, nil, ErrRejected
 	}
 	expected := map[int]map[string]*number{}
@@ -114,6 +114,12 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 			return "", ErrInvalid
 		}
 		prints = append(prints, "window", spec.Window.From.UTC().Format(time.RFC3339Nano), spec.Window.To.UTC().Format(time.RFC3339Nano))
+	}
+	if spec.Feed != "" {
+		if !validID(spec.Feed) {
+			return "", ErrInvalid
+		}
+		prints = append(prints, "feed", spec.Feed)
 	}
 	fields := make([]string, 0, len(spec.Expected))
 	for field := range spec.Expected {

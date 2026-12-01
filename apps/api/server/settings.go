@@ -155,6 +155,8 @@ type AccessSettings struct {
 	NormalizeJournalMiB    int
 	NormalizeRetentionDays int
 	NormalizeDiscardedDays int
+	NormalizeSyncRows      int
+	NormalizeSyncMiB       int
 	RoleSetupDays          int
 	RoleReaderDays         int
 }

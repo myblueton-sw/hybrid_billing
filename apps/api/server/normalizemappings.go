@@ -33,7 +33,7 @@ func syntheticCloudEntries(target normalize.Target) []normalize.Entry {
 }
 
 func (s *Server) declareMapping(user string, key normalize.MappingKey, expected uint64, entries []normalize.Entry) (uint64, error) {
-	if !s.holdsRight(user, gate.AdministerInstallation, s.clock()) {
+	if !s.holdsRight(user, gate.DeclareMappings, s.clock()) {
 		return 0, errMappingDenied
 	}
 	if !syntheticMapping(key) {
@@ -43,7 +43,7 @@ func (s *Server) declareMapping(user string, key normalize.MappingKey, expected 
 }
 
 func (s *Server) mayAdoptMappings(user, workspace string) bool {
-	return workspace == s.bootWorkspace && s.holdsRight(user, gate.PublishInputs, s.clock())
+	return workspace == s.bootWorkspace && s.holdsRight(user, gate.AdoptMappings, s.clock())
 }
 
 func (s *Server) proposeMappingAdoption(user, workspace string, key normalize.MappingKey, revision uint64) (normalize.AdoptionView, error) {

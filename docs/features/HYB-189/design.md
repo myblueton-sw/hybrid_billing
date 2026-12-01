@@ -679,3 +679,59 @@ Implemented on branch `feat/HYB-189-step9-roles` from main `3f6fb895`. The tenan
 ## Step 9 review carry-forwards
 
 The tenant and permission review found one blocking problem: a failed role journal write did not fail closed. It was fixed, and the fix was approved on re-review. Condition for step 10: role reads must apply the same `failed` check.
+
+## Step 10 implementation
+
+Implemented on branch `feat/HYB-189-step10-commands` from main `7f8b5c51`. The tenant, permission, public-contract and financial reviews are still outstanding.
+
+- **Actions.**
+  - Five installation actions: `declare_mappings`, `adopt_mappings`, `run_normalization`, `replace_normalized_runs` and `administer_source_roles` (`auth.NormalizeRights`).
+  - They are for people only: every command refuses an API client and anyone who is not a human.
+  - The sample seed grants them to `sample-admin` and `sample-admin-2`.
+  - They replace the temporary rights:
+    - mapping declaration now needs `declare_mappings` instead of `administer_installation`;
+    - adoption needs `adopt_mappings` instead of `publish_inputs`;
+    - source roles need `administer_source_roles` instead of `administer_connectors`.
+- **Commands (`apps/api/server/normalizecmds.go`).** All take actor and workspace from the session, need a rationale and step-up, and use these rights:
+
+  | Command | Right |
+  | --- | --- |
+  | `normalization.mapping_declare` (synthetic-cloud template only; real providers refused) | `declare_mappings` |
+  | `mapping_adopt_propose`, `mapping_adopt_approve`, `mapping_adopt_withdraw` | `adopt_mappings` |
+  | `normalization_run`, `normalization_close`, `normalization_abandon`, `normalization_discard` | `run_normalization` |
+  | `normalized_run_replace_propose`, `normalized_run_replace_approve`, `normalized_run_replace_withdraw` | `replace_normalized_runs` |
+  | `source_role_grant`, `source_role_withdraw` | `administer_source_roles` |
+
+  - Approvals refuse self-approval (`self_approval_denied`). They recheck the proposer's right through the module's `entitled` check and answer `approval_stale` with `blocked_lost_right` when it is gone.
+  - Conflicts are resolved by replacement or by discard.
+- **`normalization_run`.**
+  - It reads the manifest's records, then each original's bytes from preservation, verified by digest.
+  - It re-parses them with the adopted revision's source columns, and pairs each parsed row with its manifest record by locator, carrying the record digest.
+  - It then opens, checks and closes the run on the adopted revision. Row-to-record matching (step 6) is enforced in `Check`, so a row outside the manifest is refused.
+  - Extraction-derived records are refused (`derived_rows_unsupported`).
+- **Reads (`normalizeread.go`).** All are workspace-scoped, admitted by any of the five rights, and answer 404 for another workspace's run:
+  - `GET /api/v1/normalization/runs/{id}`: an evicted run answers its tombstone.
+  - `/runs/{id}/rows`, with `limit` capped at 100.
+  - `/effective`: `usable`, `standing`, `counted_conflict` and a pending replacement.
+  - `/adoptions`.
+  - `/source-roles`: roles and the three guidance values. It answers 503 when the role registry has stopped, which is the step 9 condition.
+  - The OpenAPI document lists all five reads in `x-reads` with `x-additive: true`.
+- **Changed expectations.** Each change follows from the new actions or commands:
+  - `modules/auth/explain_test.go`: the installation action count goes from 23 to 28, and the test checks `NormalizeRights`.
+  - `modules/auth/integration_rights_test.go`: the separation sweep now includes `NormalizeRights`.
+  - `apps/api/server/trust_hold_test.go`: the mutating command count goes from 263 to 276. The eight changing commands are added to `holdRefused`, and the five withdrawal, abandon and discard commands to `holdAllowed`, matching their rows in `holdTable`.
+  - `apps/api/server/revocations_test.go`: the fixed grant call sites gain `normalizecmds.go grantNormalize AddGrant`, the seed grant of the five actions.
+  - `apps/api/server/resultauthorityreadsgolden_test.go`: the `pending_history`, `applied_history` and `ceilings` snapshots change. With the five seeded grants removed, the test passes unchanged, so the change comes only from those grants.
+- **Synchronous cap (approval condition).**
+  - `normalization_run` holds the command lock while it loads every record and re-checks every original. It therefore refuses with `invalid_stage` (`run_too_large_for_sync`) above `normalize_sync_rows` (50000, 1–1000000) manifest records, or above `normalize_sync_mib` (64, 1–4096) MiB of originals in total. Both are provisional.
+  - Both checks run before any original is read or any run is opened. Tests cover each cap, at it and over it.
+- **Run opener.** `RunSpec.Opener` (`omitempty`, not part of the run fingerprint, journaled with the spec) records who opened a run through the command. The opener is refused (`self_approval_denied`) as the approver of a replacement that would make that run counted.
+- **Residuals.**
+  - An asynchronous normalization job for runs above the synchronous caps.
+  - Replacement approval and the role commands work only in the boot workspace.
+  - Verified AR-03 extractions cannot be normalized yet (`derived_rows_unsupported`).
+- **Deviations.**
+  - `normalization_run` runs synchronously, not as a job, within the caps above.
+  - It sets no `Feed`. Uploads are cost-model runs; connector-fed runs, which must carry `provider_original`, wait for HYB-460.
+  - Pending adoptions and replacements are listed in a new `normalization_proposals` bulk-impact store, marked not rechecked like the intake and connector stores.
+  - An unknown run target answers 403, as for every command target.

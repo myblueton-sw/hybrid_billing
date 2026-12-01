@@ -17,12 +17,13 @@ func requestFor(action Action, workspace string) Request {
 	return Request{Action: action, Kind: InstallationKind, Resource: Resource{WorkspaceID: workspace}}
 }
 
-func TestInstallationActionsAreExactlyTheTwentyThree(t *testing.T) {
+func TestInstallationActionsAreExactlyTheTwentyEight(t *testing.T) {
 	named := map[Action]bool{"administer_installation": true, "trust_propose": true, "trust_validate": true, "trust_approve": true, "trust_activate": true,
 		"revoke_access_in_bulk": true, "administer_api_clients": true, "administer_modules": true, "approve_modules": true, "stop_modules": true,
 		"administer_channels": true, "approve_channels": true, "stop_channels": true, "reprocess_events": true, "cancel_job": true, "resolve_job_outcome": true,
 		"administer_connectors": true, "operate_collections": true, "approve_collection_counting": true,
-		"import_sources": true, "verify_extractions": true, "publish_inputs": true, "retire_sources": true}
+		"import_sources": true, "verify_extractions": true, "publish_inputs": true, "retire_sources": true,
+		"declare_mappings": true, "adopt_mappings": true, "run_normalization": true, "replace_normalized_runs": true, "administer_source_roles": true}
 	for action := range actions {
 		if InstallationAction(action) != named[action] {
 			t.Errorf("%s: %v", action, InstallationAction(action))
@@ -33,7 +34,7 @@ func TestInstallationActionsAreExactlyTheTwentyThree(t *testing.T) {
 			t.Errorf("%s is not in the catalogue", action)
 		}
 	}
-	if InstallationAction("trust_unknown") || InstallationAction("administer_integrations") || len(named) != 23 {
+	if InstallationAction("trust_unknown") || InstallationAction("administer_integrations") || len(named) != 28 {
 		t.Error("an unknown action is an installation action")
 	}
 	rights := IntegrationRights()
@@ -48,6 +49,10 @@ func TestInstallationActionsAreExactlyTheTwentyThree(t *testing.T) {
 	}
 	if intake := IntakeRights(); len(intake) != 4 || intake[0] != ImportSources || intake[1] != VerifyExtractions || intake[2] != PublishInputs || intake[3] != RetireSources {
 		t.Errorf("intake rights %v", intake)
+	}
+	if normalize := NormalizeRights(); len(normalize) != 5 || normalize[0] != DeclareMappings || normalize[1] != AdoptMappings || normalize[2] != RunNormalization ||
+		normalize[3] != ReplaceNormalizedRuns || normalize[4] != AdministerSourceRoles {
+		t.Errorf("normalize rights %v", normalize)
 	}
 	rights[0] = View
 	if IntegrationRights()[0] != AdministerAPIClients {

@@ -151,6 +151,7 @@ func TestGrantChangesHaveFixedCallSites(t *testing.T) {
 		"preservationcmds.go grantPreservation AddGrant":    true,
 		"connectorcmds.go grantConnectors AddGrant":         true,
 		"intakecmds.go grantIntake AddGrant":                true,
+		"normalizecmds.go grantNormalize AddGrant":          true,
 	}
 	entries, _ := os.ReadDir(".")
 	found := []string{}

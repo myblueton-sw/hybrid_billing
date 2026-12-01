@@ -13,6 +13,8 @@ var normalizeSettings = []AccessSetting{
 	{"normalize_journal_max_mib", "normalize-journal-max-mib", "MiB", 256, 1, 4096, func(s *AccessSettings) *int { return &s.NormalizeJournalMiB }},
 	{"normalize_retention_days", "normalize-retention-days", "days", 3650, 30, 36500, func(s *AccessSettings) *int { return &s.NormalizeRetentionDays }},
 	{"normalize_discarded_days", "normalize-discarded-days", "days", 90, 1, 3650, func(s *AccessSettings) *int { return &s.NormalizeDiscardedDays }},
+	{"normalize_sync_rows", "normalize-sync-rows", "rows in one synchronous run", 50000, 1, 1000000, func(s *AccessSettings) *int { return &s.NormalizeSyncRows }},
+	{"normalize_sync_mib", "normalize-sync-mib", "MiB of originals in one synchronous run", 64, 1, 4096, func(s *AccessSettings) *int { return &s.NormalizeSyncMiB }},
 }
 
 func NormalizeSettingList() []AccessSetting {

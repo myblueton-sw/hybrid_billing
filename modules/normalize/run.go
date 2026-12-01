@@ -119,6 +119,9 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 		}
 		prints = append(prints, "window", spec.Window.From.UTC().Format(time.RFC3339Nano), spec.Window.To.UTC().Format(time.RFC3339Nano))
 	}
+	if spec.Opener != "" && !validID(spec.Opener) {
+		return "", ErrInvalid
+	}
 	if spec.Feed != "" {
 		if !validID(spec.Feed) {
 			return "", ErrInvalid

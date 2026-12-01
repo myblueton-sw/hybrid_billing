@@ -72,7 +72,7 @@ func (r *Registry) bind(spec RunSpec, parsed map[string]map[string]*number) (*re
 		return nil, nil, ErrNotFound
 	}
 	bound := revisions[spec.Revision-1]
-	if spec.Revision != uint64(len(revisions)) || spec.Window != nil && !bound.period {
+	if spec.Revision != uint64(len(revisions)) || spec.Window != nil && !bound.period || spec.Window == nil && bound.billing {
 		return nil, nil, ErrRejected
 	}
 	expected := map[int]map[string]*number{}
@@ -389,6 +389,9 @@ func (r *Registry) judge(held *run, chunk, position int, row Row) *record {
 			}
 		}
 	}
+	if bound.billing {
+		billingPair(held, made, texts, times, note)
+	}
 	sort.SliceStable(made.findings, func(i, j int) bool {
 		if made.findings[i].field != made.findings[j].field {
 			return made.findings[i].field < made.findings[j].field
@@ -399,6 +402,28 @@ func (r *Registry) judge(held *run, chunk, position int, row Row) *record {
 		made.class = inError
 	}
 	return made
+}
+
+func billingPair(held *run, made *record, texts []bool, times []*time.Time, note func(field, rank int, code string)) {
+	aim := held.revision.target
+	for _, index := range []int{aim.bstart, aim.bend} {
+		if !texts[index] {
+			note(index, 3, PeriodMissing)
+		}
+	}
+	from, to := times[aim.bstart], times[aim.bend]
+	if from == nil || to == nil {
+		return
+	}
+	if !from.Before(*to) {
+		note(aim.bstart, 4, PeriodInverted)
+	}
+	if window := held.spec.Window; !from.Equal(window.From) || !to.Equal(window.To) {
+		note(aim.bstart, 5, BillingDiffers)
+	}
+	if start, end := times[aim.start], times[aim.end]; start != nil && end != nil && (start.Before(*from) || end.After(*to)) {
+		note(aim.start, 6, ChargeOutside)
+	}
 }
 
 func (r *Registry) Close(workspaceID, id string) (State, []string, error) {

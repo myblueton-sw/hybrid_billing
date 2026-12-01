@@ -76,6 +76,8 @@ type Target struct {
 	CostCurrency string
 	PeriodStart  string
 	PeriodEnd    string
+	BillingStart string `json:",omitempty"`
+	BillingEnd   string `json:",omitempty"`
 }
 
 type Transform string
@@ -233,6 +235,8 @@ const (
 	PeriodMissing       = "period_missing"
 	PeriodInverted      = "period_inverted"
 	OutsideWindow       = "outside_window"
+	BillingDiffers      = "billing_period_differs"
+	ChargeOutside       = "charge_outside_billing"
 )
 
 const (

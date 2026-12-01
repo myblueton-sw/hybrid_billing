@@ -13,6 +13,8 @@ type target struct {
 	currency int
 	start    int
 	end      int
+	bstart   int
+	bend     int
 }
 
 type revision struct {
@@ -28,6 +30,7 @@ type revision struct {
 	gaps     []string
 	noCost   bool
 	period   bool
+	billing  bool
 	at       time.Time
 }
 
@@ -50,7 +53,7 @@ func (r *Registry) DeclareTarget(stated Target) error {
 	if len(stated.Fields) > r.limits.Fields {
 		return ErrLimit
 	}
-	made := &target{index: map[string]int{}, currency: -1, start: -1, end: -1}
+	made := &target{index: map[string]int{}, currency: -1, start: -1, end: -1, bstart: -1, bend: -1}
 	prints := []string{stated.ID, stated.CostCurrency, stated.PeriodStart, stated.PeriodEnd}
 	costs := false
 	for position, field := range stated.Fields {
@@ -81,6 +84,16 @@ func (r *Registry) DeclareTarget(stated Target) error {
 		if made.start < 0 || made.end < 0 || made.start == made.end {
 			return ErrInvalid
 		}
+	}
+	if stated.BillingStart != "" || stated.BillingEnd != "" {
+		made.bstart, made.bend = named(stated.BillingStart, Time), named(stated.BillingEnd, Time)
+		if made.bstart < 0 || made.bend < 0 || made.bstart == made.bend || made.start < 0 {
+			return ErrInvalid
+		}
+		if made.bstart == made.start || made.bstart == made.end || made.bend == made.start || made.bend == made.end {
+			return ErrInvalid
+		}
+		prints = append(prints, "billing", stated.BillingStart, stated.BillingEnd)
 	}
 	made.print = join(prints...)
 	r.defs.Lock()
@@ -185,7 +198,11 @@ func (r *Registry) arrange(key MappingKey, aim *target, entries []Entry) (*revis
 	if mapped == 0 || maps(aim.start) != maps(aim.end) {
 		return nil, ErrRejected
 	}
+	if aim.bstart >= 0 && (!maps(aim.bstart) || !maps(aim.bend) || !maps(aim.start)) {
+		return nil, ErrRejected
+	}
 	made.period = maps(aim.start)
+	made.billing = aim.bstart >= 0
 	made.complete = len(made.partial) == 0
 	made.print = join(prints...)
 	return made, nil

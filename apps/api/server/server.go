@@ -473,7 +473,7 @@ func New(cfg Config) (*Server, error) {
 					s.draftAuthority, err = newServerGrantAuthority(s, inputauthority.Limits{Lifetime: time.Hour, MaxGrantValidity: 24 * time.Hour, Capacity: 1000}, draftGrantAuthority)
 				}
 				if err == nil {
-					s.inputReviews, err = newCandidateInputReviews(s.chargeProducer, serverInputReviewAuthority{s: s}, s.clock)
+					s.inputReviews, err = newCandidateInputReviews(s.chargeProducer, serverInputReviewAuthority{s: s}, cfg.Access.reconcileLimits(), s.clock)
 				}
 				if err == nil {
 					_, err = s.chargeProducer.newPricingPolicies(serverPricingPolicyAuthority{s: s}, s.clock)

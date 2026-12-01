@@ -32,7 +32,7 @@ func candidateBasisFixture(t *testing.T) (*candidateInputReviews, *candidateFixt
 	t.Cleanup(f.s.domain.Unlock)
 	document := candidateDocument{Mode: "synthetic", Scope: inputreview.Scope{Workspace: SampleWorkspace, Provider: "sample-provider-01", Account: "sample-acct-01", Period: "2026-10"}, ID: "fixture-provider-document", Revision: 1, Currency: "USD", Field: "billed", Basis: normalize.Billed, Total: "15.0000"}
 	authority := &candidateFixtureAuthority{Scope: document.Scope, Allowed: true}
-	r, err := newCandidateInputReviews(f.s.chargeProducer, authority, f.s.clock)
+	r, err := newCandidateInputReviews(f.s.chargeProducer, authority, DefaultAccessSettings().reconcileLimits(), f.s.clock)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -204,7 +204,7 @@ func TestCandidateBasisCurrentProducerChangesInvalidateConfirmation(t *testing.T
 
 func TestCandidateBasisFailedNewerPreparationDoesNotRestoreOldDocument(t *testing.T) {
 	r, _, document := candidateBasisFixture(t)
-	limited, err := reconcile.NewRegistry(reconcile.Limits{Runs: 1, Parts: 10, Lines: 10, Page: 100, Listed: 10}, nil, r.producer.sourceProfile, func() time.Time { return time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC) })
+	limited, err := reconcile.NewRegistry(reconcile.Limits{Runs: 1, Parts: 10, Lines: 10, Page: 100, Listed: 10, Workspaces: 4, TotalRuns: 10}, nil, r.producer.sourceProfile, func() time.Time { return time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC) })
 	if err != nil {
 		t.Fatal(err)
 	}

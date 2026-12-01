@@ -229,13 +229,15 @@ type CurrentView struct {
 }
 
 type Limits struct {
-	Runs   int
-	Parts  int
-	Lines  int
-	Page   int
-	Listed int
+	Runs       int
+	Parts      int
+	Lines      int
+	Page       int
+	Listed     int
+	Workspaces int
+	TotalRuns  int
 }
 
 func (l Limits) valid() bool {
-	return l.Runs > 0 && l.Parts > 0 && l.Lines > 0 && l.Page > 0 && l.Listed > 0
+	return l.Runs > 0 && l.Parts > 0 && l.Lines > 0 && l.Page > 0 && l.Listed > 0 && l.Workspaces > 0 && l.Runs <= l.TotalRuns
 }

@@ -285,3 +285,47 @@ Each step merges on its own, keeps `go test -race ./...` green, keeps files unde
 ## Re-review note
 
 The bounded re-review approved B1–B3. One addition: readiness checked at use runs under the run's own profile version, with a test.
+
+## Step 1 implementation
+
+Implemented on branch `feat/HYB-193-step1-locks` from main `19d092e5`. The DBA review is still outstanding.
+
+- **Compatibility pin first.** `apps/api/server/reconcilecompat_test.go` pins three values, taken on main before any change:
+  - the HYB-225 sample binding print;
+  - the sample input review digest;
+  - the JSON digest of the sample `reconcile.RunSpec`.
+
+  All three are unchanged. No encoded type gained a field; the new `Limits` fields are not encoded.
+- **Locks (`modules/reconcile/locks.go`).**
+  - Each workspace has its own mutex.
+  - The registry mutex guards only the workspace map and the clock.
+  - No path holds the registry lock and a workspace lock together.
+  - Paged reads hand the locked workspace to the caller, which unlocks it.
+- **Limits.**
+  - `Limits` gains `Workspaces` and `TotalRuns`.
+  - `NewRegistry` refuses 0 or a negative value, and refuses `Runs` above `TotalRuns`.
+  - `Open` reserves one run against the installation counter atomically, before the workspace lock. A `defer` keyed on `kept` gives the reservation back on every refusal, on an identical repeat, and on a panic.
+  - The per-workspace run limit and the order of refusals are unchanged.
+  - A rounding refusal never admits a new workspace.
+- **Settings (`apps/api/server/reconcilesettings.go`).**
+  - `reconcile_runs` (1000, 10–100000), `reconcile_workspaces` (1000), `reconcile_parts` (10000), `reconcile_lines` (1000), `reconcile_runs_total` (100000) and `reconcile_sync_rows` (10000).
+  - All zero gives the defaults. A single zero, or a workspace run cap above the total, refuses start.
+  - `newCandidateInputReviews` now takes the limits from the settings. The HYB-225 parts limit is therefore 10000, not 1000.
+- **Tests.** `modules/reconcile/locks_test.go` covers:
+  - limits that are zero or out of order;
+  - the installation cap, reserved and given back on each refusal path;
+  - an identical repeat at the cap;
+  - the workspace limit and the per-workspace limit;
+  - release on a panic, with the lock freed;
+  - one workspace's held lock not blocking another;
+  - a `-race` concurrency test that samples the cap.
+
+  Server tests cover the setting ranges, the all-zero defaults and the wiring.
+- **Deviations.**
+  - `reconcile_sync_rows` has no consumer until step 5.
+  - Workspaces are counted while they exist; there is no eviction until step 10.
+  - Two existing test expectations changed: the empty-registry dump now omits the run counter at zero, and the no-float source-file count went from 4 to 5 for `locks.go`.
+
+## Step 1 review carry-forwards
+
+The tenant and financial review approved step 1 with no blocking findings. The parts limit is only a refusal threshold and is never part of any print. The empty-dump change affects the unexported test helper `dump()` only, which nothing preserved encodes.

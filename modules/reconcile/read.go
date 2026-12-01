@@ -15,11 +15,16 @@ func (r *Registry) outside(held *run) bool {
 }
 
 func (r *Registry) Readiness(workspaceID, id string) (Readiness, error) {
-	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(id) {
+	_, ok := r.tick()
+	if !ok || !validID(workspaceID) || !validID(id) {
 		return Readiness{}, ErrInvalid
 	}
-	ws, held := r.find(workspaceID, id)
+	ws := r.locked(workspaceID)
+	if ws == nil {
+		return Readiness{}, ErrNotFound
+	}
+	defer ws.mu.Unlock()
+	held := ws.runs[id]
 	if held == nil {
 		return Readiness{}, ErrNotFound
 	}
@@ -59,11 +64,16 @@ func (r *Registry) Readiness(workspaceID, id string) (Readiness, error) {
 }
 
 func (r *Registry) Run(workspaceID, id string) (RunView, error) {
-	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(id) {
+	_, ok := r.tick()
+	if !ok || !validID(workspaceID) || !validID(id) {
 		return RunView{}, ErrInvalid
 	}
-	ws, held := r.find(workspaceID, id)
+	ws := r.locked(workspaceID)
+	if ws == nil {
+		return RunView{}, ErrNotFound
+	}
+	defer ws.mu.Unlock()
+	held := ws.runs[id]
 	if held == nil {
 		return RunView{}, ErrNotFound
 	}
@@ -80,16 +90,22 @@ func (r *Registry) Run(workspaceID, id string) (RunView, error) {
 	return view, nil
 }
 
-func (r *Registry) page(workspaceID, id string, after, limit int) (*run, error) {
+func (r *Registry) page(workspaceID, id string, after, limit int) (*workspace, *run, error) {
 	if !validID(workspaceID) || !validID(id) || after < 0 || limit < 1 || limit > r.limits.Page {
-		return nil, ErrInvalid
+		return nil, nil, ErrInvalid
 	}
-	_, held := r.find(workspaceID, id)
+	ws := r.locked(workspaceID)
+	if ws == nil {
+		return nil, nil, ErrNotFound
+	}
+	held := ws.runs[id]
 	if held == nil {
-		return nil, ErrNotFound
+		ws.mu.Unlock()
+		return nil, nil, ErrNotFound
 	}
 	if held.spec.Basis != ProviderDocument || held.state == Open {
-		return nil, ErrRejected
+		ws.mu.Unlock()
+		return nil, nil, ErrRejected
 	}
 	if held.partIDs == nil {
 		held.partIDs, held.lineIDs = make([]string, 0, len(held.parts)), make([]string, 0, len(held.lines))
@@ -102,7 +118,7 @@ func (r *Registry) page(workspaceID, id string, after, limit int) (*run, error) 
 		sort.Strings(held.partIDs)
 		sort.Strings(held.lineIDs)
 	}
-	return held, nil
+	return ws, held, nil
 }
 
 func span(length, after, limit int) (int, int) {
@@ -117,14 +133,14 @@ func span(length, after, limit int) (int, int) {
 }
 
 func (r *Registry) Parts(workspaceID, id string, after, limit int) ([]Part, error) {
-	defer r.leave()
-	if !r.enter() {
+	if _, ok := r.tick(); !ok {
 		return nil, ErrInvalid
 	}
-	held, err := r.page(workspaceID, id, after, limit)
+	ws, held, err := r.page(workspaceID, id, after, limit)
 	if err != nil {
 		return nil, err
 	}
+	defer ws.mu.Unlock()
 	var out []Part
 	from, to := span(len(held.partIDs), after, limit)
 	for _, name := range held.partIDs[from:to] {
@@ -134,14 +150,14 @@ func (r *Registry) Parts(workspaceID, id string, after, limit int) ([]Part, erro
 }
 
 func (r *Registry) Lines(workspaceID, id string, after, limit int) ([]Line, error) {
-	defer r.leave()
-	if !r.enter() {
+	if _, ok := r.tick(); !ok {
 		return nil, ErrInvalid
 	}
-	held, err := r.page(workspaceID, id, after, limit)
+	ws, held, err := r.page(workspaceID, id, after, limit)
 	if err != nil {
 		return nil, err
 	}
+	defer ws.mu.Unlock()
 	var out []Line
 	from, to := span(len(held.lineIDs), after, limit)
 	for _, name := range held.lineIDs[from:to] {
@@ -151,26 +167,32 @@ func (r *Registry) Lines(workspaceID, id string, after, limit int) ([]Line, erro
 }
 
 func (r *Registry) Holder(workspaceID string, subject Subject) (string, error) {
-	defer r.leave()
 	key, _, formed := subject.key()
-	if !r.enter() || !validID(workspaceID) || !formed {
+	if _, ok := r.tick(); !ok || !validID(workspaceID) || !formed {
 		return "", ErrInvalid
 	}
-	ws := r.workspaces[workspaceID]
-	if ws == nil || ws.subjects[key] == nil {
+	ws := r.locked(workspaceID)
+	if ws == nil {
+		return "", ErrNotFound
+	}
+	defer ws.mu.Unlock()
+	if ws.subjects[key] == nil {
 		return "", ErrNotFound
 	}
 	return ws.subjects[key].spec.ID, nil
 }
 
 func (r *Registry) Current(workspaceID, issuer, account, document string) (CurrentView, error) {
-	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(issuer) || !validID(account) || !validID(document) {
+	if _, ok := r.tick(); !ok || !validID(workspaceID) || !validID(issuer) || !validID(account) || !validID(document) {
 		return CurrentView{}, ErrInvalid
 	}
-	ws := r.workspaces[workspaceID]
+	ws := r.locked(workspaceID)
+	if ws == nil {
+		return CurrentView{}, ErrNotFound
+	}
+	defer ws.mu.Unlock()
 	name := join(issuer, account, document)
-	if ws == nil || ws.highest[name] == 0 {
+	if ws.highest[name] == 0 {
 		return CurrentView{}, ErrNotFound
 	}
 	view := CurrentView{Revision: ws.highest[name]}

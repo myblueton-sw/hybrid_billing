@@ -88,7 +88,14 @@ func TestTheDocumentTotalComesFromTheDocumentSource(t *testing.T) {
 	source.set(moved, nil)
 	wantErr(t, second(h.r.OpenDocument(derivedSpec("d1"), "2026-10")), ErrConflict, "the same run over other document records")
 	source.set(documentTotal(), nil)
-	h.post("d1", bill("p1", "10"))
+	wantErr(t, second(h.r.Post("ws1", "d1", bill("p1", "10"))), ErrRejected, "a caller-posted part on a document run")
+	counted := &fakeCounted{rows: CountedRows{Runs: []string{"n1"}, Rows: []CountedRow{{Run: "n1", Key: "k1", Amount: "10"}}}}
+	if err := h.r.UseCounted(counted, 100); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.r.ComputeInternal("ws1", "d1"); err != nil {
+		t.Fatal(err)
+	}
 	h.close("d1")
 	if h.ready("d1") != "ready[] determined" {
 		t.Fatal(h.ready("d1"))

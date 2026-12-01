@@ -49,6 +49,7 @@ type Op struct {
 	Void       VoidReason    `json:"void,omitempty"`
 	Correction *Correction   `json:"correction,omitempty"`
 	Document   *DocumentLink `json:"document,omitempty"`
+	Counted    *CountedLink  `json:"counted,omitempty"`
 }
 
 type Recorder interface {
@@ -159,7 +160,7 @@ func (r *Registry) apply(op Op) error {
 		if op.Part == nil {
 			return ErrInvalid
 		}
-		_, err = r.Post(workspaceID, id, *op.Part)
+		_, err = r.post(workspaceID, id, *op.Part, op.Counted)
 	case OpExplain:
 		if op.Line == nil {
 			return ErrInvalid

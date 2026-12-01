@@ -15,6 +15,7 @@ type workspace struct {
 	highest  map[string]int
 	byDoc    map[string][]*run
 	items    map[string]*run
+	balanced map[string]string
 	pending  map[string]*correction
 	history  map[string][]*correction
 }
@@ -40,6 +41,7 @@ type Registry struct {
 	counting   atomic.Pointer[countedBox]
 	evidence   atomic.Pointer[evidenceBox]
 	bundles    atomic.Pointer[sealedBox]
+	pools      atomic.Pointer[poolsBox]
 }
 
 func NewRegistry(limits Limits, rounding map[string]string, profile decimal.Profile, clock func() time.Time) (*Registry, error) {
@@ -87,7 +89,7 @@ func (r *Registry) admit(id string) (*workspace, error) {
 	if len(r.workspaces) >= r.limits.Workspaces {
 		return nil, ErrLimit
 	}
-	ws := &workspace{runs: map[string]*run{}, subjects: map[string]*run{}, highest: map[string]int{}, byDoc: map[string][]*run{}, items: map[string]*run{}, pending: map[string]*correction{}, history: map[string][]*correction{}}
+	ws := &workspace{runs: map[string]*run{}, subjects: map[string]*run{}, highest: map[string]int{}, byDoc: map[string][]*run{}, items: map[string]*run{}, balanced: map[string]string{}, pending: map[string]*correction{}, history: map[string][]*correction{}}
 	r.workspaces[id] = ws
 	return ws, nil
 }

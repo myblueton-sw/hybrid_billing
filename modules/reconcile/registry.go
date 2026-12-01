@@ -48,6 +48,7 @@ type run struct {
 	link      *DocumentLink
 	counted   *CountedLink
 	billing   *billing
+	pool      *PoolBalance
 	opened    time.Time
 	changed   time.Time
 }

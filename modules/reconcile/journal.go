@@ -22,6 +22,10 @@ const (
 	OpExplain         = "explain"
 	OpClose           = "close"
 	OpVoid            = "void"
+	OpComplete        = "complete"
+	OpCorrectPropose  = "correction_propose"
+	OpCorrectApprove  = "correction_approve"
+	OpCorrectWithdraw = "correction_withdraw"
 )
 
 type Settings struct {
@@ -31,18 +35,19 @@ type Settings struct {
 }
 
 type Op struct {
-	Kind      string     `json:"kind,omitempty"`
-	At        time.Time  `json:"at,omitempty"`
-	Workspace string     `json:"workspace,omitempty"`
-	ID        string     `json:"id,omitempty"`
-	Settings  *Settings  `json:"settings,omitempty"`
-	Version   int        `json:"version,omitempty"`
-	Profile   *Profile   `json:"profile,omitempty"`
-	Actor     string     `json:"actor,omitempty"`
-	Spec      *RunSpec   `json:"spec,omitempty"`
-	Part      *Part      `json:"part,omitempty"`
-	Line      *Line      `json:"line,omitempty"`
-	Void      VoidReason `json:"void,omitempty"`
+	Kind       string      `json:"kind,omitempty"`
+	At         time.Time   `json:"at,omitempty"`
+	Workspace  string      `json:"workspace,omitempty"`
+	ID         string      `json:"id,omitempty"`
+	Settings   *Settings   `json:"settings,omitempty"`
+	Version    int         `json:"version,omitempty"`
+	Profile    *Profile    `json:"profile,omitempty"`
+	Actor      string      `json:"actor,omitempty"`
+	Spec       *RunSpec    `json:"spec,omitempty"`
+	Part       *Part       `json:"part,omitempty"`
+	Line       *Line       `json:"line,omitempty"`
+	Void       VoidReason  `json:"void,omitempty"`
+	Correction *Correction `json:"correction,omitempty"`
 }
 
 type Recorder interface {
@@ -104,7 +109,7 @@ func (r *Registry) footprint(workspaceID, id string) string {
 	if held == nil {
 		return ""
 	}
-	return fmt.Sprintf("%s %v %s %d %d", held.state, held.wasClosed, held.reason, len(held.parts), len(held.lines))
+	return fmt.Sprintf("%s %v %s %d %d %d", held.state, held.wasClosed, held.reason, len(held.parts), len(held.lines), len(held.closes))
 }
 
 func (r *Registry) profileMark() string {
@@ -128,6 +133,8 @@ func (r *Registry) apply(op Op) error {
 			return errors.New("the profile record repeats what is stored")
 		}
 		return nil
+	case OpCorrectPropose, OpCorrectApprove, OpCorrectWithdraw:
+		return r.applyCorrection(op)
 	}
 	workspaceID, id := op.Workspace, op.ID
 	if op.Kind == OpOpen {
@@ -161,6 +168,8 @@ func (r *Registry) apply(op Op) error {
 		_, _, err = r.Close(workspaceID, id)
 	case OpVoid:
 		err = r.Void(workspaceID, id, op.Void)
+	case OpComplete:
+		_, err = r.Complete(workspaceID, id)
 	default:
 		return ErrInvalid
 	}
@@ -169,6 +178,39 @@ func (r *Registry) apply(op Op) error {
 	}
 	if r.footprint(workspaceID, id) == before {
 		return errors.New("the record changes nothing that is stored")
+	}
+	return nil
+}
+
+func (r *Registry) correctionMark(workspaceID string, stated Correction) string {
+	ws := r.locked(workspaceID)
+	if ws == nil {
+		return ""
+	}
+	defer ws.mu.Unlock()
+	name := stated.key()
+	return fmt.Sprintf("%v %d %d", ws.pending[name] != nil, len(ws.history[name]), ws.highest[name])
+}
+
+func (r *Registry) applyCorrection(op Op) error {
+	if op.Correction == nil {
+		return ErrInvalid
+	}
+	before := r.correctionMark(op.Workspace, *op.Correction)
+	var err error
+	switch op.Kind {
+	case OpCorrectPropose:
+		_, err = r.ProposeCorrection(op.Workspace, *op.Correction, op.Actor)
+	case OpCorrectApprove:
+		_, err = r.ApproveCorrection(op.Workspace, *op.Correction, op.Actor, allowAll)
+	default:
+		err = r.WithdrawCorrection(op.Workspace, *op.Correction, op.Actor)
+	}
+	if err != nil {
+		return err
+	}
+	if r.correctionMark(op.Workspace, *op.Correction) == before {
+		return errors.New("the correction record changes nothing that is stored")
 	}
 	return nil
 }

@@ -172,7 +172,7 @@ func (r *Registry) dump() string {
 			if held.residual != nil {
 				residual = held.internal.text() + "/" + held.explained.text() + "/" + held.residual.text()
 			}
-			out = append(out, fmt.Sprintf("run %s/%s %s %s %v %v %v %v %s %s %s v%d %s %s", id, name, held.print, held.state, held.wasClosed, parts, lines, held.rounded, residual, held.verdict, held.reason, held.version,
+			out = append(out, fmt.Sprintf("run %s/%s %s %s %v %v %v %v %s %s %s v%d %v %+v %s %s", id, name, held.print, held.state, held.wasClosed, parts, lines, held.rounded, residual, held.verdict, held.reason, held.version, held.replaced, held.closes,
 				held.opened.Format(time.RFC3339Nano), held.changed.Format(time.RFC3339Nano)))
 		}
 		for key, held := range ws.subjects {
@@ -180,6 +180,14 @@ func (r *Registry) dump() string {
 		}
 		for key, revision := range ws.highest {
 			out = append(out, fmt.Sprintf("highest %s/%s %d %d", id, key, revision, len(ws.byDoc[key])))
+		}
+		for key, held := range ws.pending {
+			out = append(out, fmt.Sprintf("pending %s/%s %+v", id, key, held.view()))
+		}
+		for key, done := range ws.history {
+			for _, held := range done {
+				out = append(out, fmt.Sprintf("corrected %s/%s %+v", id, key, held.view()))
+			}
 		}
 		for key, held := range ws.items {
 			out = append(out, fmt.Sprintf("item %s/%s %s", id, key, held.spec.ID))

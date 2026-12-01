@@ -42,6 +42,8 @@ type run struct {
 	verdict   string
 	reason    VoidReason
 	version   int
+	replaced  bool
+	closes    []CloseRecord
 	opened    time.Time
 	changed   time.Time
 }
@@ -133,7 +135,7 @@ func (r *Registry) shape(s RunSpec) (*run, bool) {
 }
 
 func (ws *workspace) superseded(held *run) bool {
-	return held.spec.Basis == ProviderDocument && held.spec.Revision < ws.highest[held.document]
+	return held.spec.Basis == ProviderDocument && (held.replaced || held.spec.Revision < ws.highest[held.document])
 }
 
 func (held *run) names(stated Line) string {
@@ -224,6 +226,7 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 		if spec.Revision > ws.highest[made.document] {
 			ws.highest[made.document] = spec.Revision
 			for _, earlier := range ws.byDoc[made.document] {
+				earlier.replaced = true
 				ws.release(earlier)
 			}
 		}
@@ -273,7 +276,7 @@ func (r *Registry) Post(workspaceID, id string, stated Part) (State, error) {
 	if held.sources[stated.Source] {
 		return "", ErrConflict
 	}
-	if !r.writable(ws, held, stated.Currency) || stated.Kind != Billed || len(held.parts) >= held.spec.Parts {
+	if !r.writable(ws, held, stated.Currency) || held.wasClosed || stated.Kind != Billed || len(held.parts) >= held.spec.Parts {
 		return "", ErrRejected
 	}
 	stated.Amount = amount.text()
@@ -363,7 +366,7 @@ func (r *Registry) Close(workspaceID, id string) (State, string, error) {
 	if held == nil {
 		return "", "", ErrNotFound
 	}
-	if held.wasClosed {
+	if held.wasClosed && held.state != Open {
 		return held.state, held.verdict, nil
 	}
 	if held.state != Open || ws.superseded(held) || len(held.parts) != held.spec.Parts {
@@ -390,6 +393,7 @@ func (r *Registry) Close(workspaceID, id string) (State, string, error) {
 		held.verdict = Explained
 	}
 	held.state, held.wasClosed, held.changed = Closed, true, at
+	held.closes = append(held.closes, CloseRecord{At: at, Verdict: held.verdict, Lines: len(held.lines), Explained: held.explained.text(), Residual: held.residual.text()})
 	if err := r.note(Op{Kind: OpClose, At: at, Workspace: workspaceID, ID: id}); err != nil {
 		return "", "", err
 	}

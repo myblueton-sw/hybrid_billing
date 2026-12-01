@@ -344,3 +344,55 @@ The tenant and financial review approved step 1 with no blocking findings.
 - **Deviation 5 (verified).** Reproduction derives the chunk count from the preserved plan's `ChunkRows` (evidencelink/reproduce.go:485). `Limits.Chunks` is only an upper cap, and raising it cannot refuse or change any preserved run.
 - **Timestamps.** Time is read before the workspace lock, so timestamps do not order concurrent operations.
 - **Empty workspaces.** A workspace emptied by abandonment still counts toward `Workspaces` until step 8.
+
+## Step 2 implementation
+
+Implemented on branch `feat/HYB-189-step2-periods` from main `fdbbf873`. The financial review is still outstanding.
+
+- **Target.** `Target` gains `BillingStart` and `BillingEnd`.
+  - Both are set or neither is.
+  - Each names a distinct time field that is not one of the charge pair.
+  - A billing pair needs a charge pair.
+  - The billing pair joins the target fingerprint only when it is declared, so targets without one keep their earlier fingerprint.
+- **Mapping.** For a target with a billing pair, a revision must map both billing fields and the charge pair. Otherwise it is refused with `ErrRejected`.
+- **Open.** A run on a revision with a billing pair must declare its window, which is the run period. Without one it is refused with `ErrRejected`.
+- **Rows.** These checks make a row an error row:
+  - a missing billing value: `period_missing`;
+  - an inverted billing pair: `period_inverted`;
+  - a billing pair that differs from the run window: `billing_period_differs`;
+  - a charge period not inside the billing period, whether it straddles a boundary or lies outside: `charge_outside_billing`. This is the provisional, conservative default.
+
+  A value outside the decimal profile still gives `outside_profile`.
+- **Zero value.** A target without a billing pair behaves as before.
+  - The charge period must lie inside the run window (`outside_window`).
+  - A run without a window is `not_ready` (`window_not_declared`).
+  - This is the conservative reading of an undeclared billing period: it equals the run period.
+  - The sample `synthetic-charge-target` keeps no billing pair, so new rules are not applied retroactively.
+- **Encoding.** `BillingStart` and `BillingEnd` carry `json:",omitempty"`.
+  - The first full API run without it failed:
+    - the v5 and v6 candidate pins;
+    - the legacy issuance pin;
+    - the new compatibility pins.
+  - The cause: `Target` is JSON-encoded into the source fingerprint (`apps/api/server/candidatesource.go:186-190`) and into `inputreview.Snapshot` (`modules/inputreview/comparison.go:27`). The new empty fields changed those bytes.
+  - With `omitempty`, a target without a billing pair encodes byte for byte as before. A target with a pair encodes it, so the pair is part of the fingerprint (`TestTheBillingPairEntersTheEncodingOnlyWhenSet`).
+  - No other new field is encoded in this step.
+- **Compatibility tests.** Digests were taken on main before the change and are pinned:
+  - `modules/evidencelink/compat_test.go`: every artifact of the replay-fixture bundle, which also still reproduces.
+  - `apps/api/server/normalizecompat_test.go`:
+    - the bytes of a v5 candidate envelope;
+    - every artifact of a sealed sample charge bundle (v7 candidate), which also still reproduces;
+    - the sample target, which has no billing pair.
+  - The existing pins pass unchanged:
+    - `TestCandidateAuthorPreservesV6Bytes` (v6);
+    - `TestCandidateCapturePreservesV5Bytes` (v5);
+    - `TestFinancialLegacyIssuanceSerialization`.
+  - No pinned expectation was changed.
+- **Deviations.**
+  - The precision-chain settings (`normalize_input_integer_digits`, `normalize_input_scale`) are not added here. They move to step 7, where the journal's settings record fixes them.
+    - The charge producer still uses its one `synthetic-charge` profile (12.4) for intake and normalize. That profile is already the narrowest on the path.
+    - A different normalize profile would change the profile recorded with runs, and so needs its own reproduction check.
+  - Charge-period containment is a constant, not a setting. It is provisional, and changing it needs a design change.
+
+## Step 2 review carry-forwards
+
+The financial review approved step 2 with no blocking findings. Every encoding of `Target` (the source fingerprint, the comparison, the target digest, reproduction) goes through JSON with `omitempty`, so preserved digests are unchanged. Charge-period containment within the billing period is a provisional constant, listed with the provisional defaults.

@@ -133,7 +133,8 @@ func standingOf(err error) Standing {
 }
 
 func (r *Registry) Effective(workspaceID string, key CountKey) (EffectiveView, error) {
-	if _, ok := r.now(); !ok || !validID(workspaceID) || !key.valid() {
+	at, ok := r.now()
+	if !ok || !validID(workspaceID) || !key.valid() {
 		return EffectiveView{}, ErrInvalid
 	}
 	ws := r.locked(workspaceID)
@@ -160,12 +161,17 @@ func (r *Registry) Effective(workspaceID string, key CountKey) (EffectiveView, e
 	case err == nil:
 	case errors.Is(err, ErrManifestNotLatest):
 		ws.mu.Lock()
+		var noted error
 		if ws.counted[key] == current {
 			delete(ws.counted, key)
 			delete(ws.conflicts, key)
 			ws.superseded[current.run] = true
+			noted = r.note(Op{Kind: OpSupersede, At: at, Workspace: workspaceID, ID: current.run, Count: &key})
 		}
 		ws.mu.Unlock()
+		if noted != nil {
+			return EffectiveView{}, noted
+		}
 		return EffectiveView{Standing: InputSuperseded, Superseded: current.run}, nil
 	default:
 		view.Standing = standingOf(err)
@@ -223,11 +229,12 @@ func (r *Registry) ProposeReplacement(workspaceID string, key CountKey, id, prop
 		return nil
 	}
 	ws.replacing[key] = &replacement{run: id, proposer: proposer, proposed: at}
-	return nil
+	return r.note(Op{Kind: OpReplacePropose, At: at, Workspace: workspaceID, ID: id, Count: &key, Actor: proposer})
 }
 
 func (r *Registry) WithdrawReplacement(workspaceID string, key CountKey, id, proposer string) error {
-	if _, ok := r.now(); !ok || !validID(workspaceID) || !key.valid() || !validID(id) || !validID(proposer) {
+	at, ok := r.now()
+	if !ok || !validID(workspaceID) || !key.valid() || !validID(id) || !validID(proposer) {
 		return ErrInvalid
 	}
 	ws := r.locked(workspaceID)
@@ -245,11 +252,12 @@ func (r *Registry) WithdrawReplacement(workspaceID string, key CountKey, id, pro
 		return ErrRejected
 	}
 	delete(ws.replacing, key)
-	return nil
+	return r.note(Op{Kind: OpReplaceWithdraw, At: at, Workspace: workspaceID, ID: id, Count: &key, Actor: proposer})
 }
 
 func (r *Registry) ApproveReplacement(workspaceID string, key CountKey, id, approver string, entitled func(actor string) bool) error {
-	if _, ok := r.now(); !ok || !validID(workspaceID) || !key.valid() || !validID(id) || !validID(approver) || entitled == nil {
+	at, ok := r.now()
+	if !ok || !validID(workspaceID) || !key.valid() || !validID(id) || !validID(approver) || entitled == nil {
 		return ErrInvalid
 	}
 	ws := r.locked(workspaceID)
@@ -270,7 +278,8 @@ func (r *Registry) ApproveReplacement(workspaceID string, key CountKey, id, appr
 	case pending.proposer == approver || !entitled(pending.proposer) || !entitled(approver):
 		return ErrRejected
 	}
-	if _, _, err := r.inspect(spec); err != nil {
+	state, _, err := r.inspect(spec)
+	if err != nil {
 		return err
 	}
 	ws.mu.Lock()
@@ -283,5 +292,5 @@ func (r *Registry) ApproveReplacement(workspaceID string, key CountKey, id, appr
 	ws.counted[key] = &pointer{run: id, manifest: held.spec.Input.Manifest}
 	delete(ws.replacing, key)
 	delete(ws.conflicts, key)
-	return nil
+	return r.note(Op{Kind: OpReplaceApprove, At: at, Workspace: workspaceID, ID: id, Count: &key, Actor: approver, Inputs: &state})
 }

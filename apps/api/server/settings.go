@@ -150,6 +150,9 @@ type AccessSettings struct {
 	NormalizeWorkspaceRows int
 	NormalizeWorkspaces    int
 	NormalizeRowsTotal     int
+	NormalizeInputDigits   int
+	NormalizeInputScale    int
+	NormalizeJournalMiB    int
 }
 
 type AccessSetting struct {

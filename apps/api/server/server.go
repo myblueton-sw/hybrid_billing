@@ -232,6 +232,7 @@ type Server struct {
 	collector           *collector
 	connectorJournal    *appendjournal.Journal
 	intakeJournal       *appendjournal.Journal
+	normalizeJournal    *appendjournal.Journal
 	trustJournal        *appendjournal.Journal
 	sourceTrust         *trust.Registry
 	connectorBook       *connectorBook

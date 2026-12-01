@@ -1,6 +1,7 @@
 package server
 
 import (
+	"strconv"
 	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
@@ -34,7 +35,7 @@ func (s *Server) newChargeProducer(settings AccessSettings, scanner, seed string
 		{Name: "class", Kind: normalize.Text, Format: true}, {Name: "service", Kind: normalize.Text, Format: true},
 	}}
 	limits := settings.normalizeLimits()
-	p, err := newNormalizedCharges(s.orgs, s.lifecycles, &s.domain, limits, settings.intakeLimits(candidatePage(limits)), files, candidateProfile(), target, s.clock)
+	p, err := newNormalizedChargesWith(s.orgs, s.lifecycles, &s.domain, limits, settings.intakeLimits(candidatePage(limits)), files, candidateProfile(), settings.normalizeProfile(), target, s.clock)
 	if err != nil {
 		return nil, err
 	}
@@ -104,4 +105,13 @@ func (p *normalizedCharges) seedAdoption(workspace string, key normalize.Mapping
 	}
 	_, err := p.normal.ApproveAdoption(workspace, key, revision, SampleAdmin2, func(actor string) bool { return actor == SampleAdmin || actor == SampleAdmin2 })
 	return err
+}
+
+func (s AccessSettings) normalizeProfile() decimal.ProfileSpec {
+	base := candidateProfile()
+	if s.NormalizeInputDigits == base.InputIntegerDigits && s.NormalizeInputScale == base.InputScale {
+		return base
+	}
+	return decimal.ProfileSpec{ID: "normalize-input", Revision: strconv.Itoa(s.NormalizeInputDigits) + "." + strconv.Itoa(s.NormalizeInputScale), InputIntegerDigits: s.NormalizeInputDigits,
+		InputScale: s.NormalizeInputScale, ResultIntegerDigits: s.NormalizeInputDigits + 2, ResultScale: s.NormalizeInputScale, IntermediateDigits: 60}
 }

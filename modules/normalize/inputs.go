@@ -43,7 +43,7 @@ type ManifestState struct {
 	Records              int
 	OriginalsUnavailable bool
 	Links                []LinkState
-	Holds                func(key RowKey, digest string) bool
+	Holds                func(key RowKey, digest string) bool `json:"-"`
 }
 
 type Inputs interface {
@@ -81,11 +81,21 @@ func copiedState(state ManifestState) ManifestState {
 }
 
 func (r *Registry) inspect(spec RunSpec) (ManifestState, string, error) {
-	inputs := r.currentInputs()
-	if inputs == nil {
+	r.mu.Lock()
+	inputs, replaying, replayed := r.inputs, r.replaying.Load(), r.replayed
+	r.mu.Unlock()
+	var state ManifestState
+	var err error
+	switch {
+	case replaying && replayed == nil:
 		return ManifestState{}, InputsUnavailable, ErrInputsUnavailable
+	case replaying:
+		state = *replayed
+	case inputs == nil:
+		return ManifestState{}, InputsUnavailable, ErrInputsUnavailable
+	default:
+		state, err = inputs.Manifest(subjectOf(spec), spec.Input.Manifest)
 	}
-	state, err := inputs.Manifest(subjectOf(spec), spec.Input.Manifest)
 	switch {
 	case errors.Is(err, ErrManifestMissing):
 		return ManifestState{}, SubjectMismatch, ErrSubjectMismatch

@@ -45,7 +45,7 @@ func productionCalls(t *testing.T, call string) map[string]int {
 }
 
 func TestAdoptionApprovalHasOnlyItsKnownCallers(t *testing.T) {
-	want := map[string]int{"apps/api/server/normalizemappings.go": 1, "apps/api/server/candidateseed.go": 1, "modules/evidencelink/reproduce.go": 1}
+	want := map[string]int{"apps/api/server/normalizemappings.go": 1, "apps/api/server/candidateseed.go": 1, "modules/evidencelink/reproduce.go": 1, "modules/normalize/journal.go": 1}
 	if got := productionCalls(t, ".ApproveAdoption("); !reflect.DeepEqual(got, want) {
 		t.Fatalf("callers %v", got)
 	}

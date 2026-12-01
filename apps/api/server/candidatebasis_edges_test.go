@@ -208,6 +208,9 @@ func TestCandidateBasisFailedNewerPreparationDoesNotRestoreOldDocument(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := limited.InstallProfile(reconcile.DefaultProfile()); err != nil {
+		t.Fatal(err)
+	}
 	r.basis = limited
 	first, err := r.prepareLocked(SampleWorkspace, "sample-normalized-charge", "first", candidateDocumentBytes(t, document), nil)
 	if err != nil {

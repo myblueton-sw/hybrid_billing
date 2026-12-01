@@ -165,6 +165,7 @@ type AccessSettings struct {
 	ReconcileLines         int
 	ReconcileRunsTotal     int
 	ReconcileSyncRows      int
+	ReconcileJournalMiB    int
 }
 
 type AccessSetting struct {

@@ -14,9 +14,17 @@ func (r *Registry) outside(held *run) bool {
 	return false
 }
 
+func (r *Registry) openedUnder(held *run) bool {
+	r.pmu.RLock()
+	defer r.pmu.RUnlock()
+	return held.version >= 1 && held.version <= len(r.versions) && r.versions[held.version-1].profile.accepts(held.spec.Basis)
+}
+
 func (r *Registry) Readiness(workspaceID, id string) (Readiness, error) {
-	_, ok := r.tick()
-	if !ok || !validID(workspaceID) || !validID(id) {
+	if _, err := r.tick(); err != nil {
+		return Readiness{}, err
+	}
+	if !validID(workspaceID) || !validID(id) {
 		return Readiness{}, ErrInvalid
 	}
 	ws := r.locked(workspaceID)
@@ -32,6 +40,8 @@ func (r *Registry) Readiness(workspaceID, id string) (Readiness, error) {
 	switch {
 	case held.state == Voided:
 		out.Reasons = []string{IsVoided}
+	case !r.openedUnder(held):
+		out.Reasons = []string{ScopeUndetermined}
 	case held.spec.Basis == InternalCost:
 		out.Cost = Declared
 	case held.spec.Basis == IndependentPrice:
@@ -64,8 +74,10 @@ func (r *Registry) Readiness(workspaceID, id string) (Readiness, error) {
 }
 
 func (r *Registry) Run(workspaceID, id string) (RunView, error) {
-	_, ok := r.tick()
-	if !ok || !validID(workspaceID) || !validID(id) {
+	if _, err := r.tick(); err != nil {
+		return RunView{}, err
+	}
+	if !validID(workspaceID) || !validID(id) {
 		return RunView{}, ErrInvalid
 	}
 	ws := r.locked(workspaceID)
@@ -88,6 +100,25 @@ func (r *Registry) Run(workspaceID, id string) (RunView, error) {
 		}
 	}
 	return view, nil
+}
+
+func (r *Registry) RunProfile(workspaceID, id string) (int, error) {
+	if _, err := r.tick(); err != nil {
+		return 0, err
+	}
+	if !validID(workspaceID) || !validID(id) {
+		return 0, ErrInvalid
+	}
+	ws := r.locked(workspaceID)
+	if ws == nil {
+		return 0, ErrNotFound
+	}
+	defer ws.mu.Unlock()
+	held := ws.runs[id]
+	if held == nil {
+		return 0, ErrNotFound
+	}
+	return held.version, nil
 }
 
 func (r *Registry) page(workspaceID, id string, after, limit int) (*workspace, *run, error) {
@@ -133,8 +164,8 @@ func span(length, after, limit int) (int, int) {
 }
 
 func (r *Registry) Parts(workspaceID, id string, after, limit int) ([]Part, error) {
-	if _, ok := r.tick(); !ok {
-		return nil, ErrInvalid
+	if _, err := r.tick(); err != nil {
+		return nil, err
 	}
 	ws, held, err := r.page(workspaceID, id, after, limit)
 	if err != nil {
@@ -150,8 +181,8 @@ func (r *Registry) Parts(workspaceID, id string, after, limit int) ([]Part, erro
 }
 
 func (r *Registry) Lines(workspaceID, id string, after, limit int) ([]Line, error) {
-	if _, ok := r.tick(); !ok {
-		return nil, ErrInvalid
+	if _, err := r.tick(); err != nil {
+		return nil, err
 	}
 	ws, held, err := r.page(workspaceID, id, after, limit)
 	if err != nil {
@@ -168,7 +199,10 @@ func (r *Registry) Lines(workspaceID, id string, after, limit int) ([]Line, erro
 
 func (r *Registry) Holder(workspaceID string, subject Subject) (string, error) {
 	key, _, formed := subject.key()
-	if _, ok := r.tick(); !ok || !validID(workspaceID) || !formed {
+	if _, err := r.tick(); err != nil {
+		return "", err
+	}
+	if !validID(workspaceID) || !formed {
 		return "", ErrInvalid
 	}
 	ws := r.locked(workspaceID)
@@ -183,7 +217,10 @@ func (r *Registry) Holder(workspaceID string, subject Subject) (string, error) {
 }
 
 func (r *Registry) Current(workspaceID, issuer, account, document string) (CurrentView, error) {
-	if _, ok := r.tick(); !ok || !validID(workspaceID) || !validID(issuer) || !validID(account) || !validID(document) {
+	if _, err := r.tick(); err != nil {
+		return CurrentView{}, err
+	}
+	if !validID(workspaceID) || !validID(issuer) || !validID(account) || !validID(document) {
 		return CurrentView{}, ErrInvalid
 	}
 	ws := r.locked(workspaceID)

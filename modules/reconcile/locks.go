@@ -27,33 +27,43 @@ type Registry struct {
 	now        time.Time
 	workspaces map[string]*workspace
 	runs       atomic.Int64
+	pmu        sync.RWMutex
+	versions   []*version
+	pending    *version
+	recorder   atomic.Pointer[recorderBox]
+	replaying  atomic.Bool
+	replayAt   time.Time
+	failed     atomic.Bool
 }
 
 func NewRegistry(limits Limits, rounding map[string]string, profile decimal.Profile, clock func() time.Time) (*Registry, error) {
 	if !limits.valid() || !profile.Valid() || clock == nil {
 		return nil, ErrInvalid
 	}
-	bounds := map[string]*number{}
-	for currency, text := range rounding {
-		bound, parsed := parse(profile, text)
-		if !validCurrency(currency) || !parsed || bound.sign() < 0 {
-			return nil, ErrInvalid
-		}
-		bounds[currency] = bound
+	bounds, formed := roundingBounds(profile, rounding)
+	if !formed {
+		return nil, ErrInvalid
 	}
 	return &Registry{built: true, limits: limits, profile: profile, rounding: bounds, clock: clock, workspaces: map[string]*workspace{}}, nil
 }
 
-func (r *Registry) tick() (time.Time, bool) {
+func (r *Registry) tick() (time.Time, error) {
 	if r == nil || !r.built {
-		return time.Time{}, false
+		return time.Time{}, ErrInvalid
+	}
+	if r.failed.Load() {
+		return time.Time{}, ErrJournal
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if read := r.clock().UTC().Round(0); read.After(r.now) {
+	read := r.replayAt
+	if !r.replaying.Load() {
+		read = r.clock().UTC().Round(0)
+	}
+	if read.After(r.now) {
 		r.now = read
 	}
-	return r.now, true
+	return r.now, nil
 }
 
 func (r *Registry) space(id string) *workspace {

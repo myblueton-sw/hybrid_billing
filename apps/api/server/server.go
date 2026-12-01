@@ -39,6 +39,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/plugins"
 	"github.com/myblueton-sw/hybrid_billing/modules/pricingauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/protectedauthority"
+	"github.com/myblueton-sw/hybrid_billing/modules/reconcile"
 	"github.com/myblueton-sw/hybrid_billing/modules/recovery"
 	"github.com/myblueton-sw/hybrid_billing/modules/relationships"
 	"github.com/myblueton-sw/hybrid_billing/modules/releasetrace"
@@ -235,6 +236,8 @@ type Server struct {
 	connectorJournal    *appendjournal.Journal
 	intakeJournal       *appendjournal.Journal
 	normalizeJournal    *appendjournal.Journal
+	reconcileJournal    *appendjournal.Journal
+	reconciliation      *reconcile.Registry
 	trustJournal        *appendjournal.Journal
 	sourceTrust         *trust.Registry
 	connectorBook       *connectorBook

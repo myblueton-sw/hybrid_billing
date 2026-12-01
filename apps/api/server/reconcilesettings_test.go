@@ -9,7 +9,7 @@ import (
 )
 
 func TestReconcileSettingsRanges(t *testing.T) {
-	if len(ReconcileSettingList()) != 6 {
+	if len(ReconcileSettingList()) != 7 {
 		t.Fatalf("reconcile settings %d", len(ReconcileSettingList()))
 	}
 	for _, setting := range ReconcileSettingList() {

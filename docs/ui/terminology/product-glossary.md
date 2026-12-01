@@ -899,3 +899,24 @@ AI drafts written on 2026-12-01 for the Go intake panel on S03 and the S05 sourc
 | synthetic-test-scanner | 합성 테스트 검사기 | Synthetic test scanner | ماسح اختباري اصطناعي | Sample and test only; detects a test signature, not antivirus protection. Without a scanner every upload is refused (`scan_not_run`). |
 
 Open questions: 봉인 against 확정 for `sealed`; whether 블라인드 검증 reads naturally to Korean finance staff; the Arabic for retire (إيقاف الاستخدام) against withdraw (سحب).
+
+## S04 normalization and S02 source roles (HYB-189 step 12)
+
+AI drafts written on 2026-12-01 for the Go normalization panel on S04 and the source roles on S02; no native-speaker, practitioner or technical-writing review has taken place. Identifiers, codes and dates stay left-to-right; every reason is shown with its code.
+
+| Concept | Korean | English | Arabic | Contract and excluded implications |
+| --- | --- | --- | --- | --- |
+| normalized-source-data | 정규화된 원천 데이터 | Normalized source data | بيانات المصدر الموحّدة | Go normalization runs (`/normalization/*`). Separate from collected FOCUS data of the local reader. |
+| normalization-run | 실행 | Run | التشغيل | One normalization of one manifest with the adopted mapping revision. |
+| counted-run | 집계 대상 실행 | Counted run | التشغيل المحتسب | The one run per provider, scope, period and target that counts. Not a financial approval. |
+| usable | 지금 사용 가능 | Usable now | قابل للاستخدام الآن | `usable`; false while an original is not held or a collection is not countable. |
+| input-superseded | 새 매니페스트로 입력이 대체됨(영구) | Input replaced by a newer manifest (permanent) | استُبدل الإدخال ببيان أحدث (دائم) | Clears the counted run for good, unlike an original not held (temporary). |
+| format / billing verdict | 형식 판정 / 청구 판정 | Format verdict / Billing verdict | حكم الصيغة / حكم الفوترة | Two separate verdicts; "conforms to the target" is never "FOCUS conformant". |
+| null / not provided / 0 | 널(빈 값) / 제공되지 않음 / 0 | Null / Not provided / 0 | فارغ (null) / غير مقدَّم / 0 | Three distinct cell meanings. |
+| mapping-adoption | 매핑 채택 | Mapping adoption | اعتماد الربط | Two-person use of an installation-declared revision in one workspace. |
+| run-replacement | 실행 교체 | Run replacement | استبدال التشغيل | Two-person swap of the counted run; the proposer and the run's opener cannot approve. |
+| source-roles | 원천 역할 | Source roles | أدوار المصدر | `setup`, `export_writer`, `collector_reader` (설정 / 내보내기 작성자 / 수집기 읽기; الإعداد / كاتب التصدير / قارئ المُجمِّع). One holder, one role per connection. |
+| guidance | 저장 비용 / 조회 비용 / 예상 기간 | Storage cost / Query cost / Expected period | تكلفة التخزين / تكلفة الاستعلام / الفترة المتوقعة | Separate values, `synthetic_placeholder` (합성 자리표시 값) or `unknown`; never a provider price. |
+| role-registry-stopped | 역할 레지스트리 중지됨 | Role registry stopped | سجل الأدوار متوقف | 503 after a failed role journal write. |
+
+Open questions: 정규화 against 표준화; the Arabic for normalization (التوحيد) against التطبيع; whether 집계 대상 fits "counted" for finance staff.

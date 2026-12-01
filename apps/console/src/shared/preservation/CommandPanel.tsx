@@ -3,7 +3,7 @@ import type { Locale } from "../types";
 import { AdminError, attempt, type AdminClient, type Attempt, type CommandId, type Outcome } from "../../service/admin";
 import { Summary, type Problems } from "../../service/Service";
 import { pc, rationaleLabelOf } from "./copy";
-import { noticeAfter, idProblem, mutating, rationaleProblem, refusalOf, twoPerson, untilProblem, untilValue, utf8Bytes } from "./model";
+import { noticeAfter, idProblem, mutating, rationaleProblem, refusalOf, twoPerson, untilProblem, untilValue, utf8Bytes, withoutRefusedPrefix } from "./model";
 
 export type FieldSpec = {
   name: string;
@@ -24,7 +24,7 @@ type Props = {
   expected?: () => Promise<string>;
   fixed?: Record<string, string>;
   proposal?: boolean;
-  describe?: (err: unknown) => string;
+  describe?: (err: unknown) => ReactNode;
   refusalTitle?: string;
   final?: (err: unknown) => boolean;
   action: string;
@@ -74,7 +74,7 @@ export function CommandPanel({ l, api, command, target, expected: revisionOf, fi
   const [summaryKey, setSummaryKey] = useState(0);
   const [step, setStep] = useState<"edit" | "confirm">("edit");
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ text: string; alert: boolean } | null>(null);
+  const [message, setMessage] = useState<{ text: ReactNode; alert: boolean } | null>(null);
   const [closed, setClosed] = useState(false);
   const tried = useRef<Attempt | null>(null);
   const sending = useRef(false);
@@ -106,6 +106,7 @@ export function CommandPanel({ l, api, command, target, expected: revisionOf, fi
     if (r) found.rationale = r === "missing" ? pc.field.rationaleMissing(l) : pc.field.rationaleLong(l);
     setErrors(found);
     if (Object.keys(found).length > 0) { setSummaryKey((n) => n + 1); return; }
+    setMessage(null);
     setStep("confirm");
   };
 
@@ -157,14 +158,15 @@ export function CommandPanel({ l, api, command, target, expected: revisionOf, fi
     ...(errors.rationale ? [{ field: id + "-rationale", message: errors.rationale }] : [])];
   const shown = valuesOf(fields, draft);
   const proposal = twoPersonCommand ?? twoPerson.has(command);
+  const refused = !!message && message.alert && !!refusalTitle && step === "confirm";
 
   return (
     <div className="pv-panel" data-command={command}>
-      <h4 ref={heading} tabIndex={-1} className="pv-panel-title">{step === "edit" ? action : pc.confirmTitle(l, action)}</h4>
+      <h4 ref={heading} tabIndex={-1} className="pv-panel-title">{step === "edit" || refused ? action : pc.confirmTitle(l, action)}</h4>
       {message && (
         <div ref={messageRef} tabIndex={-1} className={message.alert && refusalTitle ? "service-summary pv-refusal" : message.alert ? "live-error" : "live-note-rule"} role={message.alert ? "alert" : "status"}>
           {message.alert && refusalTitle && <h5 className="pv-refusal-title">{refusalTitle}</h5>}
-          <p>{message.text}</p>
+          {typeof message.text === "string" ? <p>{refusalTitle ? withoutRefusedPrefix(message.text) : message.text}</p> : message.text}
         </div>
       )}
       {step === "edit" ? (
@@ -183,6 +185,11 @@ export function CommandPanel({ l, api, command, target, expected: revisionOf, fi
             <button type="button" className="service-button-link" onClick={onClose}>{pc.cancel(l)}</button>
           </div>
         </form>
+      ) : refused ? (
+        <div className="live-buttons pv-refused-actions">
+          <button type="button" className="live-secondary" onClick={() => setStep("edit")}>{pc.back(l)}</button>
+          <button type="button" className="service-button-link" onClick={onClose}>{pc.cancel(l)}</button>
+        </div>
       ) : (
         <div className="pv-confirm" aria-busy={busy || undefined}>
           {(proposal || approving || note) && (

@@ -19,6 +19,7 @@ import { holdsPageOf, proposalOf as retentionProposalOf, artifactsPageOf, artifa
 import { selfEndOf, type SelfEnd, type SelfSession } from "./self-end";
 import type { PreservationCommand } from "../shared/preservation/model";
 import { uploadQuery, type IntakeCommand } from "./intake";
+import type { NormalizeCommand } from "./normalize";
 
 export type RolePeriod = "open" | "bounded" | "ends_soon" | "ended";
 
@@ -769,7 +770,8 @@ export type CommandId =
   | "release_evidence.retire_requirement"
   | "release_evidence.retire_profile"
   | PreservationCommand
-  | IntakeCommand;
+  | IntakeCommand
+  | NormalizeCommand;
 
 export type Outcome = { status: string; state: string; job_id: string; revision?: string; fields: Record<string, string> };
 

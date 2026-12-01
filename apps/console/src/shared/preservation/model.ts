@@ -158,3 +158,8 @@ export function noticeAfter(current: string, event: NoticeEvent): string {
 export function sectionOf(view: string): "bundles" | "originals" | "gaps" | "stores" {
   return view === "documents" ? "originals" : view === "validation" ? "gaps" : view === "retention" ? "stores" : "bundles";
 }
+
+export function withoutRefusedPrefix(text: string): string {
+  const rest = text.replace(/^(Refused|거부됨|مرفوض)\s*:\s*/u, "");
+  return rest === text ? text : rest.charAt(0).toLocaleUpperCase("en-US") + rest.slice(1);
+}

@@ -41,6 +41,7 @@ type run struct {
 	residual  *number
 	verdict   string
 	reason    VoidReason
+	version   int
 	opened    time.Time
 	changed   time.Time
 }
@@ -151,9 +152,9 @@ func (ws *workspace) release(held *run) {
 }
 
 func (r *Registry) Open(spec RunSpec) (State, error) {
-	at, ok := r.tick()
-	if !ok {
-		return "", ErrInvalid
+	at, err := r.tick()
+	if err != nil {
+		return "", err
 	}
 	made, formed := r.shape(spec)
 	if !formed {
@@ -167,6 +168,9 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 		bound := r.rounding[spec.Currency]
 		rounded = made.rounding.sign() > 0 && (bound == nil || made.rounding.exceeds(bound))
 	}
+	r.pmu.RLock()
+	_, unscoped := r.scoped(spec.Basis)
+	r.pmu.RUnlock()
 	reserved := reserve(&r.runs, int64(r.limits.TotalRuns))
 	kept := false
 	defer func() {
@@ -176,13 +180,15 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 	}()
 	ws := r.space(spec.WorkspaceID)
 	if ws == nil {
+		if unscoped != nil {
+			return "", unscoped
+		}
 		if rounded {
 			return "", ErrRejected
 		}
 		if !reserved {
 			return "", ErrLimit
 		}
-		var err error
 		if ws, err = r.admit(spec.WorkspaceID); err != nil {
 			return "", err
 		}
@@ -195,6 +201,12 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 		}
 		return held.state, nil
 	}
+	r.pmu.RLock()
+	defer r.pmu.RUnlock()
+	number, err := r.scoped(spec.Basis)
+	if err != nil {
+		return "", err
+	}
 	if ws.subjects[made.subject] != nil {
 		return "", ErrConflict
 	}
@@ -204,7 +216,7 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 	if !reserved || len(ws.runs) >= r.limits.Runs {
 		return "", ErrLimit
 	}
-	made.state, made.opened, made.changed = Open, at, at
+	made.state, made.version, made.opened, made.changed = Open, number, at, at
 	made.parts, made.sources, made.lines = map[string]*part{}, map[string]bool{}, map[string]*line{}
 	if spec.Basis != ProviderDocument {
 		made.state, made.wasClosed = Closed, true
@@ -220,6 +232,9 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 	ws.runs[spec.ID] = made
 	ws.subjects[made.subject] = made
 	kept = true
+	if err := r.note(Op{Kind: OpOpen, At: at, Version: number, Spec: &spec}); err != nil {
+		return "", err
+	}
 	return made.state, nil
 }
 
@@ -228,8 +243,11 @@ func (r *Registry) writable(ws *workspace, held *run, currency string) bool {
 }
 
 func (r *Registry) Post(workspaceID, id string, stated Part) (State, error) {
-	_, ok := r.tick()
-	if !ok || !validID(workspaceID) || !validID(id) || !validID(stated.ID) || !validCurrency(stated.Currency) || !stated.Kind.known() || !validID(stated.Source) {
+	at, err := r.tick()
+	if err != nil {
+		return "", err
+	}
+	if !validID(workspaceID) || !validID(id) || !validID(stated.ID) || !validCurrency(stated.Currency) || !stated.Kind.known() || !validID(stated.Source) {
 		return "", ErrInvalid
 	}
 	amount, parsed := parse(r.profile, stated.Amount)
@@ -261,12 +279,18 @@ func (r *Registry) Post(workspaceID, id string, stated Part) (State, error) {
 	stated.Amount = amount.text()
 	held.parts[stated.ID] = &part{stated: stated, print: print, amount: amount}
 	held.sources[stated.Source] = true
+	if err := r.note(Op{Kind: OpPost, At: at, Workspace: workspaceID, ID: id, Part: &stated}); err != nil {
+		return "", err
+	}
 	return held.state, nil
 }
 
 func (r *Registry) Explain(workspaceID, id string, stated Line) (State, error) {
-	_, ok := r.tick()
-	if !ok || !validID(workspaceID) || !validID(id) || !validID(stated.ID) || !stated.Category.known() || !validCurrency(stated.Currency) || !validID(stated.Evidence) {
+	at, err := r.tick()
+	if err != nil {
+		return "", err
+	}
+	if !validID(workspaceID) || !validID(id) || !validID(stated.ID) || !stated.Category.known() || !validCurrency(stated.Currency) || !validID(stated.Evidence) {
 		return "", ErrInvalid
 	}
 	amount, parsed := parse(r.profile, stated.Amount)
@@ -316,12 +340,18 @@ func (r *Registry) Explain(workspaceID, id string, stated Line) (State, error) {
 	} else {
 		ws.items[held.names(stated)] = held
 	}
+	if err := r.note(Op{Kind: OpExplain, At: at, Workspace: workspaceID, ID: id, Line: &stated}); err != nil {
+		return "", err
+	}
 	return held.state, nil
 }
 
 func (r *Registry) Close(workspaceID, id string) (State, string, error) {
-	at, ok := r.tick()
-	if !ok || !validID(workspaceID) || !validID(id) {
+	at, err := r.tick()
+	if err != nil {
+		return "", "", err
+	}
+	if !validID(workspaceID) || !validID(id) {
 		return "", "", ErrInvalid
 	}
 	ws := r.locked(workspaceID)
@@ -360,12 +390,18 @@ func (r *Registry) Close(workspaceID, id string) (State, string, error) {
 		held.verdict = Explained
 	}
 	held.state, held.wasClosed, held.changed = Closed, true, at
+	if err := r.note(Op{Kind: OpClose, At: at, Workspace: workspaceID, ID: id}); err != nil {
+		return "", "", err
+	}
 	return held.state, held.verdict, nil
 }
 
 func (r *Registry) Void(workspaceID, id string, reason VoidReason) error {
-	at, ok := r.tick()
-	if !ok || !validID(workspaceID) || !validID(id) || !reason.known() {
+	at, err := r.tick()
+	if err != nil {
+		return err
+	}
+	if !validID(workspaceID) || !validID(id) || !reason.known() {
 		return ErrInvalid
 	}
 	ws := r.locked(workspaceID)
@@ -386,5 +422,5 @@ func (r *Registry) Void(workspaceID, id string, reason VoidReason) error {
 	held.state, held.reason, held.changed = Voided, reason, at
 	delete(ws.subjects, held.subject)
 	ws.release(held)
-	return nil
+	return r.note(Op{Kind: OpVoid, At: at, Workspace: workspaceID, ID: id, Void: reason})
 }

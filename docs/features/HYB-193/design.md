@@ -329,3 +329,46 @@ Implemented on branch `feat/HYB-193-step1-locks` from main `19d092e5`. The DBA r
 ## Step 1 review carry-forwards
 
 The tenant and financial review approved step 1 with no blocking findings. The parts limit is only a refusal threshold and is never part of any print. The empty-dump change affects the unexported test helper `dump()` only, which nothing preserved encodes.
+
+## Step 2 implementation
+
+Implemented on branch `feat/HYB-193-step2-journal` from main `dafda9bd`. The DBA and financial reviews are still outstanding.
+
+- **Compatibility pins.** `apps/api/server/reconcilecompat_test.go` is unchanged and passes. No field was added to `RunSpec`, `Part`, `Line`, `RunView` or `Readiness`; the run's profile version is read through the new `RunProfile`, so the HYB-225 envelope, which encodes `RunView`, keeps its digest. Every field of the new encoded types `Op`, `Settings` and `Profile` is `omitempty`.
+- **Profile (`modules/reconcile/profile.go`).**
+  - `reconcile-profile-v1` holds `scope_rule`, `bases`, `split_documents`, `price_evidence` and `provisional`. `DefaultProfile` is the provisional default from section 3.
+  - Only the values that are implemented are accepted: the one scope rule, `split_documents` false, the one price evidence rule, and a non-empty set of known bases without repeats, stored in a fixed order.
+  - `InstallProfile` creates version 1 once. `ProposeProfile(base, profile, proposer)` proposes `base+1` against the active version. `ApproveProfile(version, approver, entitled)` refuses self-approval and rechecks the rights of both the proposer and the approver. `WithdrawProfile` is for the proposer only. There is one pending change at a time, and at most 1000 versions (a constant).
+  - Reads are `ActiveProfile`, `ProfileVersion`, `PendingProfile` and `RunProfile`.
+  - `Open` takes the active version. A missing profile, or a basis outside the active version, refuses with `ErrScopeUndetermined` (`scope_undetermined`) before any workspace is admitted. A run keeps its version. `Readiness` checks the basis against the run's own version, not the active one.
+- **Journal (`modules/reconcile/journal.go`).**
+  - Records are `settings`, `profile_install`, `profile_propose`, `profile_approve`, `profile_withdraw`, `open` (with the version), `post`, `explain`, `close` and `void`. `Settings` carries the limits, the per-currency rounding bounds and the decimal profile.
+  - Writes happen after the in-memory change, under the lock that guards it. `Open` holds the workspace lock, then the profile read lock, until its record is written, so a profile approval cannot fall between a run's version and its record. The lock order is workspace, then profile. The registry lock is never held together with either.
+  - A failed write stops the registry: every later call, reads included, returns `ErrJournal`.
+  - `Restore` replays each record under the settings recorded before it. It stops on a record with no time, a record before any settings, invalid settings, an unknown kind, a refused operation, an `open` under another version, or a record that changes nothing. After replay, `Fits` refuses stored state that exceeds the current limits, rounding bounds or decimal profile. Changed settings are recorded, and the default profile is installed only when none was replayed.
+- **Server (`apps/api/server/reconcilejournal.go`).**
+  - Start step `reconcile-journal` comes after the normalize journal. The new setting `reconcile_journal_max_mib` defaults to 256 (range 1–4096).
+  - A damaged or unreplayable journal gives `ErrConfig`, and a locked journal gives `ErrStart`. The registry is `Server.reconciliation`.
+- **Tests.**
+  - Module tests:
+    - 32 random histories, each identical after one restart and after a second restart;
+    - 23 damage cases;
+    - Restore misuse;
+    - settings changes, including a run above a recorded limit that the current limit would allow;
+    - a failed write in each of the eight writing operations;
+    - a profile change that leaves existing runs and their readiness unchanged, before and after a restart;
+    - two-person refusals;
+    - concurrent writers replaying in lock order under `-race`.
+  - Server tests: restarts, six damage cases, settings changes and a failed write.
+- **Deviations.**
+  - The HYB-225 sample registry stays in memory: its bindings are not persisted, so replaying its runs would conflict with the seed on restart. It installs the default profile without a journal. The journaled registry has no caller until step 11.
+  - `RunView` gained no field; the version is read with `RunProfile`.
+  - `ProposeProfile` without a profile also returns `scope_undetermined`.
+  - The no-float file count went from 5 to 7.
+  - Two existing tests changed: the module test harness installs the default profile, and `candidatebasis_edges_test.go` installs it in its own registry.
+
+## Step 2 review carry-forwards
+
+The financial and data-integrity review approved step 2 with no blocking findings.
+- **Condition for step 7.** Readiness uses `RunProfile` for the run, never the active profile, and a test covers this.
+- **Sample path.** The HYB-225 sample registry keeps nothing across restarts. A capture made earlier becomes stale through the current-basis recheck.

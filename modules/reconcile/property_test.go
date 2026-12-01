@@ -24,6 +24,10 @@ func errName(err error) string {
 		return "rejected"
 	case errors.Is(err, ErrLimit):
 		return "limit"
+	case errors.Is(err, ErrScopeUndetermined):
+		return "scope"
+	case errors.Is(err, ErrJournal):
+		return "journal"
 	}
 	return "unknown"
 }

@@ -69,6 +69,9 @@ func newCandidateInputReviews(p *normalizedCharges, authority inputreview.Author
 	if err != nil {
 		return nil, err
 	}
+	if _, err := basis.InstallProfile(reconcile.DefaultProfile()); err != nil {
+		return nil, err
+	}
 	r := &candidateInputReviews{producer: p, basis: basis, bindings: make(map[[2]string]*candidateBasisBinding), documents: make(map[candidateDocumentKey]candidateDocumentRevision), envelopes: make(map[string][]byte)}
 	r.registry, err = inputreview.NewRegistry(1000, authority, r, clock)
 	if err != nil {

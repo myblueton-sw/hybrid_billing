@@ -87,7 +87,7 @@ func (s *Server) Start() error {
 	verifier := verifierOf(secret)
 	now := s.clock()
 	s.bootWorkspace, s.bootUser = s.Workspace(), EmptyAdmin
-	steps := []step{{"intake-journal", s.openIntakeJournal}, {"normalize-journal", s.openNormalizeJournal}, {"role-journal", s.openRoleJournal}, {"installation-workspace", func() (bool, error) {
+	steps := []step{{"intake-journal", s.openIntakeJournal}, {"normalize-journal", s.openNormalizeJournal}, {"reconcile-journal", s.openReconcileJournal}, {"role-journal", s.openRoleJournal}, {"installation-workspace", func() (bool, error) {
 		return true, s.admin.SetInstallationWorkspace(s.Workspace())
 	}}, {"organizations-workspace", func() (bool, error) {
 		return true, s.orgWorkspace()
@@ -139,6 +139,7 @@ func (s *Server) Start() error {
 		if err := s.Change(st.name, st.run); err != nil {
 			s.releaseIntakeJournal()
 			s.releaseNormalizeJournal()
+			s.releaseReconcileJournal()
 			s.releaseRoleJournal()
 			return err
 		}

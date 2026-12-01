@@ -51,6 +51,9 @@ func newHarness(t testing.TB, change func(*Limits)) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := r.InstallProfile(DefaultProfile()); err != nil {
+		t.Fatal(err)
+	}
 	return &harness{t: t, r: r, clock: clock}
 }
 
@@ -169,7 +172,7 @@ func (r *Registry) dump() string {
 			if held.residual != nil {
 				residual = held.internal.text() + "/" + held.explained.text() + "/" + held.residual.text()
 			}
-			out = append(out, fmt.Sprintf("run %s/%s %s %s %v %v %v %v %s %s %s %s %s", id, name, held.print, held.state, held.wasClosed, parts, lines, held.rounded, residual, held.verdict, held.reason,
+			out = append(out, fmt.Sprintf("run %s/%s %s %s %v %v %v %v %s %s %s v%d %s %s", id, name, held.print, held.state, held.wasClosed, parts, lines, held.rounded, residual, held.verdict, held.reason, held.version,
 				held.opened.Format(time.RFC3339Nano), held.changed.Format(time.RFC3339Nano)))
 		}
 		for key, held := range ws.subjects {

@@ -109,7 +109,7 @@ func TestCandidateCaptureHTTPRejectedInputAndChangedMapping(t *testing.T) {
 						mapping.Entries[i].Source = "service"
 					}
 				}
-				if _, err = p.normal.DeclareMapping(run.Spec.Mapping, run.Spec.Revision, mapping.Entries); err != nil {
+				if _, err = p.declareAdopted(SampleWorkspace, run.Spec.Mapping, run.Spec.Revision, mapping.Entries); err != nil {
 					t.Fatal(err)
 				}
 			}

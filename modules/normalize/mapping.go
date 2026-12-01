@@ -113,7 +113,7 @@ func (r *Registry) DeclareTarget(stated Target) error {
 	return nil
 }
 
-func (r *Registry) arrange(key MappingKey, aim *target, entries []Entry) (*revision, error) {
+func (r *Registry) arrange(key MappingKey, aim *target, entries []Entry, recorded bool) (*revision, error) {
 	if len(entries) != len(aim.stated.Fields) {
 		return nil, ErrInvalid
 	}
@@ -146,6 +146,14 @@ func (r *Registry) arrange(key MappingKey, aim *target, entries []Entry) (*revis
 				return nil, ErrInvalid
 			}
 		}
+		switch {
+		case recorded && entry.states():
+			return nil, ErrInvalid
+		case !recorded && entry.states() && (entry.Missing != "" || !entry.stated()):
+			return nil, ErrInvalid
+		case !recorded && entry.Missing == "" && entry.SourceKind == Cost && !entry.stated():
+			return nil, ErrRejected
+		}
 		made.entries[position] = entry
 	}
 	declared := map[string]string{}
@@ -154,6 +162,9 @@ func (r *Registry) arrange(key MappingKey, aim *target, entries []Entry) (*revis
 	for position, entry := range made.entries {
 		field := aim.stated.Fields[position]
 		prints = append(prints, entry.Field, entry.Source, string(entry.SourceKind), string(entry.SourceCost), string(entry.Transform), strconv.Itoa(entry.Power), string(entry.Missing))
+		if entry.states() {
+			prints = append(prints, "meaning", entry.Meaning, entry.Unit, string(entry.Sign), entry.SourceRef)
+		}
 		if entry.Missing != "" {
 			switch {
 			case entry.Missing != NotApplicable:
@@ -209,6 +220,14 @@ func (r *Registry) arrange(key MappingKey, aim *target, entries []Entry) (*revis
 }
 
 func (r *Registry) DeclareMapping(key MappingKey, expected uint64, entries []Entry) (uint64, error) {
+	return r.declare(key, expected, entries, false)
+}
+
+func (r *Registry) DeclareRecordedMapping(key MappingKey, expected uint64, entries []Entry) (uint64, error) {
+	return r.declare(key, expected, entries, true)
+}
+
+func (r *Registry) declare(key MappingKey, expected uint64, entries []Entry, recorded bool) (uint64, error) {
 	at, ok := r.now()
 	if !ok || !key.valid() {
 		return 0, ErrInvalid
@@ -219,7 +238,7 @@ func (r *Registry) DeclareMapping(key MappingKey, expected uint64, entries []Ent
 	if aim == nil {
 		return 0, ErrNotFound
 	}
-	made, err := r.arrange(key, aim, entries)
+	made, err := r.arrange(key, aim, entries, recorded)
 	if err != nil {
 		return 0, err
 	}

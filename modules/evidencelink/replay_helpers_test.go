@@ -160,8 +160,9 @@ func newReplayFixture(t testing.TB) *replayFixture {
 	_, err := f.intake.Publish(october, 0)
 	f.must(err, "publish")
 	f.must(f.norm.DeclareTarget(target()), "target")
-	_, err = f.norm.DeclareMapping(mappingKey, 0, entries())
+	_, err = f.norm.DeclareRecordedMapping(mappingKey, 0, entries())
 	f.must(err, "mapping")
+	f.adopt(1)
 	run := normalize.RunSpec{WorkspaceID: "ws1", ID: "run-1", Mapping: mappingKey, Revision: 1, Input: normalize.Input{Scope: "payer-1", Period: "2026-10", Manifest: 1}, Chunks: 1, Rows: len(rows)}
 	_, err = f.norm.Open(run)
 	f.must(err, "open run")

@@ -72,7 +72,7 @@ func (r *Registry) bind(spec RunSpec, parsed map[string]map[string]*number) (*re
 		return nil, nil, ErrNotFound
 	}
 	bound := revisions[spec.Revision-1]
-	if spec.Revision != uint64(len(revisions)) || spec.Window != nil && !bound.period || spec.Window == nil && bound.billing {
+	if spec.Window != nil && !bound.period || spec.Window == nil && bound.billing {
 		return nil, nil, ErrRejected
 	}
 	expected := map[int]map[string]*number{}
@@ -158,13 +158,7 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 		if refusal != nil {
 			return "", refusal
 		}
-		if !reserved {
-			return "", ErrLimit
-		}
-		var err error
-		if ws, err = r.admit(spec.WorkspaceID); err != nil {
-			return "", err
-		}
+		return "", ErrRejected
 	}
 	ws.mu.Lock()
 	defer ws.mu.Unlock()
@@ -176,6 +170,9 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 	}
 	if refusal != nil {
 		return "", refusal
+	}
+	if held := ws.adopted[spec.Mapping]; held == nil || held.revision != spec.Revision {
+		return "", ErrRejected
 	}
 	if !reserved || len(ws.runs) >= r.limits.Runs || spec.Rows > r.limits.WorkspaceRows-ws.rows {
 		return "", ErrLimit

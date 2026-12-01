@@ -42,6 +42,8 @@ func TestNewLimitsRefuseZeroAndDisorder(t *testing.T) {
 func TestRowsAreReservedAtOpenAgainstTheWorkspaceAndTheInstallation(t *testing.T) {
 	h := newHarness(t, func(l *Limits) { l.Rows, l.WorkspaceRows, l.TotalRows = 6, 6, 10 })
 	h.declare(fullEntries())
+	h.adopt("ws2", mapping, 1)
+	h.adopt("ws3", mapping, 1)
 	h.open(spec("r1", 2, 6))
 	if h.r.workspaces["ws1"].rows != 6 || h.total() != 6 {
 		t.Fatal(h.r.workspaces["ws1"].rows, h.total())
@@ -66,8 +68,8 @@ func TestRowsAreReservedAtOpenAgainstTheWorkspaceAndTheInstallation(t *testing.T
 	}
 	_, err = h.r.Open(in("ws3", spec("r1", 1, 1)))
 	wantErr(t, err, ErrLimit, "a full installation")
-	if h.r.space("ws3") != nil {
-		t.Fatal("a refused open admits its workspace")
+	if h.r.space("ws3").rows != 0 || len(h.r.space("ws3").runs) != 0 {
+		t.Fatal("a refused open holds rows")
 	}
 	if err := h.r.Abandon("ws1", "r1", TransferFailed); err != nil {
 		t.Fatal(err)
@@ -94,11 +96,14 @@ func TestRowsAreReservedAtOpenAgainstTheWorkspaceAndTheInstallation(t *testing.T
 func TestTheWorkspaceLimit(t *testing.T) {
 	h := newHarness(t, func(l *Limits) { l.Workspaces = 2 })
 	h.declare(fullEntries())
+	h.adopt("ws2", mapping, 1)
 	h.open(spec("r1", 1, 1))
 	h.open(in("ws2", spec("r1", 1, 1)))
 	before := h.r.dump()
-	_, err := h.r.Open(in("ws3", spec("r1", 1, 1)))
+	_, err := h.r.ProposeAdoption("ws3", mapping, 1, "proposer-1")
 	wantErr(t, err, ErrLimit, "a third workspace")
+	_, err = h.r.Open(in("ws3", spec("r1", 1, 1)))
+	wantErr(t, err, ErrRejected, "a third workspace without an adoption")
 	h.unchanged(before, "a third workspace")
 	for _, refused := range []func(*RunSpec){
 		func(s *RunSpec) { s.Revision = 9 },
@@ -115,7 +120,7 @@ func TestTheWorkspaceLimit(t *testing.T) {
 	if err := h.r.Abandon("ws1", "r1", TransferFailed); err != nil {
 		t.Fatal(err)
 	}
-	_, err = h.r.Open(in("ws3", spec("r1", 1, 1)))
+	_, err = h.r.ProposeAdoption("ws3", mapping, 1, "proposer-1")
 	wantErr(t, err, ErrLimit, "an emptied workspace still counts")
 	h.open(spec("r2", 1, 1))
 }
@@ -125,6 +130,7 @@ func TestEveryRefusedOpenGivesItsReservationBack(t *testing.T) {
 	h.declare(testEntries())
 	h.open(spec("r1", 1, 3))
 	h.declare(fullEntries())
+	h.adopt("ws2", mapping, 2)
 	paths := map[string]struct {
 		spec RunSpec
 		want error
@@ -136,9 +142,9 @@ func TestEveryRefusedOpenGivesItsReservationBack(t *testing.T) {
 		"run rows":            {func() RunSpec { s := spec("r2", 1, 6); s.Revision = 2; return s }(), ErrLimit},
 		"installation rows":   {func() RunSpec { s := in("ws2", spec("r1", 1, 4)); s.Revision = 2; return s }(), nil},
 		"installation filled": {func() RunSpec { s := spec("r2", 1, 2); s.Revision = 2; return s }(), ErrLimit},
-		"workspace cap":       {func() RunSpec { s := in("ws3", spec("r1", 1, 1)); s.Revision = 2; return s }(), ErrLimit},
+		"no adoption":         {func() RunSpec { s := in("ws3", spec("r1", 1, 1)); s.Revision = 2; return s }(), ErrRejected},
 	}
-	for _, name := range []string{"conflict", "older revision", "unknown revision", "workspace rows", "run rows", "installation rows", "installation filled", "workspace cap"} {
+	for _, name := range []string{"conflict", "older revision", "unknown revision", "workspace rows", "run rows", "installation rows", "installation filled", "no adoption"} {
 		path := paths[name]
 		before := h.total()
 		_, err := h.r.Open(path.spec)
@@ -201,6 +207,8 @@ func TestAPanicInsideOpenReleasesTheReservationAndTheLock(t *testing.T) {
 func TestOneWorkspaceWaitsAloneOnItsLock(t *testing.T) {
 	h := newHarness(t, nil)
 	h.declare(fullEntries())
+	h.adopt("ws2", mapping, 1)
+	h.adopt("ws3", mapping, 1)
 	h.open(spec("r1", 1, 1))
 	h.open(in("ws2", spec("r1", 1, 1)))
 	h.r.workspaces["ws1"].mu.Lock()
@@ -243,6 +251,12 @@ func TestConcurrentWorkspacesHoldEveryCap(t *testing.T) {
 		l.Rows, l.WorkspaceRows, l.TotalRows, l.Workspaces, l.Runs = 4, 10, 24, spaces-2, 1000
 	})
 	h.declare(fullEntries())
+	for _, space := range []string{"ws0", "ws2", "ws3"} {
+		h.adopt(space, mapping, 1)
+	}
+	if _, err := h.r.ProposeAdoption("ws4", mapping, 1, "proposer-1"); err != ErrLimit {
+		t.Fatal("a fifth workspace adopted", err)
+	}
 	var wait sync.WaitGroup
 	var opened, refused, wrong, over atomic.Int64
 	stop := make(chan struct{})
@@ -271,7 +285,7 @@ func TestConcurrentWorkspacesHoldEveryCap(t *testing.T) {
 				s := in(workspace, spec(fmt.Sprintf("r%d-%d", worker, round), 2, 4))
 				s.Expected = map[string]map[string]string{"billed": {"USD": "4"}}
 				_, err := h.r.Open(s)
-				if err == ErrLimit {
+				if err == ErrLimit || err == ErrRejected && (worker+round)%spaces >= spaces-2 {
 					refused.Add(1)
 					continue
 				}

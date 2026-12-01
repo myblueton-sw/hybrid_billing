@@ -9,9 +9,11 @@ import (
 )
 
 type workspace struct {
-	mu   sync.Mutex
-	runs map[string]*run
-	rows int
+	mu       sync.Mutex
+	runs     map[string]*run
+	rows     int
+	adopted  map[MappingKey]*adoption
+	proposed map[MappingKey]*adoption
 }
 
 type Registry struct {
@@ -62,7 +64,7 @@ func (r *Registry) admit(id string) (*workspace, error) {
 	if len(r.workspaces) >= r.limits.Workspaces {
 		return nil, ErrLimit
 	}
-	ws := &workspace{runs: map[string]*run{}}
+	ws := &workspace{runs: map[string]*run{}, adopted: map[MappingKey]*adoption{}, proposed: map[MappingKey]*adoption{}}
 	r.workspaces[id] = ws
 	return ws, nil
 }

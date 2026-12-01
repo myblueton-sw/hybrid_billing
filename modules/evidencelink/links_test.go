@@ -294,7 +294,7 @@ func TestMissingMappingRevisionOrProfileIsNotReproducible(t *testing.T) {
 	for _, c := range cases {
 		f.refused(f.verify("b1", c.items, c.run), c.want, c.name)
 	}
-	number, err := f.norm.DeclareMapping(mappingKey, 1, changed.Entries)
+	number, err := f.norm.DeclareRecordedMapping(mappingKey, 1, changed.Entries)
 	if err != nil || number != 2 {
 		t.Fatalf("second revision %d %v", number, err)
 	}

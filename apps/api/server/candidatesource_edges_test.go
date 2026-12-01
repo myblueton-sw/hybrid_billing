@@ -223,14 +223,8 @@ func TestSourceAssemblyCannotBindUnownedClosedRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.normal.Open(run); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.normal.Check("workspace", "normalized", 1, prepared.rows); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := p.normal.Close("workspace", "normalized"); err != nil {
-		t.Fatal(err)
+	if _, err := p.normal.Open(run); !errors.Is(err, normalize.ErrSubjectMismatch) {
+		t.Fatal("a run opened on a manifest that intake never published", err)
 	}
 	p.domain.Unlock()
 	if _, err := p.capture("workspace", "normalized", "candidate", b); err == nil {

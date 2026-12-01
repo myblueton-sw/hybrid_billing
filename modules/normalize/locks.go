@@ -28,6 +28,7 @@ type Registry struct {
 	mappings   map[MappingKey][]*revision
 	workspaces map[string]*workspace
 	rows       atomic.Int64
+	inputs     Inputs
 }
 
 func NewRegistry(limits Limits, profile decimal.Profile, clock func() time.Time) (*Registry, error) {

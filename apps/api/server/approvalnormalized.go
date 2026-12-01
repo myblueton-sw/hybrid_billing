@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"sync"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/contracts"
 	"github.com/myblueton-sw/hybrid_billing/modules/intake"
 	"github.com/myblueton-sw/hybrid_billing/modules/normalize"
+	"github.com/myblueton-sw/hybrid_billing/modules/normalizeinputs"
 	"github.com/myblueton-sw/hybrid_billing/modules/organizations"
 	"github.com/myblueton-sw/hybrid_billing/modules/pricingpolicy"
 	"github.com/myblueton-sw/hybrid_billing/modules/rating"
@@ -103,6 +105,7 @@ type normalizedCharges struct {
 	candidates      chargeCandidates
 	keeper          sourceKeeper
 	limits          normalize.Limits
+	links           *chargeLinks
 }
 
 type sourceKeeper interface {
@@ -135,7 +138,11 @@ func newNormalizedCharges(orgs *organizations.Registry, lifecycles *contracts.Re
 	if err != nil {
 		return nil, err
 	}
-	return &normalizedCharges{limits: limits, normal: normal, orgs: orgs, lifecycles: lifecycles, domain: domain, target: target, page: page, intake: inputs, inputLimits: inputLimits, restored: map[[2]string]bool{}, files: files, sourceProfile: profile, profileSpec: spec, sourceChunk: limits.ChunkRows, sources: make(map[[2]string]*sourceAssembly), sourceArtifacts: make(map[[2]string][2]string)}, nil
+	links := &chargeLinks{}
+	if err := normal.UseInputs(normalizeinputs.Source{Intake: inputs, Page: inputLimits.Page, Link: links.link}); err != nil {
+		return nil, err
+	}
+	return &normalizedCharges{links: links, limits: limits, normal: normal, orgs: orgs, lifecycles: lifecycles, domain: domain, target: target, page: page, intake: inputs, inputLimits: inputLimits, restored: map[[2]string]bool{}, files: files, sourceProfile: profile, profileSpec: spec, sourceChunk: limits.ChunkRows, sources: make(map[[2]string]*sourceAssembly), sourceArtifacts: make(map[[2]string][2]string)}, nil
 }
 
 func normalizedDigest(value any) (string, error) {
@@ -307,6 +314,11 @@ func (p *normalizedCharges) prepareEvidenceInputLocked(workspace, runID, candida
 	}
 	source, err := p.sourceForRun(workspace, runID, run.Spec)
 	if err != nil {
+		return chargeInput{}, err
+	}
+	if _, err := p.normal.Recheck(workspace, runID); errors.Is(err, normalize.ErrRejected) {
+		return chargeInput{}, errCandidateConflict
+	} else if err != nil {
 		return chargeInput{}, err
 	}
 	origin := normalizedOrigin{CaptureAuthor: author, InputEligibility: eligibility, Pricing: pricing, Source: source, Lifecycle: lifecycle, Binding: b, Run: runID, Mapping: run.Spec.Mapping, MappingRevision: run.Spec.Revision, Manifest: run.Spec.Input.Manifest,

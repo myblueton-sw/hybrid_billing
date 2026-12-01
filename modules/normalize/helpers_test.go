@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -33,9 +34,35 @@ func testLimits() Limits {
 }
 
 type harness struct {
-	t     testing.TB
-	r     *Registry
-	clock *testClock
+	t      testing.TB
+	r      *Registry
+	clock  *testClock
+	inputs *fakeInputs
+}
+
+type fakeInputs struct {
+	mu     sync.Mutex
+	change func(Subject, *ManifestState) error
+	calls  int
+}
+
+func (f *fakeInputs) Manifest(at Subject, number uint64) (ManifestState, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls++
+	state := ManifestState{Number: number, Latest: number, Records: int(number)}
+	if f.change != nil {
+		if err := f.change(at, &state); err != nil {
+			return ManifestState{}, err
+		}
+	}
+	return state, nil
+}
+
+func (f *fakeInputs) set(change func(Subject, *ManifestState) error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.change = change
 }
 
 func newHarness(t testing.TB, change func(*Limits)) *harness {
@@ -49,7 +76,11 @@ func newHarness(t testing.TB, change func(*Limits)) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &harness{t: t, r: r, clock: clock}
+	inputs := &fakeInputs{}
+	if err := r.UseInputs(inputs); err != nil {
+		t.Fatal(err)
+	}
+	return &harness{t: t, r: r, clock: clock, inputs: inputs}
 }
 
 func testTarget() Target {
@@ -127,7 +158,7 @@ func (h *harness) declare(entries []Entry) uint64 {
 var window = &Window{From: time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC), To: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)}
 
 func spec(id string, chunks, rows int) RunSpec {
-	return RunSpec{WorkspaceID: "ws1", ID: id, Mapping: mapping, Revision: 1, Input: Input{Scope: "payer-1", Period: "2026-10", Manifest: 1}, Chunks: chunks, Rows: rows, Window: window}
+	return RunSpec{WorkspaceID: "ws1", ID: id, Mapping: mapping, Revision: 1, Input: Input{Scope: "payer-1", Period: "2026-10", Manifest: uint64(max(rows, 1))}, Chunks: chunks, Rows: rows, Window: window}
 }
 
 func ev(key string) RowKey { return RowKey{Kind: EventKeys, Key: key} }

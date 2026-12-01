@@ -9,6 +9,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/evidence"
 	"github.com/myblueton-sw/hybrid_billing/modules/intake"
 	"github.com/myblueton-sw/hybrid_billing/modules/normalize"
+	"github.com/myblueton-sw/hybrid_billing/modules/normalizeinputs"
 	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
 )
 
@@ -158,6 +159,7 @@ func differs(step, artifact, want, got string) *Reproduction {
 }
 
 type replay struct {
+	inputs  normalizeinputs.Source
 	p       *Reproducer
 	ws      string
 	items   []evidence.Item
@@ -366,6 +368,7 @@ func (r *replay) reintake() (intake.ManifestView, []normalize.Row, *Reproduction
 	if err != nil {
 		return intake.ManifestView{}, nil, nil, err
 	}
+	r.inputs = normalizeinputs.Source{Intake: fresh, Page: limits.Page}
 	var rows []normalize.Row
 	for _, role := range []evidence.Kind{evidence.SourceOriginal, evidence.SourceExtraction} {
 		for _, item := range r.items {
@@ -462,6 +465,9 @@ func (r *replay) renormalize(manifest uint64, rows []normalize.Row, plan Plan) (
 	limits := r.p.config.Normalize
 	fresh, err := normalize.NewRegistry(limits, r.profile, r.p.config.Clock)
 	if err != nil {
+		return nil, nil, err
+	}
+	if err := fresh.UseInputs(r.inputs); err != nil {
 		return nil, nil, err
 	}
 	if err := fresh.DeclareTarget(r.p.config.Target); err != nil {

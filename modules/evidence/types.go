@@ -60,9 +60,10 @@ const (
 
 	SourceExtraction       Kind = "source_extraction"
 	ExtractionVerification Kind = "extraction_verification"
+	Reconciliation         Kind = "reconciliation"
 )
 
-var kinds = []Kind{SourceOriginal, InputManifest, Mapping, Attribution, Policy, FX, Engine, Module, Result, Document, SourceExtraction, ExtractionVerification}
+var kinds = []Kind{SourceOriginal, InputManifest, Mapping, Attribution, Policy, FX, Engine, Module, Result, Document, SourceExtraction, ExtractionVerification, Reconciliation}
 
 var required = []Kind{SourceOriginal, InputManifest, Mapping, Attribution, Policy, Engine, Result}
 

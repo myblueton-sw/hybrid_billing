@@ -588,3 +588,61 @@ Implemented on branch `feat/HYB-193-step7-readiness` from main `cae224ca`. The f
   - **Tests.** The server adapter is tested for each mismatch: price charge, customer and period; quantity period, customer and charge; and an unknown run. A registry wired to the adapter answers `[quantity_unmatched]` with an undetermined cost.
 - **Call path.** `Readiness(workspace, id)` calls these four in this order, each without holding a reconcile lock: `documentStanding`, `countedStanding`, `lineStanding`, `priceStanding`. It then locks the workspace and evaluates the basis rules only after `openedUnder(held)` has accepted the run's basis under the run's own profile version. The scope of the counted recheck comes from the link recorded when the run was opened. No standing reads the active profile.
 - **Condition for step 11.** The journaled production registry gets a constructor option that refuses `provider_document` runs without a document link, so caller-posted figures exist only in the synthetic HYB-225 registry. Step 11 adds this option with a test.
+
+## Step 8 implementation
+
+Implemented on branch `feat/HYB-193-step8-links` from main `5d9037b5`. The financial and tenant reviews are still outstanding.
+
+- **Pins.**
+  - `reconcilecompat_test.go` is unchanged and passes, and the HYB-225 sample print is unchanged. The sample registry has no billing links, so no item is added to the sample's bundles.
+  - The evidence kind `reconciliation` is appended at the end of the kind list. Existing values and ranks are unchanged.
+  - `BillingRecord` and `Op.Billing` are `omitempty`.
+  - `reconciliation` is not offered as a configurable required role.
+- **Module (`modules/reconcile/billing.go`).**
+  - `LinkBilling(workspace, run, {customer, period, artifact})` links a closed, current run to the billing of one customer and period. An identical repeat is a no-op. Another customer, period or artifact gives `ErrConflict`.
+  - `MarkSealed(workspace, run, bundle)` records a sealed evidence bundle that names the run.
+  - The read `BillingLinks(workspace, customer, period)`.
+  - All of these are workspace-scoped and journaled (`billing_link`, `billing_sealed`). Repeated records stop the replay.
+- **Corrections versus sealed bundles (step 3 condition).** The module refuses. A correction whose `to..from` range contains a non-voided run with a sealed bundle is refused with `sealed_bundle`, at proposal and at approval. A linked run that is not yet sealed can still be corrected. The correction voids it, and the next seal refuses, because readiness rechecked at use is off.
+- **Customer mapping.**
+  - A `provider_document` run maps to its customer through the billing binding: the capture bindings of the workspace with the run's issuer, account and document period, each confirmed against its contract revision's customer.
+  - None gives `customer_unbound`, and more than one gives `customer_ambiguous`. Independent-price and internal-cost runs carry their own customer and period.
+- **Server (`reconcilelink.go`).**
+  - `linkReconciliationLocked` requires live readiness `ready` and a matching customer and period (`billing_mismatch`).
+  - It writes the reconciliation record as evidence: an artifact of kind `reconciliation` with id `rc-` plus the digest and schema `hb_reconciliation_v1`. The record holds:
+    - the run view and the live readiness;
+    - the profile version;
+    - the parts, lines, line checks, and document and counted links;
+    - the customer and period.
+  - Then it links the run.
+- **Seal at use.** When a charge is approved, `reconciledItemsLocked` rechecks every linked run for the charge's customer and period. Each must still be ready under live readiness, still map to the same customer and period, and its re-derived record must still equal the linked artifact. Otherwise the approval is refused with `evidence_stale`: no decision is recorded, no bundle is written and nothing is marked. Ready runs are added to the bundle as `reconciliation` items. After the commit, each run is marked sealed.
+- **Tests.**
+  - Module: link rules, tenant scoping, sealed refusal at proposal and after a restart, replay, repeated records, and a correction before sealing.
+  - Server: link refusals for another customer, period and workspace; the approved bundle names the reconciliation and stays reproducible; a correction of the sealed run is refused; a newer document revision turns readiness off and the approval is refused with nothing written.
+- **Deviations.**
+  - The link is created by a server function. Its command is step 11.
+  - The approval refuses when any linked run is stale, rather than leaving that run out.
+  - A failure of `MarkSealed` after the commit, which happens only when the journal has failed, returns an error. The registry is then stopped, so no correction can pass.
+  - The no-float file count went from 12 to 13.
+
+## Step 8 review fixes
+
+- **B1, the sealed state cannot be lost.** The sealed state is now derived at correction time from the evidence registry, which is the durable source.
+  - Before it locks the workspace, `ProposeCorrection` and `ApproveCorrection` call `cited` (`modules/reconcile/billing.go`). It collects the `reconciliation` artifacts of the non-voided runs above `to` and asks the `SealedBundles` port whether any bundle cites them.
+  - The server port `reconcileSealed` (`apps/api/server/reconcilelink.go`) answers from `evidence.Registry.Artifact(...).Bundles`. A citing bundle gives `sealed_bundle`, and an unreadable registry gives `inputs_unavailable`.
+  - The journaled mark stays as a second guard, and it is now written before the bundle commits (`apps/api/server/financialcharge.go:126-131`, before `seal` at :132). A mark without a commit is the safe side.
+  - `MarkSealed` refuses a voided or superseded run, so a seal can never cite a run that a correction already voided.
+  - Tests:
+    - `TestAnUnmarkedSealedBundleStillRefusesTheCorrection` (server) confirms a bundle that cites the run with no mark, the crash case. Approval and a new proposal are both refused.
+    - `TestASealedBundleIsFoundEvenWithoutTheMark` (module) covers proposal, approval, another workspace and an unreadable registry. After a restart and replay, still with no mark, the correction is refused.
+- **Live readiness before every link.** `linkReconciliationLocked` calls `reconciliationBodyLocked` at `reconcilelink.go:130`, which reads `Readiness` and refuses anything but `ready`. Only then does it call `LinkBilling` at :141. `TestEveryBillingLinkFollowsALiveReadinessCheck` refuses a run whose document was superseded, writing nothing. It also scans the server sources and fails if `LinkBilling` is called anywhere else, or without that readiness call earlier in the same function.
+- **`evidence_stale` before any write.**
+  - `reconciledItemsLocked` (`reconcilelink.go:144`) first rechecks every linked run in a loop that writes nothing (:153-165). Only then does it keep the artifacts (:168).
+  - `decideFinancialCharge` calls it at `financialcharge.go:119` and returns `evidence_stale` before `prepareSeal` (:123), the marks (:128) and `seal` (:132).
+- **Customer only from this workspace's binding.** `billingCustomerLocked` (`reconcilelink.go:37`) reads only capture bindings whose key is this workspace (:47). `captureBinding` (:50) refuses a binding whose scope names another workspace. The contract revision is read in the same workspace.
+
+## Step 8 review carry-forwards
+
+The review found one blocking problem: the sealed mark could be lost after the charge was committed. It is fixed and the re-review approved it.
+
+Condition for later steps: bases other than the provider document take `spec.Customer`. Before any such basis can become ready, its customer must be resolved from the workspace's own bindings.

@@ -39,6 +39,7 @@ type Registry struct {
 	documents  atomic.Pointer[documentsBox]
 	counting   atomic.Pointer[countedBox]
 	evidence   atomic.Pointer[evidenceBox]
+	bundles    atomic.Pointer[sealedBox]
 }
 
 func NewRegistry(limits Limits, rounding map[string]string, profile decimal.Profile, clock func() time.Time) (*Registry, error) {

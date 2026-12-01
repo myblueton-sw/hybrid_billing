@@ -116,9 +116,18 @@ func (s *Server) decideFinancialCharge(ctx commands.Context, kind string) (appro
 		if s.preserve == nil {
 			return approvals.RequestView{}, commands.Fail(commands.DependencyUnavailable)
 		}
-		plan, err := s.preserve.prepareSeal(sealRequest{workspace: ctx.Workspace, request: ctx.Target, evidence: e, correction: evidence.CorrectionReason(b.Correction)})
+		reconciled, runs, err := s.reconciledItemsLocked(ctx.Workspace, e.Input.Customer, e.Input.Normalized.Binding.Period)
+		if err != nil {
+			return approvals.RequestView{}, commands.Fail(commands.EvidenceStale)
+		}
+		plan, err := s.preserve.prepareSeal(sealRequest{workspace: ctx.Workspace, request: ctx.Target, evidence: e, correction: evidence.CorrectionReason(b.Correction), reconciled: reconciled})
 		if err != nil {
 			return approvals.RequestView{}, sealFailure(err)
+		}
+		for _, run := range runs {
+			if err := s.reconciliation.MarkSealed(ctx.Workspace, run, plan.spec.ID); err != nil {
+				return approvals.RequestView{}, commands.Fail(commands.EvidenceStale)
+			}
 		}
 		if _, err := s.preserve.seal(plan.spec, decide); err != nil {
 			var refused decisionError

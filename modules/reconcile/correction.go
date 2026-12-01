@@ -75,6 +75,9 @@ func (ws *workspace) blocked(stated Correction) error {
 		if held.state == Voided || held.spec.Revision <= stated.To {
 			continue
 		}
+		if held.sealed() {
+			return ErrSealedBundle
+		}
 		if held.state == Open || held.spec.Revision < stated.From {
 			return ErrRejected
 		}
@@ -89,6 +92,9 @@ func (r *Registry) ProposeCorrection(workspaceID string, stated Correction, prop
 	}
 	if !validID(workspaceID) || !stated.valid() || !validID(proposer) {
 		return CorrectionView{}, ErrInvalid
+	}
+	if err := r.cited(workspaceID, stated); err != nil {
+		return CorrectionView{}, err
 	}
 	ws := r.locked(workspaceID)
 	if ws == nil {
@@ -146,6 +152,9 @@ func (r *Registry) ApproveCorrection(workspaceID string, stated Correction, appr
 	}
 	if pending.proposer == approver || !entitled(pending.proposer) || !entitled(approver) {
 		return CorrectionView{}, ErrRejected
+	}
+	if err := r.cited(workspaceID, stated); err != nil {
+		return CorrectionView{}, err
 	}
 	ws.mu.Lock()
 	defer ws.mu.Unlock()

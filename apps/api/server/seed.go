@@ -87,7 +87,7 @@ func (s *Server) Start() error {
 	verifier := verifierOf(secret)
 	now := s.clock()
 	s.bootWorkspace, s.bootUser = s.Workspace(), EmptyAdmin
-	steps := []step{{"intake-journal", s.openIntakeJournal}, {"normalize-journal", s.openNormalizeJournal}, {"installation-workspace", func() (bool, error) {
+	steps := []step{{"intake-journal", s.openIntakeJournal}, {"normalize-journal", s.openNormalizeJournal}, {"role-journal", s.openRoleJournal}, {"installation-workspace", func() (bool, error) {
 		return true, s.admin.SetInstallationWorkspace(s.Workspace())
 	}}, {"organizations-workspace", func() (bool, error) {
 		return true, s.orgWorkspace()
@@ -116,7 +116,7 @@ func (s *Server) Start() error {
 			step{"trust-grants", func() (bool, error) { return true, s.seedTrustGrants(now) }},
 			step{"bulk-grants", func() (bool, error) { return true, s.seedBulkGrants(now) }},
 			step{"integration-grants", func() (bool, error) {
-				return true, run(func() error { return s.seedIntegrationGrants(now) }, func() error { return s.seedConnectorGrants(now) }, func() error { return s.seedIntakeGrants(now) })
+				return true, run(func() error { return s.seedIntegrationGrants(now) }, func() error { return s.seedConnectorGrants(now) }, func() error { return s.seedIntakeGrants(now) }, s.seedSourceRoles)
 			}},
 			step{"integrations", func() (bool, error) { return true, s.seedIntegrations(now) }},
 			step{"recovery", func() (bool, error) { return true, s.seedRecovery(now) }},
@@ -139,6 +139,7 @@ func (s *Server) Start() error {
 		if err := s.Change(st.name, st.run); err != nil {
 			s.releaseIntakeJournal()
 			s.releaseNormalizeJournal()
+			s.releaseRoleJournal()
 			return err
 		}
 	}

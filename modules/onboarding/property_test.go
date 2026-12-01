@@ -390,7 +390,7 @@ func TestRandomHistoriesAgreeWithAModelOfTheAttempts(t *testing.T) {
 				if role == Setup {
 					duration, condition = time.Duration(1+random.Intn(6))*time.Hour, OnExpiry
 				}
-				_, err = d.r.GrantRole("w1", "p1", expected, d.next(), role, "holder", duration, condition)
+				_, err = d.r.GrantRole("w1", "p1", expected, d.next(), role, "holder-"+string(role), duration, condition)
 				accepted = m.grant(int(expected), role, duration)
 			case choice < 29:
 				kind = "withdraw"

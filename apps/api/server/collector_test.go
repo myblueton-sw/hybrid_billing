@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"github.com/myblueton-sw/hybrid_billing/modules/onboarding"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -94,6 +95,11 @@ func (w *collectWorld) bind(workspace, connection string) {
 	w.t.Helper()
 	if _, err := w.s.connectors.Bind(workspace, syntheticBinding(connection)); err != nil {
 		w.t.Fatal(err)
+	}
+	if !w.s.roles.reading(workspace, connection) {
+		if err := w.s.roles.grant(workspace, connection, sourcesim.Provider, onboarding.CollectorReader, "collector:"+connection); err != nil {
+			w.t.Fatal(err)
+		}
 	}
 }
 

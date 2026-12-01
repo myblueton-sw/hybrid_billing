@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/myblueton-sw/hybrid_billing/modules/onboarding"
 	"net/http"
 	"net/url"
 	"strings"
@@ -179,6 +180,9 @@ func TestConnectorCommandsStayInTheirWorkspace(t *testing.T) {
 	c.bound(t)
 	theirs := syntheticBinding("conn-theirs")
 	if _, err := c.s.connectors.Bind(otherSpace, theirs); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.s.roles.grant(otherSpace, "conn-theirs", sourcesim.Provider, onboarding.CollectorReader, "collector:conn-theirs"); err != nil {
 		t.Fatal(err)
 	}
 	collector := c.s.collector

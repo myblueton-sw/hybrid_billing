@@ -642,3 +642,40 @@ The financial and data-integrity review approved step 8 with no blocking finding
 - **Condition for wiring `Evict`.** `keep` must cover candidate captures (`normalizedOrigin.Run`), HYB-191 evidence bundles, holds and preserved candidates, with a test for each.
 - **Uncapped workspace entries.** Adoptions and proposals create workspace entries that no cap covers. Workspace ids come from sessions.
 - **Tombstones never shrink.** They are recorded with the D06 retention residual.
+
+## Step 9 implementation
+
+Implemented on branch `feat/HYB-189-step9-roles` from main `3f6fb895`. The tenant and security review is still outstanding.
+
+- **Separation (`modules/onboarding`).**
+  - `GrantRole` refuses a holder who already holds another active role on the same connection (`ErrRejected`). Setup, export writer and collector reader therefore never share a person or credential for one provider connection.
+  - The planning rule (`provider-profiles.md`, "권한 세 단계") separates the setup operator from the operating identities; this check is its conservative reading.
+  - The same holder may act on another connection.
+  - Withdrawing setup leaves the writer and the reader active.
+- **Server roles (`apps/api/server/onboardingroles.go`).**
+  - One onboarding project per (workspace, connection).
+  - `grantSourceRole` and `withdrawSourceRole` take the actor and its kind as the session gives them. They require `administer_connectors` in the boot workspace, and refuse an assistant actor, an assistant holder and another workspace.
+  - Setup lasts `role_setup_days` (7, 1–30), through the module's `MaxSetup`.
+  - A reader counts for `role_reader_days` (365, 1–3650) from its grant. The server computes this, because the module has no reader period.
+  - Renewing a reader past its period records a withdrawal and then a new grant, both journaled.
+- **Collector gate.** The HYB-185 collector refuses `reader_not_granted` without a live reader grant for its workspace and connection. The grant is checked when the run is prepared and again before every adapter call.
+- **Sample seed.** The seed grants `collector_reader` on `conn-sim`, the synthetic connection the sample flows bind, to `collector:conn-sim`. On restart it skips the grant while the reader is live.
+- **Journal (`apps/api/server/onboardingjournal.go`).**
+  - `data/roles/journal` records create, grant and withdraw, with their write ids and times.
+  - It replays under the recorded times, through a clock the role registry reads.
+  - A damaged or non-replaying record stops start with `ErrConfig`. Grants survive restarts.
+- **Guidance.** `guidanceFor(provider)` gives three separate values: `storage_cost`, `query_cost` and `expected_period`. For the synthetic provider they are labelled synthetic placeholders. For a real provider each is `unknown` until a value is recorded (D07). Steps 10 and 12 expose them.
+- **Deviations.**
+  - No commands yet; they arrive in step 10, so the actor comes from the caller's session there.
+  - The role journal size is a fixed 64 MiB rather than a setting.
+  - A failed journal write stops the role registry (review B1). Every later grant and withdrawal is refused, and `reading` answers false, so the collector refuses until a restart replays the journal. Without this, a withdrawal whose write failed would come undone after a restart, and the withdrawn reader would regain access.
+- **Open questions and residuals.**
+  - Holders are compared by id. Two credential ids for the same secret cannot be detected.
+  - The AR-02 push paths are not role-gated; the two-person trust connection admits them. Whether a push should also need an `export_writer` grant is an open question.
+  - Grants are made only in the boot workspace. Connectors in other workspaces therefore cannot get roles; this is a residual capability gap.
+  - Tests that collect on their own bindings grant a reader in their helpers.
+  - The unsupported-scope alternative path stays as onboarding already models it.
+
+## Step 9 review carry-forwards
+
+The tenant and permission review found one blocking problem: a failed role journal write did not fail closed. It was fixed, and the fix was approved on re-review. Condition for step 10: role reads must apply the same `failed` check.

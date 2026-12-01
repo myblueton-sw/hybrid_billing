@@ -36,6 +36,7 @@ type Registry struct {
 	replaying  atomic.Bool
 	replayAt   time.Time
 	failed     atomic.Bool
+	documents  atomic.Pointer[documentsBox]
 }
 
 func NewRegistry(limits Limits, rounding map[string]string, profile decimal.Profile, clock func() time.Time) (*Registry, error) {

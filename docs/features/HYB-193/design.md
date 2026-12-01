@@ -406,3 +406,42 @@ Implemented on branch `feat/HYB-193-step3-correction` from main `49db2563`. The 
 - **Condition for step 8.** An approved correction voids closed runs at `from` as `wrong_revision`, even when a capture has already used them. Today, consumers recheck the current basis at use, so such a capture becomes stale. Step 8 must do one of the following:
   - refuse a correction that touches a run referenced by a sealed evidence bundle;
   - record that the correction invalidates earlier captures, and show this.
+
+## Step 4 implementation
+
+Implemented on branch `feat/HYB-193-step4-documents` from main `a19eaf2f`. The financial and DBA reviews and the re-review are still outstanding.
+
+- **Pins.** These are unchanged and pass:
+  - `reconcilecompat_test.go`, `normalizecompat_test.go` and the intake stage pins;
+  - `TestAJournalWrittenBeforePurposesReplaysUnchanged`. This new test replays `modules/intake/testdata/journal-before-purpose.json`, which was captured with main's intake code. It checks the manifest content, attribution and artifact digests captured on main. It also checks that the same cost history now encodes to the same bytes, without `Purpose` or `Entry`.
+- **Intake (B2).**
+  - `Subject.Purpose` (`""` = cost, `document`) and `Record.Entry` (`total`, `line`) are `omitempty`. So are `ManifestRecord.Entry` and `Confirmation.Entry`.
+  - An entry is hashed into chunk, record and content digests only when it is set, so cost digests stay byte-identical.
+  - A document subject is a separate key space. `Stage` refuses a record whose entry does not fit the subject's purpose, so a manifest has one purpose by construction.
+  - A document subject requires locator keys. It refuses `source_stated` sums, because those sums would count the total and the lines together. The AR-03 check moves to the reconcile adapter.
+- **Normalize.** `Input.Purpose` (`omitempty`) other than cost is refused with `ErrNotCost` (`not_cost_subject`). The server's normalize port still builds only cost subjects.
+- **Reconcile (`documents.go`).**
+  - The `Documents` port, `UseDocuments`, `OpenDocument(spec, period)` and the read `RunDocument`. The total comes from the port; a caller-posted total is refused.
+  - The run keeps a `DocumentLink`: period, manifest, the document's content digest, artifact, whether it was extracted, and the line count. The link is part of the run print and is journaled with `open`. Replay uses the recorded link and never calls the port.
+  - At use, `Readiness` adds the reasons below. It compares the document's own records, so a newer manifest that keeps this document's records changes nothing.
+    - `inputs_unavailable` (temporary) when the port reports it, or no port is configured;
+    - `input_superseded` when the document records or artifact changed, or the port refuses.
+  - When a port is set, an on-premises issuer is refused as a provider document (`ErrOnPremises`), for derived and posted totals alike.
+- **Server (`reconciledocs.go`).**
+  - The document subject is `{workspace, issuer, account, period, document}`. The port reads the latest manifest and this document's records.
+  - It requires:
+    - exactly one `total` record in the currency, from one artifact at the asked revision (a newer revision gives `input_superseded`);
+    - metadata equal to issuer, account and document;
+    - for a machine original, `StatedTotals` equal to the total and to the sum of the line records;
+    - for an extraction, a recorded verification, with the metadata taken from its original. When the extraction has line records, its total must equal their sum, as for a machine original (review fix).
+  - On-premises means a connector profile of that provider with contract `on_premises`. Without a connector registry, every issuer is treated as on-premises.
+- **Tests.**
+  - Intake: the key space, entry and purpose refusals, the old journal, and the digest pins.
+  - Reconcile: the document source, refusals, the temporary and permanent recheck, and replay without the port.
+  - Server: a document subject on the sample cost key leaves the cost status and the counted run unchanged, and normalize refuses a document subject. Also an eligible total, eight refusals, and a newer revision.
+- **Deviations.**
+  - The refusal for a mixed-purpose manifest exists (`ErrMixedPurpose`), but intake makes such a manifest impossible.
+  - `ErrNotVerified` is defensive, because intake seals no unverified extraction.
+  - The refusal names are reconcile errors that wrap `ErrRejected`.
+  - The no-float file count went from 8 to 9.
+  - `reconciledocs.go` does no decimal arithmetic. It calls the module function `reconcile.SumAmounts` with the source profile, so the server's decimal allowlist is unchanged and `approvalnormalized.go` is untouched.

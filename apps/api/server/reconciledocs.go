@@ -1,0 +1,137 @@
+package server
+
+import (
+	"slices"
+
+	"github.com/myblueton-sw/hybrid_billing/modules/intake"
+	"github.com/myblueton-sw/hybrid_billing/modules/reconcile"
+)
+
+const onPremisesContract = "on_premises"
+
+type reconcileDocuments struct {
+	s *Server
+}
+
+func (d reconcileDocuments) OnPremises(issuer string) bool {
+	if d.s.connectors == nil {
+		return true
+	}
+	profiles, err := d.s.connectors.Profiles()
+	if err != nil {
+		return true
+	}
+	for _, profile := range profiles {
+		if profile.Provider == issuer && slices.Contains(profile.Contracts, onPremisesContract) {
+			return true
+		}
+	}
+	return false
+}
+
+func (d reconcileDocuments) records(at intake.Subject, number uint64, document string) ([]intake.ManifestRecord, error) {
+	p := d.s.chargeProducer
+	var out []intake.ManifestRecord
+	for after := 0; ; {
+		page, err := p.intake.Records(at, number, after, p.inputLimits.Page)
+		if err != nil {
+			return nil, reconcile.ErrInputsUnavailable
+		}
+		for _, record := range page {
+			if record.Document == document {
+				out = append(out, record)
+			}
+		}
+		if len(page) < p.inputLimits.Page {
+			return out, nil
+		}
+		after += len(page)
+	}
+}
+
+func (d reconcileDocuments) Total(workspace string, ref reconcile.DocumentRef) (reconcile.DocumentTotal, error) {
+	p := d.s.chargeProducer
+	if p == nil {
+		return reconcile.DocumentTotal{}, reconcile.ErrInputsUnavailable
+	}
+	at := intake.Subject{WorkspaceID: workspace, Provider: ref.Issuer, Scope: ref.Account, Period: ref.Period, Purpose: intake.PurposeDocument}
+	status, err := p.intake.Status(at)
+	switch {
+	case err != nil || status.Latest == 0:
+		return reconcile.DocumentTotal{}, reconcile.ErrTotalNotEligible
+	case status.OriginalsUnavailable:
+		return reconcile.DocumentTotal{}, reconcile.ErrInputsUnavailable
+	}
+	view, err := p.intake.Manifest(at, status.Latest)
+	if err != nil || view.OriginalsUnavailable {
+		return reconcile.DocumentTotal{}, reconcile.ErrInputsUnavailable
+	}
+	records, err := d.records(at, status.Latest, ref.Document)
+	if err != nil {
+		return reconcile.DocumentTotal{}, err
+	}
+	if len(records) == 0 {
+		return reconcile.DocumentTotal{}, reconcile.ErrTotalNotEligible
+	}
+	artifact := records[0].Artifact
+	var totals, lines []string
+	for _, record := range records {
+		if record.Entry != intake.EntryTotal && record.Entry != intake.EntryLine {
+			return reconcile.DocumentTotal{}, reconcile.ErrMixedPurpose
+		}
+		if record.Artifact != artifact {
+			return reconcile.DocumentTotal{}, reconcile.ErrTotalNotEligible
+		}
+		if record.Currency != ref.Currency {
+			continue
+		}
+		if record.Entry == intake.EntryTotal {
+			totals = append(totals, record.Amount)
+		} else {
+			lines = append(lines, record.Amount)
+		}
+	}
+	if len(totals) != 1 {
+		return reconcile.DocumentTotal{}, reconcile.ErrTotalNotEligible
+	}
+	total, parsed := reconcile.SumAmounts(p.sourceProfile, totals)
+	sum, summed := reconcile.SumAmounts(p.sourceProfile, lines)
+	if !parsed || !summed {
+		return reconcile.DocumentTotal{}, reconcile.ErrTotalNotEligible
+	}
+	held, err := p.intake.Artifact(workspace, artifact)
+	if err != nil || held.Unavailable {
+		return reconcile.DocumentTotal{}, reconcile.ErrInputsUnavailable
+	}
+	if held.Spec.Revision > uint64(ref.Revision) {
+		return reconcile.DocumentTotal{}, reconcile.ErrRevisionNewer
+	}
+	if held.Spec.Revision < uint64(ref.Revision) {
+		return reconcile.DocumentTotal{}, reconcile.ErrTotalNotEligible
+	}
+	stated := held.Spec
+	extracted := held.Spec.Role == intake.Derived
+	if extracted {
+		if held.Verification == nil {
+			return reconcile.DocumentTotal{}, reconcile.ErrNotVerified
+		}
+		original, err := p.intake.Artifact(workspace, held.Spec.Original)
+		if err != nil || original.Unavailable {
+			return reconcile.DocumentTotal{}, reconcile.ErrInputsUnavailable
+		}
+		stated = original.Spec
+	}
+	if stated.Sender != ref.Issuer || stated.Recipient != ref.Account || stated.OriginalNumber != ref.Document {
+		return reconcile.DocumentTotal{}, reconcile.ErrMetadataDiffers
+	}
+	if extracted && len(lines) > 0 && sum != total {
+		return reconcile.DocumentTotal{}, reconcile.ErrTotalNotEligible
+	}
+	if !extracted {
+		claimed, known := reconcile.SumAmounts(p.sourceProfile, []string{stated.StatedTotals[ref.Currency]})
+		if stated.StatedTotals[ref.Currency] == "" || !known || claimed != total || sum != total {
+			return reconcile.DocumentTotal{}, reconcile.ErrTotalNotEligible
+		}
+	}
+	return reconcile.DocumentTotal{Total: total, Manifest: status.Latest, Content: intake.ContentDigest(records), Artifact: artifact, Extracted: extracted, Lines: len(lines)}, nil
+}

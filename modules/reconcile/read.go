@@ -27,6 +27,7 @@ func (r *Registry) Readiness(workspaceID, id string) (Readiness, error) {
 	if !validID(workspaceID) || !validID(id) {
 		return Readiness{}, ErrInvalid
 	}
+	standing := r.documentStanding(workspaceID, id)
 	ws := r.locked(workspaceID)
 	if ws == nil {
 		return Readiness{}, ErrNotFound
@@ -62,6 +63,9 @@ func (r *Registry) Readiness(workspaceID, id string) (Readiness, error) {
 		}
 		if held.state == Closed && r.outside(held) {
 			out.Reasons = append(out.Reasons, SumOutsideProfile)
+		}
+		if standing != "" {
+			out.Reasons = append(out.Reasons, standing)
 		}
 		if len(out.Reasons) == 0 {
 			out.Cost = Determined

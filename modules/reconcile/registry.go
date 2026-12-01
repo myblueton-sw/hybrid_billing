@@ -44,6 +44,7 @@ type run struct {
 	version   int
 	replaced  bool
 	closes    []CloseRecord
+	link      *DocumentLink
 	opened    time.Time
 	changed   time.Time
 }
@@ -154,6 +155,10 @@ func (ws *workspace) release(held *run) {
 }
 
 func (r *Registry) Open(spec RunSpec) (State, error) {
+	return r.open(spec, nil)
+}
+
+func (r *Registry) open(spec RunSpec, link *DocumentLink) (State, error) {
 	at, err := r.tick()
 	if err != nil {
 		return "", err
@@ -161,6 +166,15 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 	made, formed := r.shape(spec)
 	if !formed {
 		return "", ErrInvalid
+	}
+	if spec.Basis == ProviderDocument && !r.replaying.Load() && r.onPremises(spec.Issuer) {
+		return "", ErrOnPremises
+	}
+	if link != nil {
+		if spec.Basis != ProviderDocument || !link.valid() {
+			return "", ErrInvalid
+		}
+		made.print = join(made.print, link.print())
 	}
 	if spec.Parts > r.limits.Parts {
 		return "", ErrLimit
@@ -218,7 +232,7 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 	if !reserved || len(ws.runs) >= r.limits.Runs {
 		return "", ErrLimit
 	}
-	made.state, made.version, made.opened, made.changed = Open, number, at, at
+	made.state, made.version, made.opened, made.changed, made.link = Open, number, at, at, link
 	made.parts, made.sources, made.lines = map[string]*part{}, map[string]bool{}, map[string]*line{}
 	if spec.Basis != ProviderDocument {
 		made.state, made.wasClosed = Closed, true
@@ -235,7 +249,7 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 	ws.runs[spec.ID] = made
 	ws.subjects[made.subject] = made
 	kept = true
-	if err := r.note(Op{Kind: OpOpen, At: at, Version: number, Spec: &spec}); err != nil {
+	if err := r.note(Op{Kind: OpOpen, At: at, Version: number, Spec: &spec, Document: link}); err != nil {
 		return "", err
 	}
 	return made.state, nil

@@ -73,10 +73,25 @@ type Subject struct {
 	Provider    string
 	Scope       string
 	Period      string
+	Purpose     string `json:",omitempty"`
 }
 
+const (
+	PurposeCost     = ""
+	PurposeDocument = "document"
+	EntryTotal      = "total"
+	EntryLine       = "line"
+)
+
 func (s Subject) valid() bool {
-	return validID(s.WorkspaceID) && validID(s.Provider) && validID(s.Scope) && validID(s.Period)
+	return validID(s.WorkspaceID) && validID(s.Provider) && validID(s.Scope) && validID(s.Period) && (s.Purpose == PurposeCost || s.Purpose == PurposeDocument)
+}
+
+func (s Subject) admits(entry string) bool {
+	if s.Purpose == PurposeDocument {
+		return entry == EntryTotal || entry == EntryLine
+	}
+	return entry == ""
 }
 
 type KeyKind string
@@ -158,6 +173,7 @@ type Record struct {
 	Amount   string
 	Currency string
 	Locator  string
+	Entry    string `json:",omitempty"`
 }
 
 type State string
@@ -272,6 +288,7 @@ type ManifestRecord struct {
 	Digest   string
 	Artifact string
 	Locator  string `json:",omitempty"`
+	Entry    string `json:",omitempty"`
 }
 
 type Listed struct {

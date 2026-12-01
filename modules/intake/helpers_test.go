@@ -179,7 +179,7 @@ func claimOf(r *Registry, ws, id, digest, verifier, evidence string) Claim {
 	claim := Claim{Digest: digest, Verifier: Actor{ID: verifier, Kind: Human}, Evidence: evidence}
 	if records, err := r.StagedRecords(ws, id); err == nil {
 		for _, record := range records {
-			claim.Confirmed = append(claim.Confirmed, Confirmation{Key: record.Key, Locator: record.Locator, Amount: record.Amount, Currency: record.Currency, Digest: record.Digest})
+			claim.Confirmed = append(claim.Confirmed, Confirmation{Key: record.Key, Locator: record.Locator, Amount: record.Amount, Currency: record.Currency, Digest: record.Digest, Entry: record.Entry})
 		}
 	}
 	return claim

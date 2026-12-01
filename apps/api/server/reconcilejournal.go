@@ -49,6 +49,9 @@ func (s *Server) openReconcileJournal() (bool, error) {
 		return false, nil
 	}
 	registry, err := reconcile.NewRegistry(settings.Limits, settings.Rounding, s.chargeProducer.sourceProfile, s.clock)
+	if err == nil {
+		err = registry.UseDocuments(reconcileDocuments{s: s})
+	}
 	if err != nil {
 		return false, fmt.Errorf("%w: reconcile journal: %w", ErrConfig, err)
 	}

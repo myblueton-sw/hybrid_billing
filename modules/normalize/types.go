@@ -2,6 +2,7 @@ package normalize
 
 import (
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -11,6 +12,7 @@ var (
 	ErrConflict = errors.New("request conflicts with what is stored")
 	ErrRejected = errors.New("the stored state or declaration does not allow this step")
 	ErrLimit    = errors.New("a configured limit is exceeded")
+	ErrNotCost  = fmt.Errorf("%w: not_cost_subject", ErrRejected)
 )
 
 const maxIDBytes = 128
@@ -193,6 +195,7 @@ type Input struct {
 	Scope    string
 	Period   string
 	Manifest uint64
+	Purpose  string `json:",omitempty"`
 }
 
 type Window struct {

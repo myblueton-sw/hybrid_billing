@@ -28,6 +28,7 @@ type Confirmation struct {
 	Amount   string
 	Currency string
 	Digest   string
+	Entry    string `json:",omitempty"`
 }
 
 type Claim struct {
@@ -106,7 +107,7 @@ func (r *Registry) confirms(a *artifact, confirmed []Confirmation) bool {
 		}
 		seen[held.Key] = true
 		amount, err := decimal.Parse(r.profile, held.Amount)
-		if err != nil || !amount.Equal(staged.amount) || held.Currency != staged.currency || held.Digest != staged.digest || held.Locator != staged.locator {
+		if err != nil || !amount.Equal(staged.amount) || held.Currency != staged.currency || held.Digest != staged.digest || held.Locator != staged.locator || held.Entry != staged.entry {
 			return false
 		}
 	}
@@ -177,7 +178,7 @@ func (r *Registry) StagedRecords(workspaceID, id string) ([]Record, error) {
 	}
 	out := make([]Record, 0, len(a.rows))
 	for key, held := range a.rows {
-		out = append(out, Record{Key: key, Digest: held.digest, Amount: held.amount.String(), Currency: held.currency, Locator: held.locator})
+		out = append(out, Record{Key: key, Digest: held.digest, Amount: held.amount.String(), Currency: held.currency, Locator: held.locator, Entry: held.entry})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
 	return out, nil

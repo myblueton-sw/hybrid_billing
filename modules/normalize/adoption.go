@@ -70,6 +70,9 @@ func (r *Registry) ProposeAdoption(workspaceID string, key MappingKey, revision 
 	}
 	made := &adoption{revision: revision, proposer: proposer, proposed: at}
 	ws.proposed[key] = made
+	if err := r.note(Op{Kind: OpPropose, At: at, Workspace: workspaceID, Key: &key, Revision: revision, Actor: proposer}); err != nil {
+		return AdoptionView{}, err
+	}
 	return made.view(workspaceID, key), nil
 }
 
@@ -105,11 +108,15 @@ func (r *Registry) ApproveAdoption(workspaceID string, key MappingKey, revision 
 	made := &adoption{revision: revision, proposer: pending.proposer, approver: approver, proposed: pending.proposed, adopted: at}
 	ws.adopted[key] = made
 	delete(ws.proposed, key)
+	if err := r.note(Op{Kind: OpApprove, At: at, Workspace: workspaceID, Key: &key, Revision: revision, Actor: approver}); err != nil {
+		return AdoptionView{}, err
+	}
 	return made.view(workspaceID, key), nil
 }
 
 func (r *Registry) WithdrawAdoption(workspaceID string, key MappingKey, revision uint64, proposer string) error {
-	if _, ok := r.now(); !ok || !validID(workspaceID) || !key.valid() || revision < 1 || !validID(proposer) {
+	at, ok := r.now()
+	if !ok || !validID(workspaceID) || !key.valid() || revision < 1 || !validID(proposer) {
 		return ErrInvalid
 	}
 	ws := r.locked(workspaceID)
@@ -127,7 +134,7 @@ func (r *Registry) WithdrawAdoption(workspaceID string, key MappingKey, revision
 		return ErrRejected
 	}
 	delete(ws.proposed, key)
-	return nil
+	return r.note(Op{Kind: OpWithdraw, At: at, Workspace: workspaceID, Key: &key, Revision: revision, Actor: proposer})
 }
 
 func (r *Registry) Adoption(workspaceID string, key MappingKey) (*AdoptionView, *AdoptionView, error) {

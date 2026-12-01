@@ -544,3 +544,66 @@ Implemented on branch `feat/HYB-189-step6-counted` from main `99dc203d`. The fin
   - A full process restart still loses normalize state, pointers included, until the step 7 journal. Here "restart" is the intake restart, which marks originals unavailable.
   - Tests with duplicate keys now also show `records_not_covered`.
   - Replacement is a module API only. The command arrives in step 10.
+
+## Step 7 implementation
+
+Implemented on branch `feat/HYB-189-step7-journal` from main `6752d7f9`. The DBA and financial reviews are still outstanding.
+
+- **Journal (`modules/normalize/journal.go`).**
+  - Every change that succeeds is recorded as an `Op`:
+    - settings, targets and mapping declarations (strict or recorded);
+    - adoption proposals, approvals and withdrawals;
+    - run open, check (rows, and contradictions), close, abandon and discard;
+    - supersession by `Effective`;
+    - replacement proposals, approvals and withdrawals.
+  - The op is written while the workspace or definitions lock is held, so the per-workspace order is exact.
+  - The recorder and the replay flag are atomic, so a note never takes the registry lock under a workspace lock.
+  - A failed write marks the registry failed. Every later call is then refused (fail closed).
+- **Settings.**
+  - Each settings record carries the `Limits` and the decimal `ProfileSpec`.
+  - Replay runs under the recorded settings, and stored runs keep the profile they were judged under.
+  - After replay, `Fits` checks stored content against the current limits, and a shortfall refuses start.
+  - A changed setting is recorded once.
+  - Targets that exist without a journal record (the server declares its target in the constructor) are recorded after replay. A later replay therefore refuses a target that changed under stored data (`ErrConflict`).
+- **Replay.**
+  - `Open`, `Close` and replacement approval replay with the `ManifestState` recorded on the op, never live intake. During replay, `Check` skips record matching, because every recorded chunk had passed it live.
+  - After a restart, an open run fetches its record matcher live at its next `Check`.
+  - `counted_conflict` is rebuilt identically from close order and row content.
+  - A supersession made by `Effective` is journaled and replayed as `supersede`.
+  - The cross-workspace caps (`TotalRows`, `Workspaces`) are not enforced during replay, because ops in different workspaces may be recorded in an order other than the one in which they applied. `Fits` checks them afterwards.
+- **Damage.** Each of the following fails closed with `ErrJournal`, and the registry stays failed:
+  - a record without a time;
+  - a record before the settings;
+  - an unknown kind;
+  - a record that does not replay;
+  - settings that are not valid;
+  - limits below the stored content.
+
+  In the server, a corrupt or unreadable journal stops the start with `ErrConfig`.
+- **Server.**
+  - `apps/api/server/normalizejournal.go` opens `data/normalize/journal` right after the intake journal (`normalize_journal_max_mib`, 256).
+  - Restored runs are tolerated by source assembly, so the sample seed re-runs idempotently.
+  - The counted pointer survives restarts. `Usable` is recomputed live from intake.
+- **Precision settings, moved here from step 2.**
+  - `normalize_input_integer_digits` (12, 1–30) and `normalize_input_scale` (4, 1–18).
+  - At 12 and 4, the normalize profile is the existing `synthetic-charge` profile, so pins are unchanged. Other values build `normalize-input` with revision `<digits>.<scale>`.
+  - Intake keeps `synthetic-charge`.
+- **Tests.**
+  - 32 random histories give identical state after one and two restarts. They cover every op kind, including supersession and replacement.
+  - Damage cases, at module and server level.
+  - Settings changes: wider limits, limits below stored content, a profile that differs from the registry, and a changed precision profile in the server.
+  - The pointer survives a restart, and becomes usable after re-attach.
+  - Workspace isolation after a restart.
+  - Live record matching for an open run after a restart.
+- **Deviations.**
+  - The design proposed 18.12 as the default precision. The default stays 12.4 to keep pins, and the narrowest profile on the path is 12.4 anyway.
+  - The scale minimum is 1, because a decimal profile needs at least one fractional digit.
+  - Onboarding grants are not journaled here; they belong to step 9.
+  - Evidence reproduction still uses the bundle's own profile for normalize. A run judged under a non-default normalize profile would reproduce under the bundle profile.
+  - The adoption-approval guard now also lists `journal.go`, the replay.
+
+## Step 7 review carry-forwards
+
+The financial and data-integrity review approved step 7 with no blocking findings.
+- **Precision default.** The provisional default is 12.4, which keeps the existing pins. Rows outside the profile are error rows and are never rounded. Real cost data with more than four decimal places is therefore refused until the setting is raised. Raising it changes only digests produced from then on.
+- **Recorded for HYB-453:** the precision default 12.4 (design: 18.12), pending D03.

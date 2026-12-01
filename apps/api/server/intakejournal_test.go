@@ -199,7 +199,12 @@ func writeIntakeJournal(t *testing.T, dir string, records []intakeRecordBody) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	journal, _, err := appendjournal.Open(appendjournal.Options{Dir: filepath.Join(dir, intakeJournalDir), Name: intakeJournalName, MaxBytes: mib})
+	journalAt(t, filepath.Join(dir, intakeJournalDir), intakeJournalName, records)
+}
+
+func journalAt(t *testing.T, dir, name string, records []intakeRecordBody) {
+	t.Helper()
+	journal, _, err := appendjournal.Open(appendjournal.Options{Dir: dir, Name: name, MaxBytes: mib})
 	if err != nil {
 		t.Fatal(err)
 	}

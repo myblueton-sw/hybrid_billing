@@ -320,6 +320,35 @@ func (r *Registry) dump() string {
 			sort.Strings(chunks)
 			lines = append(lines, fmt.Sprintf("run %s/%s %s %s %v %d %v held=%d unused=%d %v %v %v rows=%d findings=%d/%d apart=%d %v %s %s %d %s %s", id, runID, held.print, held.state, chunks, held.checked, held.counts, held.held, len(held.unused),
 				held.sums, held.format, held.billing, len(held.rows), len(held.findings), held.findingsTotal, len(held.apart), held.names, held.abandon, held.discard, held.contradiction, held.opened.Format(time.RFC3339Nano), held.changed.Format(time.RFC3339Nano)))
+			closed := "none"
+			if held.closedInputs != nil {
+				closed = fmt.Sprintf("%d/%d/%d/%v/%v", held.closedInputs.Number, held.closedInputs.Latest, held.closedInputs.Records, held.closedInputs.OriginalsUnavailable, held.closedInputs.Links)
+			}
+			lines = append(lines, fmt.Sprintf("inputs %s/%s %d/%d/%d/%v/%v %s content=%s profile=%s/%s", id, runID, held.openedInputs.Number, held.openedInputs.Latest, held.openedInputs.Records,
+				held.openedInputs.OriginalsUnavailable, held.openedInputs.Links, closed, held.content, held.profileID, held.profileRevision))
+		}
+		for key, held := range ws.adopted {
+			lines = append(lines, fmt.Sprintf("adopted %s %v %d %s %s %s %s", id, key, held.revision, held.proposer, held.approver, held.proposed.Format(time.RFC3339Nano), held.adopted.Format(time.RFC3339Nano)))
+		}
+		for key, held := range ws.proposed {
+			lines = append(lines, fmt.Sprintf("proposed %s %v %d %s %s", id, key, held.revision, held.proposer, held.proposed.Format(time.RFC3339Nano)))
+		}
+		for key, held := range ws.counted {
+			lines = append(lines, fmt.Sprintf("counted %s %v %s %d", id, key, held.run, held.manifest))
+		}
+		for run := range ws.superseded {
+			lines = append(lines, fmt.Sprintf("superseded %s %s", id, run))
+		}
+		for key, held := range ws.replacing {
+			lines = append(lines, fmt.Sprintf("replacing %s %v %s %s %s", id, key, held.run, held.proposer, held.proposed.Format(time.RFC3339Nano)))
+		}
+		for key, held := range ws.conflicts {
+			var runs []string
+			for run := range held {
+				runs = append(runs, run)
+			}
+			sort.Strings(runs)
+			lines = append(lines, fmt.Sprintf("conflict %s %v %v", id, key, runs))
 		}
 		ws.mu.Unlock()
 	}

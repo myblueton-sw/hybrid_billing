@@ -174,7 +174,11 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 	if refusal == nil {
 		refusal = inputErr
 	}
-	reserved := refusal == nil && reserve(&r.rows, int64(spec.Rows), int64(r.limits.TotalRows))
+	total := int64(r.limits.TotalRows)
+	if r.isReplaying() {
+		total = int64(^uint64(0) >> 1)
+	}
+	reserved := refusal == nil && reserve(&r.rows, int64(spec.Rows), total)
 	kept := false
 	defer func() {
 		if reserved && !kept {
@@ -220,6 +224,9 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 		keys: map[RowKey][]*record{}, unused: map[string]bool{}, held: spec.Rows, openedInputs: recorded, profileID: r.profile.ID(), profileRevision: r.profile.Revision(), opened: at, changed: at}
 	ws.rows += spec.Rows
 	kept = true
+	if err := r.note(Op{Kind: OpOpen, At: at, Spec: &spec, Inputs: &recorded}); err != nil {
+		return "", err
+	}
 	return Open, nil
 }
 
@@ -281,6 +288,11 @@ func (r *Registry) Check(workspaceID, id string, chunk int, rows []Row) (State, 
 	if !formed {
 		return "", ErrInvalid
 	}
+	replaying := r.isReplaying()
+	fresh, err := r.refreshHolds(workspaceID, id, replaying)
+	if err != nil {
+		return "", err
+	}
 	ws := r.locked(workspaceID)
 	if ws == nil {
 		return "", ErrNotFound
@@ -289,6 +301,9 @@ func (r *Registry) Check(workspaceID, id string, chunk int, rows []Row) (State, 
 	held := ws.runs[id]
 	if held == nil {
 		return "", ErrNotFound
+	}
+	if held.openedInputs.Holds == nil && fresh != nil {
+		held.openedInputs.Holds = fresh
 	}
 	if chunk > held.spec.Chunks {
 		return "", ErrInvalid
@@ -303,6 +318,9 @@ func (r *Registry) Check(workspaceID, id string, chunk int, rows []Row) (State, 
 	if known {
 		held.state, held.contradiction, held.changed = Inconsistent, chunk, at
 		r.drop(ws, held)
+		if err := r.note(Op{Kind: OpCheck, At: at, Workspace: workspaceID, ID: id, Chunk: chunk, Rows: rows}); err != nil {
+			return "", err
+		}
 		return held.state, nil
 	}
 	if len(rows) > held.spec.Rows-held.checked {
@@ -310,7 +328,7 @@ func (r *Registry) Check(workspaceID, id string, chunk int, rows []Row) (State, 
 	}
 	holds := held.openedInputs.Holds
 	for _, row := range rows {
-		if holds == nil || !holds(row.Key, row.Digest) {
+		if !replaying && (holds == nil || !holds(row.Key, row.Digest)) {
 			return "", ErrRecordMismatch
 		}
 	}
@@ -332,6 +350,9 @@ func (r *Registry) Check(workspaceID, id string, chunk int, rows []Row) (State, 
 	held.chunks[chunk] = sent
 	held.records[chunk] = made
 	held.checked += len(rows)
+	if err := r.note(Op{Kind: OpCheck, At: at, Workspace: workspaceID, ID: id, Chunk: chunk, Rows: rows}); err != nil {
+		return "", err
+	}
 	return held.state, nil
 }
 
@@ -626,6 +647,9 @@ func (r *Registry) Close(workspaceID, id string) (State, []string, error) {
 	held.format, held.billing = format, billing
 	held.state, held.changed = Closed, at
 	ws.count(id, held)
+	if err := r.note(Op{Kind: OpClose, At: at, Workspace: workspaceID, ID: id, Inputs: &recorded}); err != nil {
+		return "", nil, err
+	}
 	return held.state, nil, nil
 }
 
@@ -654,7 +678,7 @@ func (r *Registry) Abandon(workspaceID, id string, reason AbandonReason) error {
 	}
 	held.state, held.abandon, held.changed = Abandoned, reason, at
 	r.drop(ws, held)
-	return nil
+	return r.note(Op{Kind: OpAbandon, At: at, Workspace: workspaceID, ID: id, Abandon: reason})
 }
 
 func (r *Registry) Discard(workspaceID, id string, reason DiscardReason) error {
@@ -687,5 +711,5 @@ func (r *Registry) Discard(workspaceID, id string, reason DiscardReason) error {
 	}
 	ws.settle(countKeyOf(held.spec), id)
 	r.drop(ws, held)
-	return nil
+	return r.note(Op{Kind: OpDiscard, At: at, Workspace: workspaceID, ID: id, Discard: reason})
 }

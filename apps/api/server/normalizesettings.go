@@ -8,6 +8,9 @@ var normalizeSettings = []AccessSetting{
 	{"normalize_workspace_rows", "normalize-workspace-rows", "rows per workspace", 20000000, candidateChunkRows, 1000000000, func(s *AccessSettings) *int { return &s.NormalizeWorkspaceRows }},
 	{"normalize_workspaces", "normalize-workspaces", "workspaces", 1000, 1, 100000, func(s *AccessSettings) *int { return &s.NormalizeWorkspaces }},
 	{"normalize_rows_total", "normalize-rows-total", "rows in the installation", 200000000, candidateChunkRows, 2000000000, func(s *AccessSettings) *int { return &s.NormalizeRowsTotal }},
+	{"normalize_input_integer_digits", "normalize-input-integer-digits", "integer digits", 12, 1, 30, func(s *AccessSettings) *int { return &s.NormalizeInputDigits }},
+	{"normalize_input_scale", "normalize-input-scale", "fractional digits", 4, 1, 18, func(s *AccessSettings) *int { return &s.NormalizeInputScale }},
+	{"normalize_journal_max_mib", "normalize-journal-max-mib", "MiB", 256, 1, 4096, func(s *AccessSettings) *int { return &s.NormalizeJournalMiB }},
 }
 
 func NormalizeSettingList() []AccessSetting {

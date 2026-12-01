@@ -49,9 +49,9 @@ func (p *normalizedCharges) reserveSource(prepared sourcePrepared) (*sourceAssem
 	if len(p.sources) >= 1000 || len(p.sourceArtifacts)+len(prepared.specs) > 1000 {
 		return nil, errCandidateLimit
 	}
-	if _, err := p.normal.Run(key[0], key[1]); err == nil {
+	if _, err := p.normal.Run(key[0], key[1]); err == nil && !p.restoredRuns[key] {
 		return nil, errCandidateConflict
-	} else if !errors.Is(err, normalize.ErrNotFound) {
+	} else if err != nil && !errors.Is(err, normalize.ErrNotFound) {
 		return nil, err
 	}
 	for _, spec := range prepared.specs {
@@ -242,9 +242,9 @@ func (p *normalizedCharges) assembleSourceLocked(packet sourcePacket) (candidate
 		return candidateSource{}, err
 	}
 	if !held.Normalized {
-		if _, err := p.normal.Run(run.WorkspaceID, run.ID); err == nil {
+		if _, err := p.normal.Run(run.WorkspaceID, run.ID); err == nil && !p.restoredRuns[[2]string{run.WorkspaceID, run.ID}] {
 			return candidateSource{}, errCandidateConflict
-		} else if !errors.Is(err, normalize.ErrNotFound) {
+		} else if err != nil && !errors.Is(err, normalize.ErrNotFound) {
 			return candidateSource{}, err
 		}
 	}

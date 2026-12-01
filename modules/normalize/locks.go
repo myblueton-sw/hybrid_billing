@@ -33,6 +33,11 @@ type Registry struct {
 	workspaces map[string]*workspace
 	rows       atomic.Int64
 	inputs     Inputs
+	recorder   atomic.Pointer[recorderBox]
+	replaying  atomic.Bool
+	replayAt   time.Time
+	replayed   *ManifestState
+	failed     atomic.Bool
 }
 
 func NewRegistry(limits Limits, profile decimal.Profile, clock func() time.Time) (*Registry, error) {
@@ -43,11 +48,17 @@ func NewRegistry(limits Limits, profile decimal.Profile, clock func() time.Time)
 }
 
 func (r *Registry) now() (time.Time, bool) {
-	if r == nil || !r.built {
+	if r == nil || !r.built || r.failed.Load() {
 		return time.Time{}, false
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.replaying.Load() {
+		if r.replayAt.After(r.last) {
+			r.last = r.replayAt
+		}
+		return r.replayAt, true
+	}
 	if read := r.clock(); read.After(r.last) {
 		r.last = read
 	}
@@ -66,7 +77,7 @@ func (r *Registry) admit(id string) (*workspace, error) {
 	if ws := r.workspaces[id]; ws != nil {
 		return ws, nil
 	}
-	if len(r.workspaces) >= r.limits.Workspaces {
+	if !r.replaying.Load() && len(r.workspaces) >= r.limits.Workspaces {
 		return nil, ErrLimit
 	}
 	ws := &workspace{runs: map[string]*run{}, adopted: map[MappingKey]*adoption{}, proposed: map[MappingKey]*adoption{}, counted: map[CountKey]*pointer{}, superseded: map[string]bool{}, replacing: map[CountKey]*replacement{}, conflicts: map[CountKey]map[string]bool{}}

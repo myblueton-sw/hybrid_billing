@@ -47,7 +47,8 @@ func join(fields ...string) string {
 }
 
 func (r *Registry) DeclareTarget(stated Target) error {
-	if _, ok := r.now(); !ok || !validID(stated.ID) || len(stated.Fields) == 0 || !stated.Model.known() {
+	at, ok := r.now()
+	if !ok || !validID(stated.ID) || len(stated.Fields) == 0 || !stated.Model.known() {
 		return ErrInvalid
 	}
 	if len(stated.Fields) > r.limits.Fields {
@@ -116,7 +117,9 @@ func (r *Registry) DeclareTarget(stated Target) error {
 	made.stated = stated
 	made.stated.Fields = append([]Field(nil), stated.Fields...)
 	r.targets[stated.ID] = made
-	return nil
+	recorded := made.stated
+	recorded.Fields = append([]Field(nil), made.stated.Fields...)
+	return r.note(Op{Kind: OpTarget, At: at, Target: &recorded})
 }
 
 func (r *Registry) arrange(key MappingKey, aim *target, entries []Entry, recorded bool) (*revision, error) {
@@ -260,6 +263,9 @@ func (r *Registry) declare(key MappingKey, expected uint64, entries []Entry, rec
 	}
 	made.number, made.at = expected+1, at
 	r.mappings[key] = append(held, made)
+	if err := r.note(Op{Kind: OpMapping, At: at, Key: &key, Expected: expected, Entries: append([]Entry(nil), made.entries...), Recorded: recorded}); err != nil {
+		return 0, err
+	}
 	return made.number, nil
 }
 

@@ -38,7 +38,7 @@ func (r *Registry) Readiness(workspaceID, id string) (Readiness, error) {
 	defer ws.mu.Unlock()
 	held := ws.runs[id]
 	if held == nil {
-		return Readiness{}, ErrNotFound
+		return Readiness{}, ws.missing(id)
 	}
 	out := Readiness{Verdict: Ready, Cost: Undetermined}
 	switch {
@@ -101,7 +101,7 @@ func (r *Registry) Run(workspaceID, id string) (RunView, error) {
 	defer ws.mu.Unlock()
 	held := ws.runs[id]
 	if held == nil {
-		return RunView{}, ErrNotFound
+		return RunView{}, ws.missing(id)
 	}
 	view := RunView{Spec: held.spec, State: held.state, WasClosed: held.wasClosed, Superseded: ws.superseded(held), Posted: len(held.parts), Lines: len(held.lines),
 		Verdict: held.verdict, VoidReason: held.reason, Reconciled: held.reconciled(), Unchecked: held.unchecked(), Opened: held.opened, Changed: held.changed}
@@ -130,7 +130,7 @@ func (r *Registry) RunProfile(workspaceID, id string) (int, error) {
 	defer ws.mu.Unlock()
 	held := ws.runs[id]
 	if held == nil {
-		return 0, ErrNotFound
+		return 0, ws.missing(id)
 	}
 	return held.version, nil
 }
@@ -145,8 +145,8 @@ func (r *Registry) page(workspaceID, id string, after, limit int) (*workspace, *
 	}
 	held := ws.runs[id]
 	if held == nil {
-		ws.mu.Unlock()
-		return nil, nil, ErrNotFound
+		defer ws.mu.Unlock()
+		return nil, nil, ws.missing(id)
 	}
 	if held.spec.Basis != ProviderDocument || held.state == Open {
 		ws.mu.Unlock()
@@ -228,6 +228,9 @@ func (r *Registry) Holder(workspaceID string, subject Subject) (string, error) {
 	}
 	defer ws.mu.Unlock()
 	if ws.subjects[key] == nil {
+		if gone := ws.retired[key]; gone != "" {
+			return gone, nil
+		}
 		return "", ErrNotFound
 	}
 	return ws.subjects[key].spec.ID, nil
@@ -261,6 +264,11 @@ func (r *Registry) Current(workspaceID, issuer, account, document string) (Curre
 		}
 	}
 	sort.Slice(view.Runs, func(i, j int) bool { return view.Runs[i].Currency < view.Runs[j].Currency })
+	for _, id := range ws.buried[name] {
+		if stone := ws.gone[id]; stone.State != Voided {
+			earlier = append(earlier, &run{spec: RunSpec{ID: id, Revision: stone.Subject.Revision}})
+		}
+	}
 	sort.Slice(earlier, func(i, j int) bool {
 		if earlier[i].spec.Revision != earlier[j].spec.Revision {
 			return earlier[i].spec.Revision < earlier[j].spec.Revision

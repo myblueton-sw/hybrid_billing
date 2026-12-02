@@ -148,7 +148,7 @@ func (r *Registry) recordPool(workspaceID, id string, balance *PoolBalance) (Poo
 	defer ws.mu.Unlock()
 	held := ws.runs[id]
 	if held == nil {
-		return PoolBalance{}, ErrNotFound
+		return PoolBalance{}, ws.missing(id)
 	}
 	if held.pool != nil {
 		if held.pool.Ref == balance.Ref && held.pool.Digest == balance.Digest && held.pool.Total == balance.Total {
@@ -185,7 +185,7 @@ func (r *Registry) RunPool(workspaceID, id string) (*PoolBalance, error) {
 	defer ws.mu.Unlock()
 	held := ws.runs[id]
 	if held == nil {
-		return nil, ErrNotFound
+		return nil, ws.missing(id)
 	}
 	if held.pool == nil {
 		return nil, nil

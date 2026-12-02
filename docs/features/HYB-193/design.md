@@ -4,7 +4,7 @@ title: Computed internal side, eligible document totals, checked lines, evidence
 description: Records what of W-09 exists after HB-192, HYB-225, HYB-187 and HYB-189, and designs locking and limits, a journal, an exit for a too-high revision, completion of unexplained runs, eligible document totals from intake, an internal side computed from counted normalize runs, line checks that turn explained into reconciled, basis evidence, evidence-bundle and billing links, shared-pool ports, retention, commands and the S06 screen as twelve mergeable steps with conservative provisional defaults, a provisional installation profile and the review's conditions.
 status: draft
 ticket: HYB-193
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # 1. Facts
@@ -695,3 +695,59 @@ The financial review approved step 9 with no blocking findings.
 Conditions for wiring W-14:
 - When member billing consumes a recorded balance, recheck that the pool allocation is still final and that the run is still ready.
 - The production adapter must require a chargeback run.
+
+## Step 10 implementation
+
+Implemented on branch `feat/HYB-193-step10-retention` from main `43a78b8c`. The financial review is still outstanding.
+
+- **Pins.** `reconcilecompat_test.go` is unchanged and passes. No existing encoded field changed. The new `Op.Gone` is `omitempty`, so earlier records encode as before. `Tombstone`, `Held` and `Evicted` are not encoded; the journal records only the evicted ids.
+- **Module (`modules/reconcile/retention.go`).**
+  - `Evict(now, retention, keep)` evicts closed or voided runs whose last change is at least `retention` old. `retention ≤ 0`, a zero time or a nil `keep` give `ErrInvalid`, and nothing is evicted.
+  - Per workspace, in id order: candidates are taken under the lock; live `Readiness`, the `SealedBundles` port and `keep` are asked with no lock held; the workspace is locked again and every candidate is rechecked before it is buried.
+  - `keep` receives `Held`: workspace, run, `Subject` (basis, issuer, account, document, revision, currency, customer, period, charge, pool), state, superseded, profile version, a copy of the document link and the last change.
+  - `Tombstone(workspace, run)` reads the facts. Every run read and write answers `ErrEvicted` for an evicted id, distinct from `ErrNotFound`, and `Open` refuses the id for good.
+  - An evicted run that still held its subject keeps it (`Holder` names it and `Open` of the same subject is `ErrConflict`). `Current` still lists an evicted superseded run.
+  - A correction is refused (`ErrRejected`) when an evicted, non-voided run of the document lies above `to`, because it can no longer be voided.
+  - The setting `reconcile_retention_days` (3650, 30–36500) is declared beside the other `reconcile_*` settings and is read by nothing.
+- **Protection list.** Never evicted, whatever `keep` answers:
+  - an open run, including a completion in progress;
+  - the current run of its subject: a non-voided run that is not superseded (for a provider document, the highest revision that was not replaced);
+  - a run ready under live readiness;
+  - a run with a billing link, and so every sealed run;
+  - a run whose billing or document artifact a sealed evidence bundle cites, asked through `SealedBundles`. An unreadable port evicts nothing in that workspace and `Evict` returns `inputs_unavailable` after the other workspaces;
+  - a run with a recorded pool balance. The pool side stays balanced, because `balanced` is never cleared;
+  - every run of a document with a pending correction.
+- **Tombstone fields.** Id, print digest (SHA-256 of the run print), subject (basis, document identity, revision, currency, customer, period, charge, pool), profile version, state, was closed, verdict, void reason, corrected (`wrong_revision`), superseded, total, cost, internal, explained, residual, parts, lines, unchecked lines, closes, reconciled, counted with rows and digest, document artifact and content, sealed, opened, changed and evicted.
+- **Journal and replay.** One `evict` record per workspace with the sorted ids. Replay buries the same runs without calling `keep`, readiness or any port. A record that names a missing, protected, unsorted or repeated run, another workspace, a run id or no runs stops the replay. A failed write stops the registry.
+- **Capacity.** Eviction frees the place of the run in its workspace and in the installation-wide reservation, and with it its parts and lines. Item names were already released when the run was voided or superseded, and are released again defensively.
+- **Server.** No caller. `TestReconcileEvictionHasNoServerCaller` scans the server sources: every `.Evict(` must be one of the known non-reconcile callers, and only the settings files may name `ReconcileRetentionDays`.
+- **Tests (`retention_test.go`).**
+  - `TestEvictArgumentsAreConservative`, `TestNothingIsEvictedBeforeItIsDue`.
+  - `TestAnOpenRunIsNeverEvicted`, `TestTheCurrentRunOfASubjectIsNeverEvicted`, `TestAReadyRunIsNeverEvicted`, `TestABillingLinkOrASealedBundleKeepsTheRun`, `TestACitedArtifactKeepsTheRunAndAnUnreadableEvidenceRegistryEvictsNothing`, `TestARecordedPoolBalanceKeepsTheRun`, `TestAPendingCorrectionKeepsTheRunsOfItsDocument`, `TestCorrectionsStillSeeAnEvictedRevision`.
+  - `TestKeepSeesTheRunIdentity`, `TestTombstonesKeepTheFacts`, `TestAnEvictedRunAnswersEvictedAndItsIDIsNeverReused`, `TestEvictionStaysInItsWorkspace`, `TestEvictionReleasesCapacity`, `TestEvictionReplaysFromTheJournal`, `TestAFailedEvictionRecordStopsTheRegistry`.
+  - Manual mutations: dropping the billing, pool, current, pending-correction, cited or unreadable-port protection, or the held subject, each fails a test. Dropping the open-run or the readiness check fails none, because only closed or voided runs fall due and only voided or superseded runs are candidates, and neither can be open or ready.
+- **Deviations.**
+  - One duration, not two: the design names a single setting.
+  - A workspace emptied by eviction still counts against `reconcile_workspaces`, because it keeps its tombstones, known revisions and corrections.
+  - No reconcile link names another reconcile run (counted links name normalize runs, pool references name `sharedpool` runs), so "a run referenced by another kept run" has no case here. The module has no void proposal; `Void` is immediate.
+  - Reconcile stores no counted-conflict fact; `counted_conflict` is a live standing, so the tombstone keeps the counted link only.
+  - Without a `SealedBundles` port, citations are not asked, as in `cited`. Billing-linked runs are protected anyway.
+  - The no-float file count went from 14 to 15.
+
+## Step 10 review carry-forwards
+
+The financial review approved step 10 with `Evict` unwired and found no blocking problem. Its findings are carried forward.
+
+Conditions before `Evict` gets a server caller (step 11 or later):
+- **F1.** `keep` and `Cited` are answered before `bury` and are not rechecked under the workspace lock. A hold or capture committed in between would be missed. Either the server holds its hold and capture lock for the whole `Evict` call, or `bury` asks `keep` again, with a test either way.
+- **F3.** A missing sealed-bundles port, or a server without a preservation registry, counts as "nothing cited". It must answer unavailable instead, so a voided run whose document artifact an earlier bundle cites is not evicted.
+- **F5.** `now` comes from the caller and the module has no minimum retention. Use the registry clock, or refuse a later `now`, and refuse a retention below 30 days in the module.
+- `ErrEvicted` needs an explicit error mapping in the commands and reads.
+
+Carried to a later term:
+- **F2.** Tombstones keep the counted rows and digest but not the counted normalize run ids, the rounding, the document manifest and period, or the close records. The journal still holds them today. Add them before any journal compaction.
+- **F4.** The retention clock starts at the last change, not at supersession, so a long-closed revision superseded today is due at once. Record the supersession time and use the later of the two.
+- **F6.** No test makes a protection appear between `choose` and `bury`.
+- **F7.** `choose` reads readiness for candidates that cannot be ready.
+
+Residuals: a correction is refused for good when an evicted, non-voided run sits at revision `from`; a workspace emptied by eviction keeps its `reconcile_workspaces` slot.

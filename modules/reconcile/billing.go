@@ -100,7 +100,7 @@ func (r *Registry) LinkBilling(workspaceID, id string, stated BillingRecord) (Bi
 	defer ws.mu.Unlock()
 	held := ws.runs[id]
 	if held == nil {
-		return BillingLink{}, ErrNotFound
+		return BillingLink{}, ws.missing(id)
 	}
 	if held.billing != nil {
 		if held.billing.customer == stated.Customer && held.billing.period == stated.Period && held.billing.artifact == stated.Artifact {
@@ -132,7 +132,10 @@ func (r *Registry) MarkSealed(workspaceID, id, bundle string) error {
 	}
 	defer ws.mu.Unlock()
 	held := ws.runs[id]
-	if held == nil || held.billing == nil {
+	if held == nil {
+		return ws.missing(id)
+	}
+	if held.billing == nil {
 		return ErrNotFound
 	}
 	if slices.Contains(held.billing.bundles, bundle) {

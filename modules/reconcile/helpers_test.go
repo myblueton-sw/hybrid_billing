@@ -215,6 +215,15 @@ func (r *Registry) dump() string {
 		for key, held := range ws.items {
 			out = append(out, fmt.Sprintf("item %s/%s %s", id, key, held.spec.ID))
 		}
+		for name, stone := range ws.gone {
+			out = append(out, fmt.Sprintf("gone %s/%s %+v", id, name, stone))
+		}
+		for key, name := range ws.retired {
+			out = append(out, fmt.Sprintf("retired %s/%s %s", id, key, name))
+		}
+		for key, names := range ws.buried {
+			out = append(out, fmt.Sprintf("buried %s/%s %v", id, key, names))
+		}
 		ws.mu.Unlock()
 	}
 	sort.Strings(out)

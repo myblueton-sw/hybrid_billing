@@ -1,0 +1,11 @@
+{
+  "workspace": "myblueton",
+  "team": "HYB",
+  "project": "Hybrid Billing",
+  "keyFile": "~/.config/hybrid-billing-linear.key",
+  "keyFileEnv": "HYBRID_BILLING_LINEAR_KEY_FILE",
+  "machines": {
+    "mac_mini": "machine:mac_mini",
+    "macbook_pro": "machine:macbook_pro"
+  }
+}

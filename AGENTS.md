@@ -10,7 +10,7 @@ The owner declared planning complete on 2026-10-22 ([decision record](docs/plann
 
 Read this file and `.agents/rules/workflow.md`, `decision-evidence.md`, `memory.md` and `task-assignment.md` before work. The mandatory sequence is:
 
-This repository is being published incrementally. Companion rules, skills, `.linear.json` and planning inputs currently exist in the authorized local workspace but may be absent from a fresh clone. Obtain the verified authorized environment or the ticketed English baseline follow-up before dependent work. If required inputs are unavailable, stop that dependent work and record the missing inputs; never substitute guessed policies or workspace bindings. This initial rule PR does not certify a complete standalone clone.
+This repository is being published incrementally. The companion rules, role skills, `.linear.json` and `scripts/linear_workspace.py` are tracked since HYB-465; `docs/artifact-layout.md`, `docs/git-policy.md`, `docs/environment-provenance.json`, `scripts/jev_hook.py` and some planning inputs may still be absent from a clone. Obtain the verified authorized environment or the ticketed English baseline follow-up before dependent work. If required inputs are unavailable, stop that dependent work and record the missing inputs; never substitute guessed policies or workspace bindings. This initial rule PR does not certify a complete standalone clone.
 
 `Linear ticket → accountable owner and machine claim → ticket branch → plan/design → relevant independent review → scoped execution → verification and re-review → QA → PR → authorized merge → merge read-back → ticket completion and machine release`.
 
@@ -62,7 +62,7 @@ Use local `docs/artifact-layout.md` for artifact locations and `docs/git-policy.
 
 Use `LICENSING.md` and `docs/licensing/product-policy.md` for rights boundaries. Preserve third-party original notices and rights; product policy does not override them. Local planning/license assets are not necessarily committed or final.
 
-Use the verified Hybrid Billing Linear workspace/team/project, one ticket branch and one active machine per ticket. This Mac mini uses `machine:mac_mini`; record and release ownership on handoff. Preserve existing user authorization. These rules grant no new deployment, payment, message or merge permission.
+Use the verified Hybrid Billing Linear workspace/team/project, one ticket branch and one active machine per ticket. The Mac mini uses `machine:mac_mini` and the MacBook Pro uses `machine:macbook_pro`, as registered in `.linear.json`; ticket tracking uses `scripts/linear_workspace.py`, which reads its key only from a local file outside the repository; record and release ownership on handoff. Preserve existing user authorization. These rules grant no new deployment, payment, message or merge permission.
 
 ## JEV
 

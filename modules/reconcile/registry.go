@@ -221,13 +221,16 @@ func (r *Registry) open(spec RunSpec, link *DocumentLink) (State, error) {
 		}
 		return held.state, nil
 	}
+	if _, gone := ws.gone[spec.ID]; gone {
+		return "", ErrEvicted
+	}
 	r.pmu.RLock()
 	defer r.pmu.RUnlock()
 	number, err := r.scoped(spec.Basis)
 	if err != nil {
 		return "", err
 	}
-	if ws.subjects[made.subject] != nil {
+	if ws.subjects[made.subject] != nil || ws.retired[made.subject] != "" {
 		return "", ErrConflict
 	}
 	if spec.Basis == ProviderDocument && (spec.Revision < ws.highest[made.document] || rounded) {
@@ -286,7 +289,7 @@ func (r *Registry) post(workspaceID, id string, stated Part, counted *CountedLin
 	defer ws.mu.Unlock()
 	held := ws.runs[id]
 	if held == nil {
-		return "", ErrNotFound
+		return "", ws.missing(id)
 	}
 	print := join(stated.ID, amount.text(), stated.Currency, string(stated.Kind), stated.Source)
 	if counted != nil {
@@ -340,7 +343,7 @@ func (r *Registry) Explain(workspaceID, id string, stated Line) (State, error) {
 	defer ws.mu.Unlock()
 	held := ws.runs[id]
 	if held == nil {
-		return "", ErrNotFound
+		return "", ws.missing(id)
 	}
 	print := join(stated.ID, string(stated.Category), amount.text(), stated.Currency, string(stated.ItemType), stated.Item, stated.Evidence)
 	if earlier := held.lines[stated.ID]; earlier != nil {
@@ -390,7 +393,7 @@ func (r *Registry) Close(workspaceID, id string) (State, string, error) {
 	defer ws.mu.Unlock()
 	held := ws.runs[id]
 	if held == nil {
-		return "", "", ErrNotFound
+		return "", "", ws.missing(id)
 	}
 	if held.wasClosed && held.state != Open {
 		return held.state, held.verdict, nil
@@ -441,7 +444,7 @@ func (r *Registry) Void(workspaceID, id string, reason VoidReason) error {
 	defer ws.mu.Unlock()
 	held := ws.runs[id]
 	if held == nil {
-		return ErrNotFound
+		return ws.missing(id)
 	}
 	if held.state == Voided {
 		if held.reason != reason {

@@ -82,6 +82,11 @@ func (ws *workspace) blocked(stated Correction) error {
 			return ErrRejected
 		}
 	}
+	for _, id := range ws.buried[name] {
+		if stone := ws.gone[id]; stone.State != Voided && stone.Subject.Revision > stated.To {
+			return ErrRejected
+		}
+	}
 	return nil
 }
 
@@ -251,7 +256,7 @@ func (r *Registry) Complete(workspaceID, id string) (State, error) {
 	defer ws.mu.Unlock()
 	held := ws.runs[id]
 	if held == nil {
-		return "", ErrNotFound
+		return "", ws.missing(id)
 	}
 	if held.state == Open && held.wasClosed {
 		return Open, nil
@@ -283,7 +288,7 @@ func (r *Registry) Closes(workspaceID, id string) ([]CloseRecord, error) {
 	defer ws.mu.Unlock()
 	held := ws.runs[id]
 	if held == nil {
-		return nil, ErrNotFound
+		return nil, ws.missing(id)
 	}
 	return append([]CloseRecord(nil), held.closes...), nil
 }

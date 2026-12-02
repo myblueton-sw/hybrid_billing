@@ -77,7 +77,10 @@ func (r *Registry) CheckLine(workspaceID, id, lineID string) (LineCheck, error) 
 		made = held.lines[lineID]
 	}
 	switch {
-	case held == nil || made == nil:
+	case held == nil:
+		defer ws.mu.Unlock()
+		return LineCheck{}, ws.missing(id)
+	case made == nil:
 		ws.mu.Unlock()
 		return LineCheck{}, ErrNotFound
 	case made.check != nil:
@@ -119,7 +122,10 @@ func (r *Registry) recordCheck(workspaceID, id string, check *LineCheck) (LineCh
 	}
 	defer ws.mu.Unlock()
 	held := ws.runs[id]
-	if held == nil || held.lines[check.Line] == nil {
+	if held == nil {
+		return LineCheck{}, ws.missing(id)
+	}
+	if held.lines[check.Line] == nil {
 		return LineCheck{}, ErrNotFound
 	}
 	made := held.lines[check.Line]
@@ -153,7 +159,7 @@ func (r *Registry) LineChecks(workspaceID, id string) ([]LineCheck, []string, er
 	defer ws.mu.Unlock()
 	held := ws.runs[id]
 	if held == nil {
-		return nil, nil, ErrNotFound
+		return nil, nil, ws.missing(id)
 	}
 	var checks []LineCheck
 	var unchecked []string

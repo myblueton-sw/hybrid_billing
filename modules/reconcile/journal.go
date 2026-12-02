@@ -30,6 +30,7 @@ const (
 	OpBillingLink     = "billing_link"
 	OpBillingSealed   = "billing_sealed"
 	OpPoolBalance     = "pool_balance"
+	OpEvict           = "evict"
 )
 
 type Settings struct {
@@ -57,6 +58,7 @@ type Op struct {
 	Checked    *LineCheck     `json:"checked,omitempty"`
 	Billing    *BillingRecord `json:"billing,omitempty"`
 	Pool       *PoolBalance   `json:"pool,omitempty"`
+	Gone       []string       `json:"gone,omitempty"`
 }
 
 type Recorder interface {
@@ -148,6 +150,8 @@ func (r *Registry) apply(op Op) error {
 		return nil
 	case OpCorrectPropose, OpCorrectApprove, OpCorrectWithdraw:
 		return r.applyCorrection(op)
+	case OpEvict:
+		return r.replayEvict(op)
 	}
 	workspaceID, id := op.Workspace, op.ID
 	if op.Kind == OpOpen {

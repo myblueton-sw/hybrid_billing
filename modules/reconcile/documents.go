@@ -144,7 +144,7 @@ func (r *Registry) RunDocument(workspaceID, id string) (*DocumentLink, error) {
 	defer ws.mu.Unlock()
 	held := ws.runs[id]
 	if held == nil {
-		return nil, ErrNotFound
+		return nil, ws.missing(id)
 	}
 	if held.link == nil {
 		return nil, nil

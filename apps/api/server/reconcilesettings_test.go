@@ -2,6 +2,8 @@ package server
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -9,7 +11,7 @@ import (
 )
 
 func TestReconcileSettingsRanges(t *testing.T) {
-	if len(ReconcileSettingList()) != 7 {
+	if len(ReconcileSettingList()) != 8 {
 		t.Fatalf("reconcile settings %d", len(ReconcileSettingList()))
 	}
 	for _, setting := range ReconcileSettingList() {
@@ -66,4 +68,39 @@ func TestOneReconcileLimitsValueReachesTheInputReview(t *testing.T) {
 		Currency: "USD", Total: "1", Input: "x", Parts: 401, Rounding: "0"}); !errors.Is(err, reconcile.ErrLimit) {
 		t.Fatalf("the part setting is not in force: %v", err)
 	}
+}
+
+func TestReconcileEvictionHasNoServerCaller(t *testing.T) {
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	known := map[string]bool{"s.connectors.Evict(": true, "s.jobs.Evict(": true}
+	for _, name := range files {
+		if strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		data, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := string(data)
+		for at := strings.Index(text, ".Evict("); at >= 0; at = nextEvict(text, at) {
+			start := strings.LastIndexAny(text[:at], " \t\n(") + 1
+			if call := text[start : at+len(".Evict(")]; !known[call] {
+				t.Errorf("%s calls %s; reconcile eviction stays unwired until keep covers every reference", name, call)
+			}
+		}
+		if strings.Contains(text, "ReconcileRetentionDays") && name != "settings.go" && name != "reconcilesettings.go" {
+			t.Errorf("%s reads reconcile_retention_days", name)
+		}
+	}
+}
+
+func nextEvict(text string, at int) int {
+	found := strings.Index(text[at+1:], ".Evict(")
+	if found < 0 {
+		return -1
+	}
+	return at + 1 + found
 }

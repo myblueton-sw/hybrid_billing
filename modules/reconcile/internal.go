@@ -81,7 +81,7 @@ func (r *Registry) scopeOf(workspaceID, id string) (CountedScope, *run, error) {
 	defer ws.mu.Unlock()
 	held := ws.runs[id]
 	if held == nil {
-		return CountedScope{}, nil, ErrNotFound
+		return CountedScope{}, nil, ws.missing(id)
 	}
 	if held.link == nil {
 		return CountedScope{}, held, ErrRejected
@@ -173,7 +173,7 @@ func (r *Registry) RunCounted(workspaceID, id string) (*CountedLink, error) {
 	defer ws.mu.Unlock()
 	held := ws.runs[id]
 	if held == nil {
-		return nil, ErrNotFound
+		return nil, ws.missing(id)
 	}
 	if held.counted == nil {
 		return nil, nil

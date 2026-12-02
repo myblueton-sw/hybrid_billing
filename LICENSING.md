@@ -17,8 +17,8 @@ Historical Git references that carried MIT include main `4f990f168790ad15b10bf63
 | External contributions | Their existing grants remain intact. New contributions follow [CONTRIBUTING.md](CONTRIBUTING.md); the project may offer a separate commercial license only where it has the necessary authorization. |
 | Third-party libraries and tools | Their own licenses and notices. The root license does not relicense dependencies; pinned local verification dependencies remain declared in `tests/engine_probes/pyproject.toml` and its lockfile. |
 | Official FOCUS sample datasets and derived sample material | CC BY 4.0, with source/revision, attribution and change identification recorded in the relevant validation report. Downloaded source rows are not included in this repository. |
-| Adapted systematic-debugging skill | Its original MIT license and Jesse Vincent copyright notice remain applicable and must be retained when published. |
-| Adapted property-based-testing skill | Its CC BY-SA 4.0 license, attribution and component-local notice remain applicable. |
+| Adapted role skills under `.agents/skills/` (systematic-debugging, review, architect, planner, qa, dba, tech-writer, ui-ux) | Each skill's upstream license and copyright notice, recorded in its `NOTICE.md`, remain applicable and must be retained when published. The ui-ux upstream publishes no copyright or permission notice, so no upstream text is vendored for it. |
+| Adapted property-based-testing skill | Its CC BY-SA 4.0 license, attribution and component-local notice remain applicable; the adapted skill is a share-alike derivative and is not relicensed under the project license. |
 | Imported HawkEye/TokenMeter material and other assets with unresolved provenance | Existing component rights and notices; this transition neither clears distribution rights nor establishes ownership. |
 | External planning originals, specifications, datasets, fonts, images, names and marks | Their respective owners' terms. Repository inclusion is not a rights transfer or trademark grant. |
 

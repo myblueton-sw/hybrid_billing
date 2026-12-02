@@ -142,6 +142,10 @@ func (s *Server) readReconciliationRun(w http.ResponseWriter, r *http.Request) {
 	if counted, err := registry.RunCounted(workspace, id); err == nil && counted != nil {
 		body["counted_link"] = map[string]any{"runs": emptied(counted.Runs), "rows": counted.Rows, "digest": counted.Digest}
 	}
+	if !s.reconcileStanding(registry, workspace, id, body) {
+		failCode(w, commands.DependencyUnavailable, request)
+		return
+	}
 	writeJSON(w, http.StatusOK, request, body)
 }
 
@@ -155,18 +159,39 @@ func reconcileReadPaths() map[string]any {
 		page = append(page, map[string]any{"name": name, "in": "query", "required": false, "schema": map[string]any{"type": "string"}})
 	}
 	path := map[string]any{"name": "id", "in": "path", "required": true, "schema": map[string]any{"type": "string"}}
-	read := func(operation, description string, parameters []any) map[string]any {
+	documents := []any{}
+	for _, name := range []string{"issuer", "account", "document"} {
+		documents = append(documents, map[string]any{"name": name, "in": "query", "required": true, "schema": map[string]any{"type": "string"}})
+	}
+	read := func(operation, description string, parameters []any, staged bool) map[string]any {
+		refused := readError(commands.InvalidRequest)
+		if staged {
+			refused = readCodes(refused, string(commands.InvalidRequest), string(commands.InvalidStage))
+		}
 		return map[string]any{"get": map[string]any{"operationId": operation, "x-additive": true, "x-admission": rights, "parameters": parameters,
 			"x-tenant": "the workspace comes from the session; another workspace's record answers 404",
 			"responses": map[string]any{"200": map[string]any{"description": description}, "401": readError(commands.Unauthenticated),
 				"403": readCodes(readError(commands.PermissionDenied), CodeCSRF, string(commands.PermissionDenied)), "404": readError(commands.UnsupportedCommand),
-				"422": readError(commands.InvalidRequest),
+				"422": refused,
 				"503": readCodes(readError(commands.DependencyUnavailable), string(commands.AuthorityUnavailable), string(commands.DependencyUnavailable))}}}
 	}
+	paged := append([]any{path}, page...)
+	profile := read("reconciliation_profile.read", "the installation-wide active profile version and any pending change with its proposer; a session outside the installation workspace answers 403",
+		[]any{}, false)
+	profile["get"].(map[string]any)["x-tenant"] = "installation-wide; only a session in the installation workspace may read it"
 	return map[string]any{
-		"/reconciliation/runs": read("reconciliation_runs.list", "live and evicted runs of the caller's workspace in one id order, each with an evicted flag and the verdict as recorded; no readiness", page),
+		"/reconciliation/runs": read("reconciliation_runs.list", "live and evicted runs of the caller's workspace in one id order, each with an evicted flag and the verdict as recorded; no readiness", page, false),
 		"/reconciliation/runs/{id}": read("reconciliation_runs.read",
-			"one run with live readiness, live line standing and the recorded verdict, reconciled flag and unchecked count labelled as recorded; an evicted run answers its tombstone",
-			[]any{path}),
+			"one run with live readiness, live line standing and the recorded verdict, reconciled flag and unchecked count labelled as recorded; the billing link with its recorded seal, "+
+				"the pending void, the pool balance and the live reasons a void or a correction voiding this run would answer invalid_stage; an evicted run answers its tombstone",
+			[]any{path}, false),
+		"/reconciliation/runs/{id}/parts": read("reconciliation_parts.list", "a page of the parts of a closed provider document run in part id order with the total; an open run answers "+
+			"invalid_stage; an evicted run answers its tombstone", paged, true),
+		"/reconciliation/runs/{id}/lines": read("reconciliation_lines.list", "a page of the explanation lines of a closed provider document run in line id order, each with its check "+
+			"as recorded; live line standing is on the run read; an open run answers invalid_stage; an evicted run answers its tombstone", paged, true),
+		"/reconciliation/runs/{id}/closes": read("reconciliation_closes.list", "every recorded close of the run, at most 1000; an evicted run answers its tombstone", []any{path}, false),
+		"/reconciliation/documents": read("reconciliation_documents.read", "the current revision and its runs, superseded runs, the pending correction and the correction history "+
+			"including closings, and the live runs that would make a correction voiding them answer invalid_stage, with their revision and reasons", documents, false),
+		"/reconciliation/profile": profile,
 	}
 }

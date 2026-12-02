@@ -264,13 +264,19 @@ func TestAVoidIsRefusedForASealedOrLinkedRunThroughCommands(t *testing.T) {
 	}
 }
 
-func TestAPendingVoidLeavesTheRunReadUnchanged(t *testing.T) {
+func TestAPendingVoidShowsOnlyInItsOwnField(t *testing.T) {
 	w := approvalWorld(t)
 	before := w.get(w.a, "/api/v1/reconciliation/runs/run-2")
 	w.expect(t, "propose", w.run(w.a, rc(reconcileVoidPropose), reconRun("run-2"), operatorVoid), http.StatusOK, "")
 	after := w.get(w.a, "/api/v1/reconciliation/runs/run-2")
-	if before.status != http.StatusOK || withoutRequest(before) != withoutRequest(after) {
-		t.Fatalf("a pending void changed the run read:\n%s\n%s", before.raw, after.raw)
+	pending, _ := after.body["pending_void"].(map[string]any)
+	if before.status != http.StatusOK || before.body["pending_void"] != nil || pending["proposer"] != SampleAdmin || pending["reason"] != string(reconcile.VoidedBy) {
+		t.Fatalf("the pending void: %s", after.raw)
+	}
+	delete(before.body, "pending_void")
+	delete(after.body, "pending_void")
+	if withoutRequest(before) != withoutRequest(after) {
+		t.Fatalf("a pending void changed another field of the run read:\n%s\n%s", before.raw, after.raw)
 	}
 	store := proposalStore{}
 	for _, candidate := range proposalStores {

@@ -83,14 +83,8 @@ func (ws *workspace) blocked(stated Correction) error {
 		if held.state == Voided || held.spec.Revision <= stated.To {
 			continue
 		}
-		if held.sealed() {
-			return ErrSealedBundle
-		}
-		if held.billing != nil {
-			return ErrBillingLinked
-		}
-		if held.state == Open || held.spec.Revision < stated.From {
-			return ErrRejected
+		if reasons := held.correctionReasons(stated.From); len(reasons) > 0 {
+			return blockErrors[reasons[0]]
 		}
 	}
 	for _, id := range ws.buried[name] {

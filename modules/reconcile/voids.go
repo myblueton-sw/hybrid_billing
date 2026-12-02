@@ -56,13 +56,8 @@ func (v *voidProposal) view() VoidView {
 }
 
 func (ws *workspace) voidBlocked(held *run) error {
-	switch {
-	case held.sealed():
-		return ErrSealedBundle
-	case held.billing != nil:
-		return ErrBillingLinked
-	case held.pool != nil:
-		return ErrPoolHeld
+	if reasons := held.voidReasons(); len(reasons) > 0 {
+		return blockErrors[reasons[0]]
 	}
 	return nil
 }
@@ -84,17 +79,7 @@ func (r *Registry) citedRun(workspaceID, id string) error {
 		artifacts = held.artifacts()
 	}
 	ws.mu.Unlock()
-	if len(artifacts) == 0 {
-		return nil
-	}
-	found, err := box.sealed.Cited(workspaceID, artifacts)
-	if err != nil {
-		return ErrInputsUnavailable
-	}
-	if found {
-		return ErrSealedBundle
-	}
-	return nil
+	return box.citing(workspaceID, artifacts)
 }
 
 func validVoid(workspaceID, id string, reason VoidReason, actor string) bool {

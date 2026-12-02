@@ -62,10 +62,14 @@ func (r *Registry) cited(workspaceID string, stated Correction) error {
 		}
 	}
 	ws.mu.Unlock()
+	return box.citing(workspaceID, artifacts)
+}
+
+func (b *sealedBox) citing(workspaceID string, artifacts []string) error {
 	if len(artifacts) == 0 {
 		return nil
 	}
-	found, err := box.sealed.Cited(workspaceID, artifacts)
+	found, err := b.sealed.Cited(workspaceID, artifacts)
 	if err != nil {
 		return ErrInputsUnavailable
 	}

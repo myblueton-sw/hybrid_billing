@@ -30,6 +30,9 @@ const (
 var reconcileRights = map[string]gate.Action{
 	reconcileOpenKind: gate.RunReconciliation, reconcileCloseKind: gate.RunReconciliation, reconcileCompleteKind: gate.RunReconciliation,
 	reconcileLineAddKind: gate.ExplainDifferences, reconcileLineCheck: gate.ExplainDifferences,
+	reconcileVoidPropose: gate.ApproveReconciliation, reconcileVoidApprove: gate.ApproveReconciliation, reconcileVoidWithdraw: gate.ApproveReconciliation,
+	reconcileCorrectPropose: gate.ApproveReconciliation, reconcileCorrectApprove: gate.ApproveReconciliation, reconcileCorrectWithdraw: gate.ApproveReconciliation,
+	reconcileProfilePropose: gate.ApproveReconciliation, reconcileProfileApprove: gate.ApproveReconciliation, reconcileProfileWithdraw: gate.ApproveReconciliation,
 }
 
 var reconcileCategories = []string{string(reconcile.Tax), string(reconcile.Support), string(reconcile.Credit), string(reconcile.CommitmentPurchase), string(reconcile.Marketplace)}
@@ -44,7 +47,7 @@ func (h reconcileHandler) Resolve(workspace, target string) (commands.Target, co
 	if r == nil || r.Failed() {
 		return commands.Target{}, commands.Unavailable
 	}
-	if h.kind == reconcileOpenKind {
+	if reconcileCollection(h.kind) {
 		if target != reconcileTarget {
 			return commands.Target{}, commands.NotFound
 		}
@@ -114,9 +117,12 @@ func (h reconcileHandler) Apply(ctx commands.Context) (commands.Outcome, error) 
 	}
 	var fields map[string]string
 	var err error
-	if h.kind == reconcileOpenKind {
+	switch {
+	case h.kind == reconcileOpenKind:
 		fields, err = s.openReconciliation(ctx)
-	} else {
+	case reconcileTwoPerson(h.kind):
+		fields, err = s.reconcileApproval(ctx, h.kind)
+	default:
 		fields, err = s.reconcileRunCommand(ctx, h.kind, strings.TrimPrefix(ctx.Target, reconcileRunTarget))
 	}
 	if err != nil {
@@ -186,15 +192,16 @@ func (s *Server) reconcileRunCommand(ctx commands.Context, kind, id string) (map
 }
 
 func (s *Server) reconcileDefinitions() []commands.Definition {
-	define := func(kind string, f ...commands.Field) commands.Definition {
+	declare := func(kind string, refusals []commands.Code, f ...commands.Field) commands.Definition {
 		return commands.Definition{ID: reconcileCommand + kind, Permission: commands.Permission{Action: reconcileRights[kind], Kind: gate.InstallationKind},
-			Mutating: true, Rationale: true, Fields: f, Handler: reconcileHandler{s: s, kind: kind}}
+			Mutating: true, Rationale: true, Fields: f, Refusals: refusals, Handler: reconcileHandler{s: s, kind: kind}}
 	}
+	define := func(kind string, f ...commands.Field) commands.Definition { return declare(kind, nil, f...) }
 	id := func(name string) commands.Field { return commands.Field{Name: name, Type: commands.ID, Required: true} }
 	enum := func(name string, values ...string) commands.Field {
 		return commands.Field{Name: name, Type: commands.Enum, Required: true, Values: values}
 	}
-	return []commands.Definition{
+	return append([]commands.Definition{
 		define(reconcileOpenKind, id("run"), id("issuer"), id("account"), id("document"), commands.Field{Name: "revision", Type: commands.Integer, Required: true},
 			id("currency"), id("period")),
 		define(reconcileLineAddKind, id("line"), enum("category", reconcileCategories...), commands.Field{Name: "amount", Type: commands.Decimal, Required: true},
@@ -202,7 +209,7 @@ func (s *Server) reconcileDefinitions() []commands.Definition {
 		define(reconcileLineCheck, id("line")),
 		define(reconcileCloseKind),
 		define(reconcileCompleteKind),
-	}
+	}, s.reconcileApprovalDefinitions(declare)...)
 }
 
 func (s *Server) grantReconcile(user string, now time.Time) error {

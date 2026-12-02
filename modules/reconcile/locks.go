@@ -21,6 +21,8 @@ type workspace struct {
 	gone     map[string]Tombstone
 	buried   map[string][]string
 	retired  map[string]string
+	voids    map[string]*voidProposal
+	decided  map[string]*voidProposal
 }
 
 type Registry struct {
@@ -101,7 +103,7 @@ func (r *Registry) admit(id string) (*workspace, error) {
 		return nil, ErrLimit
 	}
 	ws := &workspace{runs: map[string]*run{}, subjects: map[string]*run{}, highest: map[string]int{}, byDoc: map[string][]*run{}, items: map[string]*run{}, balanced: map[string]string{}, pending: map[string]*correction{}, history: map[string][]*correction{},
-		gone: map[string]Tombstone{}, buried: map[string][]string{}, retired: map[string]string{}}
+		gone: map[string]Tombstone{}, buried: map[string][]string{}, retired: map[string]string{}, voids: map[string]*voidProposal{}, decided: map[string]*voidProposal{}}
 	r.workspaces[id] = ws
 	return ws, nil
 }

@@ -41,6 +41,14 @@ var proposalStores = []proposalStore{
 			visit(proposer)
 		}
 	}},
+	{"reconciliation_proposals", "reconciliation", false, func(s *Server, visit func(string)) {
+		if s.reconciliation == nil {
+			return
+		}
+		for _, proposer := range s.reconciliation.PendingProposers(s.bootWorkspace) {
+			visit(proposer)
+		}
+	}},
 	{"intake_proposals", "intake", false, func(s *Server, visit func(string)) {
 		for _, id := range s.intakeBook.order() {
 			if r := s.intakeBook.records[id]; r.state == intakePending && r.workspace == s.bootWorkspace {

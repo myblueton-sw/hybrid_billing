@@ -67,6 +67,7 @@ const (
 	ProfileProposed ProfileState = "proposed"
 	ProfileActive   ProfileState = "active"
 	ProfileReplaced ProfileState = "replaced"
+	ProfileClosed   ProfileState = "closed"
 )
 
 type ProfileView struct {
@@ -244,6 +245,34 @@ func (r *Registry) WithdrawProfile(number int, proposer string) error {
 	}
 	r.pending = nil
 	return r.note(Op{Kind: OpProfileWithdraw, At: at, Version: number, Actor: proposer})
+}
+
+func (r *Registry) CloseProfile(number int, trigger string, entitled func(actor string) bool) (ProfileView, error) {
+	at, err := r.tick()
+	if err != nil {
+		return ProfileView{}, err
+	}
+	if number < 2 || !validID(trigger) || entitled == nil {
+		return ProfileView{}, ErrInvalid
+	}
+	r.pmu.Lock()
+	defer r.pmu.Unlock()
+	pending := r.pending
+	switch {
+	case pending == nil:
+		return ProfileView{}, ErrNotFound
+	case pending.number != number:
+		return ProfileView{}, ErrConflict
+	case entitled(pending.proposer):
+		return ProfileView{}, ErrRejected
+	}
+	closed := r.viewOf(pending)
+	closed.State, closed.Approver, closed.Decided = ProfileClosed, "", at
+	r.pending = nil
+	if err := r.note(Op{Kind: OpProfileClose, At: at, Version: number, Actor: trigger, Reason: RequesterLostRight}); err != nil {
+		return ProfileView{}, err
+	}
+	return closed, nil
 }
 
 func (r *Registry) ActiveProfile() (ProfileView, error) {

@@ -69,7 +69,7 @@ func (ws *workspace) missing(id string) error {
 
 func (ws *workspace) protected(held *run) bool {
 	switch {
-	case held.state == Open, held.billing != nil, held.pool != nil:
+	case held.state == Open, held.billing != nil, held.pool != nil, ws.voids[held.spec.ID] != nil:
 		return true
 	case held.state != Voided && !ws.superseded(held):
 		return true
@@ -235,6 +235,7 @@ func (r *Registry) entomb(ws *workspace, gone []string, at time.Time, out *Evict
 		out.Parts += len(held.parts)
 		out.Lines += len(held.lines)
 		delete(ws.runs, id)
+		delete(ws.decided, id)
 		r.runs.Add(-1)
 	}
 	return nil

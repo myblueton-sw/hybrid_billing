@@ -2,6 +2,7 @@ package reconcile
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -33,12 +34,7 @@ func TestBillingLinksAndSealedBundles(t *testing.T) {
 	if links, err := h.r.BillingLinks("ws1", "cust-1", "2026-11"); err != nil || len(links) != 0 {
 		t.Fatal("another period sees the link", links, err)
 	}
-	if _, err := h.r.ProposeCorrection("ws1", fix(7, 1), "alice"); err != nil {
-		t.Fatal("a linked but unsealed run can still be corrected", err)
-	}
-	if err := h.r.WithdrawCorrection("ws1", fix(7, 1), "alice"); err != nil {
-		t.Fatal(err)
-	}
+	wantErr(t, second(h.r.ProposeCorrection("ws1", fix(7, 1), "alice")), ErrBillingLinked, "a linked but unsealed run")
 	if err := h.r.MarkSealed("ws1", "r7", "bundle-1"); err != nil {
 		t.Fatal(err)
 	}
@@ -69,25 +65,60 @@ func TestBillingLinksAndSealedBundles(t *testing.T) {
 	}
 }
 
-func TestACorrectionBeforeSealingVoidsTheLinkedRun(t *testing.T) {
-	h := newHarness(t, nil)
+func TestACorrectionRefusesALinkedRun(t *testing.T) {
+	h, journal := journaled(t)
 	h.open(rev("r1", 1, "USD"))
 	h.settle("r1", "10")
+	if _, err := h.r.LinkBilling("ws1", "r1", billed("rc-1")); err != nil {
+		t.Fatal(err)
+	}
 	h.open(rev("r7", 7, "USD"))
 	h.settle("r7", "10")
+	if _, err := h.r.ProposeCorrection("ws1", fix(7, 1), "alice"); err != nil {
+		t.Fatal("a link at the target revision does not block", err)
+	}
 	if _, err := h.r.LinkBilling("ws1", "r7", billed("rc-7")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.r.ProposeCorrection("ws1", fix(7, 1), "alice"); err != nil {
+	before := h.r.dump()
+	wantErr(t, second(h.r.ApproveCorrection("ws1", fix(7, 1), "bob", allowAll)), ErrBillingLinked, "an approval over a run linked after the proposal")
+	h.unchanged(before, "a refused approval")
+	if err := h.r.WithdrawCorrection("ws1", fix(7, 1), "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.r.ApproveCorrection("ws1", fix(7, 1), "bob", allowAll); err != nil {
-		t.Fatal(err)
+	wantErr(t, second(h.r.ProposeCorrection("ws1", fix(7, 1), "alice")), ErrBillingLinked, "a proposal over a linked run")
+	if got := h.ready("r7"); got == "not_ready[voided] undetermined" {
+		t.Fatal("a linked run was voided:", got)
 	}
-	if got := h.ready("r7"); got != "not_ready[voided] undetermined" {
-		t.Fatal("a linked run voided by a correction:", got)
+	ops := journal.ops(t)
+	restarted, _, err := restart(t, h.clock, ops, testSettings())
+	if err != nil || restarted.dump() != h.r.dump() {
+		t.Fatal("the refusals do not replay to the same state", err)
 	}
-	wantErr(t, h.r.MarkSealed("ws1", "r7", "bundle-1"), ErrRejected, "a seal that would cite a voided run")
+	wantErr(t, second(restarted.ProposeCorrection("ws1", fix(7, 1), "alice")), ErrBillingLinked, "a proposal after a restart")
+	var link Op
+	var kept []Op
+	for _, op := range ops {
+		if op.Kind == OpBillingLink && op.ID == "r7" {
+			link = op
+			continue
+		}
+		kept = append(kept, op)
+	}
+	if link.Kind == "" {
+		t.Fatal("no link record")
+	}
+	at := 0
+	for index, op := range kept {
+		if op.Kind == OpCorrectWithdraw {
+			at = index
+		}
+	}
+	approve := Op{Kind: OpCorrectApprove, At: kept[at].At, Workspace: "ws1", Correction: kept[at].Correction, Actor: "bob"}
+	forged := append(append(append([]Op(nil), kept[:at]...), link, approve), kept[at+1:]...)
+	if _, _, err := restart(t, h.clock, forged, testSettings()); !errors.Is(err, ErrJournal) || !strings.Contains(err.Error(), "billing_linked") {
+		t.Fatalf("an approval over a linked run replays: %v", err)
+	}
 }
 
 type citedBundles struct {
@@ -120,10 +151,10 @@ func TestASealedBundleIsFoundEvenWithoutTheMark(t *testing.T) {
 	h.settle("r1", "10")
 	h.open(rev("r7", 7, "USD"))
 	h.settle("r7", "10")
-	if _, err := h.r.LinkBilling("ws1", "r7", billed("rc-7")); err != nil {
+	if _, err := h.r.ProposeCorrection("ws1", fix(7, 1), "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.r.ProposeCorrection("ws1", fix(7, 1), "alice"); err != nil {
+	if _, err := h.r.LinkBilling("ws1", "r7", billed("rc-7")); err != nil {
 		t.Fatal(err)
 	}
 	bundles.cited["ws1/rc-7"] = true
@@ -133,12 +164,7 @@ func TestASealedBundleIsFoundEvenWithoutTheMark(t *testing.T) {
 	}
 	wantErr(t, second(h.r.ProposeCorrection("ws1", fix(7, 1), "alice")), ErrSealedBundle, "a proposal over an unmarked sealed run")
 	bundles.cited, bundles.err = map[string]bool{"ws2/rc-7": true}, nil
-	if _, err := h.r.ProposeCorrection("ws1", fix(7, 1), "alice"); err != nil {
-		t.Fatal("a bundle of another workspace", err)
-	}
-	if err := h.r.WithdrawCorrection("ws1", fix(7, 1), "alice"); err != nil {
-		t.Fatal(err)
-	}
+	wantErr(t, second(h.r.ProposeCorrection("ws1", fix(7, 1), "alice")), ErrBillingLinked, "a bundle of another workspace leaves only the link")
 	bundles.err = errors.New("evidence unavailable")
 	wantErr(t, second(h.r.ProposeCorrection("ws1", fix(7, 1), "alice")), ErrInputsUnavailable, "an unreadable evidence registry")
 	bundles.err, bundles.cited = nil, map[string]bool{"ws1/rc-7": true}

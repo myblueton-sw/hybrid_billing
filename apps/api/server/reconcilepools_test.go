@@ -17,10 +17,7 @@ func TestPoolsAreRefusedUntilTheirWiringExists(t *testing.T) {
 	}
 	spec := reconcile.RunSpec{WorkspaceID: SampleWorkspace, ID: "pool-cost", Basis: reconcile.InternalCost, Customer: "customer", Period: "2026-10", Pool: "dc-seoul", Cost: "10", Currency: "USD",
 		PoolEvidence: "ledger:1", AllocationEvidence: "alloc:1"}
-	if _, err := f.s.reconciliation.Open(spec); err != nil {
-		t.Fatal(err)
-	}
-	if ready, err := f.s.reconciliation.Readiness(SampleWorkspace, "pool-cost"); err != nil || ready.Verdict != reconcile.NotReady || len(ready.Reasons) != 1 || ready.Reasons[0] != reconcile.CostPoolUnavailable {
-		t.Fatalf("%+v %v", ready, err)
+	if _, err := f.s.reconciliation.Open(spec); !errors.Is(err, reconcile.ErrLinkRequired) {
+		t.Fatalf("the production registry opened an internal cost run: %v", err)
 	}
 }

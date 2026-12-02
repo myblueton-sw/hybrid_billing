@@ -175,7 +175,7 @@ func (r *Registry) documentStanding(workspaceID, id string) string {
 	}
 	got, err := source.Total(workspaceID, DocumentRef{Issuer: spec.Issuer, Account: spec.Account, Document: spec.Document, Period: link.Period, Revision: spec.Revision, Currency: spec.Currency})
 	switch {
-	case errors.Is(err, ErrInputsUnavailable):
+	case errors.Is(err, ErrInputsUnavailable), errors.Is(err, ErrSyncRows):
 		return InputsUnavailable
 	case err != nil || got.Content != link.Content || got.Artifact != link.Artifact:
 		return InputSuperseded

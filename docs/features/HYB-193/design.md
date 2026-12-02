@@ -751,3 +751,389 @@ Carried to a later term:
 - **F7.** `choose` reads readiness for candidates that cannot be ready.
 
 Residuals: a correction is refused for good when an evicted, non-voided run sits at revision `from`; a workspace emptied by eviction keeps its `reconcile_workspaces` slot.
+
+## Step 11 design
+
+Drafted on 2026-12-02 on branch `feat/HYB-193-step11-commands` from main `3cd3e11a`, and revised after design review round 1 (11.11). It needs a bounded re-review before any code (`design-first.md`). Marks: **F** fact read in code, **A** assumption, **D** decision proposed here, **P** provisional default under the owner's 2026-11-29 direction, to be added to the provisional-decisions register (HYB-453).
+
+### 11.1 Facts (seams)
+
+- **Command pattern (HYB-189, `apps/api/server/normalizecmds.go`).**
+  - ID = prefix + kind (`normalization.normalization_run`), with `Permission{Action, Kind: gate.InstallationKind}`, `Mutating`, `Rationale` and declared `Refusals` (`:502-534`).
+  - `Resolve` checks a run target in the session workspace (`:65-84`).
+  - `Apply` refuses an API client or a non-human answer with `permission_denied` (`:126`).
+  - Approvals refuse the proposer and the run opener (`:463`, `:468`). `mayReplace` requires the boot workspace and `holdsRight` (`:434`, `trustevidence.go:229-236`).
+  - Synchronous caps refuse before any read (`:230`, `:259`).
+- **Executor.**
+  - Every command runs under `s.domain.Lock()` (`commands.go:224-225`).
+  - `Resolve` answering `Unavailable` gives `dependency_unavailable` before the right check (`modules/commands/execute.go:314-315`). An unresolved target gives `permission_denied` (403), the same as a missing right (`:333`).
+  - `Approval` definitions refuse every client (`:290`), so HYB-189 approvals use server checks instead.
+  - `finish` exposes a handler failure only as its bare code. Field names survive only for `invalid_request`, and only if they name a declared field (`execute.go:405-424`). Declarable codes must be declared per definition (`types.go:92`).
+- **Lost-right precedent.** An integration approval whose proposer lost the right succeeds and closes the proposal: `business_state` `closed`, fields `reason: requester_lost_right` (`integration_lost_test.go:178`, `integrationrights.go:34`, `:153`).
+- **Rights.**
+  - Actions form a closed map (`modules/auth/types.go:108-132`).
+  - Installation actions are valid only in the installation workspace (`auth/registry.go:54-56`, `:213`). They are granted to people only (`:278`) and cannot be delegated (`:391`).
+  - HYB-189 seeds its five actions to `sample-admin` and `sample-admin-2`, with a console-client grant (`normalizecmds.go:536-556`, `seed.go:119`). No built-in role holds them.
+- **Asynchronous precedent.** `connectors.collection_run` answers `Accepted` with a job id (`connectorcmds.go:282`). The job is lost after a restart (`collectrun.go:51-60`, `:86-89`). HYB-189 kept normalization synchronous within caps.
+- **Reads.**
+  - `intakeReader`: the session workspace, the CSRF header, unknown query names refused, any listed right admits (`intakeread.go:36-76`).
+  - A missing id or another workspace's id answers 404 `unsupported_command`; an evicted run answers its tombstone (`normalizeread.go:36-47`).
+  - `readPage` caps `limit` at 100 (`:56`).
+  - Routes are in `boundary.go:26-31`, OpenAPI `x-reads` in `openapi.go:50`, `:77`.
+- **Reconcile seams.**
+  - Production registry: `reconcilejournal.go:51-63`, with the documents, counted, evidence and sealed ports. `reconcileDocuments` is passed by value (`:53`).
+  - HYB-225 sample registry: `candidatebasis.go:68`.
+  - `Open` still accepts a caller-posted total and every basis (`registry.go:161`). Replay goes through the same `open` (`journal.go:166-173`). The journaled registry has had no caller since step 2.
+  - `Void` is immediate and checks neither sealed bundles nor billing links (`registry.go:432-459`).
+  - `ws.blocked` refuses corrections over open runs only (`correction.go:66`).
+  - `lineStanding` is unexported (`lines.go:178`).
+  - There is no list of a workspace's run ids.
+- **Link.**
+  - `linkReconciliationLocked` reads live readiness before `LinkBilling` (`reconcilelink.go:126-141`). It has no command caller.
+  - `reconciledItemsLocked` re-derives every linked run of the charge's customer and period: one `Readiness` call and one record body each (`:144-180`).
+  - `reconcileSealed.Cited` answers "nothing cited" when there is no preservation registry (`:184-187`), which is F3.
+- **Unbounded work.** The document port pages the whole latest document manifest on every call (`reconciledocs.go:32-50`). `lineStanding` calls `Line` once per checked line (`lines.go:194-208`). One readiness read therefore costs lines × manifest records, all under the domain lock.
+
+### 11.2 Rights (D)
+
+- **Actions.** Three installation actions, appended to the closed map and to `InstallationAction`, exported as `ReconcileRights()` and re-exported in `modules/gate`: `run_reconciliation`, `explain_differences` and `approve_reconciliation_changes`.
+- **Holders.** No built-in role holds them; the default is deny. The sample seed grants all three to `sample-admin` and `sample-admin-2`, as a person grant and a console-client grant. `sample-admin-3` stays without them.
+- **Mapping.**
+  - `run_reconciliation`: open, close, complete.
+  - `explain_differences`: line add, line check.
+  - `approve_reconciliation_changes`: propose, approve and withdraw for voids, corrections and the profile.
+  - `entitled(actor)` = `holdsRight(actor, approve_reconciliation_changes)` in the boot workspace.
+  - Any of the three admits the reads.
+- **Scope (P).** Installation actions confine reconciliation to the installation workspace, like intake and normalize, whose outputs it consumes. Run handlers key every call by the session workspace. The profile, the global caps and the rights themselves stay installation-wide (Q2).
+
+### 11.3 Commands (D)
+
+**Common to every command.**
+- ID `reconciliation.<kind>`; `Mutating` and `Rationale`; step-up through `stepUp`.
+- The workspace is `ctx.Workspace` and the actor is `ctx.User`. No command has a workspace, actor, customer or proposer field.
+- **Wire contract (B1).** A refusal carries only the bare `commands.Code`. The only exception is `invalid_request`, which names the declared fields at fault. Detail lives in the reads: temporary versus permanent, readiness reasons, line standing and supersession.
+- **Targets.** `reconciliation` (the collection) or `reconciliation-run:<id>`. `Resolve` answers as follows:
+  - a missing registry or `ErrJournal` → `Unavailable` (503, before the right check);
+  - `ErrNotFound` → `NotFound` (403, identical for another workspace's id and a missing id);
+  - `ErrEvicted` → `Found`, and the command then answers `invalid_stage`.
+  - `Target.Key` = the run id, for per-object locking.
+- **Refusal order (C1, `commands.go:224-268`, `modules/commands/execute.go:216-345`).**
+  1. Server: `unauthenticated` (session); stranded journals or a trust hold: `dependency_unavailable`; step-up.
+  2. Gate admit: `unauthenticated` or `authority_unavailable`; then `rate_limited`.
+  3. `unsupported_command`.
+  4. `invalid_request` (shape).
+  5. The approval-client check (no step 11 definition sets `Approval`).
+  6. `Resolve`: `dependency_unavailable` when unavailable.
+  7. Target not found, or missing right: `permission_denied`.
+  8. Command store: `idempotency_conflict`, `dependency_unavailable` (in flight or full), `idempotency_key_expired`; a stored result replays.
+  9. `revision_conflict` when `expected_revision` is stale.
+  10. Right recheck: `permission_denied`.
+  11. Handler: a rationale that is too long `invalid_request`; an API client or a non-human answer `permission_denied`; then the command's own refusals (table).
+
+| Kind (target) | Right | Client fields | Command refusals (bare codes) | Journal |
+| --- | --- | --- | --- | --- |
+| `reconciliation_open` (collection) | run | `run`, `issuer`, `account`, `document`, `revision` (int), `currency`, `period` | `invalid_request`; `invalid_stage` (on-premises, document not eligible, input superseded, inputs unavailable, document manifest over `reconcile_sync_rows`, scope undetermined, evicted, revision below known); `revision_conflict` (same id with another spec, or subject held); `prerequisite_failed` (run, workspace or total limit); `dependency_unavailable` (port or journal) | `open` with link, then `post` with counted link |
+| `reconciliation_line_add` (run) | explain | `line`, `category` (enum without `rounding`), `amount` (decimal), `currency`, `item_type` (enum = `document_line`, N6), `item`, `evidence` | `invalid_request`; `invalid_stage` (evicted, not open, superseded, currency, item on another line); `revision_conflict` (same line id, other content); `prerequisite_failed` (`reconcile_lines`) | `explain` |
+| `reconciliation_line_check` (run) | explain | `line` | `invalid_request`; `invalid_stage` (evicted, line missing, voided, superseded, mismatch, record missing, not verified, input superseded, inputs unavailable); `revision_conflict` | `line_check` |
+| `reconciliation_close` (run) | run | none | `invalid_stage` (evicted, not open, superseded, part missing) | `close`; result field `verdict` |
+| `reconciliation_complete` (run) | run | none | `invalid_stage` (evicted, not a closed, unexplained, current document run); `prerequisite_failed` (closes) | `complete` |
+
+- **Open = open plus compute (P, Q1).** The command is synchronous and capped by `reconcile_sync_rows` twice: on the counted rows (existing), and on the document manifest's record count, which is read from the manifest view before any page (new). There is no job, which deviates from section 5 as HYB-189 did; the job stays a residual.
+- **Computation after the open (N7).** The `open` record is journaled first. If `ComputeInternal` then fails, the command still succeeds with `business_state=open`, field `internal=pending`, and a new result revision, because state did change. The success field `internal_refusal` is contract. It comes from a closed allowlist: `run_not_counted`, `counted_conflict`, `inputs_unavailable`, `input_superseded`, `sum_outside_profile`, `internal_currency_absent` and `sync_rows_exceeded`; any other error is `refused`. The reads give the reason. An identical repeat returns the run and retries the computation, and an identical computation is a no-op (step 5).
+- **Not offered.** `rounding` lines (D03); `internal_item` lines, which cannot be checked yet (N6); and bases other than `provider_document`, which the registry option also refuses (11.6).
+- **Billing link (B2).** There is no link command in step 11. `linkReconciliationLocked` stays a server function with no command caller, and `TestEveryBillingLinkFollowsALiveReadinessCheck` stays.
+
+### 11.4 Two-person flows (D)
+
+| Kinds (target) | Client fields | Module |
+| --- | --- | --- |
+| `reconciliation_void_propose\|approve\|withdraw` (run) | `reason` enum = `operator` | new `ProposeVoid`, `ApproveVoid`, `WithdrawVoid` (`modules/reconcile/voids.go`) |
+| `document_revision_correct_propose\|approve\|withdraw` (collection) | `issuer`, `account`, `document`, `from`, `to` | `ProposeCorrection`, `ApproveCorrection`, `WithdrawCorrection` |
+| `reconcile_profile_propose\|approve\|withdraw` (collection) | `base` or `version`; `bases` (comma list of known bases). Other profile fields are fixed to the implemented values | `ProposeProfile`, `ApproveProfile`, `WithdrawProfile` |
+
+- **Rights and the approval order.** All nine need `approve_reconciliation_changes`. An approval checks, in order:
+  1. the pending proposal is missing or different: `invalid_stage`;
+  2. the approver is the proposer: `self_approval_denied`;
+  3. **the proposer lost the right (N4):** the server rechecks with `entitled`. On failure the approval **succeeds and closes the proposal**: `business_state` `closed`, fields `reason: requester_lost_right`, a new revision. This follows the integration precedent;
+  4. otherwise the module approves and rechecks both rights again.
+
+  The server check comes first because the module answers a lost right and a blocked state with the same `ErrRejected`.
+- **Closing a proposal (N4).** The closing is a new journaled module operation for each flow: `CloseVoid`, `CloseCorrection` and `CloseProfile`, journal kinds `void_close`, `correction_close` and `profile_close`. The approver is recorded as the trigger in `Op.Actor`, and the reason in a new `Op.Reason` (`omitempty`). Each takes `entitled` and checks `!entitled(proposer)` under the module lock (C2). Replay applies it, and rejects a `*_close` record whose `Op.Reason` is not `requester_lost_right` or that names no pending proposal (C2). Both are in `TestALostRightClosesTheProposal` (11b).
+- **Profile.** The profile is installation-wide. Its commands and its read refuse a session outside the boot workspace with `permission_denied` (N5).
+- **Voids.** Journal kinds `void_propose`, `void_approve` and `void_withdraw` reuse `Op.ID`, `Op.Void` and `Op.Actor`.
+  - One pending void per run. There is no expiry; the proposer withdraws.
+  - Refused at proposal and at approval, with `invalid_stage`:
+    - a run cited by a sealed bundle (through `cited`);
+    - a run with a billing link;
+    - a run with a pool balance.
+  - An already voided run with another reason answers `revision_conflict`.
+  - A pending void is not added to `RunView`, so the pins hold (N12). The reads show it separately.
+- **Corrections refuse linked runs (B2).** `ws.blocked` also refuses a correction when a non-voided run inside its `to..from` range has a billing link (`billing_linked`, wrapping `ErrRejected`). It applies at proposal and at approval, and in replay.
+  - This is a module change. Before it, a linked run that was not sealed could be corrected (step 8).
+  - Test: `TestACorrectionRefusesALinkedRun`, live and after a restart.
+- **No opener rule.** Voids and corrections only take readiness away, and line checks are server comparisons.
+- **Bulk impact.** Pending voids, corrections and profile changes are listed in a new `reconciliation_proposals` store, not rechecked, as `normalization_proposals` is (`bulkimpact.go:36`).
+
+### 11.5 Reads (D)
+
+**Common to every read.**
+- All are `GET /api/v1/reconciliation/...`, in the session workspace, through `intakeReader` with `ReconcileRights()`. Unknown query names are refused.
+- Another workspace's id and a missing id answer 404 `unsupported_command` with the same body.
+- A stopped registry answers 503.
+
+| Path | Answer |
+| --- | --- |
+| `/runs?after&limit` (≤ 100) | New module read `RunIDs(workspace)`: live and evicted ids in one id order, each with an `evicted` flag (N9). Each row: run, evicted, basis, issuer, account, document, revision, currency, state, `verdict_as_recorded`, superseded, opened, changed. There is no readiness here, so a page makes no port call |
+| `/runs/{id}` | The spec subset, total, internal, explained, residual, categories, state, void reason and profile version. Live `readiness{verdict, reasons, cost, notes}` from `Readiness`. `line_standing` from a new module read `LineStanding(workspace, id)` (N8). `recorded{reconciled, unchecked}`, labelled as recorded. The document link, counted link, billing link with its sealed flag, pending void and `internal` pending. An evicted run answers `{run, evicted: true, tombstone}` with no readiness |
+| `/runs/{id}/parts`, `/runs/{id}/lines` (`after`, `limit` ≤ 100) | Parts, or lines with their recorded checks |
+| `/runs/{id}/closes` | `Closes` (at most 1000 per run) |
+| `/documents?issuer&account&document` | `Current` and `Corrections` (pending and history, closings included) |
+| `/profile` | The active version and any pending change with its proposer. Boot workspace only (N5) |
+
+- `RunView.Reconciled` is never shown alone.
+- **Readiness cap (N1, N2).**
+  - A document manifest above `reconcile_sync_rows` answers `Line` and readiness with `inputs_unavailable` (temporary). `sync_rows_exceeded` is answered only by `Total`, at open.
+  - **Memo.**
+    - It lives on a pointer field of the server, because `reconcileDocuments` is a value type. It has its own mutex.
+    - It holds one entry. The key is the full `intake.Subject` (with `WorkspaceID` and `Purpose`), the manifest number and the document.
+    - Only the filtered record list is memoized. `Status`, the manifest view and each record's `Artifact` check still run on every call.
+    - On a memo hit, the manifest view is still read, so an evicted or unavailable manifest still fails.
+  - **A:** the record list of a published manifest number never changes. A test pins this.
+
+### 11.6 Production registry (D)
+
+- **Option (N10).** The constructor becomes `reconcile.NewRegistry(limits, rounding, profile, clock, options ...Option)`, with the option `LinkedDocumentRunsOnly()`. Under it, `open` refuses two cases with `document_link_required` (wrapping `ErrRejected`), both live and in replay:
+  - a basis other than `provider_document`;
+  - a `provider_document` spec without a `DocumentLink`.
+
+  So no client-stated customer can exist in production. This meets the step 8 condition by construction.
+- **Replay safety.** The journaled registry has had no caller since step 2, so no stored record is refused. A foreign record would stop start with `ErrConfig`.
+- **Where it applies.** The option is set only at `reconcilejournal.go:51`. The HYB-225 sample registry is unchanged.
+- **Journal and settings.**
+  - The journal path is unchanged.
+  - Settings used: the existing `reconcile_*` limits, plus `reconcile_sync_rows`, which now also bounds document manifests. There is no new setting.
+  - `reconcile_retention_days` stays unread.
+- **`Evict` stays unwired.** F1, F3 and F5 are not met. `TestReconcileEvictionHasNoServerCaller` stays. `ErrEvicted` is still mapped and tombstones are read, so that wiring `Evict` later does not change the contract.
+
+### 11.7 Error mapping (`mapReconcile`, D)
+
+`mapReconcile` returns bare codes only. Named errors are checked before the errors they wrap.
+
+- `invalid_stage`:
+  - every named `ErrRejected` refusal;
+  - `ErrEvicted`;
+  - `sync_rows_exceeded`, checked before `ErrLimit`;
+  - plain `ErrRejected` and `ErrNotFound`.
+
+  `scope_undetermined`, `inputs_unavailable`, `cost_pool_unavailable` and `customer_unbound` reach clients only as reason codes in the reads.
+- `invalid_request`: `ErrInvalid`, naming the declared field when one is known.
+- `prerequisite_failed`: other `ErrLimit` errors.
+- `ErrConflict`: `revision_conflict` on single-person commands, and `approval_stale` (declared) on approvals.
+- `dependency_unavailable`: `ErrJournal`, `ErrNoDocuments`, `ErrNoCounted` and `ErrNoEvidence`.
+- `evidence_stale` stays the existing charge-approval refusal (`financialcharge.go:119`).
+- `billing_mismatch` is not reachable from a step 11 command.
+
+### 11.8 Public contract
+
+- **New commands (14).**
+  - `reconciliation_open`, `reconciliation_line_add`, `reconciliation_line_check`, `reconciliation_close`, `reconciliation_complete`;
+  - `reconciliation_void_propose|approve|withdraw`, `document_revision_correct_propose|approve|withdraw`, `reconcile_profile_propose|approve|withdraw`.
+- **New reads (7).** Additive in `x-reads`.
+- **No new `commands.Code`.** Detail codes are not exposed on refusals.
+- **Success fields of `reconciliation_open`.** `run`, `internal` (`computed` or `pending`), `internal_refusal` (the closed allowlist in 11.3), `total` and `profile`.
+- **Other additions.** Three auth actions. The module option. The module reads `RunIDs` and `LineStanding`. Journal kinds `void_propose|approve|withdraw|close`, `correction_close` and `profile_close`. `Op.Reason` (`omitempty`).
+- **Behaviour change.** Corrections now refuse linked runs.
+- **Unchanged and pinned.**
+  - `reconcilecompat_test.go`;
+  - the `RunSpec`, `Part`, `Line`, `RunView` and `Readiness` encodings;
+  - `hb_reconciliation_v1` and the evidence kinds;
+  - replay of a journal written before step 11.
+- **Expected test changes**, as in HYB-189:
+  - the installation action count, 28 → 31;
+  - the separation sweep;
+  - the trust-hold count and tables;
+  - the fixed grant call sites;
+  - the result-authority golden snapshots, which change only through the seeded grants.
+
+### 11.9 Tests
+
+- **Module.**
+  - `TestTheProductionRegistryRefusesUnlinkedAndNonDocumentRuns`, live and in replay, while the sample registry still accepts them.
+  - `TestAVoidNeedsTwoPeople`, `TestAVoidIsRefusedForASealedLinkedOrBalancedRun`, `TestAPendingVoidReplaysAndStaysOutOfRunView`.
+  - `TestACorrectionRefusesALinkedRun`.
+  - `TestALostRightClosesTheProposal`, for each flow, including replay.
+  - `TestRunIDsUseOneOrderWithEvictedFlags`.
+  - `TestLineStandingMatchesReadiness`.
+- **Server, refusals against a second workspace.** Workspace B holds runs, a pending correction and a pending void, made through the registry. From workspace A, B's ids answer 403 on commands and 404 on reads, byte-identical to a missing id. A session in B is refused by the gate.
+- **Server, the bare-code contract (B1).**
+  - A `mapReconcile` unit test covers every module error, `ErrEvicted` included.
+  - `TestReconcileRefusalsExposeOnlyTheBareCode` (HTTP): the body has no detail code, and `invalid_request` names declared fields only.
+- **Server, people and rights.**
+  - `TestReconcileCommandsRefuseAnAPIClientAndAnAssistant`.
+  - `TestReconcileApprovalsRefuseTheProposer`.
+  - `TestALostProposerRightClosesTheProposal`: 200 `closed` / `requester_lost_right`, and the revision moves.
+  - `TestSampleAdmin3HoldsNoReconcileRight`.
+  - `TestTheProfileIsReadAndChangedOnlyInTheInstallationWorkspace`.
+  - `TestResolveAnswersUnavailableWhenTheJournalStopped`.
+- **Server, open.**
+  - `TestOpenComputesTheInternalSide`.
+  - `TestAFailedComputationAfterOpenAnswersOpenAndMovesTheRevision`, then a repeat that computes.
+  - `TestOpenHasNoCustomerField`.
+  - `TestLineAddRefusesAnInternalItem`.
+- **Server, reads.**
+  - `TestTheRunReadShowsLiveReadinessNotTheRecordedFlag`.
+  - `TestAnEvictedRunReadsAsATombstone`.
+- **Caps.**
+  - `reconcile_sync_rows` at 1, at its maximum, out of range and 0.
+  - At and over the cap, for counted rows and for document manifests. Over the cap, open answers `invalid_stage` and readiness answers `inputs_unavailable`.
+  - `TestOneReadinessReadScansTheManifestOnce`.
+  - `TestTheMemoNeverCrossesWorkspaces`: identical issuer, account, period, document and manifest number in two workspaces.
+  - `TestAMemoHitStillFailsForAnEvictedManifest`.
+  - `TestAPublishedManifestNumberNeverChanges`.
+  - Concurrent opens under `-race` admit exactly `reconcile_runs`.
+  - Read `limit` at 0, 100 and 101.
+- **Pins.** `reconcilecompat_test.go` is unchanged, and a journal written before step 11 replays. In 11b that journal holds correction and profile proposals, approvals and withdrawals (C3).
+
+### 11.10 Split, provisional defaults, residuals and blocks
+
+- **Split.** About 2,700 lines with tests. Each part merges on its own, in this order:
+  - **11a (~1,100):**
+    - rights and seed grants;
+    - `LinkedDocumentRunsOnly`;
+    - the manifest cap and the memo;
+    - `mapReconcile`;
+    - open, line add, line check, close, complete;
+    - `RunIDs`, `LineStanding`, `/runs` and `/runs/{id}` with live readiness.
+
+    If review finds it too large, the reads move first into an 11a2.
+  - **11b (~950):**
+    - the void module (propose, approve, withdraw, close);
+    - correction and profile closing;
+    - corrections refuse linked runs;
+    - the nine two-person commands;
+    - the bulk-impact store.
+  - **11c (~650):**
+    - parts, lines, closes, documents and profile reads;
+    - OpenAPI.
+- **Provisional defaults (P, to be added to HYB-453).**
+  - Q1: a synchronous open within `reconcile_sync_rows`, with no job.
+  - Q2: installation-kind rights, so reconciliation runs in the installation workspace. The profile and the global caps are installation-wide.
+  - Q5: reads need no `view_cost`, as in HYB-189.
+  - The B2 rule: no link command, and voids and corrections refuse linked runs.
+- **Owner question (B2).** What should unlink and relink mean, and should sealed links be rechecked for later charges? Today:
+  - links are never removed;
+  - a linked run that turns not ready blocks every charge approval for its customer and period with `evidence_stale`.
+
+  Ways to reach that state:
+  - a newer document revision;
+  - superseded line evidence;
+  - a sealed run that is later superseded;
+  - a long `inputs_unavailable`.
+- **Residuals.**
+  - The billing dead end above.
+  - Charge approval re-derives each linked run: one `Readiness` call and one record body per run, under the domain lock, with no cap on the number of links per customer and period (D02, N11).
+  - The asynchronous open job.
+  - Per-workspace rights and profile (Q2).
+- **Blocked.**
+  - HB-09-D: other bases, the final scope rule and independent prices.
+  - D03: rounding lines.
+  - W-12 and W-14: a pool balance command and `internal_cost`.
+  - D02 and D06: final caps, retention and the `Evict` wiring (F1, F3, F5).
+  - REC01, REC02, COM02 and FD07 stay NOT_RUN.
+
+### 11.11 Design review round 1
+
+The independent tenant, security and public-contract review returned CHANGES REQUIRED.
+
+- **B1, detail codes do not reach clients.** `finish` drops them (`execute.go:405-424`). Commands now return bare codes, and the detail lives in the reads (11.3, 11.7). The test is now a `mapReconcile` unit test plus an HTTP pin.
+- **B2, the billing dead end.** The link command is removed. Corrections also refuse linked runs; this is a module change with a test. The dead end is recorded as a residual and as an owner question (11.10).
+- **N1.** Over the cap, readiness answers `inputs_unavailable`. `sync_rows_exceeded` is answered only at open. Tested.
+- **N2.** The memo key, its scope, its pointer, the eviction check and a cross-workspace test (11.5).
+- **N3.** `Resolve` maps unavailable, not found and evicted. The executor's conflict codes are now in the refusal order (11.3).
+- **N4.** A lost proposer right closes the proposal as a success, and the closing is journaled, for all three flows (11.4).
+- **N5.** The profile read is limited to the boot workspace. The per-workspace claim is narrowed to Q2 (11.2).
+- **N6.** `item_type` is limited to `document_line`.
+- **N7.** A failed computation after the open answers `open` with `internal=pending` and moves the revision. Tested.
+- **N8.** A new module read, `LineStanding`.
+- **N9.** `/runs` uses one id order with an `evicted` flag.
+- **N10.** `LinkedDocumentRunsOnly` also refuses other bases. Replay safety is noted.
+- **N11.** Charge-approval work per linked run is recorded as a D02 residual.
+- **N12.** Only the `RunView` pin for pending voids is kept.
+- **Split.** The split was reordered and re-estimated. Q1, Q2 and Q5 are now provisional defaults; Q3 is moot, and Q4 is replaced by the B2 question.
+
+**Round 2.** The re-review returned APPROVE WITH CONDITIONS:
+- **C1.** The refusal order in 11.3 now follows the executor's actual order.
+- **C2.** The close operations take `entitled` and recheck under the module lock; replay refuses a close with another reason or without a pending proposal (11b).
+- **C3.** The old-journal replay test holds correction and profile proposals, approvals and withdrawals (11b).
+
+## Step 11a implementation
+
+Implemented on branch `feat/HYB-193-step11-commands` from main `3cd3e11a`. Changes since the reviewed design are listed under Deviations. The change review is still outstanding.
+
+- **Pins.** `reconcilecompat_test.go` is unchanged and passes: the HYB-225 binding print, the sample input review digest and the sample `RunSpec` digest. No encoded field was added. `RunView`, `Readiness`, `Op` and `hb_reconciliation_v1` are unchanged. The HYB-225 sample registry is built without the new option.
+- **Rights.**
+  - `run_reconciliation`, `explain_differences` and `approve_reconciliation_changes` are installation actions, exported as `auth.ReconcileRights()` and `gate.ReconcileRights()`.
+  - `grantReconcile` seeds them to `sample-admin` and `sample-admin-2`, with a console-client grant. `sample-admin-3` and the member hold none.
+  - `approve_reconciliation_changes` has no command until 11b.
+- **Module.**
+  - `NewRegistry(..., options ...Option)` takes the new option `LinkedDocumentRunsOnly()`. Under it, `open` refuses any basis other than `provider_document`, and any spec without a `DocumentLink`, with `document_link_required` (`ErrLinkRequired`), live and in replay. A nil option is `ErrInvalid`.
+  - New reads: `RunIDs(workspace)`, live and evicted in one id order with an `Evicted` flag; `LineStanding(workspace, id)`, which returns `lines_current`, `lines_unchecked`, `line_evidence_superseded`, `inputs_unavailable` or `not_applicable`.
+  - `documentStanding` now treats `sync_rows_exceeded` from the document port as `inputs_unavailable`, so an oversized manifest is temporary at readiness (N1).
+- **Server.**
+  - The production registry is built with `LinkedDocumentRunsOnly()` (`reconcilejournal.go`).
+  - **Document adapter.**
+    - `Total` refuses a latest document manifest above `reconcile_sync_rows` with `sync_rows_exceeded`, checked from the manifest view before any page is read.
+    - `Line` now reads the manifest view first. It answers `inputs_unavailable` for an unavailable, oversized or evicted manifest.
+    - A single-entry memo (`Server.reconcileMemo`, its own mutex) keys on the full `intake.Subject`, the manifest number and the document. It holds only the filtered record list. `Status`, the manifest view and the artifact checks still run on every call.
+  - **Commands** (`reconcilecmds.go`):
+    - `reconciliation.reconciliation_open`, `_line_add`, `_line_check`, `_close`, `_complete`.
+    - Rationale required, step-up, `Mutating`.
+    - `item_type` accepts only `document_line`; `category` excludes `rounding`; there is no customer field.
+    - `Resolve`: a missing or stopped registry → `Unavailable`; `ErrNotFound` → `NotFound`; `ErrEvicted` → `Found`, with the run id as `Key`.
+    - `mapReconcile` returns bare codes only.
+    - **N7.** If computing the internal side fails after the open, the command answers `open` with `internal=pending` and `internal_refusal`; a journal failure is still refused.
+    - Hold rows: all five refuse under a trust hold.
+  - **Reads** (`reconcileread.go`):
+    - `GET /api/v1/reconciliation/runs?after&limit` (≤ 100): one id order with `evicted` and `verdict_as_recorded`, no readiness.
+    - `GET /api/v1/reconciliation/runs/{id}`: live `readiness`, live `line_standing`, and `recorded{verdict, reconciled, unchecked}`, plus the document and counted links. An evicted run answers its tombstone.
+    - A stopped registry answers 503. Both reads are listed in OpenAPI `x-reads` with `x-additive`.
+- **Tests.**
+  - Module: `TestTheProductionRegistryRefusesUnlinkedAndNonDocumentRuns`, `TestRunIDsUseOneOrderWithEvictedFlags`, `TestLineStandingMatchesReadiness`, `TestAnOversizedDocumentManifestIsTemporaryAtReadiness`.
+  - Server (`reconcilecmds_test.go`):
+    - `TestReconciliationRunsThroughCommandsAndReads` runs open, repeat, line add, close, readiness `lines_unchecked`, check, ready, list and page bounds, then a newer revision turns readiness off while `recorded.reconciled` stays true. It also covers complete, internal item, rounding and customer-field refusals, and a mismatch.
+    - `TestReconcileRefusalsExposeOnlyTheBareCode`, `TestEveryReconcileErrorMapsToItsBareCode`.
+    - `TestReconcileCommandsRefuseAnAPIClientAndANonHuman`, `TestReconcileRightsAreSeededOnlyToTheTwoSampleAdministrators`.
+    - `TestAnotherWorkspacesRunsAreIndistinguishableFromMissingOnes`: commands give a byte-identical 403, reads a byte-identical 404, and the list leaves the run out.
+    - `TestAFailedComputationAfterOpenAnswersOpenAndMovesTheRevision`, `TestResolveAnswersUnavailableWhenTheJournalStopped`.
+    - `TestTheManifestCapIsTemporaryAtReadinessAndRefusesAtOpen` (at, over and back under the cap), `TestOneReadinessReadScansTheManifestOnce`, `TestTheMemoNeverCrossesWorkspaces`.
+    - `TestConcurrentOpensAdmitExactlyTheRunLimit` (`-race`, `reconcile_runs` = 10), `TestAnEvictedRunReadsAsATombstone`.
+  - The setting ranges of `reconcile_sync_rows` (minimum, maximum, out of range, 0) remain covered by the step 1 settings tests.
+- **Changed expectations.**
+  - Installation actions 28 → 31, plus `ReconcileRights` (`modules/auth/explain_test.go`); the separation sweep includes `ReconcileRights` (`integration_rights_test.go`).
+  - Mutating commands 276 → 281, with the five rows in `holdRefused`; the fixed grant call sites gain `reconcilecmds.go grantReconcile AddGrant`.
+  - The `pending_history`, `applied_history` and `ceilings` result-authority snapshots change; with `seedReconcileGrants` removed the old values pass, so the change comes only from the seeded grants.
+  - The reconcile no-float source count goes from 15 to 16 (`listing.go`).
+  - The step 2 journal tests and the pool test opened caller-posted or non-document runs on the production registry, which the option now refuses. They now open linked document runs. The profile test now drops `provider_document` to show `scope_undetermined`, then restores it. The restart snapshot compares views, document links and profile versions, not readiness: the synthetic intake originals are not preserved, so readiness after a restart answers the temporary `inputs_unavailable`. The pool test now expects `document_link_required` for an internal cost.
+- **Deviations.**
+  - `/runs/{id}` shows no billing link, because the module has no read of one run's billing link, and no pending void, which is 11b. Both move to 11c.
+  - The two 11a reads are in OpenAPI now, not in 11c.
+  - The N1 fix touched `modules/reconcile/documents.go` (`documentStanding`), because readiness reads the total through the port.
+  - The concurrency test opens through the registry under the domain read lock. Through HTTP, the per-user command rate limit, whose bucket never refills under the frozen test clock, turns concurrent calls into `rate_limited`.
+  - The API-client and non-human refusals are tested by calling the handler; no assistant session is created.
+  - A session in a second workspace cannot be created in this single-workspace server, so the gate refusal for such a session is not tested.
+
+### Step 11a review fixes
+
+The change review returned CHANGES REQUIRED.
+
+- **B1, manifest immutability.**
+  - `TestAPublishedManifestNumberNeverChanges` publishes manifest N and snapshots its content and records. It then publishes N+1, stages an artifact, abandons it and withdraws that revision, marks the original unavailable and reattaches it, and restarts twice. N stays byte-identical at every step.
+  - The memo key now includes the manifest view's `Content`, so an entry stored for other content is never used. `TestTheMemoIsBypassedWhenTheManifestContentDiffers` shows the miss, the replacement and a hit for the same content.
+- **N1.** `internal_refusal` now comes from an explicit allowlist, not from error text; anything else is `refused` (`TestInternalRefusalsUseAnAllowlist`). It is recorded as contract in 11.3 and 11.8.
+- **N2.** After each restart, the restart test asserts that readiness holds only `not_closed` and `inputs_unavailable`, plus `superseded` for the older revision, and never `input_superseded`.
+- **N4.** Checked again: with `seedReconcileGrants` removed, the old result-authority snapshot values pass; with it restored, the new values pass.
+- **Residuals (N5, N6).**
+  - The gate refusal for a session in a second workspace is not tested; this server cannot open such a session. Cross-workspace refusals are tested from the sample workspace against runs held in `workspace-b`.
+  - The API-client and non-human refusals are tested by calling the handler; no assistant session is created.
+  - Concurrent opens are tested through the registry, not through HTTP, because the per-user command rate-limit bucket does not refill under the frozen test clock.
+  - The production `documentMemo` carries a `scans` counter used only by tests (N6); it is harmless.

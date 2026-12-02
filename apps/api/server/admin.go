@@ -484,6 +484,7 @@ func (s *Server) registerUsers() error {
 	definitions = append(definitions, s.connectorDefinitions()...)
 	definitions = append(definitions, s.intakeDefinitions()...)
 	definitions = append(definitions, s.normalizeDefinitions()...)
+	definitions = append(definitions, s.reconcileDefinitions()...)
 	for _, d := range definitions {
 		if err := s.Register(d); err != nil {
 			return err

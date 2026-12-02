@@ -48,9 +48,10 @@ func (s *Server) openReconcileJournal() (bool, error) {
 	if !ok {
 		return false, nil
 	}
-	registry, err := reconcile.NewRegistry(settings.Limits, settings.Rounding, s.chargeProducer.sourceProfile, s.clock)
+	s.reconcileMemo = &documentMemo{}
+	registry, err := reconcile.NewRegistry(settings.Limits, settings.Rounding, s.chargeProducer.sourceProfile, s.clock, reconcile.LinkedDocumentRunsOnly())
 	if err == nil {
-		err = registry.UseDocuments(reconcileDocuments{s: s})
+		err = registry.UseDocuments(reconcileDocuments{s: s, memo: s.reconcileMemo})
 	}
 	if err == nil {
 		err = registry.UseCounted(reconcileCounted{p: s.chargeProducer}, s.cfg.Access.ReconcileSyncRows)

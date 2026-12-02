@@ -238,6 +238,7 @@ type Server struct {
 	normalizeJournal    *appendjournal.Journal
 	reconcileJournal    *appendjournal.Journal
 	reconciliation      *reconcile.Registry
+	reconcileMemo       *documentMemo
 	trustJournal        *appendjournal.Journal
 	sourceTrust         *trust.Registry
 	connectorBook       *connectorBook

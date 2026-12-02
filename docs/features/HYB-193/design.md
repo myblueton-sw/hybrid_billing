@@ -1193,3 +1193,50 @@ The change review approved step 11b with no blocking findings.
 - **Cited document artifacts.** A void is refused when a sealed bundle cites the run's document artifact. If bundles come to cite document originals routinely, those runs can never be voided; revisit then.
 - **Tombstones.** Eviction drops the decided void's proposer and approver; only the journal keeps them. Added to the step 10 F2 tombstone item.
 - **Step 11c and 12.** Commands answer the bare `invalid_stage` for sealed, linked, pool-balanced and cited refusals. The 11c reads must show why a void or correction would be refused, so step 12 can explain it.
+
+## Step 11c implementation
+
+Implemented on branch `feat/HYB-193-step11c-reads` from the local step 11b commit `f5129651`, which is not yet merged. The change review is still outstanding.
+
+- **Pins.**
+  - `reconcilecompat_test.go` is unchanged.
+  - `RunSpec`, `Part`, `Line`, `RunView`, `Readiness`, `Op` and `hb_reconciliation_v1` are unchanged. No journal kind was added.
+  - No command definition, refusal, field or mapping changed.
+- **Module** (`standing.go`).
+  - `Refusals(workspace, id)` answers, live, the reasons a void and a correction voiding the run would be refused:
+    - void: `cited_by_sealed_bundle` (through the sealed-bundle port, over the run's billing and document artifacts), `voided`, `sealed_bundle`, `billing_linked`, `pool_balanced`;
+    - correction: `cited_by_sealed_bundle` (billing artifact only, as corrections check), `sealed_bundle`, `billing_linked`, `run_open`, `superseded` (a revision below the current one, which a correction from the current revision refuses);
+    - `inputs_unavailable` in place of the citation when the port fails.
+    The reasons follow the order in which the commands check them, so the first reason is the one the command meets.
+  - `CorrectionBlockers(workspace, issuer, account, document)`: every non-voided live run of the document with correction reasons, plus every evicted non-voided run (`evicted`), with its revision, in revision and id order, capped at `Listed` with the total. A correction to `to` is refused when any blocker's revision is above `to`.
+  - `RunBilling(workspace, id)`: the run's billing link, or none.
+  - **Shared predicates.** `voidBlocked` and the correction check in `ws.blocked` now take their first reason from the same `voidReasons` and `correctionReasons` lists, mapped back to the same errors (`ErrSealedBundle`, `ErrBillingLinked`, `ErrPoolHeld`, `ErrRejected`). The sealed-bundle port call moved into `sealedBox.citing`, used by `citedRun`, `cited` and the reads. Order and errors are unchanged; the module suite, including the replay and forged-record tests, passes unchanged.
+- **Server** (`reconcilerecords.go`, `reconcileread.go`, `boundary.go`).
+  - `/runs/{id}` adds `billing_link` (`customer`, `period`, `artifact`, `bundles_as_recorded`, `sealed_as_recorded`, `linked`), `pending_void` (`reason`, `state`, `proposer`, `proposed`), `pool_balance` and `refusals{void, correction}`. Absent values are `null`.
+  - `/runs/{id}/parts` and `/runs/{id}/lines` (`after`, `limit` ≤ 100): a page with `total`. Lines carry `check_as_recorded`; live line standing stays on `/runs/{id}`. An open or non-document run answers 422 `invalid_stage`, as the module refuses it.
+  - `/runs/{id}/closes`: every recorded close with `verdict_as_recorded`.
+  - `/documents?issuer&account&document` (all required): `current_revision`, `current_runs` (`verdict_as_recorded`), `superseded{total, runs}`, `pending_correction`, `corrections` (history with closings) and `correction_blockers{total, runs}`.
+  - `/profile`: `active` and `pending` (with proposer). A session outside the boot workspace answers 403 `permission_denied` (N5).
+  - Every read uses the session workspace, the CSRF header and the reconcile rights, refuses unknown query names, and answers a foreign or missing id with the same 404. Sub-reads of an evicted run answer its tombstone, the same body as `/runs/{id}`.
+  - **OpenAPI.** All seven reconciliation reads are in `x-reads` with `x-additive`. Parts and lines list `invalid_request` and `invalid_stage` under 422. The profile read states its installation-wide scope in `x-tenant`.
+- **Tests.**
+  - Module (`standing_test.go`): `TestTheRefusalStandingMatchesWhatTheCommandsRefuse` (plain, open, linked, sealed, cited, balanced and voided runs; for each, the first reason equals the error that `ProposeVoid` and `ProposeCorrection` actually return, and an empty list means both succeed; repeated with the evidence port failing), `TestTheCorrectionBlockersMatchWhatACorrectionRefuses` (superseded, evicted, the cap), `TestTheRunBillingLinkIsReadPerWorkspace`.
+  - Server (`reconcilerecords_test.go`): `TestTheRunSubreadsShowPartsLinesAndCloses` (open run refused, shapes, recorded checks, `limit` 0, 100 and 101, negative `after`, unknown names, a member, no CSRF header), `TestAnotherWorkspacesRecordsReadAsMissing` (every run read and the document read, byte-identical 404), `TestAnEvictedRunsSubreadsAnswerItsTombstone`, `TestTheReadsExplainEveryVoidAndCorrectionRefusal` (superseded, linked, sealed, the document blockers; each cross-checked by issuing the void and correction commands), `TestTheReadsExplainACitedRun` (an unmarked sealed bundle), `TestTheReadsExplainAPoolBalancedRun` (a pool port set on the registry; the void is refused and the correction succeeds, as the read says), `TestTheDocumentReadShowsThePendingCorrectionAndItsClosing`, `TestTheProfileIsReadOnlyInTheInstallationWorkspace`.
+- **Changed expectations.**
+  - `TestAPendingVoidLeavesTheRunReadUnchanged` becomes `TestAPendingVoidShowsOnlyInItsOwnField`: the run read now shows the pending void (11a deviation, moved to 11c), so the test asserts that only `pending_void` changes. N12 concerned `RunView`, which is still unchanged.
+  - The reconcile no-float source count goes from 17 to 18 (`standing.go`).
+- **Deviations.**
+  - The run read shows the pending void only, not the last decided void.
+  - The pool-balanced case is tested by setting a pool port on the production registry in the test; there is still no server pool command (W-12).
+  - The profile read's boot-workspace refusal is tested by changing the server's boot workspace for one request; this server cannot open a session in a second workspace.
+- **Residuals.**
+  - `failCode(commands.InvalidStage)` has no rule in `moduleRules`, so by code reading `readNormalizationRows` would call `WriteHeader(0)`, which `net/http` rejects with a panic, for a refused stage. This was not exercised. The reconcile reads use an explicit 422 instead; the normalization read is left for a separate fix.
+  - The step 11a and 11b residuals stand.
+
+## Step 11c review carry-forwards
+
+The change review approved step 11c with no blocking findings.
+
+- **Cost.** `CorrectionBlockers` asks for citations for every billed blocker before truncating to `Listed`; sort and truncate first. Per-read port lookups are a D02 item.
+- **Step 12 labels.** The correction `superseded` reason applies only when `to` is below the blocker's revision; label it that way. Drop `bundles_as_recorded` if the screen does not need bundle ids.
+- **Found outside this step.** The normalization rows read answers 500 instead of 422 for a non-closed run; filed separately.

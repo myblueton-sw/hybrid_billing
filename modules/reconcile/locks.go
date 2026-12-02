@@ -45,9 +45,10 @@ type Registry struct {
 	evidence   atomic.Pointer[evidenceBox]
 	bundles    atomic.Pointer[sealedBox]
 	pools      atomic.Pointer[poolsBox]
+	linkedOnly bool
 }
 
-func NewRegistry(limits Limits, rounding map[string]string, profile decimal.Profile, clock func() time.Time) (*Registry, error) {
+func NewRegistry(limits Limits, rounding map[string]string, profile decimal.Profile, clock func() time.Time, options ...Option) (*Registry, error) {
 	if !limits.valid() || !profile.Valid() || clock == nil {
 		return nil, ErrInvalid
 	}
@@ -55,7 +56,14 @@ func NewRegistry(limits Limits, rounding map[string]string, profile decimal.Prof
 	if !formed {
 		return nil, ErrInvalid
 	}
-	return &Registry{built: true, limits: limits, profile: profile, rounding: bounds, clock: clock, workspaces: map[string]*workspace{}}, nil
+	made := &Registry{built: true, limits: limits, profile: profile, rounding: bounds, clock: clock, workspaces: map[string]*workspace{}}
+	for _, option := range options {
+		if option == nil {
+			return nil, ErrInvalid
+		}
+		option(made)
+	}
+	return made, nil
 }
 
 func (r *Registry) tick() (time.Time, error) {

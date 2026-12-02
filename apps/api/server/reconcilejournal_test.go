@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/appendjournal"
+	"github.com/myblueton-sw/hybrid_billing/modules/intake"
 	"github.com/myblueton-sw/hybrid_billing/modules/reconcile"
 )
 
@@ -15,14 +16,20 @@ func errOf[T any](_ T, err error) error { return err }
 
 func errOf3[A, B any](_ A, _ B, err error) error { return err }
 
-func reconcileDoc(id string, revision int) reconcile.RunSpec {
-	return reconcile.RunSpec{WorkspaceID: SampleWorkspace, ID: id, Basis: reconcile.ProviderDocument, Issuer: "aws", Account: "acct-1", Document: "inv-1", Revision: revision,
-		Currency: "USD", Total: "10", Input: "manifest:1", Parts: 1, Rounding: "0"}
+func linkedDocuments(t *testing.T, f world) *documentFixture {
+	return &documentFixture{t: t, f: f, subject: intake.Subject{WorkspaceID: SampleWorkspace, Provider: "aws", Scope: "acct-1", Period: "2026-10", Purpose: intake.PurposeDocument}}
 }
 
-func reconcilePriced(id string) reconcile.RunSpec {
-	return reconcile.RunSpec{WorkspaceID: SampleWorkspace, ID: id, Basis: reconcile.IndependentPrice, Customer: "cust-1", Period: "2026-10", Charge: id, QuantityComplete: true,
-		QuantityEvidence: "usage:1", PriceEvidence: "pricebook:1"}
+func (d *documentFixture) publishRevision(id string, revision int) {
+	d.t.Helper()
+	d.add(id+"-doc", "inv-1", uint64(revision), "aws", "10", documentRecord("total", "10", intake.EntryTotal), documentRecord("line", "10", intake.EntryLine))
+}
+
+func (d *documentFixture) openLinked(id string, revision int) error {
+	d.t.Helper()
+	d.publishRevision(id, revision)
+	_, err := d.f.s.reconciliation.OpenDocument(documentRun(id, "aws", "inv-1", revision), "2026-10")
+	return err
 }
 
 func reconcileSnapshot(t *testing.T, r *reconcile.Registry, ids ...string) string {
@@ -37,11 +44,15 @@ func reconcileSnapshot(t *testing.T, r *reconcile.Registry, ids ...string) strin
 		if err != nil {
 			t.Fatal(id, err)
 		}
-		ready, err := r.Readiness(SampleWorkspace, id)
+		link, err := r.RunDocument(SampleWorkspace, id)
 		if err != nil {
 			t.Fatal(id, err)
 		}
-		out += fmt.Sprintf("\n%+v %+v", view, ready)
+		version, err := r.RunProfile(SampleWorkspace, id)
+		if err != nil {
+			t.Fatal(id, err)
+		}
+		out += fmt.Sprintf("\n%+v %+v %d", view, *link, version)
 	}
 	return out
 }
@@ -70,30 +81,47 @@ func TestTheReconcileJournalKeepsRunsAndTheProfileAcrossRestarts(t *testing.T) {
 	if _, err := f.s.inputReviews.basis.Run(SampleWorkspace, "anything"); !errors.Is(err, reconcile.ErrNotFound) {
 		t.Fatal(err)
 	}
-	f.must(errOf(r.Open(reconcileDoc("doc-1", 1))))
-	f.must(errOf(r.Post(SampleWorkspace, "doc-1", reconcile.Part{ID: "p1", Amount: "10", Currency: "USD", Kind: reconcile.Billed, Source: "run:1"})))
-	f.must(errOf3(r.Close(SampleWorkspace, "doc-1")))
-	f.must(errOf(r.Open(reconcilePriced("price-1"))))
+	d := linkedDocuments(t, f)
+	f.must(d.openLinked("doc-1", 1))
 	changed := reconcile.DefaultProfile()
-	changed.Bases = []reconcile.Basis{reconcile.ProviderDocument}
+	changed.Bases = []reconcile.Basis{reconcile.IndependentPrice}
 	proposed, err := r.ProposeProfile(1, changed, "alice")
 	f.must(err)
 	if _, err := r.ApproveProfile(proposed.Version, "alice", func(string) bool { return true }); !errors.Is(err, reconcile.ErrRejected) {
 		t.Fatalf("self-approval: %v", err)
 	}
 	f.must(errOf(r.ApproveProfile(proposed.Version, "bob", func(string) bool { return true })))
-	if _, err := r.Open(reconcilePriced("price-2")); !errors.Is(err, reconcile.ErrScopeUndetermined) {
+	if err := d.openLinked("doc-2", 2); !errors.Is(err, reconcile.ErrScopeUndetermined) {
 		t.Fatalf("a basis outside the active profile: %v", err)
 	}
-	f.must(errOf(r.Open(reconcileDoc("doc-2", 2))))
-	want := reconcileSnapshot(t, r, "doc-1", "price-1", "doc-2")
+	changed.Bases = []reconcile.Basis{reconcile.ProviderDocument}
+	again, err := r.ProposeProfile(2, changed, "alice")
+	f.must(err)
+	f.must(errOf(r.ApproveProfile(again.Version, "bob", func(string) bool { return true })))
+	_, err = r.OpenDocument(documentRun("doc-2", "aws", "inv-1", 2), "2026-10")
+	f.must(err)
+	want := reconcileSnapshot(t, r, "doc-1", "doc-2")
 	f.must(f.s.Close())
 	for restart := 1; restart <= 2; restart++ {
 		g := setupWith(t, func(c *Config) { c.Data = dir })
-		if got := reconcileSnapshot(t, g.s.reconciliation, "doc-1", "price-1", "doc-2"); got != want {
+		if got := reconcileSnapshot(t, g.s.reconciliation, "doc-1", "doc-2"); got != want {
 			t.Fatalf("restart %d:\n%s\n---\n%s", restart, want, got)
 		}
-		if number, err := g.s.reconciliation.RunProfile(SampleWorkspace, "price-1"); err != nil || number != 1 {
+		for id, allowed := range map[string]map[string]bool{
+			"doc-1": {reconcile.NotClosed: true, reconcile.Superseded: true, reconcile.InputsUnavailable: true},
+			"doc-2": {reconcile.NotClosed: true, reconcile.InputsUnavailable: true},
+		} {
+			ready, err := g.s.reconciliation.Readiness(SampleWorkspace, id)
+			if err != nil {
+				t.Fatal(id, err)
+			}
+			for _, reason := range ready.Reasons {
+				if !allowed[reason] {
+					t.Fatalf("restart %d: %s gained the reason %s: %v", restart, id, reason, ready.Reasons)
+				}
+			}
+		}
+		if number, err := g.s.reconciliation.RunProfile(SampleWorkspace, "doc-1"); err != nil || number != 1 {
 			t.Fatalf("restart %d: the run left its profile version: %d %v", restart, number, err)
 		}
 		if _, err := g.s.reconciliation.Run("elsewhere", "doc-1"); !errors.Is(err, reconcile.ErrNotFound) {
@@ -102,7 +130,8 @@ func TestTheReconcileJournalKeepsRunsAndTheProfileAcrossRestarts(t *testing.T) {
 		f.must(g.s.Close())
 	}
 	ops := reconcileRecords(t, dir)
-	if len(ops) != 9 || ops[0].Kind != reconcile.OpSettings || ops[1].Kind != reconcile.OpProfileInstall || ops[0].Settings.Profile != f.s.chargeProducer.profileSpec || ops[8].Version != 2 {
+	if len(ops) != 8 || ops[0].Kind != reconcile.OpSettings || ops[1].Kind != reconcile.OpProfileInstall || ops[0].Settings.Profile != f.s.chargeProducer.profileSpec || ops[7].Version != 3 ||
+		ops[2].Document == nil || ops[7].Document == nil {
 		t.Fatalf("records after two unchanged restarts: %+v", ops)
 	}
 }
@@ -160,7 +189,7 @@ func TestADamagedOrUnreplayableReconcileJournalStopsTheStart(t *testing.T) {
 	for name, damage := range cases {
 		dir := t.TempDir() + "/data"
 		f := setupWith(t, func(c *Config) { c.Data = dir })
-		f.must(errOf(f.s.reconciliation.Open(reconcileDoc("doc-1", 1))))
+		f.must(linkedDocuments(t, f).openLinked("doc-1", 1))
 		f.must(f.s.Close())
 		damage(t, dir)
 		if err := startReconcile(t, dir, nil); !errors.Is(err, ErrConfig) {
@@ -184,8 +213,9 @@ func appendReconcile(t *testing.T, dir, kind string, body any) {
 func TestReconcileSettingsChangesBetweenRestarts(t *testing.T) {
 	dir := t.TempDir() + "/data"
 	f := setupWith(t, func(c *Config) { c.Data = dir })
+	d := linkedDocuments(t, f)
 	for index := 0; index < 11; index++ {
-		f.must(errOf(f.s.reconciliation.Open(reconcileDoc(fmt.Sprintf("doc-%d", index), index+1))))
+		f.must(d.openLinked(fmt.Sprintf("doc-%d", index), index+1))
 	}
 	f.must(f.s.Close())
 	lowered := func(c *Config) {
@@ -216,9 +246,11 @@ func TestReconcileSettingsChangesBetweenRestarts(t *testing.T) {
 func TestAFailedReconcileWriteStopsTheRegistry(t *testing.T) {
 	f := setupWith(t, func(c *Config) {})
 	r := f.s.reconciliation
-	f.must(errOf(r.Open(reconcileDoc("doc-1", 1))))
+	d := linkedDocuments(t, f)
+	f.must(d.openLinked("doc-1", 1))
+	d.publishRevision("doc-2", 2)
 	f.must(f.s.reconcileJournal.Close())
-	if _, err := r.Open(reconcileDoc("doc-2", 2)); !errors.Is(err, reconcile.ErrJournal) || !r.Failed() {
+	if _, err := r.OpenDocument(documentRun("doc-2", "aws", "inv-1", 2), "2026-10"); !errors.Is(err, reconcile.ErrJournal) || !r.Failed() {
 		t.Fatalf("a write after the journal failed: %v", err)
 	}
 	for index, err := range []error{errOf(r.Run(SampleWorkspace, "doc-1")), errOf(r.Readiness(SampleWorkspace, "doc-1")), errOf(r.ActiveProfile())} {

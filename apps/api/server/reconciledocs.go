@@ -2,6 +2,7 @@ package server
 
 import (
 	"slices"
+	"sync"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/intake"
 	"github.com/myblueton-sw/hybrid_billing/modules/reconcile"
@@ -10,7 +11,45 @@ import (
 const onPremisesContract = "on_premises"
 
 type reconcileDocuments struct {
-	s *Server
+	s    *Server
+	memo *documentMemo
+}
+
+type memoKey struct {
+	subject  intake.Subject
+	number   uint64
+	content  string
+	document string
+}
+
+type documentMemo struct {
+	mu      sync.Mutex
+	key     memoKey
+	held    bool
+	records []intake.ManifestRecord
+	scans   int
+}
+
+func (m *documentMemo) find(key memoKey) ([]intake.ManifestRecord, bool) {
+	if m == nil {
+		return nil, false
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.held || m.key != key {
+		return nil, false
+	}
+	return slices.Clone(m.records), true
+}
+
+func (m *documentMemo) keep(key memoKey, records []intake.ManifestRecord) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.key, m.held, m.records = key, true, slices.Clone(records)
+	m.scans++
 }
 
 func (d reconcileDocuments) OnPremises(issuer string) bool {
@@ -29,7 +68,12 @@ func (d reconcileDocuments) OnPremises(issuer string) bool {
 	return false
 }
 
-func (d reconcileDocuments) records(at intake.Subject, number uint64, document string) ([]intake.ManifestRecord, error) {
+func (d reconcileDocuments) records(at intake.Subject, view intake.ManifestView, document string) ([]intake.ManifestRecord, error) {
+	number := view.Number
+	key := memoKey{subject: at, number: number, content: view.Content, document: document}
+	if found, ok := d.memo.find(key); ok {
+		return found, nil
+	}
 	p := d.s.chargeProducer
 	var out []intake.ManifestRecord
 	for after := 0; ; {
@@ -43,10 +87,15 @@ func (d reconcileDocuments) records(at intake.Subject, number uint64, document s
 			}
 		}
 		if len(page) < p.inputLimits.Page {
+			d.memo.keep(key, out)
 			return out, nil
 		}
 		after += len(page)
 	}
+}
+
+func (d reconcileDocuments) tooLarge(view intake.ManifestView) bool {
+	return view.Records > d.s.cfg.Access.ReconcileSyncRows
 }
 
 func (d reconcileDocuments) Total(workspace string, ref reconcile.DocumentRef) (reconcile.DocumentTotal, error) {
@@ -66,7 +115,10 @@ func (d reconcileDocuments) Total(workspace string, ref reconcile.DocumentRef) (
 	if err != nil || view.OriginalsUnavailable {
 		return reconcile.DocumentTotal{}, reconcile.ErrInputsUnavailable
 	}
-	records, err := d.records(at, status.Latest, ref.Document)
+	if d.tooLarge(view) {
+		return reconcile.DocumentTotal{}, reconcile.ErrSyncRows
+	}
+	records, err := d.records(at, view, ref.Document)
 	if err != nil {
 		return reconcile.DocumentTotal{}, err
 	}
@@ -149,7 +201,11 @@ func (d reconcileDocuments) Line(workspace string, ref reconcile.DocumentRef, ke
 	case status.OriginalsUnavailable:
 		return reconcile.DocumentLineRecord{}, reconcile.ErrInputsUnavailable
 	}
-	records, err := d.records(at, status.Latest, ref.Document)
+	view, err := p.intake.Manifest(at, status.Latest)
+	if err != nil || view.OriginalsUnavailable || d.tooLarge(view) {
+		return reconcile.DocumentLineRecord{}, reconcile.ErrInputsUnavailable
+	}
+	records, err := d.records(at, view, ref.Document)
 	if err != nil {
 		return reconcile.DocumentLineRecord{}, err
 	}

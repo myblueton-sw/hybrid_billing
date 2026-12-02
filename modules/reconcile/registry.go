@@ -171,6 +171,9 @@ func (r *Registry) open(spec RunSpec, link *DocumentLink) (State, error) {
 	if !formed {
 		return "", ErrInvalid
 	}
+	if r.linkedOnly && (spec.Basis != ProviderDocument || link == nil) {
+		return "", ErrLinkRequired
+	}
 	if spec.Basis == ProviderDocument && !r.replaying.Load() && r.onPremises(spec.Issuer) {
 		return "", ErrOnPremises
 	}

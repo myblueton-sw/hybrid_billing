@@ -83,6 +83,9 @@ const (
 	RunNormalization       Action = "run_normalization"
 	ReplaceNormalizedRuns  Action = "replace_normalized_runs"
 	AdministerSourceRoles  Action = "administer_source_roles"
+	RunReconciliation      Action = "run_reconciliation"
+	ExplainDifferences     Action = "explain_differences"
+	ApproveReconciliation  Action = "approve_reconciliation_changes"
 )
 
 func IntegrationRights() []Action {
@@ -101,6 +104,10 @@ func IntakeRights() []Action {
 
 func NormalizeRights() []Action {
 	return []Action{DeclareMappings, AdoptMappings, RunNormalization, ReplaceNormalizedRuns, AdministerSourceRoles}
+}
+
+func ReconcileRights() []Action {
+	return []Action{RunReconciliation, ExplainDifferences, ApproveReconciliation}
 }
 
 const InstallationKind = "installation"
@@ -128,6 +135,7 @@ var actions = map[Action]struct{}{
 	AdministerConnectors: {}, OperateCollections: {}, ApproveCollectionCount: {},
 	ImportSources: {}, VerifyExtractions: {}, PublishInputs: {}, RetireSources: {},
 	DeclareMappings: {}, AdoptMappings: {}, RunNormalization: {}, ReplaceNormalizedRuns: {}, AdministerSourceRoles: {},
+	RunReconciliation: {}, ExplainDifferences: {}, ApproveReconciliation: {},
 	ProposePricingPolicy: {}, ApprovePricingPolicy: {}, RevokePricingPolicy: {}, UsePricingPolicy: {},
 }
 
@@ -151,7 +159,8 @@ func InstallationAction(action Action) bool {
 		AdministerAPIClients, AdministerModules, ApproveModules, StopModules, AdministerChannels, ApproveChannels, StopChannels, ReprocessEvents,
 		CancelJob, ResolveJobOutcome, AdministerConnectors, OperateCollections, ApproveCollectionCount,
 		ImportSources, VerifyExtractions, PublishInputs, RetireSources,
-		DeclareMappings, AdoptMappings, RunNormalization, ReplaceNormalizedRuns, AdministerSourceRoles:
+		DeclareMappings, AdoptMappings, RunNormalization, ReplaceNormalizedRuns, AdministerSourceRoles,
+		RunReconciliation, ExplainDifferences, ApproveReconciliation:
 		return true
 	}
 	return false

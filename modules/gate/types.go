@@ -95,6 +95,9 @@ const (
 	RunNormalization       = auth.RunNormalization
 	ReplaceNormalizedRuns  = auth.ReplaceNormalizedRuns
 	AdministerSourceRoles  = auth.AdministerSourceRoles
+	RunReconciliation      = auth.RunReconciliation
+	ExplainDifferences     = auth.ExplainDifferences
+	ApproveReconciliation  = auth.ApproveReconciliation
 	InstallationKind       = auth.InstallationKind
 
 	Active    = auth.Active
@@ -178,3 +181,5 @@ func ConnectorRights() []Action { return auth.ConnectorRights() }
 func IntakeRights() []Action { return auth.IntakeRights() }
 
 func NormalizeRights() []Action { return auth.NormalizeRights() }
+
+func ReconcileRights() []Action { return auth.ReconcileRights() }

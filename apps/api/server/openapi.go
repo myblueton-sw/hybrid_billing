@@ -50,6 +50,9 @@ func (s *Server) Document() ([]byte, error) {
 	for path, entry := range normalizeReadPaths() {
 		reads[path] = entry
 	}
+	for path, entry := range reconcileReadPaths() {
+		reads[path] = entry
+	}
 	for path, entry := range s.serviceQueryReadPaths() {
 		reads[path] = entry
 	}

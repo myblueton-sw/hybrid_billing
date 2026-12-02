@@ -215,6 +215,12 @@ func (r *Registry) dump() string {
 		for key, held := range ws.items {
 			out = append(out, fmt.Sprintf("item %s/%s %s", id, key, held.spec.ID))
 		}
+		for name, held := range ws.voids {
+			out = append(out, fmt.Sprintf("void %s/%s %+v", id, name, held.view()))
+		}
+		for name, held := range ws.decided {
+			out = append(out, fmt.Sprintf("void decided %s/%s %+v", id, name, held.view()))
+		}
 		for name, stone := range ws.gone {
 			out = append(out, fmt.Sprintf("gone %s/%s %+v", id, name, stone))
 		}

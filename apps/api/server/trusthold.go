@@ -314,6 +314,16 @@ var holdTable = map[string]holdRule{
 	"preservation.delete_artifact":                  {holdRefuse, "could release a hold or start deletion"},
 	"preservation.propose_shorten":                  {holdRefuse, "could release a hold or start deletion"},
 	"preservation.approve":                          {holdRefuse, "could release a hold or start deletion"},
+
+	"reconciliation.reconciliation_void_propose":        {holdRefuse, reasonChange},
+	"reconciliation.reconciliation_void_approve":        {holdRefuse, reasonChange},
+	"reconciliation.reconciliation_void_withdraw":       {holdAllow, reasonPending},
+	"reconciliation.document_revision_correct_propose":  {holdRefuse, reasonChange},
+	"reconciliation.document_revision_correct_approve":  {holdRefuse, reasonChange},
+	"reconciliation.document_revision_correct_withdraw": {holdAllow, reasonPending},
+	"reconciliation.reconcile_profile_propose":          {holdRefuse, reasonChange},
+	"reconciliation.reconcile_profile_approve":          {holdRefuse, reasonChange},
+	"reconciliation.reconcile_profile_withdraw":         {holdAllow, reasonPending},
 }
 
 var holdRoutes = map[string]holdRule{

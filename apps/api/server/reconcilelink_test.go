@@ -143,16 +143,16 @@ func TestCaptureIsRefusedWhenALinkedRunIsNoLongerReady(t *testing.T) {
 func TestAnUnmarkedSealedBundleStillRefusesTheCorrection(t *testing.T) {
 	f := setup(t, SeedSample).ready()
 	run := readyReconciliation(t, f, "rec-2", "inv-r", 2)
+	fix := reconcile.Correction{Issuer: run.spec.Issuer, Account: run.spec.Account, Document: run.spec.Document, From: 2, To: 1}
+	if _, err := f.s.reconciliation.ProposeCorrection(SampleWorkspace, fix, "alice"); err != nil {
+		t.Fatal(err)
+	}
 	if err := run.link(t, f, SampleWorkspace, run.customer, run.period); err != nil {
 		t.Fatal(err)
 	}
 	links, err := f.s.reconciliation.BillingLinks(SampleWorkspace, run.customer, run.period)
 	if err != nil || len(links) != 1 {
 		t.Fatal(links, err)
-	}
-	fix := reconcile.Correction{Issuer: run.spec.Issuer, Account: run.spec.Account, Document: run.spec.Document, From: 2, To: 1}
-	if _, err := f.s.reconciliation.ProposeCorrection(SampleWorkspace, fix, "alice"); err != nil {
-		t.Fatal(err)
 	}
 	keepBundle(t, f.s.preserve, SampleWorkspace, "crashed", "ft-crashed", f.s.clock().AddDate(1, 0, 0), func(spec *evidence.BundleSpec) {
 		spec.Customer, spec.Period = run.customer, run.period

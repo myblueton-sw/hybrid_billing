@@ -26,6 +26,7 @@ type CorrectionState string
 const (
 	CorrectionProposed CorrectionState = "proposed"
 	CorrectionApproved CorrectionState = "approved"
+	CorrectionClosed   CorrectionState = "closed"
 )
 
 type CorrectionView struct {
@@ -33,6 +34,8 @@ type CorrectionView struct {
 	State      CorrectionState
 	Proposer   string
 	Approver   string
+	Closer     string
+	Closing    string
 	Voided     []string
 	Proposed   time.Time
 	Decided    time.Time
@@ -42,17 +45,22 @@ type correction struct {
 	stated   Correction
 	proposer string
 	approver string
+	closer   string
 	voided   []string
 	proposed time.Time
 	decided  time.Time
 }
 
 func (c *correction) view() CorrectionView {
-	state := CorrectionProposed
-	if c.approver != "" {
+	state, closing := CorrectionProposed, ""
+	switch {
+	case c.approver != "":
 		state = CorrectionApproved
+	case c.closer != "":
+		state, closing = CorrectionClosed, RequesterLostRight
 	}
-	return CorrectionView{Correction: c.stated, State: state, Proposer: c.proposer, Approver: c.approver, Voided: append([]string(nil), c.voided...), Proposed: c.proposed, Decided: c.decided}
+	return CorrectionView{Correction: c.stated, State: state, Proposer: c.proposer, Approver: c.approver, Closer: c.closer, Closing: closing, Voided: append([]string(nil), c.voided...),
+		Proposed: c.proposed, Decided: c.decided}
 }
 
 type CloseRecord struct {
@@ -77,6 +85,9 @@ func (ws *workspace) blocked(stated Correction) error {
 		}
 		if held.sealed() {
 			return ErrSealedBundle
+		}
+		if held.billing != nil {
+			return ErrBillingLinked
 		}
 		if held.state == Open || held.spec.Revision < stated.From {
 			return ErrRejected
@@ -211,6 +222,38 @@ func (r *Registry) WithdrawCorrection(workspaceID string, stated Correction, pro
 	}
 	delete(ws.pending, name)
 	return r.note(Op{Kind: OpCorrectWithdraw, At: at, Workspace: workspaceID, Correction: &stated, Actor: proposer})
+}
+
+func (r *Registry) CloseCorrection(workspaceID string, stated Correction, trigger string, entitled func(actor string) bool) (CorrectionView, error) {
+	at, err := r.tick()
+	if err != nil {
+		return CorrectionView{}, err
+	}
+	if !validID(workspaceID) || !stated.valid() || !validID(trigger) || entitled == nil {
+		return CorrectionView{}, ErrInvalid
+	}
+	ws := r.locked(workspaceID)
+	if ws == nil {
+		return CorrectionView{}, ErrNotFound
+	}
+	defer ws.mu.Unlock()
+	name := stated.key()
+	pending := ws.pending[name]
+	switch {
+	case pending == nil:
+		return CorrectionView{}, ErrNotFound
+	case pending.stated != stated:
+		return CorrectionView{}, ErrConflict
+	case entitled(pending.proposer):
+		return CorrectionView{}, ErrRejected
+	}
+	pending.closer, pending.decided = trigger, at
+	delete(ws.pending, name)
+	ws.history[name] = append(ws.history[name], pending)
+	if err := r.note(Op{Kind: OpCorrectClose, At: at, Workspace: workspaceID, Correction: &stated, Actor: trigger, Reason: RequesterLostRight}); err != nil {
+		return CorrectionView{}, err
+	}
+	return pending.view(), nil
 }
 
 func (r *Registry) Corrections(workspaceID, issuer, account, document string) (*CorrectionView, []CorrectionView, error) {

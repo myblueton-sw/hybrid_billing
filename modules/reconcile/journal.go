@@ -31,6 +31,12 @@ const (
 	OpBillingSealed   = "billing_sealed"
 	OpPoolBalance     = "pool_balance"
 	OpEvict           = "evict"
+	OpVoidPropose     = "void_propose"
+	OpVoidApprove     = "void_approve"
+	OpVoidWithdraw    = "void_withdraw"
+	OpVoidClose       = "void_close"
+	OpCorrectClose    = "correction_close"
+	OpProfileClose    = "profile_close"
 )
 
 type Settings struct {
@@ -59,6 +65,7 @@ type Op struct {
 	Billing    *BillingRecord `json:"billing,omitempty"`
 	Pool       *PoolBalance   `json:"pool,omitempty"`
 	Gone       []string       `json:"gone,omitempty"`
+	Reason     string         `json:"reason,omitempty"`
 }
 
 type Recorder interface {
@@ -110,6 +117,8 @@ func sameSettings(a, b Settings) bool {
 
 func allowAll(string) bool { return true }
 
+func denyAll(string) bool { return false }
+
 func (r *Registry) footprint(workspaceID, id string) string {
 	ws := r.locked(workspaceID)
 	if ws == nil {
@@ -137,9 +146,16 @@ func (r *Registry) profileMark() string {
 	return fmt.Sprintf("%d %d", len(r.versions), pending)
 }
 
+func closing(kind string) bool {
+	return kind == OpVoidClose || kind == OpCorrectClose || kind == OpProfileClose
+}
+
 func (r *Registry) apply(op Op) error {
+	if closing(op.Kind) != (op.Reason != "") || op.Reason != "" && op.Reason != RequesterLostRight {
+		return errors.New("the record carries a closing reason that does not fit its kind")
+	}
 	switch op.Kind {
-	case OpProfileInstall, OpProfilePropose, OpProfileApprove, OpProfileWithdraw:
+	case OpProfileInstall, OpProfilePropose, OpProfileApprove, OpProfileWithdraw, OpProfileClose:
 		before := r.profileMark()
 		if err := r.applyProfile(op); err != nil {
 			return err
@@ -148,8 +164,10 @@ func (r *Registry) apply(op Op) error {
 			return errors.New("the profile record repeats what is stored")
 		}
 		return nil
-	case OpCorrectPropose, OpCorrectApprove, OpCorrectWithdraw:
+	case OpCorrectPropose, OpCorrectApprove, OpCorrectWithdraw, OpCorrectClose:
 		return r.applyCorrection(op)
+	case OpVoidPropose, OpVoidApprove, OpVoidWithdraw, OpVoidClose:
+		return r.applyVoid(op)
 	case OpEvict:
 		return r.replayEvict(op)
 	}
@@ -232,6 +250,8 @@ func (r *Registry) applyCorrection(op Op) error {
 		_, err = r.ProposeCorrection(op.Workspace, *op.Correction, op.Actor)
 	case OpCorrectApprove:
 		_, err = r.ApproveCorrection(op.Workspace, *op.Correction, op.Actor, allowAll)
+	case OpCorrectClose:
+		_, err = r.CloseCorrection(op.Workspace, *op.Correction, op.Actor, denyAll)
 	default:
 		err = r.WithdrawCorrection(op.Workspace, *op.Correction, op.Actor)
 	}
@@ -260,6 +280,9 @@ func (r *Registry) applyProfile(op Op) error {
 		return err
 	case OpProfileApprove:
 		_, err := r.ApproveProfile(op.Version, op.Actor, allowAll)
+		return err
+	case OpProfileClose:
+		_, err := r.CloseProfile(op.Version, op.Actor, denyAll)
 		return err
 	}
 	return r.WithdrawProfile(op.Version, op.Actor)

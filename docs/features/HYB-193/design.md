@@ -1137,3 +1137,59 @@ The change review returned CHANGES REQUIRED.
   - The API-client and non-human refusals are tested by calling the handler; no assistant session is created.
   - Concurrent opens are tested through the registry, not through HTTP, because the per-user command rate-limit bucket does not refill under the frozen test clock.
   - The production `documentMemo` carries a `scans` counter used only by tests (N6); it is harmless.
+
+## Step 11b implementation
+
+Implemented on branch `feat/HYB-193-step11b-approvals` from the local step 11a commit `22124c26`, which is not yet merged. The change review is still outstanding.
+
+- **Pins.**
+  - `reconcilecompat_test.go` is unchanged and passes.
+  - `RunSpec`, `Part`, `Line`, `RunView`, `Readiness` and `hb_reconciliation_v1` are unchanged. A pending void is held outside the run and is not added to `RunView` (N12).
+  - `Op` gains only `Reason` (`omitempty`). `TestAJournalWrittenBeforeStep11ReplaysUnchanged` (C3) decodes every record of a journal holding correction and profile proposals, approvals and withdrawals, plus an immediate void, into a copy of the pre-step-11 `Op` with unknown fields refused. Each record re-encodes to the same bytes, and the journal replays to the same state after one and two restarts.
+- **Module.**
+  - **Voids** (`voids.go`): `ProposeVoid`, `ApproveVoid`, `WithdrawVoid`, `CloseVoid`, plus the reads `PendingVoid` and `PendingProposers`. Journal kinds `void_propose`, `void_approve`, `void_withdraw` and `void_close` reuse `Op.ID`, `Op.Void` and `Op.Actor`.
+    - One pending void per run. A pending void and the last decided one live in the workspace, not in the run.
+    - Refused at proposal and at approval: a run whose billing or document artifact a sealed bundle cites (`ErrSealedBundle`, through the sealed-bundle port, skipped in replay); a marked sealed run (`ErrSealedBundle`); a billing-linked run (`ErrBillingLinked`, `billing_linked`); a run with a pool balance (`ErrPoolHeld`, `pool_balanced`). All wrap `ErrRejected`.
+    - A run already voided with another reason answers `ErrConflict`; with the same reason, `ErrRejected`.
+    - Approval refuses the proposer, a proposer or approver without the right (`ErrRejected`), and rechecks the blocks under the lock.
+    - A pending void keeps the run from eviction (`protected`). Eviction drops the run's decided void.
+  - **Closing (N4, C2).** `CloseVoid`, `CloseCorrection` and `CloseProfile` take `entitled` and refuse with `ErrRejected` while `entitled(proposer)` holds, under the module lock. Journal kinds `void_close`, `correction_close`, `profile_close` record the trigger in `Op.Actor` and `requester_lost_right` in `Op.Reason`. A closed correction stays in the correction history with state `closed`; a closed profile proposal is dropped, like a withdrawal.
+  - **Replay (C2).** A record whose kind is a closing must carry `Op.Reason` = `requester_lost_right`, and any other record must carry none. A closing replays with an `entitled` that admits nobody, so it fails when no matching proposal is pending. Every void and closing record must change what is stored.
+  - **B2.** `ws.blocked` refuses a correction when a non-voided run above `to` has a billing link (`ErrBillingLinked`), after the sealed check. It applies at proposal, at approval and in replay.
+- **Server.**
+  - **Commands** (`reconcileapprovals.go`): `reconciliation.reconciliation_void_propose|approve|withdraw` (run target, `reason` enum = `operator`), `reconciliation.document_revision_correct_propose|approve|withdraw` (collection, `issuer`, `account`, `document`, `from`, `to`) and `reconciliation.reconcile_profile_propose|approve|withdraw` (collection, `base` and `bases`, or `version`). All need `approve_reconciliation_changes`, require a rationale and step-up, and refuse an API client or a non-human answer.
+    - Approvals declare `self_approval_denied` and `approval_stale`. Order: a missing or different pending proposal `invalid_stage`; the proposer `self_approval_denied`; a proposer without the right closes the proposal and answers 200 `closed` with `reason: requester_lost_right` and a new revision; otherwise the module approves with `entitled`, and `ErrConflict` answers `approval_stale`.
+    - `entitled(actor)` = the session workspace is the boot workspace and `holdsRight(actor, approve_reconciliation_changes)`.
+    - Profile commands refuse a session outside the boot workspace with `permission_denied` (N5). The profile proposal fixes every field except `bases` to the implemented values.
+  - **Trust hold.** Propose and approve refuse (`reasonChange`); the three withdrawals are allowed (`reasonPending`).
+  - **Bulk impact.** A `reconciliation_proposals` store, not rechecked, counts pending voids and corrections of the boot workspace and a pending profile proposal.
+  - **OpenAPI.** Unchanged; no new read in 11b.
+- **Tests.**
+  - Module (`voids_test.go`): `TestAVoidNeedsTwoPeople`, `TestAVoidIsRefusedForASealedLinkedOrBalancedRun` (live and in replay), `TestAPendingVoidReplaysAndStaysOutOfRunView`, `TestALostRightClosesTheProposal` (each flow: the guard, replay, another reason, no reason, another kind, another proposal, no pending proposal, a repeated closing, a reason on another record), `TestAClosedCorrectionStaysInTheHistory`, `TestAFailedVoidOrClosingWriteStopsTheRegistry`, `TestAJournalWrittenBeforeStep11ReplaysUnchanged`. `billing_test.go`: `TestACorrectionRefusesALinkedRun` (live, after a restart, and a forged approval record).
+  - Server (`reconcileapprovals_test.go`): `TestReconcileTwoPersonFlowsRunThroughCommands`, `TestReconcileApprovalsRefuseTheProposer`, `TestALostProposerRightClosesTheProposal`, `TestReconcileApprovalCommandsRefuseAnAPIClientAndANonHuman`, `TestTheProfileIsChangedOnlyInTheInstallationWorkspace`, `TestAnotherWorkspacesProposalsAreIndistinguishableFromMissingOnes`, `TestAVoidIsRefusedForASealedOrLinkedRunThroughCommands`, `TestAPendingVoidLeavesTheRunReadUnchanged` (with the bulk-impact count), `TestAFailedProposalWriteStopsTheRegistry`, `TestReconcileApprovalFieldsAreValidated`.
+- **Changed expectations.**
+  - `TestBillingLinksAndSealedBundles`: a linked but unsealed run is no longer correctable; the proposal now answers `ErrBillingLinked` (B2).
+  - `TestACorrectionBeforeSealingVoidsTheLinkedRun` is replaced by `TestACorrectionRefusesALinkedRun`; it asserted the behaviour B2 removes.
+  - `TestASealedBundleIsFoundEvenWithoutTheMark` and the server's `TestAnUnmarkedSealedBundleStillRefusesTheCorrection` now propose before linking, so the approval still reaches the sealed-bundle check; the sealed-bundle refusals are unchanged. The "bundle of another workspace" case now answers `ErrBillingLinked` instead of succeeding.
+  - The reconcile no-float source count goes from 16 to 17 (`voids.go`).
+  - Mutating commands 281 → 290, with the six propose and approve rows in `holdRefused` and the three withdrawals in `holdAllowed`.
+  - The test `dump` also prints pending and decided voids.
+- **Deviations.**
+  - Void commands also carry `reason` on approve and withdraw, and the module checks it against the pending proposal, so an approval names what it approves.
+  - The cited check for voids uses the run's billing and document artifacts, as retention does, not only billing artifacts as corrections do.
+  - A pending void on a run that a correction then voids stays pending until it is withdrawn or closed; its approval answers `approval_stale`.
+  - The API-client and non-human refusals and the profile's boot-workspace refusal are tested by calling the handler, as in 11a.
+  - The server-side pool refusal is not tested through a command; there is no server pool command (W-12), so it is covered in the module only.
+- **Residuals.**
+  - Reads of pending voids, corrections and the profile remain 11c.
+  - The step 11a residuals stand: no session in a second workspace, no assistant session, concurrent opens through the registry only.
+  - `TestASealedChargeBundleKeepsItsBytesAndReproducesAfterTheTargetChange` (`normalizecompat_test.go`) fails with a different `engine` digest on this branch and also on the unchanged step 11a commit `22124c26`; it is not caused by 11b and is left for root to triage.
+
+## Step 11b review carry-forwards
+
+The change review approved step 11b with no blocking findings.
+
+- **Pending void after a correction void.** A void still pending on a run that a correction voids answers `approval_stale` and keeps the run from eviction until it is withdrawn or closed. Preferred later fix: `ApproveCorrection` closes, journaled, any pending void on a run it voids.
+- **Cited document artifacts.** A void is refused when a sealed bundle cites the run's document artifact. If bundles come to cite document originals routinely, those runs can never be voided; revisit then.
+- **Tombstones.** Eviction drops the decided void's proposer and approver; only the journal keeps them. Added to the step 10 F2 tombstone item.
+- **Step 11c and 12.** Commands answer the bare `invalid_stage` for sealed, linked, pool-balanced and cited refusals. The 11c reads must show why a void or correction would be refused, so step 12 can explain it.

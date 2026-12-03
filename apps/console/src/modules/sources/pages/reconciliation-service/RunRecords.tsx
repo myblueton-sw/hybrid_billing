@@ -1,7 +1,7 @@
 import type { Locale } from "../../../../shared/types";
 import type { Close, Line, Part, Records } from "./api";
 import { categoryText, rc, verdictText } from "./copy";
-import { Code, Money, Path, Stamp } from "./parts";
+import { Code, CodeLine, Money, Path, Stamp } from "./parts";
 
 function Empty({ l }: { l: Locale }) {
   return <p className="rs-plain">{rc(l, "noRows")}</p>;
@@ -44,7 +44,7 @@ export function PartsTable({ l, records }: { l: Locale; records: Records<Part> }
             <td data-label={rc(l, "colPart")}><Code v={x.part} /></td>
             <td data-label={rc(l, "colKind")}><Code v={x.kind} /></td>
             <td data-label={rc(l, "colAmount")} className="rs-num"><Money amount={x.amount} currency={x.currency} /></td>
-            <td data-label={rc(l, "colSource")}><Code v={x.source} long /></td>
+            <td data-label={rc(l, "colSource")}><CodeLine v={x.source} long /></td>
           </tr>
         ))}</tbody>
       </table>

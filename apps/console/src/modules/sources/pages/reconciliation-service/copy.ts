@@ -23,7 +23,7 @@ const words = {
   rightsTitle: ["What you can do here", "여기에서 할 수 있는 일", "ما يمكنك فعله هنا"],
   canRun: ["Open, close and reopen runs", "실행 시작·종료·다시 열기", "فتح التشغيلات وإغلاقها وإعادة فتحها"],
   canExplain: ["Add explanation lines and have the server check them", "설명 항목 추가와 서버 대조 요청", "إضافة بنود تفسير وطلب مطابقتها من الخادم"],
-  canApprove: ["Propose and approve voids, revision corrections and profile changes", "무효 처리·개정 정정·프로필 변경 제안과 승인", "اقتراح الإبطال وتصحيح النسخ وتغيير الملف واعتمادها"],
+  canApprove: ["Propose and approve voids, revision corrections and profile changes", "무효 처리·개정 정정·프로필 변경 제안과 승인", "اقتراح الإلغاء وتصحيح النسخ وتغيير الملف واعتمادها"],
   youCan: ["You can", "할 수 있음", "يمكنك"],
   youCannot: ["You cannot", "할 수 없음", "لا يمكنك"],
   rightsUnknown: [
@@ -32,9 +32,9 @@ const words = {
     "تعذّرت قراءة صلاحياتك؛ يُتحقَّق من الإجراءات عند الإرسال.",
   ],
   commandsScope: [
-    "Single-person steps are offered here. Voids, revision corrections and profile changes are not offered here yet.",
-    "여기에서는 한 사람이 하는 작업만 제공합니다. 무효 처리, 개정 정정, 프로필 변경은 아직 제공하지 않습니다.",
-    "تُتاح هنا الخطوات التي يتخذها شخص واحد فقط. لا يُتاح هنا بعد الإبطال وتصحيح النسخ وتغيير الملف.",
+    "Voids, revision corrections and profile changes need two people: one proposes and another approves. Billing links are not created or removed here.",
+    "무효 처리, 개정 정정, 프로필 변경은 두 사람이 필요합니다. 한 사람이 제안하고 다른 사람이 승인합니다. 이 화면은 청구 연결을 만들거나 제거하지 않습니다.",
+    "يحتاج الإلغاء وتصحيح النسخ وتغيير الملف إلى شخصين: يقترح أحدهما ويعتمد الآخر. لا تُنشأ روابط الفوترة ولا تُزال هنا.",
   ],
   profileLine: ["Reconciliation profile v{n} (provisional)", "대사 프로필 v{n}(임시)", "ملف المطابقة الإصدار {n} (مؤقت)"],
   profileFinal: ["Reconciliation profile v{n}", "대사 프로필 v{n}", "ملف المطابقة الإصدار {n}"],
@@ -149,13 +149,15 @@ const words = {
   pool: ["Pool", "풀", "المجمّع"],
   allocated: ["Allocated", "배분됨", "الموزَّع"],
   total: ["Total", "합계", "الإجمالي"],
-  changes: ["Void and correction", "무효 처리와 정정", "الإبطال والتصحيح"],
-  voidRefused: ["A void would be refused now:", "지금은 무효 처리가 거부됩니다:", "سيُرفض الإبطال الآن:"],
-  correctionRefused: ["A correction voiding this run would be refused now:", "지금은 이 실행을 무효로 만드는 정정이 거부됩니다:", "سيُرفض الآن تصحيح يُبطل هذا التشغيل:"],
+  changes: ["Void and correction", "무효 처리와 정정", "الإلغاء والتصحيح"],
+  voidRefused: ["A void would be refused now:", "지금은 무효 처리가 거부됩니다:", "سيُرفض الإلغاء الآن:"],
+  correctionRefused: ["A correction voiding this run would be refused now:", "지금은 이 실행을 무효로 만드는 정정이 거부됩니다:", "سيُرفض الآن تصحيح يُلغي هذا التشغيل:"],
   noBlock: ["No block is recorded now; the server rechecks when you send.", "지금 기록된 차단 사유는 없습니다. 보낼 때 서버가 다시 확인합니다.", "لا يوجد مانع مسجّل الآن؛ يُعيد الخادم التحقق عند الإرسال."],
-  voidClear: ["Void: no block is recorded now; the server rechecks when you send.", "무효 처리: 지금 기록된 차단 사유가 없습니다. 보낼 때 서버가 다시 확인합니다.", "الإبطال: لا يوجد مانع مسجّل الآن؛ يُعيد الخادم التحقق عند الإرسال."],
+  voidClear: ["Void: no block is recorded now; the server rechecks when you send.", "무효 처리: 지금 기록된 차단 사유가 없습니다. 보낼 때 서버가 다시 확인합니다.", "الإلغاء: لا يوجد مانع مسجّل الآن؛ يُعيد الخادم التحقق عند الإرسال."],
   correctionClear: ["Correction: no block is recorded now; the server rechecks when you send.", "정정: 지금 기록된 차단 사유가 없습니다. 보낼 때 서버가 다시 확인합니다.", "التصحيح: لا يوجد مانع مسجّل الآن؛ يُعيد الخادم التحقق عند الإرسال."],
-  pendingVoid: ["Pending void", "대기 중인 무효 처리", "إبطال معلّق"],
+  pendingVoid: ["Pending void", "대기 중인 무효 처리", "إلغاء معلّق"],
+  toDocument: ["Read this run's document revisions", "이 실행의 문서 개정 조회", "قراءة نسخ مستند هذا التشغيل"],
+  documents: ["Document revisions", "문서 개정", "نسخ المستند"],
   proposer: ["Proposer", "제안자", "المقترِح"],
   proposed: ["Proposed", "제안 시각", "وقت الاقتراح"],
   basis: ["Basis", "기준", "الأساس"],
@@ -163,7 +165,7 @@ const words = {
   account: ["Account", "계정", "الحساب"],
   opened: ["Opened", "시작 시각", "وقت الفتح"],
   openedUnder: ["Opened under profile v{n}", "프로필 v{n}으로 시작됨", "فُتح وفق الملف الإصدار {n}"],
-  voidReason: ["Void reason", "무효 사유", "سبب الإبطال"],
+  voidReason: ["Void reason", "무효 사유", "سبب الإلغاء"],
   tombstone: [
     "Removed by retention. The recorded facts are kept; there is no live readiness.",
     "보존 기한으로 제거되었습니다. 기록된 사실은 유지되며 현재 상태는 없습니다.",
@@ -202,6 +204,8 @@ const words = {
   pendingProfile: ["Pending change", "대기 중인 변경", "تغيير معلّق"],
   noPending: ["No pending profile change.", "대기 중인 프로필 변경이 없습니다.", "لا يوجد تغيير معلّق على الملف."],
   decided: ["Decided", "결정 시각", "وقت القرار"],
+  notDecided: ["Not decided yet", "아직 결정되지 않음", "لم يُتّخذ قرار بعد"],
+  profileName: ["Profile name", "프로필 이름", "اسم الملف"],
   tabSource: ["Source reconciliation", "원천 대사", "مطابقة المصدر"],
   tabSales: ["Sales reconciliation", "판매 대사", "مطابقة المبيعات"],
   tabAllocation: ["Allocation reconciliation", "배분 대사", "مطابقة التوزيع"],
@@ -239,7 +243,7 @@ const reasonWords: Record<string, W> = {
   line_evidence_superseded: ["A checked line no longer matches its document record", "대조된 항목이 문서 레코드와 더 이상 일치하지 않음", "بند مطابَق لم يعد يطابق سجل المستند"],
   sum_outside_profile: ["A sum is outside the profile's precision", "합계가 프로필 정밀도를 벗어남", "مجموع خارج دقة الملف"],
   scope_undetermined: ["The active profile cannot scope this run", "현재 프로필로 범위를 정할 수 없음", "لا يمكن للملف النشط تحديد نطاق هذا التشغيل"],
-  voided: ["Voided", "무효 처리됨", "مُبطَل"],
+  voided: ["Voided", "무효 처리됨", "مُلغى"],
   quantity_incomplete: ["Quantity not complete", "수량이 완전하지 않음", "الكمية غير مكتملة"],
   cost_pool_unavailable: ["No approved cost pool version", "승인된 원가 풀 버전 없음", "لا توجد نسخة معتمدة من مجمّع التكلفة"],
   internal_zero: ["Internal side is exactly 0", "내부 측 금액이 정확히 0", "الجانب الداخلي يساوي 0 تمامًا"],
@@ -273,7 +277,7 @@ export function refusalText(l: Locale, kind: "void" | "correction", code: string
 const stateWords: Record<string, W> = {
   open: ["Open", "열림", "مفتوح"],
   closed: ["Closed", "종료됨", "مغلق"],
-  voided: ["Voided", "무효 처리됨", "مُبطَل"],
+  voided: ["Voided", "무효 처리됨", "مُلغى"],
 };
 const verdictWords: Record<string, W> = {
   explained: ["Explained", "설명됨", "مفسَّر"],
@@ -299,7 +303,7 @@ export const verdictText = (l: Locale, v: string) => (v ? table(verdictWords)(l,
 export const categoryText = (l: Locale, v: string) => table(categoryWords)(l, v) ?? v;
 export const basisText = (l: Locale, v: string) => table(basisWords)(l, v) ?? v;
 export const voidReasonText = (l: Locale, v: string) =>
-  ({ superseded: reasonText(l, "superseded"), wrong_figures: t(l, ["Wrong figures", "잘못된 수치", "أرقام خاطئة"]), operator: t(l, ["Voided by an operator", "운영자가 무효 처리", "أبطله مشغّل"]), wrong_revision: t(l, ["Wrong document revision", "잘못된 문서 개정", "نسخة مستند خاطئة"]) } as Record<string, string>)[v] ?? v;
+  ({ superseded: reasonText(l, "superseded"), wrong_figures: t(l, ["Wrong figures", "잘못된 수치", "أرقام خاطئة"]), operator: t(l, ["Voided by an operator", "운영자가 무효 처리", "ألغاه مشغّل"]), wrong_revision: t(l, ["Wrong document revision", "잘못된 문서 개정", "نسخة مستند خاطئة"]) } as Record<string, string>)[v] ?? v;
 
 const tabKeys: Record<string, Key> = { source: "tabSource", sales: "tabSales", allocation: "tabAllocation", erp: "tabErp", parallel: "tabParallel" };
 export const tabLabel = (l: Locale, key: string): string | null => (tabKeys[key] ? rc(l, tabKeys[key]) : null);

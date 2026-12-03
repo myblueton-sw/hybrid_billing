@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
-import { useAdminClient } from "../../../../service/context";
+import { useAdminClient, useService } from "../../../../service/context";
 import { NoticeReset, useNotice } from "../../../../shared/preservation/CommandPanel";
 import { useRead, type Read } from "../../../../shared/preservation/parts";
-import { reconcileReads, type RunDetail, type RunList } from "./api";
+import { reconcileReads, type DocumentKey, type DocumentRevisions, type RunDetail, type RunList } from "./api";
 import { rc, type Key } from "./copy";
-import { hashWithRun, itemsFor, readFailureOf, sectionOf, selectedRun, type Section } from "./model";
-import { Code, Loading, ReadBody, ReadProblem, RightsBlock } from "./parts";
+import { documentName, documentOfName, hashWithDocument, hashWithRun, itemsFor, readFailureOf, sectionOf, selectedDocument, selectedRun, type Section } from "./model";
+import { Code, Loading, Marked, ReadBody, ReadProblem, RightsBlock } from "./parts";
 import { profileLine, ProfileProblem, ProfileView } from "./Profile";
 import { LiveDetail, TombstoneDetail } from "./RunDetail";
 import { RunPager, RunTable } from "./RunList";
 import { ClosesTable, LinesTable, PartsTable } from "./RunRecords";
 import { OpenRun, RunActions } from "./Commands";
+import { CorrectionActions, documentsFocus, ProfileActions, profileFocus, VoidActions } from "./Approvals";
+import { DocumentProblem, DocumentQuery, DocumentView } from "./Documents";
+import { dc } from "./approval-copy";
 import type { CommandContext } from "./command-parts";
 import "../../../../shared/domain-screen-ui/work/screen.css";
 import "../../../identity/pages/users/live.css";
@@ -31,34 +34,52 @@ export default function ReconcileService({ locale: l, view, params, onState, onS
   const reads = useMemo(() => reconcileReads(api), [api]);
   const section = sectionOf(view);
   const run = selectedRun(params);
+  const docName = documentName(selectedDocument(params));
+  const docKey = useMemo(() => documentOfName(docName), [docName]);
+  const me = useService()?.session.user ?? "";
   const [after, setAfter] = useState(0);
   const [generation, setGeneration] = useState(0);
   const list = useRead(() => reads.runs(after), `runs:${after}:${generation}`);
   const profile = useRead(() => reads.profile(), `profile:${generation}`);
   const detail = useRead<RunDetail | null>(() => (run ? reads.run(run) : Promise.resolve(null)), `run:${run}:${generation}`);
+  const doc = useRead<DocumentRevisions | null>(() => (docKey ? reads.document(docKey) : Promise.resolve(null)), `doc:${docName}:${generation}`);
+  const focusId = useRef("");
   const detailHeading = useRef<HTMLHeadingElement>(null);
   const runsHeading = useRef<HTMLHeadingElement>(null);
   const moved = useRef<"detail" | "list" | null>(null);
   const evicted = detail.read.state === "ready" && detail.read.data?.kind === "tombstone";
   useEffect(() => {
-    onState?.(JSON.stringify({ section, run, list: list.read.state, detail: detail.read.state, profile: profile.read.state }), itemsFor(section, run, evicted));
-  }, [section, run, list.read.state, detail.read.state, profile.read.state, evicted, onState]);
+    onState?.(JSON.stringify({ section, run, list: list.read.state, detail: detail.read.state, profile: profile.read.state, document: doc.read.state }), itemsFor(section, run, evicted, !!docName, profile.read.state === "ready"));
+  }, [section, run, list.read.state, detail.read.state, profile.read.state, doc.read.state, evicted, onState, docName]);
+  useEffect(() => {
+    if (!focusId.current || doc.read.state === "loading" || profile.read.state === "loading") return;
+    const target = document.getElementById(focusId.current);
+    focusId.current = "";
+    target?.focus();
+    target?.scrollIntoView({ block: "start" });
+  }, [doc.read.state, profile.read.state]);
   useEffect(() => {
     if (moved.current === "detail" && detail.read.state !== "loading") { moved.current = null; detailHeading.current?.focus(); detailHeading.current?.scrollIntoView({ block: "start" }); }
     if (moved.current === "list" && !run) { moved.current = null; runsHeading.current?.focus(); }
   }, [detail.read.state, run]);
   const select = (id: string) => { moved.current = id ? "detail" : "list"; location.hash = hashWithRun(location.hash, id); };
-  const [notice, setNotice, clearNotice] = useNotice();
+  const openDocument = (k: DocumentKey) => { focusId.current = "rs-documents-title"; location.hash = hashWithDocument(location.hash, k); };
+  const [notice, setNotice, resetNotice] = useNotice();
+  const [outcome, setOutcome] = useState<{ at: string; text: string; codes: string[] } | null>(null);
+  const clearNotice = () => { resetNotice(); setOutcome(null); };
+  const outcomeAt = (at: string) => (outcome?.at === at ? <p className="rs-outcome" data-outcome={at}><Marked text={outcome.text} codes={outcome.codes} /></p> : null);
   const ctx: CommandContext = useMemo(() => ({
-    l, api, reads, onSignOut,
-    onDone: (text: string, id: string) => {
+    l, api, reads, onSignOut, me,
+    onChanged: (text: string, focus: string, codes: string[] = []) => { setNotice(text); setOutcome({ at: focus, text, codes }); focusId.current = focus; setGeneration((n) => n + 1); },
+    onDone: (text: string, id: string, codes: string[] = [id]) => {
       setNotice(text);
+      setOutcome(id ? { at: "rs-detail-title", text, codes } : null);
       moved.current = id ? "detail" : null;
       if (id) location.hash = hashWithRun(location.hash, id);
       setGeneration((n) => n + 1);
     },
     onClosed: () => { moved.current = "detail"; setGeneration((n) => n + 1); },
-  }), [l, api, reads, onSignOut]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [l, api, reads, onSignOut, me]); // eslint-disable-line react-hooks/exhaustive-deps
   const lang = params.get("lang") ?? l;
   if (list.read.state === "error" && ["permission", "session"].includes(readFailureOf(list.read.error))) {
     return <Shell l={l}><ReadProblem l={l} error={list.read.error} /></Shell>;
@@ -81,7 +102,7 @@ export default function ReconcileService({ locale: l, view, params, onState, onS
         <>
           <nav className="rs-contents" aria-labelledby="rs-contents-title">
             <span id="rs-contents-title" className="rs-contents-title">{rc(l, "contents")}</span>
-            <ul>{([["rs-runs-title", "runs"], ["rs-records-title", "records"], ["rs-profile-title", "profile"]] as [string, Key][]).map(([target, key]) => (
+            <ul>{([["rs-runs-title", "runs"], ["rs-records-title", "records"], ["rs-documents-title", "documents"], ["rs-profile-title", "profile"]] as [string, Key][]).map(([target, key]) => (
               <li key={target}><button type="button" className="rs-link" onClick={() => { const e = document.getElementById(target); e?.scrollIntoView({ block: "start" }); e?.focus(); }}>{rc(l, key)}</button></li>
             ))}</ul>
           </nav>
@@ -101,8 +122,11 @@ export default function ReconcileService({ locale: l, view, params, onState, onS
                     <button type="button" className="live-secondary rs-button rs-back" onClick={() => select("")}>{rc(l, "back")}</button>
                     <ReadBody l={l} read={detail.read} onRetry={detail.reload}>{(d: RunDetail | null) => {
                       if (!d) return null;
-                      const heading = <h3 id="rs-detail-title" ref={detailHeading} tabIndex={-1}><Code v={d.run} /></h3>;
-                      return d.kind === "tombstone" ? <TombstoneDetail l={l} d={d} heading={heading} /> : <LiveDetail l={l} d={d} heading={heading} actions={<RunActions ctx={ctx} d={d} rights={rights} />} />;
+                      const heading = <><h3 id="rs-detail-title" ref={detailHeading} tabIndex={-1}><Code v={d.run} /></h3>{outcome?.codes.includes(d.run) && outcomeAt("rs-detail-title")}</>;
+                      return d.kind === "tombstone" ? <TombstoneDetail l={l} d={d} heading={heading} /> : (
+                        <LiveDetail l={l} d={d} heading={heading} actions={<RunActions ctx={ctx} d={d} rights={rights} />} voidActions={<VoidActions ctx={ctx} d={d} rights={rights} />}
+                          onDocument={() => openDocument({ issuer: d.issuer, account: d.account, document: d.document })} />
+                      );
                     }}</ReadBody>
                   </>
               </div>
@@ -113,9 +137,18 @@ export default function ReconcileService({ locale: l, view, params, onState, onS
             <h3 id="rs-records-title" tabIndex={-1}>{rc(l, "records")}</h3>
             <Records l={l} run={run} detail={detail.read} generation={generation} reads={reads} />
           </section>
+          <section className="rs-block" aria-labelledby="rs-documents-title">
+            <h3 id="rs-documents-title" tabIndex={-1}>{rc(l, "documents")}</h3>
+            <p className="rs-note">{dc(l, "documentsLead")}</p>
+            <DocumentQuery key={docName} l={l} value={docKey} onRead={openDocument} />
+            {!docKey ? <p className="rs-note">{dc(l, "choose")}</p> : doc.read.state === "loading" ? <Loading l={l} /> : doc.read.state === "error" ? <DocumentProblem l={l} error={doc.read.error} onRetry={doc.reload} /> : doc.read.data && (
+              <DocumentView l={l} doc={doc.read.data} onSelectRun={select} outcome={outcomeAt(documentsFocus)} actions={<CorrectionActions ctx={ctx} doc={doc.read.data} rights={rights} />} />
+            )}
+          </section>
           <section className="rs-block" aria-labelledby="rs-profile-title">
             <h3 id="rs-profile-title" tabIndex={-1}>{rc(l, "profile")}</h3>
-            {profile.read.state === "loading" ? <Loading l={l} /> : profile.read.state === "error" ? <ProfileProblem l={l} error={profile.read.error} onRetry={profile.reload} /> : <ProfileView l={l} profile={profile.read.data} />}
+            {outcomeAt(profileFocus)}
+            {profile.read.state === "loading" ? <Loading l={l} /> : profile.read.state === "error" ? <ProfileProblem l={l} error={profile.read.error} onRetry={profile.reload} /> : <ProfileView l={l} profile={profile.read.data} actions={<ProfileActions ctx={ctx} profile={profile.read.data} rights={rights} />} />}
           </section>
         </>
       )}

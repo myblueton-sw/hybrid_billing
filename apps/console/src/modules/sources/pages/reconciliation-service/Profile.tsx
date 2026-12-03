@@ -11,20 +11,21 @@ export function profileLine(l: Locale, p: ProfileVersion) {
 function Version({ l, p }: { l: Locale; p: ProfileVersion }) {
   return (
     <Facts rows={[
-      [rc(l, "profile"), <>{profileLine(l, p)} <Code v={p.name} /></>],
+      [rc(l, "profile"), profileLine(l, p)],
+      [rc(l, "profileName"), <Code v={p.name} />],
       [rc(l, "scopeRule"), <Code v={p.scopeRule} />],
       [rc(l, "bases"), <>{p.bases.map((b) => <span key={b} className="rs-basis">{basisText(l, b)} <Code v={b} /></span>)}</>],
       [rc(l, "priceEvidence"), <Code v={p.priceEvidence} />],
       [rc(l, "splitDocuments"), p.splitDocuments ? rc(l, "yes") : rc(l, "no")],
       ...(p.proposer ? [[rc(l, "proposer"), <Code key="p" v={p.proposer} />] as [string, React.ReactNode]] : []),
-      [rc(l, "decided"), <Stamp l={l} at={p.decided} />],
+      [rc(l, "decided"), p.decided ? <Stamp l={l} at={p.decided} /> : rc(l, "notDecided")],
     ]} />
   );
 }
 
-export function ProfileView({ l, profile }: { l: Locale; profile: Profile }) {
+export function ProfileView({ l, profile, actions }: { l: Locale; profile: Profile; actions?: React.ReactNode }) {
   return (
-    <div className="rs-profile-grid">
+    <div className="rs-profile-grid" data-pending={profile.pending ? "true" : undefined}>
       <div data-review-item="S06:recon:field:profile-active">
         <h4>{rc(l, "activeProfile")}</h4>
         {profile.active ? <Version l={l} p={profile.active} /> : <p>{rc(l, "profileNone")}</p>}
@@ -33,6 +34,7 @@ export function ProfileView({ l, profile }: { l: Locale; profile: Profile }) {
         <h4>{rc(l, "pendingProfile")}</h4>
         {profile.pending ? <Version l={l} p={profile.pending} /> : <p>{rc(l, "noPending")}</p>}
       </div>
+      {actions && <div className="rs-profile-actions">{actions}</div>}
     </div>
   );
 }

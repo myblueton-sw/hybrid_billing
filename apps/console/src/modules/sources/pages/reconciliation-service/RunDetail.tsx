@@ -3,7 +3,7 @@ import type { Locale } from "../../../../shared/types";
 import type { EvictedRun, LiveRun } from "./api";
 import { basisText, categoryText, rc, reasonText, refusalText, stateText, verdictText, voidReasonText } from "./copy";
 import { indicatorsOf, reasonGroups, type BillingState, type CostState, type ReasonGroup } from "./model";
-import { Code, Facts, Joined, Money, Reason, Stamp } from "./parts";
+import { Code, CodeLine, Facts, Joined, Money, Reason, Stamp } from "./parts";
 
 const groupKey: Record<ReasonGroup, "groupPermanent" | "groupResolve" | "groupTemporary" | "groupNotes"> = {
   permanent: "groupPermanent", resolve: "groupResolve", temporary: "groupTemporary", notes: "groupNotes",
@@ -49,7 +49,7 @@ export function Standing({ l, d }: { l: Locale; d: LiveRun }) {
           <ul className="rs-reasons">{g.codes.map((c) => <Reason key={c} text={reasonText(l, c)} code={c} />)}</ul>
         </div>
       ))}
-      <Facts id="rs-line-standing" rows={[[rc(l, "lineStanding"), d.lineStanding ? <span data-review-item="S06:recon:field:line-standing">{reasonText(l, d.lineStanding)} <Code v={d.lineStanding} /></span> : "—"]]} />
+      <Facts id="rs-line-standing" rows={[[rc(l, "lineStanding"), d.lineStanding ? <span data-review-item="S06:recon:field:line-standing">{reasonText(l, d.lineStanding)}<CodeLine v={d.lineStanding} /></span> : "—"]]} />
       {d.billingLink && ind.billing !== "ready" && <p className="rs-warning live-strong">{rc(l, "linkedNotReady")}</p>}
     </section>
   );
@@ -107,7 +107,7 @@ export function Links({ l, d }: { l: Locale; d: LiveRun }) {
       {doc ? <Facts rows={[[rc(l, "period"), <Code v={doc.period} />], [rc(l, "manifest"), <Code v={String(doc.manifest)} />], [rc(l, "artifact"), <Code v={doc.artifact} />],
         [rc(l, "extracted"), doc.extracted ? rc(l, "yes") : rc(l, "no")], [rc(l, "documentLines"), <bdi dir="ltr">{doc.lines}</bdi>]]} /> : <p>{rc(l, "noDocument")}</p>}
       <h5>{rc(l, "countedLink")}</h5>
-      {counted ? <Facts rows={[[rc(l, "countedRuns"), <>{counted.runs.map((r) => <Code key={r} v={r} />)}</>], [rc(l, "rows"), <bdi dir="ltr">{counted.rows}</bdi>], [rc(l, "digest"), <Code v={counted.digest} long />]]} /> : <p>{rc(l, "noCounted")}</p>}
+      {counted ? <Facts rows={[[rc(l, "countedRuns"), <>{counted.runs.map((r) => <Code key={r} v={r} />)}</>], [rc(l, "rows"), <bdi dir="ltr">{counted.rows}</bdi>], [rc(l, "digest"), <CodeLine v={counted.digest} long />]]} /> : <p>{rc(l, "noCounted")}</p>}
       <h5>{rc(l, "billingLink")}</h5>
       {billing ? <Facts rows={[[rc(l, "customer"), <Code v={billing.customer} />], [rc(l, "period"), <Code v={billing.period} />], [rc(l, "artifact"), <Code v={billing.artifact} />],
         [rc(l, "sealed"), billing.sealed ? rc(l, "yes") : rc(l, "no")], [rc(l, "linkedAt"), <Stamp l={l} at={billing.linked} />]]} /> : <p>{rc(l, "noBilling")}</p>}
@@ -119,7 +119,7 @@ export function Links({ l, d }: { l: Locale; d: LiveRun }) {
   );
 }
 
-export function Changes({ l, d }: { l: Locale; d: LiveRun }) {
+export function Changes({ l, d, voidActions, onDocument }: { l: Locale; d: LiveRun; voidActions?: ReactNode; onDocument?: () => void }) {
   const block = (kind: "void" | "correction", codes: string[]) => (
     <div className="rs-change" data-change={kind}>
       {codes.length === 0 ? <p>{rc(l, kind === "void" ? "voidClear" : "correctionClear")}</p> : (
@@ -133,18 +133,20 @@ export function Changes({ l, d }: { l: Locale; d: LiveRun }) {
   return (
     <section className="rs-section" aria-labelledby="rs-changes-title" data-review-item="S06:recon:field:refusals">
       <h4 id="rs-changes-title">{rc(l, "changes")}</h4>
-      {d.refusals.void.length === 0 && d.refusals.correction.length === 0 ? <p>{rc(l, "noBlock")}</p> : <>{block("void", d.refusals.void)}{block("correction", d.refusals.correction)}</>}
+      {d.state === "voided" && voidActions ? null : d.refusals.void.length === 0 && d.refusals.correction.length === 0 ? <p>{rc(l, "noBlock")}</p> : <>{block("void", d.refusals.void)}{block("correction", d.refusals.correction)}</>}
       {d.pendingVoid && (
         <div data-review-item="S06:recon:field:pending-void">
-          <h5>{rc(l, "pendingVoid")}</h5>
+          <h5 className="rs-pending-title">{rc(l, "pendingVoid")}</h5>
           <Facts rows={[[rc(l, "voidReason"), voidReasonText(l, d.pendingVoid.reason)], [rc(l, "proposer"), <Code v={d.pendingVoid.proposer} />], [rc(l, "proposed"), <Stamp l={l} at={d.pendingVoid.proposed} />]]} />
         </div>
       )}
+      {voidActions}
+      {onDocument && d.basis === "provider_document" && <p><button type="button" className="rs-link" onClick={onDocument}>{rc(l, "toDocument")}</button></p>}
     </section>
   );
 }
 
-export function LiveDetail({ l, d, heading, actions }: { l: Locale; d: LiveRun; heading: ReactNode; actions?: ReactNode }) {
+export function LiveDetail({ l, d, heading, actions, voidActions, onDocument }: { l: Locale; d: LiveRun; heading: ReactNode; actions?: ReactNode; voidActions?: ReactNode; onDocument?: () => void }) {
   return (
     <article className="rs-detail" aria-labelledby="rs-detail-title">
       <Subject l={l} d={d} heading={heading} />
@@ -154,7 +156,7 @@ export function LiveDetail({ l, d, heading, actions }: { l: Locale; d: LiveRun; 
       <Amounts l={l} d={d} />
       <AsRecorded l={l} d={d} />
       {actions}
-      <Changes l={l} d={d} />
+      <Changes l={l} d={d} voidActions={voidActions} onDocument={onDocument} />
       <Links l={l} d={d} />
     </article>
   );
@@ -182,7 +184,7 @@ export function TombstoneDetail({ l, d, heading }: { l: Locale; d: EvictedRun; h
           [rc(l, "period"), <Code v={s.period} />],
           [rc(l, "voidReason"), s.voidReason ? voidReasonText(l, s.voidReason) : "—"],
           [rc(l, "colSuperseded"), s.superseded ? rc(l, "yes") : rc(l, "no")],
-          [rc(l, "digest"), <Code v={s.digest} long />],
+          [rc(l, "digest"), <CodeLine v={s.digest} long />],
           [rc(l, "opened"), <Stamp l={l} at={s.opened} />],
         ]} />
       </section>

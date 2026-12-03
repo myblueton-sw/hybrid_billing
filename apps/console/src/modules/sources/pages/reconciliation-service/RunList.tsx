@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import type { RunList as Runs, RunRow } from "./api";
 import { rc, stateText, verdictText } from "./copy";
-import { Code, Stamp } from "./parts";
+import { Code, CodeLine, Stamp } from "./parts";
 
 export function RunTable({ l, list, selected, onSelect, hint }: { l: Locale; list: Runs; selected: string; onSelect: (run: string) => void; hint?: ReactNode }) {
   if (list.rows.length === 0) return <p className="rs-empty" data-review-item="S06:recon:state:list-empty">{list.after === 0 ? rc(l, "empty") : rc(l, "noRows")}</p>;
@@ -36,7 +36,7 @@ function Row({ l, r, current, onSelect }: { l: Locale; r: RunRow; current: boole
         <span className="rs-compact-only rs-row-sub">{rc(l, "verdictLine")} {verdict}</span>
       </td>
       <td data-label={rc(l, "colDocument")}>
-        <span className="rs-doc"><Code v={r.issuer} /><Code v={r.account} /><Code v={r.document} /><span><Code v={"r" + r.revision} /> · <Code v={r.currency} /></span></span>
+        <span className="rs-doc"><CodeLine v={r.issuer} /><CodeLine v={r.account} /><CodeLine v={r.document} /><span className="rs-code-line"><Code v={"r" + r.revision} /> · <Code v={r.currency} /></span></span>
       </td>
       <td data-label={rc(l, "colState")} className="rs-full-only">{state}</td>
       <td data-label={rc(l, "colVerdict")} className="rs-full-only">{verdict}</td>

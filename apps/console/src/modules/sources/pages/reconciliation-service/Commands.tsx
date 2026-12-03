@@ -38,7 +38,7 @@ function RunPanel({ ctx, d, kind, onClose }: { ctx: CommandContext; d: LiveRun; 
     <CommandPanel l={l} api={api} command={commandId(kind)} target={runTarget(d.run)} expected={runRevision(reads, d.run)} proposal={false} refusalTitle={cc(l, "refusedTitle")}
       action={cc(l, kind)} describe={describe} fields={fieldsFor(l, kind)} facts={facts} note={<p>{cc(l, `${kind}Note`)}</p>}
       fixed={kind === "lineAdd" ? { currency: d.currency, item_type: "document_line" } : undefined}
-      onClose={onClose} onSignedOut={ctx.onSignOut} onDone={(out) => ctx.onDone(doneText(l, kind, out, d.run, d.currency), d.run)} />
+      onClose={onClose} onSignedOut={ctx.onSignOut} onDone={(out) => ctx.onDone(doneText(l, kind, out, d.run, d.currency), d.run, [d.run, out.fields.line ?? "", out.fields.verdict ?? ""])} />
   );
 }
 
@@ -74,7 +74,7 @@ export function OpenRun({ ctx, rights }: { ctx: CommandContext; rights: Rights |
           <CommandPanel l={l} api={api} command={commandId("open")} target={reconcileTarget} expected={listRevision(reads)} proposal={false}
             refusalTitle={cc(l, "refusedTitle")} action={cc(l, "open")} describe={describe} fields={fields} note={<p>{cc(l, "openNote")}</p>}
             onClose={() => setOpen(false)} onSignedOut={ctx.onSignOut}
-            onDone={(out) => { setOpen(false); ctx.onDone(doneText(l, "open", out, "", ""), out.fields.run ?? ""); }} />
+            onDone={(out) => { setOpen(false); ctx.onDone(doneText(l, "open", out, "", ""), out.fields.run ?? "", [out.fields.run ?? "", out.fields.internal_refusal ?? ""]); }} />
         </div>
       )}
     </div>

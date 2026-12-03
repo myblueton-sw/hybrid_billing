@@ -116,8 +116,7 @@
 }
 .rs-link,
 .rs-run-id {
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
   margin: 0;
   padding: 0;
   border: 0;
@@ -244,8 +243,11 @@
   display: block;
 }
 .rs-doc {
-  display: flex;
-  flex-direction: column;
+  display: block;
+}
+.rs-code-line {
+  display: block;
+  text-align: start;
 }
 .rs-code {
   font-family: var(--hb-font-mono);
@@ -309,6 +311,9 @@
   }
   .rs-service .rs-table .rs-num {
     text-align: start;
+  }
+  .rs-service .rs-table .rs-run-id {
+    margin-block: 0;
   }
   .rs-service .rs-table td[data-label]::before {
     content: attr(data-label);
@@ -383,8 +388,7 @@
 .rs-reasons li + li {
   margin-block-start: 8px;
 }
-.rs-reasons .rs-code {
-  display: block;
+.rs-reasons .rs-code-line .rs-code {
   color: var(--text-muted);
 }
 .rs-facts {
@@ -475,6 +479,19 @@
   .rs-profile-grid {
     grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
   }
+  .rs-profile-grid[data-pending="true"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.rs-profile-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-inline-size: 0;
+}
+.rs-profile-actions > * {
+  align-self: stretch;
 }
 .rs-profile-grid > div {
   display: flex;
@@ -529,4 +546,92 @@
   flex-direction: column;
   gap: 8px;
   margin-block-start: 12px;
+}
+.rs-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-inline-size: 0;
+}
+.rs-service .rs-button[aria-disabled="true"] {
+  color: var(--text-muted);
+  border-color: var(--border-row);
+  background: var(--surface-hover);
+  cursor: not-allowed;
+}
+.rs-blocked {
+  max-inline-size: 68ch;
+}
+.rs-action[data-offer="blocked"] {
+  align-items: flex-start;
+}
+.rs-action > .rs-button {
+  align-self: flex-start;
+}
+.rs-doc-query {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.rs-doc-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+.rs-doc-fields .service-field {
+  inline-size: 16rem;
+  max-inline-size: 100%;
+  margin-block-end: 0;
+}
+.rs-documents-view {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-inline-size: 0;
+}
+.rs-plain-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rs-history .rs-row-sub {
+  display: block;
+}
+.rs-service .live-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.rs-service .live-primary {
+  background: var(--surface-primary);
+  color: var(--text-on-primary);
+  font-weight: 600;
+  border: 1px solid var(--border-control);
+  min-block-size: 44px;
+  padding-inline: 20px;
+}
+.rs-service .live-secondary {
+  min-block-size: 44px;
+  padding-inline: 20px;
+}
+.rs-service .rs-pending-title,
+.planning-main .rs-service .rs-pending-title {
+  margin-block: 16px 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.rs-service .rs-doc-title .rs-code {
+  font-size: 18px;
+  font-weight: 600;
+}
+.rs-table .rs-run-id {
+  margin-block: -12px;
+}
+.rs-service .rs-table td {
+  vertical-align: top;
+}
+.rs-outcome {
+  max-inline-size: 68ch;
+  font-weight: 600;
 }

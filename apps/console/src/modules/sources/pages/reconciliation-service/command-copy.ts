@@ -12,7 +12,7 @@ const words = {
     "각 작업은 보낼 때 서버가 확인합니다. 여기에 표시된 작업도 거부될 수 있습니다.",
     "يتحقق الخادم من كل خطوة عند إرسالها؛ وقد تُرفض خطوة معروضة هنا.",
   ],
-  open: ["Open a run", "실행 시작", "فتح تشغيل"],
+  open: ["Start a run", "실행 시작", "بدء تشغيل"],
   lineAdd: ["Add an explanation line", "설명 항목 추가", "إضافة بند تفسير"],
   lineCheck: ["Check a line against the document", "문서와 항목 대조", "مطابقة بند مع المستند"],
   close: ["Close the run", "실행 종료", "إغلاق التشغيل"],
@@ -58,7 +58,7 @@ const words = {
   subject: ["Document", "문서", "المستند"],
   noRunRight: ["You cannot do this: it needs the right to run reconciliations.", "이 작업을 할 수 없습니다. 대사 실행 권한이 필요합니다.", "لا يمكنك ذلك: يلزم حق تشغيل المطابقة."],
   noExplainRight: ["You cannot do this: it needs the right to explain differences.", "이 작업을 할 수 없습니다. 차이 설명 권한이 필요합니다.", "لا يمكنك ذلك: يلزم حق تفسير الفروق."],
-  voided: ["This run is voided, so it takes no further steps.", "무효 처리된 실행이므로 더 진행할 수 없습니다.", "هذا التشغيل مُبطَل، فلا تُتّخذ عليه خطوات أخرى."],
+  voided: ["This run is voided, so it takes no further steps.", "무효 처리된 실행이므로 더 진행할 수 없습니다.", "هذا التشغيل مُلغى، فلا تُتّخذ عليه خطوات أخرى."],
   superseded: [
     "A newer document revision superseded this run, so it takes no further steps.",
     "새 문서 개정으로 대체된 실행이므로 더 진행할 수 없습니다.",
@@ -122,11 +122,11 @@ const words = {
   freshReasons: ["Billing readiness reasons", "청구 준비 사유", "أسباب جاهزية الفوترة"],
   freshNone: ["No readiness reason is listed now.", "지금 표시되는 준비 사유가 없습니다.", "لا يوجد سبب جاهزية مُدرج الآن."],
   freshLines: ["Line standing", "항목 상태", "وضع البنود"],
-  opened: ["Run {run} opened. Internal side computed.", "실행 {run}을 시작했습니다. 내부 측을 계산했습니다.", "فُتح التشغيل {run}. حُسب الجانب الداخلي."],
+  opened: ["Run {run} started. Internal side computed.", "실행 {run}을 시작했습니다. 내부 측을 계산했습니다.", "بدأ التشغيل {run}. حُسب الجانب الداخلي."],
   openedPending: [
-    "Run {run} opened. Internal side not computed yet: {reason} ({code}).",
+    "Run {run} started. Internal side not computed yet: {reason} ({code}).",
     "실행 {run}을 시작했습니다. 내부 측은 아직 계산되지 않았습니다: {reason}({code})",
-    "فُتح التشغيل {run}. لم يُحسب الجانب الداخلي بعد: {reason} ({code}).",
+    "بدأ التشغيل {run}. لم يُحسب الجانب الداخلي بعد: {reason} ({code}).",
   ],
   lineAdded: [
     "Line {line} added to run {run}. The server has not checked it yet.",
@@ -174,7 +174,7 @@ const causes: Record<RunActionKind | "open", W[]> = {
     ["The input was replaced by a newer manifest", "입력이 새 매니페스트로 대체됨", "استُبدل الإدخال ببيان أحدث"],
     ["The inputs cannot be read now (temporary)", "지금 입력을 읽을 수 없음(일시적)", "تعذّرت قراءة المدخلات الآن (مؤقت)"],
     ["The line is not a document line, so the server cannot compare it", "문서 항목이 아니어서 서버가 비교할 수 없음", "البند ليس بند مستند، فلا يستطيع الخادم مقارنته"],
-    ["The run is voided or superseded", "실행이 무효 처리되었거나 대체됨", "التشغيل مُبطَل أو مُستبدَل"],
+    ["The run is voided or superseded", "실행이 무효 처리되었거나 대체됨", "التشغيل مُلغى أو مُستبدَل"],
   ],
   close: [
     ["The run is not open", "실행이 열려 있지 않음", "التشغيل غير مفتوح"],

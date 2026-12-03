@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { SignedOut, isSignedOut } from "../../../../shared/state-view/SignedOut";
+import { Denied, SignedOut, isDenied, isSignedOut } from "../../../../shared/state-view/SignedOut";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 import type { Locale } from "../../../../shared/types";
 import { text } from "../../../../shared/copy";
 import { connection, ServiceError, type Connection } from "../connections/api";
@@ -153,7 +154,8 @@ export default function Onboarding({
           : ""}
       </p>
       {isSignedOut(error) && <SignedOut l={locale} />}
-      {error && !isSignedOut(error) && (
+      {isDenied(error) && <Denied l={locale} target={screenLocal(locale, screenTitles.S02)} />}
+      {error && !isSignedOut(error) && !isDenied(error) && (
         <section role="alert">
           <h2>
             {c(

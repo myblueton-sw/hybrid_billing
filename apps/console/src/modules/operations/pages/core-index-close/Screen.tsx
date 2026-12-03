@@ -261,7 +261,7 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
             </div>
           </details>
           <section
-            className="closing-counts"
+            className="closing-counts kpi-strip"
             aria-label={t(
               l,
               "Filtered target states",
@@ -271,14 +271,14 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
           >
             {states.map((s) => (
               <div key={s}>
-                <span>{stateLabel(l, s)}</span>
-                <strong data-state-count={s}>
+                <span className="kpi-label">{stateLabel(l, s)}</span>
+                <strong className="kpi-value" data-state-count={s}>
                   {filtered.filter((r) => r.state === s).length}
                 </strong>
               </div>
             ))}
             <div>
-              <span>
+              <span className="kpi-label">
                 {t(
                   l,
                   "Overdue · unfinished",
@@ -286,7 +286,7 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
                   "متأخر · غير منته",
                 )}
               </span>
-              <strong>{filtered.filter(isOverdue).length}</strong>
+              <strong className="kpi-value">{filtered.filter(isOverdue).length}</strong>
             </div>
           </section>
           <p className="closing-note">
@@ -314,7 +314,7 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
               onDate={(d) => change({ "close-date": d, "close-view": "list" })}
             />
           ) : (
-            <section className="closing-list">
+            <section className="closing-list section-rule">
               <header>
                 <h2>{t(l, "Closing targets", "마감 대상", "أهداف الإقفال")}</h2>
                 <span data-closing-total>{visible.length}</span>
@@ -330,7 +330,16 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
                 </p>
               ) : (
                 <div className="table-wrap">
-                  <table>
+                  <table className="data-table">
+                    <colgroup>
+                      <col className="col-id" />
+                      <col />
+                      <col className="col-date" />
+                      <col className="col-date" />
+                      <col />
+                      <col />
+                      <col className="col-text" />
+                    </colgroup>
                     <thead>
                       <tr>
                         {[

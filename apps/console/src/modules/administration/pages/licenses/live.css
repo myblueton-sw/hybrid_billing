@@ -1,7 +1,7 @@
 .p07-live { inline-size:100%; }
 .p07-live > div, .p07-live aside { min-inline-size:0; }
 .p07-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:var(--space-12) var(--space-24); margin-block-end:var(--space-16); }
-.p07-state { background:var(--surface-muted); padding:var(--space-16) var(--space-16); margin-block-end:var(--space-24); overflow-wrap:anywhere; }
+.p07-state { margin-block-end:var(--space-24); overflow-wrap:anywhere; }
 .p07-state strong { display:block; font-size:var(--text-18); font-weight:var(--weight-strong); line-height:var(--text-18-lh); }
 .p07-live p { max-inline-size:68ch; }
 .p07-facts { margin:0 0 var(--space-24); border-block-start:1px solid var(--border-divider); }

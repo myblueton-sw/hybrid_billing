@@ -66,8 +66,6 @@ html[dir="rtl"] .connection-date {
 }
 .connection-contracts article,
 .connection-notice {
-  border: 1px solid var(--border-divider);
-  padding: var(--space-16);
   min-inline-size: 0;
 }
 .connection-contracts summary {

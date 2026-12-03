@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { SignedOut, isSignedOut } from "../../../../shared/state-view/SignedOut";
+import { Denied, SignedOut, isDenied, isSignedOut } from "../../../../shared/state-view/SignedOut";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 import type { Locale } from "../../../../shared/types";
 import { text } from "../../../../shared/copy";
 import {
@@ -324,7 +325,8 @@ export default function Reconciliation({
               : ""}
       </div>
       {isSignedOut(error) && <SignedOut l={l} />}
-      {error && !isSignedOut(error) && (
+      {isDenied(error) && <Denied l={l} target={screenLocal(l, screenTitles.S06)} headingLevel={3} />}
+      {error && !isSignedOut(error) && !isDenied(error) && (
         <section role="alert" className="rec-error">
           <h3>
             {copy(

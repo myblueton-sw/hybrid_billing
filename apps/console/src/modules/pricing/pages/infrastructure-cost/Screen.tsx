@@ -18,6 +18,7 @@ import CostItems from "./CostItems";
 import Summary from "./Summary";
 import RelationEnd from "./RelationEnd";
 import "./screen.css";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 type State = {
   key: string;
   data?: OverviewData;
@@ -402,7 +403,7 @@ export default function Screen({
         </p>
       )}
       {current?.error === "unauthenticated" && <SignedOut l={l} />}
-      {isDenied(current?.error) && <Denied l={l} />}
+      {isDenied(current?.error) && <Denied l={l} target={screenLocal(l, screenTitles.B01)} />}
       {current?.error && current.error !== "unauthenticated" && !isDenied(current.error) && (
         <div className="infra-feedback" role="alert">
           <h2>

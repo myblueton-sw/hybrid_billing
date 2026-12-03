@@ -12,19 +12,23 @@
   line-height: var(--text-18-lh);
 }
 .box-panel,
-.panel {
+.panel,
+:is(.ops-panel, .ir-actions, .approval-card) {
   min-inline-size: 0;
   padding: var(--space-16);
   background: none;
   border: 1px solid var(--border-container);
   border-radius: 0;
 }
-:is(.box-panel, .panel) :is(.box-panel, .panel) {
+:is(.box-panel, .panel, .ops-panel, .ir-actions, .approval-card) :is(.box-panel, .panel, .ops-panel, .ir-actions, .approval-card) {
   padding: 0;
   border: 0;
 }
 .box-notice {
   margin-block: var(--space-16);
+}
+.box-notice,
+:is(.connection-notice, .evidence-notice, .ir-notice, .rs-state, .ops-status, .p07-state, .service-status) {
   padding: var(--space-12) var(--space-16);
   background: var(--surface-muted);
   border: 0;
@@ -73,10 +77,11 @@
 }
 @media (min-width: 1280px) {
   .box-panel,
-  .panel {
+  .panel,
+  :is(.ops-panel, .ir-actions, .approval-card) {
     padding: var(--space-24);
   }
-  :is(.box-panel, .panel) :is(.box-panel, .panel) {
+  :is(.box-panel, .panel, .ops-panel, .ir-actions, .approval-card) :is(.box-panel, .panel, .ops-panel, .ir-actions, .approval-card) {
     padding: 0;
   }
 }

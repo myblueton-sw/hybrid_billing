@@ -4,7 +4,7 @@ import { bundleDetailOf, bundleRowOf, downloadPath, itemRowOf, pagingOf, preserv
 import { pc, rationaleLabelOf } from "./copy";
 import {
   blockReasons, bundleActions, canDecide, downloadable, idProblem, lossReasonOf, mutating, nextAfter, previousAfter, rationaleProblem, recordableGapReasons, refusalOf,
-  noticeAfter, sectionOf, storeVerification, twoPerson, untilProblem, untilValue, verificationOf,
+  destructive, noticeAfter, sectionOf, storeVerification, twoPerson, untilProblem, untilValue, verificationOf,
 } from "./model";
 import { AdminError } from "../../service/admin";
 import { createElement } from "react";
@@ -108,6 +108,10 @@ test("offered actions: marks the two-person proposals and the read-only reproduc
   assert.deepEqual([...twoPerson].sort(), ["preservation.delete_artifact", "preservation.propose_release", "preservation.propose_shorten", "preservation.purge"]);
   assert.equal(mutating("preservation.reproduce"), false);
   assert.equal(mutating("preservation.place_hold"), true);
+});
+test("offered actions: marks permanent removals as destructive so their confirmation is not the primary fill", () => {
+  assert.deepEqual([...destructive].sort(), ["intake.source_abandon", "preservation.delete_artifact", "preservation.purge"]);
+  assert.equal(destructive.has("preservation.place_hold"), false);
 });
 
 test("form checks: requires a rationale within 256 bytes", () => {

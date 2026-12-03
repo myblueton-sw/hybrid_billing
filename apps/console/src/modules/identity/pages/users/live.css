@@ -55,20 +55,14 @@
 .remaining-security .live-buttons {
   margin-block: var(--space-24) 0;
 }
-.remaining-security .live-primary,
 .remaining-security .live-secondary {
   min-block-size: 44px;
   padding: 0 var(--space-16);
   font-size: var(--text-16);
   border: 1px solid var(--border-control);
   cursor: pointer;
-}
-.remaining-security .live-secondary {
   background: var(--surface-page);
   color: var(--text-body);
-}
-.remaining-security .live-primary:disabled {
-  cursor: progress;
 }
 .remaining-security .live-more {
   margin-block-start: var(--space-16);
@@ -266,9 +260,6 @@
     inline-size: 100%;
     flex-direction: column;
     align-items: stretch;
-  }
-  .remaining-security .live-tools .live-primary {
-    order: -1;
   }
   .remaining-security .live-buttons {
     flex-direction: column;

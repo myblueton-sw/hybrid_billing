@@ -55,27 +55,19 @@
   flex-direction: row;
   align-items: center;
 }
-.closing-counts {
-  display: grid;
+.kpi-strip.closing-counts {
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  border-block: 1px solid var(--border-divider);
   margin-block: var(--space-16);
 }
-.closing-counts > div {
-  padding: var(--space-16);
-  border-inline-end: 1px solid var(--border-divider);
+@media (max-width: 1023px) {
+  .kpi-strip.closing-counts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
-.closing-counts strong {
-  display: block;
-  font-size: var(--text-24);
-  font-variant-numeric: tabular-nums;
-}
-.closing-list,
-.closing-calendar {
-  background: var(--surface-base);
-  border: 1px solid var(--border-divider);
-  padding: var(--space-16);
-  min-inline-size: 0;
+@media (max-width: 639px) {
+  .kpi-strip.closing-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .closing-list header,
 .closing-detail header {
@@ -87,15 +79,15 @@
 .closing-list table {
   min-inline-size: 1100px;
 }
-.closing-list th,
-.closing-list td {
-  padding: var(--space-8) var(--space-8);
+.closing-list tbody :is(th, td) {
+  border-block-end: 1px solid var(--border-divider);
 }
 .closing-list tbody th {
   position: sticky;
   top: auto;
   inset-inline-start: 0;
   background: var(--surface-base);
+  background-clip: padding-box;
 }
 .closing-list small {
   display: block;
@@ -135,12 +127,9 @@
   margin: 0;
   margin-inline-start: auto;
   padding: var(--space-24);
-  border: 1px solid var(--border-divider);
+  border: 1px solid var(--border-container);
   background: var(--surface-base);
   overflow: auto;
-}
-.closing-detail::backdrop {
-  background: var(--surface-muted);
 }
 .closing-detail p,
 .closing-detail dd {
@@ -164,9 +153,6 @@
   margin-inline-end: var(--space-8);
 }
 @media (max-width: 767px) {
-  .closing-counts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .closing-scope p {
     margin-inline-start: 0;
   }
@@ -193,10 +179,6 @@
   }
   .closing-detail dl {
     grid-template-columns: 1fr;
-  }
-  .closing-list,
-  .closing-calendar {
-    padding: var(--space-12);
   }
 }
 

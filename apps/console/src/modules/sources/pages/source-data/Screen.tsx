@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { SignedOut, isSignedOut } from "../../../../shared/state-view/SignedOut";
+import { Denied, SignedOut, isDenied, isSignedOut } from "../../../../shared/state-view/SignedOut";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 import type { Locale } from "../../../../shared/types";
 import { text } from "../../../../shared/copy";
 import {
@@ -230,7 +231,8 @@ export default function SourceData({
           : ""}
       </div>
       {isSignedOut(error) && <SignedOut l={l} />}
-      {error && !isSignedOut(error) && (
+      {isDenied(error) && <Denied l={l} target={screenLocal(l, screenTitles.S04)} />}
+      {error && !isSignedOut(error) && !isDenied(error) && (
         <section role="alert">
           <h2>
             {c(
@@ -240,17 +242,11 @@ export default function SourceData({
             )}
           </h2>
           <p>
-            {error.code === "scope_denied"
-              ? c(
-                  "Access is unavailable. Previous data has been cleared.",
-                  "열람 권한을 확인할 수 없어 이전 데이터를 지웠습니다.",
-                  "الوصول غير متاح. تم مسح البيانات السابقة.",
-                )
-              : c(
-                  "The service, snapshot or input could not be verified. No earlier rows are retained.",
-                  "서비스·조회 개정·입력 상태를 확인하지 못했습니다. 이전 행은 유지하지 않습니다.",
-                  "تعذر التحقق من الخدمة أو المراجعة أو المدخل. لم يتم الاحتفاظ بالصفوف السابقة.",
-                )}
+            {c(
+              "The service, snapshot or input could not be verified. No earlier rows are retained.",
+              "서비스·조회 개정·입력 상태를 확인하지 못했습니다. 이전 행은 유지하지 않습니다.",
+              "تعذر التحقق من الخدمة أو المراجعة أو المدخل. لم يتم الاحتفاظ بالصفوف السابقة.",
+            )}
           </p>
           <bdi>{error.code}</bdi>
           <p>

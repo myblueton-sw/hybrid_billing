@@ -8,6 +8,7 @@ import { t } from "./copy";
 import AccountScope from "./AccountScope";
 import { Summary, Totals, CandidateList, Seller } from "./SourceViews";
 import "./screen.css";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 type State = { key: string; data?: Data; error?: string; requestId?: string };
 const items = [
   "B07:scope:source",
@@ -271,7 +272,7 @@ export default function Screen({
       {current?.error === "unauthenticated" ? (
         <SignedOut l={l} />
       ) : isDenied(current?.error) ? (
-        <Denied l={l} />
+        <Denied l={l} target={screenLocal(l, screenTitles.B07)} />
       ) : current?.error ? (
         <section className="b07-error" role="alert">
           <h2>

@@ -150,7 +150,11 @@ try {
         }),
     );
     await action().click();
-    await page.locator(".rec-error").waitFor();
+    await page
+      .locator(
+        status === 403 ? '.state-view[data-kind="denied"]' : ".rec-error",
+      )
+      .waitFor();
     assert.equal(await rows.count(), 0);
     assert.equal(await page.locator("#rec-detail").count(), 0);
     assert.equal(

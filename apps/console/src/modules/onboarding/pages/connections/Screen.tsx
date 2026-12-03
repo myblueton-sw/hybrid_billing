@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { SignedOut, isSignedOut } from "../../../../shared/state-view/SignedOut";
+import { Denied, SignedOut, isDenied, isSignedOut } from "../../../../shared/state-view/SignedOut";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 import type { Locale } from "../../../../shared/types";
 import { text } from "../../../../shared/copy";
 import { connection, actionUrl, ServiceError, type Connection } from "./api";
@@ -122,7 +123,8 @@ export default function Connections({
           : ""}
       </p>
       {isSignedOut(error) && <SignedOut l={l} />}
-      {error && !isSignedOut(error) && (
+      {isDenied(error) && <Denied l={l} target={screenLocal(l, screenTitles.S01)} />}
+      {error && !isSignedOut(error) && !isDenied(error) && (
         <section role="alert" className="connection-notice">
           <h2>
             {c(
@@ -132,17 +134,11 @@ export default function Connections({
             )}
           </h2>
           <p>
-            {error.code === "scope_denied"
-              ? c(
-                  "Access to this connection is unavailable. Previous metadata was cleared.",
-                  "이 연결의 열람 권한을 확인할 수 없어 이전 정보를 지웠습니다.",
-                  "الوصول إلى هذا الاتصال غير متاح. تم مسح المعلومات السابقة.",
-                )
-              : c(
-                  "The service or response could not be verified. Retry with Refresh status.",
-                  "서비스 또는 응답을 확인하지 못했습니다. 현황 새로고침으로 다시 조회하세요.",
-                  "تعذر التحقق من الخدمة أو الاستجابة. أعد المحاولة بتحديث الحالة.",
-                )}
+            {c(
+              "The service or response could not be verified. Retry with Refresh status.",
+              "서비스 또는 응답을 확인하지 못했습니다. 현황 새로고침으로 다시 조회하세요.",
+              "تعذر التحقق من الخدمة أو الاستجابة. أعد المحاولة بتحديث الحالة.",
+            )}
           </p>
           <p>
             <bdi>{error.code}</bdi>

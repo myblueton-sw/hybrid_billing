@@ -42,8 +42,8 @@ export function SignedOut({ l, headingLevel = 2, at }: {
   );
 }
 
-export function Denied({ l, headingLevel = 2, guidance = misc.readDenied }: { l: Locale; headingLevel?: 2 | 3 | 4; guidance?: Words }) {
-  return <StateView l={l} id="denied" headingLevel={headingLevel} evidence={{ kind: "denied" }} fromAction guidance={pick(l, guidance)} />;
+export function Denied({ l, target, action = misc.readAction, headingLevel = 2, guidance = misc.readDenied, id = "denied" }: { l: Locale; target: string; action?: Words; headingLevel?: 2 | 3 | 4; guidance?: Words; id?: string }) {
+  return <StateView l={l} id={id} headingLevel={headingLevel} evidence={{ kind: "denied", action: pick(l, action), target }} fromAction guidance={pick(l, guidance)} />;
 }
 
 export function isDenied(error: unknown): boolean {

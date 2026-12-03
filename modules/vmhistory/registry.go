@@ -90,13 +90,15 @@ type Registry struct {
 	replaying  atomic.Bool
 	replayAt   time.Time
 	failed     atomic.Bool
+	marks      map[string]*marks
 }
 
 func NewRegistry(limits Limits, clock func() time.Time) (*Registry, error) {
 	if !limits.valid() || clock == nil {
 		return nil, ErrInvalid
 	}
-	return &Registry{built: true, limits: limits.withDefaults(), clock: clock, workspaces: map[string]map[string]*source{}, locks: map[string]*sync.Mutex{}, spent: map[string]int64{}}, nil
+	return &Registry{built: true, limits: limits.withDefaults(), clock: clock, workspaces: map[string]map[string]*source{}, locks: map[string]*sync.Mutex{}, spent: map[string]int64{},
+		marks: map[string]*marks{}}, nil
 }
 
 func join(fields ...string) string {

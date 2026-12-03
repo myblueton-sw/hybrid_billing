@@ -251,6 +251,10 @@ type Server struct {
 	collectRuns         map[string]collectRequest
 	collectWake         chan struct{}
 	collectSequence     uint64
+	vmCollector         *vmCollector
+	vmRuns              map[string]vmRequest
+	vmSequence          uint64
+	vmShares            vmShareUse
 }
 
 func IdentityLimits() identity.Limits {
@@ -328,7 +332,7 @@ func New(cfg Config) (*Server, error) {
 	s.serviceQueryKey = random(32)
 	s.outbox, s.inbound = newOutbox(), standInVerifier{}
 	s.jobKindTable, s.resolutions, s.reconcile = jobKindTable(), newResolutionBook(), newReconcileState()
-	s.connectorBook, s.collectRuns, s.collectWake = newConnectorBook(), map[string]collectRequest{}, make(chan struct{}, 1)
+	s.connectorBook, s.collectRuns, s.collectWake, s.vmRuns = newConnectorBook(), map[string]collectRequest{}, make(chan struct{}, 1), map[string]vmRequest{}
 	s.intakeBook, s.uploads, s.bindingPeople, s.verifyFailures = newIntakeBook(), newUploadBook(), map[[2]string][2]string{}, map[[2]string]int{}
 	s.time = newServerClock(cfg.Clock, cfg.Elapsed, cfg.Log)
 	s.clock = s.time.now
@@ -357,6 +361,7 @@ func New(cfg Config) (*Server, error) {
 	if err := cfg.Access.validate(); err != nil {
 		return nil, err
 	}
+	s.vmShares.limit(cfg.Access)
 	if _, err := intakeScanner(cfg.IntakeScanner, cfg.Seed); err != nil {
 		return nil, err
 	}

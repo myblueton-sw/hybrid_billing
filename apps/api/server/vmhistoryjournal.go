@@ -72,6 +72,7 @@ func (s *Server) openVMHistoryJournal() (bool, error) {
 		journal.Close()
 		return false, err
 	}
+	registry.Wire(vmhistory.Ports{Collections: vmCollections{registry: s.connectors}})
 	s.vmHistory = &vmHistoryBook{journal: journal, registry: registry}
 	return false, nil
 }

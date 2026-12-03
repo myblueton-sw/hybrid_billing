@@ -144,11 +144,20 @@ func (g *replayer) voidReading(ws, name string) error {
 	return err
 }
 
+func (g *replayer) checkpoint(ws, name string) Checkpoint {
+	stream := Stream(g.pick(string(StreamInventory), string(StreamEvents), string(StreamSamples)))
+	from := g.hour()
+	if held, err := g.h.r.CheckpointOf(ws, name, stream); err == nil && g.rnd.Intn(4) > 0 {
+		from = held.To
+	}
+	return Checkpoint{Stream: stream, From: from, To: from.Add(time.Duration(1+g.rnd.Intn(2)) * time.Hour), Collection: g.pick("col-a", "col-b"), Expired: g.rnd.Intn(3) == 0}
+}
+
 func (g *replayer) step() {
 	ws, name := g.where()
 	g.h.clock.advance(time.Duration(g.rnd.Intn(600)) * time.Second)
 	var err error
-	action := g.rnd.Intn(20)
+	action := g.rnd.Intn(21)
 	switch action {
 	case 0, 1:
 		err = g.h.r.PutAsset(ws, name, g.asset())
@@ -208,6 +217,8 @@ func (g *replayer) step() {
 		g.standings[g.pick("col-a", "col-b", "col-c")] = Standing(g.pick(string(Effective), string(Superseded), string(Running)))
 	case 19:
 		g.uses.answer = UseAnswer(g.pick(string(UseFree), string(UseFree), string(UseHeld)))
+	case 20:
+		_, err = g.h.r.PutCheckpoint(ws, name, g.checkpoint(ws, name))
 	}
 	g.reached[fmt.Sprintf("%d/%v", action, err == nil)]++
 }
@@ -251,8 +262,8 @@ func TestRandomOperationSequencesReplayToTheSameState(t *testing.T) {
 			t.Errorf("%s written %d times", kind, kinds[kind])
 		}
 	}
-	for action := 0; action <= 18; action++ {
-		if action != 15 && (reached[fmt.Sprintf("%d/true", action)] < 20 || reached[fmt.Sprintf("%d/false", action)] < 10) {
+	for action := 0; action <= 20; action++ {
+		if action != 15 && action != 19 && (reached[fmt.Sprintf("%d/true", action)] < 20 || reached[fmt.Sprintf("%d/false", action)] < 10) {
 			t.Errorf("action %d: %v %v", action, reached[fmt.Sprintf("%d/true", action)], reached[fmt.Sprintf("%d/false", action)])
 		}
 	}

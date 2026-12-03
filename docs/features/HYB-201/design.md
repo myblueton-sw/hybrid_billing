@@ -470,3 +470,25 @@ Step 4 change review (DBA, financial, tenant): CHANGES REQUIRED, fixed in step 4
 Security and public-contract review of step 5: APPROVE WITH NOTES. Accepted deviations: `vcentersim-v1` as a built-in profile, so a replayed connectors journal gains one settings record (the pin covers non-settings ops and the earlier profiles, verified against the pre-step-5 revision); the collector profile count and intake limits assertions updated; a separate verifier `system:vcentersim`; window artifacts bounded per workspace only and outside `TotalArtifacts`; windows registered with scan and bodies `not_run` land in intake state `rejected` (K5); `vm_history` artifacts never evicted; simulator expiry only through `FaultPlan.ExpiredBefore`; a host reset expressed by boot time; `process_restarted` refused for every other operation.
 
 - **Step 6.** Register windows only for workspaces vmhistory has admitted, and refuse a window before the intake workspace is created when `VMHistoryArtifacts` is 0, so the installation bound `vm_workspaces × intake_vm_history_artifacts` holds. Extend `linkMatches` (`apps/api/server/intakelink.go`) for collecting day subjects of `source_history`, scoped to the workspace. vmhistory never reads a window's intake `rejected` state as a security verdict or filters windows by it, and never shows it without the `not_run` reasons. The server start change for `process_restarted` (R1) and its pins are still owed. Adding `fetch_vm_history` or `source_history` to the server command enums is a public-contract change with its own review.
+
+## Step 6a review carry-forwards
+
+Change review of step 6a: CHANGES REQUIRED, corrected in the same step. A held counter is restated by every window, so the print-conflict guard holds (a profile unit change refuses the window) and an earlier day reads `collection_running` while a later day that restates its counter is open. Every journal write on the VM path is counted in the K4 shares, and share room is checked before a day collection starts. The settings notes state the start refusal for the shared journal bounds.
+
+- **Step 6b.**
+  - `source_bound_elsewhere` (C5), before any queue path exists.
+  - Rebind handling: a checkpoint that lies before the new binding's `From`.
+  - `resume_not_permitted`; today a refused resume stops the stream with `resume_refused`.
+  - The `vmhistory.collection_abandon` command.
+  - Re-collection with origins. Include the B1(2) test: a counter first stated by an abandoned or non-countable collection becomes countable once a later countable collection that redelivers it completes.
+  - A crash between `ReceivePage` and `PutCheckpoint`.
+  - Second-workspace tests for collections, checkpoints and the Collections port.
+  - Recheck the four-origin cap.
+- **Before any queue path.**
+  - Translate events, or record that the events stream is not collected.
+  - Make the window size, lag and attempts settings, or record them as a deviation.
+  - Count skipped samples durably and make the counts visible.
+- **Step 7.** No result over an expired window is complete or settled, and settlement never settles such a gap.
+- **Step 12.** The `vm_collect` queue command and the capacity and checkpoint reads are public contract.
+
+Re-review of the 6a corrections: APPROVE WITH NOTES. Further 6b items: a refused window's intake artifact is marked unavailable, or registration moves after a successful `ApplyWindow`; a test for `AccessLost(permission_withdrawn)` on a capability withdrawn mid-run and its resume. Step 12 shows refused windows in the checkpoints read.

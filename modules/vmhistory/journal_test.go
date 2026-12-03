@@ -103,6 +103,11 @@ func (r *Registry) state() string {
 	var out []string
 	r.mu.Lock()
 	out = append(out, fmt.Sprintf("admitted %d spent %v", len(r.locks), r.spent))
+	for ws, held := range r.marks {
+		for key, mark := range held.latest {
+			out = append(out, fmt.Sprintf("checkpoint %s %s %+v expired=%+v", ws, key, mark, held.expired[key]))
+		}
+	}
 	spaces, locks := map[string]map[string]*source{}, map[string]*sync.Mutex{}
 	for id, sources := range r.workspaces {
 		spaces[id], locks[id] = sources, r.locks[id]
@@ -291,11 +296,18 @@ func fullHistory(t *testing.T) (*harness, *memoryJournal, collections) {
 	if changed, err := h.r.ApplyWindow("ws1", "vc-1", window); err != nil || changed != 11 {
 		t.Fatalf("window: %d %v", changed, err)
 	}
+	for _, mark := range []Checkpoint{{Stream: StreamSamples, From: october, To: october.Add(time.Hour), Collection: "col-9"},
+		{Stream: StreamSamples, From: october.Add(time.Hour), To: october.Add(2 * time.Hour), Collection: "col-9", Expired: true}} {
+		if changed, err := h.r.PutCheckpoint("ws1", "vc-1", mark); err != nil || !changed {
+			t.Fatalf("checkpoint: %v %v", changed, err)
+		}
+	}
 	return h, journal, standings
 }
 
 var allKinds = []string{OpSettings, OpProfileInstall, OpProfilePropose, OpProfileApprove, OpProfileWithdraw, OpProfileClose, OpAdmit, OpAsset, OpSpan, OpPlacement, OpCounter, OpReadings,
-	OpOriginAdd, OpSpanVoid, OpPlacementVoid, OpCounterVoid, OpReadingVoid, OpProposal, OpProposalApprove, OpProposalWithdraw, OpProposalClose, OpWindow, OpWindowApplied}
+	OpOriginAdd, OpSpanVoid, OpPlacementVoid, OpCounterVoid, OpReadingVoid, OpProposal, OpProposalApprove, OpProposalWithdraw, OpProposalClose, OpWindow, OpWindowApplied,
+	OpCheckpoint}
 
 func TestEveryOpKindRoundTripsByteIdenticallyAndIsPinned(t *testing.T) {
 	_, journal, _ := fullHistory(t)
@@ -345,6 +357,7 @@ func TestEveryOpKindRoundTripsByteIdenticallyAndIsPinned(t *testing.T) {
 		"span_void":         "05bdec0cc7def5be",
 		"window":            "26b5cd224d6a573b",
 		"window_applied":    "62d75c1db273e0e1",
+		"checkpoint":        "31b2c5db3cb3829f",
 	}
 	for kind, sum := range pins {
 		if want[kind] != sum {

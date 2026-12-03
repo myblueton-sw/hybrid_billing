@@ -51,26 +51,27 @@ func (s Settings) valid() bool {
 }
 
 type Op struct {
-	Kind      string     `json:"kind,omitempty"`
-	At        time.Time  `json:"at,omitempty"`
-	Workspace string     `json:"workspace,omitempty"`
-	Source    string     `json:"source,omitempty"`
-	ID        string     `json:"id,omitempty"`
-	Settings  *Settings  `json:"settings,omitempty"`
-	Version   int        `json:"version,omitempty"`
-	Profile   *Profile   `json:"profile,omitempty"`
-	Actor     string     `json:"actor,omitempty"`
-	Asset     *Asset     `json:"asset,omitempty"`
-	Span      *Span      `json:"span,omitempty"`
-	Placement *Placement `json:"placement,omitempty"`
-	Counter   *Counter   `json:"counter,omitempty"`
-	Readings  []Reading  `json:"readings,omitempty"`
-	Unix      int64      `json:"unix,omitempty"`
-	Revision  int        `json:"revision,omitempty"`
-	Void      VoidReason `json:"void,omitempty"`
-	Proposal  *Proposal  `json:"proposal,omitempty"`
-	Window    *Window    `json:"window,omitempty"`
-	Reason    string     `json:"reason,omitempty"`
+	Kind       string      `json:"kind,omitempty"`
+	At         time.Time   `json:"at,omitempty"`
+	Workspace  string      `json:"workspace,omitempty"`
+	Source     string      `json:"source,omitempty"`
+	ID         string      `json:"id,omitempty"`
+	Settings   *Settings   `json:"settings,omitempty"`
+	Version    int         `json:"version,omitempty"`
+	Profile    *Profile    `json:"profile,omitempty"`
+	Actor      string      `json:"actor,omitempty"`
+	Asset      *Asset      `json:"asset,omitempty"`
+	Span       *Span       `json:"span,omitempty"`
+	Placement  *Placement  `json:"placement,omitempty"`
+	Counter    *Counter    `json:"counter,omitempty"`
+	Readings   []Reading   `json:"readings,omitempty"`
+	Unix       int64       `json:"unix,omitempty"`
+	Revision   int         `json:"revision,omitempty"`
+	Void       VoidReason  `json:"void,omitempty"`
+	Proposal   *Proposal   `json:"proposal,omitempty"`
+	Window     *Window     `json:"window,omitempty"`
+	Reason     string      `json:"reason,omitempty"`
+	Checkpoint *Checkpoint `json:"checkpoint,omitempty"`
 }
 
 type Recorder interface {

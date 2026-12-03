@@ -237,7 +237,10 @@ func (s *Server) runWorker() {
 	}()
 	go func() {
 		defer s.workers.Done()
-		every(collectEvery, s.stop, s.collectWake, func() { s.drainCollect() })
+		every(collectEvery, s.stop, s.collectWake, func() {
+			s.drainCollect()
+			s.drainVMCollect()
+		})
 	}()
 	go func() {
 		defer s.workers.Done()

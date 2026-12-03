@@ -8,13 +8,28 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/intake"
 )
 
-const intakePeriod = "2006-01"
+const (
+	intakePeriod    = "2006-01"
+	intakeDayPeriod = "2006-01-02"
+)
 
 type intakeLinker struct {
 	server *Server
 }
 
+func vmLinkMatches(view connectors.CollectionView, at intake.Subject) bool {
+	start, err := time.Parse(intakeDayPeriod, at.Period)
+	about := view.Subject
+	state := view.State
+	return err == nil && (state == connectors.Collecting || state == connectors.Interrupted || state == connectors.Completed) && about.Operation == connectors.FetchVMHistory &&
+		about.Kind == connectors.SourceHistory && about.WorkspaceID == at.WorkspaceID && about.Provider == at.Provider && about.ScopeID == at.Scope &&
+		about.PeriodStart.Equal(start) && about.PeriodEnd.Equal(start.Add(24*time.Hour))
+}
+
 func linkMatches(view connectors.CollectionView, at intake.Subject) bool {
+	if at.Purpose == intake.PurposeVMHistory {
+		return vmLinkMatches(view, at)
+	}
 	start, err := time.Parse(intakePeriod, at.Period)
 	about := view.Subject
 	return err == nil && view.State == connectors.Completed && about.Kind == connectors.ProviderOriginal &&

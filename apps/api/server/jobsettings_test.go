@@ -16,10 +16,13 @@ func TestJobSettingDefaults(t *testing.T) {
 	}
 	limits := d.jobLimits()
 	cleanup := limits.Kinds[cleanupKind]
-	if limits.Jobs != jobsPerSpace || limits.Attempts != 10 || limits.Changes != 100000 || limits.UnknownDisplay != jobs.UnknownAlways || len(limits.Kinds) != 3 ||
+	if limits.Jobs != jobsPerSpace || limits.Attempts != 10 || limits.Changes != 100000 || limits.UnknownDisplay != jobs.UnknownAlways || len(limits.Kinds) != 4 ||
 		cleanup.PerType != 1 || cleanup.PerWorkspace != 1 || cleanup.Batch != 1 || !cleanup.Repeatable || cleanup.Cancellable ||
 		len(cleanup.Workers) != 1 || cleanup.Workers[0] != cleanupWorker {
 		t.Errorf("the default limits %+v", limits)
+	}
+	if vm := limits.Kinds[vmCollectKind]; vm.PerType != 8 || vm.PerWorkspace != 2 || vm.Batch != 1 || vm.Repeatable || vm.Cancellable || len(vm.Workers) != 1 || vm.Workers[0] != collectorWorker {
+		t.Errorf("the vm collection kind %+v", vm)
 	}
 	if d.JobQueueDelaySeconds != 300 || d.JobRetentionDays != 30 || d.JobTerminalKept != 100 {
 		t.Errorf("the default retention %+v", d)

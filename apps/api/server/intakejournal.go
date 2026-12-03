@@ -98,6 +98,7 @@ func (s *Server) openIntakeJournal() (bool, error) {
 		return false, err
 	}
 	s.intakeJournal = journal
+	s.vmShares.add(vmIntakeUse(read.ops), 0)
 	return false, p.markUnavailable()
 }
 

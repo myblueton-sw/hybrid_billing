@@ -210,9 +210,16 @@ func TestADamagedConnectorJournalFailsClosed(t *testing.T) {
 		}
 	}
 	dir, at := journalled(t)
-	small := func(a *AccessSettings) { a.ConnectorJournalMiB = 1 }
+	tiny := func(a *AccessSettings) { a.ConnectorJournalMiB = 1 }
+	if w, err := startedWorld(t, dir, at, tiny); !errors.Is(err, ErrConfig) || !strings.HasSuffix(err.Error(), "vm_connector_journal_share") {
+		if w != nil {
+			w.close()
+		}
+		t.Errorf("a bound of one MiB below a year of vm history: %v", err)
+	}
+	small := func(a *AccessSettings) { a.ConnectorJournalMiB, a.VMWorkspaces, a.VMSources = 45, 1, 1 }
 	if w, err := startedWorld(t, dir, at, small); err != nil {
-		t.Errorf("a journal within a bound of one MiB: %v", err)
+		t.Errorf("a journal within a small bound that holds a year of vm history: %v", err)
 	} else {
 		w.close()
 	}
@@ -259,7 +266,8 @@ func TestAStartAfterTheSettingsOrTheFixtureChanged(t *testing.T) {
 	defer func() { simulatorDigest = original }()
 	simulatorDigest = func() string { return strings.Repeat("ab", 32) }
 	lowered := func(a *AccessSettings) {
-		a.ConnectorCollections, a.ConnectorParts, a.ConnectorPages, a.ConnectorEvidenceDays, a.ConnectorValidateAttempts = 2, 1, 1, 1, 1
+		a.ConnectorCollections, a.ConnectorParts, a.ConnectorPages, a.ConnectorEvidenceDays, a.ConnectorValidateAttempts = vmCollectionsPerSourceYear, 1, 1, 1, 1
+		a.VMWorkspaces, a.VMSources = 1, 1
 	}
 	again, err := startedWorld(t, dir, w.clock(), lowered)
 	if err != nil {

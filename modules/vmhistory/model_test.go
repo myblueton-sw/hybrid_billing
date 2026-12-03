@@ -3,6 +3,7 @@ package vmhistory
 import (
 	"fmt"
 	"math/big"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -27,8 +28,16 @@ type mCounter struct {
 	id, asset, print string
 	gap              int64
 	factor           int64
+	spec             Counter
 	voided           bool
 	reason           VoidReason
+}
+
+type mGroup struct {
+	spec   MeterGroup
+	print  string
+	voided bool
+	reason VoidReason
 }
 
 type mReading struct {
@@ -49,6 +58,7 @@ type world struct {
 	spans    []*mSpan
 	counters []*mCounter
 	readings []*mReading
+	groups   []*mGroup
 	sequence uint64
 }
 
@@ -131,7 +141,7 @@ func (w *world) putAsset(id string, kind AssetKind, created, deleted int64, revi
 				continue
 			}
 			for _, reading := range w.live(counter.id) {
-				if !within(created, deleted, reading.at, reading.at) {
+				if !within(created, deleted, reading.at-counter.spec.Interval, reading.at) {
 					return ErrRejected
 				}
 			}
@@ -224,9 +234,37 @@ func (w *world) voidSpan(id string, reason VoidReason) (State, error) {
 	return Voided, nil
 }
 
+var (
+	modelFactors = map[Quantity]map[string]int64{
+		QuantityEnergy:     {"J": 1, "kJ": 1000, "MJ": 1000000, "Wh": 3600, "kWh": 3600000, "MWh": 3600000000},
+		QuantityPower:      {"W": 1, "kW": 1000},
+		QuantityCPUUsed:    {"MHz": 1, "GHz": 1000},
+		QuantityMemoryUsed: {"B": 1, "kB": 1000, "KiB": 1024, "MiB": 1048576},
+	}
+	modelKinds  = map[Quantity][]CounterKind{QuantityEnergy: {KindCumulative, KindInterval}, QuantityPower: {KindLevel}, QuantityCPUUsed: {KindLevel}, QuantityMemoryUsed: {KindLevel}}
+	modelGroups = map[Quantity]string{QuantityEnergy: "energy", QuantityPower: "energy", QuantityCPUUsed: "cpu_used", QuantityMemoryUsed: "memory_used"}
+)
+
+func modelFormed(spec Counter, limits Limits) int64 {
+	factor := modelFactors[spec.Quantity][spec.Unit]
+	kinds, roles := modelKinds[spec.Quantity], map[Role]bool{"": true, RolePrimary: true, RoleRedundant: true, RoleEstimate: true}
+	known := false
+	for _, kind := range kinds {
+		known = known || kind == spec.Kind
+	}
+	interval := spec.Interval == 0
+	if spec.Kind != KindCumulative {
+		interval = spec.Interval > 0 && 86400%spec.Interval == 0
+	}
+	if factor == 0 || !known || !roles[spec.Role] || !interval || spec.MaxGap < 1 || spec.MaxGap > limits.MaxGap || spec.ID == "" || spec.Asset == "" || (spec.Meter != "" && spec.Meter != "m1") {
+		return 0
+	}
+	return factor
+}
+
 func (w *world) putCounter(spec Counter) (State, error) {
-	factor := map[string]int64{"Wh": 1, "kWh": 1000}[spec.Unit]
-	if factor == 0 || spec.MaxGap < 1 || spec.MaxGap > w.limits.MaxGap {
+	factor := modelFormed(spec, w.limits)
+	if factor == 0 {
 		return "", ErrInvalid
 	}
 	if w.assets[spec.Asset] == nil {
@@ -241,14 +279,21 @@ func (w *world) putCounter(spec Counter) (State, error) {
 	}
 	count := 0
 	for _, other := range w.counters {
-		if other.asset == spec.Asset {
-			count++
+		if other.asset != spec.Asset {
+			continue
+		}
+		count++
+		if mine, theirs := spec, other.spec; spec.Meter != "" && !other.voided && theirs.Meter == spec.Meter {
+			mine.ID, theirs.ID = "", ""
+			if mine != theirs {
+				return "", ErrRejected
+			}
 		}
 	}
 	if count >= w.limits.Counters {
 		return "", ErrLimit
 	}
-	w.counters = append(w.counters, &mCounter{id: spec.ID, asset: spec.Asset, print: print, gap: spec.MaxGap, factor: factor})
+	w.counters = append(w.counters, &mCounter{id: spec.ID, asset: spec.Asset, print: print, gap: spec.MaxGap, factor: factor, spec: spec})
 	w.touch(spec.Asset)
 	return Live, nil
 }
@@ -309,6 +354,11 @@ func (w *world) putReadings(id string, batch []mInput) ([]State, error) {
 		return nil, ErrLimit
 	}
 	owner := w.assets[meter.asset]
+	for _, input := range batch {
+		if meter.spec.Kind != KindCumulative && input.at%meter.spec.Interval != 0 {
+			return nil, ErrInvalid
+		}
+	}
 	states := make([]State, len(batch))
 	var fresh []mInput
 	stale, added := false, 0
@@ -339,7 +389,7 @@ func (w *world) putReadings(id string, batch []mInput) ([]State, error) {
 		after[held.at] = held.generation
 	}
 	for _, input := range fresh {
-		if !within(owner.created, owner.deleted, input.at, input.at) || input.at > w.now {
+		if !within(owner.created, owner.deleted, input.at-meter.spec.Interval, input.at) || input.at > w.now {
 			return nil, ErrRejected
 		}
 		after[input.at] = input.generation
@@ -353,6 +403,9 @@ func (w *world) putReadings(id string, batch []mInput) ([]State, error) {
 		if after[times[index]] < after[times[index-1]] {
 			return nil, ErrRejected
 		}
+	}
+	if len(times) > 0 && !w.epochsApart(meter, times[0]-meter.spec.Interval, times[len(times)-1]) {
+		return nil, ErrRejected
 	}
 	stored := 0
 	for _, held := range w.readings {
@@ -374,6 +427,30 @@ func (w *world) putReadings(id string, batch []mInput) ([]State, error) {
 	}
 	w.touch(meter.asset)
 	return states, nil
+}
+
+func (w *world) epochsApart(meter *mCounter, from, to int64) bool {
+	if meter.spec.Meter == "" {
+		return true
+	}
+	for _, other := range w.counters {
+		if other == meter || other.voided || other.asset != meter.asset || other.spec.Meter != meter.spec.Meter {
+			continue
+		}
+		live := w.live(other.id)
+		if len(live) == 0 {
+			continue
+		}
+		first, last := live[0].at-other.spec.Interval, live[len(live)-1].at
+		switch {
+		case to < first || last < from:
+		case to == first && to%86400 == 0:
+		case last == from && last%86400 == 0:
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 func (w *world) voidReading(id string, at int64, revision int, reason VoidReason) (State, error) {
@@ -406,26 +483,42 @@ type mSegment struct {
 	meter    string
 }
 
+func (w *world) segmentsOf(meter *mCounter) []mSegment {
+	var out []mSegment
+	live := w.live(meter.id)
+	if meter.spec.Kind != KindCumulative {
+		for _, held := range live {
+			amount := new(big.Int).Set(held.micro)
+			if meter.spec.Kind == KindLevel {
+				amount.Mul(amount, big.NewInt(meter.spec.Interval))
+			}
+			out = append(out, mSegment{from: held.at - meter.spec.Interval, to: held.at, kind: "paired", energy: amount, meter: meter.id})
+		}
+		return out
+	}
+	for index := 1; index < len(live); index++ {
+		a, b := live[index-1], live[index]
+		part := mSegment{from: a.at, to: b.at, meter: meter.id, kind: "paired", energy: new(big.Int).Sub(b.micro, a.micro)}
+		switch {
+		case a.generation != b.generation:
+			part.kind = CounterReset
+		case part.energy.Sign() < 0:
+			part.kind = CounterDecrease
+		case b.at-a.at > meter.gap:
+			part.kind = CounterGap
+		}
+		out = append(out, part)
+	}
+	return out
+}
+
 func (w *world) segments(asset string) (out []mSegment, meters []string) {
 	for _, meter := range w.counters {
 		if meter.asset != asset || meter.voided {
 			continue
 		}
 		meters = append(meters, meter.id)
-		live := w.live(meter.id)
-		for index := 1; index < len(live); index++ {
-			a, b := live[index-1], live[index]
-			part := mSegment{from: a.at, to: b.at, meter: meter.id, kind: "paired", energy: new(big.Int).Sub(b.micro, a.micro)}
-			switch {
-			case a.generation != b.generation:
-				part.kind = CounterReset
-			case part.energy.Sign() < 0:
-				part.kind = CounterDecrease
-			case b.at-a.at > meter.gap:
-				part.kind = CounterGap
-			}
-			out = append(out, part)
-		}
+		out = append(out, w.segmentsOf(meter)...)
 	}
 	sort.Strings(meters)
 	return out, meters
@@ -434,6 +527,163 @@ func (w *world) segments(asset string) (out []mSegment, meters []string) {
 func microText(value *big.Int) string {
 	text := new(big.Rat).SetFrac(value, big.NewInt(1000000)).FloatString(6)
 	return strings.TrimRight(strings.TrimRight(text, "0"), ".")
+}
+
+func modelWattHours(joules *big.Int) string {
+	if new(big.Int).Mod(joules, big.NewInt(3600)).Sign() != 0 {
+		return ""
+	}
+	return microText(new(big.Int).Quo(joules, big.NewInt(3600)))
+}
+
+type mFigure struct {
+	meter   *mCounter
+	sum     *big.Int
+	seconds int64
+	counted bool
+	full    bool
+}
+
+type mOutcome struct {
+	result             string
+	reasons            []string
+	covered, uncovered int64
+	figures            []mFigure
+	total              *big.Int
+}
+
+func (w *world) class(meter *mCounter) string {
+	for _, group := range w.groups {
+		if !group.voided && group.spec.Additive && group.spec.Asset == meter.asset {
+			for _, member := range group.spec.Members {
+				if member == meter.id {
+					return "group:" + group.spec.ID
+				}
+			}
+		}
+	}
+	return "counter:" + meter.id
+}
+
+func (w *world) measure(asset, group string, start, end int64) (mOutcome, bool) {
+	out := mOutcome{result: Incomplete, uncovered: end - start}
+	var meters []*mCounter
+	for _, meter := range w.counters {
+		if meter.asset == asset && !meter.voided && modelGroups[meter.spec.Quantity] == group {
+			meters = append(meters, meter)
+		}
+	}
+	if len(meters) == 0 {
+		return out, false
+	}
+	sort.Slice(meters, func(a, b int) bool { return meters[a].id < meters[b].id })
+	found := map[string]bool{}
+	unstated, primaries := false, 0
+	total, contributes := new(big.Int), false
+	type classed struct {
+		mSegment
+		class string
+	}
+	var primary []classed
+	for _, meter := range meters {
+		unstated = unstated || meter.spec.Role == ""
+		entry := mFigure{meter: meter, sum: new(big.Int), full: true}
+		covered := map[int64]bool{}
+		for _, part := range w.segmentsOf(meter) {
+			if part.to <= start || part.from >= end {
+				continue
+			}
+			for second := part.from; second < part.to; second++ {
+				covered[second] = true
+			}
+			if meter.spec.Role == RolePrimary {
+				primary = append(primary, classed{part, w.class(meter)})
+			}
+			if part.kind != "paired" || part.from < start || part.to > end {
+				entry.full = false
+				continue
+			}
+			entry.sum.Add(entry.sum, part.energy)
+			entry.seconds += part.to - part.from
+			entry.counted = true
+		}
+		for second := start; second < end; second++ {
+			entry.full = entry.full && covered[second]
+		}
+		if meter.spec.Role == RolePrimary {
+			primaries++
+			if entry.counted {
+				total.Add(total, entry.sum)
+				contributes = true
+			}
+		}
+		out.figures = append(out.figures, entry)
+	}
+	if primaries == 0 {
+		out.reasons = []string{NoCounter}
+		if unstated {
+			out.reasons = append(out.reasons, RoleUnstated)
+		}
+		return out, true
+	}
+	read := int64(0)
+	for second := start; second < end; second++ {
+		inAny, inPaired := false, false
+		for _, part := range primary {
+			if second >= part.from && second < part.to {
+				inAny = true
+				inPaired = inPaired || (part.kind == "paired" && part.from >= start && part.to <= end)
+			}
+		}
+		if inAny {
+			read++
+		}
+		if inPaired {
+			out.covered++
+		}
+	}
+	out.uncovered = end - start - out.covered
+	found[NotRead] = read < end-start
+	for index, a := range primary {
+		if a.kind != "paired" {
+			found[a.kind] = true
+			continue
+		}
+		if a.from < start || a.to > end {
+			found[BoundaryNotRead] = true
+		}
+		for _, b := range primary[:index] {
+			if b.kind == "paired" && a.class != b.class && a.from < b.to && b.from < a.to {
+				found[CountersOverlap] = true
+			}
+		}
+	}
+	for _, reason := range []string{CountersOverlap, CounterReset, CounterDecrease, CounterGap, BoundaryNotRead, NotRead} {
+		if found[reason] {
+			out.reasons = append(out.reasons, reason)
+		}
+	}
+	clean := len(out.reasons) == 0 && out.uncovered == 0
+	if unstated {
+		out.reasons = append(out.reasons, RoleUnstated)
+	}
+	for _, entry := range out.figures {
+		if !clean || entry.meter.spec.Role != RoleRedundant || !entry.full {
+			continue
+		}
+		gap := new(big.Int).Sub(entry.sum, total)
+		if gap.Abs(gap).Mul(gap, big.NewInt(10000)).Cmp(new(big.Int).Mul(total, big.NewInt(200))) > 0 {
+			out.reasons = append(out.reasons, MetersDisagree)
+			break
+		}
+	}
+	if contributes && !found[CountersOverlap] {
+		out.total = total
+	}
+	if len(out.reasons) == 0 {
+		out.result = Complete
+	}
+	return out, true
 }
 
 func (w *world) usage(asset string, from, to int64) (Result, bool) {
@@ -458,9 +708,6 @@ func (w *world) usage(asset string, from, to int64) (Result, bool) {
 	entries := map[string]*sums{}
 	var missing [3]bool
 	configuration := Configuration{}
-	segments, meters := w.segments(asset)
-	energy := Energy{}
-	read := int64(0)
 	for second := start; second < end; second++ {
 		for _, span := range w.spans {
 			if span.asset != asset || span.voided || second < span.from || second >= span.to {
@@ -484,19 +731,6 @@ func (w *world) usage(asset string, from, to int64) (Result, bool) {
 				}
 				entry.values[index].Add(entry.values[index], value)
 			}
-		}
-		inAny, inPaired := false, false
-		for _, part := range segments {
-			if second >= part.from && second < part.to {
-				inAny = true
-				inPaired = inPaired || (part.kind == "paired" && part.from >= start && part.to <= end)
-			}
-		}
-		if inAny {
-			read++
-		}
-		if inPaired {
-			energy.Covered++
 		}
 	}
 	configuration.Uncovered = out.Window - configuration.Covered
@@ -530,67 +764,117 @@ func (w *world) usage(asset string, from, to int64) (Result, bool) {
 	}
 	configuration.Result = map[bool]string{true: Complete, false: Incomplete}[len(configuration.Reasons) == 0]
 	out.Configuration = configuration
-	energy.Uncovered = out.Window - energy.Covered
-	energy.Result = Incomplete
-	if len(meters) == 0 {
-		energy.Covered, energy.Uncovered = 0, out.Window
-		energy.Reasons = []string{NoCounter}
-		out.Energy = energy
-		return out, false
+	measured, metered := w.measure(asset, "energy", start, end)
+	energy := Energy{Result: measured.result, Reasons: measured.reasons, Covered: measured.covered, Uncovered: measured.uncovered}
+	if !metered {
+		energy = Energy{Result: Incomplete, Reasons: []string{NoCounter}, Uncovered: out.Window}
 	}
-	found := map[string]bool{NotRead: read < out.Window}
-	perMeter := map[string]*CounterEnergy{}
-	sumsOf := map[string]*big.Int{}
-	total, any := new(big.Int), false
-	var counting []mSegment
-	for _, part := range segments {
-		if part.to <= start || part.from >= end {
-			continue
+	for _, entry := range measured.figures {
+		listed := CounterEnergy{Counter: entry.meter.id, Quantity: entry.meter.spec.Quantity, Role: entry.meter.spec.Role}
+		if entry.counted {
+			listed.Seconds, listed.Joules, listed.Energy = entry.seconds, microText(entry.sum), modelWattHours(entry.sum)
 		}
-		if part.kind != "paired" {
-			found[part.kind] = true
-			continue
-		}
-		counting = append(counting, part)
-		if part.from < start || part.to > end {
-			found[BoundaryNotRead] = true
-			continue
-		}
-		if sumsOf[part.meter] == nil {
-			sumsOf[part.meter] = new(big.Int)
-			perMeter[part.meter] = &CounterEnergy{Counter: part.meter}
-		}
-		sumsOf[part.meter].Add(sumsOf[part.meter], part.energy)
-		perMeter[part.meter].Seconds += part.to - part.from
-		total.Add(total, part.energy)
-		any = true
+		energy.Counters = append(energy.Counters, listed)
 	}
-	for index, a := range counting {
-		for _, b := range counting[:index] {
-			if a.meter != b.meter && a.from < b.to && b.from < a.to {
-				found[CountersOverlap] = true
+	if measured.total != nil {
+		energy.Joules, energy.Total = microText(measured.total), modelWattHours(measured.total)
+	}
+	out.Energy = energy
+	for _, group := range []string{"cpu_used", "memory_used"} {
+		measured, present := w.measure(asset, group, start, end)
+		if !present {
+			continue
+		}
+		used := Measured{Quantity: Quantity(group), Unit: map[string]string{"cpu_used": "MHz-s", "memory_used": "B-s"}[group], Result: measured.result, Reasons: measured.reasons, Covered: measured.covered, Uncovered: measured.uncovered}
+		for _, entry := range measured.figures {
+			listed := CounterAmount{Counter: entry.meter.id, Role: entry.meter.spec.Role}
+			if entry.counted {
+				listed.Seconds, listed.Amount = entry.seconds, microText(entry.sum)
+			}
+			used.Counters = append(used.Counters, listed)
+		}
+		if measured.total != nil {
+			used.Total = microText(measured.total)
+		}
+		out.Used = append(out.Used, used)
+	}
+	return out, metered
+}
+
+func (w *world) group(id string) *mGroup {
+	for _, held := range w.groups {
+		if held.spec.ID == id {
+			return held
+		}
+	}
+	return nil
+}
+
+func (w *world) putGroup(spec MeterGroup) (State, error) {
+	members := append([]string(nil), spec.Members...)
+	sort.Strings(members)
+	known := spec.Group == "energy" || spec.Group == "cpu_used" || spec.Group == "memory_used"
+	if !known || len(members) < 2 || len(members) > w.limits.Counters || spec.ID == "" || spec.Asset == "" {
+		return "", ErrInvalid
+	}
+	for index := 1; index < len(members); index++ {
+		if members[index] == members[index-1] {
+			return "", ErrInvalid
+		}
+	}
+	spec.Members = members
+	if w.assets[spec.Asset] == nil {
+		return "", ErrNotFound
+	}
+	print := fmt.Sprintf("%s|%s|%v|%v", spec.Asset, spec.Group, members, spec.Additive)
+	if earlier := w.group(spec.ID); earlier != nil {
+		if earlier.print != print {
+			return "", ErrConflict
+		}
+		return map[bool]State{true: Voided, false: Live}[earlier.voided], nil
+	}
+	for _, member := range members {
+		meter := w.counter(member)
+		switch {
+		case meter == nil:
+			return "", ErrNotFound
+		case meter.asset != spec.Asset || meter.voided || meter.spec.Role != RolePrimary || modelGroups[meter.spec.Quantity] != spec.Group:
+			return "", ErrRejected
+		}
+		for _, other := range w.groups {
+			if !other.voided && other.spec.Asset == spec.Asset && slices.Contains(other.spec.Members, member) {
+				return "", ErrRejected
 			}
 		}
 	}
-	for _, id := range meters {
-		entry := CounterEnergy{Counter: id}
-		if perMeter[id] != nil {
-			entry = *perMeter[id]
-			entry.Energy = microText(sumsOf[id])
-		}
-		energy.Counters = append(energy.Counters, entry)
-	}
-	for _, reason := range []string{CountersOverlap, CounterReset, CounterDecrease, CounterGap, BoundaryNotRead, NotRead} {
-		if found[reason] {
-			energy.Reasons = append(energy.Reasons, reason)
+	count := 0
+	for _, other := range w.groups {
+		if other.spec.Asset == spec.Asset {
+			count++
 		}
 	}
-	if any && !found[CountersOverlap] {
-		energy.Total = microText(total)
+	if count >= w.limits.Counters {
+		return "", ErrLimit
 	}
-	if len(energy.Reasons) == 0 {
-		energy.Result = Complete
+	w.groups = append(w.groups, &mGroup{spec: spec, print: print})
+	w.touch(spec.Asset)
+	return Live, nil
+}
+
+func (w *world) voidGroup(id string, reason VoidReason) (State, error) {
+	if !reason.known() {
+		return "", ErrInvalid
 	}
-	out.Energy = energy
-	return out, true
+	held := w.group(id)
+	switch {
+	case held == nil:
+		return "", ErrNotFound
+	case held.voided && held.reason != reason:
+		return "", ErrConflict
+	case held.voided:
+		return Voided, nil
+	}
+	held.voided, held.reason = true, reason
+	w.touch(held.spec.Asset)
+	return Voided, nil
 }

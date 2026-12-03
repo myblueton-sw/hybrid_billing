@@ -2,7 +2,6 @@ package vmhistory
 
 import (
 	"math/big"
-	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -46,6 +45,7 @@ type asset struct {
 	spans    int
 	live     []*span
 	counters []*counter
+	groups   []*meterGroup
 	change   uint64
 }
 
@@ -53,6 +53,7 @@ type source struct {
 	assets   map[string]*asset
 	spans    map[string]*span
 	counters map[string]*counter
+	groups   map[string]*meterGroup
 	sequence uint64
 }
 
@@ -74,48 +75,6 @@ func NewRegistry(limits Limits, clock func() time.Time) (*Registry, error) {
 		return nil, ErrInvalid
 	}
 	return &Registry{built: true, limits: limits.withDefaults(), clock: clock, workspaces: map[string]map[string]*source{}, locks: map[string]*sync.Mutex{}}, nil
-}
-
-func (r *Registry) tick() (time.Time, bool) {
-	if r == nil {
-		return time.Time{}, false
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if !r.built {
-		return time.Time{}, false
-	}
-	if read := r.clock().UTC().Round(0); read.After(r.now) {
-		r.now = read
-	}
-	return r.now, true
-}
-
-func (r *Registry) enter(workspaceID string) (map[string]*source, func()) {
-	r.mu.Lock()
-	lock, sources := r.locks[workspaceID], r.workspaces[workspaceID]
-	r.mu.Unlock()
-	if lock == nil {
-		return nil, func() {}
-	}
-	lock.Lock()
-	return sources, lock.Unlock
-}
-
-func (r *Registry) admit(workspaceID string) (map[string]*source, func(), error) {
-	r.mu.Lock()
-	lock, sources := r.locks[workspaceID], r.workspaces[workspaceID]
-	if lock == nil {
-		if len(r.locks) >= r.limits.Workspaces {
-			r.mu.Unlock()
-			return nil, func() {}, ErrLimit
-		}
-		lock, sources = &sync.Mutex{}, map[string]*source{}
-		r.locks[workspaceID], r.workspaces[workspaceID] = lock, sources
-	}
-	r.mu.Unlock()
-	lock.Lock()
-	return sources, lock.Unlock, nil
 }
 
 func join(fields ...string) string {
@@ -195,7 +154,7 @@ func (r *Registry) PutAsset(workspaceID, name string, spec Asset) error {
 			return ErrRejected
 		}
 		for _, meter := range held.counters {
-			if count := len(meter.live); meter.state == Live && count > 0 && !revised.holds(meter.live[0].spec.At, meter.live[count-1].spec.At) {
+			if first, last, held := meter.reach(); meter.state == Live && held && !revised.holds(first, last) {
 				return ErrRejected
 			}
 		}
@@ -207,7 +166,7 @@ func (r *Registry) PutAsset(workspaceID, name string, spec Asset) error {
 		return ErrLimit
 	}
 	if home == nil {
-		home = &source{assets: map[string]*asset{}, spans: map[string]*span{}, counters: map[string]*counter{}}
+		home = &source{assets: map[string]*asset{}, spans: map[string]*span{}, counters: map[string]*counter{}, groups: map[string]*meterGroup{}}
 		sources[name] = home
 	}
 	held = &asset{spec: spec, print: print}
@@ -302,7 +261,7 @@ func (r *Registry) VoidSpan(workspaceID, name, id string, reason VoidReason) (St
 
 func (r *Registry) PutCounter(workspaceID, name string, spec Counter) (State, error) {
 	_, built := r.tick()
-	if !built || !validID(workspaceID) || !validID(name) || !validID(spec.ID) || !validID(spec.Asset) || energyUnits[spec.Unit] == nil || spec.MaxGap < 1 || spec.MaxGap > r.limits.MaxGap {
+	if !built || !validID(workspaceID) || !validID(name) || !spec.formed(r.limits) {
 		return "", ErrInvalid
 	}
 	sources, unlock := r.enter(workspaceID)
@@ -312,17 +271,20 @@ func (r *Registry) PutCounter(workspaceID, name string, spec Counter) (State, er
 		return "", ErrNotFound
 	}
 	owner := home.assets[spec.Asset]
-	print := join(spec.Asset, spec.Unit, strconv.FormatInt(spec.MaxGap, 10))
+	print := join(spec.Asset, spec.Unit, strconv.FormatInt(spec.MaxGap, 10), string(spec.Quantity), string(spec.Kind), string(spec.Role), strconv.FormatInt(spec.Interval, 10), spec.Meter)
 	if earlier := home.counters[spec.ID]; earlier != nil {
 		if earlier.print != print {
 			return "", ErrConflict
 		}
 		return earlier.state, nil
 	}
+	if !owner.epochFits(spec) {
+		return "", ErrRejected
+	}
 	if len(owner.counters) >= r.limits.Counters {
 		return "", ErrLimit
 	}
-	made := &counter{spec: spec, print: print, owner: owner, factor: energyUnits[spec.Unit], state: Live, readings: map[int64]*reading{}}
+	made := &counter{spec: spec, print: print, owner: owner, factor: spec.factor(), state: Live, readings: map[int64]*reading{}}
 	position := sort.Search(len(owner.counters), func(index int) bool { return owner.counters[index].spec.ID > spec.ID })
 	owner.counters = append(owner.counters, nil)
 	copy(owner.counters[position+1:], owner.counters[position:])
@@ -385,6 +347,11 @@ func (r *Registry) PutReadings(workspaceID, name, id string, specs []Reading) ([
 	}
 	meter := home.counters[id]
 	owner := meter.owner
+	for _, spec := range specs {
+		if !meter.spec.aligned(spec.At) {
+			return nil, ErrInvalid
+		}
+	}
 	states := make([]State, len(specs))
 	made := make([]*reading, len(specs))
 	fresh, stale, added := 0, false, 0
@@ -419,7 +386,7 @@ func (r *Registry) PutReadings(workspaceID, name, id string, specs []Reading) ([
 		if entry == nil {
 			continue
 		}
-		if !owner.holds(entry.spec.At, entry.spec.At) || entry.spec.At.After(now) {
+		if !owner.holds(meter.spec.opens(entry.spec.At), entry.spec.At) || entry.spec.At.After(now) {
 			return nil, ErrRejected
 		}
 		replaced[entry.spec.At.Unix()] = true
@@ -440,6 +407,9 @@ func (r *Registry) PutReadings(workspaceID, name, id string, specs []Reading) ([
 		if next[index].spec.Generation < next[index-1].spec.Generation {
 			return nil, ErrRejected
 		}
+	}
+	if !owner.epochsApart(meter, next) {
+		return nil, ErrRejected
 	}
 	if len(meter.readings)+added > r.limits.Readings {
 		return nil, ErrLimit
@@ -481,138 +451,4 @@ func (r *Registry) VoidReading(workspaceID, name, id string, at time.Time, revis
 	held.state, held.reason = Voided, reason
 	home.touch(meter.owner)
 	return Voided, nil
-}
-
-func (r *Registry) InstallProfile(stated Profile) (ProfileView, error) {
-	at, built := r.tick()
-	if !built {
-		return ProfileView{}, ErrInvalid
-	}
-	made, formed := stated.canonical()
-	if !formed {
-		return ProfileView{}, ErrInvalid
-	}
-	r.pmu.Lock()
-	defer r.pmu.Unlock()
-	if len(r.versions) > 0 {
-		if first := r.versions[0]; first.installed && reflect.DeepEqual(first.profile, made) {
-			return r.viewOf(first), nil
-		}
-		return ProfileView{}, ErrConflict
-	}
-	held := &version{number: 1, profile: made, installed: true, proposed: at, decided: at}
-	r.versions = append(r.versions, held)
-	return r.viewOf(held), nil
-}
-
-func (r *Registry) ProposeProfile(base int, stated Profile, proposer string) (ProfileView, error) {
-	at, built := r.tick()
-	if !built {
-		return ProfileView{}, ErrInvalid
-	}
-	made, formed := stated.canonical()
-	if !formed || base < 1 || !validID(proposer) {
-		return ProfileView{}, ErrInvalid
-	}
-	r.pmu.Lock()
-	defer r.pmu.Unlock()
-	if len(r.versions) == 0 {
-		return ProfileView{}, ErrRejected
-	}
-	if pending := r.pending; pending != nil {
-		if pending.number == base+1 && pending.proposer == proposer && reflect.DeepEqual(pending.profile, made) {
-			return r.viewOf(pending), nil
-		}
-		return ProfileView{}, ErrConflict
-	}
-	if base != len(r.versions) {
-		return ProfileView{}, ErrConflict
-	}
-	if reflect.DeepEqual(r.versions[base-1].profile, made) {
-		return ProfileView{}, ErrRejected
-	}
-	if len(r.versions) >= maxProfileVersions {
-		return ProfileView{}, ErrLimit
-	}
-	r.pending = &version{number: base + 1, profile: made, proposer: proposer, proposed: at}
-	return r.viewOf(r.pending), nil
-}
-
-func (r *Registry) ApproveProfile(number int, approver string, entitled func(actor string) bool) (ProfileView, error) {
-	at, built := r.tick()
-	if !built || number < 2 || !validID(approver) || entitled == nil {
-		return ProfileView{}, ErrInvalid
-	}
-	r.pmu.RLock()
-	pending := r.pending
-	var decided *version
-	if number <= len(r.versions) {
-		decided = r.versions[number-1]
-	}
-	var repeat ProfileView
-	if decided != nil {
-		repeat = r.viewOf(decided)
-	}
-	r.pmu.RUnlock()
-	switch {
-	case pending != nil && pending.number == number:
-	case decided != nil && decided.approver == approver:
-		return repeat, nil
-	case decided != nil:
-		return ProfileView{}, ErrConflict
-	default:
-		return ProfileView{}, ErrNotFound
-	}
-	if pending.proposer == approver || !entitled(pending.proposer) || !entitled(approver) {
-		return ProfileView{}, ErrRejected
-	}
-	r.pmu.Lock()
-	defer r.pmu.Unlock()
-	if r.pending != pending {
-		return ProfileView{}, ErrConflict
-	}
-	held := &version{number: number, profile: pending.profile, proposer: pending.proposer, approver: approver, proposed: pending.proposed, decided: at}
-	r.versions = append(r.versions, held)
-	r.pending = nil
-	return r.viewOf(held), nil
-}
-
-func (r *Registry) WithdrawProfile(number int, proposer string) error {
-	if _, built := r.tick(); !built || number < 2 || !validID(proposer) {
-		return ErrInvalid
-	}
-	r.pmu.Lock()
-	defer r.pmu.Unlock()
-	switch pending := r.pending; {
-	case pending == nil:
-		return ErrNotFound
-	case pending.number != number:
-		return ErrConflict
-	case pending.proposer != proposer:
-		return ErrRejected
-	}
-	r.pending = nil
-	return nil
-}
-
-func (r *Registry) CloseProfile(number int, trigger string, entitled func(actor string) bool) (ProfileView, error) {
-	at, built := r.tick()
-	if !built || number < 2 || !validID(trigger) || entitled == nil {
-		return ProfileView{}, ErrInvalid
-	}
-	r.pmu.Lock()
-	defer r.pmu.Unlock()
-	pending := r.pending
-	switch {
-	case pending == nil:
-		return ProfileView{}, ErrNotFound
-	case pending.number != number:
-		return ProfileView{}, ErrConflict
-	case entitled(pending.proposer):
-		return ProfileView{}, ErrRejected
-	}
-	closed := r.viewOf(pending)
-	closed.State, closed.Approver, closed.Decided = ProfileClosed, "", at
-	r.pending = nil
-	return closed, nil
 }

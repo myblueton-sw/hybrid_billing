@@ -148,7 +148,7 @@ func TestTheVMHistoryCapacityRead(t *testing.T) {
 		if err := registry.PutAsset(ws, "vc", vmhistory.Asset{ID: "h", Kind: vmhistory.Host, Created: created, Revision: 1}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := registry.PutCounter(ws, "vc", vmhistory.Counter{ID: "c", Asset: "h", Unit: "kWh", MaxGap: 900}); err != nil {
+		if _, err := registry.PutCounter(ws, "vc", vmhistory.Counter{ID: "c", Asset: "h", Unit: "kWh", MaxGap: 900, Quantity: vmhistory.QuantityEnergy, Kind: vmhistory.KindCumulative, Role: vmhistory.RolePrimary}); err != nil {
 			t.Fatal(err)
 		}
 		var readings []vmhistory.Reading

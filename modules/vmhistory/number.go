@@ -17,11 +17,6 @@ var (
 		"GiB": big.NewInt(1024 * 1024 * 1024),
 		"TiB": big.NewInt(1024 * 1024 * 1024 * 1024),
 	}
-	energyUnits = map[string]*big.Int{
-		"Wh":  big.NewInt(1),
-		"kWh": big.NewInt(1000),
-		"MWh": big.NewInt(1000 * 1000),
-	}
 	million = big.NewInt(1000 * 1000)
 )
 
@@ -69,7 +64,7 @@ func microOf(text string, factor *big.Int) (*big.Int, bool) {
 	return value.Mul(value, factor), true
 }
 
-func wattHours(micro *big.Int) string {
+func exact(micro *big.Int) string {
 	quotient, remainder := new(big.Int).QuoRem(micro, million, new(big.Int))
 	if remainder.Sign() == 0 {
 		return quotient.String()
@@ -77,4 +72,12 @@ func wattHours(micro *big.Int) string {
 	digits := remainder.String()
 	digits = strings.Repeat("0", maxFraction-len(digits)) + digits
 	return quotient.String() + "." + strings.TrimRight(digits, "0")
+}
+
+func wattHours(microJoules *big.Int) string {
+	quotient, remainder := new(big.Int).QuoRem(microJoules, wattHourJoules, new(big.Int))
+	if remainder.Sign() != 0 {
+		return ""
+	}
+	return exact(quotient)
 }

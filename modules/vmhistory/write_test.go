@@ -39,7 +39,7 @@ func TestConstructionAndForms(t *testing.T) {
 	}
 	for text, want := range map[string]string{"0": "0", "1": "1", "1.5": "1.5", "1.50": "1.5", "0.000001": "0.000001", "123456789012345.999999": "123456789012345.999999", "10.010": "10.01", "5.000000": "5",
 		"1234567890123456": "", "0.0000001": "", "1.": "", ".5": "", "": "", "-1": "", "1e3": "", "01.5": "", "1,5": "", "1.5 ": "", "1..5": "", "1.x": ""} {
-		value, formed := microOf(text, energyUnits["Wh"])
+		value, formed := microOf(text, joules["Wh"])
 		if formed != (want != "") || (formed && wattHours(value) != want) {
 			t.Errorf("value %q: %v %v", text, value, formed)
 		}
@@ -69,7 +69,7 @@ func TestConstructionAndForms(t *testing.T) {
 
 func mustMicro(t *testing.T, text, unit string) string {
 	t.Helper()
-	value, formed := microOf(text, energyUnits[unit])
+	value, formed := microOf(text, joules[unit])
 	if !formed {
 		t.Fatal(text)
 	}
@@ -285,7 +285,7 @@ func TestSpans(t *testing.T) {
 func TestCountersAndReadings(t *testing.T) {
 	h := newHarness(t, nil)
 	h.asset(Asset{ID: "vm-1", Kind: VM, Created: at(0), Deleted: at(100), Revision: 1})
-	good := Counter{ID: "c1", Asset: "vm-1", Unit: "kWh", MaxGap: 3600}
+	good := hb200(Counter{ID: "c1", Asset: "vm-1", Unit: "kWh", MaxGap: 3600})
 	for name, apply := range map[string]func(*Counter){"identifier": func(c *Counter) { c.ID = "" }, "asset": func(c *Counter) { c.Asset = "" }, "a distance of zero": func(c *Counter) { c.MaxGap = 0 },
 		"a negative distance": func(c *Counter) { c.MaxGap = -1 }, "a distance above the limit": func(c *Counter) { c.MaxGap = 7201 }} {
 		_, err := h.r.PutCounter("ws1", "vc-1", alter(good, apply))
@@ -490,7 +490,7 @@ func TestCountersAndReadings(t *testing.T) {
 	limited.asset(machine("vm-1"))
 	limited.counter("a", "vm-1", "Wh")
 	limited.counter("b", "vm-1", "Wh")
-	_, err = limited.r.PutCounter("ws1", "vc-1", Counter{ID: "c", Asset: "vm-1", Unit: "Wh", MaxGap: 1})
+	_, err = limited.r.PutCounter("ws1", "vc-1", hb200(Counter{ID: "c", Asset: "vm-1", Unit: "Wh", MaxGap: 1}))
 	wantErr(t, err, ErrLimit, "a third counter")
 	limited.read("a", rd(0, "1", 1), rd(1, "2", 1))
 	if _, err := limited.r.VoidReading("ws1", "vc-1", "a", at(1), 1, ByOperator); err != nil {

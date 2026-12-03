@@ -86,9 +86,14 @@ func (h *harness) span(spec Span) {
 
 func (h *harness) counter(id, asset, unit string) {
 	h.t.Helper()
-	if state, err := h.r.PutCounter("ws1", "vc-1", Counter{ID: id, Asset: asset, Unit: unit, MaxGap: 3600}); err != nil || state != Live {
+	if state, err := h.r.PutCounter("ws1", "vc-1", hb200(Counter{ID: id, Asset: asset, Unit: unit, MaxGap: 3600})); err != nil || state != Live {
 		h.t.Fatalf("counter %s: %v %v", id, state, err)
 	}
+}
+
+func hb200(spec Counter) Counter {
+	spec.Quantity, spec.Kind, spec.Role = QuantityEnergy, KindCumulative, RolePrimary
+	return spec
 }
 
 func (h *harness) read(id string, readings ...Reading) {

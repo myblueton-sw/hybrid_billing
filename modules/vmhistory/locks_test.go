@@ -85,7 +85,7 @@ func TestWorkspacesWriteInParallelWithoutSharingState(t *testing.T) {
 				t.Errorf("%s asset: %v", ws, err)
 				return
 			}
-			if _, err := h.r.PutCounter(ws, "vc-1", Counter{ID: "c", Asset: "a", Unit: "kWh", MaxGap: 3600}); err != nil {
+			if _, err := h.r.PutCounter(ws, "vc-1", hb200(Counter{ID: "c", Asset: "a", Unit: "kWh", MaxGap: 3600})); err != nil {
 				t.Errorf("%s counter: %v", ws, err)
 				return
 			}

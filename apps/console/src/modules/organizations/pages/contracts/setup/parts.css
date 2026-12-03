@@ -3,12 +3,12 @@
 .o03-parts a > span, .o03-parts a::after { grid-area: 1 / 1; }
 .o03-parts a::after { content: attr(data-label); font-weight: var(--weight-strong); visibility: hidden; block-size: 0; overflow: hidden; }
 .o03-parts a[aria-current] { background: var(--surface-active); color: var(--text-body); font-weight: var(--weight-strong); text-decoration: none; }
-.o03-parts a:focus-visible, .o03-part a:focus-visible, .o03-docs-use:focus-visible { outline: var(--hb-focus-w) solid var(--focus-ring); outline-offset: 2px; }
+.o03-parts a:focus-visible, .o03-part a:focus-visible, .o03-docs-use:focus-visible { outline: var(--hb-focus-w) solid var(--focus-ring); outline-offset: var(--focus-offset); }
 .o03-scope-bar { display: grid; gap: var(--space-16); padding-block-end: var(--space-24); border-block-end: 1px solid var(--border-row); }
 .o03-scope-bar h3, .o03-part h3 { margin: 0; }
 .o03-scope-bar dl { margin-block-start: 0; }
 .o03-docs-selected { font-weight: var(--weight-strong); }
-.o03-docs-selected:focus-visible { outline: var(--hb-focus-w) solid var(--focus-ring); outline-offset: 2px; }
+.o03-docs-selected:focus-visible { outline: var(--hb-focus-w) solid var(--focus-ring); outline-offset: var(--focus-offset); }
 .o03-part { display: grid; gap: var(--space-16); }
 .o03-part a { display: inline-flex; align-items: center; min-block-size: 44px; }
 @container (max-width: 39.999rem) {
@@ -42,7 +42,7 @@
 .o03-field-cards p { margin: 0; }
 .o03-field-cards button { justify-self: start; }
 .o03-part-sub { display: grid; gap: var(--space-16); margin-block-start: var(--space-16); }
-.o03-part-sub h4:focus-visible { outline: var(--hb-focus-w) solid var(--focus-ring); outline-offset: 2px; }
+.o03-part-sub h4:focus-visible { outline: var(--hb-focus-w) solid var(--focus-ring); outline-offset: var(--focus-offset); }
 .o03-part-table.o03-changes-table th:nth-child(1) { inline-size: 20%; }
 .o03-part-table.o03-changes-table th:nth-child(2) { inline-size: 30%; }
 .o03-part-table.o03-changes-table th:nth-child(3) { inline-size: 16%; }
@@ -71,7 +71,7 @@
 .o03-steps .o03-setup-form input.o03-short { font: inherit; color: inherit; background: var(--surface-base); border: 1px solid var(--border-control); border-radius: 0; padding: var(--space-12); min-block-size: var(--control-h); inline-size: 100%; max-inline-size: 14rem; box-sizing: border-box; }
 .o03-steps .o03-setup-form label { display: block; font-weight: var(--weight-strong); }
 .o03-steps .o03-setup-form p { margin: 0; }
-.o03-steps button:focus-visible, .o03-steps input:focus-visible, .o03-steps textarea:focus-visible, .o03-steps h4:focus-visible, .o03-steps h5:focus-visible { outline: var(--hb-focus-w) solid var(--focus-ring); outline-offset: 2px; }
+.o03-steps button:focus-visible, .o03-steps input:focus-visible, .o03-steps textarea:focus-visible, .o03-steps h4:focus-visible, .o03-steps h5:focus-visible { outline: var(--hb-focus-w) solid var(--focus-ring); outline-offset: var(--focus-offset); }
 .o03-steps .o03-setup-form label.live-check { display: flex; font-weight: var(--weight-regular); margin-block: 0; }
 .o03-steps .o03-setup-form fieldset { gap: var(--space-8); }
 .o03-steps .o03-setup-review dl { margin-block-end: var(--space-16); }

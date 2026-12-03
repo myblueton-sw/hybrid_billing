@@ -152,7 +152,7 @@ a:focus-visible,
 summary:focus-visible,
 [tabindex]:focus-visible {
   outline: var(--hb-focus-w) solid var(--focus-ring);
-  outline-offset: 2px;
+  outline-offset: var(--focus-offset);
 }
 #main:focus,
 #main:focus-visible {
@@ -426,46 +426,10 @@ bdi {
   padding-inline-start: 0;
   border-inline-start: 0;
 }
-
-.design-review {
-  margin: 0 0 var(--space-16);
-  padding-block: var(--space-4);
-  border-block: 1px solid var(--c-border);
-  font-size: var(--ui-small);
-}
-.review-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-12);
-}
-.review-heading > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-4) var(--space-12);
-  flex: 1;
-  min-width: 0;
-}
-.review-heading strong {
-  font-weight: var(--weight-strong);
-}
-.review-heading p {
-  margin: 0;
-  font-family: var(--hb-font-mono);
-  font-size: var(--text-mono-14);
-}
-.review-heading button {
-  min-height: var(--control-h);
-}
-.design-review code,
 #dialog code {
   overflow-wrap: anywhere;
   white-space: normal;
   font-family: var(--hb-font-mono);
-}
-.design-review > button {
-  margin-block-start: var(--space-12);
 }
 #design-items ol {
   padding-inline-start: var(--space-16);
@@ -957,10 +921,6 @@ button.row-link {
 .facts dd bdi {
   white-space: nowrap;
 }
-.review-heading p bdi {
-  overflow-wrap: normal;
-  word-break: keep-all;
-}
 .column-options {
   display: flex;
   flex-wrap: wrap;
@@ -1171,6 +1131,7 @@ dialog header h2 {
   }
   h1 {
     font-size: var(--text-20);
+    line-height: var(--text-20-lh);
   }
   .panel {
     padding: var(--space-16);
@@ -1224,7 +1185,6 @@ dialog header h2 {
   }
 }
 @media (pointer: coarse) {
-  .review-heading button,
   .bulkbar button,
   .pager select,
   .pager button,

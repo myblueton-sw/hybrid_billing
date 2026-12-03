@@ -1,11 +1,19 @@
 import "./remaining-shell.css";
-import { useCallback, useState } from "react";
+import "../shared/page-header/page-header.css";
+import "../shared/review-panel.css";
+import "../shared/tabs/tabs.css";
+import "./session-cluster.css";
+import { useSelectedTabInView } from "../shared/tabs/selected-tab";
+import { useService } from "../service/context";
+import SessionCluster from "./SessionCluster";
+import { useCallback, useRef, useState } from "react";
 import type { Locale } from "../shared/types";
 import HeaderSelect from "./HeaderSelect";
 import ReviewPanel from "../shared/ReviewPanel";
 import RemainingScreens from "./RemainingScreens";
 import { planningScreens } from "../planning/registry";
-import ScreenTabLabel from "./ScreenTabLabel";
+import { screenTabText } from "./ScreenTabLabel";
+import { PageHeader } from "../shared/page-header/PageHeader";
 import { local, titles } from "../planning/copy";
 import logo from "../../../../packages/design-system/assets/logo/hb-lockup-color.svg";
 export default function RemainingEntryShell({
@@ -22,6 +30,9 @@ export default function RemainingEntryShell({
   onDirty: (dirty: boolean) => void;
 }) {
   const [state, setState] = useState({ state: "{}", items: [] as string[] });
+  const service = useService();
+  const tabList = useRef<HTMLElement>(null);
+  useSelectedTabInView(tabList, `${screenId}:${view}:${l}`);
   const onState = useCallback(
     (state: string, items: string[]) =>
       setState((old) =>
@@ -63,10 +74,30 @@ export default function RemainingEntryShell({
               p.toString();
           }}
         />
+        {service && <SessionCluster l={l} session={service.session} onSignOut={service.signOut} />}
       </header>
       <main id="main" className="entry-main" tabIndex={-1}>
+        <PageHeader
+          l={l}
+          crumbs={[]}
+          title={local(l, titles[screenId])}
+          review={
+            <ReviewPanel
+              screen={screenId}
+              locale={l}
+              context={JSON.stringify({
+                mode: "unconnected",
+                audience: "unauthenticated",
+                view,
+                state: state.state,
+              })}
+              items={state.items}
+            />
+          }
+        />
         <nav
-          className="planning-tabs"
+          ref={tabList}
+          className="tab-list planning-tabs"
           aria-label={local(l, ["화면 보기", "Screen views", "عروض الشاشة"])}
         >
           {planningScreens
@@ -74,10 +105,11 @@ export default function RemainingEntryShell({
             ?.tabs.map((tab) => (
               <a
                 key={tab.key}
+                data-label={screenTabText(screenId, l, tab)}
                 aria-current={view === tab.key ? "page" : undefined}
                 href={`${"#" + ({ L01: "/login", L02: "/activate", L03: "/recover" }[screenId as "L01" | "L02" | "L03"] ?? "/login")}?${new URLSearchParams({ lang: l, view: tab.key })}`}
               >
-                <ScreenTabLabel id={screenId} locale={l} tab={tab} />
+                {screenTabText(screenId, l, tab)}
               </a>
             ))}
         </nav>
@@ -102,17 +134,6 @@ export default function RemainingEntryShell({
             "خدمة الهوية غير متصلة",
           ])}
         </span>
-        <ReviewPanel
-          screen={screenId}
-          locale={l}
-          context={JSON.stringify({
-            mode: "unconnected",
-            audience: "unauthenticated",
-            view,
-            state: state.state,
-          })}
-          items={state.items}
-        />
         <nav>
           {["L01", "L02", "L03"].map((id, i) => (
             <a

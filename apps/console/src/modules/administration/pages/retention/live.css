@@ -303,7 +303,7 @@
   overflow-wrap: anywhere;
 }
 .p04-row-note:focus {
-  outline-offset: 2px;
+  outline-offset: var(--focus-offset);
 }
 .p04-row-note p {
   margin: 0 0 var(--space-8);
@@ -733,18 +733,6 @@
   .p04-scope-facts {
     margin-inline-start: 0;
     inline-size: 100%;
-  }
-  .planning-main:has(.p04-live) .planning-tabs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    overflow: visible;
-    white-space: normal;
-  }
-  .planning-main:has(.p04-live) .planning-tabs > :is(a, button) {
-    min-block-size: var(--control-h);
-    white-space: normal;
-    text-align: start;
-    justify-content: start;
   }
 }
 .p04-live .p04-held-more {

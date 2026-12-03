@@ -62,7 +62,7 @@
 }
 .remaining-security :is(input, select, button, a):focus-visible {
   outline: var(--hb-focus-w) solid var(--focus-ring);
-  outline-offset: 3px;
+  outline-offset: var(--focus-offset);
 }
 .remaining-security a {
   color: var(--text-link);

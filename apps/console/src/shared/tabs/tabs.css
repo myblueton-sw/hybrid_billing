@@ -1,0 +1,73 @@
+.tab-list {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 0;
+  margin-block-end: var(--space-24);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-inline: contain;
+}
+.tab-list::-webkit-scrollbar {
+  height: 4px;
+}
+.tab-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+.tab-list::-webkit-scrollbar-thumb {
+  background: var(--border-input);
+}
+@supports not selector(::-webkit-scrollbar) {
+  .tab-list {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-input) transparent;
+  }
+}
+.tab-list::after {
+  content: "";
+  flex: 1 0 var(--space-16);
+  border-block-end: 1px solid var(--border-divider);
+}
+nav.tab-list > :is(a, button) {
+  flex: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--control-h);
+  margin: 0;
+  padding-block: 0;
+  padding-inline: var(--space-16);
+  border: 0;
+  border-block-end: 1px solid var(--border-divider);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+  font-weight: var(--weight-regular);
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+nav.tab-list > :is(a, button)::after {
+  content: attr(data-label);
+  display: block;
+  block-size: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: var(--weight-strong);
+}
+nav.tab-list > :is(a, button):hover {
+  background: var(--surface-active);
+  color: var(--text-body);
+}
+nav.tab-list > [aria-current],
+nav.tab-list > [aria-selected="true"] {
+  border-block-end: 2px solid var(--text-body);
+  color: var(--text-body);
+  font-weight: var(--weight-strong);
+}
+nav.tab-list > :is(a, button):focus-visible {
+  outline-offset: -3px;
+}

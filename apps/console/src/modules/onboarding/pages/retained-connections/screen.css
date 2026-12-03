@@ -31,16 +31,9 @@
 .retained-connections-screen button {
   white-space: normal;
 }
-.planning-app.connection-inspection-shell #confirm-review {
-  font-size: var(--text-16);
-  min-block-size: var(--control-h);
-}
-.planning-app.connection-inspection-shell .review-source-revision {
-  display: inline;
-}
 .retained-connections-screen :is(button, a, input):focus-visible {
   outline: var(--hb-focus-w) solid var(--focus-ring);
-  outline-offset: 2px;
+  outline-offset: var(--focus-offset);
 }
 .retained-connections-screen :is(p, dt, dd, bdi, a) {
   overflow-wrap: anywhere;

@@ -1,0 +1,71 @@
+.header-session {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-8) var(--space-16);
+  min-inline-size: 0;
+  margin-inline-start: auto;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+}
+.header-session .service-session-label {
+  color: var(--text-muted);
+}
+.header-session .service-session-item bdi {
+  font-weight: var(--weight-strong);
+}
+.header-session .service-session-user {
+  max-inline-size: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.header-session .service-signout.header-control {
+  min-block-size: var(--control-h);
+  padding-inline: var(--space-12);
+  border: 1px solid var(--border-input);
+  background: var(--surface-base);
+  color: var(--text-body);
+  font-size: var(--text-14);
+  cursor: pointer;
+}
+.header-session .service-signout.header-control:hover {
+  background: var(--surface-active);
+}
+@media (max-width: 767px) {
+  .header-session {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+    gap: var(--space-4) var(--space-12);
+  }
+  .header-session .service-session-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .header-session .service-session-item {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .header-session .service-session-item:not(.service-session-user) {
+    flex: 1 1 10rem;
+    text-align: end;
+  }
+  .header-session .service-session-user {
+    flex: 0 1 auto;
+  }
+  .header-session .service-signout {
+    flex: none;
+  }
+  .header-session .service-session-item bdi {
+    display: inline-block;
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+  }
+}

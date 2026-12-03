@@ -239,7 +239,7 @@
 }
 .unified-detail:focus {
   outline: var(--hb-focus-w) solid var(--focus-ring);
-  outline-offset: 3px;
+  outline-offset: var(--focus-offset);
 }
 .unified-exceptions ul {
   margin: 0;

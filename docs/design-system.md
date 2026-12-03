@@ -40,6 +40,13 @@ Since [HYB-469](features/HYB-469/plan.md) step 1, console spacing, type and cont
 - **Controls.** Controls are 44 px high (`--control-h`). The 36 px compact height applies only to in-row actions and toolbar chips under a fine pointer with no coarse pointer, and never to review controls, tabs, inputs or selects. Every blocked control uses one style: base fill, input border and muted text, with `aria-disabled` kept.
 - **Guard.** `apps/console/src/shared/style-tokens.test.ts` fails on colour literals, untokenized font sizes, weights or spacing, and undefined custom properties in console CSS declaration values.
 
+Since step 2, every console shell uses one page header and one tab style.
+
+- **Page header** (`shared/page-header`). Breadcrumbs, then a title row with the title and status tags at inline-start and the review cluster at inline-end, then screen actions. The review cluster follows the title in source order and takes its own row below 1024 px. The page title is 24/32, and 20/28 below 768 px.
+- **Review cluster** (`shared/ReviewPanel.tsx`, `shared/review-panel.css`). The screen ID and revision in mono 14/20, the review status and the `검수 확인` / `Confirm screen review` control, 8 px apart. The control is the outlined default button, 44 px and 16 px text; it is never filled or compact.
+- **Tabs** (`shared/tabs/tabs.css`, `.tab-list`). 44 px, 16/24, 16 px inline padding; unselected tabs muted; the selected tab in body colour and 600 with a 2 px underline in place of the 1 px divider; the bold width is reserved through `data-label`; tabs scroll instead of wrapping. `aria-current` or `aria-selected` marks the selection.
+- **Header and rail.** Workspace, user and sign out sit in the header's inline-end cluster; there is no separate session strip. The selected rail item uses `--surface-active`, weight 600 and `aria-current="page"`. Focus rings use a 2 px offset.
+
 ## Locale and data meaning
 
 English US, Arabic UAE and Korean are first-class screen variants. Arabic uses RTL layout and its own IBM Plex family; Korean uses keep-all. Identifiers, ISO dates, codes and financial representations stay directionally isolated. Preserve exact amounts with explicit ISO currency and source precision; currency is never inferred and unconverted currencies are never aggregated. The current prototype shows unavailable values where a financial contract is absent and implements no money calculation.

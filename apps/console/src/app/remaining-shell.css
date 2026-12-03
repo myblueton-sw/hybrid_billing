@@ -1,28 +1,6 @@
-.remaining-entry-shell .planning-tabs {
-  gap: var(--space-8);
-  margin-block-end: var(--space-24);
-}
-.remaining-entry-shell .planning-tabs a {
-  display: flex;
-  align-items: center;
-  min-block-size: 44px;
-  padding: var(--space-8) var(--space-16);
-  border-block-end: 2px solid transparent;
-  text-decoration: none;
-  color: var(--text-body);
-  font-size: var(--text-16);
-}
-.remaining-entry-shell .planning-tabs a[aria-current] {
-  border-block-end-color: var(--text-muted);
-  background: var(--surface-active);
-  font-weight: var(--weight-strong);
-}
 .remaining-entry-shell .entry-footer {
   align-items: start;
   flex-wrap: wrap;
-}
-.remaining-entry-shell .entry-footer .design-review {
-  flex: 1 1 100%;
 }
 .remaining-entry-shell .entry-footer nav {
   display: flex;
@@ -78,9 +56,6 @@
 #content [data-remaining-screen]:lang(ar) {
   line-height: var(--hb-lh-arabic);
 }
-.remaining-service-shell .planning-tabs button {
-  font-size: var(--text-16);
-}
 #content [data-remaining-screen] table {
   white-space: normal;
 }
@@ -124,18 +99,3 @@
 .remaining-table-hint[hidden] {
   display: none;
 }
-.planning-app.remaining-service-shell .review-source-revision {
-  display: inline;
-  font-size: var(--text-14);
-}
-.planning-app.remaining-service-shell .review-heading {
-  flex-wrap: wrap;
-}
-.planning-app.remaining-service-shell #confirm-review {
-  font-size: var(--text-16);
-  min-block-size: var(--control-h);
-}
-.planning-app.remaining-service-shell .review-heading #review-status {
-  font-size: var(--text-14);
-}
-.planning-app.service-shell.remaining-service-shell #confirm-review,.entry-shell.remaining-entry-shell #confirm-review{font-size:var(--text-16);min-block-size:var(--control-h);}

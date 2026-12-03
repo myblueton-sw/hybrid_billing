@@ -38,6 +38,7 @@
   --weight-regular: 400;
   --weight-strong: 600;
   --control-h: 44px;
+  --focus-offset: 2px;
   --control-h-compact: var(--control-h);
   --fill-primary: var(--hb-brand-700);
   --fill-primary-hover: var(--hb-brand-800);

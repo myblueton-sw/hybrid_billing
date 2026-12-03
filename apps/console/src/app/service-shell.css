@@ -6,6 +6,8 @@
   font-size: var(--text-16);
 }
 .service-shell .planning-header {
+  flex-wrap: wrap;
+  row-gap: var(--space-8);
   min-block-size: 76px;
   padding-inline: var(--space-24);
   background: var(--surface-base);
@@ -25,6 +27,27 @@
 }
 .service-shell .planning-header details[open] {
   background: var(--surface-active);
+}
+.service-shell .planning-header-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 1 1 0;
+  gap: var(--space-8) var(--space-16);
+  margin-inline-start: auto;
+  min-inline-size: min(100%, 36rem);
+}
+.service-shell .planning-header-end > .planning-header-actions {
+  margin-inline-start: 0;
+}
+.service-shell .planning-installation {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  white-space: normal;
+}
+.service-shell .planning-unavailable > h1 {
+  margin-block: var(--space-8) var(--space-16);
 }
 .service-environment {
   font-size: var(--text-12);
@@ -70,55 +93,11 @@
   background: var(--surface-active);
 }
 .service-shell .service-navigation a[aria-current] {
-  background: var(--surface-muted);
+  background: var(--surface-active);
   font-weight: var(--weight-strong);
 }
 .service-shell .planning-main {
   padding: var(--space-32);
-}
-.service-shell .planning-page-header {
-  margin-block-end: var(--space-12);
-}
-.service-shell .planning-main h1 {
-  margin-block: var(--space-8) var(--space-16);
-}
-.service-shell .planning-page-header .crumb {
-  font-size: var(--text-13);
-  color: var(--text-muted);
-}
-.service-shell .design-review {
-  padding-block: var(--space-8);
-  margin-block: 0 var(--space-24);
-  border-block-start: 0;
-}
-.service-shell .review-heading {
-  justify-content: flex-end;
-  gap: var(--space-12);
-}
-.service-shell .review-heading > div {
-  display: flex;
-  align-items: center;
-  gap: var(--space-12);
-  margin-inline-end: auto;
-}
-.service-shell .review-heading strong {
-  font-size: var(--text-12);
-  font-weight: var(--weight-regular);
-  color: var(--text-muted);
-}
-.service-shell .review-heading p {
-  font-size: var(--text-12);
-  margin: 0;
-}
-.service-shell .review-heading #confirm-review {
-  font-size: var(--text-14);
-  min-block-size: var(--control-h);
-  border: 0;
-  text-decoration: underline;
-  padding: var(--space-4) var(--space-8);
-}
-.service-shell .review-heading #review-status {
-  font-size: var(--text-12);
 }
 .service-shell .planning-review-tools {
   margin: 0;
@@ -146,14 +125,6 @@
   .service-shell .planning-installation {
     flex-basis: 100%;
     padding-block-end: var(--space-8);
-  }
-    .service-shell .review-heading {
-    flex-wrap: wrap;
-    justify-content: flex-start;
-  }
-  .service-shell .review-heading > div {
-    flex-basis: 100%;
-    flex-wrap: wrap;
   }
   .service-shell .service-navigation {
     position: static;

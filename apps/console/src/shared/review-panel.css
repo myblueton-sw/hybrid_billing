@@ -1,0 +1,58 @@
+.design-review {
+  min-inline-size: 0;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+}
+.design-review .review-heading {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-8);
+}
+.design-review .review-ref {
+  margin: 0;
+  font-family: var(--hb-font-mono);
+  font-size: var(--text-mono-14);
+  line-height: var(--text-mono-14-lh);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.design-review #review-status {
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  white-space: nowrap;
+}
+.design-review #confirm-review {
+  flex: none;
+  min-block-size: var(--control-h);
+  padding-inline: var(--space-16);
+  border: 1px solid var(--border-input);
+  background: var(--surface-base);
+  color: var(--text-body);
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+  font-weight: var(--weight-regular);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.design-review #confirm-review:hover:not(:disabled) {
+  background: var(--surface-active);
+}
+.design-review > [role="alert"] {
+  margin: var(--space-8) 0 0;
+  color: var(--text-body);
+}
+.design-review dialog :is(button, label) {
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+}
+.design-review dialog details {
+  margin-block-end: var(--space-12);
+}
+@media (max-width: 1023px) {
+  .design-review .review-heading {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}

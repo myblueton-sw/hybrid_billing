@@ -73,7 +73,7 @@
 }
 .b11-screen :is(button, input, select, summary, a, [tabindex]):focus-visible {
   outline: var(--hb-focus-w) solid var(--focus-ring);
-  outline-offset: 3px;
+  outline-offset: var(--focus-offset);
   box-shadow: none;
 }
 .b11-screen label {
@@ -435,24 +435,6 @@
     padding-block: var(--space-24);
   }
 }
-
-@media (max-width: 640px) {
-  .planning-main:has(.b11-screen) .planning-tabs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    overflow: visible;
-    align-items: stretch;
-  }
-  .planning-main:has(.b11-screen) .planning-tabs button {
-    min-width: 0;
-    white-space: normal;
-    min-height: var(--control-h);
-    height: auto;
-    text-align: start;
-    justify-content: start;
-  }
-}
-
 .b11-row-heading {
   display: flex;
   justify-content: space-between;
@@ -558,10 +540,5 @@
 @media (max-width: 767px) {
   .b11-screen .b11-toolbar {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-@media (max-width: 640px) {
-  .planning-main:has(.b11-screen) .planning-tabs button:last-child {
-    grid-column: 1/-1;
   }
 }

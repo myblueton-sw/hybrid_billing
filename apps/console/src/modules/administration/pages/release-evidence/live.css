@@ -720,7 +720,7 @@
   overflow-wrap: anywhere;
 }
 .p05-row-note:focus {
-  outline-offset: 2px;
+  outline-offset: var(--focus-offset);
 }
 .p05-live .p05-row-note p {
   margin: 0 0 var(--space-8);
@@ -1078,21 +1078,6 @@
     inline-size: 100%;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .planning-main:has(.p05-live) .planning-tabs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    overflow: visible;
-    white-space: normal;
-  }
-  .planning-main:has(.p05-live) .planning-tabs > :is(a, button) {
-    min-block-size: var(--control-h);
-    white-space: normal;
-    text-align: start;
-    justify-content: start;
-  }
-  .planning-main:has(.p05-live) .planning-tabs > :last-child:nth-child(odd) {
-    grid-column: 1 / -1;
   }
 }
 .p05-live .p05-req-form {

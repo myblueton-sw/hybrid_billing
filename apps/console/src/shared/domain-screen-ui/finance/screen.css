@@ -121,7 +121,7 @@
 }
 .fin-screen :is(button, input, select, a, summary, [tabindex]):focus-visible {
   outline: var(--hb-focus-w) solid var(--focus-ring);
-  outline-offset: 3px;
+  outline-offset: var(--focus-offset);
   box-shadow: none;
 }
 .fin-actions {

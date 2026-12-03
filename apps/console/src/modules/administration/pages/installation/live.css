@@ -213,7 +213,7 @@
   margin-block-start: var(--space-24);
 }
 .p01-row-note:focus {
-  outline-offset: 2px;
+  outline-offset: var(--focus-offset);
 }
 .p01-row-note p {
   margin: 0 0 var(--space-8);
@@ -427,18 +427,6 @@
   .p01-live th.p01-num,
   .p01-live td.p01-num {
     text-align: start;
-  }
-  .planning-main:has(.p01-live) .planning-tabs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    overflow: visible;
-    white-space: normal;
-  }
-  .planning-main:has(.p01-live) .planning-tabs > :is(a, button) {
-    min-block-size: var(--control-h);
-    white-space: normal;
-    text-align: start;
-    justify-content: start;
   }
 }
 .p01-live .p01-row-note {

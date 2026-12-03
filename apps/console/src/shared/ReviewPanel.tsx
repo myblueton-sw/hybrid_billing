@@ -169,25 +169,15 @@ export default function ReviewPanel({
       )}
     >
       <div className="review-heading">
-        <div>
-          <strong>
-            {t(
-              l,
-              "Screen design review",
-              "화면 설계 검수",
-              "مراجعة تصميم الشاشة",
-            )}
-          </strong>
-          <p>
-            <bdi>
-              <span className="review-screen-id">{screen}</span>
-              <span className="review-source-revision">
-                {" "}
-                · {__SOURCE_REVISION__.slice(0, 12)}
-              </span>
-            </bdi>
-          </p>
-        </div>
+        <p className="review-ref">
+          <bdi dir="ltr">
+            <span className="review-screen-id">{screen}</span>
+            <span className="review-source-revision">
+              {" "}
+              · {__SOURCE_REVISION__.slice(0, 12)}
+            </span>
+          </bdi>
+        </p>
         <span id="review-status" className="tag">
           {fixed
             ? t(l, "FIX · local record", "FIX · 로컬 기록", "FIX · سجل محلي")
@@ -202,6 +192,7 @@ export default function ReviewPanel({
         </span>
         <button
           id="confirm-review"
+          type="button"
           ref={trigger}
           disabled={!scope || items.length === 0}
           onClick={() => {

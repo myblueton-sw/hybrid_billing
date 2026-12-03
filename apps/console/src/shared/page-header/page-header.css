@@ -1,15 +1,15 @@
-.planning-page-header.page-header {
+.page-header {
   display: grid;
   row-gap: var(--space-8);
-  margin-block-end: var(--space-16);
-  container-type: inline-size;
+  margin-block-end: var(--space-24);
+  min-inline-size: 0;
 }
 .page-header-crumbs {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   margin: 0;
-  font-size: var(--ui-small);
+  font-size: var(--text-14);
   line-height: var(--text-14-lh);
   font-weight: var(--weight-regular);
   color: var(--text-muted);
@@ -71,25 +71,30 @@
   margin-inline-start: var(--space-12);
   font-family: var(--hb-font-mono);
   font-size: var(--text-mono-14);
+  line-height: var(--text-mono-14-lh);
   color: var(--text-muted);
 }
 .page-header-title {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-12);
+  gap: var(--space-8) var(--space-16);
+  min-inline-size: 0;
 }
 .page-header-heading {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-12);
-  flex: 1 1 20rem;
-  min-width: 0;
+  gap: var(--space-8) var(--space-12);
+  min-inline-size: 0;
 }
-.planning-page-header.page-header h1 {
+header.page-header h1 {
   margin: 0;
   overflow-wrap: anywhere;
+}
+.page-header-review {
+  justify-self: end;
+  min-inline-size: 0;
 }
 .page-header-tag[data-cue="confirm"] {
   border: 2px solid var(--hb-ink);
@@ -100,18 +105,22 @@
 .page-header-tag[data-cue="code"] {
   font-family: var(--hb-font-mono);
 }
+.page-header-description {
+  margin: 0;
+  max-inline-size: 72ch;
+}
 .page-header-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-12);
-  margin-inline-start: auto;
-  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-8);
 }
-@container (max-width: 600px) {
-  .page-header-actions {
-    flex-basis: 100%;
-    margin-inline-start: 0;
-    justify-content: flex-start;
+@media (max-width: 1023px) {
+  .page-header-title {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .page-header-review {
+    justify-self: stretch;
   }
 }
 .object-gone-actions {

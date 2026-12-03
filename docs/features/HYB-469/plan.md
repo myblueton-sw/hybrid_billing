@@ -416,3 +416,16 @@ Design review PASS WITH NOTES. Accepted deviations: page fills, borders and colo
 - **Step 3.** Blocked controls use `--border-divider` with `--text-muted` so they read as inactive, and blocked link-style buttons on muted surfaces get no white patch; row hover paints the whole row including the row header; Arabic secondary lines in cells use a 20 px line height or the 24 px rule applies to the cell only.
 - **Also.** Step 2 sets the focus-ring offset to the planned 2 px (it renders 3 px today). Step 3 aligns the narrow-breakpoint B03 totals rule (`allocation-policies/screen.css`, `minmax(0, 1fr) auto`) with the new track definition.
 - **Guard.** Later tighten the style-tokens guard: custom-property values, `calc`/`clamp` with px literals, off-scale negative values, named colours, line heights and control heights (literal 44 px remains in four files).
+
+# Step 2 review carry-forwards
+
+Design review and code review CHANGES REQUIRED; one correction pass applied the blocking findings (header wrap keeps the brand at inline-start, entry header reflow at 320 px, selected tab scrolled into view with a visible scrollbar, the session cluster in the entry shell, keyboard order on narrow screens, the `--focus-offset` role token, dialog text size).
+
+- **Step 3.** Delete the page primary fills together with the page box and control rules. Replace `--surface-nav` in `commitment-benefits/screen.css` (two rules) and `live-imports/service.css` (one rule). Make rail hover distinguishable from the selected item. Fix the table overlaps seen in the captures: the Arabic integrations `evidence_preservation` mono value and the English imports document ID running over the State column. Rename the `Mfa` tab label to `MFA`. Set a row gap for the entry footer at 320 px.
+- **Accepted deviations.**
+  - The review item list stays in the confirmation dialog instead of a disclosure under the header (deviation from 4.2).
+  - The tab focus ring is drawn inside the tab at -3 px; it is the only exception to the 2 px focus offset.
+  - Wizard steps are horizontal numbered tabs.
+  - The visible review label is removed; the region keeps it as its accessible name.
+  - L01–L03 show the review cluster in their page header.
+- **Tab scrollbar.** The always-visible thumb sits under the selected underline at 320 px and can read as a second underline; step 3 adds block spacing or a `--border-divider` thumb at rest.

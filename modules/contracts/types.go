@@ -16,6 +16,7 @@ var (
 
 	ErrPolicyMissing = errors.New("no contract policy is held at this knowledge point")
 	ErrPolicyChanges = errors.New("a later contract policy version takes effect within the period")
+	ErrNotPeriod     = errors.New("the interval is not a billing period of the cycle in force")
 )
 
 const maxIDBytes = 128
@@ -65,7 +66,33 @@ func (d Day) String() string {
 	if !d.Valid() {
 		return ""
 	}
-	return d.date().Format("2006-01-02")
+	return d.date().Format(dayLayout)
+}
+
+const dayLayout = "2006-01-02"
+
+func (d Day) MarshalText() ([]byte, error) {
+	if d.n < 0 || d.n > int32(lastDay) {
+		return nil, ErrInvalid
+	}
+	return []byte(d.String()), nil
+}
+
+func (d *Day) UnmarshalText(text []byte) error {
+	if len(text) == 0 {
+		*d = Day{}
+		return nil
+	}
+	parsed, err := time.Parse(dayLayout, string(text))
+	if err != nil || parsed.Format(dayLayout) != string(text) {
+		return ErrInvalid
+	}
+	made, err := NewDay(parsed.Year(), int(parsed.Month()), parsed.Day())
+	if err != nil {
+		return err
+	}
+	*d = made
+	return nil
 }
 
 func (d Day) Add(days int) (Day, error) {
@@ -110,11 +137,11 @@ const (
 )
 
 type Event struct {
-	ID       string
-	Kind     Kind
-	From     Day
-	Revision uint64
-	TermEnd  Day
+	ID       string `json:"id"`
+	Kind     Kind   `json:"kind"`
+	From     Day    `json:"from"`
+	Revision uint64 `json:"revision,omitzero"`
+	TermEnd  Day    `json:"term_end,omitzero"`
 }
 
 func (e Event) valid() bool {
@@ -190,13 +217,13 @@ const (
 )
 
 type Evidence struct {
-	Kind         EvidenceKind
-	Reference    string
-	CoveredUntil Day
-	Resolves     []string
-	Reason       GapReason
-	OwnerID      string
-	FollowUp     string
+	Kind         EvidenceKind `json:"kind"`
+	Reference    string       `json:"reference,omitzero"`
+	CoveredUntil Day          `json:"covered_until,omitzero"`
+	Resolves     []string     `json:"resolves,omitzero"`
+	Reason       GapReason    `json:"reason,omitzero"`
+	OwnerID      string       `json:"owner,omitzero"`
+	FollowUp     string       `json:"follow_up,omitzero"`
 }
 
 func (e Evidence) valid() bool {
@@ -240,19 +267,19 @@ const (
 )
 
 type Record struct {
-	Sequence    uint64
-	At          time.Time
-	Write       string
-	Kind        WriteKind
-	Withdrawals []string
-	Events      []Event
-	Cancel      CancelReason
-	Evidence    Evidence
-	AsOf        Day
-	Reopen      ReopenReason
-	Policy      *Policy
-	Today       Day
-	State       SettlementState
+	Sequence    uint64          `json:"sequence"`
+	At          time.Time       `json:"at"`
+	Write       string          `json:"write"`
+	Kind        WriteKind       `json:"kind"`
+	Withdrawals []string        `json:"withdrawals,omitzero"`
+	Events      []Event         `json:"events,omitzero"`
+	Cancel      CancelReason    `json:"cancel,omitzero"`
+	Evidence    Evidence        `json:"evidence,omitzero"`
+	AsOf        Day             `json:"as_of,omitzero"`
+	Reopen      ReopenReason    `json:"reopen,omitzero"`
+	Policy      *Policy         `json:"policy,omitzero"`
+	Today       Day             `json:"today,omitzero"`
+	State       SettlementState `json:"state"`
 }
 
 type Outcome struct {

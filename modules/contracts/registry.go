@@ -45,6 +45,11 @@ type Registry struct {
 	contracts     map[key]*contract
 	perSpace      map[string]int
 	queryVersions map[string]uint64
+	recorder      Recorder
+	replaying     bool
+	replayAt      time.Time
+	restored      bool
+	failed        bool
 }
 
 func NewRegistry(limits Limits, clock func() time.Time) (*Registry, error) {
@@ -87,6 +92,9 @@ func (r *Registry) begin(workspace, id string, expected uint64, record Record) (
 	if r == nil || !r.built {
 		return nil, Outcome{}, false, ErrInvalid
 	}
+	if r.failed {
+		return nil, Outcome{}, false, ErrJournal
+	}
 	if !validID(workspace) || !validID(id) || !validID(record.Write) {
 		return nil, Outcome{}, false, ErrInvalid
 	}
@@ -110,6 +118,9 @@ func (r *Registry) begin(workspace, id string, expected uint64, record Record) (
 }
 
 func (r *Registry) room(found *contract, reserved bool) bool {
+	if r.replaying {
+		return true
+	}
 	used := 0
 	if found != nil {
 		used = len(found.log)
@@ -156,11 +167,11 @@ func (r *Registry) Amend(workspace, id string, expected uint64, write string, wi
 	if err != nil || replay {
 		return outcome, err
 	}
-	now := r.clock()
+	now := r.now()
 	if len(withdrawals)+len(events) == 0 || (cancel != "" && !knownCancel(cancel)) || !firstPolicy(found, policy) {
 		return Outcome{}, ErrInvalid
 	}
-	if len(withdrawals)+len(events) > r.limits.Batch {
+	if len(withdrawals)+len(events) > r.limits.Batch && !r.replaying {
 		return Outcome{}, ErrLimit
 	}
 	added := map[string]bool{}
@@ -220,10 +231,17 @@ func (r *Registry) Amend(workspace, id string, expected uint64, write string, wi
 		return Outcome{}, ErrLimit
 	}
 	positions := timeline(after)
+	result := NoSettlement
+	if final {
+		result = PendingFinal
+	}
+	if found == nil && !r.replaying && (r.perSpace[workspace] >= r.limits.Contracts || (r.perSpace[workspace] == 0 && len(r.perSpace) >= r.limits.Workspaces)) {
+		return Outcome{}, ErrLimit
+	}
+	if err := r.note(workspace, id, found, record, result, now); err != nil {
+		return Outcome{}, err
+	}
 	if found == nil {
-		if r.perSpace[workspace] >= r.limits.Contracts || (r.perSpace[workspace] == 0 && len(r.perSpace) >= r.limits.Workspaces) {
-			return Outcome{}, ErrLimit
-		}
 		found = &contract{writes: map[string]int{}, state: NoSettlement, policies: []version{{policy: *policy, added: 1}}}
 		r.contracts[key{workspace, id}] = found
 		r.perSpace[workspace]++
@@ -236,10 +254,6 @@ func (r *Registry) Amend(workspace, id string, expected uint64, write string, wi
 	}
 	for _, event := range events {
 		found.events = append(found.events, held{event: event, added: next})
-	}
-	result := NoSettlement
-	if final {
-		result = PendingFinal
 	}
 	found.batch = next
 	found.positions = positions
@@ -265,7 +279,7 @@ func (r *Registry) RecordEvidence(workspace, id string, expected uint64, write s
 	if err != nil || replay {
 		return outcome, err
 	}
-	now := r.clock()
+	now := r.now()
 	if !evidence.valid() {
 		return Outcome{}, ErrInvalid
 	}
@@ -282,6 +296,9 @@ func (r *Registry) RecordEvidence(workspace, id string, expected uint64, write s
 	}
 	if !r.room(found, evidence.Kind == Missing) {
 		return Outcome{}, ErrLimit
+	}
+	if err := r.note(workspace, id, found, record, found.state, now); err != nil {
+		return Outcome{}, err
 	}
 	next := found.sequence + 1
 	for _, name := range evidence.Resolves {
@@ -312,7 +329,7 @@ func (r *Registry) Settle(workspace, id string, expected uint64, write string, a
 	if err != nil || replay {
 		return outcome, err
 	}
-	now := r.clock()
+	now := r.now()
 	if !asOf.Valid() {
 		return Outcome{}, ErrInvalid
 	}
@@ -338,6 +355,9 @@ func (r *Registry) Settle(workspace, id string, expected uint64, write string, a
 	if !r.room(found, false) {
 		return Outcome{}, ErrLimit
 	}
+	if err := r.note(workspace, id, found, record, Settled, now); err != nil {
+		return Outcome{}, err
+	}
 	return r.commit(workspace, found, record, Settled, now), nil
 }
 
@@ -360,7 +380,7 @@ func (r *Registry) Reopen(workspace, id string, expected uint64, write string, r
 	if err != nil || replay {
 		return outcome, err
 	}
-	now := r.clock()
+	now := r.now()
 	if reason != LateSource && reason != LateCredit && reason != Correcting {
 		return Outcome{}, ErrInvalid
 	}
@@ -372,6 +392,9 @@ func (r *Registry) Reopen(workspace, id string, expected uint64, write string, r
 	}
 	if !r.room(found, true) {
 		return Outcome{}, ErrLimit
+	}
+	if err := r.note(workspace, id, found, record, PendingFinal, now); err != nil {
+		return Outcome{}, err
 	}
 	found.entered = found.sequence + 1
 	return r.commit(workspace, found, record, PendingFinal, now), nil

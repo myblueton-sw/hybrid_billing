@@ -8,6 +8,7 @@ updated: 2026-12-03
 | Scope | Result |
 | --- | --- |
 | Design (financial, tenant, public contract) | Round 1 CHANGES REQUIRED (policy effective day, settlement recheck, journal atomicity and capacity, single-person term extension); round 2 CHANGES REQUIRED (reserve default, first policy version); round 3 CHANGES REQUIRED (void stranding) resolved by a constant-size void; APPROVE. Recorded in design sections 17 to 19. |
+| Step 2b change review (financial, DBA) | APPROVE. Replay determinism, recorder ordering, format and pins pass; checking limits only after replay is accepted (fail-closed, recoverable by restoring the earlier setting); `ErrNotPeriod` has no current caller outside the module. |
 | Step 2a change review (financial, DBA) | APPROVE WITH NOTES. Proration, policy alignment, grace, void, first policy and the workspace bound pass. Deviations accepted: a change or renew without a term end keeps the term in force; the settle hint blocker `grace_period`; horizon and renew limits in step 6; bare evidence references until step 4. |
 | Step 1 change review (tenant, public contract) | APPROVE WITH NOTES. Rights split, gate and auth admission, `viewer_rights`, seeded grants and revocation pass; the result-authority golden hashes return exactly when only the contract grant seeding is removed. Deviations accepted: start-up capacity and reserve checks wait for step 3, the module workspace bound for step 2. |
 
@@ -28,3 +29,11 @@ updated: 2026-12-03
 - **Step 6.** `start_propose` refuses a held or voided contract ID (`revision_conflict`) with a test, because the module can re-start a voided contract. Enforce R19 on `contract.renew` (keep or shorten), the 3,660-day horizon on term ends and policy `from`, and refuse renew while lapsed. Refuse a policy version whose `from` is not after the last billed or issued period, or state how the correction is made (advance-billed periods would otherwise compare results with different suspended-day rules).
 - **Steps 6 to 8.** Server hints for `lapsed` and the `void` and `policy` record rows; one exported module grace helper (for example `GraceUntil`) instead of the server copy, which also supplies `grace_until`; document `grace_period` and `grace_until` in the OpenAPI; the policy read shows the first version's empty `from` meaningfully.
 - **Design text.** Section 5.5 states that a change or renew without a term end keeps the term in force, and that the first policy version has an empty `from` (in force from the beginning, equivalent for billing because earlier days are not started).
+
+**Conditions carried from step 2b, for step 3:**
+
+- The server calls `Restore` with a non-nil recorder before it serves any request or seeds anything, and seed writes go through the journal; preferably the module refuses a nil recorder and refuses ordinary writes until `Restore` has returned (a live write during replay would skip limits and not be recorded).
+- A failed `Restore` stops start with a configuration error and its partial state is never served.
+- The post-replay limit failure names the setting (for example `contract_batch` or `contract_writes`), and the settings notes say that lowering a limit below what is stored refuses start.
+- The journal recorder runs under the registry mutex: it never calls back into the registry and stays bounded in time.
+- The server record wraps the module `Op` with actor, reason and proposal decision; the size maxima are enforced on the encoded envelope before append; the measured sizes of the pinned kinds are recorded in design section 9.

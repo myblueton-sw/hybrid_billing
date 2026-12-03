@@ -227,7 +227,6 @@ func TestProrateAt(t *testing.T) {
 		{2, "2026-12-01", "2027-01-01", SkipSuspended, "3000"},
 		{3, "2026-12-01", "2027-01-01", SkipSuspended, "3000"},
 		{3, "2026-06-01", "2026-07-01", SkipSuspended, "2100"},
-		{3, "2027-01-01", "2027-04-01", BillSuspended, "3000"},
 	} {
 		got, err := at(c.point, c.start, c.end)
 		segments, _ := b.r.SegmentsAt("w1", "c1", c.point, span(t, c.start, c.end))
@@ -237,13 +236,49 @@ func TestProrateAt(t *testing.T) {
 			t.Errorf("%d %s: %s %v; want %s", c.point, c.start, got.Total, err, c.total)
 		}
 	}
-	if _, err := at(3, "2026-12-15", "2027-01-15"); !errors.Is(err, ErrPolicyChanges) {
-		t.Errorf("a period across a version: %v", err)
+	for _, c := range []struct {
+		name       string
+		point      uint64
+		start, end string
+	}{
+		{"a period across a version", 3, "2026-12-15", "2027-01-15"},
+		{"the same period before the version", 2, "2026-12-15", "2027-01-15"},
+		{"a quarter while monthly is in force", 3, "2027-01-01", "2027-04-01"},
+		{"a month cut short", 3, "2027-01-01", "2027-01-31"},
+		{"a month that runs over", 3, "2027-01-01", "2027-02-02"},
+		{"two months", 3, "2027-01-01", "2027-03-01"},
+		{"a start month cut at the start", 1, "2026-06-10", "2026-07-01"},
+	} {
+		if _, err := at(c.point, c.start, c.end); !errors.Is(err, ErrNotPeriod) {
+			t.Errorf("%s: %v", c.name, err)
+		}
 	}
-	if _, err := at(2, "2026-12-15", "2027-01-15"); err != nil {
-		t.Errorf("the same period before the version: %v", err)
+	if _, err := b.r.SetPolicy("w1", "c1", 3, "q", policyWith(func(p *Policy) { p.From, p.Cycle = day(t, "2027-04-01"), Quarterly }), day(t, "2026-12-03")); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := at(4, "2026-06-01", "2026-07-01"); !errors.Is(err, ErrNotFound) {
+	quarter, err := at(4, "2027-04-01", "2027-07-01")
+	segments, _ := b.r.SegmentsAt("w1", "c1", 4, span(t, "2027-04-01", "2027-07-01"))
+	want, _ := Prorate(p, Basis{WorkspaceID: "w1", ContractID: "c1", ChargeID: "base", Period: span(t, "2027-04-01", "2027-07-01"), Point: 4, Days: ActualDays, Suspended: SkipSuspended, Scale: 0, Mode: decimal.HalfUp}, amounts, segments)
+	if err != nil || quarter.Total.String() != "3000" || !reflect.DeepEqual(quarter, want) {
+		t.Errorf("a quarter under the quarterly version %s %v", quarter.Total, err)
+	}
+	for _, c := range []struct {
+		name       string
+		point      uint64
+		start, end string
+	}{
+		{"the quarter before the quarterly version", 3, "2027-04-01", "2027-07-01"},
+		{"a month under the quarterly version", 4, "2027-04-01", "2027-05-01"},
+		{"a quarter off a quarter start", 4, "2027-05-01", "2027-08-01"},
+	} {
+		if _, err := at(c.point, c.start, c.end); !errors.Is(err, ErrNotPeriod) {
+			t.Errorf("%s: %v", c.name, err)
+		}
+	}
+	if _, err := at(4, "2027-03-01", "2027-04-01"); err != nil {
+		t.Errorf("the last month before the quarterly version: %v", err)
+	}
+	if _, err := at(5, "2026-06-01", "2026-07-01"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("a point beyond the sequence: %v", err)
 	}
 	if _, err := b.r.ProrateAt(p, "w1", "c1", 3, "base", Interval{}, amounts, 0, decimal.HalfUp); !errors.Is(err, ErrInvalid) {
@@ -261,6 +296,11 @@ func TestProrateAt(t *testing.T) {
 	var none *Registry
 	if _, err := none.ProrateAt(p, "w1", "c1", 1, "base", span(t, "2026-06-01", "2026-07-01"), amounts, 0, decimal.HalfUp); !errors.Is(err, ErrInvalid) {
 		t.Errorf("no registry: %v", err)
+	}
+	held := b.r.contracts[key{"w1", "c1"}]
+	held.policies = append(held.policies, version{policy: policyWith(func(p *Policy) { p.From = day(t, "2027-05-01") }), added: 4})
+	if _, err := at(4, "2027-04-01", "2027-07-01"); !errors.Is(err, ErrPolicyChanges) {
+		t.Errorf("a version inside the quarter that the write rules cannot produce: %v", err)
 	}
 }
 

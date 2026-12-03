@@ -31,10 +31,10 @@ const words = {
     "권한을 읽지 못했습니다. 작업은 보낼 때 확인됩니다.",
     "تعذّرت قراءة صلاحياتك؛ يُتحقَّق من الإجراءات عند الإرسال.",
   ],
-  readsOnly: [
-    "This screen shows the reconciliation reads only; commands are not offered here yet.",
-    "이 화면은 대사 조회만 보여 줍니다. 아직 여기에서 작업을 실행할 수 없습니다.",
-    "تعرض هذه الشاشة قراءات المطابقة فقط؛ لا تُتاح الأوامر هنا بعد.",
+  commandsScope: [
+    "Single-person steps are offered here. Voids, revision corrections and profile changes are not offered here yet.",
+    "여기에서는 한 사람이 하는 작업만 제공합니다. 무효 처리, 개정 정정, 프로필 변경은 아직 제공하지 않습니다.",
+    "تُتاح هنا الخطوات التي يتخذها شخص واحد فقط. لا يُتاح هنا بعد الإبطال وتصحيح النسخ وتغيير الملف.",
   ],
   profileLine: ["Reconciliation profile v{n} (provisional)", "대사 프로필 v{n}(임시)", "ملف المطابقة الإصدار {n} (مؤقت)"],
   profileFinal: ["Reconciliation profile v{n}", "대사 프로필 v{n}", "ملف المطابقة الإصدار {n}"],
@@ -251,6 +251,9 @@ const reasonWords: Record<string, W> = {
   pool_balanced: ["Balanced against a shared pool", "공유 풀과 대사됨", "مُطابَق مع مجمّع مشترك"],
   run_open: ["Run still open", "실행이 아직 열려 있음", "التشغيل لا يزال مفتوحًا"],
   evicted: ["Removed by retention", "보존 기한으로 제거됨", "أُزيل بموجب الاحتفاظ"],
+  run_not_counted: ["No counted internal run covers this scope yet", "이 범위를 다루는 집계 대상 내부 실행이 아직 없음", "لا يوجد بعد تشغيل داخلي محتسب يغطي هذا النطاق"],
+  internal_currency_absent: ["The internal side has no amounts in this currency", "내부 측에 이 통화의 금액이 없음", "لا توجد مبالغ بهذه العملة في الجانب الداخلي"],
+  sync_rows_exceeded: ["The internal side is over the synchronous row limit", "내부 측이 동기 행 한도를 넘음", "الجانب الداخلي يتجاوز حدّ الصفوف المتزامن"],
 };
 
 const correctionSuperseded: W = ["Blocks a correction only to a revision below r{n}", "r{n}보다 낮은 개정으로 정정할 때만 차단", "يمنع التصحيح فقط إلى نسخة أدنى من r{n}"];

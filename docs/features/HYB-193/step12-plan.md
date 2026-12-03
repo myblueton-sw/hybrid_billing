@@ -521,3 +521,106 @@ Besides the checks from the first round, the rendered QA now checks:
 - the contents links.
 
 **Still UNVERIFIED:** keyboard and focus behaviour in a browser, a screen reader, the TW review of the [TW] strings, the ui-designer re-review, and owner review.
+
+## Step 12b implementation
+
+Implemented on 2026-12-03 in `/private/tmp/hyb19312b` (branch `feat/HYB-193-step12b-commands`, base `b824d946`), as local `wip(HYB-193)` commits that are not pushed. No server production code changed. Copy marked [TW] is an AI draft awaiting TW review, and no owner review is implied.
+
+### Preparatory split (change-review note N2)
+
+`App.tsx` went from 1,493 to 1,126 lines, with no behaviour change:
+- `live-screens.ts` (`liveScreens`) holds the live-screen selection flags.
+- `ScreenBody.tsx` holds the screen body selection.
+- `review-context.ts` (`producerContext`) holds the review producer table.
+
+`live-screens.test.ts` pins the S06 choice between the service panel, the input review and the local check, plus the reconciliation producer. The JSON key order of the review context is unchanged.
+
+### Commands (single-person only)
+
+| Command | Where | Shown when | Sent |
+| --- | --- | --- | --- |
+| `reconciliation_open` | Runs head, "Open a run" | The run right, or rights unknown | Target `reconciliation`, with the typed fields run, issuer, account, document, revision, currency and period. `expected_revision` is the `server_revision` of a fresh `/runs?after=0&limit=1` read. |
+| `reconciliation_line_add` | Run detail, Actions | Explain right; the run is open and not superseded | Target `reconciliation-run:<id>`, with line, category (no rounding), amount, item and evidence. `currency` is fixed to the run currency and `item_type` to `document_line`. |
+| `reconciliation_line_check` | Run detail, Actions | Explain right; the run is open or closed, not voided or superseded, has a document link, and has at least one line | Typed line ID (D3) |
+| `reconciliation_close` | Run detail, Actions | Run right; the run is open and not superseded | No fields |
+| `reconciliation_complete` | Run detail, Actions, "Reopen to add lines" | Run right; the run is closed and not superseded, its recorded verdict is `unexplained`, and its basis is `provider_document` | No fields |
+
+- Every run command reads `/runs/{id}` immediately before it sends, and uses that read's `server_revision` as `expected_revision`. A tombstone or an empty revision sends nothing; CommandPanel's "revision could not be read" message is shown instead.
+- A `revision_conflict` keeps the panel open as a status message, so confirming again re-reads the revision.
+- An action that cannot run now is a text line in its own row with the reason. The reasons are: missing right, voided, superseded, not open (naming the state), not closed, explained, basis, no lines, no document link. No such row has a button, and no native `disabled` is used (D5, `usability.md`).
+- Successful outcomes are announced in the polite `S06:recon:state:async` region.
+  - Open with `internal=pending` names the `internal_refusal` reason and its code. Unknown codes read "Reason not recognised".
+  - Line add says the server has not checked the line yet.
+  - Line check gives the server's checked amount.
+  - Close gives the verdict as recorded.
+- After a success or a closed panel, the detail and the list are read again, and focus moves to the detail heading.
+- No billing link command and no two-person command is offered. The note under the rights block now says so ("Single-person steps are offered here…") [TW].
+
+### Refusal explanations (section 7)
+
+- `invalid_stage`: "The server answered invalid_stage. It does not say which check failed; this step checks the following:", then the checks this command makes (from section 6.1) [TW]. For run commands, a fresh `/runs/{id}` read follows, showing the state, the readiness reasons with their codes and the line standing. The screen never names one cause as the one the server met.
+- `dependency_unavailable` gives a temporary sentence with the code and a fresh read. `prerequisite_failed` names a limit. `invalid_request` without named fields asks the user to check the values; named fields go back to the form through CommandPanel.
+- For a line add, `revision_conflict` also says that a line with this ID may already exist with other values. This is because the module's `ErrConflict` for a changed line maps to `revision_conflict`.
+- Other refusals (`permission_denied`, session, step-up) use the shared CommandPanel wording.
+
+### Server tests deferred from 12a (`apps/api/server/reconcilerevision_test.go`)
+
+- `TestAReconcileCommandSentWithTheReadsServerRevisionSucceedsAndAStaleOneIsRefused`:
+  - A reopen of `sample-recon-gap` is sent with `/runs/{id}`'s `server_revision` and succeeds.
+  - The next read's `server_revision` equals the command's `result_revision`.
+  - A close sent with the stale revision answers 409 `revision_conflict` and changes nothing.
+  - A close sent with the fresh revision succeeds, and the list read carries the same revision.
+  - An open sent with the old revision is refused with 409.
+- `TestTheReconcileRightsReadAnswers503WhenAnAuthorityDecisionIsUnavailable`:
+  - The read is admitted, then the authority is made unavailable on the second access check, inside `reconcileRights`.
+  - `/runs` answers 503 `authority_unavailable`, without `runs`, `rights`, `total` or `server_revision`.
+  - The read recovers once the authority answers.
+
+### Deviations
+
+- The run ID is not prefilled, because CommandPanel has no initial values and the shared panel was outside this step's permitted edits. The hint shows a generated example (`rc-` plus 10 characters).
+- The line-add `currency` is fixed to the run currency, not typed.
+- The five reconcile command IDs were added to the `CommandId` union in `service/admin.ts` in the review fixes, so no cast remains. A test pins the five IDs against the server's names.
+- The command components are split into `command-parts.tsx` (testable in Node) and `Commands.tsx` (which imports CommandPanel). CommandPanel's import chain loads an SVG that the Node test runner cannot load.
+- The empty live region is now visually hidden rather than `display: none`, so it stays in the accessibility tree.
+
+### Validation (2026-12-03, macOS arm64, Go 1.26.4, Node 25.9.0)
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l`, `go vet ./apps/api/...` | PASS |
+| `go test ./apps/api/server/ -count=1 -run 'Reconcil\|Seed\|Sample\|TestOpenAPI\|TestTheRightsFollow'` | PASS (the full server suite was not run, as the owner asked) |
+| Console `tsc --noEmit` | PASS |
+| `npm test` | 1746 tests: 1741 pass, 5 skipped, 0 fail (16 new: 13 in `commands.test.tsx`, 3 in `live-screens.test.ts`) |
+| `npm run build` | PASS |
+
+### UNVERIFIED
+
+- No rendered QA, browser or keyboard run of the command flows took place: the panel open and close, the focus return, the live-region announcement, step-up, and the 390 px layout of the forms. The planned `reconcile-service-qa.mjs` was not written.
+- The CommandPanel send path, including the idempotency retry, is covered only by the shared component's existing use. The new test sends through `adminClient` with a stubbed fetch, not through the panel.
+- Panel state on reload is a follow-up. A successful or closed command reloads the run, which remounts the Actions section, so a panel cannot stay open across a reload.
+- No TW, ui-designer, change or owner review has taken place.
+
+### Step 12b change review fixes
+
+The change review returned CHANGES REQUIRED with two blocking truthfulness findings. Both were fixed on 2026-12-03.
+
+- **F1.** On `reconciliation_open`, `revision_conflict` also comes from `ErrConflict` in `modules/reconcile/registry.go` `open()`. That error means the run ID is already used with another spec, or the document subject already has a run (live or retired).
+  - Open now names the code and all three possible causes: the data changed, the run ID is already used, or the document revision already has a run [TW].
+  - Line check gets the same treatment, because `recordCheck` returns `ErrConflict` when a different check is already recorded for the line [TW].
+- **F2.** The `invalid_stage` cause lists were checked against the server mapping.
+  - Line check adds two causes: inputs unavailable (`ErrInputsUnavailable` wraps `ErrRejected`), and a line that is not a document line (`ErrLineUnsupported`).
+  - Open adds a run ID that belonged to a run removed by retention (`ErrEvicted`).
+  - The rounding refusal is not listed, because the server fixes rounding at `"0"`. The new strings are [TW].
+- **Notes.**
+  - The `CommandId` union now carries the five IDs, and the cast is gone.
+  - A line check on a run that is neither open nor closed now reads "Only an open or closed run takes this step".
+  - Panel state on reload stays a follow-up (see UNVERIFIED above).
+
+Validation after the fixes:
+
+| Check | Result |
+| --- | --- |
+| `tsc --noEmit` | PASS |
+| `tsx --test` on the reconciliation-service tests, `live-screens.test.ts`, `assemble.test.ts` and `remaining-screens.test.ts` | 59 pass, 0 fail |
+| `npm run build` | PASS |

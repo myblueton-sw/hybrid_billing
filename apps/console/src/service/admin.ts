@@ -771,7 +771,12 @@ export type CommandId =
   | "release_evidence.retire_profile"
   | PreservationCommand
   | IntakeCommand
-  | NormalizeCommand;
+  | NormalizeCommand
+  | "reconciliation.reconciliation_open"
+  | "reconciliation.reconciliation_line_add"
+  | "reconciliation.reconciliation_line_check"
+  | "reconciliation.reconciliation_close"
+  | "reconciliation.reconciliation_complete";
 
 export type Outcome = { status: string; state: string; job_id: string; revision?: string; fields: Record<string, string> };
 

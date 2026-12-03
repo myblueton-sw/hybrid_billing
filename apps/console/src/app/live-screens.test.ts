@@ -1,0 +1,34 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { planningScreens } from "../planning/registry";
+import { liveScreens } from "./live-screens";
+import { producerContext } from "./review-context";
+
+const s06 = planningScreens.find((s) => s.id === "S06")!;
+const q = (text: string) => new URLSearchParams(text);
+
+test("S06 chooses the reconciliation service, the input review or the local check by session, object and service", () => {
+  const service = liveScreens(s06, "admin", q(""), true, {});
+  assert.equal(service.liveReconcile, true);
+  assert.equal(service.liveInputReview, false);
+  assert.equal(service.liveService, true);
+  const review = liveScreens(s06, "admin", q(""), true, { objectId: "sample-input-review" });
+  assert.equal(review.liveReconcile, false);
+  assert.equal(review.liveInputReview, true);
+  const local = liveScreens(s06, "admin", q("service=local"), true, {});
+  assert.equal(local.liveReconcile, false);
+  assert.equal(local.liveReconciliation, true);
+  const signedOut = liveScreens(s06, "admin", q(""), false, {});
+  assert.equal(signedOut.liveReconcile, false);
+  assert.equal(signedOut.liveInputReview, false);
+});
+
+test("no screen selects no live body", () => {
+  const none = liveScreens(null, "admin", q(""), true, {});
+  assert.equal(none.liveService, false);
+  assert.deepEqual(producerContext(none), {});
+});
+
+test("the reconciliation service reports its own producer", () => {
+  assert.equal(producerContext(liveScreens(s06, "admin", q(""), true, {})).producer, "reconciliation");
+});

@@ -1,5 +1,5 @@
 import { AdminError } from "../../../../service/admin";
-import type { Readiness } from "./api";
+import type { LiveRun, Readiness, Rights } from "./api";
 
 export type BillingState = "ready" | "not_ready" | "unrecognised";
 export type CostState = "determined" | "undetermined" | "unrecognised";
@@ -62,11 +62,72 @@ export function hashWithRun(hash: string, run: string): string {
 export function itemsFor(section: Section, run: string, evicted: boolean): string[] {
   const head = ["S06:recon:region:header", "S06:recon:field:rights", "S06:recon:field:profile", "S06:recon:link:separate", "S06:recon:state:async"];
   if (section !== "source") return [...head, "S06:recon:region:" + section];
-  const list = ["S06:recon:list:runs", "S06:recon:state:list-empty", "S06:recon:state:loading", "S06:recon:state:failed", "S06:recon:state:retry", "S06:recon:state:permission",
+  const list = ["S06:recon:list:runs", "S06:recon:action:open", "S06:recon:state:list-empty", "S06:recon:state:loading", "S06:recon:state:failed", "S06:recon:state:retry", "S06:recon:state:permission",
     "S06:recon:state:session"];
   if (!run) return [...head, ...list];
   if (evicted) return [...head, ...list, "S06:recon:state:tombstone", "S06:recon:state:not-found"];
   return [...head, ...list, "S06:recon:field:subject", "S06:recon:field:readiness", "S06:recon:field:cost", "S06:recon:field:line-standing", "S06:recon:field:sides",
-    "S06:recon:field:residual", "S06:recon:field:recorded", "S06:recon:field:links", "S06:recon:field:refusals", "S06:recon:field:pending-void", "S06:recon:list:parts",
+    "S06:recon:field:residual", "S06:recon:field:recorded", ...actionItems, "S06:recon:field:links", "S06:recon:field:refusals", "S06:recon:field:pending-void", "S06:recon:list:parts",
     "S06:recon:list:lines", "S06:recon:list:closes", "S06:recon:state:not-closed", "S06:recon:state:not-found", "S06:recon:field:profile-active", "S06:recon:field:profile-pending"];
+}
+
+export const runActionKinds = ["lineAdd", "lineCheck", "close", "reopen"] as const;
+export type RunActionKind = (typeof runActionKinds)[number];
+export const actionItem: Record<RunActionKind, string> = {
+  lineAdd: "S06:recon:action:line-add", lineCheck: "S06:recon:action:line-check", close: "S06:recon:action:close", reopen: "S06:recon:action:reopen",
+};
+const actionItems = runActionKinds.map((k) => actionItem[k]);
+
+export const commandKind = {
+  open: "reconciliation_open", lineAdd: "reconciliation_line_add", lineCheck: "reconciliation_line_check", close: "reconciliation_close", reopen: "reconciliation_complete",
+} as const satisfies Record<RunActionKind | "open", string>;
+
+export type Unavailable = "noRunRight" | "noExplainRight" | "voided" | "superseded" | "notOpen" | "notOpenOrClosed" | "notClosed" | "explained" | "basis" | "noLines" | "noDocument";
+export type RunAction = { kind: RunActionKind; offer: true } | { kind: RunActionKind; offer: false; why: Unavailable };
+
+const needs: Record<RunActionKind, "run" | "explain"> = { lineAdd: "explain", lineCheck: "explain", close: "run", reopen: "run" };
+
+function blocked(kind: RunActionKind, d: LiveRun): Unavailable | null {
+  if (d.state === "voided") return "voided";
+  if (d.superseded) return "superseded";
+  switch (kind) {
+    case "lineAdd":
+    case "close":
+      return d.state === "open" ? null : "notOpen";
+    case "lineCheck":
+      if (d.state !== "open" && d.state !== "closed") return "notOpenOrClosed";
+      if (!d.documentLink) return "noDocument";
+      return d.lines > 0 ? null : "noLines";
+    case "reopen":
+      if (d.state !== "closed") return "notClosed";
+      if (d.basis !== "provider_document") return "basis";
+      return d.recorded.verdict === "unexplained" ? null : "explained";
+  }
+}
+
+export function runActions(d: LiveRun, rights: Rights | null): RunAction[] {
+  return runActionKinds.map((kind) => {
+    if (rights && !rights[needs[kind]]) return { kind, offer: false, why: needs[kind] === "run" ? "noRunRight" : "noExplainRight" };
+    const why = blocked(kind, d);
+    return why ? { kind, offer: false, why } : { kind, offer: true };
+  });
+}
+
+export type CommandRefusal = "stage" | "limit" | "busy" | "lineExists" | "openExists" | "checkConflict" | "invalid" | "";
+
+export function commandRefusalOf(kind: RunActionKind | "open", e: unknown): CommandRefusal {
+  if (!(e instanceof AdminError)) return "";
+  if (e.failure === "stage") return "stage";
+  if (e.failure === "refused") return "limit";
+  if (e.failure === "busy") return "busy";
+  if (e.failure === "conflict" && kind === "lineAdd") return "lineExists";
+  if (e.failure === "conflict" && kind === "open") return "openExists";
+  if (e.failure === "conflict" && kind === "lineCheck") return "checkConflict";
+  if (e.failure === "invalid" && e.fields.length === 0) return "invalid";
+  return "";
+}
+
+const runIdChars = "abcdefghijklmnopqrstuvwxyz0123456789";
+export function suggestedRunId(random: (n: number) => number = (n) => Math.floor(Math.random() * n)): string {
+  return "rc-" + Array.from({ length: 10 }, () => runIdChars[random(runIdChars.length)]).join("");
 }

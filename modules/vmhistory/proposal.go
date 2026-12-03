@@ -32,6 +32,7 @@ type Proposal struct {
 	Target    string       `json:",omitempty"`
 	Reason    VoidReason   `json:",omitempty"`
 	Loss      *AcceptLoss  `json:",omitempty"`
+	Aggregate *Aggregate   `json:",omitempty"`
 }
 
 type ProposalState string
@@ -86,6 +87,10 @@ func (p Proposal) copied() Proposal {
 		held := p.Loss.copied()
 		made.Loss = &held
 	}
+	if p.Aggregate != nil {
+		held := p.Aggregate.copied()
+		made.Aggregate = &held
+	}
 	return made
 }
 
@@ -106,7 +111,7 @@ type staged struct {
 
 func (r *Registry) formed(p Proposal) (Proposal, staged, bool) {
 	var out staged
-	if !validID(p.ID) {
+	if !validID(p.ID) || p.Kind != ProposeAggregate && p.Aggregate != nil {
 		return Proposal{}, out, false
 	}
 	made := Proposal{ID: p.ID, Kind: p.Kind}
@@ -147,6 +152,12 @@ func (r *Registry) formed(p Proposal) (Proposal, staged, bool) {
 			return Proposal{}, out, false
 		}
 		made.Loss, out.loss = &stated, stated
+	case ProposeAggregate:
+		if p.Aggregate == nil || p.Span != nil || p.Placement != nil || p.Group != nil || p.Loss != nil || p.Target != "" || p.Reason != "" || !p.Aggregate.formed() {
+			return Proposal{}, out, false
+		}
+		held := p.Aggregate.copied()
+		made.Aggregate = &held
 	case VoidSpanProposal, VoidPlacementProposal, VoidGroupProposal, VoidLossProposal:
 		if p.Span != nil || p.Placement != nil || p.Group != nil || p.Loss != nil || !validID(p.Target) || (p.Reason != WrongReport && p.Reason != ByOperator) {
 			return Proposal{}, out, false
@@ -227,6 +238,11 @@ func (r *Registry) attempt(home *source, p Proposal, made staged, now time.Time,
 		return nil, nil
 	case ProposeAcceptLoss, VoidLossProposal:
 		return r.attemptLoss(home, p, made, dry)
+	case ProposeAggregate:
+		if !dry {
+			home.storeAggregate(p)
+		}
+		return nil, nil
 	case VoidPlacementProposal:
 		held := home.placements[p.Target]
 		switch {
@@ -274,6 +290,9 @@ func (r *Registry) inUse(workspaceID, name string, reaches []reach) error {
 }
 
 func (r *Registry) check(workspaceID, name string, home *source, p Proposal, made staged, now time.Time) error {
+	if p.Kind == ProposeAggregate {
+		return r.checkAggregate(workspaceID, name, home, p.ID, *p.Aggregate, now)
+	}
 	reaches, err := r.attempt(home, p, made, now, true)
 	if err != nil {
 		return err
@@ -287,7 +306,7 @@ func (r *Registry) Propose(workspaceID, name string, stated Proposal, proposer s
 		return ProposalView{}, ErrInvalid
 	}
 	p, made, formed := r.formed(stated)
-	if !formed {
+	if !formed || p.Kind == ProposeAggregate && !r.replaying.Load() {
 		return ProposalView{}, ErrInvalid
 	}
 	if r.stopped() {
@@ -308,6 +327,10 @@ func (r *Registry) Propose(workspaceID, name string, stated Proposal, proposer s
 	if err := r.check(workspaceID, name, home, p, made, now); err != nil {
 		return ProposalView{}, err
 	}
+	return r.record(workspaceID, name, home, p, proposer, now)
+}
+
+func (r *Registry) record(workspaceID, name string, home *source, p Proposal, proposer string, now time.Time) (ProposalView, error) {
 	if home.pending >= maxProposals {
 		return ProposalView{}, ErrLimit
 	}

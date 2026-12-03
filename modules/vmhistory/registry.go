@@ -43,17 +43,18 @@ type counter struct {
 }
 
 type asset struct {
-	spec     Asset
-	print    string
-	spans    int
-	live     []*span
-	counters []*counter
-	groups   []*meterGroup
-	losses   []*loss
-	placed   int
-	on       []*placement
-	hosting  []*placement
-	change   uint64
+	spec       Asset
+	print      string
+	spans      int
+	live       []*span
+	counters   []*counter
+	groups     []*meterGroup
+	losses     []*loss
+	aggregates []*aggregate
+	placed     int
+	on         []*placement
+	hosting    []*placement
+	change     uint64
 }
 
 type source struct {
@@ -64,13 +65,14 @@ type source struct {
 	losses     map[string]*loss
 	placements map[string]*placement
 	proposals  map[string]*proposal
+	aggregates map[string]*aggregate
 	uuids      map[string][]*asset
 	sequence   uint64
 	pending    int
 }
 
 func newSource() *source {
-	return &source{assets: map[string]*asset{}, spans: map[string]*span{}, counters: map[string]*counter{}, groups: map[string]*meterGroup{}, losses: map[string]*loss{}, placements: map[string]*placement{}, proposals: map[string]*proposal{}, uuids: map[string][]*asset{}}
+	return &source{assets: map[string]*asset{}, spans: map[string]*span{}, counters: map[string]*counter{}, groups: map[string]*meterGroup{}, losses: map[string]*loss{}, placements: map[string]*placement{}, proposals: map[string]*proposal{}, aggregates: map[string]*aggregate{}, uuids: map[string][]*asset{}}
 }
 
 type Registry struct {
@@ -93,6 +95,7 @@ type Registry struct {
 	replayAt   time.Time
 	failed     atomic.Bool
 	marks      map[string]*marks
+	zones      map[string]*zoneBook
 }
 
 func NewRegistry(limits Limits, clock func() time.Time) (*Registry, error) {
@@ -100,7 +103,7 @@ func NewRegistry(limits Limits, clock func() time.Time) (*Registry, error) {
 		return nil, ErrInvalid
 	}
 	return &Registry{built: true, limits: limits.withDefaults(), clock: clock, workspaces: map[string]map[string]*source{}, locks: map[string]*sync.Mutex{}, spent: map[string]int64{},
-		marks: map[string]*marks{}}, nil
+		marks: map[string]*marks{}, zones: map[string]*zoneBook{}}, nil
 }
 
 func join(fields ...string) string {

@@ -293,6 +293,8 @@ func measure(owner *asset, group string, from, to time.Time, window int64, setti
 	}
 	if len(lost) > 0 && !withheld {
 		out.settled.unbilled = lost
+		out.covered = union(append(append([]stretch(nil), inside...), lost...), from, to) - union(append([]stretch(nil), lost...), from, to)
+		out.uncovered = window - out.covered
 	}
 	out.reasons = append(out.reasons, check.reasons()...)
 	if contributes && !found[CountersOverlap] {

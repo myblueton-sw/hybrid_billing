@@ -527,7 +527,7 @@ func TestVMWindowLinksMatchOnlyCollectingDaySubjectsOfTheirWorkspace(t *testing.
 
 func TestTheSharedJournalCheckRefusesAtStart(t *testing.T) {
 	for name, change := range map[string]func(*AccessSettings){
-		"connector_collections":      func(a *AccessSettings) { a.ConnectorCollections = 2*vmCollectionsPerSourceYear - 1 },
+		"connector_collections":      func(a *AccessSettings) { a.ConnectorCollections = a.VMSources*vmCollectionsPerSourceYear - 1 },
 		"vm_intake_journal_share":    func(a *AccessSettings) { a.IntakeJournalMiB = 64 },
 		"vm_connector_journal_share": func(a *AccessSettings) { a.ConnectorJournalMiB = 64 },
 	} {

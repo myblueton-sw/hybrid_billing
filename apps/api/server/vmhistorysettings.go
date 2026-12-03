@@ -22,7 +22,7 @@ const (
 )
 
 var vmhistorySettings = []AccessSetting{
-	{"vm_sources", "vm-sources", "sources per workspace", 2, 1, 55, func(s *AccessSettings) *int { return &s.VMSources }},
+	{"vm_sources", "vm-sources", "sources per workspace", 1, 1, 55, func(s *AccessSettings) *int { return &s.VMSources }},
 	{"vm_assets", "vm-assets", "assets per source", 20000, 10, 1000000, func(s *AccessSettings) *int { return &s.VMAssets }},
 	{"vm_spans", "vm-spans", "spans per asset", 2000, 10, 100000, func(s *AccessSettings) *int { return &s.VMSpans }},
 	{"vm_placements", "vm-placements", "placements per asset", 2000, 10, 100000, func(s *AccessSettings) *int { return &s.VMPlacements }},
@@ -52,6 +52,8 @@ func (s AccessSettings) vmHistoryError() string {
 		return "vm_workspace_journal_mib"
 	case s.VMHistoryArtifacts < s.VMSources*vmArtifactsPerSourceYear:
 		return "intake_vm_history_artifacts"
+	case s.VMSources > 0 && int64(s.VMWorkspaceJournalMiB)*mib*365/(int64(s.VMSources)*vmJournalBytesPerSourceYear) < 365:
+		return "vm_sources"
 	}
 	return ""
 }

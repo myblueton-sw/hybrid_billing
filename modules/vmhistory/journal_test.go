@@ -103,6 +103,14 @@ func (r *Registry) state() string {
 	var out []string
 	r.mu.Lock()
 	out = append(out, fmt.Sprintf("admitted %d spent %v", len(r.locks), r.spent))
+	for ws, book := range r.zones {
+		for _, held := range book.entries {
+			out = append(out, fmt.Sprintf("zone %s %+v", ws, book.view(held)))
+		}
+		if book.pending != nil {
+			out = append(out, fmt.Sprintf("zone %s pending %+v", ws, book.view(book.pending)))
+		}
+	}
 	for ws, held := range r.marks {
 		for key, mark := range held.latest {
 			out = append(out, fmt.Sprintf("checkpoint %s %s %+v expired=%+v", ws, key, mark, held.expired[key]))
@@ -154,6 +162,17 @@ func (r *Registry) state() string {
 			for id, held := range home.proposals {
 				view, _ := json.Marshal(held.view())
 				out = append(out, fmt.Sprintf("proposal %s/%s %s", prefix, id, view))
+			}
+			for id, held := range home.aggregates {
+				spec, _ := json.Marshal(held.spec)
+				out = append(out, fmt.Sprintf("aggregate %s/%s %s %s %s", prefix, id, held.state, held.owner.spec.ID, spec))
+			}
+			for id, owner := range home.assets {
+				var ids []string
+				for _, held := range owner.aggregates {
+					ids = append(ids, held.id)
+				}
+				out = append(out, fmt.Sprintf("asset aggregates %s/%s %v", prefix, id, ids))
 			}
 			for id, twins := range home.uuids {
 				var ids []string

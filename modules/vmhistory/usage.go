@@ -208,11 +208,13 @@ func energy(owner *asset, from, to time.Time, window int64) Energy {
 }
 
 func (r *Registry) Usage(workspaceID, name, id string, from, to time.Time) (Result, error) {
-	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(name) || !validID(id) || !instant(from) || !instant(to) || !to.After(from) || to.Round(0).Sub(from.Round(0)) > r.limits.MaxPeriod {
+	_, built := r.tick()
+	if !built || !validID(workspaceID) || !validID(name) || !validID(id) || !instant(from) || !instant(to) || !to.After(from) || to.Round(0).Sub(from.Round(0)) > r.limits.MaxPeriod {
 		return Result{}, ErrInvalid
 	}
-	home := r.origin(workspaceID, name)
+	sources, unlock := r.enter(workspaceID)
+	defer unlock()
+	home := sources[name]
 	if home == nil || home.assets[id] == nil {
 		return Result{}, ErrNotFound
 	}

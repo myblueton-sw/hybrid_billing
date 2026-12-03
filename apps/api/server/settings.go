@@ -167,6 +167,22 @@ type AccessSettings struct {
 	ReconcileSyncRows      int
 	ReconcileJournalMiB    int
 	ReconcileRetentionDays int
+	VMSources              int
+	VMAssets               int
+	VMSpans                int
+	VMPlacements           int
+	VMCounters             int
+	VMReadings             int
+	VMBatch                int
+	VMPage                 int
+	VMMaxPeriodDays        int
+	VMMaxGapSeconds        int
+	VMWorkspaces           int
+	VMHistoryArtifacts     int
+	VMHistoryJournalMiB    int
+	VMWorkspaceJournalMiB  int
+	VMIntakeJournalShare   int
+	VMConnectorShare       int
 }
 
 type AccessSetting struct {
@@ -274,7 +290,7 @@ func CredentialSettingList() []AccessSetting {
 }
 
 func settingGroups() [][]AccessSetting {
-	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings, erpSettings, evidenceSettings, connectorSettings, intakeSettings, normalizeSettings, sourceRoleSettings, reconcileSettings}
+	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings, erpSettings, evidenceSettings, connectorSettings, intakeSettings, normalizeSettings, sourceRoleSettings, reconcileSettings, vmhistorySettings}
 }
 
 func allSettings() []AccessSetting {
@@ -349,6 +365,9 @@ func (s AccessSettings) validate() error {
 	if name := s.reconcileError(); name != "" {
 		return settingError(name)
 	}
+	if name := s.vmHistoryError(); name != "" {
+		return settingError(name)
+	}
 	switch {
 	case s.SessionRecordBudget < 1+3*s.SessionSelectionTargets:
 		return settingError("session_record_references")
@@ -395,6 +414,11 @@ var settingNotes = map[string]string{
 	"job_lease_life_minutes":              "; at least job_lease_seconds",
 	"job_terminal_kept":                   "; finished jobs kept per workspace beyond job_terminal_retention_days",
 	"bulk_revocation_retained_people_max": "; start is refused when (2 × bulk_revocation_jobs_kept + bulk_revocation_pending) × bulk_revocation_max_matching exceeds it",
+	"vm_batch":                            "; start is refused when vm_batch × 256 bytes exceeds half of the journal line limit of 1 MiB",
+	"vm_workspace_journal_mib":            "; start is refused when vm_workspace_journal_mib × vm_workspaces exceeds vmhistory_journal_max_mib",
+	"intake_vm_history_artifacts":         "; start is refused below vm_sources × 17885, one year of window artifacts",
+	"vm_intake_journal_share":             "; one year of VM history must fit: vm_workspaces × vm_sources × 17885 artifacts × 1024 bytes within this percent of intake_journal_max_mib",
+	"vm_connector_journal_share":          "; one year of VM history must fit: vm_workspaces × vm_sources × 11534000 bytes within this percent of connector_journal_max_mib",
 	"org_hierarchy_depth":                 "; ancestors on a dated hierarchy chain; 2 allows account → unit → legal entity and refuses account → unit → unit → legal entity",
 }
 

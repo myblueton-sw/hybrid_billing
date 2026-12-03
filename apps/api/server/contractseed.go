@@ -1,6 +1,8 @@
 package server
 
 import (
+	"fmt"
+
 	"github.com/myblueton-sw/hybrid_billing/modules/contracts"
 	"github.com/myblueton-sw/hybrid_billing/modules/organizations"
 )
@@ -154,6 +156,24 @@ func (s *Server) seedContracts() error {
 				return err
 			}
 		}
+		if err := s.seededBound(ws, c.id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Server) seededBound(ws, id string) error {
+	seq, err := s.lifecycles.Sequence(ws, id)
+	if err != nil {
+		return err
+	}
+	events, err := s.lifecycles.Lifecycle(ws, id, seq)
+	if err != nil {
+		return err
+	}
+	if binding := s.bindingOf(s.contracts.get(ws, id), events); !binding.bound() {
+		return fmt.Errorf("the sample contract %s is not bound: %s", id, binding.Rule)
 	}
 	return nil
 }

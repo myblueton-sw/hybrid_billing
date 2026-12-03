@@ -8,6 +8,7 @@ updated: 2026-12-03
 | Scope | Result |
 | --- | --- |
 | Design (financial, tenant, public contract) | Round 1 CHANGES REQUIRED (policy effective day, settlement recheck, journal atomicity and capacity, single-person term extension); round 2 CHANGES REQUIRED (reserve default, first policy version); round 3 CHANGES REQUIRED (void stranding) resolved by a constant-size void; APPROVE. Recorded in design sections 17 to 19. |
+| Step 4 change review (tenant, financial, public contract) | APPROVE WITH CONDITIONS. End never blocked; binding rules, tenant equivalence, fail-closed outage, settlement checks and the hint property pass. Deviations 2 to 7 accepted. |
 | Step 3 change review (financial, DBA, public contract) | APPROVE WITH CONDITIONS. Step 2b conditions met; atomicity, fail-closed paths, settings record, replay tenant scoping and the new start refusals pass. |
 | Step 2b change review (financial, DBA) | APPROVE. Replay determinism, recorder ordering, format and pins pass; checking limits only after replay is accepted (fail-closed, recoverable by restoring the earlier setting); `ErrNotPeriod` has no current caller outside the module. |
 | Step 2a change review (financial, DBA) | APPROVE WITH NOTES. Proration, policy alignment, grace, void, first policy and the workspace bound pass. Deviations accepted: a change or renew without a term end keeps the term in force; the settle hint blocker `grace_period`; horizon and renew limits in step 6; bare evidence references until step 4. |
@@ -45,3 +46,12 @@ updated: 2026-12-03
 - **Before step 6 or 7.** Encode the envelope with HTML escaping off, and reject control characters in `reason` at input or size the maxima for doubled escapes; rerun the maxima test with a worst-case reason (today a 256-byte reason of `<` refuses void, settle and reopen at the 128-byte ID maximum).
 - **Steps 5 and 6.** Run the revision and billing-profile checks before the module write, so the apply after a successful append cannot fail (or prove that failure is fail-closed); a revision with no op must belong to the boot workspace and to a known or proposed contract; add the proposal-decision member as additive `omitzero` with pins and keep the restart comparison exception narrow.
 - **Minor.** Name the field in the oversize `invalid_request` (for example `rationale`) or document the bare refusal; state in the design's failure section that a failed fsync whose bytes landed answers 503 but replays on restart; correct section 12 to say a torn tail refuses start.
+
+**Conditions carried from step 4:**
+
+- **Root decision on deviation 1 (2026-12-03), implement before step 6.** Writes that only lower or stop billing are exempt from the binding check, for the same reason the end is exempt: a suspend, the withdrawal of a future resume, the withdrawal of a future start and a renew that shortens the term. Writes that raise or redirect billing stay refused under a broken binding (withdrawal of a future end or suspend, a renew restoring a longer term, a future change). Until then the stricter reading is a known non-conservative choice (for example, a suspended contract whose profile became inactive cannot withdraw its future resume, so billing resumes unless it is ended).
+- **Recommended.** Check the stage before the binding so refusal codes follow the hint order (stage, horizon, binding).
+- **Step 5.** The terms commands enforce binding rules 3 and 4 for the proposed revision at proposal and approval; a revision with no op must be in the boot workspace.
+- **Seed.** The seed binding check runs after the seed's journal writes, so a failed first start leaves an unchecked seed on the next start: check before writing or recheck the seeded contracts on every start.
+- **Step 7.** `settle_approve` reruns the settle, binding and reference checks against live state, with a test for a reference purged or a binding broken between proposal and approval.
+- **Step 8.** The port's `Bound` uses the same binding rule; document `binding`, `reference_standing`, `coverage`, `owner_standing` and `follow_up_standing` in the OpenAPI `x-reads`.

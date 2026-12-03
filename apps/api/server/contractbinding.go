@@ -1,0 +1,104 @@
+package server
+
+import (
+	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/contracts"
+	"github.com/myblueton-sw/hybrid_billing/modules/organizations"
+)
+
+const (
+	bindingBound             = "bound"
+	bindingBroken            = "broken"
+	bindingProfile           = "profile"
+	bindingRevision          = "revision"
+	bindingInvoiceParties    = "invoice_parties"
+	bindingChargebackParties = "chargeback_parties"
+	bindingWorkspace         = "workspace"
+)
+
+type contractBinding struct {
+	State string `json:"state"`
+	Rule  string `json:"rule"`
+}
+
+func (b contractBinding) bound() bool { return b.State == bindingBound }
+
+type bindingSource interface {
+	Workspace(id string) (organizations.Workspace, uint64, error)
+	BillingProfile(workspaceID, id string) (organizations.BillingProfile, uint64, error)
+	ContractRevision(workspaceID, contractID string, revision uint64) (organizations.ContractRevision, error)
+	Party(workspaceID, id string) (organizations.Party, uint64, error)
+	LegalEntityOf(workspaceID, partyID string) (string, error)
+}
+
+func referencedRevisions(src bindingSource, workspace, contract string, events []contracts.Event) ([]organizations.ContractRevision, bool) {
+	seen := map[uint64]bool{}
+	out := []organizations.ContractRevision{}
+	for _, e := range events {
+		if (e.Kind != contracts.Start && e.Kind != contracts.Change) || seen[e.Revision] {
+			continue
+		}
+		seen[e.Revision] = true
+		revision, err := src.ContractRevision(workspace, contract, e.Revision)
+		if err != nil || revision.WorkspaceID != workspace || revision.ContractID != contract || revision.Revision != e.Revision {
+			return nil, false
+		}
+		out = append(out, revision)
+	}
+	return out, true
+}
+
+func chargebackParties(src bindingSource, workspace string, profile organizations.BillingProfile, revision organizations.ContractRevision) bool {
+	if profile.IssuerID != revision.CustomerID {
+		return false
+	}
+	buyer, _, err := src.Party(workspace, profile.BuyerID)
+	if err != nil || buyer.WorkspaceID != workspace || buyer.Kind != organizations.InternalUnit {
+		return false
+	}
+	entity, err := src.LegalEntityOf(workspace, profile.BuyerID)
+	return err == nil && entity == revision.CustomerID
+}
+
+func bindingRule(src bindingSource, workspace, contract, profileID string, events []contracts.Event) string {
+	profile, _, err := src.BillingProfile(workspace, profileID)
+	if err != nil || profile.WorkspaceID != workspace || profile.State != organizations.Active ||
+		(profile.Path != organizations.ExternalInvoice && profile.Path != organizations.InternalChargeback) {
+		return bindingProfile
+	}
+	revisions, found := referencedRevisions(src, workspace, contract, events)
+	if !found {
+		return bindingRevision
+	}
+	for _, revision := range revisions {
+		switch {
+		case profile.Path == organizations.ExternalInvoice && (profile.BuyerID != revision.CustomerID || revision.SellerID != "" && profile.IssuerID != revision.SellerID):
+			return bindingInvoiceParties
+		case profile.Path == organizations.InternalChargeback && !chargebackParties(src, workspace, profile, revision):
+			return bindingChargebackParties
+		}
+	}
+	space, _, err := src.Workspace(workspace)
+	if err != nil || space.ID != workspace || space.State != organizations.Active {
+		return bindingWorkspace
+	}
+	return ""
+}
+
+func (s *Server) bindingOf(m *contractMeta, events []contracts.Event) contractBinding {
+	if rule := bindingRule(s.orgs, m.workspace, m.id, m.profile, events); rule != "" {
+		return contractBinding{State: bindingBroken, Rule: rule}
+	}
+	return contractBinding{State: bindingBound}
+}
+
+func (s *Server) requireBound(m *contractMeta, seq uint64) error {
+	events, err := s.lifecycles.Lifecycle(m.workspace, m.id, seq)
+	if err != nil {
+		return refuse(commands.DependencyUnavailable)
+	}
+	if !s.bindingOf(m, events).bound() {
+		return refuse(commands.PrerequisiteFailed)
+	}
+	return nil
+}

@@ -34,6 +34,7 @@ type Proposal struct {
 	Loss      *AcceptLoss  `json:",omitempty"`
 	Aggregate *Aggregate   `json:",omitempty"`
 	Map       *OrgMap      `json:",omitempty"`
+	Scope     *HostScope   `json:",omitempty"`
 }
 
 type ProposalState string
@@ -96,6 +97,10 @@ func (p Proposal) copied() Proposal {
 		held := p.Map.copied()
 		made.Map = &held
 	}
+	if p.Scope != nil {
+		held := p.Scope.copied()
+		made.Scope = &held
+	}
 	return made
 }
 
@@ -113,11 +118,12 @@ type staged struct {
 	group     MeterGroup
 	loss      AcceptLoss
 	orgMap    OrgMap
+	scope     HostScope
 }
 
 func (r *Registry) formed(p Proposal) (Proposal, staged, bool) {
 	var out staged
-	if !validID(p.ID) || p.Kind != ProposeAggregate && p.Aggregate != nil || p.Kind != ProposeOrgMap && p.Map != nil {
+	if !validID(p.ID) || p.Kind != ProposeAggregate && p.Aggregate != nil || p.Kind != ProposeOrgMap && p.Map != nil || p.Kind != ProposeHostScope && p.Scope != nil {
 		return Proposal{}, out, false
 	}
 	made := Proposal{ID: p.ID, Kind: p.Kind}
@@ -173,7 +179,16 @@ func (r *Registry) formed(p Proposal) (Proposal, staged, bool) {
 			return Proposal{}, out, false
 		}
 		made.Map, out.orgMap = &stated, stated
-	case VoidSpanProposal, VoidPlacementProposal, VoidGroupProposal, VoidLossProposal, VoidOrgMapProposal:
+	case ProposeHostScope:
+		if p.Scope == nil || p.Span != nil || p.Placement != nil || p.Group != nil || p.Loss != nil || p.Target != "" || p.Reason != "" {
+			return Proposal{}, out, false
+		}
+		stated, formed := p.Scope.canonical()
+		if !formed {
+			return Proposal{}, out, false
+		}
+		made.Scope, out.scope = &stated, stated
+	case VoidSpanProposal, VoidPlacementProposal, VoidGroupProposal, VoidLossProposal, VoidOrgMapProposal, VoidHostScopeProposal:
 		if p.Span != nil || p.Placement != nil || p.Group != nil || p.Loss != nil || !validID(p.Target) || (p.Reason != WrongReport && p.Reason != ByOperator) {
 			return Proposal{}, out, false
 		}
@@ -260,6 +275,8 @@ func (r *Registry) attempt(home *source, p Proposal, made staged, now time.Time,
 		return nil, nil
 	case ProposeOrgMap, VoidOrgMapProposal:
 		return nil, r.attemptMap(home, p, made, dry)
+	case ProposeHostScope, VoidHostScopeProposal:
+		return r.attemptScope(home, p, made, dry)
 	case VoidPlacementProposal:
 		held := home.placements[p.Target]
 		switch {
@@ -287,7 +304,7 @@ func (r *Registry) attempt(home *source, p Proposal, made staged, now time.Time,
 }
 
 func (r *Registry) inUse(workspaceID, name string, reaches []reach) error {
-	if r.replaying.Load() {
+	if r.replaying.Load() || len(reaches) == 0 {
 		return nil
 	}
 	port := r.wired().Uses

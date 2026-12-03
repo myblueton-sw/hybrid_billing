@@ -170,6 +170,16 @@ func (r *Registry) state() string {
 			for id, held := range home.maps {
 				out = append(out, fmt.Sprintf("map %s/%s %+v %s %s", prefix, id, held.spec, held.state, held.reason))
 			}
+			for id, held := range home.scopes {
+				out = append(out, fmt.Sprintf("scope %s/%s %+v %s %s", prefix, id, held.spec, held.state, held.reason))
+			}
+			for key, held := range home.scoped {
+				var ids []string
+				for _, each := range held {
+					ids = append(ids, each.spec.ID)
+				}
+				out = append(out, fmt.Sprintf("scoped %s/%s %v", prefix, key, ids))
+			}
 			for key, held := range home.keyed {
 				var ids []string
 				for _, each := range held {

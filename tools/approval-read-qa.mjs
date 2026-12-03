@@ -64,8 +64,8 @@ try {
   mode='success';await search('sample-approval-002');await page.locator('[data-b09-record="sample-approval-002"]:visible').waitFor();release();const filterDelivery=await delivery;await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   assert.equal(await page.locator('[data-b09-record="sample-approval-001"]:visible').count(),0);
   assert.equal(await page.locator('[data-b09-record="sample-approval-002"]:visible').count(),1);
-  mode='denied';await search('');await page.locator('.b09-error').waitFor();assert.equal(await page.locator('[data-b09-record]').count(),0);assert.equal(await page.locator('#b09-retry').count(),0);
-  mode='success';await page.locator('#b09-new-query').click();await page.locator('[data-b09-record]:visible').first().waitFor();
+  mode='denied';await search('');await page.locator('#b09-denied').waitFor();assert.equal(await page.locator('[data-b09-record]').count(),0);assert.equal(await page.locator('#b09-retry').count(),0);assert.equal(await page.locator('.b09-toolbar').count(),0);
+  mode='success';await page.locator('#b09-denied button').click();await page.locator('[data-b09-record]:visible').first().waitFor();
   const oldRead=hold();await search('sample-approval-001');await oldRead;
   await page.locator('.service-session button').click();await page.locator('#signin-email').waitFor();
   mode='success';

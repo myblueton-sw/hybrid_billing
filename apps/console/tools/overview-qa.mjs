@@ -121,7 +121,7 @@ try {
         await page.locator(".focus-table").nth(2).locator("tbody tr").count(),
         25,
       );
-      assert.equal(await page.locator("#confirm-review").count(), 1);
+      assert.equal(await page.locator("#confirm-review").count(), 0);
       assert.equal(
         await page.locator("html").getAttribute("dir"),
         lang === "ar" ? "rtl" : "ltr",
@@ -405,6 +405,7 @@ try {
         ...el.querySelectorAll(".focus-table, .focus-trend .table-wrap"),
       ]
         .filter((x) => x.getClientRects().length)
+        .filter((x) => x.querySelector("thead").getClientRects().length)
         .filter((x) => {
           const box = x.getBoundingClientRect(),
             head = x.querySelector("thead").getBoundingClientRect();

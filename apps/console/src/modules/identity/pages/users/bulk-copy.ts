@@ -92,7 +92,7 @@ export const b = {
   noKeys: (l: Locale) => t(l, "Not applicable: people hold no API keys", "해당 없음: 사람은 API 키를 갖지 않습니다", "لا ينطبق: لا يحمل الأشخاص مفاتيح واجهة برمجية"),
   pendingWork: (l: Locale) => t(l, "Pending work", "대기 중인 작업", "الأعمال قيد الانتظار"),
   store: (l: Locale, s: string) =>
-    ({ license_key_changes: t(l, "License key change proposals", "라이선스 키 변경 제안", "مقترحات تغيير مفاتيح الترخيص"), trust_changes: t(l, "Sign-in rule changes (M02)", "로그인 규칙 변경(M02)", "تغييرات قواعد تسجيل الدخول (M02)"), access_requests: t(l, "Access change requests (M03)", "접근 변경 요청(M03)", "طلبات تغيير الوصول (M03)"),
+    ({ license_key_changes: t(l, "License key change proposals", "라이선스 키 변경 제안", "مقترحات تغيير مفاتيح الترخيص"), trust_changes: t(l, "Sign-in rule changes", "로그인 규칙 변경", "تغييرات قواعد تسجيل الدخول"), access_requests: t(l, "Access change requests", "접근 변경 요청", "طلبات تغيير الوصول"),
       result_evidence_proposals: t(l, "ERP result evidence proposals", "ERP 결과 근거 제안", "مقترحات أدلة نتائج ERP"),
       result_applications_unknown: t(l, "ERP result evidence applications with unknown outcome", "ERP 결과 근거 내부 반영 결과 미확정", "عمليات تطبيق أدلة نتائج ERP داخلياً ذات نتيجة غير مؤكدة"),
       result_authority_proposals: t(l, "ERP result evidence permission proposals", "ERP 결과 근거 권한 제안", "مقترحات صلاحيات أدلة نتائج ERP"),

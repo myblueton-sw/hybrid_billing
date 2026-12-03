@@ -123,7 +123,7 @@ export default function Connections({
           : ""}
       </p>
       {isSignedOut(error) && <SignedOut l={l} />}
-      {isDenied(error) && <Denied l={l} target={screenLocal(l, screenTitles.S01)} />}
+      {isDenied(error) && <Denied l={l} target={screenLocal(l, screenTitles.S01)} error={error} />}
       {error && !isSignedOut(error) && !isDenied(error) && (
         <section role="alert" className="connection-notice">
           <h2>

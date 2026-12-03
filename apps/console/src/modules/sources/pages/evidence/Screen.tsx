@@ -187,7 +187,7 @@ export default function EvidenceScreen({
         </section>
       )}
       {isSignedOut(error) && <SignedOut l={l} />}
-      {isDenied(error) && <Denied l={l} target={screenLocal(l, screenTitles.S05)} />}
+      {isDenied(error) && <Denied l={l} target={screenLocal(l, screenTitles.S05)} error={error} />}
       {error && !isSignedOut(error) && !isDenied(error) && (
         <section role="alert" className="evidence-notice">
           <h2>

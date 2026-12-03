@@ -1,5 +1,6 @@
 import { CreateDraft } from "./drafts/Create";
-import { SignedOut, requeryBlock } from "../../../../shared/state-view/SignedOut";
+import { Denied, SignedOut, requeryBlock } from "../../../../shared/state-view/SignedOut";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 import { DraftOutcomes } from "./drafts/Outcomes";
 import { useDrafts } from "./drafts/use-drafts";
 import { decisionFamily } from "./decision-api";
@@ -160,7 +161,7 @@ function ApprovalScreen({
   useEffect(() => {
     if (focusStatus.current && phase !== "loading") {
       focusStatus.current = false;
-      status.current?.focus();
+      (denied ? document.getElementById("b09-denied") : status.current)?.focus();
     }
   }, [phase, data]);
   function go(next: URLSearchParams, focus = true) {
@@ -211,7 +212,7 @@ function ApprovalScreen({
   }
   const denied =
       !!current?.error &&
-      /permission|denied|revoked|forbidden/.test(current.error),
+      /denied|revoked|forbidden/.test(current.error),
     stale =
       !!current?.error &&
       /stale|snapshot|permission_revision|cursor/.test(current.error);
@@ -223,14 +224,7 @@ function ApprovalScreen({
           "연결 검토가 완료되지 않은 서비스입니다. 실제 요청 데이터를 표시하지 않았습니다.",
           "لم تُربط هذه الخدمة أو تُراجع. لم تُعرض بيانات طلبات حقيقية.",
         )
-      : denied
-        ? t(
-            l,
-            "Request access is not confirmed. Previous details were removed. Check your current access, then start a new query.",
-            "요청 열람 권한이 확인되지 않았습니다. 이전 상세를 제거했습니다. 현재 권한을 확인한 뒤 새로 조회하세요.",
-            "صلاحية عرض الطلبات غير مؤكدة. أُزيلت التفاصيل السابقة. تحقق من صلاحيتك الحالية ثم ابدأ استعلاماً جديداً.",
-          )
-        : stale
+      : stale
           ? t(
               l,
               "The read or permission reference changed. Start a new query before selecting a request.",
@@ -275,7 +269,7 @@ function ApprovalScreen({
           {dc(l,"help")}
         </p>
       </details>
-      {phase !== "unconnected" && view !== "delegation" && (
+      {phase !== "unconnected" && view !== "delegation" && !denied && (
         <form
           className="b09-toolbar"
           onSubmit={(e) => {
@@ -336,6 +330,7 @@ function ApprovalScreen({
           </button>
         </form>
       )}
+      {!denied && (
       <p ref={status} tabIndex={-1} role="status" className="b09-meta">
         {phase === "loading"
           ? t(
@@ -368,6 +363,7 @@ function ApprovalScreen({
           </>
         )}
       </p>
+      )}
       <Failure locale={l} code={documents.error} />
       <Attempts locale={l} binding={documents} />
       {Object.values(decision.state.entries).filter(e => e.submission.target !== selected?.id && e.phase !== "refused").map(entry => <DecisionResult key={entry.submission.attempt.key} locale={l} entry={entry} retry={() => void decision.store?.retry(entry.submission.target)} refresh={refresh} reauthenticate={decision.reauthenticate} refreshFailed={phase === "error"} />)}
@@ -382,6 +378,8 @@ function ApprovalScreen({
         </p>
       ) : current?.error === "unauthenticated" ? (
         <SignedOut l={l} />
+      ) : current?.error && denied ? (
+        <Denied l={l} id="b09-denied" target={screenLocal(l, screenTitles.B09)} error={{ code: current.error, requestId: current.requestId ?? "" }} onRecheck={refresh} />
       ) : current?.error ? (
         <section role="alert" className="b09-error">
           <h2>
@@ -397,7 +395,7 @@ function ApprovalScreen({
             <button id="b09-new-query" onClick={refresh}>
               {t(l, "New query", "새 조회", "استعلام جديد")}
             </button>
-            {!denied && !stale && current.error !== "producer_unbound" && (
+            {!stale && current.error !== "producer_unbound" && (
               <button
                 id="b09-retry"
                 onClick={() => {

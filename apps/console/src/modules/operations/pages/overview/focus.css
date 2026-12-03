@@ -20,24 +20,27 @@
 .focus-basis input {
   inline-size: auto;
 }
-.focus-amounts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 2fr)) repeat(2, minmax(0, 1.2fr));
-  padding-block: var(--space-16);
-  border-block-start: 1px solid var(--border-input);
-  gap: var(--space-16);
+.kpi-strip.focus-amounts {
+  grid-template-columns: repeat(var(--kpi-columns), minmax(0, 1fr));
+  margin-block: var(--space-16);
 }
-.focus-amounts > div {
-  min-inline-size: 0;
-  padding-inline-end: var(--space-16);
-  border-inline-end: 1px solid var(--border-divider);
+.overview-dashboard.unified-overview .kpi-strip.focus-amounts .kpi-label {
+  margin: 0;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
 }
-.focus-amounts > div:last-child {
-  border: 0;
+.kpi-strip.focus-amounts .kpi-value {
+  white-space: normal;
 }
-.unified-overview .focus-amounts h2 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+@media (max-width: 1199px) {
+  .kpi-strip.focus-amounts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 639px) {
+  .kpi-strip.focus-amounts {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .focus-money {
   display: block;
@@ -172,19 +175,8 @@
   .focus-analysis {
     grid-template-columns: minmax(0, 1fr);
   }
-  .focus-amounts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 @media (max-width: 767px) {
-  .focus-amounts {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .focus-amounts > div {
-    border: 0;
-    border-block-end: 1px solid var(--border-divider);
-    padding-block-end: var(--space-12);
-  }
   .focus-basis {
     grid-column: 1/-1;
   }
@@ -222,10 +214,6 @@
   inline-size: 20px;
   margin: 0;
 }
-.overview-dashboard.unified-overview .focus-amounts h2 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
-}
 .focus-providers .focus-table table {
   min-inline-size: 0;
   table-layout: fixed;
@@ -261,10 +249,14 @@
 .focus-table :is(th, td) {
   text-align: start;
 }
-.focus-providers .focus-table :is(th, td):nth-child(n + 2),
-.focus-accounts .focus-table :is(th, td):nth-child(n + 5),
-.focus-source .focus-table :is(th, td):is(:nth-child(4), :nth-child(5)) {
+.focus-providers .focus-table :is(th, td):nth-child(n + 2) {
   text-align: end;
+}
+@media (min-width: 641px) {
+  .focus-accounts .focus-table :is(th, td):nth-child(n + 5),
+  .focus-source .focus-table :is(th, td):is(:nth-child(4), :nth-child(5)) {
+    text-align: end;
+  }
 }
 .focus-providers .focus-table :is(th, td) {
   vertical-align: middle;

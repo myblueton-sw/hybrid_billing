@@ -4,13 +4,6 @@ export const t = (l: Locale, en: string, ko: string, ar: string) =>
   l === "ko" ? ko : l === "ar" ? ar : en;
 export const unknown = (l: Locale) =>
   t(l, "Not provided by source", "원천이 제공하지 않음", "لم يقدّمه المصدر");
-export const title = (l: Locale) =>
-  t(
-    l,
-    "Credits and billing inquiries",
-    "크레딧·청구 문의",
-    "الأرصدة الائتمانية واستفسارات الفوترة",
-  );
 export const tabLabel = (l: Locale, k: string) =>
   ({
     balances: t(l, "Credit balances", "크레딧 잔액", "أرصدة الائتمان"),

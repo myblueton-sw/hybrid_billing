@@ -240,7 +240,7 @@ try {
             : "تأكيد مراجعة الشاشة";
       assert.equal(
         await page.getByRole("button", { name: label, exact: true }).count(),
-        1,
+        0,
       );
       assert.ok(
         await page

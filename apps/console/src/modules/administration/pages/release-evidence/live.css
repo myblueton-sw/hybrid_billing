@@ -131,9 +131,7 @@
   margin: 0 0 var(--space-24);
 }
 .p05-live .p05-notice {
-  padding: var(--space-16) 0;
   margin-block-end: var(--space-24);
-  border-block: 1px solid var(--border-row);
   max-inline-size: 68ch;
 }
 .p05-live .p05-notice p {

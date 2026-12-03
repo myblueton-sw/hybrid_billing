@@ -15,8 +15,8 @@ try {
   assert.deepEqual(await page.locator('.connection-actions a').evaluateAll(es=>es.map(e=>e.dataset.action)),['source-data','reconciliation']);
   const exact=await page.locator('.connection-scope a').getAttribute('href');await page.locator('.connection-scope a').click();await page.locator('.connection-scope').waitFor();assert.ok(page.url().endsWith(exact));
   await page.locator('#connection-refresh').focus();await Promise.all([page.waitForResponse(r=>r.url().includes('/api/local-connections')),page.keyboard.press('Enter')]);await page.waitForFunction(()=>document.querySelector('#connection-refresh')?.disabled===false);await page.locator('.connection-scope').waitFor();
-  const metrics=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,dir:document.documentElement.dir,logo:!!document.querySelector('.brand-logo')?.naturalWidth,font:getComputedStyle(document.querySelector('#confirm-review')).fontSize}));
-  assert.ok(metrics.scroll<=width,JSON.stringify(metrics));assert.equal(metrics.dir,lang==='ar'?'rtl':'ltr');assert.ok(metrics.logo);assert.equal(metrics.font,'16px');
+  const metrics=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,dir:document.documentElement.dir,logo:!!document.querySelector('.brand-logo')?.naturalWidth,review:!!document.querySelector('#confirm-review')}));
+  assert.ok(metrics.scroll<=width,JSON.stringify(metrics));assert.equal(metrics.dir,lang==='ar'?'rtl':'ltr');assert.ok(metrics.logo);assert.equal(metrics.review,false);
   await page.screenshot({path:`${out}/${lang}-${width}.png`,fullPage:true});renders.push({lang,...metrics});
   if(lang==='ar'&&width===390)await page.locator('.connection-scope').screenshot({path:`${out}/ar-scope.png`});
  }

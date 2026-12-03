@@ -17,7 +17,7 @@
 .ops-screen .p07-live .p07-modes label, .ops-screen .p07-live .p07-check { display:flex; flex-direction:row; gap:var(--space-12); align-items:flex-start; min-block-size:44px; }
 .ops-screen .p07-live .p07-modes input, .ops-screen .p07-live .p07-check input { inline-size:20px; max-inline-size:20px; block-size:20px; min-block-size:20px; padding:0; flex:none; margin-block-start:var(--space-4); accent-color:var(--hb-ink); }
 .p07-errors { border:1px solid var(--border-input); padding:var(--space-16) var(--space-16); }
-@media(max-width:639px) { .p07-facts > div { grid-template-columns:minmax(0,1fr); } .p07-state { padding:var(--space-16); } }
+@media(max-width:639px) { .p07-facts > div { grid-template-columns:minmax(0,1fr); } }
 
 .p07-terms { white-space:pre-wrap; overflow-wrap:anywhere; }
 

@@ -110,8 +110,9 @@ test("offered actions: marks the two-person proposals and the read-only reproduc
   assert.equal(mutating("preservation.place_hold"), true);
 });
 test("offered actions: marks permanent removals as destructive so their confirmation is not the primary fill", () => {
-  assert.deepEqual([...destructive].sort(), ["intake.source_abandon", "preservation.delete_artifact", "preservation.purge"]);
+  assert.deepEqual([...destructive].sort(), ["intake.source_abandon", "normalization.normalization_abandon", "normalization.normalization_discard", "preservation.delete_artifact", "preservation.purge"]);
   assert.equal(destructive.has("preservation.place_hold"), false);
+  assert.equal(destructive.has("normalization.normalization_close"), false);
 });
 
 test("form checks: requires a rationale within 256 bytes", () => {

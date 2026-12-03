@@ -124,6 +124,16 @@
 .state-view[data-kind="denied"] .state-view-note {
   margin-block-start: var(--space-12);
 }
+.state-view.state-view[data-kind="denied"] .state-view-note {
+  max-inline-size: 72ch;
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+}
+.state-view.state-view[data-kind="denied"] .state-view-title {
+  font-size: var(--text-18);
+  font-weight: var(--weight-strong);
+  line-height: var(--text-18-lh);
+}
 .state-view-unbalanced {
   color: var(--text-body);
   font-weight: var(--weight-strong);
@@ -220,4 +230,17 @@
 button[data-blocked="signed-out"][aria-disabled="true"],
 button[data-blocked="signed-out"][aria-disabled="true"]:hover {
   cursor: not-allowed;
+}
+.state-view-reference {
+  margin-block-start: var(--space-12);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+}
+.state-view.state-view .state-view-reference > summary {
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+}
+.state-view-reference > p {
+  margin-block: var(--space-4) 0;
+  overflow-wrap: anywhere;
 }

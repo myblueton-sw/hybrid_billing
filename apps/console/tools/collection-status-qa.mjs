@@ -128,7 +128,7 @@ try {
       assert.ok(measures.body >= 16);
       assert.ok(Math.abs(measures.summaryWidth - measures.rootWidth) < 2);
       assert.equal(measures.factsBorder, measures.neutral);
-      assert.ok(measures.review.font >= 16 && measures.review.height >= 44);
+      assert.equal(measures.review, null);
       if (locale === "ar") assert.equal(measures.rtl, "rtl");
       await screenshot(page, `actual-${locale}-${width}`);
       const trigger = page.locator(".receipt-open:visible").first();

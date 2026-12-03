@@ -84,7 +84,7 @@ const deleteWords: W = {
 };
 const blocks: W = {
   evidence_hold: ["An evidence hold covers it", "증빙 보존 보류가 적용됨", "يشملها تعليق حذف الأدلة"],
-  retention_hold: ["A retention hold (P04) covers an item", "데이터 보관 보류(P04)가 항목에 적용됨", "يشمل تعليق الاحتفاظ (P04) أحد العناصر"],
+  retention_hold: ["A retention hold covers an item", "데이터 보관 보류가 항목에 적용됨", "يشمل تعليق الاحتفاظ أحد العناصر"],
   retention_hold_unknown: ["Retention hold state unknown; treated as held", "데이터 보관 보류 상태를 알 수 없어 보류로 처리", "حالة تعليق الاحتفاظ غير معروفة، فتُعامل كمعلّقة"],
   retention_period: ["The retention period has not ended", "보존 기한이 끝나지 않음", "لم تنتهِ مدة الاحتفاظ"],
 };
@@ -177,7 +177,7 @@ export const pc = {
   factDigest: (l: Locale) => t(l, "Bundle digest", "묶음 다이제스트", "بصمة الحزمة"),
   factLinks: (l: Locale) => t(l, "Links verified at sealing", "봉인 시 연결 검증", "الروابط المتحقَّق منها عند الختم"),
   factHolds: (l: Locale) => t(l, "Evidence holds", "증빙 보존 보류", "تعليقات حذف الأدلة"),
-  factRetentionHold: (l: Locale) => t(l, "Retention hold (P04)", "데이터 보관 보류(P04)", "تعليق الاحتفاظ (P04)"),
+  factRetentionHold: (l: Locale) => t(l, "Retention hold", "데이터 보관 보류", "تعليق الاحتفاظ"),
   factGapRule: (l: Locale) => t(l, "Open gaps at sealing", "봉인 시 미해소 공백 처리", "الفجوات المفتوحة عند الختم"),
   factSupersedes: (l: Locale) => t(l, "Replaces bundle", "대체한 묶음", "تحل محل الحزمة"),
   factSupersededBy: (l: Locale) => t(l, "Replaced by", "대체한 새 묶음", "استُبدلت بـ"),
@@ -226,7 +226,7 @@ export const pc = {
     t(l, "The download was refused: the item is no longer held, or your download right was withdrawn.", "내려받기가 거부되었습니다. 항목이 더 이상 보존되지 않거나 내려받기 권한이 회수되었습니다.", "رُفض التنزيل: لم يعد العنصر محفوظًا، أو سُحبت صلاحية التنزيل."),
   actions: (l: Locale) => t(l, "Actions", "작업", "الإجراءات"),
   actionsLead: (l: Locale) =>
-    t(l, "Release, purge, deletion and shortening only create a proposal; another administrator must approve it on P04.", "해제·폐기·삭제·단축은 제안만 만듭니다. 다른 관리자가 P04에서 승인해야 합니다.", "الرفع والإتلاف والحذف والتقصير تُنشئ اقتراحًا فقط؛ يجب أن يعتمده مسؤول آخر في P04."),
+    t(l, "Release, purge, deletion and shortening only create a proposal; another administrator must approve it on the Retention and deletion screen.", "해제·폐기·삭제·단축은 제안만 만듭니다. 다른 관리자가 ‘데이터 보관·삭제’ 화면에서 승인해야 합니다.", "الرفع والإتلاف والحذف والتقصير تُنشئ اقتراحًا فقط؛ يجب أن يعتمده مسؤول آخر في شاشة «الاحتفاظ والحذف»."),
   placeHold: (l: Locale) => t(l, "Place evidence hold", "증빙 보존 보류 등록", "وضع تعليق حذف الأدلة"),
   placeScopeHold: (l: Locale) => t(l, "Place a hold on a customer and period", "고객·기간에 보류 등록", "وضع تعليق على عميل وفترة"),
   extend: (l: Locale) => t(l, "Extend retention", "보존 기한 연장", "تمديد مدة الاحتفاظ"),
@@ -240,7 +240,7 @@ export const pc = {
   closeGap: (l: Locale) => t(l, "Close the gap", "공백 해소", "إغلاق الفجوة"),
   restrict: (l: Locale) => t(l, "Restrict a version", "버전 사용 제한", "تقييد إصدار"),
   deleteArtifact: (l: Locale) => t(l, "Propose artifact deletion", "자료 삭제 제안", "اقتراح حذف عنصر"),
-  purgeBlocked: (l: Locale) => t(l, "Purge is not offered: the bundle is protected (see the reasons on P04).", "폐기를 제안할 수 없습니다. 묶음이 보호 중입니다(P04에서 사유 확인).", "لا يُعرض الإتلاف: الحزمة محمية (راجع الأسباب في P04)."),
+  purgeBlocked: (l: Locale) => t(l, "Purge is not offered: the bundle is protected (see the reasons on the Retention and deletion screen).", "폐기를 제안할 수 없습니다. 묶음이 보호 중입니다(‘데이터 보관·삭제’ 화면에서 사유 확인).", "لا يُعرض الإتلاف: الحزمة محمية (راجع الأسباب في شاشة «الاحتفاظ والحذف»)."),
   shortenOnly: (l: Locale) => t(l, "Shortening is offered only for a bundle replaced as confirmed in error, with no hold.", "기한 단축은 잘못 확정되어 대체되었고 보류가 없는 묶음에만 제공됩니다.", "يُعرض التقصير فقط لحزمة استُبدلت لأنها أُكّدت خطأً ولا يشملها تعليق."),
   field: {
     rationale: (l: Locale) => t(l, "Rationale (required)", "근거(필수)", "المبرّر (مطلوب)"),
@@ -298,7 +298,7 @@ export const pc = {
   restrictNote: (l: Locale) =>
     t(l, "A restricted engine or module version can only be rerun in an isolated verification workspace. Needs Module administration in the installation's workspace.", "사용 제한된 엔진·모듈 버전은 격리 검증 작업 공간에서만 재실행할 수 있습니다. 설치 기본 작업 공간의 모듈 관리 권한이 필요합니다.", "لا يُعاد تشغيل إصدار محرك أو وحدة مقيَّد إلا في مساحة تحقق معزولة. يتطلب إدارة الوحدات في مساحة عمل التثبيت."),
   done: (l: Locale, action: string) => t(l, `Done: ${action}.`, `완료: ${action}.`, `تم: ${action}.`),
-  proposed: (l: Locale, id: string) => t(l, `Proposal ${id} is waiting for another administrator's approval on P04.`, `제안 ${id}이(가) P04에서 다른 관리자의 승인을 기다립니다.`, `الاقتراح ${id} بانتظار اعتماد مسؤول آخر في P04.`),
+  proposed: (l: Locale, id: string) => t(l, `Proposal ${id} is waiting for another administrator's approval on the Retention and deletion screen.`, `제안 ${id}이(가) ‘데이터 보관·삭제’ 화면에서 다른 관리자의 승인을 기다립니다.`, `الاقتراح ${id} بانتظار اعتماد مسؤول آخر في شاشة «الاحتفاظ والحذف».`),
   holdPlaced: (l: Locale, id: string, exposed: string, copies: string) =>
     t(l, `Hold ${id} placed. Bundles with items at risk: ${exposed}. Product copies made: ${copies}.`, `보류 ${id}을(를) 등록했습니다. 위험 항목이 있는 묶음: ${exposed}. 만든 제품 저장소 사본: ${copies}.`, `وُضع التعليق ${id}. حزم فيها عناصر معرّضة للخطر: ${exposed}. نسخ مخزن المنتج المُنشأة: ${copies}.`),
   reproduceResult: (l: Locale) => t(l, "Reproduction result", "재현 결과", "نتيجة إعادة الإنتاج"),
@@ -324,11 +324,11 @@ export const pc = {
   noBlocked: (l: Locale) => t(l, "No bundle on this page is protected from purge.", "이 페이지에 폐기 보호 중인 묶음이 없습니다.", "لا توجد حزمة محمية من الإتلاف في هذه الصفحة."),
   exposed: (l: Locale) => t(l, "Bundles with items not held or at risk", "미보존·위험 항목이 있는 묶음", "حزم فيها عناصر غير محفوظة أو معرّضة للخطر"),
   exposedLead: (l: Locale) =>
-    t(l, "Open a bundle in S05 to see which items and why.", "어떤 항목이 왜 해당하는지는 S05에서 묶음을 열어 확인하세요.", "افتح الحزمة في S05 لمعرفة العناصر والسبب."),
+    t(l, "Open a bundle in Source evidence to see which items and why.", "어떤 항목이 왜 해당하는지는 ‘원천 증빙’에서 묶음을 열어 확인하세요.", "افتح الحزمة في «أدلة المصدر» لمعرفة العناصر والسبب."),
   noExposed: (l: Locale) => t(l, "No bundle has an item that is not held or at risk.", "미보존·위험 항목이 있는 묶음이 없습니다.", "لا توجد حزمة فيها عنصر غير محفوظ أو معرّض للخطر."),
   exposedCount: (l: Locale, total: number, complete: boolean) =>
     complete ? t(l, `Bundles: ${total}`, `묶음: ${total}건`, `الحزم: ${total}`) : t(l, `Bundles: ${total}; the first 100 are listed`, `묶음: ${total}건, 처음 100건만 표시`, `الحزم: ${total}؛ تُعرض أول 100 فقط`),
-  openInS05: (l: Locale, id: string) => t(l, `Open ${id} in S05`, `S05에서 ${id} 열기`, `فتح ${id} في S05`),
+  openInS05: (l: Locale, id: string) => t(l, `Open ${id} in Source evidence`, `‘원천 증빙’에서 ${id} 열기`, `فتح ${id} في «أدلة المصدر»`),
   deletion: (l: Locale) => t(l, "Delete an evidence artifact", "증빙 자료 삭제", "حذف عنصر أدلة"),
   deletionLead: (l: Locale) =>
     t(l, "Only an artifact that no bundle names can be deleted, after a two-person approval. Bytes are removed only after the registry deletion succeeds.", "어떤 묶음도 참조하지 않는 자료만 2인 승인 후 삭제할 수 있습니다. 레지스트리 삭제가 성공한 뒤에만 바이트를 지웁니다.", "لا يُحذف إلا عنصر لا تسمّيه أي حزمة، بعد اعتماد شخصين. لا تُزال البايتات إلا بعد نجاح الحذف من السجل."),

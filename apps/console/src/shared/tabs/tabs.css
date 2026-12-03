@@ -75,3 +75,21 @@ nav.tab-list > [aria-selected="true"] {
 nav.tab-list > :is(a, button):focus-visible {
   outline-offset: -3px;
 }
+@media (min-width: 1024px) {
+  .tab-list {
+    flex-wrap: wrap;
+    overflow: visible;
+    padding-block-end: 0;
+    border-block-end: 1px solid var(--border-divider);
+  }
+  .tab-list::after {
+    border-block-end: 0;
+  }
+  nav.tab-list > :is(a, button) {
+    border-block-end: 2px solid transparent;
+  }
+  nav.tab-list > [aria-current],
+  nav.tab-list > [aria-selected="true"] {
+    border-block-end-color: var(--text-body);
+  }
+}

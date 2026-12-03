@@ -52,7 +52,7 @@ export function failureText(l: Locale, e: unknown): string {
 
 export function ReadState<T>({ l, title, read, onRetry, children }: { l: Locale; title: string; read: Read<T>; onRetry: () => void; children: (data: T) => ReactNode }) {
   const id = "denied" + useId().replace(/[^A-Za-z0-9]/g, "");
-  if (read.state === "error" && read.error instanceof AdminError && read.error.failure === "denied") return <Denied l={l} id={id} target={title} headingLevel={4} />;
+  if (read.state === "error" && read.error instanceof AdminError && read.error.failure === "denied") return <Denied l={l} id={id} target={title} headingLevel={4} error={read.error} />;
   if (read.state === "loading") return <p className="live-meta pv-loading" role="status">{pc.loading(l)}</p>;
   if (read.state === "error") {
     return (
@@ -116,4 +116,11 @@ export function Copies({ l, instances }: { l: Locale; instances: Instance[] }) {
 
 export function Yes({ l, v }: { l: Locale; v: boolean }) {
   return <>{v ? pc.yes(l) : pc.no(l)}</>;
+}
+
+export function ConfirmButtons({ l, destructive: removes, closed, busy, action, onSend, onBack, onClose }: { l: Locale; destructive: boolean; closed: boolean; busy: boolean; action: string; onSend: () => void; onBack: () => void; onClose: () => void }) {
+  const send = !closed && <button type="button" className={removes ? "live-secondary pv-send" : "live-primary pv-send"} data-destructive={removes || undefined} disabled={busy} onClick={onSend}>{busy ? pc.sending(l) : action}</button>;
+  const back = <button type="button" className="live-secondary" disabled={busy} onClick={onBack}>{pc.back(l)}</button>;
+  const cancel = <button type="button" className="service-button-link" disabled={busy} onClick={onClose}>{pc.cancel(l)}</button>;
+  return removes ? <div className="live-buttons pv-destructive-buttons">{back}{cancel}{send}</div> : <div className="live-buttons">{send}{back}{cancel}</div>;
 }

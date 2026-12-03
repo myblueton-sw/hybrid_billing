@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { SignedOut } from "../../../../shared/state-view/SignedOut";
+import { Denied, SignedOut, isDenied } from "../../../../shared/state-view/SignedOut";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 import SlowReadHint from "../../../../shared/SlowReadHint";
 import type { Locale } from "../../../../shared/types";
 import {
@@ -330,6 +331,7 @@ export default function RetainedConnections(props: Props) {
   };
   const errorCode = requested ? current?.error : "invalid_query";
   const readSignedOut = errorCode === "unauthenticated";
+  const readDenied = isDenied(errorCode) || errorCode === "permission";
   const failure =
     errorCode === "scope_denied" || errorCode === "permission"
       ? words.denied
@@ -427,7 +429,15 @@ export default function RetainedConnections(props: Props) {
           </dl>
         )}
       </header>
-      <div
+      {readDenied && (
+        <Denied
+          l={locale}
+          target={screenLocal(locale, screenTitles.S01)}
+          error={{ code: errorCode, requestId: current?.requestId ?? "" }}
+          onRecheck={reload}
+        />
+      )}
+      {!readDenied && <div
         className={`retained-connection-workspace ${selected ? "retained-connection-has-detail" : ""}`}
       >
         <div className="retained-connection-list-area">
@@ -741,7 +751,7 @@ export default function RetainedConnections(props: Props) {
             onClose={close}
           />
         )}
-      </div>
+      </div>}
     </section>
   );
 }

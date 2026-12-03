@@ -119,7 +119,7 @@ try {
         "1121",
       );
       assert.equal(await page.locator(".collected-table tbody tr").count(), 25);
-      assert.equal(await page.locator("#confirm-review").count(), 1);
+      assert.equal(await page.locator("#confirm-review").count(), 0);
       assert.equal(
         await page.locator("html").getAttribute("dir"),
         lang === "ar" ? "rtl" : "ltr",
@@ -294,10 +294,7 @@ try {
   await open();
   await page.locator(".collected-table tbody th button").first().click();
   await page.locator(".collected-detail").waitFor();
-  await page.locator("#confirm-review").click();
-  await page.locator("dialog[open]").waitFor();
-  await page.keyboard.press("Escape");
-  assert.equal(await page.locator("dialog[open]").count(), 0);
+  assert.equal(await page.locator("#confirm-review").count(), 0);
   assert.equal(await page.locator(".collected-detail").count(), 1);
   await page.keyboard.press("Escape");
   assert.equal(await page.locator(".collected-detail").count(), 0);

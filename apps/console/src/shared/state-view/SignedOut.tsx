@@ -1,6 +1,6 @@
 import type { Locale } from "../types";
 import { useService } from "../../service/context";
-import { misc, pick, type Words } from "./copy";
+import { deniedGuidance, misc, pick, type Words } from "./copy";
 import { StateView } from "./StateView";
 
 export const signedOutTitleId = "signed-out-title";
@@ -42,8 +42,29 @@ export function SignedOut({ l, headingLevel = 2, at }: {
   );
 }
 
-export function Denied({ l, target, action = misc.readAction, headingLevel = 2, guidance = misc.readDenied, id = "denied" }: { l: Locale; target: string; action?: Words; headingLevel?: 2 | 3 | 4; guidance?: Words; id?: string }) {
-  return <StateView l={l} id={id} headingLevel={headingLevel} evidence={{ kind: "denied", action: pick(l, action), target }} fromAction guidance={pick(l, guidance)} />;
+export function Denied({ l, target, action = misc.readAction, headingLevel = 2, id = "denied", error, onRecheck }: { l: Locale; target: string; action?: Words; headingLevel?: 2 | 3 | 4; id?: string; error?: unknown; onRecheck?: () => void }) {
+  const { code, requestId } = deniedReference(error);
+  const outOfScope = code === "scope_denied";
+  return (
+    <StateView
+      l={l}
+      id={id}
+      headingLevel={headingLevel}
+      evidence={{ kind: "denied", action: pick(l, action), target, outOfScope }}
+      fromAction
+      guidance={outOfScope ? pick(l, misc.outOfScope) : deniedGuidance(l, target)}
+      reference={[code, requestId].filter(Boolean).join(" · ") || undefined}
+      actions={onRecheck ? [{ label: pick(l, misc.recheckAccess), onPress: onRecheck }] : []}
+    />
+  );
+}
+
+function deniedReference(error: unknown): { code: string; requestId: string } {
+  if (typeof error === "string") return { code: error, requestId: "" };
+  if (typeof error !== "object" || error === null) return { code: "", requestId: "" };
+  const { code, requestId, request } = error as { code?: unknown; requestId?: unknown; request?: unknown };
+  const id = typeof requestId === "string" && requestId ? requestId : typeof request === "string" ? request : "";
+  return { code: typeof code === "string" ? code : "", requestId: id };
 }
 
 export function isDenied(error: unknown): boolean {

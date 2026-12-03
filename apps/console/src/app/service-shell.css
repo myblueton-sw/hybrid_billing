@@ -85,6 +85,21 @@
   }
 }
 @media (min-width: 768px) and (max-width: 1279px) {
+  .service-shell .planning-header .header-session {
+    display: grid;
+    grid-template-columns: minmax(0, auto) auto;
+    gap: 0 var(--space-12);
+  }
+  .service-shell .planning-header .header-session .service-session-item {
+    grid-column: 1;
+    max-inline-size: 20ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .service-shell .planning-header .header-session .service-signout {
+    grid-area: 1 / 2 / 3 / 3;
+  }
   .service-shell .planning-header .header-session .service-session-label {
     position: absolute;
     width: 1px;
@@ -92,6 +107,14 @@
     overflow: hidden;
     clip: rect(0 0 0 0);
     white-space: nowrap;
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .service-shell .planning-header .header-select {
+    min-width: 0;
+  }
+  .service-shell .planning-header .header-select > .header-control .language-value {
+    display: none;
   }
 }
 @media (min-width: 1280px) {
@@ -243,3 +266,17 @@
 }
 
 .service-shell .planning-menu-dialog .planning-header-actions > button { text-align: start; justify-content: flex-start; }
+.service-shell .planning-user-environment {
+  max-inline-size: 32ch;
+  margin: 0;
+  padding: var(--space-8) var(--space-12);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  color: var(--text-muted);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.service-shell .planning-user-environment > span {
+  display: block;
+  font-weight: var(--weight-strong);
+}

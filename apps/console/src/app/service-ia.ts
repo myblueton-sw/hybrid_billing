@@ -97,22 +97,15 @@ export function relatedScreens(screen: string): readonly string[] {
 }
 export const navigationLabels: Record<string, Tr> = {
   B08: ["정산 실행", "Billing runs", "عمليات التسوية"],
-  B09: ["승인함", "Approvals", "الموافقات"],
   R01: ["리포트", "Reports", "التقارير"],
   O01: ["조직", "Organizations", "المؤسسات"],
   O03: ["계약", "Contracts", "العقود"],
   U01: ["현황", "Overview", "النظرة العامة"],
-  U02: ["마감 관리", "Closing management", "إدارة الإقفال"],
   U03: ["내 작업·알림", "My work and notifications", "أعمالي والإشعارات"],
   U04: [
     "확인 필요 사항",
     "Items requiring attention",
     "عناصر تحتاج إلى مراجعة",
-  ],
-  S04: [
-    "통합 비용·사용량 명세",
-    "Consolidated cost and usage",
-    "تفاصيل التكاليف والاستخدام الموحدة",
   ],
   B01: [
     "인프라 원가 구성",
@@ -126,10 +119,7 @@ export const navigationLabels: Record<string, Tr> = {
     "Exchange rates and rounding",
     "أسعار الصرف والتقريب",
   ],
-  B11: ["잔액·크레딧", "Balances and credits", "الأرصدة والائتمانات"],
-  M01: ["사용자·접근", "Users and access", "المستخدمون والوصول"],
   P01: ["설치·운영", "Installation and operations", "التثبيت والتشغيل"],
-  P02: ["연동 설정", "Integration settings", "إعدادات التكامل"],
   I01: [
     "청구서·내부 명세",
     "Invoices and internal statements",
@@ -145,7 +135,6 @@ export const navigationLabels: Record<string, Tr> = {
     "File handoff and confirmation",
     "تسليم الملفات وتأكيد المعالجة",
   ],
-  S01: ["원천 연결", "Source connections", "اتصالات المصادر"],
   S02: [
     "연결 개통·담당자 인계",
     "Connection onboarding and handoff",

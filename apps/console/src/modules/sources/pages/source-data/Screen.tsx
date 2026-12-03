@@ -231,7 +231,7 @@ export default function SourceData({
           : ""}
       </div>
       {isSignedOut(error) && <SignedOut l={l} />}
-      {isDenied(error) && <Denied l={l} target={screenLocal(l, screenTitles.S04)} />}
+      {isDenied(error) && <Denied l={l} target={screenLocal(l, screenTitles.S04)} error={error} />}
       {error && !isSignedOut(error) && !isDenied(error) && (
         <section role="alert">
           <h2>

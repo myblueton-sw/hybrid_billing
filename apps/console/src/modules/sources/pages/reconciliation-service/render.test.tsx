@@ -100,7 +100,7 @@ test("every read state renders its own message", () => {
   assert.match(failed, /dependency_unavailable/);
   assert.match(failed, /req-1/);
   assert.match(failed, /Try again/);
-  assert.match(body({ state: "error", error: new AdminError("denied", [], 0, "", "permission_denied") }), /You do not hold a reconciliation right in this workspace\./);
+  assert.match(body({ state: "error", error: new AdminError("denied", [], 0, "", "permission_denied") }), /You don&#x27;t have permission to view Reconciliation and differences\./);
   assert.match(body({ state: "error", error: new AdminError("unauthenticated", [], 0, "", "unauthenticated") }), /Your session ended/);
   const missing = body({ state: "error", error: new AdminError("unavailable", [], 0, "", "unsupported_command") });
   assert.match(missing, /This run is not available\./);

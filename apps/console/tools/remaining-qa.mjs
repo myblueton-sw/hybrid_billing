@@ -115,8 +115,6 @@ try {
             };
           });
           const problems = [];
-          const reviewSizing=await page.locator("#confirm-review").evaluate(e=>({font:parseFloat(getComputedStyle(e).fontSize),height:e.getBoundingClientRect().height,revisionVisible:[...document.querySelectorAll(".review-source-revision")].some(r=>r.getClientRects().length>0)}));
-          if(reviewSizing.font<16||reviewSizing.height<44||!reviewSizing.revisionVisible)problems.push("review control sizing or revision visibility");
           if (measured.bodyOverflow) problems.push("document overflow");
           if (measured.unnamed.length)
             problems.push(
@@ -157,8 +155,8 @@ try {
                 : "تأكيد مراجعة الشاشة",
             { exact: true },
           );
-          if ((await review.count()) === 0)
-            problems.push("missing screen review control");
+          if ((await review.count()) !== 0)
+            problems.push("screen review control outside review mode");
           if (problems.length) findings.push({ identity, problems, measured });
           checks.push({
             identity,

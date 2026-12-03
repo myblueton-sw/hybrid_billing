@@ -22,7 +22,7 @@ var (
 	quantityKinds   = map[string][]string{"energy": {"cumulative", "interval"}, "power": {"level"}, "cpu_used": {"level"}, "memory_used": {"level"}}
 	quantityUnits   = map[string][]string{"energy": {"J", "kJ", "MJ", "Wh", "kWh", "MWh"}, "power": {"W", "kW"}, "cpu_used": {"MHz", "GHz"}, "memory_used": {"B", "kB", "MB", "GB", "TB", "KiB", "MiB", "GiB", "TiB"}}
 	profileRoles    = []string{"primary", "redundant", "estimate"}
-	boundaryRules   = []string{"none", "pro_rata_seconds"}
+	boundaryRules   = []string{RuleNone, RuleProRata}
 	energyCharges   = []string{"off", "on"}
 	measuredBases   = []string{"allocated", "used"}
 	capacityUnits   = []string{"logical_cpu"}
@@ -389,10 +389,10 @@ func (r *Registry) gauge() gauge {
 	defer r.pmu.RUnlock()
 	if len(r.versions) == 0 {
 		made := DefaultProfile()
-		return gauge{still: made.StillSeconds, tolerance: int64(made.RedundantToleranceBP), bases: made.Bases}
+		return gauge{still: made.StillSeconds, tolerance: int64(made.RedundantToleranceBP), bases: made.Bases, rule: made.BoundaryRule}
 	}
 	held := r.versions[len(r.versions)-1]
-	return gauge{still: held.profile.StillSeconds, tolerance: int64(held.profile.RedundantToleranceBP), version: held.number, bases: held.profile.Bases}
+	return gauge{still: held.profile.StillSeconds, tolerance: int64(held.profile.RedundantToleranceBP), version: held.number, bases: held.profile.Bases, rule: held.profile.BoundaryRule}
 }
 
 func (r *Registry) ActiveProfile() (ProfileView, error) {

@@ -148,6 +148,9 @@ func (r *Registry) state() string {
 			for id, held := range home.groups {
 				out = append(out, fmt.Sprintf("group %s/%s %+v %s %s %s", prefix, id, held.spec, held.print, held.state, held.reason))
 			}
+			for id, held := range home.losses {
+				out = append(out, fmt.Sprintf("loss %s/%s %+v %s %s %s", prefix, id, held.spec, held.state, held.reason, held.owner.spec.ID))
+			}
 			for id, held := range home.proposals {
 				view, _ := json.Marshal(held.view())
 				out = append(out, fmt.Sprintf("proposal %s/%s %s", prefix, id, view))
@@ -254,6 +257,9 @@ func fullHistory(t *testing.T) (*harness, *memoryJournal, collections) {
 	h.approved(Proposal{ID: "op-span", Kind: ProposeSpan, Span: func() *Span { s := operatorSpan("op", "vm-1", 4, 6); return &s }()})
 	group := Proposal{ID: "g1", Kind: ProposeMeterGroup, Group: &MeterGroup{ID: "g1", Asset: "host-a", Group: GroupEnergy, Members: []string{"c1", "c2"}, Additive: true}}
 	h.approved(group)
+	h.approved(Proposal{ID: "l1", Kind: ProposeAcceptLoss, Loss: &AcceptLoss{ID: "loss-1", Asset: "host-a", Group: GroupEnergy, From: at(0), To: at(1), Reference: "INC-1"}})
+	h.approved(Proposal{ID: "l2", Kind: ProposeAcceptLoss, Loss: &AcceptLoss{ID: "loss-2", Asset: "host-a", Group: GroupEnergy, From: at(1), To: at(2), Reference: "INC-2"}})
+	h.approved(Proposal{ID: "l3", Kind: VoidLossProposal, Target: "loss-2", Reason: WrongReport})
 	if _, err := h.r.Propose("ws1", "vc-1", Proposal{ID: "w1", Kind: VoidGroupProposal, Target: "g1", Reason: ByOperator}, "alice"); err != nil {
 		t.Fatal(err)
 	}

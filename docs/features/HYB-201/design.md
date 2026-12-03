@@ -303,6 +303,24 @@ Each step merges on its own, keeps `go test -race ./...` green and files under 1
 
 - `boundary_rule` with `F`; runtime alignment (C8); `AcceptLoss`; `settled`, `unbilled_seconds`.
 - Tests: the settlement properties; with `none`, energy results equal HB-200 exactly (energy only; configuration changes by basis, C2).
+- Step 7 implementation.
+  - Results gain `settled` beside `complete`, `incomplete` and `not_applicable`; energy and used results gain `Settlements` (`boundary_settled`, `unbilled_seconds`), energy `Settled` (boundary-settled seconds) and both `Unbilled` seconds, all `omitempty`. A result is `settled` only when no reason remains and a settlement was applied; any remaining reason keeps it `incomplete`. A `settled` result whose seconds are all unbilled states `0` joules rather than an empty total.
+  - `pro_rata_seconds` settles only the energy group. A paired segment that crosses a period edge is split by `F` only when every crossed edge is a multiple of 900 s and of the counter's interval from the Unix epoch, and the whole segment touches no expired window; otherwise it stays `boundary_not_read`. With aligned edges an interval reading never crosses, so in practice only cumulative segments are split. Used CPU and memory keep `boundary_not_read` under either rule.
+  - `AcceptLoss{ID, Asset, Group, From, To, Reference}` is a two-person proposal kind `accept_loss`, voided by the two-person `accept_loss_void` (`wrong_report` or `operator`); `fact_in_use` is checked over its seconds at propose and approve. It must lie within the asset's life, must not overlap a live loss of the same asset and group, and counts against `vm_spans` per asset. The read is `Losses`. No server command or route is added in this step.
+  - An accepted loss settles, inside its seconds only: a reset, decrease or gap segment (its in-period part wholly inside accepted seconds), unread seconds (every unread stretch of the period wholly inside), and a still run. It never removes counted energy and never clears `boundary_not_read`, `counters_overlap`, `role_unstated`, `meters_disagree`, `no_counter`, a provenance standing or `source_retention_exceeded`. Seconds that touch an expired window are never accepted.
+  - N1: an accepted loss over a still member's run clears `meter_still` for those seconds and keeps every member's energy in the total, so the other members' energy is never dropped; the still member contributes its zero.
+  - N4 procedure: a new epoch of an additive member is outside the group and overlaps the other members, so the total is withheld (`counters_overlap`). Void the group by `meter_group_void` and approve a new additive group naming both epochs and the other members; epochs touch only at a day edge, so the new group sums them (`TestAnEpochRolledOutOfAnAdditiveGroupIsReDeclaredNamingBothEpochs`).
+  - Step 6a condition: an expired window of any stream of the source that overlaps a result's window makes configuration, energy and used results `incomplete` with `source_retention_exceeded`; a crossing segment that touches an expired window is never settled.
+  - Deviations (conservative): `source_retention_exceeded` applies to all results of every asset of the source, not only to the expired stream's quantities; when accepted unbilled seconds leave the period uncovered and a full redundant meter exists, the cross-check cannot run, so the result is withheld with `meters_disagree` and no settlement (step 7 review B1, option c); settlement is computed at read time and recorded only through the result's profile version, as no settlement record is journaled before step 8.
+- Step 7 review carry-forwards (financial review: CHANGES REQUIRED, B1 and T1 corrected in step 7).
+  - Expired checkpoint marks change results without bumping `Sequence` or `Change`; any freshness or caching key must include the checkpoint marks, or marks must touch the source sequence.
+  - A late reading over accepted unread seconds turns `settled` into `complete` with more energy. The step 8 aggregate freezes the day and step 10 keeps the at-use equality recheck; consider requiring a loss over unread seconds to lie behind a completed checkpoint.
+  - Define whether `Covered` and `Unbilled` are disjoint before the aggregate persists them; an accepted still run is counted in both today.
+  - Consumers gate on `Result` only, never on `Settlements`, and read `Joules` only from `complete` or `settled` results.
+  - A profile change re-settles past periods at read time until step 8 records the profile version per aggregate.
+  - Step 8 scopes `source_retention_exceeded` per day, so one expired window does not withhold a whole month.
+  - The step 8 aggregate and the step 13 screen show `settled` with its unbilled seconds, never a plain 0 kWh as if complete.
+  - A stretch-wise redundant comparison (option a) may replace the B1 withholding.
 
 ## Step 8. Daily aggregates (~800; financial and DBA review; re-review)
 
@@ -510,3 +528,5 @@ Conditions:
 - **Before any queue path (step 12).** Events translated or not collected; window settings or recorded deviations; durable and visible skipped-sample counts; refuse fetch-history targets in `connectors.collection_*` (abandon, resume, hold, adopt and retire proposals) or route them through vmhistory with share measurement and no Adopt; optionally require a rebased checkpoint to start on a UTC day boundary.
 - **Step 11.** Replace the prefix keep with the C6 origin check.
 - **Step 12.** A negative test of `vmhistory.collection_abandon` with an ID that exists only in another workspace; non-console and AI actors; show `resume_not_permitted` days and refused windows in the checkpoints read.
+
+Re-review of the step 7 corrections: APPROVE WITH NOTES. Further items: a redundant meter that covers only part of the period, or is itself reset, gives no cross-check (true before step 7 as well); it belongs with the stretch-wise comparison (option a). Add a used level reading offset from the 900 s grid that crosses an aligned edge and assert `boundary_not_read` under `pro_rata_seconds`, so applying the boundary rule to used groups is caught.

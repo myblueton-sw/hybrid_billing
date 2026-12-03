@@ -1,39 +1,38 @@
 .collected-source {
   display: grid;
-  gap: 24px;
+  gap: var(--space-24);
   min-inline-size: 0;
-  font-size: 16px;
+  font-size: var(--text-16);
   font-variant-numeric: tabular-nums;
 }
 .collected-source h2 {
   margin: 0;
-  font-size: 20px;
-  line-height: 28px;
-  font-weight: 600;
+  font-size: var(--text-20);
+  line-height: var(--text-20-lh);
+  font-weight: var(--weight-strong);
 }
 .collected-source p {
-  margin-block: 8px;
+  margin-block: var(--space-8);
 }
 .collected-source small {
   display: block;
-  font-size: 14px;
-  line-height: 22px;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  color: var(--text-muted);
 }
 .collected-source :is(button, input, select) {
-  min-block-size: 40px;
-  font-size: 16px;
+  font-size: var(--text-16);
 }
 .collected-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: 12px 20px;
+  gap: var(--space-12) var(--space-16);
 }
 .collected-toolbar label {
   display: grid;
-  gap: 6px;
-  font-size: 14px;
+  gap: var(--space-4);
+  font-size: var(--text-14);
 }
 .collected-toolbar select {
   min-inline-size: 160px;
@@ -44,14 +43,14 @@
   min-block-size: 40px;
 }
 .collected-provenance {
-  font-size: 14px;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  color: var(--text-muted);
 }
 .collected-provenance summary,
 .collected-reference summary,
 .collected-account summary {
   cursor: pointer;
-  min-block-size: 40px;
+  min-block-size: var(--control-h);
   align-content: center;
 }
 .collected-provenance dl {
@@ -62,48 +61,48 @@
 }
 .collected-source dd {
   margin-inline-start: 0;
-  margin-block: 4px 16px;
+  margin-block: var(--space-4) var(--space-16);
 }
 .collected-scope {
-  border-block: 1px solid var(--hb-line-row);
-  padding-block: 20px;
+  border-block: 1px solid var(--border-divider);
+  padding-block: var(--space-16);
 }
 .collected-scope header,
 .collected-list-header,
 .collected-detail header {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 24px;
+  gap: var(--space-12) var(--space-24);
   align-items: center;
   justify-content: space-between;
 }
 .collected-totals {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px 40px;
-  margin-block-start: 16px;
+  gap: var(--space-16) var(--space-32);
+  margin-block-start: var(--space-16);
 }
 .collected-totals > div {
   display: grid;
-  gap: 4px;
+  gap: var(--space-4);
   min-inline-size: 0;
 }
 .collected-totals span {
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .collected-totals strong {
-  font-size: 24px;
-  font-weight: 600;
+  font-size: var(--text-24);
+  font-weight: var(--weight-strong);
 }
 .collected-account {
-  border-block-end: 1px solid var(--hb-line-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .collected-account form {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin-block: 12px;
+  gap: var(--space-12);
+  margin-block: var(--space-12);
 }
 .collected-account input {
   inline-size: 320px;
@@ -117,7 +116,7 @@
   overflow: auto;
 }
 .collected-account li {
-  border-block-end: 1px solid var(--hb-line-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .collected-account li button {
   border: 0;
@@ -125,21 +124,21 @@
   color: var(--c-link);
   text-align: start;
   text-decoration: underline;
-  padding: 8px 0;
+  padding: var(--space-8) 0;
 }
 .collected-pages {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-12);
   align-items: center;
   justify-content: end;
 }
 .collected-pages span {
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .collected-list-header p {
-  color: var(--hb-muted);
-  font-size: 14px;
+  color: var(--text-muted);
+  font-size: var(--text-14);
 }
 .collected-table {
   min-inline-size: 0;
@@ -154,9 +153,9 @@
 .collected-table :is(th, td) {
   text-align: start;
   vertical-align: top;
-  padding: 12px;
-  border-block-end: 1px solid var(--hb-line-row);
-  font-size: 16px;
+  padding: var(--space-12);
+  border-block-end: 1px solid var(--border-divider);
+  font-size: var(--text-16);
   overflow-wrap: anywhere;
   min-inline-size: 140px;
   max-inline-size: 32ch;
@@ -164,14 +163,14 @@
 .collected-table thead th {
   position: sticky;
   inset-block-start: 0;
-  background: var(--hb-hover);
+  background: var(--surface-active);
   z-index: 2;
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .collected-table tbody th {
   position: sticky;
   inset-inline-start: 0;
-  background: var(--hb-white);
+  background: var(--surface-base);
   z-index: 1;
   min-inline-size: 200px;
   max-inline-size: 240px;
@@ -191,33 +190,33 @@
   white-space: nowrap;
 }
 .collected-detail {
-  border-block-start: 1px solid var(--hb-line-control);
-  padding-block-start: 24px;
+  border-block-start: 1px solid var(--border-input);
+  padding-block-start: var(--space-24);
   scroll-margin-block: 24px;
 }
 .collected-detail dt {
-  font-size: 14px;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  color: var(--text-muted);
 }
 .collected-detail dd {
-  font-size: 16px;
+  font-size: var(--text-16);
 }
 .collected-unavailable {
-  padding-block: 24px;
-  border-block-start: 1px solid var(--hb-line-row);
+  padding-block: var(--space-24);
+  border-block-start: 1px solid var(--border-divider);
 }
 @media (max-width: 767px) {
   .collected-toolbar {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    gap: var(--space-12);
   }
   .collected-toolbar select {
     min-inline-size: 0;
     inline-size: 100%;
   }
   .collected-source :is(button, select, input) {
-    min-block-size: 44px;
+    min-block-size: var(--control-h);
   }
   .collected-pages {
     justify-content: start;
@@ -233,18 +232,18 @@
     max-inline-size: 100%;
   }
   .collected-source {
-    gap: 20px;
+    gap: var(--space-16);
   }
 }
 .overview-shell .collected-source {
-  gap: 20px;
+  gap: var(--space-16);
 }
 .overview-shell .collected-source .collected-toolbar label {
-  font-size: 14px;
-  font-weight: 400;
+  font-size: var(--text-14);
+  font-weight: var(--weight-regular);
 }
 .overview-shell .collected-scope {
-  padding-block: 16px;
+  padding-block: var(--space-16);
 }
 .collected-table tbody th {
   white-space: normal;
@@ -265,7 +264,7 @@
   overflow-wrap: anywhere;
 }
 .collected-table tbody th small {
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .collected-table td:not(.number) bdi {
   display: block;
@@ -279,30 +278,30 @@
   padding-block: 0;
 }
 .collected-scroll-hint {
-  font-size: 14px;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  color: var(--text-muted);
 }
 .collected-code {
   font-family: var(--hb-font-mono);
-  font-size: 14px;
+  font-size: var(--text-mono-14);
 }
 .collected-source .collected-token {
   white-space: nowrap;
   overflow-wrap: normal;
 }
 .collected-quiet {
-  color: var(--hb-muted);
+  color: var(--text-muted);
 }
 .collected-state {
-  font-weight: 600;
-  color: var(--hb-ink);
+  font-weight: var(--weight-strong);
+  color: var(--text-body);
 }
 .collected-reference {
-  border-block-end: 1px solid var(--hb-line-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .collected-reference summary small {
   display: inline;
-  margin-inline-start: 12px;
+  margin-inline-start: var(--space-12);
 }
 .collected-reference table,
 .collected-field-table {
@@ -319,14 +318,14 @@
   position: static;
   block-size: auto;
   background: transparent;
-  color: var(--hb-ink);
-  font-size: 16px;
-  line-height: 24px;
+  color: var(--text-body);
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
   text-align: start;
   vertical-align: top;
-  padding: 8px 12px;
-  border-block-end: 1px solid var(--hb-line-row);
-  font-weight: 400;
+  padding: var(--space-8) var(--space-12);
+  border-block-end: 1px solid var(--border-divider);
+  font-weight: var(--weight-regular);
   word-break: keep-all;
 }
 .collected-reference :is(th, td):first-child,
@@ -335,21 +334,21 @@
 }
 .collected-reference thead th,
 .collected-field-table thead th {
-  font-size: 14px;
-  line-height: 22px;
-  font-weight: 600;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  font-weight: var(--weight-strong);
 }
 .collected-reference .collected-group th {
-  padding-block: 16px 6px;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 600;
+  padding-block: var(--space-16) var(--space-4);
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+  font-weight: var(--weight-strong);
 }
 .collected-field-table .collected-group th {
-  padding-block: 16px 6px;
-  font-size: 14px;
-  line-height: 22px;
-  font-weight: 600;
+  padding-block: var(--space-16) var(--space-4);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  font-weight: var(--weight-strong);
 }
 .collected-reference tbody th:first-child {
   inline-size: 240px;
@@ -404,11 +403,11 @@
   min-inline-size: 152px;
 }
 .collected-fields-table thead th small {
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .collected-table .collected-fields-table .collected-band th {
   block-size: 36px;
-  padding-block: 8px;
+  padding-block: var(--space-8);
   line-height: 20px;
   min-inline-size: 0;
 }
@@ -425,7 +424,7 @@
   tr:nth-child(2)
   th:is(:nth-child(7), :nth-child(9)),
 .collected-fields-table td.collected-group-start {
-  border-inline-start: 1px solid var(--hb-line-row);
+  border-inline-start: 1px solid var(--border-divider);
 }
 .collected-reference tbody tr:hover td,
 .collected-field-table tbody tr:hover td {
@@ -433,48 +432,48 @@
 }
 .collected-reference tbody tr:last-child td,
 .collected-field-table tbody tr:last-child td {
-  border-block-end: 1px solid var(--hb-line-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .collected-table .collected-fields-table td strong bdi {
   display: inline;
 }
 .collected-table tbody tr[data-selected] :is(th, td) {
-  background: var(--hb-hover);
+  background: var(--surface-active);
 }
 .collected-table tbody th small.collected-selected {
-  font-weight: 600;
-  color: var(--hb-ink);
+  font-weight: var(--weight-strong);
+  color: var(--text-body);
 }
 .collected-detail > header {
   align-items: start;
 }
 .collected-detail h3 {
   margin: 0;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 600;
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+  font-weight: var(--weight-strong);
 }
 .collected-source .collected-row-line {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
-  margin-block: 4px 0;
-  font-size: 14px;
-  line-height: 22px;
-  color: var(--hb-muted);
+  gap: var(--space-4) var(--space-16);
+  margin-block: var(--space-4) 0;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  color: var(--text-muted);
 }
 .collected-source .collected-caption {
   max-inline-size: 85ch;
-  font-size: 14px;
-  line-height: 22px;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  color: var(--text-muted);
   word-break: keep-all;
 }
 .collected-detail-body {
   display: flex;
   flex-wrap: wrap;
-  gap: 32px 48px;
-  margin-block-start: 16px;
+  gap: var(--space-32) var(--space-48);
+  margin-block-start: var(--space-16);
 }
 .collected-detail-source {
   flex: 1 1 760px;
@@ -485,16 +484,16 @@
   flex: 1 1 300px;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(272px, 1fr));
-  gap: 32px;
+  gap: var(--space-32);
   align-content: start;
   min-inline-size: 0;
 }
 .collected-detail-side dl {
-  margin-block: 8px 0;
+  margin-block: var(--space-8) 0;
   max-inline-size: 60ch;
 }
 .collected-detail-side dl + h3 {
-  margin-block-start: 32px;
+  margin-block-start: var(--space-32);
 }
 .collected-names > span,
 .collected-value > :is(span, strong) {
@@ -503,16 +502,16 @@
 }
 .collected-names > span + span,
 .collected-value > .collected-unit {
-  font-size: 14px;
-  line-height: 22px;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
 }
 .collected-value > span.collected-unit,
 .collected-field-table .collected-note {
-  color: var(--hb-muted);
+  color: var(--text-muted);
 }
 .collected-field-table .collected-note {
-  font-size: 14px;
-  line-height: 24px;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
 }
 .collected-field-table tbody th {
   inline-size: 152px;
@@ -536,36 +535,35 @@
   white-space: nowrap;
 }
 .collected-reference .collected-group th small {
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .collected-field-table .collected-value {
   max-inline-size: 100%;
   overflow-x: auto;
 }
 .collected-field-table tr[data-period-note] td {
-  font-size: 14px;
-  line-height: 22px;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
 }
 .collected-unsupplied :is(p, li) {
-  font-size: 14px;
-  line-height: 22px;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  color: var(--text-muted);
   word-break: keep-all;
 }
 .collected-unsupplied ul {
   margin: 0;
-  padding-inline-start: 20px;
+  padding-inline-start: var(--space-16);
 }
 .collected-detail > footer {
-  margin-block-start: 24px;
+  margin-block-start: var(--space-24);
 }
 .overview-shell .collected-source .collected-detail button {
-  min-block-size: 40px;
   block-size: auto;
 }
 @media (max-width: 767px) {
   .overview-shell .collected-source .collected-detail button {
-    min-block-size: 44px;
+    min-block-size: var(--control-h);
   }
 }
 @media (max-width: 767px) {
@@ -586,8 +584,8 @@
   }
   .collected-reference tbody tr,
   .collected-field-table tbody tr {
-    padding-block: 12px;
-    border-block-end: 1px solid var(--hb-line-row);
+    padding-block: var(--space-12);
+    border-block-end: 1px solid var(--border-divider);
   }
   .collected-reference tbody :is(th, td),
   .collected-field-table tbody :is(th, td) {
@@ -597,9 +595,9 @@
     max-inline-size: 100%;
   }
   .collected-field-table tbody th {
-    font-size: 14px;
-    line-height: 22px;
-    color: var(--hb-muted);
+    font-size: var(--text-14);
+    line-height: var(--text-14-lh);
+    color: var(--text-muted);
   }
   .collected-field-table .collected-note,
   .collected-field-table tbody th {
@@ -620,7 +618,7 @@
   .collected-field-table .collected-group th,
   .collected-reference .collected-group th {
     padding: 0;
-    color: var(--hb-ink);
+    color: var(--text-body);
   }
   .collected-field-table .collected-note:empty {
     display: none;

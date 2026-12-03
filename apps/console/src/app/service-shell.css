@@ -3,19 +3,19 @@
   display: none !important;
 }
 .service-shell {
-  font-size: 16px;
+  font-size: var(--text-16);
 }
 .service-shell .planning-header {
   min-block-size: 76px;
-  padding-inline: 24px;
-  background: var(--hb-white);
+  padding-inline: var(--space-24);
+  background: var(--surface-base);
 }
 .service-shell .planning-header-actions > button,
 .service-shell .planning-header details > summary {
   border: 0;
-  min-block-size: 44px;
-  padding: 12px;
-  font-size: 14px;
+  min-block-size: var(--control-h);
+  padding: var(--space-12);
+  font-size: var(--text-14);
 }
 .service-shell .planning-header details > summary {
   list-style: none;
@@ -24,11 +24,11 @@
   display: none;
 }
 .service-shell .planning-header details[open] {
-  background: var(--hb-hover);
+  background: var(--surface-active);
 }
 .service-environment {
-  font-size: 12px;
-  color: var(--hb-muted);
+  font-size: var(--text-12);
+  color: var(--text-muted);
   white-space: normal;
 }
 .service-shell .planning-layout {
@@ -37,7 +37,7 @@
   align-items: stretch;
 }
 .service-shell .planning-sidebar {
-  padding: 24px 12px;
+  padding: var(--space-24) var(--space-12);
   block-size: auto;
   max-block-size: none;
 }
@@ -48,85 +48,84 @@
   overflow-y: auto;
 }
 .service-shell .service-navigation .service-primary {
-  padding-block-end: 16px;
-  margin-block-end: 16px;
-  border-block-end: 1px solid var(--hb-line-row);
+  padding-block-end: var(--space-16);
+  margin-block-end: var(--space-16);
+  border-block-end: 1px solid var(--border-divider);
 }
 .service-shell .service-navigation a {
   min-block-size: 44px;
-  padding: 10px 16px;
-  font-size: 14px;
+  padding: var(--space-8) var(--space-16);
+  font-size: var(--text-14);
 }
 .service-shell .service-navigation summary {
-  min-block-size: 44px;
-  padding: 12px 16px;
-  font-size: 14px;
-  color: var(--hb-text);
+  min-block-size: var(--control-h);
+  padding: var(--space-12) var(--space-16);
+  font-size: var(--text-14);
+  color: var(--text-body);
 }
 .service-shell .service-navigation details > a {
-  padding-inline-start: 28px;
+  padding-inline-start: var(--space-24);
 }
 .service-shell .service-navigation a:hover {
-  background: var(--hb-hover);
+  background: var(--surface-active);
 }
 .service-shell .service-navigation a[aria-current] {
-  background: var(--hb-th);
-  font-weight: 600;
+  background: var(--surface-muted);
+  font-weight: var(--weight-strong);
 }
 .service-shell .planning-main {
-  padding: 32px;
+  padding: var(--space-32);
 }
 .service-shell .planning-page-header {
-  margin-block-end: 12px;
+  margin-block-end: var(--space-12);
 }
 .service-shell .planning-main h1 {
-  font-size: 28px;
-  margin-block: 8px 16px;
+  margin-block: var(--space-8) var(--space-16);
 }
 .service-shell .planning-page-header .crumb {
-  font-size: 13px;
-  color: var(--hb-muted);
+  font-size: var(--text-13);
+  color: var(--text-muted);
 }
 .service-shell .design-review {
-  padding-block: 8px;
-  margin-block: 0 24px;
+  padding-block: var(--space-8);
+  margin-block: 0 var(--space-24);
   border-block-start: 0;
 }
 .service-shell .review-heading {
   justify-content: flex-end;
-  gap: 12px;
+  gap: var(--space-12);
 }
 .service-shell .review-heading > div {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-12);
   margin-inline-end: auto;
 }
 .service-shell .review-heading strong {
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--hb-muted);
+  font-size: var(--text-12);
+  font-weight: var(--weight-regular);
+  color: var(--text-muted);
 }
 .service-shell .review-heading p {
-  font-size: 12px;
+  font-size: var(--text-12);
   margin: 0;
 }
 .service-shell .review-heading #confirm-review {
-  font-size: 14px;
-  min-block-size: 36px;
+  font-size: var(--text-14);
+  min-block-size: var(--control-h);
   border: 0;
   text-decoration: underline;
-  padding: 6px 10px;
+  padding: var(--space-4) var(--space-8);
 }
 .service-shell .review-heading #review-status {
-  font-size: 12px;
+  font-size: var(--text-12);
 }
 .service-shell .planning-review-tools {
   margin: 0;
-  padding: 12px 24px;
-  background: var(--hb-th);
+  padding: var(--space-12) var(--space-24);
+  background: var(--surface-muted);
   border: 0;
-  border-block-end: 1px solid var(--hb-line-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .service-shell .planning-header .planning-help[open],
 .service-shell .planning-header .planning-user[open] {
@@ -137,21 +136,18 @@
     display: block;
   }
   .service-shell .planning-main {
-    padding: 20px 16px;
+    padding: var(--space-16) var(--space-16);
   }
   .service-shell .planning-header {
-    padding-inline: 16px;
+    padding-inline: var(--space-16);
     flex-wrap: wrap;
-    gap: 12px;
+    gap: var(--space-12);
   }
   .service-shell .planning-installation {
     flex-basis: 100%;
-    padding-block-end: 8px;
+    padding-block-end: var(--space-8);
   }
-  .service-shell .planning-main h1 {
-    font-size: 24px;
-  }
-  .service-shell .review-heading {
+    .service-shell .review-heading {
     flex-wrap: wrap;
     justify-content: flex-start;
   }
@@ -176,13 +172,13 @@
   }
 }
 .service-shell .service-administration {
-  border-block-start: 1px solid var(--hb-line-row);
-  margin-block-start: 32px;
-  padding-block-start: 16px;
+  border-block-start: 1px solid var(--border-divider);
+  margin-block-start: var(--space-32);
+  padding-block-start: var(--space-16);
 }
 .service-shell .service-related {
-  margin-block: 0 16px;
-  font-size: 14px;
+  margin-block: 0 var(--space-16);
+  font-size: var(--text-14);
 }
 .service-shell .service-related summary {
   cursor: pointer;
@@ -190,8 +186,8 @@
 .service-shell .service-related nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 24px;
-  padding-block: 8px;
+  gap: var(--space-8) var(--space-24);
+  padding-block: var(--space-8);
 }
 .service-shell .service-related a {
   min-block-size: 40px;

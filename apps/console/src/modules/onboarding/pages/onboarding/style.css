@@ -1,5 +1,5 @@
 .onboarding-live {
-  font-size: 16px;
+  font-size: var(--text-16);
   min-inline-size: 0;
 }
 .onboarding-live p {
@@ -8,42 +8,41 @@
 }
 .onboarding-live .onboarding-code {
   font-family: "IBM Plex Mono", monospace;
-  font-size: 13px;
+  font-size: var(--text-mono-14);
   overflow-wrap: anywhere;
 }
 .onboarding-intro {
   display: flex;
   justify-content: space-between;
   align-items: start;
-  gap: 24px;
+  gap: var(--space-24);
   flex-wrap: wrap;
 }
 .onboarding-live button {
-  font-size: 16px;
-  min-block-size: 44px;
+  font-size: var(--text-16);
 }
 .onboarding-live dl {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 32px;
+  gap: var(--space-16) var(--space-32);
 }
 .onboarding-live dt {
-  font-size: 14px;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  color: var(--text-muted);
 }
 .onboarding-live dd {
-  margin: 8px 0 16px;
+  margin: var(--space-8) 0 var(--space-16);
   overflow-wrap: anywhere;
 }
 .onboarding-scope {
-  border-block: 1px solid var(--hb-line-row);
-  padding-block: 16px;
-  margin-block: 16px 32px;
+  border-block: 1px solid var(--border-divider);
+  padding-block: var(--space-16);
+  margin-block: var(--space-16) var(--space-32);
 }
 .onboarding-layout {
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);
-  gap: 32px;
+  gap: var(--space-32);
 }
 .onboarding-stages ol {
   list-style: none;
@@ -52,40 +51,40 @@
 }
 .onboarding-stages a {
   display: grid;
-  gap: 8px;
-  padding: 16px;
-  border-block-end: 1px solid var(--hb-line-row);
+  gap: var(--space-8);
+  padding: var(--space-16);
+  border-block-end: 1px solid var(--border-divider);
   color: inherit;
   text-decoration: none;
 }
 .onboarding-stages a[aria-current] {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   text-decoration: underline;
 }
 .onboarding-stages small {
-  font-size: 14px;
-  font-weight: 400;
+  font-size: var(--text-14);
+  font-weight: var(--weight-regular);
 }
 .onboarding-stage {
   min-inline-size: 0;
 }
 .onboarding-stage h2 {
-  font-size: 20px;
-  margin-block: 8px 24px;
+  font-size: var(--text-20);
+  margin-block: var(--space-8) var(--space-24);
 }
 .onboarding-stage h3 {
-  font-size: 18px;
+  font-size: var(--text-18);
 }
 .onboarding-eyebrow {
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .onboarding-footer {
-  border-block-start: 1px solid var(--hb-line-row);
-  margin-block-start: 32px;
-  padding-block: 16px;
+  border-block-start: 1px solid var(--border-divider);
+  margin-block-start: var(--space-32);
+  padding-block: var(--space-16);
   display: flex;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-16);
   flex-wrap: wrap;
 }
 .onboarding-footer a,
@@ -96,12 +95,12 @@
 }
 .onboarding-links {
   display: flex;
-  gap: 24px;
+  gap: var(--space-24);
   flex-wrap: wrap;
 }
 .planning-app.live-onboarding-screen #confirm-review {
-  font-size: 16px;
-  min-block-size: 44px;
+  font-size: var(--text-16);
+  min-block-size: var(--control-h);
 }
 @media (max-width: 1023px) {
   .onboarding-layout {
@@ -130,7 +129,7 @@
   display: inline-flex;
   width: auto;
   min-block-size: 44px;
-  margin-block-end: 16px;
+  margin-block-end: var(--space-16);
 }
 .live-onboarding-screen .planning-legacy-map {
   display: none;

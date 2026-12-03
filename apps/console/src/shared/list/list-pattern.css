@@ -1,8 +1,8 @@
 .list-summary {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 24px;
-  font-size: 14px;
+  gap: var(--space-4) var(--space-24);
+  font-size: var(--text-14);
   color: var(--text-muted);
 }
 .list-summary p,
@@ -20,62 +20,58 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 8px 16px;
+  gap: var(--space-8) var(--space-16);
   min-block-size: 56px;
-  padding-block: 6px;
+  padding-block: var(--space-4);
   border-block-end: 1px solid var(--border-row);
 }
 .list-pager-size {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 16px;
+  gap: var(--space-4) var(--space-16);
 }
 .list-pager-select {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .list-pager-select label {
   white-space: nowrap;
-  font-size: 14px;
-  font-weight: 400;
+  font-size: var(--text-14);
+  font-weight: var(--weight-regular);
 }
 .list-pager-select select {
-  min-block-size: 44px;
   inline-size: auto;
 }
 .list-pager-rows,
 .list-pager-note {
   margin: 0;
   align-self: center;
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
 }
 .list-pager-nav {
   display: flex;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .list-pager-nav button:disabled {
   cursor: not-allowed;
-  color: var(--hb-text-faint);
-  border-color: var(--hb-line-row);
-  background: var(--c-subtle);
 }
 .list-applied {
   display: grid;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .list-applied-lead {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
 }
 .list-applied ul {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -88,18 +84,18 @@
   max-inline-size: 100%;
   border: 1px solid var(--border-control);
   background: var(--surface-page);
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .list-chip-text {
   display: flex;
   align-items: center;
-  padding-inline: 12px;
+  padding-inline: var(--space-12);
   overflow-wrap: anywhere;
   min-inline-size: 0;
 }
 .list-chip-text strong {
-  font-weight: 600;
-  margin-inline-start: 4px;
+  font-weight: var(--weight-strong);
+  margin-inline-start: var(--space-4);
 }
 .list-chip-remove:focus-visible {
   outline-offset: -3px;
@@ -107,18 +103,18 @@
 .list-chip-remove {
   flex: 0 0 42px;
   inline-size: 42px;
-  min-block-size: 42px;
+  min-block-size: var(--control-h);
   border: 0;
   border-inline-start: 1px solid var(--border-control);
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 18px;
+  font-size: var(--text-18);
   cursor: pointer;
 }
 .remaining-security .list-chip .list-chip-remove {
   box-sizing: border-box;
-  block-size: 42px;
+  block-size: var(--control-h);
   min-block-size: 0;
   padding: 0;
 }
@@ -127,15 +123,15 @@
 }
 .list-tag {
   display: inline-block;
-  margin-inline-start: 8px;
-  padding: 0 6px;
+  margin-inline-start: var(--space-8);
+  padding: 0 var(--space-4);
   border: 1px solid var(--border-control);
-  font-size: 14px;
-  line-height: 22px;
-  font-weight: 400;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  font-weight: var(--weight-regular);
 }
 .list-settings {
-  margin-block-start: 24px;
+  margin-block-start: var(--space-24);
 }
 @container (max-width: 600px) {
   .list-pager-nav {
@@ -146,41 +142,40 @@
   }
 }
 .list-filters {
-  padding-block-end: 16px;
+  padding-block-end: var(--space-16);
   border-block-end: 1px solid var(--border-row);
 }
 .remaining-security .list-filters-title {
-  margin: 0 0 12px;
-  font-size: 14px;
-  font-weight: 600;
+  margin: 0 0 var(--space-12);
+  font-size: var(--text-14);
+  font-weight: var(--weight-strong);
 }
 .list-filter-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(14rem, 20rem));
-  gap: 16px 24px;
+  gap: var(--space-16) var(--space-24);
   align-items: start;
 }
 .list-filter-grid .service-field {
   margin: 0;
 }
 .list-filter-grid .service-hint {
-  margin-block: 8px 0;
+  margin-block: var(--space-8) 0;
 }
 .list-filter-grid input,
 .list-filter-grid select {
   inline-size: 100%;
   box-sizing: border-box;
-  min-block-size: 44px;
 }
 .remaining-security .list-filters .live-buttons {
-  margin-block-start: 16px;
+  margin-block-start: var(--space-16);
 }
 @media (min-width: 768px) {
   .list-applied {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 12px;
+    gap: var(--space-8) var(--space-12);
   }
   .list-applied-lead {
     flex: 0 0 auto;
@@ -192,7 +187,7 @@
 @container (max-width: 600px) {
   .list-filters-toggle {
     display: inline-flex;
-    margin-block-end: 12px;
+    margin-block-end: var(--space-12);
   }
   .list-filters[data-open="false"] .list-filter-form {
     display: none;

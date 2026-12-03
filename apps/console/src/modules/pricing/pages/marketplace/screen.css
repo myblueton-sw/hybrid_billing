@@ -1,34 +1,34 @@
 .planning-main .b07-screen {
   font-family: var(--font-body);
-  font-size: 16px;
-  line-height: 1.6;
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
   color: var(--text-body);
   width: 100%;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: var(--space-section);
 }
 .planning-main .b07-screen h2 {
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 1.4;
-  margin: 0 0 16px;
+  font-size: var(--text-20);
+  font-weight: var(--weight-strong);
+  line-height: var(--text-20-lh);
+  margin: 0 0 var(--space-16);
 }
 .planning-main .b07-screen h3 {
-  font-size: 16px;
-  font-weight: 600;
-  margin: 0 0 12px;
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
+  margin: 0 0 var(--space-12);
 }
 .b07-screen p {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-12);
 }
 .b07-screen small,
 .b07-screen .b07-meta {
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
   color: var(--text-muted);
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .b07-screen small {
   display: block;
@@ -40,9 +40,8 @@
 }
 .b07-screen button {
   font: inherit;
-  font-size: 16px;
-  min-height: 44px;
-  padding: 9px 14px;
+  font-size: var(--text-16);
+  padding: var(--space-8) var(--space-12);
   border: 1px solid var(--border-control);
   border-radius: 0;
   box-shadow: none;
@@ -57,29 +56,26 @@
   color: var(--text-body);
 }
 .b07-screen button:disabled {
-  background: var(--surface-disabled);
-  color: var(--text-disabled);
   cursor: default;
 }
 .b07-screen :is(button, input, select, summary, [tabindex]):focus-visible {
-  outline: 3px solid var(--focus-ring);
+  outline: var(--hb-focus-w) solid var(--focus-ring);
   outline-offset: 3px;
   box-shadow: none;
 }
 .b07-screen label {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  font-size: 14px;
-  font-weight: 500;
+  gap: var(--space-8);
+  font-size: var(--text-14);
+  font-weight: var(--weight-regular);
   min-width: 0;
 }
 .b07-screen :is(input, select) {
   font: inherit;
-  font-size: 16px;
-  line-height: 1.5;
-  min-height: 44px;
-  padding: 9px 10px;
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+  padding: var(--space-8) var(--space-8);
   width: 100%;
   min-width: 0;
   border: 1px solid var(--border-control);
@@ -93,45 +89,45 @@
   grid-template-columns:
     minmax(130px, 1fr) minmax(160px, 1fr) minmax(160px, 1.4fr)
     auto auto;
-  gap: 12px;
+  gap: var(--space-12);
   align-items: start;
-  padding-block-end: 16px;
+  padding-block-end: var(--space-16);
   border-block-end: 1px solid var(--border-section);
 }
 .b07-toolbar button {
-  margin-block-start: 29px;
+  margin-block-start: var(--space-32);
 }
 .b07-screen summary {
-  min-height: 44px;
-  padding-block: 10px;
+  min-height: var(--control-h);
+  padding-block: var(--space-8);
   cursor: pointer;
   overflow-wrap: anywhere;
-  font-size: 16px;
+  font-size: var(--text-16);
 }
 .b07-screen dl {
   margin: 0;
   min-width: 0;
 }
 .b07-screen dt {
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
 }
 .b07-screen dd {
-  margin: 4px 0 0;
+  margin: var(--space-4) 0 0;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .b07-account-scope {
   border-block-end: 1px solid var(--border-row);
-  padding-block-end: 12px;
+  padding-block-end: var(--space-12);
 }
 .b07-screen .b07-account-list {
   list-style: none;
-  margin: 16px 0;
+  margin: var(--space-16) 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--space-12);
 }
 .b07-account-list li {
   min-width: 0;
@@ -146,20 +142,20 @@
   grid-template-columns:
     minmax(0, 1.4fr) minmax(0, 0.7fr) minmax(0, 1.3fr)
     minmax(0, 0.8fr);
-  column-gap: 16px;
-  row-gap: 8px;
+  column-gap: var(--space-16);
+  row-gap: var(--space-8);
   align-items: start;
   overflow-wrap: normal;
 }
 .b07-account-field {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-4);
   min-width: 0;
 }
 .b07-account-label {
-  font-size: 14px;
-  font-weight: 400;
+  font-size: var(--text-14);
+  font-weight: var(--weight-regular);
   color: var(--text-muted);
 }
 .b07-screen .b07-account-value bdi {
@@ -168,18 +164,18 @@
 }
 .b07-screen button[aria-pressed="true"] {
   background: var(--surface-hover);
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   border-color: var(--border-control);
 }
 .b07-summary > dl {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   border-block: 1px solid var(--border-section);
-  padding-block: 20px;
-  margin-block-end: 12px;
+  padding-block: var(--space-16);
+  margin-block-end: var(--space-12);
 }
 .b07-summary > dl > div {
-  padding-inline: 16px;
+  padding-inline: var(--space-16);
   border-inline-start: 1px solid var(--border-section);
 }
 .b07-summary > dl > div:first-child {
@@ -187,34 +183,34 @@
   border: 0;
 }
 .b07-summary dd {
-  font-size: 20px;
-  font-weight: 600;
+  font-size: var(--text-20);
+  font-weight: var(--weight-strong);
 }
 .b07-currency-totals {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-16);
 }
 .b07-currency-totals > dl {
   display: grid;
   grid-template-columns: minmax(130px, 1fr) repeat(2, minmax(0, 1.3fr));
-  padding-block: 16px;
+  padding-block: var(--space-16);
   border-block-end: 1px solid var(--border-row);
 }
 .b07-currency-totals > dl > div:not(:first-child) {
   text-align: end;
 }
 .b07-currency-totals dd {
-  font-size: 20px;
-  font-weight: 600;
+  font-size: var(--text-20);
+  font-weight: var(--weight-strong);
 }
 .b07-unclassified {
-  margin-block-start: 12px;
+  margin-block-start: var(--space-12);
 }
 .b07-workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
+  gap: var(--space-24);
   min-width: 0;
 }
 .b07-workspace.has-detail {
@@ -229,9 +225,9 @@
 .b07-detail > header {
   display: flex;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-16);
   align-items: start;
-  margin-block-end: 16px;
+  margin-block-end: var(--space-16);
 }
 .b07-list > header h2 {
   margin: 0;
@@ -241,32 +237,32 @@
 }
 .b07-desktop-detail {
   border-inline-start: 1px solid var(--border-section);
-  padding-inline-start: 24px;
+  padding-inline-start: var(--space-24);
 }
 .b07-detail > header {
   flex-wrap: wrap;
 }
 .b07-detail > header button {
-  font-size: 16px;
+  font-size: var(--text-16);
 }
 .b07-facts > div {
-  padding-block: 12px;
+  padding-block: var(--space-12);
   border-block-end: 1px solid var(--border-row);
 }
 .b07-facts dd {
-  font-size: 16px;
+  font-size: var(--text-16);
 }
 .b07-row-costs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  margin-block: 12px !important;
+  gap: var(--space-16);
+  margin-block: var(--space-12) !important;
 }
 .b07-row-costs dd {
-  font-size: 16px;
+  font-size: var(--text-16);
 }
 .b07-source-context {
-  margin-block-start: 16px;
+  margin-block-start: var(--space-16);
 }
 .b07-table-region {
   overflow: auto;
@@ -278,17 +274,17 @@
   border-collapse: collapse;
   table-layout: fixed;
   font-family: inherit;
-  font-size: 16px;
+  font-size: var(--text-16);
 }
 .b07-screen caption {
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
   text-align: start;
-  padding-block: 8px;
+  padding-block: var(--space-8);
 }
 .b07-screen :is(th, td) {
-  font-size: 16px;
-  padding: 14px 10px;
+  font-size: var(--text-16);
+  padding: var(--space-12) var(--space-8);
   height: auto;
   white-space: normal;
   word-break: normal;
@@ -301,7 +297,7 @@
   color: var(--text-body);
 }
 .b07-screen th {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .b07-screen td > span {
   display: block;
@@ -328,7 +324,7 @@
   width: 20%;
 }
 .b07-screen td button {
-  padding: 8px;
+  padding: var(--space-8);
   min-width: 0;
   max-width: 100%;
 }
@@ -342,8 +338,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin-block-start: 16px;
+  gap: var(--space-12);
+  margin-block-start: var(--space-16);
 }
 .b07-settlement {
   border-block-start: 1px solid var(--border-section);
@@ -351,47 +347,47 @@
 .b07-settlement > div {
   display: grid;
   grid-template-columns: minmax(180px, 1fr) minmax(0, 2fr);
-  gap: 24px;
-  padding-block: 18px;
+  gap: var(--space-24);
+  padding-block: var(--space-16);
   border-block-end: 1px solid var(--border-row);
 }
 .b07-settlement dt {
-  font-size: 16px;
+  font-size: var(--text-16);
   color: var(--text-body);
 }
 .b07-settlement dd {
   display: grid;
   grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr);
-  gap: 16px;
+  gap: var(--space-16);
   margin: 0;
 }
 .b07-settlement strong {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .b07-settlement dd span {
   color: var(--text-muted);
 }
 .b07-seller > p:last-child {
-  margin-block-start: 20px;
+  margin-block-start: var(--space-16);
 }
 .b07-boundary {
-  padding-block: 16px;
+  padding-block: var(--space-16);
   border-block: 1px solid var(--border-section);
 }
 .b07-detail .b07-boundary {
-  margin-block-end: 20px;
+  margin-block-end: var(--space-16);
 }
 .b07-provenance {
   border-block-start: 1px solid var(--border-section);
-  padding-block-start: 8px;
+  padding-block-start: var(--space-8);
 }
 .b07-error {
   border: 1px solid var(--border-section);
-  padding: 20px;
+  padding: var(--space-16);
 }
 .b07-empty,
 .b07-select-prompt {
-  padding-block: 18px;
+  padding-block: var(--space-16);
   border-block: 1px solid var(--border-row);
 }
 @media (max-width: 1250px) {
@@ -411,7 +407,7 @@
     border-inline-start: 0;
     border-block-start: 1px solid var(--border-section);
     padding-inline-start: 0;
-    padding-block-start: 20px;
+    padding-block-start: var(--space-16);
   }
 }
 @media (max-width: 767px) {
@@ -420,7 +416,7 @@
   }
   .b07-summary > dl {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    gap: var(--space-16);
   }
   .b07-summary > dl > div {
     padding: 0;
@@ -431,19 +427,19 @@
   }
   .b07-account-list button {
     grid-template-columns: minmax(0, 1fr);
-    row-gap: 2px;
+    row-gap: var(--space-4);
   }
   .b07-account-field {
     flex-direction: row;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: var(--space-4);
   }
   .b07-account-label::after {
     content: ":";
   }
   .b07-currency-totals > dl {
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
+    gap: var(--space-16);
   }
   .b07-currency-totals > dl > div:not(:first-child) {
     text-align: start;
@@ -459,16 +455,16 @@
   }
   .b07-mobile-list > article {
     border-block: 1px solid var(--border-row);
-    padding-block: 20px;
-    margin-block-end: 12px;
+    padding-block: var(--space-16);
+    margin-block-end: var(--space-12);
     min-width: 0;
   }
   .b07-mobile-list > article > button {
     width: 100%;
   }
   .b07-mobile-list > article > .b07-detail {
-    padding-block-start: 20px;
-    margin-block-start: 16px;
+    padding-block-start: var(--space-16);
+    margin-block-start: var(--space-16);
     border-block-start: 1px solid var(--border-section);
   }
   .b07-full-table > summary {
@@ -479,11 +475,11 @@
   }
   .b07-settlement > div {
     grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+    gap: var(--space-8);
   }
   .b07-settlement dd {
     grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+    gap: var(--space-8);
   }
   .b07-list > header {
     flex-wrap: wrap;
@@ -504,12 +500,12 @@
   overflow-wrap: normal;
 }
 .b07-screen .source-state {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   color: var(--text-body);
 }
 .b07-screen .source-state-note {
   display: block;
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .b07-screen .source-value {
   display: block;
@@ -523,15 +519,15 @@
   white-space: nowrap;
 }
 .b07-screen :is(.b07-currency-totals, .b07-unclassified) dd .source-state {
-  font-size: 16px;
+  font-size: var(--text-16);
 }
 .b07-screen .source-tz {
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
 }
 .b07-screen .b07-code {
   font-family: var(--hb-font-mono);
-  font-size: 14px;
+  font-size: var(--text-mono-14);
 }
 .b07-screen .b07-code > span {
   white-space: nowrap;
@@ -540,8 +536,8 @@
 
 .b07-mobile-list > article.selected {
   background: var(--surface-page);
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .b07-detail > .b07-facts + h2 {
-  margin-block-start: 24px;
+  margin-block-start: var(--space-24);
 }

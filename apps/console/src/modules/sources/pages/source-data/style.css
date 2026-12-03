@@ -1,6 +1,6 @@
 .source-data {
   display: grid;
-  gap: 24px;
+  gap: var(--space-24);
   min-inline-size: 0;
 }
 .source-data section,
@@ -8,53 +8,53 @@
   min-inline-size: 0;
 }
 .source-data h2 {
-  font-size: 20px;
-  margin-block: 0 12px;
+  font-size: var(--text-20);
+  margin-block: 0 var(--space-12);
 }
 .source-data h3 {
-  margin-block: 0 12px;
+  margin-block: 0 var(--space-12);
 }
 .source-data p {
-  margin-block: 12px;
+  margin-block: var(--space-12);
   overflow-wrap: anywhere;
 }
 .source-data bdi {
   font-family: "IBM Plex Mono", monospace;
-  font-size: 13px;
+  font-size: var(--text-mono-14);
   overflow-wrap: anywhere;
 }
 .source-data .source-amount bdi {
-  font-size: 16px;
+  font-size: var(--text-16);
   white-space: nowrap;
 }
 .source-scope {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
-  padding-block: 16px;
-  border-block: 1px solid var(--hb-line-row);
+  gap: var(--space-24);
+  padding-block: var(--space-16);
+  border-block: 1px solid var(--border-divider);
   margin: 0;
 }
 .source-data dt {
-  color: var(--hb-muted);
-  font-size: 13px;
+  color: var(--text-muted);
+  font-size: var(--text-13);
 }
 .source-data dd {
-  margin: 4px 0 16px;
+  margin: var(--space-4) 0 var(--space-16);
   overflow-wrap: anywhere;
 }
 .source-release-list {
   display: grid;
   gap: 0;
-  border-block-start: 1px solid var(--hb-line-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 .source-release-list a {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 24px;
+  gap: var(--space-12) var(--space-24);
   justify-content: space-between;
-  padding-block: 16px;
-  border-block-end: 1px solid var(--hb-line-row);
+  padding-block: var(--space-16);
+  border-block-end: 1px solid var(--border-divider);
 }
 .source-release-list span {
   color: var(--text-body);
@@ -67,31 +67,31 @@
 }
 .source-data .planning-table td,
 .source-data .planning-table tbody th {
-  font-size: 16px;
-  padding: 16px;
+  font-size: var(--text-16);
+  padding: var(--space-16);
   vertical-align: top;
 }
 .source-data td small {
   display: block;
-  margin-block-start: 8px;
+  margin-block-start: var(--space-8);
 }
 .source-data .planning-table thead th {
-  font-size: 13px;
+  font-size: var(--text-13);
   background: var(--surface-table-head);
   color: var(--text-body);
-  padding: 12px 16px;
+  padding: var(--space-12) var(--space-16);
 }
 .source-data summary {
-  margin-block-end: 12px;
+  margin-block-end: var(--space-12);
 }
 .source-pagination {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: var(--space-16);
   align-items: center;
   justify-content: space-between;
-  border-block: 1px solid var(--hb-line-row);
-  padding-block: 16px;
+  border-block: 1px solid var(--border-divider);
+  padding-block: var(--space-16);
 }
 .source-pagination a {
   min-block-size: 44px;
@@ -99,17 +99,17 @@
   align-items: center;
 }
 .source-pagination [aria-disabled="true"] {
-  color: var(--hb-muted);
+  color: var(--text-muted);
   text-decoration: none;
 }
 .source-detail {
-  border: 1px solid var(--hb-line-row);
-  padding: 24px;
+  border: 1px solid var(--border-divider);
+  padding: var(--space-24);
 }
 .source-detail dl {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 24px;
+  gap: var(--space-16) var(--space-24);
 }
 .source-mobile {
   display: none;
@@ -121,22 +121,22 @@
   .source-scope,
   .source-detail dl {
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+    gap: var(--space-12);
   }
   .source-mobile {
     display: grid;
-    gap: 16px;
+    gap: var(--space-16);
   }
   .source-mobile article {
-    border: 1px solid var(--hb-line-row);
-    padding: 16px;
+    border: 1px solid var(--border-divider);
+    padding: var(--space-16);
     min-inline-size: 0;
   }
   .source-data .source-mobile .source-amount bdi {
     white-space: normal;
   }
   .source-detail {
-    padding: 16px;
+    padding: var(--space-16);
   }
 }
 .source-data .source-date {
@@ -144,11 +144,11 @@
   white-space: nowrap;
 }
 .source-data .source-amount {
-  font-size: 16px;
+  font-size: var(--text-16);
   font-variant-numeric: tabular-nums;
 }
 .source-data .planning-table thead th {
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .source-data .planning-table th:nth-child(n + 4),
 .source-data .planning-table td:nth-child(n + 4) {
@@ -159,15 +159,15 @@
 }
 .source-pagination {
   justify-content: end;
-  gap: 24px;
+  gap: var(--space-24);
 }
 .live-source-screen #confirm-review {
-  font-size: 16px;
-  min-block-size: 44px;
+  font-size: var(--text-16);
+  min-block-size: var(--control-h);
 }
 .live-source-screen #review-status {
-  font-size: 14px;
+  font-size: var(--text-14);
 }
-.planning-app.live-source-screen #confirm-review { font-size: 16px; min-block-size: 44px; }
-.planning-app.live-source-screen .review-heading #review-status { font-size: 14px; }
+.planning-app.live-source-screen #confirm-review { font-size: var(--text-16); min-block-size: var(--control-h); }
+.planning-app.live-source-screen .review-heading #review-status { font-size: var(--text-14); }
 html[dir="rtl"] .source-data .source-date { text-align: right; }

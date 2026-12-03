@@ -1,27 +1,27 @@
 .ik-live .ik-subject {
-  margin-block-end: 24px;
-  padding-block-end: 16px;
+  margin-block-end: var(--space-24);
+  padding-block-end: var(--space-16);
   border-block-end: 1px solid var(--border-row);
 }
 .ik-live .ik-subject h3 {
-  margin-block-end: 8px;
+  margin-block-end: var(--space-8);
 }
 .ik-live .ik-subject .live-buttons {
-  margin-block-start: 12px;
+  margin-block-start: var(--space-12);
 }
 .ik-live .ik-link {
-  color: var(--text-link, inherit);
+  color: var(--text-link);
   text-decoration: underline;
 }
 .ik-field-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: 0 16px;
+  gap: 0 var(--space-16);
 }
 .ik-group {
-  margin: 16px 0 4px;
-  font-size: 16px;
-  font-weight: 600;
+  margin: var(--space-16) 0 var(--space-4);
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
 }
 .ik-checks,
 .ik-reasons {
@@ -34,19 +34,19 @@
   overflow-wrap: anywhere;
 }
 .ik-reasons li + li {
-  margin-block-start: 4px;
+  margin-block-start: var(--space-4);
 }
 .ik-total + .ik-total {
-  margin-inline-start: 12px;
+  margin-inline-start: var(--space-12);
 }
 .ik-actions {
-  margin-block: 12px;
+  margin-block: var(--space-12);
   align-items: flex-start;
 }
 .ik-download {
   display: inline-flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-4);
   max-inline-size: 32ch;
 }
 .ik-verdict p {
@@ -55,9 +55,9 @@
 .ik-item {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-8);
   min-inline-size: 0;
-  padding-block: 16px;
+  padding-block: var(--space-16);
   border-block-start: 1px solid var(--border-row);
 }
 .ik-item:first-of-type {
@@ -70,7 +70,6 @@
 .ik-sheet-table input {
   inline-size: 100%;
   min-inline-size: 6rem;
-  min-block-size: 44px;
 }
 .ik-sheet-table .ik-currency {
   min-inline-size: 5rem;
@@ -78,7 +77,7 @@
 }
 .ik-live .live-error,
 .ik-live .live-note-rule {
-  margin-block: 8px;
+  margin-block: var(--space-8);
 }
 .ik-live .pv-id,
 .ik-live .pv-table .pv-id {
@@ -98,5 +97,5 @@
   inline-size: 32%;
 }
 .ik-live .pv-open .pv-id {
-  font-size: 14px;
+  font-size: var(--text-14);
 }

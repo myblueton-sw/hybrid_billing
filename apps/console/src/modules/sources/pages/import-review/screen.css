@@ -2,54 +2,54 @@
   container-type: inline-size;
   inline-size: 100%;
   min-inline-size: 0;
-  font-size: 16px;
-  line-height: 1.6;
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
 }
 .receipt-screen * {
   box-sizing: border-box;
 }
 .receipt-screen p {
-  margin: 0 0 16px;
+  margin: 0 0 var(--space-16);
   overflow-wrap: anywhere;
 }
 .receipt-context {
-  padding-block: 20px 24px;
-  border-block-end: 1px solid var(--hb-line-panel);
-  margin-block-end: 24px;
+  padding-block: var(--space-16) var(--space-24);
+  border-block-end: 1px solid var(--border-container);
+  margin-block-end: var(--space-24);
 }
 .receipt-context h2 {
-  margin: 0 0 16px;
+  margin: 0 0 var(--space-16);
 }
 .receipt-meta,
 .receipt-screen dt {
-  font-size: 14px;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  color: var(--text-muted);
 }
 .receipt-scope-facts {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
-  margin: 24px 0;
+  gap: var(--space-24);
+  margin: var(--space-24) 0;
 }
 .receipt-screen dd {
-  margin: 6px 0 0;
-  font-size: 16px;
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-16);
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
 .receipt-pins {
-  margin-block: 16px 0;
+  margin-block: var(--space-16) 0;
 }
 .receipt-pins summary {
-  min-block-size: 44px;
-  padding-block: 10px;
+  min-block-size: var(--control-h);
+  padding-block: var(--space-8);
   cursor: pointer;
 }
 .receipt-pins dl {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
-  margin: 16px 0 0;
+  gap: var(--space-24);
+  margin: var(--space-16) 0 0;
 }
 .receipt-pins dl > div {
   min-inline-size: 0;
@@ -64,35 +64,34 @@
   display: flex;
   align-items: end;
   flex-wrap: wrap;
-  gap: 16px;
-  padding: 20px;
-  background: var(--hb-th);
-  margin-block: 0 20px;
+  gap: var(--space-16);
+  padding: var(--space-16);
+  background: var(--surface-muted);
+  margin-block: 0 var(--space-16);
 }
 .receipt-search > label {
   display: grid;
-  gap: 8px;
+  gap: var(--space-8);
   flex: 1 1 320px;
-  font-size: 16px;
-  color: var(--hb-ink);
-  font-weight: 400;
+  font-size: var(--text-16);
+  color: var(--text-body);
+  font-weight: var(--weight-regular);
 }
 .receipt-actions {
   display: flex;
-  gap: 12px;
+  gap: var(--space-12);
   flex-wrap: wrap;
 }
 .receipt-screen input,
 .receipt-screen button {
   font: inherit;
-  font-size: 16px;
-  color: var(--hb-ink);
-  background: var(--hb-white);
-  border: 1px solid var(--hb-line-control);
+  font-size: var(--text-16);
+  color: var(--text-body);
+  background: var(--surface-base);
+  border: 1px solid var(--border-input);
   border-radius: 0;
   box-shadow: none;
-  min-block-size: 44px;
-  padding: 10px 14px;
+  padding: var(--space-8) var(--space-12);
 }
 .receipt-screen input {
   inline-size: 100%;
@@ -103,15 +102,13 @@
   white-space: normal;
 }
 .receipt-screen button:hover {
-  background: var(--hb-hover);
+  background: var(--surface-active);
 }
 .receipt-screen button:disabled {
-  background: var(--hb-disabled);
-  color: var(--hb-muted);
   cursor: default;
 }
 .receipt-screen :focus-visible {
-  outline: 3px solid var(--hb-focus);
+  outline: var(--hb-focus-w) solid var(--focus-ring);
   outline-offset: 3px;
 }
 .receipt-search [role="alert"] {
@@ -119,26 +116,26 @@
   margin: 0;
 }
 .receipt-result-status {
-  font-size: 16px;
+  font-size: var(--text-16);
   min-block-size: 32px;
-  padding-block: 8px;
+  padding-block: var(--space-8);
 }
 .receipt-error {
-  border: 1px solid var(--hb-line-panel);
-  padding: 24px;
-  margin-block: 20px;
+  border: 1px solid var(--border-container);
+  padding: var(--space-24);
+  margin-block: var(--space-16);
 }
 .receipt-workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 32px;
+  gap: var(--space-32);
   align-items: start;
 }
 .receipt-workspace > div {
   min-inline-size: 0;
 }
 .receipt-workspace h2 {
-  margin-block: 0 20px;
+  margin-block: 0 var(--space-16);
 }
 .receipt-table {
   inline-size: 100%;
@@ -150,12 +147,12 @@
   min-inline-size: 860px;
   border-collapse: collapse;
   white-space: normal;
-  font-size: 16px;
+  font-size: var(--text-16);
 }
 .receipt-list-note,
 .receipt-table .receipt-meta {
-  font-size: 16px;
-  color: var(--hb-muted);
+  font-size: var(--text-16);
+  color: var(--text-muted);
 }
 .receipt-table time {
   display: inline-block;
@@ -164,34 +161,34 @@
   word-break: normal;
 }
 .receipt-table .receipt-meta > div + div {
-  margin-block-start: 8px;
+  margin-block-start: var(--space-8);
 }
 .receipt-refresh {
-  margin-block-end: 20px;
+  margin-block-end: var(--space-16);
 }
 .receipt-table th,
 .receipt-table td {
-  padding: 16px 12px;
-  border-block-end: 1px solid var(--hb-line-row);
+  padding: var(--space-16) var(--space-12);
+  border-block-end: 1px solid var(--border-divider);
   text-align: start;
   vertical-align: top;
   white-space: normal;
   line-height: 1.6;
 }
 .receipt-table thead th {
-  font-weight: 600;
-  background: var(--hb-th);
+  font-weight: var(--weight-strong);
+  background: var(--surface-muted);
 }
 .receipt-table th:first-child {
   position: sticky;
   inset-inline-start: 0;
   z-index: 1;
-  background: var(--hb-white);
+  background: var(--surface-base);
   min-inline-size: 170px;
 }
 .receipt-table thead th:first-child {
   z-index: 2;
-  background: var(--hb-th);
+  background: var(--surface-muted);
 }
 .receipt-table td {
   min-inline-size: 150px;
@@ -204,32 +201,32 @@
 .receipt-screen .receipt-open {
   border: 0;
   background: transparent;
-  padding: 8px 0;
+  padding: var(--space-8) 0;
   text-decoration: underline;
   text-align: start;
-  font-weight: 500;
+  font-weight: var(--weight-regular);
 }
 .receipt-selected td,
 .receipt-selected th:first-child {
-  background: var(--hb-hover);
+  background: var(--surface-active);
 }
 .receipt-selected .receipt-open {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .receipt-table .receipt-meta {
   display: block;
-  margin-block-start: 8px;
+  margin-block-start: var(--space-8);
 }
 .receipt-detail {
-  border: 1px solid var(--hb-line-panel);
-  padding: 24px;
+  border: 1px solid var(--border-container);
+  padding: var(--space-24);
   min-inline-size: 0;
 }
 .receipt-detail > header {
   display: flex;
   justify-content: space-between;
   align-items: start;
-  gap: 16px;
+  gap: var(--space-16);
 }
 .receipt-detail > header > div {
   min-inline-size: 0;
@@ -239,43 +236,42 @@
   flex: none;
 }
 .receipt-detail > header h2 {
-  margin-block: 0 12px;
+  margin-block: 0 var(--space-12);
 }
 .receipt-detail section {
-  border-block-start: 1px solid var(--hb-line-row);
-  padding-block-start: 20px;
-  margin-block-start: 20px;
+  border-block-start: 1px solid var(--border-divider);
+  padding-block-start: var(--space-16);
+  margin-block-start: var(--space-16);
 }
 .receipt-detail h3 {
-  font-size: 16px;
-  margin: 0 0 16px;
+  font-size: var(--text-16);
+  margin: 0 0 var(--space-16);
 }
 .receipt-detail dl {
   margin: 0;
   display: grid;
-  gap: 16px;
+  gap: var(--space-16);
 }
 .receipt-detail dt {
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .receipt-pagination {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin-block: 24px;
+  gap: var(--space-12);
+  margin-block: var(--space-24);
 }
 .receipt-deferred {
-  border-block-start: 1px solid var(--hb-line-panel);
-  padding-block-start: 20px;
-  margin-block-start: 24px;
+  border-block-start: 1px solid var(--border-container);
+  padding-block-start: var(--space-16);
+  margin-block-start: var(--space-24);
 }
 :lang(ko) .receipt-screen {
   word-break: keep-all;
 }
-:lang(ar) .receipt-screen,
-:lang(ar) .receipt-table :is(th, td) {
-  line-height: 1.8;
+:lang(ar) .receipt-screen {
+  line-height: var(--hb-lh-arabic);
 }
 @container (min-width: 1280px) {
   .receipt-has-detail {
@@ -290,10 +286,10 @@
   .receipt-scope-facts,
   .receipt-pins dl {
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
+    gap: var(--space-16);
   }
   .receipt-search {
-    padding: 16px;
+    padding: var(--space-16);
   }
   .receipt-actions {
     inline-size: 100%;
@@ -302,7 +298,7 @@
     flex: 1 1 auto;
   }
   .receipt-detail {
-    padding: 20px 16px;
+    padding: var(--space-16) var(--space-16);
   }
   .receipt-detail > header {
     flex-wrap: wrap;
@@ -315,24 +311,24 @@
   }
 }
 .receipt-screen.receipt-screen h2 {
-  font-size: 20px;
-  line-height: 1.4;
+  font-size: var(--text-20);
+  line-height: var(--text-20-lh);
 }
 .receipt-screen.receipt-screen h3 {
-  font-size: 16px;
-  line-height: 1.5;
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
 }
 .receipt-context {
-  padding-block: 8px 16px;
+  padding-block: var(--space-8) var(--space-16);
 }
 .receipt-scope-strip {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 16px 24px;
+  gap: var(--space-16) var(--space-24);
 }
 .receipt-screen .receipt-scope-strip h2 {
-  font-size: 16px;
+  font-size: var(--text-16);
   margin: 0;
 }
 .receipt-scope-strip p {
@@ -345,10 +341,10 @@
   max-inline-size: 72ch;
 }
 .receipt-pins summary {
-  padding-inline: 4px;
+  padding-inline: var(--space-4);
 }
 .collection-status {
-  margin-block: 0 40px;
+  margin-block: 0 var(--space-32);
   min-inline-size: 0;
 }
 .collection-status > header {
@@ -356,66 +352,66 @@
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px 24px;
+  gap: var(--space-8) var(--space-24);
 }
 .collection-status h2 {
   margin: 0;
 }
 .collection-status a {
   min-block-size: 44px;
-  padding-block: 10px;
+  padding-block: var(--space-8);
   text-decoration: underline;
   display: inline-block;
-  color: var(--hb-ink);
+  color: var(--text-body);
 }
 .collection-status > p {
   max-inline-size: 92ch;
 }
 .collection-read-status {
-  font-size: 14px;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  color: var(--text-muted);
 }
 .collection-facts {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
-  margin: 20px 0 24px;
-  padding-block: 20px;
-  border-block: 1px solid var(--hb-line-panel);
+  gap: var(--space-24);
+  margin: var(--space-16) 0 var(--space-24);
+  padding-block: var(--space-16);
+  border-block: 1px solid var(--border-container);
 }
 .receipt-screen .collection-facts dd {
-  font-size: 24px;
-  font-weight: 600;
-  line-height: 1.4;
+  font-size: var(--text-24);
+  font-weight: var(--weight-strong);
+  line-height: var(--text-24-lh);
 }
 .collection-breakdowns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 24px;
+  gap: var(--space-24);
 }
 .collection-breakdowns > section {
   min-inline-size: 0;
 }
 .collection-breakdowns h3 {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-12);
 }
 .collection-breakdowns table {
   inline-size: 100%;
   border-collapse: collapse;
-  font-size: 16px;
+  font-size: var(--text-16);
 }
 .collection-breakdowns th,
 .collection-breakdowns td {
-  border-block-end: 1px solid var(--hb-line-row);
-  padding: 12px 4px;
+  border-block-end: 1px solid var(--border-divider);
+  padding: var(--space-12) var(--space-4);
   vertical-align: top;
   text-align: start;
   overflow-wrap: anywhere;
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .collection-breakdowns thead th {
-  font-size: 14px;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  color: var(--text-muted);
 }
 .collection-breakdowns th:first-child {
   inline-size: 78%;
@@ -427,44 +423,44 @@
 }
 .collection-breakdowns summary,
 .collection-evidence summary {
-  min-block-size: 44px;
-  padding: 10px 4px;
+  min-block-size: var(--control-h);
+  padding: var(--space-8) var(--space-4);
   cursor: pointer;
 }
 .collection-window-end {
   display: block;
-  margin-block-start: 4px;
+  margin-block-start: var(--space-4);
 }
 .collection-breakdowns .receipt-meta {
   min-block-size: 40px;
 }
 .collection-evidence {
-  margin-block-start: 16px;
+  margin-block-start: var(--space-16);
 }
 .collection-evidence p {
-  margin-block: 12px;
+  margin-block: var(--space-12);
 }
 .collection-evidence dl {
-  margin: 12px 0;
+  margin: var(--space-12) 0;
 }
 .collection-failure {
-  border: 1px solid var(--hb-line-panel);
-  padding: 20px;
-  margin-block: 16px;
+  border: 1px solid var(--border-container);
+  padding: var(--space-16);
+  margin-block: var(--space-16);
 }
 .receipt-section-heading {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px 24px;
+  gap: var(--space-8) var(--space-24);
 }
 .receipt-section-heading h2 {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-8);
 }
 .receipt-search {
   background: transparent;
-  padding: 8px 4px;
+  padding: var(--space-8) var(--space-4);
   align-items: end;
 }
 .receipt-search > label {
@@ -472,8 +468,8 @@
 }
 .receipt-filter-note {
   flex-basis: 100%;
-  font-size: 14px;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  color: var(--text-muted);
 }
 .receipt-result-status bdi {
   unicode-bidi: isolate;
@@ -499,13 +495,13 @@
   .collection-facts {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
-    padding-block: 8px;
+    padding-block: var(--space-8);
   }
   .collection-facts > div {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 16px;
-    padding-block: 12px;
+    gap: var(--space-16);
+    padding-block: var(--space-12);
     align-items: baseline;
   }
   .collection-facts dd {
@@ -513,7 +509,7 @@
   }
   .collection-breakdowns {
     grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
+    gap: var(--space-24);
   }
   .collection-breakdowns .receipt-meta {
     min-block-size: 0;
@@ -529,11 +525,11 @@
   }
   .receipt-cards {
     display: grid;
-    gap: 16px;
+    gap: var(--space-16);
   }
   .receipt-card {
-    border-block-end: 1px solid var(--hb-line-row);
-    padding-block: 16px;
+    border-block-end: 1px solid var(--border-divider);
+    padding-block: var(--space-16);
     min-inline-size: 0;
   }
   .receipt-card > button {
@@ -541,22 +537,22 @@
   }
   .receipt-card dl {
     display: grid;
-    gap: 12px;
-    margin: 16px 0 0;
+    gap: var(--space-12);
+    margin: var(--space-16) 0 0;
   }
   .receipt-card dl > div {
     display: grid;
     grid-template-columns: minmax(100px, 0.8fr) minmax(0, 1.2fr);
-    gap: 12px;
+    gap: var(--space-12);
   }
   .receipt-card dd {
     margin: 0;
   }
   .receipt-card .receipt-meta {
-    font-size: 16px;
+    font-size: var(--text-16);
   }
   .receipt-card[aria-current="true"] {
-    background: var(--hb-hover);
+    background: var(--surface-active);
   }
 }
 .receipt-screen .collection-breakdowns table {
@@ -568,15 +564,15 @@
   max-inline-size: none;
   block-size: auto;
   height: auto;
-  padding: 12px 4px;
+  padding: var(--space-12) var(--space-4);
   white-space: normal;
   background: transparent;
   position: static;
-  font-size: 16px;
-  font-weight: 400;
+  font-size: var(--text-16);
+  font-weight: var(--weight-regular);
 }
 .receipt-screen .collection-breakdowns thead th {
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .receipt-screen .collection-breakdowns :is(td, th:last-child) {
   text-align: end;
@@ -618,14 +614,14 @@
   min-block-size: 0;
 }
 .receipt-screen .collection-breakdowns thead th {
-  border-block-end: 1px solid var(--hb-line-panel);
+  border-block-end: 1px solid var(--border-container);
 }
 .receipt-section-heading {
-  border-block-start: 1px solid var(--hb-line-panel);
-  padding-block-start: 24px;
+  border-block-start: 1px solid var(--border-container);
+  padding-block-start: var(--space-24);
 }
 .receipt-workspace h3 {
-  margin-block: 0 12px;
+  margin-block: 0 var(--space-12);
 }
 @media (min-width: 720px) and (max-width: 1023px) {
   .collection-breakdowns {

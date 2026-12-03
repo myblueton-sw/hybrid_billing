@@ -1,12 +1,12 @@
 .timeline {
   display: grid;
-  gap: 8px;
+  gap: var(--space-8);
   inline-size: 100%;
 }
 .timeline-order,
 .timeline-empty {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
 }
 .timeline-events {
@@ -18,25 +18,25 @@
 }
 .timeline-event {
   display: grid;
-  gap: 6px;
-  padding-block: 12px;
+  gap: var(--space-4);
+  padding-block: var(--space-12);
   border-block-end: 1px solid var(--border-control);
 }
 .timeline-title {
   margin: 0;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--text-14);
+  font-weight: var(--weight-strong);
 }
 .timeline-facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 20px;
+  gap: var(--space-4) var(--space-16);
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .timeline-facts div {
   display: flex;
-  gap: 6px;
+  gap: var(--space-4);
 }
 .timeline-facts dt,
 .timeline-late {

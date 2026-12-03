@@ -1,7 +1,7 @@
 .live-users {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 32px;
+  gap: var(--space-32);
   align-items: start;
 }
 .live-users[data-wide="true"] {
@@ -15,22 +15,22 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-end;
-  gap: 12px 16px;
-  margin-block: 0 16px;
+  gap: var(--space-12) var(--space-16);
+  margin-block: 0 var(--space-16);
 }
 .remaining-security .live-heading {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 16px;
+  gap: var(--space-4) var(--space-16);
 }
 .remaining-security .live-heading h2,
 .remaining-security .live-step h2,
 .remaining-security .live-detail-body h2,
 .remaining-security .live-unavailable h2,
 .remaining-security .live-error h2 {
-  font-size: 20px;
-  font-weight: 600;
+  font-size: var(--text-20);
+  font-weight: var(--weight-strong);
   margin: 0;
 }
 .remaining-security .live-meta,
@@ -39,46 +39,45 @@
 .remaining-security .live-counter,
 .remaining-security .live-empty {
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: var(--text-14);
   margin: 0;
 }
 .remaining-security .live-empty {
-  font-size: 16px;
-  padding-block: 16px;
+  font-size: var(--text-16);
+  padding-block: var(--space-16);
 }
 .remaining-security .live-tools,
 .remaining-security .live-buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-12);
 }
 .remaining-security .live-buttons {
-  margin-block: 24px 0;
+  margin-block: var(--space-24) 0;
 }
 .remaining-security .live-primary,
 .remaining-security .live-secondary {
   min-block-size: 44px;
-  padding: 0 20px;
-  font-size: 16px;
+  padding: 0 var(--space-16);
+  font-size: var(--text-16);
   border: 1px solid var(--border-control);
   cursor: pointer;
 }
 .remaining-security .live-primary,
 .remaining-security .live-primary:hover {
-  background: var(--surface-primary);
+  background: var(--fill-primary-hover);
   color: var(--text-on-primary);
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .remaining-security .live-secondary {
   background: var(--surface-page);
-  color: var(--hb-ink);
+  color: var(--text-body);
 }
 .remaining-security .live-primary:disabled {
-  opacity: 0.7;
   cursor: progress;
 }
 .remaining-security .live-more {
-  margin-block-start: 16px;
+  margin-block-start: var(--space-16);
 }
 .remaining-security .live-table table {
   table-layout: fixed;
@@ -90,11 +89,11 @@
   color: var(--text-muted);
 }
 .remaining-security .live-table tbody tr {
-  min-block-size: 56px;
+  min-block-size: var(--control-h);
 }
 .remaining-security .live-table thead th {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--text-14);
+  font-weight: var(--weight-strong);
 }
 .remaining-security .live-selected {
   background: var(--surface-hover);
@@ -104,12 +103,12 @@
   border: 0;
   padding: 0;
   min-block-size: 0;
-  color: var(--hb-ink);
+  color: var(--text-body);
   font: inherit;
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   text-decoration: underline;
   text-underline-offset: 4px;
-  padding-block: 8px;
+  padding-block: var(--space-8);
   margin-block: -8px;
   cursor: pointer;
   text-align: start;
@@ -118,21 +117,21 @@
 .remaining-security .live-user .live-sub,
 .remaining-security .live-table td .live-sub {
   display: block;
-  margin-block-start: 4px;
+  margin-block-start: var(--space-4);
   overflow-wrap: anywhere;
 }
 .remaining-security .live-strong {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .remaining-security .live-panel {
   min-inline-size: 0;
 }
 .live-users[data-wide="true"] .live-panel {
   border-inline-start: 1px solid var(--border-row);
-  padding-inline-start: 32px;
+  padding-inline-start: var(--space-32);
 }
 .remaining-security .live-back {
-  margin-block-end: 16px;
+  margin-block-end: var(--space-16);
   min-block-size: 44px;
   display: inline-flex;
   align-items: center;
@@ -141,12 +140,12 @@
   padding: 0;
   text-decoration: underline;
   cursor: pointer;
-  color: var(--hb-ink);
-  font-size: 16px;
+  color: var(--text-body);
+  font-size: var(--text-16);
 }
 .remaining-security .live-who {
-  font-weight: 600;
-  margin-block: 8px 16px;
+  font-weight: var(--weight-strong);
+  margin-block: var(--space-8) var(--space-16);
   overflow-wrap: anywhere;
 }
 .remaining-security .live-impact,
@@ -154,44 +153,44 @@
   max-inline-size: 60ch;
 }
 .remaining-security .live-facts {
-  margin: 16px 0 0;
+  margin: var(--space-16) 0 0;
 }
 .remaining-security .live-facts > div {
   border-block-start: 1px solid var(--border-row);
-  padding-block: 12px;
+  padding-block: var(--space-12);
 }
 .remaining-security .live-facts dt {
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .remaining-security .live-facts dd {
-  margin: 4px 0 0;
+  margin: var(--space-4) 0 0;
   overflow-wrap: anywhere;
 }
 .remaining-security .live-mono {
   font-family: var(--hb-font-mono);
-  font-size: 14px;
+  font-size: var(--text-mono-14);
 }
 .remaining-security .live-group {
   border-block-start: 1px solid var(--border-row);
-  padding-block: 24px 0;
-  margin-block-start: 8px;
+  padding-block: var(--space-24) 0;
+  margin-block-start: var(--space-8);
 }
 .remaining-security .live-group h3 {
-  font-size: 16px;
-  font-weight: 600;
-  margin: 0 0 12px;
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
+  margin: 0 0 var(--space-12);
 }
 .remaining-security .live-group-actions {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .remaining-security .live-blocked {
   border-block-start: 1px solid var(--border-row);
-  padding-block-start: 16px;
-  margin-block-start: 8px;
+  padding-block-start: var(--space-16);
+  margin-block-start: var(--space-8);
 }
 .remaining-security .live-step .service-field input,
 .remaining-security .live-reason textarea,
@@ -202,34 +201,34 @@
 }
 .remaining-security .live-reason textarea {
   font: inherit;
-  padding: 10px 12px;
+  padding: var(--space-8) var(--space-12);
   border: 1px solid var(--border-control);
   background: var(--surface-page);
-  color: var(--hb-ink);
+  color: var(--text-body);
 }
 .remaining-security .live-reason textarea[aria-invalid="true"] {
   border: 2px solid var(--hb-ink);
 }
 .remaining-security .live-link {
   font-family: var(--hb-font-mono);
-  font-size: 14px;
+  font-size: var(--text-mono-14);
 }
 .remaining-security .live-roles {
   border: 0;
   padding: 0;
-  margin: 16px 0;
+  margin: var(--space-16) 0;
 }
 .remaining-security .live-roles legend {
-  font-weight: 600;
-  margin-block-end: 8px;
+  font-weight: var(--weight-strong);
+  margin-block-end: var(--space-8);
 }
 .remaining-security .live-roles label {
   display: flex;
   flex-direction: row;
-  font-weight: 400;
+  font-weight: var(--weight-regular);
   justify-content: flex-start;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-12);
   min-block-size: 44px;
 }
 .remaining-security .live-roles input {
@@ -241,7 +240,7 @@
   margin: 0;
 }
 .remaining-security .live-copy-state {
-  margin-block-start: 8px;
+  margin-block-start: var(--space-8);
 }
 .remaining-security .live-copy-state:empty {
   display: none;
@@ -250,23 +249,23 @@
   max-inline-size: 68ch;
 }
 .remaining-security .live-unavailable p {
-  margin-block: 12px 24px;
+  margin-block: var(--space-12) var(--space-24);
 }
 .remaining-security .live-error {
-  padding-block: 16px;
+  padding-block: var(--space-16);
   border-block-start: 1px solid var(--border-row);
 }
 .remaining-security .live-error h2 {
   color: var(--hb-danger);
 }
 .remaining-security .live-error p {
-  margin-block: 8px 16px;
+  margin-block: var(--space-8) var(--space-16);
 }
 .remaining-security .live-step .service-summary p {
-  margin-block: 8px 0;
+  margin-block: var(--space-8) 0;
 }
 .remaining-security .live-step .service-summary .live-secondary {
-  margin-block-start: 12px;
+  margin-block-start: var(--space-12);
 }
 @media (max-width: 767px) {
   .remaining-security .live-tools {
@@ -299,23 +298,23 @@
     display: block;
   }
   .remaining-security .live-table tr {
-    padding-block: 16px;
+    padding-block: var(--space-16);
     border-block-end: 1px solid var(--border-row);
   }
   .remaining-security .live-table td {
     border: 0;
-    padding: 2px 0;
+    padding: var(--space-4) 0;
     block-size: auto;
     min-block-size: 0;
-    font-size: 14px;
+    font-size: var(--text-14);
   }
   .remaining-security .live-table td.live-user {
-    font-size: 16px;
-    margin-block-end: 4px;
+    font-size: var(--text-16);
+    margin-block-end: var(--space-4);
   }
   .remaining-security .live-table td[data-label]::before {
     content: attr(data-label) ": ";
-    font-weight: 400;
+    font-weight: var(--weight-regular);
     color: var(--text-muted);
   }
   .remaining-security .live-table table {
@@ -324,54 +323,54 @@
 }
 .remaining-security .live-sections {
   display: grid;
-  gap: 40px;
+  gap: var(--space-32);
 }
 .remaining-security .live-section-head {
-  margin-block-end: 12px;
+  margin-block-end: var(--space-12);
 }
 .remaining-security .live-facts-grid > div {
   display: grid;
   grid-template-columns: minmax(160px, 38%) minmax(0, 1fr);
-  gap: 4px 16px;
+  gap: var(--space-4) var(--space-16);
 }
 .remaining-security .live-facts-grid dd {
   margin: 0;
 }
 .remaining-security .live-window {
-  margin-block-start: 12px;
+  margin-block-start: var(--space-12);
 }
 .remaining-security .live-proposal {
   border-block-start: 1px solid var(--border-row);
-  padding-block: 20px;
+  padding-block: var(--space-16);
 }
 .remaining-security .live-proposal h3 {
-  font-size: 16px;
-  font-weight: 600;
-  margin: 0 0 4px;
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
+  margin: 0 0 var(--space-4);
 }
 .remaining-security .live-proposal .live-tools {
-  margin-block-start: 16px;
+  margin-block-start: var(--space-16);
 }
 .remaining-security .live-compare {
-  margin-block-start: 12px;
+  margin-block-start: var(--space-12);
 }
 .remaining-security .live-reason-text {
-  margin-block: 12px 0;
+  margin-block: var(--space-12) 0;
   max-inline-size: 60ch;
   overflow-wrap: anywhere;
 }
 .remaining-security .live-unit {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-12);
 }
 .remaining-security .live-step .live-minutes input {
   inline-size: calc(10ch + 26px);
 }
 .remaining-security .live-title {
-  font-size: 20px;
-  font-weight: 600;
-  margin: 0 0 12px;
+  font-size: var(--text-20);
+  font-weight: var(--weight-strong);
+  margin: 0 0 var(--space-12);
 }
 @media (max-width: 767px) {
   .remaining-security .live-facts-grid > div {
@@ -379,13 +378,13 @@
   }
 }
 .remaining-security .live-step h2 + .live-impact {
-  margin-block-start: 8px;
+  margin-block-start: var(--space-8);
 }
 .remaining-security .live-compare-stack > div {
   display: block;
 }
 .remaining-security .live-compare-stack dd + dd {
-  margin-block-start: 2px;
+  margin-block-start: var(--space-4);
 }
 .remaining-security .live-history .live-col-number {
   inline-size: 12%;
@@ -415,24 +414,24 @@
 .remaining-security .live-revoke,
 .remaining-security .live-rotate {
   min-block-size: 44px;
-  padding: 0 12px;
+  padding: 0 var(--space-12);
 }
 [data-security-screen="M04"] .live-creds .live-row-buttons {
   display: inline-grid;
   grid-auto-columns: max-content;
-  gap: 8px;
+  gap: var(--space-8);
 }
 [data-security-screen="M04"] .live-creds .live-row-buttons > button {
   inline-size: 100%;
   margin-block-start: 0;
 }
 .remaining-security .live-ended {
-  margin-block-start: 16px;
+  margin-block-start: var(--space-16);
 }
 .remaining-security .live-ended summary {
   cursor: pointer;
-  min-block-size: 44px;
-  padding-block: 10px;
+  min-block-size: var(--control-h);
+  padding-block: var(--space-8);
   box-sizing: border-box;
 }
 .remaining-security .live-effects {
@@ -441,17 +440,17 @@
 .remaining-security .live-effects-form {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px 24px;
+  gap: var(--space-16) var(--space-24);
   align-items: flex-start;
-  margin-block: 0 24px;
+  margin-block: 0 var(--space-24);
 }
 .remaining-security .live-effects-form .service-field > label,
 .remaining-security .live-fact-label {
   display: block;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 24px;
-  margin-block-end: 8px;
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
+  line-height: var(--text-16-lh);
+  margin-block-end: var(--space-8);
 }
 .remaining-security .live-fact-box {
   display: flex;
@@ -459,23 +458,20 @@
   min-block-size: 44px;
 }
 .remaining-security .live-hint-below {
-  margin-block: 8px 0;
+  margin-block: var(--space-8) 0;
 }
 .remaining-security .live-effects-run {
   flex-basis: 100%;
 }
-.remaining-security .live-effects-run > button {
-  min-block-size: 44px;
-}
 .remaining-security .live-count {
-  margin-block-end: 16px;
+  margin-block-end: var(--space-16);
 }
 .remaining-security .live-access td.live-user,
 .remaining-security .live-effect-table td.live-user {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .remaining-security .live-access td.live-user .live-sub {
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .remaining-security .live-access td.live-user bdi {
   overflow-wrap: normal;
@@ -497,9 +493,9 @@
 }
 .remaining-security .live-preview-note {
   border-block-start: 1px solid var(--border-row);
-  padding-block: 16px;
+  padding-block: var(--space-16);
   max-inline-size: 68ch;
-  margin: 0 0 24px;
+  margin: 0 0 var(--space-24);
 }
 .remaining-security .live-effect-table table {
   table-layout: fixed;
@@ -522,7 +518,7 @@
   .remaining-security .live-revoke,
   .remaining-security .live-rotate {
     inline-size: 100%;
-    margin-block-start: 8px;
+    margin-block-start: var(--space-8);
   }
   .remaining-security .live-access table,
   .remaining-security .live-effect-table table {
@@ -540,7 +536,7 @@
 .remaining-security .live-prefixed {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-4);
   max-inline-size: 440px;
 }
 .remaining-security .live-prefixed > span {
@@ -570,24 +566,24 @@
   justify-content: flex-start;
   text-align: start;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-12);
   min-block-size: 44px;
-  margin-block: 8px 16px;
+  margin-block: var(--space-8) var(--space-16);
 }
 .remaining-security .live-check input {
   inline-size: 20px;
   block-size: 20px;
 }
 .remaining-security .live-unstored {
-  margin-block: 0 16px;
+  margin-block: 0 var(--space-16);
 }
 [data-security-screen="M04"] .live-strong .live-sub {
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .remaining-security .live-note-rule {
   border-block-start: 1px solid var(--border-row);
-  padding-block: 16px;
-  margin: 0 0 24px;
+  padding-block: var(--space-16);
+  margin: 0 0 var(--space-24);
 }
 .remaining-security .live-note-rule p {
   max-inline-size: 68ch;
@@ -599,11 +595,11 @@
 [data-security-screen="M04"] .live-row-buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-8);
 }
 [data-security-screen="M04"] .live-unstored h3 {
-  font-size: 16px;
-  margin: 0 0 8px;
+  font-size: var(--text-16);
+  margin: 0 0 var(--space-8);
 }
 [data-security-screen="M04"] .live-unstored-list {
   list-style: none;
@@ -615,12 +611,12 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
-  padding-block: 4px;
+  gap: var(--space-8) var(--space-16);
+  padding-block: var(--space-4);
 }
 [data-security-screen="M05"] .live-facts dd .live-sub {
   display: block;
-  margin-block-start: 4px;
+  margin-block-start: var(--space-4);
 }
 [data-security-screen="M05"] .mysec-sessions table {
   table-layout: fixed;
@@ -647,44 +643,44 @@
   }
 }
 [data-security-screen="M05"] .mysec-sessions td.live-user {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 [data-security-screen="M05"] .mysec-sessions td.live-user .live-sub {
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 [data-security-screen="M04"] .live-attempts,
 [data-security-screen="M04"] .live-never,
 [data-security-screen="M04"] .live-held {
   border: 1px solid var(--border-control);
-  padding: 16px;
+  padding: var(--space-16);
   box-shadow: none;
 }
 [data-security-screen="M04"] .live-attempts,
 [data-security-screen="M04"] .live-never {
-  margin-block: 0 16px;
+  margin-block: 0 var(--space-16);
 }
 [data-security-screen="M04"] .live-held {
-  margin-block: 16px 24px;
-  color: var(--hb-ink);
+  margin-block: var(--space-16) var(--space-24);
+  color: var(--text-body);
 }
 [data-security-screen="M04"] .live-attempts h3,
 [data-security-screen="M04"] .live-never h3,
 [data-security-screen="M04"] .live-held h3 {
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 600;
-  color: var(--hb-ink);
-  margin: 0 0 8px;
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+  font-weight: var(--weight-strong);
+  color: var(--text-body);
+  margin: 0 0 var(--space-8);
 }
 [data-security-screen="M04"] .live-attempts > p,
 [data-security-screen="M04"] .live-never > p {
   color: var(--text-muted);
   max-inline-size: 68ch;
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-8);
 }
 [data-security-screen="M04"] .live-held p {
   max-inline-size: 68ch;
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-8);
 }
 [data-security-screen="M04"] .live-held p:last-child {
   margin-block-end: 0;
@@ -701,8 +697,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
-  padding-block: 12px;
+  gap: var(--space-8) var(--space-16);
+  padding-block: var(--space-12);
 }
 [data-security-screen="M04"] .live-attempts li + li,
 [data-security-screen="M04"] .live-never li + li {
@@ -712,37 +708,36 @@
   flex: 1 1 32ch;
   max-inline-size: 68ch;
   min-inline-size: 0;
-  color: var(--hb-ink);
+  color: var(--text-body);
 }
 [data-security-screen="M04"] .live-row-sub {
   display: block;
-  margin-block-start: 4px;
-  font-size: 14px;
+  margin-block-start: var(--space-4);
+  font-size: var(--text-14);
   color: var(--text-muted);
 }
 [data-security-screen="M04"] .live-attempts .live-row-buttons > button,
 [data-security-screen="M04"] .live-never .live-row-buttons > button {
-  min-block-size: 44px;
-  padding: 0 16px;
+  padding: 0 var(--space-16);
 }
 [data-security-screen="M04"] .live-never .live-ended {
-  margin-block-start: 8px;
+  margin-block-start: var(--space-8);
 }
 [data-security-screen="M04"] .live-pickup,
 [data-security-screen="M04"] .live-pickup-never {
   display: block;
-  margin-block-start: 4px;
-  font-size: 14px;
-  line-height: 20px;
+  margin-block-start: var(--space-4);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
 }
 [data-security-screen="M04"] .live-pickup {
   color: var(--text-muted);
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 [data-security-screen="M04"] .live-strong .live-sub.live-pickup-never,
 [data-security-screen="M04"] .live-pickup-never {
-  color: var(--hb-ink);
-  font-weight: 600;
+  color: var(--text-body);
+  font-weight: var(--weight-strong);
 }
 [data-security-screen="M04"] .live-nowrap {
   display: inline-block;
@@ -751,11 +746,10 @@
 [data-security-screen="M04"] .live-step input[readonly],
 [data-security-screen="M04"] .live-step textarea[readonly] {
   background: var(--surface-hover);
-  color: var(--hb-ink);
+  color: var(--text-body);
   cursor: default;
 }
 [data-security-screen="M04"] .live-secondary:disabled {
-  opacity: 0.7;
   cursor: not-allowed;
 }
 @media (min-width: 768px) {
@@ -793,7 +787,7 @@
   word-break: normal;
 }
 .remaining-security .live-step.live-rotate-form > h2 {
-  margin-block-start: 24px;
+  margin-block-start: var(--space-24);
 }
 .remaining-security .live-id-link {
   display: inline-flex;
@@ -804,7 +798,7 @@
   background: none;
   color: inherit;
   font-family: var(--hb-font-mono);
-  font-size: 14px;
+  font-size: var(--text-mono-14);
   text-decoration: underline;
   white-space: nowrap;
   cursor: pointer;
@@ -817,8 +811,8 @@
 }
 .live-rotate-form #svc-days-hint,
 .live-rotate-form #svc-overlap-hint {
-  margin-block-start: 4px;
+  margin-block-start: var(--space-4);
 }
 .live-rotate-form .live-reason {
-  margin-block-start: 16px;
+  margin-block-start: var(--space-16);
 }

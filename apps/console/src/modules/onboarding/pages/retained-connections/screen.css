@@ -1,13 +1,13 @@
 .retained-connections-screen {
   container: retained-connections / inline-size;
   display: grid;
-  gap: 24px;
+  gap: var(--space-24);
   min-inline-size: 0;
-  font-size: 16px;
-  line-height: 1.6;
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
 }
 .retained-connections-screen:lang(ar) {
-  line-height: 1.8;
+  line-height: var(--hb-lh-arabic);
 }
 .retained-connections-screen
   :is(section, header, div, dl, dt, dd, form, label, table, tr, th, td) {
@@ -17,30 +17,29 @@
   margin-block: 0;
 }
 #content .retained-connections-screen h2 {
-  font-size: 20px;
+  font-size: var(--text-20);
   overflow-wrap: anywhere;
 }
 .retained-connections-screen h3 {
-  font-size: 18px;
+  font-size: var(--text-18);
 }
 #content .retained-connections-screen :is(button, input, th, td) {
-  font-size: 16px;
+  font-size: var(--text-16);
   border-radius: 0;
   box-shadow: none;
 }
 .retained-connections-screen button {
-  min-block-size: 44px;
   white-space: normal;
 }
 .planning-app.connection-inspection-shell #confirm-review {
-  font-size: 16px;
-  min-block-size: 44px;
+  font-size: var(--text-16);
+  min-block-size: var(--control-h);
 }
 .planning-app.connection-inspection-shell .review-source-revision {
   display: inline;
 }
 .retained-connections-screen :is(button, a, input):focus-visible {
-  outline: 2px solid var(--hb-focus);
+  outline: var(--hb-focus-w) solid var(--focus-ring);
   outline-offset: 2px;
 }
 .retained-connections-screen :is(p, dt, dd, bdi, a) {
@@ -57,30 +56,30 @@
 }
 .retained-connection-context {
   display: grid;
-  gap: 12px;
-  padding-block-end: 20px;
-  border-block-end: 1px solid var(--hb-line-panel);
+  gap: var(--space-12);
+  padding-block-end: var(--space-16);
+  border-block-end: 1px solid var(--border-container);
 }
 .retained-connection-scope {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px 32px;
-  font-size: 14px;
+  gap: var(--space-16) var(--space-32);
+  font-size: var(--text-14);
 }
 .retained-connection-scope > div {
   display: grid;
-  gap: 4px;
+  gap: var(--space-4);
 }
 .retained-connection-scope dt {
   color: var(--text-muted);
 }
 .retained-connection-workspace {
   display: grid;
-  gap: 24px;
+  gap: var(--space-24);
 }
 .retained-connection-list-area {
   display: grid;
-  gap: 16px;
+  gap: var(--space-16);
   align-content: start;
 }
 .retained-connection-list-heading {
@@ -88,10 +87,10 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
-  gap: 12px;
+  gap: var(--space-12);
 }
 .retained-connection-counter {
-  font-size: 16px;
+  font-size: var(--text-16);
 }
 #content
   .retained-connections-screen
@@ -102,23 +101,22 @@
     .retained-connection-counter bdi,
     .retained-connection-pagination > span bdi
   ) {
-  font-size: 16px;
+  font-size: var(--text-16);
 }
 .retained-connection-filter {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: 12px;
+  gap: var(--space-12);
 }
 .retained-connection-filter label {
   display: grid;
-  gap: 8px;
+  gap: var(--space-8);
   flex: 1 1 280px;
 }
 .retained-connection-filter input {
   inline-size: 100%;
-  min-block-size: 44px;
-  padding: 8px 12px;
+  padding: var(--space-8) var(--space-12);
   border: 1px solid var(--border-control);
   background: var(--surface-page);
   color: inherit;
@@ -129,10 +127,10 @@
 .retained-connection-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .retained-connection-actions button:last-child {
-  margin-inline-start: 8px;
+  margin-inline-start: var(--space-8);
 }
 .retained-connection-status {
   min-block-size: 24px;
@@ -142,7 +140,7 @@
 }
 .retained-connection-error {
   display: grid;
-  gap: 12px;
+  gap: var(--space-12);
   justify-items: start;
 }
 .retained-connection-error bdi {
@@ -156,15 +154,15 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-12);
 }
 .retained-connection-pagination > div {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .retained-connection-pagination > span {
-  font-size: 16px;
+  font-size: var(--text-16);
 }
 .retained-connection-table {
   inline-size: 100%;
@@ -172,7 +170,7 @@
   border-collapse: collapse;
 }
 .retained-connection-table :is(th, td) {
-  padding: 12px 8px;
+  padding: var(--space-12) var(--space-8);
   border-block-end: 1px solid var(--border-row);
   text-align: start;
   vertical-align: top;
@@ -188,7 +186,7 @@
 }
 .retained-connection-table tr[aria-selected="true"] {
   background: var(--surface-hover);
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .retained-connection-row-button {
   display: inline;
@@ -203,14 +201,14 @@
 }
 .retained-connection-interval {
   display: grid;
-  gap: 12px;
+  gap: var(--space-12);
 }
 .retained-connection-interval > span {
   display: grid;
-  gap: 4px;
+  gap: var(--space-4);
 }
 .retained-connection-interval-label {
-  font-size: 16px;
+  font-size: var(--text-16);
 }
 .retained-connection-col-medium,
 .retained-connection-col-wide,
@@ -220,17 +218,17 @@
 }
 .retained-connection-detail {
   display: grid;
-  gap: 20px;
+  gap: var(--space-16);
   align-content: start;
-  border-block-start: 1px solid var(--hb-line-panel);
-  padding-block-start: 24px;
+  border-block-start: 1px solid var(--border-container);
+  padding-block-start: var(--space-24);
 }
 .retained-connection-detail-heading {
   display: flex;
   flex-wrap: wrap;
   align-items: start;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-12);
 }
 .retained-connection-detail-heading h2 {
   flex: 0 1 auto;
@@ -240,20 +238,20 @@
 }
 .retained-connection-detail :is(dl, .retained-connection-policy) {
   display: grid;
-  gap: 16px;
+  gap: var(--space-16);
 }
 .retained-connection-detail dl > div {
   display: grid;
-  gap: 6px;
+  gap: var(--space-4);
 }
 .retained-connection-detail dt {
   color: var(--text-muted);
 }
 .retained-connection-detail dd {
-  font-size: 16px;
+  font-size: var(--text-16);
 }
 .retained-connection-detail dd p {
-  margin-block-start: 8px;
+  margin-block-start: var(--space-8);
 }
 .retained-connection-id {
   font-family: var(--hb-font-mono);
@@ -266,16 +264,16 @@
 }
 .retained-connection-capabilities {
   display: grid;
-  gap: 12px;
+  gap: var(--space-12);
 }
 .retained-connection-capabilities > div {
   display: grid;
-  gap: 6px;
-  padding-block-end: 12px;
-  border-block-end: 1px solid var(--hb-line-panel);
+  gap: var(--space-4);
+  padding-block-end: var(--space-12);
+  border-block-end: 1px solid var(--border-container);
 }
 .retained-connection-capabilities dt {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .retained-connection-close-wide {
   display: none;
@@ -307,13 +305,13 @@
 @container retained-connections (min-width: 1024px) {
   .retained-connection-has-detail .retained-connection-interval > span {
     grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
+    gap: var(--space-4);
   }
   .retained-connection-has-detail .retained-connection-detail {
     border-block-start: 0;
-    border-inline-start: 1px solid var(--hb-line-panel);
+    border-inline-start: 1px solid var(--border-container);
     padding-block-start: 0;
-    padding-inline-start: 24px;
+    padding-inline-start: var(--space-24);
   }
   .retained-connection-has-detail .retained-connection-detail > dl {
     grid-template-columns: minmax(0, 1fr);
@@ -351,7 +349,7 @@
 @container retained-connections (min-width: 768px) {
   .retained-connection-interval > span {
     grid-template-columns: max-content minmax(0, 1fr);
-    gap: 12px;
+    gap: var(--space-12);
   }
   .retained-connection-col-medium {
     display: table-cell;
@@ -370,11 +368,11 @@
   }
   .retained-connection-capabilities > div {
     grid-template-columns: minmax(180px, 0.8fr) minmax(0, 1.2fr);
-    gap: 24px;
+    gap: var(--space-24);
   }
   .retained-connection-detail > dl {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px 32px;
+    gap: var(--space-16) var(--space-32);
   }
   .retained-connection-detail > dl > div:first-child {
     grid-column: 1 / -1;
@@ -417,9 +415,9 @@
   }
   .retained-connection-has-detail .retained-connection-detail {
     border-block-start: 0;
-    border-inline-start: 1px solid var(--hb-line-panel);
+    border-inline-start: 1px solid var(--border-container);
     padding-block-start: 0;
-    padding-inline-start: 24px;
+    padding-inline-start: var(--space-24);
   }
   .retained-connection-has-detail .retained-connection-detail > dl {
     grid-template-columns: minmax(0, 1fr);

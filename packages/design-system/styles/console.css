@@ -3,4 +3,63 @@
   --type-table-size: var(--hb-fs-16);
   --hb-lh-arabic: 1.8;
   --hb-font-arabic: "IBM Plex Sans Arabic", "IBM Plex Sans", sans-serif;
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+  --space-section: var(--space-24);
+  --surface-base: var(--hb-white);
+  --surface-muted: var(--hb-th);
+  --surface-active: var(--hb-hover);
+  --border-divider: var(--hb-line-row);
+  --border-container: var(--hb-line-panel);
+  --border-input: var(--hb-line-control);
+  --text-12: 12px;
+  --text-12-lh: calc(16 / 12);
+  --text-13: 13px;
+  --text-13-lh: calc(18 / 13);
+  --text-14: 14px;
+  --text-14-lh: calc(20 / 14);
+  --text-16: 16px;
+  --text-16-lh: calc(24 / 16);
+  --text-18: 18px;
+  --text-18-lh: calc(24 / 18);
+  --text-20: 20px;
+  --text-20-lh: calc(28 / 20);
+  --text-24: 24px;
+  --text-24-lh: calc(32 / 24);
+  --text-32: 32px;
+  --text-32-lh: calc(40 / 32);
+  --text-mono-14: var(--text-14);
+  --text-mono-14-lh: var(--text-14-lh);
+  --weight-regular: 400;
+  --weight-strong: 600;
+  --control-h: 44px;
+  --control-h-compact: var(--control-h);
+  --fill-primary: var(--hb-brand-700);
+  --fill-primary-hover: var(--hb-brand-800);
+  --surface-page: var(--surface-base);
+  --surface-table-head: var(--surface-muted);
+  --surface-flow: var(--surface-muted);
+  --surface-disabled: var(--surface-muted);
+  --surface-hover: var(--surface-active);
+  --surface-primary: var(--fill-primary);
+  --border-control: var(--border-input);
+  --border-row: var(--border-divider);
+  --border-nav: var(--border-divider);
+  --border-section: var(--border-container);
+  --border-header: var(--border-container);
+}
+@media (min-width: 1024px) {
+  :root {
+    --space-section: var(--space-32);
+  }
+}
+@media (pointer: fine) and (not (any-pointer: coarse)) {
+  :root {
+    --control-h-compact: 36px;
+  }
 }

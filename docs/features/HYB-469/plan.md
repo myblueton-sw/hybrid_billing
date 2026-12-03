@@ -407,3 +407,12 @@ Root and the ui-designer settled these on 2026-12-03, replacing the open questio
 # Step 3a review carry-forwards
 
 Design review PASS WITH NOTES and code review APPROVE after one correction pass. Step 1 defines one blocked style for every blocked control (base fill, `--border-input`, `--text-muted`), so the shared and overview rules converge. Step 3 gives a 403 its own denied StateView instead of the generic unavailable text with a raw `service_unavailable` code, and brings a blocked requery control visually near the state that explains it.
+
+# Step 1 review carry-forwards
+
+Design review PASS WITH NOTES. Accepted deviations: page fills, borders and colours kept but resolved to tokens; unitless line-height ratios; selected fills to `--surface-active` and control borders to `--border-input`; six controls grow to 44 px; mobile h1 20 px from one shared rule; one blocked rule; Arabic 24 px line height on cells and controls. The close-button reservation stays 112 px. The B03 totals grid no longer lets a long value squeeze its label.
+
+- **Step 2.** Delete the page button and primary fills when the generic planning rules are replaced; confirm h1 20/28 below 768 px for every shell; remove the review-control residue (`service-shell.css` link-style control and 12 px status, `planning.css` 12 px review control at the narrow breakpoint, the minified rules in `remaining-shell.css` and `source-data/style.css`); capture the sign-in and installation entry layout, whose large gaps were capped at 48 px.
+- **Step 3.** Blocked controls use `--border-divider` with `--text-muted` so they read as inactive, and blocked link-style buttons on muted surfaces get no white patch; row hover paints the whole row including the row header; Arabic secondary lines in cells use a 20 px line height or the 24 px rule applies to the cell only.
+- **Also.** Step 2 sets the focus-ring offset to the planned 2 px (it renders 3 px today). Step 3 aligns the narrow-breakpoint B03 totals rule (`allocation-policies/screen.css`, `minmax(0, 1fr) auto`) with the new track definition.
+- **Guard.** Later tighten the style-tokens guard: custom-property values, `calc`/`clamp` with px literals, off-scale negative values, named colours, line heights and control heights (literal 44 px remains in four files).

@@ -2,18 +2,18 @@ dialog.mysec-end {
   inline-size: min(640px, calc(100vw - 32px));
   max-block-size: 90dvh;
   overflow: auto;
-  padding: 24px;
+  padding: var(--space-24);
 }
 
 dialog.mysec-end h2 {
-  font-size: 20px;
-  font-weight: 600;
-  margin: 0 0 12px;
+  font-size: var(--text-20);
+  font-weight: var(--weight-strong);
+  margin: 0 0 var(--space-12);
 }
 
 dialog.mysec-end h3 {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
   margin: 0;
 }
 
@@ -21,24 +21,24 @@ dialog.mysec-end .mysec-end-lead,
 dialog.mysec-end .mysec-end-scope,
 dialog.mysec-end .mysec-end-note {
   max-inline-size: 68ch;
-  margin: 12px 0 0;
+  margin: var(--space-12) 0 0;
 }
 
 dialog.mysec-end .mysec-end-scope {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 
 dialog.mysec-end .mysec-end-note {
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
 }
 
 dialog.mysec-end .mysec-manifest-head {
-  margin-block-start: 24px;
+  margin-block-start: var(--space-24);
 }
 
 dialog.mysec-end .mysec-manifest {
-  margin-block-start: 12px;
+  margin-block-start: var(--space-12);
 }
 
 dialog.mysec-end .mysec-manifest table {
@@ -55,11 +55,11 @@ dialog.mysec-end .mysec-nw {
 }
 
 dialog.mysec-end .mysec-manifest .live-mono {
-  font-size: 16px;
+  font-size: var(--text-16);
 }
 
 dialog.mysec-end .live-buttons {
-  margin-block-start: 24px;
+  margin-block-start: var(--space-24);
 }
 
 dialog.mysec-end h2:focus:not(:focus-visible) {
@@ -73,7 +73,7 @@ dialog.mysec-end h2:focus:not(:focus-visible) {
     block-size: 100dvh;
     max-block-size: 100dvh;
     margin: 0;
-    padding: 16px;
+    padding: var(--space-16);
     border: 0;
   }
 
@@ -93,12 +93,12 @@ dialog.mysec-end h2:focus:not(:focus-visible) {
 }
 
 [data-security-screen="M05"] .mysec-ends {
-  margin-block: 16px 32px;
+  margin-block: var(--space-16) var(--space-32);
 }
 
 [data-security-screen="M05"] .mysec-ends h3 {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
   margin: 0;
 }
 
@@ -116,31 +116,31 @@ dialog.mysec-end h2:focus:not(:focus-visible) {
 }
 
 [data-security-screen="M05"] .mysec-ops {
-  margin-block-start: 12px;
+  margin-block-start: var(--space-12);
 }
 
 [data-security-screen="M05"] .mysec-op {
   border-block-start: 1px solid var(--border-row);
-  padding-block: 16px;
+  padding-block: var(--space-16);
 }
 
 [data-security-screen="M05"] .mysec-op-summary {
   min-block-size: 44px;
   display: list-item;
-  padding-block: 10px;
+  padding-block: var(--space-8);
   cursor: pointer;
 }
 
 [data-security-screen="M05"] .mysec-op-summary h4 {
   display: inline;
-  font-size: 16px;
-  font-weight: 600;
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
   margin: 0;
   word-break: keep-all;
 }
 
 [data-security-screen="M05"] .mysec-op-body > * + * {
-  margin-block-start: 16px;
+  margin-block-start: var(--space-16);
 }
 
 [data-security-screen="M05"] .mysec-op-state p,
@@ -155,23 +155,23 @@ dialog.mysec-end h2:focus:not(:focus-visible) {
 }
 
 [data-security-screen="M05"] .mysec-op-state p + p {
-  margin-block-start: 8px;
+  margin-block-start: var(--space-8);
 }
 
 [data-security-screen="M05"] .mysec-strong {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 
 [data-security-screen="M05"] .mysec-op-lines {
   max-inline-size: none;
-  margin: 16px 0 0;
+  margin: var(--space-16) 0 0;
 }
 
 [data-security-screen="M05"] .mysec-op-lines > div {
   display: grid;
   grid-template-columns: minmax(10rem, max-content) minmax(0, 1fr);
-  column-gap: 24px;
-  padding-block: 12px;
+  column-gap: var(--space-24);
+  padding-block: var(--space-12);
   border-block-start: 1px solid var(--border-row);
 }
 
@@ -180,7 +180,7 @@ dialog.mysec-end h2:focus:not(:focus-visible) {
 }
 
 [data-security-screen="M05"] .mysec-op-lines > div > dt {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   word-break: keep-all;
 }
 
@@ -192,8 +192,8 @@ dialog.mysec-end h2:focus:not(:focus-visible) {
 [data-security-screen="M05"] .mysec-counts {
   display: grid;
   grid-template-columns: repeat(2, max-content);
-  gap: 4px 24px;
-  margin: 8px 0 0;
+  gap: var(--space-4) var(--space-24);
+  margin: var(--space-8) 0 0;
 }
 
 @container (min-width: 380px) {
@@ -207,34 +207,34 @@ dialog.mysec-end h2:focus:not(:focus-visible) {
 }
 
 [data-security-screen="M05"] .mysec-counts dt {
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
   word-break: keep-all;
 }
 
 [data-security-screen="M05"] .mysec-counts dd {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   font-variant-numeric: tabular-nums;
 }
 
 [data-security-screen="M05"] .mysec-equation {
-  margin-block-start: 8px;
+  margin-block-start: var(--space-8);
 }
 
 [data-security-screen="M05"] .mysec-held h5,
 [data-security-screen="M05"] .mysec-op-sessions h5 {
-  font-size: 16px;
-  font-weight: 600;
-  margin: 0 0 12px;
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
+  margin: 0 0 var(--space-12);
 }
 
 [data-security-screen="M05"] .mysec-go-password {
   min-block-size: 44px;
-  margin-block: 8px;
+  margin-block: var(--space-8);
   border: 0;
   background: none;
-  padding: 10px 0;
-  color: var(--hb-ink);
+  padding: var(--space-8) 0;
+  color: var(--text-body);
   text-decoration: underline;
   text-underline-offset: 4px;
   font: inherit;
@@ -242,7 +242,7 @@ dialog.mysec-end h2:focus:not(:focus-visible) {
 }
 
 [data-security-screen="M05"] .mysec-op-body > .live-sub .live-mono {
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
 }
 
@@ -250,21 +250,21 @@ dialog.mysec-end h2:focus:not(:focus-visible) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 24px;
-  padding-block: 8px;
+  gap: var(--space-8) var(--space-24);
+  padding-block: var(--space-8);
   border-block-start: 1px solid var(--border-row);
 }
 
 [data-security-screen="M05"] .mysec-no-longer {
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 
 [data-security-screen="M05"] .mysec-op-row {
   border-block-start: 1px solid var(--border-row);
-  padding-block: 12px;
+  padding-block: var(--space-12);
   display: grid;
   grid-template-columns: minmax(12rem, 34%) minmax(0, 1fr);
-  gap: 4px 24px;
+  gap: var(--space-4) var(--space-24);
 }
 
 [data-security-screen="M05"] .mysec-op-row .live-sub {
@@ -272,49 +272,49 @@ dialog.mysec-end h2:focus:not(:focus-visible) {
 }
 
 [data-security-screen="M05"] .mysec-items summary {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   display: list-item;
-  padding-block: 10px;
+  padding-block: var(--space-8);
   cursor: pointer;
 }
 
 [data-security-screen="M05"] .mysec-item-group h6 {
-  font-size: 14px;
-  font-weight: 600;
-  margin: 8px 0 0;
+  font-size: var(--text-14);
+  font-weight: var(--weight-strong);
+  margin: var(--space-8) 0 0;
 }
 
 [data-security-screen="M05"] .mysec-item-group li {
-  padding-block: 6px;
+  padding-block: var(--space-4);
   display: flex;
   flex-direction: column;
 }
 
 [data-security-screen="M05"] .mysec-reason {
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
 }
 
 [data-security-screen="M05"] .mysec-checked {
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
   margin: 0;
 }
 
 [data-security-screen="M05"] .mysec-check-again {
-  margin-block-start: 8px;
+  margin-block-start: var(--space-8);
 }
 
 [data-security-screen="M05"] .mysec-tag {
   display: block;
   inline-size: max-content;
-  margin: 4px 0 0;
-  padding: 0 6px;
+  margin: var(--space-4) 0 0;
+  padding: 0 var(--space-4);
   border: 1px solid var(--border-control);
-  font-size: 14px;
-  line-height: 22px;
-  font-weight: 600;
-  color: var(--hb-ink);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  font-weight: var(--weight-strong);
+  color: var(--text-body);
   white-space: nowrap;
 }
 
@@ -322,12 +322,9 @@ dialog.mysec-end h2:focus:not(:focus-visible) {
   [data-security-screen="M05"] .mysec-op-row,
   [data-security-screen="M05"] .mysec-op-lines > div {
     grid-template-columns: minmax(0, 1fr);
-    row-gap: 4px;
+    row-gap: var(--space-4);
   }
 }
 [data-security-screen="M05"] .live-toolbar .live-secondary[aria-disabled="true"] {
   cursor: not-allowed;
-  color: var(--hb-text-faint);
-  border-color: var(--hb-line-row);
-  background: var(--c-subtle);
 }

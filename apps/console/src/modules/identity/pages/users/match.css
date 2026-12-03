@@ -2,8 +2,8 @@
   flex-basis: 100%;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-block: 12px 0;
+  gap: var(--space-8);
+  padding-block: var(--space-12) 0;
   border-block-start: 1px solid var(--border-row);
 }
 [data-security-screen="M01"] .m01-match p {
@@ -13,7 +13,7 @@
 [data-security-screen="M01"] .m01-match-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-12);
 }
 [data-security-screen="M01"] .m01-match-actions button,
 [data-security-screen="M01"] .m01-match-open {
@@ -22,36 +22,36 @@
 [data-security-screen="M01"] .m01-match-refusal {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-8);
 }
 [data-security-screen="M01"] .m01-fixedfilters {
   flex-basis: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--space-8);
 }
 [data-security-screen="M01"] .m01-fixedlead {
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
-  line-height: 44px;
+  line-height: var(--text-14-lh);
   flex: none;
 }
 [data-security-screen="M01"] .m01-fixedmeta {
   flex-basis: 100%;
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
   overflow-wrap: anywhere;
 }
 [data-security-screen="M01"] .m01-selnote.m01-ink {
-  font-size: 16px;
+  font-size: var(--text-16);
   color: var(--text-body);
 }
 [data-security-screen="M01"] .m01-fixedfacts h3 {
-  font-size: 16px;
-  font-weight: 600;
-  margin-block: 24px 8px;
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
+  margin-block: var(--space-24) var(--space-8);
 }
 [data-security-screen="M01"] .m01-fixedfacts p {
   max-inline-size: 68ch;
@@ -64,7 +64,7 @@
 }
 [data-security-screen="M01"] .m01-setting-hint {
   display: block;
-  font-size: 14px;
+  font-size: var(--text-14);
   max-inline-size: 60ch;
   color: var(--text-body);
 }
@@ -84,8 +84,8 @@
   }
 }
 [data-security-screen="M01"] .m01-selsum .m01-fixedmeta + p {
-  margin-block-start: 8px;
+  margin-block-start: var(--space-8);
 }
 #content [data-security-screen="M01"] .m01-applied .m01-chips button.m01-chip {
-  font-size: 14px;
+  font-size: var(--text-14);
 }

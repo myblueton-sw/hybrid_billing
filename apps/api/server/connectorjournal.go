@@ -210,7 +210,7 @@ func (c *collector) workspaces() []string {
 }
 
 func (s *Server) collectionReferenced(workspace, id string) bool {
-	return s.chargeProducer != nil && s.chargeProducer.intake.References(workspace, id)
+	return strings.HasPrefix(id, vmDayPrefix) || s.chargeProducer != nil && s.chargeProducer.intake.References(workspace, id)
 }
 
 func (s *Server) evictCollections() int {

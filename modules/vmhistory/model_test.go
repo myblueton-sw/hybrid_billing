@@ -84,7 +84,7 @@ func (w *world) standing(origins []string) Standing {
 		found[answer] = true
 	}
 	for _, standing := range []Standing{Running, Unavailable, Superseded, NotCountable} {
-		if found[standing] {
+		if found[standing] && !(standing == Superseded && found[NotCountable]) {
 			return standing
 		}
 	}

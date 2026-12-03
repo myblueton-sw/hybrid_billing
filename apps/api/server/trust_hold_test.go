@@ -37,7 +37,7 @@ var holdAllowed = []string{
 	"recovery.lock", "recovery.withdraw",
 	"relationship.discard", "release_evidence.withdraw", "result_authority.reject", "result_authority.withdraw", "result_evidence.revoke",
 	"retention.place_hold", "retention.stop_run", "retention.withdraw", "service.retire", "service.revoke_credential", "service.suspend",
-	"target_list.discard", "target_list.exclude", "target_list.fix", "target_list.include", "view_group.discard_draft",
+	"target_list.discard", "target_list.exclude", "target_list.fix", "target_list.include", "view_group.discard_draft", "vmhistory.collection_abandon",
 }
 
 var holdConditional = []string{"access.approve_request", "identity.change_role", "identity.set_role_period"}
@@ -126,7 +126,7 @@ func TestHoldTableIsExplicitAndComplete(t *testing.T) {
 			t.Errorf("%s rows\n%v\nwant\n%v", key, got, want)
 		}
 	}
-	if len(registered) != 290 || len(holdTable) != 290 {
+	if len(registered) != 291 || len(holdTable) != 291 {
 		t.Errorf("registered %d rows %d", len(registered), len(holdTable))
 	}
 	data, err := os.ReadFile("boundary.go")

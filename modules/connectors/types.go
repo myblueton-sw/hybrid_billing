@@ -235,6 +235,7 @@ const (
 	ReasonWrongContract        = "wrong_contract"
 	ReasonWrongSourceKind      = "wrong_source_kind"
 	ReasonValidationRepeated   = "validation_repeated"
+	ReasonSourceBoundElsewhere = "source_bound_elsewhere"
 )
 
 type Refusal struct {

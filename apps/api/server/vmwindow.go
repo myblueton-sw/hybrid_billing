@@ -27,6 +27,7 @@ type vmPlan struct {
 	to         time.Time
 	day        time.Time
 	collection string
+	rebased    bool
 }
 
 func (p vmPlan) cursor() string { return p.from.UTC().Format(time.RFC3339) }
@@ -55,7 +56,7 @@ func windowSize(stream vmhistory.Stream) time.Duration {
 
 func dayCollectionID(connection string, stream vmhistory.Stream, day time.Time, attempt int) string {
 	sum := sha256.Sum256([]byte(connection))
-	return "vmday-" + hex.EncodeToString(sum[:8]) + "-" + string(stream) + "-" + day.UTC().Format("20060102") + "-" + strconv.Itoa(attempt)
+	return vmDayPrefix + hex.EncodeToString(sum[:8]) + "-" + string(stream) + "-" + day.UTC().Format("20060102") + "-" + strconv.Itoa(attempt)
 }
 
 func ceilDay(at time.Time) time.Time {
@@ -101,6 +102,7 @@ func (x *vmRun) plan(stream vmhistory.Stream, got *vmStreamResult) (vmPlan, stri
 	registry := s.vmHistory.registry
 	from := ceilDay(x.binding.From)
 	held, err := registry.CheckpointOf(x.req.Workspace, x.source, stream)
+	rebased := false
 	switch {
 	case err == nil:
 		from = held.To
@@ -108,15 +110,24 @@ func (x *vmRun) plan(stream vmhistory.Stream, got *vmStreamResult) (vmPlan, stri
 		if stop := x.finish(held.Collection, got); stop != "" {
 			return vmPlan{}, stop
 		}
+		if day, again := x.recollect(held.Collection); again {
+			from = day
+		}
+		if start := ceilDay(x.binding.From); from.Before(start) {
+			from = start
+		}
+		rebased = !from.Equal(held.To)
 	case !errors.Is(err, vmhistory.ErrNotFound):
 		return vmPlan{}, vmRegistryRefusal(err).(collectRefusal).Reason
 	}
-	plan := vmPlan{stream: stream, from: from, to: from.Add(windowSize(stream)), day: from.UTC().Truncate(vmDay)}
+	plan := vmPlan{stream: stream, from: from, to: from.Add(windowSize(stream)), day: from.UTC().Truncate(vmDay), rebased: rebased}
 	switch {
 	case !x.binding.To.IsZero() && plan.day.Add(vmDay).After(x.binding.To):
 		return vmPlan{}, vmOutside
 	case plan.to.After(s.clock().Add(-vmWindowLag)):
 		return vmPlan{}, vmNotReady
+	case !x.v.permitted(x.binding):
+		return vmPlan{}, x.v.withdrawn(x.req)
 	}
 	id, stop := x.dayCollection(plan)
 	plan.collection = id
@@ -126,12 +137,17 @@ func (x *vmRun) plan(stream vmhistory.Stream, got *vmStreamResult) (vmPlan, stri
 func (x *vmRun) finish(id string, got *vmStreamResult) string {
 	s := x.v.s
 	view, err := s.connectors.Collection(x.req.Workspace, id)
-	if err != nil || view.State != connectors.Collecting && view.State != connectors.Interrupted || !view.Ended {
+	switch {
+	case err != nil || view.State != connectors.Collecting && view.State != connectors.Interrupted:
+		return ""
+	case view.Spec.Connection != x.req.Connection:
+		return connectors.ReasonSourceBoundElsewhere
+	case !view.Ended:
 		return ""
 	}
 	if view.State == connectors.Interrupted {
 		if err := s.connectors.Resume(x.req.Workspace, id, view.Interruption); err != nil {
-			return vmResumeRefused
+			return x.resumeRefused(id)
 		}
 	}
 	if _, err := s.connectors.Complete(x.req.Workspace, id); err != nil {
@@ -143,13 +159,10 @@ func (x *vmRun) finish(id string, got *vmStreamResult) string {
 
 func (x *vmRun) dayCollection(plan vmPlan) (string, string) {
 	s := x.v.s
-	abandoned := false
 	for attempt := 1; attempt <= vmDayAttempts; attempt++ {
 		id := dayCollectionID(x.req.Connection, plan.stream, plan.day, attempt)
 		view, err := s.connectors.Collection(x.req.Workspace, id)
 		switch {
-		case errors.Is(err, connectors.ErrNotFound) && abandoned:
-			return "", vmAbandoned
 		case errors.Is(err, connectors.ErrNotFound) && !s.vmShares.room():
 			return "", vmCapacity
 		case errors.Is(err, connectors.ErrNotFound):
@@ -162,10 +175,9 @@ func (x *vmRun) dayCollection(plan vmPlan) (string, string) {
 		case err != nil:
 			return "", vmUnavailable
 		case view.State == connectors.Abandoned:
-			abandoned = true
 		case view.State == connectors.Interrupted:
 			if err := s.connectors.Resume(x.req.Workspace, id, view.Interruption); err != nil {
-				return "", vmResumeRefused
+				return "", x.resumeRefused(id)
 			}
 			return id, ""
 		case view.State == connectors.Collecting || view.State == connectors.Completed:
@@ -355,7 +367,6 @@ func (x *vmRun) facts(plan vmPlan, window vmFetched) (vmhistory.Translated, stri
 
 func (x *vmRun) apply(plan vmPlan, window vmFetched, got *vmStreamResult) string {
 	s := x.v.s
-	registry := s.vmHistory.registry
 	if stop := x.standing(plan); stop != "" {
 		return stop
 	}
@@ -379,6 +390,45 @@ func (x *vmRun) apply(plan vmPlan, window vmFetched, got *vmStreamResult) string
 			return vmWindowRefused
 		}
 	}
+	stop = x.received(plan, window, translated, artifact, checksum, got)
+	if artifact != "" && stop != vmHalted {
+		_ = s.chargeProducer.intake.MarkUnavailable(x.req.Workspace, artifact)
+	}
+	if stop != "" {
+		return stop
+	}
+	got.Windows++
+	got.Through = plan.to
+	if window.expired {
+		got.Expired++
+	}
+	for reason, count := range translated.Skipped {
+		if got.Skipped == nil {
+			got.Skipped = map[string]int{}
+		}
+		got.Skipped[reason] += count
+	}
+	if x.halted("checkpoint", plan) {
+		return vmHalted
+	}
+	if plan.next() == "" {
+		view, err := s.connectors.Collection(x.req.Workspace, plan.collection)
+		if err != nil {
+			return vmIncomplete
+		}
+		if view.State == connectors.Collecting {
+			if _, err := s.connectors.Complete(x.req.Workspace, plan.collection); err != nil {
+				return vmIncomplete
+			}
+			got.Days++
+		}
+	}
+	return ""
+}
+
+func (x *vmRun) received(plan vmPlan, window vmFetched, translated vmhistory.Translated, artifact, checksum string, got *vmStreamResult) string {
+	s := x.v.s
+	registry := s.vmHistory.registry
 	if len(translated.Facts) > 0 {
 		changed, err := registry.ApplyWindow(x.req.Workspace, x.source, vmhistory.Window{ID: plan.windowID(), Collection: plan.collection, Artifact: artifact, Facts: translated.Facts})
 		if err != nil {
@@ -396,32 +446,12 @@ func (x *vmRun) apply(plan vmPlan, window vmFetched, got *vmStreamResult) string
 	if err != nil || state != connectors.Collecting && state != connectors.Completed {
 		return vmIncomplete
 	}
-	if _, err := registry.PutCheckpoint(x.req.Workspace, x.source, vmhistory.Checkpoint{Stream: plan.stream, From: plan.from, To: plan.to, Collection: plan.collection,
-		Expired: window.expired}); err != nil {
-		return vmRegistryRefusal(err).(collectRefusal).Reason
-	}
-	if artifact != "" {
-		_ = s.chargeProducer.intake.MarkUnavailable(x.req.Workspace, artifact)
-	}
-	got.Windows++
-	got.Through = plan.to
-	if window.expired {
-		got.Expired++
-	}
-	for reason, count := range translated.Skipped {
-		if got.Skipped == nil {
-			got.Skipped = map[string]int{}
-		}
-		got.Skipped[reason] += count
-	}
-	if x.halted("checkpoint", plan) {
+	if x.halted("page", plan) {
 		return vmHalted
 	}
-	if plan.next() == "" && state == connectors.Collecting {
-		if _, err := s.connectors.Complete(x.req.Workspace, plan.collection); err != nil {
-			return vmIncomplete
-		}
-		got.Days++
+	if _, err := registry.PutCheckpoint(x.req.Workspace, x.source, vmhistory.Checkpoint{Stream: plan.stream, From: plan.from, To: plan.to, Collection: plan.collection,
+		Expired: window.expired, Rebased: plan.rebased}); err != nil {
+		return vmRegistryRefusal(err).(collectRefusal).Reason
 	}
 	return ""
 }

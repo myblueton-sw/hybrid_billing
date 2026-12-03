@@ -284,6 +284,7 @@ var holdTable = map[string]holdRule{
 	"intake.source_revision_withdraw_propose":       {holdRefuse, reasonChange},
 	"intake.source_revision_withdraw_approve":       {holdRefuse, reasonChange},
 	"connectors.collection_abandon":                 {holdAllow, reasonStop},
+	"vmhistory.collection_abandon":                  {holdAllow, reasonStop},
 	"connectors.source_connection_revoke":           {holdAllow, reasonStop},
 	"connectors.source_key_retire":                  {holdAllow, reasonStop},
 	"connectors.capability_declare":                 {holdRefuse, reasonChange},

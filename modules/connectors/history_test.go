@@ -256,3 +256,64 @@ func TestAHistoryDayCollectsWindowsAsPagesAndRestartsAsInterruptions(t *testing.
 		t.Errorf("process_restarted records: %d", losses)
 	}
 }
+
+func TestASecondHistoryBindingOfOneSourceIsRefusedInAWorkspace(t *testing.T) {
+	j := openHistory(t)
+	b := j.bench
+	rebound := vcenterBinding()
+	rebound.Connection = "conn-vc2"
+	_, err := b.r.Bind("w1", rebound)
+	unfit(t, "a second binding of the source", err, ReasonSourceBoundElsewhere, "", "")
+	other := rebound
+	other.Connection, other.SourceAccount = "conn-vc4", "vcenter-2"
+	b.ok("another account", second(b.r.Bind("w1", other)))
+	b.ok("the source in another workspace", second(b.r.Bind("w2", rebound)))
+	costs := simBinding()
+	costs.Connection = "conn-sim2"
+	b.ok("a second cost binding of one account keeps its rule", second(b.r.Bind("w1", costs)))
+	b.ok("the first binding rechecks", b.r.Recheck("w1", "conn-vc"))
+	b.ok("retire the first", second(b.r.RetireBinding("w1", "conn-vc")))
+	b.ok("a rebind after retirement", second(b.r.Bind("w1", rebound)))
+	b.ok("the rebind rechecks", b.r.Recheck("w1", "conn-vc2"))
+	spec := historySpec("vc-rebound", "samples")
+	spec.Connection = "conn-vc2"
+	b.ok("a day under the rebind", b.r.Start(spec))
+	third := vcenterBinding()
+	third.Connection = "conn-vc3"
+	_, err = b.r.Bind("w1", third)
+	unfit(t, "a third binding beside the rebind", err, ReasonSourceBoundElsewhere, "", "")
+	copied, err := j.restored()
+	if err != nil {
+		t.Fatalf("the refusals replay: %v", err)
+	}
+	if _, err := copied.BindingOf("w1", "conn-vc3"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a refused binding after replay: %v", err)
+	}
+	for _, op := range j.tape.ops {
+		if op.Kind == OpBind && op.Binding.Connection == "conn-vc3" {
+			t.Errorf("a refused binding was recorded: %+v", op)
+		}
+	}
+}
+
+func TestAStoredSecondHistoryBindingFailsItsRecheck(t *testing.T) {
+	j := openHistory(t)
+	twin := vcenterBinding()
+	twin.Connection = "conn-twin"
+	j.tape.ops = append(j.tape.ops, Op{Kind: OpBind, At: *j.now, Workspace: "w1", Binding: &twin})
+	b := j.bench
+	copied, err := j.restored()
+	if err != nil {
+		t.Fatalf("a journal holding two bindings of one source must still replay: %v", err)
+	}
+	b.r = copied
+	for _, connection := range []string{"conn-vc", "conn-twin"} {
+		unfit(t, connection, b.r.Recheck("w1", connection), ReasonSourceBoundElsewhere, "", "")
+	}
+	unfit(t, "a day start", b.r.Start(historySpec("vc-twin", "samples")), ReasonSourceBoundElsewhere, "", "")
+	if _, err := b.r.Collection("w1", "vc-twin"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a day started beside a twin: %v", err)
+	}
+	b.ok("retire the twin", second(b.r.RetireBinding("w1", "conn-twin")))
+	b.ok("the remaining binding rechecks", b.r.Recheck("w1", "conn-vc"))
+}

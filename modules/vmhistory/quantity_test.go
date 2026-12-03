@@ -10,15 +10,18 @@ import (
 func five(minutes int) time.Time { return at(0).Add(time.Duration(minutes) * 5 * time.Minute) }
 
 func level(id, asset string, quantity Quantity, unit string, role Role) Counter {
-	return Counter{ID: id, Asset: asset, Quantity: quantity, Kind: KindLevel, Unit: unit, Role: role, Interval: 300, MaxGap: 3600}
+	return Counter{ID: id, Asset: asset, Quantity: quantity, Kind: KindLevel, Unit: unit, Role: role, Interval: 300, MaxGap: 3600, Origins: delivery()}
 }
 
 func summed(id, asset, unit string, role Role) Counter {
-	return Counter{ID: id, Asset: asset, Quantity: QuantityEnergy, Kind: KindInterval, Unit: unit, Role: role, Interval: 300, MaxGap: 3600}
+	return Counter{ID: id, Asset: asset, Quantity: QuantityEnergy, Kind: KindInterval, Unit: unit, Role: role, Interval: 300, MaxGap: 3600, Origins: delivery()}
 }
 
 func (h *harness) put(spec Counter) {
 	h.t.Helper()
+	if spec.Origins == nil {
+		spec.Origins = delivery()
+	}
 	if state, err := h.r.PutCounter("ws1", "vc-1", spec); err != nil || state != Live {
 		h.t.Fatalf("counter %s: %v %v", spec.ID, state, err)
 	}
@@ -28,7 +31,7 @@ func (h *harness) samples(id string, first int, values ...string) {
 	h.t.Helper()
 	var batch []Reading
 	for index, value := range values {
-		batch = append(batch, Reading{At: five(first + index), Value: value, Generation: 1, Revision: 1})
+		batch = append(batch, Reading{At: five(first + index), Value: value, Generation: 1, Revision: 1, Origins: delivery()})
 	}
 	h.read(id, batch...)
 }
@@ -108,7 +111,7 @@ func TestTheLiteralValuesOfAVCenterLikeHost(t *testing.T) {
 
 func TestAUsedSeriesNeverEntersEnergy(t *testing.T) {
 	h := newHarness(t, nil)
-	h.asset(Asset{ID: "host", Kind: Host, Created: october.Add(-day), Revision: 1})
+	h.asset(Asset{Origins: delivery(), ID: "host", Kind: Host, Created: october.Add(-day), Revision: 1})
 	h.put(level("cpu", "host", QuantityCPUUsed, "MHz", RolePrimary))
 	h.put(level("memory", "host", QuantityMemoryUsed, "KiB", RolePrimary))
 	h.samples("cpu", 1, "100", "100", "100", "100")
@@ -159,7 +162,7 @@ func TestAnEmptyRoleIsNeverSummed(t *testing.T) {
 
 func TestCounterFormsByQuantityKindAndUnit(t *testing.T) {
 	h := newHarness(t, nil)
-	h.asset(Asset{ID: "vm-1", Kind: VM, Created: at(0), Revision: 1})
+	h.asset(Asset{Origins: delivery(), ID: "vm-1", Kind: VM, Created: at(0), Revision: 1})
 	good := summed("c", "vm-1", "J", RolePrimary)
 	for name, spec := range map[string]Counter{
 		"no quantity":                     alter(good, func(c *Counter) { c.Quantity = "" }),
@@ -198,16 +201,16 @@ func TestCounterFormsByQuantityKindAndUnit(t *testing.T) {
 		_, err := h.r.PutReadings("ws1", "vc-1", "c", readings)
 		return err
 	}
-	wantErr(t, put(Reading{At: five(1).Add(time.Minute), Value: "1", Generation: 1, Revision: 1}), ErrInvalid, "an instant off the interval")
-	wantErr(t, put(Reading{At: five(0), Value: "1", Generation: 1, Revision: 1}), ErrRejected, "an interval that opens before the creation")
+	wantErr(t, put(Reading{Origins: delivery(), At: five(1).Add(time.Minute), Value: "1", Generation: 1, Revision: 1}), ErrInvalid, "an instant off the interval")
+	wantErr(t, put(Reading{Origins: delivery(), At: five(0), Value: "1", Generation: 1, Revision: 1}), ErrRejected, "an interval that opens before the creation")
 	h.unchanged(before, "refused forms and readings")
-	if err := put(Reading{At: five(1), Value: "1", Generation: 1, Revision: 1}); err != nil {
+	if err := put(Reading{Origins: delivery(), At: five(1), Value: "1", Generation: 1, Revision: 1}); err != nil {
 		t.Fatalf("the first interval after the creation: %v", err)
 	}
-	err := h.r.PutAsset("ws1", "vc-1", Asset{ID: "vm-1", Kind: VM, Created: five(1).Add(-time.Minute), Revision: 2})
+	err := h.r.PutAsset("ws1", "vc-1", Asset{Origins: delivery(), ID: "vm-1", Kind: VM, Created: five(1).Add(-time.Minute), Revision: 2})
 	wantErr(t, err, ErrRejected, "a creation inside a stored interval")
 	page, err := h.r.Counters("ws1", "vc-1", "vm-1", "", 4)
-	if err != nil || len(page.Items) != 3 || page.Items[0].Counter != good {
+	if err != nil || len(page.Items) != 3 || fmt.Sprint(page.Items[0].Counter) != fmt.Sprint(good) {
 		t.Fatalf("%+v %v", page, err)
 	}
 }
@@ -247,7 +250,7 @@ func TestARedundantMeterIsComparedAndNeverSummed(t *testing.T) {
 
 func TestAHostMeterThatStandsStillIsNotComplete(t *testing.T) {
 	h := newHarness(t, roomy)
-	h.asset(Asset{ID: "host", Kind: Host, Created: october.Add(-day), Revision: 1})
+	h.asset(Asset{Origins: delivery(), ID: "host", Kind: Host, Created: october.Add(-day), Revision: 1})
 	h.asset(machine("vm-1"))
 	h.put(summed("energy", "host", "J", RolePrimary))
 	h.put(summed("energy-vm", "vm-1", "J", RolePrimary))
@@ -261,7 +264,7 @@ func TestAHostMeterThatStandsStillIsNotComplete(t *testing.T) {
 	if got := joulesOf(h.usage("host", five(0), five(11))); got != "complete[] J=0 Wh=0 energy:primary=0" {
 		t.Fatalf("eleven still intervals are below an hour: %s", got)
 	}
-	if _, err := h.r.PutReadings("ws1", "vc-1", "energy", []Reading{{At: five(12), Value: "0", Generation: 1, Revision: 2}}); err != nil {
+	if _, err := h.r.PutReadings("ws1", "vc-1", "energy", []Reading{{Origins: delivery(), At: five(12), Value: "0", Generation: 1, Revision: 2}}); err != nil {
 		t.Fatal(err)
 	}
 	for name, window := range map[string][2]int{"an hour": {0, 12}, "five minutes inside a still hour": {5, 6}, "a window that ends inside the hour": {12, 13}} {
@@ -281,7 +284,7 @@ func TestAHostMeterThatStandsStillIsNotComplete(t *testing.T) {
 		t.Fatalf("the still seconds of the active profile: %s", got)
 	}
 	g := newHarness(t, nil)
-	g.asset(Asset{ID: "host", Kind: Host, Created: october.Add(-day), Revision: 1})
+	g.asset(Asset{Origins: delivery(), ID: "host", Kind: Host, Created: october.Add(-day), Revision: 1})
 	g.counter("wh", "host", "Wh")
 	g.read("wh", rd(0, "50", 1), rd(1, "50", 1), rd(2, "60", 1))
 	if got := en(g.usage("host", at(0), at(2))); got != "incomplete[meter_still] 7200/0 total=10 wh=10/7200" {
@@ -315,7 +318,7 @@ func TestMeterGroupsSumDisjointMeters(t *testing.T) {
 		"an unknown group": alter(group, func(g *MeterGroup) { g.Group = "power" }), "no identifier": alter(group, func(g *MeterGroup) { g.ID = "" }),
 		"more members than counters": alter(group, func(g *MeterGroup) { g.Members = []string{"a", "b", "c", "d", "e"} }),
 	} {
-		_, err := h.r.PutMeterGroup("ws1", "vc-1", spec)
+		_, err := h.r.putMeterGroup("ws1", "vc-1", spec)
 		wantErr(t, err, ErrInvalid, name)
 	}
 	for name, spec := range map[string]MeterGroup{
@@ -323,40 +326,40 @@ func TestMeterGroupsSumDisjointMeters(t *testing.T) {
 		"a member of another asset":   alter(group, func(g *MeterGroup) { g.Members = []string{"a", "elsewhere"} }),
 		"members of another quantity": alter(group, func(g *MeterGroup) { g.Group = GroupCPUUsed }),
 	} {
-		_, err := h.r.PutMeterGroup("ws1", "vc-1", spec)
+		_, err := h.r.putMeterGroup("ws1", "vc-1", spec)
 		wantErr(t, err, ErrRejected, name)
 	}
-	_, err := h.r.PutMeterGroup("ws1", "vc-1", alter(group, func(g *MeterGroup) { g.Members = []string{"a", "z"} }))
+	_, err := h.r.putMeterGroup("ws1", "vc-1", alter(group, func(g *MeterGroup) { g.Members = []string{"a", "z"} }))
 	wantErr(t, err, ErrNotFound, "an unknown member")
-	_, err = h.r.PutMeterGroup("ws2", "vc-1", group)
+	_, err = h.r.putMeterGroup("ws2", "vc-1", group)
 	wantErr(t, err, ErrNotFound, "another workspace")
 	parallel := alter(group, func(g *MeterGroup) { g.ID, g.Additive = "p", false })
-	if state, err := h.r.PutMeterGroup("ws1", "vc-1", parallel); err != nil || state != Live {
+	if state, err := h.r.putMeterGroup("ws1", "vc-1", parallel); err != nil || state != Live {
 		t.Fatal(state, err)
 	}
 	if got := joulesOf(h.usage("vm-1", five(0), five(2))); got != "incomplete[counters_overlap] J=- Wh=- a:primary=20 b:primary=40 check:redundant=-" {
 		t.Fatalf("a group that is not additive keeps the overlap: %s", got)
 	}
-	_, err = h.r.PutMeterGroup("ws1", "vc-1", group)
+	_, err = h.r.putMeterGroup("ws1", "vc-1", group)
 	wantErr(t, err, ErrRejected, "a member of another live group")
-	if _, err := h.r.VoidMeterGroup("ws1", "vc-1", "p", ByOperator); err != nil {
+	if _, err := h.r.voidMeterGroup("ws1", "vc-1", "p", ByOperator); err != nil {
 		t.Fatal(err)
 	}
-	if state, err := h.r.PutMeterGroup("ws1", "vc-1", group); err != nil || state != Live {
+	if state, err := h.r.putMeterGroup("ws1", "vc-1", group); err != nil || state != Live {
 		t.Fatal(state, err)
 	}
 	before := h.r.dump()
-	if state, err := h.r.PutMeterGroup("ws1", "vc-1", alter(group, func(g *MeterGroup) { g.Members = []string{"a", "b"} })); err != nil || state != Live {
+	if state, err := h.r.putMeterGroup("ws1", "vc-1", alter(group, func(g *MeterGroup) { g.Members = []string{"a", "b"} })); err != nil || state != Live {
 		t.Fatalf("a repeat in another order: %v %v", state, err)
 	}
-	_, err = h.r.PutMeterGroup("ws1", "vc-1", alter(group, func(g *MeterGroup) { g.Additive = false }))
+	_, err = h.r.putMeterGroup("ws1", "vc-1", alter(group, func(g *MeterGroup) { g.Additive = false }))
 	wantErr(t, err, ErrConflict, "a repeat that is not additive")
 	h.unchanged(before, "a repeat and a conflict")
 	if got := joulesOf(h.usage("vm-1", five(0), five(2))); got != "complete[] J=60 Wh=- a:primary=20 b:primary=40 check:redundant=-" {
 		t.Fatalf("an additive group sums its members: %s", got)
 	}
 	views, err := h.r.MeterGroups("ws1", "vc-1", "vm-1")
-	if err != nil || fmt.Sprint(views) != "[{{g vm-1 energy [a b] true} live} {{p vm-1 energy [a b] false} voided}]" {
+	if err != nil || fmt.Sprint(views) != "[{{g vm-1 energy [a b] true [{  0 g}]} live} {{p vm-1 energy [a b] false [{  0 p}]} voided}]" {
 		t.Fatalf("%v %v", views, err)
 	}
 	views[0].Group.Members[0] = "x"
@@ -366,14 +369,14 @@ func TestMeterGroupsSumDisjointMeters(t *testing.T) {
 	if _, err := h.r.MeterGroups("ws2", "vc-1", "vm-1"); err != ErrNotFound {
 		t.Fatal(err)
 	}
-	if state, err := h.r.VoidMeterGroup("ws1", "vc-1", "g", WrongReport); err != nil || state != Voided {
+	if state, err := h.r.voidMeterGroup("ws1", "vc-1", "g", WrongReport); err != nil || state != Voided {
 		t.Fatal(state, err)
 	}
-	_, err = h.r.VoidMeterGroup("ws1", "vc-1", "g", ByOperator)
+	_, err = h.r.voidMeterGroup("ws1", "vc-1", "g", ByOperator)
 	wantErr(t, err, ErrConflict, "a second reason")
-	_, err = h.r.VoidMeterGroup("ws1", "vc-1", "g", "")
+	_, err = h.r.voidMeterGroup("ws1", "vc-1", "g", "")
 	wantErr(t, err, ErrInvalid, "no reason")
-	_, err = h.r.VoidMeterGroup("ws1", "vc-1", "zz", ByOperator)
+	_, err = h.r.voidMeterGroup("ws1", "vc-1", "zz", ByOperator)
 	wantErr(t, err, ErrNotFound, "an unknown group")
 	if got := joulesOf(h.usage("vm-1", five(0), five(2))); got != "incomplete[counters_overlap] J=- Wh=- a:primary=20 b:primary=40 check:redundant=-" {
 		t.Fatalf("a voided group sums nothing: %s", got)
@@ -384,21 +387,21 @@ func TestMeterGroupsSumDisjointMeters(t *testing.T) {
 	limited.put(summed("b", "vm-1", "J", RolePrimary))
 	for index := 0; index < 2; index++ {
 		id := fmt.Sprintf("g%d", index)
-		if _, err := limited.r.PutMeterGroup("ws1", "vc-1", alter(group, func(g *MeterGroup) { g.ID = id })); err != nil {
+		if _, err := limited.r.putMeterGroup("ws1", "vc-1", alter(group, func(g *MeterGroup) { g.ID = id })); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := limited.r.VoidMeterGroup("ws1", "vc-1", id, ByOperator); err != nil {
+		if _, err := limited.r.voidMeterGroup("ws1", "vc-1", id, ByOperator); err != nil {
 			t.Fatal(err)
 		}
 	}
-	_, err = limited.r.PutMeterGroup("ws1", "vc-1", alter(group, func(g *MeterGroup) { g.ID = "g2" }))
+	_, err = limited.r.putMeterGroup("ws1", "vc-1", alter(group, func(g *MeterGroup) { g.ID = "g2" }))
 	wantErr(t, err, ErrLimit, "voided groups count for good")
 }
 
 func TestEpochsOfOneMeterTouchAtADayEdge(t *testing.T) {
 	h := newHarness(t, nil)
 	h.asset(machine("vm-1"))
-	first := alter(hb200(Counter{ID: "e1", Asset: "vm-1", Unit: "Wh", MaxGap: 3600}), func(c *Counter) { c.Meter = "m" })
+	first := alter(hb200(Counter{Origins: delivery(), ID: "e1", Asset: "vm-1", Unit: "Wh", MaxGap: 3600}), func(c *Counter) { c.Meter = "m" })
 	h.put(first)
 	_, err := h.r.PutCounter("ws1", "vc-1", alter(first, func(c *Counter) { c.ID, c.Unit = "e2", "kWh" }))
 	wantErr(t, err, ErrRejected, "an epoch in another unit")

@@ -28,7 +28,9 @@ func (r *Registry) Assets(workspaceID, name, after string, limit int) (AssetPage
 		ids = ids[:limit]
 	}
 	for _, id := range ids {
-		out.Items = append(out.Items, home.assets[id].spec)
+		spec := home.assets[id].spec
+		spec.Origins = copyOrigins(spec.Origins)
+		out.Items = append(out.Items, spec)
 	}
 	return out, nil
 }
@@ -61,7 +63,9 @@ func (r *Registry) Spans(workspaceID, name, id string, after time.Time, limit in
 			out.More = true
 			break
 		}
-		out.Items = append(out.Items, held.spec)
+		spec := held.spec
+		spec.Origins = copyOrigins(spec.Origins)
+		out.Items = append(out.Items, spec)
 	}
 	return out, nil
 }
@@ -79,7 +83,9 @@ func (r *Registry) Counters(workspaceID, name, id, after string, limit int) (Cou
 			out.More = true
 			break
 		}
-		out.Items = append(out.Items, CounterView{Counter: meter.spec, State: meter.state})
+		spec := meter.spec
+		spec.Origins = copyOrigins(spec.Origins)
+		out.Items = append(out.Items, CounterView{Counter: spec, State: meter.state})
 	}
 	return out, nil
 }
@@ -109,7 +115,9 @@ func (r *Registry) Readings(workspaceID, name, id string, after time.Time, limit
 			out.More = true
 			break
 		}
-		out.Items = append(out.Items, held.spec)
+		spec := held.spec
+		spec.Origins = copyOrigins(spec.Origins)
+		out.Items = append(out.Items, spec)
 	}
 	return out, nil
 }

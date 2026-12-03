@@ -13,6 +13,7 @@ type mAsset struct {
 	created, deleted int64
 	revision         int
 	change           uint64
+	origins          []string
 }
 
 type mSpan struct {
@@ -22,6 +23,8 @@ type mSpan struct {
 	organization     string
 	voided           bool
 	reason           VoidReason
+	basis            Basis
+	origins          []string
 }
 
 type mCounter struct {
@@ -31,6 +34,7 @@ type mCounter struct {
 	spec             Counter
 	voided           bool
 	reason           VoidReason
+	origins          []string
 }
 
 type mGroup struct {
@@ -49,6 +53,7 @@ type mReading struct {
 	revision   int
 	voided     bool
 	reason     VoidReason
+	origins    []string
 }
 
 type world struct {
@@ -60,10 +65,64 @@ type world struct {
 	readings []*mReading
 	groups   []*mGroup
 	sequence uint64
+	port     collections
+	grew     int
+	held     int
 }
 
 func newWorld(limits Limits, now int64) *world {
-	return &world{limits: limits, now: now, assets: map[string]*mAsset{}}
+	return &world{limits: limits, now: now, assets: map[string]*mAsset{}, port: collections{}}
+}
+
+func (w *world) standing(origins []string) Standing {
+	found := map[Standing]bool{}
+	for _, origin := range origins {
+		answer := w.port.Standing("ws1", origin)
+		if answer == Effective {
+			return Effective
+		}
+		found[answer] = true
+	}
+	for _, standing := range []Standing{Running, Unavailable, Superseded, NotCountable} {
+		if found[standing] {
+			return standing
+		}
+	}
+	return NotCountable
+}
+
+func (w *world) grow(origins []string, given string) ([]string, bool) {
+	if slices.Contains(origins, given) {
+		return nil, false
+	}
+	if w.standing(origins) == Effective {
+		w.held++
+		return nil, false
+	}
+	w.grew++
+	out := append(append([]string(nil), origins...), given)
+	if len(out) > 4 {
+		out = out[len(out)-4:]
+	}
+	return out, true
+}
+
+type verdicts map[Standing]bool
+
+func (v verdicts) note(w *world, origins []string) {
+	if standing := w.standing(origins); standing != Effective {
+		v[standing] = true
+	}
+}
+
+func (v verdicts) reasons() []string {
+	var out []string
+	for _, standing := range []Standing{Running, Unavailable, Superseded, NotCountable} {
+		if v[standing] {
+			out = append(out, string(standing))
+		}
+	}
+	return out
 }
 
 func (w *world) touch(asset string) {
@@ -113,14 +172,18 @@ func within(created, deleted, from, to int64) bool {
 	return from >= created && (deleted < 0 || to <= deleted)
 }
 
-func (w *world) putAsset(id string, kind AssetKind, created, deleted int64, revision int) error {
-	if (kind != VM && kind != Host) || revision < 1 || (deleted >= 0 && deleted <= created) {
+func (w *world) putAsset(id string, kind AssetKind, created, deleted int64, revision int, origin string) error {
+	if (kind != VM && kind != Host) || revision < 1 || (deleted >= 0 && deleted <= created) || origin == "" {
 		return ErrInvalid
 	}
 	held := w.assets[id]
 	if held != nil && held.revision == revision {
 		if held.kind != kind || held.created != created || held.deleted != deleted {
 			return ErrConflict
+		}
+		if origins, grew := w.grow(held.origins, origin); grew {
+			held.origins = origins
+			w.touch(id)
 		}
 		return nil
 	}
@@ -146,14 +209,14 @@ func (w *world) putAsset(id string, kind AssetKind, created, deleted int64, revi
 				}
 			}
 		}
-		held.kind, held.created, held.deleted, held.revision = kind, created, deleted, revision
+		held.kind, held.created, held.deleted, held.revision, held.origins = kind, created, deleted, revision, []string{origin}
 		w.touch(id)
 		return nil
 	}
 	if len(w.assets) >= w.limits.Assets {
 		return ErrLimit
 	}
-	w.assets[id] = &mAsset{kind: kind, created: created, deleted: deleted, revision: revision}
+	w.assets[id] = &mAsset{kind: kind, created: created, deleted: deleted, revision: revision, origins: []string{origin}}
 	w.touch(id)
 	return nil
 }
@@ -173,10 +236,10 @@ func modelValue(text, unit string) (*big.Int, bool) {
 }
 
 func (w *world) putSpan(spec Span, from, to int64) (State, error) {
-	if to <= from {
+	if to <= from || len(spec.Origins) != 1 || !slices.Contains([]Basis{"", BasisEvent, BasisBracketed, BasisExtended}, spec.Basis) {
 		return "", ErrInvalid
 	}
-	made := &mSpan{id: spec.ID, asset: spec.Asset, from: from, to: to, organization: spec.Organization}
+	made := &mSpan{id: spec.ID, asset: spec.Asset, from: from, to: to, organization: spec.Organization, basis: spec.Basis, origins: []string{spec.Origins[0].Collection}}
 	var formed [3]bool
 	made.values[0], formed[0] = modelValue(spec.CPUs, map[bool]string{true: "", false: "B"}[spec.CPUs == ""])
 	made.values[1], formed[1] = modelValue(spec.Memory.Value, spec.Memory.Unit)
@@ -184,7 +247,7 @@ func (w *world) putSpan(spec Span, from, to int64) (State, error) {
 	if !formed[0] || !formed[1] || !formed[2] {
 		return "", ErrInvalid
 	}
-	made.print = fmt.Sprintf("%s|%d|%d|%s|%+v|%+v|%s", spec.Asset, from, to, spec.CPUs, spec.Memory, spec.Disk, spec.Organization)
+	made.print = fmt.Sprintf("%s|%d|%d|%s|%+v|%+v|%s|%s", spec.Asset, from, to, spec.CPUs, spec.Memory, spec.Disk, spec.Organization, spec.Basis)
 	owner := w.assets[spec.Asset]
 	if owner == nil {
 		return "", ErrNotFound
@@ -192,6 +255,10 @@ func (w *world) putSpan(spec Span, from, to int64) (State, error) {
 	if earlier := w.span(spec.ID); earlier != nil {
 		if earlier.print != made.print {
 			return "", ErrConflict
+		}
+		if origins, grew := w.grow(earlier.origins, made.origins[0]); grew && !earlier.voided {
+			earlier.origins = origins
+			w.touch(earlier.asset)
 		}
 		return map[bool]State{true: Voided, false: Live}[earlier.voided], nil
 	}
@@ -264,16 +331,23 @@ func modelFormed(spec Counter, limits Limits) int64 {
 
 func (w *world) putCounter(spec Counter) (State, error) {
 	factor := modelFormed(spec, w.limits)
-	if factor == 0 {
+	if factor == 0 || len(spec.Origins) != 1 {
 		return "", ErrInvalid
 	}
+	origin := spec.Origins[0].Collection
 	if w.assets[spec.Asset] == nil {
 		return "", ErrNotFound
 	}
-	print := fmt.Sprintf("%+v", spec)
+	bare := spec
+	bare.Origins = nil
+	print := fmt.Sprintf("%+v", bare)
 	if earlier := w.counter(spec.ID); earlier != nil {
 		if earlier.print != print {
 			return "", ErrConflict
+		}
+		if origins, grew := w.grow(earlier.origins, origin); grew && !earlier.voided {
+			earlier.origins = origins
+			w.touch(earlier.asset)
 		}
 		return map[bool]State{true: Voided, false: Live}[earlier.voided], nil
 	}
@@ -284,8 +358,8 @@ func (w *world) putCounter(spec Counter) (State, error) {
 		}
 		count++
 		if mine, theirs := spec, other.spec; spec.Meter != "" && !other.voided && theirs.Meter == spec.Meter {
-			mine.ID, theirs.ID = "", ""
-			if mine != theirs {
+			mine.ID, theirs.ID, mine.Origins, theirs.Origins = "", "", nil, nil
+			if fmt.Sprintf("%+v", mine) != fmt.Sprintf("%+v", theirs) {
 				return "", ErrRejected
 			}
 		}
@@ -293,7 +367,7 @@ func (w *world) putCounter(spec Counter) (State, error) {
 	if count >= w.limits.Counters {
 		return "", ErrLimit
 	}
-	w.counters = append(w.counters, &mCounter{id: spec.ID, asset: spec.Asset, print: print, gap: spec.MaxGap, factor: factor, spec: spec})
+	w.counters = append(w.counters, &mCounter{id: spec.ID, asset: spec.Asset, print: print, gap: spec.MaxGap, factor: factor, spec: bare, origins: []string{origin}})
 	w.touch(spec.Asset)
 	return Live, nil
 }
@@ -333,6 +407,7 @@ type mInput struct {
 	text       string
 	generation int
 	revision   int
+	origin     string
 }
 
 func (w *world) putReadings(id string, batch []mInput) ([]State, error) {
@@ -341,7 +416,7 @@ func (w *world) putReadings(id string, batch []mInput) ([]State, error) {
 	}
 	seen := map[int64]bool{}
 	for _, input := range batch {
-		if _, formed := modelMicro(input.text, 1); !formed || seen[input.at] || input.generation < 1 || input.revision < 1 {
+		if _, formed := modelMicro(input.text, 1); !formed || seen[input.at] || input.generation < 1 || input.revision < 1 || input.origin == "" {
 			return nil, ErrInvalid
 		}
 		seen[input.at] = true
@@ -361,6 +436,7 @@ func (w *world) putReadings(id string, batch []mInput) ([]State, error) {
 	}
 	states := make([]State, len(batch))
 	var fresh []mInput
+	grown := map[*mReading][]string{}
 	stale, added := false, 0
 	for index, input := range batch {
 		earlier := w.reading(id, input.at)
@@ -370,6 +446,9 @@ func (w *world) putReadings(id string, batch []mInput) ([]State, error) {
 			return nil, ErrConflict
 		case earlier != nil && earlier.revision == input.revision:
 			states[index] = map[bool]State{true: Voided, false: Live}[earlier.voided]
+			if origins, grew := w.grow(earlier.origins, input.origin); grew && !earlier.voided && !meter.voided {
+				grown[earlier] = origins
+			}
 			continue
 		case earlier != nil && input.revision < earlier.revision:
 			stale = true
@@ -379,6 +458,12 @@ func (w *world) putReadings(id string, batch []mInput) ([]State, error) {
 		fresh = append(fresh, input)
 	}
 	if len(fresh) == 0 {
+		for held, origins := range grown {
+			held.origins = origins
+		}
+		if len(grown) > 0 {
+			w.touch(meter.asset)
+		}
 		return states, nil
 	}
 	if stale || meter.voided {
@@ -418,12 +503,15 @@ func (w *world) putReadings(id string, batch []mInput) ([]State, error) {
 	}
 	for _, input := range fresh {
 		micro, _ := modelMicro(input.text, meter.factor)
-		made := &mReading{counter: id, at: input.at, text: input.text, micro: micro, generation: input.generation, revision: input.revision}
+		made := &mReading{counter: id, at: input.at, text: input.text, micro: micro, generation: input.generation, revision: input.revision, origins: []string{input.origin}}
 		if earlier := w.reading(id, input.at); earlier != nil {
 			*earlier = *made
 			continue
 		}
 		w.readings = append(w.readings, made)
+	}
+	for held, origins := range grown {
+		held.origins = origins
 	}
 	w.touch(meter.asset)
 	return states, nil
@@ -481,6 +569,7 @@ type mSegment struct {
 	kind     string
 	energy   *big.Int
 	meter    string
+	ends     []*mReading
 }
 
 func (w *world) segmentsOf(meter *mCounter) []mSegment {
@@ -492,13 +581,13 @@ func (w *world) segmentsOf(meter *mCounter) []mSegment {
 			if meter.spec.Kind == KindLevel {
 				amount.Mul(amount, big.NewInt(meter.spec.Interval))
 			}
-			out = append(out, mSegment{from: held.at - meter.spec.Interval, to: held.at, kind: "paired", energy: amount, meter: meter.id})
+			out = append(out, mSegment{from: held.at - meter.spec.Interval, to: held.at, kind: "paired", energy: amount, meter: meter.id, ends: []*mReading{held}})
 		}
 		return out
 	}
 	for index := 1; index < len(live); index++ {
 		a, b := live[index-1], live[index]
-		part := mSegment{from: a.at, to: b.at, meter: meter.id, kind: "paired", energy: new(big.Int).Sub(b.micro, a.micro)}
+		part := mSegment{from: a.at, to: b.at, meter: meter.id, kind: "paired", energy: new(big.Int).Sub(b.micro, a.micro), ends: []*mReading{a, b}}
 		switch {
 		case a.generation != b.generation:
 			part.kind = CounterReset
@@ -566,6 +655,8 @@ func (w *world) class(meter *mCounter) string {
 }
 
 func (w *world) measure(asset, group string, start, end int64) (mOutcome, bool) {
+	judged := verdicts{}
+	judged.note(w, w.assets[asset].origins)
 	out := mOutcome{result: Incomplete, uncovered: end - start}
 	var meters []*mCounter
 	for _, meter := range w.counters {
@@ -589,9 +680,13 @@ func (w *world) measure(asset, group string, start, end int64) (mOutcome, bool) 
 		unstated = unstated || meter.spec.Role == ""
 		entry := mFigure{meter: meter, sum: new(big.Int), full: true}
 		covered := map[int64]bool{}
+		judged.note(w, meter.origins)
 		for _, part := range w.segmentsOf(meter) {
 			if part.to <= start || part.from >= end {
 				continue
+			}
+			for _, held := range part.ends {
+				judged.note(w, held.origins)
 			}
 			for second := part.from; second < part.to; second++ {
 				covered[second] = true
@@ -624,6 +719,7 @@ func (w *world) measure(asset, group string, start, end int64) (mOutcome, bool) 
 		if unstated {
 			out.reasons = append(out.reasons, RoleUnstated)
 		}
+		out.reasons = append(out.reasons, judged.reasons()...)
 		return out, true
 	}
 	read := int64(0)
@@ -677,6 +773,7 @@ func (w *world) measure(asset, group string, start, end int64) (mOutcome, bool) 
 			break
 		}
 	}
+	out.reasons = append(out.reasons, judged.reasons()...)
 	if contributes && !found[CountersOverlap] {
 		out.total = total
 	}
@@ -708,6 +805,14 @@ func (w *world) usage(asset string, from, to int64) (Result, bool) {
 	entries := map[string]*sums{}
 	var missing [3]bool
 	configuration := Configuration{}
+	judged, unbillable := verdicts{}, false
+	judged.note(w, owner.origins)
+	for _, span := range w.spans {
+		if span.asset == asset && !span.voided && span.from < end && span.to > start {
+			judged.note(w, span.origins)
+			unbillable = unbillable || !slices.Contains([]Basis{BasisEvent, BasisBracketed, BasisOperator}, span.basis)
+		}
+	}
 	for second := start; second < end; second++ {
 		for _, span := range w.spans {
 			if span.asset != asset || span.voided || second < span.from || second >= span.to {
@@ -762,12 +867,18 @@ func (w *world) usage(asset string, from, to int64) (Result, bool) {
 			configuration.Reasons = append(configuration.Reasons, reason)
 		}
 	}
+	if unbillable {
+		configuration.Reasons = append(configuration.Reasons, BasisNotBillable)
+	}
+	configuration.Reasons = append(configuration.Reasons, judged.reasons()...)
 	configuration.Result = map[bool]string{true: Complete, false: Incomplete}[len(configuration.Reasons) == 0]
 	out.Configuration = configuration
 	measured, metered := w.measure(asset, "energy", start, end)
 	energy := Energy{Result: measured.result, Reasons: measured.reasons, Covered: measured.covered, Uncovered: measured.uncovered}
 	if !metered {
-		energy = Energy{Result: Incomplete, Reasons: []string{NoCounter}, Uncovered: out.Window}
+		alone := verdicts{}
+		alone.note(w, owner.origins)
+		energy = Energy{Result: Incomplete, Reasons: append([]string{NoCounter}, alone.reasons()...), Uncovered: out.Window}
 	}
 	for _, entry := range measured.figures {
 		listed := CounterEnergy{Counter: entry.meter.id, Quantity: entry.meter.spec.Quantity, Role: entry.meter.spec.Role}

@@ -2,6 +2,7 @@ package vmhistory
 
 import (
 	"math/big"
+	"slices"
 	"sort"
 	"time"
 )
@@ -51,16 +52,19 @@ func earlier(a, b time.Time) time.Time {
 	return b
 }
 
-func configuration(owner *asset, from, to time.Time, window int64) Configuration {
+func configuration(owner *asset, from, to time.Time, window int64, bases []string, check *judge) Configuration {
 	out := Configuration{Uncovered: window}
 	byOrganization := map[string]*tally{}
 	var unstated [3]bool
+	unbillable := false
 	first := sort.Search(len(owner.live), func(index int) bool { return owner.live[index].spec.To.After(from) })
 	for _, held := range owner.live[first:] {
 		if !held.spec.From.Before(to) {
 			break
 		}
 		seconds := int64(earlier(held.spec.To, to).Sub(later(held.spec.From, from)) / time.Second)
+		unbillable = unbillable || !slices.Contains(bases, string(held.spec.Basis))
+		check.note(held.spec.Origins)
 		entry := byOrganization[held.spec.Organization]
 		if entry == nil {
 			entry = &tally{}
@@ -95,6 +99,10 @@ func configuration(owner *asset, from, to time.Time, window int64) Configuration
 			out.Reasons = append(out.Reasons, reason)
 		}
 	}
+	if unbillable {
+		out.Reasons = append(out.Reasons, BasisNotBillable)
+	}
+	out.Reasons = append(out.Reasons, check.reasons()...)
 	out.Result = Incomplete
 	if len(out.Reasons) == 0 {
 		out.Result = Complete
@@ -126,6 +134,7 @@ func (r *Registry) Usage(workspaceID, name, id string, from, to time.Time) (Resu
 		return Result{}, ErrInvalid
 	}
 	settings := r.gauge()
+	check := r.judge(workspaceID)
 	sources, unlock := r.enter(workspaceID)
 	defer unlock()
 	home := sources[name]
@@ -142,11 +151,17 @@ func (r *Registry) Usage(workspaceID, name, id string, from, to time.Time) (Resu
 		return out, nil
 	}
 	out.WindowStart, out.WindowEnd, out.Window = start, end, int64(end.Sub(start)/time.Second)
-	out.Configuration = configuration(owner, start, end, out.Window)
-	measured, present := measure(owner, GroupEnergy, start, end, out.Window, settings)
-	out.Energy = energyOf(measured, present, out.Window)
+	part := func() *judge {
+		made := check.fork()
+		made.note(owner.spec.Origins)
+		return made
+	}
+	out.Configuration = configuration(owner, start, end, out.Window, settings.bases, part())
+	energy := part()
+	measured, present := measure(owner, GroupEnergy, start, end, out.Window, settings, energy)
+	out.Energy = energyOf(measured, present, out.Window, energy.reasons())
 	for _, group := range usedGroups {
-		if measured, present := measure(owner, group, start, end, out.Window, settings); present {
+		if measured, present := measure(owner, group, start, end, out.Window, settings, part()); present {
 			out.Used = append(out.Used, usedOf(measured, group))
 		}
 	}

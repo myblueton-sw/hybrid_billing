@@ -37,7 +37,7 @@ func TestTheCasesOfTheAcceptance(t *testing.T) {
 		wantErr(t, err, ErrInvalid, "the unit "+unit)
 	}
 	for _, unit := range []string{"kW", "W", "MW", "kwh", "KWh", "J", "", "kWh "} {
-		_, err := h.r.PutCounter("ws1", "vc-1", Counter{ID: "c", Asset: "vm-2", Unit: unit, MaxGap: 3600})
+		_, err := h.r.PutCounter("ws1", "vc-1", Counter{Origins: delivery(), ID: "c", Asset: "vm-2", Unit: unit, MaxGap: 3600})
 		wantErr(t, err, ErrInvalid, "a counter in "+unit)
 	}
 	h.counter("wh", "vm-2", "Wh")
@@ -74,14 +74,14 @@ func TestTheCasesOfTheAcceptance(t *testing.T) {
 		}
 	}
 	shorter, longer := time.Date(2026, 3, 1, 5, 0, 0, 0, time.UTC), time.Date(2026, 4, 1, 4, 0, 0, 0, time.UTC)
-	h.asset(Asset{ID: "vm-4", Kind: VM, Created: shorter.Add(-day), Revision: 1})
-	h.span(Span{ID: "dst", Asset: "vm-4", From: shorter.Add(-day), To: longer.Add(day), CPUs: "2"})
+	h.asset(Asset{Origins: delivery(), ID: "vm-4", Kind: VM, Created: shorter.Add(-day), Revision: 1})
+	h.span(Span{Basis: BasisEvent, Origins: delivery(), ID: "dst", Asset: "vm-4", From: shorter.Add(-day), To: longer.Add(day), CPUs: "2"})
 	if got := h.usage("vm-4", shorter, longer); got.Window != 743*3600 || got.Configuration.None.CPU.Integral != "5349600" {
 		t.Fatalf("a month of a zone that lost an hour is taken as its two instants: %d %+v", got.Window, got.Configuration.None)
 	}
 	fall, back := time.Date(2025, 11, 1, 4, 0, 0, 0, time.UTC), time.Date(2025, 12, 1, 5, 0, 0, 0, time.UTC)
-	h.asset(Asset{ID: "vm-5", Kind: Host, Created: fall, Revision: 1})
-	h.span(Span{ID: "dst-2", Asset: "vm-5", From: fall, To: back, CPUs: "1"})
+	h.asset(Asset{Origins: delivery(), ID: "vm-5", Kind: Host, Created: fall, Revision: 1})
+	h.span(Span{Basis: BasisEvent, Origins: delivery(), ID: "dst-2", Asset: "vm-5", From: fall, To: back, CPUs: "1"})
 	if got := h.usage("vm-5", fall.In(time.FixedZone("edt", -4*3600)), back.In(time.FixedZone("est", -5*3600))); got.Window != 721*3600 || cfg(got) != "incomplete[memory_not_stated disk_not_stated] 2595600/0 none=-:2595600 cpu=2595600/0 mem=-/2595600 disk=-/2595600" {
 		t.Fatalf("a month that gained an hour: %s", cfg(got))
 	}

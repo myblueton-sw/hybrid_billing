@@ -2,15 +2,20 @@ package vmhistory
 
 import (
 	"errors"
+	"fmt"
 	"time"
 )
 
 var (
-	ErrInvalid  = errors.New("request is incomplete or malformed")
-	ErrNotFound = errors.New("source, asset, span, counter or reading does not exist in this workspace")
-	ErrConflict = errors.New("request conflicts with what is stored")
-	ErrRejected = errors.New("the stored state or a rule does not allow this step")
-	ErrLimit    = errors.New("a configured limit is exceeded")
+	ErrInvalid     = errors.New("request is incomplete or malformed")
+	ErrNotFound    = errors.New("source, asset, span, counter or reading does not exist in this workspace")
+	ErrConflict    = errors.New("request conflicts with what is stored")
+	ErrRejected    = errors.New("the stored state or a rule does not allow this step")
+	ErrLimit       = errors.New("a configured limit is exceeded")
+	ErrUnavailable = errors.New("dependency_unavailable")
+
+	ErrSeenElsewhere = fmt.Errorf("%w: asset_seen_elsewhere", ErrRejected)
+	ErrInUse         = fmt.Errorf("%w: fact_in_use", ErrRejected)
 )
 
 const (
@@ -52,11 +57,26 @@ const (
 )
 
 type Asset struct {
-	ID       string
-	Kind     AssetKind
-	Created  time.Time
-	Deleted  time.Time
-	Revision int
+	ID           string
+	Kind         AssetKind
+	Created      time.Time
+	Deleted      time.Time
+	Revision     int
+	InstanceUUID string   `json:",omitempty"`
+	Origins      []Origin `json:",omitempty"`
+}
+
+type Basis string
+
+const (
+	BasisEvent     Basis = "event"
+	BasisBracketed Basis = "bracketed"
+	BasisExtended  Basis = "extended"
+	BasisOperator  Basis = "operator"
+)
+
+func (b Basis) collected() bool {
+	return b == "" || b == BasisEvent || b == BasisBracketed || b == BasisExtended
 }
 
 type Size struct {
@@ -73,6 +93,25 @@ type Span struct {
 	Memory       Size
 	Disk         Size
 	Organization string
+	Basis        Basis    `json:",omitempty"`
+	Origins      []Origin `json:",omitempty"`
+}
+
+type Placement struct {
+	ID      string    `json:",omitempty"`
+	VM      string    `json:",omitempty"`
+	Host    string    `json:",omitempty"`
+	From    time.Time `json:",omitempty"`
+	To      time.Time `json:",omitempty"`
+	Basis   Basis     `json:",omitempty"`
+	Origins []Origin  `json:",omitempty"`
+}
+
+type PlacementPage struct {
+	Items    []Placement
+	More     bool
+	Sequence uint64
+	Change   uint64
 }
 
 type Counter struct {
@@ -85,6 +124,7 @@ type Counter struct {
 	Role     Role        `json:",omitempty"`
 	Interval int64       `json:",omitempty"`
 	Meter    string      `json:",omitempty"`
+	Origins  []Origin    `json:",omitempty"`
 }
 
 type MeterGroup struct {
@@ -93,6 +133,7 @@ type MeterGroup struct {
 	Group    string   `json:",omitempty"`
 	Members  []string `json:",omitempty"`
 	Additive bool     `json:",omitempty"`
+	Origins  []Origin `json:",omitempty"`
 }
 
 type MeterGroupView struct {
@@ -105,6 +146,7 @@ type Reading struct {
 	Value      string
 	Generation int
 	Revision   int
+	Origins    []Origin `json:",omitempty"`
 }
 
 type VoidReason string
@@ -139,6 +181,8 @@ const (
 	RoleUnstated    = "role_unstated"
 	MetersDisagree  = "meters_disagree"
 	MeterStill      = "meter_still"
+
+	BasisNotBillable = "basis_not_billable"
 )
 
 type Dimension struct {

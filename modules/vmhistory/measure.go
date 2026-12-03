@@ -7,15 +7,17 @@ import (
 )
 
 type segment struct {
-	from, to time.Time
-	kind     string
-	amount   *big.Int
+	from, to    time.Time
+	kind        string
+	amount      *big.Int
+	first, last *reading
 }
 
 type gauge struct {
 	still     int64
 	tolerance int64
 	version   int
+	bases     []string
 }
 
 type figure struct {
@@ -55,7 +57,7 @@ func (meter *counter) segments(from, to time.Time) []segment {
 			if meter.spec.Kind == KindLevel {
 				amount = new(big.Int).Mul(held.micro, seconds)
 			}
-			out = append(out, segment{from: opens, to: held.spec.At, amount: amount})
+			out = append(out, segment{from: opens, to: held.spec.At, amount: amount, last: held})
 		}
 		return out
 	}
@@ -67,7 +69,7 @@ func (meter *counter) segments(from, to time.Time) []segment {
 		if !a.spec.At.Before(to) {
 			break
 		}
-		part := segment{from: a.spec.At, to: b.spec.At, amount: new(big.Int).Sub(b.micro, a.micro)}
+		part := segment{from: a.spec.At, to: b.spec.At, amount: new(big.Int).Sub(b.micro, a.micro), first: a, last: b}
 		switch {
 		case a.spec.Generation != b.spec.Generation:
 			part.kind = CounterReset
@@ -147,7 +149,7 @@ func (owner *asset) still(from, to time.Time, seconds int64) bool {
 	return false
 }
 
-func measure(owner *asset, group string, from, to time.Time, window int64, settings gauge) (outcome, bool) {
+func measure(owner *asset, group string, from, to time.Time, window int64, settings gauge, check *judge) (outcome, bool) {
 	out := outcome{result: Incomplete, uncovered: window}
 	var all, inside []stretch
 	var paired []tagged
@@ -171,7 +173,13 @@ func measure(owner *asset, group string, from, to time.Time, window int64, setti
 		entry := figure{meter: meter, sum: new(big.Int)}
 		clean := true
 		var own []stretch
+		check.note(meter.spec.Origins)
 		for _, part := range meter.segments(from, to) {
+			for _, end := range []*reading{part.first, part.last} {
+				if end != nil {
+					check.note(end.origins())
+				}
+			}
 			piece := stretch{from: part.from, to: part.to}
 			own = append(own, piece)
 			if primary {
@@ -216,6 +224,7 @@ func measure(owner *asset, group string, from, to time.Time, window int64, setti
 		if unstated {
 			out.reasons = append(out.reasons, RoleUnstated)
 		}
+		out.reasons = append(out.reasons, check.reasons()...)
 		return out, true
 	}
 	out.covered = union(inside, from, to)
@@ -240,6 +249,7 @@ func measure(owner *asset, group string, from, to time.Time, window int64, setti
 	if group == GroupEnergy && owner.still(from, to, settings.still) {
 		out.reasons = append(out.reasons, MeterStill)
 	}
+	out.reasons = append(out.reasons, check.reasons()...)
 	if contributes && !found[CountersOverlap] {
 		out.total = total
 	}
@@ -249,10 +259,10 @@ func measure(owner *asset, group string, from, to time.Time, window int64, setti
 	return out, true
 }
 
-func energyOf(out outcome, present bool, window int64) Energy {
+func energyOf(out outcome, present bool, window int64, absent []string) Energy {
 	made := Energy{Result: out.result, Reasons: out.reasons, Covered: out.covered, Uncovered: out.uncovered}
 	if !present {
-		made.Covered, made.Uncovered, made.Reasons = 0, window, []string{NoCounter}
+		made.Covered, made.Uncovered, made.Reasons = 0, window, append([]string{NoCounter}, absent...)
 		return made
 	}
 	for _, entry := range out.figures {

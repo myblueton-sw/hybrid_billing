@@ -129,9 +129,9 @@ test("the stage causes include every refusal the server maps to invalid_stage fo
 
 test("an open whose internal side could not be computed says so with the reason and its code", () => {
   const pending = { status: "accepted", state: "open", job_id: "", fields: { run: "rc-1", state: "open", internal: "pending", internal_refusal: "inputs_unavailable" } };
-  assert.equal(doneText("en", "open", pending, "", ""), "Run rc-1 opened. Internal side not computed yet: Inputs cannot be read now (inputs_unavailable).");
-  assert.equal(doneText("en", "open", { ...pending, fields: { run: "rc-2", internal: "pending", internal_refusal: "novel" } }, "", ""), "Run rc-2 opened. Internal side not computed yet: Reason not recognised (novel).");
-  assert.equal(doneText("en", "open", { ...pending, fields: { run: "rc-3", internal: "computed" } }, "", ""), "Run rc-3 opened. Internal side computed.");
+  assert.equal(doneText("en", "open", pending, "", ""), "Run rc-1 started. Internal side not computed yet: Inputs cannot be read now (inputs_unavailable).");
+  assert.equal(doneText("en", "open", { ...pending, fields: { run: "rc-2", internal: "pending", internal_refusal: "novel" } }, "", ""), "Run rc-2 started. Internal side not computed yet: Reason not recognised (novel).");
+  assert.equal(doneText("en", "open", { ...pending, fields: { run: "rc-3", internal: "computed" } }, "", ""), "Run rc-3 started. Internal side computed.");
   assert.equal(doneText("en", "lineCheck", { ...pending, fields: { line: "l1", checked_amount: "1.50" } }, "r", "USD"), "The server checked line l1 on run r: it matches the document record (1.50 USD).");
   assert.equal(doneText("en", "lineAdd", { ...pending, fields: { line: "l1" } }, "r", "USD"), "Line l1 added to run r. The server has not checked it yet.");
   assert.equal(doneText("en", "reopen", { ...pending, fields: {} }, "r", "USD"), "Run r reopened to add lines.");
@@ -161,7 +161,7 @@ test("without the run right, open a run is a sentence with no button", () => {
   const without = renderToStaticMarkup(<NoOpenRight l="en" />);
   assert.doesNotMatch(without, /<button/);
   assert.match(without, /data-review-item="S06:recon:action:open"/);
-  assert.match(text(without), /Open a run: You cannot do this: it needs the right to run reconciliations\./);
+  assert.match(text(without), /Start a run: You cannot do this: it needs the right to run reconciliations\./);
 });
 
 test("actions sit after the recorded block and before the void and correction block", () => {

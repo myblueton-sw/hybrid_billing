@@ -49,6 +49,16 @@ export type ProfileVersion = {
 };
 export type Profile = { active: ProfileVersion | null; pending: ProfileVersion | null; serverRevision: string };
 
+export type CorrectionRecord = {
+  from: number; to: number; state: string; proposer: string; approver: string; closer: string; closing: string; voided: string[]; proposed: string; decided: string;
+};
+export type Blocker = { run: string; revision: number; evicted: boolean; reasons: string[] };
+export type DocumentRevisions = {
+  issuer: string; account: string; document: string; currentRevision: number; currentRuns: { run: string; currency: string; state: string; verdict: string }[];
+  superseded: { total: number; runs: string[] }; pending: CorrectionRecord | null; corrections: CorrectionRecord[]; blockers: { total: number; runs: Blocker[] }; serverRevision: string;
+};
+export type DocumentKey = { issuer: string; account: string; document: string };
+
 type Raw = Record<string, unknown>;
 const bad = () => new AdminError("invalid");
 const obj = (v: unknown): Raw => (v && typeof v === "object" && !Array.isArray(v) ? (v as Raw) : (() => { throw bad(); })());
@@ -155,6 +165,27 @@ export function profileOf(v: unknown): Profile {
   return { active: profileVersionOf(r.active), pending: profileVersionOf(r.pending), serverRevision: str(r.server_revision) };
 }
 
+function correctionOf(v: unknown): CorrectionRecord {
+  const c = obj(v);
+  return {
+    from: count(c.from), to: count(c.to), state: str(c.state), proposer: str(c.proposer), approver: str(c.approver), closer: str(c.closer), closing: str(c.closing),
+    voided: strs(c.voided), proposed: str(c.proposed), decided: str(c.decided),
+  };
+}
+
+export function documentOf(v: unknown): DocumentRevisions {
+  const r = obj(v);
+  const superseded = obj(r.superseded), blockers = obj(r.correction_blockers), pending = maybe(r.pending_correction);
+  if (!Array.isArray(r.current_runs) || !Array.isArray(r.corrections) || !Array.isArray(blockers.runs)) throw bad();
+  return {
+    issuer: id(r.issuer), account: id(r.account), document: id(r.document), currentRevision: count(r.current_revision),
+    currentRuns: r.current_runs.map((x) => { const c = obj(x); return { run: id(c.run), currency: str(c.currency), state: str(c.state), verdict: str(c.verdict_as_recorded) }; }),
+    superseded: { total: count(superseded.total), runs: strs(superseded.runs) }, pending: pending && correctionOf(pending), corrections: r.corrections.map(correctionOf),
+    blockers: { total: count(blockers.total), runs: blockers.runs.map((x) => { const b = obj(x); return { run: id(b.run), revision: count(b.revision), evicted: flag(b.evicted), reasons: strs(b.reasons) }; }) },
+    serverRevision: str(r.server_revision),
+  };
+}
+
 const enc = (v: string) => encodeURIComponent(v);
 export const pageSize = 25;
 
@@ -174,6 +205,7 @@ export function reconcileReads(api: Pick<AdminClient, "read">) {
     lines: (run: string, after: number) => get(`runs/${enc(run)}/lines?after=${after}&limit=${pageSize}`, (b) => recordsOf(b, "lines", lineOf)),
     closes: (run: string) => get(`runs/${enc(run)}/closes`, (b) => recordsOf(b, "closes", closeOf)),
     profile: () => get("profile", profileOf),
+    document: (k: DocumentKey) => get(`documents?issuer=${enc(k.issuer)}&account=${enc(k.account)}&document=${enc(k.document)}`, documentOf),
   };
 }
 

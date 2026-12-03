@@ -776,7 +776,16 @@ export type CommandId =
   | "reconciliation.reconciliation_line_add"
   | "reconciliation.reconciliation_line_check"
   | "reconciliation.reconciliation_close"
-  | "reconciliation.reconciliation_complete";
+  | "reconciliation.reconciliation_complete"
+  | "reconciliation.reconciliation_void_propose"
+  | "reconciliation.reconciliation_void_approve"
+  | "reconciliation.reconciliation_void_withdraw"
+  | "reconciliation.document_revision_correct_propose"
+  | "reconciliation.document_revision_correct_approve"
+  | "reconciliation.document_revision_correct_withdraw"
+  | "reconciliation.reconcile_profile_propose"
+  | "reconciliation.reconcile_profile_approve"
+  | "reconciliation.reconcile_profile_withdraw";
 
 export type Outcome = { status: string; state: string; job_id: string; revision?: string; fields: Record<string, string> };
 

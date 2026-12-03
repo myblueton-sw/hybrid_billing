@@ -59,16 +59,44 @@ export function hashWithRun(hash: string, run: string): string {
   return "#" + path + (text ? "?" + text : "");
 }
 
-export function itemsFor(section: Section, run: string, evicted: boolean): string[] {
+const documentItems = ["S06:recon:field:document-current", "S06:recon:list:superseded", "S06:recon:field:correction-pending", "S06:recon:list:corrections", "S06:recon:list:correction-blockers",
+  "S06:recon:action:correction-propose", "S06:recon:action:correction-approve", "S06:recon:action:correction-withdraw"];
+const profileItems = ["S06:recon:field:profile-active", "S06:recon:field:profile-pending", "S06:recon:action:profile-propose", "S06:recon:action:profile-approve", "S06:recon:action:profile-withdraw"];
+const voidItems = ["S06:recon:action:void-propose", "S06:recon:action:void-approve", "S06:recon:action:void-withdraw"];
+
+export function itemsFor(section: Section, run: string, evicted: boolean, document = false, profile = true): string[] {
   const head = ["S06:recon:region:header", "S06:recon:field:rights", "S06:recon:field:profile", "S06:recon:link:separate", "S06:recon:state:async"];
   if (section !== "source") return [...head, "S06:recon:region:" + section];
   const list = ["S06:recon:list:runs", "S06:recon:action:open", "S06:recon:state:list-empty", "S06:recon:state:loading", "S06:recon:state:failed", "S06:recon:state:retry", "S06:recon:state:permission",
-    "S06:recon:state:session"];
+    "S06:recon:state:session", "S06:recon:action:document-read", ...(document ? documentItems : []), ...(profile ? profileItems : [])];
   if (!run) return [...head, ...list];
   if (evicted) return [...head, ...list, "S06:recon:state:tombstone", "S06:recon:state:not-found"];
   return [...head, ...list, "S06:recon:field:subject", "S06:recon:field:readiness", "S06:recon:field:cost", "S06:recon:field:line-standing", "S06:recon:field:sides",
-    "S06:recon:field:residual", "S06:recon:field:recorded", ...actionItems, "S06:recon:field:links", "S06:recon:field:refusals", "S06:recon:field:pending-void", "S06:recon:list:parts",
-    "S06:recon:list:lines", "S06:recon:list:closes", "S06:recon:state:not-closed", "S06:recon:state:not-found", "S06:recon:field:profile-active", "S06:recon:field:profile-pending"];
+    "S06:recon:field:residual", "S06:recon:field:recorded", ...actionItems, "S06:recon:field:links", "S06:recon:field:refusals", "S06:recon:field:pending-void", ...voidItems,
+    "S06:recon:list:parts", "S06:recon:list:lines", "S06:recon:list:closes", "S06:recon:state:not-closed", "S06:recon:state:not-found"];
+}
+
+export function selectedDocument(params: URLSearchParams): { issuer: string; account: string; document: string } | null {
+  const k = { issuer: params.get("issuer") ?? "", account: params.get("account") ?? "", document: params.get("document") ?? "" };
+  return idPattern.test(k.issuer) && idPattern.test(k.account) && idPattern.test(k.document) ? k : null;
+}
+
+export const documentName = (k: { issuer: string; account: string; document: string } | null): string => (k ? [k.issuer, k.account, k.document].join("\u0000") : "");
+
+export function documentOfName(name: string): { issuer: string; account: string; document: string } | null {
+  const [issuer = "", account = "", document = ""] = name.split("\u0000");
+  return name ? { issuer, account, document } : null;
+}
+
+export function hashWithDocument(hash: string, k: { issuer: string; account: string; document: string } | null): string {
+  const [path, query = ""] = hash.replace(/^#/, "").split("?");
+  const q = new URLSearchParams(query);
+  for (const name of ["issuer", "account", "document"] as const) {
+    if (k) q.set(name, k[name]);
+    else q.delete(name);
+  }
+  const text = q.toString();
+  return "#" + path + (text ? "?" + text : "");
 }
 
 export const runActionKinds = ["lineAdd", "lineCheck", "close", "reopen"] as const;

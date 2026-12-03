@@ -9,7 +9,8 @@ import { actionItem, commandKind, commandRefusalOf, runActions, type RunAction, 
 import { Code, Reason } from "./parts";
 
 export type CommandContext = {
-  l: Locale; api: AdminClient; reads: ReconcileReads; onDone: (text: string, run: string) => void; onClosed: () => void; onSignOut?: () => void;
+  l: Locale; api: AdminClient; reads: ReconcileReads; onDone: (text: string, run: string, codes?: string[]) => void; onClosed: () => void; onSignOut?: () => void; me?: string;
+  onChanged?: (text: string, focus: string, codes?: string[]) => void;
 };
 
 export const reconcileTarget = "reconciliation";
@@ -103,15 +104,20 @@ function ActionRow({ l, a, state, id, open, onToggle, children }: { l: Locale; a
 export function ActionsSection({ l, d, rights, opened, onToggle, panel }: {
   l: Locale; d: LiveRun; rights: Rights | null; opened: RunActionKind | null; onToggle: (kind: RunActionKind) => void; panel: (kind: RunActionKind) => ReactNode;
 }) {
+  const actions = runActions(d, rights);
   return (
     <section className="rs-section" aria-labelledby="rs-actions-title">
       <h4 id="rs-actions-title">{cc(l, "actions")}</h4>
-      <p className="rs-note">{cc(l, "actionsNote")}</p>
-      <ul className="rs-actions">
-        {runActions(d, rights).map((a) => (
-          <ActionRow key={a.kind} l={l} a={a} state={d.state} id={"rs-panel-" + a.kind} open={opened === a.kind} onToggle={() => onToggle(a.kind)}>{opened === a.kind && panel(a.kind)}</ActionRow>
-        ))}
-      </ul>
+      {actions.every((a) => !a.offer && a.why === "voided") ? <p>{cc(l, "voided")}</p> : (
+        <>
+          <p className="rs-note">{cc(l, "actionsNote")}</p>
+          <ul className="rs-actions">
+            {actions.map((a) => (
+              <ActionRow key={a.kind} l={l} a={a} state={d.state} id={"rs-panel-" + a.kind} open={opened === a.kind} onToggle={() => onToggle(a.kind)}>{opened === a.kind && panel(a.kind)}</ActionRow>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   );
 }

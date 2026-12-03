@@ -624,3 +624,154 @@ Validation after the fixes:
 | `tsc --noEmit` | PASS |
 | `tsx --test` on the reconciliation-service tests, `live-screens.test.ts`, `assemble.test.ts` and `remaining-screens.test.ts` | 59 pass, 0 fail |
 | `npm run build` | PASS |
+
+## Step 12c implementation
+
+Implemented on 2026-12-03 in `/private/tmp/hyb19312c` (branch `feat/HYB-193-step12c-twoperson`, base `fb575fee`), as local `wip(HYB-193)` commits that are not pushed. No server production code and no Go test changed. Copy marked [TW] is an AI draft awaiting TW review, and no owner review is implied.
+
+### Files
+
+- New: `approval-model.ts` (offers, correction range, refusal and result mapping), `approval-copy.ts` (EN/KO/AR [TW]), `approval-parts.tsx` (rows, refusal explanations, outcome text; testable in Node), `Approvals.tsx` (CommandPanel wiring), `Documents.tsx` (document query and view), `two-person.test.tsx`.
+- Changed: `api.ts` (`/documents` parser and read), `Screen.tsx` (Document revisions section, contents entry, session user, focus after a change), `RunDetail.tsx` (void actions and a link to the run's document revisions in "Void and correction"), `Profile.tsx` (actions slot; long codes break), `model.ts` (items, document selection in the hash), `copy.ts` (scope note), `command-parts.tsx` (`me`, `onChanged` on the context), `reconcile.css`, `service/admin.ts` (nine `CommandId`s), `package.json` (test list).
+- The model file is `approval-model.ts`, not `approvals.ts`: on a case-insensitive file system `./Approvals` resolved to `approvals.ts`.
+
+### Documents view (`/reconciliation/documents`)
+
+- A "Document revisions" section with typed issuer, account and document fields (16rem each); the selection is `issuer`, `account`, `document` in the hash. A run detail offers "Read this run's document revisions", which fills them.
+- Shows the current revision and its runs (run IDs select the run), superseded runs with "{n} shown of {total}", the pending correction, the correction blockers with each reason and code, and the correction history with closings (`closed`, `requester_lost_right`, who triggered it) and voided runs.
+- Blocker wording follows the 11c carry-forward: `superseded` reads "Blocks a correction only to a revision below r{n}" with the blocker's own revision; `evicted` reads "Removed by retention; blocks a correction to a revision below r{n}" [TW].
+- 404 `unsupported_command` reads "This document is not available." (same text for missing and foreign); `invalid_request` names the code; other failures use the shared failed state with retry.
+
+### Two-person flows
+
+All nine commands go through the shared `CommandPanel` with a rationale; `expected_revision` is the `server_revision` of a read made immediately before sending: `/runs/{id}` for voids, `/documents` for corrections, `/profile` for the profile. The UI identifies the viewer by the session user and never offers an approval to the proposer; the server stays the authority (`self_approval_denied` is worded if it ever arrives). Unknown rights or an unknown session user offer the step and leave the check to the server.
+
+| Flow | Propose | Approve | Withdraw |
+| --- | --- | --- | --- |
+| Void (run detail, "Void and correction"; `reason` fixed `operator`) | With no pending void. A non-empty `refusals.void` replaces it with an `aria-disabled`, focusable button described by "A void would be refused now: {reason} ({code})" (D5) | Non-proposers with the right; on a run already voided, a sentence that the proposer can withdraw (the module would answer `approval_stale`) | Proposer only; others read "Only its proposer ({who}) can withdraw it." |
+| Revision correction (document view; `from` = current revision) | `to` is a select offering only revisions no listed blocker refuses (from the highest blocker revision below the current one up to current − 1). A blocker at or above the current revision blocks every target and is shown as the `aria-disabled` reason with run and revision. First revision: a sentence. Truncated blocker list: a note that the server may still refuse | As for voids, using `pending_correction` | Proposer only |
+| Profile (Profile section, installation workspace only) | `bases` is a select of the six canonical non-empty base sets other than the active one; `base` fixed to the active version | As above, `version` = pending version | Proposer only |
+
+Without the approve right each row is a sentence with no button. No billing link command is offered.
+
+### Outcomes and refusals
+
+- **Lost right.** A 200 with `state: closed`, `reason: requester_lost_right` is announced as "The proposer no longer holds the right, so the server closed the proposal. Nothing was voided / corrected / changed." It is never worded as an approval.
+- **`approval_stale`.** Names the code, says the proposal changed and nothing was approved, re-reads the proposal ("Pending now, proposed by …" or "No proposal is pending now"), and removes the send button (`final`).
+- **`self_approval_denied`.** Worded and final.
+- **`revision_conflict`.** For propose and withdraw, names the code and every module `ErrConflict` cause traced in `reconcileapprovals.go` and the module (pending by someone else or another reason; `from` no longer current; active profile version changed; a different pending correction or version). The panel stays open so confirming re-reads the revision. For approvals, the module's conflicts map to `approval_stale`, so the shared conflict wording is kept.
+- **`invalid_stage`.** "The server answered invalid_stage. It does not say which check failed; this step checks the following:" with causes traced to the server: void propose (run missing or evicted, already voided, sealed or cited or bundles unreadable, billing linked, pool balanced); void approve (no or different pending void, run missing, approver lost the right, the same blocks); void withdraw (none pending, not the proposer, run missing); correction propose and approve (document not registered, a run above `to` open, linked or cited or bundles unreadable, a superseded run between `to` and current, an evicted run above `to`; approve adds no or different pending and the approver's right); correction withdraw; profile propose (no active profile, same bases); profile approve and withdraw. A fresh read of the proposal follows.
+- `dependency_unavailable`, `prerequisite_failed` and `invalid_request` reuse the 12b wording.
+- Success re-reads every read and announces in the polite live region; focus moves to the run heading (void), the "Pending correction" heading or the "Profile" heading. Cancel returns focus to the button that opened the panel.
+
+### Deviations
+
+- `.rs-action > .rs-button` is content width (`align-self: flex-start`); this also changes the 12b action buttons, which previously stretched.
+- The pending void and correction re-read after a refusal shows only whether a proposal is pending and its proposer.
+- New item IDs: `S06:recon:action:document-read`; the void, correction and profile action items of section 5 are now reported.
+
+### Validation (2026-12-03, macOS arm64, Go 1.26.4, Node 25.9.0)
+
+| Check | Result |
+| --- | --- |
+| Console `tsc --noEmit` | PASS |
+| `npm test` | 1762 tests: 1757 pass, 5 skipped, 0 fail (16 new in `two-person.test.tsx`) |
+| `npm run build` and `tools/verify-build.mjs` | PASS (440 hashes) |
+| Go tests | Not run; no Go file changed |
+| Rendered QA (`hb-api --seed sample` on 8850, Vite on 8851, Playwright 1.59.1, Chromium headless shell 1243; script and PNGs in the session scratchpad, not committed) | 1212 checks, 0 failed, 93 screenshots |
+
+The rendered QA drove, live against the sample API: a void proposed by `sample-admin`, seen as "You proposed this" with Withdraw only, seen by `sample-admin-2` with Approve only, then approved (the run reads voided and the propose button becomes `aria-disabled` with "Voided (voided)"); the open r2 run closed, a correction r2 → r1 proposed (only `r1` offered), approved by the second person ("Runs voided: sample-recon-open"); a profile change proposed, then withdrawn while the other person's approval was on its confirm step, which produced a live `invalid_stage` with the traced causes and "No proposal is pending now". With Playwright route fixtures: `approval_stale` (EN, KO 390, AR; no resend button), a lost-right 200 `closed` (EN, KO, AR; announced as a closing, "Nothing was changed."), and a `revision_conflict` on a void proposal (status message, send kept). Captures: EN/KO/AR at 1440 and 390 and EN at 1280 and 1024 for the list, the ready, superseded and temporary runs, the run with the void panel open, the blocked document view and both pending proposals; checks for page overflow, table scroll at ≥1024, intersecting sibling boxes and overflowing cells, neutral 1px borders, radius, shadow, LTR isolates, h3 18/600, section h4 16/600, h5 14/600 (Links h5 16/600 by the 12a decision), no native `disabled`, described `aria-disabled` buttons, focus return to the opening button after Cancel, focus to the result heading after a change, and the permission state for `sample-admin-3`.
+
+### UNVERIFIED
+
+- The lost-right closing, `approval_stale` and `revision_conflict` were rendered only with fixtures; `self_approval_denied` only in a component test.
+- No screen reader; keyboard use covered only the focus checks above.
+- An evicted blocker, a truncated blocker list and a billing-linked or sealed run render only in component tests (no server path creates them).
+- Step-up was not prompted in the QA sessions (fresh sign-in), so the step-up path of these commands was not exercised.
+- No TW, ui-designer rendered, change (security) or owner review has taken place.
+
+### Step 12c review fixes
+
+Applied on 2026-12-03 in the same worktree as one local commit, `wip(HYB-193): 12c review fixes`. No server production code changed in this branch. New strings are AI drafts marked [TW].
+
+**Proposal binding (security B1, HYB-468).**
+
+- Every approve and withdraw re-reads its proposal immediately before sending: `/profile`, `/documents` or `/runs/{id}`.
+- The fresh pending proposal must equal the one on screen:
+  - profile: version, bases, proposer and proposed time;
+  - correction: from, to, proposer and proposed time;
+  - void: reason, proposer and proposed time.
+- Propose steps are bound to "no proposal pending".
+- On any difference nothing is sent. "The pending proposal changed since this page read it, so nothing was sent…" [TW] is announced and written under the section heading, and the section is read again. The guard is `boundRevision` in `approval-model.ts`.
+- With server ticket HYB-468, profile approve and withdraw also send `bases`: the comma-joined bases of the pending proposal as rendered (`profileDecisionFields`), never the active profile or form state.
+- A profile `approval_stale` reads that the pending proposal is not the one approved, for example that its bases differ [TW]. A profile-withdraw `revision_conflict` reads the same way and ends with "Nothing was withdrawn." [TW]. Both are final, with no resend, and re-read the pending version and bases.
+
+**Layout and copy.**
+
+- Codes on their own line use `<span class="rs-code-line"><bdi dir="ltr" class="rs-code">…</bdi></span>`, and no block box carries `dir="ltr"`. This covers reason codes, Document cell lines, blocker reasons, Line standing, digests, counted source and voided-run lists. Run-ID buttons are `inline-block`, so their `bdi` stays inline.
+- Buttons:
+  - `.live-buttons`, `.live-primary` and `.live-secondary` are scoped to `.rs-service` and use the design tokens.
+  - Every row opener is secondary. The primaries are "Start a run" in the Runs head and the send button in a confirm step.
+  - `aria-disabled` buttons use muted text, the row border and the hover surface.
+- Profile:
+  - with a pending proposal at ≥880px the grid has two equal columns, and actions span both with content-width buttons;
+  - one column below 880px;
+  - scope rule and price evidence are nowrap codes again;
+  - the profile name is its own row ("Profile name" [TW]). The pending v2 legitimately carries the fixed profile-format name `reconcile-profile-v1`; the binding was correct;
+  - an undecided version reads "Not decided yet" [TW].
+- Voided run:
+  - only the reason under the blocked void button remains;
+  - the refusal blocks and the two-person sentence are omitted;
+  - the four unavailable action rows collapse into "This run is voided, so it takes no further steps."
+- Pending void is an h5 at 16/600 with margin-block 16px/8px. Document-heading codes are 18/600.
+- The pending correction row is "Proposed" [TW]. History dates read "Proposed …"/"Decided …" [TW].
+- Run-ID buttons in tables have padding-block 12px and margin-block −12px, reset to 0 in the stacked layout below 640px. Cells are top-aligned.
+- Each outcome is also written as text under the heading that receives focus (`[data-outcome]`), with IDs and codes in mono isolates.
+- The rights-block two-person sentence stays. Flow leads read "Needs another person with the right to approve." [TW] and are omitted when every row is blocked.
+- Blocked text reads "…run `sample-recon-open` at `r2` — Run still open `run_open`" with codes in isolates.
+- `docKey` is memoised from its name; the `onState` effect depends on primitives only and has no eslint override. Profile review items are reported only when the profile read succeeds, which is the installation workspace.
+
+**Owner-delegated terminology decisions (2026-12-03).**
+
+- EN "Start a run" replaces "Open a run" for creating a run, including the result sentence "Run {run} started."
+- KO internal cost is 원가 and residual is 차액, which the existing strings already used.
+- AR void is إلغاء, replacing إبطال and its derived forms, which M01 uses for grant revocation.
+- The typed line ID is kept for line check.
+- A correction approval does not auto-close pending voids (current server behaviour).
+- All new strings are marked [TW].
+
+**Live `invalid_stage` coverage.** Withdrawing a proposal while another person's approval is on its confirm step no longer reaches the server: the client guard stops it. The `invalid_stage` explanation is now rendered with a route fixture.
+
+
+**Validation (2026-12-03, macOS arm64, Node 25.9.0).**
+
+| Check | Result |
+| --- | --- |
+| Console `tsc --noEmit` | PASS |
+| `npm test` | 1764 tests: 1759 pass, 5 skipped, 0 fail |
+| `npm run build` and `tools/verify-build.mjs` | PASS (440 hashes) |
+| Go tests | Not run; no Go file changed |
+| Rendered QA (Playwright 1.59.1, Chromium headless shell 1243; script and PNGs in the session scratchpad, not committed; captures after `scrollTo(0, 0)`) | 2098 checks, 0 failed, 100 screenshots |
+
+- The API for this QA was `hb-api --seed sample` on 8850, built from the HYB-468 branch at `69c2f589`, because the server must accept `bases`. Vite ran on 8851.
+- QA checks added:
+  - no block box with `dir="ltr"`;
+  - AR and EN code lines start within 4px of their cell's inline-start edge;
+  - at most one primary outside a confirm step;
+  - buttons and table run-ID buttons at least 44px tall;
+  - the `aria-disabled` surface;
+  - pending void h5 16/600 at 16px/8px, and document-heading codes 18/600;
+  - the profile grid columns, action span and nowrap codes;
+  - outcome text under the focused heading for run, correction and profile;
+  - the voided-run layout.
+- Live runs:
+  - a withdrawn proposal is not approved: no POST, and the section is re-read;
+  - with a proposal withdrawn and re-proposed as v2 with other bases, the open approval sends no POST, the section is re-read and the new bases are shown;
+  - a live profile approval carrying `bases` is accepted ("Profile v2 is now active.").
+- With fixtures:
+  - `approval_stale` carries the shown bases and re-reads the version and bases, with no resend;
+  - a profile-withdraw `revision_conflict` carries the bases, is final and re-reads;
+  - the lost-right closing is followed by a `/profile` read;
+  - `invalid_stage` (EN, AR) is rendered.
+
+**Still UNVERIFIED:** a screen reader; the TW review of [TW] strings; the ui-designer and security re-reviews; owner review; this console against HYB-468 once it is merged into main. Until HYB-468 merges, a server at this branch's base answers `invalid_request` to the extra `bases` field, so this change must merge after HYB-468.

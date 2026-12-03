@@ -11,6 +11,17 @@ export function Code({ v, long = false }: { v: string; long?: boolean }) {
   return v ? <bdi dir="ltr" className={long ? "rs-code rs-code-long" : "rs-code"}>{v}</bdi> : <>—</>;
 }
 
+export function Marked({ text, codes }: { text: string; codes: string[] }) {
+  const known = [...new Set(codes.filter(Boolean))].sort((a, b) => b.length - a.length);
+  if (known.length === 0) return <>{text}</>;
+  const pattern = new RegExp("(" + known.map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")");
+  return <>{text.split(pattern).map((part, n) => (n % 2 ? <Code key={n} v={part} /> : part))}</>;
+}
+
+export function CodeLine({ v, long = false }: { v: string; long?: boolean }) {
+  return <span className="rs-code-line"><Code v={v} long={long} /></span>;
+}
+
 export function Path({ v }: { v: string }) {
   const parts = v.split(":");
   return <bdi dir="ltr" className="rs-code rs-path">{parts.map((p, n) => <Fragment key={n}><span>{p}{n < parts.length - 1 ? ":" : ""}</span>{n < parts.length - 1 && <wbr />}</Fragment>)}</bdi>;
@@ -33,7 +44,7 @@ export function Facts({ rows, id }: { rows: [string, ReactNode][]; id?: string }
 }
 
 export function Reason({ text, code, id }: { text: string; code: string; id?: string }) {
-  return <li id={id}><span className="rs-reason-text">{text}</span> <Code v={code} /></li>;
+  return <li id={id}><span className="rs-reason-text">{text}</span><CodeLine v={code} /></li>;
 }
 
 const failureKey: Record<ReadFailure, "permission" | "session" | "notFound" | "notClosed" | "failed"> = {

@@ -433,6 +433,9 @@ func sourceIntakePublication(filename string, fn *ast.FuncDecl, sel *ast.Selecto
 	if filename == "intakecmds.go" && fn.Name.Name == "publishSource" && sel.Sel.Name == "Publish" && fn.Recv != nil {
 		return true
 	}
+	if filename == "reconcileseed.go" {
+		return reconcileSeedPublication(fn, sel)
+	}
 	if filename != "candidatesourceflow.go" || fn.Name.Name != "assembleSourceLocked" || sel.Sel.Name != "Publish" || fn.Recv == nil || len(fn.Recv.List) != 1 || len(fn.Recv.List[0].Names) != 1 {
 		return false
 	}
@@ -450,6 +453,58 @@ func sourceIntakePublication(filename string, fn *ast.FuncDecl, sel *ast.Selecto
 	}
 	base, ok := owner.X.(*ast.Ident)
 	return ok && base.Name == fn.Recv.List[0].Names[0].Name
+}
+
+func reconcileSeedPublication(fn *ast.FuncDecl, sel *ast.SelectorExpr) bool {
+	if fn.Name.Name != "document" || sel.Sel.Name != "Publish" || fn.Recv == nil || len(fn.Recv.List) != 1 || len(fn.Recv.List[0].Names) != 1 {
+		return false
+	}
+	pointer, ok := fn.Recv.List[0].Type.(*ast.StarExpr)
+	if !ok {
+		return false
+	}
+	if typeName, ok := pointer.X.(*ast.Ident); !ok || typeName.Name != "reconcileSeed" {
+		return false
+	}
+	owner, ok := sel.X.(*ast.SelectorExpr)
+	if !ok || owner.Sel.Name != "intake" {
+		return false
+	}
+	producer, ok := owner.X.(*ast.SelectorExpr)
+	if !ok || producer.Sel.Name != "p" {
+		return false
+	}
+	base, ok := producer.X.(*ast.Ident)
+	return ok && base.Name == fn.Recv.List[0].Names[0].Name
+}
+
+func TestTheReconcileSeedPublicationExceptionIsExact(t *testing.T) {
+	for _, tc := range []struct {
+		name, file, receiver, function, expression string
+		want                                       bool
+	}{
+		{"the seed document", "reconcileseed.go", "seed *reconcileSeed", "document", "seed.p.intake.Publish", true},
+		{"another file", "reconcileread.go", "seed *reconcileSeed", "document", "seed.p.intake.Publish", false},
+		{"another function", "reconcileseed.go", "seed *reconcileSeed", "open", "seed.p.intake.Publish", false},
+		{"another receiver type", "reconcileseed.go", "seed *Server", "document", "seed.p.intake.Publish", false},
+		{"a value receiver", "reconcileseed.go", "seed reconcileSeed", "document", "seed.p.intake.Publish", false},
+		{"another owner", "reconcileseed.go", "seed *reconcileSeed", "document", "seed.p.outbox.Publish", false},
+		{"another producer", "reconcileseed.go", "seed *reconcileSeed", "document", "seed.q.intake.Publish", false},
+		{"another base", "reconcileseed.go", "seed *reconcileSeed", "document", "other.p.intake.Publish", false},
+		{"another selector", "reconcileseed.go", "seed *reconcileSeed", "document", "seed.p.intake.Seal", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			file, err := parser.ParseFile(token.NewFileSet(), tc.file, "package server; func ("+tc.receiver+") "+tc.function+"() { _ = "+tc.expression+" }", 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			fn := file.Decls[0].(*ast.FuncDecl)
+			sel := fn.Body.List[0].(*ast.AssignStmt).Rhs[0].(*ast.SelectorExpr)
+			if got := sourceIntakePublication(tc.file, fn, sel); got != tc.want {
+				t.Fatal("restricted selector exception", got, tc.want)
+			}
+		})
+	}
 }
 
 func TestSourceIntakePublicationExceptionIsExact(t *testing.T) {

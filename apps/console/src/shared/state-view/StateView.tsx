@@ -42,7 +42,7 @@ export function StateView({ l, evidence, actions = [], axis, fromAction = false,
         </dl>
       )}
       {text.unbalanced && <p className="state-view-note state-view-unbalanced">{pick(l, misc.unbalanced)}</p>}
-      {offered.length === 0 && <p className="state-view-note">{text.guidance}</p>}
+      {(offered.length === 0 || evidence.kind === "signed-out" || evidence.kind === "session-ended") && <p className="state-view-note">{text.guidance}</p>}
       {note && <p className="state-view-note">{note}</p>}
       {offered.length > 0 && (
         <div className="state-view-actions">

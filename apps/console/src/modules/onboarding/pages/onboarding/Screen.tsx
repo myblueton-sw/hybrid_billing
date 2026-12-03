@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { SignedOut, isSignedOut } from "../../../../shared/state-view/SignedOut";
 import type { Locale } from "../../../../shared/types";
 import { text } from "../../../../shared/copy";
 import { connection, ServiceError, type Connection } from "../connections/api";
@@ -151,7 +152,8 @@ export default function Onboarding({
             )
           : ""}
       </p>
-      {error && (
+      {isSignedOut(error) && <SignedOut l={locale} />}
+      {error && !isSignedOut(error) && (
         <section role="alert">
           <h2>
             {c(

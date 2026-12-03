@@ -1,4 +1,5 @@
 import { CreateDraft } from "./drafts/Create";
+import { SignedOut, requeryBlock } from "../../../../shared/state-view/SignedOut";
 import { DraftOutcomes } from "./drafts/Outcomes";
 import { useDrafts } from "./drafts/use-drafts";
 import { decisionFamily } from "./decision-api";
@@ -330,7 +331,7 @@ function ApprovalScreen({
             </small>
           </label>
           <button type="submit">{t(l, "Search", "검색", "بحث")}</button>
-          <button type="button" onClick={refresh}>
+          <button {...requeryBlock(current?.error === "unauthenticated")} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
             {t(l, "New query", "새 조회", "استعلام جديد")}
           </button>
         </form>
@@ -379,6 +380,8 @@ function ApprovalScreen({
             "جارٍ التحقق من استجابة القراءة لهذا العرض.",
           )}
         </p>
+      ) : current?.error === "unauthenticated" ? (
+        <SignedOut l={l} />
       ) : current?.error ? (
         <section role="alert" className="b09-error">
           <h2>

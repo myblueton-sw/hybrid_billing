@@ -168,3 +168,37 @@
   border: 2px solid var(--hb-ink);
   font-weight: 600;
 }
+.state-view:is([data-kind="signed-out"], [data-kind="session-ended"]) .state-view-actions > :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding-block: 0;
+  padding-inline: 16px;
+  border: 1px solid var(--border-control);
+  border-radius: 0;
+  background: var(--surface-page);
+  color: var(--hb-ink);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.state-view:is([data-kind="signed-out"], [data-kind="session-ended"]) .state-view-actions > :is(a, button):hover {
+  background: var(--surface-hover);
+}
+.state-view:is([data-kind="signed-out"], [data-kind="session-ended"]) .state-view-actions > :is(a, button):focus-visible {
+  outline: var(--hb-focus-w) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+@container (max-width: 600px) {
+  .state-view:is([data-kind="signed-out"], [data-kind="session-ended"]) .state-view-actions {
+    align-items: flex-start;
+  }
+}
+button[data-blocked="signed-out"][aria-disabled="true"],
+button[data-blocked="signed-out"][aria-disabled="true"]:hover {
+  cursor: not-allowed;
+  color: var(--hb-text-faint);
+  border-color: var(--hb-line-row);
+  background: var(--c-subtle);
+}

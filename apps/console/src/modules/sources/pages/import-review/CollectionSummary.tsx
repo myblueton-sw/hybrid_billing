@@ -157,7 +157,7 @@ export default function CollectionSummary({
           e instanceof ReadError ? e : new ReadError("service_unavailable");
         if (
           error.httpStatus === 403 ||
-          ["permission_changed", "reader_revoked", "scope_denied"].includes(
+          ["permission_changed", "reader_revoked", "scope_denied", "unauthenticated"].includes(
             error.code,
           )
         )

@@ -215,6 +215,10 @@ export async function loadStatus(
     aborted();
     throw new ReadError("invalid_response", "", response.status);
   }
+  if (response.status === 401) {
+    await response.body?.cancel().catch(() => {});
+    throw new ReadError("unauthenticated", "", 401);
+  }
   let result: unknown;
   try {
     result = await body(response);

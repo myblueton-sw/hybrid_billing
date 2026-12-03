@@ -131,6 +131,10 @@ export async function load(q: Query, signal: AbortSignal): Promise<ReadResult> {
     aborted();
     throw new ReadError("invalid_response");
   }
+  if (response.status === 401) {
+    await response.body?.cancel().catch(() => {});
+    throw new ReadError("unauthenticated");
+  }
   if (response.status === 404 || response.status === 501) {
     await response.body?.cancel().catch(() => {});
     return { kind: "unconnected" };

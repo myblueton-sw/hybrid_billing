@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { SignedOut, isSignedOut } from "../../../../shared/state-view/SignedOut";
 import type { Locale } from "../../../../shared/types";
 import { text } from "../../../../shared/copy";
 import {
@@ -322,7 +323,8 @@ export default function Reconciliation({
                 )
               : ""}
       </div>
-      {error && (
+      {isSignedOut(error) && <SignedOut l={l} />}
+      {error && !isSignedOut(error) && (
         <section role="alert" className="rec-error">
           <h3>
             {copy(

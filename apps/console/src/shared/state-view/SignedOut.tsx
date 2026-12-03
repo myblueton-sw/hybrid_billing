@@ -1,0 +1,56 @@
+import type { Locale } from "../types";
+import { useService } from "../../service/context";
+import { misc, pick } from "./copy";
+import { StateView } from "./StateView";
+
+export const signedOutTitleId = "signed-out-title";
+
+export function signInHref(l: Locale, at: { search: string; hash: string }): string {
+  const query = new URLSearchParams(at.search);
+  query.set("service", "api");
+  query.set("lang", l);
+  return `?${query.toString()}${at.hash}`;
+}
+
+export function SignedOut({ l, headingLevel = 2, at }: {
+  l: Locale;
+  headingLevel?: 2 | 3 | 4;
+  at?: { search: string; hash: string };
+}) {
+  const service = useService();
+  if (service) {
+    const end = service.endSession ?? service.signOut;
+    return (
+      <StateView
+        l={l}
+        id="signed-out"
+        headingLevel={headingLevel}
+        evidence={{ kind: "session-ended" }}
+        actions={[{ label: pick(l, misc.signInAgain), onPress: end }]}
+      />
+    );
+  }
+  const where = at ?? (typeof location === "undefined" ? { search: "", hash: "" } : location);
+  return (
+    <StateView
+      l={l}
+      id="signed-out"
+      headingLevel={headingLevel}
+      evidence={{ kind: "signed-out" }}
+      actions={[{ label: pick(l, misc.signIn), href: signInHref(l, where) }]}
+    />
+  );
+}
+
+export function PreviewLabel({ l }: { l: Locale }) {
+  return <span className="preview-session-label">{pick(l, misc.preview)}</span>;
+}
+
+export function isSignedOut(error: unknown): boolean {
+  if (error === "unauthenticated") return true;
+  return typeof error === "object" && error !== null && (error as { code?: unknown }).code === "unauthenticated";
+}
+
+export function requeryBlock(blocked: boolean) {
+  return blocked ? { "aria-disabled": true as const, "aria-describedby": signedOutTitleId, "data-blocked": "signed-out" } : {};
+}

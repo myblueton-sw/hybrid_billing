@@ -487,3 +487,20 @@ test("accepts v2 final gross rows but refuses a cross-stage amount basis",()=>{
  r.kind="billing_result";
  assert.equal(valid(d,q()),false);
 });
+test("a missing session is named unauthenticated before body parsing, and other refusals keep their codes", async () => {
+  const is = (code: string) => (e: unknown) => e instanceof ServiceError && e.code === code;
+  for (const response of [
+    () => new Response(JSON.stringify({ code: "unauthenticated", request_id: "r1" }), { status: 401 }),
+    () => new Response("", { status: 401 }),
+    () => new Response(JSON.stringify({ code: "unauthenticated" }), { status: 400 }),
+  ])
+    await withFetch(async () => response(), async () => {
+      await assert.rejects(load(q(), signal()), is("unauthenticated"));
+    });
+  await withFetch(async () => new Response(JSON.stringify({ code: "csrf_refused" }), { status: 403 }), async () => {
+    await assert.rejects(load(q(), signal()), is("permission_denied"));
+  });
+  await withFetch(async () => new Response(JSON.stringify({}), { status: 503 }), async () => {
+    await assert.rejects(load(q(), signal()), is("service_unavailable"));
+  });
+});

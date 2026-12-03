@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { SignedOut, requeryBlock } from "../../../../shared/state-view/SignedOut";
 import type { Locale } from "../../../../shared/types";
 import {
   query,
@@ -281,7 +282,7 @@ export default function Screen({
             </small>
           </label>
           <button type="submit">{t(l, "Search", "검색", "بحث")}</button>
-          <button type="button" onClick={refresh}>
+          <button {...requeryBlock(current?.error === "unauthenticated")} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
             {t(l, "New query", "새 조회", "استعلام جديد")}
           </button>
         </form>
@@ -358,6 +359,8 @@ export default function Screen({
             </a>
           </div>
         </section>
+      ) : current?.error === "unauthenticated" ? (
+        <SignedOut l={l} />
       ) : phase === "error" ? (
         <section className="b10-error">
           <h2>

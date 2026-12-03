@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { SignedOut, requeryBlock } from "../../../../shared/state-view/SignedOut";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
 import SlowReadHint from "../../../../shared/SlowReadHint";
 import { setNavigationGuard } from "../../../../shared/navigation";
@@ -375,7 +376,7 @@ export default function Screen({
             </option>
           </select>
         </label>
-        <button onClick={refresh}>
+        <button {...requeryBlock(current?.error === "unauthenticated")} onClick={current?.error === "unauthenticated" ? undefined : refresh}>
           {t(l, "New query", "새 조회", "استعلام جديد")}
         </button>
         {data && (
@@ -400,7 +401,8 @@ export default function Screen({
           <SlowReadHint locale={l} />
         </p>
       )}
-      {current?.error && (
+      {current?.error === "unauthenticated" && <SignedOut l={l} />}
+      {current?.error && current.error !== "unauthenticated" && (
         <div className="infra-feedback" role="alert">
           <h2>
             {t(l, "Source unavailable", "원천 조회 불가", "المصدر غير متاح")}

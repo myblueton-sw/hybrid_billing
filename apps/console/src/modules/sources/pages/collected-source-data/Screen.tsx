@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { SignedOut, isSignedOut, requeryBlock } from "../../../../shared/state-view/SignedOut";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
 import SlowReadHint from "../../../../shared/SlowReadHint";
 import type { Locale } from "../../../../shared/types";
@@ -286,7 +287,7 @@ export default function CollectedSource({
             </option>
           </select>
         </label>
-        <button onClick={refresh} disabled={!data && !error}>
+        <button {...requeryBlock(isSignedOut(error))} onClick={isSignedOut(error) ? undefined : refresh} disabled={!data && !error}>
           {t(l, "Refresh query", "새로 조회", "تحديث الاستعلام")}
         </button>
         <a href={focusHref("/home", params, data?.snapshot)}>
@@ -319,7 +320,8 @@ export default function CollectedSource({
           </p>
         </section>
       )}
-      {error && (
+      {isSignedOut(error) && <SignedOut l={l} />}
+      {error && !isSignedOut(error) && (
         <section role="alert">
           <h2>
             {t(

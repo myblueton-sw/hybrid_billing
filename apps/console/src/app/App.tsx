@@ -29,6 +29,7 @@ import { titles, menuNames, local, tabLabel } from "../planning/copy";
 import ScreenBody from "./ScreenBody";
 import { useService } from "../service/context";
 import ReviewPanel from "../shared/ReviewPanel";
+import { PreviewLabel } from "../shared/state-view/SignedOut";
 import HeaderSelect from "./HeaderSelect";
 import * as credits from "../modules/history/pages/credits-cases/copy";
 import {
@@ -672,6 +673,7 @@ export default function App() {
                           )}
           </span>
         </span>
+        {!serviceSession && <PreviewLabel l={l} />}
         {!mobile && headerActions}
         {mobile && (
           <button

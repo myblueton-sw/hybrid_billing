@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { SignedOut, isSignedOut } from "../../../../shared/state-view/SignedOut";
 import type { Locale } from "../../../../shared/types";
 import { text } from "../../../../shared/copy";
 import {
@@ -184,7 +185,8 @@ export default function EvidenceScreen({
           </p>
         </section>
       )}
-      {error && (
+      {isSignedOut(error) && <SignedOut l={l} />}
+      {error && !isSignedOut(error) && (
         <section role="alert" className="evidence-notice">
           <h2>
             {c(

@@ -476,7 +476,7 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
     const shown = shellLocale(hash, locale);
     const signOut = () => { setLocale(shown); void signOutIn(shown); };
     return (
-      <ServiceContext.Provider value={{ session, signOut, stepUp, client: authenticatedClient }}>
+      <ServiceContext.Provider value={{ session, signOut, endSession: () => retireAuthentication(session), stepUp, client: authenticatedClient }}>
         <ServiceAccountRecoveryProvider client={authenticatedClient!} session={session} isCurrentSession={matchesSession}>
         <SessionStrip locale={shown} session={session} onSignOut={signOut} />
         {app}

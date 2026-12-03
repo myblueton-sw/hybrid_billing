@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo } from "react";
 import { adminClient, type AdminClient, type StepUp } from "./admin";
 import type { Session } from "./api";
 
-export type ServiceSession = { session: Session; signOut: () => void; stepUp?: StepUp; client?: AdminClient };
+export type ServiceSession = { session: Session; signOut: () => void; endSession?: () => void; stepUp?: StepUp; client?: AdminClient };
 
 export const ServiceContext = createContext<ServiceSession | null>(null);
 

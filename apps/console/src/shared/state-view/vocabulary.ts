@@ -16,11 +16,13 @@ export type Evidence =
   | { kind: "blocked"; code?: string; basis?: string; owner?: string; condition?: string }
   | { kind: "outcome-unknown"; requestId?: string; lookedUp?: string }
   | { kind: "partial"; counts?: Counts }
-  | { kind: "failure"; explanation?: string; requestId?: string; retrySafe?: boolean };
+  | { kind: "failure"; explanation?: string; requestId?: string; retrySafe?: boolean }
+  | { kind: "signed-out" }
+  | { kind: "session-ended" };
 
 export type StateKind = Evidence["kind"];
 
-export const stateKinds: readonly StateKind[] = ["loading", "verified-zero", "none", "not-received", "unsupported", "denied", "stale", "blocked", "outcome-unknown", "partial", "failure"];
+export const stateKinds: readonly StateKind[] = ["loading", "verified-zero", "none", "not-received", "unsupported", "denied", "stale", "blocked", "outcome-unknown", "partial", "failure", "signed-out", "session-ended"];
 
 export type Fact = { label: string; text: string; missing: boolean; machine: boolean; prose: boolean };
 

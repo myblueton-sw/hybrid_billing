@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { SignedOut, isSignedOut } from "../../../../shared/state-view/SignedOut";
 import "./service.css";
 import UploadReview from "./UploadReview";
 import { receptionScope, validIntent, type UploadIntent } from "./review";
@@ -272,7 +273,8 @@ export default function LiveImports({
           )}
         </p>
       )}
-      {error && (
+      {isSignedOut(error) && <SignedOut l={l} />}
+      {error && !isSignedOut(error) && (
         <div role="alert" ref={alert} tabIndex={-1}>
           <strong>
             {copy(

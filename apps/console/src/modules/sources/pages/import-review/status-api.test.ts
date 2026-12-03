@@ -300,3 +300,15 @@ test("versions, providers and source windows require canonical producer ordering
     2,
   );
 });
+test("a missing session is named unauthenticated before body validation", async (t) => {
+  const original = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = original;
+  });
+  for (const body of [JSON.stringify({ code: "unauthenticated", request_id: "r" }), ""]) {
+    globalThis.fetch = async () => new Response(body, { status: 401 });
+    await assert.rejects(loadStatus(scope, new AbortController().signal), (e: unknown) => e instanceof ReadError && e.code === "unauthenticated" && e.httpStatus === 401);
+  }
+  globalThis.fetch = async () => new Response(JSON.stringify({ code: "csrf_refused" }), { status: 403 });
+  await assert.rejects(loadStatus(scope, new AbortController().signal), (e: unknown) => e instanceof ReadError && e.code === "invalid_response");
+});

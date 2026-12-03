@@ -497,3 +497,22 @@ test("admitted quarantine cannot omit its validated declaration", () => {
     rejected(b, request);
   }
 });
+test("a missing session is named unauthenticated before body validation, and other refusals keep their codes", async (t) => {
+  const original = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = original;
+  });
+  const code = async (response: () => Response) => {
+    globalThis.fetch = async () => response();
+    try {
+      await load(q, new AbortController().signal);
+      return "loaded";
+    } catch (e) {
+      return e instanceof ReadError ? e.code : "other";
+    }
+  };
+  assert.equal(await code(() => new Response(JSON.stringify({ code: "unauthenticated", retry: false, next_action: "obtain_new_access_answer", request_id: "r" }), { status: 401 })), "unauthenticated");
+  assert.equal(await code(() => new Response("", { status: 401 })), "unauthenticated");
+  assert.equal(await code(() => new Response(JSON.stringify({ code: "csrf_refused" }), { status: 403, headers: { "content-type": "application/json" } })), "invalid_response");
+  assert.equal(await code(() => new Response(JSON.stringify({ error: "scope_denied", request_id: "a".repeat(32) }), { status: 403, headers: { "content-type": "application/json" } })), "scope_denied");
+});

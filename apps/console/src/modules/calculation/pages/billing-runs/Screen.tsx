@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { SignedOut, requeryBlock } from "../../../../shared/state-view/SignedOut";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
 import SlowReadHint from "../../../../shared/SlowReadHint";
 import type { Locale } from "../../../../shared/types";
@@ -278,14 +279,16 @@ export default function Screen({
           </small>
         </label>
         <button type="submit">{t(l, "Search", "검색", "بحث")}</button>
-        <button
+        <button {...requeryBlock(current?.error === "unauthenticated")}
           type="button"
-          onClick={() => fresh(new URLSearchParams(params))}
+          onClick={current?.error === "unauthenticated" ? undefined : () => fresh(new URLSearchParams(params))}
         >
           {t(l, "New query", "새 조회", "استعلام جديد")}
         </button>
       </form>
-      {current?.error ? (
+      {current?.error === "unauthenticated" ? (
+        <SignedOut l={l} />
+      ) : current?.error ? (
         <section role="alert" className="b08-error">
           <h2>
             {denied

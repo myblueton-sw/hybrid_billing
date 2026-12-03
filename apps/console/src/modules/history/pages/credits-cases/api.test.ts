@@ -611,3 +611,19 @@ test("invalid or aborted requests cannot publish and query identity is captured 
     },
   );
 });
+test("a missing session is named unauthenticated before body parsing, and other refusals keep their codes", async () => {
+  for (const response of [
+    () => new Response(JSON.stringify({ code: "unauthenticated", request_id: "r1" }), { status: 401 }),
+    () => new Response("", { status: 401 }),
+    () => new Response(JSON.stringify({ error: "unauthenticated" }), { status: 400 }),
+  ])
+    await mock(async () => response(), async () => {
+      await assert.rejects(load(request(), signal()), error("unauthenticated"));
+    });
+  await mock(async () => new Response(JSON.stringify({ code: "csrf_refused" }), { status: 403 }), async () => {
+    await assert.rejects(load(request(), signal()), error("permission_denied"));
+  });
+  await mock(async () => new Response(JSON.stringify({}), { status: 503 }), async () => {
+    await assert.rejects(load(request(), signal()), error("service_unavailable"));
+  });
+});

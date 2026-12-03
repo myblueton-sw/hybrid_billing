@@ -118,7 +118,7 @@ func (s *Server) Start() error {
 			step{"trust-grants", func() (bool, error) { return true, s.seedTrustGrants(now) }},
 			step{"bulk-grants", func() (bool, error) { return true, s.seedBulkGrants(now) }},
 			step{"integration-grants", func() (bool, error) {
-				return true, run(func() error { return s.seedIntegrationGrants(now) }, func() error { return s.seedConnectorGrants(now) }, func() error { return s.seedIntakeGrants(now) }, func() error { return s.seedNormalizeGrants(now) }, func() error { return s.seedReconcileGrants(now) }, s.seedSourceRoles)
+				return true, run(func() error { return s.seedIntegrationGrants(now) }, func() error { return s.seedConnectorGrants(now) }, func() error { return s.seedIntakeGrants(now) }, func() error { return s.seedNormalizeGrants(now) }, func() error { return s.seedReconcileGrants(now) }, func() error { return s.seedContractGrants(now) }, s.seedSourceRoles)
 			}},
 			step{"integrations", func() (bool, error) { return true, s.seedIntegrations(now) }},
 			step{"recovery", func() (bool, error) { return true, s.seedRecovery(now) }},

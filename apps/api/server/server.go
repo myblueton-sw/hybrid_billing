@@ -402,7 +402,7 @@ func New(cfg Config) (*Server, error) {
 			return
 		},
 		func() (err error) {
-			s.lifecycleLimits = ContractLimits()
+			s.lifecycleLimits = cfg.Access.contractLimits()
 			s.lifecycles, err = contracts.NewRegistry(s.lifecycleLimits, s.clock)
 			return
 		},

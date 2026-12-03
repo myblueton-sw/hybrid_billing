@@ -6,7 +6,6 @@ import (
 )
 
 const (
-	contractsShown     = 200
 	contractSeedActor  = "seed"
 	contractSeedReason = "sample seed"
 )
@@ -44,10 +43,6 @@ func (c *contractStore) note(workspace, id, write, actor, reason string) {
 
 func (c *contractStore) written(workspace, id, write string) writeMeta {
 	return c.writes[planKey(workspace, id)+"\x00"+write]
-}
-
-func ContractLimits() contracts.Limits {
-	return contracts.Limits{Contracts: contractsShown, Writes: 200, Reserve: 20, Batch: 8}
 }
 
 func contractDay(year, month, day int) contracts.Day {

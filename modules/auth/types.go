@@ -110,6 +110,16 @@ func ReconcileRights() []Action {
 	return []Action{RunReconciliation, ExplainDifferences, ApproveReconciliation}
 }
 
+const (
+	OperateContractLifecycle Action = "operate_contract_lifecycle"
+	RecordContractEvidence   Action = "record_contract_evidence"
+	ApproveContractChanges   Action = "approve_contract_changes"
+)
+
+func ContractRights() []Action {
+	return []Action{OperateContractLifecycle, RecordContractEvidence, ApproveContractChanges}
+}
+
 const InstallationKind = "installation"
 
 var actions = map[Action]struct{}{
@@ -136,6 +146,7 @@ var actions = map[Action]struct{}{
 	ImportSources: {}, VerifyExtractions: {}, PublishInputs: {}, RetireSources: {},
 	DeclareMappings: {}, AdoptMappings: {}, RunNormalization: {}, ReplaceNormalizedRuns: {}, AdministerSourceRoles: {},
 	RunReconciliation: {}, ExplainDifferences: {}, ApproveReconciliation: {},
+	OperateContractLifecycle: {}, RecordContractEvidence: {}, ApproveContractChanges: {},
 	ProposePricingPolicy: {}, ApprovePricingPolicy: {}, RevokePricingPolicy: {}, UsePricingPolicy: {},
 }
 
@@ -160,7 +171,8 @@ func InstallationAction(action Action) bool {
 		CancelJob, ResolveJobOutcome, AdministerConnectors, OperateCollections, ApproveCollectionCount,
 		ImportSources, VerifyExtractions, PublishInputs, RetireSources,
 		DeclareMappings, AdoptMappings, RunNormalization, ReplaceNormalizedRuns, AdministerSourceRoles,
-		RunReconciliation, ExplainDifferences, ApproveReconciliation:
+		RunReconciliation, ExplainDifferences, ApproveReconciliation,
+		OperateContractLifecycle, RecordContractEvidence, ApproveContractChanges:
 		return true
 	}
 	return false

@@ -156,14 +156,29 @@ func (r *Registry) Usage(workspaceID, name, id string, from, to time.Time) (Resu
 		made.note(owner.spec.Origins)
 		return made
 	}
+	terms := func(group string) settlement {
+		return r.settlementOf(workspaceID, name, owner, group, start, end, settings.rule)
+	}
 	out.Configuration = configuration(owner, start, end, out.Window, settings.bases, part())
 	energy := part()
-	measured, present := measure(owner, GroupEnergy, start, end, out.Window, settings, energy)
+	energyTerms := terms(GroupEnergy)
+	measured, present := measure(owner, GroupEnergy, start, end, out.Window, settings, energy, energyTerms)
 	out.Energy = energyOf(measured, present, out.Window, energy.reasons())
 	for _, group := range usedGroups {
-		if measured, present := measure(owner, group, start, end, out.Window, settings, part()); present {
+		if measured, present := measure(owner, group, start, end, out.Window, settings, part(), terms(group)); present {
 			out.Used = append(out.Used, usedOf(measured, group))
 		}
 	}
+	if overlaps(energyTerms.expired, start, end) {
+		out.retentionExceeded()
+	}
 	return out, nil
+}
+
+func (out *Result) retentionExceeded() {
+	out.Configuration.Result, out.Configuration.Reasons = Incomplete, append(out.Configuration.Reasons, SourceRetentionExceeded)
+	out.Energy.Result, out.Energy.Reasons = Incomplete, append(out.Energy.Reasons, SourceRetentionExceeded)
+	for index := range out.Used {
+		out.Used[index].Result, out.Used[index].Reasons = Incomplete, append(out.Used[index].Reasons, SourceRetentionExceeded)
+	}
 }

@@ -382,7 +382,7 @@ func (r *Registry) Fits(current Settings) error {
 		for _, home := range sources {
 			over = over || len(home.assets) > limits.Assets || home.pending > maxProposals
 			for _, owner := range home.assets {
-				over = over || owner.spans > limits.Spans || owner.placed > limits.Placements || len(owner.counters) > limits.Counters || len(owner.groups) > limits.Counters
+				over = over || owner.spans > limits.Spans || owner.placed > limits.Placements || len(owner.counters) > limits.Counters || len(owner.groups) > limits.Counters || len(owner.losses) > limits.Spans
 				for _, meter := range owner.counters {
 					over = over || len(meter.readings) > limits.Readings || meter.spec.MaxGap > limits.MaxGap
 				}

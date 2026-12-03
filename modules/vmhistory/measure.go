@@ -18,6 +18,7 @@ type gauge struct {
 	tolerance int64
 	version   int
 	bases     []string
+	rule      string
 }
 
 type figure struct {
@@ -35,6 +36,7 @@ type outcome struct {
 	uncovered int64
 	figures   []figure
 	total     *big.Int
+	settled   ledger
 }
 
 type tagged struct {
@@ -116,9 +118,9 @@ func seriesOf(meter *counter) string {
 	return "#" + meter.spec.ID
 }
 
-func (owner *asset) still(from, to time.Time, seconds int64) bool {
+func (owner *asset) still(from, to time.Time, seconds int64) []stretch {
 	if owner.spec.Kind != Host || seconds < 1 {
-		return false
+		return nil
 	}
 	reach := time.Duration(seconds) * time.Second
 	low, high := from.Add(-reach), to.Add(reach)
@@ -134,7 +136,14 @@ func (owner *asset) still(from, to time.Time, seconds int64) bool {
 			}
 		}
 	}
-	for _, parts := range series {
+	keys := make([]string, 0, len(series))
+	for key := range series {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	var runs []stretch
+	for _, key := range keys {
+		parts := series[key]
 		sort.Slice(parts, func(a, b int) bool { return parts[a].from.Before(parts[b].from) })
 		for index := 0; index < len(parts); {
 			run := parts[index]
@@ -142,16 +151,16 @@ func (owner *asset) still(from, to time.Time, seconds int64) bool {
 				run.to = parts[index].to
 			}
 			if int64(run.to.Sub(run.from)/time.Second) >= seconds && run.to.After(from) && run.from.Before(to) {
-				return true
+				runs = append(runs, stretch{from: later(run.from, from), to: earlier(run.to, to)})
 			}
 		}
 	}
-	return false
+	return runs
 }
 
-func measure(owner *asset, group string, from, to time.Time, window int64, settings gauge, check *judge) (outcome, bool) {
+func measure(owner *asset, group string, from, to time.Time, window int64, settings gauge, check *judge, terms settlement) (outcome, bool) {
 	out := outcome{result: Incomplete, uncovered: window}
-	var all, inside []stretch
+	var all, inside, lost []stretch
 	var paired []tagged
 	classes := owner.additive()
 	found := map[string]bool{}
@@ -187,7 +196,12 @@ func measure(owner *asset, group string, from, to time.Time, window int64, setti
 			}
 			if part.kind != "" {
 				clean = false
-				if primary {
+				clip := stretch{from: later(part.from, from), to: earlier(part.to, to)}
+				switch {
+				case !primary:
+				case terms.accepts(clip):
+					lost = append(lost, clip)
+				default:
 					found[part.kind] = true
 				}
 				continue
@@ -195,18 +209,26 @@ func measure(owner *asset, group string, from, to time.Time, window int64, setti
 			if primary {
 				paired = append(paired, tagged{stretch: piece, class: class})
 			}
+			amount := part.amount
 			if part.from.Before(from) || part.to.After(to) {
-				clean = false
-				if primary {
-					found[BoundaryNotRead] = true
+				portion, clip, settled := terms.split(meter, part, from, to)
+				if !settled {
+					clean = false
+					if primary {
+						found[BoundaryNotRead] = true
+					}
+					continue
 				}
-				continue
+				amount, piece = portion, clip
+				if primary {
+					out.settled.boundary = append(out.settled.boundary, clip)
+				}
 			}
 			if primary {
 				inside = append(inside, piece)
 			}
-			entry.sum.Add(entry.sum, part.amount)
-			entry.seconds += int64(part.to.Sub(part.from) / time.Second)
+			entry.sum.Add(entry.sum, amount)
+			entry.seconds += seconds(piece)
 			entry.counted = true
 		}
 		entry.full = clean && union(own, from, to) == window
@@ -230,37 +252,67 @@ func measure(owner *asset, group string, from, to time.Time, window int64, setti
 	out.covered = union(inside, from, to)
 	out.uncovered = window - out.covered
 	found[CountersOverlap] = crossed(paired)
-	found[NotRead] = union(all, from, to) < window
+	if unread := gaps(all, from, to); len(unread) > 0 {
+		if found[NotRead] = !terms.acceptsAll(unread); !found[NotRead] {
+			lost = append(lost, unread...)
+		}
+	}
 	for _, reason := range []string{CountersOverlap, CounterReset, CounterDecrease, CounterGap, BoundaryNotRead, NotRead} {
 		if found[reason] {
 			out.reasons = append(out.reasons, reason)
 		}
 	}
 	clean := len(out.reasons) == 0 && out.uncovered == 0
+	blind := len(out.reasons) == 0 && out.uncovered > 0 && len(lost) > 0
+	withheld := false
 	if unstated {
 		out.reasons = append(out.reasons, RoleUnstated)
 	}
 	for _, entry := range out.figures {
-		if clean && entry.meter.spec.Role == RoleRedundant && entry.full && disagree(total, entry.sum, settings.tolerance) {
+		if entry.meter.spec.Role != RoleRedundant || !entry.full {
+			continue
+		}
+		if blind || clean && disagree(total, entry.sum, settings.tolerance) {
 			out.reasons = append(out.reasons, MetersDisagree)
+			withheld = blind
 			break
 		}
 	}
-	if group == GroupEnergy && owner.still(from, to, settings.still) {
-		out.reasons = append(out.reasons, MeterStill)
+	if group == GroupEnergy {
+		standing := false
+		for _, run := range owner.still(from, to, settings.still) {
+			if !terms.accepts(run) {
+				standing = true
+				continue
+			}
+			lost = append(lost, run)
+		}
+		if standing {
+			out.reasons = append(out.reasons, MeterStill)
+		}
+	}
+	if len(lost) > 0 && !withheld {
+		out.settled.unbilled = lost
 	}
 	out.reasons = append(out.reasons, check.reasons()...)
 	if contributes && !found[CountersOverlap] {
 		out.total = total
 	}
-	if len(out.reasons) == 0 {
+	switch {
+	case len(out.reasons) > 0:
+	case len(out.settled.settlements()) > 0:
+		out.result = Settled
+		if out.total == nil {
+			out.total = new(big.Int)
+		}
+	default:
 		out.result = Complete
 	}
 	return out, true
 }
 
 func energyOf(out outcome, present bool, window int64, absent []string) Energy {
-	made := Energy{Result: out.result, Reasons: out.reasons, Covered: out.covered, Uncovered: out.uncovered}
+	made := Energy{Result: out.result, Reasons: out.reasons, Covered: out.covered, Uncovered: out.uncovered, Settlements: out.settled.settlements(), Settled: extent(out.settled.boundary), Unbilled: extent(out.settled.unbilled)}
 	if !present {
 		made.Covered, made.Uncovered, made.Reasons = 0, window, append([]string{NoCounter}, absent...)
 		return made
@@ -279,7 +331,7 @@ func energyOf(out outcome, present bool, window int64, absent []string) Energy {
 }
 
 func usedOf(out outcome, group string) Measured {
-	made := Measured{Quantity: Quantity(group), Unit: groupUnits[group], Result: out.result, Reasons: out.reasons, Covered: out.covered, Uncovered: out.uncovered}
+	made := Measured{Quantity: Quantity(group), Unit: groupUnits[group], Result: out.result, Reasons: out.reasons, Covered: out.covered, Uncovered: out.uncovered, Settlements: out.settled.settlements(), Unbilled: extent(out.settled.unbilled)}
 	for _, entry := range out.figures {
 		listed := CounterAmount{Counter: entry.meter.spec.ID, Role: entry.meter.spec.Role}
 		if entry.counted {

@@ -163,6 +163,7 @@ func (r VoidReason) known() bool {
 
 const (
 	Complete      = "complete"
+	Settled       = "settled"
 	Incomplete    = "incomplete"
 	NotApplicable = "not_applicable"
 
@@ -183,6 +184,10 @@ const (
 	MeterStill      = "meter_still"
 
 	BasisNotBillable = "basis_not_billable"
+
+	SourceRetentionExceeded = "source_retention_exceeded"
+	BoundarySettled         = "boundary_settled"
+	UnbilledSeconds         = "unbilled_seconds"
 )
 
 type Dimension struct {
@@ -217,13 +222,16 @@ type CounterEnergy struct {
 }
 
 type Energy struct {
-	Result    string
-	Reasons   []string
-	Covered   int64
-	Uncovered int64
-	Counters  []CounterEnergy
-	Total     string
-	Joules    string `json:",omitempty"`
+	Result      string
+	Reasons     []string
+	Covered     int64
+	Uncovered   int64
+	Counters    []CounterEnergy
+	Total       string
+	Joules      string   `json:",omitempty"`
+	Settlements []string `json:",omitempty"`
+	Settled     int64    `json:",omitempty"`
+	Unbilled    int64    `json:",omitempty"`
 }
 
 type CounterAmount struct {
@@ -234,14 +242,16 @@ type CounterAmount struct {
 }
 
 type Measured struct {
-	Quantity  Quantity        `json:",omitempty"`
-	Unit      string          `json:",omitempty"`
-	Result    string          `json:",omitempty"`
-	Reasons   []string        `json:",omitempty"`
-	Covered   int64           `json:",omitempty"`
-	Uncovered int64           `json:",omitempty"`
-	Counters  []CounterAmount `json:",omitempty"`
-	Total     string          `json:",omitempty"`
+	Quantity    Quantity        `json:",omitempty"`
+	Unit        string          `json:",omitempty"`
+	Result      string          `json:",omitempty"`
+	Reasons     []string        `json:",omitempty"`
+	Covered     int64           `json:",omitempty"`
+	Uncovered   int64           `json:",omitempty"`
+	Counters    []CounterAmount `json:",omitempty"`
+	Total       string          `json:",omitempty"`
+	Settlements []string        `json:",omitempty"`
+	Unbilled    int64           `json:",omitempty"`
 }
 
 type Result struct {

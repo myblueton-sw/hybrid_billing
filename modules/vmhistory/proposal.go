@@ -19,6 +19,8 @@ const (
 	VoidSpanProposal      ProposalKind = "span_void"
 	VoidPlacementProposal ProposalKind = "placement_void"
 	VoidGroupProposal     ProposalKind = "meter_group_void"
+	ProposeAcceptLoss     ProposalKind = "accept_loss"
+	VoidLossProposal      ProposalKind = "accept_loss_void"
 )
 
 type Proposal struct {
@@ -29,6 +31,7 @@ type Proposal struct {
 	Group     *MeterGroup  `json:",omitempty"`
 	Target    string       `json:",omitempty"`
 	Reason    VoidReason   `json:",omitempty"`
+	Loss      *AcceptLoss  `json:",omitempty"`
 }
 
 type ProposalState string
@@ -79,6 +82,10 @@ func (p Proposal) copied() Proposal {
 		held.Origins = copyOrigins(p.Group.Origins)
 		made.Group = &held
 	}
+	if p.Loss != nil {
+		held := p.Loss.copied()
+		made.Loss = &held
+	}
 	return made
 }
 
@@ -94,6 +101,7 @@ type staged struct {
 	span      *span
 	placement *placement
 	group     MeterGroup
+	loss      AcceptLoss
 }
 
 func (r *Registry) formed(p Proposal) (Proposal, staged, bool) {
@@ -104,7 +112,7 @@ func (r *Registry) formed(p Proposal) (Proposal, staged, bool) {
 	made := Proposal{ID: p.ID, Kind: p.Kind}
 	switch p.Kind {
 	case ProposeSpan:
-		if p.Span == nil || p.Placement != nil || p.Group != nil || p.Target != "" || p.Reason != "" || p.Span.Basis != BasisOperator || len(p.Span.Origins) > 0 {
+		if p.Span == nil || p.Placement != nil || p.Group != nil || p.Loss != nil || p.Target != "" || p.Reason != "" || p.Span.Basis != BasisOperator || len(p.Span.Origins) > 0 {
 			return Proposal{}, out, false
 		}
 		held, formed := r.spanOf(*p.Span)
@@ -113,7 +121,7 @@ func (r *Registry) formed(p Proposal) (Proposal, staged, bool) {
 		}
 		made.Span, out.span = &held.spec, held
 	case ProposePlacement:
-		if p.Placement == nil || p.Span != nil || p.Group != nil || p.Target != "" || p.Reason != "" || p.Placement.Basis != BasisOperator || len(p.Placement.Origins) > 0 {
+		if p.Placement == nil || p.Span != nil || p.Group != nil || p.Loss != nil || p.Target != "" || p.Reason != "" || p.Placement.Basis != BasisOperator || len(p.Placement.Origins) > 0 {
 			return Proposal{}, out, false
 		}
 		held, formed := placementOf(*p.Placement)
@@ -122,7 +130,7 @@ func (r *Registry) formed(p Proposal) (Proposal, staged, bool) {
 		}
 		made.Placement, out.placement = &held.spec, held
 	case ProposeMeterGroup:
-		if p.Group == nil || p.Span != nil || p.Placement != nil || p.Target != "" || p.Reason != "" || len(p.Group.Origins) > 0 {
+		if p.Group == nil || p.Span != nil || p.Placement != nil || p.Loss != nil || p.Target != "" || p.Reason != "" || len(p.Group.Origins) > 0 {
 			return Proposal{}, out, false
 		}
 		group, formed := p.Group.canonical(r.limits)
@@ -130,8 +138,17 @@ func (r *Registry) formed(p Proposal) (Proposal, staged, bool) {
 			return Proposal{}, out, false
 		}
 		made.Group, out.group = &group, group
-	case VoidSpanProposal, VoidPlacementProposal, VoidGroupProposal:
-		if p.Span != nil || p.Placement != nil || p.Group != nil || !validID(p.Target) || (p.Reason != WrongReport && p.Reason != ByOperator) {
+	case ProposeAcceptLoss:
+		if p.Loss == nil || p.Span != nil || p.Placement != nil || p.Group != nil || p.Target != "" || p.Reason != "" {
+			return Proposal{}, out, false
+		}
+		stated, formed := p.Loss.canonical(r.limits)
+		if !formed {
+			return Proposal{}, out, false
+		}
+		made.Loss, out.loss = &stated, stated
+	case VoidSpanProposal, VoidPlacementProposal, VoidGroupProposal, VoidLossProposal:
+		if p.Span != nil || p.Placement != nil || p.Group != nil || p.Loss != nil || !validID(p.Target) || (p.Reason != WrongReport && p.Reason != ByOperator) {
 			return Proposal{}, out, false
 		}
 		made.Target, made.Reason = p.Target, p.Reason
@@ -208,6 +225,8 @@ func (r *Registry) attempt(home *source, p Proposal, made staged, now time.Time,
 		}
 		home.voidSpan(held, p.Reason)
 		return nil, nil
+	case ProposeAcceptLoss, VoidLossProposal:
+		return r.attemptLoss(home, p, made, dry)
 	case VoidPlacementProposal:
 		held := home.placements[p.Target]
 		switch {

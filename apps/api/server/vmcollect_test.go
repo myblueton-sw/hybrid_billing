@@ -425,6 +425,10 @@ func TestExpiredWindowsArriveAsZeroRowPagesAndTheDayCompletes(t *testing.T) {
 			t.Errorf("expired window %d %+v at %s", index, held, w.clock())
 		}
 	}
+	if over := w.energy(vmSecond, vmSecond.Add(time.Hour)); over.Energy.Result != vmhistory.Incomplete || !slices.Contains(over.Energy.Reasons, vmhistory.SourceRetentionExceeded) ||
+		!slices.Contains(over.Configuration.Reasons, vmhistory.SourceRetentionExceeded) {
+		t.Errorf("a result over an expired window %+v", over)
+	}
 	marker := vmPlan{stream: vmhistory.StreamSamples, from: vmSecond, collection: dayID(vmhistory.StreamSamples, vmSecond)}.artifactID()
 	if _, err := w.s.chargeProducer.intake.Artifact("w1", marker); err == nil {
 		t.Error("an expired window registered an artifact")

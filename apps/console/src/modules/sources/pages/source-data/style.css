@@ -161,13 +161,4 @@
   justify-content: end;
   gap: var(--space-24);
 }
-.live-source-screen #confirm-review {
-  font-size: var(--text-16);
-  min-block-size: var(--control-h);
-}
-.live-source-screen #review-status {
-  font-size: var(--text-14);
-}
-.planning-app.live-source-screen #confirm-review { font-size: var(--text-16); min-block-size: var(--control-h); }
-.planning-app.live-source-screen .review-heading #review-status { font-size: var(--text-14); }
 html[dir="rtl"] .source-data .source-date { text-align: right; }

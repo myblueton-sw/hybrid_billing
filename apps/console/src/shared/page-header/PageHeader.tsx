@@ -7,38 +7,42 @@ export type HeaderTag = { label: string; cue: "confirm" | "stale" | "code" | "pl
 
 const breadcrumb = (l: Locale) => (l === "ko" ? "이동 경로" : l === "ar" ? "مسار التنقل" : "Breadcrumb");
 
-export function PageHeader({ l, crumbs, title, status, tags = [], actions, devId }: {
+export function PageHeader({ l, crumbs, title, status, tags = [], description, review, actions, devId }: {
   l: Locale;
   crumbs: Crumb[];
   title: ReactNode;
   status?: HeaderTag;
   tags?: HeaderTag[];
+  description?: ReactNode;
+  review?: ReactNode;
   actions?: ReactNode;
   devId?: string;
 }) {
   const last = crumbs.length - 1;
   return (
-    <header className="planning-page-header page-header">
-      <nav className="crumb page-header-crumbs" aria-label={breadcrumb(l)}>
-        <ol>
-          {crumbs.map((c, i) => (
-            <li key={i}>
-              {i === last ? (
-                <span aria-current="page">{c.label}</span>
-              ) : c.href ? (
-                <a href={c.href}>{c.label}</a>
-              ) : (
-                <span className="page-header-plain">{c.label}</span>
-              )}
-            </li>
-          ))}
-        </ol>
-        {devId && (
-          <bdi dir="ltr" className="crumb-id">
-            {devId}
-          </bdi>
-        )}
-      </nav>
+    <header className="page-header">
+      {crumbs.length > 0 && (
+        <nav className="crumb page-header-crumbs" aria-label={breadcrumb(l)}>
+          <ol>
+            {crumbs.map((c, i) => (
+              <li key={i}>
+                {i === last ? (
+                  <span aria-current="page">{c.label}</span>
+                ) : c.href ? (
+                  <a href={c.href}>{c.label}</a>
+                ) : (
+                  <span className="page-header-plain">{c.label}</span>
+                )}
+              </li>
+            ))}
+          </ol>
+          {devId && (
+            <bdi dir="ltr" className="crumb-id">
+              {devId}
+            </bdi>
+          )}
+        </nav>
+      )}
       <div className="page-header-title">
         <div className="page-header-heading">
           <h1>{title}</h1>
@@ -53,8 +57,10 @@ export function PageHeader({ l, crumbs, title, status, tags = [], actions, devId
             </span>
           ))}
         </div>
-        {actions && <div className="page-header-actions">{actions}</div>}
+        {review && <div className="page-header-review">{review}</div>}
       </div>
+      {description && <p className="page-header-description">{description}</p>}
+      {actions && <div className="page-header-actions">{actions}</div>}
     </header>
   );
 }

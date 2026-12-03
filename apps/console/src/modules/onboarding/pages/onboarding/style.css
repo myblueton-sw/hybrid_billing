@@ -98,10 +98,6 @@
   gap: var(--space-24);
   flex-wrap: wrap;
 }
-.planning-app.live-onboarding-screen #confirm-review {
-  font-size: var(--text-16);
-  min-block-size: var(--control-h);
-}
 @media (max-width: 1023px) {
   .onboarding-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -121,9 +117,6 @@
   .onboarding-stages li {
     flex-basis: 100%;
   }
-}
-.live-onboarding-screen .planning-wizard-layout {
-  display: block;
 }
 .live-onboarding-screen .live-mode-switch {
   display: inline-flex;

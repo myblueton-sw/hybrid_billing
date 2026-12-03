@@ -11,28 +11,7 @@ html[lang="ar"] .overview-shell {
 .overview-shell :is(button, input, select) {
   font-size: var(--text-16);
 }
-.overview-shell .planning-main {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-content: start;
-  column-gap: var(--space-24);
-  padding: var(--space-24) var(--space-32);
-}
-.overview-shell .planning-page-header {
-  grid-column: 1;
-  grid-row: 1;
-  align-self: center;
-  margin: 0;
-}
-.overview-shell .planning-page-header .crumb {
-  display: none;
-}
-.overview-shell .planning-page-header h1 {
-  margin: 0;
-}
 .overview-shell .service-related {
-  grid-column: 1;
-  grid-row: 2;
   margin: var(--space-4) 0 var(--space-12);
 }
 .overview-shell .service-related summary {
@@ -40,55 +19,6 @@ html[lang="ar"] .overview-shell {
   display: list-item;
   align-content: center;
   font-size: var(--text-14);
-}
-.overview-shell .design-review {
-  grid-column: 2;
-  grid-row: 1 / 3;
-  align-self: start;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  font-size: var(--text-14);
-}
-.overview-shell .review-heading {
-  gap: var(--space-12);
-}
-.overview-shell .review-heading > div {
-  flex: none;
-}
-.overview-shell .review-heading strong {
-  display: none;
-}
-.overview-shell .review-heading p {
-  margin: 0;
-  font-size: var(--text-mono-14);
-  white-space: nowrap;
-  font-family: var(--hb-font-mono);
-}
-.overview-shell .review-heading #review-status {
-  font-size: var(--text-14);
-}
-.overview-shell .review-heading #confirm-review {
-  padding: var(--space-8) var(--space-12);
-  min-block-size: var(--control-h);
-  font-size: var(--text-14);
-  border: 1px solid var(--border-input);
-  color: var(--text-body);
-  text-decoration: none;
-}
-.overview-shell .planning-main > div {
-  grid-column: 1 / -1;
-}
-.overview-shell .planning-tabs {
-  margin-block-end: var(--space-16);
-}
-.overview-shell .planning-tabs button {
-  font-size: var(--text-16);
-  padding: var(--space-8) var(--space-16);
-}
-.overview-shell .planning-tabs button[aria-current] {
-  background: var(--surface-base);
-  border-block-end-color: var(--hb-ink);
 }
 .overview-dashboard.unified-overview {
   container: overview / inline-size;
@@ -463,17 +393,7 @@ html[lang="ar"] .overview-shell {
   gap: var(--space-8);
 }
 @media (max-width: 1199px) {
-  .overview-shell .planning-main {
-    grid-template-columns: minmax(0, 1fr);
-    padding: var(--space-24);
-  }
-  .overview-shell .design-review {
-    grid-column: 1;
-    grid-row: auto;
-    margin-block: var(--space-4) var(--space-16);
-  }
   .overview-shell .service-related {
-    grid-row: auto;
     margin-block: var(--space-4) var(--space-8);
   }
   .overview-work-context,
@@ -497,38 +417,6 @@ html[lang="ar"] .overview-shell {
   }
 }
 @media (max-width: 767px) {
-  .overview-shell .planning-main {
-    display: block;
-    padding: var(--space-16);
-  }
-  .overview-shell .planning-page-header {
-    margin-block-end: var(--space-8);
-  }
-  .overview-shell .design-review {
-    margin-block-end: var(--space-12);
-  }
-  .planning-app.overview-shell .review-heading {
-    flex-wrap: wrap;
-    gap: var(--space-8);
-  }
-  .planning-app.overview-shell .review-source-revision {
-    display: inline;
-  }
-  .planning-app.overview-shell .review-heading #review-status {
-    font-size: var(--text-14);
-  }
-  .planning-app.overview-shell #confirm-review {
-    font-size: var(--text-14);
-    min-block-size: var(--control-h);
-    margin: 0;
-  }
-  .overview-shell .planning-tabs {
-    flex-wrap: nowrap;
-    overflow: auto;
-  }
-  .overview-shell .planning-tabs button {
-    flex-shrink: 0;
-  }
   .unified-overview .unified-filters {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -754,7 +642,6 @@ html[lang="ar"] .overview-shell {
   font-weight: var(--weight-regular);
 }
 .overview-shell .unified-picker fieldset label,
-.overview-shell .overview-org-row label,
-.overview-shell .design-review dialog label {
+.overview-shell .overview-org-row label {
   font-size: var(--text-16);
 }

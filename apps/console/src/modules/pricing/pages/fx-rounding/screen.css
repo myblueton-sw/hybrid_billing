@@ -65,7 +65,7 @@
 .b05-screen
   :is(button, input, select, textarea, summary, a, [tabindex]):focus-visible {
   outline: var(--hb-focus-w) solid var(--focus-ring);
-  outline-offset: 3px;
+  outline-offset: var(--focus-offset);
   box-shadow: none;
 }
 .b05-screen .b05-field {
@@ -122,7 +122,7 @@
     textarea
   ):focus-visible {
   outline: var(--hb-focus-w) solid var(--focus-ring);
-  outline-offset: 3px;
+  outline-offset: var(--focus-offset);
   border-color: var(--border-control);
 }
 .b05-screen .b05-primary {
@@ -630,18 +630,6 @@
   }
   .b05-screen .b05-pager button {
     padding-inline: var(--space-8);
-  }
-  .planning-main:has(.b05-screen) .planning-tabs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    overflow: visible;
-    white-space: normal;
-  }
-  .planning-main:has(.b05-screen) .planning-tabs button {
-    min-width: 0;
-    white-space: normal;
-    text-align: center;
-    min-height: var(--control-h);
   }
 }
 

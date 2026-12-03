@@ -60,7 +60,7 @@
 }
 .b08-screen :is(button, input, select, summary, [tabindex]):focus-visible {
   outline: var(--hb-focus-w) solid var(--focus-ring);
-  outline-offset: 3px;
+  outline-offset: var(--focus-offset);
   box-shadow: none;
 }
 .b08-screen label {

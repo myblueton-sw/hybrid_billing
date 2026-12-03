@@ -22,7 +22,7 @@
 .b09-doc-detail, .b09-doc-review, .b09-doc-form { border-block-start:1px solid var(--border-section); padding-block:var(--space-16); margin-block-start:var(--space-16); }
 .b09-documents pre { white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; max-inline-size:100%; font-size:var(--text-13); }
 .b09-doc-feedback { border-block:1px solid var(--border-section); padding-block:var(--space-16); margin-block:var(--space-16); }
-.b09-documents :focus-visible, .b09-doc-attempts :focus-visible { outline:var(--hb-focus-w) solid var(--focus-ring); outline-offset:3px; }
+.b09-documents :focus-visible, .b09-doc-attempts :focus-visible { outline:var(--hb-focus-w) solid var(--focus-ring); outline-offset: var(--focus-offset); }
 @container (min-width:560px) { .b09-doc-field-grid, .b09-doc-facts { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @container (min-width:880px) { .b09-doc-history-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 .b09-screen .b09-request-list .b09-documents button { display:inline-flex; flex-direction:row; align-items:center; justify-content:center; gap:var(--space-8); inline-size:auto; padding:var(--space-8) var(--space-12); border:1px solid var(--border-control); }

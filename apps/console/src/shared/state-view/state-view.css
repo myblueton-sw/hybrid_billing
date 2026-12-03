@@ -20,7 +20,7 @@
 }
 .state-view:focus-visible {
   outline: var(--hb-focus-w) solid var(--focus-ring);
-  outline-offset: var(--hb-focus-offset);
+  outline-offset: var(--focus-offset);
 }
 .state-view-head {
   display: flex;
@@ -188,7 +188,7 @@
 }
 .state-view:is([data-kind="signed-out"], [data-kind="session-ended"]) .state-view-actions > :is(a, button):focus-visible {
   outline: var(--hb-focus-w) solid var(--focus-ring);
-  outline-offset: 2px;
+  outline-offset: var(--focus-offset);
 }
 @container (max-width: 600px) {
   .state-view:is([data-kind="signed-out"], [data-kind="session-ended"]) .state-view-actions {

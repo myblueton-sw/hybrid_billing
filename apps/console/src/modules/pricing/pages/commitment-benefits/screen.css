@@ -66,7 +66,7 @@
 }
 .b06-screen :is(button, input, select, summary, [tabindex]):focus-visible {
   outline: var(--hb-focus-w) solid var(--focus-ring);
-  outline-offset: 3px;
+  outline-offset: var(--focus-offset);
   box-shadow: none;
 }
 .b06-screen label {
@@ -512,27 +512,6 @@
   }
   .b06-screen .b06-counts dd {
     font-size: var(--text-24);
-  }
-  .planning-main:has(.b06-screen) .planning-tabs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: 1fr;
-    overflow: visible;
-    white-space: normal;
-    align-items: stretch;
-  }
-  .planning-main:has(.b06-screen) .planning-tabs button {
-    min-width: 0;
-    white-space: normal;
-    min-height: var(--control-h);
-    height: auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-  }
-  .planning-main:has(.b06-screen) .planning-tabs button[aria-current] {
-    font-weight: var(--weight-strong);
   }
 }
 

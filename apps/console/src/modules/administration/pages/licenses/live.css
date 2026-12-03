@@ -23,7 +23,7 @@
 
 .ops-screen .p07-live .p07-form p { margin:0; }
 .ops-screen .p07-live .p07-form .ops-actions { margin-block-start:0; }
-.p07-errors:focus { outline:var(--hb-focus-w) solid var(--focus-ring); outline-offset:2px; }
+.p07-errors:focus { outline:var(--hb-focus-w) solid var(--focus-ring); outline-offset: var(--focus-offset); }
 .p07-trust { margin-block-start:var(--space-48); padding-block-start:var(--space-32); border-block-start:1px solid var(--border-divider); }
 .p07-trust-panel { margin-block-start:var(--space-24); }
 .p07-lookup { display:flex; flex-wrap:wrap; align-items:flex-end; gap:var(--space-12); margin-block:var(--space-24); }

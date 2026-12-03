@@ -368,19 +368,6 @@ export function Activate({ locale: l, client, token }: { locale: Locale; client:
   );
 }
 
-export function SessionStrip({ locale: l, session, onSignOut }: { locale: Locale; session: Session; onSignOut: () => void }) {
-  return (
-    <div className="service-session" lang={l} dir={l === "ar" ? "rtl" : "ltr"}>
-      <Notice locale={l} />
-      <div className="service-session-row">
-        <span className="service-session-item"><span className="service-session-label">{c.workspace(l)}</span> <bdi dir="ltr">{session.workspace}</bdi></span>
-        <span className="service-session-item service-session-user"><bdi dir="ltr">{session.user}</bdi></span>
-        <button type="button" className="header-control service-signout" onClick={onSignOut}>{c.signOut(l)}</button>
-      </div>
-    </div>
-  );
-}
-
 export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: ServiceClient }) {
   const client = useMemo(() => given ?? serviceClient(), [given]);
   const [locale, setLocale] = useState<Locale>(() => localeOf(location.search));
@@ -478,7 +465,7 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
     return (
       <ServiceContext.Provider value={{ session, signOut, endSession: () => retireAuthentication(session), stepUp, client: authenticatedClient }}>
         <ServiceAccountRecoveryProvider client={authenticatedClient!} session={session} isCurrentSession={matchesSession}>
-        <SessionStrip locale={shown} session={session} onSignOut={signOut} />
+        <div lang={shown} dir={shown === "ar" ? "rtl" : "ltr"}><Notice locale={shown} /></div>
         {app}
         {prompt && (
           <Reauthenticate

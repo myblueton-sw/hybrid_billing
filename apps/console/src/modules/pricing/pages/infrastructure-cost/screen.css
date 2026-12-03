@@ -58,7 +58,7 @@
 }
 .infrastructure-cost :focus-visible {
   outline: var(--hb-focus-w) solid var(--focus-ring);
-  outline-offset: 2px;
+  outline-offset: var(--focus-offset);
 }
 .infra-toolbar {
   display: flex;

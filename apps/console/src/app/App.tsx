@@ -4,7 +4,7 @@ import RemainingEntryShell from "./RemainingEntryShell";
 import { presentationAudience } from "./remaining-screens";
 import { liveScreens } from "./live-screens";
 import { producerContext } from "./review-context";
-import ScreenTabLabel from "./ScreenTabLabel";
+import { screenTabText } from "./ScreenTabLabel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale, Mode } from "../shared/types";
 import { serviceQuery } from "./service-navigation";
@@ -12,6 +12,11 @@ import ServiceNavigation from "./ServiceNavigation";
 import { sectionFor, relatedScreens, navigationLabels } from "./service-ia";
 import { PageHeader } from "../shared/page-header/PageHeader";
 import "../shared/page-header/page-header.css";
+import "../shared/review-panel.css";
+import "../shared/tabs/tabs.css";
+import { useSelectedTabInView } from "../shared/tabs/selected-tab";
+import SessionCluster from "./SessionCluster";
+import "./session-cluster.css";
 import "./service-shell.css";
 import { useLocation, setNavigationGuard } from "../shared/navigation";
 import {
@@ -80,7 +85,8 @@ export default function App() {
   const menuDialog = useRef<HTMLDialogElement>(null),
     jobs = useRef<HTMLDialogElement>(null),
     menuTrigger = useRef<HTMLButtonElement>(null),
-    jobTrigger = useRef<HTMLButtonElement>(null);
+    jobTrigger = useRef<HTMLButtonElement>(null),
+    tabList = useRef<HTMLElement>(null);
   const audience: Audience = developer
     ? audiencePreview
     : presentationAudience(hash);
@@ -139,6 +145,7 @@ export default function App() {
   const tab = tabs.some((t) => t.key === requestedTab)
     ? requestedTab!
     : (tabs[0]?.key ?? "");
+  useSelectedTabInView(tabList, `${screen?.id ?? ""}:${tab}:${l}`);
   const onState = useCallback(
     (state: string, items: string[]) =>
       setView((old) =>
@@ -385,6 +392,9 @@ export default function App() {
         </button>
       </details>
     </div>
+  );
+  const sessionCluster = serviceSession && (
+    <SessionCluster l={l} session={serviceSession.session} onSignOut={serviceSession.signOut} />
   );
   const reviewTools = (
     <details className="planning-review-tools">
@@ -674,7 +684,12 @@ export default function App() {
           </span>
         </span>
         {!serviceSession && <PreviewLabel l={l} />}
-        {!mobile && headerActions}
+        {!mobile && (
+          <div className="planning-header-end">
+            {headerActions}
+            {sessionCluster}
+          </div>
+        )}
         {mobile && (
           <button
             className="planning-mobile-account"
@@ -683,6 +698,7 @@ export default function App() {
             {local(l, ["내 계정", "My account", "حسابي"])}
           </button>
         )}
+        {mobile && sessionCluster}
       </header>
       {developer && reviewTools}
       {portal && (
@@ -712,22 +728,20 @@ export default function App() {
         <main id="main" tabIndex={-1} className="planning-main">
           {route.tool ? (
             <>
-              <header className="planning-page-header">
-                <h1>
-                  {local(l, [
-                    "전체 화면 시안",
-                    "All screen candidates",
-                    "جميع معاينات الشاشات",
-                  ])}
-                </h1>
-                <p>
-                  {local(l, [
-                    "기획 기준 49개 화면 · 각 화면에서 개별 검수",
-                    "49 planning screens · review each screen separately",
-                    "49 شاشة حسب التخطيط · مراجعة كل شاشة منفردة",
-                  ])}
-                </p>
-              </header>
+              <PageHeader
+                l={l}
+                crumbs={[]}
+                title={local(l, [
+                  "전체 화면 시안",
+                  "All screen candidates",
+                  "جميع معاينات الشاشات",
+                ])}
+                description={local(l, [
+                  "기획 기준 49개 화면 · 각 화면에서 개별 검수",
+                  "49 planning screens · review each screen separately",
+                  "49 شاشة حسب التخطيط · مراجعة كل شاشة منفردة",
+                ])}
+              />
               {route.tool === "/help/contribute" ? (
                 <section className="planning-panel">
                   <h2>
@@ -782,6 +796,65 @@ export default function App() {
                 devId={developer ? screen.id : undefined}
                 tags={developer ? [{ label: local(l, ["검토 시안", "Review candidate", "معاينة للمراجعة"]), cue: "plain" }] : []}
                 title={pageTitle}
+                review={
+                  <ReviewPanel
+                    screen={screen.id}
+                    locale={l}
+                    context={JSON.stringify({
+                      shellMode: developer ? "developer" : "service",
+                      profile:
+                        liveOverview ||
+                        liveCollectedSource ||
+                        livePricing ||
+                        liveBilling
+                          ? "collected-focus-samples-v1"
+                          : liveService
+                            ? "local-service-synthetic-v1"
+                            : "planning-preview",
+                      mode,
+                      extensions: [],
+                      audience,
+                      legacy: screen.reactBodies,
+                      scope,
+                      tab,
+                      period:
+                        liveOverview ||
+                        liveCollectedSource ||
+                        livePricing ||
+                        liveBilling
+                          ? (params.get("focus-period") ?? "all")
+                          : (params.get("period") ?? "2026-10"),
+                      organization:
+                        liveOverview ||
+                        liveCollectedSource ||
+                        livePricing ||
+                        liveBilling
+                          ? "server-authorized-focus-accounts"
+                          : (params.get("le") ?? "DEMO-ORG-01"),
+                      currency:
+                        liveOverview ||
+                        liveCollectedSource ||
+                        livePricing ||
+                        liveBilling
+                          ? "source-currencies"
+                          : (params.get("ccy") ?? "USD"),
+                      objectId: route.objectId ?? null,
+                      persona,
+                      scenario,
+                      dirty,
+                      state: view.key === screenKey ? view.state : "{}",
+                      ...(liveInbox ? inboxContext : {}),
+                      ...(liveClaims ? claimContext : {}),
+                      ...(liveCredits ? credits.reviewContext : {}),
+                      ...producerContext(live),
+                    })}
+                    items={
+                      view.key === screenKey && view.items.length
+                        ? view.items
+                        : [`${screen.id}:region:${tab}`]
+                    }
+                  />
+                }
               />
               {relatedScreens(screen.id).some((id) =>
                 allowed.some((s) => s.id === id),
@@ -829,63 +902,6 @@ export default function App() {
                   </nav>
                 </details>
               )}
-              <ReviewPanel
-                screen={screen.id}
-                locale={l}
-                context={JSON.stringify({
-                  shellMode: developer ? "developer" : "service",
-                  profile:
-                    liveOverview ||
-                    liveCollectedSource ||
-                    livePricing ||
-                    liveBilling
-                      ? "collected-focus-samples-v1"
-                      : liveService
-                        ? "local-service-synthetic-v1"
-                        : "planning-preview",
-                  mode,
-                  extensions: [],
-                  audience,
-                  legacy: screen.reactBodies,
-                  scope,
-                  tab,
-                  period:
-                    liveOverview ||
-                    liveCollectedSource ||
-                    livePricing ||
-                    liveBilling
-                      ? (params.get("focus-period") ?? "all")
-                      : (params.get("period") ?? "2026-10"),
-                  organization:
-                    liveOverview ||
-                    liveCollectedSource ||
-                    livePricing ||
-                    liveBilling
-                      ? "server-authorized-focus-accounts"
-                      : (params.get("le") ?? "DEMO-ORG-01"),
-                  currency:
-                    liveOverview ||
-                    liveCollectedSource ||
-                    livePricing ||
-                    liveBilling
-                      ? "source-currencies"
-                      : (params.get("ccy") ?? "USD"),
-                  objectId: route.objectId ?? null,
-                  persona,
-                  scenario,
-                  dirty,
-                  state: view.key === screenKey ? view.state : "{}",
-                  ...(liveInbox ? inboxContext : {}),
-                  ...(liveClaims ? claimContext : {}),
-                  ...(liveCredits ? credits.reviewContext : {}),
-                  ...producerContext(live),
-                })}
-                items={
-                  view.key === screenKey && view.items.length
-                    ? view.items
-                    : [`${screen.id}:region:${tab}`]
-                }
-              />
               {!["U01", "U02"].includes(screen.id) && !liveCollectedSource && (
                 <details
                   className="planning-scope"
@@ -948,112 +964,109 @@ export default function App() {
                   </div>
                 </details>
               )}
+              <nav
+                ref={tabList}
+                className="tab-list planning-tabs"
+                style={
+                  liveService &&
+                  !(
+                    liveOverview ||
+                    liveCollectedSource ||
+                    liveNormalized ||
+                    liveReconcile ||
+                    liveRoles ||
+                    livePricing ||
+                    liveBilling ||
+                    liveInbox ||
+                    liveClaims ||
+                    liveCredits ||
+                    connectionInspection ||
+                    remaining
+                  )
+                    ? { display: "none" }
+                    : undefined
+                }
+                aria-label={local(l, [
+                  "화면 보기",
+                  "Screen views",
+                  "عروض الشاشة",
+                ])}
+              >
+                {tabs.map((t, i) => {
+                  const label = (screen.archetype.includes("wizard") ? `${i + 1}. ` : "") + screenTabText(screen.id, l, t);
+                  return (
+                  <button
+                    key={t.key}
+                    type="button"
+                    data-label={label}
+                    aria-current={tab === t.key ? "page" : undefined}
+                    onClick={() => {
+                      if (
+                        (liveReadWorkbench || connectionInspection) &&
+                        tab === t.key
+                      )
+                        return;
+                      if (liveReadWorkbench || canLeave()) {
+                        if (liveReadWorkbench) setNavigationGuard(null);
+                        if (!livePricing) setDirty(false);
+                        const next = new URLSearchParams(params);
+                        if (connectionInspection)
+                          for (const key of [...next.keys()])
+                            if (key.startsWith("connection-"))
+                              next.delete(key);
+                        location.hash = planningUrl(screen.path, next, {
+                          view: t.key,
+                          ...(screen.id === "U02"
+                            ? { "close-view": t.key }
+                            : {}),
+                        });
+                      }
+                    }}
+                  >
+                    {label}
+                  </button>
+                  );
+                })}
+              </nav>
+              {developer &&
+                screen.id !== "S04" &&
+                ["S01", "S02", "S03", "S04", "S05", "S06"].includes(
+                  screen.id,
+                ) && (
+                  <button
+                    className="live-mode-switch"
+                    onClick={() =>
+                      changeScope({
+                        service: liveService ? "preview" : "local",
+                      })
+                    }
+                  >
+                    {local(
+                      l,
+                      liveService
+                        ? [
+                            "시안 데이터로 전환",
+                            "Switch to preview data",
+                            "التبديل إلى المعاينة",
+                          ]
+                        : [
+                            "로컬 서비스에 연결",
+                            "Connect local service",
+                            "الاتصال بالخدمة المحلية",
+                          ],
+                    )}
+                  </button>
+                )}
               <div
-                className={
-                  screen.archetype.includes("wizard") && !remaining
-                    ? "planning-wizard-layout"
-                    : ""
+                id="content"
+                key={
+                  liveReadWorkbench || remaining
+                    ? screen.id + ":" + l
+                    : screenKey + ":" + tab + (liveService ? ":" + l : "")
                 }
               >
-                <nav
-                  className="planning-tabs"
-                  style={
-                    liveService &&
-                    !(
-                      liveOverview ||
-                      liveCollectedSource ||
-                      liveNormalized ||
-                      liveReconcile ||
-                      liveRoles ||
-                      livePricing ||
-                      liveBilling ||
-                      liveInbox ||
-                      liveClaims ||
-                      liveCredits ||
-                      connectionInspection ||
-                      remaining
-                    )
-                      ? { display: "none" }
-                      : undefined
-                  }
-                  aria-label={local(l, [
-                    "화면 보기",
-                    "Screen views",
-                    "عروض الشاشة",
-                  ])}
-                >
-                  {tabs.map((t, i) => (
-                    <button
-                      key={t.key}
-                      aria-current={tab === t.key ? "page" : undefined}
-                      onClick={() => {
-                        if (
-                          (liveReadWorkbench || connectionInspection) &&
-                          tab === t.key
-                        )
-                          return;
-                        if (liveReadWorkbench || canLeave()) {
-                          if (liveReadWorkbench) setNavigationGuard(null);
-                          if (!livePricing) setDirty(false);
-                          const next = new URLSearchParams(params);
-                          if (connectionInspection)
-                            for (const key of [...next.keys()])
-                              if (key.startsWith("connection-"))
-                                next.delete(key);
-                          location.hash = planningUrl(screen.path, next, {
-                            view: t.key,
-                            ...(screen.id === "U02"
-                              ? { "close-view": t.key }
-                              : {}),
-                          });
-                        }
-                      }}
-                    >
-                      {screen.archetype.includes("wizard") ? `${i + 1}. ` : ""}
-                      <ScreenTabLabel id={screen.id} locale={l} tab={t} />
-                    </button>
-                  ))}
-                </nav>
-                {developer &&
-                  screen.id !== "S04" &&
-                  ["S01", "S02", "S03", "S04", "S05", "S06"].includes(
-                    screen.id,
-                  ) && (
-                    <button
-                      className="live-mode-switch"
-                      onClick={() =>
-                        changeScope({
-                          service: liveService ? "preview" : "local",
-                        })
-                      }
-                    >
-                      {local(
-                        l,
-                        liveService
-                          ? [
-                              "시안 데이터로 전환",
-                              "Switch to preview data",
-                              "التبديل إلى المعاينة",
-                            ]
-                          : [
-                              "로컬 서비스에 연결",
-                              "Connect local service",
-                              "الاتصال بالخدمة المحلية",
-                            ],
-                      )}
-                    </button>
-                  )}
-                <div
-                  id="content"
-                  key={
-                    liveReadWorkbench || remaining
-                      ? screen.id + ":" + l
-                      : screenKey + ":" + tab + (liveService ? ":" + l : "")
-                  }
-                >
-                  <ScreenBody live={live} screen={screen} l={l} params={params} tab={tab} audience={audience} mode={mode} scenario={scenario} scope={scope} portal={portal}
-                    objectId={route.objectId} serviceSession={serviceSession} onState={onState} setDirty={setDirty} canLeave={canLeave} />
-                </div>
+                <ScreenBody live={live} screen={screen} l={l} params={params} tab={tab} audience={audience} mode={mode} scenario={scenario} scope={scope} portal={portal}
+                  objectId={route.objectId} serviceSession={serviceSession} onState={onState} setDirty={setDirty} canLeave={canLeave} />
               </div>
               <p className="planning-legacy-map" hidden={!developer}>
                 {local(l, [
@@ -1069,7 +1082,7 @@ export default function App() {
               </p>
             </>
           ) : (
-            <section className="planning-panel" role="status">
+            <section className="planning-panel planning-unavailable" role="status">
               <h1>
                 {local(l, [
                   "현재 예제 범위에서 열 수 있는 화면 없음",

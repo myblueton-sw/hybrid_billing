@@ -6,15 +6,8 @@ import { tabLabel as inboxTab } from "../modules/issuance/pages/approval-inbox/c
 import { tabLabel as billingTab } from "../modules/calculation/pages/billing-runs/copy";
 import { tabLabel as marketplaceTab } from "../modules/pricing/pages/marketplace/copy";
 import { tabLabel as reconcileTab } from "../modules/sources/pages/reconciliation-service/copy";
-export default function ScreenTabLabel({
-  id,
-  locale: l,
-  tab: t,
-}: {
-  id: string;
-  locale: Locale;
-  tab: { key: string; labelKo: string };
-}) {
+type Tab = { key: string; labelKo: string };
+export function screenTabText(id: string, l: Locale, t: Tab): string {
   const liveCredits = id === "B11",
     liveClaims = id === "B10",
     liveInbox = id === "B09",

@@ -25,6 +25,23 @@ test("status and secondary tags carry words with a cue, and actions sit after th
   assert.ok(html.indexOf("<h1>") < html.indexOf("page-header-actions"));
 });
 
+test("row 1 keeps the title at inline-start and the review cluster after it; actions follow in row 2", async () => {
+  const { PageHeader } = await import("./PageHeader");
+  const html = renderToStaticMarkup(createElement(PageHeader, { l: "en", crumbs: [{ label: "A" }, { label: "B" }], title: "T", review: createElement("section", { className: "design-review" }, "R"), actions: createElement("button", { type: "button" }, "Run") }));
+  const crumbs = html.indexOf("page-header-crumbs"), title = html.indexOf('class="page-header-title"'), h1 = html.indexOf("<h1>"), review = html.indexOf("page-header-review"), actions = html.indexOf("page-header-actions");
+  assert.ok(crumbs >= 0 && crumbs < title && title < h1 && h1 < review && review < actions, html);
+  const row = html.slice(title, actions);
+  assert.match(row, /<div class="page-header-heading"><h1>T<\/h1><\/div><div class="page-header-review"><section class="design-review">R<\/section><\/div><\/div>/);
+});
+
+test("a header without crumbs renders no breadcrumb, and a description sits below the title row", async () => {
+  const { PageHeader } = await import("./PageHeader");
+  const html = renderToStaticMarkup(createElement(PageHeader, { l: "ko", crumbs: [], title: "로그인", description: "설명" }));
+  assert.equal(html.includes("<nav"), false);
+  assert.equal(html.includes("page-header-review"), false);
+  assert.ok(html.indexOf("<h1>") < html.indexOf('class="page-header-description"'));
+});
+
 test("the unavailable view names no reason, shows no object data and offers one link back", async () => {
   const { ObjectGone } = await import("./ObjectGone");
   for (const l of ["en", "ko", "ar"] as const) {

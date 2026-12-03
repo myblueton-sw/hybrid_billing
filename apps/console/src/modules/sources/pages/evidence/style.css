@@ -96,13 +96,6 @@ html[dir="rtl"] .evidence-date {
 .evidence-screen [role="status"]:empty {
   display: none;
 }
-.planning-app.live-evidence-screen #confirm-review {
-  font-size: var(--text-16);
-  min-block-size: var(--control-h);
-}
-.planning-app.live-evidence-screen .review-heading #review-status {
-  font-size: var(--text-14);
-}
 @media (max-width: 639px) {
   .evidence-summary dl,
   .evidence-integrity dl {

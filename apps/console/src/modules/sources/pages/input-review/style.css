@@ -7,7 +7,7 @@
 .ir-heading { justify-content:space-between; }
 .ir-tag { border:1px solid var(--border-divider); padding:var(--space-4) var(--space-8); font-size:var(--text-13); }
 .input-review button { padding:var(--space-8) var(--space-16); white-space:normal; }
-.input-review button:focus-visible, .input-review input:focus-visible { outline:var(--hb-focus-w) solid var(--focus-ring); outline-offset:3px; }
+.input-review button:focus-visible, .input-review input:focus-visible { outline:var(--hb-focus-w) solid var(--focus-ring); outline-offset: var(--focus-offset); }
 .input-review dl { margin:0; }
 .input-review dl > div { display:grid; grid-template-columns:200px minmax(0,1fr); gap:var(--space-12); margin-block:var(--space-12); }
 .input-review dt { font-size:var(--text-14); font-weight:var(--weight-strong); }

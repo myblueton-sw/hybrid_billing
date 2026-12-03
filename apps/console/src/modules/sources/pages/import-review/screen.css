@@ -109,7 +109,7 @@
 }
 .receipt-screen :focus-visible {
   outline: var(--hb-focus-w) solid var(--focus-ring);
-  outline-offset: 3px;
+  outline-offset: var(--focus-offset);
 }
 .receipt-search [role="alert"] {
   flex-basis: 100%;

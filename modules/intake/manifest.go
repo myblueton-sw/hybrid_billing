@@ -339,6 +339,9 @@ func (r *Registry) Publish(at Subject, expected uint64) (Published, error) {
 	if !ok || !at.valid() {
 		return Published{}, ErrInvalid
 	}
+	if at.Purpose == PurposeVMHistory {
+		return Published{}, ErrRejected
+	}
 	ws, sub, pic, err := r.checked(at)
 	if err != nil {
 		return Published{}, err

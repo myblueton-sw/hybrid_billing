@@ -215,12 +215,12 @@ func TestTheServerBuildsConnectorsSafely(t *testing.T) {
 		}
 	}
 	profiles, _ := s.connectors.Profiles()
-	if len(profiles) != 9 {
+	if len(profiles) != 10 {
 		t.Errorf("the server passed extra profiles: %d", len(profiles))
 	}
 	for _, profile := range profiles {
 		decided := profile.Revision != connectors.RevisionUndecided
-		if decided != (profile.ID == connectors.SyntheticProfile) || (profile.Mode == connectors.ModeProvider && !profile.AsOfPlanning) {
+		if decided != (profile.ID == connectors.SyntheticProfile || profile.ID == connectors.VCenterSyntheticProfile) || (profile.Mode == connectors.ModeProvider && !profile.AsOfPlanning) {
 			t.Errorf("a profile the server should not have: %+v", profile)
 		}
 	}

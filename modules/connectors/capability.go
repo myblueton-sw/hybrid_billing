@@ -18,7 +18,7 @@ func (r *Registry) refusal(stated Capability) error {
 		return Refusal{Reason: ReasonUnregistered}
 	case stated.State == Simulated && evidence.Reference != r.config.Simulators[stated.Provider]:
 		return Refusal{Reason: ReasonDigestMismatch}
-	case (stated.State == Simulated) != (evidence.Verifier == SimulatorVerifier):
+	case stated.State == Simulated && evidence.Verifier != verifierOf(stated.Provider), stated.State != Simulated && simulatorVerifier(evidence.Verifier):
 		return Refusal{Reason: ReasonVerifierMismatch}
 	case evidence.CheckedAt.After(r.last):
 		return Refusal{Reason: ReasonCheckedLater}

@@ -77,17 +77,21 @@ type Subject struct {
 }
 
 const (
-	PurposeCost     = ""
-	PurposeDocument = "document"
-	EntryTotal      = "total"
-	EntryLine       = "line"
+	PurposeCost      = ""
+	PurposeDocument  = "document"
+	PurposeVMHistory = "vm_history"
+	EntryTotal       = "total"
+	EntryLine        = "line"
 )
 
 func (s Subject) valid() bool {
-	return validID(s.WorkspaceID) && validID(s.Provider) && validID(s.Scope) && validID(s.Period) && (s.Purpose == PurposeCost || s.Purpose == PurposeDocument)
+	return validID(s.WorkspaceID) && validID(s.Provider) && validID(s.Scope) && validID(s.Period) && (s.Purpose == PurposeCost || s.Purpose == PurposeDocument || s.Purpose == PurposeVMHistory)
 }
 
 func (s Subject) admits(entry string) bool {
+	if s.Purpose == PurposeVMHistory {
+		return false
+	}
 	if s.Purpose == PurposeDocument {
 		return entry == EntryTotal || entry == EntryLine
 	}
@@ -378,6 +382,8 @@ type Limits struct {
 	TotalRecords   int
 	AllowBehind    bool
 	AllowSameBytes bool
+
+	VMHistoryArtifacts int `json:",omitempty"`
 }
 
 const (
@@ -387,5 +393,5 @@ const (
 
 func (l Limits) valid() bool {
 	return l.MaxSize > 0 && l.MaxRatio > 0 && l.Chunks > 0 && l.ChunkRecords > 0 && l.Artifacts > 0 && l.Records > 0 && l.Manifests > 0 && l.Page > 0 && l.Listed > 0 &&
-		l.TotalArtifacts > 0 && l.TotalRecords > 0
+		l.TotalArtifacts > 0 && l.TotalRecords > 0 && l.VMHistoryArtifacts >= 0
 }

@@ -52,12 +52,15 @@ const (
 	FetchCosts         Operation = "fetch_costs"
 	FetchInvoices      Operation = "fetch_invoices"
 	Checkpoint         Operation = "checkpoint"
+	FetchVMHistory     Operation = "fetch_vm_history"
 )
 
 func (o Operation) fetches() bool { return o == FetchCosts || o == FetchInvoices }
 
+func (o Operation) collects() bool { return o.fetches() || o == FetchVMHistory }
+
 func (o Operation) known() bool {
-	return o.fetches() || o == Discover || o == ValidateConnection || o == Checkpoint
+	return o.collects() || o == Discover || o == ValidateConnection || o == Checkpoint
 }
 
 type Kind string
@@ -67,12 +70,23 @@ const (
 	ProForma         Kind = "pro_forma"
 	DistributorSales Kind = "distributor_sales"
 	NoKind           Kind = "none"
+	SourceHistory    Kind = "source_history"
 )
 
 func (k Kind) data() bool { return k == ProviderOriginal || k == ProForma || k == DistributorSales }
 
+func (k Kind) collected() bool { return k.data() || k == SourceHistory }
+
 func paired(operation Operation, kind Kind) bool {
-	return operation.known() && ((operation.fetches() && kind.data()) || (!operation.fetches() && kind == NoKind))
+	switch {
+	case !operation.known():
+		return false
+	case operation.fetches():
+		return kind.data()
+	case operation == FetchVMHistory:
+		return kind == SourceHistory
+	}
+	return kind == NoKind
 }
 
 type Condition struct {
@@ -100,7 +114,22 @@ const (
 	LevelProduction Level = "production"
 )
 
-const SimulatorVerifier = "system:sourcesim"
+const (
+	SimulatorVerifier        = "system:sourcesim"
+	VCenterSimulatorVerifier = "system:vcentersim"
+	VCenterSimulatorProvider = "synthetic-vcenter"
+)
+
+func simulatorVerifier(verifier string) bool {
+	return verifier == SimulatorVerifier || verifier == VCenterSimulatorVerifier
+}
+
+func verifierOf(provider string) string {
+	if provider == VCenterSimulatorProvider {
+		return VCenterSimulatorVerifier
+	}
+	return SimulatorVerifier
+}
 
 type Evidence struct {
 	Level          Level
@@ -301,7 +330,7 @@ type Subject struct {
 }
 
 func (s Subject) valid() bool {
-	return validID(s.WorkspaceID) && validID(s.Provider) && s.Mode.known() && validID(s.SourceAccount) && validID(s.ScopeID) && s.Operation.fetches() && s.Kind.data() &&
+	return validID(s.WorkspaceID) && validID(s.Provider) && s.Mode.known() && validID(s.SourceAccount) && validID(s.ScopeID) && s.Operation.collects() && paired(s.Operation, s.Kind) &&
 		!s.PeriodStart.IsZero() && s.PeriodEnd.After(s.PeriodStart) && (s.Connection == "" || validID(s.Connection))
 }
 
@@ -345,10 +374,10 @@ func (s Spec) normal() Spec {
 }
 
 func (s Spec) valid() bool {
-	if !validID(s.ID) || !validID(s.WorkspaceID) || !validID(s.Connection) || !s.Operation.fetches() || !s.Kind.data() || !validID(s.ScopeID) || !validID(s.Version) || s.Revision == 0 {
+	if !validID(s.ID) || !validID(s.WorkspaceID) || !validID(s.Connection) || !s.Operation.collects() || !paired(s.Operation, s.Kind) || !validID(s.ScopeID) || !validID(s.Version) || s.Revision == 0 {
 		return false
 	}
-	if s.PeriodStart.IsZero() || !s.PeriodEnd.After(s.PeriodStart) {
+	if s.PeriodStart.IsZero() || !s.PeriodEnd.After(s.PeriodStart) || s.Operation == FetchVMHistory && s.Shape != Pages {
 		return false
 	}
 	return (s.Shape == Files && s.Cursor == "") || (s.Shape == Pages && validID(s.Cursor))
@@ -388,10 +417,11 @@ const (
 	PermissionWithdrawn LossReason = "permission_withdrawn"
 	CredentialExpired   LossReason = "credential_expired"
 	ConnectionDisabled  LossReason = "connection_disabled"
+	ProcessRestarted    LossReason = "process_restarted"
 )
 
 func (r LossReason) known() bool {
-	return r == PermissionWithdrawn || r == CredentialExpired || r == ConnectionDisabled
+	return r == PermissionWithdrawn || r == CredentialExpired || r == ConnectionDisabled || r == ProcessRestarted
 }
 
 type AbandonReason string

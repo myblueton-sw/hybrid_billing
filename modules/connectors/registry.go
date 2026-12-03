@@ -442,6 +442,9 @@ func (r *Registry) doAccessLost(workspace, id string, interruption uint64, reaso
 	if interruption == 0 || !reason.known() {
 		return ErrInvalid
 	}
+	if reason == ProcessRestarted && found.spec.Operation != FetchVMHistory {
+		return ErrRejected
+	}
 	current := uint64(len(found.losses))
 	switch {
 	case interruption <= current && found.losses[interruption-1] == reason:

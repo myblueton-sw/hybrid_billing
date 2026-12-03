@@ -59,7 +59,10 @@ type Profile struct {
 	Evidence     ProfileEvidence
 }
 
-const SyntheticProfile = "sourcesim-v1"
+const (
+	SyntheticProfile        = "sourcesim-v1"
+	VCenterSyntheticProfile = "vcentersim-v1"
+)
 
 func planned(id, provider, alternative string, contracts, roles, setup []string, kinds ...Kind) Profile {
 	return Profile{ID: id, Provider: provider, Mode: ModeProvider, Revision: RevisionUndecided, AccountRoles: roles, SetupRoles: setup, Contracts: contracts, Kinds: kinds,
@@ -70,6 +73,8 @@ func builtIn() []Profile {
 	return []Profile{
 		{ID: SyntheticProfile, Provider: "synthetic-cloud", Mode: ModeSynthetic, Revision: RevisionFixture, AccountRoles: []string{"payer", "member"}, Contracts: []string{"direct"},
 			Kinds: []Kind{ProviderOriginal}, Alternative: "approved_file_import"},
+		{ID: VCenterSyntheticProfile, Provider: VCenterSimulatorProvider, Mode: ModeSynthetic, Revision: RevisionFixture, AccountRoles: []string{"vcenter"}, Contracts: []string{"synthetic"},
+			Kinds: []Kind{SourceHistory}, Alternative: "approved_local_aggregate"},
 		planned("aws-planning", "aws", "upper_party_or_existing_file", []string{"direct", "partner", "distributor"},
 			[]string{"management", "payer", "member", "billing_transfer_source", "billing_transfer_recipient"}, nil, ProviderOriginal, ProForma, DistributorSales),
 		planned("azure-planning", "azure", "approved_partner_file", []string{"ea", "mca", "csp_direct", "csp_indirect", "payg"},
@@ -106,7 +111,7 @@ func (p Profile) valid() bool {
 	}
 	kinds := map[Kind]bool{}
 	for _, kind := range p.Kinds {
-		if !kind.data() || kinds[kind] {
+		if !kind.collected() || kinds[kind] {
 			return false
 		}
 		kinds[kind] = true

@@ -62,7 +62,7 @@ func TestOneIntakeLimitsValueReachesTheProducer(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := intake.Limits{MaxSize: 2 * mib, MaxRatio: 3, Chunks: 50000, ChunkRecords: 2000, Artifacts: 40, Records: 50000, Manifests: 6, Page: 100, Listed: 1000,
-		TotalArtifacts: 70, TotalRecords: 80000}
+		TotalArtifacts: 70, TotalRecords: 80000, VMHistoryArtifacts: 40000}
 	if s.chargeProducer.inputLimits != want {
 		t.Errorf("limits %+v", s.chargeProducer.inputLimits)
 	}

@@ -1,11 +1,13 @@
 package server
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/contracts"
@@ -114,7 +116,7 @@ func TestAnotherWorkspacesContractIsIndistinguishableFromAMissingOne(t *testing.
 	f := setupWith(t, func(c *Config) { c.Access = access })
 	root := f.as(AdminLogin)
 	start := contracts.Event{ID: "ev-o", Kind: contracts.Start, From: contractDay(2026, 1, 1), Revision: 1}
-	if _, err := f.s.lifecycles.Amend("other-ws", "other-contract", 0, "cw-o", nil, []contracts.Event{start}, ""); err != nil {
+	if _, err := f.s.lifecycles.Amend("other-ws", "other-contract", 0, "cw-o", nil, []contracts.Event{start}, "", defaultContractPolicy()); err != nil {
 		t.Fatal(err)
 	}
 	f.s.contracts.byKey[planKey("other-ws", "other-contract")] = &contractMeta{workspace: "other-ws", id: "other-contract", name: "x"}
@@ -131,5 +133,63 @@ func TestAnotherWorkspacesContractIsIndistinguishableFromAMissingOne(t *testing.
 	}
 	if seq, _ := f.s.lifecycles.Sequence("other-ws", "other-contract"); seq != 1 {
 		t.Errorf("another workspace's contract moved to %d", seq)
+	}
+}
+
+func TestASessionInASecondContractWorkspaceIsRefusedByTheGate(t *testing.T) {
+	access := DefaultAccessSettings()
+	access.ContractWorkspaces = 2
+	f := setupWith(t, func(c *Config) { c.Access = access })
+	if f.s.lifecycleLimits.Workspaces != 2 {
+		t.Fatalf("contract_workspaces does not reach the registry: %+v", f.s.lifecycleLimits)
+	}
+	start := []contracts.Event{{ID: "ev-o", Kind: contracts.Start, From: contractDay(2026, 1, 1), Revision: 1}}
+	if _, err := f.s.lifecycles.Amend("other-ws", "other-contract", 0, "cw-o", nil, start, "", defaultContractPolicy()); err != nil {
+		t.Fatalf("the second workspace within the bound: %v", err)
+	}
+	if _, err := f.s.lifecycles.Amend("third-ws", "third-contract", 0, "cw-t", nil, start, "", defaultContractPolicy()); !errors.Is(err, contracts.ErrLimit) {
+		t.Errorf("a third workspace beyond the bound: %v", err)
+	}
+	b := f.s.identity.Boundary()
+	verifier := verifierOf(random(tokenBytes))
+	f.must(b.OpenSession(LoginTriple(AdminLogin), verifier, time.Minute, time.Minute))
+	if _, err := b.Access(verifier, "other-ws"); err == nil {
+		t.Error("a session was admitted to the second workspace")
+	}
+	answer, err := b.Access(verifier, f.s.Workspace())
+	f.must(err)
+	now := f.s.clock()
+	for _, right := range gate.ContractRights() {
+		request := gate.Request{Action: right, Kind: gate.InstallationKind, Resource: gate.Resource{WorkspaceID: "other-ws"}}
+		if got := f.s.gate.Decide(answer, ConsoleClient, request); got.Allowed || got.Reason != gate.ReasonWorkspace {
+			t.Errorf("%s in the second workspace: %+v", right, got)
+		}
+		scope := gate.Scope{WorkspaceID: "other-ws", Customer: gate.All(), LegalEntity: gate.All(), Contract: gate.All()}
+		terms := gate.Terms{Action: right, Kind: gate.InstallationKind, Period: gate.AnyPeriod(), Scope: scope}
+		grant := gate.Grant{ID: "contract-other-" + string(right), SubjectID: SampleAdmin, Terms: terms, Validity: gate.Validity{NotBefore: now, NotAfter: now.Add(time.Hour)}}
+		if err := f.s.admin.AddGrant(grant); !errors.Is(err, gate.ErrInvalid) {
+			t.Errorf("%s granted in the second workspace: %v", right, err)
+		}
+	}
+}
+
+func contractPolicyWithGrace(days int) *contracts.Policy {
+	policy := defaultContractPolicy()
+	policy.GraceDays = days
+	return policy
+}
+
+func (f world) contractsWithoutGrace() {
+	f.t.Helper()
+	registry, err := contracts.NewRegistry(f.s.lifecycleLimits, f.s.clock)
+	f.must(err)
+	f.s.lifecycles = registry
+	ws := f.s.Workspace()
+	for _, c := range sampleContracts() {
+		_, err := registry.Amend(ws, c.id, 0, "cw-"+c.id[len(c.id)-2:]+"-seed", nil, c.events, "", contractPolicyWithGrace(0))
+		f.must(err)
+		if c.after != nil {
+			f.must(c.after(f.s, ws, c.id))
+		}
 	}
 }

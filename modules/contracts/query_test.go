@@ -26,11 +26,11 @@ func assertCurrentPositionOracle(t testing.TB, b book) {
 func TestCurrentPositionMatchesHistoricalOracleAcrossTimelineCorrections(t *testing.T) {
 	b := open(t, testLimits)
 	initial := evs(t, "a start 2026-06-01 1", "b suspend 2026-06-11")
-	out, err := b.r.Amend(b.space, b.id, 0, "initial", nil, initial, "")
+	out, err := b.r.Amend(b.space, b.id, 0, "initial", nil, initial, "", &testPolicy)
 	b.want("initial", err, nil)
 	assertCurrentPositionOracle(t, b)
 	before, _ := b.r.QueryVersion(b.space)
-	replay, err := b.r.Amend(b.space, b.id, 0, "initial", nil, initial, "")
+	replay, err := b.r.Amend(b.space, b.id, 0, "initial", nil, initial, "", &testPolicy)
 	if err != nil || !replay.Replay || replay.Sequence != out.Sequence {
 		t.Fatal("timeline replay changed outcome", replay, err)
 	}

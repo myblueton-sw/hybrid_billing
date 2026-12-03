@@ -13,6 +13,9 @@ var (
 	ErrRejected = errors.New("write is refused by a lifecycle or settlement rule")
 	ErrState    = errors.New("settlement state does not allow this step")
 	ErrLimit    = errors.New("a configured limit is exceeded")
+
+	ErrPolicyMissing = errors.New("no contract policy is held at this knowledge point")
+	ErrPolicyChanges = errors.New("a later contract policy version takes effect within the period")
 )
 
 const maxIDBytes = 128
@@ -111,17 +114,21 @@ type Event struct {
 	Kind     Kind
 	From     Day
 	Revision uint64
+	TermEnd  Day
 }
 
 func (e Event) valid() bool {
 	if !validID(e.ID) || !e.From.Valid() {
 		return false
 	}
+	termed := e.TermEnd == Day{} || e.From.Before(e.TermEnd)
 	switch e.Kind {
 	case Start, Change:
-		return e.Revision > 0
-	case Renew, Suspend, Resume, End:
-		return e.Revision == 0
+		return e.Revision > 0 && termed
+	case Renew:
+		return e.Revision == 0 && termed
+	case Suspend, Resume, End:
+		return e.Revision == 0 && e.TermEnd == Day{}
 	}
 	return false
 }
@@ -132,6 +139,7 @@ const (
 	NotStarted State = "not_started"
 	Active     State = "active"
 	Suspended  State = "suspended"
+	Lapsed     State = "lapsed"
 	Ended      State = "ended"
 )
 
@@ -227,6 +235,8 @@ const (
 	WriteEvidence WriteKind = "evidence"
 	WriteSettle   WriteKind = "settle"
 	WriteReopen   WriteKind = "reopen"
+	WriteVoid     WriteKind = "void"
+	WritePolicy   WriteKind = "policy"
 )
 
 type Record struct {
@@ -240,6 +250,8 @@ type Record struct {
 	Evidence    Evidence
 	AsOf        Day
 	Reopen      ReopenReason
+	Policy      *Policy
+	Today       Day
 	State       SettlementState
 }
 
@@ -260,12 +272,13 @@ type Position struct {
 }
 
 type Limits struct {
-	Contracts int
-	Writes    int
-	Reserve   int
-	Batch     int
+	Workspaces int
+	Contracts  int
+	Writes     int
+	Reserve    int
+	Batch      int
 }
 
 func (l Limits) valid() bool {
-	return l.Contracts > 0 && l.Writes > 0 && l.Reserve > 0 && l.Batch > 0
+	return l.Workspaces > 0 && l.Contracts > 0 && l.Writes > 0 && l.Reserve > 0 && l.Batch > 0
 }

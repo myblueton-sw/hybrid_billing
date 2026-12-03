@@ -45,6 +45,13 @@ func (c *contractStore) written(workspace, id, write string) writeMeta {
 	return c.writes[planKey(workspace, id)+"\x00"+write]
 }
 
+const contractDefaultGraceDays = 60
+
+func defaultContractPolicy() *contracts.Policy {
+	return &contracts.Policy{Days: contracts.ActualDays, Suspended: contracts.SkipSuspended, Remainder: contracts.CreditOnApproval,
+		GraceDays: contractDefaultGraceDays, Cycle: contracts.Monthly}
+}
+
 func contractDay(year, month, day int) contracts.Day {
 	d, _ := contracts.NewDay(year, month, day)
 	return d
@@ -103,7 +110,7 @@ func sampleContracts() []sampleContract {
 					return err
 				}
 				return s.seedWrite(ws, id, "cw-04-settle", func(seq uint64) (contracts.Outcome, error) {
-					return s.lifecycles.Settle(ws, id, seq, "cw-04-settle", contractDay(2026, 8, 1))
+					return s.lifecycles.Settle(ws, id, seq, "cw-04-settle", contractDay(2026, 10, 1))
 				})
 			}},
 		{id: "sample-contract-05", name: "North data chargeback (sample)", profile: "sample-profile-north-cb", customer: "sample-le-north",
@@ -138,7 +145,7 @@ func (s *Server) seedContracts() error {
 			}
 		}
 		write := "cw-" + c.id[len(c.id)-2:] + "-seed"
-		if _, err := s.lifecycles.Amend(ws, c.id, 0, write, nil, c.events, ""); err != nil {
+		if _, err := s.lifecycles.Amend(ws, c.id, 0, write, nil, c.events, "", defaultContractPolicy()); err != nil {
 			return err
 		}
 		s.contracts.byKey[planKey(ws, c.id)] = &contractMeta{workspace: ws, id: c.id, name: c.name, profile: c.profile, timezone: "UTC", cycle: "monthly"}

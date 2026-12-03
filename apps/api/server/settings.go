@@ -437,7 +437,6 @@ var settingNotes = map[string]string{
 	"connector_collections":               "; start is refused below vm_sources × 1095, one year of VM history day collections per workspace",
 	"vm_workspaces":                       "; start is refused unless one year of VM history fits within vm_intake_journal_share and vm_connector_journal_share: vm_workspaces × vm_sources × 17885 artifacts × 1024 bytes of intake_journal_max_mib and vm_workspaces × vm_sources × 11534000 bytes of connector_journal_max_mib",
 	"vm_sources":                          "; start is refused unless one year of VM history fits within vm_intake_journal_share and vm_connector_journal_share (vm_workspaces × vm_sources × 17885 artifacts × 1024 bytes of intake_journal_max_mib; vm_workspaces × vm_sources × 11534000 bytes of connector_journal_max_mib) and connector_collections is at least vm_sources × 1095",
-	"contract_workspaces":                 "; contract commands run only in the boot workspace; not yet enforced as a registry bound",
 	"contract_revisions":                  "; not yet in force",
 	"contract_proposals":                  "; not yet in force",
 	"contract_journal_mib":                "; not yet in force",

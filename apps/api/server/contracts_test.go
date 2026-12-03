@@ -231,6 +231,7 @@ func TestContractSuspendResumeWithdraw(t *testing.T) {
 
 func TestContractEndSettleReopen(t *testing.T) {
 	f := setup(t, SeedSample).ready()
+	f.contractsWithoutGrace()
 	root := f.as(AdminLogin)
 	id := "sample-contract-02"
 	end := ok(t, "end", f.run(root, "contract.end", id, map[string]string{"from": "2026-11-20"}))
@@ -340,7 +341,19 @@ func TestContractEvidenceRules(t *testing.T) {
 	if got := f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": "final-03c", "covered_until": "2026-10-01"}); got.status != 200 {
 		t.Fatal(got.raw)
 	}
-	ok(t, "settle", f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-10-01"}))
+	if a := actionOf(f.contract(root, id, ""), "contract.settle"); a["blocked"] != "grace_period" {
+		t.Errorf("settle hint within the grace %+v", a)
+	}
+	f.code(t, "within the grace", f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-11-16"}), 422, "prerequisite_failed")
+	f.advance(13 * 24 * time.Hour)
+	root = f.as(AdminLogin)
+	f.code(t, "the last day of the grace", f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-11-29"}), 422, "prerequisite_failed")
+	f.advance(24 * time.Hour)
+	root = f.as(AdminLogin)
+	if a := actionOf(f.contract(root, id, ""), "contract.settle"); a["allowed"] != true {
+		t.Errorf("settle hint on the grace day %+v", a)
+	}
+	ok(t, "settle on the grace day", f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-11-30"}))
 	f.code(t, "secured on none", f.run(root, "contract.evidence", "sample-contract-01", map[string]string{"kind": "secured", "reference": "r", "covered_until": "2026-10-01"}), 422, "invalid_stage")
 	ok(t, "missing on none", f.run(root, "contract.evidence", "sample-contract-01", map[string]string{"kind": "missing", "reason": "not_attempted", "follow_up": "f"}))
 }

@@ -19,7 +19,7 @@ func ContractSettingList() []AccessSetting {
 }
 
 func (s AccessSettings) contractLimits() contracts.Limits {
-	return contracts.Limits{Contracts: s.ContractContracts, Writes: s.ContractWrites, Reserve: s.ContractReserve, Batch: s.ContractBatch}
+	return contracts.Limits{Workspaces: s.ContractWorkspaces, Contracts: s.ContractContracts, Writes: s.ContractWrites, Reserve: s.ContractReserve, Batch: s.ContractBatch}
 }
 
 func ContractLimits() contracts.Limits { return DefaultAccessSettings().contractLimits() }

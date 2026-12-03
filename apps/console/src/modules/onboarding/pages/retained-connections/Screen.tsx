@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { SignedOut } from "../../../../shared/state-view/SignedOut";
 import SlowReadHint from "../../../../shared/SlowReadHint";
 import type { Locale } from "../../../../shared/types";
 import {
@@ -328,6 +329,7 @@ export default function RetainedConnections(props: Props) {
     });
   };
   const errorCode = requested ? current?.error : "invalid_query";
+  const readSignedOut = errorCode === "unauthenticated";
   const failure =
     errorCode === "scope_denied" || errorCode === "permission"
       ? words.denied
@@ -570,7 +572,7 @@ export default function RetainedConnections(props: Props) {
               </>
             ) : phase === "unconnected" ? (
               text(locale, words.unconnected)
-            ) : phase === "error" ? (
+            ) : phase === "error" && readSignedOut ? null : phase === "error" ? (
               text(locale, failure)
             ) : !supported ? (
               text(
@@ -584,7 +586,8 @@ export default function RetainedConnections(props: Props) {
               )
             ) : null}
           </p>
-          {(phase === "error" || phase === "unconnected") && (
+          {readSignedOut && <SignedOut l={locale} />}
+          {!readSignedOut && (phase === "error" || phase === "unconnected") && (
             <div className="retained-connection-error">
               {errorCode && (
                 <p>

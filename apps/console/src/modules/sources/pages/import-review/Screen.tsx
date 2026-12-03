@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { SignedOut, requeryBlock } from "../../../../shared/state-view/SignedOut";
 import SlowReadHint from "../../../../shared/SlowReadHint";
 import type { Props } from "../../../../shared/domain-screen-ui/work/contracts";
 import {
@@ -207,6 +208,7 @@ export default function Imports(p: Props) {
       (data.view === "completeness" &&
         data.capabilities.completeness === "unavailable"));
   const errorCode = q ? current?.error : "invalid_query";
+  const readSignedOut = errorCode === "unauthenticated";
   const stale =
     errorCode === "query_snapshot_changed" ||
     errorCode === "snapshot_required" ||
@@ -235,7 +237,7 @@ export default function Imports(p: Props) {
               <bdi dir="ltr">{data.member_count}</bdi>
             </p>
           )}
-          <button type="button" onClick={reload} disabled={phase === "loading"}>
+          <button type="button" {...requeryBlock(readSignedOut)} onClick={readSignedOut ? undefined : reload} disabled={phase === "loading"}>
             {t(l, words.refresh)}
           </button>
         </div>
@@ -408,7 +410,7 @@ export default function Imports(p: Props) {
           </>
         ) : phase === "unconnected" ? (
           t(l, words.unconnected)
-        ) : phase === "error" ? (
+        ) : phase === "error" && readSignedOut ? null : phase === "error" ? (
           t(l, words.error)
         ) : unsupported ? (
           t(
@@ -433,7 +435,8 @@ export default function Imports(p: Props) {
           t(l, words.unknown)
         )}
       </p>
-      {(phase === "error" || phase === "unconnected") && (
+      {readSignedOut && <SignedOut l={l} />}
+      {!readSignedOut && (phase === "error" || phase === "unconnected") && (
         <div className="receipt-error" role="alert">
           {stale && (
             <p>

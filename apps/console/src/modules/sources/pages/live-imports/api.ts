@@ -38,6 +38,11 @@ export class ServiceError extends Error {
     super(code);
   }
 }
+function signedOut(status: number, body: unknown): boolean {
+  if (status === 401) return true;
+  const fields = body && typeof body === "object" ? (body as { code?: unknown; error?: unknown }) : {};
+  return fields.code === "unauthenticated" || fields.error === "unauthenticated";
+}
 export async function request<T>(
   path: string,
   signal: AbortSignal,
@@ -60,13 +65,13 @@ export async function request<T>(
   try {
     body = await response.json();
   } catch {
-    throw new ServiceError("service_unavailable", "");
+    throw new ServiceError(response.status === 401 ? "unauthenticated" : "service_unavailable", "");
   }
   if (!response.ok)
     throw new ServiceError(
-      body.error ?? "service_unavailable",
-      body.request_id ?? "",
+      signedOut(response.status, body) ? "unauthenticated" : (body?.error ?? "service_unavailable"),
+      body?.request_id ?? "",
     );
-  delete body.request_id;
+  if (body && typeof body === "object") delete body.request_id;
   return body as T;
 }

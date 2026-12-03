@@ -15,9 +15,11 @@ const full: Evidence[] = [
   { kind: "outcome-unknown", requestId: "ERP-991", lookedUp: "2026-11-28T08:00Z" },
   { kind: "partial", counts: { targets: 10, succeeded: 6, held: 1, failed: 2, unprocessed: 1 } },
   { kind: "failure", explanation: "read service unavailable", requestId: "req-1", retrySafe: true },
+  { kind: "signed-out" },
+  { kind: "session-ended" },
 ];
 
-test("every state has its own title and guidance in every language, and the eleven kinds stay distinct", () => {
+test("every state has its own title and guidance in every language, and the thirteen kinds stay distinct", () => {
   for (const l of ["en", "ko", "ar"] as const) {
     const seen = new Set<string>();
     for (const e of full) {

@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
 import SlowReadHint from "../../../../shared/SlowReadHint";
+import { SignedOut, requeryBlock } from "../../../../shared/state-view/SignedOut";
 import type { ScreenProps } from "../../../../shared/types";
 import { text as t } from "../../../../shared/copy";
 import { useLocation } from "../../../../shared/navigation";
@@ -310,7 +311,7 @@ export default function Overview({
         >
           {t(l, "Reset scope", "전체 통합 보기", "إعادة النطاق")}
         </button>
-        <button onClick={refresh} disabled={!data && !error}>
+        <button {...requeryBlock(error === "unauthenticated")} onClick={error === "unauthenticated" ? undefined : refresh} disabled={!data && !error}>
           {t(l, "Refresh query", "새로 조회", "تحديث الاستعلام")}
         </button>
       </div>
@@ -335,7 +336,8 @@ export default function Overview({
           </p>
         </section>
       )}
-      {error && (
+      {error === "unauthenticated" && <SignedOut l={l} />}
+      {error && error !== "unauthenticated" && (
         <section role="alert" className="unified-panel">
           <h2>
             {t(

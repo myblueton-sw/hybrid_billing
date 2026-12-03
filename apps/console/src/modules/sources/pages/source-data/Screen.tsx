@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { SignedOut, isSignedOut } from "../../../../shared/state-view/SignedOut";
 import type { Locale } from "../../../../shared/types";
 import { text } from "../../../../shared/copy";
 import {
@@ -228,7 +229,8 @@ export default function SourceData({
             )
           : ""}
       </div>
-      {error && (
+      {isSignedOut(error) && <SignedOut l={l} />}
+      {error && !isSignedOut(error) && (
         <section role="alert">
           <h2>
             {c(

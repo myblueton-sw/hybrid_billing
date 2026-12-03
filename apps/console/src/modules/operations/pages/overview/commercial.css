@@ -145,6 +145,13 @@ html[lang="ar"] .overview-shell {
   background: transparent;
   min-inline-size: auto;
 }
+.unified-overview .unified-filters > button[data-blocked="signed-out"][aria-disabled="true"],
+.unified-overview .unified-filters > button[data-blocked="signed-out"][aria-disabled="true"]:hover {
+  cursor: not-allowed;
+  text-decoration: none;
+  color: var(--text-muted);
+  background: transparent;
+}
 .overview-basis {
   display: flex;
   flex-wrap: wrap;

@@ -386,9 +386,11 @@ function safeFailure(body: unknown, status: number) {
         ? "query_stale"
         : "service_unavailable";
   return new ServiceError(
-    typeof o.error === "string" && /^[a-z][a-z0-9_]{0,63}$/.test(o.error)
-      ? o.error
-      : fallback,
+    status === 401 || o.code === "unauthenticated" || o.error === "unauthenticated"
+      ? "unauthenticated"
+      : typeof o.error === "string" && /^[a-z][a-z0-9_]{0,63}$/.test(o.error)
+        ? o.error
+        : fallback,
     typeof o.request_id === "string" &&
       /^[A-Za-z0-9._:-]{1,128}$/.test(o.request_id)
       ? o.request_id
@@ -422,6 +424,10 @@ export async function load(
   if (response.redirected) {
     await response.body?.cancel().catch(() => {});
     throw new ServiceError("response_invalid", "");
+  }
+  if (response.status === 401) {
+    await response.body?.cancel().catch(() => {});
+    throw new ServiceError("unauthenticated", "");
   }
   if (response.status === 404 || response.status === 501) {
     await response.body?.cancel().catch(() => {});

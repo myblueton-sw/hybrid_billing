@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { SignedOut, requeryBlock } from "../../../../shared/state-view/SignedOut";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
 import SlowReadHint from "../../../../shared/SlowReadHint";
 import type { Locale } from "../../../../shared/types";
@@ -430,7 +431,7 @@ export default function Screen({
             ))}
           </select>
         </label>
-        <button onClick={refresh}>
+        <button {...requeryBlock(current?.error === "unauthenticated")} onClick={current?.error === "unauthenticated" ? undefined : refresh}>
           {t(l, "New query", "새 조회", "استعلام جديد")}
         </button>
       </div>
@@ -454,6 +455,8 @@ export default function Screen({
             )}
           </button>
         </section>
+      ) : current?.error === "unauthenticated" ? (
+        <SignedOut l={l} />
       ) : current?.error ? (
         <section className="allocation-blocked" role="alert">
           <h2>

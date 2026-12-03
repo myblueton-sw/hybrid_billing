@@ -16,6 +16,8 @@ export const titles = {
   "outcome-unknown": ["Outcome unknown", "결과 미확인", "النتيجة غير معروفة"],
   partial: ["Partial", "부분 완료", "مكتمل جزئيًا"],
   failure: ["Service failure", "서비스 장애", "عطل في الخدمة"],
+  "signed-out": ["Signed out", "로그인되지 않음", "لم يتم تسجيل الدخول"],
+  "session-ended": ["Your session ended", "세션이 종료됨", "انتهت جلستك"],
 } as const satisfies Record<string, Words>;
 
 export const facts = {
@@ -58,6 +60,8 @@ export const guidance = {
   "outcome-unknown": ["Look up the state again or ask the owner to review it. Do not issue it again.", "상태를 다시 조회하거나 담당자 검토를 요청하세요. 다시 발행하지 마세요.", "استعلم عن الحالة مجددًا أو اطلب مراجعة المسؤول. لا تُصدره مرة أخرى."],
   partial: ["Resolve the failed or held items, then resume only that scope.", "실패·보류 항목을 해소한 뒤 해당 범위만 재개하세요.", "عالج العناصر الفاشلة أو المعلقة، ثم استأنف ذلك النطاق فقط."],
   failure: ["Your input is kept. Return to the last successful point.", "입력은 보존됩니다. 마지막 성공 지점으로 돌아가세요.", "إدخالك محفوظ. عُد إلى آخر نقطة ناجحة."],
+  "signed-out": ["You are not signed in, so this data cannot be read. Sign in to load it.", "로그인하지 않아 이 데이터를 조회할 수 없습니다. 로그인한 뒤 조회하세요.", "لم تسجّل الدخول، لذا لا يمكن قراءة هذه البيانات. سجّل الدخول لعرضها."],
+  "session-ended": ["This data could not be read because your session is no longer valid. Sign in again to continue.", "세션이 더 이상 유효하지 않아 이 데이터를 조회할 수 없습니다. 다시 로그인해 주세요.", "تعذّرت قراءة هذه البيانات لأن جلستك لم تعد صالحة. سجّل الدخول مرة أخرى للمتابعة."],
 } as const satisfies Record<string, Words>;
 
 export const misc = {
@@ -69,6 +73,9 @@ export const misc = {
   retrySafe: ["Safe to retry", "재시도 안전", "إعادة المحاولة آمنة"],
   retryUnsafe: ["Not safe to retry", "재시도 불안전", "إعادة المحاولة غير آمنة"],
   verified: ["verified", "확인됨", "مُتحقَّق"],
+  signIn: ["Sign in", "로그인", "تسجيل الدخول"],
+  signInAgain: ["Sign in again", "다시 로그인", "تسجيل الدخول مرة أخرى"],
+  preview: ["Preview, not signed in", "미리보기 · 로그인하지 않음", "معاينة، لم يتم تسجيل الدخول"],
 } as const satisfies Record<string, Words>;
 
 export const marks = {

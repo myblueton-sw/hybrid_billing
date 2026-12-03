@@ -28,6 +28,8 @@ type reading struct {
 	reason VoidReason
 }
 
+func (held *reading) origins() []Origin { return held.spec.Origins }
+
 type counter struct {
 	spec     Counter
 	print    string
@@ -46,15 +48,25 @@ type asset struct {
 	live     []*span
 	counters []*counter
 	groups   []*meterGroup
+	placed   int
+	on       []*placement
+	hosting  []*placement
 	change   uint64
 }
 
 type source struct {
-	assets   map[string]*asset
-	spans    map[string]*span
-	counters map[string]*counter
-	groups   map[string]*meterGroup
-	sequence uint64
+	assets     map[string]*asset
+	spans      map[string]*span
+	counters   map[string]*counter
+	groups     map[string]*meterGroup
+	placements map[string]*placement
+	proposals  map[string]*proposal
+	uuids      map[string][]*asset
+	sequence   uint64
+}
+
+func newSource() *source {
+	return &source{assets: map[string]*asset{}, spans: map[string]*span{}, counters: map[string]*counter{}, groups: map[string]*meterGroup{}, placements: map[string]*placement{}, proposals: map[string]*proposal{}, uuids: map[string][]*asset{}}
 }
 
 type Registry struct {
@@ -68,6 +80,7 @@ type Registry struct {
 	pmu        sync.RWMutex
 	versions   []*version
 	pending    *version
+	ports      Ports
 }
 
 func NewRegistry(limits Limits, clock func() time.Time) (*Registry, error) {
@@ -107,6 +120,65 @@ func (owner *asset) holds(from, to time.Time) bool {
 	return !from.Before(owner.spec.Created) && (owner.spec.Deleted.IsZero() || !to.After(owner.spec.Deleted))
 }
 
+func lifetimesMeet(a, b Asset) bool {
+	return (b.Deleted.IsZero() || a.Created.Before(b.Deleted)) && (a.Deleted.IsZero() || b.Created.Before(a.Deleted))
+}
+
+func uuidForm(text string) bool {
+	if len(text) != 36 {
+		return false
+	}
+	for index := 0; index < len(text); index++ {
+		c := text[index]
+		switch index {
+		case 8, 13, 18, 23:
+			if c != '-' {
+				return false
+			}
+		default:
+			if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func seenElsewhere(sources map[string]*source, name string, held *asset, spec Asset) bool {
+	if spec.InstanceUUID == "" {
+		return false
+	}
+	for other, home := range sources {
+		if other == name {
+			continue
+		}
+		for _, twin := range home.uuids[spec.InstanceUUID] {
+			if twin != held && lifetimesMeet(twin.spec, spec) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (home *source) index(held *asset, before string) {
+	if before != "" {
+		kept := home.uuids[before][:0]
+		for _, twin := range home.uuids[before] {
+			if twin != held {
+				kept = append(kept, twin)
+			}
+		}
+		home.uuids[before] = kept
+		if len(kept) == 0 {
+			delete(home.uuids, before)
+		}
+	}
+	if id := held.spec.InstanceUUID; id != "" {
+		home.uuids[id] = append(home.uuids[id], held)
+	}
+}
+
 func (r *Registry) PutAsset(workspaceID, name string, spec Asset) error {
 	now, built := r.tick()
 	if !built || !validID(workspaceID) || !validID(name) || !validID(spec.ID) || (spec.Kind != VM && spec.Kind != Host) || spec.Revision < 1 || spec.Revision > maxNumber {
@@ -115,11 +187,17 @@ func (r *Registry) PutAsset(workspaceID, name string, spec Asset) error {
 	if !instant(spec.Created) || (!spec.Deleted.IsZero() && (!instant(spec.Deleted) || !spec.Deleted.After(spec.Created))) {
 		return ErrInvalid
 	}
+	origin, formed := delivered(spec.Origins)
+	if !formed || spec.InstanceUUID != "" && !uuidForm(spec.InstanceUUID) {
+		return ErrInvalid
+	}
+	spec.Origins = []Origin{origin}
 	spec.Created = spec.Created.UTC().Round(0)
 	if !spec.Deleted.IsZero() {
 		spec.Deleted = spec.Deleted.UTC().Round(0)
 	}
-	print := join(string(spec.Kind), stamp(spec.Created), stamp(spec.Deleted))
+	print := join(string(spec.Kind), stamp(spec.Created), stamp(spec.Deleted), spec.InstanceUUID)
+	check := r.judge(workspaceID)
 	sources, unlock := r.enter(workspaceID)
 	if sources == nil {
 		if spec.Created.After(now) || spec.Deleted.After(now) {
@@ -140,6 +218,10 @@ func (r *Registry) PutAsset(workspaceID, name string, spec Asset) error {
 		if held.print != print {
 			return ErrConflict
 		}
+		if origins, added := check.add(held.spec.Origins, origin); added {
+			held.spec.Origins = origins
+			home.touch(held)
+		}
 		return nil
 	}
 	if held != nil && spec.Revision < held.spec.Revision {
@@ -158,61 +240,95 @@ func (r *Registry) PutAsset(workspaceID, name string, spec Asset) error {
 				return ErrRejected
 			}
 		}
+		if !held.placementsWithin(revised) {
+			return ErrRejected
+		}
+		if seenElsewhere(sources, name, held, spec) {
+			return ErrSeenElsewhere
+		}
+		before := held.spec.InstanceUUID
 		held.spec, held.print = spec, print
+		home.index(held, before)
 		home.touch(held)
 		return nil
 	}
 	if home == nil && len(sources) >= r.limits.Sources || home != nil && len(home.assets) >= r.limits.Assets {
 		return ErrLimit
 	}
+	if seenElsewhere(sources, name, nil, spec) {
+		return ErrSeenElsewhere
+	}
 	if home == nil {
-		home = &source{assets: map[string]*asset{}, spans: map[string]*span{}, counters: map[string]*counter{}, groups: map[string]*meterGroup{}}
+		home = newSource()
 		sources[name] = home
 	}
 	held = &asset{spec: spec, print: print}
 	home.assets[spec.ID] = held
+	home.index(held, "")
 	home.touch(held)
 	return nil
 }
 
-func (r *Registry) PutSpan(workspaceID, name string, spec Span) (State, error) {
-	now, built := r.tick()
-	if !built || !validID(workspaceID) || !validID(name) || !validID(spec.ID) || !validID(spec.Asset) || (spec.Organization != "" && !validID(spec.Organization)) {
-		return "", ErrInvalid
+func (r *Registry) spanOf(spec Span) (*span, bool) {
+	if !validID(spec.ID) || !validID(spec.Asset) || (spec.Organization != "" && !validID(spec.Organization)) {
+		return nil, false
 	}
 	if !instant(spec.From) || !instant(spec.To) || !spec.To.After(spec.From) {
-		return "", ErrInvalid
+		return nil, false
 	}
 	made := &span{spec: spec, state: Live}
 	made.spec.From, made.spec.To = spec.From.UTC().Round(0), spec.To.UTC().Round(0)
+	made.spec.Origins = copyOrigins(spec.Origins)
 	if spec.CPUs != "" {
 		count, formed := whole(spec.CPUs, maxCPUDigits)
 		if !formed || count.Cmp(big.NewInt(maxCPUs)) > 0 {
-			return "", ErrInvalid
+			return nil, false
 		}
 		made.cpus = count
 	}
 	var formed, sized bool
 	if made.memory, formed = bytesOf(spec.Memory); !formed {
-		return "", ErrInvalid
+		return nil, false
 	}
 	if made.disk, sized = bytesOf(spec.Disk); !sized {
+		return nil, false
+	}
+	made.print = join(spec.Asset, stamp(made.spec.From), stamp(made.spec.To), "="+spec.CPUs, spec.Memory.Value, spec.Memory.Unit, spec.Disk.Value, spec.Disk.Unit, spec.Organization, string(spec.Basis))
+	return made, true
+}
+
+func (r *Registry) PutSpan(workspaceID, name string, spec Span) (State, error) {
+	now, built := r.tick()
+	if !built || !validID(workspaceID) || !validID(name) || !spec.Basis.collected() {
 		return "", ErrInvalid
 	}
-	made.print = join(spec.Asset, stamp(made.spec.From), stamp(made.spec.To), "="+spec.CPUs, spec.Memory.Value, spec.Memory.Unit, spec.Disk.Value, spec.Disk.Unit, spec.Organization)
+	origin, delivery := delivered(spec.Origins)
+	made, formed := r.spanOf(spec)
+	if !delivery || !formed {
+		return "", ErrInvalid
+	}
+	check := r.judge(workspaceID)
 	sources, unlock := r.enter(workspaceID)
 	defer unlock()
 	home := sources[name]
 	if home == nil || home.assets[spec.Asset] == nil {
 		return "", ErrNotFound
 	}
-	owner := home.assets[spec.Asset]
 	if earlier := home.spans[spec.ID]; earlier != nil {
 		if earlier.print != made.print {
 			return "", ErrConflict
 		}
+		if origins, added := check.add(earlier.spec.Origins, origin); added && earlier.state == Live {
+			earlier.spec.Origins = origins
+			home.touch(earlier.owner)
+		}
 		return earlier.state, nil
 	}
+	return r.storeSpan(home, made, now, false)
+}
+
+func (r *Registry) storeSpan(home *source, made *span, now time.Time, dry bool) (State, error) {
+	owner := home.assets[made.spec.Asset]
 	if !owner.holds(made.spec.From, made.spec.To) || made.spec.To.After(now) {
 		return "", ErrRejected
 	}
@@ -223,12 +339,15 @@ func (r *Registry) PutSpan(workspaceID, name string, spec Span) (State, error) {
 	if owner.spans >= r.limits.Spans {
 		return "", ErrLimit
 	}
+	if dry {
+		return Live, nil
+	}
 	made.owner = owner
 	owner.spans++
 	owner.live = append(owner.live, nil)
 	copy(owner.live[position+1:], owner.live[position:])
 	owner.live[position] = made
-	home.spans[spec.ID] = made
+	home.spans[made.spec.ID] = made
 	home.touch(owner)
 	return Live, nil
 }
@@ -251,19 +370,29 @@ func (r *Registry) VoidSpan(workspaceID, name, id string, reason VoidReason) (St
 		}
 		return Voided, nil
 	}
+	if proposed(held.spec.Origins) {
+		return "", ErrRejected
+	}
+	home.voidSpan(held, reason)
+	return Voided, nil
+}
+
+func (home *source) voidSpan(held *span, reason VoidReason) {
 	owner := held.owner
 	position := sort.Search(len(owner.live), func(index int) bool { return !owner.live[index].spec.From.Before(held.spec.From) })
 	owner.live = append(owner.live[:position], owner.live[position+1:]...)
 	held.state, held.reason = Voided, reason
 	home.touch(owner)
-	return Voided, nil
 }
 
 func (r *Registry) PutCounter(workspaceID, name string, spec Counter) (State, error) {
 	_, built := r.tick()
-	if !built || !validID(workspaceID) || !validID(name) || !spec.formed(r.limits) {
+	origin, delivery := delivered(spec.Origins)
+	if !built || !validID(workspaceID) || !validID(name) || !spec.formed(r.limits) || !delivery {
 		return "", ErrInvalid
 	}
+	spec.Origins = []Origin{origin}
+	check := r.judge(workspaceID)
 	sources, unlock := r.enter(workspaceID)
 	defer unlock()
 	home := sources[name]
@@ -275,6 +404,10 @@ func (r *Registry) PutCounter(workspaceID, name string, spec Counter) (State, er
 	if earlier := home.counters[spec.ID]; earlier != nil {
 		if earlier.print != print {
 			return "", ErrConflict
+		}
+		if origins, added := check.add(earlier.spec.Origins, origin); added && earlier.state == Live {
+			earlier.spec.Origins = origins
+			home.touch(owner)
 		}
 		return earlier.state, nil
 	}
@@ -328,7 +461,7 @@ func (r *Registry) PutReadings(workspaceID, name, id string, specs []Reading) ([
 	}
 	seen := map[int64]bool{}
 	for _, spec := range specs {
-		if !instant(spec.At) || seen[spec.At.Unix()] || spec.Generation < 1 || spec.Generation > maxNumber || spec.Revision < 1 || spec.Revision > maxNumber {
+		if _, delivery := delivered(spec.Origins); !delivery || !instant(spec.At) || seen[spec.At.Unix()] || spec.Generation < 1 || spec.Generation > maxNumber || spec.Revision < 1 || spec.Revision > maxNumber {
 			return nil, ErrInvalid
 		}
 		if _, formed := microOf(spec.Value, million); !formed {
@@ -336,6 +469,7 @@ func (r *Registry) PutReadings(workspaceID, name, id string, specs []Reading) ([
 		}
 		seen[spec.At.Unix()] = true
 	}
+	check := r.judge(workspaceID)
 	sources, unlock := r.enter(workspaceID)
 	defer unlock()
 	home := sources[name]
@@ -354,9 +488,11 @@ func (r *Registry) PutReadings(workspaceID, name, id string, specs []Reading) ([
 	}
 	states := make([]State, len(specs))
 	made := make([]*reading, len(specs))
+	grown := map[*reading][]Origin{}
 	fresh, stale, added := 0, false, 0
 	for index, spec := range specs {
 		spec.At = spec.At.UTC().Round(0)
+		spec.Origins = copyOrigins(spec.Origins)
 		print := join(spec.Value, strconv.Itoa(spec.Generation))
 		earlier := meter.readings[spec.At.Unix()]
 		switch {
@@ -364,6 +500,9 @@ func (r *Registry) PutReadings(workspaceID, name, id string, specs []Reading) ([
 			return nil, ErrConflict
 		case earlier != nil && earlier.spec.Revision == spec.Revision:
 			states[index] = earlier.state
+			if origins, grew := check.add(earlier.spec.Origins, spec.Origins[0]); grew && earlier.state == Live && meter.state == Live {
+				grown[earlier] = origins
+			}
 			continue
 		case earlier != nil && spec.Revision < earlier.spec.Revision:
 			stale = true
@@ -376,6 +515,12 @@ func (r *Registry) PutReadings(workspaceID, name, id string, specs []Reading) ([
 		fresh++
 	}
 	if fresh == 0 {
+		if len(grown) > 0 {
+			for held, origins := range grown {
+				held.spec.Origins = origins
+			}
+			home.touch(owner)
+		}
 		return states, nil
 	}
 	if stale || meter.state != Live {
@@ -418,6 +563,9 @@ func (r *Registry) PutReadings(workspaceID, name, id string, specs []Reading) ([
 		if entry != nil {
 			meter.readings[entry.spec.At.Unix()] = entry
 		}
+	}
+	for held, origins := range grown {
+		held.spec.Origins = origins
 	}
 	meter.live = next
 	home.touch(owner)

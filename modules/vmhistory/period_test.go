@@ -14,7 +14,7 @@ func half(hours int) time.Time { return at(hours).Add(30 * time.Minute) }
 
 func TestSegmentsAndTheEdgesOfAWindow(t *testing.T) {
 	h := newHarness(t, nil)
-	h.asset(Asset{ID: "vm", Kind: VM, Created: at(-1), Revision: 1})
+	h.asset(Asset{Origins: delivery(), ID: "vm", Kind: VM, Created: at(-1), Revision: 1})
 	h.counter("c1", "vm", "Wh")
 	h.read("c1", rd(3, "30", 1), rd(0, "0", 1), rd(2, "20", 1), rd(1, "10", 1))
 	for name, c := range map[string]struct {
@@ -107,11 +107,11 @@ func TestResetsVoidsAndSeveralCounters(t *testing.T) {
 	if got := en(h.usage("vm", at(3), at(5))); got != "incomplete[counter_gap] 0/7200 total=- m=-/0" {
 		t.Fatalf("voiding a reading makes its neighbours a segment of their own distance: %s", got)
 	}
-	h.read("m", Reading{At: at(4), Value: "50025", Generation: 2, Revision: 2})
+	h.read("m", Reading{Origins: delivery(), At: at(4), Value: "50025", Generation: 2, Revision: 2})
 	if got := en(h.usage("vm", at(3), at(5))); got != "complete[] 7200/0 total=20 m=20/7200" {
 		t.Fatalf("a reading made live again: %s", got)
 	}
-	h.read("m", rd(6, "50040", 2), Reading{At: at(6).Add(3600 * time.Second), Value: "50041", Generation: 2, Revision: 1}, Reading{At: at(8).Add(time.Second), Value: "50042", Generation: 2, Revision: 1})
+	h.read("m", rd(6, "50040", 2), Reading{Origins: delivery(), At: at(6).Add(3600 * time.Second), Value: "50041", Generation: 2, Revision: 1}, Reading{Origins: delivery(), At: at(8).Add(time.Second), Value: "50042", Generation: 2, Revision: 1})
 	if got := en(h.usage("vm", at(5), at(8).Add(time.Second))); got != "incomplete[counter_gap] 7200/3601 total=1 m=1/7200" {
 		t.Fatalf("the longest distance pairs and a second more does not: %s", got)
 	}
@@ -132,7 +132,7 @@ func TestResetsVoidsAndSeveralCounters(t *testing.T) {
 	gap.counter("a", "vm", "Wh")
 	gap.counter("b", "vm", "Wh")
 	gap.read("a", rd(0, "100", 1), rd(1, "110", 1), rd(2, "125", 1))
-	gap.read("b", Reading{At: at(2).Add(time.Second), Value: "7", Generation: 1, Revision: 1}, rd(3, "8", 1))
+	gap.read("b", Reading{Origins: delivery(), At: at(2).Add(time.Second), Value: "7", Generation: 1, Revision: 1}, rd(3, "8", 1))
 	if got := en(gap.usage("vm", at(0), at(3))); got != "incomplete[not_read] 10799/1 total=26 a=25/7200 b=1/3599" {
 		t.Fatalf("a second between two meters is not read: %s", got)
 	}
@@ -168,7 +168,7 @@ func TestResetsVoidsAndSeveralCounters(t *testing.T) {
 
 func TestWindowsOrganisationsAndNumbers(t *testing.T) {
 	h := newHarness(t, nil)
-	h.asset(Asset{ID: "vm", Kind: VM, Created: at(1), Deleted: at(5), Revision: 1})
+	h.asset(Asset{Origins: delivery(), ID: "vm", Kind: VM, Created: at(1), Deleted: at(5), Revision: 1})
 	h.span(sized("b", "vm", 2, 3, "2", "1 KiB", "", "org-b"))
 	h.span(sized("a", "vm", 3, 4, "", "2 KiB", "1 kB", "org-a"))
 	h.span(sized("n", "vm", 1, 2, "1", "", "", ""))
@@ -222,20 +222,20 @@ func TestWindowsOrganisationsAndNumbers(t *testing.T) {
 		wantErr(t, err, c.want, "usage")
 	}
 	wide := newHarness(t, nil)
-	wide.asset(Asset{ID: "vm", Kind: VM, Created: at(1), Revision: 1})
+	wide.asset(Asset{Origins: delivery(), ID: "vm", Kind: VM, Created: at(1), Revision: 1})
 	wide.span(sized("s", "vm", 1, 3, "1", "1 B", "1 B", ""))
 	wide.counter("c", "vm", "Wh")
 	wide.read("c", rd(1, "1", 1), rd(2, "2", 1), rd(3, "3", 1))
 	if out := wide.usage("vm", at(0), at(3)); out.Configuration.Result != Complete || out.Energy.Result != Complete || out.Window != 7200 {
 		t.Fatalf("%s %s", cfg(out), en(out))
 	}
-	wide.asset(Asset{ID: "vm", Kind: VM, Created: at(0), Revision: 2})
+	wide.asset(Asset{Origins: delivery(), ID: "vm", Kind: VM, Created: at(0), Revision: 2})
 	if out := wide.usage("vm", at(0), at(3)); cfg(out) != "incomplete[not_covered] 7200/3600 none=-:7200 cpu=7200/0 mem=7200/0 disk=7200/0" || en(out) != "incomplete[not_read] 7200/3600 total=2 c=2/7200" {
 		t.Fatalf("a revision that widens a life makes a complete result incomplete: %s %s", cfg(out), en(out))
 	}
 	live := newHarness(t, nil)
-	live.asset(Asset{ID: "vm", Kind: VM, Created: start.Add(-2 * time.Hour), Revision: 1})
-	live.span(Span{ID: "s", Asset: "vm", From: start.Add(-2 * time.Hour), To: start, CPUs: "1", Memory: Size{Value: "1", Unit: "B"}, Disk: Size{Value: "1", Unit: "B"}})
+	live.asset(Asset{Origins: delivery(), ID: "vm", Kind: VM, Created: start.Add(-2 * time.Hour), Revision: 1})
+	live.span(Span{Basis: BasisEvent, Origins: delivery(), ID: "s", Asset: "vm", From: start.Add(-2 * time.Hour), To: start, CPUs: "1", Memory: Size{Value: "1", Unit: "B"}, Disk: Size{Value: "1", Unit: "B"}})
 	if got := cfg(live.usage("vm", start.Add(-time.Hour), start.Add(time.Hour))); got != "incomplete[not_covered] 3600/3600 none=-:3600 cpu=3600/0 mem=3600/0 disk=3600/0" {
 		t.Fatalf("a period that reaches past the registry's time: %s", got)
 	}
@@ -244,8 +244,8 @@ func TestWindowsOrganisationsAndNumbers(t *testing.T) {
 		t.Fatal(got.Sequence, got.Change)
 	}
 	live.clock.advance(-3 * time.Hour)
-	live.span(Span{ID: "s2", Asset: "vm", From: start, To: start.Add(time.Hour)})
-	_, err := live.r.PutSpan("ws1", "vc-1", Span{ID: "s3", Asset: "vm", From: start.Add(time.Hour), To: start.Add(time.Hour + time.Second)})
+	live.span(Span{Basis: BasisEvent, Origins: delivery(), ID: "s2", Asset: "vm", From: start, To: start.Add(time.Hour)})
+	_, err := live.r.PutSpan("ws1", "vc-1", Span{Basis: BasisEvent, Origins: delivery(), ID: "s3", Asset: "vm", From: start.Add(time.Hour), To: start.Add(time.Hour + time.Second)})
 	wantErr(t, err, ErrRejected, "the registry's time is the highest reading of its clock and no later")
 }
 
@@ -267,7 +267,7 @@ func TestNumbersPagesAndTheBoundaryOfAWorkspace(t *testing.T) {
 	}{
 		{"a span", func() error { return second(h.r.PutSpan("ws1", "vc-1", sized("s", "a", 0, 1, "1", "", "", ""))) }, "3/3"},
 		{"a counter", func() error {
-			return second(h.r.PutCounter("ws1", "vc-1", hb200(Counter{ID: "c", Asset: "a", Unit: "Wh", MaxGap: 3600})))
+			return second(h.r.PutCounter("ws1", "vc-1", hb200(Counter{Origins: delivery(), ID: "c", Asset: "a", Unit: "Wh", MaxGap: 3600})))
 		}, "4/4"},
 		{"a batch of three readings", func() error {
 			return second(h.r.PutReadings("ws1", "vc-1", "c", []Reading{rd(0, "1", 1), rd(1, "2", 1), rd(2, "3", 1)}))
@@ -277,13 +277,13 @@ func TestNumbersPagesAndTheBoundaryOfAWorkspace(t *testing.T) {
 		}, "5/5"},
 		{"a repeated span", func() error { return second(h.r.PutSpan("ws1", "vc-1", sized("s", "a", 0, 1, "1", "", "", ""))) }, "5/5"},
 		{"a repeated counter", func() error {
-			return second(h.r.PutCounter("ws1", "vc-1", hb200(Counter{ID: "c", Asset: "a", Unit: "Wh", MaxGap: 3600})))
+			return second(h.r.PutCounter("ws1", "vc-1", hb200(Counter{Origins: delivery(), ID: "c", Asset: "a", Unit: "Wh", MaxGap: 3600})))
 		}, "5/5"},
 		{"a repeated asset", func() error { return h.r.PutAsset("ws1", "vc-1", machine("a")) }, "5/5"},
 		{"a reading voided", func() error { return second(h.r.VoidReading("ws1", "vc-1", "c", at(2), 1, ByOperator)) }, "6/6"},
 		{"the void repeated", func() error { return second(h.r.VoidReading("ws1", "vc-1", "c", at(2), 1, ByOperator)) }, "6/6"},
 		{"a reading replaced", func() error {
-			return second(h.r.PutReadings("ws1", "vc-1", "c", []Reading{{At: at(1), Value: "2.5", Generation: 1, Revision: 2}}))
+			return second(h.r.PutReadings("ws1", "vc-1", "c", []Reading{{Origins: delivery(), At: at(1), Value: "2.5", Generation: 1, Revision: 2}}))
 		}, "7/7"},
 		{"a span voided", func() error { return second(h.r.VoidSpan("ws1", "vc-1", "s", ByOperator)) }, "8/8"},
 		{"the void of the span repeated", func() error { return second(h.r.VoidSpan("ws1", "vc-1", "s", ByOperator)) }, "8/8"},
@@ -306,7 +306,7 @@ func TestNumbersPagesAndTheBoundaryOfAWorkspace(t *testing.T) {
 		"a refused asset": func() error { return h.r.PutAsset("ws1", "vc-1", machine("a")) },
 		"a refused span":  func() error { return second(h.r.PutSpan("ws1", "vc-1", sized("t", "a", 0, 1, "1", "", "", ""))) },
 		"a refused counter": func() error {
-			return second(h.r.PutCounter("ws1", "vc-1", hb200(Counter{ID: "c", Asset: "a", Unit: "kWh", MaxGap: 3600})))
+			return second(h.r.PutCounter("ws1", "vc-1", hb200(Counter{Origins: delivery(), ID: "c", Asset: "a", Unit: "kWh", MaxGap: 3600})))
 		},
 		"a refused batch": func() error { return second(h.r.PutReadings("ws1", "vc-1", "c", []Reading{rd(5, "9", 1)})) },
 		"a refused void":  func() error { return second(h.r.VoidSpan("ws1", "vc-1", "s", WrongReport)) },
@@ -366,7 +366,7 @@ func TestNumbersPagesAndTheBoundaryOfAWorkspace(t *testing.T) {
 			t.Fatalf("counters after %q: %v more=%v %v", c.after, ids, page.More, err)
 		}
 	}
-	_, err = h.r.PutCounter("ws1", "vc-1", hb200(Counter{ID: "sixth", Asset: "b", Unit: "Wh", MaxGap: 1}))
+	_, err = h.r.PutCounter("ws1", "vc-1", hb200(Counter{Origins: delivery(), ID: "sixth", Asset: "b", Unit: "Wh", MaxGap: 1}))
 	wantErr(t, err, ErrLimit, "a sixth counter of an asset")
 	for _, limit := range []int{0, 5, -1} {
 		wantErr(t, second(h.r.Assets("ws1", "vc-1", "", limit)), ErrInvalid, "a page of assets")
@@ -396,7 +396,7 @@ func TestNumbersPagesAndTheBoundaryOfAWorkspace(t *testing.T) {
 	if _, err := h.r.PutSpan("ws2", "vc-1", sized("t", "a", 0, 1, "9", "", "", "")); err != nil {
 		t.Fatalf("the same identifiers in another workspace are free: %v", err)
 	}
-	if _, err := h.r.PutCounter("ws2", "vc-1", hb200(Counter{ID: "r", Asset: "a", Unit: "MWh", MaxGap: 1})); err != nil {
+	if _, err := h.r.PutCounter("ws2", "vc-1", hb200(Counter{Origins: delivery(), ID: "r", Asset: "a", Unit: "MWh", MaxGap: 1})); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.r.VoidSpan("ws2", "vc-1", "t", ByOperator); err != nil {
@@ -422,7 +422,7 @@ func TestNumbersPagesAndTheBoundaryOfAWorkspace(t *testing.T) {
 		wantErr(t, r.PutAsset("ws1", "vc-1", machine("a")), ErrInvalid, "asset")
 		wantErr(t, second(r.PutSpan("ws1", "vc-1", sized("t", "a", 0, 1, "9", "", "", ""))), ErrInvalid, "span")
 		wantErr(t, second(r.VoidSpan("ws1", "vc-1", "t", ByOperator)), ErrInvalid, "void span")
-		wantErr(t, second(r.PutCounter("ws1", "vc-1", hb200(Counter{ID: "r", Asset: "a", Unit: "MWh", MaxGap: 1}))), ErrInvalid, "counter")
+		wantErr(t, second(r.PutCounter("ws1", "vc-1", hb200(Counter{Origins: delivery(), ID: "r", Asset: "a", Unit: "MWh", MaxGap: 1}))), ErrInvalid, "counter")
 		wantErr(t, second(r.VoidCounter("ws1", "vc-1", "r", ByOperator)), ErrInvalid, "void counter")
 		wantErr(t, second(r.PutReadings("ws1", "vc-1", "r", []Reading{rd(0, "1", 1)})), ErrInvalid, "readings")
 		wantErr(t, second(r.VoidReading("ws1", "vc-1", "r", at(0), 1, ByOperator)), ErrInvalid, "void reading")
@@ -478,16 +478,16 @@ func TestRefusalsAreFixedValuesAndTheSourceHasNoPrice(t *testing.T) {
 func TestAnAssetAtItsLimits(t *testing.T) {
 	h := newHarness(t, func(l *Limits) { l.Spans, l.Readings, l.Batch = 2000, 5761, 1000 })
 	created := start.Add(-40 * day)
-	h.asset(Asset{ID: "vm", Kind: VM, Created: created, Revision: 1})
+	h.asset(Asset{Origins: delivery(), ID: "vm", Kind: VM, Created: created, Revision: 1})
 	for index := 0; index < 2000; index++ {
 		from := created.Add(time.Duration(index) * 1728 * time.Second)
-		h.span(Span{ID: fmt.Sprintf("s%04d", index), Asset: "vm", From: from, To: from.Add(1728 * time.Second), CPUs: fmt.Sprint(index%4 + 1), Memory: Size{Value: "1", Unit: "GiB"}, Organization: fmt.Sprintf("org-%d", index%3)})
+		h.span(Span{Basis: BasisEvent, Origins: delivery(), ID: fmt.Sprintf("s%04d", index), Asset: "vm", From: from, To: from.Add(1728 * time.Second), CPUs: fmt.Sprint(index%4 + 1), Memory: Size{Value: "1", Unit: "GiB"}, Organization: fmt.Sprintf("org-%d", index%3)})
 	}
 	h.counter("c", "vm", "kWh")
 	for first := 0; first < 5761; first += 1000 {
 		var batch []Reading
 		for index := first; index < first+1000 && index < 5761; index++ {
-			batch = append(batch, Reading{At: created.Add(time.Duration(index) * 600 * time.Second), Value: fmt.Sprintf("%d.%03d", index/1000, index%1000), Generation: 1, Revision: 1})
+			batch = append(batch, Reading{Origins: delivery(), At: created.Add(time.Duration(index) * 600 * time.Second), Value: fmt.Sprintf("%d.%03d", index/1000, index%1000), Generation: 1, Revision: 1})
 		}
 		h.read("c", batch...)
 	}
@@ -495,9 +495,9 @@ func TestAnAssetAtItsLimits(t *testing.T) {
 	if got := en(out); got != "complete[] 3456000/0 total=5760 c=5760/3456000" {
 		t.Fatal(got)
 	}
-	_, err := h.r.PutReadings("ws1", "vc-1", "c", []Reading{{At: start.Add(-time.Second), Value: "9", Generation: 1, Revision: 1}})
+	_, err := h.r.PutReadings("ws1", "vc-1", "c", []Reading{{Origins: delivery(), At: start.Add(-time.Second), Value: "9", Generation: 1, Revision: 1}})
 	wantErr(t, err, ErrLimit, "the counter holds its limit of readings")
-	_, err = h.r.PutSpan("ws1", "vc-1", Span{ID: "one-more", Asset: "vm", From: created, To: created.Add(time.Second)})
+	_, err = h.r.PutSpan("ws1", "vc-1", Span{Basis: BasisEvent, Origins: delivery(), ID: "one-more", Asset: "vm", From: created, To: created.Add(time.Second)})
 	wantErr(t, err, ErrRejected, "the asset holds its limit of spans and the time is taken")
 	configuration := out.Configuration
 	if configuration.Result != Incomplete || fmt.Sprint(configuration.Reasons) != "[disk_not_stated]" || configuration.Covered != 3456000 || len(configuration.Entries) != 3 || configuration.None != nil {

@@ -118,7 +118,7 @@ func TestAssets(t *testing.T) {
 	h.counter("c2", "vm-1", "kWh")
 	h.read("c2", rd(72, "1", 1))
 	revise := func(revision int, created, deleted int) error {
-		spec := Asset{ID: "vm-1", Kind: Host, Created: at(created), Revision: revision}
+		spec := Asset{Origins: delivery(), ID: "vm-1", Kind: Host, Created: at(created), Revision: revision}
 		if deleted != 0 {
 			spec.Deleted = at(deleted)
 		}
@@ -136,7 +136,7 @@ func TestAssets(t *testing.T) {
 	if err := revise(2, -24, 48); err != nil {
 		t.Fatalf("a reading on the deletion and one on the creation lie within the life, and a voided counter holds nothing: %v", err)
 	}
-	if page, err := h.r.Assets("ws1", "vc-1", "", 4); err != nil || len(page.Items) != 1 || page.Items[0] != (Asset{ID: "vm-1", Kind: Host, Created: at(-24), Deleted: at(48), Revision: 2}) || page.Sequence != 8 {
+	if page, err := h.r.Assets("ws1", "vc-1", "", 4); err != nil || len(page.Items) != 1 || fmt.Sprint(page.Items[0]) != fmt.Sprint(Asset{ID: "vm-1", Kind: Host, Created: at(-24), Deleted: at(48), Revision: 2, Origins: delivery()}) || page.Sequence != 8 {
 		t.Fatalf("a higher revision replaces kind and lifetime: %+v %v", page, err)
 	}
 	wantErr(t, h.r.PutAsset("ws1", "vc-1", good), ErrRejected, "a stale revision, also an identical old retry")
@@ -164,7 +164,7 @@ func TestAssets(t *testing.T) {
 
 func TestSpans(t *testing.T) {
 	h := newHarness(t, nil)
-	h.asset(Asset{ID: "vm-1", Kind: VM, Created: at(0), Deleted: at(100), Revision: 1})
+	h.asset(Asset{Origins: delivery(), ID: "vm-1", Kind: VM, Created: at(0), Deleted: at(100), Revision: 1})
 	good := sized("s1", "vm-1", 10, 20, "4", "8 GiB", "100 GB", "org-a")
 	for name, apply := range map[string]func(*Span){
 		"identifier": func(s *Span) { s.ID = "" }, "asset": func(s *Span) { s.Asset = "vm 1" }, "an organisation with a space": func(s *Span) { s.Organization = "org a" }, "no start": func(s *Span) { s.From = time.Time{} },
@@ -196,7 +196,7 @@ func TestSpans(t *testing.T) {
 	h.unchanged(before, "a repeated span")
 	_, err := h.r.PutSpan("ws1", "vc-1", alter(good, func(s *Span) { s.Asset = "vm-9" }))
 	wantErr(t, err, ErrNotFound, "a known span for an unknown asset")
-	h.asset(Asset{ID: "vm-2", Kind: VM, Created: at(0), Revision: 1})
+	h.asset(Asset{Origins: delivery(), ID: "vm-2", Kind: VM, Created: at(0), Revision: 1})
 	before = h.r.dump()
 	for name, apply := range map[string]func(*Span){
 		"the asset": func(s *Span) { s.Asset = "vm-2" }, "start": func(s *Span) { s.From = at(11) }, "end": func(s *Span) { s.To = at(19) }, "CPUs": func(s *Span) { s.CPUs = "8" }, "CPUs not stated": func(s *Span) { s.CPUs = "" },
@@ -216,21 +216,21 @@ func TestSpans(t *testing.T) {
 		"exactly another": {10, 20}} {
 		wantErr(t, next("x", c[0], c[1]), ErrRejected, name)
 	}
-	h.asset(Asset{ID: "vm-3", Kind: VM, Created: at(0), Revision: 1})
-	_, err = h.r.PutSpan("ws1", "vc-1", Span{ID: "future", Asset: "vm-3", From: start.Add(-time.Hour), To: start.Add(time.Hour + time.Second)})
+	h.asset(Asset{Origins: delivery(), ID: "vm-3", Kind: VM, Created: at(0), Revision: 1})
+	_, err = h.r.PutSpan("ws1", "vc-1", Span{Basis: BasisEvent, Origins: delivery(), ID: "future", Asset: "vm-3", From: start.Add(-time.Hour), To: start.Add(time.Hour + time.Second)})
 	wantErr(t, err, ErrRejected, "an end after the registry's time")
-	h.span(Span{ID: "now", Asset: "vm-3", From: start.Add(-time.Hour), To: start.Add(time.Hour)})
+	h.span(Span{Basis: BasisEvent, Origins: delivery(), ID: "now", Asset: "vm-3", From: start.Add(-time.Hour), To: start.Add(time.Hour)})
 	h.counter("edge", "vm-3", "Wh")
-	_, err = h.r.PutReadings("ws1", "vc-1", "edge", []Reading{{At: start.Add(time.Hour + time.Second), Value: "1", Generation: 1, Revision: 1}})
+	_, err = h.r.PutReadings("ws1", "vc-1", "edge", []Reading{{Origins: delivery(), At: start.Add(time.Hour + time.Second), Value: "1", Generation: 1, Revision: 1}})
 	wantErr(t, err, ErrRejected, "a reading one second after the registry's time")
-	h.read("edge", Reading{At: start.Add(time.Hour), Value: "1", Generation: 1, Revision: 1})
+	h.read("edge", Reading{Origins: delivery(), At: start.Add(time.Hour), Value: "1", Generation: 1, Revision: 1})
 	for id, c := range map[string][2]int{"touching-before": {0, 10}, "touching-after": {20, 30}, "last": {99, 100}} {
 		if err := next(id, c[0], c[1]); err != nil {
 			t.Fatalf("%s: %v", id, err)
 		}
 	}
 	page, err := h.r.Spans("ws1", "vc-1", "vm-1", time.Time{}, 4)
-	if err != nil || len(page.Items) != 4 || page.More || page.Items[0].ID != "touching-before" || page.Items[1] != alter(good, func(s *Span) {}) || page.Items[3].ID != "last" || page.Items[1].From.Location() != time.UTC {
+	if err != nil || len(page.Items) != 4 || page.More || page.Items[0].ID != "touching-before" || fmt.Sprint(page.Items[1]) != fmt.Sprint(good) || page.Items[3].ID != "last" || page.Items[1].From.Location() != time.UTC {
 		t.Fatalf("%+v %v", page, err)
 	}
 	for _, reason := range []VoidReason{"", "mistake"} {
@@ -284,8 +284,8 @@ func TestSpans(t *testing.T) {
 
 func TestCountersAndReadings(t *testing.T) {
 	h := newHarness(t, nil)
-	h.asset(Asset{ID: "vm-1", Kind: VM, Created: at(0), Deleted: at(100), Revision: 1})
-	good := hb200(Counter{ID: "c1", Asset: "vm-1", Unit: "kWh", MaxGap: 3600})
+	h.asset(Asset{Origins: delivery(), ID: "vm-1", Kind: VM, Created: at(0), Deleted: at(100), Revision: 1})
+	good := hb200(Counter{Origins: delivery(), ID: "c1", Asset: "vm-1", Unit: "kWh", MaxGap: 3600})
 	for name, apply := range map[string]func(*Counter){"identifier": func(c *Counter) { c.ID = "" }, "asset": func(c *Counter) { c.Asset = "" }, "a distance of zero": func(c *Counter) { c.MaxGap = 0 },
 		"a negative distance": func(c *Counter) { c.MaxGap = -1 }, "a distance above the limit": func(c *Counter) { c.MaxGap = 7201 }} {
 		_, err := h.r.PutCounter("ws1", "vc-1", alter(good, apply))
@@ -299,7 +299,7 @@ func TestCountersAndReadings(t *testing.T) {
 		t.Fatal(state, err)
 	}
 	h = newHarness(t, nil)
-	h.asset(Asset{ID: "vm-1", Kind: VM, Created: at(0), Deleted: at(100), Revision: 1})
+	h.asset(Asset{Origins: delivery(), ID: "vm-1", Kind: VM, Created: at(0), Deleted: at(100), Revision: 1})
 	h.asset(machine("vm-2"))
 	h.counter("c1", "vm-1", "kWh")
 	before := h.r.dump()
@@ -335,7 +335,7 @@ func TestCountersAndReadings(t *testing.T) {
 		wantErr(t, err, ErrNotFound, "an unknown counter comes before the size of the batch")
 	}
 	for name, batch := range map[string][]Reading{
-		"before the creation": {rd(-1, "1", 1)}, "after the deletion": {{At: at(100).Add(time.Second), Value: "1", Generation: 1, Revision: 1}}, "one of two outside": {rd(1, "1", 1), rd(101, "2", 1)},
+		"before the creation": {rd(-1, "1", 1)}, "after the deletion": {{At: at(100).Add(time.Second), Value: "1", Generation: 1, Revision: 1, Origins: delivery()}}, "one of two outside": {rd(1, "1", 1), rd(101, "2", 1)},
 		"generations falling within a batch": {rd(1, "1", 2), rd(2, "2", 1)}, "generations falling in a batch given in another order": {rd(2, "2", 1), rd(1, "1", 2)},
 	} {
 		before := h.r.dump()
@@ -368,11 +368,11 @@ func TestCountersAndReadings(t *testing.T) {
 		t.Fatal(err)
 	}
 	page, err := h.r.Readings("ws1", "vc-1", "c1", time.Time{}, 4)
-	if err != nil || len(page.Items) != 4 || !page.More || page.Items[0] != rd(0, "1", 1) || page.Items[3] != rd(50, "5.50", 2) || page.Items[3].At.Location() != time.UTC {
+	if err != nil || len(page.Items) != 4 || !page.More || fmt.Sprint(page.Items[0]) != fmt.Sprint(rd(0, "1", 1)) || fmt.Sprint(page.Items[3]) != fmt.Sprint(rd(50, "5.50", 2)) || page.Items[3].At.Location() != time.UTC {
 		t.Fatalf("%+v %v", page, err)
 	}
 	page, err = h.r.Readings("ws1", "vc-1", "c1", at(50), 4)
-	if err != nil || len(page.Items) != 3 || page.More || page.Items[0] != rd(60, "6", 2) || page.Items[2] != rd(100, "9", 3) {
+	if err != nil || len(page.Items) != 3 || page.More || fmt.Sprint(page.Items[0]) != fmt.Sprint(rd(60, "6", 2)) || fmt.Sprint(page.Items[2]) != fmt.Sprint(rd(100, "9", 3)) {
 		t.Fatalf("%+v %v", page, err)
 	}
 	revised := func(hours int, value string, generation, revision int) Reading {
@@ -433,7 +433,7 @@ func TestCountersAndReadings(t *testing.T) {
 	wantErr(t, put(revised(50, "5", 2, 3)), ErrRejected, "a stale revision of a voided reading")
 	h.unchanged(before, "a voided reading")
 	page, err = h.r.Readings("ws1", "vc-1", "c1", at(47), 1)
-	if err != nil || len(page.Items) != 1 || page.Items[0] != rd(60, "6", 2) {
+	if err != nil || len(page.Items) != 1 || fmt.Sprint(page.Items[0]) != fmt.Sprint(rd(60, "6", 2)) {
 		t.Fatalf("a voided reading is not listed: %+v %v", page, err)
 	}
 	if err := put(revised(50, "5.25", 2, 5)); err != nil {
@@ -477,7 +477,7 @@ func TestCountersAndReadings(t *testing.T) {
 	wantErr(t, err, ErrRejected, "the readings of a voided counter")
 	h.unchanged(before, "a voided counter")
 	counters, err := h.r.Counters("ws1", "vc-1", "vm-1", "", 4)
-	if err != nil || len(counters.Items) != 1 || counters.Items[0] != (CounterView{Counter: good, State: Voided}) {
+	if err != nil || len(counters.Items) != 1 || fmt.Sprint(counters.Items[0]) != fmt.Sprint(CounterView{Counter: good, State: Voided}) {
 		t.Fatalf("%+v %v", counters, err)
 	}
 	joined := newHarness(t, nil)
@@ -490,7 +490,7 @@ func TestCountersAndReadings(t *testing.T) {
 	limited.asset(machine("vm-1"))
 	limited.counter("a", "vm-1", "Wh")
 	limited.counter("b", "vm-1", "Wh")
-	_, err = limited.r.PutCounter("ws1", "vc-1", hb200(Counter{ID: "c", Asset: "vm-1", Unit: "Wh", MaxGap: 1}))
+	_, err = limited.r.PutCounter("ws1", "vc-1", hb200(Counter{Origins: delivery(), ID: "c", Asset: "vm-1", Unit: "Wh", MaxGap: 1}))
 	wantErr(t, err, ErrLimit, "a third counter")
 	limited.read("a", rd(0, "1", 1), rd(1, "2", 1))
 	if _, err := limited.r.VoidReading("ws1", "vc-1", "a", at(1), 1, ByOperator); err != nil {

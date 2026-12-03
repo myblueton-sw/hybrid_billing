@@ -40,7 +40,21 @@ func newHarness(t testing.TB, change func(*Limits)) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
+	r.Wire(Ports{Collections: collections{}})
 	return &harness{t: t, r: r, clock: clock}
+}
+
+var fed = Origin{Collection: "col-1", Artifact: "art-1"}
+
+func delivery() []Origin { return []Origin{fed} }
+
+type collections map[string]Standing
+
+func (c collections) Standing(_, collection string) Standing {
+	if held, known := c[collection]; known {
+		return held
+	}
+	return Effective
 }
 
 func month(number int) (time.Time, time.Time) {
@@ -52,7 +66,7 @@ var october, november = month(10)
 func at(hours int) time.Time { return october.Add(time.Duration(hours) * time.Hour) }
 
 func machine(id string) Asset {
-	return Asset{ID: id, Kind: VM, Created: october.Add(-10 * day), Revision: 1}
+	return Asset{ID: id, Kind: VM, Created: october.Add(-10 * day), Revision: 1, Origins: delivery()}
 }
 
 func sized(id, asset string, from, to int, cpus, memory, disk, organization string) Span {
@@ -63,15 +77,18 @@ func sized(id, asset string, from, to int, cpus, memory, disk, organization stri
 		parts := strings.Fields(text)
 		return Size{Value: parts[0], Unit: parts[1]}
 	}
-	return Span{ID: id, Asset: asset, From: at(from), To: at(to), CPUs: cpus, Memory: parse(memory), Disk: parse(disk), Organization: organization}
+	return Span{ID: id, Asset: asset, From: at(from), To: at(to), CPUs: cpus, Memory: parse(memory), Disk: parse(disk), Organization: organization, Basis: BasisEvent, Origins: delivery()}
 }
 
 func rd(hours int, value string, generation int) Reading {
-	return Reading{At: at(hours), Value: value, Generation: generation, Revision: 1}
+	return Reading{At: at(hours), Value: value, Generation: generation, Revision: 1, Origins: delivery()}
 }
 
 func (h *harness) asset(spec Asset) {
 	h.t.Helper()
+	if spec.Origins == nil {
+		spec.Origins = delivery()
+	}
 	if err := h.r.PutAsset("ws1", "vc-1", spec); err != nil {
 		h.t.Fatalf("asset %s: %v", spec.ID, err)
 	}
@@ -79,6 +96,9 @@ func (h *harness) asset(spec Asset) {
 
 func (h *harness) span(spec Span) {
 	h.t.Helper()
+	if spec.Origins == nil {
+		spec.Origins = delivery()
+	}
 	if state, err := h.r.PutSpan("ws1", "vc-1", spec); err != nil || state != Live {
 		h.t.Fatalf("span %s: %v %v", spec.ID, state, err)
 	}
@@ -93,11 +113,19 @@ func (h *harness) counter(id, asset, unit string) {
 
 func hb200(spec Counter) Counter {
 	spec.Quantity, spec.Kind, spec.Role = QuantityEnergy, KindCumulative, RolePrimary
+	if spec.Origins == nil {
+		spec.Origins = delivery()
+	}
 	return spec
 }
 
 func (h *harness) read(id string, readings ...Reading) {
 	h.t.Helper()
+	for index := range readings {
+		if readings[index].Origins == nil {
+			readings[index].Origins = delivery()
+		}
+	}
 	if _, err := h.r.PutReadings("ws1", "vc-1", id, readings); err != nil {
 		h.t.Fatalf("readings of %s: %v", id, err)
 	}

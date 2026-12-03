@@ -356,10 +356,10 @@ func (r *Registry) gauge() gauge {
 	defer r.pmu.RUnlock()
 	if len(r.versions) == 0 {
 		made := DefaultProfile()
-		return gauge{still: made.StillSeconds, tolerance: int64(made.RedundantToleranceBP)}
+		return gauge{still: made.StillSeconds, tolerance: int64(made.RedundantToleranceBP), bases: made.Bases}
 	}
 	held := r.versions[len(r.versions)-1]
-	return gauge{still: held.profile.StillSeconds, tolerance: int64(held.profile.RedundantToleranceBP), version: held.number}
+	return gauge{still: held.profile.StillSeconds, tolerance: int64(held.profile.RedundantToleranceBP), version: held.number, bases: held.profile.Bases}
 }
 
 func (r *Registry) ActiveProfile() (ProfileView, error) {
@@ -399,4 +399,26 @@ func (r *Registry) PendingProfile() (ProfileView, error) {
 		return ProfileView{}, ErrNotFound
 	}
 	return r.viewOf(r.pending), nil
+}
+
+func (r *Registry) Label(kind AssetKind, name, sourceUnit string) (Label, error) {
+	if _, built := r.tick(); !built || (kind != VM && kind != Host) || !validID(name) || !validID(sourceUnit) || len(sourceUnit) > maxSourceUnit {
+		return Label{}, ErrInvalid
+	}
+	r.pmu.RLock()
+	stated := DefaultProfile()
+	if len(r.versions) > 0 {
+		stated = r.versions[len(r.versions)-1].profile.copied()
+	}
+	r.pmu.RUnlock()
+	for _, label := range stated.Labels {
+		if label.Asset != kind || label.Name != name {
+			continue
+		}
+		if sourceUnit != label.Unit && sourceUnit != label.SourceUnit {
+			return Label{}, ErrRejected
+		}
+		return label, nil
+	}
+	return Label{}, ErrNotFound
 }

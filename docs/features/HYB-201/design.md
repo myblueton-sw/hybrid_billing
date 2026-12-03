@@ -435,3 +435,13 @@ Financial and DBA review of step 2: APPROVE WITH NOTES. All six implementation d
 - **Step 3 (N3).** "Host alive" means within the asset's lifetime until power state and placement exist; a powered-off host reads as `meter_still`, which is conservative.
 - **Step 7 or 12 (N4).** Rolling an epoch out of an additive group withholds the total until the group is voided and re-declared naming both epochs; document the procedure.
 - **Tests (N5).** Add property coverage keys for a summed additive group and for epochs; `meter_still` stays covered by example tests only.
+
+## Step 3 review carry-forwards
+
+Financial and tenant review of step 3: APPROVE WITH NOTES. Accepted deviations: origins required on every collected write; non-countable facts stay in totals while the result is `incomplete` with the standing; a repeat while the first collection runs adds its origin; the proposal cap is a constant for now; operator span, placement and meter-group voids are two-person already; ports are unwired until step 6 and called under the workspace lock. N2 (an ignored re-form at approval) is fixed: a proposal that no longer forms is refused.
+
+- **Step 4.** Make the proposal cap a `Limits` setting or count only pending proposals so `ErrLimit` stays truthful; add capacity rows for 1 to 4 origins per fact, `origin_add` ops and retained proposals; replay reproduces origin order and the drop-oldest result; remove or keep unreachable the test-only `putMeterGroup` and `voidMeterGroup`.
+- **Step 6.** The Collections port answers `collection_superseded` only after a successor collection of the subject has completed; while a successor runs or after an abandonment without one it answers a temporary standing. Port implementations never call back into vmhistory (lock order: vmhistory workspace lock, then connectors or energyuse). Recheck the four-origin cap against the connectors rule on concurrent collections per subject.
+- **Steps 7 to 10.** Read `Joules` only from `complete` or `settled` results. Settlement clears only boundary reasons and never settles a result carrying a provenance standing or `basis_not_billable`. The Uses port treats a zero `to` as open-ended, with a test.
+- **Step 9.** Define and enforce placement basis billability (empty or `extended` never attributes); use placements for "host alive"; list a host's placements or refuse host ids in `Placements`.
+- **Step 12.** Check the proposer's right at propose; add `fact_in_use` to direct voids of collected facts; wire the lost-right close trigger.

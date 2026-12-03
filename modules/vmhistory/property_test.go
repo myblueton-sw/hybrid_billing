@@ -63,6 +63,36 @@ func (g *generator) same(what string, where any, got, want error) {
 
 func (g *generator) asset() string { return g.pick("a0", "a1", "a2", "a3", "a4") }
 
+func (g *generator) origins() []Origin {
+	if !g.extended {
+		return []Origin{{Collection: "k0", Artifact: "art"}}
+	}
+	if g.rnd.Intn(120) == 0 {
+		return nil
+	}
+	return []Origin{{Collection: g.pick("k0", "k0", "k1", "k2"), Artifact: "art", Record: g.rnd.Intn(3)}}
+}
+
+func collectionOf(origins []Origin) string {
+	if len(origins) != 1 {
+		return ""
+	}
+	return origins[0].Collection
+}
+
+func (g *generator) shift() {
+	if !g.extended {
+		return
+	}
+	calm := g.rnd.Intn(3) > 0
+	for _, collection := range []string{"k0", "k1", "k2"} {
+		g.w.port[collection] = Effective
+		if !calm {
+			g.w.port[collection] = []Standing{Effective, Effective, Running, Unavailable, Superseded, NotCountable}[g.rnd.Intn(6)]
+		}
+	}
+}
+
 func (g *generator) meter() string { return g.pick("c0", "c1", "c2", "c3") }
 
 func (g *generator) putAsset() {
@@ -94,17 +124,23 @@ func (g *generator) putAsset() {
 	case 2:
 		created = g.w.now + 5
 	}
-	spec := Asset{ID: id, Kind: kind, Created: tick(created), Revision: revision}
+	spec := Asset{ID: id, Kind: kind, Created: tick(created), Revision: revision, Origins: g.origins()}
 	if deleted >= 0 {
 		spec.Deleted = tick(deleted)
 	}
-	g.same("asset", id, g.r.PutAsset("ws1", "vc-1", spec), g.w.putAsset(id, kind, created, deleted, revision))
+	g.same("asset", id, g.r.PutAsset("ws1", "vc-1", spec), g.w.putAsset(id, kind, created, deleted, revision, collectionOf(spec.Origins)))
 }
 
 func (g *generator) putSpan(asset string, from, to int64, plain bool) {
 	rnd := g.rnd
 	g.spans++
-	spec := Span{ID: fmt.Sprintf("s%d", g.spans), Asset: asset, From: tick(from), To: tick(to), CPUs: g.pick("", "0", "2", "2", "4"), Organization: g.pick("", "o1", "o1", "o2")}
+	spec := Span{ID: fmt.Sprintf("s%d", g.spans), Asset: asset, From: tick(from), To: tick(to), CPUs: g.pick("", "0", "2", "2", "4"), Organization: g.pick("", "o1", "o1", "o2"), Basis: BasisEvent, Origins: g.origins()}
+	if g.extended {
+		spec.Basis = Basis(g.pick("event", "event", "event", "event", "bracketed", "extended", ""))
+		if rnd.Intn(40) == 0 {
+			spec.Basis = BasisOperator
+		}
+	}
 	if size := g.pick("", "1 KiB", "1 kB", "3 kB"); size != "" {
 		fmt.Sscan(size, &spec.Memory.Value, &spec.Memory.Unit)
 	}
@@ -138,6 +174,9 @@ func (g *generator) putReadings(id string, batch []mInput) {
 	specs := make([]Reading, len(batch))
 	for index, input := range batch {
 		specs[index] = Reading{At: tick(input.at), Value: input.text, Generation: input.generation, Revision: input.revision}
+		if input.origin != "" {
+			specs[index].Origins = []Origin{{Collection: input.origin, Artifact: "art"}}
+		}
 	}
 	states, err := g.r.PutReadings("ws1", "vc-1", id, specs)
 	want, wantErr := g.w.putReadings(id, batch)
@@ -150,9 +189,9 @@ func (g *generator) putReadings(id string, batch []mInput) {
 func (g *generator) counterSpec() Counter {
 	rnd := g.rnd
 	if !g.extended {
-		return hb200(Counter{ID: g.meter(), Asset: g.asset(), Unit: g.pick("Wh", "Wh", "kWh", "kW"), MaxGap: int64(rnd.Intn(8))})
+		return hb200(Counter{ID: g.meter(), Asset: g.asset(), Unit: g.pick("Wh", "Wh", "kWh", "kW"), MaxGap: int64(rnd.Intn(8)), Origins: g.origins()})
 	}
-	spec := Counter{ID: g.meter(), Asset: g.asset(), MaxGap: int64(rnd.Intn(8)), Role: Role(g.pick("primary", "primary", "primary", "primary", "primary", "primary", "redundant", "estimate", ""))}
+	spec := Counter{ID: g.meter(), Asset: g.asset(), MaxGap: int64(rnd.Intn(8)), Role: Role(g.pick("primary", "primary", "primary", "primary", "primary", "primary", "redundant", "estimate", "")), Origins: g.origins()}
 	if len(g.w.counters) > 0 && rnd.Intn(2) == 0 {
 		spec.Asset = g.w.counters[rnd.Intn(len(g.w.counters))].asset
 	}
@@ -198,7 +237,7 @@ func (g *generator) meterGroup() {
 			id = g.w.groups[rnd.Intn(len(g.w.groups))].spec.ID
 		}
 		for _, reason := range []VoidReason{VoidReason(g.pick("wrong_report", "operator", "operator", "")), VoidReason(g.pick("wrong_report", "operator"))} {
-			state, err := g.r.VoidMeterGroup("ws1", "vc-1", id, reason)
+			state, err := g.r.voidMeterGroup("ws1", "vc-1", id, reason)
 			want, wantErr := g.w.voidGroup(id, reason)
 			g.same("voidgroup", id, err, wantErr)
 			if state != want {
@@ -237,7 +276,7 @@ func (g *generator) meterGroup() {
 			spec.Additive = !spec.Additive
 		}
 	}
-	state, err := g.r.PutMeterGroup("ws1", "vc-1", spec)
+	state, err := g.r.putMeterGroup("ws1", "vc-1", spec)
 	want, wantErr := g.w.putGroup(spec)
 	g.same("group", spec.ID, err, wantErr)
 	if state != want {
@@ -247,6 +286,9 @@ func (g *generator) meterGroup() {
 
 func (g *generator) step() {
 	rnd := g.rnd
+	if rnd.Intn(12) == 0 {
+		g.shift()
+	}
 	choices := 100
 	if g.extended {
 		choices = 116
@@ -319,7 +361,7 @@ func (g *generator) step() {
 		id := g.meter()
 		meter := g.w.counter(id)
 		if meter == nil {
-			g.putReadings(id, []mInput{{at: 1, text: "1", generation: 1, revision: 1}})
+			g.putReadings(id, []mInput{{at: 1, text: "1", generation: 1, revision: 1, origin: "k0"}})
 			return
 		}
 		owner := g.w.assets[meter.asset]
@@ -333,7 +375,7 @@ func (g *generator) step() {
 		for at <= 42 {
 			var batch []mInput
 			for len(batch) < 4 && at <= 42 {
-				batch = append(batch, mInput{at: at, text: fmt.Sprintf("%d.%d", at*3, rnd.Intn(2)*5), generation: generation, revision: 1})
+				batch = append(batch, mInput{at: at, text: fmt.Sprintf("%d.%d", at*3, rnd.Intn(2)*5), generation: generation, revision: 1, origin: collectionOf(g.origins())})
 				if step > 0 {
 					batch[len(batch)-1].text = g.pick("0", "2", "2.5", "3", "4")
 					at += step
@@ -356,12 +398,12 @@ func (g *generator) step() {
 		id := g.meter()
 		var batch []mInput
 		for index, count := 0, rnd.Intn(6); index < count; index++ {
-			input := mInput{at: int64(rnd.Intn(44)), generation: 1 + rnd.Intn(8)/7, revision: 1}
+			input := mInput{at: int64(rnd.Intn(44)), generation: 1 + rnd.Intn(8)/7, revision: 1, origin: collectionOf(g.origins())}
 			input.text = g.pick(fmt.Sprint(input.at*3), fmt.Sprint(input.at*3), fmt.Sprint(input.at*3), "7", "0.5", "x", "1.")
 			if earlier := g.w.reading(id, input.at); earlier != nil {
 				switch rnd.Intn(4) {
 				case 0:
-					input = mInput{at: earlier.at, text: earlier.text, generation: earlier.generation, revision: earlier.revision}
+					input = mInput{at: earlier.at, text: earlier.text, generation: earlier.generation, revision: earlier.revision, origin: collectionOf(g.origins())}
 				case 1:
 					input.revision = earlier.revision + 1
 				case 2:
@@ -432,6 +474,7 @@ func scoped(out Result) string {
 func (g *generator) check() {
 	t := g.t
 	rnd := g.rnd
+	g.shift()
 	ids := make([]string, 0, len(g.w.assets))
 	for id := range g.w.assets {
 		ids = append(ids, id)
@@ -710,6 +753,7 @@ func TestRandomHistoriesAgainstAModelAndInvariants(t *testing.T) {
 			t.Fatal(err)
 		}
 		g := &generator{t: t, rnd: rand.New(rand.NewSource(seed)), r: r, w: newWorld(limits, now), seed: seed, reached: reached, counted: map[string]bool{}, extended: seed > 300}
+		r.Wire(Ports{Collections: g.w.port})
 		for step := 0; step < 110; step++ {
 			g.step()
 			if step%6 == 5 {
@@ -717,6 +761,8 @@ func TestRandomHistoriesAgainstAModelAndInvariants(t *testing.T) {
 			}
 		}
 		g.check()
+		reached["origin/added"] += g.w.grew
+		reached["origin/held"] += g.w.held
 	}
 	least := map[string]int{"oracle": 60, "crossing": 60, "config/complete": 60, "config/incomplete": 200, "config/not_applicable": 100, "energy/complete": 60, "energy/incomplete": 200, "energy/not_applicable": 100}
 	for _, reason := range []string{NotCovered, CPUNotStated, MemoryNotStated, DiskNotStated, NoCounter, CountersOverlap, CounterReset, CounterDecrease, CounterGap, BoundaryNotRead, NotRead} {
@@ -739,6 +785,9 @@ func TestRandomHistoriesAgainstAModelAndInvariants(t *testing.T) {
 		least[key] = 10
 	}
 	least["reason/"+MetersDisagree] = 3
+	for _, key := range []string{"reason/" + BasisNotBillable, "reason/" + string(Running), "reason/" + string(Unavailable), "reason/" + string(Superseded), "reason/" + string(NotCountable), "origin/added", "origin/held"} {
+		least[key] = 30
+	}
 	keys := make([]string, 0, len(least))
 	for key := range least {
 		keys = append(keys, key)
@@ -760,6 +809,7 @@ func TestConcurrentUse(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		r.Wire(Ports{Collections: collections{}})
 		h := &harness{t: t, r: r}
 		h.asset(machine("vm"))
 		h.counter("c", "vm", "Wh")

@@ -143,17 +143,18 @@ func TestTheVMHistoryCapacityRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	created := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	origins := []vmhistory.Origin{{Collection: "col", Artifact: "art"}}
 	var held []vmhistory.Held
 	for index, ws := range []string{"w1", "w2"} {
-		if err := registry.PutAsset(ws, "vc", vmhistory.Asset{ID: "h", Kind: vmhistory.Host, Created: created, Revision: 1}); err != nil {
+		if err := registry.PutAsset(ws, "vc", vmhistory.Asset{ID: "h", Kind: vmhistory.Host, Created: created, Revision: 1, Origins: origins}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := registry.PutCounter(ws, "vc", vmhistory.Counter{ID: "c", Asset: "h", Unit: "kWh", MaxGap: 900, Quantity: vmhistory.QuantityEnergy, Kind: vmhistory.KindCumulative, Role: vmhistory.RolePrimary}); err != nil {
+		if _, err := registry.PutCounter(ws, "vc", vmhistory.Counter{ID: "c", Asset: "h", Unit: "kWh", MaxGap: 900, Quantity: vmhistory.QuantityEnergy, Kind: vmhistory.KindCumulative, Role: vmhistory.RolePrimary, Origins: origins}); err != nil {
 			t.Fatal(err)
 		}
 		var readings []vmhistory.Reading
 		for step := 0; step <= index+2; step++ {
-			readings = append(readings, vmhistory.Reading{At: created.Add(time.Duration(step) * 300 * time.Second), Value: "1", Generation: 1, Revision: 1})
+			readings = append(readings, vmhistory.Reading{At: created.Add(time.Duration(step) * 300 * time.Second), Value: "1", Generation: 1, Revision: 1, Origins: origins})
 		}
 		if _, err := registry.PutReadings(ws, "vc", "c", readings); err != nil {
 			t.Fatal(err)
@@ -164,7 +165,7 @@ func TestTheVMHistoryCapacityRead(t *testing.T) {
 		}
 		held = append(held, count)
 	}
-	if err := registry.PutAsset("w3", "vc", vmhistory.Asset{ID: "h", Kind: vmhistory.Host, Created: created, Revision: 1}); !errors.Is(err, vmhistory.ErrLimit) {
+	if err := registry.PutAsset("w3", "vc", vmhistory.Asset{ID: "h", Kind: vmhistory.Host, Created: created, Revision: 1, Origins: origins}); !errors.Is(err, vmhistory.ErrLimit) {
 		t.Fatalf("a third workspace under vm_workspaces 2: %v", err)
 	}
 	got := access.vmHistoryCapacity(registry.Admitted(), held)

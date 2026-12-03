@@ -51,6 +51,7 @@ type asset struct {
 	groups     []*meterGroup
 	losses     []*loss
 	aggregates []*aggregate
+	records    []*attribution
 	placed     int
 	on         []*placement
 	hosting    []*placement
@@ -66,13 +67,16 @@ type source struct {
 	placements map[string]*placement
 	proposals  map[string]*proposal
 	aggregates map[string]*aggregate
+	maps       map[string]*orgMap
+	keyed      map[string][]*orgMap
+	records    map[string]*attribution
 	uuids      map[string][]*asset
 	sequence   uint64
 	pending    int
 }
 
 func newSource() *source {
-	return &source{assets: map[string]*asset{}, spans: map[string]*span{}, counters: map[string]*counter{}, groups: map[string]*meterGroup{}, losses: map[string]*loss{}, placements: map[string]*placement{}, proposals: map[string]*proposal{}, aggregates: map[string]*aggregate{}, uuids: map[string][]*asset{}}
+	return &source{assets: map[string]*asset{}, spans: map[string]*span{}, counters: map[string]*counter{}, groups: map[string]*meterGroup{}, losses: map[string]*loss{}, placements: map[string]*placement{}, proposals: map[string]*proposal{}, aggregates: map[string]*aggregate{}, maps: map[string]*orgMap{}, keyed: map[string][]*orgMap{}, records: map[string]*attribution{}, uuids: map[string][]*asset{}}
 }
 
 type Registry struct {

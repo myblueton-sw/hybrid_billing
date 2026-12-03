@@ -24,10 +24,12 @@ const (
 	vmVMAggregateBytes            = 1373
 	vmAggregateApprovalBytes      = 112
 	vmAggregateFrameBytes         = 2 * vmhistory.RecordFrame
+	vmAttributionBytes            = 1300
+	vmAttributionBytesPerYear     = vmReferenceHosts * 365 * (vmAttributionBytes + vmhistory.RecordFrame)
 	vmAggregateBytesPerSourceYear = vmReferenceHosts*365*(vmHostAggregateBytes+vmAggregateApprovalBytes+vmAggregateFrameBytes) +
 		vmReferenceVMs*365*(vmVMAggregateBytes+vmAggregateApprovalBytes+vmAggregateFrameBytes)
 	vmJournalBytesPerSourceYear = vmReadingsPerSourceYear*vmReadingJournalBytes + vmChangesPerDay*vmChangeBytes*365 + vmArtifactsPerSourceYear*2*vmMarkerBytes +
-		vmRecollectedDays*vmRecollectedFacts*vmMarkerBytes + vmAggregateBytesPerSourceYear
+		vmRecollectedDays*vmRecollectedFacts*vmMarkerBytes + vmAggregateBytesPerSourceYear + vmAttributionBytesPerYear
 )
 
 var vmCapacitySettings = []string{"vm_workspace_journal_mib", "intake_vm_history_artifacts", "connector_collections", "vm_intake_journal_share", "vm_connector_journal_share",

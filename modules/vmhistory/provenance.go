@@ -61,8 +61,9 @@ type Uses interface {
 }
 
 type Ports struct {
-	Collections Collections
-	Uses        Uses
+	Collections   Collections
+	Uses          Uses
+	Organisations Organisations
 }
 
 func (r *Registry) Wire(ports Ports) {

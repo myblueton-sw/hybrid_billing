@@ -100,7 +100,7 @@ func TestEachOverBudgetVMHistoryConfigurationIsRefusedAtStart(t *testing.T) {
 		},
 		"intake_vm_history_artifacts": func(a *AccessSettings) { a.VMSources, a.VMHistoryArtifacts = 3, 3*vmArtifactsPerSourceYear-1 },
 		"vm_sources":                  func(a *AccessSettings) { a.VMSources = 2 },
-		"vm_sources ":                 func(a *AccessSettings) { a.VMWorkspaceJournalMiB = 993 },
+		"vm_sources ":                 func(a *AccessSettings) { a.VMWorkspaceJournalMiB = 1019 },
 	} {
 		name = strings.TrimSpace(name)
 		access := DefaultAccessSettings()
@@ -109,13 +109,13 @@ func TestEachOverBudgetVMHistoryConfigurationIsRefusedAtStart(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if DefaultAccessSettings().vmHistoryError() != "" || vmAggregateBytesPerSourceYear != 367354250 || vmJournalBytesPerSourceYear != 1042151250 {
-		t.Fatal("the provisional defaults hold one source-year of 1042151250 bytes")
+	if DefaultAccessSettings().vmHistoryError() != "" || vmAggregateBytesPerSourceYear != 367354250 || vmAttributionBytesPerYear != 27375000 || vmJournalBytesPerSourceYear != 1069526250 {
+		t.Fatal("the provisional defaults hold one source-year of 1069526250 bytes")
 	}
 	least := DefaultAccessSettings()
-	least.VMWorkspaceJournalMiB = 994
+	least.VMWorkspaceJournalMiB = 1020
 	if name := least.vmHistoryError(); name != "" {
-		t.Fatalf("994 MiB holds one source-year: %s", name)
+		t.Fatalf("1020 MiB holds one source-year: %s", name)
 	}
 	access := DefaultAccessSettings()
 	access.VMWorkspaceJournalMiB, access.VMWorkspaces, access.VMHistoryJournalMiB = 4096, 1, 4096
@@ -194,7 +194,7 @@ func TestTheVMHistoryCapacityRead(t *testing.T) {
 	if got.Workspaces != 2 || got.WorkspaceCap != 2 || got.HeldReadings != 7 || got.HeldReadingBytes != 7*400 || got.JournalMeasured || got.JournalBytes != 0 {
 		t.Errorf("%+v", got)
 	}
-	if got.JournalBoundBytes != 2048*mib || got.WorkspaceBudgetBytes != 1024*mib || got.SourceYearJournalBytes != 1042151250 || got.ExhaustionDays != 376 {
+	if got.JournalBoundBytes != 2048*mib || got.WorkspaceBudgetBytes != 1024*mib || got.SourceYearJournalBytes != 1069526250 || got.ExhaustionDays != 366 {
 		t.Errorf("%+v", got)
 	}
 	if got.IntakeShare.Percent != 30 || got.ConnectorShare.Percent != 25 || got.IntakeShare.YearNeedBytes != 2*17885*1024 {

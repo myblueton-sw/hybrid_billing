@@ -99,6 +99,9 @@ func (s *Server) Close() error {
 	if s.reconcileJournal != nil {
 		errs = append(errs, s.reconcileJournal.Close())
 	}
+	if s.vmHistory != nil {
+		errs = append(errs, s.vmHistory.journal.Close())
+	}
 	if s.roleJournal != nil {
 		errs = append(errs, s.roleJournal.Close())
 	}

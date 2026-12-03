@@ -37,38 +37,67 @@ func (owner *asset) placementsWithin(revised *asset) bool {
 	return true
 }
 
-func (r *Registry) PutPlacement(workspaceID, name string, spec Placement) (State, error) {
-	now, built := r.tick()
-	if !built || !validID(workspaceID) || !validID(name) || !spec.Basis.collected() {
-		return "", ErrInvalid
+func collectedPlacement(spec Placement) (*placement, Origin, bool) {
+	if !spec.Basis.collected() {
+		return nil, Origin{}, false
 	}
 	origin, delivery := delivered(spec.Origins)
 	made, formed := placementOf(spec)
-	if !delivery || !formed {
-		return "", ErrInvalid
+	return made, origin, delivery && formed
+}
+
+func (r *Registry) PutPlacement(workspaceID, name string, spec Placement) (State, error) {
+	_, state, err := r.putPlacement(workspaceID, name, spec)
+	return state, err
+}
+
+func (r *Registry) putPlacement(workspaceID, name string, spec Placement) (string, State, error) {
+	now, built := r.tick()
+	made, origin, formed := collectedPlacement(spec)
+	if !built || !validID(workspaceID) || !validID(name) || !formed {
+		return "", "", ErrInvalid
+	}
+	if r.stopped() {
+		return "", "", ErrJournal
 	}
 	check := r.judge(workspaceID)
 	sources, unlock := r.enter(workspaceID)
 	defer unlock()
-	home := sources[name]
-	if home == nil || home.assets[spec.VM] == nil || home.assets[spec.Host] == nil {
-		return "", ErrNotFound
+	u := &undo{}
+	kind, state, err := r.storeCollectedPlacement(sources[name], made, origin, now, check, u)
+	if err != nil || kind == "" {
+		return kind, state, err
 	}
-	if earlier := home.placements[spec.ID]; earlier != nil {
-		if earlier.print != made.print {
-			return "", ErrConflict
-		}
-		if origins, added := check.add(earlier.spec.Origins, origin); added && earlier.state == Live {
-			earlier.spec.Origins = origins
-			home.touch(earlier.vm)
-			earlier.host.change = home.sequence
-		}
-		return earlier.state, nil
-	}
-	return r.storePlacement(home, made, now, false)
+	stored := made.spec
+	stored.Origins = []Origin{origin}
+	return kind, state, r.commit(workspaceID, u, Op{Kind: kind, At: now, Workspace: workspaceID, Source: name, Placement: &stored})
 }
 
-func (r *Registry) storePlacement(home *source, made *placement, now time.Time, dry bool) (State, error) {
+func (r *Registry) storeCollectedPlacement(home *source, made *placement, origin Origin, now time.Time, check *judge, u *undo) (string, State, error) {
+	if home == nil || home.assets[made.spec.VM] == nil || home.assets[made.spec.Host] == nil {
+		return "", "", ErrNotFound
+	}
+	if earlier := home.placements[made.spec.ID]; earlier != nil {
+		if earlier.print != made.print {
+			return "", "", ErrConflict
+		}
+		if origins, added := check.add(earlier.spec.Origins, origin); added && earlier.state == Live {
+			before := earlier.spec.Origins
+			u.push(func() { earlier.spec.Origins = before })
+			earlier.spec.Origins = origins
+			home.markPair(earlier.vm, earlier.host, u)
+			return OpOriginAdd, earlier.state, nil
+		}
+		return "", earlier.state, nil
+	}
+	state, err := r.storePlacement(home, made, now, false, u)
+	if err != nil {
+		return "", "", err
+	}
+	return OpPlacement, state, nil
+}
+
+func (r *Registry) storePlacement(home *source, made *placement, now time.Time, dry bool, u *undo) (State, error) {
 	vm, host := home.assets[made.spec.VM], home.assets[made.spec.Host]
 	from, to := made.spec.From, made.spec.To
 	if vm.spec.Kind != VM || host.spec.Kind != Host || !vm.holds(from, to) || !host.holds(from, to) || to.After(now) {
@@ -84,6 +113,14 @@ func (r *Registry) storePlacement(home *source, made *placement, now time.Time, 
 	if dry {
 		return Live, nil
 	}
+	if u != nil {
+		previous, hosting := append([]*placement(nil), vm.on...), host.hosting
+		u.push(func() {
+			vm.on, host.hosting = previous, hosting
+			vm.placed--
+			delete(home.placements, made.spec.ID)
+		})
+	}
 	made.vm, made.host = vm, host
 	vm.placed++
 	vm.on = append(vm.on, nil)
@@ -91,15 +128,17 @@ func (r *Registry) storePlacement(home *source, made *placement, now time.Time, 
 	vm.on[position] = made
 	host.hosting = append(host.hosting, made)
 	home.placements[made.spec.ID] = made
-	home.touch(vm)
-	host.change = home.sequence
+	home.markPair(vm, host, u)
 	return Live, nil
 }
 
 func (r *Registry) VoidPlacement(workspaceID, name, id string, reason VoidReason) (State, error) {
-	_, built := r.tick()
+	now, built := r.tick()
 	if !built || !validID(workspaceID) || !validID(name) || !validID(id) || !reason.known() {
 		return "", ErrInvalid
+	}
+	if r.stopped() {
+		return "", ErrJournal
 	}
 	sources, unlock := r.enter(workspaceID)
 	defer unlock()
@@ -116,6 +155,9 @@ func (r *Registry) VoidPlacement(workspaceID, name, id string, reason VoidReason
 	}
 	if proposed(held.spec.Origins) {
 		return "", ErrRejected
+	}
+	if err := r.commit(workspaceID, nil, Op{Kind: OpPlacementVoid, At: now, Workspace: workspaceID, Source: name, ID: id, Void: reason}); err != nil {
+		return "", err
 	}
 	home.voidPlacement(held, reason)
 	return Voided, nil

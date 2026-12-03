@@ -240,6 +240,7 @@ type Server struct {
 	reconcileJournal    *appendjournal.Journal
 	reconciliation      *reconcile.Registry
 	reconcileMemo       *documentMemo
+	vmHistory           *vmHistoryBook
 	trustJournal        *appendjournal.Journal
 	sourceTrust         *trust.Registry
 	connectorBook       *connectorBook

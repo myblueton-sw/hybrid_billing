@@ -324,9 +324,10 @@ func (l Limits) withDefaults() Limits {
 }
 
 type Held struct {
-	Sources  int
-	Assets   int
-	Spans    int
-	Counters int
-	Readings int64
+	Sources      int
+	Assets       int
+	Spans        int
+	Counters     int
+	Readings     int64
+	JournalBytes int64 `json:",omitempty"`
 }

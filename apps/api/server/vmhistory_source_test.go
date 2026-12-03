@@ -13,7 +13,7 @@ func TestOnlyListedFilesImportTheVMHistoryModules(t *testing.T) {
 	root := filepath.Join("..", "..", "..")
 	const prefix = "github.com/myblueton-sw/hybrid_billing/modules/"
 	allowed := map[string]map[string]bool{
-		"vmhistory":  {"apps/api/server/vmhistorysettings.go": true, "apps/api/server/vmhistorycapacity.go": true},
+		"vmhistory":  {"apps/api/server/vmhistorysettings.go": true, "apps/api/server/vmhistorycapacity.go": true, "apps/api/server/vmhistoryjournal.go": true},
 		"vcentersim": {},
 		"energyuse":  {},
 	}

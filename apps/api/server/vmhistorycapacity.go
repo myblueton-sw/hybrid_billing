@@ -11,7 +11,7 @@ const (
 	vmReferenceSeries           = 50
 	vmSamplesPerSourceDay       = vmReferenceSeries * 288
 	vmReadingJournalBytes       = 120
-	vmReadingMemoryBytes        = 200
+	vmReadingMemoryBytes        = 400
 	vmChangesPerDay             = 200
 	vmChangeBytes               = 300
 	vmMarkerBytes               = 100

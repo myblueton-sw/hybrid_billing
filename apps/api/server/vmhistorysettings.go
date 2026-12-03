@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	vmLargestFactBytes            = 256
+	vmBatchSanityFactBytes        = 256
 	vmStreams                     = 3
 	vmCollectionsPerSourceYear    = vmStreams * 365
 	vmArtifactsPerSourceYear      = 365 + 8760 + 8760
@@ -46,7 +46,7 @@ func VMHistorySettingList() []AccessSetting {
 
 func (s AccessSettings) vmHistoryError() string {
 	switch {
-	case s.VMBatch*vmLargestFactBytes > appendjournal.MaxLine/2:
+	case s.VMBatch*vmBatchSanityFactBytes > appendjournal.MaxLine/2:
 		return "vm_batch"
 	case s.VMWorkspaceJournalMiB*s.VMWorkspaces > s.VMHistoryJournalMiB:
 		return "vm_workspace_journal_mib"

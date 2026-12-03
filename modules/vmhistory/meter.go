@@ -107,17 +107,6 @@ func (r *Registry) checkGroup(home *source, made MeterGroup) (*asset, *meterGrou
 	return owner, nil, nil
 }
 
-func (r *Registry) putMeterGroup(workspaceID, name string, spec MeterGroup) (State, error) {
-	_, built := r.tick()
-	made, formed := spec.canonical(r.limits)
-	if !built || !validID(workspaceID) || !validID(name) || !formed {
-		return "", ErrInvalid
-	}
-	sources, unlock := r.enter(workspaceID)
-	defer unlock()
-	return r.storeGroup(sources[name], made, Origin{Proposal: made.ID})
-}
-
 func (r *Registry) storeGroup(home *source, made MeterGroup, origin Origin) (State, error) {
 	owner, earlier, err := r.checkGroup(home, made)
 	if err != nil {
@@ -132,16 +121,6 @@ func (r *Registry) storeGroup(home *source, made MeterGroup, origin Origin) (Sta
 	home.groups[made.ID] = held
 	home.touch(owner)
 	return Live, nil
-}
-
-func (r *Registry) voidMeterGroup(workspaceID, name, id string, reason VoidReason) (State, error) {
-	_, built := r.tick()
-	if !built || !validID(workspaceID) || !validID(name) || !validID(id) || !reason.known() {
-		return "", ErrInvalid
-	}
-	sources, unlock := r.enter(workspaceID)
-	defer unlock()
-	return sources[name].voidGroup(id, reason, false)
 }
 
 func (home *source) voidGroup(id string, reason VoidReason, dry bool) (State, error) {

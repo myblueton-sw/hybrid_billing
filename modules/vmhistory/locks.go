@@ -14,6 +14,12 @@ func (r *Registry) tick() (time.Time, bool) {
 	if !r.built {
 		return time.Time{}, false
 	}
+	if r.replaying.Load() {
+		if r.replayAt.After(r.now) {
+			r.now = r.replayAt
+		}
+		return r.replayAt, true
+	}
 	if read := r.clock().UTC().Round(0); read.After(r.now) {
 		r.now = read
 	}
@@ -31,20 +37,21 @@ func (r *Registry) enter(workspaceID string) (map[string]*source, func()) {
 	return sources, lock.Unlock
 }
 
-func (r *Registry) admit(workspaceID string) (map[string]*source, func(), error) {
+func (r *Registry) admit(workspaceID string) (map[string]*source, func(), bool, error) {
 	r.mu.Lock()
 	lock, sources := r.locks[workspaceID], r.workspaces[workspaceID]
-	if lock == nil {
+	created := lock == nil
+	if created {
 		if len(r.locks) >= r.limits.Workspaces {
 			r.mu.Unlock()
-			return nil, func() {}, ErrLimit
+			return nil, func() {}, false, ErrLimit
 		}
 		lock, sources = &sync.Mutex{}, map[string]*source{}
 		r.locks[workspaceID], r.workspaces[workspaceID] = lock, sources
 	}
 	r.mu.Unlock()
 	lock.Lock()
-	return sources, lock.Unlock, nil
+	return sources, lock.Unlock, created, nil
 }
 
 func (r *Registry) Admitted() int {

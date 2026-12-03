@@ -128,7 +128,7 @@ func (r *Registry) Held(workspaceID string) (Held, error) {
 	}
 	sources, unlock := r.enter(workspaceID)
 	defer unlock()
-	out := Held{Sources: len(sources)}
+	out := Held{Sources: len(sources), JournalBytes: r.spentBy(workspaceID)}
 	for _, home := range sources {
 		out.Assets += len(home.assets)
 		out.Spans += len(home.spans)
@@ -138,4 +138,18 @@ func (r *Registry) Held(workspaceID string) (Held, error) {
 		}
 	}
 	return out, nil
+}
+
+func (r *Registry) Workspaces() []string {
+	if _, built := r.tick(); !built {
+		return nil
+	}
+	r.mu.Lock()
+	out := make([]string, 0, len(r.locks))
+	for id := range r.locks {
+		out = append(out, id)
+	}
+	r.mu.Unlock()
+	sort.Strings(out)
+	return out
 }

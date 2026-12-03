@@ -226,6 +226,9 @@ func (r *Registry) InstallProfile(stated Profile) (ProfileView, error) {
 	if !formed {
 		return ProfileView{}, ErrInvalid
 	}
+	if r.stopped() {
+		return ProfileView{}, ErrJournal
+	}
 	r.pmu.Lock()
 	defer r.pmu.Unlock()
 	if len(r.versions) > 0 {
@@ -233,6 +236,10 @@ func (r *Registry) InstallProfile(stated Profile) (ProfileView, error) {
 			return r.viewOf(first), nil
 		}
 		return ProfileView{}, ErrConflict
+	}
+	stored := made.copied()
+	if err := r.commit("", nil, Op{Kind: OpProfileInstall, At: at, Version: 1, Profile: &stored}); err != nil {
+		return ProfileView{}, err
 	}
 	held := &version{number: 1, profile: made, installed: true, proposed: at, decided: at}
 	r.versions = append(r.versions, held)
@@ -247,6 +254,9 @@ func (r *Registry) ProposeProfile(base int, stated Profile, proposer string) (Pr
 	made, formed := stated.canonical()
 	if !formed || base < 1 || !validID(proposer) {
 		return ProfileView{}, ErrInvalid
+	}
+	if r.stopped() {
+		return ProfileView{}, ErrJournal
 	}
 	r.pmu.Lock()
 	defer r.pmu.Unlock()
@@ -267,6 +277,10 @@ func (r *Registry) ProposeProfile(base int, stated Profile, proposer string) (Pr
 	}
 	if len(r.versions) >= maxProfileVersions {
 		return ProfileView{}, ErrLimit
+	}
+	stored := made.copied()
+	if err := r.commit("", nil, Op{Kind: OpProfilePropose, At: at, Version: base + 1, Profile: &stored, Actor: proposer}); err != nil {
+		return ProfileView{}, err
 	}
 	r.pending = &version{number: base + 1, profile: made, proposer: proposer, proposed: at}
 	return r.viewOf(r.pending), nil
@@ -300,10 +314,16 @@ func (r *Registry) ApproveProfile(number int, approver string, entitled func(act
 	if pending.proposer == approver || !entitled(pending.proposer) || !entitled(approver) {
 		return ProfileView{}, ErrRejected
 	}
+	if r.stopped() {
+		return ProfileView{}, ErrJournal
+	}
 	r.pmu.Lock()
 	defer r.pmu.Unlock()
 	if r.pending != pending {
 		return ProfileView{}, ErrConflict
+	}
+	if err := r.commit("", nil, Op{Kind: OpProfileApprove, At: at, Version: number, Actor: approver}); err != nil {
+		return ProfileView{}, err
 	}
 	held := &version{number: number, profile: pending.profile, proposer: pending.proposer, approver: approver, proposed: pending.proposed, decided: at}
 	r.versions = append(r.versions, held)
@@ -312,8 +332,12 @@ func (r *Registry) ApproveProfile(number int, approver string, entitled func(act
 }
 
 func (r *Registry) WithdrawProfile(number int, proposer string) error {
-	if _, built := r.tick(); !built || number < 2 || !validID(proposer) {
+	at, built := r.tick()
+	if !built || number < 2 || !validID(proposer) {
 		return ErrInvalid
+	}
+	if r.stopped() {
+		return ErrJournal
 	}
 	r.pmu.Lock()
 	defer r.pmu.Unlock()
@@ -325,6 +349,9 @@ func (r *Registry) WithdrawProfile(number int, proposer string) error {
 	case pending.proposer != proposer:
 		return ErrRejected
 	}
+	if err := r.commit("", nil, Op{Kind: OpProfileWithdraw, At: at, Version: number, Actor: proposer}); err != nil {
+		return err
+	}
 	r.pending = nil
 	return nil
 }
@@ -333,6 +360,9 @@ func (r *Registry) CloseProfile(number int, trigger string, entitled func(actor 
 	at, built := r.tick()
 	if !built || number < 2 || !validID(trigger) || entitled == nil {
 		return ProfileView{}, ErrInvalid
+	}
+	if r.stopped() {
+		return ProfileView{}, ErrJournal
 	}
 	r.pmu.Lock()
 	defer r.pmu.Unlock()
@@ -344,6 +374,9 @@ func (r *Registry) CloseProfile(number int, trigger string, entitled func(actor 
 		return ProfileView{}, ErrConflict
 	case entitled(pending.proposer):
 		return ProfileView{}, ErrRejected
+	}
+	if err := r.commit("", nil, Op{Kind: OpProfileClose, At: at, Version: number, Actor: trigger, Reason: RequesterLostRight}); err != nil {
+		return ProfileView{}, err
 	}
 	closed := r.viewOf(pending)
 	closed.State, closed.Approver, closed.Decided = ProfileClosed, "", at

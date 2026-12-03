@@ -161,12 +161,12 @@ func (r *Registry) attempt(home *source, p Proposal, made staged, now time.Time,
 		}
 		owner := home.assets[p.Span.Asset]
 		if dry {
-			_, err := r.storeSpan(home, made.span, now, true)
+			_, err := r.storeSpan(home, made.span, now, true, nil)
 			return []reach{{asset: owner, from: made.span.spec.From, to: made.span.spec.To}}, err
 		}
 		applied := *made.span
 		applied.spec.Origins = []Origin{{Proposal: p.ID}}
-		_, err := r.storeSpan(home, &applied, now, false)
+		_, err := r.storeSpan(home, &applied, now, false, nil)
 		return nil, err
 	case ProposePlacement:
 		vm, host := home.assets[p.Placement.VM], home.assets[p.Placement.Host]
@@ -177,12 +177,12 @@ func (r *Registry) attempt(home *source, p Proposal, made staged, now time.Time,
 			return nil, ErrConflict
 		}
 		if dry {
-			_, err := r.storePlacement(home, made.placement, now, true)
+			_, err := r.storePlacement(home, made.placement, now, true, nil)
 			return []reach{{asset: vm, from: made.placement.spec.From, to: made.placement.spec.To}, {asset: host, from: made.placement.spec.From, to: made.placement.spec.To}}, err
 		}
 		applied := *made.placement
 		applied.spec.Origins = []Origin{{Proposal: p.ID}}
-		_, err := r.storePlacement(home, &applied, now, false)
+		_, err := r.storePlacement(home, &applied, now, false, nil)
 		return nil, err
 	case ProposeMeterGroup:
 		owner, earlier, err := r.checkGroup(home, made.group)
@@ -235,6 +235,9 @@ func (r *Registry) attempt(home *source, p Proposal, made staged, now time.Time,
 }
 
 func (r *Registry) inUse(workspaceID, name string, reaches []reach) error {
+	if r.replaying.Load() {
+		return nil
+	}
 	port := r.wired().Uses
 	if port == nil {
 		return ErrUnavailable
@@ -268,6 +271,9 @@ func (r *Registry) Propose(workspaceID, name string, stated Proposal, proposer s
 	if !formed {
 		return ProposalView{}, ErrInvalid
 	}
+	if r.stopped() {
+		return ProposalView{}, ErrJournal
+	}
 	sources, unlock := r.enter(workspaceID)
 	defer unlock()
 	home := sources[name]
@@ -283,11 +289,16 @@ func (r *Registry) Propose(workspaceID, name string, stated Proposal, proposer s
 	if err := r.check(workspaceID, name, home, p, made, now); err != nil {
 		return ProposalView{}, err
 	}
-	if len(home.proposals) >= maxProposals {
+	if home.pending >= maxProposals {
 		return ProposalView{}, ErrLimit
+	}
+	stored := p.copied()
+	if err := r.commit(workspaceID, nil, Op{Kind: OpProposal, At: now, Workspace: workspaceID, Source: name, Proposal: &stored, Actor: proposer}); err != nil {
+		return ProposalView{}, err
 	}
 	held := &proposal{spec: p, state: ProposalPending, proposer: proposer, proposed: now}
 	home.proposals[p.ID] = held
+	home.pending++
 	return held.view(), nil
 }
 
@@ -316,6 +327,8 @@ func (r *Registry) ApproveProposal(workspaceID, name, id, approver string, entit
 		return ProposalView{}, ErrConflict
 	case seen.Proposer == approver || !entitled(seen.Proposer) || !entitled(approver):
 		return ProposalView{}, ErrRejected
+	case r.stopped():
+		return ProposalView{}, ErrJournal
 	}
 	sources, unlock := r.enter(workspaceID)
 	defer unlock()
@@ -330,10 +343,17 @@ func (r *Registry) ApproveProposal(workspaceID, name, id, approver string, entit
 	if err := r.check(workspaceID, name, home, p, made, now); err != nil {
 		return ProposalView{}, err
 	}
+	if err := r.commit(workspaceID, nil, Op{Kind: OpProposalApprove, At: now, Workspace: workspaceID, Source: name, ID: id, Actor: approver}); err != nil {
+		return ProposalView{}, err
+	}
 	if _, err := r.attempt(home, p, made, now, false); err != nil {
+		if r.recording() != nil {
+			r.failed.Store(true)
+		}
 		return ProposalView{}, err
 	}
 	held.state, held.approver, held.decided = ProposalApproved, approver, now
+	home.pending--
 	return held.view(), nil
 }
 
@@ -341,6 +361,9 @@ func (r *Registry) WithdrawProposal(workspaceID, name, id, proposer string) (Pro
 	now, built := r.tick()
 	if !built || !validID(workspaceID) || !validID(name) || !validID(id) || !validID(proposer) {
 		return ProposalView{}, ErrInvalid
+	}
+	if r.stopped() {
+		return ProposalView{}, ErrJournal
 	}
 	sources, unlock := r.enter(workspaceID)
 	defer unlock()
@@ -357,7 +380,11 @@ func (r *Registry) WithdrawProposal(workspaceID, name, id, proposer string) (Pro
 	case held.state != ProposalPending:
 		return ProposalView{}, ErrConflict
 	}
+	if err := r.commit(workspaceID, nil, Op{Kind: OpProposalWithdraw, At: now, Workspace: workspaceID, Source: name, ID: id, Actor: proposer}); err != nil {
+		return ProposalView{}, err
+	}
 	held.state, held.decided = ProposalWithdrawn, now
+	home.pending--
 	return held.view(), nil
 }
 
@@ -374,13 +401,19 @@ func (r *Registry) CloseProposal(workspaceID, name, id, trigger string, entitled
 		return ProposalView{}, ErrConflict
 	case entitled(seen.Proposer):
 		return ProposalView{}, ErrRejected
+	case r.stopped():
+		return ProposalView{}, ErrJournal
 	}
-	_, unlock := r.enter(workspaceID)
+	sources, unlock := r.enter(workspaceID)
 	defer unlock()
 	if held.state != ProposalPending {
 		return ProposalView{}, ErrConflict
 	}
+	if err := r.commit(workspaceID, nil, Op{Kind: OpProposalClose, At: now, Workspace: workspaceID, Source: name, ID: id, Actor: trigger, Reason: RequesterLostRight}); err != nil {
+		return ProposalView{}, err
+	}
 	held.state, held.closer, held.decided = ProposalClosed, trigger, now
+	sources[name].pending--
 	return held.view(), nil
 }
 

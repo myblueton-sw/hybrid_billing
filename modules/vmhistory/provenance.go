@@ -81,6 +81,7 @@ func (r *Registry) wired() Ports {
 }
 
 type judge struct {
+	replay    bool
 	workspace string
 	port      Collections
 	seen      map[string]Standing
@@ -88,7 +89,7 @@ type judge struct {
 }
 
 func (r *Registry) judge(workspaceID string) *judge {
-	return &judge{workspace: workspaceID, port: r.wired().Collections, seen: map[string]Standing{}, found: map[Standing]bool{}}
+	return &judge{replay: r.replaying.Load(), workspace: workspaceID, port: r.wired().Collections, seen: map[string]Standing{}, found: map[Standing]bool{}}
 }
 
 func (j *judge) ask(collection string) Standing {
@@ -152,7 +153,7 @@ func (j *judge) add(origins []Origin, given Origin) ([]Origin, bool) {
 			return nil, false
 		}
 	}
-	if j.of(origins) == Effective {
+	if !j.replay && j.of(origins) == Effective {
 		return nil, false
 	}
 	out := append(copyOrigins(origins), given)

@@ -66,7 +66,7 @@ func TestTheVMBatchDefaultIsPinnedWithinHalfAJournalLine(t *testing.T) {
 			batch = setting
 		}
 	}
-	if batch.Default != 2000 || batch.Min != 1 || batch.Max != 2048 || appendjournal.MaxLine != 1<<20 || batch.Max*vmLargestFactBytes != appendjournal.MaxLine/2 {
+	if batch.Default != 2000 || batch.Min != 1 || batch.Max != 2048 || appendjournal.MaxLine != 1<<20 || batch.Max*vmBatchSanityFactBytes != appendjournal.MaxLine/2 {
 		t.Fatalf("%+v", batch)
 	}
 	access := DefaultAccessSettings()
@@ -169,7 +169,7 @@ func TestTheVMHistoryCapacityRead(t *testing.T) {
 		t.Fatalf("a third workspace under vm_workspaces 2: %v", err)
 	}
 	got := access.vmHistoryCapacity(registry.Admitted(), held)
-	if got.Workspaces != 2 || got.WorkspaceCap != 2 || got.HeldReadings != 7 || got.HeldReadingBytes != 7*200 || got.JournalMeasured || got.JournalBytes != 0 {
+	if got.Workspaces != 2 || got.WorkspaceCap != 2 || got.HeldReadings != 7 || got.HeldReadingBytes != 7*400 || got.JournalMeasured || got.JournalBytes != 0 {
 		t.Errorf("%+v", got)
 	}
 	if got.JournalBoundBytes != 2048*mib || got.WorkspaceBudgetBytes != 1024*mib || got.SourceYearJournalBytes != 674797000 || got.ExhaustionDays != 290 {

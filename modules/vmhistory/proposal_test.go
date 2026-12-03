@@ -238,13 +238,19 @@ func TestAProposalIsWithdrawnOrClosedAndBounded(t *testing.T) {
 		t.Fatal("a listed proposal shares its span")
 	}
 	h.span(sized("s", "vm-1", 4, 5, "1", "", "", ""))
-	for index := 2; index < maxProposals; index++ {
+	for index := 0; index < maxProposals; index++ {
 		if _, err := h.r.Propose("ws1", "vc-1", Proposal{ID: fmt.Sprintf("v%d", index), Kind: VoidSpanProposal, Target: "s", Reason: ByOperator}, "alice"); err != nil {
 			t.Fatal(index, err)
 		}
 	}
 	_, err = h.r.Propose("ws1", "vc-1", Proposal{ID: "one-more", Kind: VoidSpanProposal, Target: "s", Reason: ByOperator}, "alice")
-	wantErr(t, err, ErrLimit, "decided proposals count for good")
+	wantErr(t, err, ErrLimit, "pending proposals are bounded")
+	if _, err := h.r.WithdrawProposal("ws1", "vc-1", "v0", "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.r.Propose("ws1", "vc-1", Proposal{ID: "one-more", Kind: VoidSpanProposal, Target: "s", Reason: ByOperator}, "alice"); err != nil {
+		t.Fatalf("decided proposals do not count against the pending bound: %v", err)
+	}
 }
 
 func TestMeterGroupsNeedTwoPersons(t *testing.T) {

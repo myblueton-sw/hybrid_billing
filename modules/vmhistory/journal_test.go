@@ -167,6 +167,27 @@ func (r *Registry) state() string {
 				spec, _ := json.Marshal(held.spec)
 				out = append(out, fmt.Sprintf("aggregate %s/%s %s %s %s", prefix, id, held.state, held.owner.spec.ID, spec))
 			}
+			for id, held := range home.maps {
+				out = append(out, fmt.Sprintf("map %s/%s %+v %s %s", prefix, id, held.spec, held.state, held.reason))
+			}
+			for key, held := range home.keyed {
+				var ids []string
+				for _, each := range held {
+					ids = append(ids, each.spec.ID)
+				}
+				out = append(out, fmt.Sprintf("keyed %s/%s %v", prefix, key, ids))
+			}
+			for id, held := range home.records {
+				spec, _ := json.Marshal(held.spec)
+				out = append(out, fmt.Sprintf("attribution %s/%s %s %s %s %s %s", prefix, id, held.state, held.owner.spec.ID, held.actor, held.at, spec))
+			}
+			for id, owner := range home.assets {
+				var ids []string
+				for _, held := range owner.records {
+					ids = append(ids, held.id)
+				}
+				out = append(out, fmt.Sprintf("asset records %s/%s %v", prefix, id, ids))
+			}
 			for id, owner := range home.assets {
 				var ids []string
 				for _, held := range owner.aggregates {

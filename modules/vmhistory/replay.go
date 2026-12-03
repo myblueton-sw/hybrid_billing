@@ -95,7 +95,7 @@ func (op Op) carried() bool {
 	profiled := op.Kind == OpProfileInstall || op.Kind == OpProfilePropose
 	windowed := op.Kind == OpWindow || op.Kind == OpWindowApplied
 	return op.shaped() && (op.Settings != nil) == (op.Kind == OpSettings) && (op.Profile != nil) == profiled && (op.Proposal != nil) == (op.Kind == OpProposal) && (op.Window != nil) == windowed &&
-		(op.Checkpoint != nil) == (op.Kind == OpCheckpoint) && (op.Zone != nil) == (op.Kind == OpZonePropose)
+		(op.Checkpoint != nil) == (op.Kind == OpCheckpoint) && (op.Zone != nil) == (op.Kind == OpZonePropose) && (op.Attribution != nil) == (op.Kind == OpAttribution)
 }
 
 func closing(kind string) bool {
@@ -122,6 +122,8 @@ func (r *Registry) apply(op Op, windows map[string][]Op) error {
 		return r.replayWindow(op, windows)
 	case OpCheckpoint:
 		return r.replayCheckpoint(op)
+	case OpAttribution:
+		return r.replayAttribution(op)
 	case OpZonePropose, OpZoneApprove, OpZoneWithdraw, OpZoneClose:
 		return r.applyZone(op)
 	case OpAsset, OpSpan, OpPlacement, OpCounter, OpOriginAdd:
@@ -384,7 +386,7 @@ func (r *Registry) Fits(current Settings) error {
 		locks[index].Lock()
 		over = over || len(sources) > limits.Sources
 		for _, home := range sources {
-			over = over || len(home.assets) > limits.Assets || home.pending > maxProposals
+			over = over || len(home.assets) > limits.Assets || len(home.maps) > limits.Assets || home.pending > maxProposals
 			for _, owner := range home.assets {
 				over = over || owner.spans > limits.Spans || owner.placed > limits.Placements || len(owner.counters) > limits.Counters || len(owner.groups) > limits.Counters || len(owner.losses) > limits.Spans
 				for _, meter := range owner.counters {

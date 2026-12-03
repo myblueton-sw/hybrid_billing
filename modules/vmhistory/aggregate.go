@@ -371,23 +371,27 @@ func (r *Registry) Days(workspaceID, name, id, first, last string) ([]DayView, e
 	}
 	out := make([]DayView, 0, len(pieces))
 	for _, each := range pieces {
-		view := DayView{Day: each.day, Zone: each.zone, From: each.from, To: each.to}
-		covering := owner.approvedOver(each.from, each.to)
-		switch {
-		case len(covering) == 1 && covering[0].spec.From.Equal(each.from) && covering[0].spec.To.Equal(each.to):
-			held := covering[0]
-			view.Aggregate, view.Revision, view.Result = held.id, held.spec.Revision, copyResult(*held.spec.Result)
-			if view.Standing = r.standing(workspaceID, name, home, held); view.Standing != "" {
-				frozen := view.Result
-				view.Frozen, view.Result = &frozen, withheld(frozen, view.Standing)
-			}
-		case len(covering) > 0:
-			view.Result = Result{Asset: id, WindowStart: each.from, WindowEnd: each.to, Window: int64(each.to.Sub(each.from) / time.Second), Profile: settings.version,
-				Configuration: Configuration{Result: Incomplete, Reasons: []string{AggregateOverlap}}, Energy: Energy{Result: Incomplete, Reasons: []string{AggregateOverlap}}}
-		default:
-			view.Result = r.usageOf(workspaceID, name, home, owner, each.from, each.to, settings, r.judge(workspaceID))
-		}
-		out = append(out, view)
+		out = append(out, r.dayView(workspaceID, name, home, owner, each, settings))
 	}
 	return out, nil
+}
+
+func (r *Registry) dayView(workspaceID, name string, home *source, owner *asset, each piece, settings gauge) DayView {
+	view := DayView{Day: each.day, Zone: each.zone, From: each.from, To: each.to}
+	covering := owner.approvedOver(each.from, each.to)
+	switch {
+	case len(covering) == 1 && covering[0].spec.From.Equal(each.from) && covering[0].spec.To.Equal(each.to):
+		held := covering[0]
+		view.Aggregate, view.Revision, view.Result = held.id, held.spec.Revision, copyResult(*held.spec.Result)
+		if view.Standing = r.standing(workspaceID, name, home, held); view.Standing != "" {
+			frozen := view.Result
+			view.Frozen, view.Result = &frozen, withheld(frozen, view.Standing)
+		}
+	case len(covering) > 0:
+		view.Result = Result{Asset: owner.spec.ID, WindowStart: each.from, WindowEnd: each.to, Window: int64(each.to.Sub(each.from) / time.Second), Profile: settings.version,
+			Configuration: Configuration{Result: Incomplete, Reasons: []string{AggregateOverlap}}, Energy: Energy{Result: Incomplete, Reasons: []string{AggregateOverlap}}}
+	default:
+		view.Result = r.usageOf(workspaceID, name, home, owner, each.from, each.to, settings, r.judge(workspaceID))
+	}
+	return view
 }

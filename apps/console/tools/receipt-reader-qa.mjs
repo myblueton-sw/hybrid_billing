@@ -114,13 +114,7 @@ try {
                 shadow: getComputedStyle(c).boxShadow,
               })),
             leaked: e.innerText.includes("DEMO-"),
-            review: {
-              font: getComputedStyle(document.querySelector("#confirm-review"))
-                .fontSize,
-              height: document
-                .querySelector("#confirm-review")
-                .getBoundingClientRect().height,
-            },
+            review: !!document.querySelector("#confirm-review"),
           }));
         assert.equal(measures.overflow, false);
         assert.equal(measures.dir, locale === "ar" ? "rtl" : "ltr");
@@ -182,10 +176,7 @@ try {
           JSON.stringify(borders.filter((b) => !b.neutral)),
         );
         assert.equal(measures.leaked, false);
-        assert(
-          parseFloat(measures.review.font) >= 16 &&
-            measures.review.height >= 44,
-        );
+        assert.equal(measures.review, false);
         assert(
           measures.fonts.some((f) =>
             f.includes(

@@ -57,14 +57,12 @@ try {
       await page.goForward();
       await page.locator(".evidence-summary").waitFor();
       if (lang === "en") {
-        const url = page.url();
-        await page
-          .getByRole("button", { name: "Confirm screen review", exact: true })
-          .click();
-        await page.locator("dialog[open]").waitFor();
-        await page.keyboard.press("Escape");
-        await page.locator("dialog[open]").waitFor({ state: "hidden" });
-        assert.equal(page.url(), url);
+        assert.equal(
+          await page
+            .getByRole("button", { name: "Confirm screen review", exact: true })
+            .count(),
+          0,
+        );
         await page.locator("#evidence-title").focus();
       }
       await page.keyboard.press("Escape");
@@ -77,13 +75,12 @@ try {
         width: innerWidth,
         scroll: document.documentElement.scrollWidth,
         dir: document.documentElement.dir,
-        reviewFont: getComputedStyle(document.querySelector("#confirm-review"))
-          .fontSize,
+        review: !!document.querySelector("#confirm-review"),
         logo: !!document.querySelector(".brand-logo")?.naturalWidth,
       }));
       assert.ok(metrics.scroll <= width, JSON.stringify(metrics));
       assert.equal(metrics.dir, lang === "ar" ? "rtl" : "ltr");
-      assert.equal(metrics.reviewFont, "16px");
+      assert.equal(metrics.review, false);
       assert.ok(metrics.logo);
       await page.screenshot({
         path: `${out}/${lang}-${width}.png`,

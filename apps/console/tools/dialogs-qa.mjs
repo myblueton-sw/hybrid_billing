@@ -69,7 +69,7 @@ try {
   for (const [lang, width] of [["en", 1440], ["ar", 1440], ["en", 390]]) {
     const at = `${lang} ${width}`;
     await dialogCase(`${at} screen review (M03)`, async () => {
-      await open("/access?view=roles", lang, width);
+      await open("/access?view=roles&review=1", lang, width);
       const b = page.locator("button", { hasText: lang === "ar" ? "تأكيد مراجعة الشاشة" : "Confirm screen review" }).first();
       return (await b.count()) && (await b.isEnabled()) ? b : null;
     });

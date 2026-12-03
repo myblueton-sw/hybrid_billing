@@ -81,7 +81,7 @@ export default function RemainingEntryShell({
           l={l}
           crumbs={[]}
           title={local(l, titles[screenId])}
-          review={
+          review={params.get("review") === "1" && (
             <ReviewPanel
               screen={screenId}
               locale={l}
@@ -93,7 +93,7 @@ export default function RemainingEntryShell({
               })}
               items={state.items}
             />
-          }
+          )}
         />
         <nav
           ref={tabList}

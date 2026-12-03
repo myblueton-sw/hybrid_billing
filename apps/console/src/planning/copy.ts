@@ -15,7 +15,7 @@ export const titles: Record<string, Tr> = {
     "الاسترداد والوصول الطارئ",
   ],
   U01: ["전체 정산 현황", "Settlement overview", "نظرة عامة على التسوية"],
-  U02: ["마감 목록·달력", "Closing list and calendar", "قائمة وتقويم الإقفال"],
+  U02: ["마감 관리", "Closing management", "إدارة الإقفال"],
   U03: ["내 작업·알림함", "My work and notifications", "أعمالي والإشعارات"],
   U04: ["청구 특이사항", "Billing findings", "ملاحظات الفوترة"],
   O01: [
@@ -29,17 +29,13 @@ export const titles: Record<string, Tr> = {
     "Contracts and settlement paths",
     "العقود ومسارات التسوية",
   ],
-  S01: [
-    "원천 연결·지원 범위",
-    "Connections and capabilities",
-    "الاتصالات والقدرات",
-  ],
+  S01: ["원천 연결", "Source connections", "اتصالات المصادر"],
   S02: ["원천 개통", "Source onboarding", "تهيئة المصادر"],
   S03: ["수집·완전성 검증", "Imports and completeness", "الاستيراد والاكتمال"],
   S04: [
-    "원천 명세·사용량",
-    "Source rows and usage",
-    "بيانات المصدر والاستخدام",
+    "통합 비용·사용량 명세",
+    "Consolidated cost and usage",
+    "تفاصيل التكاليف والاستخدام الموحدة",
   ],
   S05: ["원천 증빙", "Source evidence", "أدلة المصدر"],
   S06: [
@@ -71,17 +67,9 @@ export const titles: Record<string, Tr> = {
     "Billing runs and comparison",
     "تشغيل الفوترة والمقارنة",
   ],
-  B09: [
-    "승인함·결과 카드",
-    "Approvals and result cards",
-    "الموافقات وبطاقات النتائج",
-  ],
+  B09: ["승인함", "Approvals", "الموافقات"],
   B10: ["청구 적용 이력", "Charge application ledger", "سجل تطبيق الرسوم"],
-  B11: [
-    "크레딧·청구 문의",
-    "Credits and billing cases",
-    "الأرصدة وحالات الفوترة",
-  ],
+  B11: ["잔액·크레딧", "Balances and credits", "الأرصدة والائتمانات"],
   I01: [
     "인보이스·내부 명세",
     "Invoices and internal statements",
@@ -105,11 +93,7 @@ export const titles: Record<string, Tr> = {
   R01: ["정형 리포트", "Reports", "التقارير"],
   R02: ["공통 이력·감사", "History and audit", "السجل والتدقيق"],
   A01: ["AI 업무 Assistant", "AI work assistant", "مساعد العمل الذكي"],
-  M01: [
-    "사용자·초대·회수",
-    "Users, invitations and revocation",
-    "المستخدمون والدعوات والإبطال",
-  ],
+  M01: ["사용자·접근", "Users and access", "المستخدمون والوصول"],
   M02: [
     "인증 제공자·로그인 정책",
     "Authentication and sign-in policy",
@@ -135,11 +119,7 @@ export const titles: Record<string, Tr> = {
     "Installation, diagnostics and support",
     "التثبيت والتشخيص والدعم",
   ],
-  P02: [
-    "API·플러그인·채널",
-    "APIs, modules and channels",
-    "واجهات API والوحدات والقنوات",
-  ],
+  P02: ["연동 설정", "Integration settings", "إعدادات التكامل"],
   P03: ["복구·이관·실행 상태", "Recovery and migration", "الاسترداد والترحيل"],
   P04: ["데이터 보관·삭제", "Retention and deletion", "الاحتفاظ والحذف"],
   P05: [
@@ -168,6 +148,7 @@ export const menuNames: Record<string, Tr> = {
   pre: ["로그인 전", "Before sign-in", "قبل الدخول"],
 };
 const arabicTabs: Record<string, string> = {
+  drafts: "مسودات الإصدار",
   method: "طريقة الدخول",
   mfa: "المصادقة الإضافية",
   invitation: "الدعوة",
@@ -326,6 +307,6 @@ export function tabLabel(l: Locale, key: string, ko: string) {
       ? (arabicTabs[key] ?? key)
       : key
           .split("-")
-          .map((x) => (englishAcronyms.has(x) ? x.toUpperCase() : x[0].toUpperCase() + x.slice(1)))
+          .map((x, i) => (englishAcronyms.has(x) ? x.toUpperCase() : i === 0 ? x[0].toUpperCase() + x.slice(1) : x))
           .join(" ");
 }

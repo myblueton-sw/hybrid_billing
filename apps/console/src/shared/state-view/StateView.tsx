@@ -5,7 +5,7 @@ import { stateText, type Evidence } from "./vocabulary";
 
 export type StateAction = { label: string; onPress?: () => void; href?: string; primary?: boolean; cancel?: boolean };
 
-export function StateView({ l, evidence, actions = [], axis, fromAction = false, headingLevel = 3, note, id, guidance }: {
+export function StateView({ l, evidence, actions = [], axis, fromAction = false, headingLevel = 3, note, id, guidance, reference }: {
   l: Locale;
   evidence: Evidence;
   actions?: StateAction[];
@@ -15,6 +15,7 @@ export function StateView({ l, evidence, actions = [], axis, fromAction = false,
   note?: ReactNode;
   id?: string;
   guidance?: string;
+  reference?: string;
 }) {
   const text = stateText(evidence, l);
   const Heading = `h${headingLevel}` as "h3";
@@ -50,8 +51,14 @@ export function StateView({ l, evidence, actions = [], axis, fromAction = false,
         </dl>
       )}
       {text.unbalanced && <p className="state-view-note state-view-unbalanced">{pick(l, misc.unbalanced)}</p>}
-      {(offered.length === 0 || evidence.kind === "signed-out" || evidence.kind === "session-ended") && <p className="state-view-note">{guidance ?? text.guidance}</p>}
+      {(offered.length === 0 || evidence.kind === "signed-out" || evidence.kind === "session-ended" || evidence.kind === "denied") && <p className="state-view-note">{guidance ?? text.guidance}</p>}
       {note && <p className="state-view-note">{note}</p>}
+      {reference && (
+        <details className="state-view-reference">
+          <summary>{pick(l, misc.technical)}</summary>
+          <p><bdi dir="ltr" className="state-view-mono">{reference}</bdi></p>
+        </details>
+      )}
       {offered.length > 0 && (
         <div className="state-view-actions">
           {offered.map((a) =>

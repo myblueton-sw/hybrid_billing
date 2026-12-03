@@ -506,7 +506,6 @@
   font-weight: var(--weight-regular);
 }
 .b11-note {
-  border-block: 1px solid var(--border-section);
   margin-block: var(--space-24);
 }
 .b11-note > p {

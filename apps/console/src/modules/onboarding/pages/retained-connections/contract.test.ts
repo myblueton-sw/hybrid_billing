@@ -8,7 +8,7 @@ import {
   type Query,
   type Registration,
 } from "./contract";
-import { load, parseJson, ReadError } from "./api";
+import { gatewayRefusal, load, parseJson, ReadError } from "./api";
 const A = "a".repeat(64),
   B = "b".repeat(64),
   C = "c".repeat(64);
@@ -440,4 +440,16 @@ test("a missing session is named unauthenticated before body validation, and oth
   assert.equal(await code(() => new Response("", { status: 401 })), "unauthenticated");
   assert.equal(await code(() => new Response(JSON.stringify({ code: "csrf_refused" }), { status: 403, headers: { "content-type": "application/json" } })), "invalid_response");
   assert.equal(await code(() => new Response(JSON.stringify({ error: "scope_denied", request_id: "a".repeat(32) }), { status: 403, headers: { "content-type": "application/json" } })), "scope_denied");
+});
+
+test("a gateway refusal keeps its code and request instead of reading as an invalid response", () => {
+  const denied = gatewayRefusal({ code: "permission_denied", retry: false, next_action: "none", request_id: "req-01" });
+  assert.ok(denied instanceof ReadError);
+  assert.equal(denied.code, "permission_denied");
+  assert.equal(denied.requestId, "req-01");
+  assert.equal(gatewayRefusal({ code: "permission_denied", retry: false, request_id: "req-01", secret: "x" }), null);
+  assert.equal(gatewayRefusal({ code: "Permission Denied", retry: false, next_action: "none", request_id: "req-01" }), null);
+  assert.equal(gatewayRefusal({ code: "csrf_refused" }), null);
+  assert.equal(gatewayRefusal({ error: "scope_denied", request_id: "a".repeat(32) }), null);
+  assert.equal(gatewayRefusal({ code: "scope_denied", retry: false, next_action: "none", request_id: "<script>" })?.requestId, "");
 });

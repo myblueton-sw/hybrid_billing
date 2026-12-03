@@ -49,6 +49,15 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
       ? filtered.filter((r) => r.current.startsWith(date))
       : filtered;
   const page = usePage(visible, key);
+  const heads = [
+    t(l, "Contract / cycle", "계약 / 주기", "العقد / الدورة"),
+    t(l, "Stage", "단계", "المرحلة"),
+    t(l, "Original deadline · UTC", "원 기한 · UTC", "الموعد الأصلي · UTC"),
+    t(l, "Current deadline · UTC", "현재 기한 · UTC", "الموعد الحالي · UTC"),
+    t(l, "Deadline status", "기한 상태", "حالة الموعد"),
+    t(l, "Closing state", "마감 상태", "حالة الإقفال"),
+    t(l, "Blocker / owner", "차단 / 담당", "العائق / المسؤول"),
+  ];
   const [selection, setSelection] = useState<{
       key: string;
       id: string;
@@ -286,7 +295,9 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
                   "متأخر · غير منته",
                 )}
               </span>
-              <strong className="kpi-value">{filtered.filter(isOverdue).length}</strong>
+              <strong className="kpi-value">
+                {filtered.filter(isOverdue).length}
+              </strong>
             </div>
           </section>
           <p className="closing-note">
@@ -330,7 +341,7 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
                 </p>
               ) : (
                 <div className="table-wrap">
-                  <table className="data-table">
+                  <table className="data-table row-list">
                     <colgroup>
                       <col className="col-id" />
                       <col />
@@ -342,35 +353,7 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
                     </colgroup>
                     <thead>
                       <tr>
-                        {[
-                          t(
-                            l,
-                            "Contract / cycle",
-                            "계약 / 주기",
-                            "العقد / الدورة",
-                          ),
-                          t(l, "Stage", "단계", "المرحلة"),
-                          t(
-                            l,
-                            "Original deadline · UTC",
-                            "원 기한 · UTC",
-                            "الموعد الأصلي · UTC",
-                          ),
-                          t(
-                            l,
-                            "Current deadline · UTC",
-                            "현재 기한 · UTC",
-                            "الموعد الحالي · UTC",
-                          ),
-                          t(l, "Deadline status", "기한 상태", "حالة الموعد"),
-                          t(l, "Closing state", "마감 상태", "حالة الإقفال"),
-                          t(
-                            l,
-                            "Blocker / owner",
-                            "차단 / 담당",
-                            "العائق / المسؤول",
-                          ),
-                        ].map((h) => (
+                        {heads.map((h) => (
                           <th key={h}>{h}</th>
                         ))}
                       </tr>
@@ -378,7 +361,7 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
                     <tbody>
                       {page.rows.map((r) => (
                         <tr key={r.id}>
-                          <th>
+                          <th data-label={heads[0]}>
                             <button
                               className="closing-open"
                               onClick={() => inspect(r)}
@@ -396,31 +379,30 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
                                 : t(l, "External", "외부 청구", "خارجي")}
                             </small>
                           </th>
-                          <td>{stageLabel(l, r.stage)}</td>
-                          <td>
+                          <td data-label={heads[1]}>
+                            {stageLabel(l, r.stage)}
+                          </td>
+                          <td data-label={heads[2]}>
                             <bdi>
                               {r.original.slice(0, 16).replace("T", " ")}
                             </bdi>
                           </td>
-                          <td>
+                          <td data-label={heads[3]}>
                             <bdi>
                               {r.current.slice(0, 16).replace("T", " ")}
                             </bdi>
                           </td>
-                          <td>
+                          <td data-label={heads[4]}>
                             {r.state === "complete" || r.state === "exempt"
-                              ? t(
-                                  l,
-                                  "Not open",
-                                  "미결 대상 아님",
-                                  "ليس مفتوحاً",
-                                )
+                              ? t(l, "Not open", "미결 대상 아님", "ليس مفتوحاً")
                               : isOverdue(r)
                                 ? t(l, "Overdue", "기한 초과", "متأخر")
                                 : t(l, "Upcoming", "예정", "قادم")}
                           </td>
-                          <td>{stateLabel(l, r.state)}</td>
-                          <td>
+                          <td data-label={heads[5]}>
+                            {stateLabel(l, r.state)}
+                          </td>
+                          <td data-label={heads[6]} data-row-wide>
                             {r.erp === "unknown"
                               ? t(
                                   l,

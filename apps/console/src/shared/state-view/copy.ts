@@ -77,8 +77,9 @@ export const misc = {
   signInAgain: ["Sign in again", "다시 로그인", "تسجيل الدخول مرة أخرى"],
   preview: ["Preview, not signed in", "미리보기 · 로그인하지 않음", "معاينة، لم يتم تسجيل الدخول"],
   readAction: ["View", "조회", "عرض"],
-  readDenied: ["This account cannot view this data. Ask someone who has access to it.", "이 계정으로는 이 데이터를 볼 수 없습니다. 접근 권한이 있는 사람에게 요청하세요.", "لا يمكن لهذا الحساب عرض هذه البيانات. اطلب ذلك من شخص لديه صلاحية الوصول إليها."],
-  overviewDenied: ["This account cannot view the billing overview. Ask someone who has access to the overview.", "이 계정으로는 통합 빌링 현황을 볼 수 없습니다. 현황 접근 권한이 있는 사람에게 요청하세요.", "لا يمكن لهذا الحساب عرض النظرة العامة على الفوترة. اطلب ذلك من شخص لديه صلاحية الوصول إليها."],
+  outOfScope: ["This item is outside your assigned scope, so its details are not shown.", "이 항목은 지정된 열람 범위 밖이므로 상세를 표시하지 않습니다.", "هذا العنصر خارج نطاقك المخصص، لذلك لا تُعرض تفاصيله."],
+  technical: ["Technical reference", "기술 참조", "المرجع التقني"],
+  recheckAccess: ["Check access again", "권한 다시 확인", "التحقق من الصلاحية مجددًا"],
 } as const satisfies Record<string, Words>;
 
 export const marks = {
@@ -88,3 +89,14 @@ export const marks = {
   unsupported: ["Unsupported", "미지원", "غير مدعوم"],
   "outcome-unknown": ["Outcome unknown", "결과 미확인", "النتيجة غير معروفة"],
 } as const satisfies Record<string, Words>;
+
+const accessScreen: Words = ["Users and access", "사용자·접근", "المستخدمون والوصول"];
+
+export function deniedGuidance(l: Locale, target: string): string {
+  const where = pick(l, accessScreen);
+  return pick(l, [
+    `You don't have permission to view ${target}. Workspace administrators can grant access in ${where}.`,
+    `이 계정에는 ‘${target}’ 조회 권한이 없습니다. 워크스페이스 관리자가 ‘${where}’에서 권한을 부여할 수 있습니다.`,
+    `ليست لديك صلاحية عرض «${target}». يمكن لمسؤولي مساحة العمل منح الوصول من «${where}».`,
+  ]);
+}

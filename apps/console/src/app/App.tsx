@@ -128,14 +128,12 @@ export default function App() {
                           "Billing overview",
                           "نظرة عامة على الفوترة",
                         ])
-                      : liveCredits
-                        ? credits.title(l)
-                        : liveClaims
+                      : liveClaims
                           ? claimTab(l, "ledger")
                           : local(
                               l,
                               liveCollectedSource
-                                ? navigationLabels.S04
+                                ? titles.S04
                                 : titles[screen.id],
                             );
   const screenKey = `${liveService}:${screen?.id ?? route.path}:${audience}:${scopeSignature(screen?.id ?? "", screen?.scopeKeys ?? [], params)}:${scope}:${route.objectId ?? ""}:${mode}:${scenario}:${persona}:${liveOverview || liveCollectedSource || liveReadWorkbench || liveSourceData || liveEvidence || liveOnboarding || connectionInspection ? params.toString() : ""}`;
@@ -296,6 +294,68 @@ export default function App() {
     </>
   );
   const portal = audience === "customer";
+  const environment: string =
+    connectionInspection
+      ? local(l, [
+          "연결 등록 근거 조회",
+          "Connection registration inspection",
+          "فحص تسجيلات الاتصال",
+        ])
+      : liveIntake
+        ? local(l, ["원천 파일 수집 서비스", "Source file intake service", "خدمة استلام ملفات المصدر"])
+      : liveNormalized
+        ? local(l, ["정규화 서비스", "Normalization service", "خدمة التوحيد"])
+      : liveReconcile
+        ? local(l, ["대사 서비스", "Reconciliation service", "خدمة المطابقة"])
+      : liveRoles
+        ? local(l, ["원천 역할 서비스", "Source role service", "خدمة أدوار المصدر"])
+      : receiptInspection
+        ? local(l, [
+            "수집 접수 조회",
+            "Collection receipt inspection",
+            "فحص إيصالات التجميع",
+          ])
+        : remaining
+          ? local(l, [
+              "업무 서비스 미연결",
+              "Work service not connected",
+              "خدمة العمل غير متصلة",
+            ])
+          : liveCredits
+            ? credits.environment(l)
+            : liveClaims
+              ? claimEnvironment(l)
+              : liveInbox
+                ? inboxEnvironment(l)
+                : local(
+                    l,
+                    liveOverview ||
+                      liveCollectedSource ||
+                      livePricing ||
+                      liveBilling
+                      ? [
+                          "수집 FOCUS 샘플 · 공개·합성 출처",
+                          "Collected FOCUS samples · public and synthetic sources",
+                          "عينات FOCUS مجمعة · مصادر عامة وتجريبية",
+                        ]
+                      : liveService
+                        ? [
+                            "로컬 검증 환경 · 합성 데이터",
+                            "Local validation · synthetic data",
+                            "تحقق محلي · بيانات تجريبية",
+                          ]
+                        : mode === "synthetic"
+                          ? [
+                              "데모 환경 · 합성 데이터",
+                              "Demo · synthetic data",
+                              "عرض تجريبي · بيانات اصطناعية",
+                            ]
+                          : [
+                              "데이터 미연결",
+                              "Data not connected",
+                              "البيانات غير متصلة",
+                            ],
+                  );
   const headerActions = (
     <div className="planning-header-actions">
       {developer && !portal && !liveService && (
@@ -364,6 +424,10 @@ export default function App() {
       />
       <details className="planning-user">
         <summary>{local(l, ["내 계정", "My account", "حسابي"])}</summary>
+        <p className="planning-user-environment">
+          <span>{local(l, ["환경", "Environment", "البيئة"])}</span>{" "}
+          <bdi>{environment}</bdi>
+        </p>
         <button onClick={() => navigate("/my-security")}>
           {local(l, titles.M05)}
         </button>
@@ -392,68 +456,6 @@ export default function App() {
       </details>
     </div>
   );
-  const environment: string =
-    connectionInspection
-      ? local(l, [
-          "연결 등록 근거 조회",
-          "Connection registration inspection",
-          "فحص تسجيلات الاتصال",
-        ])
-      : liveIntake
-        ? local(l, ["원천 파일 수집 서비스", "Source file intake service", "خدمة استلام ملفات المصدر"])
-      : liveNormalized
-        ? local(l, ["정규화 서비스", "Normalization service", "خدمة التوحيد"])
-      : liveReconcile
-        ? local(l, ["대사 서비스", "Reconciliation service", "خدمة المطابقة"])
-      : liveRoles
-        ? local(l, ["원천 역할 서비스", "Source role service", "خدمة أدوار المصدر"])
-      : receiptInspection
-        ? local(l, [
-            "수집 접수 조회",
-            "Collection receipt inspection",
-            "فحص إيصالات التجميع",
-          ])
-        : remaining
-          ? local(l, [
-              "업무 서비스 미연결",
-              "Work service not connected",
-              "خدمة العمل غير متصلة",
-            ])
-          : liveCredits
-            ? credits.environment(l)
-            : liveClaims
-              ? claimEnvironment(l)
-              : liveInbox
-                ? inboxEnvironment(l)
-                : local(
-                    l,
-                    liveOverview ||
-                      liveCollectedSource ||
-                      livePricing ||
-                      liveBilling
-                      ? [
-                          "수집 FOCUS 샘플 · 공개·합성 출처",
-                          "Collected FOCUS samples · public and synthetic sources",
-                          "عينات FOCUS مجمعة · مصادر عامة وتجريبية",
-                        ]
-                      : liveService
-                        ? [
-                            "로컬 검증 환경 · 합성 데이터",
-                            "Local validation · synthetic data",
-                            "تحقق محلي · بيانات تجريبية",
-                          ]
-                        : mode === "synthetic"
-                          ? [
-                              "데모 환경 · 합성 데이터",
-                              "Demo · synthetic data",
-                              "عرض تجريبي · بيانات اصطناعية",
-                            ]
-                          : [
-                              "데이터 미연결",
-                              "Data not connected",
-                              "البيانات غير متصلة",
-                            ],
-                  );
   const sessionCluster = serviceSession && (
     <SessionCluster l={l} session={serviceSession.session} onSignOut={serviceSession.signOut} />
   );
@@ -797,7 +799,7 @@ export default function App() {
                 devId={developer ? screen.id : undefined}
                 tags={developer ? [{ label: local(l, ["검토 시안", "Review candidate", "معاينة للمراجعة"]), cue: "plain" }] : []}
                 title={pageTitle}
-                review={
+                review={developer && (
                   <ReviewPanel
                     screen={screen.id}
                     locale={l}
@@ -855,7 +857,7 @@ export default function App() {
                         : [`${screen.id}:region:${tab}`]
                     }
                   />
-                }
+                )}
               />
               {relatedScreens(screen.id).some((id) =>
                 allowed.some((s) => s.id === id),

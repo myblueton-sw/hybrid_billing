@@ -3,8 +3,11 @@ import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SignedOut, signInHref, PreviewLabel, requeryBlock, isSignedOut, Denied, isDenied } from "./SignedOut";
-import { guidance, misc, titles } from "./copy";
+import { deniedGuidance, guidance, misc, titles } from "./copy";
+
+const escaped = (text: string) => text.replace(/'/g, "&#x27;");
 import { ServiceContext, type ServiceSession } from "../../service/context";
+import { titles as screenTitles, local as screenLocal } from "../../planning/copy";
 
 const at = { search: "?lang=ko&qa=1", hash: "#/home?lang=ko" };
 
@@ -70,15 +73,33 @@ test("a refused permission has its own denied state with no retry and no raw cod
     assert.ok(html.includes("Received files"));
     assert.equal(html.includes(misc.missing[i]), false);
     assert.ok(html.includes(titles.denied[i]));
-    assert.ok(html.includes(misc.readDenied[i]));
+    assert.ok(html.includes(escaped(deniedGuidance(l, "Received files"))));
     assert.equal(html.includes(guidance.denied[i]), false);
     assert.match(html, /role="alert"/);
     assert.equal(/<button|service_unavailable|permission_denied/.test(html), false);
-    const overview = renderToStaticMarkup(createElement(Denied, { l, target: "Overview", guidance: misc.overviewDenied }));
-    assert.ok(overview.includes(misc.overviewDenied[i]));
+    assert.ok(html.includes(["Users and access", "사용자·접근", "المستخدمون والوصول"][i]));
   }
   assert.equal(isDenied("permission_denied"), true);
   assert.equal(isDenied({ code: "scope_denied" }), true);
   assert.equal(isDenied("service_unavailable"), false);
   assert.equal(isDenied("unauthenticated"), false);
+});
+
+test("the data collection screens keep the request in a technical reference and say when the item is out of scope", () => {
+  for (const [l, i] of [["en", 0], ["ko", 1], ["ar", 2]] as const) {
+    for (const id of ["S01", "S02", "S04", "S05", "S06"] as const) {
+      const target = screenLocal(l, screenTitles[id]);
+      const refused = renderToStaticMarkup(createElement(Denied, { l, target, error: { code: "permission_denied", requestId: "req-7" } }));
+      assert.ok(refused.includes(target), id);
+      assert.ok(refused.includes(escaped(deniedGuidance(l, target))), id);
+      assert.match(refused, /<details class="state-view-reference"><summary>[^<]+<\/summary><p><bdi dir="ltr" class="state-view-mono">permission_denied · req-7<\/bdi><\/p><\/details>/);
+      assert.ok(refused.includes(misc.technical[i]));
+      const scoped = renderToStaticMarkup(createElement(Denied, { l, target, error: { code: "scope_denied", requestId: "" } }));
+      assert.ok(scoped.includes(misc.outOfScope[i]), id);
+      assert.equal(scoped.includes(target), false, id);
+      assert.equal(scoped.includes(escaped(deniedGuidance(l, target))), false, id);
+      assert.ok(scoped.includes(">scope_denied<"), id);
+    }
+  }
+  assert.equal(renderToStaticMarkup(createElement(Denied, { l: "en", target: "Files" })).includes("state-view-reference"), false);
 });

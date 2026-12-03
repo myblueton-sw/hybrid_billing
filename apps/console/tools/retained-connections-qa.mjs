@@ -114,17 +114,7 @@ async function snap(page, name) {
   captures.push(name + ".png");
 }
 async function layout(page, locale) {
-  const review = await page.locator("#confirm-review").evaluate((e) => ({
-    font: parseFloat(getComputedStyle(e).fontSize),
-    height: e.getBoundingClientRect().height,
-    revision: [...document.querySelectorAll(".review-source-revision")].some(
-      (x) => x.getClientRects().length > 0,
-    ),
-  }));
-  assert(
-    review.font >= 16 && review.height >= 44 && review.revision,
-    JSON.stringify(review),
-  );
+  assert.equal(await page.locator("#confirm-review").count(), 0);
   const m = await page
     .locator(".retained-connections-screen")
     .evaluate((el) => {

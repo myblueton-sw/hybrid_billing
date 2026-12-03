@@ -112,7 +112,7 @@ export const k = {
   serviceUserState: (l: Locale, s: string) => words(l, serviceUserWords, s),
   noServiceUsers: (l: Locale) => t(l, "No service users.", "서비스 사용자가 없습니다.", "لا يوجد مستخدمو خدمة."),
   manageOn: (l: Locale) =>
-    t(l, "Service users and their credentials are managed on M04 (Service accounts)", "서비스 사용자와 자격 증명은 M04(서비스 계정)에서 관리합니다", "تُدار مستخدمو الخدمة وبيانات اعتمادهم في M04 (حسابات الخدمة)"),
+    t(l, "Service users and their credentials are managed on the Service accounts and credentials screen", "서비스 사용자와 자격 증명은 ‘서비스 계정·자격’ 화면에서 관리합니다", "تُدار مستخدمو الخدمة وبيانات اعتمادهم في شاشة «حسابات الخدمة وبيانات الاعتماد»"),
   manageOnUnknown: (l: Locale) => t(l, "Where service users are managed:", "서비스 사용자 관리 위치:", "مكان إدارة مستخدمي الخدمة:"),
   oauthTitle: (l: Locale) => t(l, "OAuth clients", "OAuth client", "عملاء OAuth"),
 

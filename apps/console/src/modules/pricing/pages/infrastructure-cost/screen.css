@@ -72,11 +72,6 @@
   align-content: center;
   min-block-size: 40px;
 }
-.infra-source-notice,
-.infra-feedback {
-  border: 1px solid var(--border-input);
-  padding: var(--space-16);
-}
 .infra-source-notice h2 {
   font-size: var(--text-16);
   line-height: var(--text-16-lh);
@@ -410,10 +405,6 @@
   }
   .infrastructure-cost :is(button, input:not([type="checkbox"]), select) {
     min-block-size: 44px;
-  }
-  .infra-source-notice,
-  .infra-feedback {
-    padding: var(--space-16);
   }
   .infra-source-facts {
     display: grid;

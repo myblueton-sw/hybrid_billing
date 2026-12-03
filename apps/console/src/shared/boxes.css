@@ -13,7 +13,7 @@
 }
 .box-panel,
 .panel,
-:is(.ops-panel, .ir-actions, .approval-card) {
+:is(.ops-panel, .ir-actions, .approval-card, .infra-source-notice) {
   min-inline-size: 0;
   padding: var(--space-16);
   background: none;
@@ -28,7 +28,7 @@
   margin-block: var(--space-16);
 }
 .box-notice,
-:is(.connection-notice, .evidence-notice, .ir-notice, .rs-state, .ops-status, .p07-state, .service-status) {
+:is(.connection-notice, .evidence-notice, .ir-notice, .rs-state, .ops-status, .p07-state, .service-status, .fin-note, .b11-note, .p05-notice, .live-note-rule, .infra-feedback) {
   padding: var(--space-12) var(--space-16);
   background: var(--surface-muted);
   border: 0;
@@ -78,7 +78,7 @@
 @media (min-width: 1280px) {
   .box-panel,
   .panel,
-  :is(.ops-panel, .ir-actions, .approval-card) {
+  :is(.ops-panel, .ir-actions, .approval-card, .infra-source-notice) {
     padding: var(--space-24);
   }
   :is(.box-panel, .panel, .ops-panel, .ir-actions, .approval-card) :is(.box-panel, .panel, .ops-panel, .ir-actions, .approval-card) {

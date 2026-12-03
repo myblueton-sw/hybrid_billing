@@ -138,7 +138,13 @@ export function EmptyTable({
       </p>
       <TableRegion locale={l} className="fin-table-wrap" label={t(l, caption)}>
         <table>
-          <caption>{t(l, caption)}</caption>
+          <caption>
+            {t(l, caption)}
+            <span className="fin-columns-note">
+              {" · "}
+              {t(l, ["열 구성", "Columns", "الأعمدة"])}
+            </span>
+          </caption>
           <thead>
             <tr>
               {columns.map((k) => (

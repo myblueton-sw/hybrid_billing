@@ -12,6 +12,98 @@ sources:
 
 # HYB-469 verification
 
+## Step 4c: row lists, header, KPI strip, denied states and review mode
+
+Run in `/private/tmp/hyb4694c` on branch `feat/HYB-469-step4c` from `b06d5b2a`, on the MacBook Pro (`machine:macbook_pro`), on 2026-12-03. `apps/console/node_modules` was linked entry by entry to the main checkout's installed packages for the runs, then removed. Root added the user-perspective evaluation findings 4, 5, 6, 8 and 14 to this step mid-way; items 5 and 6 of the original brief were cut to fit about 1,500 changed lines.
+
+### Changes
+
+- **Labelled row lists at 640 px and narrower** (`shared/table/table.css`). A table with `.row-list` inside a `.table-wrap` becomes a list of rows: header row hidden, each row a two-column grid, each cell showing its `data-label` above its value, the row header and `data-row-wide` cells spanning both columns, one column below 360 px; the wrap drops its scroll height and side borders. Applied to U02 closing (seven columns) and the two U01 tables that were clipped at 390 px (account mapping and collected source rows). U01's amount columns are end-aligned only above 640 px. Measured: U02 table 358 px in a 358 px wrap at 390 px and 288 in 288 at 320 px (EN, AR; before 1,100 px in 356); U01 account mapping 358 in 358 (before 672 EN, 655 AR) and source rows 358 in 358 (before 823 EN, 774 AR); no document overflow.
+- **I01 stacking and empty table** (`shared/domain-screen-ui/finance`). A finance split holding a table is a wrapping flex row: the table panel has an 840 px basis and takes the full width first, the aside wraps below it (side by side only from about 1,500 px). A table with an empty `tbody` drops the 840 px minimum and uses fixed layout; at 640 px and narrower it lists its column names under the caption, which gains "· Columns". Measured: I01 documents table equals its wrap at 390, 900, 1280, 1440 and 1920 px (before: clipped at every width, 875 px in 729 at 1440).
+- **Header D1** (`app/service-shell.css`). From 768 to 1023 px the language control shows only its code chip; its accessible name stays "Language: English (US)" and the open list keeps the full names. From 768 to 1279 px the session cluster stacks workspace and user (each at most 20ch with an ellipsis, the full value in `title`) beside Sign out. Measured on home, closing and users, signed in and preview: 113 px (EN) and 117 px (AR) at 1440, 1280, 1279, 1024, 1023, 900 and 768 px (before, signed in: 165/169 px from 768 to 1024 px).
+- **U01 KPI strip.** The cost summary is a `.kpi-strip` with `--kpi-columns` = currencies + 2 (four with the sample data), two columns below 1200 px, one at 639 px and narrower; labels 14/20 600, values 24/32 600 and allowed to wrap. Measured one row at 1440 and 1280 px, two at 900, four at 390 (EN, AR); no rule at a row end.
+- **Destructive set.** `normalization.normalization_abandon` and `normalization.normalization_discard` are added: both end a run irreversibly (an abandoned run cannot reopen; a discarded run never counts again), so they meet the same bar as purge and source abandon. `normalization.normalization_close` stays primary.
+- **Destructive confirm** (`ConfirmButtons` in `shared/preservation/parts.tsx`). For a destructive command the order is Back, Cancel, then the confirm at inline-end (`margin-inline-start: auto`), outlined with 600 text; no fill, no coloured border. Other commands keep confirm, Back, Cancel.
+- **Denied state** (`shared/state-view`). One shared guidance: "You don't have permission to view {screen}. Workspace administrators can grant access in Users and access." A `scope_denied` code shows the out-of-scope wording ("This item is outside your assigned scope, so its details are not shown.") with no action or target facts. The code and request ID sit in a "Technical reference" disclosure (from `requestId` or AdminError `request`). The guidance stays visible when an action is offered. Wired: S01 (both the local connection and the retained-connections screen), S02, S04 local rows, S05, S06, U01, the shared `ReadState` lists, B09 and the S04 normalization service.
+- **Denied placement.** The S04 normalization service probes the run list once; on a denial it shows only the denied state at the top, without the explanatory paragraphs, the provider form and the sections. B09 hides its filter toolbar on a denial and shows the shared state with "Check access again" instead of "Request access is not confirmed … New query"; the B09 denial match is narrowed to `denied|revoked|forbidden`, so a `permission_revision` change reads as stale. The retained-connections screen (S01 service view) shows the shared state in place of its filters and list.
+- **S01 `invalid_response` root cause.** The API gateway (`apps/api/server/readers.go`, `failCode`) answers a refused reader call with `{code, retry, next_action, request_id}`, while the S01 retained-connections client accepted only `{error, request_id}`, so a 403 failed validation. `gatewayRefusal` now accepts the gateway shape (all four fields, known keys only, a code of lower-case letters, digits and underscores) and keeps the code and request ID. The same strict `{error, request_id}` check exists in `sources/pages/import-review/status-api.ts` (S03 collection status); it is not changed here (4d).
+- **One label per screen** (`planning/copy.ts`, `app/service-ia.ts`). The page title and breadcrumb now use the menu label: U02 Closing management, S04 Consolidated cost and usage, S01 Source connections, P02 Integration settings, M01 Users and access, B09 Approvals, B11 Balances and credits (after the correction pass below). The duplicated `navigationLabels` entries are removed.
+- **Review mode.** `ReviewPanel` renders only with `review=1` (the shell's `developer` flag), in the service shell and the entry shell; normal service mode shows no screen ID, revision, status or "Confirm screen review". Placement in review mode is unchanged.
+- **Tabs.** Generated English tab labels are sentence case ("Payment terms", "First data"); Arabic gains `drafts`, the one key without a label. Tab bars wrap from 1024 px instead of scrolling (one rule under the whole bar after the correction pass below).
+- **Screen names instead of IDs** in shared preservation copy (P04 → the Retention and deletion screen, S05 → Source evidence), P02 integrations (M04 → the Service accounts and credentials screen) and the M01 bulk categories (M02, M03 removed).
+- **Environment label for touch users.** The account menu shows "Environment" and the full environment text.
+- **Boxes.** `.fin-note`, `.b11-note`, `.p05-notice`, `.live-note-rule` and `.infra-feedback` join the shared notice rule; `.infra-source-notice` joins the panel rule; their page borders and paddings are removed. The `.p07-state` 639 px padding override is removed.
+- **Tests.** `preservation/parts-render.test.tsx` (new): the ReadState denied branch with its technical reference and no retry, a non-denied failure keeping retry, the destructive and plain confirm button order and classes, and a source check that S01, S02, S04, S05 and S06 pass their error to the denied state. `signed-out-render.test.tsx`: the S01/S02/S04/S05/S06 targets with a request reference and with `scope_denied`. `retained-connections/contract.test.ts`: the gateway refusal shape. `routing.test.ts`: sentence-case tab labels. `preservation/model.test.ts`: the extended destructive set.
+- **QA scripts.** Scripts that measured or opened the review control in service mode now assert that it is absent (`overview`, `collected-source`, `collection-status`, `connections`, `receipt-reader`, `retained-connections`, `remaining`, `evidence`, `source-data`, `infrastructure-cost`, `allocation-policies`); `dialogs-qa` (M03) and `setup-qa` open their screens with `review=1`; `approval-read-qa` waits for `#b09-denied` and recovers with its "Check access again" button.
+- **Not changed.** Go, permissions, tenant handling, API contracts, `tokens.css`, amounts and their precision.
+
+### Deviations
+
+- **Row lists lose table semantics in some browsers.** Changing table display drops the table role in Safari and may in other engines; each value is preceded by its CSS-generated label, which assistive technology reads. Not verified with a screen reader.
+- **The S01–S06 denied branches are tested by rendering `Denied` with each screen's target and by a source check of the wiring**, not by rendering the screens: they read through `fetch` in effects and the test runner has no DOM.
+- **The B09 "Check access again" action** replaces the brief's "hide New query" outright: without any action a member whose access is granted later would have to reload the page.
+- **Tab labels are not yet explicit per screen.** Only the generator changed; the explicit en/ko/ar table needs TW (4d).
+
+### Strings for TW review
+
+All new Korean and Arabic strings are drafts by the implementer, not native or TW reviewed: the denied guidance (`deniedGuidance`), the out-of-scope guidance, "Check access again" (권한 다시 확인 / التحقق من الصلاحية مجددًا), "Columns" (열 구성 / الأعمدة), "Environment" (환경 / البيئة), the Arabic `drafts` tab (مسودات الإصدار), and the screen-name sentences in preservation, integrations and bulk copy. "Technical reference" reuses the existing B09 wording. **B08** stays "Billing runs" in English and "정산 실행" / "عمليات التسوية" (settlement runs) in the menu, and "Billing runs and comparison" as its title: a meaning difference for TW and domain review. **B11 vs Billing inquiries naming**: the B11 menu item "Balances and credits" sits directly above the separate "Billing inquiries" item, while the glossary (`docs/ui/terminology/product-glossary.md:170`) prefers "Credits and billing inquiries" for B11; the pre-4c menu text is kept until TW decides. Other menu and title pairs that still differ and need a TW decision: O01, O03, U01, U04, B05, P01, I01, I02, I03, S02, S03, S06, R01, U03.
+
+### Results
+
+| Check | Command (from `apps/console` unless noted) | Result |
+| --- | --- | --- |
+| Unit tests | `npm test` | PASS: 1,796 tests, 1,791 passed, 0 failed, 5 skipped |
+| Typecheck | `npx tsc --noEmit` | PASS |
+| Build | `npm run build` | PASS; the existing chunk-size warning only |
+| Artifact hashes | `node tools/verify-build.mjs` | PASS: 440 hashes verified |
+| Design foundations | `npm run check --prefix tools/design` (repository root) | PASS: 8 immutable foundations |
+| Whitespace | `git diff --check` | PASS |
+| Comments | added lines scanned for `/*` and `//` | none |
+
+**Browser QA.** The bundle was built into `scratchpad/view/dist4694c` and served on port 8860 by a static server that forwards `/api/*` to the collected-FOCUS reader on port 8861 (`tools/focus_overview.py --local-operator --actor reader-company-north --port 8861 --ui-port 8860`, run with `uv run --with-requirements tools/console-service-requirements.txt python -B` from the main checkout) and stubs `/api/v1/session` when a QA cookie is set. Playwright from the HawkEye checkout, Chromium headless shell 1243. Both processes were stopped by PID afterwards.
+
+| Script | Result |
+| --- | --- |
+| `closing-qa.mjs` | PASS |
+| `overview-qa.mjs` | First run FAIL: the review-control count (now 0 in service mode), then the "detached header" probe, which read the hidden `thead` of a row list at 390 px; the probe now skips tables whose header is not rendered. Rerun PASS |
+| `collected-source-qa.mjs` | PASS |
+| `infrastructure-cost-qa.mjs` | PASS |
+| `allocation-policies-qa.mjs` | 1 of 3 runs FAIL at line 229 (document 1 px wider than the viewport in one variant), the known instability recorded in step 4; the next 2 runs PASS |
+| `planning-qa.mjs` | FAIL at line 241 (`.planning-header` 125 px at 390 px Arabic), unchanged from step 3 and 4a; the steps before it, which open every screen with `review=1` and find the review control, passed |
+| `remaining-qa.mjs` | FAIL, not from this change: 162 findings, all "decorative colored borders rgb(27, 58, 92)" from the navy `button.primary` border. A probe on M01 (ko, 1440) finds the same element in the 4a baseline bundle (`b06d5b2a`, port 8862). No other finding, so the inverted review-control check passed on every remaining screen |
+| `approval-read-qa`, `dialogs-qa`, `setup-qa`, `source-data-qa`, `evidence-qa`, `connections-qa`, `retained-connections-qa`, `receipt-reader-qa`, `collection-status-qa` | Edited, not run: they need the API service or the local-operator service, which write to the shared local stores. Syntax checked with `node --check` |
+
+**Measurement scripts** (scratchpad, not committed) gave the 390/320 px table widths, the header heights at seven widths in two states and two languages, the KPI rows and the I01 widths above.
+
+### Correction pass (S1–S3, B11 label, I01 notice)
+
+- **S1 denied sizes in the component** (`state-view.css`): the denied heading is 18/600 at any heading level, the guidance 16 px with `--text-16-lh` and at most 72ch, and the Technical reference summary 14 px. Measured on U01, B03, B09 and S06 (EN, AR, 1440 px) with the API answering 403 `permission_denied`: heading 18px/600 (h2), guidance 16px/400 and 691 px wide, summary 14px on every screen.
+- **S2 page-level denial.** U01 and B03 hide their scope or filter form, including "Refresh query" and "New query", on a denial (measured: no form, no query button). B03 passes its error code and request ID, so the Technical reference reads `permission_denied · <request>`. The S06 reconciliation service routes its permission failure through the shared denied state with the target "Reconciliation and differences" (대사·차이 확인 / المطابقة والتحقق من الفروق, the S06 menu label); the former "You do not hold a reconciliation right in this workspace." copy is removed. B09 no longer renders the "Request evidence unavailable" status line on a denial and moves focus to the denied state instead.
+- **S3 wrapped tab bars** (`tabs.css`, 1024 px and wider): one 1px `--border-divider` rule under the whole bar, no per-tab rules (a transparent 2px edge keeps tab heights equal), and the 2px underline only on the selected tab. Measured on B09 at 1440 and 1024 px.
+- **B11 label.** The menu label is back to its pre-4c text, "Balances and credits" (잔액·크레딧 / الأرصدة والائتمانات); the title and breadcrumb now use the same label (`titles.B11`), and the unused credits page title copy is removed. The naming against the separate "Billing inquiries" item is listed for TW above.
+- **I01 notice.** "Rows are unavailable…" (`.remaining-table-state`, also `.ops-table-state`) is no longer capped at 72ch/60ch, so it matches the table width: 358/358 px at 390, 960/960 at 1280 and 1120/1120 at 1440, EN and AR, with the same start edge.
+- **Merge.** `origin/main` merged without conflicts (no console changes upstream).
+- **Results after the pass:** `npm test` 1,796 tests (1,791 pass, 0 fail, 5 skipped); `tsc` PASS; build PASS; `verify-build` 440 hashes; design check PASS (8 immutable foundations); `git diff --check` PASS; `closing-qa` PASS; `overview-qa` PASS. Bundle rebuilt into `scratchpad/view/dist4694c`.
+
+### Remaining for 4d
+
+- Leading status words on state notices (about 170 usages) and the remaining page boxes: `live-preview-note`, `p05-quiet-note`, `work-policy-note`, `o03-impact-note`, card lists (`receipt-card`, `o03-field-cards`, `entry-card`, `b09-draft-line-cards`), `.b11-historical` and `.b11-hold-record`.
+- Table migration to `.data-table` column classes: none migrated in 4c (U02 and S03 remain the only two of 157). Order: B01–B09, P01, S01–S06, M01.
+- Labelled row lists for B09, P01 and the other wide tables; B09 dense list with detail; P01 table with detail; U01 related-work position.
+- Explicit per-screen tab labels in en/ko/ar (TW); the Approvals tabs now wrap at 1440 px but are not shortened.
+- Denied placement on the other `ReadState` screens (S03 intake, preservation lists, P04): the state is correct but still sits below their forms; the S03 collection status client (`import-review/status-api.ts`) has the same gateway-shape gap as S01 had.
+- Per-screen plain wording for internal codes (finding 8): `run_too_large_for_sync`, `synthetic-charge-target`, grant IDs, "Unknown (…)" fallbacks, OWNER-n, fixture wording.
+- Menu and title pairs listed for TW above, the B08 meaning question and the B11 naming.
+- Compact mobile row lists for U02: about 400 px per row today. Target: contract and state on one line, stage and deadline status next, the current deadline only (the original only when it differs), blocker and owner last, and no label on the row-header cell.
+- The 320 px header: move My account into the menu drawer or the session row.
+- S04: the menu label (Consolidated cost and usage) does not match the normalization content the page shows.
+- Denied facts duplicate the guidance (action, target); move the facts into the Technical reference (TW).
+- B11 header status wording "not connected".
+
+### Recaptures owed (root)
+
+U02 and U01 at 390 and 320 px (row lists, EN, KO, AR); U01 KPI strip at 1440, 900 and 390 px; I01 documents at 390, 1280 and 1440 px; the header at 768, 900 and 1023 px signed in and as preview (EN, AR), including the open language list and the account menu with the environment line; any denied screen as a member (S01 service view, S04 normalization, B09, U01) with the technical reference opened; a destructive confirmation (preservation purge or normalization discard); a page in service mode and the same page with `review=1`; a tab bar that wraps (B09 at 1440 px); the boxes converged in this step (I01 note, B11 note, P05 notice, B01 feedback and source notice); plus the 4a recaptures still owed (signed-out state, rail hover, StateView skeleton).
+
 ## Step 4: header rows, boxes, states and the step 3 carry-forwards
 
 Run in `/private/tmp/hyb4694` on branch `feat/HYB-469-step4` from `4ea5cc51`, on the MacBook Pro (`machine:macbook_pro`), on 2026-12-03. `apps/console/node_modules` was linked entry by entry to the main checkout's installed packages for the runs, then removed. The scope exceeded one reviewable change, so this branch carries a first part; the remainder is listed under "Not done in this branch".
@@ -513,3 +605,12 @@ Step 4a change review (code): PASS WITH NOTES, no blocking findings, at 11483b85
 - `.p07-state` keeps a page padding override below 639 px.
 - Render tests for the ReadState denied branch, the destructive confirm class and the S01, S02, S04, S05 and S06 Denied branches.
 - Recheck approvals and integrations at 1440 for the 16 px buttons.
+
+Step 4c reviews: design review FIX REQUIRED (review-mode and U01 evidence missing from root's captures; Denied sizes and placement; wrapped tab rule) then PASS WITH NOTES on 115 corrected captures with no page overflow; code review PASS WITH NOTES at bbfed0d2. Added to 4d:
+
+- U01 at 390 px is about 17,000 px tall: show 5 to 10 rows with "Show more" or put the two tables behind section disclosures with counts; same compact-row work for U02.
+- Row lists below 640 px: add explicit table roles (or visually hidden header text) and check with VoiceOver.
+- "Check access again" on every denied screen, or none, consistently.
+- The B09 Denied heading margin set inside the component; the B09 focus effect reads `denied` before its declaration.
+- The normalization denial check duplicates the runs read.
+- TW: U01 "Billing overview" vs "Settlement overview"; S06 title vs Denied target.

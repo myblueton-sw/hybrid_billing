@@ -191,7 +191,7 @@ const words = {
   loading: ["Reading reconciliation records…", "대사 기록을 읽는 중…", "جارٍ قراءة سجلات المطابقة…"],
   failed: ["The reconciliation service is not answering. Nothing was changed.", "대사 서비스가 응답하지 않습니다. 변경된 것은 없습니다.", "خدمة المطابقة لا تستجيب. لم يتغيّر شيء."],
   retry: ["Try again", "다시 시도", "إعادة المحاولة"],
-  permission: ["You do not hold a reconciliation right in this workspace.", "이 업무 공간에서 대사 권한이 없습니다.", "لا تملك صلاحية مطابقة في مساحة العمل هذه."],
+  screenName: ["Reconciliation and differences", "대사·차이 확인", "المطابقة والتحقق من الفروق"],
   session: ["Your session ended. Sign in again to read reconciliation runs.", "세션이 끝났습니다. 대사 실행을 보려면 다시 로그인하세요.", "انتهت جلستك. سجّل الدخول مجددًا لقراءة تشغيلات المطابقة."],
   notFound: ["This run is not available.", "이 실행을 볼 수 없습니다.", "هذا التشغيل غير متاح."],
   code: ["Server code", "서버 코드", "رمز الخادم"],

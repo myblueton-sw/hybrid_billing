@@ -49,14 +49,12 @@ try {
       await page.goForward();
       await page.locator("#source-detail").waitFor();
       if (lang === "en") {
-        const before = page.url();
-        await page
-          .getByRole("button", { name: "Confirm screen review", exact: true })
-          .click();
-        await page.locator("dialog[open]").waitFor();
-        await page.keyboard.press("Escape");
-        await page.locator("dialog[open]").waitFor({ state: "hidden" });
-        assert.equal(page.url(), before);
+        assert.equal(
+          await page
+            .getByRole("button", { name: "Confirm screen review", exact: true })
+            .count(),
+          0,
+        );
         await page.locator("#source-detail").focus();
       }
       await page.keyboard.press("Escape");

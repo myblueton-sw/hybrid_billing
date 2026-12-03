@@ -566,8 +566,6 @@
   font-weight: var(--weight-regular);
 }
 .remaining-security .live-note-rule {
-  border-block-start: 1px solid var(--border-row);
-  padding-block: var(--space-16);
   margin: 0 0 var(--space-24);
 }
 .remaining-security .live-note-rule p {

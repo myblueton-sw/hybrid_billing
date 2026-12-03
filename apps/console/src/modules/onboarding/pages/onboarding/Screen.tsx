@@ -154,7 +154,7 @@ export default function Onboarding({
           : ""}
       </p>
       {isSignedOut(error) && <SignedOut l={locale} />}
-      {isDenied(error) && <Denied l={locale} target={screenLocal(locale, screenTitles.S02)} />}
+      {isDenied(error) && <Denied l={locale} target={screenLocal(locale, screenTitles.S02)} error={error} />}
       {error && !isSignedOut(error) && !isDenied(error) && (
         <section role="alert">
           <h2>

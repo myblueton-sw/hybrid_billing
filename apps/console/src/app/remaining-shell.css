@@ -90,6 +90,7 @@
 }
 .remaining-table-state,
 .ops-table-state {
+  max-inline-size: none;
   white-space: normal;
   overflow-wrap: anywhere;
   padding: var(--space-16);

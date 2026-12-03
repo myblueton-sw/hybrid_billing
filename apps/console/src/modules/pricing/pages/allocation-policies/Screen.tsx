@@ -361,81 +361,83 @@ export default function Screen({
       data-allocation-query={source?.context ?? ""}
       data-allocation-view={view}
     >
-      <div className="allocation-toolbar">
-        <label htmlFor="allocation-provider">
-          {t(l, "Collected source", "수집 원천", "المصدر المجمّع")}
-          <select
-            id="allocation-provider"
-            disabled={!source}
-            value={query.get("provider") ?? ""}
-            onChange={(e) => change("provider", e.target.value)}
-          >
-            <option value="">
-              {t(
-                l,
-                "All authorized providers",
-                "전체 허용 공급사",
-                "كل المزوّدين المصرّح بهم",
-              )}
-            </option>
-            <PermittedOptions l={l} current={query.get("provider") ?? ""} listed={source?.data.options.providers} />
-          </select>
-        </label>
-        <label htmlFor="allocation-month">
-          {t(l, "Charge-start month", "과금 시작 월", "شهر بدء الرسوم")}
-          <select
-            id="allocation-month"
-            disabled={!source}
-            value={query.get("period") ?? "all"}
-            onChange={(e) => change("period", e.target.value)}
-          >
-            <option value="all">
-              {t(
-                l,
-                "All charge-start months",
-                "전체 과금 시작 월",
-                "كل أشهر بدء الرسوم",
-              )}
-            </option>
-            <PermittedOptions l={l} current={query.get("period") ?? ""} listed={source?.data.options.periods} skip={["all"]} />
-          </select>
-        </label>
-        <label htmlFor="allocation-basis">
-          {t(l, "Cost basis", "비용 기준", "أساس التكلفة")}
-          <select
-            id="allocation-basis"
-            disabled={!source}
-            value={query.get("basis") ?? "billed_cost"}
-            onChange={(e) => change("basis", e.target.value)}
-          >
-            <option value="billed_cost">{basisLabel(l, "billed_cost")}</option>
-            <option value="effective_cost">
-              {basisLabel(l, "effective_cost")}
-            </option>
-          </select>
-        </label>
-        <label htmlFor="allocation-currency">
-          {t(l, "Source currency", "원천 통화", "عملة المصدر")}
-          <select
-            id="allocation-currency"
-            disabled={!source}
-            value={currency}
-            onChange={(e) => change("currency", e.target.value)}
-          >
-            <option value="">
-              {t(l, "Choose a currency", "통화 선택", "اختر عملة")}
-            </option>
-            {source?.data.amounts.map((a) => (
-              <option key={a.currency} value={a.currency}>
-                {a.currency}
+      {!isDenied(current?.error) && (
+        <div className="allocation-toolbar">
+          <label htmlFor="allocation-provider">
+            {t(l, "Collected source", "수집 원천", "المصدر المجمّع")}
+            <select
+              id="allocation-provider"
+              disabled={!source}
+              value={query.get("provider") ?? ""}
+              onChange={(e) => change("provider", e.target.value)}
+            >
+              <option value="">
+                {t(
+                  l,
+                  "All authorized providers",
+                  "전체 허용 공급사",
+                  "كل المزوّدين المصرّح بهم",
+                )}
               </option>
-            ))}
-          </select>
-        </label>
-        <button {...requeryBlock(current?.error === "unauthenticated")} onClick={current?.error === "unauthenticated" ? undefined : refresh}>
-          {t(l, "New query", "새 조회", "استعلام جديد")}
-        </button>
-      </div>
+              <PermittedOptions l={l} current={query.get("provider") ?? ""} listed={source?.data.options.providers} />
+            </select>
+          </label>
+          <label htmlFor="allocation-month">
+            {t(l, "Charge-start month", "과금 시작 월", "شهر بدء الرسوم")}
+            <select
+              id="allocation-month"
+              disabled={!source}
+              value={query.get("period") ?? "all"}
+              onChange={(e) => change("period", e.target.value)}
+            >
+              <option value="all">
+                {t(
+                  l,
+                  "All charge-start months",
+                  "전체 과금 시작 월",
+                  "كل أشهر بدء الرسوم",
+                )}
+              </option>
+              <PermittedOptions l={l} current={query.get("period") ?? ""} listed={source?.data.options.periods} skip={["all"]} />
+            </select>
+          </label>
+          <label htmlFor="allocation-basis">
+            {t(l, "Cost basis", "비용 기준", "أساس التكلفة")}
+            <select
+              id="allocation-basis"
+              disabled={!source}
+              value={query.get("basis") ?? "billed_cost"}
+              onChange={(e) => change("basis", e.target.value)}
+            >
+              <option value="billed_cost">{basisLabel(l, "billed_cost")}</option>
+              <option value="effective_cost">
+                {basisLabel(l, "effective_cost")}
+              </option>
+            </select>
+          </label>
+          <label htmlFor="allocation-currency">
+            {t(l, "Source currency", "원천 통화", "عملة المصدر")}
+            <select
+              id="allocation-currency"
+              disabled={!source}
+              value={currency}
+              onChange={(e) => change("currency", e.target.value)}
+            >
+              <option value="">
+                {t(l, "Choose a currency", "통화 선택", "اختر عملة")}
+              </option>
+              {source?.data.amounts.map((a) => (
+                <option key={a.currency} value={a.currency}>
+                  {a.currency}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button {...requeryBlock(current?.error === "unauthenticated")} onClick={current?.error === "unauthenticated" ? undefined : refresh}>
+            {t(l, "New query", "새 조회", "استعلام جديد")}
+          </button>
+        </div>
+      )}
       {blocked ? (
         <section className="allocation-blocked" role="alert">
           <h2>
@@ -459,7 +461,7 @@ export default function Screen({
       ) : current?.error === "unauthenticated" ? (
         <SignedOut l={l} />
       ) : isDenied(current?.error) ? (
-        <Denied l={l} target={screenLocal(l, screenTitles.B03)} />
+        <Denied l={l} target={screenLocal(l, screenTitles.B03)} error={{ code: current?.error, requestId: current?.requestId ?? "" }} />
       ) : current?.error ? (
         <section className="allocation-blocked" role="alert">
           <h2>

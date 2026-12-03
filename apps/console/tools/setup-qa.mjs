@@ -30,7 +30,7 @@ async function fresh(hash, viewport = { width: 1440, height: 1000 }) {
   context = await b.newContext({ viewport });
   p = await context.newPage();
   p.on("pageerror", (e) => errors.push(e.message));
-  await p.goto(url + hash);
+  await p.goto(url + hash + (hash.includes("?") ? "&" : "?") + "review=1");
   await p.locator(".setup-wizard").waitFor();
 }
 async function route(hash) {

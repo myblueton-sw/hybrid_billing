@@ -143,6 +143,64 @@ html[dir="rtl"] :is(td, th) :is(.cell-secondary, small, .live-sub, .pv-sub, .mut
     max-height: 440px;
   }
 }
+@media (max-width: 640px) {
+  .table-wrap:has(> table.row-list) {
+    max-height: none;
+    max-block-size: none;
+    overflow: visible;
+    border-inline: 0;
+    border-block-end: 0;
+  }
+  .table-wrap > table.row-list,
+  .table-wrap > table.row-list > tbody {
+    display: block;
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .table-wrap > table.row-list > :is(thead, colgroup) {
+    display: none;
+  }
+  .table-wrap > table.row-list > tbody > tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-8) var(--space-12);
+    padding-block: var(--space-12);
+    border-block-end: 1px solid var(--border-divider);
+  }
+  .table-wrap > table.row-list > tbody > tr > :is(td, th) {
+    display: block;
+    position: static;
+    min-inline-size: 0;
+    max-inline-size: none;
+    height: auto;
+    padding: 0 var(--space-12);
+    border: 0;
+    background: none;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .table-wrap > table.row-list > tbody > tr > :is(th, [data-row-wide]),
+  .table-wrap > table.row-list > tbody > tr > :only-child {
+    grid-column: 1 / -1;
+  }
+  .table-wrap > table.row-list > tbody > tr > [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--text-muted);
+    font-size: var(--text-14);
+    font-weight: var(--weight-strong);
+    line-height: var(--text-14-lh);
+  }
+  .table-wrap > table.row-list > tbody > tr:hover > :is(td, th) {
+    background: none;
+  }
+}
+@media (max-width: 359px) {
+  .table-wrap > table.row-list > tbody > tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (pointer: coarse) {
   td:first-child:has(> input[type="checkbox"]) {
     width: 56px;

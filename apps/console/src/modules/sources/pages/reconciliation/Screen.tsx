@@ -325,7 +325,7 @@ export default function Reconciliation({
               : ""}
       </div>
       {isSignedOut(error) && <SignedOut l={l} />}
-      {isDenied(error) && <Denied l={l} target={screenLocal(l, screenTitles.S06)} headingLevel={3} />}
+      {isDenied(error) && <Denied l={l} target={screenLocal(l, screenTitles.S06)} error={error} headingLevel={3} />}
       {error && !isSignedOut(error) && !isDenied(error) && (
         <section role="alert" className="rec-error">
           <h3>

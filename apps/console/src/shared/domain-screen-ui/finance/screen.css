@@ -182,9 +182,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .fin-note {
-  padding-block: var(--space-12);
   margin-block: var(--space-16) !important;
-  border-block: 1px solid var(--border-row);
   font-size: var(--text-16);
 }
 .fin-table-wrap {
@@ -433,5 +431,56 @@
   .fin-actions {
     flex-direction: column;
     align-items: stretch;
+  }
+}
+.fin-split:has(> .fin-panel .fin-table-wrap) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.fin-split:has(> .fin-panel .fin-table-wrap) > .fin-panel:first-child {
+  flex: 2 1 840px;
+}
+.fin-split:has(> .fin-panel .fin-table-wrap) > .fin-panel:nth-child(2) {
+  flex: 1 1 280px;
+}
+.fin-split:has(> .fin-panel .fin-table-wrap)
+  > .fin-panel:nth-child(2)
+  .fin-evidence {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+}
+.fin-columns-note {
+  display: none;
+}
+.fin-screen table:has(> tbody:empty) {
+  min-width: 0;
+  table-layout: fixed;
+}
+.fin-screen table:has(> tbody:empty) th {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .fin-screen table:has(> tbody:empty),
+  .fin-screen table:has(> tbody:empty) > thead,
+  .fin-screen table:has(> tbody:empty) > thead > tr,
+  .fin-screen table:has(> tbody:empty) th {
+    display: block;
+  }
+  .fin-screen table:has(> tbody:empty) .fin-columns-note {
+    display: inline;
+  }
+  .fin-screen table:has(> tbody:empty) caption {
+    display: block;
+    border-block-end: 1px solid var(--border-row);
+  }
+  .fin-screen table:has(> tbody:empty) th {
+    padding-block: var(--space-8);
+    background: none;
+    border-block: 0;
+    border-block-end: 1px solid var(--border-row);
+  }
+  .fin-screen table:has(> tbody:empty) th:last-child {
+    border-block-end: 0;
   }
 }

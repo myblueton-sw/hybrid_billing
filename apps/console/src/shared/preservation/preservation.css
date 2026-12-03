@@ -309,3 +309,7 @@
 .pv-live .pv-refusal p {
   margin: 0;
 }
+.pv-destructive-buttons > .pv-send[data-destructive] {
+  margin-inline-start: auto;
+  font-weight: var(--weight-strong);
+}

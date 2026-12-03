@@ -1,8 +1,18 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
 import SlowReadHint from "../../../../shared/SlowReadHint";
-import { Denied, SignedOut, isDenied, requeryBlock } from "../../../../shared/state-view/SignedOut";
-import { misc } from "../../../../shared/state-view/copy";
+import {
+  Denied,
+  SignedOut,
+  isDenied,
+  requeryBlock,
+} from "../../../../shared/state-view/SignedOut";
 import type { ScreenProps } from "../../../../shared/types";
 import { text as t } from "../../../../shared/copy";
 import { useLocation } from "../../../../shared/navigation";
@@ -30,7 +40,6 @@ import FocusChart from "./FocusChart";
 import Sum, { MissingCount } from "./Sum";
 import "./overview.css";
 import "./focus.css";
-import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 const keys = [
   "period",
   "provider",
@@ -184,6 +193,27 @@ export default function Overview({
     .join(" · ");
   const pageKey = data ? `${data.snapshot}:${data.after}` : "",
     openId = opened.key === pageKey ? opened.id : null;
+  const accountHeads = [
+    t(l, "Internal sample tenant", "내부 샘플 테넌트", "مستأجر تجريبي داخلي"),
+    t(l, "Provider", "공급사", "المزود"),
+    sourceLabel(l, "billing_account"),
+    sourceLabel(l, "sub_account"),
+    t(
+      l,
+      "Billed / effective cost",
+      "청구 비용 / 실효 비용",
+      "التكلفة المفوترة / الفعلية",
+    ),
+    t(l, "Rows", "행", "صفوف"),
+  ];
+  const sourceHeads = [
+    sourceLabel(l, "charge_month"),
+    `${sourceLabel(l, "provider")} · ${sourceLabel(l, "service")}`,
+    `${sourceLabel(l, "billing_account")} · ${sourceLabel(l, "sub_account")}`,
+    sourceLabel(l, "billed_cost"),
+    sourceLabel(l, "effective_cost"),
+    sourceLabel(l, "evidence_class"),
+  ];
   const table = (label: string, children: React.ReactNode) => (
     <div
       className="table-wrap focus-table"
@@ -253,70 +283,85 @@ export default function Overview({
       data-focus-state={error ? "error" : data ? "loaded" : "loading"}
       data-focus-query={key}
     >
-      <div className="unified-filters">
-        <label>
-          {t(l, "Charge-start month", "과금 시작 월", "شهر بدء الرسوم")}
-          <select
-            id="focus-period"
-            disabled={!data}
-            value={query.get("period") ?? "all"}
-            onChange={(e) => change({ period: e.target.value })}
-          >
-            <option value="all">
-              {t(
-                l,
-                "All collected periods",
-                "전체 수집 기간",
-                "كل الفترات المجمعة",
-              )}
-            </option>
-            <PermittedOptions l={l} current={query.get("period") ?? ""} listed={data?.options.periods} skip={["all"]} />
-          </select>
-        </label>
-        <label>
-          {t(l, "Provider", "공급사", "المزود")}
-          <select
-            id="focus-provider"
-            disabled={!data}
-            value={query.get("provider") ?? ""}
-            onChange={(e) => change({ provider: e.target.value, account: "" })}
-          >
-            <option value="">
-              {t(l, "All providers", "전체 공급사", "كل المزودين")}
-            </option>
-            <PermittedOptions l={l} current={query.get("provider") ?? ""} listed={data?.options.providers} />
-          </select>
-        </label>
-        <fieldset className="focus-basis">
-          <legend>{t(l, "Cost basis", "비용 기준", "أساس التكلفة")}</legend>
-          {(["billed_cost", "effective_cost"] as const).map((b) => (
-            <label key={b}>
-              <input
-                type="radio"
-                name="cost-basis"
-                value={b}
-                checked={basis === b}
-                onChange={() => change({ basis: b })}
+      {!isDenied(error) && (
+        <div className="unified-filters">
+          <label>
+            {t(l, "Charge-start month", "과금 시작 월", "شهر بدء الرسوم")}
+            <select
+              id="focus-period"
+              disabled={!data}
+              value={query.get("period") ?? "all"}
+              onChange={(e) => change({ period: e.target.value })}
+            >
+              <option value="all">
+                {t(
+                  l,
+                  "All collected periods",
+                  "전체 수집 기간",
+                  "كل الفترات المجمعة",
+                )}
+              </option>
+              <PermittedOptions
+                l={l}
+                current={query.get("period") ?? ""}
+                listed={data?.options.periods}
+                skip={["all"]}
               />
-              {b === "billed_cost"
-                ? t(l, "Billed cost", "청구 비용", "التكلفة المفوترة")
-                : t(l, "Effective cost", "실효 비용", "التكلفة الفعلية")}
-            </label>
-          ))}
-        </fieldset>
-        <button
-          onClick={() => {
-            const next = new URLSearchParams(params);
-            for (const k of keys) next.delete(`focus-${k}`);
-            location.hash = `${location.hash.split("?")[0]}?${next}`;
-          }}
-        >
-          {t(l, "Reset scope", "전체 통합 보기", "إعادة النطاق")}
-        </button>
-        <button {...requeryBlock(error === "unauthenticated")} onClick={error === "unauthenticated" ? undefined : refresh} disabled={!data && !error}>
-          {t(l, "Refresh query", "새로 조회", "تحديث الاستعلام")}
-        </button>
-      </div>
+            </select>
+          </label>
+          <label>
+            {t(l, "Provider", "공급사", "المزود")}
+            <select
+              id="focus-provider"
+              disabled={!data}
+              value={query.get("provider") ?? ""}
+              onChange={(e) => change({ provider: e.target.value, account: "" })}
+            >
+              <option value="">
+                {t(l, "All providers", "전체 공급사", "كل المزودين")}
+              </option>
+              <PermittedOptions
+                l={l}
+                current={query.get("provider") ?? ""}
+                listed={data?.options.providers}
+              />
+            </select>
+          </label>
+          <fieldset className="focus-basis">
+            <legend>{t(l, "Cost basis", "비용 기준", "أساس التكلفة")}</legend>
+            {(["billed_cost", "effective_cost"] as const).map((b) => (
+              <label key={b}>
+                <input
+                  type="radio"
+                  name="cost-basis"
+                  value={b}
+                  checked={basis === b}
+                  onChange={() => change({ basis: b })}
+                />
+                {b === "billed_cost"
+                  ? t(l, "Billed cost", "청구 비용", "التكلفة المفوترة")
+                  : t(l, "Effective cost", "실효 비용", "التكلفة الفعلية")}
+              </label>
+            ))}
+          </fieldset>
+          <button
+            onClick={() => {
+              const next = new URLSearchParams(params);
+              for (const k of keys) next.delete(`focus-${k}`);
+              location.hash = `${location.hash.split("?")[0]}?${next}`;
+            }}
+          >
+            {t(l, "Reset scope", "전체 통합 보기", "إعادة النطاق")}
+          </button>
+          <button
+            {...requeryBlock(error === "unauthenticated")}
+            onClick={error === "unauthenticated" ? undefined : refresh}
+            disabled={!data && !error}
+          >
+            {t(l, "Refresh query", "새로 조회", "تحديث الاستعلام")}
+          </button>
+        </div>
+      )}
       {!data && !error && (
         <section role="status" className="unified-panel">
           <h2>
@@ -339,7 +384,13 @@ export default function Overview({
         </section>
       )}
       {error === "unauthenticated" && <SignedOut l={l} />}
-      {isDenied(error) && <Denied l={l} target={screenLocal(l, screenTitles.U01)} guidance={misc.overviewDenied} />}
+      {isDenied(error) && (
+        <Denied
+          l={l}
+          target={t(l, "Billing overview", "통합 빌링 현황", "نظرة عامة على الفوترة")}
+          error={error}
+        />
+      )}
       {error && error !== "unauthenticated" && !isDenied(error) && (
         <section role="alert" className="unified-panel">
           <h2>
@@ -465,15 +516,20 @@ export default function Overview({
           ) : (
             <>
               <section
-                className="focus-amounts"
+                className="focus-amounts kpi-strip"
+                style={
+                  {
+                    "--kpi-columns": Math.max(data.amounts.length, 1) + 2,
+                  } as CSSProperties
+                }
                 aria-label={t(l, "Cost summary", "비용 요약", "ملخص التكلفة")}
               >
                 {data.amounts.map((a) => (
                   <div key={a.currency}>
-                    <h2>
+                    <h2 className="kpi-label">
                       {a.currency} · {label}
                     </h2>
-                    <strong className="focus-money">
+                    <strong className="focus-money kpi-value">
                       <Sum
                         value={a[basis].coefficient}
                         currency={a.currency}
@@ -497,7 +553,7 @@ export default function Overview({
                 ))}
                 {!data.amounts.length && (
                   <div>
-                    <h2>{label}</h2>
+                    <h2 className="kpi-label">{label}</h2>
                     <strong>
                       {t(
                         l,
@@ -509,7 +565,7 @@ export default function Overview({
                   </div>
                 )}
                 <div>
-                  <h2>
+                  <h2 className="kpi-label">
                     {t(l, "Selected scope", "선택 범위", "النطاق المحدد")}
                   </h2>
                   <p>
@@ -525,7 +581,7 @@ export default function Overview({
                   </small>
                 </div>
                 <div>
-                  <h2>
+                  <h2 className="kpi-label">
                     {t(
                       l,
                       "Operational connection",
@@ -697,49 +753,36 @@ export default function Overview({
                 </form>
                 {table(
                   t(l, "Account mapping", "계정 매핑", "ربط الحسابات"),
-                  <table>
+                  <table className="row-list">
                     <thead>
                       <tr>
-                        <th>
-                          {t(
-                            l,
-                            "Internal sample tenant",
-                            "내부 샘플 테넌트",
-                            "مستأجر تجريبي داخلي",
-                          )}
-                        </th>
-                        <th>{t(l, "Provider", "공급사", "المزود")}</th>
-                        <th>{sourceLabel(l, "billing_account")}</th>
-                        <th>{sourceLabel(l, "sub_account")}</th>
-                        <th>
-                          {t(
-                            l,
-                            "Billed / effective cost",
-                            "청구 비용 / 실효 비용",
-                            "التكلفة المفوترة / الفعلية",
-                          )}
-                        </th>
-                        <th>{t(l, "Rows", "행", "صفوف")}</th>
+                        {accountHeads.map((h) => (
+                          <th key={h}>{h}</th>
+                        ))}
                       </tr>
                     </thead>
                     <tbody>
                       {data.accounts.map((a) => (
                         <tr key={a.id}>
-                          <td>
+                          <td data-label={accountHeads[0]}>
                             <bdi>{a.tenant}</bdi>
                           </td>
-                          <td>{a.provider}</td>
-                          <th>
+                          <td data-label={accountHeads[1]}>{a.provider}</td>
+                          <th data-label={accountHeads[2]}>
                             <button
                               onClick={() => change({ account: a.id, q: "" })}
                             >
                               <bdi>{a.billing_account}</bdi>
                             </button>
                           </th>
-                          <td data-u01-field="account-sub_account">
+                          <td
+                            data-u01-field="account-sub_account"
+                            data-label={accountHeads[3]}
+                            data-row-wide
+                          >
                             <SourceText value={a.sub_account} locale={l} />
                           </td>
-                          <td>
+                          <td data-label={accountHeads[4]}>
                             {a.amounts.map((v) => (
                               <div
                                 className="focus-account-money"
@@ -780,7 +823,7 @@ export default function Overview({
                               </div>
                             ))}
                           </td>
-                          <td>{a.rows}</td>
+                          <td data-label={accountHeads[5]}>{a.rows}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -838,7 +881,7 @@ export default function Overview({
                     "수집 FOCUS 행",
                     "صفوف FOCUS المجمعة",
                   ),
-                  <table>
+                  <table className="row-list">
                     <thead>
                       <tr>
                         <th>{sourceLabel(l, "charge_month")}</th>
@@ -859,16 +902,19 @@ export default function Overview({
                       {data.rows.map((r) => (
                         <Fragment key={r.id}>
                           <tr data-u01-row={r.id}>
-                            <td data-u01-field="charge_month">
+                            <td
+                              data-u01-field="charge_month"
+                              data-label={sourceHeads[0]}
+                            >
                               <bdi>{r.charge_month}</bdi>
                             </td>
-                            <td>
+                            <td data-label={sourceHeads[1]}>
                               {r.provider}
                               <small data-u01-field="service">
                                 <SourceText value={r.service} locale={l} />
                               </small>
                             </td>
-                            <td>
+                            <td data-label={sourceHeads[2]} data-row-wide>
                               <bdi
                                 id={`u01-row-${r.id}`}
                                 data-u01-field="billing_account"
@@ -879,21 +925,27 @@ export default function Overview({
                                 <SourceText value={r.sub_account} locale={l} />
                               </small>
                             </td>
-                            <td data-u01-field="billed_cost">
+                            <td
+                              data-u01-field="billed_cost"
+                              data-label={sourceHeads[3]}
+                            >
                               <SourceAmount
                                 value={r.billed_cost}
                                 currency={r.currency}
                                 locale={l}
                               />
                             </td>
-                            <td data-u01-field="effective_cost">
+                            <td
+                              data-u01-field="effective_cost"
+                              data-label={sourceHeads[4]}
+                            >
                               <SourceAmount
                                 value={r.effective_cost}
                                 currency={r.currency}
                                 locale={l}
                               />
                             </td>
-                            <td>
+                            <td data-label={sourceHeads[5]} data-row-wide>
                               <span data-u01-field="evidence_class">
                                 {provenanceLabel(
                                   l,

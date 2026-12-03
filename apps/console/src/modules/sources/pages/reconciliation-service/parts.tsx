@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import { Stamp, type Read } from "../../../../shared/preservation/parts";
+import { Denied } from "../../../../shared/state-view/SignedOut";
 import type { Rights } from "./api";
 import { rc, type Key } from "./copy";
 import { failureDetail, readFailureOf, type ReadFailure } from "./model";
@@ -47,14 +48,15 @@ export function Reason({ text, code, id }: { text: string; code: string; id?: st
   return <li id={id}><span className="rs-reason-text">{text}</span><CodeLine v={code} /></li>;
 }
 
-const failureKey: Record<ReadFailure, "permission" | "session" | "notFound" | "notClosed" | "failed"> = {
-  permission: "permission", session: "session", notFound: "notFound", notClosed: "notClosed", failed: "failed",
+const failureKey: Record<Exclude<ReadFailure, "permission">, "session" | "notFound" | "notClosed" | "failed"> = {
+  session: "session", notFound: "notFound", notClosed: "notClosed", failed: "failed",
 };
 
 export function ReadProblem({ l, error, onRetry, item }: { l: Locale; error: unknown; onRetry?: () => void; item?: string }) {
   const kind = readFailureOf(error);
   const { code, request } = failureDetail(error);
   const retry = kind === "failed" && onRetry;
+  if (kind === "permission") return <Denied l={l} id={item ? item.replace(/[^A-Za-z0-9-]/g, "-") : "denied"} target={rc(l, "screenName")} error={error} />;
   if (kind === "notClosed") return <p className="rs-plain" role="status" data-state={kind} data-review-item={item ?? "S06:recon:state:not-closed"}>{rc(l, "notClosed")}</p>;
   return (
     <div className="rs-state" role="alert" data-state={kind} data-review-item={item ?? "S06:recon:state:" + (kind === "notFound" ? "not-found" : kind)}>

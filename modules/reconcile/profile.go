@@ -59,6 +59,13 @@ func (p Profile) same(other Profile) bool {
 		p.PriceEvidence == other.PriceEvidence && p.Provisional == other.Provisional
 }
 
+func statedBases(stated []Basis) ([]Basis, bool) {
+	made := DefaultProfile()
+	made.Bases = stated
+	held, formed := made.canonical()
+	return held.Bases, formed
+}
+
 func (p Profile) accepts(basis Basis) bool { return slices.Contains(p.Bases, basis) }
 
 type ProfileState string
@@ -180,12 +187,13 @@ func (r *Registry) ProposeProfile(base int, stated Profile, proposer string) (Pr
 	return r.viewOf(r.pending), nil
 }
 
-func (r *Registry) ApproveProfile(number int, approver string, entitled func(actor string) bool) (ProfileView, error) {
+func (r *Registry) ApproveProfile(number int, stated []Basis, approver string, entitled func(actor string) bool) (ProfileView, error) {
 	at, err := r.tick()
 	if err != nil {
 		return ProfileView{}, err
 	}
-	if number < 2 || !validID(approver) || entitled == nil {
+	stated, formed := statedBases(stated)
+	if number < 2 || !formed || !validID(approver) || entitled == nil {
 		return ProfileView{}, ErrInvalid
 	}
 	r.pmu.RLock()
@@ -200,8 +208,10 @@ func (r *Registry) ApproveProfile(number int, approver string, entitled func(act
 	}
 	r.pmu.RUnlock()
 	switch {
+	case pending != nil && pending.number == number && slices.Equal(pending.profile.Bases, stated):
 	case pending != nil && pending.number == number:
-	case decided != nil && decided.approver == approver:
+		return ProfileView{}, ErrConflict
+	case decided != nil && decided.approver == approver && slices.Equal(decided.profile.Bases, stated):
 		return repeat, nil
 	case decided != nil:
 		return ProfileView{}, ErrConflict
@@ -213,38 +223,42 @@ func (r *Registry) ApproveProfile(number int, approver string, entitled func(act
 	}
 	r.pmu.Lock()
 	defer r.pmu.Unlock()
-	if r.pending != pending {
+	if r.pending != pending || !slices.Equal(pending.profile.Bases, stated) {
 		return ProfileView{}, ErrConflict
 	}
 	held := &version{number: number, profile: pending.profile, proposer: pending.proposer, approver: approver, proposed: pending.proposed, decided: at}
 	r.versions = append(r.versions, held)
 	r.pending = nil
-	if err := r.note(Op{Kind: OpProfileApprove, At: at, Version: number, Actor: approver}); err != nil {
+	approved := held.profile
+	if err := r.note(Op{Kind: OpProfileApprove, At: at, Version: number, Profile: &approved, Actor: approver}); err != nil {
 		return ProfileView{}, err
 	}
 	return r.viewOf(held), nil
 }
 
-func (r *Registry) WithdrawProfile(number int, proposer string) error {
+func (r *Registry) WithdrawProfile(number int, stated []Basis, proposer string) error {
 	at, err := r.tick()
 	if err != nil {
 		return err
 	}
-	if number < 2 || !validID(proposer) {
+	stated, formed := statedBases(stated)
+	if number < 2 || !formed || !validID(proposer) {
 		return ErrInvalid
 	}
 	r.pmu.Lock()
 	defer r.pmu.Unlock()
-	switch pending := r.pending; {
+	pending := r.pending
+	switch {
 	case pending == nil:
 		return ErrNotFound
-	case pending.number != number:
+	case pending.number != number || !slices.Equal(pending.profile.Bases, stated):
 		return ErrConflict
 	case pending.proposer != proposer:
 		return ErrRejected
 	}
 	r.pending = nil
-	return r.note(Op{Kind: OpProfileWithdraw, At: at, Version: number, Actor: proposer})
+	withdrawn := pending.profile
+	return r.note(Op{Kind: OpProfileWithdraw, At: at, Version: number, Profile: &withdrawn, Actor: proposer})
 }
 
 func (r *Registry) CloseProfile(number int, trigger string, entitled func(actor string) bool) (ProfileView, error) {

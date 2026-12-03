@@ -222,11 +222,11 @@ func randomHistory(t *testing.T, seed int64, reached map[string]int) (*harness, 
 		case roll < 15:
 			kind = "approve"
 			pending, _ := h.r.PendingProfile()
-			_, err = h.r.ApproveProfile(pending.Version, people[random.Intn(3)], func(actor string) bool { return actor != "carol" })
+			_, err = h.r.ApproveProfile(pending.Version, pending.Profile.Bases, people[random.Intn(3)], func(actor string) bool { return actor != "carol" })
 		default:
 			kind = "withdraw"
 			pending, _ := h.r.PendingProfile()
-			err = h.r.WithdrawProfile(pending.Version, people[random.Intn(3)])
+			err = h.r.WithdrawProfile(pending.Version, pending.Profile.Bases, people[random.Intn(3)])
 		}
 		reached[kind+" "+errName(err)]++
 		if errName(err) == "unknown" || errName(err) == "journal" {
@@ -278,7 +278,7 @@ func approved(t testing.TB, h *harness, stated Profile) int {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.r.ApproveProfile(proposed.Version, "bob", allowAll); err != nil {
+	if _, err := h.r.ApproveProfile(proposed.Version, proposed.Profile.Bases, "bob", allowAll); err != nil {
 		t.Fatal(err)
 	}
 	return proposed.Version
@@ -376,6 +376,7 @@ func TestProfileChangesNeedTwoPersons(t *testing.T) {
 	if view, err := h.r.InstallProfile(DefaultProfile()); err != nil || view.Version != 1 {
 		t.Fatal(view, err)
 	}
+	both := []Basis{InternalCost, ProviderDocument}
 	proposed, err := h.r.ProposeProfile(1, only(InternalCost, ProviderDocument), "alice")
 	if err != nil || proposed.Version != 2 || proposed.State != ProfileProposed || proposed.Profile.Bases[0] != ProviderDocument {
 		t.Fatal(proposed, err)
@@ -385,28 +386,28 @@ func TestProfileChangesNeedTwoPersons(t *testing.T) {
 	}
 	wantErr(t, second(h.r.ProposeProfile(1, only(InternalCost), "alice")), ErrConflict, "a second pending change")
 	wantErr(t, second(h.r.ProposeProfile(1, only(ProviderDocument, InternalCost), "bob")), ErrConflict, "the same change by another proposer")
-	wantErr(t, second(h.r.ApproveProfile(2, "alice", allowAll)), ErrRejected, "self-approval")
+	wantErr(t, second(h.r.ApproveProfile(2, both, "alice", allowAll)), ErrRejected, "self-approval")
 	denied := func(actor string) func(string) bool { return func(asked string) bool { return asked != actor } }
-	wantErr(t, second(h.r.ApproveProfile(2, "bob", denied("alice"))), ErrRejected, "a proposer who lost the right")
-	wantErr(t, second(h.r.ApproveProfile(2, "bob", denied("bob"))), ErrRejected, "an approver without the right")
-	wantErr(t, second(h.r.ApproveProfile(3, "bob", allowAll)), ErrNotFound, "a version that was not proposed")
-	wantErr(t, second(h.r.ApproveProfile(2, "bob", nil)), ErrInvalid, "no right check")
-	wantErr(t, h.r.WithdrawProfile(2, "bob"), ErrRejected, "a withdrawal by another person")
-	wantErr(t, h.r.WithdrawProfile(3, "alice"), ErrConflict, "a withdrawal of another version")
+	wantErr(t, second(h.r.ApproveProfile(2, both, "bob", denied("alice"))), ErrRejected, "a proposer who lost the right")
+	wantErr(t, second(h.r.ApproveProfile(2, both, "bob", denied("bob"))), ErrRejected, "an approver without the right")
+	wantErr(t, second(h.r.ApproveProfile(3, both, "bob", allowAll)), ErrNotFound, "a version that was not proposed")
+	wantErr(t, second(h.r.ApproveProfile(2, both, "bob", nil)), ErrInvalid, "no right check")
+	wantErr(t, h.r.WithdrawProfile(2, both, "bob"), ErrRejected, "a withdrawal by another person")
+	wantErr(t, h.r.WithdrawProfile(3, both, "alice"), ErrConflict, "a withdrawal of another version")
 	if active, _ := h.r.ActiveProfile(); active.Version != 1 {
 		t.Fatal("a refused approval changed the profile", active)
 	}
 	h.clock.advance(time.Minute)
-	done, err := h.r.ApproveProfile(2, "bob", allowAll)
+	done, err := h.r.ApproveProfile(2, both, "bob", allowAll)
 	if err != nil || done.State != ProfileActive || done.Approver != "bob" || done.Decided.Equal(done.Proposed) {
 		t.Fatal(done, err)
 	}
-	if again, err := h.r.ApproveProfile(2, "bob", allowAll); err != nil || fmt.Sprint(again) != fmt.Sprint(done) {
+	if again, err := h.r.ApproveProfile(2, both, "bob", allowAll); err != nil || fmt.Sprint(again) != fmt.Sprint(done) {
 		t.Fatal(again, err)
 	}
-	wantErr(t, second(h.r.ApproveProfile(2, "carol", allowAll)), ErrConflict, "a decided version approved by another person")
+	wantErr(t, second(h.r.ApproveProfile(2, both, "carol", allowAll)), ErrConflict, "a decided version approved by another person")
 	wantErr(t, second(h.r.PendingProfile()), ErrNotFound, "no pending change")
-	wantErr(t, h.r.WithdrawProfile(2, "alice"), ErrNotFound, "a withdrawal of a decided version")
+	wantErr(t, h.r.WithdrawProfile(2, both, "alice"), ErrNotFound, "a withdrawal of a decided version")
 	wantErr(t, second(h.r.ProfileVersion(9)), ErrNotFound, "an unknown version")
 	if first, _ := h.r.ProfileVersion(1); first.State != ProfileReplaced {
 		t.Fatal(first)
@@ -593,8 +594,8 @@ func TestAFailedWriteStopsTheRegistry(t *testing.T) {
 		"close":    func(h *harness) error { return third(h.r.Close("ws1", "d1")) },
 		"void":     func(h *harness) error { return h.r.Void("ws1", "d1", WrongFigures) },
 		"propose":  func(h *harness) error { return second(h.r.ProposeProfile(1, only(InternalCost), "alice")) },
-		"approve":  func(h *harness) error { return second(h.r.ApproveProfile(2, "bob", allowAll)) },
-		"withdraw": func(h *harness) error { return h.r.WithdrawProfile(2, "alice") },
+		"approve":  func(h *harness) error { return second(h.r.ApproveProfile(2, []Basis{InternalCost}, "bob", allowAll)) },
+		"withdraw": func(h *harness) error { return h.r.WithdrawProfile(2, []Basis{InternalCost}, "alice") },
 	} {
 		h, journal := journaled(t)
 		h.open(doc("d1", 1, "USD", "10", 1))
@@ -681,7 +682,7 @@ func TestConcurrentWritersReplayInLockOrder(t *testing.T) {
 			}
 			proposed, err := h.r.ProposeProfile(active.Version, next, people[round%2])
 			if err == nil {
-				_, err = h.r.ApproveProfile(proposed.Version, people[(round+1)%2], allowAll)
+				_, err = h.r.ApproveProfile(proposed.Version, proposed.Profile.Bases, people[(round+1)%2], allowAll)
 			}
 			if err != nil {
 				t.Error(err)
@@ -696,5 +697,120 @@ func TestConcurrentWritersReplayInLockOrder(t *testing.T) {
 	}
 	if restored.state(t) != h.r.state(t) {
 		t.Fatal("concurrent writers did not replay to the same state")
+	}
+}
+
+func TestAProfileApprovalIsBoundToTheProposedBases(t *testing.T) {
+	h, journal := journaled(t)
+	reviewed := []Basis{ProviderDocument}
+	if _, err := h.r.ProposeProfile(1, only(ProviderDocument), "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.r.WithdrawProfile(2, reviewed, "alice"); err != nil {
+		t.Fatal(err)
+	}
+	replaced, err := h.r.ProposeProfile(1, only(InternalCost, IndependentPrice), "alice")
+	if err != nil || replaced.Version != 2 {
+		t.Fatal(replaced, err)
+	}
+	written, before := len(journal.ops(t)), h.r.state(t)
+	wantErr(t, second(h.r.ApproveProfile(2, reviewed, "bob", allowAll)), ErrConflict, "an approval of the bases that were withdrawn")
+	wantErr(t, h.r.WithdrawProfile(2, reviewed, "alice"), ErrConflict, "a withdrawal of the bases that were withdrawn")
+	wantErr(t, second(h.r.ApproveProfile(2, nil, "bob", allowAll)), ErrInvalid, "an approval without bases")
+	wantErr(t, second(h.r.ApproveProfile(2, []Basis{InternalCost, InternalCost}, "bob", allowAll)), ErrInvalid, "an approval with a repeated basis")
+	if len(journal.ops(t)) != written || h.r.state(t) != before {
+		t.Fatal("a refused approval changed the profile")
+	}
+	if pending, err := h.r.PendingProfile(); err != nil || pending.Proposed != replaced.Proposed || fmt.Sprint(pending.Profile.Bases) != "[independent_price internal_cost]" {
+		t.Fatal(pending, err)
+	}
+	done, err := h.r.ApproveProfile(2, []Basis{InternalCost, IndependentPrice}, "bob", allowAll)
+	if err != nil || done.State != ProfileActive || fmt.Sprint(done.Profile.Bases) != "[independent_price internal_cost]" {
+		t.Fatal(done, err)
+	}
+	wantErr(t, second(h.r.ApproveProfile(2, reviewed, "bob", allowAll)), ErrConflict, "a repeat that names other bases")
+	if again, err := h.r.ApproveProfile(2, done.Profile.Bases, "bob", allowAll); err != nil || fmt.Sprint(again) != fmt.Sprint(done) {
+		t.Fatal(again, err)
+	}
+	ops := journal.ops(t)
+	last := ops[len(ops)-1]
+	if last.Kind != OpProfileApprove || last.Profile == nil || fmt.Sprint(last.Profile.Bases) != "[independent_price internal_cost]" {
+		t.Fatalf("%+v", last)
+	}
+	restored, _, err := restart(t, h.clock, ops, testSettings())
+	if err != nil || restored.state(t) != h.r.state(t) {
+		t.Fatal("a journal with bound decisions does not replay", err)
+	}
+	settled := *last.Profile
+	for name, change := range map[string]func(p *Profile){
+		"other bases":         func(p *Profile) { p.Bases = reviewed },
+		"another provisional": func(p *Profile) { p.Provisional = !p.Provisional },
+		"bases out of order":  func(p *Profile) { p.Bases = []Basis{InternalCost, IndependentPrice} },
+		"another price rule":  func(p *Profile) { p.PriceEvidence = "other" },
+		"no bases at all":     func(p *Profile) { p.Bases = nil },
+	} {
+		made := settled
+		made.Bases = append([]Basis(nil), settled.Bases...)
+		change(&made)
+		forged := append([]Op(nil), ops...)
+		forged[len(forged)-1].Profile = &made
+		if _, _, err := restart(t, h.clock, forged, testSettings()); err == nil {
+			t.Fatalf("an approval record with %s replayed", name)
+		}
+	}
+	forged := append([]Op(nil), ops...)
+	for index, op := range forged {
+		if op.Kind == OpProfileWithdraw {
+			made := *op.Profile
+			made.Provisional = !made.Provisional
+			forged[index].Profile = &made
+		}
+	}
+	if _, _, err := restart(t, h.clock, forged, testSettings()); err == nil {
+		t.Fatal("a withdrawal record of another profile replayed")
+	}
+}
+
+func TestAProfileJournalWithoutDecisionBasesReplaysUnchanged(t *testing.T) {
+	h, journal := journaled(t)
+	steps := []error{
+		second(h.r.ProposeProfile(1, only(ProviderDocument), "alice")), h.r.WithdrawProfile(2, []Basis{ProviderDocument}, "alice"),
+		second(h.r.ProposeProfile(1, only(ProviderDocument, InternalCost), "alice")), second(h.r.ApproveProfile(2, []Basis{ProviderDocument, InternalCost}, "bob", allowAll)),
+	}
+	for index, err := range steps {
+		if err != nil {
+			t.Fatal(index, err)
+		}
+	}
+	var old []Op
+	for _, op := range journal.ops(t) {
+		if op.Kind == OpProfileApprove || op.Kind == OpProfileWithdraw {
+			op.Profile = nil
+		}
+		line, err := json.Marshal(op)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Contains(line, []byte(`"profile":{"name"`)) != (op.Kind == OpProfilePropose || op.Kind == OpProfileInstall) {
+			t.Fatalf("%s", line)
+		}
+		var decoded Op
+		decoder := json.NewDecoder(bytes.NewReader(line))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&decoded); err != nil {
+			t.Fatal(err)
+		}
+		again, err := json.Marshal(decoded)
+		if err != nil || !bytes.Equal(again, line) {
+			t.Fatalf("a record without decision bases changes when written again:\n%s\n%s", line, again)
+		}
+		old = append(old, decoded)
+	}
+	restored, _, err := restart(t, h.clock, old, testSettings())
+	if err != nil || restored.state(t) != h.r.state(t) {
+		t.Fatal("a journal without decision bases does not replay", err)
+	}
+	if active, err := restored.ActiveProfile(); err != nil || active.Version != 2 || active.Approver != "bob" || fmt.Sprint(active.Profile.Bases) != "[provider_document internal_cost]" {
+		t.Fatal(active, err)
 	}
 }

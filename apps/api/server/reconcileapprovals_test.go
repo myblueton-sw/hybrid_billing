@@ -60,7 +60,7 @@ func reconcileFlows(w rcWorld) []reconcileFlow {
 			return err == nil && open != nil
 		}},
 		{"profile", reconcileTarget, reconcileProfilePropose, reconcileProfileApprove, reconcileProfileWithdraw, map[string]string{"base": "1", "bases": "provider_document"},
-			map[string]string{"version": "2"}, func(w rcWorld) bool {
+			map[string]string{"version": "2", "bases": "provider_document"}, func(w rcWorld) bool {
 				_, err := w.s.reconciliation.PendingProfile()
 				return err == nil
 			}},
@@ -170,8 +170,8 @@ func TestReconcileApprovalCommandsRefuseAnAPIClientAndANonHuman(t *testing.T) {
 func TestTheProfileIsChangedOnlyInTheInstallationWorkspace(t *testing.T) {
 	w := rcSetup(t, nil)
 	verifier := w.b.verifier(w.world)
-	for kind, fields := range map[string]map[string]string{reconcileProfilePropose: {"base": "1", "bases": "provider_document"}, reconcileProfileApprove: {"version": "2"},
-		reconcileProfileWithdraw: {"version": "2"}} {
+	for kind, fields := range map[string]map[string]string{reconcileProfilePropose: {"base": "1", "bases": "provider_document"}, reconcileProfileApprove: {"version": "2", "bases": "provider_document"},
+		reconcileProfileWithdraw: {"version": "2", "bases": "provider_document"}} {
 		h := reconcileHandler{s: w.s, kind: kind}
 		w.s.domain.Lock()
 		answer, err := w.s.identity.Boundary().Access(verifier, SampleWorkspace)
@@ -273,8 +273,10 @@ func TestAPendingVoidShowsOnlyInItsOwnField(t *testing.T) {
 	if before.status != http.StatusOK || before.body["pending_void"] != nil || pending["proposer"] != SampleAdmin || pending["reason"] != string(reconcile.VoidedBy) {
 		t.Fatalf("the pending void: %s", after.raw)
 	}
-	delete(before.body, "pending_void")
-	delete(after.body, "pending_void")
+	for _, read := range []map[string]any{before.body, after.body} {
+		delete(read, "pending_void")
+		delete(read, "server_revision")
+	}
 	if withoutRequest(before) != withoutRequest(after) {
 		t.Fatalf("a pending void changed another field of the run read:\n%s\n%s", before.raw, after.raw)
 	}
@@ -315,15 +317,51 @@ func TestReconcileApprovalFieldsAreValidated(t *testing.T) {
 		fields       map[string]string
 		field        string
 	}{
-		"a to above the from": {reconcileCorrectPropose, reconcileTarget, w.correctionFields("inv-1", 1, 2), "to"},
-		"an unknown basis":    {reconcileProfilePropose, reconcileTarget, map[string]string{"base": "1", "bases": "provider_document,rounding"}, "bases"},
-		"a repeated basis":    {reconcileProfilePropose, reconcileTarget, map[string]string{"base": "1", "bases": "provider_document,provider_document"}, "bases"},
-		"a version below 2":   {reconcileProfileApprove, reconcileTarget, map[string]string{"version": "1"}, "version"},
-		"another void reason": {reconcileVoidPropose, reconRun("run-2"), map[string]string{"reason": string(reconcile.WrongFigures)}, "reason"},
+		"a to above the from":       {reconcileCorrectPropose, reconcileTarget, w.correctionFields("inv-1", 1, 2), "to"},
+		"an unknown basis":          {reconcileProfilePropose, reconcileTarget, map[string]string{"base": "1", "bases": "provider_document,rounding"}, "bases"},
+		"a repeated basis":          {reconcileProfilePropose, reconcileTarget, map[string]string{"base": "1", "bases": "provider_document,provider_document"}, "bases"},
+		"a version below 2":         {reconcileProfileApprove, reconcileTarget, map[string]string{"version": "1", "bases": "provider_document"}, "version"},
+		"approval bases":            {reconcileProfileApprove, reconcileTarget, map[string]string{"version": "2"}, "bases"},
+		"withdrawal bases":          {reconcileProfileWithdraw, reconcileTarget, map[string]string{"version": "2"}, "bases"},
+		"a repeated approval basis": {reconcileProfileApprove, reconcileTarget, map[string]string{"version": "2", "bases": "provider_document,provider_document"}, "bases"},
+		"another void reason":       {reconcileVoidPropose, reconRun("run-2"), map[string]string{"reason": string(reconcile.WrongFigures)}, "reason"},
 	} {
 		got := w.run(w.a, rc(c.kind), c.target, c.fields)
 		if got.status != http.StatusUnprocessableEntity || got.body["code"] != string(commands.InvalidRequest) || fmt.Sprint(got.body["fields"]) != "["+c.field+"]" {
 			t.Errorf("%s: %s", name, got.raw)
+		}
+	}
+}
+
+func TestAProfileApprovalNamesTheBasesItReviewed(t *testing.T) {
+	reviewed := map[string]string{"version": "2", "bases": "provider_document"}
+	for _, lost := range []bool{false, true} {
+		w := approvalWorld(t)
+		w.expect(t, "propose", w.run(w.a, rc(reconcileProfilePropose), reconcileTarget, map[string]string{"base": "1", "bases": "provider_document"}), http.StatusOK, "")
+		w.expect(t, "withdraw", w.run(w.a, rc(reconcileProfileWithdraw), reconcileTarget, reviewed), http.StatusOK, "")
+		w.expect(t, "propose other bases", w.run(w.a, rc(reconcileProfilePropose), reconcileTarget, map[string]string{"base": "1", "bases": "internal_cost,provider_document"}), http.StatusOK, "")
+		if lost {
+			w.revoke(t, SampleAdmin, gate.ApproveReconciliation)
+		}
+		revision := w.s.Revision()
+		w.expect(t, fmt.Sprint("an approval of the withdrawn bases ", lost), w.run(w.b, rc(reconcileProfileApprove), reconcileTarget, reviewed), http.StatusConflict, string(commands.ApprovalStale))
+		if !lost {
+			w.expect(t, "a withdrawal of the withdrawn bases", w.run(w.a, rc(reconcileProfileWithdraw), reconcileTarget, reviewed), http.StatusConflict, string(commands.RevisionConflict))
+		}
+		pending, err := w.s.reconciliation.PendingProfile()
+		if err != nil || pending.Version != 2 || fmt.Sprint(pending.Profile.Bases) != "[provider_document internal_cost]" || w.s.Revision() != revision {
+			t.Fatalf("a stale decision changed the proposal: %+v %v", pending, err)
+		}
+		if active, err := w.s.reconciliation.ActiveProfile(); err != nil || active.Version != 1 {
+			t.Fatalf("%+v %v", active, err)
+		}
+		if lost {
+			continue
+		}
+		approved := w.run(w.b, rc(reconcileProfileApprove), reconcileTarget, map[string]string{"version": "2", "bases": "provider_document,internal_cost"})
+		active, err := w.s.reconciliation.ActiveProfile()
+		if approved.status != http.StatusOK || err != nil || active.Version != 2 || fmt.Sprint(active.Profile.Bases) != "[provider_document internal_cost]" {
+			t.Fatalf("%s %+v %v", approved.raw, active, err)
 		}
 	}
 }

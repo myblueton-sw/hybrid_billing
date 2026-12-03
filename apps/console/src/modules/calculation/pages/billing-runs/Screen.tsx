@@ -17,6 +17,7 @@ import {
   Recognition,
 } from "./ViewPanels";
 import "./screen.css";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 type State = {
   key: string;
   data?: OverviewData;
@@ -289,7 +290,7 @@ export default function Screen({
       {current?.error === "unauthenticated" ? (
         <SignedOut l={l} />
       ) : isDenied(current?.error) ? (
-        <Denied l={l} />
+        <Denied l={l} target={screenLocal(l, screenTitles.B08)} />
       ) : current?.error ? (
         <section role="alert" className="b08-error">
           <h2>

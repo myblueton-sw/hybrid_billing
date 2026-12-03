@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { SignedOut, isSignedOut } from "../../../../shared/state-view/SignedOut";
+import { Denied, SignedOut, isDenied, isSignedOut } from "../../../../shared/state-view/SignedOut";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 import type { Locale } from "../../../../shared/types";
 import { text } from "../../../../shared/copy";
 import {
@@ -186,7 +187,8 @@ export default function EvidenceScreen({
         </section>
       )}
       {isSignedOut(error) && <SignedOut l={l} />}
-      {error && !isSignedOut(error) && (
+      {isDenied(error) && <Denied l={l} target={screenLocal(l, screenTitles.S05)} />}
+      {error && !isSignedOut(error) && !isDenied(error) && (
         <section role="alert" className="evidence-notice">
           <h2>
             {c(
@@ -196,17 +198,11 @@ export default function EvidenceScreen({
             )}
           </h2>
           <p>
-            {error.code === "scope_denied"
-              ? c(
-                  "Current access could not be verified. Previous evidence was cleared.",
-                  "현재 열람 권한을 확인할 수 없어 이전 증빙을 지웠습니다.",
-                  "تعذر التحقق من الوصول الحالي. تم مسح الأدلة السابقة.",
-                )
-              : c(
-                  "The selected source or revision could not be verified. Retry or return to source data.",
-                  "선택한 원본 또는 개정을 확인하지 못했습니다. 다시 조회하거나 명세로 돌아가세요.",
-                  "تعذر التحقق من المصدر أو المراجعة المحددة. أعد المحاولة أو عد إلى بيانات المصدر.",
-                )}
+            {c(
+              "The selected source or revision could not be verified. Retry or return to source data.",
+              "선택한 원본 또는 개정을 확인하지 못했습니다. 다시 조회하거나 명세로 돌아가세요.",
+              "تعذر التحقق من المصدر أو المراجعة المحددة. أعد المحاولة أو عد إلى بيانات المصدر.",
+            )}
           </p>
           <p>
             <bdi>{error.code}</bdi>

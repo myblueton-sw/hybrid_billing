@@ -26,6 +26,7 @@ import PolicyEditor from "./PolicyEditor";
 import SourceBasis, { SourceEvidence } from "./SourceBasis";
 import Results from "./Results";
 import "./screen.css";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 type State = {
   key: string;
   source?: Prepared;
@@ -458,7 +459,7 @@ export default function Screen({
       ) : current?.error === "unauthenticated" ? (
         <SignedOut l={l} />
       ) : isDenied(current?.error) ? (
-        <Denied l={l} />
+        <Denied l={l} target={screenLocal(l, screenTitles.B03)} />
       ) : current?.error ? (
         <section className="allocation-blocked" role="alert">
           <h2>

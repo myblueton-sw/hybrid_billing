@@ -20,6 +20,31 @@
 .prelaunch-notice strong {
   font-weight: var(--weight-strong);
 }
+.prelaunch-notice p {
+  max-inline-size: none;
+  margin: 0;
+}
+.prelaunch-narrow {
+  display: none;
+}
+.prelaunch-narrow summary {
+  padding-block: var(--space-12);
+  cursor: pointer;
+}
+.prelaunch-narrow p {
+  padding-block-end: var(--space-8);
+}
+@media (max-width: 767px) {
+  .prelaunch-notice {
+    padding-block: 0;
+  }
+  .prelaunch-wide {
+    display: none;
+  }
+  .prelaunch-narrow {
+    display: block;
+  }
+}
 .service-main {
   padding: var(--space-48) var(--ui-gutter);
 }
@@ -125,9 +150,6 @@
 }
 .service-status {
   font-size: var(--text-16);
-  color: var(--text-body);
-  border: 1px solid var(--border-control);
-  padding: var(--space-12) var(--space-16);
   margin: 0 0 var(--space-24);
 }
 .service-help {

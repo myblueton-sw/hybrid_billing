@@ -121,6 +121,9 @@
   font-size: var(--text-14);
   color: var(--text-muted);
 }
+.state-view[data-kind="denied"] .state-view-note {
+  margin-block-start: var(--space-12);
+}
 .state-view-unbalanced {
   color: var(--text-body);
   font-weight: var(--weight-strong);

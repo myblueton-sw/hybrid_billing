@@ -795,7 +795,6 @@
 .p05-live .live-buttons {
   flex-wrap: wrap;
 }
-.p05-live .live-primary,
 .p05-live .live-secondary {
   min-block-size: 44px;
   padding-inline: var(--space-16);

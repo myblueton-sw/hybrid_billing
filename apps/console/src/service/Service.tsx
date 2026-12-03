@@ -19,7 +19,11 @@ export { serviceMode } from "./helpers";
 export function Notice({ locale: l }: { locale: Locale }) {
   return (
     <div className="prelaunch-notice" role="note">
-      <strong>{c.noticeLead(l)}</strong> {c.notice(l)}
+      <p className="prelaunch-wide"><strong>{c.noticeLead(l)}</strong> {c.notice(l)}</p>
+      <details className="prelaunch-narrow">
+        <summary><strong>{c.noticeLead(l)}</strong></summary>
+        <p>{c.notice(l)}</p>
+      </details>
     </div>
   );
 }

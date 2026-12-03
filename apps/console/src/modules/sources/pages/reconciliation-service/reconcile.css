@@ -451,8 +451,6 @@
 }
 .rs-state {
   max-inline-size: 68ch;
-  padding: var(--space-12) var(--space-16);
-  border: 1px solid var(--border-row);
 }
 .rs-state .rs-button {
   margin-block-start: var(--space-16);
@@ -599,10 +597,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-12);
-}
-.rs-service .live-primary {
-  min-block-size: 44px;
-  padding-inline: var(--space-16);
 }
 .rs-service .live-secondary {
   min-block-size: 44px;

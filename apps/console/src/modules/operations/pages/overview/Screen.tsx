@@ -30,6 +30,7 @@ import FocusChart from "./FocusChart";
 import Sum, { MissingCount } from "./Sum";
 import "./overview.css";
 import "./focus.css";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 const keys = [
   "period",
   "provider",
@@ -338,7 +339,7 @@ export default function Overview({
         </section>
       )}
       {error === "unauthenticated" && <SignedOut l={l} />}
-      {isDenied(error) && <Denied l={l} guidance={misc.overviewDenied} />}
+      {isDenied(error) && <Denied l={l} target={screenLocal(l, screenTitles.U01)} guidance={misc.overviewDenied} />}
       {error && error !== "unauthenticated" && !isDenied(error) && (
         <section role="alert" className="unified-panel">
           <h2>

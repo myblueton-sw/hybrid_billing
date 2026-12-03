@@ -4,7 +4,6 @@
   min-block-size: 100dvh;
   background: var(--surface-base);
 }
-.planning-app button,
 .planning-app input,
 .planning-app select {
   font-size: var(--text-14);
@@ -285,15 +284,10 @@
   max-block-size: 100dvh;
   margin: 0;
   margin-inline-start: auto;
-  border: 1px solid var(--border-divider);
+  border: 1px solid var(--border-container);
   padding: var(--space-24);
   background: var(--surface-base);
   overflow: auto;
-}
-.planning-detail::backdrop,
-.planning-menu-dialog::backdrop,
-.planning-jobs::backdrop {
-  background: var(--surface-muted);
 }
 .planning-detail header {
   display: flex;
@@ -482,7 +476,7 @@
   inline-size: min(320px, 100%);
   max-inline-size: 100%;
   padding: var(--space-16);
-  border: 1px solid var(--border-divider);
+  border: 1px solid var(--border-container);
 }
 .planning-jobs {
   inline-size: min(520px, calc(100% - 32px));

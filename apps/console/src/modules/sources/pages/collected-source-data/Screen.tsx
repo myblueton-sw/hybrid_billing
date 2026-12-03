@@ -25,6 +25,7 @@ import {
   zeroLabel,
 } from "../../collected-focus/labels";
 import "./style.css";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 export default function CollectedSource({
   locale: l,
   view,
@@ -321,7 +322,7 @@ export default function CollectedSource({
         </section>
       )}
       {isSignedOut(error) && <SignedOut l={l} />}
-      {isDenied(error) && <Denied l={l} />}
+      {isDenied(error) && <Denied l={l} target={screenLocal(l, screenTitles.S04)} />}
       {error && !isSignedOut(error) && !isDenied(error) && (
         <section role="alert">
           <h2>

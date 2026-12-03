@@ -3,7 +3,7 @@ import type { Locale } from "../types";
 import { AdminError, attempt, type AdminClient, type Attempt, type CommandId, type Outcome } from "../../service/admin";
 import { Summary, type Problems } from "../../service/Service";
 import { pc, rationaleLabelOf } from "./copy";
-import { noticeAfter, idProblem, mutating, rationaleProblem, refusalOf, twoPerson, untilProblem, untilValue, utf8Bytes, withoutRefusedPrefix } from "./model";
+import { destructive, noticeAfter, idProblem, mutating, rationaleProblem, refusalOf, twoPerson, untilProblem, untilValue, utf8Bytes, withoutRefusedPrefix } from "./model";
 
 export type FieldSpec = {
   name: string;
@@ -207,7 +207,7 @@ export function CommandPanel({ l, api, command, target, expected: revisionOf, fi
             <div className="pv-span"><dt>{reason}</dt><dd className="pv-free">{draft.rationale.trim()}</dd></div>
           </dl>
           <div className="live-buttons">
-            {!closed && <button type="button" className="live-primary" disabled={busy} onClick={() => void send()}>{busy ? pc.sending(l) : action}</button>}
+            {!closed && <button type="button" className={destructive.has(command) ? "live-secondary pv-send" : "live-primary pv-send"} data-destructive={destructive.has(command) || undefined} disabled={busy} onClick={() => void send()}>{busy ? pc.sending(l) : action}</button>}
             <button type="button" className="live-secondary" disabled={busy} onClick={() => setStep("edit")}>{pc.back(l)}</button>
             <button type="button" className="service-button-link" disabled={busy} onClick={onClose}>{pc.cancel(l)}</button>
           </div>

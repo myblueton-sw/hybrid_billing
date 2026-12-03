@@ -45,7 +45,7 @@ export default function Calendar({
     buttons[Math.max(0, Math.min(buttons.length - 1, at + delta))]?.focus();
   };
   return (
-    <section className="closing-calendar">
+    <section className="closing-calendar section-rule">
       <h2>
         <bdi>{period}</bdi> {t(l, "cycle", "주기", "دورة")} · <bdi>{month}</bdi>{" "}
         ·{" "}

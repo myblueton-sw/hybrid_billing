@@ -118,6 +118,9 @@ html[dir="rtl"] :is(td, th) :is(.cell-secondary, small, .live-sub, .pv-sub, .mut
 .data-table col.col-detail {
   inline-size: 22ch;
 }
+.data-table col.col-text {
+  inline-size: 19ch;
+}
 .data-table col.col-state {
   inline-size: 16ch;
 }

@@ -64,14 +64,17 @@ test("requery controls are blocked only while signed out and point at the reason
 
 test("a refused permission has its own denied state with no retry and no raw code", () => {
   for (const [l, i] of [["en", 0], ["ko", 1], ["ar", 2]] as const) {
-    const html = renderToStaticMarkup(createElement(Denied, { l }));
+    const html = renderToStaticMarkup(createElement(Denied, { l, target: "Received files" }));
     assert.match(html, /data-kind="denied"/);
+    assert.ok(html.includes(misc.readAction[i]));
+    assert.ok(html.includes("Received files"));
+    assert.equal(html.includes(misc.missing[i]), false);
     assert.ok(html.includes(titles.denied[i]));
     assert.ok(html.includes(misc.readDenied[i]));
     assert.equal(html.includes(guidance.denied[i]), false);
     assert.match(html, /role="alert"/);
     assert.equal(/<button|service_unavailable|permission_denied/.test(html), false);
-    const overview = renderToStaticMarkup(createElement(Denied, { l, guidance: misc.overviewDenied }));
+    const overview = renderToStaticMarkup(createElement(Denied, { l, target: "Overview", guidance: misc.overviewDenied }));
     assert.ok(overview.includes(misc.overviewDenied[i]));
   }
   assert.equal(isDenied("permission_denied"), true);

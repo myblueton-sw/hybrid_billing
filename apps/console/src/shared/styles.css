@@ -953,7 +953,7 @@ dialog {
   border-radius: var(--hb-radius);
 }
 dialog::backdrop {
-  background: var(--hb-line-strong);
+  background: var(--surface-muted);
 }
 dialog > h2:first-child {
   font-size: var(--text-18);

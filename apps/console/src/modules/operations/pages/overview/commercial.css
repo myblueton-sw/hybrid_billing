@@ -74,20 +74,15 @@ html[lang="ar"] .overview-shell {
   text-decoration: none;
 }
 .overview-basis {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4) var(--space-16);
-  align-items: baseline;
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
   font-size: var(--text-14);
   line-height: var(--text-14-lh);
   color: var(--text-muted);
 }
 .unified-overview .overview-basis p {
   margin: 0;
-}
-.overview-basis details {
-  flex: 1;
-  min-inline-size: 160px;
 }
 .overview-basis summary {
   cursor: pointer;

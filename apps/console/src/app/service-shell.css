@@ -6,8 +6,6 @@
   font-size: var(--text-16);
 }
 .service-shell .planning-header {
-  flex-wrap: wrap;
-  row-gap: var(--space-8);
   min-block-size: 76px;
   padding-inline: var(--space-24);
   background: var(--surface-base);
@@ -33,32 +31,90 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  flex: 1 1 0;
   gap: var(--space-8) var(--space-16);
-  margin-inline-start: auto;
-  min-inline-size: min(100%, 36rem);
+  min-inline-size: 0;
 }
 .service-shell .planning-header-end > .planning-header-actions {
-  margin-inline-start: auto;
-}
-.service-shell .planning-header-end > .header-session {
+  flex-wrap: nowrap;
   margin-inline-start: 0;
+}
+.service-shell .planning-header-end > :is(.header-session, .preview-session-label) {
+  margin-inline-start: 0;
+}
+.service-shell .planning-installation {
+  min-inline-size: 0;
+}
+.service-shell .planning-installation .service-environment {
+  display: block;
+  max-inline-size: 32ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 @media (min-width: 768px) {
   .service-shell .planning-header {
-    align-items: flex-start;
-    align-content: center;
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-rows: minmax(var(--control-h), auto) minmax(var(--control-h), auto);
+    align-items: center;
+    gap: var(--space-8) var(--space-16);
+    padding-block: var(--space-8);
   }
-  .service-shell .planning-header > :is(.brand, .planning-installation, .preview-session-label) {
+  .service-shell .planning-header > .planning-menu-button {
+    grid-area: 1 / 1;
+  }
+  .service-shell .planning-header > .brand {
+    grid-area: 1 / 2;
+  }
+  .service-shell .planning-header > .planning-installation {
+    grid-area: 1 / 3;
+  }
+  .service-shell .planning-header > :is(.brand, .planning-installation) {
     display: flex;
     align-items: center;
     min-block-size: var(--control-h);
   }
+  .service-shell .planning-header > .planning-header-end {
+    grid-area: 2 / 1 / 3 / -1;
+  }
 }
-.service-shell .planning-installation {
-  flex: 0 1 auto;
-  min-inline-size: 0;
-  white-space: normal;
+@media (max-width: 1279px) {
+  .service-shell .planning-header .header-session .service-session-item:not(.service-session-user) bdi {
+    color: var(--text-muted);
+    font-weight: var(--weight-regular);
+  }
+}
+@media (min-width: 768px) and (max-width: 1279px) {
+  .service-shell .planning-header .header-session .service-session-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+@media (min-width: 1280px) {
+  .service-shell .planning-header {
+    grid-template-columns: auto minmax(0, auto) minmax(0, 1fr) auto;
+  }
+  .service-shell .planning-header > .brand {
+    grid-area: 1 / 1;
+  }
+  .service-shell .planning-header > .planning-installation {
+    grid-area: 1 / 2;
+  }
+  .service-shell .planning-header > .planning-header-end {
+    display: contents;
+  }
+  .service-shell .planning-header-end > .planning-header-actions {
+    grid-area: 1 / 4;
+    justify-self: end;
+  }
+  .service-shell .planning-header-end > :is(.header-session, .preview-session-label) {
+    grid-area: 2 / 1 / 3 / -1;
+    justify-self: end;
+  }
 }
 .service-shell .planning-unavailable > h1 {
   margin-block: var(--space-8) var(--space-16);
@@ -70,7 +126,7 @@
 }
 .service-shell .planning-layout {
   grid-template-columns: 256px minmax(0, 1fr);
-  min-block-size: calc(100dvh - 76px);
+  min-block-size: calc(100dvh - 112px);
   align-items: stretch;
 }
 .service-shell .planning-sidebar {
@@ -104,14 +160,15 @@
   padding-inline-start: var(--space-24);
 }
 .service-shell .service-navigation a:hover {
-  background: var(--surface-muted);
+  background: none;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 .service-shell .service-navigation a[aria-current]:hover {
   text-decoration: none;
 }
-.service-shell .service-navigation a[aria-current] {
+.service-shell .service-navigation a[aria-current],
+.service-shell .service-navigation a[aria-current]:hover {
   background: var(--surface-active);
   font-weight: var(--weight-strong);
 }

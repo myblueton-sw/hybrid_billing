@@ -54,10 +54,6 @@
 html[dir="rtl"] .evidence-date {
   text-align: right;
 }
-.evidence-notice {
-  border: 1px solid var(--border-divider);
-  padding: var(--space-16);
-}
 .evidence-screen summary {
   margin-block-end: var(--space-12);
 }

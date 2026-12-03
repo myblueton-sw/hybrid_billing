@@ -139,8 +139,7 @@ export default function App() {
                                 : titles[screen.id],
                             );
   const screenKey = `${liveService}:${screen?.id ?? route.path}:${audience}:${scopeSignature(screen?.id ?? "", screen?.scopeKeys ?? [], params)}:${scope}:${route.objectId ?? ""}:${mode}:${scenario}:${persona}:${liveOverview || liveCollectedSource || liveReadWorkbench || liveSourceData || liveEvidence || liveOnboarding || connectionInspection ? params.toString() : ""}`;
-  const tabs =
-    screen?.id === "U02" ? screen.tabs.slice(0, 2) : (screen?.tabs ?? []);
+  const tabs = screen?.id === "U02" ? [] : (screen?.tabs ?? []);
   const requestedTab = params.get("view") ?? route.tab ?? route.step;
   const tab = tabs.some((t) => t.key === requestedTab)
     ? requestedTab!
@@ -393,6 +392,68 @@ export default function App() {
       </details>
     </div>
   );
+  const environment: string =
+    connectionInspection
+      ? local(l, [
+          "연결 등록 근거 조회",
+          "Connection registration inspection",
+          "فحص تسجيلات الاتصال",
+        ])
+      : liveIntake
+        ? local(l, ["원천 파일 수집 서비스", "Source file intake service", "خدمة استلام ملفات المصدر"])
+      : liveNormalized
+        ? local(l, ["정규화 서비스", "Normalization service", "خدمة التوحيد"])
+      : liveReconcile
+        ? local(l, ["대사 서비스", "Reconciliation service", "خدمة المطابقة"])
+      : liveRoles
+        ? local(l, ["원천 역할 서비스", "Source role service", "خدمة أدوار المصدر"])
+      : receiptInspection
+        ? local(l, [
+            "수집 접수 조회",
+            "Collection receipt inspection",
+            "فحص إيصالات التجميع",
+          ])
+        : remaining
+          ? local(l, [
+              "업무 서비스 미연결",
+              "Work service not connected",
+              "خدمة العمل غير متصلة",
+            ])
+          : liveCredits
+            ? credits.environment(l)
+            : liveClaims
+              ? claimEnvironment(l)
+              : liveInbox
+                ? inboxEnvironment(l)
+                : local(
+                    l,
+                    liveOverview ||
+                      liveCollectedSource ||
+                      livePricing ||
+                      liveBilling
+                      ? [
+                          "수집 FOCUS 샘플 · 공개·합성 출처",
+                          "Collected FOCUS samples · public and synthetic sources",
+                          "عينات FOCUS مجمعة · مصادر عامة وتجريبية",
+                        ]
+                      : liveService
+                        ? [
+                            "로컬 검증 환경 · 합성 데이터",
+                            "Local validation · synthetic data",
+                            "تحقق محلي · بيانات تجريبية",
+                          ]
+                        : mode === "synthetic"
+                          ? [
+                              "데모 환경 · 합성 데이터",
+                              "Demo · synthetic data",
+                              "عرض تجريبي · بيانات اصطناعية",
+                            ]
+                          : [
+                              "데이터 미연결",
+                              "Data not connected",
+                              "البيانات غير متصلة",
+                            ],
+                  );
   const sessionCluster = serviceSession && (
     <SessionCluster l={l} session={serviceSession.session} onSignOut={serviceSession.signOut} />
   );
@@ -619,75 +680,15 @@ export default function App() {
           />
         </a>
         <span className="planning-installation">
-          <span className="service-environment">
-            {connectionInspection
-              ? local(l, [
-                  "연결 등록 근거 조회",
-                  "Connection registration inspection",
-                  "فحص تسجيلات الاتصال",
-                ])
-              : liveIntake
-                ? local(l, ["원천 파일 수집 서비스", "Source file intake service", "خدمة استلام ملفات المصدر"])
-              : liveNormalized
-                ? local(l, ["정규화 서비스", "Normalization service", "خدمة التوحيد"])
-              : liveReconcile
-                ? local(l, ["대사 서비스", "Reconciliation service", "خدمة المطابقة"])
-              : liveRoles
-                ? local(l, ["원천 역할 서비스", "Source role service", "خدمة أدوار المصدر"])
-              : receiptInspection
-                ? local(l, [
-                    "수집 접수 조회",
-                    "Collection receipt inspection",
-                    "فحص إيصالات التجميع",
-                  ])
-                : remaining
-                  ? local(l, [
-                      "업무 서비스 미연결",
-                      "Work service not connected",
-                      "خدمة العمل غير متصلة",
-                    ])
-                  : liveCredits
-                    ? credits.environment(l)
-                    : liveClaims
-                      ? claimEnvironment(l)
-                      : liveInbox
-                        ? inboxEnvironment(l)
-                        : local(
-                            l,
-                            liveOverview ||
-                              liveCollectedSource ||
-                              livePricing ||
-                              liveBilling
-                              ? [
-                                  "수집 FOCUS 샘플 · 공개·합성 출처",
-                                  "Collected FOCUS samples · public and synthetic sources",
-                                  "عينات FOCUS مجمعة · مصادر عامة وتجريبية",
-                                ]
-                              : liveService
-                                ? [
-                                    "로컬 검증 환경 · 합성 데이터",
-                                    "Local validation · synthetic data",
-                                    "تحقق محلي · بيانات تجريبية",
-                                  ]
-                                : mode === "synthetic"
-                                  ? [
-                                      "데모 환경 · 합성 데이터",
-                                      "Demo · synthetic data",
-                                      "عرض تجريبي · بيانات اصطناعية",
-                                    ]
-                                  : [
-                                      "데이터 미연결",
-                                      "Data not connected",
-                                      "البيانات غير متصلة",
-                                    ],
-                          )}
+          <span className="service-environment" title={environment}>
+            {environment}
           </span>
         </span>
-        {!serviceSession && <PreviewLabel l={l} />}
+        {mobile && !serviceSession && <PreviewLabel l={l} />}
         {!mobile && (
           <div className="planning-header-end">
             {headerActions}
-            {sessionCluster}
+            {sessionCluster || <PreviewLabel l={l} />}
           </div>
         )}
         {mobile && (
@@ -968,7 +969,8 @@ export default function App() {
                 ref={tabList}
                 className="tab-list planning-tabs"
                 style={
-                  liveService &&
+                  tabs.length === 0 ||
+                  (liveService &&
                   !(
                     liveOverview ||
                     liveCollectedSource ||
@@ -982,7 +984,7 @@ export default function App() {
                     liveCredits ||
                     connectionInspection ||
                     remaining
-                  )
+                  ))
                     ? { display: "none" }
                     : undefined
                 }
@@ -1016,9 +1018,6 @@ export default function App() {
                               next.delete(key);
                         location.hash = planningUrl(screen.path, next, {
                           view: t.key,
-                          ...(screen.id === "U02"
-                            ? { "close-view": t.key }
-                            : {}),
                         });
                       }
                     }}

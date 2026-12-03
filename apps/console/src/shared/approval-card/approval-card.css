@@ -3,10 +3,6 @@
   gap: var(--space-12);
   inline-size: 100%;
   box-sizing: border-box;
-  padding: var(--space-16);
-  border: 1px solid var(--border-control);
-  border-radius: 0;
-  background: var(--surface-page);
 }
 .approval-card-title {
   margin: 0;

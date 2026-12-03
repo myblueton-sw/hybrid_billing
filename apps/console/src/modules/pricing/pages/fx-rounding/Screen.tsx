@@ -33,6 +33,7 @@ import AccountScope from "./AccountScope";
 import SourcePicker from "./SourcePicker";
 import Results, { Summary, ManualEvidence } from "./Results";
 import "./screen.css";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 type State = {
   key: string;
   query?: string;
@@ -465,7 +466,7 @@ export default function Screen({
       ) : isDenied(current?.error) ? (
         <>
           <div className="b05-source-context">{toolbar}</div>
-          <Denied l={l} />
+          <Denied l={l} target={screenLocal(l, screenTitles.B05)} />
         </>
       ) : current?.error ? (
         <>

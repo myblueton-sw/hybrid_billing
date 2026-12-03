@@ -29,14 +29,15 @@ func kindOf(err error) string {
 func tick(seconds int64) time.Time { return at(0).Add(time.Duration(seconds) * time.Second) }
 
 type generator struct {
-	t       *testing.T
-	rnd     *rand.Rand
-	r       *Registry
-	w       *world
-	seed    int64
-	reached map[string]int
-	counted map[string]bool
-	spans   int
+	t        *testing.T
+	rnd      *rand.Rand
+	r        *Registry
+	w        *world
+	seed     int64
+	reached  map[string]int
+	counted  map[string]bool
+	spans    int
+	extended bool
 }
 
 func (g *generator) pick(options ...string) string { return options[g.rnd.Intn(len(options))] }
@@ -146,9 +147,113 @@ func (g *generator) putReadings(id string, batch []mInput) {
 	}
 }
 
+func (g *generator) counterSpec() Counter {
+	rnd := g.rnd
+	if !g.extended {
+		return hb200(Counter{ID: g.meter(), Asset: g.asset(), Unit: g.pick("Wh", "Wh", "kWh", "kW"), MaxGap: int64(rnd.Intn(8))})
+	}
+	spec := Counter{ID: g.meter(), Asset: g.asset(), MaxGap: int64(rnd.Intn(8)), Role: Role(g.pick("primary", "primary", "primary", "primary", "primary", "primary", "redundant", "estimate", ""))}
+	if len(g.w.counters) > 0 && rnd.Intn(2) == 0 {
+		spec.Asset = g.w.counters[rnd.Intn(len(g.w.counters))].asset
+	}
+	interval := int64(1 + rnd.Intn(4))
+	switch rnd.Intn(20) {
+	case 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10:
+		spec.Quantity, spec.Kind, spec.Unit = QuantityEnergy, KindCumulative, g.pick("Wh", "Wh", "Wh", "kWh", "J")
+	case 11, 12:
+		spec.Quantity, spec.Kind, spec.Unit, spec.Interval = QuantityEnergy, KindInterval, g.pick("J", "kJ", "Wh"), interval
+	case 13, 14:
+		spec.Quantity, spec.Kind, spec.Unit, spec.Interval = QuantityPower, KindLevel, g.pick("W", "kW"), interval
+	case 15, 16:
+		spec.Quantity, spec.Kind, spec.Unit, spec.Interval = QuantityCPUUsed, KindLevel, g.pick("MHz", "GHz"), interval
+	case 17:
+		spec.Quantity, spec.Kind, spec.Unit, spec.Interval = QuantityMemoryUsed, KindLevel, g.pick("KiB", "kB", "B"), interval
+	case 18:
+		spec.Quantity, spec.Kind, spec.Unit = QuantityEnergy, KindCumulative, g.pick("kW", "W", "")
+	default:
+		spec.Quantity, spec.Kind, spec.Unit, spec.Interval = Quantity(g.pick("energy", "power", "cpu_used", "")), CounterKind(g.pick("level", "cumulative", "interval")), g.pick("Wh", "W", "MHz"), int64(g.rnd.Intn(8))
+	}
+	for _, other := range g.w.counters {
+		if other.asset == spec.Asset && !other.voided && other.spec.Role == RolePrimary && modelGroups[other.spec.Quantity] == modelGroups[spec.Quantity] && rnd.Intn(2) == 0 {
+			spec.Role = RoleRedundant
+		}
+	}
+	if rnd.Intn(8) == 0 {
+		spec.Meter = "m1"
+	}
+	switch rnd.Intn(30) {
+	case 0:
+		spec.Interval = 7
+	case 1:
+		spec.Interval = 0
+	}
+	return spec
+}
+
+func (g *generator) meterGroup() {
+	rnd := g.rnd
+	if rnd.Intn(3) == 0 {
+		id := g.pick("g0", "g1", "g2")
+		if len(g.w.groups) > 0 && rnd.Intn(4) > 0 {
+			id = g.w.groups[rnd.Intn(len(g.w.groups))].spec.ID
+		}
+		for _, reason := range []VoidReason{VoidReason(g.pick("wrong_report", "operator", "operator", "")), VoidReason(g.pick("wrong_report", "operator"))} {
+			state, err := g.r.VoidMeterGroup("ws1", "vc-1", id, reason)
+			want, wantErr := g.w.voidGroup(id, reason)
+			g.same("voidgroup", id, err, wantErr)
+			if state != want {
+				g.t.Fatal(state, want)
+			}
+		}
+		return
+	}
+	spec := MeterGroup{ID: g.pick("g0", "g1", "g2"), Asset: g.asset(), Group: g.pick("energy", "energy", "energy", "cpu_used", "memory_used", "heat"), Additive: rnd.Intn(4) > 0}
+	if len(g.w.counters) > 0 && rnd.Intn(4) > 0 {
+		chosen := g.w.counters[rnd.Intn(len(g.w.counters))]
+		spec.Asset = chosen.asset
+		if rnd.Intn(4) > 0 {
+			spec.Group = modelGroups[chosen.spec.Quantity]
+		}
+		for _, meter := range g.w.counters {
+			if meter.asset == spec.Asset && (rnd.Intn(5) == 0 || !meter.voided && meter.spec.Role == RolePrimary && modelGroups[meter.spec.Quantity] == spec.Group) {
+				spec.Members = append(spec.Members, meter.id)
+			}
+		}
+	}
+	for _, id := range []string{"c0", "c1", "c2", "c3"} {
+		if rnd.Intn(5) == 0 || len(spec.Members) == 0 && rnd.Intn(2) == 0 {
+			spec.Members = append(spec.Members, id)
+		}
+	}
+	if len(spec.Members) == 2 && rnd.Intn(3) == 0 {
+		spec.Members[0], spec.Members[1] = spec.Members[1], spec.Members[0]
+	}
+	if held := g.w.group(spec.ID); held != nil {
+		switch rnd.Intn(4) {
+		case 0:
+			spec = held.spec
+		case 1, 2:
+			spec = held.spec
+			spec.Additive = !spec.Additive
+		}
+	}
+	state, err := g.r.PutMeterGroup("ws1", "vc-1", spec)
+	want, wantErr := g.w.putGroup(spec)
+	g.same("group", spec.ID, err, wantErr)
+	if state != want {
+		g.t.Fatal(state, want)
+	}
+}
+
 func (g *generator) step() {
 	rnd := g.rnd
-	switch choice := rnd.Intn(100); {
+	choices := 100
+	if g.extended {
+		choices = 116
+	}
+	switch choice := rnd.Intn(choices); {
+	case choice >= 100:
+		g.meterGroup()
 	case choice < 10:
 		g.putAsset()
 	case choice < 24:
@@ -186,9 +291,9 @@ func (g *generator) step() {
 			g.same("voidspan", id, err, wantErr)
 		}
 	case choice < 48:
-		spec := Counter{ID: g.meter(), Asset: g.asset(), Unit: g.pick("Wh", "Wh", "kWh", "kW"), MaxGap: int64(rnd.Intn(8))}
+		spec := g.counterSpec()
 		if held := g.w.counter(spec.ID); held != nil && rnd.Intn(2) == 0 {
-			spec.Asset, spec.MaxGap, spec.Unit = held.asset, held.gap, map[int64]string{1: "Wh", 1000: "kWh"}[held.factor]
+			spec = held.spec
 		}
 		state, err := g.r.PutCounter("ws1", "vc-1", spec)
 		want, wantErr := g.w.putCounter(spec)
@@ -218,15 +323,26 @@ func (g *generator) step() {
 			return
 		}
 		owner := g.w.assets[meter.asset]
-		at, generation := owner.created, 1
+		at, generation, step := owner.created, 1, meter.spec.Interval
 		if rnd.Intn(3) == 0 {
 			at += int64(rnd.Intn(5))
+		}
+		if step > 0 {
+			at = (at/step + 1) * step
 		}
 		for at <= 42 {
 			var batch []mInput
 			for len(batch) < 4 && at <= 42 {
 				batch = append(batch, mInput{at: at, text: fmt.Sprintf("%d.%d", at*3, rnd.Intn(2)*5), generation: generation, revision: 1})
-				at += 1 + int64(rnd.Intn(int(meter.gap)))
+				if step > 0 {
+					batch[len(batch)-1].text = g.pick("0", "2", "2.5", "3", "4")
+					at += step
+					if rnd.Intn(6) == 0 {
+						at += step
+					}
+				} else {
+					at += 1 + int64(rnd.Intn(int(meter.gap)))
+				}
 				if rnd.Intn(25) == 0 {
 					at += meter.gap
 				}
@@ -287,11 +403,30 @@ func (g *generator) step() {
 }
 
 func total(out Result) (*big.Rat, bool) {
-	if out.Energy.Total == "" {
+	if out.Energy.Joules == "" {
 		return nil, false
 	}
-	value, _ := new(big.Rat).SetString(out.Energy.Total)
+	value, _ := new(big.Rat).SetString(out.Energy.Joules)
+	if out.Energy.Total != "" {
+		if hours, _ := new(big.Rat).SetString(out.Energy.Total); new(big.Rat).Mul(hours, big.NewRat(3600, 1)).Cmp(value) != 0 {
+			return nil, false
+		}
+	}
 	return value, true
+}
+
+func scoped(out Result) string {
+	text := fmt.Sprintf("p%d joules=%s", out.Profile, absent(out.Energy.Joules))
+	for _, entry := range out.Energy.Counters {
+		text += fmt.Sprintf(" %s:%s:%s=%s", entry.Counter, entry.Quantity, absent(string(entry.Role)), absent(entry.Joules))
+	}
+	for _, used := range out.Used {
+		text += fmt.Sprintf(" | %s %s %s%v %d/%d total=%s", used.Quantity, used.Unit, used.Result, used.Reasons, used.Covered, used.Uncovered, absent(used.Total))
+		for _, entry := range used.Counters {
+			text += fmt.Sprintf(" %s:%s=%s/%d", entry.Counter, absent(string(entry.Role)), absent(entry.Amount), entry.Seconds)
+		}
+	}
+	return text
 }
 
 func (g *generator) check() {
@@ -328,8 +463,24 @@ func (g *generator) check() {
 		}
 		got, err := g.r.Usage("ws1", "vc-1", id, tick(from), tick(to))
 		want, metered := g.w.usage(id, from, to)
-		if err != nil || cfg(got) != cfg(want) || en(got) != en(want) || got.Window != want.Window || got.Sequence != want.Sequence || got.Change != want.Change {
-			t.Fatalf("seed %d asset %s over [%d,%d):\n got %s | %s | %d %d/%d\nwant %s | %s | %d %d/%d (%v)", g.seed, id, from, to, cfg(got), en(got), got.Window, got.Sequence, got.Change, cfg(want), en(want), want.Window, want.Sequence, want.Change, err)
+		if err != nil || cfg(got) != cfg(want) || en(got) != en(want) || scoped(got) != scoped(want) || got.Window != want.Window || got.Sequence != want.Sequence || got.Change != want.Change {
+			t.Fatalf("seed %d asset %s over [%d,%d):\n got %s | %s | %s | %d %d/%d\nwant %s | %s | %s | %d %d/%d (%v)", g.seed, id, from, to, cfg(got), en(got), scoped(got), got.Window, got.Sequence, got.Change, cfg(want), en(want), scoped(want), want.Window, want.Sequence, want.Change, err)
+		}
+		for _, entry := range got.Energy.Counters {
+			if meter := g.w.counter(entry.Counter); meter == nil || modelGroups[meter.spec.Quantity] != "energy" || meter.asset != id {
+				t.Fatalf("seed %d asset %s: %s is listed under energy", g.seed, id, entry.Counter)
+			}
+		}
+		for _, used := range got.Used {
+			g.once("used/"+string(used.Quantity)+"/"+used.Result, id)
+			for _, reason := range used.Reasons {
+				g.once("reason/"+reason, id)
+			}
+			for _, entry := range used.Counters {
+				if meter := g.w.counter(entry.Counter); meter == nil || modelGroups[meter.spec.Quantity] != string(used.Quantity) {
+					t.Fatalf("seed %d asset %s: %s is listed under %s", g.seed, id, entry.Counter, used.Quantity)
+				}
+			}
 		}
 		g.once("config/"+got.Configuration.Result, id)
 		g.once("energy/"+got.Energy.Result, id)
@@ -362,21 +513,31 @@ func (g *generator) check() {
 				last = owner.deleted
 			}
 			for _, meter := range g.w.counters {
-				if meter.asset != id || meter.voided {
+				if meter.asset != id || meter.voided || meter.spec.Role != RolePrimary || modelGroups[meter.spec.Quantity] != "energy" {
 					continue
 				}
 				var inside []*mReading
 				for _, held := range g.w.live(meter.id) {
-					if held.at >= first && held.at <= last {
+					if held.at-meter.spec.Interval >= first && held.at <= last {
 						inside = append(inside, held)
 					}
 				}
-				if len(inside) > 1 {
+				switch {
+				case meter.spec.Kind == KindCumulative && len(inside) > 1:
 					sum.Add(sum, new(big.Rat).SetFrac(new(big.Int).Sub(inside[len(inside)-1].micro, inside[0].micro), big.NewInt(1000000)))
+				case meter.spec.Kind != KindCumulative:
+					for _, held := range inside {
+						amount := new(big.Int).Set(held.micro)
+						if meter.spec.Kind == KindLevel {
+							amount.Mul(amount, big.NewInt(meter.spec.Interval))
+						}
+						sum.Add(sum, new(big.Rat).SetFrac(amount, big.NewInt(1000000)))
+					}
+					g.once("oracle/"+string(meter.spec.Kind), id)
 				}
 			}
 			if value, present := total(got); !present || value.Cmp(sum) != 0 {
-				t.Fatalf("seed %d asset %s: a complete total of %s, last less first gives %s", g.seed, id, got.Energy.Total, sum.FloatString(6))
+				t.Fatalf("seed %d asset %s: a complete total of %s J, last less first gives %s", g.seed, id, got.Energy.Joules, sum.FloatString(6))
 			}
 			g.once("oracle", id)
 		}
@@ -418,11 +579,27 @@ func (g *generator) check() {
 		perCounter := func(out Result) map[string]*big.Rat {
 			found := map[string]*big.Rat{}
 			for _, entry := range out.Energy.Counters {
-				if entry.Energy != "" {
-					found[entry.Counter], _ = new(big.Rat).SetString(entry.Energy)
+				if entry.Joules != "" {
+					found[entry.Counter], _ = new(big.Rat).SetString(entry.Joules)
+				}
+			}
+			for _, used := range out.Used {
+				for _, entry := range used.Counters {
+					if entry.Amount != "" {
+						found[entry.Counter], _ = new(big.Rat).SetString(entry.Amount)
+					}
 				}
 			}
 			return found
+		}
+		var listed []string
+		for _, entry := range got.Energy.Counters {
+			listed = append(listed, entry.Counter)
+		}
+		for _, used := range got.Used {
+			for _, entry := range used.Counters {
+				listed = append(listed, entry.Counter)
+			}
 		}
 		union, a, b := perCounter(got), perCounter(left), perCounter(right)
 		crossing := map[string]bool{}
@@ -432,22 +609,25 @@ func (g *generator) check() {
 				crossing[part.meter] = true
 			}
 		}
-		for _, entry := range got.Energy.Counters {
+		for _, counter := range listed {
 			sum := new(big.Rat)
 			for _, side := range []map[string]*big.Rat{a, b} {
-				if side[entry.Counter] != nil {
-					sum.Add(sum, side[entry.Counter])
+				if side[counter] != nil {
+					sum.Add(sum, side[counter])
 				}
 			}
-			over := union[entry.Counter]
+			over := union[counter]
 			if over == nil {
 				over = new(big.Rat)
 			}
-			if order := over.Cmp(sum); order < 0 || (order != 0 && !crossing[entry.Counter]) {
-				t.Fatalf("seed %d asset %s counter %s: %s over the union, %s over the parts at %d", g.seed, id, entry.Counter, over.FloatString(6), sum.FloatString(6), middle)
+			if order := over.Cmp(sum); order < 0 || (order != 0 && !crossing[counter]) {
+				t.Fatalf("seed %d asset %s counter %s: %s over the union, %s over the parts at %d", g.seed, id, counter, over.FloatString(6), sum.FloatString(6), middle)
 			}
-			if crossing[entry.Counter] {
+			if crossing[counter] {
 				g.once("crossing", id)
+			}
+			if kind := g.w.counter(counter).spec.Kind; kind != KindCumulative && over.Sign() > 0 {
+				g.once("additive/"+string(kind), id)
 			}
 		}
 	}
@@ -524,12 +704,12 @@ func TestRandomHistoriesAgainstAModelAndInvariants(t *testing.T) {
 	reached := map[string]int{}
 	limits := Limits{Sources: 1, Assets: 4, Spans: 5, Counters: 2, Readings: 60, Batch: 4, Page: 3, MaxPeriod: 40 * day, MaxGap: 6}
 	now := int64(start.Sub(at(0)) / time.Second)
-	for seed := int64(1); seed <= 300; seed++ {
+	for seed := int64(1); seed <= 900; seed++ {
 		r, err := NewRegistry(limits, func() time.Time { return start })
 		if err != nil {
 			t.Fatal(err)
 		}
-		g := &generator{t: t, rnd: rand.New(rand.NewSource(seed)), r: r, w: newWorld(limits, now), seed: seed, reached: reached, counted: map[string]bool{}}
+		g := &generator{t: t, rnd: rand.New(rand.NewSource(seed)), r: r, w: newWorld(limits, now), seed: seed, reached: reached, counted: map[string]bool{}, extended: seed > 300}
 		for step := 0; step < 110; step++ {
 			g.step()
 			if step%6 == 5 {
@@ -554,6 +734,11 @@ func TestRandomHistoriesAgainstAModelAndInvariants(t *testing.T) {
 		"voidreading/" + kindOf(ErrInvalid), "voidreading/" + kindOf(ErrNotFound), "voidreading/" + kindOf(ErrConflict), "voidreading/" + kindOf(ErrRejected)} {
 		least[key] = 15
 	}
+	for _, key := range []string{"reason/" + RoleUnstated, "reason/" + MetersDisagree, "group/ok", "voidgroup/ok", "used/cpu_used/complete", "used/memory_used/complete", "oracle/interval", "oracle/level", "additive/interval", "additive/level",
+		"group/" + kindOf(ErrInvalid), "group/" + kindOf(ErrNotFound), "group/" + kindOf(ErrConflict), "group/" + kindOf(ErrRejected), "voidgroup/" + kindOf(ErrConflict)} {
+		least[key] = 10
+	}
+	least["reason/"+MetersDisagree] = 3
 	keys := make([]string, 0, len(least))
 	for key := range least {
 		keys = append(keys, key)

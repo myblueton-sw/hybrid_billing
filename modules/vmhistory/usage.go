@@ -120,98 +120,12 @@ func union(parts []stretch, from, to time.Time) int64 {
 	return total
 }
 
-func shared(parts []stretch) bool {
-	sort.Slice(parts, func(a, b int) bool { return parts[a].from.Before(parts[b].from) })
-	var best time.Time
-	for _, part := range parts {
-		if part.from.Before(best) {
-			return true
-		}
-		best = part.to
-	}
-	return false
-}
-
-func energy(owner *asset, from, to time.Time, window int64) Energy {
-	out := Energy{Result: Incomplete, Uncovered: window}
-	var all, inside []stretch
-	var paired []stretch
-	found := map[string]bool{}
-	total := new(big.Int)
-	contributes := false
-	meters := 0
-	for _, meter := range owner.counters {
-		if meter.state != Live {
-			continue
-		}
-		meters++
-		entry := CounterEnergy{Counter: meter.spec.ID}
-		sum := new(big.Int)
-		counted := false
-		first := sort.Search(len(meter.live), func(index int) bool { return meter.live[index].spec.At.After(from) })
-		if first > 0 {
-			first--
-		}
-		for index := first; index+1 < len(meter.live); index++ {
-			a, b := meter.live[index], meter.live[index+1]
-			if !a.spec.At.Before(to) {
-				break
-			}
-			part := stretch{from: a.spec.At, to: b.spec.At}
-			all = append(all, part)
-			switch {
-			case a.spec.Generation != b.spec.Generation:
-				found[CounterReset] = true
-			case b.micro.Cmp(a.micro) < 0:
-				found[CounterDecrease] = true
-			case int64(b.spec.At.Sub(a.spec.At)/time.Second) > meter.spec.MaxGap:
-				found[CounterGap] = true
-			default:
-				paired = append(paired, part)
-				if a.spec.At.Before(from) || b.spec.At.After(to) {
-					found[BoundaryNotRead] = true
-					continue
-				}
-				inside = append(inside, part)
-				sum.Add(sum, new(big.Int).Sub(b.micro, a.micro))
-				entry.Seconds += int64(b.spec.At.Sub(a.spec.At) / time.Second)
-				counted = true
-			}
-		}
-		if counted {
-			entry.Energy = wattHours(sum)
-			total.Add(total, sum)
-			contributes = true
-		}
-		out.Counters = append(out.Counters, entry)
-	}
-	if meters == 0 {
-		out.Reasons = []string{NoCounter}
-		return out
-	}
-	out.Covered = union(inside, from, to)
-	out.Uncovered = window - out.Covered
-	found[CountersOverlap] = shared(paired)
-	found[NotRead] = union(all, from, to) < window
-	for _, reason := range []string{CountersOverlap, CounterReset, CounterDecrease, CounterGap, BoundaryNotRead, NotRead} {
-		if found[reason] {
-			out.Reasons = append(out.Reasons, reason)
-		}
-	}
-	if contributes && !found[CountersOverlap] {
-		out.Total = wattHours(total)
-	}
-	if len(out.Reasons) == 0 {
-		out.Result = Complete
-	}
-	return out
-}
-
 func (r *Registry) Usage(workspaceID, name, id string, from, to time.Time) (Result, error) {
 	_, built := r.tick()
 	if !built || !validID(workspaceID) || !validID(name) || !validID(id) || !instant(from) || !instant(to) || !to.After(from) || to.Round(0).Sub(from.Round(0)) > r.limits.MaxPeriod {
 		return Result{}, ErrInvalid
 	}
+	settings := r.gauge()
 	sources, unlock := r.enter(workspaceID)
 	defer unlock()
 	home := sources[name]
@@ -223,12 +137,18 @@ func (r *Registry) Usage(workspaceID, name, id string, from, to time.Time) (Resu
 	if !owner.spec.Deleted.IsZero() {
 		end = earlier(end, owner.spec.Deleted)
 	}
-	out := Result{Asset: id, Sequence: home.sequence, Change: owner.change, Configuration: Configuration{Result: NotApplicable}, Energy: Energy{Result: NotApplicable}}
+	out := Result{Asset: id, Sequence: home.sequence, Change: owner.change, Configuration: Configuration{Result: NotApplicable}, Energy: Energy{Result: NotApplicable}, Profile: settings.version}
 	if !end.After(start) {
 		return out, nil
 	}
 	out.WindowStart, out.WindowEnd, out.Window = start, end, int64(end.Sub(start)/time.Second)
 	out.Configuration = configuration(owner, start, end, out.Window)
-	out.Energy = energy(owner, start, end, out.Window)
+	measured, present := measure(owner, GroupEnergy, start, end, out.Window, settings)
+	out.Energy = energyOf(measured, present, out.Window)
+	for _, group := range usedGroups {
+		if measured, present := measure(owner, group, start, end, out.Window, settings); present {
+			out.Used = append(out.Used, usedOf(measured, group))
+		}
+	}
 	return out, nil
 }

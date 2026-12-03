@@ -423,3 +423,15 @@ The bounded re-review of `a89306d9` returned APPROVE WITH CONDITIONS, K1-K6. All
 | K5 bytes kept by the server keeper; registration fields | Window bytes never go to `keepFile`, are dropped after apply and marked unavailable; `system:collector`, scan and bodies `not_run`, syntax `passed` | 2 "Provenance", "Capacity"; 3; step 6 |
 | K6 false `use_pending` while energy charge is off | `UseExpected` on each record; reconciliation only for records that expect a use; switching on applies to new records | 2 "Single use"; step 10 |
 | Front matter | `status: draft` kept, as the merged HYB-195 design (`docs/features/HYB-195/design.md:5`) and `knowledge-format.md:8` allow; `ticket` and `updated` kept | front matter |
+
+## Step 2 review carry-forwards
+
+Financial and DBA review of step 2: APPROVE WITH NOTES. All six implementation deviations were accepted (energy/cumulative/primary wrapper for HB-200 tests, `meter_still` on hosts only, empty Wh total when not a whole number of µWh, defaults with `Profile = 0` when no profile is installed, required `Kind`, epoch siblings matching on longest gap).
+
+- **Steps 7 to 12.** Settlement, aggregates, attribution and `energyuse` read `Joules` only, never `Total` or `CounterEnergy.Energy`; steps 10 and 12 state this in their reads and the public contract.
+- **Steps 8 to 10.** A record that must cite a profile version refuses, or is not written, when `Profile = 0`.
+- **Step 7 (N1).** A still member of an additive group makes the energy group `meter_still`; an accepted loss must not drop the other members' energy. Scope it to the still member or define how groups and `meter_still` combine.
+- **Steps 3 and 12 (N2).** `PutMeterGroup` and `VoidMeterGroup` turn a withheld overlap into a summed total and must be two-person before any caller or command is wired.
+- **Step 3 (N3).** "Host alive" means within the asset's lifetime until power state and placement exist; a powered-off host reads as `meter_still`, which is conservative.
+- **Step 7 or 12 (N4).** Rolling an epoch out of an additive group withholds the total until the group is voided and re-declared naming both epochs; document the procedure.
+- **Tests (N5).** Add property coverage keys for a summed additive group and for epochs; `meter_still` stays covered by example tests only.

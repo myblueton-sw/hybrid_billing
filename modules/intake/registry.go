@@ -67,6 +67,7 @@ type workspace struct {
 	subjects  map[Subject]*subject
 	gone      map[string]Tombstone
 	records   int
+	windows   int
 	sequence  uint64
 }
 
@@ -181,6 +182,9 @@ func fingerprint(s Spec, declared map[string]decimal.Decimal) string {
 	for _, currency := range stated {
 		fields = append(fields, currency, s.StatedTotals[currency])
 	}
+	if s.Subject.Purpose == PurposeVMHistory {
+		fields = append(fields, "\x02", s.Subject.Purpose)
+	}
 	return strings.Join(fields, "\x00")
 }
 
@@ -199,6 +203,9 @@ func (r *Registry) shape(s Spec) (map[string]decimal.Decimal, error) {
 	}
 	if !s.Scan.known() || !s.Syntax.known() || !s.Bodies.known() {
 		return nil, ErrInvalid
+	}
+	if s.Subject.Purpose == PurposeVMHistory {
+		return nil, windowShape(s)
 	}
 	switch s.Role {
 	case Original:
@@ -257,6 +264,15 @@ func (r *Registry) shape(s Spec) (map[string]decimal.Decimal, error) {
 		return nil, ErrInvalid
 	}
 	return declared, nil
+}
+
+func windowShape(s Spec) error {
+	rowless := s.Role == Original && s.Kind == LocatorKeys && s.Holds == Empty && s.Chunks == 0 && s.Rows == 0 && len(s.Sums) == 0 && s.Totals == ""
+	unstated := s.Sender == "" && s.Recipient == "" && s.OriginalNumber == "" && len(s.StatedTotals) == 0 && s.Extractor == Actor{}
+	if !rowless || !unstated || s.Collection == "" || s.Uploader.Kind != System || !validID(s.Uploader.ID) {
+		return ErrInvalid
+	}
+	return nil
 }
 
 func (r *Registry) stated(s Spec) error {
@@ -336,12 +352,13 @@ func (r *Registry) Register(s Spec) (State, []string, error) {
 	s.StatedTotals = normalized(r.profile, s.StatedTotals)
 	print := fingerprint(s, declared)
 	link, linkErr := r.admitLink(s, now)
-	if !reserve(&r.artifacts, 1, int64(r.limits.TotalArtifacts)) {
+	window := s.Subject.Purpose == PurposeVMHistory
+	if !window && !reserve(&r.artifacts, 1, int64(r.limits.TotalArtifacts)) {
 		return "", nil, ErrLimit
 	}
 	kept := false
 	defer func() {
-		if !kept {
+		if !kept && !window {
 			r.artifacts.Add(-1)
 		}
 	}()
@@ -383,7 +400,7 @@ func (r *Registry) Register(s Spec) (State, []string, error) {
 			return "", nil, ErrRejected
 		}
 	}
-	if len(ws.artifacts) >= r.limits.Artifacts {
+	if window && ws.windows >= r.limits.VMHistoryArtifacts || !window && len(ws.artifacts)-ws.windows >= r.limits.Artifacts {
 		return "", nil, ErrLimit
 	}
 	if doc == nil {
@@ -412,6 +429,9 @@ func (r *Registry) Register(s Spec) (State, []string, error) {
 		made.rows = nil
 	}
 	ws.artifacts[s.ID] = made
+	if window {
+		ws.windows++
+	}
 	doc.artifacts = append(doc.artifacts, made)
 	ws.touch(made)
 	kept = true

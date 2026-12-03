@@ -63,7 +63,8 @@ func candidatePage(limits normalize.Limits) int {
 func (s AccessSettings) intakeLimits(page int) intake.Limits {
 	return intake.Limits{MaxSize: int64(s.IntakeMaxFileMiB) * mib, MaxRatio: int64(s.IntakeMaxRatio), Chunks: s.IntakeRecords, ChunkRecords: s.IntakeChunkRows,
 		Artifacts: s.IntakeArtifacts, Records: s.IntakeRecords, Manifests: s.IntakeManifests, Page: page, Listed: intakeListed,
-		TotalArtifacts: s.IntakeArtifactsTotal, TotalRecords: s.IntakeRecordsTotal, AllowBehind: s.IntakeBlockBehind == 0, AllowSameBytes: s.IntakeBlockSameBytes == 0}
+		TotalArtifacts: s.IntakeArtifactsTotal, TotalRecords: s.IntakeRecordsTotal, AllowBehind: s.IntakeBlockBehind == 0, AllowSameBytes: s.IntakeBlockSameBytes == 0,
+		VMHistoryArtifacts: s.VMHistoryArtifacts}
 }
 
 func (s AccessSettings) sourceFileLimits() sourcefile.Limits {

@@ -82,6 +82,9 @@ func (r *Registry) sweep(ws *workspace, id string, now time.Time, unsealed, rete
 	doomed := map[*artifact]bool{}
 	for name, a := range ws.artifacts {
 		var limit time.Duration
+		if a.spec.Subject.Purpose == PurposeVMHistory {
+			continue
+		}
 		switch a.state {
 		case Staging, Rejected, Inconsistent, Abandoned:
 			limit = unsealed
@@ -165,7 +168,7 @@ func (r *Registry) Fits(limits Limits) error {
 	r.mu.Unlock()
 	for _, ws := range spaces {
 		ws.mu.Lock()
-		over := len(ws.artifacts) > limits.Artifacts || ws.records > limits.Records
+		over := len(ws.artifacts)-ws.windows > limits.Artifacts || ws.windows > limits.VMHistoryArtifacts || ws.records > limits.Records
 		for _, sub := range ws.subjects {
 			over = over || len(sub.manifests)-sub.evicted > limits.Manifests
 		}

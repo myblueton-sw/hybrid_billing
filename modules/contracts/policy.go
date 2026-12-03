@@ -23,12 +23,12 @@ const (
 const MaxGraceDays = 366
 
 type Policy struct {
-	From      Day
-	Days      DayBasis
-	Suspended SuspendedRule
-	Remainder Remainder
-	GraceDays int
-	Cycle     Cycle
+	From      Day           `json:"from,omitzero"`
+	Days      DayBasis      `json:"day_basis"`
+	Suspended SuspendedRule `json:"suspended"`
+	Remainder Remainder     `json:"remainder"`
+	GraceDays int           `json:"grace_days"`
+	Cycle     Cycle         `json:"billing_cycle"`
 }
 
 func (p Policy) valid() bool {
@@ -52,6 +52,19 @@ func (d Day) PeriodStart(cycle Cycle) bool {
 		return (int(date.Month())-1)%3 == 0
 	}
 	return false
+}
+
+func billingPeriod(period Interval, cycle Cycle) bool {
+	if !period.start.PeriodStart(cycle) {
+		return false
+	}
+	months := 1
+	if cycle == Quarterly {
+		months = 3
+	}
+	next := period.start.date().AddDate(0, months, 0)
+	end, err := NewDay(next.Year(), int(next.Month()), next.Day())
+	return err == nil && end == period.end
 }
 
 type version struct {
@@ -99,7 +112,7 @@ func (r *Registry) SetPolicy(workspace, id string, expected uint64, write string
 	if err != nil || replay {
 		return outcome, err
 	}
-	now := r.clock()
+	now := r.now()
 	if !policy.valid() || !policy.From.Valid() || !today.Valid() {
 		return Outcome{}, ErrInvalid
 	}
@@ -118,6 +131,9 @@ func (r *Registry) SetPolicy(workspace, id string, expected uint64, write string
 	}
 	if !r.room(found, false) {
 		return Outcome{}, ErrLimit
+	}
+	if err := r.note(workspace, id, found, record, found.state, now); err != nil {
+		return Outcome{}, err
 	}
 	next := found.sequence + 1
 	for index := range found.policies {
@@ -139,7 +155,7 @@ func (r *Registry) Void(workspace, id string, expected uint64, write string, tod
 	if err != nil || replay {
 		return outcome, err
 	}
-	now := r.clock()
+	now := r.now()
 	if !today.Valid() {
 		return Outcome{}, ErrInvalid
 	}
@@ -155,6 +171,9 @@ func (r *Registry) Void(workspace, id string, expected uint64, write string, tod
 	}
 	if !r.room(found, true) {
 		return Outcome{}, ErrLimit
+	}
+	if err := r.note(workspace, id, found, record, PendingFinal, now); err != nil {
+		return Outcome{}, err
 	}
 	next := found.sequence + 1
 	for index := range found.events {
@@ -194,6 +213,9 @@ func (r *Registry) ProrateAt(p decimal.Profile, workspace, id string, at uint64,
 	policy, held := PolicyOn(versions, period.start)
 	if !held {
 		return Result{}, ErrPolicyMissing
+	}
+	if !billingPeriod(period, policy.Cycle) {
+		return Result{}, ErrNotPeriod
 	}
 	for _, later := range versions {
 		if period.start.Before(later.From) && later.From.Before(period.end) {

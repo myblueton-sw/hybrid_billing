@@ -355,15 +355,12 @@ func TestAPolicyVersionNeverChangesAnEarlierAnswer(t *testing.T) {
 					if !period.start.Before(from) || row[index] == answers[current][index] {
 						continue
 					}
-					old, _ := PolicyOn(versions, from)
-					added, _ := PolicyOn(mustPolicies(t, b), from)
-					monthly := period.Days() < 32
-					if monthly || row[index] != ErrPolicyChanges.Error() || old.Cycle != Monthly || added.Cycle != Monthly {
-						t.Fatalf("round %d: a version from %s changed the answer for %s: %s -> %s", round, from, period, answers[current][index], row[index])
-					}
-					reached["a quarter that is not a billing period straddled"]++
+					t.Fatalf("round %d: a version from %s changed the answer for %s: %s -> %s", round, from, period, answers[current][index], row[index])
 				}
 				reached["versions"]++
+			}
+			for _, text := range row {
+				reached["answer "+map[bool]string{true: "refused as not a period", false: "other"}[text == ErrNotPeriod.Error()]]++
 			}
 			answers = append(answers, row)
 		}
@@ -376,7 +373,8 @@ func TestAPolicyVersionNeverChangesAnEarlierAnswer(t *testing.T) {
 			t.Fatalf("round %d: the answer before the first write is %s", round, answers[0][0])
 		}
 	}
-	for _, name := range []string{"versions", "refused", "version monthly to quarterly", "version quarterly to monthly", "version monthly to monthly", "version quarterly to quarterly"} {
+	for _, name := range []string{"versions", "refused", "version monthly to quarterly", "version quarterly to monthly", "version monthly to monthly", "version quarterly to quarterly",
+		"answer refused as not a period", "answer other"} {
 		if reached[name] < 30 {
 			t.Errorf("%s was reached %d times", name, reached[name])
 		}

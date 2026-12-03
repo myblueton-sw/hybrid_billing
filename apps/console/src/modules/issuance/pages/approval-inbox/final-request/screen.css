@@ -16,7 +16,6 @@
 .b09-final-actions button{min-inline-size:10rem;}
 .b09-final-outcome{padding-block:var(--space-24);border-block-end:1px solid var(--border-row)}
 @media(max-width:700px){.b09-final-summary dl>div{grid-template-columns:minmax(0,1fr);gap:var(--space-4)}.b09-final-actions{flex-direction:column}.b09-final-actions button{inline-size:100%;min-block-size:var(--control-h)}}
-.b09-final-actions button.primary,.b09-final-actions button.primary:hover:not(:disabled),.b09-final-actions button.primary:disabled{border-color:var(--border-control)}
 
 .b09-results .b09-final-summary dl>div:last-child{border-block-end:1px solid var(--border-row)}
 .b09-final-summary ul{list-style:none;padding-inline-start:0;display:grid;gap:var(--space-4)}

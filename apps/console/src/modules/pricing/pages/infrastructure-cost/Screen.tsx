@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { SignedOut, requeryBlock } from "../../../../shared/state-view/SignedOut";
+import { Denied, SignedOut, isDenied, requeryBlock } from "../../../../shared/state-view/SignedOut";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
 import SlowReadHint from "../../../../shared/SlowReadHint";
 import { setNavigationGuard } from "../../../../shared/navigation";
@@ -297,7 +297,7 @@ export default function Screen({
         )}
       </p>
       <div className="infra-actions">
-        <button id="infra-save" className="infra-primary" onClick={persist}>
+        <button id="infra-save" className="primary" onClick={persist}>
           {t(l, "Save review draft", "검토 초안 저장", "حفظ مسودة المراجعة")}
         </button>
         <button onClick={discard}>
@@ -402,7 +402,8 @@ export default function Screen({
         </p>
       )}
       {current?.error === "unauthenticated" && <SignedOut l={l} />}
-      {current?.error && current.error !== "unauthenticated" && (
+      {isDenied(current?.error) && <Denied l={l} />}
+      {current?.error && current.error !== "unauthenticated" && !isDenied(current.error) && (
         <div className="infra-feedback" role="alert">
           <h2>
             {t(l, "Source unavailable", "원천 조회 불가", "المصدر غير متاح")}

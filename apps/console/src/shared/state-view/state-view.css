@@ -4,9 +4,9 @@
   box-sizing: border-box;
   margin-block: var(--space-16) 0;
   padding: var(--space-16) var(--space-16);
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-container);
   border-radius: 0;
-  background: var(--surface-page);
+  background: none;
   box-shadow: none;
 }
 [lang="ar"] .state-view {
@@ -21,6 +21,25 @@
 .state-view:focus-visible {
   outline: var(--hb-focus-w) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
+}
+.state-view-skeleton {
+  display: grid;
+  gap: var(--space-8);
+  margin-block: 0 var(--space-12);
+}
+.state-view-skeleton > span {
+  display: block;
+  block-size: var(--space-16);
+  background: var(--surface-muted);
+}
+.state-view-skeleton > span:nth-child(1) {
+  inline-size: min(100%, 32ch);
+}
+.state-view-skeleton > span:nth-child(2) {
+  inline-size: min(100%, 56ch);
+}
+.state-view-skeleton > span:nth-child(3) {
+  inline-size: min(100%, 44ch);
 }
 .state-view-head {
   display: flex;

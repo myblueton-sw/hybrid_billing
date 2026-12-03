@@ -205,7 +205,7 @@ export function LocalForm({
       >
         <div className="security-fields">{children}</div>
         <div className="security-actions">
-          <button type="submit">{say(l, common.check)}</button>
+          <button type="submit" className="primary">{say(l, common.check)}</button>
           <button type="button" onClick={clear}>
             {say(l, common.clear)}
           </button>

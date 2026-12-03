@@ -13,6 +13,8 @@ import "@fontsource/ibm-plex-mono/400.css";
 import "../../../packages/design-system/styles/tokens.css";
 import "../../../packages/design-system/styles/console.css";
 import "./shared/styles.css";
+import "./shared/table/table.css";
+import "./shared/boxes.css";
 import "./shared/screen-layout.css";
 import "./app/header.css";
 import "./app/entry.css";

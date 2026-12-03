@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { SignedOut, signInHref, PreviewLabel, requeryBlock, isSignedOut } from "./SignedOut";
+import { SignedOut, signInHref, PreviewLabel, requeryBlock, isSignedOut, Denied, isDenied } from "./SignedOut";
 import { guidance, misc, titles } from "./copy";
 import { ServiceContext, type ServiceSession } from "../../service/context";
 
@@ -60,4 +60,22 @@ test("requery controls are blocked only while signed out and point at the reason
   assert.equal(isSignedOut({ code: "unauthenticated" }), true);
   assert.equal(isSignedOut({ code: "scope_denied" }), false);
   assert.equal(isSignedOut(null), false);
+});
+
+test("a refused permission has its own denied state with no retry and no raw code", () => {
+  for (const [l, i] of [["en", 0], ["ko", 1], ["ar", 2]] as const) {
+    const html = renderToStaticMarkup(createElement(Denied, { l }));
+    assert.match(html, /data-kind="denied"/);
+    assert.ok(html.includes(titles.denied[i]));
+    assert.ok(html.includes(misc.readDenied[i]));
+    assert.equal(html.includes(guidance.denied[i]), false);
+    assert.match(html, /role="alert"/);
+    assert.equal(/<button|service_unavailable|permission_denied/.test(html), false);
+    const overview = renderToStaticMarkup(createElement(Denied, { l, guidance: misc.overviewDenied }));
+    assert.ok(overview.includes(misc.overviewDenied[i]));
+  }
+  assert.equal(isDenied("permission_denied"), true);
+  assert.equal(isDenied({ code: "scope_denied" }), true);
+  assert.equal(isDenied("service_unavailable"), false);
+  assert.equal(isDenied("unauthenticated"), false);
 });

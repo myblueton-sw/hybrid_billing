@@ -1,0 +1,82 @@
+.section-rule {
+  min-inline-size: 0;
+  margin-block: var(--space-section) 0;
+  padding-block-start: var(--space-16);
+  border-block-start: 1px solid var(--border-divider);
+}
+.section-rule > :is(h2, header > h2):first-child,
+.section-rule > header:first-child h2 {
+  margin-block: 0 var(--space-12);
+  font-size: var(--text-18);
+  font-weight: var(--weight-strong);
+  line-height: var(--text-18-lh);
+}
+.box-panel,
+.panel {
+  min-inline-size: 0;
+  padding: var(--space-16);
+  background: none;
+  border: 1px solid var(--border-container);
+  border-radius: 0;
+}
+:is(.box-panel, .panel) :is(.box-panel, .panel) {
+  padding: 0;
+  border: 0;
+}
+.box-notice {
+  margin-block: var(--space-16);
+  padding: var(--space-12) var(--space-16);
+  background: var(--surface-muted);
+  border: 0;
+  color: var(--text-body);
+}
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  margin-block: 0 var(--space-16);
+  overflow: hidden;
+  border-block: 1px solid var(--border-divider);
+}
+.kpi-strip > * {
+  min-inline-size: 0;
+  margin-block-start: -1px;
+  margin-inline-start: -1px;
+  padding: var(--space-16) var(--space-12);
+  border-block-start: 1px solid var(--border-divider);
+  border-inline-start: 1px solid var(--border-divider);
+}
+.kpi-label {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--text-14);
+  font-weight: var(--weight-strong);
+  line-height: var(--text-14-lh);
+}
+.kpi-value {
+  display: block;
+  margin-block-start: var(--space-4);
+  color: var(--text-body);
+  font-size: var(--text-24);
+  font-weight: var(--weight-strong);
+  line-height: var(--text-24-lh);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+:where(p) {
+  max-inline-size: 72ch;
+}
+:where(html[dir="rtl"] p) {
+  max-inline-size: 60ch;
+}
+:where(td, th, dd, li, label) :where(p) {
+  max-inline-size: none;
+}
+@media (min-width: 1280px) {
+  .box-panel,
+  .panel {
+    padding: var(--space-24);
+  }
+  :is(.box-panel, .panel) :is(.box-panel, .panel) {
+    padding: 0;
+  }
+}

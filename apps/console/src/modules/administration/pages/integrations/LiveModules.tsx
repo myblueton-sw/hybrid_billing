@@ -7,7 +7,7 @@ import {
   refusedByList, refusedLicense, refusedValues,
   type Change, type ChangeKind, changeKinds,
 } from "./live-model";
-import { Code, Known, ListOr, MarkText, Num, Prose, Who, fsi, ltr, stamp } from "./live-format";
+import { Code, Known, ListOr, MarkText, Num, Prose, UnknownCode, Who, fsi, ltr, stamp } from "./live-format";
 import { CommandForm, RowNote, blockerLines, plain, useOpen, type Blocker, type Shared } from "./LiveCommand";
 import { LicenseLine, Marked, Proposals, keptLicenseText } from "./LiveProposals";
 import { installApplies, lostAny, lostRight } from "./live-rights";
@@ -316,7 +316,7 @@ function Capabilities({ l, v }: { l: Locale; v: PluginVersion }) {
       {(list) =>
         list.map((c, n) => {
           const cap = capabilityOf(c);
-          return <span key={c + n} className="live-sub">{"raw" in cap ? <>{k.unknown(l)} ({ltr(cap.raw)})</> : <>{k.capability(l, cap.kind)}: {ltr(cap.target)}</>}</span>;
+          return <span key={c + n} className="live-sub">{"raw" in cap ? <UnknownCode l={l} code={cap.raw} /> : <>{k.capability(l, cap.kind)}: {ltr(cap.target)}</>}</span>;
         })
       }
     </ListOr>

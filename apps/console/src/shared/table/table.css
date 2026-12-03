@@ -1,0 +1,152 @@
+.table-wrap {
+  max-height: 640px;
+  overflow: auto;
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  scrollbar-gutter: stable;
+}
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: start;
+  white-space: nowrap;
+}
+th {
+  height: var(--control-h);
+  padding: var(--space-8) var(--space-12);
+  background: var(--surface-muted);
+  border-bottom: 1px solid var(--border-container);
+  color: var(--text-body);
+  font-size: var(--text-14);
+  font-weight: var(--weight-strong);
+  line-height: var(--text-14-lh);
+  text-align: start;
+}
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  white-space: normal;
+  overflow-wrap: normal;
+}
+td {
+  height: var(--control-h);
+  padding: var(--space-8) var(--space-12);
+  border-bottom: 1px solid var(--border-divider);
+  font-size: var(--ui-size);
+  font-variant-numeric: tabular-nums;
+}
+tbody tr:last-child > :is(td, th) {
+  border-bottom: 0;
+}
+tbody tr:hover > :is(td, th),
+tbody tr:hover > :is(td, th):first-child,
+tbody tr:is([aria-selected="true"], [aria-current="true"], [aria-current="page"]) > :is(td, th),
+tbody tr:is([aria-selected="true"], [aria-current="true"], [aria-current="page"]) > :is(td, th):first-child,
+tbody tr:has(> td > input[type="checkbox"]:checked) > :is(td, th) {
+  background: var(--surface-active);
+}
+tbody tr:is([aria-selected="true"], [aria-current="true"], [aria-current="page"]) > :is(td, th) {
+  font-weight: var(--weight-strong);
+}
+td:first-child:has(> input[type="checkbox"]) {
+  width: 48px;
+}
+td a {
+  text-decoration: none;
+}
+td a:hover {
+  text-decoration: underline;
+}
+.th-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.cell-secondary {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--text-14);
+  font-weight: var(--weight-regular);
+  line-height: var(--text-14-lh);
+  white-space: normal;
+}
+html[dir="rtl"] :is(td, th) :is(.cell-secondary, small, .live-sub, .pv-sub, .muted) {
+  line-height: calc(var(--text-14) * var(--text-14-lh));
+}
+.cell-id {
+  font-family: var(--hb-font-mono);
+  font-size: var(--text-mono-14);
+  line-height: var(--text-mono-14-lh);
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+:is(td, th).cell-num,
+.cell-num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.data-table {
+  table-layout: fixed;
+}
+.data-table :is(td, th) {
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.data-table .cell-id {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.data-table .cell-num {
+  white-space: nowrap;
+}
+.data-table col.col-select {
+  inline-size: 48px;
+}
+.data-table col.col-id {
+  inline-size: 24ch;
+}
+.data-table col.col-name {
+  inline-size: 28ch;
+}
+.data-table col.col-detail {
+  inline-size: 22ch;
+}
+.data-table col.col-state {
+  inline-size: 16ch;
+}
+.data-table col.col-date {
+  inline-size: 18ch;
+}
+.data-table col.col-count {
+  inline-size: 8ch;
+}
+.data-table col.col-amount {
+  inline-size: 20ch;
+}
+@media (max-width: 1023px) {
+  .table-wrap {
+    max-height: 520px;
+  }
+}
+@media (max-width: 639px) {
+  .table-wrap {
+    max-height: 440px;
+  }
+}
+@media (pointer: coarse) {
+  td:first-child:has(> input[type="checkbox"]) {
+    width: 56px;
+  }
+  td > input[type="checkbox"],
+  .record-card > input[type="checkbox"] {
+    width: 24px;
+    height: 24px;
+  }
+}

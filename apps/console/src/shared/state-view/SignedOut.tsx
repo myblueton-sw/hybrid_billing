@@ -1,6 +1,6 @@
 import type { Locale } from "../types";
 import { useService } from "../../service/context";
-import { misc, pick } from "./copy";
+import { misc, pick, type Words } from "./copy";
 import { StateView } from "./StateView";
 
 export const signedOutTitleId = "signed-out-title";
@@ -40,6 +40,15 @@ export function SignedOut({ l, headingLevel = 2, at }: {
       actions={[{ label: pick(l, misc.signIn), href: signInHref(l, where) }]}
     />
   );
+}
+
+export function Denied({ l, headingLevel = 2, guidance = misc.readDenied }: { l: Locale; headingLevel?: 2 | 3 | 4; guidance?: Words }) {
+  return <StateView l={l} id="denied" headingLevel={headingLevel} evidence={{ kind: "denied" }} fromAction guidance={pick(l, guidance)} />;
+}
+
+export function isDenied(error: unknown): boolean {
+  const code = typeof error === "string" ? error : typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
+  return code === "permission_denied" || code === "scope_denied";
 }
 
 export function PreviewLabel({ l }: { l: Locale }) {

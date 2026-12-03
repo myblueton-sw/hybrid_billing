@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { SignedOut, isSignedOut, requeryBlock } from "../../../../shared/state-view/SignedOut";
+import { Denied, SignedOut, isDenied, isSignedOut, requeryBlock } from "../../../../shared/state-view/SignedOut";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
 import SlowReadHint from "../../../../shared/SlowReadHint";
 import type { Locale } from "../../../../shared/types";
@@ -321,7 +321,8 @@ export default function CollectedSource({
         </section>
       )}
       {isSignedOut(error) && <SignedOut l={l} />}
-      {error && !isSignedOut(error) && (
+      {isDenied(error) && <Denied l={l} />}
+      {error && !isSignedOut(error) && !isDenied(error) && (
         <section role="alert">
           <h2>
             {t(

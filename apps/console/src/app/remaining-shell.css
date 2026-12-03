@@ -12,6 +12,11 @@
   display: flex;
   align-items: center;
 }
+@media (max-width: 400px) {
+  .remaining-entry-shell .entry-footer nav {
+    row-gap: var(--space-8);
+  }
+}
 .ops-notice-search {
   display: grid;
   gap: var(--space-8);

@@ -428,6 +428,9 @@
   }
 }
 @media (max-width: 400px) {
+  .entry-footer {
+    row-gap: var(--space-8);
+  }
   .entry-header {
     column-gap: var(--space-12);
   }

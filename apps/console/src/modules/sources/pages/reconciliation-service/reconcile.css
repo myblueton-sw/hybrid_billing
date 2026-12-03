@@ -601,10 +601,6 @@
   gap: var(--space-12);
 }
 .rs-service .live-primary {
-  background: var(--fill-primary);
-  color: var(--text-on-primary);
-  font-weight: var(--weight-strong);
-  border: 1px solid var(--border-control);
   min-block-size: 44px;
   padding-inline: var(--space-16);
 }

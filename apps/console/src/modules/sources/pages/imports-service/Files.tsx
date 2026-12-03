@@ -56,8 +56,9 @@ export function Files({ ctx }: { ctx: IntakeContext }) {
               <>
                 <PagedSummary l={l} list={data} summary={list.summary} />
                 <div className="live-table pv-table-wrap">
-                  <table className="pv-table ik-table">
+                  <table className="pv-table ik-table data-table">
                     <caption className="visually-hidden">{ic.files(l)}</caption>
+                    <colgroup><col className="col-name" /><col className="col-id" /><col className="col-state" /><col className="col-detail" /><col className="col-count" /><col className="col-date" /></colgroup>
                     <thead><tr>
                       <th scope="col">{ic.colFile(l)}</th><th scope="col">{ic.colDocument(l)}</th><th scope="col">{ic.colState(l)}</th>
                       <th scope="col">{ic.colChecks(l)}</th><th scope="col" className="pv-num">{ic.colRows(l)}</th><th scope="col">{ic.colReceived(l)}</th>

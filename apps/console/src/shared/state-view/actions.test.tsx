@@ -29,3 +29,14 @@ test("the six inline value marks render with six different texts and markers", a
     assert.ok(html.every((h) => !/^<span[^>]*>0<\/span>$/.test(h) && h.replace(/<[^>]+>/g, "").trim().length > 0));
   }
 });
+
+test("loading shows a hidden static skeleton beside its text, and other states have none", async () => {
+  const { StateView } = await import("./StateView");
+  const loading = renderToStaticMarkup(createElement(StateView, { l: "en", evidence: { kind: "loading", scope: "May" } }));
+  assert.match(loading, /<div class="state-view-skeleton" aria-hidden="true"><span><\/span><span><\/span><span><\/span><\/div>/);
+  assert.match(loading, /aria-busy="true"/);
+  for (const kind of ["none", "failure", "denied", "signed-out"] as const) {
+    const html = renderToStaticMarkup(createElement(StateView, { l: "en", evidence: { kind } }));
+    assert.equal(html.includes("state-view-skeleton"), false);
+  }
+});

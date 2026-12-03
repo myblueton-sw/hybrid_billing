@@ -10,7 +10,7 @@
   --teal: var(--hb-teal-600);
   --line: var(--border-divider);
   --muted: var(--text-muted);
-  --c-page: var(--hb-th);
+  --c-page: var(--surface-base);
   --c-surface: var(--surface-base);
   --c-subtle: var(--surface-muted);
   --c-hover: var(--surface-active);
@@ -87,8 +87,8 @@ button:hover:not(:disabled) {
   cursor: not-allowed;
   opacity: 1 !important;
   color: var(--text-muted) !important;
-  border-color: var(--border-input) !important;
-  background: var(--surface-base) !important;
+  border-color: var(--border-divider) !important;
+  background: transparent !important;
 }
 a {
   color: var(--c-link);
@@ -239,7 +239,7 @@ bdi {
   gap: var(--space-12);
   min-height: var(--ui-strip-h);
   padding: var(--space-4) var(--ui-gutter);
-  background: var(--c-subtle);
+  background: var(--surface-base);
   border-bottom: 1px solid var(--c-divider);
   color: var(--text-muted);
   font-size: var(--ui-caption);
@@ -448,12 +448,7 @@ bdi {
 }
 
 .panel {
-  min-width: 0;
   margin-bottom: var(--space-16);
-  padding: var(--space-16) var(--space-24);
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  border-radius: var(--hb-radius);
 }
 .sd-list-context {
   margin-block-end: var(--space-16);
@@ -461,8 +456,7 @@ bdi {
 .sd-list-context:has(+ .list-panel) {
   margin-block-end: 0;
   padding: var(--space-16) var(--space-16) var(--space-12);
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
+  border: 1px solid var(--border-container);
   border-bottom: 0;
 }
 .panel.list-panel {
@@ -516,16 +510,22 @@ bdi {
 }
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--space-16);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   margin: 0 0 var(--space-16);
+  overflow: hidden;
+  border-block: 1px solid var(--border-divider);
 }
 .stat {
-  padding: var(--space-16) var(--space-16);
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
+  min-width: 0;
+  margin-block-start: -1px;
+  margin-inline-start: -1px;
+  padding: var(--space-16) var(--space-12);
+  border-block-start: 1px solid var(--border-divider);
+  border-inline-start: 1px solid var(--border-divider);
   color: var(--text-muted);
-  font-size: var(--ui-small);
+  font-size: var(--text-14);
+  font-weight: var(--weight-strong);
+  line-height: var(--text-14-lh);
 }
 .stat strong {
   display: block;
@@ -535,6 +535,7 @@ bdi {
   font-weight: var(--weight-strong);
   line-height: var(--text-24-lh);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .stat p {
   margin: var(--space-4) 0 0;
@@ -567,15 +568,15 @@ bdi {
 .compact input {
   max-width: 150px;
 }
-.primary {
-  background: var(--fill-primary);
-  border-color: var(--fill-primary);
-  color: var(--text-on-primary);
+:is(.primary, .live-primary) {
+  background: var(--fill-primary) !important;
+  border-color: var(--fill-primary) !important;
+  color: var(--text-on-primary) !important;
 }
-.primary:hover:not(:disabled) {
-  background: var(--fill-primary-hover);
-  border-color: var(--fill-primary-hover);
-  color: var(--text-on-primary);
+:is(.primary, .live-primary):hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--fill-primary-hover) !important;
+  border-color: var(--fill-primary-hover) !important;
+  color: var(--text-on-primary) !important;
 }
 .secondary {
   background: var(--c-subtle);
@@ -606,55 +607,6 @@ bdi {
 .bulkbar button {
   min-height: var(--control-h-compact);
   font-size: var(--ui-small);
-}
-.table-wrap {
-  max-height: 640px;
-  overflow: auto;
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  scrollbar-gutter: stable;
-}
-table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  text-align: start;
-  white-space: nowrap;
-}
-th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  height: 40px;
-  padding: 0 var(--space-12);
-  background: var(--c-subtle);
-  border-bottom: 1px solid var(--border-divider);
-  color: var(--text-muted);
-  font-size: var(--ui-small);
-  font-weight: var(--weight-strong);
-  text-align: start;
-}
-td {
-  height: var(--ui-row-h);
-  padding: 0 var(--space-12);
-  border-bottom: 1px solid var(--c-divider);
-  font-size: var(--ui-size);
-  font-variant-numeric: tabular-nums;
-}
-tbody tr:last-child td {
-  border-bottom: 0;
-}
-tbody tr:hover td {
-  background: var(--c-subtle);
-}
-td:first-child:has(> input[type="checkbox"]) {
-  width: 48px;
-}
-td a {
-  text-decoration: none;
-}
-td a:hover {
-  text-decoration: underline;
 }
 .row-link {
   font-family: var(--hb-font-mono);
@@ -729,10 +681,12 @@ button.row-link {
 }
 .state {
   padding: var(--space-48) var(--space-16);
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
+  border: 1px solid var(--border-container);
   color: var(--text-muted);
   text-align: center;
+}
+.state p {
+  margin-inline: auto;
 }
 .state h2 {
   margin-bottom: var(--space-8);
@@ -745,9 +699,9 @@ button.row-link {
 .notice {
   margin: var(--space-16) 0;
   padding: var(--space-12) var(--space-16);
-  background: var(--c-subtle);
-  border: 1px solid var(--c-divider);
-  color: var(--hb-line-strong);
+  background: var(--surface-muted);
+  border: 0;
+  color: var(--text-body);
 }
 .scenario,
 .review-tools {
@@ -779,8 +733,7 @@ button.row-link {
 .record-card {
   min-width: 0;
   padding: var(--space-16);
-  border: 1px solid var(--c-border);
-  background: var(--c-surface);
+  border: 1px solid var(--border-container);
 }
 .record-card header {
   display: flex;
@@ -1100,9 +1053,6 @@ dialog header h2 {
   .heading {
     flex-wrap: wrap;
   }
-  .table-wrap {
-    max-height: 520px;
-  }
 }
 @media (max-width: 767px) {
   :root {
@@ -1133,9 +1083,6 @@ dialog header h2 {
     font-size: var(--text-20);
     line-height: var(--text-20-lh);
   }
-  .panel {
-    padding: var(--space-16);
-  }
   .form-grid,
   .facts {
     grid-template-columns: 1fr;
@@ -1152,10 +1099,6 @@ dialog header h2 {
   }
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-12);
-  }
-  .stat strong {
-    font-size: var(--text-24);
   }
 }
 @media (max-width: 639px) {
@@ -1167,9 +1110,6 @@ dialog header h2 {
   }
   .cards {
     grid-template-columns: 1fr;
-  }
-  .table-wrap {
-    max-height: 440px;
   }
   dialog {
     padding: var(--space-16);
@@ -1191,14 +1131,6 @@ dialog header h2 {
   .related a,
   button.row-link {
     min-height: var(--control-h);
-  }
-  td:first-child:has(> input[type="checkbox"]) {
-    width: 56px;
-  }
-  td > input[type="checkbox"],
-  .record-card > input[type="checkbox"] {
-    width: 24px;
-    height: 24px;
   }
 }
 @media (max-width: 767px) {

@@ -2,4 +2,4 @@
 
 | Screen | Accepted source | Status and scope | Record |
 | --- | --- | --- | --- |
-| B03 |43a675fd3182d566f0e694f938feefb37b0bbb63 | FIX for the presented Korean policy-editor design at that source; a Korean wording change under HB-155, a loading-state line under HB-164, a signed-out state under HYB-469 step 3a, shared style tokens under HYB-469 step 1 and the shared page header, tabs and header chrome under HYB-469 step 2 are change pending and await renewed owner confirmation; other variants and integrations remain unconfirmed | [B03 confirmation](B03.md) |
+| B03 |43a675fd3182d566f0e694f938feefb37b0bbb63 | FIX for the presented Korean policy-editor design at that source; a Korean wording change under HB-155, a loading-state line under HB-164, a signed-out state under HYB-469 step 3a, shared style tokens under HYB-469 step 1 the shared page header, tabs and header chrome under HYB-469 step 2 and the shared table, box and blocked-control rules under HYB-469 step 3 are change pending and await renewed owner confirmation; other variants and integrations remain unconfirmed | [B03 confirmation](B03.md) |

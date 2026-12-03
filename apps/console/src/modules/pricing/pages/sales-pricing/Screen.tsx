@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { SignedOut, requeryBlock } from "../../../../shared/state-view/SignedOut";
+import { Denied, SignedOut, isDenied, requeryBlock } from "../../../../shared/state-view/SignedOut";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
 import SlowReadHint from "../../../../shared/SlowReadHint";
 import type { Locale } from "../../../../shared/types";
@@ -461,6 +461,8 @@ export default function Screen({
       </form>
       {current?.error === "unauthenticated" ? (
         <SignedOut l={l} />
+      ) : isDenied(current?.error) ? (
+        <Denied l={l} />
       ) : current?.error ? (
         <section role="alert">
           <h2>
@@ -623,7 +625,7 @@ export default function Screen({
                 <Summary locale={l} result={current.result} />
                 <button
                   id="pricing-preview"
-                  className="pricing-primary"
+                  className="primary pricing-primary"
                   onClick={run}
                 >
                   {t(

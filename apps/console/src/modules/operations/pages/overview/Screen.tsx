@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
 import SlowReadHint from "../../../../shared/SlowReadHint";
-import { SignedOut, requeryBlock } from "../../../../shared/state-view/SignedOut";
+import { Denied, SignedOut, isDenied, requeryBlock } from "../../../../shared/state-view/SignedOut";
+import { misc } from "../../../../shared/state-view/copy";
 import type { ScreenProps } from "../../../../shared/types";
 import { text as t } from "../../../../shared/copy";
 import { useLocation } from "../../../../shared/navigation";
@@ -337,7 +338,8 @@ export default function Overview({
         </section>
       )}
       {error === "unauthenticated" && <SignedOut l={l} />}
-      {error && error !== "unauthenticated" && (
+      {isDenied(error) && <Denied l={l} guidance={misc.overviewDenied} />}
+      {error && error !== "unauthenticated" && !isDenied(error) && (
         <section role="alert" className="unified-panel">
           <h2>
             {t(

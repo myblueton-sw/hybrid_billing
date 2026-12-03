@@ -429,3 +429,18 @@ Design review and code review CHANGES REQUIRED; one correction pass applied the 
   - The visible review label is removed; the region keeps it as its accessible name.
   - L01–L03 show the review cluster in their page header.
 - **Tab scrollbar.** The always-visible thumb sits under the selected underline at 320 px and can read as a second underline; step 3 adds block spacing or a `--border-divider` thumb at rest.
+
+# Step 3 review carry-forwards
+
+Design review and code review CHANGES REQUIRED; one correction pass fixed the S03 checks-column breaks, the P02 unknown-code wrapping, the service header composition (a step 2 defect), the table media-query order, the QA border masking and the denied state on the screens that can now receive `permission_denied`.
+
+- **Step 4.**
+  - Migrate the remaining tables to `.data-table` with colgroup width classes; only the S03 files table is migrated.
+  - Replace the 28 page panel, card and notice classes with the box rules: U02's panel around a bordered table (a box in a box) and its KPI grid as a `.kpi-strip`; add a leading status word to state notices.
+  - Extend the denied state beyond U01, B01, B03, B04, B05, B06, B07, B08 and S04 collected source data; give a read denial a concrete action and target instead of the "Not available" facts.
+  - Unify dialog backdrops; `docs/design-system.md` requires an opaque backdrop and three values are in use today (`--hb-ink`, `--surface-muted` and the browser default).
+  - Delete the remaining page primary rules (`users/live.css` live-primary sizing and narrow order, `release-evidence/live.css` `.p05-live .live-primary`, `reconcile.css` `.rs-service .live-primary`) so that the shared primary no longer needs `!important`.
+  - Decide whether destructive confirmations use a danger or secondary style: `.live-primary` now fills every `CommandPanel` confirm button, including destructive commands such as `preservation.purge`.
+  - Rail hover (`--surface-muted` with an underline) against the selected item (`--surface-active`, 600) needs capture review.
+  - Put disclosures on their own row where the 72ch prose limit wraps them beside a paragraph.
+  - Captures owed: the StateView skeleton with the shell mounted, B09 with the review dialog open, M01 selection.

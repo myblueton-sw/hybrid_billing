@@ -38,6 +38,13 @@ const open = async (query = "") => {
   await loaded();
 };
 const root = () => page.locator("[data-pricing-state]");
+const deniedShown = async (code) => {
+  const state = page.locator("[data-kind=denied]");
+  await state.waitFor();
+  assert.equal(await state.getAttribute("role"), "alert");
+  assert.equal(await state.locator("button, a").count(), 0);
+  assert.equal((await state.innerText()).includes(code), false);
+};
 const fill = async () => {
   for (const [id, value] of Object.entries({
     "pricing-name": "Synthetic pricing QA",
@@ -192,11 +199,10 @@ try {
   );
   await page.getByRole("button", { name: "New query", exact: true }).click();
   await page.locator("[data-pricing-state=error]").waitFor();
+  await deniedShown("permission_denied");
   await page.locator("[data-pricing-candidate]").waitFor({ state: "detached" });
   await page.unroute("**/api/focus-overview?**");
-  await page
-    .getByRole("button", { name: "Reset row and retry", exact: true })
-    .click();
+  await page.getByRole("button", { name: "New query", exact: true }).click();
   await loaded();
   console.log("QA source-denial retry passed");
   await page.evaluate((id) => {

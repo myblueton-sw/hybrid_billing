@@ -61,6 +61,8 @@ test("a gate refusal for a missing session is named unauthenticated, with or wit
 test("other refusals keep their existing mapping", async () => {
   assert.equal((await refusal(() => new Response(JSON.stringify({ code: "csrf_refused", request_id: "r" }), { status: 403 })))?.code, "service_unavailable");
   assert.equal((await refusal(() => new Response(JSON.stringify({ error: "scope_denied" }), { status: 403 })))?.code, "scope_denied");
+  assert.equal((await refusal(() => new Response(JSON.stringify({ code: "permission_denied", request_id: "r" }), { status: 403 })))?.code, "permission_denied");
+  assert.equal((await refusal(() => new Response(JSON.stringify({ code: "permission_denied" }), { status: 409 })))?.code, "service_unavailable");
   assert.equal((await refusal(() => new Response(JSON.stringify({ code: "dependency_unavailable" }), { status: 503 })))?.code, "service_unavailable");
   assert.equal((await refusal(() => new Response("<html>bad gateway</html>", { status: 502 })))?.code, "service_unavailable");
   assert.equal((await refusal(() => new Response("", { status: 503 })))?.code, "service_unavailable");

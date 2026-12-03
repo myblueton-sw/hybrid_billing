@@ -22,6 +22,13 @@ const url = args.url || "http://127.0.0.1:8805/",
 await mkdir(out, { recursive: true });
 const root = () => page.locator("[data-fx-state]");
 const loaded = () => page.locator("[data-fx-state=loaded]").waitFor();
+const deniedShown = async (code) => {
+  const state = page.locator("[data-kind=denied]");
+  await state.waitFor();
+  assert.equal(await state.getAttribute("role"), "alert");
+  assert.equal(await state.locator("button, a").count(), 0);
+  assert.equal((await state.innerText()).includes(code), false);
+};
 const selected = (id) =>
   page.waitForFunction(
     (id) =>
@@ -211,14 +218,13 @@ try {
   );
   await page.getByRole("button", { name: "New query", exact: true }).click();
   await page.locator("[data-fx-state=error]").waitFor();
+  await deniedShown("permission_denied");
   assert.equal(
     await page.locator("[data-fx-candidate],[data-fx-baseline]").count(),
     0,
   );
   await page.unroute("**/api/focus-overview?**");
-  await page
-    .getByRole("button", { name: "Reset row and retry", exact: true })
-    .click();
+  await page.getByRole("button", { name: "New query", exact: true }).click();
   await loaded();
   await page.evaluate((id) => {
     const original = crypto.subtle.digest.bind(crypto.subtle);
@@ -444,15 +450,14 @@ try {
   );
   await page.locator(".b05-toolbar button").last().click();
   await page.locator("[data-fx-state=error]").waitFor();
+  await deniedShown("scope_denied");
   assert.equal(
     await page
       .locator("[data-source-value], [data-fx-field], [data-fx-picker-row]")
       .count(),
     0,
   );
-  await page
-    .getByRole("button", { name: "Reset row and retry", exact: true })
-    .click();
+  await page.locator(".b05-toolbar button").last().click();
   await loaded();
   const degraded = structuredClone(source);
   degraded.rows[0].billed_cost = null;

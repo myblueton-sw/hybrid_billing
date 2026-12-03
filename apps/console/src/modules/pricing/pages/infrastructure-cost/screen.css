@@ -1,9 +1,9 @@
 .infrastructure-cost {
   display: grid;
-  gap: 24px;
+  gap: var(--space-24);
   min-inline-size: 0;
-  font-size: 16px;
-  line-height: 1.5;
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
   font-variant-numeric: tabular-nums;
 }
 .infrastructure-cost :is(section, div, aside) {
@@ -11,17 +11,17 @@
 }
 .infrastructure-cost h2 {
   margin: 0;
-  font-size: 20px;
-  line-height: 28px;
-  font-weight: 600;
+  font-size: var(--text-20);
+  line-height: var(--text-20-lh);
+  font-weight: var(--weight-strong);
 }
 .infrastructure-cost p {
-  margin-block: 8px;
+  margin-block: var(--space-8);
 }
 .infrastructure-cost :is(small, .infra-meta) {
-  font-size: 14px;
-  line-height: 22px;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  color: var(--text-muted);
 }
 .infrastructure-cost small {
   display: block;
@@ -30,51 +30,46 @@
   overflow-wrap: anywhere;
 }
 .infrastructure-cost :is(button, input, select) {
-  min-block-size: 40px;
-  font-size: 16px;
+  font-size: var(--text-16);
   border-radius: 0;
   box-shadow: none;
 }
 .infrastructure-cost button {
-  border: 1px solid var(--hb-line-control);
-  padding-inline: 16px;
-}
-.infrastructure-cost button:disabled {
-  color: var(--hb-muted);
-  background: var(--hb-white);
+  border: 1px solid var(--border-input);
+  padding-inline: var(--space-16);
 }
 .infrastructure-cost .infra-primary {
-  background: var(--hb-ink);
-  color: var(--hb-white);
-  border-color: var(--hb-ink);
+  background: var(--fill-primary);
+  color: var(--text-on-primary);
+  border-color: var(--fill-primary);
 }
 .infrastructure-cost :is(input:not([type="checkbox"]), select) {
-  border: 1px solid var(--hb-line-control);
-  background: var(--hb-white);
-  color: var(--hb-ink);
-  padding: 8px 12px;
+  border: 1px solid var(--border-input);
+  background: var(--surface-base);
+  color: var(--text-body);
+  padding: var(--space-8) var(--space-12);
   max-inline-size: 100%;
 }
 .infrastructure-cost input[type="checkbox"] {
   inline-size: 24px;
   block-size: 24px;
   min-block-size: 24px;
-  margin: 4px;
+  margin: var(--space-4);
 }
 .infrastructure-cost :focus-visible {
-  outline: 2px solid var(--c-focus);
+  outline: var(--hb-focus-w) solid var(--focus-ring);
   outline-offset: 2px;
 }
 .infra-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: 16px 20px;
+  gap: var(--space-16) var(--space-16);
 }
 .infra-toolbar label {
   display: grid;
-  gap: 6px;
-  font-size: 14px;
+  gap: var(--space-4);
+  font-size: var(--text-14);
 }
 .infra-toolbar select {
   min-inline-size: 180px;
@@ -85,45 +80,45 @@
 }
 .infra-source-notice,
 .infra-feedback {
-  border: 1px solid var(--hb-line-control);
-  padding: 20px;
+  border: 1px solid var(--border-input);
+  padding: var(--space-16);
 }
 .infra-source-notice h2 {
-  font-size: 16px;
-  line-height: 24px;
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
 }
 .infra-source-facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px 40px;
-  margin-block: 16px;
+  gap: var(--space-16) var(--space-32);
+  margin-block: var(--space-16);
 }
 .infra-source-facts dt {
-  font-size: 14px;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  color: var(--text-muted);
 }
 .infra-source-facts dd {
-  margin: 4px 0 0;
+  margin: var(--space-4) 0 0;
 }
 .infra-feedback ul {
-  padding-inline-start: 24px;
+  padding-inline-start: var(--space-24);
   margin-block-end: 0;
 }
 .infra-summary {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 360px;
-  gap: 32px;
-  padding-block-end: 24px;
-  border-block-end: 1px solid var(--hb-line-row);
+  gap: var(--space-32);
+  padding-block-end: var(--space-24);
+  border-block-end: 1px solid var(--border-divider);
 }
 .infra-draft {
   display: grid;
   align-content: start;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .infra-draft > label {
-  font-size: 14px;
-  margin-block-start: 8px;
+  font-size: var(--text-14);
+  margin-block-start: var(--space-8);
 }
 .infra-draft input {
   inline-size: 100%;
@@ -131,42 +126,42 @@
 .infra-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-block-start: 8px;
+  gap: var(--space-12);
+  margin-block-start: var(--space-8);
 }
 .infra-currency-grid {
   display: grid;
-  gap: 16px;
+  gap: var(--space-16);
 }
 .infra-currency {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(150px, 1fr);
-  margin: 16px 0 8px;
+  margin: var(--space-16) 0 var(--space-8);
 }
 .infra-currency dt,
 .infra-currency dd {
-  padding-block: 10px;
-  border-block-end: 1px solid var(--hb-line-row);
+  padding-block: var(--space-8);
+  border-block-end: 1px solid var(--border-divider);
   margin: 0;
 }
 .infra-currency dt {
-  padding-inline-end: 16px;
+  padding-inline-end: var(--space-16);
 }
 .infra-currency dd {
   text-align: end;
 }
 .infra-net {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .infra-section-head {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 12px 24px;
+  gap: var(--space-12) var(--space-24);
   align-items: center;
 }
 .infra-items > p {
-  margin-block: 8px 16px;
+  margin-block: var(--space-8) var(--space-16);
 }
 .infra-table {
   overflow-x: auto;
@@ -196,29 +191,29 @@
   inline-size: 120px;
 }
 .infra-table :is(th, td) {
-  padding: 12px;
+  padding: var(--space-12);
   text-align: start;
   vertical-align: top;
-  border-block-end: 1px solid var(--hb-line-row);
-  font-size: 16px;
+  border-block-end: 1px solid var(--border-divider);
+  font-size: var(--text-16);
   white-space: normal;
   overflow-wrap: anywhere;
 }
 .infra-table thead th {
-  background: var(--hb-hover);
-  font-size: 14px;
-  font-weight: 600;
+  background: var(--surface-active);
+  font-size: var(--text-14);
+  font-weight: var(--weight-strong);
   word-break: keep-all;
 }
 .infra-table thead th small {
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .infra-table :is(th, td):first-child {
-  padding-inline: 8px;
+  padding-inline: var(--space-8);
 }
 .infra-table[data-edit="false"] tbody tr[data-selected="true"],
 .infra-table[data-edit="false"] tbody tr:hover {
-  background: var(--hb-hover);
+  background: var(--surface-active);
 }
 .infra-table[data-edit="true"] tbody tr,
 .infra-table[data-edit="true"] tbody tr:hover,
@@ -226,10 +221,10 @@
   background: transparent;
 }
 .infra-table[data-edit="true"] tbody {
-  border-block-end: 1px solid var(--hb-line-control);
+  border-block-end: 1px solid var(--border-input);
 }
 .infra-table strong {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .infra-select label {
   display: grid;
@@ -238,32 +233,32 @@
 .infra-identity {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: 2px 12px;
-  margin: 8px 0 0;
-  font-size: 14px;
-  line-height: 22px;
+  gap: var(--space-4) var(--space-12);
+  margin: var(--space-8) 0 0;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
 }
 .infra-identity dt {
-  color: var(--hb-muted);
+  color: var(--text-muted);
   word-break: keep-all;
 }
 .infra-identity dd {
   margin: 0;
-  color: var(--hb-ink);
+  color: var(--text-body);
 }
 .infra-identity .infra-identity-wide {
   grid-column: 1 / -1;
 }
 .infra-identity dt.infra-identity-wide {
-  margin-block-start: 6px;
+  margin-block-start: var(--space-4);
 }
 .infra-identity dd.infra-identity-wide {
-  margin-block-end: 2px;
+  margin-block-end: var(--space-4);
 }
 .infrastructure-cost .infra-code {
   font-family: var(--hb-font-mono);
-  font-size: 14px;
-  line-height: 22px;
+  font-size: var(--text-mono-14);
+  line-height: var(--text-14-lh);
 }
 .infrastructure-cost .infra-token,
 .infrastructure-cost .infra-token bdi {
@@ -276,13 +271,13 @@
   display: block;
 }
 .infrastructure-cost .infra-state {
-  font-weight: 600;
-  color: var(--hb-ink);
+  font-weight: var(--weight-strong);
+  color: var(--text-body);
 }
 .infrastructure-cost .infra-state-note {
   display: block;
-  font-size: 14px;
-  line-height: 22px;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
 }
 .infra-table .infra-money {
   text-align: end;
@@ -295,12 +290,12 @@
   max-inline-size: 100%;
 }
 .infra-cost-line + .infra-cost-line {
-  margin-block-start: 8px;
-  font-size: 14px;
-  line-height: 22px;
+  margin-block-start: var(--space-8);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
 }
 .infra-table .infra-included {
-  margin-block-start: 6px;
+  margin-block-start: var(--space-4);
 }
 .infrastructure-cost .infra-card-only,
 .infra-table thead .infra-select-label {
@@ -312,7 +307,7 @@
   white-space: nowrap;
 }
 .infra-table .infra-declare-row td {
-  padding: 4px 12px 16px;
+  padding: var(--space-4) var(--space-12) var(--space-16);
   padding-inline-start: 60px;
 }
 .infra-table[data-edit="true"] tbody tr:first-child td {
@@ -321,21 +316,21 @@
 .infra-declare {
   display: grid;
   grid-template-columns: 200px minmax(280px, 400px) minmax(240px, 480px);
-  gap: 16px 24px;
+  gap: var(--space-16) var(--space-24);
   justify-content: start;
   align-items: start;
 }
 .infra-declare label {
   display: grid;
-  gap: 4px;
+  gap: var(--space-4);
 }
 .infra-declare label > span,
 .infra-declare-status > span {
   display: block;
-  font-size: 14px;
-  line-height: 22px;
-  font-weight: 600;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  font-weight: var(--weight-strong);
+  color: var(--text-muted);
   word-break: keep-all;
 }
 .infra-declare :is(select, input) {
@@ -353,41 +348,41 @@
 .infra-declare .infra-declare-status {
   grid-column: 1 / -1;
   margin: 0;
-  font-size: 14px;
-  line-height: 22px;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  color: var(--text-muted);
 }
 .infra-pages {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: end;
-  gap: 12px;
+  gap: var(--space-12);
 }
 .infra-pages span {
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .infra-evidence,
 .infra-unconnected {
-  border-block-start: 1px solid var(--hb-line-row);
-  padding-block-start: 24px;
+  border-block-start: 1px solid var(--border-divider);
+  padding-block-start: var(--space-24);
 }
 .infra-relations {
   display: grid;
-  gap: 16px;
-  margin-block: 16px;
+  gap: var(--space-16);
+  margin-block: var(--space-16);
 }
 .infra-relations dl {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr);
-  gap: 8px 24px;
-  padding-block: 16px;
-  border-block: 1px solid var(--hb-line-row);
+  gap: var(--space-8) var(--space-24);
+  padding-block: var(--space-16);
+  border-block: 1px solid var(--border-divider);
   margin: 0;
 }
 .infra-relations dt {
-  color: var(--hb-muted);
-  font-size: 14px;
+  color: var(--text-muted);
+  font-size: var(--text-14);
 }
 .infra-relations dd {
   margin: 0;
@@ -396,20 +391,20 @@
   display: block;
 }
 [dir="rtl"] .infrastructure-cost {
-  line-height: 1.8;
+  line-height: var(--hb-lh-arabic);
 }
 @media (max-width: 1199px) {
   .infra-summary {
     grid-template-columns: minmax(0, 1fr);
   }
   .infra-draft {
-    border-block-start: 1px solid var(--hb-line-row);
-    padding-block-start: 24px;
+    border-block-start: 1px solid var(--border-divider);
+    padding-block-start: var(--space-24);
   }
 }
 @media (max-width: 767px) {
   .infrastructure-cost {
-    gap: 20px;
+    gap: var(--space-16);
   }
   .infra-toolbar {
     display: grid;
@@ -424,12 +419,12 @@
   }
   .infra-source-notice,
   .infra-feedback {
-    padding: 16px;
+    padding: var(--space-16);
   }
   .infra-source-facts {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    gap: var(--space-16);
   }
   .infra-currency {
     grid-template-columns: minmax(0, 1fr);
@@ -439,7 +434,7 @@
     padding-block-end: 0;
   }
   .infra-currency dd {
-    padding-block-start: 4px;
+    padding-block-start: var(--space-4);
   }
   .infra-actions {
     display: grid;
@@ -450,10 +445,10 @@
   }
   .infra-relations dl {
     grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
+    gap: var(--space-4);
   }
   .infra-relations dd {
-    margin-block-end: 12px;
+    margin-block-end: var(--space-12);
   }
 }
 
@@ -467,7 +462,7 @@
 }
 
 .infra-target-id {
-  margin-block-start: 8px;
+  margin-block-start: var(--space-8);
   white-space: normal;
 }
 .infra-target-id > span {
@@ -496,13 +491,13 @@
   .infra-table tbody tr {
     display: grid;
     grid-template-columns: 44px minmax(0, 1fr);
-    column-gap: 8px;
-    row-gap: 12px;
+    column-gap: var(--space-8);
+    row-gap: var(--space-12);
   }
   .infra-table[data-edit="false"] tbody tr,
   .infra-table[data-edit="true"] tbody {
-    padding-block: 16px;
-    border-block-end: 1px solid var(--hb-line-control);
+    padding-block: var(--space-16);
+    border-block-end: 1px solid var(--border-input);
   }
   .infra-table tbody td,
   .infra-table .infra-declare-row td {
@@ -513,7 +508,7 @@
     grid-column: 1 / -1;
     border: 0;
     padding: 0;
-    gap: 4px;
+    gap: var(--space-4);
     text-align: start;
   }
   .infra-table tbody td.infra-money {
@@ -533,9 +528,9 @@
   }
   .infra-table tbody td[data-label]::before {
     content: attr(data-label);
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--hb-muted);
+    font-size: var(--text-14);
+    font-weight: var(--weight-strong);
+    color: var(--text-muted);
   }
   .infrastructure-cost .infra-card-only {
     position: static;
@@ -552,7 +547,7 @@
   }
   .infra-table tbody tr.infra-declare-row {
     display: block;
-    margin-block-start: 12px;
+    margin-block-start: var(--space-12);
   }
   .infra-declare {
     grid-template-columns: minmax(0, 1fr);
@@ -564,9 +559,9 @@
     overflow: visible;
     clip-path: none;
     white-space: normal;
-    font-size: 14px;
-    line-height: 22px;
-    font-weight: 600;
-    color: var(--hb-ink);
+    font-size: var(--text-14);
+    line-height: var(--text-14-lh);
+    font-weight: var(--weight-strong);
+    color: var(--text-body);
   }
 }

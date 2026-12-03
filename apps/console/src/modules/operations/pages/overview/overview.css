@@ -1,108 +1,113 @@
 .unified-overview {
   display: grid;
-  gap: 24px;
+  gap: var(--space-24);
   min-width: 0;
   font-variant-numeric: tabular-nums;
 }
 .unified-overview h2 {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
   margin: 0;
 }
 .unified-overview p {
-  margin-block: 8px 0;
+  margin-block: var(--space-8) 0;
 }
 .unified-overview small {
   display: block;
-  font-size: 12px;
-  color: var(--hb-muted);
+  font-size: var(--text-12);
+  color: var(--text-muted);
 }
 .unified-filters {
   display: flex;
   align-items: start;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-12);
 }
 .unified-filters > label {
   display: grid;
-  gap: 6px;
+  gap: var(--space-4);
 }
 .unified-filters > label select {
   min-width: 140px;
 }
 .unified-filters > button,
 .unified-picker {
-  margin-block-start: 26px;
+  margin-block-start: var(--space-24);
 }
 .unified-picker {
-  border: 1px solid var(--hb-line-control);
-  background: var(--hb-white);
+  border: 1px solid var(--border-input);
+  background: var(--surface-base);
   min-width: 140px;
 }
 .unified-picker summary {
-  padding: 8px 12px;
+  padding: var(--space-8) var(--space-12);
   cursor: pointer;
 }
 .unified-picker fieldset {
   border: 0;
-  border-top: 1px solid var(--hb-line-row);
-  padding: 12px;
+  border-top: 1px solid var(--border-divider);
+  padding: var(--space-12);
   display: grid;
-  gap: 10px;
+  gap: var(--space-8);
 }
 .unified-picker label {
   display: flex;
-  gap: 8px;
+  gap: var(--space-8);
   align-items: center;
 }
 .unified-basis,
 .unified-note {
-  color: var(--hb-muted);
+  color: var(--text-muted);
 }
 .unified-summary {
   display: grid;
   grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
-  padding-block: 20px;
-  border-block: 1px solid var(--hb-line-row);
+  padding-block: var(--space-16);
+  border-block: 1px solid var(--border-divider);
 }
 .unified-summary > div {
-  padding-inline: 24px;
-  border-inline-start: 1px solid var(--hb-line-row);
+  padding-inline: var(--space-24);
+  border-inline-start: 1px solid var(--border-divider);
 }
 .unified-summary > div:first-child {
   padding-inline-start: 0;
   border: 0;
 }
 .unified-summary h2 {
-  font-size: 14px;
-  color: var(--hb-muted);
-  font-weight: 400;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  color: var(--text-muted);
+  font-weight: var(--weight-strong);
 }
 .unified-summary strong,
 .unified-money bdi {
-  font-size: 24px;
-  font-weight: 600;
+  font-size: var(--text-24);
+  line-height: var(--text-24-lh);
+  font-weight: var(--weight-strong);
+}
+.unified-money bdi {
+  white-space: nowrap;
 }
 .unified-money {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 24px;
-  margin-block-start: 8px;
+  gap: var(--space-12) var(--space-24);
+  margin-block-start: var(--space-8);
 }
 .unified-summary p {
-  color: var(--hb-muted);
-  font-size: 12px;
+  color: var(--text-muted);
+  font-size: var(--text-12);
 }
 .unified-analysis {
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  gap: 24px;
+  gap: var(--space-24);
   align-items: start;
 }
 .unified-panel {
-  padding: 20px;
-  border: 1px solid var(--hb-line-row);
-  background: var(--hb-white);
+  padding: var(--space-16);
+  border: 1px solid var(--border-divider);
+  background: var(--surface-base);
   min-width: 0;
 }
 .unified-panel header {
@@ -110,37 +115,37 @@
   align-items: start;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-block-end: 16px;
+  gap: var(--space-12);
+  margin-block-end: var(--space-16);
 }
 .unified-panel header p {
-  color: var(--hb-muted);
+  color: var(--text-muted);
 }
 .unified-composition {
   display: grid;
-  gap: 24px;
+  gap: var(--space-24);
 }
 .unified-chart {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 12px;
-  margin-block: 24px 16px;
+  gap: var(--space-12);
+  margin-block: var(--space-24) var(--space-16);
 }
 .unified-month {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   border: 0;
   background: transparent;
-  padding: 0 4px 8px;
+  padding: 0 var(--space-4) var(--space-8);
   min-width: 0;
 }
 .unified-month[aria-pressed="true"] {
-  background: var(--hb-hover);
+  background: var(--surface-active);
   box-shadow: none;
   border-bottom: 2px solid var(--hb-ink);
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .unified-plot {
   height: 200px;
@@ -148,7 +153,7 @@
   display: flex;
   align-items: end;
   justify-content: center;
-  border-bottom: 1px solid var(--hb-line-row);
+  border-bottom: 1px solid var(--border-divider);
 }
 .unified-bar {
   display: block;
@@ -157,7 +162,7 @@
   background: var(--hb-ink-primary);
 }
 .unified-trend details {
-  margin-block-start: 16px;
+  margin-block-start: var(--space-16);
 }
 .unified-breakdown {
   min-width: 0;
@@ -165,21 +170,21 @@
 }
 .unified-breakdown th,
 .unified-breakdown td {
-  padding: 10px 8px;
+  padding: var(--space-8) var(--space-8);
 }
 .unified-breakdown button,
 .unified-exceptions button {
   border: 0;
   padding: 0;
-  min-height: 36px;
+  min-height: var(--control-h-compact);
   background: transparent;
   color: var(--c-link);
   text-decoration: underline;
   text-align: start;
 }
 .unified-breakdown button[aria-pressed="true"] {
-  background: var(--hb-hover);
-  font-weight: 600;
+  background: var(--surface-active);
+  font-weight: var(--weight-strong);
 }
 .unified-breakdown td {
   text-align: end;
@@ -189,7 +194,7 @@
 }
 .unified-matrix {
   overflow: auto;
-  margin-block-start: 16px;
+  margin-block-start: var(--space-16);
 }
 .unified-matrix table {
   min-width: 1080px;
@@ -199,33 +204,33 @@
   position: sticky;
   inset-inline-start: 0;
   min-width: 200px;
-  background: var(--hb-white);
+  background: var(--surface-base);
   z-index: 1;
 }
 .unified-matrix th span {
   display: block;
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .unified-matrix td,
 .unified-matrix th {
-  padding: 10px 8px;
+  padding: var(--space-8) var(--space-8);
 }
 .unified-matrix button {
   min-width: 72px;
-  padding: 8px;
-  border: 1px solid var(--hb-line-row);
-  background: var(--hb-white);
-  color: var(--hb-ink);
+  padding: var(--space-8);
+  border: 1px solid var(--border-divider);
+  background: var(--surface-base);
+  color: var(--text-body);
   white-space: nowrap;
 }
 .unified-matrix button.stage-blocked,
 .unified-matrix button.stage-unknown {
-  font-weight: 600;
-  background: var(--hb-hover);
+  font-weight: var(--weight-strong);
+  background: var(--surface-active);
 }
 .unified-matrix button[aria-pressed="true"] {
   border-color: var(--hb-ink);
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   text-decoration: underline;
 }
 .unified-detail {
@@ -233,15 +238,15 @@
   overflow-wrap: anywhere;
 }
 .unified-detail:focus {
-  outline: var(--hb-focus-w) solid var(--hb-focus);
+  outline: var(--hb-focus-w) solid var(--focus-ring);
   outline-offset: 3px;
 }
 .unified-exceptions ul {
   margin: 0;
-  padding-inline-start: 20px;
+  padding-inline-start: var(--space-16);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 24px;
+  gap: var(--space-8) var(--space-24);
 }
 @media (max-width: 1199px) {
   .unified-analysis {
@@ -254,12 +259,12 @@
 @media (max-width: 767px) {
   .unified-summary {
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
+    gap: var(--space-16);
   }
   .unified-summary > div {
-    padding: 0 0 16px;
+    padding: 0 0 var(--space-16);
     border: 0;
-    border-bottom: 1px solid var(--hb-line-row);
+    border-bottom: 1px solid var(--border-divider);
   }
   .unified-summary > div:last-child {
     padding-bottom: 0;
@@ -270,7 +275,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .unified-panel {
-    padding: 16px;
+    padding: var(--space-16);
   }
   .unified-filters {
     display: grid;
@@ -289,7 +294,7 @@
     margin-block-start: 0;
   }
   .unified-chart {
-    gap: 4px;
+    gap: var(--space-4);
   }
   .unified-plot {
     height: 160px;
@@ -298,7 +303,7 @@
     width: 28px;
   }
   .unified-month small {
-    font-size: 11px;
+    font-size: var(--text-12);
   }
   .unified-matrix th:first-child {
     min-width: 120px;
@@ -306,24 +311,24 @@
   }
   .unified-breakdown th,
   .unified-breakdown td {
-    padding: 8px 4px;
+    padding: var(--space-8) var(--space-4);
   }
   .unified-breakdown td {
-    font-size: 12px;
+    font-size: var(--text-12);
   }
 }
 
 .unified-bar.partial {
-  background: var(--hb-muted);
+  background: var(--text-muted);
 }
 .unified-trend-value {
-  font-size: 18px;
-  font-weight: 600;
+  font-size: var(--text-18);
+  font-weight: var(--weight-strong);
 }
 .unified-matrix button.stage-unknown {
-  background: var(--hb-white);
+  background: var(--surface-base);
   border-style: dashed;
-  border-color: var(--hb-line-control);
+  border-color: var(--border-input);
 }
 @media (max-width: 767px) {
   .unified-matrix th:first-child {
@@ -342,40 +347,39 @@
 .overview-workspace select {
   width: 100%;
   max-width: 180px;
-  min-height: 36px;
 }
 .overview-profile,
 .overview-paging,
 .overview-org-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-8);
   align-items: center;
 }
 .overview-profile {
   justify-content: space-between;
-  margin-block: 12px;
+  margin-block: var(--space-12);
 }
 .overview-profile select {
   max-inline-size: 100%;
 }
 .overview-paging {
   justify-content: flex-end;
-  margin-block: 12px;
+  margin-block: var(--space-12);
 }
 .overview-org-picker[open] {
   flex: 0 0 100%;
   max-inline-size: 880px;
 }
 .overview-org-body {
-  padding: 16px;
-  border: 1px solid var(--hb-line-row);
+  padding: var(--space-16);
+  border: 1px solid var(--border-divider);
 }
 .overview-org-body nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-block: 12px;
+  gap: var(--space-8);
+  margin-block: var(--space-12);
 }
 .overview-org-body input[type="search"] {
   inline-size: 320px;
@@ -383,21 +387,21 @@
 }
 .overview-org-row {
   display: flex;
-  gap: 12px;
+  gap: var(--space-12);
   align-items: center;
   min-block-size: 44px;
-  border-block-end: 1px solid var(--hb-line-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .overview-org-row label {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   flex: 1;
   min-inline-size: 0;
 }
 .overview-org-row small {
   display: block;
-  color: var(--hb-muted);
+  color: var(--text-muted);
 }
 .overview-org-breakdown small {
   display: block;
@@ -405,14 +409,14 @@
 .overview-org-breakdown header label {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
 }
 @media (max-width: 640px) {
   .overview-org-row {
-    gap: 6px;
+    gap: var(--space-4);
   }
   .overview-org-body {
-    padding: 8px;
+    padding: var(--space-8);
   }
 }
 .unified-exceptions button {
@@ -443,9 +447,9 @@
   text-align: start;
 }
 .unified-exceptions .overview-paging button {
-  border: 1px solid var(--hb-line-control);
+  border: 1px solid var(--border-input);
   text-decoration: none;
-  padding: 8px 12px;
+  padding: var(--space-8) var(--space-12);
   color: inherit;
 }
 .overview-org-row label {
@@ -471,14 +475,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 12px;
-  margin-block: 16px;
+  gap: var(--space-12);
+  margin-block: var(--space-16);
 }
 .overview-closing-filters label {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
+  gap: var(--space-4);
   max-inline-size: 100%;
 }
 .overview-closing-filters input {
@@ -487,19 +491,18 @@
 }
 .overview-closing-filters select {
   max-inline-size: 100%;
-  min-block-size: 36px;
 }
 .overview-page-jump {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .overview-page-jump label {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .overview-page-jump input {
   inline-size: 72px;

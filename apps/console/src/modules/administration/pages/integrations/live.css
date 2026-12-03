@@ -5,17 +5,17 @@
 .p02-scope {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px 24px;
+  gap: var(--space-16) var(--space-24);
   align-items: flex-end;
-  padding-block-end: 16px;
-  margin-block-end: 24px;
+  padding-block-end: var(--space-16);
+  margin-block-end: var(--space-24);
   border-block-end: 1px solid var(--border-row);
 }
 .p02-scope-facts,
 .p02-outbox {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 24px;
+  gap: var(--space-8) var(--space-24);
   margin: 0;
 }
 .p02-scope-facts {
@@ -25,7 +25,7 @@
 .p02-outbox dt,
 .p02-install-facts dt,
 .p02-sub-facts dt {
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
 }
 .p02-scope-facts dd,
@@ -37,45 +37,45 @@
   overflow-wrap: anywhere;
 }
 .p02-outbox {
-  gap: 8px 32px;
-  padding-block: 12px;
+  gap: var(--space-8) var(--space-32);
+  padding-block: var(--space-12);
   border-block: 1px solid var(--border-row);
 }
 .p02-live .p02-statement {
   border-block-start: 0;
   padding-block-start: 0;
-  margin-block: 0 8px;
+  margin-block: 0 var(--space-8);
   max-inline-size: 68ch;
 }
 .p02-live .p02-rights {
-  font-size: 14px;
-  color: var(--hb-ink);
-  margin-block: 0 24px;
+  font-size: var(--text-14);
+  color: var(--text-body);
+  margin-block: 0 var(--space-24);
   max-inline-size: 68ch;
 }
 .p02-live .p02-rights strong {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .p02-live .p02-area-withheld {
-  font-size: 16px;
-  color: var(--hb-ink);
+  font-size: var(--text-16);
+  color: var(--text-body);
   max-inline-size: 68ch;
-  padding-block: 16px;
+  padding-block: var(--space-16);
   border-block: 1px solid var(--border-row);
-  margin-block: 0 32px;
+  margin-block: 0 var(--space-32);
 }
 .p02-live .p02-own {
-  margin-block-start: 8px;
+  margin-block-start: var(--space-8);
 }
 .p02-live .p02-lost-access {
-  font-size: 16px;
-  color: var(--hb-ink);
+  font-size: var(--text-16);
+  color: var(--text-body);
   max-inline-size: 68ch;
 }
 .p02-live #p02-notice,
 .p02-failure,
 .p02-live .p02-lead {
-  margin-block: 0 24px;
+  margin-block: 0 var(--space-24);
   max-inline-size: 68ch;
 }
 .p02-live .p02-lead {
@@ -83,16 +83,16 @@
   padding-block-start: 0;
 }
 .p02-live .p02-readonly {
-  margin-block: 0 24px;
+  margin-block: 0 var(--space-24);
 }
 .p02-outbox + .p02-section {
   border-block-start: 0;
   padding-block-start: 0;
 }
 .p02-sub .p02-meta > :first-child {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--hb-ink);
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
+  color: var(--text-body);
 }
 .p02-live .p02-form .live-facts,
 .p02-live .p02-form .live-facts > div {
@@ -103,17 +103,17 @@
   margin-block-start: 0;
 }
 .p02-live .live-toolbar {
-  margin-block: 0 12px;
+  margin-block: 0 var(--space-12);
 }
 .p02-live .live-toolbar h2 {
   margin-block-end: 0;
 }
 .p02-form .service-hint {
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
 }
 .p02-live .p02-form-title {
-  margin: 16px 0 0;
+  margin: var(--space-16) 0 0;
 }
 .p02-live .live-table th {
   overflow-wrap: normal;
@@ -137,41 +137,41 @@
   max-inline-size: 68ch;
 }
 .p02-vanished {
-  margin-block-end: 24px;
+  margin-block-end: var(--space-24);
 }
 .p02-vanished p {
-  margin: 0 0 4px;
+  margin: 0 0 var(--space-4);
 }
 .p02-live h3 {
-  margin: 0 0 12px;
-  font-size: 16px;
-  font-weight: 600;
+  margin: 0 0 var(--space-12);
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
 }
 .p02-live h4 {
-  margin: 0 0 8px;
-  font-size: 14px;
-  font-weight: 600;
+  margin: 0 0 var(--space-8);
+  font-size: var(--text-14);
+  font-weight: var(--weight-strong);
 }
 .p02-live .p02-small {
-  font-size: 14px;
-  margin: 0 0 8px;
+  font-size: var(--text-14);
+  margin: 0 0 var(--space-8);
 }
 .p02-muted {
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
 }
 .p02-strong {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
 }
 .p02-tag {
   display: inline-block;
-  padding: 0 6px;
+  padding: 0 var(--space-4);
   border: 1px solid var(--border-control);
-  font-size: 14px;
-  line-height: 22px;
-  font-weight: 600;
-  color: var(--hb-ink);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  font-weight: var(--weight-strong);
+  color: var(--text-body);
   white-space: nowrap;
   vertical-align: baseline;
 }
@@ -193,43 +193,43 @@
   border-block: 1px solid var(--border-row);
 }
 .p02-status > section {
-  padding-block: 16px;
+  padding-block: var(--space-16);
   min-inline-size: 0;
 }
 .p02-status > section + section {
   border-block-start: 1px solid var(--border-row);
 }
 .p02-status p {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-8);
 }
 .p02-publisher {
-  padding-block: 8px;
+  padding-block: var(--space-8);
 }
 .p02-publisher + .p02-publisher {
   border-block-start: 1px solid var(--border-row);
 }
 .p02-publisher-name {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .p02-publisher-name .p02-muted {
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .p02-live .p02-band-note {
-  margin-block: 12px 0;
+  margin-block: var(--space-12) 0;
 }
 .p02-section {
-  margin-block-start: 32px;
-  padding-block-start: 24px;
+  margin-block-start: var(--space-32);
+  padding-block-start: var(--space-24);
   border-block-start: 1px solid var(--border-row);
 }
 .p02-licenses {
-  margin-block-start: 8px;
+  margin-block-start: var(--space-8);
 }
 .p02-license-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 0 0 8px;
+  gap: var(--space-4) var(--space-16);
+  margin: 0 0 var(--space-8);
   padding: 0;
   list-style: none;
 }
@@ -237,17 +237,17 @@
   display: block;
 }
 .p02-license-flag {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .p02-withheld {
-  margin-block: 8px 0;
+  margin-block: var(--space-8) 0;
 }
 .p02-clients,
 .p02-destinations {
-  margin-block-start: 8px;
+  margin-block-start: var(--space-8);
 }
 .p02-install {
-  padding-block: 16px;
+  padding-block: var(--space-16);
 }
 .p02-install + .p02-install {
   border-block-start: 1px solid var(--border-row);
@@ -255,28 +255,28 @@
 .p02-install-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: var(--space-8) var(--space-16);
   align-items: baseline;
-  margin-block-end: 12px;
+  margin-block-end: var(--space-12);
 }
 .p02-install-name,
 .p02-install-name * {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
 }
 .p02-install-version,
 .p02-install-version * {
-  font-size: 16px;
+  font-size: var(--text-16);
 }
 .p02-install-facts,
 .p02-sub-facts {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px 32px;
-  margin: 0 0 16px;
+  gap: var(--space-8) var(--space-32);
+  margin: 0 0 var(--space-16);
 }
 .p02-digest bdi {
-  font-size: 14px;
+  font-size: var(--text-14);
   overflow-wrap: anywhere;
 }
 .p02-effect-list {
@@ -285,20 +285,20 @@
   padding: 0;
 }
 .p02-effect-list li {
-  padding-block: 6px;
+  padding-block: var(--space-4);
   border-block-start: 1px solid var(--border-row);
   overflow-wrap: anywhere;
 }
 .p02-effect-list .live-sub {
   display: block;
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .p02-fold summary {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   display: flex;
   align-items: center;
   cursor: pointer;
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   list-style: none;
 }
 .p02-fold summary::-webkit-details-marker {
@@ -310,7 +310,7 @@
   block-size: 0;
   border-block: 5px solid transparent;
   border-inline-start: 6px solid currentColor;
-  margin-inline-end: 8px;
+  margin-inline-end: var(--space-8);
   flex: none;
 }
 .p02-fold[open] > summary::before {
@@ -320,39 +320,39 @@
   transform: rotate(-90deg);
 }
 .p02-fold[open] > summary {
-  margin-block-end: 8px;
+  margin-block-end: var(--space-8);
 }
 .p02-detail-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 24px 32px;
+  gap: var(--space-24) var(--space-32);
 }
 .p02-detail-grid > section {
   min-inline-size: 0;
 }
 .p02-propose {
-  margin-block-start: 24px;
+  margin-block-start: var(--space-24);
 }
 .p02-row-note:focus {
   outline-offset: 2px;
 }
 .p02-row-note p {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-8);
 }
 .p02-blocked {
   list-style: none;
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-8);
   padding: 0;
 }
 .p02-blocked li {
   border-block-start: 1px solid var(--border-row);
-  padding-block: 8px;
+  padding-block: var(--space-8);
 }
 .p02-form,
 .p02-confirm {
-  margin-block-start: 16px;
+  margin-block-start: var(--space-16);
   display: grid;
-  gap: 16px;
+  gap: var(--space-16);
   justify-items: start;
 }
 .p02-form .service-field {
@@ -364,7 +364,7 @@
   max-inline-size: 440px;
 }
 .p02-form .service-hint {
-  margin-block: 4px 0;
+  margin-block: var(--space-4) 0;
 }
 .p02-confirm h3 {
   margin: 0;
@@ -380,7 +380,7 @@
 .p02-confirm .live-impact,
 .p02-covered {
   max-inline-size: 68ch;
-  margin-block-start: 16px;
+  margin-block-start: var(--space-16);
 }
 .p02-choices {
   border: 0;
@@ -391,22 +391,22 @@
   min-inline-size: 0;
 }
 .p02-choices legend {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
   padding: 0;
-  margin-block-end: 4px;
+  margin-block-end: var(--space-4);
 }
 .p02-live .p02-choice {
-  font-weight: 400;
-  color: var(--hb-ink);
+  font-weight: var(--weight-regular);
+  color: var(--text-body);
   display: flex;
   flex-direction: row;
   align-items: center;
   justify-content: flex-start;
   text-align: start;
-  gap: 12px;
+  gap: var(--space-12);
   min-block-size: 44px;
-  padding-block: 4px;
+  padding-block: var(--space-4);
 }
 .p02-live .p02-choice input {
   inline-size: 20px;
@@ -422,68 +422,68 @@
 }
 .p02-inactive {
   list-style: none;
-  margin: 4px 0 0;
+  margin: var(--space-4) 0 0;
   padding: 0;
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
 }
 .p02-inactive li {
-  padding-block: 4px;
+  padding-block: var(--space-4);
 }
 .p02-list {
   list-style: none;
-  margin: 0 0 24px;
+  margin: 0 0 var(--space-24);
   padding: 0;
 }
 .p02-proposal,
 .p02-sub {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  gap: var(--space-8);
   border-block-start: 1px solid var(--border-row);
-  padding-block: 16px;
+  padding-block: var(--space-16);
 }
 .p02-meta p {
-  margin: 0 0 4px;
+  margin: 0 0 var(--space-4);
 }
 .p02-meta .p02-num {
   font-variant-numeric: tabular-nums;
 }
 .p02-meta .live-sub {
   display: block;
-  margin-block-start: 4px;
+  margin-block-start: var(--space-4);
 }
 .p02-body {
   min-inline-size: 0;
 }
 .p02-body > p {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-8);
 }
 .p02-closed {
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .p02-link {
   text-decoration: underline;
   text-underline-offset: 4px;
   display: inline-block;
-  padding-block: 8px;
+  padding-block: var(--space-8);
 }
 .p02-manage {
-  margin-block: 12px 0;
+  margin-block: var(--space-12) 0;
 }
 .p02-manage a {
   text-decoration: underline;
   text-underline-offset: 4px;
   display: inline-block;
-  padding-block: 8px;
+  padding-block: var(--space-8);
 }
 .p02-filter {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-12);
 }
 .p02-outcome {
-  font-size: 14px;
-  font-weight: 600;
-  margin: 0 0 8px;
+  font-size: var(--text-14);
+  font-weight: var(--weight-strong);
+  margin: 0 0 var(--space-8);
 }
 .p02-request .live-sub {
   display: block;
@@ -493,7 +493,7 @@
 }
 .p02-live .live-table td {
   vertical-align: top;
-  padding-block: 12px;
+  padding-block: var(--space-12);
   overflow-wrap: break-word;
 }
 .p02-live .live-table td .live-sub {
@@ -536,7 +536,7 @@
   border-block: 0;
 }
 .p02-live .live-table tr.p02-follow > td {
-  padding-block: 0 16px;
+  padding-block: 0 var(--space-16);
 }
 .p02-live .live-table tbody.live-selected,
 .p02-live .p02-list > .live-selected {
@@ -575,7 +575,7 @@
   .p02-confirm .live-facts {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px 32px;
+    gap: var(--space-8) var(--space-32);
     inline-size: 100%;
   }
   .p02-install-facts {
@@ -590,13 +590,13 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .p02-status > section {
-    padding: 16px 24px 16px 0;
-    padding-inline: 0 24px;
+    padding: var(--space-16) var(--space-24) var(--space-16) 0;
+    padding-inline: 0 var(--space-24);
   }
   .p02-status > section + section {
     border-block-start: 0;
     border-inline-start: 1px solid var(--border-row);
-    padding-inline-start: 24px;
+    padding-inline-start: var(--space-24);
   }
   .p02-install-facts {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -609,11 +609,11 @@
   }
   .p02-proposal {
     grid-template-columns: minmax(220px, 28%) minmax(0, 1fr);
-    gap: 8px 32px;
+    gap: var(--space-8) var(--space-32);
   }
   .p02-sub {
     grid-template-columns: minmax(240px, 28%) minmax(0, 1fr);
-    gap: 8px 32px;
+    gap: var(--space-8) var(--space-32);
   }
 }
 @media (max-width: 767px) {
@@ -631,16 +631,16 @@
   }
   .p02-live .live-table td.p02-first,
   .p02-live .live-table td.p02-first * {
-    font-size: 16px;
-    font-weight: 600;
+    font-size: var(--text-16);
+    font-weight: var(--weight-strong);
   }
   .p02-live .live-table td[data-label]::before {
     content: attr(data-label);
     display: block;
-    font-weight: 600;
-    color: var(--hb-ink);
-    font-size: 14px;
-    margin-block-end: 2px;
+    font-weight: var(--weight-strong);
+    color: var(--text-body);
+    font-size: var(--text-14);
+    margin-block-end: var(--space-4);
   }
   .p02-live th.p02-num,
   .p02-live td.p02-num {
@@ -656,7 +656,7 @@
     white-space: normal;
   }
   .planning-main:has(.p02-live) .planning-tabs > :is(a, button) {
-    min-block-size: 44px;
+    min-block-size: var(--control-h);
     white-space: normal;
     text-align: start;
     justify-content: start;
@@ -669,8 +669,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-  margin-block: 16px 24px;
+  gap: var(--space-8) var(--space-16);
+  margin-block: var(--space-16) var(--space-24);
 }
 .p02-live .p02-history-more p {
   margin: 0;

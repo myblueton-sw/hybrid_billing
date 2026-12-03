@@ -1,7 +1,5 @@
 .overview-shell {
-  --ui-size: 16px;
-  --ui-small: 14px;
-  font-size: 16px;
+  font-size: var(--text-16);
   font-synthesis: none;
 }
 html[lang="ko"] .overview-shell {
@@ -11,14 +9,14 @@ html[lang="ar"] .overview-shell {
   font-family: "IBM Plex Sans Arabic", "IBM Plex Sans", sans-serif;
 }
 .overview-shell :is(button, input, select) {
-  font-size: 16px;
+  font-size: var(--text-16);
 }
 .overview-shell .planning-main {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-content: start;
-  column-gap: 24px;
-  padding: 24px 32px;
+  column-gap: var(--space-24);
+  padding: var(--space-24) var(--space-32);
 }
 .overview-shell .planning-page-header {
   grid-column: 1;
@@ -31,20 +29,17 @@ html[lang="ar"] .overview-shell {
 }
 .overview-shell .planning-page-header h1 {
   margin: 0;
-  font-size: 24px;
-  line-height: 32px;
-  font-weight: 600;
 }
 .overview-shell .service-related {
   grid-column: 1;
   grid-row: 2;
-  margin: 4px 0 12px;
+  margin: var(--space-4) 0 var(--space-12);
 }
 .overview-shell .service-related summary {
-  min-block-size: 32px;
+  min-block-size: var(--control-h-compact);
   display: list-item;
   align-content: center;
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .overview-shell .design-review {
   grid-column: 2;
@@ -53,10 +48,10 @@ html[lang="ar"] .overview-shell {
   margin: 0;
   padding: 0;
   border: 0;
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .overview-shell .review-heading {
-  gap: 12px;
+  gap: var(--space-12);
 }
 .overview-shell .review-heading > div {
   flex: none;
@@ -66,65 +61,63 @@ html[lang="ar"] .overview-shell {
 }
 .overview-shell .review-heading p {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-mono-14);
   white-space: nowrap;
   font-family: var(--hb-font-mono);
 }
 .overview-shell .review-heading #review-status {
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .overview-shell .review-heading #confirm-review {
-  padding: 8px 12px;
-  min-block-size: 40px;
-  font-size: 14px;
-  border: 1px solid var(--hb-line-control);
-  color: var(--hb-ink);
+  padding: var(--space-8) var(--space-12);
+  min-block-size: var(--control-h);
+  font-size: var(--text-14);
+  border: 1px solid var(--border-input);
+  color: var(--text-body);
   text-decoration: none;
 }
 .overview-shell .planning-main > div {
   grid-column: 1 / -1;
 }
 .overview-shell .planning-tabs {
-  margin-block-end: 16px;
+  margin-block-end: var(--space-16);
 }
 .overview-shell .planning-tabs button {
-  min-block-size: 44px;
-  font-size: 16px;
-  padding: 8px 16px;
+  font-size: var(--text-16);
+  padding: var(--space-8) var(--space-16);
 }
 .overview-shell .planning-tabs button[aria-current] {
-  background: var(--hb-white);
+  background: var(--surface-base);
   border-block-end-color: var(--hb-ink);
 }
 .overview-dashboard.unified-overview {
   container: overview / inline-size;
-  gap: 20px;
+  gap: var(--space-16);
   font-variant-numeric: tabular-nums;
 }
 .overview-dashboard.unified-overview :is(button, input, select) {
-  font-size: 16px;
-  min-block-size: 40px;
+  font-size: var(--text-16);
 }
 .overview-dashboard.unified-overview h2 {
-  font-size: 20px;
-  line-height: 28px;
-  font-weight: 600;
+  font-size: var(--text-20);
+  line-height: var(--text-20-lh);
+  font-weight: var(--weight-strong);
   margin: 0;
 }
 .unified-overview small {
-  font-size: 14px;
-  line-height: 20px;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
 }
 .unified-overview .unified-filters {
-  gap: 12px 24px;
+  gap: var(--space-12) var(--space-24);
   align-items: center;
 }
 .unified-overview .unified-filters > label {
   display: flex;
   align-items: center;
   flex-direction: row;
-  font-size: 14px;
-  gap: 8px;
+  font-size: var(--text-14);
+  gap: var(--space-8);
 }
 .unified-overview .unified-filters select {
   min-inline-size: 140px;
@@ -134,11 +127,11 @@ html[lang="ar"] .overview-shell {
   margin: 0;
 }
 .unified-overview .unified-picker summary {
-  min-block-size: 40px;
-  padding: 8px 12px;
+  min-block-size: var(--control-h);
+  padding: var(--space-8) var(--space-12);
 }
 .unified-overview .unified-filters > button {
-  padding: 8px 0;
+  padding: var(--space-8) 0;
   border: 0;
   text-decoration: underline;
   color: var(--c-link);
@@ -149,17 +142,15 @@ html[lang="ar"] .overview-shell {
 .unified-overview .unified-filters > button[data-blocked="signed-out"][aria-disabled="true"]:hover {
   cursor: not-allowed;
   text-decoration: none;
-  color: var(--text-muted);
-  background: transparent;
 }
 .overview-basis {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
+  gap: var(--space-4) var(--space-16);
   align-items: baseline;
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  color: var(--text-muted);
 }
 .unified-overview .overview-basis p {
   margin: 0;
@@ -173,18 +164,18 @@ html[lang="ar"] .overview-shell {
   text-decoration: underline;
 }
 .unified-overview .overview-basis details p {
-  margin-block-start: 12px;
+  margin-block-start: var(--space-12);
   max-inline-size: 76ch;
 }
 .unified-overview .overview-amounts {
   grid-template-columns: minmax(0, 3fr) repeat(3, minmax(0, 1fr));
   border: 0;
-  padding: 16px 24px;
-  background: var(--hb-hover);
+  padding: var(--space-16) var(--space-24);
+  background: var(--surface-active);
 }
 .unified-overview .overview-amounts > div {
-  padding-inline: 20px;
-  border-inline-start: 1px solid var(--hb-line-control);
+  padding-inline: var(--space-16);
+  border-inline-start: 1px solid var(--border-input);
   min-inline-size: 0;
 }
 .unified-overview .overview-amounts > div:first-child {
@@ -192,65 +183,65 @@ html[lang="ar"] .overview-shell {
   border: 0;
 }
 .unified-overview .overview-amounts h2 {
-  font-size: 16px;
-  line-height: 24px;
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
 }
 .overview-cost-heading {
   display: flex;
-  gap: 8px 16px;
+  gap: var(--space-8) var(--space-16);
   align-items: center;
   flex-wrap: wrap;
 }
 .overview-cost-heading > span {
-  font-size: 14px;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  color: var(--text-muted);
 }
 .unified-overview .unified-money {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 24px;
-  margin-block-start: 8px;
+  gap: var(--space-8) var(--space-24);
+  margin-block-start: var(--space-8);
 }
 .unified-overview .unified-money bdi {
-  font-size: 28px;
-  line-height: 36px;
-  font-weight: 600;
+  font-size: var(--text-24);
+  line-height: var(--text-24-lh);
+  font-weight: var(--weight-strong);
   white-space: nowrap;
 }
 .unified-overview .overview-amounts .overview-cost-coverage {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-block: 8px 0;
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--hb-muted);
+  gap: var(--space-8);
+  margin-block: var(--space-8) 0;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  color: var(--text-muted);
 }
 .unified-overview .overview-amounts .overview-cost-coverage strong {
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--hb-ink);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  color: var(--text-body);
 }
 .unified-overview .overview-unknown {
   display: block;
-  margin-block: 8px 4px;
-  font-size: 20px;
-  line-height: 28px;
-  font-weight: 400;
-  color: var(--hb-muted);
+  margin-block: var(--space-8) var(--space-4);
+  font-size: var(--text-20);
+  line-height: var(--text-20-lh);
+  font-weight: var(--weight-regular);
+  color: var(--text-muted);
 }
 .overview-work-context {
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  gap: 24px;
+  gap: var(--space-24);
   align-items: start;
 }
 .overview-workboard,
 .unified-overview .unified-panel {
   min-inline-size: 0;
   border: 0;
-  border-block-start: 1px solid var(--hb-line-row);
-  padding: 20px 0 0;
+  border-block-start: 1px solid var(--border-divider);
+  padding: var(--space-16) 0 0;
 }
 .overview-workboard > header,
 .unified-overview .unified-panel header {
@@ -258,22 +249,22 @@ html[lang="ar"] .overview-shell {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-block-end: 12px;
+  gap: var(--space-8);
+  margin-block-end: var(--space-12);
 }
 .overview-workboard > header > span {
-  font-size: 14px;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  color: var(--text-muted);
 }
 .overview-work-counts {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
-  font-size: 14px;
-  margin-block-end: 16px;
+  gap: var(--space-8) var(--space-16);
+  font-size: var(--text-14);
+  margin-block-end: var(--space-16);
 }
 .overview-work-counts strong {
-  font-size: 16px;
+  font-size: var(--text-16);
 }
 .overview-work-head,
 .unified-overview .overview-work-list > li {
@@ -281,15 +272,15 @@ html[lang="ar"] .overview-shell {
   grid-template-columns:
     minmax(90px, 1fr) minmax(0, 1.6fr) minmax(64px, 0.8fr)
     56px;
-  gap: 12px;
+  gap: var(--space-12);
   align-items: center;
 }
 .overview-work-head {
-  padding: 8px 12px;
+  padding: var(--space-8) var(--space-12);
   min-block-size: 40px;
-  background: var(--hb-hover);
-  font-size: 14px;
-  color: var(--hb-muted);
+  background: var(--surface-active);
+  font-size: var(--text-14);
+  color: var(--text-muted);
 }
 .unified-overview .overview-work-list {
   display: block;
@@ -298,28 +289,28 @@ html[lang="ar"] .overview-shell {
   margin: 0;
 }
 .unified-overview .overview-work-list > li {
-  padding: 6px 12px;
+  padding: var(--space-4) var(--space-12);
   min-block-size: 56px;
-  border-block-end: 1px solid var(--hb-line-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .overview-work-state {
-  font-size: 14px;
-  line-height: 20px;
-  padding: 2px 6px;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  padding: var(--space-4) var(--space-4);
   inline-size: fit-content;
-  background: var(--hb-hover);
-  color: var(--hb-ink);
+  background: var(--surface-active);
+  color: var(--text-body);
 }
 .overview-work-state.is-blocked {
   background: var(--hb-ink);
-  color: var(--hb-white);
+  color: var(--text-on-primary);
 }
 .overview-work-target {
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
 .overview-work-target small {
-  color: var(--hb-muted);
+  color: var(--text-muted);
 }
 .unified-overview .overview-work-list button {
   padding: 0;
@@ -331,27 +322,24 @@ html[lang="ar"] .overview-shell {
   white-space: normal;
 }
 .unified-overview .overview-work-footnote {
-  margin-block: 12px 0;
-  font-size: 14px;
-  color: var(--hb-muted);
+  margin-block: var(--space-12) 0;
+  font-size: var(--text-14);
+  color: var(--text-muted);
 }
 .unified-overview .overview-paging {
-  margin-block: 12px 0;
-  font-size: 14px;
-}
-.unified-overview .unified-exceptions .overview-paging button:disabled {
-  color: var(--hb-muted);
+  margin-block: var(--space-12) 0;
+  font-size: var(--text-14);
 }
 .unified-overview .unified-trend header {
   align-items: start;
 }
 .unified-overview .unified-trend header p {
-  font-size: 14px;
-  margin-block-start: 4px;
+  font-size: var(--text-14);
+  margin-block-start: var(--space-4);
 }
 .overview-chart-currency {
   display: grid;
-  gap: 4px;
+  gap: var(--space-4);
 }
 .overview-chart-currency > span {
   position: absolute;
@@ -364,10 +352,10 @@ html[lang="ar"] .overview-shell {
   inline-size: 88px;
 }
 .unified-overview .unified-trend-value {
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 600;
-  margin-block: 8px 0;
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+  font-weight: var(--weight-strong);
+  margin-block: var(--space-8) 0;
 }
 [data-trend-status] {
   white-space: nowrap;
@@ -375,22 +363,22 @@ html[lang="ar"] .overview-shell {
 .overview-chart-frame {
   display: grid;
   grid-template-columns: 80px minmax(0, 1fr);
-  gap: 8px;
-  margin-block-start: 20px;
+  gap: var(--space-8);
+  margin-block-start: var(--space-16);
 }
 .overview-chart-axis {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   block-size: 200px;
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  color: var(--text-muted);
   text-align: end;
 }
 .unified-overview .unified-chart {
   margin: 0;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .unified-overview .unified-plot {
   block-size: 200px;
@@ -400,29 +388,29 @@ html[lang="ar"] .overview-shell {
   inline-size: 32px;
 }
 .unified-overview .unified-month {
-  gap: 4px;
+  gap: var(--space-4);
 }
 .unified-overview .unified-month[aria-pressed="true"] {
   background: transparent;
 }
 .unified-overview .unified-month bdi {
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .unified-overview .unified-month small {
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .unified-overview .table-wrap {
   border: 0;
 }
 .unified-overview tbody th,
 .unified-overview tbody td {
-  font-size: 16px;
-  background: var(--hb-white);
-  border-block-end: 1px solid var(--hb-line-row);
+  font-size: var(--text-16);
+  background: var(--surface-base);
+  border-block-end: 1px solid var(--border-divider);
 }
 .unified-overview thead th {
-  font-size: 14px;
-  background: var(--hb-hover);
+  font-size: var(--text-14);
+  background: var(--surface-active);
 }
 .unified-overview .unified-breakdown,
 .unified-overview .overview-org-breakdown table {
@@ -434,12 +422,12 @@ html[lang="ar"] .overview-shell {
 }
 .unified-overview .unified-breakdown td,
 .unified-overview .unified-breakdown th {
-  padding: 12px 8px;
+  padding: var(--space-12) var(--space-8);
 }
 .overview-compositions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
+  gap: var(--space-24);
 }
 .unified-overview .unified-matrix button {
   border: 0;
@@ -449,10 +437,10 @@ html[lang="ar"] .overview-shell {
 }
 .unified-overview .unified-matrix button.stage-blocked {
   background: var(--hb-ink);
-  color: var(--hb-white);
+  color: var(--text-on-primary);
 }
 .unified-overview .unified-matrix button.stage-unknown {
-  background: var(--hb-hover);
+  background: var(--surface-active);
 }
 .unified-overview .unified-matrix th:first-child {
   inline-size: 200px;
@@ -461,32 +449,32 @@ html[lang="ar"] .overview-shell {
   overflow-wrap: anywhere;
 }
 .overview-example-config {
-  border-block-start: 1px solid var(--hb-line-row);
-  padding-block-start: 16px;
-  font-size: 14px;
-  color: var(--hb-muted);
+  border-block-start: 1px solid var(--border-divider);
+  padding-block-start: var(--space-16);
+  font-size: var(--text-14);
+  color: var(--text-muted);
 }
 .overview-example-config summary {
-  min-block-size: 40px;
+  min-block-size: var(--control-h);
   cursor: pointer;
 }
 .overview-example-config label {
   display: grid;
-  gap: 8px;
+  gap: var(--space-8);
 }
 @media (max-width: 1199px) {
   .overview-shell .planning-main {
     grid-template-columns: minmax(0, 1fr);
-    padding: 24px;
+    padding: var(--space-24);
   }
   .overview-shell .design-review {
     grid-column: 1;
     grid-row: auto;
-    margin-block: 4px 16px;
+    margin-block: var(--space-4) var(--space-16);
   }
   .overview-shell .service-related {
     grid-row: auto;
-    margin-block: 4px 8px;
+    margin-block: var(--space-4) var(--space-8);
   }
   .overview-work-context,
   .overview-compositions {
@@ -496,12 +484,12 @@ html[lang="ar"] .overview-shell {
 @container overview (max-width: 1000px) {
   .unified-overview .overview-amounts {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
+    gap: var(--space-16);
   }
   .unified-overview .overview-amounts > div:first-child {
     grid-column: 1 / -1;
-    border-block-end: 1px solid var(--hb-line-row);
-    padding-block-end: 16px;
+    border-block-end: 1px solid var(--border-divider);
+    padding-block-end: var(--space-16);
   }
   .unified-overview .overview-amounts > div:nth-child(2) {
     padding-inline-start: 0;
@@ -511,27 +499,27 @@ html[lang="ar"] .overview-shell {
 @media (max-width: 767px) {
   .overview-shell .planning-main {
     display: block;
-    padding: 16px;
+    padding: var(--space-16);
   }
   .overview-shell .planning-page-header {
-    margin-block-end: 8px;
+    margin-block-end: var(--space-8);
   }
   .overview-shell .design-review {
-    margin-block-end: 12px;
+    margin-block-end: var(--space-12);
   }
   .planning-app.overview-shell .review-heading {
     flex-wrap: wrap;
-    gap: 8px;
+    gap: var(--space-8);
   }
   .planning-app.overview-shell .review-source-revision {
     display: inline;
   }
   .planning-app.overview-shell .review-heading #review-status {
-    font-size: 14px;
+    font-size: var(--text-14);
   }
   .planning-app.overview-shell #confirm-review {
-    font-size: 14px;
-    min-block-size: 44px;
+    font-size: var(--text-14);
+    min-block-size: var(--control-h);
     margin: 0;
   }
   .overview-shell .planning-tabs {
@@ -544,11 +532,11 @@ html[lang="ar"] .overview-shell {
   .unified-overview .unified-filters {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    gap: var(--space-12);
   }
   .unified-overview .unified-filters > label {
     display: grid;
-    gap: 6px;
+    gap: var(--space-4);
   }
   .unified-overview .unified-filters > button {
     grid-column: auto;
@@ -559,11 +547,11 @@ html[lang="ar"] .overview-shell {
     min-inline-size: 0;
   }
   .unified-overview .unified-picker summary {
-    padding: 10px 8px;
+    padding: var(--space-8) var(--space-8);
   }
   .unified-overview .unified-filters :is(select, button),
   .unified-overview .unified-picker summary {
-    min-block-size: 44px;
+    min-block-size: var(--control-h);
   }
   .unified-overview .unified-filters > label select {
     min-inline-size: 0;
@@ -574,8 +562,8 @@ html[lang="ar"] .overview-shell {
   }
   .unified-overview .overview-work-list > li {
     grid-template-columns: 1fr auto;
-    gap: 4px 12px;
-    padding: 12px 0;
+    gap: var(--space-4) var(--space-12);
+    padding: var(--space-12) 0;
   }
   .overview-work-target {
     grid-column: 1;
@@ -584,7 +572,7 @@ html[lang="ar"] .overview-shell {
   .overview-work-stage {
     grid-column: 2;
     grid-row: 1;
-    font-size: 14px;
+    font-size: var(--text-14);
   }
   .unified-overview .overview-work-list button {
     grid-column: 2;
@@ -599,19 +587,19 @@ html[lang="ar"] .overview-shell {
 @container overview (max-width: 600px) {
   .unified-overview .overview-amounts {
     display: block;
-    padding: 16px;
+    padding: var(--space-16);
   }
   .unified-overview .overview-amounts > div {
     border: 0;
-    padding: 12px 0;
+    padding: var(--space-12) 0;
   }
   .unified-overview .overview-amounts > div + div {
-    border-block-start: 1px solid var(--hb-line-row);
+    border-block-start: 1px solid var(--border-divider);
   }
   .unified-overview .unified-money {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+    gap: var(--space-12);
   }
   .overview-chart-frame {
     grid-template-columns: 72px minmax(0, 1fr);
@@ -622,7 +610,7 @@ html[lang="ar"] .overview-shell {
     block-size: 160px;
   }
   .unified-overview .unified-chart {
-    gap: 4px;
+    gap: var(--space-4);
   }
   .unified-overview .unified-bar {
     inline-size: 24px;
@@ -649,9 +637,9 @@ html[lang="ar"] .overview-shell {
   }
   .overview-compositions tbody tr {
     display: grid;
-    gap: 8px;
-    padding-block: 16px;
-    border-block-end: 1px solid var(--hb-line-row);
+    gap: var(--space-8);
+    padding-block: var(--space-16);
+    border-block-end: 1px solid var(--border-divider);
   }
   .unified-overview .overview-compositions :is(tbody th, tbody td) {
     position: static;
@@ -672,7 +660,7 @@ html[lang="ar"] .overview-shell {
   .unified-overview .overview-amounts > div + div {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 4px 12px;
+    gap: var(--space-4) var(--space-12);
     align-items: center;
   }
   .unified-overview .overview-amounts > div + div h2 {
@@ -689,9 +677,9 @@ html[lang="ar"] .overview-shell {
   }
 }
 .unified-overview .unified-trend-value {
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  font-weight: var(--weight-regular);
+  color: var(--text-muted);
 }
 .overview-chart-axis {
   position: relative;
@@ -715,7 +703,7 @@ html[lang="ar"] .overview-shell {
 .overview-chart-grid span {
   position: absolute;
   inset-inline: 0;
-  border-block-start: 1px solid var(--hb-line-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 .unified-overview .unified-chart {
   position: relative;
@@ -735,7 +723,7 @@ html[lang="ar"] .overview-shell {
 }
 @media (max-width: 767px) {
   .unified-overview .overview-work-list button {
-    min-block-size: 44px;
+    min-block-size: var(--control-h);
   }
 }
 @container overview (max-width: 600px) {
@@ -744,14 +732,14 @@ html[lang="ar"] .overview-shell {
   }
 }
 .unified-overview tbody tr:last-child :is(th, td) {
-  border-block-end: 1px solid var(--hb-line-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .unified-overview .unified-matrix thead th:first-child {
-  background: var(--hb-hover);
+  background: var(--surface-active);
 }
 .unified-overview .unified-matrix :is(.stage-complete, .stage-na) {
   text-decoration: none;
-  color: var(--hb-muted);
+  color: var(--text-muted);
 }
 .unified-overview
   .unified-matrix
@@ -762,11 +750,11 @@ html[lang="ar"] .overview-shell {
   text-align: end;
 }
 .overview-shell .unified-overview label {
-  font-size: 14px;
-  font-weight: 400;
+  font-size: var(--text-14);
+  font-weight: var(--weight-regular);
 }
 .overview-shell .unified-picker fieldset label,
 .overview-shell .overview-org-row label,
 .overview-shell .design-review dialog label {
-  font-size: 16px;
+  font-size: var(--text-16);
 }

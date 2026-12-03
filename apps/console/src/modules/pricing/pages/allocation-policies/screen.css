@@ -1,32 +1,32 @@
 .allocation-screen {
   display: grid;
-  gap: 20px;
+  gap: var(--space-section);
   min-inline-size: 0;
-  font-size: 16px;
-  line-height: 1.5;
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
   font-variant-numeric: tabular-nums;
 }
 .allocation-screen :is(section, div, aside, fieldset) {
   min-inline-size: 0;
 }
 .planning-main .allocation-screen h2 {
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 28px;
+  font-size: var(--text-20);
+  font-weight: var(--weight-strong);
+  line-height: var(--text-20-lh);
   margin: 0;
 }
 .allocation-screen h3 {
-  font-size: 16px;
-  font-weight: 600;
-  margin: 0 0 12px;
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
+  margin: 0 0 var(--space-12);
 }
 .allocation-screen p {
-  margin-block: 8px;
+  margin-block: var(--space-8);
 }
 .allocation-screen :is(.allocation-meta, small) {
-  font-size: 14px;
-  line-height: 22px;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  color: var(--text-muted);
 }
 .allocation-screen small {
   display: block;
@@ -35,37 +35,30 @@
   overflow-wrap: anywhere;
 }
 .allocation-screen :is(button, input, select) {
-  min-block-size: 40px;
-  font-size: 16px;
+  font-size: var(--text-16);
   border-radius: 0;
   box-shadow: none;
 }
 .allocation-screen button {
-  border: 1px solid var(--hb-line-control);
-  background: var(--hb-white);
-  color: var(--hb-ink);
-  padding: 8px 16px;
+  border: 1px solid var(--border-input);
+  background: var(--surface-base);
+  color: var(--text-body);
+  padding: var(--space-8) var(--space-16);
   justify-self: start;
 }
 .allocation-screen button:disabled {
-  color: var(--hb-muted);
   cursor: not-allowed;
 }
 .allocation-screen .allocation-primary {
-  color: var(--hb-white);
-  background: var(--hb-ink);
-  border-color: var(--hb-ink);
-}
-.allocation-screen .allocation-primary:disabled {
-  color: var(--hb-muted);
-  background: var(--hb-white);
-  border-color: var(--hb-line-control);
+  color: var(--text-on-primary);
+  background: var(--fill-primary);
+  border-color: var(--fill-primary);
 }
 .allocation-screen :is(input:not([type="radio"]), select) {
-  border: 1px solid var(--hb-line-control);
-  background: var(--hb-white);
-  color: var(--hb-ink);
-  padding: 8px 12px;
+  border: 1px solid var(--border-input);
+  background: var(--surface-base);
+  color: var(--text-body);
+  padding: var(--space-8) var(--space-12);
   max-inline-size: 100%;
   min-inline-size: 0;
 }
@@ -73,29 +66,29 @@
   border-width: 2px;
 }
 .allocation-screen :focus-visible {
-  outline: 2px solid var(--c-focus);
+  outline: var(--hb-focus-w) solid var(--focus-ring);
   outline-offset: 2px;
 }
 .allocation-screen .allocation-text-button {
   border: 0;
-  padding: 4px 0;
+  padding: var(--space-4) 0;
   background: transparent;
   color: var(--c-link);
   text-decoration: underline;
   text-underline-offset: 3px;
-  min-block-size: 32px;
+  min-block-size: var(--control-h-compact);
   text-align: start;
 }
 .allocation-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: var(--space-16);
   align-items: end;
 }
 .allocation-toolbar label {
   display: grid;
-  gap: 6px;
-  font-size: 14px;
+  gap: var(--space-4);
+  font-size: var(--text-14);
 }
 .allocation-toolbar select {
   min-inline-size: 150px;
@@ -104,33 +97,33 @@
 .allocation-pool-strip {
   display: grid;
   grid-template-columns: minmax(240px, 1.5fr) repeat(2, minmax(160px, 1fr));
-  gap: 16px 24px;
-  padding-block: 16px;
-  border-block: 1px solid var(--hb-line-row);
+  gap: var(--space-16) var(--space-24);
+  padding-block: var(--space-16);
+  border-block: 1px solid var(--border-divider);
 }
 .allocation-pool-strip dl {
   margin: 0;
 }
 .allocation-pool-strip dt {
-  font-size: 14px;
-  line-height: 22px;
-  color: var(--hb-muted);
-  margin-block-end: 6px;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  color: var(--text-muted);
+  margin-block-end: var(--space-4);
 }
 .allocation-pool-strip dd {
   margin: 0;
-  font-size: 20px;
-  line-height: 28px;
-  font-weight: 600;
+  font-size: var(--text-20);
+  line-height: var(--text-20-lh);
+  font-weight: var(--weight-strong);
 }
 .allocation-pool-strip dd small {
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .allocation-source-note {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
-  gap: 12px 24px;
+  gap: var(--space-12) var(--space-24);
 }
 .allocation-source-note > p {
   margin: 0;
@@ -138,8 +131,8 @@
 .allocation-evidence summary {
   color: var(--c-link);
   cursor: pointer;
-  font-size: 14px;
-  min-block-size: 32px;
+  font-size: var(--text-14);
+  min-block-size: var(--control-h-compact);
   align-content: center;
 }
 .allocation-evidence[open] {
@@ -149,52 +142,52 @@
 .allocation-evidence dl {
   display: grid;
   grid-template-columns: 180px minmax(0, 1fr);
-  gap: 8px 24px;
-  margin-block: 16px;
+  gap: var(--space-8) var(--space-24);
+  margin-block: var(--space-16);
 }
 .allocation-evidence :is(dt, dd) {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .allocation-evidence dt {
-  color: var(--hb-muted);
+  color: var(--text-muted);
 }
 .allocation-blocked {
-  border-block: 1px solid var(--hb-line-row);
-  padding-block: 24px;
+  border-block: 1px solid var(--border-divider);
+  padding-block: var(--space-24);
 }
 .allocation-error-summary {
-  border: 1px solid var(--hb-line-control);
-  padding: 16px 20px;
+  border: 1px solid var(--border-input);
+  padding: var(--space-16) var(--space-16);
 }
 .allocation-error-summary ul {
-  margin-block: 8px 0;
-  padding-inline-start: 20px;
+  margin-block: var(--space-8) 0;
+  padding-inline-start: var(--space-16);
 }
 .allocation-policy-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
   grid-template-areas: "fields summary" "editor summary";
-  gap: 24px 32px;
+  gap: var(--space-24) var(--space-32);
   align-items: start;
 }
 .allocation-editor {
   grid-area: editor;
   display: grid;
-  gap: 16px;
+  gap: var(--space-16);
 }
 .allocation-policy-fields {
   grid-area: fields;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 24px;
-  padding-block-end: 16px;
+  gap: var(--space-24);
+  padding-block-end: var(--space-16);
 }
 .allocation-policy-fields > label {
   display: grid;
   align-content: start;
-  gap: 8px;
-  font-size: 14px;
+  gap: var(--space-8);
+  font-size: var(--text-14);
 }
 .allocation-policy-fields fieldset {
   border: 0;
@@ -202,18 +195,18 @@
   padding: 0;
 }
 .allocation-policy-fields legend {
-  font-size: 14px;
-  font-weight: 600;
-  margin-block-end: 8px;
+  font-size: var(--text-14);
+  font-weight: var(--weight-strong);
+  margin-block-end: var(--space-8);
 }
 .allocation-method {
   display: flex;
   flex-direction: row;
   justify-content: flex-start;
-  font-size: 16px;
-  font-weight: 400;
+  font-size: var(--text-16);
+  font-weight: var(--weight-regular);
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .allocation-method input {
   inline-size: 20px;
@@ -222,7 +215,7 @@
 }
 .allocation-policy-fields summary {
   color: var(--c-link);
-  min-block-size: 32px;
+  min-block-size: var(--control-h-compact);
   align-content: center;
   cursor: pointer;
 }
@@ -231,18 +224,18 @@
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px 16px;
+  gap: var(--space-8) var(--space-16);
 }
 .allocation-target-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: 8px 20px;
+  gap: var(--space-8) var(--space-16);
 }
 .allocation-target-toolbar label {
   display: grid;
-  gap: 6px;
-  font-size: 14px;
+  gap: var(--space-4);
+  font-size: var(--text-14);
 }
 .allocation-target-toolbar p {
   flex: 1 1 240px;
@@ -251,7 +244,7 @@
   overflow: auto;
   max-inline-size: 100%;
   max-block-size: 680px;
-  border-block-start: 1px solid var(--hb-line-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 .allocation-table table {
   border-collapse: collapse;
@@ -259,11 +252,11 @@
   min-inline-size: 680px;
 }
 .allocation-table :is(th, td) {
-  font-size: 16px;
-  padding: 12px 16px;
+  font-size: var(--text-16);
+  padding: var(--space-12) var(--space-16);
   vertical-align: top;
   text-align: start;
-  border-block-end: 1px solid var(--hb-line-row);
+  border-block-end: 1px solid var(--border-divider);
   min-inline-size: 120px;
   max-inline-size: 280px;
   block-size: auto;
@@ -272,10 +265,10 @@
   overflow-wrap: anywhere;
 }
 .allocation-table thead th {
-  background: var(--hb-hover);
-  font-size: 14px;
-  line-height: 22px;
-  font-weight: 600;
+  background: var(--surface-active);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  font-weight: var(--weight-strong);
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
@@ -283,43 +276,43 @@
 .allocation-table :is(th, td):first-child {
   position: sticky;
   inset-inline-start: 0;
-  background: var(--hb-white);
+  background: var(--surface-base);
   z-index: 1;
   min-inline-size: 190px;
   max-inline-size: 240px;
 }
 .allocation-table thead th:first-child {
-  background: var(--hb-hover);
+  background: var(--surface-active);
   z-index: 2;
 }
 .allocation-table tr[data-selected="true"] :is(th, td) {
-  background: var(--hb-hover);
+  background: var(--surface-active);
 }
 .allocation-table .allocation-money {
   text-align: end;
 }
 .allocation-table strong {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .allocation-table details {
-  margin-block-start: 4px;
+  margin-block-start: var(--space-4);
 }
 .allocation-table summary {
   color: var(--c-link);
   cursor: pointer;
-  font-size: 14px;
-  min-block-size: 32px;
+  font-size: var(--text-14);
+  min-block-size: var(--control-h-compact);
   align-content: center;
 }
 .allocation-table details small {
   max-inline-size: 220px;
   white-space: normal;
-  margin-block: 6px;
+  margin-block: var(--space-4);
 }
 .allocation-percent-input {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   justify-content: end;
 }
 .allocation-screen .allocation-percent-input input {
@@ -329,95 +322,96 @@
 }
 .allocation-weight > small {
   text-align: end;
-  margin-block-start: 4px;
+  margin-block-start: var(--space-4);
 }
 .allocation-pages {
   display: flex;
   justify-content: end;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-block-start: 12px;
+  gap: var(--space-12);
+  margin-block-start: var(--space-12);
 }
 .allocation-pages span {
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .allocation-policy-summary {
   grid-area: summary;
   display: grid;
-  gap: 12px;
-  border-inline-start: 1px solid var(--hb-line-row);
-  padding-inline-start: 24px;
+  gap: var(--space-12);
+  border-inline-start: 1px solid var(--border-divider);
+  padding-inline-start: var(--space-24);
 }
 .allocation-input-totals {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px 20px;
-  margin: 8px 0;
+  grid-template-columns: minmax(10ch, 1fr) minmax(0, max-content);
+  gap: var(--space-12) var(--space-16);
+  margin: var(--space-8) 0;
 }
 .allocation-input-totals dt {
-  font-size: 14px;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  color: var(--text-muted);
 }
 .allocation-input-totals dd {
   margin: 0;
   text-align: end;
-  font-weight: 600;
+  overflow-wrap: anywhere;
+  font-weight: var(--weight-strong);
 }
 .allocation-browser-save {
-  border-block-start: 1px solid var(--hb-line-row);
-  margin-block-start: 12px;
-  padding-block-start: 24px;
+  border-block-start: 1px solid var(--border-divider);
+  margin-block-start: var(--space-12);
+  padding-block-start: var(--space-24);
 }
 .allocation-mini-result {
-  border-block-start: 1px solid var(--hb-line-row);
-  padding-block-start: 12px;
+  border-block-start: 1px solid var(--border-divider);
+  padding-block-start: var(--space-12);
 }
 .allocation-mini-result dl {
   display: grid;
-  gap: 12px;
+  gap: var(--space-12);
   margin: 0;
 }
 .allocation-mini-result dt {
-  font-size: 14px;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  color: var(--text-muted);
 }
 .allocation-mini-result dd {
-  margin: 4px 0 0;
+  margin: var(--space-4) 0 0;
 }
 .allocation-results {
   display: grid;
-  gap: 16px;
+  gap: var(--space-16);
 }
 .allocation-conservation {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 20px;
-  border-block: 1px solid var(--hb-line-row);
-  padding-block: 20px;
+  gap: var(--space-16);
+  border-block: 1px solid var(--border-divider);
+  padding-block: var(--space-16);
 }
 .allocation-conservation dl {
   margin: 0;
 }
 .allocation-conservation dt {
-  font-size: 14px;
-  line-height: 22px;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  color: var(--text-muted);
 }
 .allocation-conservation dd {
-  font-size: 20px;
-  line-height: 28px;
-  font-weight: 600;
-  margin: 12px 0 0;
+  font-size: var(--text-20);
+  line-height: var(--text-20-lh);
+  font-weight: var(--weight-strong);
+  margin: var(--space-12) 0 0;
 }
 .allocation-result-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 20px;
+  gap: var(--space-12) var(--space-16);
 }
 [dir="rtl"] .allocation-screen {
-  line-height: 1.8;
+  line-height: var(--hb-lh-arabic);
 }
 @media (max-width: 1279px) {
   .allocation-policy-layout {
@@ -426,11 +420,11 @@
   }
   .allocation-policy-summary {
     border-inline-start: 0;
-    border-block: 1px solid var(--hb-line-row);
-    padding: 20px 0;
+    border-block: 1px solid var(--border-divider);
+    padding: var(--space-16) 0;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: start;
-    gap: 12px 32px;
+    gap: var(--space-12) var(--space-32);
   }
   .allocation-policy-summary > h2 {
     grid-column: 1/-1;
@@ -448,7 +442,7 @@
 }
 @media (max-width: 767px) {
   .allocation-screen {
-    gap: 20px;
+    gap: var(--space-section);
   }
   .allocation-toolbar {
     display: grid;
@@ -470,18 +464,18 @@
   }
   .allocation-source-note {
     grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+    gap: var(--space-8);
   }
   .allocation-evidence dl {
     grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
+    gap: var(--space-4);
   }
   .allocation-evidence dd {
-    margin-block-end: 12px;
+    margin-block-end: var(--space-12);
   }
   .allocation-policy-fields {
     grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
+    gap: var(--space-16);
   }
   .allocation-target-toolbar {
     display: grid;
@@ -526,15 +520,15 @@
   .allocation-table tbody tr {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    border-block-end: 1px solid var(--hb-line-control);
-    padding-block: 16px;
+    border-block-end: 1px solid var(--border-input);
+    padding-block: var(--space-16);
   }
   .allocation-table tbody td,
   .allocation-table tbody td:first-child {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-    padding: 8px 0;
+    gap: var(--space-4);
+    padding: var(--space-8) 0;
     block-size: auto;
     height: auto;
     min-block-size: 0;
@@ -546,9 +540,9 @@
   }
   .allocation-table tbody td::before {
     content: attr(data-label);
-    font-size: 14px;
-    color: var(--hb-muted);
-    font-weight: 600;
+    font-size: var(--text-14);
+    color: var(--text-muted);
+    font-weight: var(--weight-strong);
   }
   .allocation-table tbody td > bdi {
     justify-self: start;
@@ -557,11 +551,11 @@
     justify-self: end;
   }
   .allocation-table tbody tr[data-selected="true"] {
-    background: var(--hb-hover);
+    background: var(--surface-active);
   }
   .allocation-edit-table tbody tr {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 8px 16px;
+    gap: var(--space-8) var(--space-16);
   }
   .allocation-edit-table tbody td:first-child {
     grid-column: 1;
@@ -587,10 +581,10 @@
   }
   .allocation-conservation {
     grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
+    gap: var(--space-16);
   }
   .allocation-conservation dd {
-    margin-block-start: 6px;
+    margin-block-start: var(--space-4);
   }
   .allocation-pages {
     justify-content: start;

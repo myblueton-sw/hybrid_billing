@@ -4,19 +4,19 @@
   container-type: inline-size;
 }
 .pv-p04 {
-  margin-block-start: 40px;
-  padding-block-start: 24px;
+  margin-block-start: var(--space-32);
+  padding-block-start: var(--space-24);
   border-block-start: 1px solid var(--border-row);
 }
 .pv-live h3 {
   margin: 0;
-  font-size: 18px;
-  font-weight: 600;
+  font-size: var(--text-18);
+  font-weight: var(--weight-strong);
 }
 .pv-live h4 {
-  margin: 0 0 8px;
-  font-size: 16px;
-  font-weight: 600;
+  margin: 0 0 var(--space-8);
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
 }
 .pv-live h3:focus:not(:focus-visible),
 .pv-live h2:focus:not(:focus-visible),
@@ -25,7 +25,7 @@
 }
 .pv-lead,
 .pv-note {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-12);
   max-inline-size: 80ch;
 }
 .pv-note,
@@ -33,16 +33,16 @@
 .pv-empty,
 .pv-loading {
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .pv-empty {
-  font-size: 16px;
+  font-size: var(--text-16);
   margin: 0;
-  padding-block: 12px;
+  padding-block: var(--space-12);
 }
 .pv-sub {
   display: block;
-  margin-block-start: 4px;
+  margin-block-start: var(--space-4);
   overflow-wrap: anywhere;
 }
 .pv-live .pv-id {
@@ -60,21 +60,21 @@
 .pv-section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-8);
   min-inline-size: 0;
-  margin-block-end: 40px;
+  margin-block-end: var(--space-32);
 }
 .pv-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
+  gap: var(--space-8) var(--space-16);
 }
 .pv-split {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0 32px;
+  gap: 0 var(--space-32);
 }
 @container (min-width: 1100px) {
   .pv-split-open {
@@ -83,13 +83,13 @@
   }
 }
 .pv-detail {
-  padding-block-start: 16px;
+  padding-block-start: var(--space-16);
   border-block-start: 1px solid var(--border-row);
 }
 @container (min-width: 1100px) {
   .pv-split-open .pv-detail {
     padding-block-start: 0;
-    padding-inline-start: 32px;
+    padding-inline-start: var(--space-32);
     border-block-start: 0;
     border-inline-start: 1px solid var(--border-row);
   }
@@ -120,15 +120,15 @@
 }
 .pv-live .pv-table th,
 .pv-live .pv-table td {
-  padding: 12px 16px;
+  padding: var(--space-12) var(--space-16);
   text-align: start;
   vertical-align: top;
   border-block-end: 1px solid var(--border-row);
   block-size: auto;
 }
 .pv-live .pv-table th {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--text-14);
+  font-weight: var(--weight-strong);
   background: var(--surface-table-head);
 }
 .pv-live .pv-table tbody tr:hover {
@@ -158,7 +158,7 @@
 }
 .pv-role {
   display: block;
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .pv-copies,
 .pv-refs {
@@ -167,34 +167,34 @@
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .pv-copies li {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-4);
 }
 .pv-copy-sub {
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
 }
 .pv-chipless {
   display: inline-block;
-  margin-inline-end: 8px;
+  margin-inline-end: var(--space-8);
 }
 .pv-facts {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
-  gap: 12px 24px;
-  margin: 0 0 16px;
+  gap: var(--space-12) var(--space-24);
+  margin: 0 0 var(--space-16);
 }
 .pv-facts > div {
   min-inline-size: 0;
 }
 .pv-facts dt {
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
-  margin: 0 0 2px;
+  margin: 0 0 var(--space-4);
 }
 .pv-facts dd {
   margin: 0;
@@ -206,32 +206,32 @@
 .pv-pair {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: 16px 32px;
-  padding-block: 16px;
+  gap: var(--space-16) var(--space-32);
+  padding-block: var(--space-16);
   border-block-start: 1px solid var(--border-row);
 }
 .pv-actions {
-  padding-block: 16px;
+  padding-block: var(--space-16);
   border-block-start: 1px solid var(--border-row);
 }
 .pv-actions .live-buttons {
-  margin-block: 8px;
+  margin-block: var(--space-8);
 }
 .pv-items {
-  padding-block-start: 16px;
+  padding-block-start: var(--space-16);
   border-block-start: 1px solid var(--border-row);
 }
 .pv-panel {
-  padding-block: 16px;
+  padding-block: var(--space-16);
   max-inline-size: 48rem;
 }
 .pv-panel-title {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-12);
 }
 .pv-form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-16);
 }
 .pv-form .service-field input,
 .pv-form .service-field select,
@@ -243,15 +243,15 @@
   box-sizing: border-box;
 }
 .pv-impact p {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-8);
 }
 .pv-row-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .pv-result {
-  margin-block-start: 16px;
+  margin-block-start: var(--space-16);
 }
 @container (max-width: 719px) {
   .pv-live .pv-table thead {
@@ -270,40 +270,40 @@
     box-sizing: border-box;
   }
   .pv-live .pv-table tr {
-    padding-block: 12px;
+    padding-block: var(--space-12);
     border-block-end: 1px solid var(--border-row);
   }
   .pv-live .pv-table td {
     border: 0;
-    padding: 4px 0;
+    padding: var(--space-4) 0;
     overflow-wrap: anywhere;
   }
   .pv-live .pv-table .pv-num {
     text-align: start;
   }
   .pv-live .pv-table td.pv-first {
-    font-weight: 600;
+    font-weight: var(--weight-strong);
   }
   .pv-live .pv-table td[data-label]::before {
     content: attr(data-label);
     display: block;
-    font-size: 14px;
-    font-weight: 600;
+    font-size: var(--text-14);
+    font-weight: var(--weight-strong);
     color: var(--text-muted);
-    margin-block-end: 2px;
+    margin-block-end: var(--space-4);
   }
   .pv-live .pv-table tbody tr:hover {
     background: none;
   }
 }
 .pv-live .pv-refusal {
-  margin-block: 8px 16px;
+  margin-block: var(--space-8) var(--space-16);
   background: var(--surface-page);
 }
 .pv-live .pv-refusal-title {
-  margin: 0 0 8px;
-  font-size: 16px;
-  font-weight: 700;
+  margin: 0 0 var(--space-8);
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
 }
 .pv-live .pv-refusal p {
   margin: 0;

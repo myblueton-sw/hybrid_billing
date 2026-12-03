@@ -1,22 +1,22 @@
 .nz-live .nz-codes {
-  margin: 4px 0 0;
+  margin: var(--space-4) 0 0;
   padding: 0;
   list-style: none;
 }
 .nz-live .nz-codes li + li {
-  margin-block-start: 4px;
+  margin-block-start: var(--space-4);
 }
 .nz-live .pv-refusal .nz-codes {
-  margin-block-start: 8px;
+  margin-block-start: var(--space-8);
 }
 .nz-live .nz-actions {
-  margin-block: 12px;
+  margin-block: var(--space-12);
 }
 .nz-live .nz-sums {
-  margin-block: 16px 0;
+  margin-block: var(--space-16) 0;
 }
 .nz-live .nz-sums h4 {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-8);
 }
 .nz-live .nz-cell-state {
   font-style: italic;
@@ -26,23 +26,23 @@
   margin: 0;
 }
 .nz-live .nz-rows {
-  margin-block-start: 24px;
+  margin-block-start: var(--space-24);
 }
 .nz-live .nz-guidance {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
-  gap: 16px;
+  gap: var(--space-16);
   margin: 0;
 }
 .nz-live .nz-guidance > div {
-  padding: 12px 16px;
+  padding: var(--space-12) var(--space-16);
   border: 1px solid var(--border-row);
 }
 .nz-live .nz-guidance dt {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .nz-live .nz-guidance dd {
-  margin: 4px 0 0;
+  margin: var(--space-4) 0 0;
 }
 .nz-live .nz-roles {
   table-layout: fixed;
@@ -72,24 +72,24 @@
 }
 .nz-live .nz-grid th,
 .nz-live .nz-grid td {
-  padding: 12px 16px;
+  padding: var(--space-12) var(--space-16);
   text-align: start;
   vertical-align: top;
   border-block-end: 1px solid var(--border-row);
   white-space: nowrap;
 }
 .nz-live .nz-grid thead th {
-  font-size: 14px;
-  font-weight: 600;
-  background: var(--surface-table-header, var(--c-subtle));
+  font-size: var(--text-14);
+  font-weight: var(--weight-strong);
+  background: var(--surface-muted);
 }
 .nz-live .nz-grid tbody th {
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .nz-live .nz-cell-state {
   display: inline-block;
-  padding: 0 6px;
-  font-size: 14px;
+  padding: 0 var(--space-4);
+  font-size: var(--text-14);
   font-style: italic;
   color: var(--text-muted);
   border: 1px solid var(--border-row);

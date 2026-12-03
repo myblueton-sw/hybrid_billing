@@ -1,9 +1,9 @@
 .remaining-security .access-ledger {
   display: grid;
-  gap: 8px;
-  padding-block: 12px;
+  gap: var(--space-8);
+  padding-block: var(--space-12);
   border-block: 1px solid var(--border-row);
-  margin-block: 0 16px;
+  margin-block: 0 var(--space-16);
 }
 .remaining-security .access-records {
   list-style: none;
@@ -14,8 +14,8 @@
 }
 .remaining-security .access-record {
   display: grid;
-  gap: 6px;
-  padding-block: 16px;
+  gap: var(--space-4);
+  padding-block: var(--space-16);
   border-block-end: 1px solid var(--border-row);
 }
 .remaining-security .access-record h3 {
@@ -24,8 +24,8 @@
 .remaining-security .access-record h3,
 .remaining-security .access-impact-list h3,
 .remaining-security .access-cleanup h4 {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
   margin: 0;
 }
 .remaining-security .access-record p {
@@ -34,12 +34,12 @@
 .remaining-security .access-cleanup {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px 24px;
+  gap: var(--space-12) var(--space-24);
 }
 .remaining-security .access-bullets {
   list-style: none;
-  margin: 4px 0 0;
-  padding-inline-start: 20px;
+  margin: var(--space-4) 0 0;
+  padding-inline-start: var(--space-16);
 }
 .remaining-security .access-bullets > li {
   position: relative;
@@ -56,14 +56,14 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 8px;
+  gap: var(--space-8);
   max-inline-size: 160px;
 }
 .remaining-security .access-impact-list {
-  margin-block: 16px 24px;
+  margin-block: var(--space-16) var(--space-24);
 }
 .remaining-security .access-settings table {
-  margin-block-start: 8px;
+  margin-block-start: var(--space-8);
 }
 .remaining-security .live-access .live-col-a {
   inline-size: 26%;
@@ -117,7 +117,7 @@
 .access-list-body {
   container-type: inline-size;
   display: grid;
-  gap: 16px;
+  gap: var(--space-16);
 }
 .access-filters-toggle {
   display: none;
@@ -152,7 +152,7 @@
   font-weight: inherit;
 }
 .remaining-security .access-permissions td.live-strong > .acc-state {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .acc-col-holder { inline-size: 13%; }
 .acc-col-access { inline-size: 14%; }
@@ -183,16 +183,16 @@
   .acc-col-action { inline-size: 16%; }
   .remaining-security .access-permissions td,
   .remaining-security .access-permissions th {
-    padding-inline: 8px;
+    padding-inline: var(--space-8);
   }
   .remaining-security .access-permissions .live-revoke {
-    padding-inline: 8px;
+    padding-inline: var(--space-8);
   }
 }
 @container (max-width: 600px) {
   .access-filters-toggle {
     display: inline-flex;
-    margin-block-end: 12px;
+    margin-block-end: var(--space-12);
   }
   .access-filters[data-open="false"] .access-filter-form {
     display: none;
@@ -209,11 +209,11 @@
     inline-size: auto;
   }
   .remaining-security .access-permissions tr {
-    padding-block: 16px;
-    border-block-end: 1px solid var(--hb-line-row);
+    padding-block: var(--space-16);
+    border-block-end: 1px solid var(--border-divider);
   }
   .remaining-security .access-permissions td {
-    padding: 4px 0;
+    padding: var(--space-4) 0;
     border: 0;
     block-size: auto;
   }
@@ -223,21 +223,21 @@
   .remaining-security .access-permissions td[data-label]:not(.live-user)::before {
     content: attr(data-label) ": ";
     display: block;
-    font-size: 14px;
-    font-weight: 400;
-    line-height: 20px;
+    font-size: var(--text-14);
+    font-weight: var(--weight-regular);
+    line-height: var(--text-14-lh);
     color: var(--text-muted);
   }
   .remaining-security .access-permissions td > span {
-    margin-block-start: 2px;
+    margin-block-start: var(--space-4);
   }
   .remaining-security .access-permissions .live-sub {
     line-height: 20px;
   }
   .remaining-security .access-permissions td.live-user {
-    font-size: 16px;
-    font-weight: 600;
-    padding-block-end: 8px;
+    font-size: var(--text-16);
+    font-weight: var(--weight-strong);
+    padding-block-end: var(--space-8);
   }
   .remaining-security .access-permissions td.acc-parent {
     display: none;
@@ -260,7 +260,7 @@
 }
 .remaining-security .access-requests td,
 .remaining-security .access-requests th {
-  padding-inline: 8px;
+  padding-inline: var(--space-8);
   overflow-wrap: break-word;
 }
 .remaining-security .access-requests .live-mono {
@@ -279,7 +279,7 @@
 .remaining-security .access-requests .access-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--space-4);
 }
 @container (max-width: 960px) {
   .req-col-a { inline-size: 28%; }
@@ -296,7 +296,7 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 4px;
+  gap: var(--space-4);
   overflow-wrap: anywhere;
 }
 .remaining-security .access-would-stop .live-section-head {
@@ -304,34 +304,34 @@
 }
 .remaining-security .access-stop-failed {
   display: grid;
-  gap: 8px;
+  gap: var(--space-8);
   justify-items: start;
 }
 .remaining-security .person-chosen {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
+  gap: var(--space-4) var(--space-16);
   align-items: center;
-  margin-block: 4px 8px;
+  margin-block: var(--space-4) var(--space-8);
 }
 .remaining-security .person-name {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 0 8px;
+  gap: 0 var(--space-8);
   align-items: baseline;
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
 .remaining-security .person-login {
-  font-size: 16px;
+  font-size: var(--text-16);
 }
 .remaining-security .person-name-chosen .person-login {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .remaining-security .person-id {
   font-family: var(--hb-font-mono);
-  font-size: 14px;
-  color: var(--hb-muted);
+  font-size: var(--text-mono-14);
+  color: var(--text-muted);
 }
 .remaining-security .person-toggle {
   display: inline-flex;
@@ -341,21 +341,20 @@
   padding: 0;
   border: 0;
   background: none;
-  font-size: 16px;
+  font-size: var(--text-16);
   text-decoration: underline;
   color: inherit;
 }
 .remaining-security .person-search {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-8);
   align-items: center;
   max-inline-size: 560px;
 }
 .remaining-security .person-search input {
   flex: 1 1 24ch;
   min-inline-size: 0;
-  min-block-size: 44px;
 }
 .remaining-security .person-search input::-webkit-search-cancel-button {
   appearance: none;
@@ -364,33 +363,33 @@
   min-block-size: 44px;
 }
 .remaining-security .person-status {
-  margin-block: 8px 4px;
+  margin-block: var(--space-8) var(--space-4);
   min-block-size: 1lh;
 }
 .remaining-security .person-results {
   list-style: none;
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-8);
   padding: 0;
   max-inline-size: 560px;
   max-block-size: 352px;
   overflow-y: auto;
-  border: 1px solid var(--hb-line-row);
+  border: 1px solid var(--border-divider);
 }
 .remaining-security .person-results li + li {
-  border-block-start: 1px solid var(--hb-line-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 .remaining-security .person-result {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-start;
   align-items: baseline;
-  gap: 0 8px;
+  gap: 0 var(--space-8);
   inline-size: 100%;
   min-inline-size: 0;
   white-space: normal;
   overflow-wrap: anywhere;
   min-block-size: 44px;
-  padding: 8px 12px;
+  padding: var(--space-8) var(--space-12);
   border: 0;
   background: none;
   text-align: start;
@@ -401,16 +400,16 @@
   background: var(--c-subtle);
 }
 .remaining-security .person-result[aria-current="true"] .person-login {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .remaining-security .person-flag {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--hb-muted);
+  font-size: var(--text-14);
+  font-weight: var(--weight-strong);
+  color: var(--text-muted);
 }
 .remaining-security .person-failed {
   display: grid;
-  gap: 8px;
+  gap: var(--space-8);
   justify-items: start;
   max-inline-size: 560px;
 }
@@ -426,11 +425,11 @@
   flex-basis: 100%;
 }
 .remaining-security .person-id:first-child {
-  font-size: 16px;
+  font-size: var(--text-16);
   color: inherit;
 }
 .remaining-security [data-catalog-none] {
-  margin-block: 8px 16px;
+  margin-block: var(--space-8) var(--space-16);
 }
 .live-users[data-live="grants"][data-wide="true"][data-panel="false"] {
   grid-template-columns: minmax(0, 1fr);
@@ -445,7 +444,7 @@
   min-block-size: 44px;
 }
 .access-request-section > .live-note {
-  margin-block-start: 8px;
+  margin-block-start: var(--space-8);
 }
 .access-revocation-section {
   container-type: inline-size;

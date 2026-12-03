@@ -1,25 +1,25 @@
 .evidence-link {
   display: grid;
-  gap: 6px;
+  gap: var(--space-4);
   inline-size: 100%;
 }
 .evidence-link p {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .evidence-link-title {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .evidence-link-facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 20px;
+  gap: var(--space-4) var(--space-16);
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .evidence-link-facts div {
   display: flex;
-  gap: 6px;
+  gap: var(--space-4);
 }
 .evidence-link-facts dt,
 .evidence-link-note {
@@ -32,5 +32,5 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
 }

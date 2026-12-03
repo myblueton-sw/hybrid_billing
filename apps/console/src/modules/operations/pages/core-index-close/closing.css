@@ -1,23 +1,23 @@
 .closing-screen {
-  font-size: 16px;
+  font-size: var(--text-16);
   min-inline-size: 0;
 }
 .closing-scope,
 .closing-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-12);
   align-items: flex-end;
 }
 .closing-scope {
-  padding-block: 12px;
-  border-block-end: 1px solid var(--hb-line-row);
+  padding-block: var(--space-12);
+  border-block-end: 1px solid var(--border-divider);
 }
 .closing-scope label,
 .closing-filters label {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-4);
   align-items: flex-start;
   max-inline-size: 100%;
 }
@@ -26,22 +26,22 @@
 }
 .closing-views {
   display: flex;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .closing-views button[aria-pressed="true"] {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   text-decoration: underline;
-  background: var(--hb-hover);
+  background: var(--surface-active);
 }
 .closing-note {
-  color: var(--hb-muted);
-  margin-block: 16px;
+  color: var(--text-muted);
+  margin-block: var(--space-16);
 }
 .closing-filter-panel {
-  margin-block: 16px;
+  margin-block: var(--space-16);
 }
 .closing-filters {
-  padding-block: 12px;
+  padding-block: var(--space-12);
 }
 .closing-filters input[type="search"] {
   inline-size: 320px;
@@ -58,30 +58,30 @@
 .closing-counts {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  border-block: 1px solid var(--hb-line-row);
-  margin-block: 20px;
+  border-block: 1px solid var(--border-divider);
+  margin-block: var(--space-16);
 }
 .closing-counts > div {
-  padding: 16px;
-  border-inline-end: 1px solid var(--hb-line-row);
+  padding: var(--space-16);
+  border-inline-end: 1px solid var(--border-divider);
 }
 .closing-counts strong {
   display: block;
-  font-size: 26px;
+  font-size: var(--text-24);
   font-variant-numeric: tabular-nums;
 }
 .closing-list,
 .closing-calendar {
-  background: var(--hb-white);
-  border: 1px solid var(--hb-line-row);
-  padding: 16px;
+  background: var(--surface-base);
+  border: 1px solid var(--border-divider);
+  padding: var(--space-16);
   min-inline-size: 0;
 }
 .closing-list header,
 .closing-detail header {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-12);
   align-items: flex-start;
 }
 .closing-list table {
@@ -89,17 +89,17 @@
 }
 .closing-list th,
 .closing-list td {
-  padding: 10px 8px;
+  padding: var(--space-8) var(--space-8);
 }
 .closing-list tbody th {
   position: sticky;
   top: auto;
   inset-inline-start: 0;
-  background: var(--hb-white);
+  background: var(--surface-base);
 }
 .closing-list small {
   display: block;
-  color: var(--hb-muted);
+  color: var(--text-muted);
 }
 .closing-open {
   background: none;
@@ -118,14 +118,14 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 12px;
+  gap: var(--space-12);
   min-block-size: 104px;
-  padding: 10px;
-  border: 1px solid var(--hb-line-row);
+  padding: var(--space-8);
+  border: 1px solid var(--border-divider);
   white-space: normal;
 }
 .closing-days strong {
-  font-size: 18px;
+  font-size: var(--text-18);
 }
 .closing-detail {
   inline-size: min(600px, 100%);
@@ -134,34 +134,34 @@
   max-block-size: 100dvh;
   margin: 0;
   margin-inline-start: auto;
-  padding: 24px;
-  border: 1px solid var(--hb-line-row);
-  background: var(--hb-white);
+  padding: var(--space-24);
+  border: 1px solid var(--border-divider);
+  background: var(--surface-base);
   overflow: auto;
 }
 .closing-detail::backdrop {
-  background: var(--hb-rail);
+  background: var(--surface-muted);
 }
 .closing-detail p,
 .closing-detail dd {
   overflow-wrap: anywhere;
 }
 .closing-detail h3 {
-  margin-block-start: 24px;
+  margin-block-start: var(--space-24);
 }
 .closing-detail dl {
   display: grid;
   grid-template-columns: 140px minmax(0, 1fr);
-  gap: 10px;
+  gap: var(--space-8);
 }
 .closing-detail dd {
   margin: 0;
 }
 .closing-scenarios {
-  margin-block: 24px;
+  margin-block: var(--space-24);
 }
 .closing-scenarios button {
-  margin-inline-end: 8px;
+  margin-inline-end: var(--space-8);
 }
 @media (max-width: 767px) {
   .closing-counts {
@@ -189,14 +189,14 @@
     display: none !important;
   }
   .closing-detail {
-    padding: 16px;
+    padding: var(--space-16);
   }
   .closing-detail dl {
     grid-template-columns: 1fr;
   }
   .closing-list,
   .closing-calendar {
-    padding: 12px;
+    padding: var(--space-12);
   }
 }
 
@@ -204,7 +204,7 @@
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 1px;
-  padding-block: 8px;
+  padding-block: var(--space-8);
 }
 @media (max-width: 767px) {
   .closing-weekdays {
@@ -213,10 +213,10 @@
 }
 .closing-detail tbody th,
 .closing-detail tbody td {
-  border-block-end: 1px solid var(--hb-line-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .closing-detail .table-wrap + p {
-  margin-block-start: 12px;
+  margin-block-start: var(--space-12);
 }
 
 .closing-detail tbody th {

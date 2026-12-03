@@ -30,7 +30,15 @@ Do not automatically apply the original archive's React components. Its Money im
 
 The supplied base tokens remain byte-identical. `styles/console.css` sets the current console's body/table type to 16px and Arabic line-height to 1.8. These retain the earlier UAE-informed legibility decision instead of silently adopting the archive's 14px body and 12px table defaults. Six TNB domains and searchable secondary navigation remain the current design proposal; they are not a claim of owner-final acceptance of every screen.
 
-The console uses responsive content/sidebar/table/picker dimensions instead of the supplied fixed 205px rail and 76px header. Its breakpoints are 640/768/1024/1280/1536px; desktop content gaps use 24px. Component-specific maximum heights, minimum hit areas and mobile wrapping remain local layout values. Common spacing uses the supplied exact spacing tokens where available; no automatic rounding to a new spacing grid is performed. These layout overrides do not permit a new color palette, round controls or shadow effects.
+The console uses responsive content/sidebar/table/picker dimensions instead of the supplied fixed 205px rail and 76px header. Its breakpoints are 640/768/1024/1280/1536px. Component-specific maximum heights and mobile wrapping remain local layout values. These layout overrides do not permit a new color palette, round controls or shadow effects.
+
+Since [HYB-469](features/HYB-469/plan.md) step 1, console spacing, type and control heights use the role tokens in `styles/console.css`; the supplied `tokens.css` stays byte-identical.
+
+- **Spacing scale.** Console CSS uses only 4, 8, 12, 16, 24, 32 and 48 px (`--space-*`). An off-scale value rounds to the nearest step, and a tie inside a component goes to the smaller step. Zero, auto, negative layout offsets, 1 px hairlines and relative units stay as written; two re-derived alignment values are whitelisted in the guard test.
+- **Rhythm.** Control to control 8; label to field 4; between fields and toolbar items 16; heading to its content 12; page header to content 24; page gutters 32/24/16. Sections are 32 px apart at 1024 px and wider and 24 px below (`--space-section`), replacing the earlier single 24 px desktop gap; page-level 20 and 28 px gaps map to it.
+- **Type.** Size and line height pairs 12/16, 13/18, 14/20, 16/24, 18/24, 20/28, 24/32 and 32/40 (`--text-*`), weights 400 and 600 only, and mono 14/20 for IDs, revisions and codes. Arabic body text is 16 px with line height 1.8 for running text and 24 px in table cells and control labels.
+- **Controls.** Controls are 44 px high (`--control-h`). The 36 px compact height applies only to in-row actions and toolbar chips under a fine pointer with no coarse pointer, and never to review controls, tabs, inputs or selects. Every blocked control uses one style: base fill, input border and muted text, with `aria-disabled` kept.
+- **Guard.** `apps/console/src/shared/style-tokens.test.ts` fails on colour literals, untokenized font sizes, weights or spacing, and undefined custom properties in console CSS declaration values.
 
 ## Locale and data meaning
 

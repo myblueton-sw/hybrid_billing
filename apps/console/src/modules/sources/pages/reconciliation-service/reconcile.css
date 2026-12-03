@@ -3,7 +3,7 @@
   container-name: rs;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-16);
   min-inline-size: 0;
 }
 .rs-service p {
@@ -13,25 +13,25 @@
   word-break: keep-all;
 }
 .rs-service[lang="ar"] {
-  line-height: 1.8;
+  line-height: var(--hb-lh-arabic);
 }
 .rs-service h2,
 .planning-main .rs-service h2 {
   margin: 0;
-  font-size: 20px;
-  font-weight: 600;
+  font-size: var(--text-20);
+  font-weight: var(--weight-strong);
 }
 .rs-service h3,
 .planning-main .rs-service h3 {
   margin: 0;
-  font-size: 18px;
-  font-weight: 600;
+  font-size: var(--text-18);
+  font-weight: var(--weight-strong);
 }
 .rs-service h4,
 .planning-main .rs-service h4 {
   margin: 0;
-  font-size: 16px;
-  font-weight: 600;
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
 }
 .rs-service h5,
 .planning-main .rs-service h5,
@@ -42,19 +42,19 @@
 .rs-service .rs-records h4,
 .rs-service .rs-profile-grid h4 {
   margin: 0;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--text-14);
+  font-weight: var(--weight-strong);
 }
 .rs-title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-12);
 }
 .rs-tag {
-  padding: 2px 8px;
+  padding: var(--space-4) var(--space-8);
   border: 1px solid var(--border-row);
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .rs-lead,
 .rs-note,
@@ -64,18 +64,18 @@
 }
 .rs-note {
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .rs-rights {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-12);
 }
 .rs-rights-group ul {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px 24px;
-  margin: 4px 0 0;
+  gap: var(--space-8) var(--space-24);
+  margin: var(--space-4) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -99,17 +99,17 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 8px 24px;
-  padding-block: 10px;
+  gap: var(--space-8) var(--space-24);
+  padding-block: var(--space-8);
 }
 .rs-contents-title {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--text-14);
+  font-weight: var(--weight-strong);
 }
 .rs-contents ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 24px;
+  gap: var(--space-8) var(--space-24);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -128,20 +128,20 @@
   cursor: pointer;
 }
 .rs-run-id {
-  padding-block: 12px;
+  padding-block: var(--space-12);
   color: var(--text-body);
   font-family: var(--hb-font-mono);
-  font-size: 14px;
+  font-size: var(--text-mono-14);
   text-align: start;
 }
 .rs-table tr[data-open] .rs-run-id {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .rs-block {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding-block-start: 24px;
+  gap: var(--space-16);
+  padding-block-start: var(--space-24);
   border-block-start: 1px solid var(--border-row);
   min-inline-size: 0;
 }
@@ -150,7 +150,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-12);
 }
 .rs-button {
   min-block-size: 44px;
@@ -159,7 +159,7 @@
 .rs-split {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
+  gap: var(--space-24);
   min-inline-size: 0;
 }
 .rs-list,
@@ -168,7 +168,7 @@
 }
 .rs-back {
   display: none;
-  margin-block-end: 16px;
+  margin-block-end: var(--space-16);
 }
 .rs-compact-only {
   display: none;
@@ -187,7 +187,7 @@
     align-items: start;
   }
   .rs-split[data-open] .rs-pane {
-    padding-inline-start: 24px;
+    padding-inline-start: var(--space-24);
     border-inline-start: 1px solid var(--border-row);
   }
   .rs-split[data-open] .rs-full-only {
@@ -198,8 +198,8 @@
   }
 }
 .rs-row-sub {
-  font-size: 14px;
-  font-weight: 400;
+  font-size: var(--text-14);
+  font-weight: var(--weight-regular);
   color: var(--text-muted);
 }
 .rs-table-wrap {
@@ -216,15 +216,15 @@
   position: static;
   block-size: auto;
   height: auto;
-  padding: 8px 12px;
+  padding: var(--space-8) var(--space-12);
   text-align: start;
   vertical-align: top;
   border-block-end: 1px solid var(--border-row);
 }
 .rs-service .rs-table thead th {
   background: var(--surface-table-head);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--text-14);
+  font-weight: var(--weight-strong);
 }
 .rs-service .rs-table tbody tr:hover td,
 .rs-service .rs-table tbody tr[data-open] td {
@@ -251,7 +251,7 @@
 }
 .rs-code {
   font-family: var(--hb-font-mono);
-  font-size: 14px;
+  font-size: var(--text-mono-14);
   white-space: nowrap;
   overflow-wrap: normal;
 }
@@ -270,18 +270,18 @@
   white-space: nowrap;
 }
 .rs-count {
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
-  margin-block-end: 8px;
+  margin-block-end: var(--space-8);
 }
 .rs-list > .rs-note {
-  margin-block-end: 8px;
+  margin-block-end: var(--space-8);
 }
 .rs-pager {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-block-start: 12px;
+  gap: var(--space-12);
+  margin-block-start: var(--space-12);
 }
 @container rs (max-width: 640px) {
   .rs-service .rs-table thead {
@@ -301,12 +301,12 @@
     height: auto;
   }
   .rs-service .rs-table tr {
-    padding-block: 8px;
+    padding-block: var(--space-8);
     border-block-end: 1px solid var(--border-row);
   }
   .rs-service .rs-table td {
     border: 0;
-    padding: 4px 0;
+    padding: var(--space-4) 0;
     text-align: start;
   }
   .rs-service .rs-table .rs-num {
@@ -318,46 +318,46 @@
   .rs-service .rs-table td[data-label]::before {
     content: attr(data-label);
     display: block;
-    font-size: 14px;
-    font-weight: 600;
+    font-size: var(--text-14);
+    font-weight: var(--weight-strong);
   }
   .rs-table-wrap {
     overflow-x: visible;
   }
   .rs-run-id {
-    padding-block: 12px;
+    padding-block: var(--space-12);
   }
 }
 .rs-detail {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--space-24);
 }
 .rs-detail-head h3 .rs-code,
 .planning-main .rs-detail-head h3 .rs-code {
-  font-size: 20px;
-  font-weight: 600;
+  font-size: var(--text-20);
+  font-weight: var(--weight-strong);
 }
 .rs-subject {
-  margin-block-start: 4px;
+  margin-block-start: var(--space-4);
 }
 .rs-section {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding-block-start: 24px;
+  gap: var(--space-12);
+  padding-block-start: var(--space-24);
   border-block-start: 1px solid var(--border-row);
 }
 .rs-service .rs-links h5,
 .planning-main .rs-service .rs-links h5 {
-  margin-block-start: 16px;
-  font-size: 16px;
-  font-weight: 600;
+  margin-block-start: var(--space-16);
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
 }
 .rs-indicators {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 32px;
+  gap: var(--space-16) var(--space-32);
   margin: 0;
 }
 @container rs (max-width: 640px) {
@@ -366,27 +366,27 @@
   }
 }
 .rs-indicators dt {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--text-14);
+  font-weight: var(--weight-strong);
 }
 .rs-indicators dd {
-  margin: 4px 0 0;
+  margin: var(--space-4) 0 0;
 }
 .rs-indicator-value {
-  font-size: 20px;
-  font-weight: 600;
+  font-size: var(--text-20);
+  font-weight: var(--weight-strong);
   color: var(--text-body);
 }
 .rs-combined {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .rs-reasons {
-  margin: 4px 0 0;
+  margin: var(--space-4) 0 0;
   padding: 0;
   list-style: none;
 }
 .rs-reasons li + li {
-  margin-block-start: 8px;
+  margin-block-start: var(--space-8);
 }
 .rs-reasons .rs-code-line .rs-code {
   color: var(--text-muted);
@@ -394,36 +394,36 @@
 .rs-facts {
   display: grid;
   grid-template-columns: minmax(10rem, max-content) minmax(0, 1fr);
-  gap: 8px 24px;
+  gap: var(--space-8) var(--space-24);
   margin: 0;
 }
 .rs-facts > div {
   display: contents;
 }
 .rs-facts dt {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--text-14);
+  font-weight: var(--weight-strong);
 }
 .rs-facts dd {
   margin: 0;
   min-inline-size: 0;
 }
 .rs-facts dd .rs-code + .rs-code {
-  margin-inline-start: 8px;
+  margin-inline-start: var(--space-8);
 }
 @container rs (max-width: 640px) {
   .rs-facts {
     grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
+    gap: var(--space-4);
   }
   .rs-facts dd {
-    margin-block-end: 8px;
+    margin-block-end: var(--space-8);
   }
 }
 .rs-amounts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 32px;
+  gap: var(--space-16) var(--space-32);
   margin: 0;
 }
 @container rs (min-width: 720px) and (max-width: 1099px) {
@@ -432,48 +432,48 @@
   }
 }
 .rs-amounts dt {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--text-14);
+  font-weight: var(--weight-strong);
 }
 .rs-amounts dd {
-  margin: 4px 0 0;
-  font-size: 18px;
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-18);
 }
 .rs-service .rs-pending {
-  font-size: 16px;
+  font-size: var(--text-16);
   font-style: normal;
-  font-weight: 400;
+  font-weight: var(--weight-regular);
   color: var(--text-muted);
 }
 .rs-notice {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   max-inline-size: 68ch;
 }
 .rs-state {
   max-inline-size: 68ch;
-  padding: 12px 16px;
+  padding: var(--space-12) var(--space-16);
   border: 1px solid var(--border-row);
 }
 .rs-state .rs-button {
-  margin-block-start: 16px;
+  margin-block-start: var(--space-16);
 }
 .rs-state .rs-facts {
-  margin-block-start: 12px;
+  margin-block-start: var(--space-12);
 }
 .rs-records {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--space-24);
 }
 .rs-records > div {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .rs-profile-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 24px 40px;
+  gap: var(--space-24) var(--space-32);
 }
 @container rs (min-width: 880px) {
   .rs-profile-grid {
@@ -496,7 +496,7 @@
 .rs-profile-grid > div {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .rs-basis {
   display: block;
@@ -507,7 +507,7 @@
 .rs-actions {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-16);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -515,20 +515,20 @@
 .rs-action {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-12);
   min-inline-size: 0;
 }
 .rs-action > p {
   max-inline-size: 68ch;
 }
 .rs-action-name {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .rs-open {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 12px;
+  gap: var(--space-12);
   min-inline-size: 0;
 }
 .rs-open > div,
@@ -538,25 +538,22 @@
 }
 .rs-causes {
   margin: 0;
-  padding-inline-start: 20px;
+  padding-inline-start: var(--space-16);
   max-inline-size: 68ch;
 }
 .rs-fresh {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-block-start: 12px;
+  gap: var(--space-8);
+  margin-block-start: var(--space-12);
 }
 .rs-flow {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-12);
   min-inline-size: 0;
 }
 .rs-service .rs-button[aria-disabled="true"] {
-  color: var(--text-muted);
-  border-color: var(--border-row);
-  background: var(--surface-hover);
   cursor: not-allowed;
 }
 .rs-blocked {
@@ -572,12 +569,12 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 12px;
+  gap: var(--space-12);
 }
 .rs-doc-fields {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 24px;
+  gap: 0 var(--space-24);
 }
 .rs-doc-fields .service-field {
   inline-size: 16rem;
@@ -587,7 +584,7 @@
 .rs-documents-view {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-16);
   min-inline-size: 0;
 }
 .rs-plain-list {
@@ -601,29 +598,29 @@
 .rs-service .live-buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-12);
 }
 .rs-service .live-primary {
-  background: var(--surface-primary);
+  background: var(--fill-primary);
   color: var(--text-on-primary);
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   border: 1px solid var(--border-control);
   min-block-size: 44px;
-  padding-inline: 20px;
+  padding-inline: var(--space-16);
 }
 .rs-service .live-secondary {
   min-block-size: 44px;
-  padding-inline: 20px;
+  padding-inline: var(--space-16);
 }
 .rs-service .rs-pending-title,
 .planning-main .rs-service .rs-pending-title {
-  margin-block: 16px 8px;
-  font-size: 16px;
-  font-weight: 600;
+  margin-block: var(--space-16) var(--space-8);
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
 }
 .rs-service .rs-doc-title .rs-code {
-  font-size: 18px;
-  font-weight: 600;
+  font-size: var(--text-18);
+  font-weight: var(--weight-strong);
 }
 .rs-table .rs-run-id {
   margin-block: -12px;
@@ -633,5 +630,5 @@
 }
 .rs-outcome {
   max-inline-size: 68ch;
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }

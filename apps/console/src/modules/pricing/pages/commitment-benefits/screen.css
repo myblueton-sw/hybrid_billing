@@ -2,34 +2,34 @@
   font-family: var(--font-body);
   width: 100%;
   min-width: 0;
-  font-size: 16px;
-  line-height: 1.6;
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
   color: var(--text-body);
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: var(--space-24);
 }
 .planning-main .b06-screen h2 {
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 1.4;
-  margin: 0 0 18px;
+  font-size: var(--text-20);
+  font-weight: var(--weight-strong);
+  line-height: var(--text-20-lh);
+  margin: 0 0 var(--space-16);
 }
 .planning-main .b06-screen h3,
 .planning-main .b06-screen h4 {
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.5;
-  margin: 16px 0 12px;
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
+  line-height: var(--text-16-lh);
+  margin: var(--space-16) 0 var(--space-12);
 }
 .b06-screen p {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-12);
 }
 .b06-screen small,
 .b06-screen .b06-meta {
-  font-size: 14px;
-  line-height: 1.6;
-  font-weight: 400;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  font-weight: var(--weight-regular);
   color: var(--text-muted);
 }
 .b06-screen small {
@@ -47,14 +47,13 @@
 }
 .b06-screen button {
   font: inherit;
-  font-size: 16px;
-  min-height: 44px;
+  font-size: var(--text-16);
   border: 1px solid var(--border-control);
   border-radius: 0;
   box-shadow: none;
   background: var(--surface-page);
   color: var(--text-body);
-  padding: 9px 14px;
+  padding: var(--space-8) var(--space-12);
   cursor: pointer;
 }
 .b06-screen button:hover:not(:disabled) {
@@ -63,29 +62,26 @@
   border-color: var(--border-control);
 }
 .b06-screen button:disabled {
-  background: var(--surface-disabled);
-  color: var(--text-disabled);
   cursor: default;
 }
 .b06-screen :is(button, input, select, summary, [tabindex]):focus-visible {
-  outline: 3px solid var(--focus-ring);
+  outline: var(--hb-focus-w) solid var(--focus-ring);
   outline-offset: 3px;
   box-shadow: none;
 }
 .b06-screen label {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  font-size: 14px;
-  font-weight: 500;
+  gap: var(--space-8);
+  font-size: var(--text-14);
+  font-weight: var(--weight-regular);
   min-width: 0;
 }
 .b06-screen :is(input, select) {
   font-family: inherit;
-  font-size: 16px;
-  line-height: 1.5;
-  min-height: 44px;
-  padding: 9px 10px;
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+  padding: var(--space-8) var(--space-8);
   width: 100%;
   min-width: 0;
   border: 1px solid var(--border-control);
@@ -104,18 +100,18 @@
   grid-template-columns:
     minmax(130px, 1fr) minmax(150px, 1fr) minmax(180px, 1.5fr)
     auto auto;
-  gap: 12px;
+  gap: var(--space-12);
   align-items: start;
-  padding-block-end: 18px;
+  padding-block-end: var(--space-16);
   border-block-end: 1px solid var(--border-section);
 }
 .b06-screen .b06-toolbar button {
-  margin-block-start: 29px;
+  margin-block-start: var(--space-32);
 }
 .b06-screen details summary {
-  min-height: 44px;
-  padding-block: 10px;
-  font-size: 14px;
+  min-height: var(--control-h);
+  padding-block: var(--space-8);
+  font-size: var(--text-14);
   cursor: pointer;
   overflow-wrap: anywhere;
 }
@@ -124,25 +120,25 @@
   min-width: 0;
 }
 .b06-screen dt {
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
 }
 .b06-screen dd {
-  margin: 4px 0 0;
+  margin: var(--space-4) 0 0;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .b06-screen .b06-account-scope {
   border-block-end: 1px solid var(--border-row);
-  padding-block-end: 12px;
+  padding-block-end: var(--space-12);
 }
 .b06-screen .b06-account-list {
   list-style: none;
-  margin: 16px 0;
+  margin: var(--space-16) 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--space-12);
 }
 .b06-screen .b06-account-list li {
   min-width: 0;
@@ -159,23 +155,23 @@
   height: auto;
 }
 .b06-screen button[aria-pressed="true"] {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   background: var(--surface-nav);
 }
 .b06-screen .b06-boundary {
   border-block-end: 1px solid var(--border-row);
-  padding-block-end: 10px;
+  padding-block-end: var(--space-8);
 }
 .b06-screen .b06-counts {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 20px;
-  padding-block-end: 20px;
+  gap: var(--space-16);
+  padding-block-end: var(--space-16);
   border-block-end: 1px solid var(--border-section);
 }
 .b06-screen .b06-counts dd {
-  font-size: 24px;
-  font-weight: 600;
+  font-size: var(--text-24);
+  font-weight: var(--weight-strong);
 }
 .b06-screen .b06-scroll {
   overflow-x: auto;
@@ -186,8 +182,8 @@
 .b06-screen table {
   border-collapse: collapse;
   width: 100%;
-  font-size: 16px;
-  line-height: 1.6;
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
   table-layout: fixed;
 }
 .b06-screen thead {
@@ -198,13 +194,13 @@
   border-block-end: 1px solid var(--border-row);
   text-align: start;
   vertical-align: top;
-  padding: 12px 10px;
+  padding: var(--space-12) var(--space-8);
   height: auto;
   min-height: 0;
   overflow-wrap: anywhere;
 }
 .b06-screen th {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .b06-screen .b06-measure {
   display: block;
@@ -222,7 +218,7 @@
 .b06-screen .b06-workspace {
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  gap: 24px;
+  gap: var(--space-24);
   align-items: start;
 }
 .b06-screen .b06-groups {
@@ -232,7 +228,7 @@
 .b06-screen .b06-detail-placeholder {
   min-width: 0;
   border-inline-start: 1px solid var(--border-nav);
-  padding-inline-start: 24px;
+  padding-inline-start: var(--space-24);
 }
 .b06-screen .b06-group-table table {
   table-layout: fixed;
@@ -245,20 +241,20 @@
 }
 .b06-screen .b06-group-table th,
 .b06-screen .b06-group-table td {
-  padding: 12px 8px;
+  padding: var(--space-12) var(--space-8);
 }
 .b06-screen .b06-group-table tr[aria-current="true"] {
   background: var(--surface-nav);
 }
 .b06-screen .b06-group-table button {
-  font-size: 16px;
-  padding-inline: 8px;
+  font-size: var(--text-16);
+  padding-inline: var(--space-8);
   white-space: normal;
   width: 100%;
 }
 .b06-screen .b06-source-id {
   font-family: var(--font-body);
-  font-size: 16px;
+  font-size: var(--text-16);
   display: block;
   overflow-wrap: anywhere;
   white-space: normal;
@@ -266,9 +262,9 @@
 }
 .b06-screen .b06-scope-identity {
   display: block;
-  margin-block-start: 10px;
+  margin-block-start: var(--space-8);
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .b06-screen .b06-scope-identity > span {
   display: block;
@@ -278,7 +274,7 @@
 .b06-screen .b06-values {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 12px;
+  gap: var(--space-4) var(--space-12);
   align-items: start;
 }
 .b06-screen .b06-values > bdi {
@@ -295,46 +291,46 @@
 .b06-screen .b06-reasons {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: var(--space-16);
 }
 .b06-screen .b06-reasons > div {
-  padding-block: 12px;
+  padding-block: var(--space-12);
   border-block-end: 1px solid var(--border-row);
 }
 .b06-screen .b06-reasons dd {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .b06-screen .b06-pager {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
-  margin-block: 18px;
+  gap: var(--space-8);
+  margin-block: var(--space-16);
 }
 .b06-screen .b06-pager button {
-  font-size: 16px;
-  padding-inline: 10px;
+  font-size: var(--text-16);
+  padding-inline: var(--space-8);
 }
 .b06-screen .b06-detail-heading {
   display: flex;
   align-items: start;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-16);
 }
 .b06-screen .b06-detail-heading h2 {
-  margin-block-end: 12px;
+  margin-block-end: var(--space-12);
 }
 .b06-screen .b06-selected-costs,
 .b06-screen .b06-charge-costs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-  padding-block: 14px;
+  gap: var(--space-16);
+  padding-block: var(--space-12);
   border-block-end: 1px solid var(--border-row);
 }
 .b06-screen .b06-selected-costs dd {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .b06-screen .b06-status-table table {
   table-layout: auto;
@@ -343,15 +339,15 @@
   min-width: 90px;
 }
 .b06-screen .b06-evidence > div {
-  padding-block: 12px;
+  padding-block: var(--space-12);
   border-block-end: 1px solid var(--border-row);
   min-width: 0;
 }
 .b06-screen .b06-identity {
-  margin-block: 20px;
+  margin-block: var(--space-16);
 }
 .b06-screen .b06-charge-records article {
-  padding-block: 12px;
+  padding-block: var(--space-12);
   border-block-start: 1px solid var(--border-row);
 }
 .b06-screen .b06-charge-records h4 {
@@ -359,10 +355,10 @@
 }
 .b06-screen .b06-benefit-flow {
   margin: 0;
-  padding-inline-start: 24px;
+  padding-inline-start: var(--space-24);
 }
 .b06-screen .b06-benefit-flow li {
-  padding-block: 12px;
+  padding-block: var(--space-12);
   border-block-end: 1px solid var(--border-row);
 }
 .b06-screen .b06-benefit-flow h3 {
@@ -370,10 +366,10 @@
 }
 .b06-screen .b06-reconciliation {
   border-block: 1px solid var(--border-section);
-  padding-block: 20px;
+  padding-block: var(--space-16);
 }
 .b06-screen .b06-error {
-  padding-block: 10px;
+  padding-block: var(--space-8);
 }
 .b06-screen .b06-mobile-columns {
   display: none;
@@ -382,7 +378,7 @@
   word-break: keep-all;
 }
 .b06-screen:lang(ar) {
-  line-height: 1.8;
+  line-height: var(--hb-lh-arabic);
 }
 .planning-layout:has(.b06-screen) {
   align-items: start;
@@ -399,7 +395,7 @@
     border-inline-start: 0;
     border-block-start: 1px solid var(--border-nav);
     padding-inline-start: 0;
-    padding-block-start: 24px;
+    padding-block-start: var(--space-24);
   }
   .b06-screen .b06-group-table th:nth-child(2) {
     width: 34%;
@@ -457,7 +453,7 @@
     :is(.b06-group-table, .b06-summary-table, .b06-status-table)
     tr {
     display: block;
-    padding-block: 16px;
+    padding-block: var(--space-16);
     border-block-end: 1px solid var(--border-control);
     height: auto;
     min-height: 0;
@@ -467,7 +463,7 @@
     :is(.b06-group-table, .b06-summary-table, .b06-status-table)
     :is(td, th) {
     display: block;
-    padding: 7px 0;
+    padding: var(--space-8) 0;
     border: 0;
     text-align: start;
     height: auto;
@@ -480,15 +476,15 @@
     td[data-label]:before {
     content: attr(data-label);
     display: block;
-    font-size: 14px;
+    font-size: var(--text-14);
     color: var(--text-muted);
     height: auto;
     min-height: 0;
-    line-height: 1.6;
+    line-height: var(--text-14-lh);
   }
   .planning-main .b06-screen .b06-group-table td:first-child button {
     width: 100%;
-    font-size: 16px;
+    font-size: var(--text-16);
   }
   .planning-main .b06-screen .b06-group-table th:first-child,
   .planning-main .b06-screen .b06-group-table th:nth-child(2) {
@@ -512,10 +508,10 @@
     width: 100%;
   }
   .b06-screen .b06-counts {
-    gap: 14px;
+    gap: var(--space-12);
   }
   .b06-screen .b06-counts dd {
-    font-size: 22px;
+    font-size: var(--text-24);
   }
   .planning-main:has(.b06-screen) .planning-tabs {
     display: grid;
@@ -528,7 +524,7 @@
   .planning-main:has(.b06-screen) .planning-tabs button {
     min-width: 0;
     white-space: normal;
-    min-height: 44px;
+    min-height: var(--control-h);
     height: auto;
     display: flex;
     align-items: center;
@@ -536,12 +532,12 @@
     text-align: center;
   }
   .planning-main:has(.b06-screen) .planning-tabs button[aria-current] {
-    font-weight: 600;
+    font-weight: var(--weight-strong);
   }
 }
 
 .planning-main .b06-screen :is(th, td) {
-  font-size: 16px;
+  font-size: var(--text-16);
   white-space: normal;
   height: auto;
   block-size: auto;
@@ -551,12 +547,12 @@
   text-align: end;
 }
 .b06-screen .source-state {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   color: var(--text-body);
 }
 .b06-screen .source-state-note {
   display: block;
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .b06-screen .source-value {
   display: block;
@@ -566,7 +562,7 @@
   overflow-wrap: normal;
 }
 .b06-screen .source-tz {
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
 }
 .b06-screen .source-period {
@@ -578,11 +574,11 @@
   display: inline;
 }
 .b06-screen .source-period > span + span {
-  margin-block-start: 6px;
+  margin-block-start: var(--space-4);
 }
 .b06-screen .b06-code {
   font-family: var(--hb-font-mono);
-  font-size: 14px;
+  font-size: var(--text-mono-14);
 }
 .b06-screen .b06-code > span {
   display: inline-block;
@@ -592,7 +588,7 @@
 .b06-screen :is(.b06-charge-records, .b06-identity) .b06-evidence {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  column-gap: 24px;
+  column-gap: var(--space-24);
 }
 .b06-screen .b06-evidence > [data-b06-field="id"],
 .b06-screen .b06-evidence > [data-b06-row-field="id"] {
@@ -601,17 +597,17 @@
 .b06-screen .b06-evidence > [data-b06-row-field="charge_start"],
 .b06-screen .b06-evidence > [data-b06-row-field="batch"] {
   grid-column-start: 1;
-  margin-block-start: 12px;
+  margin-block-start: var(--space-12);
 }
 .b06-screen .b06-charge-records article {
   border-block-start-color: var(--border-section);
-  padding-block: 20px 12px;
+  padding-block: var(--space-16) var(--space-12);
 }
 .b06-screen .b06-charge-records article > details[open] {
-  padding-block-end: 12px;
+  padding-block-end: var(--space-12);
 }
 .b06-screen .b06-heading-label {
-  font-weight: 400;
+  font-weight: var(--weight-regular);
   color: var(--text-muted);
 }
 .b06-screen .source-period > span > small:first-child {

@@ -2,33 +2,33 @@
   width: 100%;
   min-width: 0;
   font-family: var(--font-body);
-  font-size: 16px;
-  line-height: 1.6;
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
   color: var(--text-body);
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--space-24);
 }
 .planning-main .b05-screen h2 {
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 1.4;
-  margin: 0 0 20px;
+  font-size: var(--text-20);
+  font-weight: var(--weight-strong);
+  line-height: var(--text-20-lh);
+  margin: 0 0 var(--space-16);
 }
 .planning-main .b05-screen h3 {
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.5;
-  margin: 0 0 12px;
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
+  line-height: var(--text-16-lh);
+  margin: 0 0 var(--space-12);
 }
 .b05-screen p {
-  margin-block: 10px 16px;
+  margin-block: var(--space-8) var(--space-16);
 }
 .b05-screen small,
 .b05-screen .b05-meta {
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1.6;
+  font-size: var(--text-14);
+  font-weight: var(--weight-regular);
+  line-height: var(--text-14-lh);
   color: var(--text-muted);
 }
 .b05-screen small {
@@ -45,9 +45,8 @@
 }
 .b05-screen button {
   font: inherit;
-  font-size: 16px;
-  min-height: 44px;
-  padding: 9px 14px;
+  font-size: var(--text-16);
+  padding: var(--space-8) var(--space-12);
   background: var(--surface-page);
   color: var(--text-body);
   border: 1px solid var(--border-control);
@@ -61,23 +60,21 @@
   border-color: var(--border-control);
 }
 .b05-screen button:disabled {
-  background: var(--surface-disabled);
-  color: var(--text-disabled);
   cursor: default;
 }
 .b05-screen
   :is(button, input, select, textarea, summary, a, [tabindex]):focus-visible {
-  outline: 3px solid var(--focus-ring);
+  outline: var(--hb-focus-w) solid var(--focus-ring);
   outline-offset: 3px;
   box-shadow: none;
 }
 .b05-screen .b05-field {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: var(--space-8);
   min-width: 0;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: var(--text-14);
+  font-weight: var(--weight-regular);
 }
 .b05-screen
   .b05-field
@@ -85,10 +82,10 @@
   width: 100%;
   min-width: 0;
   min-height: 44px;
-  padding: 9px 10px;
+  padding: var(--space-8) var(--space-8);
   font-family: inherit;
-  font-size: 16px;
-  line-height: 1.5;
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
   color: var(--text-body);
   background: var(--surface-page);
   border: 1px solid var(--border-control);
@@ -124,34 +121,29 @@
     select,
     textarea
   ):focus-visible {
-  outline: 3px solid var(--focus-ring);
+  outline: var(--hb-focus-w) solid var(--focus-ring);
   outline-offset: 3px;
   border-color: var(--border-control);
 }
 .b05-screen .b05-primary {
   width: 100%;
-  background: var(--surface-primary);
+  background: var(--fill-primary);
   color: var(--text-on-primary);
-  border-color: var(--surface-primary);
-  margin-block: 16px;
+  border-color: var(--fill-primary);
+  margin-block: var(--space-16);
 }
 .b05-screen .b05-primary:hover:not(:disabled) {
-  background: var(--surface-primary);
+  background: var(--fill-primary-hover);
   color: var(--text-on-primary);
-  border-color: var(--surface-primary);
+  border-color: var(--fill-primary-hover);
   text-decoration: underline;
-}
-.b05-screen .b05-primary:disabled {
-  background: var(--surface-disabled);
-  color: var(--text-disabled);
-  border-color: var(--border-control);
 }
 .b05-screen .b05-toolbar {
   display: flex;
-  gap: 12px;
+  gap: var(--space-12);
   align-items: end;
   flex-wrap: wrap;
-  padding-block: 0 16px;
+  padding-block: 0 var(--space-16);
   border-block-end: 1px solid var(--border-section);
 }
 .b05-screen .b05-toolbar label {
@@ -163,34 +155,34 @@
 .b05-screen .b05-identity {
   display: grid;
   grid-template-columns: 1fr 1fr 0.6fr 1.6fr;
-  gap: 18px;
-  padding-block: 18px;
+  gap: var(--space-16);
+  padding-block: var(--space-16);
   border-block-end: 1px solid var(--border-section);
 }
 .b05-screen dl {
   margin: 0;
 }
 .b05-screen dt {
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
 }
 .b05-screen dd {
-  margin: 4px 0 0;
+  margin: var(--space-4) 0 0;
   min-width: 0;
 }
 .b05-screen .b05-identity dd {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .b05-screen .b05-identity dl:last-child dd {
-  font-size: 14px;
-  font-weight: 400;
+  font-size: var(--text-14);
+  font-weight: var(--weight-regular);
 }
 .b05-screen .b05-source-note {
   display: flex;
-  gap: 18px;
+  gap: var(--space-16);
   align-items: center;
   justify-content: space-between;
-  margin-block-start: 10px;
+  margin-block-start: var(--space-8);
 }
 .b05-screen .b05-source-note p {
   margin: 0;
@@ -201,33 +193,33 @@
 .b05-screen .b05-workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 28px;
+  gap: var(--space-section);
 }
 .b05-screen .b05-rail {
   border-inline-start: 1px solid var(--border-nav);
-  padding-inline-start: 24px;
+  padding-inline-start: var(--space-24);
   min-width: 0;
 }
 .b05-screen .b05-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 20px;
+  gap: var(--space-16) var(--space-16);
 }
 .b05-screen fieldset {
-  padding: 24px 0 0;
-  margin: 24px 0 0;
+  padding: var(--space-24) 0 0;
+  margin: var(--space-24) 0 0;
   border: 0;
   border-block-start: 1px solid var(--border-row);
   min-width: 0;
 }
 .b05-screen legend {
   float: inline-start;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.5;
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
+  line-height: var(--text-16-lh);
   padding: 0;
   width: 100%;
-  margin-block-end: 16px;
+  margin-block-end: var(--space-16);
 }
 .b05-screen fieldset > legend + * {
   clear: both;
@@ -241,24 +233,24 @@
   flex: 1;
 }
 .b05-screen .b05-input > bdi {
-  padding-inline-start: 10px;
+  padding-inline-start: var(--space-8);
   white-space: nowrap;
 }
 .b05-screen .b05-equation-fields {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  gap: 14px;
+  gap: var(--space-12);
   align-items: start;
 }
 .b05-screen .b05-equation-fields > span {
-  padding-block-start: 34px;
+  padding-block-start: var(--space-32);
 }
 .b05-screen .b05-quote {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .b05-screen .b05-field-error {
-  font-weight: 400;
-  font-size: 14px;
+  font-weight: var(--weight-regular);
+  font-size: var(--text-14);
 }
 .b05-screen .b05-field-error:empty,
 .b05-screen small:empty {
@@ -267,52 +259,52 @@
 .b05-screen .b05-modes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-block-start: 18px;
+  gap: var(--space-8);
+  margin-block-start: var(--space-16);
 }
 .b05-screen .b05-modes label {
   display: flex;
   align-items: start;
-  gap: 10px;
+  gap: var(--space-8);
   min-height: 44px;
-  font-size: 16px;
-  font-weight: 400;
+  font-size: var(--text-16);
+  font-weight: var(--weight-regular);
   cursor: pointer;
 }
 .b05-screen .b05-modes input {
   width: 18px;
   height: 18px;
   flex: 0 0 18px;
-  margin-block-start: 4px;
+  margin-block-start: var(--space-4);
   accent-color: var(--text-body);
 }
 .b05-screen .b05-modes label:has(input:checked) {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .b05-screen .b05-summary > div {
-  padding-block: 14px;
+  padding-block: var(--space-12);
   border-block-end: 1px solid var(--border-row);
   display: flex;
-  gap: 16px;
+  gap: var(--space-16);
   justify-content: space-between;
 }
 .b05-screen .b05-summary dd {
   text-align: end;
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .b05-screen .b05-summary > div:first-child dd {
-  font-size: 20px;
+  font-size: var(--text-20);
 }
 .b05-screen .b05-draft {
   border-block-start: 1px solid var(--border-nav);
-  padding-block-start: 22px;
-  margin-block-start: 24px;
+  padding-block-start: var(--space-24);
+  margin-block-start: var(--space-24);
 }
 .b05-screen .b05-draft button {
   width: 100%;
 }
 .b05-screen .b05-picker {
-  padding-block-start: 24px;
+  padding-block-start: var(--space-24);
   border-block-start: 1px solid var(--border-section);
   min-width: 0;
 }
@@ -324,17 +316,17 @@
 .b05-screen table {
   border-collapse: collapse;
   width: 100%;
-  font-size: 16px;
+  font-size: var(--text-16);
 }
 .b05-screen th,
 .b05-screen td {
-  padding: 12px 10px;
+  padding: var(--space-12) var(--space-8);
   text-align: start;
   vertical-align: top;
   border-block-end: 1px solid var(--border-row);
 }
 .b05-screen th {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .b05-screen thead {
   background: var(--surface-table-head);
@@ -356,7 +348,7 @@
   white-space: normal;
 }
 .b05-screen .b05-source-table button[aria-pressed="true"] {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   background: var(--surface-table-head);
 }
 .b05-screen .b05-service {
@@ -371,33 +363,33 @@
 .b05-screen .b05-evidence-toggle {
   display: block;
   inline-size: 100%;
-  margin-block-start: 8px;
-  padding-inline: 8px;
+  margin-block-start: var(--space-8);
+  padding-inline: var(--space-8);
   white-space: normal;
-  font-size: 14px;
+  font-size: var(--text-14);
   min-block-size: 44px;
 }
 .b05-screen .b05-source-table tr[data-evidence-open="true"] > td {
   border-block-end: 0;
 }
 .b05-screen .b05-evidence-row > td {
-  padding: 0 10px 16px;
+  padding: 0 var(--space-8) var(--space-16);
   border-block-end: 1px solid var(--border-control);
 }
 .b05-screen .b05-source-table .b05-evidence > div {
   border-block-end: 0;
-  padding-block: 8px;
+  padding-block: var(--space-8);
 }
 .b05-screen .b05-source-cost > small {
   display: block;
 }
 .b05-screen .source-period > span + span {
-  margin-block-start: 6px;
+  margin-block-start: var(--space-4);
 }
 .b05-screen .b05-source-table .b05-evidence {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  column-gap: 24px;
+  column-gap: var(--space-24);
   margin: 0;
 }
 .b05-screen .b05-source-table .b05-evidence > [data-fx-field="sub_account"],
@@ -405,19 +397,19 @@
   grid-column: 1 / -1;
 }
 .b05-screen .b05-evidence dt {
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
 }
 .b05-screen .b05-evidence dd {
-  margin: 4px 0 0;
+  margin: var(--space-4) 0 0;
 }
 .b05-screen .source-state {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   color: var(--text-body);
 }
 .b05-screen .source-state-note {
   display: block;
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .b05-screen .source-value {
   display: block;
@@ -427,7 +419,7 @@
   overflow-wrap: normal;
 }
 .b05-screen .source-tz {
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
 }
 .b05-screen .source-period {
@@ -440,7 +432,7 @@
 }
 .b05-screen .b05-code {
   font-family: var(--hb-font-mono);
-  font-size: 14px;
+  font-size: var(--text-mono-14);
 }
 .b05-screen .b05-code > span {
   display: inline-block;
@@ -450,16 +442,16 @@
   display: block;
 }
 .b05-screen .b05-evidence > div {
-  padding-block: 12px;
+  padding-block: var(--space-12);
   border-block-end: 1px solid var(--border-row);
 }
 .b05-screen .b05-evidence dd {
   overflow-wrap: anywhere;
 }
 .b05-screen details summary {
-  min-height: 44px;
-  padding-block: 10px;
-  font-size: 14px;
+  min-height: var(--control-h);
+  padding-block: var(--space-8);
+  font-size: var(--text-14);
   cursor: pointer;
 }
 .b05-screen .b05-pager,
@@ -467,27 +459,27 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin-block: 18px;
+  gap: var(--space-12);
+  margin-block: var(--space-16);
 }
 .b05-screen .b05-pager {
   justify-content: space-between;
 }
 .b05-screen .b05-errors {
-  padding: 18px 0;
+  padding: var(--space-16) 0;
   border-block: 1px solid var(--border-control);
-  margin-block-end: 24px;
+  margin-block-end: var(--space-24);
 }
 .b05-screen .b05-text-button {
   border: 0;
   text-align: start;
-  padding: 4px 0;
+  padding: var(--space-4) 0;
   text-decoration: underline;
-  min-height: 44px;
+  min-height: var(--control-h);
   background: var(--surface-page);
 }
 .b05-screen .b05-trace {
-  padding-block-end: 8px;
+  padding-block-end: var(--space-8);
 }
 .b05-screen .b05-trace td {
   min-width: 240px;
@@ -498,7 +490,7 @@
 .b05-screen .b05-comparison-table {
   width: 100%;
   min-width: 0;
-  margin-block-end: 28px;
+  margin-block-end: var(--space-24);
 }
 .b05-screen .b05-comparison-table table {
   table-layout: fixed;
@@ -510,7 +502,7 @@
   word-break: keep-all;
 }
 .b05-screen:lang(ar) {
-  line-height: 1.8;
+  line-height: var(--hb-lh-arabic);
 }
 @media (max-width: 1000px) {
   .b05-screen .b05-workspace {
@@ -520,7 +512,7 @@
     border-inline-start: 0;
     border-block-start: 1px solid var(--border-nav);
     padding-inline-start: 0;
-    padding-block-start: 24px;
+    padding-block-start: var(--space-24);
   }
   .b05-screen .b05-identity {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -543,7 +535,7 @@
     grid-template-columns: 1fr;
   }
   .b05-screen .b05-equation-fields {
-    gap: 8px;
+    gap: var(--space-8);
   }
   .b05-screen .b05-equation-fields .b05-input {
     flex-wrap: wrap;
@@ -559,7 +551,7 @@
   }
   .b05-screen .b05-source-note button {
     width: 100%;
-    margin-block-start: 12px;
+    margin-block-start: var(--space-12);
   }
   .b05-screen .b05-toolbar button {
     flex: 1;
@@ -576,13 +568,13 @@
   .b05-screen .b05-source-table tr {
     display: flex;
     flex-direction: column;
-    padding-block: 16px;
+    padding-block: var(--space-16);
     border-block-end: 1px solid var(--border-control);
   }
   .b05-screen .b05-source-table td {
     border: 0;
     min-width: 0;
-    padding: 6px 0;
+    padding: var(--space-4) 0;
     overflow-wrap: anywhere;
   }
   .b05-screen .b05-source-table td:first-child button {
@@ -591,9 +583,9 @@
   .b05-screen .b05-source-table td[data-label]:before {
     content: attr(data-label);
     display: block;
-    font-size: 14px;
+    font-size: var(--text-14);
     color: var(--text-muted);
-    font-weight: 400;
+    font-weight: var(--weight-regular);
   }
   .b05-screen .b05-source-table table {
     table-layout: auto;
@@ -614,22 +606,22 @@
   }
   .b05-screen .b05-comparison-table tr {
     display: block;
-    padding-block: 16px;
+    padding-block: var(--space-16);
     border-block-end: 1px solid var(--border-control);
   }
   .b05-screen .b05-comparison-table :is(th, td) {
     display: block;
-    padding: 8px 0;
+    padding: var(--space-8) 0;
     border: 0;
   }
   .b05-screen .b05-comparison-table th {
-    font-size: 16px;
+    font-size: var(--text-16);
   }
   .b05-screen .b05-comparison-table td:before {
     content: attr(data-label);
     display: block;
-    font-size: 14px;
-    font-weight: 400;
+    font-size: var(--text-14);
+    font-weight: var(--weight-regular);
     color: var(--text-muted);
   }
   .b05-screen .b05-actions {
@@ -637,7 +629,7 @@
     grid-template-columns: 1fr;
   }
   .b05-screen .b05-pager button {
-    padding-inline: 10px;
+    padding-inline: var(--space-8);
   }
   .planning-main:has(.b05-screen) .planning-tabs {
     display: grid;
@@ -649,19 +641,19 @@
     min-width: 0;
     white-space: normal;
     text-align: center;
-    min-height: 44px;
+    min-height: var(--control-h);
   }
 }
 
 .b05-account-scope {
   border-block-end: 1px solid var(--border-row);
-  padding-block: 12px;
+  padding-block: var(--space-12);
 }
 .b05-account-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-block: 12px;
+  gap: var(--space-12);
+  margin-block: var(--space-12);
 }
 .b05-account-list button {
   text-align: start;
@@ -676,7 +668,7 @@
   min-block-size: 18px;
 }
 .b05-screen .b05-imports > button {
-  margin-block-end: 24px;
+  margin-block-end: var(--space-24);
 }
 @media (max-width: 640px) {
   .b05-screen .b05-source-table td,
@@ -708,7 +700,7 @@
   .b05-screen .b05-source-table tr {
     display: flex;
     flex-direction: column;
-    padding-block: 16px;
+    padding-block: var(--space-16);
     border-block-end: 1px solid var(--border-control);
   }
   .b05-screen .b05-source-table td {
@@ -717,15 +709,15 @@
     min-block-size: 0;
     border: 0;
     min-width: 0;
-    padding: 6px 0;
+    padding: var(--space-4) 0;
     overflow-wrap: anywhere;
   }
   .b05-screen .b05-source-table td[data-label]:before {
     content: attr(data-label);
     display: block;
-    font-size: 14px;
+    font-size: var(--text-14);
     color: var(--text-muted);
-    font-weight: 400;
+    font-weight: var(--weight-regular);
   }
   .b05-screen .b05-source-table tr[data-evidence-open="true"] {
     border-block-end: 0;

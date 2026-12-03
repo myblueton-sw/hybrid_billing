@@ -2,12 +2,12 @@
   display: inline-flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 8px;
+  gap: var(--space-4) var(--space-8);
   max-inline-size: 100%;
 }
 .amount-meaning,
 .amount-basis {
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
 }
 .amount-figure {
@@ -16,38 +16,39 @@
 }
 .amount-currency {
   font-family: var(--hb-font-mono);
-  font-size: 14px;
+  font-size: var(--text-mono-14);
 }
 .amount-value {
-  font-size: 16px;
-  color: var(--hb-ink);
+  font-size: var(--text-16);
+  color: var(--text-body);
+  white-space: nowrap;
 }
 .amount-missing {
   color: var(--text-muted);
   font-style: normal;
 }
 .amount-note {
-  font-size: 14px;
-  color: var(--hb-ink);
+  font-size: var(--text-14);
+  color: var(--text-body);
   text-decoration: underline dashed;
   text-underline-offset: 3px;
 }
 .amount-note[data-kind="mismatch"],
 .amount-note[data-kind="zero-unverified"] {
-  padding: 0 6px;
+  padding: 0 var(--space-4);
   border: 2px solid var(--hb-ink);
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   text-decoration: none;
 }
 .amount-conversion {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 8px;
+  gap: 0 var(--space-8);
   flex-basis: 100%;
-  font-size: 14px;
+  font-size: var(--text-14);
   color: var(--text-muted);
 }
 .amount-exact summary {
-  font-size: 14px;
+  font-size: var(--text-14);
   cursor: pointer;
 }

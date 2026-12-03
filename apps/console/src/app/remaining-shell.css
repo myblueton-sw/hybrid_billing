@@ -1,21 +1,21 @@
 .remaining-entry-shell .planning-tabs {
-  gap: 8px;
-  margin-block-end: 24px;
+  gap: var(--space-8);
+  margin-block-end: var(--space-24);
 }
 .remaining-entry-shell .planning-tabs a {
   display: flex;
   align-items: center;
   min-block-size: 44px;
-  padding: 10px 16px;
+  padding: var(--space-8) var(--space-16);
   border-block-end: 2px solid transparent;
   text-decoration: none;
-  color: var(--hb-ink);
-  font-size: 16px;
+  color: var(--text-body);
+  font-size: var(--text-16);
 }
 .remaining-entry-shell .planning-tabs a[aria-current] {
-  border-block-end-color: var(--hb-muted);
-  background: var(--hb-hover);
-  font-weight: 600;
+  border-block-end-color: var(--text-muted);
+  background: var(--surface-active);
+  font-weight: var(--weight-strong);
 }
 .remaining-entry-shell .entry-footer {
   align-items: start;
@@ -27,7 +27,7 @@
 .remaining-entry-shell .entry-footer nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: var(--space-16);
 }
 .remaining-entry-shell .entry-footer nav a {
   min-block-size: 44px;
@@ -36,8 +36,8 @@
 }
 .ops-notice-search {
   display: grid;
-  gap: 8px;
-  margin-block: 20px;
+  gap: var(--space-8);
+  margin-block: var(--space-16);
 }
 .ops-notices {
   list-style: none;
@@ -48,10 +48,10 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 24px;
+  gap: var(--space-24);
   flex-wrap: wrap;
-  padding-block: 16px;
-  border-block-end: 1px solid var(--hb-line-row);
+  padding-block: var(--space-16);
+  border-block-end: 1px solid var(--border-divider);
 }
 .ops-notices li > bdi {
   overflow-wrap: anywhere;
@@ -67,20 +67,19 @@
     td,
     label
   ) {
-  font-size: 16px;
+  font-size: var(--text-16);
 }
 #content [data-remaining-screen] h2 {
-  font-size: 20px;
+  font-size: var(--text-20);
 }
 #content [data-remaining-screen] h3 {
-  font-size: 16px;
+  font-size: var(--text-16);
 }
 #content [data-remaining-screen]:lang(ar) {
-  line-height: 1.8;
+  line-height: var(--hb-lh-arabic);
 }
 .remaining-service-shell .planning-tabs button {
-  font-size: 16px;
-  min-block-size: 44px;
+  font-size: var(--text-16);
 }
 #content [data-remaining-screen] table {
   white-space: normal;
@@ -93,7 +92,7 @@
   flex-direction: row;
   justify-content: flex-start;
   text-align: start;
-  font-weight: 400;
+  font-weight: var(--weight-regular);
   align-items: center;
 }
 #content [data-remaining-screen] .ops-grid > aside .ops-stages {
@@ -101,7 +100,7 @@
 }
 #content [data-remaining-screen] .ops-grid > aside .ops-stages li {
   border-inline-end: 0;
-  border-block-end: 1px solid var(--hb-line-panel);
+  border-block-end: 1px solid var(--border-container);
 }
 #content [data-remaining-screen] .ops-grid > aside .ops-stages li:last-child {
   border-block-end: 0;
@@ -113,30 +112,30 @@
 .ops-table-state {
   white-space: normal;
   overflow-wrap: anywhere;
-  padding: 16px;
-  background: var(--hb-th);
-  margin-block: 0 16px;
+  padding: var(--space-16);
+  background: var(--surface-muted);
+  margin-block: 0 var(--space-16);
 }
 .remaining-table-hint {
-  font-size: 14px;
-  color: var(--hb-muted);
-  margin-block: 12px;
+  font-size: var(--text-14);
+  color: var(--text-muted);
+  margin-block: var(--space-12);
 }
 .remaining-table-hint[hidden] {
   display: none;
 }
 .planning-app.remaining-service-shell .review-source-revision {
   display: inline;
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .planning-app.remaining-service-shell .review-heading {
   flex-wrap: wrap;
 }
 .planning-app.remaining-service-shell #confirm-review {
-  font-size: 16px;
-  min-block-size: 44px;
+  font-size: var(--text-16);
+  min-block-size: var(--control-h);
 }
 .planning-app.remaining-service-shell .review-heading #review-status {
-  font-size: 14px;
+  font-size: var(--text-14);
 }
-.planning-app.service-shell.remaining-service-shell #confirm-review,.entry-shell.remaining-entry-shell #confirm-review{font-size:16px;min-block-size:44px;}
+.planning-app.service-shell.remaining-service-shell #confirm-review,.entry-shell.remaining-entry-shell #confirm-review{font-size:var(--text-16);min-block-size:var(--control-h);}

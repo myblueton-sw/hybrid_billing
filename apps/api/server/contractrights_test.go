@@ -1,0 +1,135 @@
+package server
+
+import (
+	"fmt"
+	"net/http"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/contracts"
+	"github.com/myblueton-sw/hybrid_billing/modules/gate"
+)
+
+var contractCommandRights = map[string]gate.Action{
+	"contract.suspend": gate.OperateContractLifecycle, "contract.resume": gate.OperateContractLifecycle, "contract.renew": gate.OperateContractLifecycle,
+	"contract.end": gate.OperateContractLifecycle, "contract.withdraw": gate.OperateContractLifecycle, "contract.settle": gate.OperateContractLifecycle,
+	"contract.reopen": gate.OperateContractLifecycle, "contract.evidence": gate.RecordContractEvidence,
+}
+
+func contractShapeFields() map[string]map[string]string {
+	from := map[string]string{"from": "2026-12-01"}
+	return map[string]map[string]string{
+		"contract.suspend": from, "contract.resume": from, "contract.renew": from, "contract.end": from,
+		"contract.withdraw": {"event": "ev-x"},
+		"contract.evidence": {"kind": "missing", "reason": "not_attempted", "follow_up": "f"},
+		"contract.settle":   {"as_of": "2026-11-16"},
+		"contract.reopen":   {"reason": string(contracts.LateSource)},
+	}
+}
+
+func TestContractCommandsUseTheirOwnRights(t *testing.T) {
+	f := setup(t, SeedSample).ready()
+	found := map[string]gate.Action{}
+	for _, entry := range f.s.commands.Catalogue() {
+		if strings.HasPrefix(entry.ID, contractCommand) {
+			found[entry.ID] = entry.Permission.Action
+			if entry.Permission.Kind != gate.InstallationKind || !entry.Mutating || !entry.Rationale {
+				t.Errorf("%s: %+v", entry.ID, entry)
+			}
+		}
+	}
+	if len(found) != len(contractCommandRights) {
+		t.Fatalf("contract commands %v", found)
+	}
+	for id, want := range contractCommandRights {
+		if found[id] != want {
+			t.Errorf("%s needs %s, want %s", id, found[id], want)
+		}
+	}
+	for _, right := range gate.ContractRights() {
+		if !gate.InstallationAction(right) {
+			t.Errorf("%s is not an installation action", right)
+		}
+	}
+}
+
+func TestContractRightsAreSeededOnlyToTheTwoSampleAdministrators(t *testing.T) {
+	f := setup(t, SeedSample).ready()
+	now := f.s.clock()
+	for _, right := range gate.ContractRights() {
+		if !f.s.holdsRight(SampleAdmin, right, now) || !f.s.holdsRight(SampleAdmin2, right, now) || f.s.holdsRight(SampleAdmin3, right, now) || f.s.holdsRight(SampleMember, right, now) {
+			t.Errorf("%s holders", right)
+		}
+		request := gate.Request{Action: right, Kind: gate.InstallationKind, Resource: gate.Resource{WorkspaceID: "other-ws"}}
+		if f.s.admin.ExplainInstallation(SampleAdmin, ConsoleClient, request, now).Allowed {
+			t.Errorf("%s reaches another workspace", right)
+		}
+	}
+}
+
+func TestAnAdministratorWithoutContractRightsIsRefusedEveryContractCommand(t *testing.T) {
+	f := setup(t, SeedSample).ready()
+	third := f.as(Admin3Login)
+	ids := []string{}
+	for id := range contractShapeFields() {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	before, _ := f.s.lifecycles.Sequence(SampleWorkspace, "sample-contract-03")
+	for _, id := range ids {
+		f.code(t, id, f.run(third, id, "sample-contract-03", contractShapeFields()[id]), http.StatusForbidden, string(commands.PermissionDenied))
+	}
+	if after, _ := f.s.lifecycles.Sequence(SampleWorkspace, "sample-contract-03"); after != before {
+		t.Errorf("a refused command wrote: %d -> %d", before, after)
+	}
+	detail := f.contract(third, "sample-contract-01", "")
+	if detail.status != http.StatusOK || fmt.Sprint(detail.body["viewer_rights"]) != "map[approve_contract_changes:false operate_contract_lifecycle:false record_contract_evidence:false]" {
+		t.Errorf("third administrator detail %s", detail.raw)
+	}
+}
+
+func TestEachContractRightAdmitsOnlyItsCommands(t *testing.T) {
+	f := setup(t, SeedSample).ready()
+	root, second := f.as(AdminLogin), f.as(Admin2Login)
+	if got := fmt.Sprint(f.contract(root, "sample-contract-01", "").body["viewer_rights"]); got != "map[approve_contract_changes:true operate_contract_lifecycle:true record_contract_evidence:true]" {
+		t.Fatalf("seeded administrator rights %s", got)
+	}
+	f.must(f.s.admin.RevokeGrant("contract-"+string(gate.OperateContractLifecycle)+"-"+SampleAdmin, 1))
+	f.must(f.s.admin.RevokeGrant("contract-"+string(gate.RecordContractEvidence)+"-"+SampleAdmin2, 1))
+	if got := fmt.Sprint(f.contract(root, "sample-contract-01", "").body["viewer_rights"]); got != "map[approve_contract_changes:true operate_contract_lifecycle:false record_contract_evidence:true]" {
+		t.Errorf("after revoking operate %s", got)
+	}
+	fields := contractShapeFields()
+	f.code(t, "suspend without operate", f.run(root, "contract.suspend", "sample-contract-01", fields["contract.suspend"]), http.StatusForbidden, string(commands.PermissionDenied))
+	f.code(t, "evidence without evidence", f.run(second, "contract.evidence", "sample-contract-01", fields["contract.evidence"]), http.StatusForbidden, string(commands.PermissionDenied))
+	ok(t, "evidence with evidence only", f.run(root, "contract.evidence", "sample-contract-01", fields["contract.evidence"]))
+	ok(t, "suspend with operate only", f.run(second, "contract.suspend", "sample-contract-01", fields["contract.suspend"]))
+}
+
+func TestAnotherWorkspacesContractIsIndistinguishableFromAMissingOne(t *testing.T) {
+	access := DefaultAccessSettings()
+	access.ContractWorkspaces = 2
+	f := setupWith(t, func(c *Config) { c.Access = access })
+	root := f.as(AdminLogin)
+	start := contracts.Event{ID: "ev-o", Kind: contracts.Start, From: contractDay(2026, 1, 1), Revision: 1}
+	if _, err := f.s.lifecycles.Amend("other-ws", "other-contract", 0, "cw-o", nil, []contracts.Event{start}, ""); err != nil {
+		t.Fatal(err)
+	}
+	f.s.contracts.byKey[planKey("other-ws", "other-contract")] = &contractMeta{workspace: "other-ws", id: "other-contract", name: "x"}
+	for id, fields := range contractShapeFields() {
+		theirs := f.run(root, id, "other-contract", fields)
+		missing := f.run(root, id, "never-contract", fields)
+		if theirs.status != http.StatusForbidden || withoutRequest(theirs) != withoutRequest(missing) {
+			t.Errorf("%s: %s vs %s", id, theirs.raw, missing.raw)
+		}
+	}
+	theirs, missing := f.contract(root, "other-contract", ""), f.contract(root, "never-contract", "")
+	if theirs.status != http.StatusNotFound || withoutRequest(theirs) != withoutRequest(missing) {
+		t.Errorf("read: %s vs %s", theirs.raw, missing.raw)
+	}
+	if seq, _ := f.s.lifecycles.Sequence("other-ws", "other-contract"); seq != 1 {
+		t.Errorf("another workspace's contract moved to %d", seq)
+	}
+}

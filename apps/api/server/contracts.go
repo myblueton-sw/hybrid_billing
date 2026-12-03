@@ -11,7 +11,6 @@ import (
 
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/contracts"
-	"github.com/myblueton-sw/hybrid_billing/modules/gate"
 )
 
 const (
@@ -235,6 +234,7 @@ type contractDetail struct {
 	Records    []recordRow          `json:"records"`
 	Earlier    int                  `json:"earlier_records"`
 	Actions    map[string]actionRow `json:"actions"`
+	Rights     map[string]bool      `json:"viewer_rights"`
 }
 
 func withdrawable(e contracts.Event, today contracts.Day) bool {
@@ -285,6 +285,11 @@ func (s *Server) readContract(w http.ResponseWriter, r *http.Request) {
 		failCode(w, commands.InvalidRequest, request)
 		return
 	}
+	rights, code := s.contractViewerRights(answer)
+	if code != "" {
+		failCode(w, code, request)
+		return
+	}
 	row, v, err := s.contractRow(m, today)
 	if err != nil {
 		failCode(w, commands.DependencyUnavailable, request)
@@ -293,7 +298,7 @@ func (s *Server) readContract(w http.ResponseWriter, r *http.Request) {
 	events, settlement, records := v.events, v.settlement, v.records
 	detail := contractDetail{Revision: s.Revision(), Today: today.String(), From: period.Start().String(), Until: period.End().String(), Impact: contractImpact,
 		Contract: row, Terms: s.contractTerms(m), Events: []eventRow{}, Segments: []segmentRow{}, Reopenings: settlement.Reopenings,
-		Evidence: []evidenceRow{}, Records: []recordRow{}}
+		Evidence: []evidenceRow{}, Records: []recordRow{}, Rights: rights}
 	for _, e := range events {
 		blocked, cancel := withdrawHint(events, settlement, e.ID, today, roomOf(s.lifecycleLimits, records))
 		detail.Events = append(detail.Events, eventRow{ID: e.ID, Kind: string(e.Kind), From: e.From.String(), Revision: e.Revision, Withdraw: blocked, Cancel: cancel})
@@ -727,9 +732,8 @@ func (h lifecycleCommand) reopen(ctx commands.Context, m *contractMeta, seq uint
 }
 
 func (s *Server) contractDefinitions() []commands.Definition {
-	permission := commands.Permission{Action: gate.AdministerInstallation, Kind: gate.InstallationKind}
 	define := func(kind string, f ...commands.Field) commands.Definition {
-		return commands.Definition{ID: contractCommand + kind, Permission: permission, Mutating: true, Rationale: true, Fields: f,
+		return commands.Definition{ID: contractCommand + kind, Permission: contractPermission(kind), Mutating: true, Rationale: true, Fields: f,
 			Handler: lifecycleCommand{s: s, kind: kind}}
 	}
 	from := commands.Field{Name: "from", Type: commands.Text, Required: true}

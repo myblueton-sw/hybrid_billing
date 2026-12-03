@@ -183,3 +183,11 @@ func IntakeRights() []Action { return auth.IntakeRights() }
 func NormalizeRights() []Action { return auth.NormalizeRights() }
 
 func ReconcileRights() []Action { return auth.ReconcileRights() }
+
+const (
+	OperateContractLifecycle = auth.OperateContractLifecycle
+	RecordContractEvidence   = auth.RecordContractEvidence
+	ApproveContractChanges   = auth.ApproveContractChanges
+)
+
+func ContractRights() []Action { return auth.ContractRights() }

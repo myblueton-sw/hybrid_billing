@@ -1,0 +1,421 @@
+---
+type: Design
+title: vCenter adapter, counter kinds, boundary settlement, attribution, single-use energy and persistence for W-13
+description: Records what of W-13 exists after HB-200 and designs a read-only synthetic vCenter collected as stream-day Pages subjects whose windows survive restarts as interruptions, one rowless intake artifact per window, provenance from every fact to its intake artifact, counters by measured quantity in exact units, observation bases, profile-governed boundary and reset settlement, two-person daily aggregates, granule-additive host-to-VM and VM-to-organisation attribution, a neutral single-use energy ledger with HawkEye and cost-pool ports that answer truthfully, a capacity-derived journal, commands and a screen, as fourteen mergeable steps with conservative provisional defaults; revised after design review rounds 1 to 3.
+status: draft
+ticket: HYB-201
+updated: 2026-12-03
+---
+
+# 1. Facts
+
+Read on 2026-12-03 in `/private/tmp/hyb201` (branch `docs/HYB-201-design`, main `b824d946`). Marks: **F** fact read in code or records, **A** assumption, **U** unknown, **D** decision proposed here, **P** provisional default under the owner's 2026-11-29 direction (`docs/handoff/2026-12-02-build-out-handoff.md` section 1) and the owner's direction for this ticket that vCenter proceeds now while W-10 and W-11 are deferred; every **P** is recorded for the provisional-decisions register HYB-453. The front matter key `ticket` is an optional OKF field (`.agents/rules/knowledge-format.md:11`).
+
+- **Planning (F).**
+  - HB-13 "VMware measurement history": period charges use historical configuration and observations; current VM size or CPU utilisation cannot fabricate past monthly charges (`docs/planning/v1.16/planning-reconciliation.json:356-358`).
+  - Acceptance DC01, PO06 and SIM06; remaining evidence "vCenter/counter history evidence, metering units and allocated-versus-consumed policy"; decision packets D-02 and D-03; screens B02, P06, S01 and S04; all NOT_RUN (`planning-reconciliation.json:373-379`).
+  - The HB-13 direction asks for counters with kind, unit, interval, reset or replacement and gaps, an approved local daily aggregate where source retention is short, and split query windows with checkpoints (`docs/features/HB-200/plan.md:16`).
+- **HB-200 records (F).** Deferred list: `docs/features/HB-200/plan.md:97`. Not delivered and not conservative, including "a meter that stood still reads as zero energy": `docs/features/HB-200/verification.md:14`, `:332`. QA and domain verification were not done (`verification.md:328`).
+
+## `modules/vmhistory` (HB-200, no caller)
+
+- **No caller (F).** No Go file outside `modules/vmhistory` imports it (repository grep, 2026-12-03). No vCenter is called.
+- **API (F).** `NewRegistry(limits, clock)` (`modules/vmhistory/registry.go:67`). Writes `PutAsset`, `PutSpan`, `VoidSpan`, `PutCounter`, `VoidCounter`, `PutReadings`, `VoidReading` (`registry.go:128-416`). Reads `Assets`, `Spans`, `Counters`, `Readings` (`read.go:8-84`) and `Usage` (`usage.go:210`).
+- **Facts (F).** `Asset{ID, Kind vm|host, Created, Deleted, Revision}`, `Span{..., CPUs, Memory, Disk, Organization}`, `Counter{ID, Asset, Unit, MaxGap}`, `Reading{At, Value, Generation, Revision}` (`types.go:54-90`). No fact carries a source artifact, an observation basis, a measured quantity or a placement of a VM on a host.
+- **Energy (F).** Only cumulative counters in `Wh`, `kWh`, `MWh` (`number.go:20-24`); kept internally as micro-watt-hours (`number.go:53-80`). A segment is `reset`, `decrease`, `gap` or `paired` in that order (`usage.go:163-176`). A paired segment that crosses a window edge is `boundary_not_read` (`usage.go:171-174`). Every live counter of an asset enters one energy total, and overlapping counters withhold it (`usage.go:135-207`).
+- **Concurrency and limits (F).** One mutex for all workspaces (`registry.go:58-59`). `Limits{Sources, Assets, Spans, Counters, Readings, Batch, Page, MaxPeriod, MaxGap}`; voided facts count for good (`types.go:203-217`). No journal; registry time is the highest clock read (`registry.go:82-83`).
+
+## Neighbours
+
+- **Connectors (HYB-185, F).**
+  - `vmware-planning` has revision rule `undecided` and alternative `approved_local_aggregate` (`modules/connectors/profiles.go:83`), so a real binding is refused (`bindings.go:162-163`).
+  - A subject is valid only for operations `fetch_costs` or `fetch_invoices` and kinds `provider_original`, `pro_forma`, `distributor_sales` (`types.go:57`, `:72`, `:303-306`). A scope must be listed in the binding's `Scopes` or `Members` (`bindings.go:290-306`), at most 1,000 (`bindings.go:16`, `:89`).
+  - Only the first completed collection of a subject becomes effective; later ones need `Adopt` (`registry.go:593-595`, `:602-621`). Effective collections are never evicted (`retention.go:61-62`).
+  - A second binding is refused only per connection or trust connection (`bindings.go:175-209`), not per source account.
+  - The `Adapter` interface is cost-shaped (`adapter.go:68-74`); the collector stores lines into `sourceenvelope` (`apps/api/server/collector.go:179`, `:427-442`). Only `sourcesim` is registered (`connectorsettings.go:65`, `:103-107`). `connector_collections` defaults to 10,000 per workspace (`connectorsettings.go:44`). `collectionReferenced` consults only the charge producer's intake (`connectorjournal.go:198-200`).
+- **Intake (HYB-187, F).** An artifact `Spec` carries `Collection`, `Holds` and `Chunks` (`modules/intake/types.go:136-160`); `Subject.Purpose` is `""` or `document` (`types.go:71-88`). `intake_artifacts` 10,000 and `intake_records` 2,000,000 per workspace (`apps/api/server/intakesettings.go:30-31`).
+- **Cost pool (HB-198, F).** `Power{Grade, Source, PUE, From, To}` (`modules/costpool/types.go:109-125`); measures `reserved_capacity`, `fixed_agreement`; bearers `organization`, `msp`, `unattributed` (`types.go:127-160`). No server caller.
+- **HawkEye (HB-194, F).** Lines carry `Team`, `Cost`, `Measured`, `Energy` (`modules/hawkeye/types.go:83-89`). `modules/powerclaims` (HYB-195 design) does not exist; W-10 is deferred.
+- **Rating (F).** Classes `csp_usage`, `service_fee`, `licence`, `other` (`modules/rating/types.go:44-50`). Quantity-based rule types are `unit_price`, `graduated`, `volume`; a cost-based rule over a line without cost excludes it as `cost_not_known` (`types.go:76-78`; `rate.go:376-391`).
+- **Patterns (F).** Per-workspace locks and atomic caps (`modules/reconcile/locks.go:11-119`); versioned two-person profile (`reconcile/profile.go:122-250`); journal (`modules/appendjournal/journal.go:91`, `:219`); commands under `s.domain.Lock()` (`apps/api/server/commands.go:224-225`); refusal order, rights and two-person flows (`docs/features/HYB-193/design.md` 11.2-11.4).
+
+## vCenter (A and U)
+
+- **A, general vSphere knowledge, not verified here.** Real-time 20-second samples are kept about an hour; rollups of 300, 1800, 7200 and 86400 seconds about a day, a week, a month and a year. Host energy is a per-interval amount in joules (`power.energy.summation`); power an average level in watts (`power.power.average`); used CPU an average level in MHz (`cpu.usagemhz.average`); consumed memory an average level labelled `KB` meaning KiB (`mem.consumed.average`). VM-level power is a model estimate. Each VM and host has an instance UUID. Configuration events have their own configurable retention.
+- **A, sizes.** About 120 bytes of journal per reading and 80 bytes of source bytes per sample; measured in step 4 and step 6 and the capacity table corrected then.
+- **U.** Deployed versions, statistics levels, configured retention, whether power counters are enabled, event retention (owner question 1).
+
+# 2. Decision
+
+## Ownership and ports (D)
+
+- `modules/vmhistory` owns facts, counters, bases, settlement, aggregates, attribution records, the profile, checkpoints and its journal.
+- New `modules/vcentersim` is the synthetic vCenter: in-process, embedded fixtures, no network.
+- `modules/connectors` owns binding, trust and the collection ledger; it gains an additive operation and kind (below) and profile `vcentersim-v1` (provider `synthetic-vcenter`, mode synthetic). `vmware-planning` stays `undecided`.
+- `modules/intake` keeps the original bytes of each stream-day (purpose `vm_history`).
+- **New neutral `modules/energyuse` owns single use of energy, with its own journal under `<data>/energyuse/`.** It imports none of vmhistory, hawkeye, costpool, reconcile or rating. HYB-199 and W-10 write their uses through its API from the server, so the records stay in that one module and journal.
+- Ports, composed by the server: `vmhistory.Reader` (read-only: `Inventory`, `Events`, `Samples`, each with a window and cursor); `energyuse.HawkEyeCoverage` and `energyuse.PoolCoverage`, both answering `unavailable` until W-10 and HYB-199; `vmhistory.Organisations` (`modules/organizations`).
+
+## Collection subjects, windows and checkpoints (B1, D)
+
+- **Connectors changes (additive, step 5).** Operation `fetch_vm_history`, paired only with new kind `source_history`; `Subject.valid` and `paired` accept that pair; `Kind.data()` stays unchanged for every existing caller. Journal pins for existing ops and the HYB-185 profile list stay unchanged; new values only.
+- **Subject.** One subject per binding, stream and day: `ScopeID` = stream (`inventory`, `events`, `samples`), listed in the binding's `Scopes`; period = the UTC day. Three scopes per binding, far below the 1,000 limit.
+- **Windows as pages (K1).** The day's collection has `Shape = Pages`, one page per window of `query_window` seconds: cursor = window start, next = the next window's start, and `""` after the day's last window (`modules/connectors/registry.go:375-415`). `Spec.Cursor` at `Start` is the checkpoint's window, so a day started mid-day begins there. A Files manifest is not used: it needs every part's bytes, rows and checksum up front (`registry.go:255-257`, `:276-330`), which future windows cannot give. Totals are not declared, so `gaps()` needs only the ended chain (`registry.go:519-527`). The canonical window bytes carry the window's bounds, so two windows never share a checksum (`registry.go:406-408`). Windows are whole multiples of the stream interval and end at least `window_lag` before now.
+- **Expired window.** A window that has passed the profile's source retention before it was fetched is received as a zero-row page whose content is the canonical marker `window_expired` with the window's bounds (its own checksum). The chain still ends and the day can complete; vmhistory marks the window `window_expired`, and every result over it is `incomplete` with `source_retention_exceeded`. Nothing is fetched at a coarser interval silently.
+- **Checkpoint.** Per binding and stream, the end of the last window applied, a journaled vmhistory op written after the window's facts under `s.domain`. The day's collection is completed after the day's last window, then the checkpoint moves to the next day.
+- **Restart (R1).** Today the server abandons every running collection at start with reason `restarted` (`apps/api/server/connectorjournal.go:143-147`), and `Resume` works only from `Interrupted` after `AccessLost` (`modules/connectors/registry.go:437-478`). A day subject is open for about 24 hours, so a restart would abandon almost every day. Change (connectors and server, step 6, with pins): a new `LossReason` `process_restarted`; at start, a `fetch_vm_history` collection in state `Collecting` is recorded as `AccessLost(next interruption, process_restarted)` instead of `Abandon`; one already `Interrupted` is left as it is, since `AccessLost` would refuse it (`registry.go:450-451`) and the start loop would fail (`connectorjournal.go:144-146`) (K3). The collector then calls `Resume` and continues from the vmhistory checkpoint. If `Resume` is refused because the capability is no longer permitted, the collection is abandoned when its binding is retired; otherwise it stands `resume_not_permitted` (temporary), the alert names the operator step (renew the capability declaration, or abandon the day by the `vmhistory.collection_abandon` command), and no fetch runs. Facts already applied are repeats. Every other operation keeps the existing `Abandon`. Abandon remains only for a retired binding or an explicit operator step; the day is then re-collected, and windows already past retention arrive as `window_expired` markers, so the facts of the abandoned collection that are not redelivered stand `collection_superseded` truthfully.
+- **Tenant.** Workspace, connection and source come only from the binding: `source = connectors.EnvelopeSource(provider, account)`. In a workspace a second active binding for the same provider and account is refused (`source_bound_elsewhere`, step 6, C5). One real source in one workspace of the installation is a precondition for any real profile (owner question 6); synthetic sources may repeat because they are never countable.
+
+## Provenance and countability (B2, D)
+
+- **Intake shape (R2).** One rowless original intake artifact per window: purpose `vm_history`, `LocatorKeys`, `Holds = empty` (it holds no cost rows), `Chunks = 0`, the whole window's digest, `Size` and `Expanded` known at registration (`modules/intake/registry.go:187-241`). This needs only the new purpose and a separate artifact cap, against a new appendable artifact kind that would change intake's digest, chunk and sum rules. Window artifacts count against `intake_vm_history_artifacts`, not `intake_artifacts`. Intake keeps bytes in memory (HYB-191), so after a restart a window's bytes are `bytes_unavailable`; durable bytes depend on HYB-462. Provenance then still names the artifact and its digest, and facts stay countable through their collection. Registration states `Uploader = {system:collector, system}`, `Scan = not_run` (no scanner, D07), `Syntax = passed` (the collector parsed the window) and `Bodies = not_run` (`modules/intake/registry.go:199`, `:221`; `extraction.go:66-74`) (K5).
+- **Origin.** Every collected fact carries `Origins`: the set of `{Collection, Artifact, Record}` that delivered it (`Record` is the line index within the window's bytes), outside the print. A repeat appends its collection by a journaled `origin_add` op only when no current origin is an effective collection of its subject, which happens only after an abandonment or a re-collection; at most 4 origins are kept and the oldest non-effective one is dropped first.
+- **Use check.** A collected fact counts only while its subject (stream, day) has an effective, completed, countable collection and the fact's `Origins` contains it. The check reads `Effective` at use, never a recorded flag.
+- **Standings.** `collection_running` (temporary: the day's collection is open); `collection_not_countable` (synthetic, permanent for that fact); `collection_superseded` (permanent: the effective collection did not redeliver the fact, so the source no longer reports it; it is listed for an adapter void).
+- **Re-collection.** If a collection is abandoned (retired binding or operator step), the next completed one becomes effective without `Adopt` (`registry.go:593-595`), and redelivered facts gain it by `origin_add`. A later re-collection of a completed day stands `Newer` or `Duplicate`, and the collector never calls `Adopt`.
+- **Operator facts (C3).** `operator` spans, `AcceptLoss`, `MeterGroup`, `HostScope` and organisation mappings carry `Origin{Proposal}` and count only after two-person approval; they are subject to `fact_in_use` like collected facts. Tests of countable paths use a test-only provider-mode profile passed through `connectors.Config.Profiles` in `_test.go` files, never registered by the server.
+- **Retention links (C6).** Intake `Subject.valid` accepts `PurposeVMHistory` explicitly. When intake or connectors eviction is wired, `keep` must ask vmhistory whether an `Origins` entry names the artifact or collection; `collectionReferenced` gains that check.
+
+## Counters by measured quantity (B4, D)
+
+- **Quantity.** `Counter.Quantity` is required: `energy`, `power`, `cpu_used`, `memory_used`.
+- **Kind.** `cumulative` (HB-200), `interval` (the amount of `[At - Interval, At)`) or `level` (the average level over `[At - Interval, At)`). Allowed pairs: energy with cumulative or interval; power, cpu_used and memory_used with level.
+- **Units, all exact.** Energy `J`, `kJ`, `MJ`, `Wh`, `kWh`, `MWh` in microjoules; power `W`, `kW`; cpu_used `MHz`, `GHz`; memory_used the HB-200 size list. Profile label map turns a source label `KB` into `KiB` explicitly.
+- **Integration.** A level reading gives level × seconds: power to microjoules, cpu_used to MHz-seconds, memory_used to byte-seconds. Literal test: 350.25 W over 300 s is 105,075 J; 2,400.5 MHz over 300 s is 720,150 MHz-s; 4,194,304 KiB over 300 s is 1,288,490,188,800 byte-s.
+- **Groups.** Energy totals take `energy` and `power` counters; used CPU and used memory are separate totals. Overlap checks, roles and meter groups are scoped per group, so a used series never enters energy or triggers `counters_overlap` there.
+- **Role (C2).** Required: `primary`, `redundant` (cross-check, never summed), `estimate` (never billed). The empty value is not summed and makes its group `incomplete` with `role_unstated`.
+- **Parallel meters.** Two primary counters of one group that overlap withhold its total (HB-200). A two-person `MeterGroup{asset, group, members, additive}` declares disjoint meters that are summed. A redundant counter is compared with the primary at a profile tolerance and flags `meters_disagree`.
+- **Still meter (C7).** A primary energy counter whose paired readings sum to zero over at least `still_seconds` while its host is alive adds `meter_still`; the result is `incomplete` until a two-person `AcceptLoss` settles it.
+- **Epochs.** A counter that reaches `vm_readings` continues under a new id with the same meter identity, rolled at a day edge; epochs touch at one instant and never overlap.
+
+## Observation basis, placements and identity (D)
+
+- **Span basis (C2).** `event` (edges from events), `bracketed` (two equal snapshots with complete event coverage between), `extended` (filled from a present state), `operator` (two-person). The empty basis is not billable. Only `event`, `bracketed` and `operator` are billable; others make configuration `incomplete` with `basis_not_billable`. This closes the HB-200 gap where today's size becomes a past month.
+- **Placement.** `Placement{VM, Host, From, To, Basis}`; a VM is on at most one host at a time.
+- **Identity (C4).** `Asset.InstanceUUID` (`omitempty`). A live asset whose UUID matches a live asset of another source in the workspace with an overlapping lifetime is refused `asset_seen_elsewhere`.
+
+## Settlement of boundaries, resets and replacements (D)
+
+- **`boundary_rule`.** `none` (P default) keeps `boundary_not_read`. `pro_rata_seconds` splits a crossing paired segment or interval reading of `delta` microjoules over `[a, a + s)` by the cumulative function `F(t) = floor(delta × (t − a) / s)`; the part over `[t1, t2)` is `F(t2) − F(t1)`, so parts are non-negative and any split of `[a, a + s)` sums to `delta` exactly (C7). A settled result is `settled` with `boundary_settled`.
+- **Alignment (C8).** At runtime a period edge or aggregate day edge that is not a multiple of a counter's interval from the Unix epoch, or not a multiple of 900 seconds, is `boundary_not_read` under `none` and `aggregate_misaligned` for aggregates; no zone offset is assumed.
+- **Reset, replacement, gap.** Never estimated. A two-person `AcceptLoss{asset, group, from, to, reference}` settles those seconds as `unbilled`: the result is `settled` with `unbilled_seconds` and no energy is added; without it the result stays `incomplete`.
+
+## Results and standings (D)
+
+| Standing | Meaning | Billable |
+| --- | --- | --- |
+| `complete` | every second covered by billable, countable facts; no reason | yes |
+| `settled` | covered except seconds settled by `boundary_settled` or `unbilled_seconds` under the recorded profile | yes, settlement shown |
+| `incomplete` | any other reason: `basis_not_billable`, `role_unstated`, `meter_still`, `source_retention_exceeded`, `not_read`, `counters_overlap` and the HB-200 reasons | no |
+| `not_applicable` | empty window | no |
+
+Temporary refusals recover on recheck: `collection_running`, `use_pending`, `coverage_unavailable`, `energy_unavailable`, `dependency_unavailable`, `capacity_exhausted`. Permanent ones only release or supersede: `collection_superseded`, `collection_not_countable`, `energy_stale`, `facts_changed`, `fact_in_use`, `quantity_claimed`, `aggregate_overlap`, `period_not_whole_days`. A refusal names only what was checked.
+
+## Daily aggregates and their approval (D)
+
+- **Why.** Source retention is short (A); the aggregate is the reviewed, frozen record of a day.
+- **Day edges (C9).** The server computes day edges from the workspace's billing zone (`vm_billing_zone`, default `UTC`, two-person change); a caller cannot supply days. Two aggregates of one asset never overlap, also after a zone change (`aggregate_overlap`); the day straddling a zone change is read from raw facts.
+- **Content.** Per asset and day: configuration integrals per organisation and basis; used integrals; energy per primary group in microjoules; per-granule attribution shares for hosts (below); covered, uncovered and unbilled seconds; reasons; result; profile version and source sequence.
+- **Lifecycle.** `ProposeAggregate` no earlier than `seal_after` past the day end; `ApproveAggregate` by a second person with `approve_vm_history_changes` rechecks the change number (`facts_changed`). Nothing approves automatically (owner question 5).
+- **Correction.** A late fact for an approved day shows `superseded_pending` and needs a new revision by two persons; sealed consumers of the old revision are not changed.
+- **Use.** Per day either the approved aggregate or raw facts, never both.
+
+## Attribution (B3, D)
+
+- **Granule.** The host energy counter's interval (300 s, P), aligned per C8. All attribution is computed per granule; a period is a whole number of granules, else `boundary_not_read`.
+- **Host to VMs per granule.** A VM's weight is its allocated vCPU-seconds on that host in the granule (placement × span). Capacity is the host span's CPUs in logical CPUs (hardware threads, P, C10) × granule seconds. A VM's share of the granule's host energy is `floor(energy × weight / max(capacity, sum of weights))` microjoules. Idle is the rest and goes to bearer `msp`; it receives every floor remainder, so no customer is rounded up (P, C-f). Per granule `sum(VM shares) + idle = host energy` exactly.
+- **Additivity.** A period's attribution is the sum of its granules' shares, so attribution(A) + attribution(B) = attribution(A ∪ B) for every organisation and for idle, exactly.
+- **VM to organisation.** A granule's VM share goes to the organisation of the VM span covering the granule; a span change inside a granule splits it by `F` above. Seconds without organisation go to `unattributed`. Organisation keys map to ids by a two-person, effective-dated mapping checked through `vmhistory.Organisations` (`organisation_unmapped`).
+- **Blocking (C10).** A host whose energy group or own configuration (CPUs not stated, `extended` basis) is not `complete` or `settled`, or any VM on it that is not, attributes nothing for that granule; the read lists the blockers (`host_capacity_unknown`, `vm_incomplete`).
+- **Record (C-e).** One `Attribution{host, day, profile version, per-organisation and idle sums}` per host and billing-zone day, journaled in vmhistory; it is the single consumer of that host-day's energy use. A statement for any period of whole days (for example 15 December to 14 January) cites the records of those days, so a partial share is never needed; a period that is not whole days is refused `period_not_whole_days`.
+
+## Single use of energy and of quantities (D)
+
+- **Energy use.** `energyuse.Use{workspace, source, host, from, to, microjoules, consumer {kind, id}}`, `active` or `released`. Kinds: `vm_attribution` now (the attribution record); `costpool_power_basis` from HYB-199; `hawkeye_power_claim` for W-10.
+- **Invariant.** In a workspace, no two active uses share a host with overlapping time, across all consumers.
+- **At use.** Under `s.domain`: the host's energy over the period is `complete` or `settled` and equals the stated microjoules; `HawkEyeCoverage` and `PoolCoverage` answer `none`. `unavailable` refuses `coverage_unavailable`.
+- **HawkEye now.** The port answers `unavailable` for every host except those two persons declared `HostScope none` for a period. That declaration is the only way energy is used now.
+- **Statements cite shares.** A per-organisation usage statement cites, per day, the record's share for that organisation; any number of organisations cite one record. A record and its use are released only while no citing statement is sealed.
+- **Write order (C-d, K6).** Each record states `UseExpected`, true exactly when `energy_charge` was on when it was written. The record is appended to the vmhistory journal first, then, when expected, the use to the energyuse journal, both under `s.domain`. At start a reconciliation compares the two only for records that expect a use: such a record without its use stands `use_pending` and can be cited for energy by no statement until the use is taken again or the record released by an explicit step; a use whose record is missing answers `energy_stale` and is released only by an explicit step. A record with `UseExpected = false` is never `use_pending`. Neither is repaired silently.
+- **Recheck.** At readiness, link and seal: `energy_stale` (permanent: a fact, aggregate, mapping or record changed) apart from `energy_unavailable` (temporary: port or collection).
+- **Energy charge off.** Profile `energy_charge = off` (P): records are computed and shown with `UseExpected = false` and take no energy use, so nothing blocks a later cost-pool or HawkEye consumer, and no statement carries an energy line. Switching it on (two persons) applies to records written afterwards; an older record must be superseded by a new record of the same host-day before its energy can be cited.
+- **Allocated against used.** Profile `cpu_basis`, `memory_basis`: `allocated` (P) or `used`, one per dimension, never both.
+- **Quantities.** In a workspace a VM, dimension and second appear in at most one sealed statement (`quantity_claimed`).
+
+## Billing units and rates (D)
+
+- **Units (P).** vCPU-hour, memory GiB-hour, disk GiB-hour, energy kWh; quantum `0.000001`, `floor` per line, remainder recorded on the line.
+- **Rating (C11).** Statements become `rating.Line` with class `other` and SKUs `vm.vcpu_hour`, `vm.memory_gib_hour`, `vm.disk_gib_hour`, `vm.energy_kwh`, and an empty `Cost`. Only quantity-based rules (`unit_price`, `graduated`, `volume`) can price them; a cost-based rule excludes them as `cost_not_known`, which is shown truthfully. No rate is set here (owner question 3); no production billing consumer is wired.
+
+## Corrections (C12, D)
+
+- **Voids.** The adapter voids with `withdrawn_at_source`. `wrong_report` and `operator` voids, `AcceptLoss`, `MeterGroup`, `HostScope`, mappings, zone and profile changes, and `operator` spans need two persons.
+- **In use.** A fact inside an approved aggregate or an active energy use is refused `fact_in_use` at propose and again at approve and apply, under the same lock.
+- **Refusals.** Order, bare codes, rights, proposer recheck and lost-right close follow HYB-193 11.2-11.4; assistants and API clients are refused for proposals and approvals.
+
+## Profile (D)
+
+`vmhistory-profile-v1`, versioned, two-person change, recorded per aggregate, settlement and attribution record: counter label map (name to quantity, kind, unit, role, interval), streams collected, retention per interval, `boundary_rule`, billable bases, `still_seconds`, redundant tolerance, `energy_charge`, `cpu_basis`, `memory_basis`, granule, capacity unit, quantum and `seal_after`. A profile change never changes an approved aggregate or a sealed statement.
+
+## Capacity, persistence, journal and replay (B5, D)
+
+**Capacity per binding per year** (reference: 50 hosts, 500 VMs, 300 s samples; defaults collect inventory once a day, events and samples hourly, host primary energy only, P). Byte figures are assumptions (section 1) measured in steps 4 and 6.
+
+| Item | Formula | Default collection | With used and redundant series |
+| --- | --- | --- | --- |
+| Connector collections | 3 streams × 365 days | 1,095 | 1,095 |
+| Restart allowance (connectors journal) | 365 restarts × 3 running collections × 2 ops × about 600 B | about 1.3 MB | about 1.3 MB |
+| Connectors journal: pages and ops | about 70 records per binding-day × about 400 B × 365 | about 10 MB | about 10 MB |
+| Window intake artifacts | inventory 365 + events 8,760 + samples 8,760 | 17,885 | 17,885 |
+| Intake journal | artifacts × about 1 KB | about 18 MB | about 18 MB |
+| Intake records | none: rowless artifacts | 0 | 0 |
+| Intake bytes in memory | held only until the window is applied (below) | at most one window per running collection | same |
+| Samples per day | series × 288 | 14,400 | 316,800 |
+| Readings per year | samples × 365 | 5.3 million | 116 million |
+| vmhistory journal: readings | readings × 120 B | about 630 MB | about 13.9 GB |
+| vmhistory journal: inventory and events | about 200 changes a day × 300 B | about 22 MB | about 22 MB |
+| vmhistory journal: checkpoints and window markers | 17,885 × 2 × 100 B | about 4 MB | about 4 MB |
+| vmhistory journal: `origin_add` allowance | 12 re-collected days × (1,100 spans and placements + 14,400 readings) × 100 B | about 19 MB | about 380 MB |
+| vmhistory journal total | sum | about 675 MB | about 14.3 GB |
+| Start-up memory | whole journal read by `load()` plus about 200 B per reading held | journal size + about 1.1 GB per binding-year | not supported at defaults |
+| Start-up time | replay of every op | unknown; measured in step 4 and stated in the capacity read | same |
+
+- **Derived defaults.** Sources per workspace 2; workspaces 2; 1,024 MiB per workspace; 2,048 MiB in total. `connector_collections` must be at least sources × 1,095 × retained years. Window artifacts use their own cap `intake_vm_history_artifacts` 40,000 per workspace (1,000–1,000,000), about 1.1 years for two bindings. A workspace with two sources at reference size reaches its 1,024 MiB journal budget in about 0.8 years. The used and redundant series are off; switching them on is refused when the capacity check fails.
+- **Bounds (C-b).** `vmhistory_journal_max_mib` is capped at 4,096 like the connectors and intake journals (`connectorsettings.go:52`, `intakesettings.go:42`). `load()` reads the whole journal into memory (`modules/appendjournal/journal.go:130-136`), so the installation needs memory for the journal plus the held readings; the `capacity` read states both.
+- **Intake bytes (R2, K5).** `MarkUnavailable` only flags an artifact (`modules/intake/journal.go:218-236`). Window bytes are therefore never handed to the server keeper (`keepFile`, `apps/api/server/intakeupload.go:320`): they live only in the collector's buffer for the window, are dropped after the facts are applied and the artifact marked unavailable, and at start `holdsSource` finds nothing for them (`apps/api/server/intakejournal.go:112-114`). This bounds memory. Re-verification of bytes waits for durable bytes (HYB-462).
+- **Start-up check.** `ErrConfig` when `vm_workspace_journal_mib × vm_workspaces > vmhistory_journal_max_mib`; when collections or window artifacts per workspace are below one year of the configured sources and streams; or when `vm_batch` × the largest encoded fact (256 B, bounded by the forms) exceeds half of `appendjournal.MaxLine` (524,288 B), which is why `vm_batch` defaults to 2,000 within 1–2,048 (K2).
+- **Shared journals (K4).** vm collection also writes the intake journal (256 MiB default; about 1 KB × 17,885 artifacts, about 18 MB per binding-year) and the connectors journal (256 MiB default; about 49 pages plus about 20 ops per binding-day, about 10 MB per binding-year). vm_history may use at most `vm_intake_journal_share` and `vm_connector_journal_share` percent of each (25, range 1–50, P); the start-up check refuses a configuration whose sources need more than that share for one year, and collection is refused with `capacity_exhausted` before the share is passed, so cost uploads and cost collection are never starved. The `capacity` read shows both shares.
+- **At a cap (C-c).** Writes are refused before append with `capacity_exhausted` (temporary), so a budget never becomes a failed append that stops every workspace. The collector stops for that workspace only and raises an operator alert through the job failure record that names the action: raise `vm_workspace_journal_mib`, `intake_vm_history_artifacts`, `connector_collections`, a journal share or the intake or connectors journal bound in the installation settings within `vmhistory_journal_max_mib` (at most 4,096) and restart. While `Evict` is unwired no other step clears it; past 4,096 MiB nothing does until D06. The `checkpoints` read lists windows at risk: those whose source retention ends within `window_lag` × 6.
+- **Journal records (C-a).** `appendjournal.MaxLine` is 1 MiB (`journal.go:18`). A window's facts are validated whole, then appended as records of at most `vm_batch` facts each (each under half of `MaxLine`), then a closing `window_applied` marker, then applied. Replay applies a window only when its marker is present; a crash before the marker leaves nothing applied, and the window is fetched again as repeats.
+- **Journals.** One `appendjournal` journal under `<data>/vmhistory/` and one under `<data>/energyuse/`. Settings and the profile first, then ops, each with its applied time.
+- **Failure and replay.** A failed append stops writes (503). Replay uses the recorded settings, profile and times and reproduces sequence and change numbers. Corrupt, truncated or settings-less journals give `ErrConfig`.
+- **Locks.** Per-workspace mutexes and atomic global caps as in `reconcile/locks.go`.
+- **Encoding.** New fields `omitempty`; pins per op; connectors, intake and HB-200 results unchanged.
+
+## Retention (D)
+
+`Evict` removes voided facts and raw readings older than retention that lie wholly inside approved, unsuperseded aggregates with no active energy use, leaving tombstones; ids are never reused. HYB-193 step 10 lessons F1 (recheck `keep` under the lock), F3 (an unavailable port keeps), F4 (the later of change and approval) and F5 (registry clock, 30-day floor) apply. `Evict` stays unwired (D06).
+
+## Rejected alternatives
+
+- vCenter facts through `sourceenvelope`: it carries cost lines, not spans, placements or counters.
+- One connectors subject per window: it exhausts collections within months (B5).
+- An appendable chunked intake artifact per stream-day: intake needs the whole digest, size and row sums at registration (`modules/intake/registry.go:187-256`); changing that is a larger change to a shared module than a purpose and a cap (R2).
+- Counting facts of an abandoned collection for windows the effective one marks `window_expired`: it makes countability depend on two collections; recording restarts as interruptions keeps one collection per day (R1).
+- Interpolating a cumulative counter by value: it invents a reading; `F` conserves the measured delta.
+- Ratio shares over a whole period: not additive over periods (B3).
+- VM-level vSphere power as VM energy: an estimate that would double the host meter.
+- Reusing HYB-195 `powerclaims`: keyed by HawkEye source and team and not built; W-10 joins `energyuse` through its port.
+
+# 3. Provisional defaults
+
+All are **P**: conservative, changeable, recorded for HYB-453. Integer settings use `AccessSetting`; 0 means the conservative value.
+
+| Decision (blocked item) | Value | Setting or constant | Reference |
+| --- | --- | --- | --- |
+| vCenter version and endpoint | none; only `synthetic-vcenter` / `vcentersim-v1`; `vmware-planning` `undecided` | constants; connectors profile | D07 |
+| Counters | host `power.energy.summation` energy interval J 300 s primary; `power.power.average` power level W redundant; VM power estimate; `cpu.usagemhz.average` cpu_used level MHz; `mem.consumed.average` memory_used level KiB (label `KB`) | profile label map | A |
+| Streams collected | inventory, events, host primary energy; used, redundant and estimate series off | profile `streams` | B5 |
+| Source retention | 20 s: 1 h; 300 s: 24 h; older `window_expired` | profile `retention` | A |
+| Windows | events and samples 3600 s (300–86400), inventory 86400 s (3600–86400), as pages of a stream-day; lag 600 s (60–86400) | settings `vm_query_window`, `vm_inventory_window`, `vm_window_lag` | HB-13; B5 |
+| Restart and expiry | a `Collecting` collection records `process_restarted` at start and resumes; `resume_not_permitted` unless the binding is retired; an expired window is a zero-row `window_expired` page | constants | R1; K3 |
+| Shared journal shares | vm_history at most 25% (1–50) of the intake and connectors journals | settings `vm_intake_journal_share`, `vm_connector_journal_share` | K4 |
+| Window bytes | one rowless intake artifact per window registered by `system:collector` with scan and bodies `not_run`, syntax `passed`; bytes dropped and marked unavailable once applied, never kept by the server keeper; durable bytes wait for HYB-462 | constant | R2; K5 |
+| Boundary settlement | `none`; `pro_rata_seconds` by `F` available | profile `boundary_rule` | HB-200 |
+| Reset, replacement, gap, still meter | never estimated; two-person `AcceptLoss`; `still_seconds` 3600 (300–86400) | profile | HB-200 |
+| Billable bases and roles | `event`, `bracketed`, `operator`; empty basis or role never billable or summed | constants | C2 |
+| Parallel meters | overlapping primaries withhold; additive groups two-person; tolerance 200 bp | profile `redundant_tolerance_bp` | HB-200 |
+| Daily aggregates | billing zone `UTC`; proposed 48 h (24–720) after day end; two-person | settings `vm_billing_zone`, `vm_seal_after_hours` | question 5 |
+| Allocated against used | allocated | profile `cpu_basis`, `memory_basis` | question 2 |
+| Billing units | vCPU-hour, GiB-hour, kWh; quantum 0.000001, floor, remainder recorded; class `other` | profile | D-03; question 3 |
+| Rates | none | none | question 3 |
+| Energy charge | off | profile `energy_charge` | question 4 |
+| Attribution | granule 300 s; capacity in logical CPUs; VM shares floored, idle to `msp` takes every remainder; one record per host and billing-zone day | profile `granule`, `capacity_unit` | C10; C-f; C-e |
+| HawkEye and pool overlap | ports `unavailable`; two-person `HostScope none` per host and period | constant | W-10 deferred; HB-198 |
+| Limits (C1) | sources per workspace 2 (1–64); assets per source 20000 (10–1000000); spans per asset 2000 (10–100000); placements per asset 2000 (10–100000); counters per asset 32 (2–1000); readings per counter 200000 (1000–2000000); batch 2000 (1–2048); page 500 (1–1000); longest period 366 days (1–366); longest gap 900 s (1–86400, at most the period); workspaces 2 (1–100000); window artifacts 40000 (1000–1000000) | settings `vm_sources`, `vm_assets`, `vm_spans`, `vm_placements`, `vm_counters`, `vm_readings`, `vm_batch`, `vm_page`, `vm_max_period_days`, `vm_max_gap_seconds`, `vm_workspaces`, `intake_vm_history_artifacts` | D02 |
+| Journal | 2048 MiB total (1–4096); 1024 MiB per workspace (1–4096); product checked at start | `vmhistory_journal_max_mib`, `vm_workspace_journal_mib` | B5 |
+| Retention | 3650 days (30–36500); `Evict` unwired | `vmhistory_retention_days` | D06 |
+| Rights | `operate_vm_history`, `approve_vm_history_changes` | constants | HYB-193 11.2 |
+
+Sizing note: 200,000 readings per counter is about 1.9 years at 300 s, so 32 counters per asset hold decades of epochs; 2,000 placements hold about five years of daily vMotions.
+
+# 4. Review conditions expected
+
+- **Financial.** Exact microjoules and quantities, no float; `F` conserves; reset energy never estimated; `settled` never shown as `complete`; the energy-use invariant across consumers and replay; granule additivity; idle never spread; allocated and used never both; aggregate and raw never both for one day.
+- **Tenant and security.** Workspace, connection and source from the binding; `source_bound_elsewhere`; `asset_seen_elsewhere`; another workspace's id indistinguishable from a missing one; the `Reader` method set pinned; no network imports; synthetic never countable; two-person flows with proposer recheck.
+- **DBA.** Journal format, whole-window records, `origin_add`, capacity check at start, `capacity_exhausted` before append, replay with recorded times, `omitempty`, pins.
+- **Public contract.** Additive connectors operation and kind, intake purpose, commands, reads, rights and `x-reads`; bare refusal codes.
+
+# 5. Steps
+
+Each step merges on its own, keeps `go test -race ./...` green and files under 1,500 lines, and records its review in `docs/features/HYB-201/review.md`. Every step after 4 that touches encoded types repeats the journal pins.
+
+## Step 1. Guards, locks, limits, settings and the profile (~750; DBA and financial review)
+
+- Forbidden imports for `vmhistory`, `vcentersim`, `energyuse`; server importer allowlist.
+- Per-workspace mutexes, workspace cap, every `Limits` field as a setting (C1), `intake_vm_history_artifacts`, `vmhistory_journal_max_mib` capped at 4,096 (C-b), the capacity checks at start including `vm_batch` against `MaxLine` (K2) and the intake and connectors journal shares (K4), the `capacity` read with journal size, held readings, shares and projected exhaustion (C-c), `vmhistory-profile-v1` with two-person change.
+- Tests: every setting at minimum, maximum, out of range and 0; concurrent opens admit exactly the cap; each over-budget configuration gives `ErrConfig`; the `vm_batch` default is pinned at 2,000 and 2,049 is refused (K2); a share setting past its year's need gives `ErrConfig`; the alert text names the settings to raise.
+
+## Step 2. Quantities, kinds, units, roles and meter groups (~950; financial and DBA review)
+
+- `Quantity`, `Kind`, units, microjoules, level integration, groups, required `Role`, `MeterGroup` fact type, `meters_disagree`, `meter_still`, epochs.
+- Tests: the literal vCenter-like values in section 2; a used series never enters energy; empty role `role_unstated`; extended HB-200 property model.
+
+## Step 3. Basis, placements, identity and provenance (~850; financial and tenant review)
+
+- `Span.Basis` with empty not billable; `Placement`; `InstanceUUID` and `asset_seen_elsewhere` (C4); `Origins` with `origin_add`; operator origins (C3); label map for `KB`.
+- Tests: `extended` never complete; a VM on two hosts at once refused; a utilisation input refused; a repeat from another collection writes nothing while an effective origin exists, and appends its origin only after the effective one is gone.
+
+## Step 4. Journal and replay (~800; DBA and financial review)
+
+- Settings and profile first; ops with times; window records split at `vm_batch` facts with a closing `window_applied` marker (C-a); `capacity_exhausted` before append; failed append stops writes.
+- Tests: replay equals live state; pins per op; a window failing mid-validation writes nothing; a window of exactly `vm_batch` facts and one more, each record under half of `MaxLine`; a crash before the marker replays to no change; measured bytes per reading, start-up memory and replay time recorded against the assumptions.
+
+## Step 5. Connectors additions, synthetic vCenter and Reader (~900; security and public-contract review)
+
+- Connectors: `fetch_vm_history`, `source_history`, `paired` and `Subject.valid` additions, `vcentersim-v1`, capability for `synthetic-vcenter`; new `LossReason` `process_restarted`; `fetch_vm_history` subjects use the existing Pages shape (K1); pins of the HYB-185 journal unchanged. Intake `PurposeVMHistory` in `Subject.valid` (C6) with the rowless window shape and its own artifact cap (R2); intake pins unchanged.
+- `modules/vcentersim`: two hosts, twelve VMs, three months, a resize, a vMotion, a reset, a replaced meter, a gap, a still meter, a redundant meter, a VM estimate, a DST month, `KB` labels; `FaultPlan` with 429, lost access, expired windows, out-of-order events; `Fixture()` digest.
+- Tests: `Reader` method-set pin; digest pin; existing operations and kinds unchanged; every fault reproducible.
+
+## Step 6. Collector with stream-day subjects, windows and checkpoints (~1000, split 6a/6b; security, tenant and financial review; re-review)
+
+- `apps/api/server/vmcollect.go`, job kind `vm_collect`, worker `system:collector`. Flow: binding; per stream from the checkpoint; day subject `Start` with `Shape = Pages` and `Cursor` = the checkpoint window, or `Resume`; per window: fetch, register the window artifact, apply facts with origins, `ReceivePage` with cursor and next, checkpoint, drop the bytes and mark them unavailable; expired windows as zero-row marker pages; day `Complete` after the page with next `""`.
+- Server start (R1, K3): `Collecting` `fetch_vm_history` collections get `AccessLost(process_restarted)` instead of `Abandon` (`connectorjournal.go:143-147`); `Interrupted` ones are left; other operations unchanged. `resume_not_permitted` and `vmhistory.collection_abandon`.
+- Capacity (K4): refuse with `capacity_exhausted` before the intake or connectors journal share is passed.
+- `source_bound_elsewhere` (C5); `collectionReferenced` and intake `keep` consult vmhistory origins (C6).
+- Tests: a restart mid-day records `process_restarted`, resumes the same collection and completes it; repeated restarts in one day; a sourcesim collection running at start is still abandoned; a crash between facts and checkpoint and between facts and `Complete` resumes the same collection, and facts count only after `Complete`; a day started at a mid-day checkpoint completes, its pages beginning at the checkpoint cursor and `gaps()` needing only the ended chain; two windows with equal facts never share a checksum; a collection already `Interrupted` at start is left and the start succeeds; a refused `Resume` abandons under a retired binding and otherwise stands `resume_not_permitted` with no fetch; the window bytes are not held by the server keeper after apply or after a restart; a workspace at its intake or connectors journal share refuses vm collection while a cost upload still succeeds; an outage longer than retention yields zero-row `window_expired` pages, the day completes and results over those windows are `incomplete`; an abandoned day re-collected counts redelivered facts and marks the rest `collection_superseded`; `window_expired`; a binding retired mid-run; a workspace at its cap refuses with `capacity_exhausted` and lists windows at risk while another workspace continues.
+
+## Step 7. Settlement (~700; financial review; re-review)
+
+- `boundary_rule` with `F`; runtime alignment (C8); `AcceptLoss`; `settled`, `unbilled_seconds`.
+- Tests: the settlement properties; with `none`, energy results equal HB-200 exactly (energy only; configuration changes by basis, C2).
+
+## Step 8. Daily aggregates (~800; financial and DBA review; re-review)
+
+- Server-computed days from the billing zone, `aggregate_overlap`, `aggregate_misaligned` (C8, C9); propose, approve, withdraw, supersede; day selection.
+- Tests: a month of aggregates equals the raw month; a zone change; a late fact after approval; two persons required; replay.
+
+## Step 9. Attribution (~900; financial and tenant review; re-review)
+
+- Granules, floored VM shares with idle taking every remainder (C-f), capacity unit and blockers (C10), VM-to-organisation, mapping fact type, journaled per host-day records (C-e).
+- Tests: the attribution properties; vMotion inside a granule; overcommit; a host with CPUs not stated; no VM share ever above its exact value.
+
+## Step 10. Energy-use ledger, coverage ports and statements (~900; financial, tenant and DBA review; re-review)
+
+- `modules/energyuse` with its journal; ports answering `unavailable`; `HostScope`; `energy_charge` (no use while off); write order record then use, and the start-up reconciliation with `use_pending` (C-d); statements over whole days citing per-day shares, `period_not_whole_days` (C-e); `quantity_claimed`; rating lines with class `other` (C11).
+- Tests: the single-use property; HawkEye `unavailable` refuses; `HostScope none` admits under the test-only provider-mode profile; release refused once a citing statement is sealed; a crash between the record append and the use append leaves `use_pending` only for a record with `UseExpected`, and a restart with `energy_charge` off reports no `use_pending` (K6), and a use without its record answers `energy_stale`, both shown and resolved only explicitly; a 15 December to 14 January statement cites 31 day records; with `energy_charge` off no use is taken; a quantity-based policy prices the lines and a cost-based one excludes them `cost_not_known`.
+
+## Step 11. Retention exit (~400; financial review)
+
+- `Evict` under section 2 with F1, F3, F4, F5, tombstones, unwired; `TestVMHistoryEvictionHasNoServerCaller`.
+
+## Step 12. Commands, permissions and reads (~1000, split 12a/12b; tenant, security and public-contract review)
+
+- Commands `vmhistory.collect`; `vmhistory.void_*`, `accept_loss_*`, `meter_group_*`, `host_scope_*`, `org_map_*`, `aggregate_*`, `zone_*`, `profile_*` (propose, approve, withdraw); `vmhistory.statement_seal`. `fact_in_use` rechecked at approve and apply (C12).
+- Reads `GET /api/v1/vmhistory/...`: `sources`, `sources/{source}/assets`, `assets/{id}` with spans, placements, counters and origins, `assets/{id}/usage?from&to`, `hosts/{id}/attribution?from&to`, `aggregates`, `checkpoints` with windows at risk, `uses`, `statements`, `profile`, `capacity`.
+- Tests: refusal order and bare codes per HYB-193 11.3; another workspace's id 403 on commands and 404 on reads; rights per seeded actor; `limit` 0, 100, 101; stopped journal 503.
+
+## Step 13. Screen (~900; ui-designer review; owner screen verification)
+
+- Placement with the ui-designer within B02, P06, S01 and S04: assets with spans and basis, counters by quantity and role, usage with complete, settled and incomplete apart, aggregates awaiting approval, attribution with idle, uses, capacity and windows at risk, "synthetic, not countable" and `coverage_unavailable` stated plainly.
+- Shared `CommandPanel` refusals, terminology review, full-width layout without accent strips; the owner verifies (HYB-451).
+
+## Step 14. Independent QA and domain verification (~500 of records; QA and domain reviewer, read-only)
+
+- QA scenarios for DC01, PO06 and SIM06 through `vcentersim`; a domain reviewer separate from the author checks counters, settlement and attribution against HB-13. Results in `docs/features/HYB-201/verification.md`; anything real stays NOT_RUN.
+
+# 6. Tests
+
+- **Per step.** Literal refusals, each against a second workspace that exists; every setting at its bounds and 0.
+- **Properties (fixed seeds, `math/big` model, exact decimals).**
+  - Counter deltas: within one generation the paired deltas between two readings sum to their difference, for every partition.
+  - Resets: adding or moving a generation change never increases any period's energy; nothing counted across a generation, a decrease or a gap.
+  - Interval and level: no interval in two adjoining periods; level × seconds exact; groups never mix.
+  - Settlement: `F` parts non-negative and summing to the delta; energy(A) + energy(B) = energy(A ∪ B) for adjoining aligned periods; with `none`, energy equals HB-200.
+  - Attribution: per granule floored shares plus idle equal host energy and idle ≥ every remainder; attribution(A) + attribution(B) = attribution(A ∪ B) per organisation and idle; invariant under VM order.
+  - Quantities: floor never above the exact value, remainder below the quantum; approved aggregates of a month equal the raw month.
+  - Single use: no host and instant in two active uses; no VM, dimension and second in two sealed statements.
+  - Provenance: a fact counts exactly when its origins contain the subject's effective collection.
+  - Replay equals live state.
+- **Acceptance, synthetic.** Resize within a month, gap, reset, DST months, GB against GiB, `KB` as KiB, kW refused for cumulative energy but taken as a power level; missing history neither zero nor complete; today's size never fills a past month.
+- **Truthful refusals.** A synthetic use; ports `unavailable`; a real binding; `energy_charge off`; an `extended` span billed; `capacity_exhausted`.
+- **Mutation runs.** Per step, cleaning GOCACHE per batch.
+- **Not tested.** A real vCenter, real counters, units and retention, other operating systems.
+
+# 7. Out of scope, double-count risks and owner questions
+
+- **W-10 (HYB-195) and W-11.** Condition for HYB-195: `powerclaims` writes `hawkeye_power_claim` uses through `energyuse` for the host and period, and `HawkEyeCoverage` replaces `HostScope`.
+- **HYB-199 (W-12).** `PoolCoverage`; `costpool_power_basis` uses; a pool power component of a site with an active `vm_attribution` use that carries energy lines is refused.
+- **Not built.** Prices, a production billing consumer of the rating lines, real authentication, deployment.
+- **D02, D03, D06, D07.** Final capacities, precision and rounding, retention, real providers.
+
+**Where energy or cost could still be counted twice.**
+1. HawkEye GPU power and vCenter host energy for the same hardware: only the two-person `HostScope none` guards it while W-10 is deferred; a wrong declaration is not detectable until the HYB-195 condition is built.
+2. A pool power component and energy lines for the same site: guarded by `energy_charge off` and `PoolCoverage unavailable`; the HYB-199 condition is required before either changes.
+3. One machine under two sources: `asset_seen_elsewhere` within a workspace; not detectable across installations.
+4. VM-level power beside host attribution: role `estimate`.
+5. A wrong additive group or a mis-declared redundant meter: two-person; `meters_disagree` only when a redundant meter exists.
+6. Raw and aggregate for one day, allocated and used for one dimension, or two statements for one VM second: excluded by construction and properties.
+
+**Owner questions.**
+1. Which vCenter and ESXi versions, statistics levels, counter and event retention and read-only account model are deployed?
+2. Are customers charged for allocated or for used CPU and memory?
+3. What are the billing units and rates per product or contract?
+4. Is energy charged to customers separately, or only an input to the cost pool's power component?
+5. Who approves daily aggregates, accepted losses and organisation mappings: MSP operators only, or with customer acknowledgment?
+6. Is one vCenter per installation shared across customer workspaces, or bound per customer workspace?
+
+# 8. Design review round 1
+
+The independent read-only design review of commit `28173510` returned CHANGES REQUIRED with B1-B5 and C1-C12. All are folded in above; a bounded re-review is needed before step 1.
+
+| Finding | Resolution | Where |
+| --- | --- | --- |
+| B1 window subjects invalid in connectors | Additive `fetch_vm_history` / `source_history`; `ScopeID` = stream listed in binding scopes; day in the period; pins listed | 2 "Collection subjects"; step 5 |
+| B2 origin tied to one collection | `Origins` set with `origin_add`; use checked against the subject's effective collection; resume before abandon; `collection_superseded` permanent; crash tests | 2 "Provenance"; steps 3, 6 |
+| B3 consumer granularity; non-additive shares | 300 s granules with largest remainder; attribution record as the single consumer; statements cite shares; release only while none sealed; additivity property | 2 "Attribution", "Single use"; steps 9, 10 |
+| B4 counter kinds cannot express used CPU and memory | `Quantity` dimension; `level` kind for any level unit; groups scope totals, overlap and roles; literal values | 2 "Counters by measured quantity"; step 2 |
+| B5 capacity budgets | Stream-day subjects; artifacts without rows; capacity table; derived defaults; start-up check; `capacity_exhausted` before append; alert and windows at risk | 2 "Capacity"; 3; steps 1, 4, 6 |
+| C1 all limits as settings | Every `Limits` field plus placements; sizing note | 3; step 1 |
+| C2 zero is conservative | Required role, empty not summed; empty basis not billable; step 7 equality energy-only | 2; steps 2, 3, 7 |
+| C3 operator facts | Countable only after two-person approval, subject to `fact_in_use`; test-only provider-mode profile | 2 "Provenance"; step 10 |
+| C4 duplicate machines | `InstanceUUID`, `asset_seen_elsewhere` | 2 "Identity"; step 3 |
+| C5 second binding for a source | `source_bound_elsewhere` | step 6 |
+| C6 intake purpose and eviction keep | `PurposeVMHistory` in `Subject.valid`; keep and `collectionReferenced` consult origins | 2 "Provenance"; steps 5, 6 |
+| C7 pro-rata and still meter | Cumulative `F`; `meter_still` reason | 2 "Settlement", "Counters"; steps 2, 7 |
+| C8 alignment | Runtime check, `boundary_not_read` / `aggregate_misaligned` | 2 "Settlement"; steps 7, 8 |
+| C9 day edges | Server-computed from `vm_billing_zone`; `aggregate_overlap` | 2 "Daily aggregates"; step 8 |
+| C10 capacity unit | Logical CPUs (P); incomplete host blocks attribution | 2 "Attribution"; step 9 |
+| C11 rating class; ledger ownership | Class `other`, quantity-based rules only; `energyuse` owns all uses and its journal | 2 "Billing units", "Ownership"; step 10 |
+| C12 refusals and in-use recheck | HYB-193 11.2-11.4; `fact_in_use` at propose, approve and apply | 2 "Corrections"; step 12 |
+| Front matter `ticket` | Optional OKF field per `knowledge-format.md:11`; kept | 1 |
+
+# 9. Design review round 2
+
+The bounded re-review of `97650d57` found round 1 resolved and raised two blocking items from the stream-day design, R1 and R2, and conditions C-a to C-f. All are folded in above; a bounded re-review of this revision is needed before step 1.
+
+| Finding | Resolution | Where |
+| --- | --- | --- |
+| R1 a restart abandons every running day collection | At start, running `fetch_vm_history` collections get `AccessLost(process_restarted)` and are resumed from the checkpoint; other operations keep `Abandon`; expired windows arrive as `window_expired` marker parts so the day completes truthfully; restart allowance in the capacity table; the recommended route was possible, so the alternative was rejected | 2 "Collection subjects", "Rejected alternatives"; 2 "Capacity"; steps 5, 6 |
+| R2 day artifact shape impossible in intake | One rowless original artifact per window (`Chunks = 0`, whole digest at registration), own cap `intake_vm_history_artifacts`; `Origin.Record` is a line index; bytes marked unavailable once applied; durable bytes depend on HYB-462; capacity recomputed with a daily inventory window (17,885 artifacts per binding-year) | 2 "Provenance", "Capacity"; 3; step 5 |
+| C-a record size against `MaxLine` | Window records split at `vm_batch` (default 4,000) with a closing `window_applied` marker; `ErrConfig` when a record could pass half of `MaxLine`; tests at the bounds | 2 "Capacity"; 3; step 4 |
+| C-b start-up memory and journal cap | Memory and replay time in the capacity table and read; `vmhistory_journal_max_mib` capped at 4,096, default 2,048 | 2 "Capacity"; 3; step 1 |
+| C-c capacity items and the alert | Inventory, events, markers, `origin_add` and restarts in the table; two-source workspace reaches 1,024 MiB in about 0.8 years; the alert names the settings to raise and states that only D06 clears it beyond 4,096 MiB | 2 "Capacity"; step 1 |
+| C-d two journals | Record first, then use; start-up reconciliation with `use_pending` and `energy_stale`, resolved only explicitly; crash test | 2 "Single use"; step 10 |
+| C-e statement periods | One record per host and billing-zone day; statements over whole days cite per-day shares; `period_not_whole_days`; no use while `energy_charge` is off | 2 "Attribution", "Single use"; steps 9, 10 |
+| C-f idle and remainders | VM shares floored; idle takes every remainder (provisional), replacing the round-1 largest remainder | 2 "Attribution"; 3; step 9 |
+| Mid-day checkpoint | Replaced in round 3 (K1): pages start at the checkpoint cursor; step 6 test of the ended chain | 2 "Collection subjects"; step 6 |
+
+# 10. Design review round 3
+
+The bounded re-review of `a89306d9` returned APPROVE WITH CONDITIONS, K1-K6. All are folded in above; this revision needs no further design review, and each condition is checked again in its step's change review.
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| K1 Files manifest impossible for future windows | Day collection uses `Shape = Pages`, one page per window, cursor and next by window start, `""` after the last; start cursor at the checkpoint; totals undeclared; window bytes carry their bounds; expired window as a zero-row page | 2 "Collection subjects"; steps 5, 6 |
+| K2 batch bound against the default | `vm_batch` default 2,000, range 1–2,048; default pinned in the step 1 test | 2 "Capacity"; 3; step 1 |
+| K3 restart of interrupted collections; refused resume | Only `Collecting` ones get `process_restarted`; `Interrupted` ones are left; a refused `Resume` abandons under a retired binding, else `resume_not_permitted` with an operator step; tests | 2 "Collection subjects"; 3; step 6 |
+| K4 shared intake and connectors journals | Both in the capacity table, start-up check and read; vm_history limited to a 25% share of each, refused with `capacity_exhausted` before it is passed | 2 "Capacity"; 3; steps 1, 6 |
+| K5 bytes kept by the server keeper; registration fields | Window bytes never go to `keepFile`, are dropped after apply and marked unavailable; `system:collector`, scan and bodies `not_run`, syntax `passed` | 2 "Provenance", "Capacity"; 3; step 6 |
+| K6 false `use_pending` while energy charge is off | `UseExpected` on each record; reconciliation only for records that expect a use; switching on applies to new records | 2 "Single use"; step 10 |
+| Front matter | `status: draft` kept, as the merged HYB-195 design (`docs/features/HYB-195/design.md:5`) and `knowledge-format.md:8` allow; `ticket` and `updated` kept | front matter |

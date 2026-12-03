@@ -1,0 +1,262 @@
+import type { ReactNode } from "react";
+import type { Locale, Mode } from "../shared/types";
+import type { ServiceSession } from "../service/context";
+import type { PlanningScreen } from "../planning/registry";
+import type { LiveScreens } from "./live-screens";
+import type { Audience } from "../planning/routing";
+import RemainingScreens from "./RemainingScreens";
+import Onboarding from "../modules/onboarding/pages/onboarding/Screen";
+import Connections from "../modules/onboarding/pages/connections/Screen";
+import RetainedConnections from "../modules/onboarding/pages/retained-connections/Screen";
+import EvidenceScreen from "../modules/sources/pages/evidence/Screen";
+import EvidencePreservation from "../modules/sources/pages/evidence/Preservation";
+import SourceData from "../modules/sources/pages/source-data/Screen";
+import InputReview from "../modules/sources/pages/input-review/Screen";
+import Reconciliation from "../modules/sources/pages/reconciliation/Screen";
+import ReconcileService from "../modules/sources/pages/reconciliation-service/Screen";
+import LiveImports from "../modules/sources/pages/live-imports/Screen";
+import CandidateWorkbench from "../planning/CandidateWorkbench";
+import CreditsCases from "../modules/history/pages/credits-cases/Screen";
+import ClaimHistory from "../modules/calculation/pages/claim-history/Screen";
+import ApprovalInbox from "../modules/issuance/pages/approval-inbox/Screen";
+import BillingRuns from "../modules/calculation/pages/billing-runs/Screen";
+import Marketplace from "../modules/pricing/pages/marketplace/Screen";
+import CommitmentBenefits from "../modules/pricing/pages/commitment-benefits/Screen";
+import FxRounding from "../modules/pricing/pages/fx-rounding/Screen";
+import SalesPricing from "../modules/pricing/pages/sales-pricing/Screen";
+import AllocationPolicies from "../modules/pricing/pages/allocation-policies/Screen";
+import InfrastructureCost from "../modules/pricing/pages/infrastructure-cost/Screen";
+import CollectedSource from "../modules/sources/pages/collected-source-data/Screen";
+import NormalizationService from "../modules/sources/pages/normalized-runs/Screen";
+import SourceRoles from "../modules/onboarding/pages/onboarding/SourceRoles";
+import Overview from "../modules/operations/pages/overview/Screen";
+import Closing from "../modules/operations/pages/core-index-close/Screen";
+
+type Props = {
+  live: LiveScreens; screen: PlanningScreen; l: Locale; params: URLSearchParams; tab: string; audience: Audience; mode: Mode; scenario: string; scope: string;
+  portal: boolean; objectId?: string; serviceSession: ServiceSession | null; onState: (state: string, items: string[]) => void; setDirty: (dirty: boolean) => void;
+  canLeave: () => boolean;
+};
+
+export default function ScreenBody({ live, screen, l, params, tab, audience, mode, scenario, scope, portal, objectId, serviceSession, onState, setDirty, canLeave }: Props): ReactNode {
+  const { remaining, liveCredits, liveClaims, liveInbox, liveBilling, liveMarketplace, liveCommitments, liveFx, liveRates, liveAllocation, livePricing, liveNormalized, liveRoles,
+    liveCollectedSource, liveOnboarding, connectionInspection, liveConnections, livePreservation, liveEvidence, liveSourceData, liveReconcile, liveInputReview, liveReconciliation,
+    liveImports } = live;
+  return remaining ? (
+    <RemainingScreens
+      screenId={screen.id}
+      locale={l}
+      params={params}
+      view={tab}
+      audience={audience}
+      onState={onState}
+      onDirty={setDirty}
+    />
+  ) : liveCredits ? (
+    <CreditsCases
+      locale={l}
+      params={params}
+      view={tab}
+      onState={onState}
+      onDirty={setDirty}
+    />
+  ) : liveClaims ? (
+    <ClaimHistory
+      locale={l}
+      params={params}
+      view={tab}
+      onState={onState}
+      onDirty={setDirty}
+    />
+  ) : liveInbox ? (
+    <ApprovalInbox
+      locale={l}
+      params={params}
+      view={tab}
+      onState={onState}
+      onDirty={setDirty}
+    />
+  ) : liveBilling ? (
+    <BillingRuns
+      locale={l}
+      params={params}
+      view={tab}
+      onState={onState}
+      onDirty={setDirty}
+    />
+  ) : liveMarketplace ? (
+    <Marketplace
+      locale={l}
+      params={params}
+      view={tab}
+      onState={onState}
+      onDirty={setDirty}
+    />
+  ) : liveCommitments ? (
+    <CommitmentBenefits
+      locale={l}
+      params={params}
+      view={tab}
+      onState={onState}
+      onDirty={setDirty}
+      canDiscard={canLeave}
+    />
+  ) : liveFx ? (
+    <FxRounding
+      locale={l}
+      params={params}
+      view={tab}
+      onState={onState}
+      onDirty={setDirty}
+      canDiscard={canLeave}
+    />
+  ) : liveRates ? (
+    <SalesPricing
+      locale={l}
+      params={params}
+      view={tab}
+      onState={onState}
+      onDirty={setDirty}
+      canDiscard={canLeave}
+    />
+  ) : liveAllocation ? (
+    <AllocationPolicies
+      locale={l}
+      params={params}
+      view={tab}
+      onState={onState}
+      onDirty={setDirty}
+      canDiscard={canLeave}
+    />
+  ) : livePricing ? (
+    <InfrastructureCost
+      locale={l}
+      params={params}
+      view={tab}
+      onState={onState}
+      onDirty={setDirty}
+      canDiscard={canLeave}
+    />
+  ) : liveNormalized && serviceSession ? (
+    <NormalizationService
+      locale={l}
+      view={tab}
+      params={params}
+      session={serviceSession.session}
+      onSignOut={serviceSession.signOut}
+      onCollected={() => {
+        const [path, query = ""] = location.hash.replace(/^#/, "").split("?");
+        const q = new URLSearchParams(query);
+        q.set("source", "collected");
+        location.hash = path + "?" + q.toString();
+      }}
+    />
+  ) : liveRoles && serviceSession ? (
+    <SourceRoles
+      locale={l}
+      params={params}
+      session={serviceSession.session}
+      onSignOut={serviceSession.signOut}
+    />
+  ) : liveCollectedSource ? (
+    <CollectedSource
+      locale={l}
+      view={tab}
+      objectId={objectId}
+      onState={onState}
+    />
+  ) : liveOnboarding ? (
+    <Onboarding
+      locale={l}
+      stage={tab}
+      expected={params.get("connection") ?? undefined}
+      onState={onState}
+    />
+  ) : connectionInspection ? (
+    <RetainedConnections
+      locale={l}
+      params={params}
+      view={tab}
+      onState={onState}
+    />
+  ) : liveConnections ? (
+    <Connections
+      locale={l}
+      objectId={objectId}
+      onState={onState}
+    />
+  ) : livePreservation && serviceSession ? (
+    <EvidencePreservation
+      locale={l}
+      view={tab}
+      params={params}
+      session={serviceSession.session}
+      onSignOut={serviceSession.signOut}
+    />
+  ) : liveEvidence ? (
+    <EvidenceScreen
+      locale={l}
+      objectId={objectId}
+      onState={onState}
+    />
+  ) : liveSourceData ? (
+    <SourceData
+      locale={l}
+      onState={onState}
+      objectId={objectId}
+    />
+  ) : liveReconcile ? (
+    <ReconcileService key={`${serviceSession?.session.workspace}:${serviceSession?.session.user}`} locale={l} view={tab} params={params} onState={onState} onSignOut={serviceSession?.signOut} />
+  ) : liveInputReview ? (
+    <InputReview locale={l} objectId={objectId} onDirty={setDirty} />
+  ) : liveReconciliation ? (
+    <Reconciliation
+      locale={l}
+      onState={onState}
+      objectId={objectId}
+    />
+  ) : liveImports ? (
+    <LiveImports
+      objectId={objectId}
+      locale={l}
+      onState={onState}
+      onDirty={setDirty}
+    />
+  ) : screen.id === "U01" ? (
+    <Overview
+      view={tab}
+      locale={l}
+      mode={mode}
+      profile="standard"
+      extensionIds={[]}
+      contributions={[]}
+      onState={onState}
+    />
+  ) : screen.id === "U02" && scenario === "normal" ? (
+    <Closing
+      locale={l}
+      mode={mode}
+      profile="standard"
+      extensionIds={[]}
+      contributions={[]}
+      onState={onState}
+    />
+  ) : (
+    <CandidateWorkbench
+      screen={screen}
+      locale={l}
+      mode={mode}
+      tab={tab}
+      objectId={objectId}
+      canDiscard={canLeave}
+      scope={scope}
+      period={params.get("period") ?? "2026-10"}
+      currency={params.get("ccy") ?? "USD"}
+      organization={params.get("le") ?? "DEMO-ORG-01"}
+      scenario={scenario}
+      customer={portal}
+      onDirty={setDirty}
+      onState={onState}
+    />
+  );
+}

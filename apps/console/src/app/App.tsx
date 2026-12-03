@@ -1,8 +1,9 @@
-import RemainingScreens from "./RemainingScreens";
 import { scopeSignature } from "../shared/scope-signature";
 import { previewLabel, previewScenarios } from "../shared/state-view/preview";
 import RemainingEntryShell from "./RemainingEntryShell";
-import { remainingIds, presentationAudience } from "./remaining-screens";
+import { presentationAudience } from "./remaining-screens";
+import { liveScreens } from "./live-screens";
+import { producerContext } from "./review-context";
 import ScreenTabLabel from "./ScreenTabLabel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale, Mode } from "../shared/types";
@@ -25,48 +26,23 @@ import {
   type Audience,
 } from "../planning/routing";
 import { titles, menuNames, local, tabLabel } from "../planning/copy";
-import Onboarding from "../modules/onboarding/pages/onboarding/Screen";
-import Connections from "../modules/onboarding/pages/connections/Screen";
-import RetainedConnections from "../modules/onboarding/pages/retained-connections/Screen";
-import EvidenceScreen from "../modules/sources/pages/evidence/Screen";
-import EvidencePreservation from "../modules/sources/pages/evidence/Preservation";
-import SourceData from "../modules/sources/pages/source-data/Screen";
-import InputReview from "../modules/sources/pages/input-review/Screen";
+import ScreenBody from "./ScreenBody";
 import { useService } from "../service/context";
-import Reconciliation from "../modules/sources/pages/reconciliation/Screen";
-import ReconcileService from "../modules/sources/pages/reconciliation-service/Screen";
-import LiveImports from "../modules/sources/pages/live-imports/Screen";
-import CandidateWorkbench from "../planning/CandidateWorkbench";
 import ReviewPanel from "../shared/ReviewPanel";
 import HeaderSelect from "./HeaderSelect";
-import CreditsCases from "../modules/history/pages/credits-cases/Screen";
 import * as credits from "../modules/history/pages/credits-cases/copy";
-import ClaimHistory from "../modules/calculation/pages/claim-history/Screen";
 import {
   tabLabel as claimTab,
   environment as claimEnvironment,
   reviewContext as claimContext,
 } from "../modules/calculation/pages/claim-history/copy";
-import ApprovalInbox from "../modules/issuance/pages/approval-inbox/Screen";
 import {
   tabLabel as inboxTab,
   environment as inboxEnvironment,
   reviewContext as inboxContext,
 } from "../modules/issuance/pages/approval-inbox/copy";
-import BillingRuns from "../modules/calculation/pages/billing-runs/Screen";
 import { tabLabel as billingTab } from "../modules/calculation/pages/billing-runs/copy";
-import Marketplace from "../modules/pricing/pages/marketplace/Screen";
 import { tabLabel as marketplaceTab } from "../modules/pricing/pages/marketplace/copy";
-import CommitmentBenefits from "../modules/pricing/pages/commitment-benefits/Screen";
-import FxRounding from "../modules/pricing/pages/fx-rounding/Screen";
-import SalesPricing from "../modules/pricing/pages/sales-pricing/Screen";
-import AllocationPolicies from "../modules/pricing/pages/allocation-policies/Screen";
-import InfrastructureCost from "../modules/pricing/pages/infrastructure-cost/Screen";
-import CollectedSource from "../modules/sources/pages/collected-source-data/Screen";
-import NormalizationService from "../modules/sources/pages/normalized-runs/Screen";
-import SourceRoles from "../modules/onboarding/pages/onboarding/SourceRoles";
-import Overview from "../modules/operations/pages/overview/Screen";
-import Closing from "../modules/operations/pages/core-index-close/Screen";
 import logo from "../../../../packages/design-system/assets/logo/hb-lockup-color.svg";
 import "../planning/planning.css";
 import { guardUnload } from "../shared/unload-intent";
@@ -134,100 +110,11 @@ export default function App() {
   const route = resolveRoute(hash || "#/home", context),
     screen = route.screen;
   const scope = params.get("scope") === "sample-b" ? "sample-b" : "sample-a";
-  const liveImports =
-    screen?.id === "S03" &&
-    audience === "admin" &&
-    params.get("service") === "local";
-  const liveInputReview = screen?.id === "S06" && !!serviceSession && !!route.objectId;
-  const liveReconcile = screen?.id === "S06" && !!serviceSession && !route.objectId && params.get("service") !== "local";
-  const liveReconciliation =
-    screen?.id === "S06" &&
-    audience === "admin" &&
-    params.get("service") === "local";
-  const liveSourceData =
-    screen?.id === "S04" &&
-    audience === "admin" &&
-    params.get("service") === "local";
-  const liveEvidence =
-    screen?.id === "S05" &&
-    audience === "admin" &&
-    params.get("service") === "local";
-  const livePreservation = screen?.id === "S05" && !!serviceSession && !liveEvidence;
-  const liveConnections =
-    screen?.id === "S01" &&
-    audience === "admin" &&
-    params.get("service") === "local";
-  const liveOnboarding =
-    screen?.id === "S02" &&
-    audience === "admin" &&
-    params.get("service") === "local";
-  const liveNormalized =
-    screen?.id === "S04" &&
-    !!serviceSession &&
-    params.get("service") !== "local" &&
-    params.get("source") !== "collected";
-  const liveRoles =
-    screen?.id === "S02" &&
-    !!serviceSession &&
-    !liveOnboarding &&
-    (params.get("view") ?? route.tab ?? route.step) === "permissions";
-  const liveCollectedSource =
-    screen?.id === "S04" &&
-    audience === "admin" &&
-    params.get("service") !== "local" &&
-    !liveNormalized;
-  const liveCredits = screen?.id === "B11" && audience === "admin";
-  const liveClaims = screen?.id === "B10" && audience === "admin";
-  const liveInbox = screen?.id === "B09" && audience === "admin";
-  const liveBilling = screen?.id === "B08" && audience === "admin";
-  const liveMarketplace = screen?.id === "B07" && audience === "admin";
-  const liveCommitments = screen?.id === "B06" && audience === "admin";
-  const liveFx = screen?.id === "B05" && audience === "admin";
-  const liveRates = screen?.id === "B04" && audience === "admin";
-  const liveAllocation = screen?.id === "B03" && audience === "admin";
-  const livePricing =
-    (screen?.id === "B01" ||
-      liveAllocation ||
-      liveRates ||
-      liveFx ||
-      liveCommitments ||
-      liveMarketplace) &&
-    audience === "admin";
-  const liveOverview = screen?.id === "U01" && audience === "admin";
-  const liveIntake =
-    screen?.id === "S03" &&
-    !liveImports &&
-    !!serviceSession &&
-    params.get("source") !== "receipts";
-  const receiptInspection =
-    screen?.id === "S03" && !liveImports && !liveIntake && audience === "admin";
-  const connectionInspection =
-    screen?.id === "S01" &&
-    !liveConnections &&
-    !route.objectId &&
-    audience === "admin";
-  const remaining = screen
-    ? remainingIds.has(screen.id) && !liveImports
-    : false;
-  const liveReadWorkbench =
-    livePricing || liveBilling || liveInbox || liveClaims || liveCredits;
-  const liveService =
-    remaining ||
-    liveReadWorkbench ||
-    liveCollectedSource ||
-    liveOverview ||
-    liveImports ||
-    liveInputReview ||
-    liveReconcile ||
-    liveReconciliation ||
-    liveSourceData ||
-    liveEvidence ||
-    livePreservation ||
-    liveNormalized ||
-    liveRoles ||
-    liveConnections ||
-    connectionInspection ||
-    liveOnboarding;
+  const live = liveScreens(screen, audience, params, !!serviceSession, route);
+  const {
+    liveImports, liveReconcile, liveReconciliation, liveSourceData, liveEvidence, liveConnections, liveOnboarding, liveNormalized, liveRoles, liveCollectedSource, liveCredits, liveClaims, liveInbox, liveBilling, livePricing,
+    liveOverview, liveIntake, receiptInspection, connectionInspection, remaining, liveReadWorkbench, liveService,
+  } = live;
   const pageTitle = !screen ? "" : screen.id === "U01"
                       ? local(l, [
                           "통합 빌링 현황",
@@ -989,46 +876,7 @@ export default function App() {
                   ...(liveInbox ? inboxContext : {}),
                   ...(liveClaims ? claimContext : {}),
                   ...(liveCredits ? credits.reviewContext : {}),
-                  ...(connectionInspection
-                    ? {
-                        profile: "retained-focus-connections-v1",
-                        mode: "protected-local-read",
-                        period: null,
-                        organization: null,
-                        currency: null,
-                        scope: null,
-                        producer: "connection-reader",
-                        commands: "unconnected",
-                      }
-                    : liveIntake
-                      ? { profile: "intake-service-v1", mode: "service", period: null, organization: null, currency: null, scope: null, producer: "intake", commands: "connected" }
-                    : liveReconcile
-                      ? { profile: "reconciliation-service-v1", mode: "service", period: null, organization: null, currency: null, scope: null, producer: "reconciliation", commands: "unconnected" }
-                    : liveNormalized || liveRoles
-                      ? { profile: "normalization-service-v1", mode: "service", period: null, organization: null, currency: null, scope: null, producer: liveRoles ? "source-roles" : "normalization", commands: "connected" }
-                    : receiptInspection
-                      ? {
-                          profile: "retained-focus-receipts-v1",
-                          mode: "protected-local-read",
-                          period: null,
-                          organization: null,
-                          currency: null,
-                          scope: null,
-                          producer: "receipt-reader",
-                          commands: "unconnected",
-                        }
-                      : remaining
-                        ? {
-                            profile: "commercial-frontend-unconnected",
-                            mode: "unconnected",
-                            period: null,
-                            organization: null,
-                            currency: null,
-                            scope: null,
-                            producer: "unbound",
-                            commands: "unconnected",
-                          }
-                        : {}),
+                  ...producerContext(live),
                 })}
                 items={
                   view.key === screenKey && view.items.length
@@ -1201,223 +1049,8 @@ export default function App() {
                       : screenKey + ":" + tab + (liveService ? ":" + l : "")
                   }
                 >
-                  {remaining ? (
-                    <RemainingScreens
-                      screenId={screen.id}
-                      locale={l}
-                      params={params}
-                      view={tab}
-                      audience={audience}
-                      onState={onState}
-                      onDirty={setDirty}
-                    />
-                  ) : liveCredits ? (
-                    <CreditsCases
-                      locale={l}
-                      params={params}
-                      view={tab}
-                      onState={onState}
-                      onDirty={setDirty}
-                    />
-                  ) : liveClaims ? (
-                    <ClaimHistory
-                      locale={l}
-                      params={params}
-                      view={tab}
-                      onState={onState}
-                      onDirty={setDirty}
-                    />
-                  ) : liveInbox ? (
-                    <ApprovalInbox
-                      locale={l}
-                      params={params}
-                      view={tab}
-                      onState={onState}
-                      onDirty={setDirty}
-                    />
-                  ) : liveBilling ? (
-                    <BillingRuns
-                      locale={l}
-                      params={params}
-                      view={tab}
-                      onState={onState}
-                      onDirty={setDirty}
-                    />
-                  ) : liveMarketplace ? (
-                    <Marketplace
-                      locale={l}
-                      params={params}
-                      view={tab}
-                      onState={onState}
-                      onDirty={setDirty}
-                    />
-                  ) : liveCommitments ? (
-                    <CommitmentBenefits
-                      locale={l}
-                      params={params}
-                      view={tab}
-                      onState={onState}
-                      onDirty={setDirty}
-                      canDiscard={canLeave}
-                    />
-                  ) : liveFx ? (
-                    <FxRounding
-                      locale={l}
-                      params={params}
-                      view={tab}
-                      onState={onState}
-                      onDirty={setDirty}
-                      canDiscard={canLeave}
-                    />
-                  ) : liveRates ? (
-                    <SalesPricing
-                      locale={l}
-                      params={params}
-                      view={tab}
-                      onState={onState}
-                      onDirty={setDirty}
-                      canDiscard={canLeave}
-                    />
-                  ) : liveAllocation ? (
-                    <AllocationPolicies
-                      locale={l}
-                      params={params}
-                      view={tab}
-                      onState={onState}
-                      onDirty={setDirty}
-                      canDiscard={canLeave}
-                    />
-                  ) : livePricing ? (
-                    <InfrastructureCost
-                      locale={l}
-                      params={params}
-                      view={tab}
-                      onState={onState}
-                      onDirty={setDirty}
-                      canDiscard={canLeave}
-                    />
-                  ) : liveNormalized && serviceSession ? (
-                    <NormalizationService
-                      locale={l}
-                      view={tab}
-                      params={params}
-                      session={serviceSession.session}
-                      onSignOut={serviceSession.signOut}
-                      onCollected={() => {
-                        const [path, query = ""] = location.hash.replace(/^#/, "").split("?");
-                        const q = new URLSearchParams(query);
-                        q.set("source", "collected");
-                        location.hash = path + "?" + q.toString();
-                      }}
-                    />
-                  ) : liveRoles && serviceSession ? (
-                    <SourceRoles
-                      locale={l}
-                      params={params}
-                      session={serviceSession.session}
-                      onSignOut={serviceSession.signOut}
-                    />
-                  ) : liveCollectedSource ? (
-                    <CollectedSource
-                      locale={l}
-                      view={tab}
-                      objectId={route.objectId}
-                      onState={onState}
-                    />
-                  ) : liveOnboarding ? (
-                    <Onboarding
-                      locale={l}
-                      stage={tab}
-                      expected={params.get("connection") ?? undefined}
-                      onState={onState}
-                    />
-                  ) : connectionInspection ? (
-                    <RetainedConnections
-                      locale={l}
-                      params={params}
-                      view={tab}
-                      onState={onState}
-                    />
-                  ) : liveConnections ? (
-                    <Connections
-                      locale={l}
-                      objectId={route.objectId}
-                      onState={onState}
-                    />
-                  ) : livePreservation && serviceSession ? (
-                    <EvidencePreservation
-                      locale={l}
-                      view={tab}
-                      params={params}
-                      session={serviceSession.session}
-                      onSignOut={serviceSession.signOut}
-                    />
-                  ) : liveEvidence ? (
-                    <EvidenceScreen
-                      locale={l}
-                      objectId={route.objectId}
-                      onState={onState}
-                    />
-                  ) : liveSourceData ? (
-                    <SourceData
-                      locale={l}
-                      onState={onState}
-                      objectId={route.objectId}
-                    />
-                  ) : liveReconcile ? (
-                    <ReconcileService key={`${serviceSession?.session.workspace}:${serviceSession?.session.user}`} locale={l} view={tab} params={params} onState={onState} />
-                  ) : liveInputReview ? (
-                    <InputReview locale={l} objectId={route.objectId} onDirty={setDirty} />
-                  ) : liveReconciliation ? (
-                    <Reconciliation
-                      locale={l}
-                      onState={onState}
-                      objectId={route.objectId}
-                    />
-                  ) : liveImports ? (
-                    <LiveImports
-                      objectId={route.objectId}
-                      locale={l}
-                      onState={onState}
-                      onDirty={setDirty}
-                    />
-                  ) : screen.id === "U01" ? (
-                    <Overview
-                      view={tab}
-                      locale={l}
-                      mode={mode}
-                      profile="standard"
-                      extensionIds={[]}
-                      contributions={[]}
-                      onState={onState}
-                    />
-                  ) : screen.id === "U02" && scenario === "normal" ? (
-                    <Closing
-                      locale={l}
-                      mode={mode}
-                      profile="standard"
-                      extensionIds={[]}
-                      contributions={[]}
-                      onState={onState}
-                    />
-                  ) : (
-                    <CandidateWorkbench
-                      screen={screen}
-                      locale={l}
-                      mode={mode}
-                      tab={tab}
-                      objectId={route.objectId}
-                      canDiscard={canLeave}
-                      scope={scope}
-                      period={params.get("period") ?? "2026-10"}
-                      currency={params.get("ccy") ?? "USD"}
-                      organization={params.get("le") ?? "DEMO-ORG-01"}
-                      scenario={scenario}
-                      customer={portal}
-                      onDirty={setDirty}
-                      onState={onState}
-                    />
-                  )}
+                  <ScreenBody live={live} screen={screen} l={l} params={params} tab={tab} audience={audience} mode={mode} scenario={scenario} scope={scope} portal={portal}
+                    objectId={route.objectId} serviceSession={serviceSession} onState={onState} setDirty={setDirty} canLeave={canLeave} />
                 </div>
               </div>
               <p className="planning-legacy-map" hidden={!developer}>

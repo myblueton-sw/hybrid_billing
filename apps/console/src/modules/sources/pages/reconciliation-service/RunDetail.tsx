@@ -144,7 +144,7 @@ export function Changes({ l, d }: { l: Locale; d: LiveRun }) {
   );
 }
 
-export function LiveDetail({ l, d, heading }: { l: Locale; d: LiveRun; heading: ReactNode }) {
+export function LiveDetail({ l, d, heading, actions }: { l: Locale; d: LiveRun; heading: ReactNode; actions?: ReactNode }) {
   return (
     <article className="rs-detail" aria-labelledby="rs-detail-title">
       <Subject l={l} d={d} heading={heading} />
@@ -153,6 +153,7 @@ export function LiveDetail({ l, d, heading }: { l: Locale; d: LiveRun; heading: 
       <Standing l={l} d={d} />
       <Amounts l={l} d={d} />
       <AsRecorded l={l} d={d} />
+      {actions}
       <Changes l={l} d={d} />
       <Links l={l} d={d} />
     </article>

@@ -141,14 +141,17 @@ func (r *Registry) Usage(workspaceID, name, id string, from, to time.Time) (Resu
 	if home == nil || home.assets[id] == nil {
 		return Result{}, ErrNotFound
 	}
-	owner := home.assets[id]
-	start, end := later(from.UTC().Round(0), owner.spec.Created), to.UTC().Round(0)
+	return r.usageOf(workspaceID, name, home, home.assets[id], from.UTC().Round(0), to.UTC().Round(0), settings, check), nil
+}
+
+func (r *Registry) usageOf(workspaceID, name string, home *source, owner *asset, from, to time.Time, settings gauge, check *judge) Result {
+	start, end := later(from, owner.spec.Created), to
 	if !owner.spec.Deleted.IsZero() {
 		end = earlier(end, owner.spec.Deleted)
 	}
-	out := Result{Asset: id, Sequence: home.sequence, Change: owner.change, Configuration: Configuration{Result: NotApplicable}, Energy: Energy{Result: NotApplicable}, Profile: settings.version}
+	out := Result{Asset: owner.spec.ID, Sequence: home.sequence, Change: owner.change, Configuration: Configuration{Result: NotApplicable}, Energy: Energy{Result: NotApplicable}, Profile: settings.version}
 	if !end.After(start) {
-		return out, nil
+		return out
 	}
 	out.WindowStart, out.WindowEnd, out.Window = start, end, int64(end.Sub(start)/time.Second)
 	part := func() *judge {
@@ -172,7 +175,7 @@ func (r *Registry) Usage(workspaceID, name, id string, from, to time.Time) (Resu
 	if overlaps(energyTerms.expired, start, end) {
 		out.retentionExceeded()
 	}
-	return out, nil
+	return out
 }
 
 func (out *Result) retentionExceeded() {

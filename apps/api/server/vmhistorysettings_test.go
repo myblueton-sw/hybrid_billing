@@ -13,7 +13,7 @@ import (
 
 func roomyVMHistory() AccessSettings {
 	access := DefaultAccessSettings()
-	access.VMSources, access.VMWorkspaces, access.VMHistoryArtifacts, access.VMHistoryJournalMiB, access.VMWorkspaceJournalMiB = 1, 1, 1000000, 4096, 1
+	access.VMSources, access.VMWorkspaces, access.VMHistoryArtifacts, access.VMHistoryJournalMiB, access.VMWorkspaceJournalMiB = 1, 1, 1000000, 4096, 1024
 	access.IntakeJournalMiB, access.ConnectorJournalMiB, access.ConnectorCollections = 4096, 4096, 1000000
 	return access
 }
@@ -22,7 +22,7 @@ func TestVMHistorySettingsRanges(t *testing.T) {
 	if len(VMHistorySettingList()) != 16 {
 		t.Fatalf("vm history settings %d", len(VMHistorySettingList()))
 	}
-	unreachable := map[string]string{"vm_workspaces 4096": "vm_intake_journal_share"}
+	unreachable := map[string]string{"vm_workspaces 4096": "vm_workspace_journal_mib", "vmhistory_journal_max_mib 1": "vm_workspace_journal_mib", "vm_workspace_journal_mib 1": "vm_sources", "vm_sources 55": "vm_sources"}
 	for _, setting := range VMHistorySettingList() {
 		for _, value := range []int{setting.Min, setting.Max} {
 			access := roomyVMHistory()
@@ -60,7 +60,7 @@ func TestAllZeroVMHistorySettingsTakeTheConservativeDefaults(t *testing.T) {
 	if err := filled.validate(); err != nil {
 		t.Fatal(err)
 	}
-	want := vmhistory.Limits{Sources: 2, Assets: 20000, Spans: 2000, Counters: 32, Readings: 200000, Batch: 2000, Page: 500, MaxPeriod: 366 * 24 * time.Hour, MaxGap: 900, Workspaces: 2, Placements: 2000}
+	want := vmhistory.Limits{Sources: 1, Assets: 20000, Spans: 2000, Counters: 32, Readings: 200000, Batch: 2000, Page: 500, MaxPeriod: 366 * 24 * time.Hour, MaxGap: 900, Workspaces: 2, Placements: 2000}
 	if got := filled.vmHistoryLimits(); got != want {
 		t.Errorf("%+v", got)
 	}
@@ -99,15 +99,26 @@ func TestEachOverBudgetVMHistoryConfigurationIsRefusedAtStart(t *testing.T) {
 			a.VMWorkspaceJournalMiB, a.VMWorkspaces, a.VMHistoryJournalMiB = 1025, 2, 2048
 		},
 		"intake_vm_history_artifacts": func(a *AccessSettings) { a.VMSources, a.VMHistoryArtifacts = 3, 3*vmArtifactsPerSourceYear-1 },
+		"vm_sources":                  func(a *AccessSettings) { a.VMSources = 2 },
+		"vm_sources ":                 func(a *AccessSettings) { a.VMWorkspaceJournalMiB = 993 },
 	} {
+		name = strings.TrimSpace(name)
 		access := DefaultAccessSettings()
 		change(&access)
 		if _, err := New(Config{Data: t.TempDir() + "/d", Seed: SeedNone, Access: access}); !errors.Is(err, ErrConfig) || !strings.HasSuffix(err.Error(), name) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
+	if DefaultAccessSettings().vmHistoryError() != "" || vmAggregateBytesPerSourceYear != 367354250 || vmJournalBytesPerSourceYear != 1042151250 {
+		t.Fatal("the provisional defaults hold one source-year of 1042151250 bytes")
+	}
+	least := DefaultAccessSettings()
+	least.VMWorkspaceJournalMiB = 994
+	if name := least.vmHistoryError(); name != "" {
+		t.Fatalf("994 MiB holds one source-year: %s", name)
+	}
 	access := DefaultAccessSettings()
-	access.VMWorkspaceJournalMiB, access.VMWorkspaces, access.VMHistoryJournalMiB = 1024, 4, 4096
+	access.VMWorkspaceJournalMiB, access.VMWorkspaces, access.VMHistoryJournalMiB = 4096, 1, 4096
 	access.VMSources, access.VMHistoryArtifacts = 3, 3*vmArtifactsPerSourceYear
 	access.IntakeJournalMiB, access.ConnectorJournalMiB = 1024, 1024
 	s, err := New(Config{Data: t.TempDir() + "/d", Seed: SeedNone, Access: access})
@@ -119,7 +130,7 @@ func TestEachOverBudgetVMHistoryConfigurationIsRefusedAtStart(t *testing.T) {
 
 func TestASharedJournalShareBelowAYearOfVMHistoryIsRefused(t *testing.T) {
 	access := DefaultAccessSettings()
-	access.VMWorkspaces, access.VMWorkspaceJournalMiB = 1, 1024
+	access.VMWorkspaces, access.VMWorkspaceJournalMiB, access.VMSources = 1, 1024, 2
 	if name := access.vmSharedJournalError(); name != "" {
 		t.Fatalf("one workspace of two sources: %s", name)
 	}
@@ -142,7 +153,7 @@ func TestASharedJournalShareBelowAYearOfVMHistoryIsRefused(t *testing.T) {
 		t.Errorf("%+v", connector)
 	}
 	defaults := DefaultAccessSettings()
-	if got, share := defaults.vmSharedJournalError(), defaults.vmIntakeShare(); got != "" || share.Percent != 30 || share.ShareBytes != 80530636 || share.YearNeedBytes != 73256960 {
+	if got, share := defaults.vmSharedJournalError(), defaults.vmIntakeShare(); got != "" || share.Percent != 30 || share.ShareBytes != 80530636 || share.YearNeedBytes != 36628480 {
 		t.Errorf("the provisional defaults: %q %+v", got, share)
 	}
 }
@@ -183,10 +194,10 @@ func TestTheVMHistoryCapacityRead(t *testing.T) {
 	if got.Workspaces != 2 || got.WorkspaceCap != 2 || got.HeldReadings != 7 || got.HeldReadingBytes != 7*400 || got.JournalMeasured || got.JournalBytes != 0 {
 		t.Errorf("%+v", got)
 	}
-	if got.JournalBoundBytes != 2048*mib || got.WorkspaceBudgetBytes != 1024*mib || got.SourceYearJournalBytes != 674797000 || got.ExhaustionDays != 290 {
+	if got.JournalBoundBytes != 2048*mib || got.WorkspaceBudgetBytes != 1024*mib || got.SourceYearJournalBytes != 1042151250 || got.ExhaustionDays != 376 {
 		t.Errorf("%+v", got)
 	}
-	if got.IntakeShare.Percent != 30 || got.ConnectorShare.Percent != 25 || got.IntakeShare.YearNeedBytes != 4*17885*1024 {
+	if got.IntakeShare.Percent != 30 || got.ConnectorShare.Percent != 25 || got.IntakeShare.YearNeedBytes != 2*17885*1024 {
 		t.Errorf("%+v %+v", got.IntakeShare, got.ConnectorShare)
 	}
 	for _, name := range []string{"vm_workspace_journal_mib", "intake_vm_history_artifacts", "connector_collections", "vm_intake_journal_share", "vm_connector_journal_share",

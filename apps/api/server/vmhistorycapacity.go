@@ -8,18 +8,26 @@ import (
 )
 
 const (
-	vmReferenceSeries           = 50
-	vmSamplesPerSourceDay       = vmReferenceSeries * 288
-	vmReadingJournalBytes       = 120
-	vmReadingMemoryBytes        = 400
-	vmChangesPerDay             = 200
-	vmChangeBytes               = 300
-	vmMarkerBytes               = 100
-	vmRecollectedDays           = 12
-	vmRecollectedFacts          = 1100 + vmSamplesPerSourceDay
-	vmReadingsPerSourceYear     = vmSamplesPerSourceDay * 365
+	vmReferenceSeries             = 50
+	vmSamplesPerSourceDay         = vmReferenceSeries * 288
+	vmReadingJournalBytes         = 120
+	vmReadingMemoryBytes          = 400
+	vmChangesPerDay               = 200
+	vmChangeBytes                 = 300
+	vmMarkerBytes                 = 100
+	vmRecollectedDays             = 12
+	vmRecollectedFacts            = 1100 + vmSamplesPerSourceDay
+	vmReadingsPerSourceYear       = vmSamplesPerSourceDay * 365
+	vmReferenceHosts              = 50
+	vmReferenceVMs                = 500
+	vmHostAggregateBytes          = 767
+	vmVMAggregateBytes            = 1373
+	vmAggregateApprovalBytes      = 112
+	vmAggregateFrameBytes         = 2 * vmhistory.RecordFrame
+	vmAggregateBytesPerSourceYear = vmReferenceHosts*365*(vmHostAggregateBytes+vmAggregateApprovalBytes+vmAggregateFrameBytes) +
+		vmReferenceVMs*365*(vmVMAggregateBytes+vmAggregateApprovalBytes+vmAggregateFrameBytes)
 	vmJournalBytesPerSourceYear = vmReadingsPerSourceYear*vmReadingJournalBytes + vmChangesPerDay*vmChangeBytes*365 + vmArtifactsPerSourceYear*2*vmMarkerBytes +
-		vmRecollectedDays*vmRecollectedFacts*vmMarkerBytes
+		vmRecollectedDays*vmRecollectedFacts*vmMarkerBytes + vmAggregateBytesPerSourceYear
 )
 
 var vmCapacitySettings = []string{"vm_workspace_journal_mib", "intake_vm_history_artifacts", "connector_collections", "vm_intake_journal_share", "vm_connector_journal_share",

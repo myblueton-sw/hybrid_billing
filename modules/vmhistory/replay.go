@@ -27,7 +27,7 @@ func (r *Registry) halt(format string, args ...any) error {
 
 func (r *Registry) fresh() bool {
 	r.mu.Lock()
-	empty := len(r.locks) == 0 && len(r.spent) == 0 && len(r.marks) == 0
+	empty := len(r.locks) == 0 && len(r.spent) == 0 && len(r.marks) == 0 && len(r.zones) == 0
 	r.mu.Unlock()
 	r.pmu.RLock()
 	defined := len(r.versions) > 0 || r.pending != nil
@@ -95,10 +95,12 @@ func (op Op) carried() bool {
 	profiled := op.Kind == OpProfileInstall || op.Kind == OpProfilePropose
 	windowed := op.Kind == OpWindow || op.Kind == OpWindowApplied
 	return op.shaped() && (op.Settings != nil) == (op.Kind == OpSettings) && (op.Profile != nil) == profiled && (op.Proposal != nil) == (op.Kind == OpProposal) && (op.Window != nil) == windowed &&
-		(op.Checkpoint != nil) == (op.Kind == OpCheckpoint)
+		(op.Checkpoint != nil) == (op.Kind == OpCheckpoint) && (op.Zone != nil) == (op.Kind == OpZonePropose)
 }
 
-func closing(kind string) bool { return kind == OpProposalClose || kind == OpProfileClose }
+func closing(kind string) bool {
+	return kind == OpProposalClose || kind == OpProfileClose || kind == OpZoneClose
+}
 
 func (r *Registry) apply(op Op, windows map[string][]Op) error {
 	if !op.carried() || closing(op.Kind) != (op.Reason != "") || op.Reason != "" && op.Reason != RequesterLostRight {
@@ -120,6 +122,8 @@ func (r *Registry) apply(op Op, windows map[string][]Op) error {
 		return r.replayWindow(op, windows)
 	case OpCheckpoint:
 		return r.replayCheckpoint(op)
+	case OpZonePropose, OpZoneApprove, OpZoneWithdraw, OpZoneClose:
+		return r.applyZone(op)
 	case OpAsset, OpSpan, OpPlacement, OpCounter, OpOriginAdd:
 		kind, err := r.replayFact(op)
 		if err != nil {

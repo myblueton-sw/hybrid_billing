@@ -384,15 +384,31 @@ func (r *Registry) CloseProfile(number int, trigger string, entitled func(actor 
 	return closed, nil
 }
 
+func gaugeFrom(p Profile, number int) gauge {
+	return gauge{still: p.StillSeconds, tolerance: int64(p.RedundantToleranceBP), version: number, bases: p.Bases, rule: p.BoundaryRule}
+}
+
 func (r *Registry) gauge() gauge {
+	return gaugeFrom(r.activeProfile())
+}
+
+func (r *Registry) activeProfile() (Profile, int) {
 	r.pmu.RLock()
 	defer r.pmu.RUnlock()
 	if len(r.versions) == 0 {
-		made := DefaultProfile()
-		return gauge{still: made.StillSeconds, tolerance: int64(made.RedundantToleranceBP), bases: made.Bases, rule: made.BoundaryRule}
+		return DefaultProfile(), 0
 	}
 	held := r.versions[len(r.versions)-1]
-	return gauge{still: held.profile.StillSeconds, tolerance: int64(held.profile.RedundantToleranceBP), version: held.number, bases: held.profile.Bases, rule: held.profile.BoundaryRule}
+	return held.profile.copied(), held.number
+}
+
+func (r *Registry) profileAt(number int) (Profile, bool) {
+	r.pmu.RLock()
+	defer r.pmu.RUnlock()
+	if number < 1 || number > len(r.versions) {
+		return Profile{}, false
+	}
+	return r.versions[number-1].profile.copied(), true
 }
 
 func (r *Registry) ActiveProfile() (ProfileView, error) {

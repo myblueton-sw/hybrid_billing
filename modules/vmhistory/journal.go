@@ -72,6 +72,7 @@ type Op struct {
 	Window     *Window     `json:"window,omitempty"`
 	Reason     string      `json:"reason,omitempty"`
 	Checkpoint *Checkpoint `json:"checkpoint,omitempty"`
+	Zone       *ZoneChange `json:"zone,omitempty"`
 }
 
 type Recorder interface {

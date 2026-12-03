@@ -135,11 +135,6 @@
   flex-wrap: wrap;
   margin-block: var(--space-24) var(--space-16);
 }
-.security-actions button:first-child {
-  background: var(--fill-primary);
-  color: var(--text-on-primary);
-  border-color: var(--border-control);
-}
 .security-feedback:empty {
   display: none;
 }

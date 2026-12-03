@@ -39,7 +39,21 @@
   min-inline-size: min(100%, 36rem);
 }
 .service-shell .planning-header-end > .planning-header-actions {
+  margin-inline-start: auto;
+}
+.service-shell .planning-header-end > .header-session {
   margin-inline-start: 0;
+}
+@media (min-width: 768px) {
+  .service-shell .planning-header {
+    align-items: flex-start;
+    align-content: center;
+  }
+  .service-shell .planning-header > :is(.brand, .planning-installation, .preview-session-label) {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--control-h);
+  }
 }
 .service-shell .planning-installation {
   flex: 0 1 auto;
@@ -90,7 +104,12 @@
   padding-inline-start: var(--space-24);
 }
 .service-shell .service-navigation a:hover {
-  background: var(--surface-active);
+  background: var(--surface-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.service-shell .service-navigation a[aria-current]:hover {
+  text-decoration: none;
 }
 .service-shell .service-navigation a[aria-current] {
   background: var(--surface-active);
@@ -102,7 +121,7 @@
 .service-shell .planning-review-tools {
   margin: 0;
   padding: var(--space-12) var(--space-24);
-  background: var(--surface-muted);
+  background: var(--surface-base);
   border: 0;
   border-block-end: 1px solid var(--border-divider);
 }

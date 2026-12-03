@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import type { MarkValue } from "../../../../service/integrations";
 import { actor, timeKnown } from "./live-model";
@@ -23,7 +23,19 @@ export function Known({ l, value, mono = true }: { l: Locale; value: string; mon
 export function Code({ l, value, say }: { l: Locale; value: string; say: (l: Locale, s: string) => string }) {
   const text = say(l, value);
   if (text !== k.unknownCode(l, value)) return <>{text}</>;
-  return value ? <>{k.unknown(l)} ({ltr(value)})</> : <>{k.unknown(l)}</>;
+  return value ? <UnknownCode l={l} code={value} /> : <>{k.unknown(l)}</>;
+}
+
+export function UnknownCode({ l, code }: { l: Locale; code: string }) {
+  const parts = code.split("_");
+  return (
+    <>
+      {k.unknown(l)}{" "}
+      <span className="p02-code-ref">
+        (<bdi dir="ltr" className="live-mono cell-id">{parts.map((p, i) => (i === 0 ? p : <Fragment key={i}>_<wbr />{p}</Fragment>))}</bdi>)
+      </span>
+    </>
+  );
 }
 
 export function Num({ l, n }: { l: Locale; n: number | null }) {

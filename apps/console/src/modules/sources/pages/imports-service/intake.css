@@ -79,11 +79,18 @@
 .ik-live .live-note-rule {
   margin-block: var(--space-8);
 }
-.ik-live .pv-id,
-.ik-live .pv-table .pv-id {
+.ik-live .pv-id {
   white-space: nowrap;
   word-break: normal;
   overflow-wrap: normal;
+}
+.ik-live .ik-table.data-table :is(td, th) {
+  overflow-wrap: normal;
+}
+.ik-live .ik-table.data-table .pv-id {
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: anywhere;
 }
 .ik-live .ik-digest .pv-id,
 .ik-live .pv-table .ik-digest .pv-id {
@@ -92,9 +99,6 @@
 }
 .ik-live .pv-pair-values {
   white-space: normal;
-}
-.ik-live .ik-table th:first-child {
-  inline-size: 32%;
 }
 .ik-live .pv-open .pv-id {
   font-size: var(--text-14);

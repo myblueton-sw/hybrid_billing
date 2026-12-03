@@ -292,7 +292,8 @@
     color: var(--text-muted);
     margin-block-end: var(--space-4);
   }
-  .pv-live .pv-table tbody tr:hover {
+  .pv-live .pv-table tbody tr:hover,
+  .pv-live .pv-table tbody tr:hover > :is(td, th) {
     background: none;
   }
 }

@@ -38,6 +38,13 @@ export class ServiceError extends Error {
     super(code);
   }
 }
+function refusalCode(status: number, body: unknown): string {
+  const fields = body && typeof body === "object" ? (body as { code?: unknown; error?: unknown }) : {};
+  if (signedOut(status, body)) return "unauthenticated";
+  if (typeof fields.error === "string" && fields.error) return fields.error;
+  if (status === 403 && fields.code === "permission_denied") return "permission_denied";
+  return "service_unavailable";
+}
 function signedOut(status: number, body: unknown): boolean {
   if (status === 401) return true;
   const fields = body && typeof body === "object" ? (body as { code?: unknown; error?: unknown }) : {};
@@ -68,10 +75,7 @@ export async function request<T>(
     throw new ServiceError(response.status === 401 ? "unauthenticated" : "service_unavailable", "");
   }
   if (!response.ok)
-    throw new ServiceError(
-      signedOut(response.status, body) ? "unauthenticated" : (body?.error ?? "service_unavailable"),
-      body?.request_id ?? "",
-    );
+    throw new ServiceError(refusalCode(response.status, body), body?.request_id ?? "");
   if (body && typeof body === "object") delete body.request_id;
   return body as T;
 }

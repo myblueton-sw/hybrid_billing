@@ -109,17 +109,6 @@
     input:not([type="radio"]):not([type="checkbox"]),
     select,
     textarea
-  ):disabled {
-  background: var(--surface-disabled);
-  color: var(--text-disabled);
-  border-color: var(--border-control);
-}
-.b05-screen
-  .b05-field
-  :is(
-    input:not([type="radio"]):not([type="checkbox"]),
-    select,
-    textarea
   ):focus-visible {
   outline: var(--hb-focus-w) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
@@ -127,16 +116,7 @@
 }
 .b05-screen .b05-primary {
   width: 100%;
-  background: var(--fill-primary);
-  color: var(--text-on-primary);
-  border-color: var(--fill-primary);
   margin-block: var(--space-16);
-}
-.b05-screen .b05-primary:hover:not(:disabled) {
-  background: var(--fill-primary-hover);
-  color: var(--text-on-primary);
-  border-color: var(--fill-primary-hover);
-  text-decoration: underline;
 }
 .b05-screen .b05-toolbar {
   display: flex;

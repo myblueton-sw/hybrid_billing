@@ -681,13 +681,26 @@ try {
     assert.equal(await page.locator(".collected-table").count(), 0);
     assert.equal(await page.locator(".collected-totals").count(), 0);
     assert.equal(await page.locator(".collected-reference").count(), 0);
-    assert(
-      (
-        await page.locator(".collected-source section[role=alert]").innerText()
-      ).includes(body.error),
-    );
-    await page.unroute("**/api/focus-overview?**");
-    await page.locator("[role=alert] button").click();
+    if (status === 403) {
+      const state = page.locator(".collected-source [data-kind=denied]");
+      await state.waitFor();
+      assert.equal(await state.getAttribute("role"), "alert");
+      assert.equal(await state.locator("button, a").count(), 0);
+      assert.equal((await state.innerText()).includes(body.error), false);
+      await page.unroute("**/api/focus-overview?**");
+      await page
+        .locator(".collected-toolbar button")
+        .filter({ hasText: "Refresh query" })
+        .click();
+    } else {
+      assert(
+        (
+          await page.locator(".collected-source section[role=alert]").innerText()
+        ).includes(body.error),
+      );
+      await page.unroute("**/api/focus-overview?**");
+      await page.locator("[role=alert] button").click();
+    }
     await sourceLoaded();
     await page.locator(".collected-table tbody th button").first().click();
     await page.locator(".collected-detail").waitFor();

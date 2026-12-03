@@ -248,7 +248,7 @@ export default function PolicyEditor({
         </p>
         <button
           id="allocation-preview"
-          className="allocation-primary"
+          className="primary"
           onClick={run}
           disabled={sourceBlocked}
           aria-describedby={

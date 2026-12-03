@@ -40,19 +40,11 @@
   box-shadow: none;
 }
 .allocation-screen button {
-  border: 1px solid var(--border-input);
-  background: var(--surface-base);
-  color: var(--text-body);
   padding: var(--space-8) var(--space-16);
   justify-self: start;
 }
 .allocation-screen button:disabled {
   cursor: not-allowed;
-}
-.allocation-screen .allocation-primary {
-  color: var(--text-on-primary);
-  background: var(--fill-primary);
-  border-color: var(--fill-primary);
 }
 .allocation-screen :is(input:not([type="radio"]), select) {
   border: 1px solid var(--border-input);
@@ -500,9 +492,6 @@
   .allocation-browser-save button {
     justify-self: stretch;
     inline-size: 100%;
-  }
-  .allocation-input-totals {
-    grid-template-columns: minmax(0, 1fr) auto;
   }
   .allocation-table {
     overflow: visible;

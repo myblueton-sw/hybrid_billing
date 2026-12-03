@@ -135,3 +135,10 @@ test("developer directory is gated independently of public help", () => {
     "C01",
   );
 });
+
+test("English tab labels keep acronyms upper case", async () => {
+  const { tabLabel } = await import("./copy");
+  assert.equal(tabLabel("en", "mfa", "MFA"), "MFA");
+  assert.equal(tabLabel("en", "erp", "ERP"), "ERP");
+  assert.equal(tabLabel("en", "payment-terms", "결제 조건"), "Payment Terms");
+});

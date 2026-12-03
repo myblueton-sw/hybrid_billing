@@ -462,7 +462,7 @@ try {
             .filter((x) => x.getClientRects().length)
             .map((x) => getComputedStyle(x).fontSize),
           borders: [...e.querySelectorAll("button,input,section,td,th")]
-            .filter((x) => x.getClientRects().length)
+            .filter((x) => x.getClientRects().length && !x.matches(":is(.primary, .live-primary)"))
             .flatMap((x) => {
               const s = getComputedStyle(x);
               return ["Top", "Right", "Bottom", "Left"]
@@ -512,6 +512,7 @@ try {
           "rgb(141, 148, 156)",
           "rgb(164, 174, 184)",
           "rgb(220, 225, 229)",
+          "rgb(195, 203, 211)",
         ]);
         assert(metrics.borders.every((c) => neutral.has(c)));
         assert(

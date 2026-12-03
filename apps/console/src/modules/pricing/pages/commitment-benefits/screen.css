@@ -156,7 +156,7 @@
 }
 .b06-screen button[aria-pressed="true"] {
   font-weight: var(--weight-strong);
-  background: var(--surface-nav);
+  background: var(--surface-active);
 }
 .b06-screen .b06-boundary {
   border-block-end: 1px solid var(--border-row);
@@ -242,9 +242,6 @@
 .b06-screen .b06-group-table th,
 .b06-screen .b06-group-table td {
   padding: var(--space-12) var(--space-8);
-}
-.b06-screen .b06-group-table tr[aria-current="true"] {
-  background: var(--surface-nav);
 }
 .b06-screen .b06-group-table button {
   font-size: var(--text-16);

@@ -106,9 +106,14 @@
 }
 .unified-panel {
   padding: var(--space-16);
-  border: 1px solid var(--border-divider);
-  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  background: none;
   min-width: 0;
+}
+@media (min-width: 1280px) {
+  .unified-panel {
+    padding: var(--space-24);
+  }
 }
 .unified-panel header {
   display: flex;

@@ -318,6 +318,7 @@ const arabicTabs: Record<string, string> = {
   compose: "كتابة حالة",
   resolution: "الحل",
 };
+const englishAcronyms = new Set(["mfa", "erp"]);
 export function tabLabel(l: Locale, key: string, ko: string) {
   return l === "ko"
     ? ko
@@ -325,6 +326,6 @@ export function tabLabel(l: Locale, key: string, ko: string) {
       ? (arabicTabs[key] ?? key)
       : key
           .split("-")
-          .map((x) => x[0].toUpperCase() + x.slice(1))
+          .map((x) => (englishAcronyms.has(x) ? x.toUpperCase() : x[0].toUpperCase() + x.slice(1)))
           .join(" ");
 }

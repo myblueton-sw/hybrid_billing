@@ -61,7 +61,7 @@ export default function Adjustments({
             </label>
           ))}
         </div>
-        <button id="pricing-adjust" className="pricing-primary" onClick={run}>
+        <button id="pricing-adjust" className="primary pricing-primary" onClick={run}>
           {t(l, "Preview difference", "차액 미리보기", "معاينة الفرق")}
         </button>
         {!result && (

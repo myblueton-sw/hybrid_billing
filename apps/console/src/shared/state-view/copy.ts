@@ -76,6 +76,8 @@ export const misc = {
   signIn: ["Sign in", "로그인", "تسجيل الدخول"],
   signInAgain: ["Sign in again", "다시 로그인", "تسجيل الدخول مرة أخرى"],
   preview: ["Preview, not signed in", "미리보기 · 로그인하지 않음", "معاينة، لم يتم تسجيل الدخول"],
+  readDenied: ["This account cannot view this data. Ask someone who has access to it.", "이 계정으로는 이 데이터를 볼 수 없습니다. 접근 권한이 있는 사람에게 요청하세요.", "لا يمكن لهذا الحساب عرض هذه البيانات. اطلب ذلك من شخص لديه صلاحية الوصول إليها."],
+  overviewDenied: ["This account cannot view the billing overview. Ask someone who has access to the overview.", "이 계정으로는 통합 빌링 현황을 볼 수 없습니다. 현황 접근 권한이 있는 사람에게 요청하세요.", "لا يمكن لهذا الحساب عرض النظرة العامة على الفوترة. اطلب ذلك من شخص لديه صلاحية الوصول إليها."],
 } as const satisfies Record<string, Words>;
 
 export const marks = {

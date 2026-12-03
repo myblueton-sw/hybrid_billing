@@ -1,7 +1,7 @@
 ---
 type: VerificationRecord
 title: HYB-469 verification
-description: Records the checks actually run for each HYB-469 step. Step 3a (signed-out and session-ended states) passed unit tests, typecheck, build, artifact verification and the design check after one correction pass on the design and code review findings. Step 1 (shared tokens) passed unit tests with the new style guard, typecheck, build, artifact verification and the design check. Step 2 (one page header with a review cluster, one tab style, header session cluster) passed unit tests, typecheck, build, artifact verification and the design check. Rendered captures, reviews and owner screen verification are pending.
+description: Records the checks actually run for each HYB-469 step. Step 3 (shared table, box, notice and state rules, white canvas and the step 1 and step 2 carry-forwards) and its correction pass passed unit tests, typecheck, build, artifact verification and the design check. Step 3a (signed-out and session-ended states) passed unit tests, typecheck, build, artifact verification and the design check after one correction pass on the design and code review findings. Step 1 (shared tokens) passed unit tests with the new style guard, typecheck, build, artifact verification and the design check. Step 2 (one page header with a review cluster, one tab style, header session cluster) passed unit tests, typecheck, build, artifact verification and the design check. Rendered captures, reviews and owner screen verification are pending.
 status: draft
 ticket: HYB-469
 updated: 2026-12-03
@@ -11,6 +11,130 @@ sources:
 ---
 
 # HYB-469 verification
+
+## Step 3: tables, boxes, state views and canvas
+
+Run in `/private/tmp/hyb4693` on branch `feat/HYB-469-step3-boxes` from `2c75915f`, on the MacBook Pro (`machine:macbook_pro`), on 2026-12-03. `apps/console/node_modules` was linked entry by entry to the main checkout's installed packages for the runs, then removed.
+
+### Changes
+
+- **Canvas.** `--c-page` is `--surface-base`. The developer preview strips (`.preview`, `.planning-preview`) and the service review-tools bar (`.planning-review-tools`) are `--surface-base` with their bottom `--border-divider`.
+- **Table spec** in the new `shared/table/table.css`; the table rules moved out of `shared/styles.css`, which is now 1,192 lines.
+  - Header and body cells: minimum 44 px (`--control-h`; the header was 40 px), 12 px inline and 8 px block padding.
+  - Header: 14/20 600 in `--text-body` on `--surface-muted` with a `--border-container` rule (it was muted text over a divider). Only `thead` headers are sticky and may wrap; `.th-label` clamps a header to two lines without changing its text.
+  - Row states: hover, `aria-selected`/`aria-current` and a checked row checkbox paint every cell with `--surface-active`, including a row header `th` and a sticky first column (`:first-child` selector, so it outranks page sticky-column fills such as `.allocation-table :is(th, td):first-child`); selected rows are also 600.
+  - Cell roles: `.cell-secondary` (14/20 muted), `.cell-id` (mono 14/20, no mid-token wrap), `.cell-num` (end-aligned, tabular, no wrap). Arabic secondary lines in cells (`small`, `.muted`, `.live-sub`, `.pv-sub`, `.cell-secondary`) use a 20 px line height; the cell keeps the 24 px rule.
+  - Fixed layout is opt-in through `.data-table` with `<colgroup>` width classes (`col-select`, `col-id`, `col-name`, `col-state`, `col-date`, `col-count`, `col-amount`); inside it cells wrap at word boundaries and break an over-long token only when it cannot fit (`overflow-wrap: break-word`), so nothing overlaps the next column.
+- **Box rules** in the new `shared/boxes.css`: `.section-rule`; `.panel`/`.box-panel` (container border, padding 16, 24 at 1280 px and wider, no fill, a nested panel loses its border and padding); `.box-notice`; `.kpi-strip` with `.kpi-label`/`.kpi-value`. The shared classes converge on them: `.panel`, `.record-card`, `.state`, `.table-wrap` and the list-panel context drop their fill and use the container border; `.notice` drops its border and uses body text; `.stats`/`.stat` become a KPI strip (divider rules, no leading rule at the start of a row, 16/12 padding, label 14/20 600, value 24/32 600 without wrapping). `.planning-panel`, `.planning-form`, `.planning-document` and U01's `.unified-panel` use the panel rule; a `StateView` inside a `.planning-panel` loses its own border.
+- **Prose width.** `:where(p)` is at most 72ch, 60ch in Arabic, with zero specificity so page widths win; paragraphs in cells, definitions, list items and labels are not limited.
+- **StateView.** No fill and a `--border-container` border (it was the input border). Loading renders a static three-bar `--surface-muted` skeleton (`aria-hidden`, no animation) above the existing text and `SlowReadHint`. New `Denied` and `isDenied()` in `shared/state-view/SignedOut.tsx`; U01 shows the denied state for `permission_denied` or `scope_denied` instead of its generic unavailable panel with the raw code. The shared reader request maps a 403 whose body `code` is `permission_denied` (the gated Go reader's refusal) to `permission_denied`; every other mapping is unchanged.
+- **Carry-forwards.**
+  - **Page primary fills removed.** The shared rule `:is(.primary, .live-primary)` sets the fill, border and text colour with `!important`, so page base button rules cannot outrank it; its hover excludes blocked controls; the blocked rule (higher specificity, also `!important`) still wins over a primary. Removed page fills: `.allocation-primary`, `.infra-primary`, `.pricing-primary` (fill and hover; layout kept), `.b05-primary` (fill and the underline hover; layout kept), `.authority-primary` (both rules), `.security-actions button:first-child`, `.remaining-security .live-primary` (it used the hover navy as its rest fill), `.rs-service .live-primary` (fill, colour, weight and border; size kept) and `.b09-final-actions button.primary` (border). The page base button colours in `.allocation-screen button` and `.infrastructure-cost button` are removed. TSX: the allocation policies (B03), infrastructure cost, sales pricing (two), FX and rounding and the result-authority proposal and decision buttons use `className="primary"` (keeping `pricing-primary` and `b05-primary` for layout), and the identity check form's submit button gains `primary`. The b05 disabled-field colour rule is removed.
+  - **Blocked controls.** No fill (`transparent`), `--border-divider` border, `--text-muted` text, so there is no white patch on a muted surface.
+  - **Row hover** paints the whole row, row header included (above).
+  - **Rail hover.** The service navigation hover is `--surface-muted` with an underline; the selected item keeps `--surface-active` and 600 and shows no underline on hover.
+  - **Arabic secondary lines** in cells: 20 px (above).
+  - **`--surface-nav`.** B06 pressed account buttons use `--surface-active`; the B06 group-table `tr[aria-current="true"]` fill is removed (the shared row rule paints its cells); the live-upload review dialog backdrop uses `--surface-muted`.
+  - **Table overlaps.** S03 files table (`imports-service/Files.tsx`): `.data-table` with a colgroup (file, `col-id` document, `col-state`, checks, `col-count` rows, `col-date` received); its mono IDs wrap only by `break-word` instead of `nowrap`, so the document ID no longer runs over State in the inherited fixed layout (`.remaining-security .live-table table`). P02 integrations: mono values in table cells (`.live-mono:not(.p02-wrap)`) no longer use `nowrap` at 768 px and wider; they break only when they cannot fit, which covers the Arabic `evidence_preservation` value.
+  - **Tab label.** English tab labels keep `MFA` and `ERP` upper case (`planning/copy.ts`).
+  - **Entry footer at 320 px.** At 400 px and narrower the entry footer row gap is 8 px (it was 12) and the L01–L03 footer links are 8 px apart between rows (they were 16, on top of their 44 px targets); in the service entry the footer link groups get an 8 px row gap below 768 px.
+  - **B03 totals.** The narrow-breakpoint `.allocation-input-totals { grid-template-columns: minmax(0, 1fr) auto }` is removed, so every width uses `minmax(10ch, 1fr) minmax(0, max-content)`.
+  - **Tab scrollbar.** The tab row has 4 px block-end padding between the underline and the scrollbar, and the thumb is `--border-divider` at rest and `--border-input` on hover or focus within.
+- **QA scripts.** No selector changed. `approval-inbox-qa`, `claim-history-qa` and `credits-cases-qa` accept `rgb(195, 203, 211)` (`--border-container`, the new table header rule) in their neutral-border check; after the correction pass they exclude primary buttons from it instead of accepting the primary fill colour.
+- **Records.** `docs/ui/acceptance/B03.md` and `index.md` (FIX stays on `43a675fd`), `docs/design-system.md`.
+- **Screen review.** The shared CSS changes every screen's review revision. No other screen has a FIX, so each returns to Ready for review on the new revision (plan section 9); browser-local review records become stale.
+- **Not changed.** Go, permissions, tenant handling, API contracts, `tokens.css`, amounts and their precision.
+
+### Deviations from the plan
+
+- **Fixed table layout is opt-in** (`.data-table`), not global. Of 104 tables, 47 have a colgroup, many without widths for every column, and many rely on `nowrap` cells; forcing fixed layout on all would create the overlaps the spec forbids. Only the S03 files table is migrated; the other tables keep their layout and get the shared padding, header, row-state and cell-role rules.
+- **The nine `max-height` table wrappers are kept.** The plan requires confirming bounded paging per table before removing each; that was not done in this step.
+- **The 28 page panel, card and notice classes are not all replaced.** The shared classes (`.panel`, `.record-card`, `.state`, `.notice`, `.stats`, `.table-wrap`, `.planning-panel`/`-form`/`-document`, `.unified-panel`, `StateView`) follow the box rules; page-specific box classes keep their rules. The leading status word in notices is a markup change and was not made.
+- **One StateView is not wired everywhere.** The skeleton is in `StateView`; the denied state is wired into U01 and, after the correction pass, the screens listed there. Other screens keep their own loading, empty and error panels.
+- **Blocked controls have no fill** (`transparent`) instead of the base fill of plan 3.3, following the step 1 carry-forward (no white patch on muted surfaces); this matches Carbon and Primer, which mark disabled controls by muted text and border rather than a light fill.
+- **Table header text is body colour,** following the Carbon data-table header (primary text on the header layer); the plan left the colour open.
+- **The live-upload dialog backdrop** uses `--surface-muted`, not `--surface-base` from the plan's `--surface-nav` mapping, so the dialog stays distinguishable from the page.
+- **`.live-primary` is a shared primary.** It was filled only inside `.remaining-security`, `.rs-service` and `.p05-live`; elsewhere (for example the B09 approval card and shared selection bar outside those wrappers) it now also gets the navy fill.
+
+### Results
+
+| Check | Command (from `apps/console` unless noted) | Result |
+| --- | --- | --- |
+| Unit tests | `npm test` | PASS: 1,789 tests, 1,784 passed, 0 failed, 5 skipped |
+| Typecheck | `npx tsc --noEmit` | PASS |
+| Build | `npm run build` | PASS; the existing chunk-size warning only |
+| Artifact hashes | `node tools/verify-build.mjs` | PASS: 440 hashes verified |
+| Design foundations | `npm run check --prefix tools/design` (repository root) | PASS: 8 immutable foundations |
+| Docs format | `python3 -m unittest discover -s tests/docs_format` (repository root) | FAIL, not from this change: the same seven `docs/features/HYB-341/` status findings as steps 1 and 2 |
+| Whitespace | `git diff --check` | PASS |
+| Comments | added lines scanned for `/*` and `//` | none |
+
+New tests: the skeleton appears only for loading and is `aria-hidden`; the denied state in EN/KO/AR has no button and no raw code, and `isDenied`; a 403 with `code: "permission_denied"` maps to `permission_denied` while `code` at another status stays `service_unavailable`; English tab labels `MFA`, `ERP` and `Payment Terms`.
+
+**Spot render (not the capture set).** The production build served by `vite preview` without a session or readers, opened with Playwright 1.59.1 headless Chromium. Document width equal to the viewport on `/login` EN/AR at 320 px and `/home`, `/cost-pools`, `/screens`, `/users` and `/allocations` (AR) at 1440 px, no page errors; the body background is white. With probe elements injected on `/users` at 1440 px: a blocked button is transparent with a `rgb(220, 225, 229)` border and `rgb(86, 97, 108)` text, also when it is `.primary`; an enabled `.primary` is `rgb(27, 58, 92)` with white text; `thead th` is 44 px, `rgb(243, 245, 247)` with a `rgb(195, 203, 211)` rule, body-colour 14/20, sticky; `tbody th` is static; `td` is 44 px with 8/12 padding; a `.stat` has 16/12 padding, a divider rule and a 14 px 600 label; a paragraph is limited to 604.8 px (72ch). The L01 footer links at 320 px are 52 px apart between rows (44 + 8) in EN and AR. No table rendered with data, because the readers were not running.
+
+### Not yet verified
+
+| Item | Status |
+| --- | --- |
+| Page and state captures (plan section 8, items 5 and 6) | Pending root capture with the sample workspace and readers |
+| The S03 document ID and P02 Arabic `evidence_preservation` overlaps | Not rendered with data; fixed by the rules above, pending capture |
+| `review-flow-qa`, `shell-qa`, `accessibility-qa`, `colour-qa`, `reflow-qa`, `entry-qa`, and the QA scripts whose neutral-border sets changed | Not run |
+| WCAG 1.4.12 text spacing in Arabic (plan 8.7) | Not run |
+| ui-designer and code review | Pending |
+| Owner screen verification | Pending, after step 4 |
+
+### Correction pass after the step 3 reviews
+
+The ui-designer and code reviews both returned CHANGES REQUIRED. One correction pass, same branch and machine, 2026-12-03:
+
+- **Design B1, S03 checks column.** The 32 % `th:first-child` rule in `imports-service/intake.css` is removed. The colgroup is file `col-name` (28ch), document `col-id`, `col-state`, checks `col-detail` (new, 22ch, so "Allowed fields:" fits one line), `col-count`, `col-date`. Ordinary `.data-table` cells use `overflow-wrap: normal`; `overflow-wrap: anywhere` applies only to `.cell-id` (and the S03 `.pv-id` values in the files table), and the page rule outranks the preservation table's `anywhere` on every cell.
+- **Design B2, P02 unknown codes.** `Code` and the capability list render an unknown code through the new `UnknownCode`: the label, then an inline-block unit `(<bdi dir="ltr" class="live-mono cell-id">code</bdi>)`, so the label wraps before the code and both parentheses stay with it. The `live-codes.ts` string helper is unchanged for plain-text uses.
+- **Design R1, header composition.** Compared at EN 1440 px on home, closing, imports, allocations and cost-pools against a build of `2c75915f`, in preview and with a stubbed service session: the header boxes are identical, so the defect came from step 2, not step 3. Fixed in `app/service-shell.css` at 768 px and wider: the header aligns its items to the start of row 1 (`align-items: flex-start`, `align-content: center`); the brand, the environment label and the preview label are 44 px flex rows, so they centre on the first control row; the header actions take `margin-inline-start: auto` inside `.planning-header-end` and the session cluster has none, so the utilities always sit together at inline-end. Re-rendered: at 1440 px the brand top equals the first control row on every route; on closing and imports the actions end 16 px before the session cluster instead of starting next to the environment label; AR mirrors; below 768 px the header boxes match `2c75915f`. The header still takes one or two rows depending on the environment label's length.
+- **Code 1, media order.** The `.table-wrap` max heights at 1023 px (520) and 639 px (440) and the coarse-pointer checkbox column (56 px, 24 px boxes) move from `styles.css` into `table/table.css` after its base rules.
+- **Code 2, QA masking.** `approval-inbox-qa`, `claim-history-qa` and `credits-cases-qa` no longer accept `rgb(27, 58, 92)`; they exclude `:is(.primary, .live-primary)` elements from the border collection and keep `rgb(195, 203, 211)`.
+- **Code 3, denied state.** The shared `request()` now maps a 403 whose body has no `error` and whose `code` is `permission_denied` to `permission_denied` (before: `service_unavailable`). A non-string or empty `error` now also gives `service_unavailable` instead of passing the value through. `error` codes such as `scope_denied` are unchanged. The screens that read through `request()` and show a generic alert now render `Denied` for `permission_denied` or `scope_denied`, with their toolbar query controls kept: U01, infrastructure cost, allocation policies (B03), sales pricing, FX and rounding (B05, its source toolbar stays above the state), commitment benefits (B06), marketplace (B07), billing runs (B08) and collected source data. B02 (`/meters`) does not read through this path and is unchanged. Other denial codes (`actor_revoked`, `revoked`, `forbidden`) keep each screen's existing denied wording.
+- **Code 4, role and copy.** `Denied` renders with `role="alert"` (`fromAction`), because it replaces an alert after a load. Its guidance is read-only: "This account cannot view this data. Ask someone who has access to it." / 이 계정으로는 이 데이터를 볼 수 없습니다. 접근 권한이 있는 사람에게 요청하세요. / لا يمكن لهذا الحساب عرض هذه البيانات. اطلب ذلك من شخص لديه صلاحية الوصول إليها. U01 names the overview: "This account cannot view the billing overview. Ask someone who has access to the overview." / 이 계정으로는 통합 빌링 현황을 볼 수 없습니다. 현황 접근 권한이 있는 사람에게 요청하세요. / لا يمكن لهذا الحساب عرض النظرة العامة على الفوترة. اطلب ذلك من شخص لديه صلاحية الوصول إليها. KO and AR are AI drafts pending native-language review. `StateView` gains an optional `guidance` override.
+- **Code 5, destructive confirms.** `.live-primary` now fills every `CommandPanel` confirm button, including destructive commands such as `preservation.purge`. Step 4 decides whether destructive confirmations use a danger or secondary style (plan, "Step 3 review carry-forwards").
+- **Plan.** `plan.md` gains "Step 3 review carry-forwards" for step 4.
+
+| Check | Command (from `apps/console` unless noted) | Result |
+| --- | --- | --- |
+| Unit tests | `npm test` | PASS: 1,789 tests, 1,784 passed, 0 failed, 5 skipped |
+| Typecheck | `npx tsc --noEmit` | PASS |
+| Build | `npm run build` | PASS; the existing chunk-size warning only |
+| Artifact hashes | `node tools/verify-build.mjs` | PASS: 440 hashes verified |
+| Design foundations | `npm run check --prefix tools/design` (repository root) | PASS: 8 immutable foundations |
+| Whitespace and comments | `git diff --check`; added lines scanned | PASS; none |
+
+**Spot render (not the capture set).** With every API call except `/api/v1/session` answered by 403 `{code: "permission_denied"}`, `/home` EN and AR, `/allocations` KO and `/cost-pools`, `/rates`, `/exchange-rates`, `/commitments`, `/marketplace` and `/billing-runs` EN at 1440 px show the denied state with `role="alert"`, no retry and no raw code. The state still lists its "Missing action" and "Request target" facts as "Not available"; step 4 carries this. Collected source data was not rendered in this state. The S03 and P02 tables were not rendered with data.
+
+### Code re-review follow-up
+
+The code re-review closed the earlier findings and raised two items, fixed on the same branch and machine on 2026-12-03 (after root's commit `979584ea`, S03 `col-date` 18ch and `col-count` 8ch, which is kept).
+
+- **QA scripts and the denied state.** `sales-pricing-qa.mjs` (one 403 `permission_denied` case), `fx-rounding-qa.mjs` (a 403 `permission_denied` and a 403 `scope_denied` case) and `collected-source-qa.mjs` (the 403 `scope_denied` case; the 503 `source_busy` case is unchanged) no longer expect the old error panel and its "Reset row and retry" or alert button. They assert `[data-kind=denied]` with `role="alert"`, no button or link inside it and no raw code in its text, then recover through the toolbar: New query on B04 and B05 (the last `.b05-toolbar` button for the scope case) and Refresh query on collected source data.
+- **P02 unknown codes outside tables.** The wrap override is now `.p02-live .p02-code-ref > .cell-id` everywhere, not only inside `td`, so codes in `dd`, `p`, `li` and `.p02-tag` wrap as well. `UnknownCode` inserts `<wbr>` after each underscore, so a long code breaks at a word boundary first.
+- **Browser QA run.** These were run against the step 3 build, served by a local static server on port 8860 that forwards `/api/*` to an ungated collected-FOCUS reader on port 8861. The reader was started for this run (`tools/focus_overview.py --local-operator --actor reader-company-north --port 8861 --ui-port 8860` on the existing local sample stores, from the main checkout because only it has the local verification environment file; started with `-B`, so it wrote nothing there). Playwright 1.59 from `/Users/sw/project/hawkeye/node_modules`, Chromium headless shell 1243. Both processes were stopped by PID afterwards. The production build's `provenance-and-notices` close hook fails when `--outDir` is outside `apps/console`; the bundle itself is written.
+
+  | Script | Result |
+  | --- | --- |
+  | `sales-pricing-qa.mjs` | PASS (`{"passed":true}`; its "source-denial retry" step passed) |
+  | `fx-rounding-qa.mjs` | PASS |
+  | `collected-source-qa.mjs` | PASS (including "denied and failed read clearing" and neutral borders in six variants) |
+  | `billing-runs-qa.mjs` | PASS (36 captures, no faults) |
+  | `marketplace-qa.mjs` | PASS (24 captures, no faults) |
+  | `commitment-benefits-qa.mjs` | PASS |
+  | `allocation-policies-qa.mjs` | PASS |
+
+| Check | Command (from `apps/console` unless noted) | Result |
+| --- | --- | --- |
+| Unit tests | `npm test` | PASS: 1,789 tests, 1,784 passed, 0 failed, 5 skipped |
+| Typecheck | `npx tsc --noEmit` | PASS |
+| Build | `npm run build` | PASS; the existing chunk-size warning only |
+| Artifact hashes | `node tools/verify-build.mjs` | PASS: 440 hashes verified |
+| Design foundations | `npm run check --prefix tools/design` (repository root) | PASS: 8 immutable foundations |
+| Whitespace and comments | `git diff --check`; added lines scanned | PASS; none |
 
 ## Step 3a: signed-out state
 
@@ -158,7 +282,7 @@ Run in `/private/tmp/hyb4691` on branch `feat/HYB-469-step1-tokens` from `c274ee
 | Page and state captures (plan section 8, items 5 and 6) | Root captured 22 routes × EN/KO/AR at 1440 px and KO at 390 px before (main f540dced) and after, signed in with sample data and readers; row hover and input focus on home EN/KO/AR; primary-button focus reached by keyboard on users EN/KO/AR (3 px solid ring); home, closing and reconciliation at 320 px. The ui-designer reviewed a subset (see the step 1 review notes in the plan); the remaining routes were captured but not individually reviewed. Selected tab, notices, skeleton and empty states and the open review cluster were not captured separately. |
 | Computed checks | Select border rgb(141, 148, 156) on white 3.07:1; select height 44 px on a desktop pointer; `document.fonts` shows IBM Plex Sans, Sans KR and Sans Arabic 400/600 and Plex Mono loaded on EN, KO and AR; document scroll width 320 at 320 px on home, closing and reconciliation; no dt/dd overlap in the B03 totals on EN, KO and AR. `colour-qa`, `accessibility-qa`, `review-flow-qa`, `shell-qa` and `reflow-qa` were not run. |
 | The close-button reservation | Kept at the existing 112 px; not changed by step 1 |
-| ui-designer and code review | Pending |
+| ui-designer and code review | Design PASS WITH NOTES, follow-up PASS (merged in PR #719) |
 | Owner screen verification | Pending, after step 4 |
 
 ## Step 2: page header, tabs and chrome
@@ -216,7 +340,7 @@ Run in `/private/tmp/hyb4692` on branch `feat/HYB-469-step2-header` from `6e0780
 
 | Item | Status |
 | --- | --- |
-| Page and state captures (plan section 8, items 5 and 6) | Pending root capture: 22 routes × EN/KO/AR at 1440 px and KO at 390 px, 320 px reflow; signed-in header with the session cluster at 1440, 1280, 1024, 900, 768, 390 and 320 px; the review cluster at 1024 and 1023 px; selected tab, tab overflow scrolling at 390 and 320 px, selected rail item; primary-button and tab focus rings; the sign-in (`?service=api`) and entry (`#/login`, `#/activate`, `#/recover`) layouts in EN/KO/AR |
+| Page and state captures (plan section 8, items 5 and 6) | Root captured them before merge; see "Step 2 rendered checks by root" |
 | `review-flow-qa`, `shell-qa`, `accessibility-qa`, `colour-qa`, `reflow-qa`, `entry-qa` and the scripts that assert the review control size | Not run |
 | ui-designer and code review | First pass CHANGES REQUIRED from both; after the correction pass the design re-review is PASS WITH NOTES and the code re-review PASS |
 | Owner screen verification | Pending, after step 4 |
@@ -263,3 +387,9 @@ Captured with the step 2 bundle against the sample workspace and readers (signed
 - Keyboard focus on a tab: 3 px solid ring at -3 px. Review dialog: 16/24 controls and the 12 px gap.
 
 Not run: `review-flow-qa`, `shell-qa`, `accessibility-qa`, `colour-qa`, `reflow-qa`, `entry-qa`.
+
+### Step 3 reviews and rendered checks
+
+- **Reviews.** Design: CHANGES REQUIRED (S03 Checks column, P02 unknown codes, header composition), then PASS WITH NOTES; the header composition that varies with content is a step 4 item. Code: CHANGES REQUIRED (table media order, QA border masking, denied mapping records), then CHANGES REQUIRED (four QA scripts, P02 wrap outside tables), then PASS.
+- **Root captures.** 22 routes × EN/KO/AR at 1440 px and KO at 390 px with the sample workspace and readers; row hover paints every cell on reconciliation, source data, users (AR) and overview; no table cell spills into the next on imports, integrations (AR), allocations, cost pools and approvals; blocked controls transparent with `rgb(220, 225, 229)` border and `rgb(86, 97, 108)` text; denied state on U01 and B01 in EN, KO and AR with a mocked 403; S03 received files with data at 1440 px (table 1120 px in a 1120 px region, Checks on whole words) and at 1280 px (scrolls inside its region); P02 unknown codes rendered as isolated left-to-right codes; no entry overflow at 320 px.
+- **QA scripts.** `sales-pricing-qa`, `fx-rounding-qa`, `collected-source-qa`, `billing-runs-qa`, `marketplace-qa`, `commitment-benefits-qa` and `allocation-policies-qa` pass against a local sample reader (implementer's run). The other QA scripts were not run.

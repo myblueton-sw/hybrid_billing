@@ -5,7 +5,7 @@ import { stateText, type Evidence } from "./vocabulary";
 
 export type StateAction = { label: string; onPress?: () => void; href?: string; primary?: boolean; cancel?: boolean };
 
-export function StateView({ l, evidence, actions = [], axis, fromAction = false, headingLevel = 3, note, id }: {
+export function StateView({ l, evidence, actions = [], axis, fromAction = false, headingLevel = 3, note, id, guidance }: {
   l: Locale;
   evidence: Evidence;
   actions?: StateAction[];
@@ -14,6 +14,7 @@ export function StateView({ l, evidence, actions = [], axis, fromAction = false,
   headingLevel?: 2 | 3 | 4;
   note?: ReactNode;
   id?: string;
+  guidance?: string;
 }) {
   const text = stateText(evidence, l);
   const Heading = `h${headingLevel}` as "h3";
@@ -26,6 +27,13 @@ export function StateView({ l, evidence, actions = [], axis, fromAction = false,
         {axis && <span className="state-view-axis">{axis}</span>}
         {text.tag && <span className="state-view-tag" data-tag={text.tagKind}>{text.tagKind === "code" ? <bdi dir="ltr">{text.tag}</bdi> : text.tag}</span>}
       </div>
+      {evidence.kind === "loading" && (
+        <div className="state-view-skeleton" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </div>
+      )}
       {text.value && (
         <p className="state-view-value" aria-busy={evidence.kind === "loading" || undefined}>
           {evidence.kind === "loading" ? text.value : <bdi dir="ltr">{text.value}</bdi>}
@@ -42,7 +50,7 @@ export function StateView({ l, evidence, actions = [], axis, fromAction = false,
         </dl>
       )}
       {text.unbalanced && <p className="state-view-note state-view-unbalanced">{pick(l, misc.unbalanced)}</p>}
-      {(offered.length === 0 || evidence.kind === "signed-out" || evidence.kind === "session-ended") && <p className="state-view-note">{text.guidance}</p>}
+      {(offered.length === 0 || evidence.kind === "signed-out" || evidence.kind === "session-ended") && <p className="state-view-note">{guidance ?? text.guidance}</p>}
       {note && <p className="state-view-note">{note}</p>}
       {offered.length > 0 && (
         <div className="state-view-actions">

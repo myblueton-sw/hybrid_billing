@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { SignedOut, requeryBlock } from "../../../../shared/state-view/SignedOut";
+import { Denied, SignedOut, isDenied, requeryBlock } from "../../../../shared/state-view/SignedOut";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
 import SlowReadHint from "../../../../shared/SlowReadHint";
 import type { Locale } from "../../../../shared/types";
@@ -462,6 +462,11 @@ export default function Screen({
     >
       {current?.error === "unauthenticated" ? (
         <SignedOut l={l} />
+      ) : isDenied(current?.error) ? (
+        <>
+          <div className="b05-source-context">{toolbar}</div>
+          <Denied l={l} />
+        </>
       ) : current?.error ? (
         <>
           <div className="b05-source-context">{toolbar}</div>
@@ -653,7 +658,7 @@ export default function Screen({
                       )}
                     </p>
                   )}
-                  <button className="b05-primary" id="fx-preview" onClick={run}>
+                  <button className="primary b05-primary" id="fx-preview" onClick={run}>
                     {t(
                       l,
                       "Preview candidate",

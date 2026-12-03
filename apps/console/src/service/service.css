@@ -201,7 +201,7 @@
   }
   .service-entry .service-footer-group {
     flex-direction: row;
-    gap: var(--space-16);
+    gap: var(--space-8) var(--space-16);
   }
   .service-entry .service-footer-group > * {
     inline-size: auto;

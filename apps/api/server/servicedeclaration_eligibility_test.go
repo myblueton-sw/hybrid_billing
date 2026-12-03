@@ -144,7 +144,9 @@ func TestServiceDeclarationContractUsesAcceptanceDateNotFinalScheduledState(t *t
 	root := f.as(AdminLogin)
 	sequence, err := f.s.lifecycles.Sequence(SampleWorkspace, "sample-contract-01")
 	f.must(err)
-	_, err = f.s.lifecycles.Amend(SampleWorkspace, "sample-contract-01", sequence, "future-suspend", nil, []contracts.Event{{ID: "scheduled-suspension", Kind: contracts.Suspend, From: contractDay(2026, 11, 17)}}, "", nil)
+	err = testContractWrite(f.s, func() error {
+		return errOf(f.s.lifecycles.Amend(SampleWorkspace, "sample-contract-01", sequence, "future-suspend", nil, []contracts.Event{{ID: "scheduled-suspension", Kind: contracts.Suspend, From: contractDay(2026, 11, 17)}}, "", nil))
+	})
 	f.must(err)
 	svc := f.newService(root, "timed")
 	f.issued(root, svc, "1")

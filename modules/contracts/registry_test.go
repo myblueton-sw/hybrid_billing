@@ -19,7 +19,20 @@ type book struct {
 	writes *int
 }
 
+type discard struct{}
+
+func (discard) Record(Op) error { return nil }
+
 func open(t testing.TB, limits Limits) book {
+	t.Helper()
+	b := unrestored(t, limits)
+	if err := b.r.Restore(nil, discard{}); err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func unrestored(t testing.TB, limits Limits) book {
 	t.Helper()
 	now := time.Date(2026, 11, 13, 9, 0, 0, 0, time.UTC)
 	registry, err := NewRegistry(limits, func() time.Time {

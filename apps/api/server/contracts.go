@@ -533,6 +533,9 @@ type lifecycleCommand struct {
 
 func (h lifecycleCommand) Resolve(workspace, target string) (commands.Target, commands.Resolution) {
 	s := h.s
+	if s.lifecycles == nil || s.lifecycles.Failed() {
+		return commands.Target{}, commands.Unavailable
+	}
 	if workspace != s.bootWorkspace || s.contracts.get(workspace, target) == nil {
 		return commands.Target{}, commands.NotFound
 	}
@@ -556,22 +559,24 @@ func (h lifecycleCommand) Apply(ctx commands.Context) (commands.Outcome, error) 
 	write := newWrite()
 	today := contractToday(s.clock())
 	var fields map[string]string
-	switch h.kind {
-	case "withdraw":
-		fields, err = h.withdraw(ctx, m, seq, write, today)
-	case "evidence":
-		err = h.evidence(ctx, m, seq, write, today)
-	case "settle":
-		err = h.settle(ctx, m, seq, write, today)
-	case "reopen":
-		err = h.reopen(ctx, m, seq, write)
-	default:
-		fields, err = h.add(ctx, m, seq, write, today)
-	}
+	err = s.contractWrite(m.workspace, m.id, write, contractEntry{Actor: ctx.User, Reason: ctx.Rationale}, func() (err error) {
+		switch h.kind {
+		case "withdraw":
+			fields, err = h.withdraw(ctx, m, seq, write, today)
+		case "evidence":
+			err = h.evidence(ctx, m, seq, write, today)
+		case "settle":
+			err = h.settle(ctx, m, seq, write, today)
+		case "reopen":
+			err = h.reopen(ctx, m, seq, write)
+		default:
+			fields, err = h.add(ctx, m, seq, write, today)
+		}
+		return err
+	})
 	if err != nil {
 		return commands.Outcome{}, err
 	}
-	s.contracts.note(m.workspace, m.id, write, ctx.User, ctx.Rationale)
 	settlement, _ := s.lifecycles.Settlement(m.workspace, m.id, seq+1)
 	if fields == nil {
 		fields = map[string]string{}
@@ -582,6 +587,12 @@ func (h lifecycleCommand) Apply(ctx commands.Context) (commands.Outcome, error) 
 
 func mapContract(err error, rejected commands.Code, fields ...string) error {
 	switch {
+	case errors.Is(err, errContractTooLarge):
+		return refuse(commands.InvalidRequest)
+	case errors.Is(err, errContractReserve):
+		return refuse(commands.PrerequisiteFailed)
+	case errors.Is(err, contracts.ErrJournal):
+		return refuse(commands.DependencyUnavailable)
 	case errors.Is(err, contracts.ErrRejected):
 		return refuse(rejected, fields...)
 	case errors.Is(err, contracts.ErrState):

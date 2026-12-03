@@ -492,3 +492,21 @@ Change review of step 6a: CHANGES REQUIRED, corrected in the same step. A held c
 - **Step 12.** The `vm_collect` queue command and the capacity and checkpoint reads are public contract.
 
 Re-review of the 6a corrections: APPROVE WITH NOTES. Further 6b items: a refused window's intake artifact is marked unavailable, or registration moves after a successful `ApplyWindow`; a test for `AccessLost(permission_withdrawn)` on a capability withdrawn mid-run and its resume. Step 12 shows refused windows in the checkpoints read.
+
+## Step 6b review carry-forwards
+
+Change review (security, tenant, financial, public contract): APPROVE WITH NOTES. The provenance rule that reports `not_countable` instead of `superseded` when the effective collection redelivered a fact but is not countable is correct; it only chooses between two non-billable standings. `vmhistory.collection_abandon` is accepted as a single-person command with the `operate_collections` right, consistent with `connectors.collection_abandon`.
+
+Deviations recorded:
+
+- **C5 is stricter than section 2.** A second fact-history binding of one source in one workspace is refused at bind and at every standing check, also for synthetic sources, because checkpoints are keyed by workspace and source. The bind check is skipped in replay because refused binds are never journaled.
+- **C6 keeps every `vmday-` collection from eviction by prefix.** Collection IDs are server-generated, so the prefix cannot be forged; the effect is keeping too much. Step 11 replaces it with the origin check.
+- **A withdrawn capability never resumes a day.** A collection is pinned to the capability revision it started under, so renewing the declaration does not resume it; the day stands `collection_running` until it is abandoned and then re-collected under the current declaration. The alert names that remedy. The 6a carry-forward "and its resume" is met for lost read access only.
+- **Reason codes differ by moment.** A withdrawal found before a window reports `resume_not_permitted`; one found during a window reports `not_permitted`. Both interrupt the collection with `AccessLost(permission_withdrawn)`.
+- **Deferred before any queue path.** The events stream is fetched and checkpointed without producing facts; window size, lag and the 16 attempts are constants; skipped-sample counts are not durable.
+
+Conditions:
+
+- **Before any queue path (step 12).** Events translated or not collected; window settings or recorded deviations; durable and visible skipped-sample counts; refuse fetch-history targets in `connectors.collection_*` (abandon, resume, hold, adopt and retire proposals) or route them through vmhistory with share measurement and no Adopt; optionally require a rebased checkpoint to start on a UTC day boundary.
+- **Step 11.** Replace the prefix keep with the C6 origin check.
+- **Step 12.** A negative test of `vmhistory.collection_abandon` with an ID that exists only in another workspace; non-console and AI actors; show `resume_not_permitted` days and refused windows in the checkpoints read.

@@ -31,7 +31,7 @@ const (
 	vmNotReady       = "window_not_ended"
 	vmInventoryAhead = "inventory_pending"
 	vmAbandoned      = "collection_abandoned"
-	vmResumeRefused  = "resume_refused"
+	vmResumeDenied   = "resume_not_permitted"
 	vmAccessLost     = "access_lost"
 	vmReadFailed     = "read_failed"
 	vmWindowRefused  = "window_refused"
@@ -82,7 +82,7 @@ func vmCollectKindEntry() jobKind {
 
 func (s *Server) queueVMCollection(workspace, connection string) (string, error) {
 	if err := s.connectors.Recheck(workspace, connection); err != nil {
-		return "", collectRefusal{Reason: collectUnbound, Cause: err}
+		return "", vmUnbound(err)
 	}
 	s.vmSequence++
 	id := vmCollectPrefix + strconv.FormatInt(s.clock().UnixNano(), 36) + "-" + strconv.FormatUint(s.vmSequence, 10)
@@ -124,14 +124,19 @@ func (s *Server) drainVMCollect() int {
 			s.domain.Unlock()
 		}
 		result, err := s.vmCollector.run(context.Background(), req)
-		if err == nil && result.stopped(vmCapacity) {
-			err = collectRefusal{Reason: vmCapacity}
+		for _, reason := range []string{vmCapacity, vmResumeDenied} {
+			if err == nil && result.stopped(reason) {
+				err = collectRefusal{Reason: reason}
+			}
 		}
 		s.domain.Lock()
 		if err != nil {
 			reason := collectFailure(err)
-			if reason == vmCapacity {
+			switch reason {
+			case vmCapacity:
 				s.log.Warn("vm_collection_capacity", "job", req.ID, "alert", vmCapacityAlert())
+			case vmResumeDenied:
+				s.log.Warn("vm_collection_resume_not_permitted", "job", req.ID, "alert", vmResumeAlert())
 			}
 			_, _ = s.jobs.Fail(lease.Ref(), reason, true)
 		} else {
@@ -201,6 +206,8 @@ func (v *vmCollector) prepare(req vmRequest) (*vmRun, error) {
 	s := v.s
 	s.domain.Lock()
 	defer s.domain.Unlock()
+	before := s.vmShares.sizes(s)
+	defer s.vmShares.measure(s, before)
 	book := s.vmHistory
 	switch {
 	case book == nil || book.registry.Failed():
@@ -214,18 +221,23 @@ func (v *vmCollector) prepare(req vmRequest) (*vmRun, error) {
 	if err != nil {
 		return nil, collectRefusal{Reason: collectUnbound, Cause: err}
 	}
+	stated := bound.Binding
+	source := connectors.EnvelopeSource(stated.Provider, stated.SourceAccount)
 	if err := s.connectors.Recheck(req.Workspace, req.Connection); err != nil {
-		return nil, collectRefusal{Reason: collectUnbound, Cause: err}
+		v.settleRetired(req.Workspace, req.Connection, source)
+		return nil, vmUnbound(err)
+	}
+	if stop := v.settleRetired(req.Workspace, req.Connection, source); stop != "" {
+		return nil, collectRefusal{Reason: stop}
 	}
 	if !s.roles.reading(req.Workspace, req.Connection) {
 		return nil, collectRefusal{Reason: collectReaderMissing}
 	}
-	stated := bound.Binding
 	if stated.Provider != vcentersim.Provider {
 		return nil, collectRefusal{Reason: collectNoAdapter}
 	}
 	if !v.permitted(stated) {
-		return nil, collectRefusal{Reason: collectNotPermit}
+		return nil, collectRefusal{Reason: v.withdrawn(req)}
 	}
 	active, err := book.registry.ActiveProfile()
 	if err != nil {
@@ -234,7 +246,7 @@ func (v *vmCollector) prepare(req vmRequest) (*vmRun, error) {
 	if err := book.registry.Admit(req.Workspace); err != nil {
 		return nil, vmRegistryRefusal(err)
 	}
-	return &vmRun{v: v, req: req, binding: stated, source: connectors.EnvelopeSource(stated.Provider, stated.SourceAccount), streams: profileStreams(active.Profile),
+	return &vmRun{v: v, req: req, binding: stated, source: source, streams: profileStreams(active.Profile),
 		retention: sampleRetention(active.Profile), gate: s.collector.gate(req.Workspace, stated.Provider), result: vmResult{ID: req.ID}}, nil
 }
 

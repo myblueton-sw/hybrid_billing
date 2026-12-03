@@ -119,6 +119,9 @@ func (j *judge) of(origins []Origin) Standing {
 		}
 		answers[answer] = true
 	}
+	if answers[NotCountable] {
+		delete(answers, Superseded)
+	}
 	for _, standing := range standingOrder {
 		if answers[standing] {
 			return standing

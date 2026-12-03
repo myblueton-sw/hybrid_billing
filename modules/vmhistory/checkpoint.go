@@ -18,6 +18,7 @@ type Checkpoint struct {
 	To         time.Time `json:"to,omitempty"`
 	Collection string    `json:"collection,omitempty"`
 	Expired    bool      `json:"expired,omitempty"`
+	Rebased    bool      `json:"rebased,omitempty"`
 }
 
 func (s Stream) known() bool {
@@ -92,7 +93,7 @@ func (r *Registry) PutCheckpoint(workspaceID, name string, stated Checkpoint) (b
 	switch {
 	case found && held == given:
 		return false, nil
-	case found && !given.From.Equal(held.To):
+	case found && !given.From.Equal(held.To) && (!given.Rebased || given.Collection == held.Collection):
 		return false, ErrRejected
 	}
 	op := Op{Kind: OpCheckpoint, At: now, Workspace: workspaceID, Source: name, Checkpoint: &given}

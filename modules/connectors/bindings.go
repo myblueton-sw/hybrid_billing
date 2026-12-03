@@ -194,6 +194,9 @@ func (r *Registry) doBind(workspace string, stated Binding) (BindingView, error)
 	if err := r.admissible(workspace, stated); err != nil {
 		return BindingView{}, err
 	}
+	if held != nil && !r.replaying && r.boundElsewhere(held, stated) {
+		return BindingView{}, Refusal{Reason: ReasonSourceBoundElsewhere}
+	}
 	if held != nil {
 		for _, other := range held.bindings {
 			if stated.TrustConnection != "" && other.stated.TrustConnection == stated.TrustConnection && other.stated.Provider != stated.Provider {
@@ -253,10 +256,24 @@ func (r *Registry) Recheck(workspace, connection string) error {
 	return r.standing(workspace, link)
 }
 
+func (r *Registry) boundElsewhere(held *space, stated Binding) bool {
+	if !listed(r.profiles[stated.Profile].Kinds, SourceHistory) {
+		return false
+	}
+	for _, other := range held.bindings {
+		if other.stated.Connection != stated.Connection && !other.retired && other.stated.Provider == stated.Provider && other.stated.SourceAccount == stated.SourceAccount {
+			return true
+		}
+	}
+	return false
+}
+
 func (r *Registry) standing(workspace string, link *bound) error {
 	switch {
 	case link.retired:
 		return Refusal{Reason: ReasonBindingRetired}
+	case r.spaces[workspace] != nil && r.boundElsewhere(r.spaces[workspace], link.stated):
+		return Refusal{Reason: ReasonSourceBoundElsewhere}
 	case link.stated.Mode == ModeProvider && !r.approved(workspace, link.stated.TrustConnection):
 		return Refusal{Reason: ReasonTrustUnapproved}
 	}

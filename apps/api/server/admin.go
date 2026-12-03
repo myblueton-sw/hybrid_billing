@@ -482,6 +482,7 @@ func (s *Server) registerUsers() error {
 	definitions = append(definitions, s.licenseTrustDefinitions()...)
 	definitions = append(definitions, s.preservationDefinitions()...)
 	definitions = append(definitions, s.connectorDefinitions()...)
+	definitions = append(definitions, s.vmHistoryDefinitions()...)
 	definitions = append(definitions, s.intakeDefinitions()...)
 	definitions = append(definitions, s.normalizeDefinitions()...)
 	definitions = append(definitions, s.reconcileDefinitions()...)

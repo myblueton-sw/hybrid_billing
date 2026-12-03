@@ -1,7 +1,9 @@
 package vmhistory
 
 import (
+	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -253,5 +255,50 @@ func TestAProfileUnitChangeForAHeldCounterRefusesTheWindow(t *testing.T) {
 	readings, err := h.r.Readings("ws1", "vc-1", "host-a:power.energy.summation:psu-1", time.Time{}, 10)
 	if err != nil || len(readings.Items) != 1 {
 		t.Errorf("readings after the refused window %+v %v", readings, err)
+	}
+}
+
+func TestARebasedCheckpointStartsAnotherCollectionElsewhere(t *testing.T) {
+	h, journal := journaled(t, journalSettings(), Ports{Collections: collections{}})
+	if err := h.r.Admit("ws1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.r.PutCheckpoint("ws1", "vc-1", mark(StreamSamples, 0, 5)); err != nil {
+		t.Fatal(err)
+	}
+	rebased := func(fromHour, toHour int, collection string) Checkpoint {
+		return alter(mark(StreamSamples, fromHour, toHour), func(c *Checkpoint) { c.Collection, c.Rebased = collection, true })
+	}
+	for name, given := range map[string]Checkpoint{
+		"a rebase by the same collection": rebased(0, 1, "col-1"),
+		"a jump without the rebase":       alter(mark(StreamSamples, 24, 25), func(c *Checkpoint) { c.Collection = "col-2" }),
+		"a rebase that is not formed":     rebased(3, 2, "col-2"),
+	} {
+		if _, err := h.r.PutCheckpoint("ws1", "vc-1", given); err != ErrRejected && err != ErrInvalid {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	back := rebased(0, 1, "col-2")
+	if changed, err := h.r.PutCheckpoint("ws1", "vc-1", back); err != nil || !changed {
+		t.Fatalf("a re-collection from the day start: %v %v", changed, err)
+	}
+	if _, err := h.r.PutCheckpoint("ws1", "vc-1", alter(mark(StreamSamples, 1, 2), func(c *Checkpoint) { c.Collection = "col-2" })); err != nil {
+		t.Fatalf("the re-collection advances: %v", err)
+	}
+	ahead := rebased(48, 49, "col-3")
+	if changed, err := h.r.PutCheckpoint("ws1", "vc-1", ahead); err != nil || !changed {
+		t.Fatalf("a rebind past the checkpoint: %v %v", changed, err)
+	}
+	if held, err := h.r.CheckpointOf("ws1", "vc-1", StreamSamples); err != nil || held != ahead {
+		t.Errorf("the checkpoint %+v %v", held, err)
+	}
+	r, _, err := restart(t, h.clock, journal.ops(t), journalSettings(), Ports{})
+	if err != nil || r.state() != h.r.state() {
+		t.Fatalf("the replay: %v", err)
+	}
+	plain, _ := json.Marshal(mark(StreamSamples, 0, 1))
+	moved, _ := json.Marshal(back)
+	if strings.Contains(string(plain), "rebased") || !strings.Contains(string(moved), `"rebased":true`) {
+		t.Errorf("the rebase encoding %s %s", plain, moved)
 	}
 }

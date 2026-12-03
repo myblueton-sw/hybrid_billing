@@ -42,6 +42,7 @@ func jobKindTable() map[string]jobKind {
 			action: gate.RevokeAccessInBulk, startedBy: "bulk_revocation.execute"},
 		reconcileKind: reconcileKindEntry(),
 		collectKind:   collectKindEntry(),
+		vmCollectKind: vmCollectKindEntry(),
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/sourceenvelope"
 	"github.com/myblueton-sw/hybrid_billing/modules/sourcesim"
 	"github.com/myblueton-sw/hybrid_billing/modules/trust"
+	"github.com/myblueton-sw/hybrid_billing/modules/vcentersim"
 	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
 )
 
@@ -31,7 +32,10 @@ const (
 	trustBody          = 16 << 20
 )
 
-var simulatorDigest = sourcesim.Fixture
+var (
+	simulatorDigest = sourcesim.Fixture
+	vcenterDigest   = vcentersim.Fixture
+)
 
 var connectorSettings = []AccessSetting{
 	{"connector_calls_per_minute", "connector-calls-per-minute", "calls per provider and workspace", 60, 1, 6000, func(s *AccessSettings) *int { return &s.ConnectorCallsPerMinute }},
@@ -62,7 +66,7 @@ func (s AccessSettings) connectorLimits() connectors.Limits {
 }
 
 func (s AccessSettings) connectorConfig() connectors.Config {
-	return connectors.Config{Simulators: map[string]string{sourcesim.Provider: simulatorDigest()}, AllowVerified: false,
+	return connectors.Config{Simulators: map[string]string{sourcesim.Provider: simulatorDigest(), vcentersim.Provider: vcenterDigest()}, AllowVerified: false,
 		Validity: time.Duration(s.ConnectorEvidenceDays) * 24 * time.Hour, SubjectKey: connectors.SubjectKey(s.ConnectorSubjectKey), ValidateAttempts: s.ConnectorValidateAttempts,
 		CountStale: s.ConnectorCountStale == 1, CountWithdrawn: s.ConnectorCountWithdrawn == 1}
 }
@@ -105,6 +109,11 @@ func (s *Server) buildConnectors(settings AccessSettings) error {
 		return err
 	}
 	s.collector = newCollector(s, settings.collectorLimits(), map[string]connectors.Adapter{sourcesim.Provider: simulator})
+	reader, err := vcentersim.New(vcentersim.FaultPlan{}, s.clock)
+	if err != nil {
+		return err
+	}
+	s.vmCollector = &vmCollector{s: s, reader: reader}
 	return nil
 }
 

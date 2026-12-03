@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 func roomyVMHistory() AccessSettings {
 	access := DefaultAccessSettings()
 	access.VMSources, access.VMWorkspaces, access.VMHistoryArtifacts, access.VMHistoryJournalMiB, access.VMWorkspaceJournalMiB = 1, 1, 1000000, 4096, 1
+	access.IntakeJournalMiB, access.ConnectorJournalMiB, access.ConnectorCollections = 4096, 4096, 1000000
 	return access
 }
 
@@ -20,11 +22,19 @@ func TestVMHistorySettingsRanges(t *testing.T) {
 	if len(VMHistorySettingList()) != 16 {
 		t.Fatalf("vm history settings %d", len(VMHistorySettingList()))
 	}
+	unreachable := map[string]string{"vm_workspaces 4096": "vm_intake_journal_share"}
 	for _, setting := range VMHistorySettingList() {
 		for _, value := range []int{setting.Min, setting.Max} {
 			access := roomyVMHistory()
 			setting.Set(&access, value)
-			if err := access.validate(); err != nil {
+			err := access.validate()
+			if share, known := unreachable[fmt.Sprintf("%s %d", setting.Name, value)]; known {
+				if !errors.Is(err, ErrConfig) || !strings.HasSuffix(err.Error(), share) {
+					t.Errorf("%s %d beyond the largest journal share: %v", setting.Name, value, err)
+				}
+				continue
+			}
+			if err != nil {
 				t.Errorf("%s %d: %v", setting.Name, value, err)
 			}
 		}
@@ -99,6 +109,7 @@ func TestEachOverBudgetVMHistoryConfigurationIsRefusedAtStart(t *testing.T) {
 	access := DefaultAccessSettings()
 	access.VMWorkspaceJournalMiB, access.VMWorkspaces, access.VMHistoryJournalMiB = 1024, 4, 4096
 	access.VMSources, access.VMHistoryArtifacts = 3, 3*vmArtifactsPerSourceYear
+	access.IntakeJournalMiB, access.ConnectorJournalMiB = 1024, 1024
 	s, err := New(Config{Data: t.TempDir() + "/d", Seed: SeedNone, Access: access})
 	if err != nil {
 		t.Fatalf("a configuration exactly at its budgets: %v", err)

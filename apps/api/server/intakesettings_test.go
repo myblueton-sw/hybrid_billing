@@ -28,7 +28,14 @@ func TestIntakeSettingsRanges(t *testing.T) {
 				access.IntakeRecords = 100000000
 			}
 			setting.Set(&access, value)
-			if err := access.validate(); err != nil {
+			err := access.validate()
+			if setting.Name == "intake_journal_max_mib" && value == setting.Min {
+				if !errors.Is(err, ErrConfig) || !strings.HasSuffix(err.Error(), "vm_intake_journal_share") {
+					t.Errorf("an intake journal below a year of vm history windows: %v", err)
+				}
+				continue
+			}
+			if err != nil {
 				t.Errorf("%s %d: %v", setting.Name, value, err)
 			}
 		}

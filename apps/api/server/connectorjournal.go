@@ -140,13 +140,27 @@ func (s *Server) openConnectorJournal() (bool, error) {
 		return false, err
 	}
 	s.connectorJournal = journal
+	s.vmShares.add(0, vmConnectorUse(read.ops, read.spends))
 	s.collector.restore(read.spends, read.resets, journal)
 	for _, running := range s.connectors.Running() {
-		if err := s.connectors.Abandon(running.Workspace, running.ID, connectors.Restarted); err != nil {
+		if err := s.settleAtStart(running); err != nil {
 			return false, fmt.Errorf("%w: connector journal: %w", ErrStart, err)
 		}
 	}
 	return false, nil
+}
+
+func (s *Server) settleAtStart(running connectors.Running) error {
+	view, err := s.connectors.Collection(running.Workspace, running.ID)
+	switch {
+	case err != nil:
+		return err
+	case view.Spec.Operation == connectors.FetchVMHistory && view.State == connectors.Interrupted:
+		return nil
+	case view.Spec.Operation == connectors.FetchVMHistory && view.State == connectors.Collecting:
+		return s.connectors.AccessLost(running.Workspace, running.ID, view.Interruption+1, connectors.ProcessRestarted)
+	}
+	return s.connectors.Abandon(running.Workspace, running.ID, connectors.Restarted)
 }
 
 func (c *collector) restore(spends []string, resets []bool, journal *appendjournal.Journal) {

@@ -368,6 +368,9 @@ func (s AccessSettings) validate() error {
 	if name := s.vmHistoryError(); name != "" {
 		return settingError(name)
 	}
+	if name := s.vmSharedJournalError(); name != "" {
+		return settingError(name)
+	}
 	switch {
 	case s.SessionRecordBudget < 1+3*s.SessionSelectionTargets:
 		return settingError("session_record_references")
@@ -419,6 +422,11 @@ var settingNotes = map[string]string{
 	"intake_vm_history_artifacts":         "; start is refused below vm_sources × 17885, one year of window artifacts",
 	"vm_intake_journal_share":             "; one year of VM history must fit: vm_workspaces × vm_sources × 17885 artifacts × 1024 bytes within this percent of intake_journal_max_mib",
 	"vm_connector_journal_share":          "; one year of VM history must fit: vm_workspaces × vm_sources × 11534000 bytes within this percent of connector_journal_max_mib",
+	"intake_journal_max_mib":              "; start is refused unless one year of VM history fits: vm_workspaces × vm_sources × 17885 artifacts × 1024 bytes within vm_intake_journal_share percent of it",
+	"connector_journal_max_mib":           "; start is refused unless one year of VM history fits: vm_workspaces × vm_sources × 11534000 bytes within vm_connector_journal_share percent of it",
+	"connector_collections":               "; start is refused below vm_sources × 1095, one year of VM history day collections per workspace",
+	"vm_workspaces":                       "; start is refused unless one year of VM history fits within vm_intake_journal_share and vm_connector_journal_share: vm_workspaces × vm_sources × 17885 artifacts × 1024 bytes of intake_journal_max_mib and vm_workspaces × vm_sources × 11534000 bytes of connector_journal_max_mib",
+	"vm_sources":                          "; start is refused unless one year of VM history fits within vm_intake_journal_share and vm_connector_journal_share (vm_workspaces × vm_sources × 17885 artifacts × 1024 bytes of intake_journal_max_mib; vm_workspaces × vm_sources × 11534000 bytes of connector_journal_max_mib) and connector_collections is at least vm_sources × 1095",
 	"org_hierarchy_depth":                 "; ancestors on a dated hierarchy chain; 2 allows account → unit → legal entity and refuses account → unit → unit → legal entity",
 }
 

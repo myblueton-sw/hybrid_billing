@@ -64,7 +64,7 @@ func TestContractWriteLimitKeepsReserve(t *testing.T) {
 	f := setup(t, SeedSample).ready()
 	root := f.as(AdminLogin)
 	f.s.lifecycleLimits = contracts.Limits{Workspaces: 1, Contracts: 10, Writes: 2, Reserve: 1, Batch: 8}
-	small, err := contracts.NewRegistry(f.s.lifecycleLimits, f.s.clock)
+	small, err := restoredRegistry(f.s.lifecycleLimits, f.s.clock)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestContractSeedFailures(t *testing.T) {
 		if err := s.seedOrganizations(); err != nil {
 			t.Fatal(err)
 		}
-		s.lifecycles, _ = contracts.NewRegistry(limits, s.clock)
+		s.lifecycles, _ = restoredRegistry(limits, s.clock)
 		return s
 	}
 	wide := ContractLimits()
@@ -195,7 +195,7 @@ func TestContractHintsAtLimitsAndHorizon(t *testing.T) {
 	f := setup(t, SeedSample).ready()
 	root := f.as(AdminLogin)
 	limits := ContractLimits()
-	small, _ := contracts.NewRegistry(limits, f.s.clock)
+	small, _ := restoredRegistry(limits, f.s.clock)
 	f.s.lifecycles = small
 	id := "sample-contract-01"
 	start := contracts.Event{ID: "ev-s", Kind: contracts.Start, From: contractDay(2026, 1, 1), Revision: 1}
@@ -242,7 +242,7 @@ func TestContractReserveForSuspendAndReopen(t *testing.T) {
 	f := setup(t, SeedSample).ready()
 	root := f.as(AdminLogin)
 	f.s.lifecycleLimits = contracts.Limits{Workspaces: 1, Contracts: 10, Writes: 3, Reserve: 2, Batch: 8}
-	small, _ := contracts.NewRegistry(f.s.lifecycleLimits, f.s.clock)
+	small, _ := restoredRegistry(f.s.lifecycleLimits, f.s.clock)
 	f.s.lifecycles = small
 	id := "sample-contract-04"
 	events := []contracts.Event{{ID: "ev-s", Kind: contracts.Start, From: contractDay(2026, 2, 1), Revision: 1}, {ID: "ev-e", Kind: contracts.End, From: contractDay(2026, 8, 1)}}
@@ -300,7 +300,9 @@ func TestContractReadFailsClosed(t *testing.T) {
 	f.s.contracts.byKey[planKey(SampleWorkspace, "sample-contract-01")].profile = "sample-profile-north"
 	id := "sample-contract-05"
 	seq, _ := f.s.lifecycles.Sequence(SampleWorkspace, id)
-	if _, err := f.s.lifecycles.Amend(SampleWorkspace, id, seq, "cw-empty", []string{"ev-05-start"}, nil, "", nil); err != nil {
+	if err := testContractWrite(f.s, func() error {
+		return errOf(f.s.lifecycles.Amend(SampleWorkspace, id, seq, "cw-empty", []string{"ev-05-start"}, nil, "", nil))
+	}); err != nil {
 		t.Fatal(err)
 	}
 	f.code(t, "empty list", f.contractsRead(root, ""), 503, "dependency_unavailable")
@@ -337,7 +339,7 @@ func TestContractHintMutantsKilled(t *testing.T) {
 	g := setup(t, SeedSample).ready()
 	admin := g.as(AdminLogin)
 	g.s.lifecycleLimits = contracts.Limits{Workspaces: 1, Contracts: 10, Writes: 3, Reserve: 2, Batch: 8}
-	small, _ := contracts.NewRegistry(g.s.lifecycleLimits, g.s.clock)
+	small, _ := restoredRegistry(g.s.lifecycleLimits, g.s.clock)
 	g.s.lifecycles = small
 	target := "sample-contract-02"
 	events := []contracts.Event{{ID: "ev-s", Kind: contracts.Start, From: contractDay(2026, 1, 1), Revision: 1}, {ID: "ev-e", Kind: contracts.End, From: contractDay(2026, 11, 16)}}

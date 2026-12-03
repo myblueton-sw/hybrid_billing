@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math/rand"
 	"strings"
 	"testing"
@@ -49,7 +50,7 @@ func (m *tape) ops(t testing.TB) []Op {
 
 func recorded(t testing.TB, limits Limits) (book, *tape) {
 	t.Helper()
-	b := open(t, limits)
+	b := unrestored(t, limits)
 	journal := &tape{}
 	if err := b.r.Restore(nil, journal); err != nil {
 		t.Fatal(err)
@@ -63,7 +64,7 @@ func restored(t testing.TB, limits Limits, ops []Op) (*Registry, error) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return registry, registry.Restore(ops, nil)
+	return registry, registry.Restore(ops, discard{})
 }
 
 func sampleHistory(t testing.TB) (book, *tape) {
@@ -317,11 +318,12 @@ func TestRestoreRefusesARecordThatDoesNotReplay(t *testing.T) {
 	for _, c := range []struct {
 		name   string
 		limits Limits
+		limit  string
 	}{
-		{"fewer workspaces", Limits{Workspaces: 1, Contracts: 3, Writes: 60, Reserve: 2, Batch: 6}},
-		{"fewer contracts", Limits{Workspaces: 2, Contracts: 1, Writes: 60, Reserve: 2, Batch: 6}},
-		{"fewer writes", Limits{Workspaces: 2, Contracts: 3, Writes: 7, Reserve: 1, Batch: 6}},
-		{"smaller batches", Limits{Workspaces: 2, Contracts: 3, Writes: 60, Reserve: 2, Batch: 1}},
+		{"fewer workspaces", Limits{Workspaces: 1, Contracts: 3, Writes: 60, Reserve: 2, Batch: 6}, LimitWorkspaces},
+		{"fewer contracts", Limits{Workspaces: 2, Contracts: 1, Writes: 60, Reserve: 2, Batch: 6}, LimitContracts},
+		{"fewer writes", Limits{Workspaces: 2, Contracts: 3, Writes: 7, Reserve: 1, Batch: 6}, LimitWrites},
+		{"smaller batches", Limits{Workspaces: 2, Contracts: 3, Writes: 60, Reserve: 2, Batch: 1}, LimitBatch},
 	} {
 		if c.name == "fewer workspaces" {
 			other := append(append([]Op(nil), ops...), ops[9])
@@ -329,12 +331,16 @@ func TestRestoreRefusesARecordThatDoesNotReplay(t *testing.T) {
 			if _, err := restored(t, testLimits, other); err != nil {
 				t.Fatalf("a second workspace: %v", err)
 			}
-			if _, err := restored(t, c.limits, other); !errors.Is(err, ErrJournal) {
+			_, err := restored(t, c.limits, other)
+			var over *LimitError
+			if !errors.As(err, &over) || over.Limit != c.limit {
 				t.Errorf("%s: %v", c.name, err)
 			}
 			continue
 		}
-		if _, err := restored(t, c.limits, ops); !errors.Is(err, ErrJournal) {
+		registry, err := restored(t, c.limits, ops)
+		var over *LimitError
+		if !errors.As(err, &over) || !errors.Is(err, ErrJournal) || !registry.Failed() || over.Limit != c.limit {
 			t.Errorf("%s: %v", c.name, err)
 		}
 	}
@@ -345,9 +351,16 @@ func TestRestoreRefusesARecordThatDoesNotReplay(t *testing.T) {
 	if err := used.r.Restore(nil, nil); !errors.Is(err, ErrConflict) {
 		t.Errorf("a second restore: %v", err)
 	}
-	written := open(t, testLimits)
-	written.want("the start", written.amend("", nil, "a start 2026-06-01 1"), nil)
-	if err := written.r.Restore(nil, nil); !errors.Is(err, ErrConflict) {
+	early := unrestored(t, testLimits)
+	early.want("a write before the restore", early.amend("", nil, "a start 2026-06-01 1"), ErrJournal)
+	if err := early.r.Restore(nil, nil); !errors.Is(err, ErrInvalid) || early.r.Failed() {
+		t.Errorf("a restore without a recorder: %v", err)
+	}
+	early.want("a write after a restore without a recorder", early.amend("", nil, "a start 2026-06-01 1"), ErrJournal)
+	if err := early.r.Restore(ops[:1], discard{}); err != nil {
+		t.Errorf("a restore after refused writes: %v", err)
+	}
+	if err := early.r.Restore(nil, discard{}); !errors.Is(err, ErrConflict) {
 		t.Errorf("a restore into a registry that holds writes: %v", err)
 	}
 	var none *Registry
@@ -356,5 +369,65 @@ func TestRestoreRefusesARecordThatDoesNotReplay(t *testing.T) {
 	}
 	if err := (&Registry{}).Restore(nil, nil); !errors.Is(err, ErrInvalid) {
 		t.Errorf("a registry that is not built: %v", err)
+	}
+}
+
+type refusing struct {
+	tape
+	refuse bool
+}
+
+func (m *refusing) Record(op Op) error {
+	if m.refuse {
+		return fmt.Errorf("%w: too large", ErrNotRecorded)
+	}
+	return m.tape.Record(op)
+}
+
+func TestARecorderRefusalLeavesTheRegistryWorking(t *testing.T) {
+	b := unrestored(t, testLimits)
+	journal := &refusing{}
+	if err := b.r.Restore(nil, journal); err != nil {
+		t.Fatal(err)
+	}
+	b.want("the start", b.amend("", nil, "a start 2026-06-01 1"), nil)
+	journal.refuse = true
+	if err := b.amend("", nil, "b suspend 2026-07-01"); !errors.Is(err, ErrNotRecorded) || errors.Is(err, ErrJournal) || b.r.Failed() {
+		t.Fatalf("a refused record: %v %v", err, b.r.Failed())
+	}
+	if b.sequence() != 1 || b.life(1) != "a start 2026-06-01 1; " {
+		t.Errorf("a refused record changed the registry: %d %q", b.sequence(), b.life(1))
+	}
+	journal.refuse = false
+	b.want("a write after a refusal", b.amend("", nil, "b suspend 2026-07-01"), nil)
+	if len(journal.lines) != 2 || decodeOp(t, journal.lines[1]).Record.Sequence != 2 {
+		t.Errorf("records after a refusal: %s", journal.lines)
+	}
+}
+
+func TestOnlyTheReplayedRecordWritesDuringReplay(t *testing.T) {
+	_, journal := sampleHistory(t)
+	ops := journal.ops(t)
+	registry, err := NewRegistry(testLimits, func() time.Time { return time.Date(2031, 1, 1, 0, 0, 0, 0, time.UTC) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	registry.mu.Lock()
+	registry.restored, registry.replaying = true, true
+	registry.mu.Unlock()
+	if _, err := registry.Amend("w1", "c1", 0, "w-start", nil, ops[0].Record.Events, "", ops[0].Record.Policy); !errors.Is(err, ErrJournal) {
+		t.Errorf("a write during replay without a pending record: %v", err)
+	}
+	registry.mu.Lock()
+	registry.pending = &ops[0]
+	registry.mu.Unlock()
+	if _, err := registry.Amend("w1", "c1", 0, "foreign", nil, ops[0].Record.Events, "", ops[0].Record.Policy); !errors.Is(err, ErrJournal) {
+		t.Errorf("a foreign write during replay: %v", err)
+	}
+	if _, err := registry.Amend("w1", "c1", 0, "w-start", nil, ops[0].Record.Events, "", ops[0].Record.Policy); !errors.Is(err, ErrJournal) {
+		t.Errorf("the pending record was not consumed by the foreign write: %v", err)
+	}
+	if _, err := registry.Sequence("w1", "c1"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a write landed during replay: %v", err)
 	}
 }

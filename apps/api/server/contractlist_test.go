@@ -26,7 +26,9 @@ func (f world) moreContracts(n int) {
 			f.t.Fatal(err)
 		}
 		events := []contracts.Event{{ID: "ev-" + id, Kind: contracts.Start, From: contractDay(2026, 1+i%12, 1), Revision: 1}}
-		if _, err := f.s.lifecycles.Amend(ws, id, 0, "cw-"+id, nil, events, "", defaultContractPolicy()); err != nil {
+		if err := testContractWrite(f.s, func() error {
+			return errOf(f.s.lifecycles.Amend(ws, id, 0, "cw-"+id, nil, events, "", defaultContractPolicy()))
+		}); err != nil {
 			f.t.Fatal(err)
 		}
 		f.s.contracts.byKey[planKey(ws, id)] = &contractMeta{workspace: ws, id: id, name: "Test " + id, profile: "sample-profile-north-cb", timezone: "UTC", cycle: "monthly"}

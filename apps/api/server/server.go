@@ -148,6 +148,7 @@ type Server struct {
 	drafts           *draftStore
 	relLimits        relationships.Limits
 	lifecycles       *contracts.Registry
+	contractLog      *contractJournal
 	contracts        *contractStore
 	lifecycleLimits  contracts.Limits
 	installer        *installer.Registry

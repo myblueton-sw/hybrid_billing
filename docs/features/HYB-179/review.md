@@ -8,6 +8,7 @@ updated: 2026-12-03
 | Scope | Result |
 | --- | --- |
 | Design (financial, tenant, public contract) | Round 1 CHANGES REQUIRED (policy effective day, settlement recheck, journal atomicity and capacity, single-person term extension); round 2 CHANGES REQUIRED (reserve default, first policy version); round 3 CHANGES REQUIRED (void stranding) resolved by a constant-size void; APPROVE. Recorded in design sections 17 to 19. |
+| Step 3 change review (financial, DBA, public contract) | APPROVE WITH CONDITIONS. Step 2b conditions met; atomicity, fail-closed paths, settings record, replay tenant scoping and the new start refusals pass. |
 | Step 2b change review (financial, DBA) | APPROVE. Replay determinism, recorder ordering, format and pins pass; checking limits only after replay is accepted (fail-closed, recoverable by restoring the earlier setting); `ErrNotPeriod` has no current caller outside the module. |
 | Step 2a change review (financial, DBA) | APPROVE WITH NOTES. Proration, policy alignment, grace, void, first policy and the workspace bound pass. Deviations accepted: a change or renew without a term end keeps the term in force; the settle hint blocker `grace_period`; horizon and renew limits in step 6; bare evidence references until step 4. |
 | Step 1 change review (tenant, public contract) | APPROVE WITH NOTES. Rights split, gate and auth admission, `viewer_rights`, seeded grants and revocation pass; the result-authority golden hashes return exactly when only the contract grant seeding is removed. Deviations accepted: start-up capacity and reserve checks wait for step 3, the module workspace bound for step 2. |
@@ -37,3 +38,10 @@ updated: 2026-12-03
 - The post-replay limit failure names the setting (for example `contract_batch` or `contract_writes`), and the settings notes say that lowering a limit below what is stored refuses start.
 - The journal recorder runs under the registry mutex: it never calls back into the registry and stays bounded in time.
 - The server record wraps the module `Op` with actor, reason and proposal decision; the size maxima are enforced on the encoded envelope before append; the measured sizes of the pinned kinds are recorded in design section 9.
+
+**Conditions carried from step 3:**
+
+- **Before step 5.** The capacity formula counts each module record as max(B, 4 KiB) + 256 B and each proposal as 24 KiB + 256 B, and counts the settings and seed records or states that they fit the slack (with `contract_batch` at most 5 the formula undercounts evidence, start, settle, reopen and policy records and framing, so reserve-class writes could hit the journal maximum and fail the registry).
+- **Before step 6 or 7.** Encode the envelope with HTML escaping off, and reject control characters in `reason` at input or size the maxima for doubled escapes; rerun the maxima test with a worst-case reason (today a 256-byte reason of `<` refuses void, settle and reopen at the 128-byte ID maximum).
+- **Steps 5 and 6.** Run the revision and billing-profile checks before the module write, so the apply after a successful append cannot fail (or prove that failure is fail-closed); a revision with no op must belong to the boot workspace and to a known or proposed contract; add the proposal-decision member as additive `omitzero` with pins and keep the restart comparison exception narrow.
+- **Minor.** Name the field in the oversize `invalid_request` (for example `rationale`) or document the bare refusal; state in the design's failure section that a failed fsync whose bytes landed answers 503 but replays on restart; correct section 12 to say a torn tail refuses start.

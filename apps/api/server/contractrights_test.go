@@ -112,11 +112,13 @@ func TestEachContractRightAdmitsOnlyItsCommands(t *testing.T) {
 
 func TestAnotherWorkspacesContractIsIndistinguishableFromAMissingOne(t *testing.T) {
 	access := DefaultAccessSettings()
-	access.ContractWorkspaces = 2
+	access.ContractWorkspaces, access.ContractJournalMiB, access.ContractJournalReserveMiB = 2, 1024, 48
 	f := setupWith(t, func(c *Config) { c.Access = access })
 	root := f.as(AdminLogin)
 	start := contracts.Event{ID: "ev-o", Kind: contracts.Start, From: contractDay(2026, 1, 1), Revision: 1}
-	if _, err := f.s.lifecycles.Amend("other-ws", "other-contract", 0, "cw-o", nil, []contracts.Event{start}, "", defaultContractPolicy()); err != nil {
+	if err := testContractWrite(f.s, func() error {
+		return errOf(f.s.lifecycles.Amend("other-ws", "other-contract", 0, "cw-o", nil, []contracts.Event{start}, "", defaultContractPolicy()))
+	}); err != nil {
 		t.Fatal(err)
 	}
 	f.s.contracts.byKey[planKey("other-ws", "other-contract")] = &contractMeta{workspace: "other-ws", id: "other-contract", name: "x"}
@@ -138,16 +140,20 @@ func TestAnotherWorkspacesContractIsIndistinguishableFromAMissingOne(t *testing.
 
 func TestASessionInASecondContractWorkspaceIsRefusedByTheGate(t *testing.T) {
 	access := DefaultAccessSettings()
-	access.ContractWorkspaces = 2
+	access.ContractWorkspaces, access.ContractJournalMiB, access.ContractJournalReserveMiB = 2, 1024, 48
 	f := setupWith(t, func(c *Config) { c.Access = access })
 	if f.s.lifecycleLimits.Workspaces != 2 {
 		t.Fatalf("contract_workspaces does not reach the registry: %+v", f.s.lifecycleLimits)
 	}
 	start := []contracts.Event{{ID: "ev-o", Kind: contracts.Start, From: contractDay(2026, 1, 1), Revision: 1}}
-	if _, err := f.s.lifecycles.Amend("other-ws", "other-contract", 0, "cw-o", nil, start, "", defaultContractPolicy()); err != nil {
+	if err := testContractWrite(f.s, func() error {
+		return errOf(f.s.lifecycles.Amend("other-ws", "other-contract", 0, "cw-o", nil, start, "", defaultContractPolicy()))
+	}); err != nil {
 		t.Fatalf("the second workspace within the bound: %v", err)
 	}
-	if _, err := f.s.lifecycles.Amend("third-ws", "third-contract", 0, "cw-t", nil, start, "", defaultContractPolicy()); !errors.Is(err, contracts.ErrLimit) {
+	if err := testContractWrite(f.s, func() error {
+		return errOf(f.s.lifecycles.Amend("third-ws", "third-contract", 0, "cw-t", nil, start, "", defaultContractPolicy()))
+	}); !errors.Is(err, contracts.ErrLimit) {
 		t.Errorf("a third workspace beyond the bound: %v", err)
 	}
 	b := f.s.identity.Boundary()
@@ -181,7 +187,7 @@ func contractPolicyWithGrace(days int) *contracts.Policy {
 
 func (f world) contractsWithoutGrace() {
 	f.t.Helper()
-	registry, err := contracts.NewRegistry(f.s.lifecycleLimits, f.s.clock)
+	registry, err := restoredRegistry(f.s.lifecycleLimits, f.s.clock)
 	f.must(err)
 	f.s.lifecycles = registry
 	ws := f.s.Workspace()

@@ -375,6 +375,9 @@ func (s AccessSettings) validate() error {
 	if name := s.reconcileError(); name != "" {
 		return settingError(name)
 	}
+	if name := s.contractError(); name != "" {
+		return settingError(name)
+	}
 	if name := s.vmHistoryError(); name != "" {
 		return settingError(name)
 	}
@@ -437,10 +440,15 @@ var settingNotes = map[string]string{
 	"connector_collections":               "; start is refused below vm_sources × 1095, one year of VM history day collections per workspace",
 	"vm_workspaces":                       "; start is refused unless one year of VM history fits within vm_intake_journal_share and vm_connector_journal_share: vm_workspaces × vm_sources × 17885 artifacts × 1024 bytes of intake_journal_max_mib and vm_workspaces × vm_sources × 11534000 bytes of connector_journal_max_mib",
 	"vm_sources":                          "; start is refused unless one year of VM history fits within vm_intake_journal_share and vm_connector_journal_share (vm_workspaces × vm_sources × 17885 artifacts × 1024 bytes of intake_journal_max_mib; vm_workspaces × vm_sources × 11534000 bytes of connector_journal_max_mib) and connector_collections is at least vm_sources × 1095, and unless vm_workspace_journal_mib holds one year of vm_sources × 1042151250 bytes (refused as vm_sources)",
+	"contract_workspaces":                 "; start is refused when lowered below what the contracts journal holds",
+	"contract_contracts":                  "; start is refused when lowered below what the contracts journal holds",
+	"contract_writes":                     "; start is refused when lowered below what the contracts journal holds",
+	"contract_reserve":                    "; start is refused when lowered below what the contracts journal holds",
+	"contract_batch":                      "; start is refused when lowered below what the contracts journal holds",
 	"contract_revisions":                  "; not yet in force",
-	"contract_proposals":                  "; not yet in force",
-	"contract_journal_mib":                "; not yet in force",
-	"contract_journal_reserve_mib":        "; not yet in force",
+	"contract_proposals":                  "; proposals are not yet in force; counted in the contracts journal capacity check",
+	"contract_journal_mib":                "; start is refused unless contract_workspaces × contract_contracts × ((contract_writes + contract_reserve) × (1024 + contract_batch × 512) + contract_proposals × 24576) bytes plus contract_journal_reserve_mib fit within contract_journal_mib",
+	"contract_journal_reserve_mib":        "; ordinary contract writes stop this many MiB before contract_journal_mib; start is refused below contract_workspaces × contract_contracts × contract_reserve × (1024 + contract_batch × 512) bytes",
 	"org_hierarchy_depth":                 "; ancestors on a dated hierarchy chain; 2 allows account → unit → legal entity and refuses account → unit → unit → legal entity",
 }
 

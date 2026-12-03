@@ -11,10 +11,7 @@ import (
 
 func lifecycleTestRegistry(t *testing.T, events []contracts.Event) *contracts.Registry {
 	t.Helper()
-	r, err := contracts.NewRegistry(contracts.Limits{Workspaces: 1, Contracts: 10, Writes: 32, Reserve: 2, Batch: 12}, func() time.Time { return time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC) })
-	if err != nil {
-		t.Fatal(err)
-	}
+	r := restoredLifecycles(t, contracts.Limits{Workspaces: 1, Contracts: 10, Writes: 32, Reserve: 2, Batch: 12}, func() time.Time { return time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC) })
 	if len(events) > 0 {
 		if _, err := r.Amend("workspace", "contract", 0, "write-1", nil, events, "", defaultContractPolicy()); err != nil {
 			t.Fatal(err)

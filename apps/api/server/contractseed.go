@@ -124,11 +124,10 @@ func (s *Server) seedWrite(ws, id, write string, call func(seq uint64) (contract
 	if err != nil {
 		return err
 	}
-	if _, err := call(seq); err != nil {
+	return s.contractWrite(ws, id, write, contractEntry{Actor: contractSeedActor, Reason: contractSeedReason}, func() error {
+		_, err := call(seq)
 		return err
-	}
-	s.contracts.note(ws, id, write, contractSeedActor, contractSeedReason)
-	return nil
+	})
 }
 
 func (s *Server) seedContracts() error {
@@ -138,18 +137,18 @@ func (s *Server) seedContracts() error {
 		if c.seller == "" {
 			path = organizations.Direct
 		}
+		entry := contractEntry{Actor: contractSeedActor, Reason: contractSeedReason, Contract: &contractRecord{Name: c.name, Profile: c.profile}}
 		for index, components := range c.revisions {
-			if err := s.orgs.AppendContractRevision(organizations.ContractRevision{ContractID: c.id, Revision: uint64(index + 1), WorkspaceID: ws,
-				ProviderRef: "sample-provider-" + c.id[len(c.id)-2:], CustomerID: c.customer, SellerID: c.seller, Path: path, Components: components}); err != nil {
-				return err
-			}
+			entry.Revisions = append(entry.Revisions, revisionRecordOf(organizations.ContractRevision{ContractID: c.id, Revision: uint64(index + 1), WorkspaceID: ws,
+				ProviderRef: "sample-provider-" + c.id[len(c.id)-2:], CustomerID: c.customer, SellerID: c.seller, Path: path, Components: components}))
 		}
 		write := "cw-" + c.id[len(c.id)-2:] + "-seed"
-		if _, err := s.lifecycles.Amend(ws, c.id, 0, write, nil, c.events, "", defaultContractPolicy()); err != nil {
+		if err := s.contractWrite(ws, c.id, write, entry, func() error {
+			_, err := s.lifecycles.Amend(ws, c.id, 0, write, nil, c.events, "", defaultContractPolicy())
+			return err
+		}); err != nil {
 			return err
 		}
-		s.contracts.byKey[planKey(ws, c.id)] = &contractMeta{workspace: ws, id: c.id, name: c.name, profile: c.profile, timezone: "UTC", cycle: "monthly"}
-		s.contracts.note(ws, c.id, write, contractSeedActor, contractSeedReason)
 		if c.after != nil {
 			if err := c.after(s, ws, c.id); err != nil {
 				return err

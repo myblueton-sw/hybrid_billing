@@ -48,6 +48,7 @@ type Registry struct {
 	recorder      Recorder
 	replaying     bool
 	replayAt      time.Time
+	pending       *Op
 	restored      bool
 	failed        bool
 }
@@ -92,7 +93,7 @@ func (r *Registry) begin(workspace, id string, expected uint64, record Record) (
 	if r == nil || !r.built {
 		return nil, Outcome{}, false, ErrInvalid
 	}
-	if r.failed {
+	if r.failed || !r.admits(workspace, id, record.Write) {
 		return nil, Outcome{}, false, ErrJournal
 	}
 	if !validID(workspace) || !validID(id) || !validID(record.Write) {

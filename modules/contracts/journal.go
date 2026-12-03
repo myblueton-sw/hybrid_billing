@@ -7,7 +7,28 @@ import (
 	"time"
 )
 
-var ErrJournal = errors.New("the contracts journal failed or does not replay")
+var (
+	ErrJournal     = errors.New("the contracts journal failed or does not replay")
+	ErrNotRecorded = errors.New("the recorder refused the write before recording it")
+)
+
+type LimitError struct {
+	Limit  string
+	Detail string
+}
+
+func (e *LimitError) Error() string {
+	return fmt.Sprintf("%v: the limits do not hold what is stored: %s (%s)", ErrJournal, e.Detail, e.Limit)
+}
+
+func (e *LimitError) Unwrap() error { return ErrJournal }
+
+const (
+	LimitWorkspaces = "workspaces"
+	LimitContracts  = "contracts"
+	LimitWrites     = "writes"
+	LimitBatch      = "batch"
+)
 
 type Op struct {
 	Workspace string `json:"workspace"`
@@ -35,11 +56,23 @@ func (r *Registry) note(workspace, id string, found *contract, record Record, st
 	if found != nil {
 		stored.Sequence = found.sequence + 1
 	}
-	if r.recorder.Record(Op{Workspace: workspace, Contract: id, Record: stored}) != nil {
+	if err := r.recorder.Record(Op{Workspace: workspace, Contract: id, Record: stored}); err != nil {
+		if errors.Is(err, ErrNotRecorded) {
+			return err
+		}
 		r.failed = true
 		return ErrJournal
 	}
 	return nil
+}
+
+func (r *Registry) admits(workspace, id, write string) bool {
+	if !r.replaying {
+		return r.recorder != nil
+	}
+	expected := r.pending
+	r.pending = nil
+	return expected != nil && expected.Workspace == workspace && expected.Contract == id && expected.Record.Write == write
 }
 
 func (r *Registry) Failed() bool {
@@ -60,6 +93,10 @@ func (r *Registry) Restore(ops []Op, recorder Recorder) error {
 		r.mu.Unlock()
 		return ErrConflict
 	}
+	if recorder == nil {
+		r.mu.Unlock()
+		return ErrInvalid
+	}
 	r.restored, r.replaying = true, true
 	r.mu.Unlock()
 	for index, op := range ops {
@@ -71,8 +108,11 @@ func (r *Registry) Restore(ops []Op, recorder Recorder) error {
 	r.replaying = false
 	over := r.over()
 	r.mu.Unlock()
-	if over != "" {
-		return r.halt("the limits do not hold what is stored: %s", over)
+	if over != nil {
+		r.mu.Lock()
+		r.failed = true
+		r.mu.Unlock()
+		return over
 	}
 	r.mu.Lock()
 	r.recorder = recorder
@@ -94,6 +134,7 @@ func (r *Registry) replay(op Op) error {
 	}
 	r.mu.Lock()
 	r.replayAt = record.At.Round(0).UTC()
+	r.pending = &op
 	r.mu.Unlock()
 	workspace, id, expected, write := op.Workspace, op.Contract, record.Sequence-1, record.Write
 	var outcome Outcome
@@ -141,24 +182,24 @@ func sameRecord(stored, recorded Record) bool {
 	return reflect.DeepEqual(stored, recorded)
 }
 
-func (r *Registry) over() string {
+func (r *Registry) over() *LimitError {
 	if len(r.perSpace) > r.limits.Workspaces {
-		return fmt.Sprintf("%d workspaces", len(r.perSpace))
+		return &LimitError{Limit: LimitWorkspaces, Detail: fmt.Sprintf("%d workspaces", len(r.perSpace))}
 	}
 	for workspace, count := range r.perSpace {
 		if count > r.limits.Contracts {
-			return fmt.Sprintf("%d contracts in %s", count, workspace)
+			return &LimitError{Limit: LimitContracts, Detail: fmt.Sprintf("%d contracts in %s", count, workspace)}
 		}
 	}
 	for at, found := range r.contracts {
 		if len(found.log) > r.limits.Writes+r.limits.Reserve {
-			return fmt.Sprintf("%d writes of %s in %s", len(found.log), at.contract, at.workspace)
+			return &LimitError{Limit: LimitWrites, Detail: fmt.Sprintf("%d writes of %s in %s", len(found.log), at.contract, at.workspace)}
 		}
 		for _, record := range found.log {
 			if len(record.Withdrawals)+len(record.Events) > r.limits.Batch {
-				return fmt.Sprintf("a batch of %d in %s of %s in %s", len(record.Withdrawals)+len(record.Events), record.Write, at.contract, at.workspace)
+				return &LimitError{Limit: LimitBatch, Detail: fmt.Sprintf("a batch of %d in %s of %s in %s", len(record.Withdrawals)+len(record.Events), record.Write, at.contract, at.workspace)}
 			}
 		}
 	}
-	return ""
+	return nil
 }

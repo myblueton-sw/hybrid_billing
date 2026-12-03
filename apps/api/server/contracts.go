@@ -80,6 +80,7 @@ type contractView struct {
 	settlement contracts.Settlement
 	records    []contracts.Record
 	position   contracts.Position
+	policies   []contracts.Policy
 }
 
 func (s *Server) contractRead(ws, id string, on contracts.Day) (contractView, error) {
@@ -87,12 +88,13 @@ func (s *Server) contractRead(ws, id string, on contracts.Day) (contractView, er
 		return contractView{}, contracts.ErrInvalid
 	}
 	var v contractView
-	var errs [5]error
+	var errs [6]error
 	v.seq, errs[0] = s.lifecycles.Sequence(ws, id)
 	v.events, errs[1] = s.lifecycles.Lifecycle(ws, id, v.seq)
 	v.settlement, errs[2] = s.lifecycles.Settlement(ws, id, v.seq)
 	v.records, errs[3] = s.lifecycles.Records(ws, id)
 	v.position, errs[4] = s.lifecycles.StateOn(ws, id, v.seq, on)
+	v.policies, errs[5] = s.lifecycles.Policies(ws, id, v.seq)
 	if len(v.events) == 0 {
 		errs[0] = errors.Join(errs[0], contracts.ErrNotFound)
 	}
@@ -320,7 +322,7 @@ func (s *Server) readContract(w http.ResponseWriter, r *http.Request) {
 	for index := len(records) - 1; index >= 0; index-- {
 		detail.Records = append(detail.Records, s.recordRow(m, records[index]))
 	}
-	detail.Actions = actionsFor(events, settlement, v.records, today, roomOf(s.lifecycleLimits, v.records))
+	detail.Actions = actionsFor(events, settlement, v.records, v.policies, today, roomOf(s.lifecycleLimits, v.records))
 	writeJSON(w, http.StatusOK, request, detail)
 }
 
@@ -431,14 +433,23 @@ func securedHint(events []contracts.Event, settlement contracts.Settlement, toda
 	return ""
 }
 
-func settleHint(events []contracts.Event, settlement contracts.Settlement, records []contracts.Record, today contracts.Day) string {
+func graceOver(policies []contracts.Policy, end, today contracts.Day) bool {
+	policy, held := contracts.PolicyOn(policies, end)
+	if !held {
+		return false
+	}
+	until, err := end.Add(policy.GraceDays)
+	return err == nil && !today.Before(until)
+}
+
+func settleHint(events []contracts.Event, settlement contracts.Settlement, records []contracts.Record, policies []contracts.Policy, today contracts.Day) string {
 	if blocked := securedHint(events, settlement, today); blocked != "" {
 		return blocked
 	}
 	if openGaps(settlement) > 0 {
 		return "open_gaps"
 	}
-	day, _ := endDay(events)
+	day, ended := endDay(events)
 	fence := uint64(0)
 	for _, r := range records {
 		if r.Kind == contracts.WriteBatch || r.Kind == contracts.WriteReopen {
@@ -451,6 +462,9 @@ func settleHint(events []contracts.Event, settlement contracts.Settlement, recor
 	latest := settlement.Evidence[len(settlement.Evidence)-1]
 	if latest.Evidence.Kind != contracts.Secured || latest.Sequence <= fence || latest.Evidence.CoveredUntil.Before(day) {
 		return "evidence_needed"
+	}
+	if ended && !graceOver(policies, day, today) {
+		return "grace_period"
 	}
 	return ""
 }
@@ -466,7 +480,7 @@ func limited(blocked string, space room, reserved bool) string {
 	return blocked
 }
 
-func actionsFor(events []contracts.Event, settlement contracts.Settlement, records []contracts.Record, today contracts.Day, space room) map[string]actionRow {
+func actionsFor(events []contracts.Event, settlement contracts.Settlement, records []contracts.Record, policies []contracts.Policy, today contracts.Day, space room) map[string]actionRow {
 	row := func(blocked string) actionRow { return actionRow{Allowed: blocked == "", Blocked: blocked} }
 	settled := settlement.State == contracts.Settled
 	lifecycle := func(kind contracts.Kind) actionRow {
@@ -507,7 +521,7 @@ func actionsFor(events []contracts.Event, settlement contracts.Settlement, recor
 		"contract.withdraw":         row(withdraw),
 		"contract.evidence.secured": row(limited(securedHint(events, settlement, today), space, false)),
 		"contract.evidence.missing": row(limited(missing, space, true)),
-		"contract.settle":           row(limited(settleHint(events, settlement, records, today), space, false)),
+		"contract.settle":           row(limited(settleHint(events, settlement, records, policies, today), space, false)),
 		"contract.reopen":           row(limited(reopen, space, true)),
 	}
 }
@@ -590,7 +604,7 @@ func (h lifecycleCommand) add(ctx commands.Context, m *contractMeta, seq uint64,
 	if h.s.faulty("contract-amend") {
 		err = contracts.ErrInvalid
 	} else {
-		_, err = h.s.lifecycles.Amend(m.workspace, m.id, seq, write, nil, []contracts.Event{event}, "")
+		_, err = h.s.lifecycles.Amend(m.workspace, m.id, seq, write, nil, []contracts.Event{event}, "", nil)
 	}
 	if err != nil {
 		return nil, mapContract(err, commands.InvalidStage)
@@ -617,7 +631,7 @@ func (h lifecycleCommand) withdraw(ctx commands.Context, m *contractMeta, seq ui
 		if h.s.faulty("contract-amend") {
 			err = contracts.ErrInvalid
 		} else {
-			_, err = h.s.lifecycles.Amend(m.workspace, m.id, seq, write, []string{name}, nil, cancel)
+			_, err = h.s.lifecycles.Amend(m.workspace, m.id, seq, write, []string{name}, nil, cancel, nil)
 		}
 	case "settled":
 		err = contracts.ErrState

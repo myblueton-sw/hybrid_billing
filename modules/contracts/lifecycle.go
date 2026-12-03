@@ -27,19 +27,62 @@ func step(position Position, event Event) (Position, bool) {
 	return position, false
 }
 
+type walker struct {
+	position Position
+	term     Day
+}
+
+func (w walker) lapsedOn(day Day) bool {
+	running := w.position.State == Active || w.position.State == Suspended
+	return running && w.term.Valid() && !day.Before(w.term)
+}
+
+func (w walker) on(day Day) Position {
+	if w.lapsedOn(day) {
+		return Position{State: Lapsed, Revision: w.position.Revision}
+	}
+	return w.position
+}
+
+func (w walker) apply(event Event) (walker, bool) {
+	lifts := (event.Kind == Change || event.Kind == Renew) && event.TermEnd.Valid()
+	if w.lapsedOn(event.From) && event.Kind != End && !lifts {
+		return w, false
+	}
+	next, allowed := step(w.position, event)
+	term := w.term
+	if event.Kind == Start || lifts {
+		term = event.TermEnd
+	}
+	return walker{position: next, term: term}, allowed
+}
+
 func validLifecycle(sorted []Event) bool {
-	position := Position{State: NotStarted}
+	w := walker{position: Position{State: NotStarted}}
 	for index, event := range sorted {
 		if !event.valid() || (index > 0 && !sorted[index-1].From.Before(event.From)) {
 			return false
 		}
-		next, allowed := step(position, event)
+		next, allowed := w.apply(event)
 		if !allowed {
 			return false
 		}
-		position = next
+		w = next
 	}
 	return true
+}
+
+func timeline(sorted []Event) []positionPoint {
+	points := make([]positionPoint, 0, len(sorted))
+	w := walker{position: Position{State: NotStarted}}
+	for index, event := range sorted {
+		w, _ = w.apply(event)
+		points = append(points, positionPoint{from: event.From, position: w.on(event.From)})
+		if w.lapsedOn(w.term) && event.From.Before(w.term) && (index+1 == len(sorted) || w.term.Before(sorted[index+1].From)) {
+			points = append(points, positionPoint{from: w.term, position: w.on(w.term)})
+		}
+	}
+	return points
 }
 
 func ended(sorted []Event) (Day, bool) {
@@ -51,11 +94,11 @@ func ended(sorted []Event) (Day, bool) {
 
 func positionOn(sorted []Event, day Day) Position {
 	position := Position{State: NotStarted}
-	for _, event := range sorted {
-		if day.Before(event.From) {
+	for _, point := range timeline(sorted) {
+		if day.Before(point.from) {
 			break
 		}
-		position, _ = step(position, event)
+		position = point.position
 	}
 	return position
 }
@@ -68,16 +111,15 @@ func Segments(events []Event, period Interval) ([]Segment, error) {
 	position := Position{State: NotStarted}
 	cursor := period.start
 	segments := []Segment{}
-	for _, event := range sorted {
-		if !event.From.Before(period.end) {
+	for _, point := range timeline(sorted) {
+		if !point.from.Before(period.end) {
 			break
 		}
-		next, _ := step(position, event)
-		if period.start.Before(event.From) && next != position {
-			segments = append(segments, Segment{Interval: Interval{start: cursor, end: event.From}, State: position.State, Revision: position.Revision})
-			cursor = event.From
+		if period.start.Before(point.from) && point.position != position {
+			segments = append(segments, Segment{Interval: Interval{start: cursor, end: point.from}, State: position.State, Revision: position.Revision})
+			cursor = point.from
 		}
-		position = next
+		position = point.position
 	}
 	return append(segments, Segment{Interval: Interval{start: cursor, end: period.end}, State: position.State, Revision: position.Revision}), nil
 }

@@ -46,7 +46,7 @@ func TestAllZeroContractSettingsTakeTheConservativeDefaults(t *testing.T) {
 		setting.Set(&access, 0)
 	}
 	defaults := access.withDefaults()
-	if got := defaults.contractLimits(); got != (contracts.Limits{Contracts: 200, Writes: 200, Reserve: 20, Batch: 8}) || got != ContractLimits() {
+	if got := defaults.contractLimits(); got != (contracts.Limits{Workspaces: 1, Contracts: 200, Writes: 200, Reserve: 20, Batch: 8}) || got != ContractLimits() {
 		t.Errorf("%+v", got)
 	}
 	if defaults.ContractWorkspaces != 1 || defaults.ContractRevisions != 20 || defaults.ContractProposals != 20 || defaults.ContractJournalMiB != 512 || defaults.ContractJournalReserveMiB != 24 {
@@ -58,7 +58,7 @@ func TestContractLimitsReachTheLifecycleRegistry(t *testing.T) {
 	access := DefaultAccessSettings()
 	access.ContractContracts, access.ContractWrites, access.ContractReserve, access.ContractBatch = 6, 30, 3, 2
 	f := setupWith(t, func(c *Config) { c.Access = access })
-	want := contracts.Limits{Contracts: 6, Writes: 30, Reserve: 3, Batch: 2}
+	want := contracts.Limits{Workspaces: 1, Contracts: 6, Writes: 30, Reserve: 3, Batch: 2}
 	if f.s.lifecycleLimits != want {
 		t.Fatalf("%+v", f.s.lifecycleLimits)
 	}
@@ -67,13 +67,13 @@ func TestContractLimitsReachTheLifecycleRegistry(t *testing.T) {
 		{ID: "e2", Kind: contracts.Suspend, From: contractDay(2026, 2, 1)},
 		{ID: "e3", Kind: contracts.Resume, From: contractDay(2026, 3, 1)},
 	}
-	if _, err := f.s.lifecycles.Amend(SampleWorkspace, "c-limit", 0, "cw-l", nil, events, ""); !errors.Is(err, contracts.ErrLimit) {
+	if _, err := f.s.lifecycles.Amend(SampleWorkspace, "c-limit", 0, "cw-l", nil, events, "", defaultContractPolicy()); !errors.Is(err, contracts.ErrLimit) {
 		t.Errorf("the batch setting is not in force: %v", err)
 	}
-	if _, err := f.s.lifecycles.Amend(SampleWorkspace, "c-limit", 0, "cw-l", nil, events[:2], ""); err != nil {
+	if _, err := f.s.lifecycles.Amend(SampleWorkspace, "c-limit", 0, "cw-l", nil, events[:2], "", defaultContractPolicy()); err != nil {
 		t.Errorf("a batch within the setting: %v", err)
 	}
-	if _, err := f.s.lifecycles.Amend(SampleWorkspace, "c-over", 0, "cw-o", nil, events[:1], ""); !errors.Is(err, contracts.ErrLimit) {
+	if _, err := f.s.lifecycles.Amend(SampleWorkspace, "c-over", 0, "cw-o", nil, events[:1], "", defaultContractPolicy()); !errors.Is(err, contracts.ErrLimit) {
 		t.Errorf("the contract setting is not in force: %v", err)
 	}
 }
@@ -91,7 +91,7 @@ func TestUnreadContractSettingsHaveNoServerReader(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, field := range []string{"ContractWorkspaces", "ContractRevisions", "ContractProposals", "ContractJournalMiB", "ContractJournalReserveMiB"} {
+		for _, field := range []string{"ContractRevisions", "ContractProposals", "ContractJournalMiB", "ContractJournalReserveMiB"} {
 			if strings.Contains(string(data), field) {
 				t.Errorf("%s reads %s; its note says it is not yet in force", name, field)
 			}

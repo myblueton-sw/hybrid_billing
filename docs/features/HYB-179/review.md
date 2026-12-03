@@ -8,6 +8,7 @@ updated: 2026-12-03
 | Scope | Result |
 | --- | --- |
 | Design (financial, tenant, public contract) | Round 1 CHANGES REQUIRED (policy effective day, settlement recheck, journal atomicity and capacity, single-person term extension); round 2 CHANGES REQUIRED (reserve default, first policy version); round 3 CHANGES REQUIRED (void stranding) resolved by a constant-size void; APPROVE. Recorded in design sections 17 to 19. |
+| Step 2a change review (financial, DBA) | APPROVE WITH NOTES. Proration, policy alignment, grace, void, first policy and the workspace bound pass. Deviations accepted: a change or renew without a term end keeps the term in force; the settle hint blocker `grace_period`; horizon and renew limits in step 6; bare evidence references until step 4. |
 | Step 1 change review (tenant, public contract) | APPROVE WITH NOTES. Rights split, gate and auth admission, `viewer_rights`, seeded grants and revocation pass; the result-authority golden hashes return exactly when only the contract grant seeding is removed. Deviations accepted: start-up capacity and reserve checks wait for step 3, the module workspace bound for step 2. |
 
 **Conditions carried from step 1:**
@@ -19,3 +20,11 @@ updated: 2026-12-03
 - **Server tests from design section 12.** An API client and the assistant are refused each contract command; lost-right cases for two-person approvals.
 - **Step 8.** Document the contract reads, including the detail members, in the OpenAPI `x-reads`.
 - **Guard.** `TestUnreadContractSettingsHaveNoServerReader` skips `contractsettings.go`; extend it when the remaining settings are read.
+
+**Conditions carried from step 2a:**
+
+- **Step 2b.** Restore replays with the recorded `Today`, never the replay clock. Pin JSON tags with `omitzero` for `Policy`, `Event.TermEnd`, `Record.Policy` and `Record.Today`; a stored `GraceDays` of 0 decodes as 0 (the 0-means-default rule is for settings only); a nil policy and a zero policy stay distinct; the zero day encodes as empty; pin the kinds `void` and `policy` and the state `lapsed`; void replays as withdrawing every event held at that point; policy supersession and lapsed points are derived, not stored.
+- **Step 2b, or before HYB-205 or the step 8 port consumes it.** `ProrateAt` refuses an interval that is not a billing period of the cycle in force (start on a period start, end on the next period start); then remove the property-test exception for a quarter straddled by a monthly version.
+- **Step 6.** `start_propose` refuses a held or voided contract ID (`revision_conflict`) with a test, because the module can re-start a voided contract. Enforce R19 on `contract.renew` (keep or shorten), the 3,660-day horizon on term ends and policy `from`, and refuse renew while lapsed. Refuse a policy version whose `from` is not after the last billed or issued period, or state how the correction is made (advance-billed periods would otherwise compare results with different suspended-day rules).
+- **Steps 6 to 8.** Server hints for `lapsed` and the `void` and `policy` record rows; one exported module grace helper (for example `GraceUntil`) instead of the server copy, which also supplies `grace_until`; document `grace_period` and `grace_until` in the OpenAPI; the policy read shows the first version's empty `from` meaningfully.
+- **Design text.** Section 5.5 states that a change or renew without a term end keeps the term in force, and that the first policy version has an empty `from` (in force from the beginning, equivalent for billing because earlier days are not started).

@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-var testLimits = Limits{Contracts: 3, Writes: 60, Reserve: 2, Batch: 6}
+var testLimits = Limits{Workspaces: 2, Contracts: 3, Writes: 60, Reserve: 2, Batch: 6}
 
 type book struct {
 	t      testing.TB
@@ -74,7 +74,7 @@ func (b book) want(name string, err, target error) {
 
 func (b book) amend(cancel CancelReason, withdrawals []string, events ...string) error {
 	b.t.Helper()
-	_, err := b.r.Amend(b.space, b.id, b.sequence(), b.next(), withdrawals, evs(b.t, events...), cancel)
+	_, err := b.r.Amend(b.space, b.id, b.sequence(), b.next(), withdrawals, evs(b.t, events...), cancel, policyAt(b.sequence()))
 	return err
 }
 
@@ -206,11 +206,11 @@ func TestBatches(t *testing.T) {
 		"a valid event beside one that is refused": {ErrInvalid, 4, "x", nil, []string{"f renew 2026-06-25", "g start 2026-06-26"}, ""},
 	}
 	for name, c := range refused {
-		_, err := b.r.Amend("w1", "c1", c.expected, c.write, c.withdrawals, evs(t, c.events...), c.cancel)
+		_, err := b.r.Amend("w1", "c1", c.expected, c.write, c.withdrawals, evs(t, c.events...), c.cancel, policyAt(c.expected))
 		b.want(name, err, c.err)
 	}
 	for name, ids := range map[string][2]string{"a workspace that is text": {"w 1", "c1"}, "no workspace": {"", "c1"}, "a contract that is text": {"w1", "c/1"}} {
-		if _, err := b.r.Amend(ids[0], ids[1], 0, "x", nil, evs(t, "a start 2026-06-01 1"), ""); !errors.Is(err, ErrInvalid) {
+		if _, err := b.r.Amend(ids[0], ids[1], 0, "x", nil, evs(t, "a start 2026-06-01 1"), "", &testPolicy); !errors.Is(err, ErrInvalid) {
 			t.Errorf("%s: %v", name, err)
 		}
 		if _, err := b.r.Lifecycle(ids[0], ids[1], 0); !errors.Is(err, ErrInvalid) {
@@ -221,7 +221,7 @@ func TestBatches(t *testing.T) {
 	if !reflect.DeepEqual(before, after) || b.sequence() != 4 || b.life(4) != history[4] {
 		t.Errorf("a refused batch wrote something")
 	}
-	if _, err := b.r.Amend("w1", "c1", 4, "x", nil, evs(t, "f renew 2026-06-25"), ""); err != nil {
+	if _, err := b.r.Amend("w1", "c1", 4, "x", nil, evs(t, "f renew 2026-06-25"), "", nil); err != nil {
 		t.Errorf("a refused write consumed its identifier: %v", err)
 	}
 	records, _ := b.r.Records("w1", "c1")
@@ -239,7 +239,7 @@ func TestBatches(t *testing.T) {
 		t.Errorf("the log aliases what it returns")
 	}
 	given := evs(t, "g renew 2026-06-27")
-	if _, err := b.r.Amend("w1", "c1", 5, "y", nil, given, ""); err != nil {
+	if _, err := b.r.Amend("w1", "c1", 5, "y", nil, given, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	given[0].ID = "tampered"
@@ -267,34 +267,38 @@ func TestBatches(t *testing.T) {
 func TestRepeatedWrites(t *testing.T) {
 	b := open(t, testLimits)
 	start := evs(t, "a start 2026-06-01 1")
-	first, err := b.r.Amend("w1", "c1", 0, "w-start", nil, start, "")
+	first, err := b.r.Amend("w1", "c1", 0, "w-start", nil, start, "", &testPolicy)
 	if err != nil || first != (Outcome{Sequence: 1}) {
 		t.Fatalf("%+v %v", first, err)
 	}
-	again, err := b.r.Amend("w1", "c1", 0, "w-start", nil, start, "")
+	again, err := b.r.Amend("w1", "c1", 0, "w-start", nil, start, "", &testPolicy)
 	if err != nil || again != (Outcome{Sequence: 1, Replay: true}) || b.sequence() != 1 {
 		t.Errorf("the same write again: %+v %v", again, err)
 	}
 	end := evs(t, "b end 2026-06-11")
-	if _, err := b.r.Amend("w1", "c1", 1, "w-end", nil, end, ""); err != nil {
+	if _, err := b.r.Amend("w1", "c1", 1, "w-end", nil, end, "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.r.Amend("w1", "c1", 2, "w-continue", []string{"b"}, nil, ContractContinues); err != nil {
+	if _, err := b.r.Amend("w1", "c1", 2, "w-continue", []string{"b"}, nil, ContractContinues, nil); err != nil {
 		t.Fatal(err)
 	}
-	replay, err := b.r.Amend("w1", "c1", 1, "w-end", nil, end, "")
+	replay, err := b.r.Amend("w1", "c1", 1, "w-end", nil, end, "", nil)
 	if err != nil || replay != (Outcome{Sequence: 2, Replay: true}) || b.sequence() != 3 || b.state() != NoSettlement {
 		t.Errorf("a replay after the state moved on: %+v %v", replay, err)
 	}
-	if replay, err := b.r.Amend("w1", "c1", 99, "w-end", nil, end, ""); err != nil || !replay.Replay {
+	if replay, err := b.r.Amend("w1", "c1", 99, "w-end", nil, end, "", nil); err != nil || !replay.Replay {
 		t.Errorf("a replay is evaluated before the expected sequence: %+v %v", replay, err)
 	}
 	for name, change := range map[string]func() (Outcome, error){
-		"another event":       func() (Outcome, error) { return b.r.Amend("w1", "c1", 3, "w-end", nil, evs(t, "b end 2026-06-12"), "") },
-		"an added withdrawal": func() (Outcome, error) { return b.r.Amend("w1", "c1", 3, "w-end", []string{"a"}, end, "") },
-		"an added reason":     func() (Outcome, error) { return b.r.Amend("w1", "c1", 3, "w-end", nil, end, RecordedInError) },
+		"another event": func() (Outcome, error) {
+			return b.r.Amend("w1", "c1", 3, "w-end", nil, evs(t, "b end 2026-06-12"), "", nil)
+		},
+		"an added withdrawal": func() (Outcome, error) { return b.r.Amend("w1", "c1", 3, "w-end", []string{"a"}, end, "", nil) },
+		"an added reason": func() (Outcome, error) {
+			return b.r.Amend("w1", "c1", 3, "w-end", nil, end, RecordedInError, nil)
+		},
 		"another reason": func() (Outcome, error) {
-			return b.r.Amend("w1", "c1", 3, "w-continue", []string{"b"}, nil, RecordedInError)
+			return b.r.Amend("w1", "c1", 3, "w-continue", []string{"b"}, nil, RecordedInError, nil)
 		},
 		"another kind, settle": func() (Outcome, error) { return b.r.Settle("w1", "c1", 3, "w-end", day(t, "2026-07-01")) },
 		"another kind, reopen": func() (Outcome, error) { return b.r.Reopen("w1", "c1", 3, "w-end", LateSource) },
@@ -307,19 +311,19 @@ func TestRepeatedWrites(t *testing.T) {
 		}
 	}
 	two := evs(t, "c renew 2026-06-20", "d renew 2026-06-21")
-	if _, err := b.r.Amend("w1", "c1", 3, "w-two", nil, two, ""); err != nil {
+	if _, err := b.r.Amend("w1", "c1", 3, "w-two", nil, two, "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.r.Amend("w1", "c1", 3, "w-two", nil, []Event{two[1], two[0]}, ""); !errors.Is(err, ErrConflict) {
+	if _, err := b.r.Amend("w1", "c1", 3, "w-two", nil, []Event{two[1], two[0]}, "", nil); !errors.Is(err, ErrConflict) {
 		t.Errorf("the same events in another order are other content: %v", err)
 	}
-	if replay, err := b.r.Amend("w1", "c1", 3, "w-two", []string{}, two, ""); err != nil || !replay.Replay {
+	if replay, err := b.r.Amend("w1", "c1", 3, "w-two", []string{}, two, "", nil); err != nil || !replay.Replay {
 		t.Errorf("an empty and an absent list of withdrawals differ: %v", err)
 	}
 	if b.sequence() != 4 {
 		t.Errorf("a replay or a conflict wrote: sequence %d", b.sequence())
 	}
-	if _, err := b.r.Amend("w1", "c1", 4, "w-gap", nil, evs(t, "e end 2026-07-01"), ""); err != nil {
+	if _, err := b.r.Amend("w1", "c1", 4, "w-gap", nil, evs(t, "e end 2026-07-01"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	gap := Evidence{Kind: Missing, Reason: SourceUnavailable, OwnerID: "owner-7", FollowUp: "task-9"}
@@ -594,7 +598,7 @@ func TestEvidenceShapes(t *testing.T) {
 }
 
 func TestLimitsAndTheReserve(t *testing.T) {
-	for name, limits := range map[string]Limits{"contracts": {0, 1, 1, 1}, "writes": {1, 0, 1, 1}, "reserve": {1, 1, 0, 1}, "batch": {1, 1, 1, 0}} {
+	for name, limits := range map[string]Limits{"workspaces": {0, 1, 1, 1, 1}, "contracts": {1, 0, 1, 1, 1}, "writes": {1, 1, 0, 1, 1}, "reserve": {1, 1, 1, 0, 1}, "batch": {1, 1, 1, 1, 0}} {
 		if _, err := NewRegistry(limits, time.Now); !errors.Is(err, ErrInvalid) {
 			t.Errorf("no limit on %s: %v", name, err)
 		}
@@ -602,7 +606,7 @@ func TestLimitsAndTheReserve(t *testing.T) {
 	if _, err := NewRegistry(testLimits, nil); !errors.Is(err, ErrInvalid) {
 		t.Errorf("no clock: %v", err)
 	}
-	b := open(t, Limits{Contracts: 2, Writes: 3, Reserve: 2, Batch: 4})
+	b := open(t, Limits{Workspaces: 2, Contracts: 2, Writes: 3, Reserve: 2, Batch: 4})
 	b.want("write 1", b.amend("", nil, "a start 2026-06-01 1"), nil)
 	b.want("write 2", b.amend("", nil, "b suspend 2026-06-05"), nil)
 	b.want("write 3", b.amend("", nil, "c resume 2026-06-08"), nil)
@@ -620,7 +624,7 @@ func TestLimitsAndTheReserve(t *testing.T) {
 	if view, _ := b.r.Settlement("w1", "c1", 5); len(view.Evidence) != 1 || view.Evidence[0].Resolved {
 		t.Errorf("a secured record refused at the limit resolved its gap: %+v", view.Evidence)
 	}
-	u := open(t, Limits{Contracts: 2, Writes: 2, Reserve: 2, Batch: 4})
+	u := open(t, Limits{Workspaces: 2, Contracts: 2, Writes: 2, Reserve: 2, Batch: 4})
 	u.want("write 1", u.amend("", nil, "a start 2026-06-01 1"), nil)
 	u.want("write 2", u.amend("", nil, "b renew 2026-06-05"), nil)
 	u.want("a suspension from the reserve", u.amend("", nil, "c suspend 2026-06-09"), nil)
@@ -631,7 +635,7 @@ func TestLimitsAndTheReserve(t *testing.T) {
 		t.Errorf("sequence %d", b.sequence())
 	}
 
-	e := open(t, Limits{Contracts: 2, Writes: 4, Reserve: 2, Batch: 4})
+	e := open(t, Limits{Workspaces: 2, Contracts: 2, Writes: 4, Reserve: 2, Batch: 4})
 	e.want("write 1", e.amend("", nil, "a start 2026-06-01 1", "b end 2026-06-11"), nil)
 	e.want("write 2", e.secured("2026-06-11"), nil)
 	e.want("write 3", e.settle("2026-06-11"), nil)
@@ -639,18 +643,18 @@ func TestLimitsAndTheReserve(t *testing.T) {
 	e.want("secured evidence at the limit", e.secured("2026-06-11"), ErrLimit)
 	e.want("the cancellation of an end at the limit", e.amend(RecordedInError, []string{"b"}), ErrLimit)
 	e.want("an end and a suspension from the reserve", e.amend("", []string{"b"}, "c end 2026-06-12"), ErrLimit)
-	s := open(t, Limits{Contracts: 2, Writes: 3, Reserve: 1, Batch: 4})
+	s := open(t, Limits{Workspaces: 2, Contracts: 2, Writes: 3, Reserve: 1, Batch: 4})
 	s.want("write 1", s.amend("", nil, "a start 2026-06-01 1", "b end 2026-06-11"), nil)
 	s.want("write 2", s.secured("2026-06-11"), nil)
 	s.want("write 3", s.settle("2026-06-11"), nil)
 	s.want("a reopening from the reserve", s.reopen(LateSource), nil)
 	s.want("a second reserve write", s.missing("gap-1", NotAttempted), ErrLimit)
-	t3 := open(t, Limits{Contracts: 2, Writes: 2, Reserve: 1, Batch: 4})
+	t3 := open(t, Limits{Workspaces: 2, Contracts: 2, Writes: 2, Reserve: 1, Batch: 4})
 	t3.want("write 1", t3.amend("", nil, "a start 2026-06-01 1", "b end 2026-06-11"), nil)
 	t3.want("write 2", t3.secured("2026-06-11"), nil)
 	t3.want("settling at the limit", t3.settle("2026-06-11"), ErrLimit)
 
-	c := open(t, Limits{Contracts: 2, Writes: 5, Reserve: 1, Batch: 4})
+	c := open(t, Limits{Workspaces: 2, Contracts: 2, Writes: 5, Reserve: 1, Batch: 4})
 	for _, id := range []string{"c1", "c2"} {
 		c.id = id
 		c.want("contract "+id, c.amend("", nil, "a start 2026-06-01 1"), nil)
@@ -679,7 +683,7 @@ func TestOneWriteForOneExpectedSequence(t *testing.T) {
 		moved := evs(t, fmt.Sprintf("end-%d end 2026-06-%d", index, 12+index))
 		go func() {
 			defer group.Done()
-			_, err := b.r.Amend("w1", "c1", 2, fmt.Sprintf("move-%d", index), []string{"b"}, moved, "")
+			_, err := b.r.Amend("w1", "c1", 2, fmt.Sprintf("move-%d", index), []string{"b"}, moved, "", nil)
 			results <- err
 		}()
 		go func() {
@@ -713,7 +717,7 @@ func TestOneWriteForOneExpectedSequence(t *testing.T) {
 func TestARegistryThatIsNotBuilt(t *testing.T) {
 	var none *Registry
 	for _, r := range []*Registry{none, {}} {
-		if _, err := r.Amend("w1", "c1", 0, "x", nil, evs(t, "a start 2026-06-01 1"), ""); !errors.Is(err, ErrInvalid) {
+		if _, err := r.Amend("w1", "c1", 0, "x", nil, evs(t, "a start 2026-06-01 1"), "", &testPolicy); !errors.Is(err, ErrInvalid) {
 			t.Errorf("amend %v", err)
 		}
 		if _, err := r.RecordEvidence("w1", "c1", 0, "x", Evidence{Kind: Missing, Reason: NotAttempted, OwnerID: "o", FollowUp: "f"}); !errors.Is(err, ErrInvalid) {

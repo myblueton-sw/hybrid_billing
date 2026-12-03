@@ -67,7 +67,7 @@ func covers(period Interval, segments []Segment) bool {
 			return false
 		}
 		switch segment.State {
-		case NotStarted, Active, Suspended, Ended:
+		case NotStarted, Active, Suspended, Lapsed, Ended:
 		default:
 			return false
 		}

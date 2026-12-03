@@ -358,14 +358,15 @@ type snapshot struct {
 	life       []Event
 	settlement Settlement
 	position   Position
+	policies   []Policy
 }
 
 func TestRandomWritesKeepTheInvariantAndThePast(t *testing.T) {
 	random := rand.New(rand.NewSource(1780))
 	probe := day(t, "2026-06-15")
 	reached := map[string]int{}
-	for round := 0; round < 450; round++ {
-		b := open(t, Limits{Contracts: 2, Writes: 40, Reserve: 3, Batch: 5})
+	for round := 0; round < 600; round++ {
+		b := open(t, Limits{Workspaces: 2, Contracts: 2, Writes: 40, Reserve: 3, Batch: 5})
 		past := []snapshot{}
 		serial := 0
 		for step := 0; step < 60; step++ {
@@ -373,7 +374,7 @@ func TestRandomWritesKeepTheInvariantAndThePast(t *testing.T) {
 			held, _ := b.r.Lifecycle("w1", "c1", current)
 			var err error
 			kind := ""
-			switch choice := random.Intn(10); {
+			switch choice := random.Intn(12); {
 			case choice < 5:
 				kind = "batch"
 				withdrawals, events := []string{}, []Event{}
@@ -395,7 +396,7 @@ func TestRandomWritesKeepTheInvariantAndThePast(t *testing.T) {
 				if random.Intn(3) == 0 {
 					cancel = RecordedInError
 				}
-				_, err = b.r.Amend("w1", "c1", current, b.next(), withdrawals, events, cancel)
+				_, err = b.r.Amend("w1", "c1", current, b.next(), withdrawals, events, cancel, policyAt(current))
 			case choice < 6:
 				kind = "missing"
 				err = b.missing(fmt.Sprintf("gap-%d-%d", round, step), NotAttempted)
@@ -411,10 +412,24 @@ func TestRandomWritesKeepTheInvariantAndThePast(t *testing.T) {
 				err = b.secured(fmt.Sprintf("2026-06-%02d", 1+random.Intn(30)), resolves...)
 			case choice < 9:
 				kind = "settle"
-				err = b.settle(fmt.Sprintf("2026-06-%02d", 1+random.Intn(30)))
-			default:
+				err = b.settle(fmt.Sprintf("2026-%02d-%02d", 6+random.Intn(2), 1+random.Intn(30)))
+			case choice < 10:
 				kind = "reopen"
 				err = b.reopen(LateSource)
+			case choice < 11:
+				kind = "policy"
+				from, _ := NewDay(2026, 6+random.Intn(4), 1)
+				policy := policyWith(func(p *Policy) {
+					p.From, p.GraceDays, p.Suspended = from, random.Intn(10), []SuspendedRule{BillSuspended, SkipSuspended}[random.Intn(2)]
+				})
+				_, err = b.r.SetPolicy("w1", "c1", current, b.next(), policy, day(t, "2026-06-01"))
+			case random.Intn(3) == 0:
+				kind = "void"
+				today, _ := NewDay(2026, 5, 20+random.Intn(12))
+				_, err = b.r.Void("w1", "c1", current, b.next(), today)
+			default:
+				kind = "settle"
+				err = b.settle(fmt.Sprintf("2026-%02d-%02d", 6+random.Intn(2), 1+random.Intn(30)))
 			}
 			after := b.sequence()
 			if err == nil {
@@ -434,7 +449,8 @@ func TestRandomWritesKeepTheInvariantAndThePast(t *testing.T) {
 				life, _ := b.r.Lifecycle("w1", "c1", uint64(at))
 				view, _ := b.r.Settlement("w1", "c1", uint64(at))
 				position, _ := b.r.StateOn("w1", "c1", uint64(at), probe)
-				past = append(past, snapshot{life, view, position})
+				policies, _ := b.r.Policies("w1", "c1", uint64(at))
+				past = append(past, snapshot{life, view, position, policies})
 			}
 			if view := past[after].settlement; view.State == Settled && kind == "settle" {
 				reached["settled"]++
@@ -449,7 +465,7 @@ func TestRandomWritesKeepTheInvariantAndThePast(t *testing.T) {
 					settling := records[len(records)-1]
 					lastChange := uint64(0)
 					for _, record := range records {
-						if record.Kind == WriteBatch || record.Kind == WriteReopen {
+						if record.Kind == WriteBatch || record.Kind == WriteReopen || record.Kind == WriteVoid {
 							lastChange = record.Sequence
 						}
 					}
@@ -458,7 +474,9 @@ func TestRandomWritesKeepTheInvariantAndThePast(t *testing.T) {
 						t.Fatalf("round %d: an ended contract settled without evidence", round)
 					}
 					proof := view.Evidence[len(view.Evidence)-1]
-					if proof.Evidence.Kind != Secured || proof.Sequence <= lastChange || proof.Evidence.CoveredUntil.Before(last) || settling.AsOf.Before(last) || settling.Kind != WriteSettle {
+					policy, held := PolicyOn(past[after].policies, last)
+					grace, _ := last.Add(policy.GraceDays)
+					if !held || proof.Evidence.Kind != Secured || proof.Sequence <= lastChange || proof.Evidence.CoveredUntil.Before(last) || settling.AsOf.Before(grace) || settling.Kind != WriteSettle {
 						t.Fatalf("round %d: settled on %+v after the last change at %d for the end %s as of %s", round, proof, lastChange, last, settling.AsOf)
 					}
 					reached["settled after an end"]++
@@ -469,12 +487,14 @@ func TestRandomWritesKeepTheInvariantAndThePast(t *testing.T) {
 			life, _ := b.r.Lifecycle("w1", "c1", uint64(at))
 			view, _ := b.r.Settlement("w1", "c1", uint64(at))
 			position, _ := b.r.StateOn("w1", "c1", uint64(at), probe)
-			if !reflect.DeepEqual(kept, snapshot{life, view, position}) {
+			policies, _ := b.r.Policies("w1", "c1", uint64(at))
+			if !reflect.DeepEqual(kept, snapshot{life, view, position, policies}) {
 				t.Fatalf("round %d: what was known at %d changed", round, at)
 			}
 		}
 	}
-	for _, name := range []string{"batch written", "batch refused", "missing written", "secured written", "secured refused", "settle written", "settle refused", "reopen written", "reopen refused", "settled", "settled after an end"} {
+	for _, name := range []string{"batch written", "batch refused", "missing written", "secured written", "secured refused", "settle written", "settle refused", "reopen written", "reopen refused", "settled", "settled after an end",
+		"policy written", "policy refused", "void written", "void refused"} {
 		if reached[name] < 20 {
 			t.Errorf("%s was reached %d times", name, reached[name])
 		}

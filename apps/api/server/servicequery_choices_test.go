@@ -76,7 +76,7 @@ func TestServiceQueryScopeReferenceFreezesScheduledContractTransitions(t *testin
 	f.must(err)
 	day, err := contracts.NewDay(2026, 11, 17)
 	f.must(err)
-	_, err = f.s.lifecycles.Amend(SampleWorkspace, "sample-contract-01", seq, "query-scheduled-suspend", nil, []contracts.Event{{ID: "query-next-day", Kind: contracts.Suspend, From: day}}, "")
+	_, err = f.s.lifecycles.Amend(SampleWorkspace, "sample-contract-01", seq, "query-scheduled-suspend", nil, []contracts.Event{{ID: "query-next-day", Kind: contracts.Suspend, From: day}}, "", nil)
 	f.must(err)
 	f.advance(14*time.Hour + 59*time.Minute)
 	root := f.as(AdminLogin)

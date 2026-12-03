@@ -18,7 +18,7 @@ func TestNormalizedLifecycleAmendmentAndHistoricalCapture(t *testing.T) {
 	}
 	original := append([]byte(nil), p.candidates.records[[2]string{"workspace", "first"}].envelope...)
 	p.domain.Lock()
-	_, err = p.lifecycles.Amend("workspace", "contract", 1, "pause-write", nil, []contracts.Event{{ID: "pause", Kind: contracts.Suspend, From: contractDay(2026, 10, 15)}}, "")
+	_, err = p.lifecycles.Amend("workspace", "contract", 1, "pause-write", nil, []contracts.Event{{ID: "pause", Kind: contracts.Suspend, From: contractDay(2026, 10, 15)}}, "", nil)
 	p.domain.Unlock()
 	if err != nil {
 		t.Fatal(err)
@@ -34,7 +34,7 @@ func TestNormalizedLifecycleAmendmentAndHistoricalCapture(t *testing.T) {
 		t.Fatal("history followed current lifecycle", err)
 	}
 	p.domain.Lock()
-	_, err = p.lifecycles.Amend("workspace", "contract", 2, "withdraw-pause", []string{"pause"}, nil, "")
+	_, err = p.lifecycles.Amend("workspace", "contract", 2, "withdraw-pause", []string{"pause"}, nil, "", nil)
 	p.domain.Unlock()
 	if err != nil {
 		t.Fatal(err)

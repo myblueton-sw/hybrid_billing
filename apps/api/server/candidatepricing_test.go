@@ -158,7 +158,7 @@ func TestGovernedPricingRejectsReplacementTermsAndChangedTargets(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				_, err = p.lifecycles.Amend("workspace", "contract", seq, "pause", nil, []contracts.Event{{ID: "suspend", Kind: contracts.Suspend, From: contractDay(2026, 10, 15)}}, "")
+				_, err = p.lifecycles.Amend("workspace", "contract", seq, "pause", nil, []contracts.Event{{ID: "suspend", Kind: contracts.Suspend, From: contractDay(2026, 10, 15)}}, "", nil)
 				p.domain.Unlock()
 				if err != nil {
 					t.Fatal(err)

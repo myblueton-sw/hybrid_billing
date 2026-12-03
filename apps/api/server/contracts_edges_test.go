@@ -27,6 +27,7 @@ func TestContractDetailPagesRecords(t *testing.T) {
 
 func TestContractHintsForSettlement(t *testing.T) {
 	f := setup(t, SeedSample).ready()
+	f.contractsWithoutGrace()
 	root := f.as(AdminLogin)
 	id := "sample-contract-02"
 	ok(t, "end", f.run(root, "contract.end", id, map[string]string{"from": "2026-11-16"}))
@@ -62,7 +63,7 @@ func TestContractHintsForSettlement(t *testing.T) {
 func TestContractWriteLimitKeepsReserve(t *testing.T) {
 	f := setup(t, SeedSample).ready()
 	root := f.as(AdminLogin)
-	f.s.lifecycleLimits = contracts.Limits{Contracts: 10, Writes: 2, Reserve: 1, Batch: 8}
+	f.s.lifecycleLimits = contracts.Limits{Workspaces: 1, Contracts: 10, Writes: 2, Reserve: 1, Batch: 8}
 	small, err := contracts.NewRegistry(f.s.lifecycleLimits, f.s.clock)
 	if err != nil {
 		t.Fatal(err)
@@ -70,7 +71,7 @@ func TestContractWriteLimitKeepsReserve(t *testing.T) {
 	f.s.lifecycles = small
 	id := "sample-contract-01"
 	start := contracts.Event{ID: "ev-s", Kind: contracts.Start, From: contractDay(2026, 1, 1), Revision: 1}
-	if _, err := small.Amend(SampleWorkspace, id, 0, "cw-s", nil, []contracts.Event{start}, ""); err != nil {
+	if _, err := small.Amend(SampleWorkspace, id, 0, "cw-s", nil, []contracts.Event{start}, "", defaultContractPolicy()); err != nil {
 		t.Fatal(err)
 	}
 	ok(t, "renew", f.run(root, "contract.renew", id, map[string]string{"from": "2026-12-01"}))
@@ -104,13 +105,13 @@ func TestContractSeedFailures(t *testing.T) {
 	}
 	s = fresh(wide)
 	event := contracts.Event{ID: "ev-x", Kind: contracts.Start, From: contractDay(2026, 1, 1), Revision: 1}
-	if _, err := s.lifecycles.Amend(s.Workspace(), "sample-contract-01", 0, "cw-x", nil, []contracts.Event{event}, ""); err != nil {
+	if _, err := s.lifecycles.Amend(s.Workspace(), "sample-contract-01", 0, "cw-x", nil, []contracts.Event{event}, "", defaultContractPolicy()); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.seedContracts(); err == nil {
 		t.Error("amend conflict accepted")
 	}
-	for _, limits := range []contracts.Limits{{Contracts: 10, Writes: 1, Reserve: 1, Batch: 8}, {Contracts: 10, Writes: 2, Reserve: 1, Batch: 8}} {
+	for _, limits := range []contracts.Limits{{Workspaces: 1, Contracts: 10, Writes: 1, Reserve: 1, Batch: 8}, {Workspaces: 1, Contracts: 10, Writes: 2, Reserve: 1, Batch: 8}} {
 		if err := fresh(limits).seedContracts(); err == nil {
 			t.Errorf("limits %+v accepted", limits)
 		}
@@ -198,11 +199,11 @@ func TestContractHintsAtLimitsAndHorizon(t *testing.T) {
 	f.s.lifecycles = small
 	id := "sample-contract-01"
 	start := contracts.Event{ID: "ev-s", Kind: contracts.Start, From: contractDay(2026, 1, 1), Revision: 1}
-	if _, err := small.Amend(SampleWorkspace, id, 0, "cw-s", nil, []contracts.Event{start}, ""); err != nil {
+	if _, err := small.Amend(SampleWorkspace, id, 0, "cw-s", nil, []contracts.Event{start}, "", defaultContractPolicy()); err != nil {
 		t.Fatal(err)
 	}
 	far := contracts.Event{ID: "ev-far", Kind: contracts.Renew, From: mustAdd(contractDay(2026, 11, 16), horizonDays)}
-	if _, err := small.Amend(SampleWorkspace, id, 1, "cw-far", nil, []contracts.Event{far}, ""); err != nil {
+	if _, err := small.Amend(SampleWorkspace, id, 1, "cw-far", nil, []contracts.Event{far}, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	detail := f.contract(root, id, "")
@@ -240,12 +241,12 @@ func TestContractHintsAtLimitsAndHorizon(t *testing.T) {
 func TestContractReserveForSuspendAndReopen(t *testing.T) {
 	f := setup(t, SeedSample).ready()
 	root := f.as(AdminLogin)
-	f.s.lifecycleLimits = contracts.Limits{Contracts: 10, Writes: 3, Reserve: 2, Batch: 8}
+	f.s.lifecycleLimits = contracts.Limits{Workspaces: 1, Contracts: 10, Writes: 3, Reserve: 2, Batch: 8}
 	small, _ := contracts.NewRegistry(f.s.lifecycleLimits, f.s.clock)
 	f.s.lifecycles = small
 	id := "sample-contract-04"
 	events := []contracts.Event{{ID: "ev-s", Kind: contracts.Start, From: contractDay(2026, 2, 1), Revision: 1}, {ID: "ev-e", Kind: contracts.End, From: contractDay(2026, 8, 1)}}
-	if _, err := small.Amend(SampleWorkspace, id, 0, "cw-s", nil, events, ""); err != nil {
+	if _, err := small.Amend(SampleWorkspace, id, 0, "cw-s", nil, events, "", contractPolicyWithGrace(0)); err != nil {
 		t.Fatal(err)
 	}
 	ok(t, "secured", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": "r", "covered_until": "2026-08-01"}))
@@ -258,7 +259,7 @@ func TestContractReserveForSuspendAndReopen(t *testing.T) {
 		t.Errorf("settle %+v", a)
 	}
 	other := "sample-contract-01"
-	if _, err := small.Amend(SampleWorkspace, other, 0, "cw-o", nil, []contracts.Event{{ID: "ev-o", Kind: contracts.Start, From: contractDay(2026, 1, 1), Revision: 1}}, ""); err != nil {
+	if _, err := small.Amend(SampleWorkspace, other, 0, "cw-o", nil, []contracts.Event{{ID: "ev-o", Kind: contracts.Start, From: contractDay(2026, 1, 1), Revision: 1}}, "", defaultContractPolicy()); err != nil {
 		t.Fatal(err)
 	}
 	ok(t, "renew", f.run(root, "contract.renew", other, map[string]string{"from": "2026-12-01"}))
@@ -299,7 +300,7 @@ func TestContractReadFailsClosed(t *testing.T) {
 	f.s.contracts.byKey[planKey(SampleWorkspace, "sample-contract-01")].profile = "sample-profile-north"
 	id := "sample-contract-05"
 	seq, _ := f.s.lifecycles.Sequence(SampleWorkspace, id)
-	if _, err := f.s.lifecycles.Amend(SampleWorkspace, id, seq, "cw-empty", []string{"ev-05-start"}, nil, ""); err != nil {
+	if _, err := f.s.lifecycles.Amend(SampleWorkspace, id, seq, "cw-empty", []string{"ev-05-start"}, nil, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	f.code(t, "empty list", f.contractsRead(root, ""), 503, "dependency_unavailable")
@@ -309,6 +310,7 @@ func TestContractReadFailsClosed(t *testing.T) {
 
 func TestContractHintMutantsKilled(t *testing.T) {
 	f := setup(t, SeedSample).ready()
+	f.contractsWithoutGrace()
 	root := f.as(AdminLogin)
 	id := "sample-contract-01"
 	end := ok(t, "end", f.run(root, "contract.end", id, map[string]string{"from": "2026-11-16"}))["event"].(string)
@@ -334,12 +336,12 @@ func TestContractHintMutantsKilled(t *testing.T) {
 
 	g := setup(t, SeedSample).ready()
 	admin := g.as(AdminLogin)
-	g.s.lifecycleLimits = contracts.Limits{Contracts: 10, Writes: 3, Reserve: 2, Batch: 8}
+	g.s.lifecycleLimits = contracts.Limits{Workspaces: 1, Contracts: 10, Writes: 3, Reserve: 2, Batch: 8}
 	small, _ := contracts.NewRegistry(g.s.lifecycleLimits, g.s.clock)
 	g.s.lifecycles = small
 	target := "sample-contract-02"
 	events := []contracts.Event{{ID: "ev-s", Kind: contracts.Start, From: contractDay(2026, 1, 1), Revision: 1}, {ID: "ev-e", Kind: contracts.End, From: contractDay(2026, 11, 16)}}
-	if _, err := small.Amend(SampleWorkspace, target, 0, "cw-s", nil, events, ""); err != nil {
+	if _, err := small.Amend(SampleWorkspace, target, 0, "cw-s", nil, events, "", contractPolicyWithGrace(0)); err != nil {
 		t.Fatal(err)
 	}
 	gap := ok(t, "gap", g.run(admin, "contract.evidence", target, map[string]string{"kind": "missing", "reason": "not_attempted", "follow_up": "f"}))["write"].(string)
@@ -356,5 +358,23 @@ func TestContractHintMutantsKilled(t *testing.T) {
 		if row := e.(map[string]any); row["kind"] == "end" && (row["withdraw_blocked"] != "write_limit" || row["cancel_required"] != false) {
 			t.Errorf("limit event %+v", row)
 		}
+	}
+}
+
+func TestSeededContractsCarryTheDefaultPolicy(t *testing.T) {
+	f := setup(t, SeedSample).ready()
+	want := contracts.Policy{Days: contracts.ActualDays, Suspended: contracts.SkipSuspended, Remainder: contracts.CreditOnApproval, GraceDays: 60, Cycle: contracts.Monthly}
+	for _, c := range sampleContracts() {
+		records, err := f.s.lifecycles.Records(SampleWorkspace, c.id)
+		if err != nil || records[0].Policy == nil || *records[0].Policy != want {
+			t.Errorf("%s: %+v %v", c.id, records, err)
+		}
+		if versions, _ := f.s.lifecycles.Policies(SampleWorkspace, c.id, uint64(len(records))); len(versions) != 1 || versions[0] != want {
+			t.Errorf("%s versions %+v", c.id, versions)
+		}
+	}
+	records, _ := f.s.lifecycles.Records(SampleWorkspace, "sample-contract-04")
+	if last := records[len(records)-1]; last.Kind != contracts.WriteSettle || last.AsOf != contractDay(2026, 10, 1) || last.State != contracts.Settled {
+		t.Errorf("sample-contract-04 settles on the grace day: %+v", last)
 	}
 }

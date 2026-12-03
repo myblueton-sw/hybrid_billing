@@ -14,16 +14,6 @@ type positionPoint struct {
 	position Position
 }
 
-func indexPositions(events []Event) []positionPoint {
-	points := make([]positionPoint, len(events))
-	position := Position{State: NotStarted}
-	for i, event := range events {
-		position, _ = step(position, event)
-		points[i] = positionPoint{event.From, position}
-	}
-	return points
-}
-
 func (r *Registry) CurrentPosition(workspace, id string, on Day) (Position, uint64, error) {
 	if r == nil || !on.Valid() {
 		return Position{}, 0, ErrInvalid

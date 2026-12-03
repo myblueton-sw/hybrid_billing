@@ -34,8 +34,12 @@ func ev(t testing.TB, text string) Event {
 	t.Helper()
 	parts := strings.Fields(text)
 	event := Event{ID: parts[0], Kind: Kind(parts[1]), From: day(t, parts[2])}
-	if len(parts) > 3 {
-		fmt.Sscanf(parts[3], "%d", &event.Revision)
+	for _, part := range parts[3:] {
+		if term, termed := strings.CutPrefix(part, "term="); termed {
+			event.TermEnd = day(t, term)
+			continue
+		}
+		fmt.Sscanf(part, "%d", &event.Revision)
 	}
 	return event
 }
@@ -243,4 +247,14 @@ func TestSegments(t *testing.T) {
 			t.Errorf("%s: %+v", name, got)
 		}
 	}
+}
+
+var testPolicy = Policy{Days: ActualDays, Suspended: SkipSuspended, Remainder: CreditOnApproval, GraceDays: 0, Cycle: Monthly}
+
+func policyAt(expected uint64) *Policy {
+	if expected != 0 {
+		return nil
+	}
+	policy := testPolicy
+	return &policy
 }

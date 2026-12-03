@@ -34,6 +34,7 @@ type contract struct {
 	entered   uint64
 	positions []positionPoint
 	batch     uint64
+	policies  []version
 }
 
 type Registry struct {
@@ -75,6 +76,10 @@ func copyRecord(record Record) Record {
 	record.Withdrawals = append([]string(nil), record.Withdrawals...)
 	record.Events = append([]Event(nil), record.Events...)
 	record.Evidence.Resolves = append([]string(nil), record.Evidence.Resolves...)
+	if record.Policy != nil {
+		policy := *record.Policy
+		record.Policy = &policy
+	}
 	return record
 }
 
@@ -141,8 +146,8 @@ func knownCancel(reason CancelReason) bool {
 	return reason == RecordedInError || reason == ContractContinues
 }
 
-func (r *Registry) Amend(workspace, id string, expected uint64, write string, withdrawals []string, events []Event, cancel CancelReason) (Outcome, error) {
-	record := Record{Write: write, Kind: WriteBatch, Withdrawals: withdrawals, Events: events, Cancel: cancel}
+func (r *Registry) Amend(workspace, id string, expected uint64, write string, withdrawals []string, events []Event, cancel CancelReason, policy *Policy) (Outcome, error) {
+	record := Record{Write: write, Kind: WriteBatch, Withdrawals: withdrawals, Events: events, Cancel: cancel, Policy: policy}
 	if r != nil {
 		r.mu.Lock()
 		defer r.mu.Unlock()
@@ -152,7 +157,7 @@ func (r *Registry) Amend(workspace, id string, expected uint64, write string, wi
 		return outcome, err
 	}
 	now := r.clock()
-	if len(withdrawals)+len(events) == 0 || (cancel != "" && !knownCancel(cancel)) {
+	if len(withdrawals)+len(events) == 0 || (cancel != "" && !knownCancel(cancel)) || !firstPolicy(found, policy) {
 		return Outcome{}, ErrInvalid
 	}
 	if len(withdrawals)+len(events) > r.limits.Batch {
@@ -214,12 +219,12 @@ func (r *Registry) Amend(workspace, id string, expected uint64, write string, wi
 	if !r.room(found, stopping(withdrawals, events)) {
 		return Outcome{}, ErrLimit
 	}
-	positions := indexPositions(after)
+	positions := timeline(after)
 	if found == nil {
-		if r.perSpace[workspace] >= r.limits.Contracts {
+		if r.perSpace[workspace] >= r.limits.Contracts || (r.perSpace[workspace] == 0 && len(r.perSpace) >= r.limits.Workspaces) {
 			return Outcome{}, ErrLimit
 		}
-		found = &contract{writes: map[string]int{}, state: NoSettlement}
+		found = &contract{writes: map[string]int{}, state: NoSettlement, policies: []version{{policy: *policy, added: 1}}}
 		r.contracts[key{workspace, id}] = found
 		r.perSpace[workspace]++
 	}
@@ -326,7 +331,7 @@ func (r *Registry) Settle(workspace, id string, expected uint64, write string, a
 		}
 		latest := found.evidence[len(found.evidence)-1]
 		if latest.evidence.Kind != Secured || latest.sequence <= found.entered || latest.sequence <= found.batch ||
-			latest.evidence.CoveredUntil.Before(last) || asOf.Before(last) {
+			latest.evidence.CoveredUntil.Before(last) || !graceOver(found, last, asOf) {
 			return Outcome{}, ErrRejected
 		}
 	}
@@ -334,6 +339,15 @@ func (r *Registry) Settle(workspace, id string, expected uint64, write string, a
 		return Outcome{}, ErrLimit
 	}
 	return r.commit(workspace, found, record, Settled, now), nil
+}
+
+func graceOver(found *contract, last, asOf Day) bool {
+	policy, held := PolicyOn(found.versions(found.sequence), last)
+	if !held {
+		return false
+	}
+	until, err := last.Add(policy.GraceDays)
+	return err == nil && !asOf.Before(until)
 }
 
 func (r *Registry) Reopen(workspace, id string, expected uint64, write string, reason ReopenReason) (Outcome, error) {

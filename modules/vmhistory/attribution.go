@@ -352,24 +352,28 @@ func (r *Registry) Attributions(workspaceID, name, hostID, first, last string) (
 	}
 	out := make([]AttributionDay, 0, len(pieces))
 	for _, each := range pieces {
-		view := AttributionDay{Day: each.day, Zone: each.zone, From: each.from, To: each.to}
-		held := host.recordOver(each.from, each.to)
-		switch {
-		case held != nil && held.spec.From.Equal(each.from) && held.spec.To.Equal(each.to):
-			seen := r.recordView(workspaceID, name, home, held)
-			if view.Standing = seen.Standing; view.Standing == "" {
-				view.Record = &seen
-			} else {
-				view.Frozen, view.Blockers = &seen, []string{seen.Standing}
-			}
-		case held != nil:
-			view.Blockers = []string{AggregateOverlap}
-		default:
-			_, view.Blockers = r.attributionOf(workspaceID, name, home, host, each)
-		}
-		out = append(out, view)
+		out = append(out, r.attributionDay(workspaceID, name, home, host, each))
 	}
 	return out, nil
+}
+
+func (r *Registry) attributionDay(workspaceID, name string, home *source, host *asset, each piece) AttributionDay {
+	view := AttributionDay{Day: each.day, Zone: each.zone, From: each.from, To: each.to}
+	held := host.recordOver(each.from, each.to)
+	switch {
+	case held != nil && held.spec.From.Equal(each.from) && held.spec.To.Equal(each.to):
+		seen := r.recordView(workspaceID, name, home, held)
+		if view.Standing = seen.Standing; view.Standing == "" {
+			view.Record = &seen
+		} else {
+			view.Frozen, view.Blockers = &seen, []string{seen.Standing}
+		}
+	case held != nil:
+		view.Blockers = []string{AggregateOverlap}
+	default:
+		_, view.Blockers = r.attributionOf(workspaceID, name, home, host, each)
+	}
+	return view
 }
 
 func (r *Registry) AttributionRecords(workspaceID, name, hostID string) ([]AttributionView, error) {

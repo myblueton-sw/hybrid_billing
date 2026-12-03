@@ -398,8 +398,8 @@ func TestAJournalWrittenBeforeStep11ReplaysUnchanged(t *testing.T) {
 	steps := []error{
 		second(h.r.ProposeCorrection("ws1", fix(8, 1), "alice")), h.r.WithdrawCorrection("ws1", fix(8, 1), "alice"),
 		second(h.r.ProposeCorrection("ws1", fix(8, 1), "alice")), second(h.r.ApproveCorrection("ws1", fix(8, 1), "bob", allowAll)),
-		second(h.r.ProposeProfile(1, only(ProviderDocument), "alice")), h.r.WithdrawProfile(2, "alice"),
-		second(h.r.ProposeProfile(1, only(ProviderDocument, InternalCost), "alice")), second(h.r.ApproveProfile(2, "bob", allowAll)),
+		second(h.r.ProposeProfile(1, only(ProviderDocument), "alice")), h.r.WithdrawProfile(2, []Basis{ProviderDocument}, "alice"),
+		second(h.r.ProposeProfile(1, only(ProviderDocument, InternalCost), "alice")), second(h.r.ApproveProfile(2, []Basis{ProviderDocument, InternalCost}, "bob", allowAll)),
 	}
 	for index, err := range steps {
 		if err != nil {

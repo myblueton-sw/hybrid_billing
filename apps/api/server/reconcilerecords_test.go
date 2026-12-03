@@ -125,6 +125,10 @@ func TestAnEvictedRunsSubreadsAnswerItsTombstone(t *testing.T) {
 		t.Fatal(err)
 	}
 	whole := w.get(w.a, "/api/v1/reconciliation/runs/run-1")
+	if whole.body["server_revision"] == nil {
+		t.Fatalf("the tombstone read has no server revision: %s", whole.raw)
+	}
+	delete(whole.body, "server_revision")
 	for _, path := range []string{"/parts", "/lines", "/closes"} {
 		read := w.get(w.a, "/api/v1/reconciliation/runs/run-1"+path)
 		stone, _ := read.body["tombstone"].(map[string]any)

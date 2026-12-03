@@ -87,17 +87,17 @@ func TestTheReconcileJournalKeepsRunsAndTheProfileAcrossRestarts(t *testing.T) {
 	changed.Bases = []reconcile.Basis{reconcile.IndependentPrice}
 	proposed, err := r.ProposeProfile(1, changed, "alice")
 	f.must(err)
-	if _, err := r.ApproveProfile(proposed.Version, "alice", func(string) bool { return true }); !errors.Is(err, reconcile.ErrRejected) {
+	if _, err := r.ApproveProfile(proposed.Version, changed.Bases, "alice", func(string) bool { return true }); !errors.Is(err, reconcile.ErrRejected) {
 		t.Fatalf("self-approval: %v", err)
 	}
-	f.must(errOf(r.ApproveProfile(proposed.Version, "bob", func(string) bool { return true })))
+	f.must(errOf(r.ApproveProfile(proposed.Version, changed.Bases, "bob", func(string) bool { return true })))
 	if err := d.openLinked("doc-2", 2); !errors.Is(err, reconcile.ErrScopeUndetermined) {
 		t.Fatalf("a basis outside the active profile: %v", err)
 	}
 	changed.Bases = []reconcile.Basis{reconcile.ProviderDocument}
 	again, err := r.ProposeProfile(2, changed, "alice")
 	f.must(err)
-	f.must(errOf(r.ApproveProfile(again.Version, "bob", func(string) bool { return true })))
+	f.must(errOf(r.ApproveProfile(again.Version, changed.Bases, "bob", func(string) bool { return true })))
 	_, err = r.OpenDocument(documentRun("doc-2", "aws", "inv-1", 2), "2026-10")
 	f.must(err)
 	want := reconcileSnapshot(t, r, "doc-1", "doc-2")

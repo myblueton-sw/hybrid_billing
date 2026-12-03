@@ -279,13 +279,37 @@ func (r *Registry) applyProfile(op Op) error {
 		_, err := r.ProposeProfile(op.Version-1, *op.Profile, op.Actor)
 		return err
 	case OpProfileApprove:
-		_, err := r.ApproveProfile(op.Version, op.Actor, allowAll)
+		stated, err := r.recordedBases(op)
+		if err != nil {
+			return err
+		}
+		_, err = r.ApproveProfile(op.Version, stated, op.Actor, allowAll)
 		return err
 	case OpProfileClose:
 		_, err := r.CloseProfile(op.Version, op.Actor, denyAll)
 		return err
 	}
-	return r.WithdrawProfile(op.Version, op.Actor)
+	stated, err := r.recordedBases(op)
+	if err != nil {
+		return err
+	}
+	return r.WithdrawProfile(op.Version, stated, op.Actor)
+}
+
+func (r *Registry) recordedBases(op Op) ([]Basis, error) {
+	r.pmu.RLock()
+	defer r.pmu.RUnlock()
+	pending := r.pending
+	if pending == nil {
+		return nil, ErrNotFound
+	}
+	if op.Profile == nil {
+		return pending.profile.Bases, nil
+	}
+	if recorded, formed := op.Profile.canonical(); !formed || !recorded.same(*op.Profile) || !recorded.same(pending.profile) {
+		return nil, errors.New("the profile decision record names another profile than the pending proposal")
+	}
+	return op.Profile.Bases, nil
 }
 
 func (r *Registry) versionOf(workspaceID, id string) int {

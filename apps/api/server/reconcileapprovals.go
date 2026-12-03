@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -179,7 +180,7 @@ func statedBases(text string) ([]reconcile.Basis, bool) {
 	var out []reconcile.Basis
 	for _, name := range strings.Split(text, ",") {
 		basis := reconcile.Basis(name)
-		if basis != reconcile.ProviderDocument && basis != reconcile.IndependentPrice && basis != reconcile.InternalCost {
+		if basis != reconcile.ProviderDocument && basis != reconcile.IndependentPrice && basis != reconcile.InternalCost || slices.Contains(out, basis) {
 			return nil, false
 		}
 		out = append(out, basis)
@@ -215,9 +216,13 @@ func (s *Server) reconcileProfile(ctx commands.Context, kind string) (map[string
 	if err != nil || number < 2 {
 		return nil, refuse(commands.InvalidRequest, "version")
 	}
+	stated, ok := statedBases(f["bases"])
+	if !ok {
+		return nil, refuse(commands.InvalidRequest, "bases")
+	}
 	fields := map[string]string{"version": strconv.Itoa(number)}
 	if kind == reconcileProfileWithdraw {
-		if err := r.WithdrawProfile(number, ctx.User); err != nil {
+		if err := r.WithdrawProfile(number, stated, ctx.User); err != nil {
 			return nil, mapReconcile(err)
 		}
 		fields["state"] = reconcileProposalWithdraw
@@ -232,6 +237,9 @@ func (s *Server) reconcileProfile(ctx commands.Context, kind string) (map[string
 	case pending.Proposer == ctx.User:
 		return nil, refuse(commands.SelfApprovalDenied)
 	}
+	if !sameBases(pending.Profile.Bases, stated) {
+		return nil, refuse(commands.ApprovalStale)
+	}
 	entitled := s.reconcileEntitled(ctx.Workspace)
 	if !entitled(pending.Proposer) {
 		if _, err := r.CloseProfile(number, ctx.User, entitled); err != nil {
@@ -240,13 +248,25 @@ func (s *Server) reconcileProfile(ctx commands.Context, kind string) (map[string
 		s.log.Info("reconciliation_profile_closed", "version", number, "reason", reconcile.RequesterLostRight, "proposer", pending.Proposer, "user", ctx.User)
 		return lostRight(fields), nil
 	}
-	view, err := r.ApproveProfile(number, ctx.User, entitled)
+	view, err := r.ApproveProfile(number, stated, ctx.User, entitled)
 	if err != nil {
 		return nil, mapReconcileApproval(err)
 	}
 	s.log.Info("reconciliation_profile", "kind", kind, "version", number, "user", ctx.User)
 	fields["state"], fields["proposer"] = string(view.State), view.Proposer
 	return fields, nil
+}
+
+func sameBases(held, stated []reconcile.Basis) bool {
+	if len(held) != len(stated) {
+		return false
+	}
+	for _, basis := range stated {
+		if !slices.Contains(held, basis) {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *Server) reconcileApprovalDefinitions(define func(kind string, refusals []commands.Code, f ...commands.Field) commands.Definition) []commands.Definition {
@@ -257,6 +277,7 @@ func (s *Server) reconcileApprovalDefinitions(define func(kind string, refusals 
 	reason := commands.Field{Name: "reason", Type: commands.Enum, Required: true, Values: []string{string(reconcile.VoidedBy)}}
 	correction := []commands.Field{id("issuer"), id("account"), id("document"), integer("from"), integer("to")}
 	approvals := []commands.Code{commands.SelfApprovalDenied, commands.ApprovalStale}
+	bases := commands.Field{Name: "bases", Type: commands.Text, Required: true}
 	return []commands.Definition{
 		define(reconcileVoidPropose, nil, reason),
 		define(reconcileVoidApprove, approvals, reason),
@@ -264,8 +285,8 @@ func (s *Server) reconcileApprovalDefinitions(define func(kind string, refusals 
 		define(reconcileCorrectPropose, nil, correction...),
 		define(reconcileCorrectApprove, approvals, correction...),
 		define(reconcileCorrectWithdraw, nil, correction...),
-		define(reconcileProfilePropose, nil, integer("base"), commands.Field{Name: "bases", Type: commands.Text, Required: true}),
-		define(reconcileProfileApprove, approvals, integer("version")),
-		define(reconcileProfileWithdraw, nil, integer("version")),
+		define(reconcileProfilePropose, nil, integer("base"), bases),
+		define(reconcileProfileApprove, approvals, integer("version"), bases),
+		define(reconcileProfileWithdraw, nil, integer("version"), bases),
 	}
 }

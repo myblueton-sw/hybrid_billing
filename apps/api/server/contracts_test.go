@@ -243,15 +243,15 @@ func TestContractEndSettleReopen(t *testing.T) {
 	}
 	f.code(t, "settle without evidence", f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-11-16"}), 422, "prerequisite_failed")
 	f.code(t, "withdraw without cancel", f.run(root, "contract.withdraw", id, map[string]string{"event": end["event"].(string)}), 422, "invalid_request")
-	f.code(t, "future coverage", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": "final-02", "covered_until": "2026-11-20"}), 422, "invalid_request")
-	f.code(t, "end not reached", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": "final-02", "covered_until": "2026-11-16"}), 422, "invalid_stage")
+	f.code(t, "future coverage", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": f.held("final-02"), "covered_until": "2026-11-20"}), 422, "invalid_request")
+	f.code(t, "end not reached", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": f.held("final-02"), "covered_until": "2026-11-16"}), 422, "invalid_stage")
 	if a := actionOf(f.contract(root, id, ""), "contract.evidence.secured"); a["blocked"] != "end_not_reached" {
 		t.Errorf("evidence hint %+v", a)
 	}
 	ok(t, "gap before end", f.run(root, "contract.evidence", id, map[string]string{"kind": "missing", "reason": "not_attempted", "follow_up": "f-02"}))
 	f.advance(4 * 24 * time.Hour)
 	root = f.as(AdminLogin)
-	ok(t, "secured", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": "final-02", "covered_until": "2026-11-20", "resolves": f.contract(root, id, "").body["evidence"].([]any)[0].(map[string]any)["write"].(string)}))
+	ok(t, "secured", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": f.held("final-02"), "covered_until": "2026-11-20", "resolves": f.contract(root, id, "").body["evidence"].([]any)[0].(map[string]any)["write"].(string)}))
 	f.code(t, "future as_of", f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-11-21"}), 422, "invalid_request")
 	f.code(t, "early as_of", f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-11-19"}), 422, "prerequisite_failed")
 	f.advance(24 * time.Hour)
@@ -265,7 +265,7 @@ func TestContractEndSettleReopen(t *testing.T) {
 	}
 	f.code(t, "bad as_of", f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-11-31"}), 422, "invalid_request")
 	f.code(t, "settled renew", f.run(root, "contract.renew", id, map[string]string{"from": "2026-12-01"}), 422, "invalid_stage")
-	f.code(t, "settled evidence", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": "final-02b", "covered_until": "2026-11-20"}), 422, "invalid_stage")
+	f.code(t, "settled evidence", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": f.held("final-02b"), "covered_until": "2026-11-20"}), 422, "invalid_stage")
 	f.code(t, "settle twice", f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-11-20"}), 422, "invalid_stage")
 	if got := f.run(root, "contract.reopen", id, map[string]string{"reason": "late_source"}); got.status != 200 || got.body["business_state"] != "pending_final" {
 		t.Fatalf("reopen %s", got.raw)
@@ -275,7 +275,7 @@ func TestContractEndSettleReopen(t *testing.T) {
 	if a := actionOf(f.contract(root, id, ""), "contract.settle"); a["blocked"] != "evidence_needed" {
 		t.Errorf("settle hint after reopen %+v", a)
 	}
-	ok(t, "secured again", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": "final-02c", "covered_until": "2026-11-21"}))
+	ok(t, "secured again", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": f.held("final-02c"), "covered_until": "2026-11-21"}))
 	ok(t, "settle again", f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-11-21"}))
 	if detail := f.contract(root, id, ""); fmt.Sprint(detail.body["reopenings"]) != "1" || detail.body["contract"].(map[string]any)["settlement"] != "settled" {
 		t.Errorf("detail %s", detail.raw)
@@ -306,16 +306,20 @@ func TestContractEvidenceRules(t *testing.T) {
 		fields map[string]string
 		field  string
 	}{
-		{map[string]string{"kind": "secured", "reference": "r", "covered_until": "2026-10-01", "reason": "not_attempted"}, "reason"},
-		{map[string]string{"kind": "secured", "reference": "r", "covered_until": "2026-10-01", "follow_up": "x"}, "follow_up"},
+		{map[string]string{"kind": "secured", "reference": "artifact:r", "covered_until": "2026-10-01", "reason": "not_attempted"}, "reason"},
+		{map[string]string{"kind": "secured", "reference": "artifact:r", "covered_until": "2026-10-01", "follow_up": "x"}, "follow_up"},
 		{map[string]string{"kind": "secured", "reference": "has space", "covered_until": "2026-10-01"}, "reference"},
 		{map[string]string{"kind": "secured", "covered_until": "2026-10-01"}, "reference"},
-		{map[string]string{"kind": "secured", "reference": "r", "covered_until": "Oct"}, "covered_until"},
-		{map[string]string{"kind": "secured", "reference": "r", "covered_until": "2026-10-01", "resolves": "a,a"}, "resolves"},
-		{map[string]string{"kind": "secured", "reference": "r", "covered_until": "2026-10-01", "resolves": "a,"}, "resolves"},
-		{map[string]string{"kind": "secured", "reference": "r", "covered_until": "2026-10-01", "resolves": "a,b,c,d,e,f,g,h,i"}, "resolves"},
-		{map[string]string{"kind": "secured", "reference": "r", "covered_until": "2026-10-01", "resolves": "cw-none"}, "resolves"},
-		{map[string]string{"kind": "missing", "reason": "not_attempted", "follow_up": "f", "reference": "r"}, "reference"},
+		{map[string]string{"kind": "secured", "reference": "r", "covered_until": "2026-10-01"}, "reference"},
+		{map[string]string{"kind": "secured", "reference": "bundle:", "covered_until": "2026-10-01"}, "reference"},
+		{map[string]string{"kind": "secured", "reference": "file:r", "covered_until": "2026-10-01"}, "reference"},
+		{map[string]string{"kind": "secured", "reference": ":r", "covered_until": "2026-10-01"}, "reference"},
+		{map[string]string{"kind": "secured", "reference": "artifact:r", "covered_until": "Oct"}, "covered_until"},
+		{map[string]string{"kind": "secured", "reference": "artifact:r", "covered_until": "2026-10-01", "resolves": "a,a"}, "resolves"},
+		{map[string]string{"kind": "secured", "reference": "artifact:r", "covered_until": "2026-10-01", "resolves": "a,"}, "resolves"},
+		{map[string]string{"kind": "secured", "reference": "artifact:r", "covered_until": "2026-10-01", "resolves": "a,b,c,d,e,f,g,h,i"}, "resolves"},
+		{map[string]string{"kind": "secured", "reference": "artifact:r", "covered_until": "2026-10-01", "resolves": "cw-none"}, "resolves"},
+		{map[string]string{"kind": "missing", "reason": "not_attempted", "follow_up": "f", "reference": "artifact:r"}, "reference"},
 		{map[string]string{"kind": "missing", "reason": "not_attempted", "follow_up": "f", "covered_until": "2026-10-01"}, "covered_until"},
 		{map[string]string{"kind": "missing", "reason": "not_attempted", "follow_up": "f", "resolves": "a"}, "resolves"},
 		{map[string]string{"kind": "missing", "follow_up": "f"}, "reason"},
@@ -334,11 +338,11 @@ func TestContractEvidenceRules(t *testing.T) {
 	if second["owner"] != SampleAdmin2 || second["owner_login"] != Admin2Login || second["write"] != gap["write"] {
 		t.Errorf("owner %+v", second)
 	}
-	ok(t, "resolve both", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": "final-03", "covered_until": "2026-10-01",
+	ok(t, "resolve both", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": f.held("final-03"), "covered_until": "2026-10-01",
 		"resolves": "cw-03-gap," + gap["write"].(string)}))
-	f.code(t, "resolve twice", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": "final-03b", "covered_until": "2026-10-01",
+	f.code(t, "resolve twice", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": f.held("final-03b"), "covered_until": "2026-10-01",
 		"resolves": "cw-03-gap"}), 422, "invalid_request")
-	if got := f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": "final-03c", "covered_until": "2026-10-01"}); got.status != 200 {
+	if got := f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": f.held("final-03c"), "covered_until": "2026-10-01"}); got.status != 200 {
 		t.Fatal(got.raw)
 	}
 	if a := actionOf(f.contract(root, id, ""), "contract.settle"); a["blocked"] != "grace_period" {
@@ -354,7 +358,7 @@ func TestContractEvidenceRules(t *testing.T) {
 		t.Errorf("settle hint on the grace day %+v", a)
 	}
 	ok(t, "settle on the grace day", f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-11-30"}))
-	f.code(t, "secured on none", f.run(root, "contract.evidence", "sample-contract-01", map[string]string{"kind": "secured", "reference": "r", "covered_until": "2026-10-01"}), 422, "invalid_stage")
+	f.code(t, "secured on none", f.run(root, "contract.evidence", "sample-contract-01", map[string]string{"kind": "secured", "reference": f.held("r"), "covered_until": "2026-10-01"}), 422, "invalid_stage")
 	ok(t, "missing on none", f.run(root, "contract.evidence", "sample-contract-01", map[string]string{"kind": "missing", "reason": "not_attempted", "follow_up": "f"}))
 }
 
@@ -408,6 +412,7 @@ func TestContractFaults(t *testing.T) {
 	f := setup(t, SeedSample).ready()
 	root := f.as(AdminLogin)
 	end := ok(t, "end", f.run(root, "contract.end", "sample-contract-01", map[string]string{"from": "2026-12-31"}))["event"].(string)
+	ok(t, "secured 03", f.run(root, "contract.evidence", "sample-contract-03", map[string]string{"kind": "secured", "reference": f.held("final-03"), "covered_until": "2026-10-01", "resolves": "cw-03-gap"}))
 	at := ""
 	f.s.fault = func(step string) bool { return step == at }
 	at = "contract-read"
@@ -424,7 +429,7 @@ func TestContractFaults(t *testing.T) {
 		{"contract-settle", "contract.settle", "sample-contract-03", map[string]string{"as_of": "2026-10-01"}},
 		{"contract-reopen", "contract.reopen", "sample-contract-04", map[string]string{"reason": "correction"}},
 		{"contract-read", "contract.withdraw", "sample-contract-01", map[string]string{"event": "ev-01-start"}},
-		{"contract-read", "contract.evidence", "sample-contract-03", map[string]string{"kind": "secured", "reference": "r", "covered_until": "2026-10-01"}},
+		{"contract-read", "contract.evidence", "sample-contract-03", map[string]string{"kind": "secured", "reference": "artifact:r", "covered_until": "2026-10-01"}},
 	}
 	for _, c := range cases {
 		at = c.step

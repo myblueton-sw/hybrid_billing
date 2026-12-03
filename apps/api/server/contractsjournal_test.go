@@ -63,8 +63,8 @@ func (f world) contractHistory(a actor) {
 	ok(f.t, "end", f.run(a, "contract.end", "sample-contract-02", map[string]string{"from": "2026-11-20"}))
 	gap := ok(f.t, "gap", f.run(a, "contract.evidence", "sample-contract-02", map[string]string{"kind": "missing", "reason": "not_attempted", "follow_up": "task-1"}))
 	ok(f.t, "reopen", f.run(a, "contract.reopen", "sample-contract-04", map[string]string{"reason": "late_credit"}))
-	ok(f.t, "secured", f.run(a, "contract.evidence", "sample-contract-04", map[string]string{"kind": "secured", "reference": "final-04b", "covered_until": "2026-08-01"}))
-	ok(f.t, "secured again", f.run(a, "contract.evidence", "sample-contract-04", map[string]string{"kind": "secured", "reference": "final-04c", "covered_until": "2026-08-01"}))
+	ok(f.t, "secured", f.run(a, "contract.evidence", "sample-contract-04", map[string]string{"kind": "secured", "reference": f.held("final-04b"), "covered_until": "2026-08-01"}))
+	ok(f.t, "secured again", f.run(a, "contract.evidence", "sample-contract-04", map[string]string{"kind": "secured", "reference": f.held("final-04c"), "covered_until": "2026-08-01"}))
 	ok(f.t, "settle", f.run(a, "contract.settle", "sample-contract-04", map[string]string{"as_of": "2026-11-16"}))
 	if gap["write"] == "" {
 		f.t.Fatal("no gap write")
@@ -90,6 +90,8 @@ func TestContractsRestartReproducesEveryReadByteForByte(t *testing.T) {
 	}
 	for restart := 1; restart <= 2; restart++ {
 		g := setupWith(t, func(c *Config) { c.Data = dir })
+		g.held("final-04b")
+		g.held("final-04c")
 		admin := g.as(AdminLogin)
 		got := g.contractReads(admin)
 		for index := range want {
@@ -322,7 +324,7 @@ func TestTheJournalByteReserveAdmitsOnlyStoppingWrites(t *testing.T) {
 	log.reserve = log.bound - log.journal.Size() - 2*contractLineOverhead
 	size := log.journal.Size()
 	f.code(t, "renew in the reserve", f.run(root, "contract.renew", "sample-contract-01", map[string]string{"from": "2026-12-01"}), http.StatusUnprocessableEntity, string(commands.PrerequisiteFailed))
-	f.code(t, "secured evidence in the reserve", f.run(root, "contract.evidence", "sample-contract-03", map[string]string{"kind": "secured", "reference": "r", "covered_until": "2026-10-01"}),
+	f.code(t, "secured evidence in the reserve", f.run(root, "contract.evidence", "sample-contract-03", map[string]string{"kind": "secured", "reference": f.held("r"), "covered_until": "2026-10-01"}),
 		http.StatusUnprocessableEntity, string(commands.PrerequisiteFailed))
 	if log.journal.Size() != size || f.s.lifecycles.Failed() {
 		t.Fatal("a refused ordinary record was appended or failed the registry")

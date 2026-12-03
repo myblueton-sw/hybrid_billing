@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/contracts"
+	"github.com/myblueton-sw/hybrid_billing/modules/organizations"
 )
 
 func TestContractDetailPagesRecords(t *testing.T) {
@@ -38,10 +39,10 @@ func TestContractHintsForSettlement(t *testing.T) {
 		}
 	}
 	settle("evidence_needed")
-	ok(t, "short", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": "short", "covered_until": "2026-11-15"}))
+	ok(t, "short", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": f.held("short"), "covered_until": "2026-11-15"}))
 	settle("evidence_needed")
 	f.code(t, "short settle", f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-11-16"}), 422, "prerequisite_failed")
-	ok(t, "full", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": "full", "covered_until": "2026-11-16"}))
+	ok(t, "full", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": f.held("full"), "covered_until": "2026-11-16"}))
 	settle("")
 	ok(t, "settle", f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-11-16"}))
 	settle("not_pending_final")
@@ -127,6 +128,9 @@ func TestContractHintsAreExactProperty(t *testing.T) {
 	for run := 0; run < 12; run++ {
 		rng := rand.New(rand.NewSource(int64(run)))
 		f := setup(t, SeedSample).ready()
+		for step := 0; step < 30; step++ {
+			f.held(fmt.Sprintf("ref-%d", step))
+		}
 		root := f.as(AdminLogin)
 		moved := 0
 		for step := 0; step < 30; step++ {
@@ -136,6 +140,15 @@ func TestContractHintsAreExactProperty(t *testing.T) {
 				root = f.as(AdminLogin)
 			}
 			id := ids[rng.Intn(len(ids))]
+			if rng.Intn(6) == 0 {
+				profile := f.s.contracts.get(SampleWorkspace, id).profile
+				p, _, _ := f.s.orgs.BillingProfile(SampleWorkspace, profile)
+				if p.State == organizations.Active {
+					f.setProfileState(profile, organizations.Suspended)
+				} else {
+					f.setProfileState(profile, organizations.Active)
+				}
+			}
 			detail := f.contract(root, id, "")
 			if detail.status != 200 {
 				t.Fatalf("detail %s", detail.raw)
@@ -154,7 +167,7 @@ func TestContractHintsAreExactProperty(t *testing.T) {
 				}
 				hint = map[string]any{"allowed": e["withdraw_blocked"] == ""}
 			case "contract.evidence.secured":
-				fields = map[string]string{"kind": "secured", "reference": fmt.Sprintf("ref-%d", step), "covered_until": today}
+				fields = map[string]string{"kind": "secured", "reference": fmt.Sprintf("artifact:ref-%d", step), "covered_until": today}
 			case "contract.settle":
 				fields["as_of"] = today
 			case "contract.reopen":
@@ -249,7 +262,7 @@ func TestContractReserveForSuspendAndReopen(t *testing.T) {
 	if _, err := small.Amend(SampleWorkspace, id, 0, "cw-s", nil, events, "", contractPolicyWithGrace(0)); err != nil {
 		t.Fatal(err)
 	}
-	ok(t, "secured", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": "r", "covered_until": "2026-08-01"}))
+	ok(t, "secured", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": f.held("r"), "covered_until": "2026-08-01"}))
 	ok(t, "settle", f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-08-01"}))
 	if a := actionOf(f.contract(root, id, ""), "contract.reopen"); a["allowed"] != true {
 		t.Errorf("reopen hint %+v", a)
@@ -316,7 +329,7 @@ func TestContractHintMutantsKilled(t *testing.T) {
 	root := f.as(AdminLogin)
 	id := "sample-contract-01"
 	end := ok(t, "end", f.run(root, "contract.end", id, map[string]string{"from": "2026-11-16"}))["event"].(string)
-	ok(t, "secured", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": "r1", "covered_until": "2026-11-16"}))
+	ok(t, "secured", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": f.held("r1"), "covered_until": "2026-11-16"}))
 	ok(t, "withdraw", f.run(root, "contract.withdraw", id, map[string]string{"event": end, "cancel": "contract_continues"}))
 	ok(t, "end again", f.run(root, "contract.end", id, map[string]string{"from": "2026-11-17"}))
 	f.advance(24 * time.Hour)
@@ -327,7 +340,7 @@ func TestContractHintMutantsKilled(t *testing.T) {
 	f.code(t, "stale evidence", f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-11-17"}), 422, "prerequisite_failed")
 	f.code(t, "no reason", f.run(root, "contract.reopen", "sample-contract-04", map[string]string{}), 422, "invalid_request")
 	ok(t, "end 02", f.run(root, "contract.end", "sample-contract-02", map[string]string{"from": "2026-11-17"}))
-	ok(t, "secured 02", f.run(root, "contract.evidence", "sample-contract-02", map[string]string{"kind": "secured", "reference": "r2", "covered_until": "2026-11-17"}))
+	ok(t, "secured 02", f.run(root, "contract.evidence", "sample-contract-02", map[string]string{"kind": "secured", "reference": f.held("r2"), "covered_until": "2026-11-17"}))
 	ok(t, "settle 02", f.run(root, "contract.settle", "sample-contract-02", map[string]string{"as_of": "2026-11-17"}))
 	settled := f.contract(root, "sample-contract-02", "")
 	for _, e := range settled.body["events"].([]any) {
@@ -347,7 +360,7 @@ func TestContractHintMutantsKilled(t *testing.T) {
 		t.Fatal(err)
 	}
 	gap := ok(t, "gap", g.run(admin, "contract.evidence", target, map[string]string{"kind": "missing", "reason": "not_attempted", "follow_up": "f"}))["write"].(string)
-	ok(t, "resolve", g.run(admin, "contract.evidence", target, map[string]string{"kind": "secured", "reference": "r", "covered_until": "2026-11-16", "resolves": gap}))
+	ok(t, "resolve", g.run(admin, "contract.evidence", target, map[string]string{"kind": "secured", "reference": g.held("r"), "covered_until": "2026-11-16", "resolves": gap}))
 	full := g.contract(admin, target, "")
 	for _, command := range []string{"contract.settle", "contract.evidence.secured"} {
 		if a := actionOf(full, command); a["blocked"] != "write_limit" {

@@ -5,6 +5,7 @@ import { tabLabel as claimTab } from "../modules/calculation/pages/claim-history
 import { tabLabel as inboxTab } from "../modules/issuance/pages/approval-inbox/copy";
 import { tabLabel as billingTab } from "../modules/calculation/pages/billing-runs/copy";
 import { tabLabel as marketplaceTab } from "../modules/pricing/pages/marketplace/copy";
+import { tabLabel as reconcileTab } from "../modules/sources/pages/reconciliation-service/copy";
 export default function ScreenTabLabel({
   id,
   locale: l,
@@ -22,7 +23,9 @@ export default function ScreenTabLabel({
     liveCommitments = id === "B06",
     liveFx = id === "B05",
     livePricing = id === "B01" || id === "B03" || id === "B04";
-  return liveCredits
+  return id === "S06" && reconcileTab(l, t.key)
+    ? reconcileTab(l, t.key)!
+    : liveCredits
     ? creditsTab(l, t.key)
     : liveClaims
       ? claimTab(l, t.key)

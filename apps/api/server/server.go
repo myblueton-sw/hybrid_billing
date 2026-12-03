@@ -75,24 +75,25 @@ var (
 var DefaultOrigins = []string{"http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173"}
 
 type Config struct {
-	Origins        []string
-	Data           string
-	Seed           string
-	Clock          func() time.Time
-	Elapsed        func() time.Duration
-	Log            *slog.Logger
-	Kinds          []string
-	Fields         map[string]gate.FieldClass
-	Identity       identity.Limits
-	Commands       commands.Limits
-	Passwords      passwords.Params
-	Readers        map[string]string
-	Access         AccessSettings
-	Org            OrgSettings
-	Plugins        PluginSettings
-	ServiceCatalog []byte
-	License        LicenseSettings
-	IntakeScanner  string
+	Origins         []string
+	Data            string
+	Seed            string
+	Clock           func() time.Time
+	Elapsed         func() time.Duration
+	Log             *slog.Logger
+	Kinds           []string
+	Fields          map[string]gate.FieldClass
+	Identity        identity.Limits
+	Commands        commands.Limits
+	Passwords       passwords.Params
+	Readers         map[string]string
+	Access          AccessSettings
+	Org             OrgSettings
+	Plugins         PluginSettings
+	ServiceCatalog  []byte
+	License         LicenseSettings
+	IntakeScanner   string
+	ReconcileSample bool
 }
 
 type Server struct {

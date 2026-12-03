@@ -215,7 +215,7 @@ func (s *Server) readReconciliationDocument(w http.ResponseWriter, r *http.Reque
 	}
 	body := map[string]any{"issuer": issuer, "account": account, "document": document, "current_revision": current.Revision, "current_runs": runs,
 		"superseded": map[string]any{"total": current.Superseded.Total, "runs": emptied(current.Superseded.Items)}, "pending_correction": nil, "corrections": done,
-		"correction_blockers": map[string]any{"total": blockers.Total, "runs": blocking}}
+		"correction_blockers": map[string]any{"total": blockers.Total, "runs": blocking}, "server_revision": s.Revision()}
 	if pending != nil {
 		body["pending_correction"] = correctionBody(*pending)
 	}
@@ -244,7 +244,7 @@ func (s *Server) readReconciliationProfile(w http.ResponseWriter, r *http.Reques
 		failCode(w, commands.PermissionDenied, request)
 		return
 	}
-	body := map[string]any{"active": nil, "pending": nil}
+	body := map[string]any{"active": nil, "pending": nil, "server_revision": s.Revision()}
 	active, err := registry.ActiveProfile()
 	switch {
 	case err == nil:

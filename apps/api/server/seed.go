@@ -110,7 +110,9 @@ func (s *Server) Start() error {
 				return true, run(func() error { return s.seedChargeCandidates(now) }, func() error { return s.seedIntakeExtraction(now) })
 			}},
 			step{"synthetic-document-erp", func() (bool, error) { return true, s.seedDocumentERP() }},
-			step{"input-review", func() (bool, error) { return true, s.seedInputReview() }},
+			step{"input-review", func() (bool, error) {
+				return true, run(s.seedInputReview, func() error { return s.seedReconcileSample(now) })
+			}},
 			step{"installation", func() (bool, error) { return true, s.seedInstallation(now) }},
 			step{"installation-grants", func() (bool, error) { return true, s.seedInstallationGrants(now) }},
 			step{"trust-grants", func() (bool, error) { return true, s.seedTrustGrants(now) }},

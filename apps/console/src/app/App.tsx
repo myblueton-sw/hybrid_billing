@@ -34,6 +34,7 @@ import SourceData from "../modules/sources/pages/source-data/Screen";
 import InputReview from "../modules/sources/pages/input-review/Screen";
 import { useService } from "../service/context";
 import Reconciliation from "../modules/sources/pages/reconciliation/Screen";
+import ReconcileService from "../modules/sources/pages/reconciliation-service/Screen";
 import LiveImports from "../modules/sources/pages/live-imports/Screen";
 import CandidateWorkbench from "../planning/CandidateWorkbench";
 import ReviewPanel from "../shared/ReviewPanel";
@@ -137,7 +138,8 @@ export default function App() {
     screen?.id === "S03" &&
     audience === "admin" &&
     params.get("service") === "local";
-  const liveInputReview = screen?.id === "S06" && !!serviceSession;
+  const liveInputReview = screen?.id === "S06" && !!serviceSession && !!route.objectId;
+  const liveReconcile = screen?.id === "S06" && !!serviceSession && !route.objectId && params.get("service") !== "local";
   const liveReconciliation =
     screen?.id === "S06" &&
     audience === "admin" &&
@@ -216,6 +218,7 @@ export default function App() {
     liveOverview ||
     liveImports ||
     liveInputReview ||
+    liveReconcile ||
     liveReconciliation ||
     liveSourceData ||
     liveEvidence ||
@@ -729,6 +732,8 @@ export default function App() {
                 ? local(l, ["원천 파일 수집 서비스", "Source file intake service", "خدمة استلام ملفات المصدر"])
               : liveNormalized
                 ? local(l, ["정규화 서비스", "Normalization service", "خدمة التوحيد"])
+              : liveReconcile
+                ? local(l, ["대사 서비스", "Reconciliation service", "خدمة المطابقة"])
               : liveRoles
                 ? local(l, ["원천 역할 서비스", "Source role service", "خدمة أدوار المصدر"])
               : receiptInspection
@@ -997,6 +1002,8 @@ export default function App() {
                       }
                     : liveIntake
                       ? { profile: "intake-service-v1", mode: "service", period: null, organization: null, currency: null, scope: null, producer: "intake", commands: "connected" }
+                    : liveReconcile
+                      ? { profile: "reconciliation-service-v1", mode: "service", period: null, organization: null, currency: null, scope: null, producer: "reconciliation", commands: "unconnected" }
                     : liveNormalized || liveRoles
                       ? { profile: "normalization-service-v1", mode: "service", period: null, organization: null, currency: null, scope: null, producer: liveRoles ? "source-roles" : "normalization", commands: "connected" }
                     : receiptInspection
@@ -1106,6 +1113,7 @@ export default function App() {
                       liveOverview ||
                       liveCollectedSource ||
                       liveNormalized ||
+                      liveReconcile ||
                       liveRoles ||
                       livePricing ||
                       liveBilling ||
@@ -1356,6 +1364,8 @@ export default function App() {
                       onState={onState}
                       objectId={route.objectId}
                     />
+                  ) : liveReconcile ? (
+                    <ReconcileService key={`${serviceSession?.session.workspace}:${serviceSession?.session.user}`} locale={l} view={tab} params={params} onState={onState} />
                   ) : liveInputReview ? (
                     <InputReview locale={l} objectId={route.objectId} onDirty={setDirty} />
                   ) : liveReconciliation ? (

@@ -28,6 +28,26 @@ func (s *Server) reconcileReader(w http.ResponseWriter, r *http.Request, params 
 	return workspace, s.reconciliation, true
 }
 
+func (s *Server) reconcileRights(r *http.Request) (map[string]bool, commands.Code) {
+	found, ok := s.lookup(r)
+	if !ok {
+		return nil, commands.Unauthenticated
+	}
+	answer, code := s.access(found)
+	if code != "" {
+		return nil, code
+	}
+	rights := map[string]bool{}
+	for name, action := range map[string]gate.Action{"run": gate.RunReconciliation, "explain": gate.ExplainDifferences, "approve": gate.ApproveReconciliation} {
+		decision := s.gate.Decide(gate.Answer(answer), ConsoleClient, gate.Request{Action: action, Kind: gate.InstallationKind, Resource: gate.Resource{WorkspaceID: answer.Workspace()}})
+		if decision.Code == gate.AuthorityUnavailable {
+			return nil, commands.AuthorityUnavailable
+		}
+		rights[name] = decision.Allowed
+	}
+	return rights, ""
+}
+
 func (s *Server) readReconciliationRuns(w http.ResponseWriter, r *http.Request) {
 	request := r.Header.Get("X-Request-Id")
 	s.domain.RLock()
@@ -39,6 +59,11 @@ func (s *Server) readReconciliationRuns(w http.ResponseWriter, r *http.Request) 
 	after, limit, ok := readPage(r, intakeReadPage)
 	if !ok {
 		failCode(w, commands.InvalidRequest, request)
+		return
+	}
+	rights, code := s.reconcileRights(r)
+	if code != "" {
+		failCode(w, code, request)
 		return
 	}
 	ids, err := registry.RunIDs(workspace)
@@ -71,7 +96,7 @@ func (s *Server) readReconciliationRuns(w http.ResponseWriter, r *http.Request) 
 			"document": view.Spec.Document, "revision": view.Spec.Revision, "currency": view.Spec.Currency, "state": string(view.State),
 			"verdict_as_recorded": view.Verdict, "superseded": view.Superseded, "opened": intakeTime(view.Opened), "changed": intakeTime(view.Changed)})
 	}
-	writeJSON(w, http.StatusOK, request, map[string]any{"runs": rows, "total": len(ids), "after": after, "limit": limit})
+	writeJSON(w, http.StatusOK, request, map[string]any{"runs": rows, "total": len(ids), "after": after, "limit": limit, "server_revision": s.Revision(), "rights": rights})
 }
 
 func tombstoneBody(stone reconcile.Tombstone) map[string]any {
@@ -101,7 +126,7 @@ func (s *Server) readReconciliationRun(w http.ResponseWriter, r *http.Request) {
 			failCode(w, commands.UnsupportedCommand, request)
 			return
 		}
-		writeJSON(w, http.StatusOK, request, map[string]any{"run": id, "evicted": true, "tombstone": tombstoneBody(stone)})
+		writeJSON(w, http.StatusOK, request, map[string]any{"run": id, "evicted": true, "tombstone": tombstoneBody(stone), "server_revision": s.Revision()})
 		return
 	}
 	if err != nil {
@@ -127,7 +152,7 @@ func (s *Server) readReconciliationRun(w http.ResponseWriter, r *http.Request) {
 		"document": view.Spec.Document, "revision": view.Spec.Revision, "currency": view.Spec.Currency, "total": view.Spec.Total, "state": string(view.State),
 		"superseded": view.Superseded, "internal": view.Internal, "internal_posted": view.Posted == view.Spec.Parts, "explained": view.Explained,
 		"residual": view.Residual, "void_reason": string(view.VoidReason), "profile": profile, "lines": view.Lines, "opened": intakeTime(view.Opened),
-		"changed": intakeTime(view.Changed), "line_standing": standing,
+		"changed": intakeTime(view.Changed), "line_standing": standing, "server_revision": s.Revision(),
 		"readiness": map[string]any{"verdict": ready.Verdict, "reasons": emptied(ready.Reasons), "cost": ready.Cost, "notes": emptied(ready.Notes)},
 		"recorded":  map[string]any{"verdict": view.Verdict, "reconciled": view.Reconciled, "unchecked": view.Unchecked}}
 	categories := []any{}
@@ -176,14 +201,14 @@ func reconcileReadPaths() map[string]any {
 				"503": readCodes(readError(commands.DependencyUnavailable), string(commands.AuthorityUnavailable), string(commands.DependencyUnavailable))}}}
 	}
 	paged := append([]any{path}, page...)
-	profile := read("reconciliation_profile.read", "the installation-wide active profile version and any pending change with its proposer; a session outside the installation workspace answers 403",
+	profile := read("reconciliation_profile.read", "the installation-wide active profile version and any pending change with its proposer, with server_revision; a session outside the installation workspace answers 403",
 		[]any{}, false)
 	profile["get"].(map[string]any)["x-tenant"] = "installation-wide; only a session in the installation workspace may read it"
 	return map[string]any{
-		"/reconciliation/runs": read("reconciliation_runs.list", "live and evicted runs of the caller's workspace in one id order, each with an evicted flag and the verdict as recorded; no readiness", page, false),
+		"/reconciliation/runs": read("reconciliation_runs.list", "live and evicted runs of the caller's workspace in one id order, each with an evicted flag and the verdict as recorded; no readiness; with server_revision for expected_revision and the caller's rights run, explain and approve, where an unavailable decision answers 503", page, false),
 		"/reconciliation/runs/{id}": read("reconciliation_runs.read",
 			"one run with live readiness, live line standing and the recorded verdict, reconciled flag and unchecked count labelled as recorded; the billing link with its recorded seal, "+
-				"the pending void, the pool balance and the live reasons a void or a correction voiding this run would answer invalid_stage; an evicted run answers its tombstone",
+				"the pending void, the pool balance and the live reasons a void or a correction voiding this run would answer invalid_stage, with server_revision; an evicted run answers its tombstone",
 			[]any{path}, false),
 		"/reconciliation/runs/{id}/parts": read("reconciliation_parts.list", "a page of the parts of a closed provider document run in part id order with the total; an open run answers "+
 			"invalid_stage; an evicted run answers its tombstone", paged, true),
@@ -191,7 +216,7 @@ func reconcileReadPaths() map[string]any {
 			"as recorded; live line standing is on the run read; an open run answers invalid_stage; an evicted run answers its tombstone", paged, true),
 		"/reconciliation/runs/{id}/closes": read("reconciliation_closes.list", "every recorded close of the run, at most 1000; an evicted run answers its tombstone", []any{path}, false),
 		"/reconciliation/documents": read("reconciliation_documents.read", "the current revision and its runs, superseded runs, the pending correction and the correction history "+
-			"including closings, and the live runs that would make a correction voiding them answer invalid_stage, with their revision and reasons", documents, false),
+			"including closings, and the live runs that would make a correction voiding them answer invalid_stage, with their revision and reasons, and server_revision", documents, false),
 		"/reconciliation/profile": profile,
 	}
 }

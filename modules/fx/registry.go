@@ -52,6 +52,7 @@ type space struct {
 	policies  map[string]*policy
 	places    map[place]string
 	snapshots map[string]*stored
+	calendars map[string]*calendar
 }
 
 type Registry struct {
@@ -84,7 +85,7 @@ func (r *Registry) leave() { r.mu.Unlock() }
 func (r *Registry) space(workspace string) *space {
 	s, ok := r.workspaces[workspace]
 	if !ok {
-		s = &space{keys: map[Key][]*revision{}, policies: map[string]*policy{}, places: map[place]string{}, snapshots: map[string]*stored{}}
+		s = &space{keys: map[Key][]*revision{}, policies: map[string]*policy{}, places: map[place]string{}, snapshots: map[string]*stored{}, calendars: map[string]*calendar{}}
 		r.workspaces[workspace] = s
 	}
 	return s
@@ -290,7 +291,7 @@ func (r *Registry) validVersion(attrs PolicyAttributes, in *VersionInput) bool {
 	case MethodFixed:
 		canonical, ok := r.positive(in.Value)
 		if !ok || !units[in.Unit] || !validID(in.Evidence) || (in.Construction != ConstructionDirect && in.Construction != ConstructionInverse) ||
-			in.RateSource != "" || in.Series != "" || in.Pivot != "" || in.Rule != "" || in.MaxDays != 0 || in.Month != "" || in.Averaging != "" || in.LeastDays != 0 {
+			in.RateSource != "" || in.Series != "" || in.Pivot != "" || in.Rule != "" || in.MaxDays != 0 || in.Month != "" || in.Averaging != "" || in.LeastDays != 0 || in.Calendar != "" {
 			return false
 		}
 		in.Value = canonical
@@ -301,13 +302,21 @@ func (r *Registry) validVersion(attrs PolicyAttributes, in *VersionInput) bool {
 			crossed != (in.Pivot != "") || (crossed && (!validCurrency(in.Pivot) || in.Pivot == attrs.Source || in.Pivot == attrs.Target)) {
 			return false
 		}
+		calendared := in.Rule == RulePreviousBusinessDay || in.Averaging == AveragingBusinessDays
+		if calendared != (in.Calendar != "") || (calendared && !validID(in.Calendar)) {
+			return false
+		}
 		if in.Method == MethodDated {
-			ruled := (in.Rule == RuleHold && in.MaxDays == 0) || (in.Rule == RulePreviousRecorded && in.MaxDays >= 1 && in.MaxDays <= maxDays)
+			ruled := (in.Rule == RuleHold && in.MaxDays == 0) ||
+				((in.Rule == RulePreviousRecorded || in.Rule == RulePreviousBusinessDay) && in.MaxDays >= 1 && in.MaxDays <= maxDays)
 			if !ruled || in.Month != "" || in.Averaging != "" || in.LeastDays != 0 {
 				return false
 			}
-		} else if (in.Month != MonthSame && in.Month != MonthPrevious) || in.Averaging != Averaging || in.LeastDays < 1 || in.LeastDays > maxDays || in.Rule != "" || in.MaxDays != 0 {
-			return false
+		} else {
+			averaged := (in.Averaging == Averaging && in.LeastDays >= 1 && in.LeastDays <= maxDays) || (in.Averaging == AveragingBusinessDays && in.LeastDays == 0)
+			if (in.Month != MonthSame && in.Month != MonthPrevious) || !averaged || in.Rule != "" || in.MaxDays != 0 {
+				return false
+			}
 		}
 	default:
 		return false
@@ -337,6 +346,9 @@ func (r *Registry) RecordPolicyVersion(workspace, id string, attrs PolicyAttribu
 		p = s.policies[id]
 	}
 	if p == nil && in.Version != 1 {
+		return VersionView{}, ErrNotFound
+	}
+	if in.Calendar != "" && (s == nil || s.calendars[in.Calendar] == nil) {
 		return VersionView{}, ErrNotFound
 	}
 	at := place{attrs.Level, attrs.Key, attrs.Purpose, attrs.Source, attrs.Target}

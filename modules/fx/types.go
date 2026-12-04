@@ -16,6 +16,7 @@ var (
 const (
 	Label          = "fx_v1"
 	contentLabel   = "fx_snapshot_content_v1"
+	ContentLabelV2 = "fx_snapshot_content_v2"
 	snapshotLabel  = "fx_snapshot_v1"
 	maxIDBytes     = 128
 	maxNumberBytes = 64
@@ -27,6 +28,9 @@ const (
 	maxVersion     = 10000
 	firstYear      = 2000
 	lastYear       = 2099
+
+	maxCalendarDays = 3660
+	maxApprovers    = 3
 )
 
 const (
@@ -55,9 +59,11 @@ const (
 	ConstructionCross       = "cross"
 	RuleHold                = "hold"
 	RulePreviousRecorded    = "previous_recorded"
+	RulePreviousBusinessDay = "previous_business_day"
 	MonthSame               = "same_month"
 	MonthPrevious           = "previous_month"
 	Averaging               = "arithmetic_mean_of_recorded_days"
+	AveragingBusinessDays   = "arithmetic_mean_of_business_days"
 	Order                   = "convert_after_source_charges"
 	StateSource             = "source"
 	StateAlreadyInTarget    = "already_in_target"
@@ -82,6 +88,10 @@ const (
 	ReasonNotEnoughDays     = "not_enough_days"
 	ReasonRateRoundsToZero  = "rate_rounds_to_zero"
 	ReasonRatePrecisionLost = "rate_precision_lost"
+
+	ReasonCalendarAwaiting      = "calendar_awaiting_approval"
+	ReasonCalendarNotCovered    = "calendar_not_covered"
+	ReasonBusinessDayOutOfRange = "business_day_out_of_range"
 )
 
 var (
@@ -172,6 +182,7 @@ type VersionInput struct {
 	Quantum      string
 	AmountMode   string
 	Order        string
+	Calendar     string
 }
 
 type Withdrawal struct {
@@ -216,45 +227,47 @@ type Used struct {
 }
 
 type Entry struct {
-	Need            Need
-	Kind            string
-	Reason          string
-	Level           string
-	Policy          string
-	Version         int
-	AllowingPolicy  string
-	AllowingVersion int
-	Method          string
-	Construction    string
-	Pivot           string
-	Month           string
-	Averaging       string
-	LeastDays       int
-	Rule            string
-	MaxDays         int
-	Observations    []Used
-	FixedUnit       int
-	FixedValue      string
-	FixedEvidence   string
-	FixedReference  string
-	DateUsed        string
-	DaysElapsed     int
-	VoidsPassed     int
-	PerSource       string
-	QuotedRate      string
-	Unit            int
-	Spread          string
-	ExactQuote      string
-	SalesQuote      string
-	QuoteScale      int
-	QuoteMode       string
-	Tolerance       string
-	Difference      string
-	SalesRate       string
-	Fee             string
-	Quantum         string
-	AmountMode      string
-	Order           string
+	Need             Need
+	Kind             string
+	Reason           string
+	Level            string
+	Policy           string
+	Version          int
+	AllowingPolicy   string
+	AllowingVersion  int
+	Method           string
+	Construction     string
+	Pivot            string
+	Month            string
+	Averaging        string
+	LeastDays        int
+	Rule             string
+	MaxDays          int
+	Calendar         string
+	CalendarRevision int
+	Observations     []Used
+	FixedUnit        int
+	FixedValue       string
+	FixedEvidence    string
+	FixedReference   string
+	DateUsed         string
+	DaysElapsed      int
+	VoidsPassed      int
+	PerSource        string
+	QuotedRate       string
+	Unit             int
+	Spread           string
+	ExactQuote       string
+	SalesQuote       string
+	QuoteScale       int
+	QuoteMode        string
+	Tolerance        string
+	Difference       string
+	SalesRate        string
+	Fee              string
+	Quantum          string
+	AmountMode       string
+	Order            string
 }
 
 type Snapshot struct {
@@ -301,6 +314,34 @@ type Result struct {
 	Lines         []Converted
 }
 
+type CalendarInput struct {
+	Revision int
+	From     string
+	To       string
+	Weekend  []int
+	Holidays []string
+	Evidence string
+	Author   string
+}
+
+type Approvals struct {
+	Approvers []string
+	Reference string
+	At        time.Time
+}
+
+type CalendarRevisionView struct {
+	CalendarInput
+	State      string
+	RecordedAt time.Time
+	Approval   *Approvals
+}
+
+type CalendarView struct {
+	ID        string
+	Revisions []CalendarRevisionView
+}
+
 type Limits struct {
 	Keys      int
 	Revisions int
@@ -311,13 +352,16 @@ type Limits struct {
 	Lines     int
 	Digits    int
 	Page      int
+	Calendars int
+	Holidays  int
 }
 
 func (l Limits) valid() bool {
 	return l.Keys > 0 && l.Keys <= 1000000 && l.Revisions > 0 && l.Revisions <= 1000 &&
 		l.Policies > 0 && l.Policies <= 100000 && l.Versions > 0 && l.Versions <= 10000 &&
 		l.Needs > 0 && l.Needs <= 10000 && l.Snapshots > 0 && l.Snapshots <= 100000 &&
-		l.Lines > 0 && l.Lines <= 100000 && l.Digits > 0 && l.Digits <= 10000 && l.Page > 0 && l.Page <= 1000
+		l.Lines > 0 && l.Lines <= 100000 && l.Digits > 0 && l.Digits <= 10000 && l.Page > 0 && l.Page <= 1000 &&
+		l.Calendars > 0 && l.Calendars <= 1000 && l.Holidays > 0 && l.Holidays <= 1000
 }
 
 func validID(id string) bool {

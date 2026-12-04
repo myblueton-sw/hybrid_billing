@@ -22,7 +22,7 @@ func testProfile(t testing.TB) decimal.Profile {
 }
 
 func testLimits() Limits {
-	return Limits{Keys: 200, Revisions: 3, Policies: 12, Versions: 4, Needs: 8, Snapshots: 20, Lines: 8, Digits: 60, Page: 3}
+	return Limits{Keys: 200, Revisions: 3, Policies: 12, Versions: 4, Needs: 8, Snapshots: 20, Lines: 8, Digits: 60, Page: 3, Calendars: 3, Holidays: 10}
 }
 
 type testClock struct {

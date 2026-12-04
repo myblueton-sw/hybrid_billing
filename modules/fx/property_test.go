@@ -23,11 +23,21 @@ type refVersion struct {
 	withdrawn bool
 }
 
+type refCalendar struct {
+	revision int
+	approved bool
+	from, to time.Time
+	weekend  map[time.Weekday]bool
+	holidays map[string]bool
+}
+
 type model struct {
-	obs      map[Key][]*refRev
-	policies map[place][]*refVersion
-	ids      map[place]string
-	local    time.Time
+	obs       map[Key][]*refRev
+	policies  map[place][]*refVersion
+	ids       map[place]string
+	local     time.Time
+	calendars map[string]*refCalendar
+	dateUsed  string
 }
 
 func rat(text string) *big.Rat {
@@ -104,7 +114,125 @@ func roundRat(value *big.Rat, scale int, mode string) *big.Rat {
 	return new(big.Rat).Quo(new(big.Rat).SetInt(result), factor)
 }
 
+func (c *refCalendar) open(day time.Time) bool {
+	return !day.Before(c.from) && !day.After(c.to) && !c.weekend[day.Weekday()] && !c.holidays[dateText(day)]
+}
+
+func (m *model) valueOf(keys []Key) (*big.Rat, int) {
+	found := []*refRev{}
+	for _, k := range keys {
+		_, rev := m.give(k)
+		found = append(found, rev)
+	}
+	if len(found) == 2 {
+		a := new(big.Rat).Quo(found[0].value, big.NewRat(int64(found[0].unit), 1))
+		b := new(big.Rat).Quo(found[1].value, big.NewRat(int64(found[1].unit), 1))
+		return new(big.Rat).Quo(a, b), 1
+	}
+	return found[0].value, found[0].unit
+}
+
+func (m *model) businessDay(v VersionInput, n Need, date time.Time) (*big.Rat, int, string) {
+	c := m.calendars[v.Calendar]
+	every := func(day time.Time) bool {
+		for _, k := range m.legs(v, n, day) {
+			if state, _ := m.give(k); state != "value" {
+				return false
+			}
+		}
+		return true
+	}
+	if date.Equal(m.local) && !(c != nil && c.approved && c.open(date) && every(date)) {
+		return nil, 0, ReasonDateNotReached
+	}
+	switch {
+	case c == nil:
+		return nil, 0, ReasonCalendarNotCovered
+	case !c.approved:
+		return nil, 0, ReasonCalendarAwaiting
+	case date.Before(c.from) || date.After(c.to):
+		return nil, 0, ReasonCalendarNotCovered
+	}
+	day := date
+	if !c.open(date) {
+		day = time.Time{}
+		for earlier := date.AddDate(0, 0, -1); !earlier.Before(c.from); earlier = earlier.AddDate(0, 0, -1) {
+			if c.open(earlier) {
+				day = earlier
+				break
+			}
+		}
+		if day.IsZero() {
+			return nil, 0, ReasonCalendarNotCovered
+		}
+		if date.Sub(day) > time.Duration(v.MaxDays)*24*time.Hour {
+			return nil, 0, ReasonBusinessDayOutOfRange
+		}
+		m.dateUsed = dateText(day)
+	}
+	keys := m.legs(v, n, day)
+	for _, k := range keys {
+		if state, _ := m.give(k); state == "pending" {
+			return nil, 0, ReasonAwaitingApproval
+		}
+	}
+	if !every(day) {
+		return nil, 0, ReasonNoRateRecorded
+	}
+	quoted, unit := m.valueOf(keys)
+	return quoted, unit, ""
+}
+
+func (m *model) businessMean(v VersionInput, n Need, begin, end time.Time) (*big.Rat, int, string) {
+	c := m.calendars[v.Calendar]
+	switch {
+	case c == nil:
+		return nil, 0, ReasonCalendarNotCovered
+	case !c.approved:
+		return nil, 0, ReasonCalendarAwaiting
+	case begin.Before(c.from) || end.AddDate(0, 0, -1).After(c.to):
+		return nil, 0, ReasonCalendarNotCovered
+	}
+	days := []time.Time{}
+	for day := begin; day.Before(end); day = day.AddDate(0, 0, 1) {
+		if c.open(day) {
+			days = append(days, day)
+		}
+	}
+	if len(days) == 0 {
+		return nil, 0, ReasonNotEnoughDays
+	}
+	for _, day := range days {
+		for _, k := range m.legs(v, n, day) {
+			if state, _ := m.give(k); state == "pending" {
+				return nil, 0, ReasonAwaitingApproval
+			}
+		}
+	}
+	legs := len(m.legs(v, n, begin))
+	sums := []*big.Rat{new(big.Rat), new(big.Rat)}
+	largest := []int{0, 0}
+	for _, day := range days {
+		for index, k := range m.legs(v, n, day) {
+			state, rev := m.give(k)
+			if state != "value" {
+				return nil, 0, ReasonNotEnoughDays
+			}
+			sums[index].Add(sums[index], new(big.Rat).Quo(rev.value, big.NewRat(int64(rev.unit), 1)))
+			if rev.unit > largest[index] {
+				largest[index] = rev.unit
+			}
+		}
+	}
+	count := big.NewRat(int64(len(days)), 1)
+	if legs == 2 {
+		return new(big.Rat).Quo(new(big.Rat).Quo(sums[0], count), new(big.Rat).Quo(sums[1], count)), 1, ""
+	}
+	return new(big.Rat).Mul(new(big.Rat).Quo(sums[0], count), big.NewRat(int64(largest[0]), 1)), largest[0], ""
+}
+
 func (m *model) resolve(n Need) (string, string, *big.Rat, *big.Rat) {
+	m.dateUsed = ""
 	if n.Source == n.Target {
 		return EntrySameCurrency, "", nil, nil
 	}
@@ -149,6 +277,13 @@ func (m *model) resolve(n Need) (string, string, *big.Rat, *big.Rat) {
 		}
 		quoted, unit = rat(v.Value), v.Unit
 	case MethodDated:
+		if v.Rule == RulePreviousBusinessDay {
+			var held string
+			if quoted, unit, held = m.businessDay(v, n, date); held != "" {
+				return EntryHeld, held, nil, nil
+			}
+			break
+		}
 		window := 0
 		if v.Rule == RulePreviousRecorded && date.Before(m.local) {
 			window = v.MaxDays
@@ -176,6 +311,9 @@ func (m *model) resolve(n Need) (string, string, *big.Rat, *big.Rat) {
 				}
 			}
 			if len(found) == legs {
+				if back > 0 {
+					m.dateUsed = dateText(day)
+				}
 				if legs == 2 {
 					a := new(big.Rat).Quo(found[0].value, big.NewRat(int64(found[0].unit), 1))
 					b := new(big.Rat).Quo(found[1].value, big.NewRat(int64(found[1].unit), 1))
@@ -203,6 +341,13 @@ func (m *model) resolve(n Need) (string, string, *big.Rat, *big.Rat) {
 		end := begin.AddDate(0, 1, 0)
 		if m.local.Before(end) {
 			return EntryHeld, ReasonMonthNotEnded, nil, nil
+		}
+		if v.Averaging == AveragingBusinessDays {
+			var held string
+			if quoted, unit, held = m.businessMean(v, n, begin, end); held != "" {
+				return EntryHeld, held, nil, nil
+			}
+			break
 		}
 		legs := len(m.legs(v, n, begin))
 		sums := []*big.Rat{new(big.Rat), new(big.Rat)}
@@ -549,4 +694,219 @@ func TestConversionsBesideOneAnother(t *testing.T) {
 			t.Fatalf("goroutine %d: %s", index, result)
 		}
 	}
+}
+
+func randomCalendar(random *rand.Rand, revision int) (CalendarInput, *refCalendar) {
+	in := CalendarInput{Revision: revision, From: []string{"2026-09-01", "2026-10-01", "2026-10-02", "2026-11-04"}[random.Intn(4)],
+		To: []string{"2026-10-30", "2026-11-08", "2026-11-13", "2026-12-31"}[random.Intn(4)], Evidence: "gazette", Author: "clerk"}
+	if in.To < in.From {
+		in.To = "2026-12-31"
+	}
+	from, _ := parseDate(in.From)
+	to, _ := parseDate(in.To)
+	made := &refCalendar{revision: revision, from: from, to: to, weekend: map[time.Weekday]bool{}, holidays: map[string]bool{}}
+	in.Weekend = []int{0, 6}
+	if random.Intn(5) == 0 {
+		in.Weekend = []int{}
+		for day := 0; day < 7 && len(in.Weekend) < 6; day++ {
+			if random.Intn(3) == 0 {
+				in.Weekend = append(in.Weekend, day)
+			}
+		}
+	}
+	for _, day := range in.Weekend {
+		made.weekend[time.Weekday(day)] = true
+	}
+	span := daysBetween(from, to)
+	picked := map[string]bool{}
+	for count := random.Intn(5); count > 0; count-- {
+		picked[dateText(from.AddDate(0, 0, random.Intn(span+1)))] = true
+	}
+	for text := range picked {
+		in.Holidays = append(in.Holidays, text)
+		made.holidays[text] = true
+	}
+	sort.Strings(in.Holidays)
+	return in, made
+}
+
+func TestRandomCalendarsAgainstAReference(t *testing.T) {
+	random := rand.New(rand.NewSource(2093))
+	met := map[string]int{}
+	modes := []string{"toward_zero", "away_from_zero", "floor", "ceiling", "half_up", "half_even"}
+	values := map[[2]string][]string{{"USD", "KRW"}: {"1350", "1349.5", "1351.25"}, {"EUR", "KRW"}: {"1450", "1461.7"}, {"JPY", "KRW"}: {"905.25", "9.0525"},
+		{"EUR", "USD"}: {"1.08", "1.0912"}, {"KRW", "USD"}: {"0.74", "0.7407"}}
+	keys := [][2]string{{"USD", "KRW"}, {"EUR", "KRW"}, {"JPY", "KRW"}, {"EUR", "USD"}, {"KRW", "USD"}}
+	local := time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC)
+	for round := 0; round < 400; round++ {
+		limits := testLimits()
+		limits.Keys, limits.Revisions, limits.Policies, limits.Needs, limits.Snapshots, limits.Calendars, limits.Holidays = 1000, 4, 40, 40, 4, 3, 10
+		r, err := NewRegistry(testProfile(t), limits, func() time.Time { return start })
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := &model{obs: map[Key][]*refRev{}, policies: map[place][]*refVersion{}, ids: map[place]string{}, local: local, calendars: map[string]*refCalendar{}}
+		skip := []int{0, 0, 25, 5}[random.Intn(4)]
+		for day := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC); !day.After(local.AddDate(0, 0, 1)); day = day.AddDate(0, 0, 1) {
+			for _, pair := range keys {
+				if skip > 0 && random.Intn(skip) == 0 {
+					continue
+				}
+				k := Key{"bank", "deal", pair[0], pair[1], dateText(day)}
+				revisions := 1
+				if random.Intn(6) == 0 {
+					revisions = 2
+				}
+				for revision := 1; revision <= revisions; revision++ {
+					unit := 1
+					if pair[0] == "JPY" || pair[0] == "KRW" {
+						unit = []int{1, 100, 1000}[random.Intn(3)]
+					}
+					value := values[pair][random.Intn(len(values[pair]))]
+					in := ObservationInput{Key: k, Revision: revision, Unit: unit, Value: value, Origin: OriginFeed, Recorder: "rec"}
+					rev := &refRev{value: rat(value), unit: unit, state: ObservationRecorded}
+					if skip > 0 && random.Intn(10) == 0 {
+						in.Origin, in.Evidence, rev.state = OriginManual, "doc", ObservationAwaiting
+					}
+					if _, err := r.RecordObservation("ws", in); err != nil {
+						t.Fatalf("record: %v", err)
+					}
+					if rev.state == ObservationAwaiting && random.Intn(3) != 0 {
+						r.RecordObservationApproval("ws", k, revision, "boss", "ok")
+						rev.state = ObservationApproved
+					}
+					if skip > 0 && random.Intn(40) == 0 {
+						r.VoidObservation("ws", k, revision, "rec", "doc", "mistake")
+						rev.state = ObservationVoidAwaiting
+						if random.Intn(2) == 0 {
+							r.RecordVoidApproval("ws", k, revision, "boss", "ok")
+							rev.state = ObservationVoid
+						}
+					}
+					m.obs[k] = append(m.obs[k], rev)
+				}
+			}
+		}
+		for _, id := range []string{"c1", "c2"} {
+			for revision := 1; revision <= 1+random.Intn(2); revision++ {
+				in, made := randomCalendar(random, revision)
+				if _, err := r.RecordCalendarRevision("ws", id, in); err != nil {
+					t.Fatalf("calendar %+v: %v", in, err)
+				}
+				if random.Intn(4) != 0 {
+					if _, err := r.RecordCalendarApproval("ws", id, revision, []string{"boss"}, "ok"); err != nil {
+						t.Fatal(err)
+					}
+					made.approved = true
+				}
+				m.calendars[id] = made
+			}
+		}
+		for _, pair := range pairs {
+			for _, level := range []string{LevelCustomer, LevelContract, LevelMSP} {
+				if random.Intn(4) == 0 {
+					continue
+				}
+				keyed := map[string]string{LevelCustomer: "cust-1", LevelContract: "con-1", LevelMSP: ""}[level]
+				at := place{level, keyed, "billing", pair[0], pair[1]}
+				methods := []string{RulePreviousBusinessDay, RulePreviousBusinessDay, RulePreviousBusinessDay, AveragingBusinessDays, AveragingBusinessDays, MethodDated, MethodFixed}
+				if level == LevelContract {
+					methods = append(methods, MethodDefaultAllowed)
+				}
+				id := fmt.Sprintf("%s-%s-%s", level, pair[0], pair[1])
+				for version := 1; version <= 1+random.Intn(2); version++ {
+					v := pricing(VersionInput{Version: version, Effective: []string{"2026-01-01", "2026-11-05"}[version-1], Author: "author"})
+					v.Spread, v.QuoteScale, v.QuoteMode = []string{"0", "0.005"}[random.Intn(2)], []int{0, 2, 4}[random.Intn(3)], modes[random.Intn(6)]
+					v.Tolerance = []string{"0.0001", "0.01"}[random.Intn(2)]
+					v.RateSource, v.Series, v.Construction = "bank", "deal", ConstructionDirect
+					if pair == [2]string{"EUR", "KRW"} && random.Intn(2) == 0 {
+						v.Construction, v.Pivot = ConstructionCross, "USD"
+					}
+					if pair == [2]string{"KRW", "USD"} && random.Intn(2) == 0 {
+						v.Construction = ConstructionInverse
+					}
+					calendar := []string{"c1", "c2"}[random.Intn(2)]
+					switch method := methods[random.Intn(len(methods))]; method {
+					case RulePreviousBusinessDay:
+						v.Method, v.Rule, v.MaxDays, v.Calendar = MethodDated, RulePreviousBusinessDay, 1+random.Intn(5), calendar
+					case AveragingBusinessDays:
+						v.Method, v.Month, v.Averaging, v.Calendar = MethodMonthlyAverage, []string{MonthSame, MonthPrevious}[random.Intn(2)], AveragingBusinessDays, calendar
+					case MethodDated:
+						v.Method, v.Rule = MethodDated, RuleHold
+					case MethodFixed:
+						v = pricing(VersionInput{Version: version, Effective: v.Effective, Author: "author", Method: MethodFixed, Construction: ConstructionDirect, Unit: 1, Value: "1300", Evidence: "doc"})
+					default:
+						v = VersionInput{Version: version, Effective: v.Effective, Author: "author", Method: method}
+					}
+					if _, err := r.RecordPolicyVersion("ws", id, PolicyAttributes{Level: level, Key: keyed, Purpose: "billing", Source: pair[0], Target: pair[1]}, v); err != nil {
+						t.Fatalf("policy %+v: %v", v, err)
+					}
+					effective, _ := parseDate(v.Effective)
+					made := &refVersion{in: v, effective: effective}
+					if v.Method == MethodFixed {
+						r.RecordPolicyApproval("ws", id, version, "boss", "ok")
+						made.approved = true
+					}
+					m.policies[at] = append(m.policies[at], made)
+				}
+			}
+		}
+		needs := []Need{}
+		for index := 0; index < 30; index++ {
+			pair := pairs[random.Intn(len(pairs))]
+			day := local.AddDate(0, 0, 1-random.Intn(30))
+			needs = append(needs, Need{ID: fmt.Sprintf("n%d", index), Purpose: "billing", Source: pair[0], Target: pair[1], Customer: "cust-1", Contract: "con-1", Date: dateText(day)})
+		}
+		snap, err := r.Prepare("ws", "run", needs)
+		if err != nil {
+			t.Fatalf("round %d prepare: %v", round, err)
+		}
+		for index, n := range needs {
+			kindOf, reasonOf, sales, _ := m.resolve(n)
+			e := snap.Entries[index]
+			if e.Kind != kindOf || e.Reason != reasonOf || e.DateUsed != m.dateUsed {
+				t.Fatalf("round %d need %+v: %s %s %q, the reference %s %s %q\n%+v", round, n, e.Kind, e.Reason, e.DateUsed, kindOf, reasonOf, m.dateUsed, e)
+			}
+			if kindOf == EntryRate && e.SalesRate != ratText(sales) {
+				t.Fatalf("round %d need %+v: rate %s, the reference %s", round, n, e.SalesRate, ratText(sales))
+			}
+			if e.Calendar == "" {
+				continue
+			}
+			consulted := m.calendars[e.Calendar].revision
+			if e.Reason == ReasonMonthNotEnded {
+				consulted = 0
+			}
+			if e.CalendarRevision != consulted {
+				t.Fatalf("round %d need %+v: calendar revision %d", round, n, e.CalendarRevision)
+			}
+			met[e.Kind+" "+e.Reason]++
+			if kindOf == EntryRate {
+				met[e.Method+" "+e.Construction]++
+				if e.DateUsed != "" {
+					met["previous business day used"]++
+				}
+				if n.Date == dateText(local) {
+					met["local business day used"]++
+				}
+			}
+		}
+	}
+	required := []string{
+		"held calendar_awaiting_approval", "held calendar_not_covered", "held business_day_out_of_range", "held date_not_reached", "held month_not_ended",
+		"held awaiting_approval", "held no_rate_recorded", "held not_enough_days", "rate customer_exception", "rate contract", "rate msp_default",
+		"dated direct", "dated inverse", "dated cross", "monthly_average direct", "monthly_average inverse", "monthly_average cross",
+		"previous business day used", "local business day used",
+	}
+	names := []string{}
+	for name := range met {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range required {
+		if met[name] < 3 {
+			t.Errorf("%s met %d times; met: %v", name, met[name], names)
+		}
+	}
+	t.Logf("met: %v", met)
 }

@@ -36,7 +36,7 @@ func profileOf(t testing.TB, whole, scale, result int) decimal.Profile {
 func testProfile(t testing.TB) decimal.Profile { return profileOf(t, 12, 6, 14) }
 
 func testLimits() Limits {
-	return Limits{Variables: 6, Formulas: 6, Nodes: 15, Depth: 4, Digits: 30}
+	return Limits{Variables: 6, Formulas: 6, Nodes: 15, Depth: 4, Digits: 30, Rows: 4, Work: 1000}
 }
 
 func con(text string, kind Type) Node { return Node{Kind: NodeConstant, Number: text, Type: kind} }

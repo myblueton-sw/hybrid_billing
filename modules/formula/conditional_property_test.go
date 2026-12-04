@@ -56,8 +56,15 @@ func (o *oracle) choose(node Node) (*big.Rat, string, bool) {
 	}
 	if _, hidden, over := o.eval(skipped); hidden != "" || over {
 		o.note("a reason or a limit in the branch not taken")
+		if o.row != nil && hidden == "variable_not_known" {
+			o.note("an unknown row value in the branch not taken")
+		}
 	}
-	return o.eval(taken)
+	value, reason, over := o.eval(taken)
+	if o.row != nil && reason == "variable_not_known" {
+		o.note("an unknown row value in the branch taken")
+	}
+	return value, reason, over
 }
 
 func chooses(node Node) bool {
@@ -85,7 +92,7 @@ func TestConditionalTreesAgainstAReference(t *testing.T) {
 	names := []string{"toward_zero", "away_from_zero", "floor", "ceiling", "half_up", "half_even"}
 	met := map[string]int{}
 	for round := 0; round < 30000; round++ {
-		limits := Limits{Variables: 8, Formulas: 2, Nodes: 400, Depth: 6, Digits: []int{6, 12, 40}[random.Intn(3)]}
+		limits := Limits{Variables: 8, Formulas: 2, Nodes: 400, Depth: 6, Digits: []int{6, 12, 40}[random.Intn(3)], Rows: 10, Work: 1000000}
 		output, inner := types[random.Intn(4)], types[random.Intn(4)]
 		g := &grower{random: random, depth: 6, reference: inner, conditionals: true}
 		first := Formula{ID: "f", Target: "f", Rank: 1, Output: output, Quantum: quantums[random.Intn(5)], Mode: names[random.Intn(6)], Root: g.node(output, 1, false)}
@@ -235,7 +242,7 @@ func firstBranches(node Node) Node {
 
 func TestDigestsAreDeterministicAndV1PrintsAreUnchanged(t *testing.T) {
 	profile := testProfile(t)
-	limits := Limits{Variables: 8, Formulas: 3, Nodes: 400, Depth: 6, Digits: 40}
+	limits := Limits{Variables: 8, Formulas: 3, Nodes: 400, Depth: 6, Digits: 40, Rows: 10, Work: 1000000}
 	random := rand.New(rand.NewSource(2071))
 	types := []Type{number, usd, hour, usdHour}
 	prints := map[string]string{}

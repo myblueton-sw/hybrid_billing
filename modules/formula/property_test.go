@@ -94,6 +94,8 @@ type grower struct {
 	refers       bool
 	fresh        bool
 	conditionals bool
+	rows         bool
+	inSum        bool
 	declared     []Variable
 }
 
@@ -103,7 +105,10 @@ func (g *grower) leaf(kind Type, margin bool) Node {
 		g.declared = append(g.declared, decl(name, kind))
 		return vr(name)
 	}
-	if kind == g.reference && g.random.Intn(4) == 0 {
+	if g.inSum && g.random.Intn(2) == 0 {
+		return vr(fmt.Sprintf("%sr%d", pool[kind], 1+g.random.Intn(2)))
+	}
+	if kind == g.reference && !g.inSum && g.random.Intn(4) == 0 {
 		g.refers = true
 		return ref("g")
 	}
@@ -124,6 +129,12 @@ func (g *grower) node(kind Type, depth int, margin bool) Node {
 	if g.conditionals && depth+2 <= g.depth && g.random.Intn(4) == 0 {
 		return g.choice(kind, depth, margin)
 	}
+	if g.rows && !g.inSum && depth+1 < g.depth && g.random.Intn(4) == 0 {
+		g.inSum = true
+		operand := g.node(kind, depth+1, margin)
+		g.inSum = false
+		return rowSum(operand)
+	}
 	switch pick := g.random.Intn(8); {
 	case pick < 4:
 		return op([]string{NodeAdd, NodeSub, NodeMin, NodeMax}[pick], g.node(kind, depth+1, false), g.node(kind, depth+1, false))
@@ -136,6 +147,9 @@ func (g *grower) node(kind Type, depth int, margin bool) Node {
 
 type oracle struct {
 	values map[string]*big.Rat
+	named  map[string]bool
+	rows   []map[string]*big.Rat
+	row    map[string]*big.Rat
 	digits int
 	seen   *big.Rat
 	reason string
@@ -155,10 +169,16 @@ func (o *oracle) eval(node Node) (*big.Rat, string, bool) {
 		value, _ := new(big.Rat).SetString(node.Number)
 		return value, "", false
 	case NodeVariable:
-		if o.values[node.Name] == nil {
+		values := o.values
+		if o.named[node.Name] {
+			values = o.row
+		}
+		if values[node.Name] == nil {
 			return nil, "variable_not_known", false
 		}
-		return o.values[node.Name], "", false
+		return values[node.Name], "", false
+	case NodeSum:
+		return o.total(node)
 	case NodeReference:
 		return o.seen, o.reason, false
 	case NodeIf:
@@ -253,7 +273,7 @@ func TestWellTypedTreesAgainstAReference(t *testing.T) {
 	names := []string{"toward_zero", "away_from_zero", "floor", "ceiling", "half_up", "half_even"}
 	met := map[string]int{}
 	for round := 0; round < 30000; round++ {
-		limits := Limits{Variables: 8, Formulas: 2, Nodes: 40, Depth: 5, Digits: []int{6, 12, 40}[random.Intn(3)]}
+		limits := Limits{Variables: 8, Formulas: 2, Nodes: 40, Depth: 5, Digits: []int{6, 12, 40}[random.Intn(3)], Rows: 10, Work: 1000000}
 		output, inner := types[random.Intn(4)], types[random.Intn(4)]
 		g := &grower{random: random, depth: 5, reference: inner}
 		first := Formula{ID: "f", Target: "f", Rank: 1, Output: output, Quantum: quantums[random.Intn(5)], Mode: names[random.Intn(6)], Root: g.node(output, 1, false)}
@@ -342,7 +362,7 @@ func TestWellTypedTreesAgainstAReference(t *testing.T) {
 
 func TestOnePlantedDefectIsRefusedWithItsCode(t *testing.T) {
 	profile := testProfile(t)
-	limits := Limits{Variables: 16, Formulas: 1, Nodes: 40, Depth: 5, Digits: 40}
+	limits := Limits{Variables: 16, Formulas: 1, Nodes: 40, Depth: 5, Digits: 40, Rows: 10, Work: 1000000}
 	random := rand.New(rand.NewSource(2061))
 	types := []Type{number, usd, hour, usdHour}
 	planted := map[string]int{}

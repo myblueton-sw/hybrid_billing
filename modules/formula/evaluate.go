@@ -17,6 +17,8 @@ type computed struct {
 type run struct {
 	compiled *Compiled
 	values   []*exact.Fraction
+	rows     [][]*exact.Fraction
+	row      []*exact.Fraction
 	results  []computed
 }
 
@@ -47,10 +49,16 @@ func (r *run) eval(s *step) (exact.Fraction, string, error) {
 	case NodeConstant:
 		return s.value, "", nil
 	case NodeVariable:
-		if r.values[s.variable] == nil {
+		values := r.values
+		if s.row {
+			values = r.row
+		}
+		if s.variable >= len(values) || values[s.variable] == nil {
 			return exact.Fraction{}, ReasonNotKnown, nil
 		}
-		return *r.values[s.variable], "", nil
+		return *values[s.variable], "", nil
+	case NodeSum:
+		return r.total(s)
 	case NodeReference:
 		result := r.results[s.formula]
 		return result.seen, result.reason, nil
@@ -107,6 +115,22 @@ func (r *run) eval(s *step) (exact.Fraction, string, error) {
 	return r.divided(left, exact.Whole(1).Minus(right))
 }
 
+func (r *run) total(s *step) (exact.Fraction, string, error) {
+	sum := exact.Whole(0)
+	for _, row := range r.rows {
+		r.row = row
+		value, reason, err := r.eval(s.left)
+		r.row = nil
+		if err != nil || reason != "" {
+			return exact.Fraction{}, reason, err
+		}
+		if sum, _, err = r.within(sum.Plus(value)); err != nil {
+			return exact.Fraction{}, "", err
+		}
+	}
+	return sum, "", nil
+}
+
 func (r *run) outcome(index int) Outcome {
 	u, result := r.compiled.units[index], r.results[index]
 	out := Outcome{Formula: u.id, Type: u.output, Reason: result.reason}
@@ -133,26 +157,47 @@ func formed(profile decimal.Profile, inputs []Input) bool {
 	return true
 }
 
-func (c *Compiled) Evaluate(target string, inputs []Input) (Result, error) {
+func (c *Compiled) read(inputs []Input, slots map[string]int) ([]*exact.Fraction, error) {
 	if len(inputs) > c.limits.Variables {
-		return Result{}, ErrLimit
+		return nil, ErrLimit
 	}
 	if !formed(c.profile, inputs) {
-		return Result{}, ErrInvalid
+		return nil, ErrInvalid
 	}
-	values := make([]*exact.Fraction, len(c.variables))
+	values := make([]*exact.Fraction, len(slots))
 	for _, input := range inputs {
-		slot, declared := c.variables[input.Name]
+		slot, declared := slots[input.Name]
 		if !declared {
-			return Result{}, ErrInvalid
+			return nil, ErrInvalid
 		}
 		if input.Value != "" {
 			parsed, _ := decimal.Parse(c.profile, input.Value)
 			value, ok := exact.Of(parsed)
 			if !ok {
-				return Result{}, ErrInvalid
+				return nil, ErrInvalid
 			}
 			values[slot] = &value
+		}
+	}
+	return values, nil
+}
+
+func (c *Compiled) Evaluate(target string, inputs []Input) (Result, error) {
+	return c.EvaluateRows(target, inputs, nil)
+}
+
+func (c *Compiled) EvaluateRows(target string, inputs []Input, rows [][]Input) (Result, error) {
+	if len(rows) > c.limits.Rows {
+		return Result{}, ErrLimit
+	}
+	values, err := c.read(inputs, c.variables)
+	if err != nil {
+		return Result{}, err
+	}
+	rowValues := make([][]*exact.Fraction, len(rows))
+	for index, row := range rows {
+		if rowValues[index], err = c.read(row, c.rows); err != nil {
+			return Result{}, err
 		}
 	}
 	if !validID(target) {
@@ -175,7 +220,7 @@ func (c *Compiled) Evaluate(target string, inputs []Input) (Result, error) {
 			}
 		}
 	}
-	r := &run{compiled: c, values: values, results: make([]computed, len(c.units))}
+	r := &run{compiled: c, values: values, rows: rowValues, results: make([]computed, len(c.units))}
 	for _, index := range c.order {
 		if !needed[index] {
 			continue

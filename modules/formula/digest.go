@@ -45,7 +45,7 @@ func (p printer) node(node Node) {
 func (p printer) hex() string { return hex.EncodeToString(p.sum.Sum(nil)) }
 
 func uses(node Node) bool {
-	if conditionals[node.Kind] {
+	if laterKinds[node.Kind] {
 		return true
 	}
 	for _, operand := range node.Operands {
@@ -57,6 +57,9 @@ func uses(node Node) bool {
 }
 
 func semantics(set Set) string {
+	if len(set.Rows) > 0 {
+		return SemanticsV2
+	}
 	for _, formula := range set.Formulas {
 		if uses(formula.Root) {
 			return SemanticsV2
@@ -75,7 +78,11 @@ func contentDigest(set Set) string {
 		p.kind(variable.Type)
 	}
 	if label == SemanticsV2 {
-		p.number(0)
+		p.number(len(set.Rows))
+		for _, row := range set.Rows {
+			p.field(row.Name)
+			p.kind(row.Type)
+		}
 	}
 	p.number(len(set.Formulas))
 	for _, formula := range set.Formulas {
@@ -120,7 +127,7 @@ func cloneNode(node Node) Node {
 }
 
 func cloneSet(set Set) Set {
-	out := Set{Variables: append([]Variable{}, set.Variables...), Formulas: make([]Formula, len(set.Formulas))}
+	out := Set{Variables: append([]Variable{}, set.Variables...), Rows: append([]Variable{}, set.Rows...), Formulas: make([]Formula, len(set.Formulas))}
 	for index, formula := range set.Formulas {
 		out.Formulas[index] = formula
 		out.Formulas[index].Root = cloneNode(formula.Root)

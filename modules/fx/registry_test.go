@@ -3,6 +3,9 @@ package fx
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"go/parser"
+	"go/token"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -30,6 +33,7 @@ func TestNewRegistry(t *testing.T) {
 		"page": func(l *Limits) { l.Page = 0 }, "page high": func(l *Limits) { l.Page = 1001 },
 		"calendars": func(l *Limits) { l.Calendars = 0 }, "calendars high": func(l *Limits) { l.Calendars = 1001 },
 		"holidays": func(l *Limits) { l.Holidays = 0 }, "holidays high": func(l *Limits) { l.Holidays = 1001 },
+		"attempts": func(l *Limits) { l.Attempts = 0 }, "attempts high": func(l *Limits) { l.Attempts = 21 },
 	}
 	for name, change := range cases {
 		limits := testLimits()
@@ -38,11 +42,11 @@ func TestNewRegistry(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	top := Limits{Keys: 1000000, Revisions: 1000, Policies: 100000, Versions: 10000, Needs: 10000, Snapshots: 100000, Lines: 100000, Digits: 10000, Page: 1000, Calendars: 1000, Holidays: 1000}
+	top := Limits{Keys: 1000000, Revisions: 1000, Policies: 100000, Versions: 10000, Needs: 10000, Snapshots: 100000, Lines: 100000, Digits: 10000, Page: 1000, Calendars: 1000, Holidays: 1000, Attempts: 20}
 	if _, err := NewRegistry(testProfile(t), top, clock); err != nil {
 		t.Fatalf("bounds: %v", err)
 	}
-	low := Limits{Keys: 1, Revisions: 1, Policies: 1, Versions: 1, Needs: 1, Snapshots: 1, Lines: 1, Digits: 1, Page: 1, Calendars: 1, Holidays: 1}
+	low := Limits{Keys: 1, Revisions: 1, Policies: 1, Versions: 1, Needs: 1, Snapshots: 1, Lines: 1, Digits: 1, Page: 1, Calendars: 1, Holidays: 1, Attempts: 1}
 	if _, err := NewRegistry(testProfile(t), low, clock); err != nil {
 		t.Fatalf("ones: %v", err)
 	}
@@ -118,7 +122,7 @@ func TestRecordObservation(t *testing.T) {
 	if _, err := r.RecordObservation("ws", full); kind(err) != "limit" {
 		t.Fatalf("a full key: %v", err)
 	}
-	small, _ := NewRegistry(testProfile(t), Limits{Keys: 1, Revisions: 3, Policies: 1, Versions: 1, Needs: 1, Snapshots: 1, Lines: 1, Digits: 60, Page: 1, Calendars: 1, Holidays: 1}, func() time.Time { return start })
+	small, _ := NewRegistry(testProfile(t), Limits{Keys: 1, Revisions: 3, Policies: 1, Versions: 1, Needs: 1, Snapshots: 1, Lines: 1, Digits: 60, Page: 1, Calendars: 1, Holidays: 1, Attempts: 1}, func() time.Time { return start })
 	if _, err := small.RecordObservation("ws", good); err != nil {
 		t.Fatal(err)
 	}
@@ -377,7 +381,7 @@ func TestRecordPolicyVersion(t *testing.T) {
 	if _, err := r.Policy("ws", ""); kind(err) != "invalid" {
 		t.Fatal("read form")
 	}
-	small, _ := NewRegistry(testProfile(t), Limits{Keys: 1, Revisions: 1, Policies: 1, Versions: 1, Needs: 1, Snapshots: 1, Lines: 1, Digits: 60, Page: 1, Calendars: 1, Holidays: 1}, func() time.Time { return start })
+	small, _ := NewRegistry(testProfile(t), Limits{Keys: 1, Revisions: 1, Policies: 1, Versions: 1, Needs: 1, Snapshots: 1, Lines: 1, Digits: 60, Page: 1, Calendars: 1, Holidays: 1, Attempts: 1}, func() time.Time { return start })
 	if _, err := small.RecordPolicyVersion("ws", "a", a, good); err != nil {
 		t.Fatal(err)
 	}
@@ -639,7 +643,7 @@ func TestPrepareRefusals(t *testing.T) {
 	if _, err := r.Prepare("ws", "run", reordered); kind(err) != "conflict" {
 		t.Fatalf("the same needs in another order: %v", err)
 	}
-	small, _ := NewRegistry(testProfile(t), Limits{Keys: 1, Revisions: 1, Policies: 1, Versions: 1, Needs: 1, Snapshots: 1, Lines: 1, Digits: 60, Page: 1, Calendars: 1, Holidays: 1}, func() time.Time { return start })
+	small, _ := NewRegistry(testProfile(t), Limits{Keys: 1, Revisions: 1, Policies: 1, Versions: 1, Needs: 1, Snapshots: 1, Lines: 1, Digits: 60, Page: 1, Calendars: 1, Holidays: 1, Attempts: 1}, func() time.Time { return start })
 	if _, err := small.Prepare("ws", "a", []Need{n}); err != nil {
 		t.Fatal(err)
 	}
@@ -649,7 +653,7 @@ func TestPrepareRefusals(t *testing.T) {
 	if _, err := small.Prepare("ws", "b", []Need{n}); kind(err) != "limit" {
 		t.Fatalf("a full workspace: %v", err)
 	}
-	tiny, _ := NewRegistry(testProfile(t), Limits{Keys: 9, Revisions: 1, Policies: 9, Versions: 1, Needs: 2, Snapshots: 9, Lines: 1, Digits: 4, Page: 1, Calendars: 1, Holidays: 1}, func() time.Time { return start })
+	tiny, _ := NewRegistry(testProfile(t), Limits{Keys: 9, Revisions: 1, Policies: 9, Versions: 1, Needs: 2, Snapshots: 9, Lines: 1, Digits: 4, Page: 1, Calendars: 1, Holidays: 1, Attempts: 5}, func() time.Time { return start })
 	policyVersion(t, tiny, "usd", attrs(LevelContract, "con-1", "USD", "KRW"), dated(1, "2026-01-01", ConstructionDirect))
 	feed(t, tiny, key("USD", "KRW", "2026-11-10"), 1, 1, "13500.5")
 	if _, err := tiny.Prepare("ws", "a", []Need{need("s", "KRW", "KRW", "2026-11-10"), n}); kind(err) != "limit" {
@@ -743,7 +747,26 @@ func TestTheTenantBoundaryAndFixedErrors(t *testing.T) {
 }
 
 func TestTheSourceUsesNoFloatingPointAndHasNoComments(t *testing.T) {
-	for _, file := range []string{"types.go", "registry.go", "resolve.go", "snapshot.go", "convert.go", "calendar.go"} {
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sources := 0
+	for _, file := range files {
+		if strings.HasSuffix(file, "_test.go") {
+			continue
+		}
+		sources++
+		parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.ImportsOnly)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, spec := range parsed.Imports {
+			path := strings.Trim(spec.Path.Value, `"`)
+			if path == "net" || strings.HasPrefix(path, "net/") || path == "os" || strings.HasPrefix(path, "os/") || path == "syscall" || path == "unsafe" || path == "crypto/tls" || path == "plugin" {
+				t.Errorf("%s imports %s", file, path)
+			}
+		}
 		body, err := readSource(file)
 		if err != nil {
 			t.Fatal(err)
@@ -753,5 +776,8 @@ func TestTheSourceUsesNoFloatingPointAndHasNoComments(t *testing.T) {
 				t.Errorf("%s contains %q", file, word)
 			}
 		}
+	}
+	if sources != 7 {
+		t.Errorf("%d source files scanned", sources)
 	}
 }

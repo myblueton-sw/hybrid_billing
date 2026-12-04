@@ -354,6 +354,7 @@ type Limits struct {
 	Page      int
 	Calendars int
 	Holidays  int
+	Attempts  int
 }
 
 func (l Limits) valid() bool {
@@ -361,7 +362,7 @@ func (l Limits) valid() bool {
 		l.Policies > 0 && l.Policies <= 100000 && l.Versions > 0 && l.Versions <= 10000 &&
 		l.Needs > 0 && l.Needs <= 10000 && l.Snapshots > 0 && l.Snapshots <= 100000 &&
 		l.Lines > 0 && l.Lines <= 100000 && l.Digits > 0 && l.Digits <= 10000 && l.Page > 0 && l.Page <= 1000 &&
-		l.Calendars > 0 && l.Calendars <= 1000 && l.Holidays > 0 && l.Holidays <= 1000
+		l.Calendars > 0 && l.Calendars <= 1000 && l.Holidays > 0 && l.Holidays <= 1000 && l.Attempts > 0 && l.Attempts <= maxAttempts
 }
 
 func validID(id string) bool {

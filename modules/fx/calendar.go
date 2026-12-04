@@ -300,6 +300,9 @@ func (z *resolver) businessDated(entry *Entry, v *version, need Need, date time.
 		}
 	}
 	if len(found) != len(keys) {
+		if held := z.unfetched(keys, true); held != "" {
+			return exact.Fraction{}, 0, held
+		}
 		return exact.Fraction{}, 0, ReasonNoRateRecorded
 	}
 	quoted, unit := z.quoteOf(entry, v, found)

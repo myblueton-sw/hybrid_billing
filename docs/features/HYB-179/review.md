@@ -10,6 +10,7 @@ updated: 2026-12-03
 | Design (financial, tenant, public contract) | Round 1 CHANGES REQUIRED (policy effective day, settlement recheck, journal atomicity and capacity, single-person term extension); round 2 CHANGES REQUIRED (reserve default, first policy version); round 3 CHANGES REQUIRED (void stranding) resolved by a constant-size void; APPROVE. Recorded in design sections 17 to 19. |
 | Step 7 change review (financial, tenant, public contract) | APPROVE WITH CONDITIONS. Settlement proposals reuse the sequence pin, digest and lost-right close; approval reruns the dry run, binding and reference; voided contracts skip binding, reference and grace; the policy guard now treats a capture's `to_exclusive` as exclusive without allowing a policy inside a captured period; deviations 1-7 accepted. |
 | Step 8 change review (financial, public contract) | APPROVE WITH CONDITIONS, then PASS on bounded re-review. Tenant isolation, the term-binding check with approval recheck under the domain lock, the cursor marks and the published digest definitions hold; pre-merge OpenAPI gaps (detail period parameters, record, terms and impact schemas, 422 fields), registry errors answering 503 and cross-contract cursors were fixed; `term_end` on the detail moves to step 9 (deviation 4). |
+| Step 9 design review (ui-designer, source only) | FIX (B1 approver stale wording, B2 rights summary, B3 focusable stale-blocked controls, B4 fingerprint overflow), then a new B5 (dead propose button for view-only readers), then PASS WITH NOTES on bounded re-review. Notes N1-N11 applied. Owner screen verification is pending in HYB-451 and is not claimed. |
 | Step 6b change review (financial, tenant, public contract) | APPROVE WITH CONDITIONS. No retroactive billing from policy or change approvals; sequence pinning race-free; two-person integrity, tenant scoping and the binding exemption pass; deviations 1-6 accepted; the `cycle` read now means the cycle in force today. |
 | Step 6a change review (financial, tenant, public contract) | APPROVE WITH CONDITIONS. Two-person start, void (no fail-open, terminal, bills nothing), AppendPlain compatibility, renew R19 boundaries, UTC today and horizon, and tenant scoping of the proposals read pass; deviations 1-5 accepted. |
 | Step 5 change review (financial, tenant, public contract) | APPROVE WITH CONDITIONS. Two-person integrity, staleness rechecks, tenant scoping, capacity (closes step 3 C1, C3, C4) and the binding exemption pass; eligibility against revision N-1 accepted for terms approval. |
@@ -101,3 +102,22 @@ updated: 2026-12-03
   - QA covers a binding approved before its contract is voided: decide whether issuance or draft context refuses it, or record it as a residual.
   - QA covers terms bound to an ended or settled contract, which the check allows.
   - A cross-workspace read test for `/policy` and `/proposals`.
+
+**Step 9 open notes:**
+
+- **Terminology review.**
+  - The three right labels ("Operate the contract lifecycle", "Record contract evidence", "Approve contract changes") need glossary entries.
+  - The KO and AR strings are drafts.
+  - The "Term lapses from" / "Term lapsed on" wording and the KO "기한 경과" and "최신 아님" choices go to TW.
+- **Owner verification on screen (HYB-451).** Follow the reviewer's 17-state list in EN, KO and AR, at desktop with the side list, desktop full width and 767px or narrower. Most important:
+  - lapsed, not-yet-started, voided and mismatched contracts;
+  - each proposal kind as proposer, approver and reader without rights;
+  - out-of-date and stale proposals;
+  - a reader with no rights;
+  - stale detail with focusable blocked controls;
+  - the fingerprint disclosure at 320–375px;
+  - the change and policy forms;
+  - paged policy versions with the 409 restart;
+  - the termination view standings;
+  - RTL isolation.
+- **Fingerprint disclosure.** The summary keeps the native disclosure marker. Confirm on render.

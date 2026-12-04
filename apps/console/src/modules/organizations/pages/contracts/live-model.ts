@@ -100,6 +100,10 @@ export const knownBlockers = [
   "proposal_pending",
   "proposal_limit",
   "no_right",
+  "lapsed",
+  "voided",
+  "not_voidable",
+  "use_void",
 ];
 
 export const operateRight = "operate_contract_lifecycle";
@@ -284,7 +288,8 @@ export type FormKey =
   | "contract.evidence.secured"
   | "contract.evidence.missing"
   | "contract.settle"
-  | "contract.reopen";
+  | "contract.reopen"
+  | "contract.void";
 
 export function commandFor(key: FormKey): string {
   return key.startsWith("contract.evidence") ? "contract.evidence" : key;
@@ -300,6 +305,7 @@ export function bodyFor(key: FormKey, v: Record<string, string>, event?: Contrac
   }
   if (key === "contract.evidence.missing") return { kind: "missing", reason: v.reason ?? "", follow_up: v.follow_up ?? "" };
   if (key === "contract.settle") return { as_of: v.as_of ?? "" };
+  if (key === "contract.void") return {};
   return { reason: v.reason ?? "" };
 }
 
@@ -310,7 +316,7 @@ export function controlFor(server: string): string {
 }
 
 export function canWithdraw(detail: ContractDetail, e: ContractEvent): boolean {
-  return e.withdraw_blocked === "" && offered(actionOf(detail, "contract.withdraw"));
+  return e.withdraw_blocked === "" && permitted(detail, "contract.withdraw") && offered(actionOf(detail, "contract.withdraw"));
 }
 
 export function endPassed(end: string, today: string): boolean {

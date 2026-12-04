@@ -153,7 +153,8 @@ func contractReadPaths() map[string]any {
 		"terms": map[string]any{"type": "array", "items": termsRow}, "events": map[string]any{"type": "array", "items": event},
 		"segments":   map[string]any{"type": "array", "items": contractObject(map[string]any{"from": str, "until": str, "days": count, "state": contractEnum(slices.Concat(contractStates, []string{string(contracts.Lapsed)})...), "revision": count})},
 		"reopenings": count, "evidence": map[string]any{"type": "array", "items": evidence}, "records": map[string]any{"type": "array", "maxItems": recordsShown, "items": record}, "earlier_records": count,
-		"actions": map[string]any{"type": "object", "additionalProperties": action}, "viewer_rights": rights, "binding": binding,
+		"term_end": map[string]any{"type": "string", "x-meaning": "the term end in force today (on the start day for a contract that has not started): the term_end of the start, or of the last change or renew that set one, whose from is on or before that day; empty when the term is open-ended or the contract is voided. The contract is lapsed from this day unless it is ended or extended first"},
+		"actions":  map[string]any{"type": "object", "additionalProperties": action}, "viewer_rights": rights, "binding": binding,
 		"proposals": map[string]any{"type": "array", "items": contractProposalSchema(), "x-meaning": "every pending proposal of the contract, unpaged; /contracts/{id}/proposals pages them"}})
 	proposals := contractObject(map[string]any{"revision": str, "contract": str, "lifecycle": flag, "viewer_rights": rights, "count": count,
 		"proposals": map[string]any{"type": "array", "maxItems": contractRowsMax, "items": contractProposalSchema()}, "next": str})

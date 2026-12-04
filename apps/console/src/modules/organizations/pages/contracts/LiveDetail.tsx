@@ -5,8 +5,12 @@ import type { ContractDetail, ContractEvent } from "../../../../service/contract
 import type { Session } from "../../../../service/api";
 import { k } from "./live-copy";
 import { actorText, canWithdraw, endPassed, maxPeriod, pendingNow, revisionText, spanDays, validDay, type Period } from "./live-model";
-import { ActionBar, CommandForm, staleNote, type Shared } from "./LiveActions";
-import { SettlementProposal } from "./LiveSettlement";
+import { ActionBar, CommandForm, staleGuard, type Shared } from "./LiveActions";
+import { Proposals } from "./LiveProposals";
+import { PolicyVersions, ProposeForm } from "./LiveAmend";
+import { kp } from "./proposal-copy";
+import { actionView, proposeBlocker, proposeOffer, rightsHeld } from "./proposal-model";
+import { StatusWord } from "../../../../shared/state-view/StatusWord";
 import { day, ltr, nameOf, stamp } from "./live-format";
 import { Documents } from "./setup/Documents";
 import { partOf } from "./setup/scope";
@@ -42,7 +46,7 @@ export function Detail(p: Props) {
     <div className="o03-detail">
       <h2 id="o03-contract-title" ref={title} tabIndex={-1}><bdi>{c.name || c.id}</bdi></h2>
       <p className="live-sub live-mono">{ltr(c.id)}</p>
-      <dl className="o03-pair" aria-label={k.contractState(l) + " / " + k.finalSettlement(l)}>
+      <dl className="o03-pair" aria-label={kp.summaryLabel(l)}>
         <div>
           <dt>{k.stateToday(l)}</dt>
           <dd><span className="o03-tag">{k.state(l, c.state)}</span></dd>
@@ -52,8 +56,22 @@ export function Detail(p: Props) {
           <dt>{k.settlementCurrent(l)}</dt>
           <dd><Settlement l={l} value={c.settlement} /></dd>
         </div>
+        <div>
+          <dt>{c.state === "lapsed" && !c.voided ? kp.termLapsedOn(l) : kp.termEnd(l)}</dt>
+          <dd>{c.voided ? k.notApplicable(l) : detail.term_end ? day(l, detail.term_end) : kp.openEnded(l)}</dd>
+          {!c.voided && detail.term_end && !c.end && c.state !== "lapsed" && <dd className="live-sub">{kp.firstUnbilled(l)}</dd>}
+        </div>
+        <div>
+          <dt>{kp.binding(l)}</dt>
+          <dd>{detail.binding.state === "bound" ? kp.bound(l) : detail.binding.state === "broken" ? <strong>{kp.broken(l)}</strong> : kp.bindingUnknown(l)}</dd>
+        </div>
       </dl>
+      <p className="live-meta o03-rights">{kp.rightsLine(l, rightsHeld(detail))}</p>
+      {c.voided && <p className="live-note o03-pair-note"><StatusWord l={l} kind="note" />{kp.voided(l)}</p>}
+      {!c.voided && c.state === "lapsed" && detail.term_end && <p className="live-note o03-pair-note">{kp.lapsedNote(l, day(l, detail.term_end))}</p>}
+      {detail.binding.state === "broken" && <p className="live-note-rule o03-pair-note"><StatusWord l={l} kind="blocked" />{kp.bindingRule(l, detail.binding.rule)} {kp.brokenEffect(l)}</p>}
       {c.end && endPassed(c.end, detail.today) && c.settlement === "pending_final" && <p className="live-note o03-pair-note">{k.endedPending(l)}</p>}
+      <Proposals {...shared} parties={p.parties} />
       <div className="o03-sections">
         {view === "schedule" ? <Schedule {...p} shared={shared} />
           : view === "documents" ? <Documents l={l} session={p.session} contract={c.id} on={p.setupOn} parties={p.parties} part={partOf(p.params.get("part"))} onPart={(part) => p.onParams({ part: part === "settings" ? null : part })} onSignedOut={p.onSignedOut} />
@@ -61,7 +79,7 @@ export function Detail(p: Props) {
             : view === "termination" ? <Termination l={l} detail={detail} shared={shared} />
               : view === "payment-terms" ? <PaymentTerms l={l} session={p.session} contract={c.id} on={p.setupOn} onSignedOut={p.onSignedOut} />
               : unconnected.includes(view) ? <Unconnected l={l} view={view} />
-                : <Parties l={l} detail={detail} parties={p.parties} />}
+                : <Parties l={l} detail={detail} parties={p.parties} shared={shared} />}
       </div>
     </div>
   );
@@ -77,7 +95,7 @@ function Party({ l, id, parties }: { l: Locale; id: string; parties: OrgParty[] 
   return <><bdi>{name}</bdi>{name !== id && <span className="live-sub">{ltr(id)}</span>}</>;
 }
 
-function Parties({ l, detail, parties }: { l: Locale; detail: ContractDetail; parties: OrgParty[] }) {
+function Parties({ l, detail, parties, shared }: { l: Locale; detail: ContractDetail; parties: OrgParty[]; shared: Shared }) {
   const c = detail.contract;
   return (
     <>
@@ -96,7 +114,8 @@ function Parties({ l, detail, parties }: { l: Locale; detail: ContractDetail; pa
           <div><dt>{k.profile(l)}</dt><dd>{c.profile_name ? <bdi>{c.profile_name}</bdi> : k.notRecorded(l)}{c.profile && <span className="live-sub">{ltr(c.profile)}</span>}</dd></div>
           <div><dt>{k.currency(l)}</dt><dd>{c.currency ? ltr(c.currency) : k.notRecorded(l)}</dd></div>
           <div><dt>{k.timezone(l)}</dt><dd>{c.timezone ? ltr(c.timezone) : k.notRecorded(l)}</dd></div>
-          <div><dt>{k.cycle(l)}</dt><dd>{k.cycleWord(l, c.cycle)}</dd></div>
+          <div><dt>{kp.cycleToday(l)}</dt><dd>{k.cycleWord(l, c.cycle)}</dd></div>
+          <div><dt>{kp.termEnd(l)}</dt><dd>{c.voided ? k.notApplicable(l) : detail.term_end ? day(l, detail.term_end) : kp.openEnded(l)}</dd></div>
         </dl>
       </section>
       <section aria-labelledby="o03-h-terms">
@@ -120,6 +139,7 @@ function Parties({ l, detail, parties }: { l: Locale; detail: ContractDetail; pa
           </div>
         )}
       </section>
+      <PolicyVersions {...shared} />
     </>
   );
 }
@@ -151,16 +171,34 @@ function Schedule(p: Props & { shared: Shared }) {
           </div>
         )}
       </section>
-      <ActionBar keys={["contract.suspend", "contract.resume", "contract.renew", "contract.end"]} title={k.changeLifecycle(l)} {...shared} />
+      <ActionBar keys={voidShown(detail) ? ["contract.suspend", "contract.resume", "contract.renew", "contract.end", "contract.void"] : ["contract.suspend", "contract.resume", "contract.renew", "contract.end"]}
+        title={k.changeLifecycle(l)} extra={changeExtra(shared)} {...shared} />
       <Segments {...p} />
     </>
   );
+}
+
+function changeExtra(shared: Shared) {
+  const { l, detail } = shared;
+  const offer = proposeOffer(detail, "change");
+  if (offer === "hidden") return undefined;
+  return {
+    label: kp.command(l, "contract.change_propose"),
+    blocked: offer === "blocked" ? kp.proposeBlocked(l, "contract.change_propose", proposeBlocker(detail, "change")) : "",
+    render: (onClose: (done?: boolean) => void) => <ProposeForm kind="change" current={null} {...shared} onClose={onClose} />,
+  };
+}
+
+function voidShown(detail: ContractDetail): boolean {
+  const blocked = detail.actions["contract.void"]?.blocked ?? "";
+  return blocked !== "not_voidable" && blocked !== "voided" && blocked !== "missing";
 }
 
 function EventRow({ l, e, detail, open, shared, onOpen, onClose }: {
   l: Locale; e: ContractEvent; detail: ContractDetail; open: boolean; shared: Shared; onOpen: (b: HTMLButtonElement) => void; onClose: (done?: boolean) => void;
 }) {
   const can = !!detail.revision && !!detail.contract.id && (canWithdraw(detail, e) || !!pendingNow("contract.withdraw:" + e.id, detail.contract.id));
+  const voidable = e.withdraw_blocked === "use_void" && actionView(detail, "contract.void").usable;
   return (
     <>
       <tr>
@@ -169,9 +207,16 @@ function EventRow({ l, e, detail, open, shared, onOpen, onClose }: {
         <td data-label={k.colRate(l)} className="o03-num">{rateText(l, e.revision)}</td>
         <td data-label={k.colAction(l)}>
           {can ? (
-            <button type="button" className="live-secondary o03-row-action" aria-expanded={open} disabled={shared.stale} aria-describedby={shared.stale ? staleNote : undefined} onClick={(ev) => onOpen(ev.currentTarget)}>
+            <button type="button" className="live-secondary o03-row-action" aria-expanded={open} {...staleGuard(shared.stale)} onClick={(ev) => onOpen(ev.currentTarget)}>
               {k.withdraw(l)}<span className="visually-hidden">{k.withdrawWhat(l, k.event(l, e.kind), day(l, e.from))}</span>
             </button>
+          ) : voidable ? (
+            <>
+              <span className="live-sub">{kp.useVoid(l)}</span>
+              <button type="button" className="live-secondary o03-row-action" aria-expanded={open} {...staleGuard(shared.stale)} onClick={(ev) => onOpen(ev.currentTarget)}>
+                {kp.useVoidAction(l)}
+              </button>
+            </>
           ) : (
             <span className="live-sub">{k.eventBlocked(l, e.withdraw_blocked)}</span>
           )}
@@ -179,7 +224,7 @@ function EventRow({ l, e, detail, open, shared, onOpen, onClose }: {
       </tr>
       {open && (
         <tr className="o03-form-row">
-          <td colSpan={4}><CommandForm commandKey="contract.withdraw" event={e} {...shared} onClose={onClose} /></td>
+          <td colSpan={4}>{voidable ? <CommandForm commandKey="contract.void" {...shared} onClose={onClose} /> : <CommandForm commandKey="contract.withdraw" event={e} {...shared} onClose={onClose} />}</td>
         </tr>
       )}
     </>
@@ -300,6 +345,7 @@ function Termination({ l, detail, shared }: { l: Locale; detail: ContractDetail;
       </section>
       <section aria-labelledby="o03-h-evidence">
         <h3 id="o03-h-evidence">{k.evidence(l)}</h3>
+        {detail.evidence.some((e) => e.kind === "secured" && e.coverage === "not_checked") && <p className="live-note">{kp.coverage(l)}</p>}
         {detail.evidence.length === 0 ? <p className="live-empty">{k.noEvidence(l)}</p> : (
           <div className="live-table">
             <table className="o03-evidence o03-fixed">
@@ -312,10 +358,11 @@ function Termination({ l, detail, shared }: { l: Locale; detail: ContractDetail;
                       <span className="o03-tag">{e.kind === "secured" ? k.secured(l) : e.kind === "missing" ? k.missing(l) : k.unknown(l)}</span>{" "}
                       {e.kind === "secured" ? ltr(e.reference) : k.gap(l, e.reason)}
                       {e.resolves.length > 0 && <span className="live-sub">{k.resolves(l, e.resolves.length)}</span>}
+                      {e.kind === "secured" && <span className="live-sub">{e.reference_standing === "held" ? kp.reference(l, e.reference_standing) : <strong>{kp.reference(l, e.reference_standing)}</strong>}</span>}
                     </td>
                     <td data-label={k.colCovered(l)}>{e.covered_until ? day(l, e.covered_until) : k.notApplicable(l)}</td>
-                    <td data-label={k.colOwner(l)}>{e.kind === "missing" ? <bdi>{actorText(e.owner_login, e.owner) || k.notRecorded(l)}</bdi> : k.notApplicable(l)}</td>
-                    <td data-label={k.colFollow(l)}>{e.kind === "missing" ? <>{ltr(e.follow_up)}<span className="live-sub">{e.resolved ? k.resolved(l) : k.open(l)}</span></> : k.notApplicable(l)}</td>
+                    <td data-label={k.colOwner(l)}>{e.kind === "missing" ? <><bdi>{actorText(e.owner_login, e.owner) || k.notRecorded(l)}</bdi><span className="live-sub">{e.owner_standing === "member" ? kp.owner(l, e.owner_standing) : <strong>{kp.owner(l, e.owner_standing)}</strong>}</span></> : k.notApplicable(l)}</td>
+                    <td data-label={k.colFollow(l)}>{e.kind === "missing" ? <>{ltr(e.follow_up)}<span className="live-sub">{e.resolved ? k.resolved(l) : k.open(l)}</span>{e.follow_up_standing === "unverified" && <span className="live-sub">{kp.followUnverified(l)}</span>}</> : k.notApplicable(l)}</td>
                     <td data-label={k.colWrite(l)}>{ltr(e.write)}</td>
                   </tr>
                 ))}
@@ -324,7 +371,6 @@ function Termination({ l, detail, shared }: { l: Locale; detail: ContractDetail;
           </div>
         )}
       </section>
-      <SettlementProposal {...shared} />
       <ActionBar keys={["contract.evidence.secured", "contract.evidence.missing", "contract.settle", "contract.reopen"]} title={k.settlementActions(l)} {...shared} />
       <section aria-labelledby="o03-h-log">
         <h3 id="o03-h-log">{k.log(l)}</h3>

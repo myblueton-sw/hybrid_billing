@@ -33,6 +33,7 @@ const (
 	StageERPFinal = "erp_final_approval"
 	StageIssue    = "issue"
 	StageDeliver  = "deliver"
+	StageFormula  = "formula_activation"
 
 	ProposePolicy      = "policy"
 	ProposeGrant       = "grant"
@@ -75,7 +76,7 @@ const (
 
 var (
 	kinds          = map[string]bool{KindHuman: true, KindAssistant: true, KindSystem: true}
-	stages         = map[string]bool{StageCharge: true, StageERPFinal: true, StageIssue: true, StageDeliver: true}
+	stages         = map[string]bool{StageCharge: true, StageERPFinal: true, StageIssue: true, StageDeliver: true, StageFormula: true}
 	digestKinds    = map[string]bool{"input": true, "rule": true, "mapping": true, "fx": true, "attribution": true, "erp_draft": true, "result": true}
 	excludeReasons = map[string]bool{"not_eligible": true, "blocked_error": true, "customer_hold": true, "data_missing": true}
 	rejectReasons  = map[string]bool{"incorrect_amount": true, "missing_evidence": true, "policy_violation": true, "other": true}

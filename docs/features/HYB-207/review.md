@@ -1389,3 +1389,179 @@ Financial, tenant, DBA and security review: APPROVE WITH CONDITIONS.
   - Add an end-to-end test with candidates created through the real binding path.
   - Re-measure the time of one part under the domain lock at 250 subjects.
   - State the behaviour for a scale above 8.
+
+## Step 8. Formula approval
+
+### Scope
+
+Step 8 adds the approval request and the approve and reject decisions for a recorded formula impact. It uses the approvals stage `formula_activation`.
+
+Activation stays in step 9, as design table row 9 and section 7.9 place it there. The recompute of the manifest at `activate` is therefore a step 9 condition.
+
+### Public contract added
+
+**Approvals module.** `modules/approvals/types.go` gains `StageFormula = "formula_activation"` and its entry in the `stages` map. That is the whole approvals edit: `policyForm` in `modules/approvals/admin.go` is untouched, so HYB-209 step 7 can edit it without a conflict.
+
+**Formula commands.** These are on target `formula` and take fields `set`, `revision` and `subject_digest`:
+
+- `formula.request_approval`:
+  - Right: `run_formula_impact`.
+  - Declared refusal: `evidence_stale`.
+  - Answers `set`, `revision`, `state` (`approval_requested`), `revision_state`, `request`, `request_state`, `request_digest`, `policy_revision`, `amount`, `currency` and `subject_digest`.
+- `formula.approve`:
+  - Right: `approve_formula_changes`.
+  - Declared refusals: `evidence_stale` and `self_approval_denied`.
+  - Answers `set`, `revision`, `state`, `request`, `request_state`, `amount`, `currency` and `subject_digest`.
+- `formula.reject`:
+  - Takes `reason`, an enum of `incorrect_amount`, `missing_evidence`, `other` and `policy_violation`.
+  - Same right, refusals and answer as `formula.approve`.
+
+**Policy and authority commands.** These reuse the stage-parameterised financial commands with stage `formula_activation`, under `administer_installation` and the governor checks:
+
+- `formula_policy.propose`, `formula_policy.confirm`, `formula_policy.inspect` and `formula_policy.current`;
+- `formula_authority.propose`, `formula_authority.confirm`, `formula_authority.inspect` and `formula_authority.revoke`.
+
+A formula policy must require exactly `input,result,rule`. Any other set is refused `invalid_request`.
+
+**Revision read.** `GET /{set}/revisions/{revision}` gains:
+
+- `impact.approval_request`, with members `request`, `state`, `policy_revision`, `requester`, `amount`, `currency` and `request_digest`;
+- `viewer_may_approve` at the top level.
+
+**Seed.** The sample seed confirms policy revision 1 of `formula_activation`. It requires `input`, `result` and `rule`, and its validity is seven days (R8).
+
+**Trust hold.**
+
+- `formula.request_approval`, `formula.approve` and the four policy and authority propose and confirm commands are refused with reason `change`.
+- `formula.reject` is allowed with reason `pending`.
+- `formula_authority.revoke` is allowed with reason `reduce`.
+- The three inspect and current commands are read-only allows.
+
+The hold table has 359 rows: main's 351 plus these 8 mutating rows.
+
+### Request
+
+`formula.request_approval` checks the following, in order:
+
+1. The revision is valid and has an impact.
+2. `subject_digest` equals the current impact subject, otherwise `evidence_stale`.
+3. The caller is the impact requester, otherwise `permission_denied`.
+4. **If the revision is `approval_recorded`:**
+   - If the recorded request is still approved in the approvals registry, the call is refused `invalid_stage`.
+   - Otherwise the approval is reset with a journaled `approval_reset` (R19, after a restart). This happens inside the command, under `s.domain`, so `finishImpact`'s recheck stays atomic (6b).
+5. The revision must be `impact_recorded`, the impact epoch must equal the active epoch, coverage must be `full`, and no subject may be failed or without a value. Otherwise the call is refused `prerequisite_failed`.
+6. `formulaManifestDigest` is recomputed over the current candidates with the impact's epoch and the same pair rules. Any difference is refused `evidence_stale`, including a candidate added after the impact started.
+7. The confirmed `formula_activation` policy must exist and require exactly `input,result,rule`, otherwise `prerequisite_failed`.
+
+The amount (R24) is the highest limit among the confirmed formula authorities in the impact currency. Candidates are iterated in sorted ID order and compared pairwise with `CheckAuthorityCoverage`, so no decimal import is needed. If no such authority exists, the call is refused `prerequisite_failed`.
+
+The approvals request has:
+
+- ID `formula-` followed by the first 32 hex characters of the subject;
+- target `frev-` followed by the first 40 hex characters of a SHA-256 over the length-prefixed set and revision;
+- the revision author;
+- digests `input` (manifest digest), `result` (result digest) and `rule` (revision content digest), taken from the policy's required list.
+
+### Decisions
+
+`formula.approve` and `formula.reject` re-validate `subject_digest`. If the request for the current subject is missing or belongs to another stage or target, the call is refused `evidence_stale`.
+
+Approvals refusals are mapped as follows:
+
+| Approvals refusal | Command code |
+| --- | --- |
+| `self_approval` | `self_approval_denied` |
+| `ai_not_allowed`, `no_authority` | `permission_denied` |
+| `no_policy` | `prerequisite_failed` |
+| other refusals | `invalid_stage` |
+| not found, conflict | `evidence_stale` |
+
+An approved request on an `impact_recorded` revision records the formula approval. The approval carries the policy `formula_activation-r<revision>`, the requester, the subject, the amount and the approvers.
+
+### Superseding (R9)
+
+When a new impact replaces the subject, `finishImpact` withdraws the earlier subject's pending or approved request on behalf of its requester. Approving the earlier subject is refused `evidence_stale`.
+
+### Tests
+
+`apps/api/server/formulaapproval_test.go` holds the step 8 tests:
+
+- `TestFormulaPolicyAndAuthorityCommandsReuseTheStageCommands`
+- `TestFormulaApprovalRequestAndDecisions`
+- `TestARejectionAndASupersedingImpactEndTheRequest`
+- `TestAnImpactWithFailedSubjectsOrWithoutAPolicyIsNotApprovable`
+- `TestOnlyACurrentFullValuedImpactUnderTheExactPolicyIsApprovable`
+- `TestNeitherTheAuthorNorTheRequesterMayApprove`
+
+`formulacommands_test.go` and `trust_hold_test.go` are updated for the new commands and rows.
+
+### Hand mutants
+
+30 mutants were applied, each run against the step 8 tests. 25 were killed:
+
+- the requester check;
+- the subject digest;
+- the manifest recompute;
+- failed subjects;
+- subjects without a value;
+- the `impact_recorded` state;
+- the epoch;
+- `full` coverage;
+- the server and policy-spec required-set checks;
+- the top limit;
+- the reset path;
+- the live-approval check;
+- approval recorded only when the request is approved;
+- the superseding call and its approved-state case;
+- each of the four `viewer_may_approve` terms;
+- the `self_approval`, `no_authority` and conflict mappings;
+- the request and decision rights.
+
+Five survive. Each is equivalent or unreachable:
+
+- **The currency filter and the confirmed-state filter in the authority scan.** `CheckAuthorityCoverage` already refuses another currency and an authority that is not installed. The filters are kept as a defence.
+- **The target check in `decide`.** The request ID is derived from the subject, which binds the set and revision.
+- **Approvers taken from approve verdicts only.** A reject ends a request, so an approved request holds only approve decisions.
+- **The `no_policy` mapping.** The request path checks `PolicyOf` first, and a policy cannot be removed.
+
+### Deviations
+
+- The design lists `propose`, `confirm` and `revoke`. The read-only `formula_policy.inspect`, `formula_policy.current` and `formula_authority.inspect` come with the shared stage commands.
+- `no_authority` at decision time is `permission_denied`, the same as for the other financial stages.
+- A superseding withdrawal is performed by the system, not by the requester. The approvals `Withdraw` accepts only the requester as actor, so the registry records the original requester as `ended_by`. The single helper `supersedingWithdrawer` in `apps/api/server/formulaapproval.go` chooses this actor, for reuse by other stages. An audit read must not present it as the requester's act. It must present it as a system withdrawal caused by the superseding impact.
+- The seed policy is installed in the approvals registry. Like the other sample stages, it has no command binding.
+
+### Not verified
+
+- Full server suite: only the targeted run.
+- Activation, and the manifest recompute at `activate`: step 9.
+- The approvals registry is in memory. After a restart, the request is gone and the next request resets the approval (R19). That reset is tested.
+
+## Step 8 review outcome
+
+Financial, tenant and security review: APPROVE WITH CONDITIONS.
+
+**Pre-merge conditions, met.**
+
+- **Superseding withdrawal.** The approvals module has no system actor for withdrawal: `Withdraw` accepts only the requester. The Deviations section therefore records that the withdrawal is performed by the system, and that the audit read must not present it as the requester's act.
+- **A request again after a rejection with the same subject** is refused `prerequisite_failed`, because a new impact is required. `TestARejectionAndASupersedingImpactEndTheRequest` pins this. Before the fix, the call answered `approval_requested` with `request_state` `rejected`.
+
+**Equivalent mutants.** Five hand mutants survive, and each is equivalent or unreachable:
+
+- the currency filter in the authority scan;
+- the confirmed-state filter in the authority scan;
+- the target check in `decide`;
+- approvers taken from approve verdicts only;
+- the `no_policy` mapping.
+
+The reasons are in "Hand mutants" above. The review accepts them.
+
+**Conditions for step 9.**
+
+- `activate` recomputes `formulaManifestDigest` and checks the impact epoch against the active epoch.
+- `activate` checks that the request is still approved and not expired (`formulaRequestLive`).
+- Execute, then append, then Report run under `s.domain.Lock()`.
+- An append failure reports failed (`external_error`) and marks the journal failed.
+- The activator holds `activate_formulas` and is not the author.
+- Pricing-policy re-approval (R14) is in place before rating binds formulas.
+- Per-workspace authority bindings and the cap of 100 come before there is more than one formula workspace.

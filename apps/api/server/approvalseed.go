@@ -38,6 +38,8 @@ func (s *Server) initApprovals() error {
 	s.erpFinalPolicies = make(map[string]financialPolicyBinding)
 	s.financialAuthorities = make(map[string]financialAuthorityBinding)
 	s.erpFinalAuthorities = make(map[string]financialAuthorityBinding)
+	s.formulaPolicies = make(map[string]financialPolicyBinding)
+	s.formulaAuthorities = make(map[string]financialAuthorityBinding)
 	s.approvals, err = approvals.NewRegistry(profile, approvals.Limits{Workspaces: 100, Admins: 4, Proposals: 100, Authorities: 100, Requests: approvalCap, Items: 100, Executions: 1000}, s.clock)
 	if err != nil {
 		return err
@@ -69,8 +71,11 @@ func (s *Server) seedApprovals(now time.Time) error {
 	if _, err := s.approvals.Open(ws, []string{SampleAdmin, SampleAdmin2}, human(SampleAdmin)); err != nil {
 		return err
 	}
-	for _, stage := range []string{approvals.StageCharge, approvals.StageERPFinal} {
+	for _, stage := range []string{approvals.StageCharge, approvals.StageERPFinal, approvals.StageFormula} {
 		p := approvals.Proposal{ID: "sample-" + stage, Kind: approvals.ProposePolicy, Policy: approvals.Policy{Stage: stage, Revision: 1, Approvals: 1, Required: []string{"input", "result"}, Validity: 24 * time.Hour}}
+		if stage == approvals.StageFormula {
+			p.Policy.Required, p.Policy.Validity = []string{"input", "result", "rule"}, 7*24*time.Hour
+		}
 		if _, err := s.approvals.Propose(ws, p, human(SampleAdmin)); err != nil {
 			return err
 		}

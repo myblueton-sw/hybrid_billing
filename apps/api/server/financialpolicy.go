@@ -40,6 +40,8 @@ func financialPolicySpecForStage(fields map[string]string, stage financialPolicy
 		name = approvals.StageCharge
 	case erpFinalPolicyStage:
 		name = approvals.StageERPFinal
+	case formulaPolicyStage:
+		name = approvals.StageFormula
 	default:
 		return approvals.Policy{}, approvals.ErrInvalid
 	}
@@ -63,7 +65,7 @@ func financialPolicySpecForStage(fields map[string]string, stage financialPolicy
 			return p, approvals.ErrInvalid
 		}
 	}
-	if !slices.Contains(p.Required, "result") {
+	if !slices.Contains(p.Required, "result") || stage == formulaPolicyStage && fields["required"] != "input,result,rule" {
 		return p, approvals.ErrInvalid
 	}
 	return p, nil

@@ -214,6 +214,11 @@ func (s *Server) finishImpact(run *formulaRun) (string, bool) {
 	})
 	switch {
 	case err == nil:
+		if previous := view.Impact; previous != nil {
+			if now, _ := host.registry.Revision(start.Workspace, start.Set, start.Revision); now.Impact != nil && now.Impact.Subject != previous.Subject {
+				s.supersedeFormulaRequest(start.Workspace, previous.Subject)
+			}
+		}
 		return "", false
 	case errors.Is(err, formula.ErrJournal):
 		return impactJournalUnknown, true

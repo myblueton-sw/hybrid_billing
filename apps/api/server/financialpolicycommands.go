@@ -133,7 +133,7 @@ func (h financialPolicyCommand) Apply(ctx commands.Context) (commands.Outcome, e
 
 func (s *Server) financialPolicyDefinitions() []commands.Definition {
 	var definitions []commands.Definition
-	for _, stage := range []financialPolicyStage{chargePolicyStage, erpFinalPolicyStage} {
+	for _, stage := range []financialPolicyStage{chargePolicyStage, erpFinalPolicyStage, formulaPolicyStage} {
 		domain, _ := s.financialPolicyDomain(stage)
 		for _, kind := range []string{"propose", "confirm", "inspect", "current"} {
 			mutation := kind == "propose" || kind == "confirm"

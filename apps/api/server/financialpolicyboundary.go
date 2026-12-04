@@ -25,6 +25,8 @@ func (s *Server) financialPolicyBoundary(command string, call commands.Call) com
 		stage, kind = erpFinalPolicyStage, "inspect"
 	case "erp_final_policy.current":
 		stage, kind = erpFinalPolicyStage, "current"
+	case "formula_policy.propose", "formula_policy.confirm", "formula_policy.inspect", "formula_policy.current":
+		stage, kind = formulaPolicyStage, command[len("formula_policy."):]
 	default:
 		return ""
 	}

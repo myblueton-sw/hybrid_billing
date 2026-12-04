@@ -77,7 +77,7 @@ func (h financialAuthorityCommand) Apply(ctx commands.Context) (commands.Outcome
 
 func (s *Server) financialAuthorityDefinitions() []commands.Definition {
 	var out []commands.Definition
-	for _, stage := range []financialPolicyStage{chargePolicyStage, erpFinalPolicyStage} {
+	for _, stage := range []financialPolicyStage{chargePolicyStage, erpFinalPolicyStage, formulaPolicyStage} {
 		domain, _ := s.financialAuthorityDomain(stage)
 		for _, kind := range []string{"propose", "confirm", "inspect", "revoke"} {
 			var fields []commands.Field

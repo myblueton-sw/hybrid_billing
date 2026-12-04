@@ -753,3 +753,170 @@ Financial and DBA review: APPROVE WITH CONDITIONS. The pre-merge condition was t
 - An approval is journaled only after `approvals.Decide` approves.
 - `activate` journals after `approvals.Execute`, under one lock.
 - A failed append after execution marks the journal failed and answers 503.
+
+# Step 5. Rating formula rule
+
+Author's verification on 2026-12-04, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb2075`, branch `feat/HYB-207-step5` from main `605ae9ba`. The independent financial and public contract review has not run yet.
+
+## What changed
+
+- **`modules/rating`.**
+  - **New types.**
+    - Type `formula`, and `Rule.Formula *FormulaRef` (`json:",omitempty"`). `FormulaRef{Set, Target, Revision, Digest}` is the reference.
+    - `FormulaRevision{Set, Revision, Digest, Epoch, Compiled}`.
+    - `Result.Formulas []FormulaUse` (`omitempty`).
+    - `Line.Unit` (`omitempty`).
+    - Trace steps `formula` and `formula_held`.
+    - Hold reasons `quantity_unit_differs`, `negative_cost`, `negative_output` and `zero_weight`.
+  - **`CompileWith(profile, limits, policy, formulas)`.** `Compile` refuses a `formula` rule, and refuses a `Formula` reference on any other rule type.
+  - **`formula.go`** holds the binding check, the evaluation and the distribution. `Rate` now asks a rule which line values it needs.
+  - Existing rules behave and encode exactly as before. The algorithm label stays `rating_v1`.
+- **`modules/formula`.** `Compiled` gains five accessors that rating reads:
+  - `Digest()`, the content digest computed from the compiled set and equal to the registry's digest for the same content;
+  - `Profile()`;
+  - `Variables()` and `Rows()`, both copies;
+  - `Signature(target)`, giving the selected formula, its output type, quantum and mode.
+
+  There is no change to evaluation, digests, the registry or the journal.
+- No file outside `modules/` changed.
+
+## Rule format and binding (`ErrInvalid` unless stated)
+
+- A formula rule takes no rate, margin, price, amount, included quantity, tiers, discounts, minimum or maximum (R22). It may sit at any level.
+- `CompileWith` checks every given revision:
+  - a valid set and a revision of 1 or more;
+  - a lowercase 64-hex digest and an epoch of 0 or more;
+  - a non-nil `Compiled` whose `Digest()` equals the given digest;
+  - the same profile id and revision as rating's profile.
+- No set and revision may be given twice. Every given revision must be bound by a rule, and every rule must find its set, revision and digest among the given revisions.
+- The bound set must have:
+  - no scalar variable;
+  - rows that are a subset of `cost`, money in the policy currency, and `quantity` of kind quantity (the formula module already requires a unit).
+- Its target must exist, with output money in the policy currency and the policy's quantum and mode.
+- `Work(target, Limits.Lines)` must not exceed the compiled revision's recorded `Limits.Work`.
+
+## Rating
+
+- **Needed values.**
+  - A formula rule needs each line's `cost` when the set has a `cost` row, or when the set has no `quantity` row, because the distribution is then by cost.
+  - It needs `quantity` when the set has a `quantity` row.
+  - A missing needed value holds the rule exactly as today (`cost_not_known`, `quantity_not_known`, `rule_held`, trace `held`). This happens before the formula is evaluated, including for a value used only in an untaken branch (the 2a condition).
+- **Holds before evaluation.** These hold the rule with trace `formula_held(set/revision; digest) = reason`, and every line is `rule_held`:
+  - a line whose `Unit` is not the set's quantity unit, including an empty unit, or a pool of mixed units;
+  - a negative needed cost;
+  - a zero total weight.
+- **Evaluation.**
+  - Only the declared rows are passed to `EvaluateRows`, as the 2b condition requires.
+  - More lines than the compiled revision's `Rows` give `ErrLimit` for the whole call.
+  - A formula reason, or a negative output, holds the rule.
+- **Distribution.** The value is distributed by the existing largest-remainder allocation, by quantity when the set has a `quantity` row and by cost otherwise. The trace is `formula(set/revision; digest) = amount` followed by `total`.
+- **`Result.Formulas`** lists each revision bound by a rule that had lines, whether rated or held, with its digest and epoch, sorted by set and then revision.
+
+## Results
+
+- **Commands.**
+  - `gofmt -l modules packages apps` reported nothing.
+  - `go vet ./modules/... ./packages/... ./apps/api/...` and `go build ./...` passed.
+  - The `linux/386` test builds of formula and rating passed.
+  - `go test -race -count=1 ./modules/formula/... ./modules/rating/...` passed.
+  - `go test ./modules/pricingpolicy/... ./modules/vmhistory/...` passed.
+  - Server tests matching `Pricing|ApprovalProducer|CandidatePricing|Normalized|VMStatement` passed with `-race`: 48 tests, 44 s.
+- **Existing results unchanged.**
+  - All 32 rating pins pass unchanged.
+  - `Compile` and `CompileWith(…, nil)` give byte-identical results for every pin case.
+  - The JSON of a rule without `Formula`, a line without `Unit`, and a result without formulas are pinned literally.
+  - A formula rule encodes `"Formula":{"Set":…,"Target":…,"Revision":…,"Digest":…}` after `Maximum`.
+- **New pins.** Six SHA-256 pins of the JSON `Result`: whole volume in the first and third tier, cost markup, a unit hold, a formula-reason hold, and an unknown-value hold.
+- **Acceptance of 7.5.**
+  - `Compile` refuses a formula rule. Every binding refusal is covered, 37 cases.
+  - A pool is priced by the whole-volume set at 60, 600 and 6,000 gb, with the results checked by hand: 600 as 200 and 400; 4,800 as 800 and 4,000; 36,000 as 6,003 and 29,997. It is distributed by quantity, and by cost (147 as 110 and 37). A set with both rows is distributed by quantity.
+  - Held: zero weight, a negative cost (cost-weighted, and under a cost row weighted by quantity), a negative output, another unit, a missing unit, mixed units, and a formula reason (`division_by_zero`).
+  - An unknown row value holds before evaluation.
+  - A binding one line above the recorded work is refused; at the bound it is accepted.
+  - A revision or digest mismatch is refused.
+  - RATE01 at module level: three recompilations with the input lines reordered give identical bytes.
+- **Property** (seed 2075, 3,000 pools of 1 to 8 lines), against two independent oracles:
+  - A `big.Rat` recomputation of the formula with half-even rounding at quantum 1 or 0.01. The shares sum to the total, and each share is within one quantum of its exact proportional share.
+  - A differential against the built-in rules. A whole-volume formula equals rating's `volume` rule. A cost markup with a factor of 1 or more equals the `markup` rule, charge for charge.
+  - Counts: 199, 413 and 686 pools in the three tiers; 1,272 cost pools, 833 of them compared with `markup`; 171 mixed-unit, 45 zero-quantity, 169 negative-cost and 45 zero-cost holds.
+
+## Hand mutants
+
+The script is `mutants5.py` in the session scratchpad. 44 of 45 were killed:
+
+- **Rule shape:** a stray reference, discounts, minimum and maximum.
+- **Binding:**
+  - the rule digest, scalar variables, cost row type and currency, quantity row kind, unknown rows;
+  - output type, quantum and mode;
+  - the work bound (removed, off by one, measured at the formula rows);
+  - given entries, epoch, compiled digest, profile id and revision, duplicates, unused revisions.
+- **Evaluation:**
+  - which values are needed (both directions);
+  - the unit, negative-cost and zero-weight holds;
+  - the weighting by quantity;
+  - the cost row passed;
+  - the formula limit as `ErrLimit`;
+  - the negative-output hold, quanta padding and sign.
+- **Trace and result:** the formula step, the label, the epoch in the use, the use recorded at all, `NoRuleHeld` on a hold, and the rule total added.
+- **Formula accessors:** the digest, shared rows, the signature quantum, and variables swapped for rows.
+
+The survivor is the self-check that the distributed charges sum to the formula amount. It is unreachable because the allocation is exact; the same check guards the built-in rules.
+
+Two guards survived the first run and were removed as redundant:
+
+- the reference-field check, because an invalid reference can never match a validated given revision, and `Signature` validates the target;
+- a row-count check before `EvaluateRows`, which refuses the same case with `ErrLimit`.
+
+A third survivor, cost needed only with a cost row, led to a new test: a set without rows is distributed by cost and holds a line without a cost.
+
+## Deviations from the design
+
+- `Line.Unit` is new, because 4.11 compares a line's quantity unit with the set's and rating lines had no unit. Until the server fills it (step 9), any formula rule with a `quantity` row holds, which fails toward not billing.
+- `CompileWith` is stricter than 4.11:
+  - it checks that each compiled revision's own digest and profile match;
+  - it refuses duplicate and unbound revisions.
+- A set with neither row is distributed by cost (R22's "else by cost"), so it needs each line's cost.
+- A zero total weight holds the rule even when the formula's value is zero (R22).
+- Holds that are not formula reasons, such as unit, negative cost, zero weight and negative output, use `formula_held` with a rating reason. Their lines are `rule_held`.
+- `FormulaRevision` carries no state. The rule binds the given compiled revision by digest, profile and epoch. Checking that the revision is active and approved, and that the usage period starts on or after its effective-from date, is the caller's job in step 9 (4.11 server bullet).
+
+## Not verified
+
+- **4a condition.** An overflowing Absolute or sum should get a distinct, explained refusal. Step 5 does not touch the impact amount path (`formula/impact.go` `amount`), so this stays open for steps 6 and 7.
+- **`pricingpolicy`.** Its `bounded` walk does not follow the `Formula` pointer, and its copy of rules is shallow. Formula rules are still refused there, because `pricingpolicy` compiles with `Compile`. Step 9 must bound and deep-copy `FormulaRef`.
+- **Tests not run.** The full `go test ./...` and the full server suite; only the targeted server tests ran.
+- **Platforms.** Operating systems other than macOS; only the `linux/386` test builds were checked.
+- **Review.** The independent financial and public contract review.
+
+### Step 5 review outcome
+
+Financial and public-contract review of 2978dacc: APPROVE WITH CONDITIONS, with no blocking issues.
+
+**What the review confirmed.**
+
+- **Rounding.** The formula output is rounded once at the policy's quantum and mode.
+- **Allocation.** Shares sum exactly through the existing largest-remainder allocation.
+- **Binding.** The binding refuses every unsupported shape. A policy without formula rules compiles byte-identically, so keeping `rating_v1` is safe.
+- **Public contract.** The new JSON members are `omitempty`, and the existing encodings are pinned.
+- **Deviations.** All five are accepted.
+
+**Recorded before merge.**
+
+- **Credits.** A credit with a negative cost always holds under a formula rule. Pricing credits through formulas is an owner decision; until then a held credit is shown, never dropped.
+- **Epoch.** `Result.Formulas` carries the epoch, so re-rating must pass the recorded revision and epoch, never the current ones.
+- **Gap in `pricingpolicy`.** `bounded` does not follow the `Rule.Formula` pointer, and rule copies are shallow. This cannot be reached today, because `pricingpolicy` compiles through `rating.Compile`, which refuses formula rules.
+
+**Conditions.**
+
+- **Before `pricingpolicy` accepts formula rules (step 9).**
+  - `bounded` follows pointers, and `Rule.Formula` is deep-copied on record and on read.
+  - Tests cover aliasing and the size bound.
+- **Step 9.**
+  - **Capture.** Capture binds a revision only while it is active, approved and in the current epoch, and only when usage starts on or after its effective-from date.
+  - **Re-rating.** Re-rating resolves the recorded revision in any state, checks its digest and passes the recorded epoch. A different binding or an inactive recorded revision answers `errCandidateConflict`.
+  - **Tests.** Withdrawn and superseded revisions are tested.
+  - **Units.** `Line.Unit` is filled from the usage unit, with a mixed-unit hold test.
+  - **Candidate schema.** Schema v8 is used only when a formula rule is present, and the v5 to v7 bytes are unchanged.
+- **Steps 6 to 8.**
+  - The trace steps `formula` and `formula_held` and the hold words `quantity_unit_differs`, `negative_cost`, `negative_output` and `zero_weight` go through terminology review.
+  - Reads show the set, revision, digest and epoch for each rule.

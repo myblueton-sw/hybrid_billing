@@ -421,9 +421,12 @@ func (c *Compiled) Rate(lines []Line) (Result, error) {
 		if len(group) == 0 {
 			continue
 		}
+		if held.bound != nil {
+			uses(&out, held.bound)
+		}
 		unknown := 0
 		for _, made := range group {
-			if (held.spec.Type.costBased() && !made.costed) || (held.spec.Type.quantityBased() && !made.counted) {
+			if (held.needsCost() && !made.costed) || (held.needsQuantity() && !made.counted) {
 				unknown++
 			}
 		}
@@ -431,15 +434,35 @@ func (c *Compiled) Rate(lines []Line) (Result, error) {
 			out.NoRuleHeld = false
 			for _, made := range group {
 				switch {
-				case held.spec.Type.costBased() && !made.costed:
+				case held.needsCost() && !made.costed:
 					exclude(made.line.ID, CostNotKnown)
-				case held.spec.Type.quantityBased() && !made.counted:
+				case held.needsQuantity() && !made.counted:
 					exclude(made.line.ID, QuantityNotKnown)
 				default:
 					exclude(made.line.ID, RuleHeld)
 				}
 			}
 			out.Traces = append(out.Traces, Trace{Rule: held.spec.ID, Steps: []Step{{Name: StepHeld, Outcome: strconv.Itoa(unknown)}}, Total: "0"})
+			continue
+		}
+		if held.bound != nil {
+			done, reason, err := c.priced(held, group)
+			if err != nil {
+				return Result{}, err
+			}
+			if reason != "" {
+				out.NoRuleHeld = false
+				for _, made := range group {
+					exclude(made.line.ID, RuleHeld)
+				}
+				out.Traces = append(out.Traces, Trace{Rule: held.spec.ID, Steps: []Step{{Name: StepFormulaHeld, Basis: held.bound.label(), Parameter: held.bound.revision.Digest, Outcome: reason}}, Total: "0"})
+				continue
+			}
+			out.Charges = append(out.Charges, done.charges...)
+			out.Traces = append(out.Traces, Trace{Rule: held.spec.ID, Steps: done.steps, Total: done.sum.String()})
+			if total, err = decimal.Add(c.profile, total, done.sum); err != nil {
+				return Result{}, bound(err)
+			}
 			continue
 		}
 		done, err := c.settle(held, group)

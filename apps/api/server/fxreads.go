@@ -19,7 +19,6 @@ type fxStatus struct {
 	DroppedBytes int64    `json:"torn_bytes_dropped"`
 	Quanta       []string `json:"currency_quanta"`
 	Offset       int      `json:"offset_minutes"`
-	Provider     string   `json:"provider"`
 	Workspace    fx.Stats `json:"workspace"`
 }
 
@@ -94,7 +93,7 @@ func (s *Server) fxReadStatus(registry *fx.Registry, workspace string, _ *http.R
 		state = "failed_outcome_unknown"
 	}
 	return fxStatus{Format: FXJournalFormat, State: state, Bytes: s.fx.journal.Size(), JournalMiB: s.cfg.Access.FXJournalMiB, ReserveMiB: s.cfg.Access.FXJournalReserveMiB,
-		DroppedBytes: s.fx.dropped, Quanta: registry.Quanta(), Offset: registry.Offset(), Provider: s.cfg.Access.FXProvider, Workspace: registry.Stats(workspace)}, nil
+		DroppedBytes: s.fx.dropped, Quanta: registry.Quanta(), Offset: registry.Offset(), Workspace: registry.Stats(workspace)}, nil
 }
 
 func (s *Server) fxLimit(r *http.Request) (string, int, error) {

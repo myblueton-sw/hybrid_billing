@@ -27,18 +27,16 @@ const (
 	fxPolicyWithdraw     = "policy_withdraw"
 	fxQuantaSet          = "quanta_set"
 	fxOffsetSet          = "offset_set"
-	fxFeedConfigure      = "feed_configure"
-	fxFeedRun            = "feed_run"
 )
 
 var fxCommandRights = map[string]gate.Action{
 	fxObservationRecord: gate.MaintainFXRates, fxObservationApprove: gate.ApproveFXRates, fxObservationVoid: gate.MaintainFXRates, fxVoidApprove: gate.ApproveFXRates,
 	fxCalendarRecord: gate.MaintainFXRates, fxCalendarApprove: gate.ApproveFXRates, fxPolicyRecord: gate.AuthorFXPolicies, fxPolicyWithdraw: gate.AuthorFXPolicies,
-	fxQuantaSet: gate.AdministerInstallation, fxOffsetSet: gate.AdministerInstallation, fxFeedConfigure: gate.MaintainFXRates, fxFeedRun: gate.MaintainFXRates,
+	fxQuantaSet: gate.AdministerInstallation, fxOffsetSet: gate.AdministerInstallation,
 }
 
 var fxCommandOrder = []string{fxObservationRecord, fxObservationApprove, fxObservationVoid, fxVoidApprove, fxCalendarRecord, fxCalendarApprove, fxPolicyRecord,
-	fxPolicyWithdraw, fxQuantaSet, fxOffsetSet, fxFeedConfigure, fxFeedRun}
+	fxPolicyWithdraw, fxQuantaSet, fxOffsetSet}
 
 type fxHandler struct {
 	s    *Server
@@ -82,10 +80,6 @@ func fxFields(kind string) []commands.Field {
 		return []commands.Field{id("policy", true), integer("version", true), enum("reason", true, "mistake", "replaced")}
 	case fxQuantaSet:
 		return []commands.Field{{Name: "currency_quanta", Type: commands.Text, Required: true}}
-	case fxFeedConfigure:
-		return []commands.Field{id("source", true), id("series", true), id("calendar", true), {Name: "pairs", Type: commands.Text, Required: true}}
-	case fxFeedRun:
-		return nil
 	}
 	return []commands.Field{integer("offset_minutes", true)}
 }
@@ -217,23 +211,6 @@ func (h fxHandler) write(ctx commands.Context) (map[string]string, error) {
 		}
 		err := as(func() error { return registry.SetQuanta(table) })
 		return map[string]string{"state": fxRecorded, "currency_quanta": fxQuantaText(registry.Quanta())}, err
-	case fxFeedConfigure:
-		pairs := fxList(f["pairs"])
-		if len(pairs) > s.cfg.Access.FXFetchPairs {
-			return nil, refuse(commands.InvalidRequest, "pairs")
-		}
-		var plan fx.FeedPlan
-		err := as(func() (err error) {
-			plan, err = registry.SetFeedPlan(workspace, fx.FeedPlan{Source: f["source"], Series: f["series"], Calendar: f["calendar"], Pairs: pairs})
-			return err
-		})
-		return map[string]string{"state": fxRecorded, "source": plan.Source, "series": plan.Series, "calendar": plan.Calendar, "pairs": strings.Join(plan.Pairs, ",")}, err
-	case fxFeedRun:
-		if s.fx.provider == nil {
-			return nil, refuse(commands.PrerequisiteFailed)
-		}
-		s.wakeFXFetch()
-		return map[string]string{"state": "woken"}, nil
 	}
 	offset, err := fxNumber(f, "offset_minutes")
 	if err != nil || offset < fxOffsetLow || offset > fxOffsetHigh {

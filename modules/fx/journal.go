@@ -31,7 +31,6 @@ const (
 	OpSnapshotStale       = "snapshot_stale"
 	OpQuanta              = "quanta"
 	OpOffset              = "offset"
-	OpFeedPlan            = "feed_plan"
 )
 
 type Mark struct {
@@ -54,7 +53,6 @@ type Op struct {
 	Approvers   []string          `json:"approvers,omitempty"`
 	Observation *ObservationInput `json:"observation,omitempty"`
 	Compared    *Compared         `json:"compared,omitempty"`
-	Plan        *FeedPlan         `json:"plan,omitempty"`
 	Fetch       *FetchOutcome     `json:"fetch,omitempty"`
 	Calendar    *CalendarInput    `json:"calendar,omitempty"`
 	Attributes  *PolicyAttributes `json:"attributes,omitempty"`
@@ -226,11 +224,6 @@ func (r *Registry) dispatch(op Op) error {
 			return ErrInvalid
 		}
 		err = r.SetOffset(*op.Offset)
-	case OpFeedPlan:
-		if op.Plan == nil {
-			return ErrInvalid
-		}
-		_, err = r.SetFeedPlan(op.Workspace, *op.Plan)
 	default:
 		return errors.New("the record kind is not known")
 	}

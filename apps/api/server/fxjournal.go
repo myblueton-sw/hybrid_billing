@@ -10,7 +10,6 @@ import (
 
 	"github.com/myblueton-sw/hybrid_billing/modules/appendjournal"
 	"github.com/myblueton-sw/hybrid_billing/modules/fx"
-	"github.com/myblueton-sw/hybrid_billing/modules/fxsim"
 )
 
 const (
@@ -72,8 +71,6 @@ type fxBook struct {
 	recorder *fxRecorder
 	journal  *appendjournal.Journal
 	dropped  int64
-	provider fx.Provider
-	fetch    *fxFetchState
 }
 
 func fxMaximum(op fx.Op) int64 {
@@ -135,9 +132,6 @@ func (r *fxRecorder) as(actor, reason string, write func() error) error {
 
 func (s *Server) openFXJournal() (bool, error) {
 	access := s.cfg.Access
-	if access.FXProvider == FXProviderSynthetic && s.cfg.Seed != SeedSample {
-		return false, fmt.Errorf("%w: fx_provider: synthetic is admitted only in a sample installation", ErrConfig)
-	}
 	profile, err := fx.PrelaunchProfile()
 	if err != nil {
 		return false, fmt.Errorf("%w: fx journal: %w", ErrConfig, err)
@@ -161,16 +155,7 @@ func (s *Server) openFXJournal() (bool, error) {
 		journal.Close()
 		return false, err
 	}
-	for _, workspace := range registry.Planned() {
-		if plan, _ := registry.Plan(workspace); len(plan.Pairs) > access.FXFetchPairs {
-			journal.Close()
-			return false, fmt.Errorf("%w: fx_fetch_pairs: a stored fetch plan holds %d pairs", ErrConfig, len(plan.Pairs))
-		}
-	}
-	s.fx = &fxBook{registry: registry, recorder: recorder, journal: journal, dropped: journal.Dropped(), fetch: newFXFetchState()}
-	if access.FXProvider == FXProviderSynthetic {
-		s.fx.provider, _ = fxsim.New(fxsim.FaultPlan{})
-	}
+	s.fx = &fxBook{registry: registry, recorder: recorder, journal: journal, dropped: journal.Dropped()}
 	if s.fx.dropped > 0 {
 		s.log.Warn("fx_journal_torn_line_dropped", "bytes", s.fx.dropped)
 	}

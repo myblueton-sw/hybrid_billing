@@ -18,10 +18,12 @@ const (
 	recordFormulaSettings = "settings"
 	recordFormulaCommand  = "command"
 	recordFormulaDiscard  = "discard"
+	recordFormulaStart    = "impact_started"
 	formulaLineOverhead   = 256
 	formulaSettingsMax    = 1 << 10
 	formulaDraftMax       = 8 << 10
 	formulaResetMax       = 2 << 10
+	formulaStartMax       = 2 << 10
 	formulaCommandMax     = 4 << 10
 	formulaHeaderMax      = 4 << 10
 	formulaPartMax        = 160 << 10
@@ -77,6 +79,9 @@ type formulaHost struct {
 	next     *formulaEntry
 	failed   bool
 	dropped  *formulaDiscard
+	fault    func(string) bool
+	starts   map[formulaRevisionKey]int
+	runs     map[string]*formulaRun
 }
 
 func (s AccessSettings) formulaJournalSettings() formulaJournalSettings {
@@ -145,6 +150,10 @@ func (h *formulaHost) Record(ops []formula.Op) error {
 			h.failed = true
 			return err
 		}
+		if h.fault != nil && h.fault("formula-append") {
+			h.failed = true
+			return errFormulaJournalFailed
+		}
 	}
 	return nil
 }
@@ -164,6 +173,7 @@ type formulaRead struct {
 	settings  *formulaJournalSettings
 	settingsN int
 	dropped   *formulaDiscard
+	starts    map[formulaRevisionKey]int
 }
 
 func decodeFormulaCommand(entry appendjournal.Entry) (formulaEntry, error) {
@@ -178,7 +188,7 @@ func decodeFormulaCommand(entry appendjournal.Entry) (formulaEntry, error) {
 }
 
 func readFormulaJournal(entries []appendjournal.Entry) (formulaRead, error) {
-	read := formulaRead{}
+	read := formulaRead{starts: map[formulaRevisionKey]int{}}
 	fail := func(seq uint64, err error) (formulaRead, error) {
 		return formulaRead{}, fmt.Errorf("%w: formula journal record %d: %v", ErrConfig, seq, err)
 	}
@@ -195,6 +205,11 @@ func readFormulaJournal(entries []appendjournal.Entry) (formulaRead, error) {
 			continue
 		case index == 0:
 			return fail(entry.Seq, errors.New("the first record is not the settings record"))
+		case entry.Kind == recordFormulaStart:
+			if err := read.start(entry); err != nil {
+				return fail(entry.Seq, err)
+			}
+			continue
 		case entry.Kind != recordFormulaCommand:
 			return fail(entry.Seq, errors.New("a discard record without an incomplete impact before it, or an unknown record kind"))
 		}
@@ -338,7 +353,8 @@ func (s *Server) openFormulaJournal() (bool, error) {
 	case err != nil:
 		return false, fmt.Errorf("%w: formula journal: %w", ErrConfig, err)
 	}
-	host := &formulaHost{profile: profile, registry: registry, journal: journal, bound: int64(access.FormulaJournalMiB) * mib, reserve: int64(access.FormulaJournalReserveMiB) * mib}
+	host := &formulaHost{profile: profile, registry: registry, journal: journal, bound: int64(access.FormulaJournalMiB) * mib, reserve: int64(access.FormulaJournalReserveMiB) * mib,
+		fault: s.faulty, runs: map[string]*formulaRun{}}
 	if torn := journal.Dropped(); torn > 0 {
 		s.log.Warn("formula journal: an unconfirmed torn final line was dropped", "bytes", torn)
 	}
@@ -367,6 +383,7 @@ func (s *Server) restoreFormulas(host *formulaHost, entries []appendjournal.Entr
 	if err := host.registry.Restore(read.ops, host); err != nil {
 		return fmt.Errorf("%w: formula journal: %w", ErrConfig, err)
 	}
+	host.starts = read.starts
 	if read.dropped != nil {
 		if err := host.journal.Append(recordFormulaDiscard, *read.dropped); err != nil {
 			return fmt.Errorf("%w: formula journal: %w", ErrConfig, err)

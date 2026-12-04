@@ -86,8 +86,11 @@ func TestFormulaCommandsCarryTheirRightsHoldRowsAndSeedGrants(t *testing.T) {
 			continue
 		}
 		count++
-		mutating := entry.ID != fc(formulaParse)
-		if entry.Permission.Action != gate.AuthorFormulas || entry.Permission.Kind != gate.InstallationKind || entry.Mutating != mutating || entry.Rationale != mutating ||
+		mutating, action := entry.ID != fc(formulaParse), gate.AuthorFormulas
+		if entry.ID == fc(formulaImpactStart) {
+			action = gate.RunFormulaImpact
+		}
+		if entry.Permission.Action != action || entry.Permission.Kind != gate.InstallationKind || entry.Mutating != mutating || entry.Rationale != mutating ||
 			entry.Approval || entry.Author || len(entry.Refusals) != 0 || f.s.stepUp(entry.ID) != mutating {
 			t.Errorf("%s: %+v", entry.ID, entry)
 		}
@@ -107,7 +110,7 @@ func TestFormulaCommandsCarryTheirRightsHoldRowsAndSeedGrants(t *testing.T) {
 			}
 		}
 	}
-	if count != 4 {
+	if count != 5 {
 		t.Fatalf("formula commands %d", count)
 	}
 	now := f.s.clock()

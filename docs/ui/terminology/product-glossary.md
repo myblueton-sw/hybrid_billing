@@ -944,3 +944,16 @@ AI drafts written on 2026-12-04 for the formula commands and reads (`formula.*`,
 | formula hold reasons | 수량 단위 불일치 / 음수 원가 / 음수 결과 / 가중치 0 | Quantity unit differs / Negative cost / Negative output / Zero weight | اختلاف وحدة الكمية / تكلفة سالبة / ناتج سالب / وزن صفري | `quantity_unit_differs`, `negative_cost`, `negative_output`, `zero_weight`. A negative cost includes a credit; pricing credits through formulas is an open owner decision. |
 
 Open questions: 요금 계산식 묶음 against 계산식 세트; 활성 세대 against 적용 차수 for `epoch`; the Arabic for withdraw (سحب) against stop (إيقاف) for an active revision.
+
+## Formula impact runs (HYB-207 step 7)
+
+AI drafts written on 2026-12-04 for `formula.impact_start` and the `formula_impact` job. No screen uses these terms yet, and no native-speaker, practitioner or technical-writing review has taken place. Job identifiers, digests and codes stay left-to-right.
+
+| Concept | Korean | English | Arabic | Contract and excluded implications |
+| --- | --- | --- | --- | --- |
+| impact-run | 영향 계산 실행 | Impact run | تشغيل حساب الأثر | A `formula_impact` job that rates the recorded candidates bound to a set under one revision. It changes no candidate, charge or document. |
+| manifest | 대상 목록 | Subject list | قائمة العناصر | The frozen candidate identifiers and digests at start; `manifest_digest` identifies it. |
+| attempt | 시도 차수 | Attempt | المحاولة | `attempt`; counts every start of a revision, including failed, cancelled and interrupted ones. |
+| part | 계산 묶음 | Part | جزء | One job task of at most 250 subjects. |
+| unchanged / changed / without value / failed | 변동 없음 / 변동 / 값 없음 / 계산 실패 | Unchanged / Changed / Without value / Failed | دون تغيير / تغيّر / بلا قيمة / فشل | Subject states. Unchanged subjects are counted, not listed. |
+| impact stopping reasons | 대상 변경됨 / 통화 혼재 / 기준 변경됨 / 묶음 실패 / 실행 정보 없음 / 금액 범위 초과 / 기록 안 됨 / 기록 결과 불명 | Subject changed / Mixed currency / Superseded / Part failed / Run lost / Amount out of range / Not recorded / Recording outcome unknown | تغيّر العنصر / عملات مختلطة / تجاوزه تغيير / فشل جزء / فُقد التشغيل / مبلغ خارج النطاق / لم يُسجَّل / نتيجة التسجيل غير معروفة | `impact_stale`, `impact_mixed_currency`, `impact_superseded`, `impact_part_failed`, `impact_lost`, `impact_amount_unheld`, `impact_not_recorded`, `impact_journal_failed`. Each records nothing, except `impact_journal_failed`, where a restart may apply a batch that reached the disk. |

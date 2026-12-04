@@ -1263,3 +1263,129 @@ Tenant, DBA, public-contract and security review: APPROVE WITH CONDITIONS.
 - **Step 8.** Activation, and any path other than a command that changes revision state, takes `s.domain.Lock()`.
 - **Step 9.** The formula reads answer 503 after a registry or journal failure, as the FX reads do.
 - **Terminology.** The glossary entries remain AI drafts until technical-writing and native-speaker review.
+
+# Step 7. Formula impact
+
+Author's verification on 2026-12-04, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb2077`, branch `feat/HYB-207-step7` from main `56ccddda`. The independent financial, tenant, DBA and security review has not run yet.
+
+## Scope
+
+- **Not split.** The step changes about 1,200 lines.
+- **Command.** `formula.impact_start` takes `set`, `revision` and `expected_epoch`.
+  - It needs `run_formula_impact`, a rationale and step-up.
+  - The trust hold refuses it, as a change.
+  - There are now 5 formula commands, and the hold count is 349, which is main's 348 + 1.
+- **Job kind.** `formula_impact` is added: `PerType` 2, `PerWorkspace` 1, `Batch` 1, not repeatable, cancellable through `jobs.cancel`, worker `system:formula-impact`. It is drained in the worker loop beside bulk cleanup.
+- **Reads.** The reads are unchanged. The step 6b impact read already pages the recorded differences.
+
+## Start
+
+- **Checks.** The revision must be `checked`, `impact_recorded` or `approval_recorded`. `expected_epoch` must equal the set's epoch, otherwise `revision_conflict`. The set's money and price types must name exactly one currency.
+- **Manifest.**
+  - It holds the session workspace's candidates whose policy has a formula rule for the set, sorted by identifier, with their envelope digests.
+  - The digest is SHA-256 over 8-byte big-endian length-prefixed fields: `formula_impact_manifest_v1`, workspace, set, revision, epoch, count, then each identifier and digest. A test builds it by hand.
+- **Refusals, all `prerequisite_failed`.** The command framework renders refusal fields only for `invalid_request`, so the reason is the handler's failure field. Tests read it through the handler.
+  - `limit_exceeded`: more subjects than `formula_impact_subjects`, more parts than `jobs.Limits.Tasks`, or an unfinished impact job in the workspace. The jobs module bounds only leasing per workspace, so the server checks for a running job itself.
+  - `journal_room`: the room before the reserve is less than `formulaImpactBytes(subjects)`.
+- **Journal record.** `impact_started` is a new server record kind: actor, reason, workspace, set, revision, epoch, attempt, job, manifest digest, subject count and time. It is at most 2 KiB, is checked against the reserve, and is written before the job is created.
+  - At start, the attempts of each revision must count 1, 2, 3 in order, otherwise start is refused. A test repeats a record.
+  - The attempt survives a restart.
+- **Job.** The job ID is `formula-impact:<24 hex of the manifest digest>:<attempt>`. It has one task per part of at most 250 subjects. An empty manifest gets one task, `0:0`.
+
+## Parts and finish
+
+- **Each subject.**
+  - The candidate is re-read in the job's workspace. A missing candidate or a changed digest fails the part with `impact_stale`.
+  - The input's formula binding for the set is replaced by the revision under impact. Bindings to other sets use their recorded revision and epoch.
+  - Each bound revision is compiled under the candidate's profile and the revision's recorded limits, then rated with `rating.CompileWith`.
+  - States: a `formula_held` trace step gives `without_value`, and a compile or rate error gives `failed`. Otherwise the total is compared with the recorded total, giving `unchanged` or `changed` with the new total and the delta.
+- **Result digest.** SHA-256 over the same encoding: `formula_impact_result_v1`, the manifest digest, then each subject's identifier, digest, state, baseline, new, delta and currency. Non-changed subjects have empty new and delta. A test builds it by hand.
+- **Finish.** After the last part, under the domain lock:
+  - The set's epoch and the revision's state and digest must still be those at start, otherwise `impact_superseded`.
+  - Every subject must be in the set currency, otherwise `impact_mixed_currency`. This is stricter than R12, which names only changed amounts.
+  - The absolute sum must fit the formula profile, otherwise `impact_amount_unheld`.
+  - The impact is then recorded in one journal batch: full coverage, requester and recorder the starter, reason the start rationale.
+  - A refusal from the registry gives `impact_not_recorded`.
+- **Reasons on the job.** Each reason is the failed task's code, and later parts of the same run fail with the same code. A cancelled job records nothing.
+- **6a condition: a journal failure in a batch.**
+  - An append failure during the finish leaves the task `unknown` (`impact_journal_failed`), and the job waits with `outcome_unknown`.
+  - The formula journal is failed, and writes answer 503.
+  - A new test fault, `formula-append`, fires after each append. The first case puts the complete header-only batch on disk, and after a restart the impact is recorded. The second leaves the header without its part, and after a restart it is dropped and discarded.
+- **6b condition: room at the 256 MiB default.** `formulaImpactBytes` now includes the start record: 2,048 + 4,096 + 2 × 256 + parts × (160 KiB + 256). At 100,000 subjects that is 65,645,056 bytes. With the 16 MiB reserve and 1,024 settings records it fits 256 MiB, and a test pins the value. The settings boundary tests are unchanged.
+- **Restart.** Jobs and runs are held in memory. After a restart the old job no longer exists and nothing is recorded. A new start gets attempt 2 and records.
+
+## Tests
+
+`formulaimpact_test.go` covers every acceptance item of design 7.7:
+
+- manifest and result digests built by hand;
+- an empty manifest recording a full zero-subject impact with currency USD, absolute 0 and the requester;
+- parts at 249, 250 and 251 subjects;
+- a part failure, a cancellation, a stale subject, a mixed currency and a withdrawal between start and finish, each recording nothing, with attempt 2 then recording;
+- an activation between start and finish;
+- parts beyond `jobs.Limits.Tasks` (refused at 25,001 subjects, accepted at 25,000);
+- a second job in the workspace;
+- no journal room;
+- another workspace's candidate never entering the manifest;
+- a restart with a leased part;
+- the journal-failure outcomes;
+- the attempt order at start;
+- held, failed and unchanged subjects.
+
+No candidate can bind a formula until step 9, so the tests put candidates directly into the in-memory store. Their baseline is rated with revision 1 under a test profile.
+
+## Hand mutants
+
+25 mutants, all killed:
+
+- manifest and result fields;
+- part size;
+- the workspace-job, task-limit and room checks;
+- the start record left out of the room;
+- the attempt counter, its restore and its order check;
+- the workspace filter;
+- cancellability;
+- the stale, currency, epoch and state checks;
+- unknown versus failed;
+- the part fault;
+- the revision replacement;
+- the held, unchanged and failed counting;
+- the append fault;
+- the command right.
+
+## Deviations
+
+- Limit and room refusals are `prerequisite_failed` with reasons `limit_exceeded` and `journal_room`, because the commands module has no `limit_exceeded` code.
+- A set without exactly one currency is refused at start, rather than recording an impact whose currency is invalid.
+- Every subject must be in the set currency, not only the changed ones.
+
+## Not verified
+
+- Full server suite: only the targeted run.
+- Behaviour with real bound candidates arrives in step 9.
+- Lease expiry within one process: parts run under the domain lock in one worker, so a part cannot be left leased without a restart.
+
+## Step 7 review outcome
+
+Financial, tenant, DBA and security review: APPROVE WITH CONDITIONS.
+
+**Pre-merge condition, met.** `TestTheWidestFormulaRecordsFitTheirMaxima` now encodes the widest `impact_started` record and asserts it fits `formulaStartMax`. The record uses 128-byte identifiers, a 256-byte rationale of `"` characters, and the largest attempt, epoch and subject count. It measures 1,303 of 2,048 bytes. A mutant that lowers the maximum to 1 KiB is killed.
+
+**Documented behaviours.**
+
+- **A candidate added between start and finish is not detected at finish.** The impact is still recorded as `full` over the frozen manifest. Step 8's recompute of the manifest at `request_approval` and `activate` catches it.
+- **A delta with a scale above 8** cannot be held by the formula profile. It is reported as `impact_amount_unheld` for the whole run, not as a failed subject. This fails safe: nothing is recorded.
+- **Two impact jobs in different workspaces** can both pass the room check at start. The second may then fail with `impact_not_recorded`, and nothing is recorded.
+- **A retry after a crash that followed the append** replaces the earlier impact of that revision, using one history slot. It never adds a second current impact.
+- **Owner-visible deviation.** The limit and room refusals stay `prerequisite_failed`, with the handler field `limit_exceeded` or `journal_room`.
+
+**Conditions for later steps.**
+
+- **Step 8.**
+  - Recompute `formulaManifestDigest` at `request_approval` and at `activate`. Refuse `evidence_stale` on any difference, including an added candidate.
+  - Activation and approval reset take `s.domain.Lock()`.
+  - A superseding impact replaces any pending request (R9).
+- **Step 9.**
+  - Add an end-to-end test with candidates created through the real binding path.
+  - Re-measure the time of one part under the domain lock at 250 subjects.
+  - State the behaviour for a scale above 8.

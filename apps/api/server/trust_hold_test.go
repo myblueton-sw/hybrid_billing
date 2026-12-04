@@ -57,7 +57,7 @@ var holdRefused = []string{
 	"financial_authority.propose", "financial_charge.approve", "financial_charge.request", "financial_permission.approve",
 	"financial_permission.propose", "financial_policy.confirm", "financial_policy.propose", "financial_request_permission.approve",
 	"financial_request_permission.propose_console", "financial_request_permission.propose_human", "formula.check", "formula.draft", "formula.impact_start",
-	"fx.calendar_approve", "fx.calendar_record", "fx.observation_approve", "fx.observation_record", "fx.offset_set", "fx.policy_record", "fx.quanta_set", "identity.create_user", "identity.invite",
+	"fx.calendar_approve", "fx.calendar_record", "fx.feed_configure", "fx.feed_run", "fx.observation_approve", "fx.observation_record", "fx.offset_set", "fx.policy_record", "fx.quanta_set", "identity.create_user", "identity.invite",
 	"identity.issue_reset_link", "identity.issue_set_link", "identity.reinstate_membership", "identity.reinstate_user", "input.confirm_publish",
 	"input_authority.approve", "input_authority.propose_console", "input_authority.propose_human", "installation.approve", "installation.propose_plan",
 	"intake.extraction_verify", "intake.source_publish", "intake.source_reattach", "intake.source_retire_approve", "intake.source_retire_propose",
@@ -129,7 +129,7 @@ func TestHoldTableIsExplicitAndComplete(t *testing.T) {
 			t.Errorf("%s rows\n%v\nwant\n%v", key, got, want)
 		}
 	}
-	if len(registered) != 349 || len(holdTable) != 349 {
+	if len(registered) != 351 || len(holdTable) != 351 {
 		t.Errorf("registered %d rows %d", len(registered), len(holdTable))
 	}
 	data, err := os.ReadFile("boundary.go")

@@ -9,17 +9,19 @@ import (
 )
 
 const (
-	FXDefaultQuanta   = "EUR:0.01,JPY:1,KRW:1,USD:0.01"
-	fxOffsetLow       = -720
-	fxOffsetHigh      = 840
-	fxQuantaMax       = 50
-	fxRecordBase      = 4 << 10
-	fxNeedBytes       = 1 << 10
-	fxMarkBytes       = 320
-	fxChangedBytes    = 136
-	fxHolidayBytes    = 16
-	fxLineOverhead    = 256
-	fxSettingsMaximum = 4 << 10
+	FXProviderOff       = "off"
+	FXProviderSynthetic = "synthetic"
+	FXDefaultQuanta     = "EUR:0.01,JPY:1,KRW:1,USD:0.01"
+	fxOffsetLow         = -720
+	fxOffsetHigh        = 840
+	fxQuantaMax         = 50
+	fxRecordBase        = 4 << 10
+	fxNeedBytes         = 1 << 10
+	fxMarkBytes         = 320
+	fxChangedBytes      = 136
+	fxHolidayBytes      = 16
+	fxLineOverhead      = 256
+	fxSettingsMaximum   = 4 << 10
 )
 
 var fxQuantumValues = map[string]bool{"1": true, "0.1": true, "0.01": true, "0.001": true, "0.0001": true}
@@ -42,6 +44,10 @@ var fxSettings = []AccessSetting{
 	{"fx_workspaces", "fx-workspaces", "workspaces", 1, 1, 4096, func(s *AccessSettings) *int { return &s.FXWorkspaces }},
 	{"fx_manual_deviation_bps", "fx-manual-deviation-bps", "basis points", 200, 1, 10000, func(s *AccessSettings) *int { return &s.FXDeviationBPS }},
 	{"fx_fetch_lookback_days", "fx-fetch-lookback-days", "days", 7, 0, 31, func(s *AccessSettings) *int { return &s.FXLookbackDays }},
+	{"fx_fetch_interval_minutes", "fx-fetch-interval-minutes", "minutes", 60, 15, 1440, func(s *AccessSettings) *int { return &s.FXFetchInterval }},
+	{"fx_fetch_backoff_minutes", "fx-fetch-backoff-minutes", "minutes", 30, 1, 1440, func(s *AccessSettings) *int { return &s.FXFetchBackoff }},
+	{"fx_fetch_pairs", "fx-fetch-pairs", "pairs per fetch plan", 20, 1, fx.MaxFeedPairs, func(s *AccessSettings) *int { return &s.FXFetchPairs }},
+	{"fx_fetch_timeout_seconds", "fx-fetch-timeout-seconds", "seconds", 30, 1, 300, func(s *AccessSettings) *int { return &s.FXFetchTimeout }},
 }
 
 func FXSettingList() []AccessSetting { return append([]AccessSetting(nil), fxSettings...) }
@@ -79,6 +85,8 @@ func (s AccessSettings) fxError() string {
 		return "fx_journal_reserve_mib"
 	case s.FXOffsetMinutes < fxOffsetLow || s.FXOffsetMinutes > fxOffsetHigh:
 		return "fx_offset_minutes"
+	case s.FXProvider != FXProviderOff && s.FXProvider != FXProviderSynthetic:
+		return "fx_provider"
 	}
 	if _, ok := parseFXQuanta(s.FXCurrencyQuanta); !ok {
 		return "fx_currency_quanta"
@@ -116,6 +124,7 @@ type fxJournalSettings struct {
 	Lookback   int    `json:"fetch_lookback_days"`
 	Offset     int    `json:"offset_minutes"`
 	Quanta     string `json:"currency_quanta"`
+	Provider   string `json:"provider"`
 }
 
 func (s AccessSettings) fxJournalSettings() fxJournalSettings {
@@ -127,5 +136,5 @@ func (s AccessSettings) fxJournalSettings() fxJournalSettings {
 	return fxJournalSettings{Keys: s.FXKeys, Revisions: s.FXRevisions, Attempts: s.FXAttempts, Policies: s.FXPolicies, Versions: s.FXVersions,
 		Calendars: s.FXCalendars, Holidays: s.FXHolidays, Needs: s.FXNeeds, Snapshots: s.FXSnapshots, Lines: s.FXLines, Digits: s.FXDigits,
 		Page: s.FXPage, JournalMiB: s.FXJournalMiB, ReserveMiB: s.FXJournalReserveMiB, Workspaces: s.FXWorkspaces, Deviation: s.FXDeviationBPS,
-		Lookback: s.FXLookbackDays, Offset: s.FXOffsetMinutes, Quanta: fxQuantaText(list)}
+		Lookback: s.FXLookbackDays, Offset: s.FXOffsetMinutes, Quanta: fxQuantaText(list), Provider: s.FXProvider}
 }

@@ -150,6 +150,14 @@ func accessFlags(fs *flag.FlagSet) (*server.AccessSettings, func()) {
 		access.Given["fx_offset_minutes"] = true
 		return nil
 	})
+	fs.Func("fx-provider", "fx_provider: off or synthetic (default off); synthetic fetches the planned pairs from the built-in simulator every fx_fetch_interval_minutes and never leaves the process", func(raw string) error {
+		if raw != server.FXProviderOff && raw != server.FXProviderSynthetic {
+			return fmt.Errorf("fx-provider must be %s or %s", server.FXProviderOff, server.FXProviderSynthetic)
+		}
+		access.FXProvider = raw
+		access.Given["fx_provider"] = true
+		return nil
+	})
 	fs.Func("fx-currency-quanta", "fx_currency_quanta: comma-separated CUR:quantum entries, quantum 1, 0.1, 0.01, 0.001 or 0.0001 (default "+server.FXDefaultQuanta+"); a change is journaled in the FX journal and marks the snapshots of a changed currency", func(raw string) error {
 		access.FXCurrencyQuanta = raw
 		access.Given["fx_currency_quanta"] = true

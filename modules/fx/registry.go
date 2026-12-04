@@ -59,6 +59,7 @@ type space struct {
 	calendars map[string]*calendar
 	fetches   map[Key][]*attempt
 	index     index
+	plan      *FeedPlan
 }
 
 type Registry struct {

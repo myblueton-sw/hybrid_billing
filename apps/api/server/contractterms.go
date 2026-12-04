@@ -41,7 +41,7 @@ func (h termsCommand) Apply(ctx commands.Context) (commands.Outcome, error) {
 	s := h.s
 	contract := ctx.Fields["contract"]
 	switch {
-	case len(ctx.Rationale) > maxRationale:
+	case !contractRationale(ctx.Rationale):
 		return commands.Outcome{}, refuse(commands.InvalidRequest)
 	case ctx.Client != ConsoleClient, s.answer.Kind() != identity.Human:
 		return commands.Outcome{}, refuse(commands.PermissionDenied)

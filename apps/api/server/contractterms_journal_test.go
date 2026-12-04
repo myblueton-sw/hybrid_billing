@@ -224,7 +224,7 @@ func TestADamagedTermsRecordStopsTheStart(t *testing.T) {
 			q.Proposal.Digest = termsDigest(*q.Proposal.Terms)
 			return q
 		},
-		"an unknown proposal kind": func(p contractEntry) contractEntry { q := other(p); q.Proposal.Kind = "start"; return q },
+		"an unknown proposal kind": func(p contractEntry) contractEntry { q := other(p); q.Proposal.Kind = "other"; return q },
 		"a closing for another reason": func(p contractEntry) contractEntry {
 			a := approval(p)
 			a.Revisions, a.Proposal.Decision, a.Proposal.Reason = nil, proposalClosed, "other"

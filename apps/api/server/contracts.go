@@ -57,6 +57,7 @@ type contractRow struct {
 	Started     string `json:"start"`
 	Ended       string `json:"end"`
 	OpenGaps    int    `json:"open_gaps"`
+	Voided      bool   `json:"voided"`
 }
 
 type contractsPage struct {
@@ -95,7 +96,7 @@ func (s *Server) contractRead(ws, id string, on contracts.Day) (contractView, er
 	v.records, errs[3] = s.lifecycles.Records(ws, id)
 	v.position, errs[4] = s.lifecycles.StateOn(ws, id, v.seq, on)
 	v.policies, errs[5] = s.lifecycles.Policies(ws, id, v.seq)
-	if len(v.events) == 0 {
+	if len(v.events) == 0 && len(v.records) == 0 {
 		errs[0] = errors.Join(errs[0], contracts.ErrNotFound)
 	}
 	return v, errors.Join(errs[:]...)
@@ -130,14 +131,17 @@ func (s *Server) contractRow(m *contractMeta, on contracts.Day) (contractRow, co
 	}
 	row := contractRow{ID: m.id, Name: m.name, Profile: m.profile, ProfileName: orgName(m.profile), Timezone: m.timezone, Cycle: m.cycle,
 		Settlement: string(v.settlement.State), Sequence: v.seq, OpenGaps: openGaps(v.settlement), State: string(v.position.State), Revision: v.position.Revision,
-		Started: v.events[0].From.String()}
+		Voided: len(v.events) == 0}
 	p, _, err := s.orgs.BillingProfile(m.workspace, m.profile)
 	if err != nil {
 		return contractRow{}, v, err
 	}
 	row.Buyer, row.Payer, row.Issuer, row.Path, row.Currency = p.BuyerID, p.PayerID, p.IssuerID, string(p.Path), p.Currency
-	if day, ended := endDay(v.events); ended {
-		row.Ended = day.String()
+	if !row.Voided {
+		row.Started = v.events[0].From.String()
+		if day, ended := endDay(v.events); ended {
+			row.Ended = day.String()
+		}
 	}
 	return row, v, nil
 }
@@ -307,7 +311,7 @@ func (s *Server) readContract(w http.ResponseWriter, r *http.Request) {
 	checks := contractChecks{binding: s.bindingOf(m, events), reference: s.settlementReference(m.workspace, settlement)}
 	detail := contractDetail{Revision: s.Revision(), Today: today.String(), From: period.Start().String(), Until: period.End().String(), Impact: contractImpact,
 		Contract: row, Terms: s.contractTerms(m), Events: []eventRow{}, Segments: []segmentRow{}, Reopenings: settlement.Reopenings,
-		Evidence: []evidenceRow{}, Records: []recordRow{}, Rights: rights, Binding: checks.binding, Proposals: s.proposalRows(m, answer.User(), rights)}
+		Evidence: []evidenceRow{}, Records: []recordRow{}, Rights: rights, Binding: checks.binding, Proposals: s.proposalRows(m.workspace, m.id, answer.User(), rights)}
 	for _, e := range events {
 		blocked, cancel := withdrawHint(events, settlement, e.ID, today, roomOf(s.lifecycleLimits, records), checks.binding.bound())
 		detail.Events = append(detail.Events, eventRow{ID: e.ID, Kind: string(e.Kind), From: e.From.String(), Revision: e.Revision, Withdraw: blocked, Cancel: cancel})
@@ -327,7 +331,11 @@ func (s *Server) readContract(w http.ResponseWriter, r *http.Request) {
 	for index := len(records) - 1; index >= 0; index-- {
 		detail.Records = append(detail.Records, s.recordRow(m, records[index]))
 	}
-	detail.Actions = actionsFor(events, settlement, v.records, v.policies, today, roomOf(s.lifecycleLimits, v.records), checks)
+	if row.Voided {
+		detail.Actions = voidedActions(settlement, roomOf(s.lifecycleLimits, v.records))
+	} else {
+		detail.Actions = actionsFor(events, settlement, v.records, v.policies, today, roomOf(s.lifecycleLimits, v.records), checks)
+	}
 	writeJSON(w, http.StatusOK, request, detail)
 }
 
@@ -531,6 +539,9 @@ func actionsFor(events []contracts.Event, settlement contracts.Settlement, recor
 		}
 		blocked := lifecycleHint(events, kind)
 		day := earliest(events, today)
+		if blocked == "" && kind != contracts.End && stateAt(events, day) == contracts.Lapsed {
+			blocked = "lapsed"
+		}
 		if blocked == "" && mustAdd(today, horizonDays).Before(day) {
 			blocked = "horizon"
 		}
@@ -568,7 +579,46 @@ func actionsFor(events []contracts.Event, settlement contracts.Settlement, recor
 		"contract.evidence.missing": row(limited(missing, space, true)),
 		"contract.settle":           row(limited(checks.settleHint(settleHint(events, settlement, records, policies, today)), space, false)),
 		"contract.reopen":           row(limited(reopen, space, true)),
+		"contract.void":             row(limited(voidHint(events, settlement, today), space, true)),
 	}
+}
+
+func voidHint(events []contracts.Event, settlement contracts.Settlement, today contracts.Day) string {
+	switch {
+	case settlement.State == contracts.Settled:
+		return "settled"
+	case len(events) == 0 || !today.Before(events[0].From):
+		return "not_voidable"
+	}
+	return ""
+}
+
+func voidedActions(settlement contracts.Settlement, space room) map[string]actionRow {
+	row := func(blocked string) actionRow { return actionRow{Allowed: blocked == "", Blocked: blocked} }
+	settled := settlement.State == contracts.Settled
+	settle, reopen := "", "not_settled"
+	if settled {
+		settle, reopen = "settled", ""
+	}
+	actions := map[string]actionRow{"contract.withdraw": row("nothing_withdrawable"), "contract.settle": row(limited(settle, space, false)),
+		"contract.reopen": row(limited(reopen, space, true))}
+	for _, command := range []string{"contract.suspend", "contract.resume", "contract.renew", "contract.end", "contract.evidence.secured", "contract.evidence.missing",
+		"contract.void"} {
+		actions[command] = row("voided")
+	}
+	return actions
+}
+
+func stateAt(events []contracts.Event, day contracts.Day) contracts.State {
+	period, err := contracts.Between(day, mustAdd(day, 1))
+	if err != nil {
+		return contracts.NotStarted
+	}
+	segments, err := contracts.Segments(events, period)
+	if err != nil {
+		return contracts.NotStarted
+	}
+	return segments[0].State
 }
 
 type lifecycleCommand struct {
@@ -593,7 +643,7 @@ func newEvent() string { return "ev-" + hex.EncodeToString(random(8)) }
 
 func (h lifecycleCommand) Apply(ctx commands.Context) (commands.Outcome, error) {
 	s := h.s
-	if len(ctx.Rationale) > maxRationale {
+	if !contractRationale(ctx.Rationale) {
 		return commands.Outcome{}, refuse(commands.InvalidRequest)
 	}
 	m := s.contracts.get(s.bootWorkspace, ctx.Target)
@@ -614,6 +664,8 @@ func (h lifecycleCommand) Apply(ctx commands.Context) (commands.Outcome, error) 
 			err = h.settle(ctx, m, seq, write, today)
 		case "reopen":
 			err = h.reopen(ctx, m, seq, write)
+		case "void":
+			err = h.void(m, seq, write, today)
 		default:
 			fields, err = h.add(ctx, m, seq, write, today)
 		}
@@ -665,11 +717,17 @@ func (h lifecycleCommand) add(ctx commands.Context, m *contractMeta, seq uint64,
 		if err != nil {
 			return nil, refuse(commands.DependencyUnavailable)
 		}
-		if settlement.State == contracts.Settled || !validAfter(append(append([]contracts.Event{}, events...), event)) {
+		if settlement.State == contracts.Settled || len(events) == 0 || stateAt(events, from) == contracts.Lapsed ||
+			!validAfter(append(append([]contracts.Event{}, events...), event)) {
 			return nil, refuse(commands.InvalidStage)
 		}
-		if err := h.s.requireBound(m, events); err != nil {
+		if event.TermEnd, err = renewTerm(events, from, ctx.Fields["term_end"], today); err != nil {
 			return nil, err
+		}
+		if !shortens(event) {
+			if err := h.s.requireBound(m, events); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if h.s.faulty("contract-amend") {
@@ -681,6 +739,31 @@ func (h lifecycleCommand) add(ctx commands.Context, m *contractMeta, seq uint64,
 		return nil, mapContract(err, commands.InvalidStage)
 	}
 	return map[string]string{"event": event.ID}, nil
+}
+
+func renewTerm(events []contracts.Event, from contracts.Day, raw string, today contracts.Day) (contracts.Day, error) {
+	if raw == "" {
+		return contracts.Day{}, nil
+	}
+	end, ok := parseContractDay(raw)
+	current, fixed := contracts.TermOn(events, from)
+	if !ok || !fixed || !from.Before(end) || current.Before(end) || mustAdd(today, horizonDays).Before(end) {
+		return contracts.Day{}, refuse(commands.InvalidRequest, "term_end")
+	}
+	return end, nil
+}
+
+func (h lifecycleCommand) void(m *contractMeta, seq uint64, write string, today contracts.Day) error {
+	var err error
+	if h.s.faulty("contract-void") {
+		err = contracts.ErrInvalid
+	} else {
+		_, err = h.s.lifecycles.Void(m.workspace, m.id, seq, write, today)
+	}
+	if err != nil {
+		return mapContract(err, commands.InvalidStage)
+	}
+	return nil
 }
 
 func (h lifecycleCommand) withdraw(ctx commands.Context, m *contractMeta, seq uint64, write string, today contracts.Day) (map[string]string, error) {
@@ -772,6 +855,9 @@ func (h lifecycleCommand) evidence(ctx commands.Context, m *contractMeta, seq ui
 	v, err := h.s.contractRead(m.workspace, m.id, today)
 	if err != nil {
 		return refuse(commands.DependencyUnavailable)
+	}
+	if len(v.events) == 0 {
+		return refuse(commands.InvalidStage)
 	}
 	day, ended := endDay(v.events)
 	if (evidence.Kind == contracts.Secured && ended && today.Before(day)) || (evidence.Kind == contracts.Missing && v.settlement.State == contracts.Settled) {
@@ -866,10 +952,11 @@ func (s *Server) contractDefinitions() []commands.Definition {
 			Handler: lifecycleCommand{s: s, kind: kind}}
 	}
 	from := commands.Field{Name: "from", Type: commands.Text, Required: true}
-	return append(s.termsDefinitions(), []commands.Definition{
+	return append(append(s.termsDefinitions(), s.startDefinitions()...), []commands.Definition{
 		define("suspend", from),
 		define("resume", from),
-		define("renew", from),
+		define("renew", from, commands.Field{Name: "term_end", Type: commands.Text}),
+		define("void"),
 		define("end", from),
 		define("withdraw", commands.Field{Name: "event", Type: commands.ID, Required: true},
 			commands.Field{Name: "cancel", Type: commands.Enum, Values: []string{string(contracts.RecordedInError), string(contracts.ContractContinues)}}),

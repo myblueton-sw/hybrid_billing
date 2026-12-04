@@ -123,3 +123,14 @@ func Segments(events []Event, period Interval) ([]Segment, error) {
 	}
 	return append(segments, Segment{Interval: Interval{start: cursor, end: period.end}, State: position.State, Revision: position.Revision}), nil
 }
+
+func TermOn(events []Event, day Day) (Day, bool) {
+	w := walker{position: Position{State: NotStarted}}
+	for _, event := range ordered(events) {
+		if day.Before(event.From) {
+			break
+		}
+		w, _ = w.apply(event)
+	}
+	return w.term, w.term.Valid()
+}

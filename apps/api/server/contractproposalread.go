@@ -1,6 +1,10 @@
 package server
 
 import (
+	"net/http"
+
+	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/contracts"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
 	"github.com/myblueton-sw/hybrid_billing/modules/organizations"
 )
@@ -33,6 +37,16 @@ type termsChangeRow struct {
 	Components     []eligibilityRow `json:"components"`
 }
 
+type startRow struct {
+	Name         string           `json:"name"`
+	Profile      string           `json:"profile"`
+	Revision     uint64           `json:"revision"`
+	From         string           `json:"from"`
+	Continuation string           `json:"continuation"`
+	TermEnd      string           `json:"term_end"`
+	Policy       contracts.Policy `json:"policy"`
+}
+
 type proposalRow struct {
 	Kind          string         `json:"kind"`
 	State         string         `json:"state"`
@@ -41,6 +55,7 @@ type proposalRow struct {
 	ProposerLogin string         `json:"proposer_login"`
 	MayApprove    bool           `json:"viewer_may_approve"`
 	Terms         termsChangeRow `json:"terms"`
+	Start         *startRow      `json:"start,omitzero"`
 }
 
 func eligibilityOf(revision organizations.ContractRevision, id string) organizations.Decision {
@@ -53,10 +68,21 @@ func eligibilityOf(revision organizations.ContractRevision, id string) organizat
 }
 
 func (s *Server) termsChange(workspace string, terms revisionRecord) termsChangeRow {
-	proposed := terms.revision()
-	row := termsChangeRow{Revision: terms.Revision, Customer: terms.Customer, Seller: terms.Seller, Path: terms.Path, Components: []eligibilityRow{}}
-	previous, err := s.orgs.ContractRevision(workspace, terms.Contract, terms.Revision-1)
-	if err == nil {
+	previous, _ := s.orgs.ContractRevision(workspace, terms.Contract, terms.Revision-1)
+	return eligibilityChange(terms.revision(), previous)
+}
+
+func (s *Server) startChange(start startRecord) termsChangeRow {
+	bound, _ := s.orgs.ContractRevision(start.Workspace, start.Contract, start.Revision)
+	if bound.Revision != start.Revision {
+		bound = organizations.ContractRevision{Revision: start.Revision}
+	}
+	return eligibilityChange(bound, organizations.ContractRevision{})
+}
+
+func eligibilityChange(proposed, previous organizations.ContractRevision) termsChangeRow {
+	row := termsChangeRow{Revision: proposed.Revision, Customer: proposed.CustomerID, Seller: proposed.SellerID, Path: string(proposed.Path), Components: []eligibilityRow{}}
+	if previous.Revision > 0 {
 		row.PreviousNumber, row.PreviousSeller, row.PreviousPath = previous.Revision, previous.SellerID, string(previous.Path)
 	}
 	add := func(c organizations.Component, present bool) {
@@ -95,14 +121,53 @@ func (r termsChangeRow) changes() (int, int) {
 	return gained, lost
 }
 
-func (s *Server) proposalRows(m *contractMeta, viewer string, rights map[string]bool) []proposalRow {
+func (s *Server) proposalRows(workspace, contract, viewer string, rights map[string]bool) []proposalRow {
 	rows := []proposalRow{}
-	for _, p := range s.contracts.proposals[planKey(m.workspace, m.id)] {
+	for _, p := range s.contracts.proposals[planKey(workspace, contract)] {
 		if p.state != proposalProposed {
 			continue
 		}
-		rows = append(rows, proposalRow{Kind: p.kind, State: p.state, Digest: p.digest, Proposer: p.proposer, ProposerLogin: s.loginOf(p.proposer),
-			MayApprove: rights[string(gate.ApproveContractChanges)] && viewer != p.proposer, Terms: s.termsChange(m.workspace, p.terms)})
+		row := proposalRow{Kind: p.kind, State: p.state, Digest: p.digest, Proposer: p.proposer, ProposerLogin: s.loginOf(p.proposer),
+			MayApprove: rights[string(gate.ApproveContractChanges)] && viewer != p.proposer}
+		if p.kind == proposalStart {
+			st := p.start
+			row.Terms = s.startChange(st)
+			row.Start = &startRow{Name: st.Name, Profile: st.Profile, Revision: st.Revision, From: st.From.String(), Continuation: st.Continuation,
+				TermEnd: st.TermEnd.String(), Policy: st.Policy}
+		} else {
+			row.Terms = s.termsChange(workspace, p.terms)
+		}
+		rows = append(rows, row)
 	}
 	return rows
+}
+
+type contractProposalsPage struct {
+	Revision  string          `json:"revision"`
+	Contract  string          `json:"contract"`
+	Lifecycle bool            `json:"lifecycle"`
+	Rights    map[string]bool `json:"viewer_rights"`
+	Proposals []proposalRow   `json:"proposals"`
+}
+
+func (s *Server) readContractProposals(w http.ResponseWriter, r *http.Request) {
+	request := r.Header.Get("X-Request-Id")
+	s.domain.RLock()
+	defer s.domain.RUnlock()
+	_, answer, ok := s.admitted(w, r)
+	if !ok {
+		return
+	}
+	workspace, id := answer.Workspace(), r.PathValue("id")
+	if !s.contracts.known(workspace, id) {
+		failCode(w, commands.UnsupportedCommand, request)
+		return
+	}
+	rights, code := s.contractViewerRights(answer)
+	if code != "" {
+		failCode(w, code, request)
+		return
+	}
+	writeJSON(w, http.StatusOK, request, contractProposalsPage{Revision: s.Revision(), Contract: id, Lifecycle: s.contracts.get(workspace, id) != nil, Rights: rights,
+		Proposals: s.proposalRows(workspace, id, answer.User(), rights)})
 }

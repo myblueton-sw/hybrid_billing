@@ -19,6 +19,8 @@ var contractCommandRights = map[string]gate.Action{
 	"contract.end": gate.OperateContractLifecycle, "contract.withdraw": gate.OperateContractLifecycle, "contract.settle": gate.OperateContractLifecycle,
 	"contract.reopen": gate.OperateContractLifecycle, "contract.evidence": gate.RecordContractEvidence,
 	"contract.terms_propose": gate.OperateContractLifecycle, "contract.terms_withdraw": gate.OperateContractLifecycle, "contract.terms_approve": gate.ApproveContractChanges,
+	"contract.start_propose": gate.OperateContractLifecycle, "contract.start_withdraw": gate.OperateContractLifecycle, "contract.start_approve": gate.ApproveContractChanges,
+	"contract.void": gate.OperateContractLifecycle,
 }
 
 func contractShapeFields() map[string]map[string]string {
@@ -31,6 +33,9 @@ func contractShapeFields() map[string]map[string]string {
 		"contract.reopen":        {"reason": string(contracts.LateSource)},
 		"contract.terms_propose": {"contract": "c", "provider_ref": "p", "customer": "cu", "path": "resale", "components": "x,seller_service,,false"},
 		"contract.terms_approve": {"contract": "c", "digest": "d"}, "contract.terms_withdraw": {"contract": "c", "digest": "d"},
+		"contract.start_propose": {"contract": "c", "name": "n", "profile": "p", "from": "2026-12-01", "continuation": "until_ended"},
+		"contract.start_approve": {"contract": "c", "digest": "d"}, "contract.start_withdraw": {"contract": "c", "digest": "d"},
+		"contract.void": {},
 	}
 }
 

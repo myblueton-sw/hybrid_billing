@@ -13,17 +13,18 @@ import (
 )
 
 const (
-	formulaCommand  = "formula."
-	formulaTarget   = "formulas"
-	formulaParse    = "parse"
-	formulaDraft    = "draft"
-	formulaCheck    = "check"
-	formulaWithdraw = "withdraw"
-	formulaParsed   = "parsed"
-	formulaSyntax   = "syntax_error"
+	formulaCommand     = "formula."
+	formulaTarget      = "formulas"
+	formulaParse       = "parse"
+	formulaDraft       = "draft"
+	formulaCheck       = "check"
+	formulaWithdraw    = "withdraw"
+	formulaImpactStart = "impact_start"
+	formulaParsed      = "parsed"
+	formulaSyntax      = "syntax_error"
 )
 
-var formulaCommandOrder = []string{formulaParse, formulaDraft, formulaCheck, formulaWithdraw}
+var formulaCommandOrder = []string{formulaParse, formulaDraft, formulaCheck, formulaImpactStart, formulaWithdraw}
 
 var formulaWithdrawals = []string{"mistake", "replaced", "refused", "stopped"}
 
@@ -43,6 +44,8 @@ func formulaFields(kind string) []commands.Field {
 		return []commands.Field{set, revision, text}
 	case formulaCheck:
 		return []commands.Field{set, revision}
+	case formulaImpactStart:
+		return []commands.Field{set, revision, {Name: "expected_epoch", Type: commands.Integer, Required: true}}
 	}
 	return []commands.Field{set, revision, {Name: "reason", Type: commands.Enum, Required: true, Values: formulaWithdrawals}}
 }
@@ -50,8 +53,11 @@ func formulaFields(kind string) []commands.Field {
 func (s *Server) formulaDefinitions() []commands.Definition {
 	out := []commands.Definition{}
 	for _, kind := range formulaCommandOrder {
-		mutating := kind != formulaParse
-		out = append(out, commands.Definition{ID: formulaCommand + kind, Permission: commands.Permission{Action: gate.AuthorFormulas, Kind: gate.InstallationKind},
+		mutating, action := kind != formulaParse, gate.AuthorFormulas
+		if kind == formulaImpactStart {
+			action = gate.RunFormulaImpact
+		}
+		out = append(out, commands.Definition{ID: formulaCommand + kind, Permission: commands.Permission{Action: action, Kind: gate.InstallationKind},
 			Mutating: mutating, Rationale: mutating, Fields: formulaFields(kind), Handler: formulaHandler{s: s, kind: kind}})
 	}
 	return out
@@ -100,7 +106,11 @@ func (h formulaHandler) Apply(ctx commands.Context) (commands.Outcome, error) {
 	if h.kind == formulaParse {
 		return h.parse(ctx)
 	}
-	fields, err := h.write(ctx)
+	write := h.write
+	if h.kind == formulaImpactStart {
+		write = h.startImpact
+	}
+	fields, err := write(ctx)
 	if err != nil {
 		return commands.Outcome{}, mapFormula(err)
 	}

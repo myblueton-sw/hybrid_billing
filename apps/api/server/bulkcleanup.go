@@ -229,7 +229,10 @@ func (s *Server) runWorker() {
 	s.workers.Add(5)
 	go func() {
 		defer s.workers.Done()
-		every(cleanupEvery, s.stop, s.wake, func() { s.drainCleanup() })
+		every(cleanupEvery, s.stop, s.wake, func() {
+			s.drainCleanup()
+			s.drainFormulaImpact()
+		})
 	}()
 	go func() {
 		defer s.workers.Done()

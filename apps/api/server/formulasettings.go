@@ -38,7 +38,7 @@ func (s AccessSettings) formulaLimits() formula.RegistryLimits {
 
 func formulaImpactBytes(subjects int) int64 {
 	parts := (int64(subjects) + formula.PartSize - 1) / formula.PartSize
-	return formulaHeaderMax + formulaLineOverhead + parts*(formulaPartMax+formulaLineOverhead)
+	return formulaStartMax + formulaHeaderMax + 2*formulaLineOverhead + parts*(formulaPartMax+formulaLineOverhead)
 }
 
 func (s AccessSettings) formulaError() string {

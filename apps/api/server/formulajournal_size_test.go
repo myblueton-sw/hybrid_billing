@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"runtime"
 	"strconv"
@@ -18,7 +19,7 @@ func widestFormulaOps() []formula.Op {
 	digest := strings.Repeat("f", 64)
 	number := "-99999999999999.99999999"
 	at := time.Date(2026, 12, 31, 23, 59, 59, 999999999, time.FixedZone("", -12*3600))
-	base := formula.Op{Format: "formula_op_v1", At: at, Workspace: id("w"), Set: id("s"), Revision: 999999, Sequence: 1 << 40, Actor: id("a")}
+	base := formula.Op{Format: "formula_op_v1", At: at, Workspace: id("w"), Set: id("s"), Revision: 999999, Sequence: math.MaxInt, Actor: id("a")}
 	ops := []formula.Op{}
 	add := func(kind string, change func(*formula.Op)) {
 		op := base
@@ -33,10 +34,10 @@ func widestFormulaOps() []formula.Op {
 	})
 	add(formula.OpCheck, func(op *formula.Op) {
 		op.Digest, op.Profile = digest, &formula.ProfileRecord{ID: id("p"), Revision: id("r")}
-		op.Check = &formula.CheckRecord{State: "check_failed", Findings: 1 << 40, FindingsDigest: digest}
+		op.Check = &formula.CheckRecord{State: "check_failed", Findings: math.MaxInt, FindingsDigest: digest}
 	})
 	add(formula.OpImpact, func(op *formula.Op) {
-		op.Impact = &formula.ImpactHeader{Manifest: id("m"), ManifestDigest: digest, Epoch: 1 << 40, Coverage: formula.CoverageSample, Evaluated: 100000,
+		op.Impact = &formula.ImpactHeader{Manifest: id("m"), ManifestDigest: digest, Epoch: math.MaxInt, Coverage: formula.CoverageSample, Evaluated: 100000,
 			Changed: 100000, WithoutValue: 100000, Failed: 100000, ResultDigest: digest, Currency: "USD", Absolute: number[1:], Requester: id("q"), Parts: formula.MaxParts, Subject: digest}
 	})
 	add(formula.OpImpactPart, func(op *formula.Op) {
@@ -80,6 +81,13 @@ func TestTheWidestFormulaRecordsFitTheirMaxima(t *testing.T) {
 	t.Logf("settings: %d of %d bytes", len(settings), formulaSettingsMax)
 	if len(settings) > formulaSettingsMax {
 		t.Errorf("settings: %d", len(settings))
+	}
+	start, _ := encodeFormulaRecord(formulaStartRecord{Actor: strings.Repeat("a", 128), Reason: strings.Repeat(`"`, maxRationale), Workspace: strings.Repeat("w", 128),
+		Set: strings.Repeat("s", 128), Revision: 999999, Epoch: math.MaxInt, Attempt: math.MaxInt, Job: strings.Repeat("j", 128), Manifest: strings.Repeat("f", 64),
+		Subjects: 100000, At: time.Date(2026, 12, 31, 23, 59, 59, 999999999, time.FixedZone("", -12*3600))})
+	t.Logf("impact started: %d of %d bytes", len(start), formulaStartMax)
+	if len(start) > formulaStartMax {
+		t.Errorf("impact started: %d", len(start))
 	}
 }
 

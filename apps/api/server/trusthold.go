@@ -370,9 +370,10 @@ var holdTable = map[string]holdRule{
 	"reconciliation.reconcile_profile_approve":          {holdRefuse, reasonChange},
 	"reconciliation.reconcile_profile_withdraw":         {holdAllow, reasonPending},
 
-	"formula.draft":    {holdRefuse, reasonChange},
-	"formula.check":    {holdRefuse, reasonChange},
-	"formula.withdraw": {holdAllow, reasonStop},
+	"formula.draft":        {holdRefuse, reasonChange},
+	"formula.check":        {holdRefuse, reasonChange},
+	"formula.impact_start": {holdRefuse, reasonChange},
+	"formula.withdraw":     {holdAllow, reasonStop},
 
 	"fx.observation_record":  {holdRefuse, reasonChange},
 	"fx.observation_approve": {holdRefuse, reasonChange},

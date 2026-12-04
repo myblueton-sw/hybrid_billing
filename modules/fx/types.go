@@ -327,6 +327,7 @@ type Line struct {
 
 type Converted struct {
 	Line     string
+	Need     string
 	Kind     string
 	Reason   string
 	Currency string
@@ -335,6 +336,45 @@ type Converted struct {
 	AtQuoted string
 	Fee      string
 	Total    string
+	Rate     *Rate
+}
+
+type Rate struct {
+	Level      string
+	Policy     string
+	Version    int
+	Method     string
+	Date       string
+	DateUsed   string
+	Month      string
+	QuotedRate string
+	Unit       int
+	SalesRate  string
+	Fee        string
+	Quantum    string
+	AmountMode string
+}
+
+type Group struct {
+	Need             string
+	Currency         string
+	Lines            int
+	Source           string
+	Exact            string
+	ExactFee         string
+	Amounts          string
+	AmountOnce       string
+	AmountDifference string
+	Fees             string
+	FeeOnce          string
+	FeeDifference    string
+	Total            string
+}
+
+type Charges struct {
+	Result
+	Use    string
+	Groups []Group
 }
 
 type Result struct {

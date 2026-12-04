@@ -16,6 +16,7 @@ sources:
 | 2b Synthetic provider `modules/fxsim` | a020e351 | Financial and security, read-only, separate from the author | APPROVE WITH CONDITIONS |
 | 3a Approvals, snapshot states, recheck index, quanta | ca1bc581 | Financial and DBA, read-only, separate from the author | APPROVE WITH CONDITIONS |
 | 3b Journal, restore and replay equality | 5361c90d | Financial and DBA, read-only, separate from the author | APPROVE WITH CONDITIONS |
+| 4 ConvertCharges | 5ab4eed6 | Financial, read-only, separate from the author | APPROVE WITH CONDITIONS |
 
 ## Step 1
 
@@ -119,3 +120,47 @@ sources:
   - `SetQuanta` and `SetOffset` are reached only through `administer_installation` commands and are journaled in the FX journal (R21).
 
 **Checks.** Reviewer: `-race` on `modules/fx` and `modules/fxsim`, the linux/386 test build, and 14 own mutants (13 killed, one equivalent). Author: a format pin of 18 hand-written records, replay equality over the 3a state machine, 16 refused corruptions, and 34 mutants (33 killed, one equivalent).
+
+## Step 4
+
+**Scope.** `ConvertCharges` for `billing`, `correction` and `accounting` use, with per-line rate references, separate COM08 differences for amounts and fees per need, and held lines.
+
+**Findings.** The rounding is correct against R11, R16 and section 7.4:
+
+- Each line is rounded once at the version's quantum and mode.
+- The fee is computed on the exact converted amount, as the worked example requires.
+- The amount and fee differences are computed and bounded separately, and the bound of lines × quantum cannot be reached in exact arithmetic.
+- Credits round in their own direction under `floor` and `ceiling`.
+- Held lines stay held under every use.
+
+Deviations accepted:
+
+- `correction` admits any snapshot that was released, `recheck_pending` included, because entries never change after prepare.
+- `Rate` carries `Date`, `DateUsed` and `Month`.
+- Legacy `Convert` keeps no purpose check.
+- No JSON tags yet.
+
+**Recorded before merge (correction semantics).** `use=correction` converts at the original snapshot's rate, but it reconverts whatever source lines it is given. An exact reversal of issued lines therefore negates the issued rounded amounts, fees and differences and never reconverts negated source amounts: under `floor` and `ceiling` a reconverted credit does not cancel the issued debit (449 issued, −450 reconverted, in `charges_test.go`). R8 now says so.
+
+**Conditions.**
+
+- **Step 8.**
+  - The server calls only `ConvertCharges`. Legacy `Convert` is unexported or removed, with a test proving no server path calls it.
+  - One `ConvertCharges` call per document, so each need's COM08 group covers the whole document. The candidate records the groups, with the differences shown as explained components and not as billed lines. The schema v9 tags are pinned like the journal format.
+  - The execution guard re-reads the snapshot state under the lock immediately before `approvals.Execute`. A released snapshot with held entries is not final (R23).
+- **Steps 7 and 8.** Billing and accounting use require a snapshot released through the two-person flow. In any installation that is not synthetic, release stays refused until the owner answers Q5 and Q9 (R13, R26).
+- **Step 9.**
+  - A reversal copies and negates the issued amounts, fees and differences.
+  - A correction names the original document's recorded snapshot id and content digest, and is refused if either differs.
+  - Only lines with new or changed amounts go through `ConvertCharges(correction)`.
+  - Tests under `floor` and `ceiling` show that issue plus reversal nets exactly zero.
+
+**Checks.** Reviewer:
+
+- `-race` on `modules/fx`, the linux/386 test build, and 8 own mutants (7 killed, 1 equivalent).
+
+Author:
+
+- HB-18 and COM08 worked examples, the use and state matrix, and held lines.
+- A 20,000-case property against an independent `big.Rat` oracle.
+- 32 of 32 mutants killed.

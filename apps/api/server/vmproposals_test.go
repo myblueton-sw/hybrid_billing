@@ -11,6 +11,7 @@ import (
 
 	"github.com/myblueton-sw/hybrid_billing/modules/appendjournal"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/decisionledger"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
 	"github.com/myblueton-sw/hybrid_billing/modules/vmhistory"
 )
@@ -281,6 +282,7 @@ func TestABulkRevocationClosesTheRevokedProposersVMHistoryProposals(t *testing.T
 	if got := f.execute(root, id, digest); got.status != http.StatusAccepted || field(got, "vm_history_closed") != "3" || field(got, "vm_history_close_failed") != "0" {
 		t.Fatalf("execute %s", got.raw)
 	}
+	vmBulkRowCounts(t, f, root, id, 3, 0)
 	closed, err := r.ProposalOf(SampleWorkspace, "vc-1", "sp-1")
 	if err != nil || closed.State != vmhistory.ProposalClosed || closed.Closer != SampleAdmin || closed.Closing != vmhistory.RequesterLostRight {
 		t.Fatalf("their scope %+v %v", closed, err)
@@ -304,6 +306,32 @@ func TestABulkRevocationClosesTheRevokedProposersVMHistoryProposals(t *testing.T
 	replayedPending, _ := replayed.PendingProposals(SampleWorkspace)
 	if _, err := replayed.PendingProfile(); err == nil || !reflect.DeepEqual(again, closed) || !reflect.DeepEqual(replayedZones, zones) || !reflect.DeepEqual(replayedPending, pending) {
 		t.Fatalf("replay differs: %+v %+v %+v", again, replayedZones, replayedPending)
+	}
+}
+
+func vmBulkRowCounts(t *testing.T, f world, a actor, id string, closed, unclosed int) {
+	t.Helper()
+	recorded := false
+	for _, rec := range f.s.ledger.Decisions() {
+		if d := rec.Decision; d.Decision == decisionledger.BulkRevocationJob && d.Target == id {
+			recorded = d.VMClosed == uint64(closed) && d.VMUnclosed == uint64(unclosed)
+		}
+	}
+	if !recorded {
+		t.Fatalf("the job record of %s does not hold %v closed and %v not closed", id, closed, unclosed)
+	}
+	for _, phase := range []string{"live", "replayed"} {
+		if phase == "replayed" {
+			f.s.rebuildJobs(f.s.ledger.Decisions())
+		}
+		row := f.bulkRead(a, "/"+id).body
+		job, _ := row["job"].(map[string]any)
+		if job == nil {
+			job = row
+		}
+		if fmt.Sprint(job["vm_history_closed"]) != fmt.Sprint(closed) || fmt.Sprint(job["vm_history_close_failed"]) != fmt.Sprint(unclosed) {
+			t.Fatalf("%s: the bulk row shows %v and %v", phase, job["vm_history_closed"], job["vm_history_close_failed"])
+		}
 	}
 }
 

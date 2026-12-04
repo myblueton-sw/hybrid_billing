@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/appendjournal"
@@ -27,8 +28,10 @@ func EnergyUseSettingList() []AccessSetting {
 }
 
 type energyUseBook struct {
-	journal *appendjournal.Journal
-	ledger  *energyuse.Ledger
+	journal    *appendjournal.Journal
+	ledger     *energyuse.Ledger
+	mu         sync.Mutex
+	reconciled map[string]vmReconciled
 }
 
 type energyUseRecorder struct {

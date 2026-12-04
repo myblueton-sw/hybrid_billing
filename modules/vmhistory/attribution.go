@@ -74,12 +74,13 @@ type AttributionDay struct {
 }
 
 type attribution struct {
-	id    string
-	spec  Attribution
-	owner *asset
-	state AttributionState
-	actor string
-	at    time.Time
+	id      string
+	spec    Attribution
+	owner   *asset
+	state   AttributionState
+	actor   string
+	at      time.Time
+	ordinal int
 }
 
 func (a Attribution) copied() Attribution {
@@ -229,7 +230,7 @@ func (home *source) storeRecord(id string, stated Attribution, owner *asset, act
 	if prior := home.records[stated.Supersedes]; prior != nil {
 		prior.state = AttributionSuperseded
 	}
-	held := &attribution{id: id, spec: stated.copied(), owner: owner, state: AttributionRecorded, actor: actor, at: at}
+	held := &attribution{id: id, spec: stated.copied(), owner: owner, state: AttributionRecorded, actor: actor, at: at, ordinal: len(home.records) + 1}
 	owner.records = append(owner.records, held)
 	home.records[id] = held
 	return held

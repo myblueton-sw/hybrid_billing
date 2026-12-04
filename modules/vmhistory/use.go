@@ -91,3 +91,16 @@ func (r *Registry) Records(workspaceID string) ([]RecordRef, error) {
 	})
 	return out, nil
 }
+
+func (r *Registry) RecordMark(workspaceID string) int {
+	if _, built := r.tick(); !built || !validID(workspaceID) {
+		return -1
+	}
+	sources, unlock := r.enter(workspaceID)
+	defer unlock()
+	count := 0
+	for _, home := range sources {
+		count += len(home.records)
+	}
+	return count
+}

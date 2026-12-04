@@ -52,6 +52,8 @@ type line struct {
 	Targets          uint64     `json:"targets,omitempty"`
 	Held             uint64     `json:"held,omitempty"`
 	Excluded         uint64     `json:"excluded,omitempty"`
+	VMClosed         uint64     `json:"vm_history_closed,omitempty"`
+	VMUnclosed       uint64     `json:"vm_history_close_failed,omitempty"`
 	LedgerTime       string     `json:"ledger_time,omitempty"`
 	WallTime         string     `json:"wall_time,omitempty"`
 	Choice           string     `json:"choice,omitempty"`

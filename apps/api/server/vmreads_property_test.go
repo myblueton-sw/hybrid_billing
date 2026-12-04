@@ -12,7 +12,7 @@ import (
 
 func TestAStatementReadKeepsEveryMicrojouleAndNamesNoWithheldHost(t *testing.T) {
 	const seeds = 200
-	withheldTotal := 0
+	withheldTotal, unfiltered := 0, 0
 	for seed := range seeds {
 		random := rand.New(rand.NewSource(int64(seed)))
 		digits := make([]byte, 1+random.Intn(25))
@@ -45,6 +45,9 @@ func TestAStatementReadKeepsEveryMicrojouleAndNamesNoWithheldHost(t *testing.T) 
 		for host := range hosts {
 			known[host] = true
 		}
+		for host := range cited {
+			known[host] = true
+		}
 		body := vmStatementBody(view, known)
 		line := body["line"].(map[string]any)
 		whole, fraction, _ := strings.Cut(line["quantity"].(string), ".")
@@ -57,6 +60,9 @@ func TestAStatementReadKeepsEveryMicrojouleAndNamesNoWithheldHost(t *testing.T) 
 		}
 		shown, _ := body["statement"].(map[string]any)["excluded"].([]any)
 		withheld := body["exclusions_withheld"].(int)
+		if digest, held := body["digest"]; held != (withheld == 0) || held && digest != vmDigest(view.Statement) {
+			t.Fatalf("seed %d: digest %v with %d withheld", seed, digest, withheld)
+		}
 		if len(shown)+withheld != len(view.Statement.Excluded) {
 			t.Fatalf("seed %d: %d shown and %d withheld of %d", seed, len(shown), withheld, len(view.Statement.Excluded))
 		}
@@ -72,8 +78,11 @@ func TestAStatementReadKeepsEveryMicrojouleAndNamesNoWithheldHost(t *testing.T) 
 			}
 		}
 		withheldTotal += withheld
+		if withheld == 0 {
+			unfiltered++
+		}
 	}
-	if withheldTotal < 200 {
+	if withheldTotal < 200 || unfiltered < 20 {
 		t.Fatalf("coverage: %d withheld exclusions", withheldTotal)
 	}
 }

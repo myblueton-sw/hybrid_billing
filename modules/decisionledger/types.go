@@ -97,6 +97,8 @@ type Decision struct {
 	Targets          uint64
 	Held             uint64
 	Excluded         uint64
+	VMClosed         uint64
+	VMUnclosed       uint64
 	Clock            *ClockBase
 }
 

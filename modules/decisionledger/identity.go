@@ -39,7 +39,7 @@ func (l line) format() int {
 
 func (l line) identityEmpty() bool {
 	return l.Role == "" && l.Until == "" && l.Increase == "" && l.IntentSequence == 0 && l.Effect == "" && l.Targets == 0 && l.Held == 0 && l.Excluded == 0 &&
-		l.clockEmpty()
+		l.noSweep() && l.clockEmpty()
 }
 
 func (l line) clockEmpty() bool {
@@ -57,8 +57,10 @@ func (l line) noRequest() bool {
 }
 
 func (l line) noCounts() bool {
-	return l.Effect == "" && l.Targets == 0 && l.Held == 0 && l.Excluded == 0
+	return l.Effect == "" && l.Targets == 0 && l.Held == 0 && l.Excluded == 0 && l.noSweep()
 }
+
+func (l line) noSweep() bool { return l.VMClosed == 0 && l.VMUnclosed == 0 }
 
 func (l line) identityShaped() bool {
 	if !identityKinds[l.Decision] || l.Trust != nil || len(l.EndedDelegations) != 0 {
@@ -98,7 +100,8 @@ func (l line) identityShaped() bool {
 func (l line) decision() Decision {
 	d := Decision{Workspace: l.Workspace, Decision: l.Decision, Target: l.Target, TargetVersion: l.TargetVersion, Revocation: l.Revocation, Request: l.Request,
 		RequestDigest: l.RequestDigest, RequestedBy: l.RequestedBy, ApprovedBy: l.ApprovedBy, DenyGeneration: l.DenyGeneration, EndedDelegations: l.EndedDelegations,
-		Role: l.Role, Until: l.Until, Increase: l.Increase, IntentSequence: l.IntentSequence, Effect: l.Effect, Targets: l.Targets, Held: l.Held, Excluded: l.Excluded}
+		Role: l.Role, Until: l.Until, Increase: l.Increase, IntentSequence: l.IntentSequence, Effect: l.Effect, Targets: l.Targets, Held: l.Held, Excluded: l.Excluded,
+		VMClosed: l.VMClosed, VMUnclosed: l.VMUnclosed}
 	if l.Decision == ClockBaseChoice {
 		ledgerAt, _ := time.Parse(time.RFC3339Nano, l.LedgerTime)
 		wallAt, _ := time.Parse(time.RFC3339Nano, l.WallTime)
@@ -111,7 +114,8 @@ func lineFor(d Decision) line {
 	rec := line{Kind: KindDecision, Workspace: d.Workspace, Decision: d.Decision, Target: d.Target, TargetVersion: d.TargetVersion, Revocation: d.Revocation,
 		Request: d.Request, RequestDigest: d.RequestDigest, RequestedBy: d.RequestedBy, ApprovedBy: d.ApprovedBy, DenyGeneration: d.DenyGeneration,
 		EndedDelegations: append([]string(nil), d.EndedDelegations...), Trust: lineOf(d.Trust), Role: d.Role, Until: d.Until, Increase: d.Increase,
-		IntentSequence: d.IntentSequence, Effect: d.Effect, Targets: d.Targets, Held: d.Held, Excluded: d.Excluded}
+		IntentSequence: d.IntentSequence, Effect: d.Effect, Targets: d.Targets, Held: d.Held, Excluded: d.Excluded, VMClosed: d.VMClosed,
+		VMUnclosed: d.VMUnclosed}
 	if d.Clock != nil {
 		rec.LedgerTime, rec.WallTime, rec.Choice, rec.OffsetNanos = stamp(d.Clock.LedgerTime), stamp(d.Clock.WallTime), d.Clock.Choice, int64(d.Clock.Offset)
 	}

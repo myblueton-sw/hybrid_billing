@@ -270,12 +270,29 @@ func TestAStatementReadShowsOnlyTheExclusionsOfTheOrganisationsHosts(t *testing.
 		Citations: []vmhistory.Citation{{Host: "h", Day: vmDayText(0), Record: "att-0", Revision: 1, Microjoules: "3600001"}},
 		Excluded: []vmhistory.Exclusion{{Host: "h", Day: vmDayText(1), Reasons: []string{"use_pending"}}, {Host: "h2", Day: vmDayText(0), Reasons: []string{"host_incomplete"}},
 			{Host: "h3", Day: vmDayText(0), Reasons: []string{"attribution_unrecorded"}}}}}
-	body := vmStatementBody(view, map[string]bool{"h3": true})
+	body := vmStatementBody(view, map[string]bool{"h": true, "h3": true})
 	excluded := body["statement"].(map[string]any)["excluded"].([]any)
 	line := body["line"].(map[string]any)
 	if len(excluded) != 2 || excluded[0].(map[string]any)["host"] != "h" || excluded[1].(map[string]any)["host"] != "h3" || body["exclusions_withheld"] != 1 ||
-		line["quantity"] != "0.000001" || line["remainder_microjoules"] != "1" || body["digest"] != vmDigest(view.Statement) || strings.Contains(fmt.Sprint(body), "h2") {
+		line["quantity"] != "0.000001" || line["remainder_microjoules"] != "1" || body["digest"] != nil || strings.Contains(fmt.Sprint(body), "h2") {
 		t.Fatalf("%v", body)
+	}
+}
+
+func TestAReaderOutsideTheInstallationMustNameTheOrganisationOfTheStatements(t *testing.T) {
+	f, _ := vmSealWorld(t)
+	a := f.as(AdminLogin)
+	if got := f.vmGet(a, "sources/vc-1/statements"); got.status != http.StatusOK || len(got.body["statements"].([]any)) != 1 {
+		t.Fatalf("an installation reader lists every organisation: %d %.300s", got.status, got.raw)
+	}
+	f.s.bootWorkspace = "other-ws"
+	f.code(t, "no organisation", f.vmGet(a, "sources/vc-1/statements"), http.StatusUnprocessableEntity, string(commands.InvalidRequest))
+	f.code(t, "an empty organisation", f.vmGet(a, "sources/vc-1/statements?organization="), http.StatusUnprocessableEntity, string(commands.InvalidRequest))
+	for organization, want := range map[string]int{"org-1": 1, "org-2": 0} {
+		got := f.vmGet(a, "sources/vc-1/statements?organization="+organization)
+		if got.status != http.StatusOK || len(got.body["statements"].([]any)) != want || fmt.Sprint(got.body["total"]) != fmt.Sprint(want) {
+			t.Fatalf("%s: %d %.300s", organization, got.status, got.raw)
+		}
 	}
 }
 
@@ -304,6 +321,7 @@ func TestABulkRevocationReportsTheVMHistoryProposalsItCouldNotClose(t *testing.T
 	if got.status != http.StatusAccepted || field(got, "vm_history_closed") != "0" || field(got, "vm_history_close_failed") != "1" {
 		t.Fatalf("execute %s", got.raw)
 	}
+	vmBulkRowCounts(t, f, root, id, 0, 1)
 	f.s.vmHistory.journal = nil
 	f.s.vmHistory = nil
 }

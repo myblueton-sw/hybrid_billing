@@ -387,7 +387,7 @@ func (s *Server) readVMUses(w http.ResponseWriter, r *http.Request) {
 		failCode(w, commands.DependencyUnavailable, request)
 		return
 	}
-	unreconciled := s.vmEnergyReconcileIn(workspace)
+	unreconciled := s.vmEnergyReconcileCached(workspace)
 	writeJSON(w, http.StatusOK, request, map[string]any{"uses": vmList(vmSlice(uses, after, limit)), "total": len(uses), "after": after, "limit": limit,
 		"unreconciled": vmList(vmSlice(unreconciled, 0, vmReadPage)), "unreconciled_total": len(unreconciled), "server_revision": s.Revision()})
 }
@@ -395,9 +395,6 @@ func (s *Server) readVMUses(w http.ResponseWriter, r *http.Request) {
 func vmStatementBody(view vmhistory.StatementView, hosts map[string]bool) map[string]any {
 	shown := vmhistory.Statement{Organization: view.Statement.Organization, From: view.Statement.From, To: view.Statement.To, Microjoules: view.Statement.Microjoules,
 		Citations: view.Statement.Citations}
-	for _, cited := range view.Statement.Citations {
-		hosts[cited.Host] = true
-	}
 	withheld := 0
 	for _, excluded := range view.Statement.Excluded {
 		if hosts[excluded.Host] {
@@ -408,7 +405,9 @@ func vmStatementBody(view vmhistory.StatementView, hosts map[string]bool) map[st
 	}
 	body := vmBody(vmhistory.StatementView{ID: view.ID, Source: view.Source, Statement: shown, Actor: view.Actor, Sealed: view.Sealed}).(map[string]any)
 	body["exclusions_withheld"] = withheld
-	body["digest"] = vmDigest(view.Statement)
+	if withheld == 0 {
+		body["digest"] = vmDigest(view.Statement)
+	}
 	if quantity, remainder, formed := vmKilowattHours(view.Statement.Microjoules); formed {
 		body["line"] = map[string]any{"sku": vmEnergySKU, "class": "other", "quantity": quantity, "unit": "kWh", "remainder_microjoules": remainder}
 	}
@@ -429,6 +428,10 @@ func (s *Server) readVMStatements(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	source, organization := r.PathValue("source"), r.URL.Query().Get("organization")
+	if organization == "" && workspace != s.bootWorkspace {
+		failCode(w, commands.InvalidRequest, request)
+		return
+	}
 	views, err := registry.Statements(workspace, source)
 	if err != nil {
 		vmReadFailure(w, err, request)
@@ -442,7 +445,7 @@ func (s *Server) readVMStatements(w http.ResponseWriter, r *http.Request) {
 	}
 	rows := []any{}
 	for _, view := range vmSlice(listed, after, limit) {
-		hosts, err := registry.OrganisationHosts(workspace, source, view.Statement.Organization)
+		hosts, err := registry.StatementHosts(workspace, source, view.ID)
 		if err != nil {
 			vmReadFailure(w, err, request)
 			return

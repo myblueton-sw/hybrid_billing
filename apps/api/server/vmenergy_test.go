@@ -379,3 +379,65 @@ func TestAPendingUseIsNeitherShownNorTakenOnceTheChargeIsSwitchedOff(t *testing.
 	}
 	f.must(g.s.Close())
 }
+
+func TestTheCachedReconciliationEqualsAFreshOneAfterEveryChange(t *testing.T) {
+	f := setupWith(t, func(c *Config) {})
+	r := vmChargedHost(t, f, "on")
+	ledger := f.s.energyUse.ledger
+	hits := 0
+	check := func(step, want string) {
+		t.Helper()
+		cached, fresh := vmItems(f.s.vmEnergyReconcileCached(SampleWorkspace)), vmItems(f.s.vmEnergyReconcileIn(SampleWorkspace))
+		if cached != fresh || cached != want {
+			t.Fatalf("%s: cached %s, fresh %s, want %s", step, cached, fresh, want)
+		}
+		key, _ := f.s.vmReconcileKey(SampleWorkspace)
+		f.s.energyUse.mu.Lock()
+		held := f.s.energyUse.reconciled[SampleWorkspace]
+		f.s.energyUse.mu.Unlock()
+		if held.key != key {
+			t.Fatalf("%s: the cache holds %+v, not %+v", step, held.key, key)
+		}
+		if again := vmItems(f.s.vmEnergyReconcileCached(SampleWorkspace)); again == cached {
+			hits++
+		}
+	}
+	pending := func(records ...string) string {
+		var out []string
+		for _, record := range records {
+			out = append(out, SampleWorkspace+"/vc-1 "+record+"  use_pending")
+		}
+		return fmt.Sprint(out)
+	}
+	check("nothing recorded", "[]")
+	if _, err := f.s.vmRecordAttribution(SampleWorkspace, "vc-1", "att-0", "h", vmDayText(0), "carol"); !errors.Is(err, energyuse.ErrCoverage) {
+		t.Fatal(err)
+	}
+	check("a record without its use", pending("att-0"))
+	vmScope(t, r)
+	ledger.Wire(energyuse.Ports{HawkEye: vmHostScopes{registry: r}, Pool: vmPoolNone{}})
+	view, err := f.s.vmRecordAttribution(SampleWorkspace, "vc-1", "att-1", "h", vmDayText(1), "carol")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("a second record with its use", pending("att-0"))
+	uses, _ := ledger.Uses(SampleWorkspace)
+	if _, err := f.s.vmEnergyRelease(SampleWorkspace, uses[0].ID, "carol", vmAnyone); err != nil {
+		t.Fatal(err)
+	}
+	check("its use released", pending("att-0", "att-1"))
+	if _, err := f.s.vmEnergyTake(SampleWorkspace, "vc-1", "att-1", view.Attribution, "carol"); err != nil {
+		t.Fatal(err)
+	}
+	check("taken again", pending("att-0"))
+	if _, err := r.ProposeProfile(2, vmhistory.DefaultProfile(), "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.ApproveProfile(3, "bob", vmAnyone); err != nil {
+		t.Fatal(err)
+	}
+	check("the charge switched off", "[]")
+	if hits != 6 {
+		t.Fatalf("%d repeated reads agreed", hits)
+	}
+}

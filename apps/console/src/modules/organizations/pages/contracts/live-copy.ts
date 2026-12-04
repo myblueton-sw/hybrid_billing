@@ -13,6 +13,7 @@ const stateWords: Record<string, [string, string, string]> = {
   active: ["Active", "진행 중", "نشط"],
   suspended: ["Suspended", "일시 중지", "معلّق"],
   ended: ["Ended", "종료", "منتهٍ"],
+  lapsed: ["Lapsed, not billed", "기한 경과, 청구 안 함", "منقضٍ، غير مفوتر"],
 };
 const settlementWords: Record<string, [string, string, string]> = {
   none: ["Not applicable", "해당 없음", "لا ينطبق"],
@@ -58,6 +59,8 @@ const recordWords: Record<string, [string, string, string]> = {
   evidence: ["Evidence", "증빙 기록", "دليل"],
   settle: ["Settled", "정산", "تسوية"],
   reopen: ["Reopened", "재개봉", "إعادة فتح"],
+  void: ["Voided", "무효화", "إبطال"],
+  policy: ["Policy version added", "청구 정책 버전 추가", "إضافة إصدار سياسة"],
 };
 
 const blockerWords: Record<string, [string, string, string]> = {
@@ -82,6 +85,10 @@ const blockerWords: Record<string, [string, string, string]> = {
   proposal_pending: ["a settlement proposal is already waiting for approval.", "승인을 기다리는 정산 제안이 이미 있습니다.", "هناك اقتراح تسوية ينتظر الاعتماد بالفعل."],
   proposal_limit: ["this contract's proposal record is full.", "이 계약의 제안 기록 한도에 도달했습니다.", "سجل الاقتراحات لهذا العقد ممتلئ."],
   no_right: ["you do not hold the right for this action.", "이 작업 권한이 없습니다.", "لا تملك صلاحية هذا الإجراء."],
+  lapsed: ["the term has lapsed. End the contract or extend the term first.", "계약 기간이 경과했습니다. 먼저 계약을 종료하거나 기간을 연장하세요.", "انقضت المدة. أنهِ العقد أو مدّد المدة أولًا."],
+  voided: ["the contract is voided.", "계약이 무효화되었습니다.", "العقد مُبطَل."],
+  not_voidable: ["only a contract that has not started yet can be voided.", "아직 시작하지 않은 계약만 무효화할 수 있습니다.", "لا يمكن إبطال إلا عقد لم يبدأ بعد."],
+  use_void: ["a future start is removed by voiding the contract.", "시작 전 계약은 계약 무효화로 없앱니다.", "يُزال البدء المستقبلي بإبطال العقد."],
 };
 
 const commandWords: Record<string, [string, string, string]> = {
@@ -96,6 +103,7 @@ const commandWords: Record<string, [string, string, string]> = {
   "contract.settle_approve": ["Approve settlement", "정산 완료 승인", "اعتماد التسوية"],
   "contract.settle_withdraw": ["Withdraw the settlement proposal", "정산 제안 철회", "سحب اقتراح التسوية"],
   "contract.reopen": ["Reopen", "다시 열기", "إعادة فتح"],
+  "contract.void": ["Void contract", "계약 무효화", "إبطال العقد"],
 };
 
 export const k = {
@@ -194,7 +202,7 @@ export const k = {
   currency: (l: Locale) => t(l, "Currency", "통화", "العملة"),
   timezone: (l: Locale) => t(l, "Timezone", "시간대", "المنطقة الزمنية"),
   cycle: (l: Locale) => t(l, "Billing cycle", "청구 주기", "دورة الفوترة"),
-  cycleWord: (l: Locale, s: string) => (s === "monthly" ? t(l, "Monthly", "월별", "شهري") : s || t(l, "Not recorded", "기록 없음", "غير مسجّل")),
+  cycleWord: (l: Locale, s: string) => (s === "monthly" ? t(l, "Monthly", "월별", "شهري") : s === "quarterly" ? t(l, "Quarterly", "분기별", "ربع سنوي") : s || t(l, "Not recorded", "기록 없음", "غير مسجّل")),
   terms: (l: Locale) => t(l, "Terms by revision", "개정별 계약 조건", "الشروط حسب المراجعة"),
   termsRevision: (l: Locale, n: string) => t(l, `Terms revision ${n}`, `계약 조건 개정 ${n}`, `مراجعة الشروط ${n}`),
   colRevision: (l: Locale) => t(l, "Revision", "개정", "المراجعة"),

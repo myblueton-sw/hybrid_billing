@@ -12,7 +12,7 @@ import { k, tables } from "./live-copy";
 
 const row = (over: Partial<ContractRow>): ContractRow => ({
   id: "c", name: "", profile: "", profile_name: "", buyer: "", payer: "", issuer: "", path: "", currency: "", timezone: "", cycle: "", state: "", lifecycle_revision: null,
-  settlement: "", sequence: null, start: "", end: "", open_gaps: null, ...over,
+  settlement: "", sequence: null, start: "", end: "", open_gaps: null, voided: false, ...over,
 });
 
 test("filters read only known values and combine", () => {
@@ -232,9 +232,12 @@ test("server fields map to form controls and the rationale", () => {
   for (const f of ["kind", "rationale", "expected_revision", "target_id", ""]) assert.equal(controlFor(f), "rationale");
 });
 
-test("withdraw needs both the event and the action hint", () => {
-  const d = contractDetailOf({ events: [{ id: "e1", withdraw_blocked: "" }, { id: "e2", withdraw_blocked: false }], actions: { "contract.withdraw": { allowed: true, blocked: "" } } });
+test("withdraw needs the event, the action hint and the reader's right", () => {
+  const d = contractDetailOf({ events: [{ id: "e1", withdraw_blocked: "" }, { id: "e2", withdraw_blocked: false }], actions: { "contract.withdraw": { allowed: true, blocked: "" } },
+    viewer_rights: { operate_contract_lifecycle: true } });
   assert.deepEqual(d.events.map((e) => canWithdraw(d, e)), [true, false]);
+  const without = contractDetailOf({ events: [{ id: "e1", withdraw_blocked: "" }], actions: { "contract.withdraw": { allowed: true, blocked: "" } }, viewer_rights: { record_contract_evidence: true } });
+  assert.equal(canWithdraw(without, without.events[0]), false, "an allowed hint without the right is not offered");
   assert.equal(d.events[1].withdraw_blocked, "missing");
   const blocked = contractDetailOf({ events: [{ id: "e1", withdraw_blocked: "" }], actions: { "contract.withdraw": { allowed: false, blocked: "write_limit" } } });
   assert.equal(canWithdraw(blocked, blocked.events[0]), false);

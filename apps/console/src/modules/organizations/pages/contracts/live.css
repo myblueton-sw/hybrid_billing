@@ -186,10 +186,13 @@
 .o03-keep {
   white-space: nowrap;
 }
-.o03-fixed {
+.o03-fixed,
+.o03-policy {
   table-layout: fixed;
   inline-size: 100%;
 }
+.o03-c12 { inline-size: 12%; }
+.o03-c14 { inline-size: 14%; }
 .o03-live td .live-sub {
   display: block;
 }
@@ -233,11 +236,31 @@
   padding: var(--space-12) var(--space-16);
   align-content: start;
 }
-.o03-pair > div:first-child {
+.o03-pair > div:nth-child(odd) {
   padding-inline-start: 0;
 }
-.o03-pair > div + div {
+.o03-pair > div:nth-child(even) {
   border-inline-start: 1px solid var(--border-row);
+}
+.o03-pair > div:nth-child(n + 3) {
+  border-block-start: 1px solid var(--border-row);
+}
+@media (min-width: 1024px) {
+  .o03-pair {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .o03-pair > div:nth-child(n + 3) {
+    border-block-start: 0;
+  }
+  .o03-pair > div:nth-child(odd) {
+    padding-inline-start: var(--space-16);
+  }
+  .o03-pair > div:first-child {
+    padding-inline-start: 0;
+  }
+  .o03-pair > div + div {
+    border-inline-start: 1px solid var(--border-row);
+  }
 }
 .o03-pair dt {
   font-size: var(--text-14);
@@ -248,6 +271,55 @@
 }
 .o03-pair-note {
   max-inline-size: 68ch;
+}
+.o03-proposals {
+  margin-block-start: var(--space-24);
+  padding-block-start: var(--space-16);
+  border-block-start: 1px solid var(--border-row);
+}
+.o03-proposals > h3 {
+  margin: 0 0 var(--space-8);
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
+}
+.o03-proposal {
+  padding-block: var(--space-16);
+  border-block-start: 1px solid var(--border-row);
+}
+.o03-fingerprint {
+  margin-block-start: var(--space-12);
+  font-size: var(--text-14);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.o03-fingerprint p {
+  margin: 0;
+}
+.o03-fingerprint summary {
+  cursor: pointer;
+  min-block-size: 44px;
+  padding-block: var(--space-12);
+  box-sizing: border-box;
+}
+.o03-rights {
+  margin-block-start: var(--space-12);
+  max-inline-size: 68ch;
+  font-size: var(--text-14);
+}
+.o03-proposal h4 {
+  margin: 0 0 var(--space-4);
+}
+.o03-eligibility,
+.o03-propose,
+.o03-blocked-note {
+  margin-block-start: var(--space-16);
+}
+.o03-policy th,
+.o03-policy td {
+  vertical-align: top;
+}
+.o03-policy td .live-sub {
+  display: block;
 }
 .o03-detail h2 {
   margin-block-end: var(--space-4);
@@ -360,7 +432,8 @@
   }
   .o03-table,
   .o03-events,
-  .o03-fixed {
+  .o03-fixed,
+  .o03-policy {
     table-layout: auto;
   }
   .o03-period .service-field {
@@ -385,9 +458,13 @@
   .o03-pair {
     grid-template-columns: minmax(0, 1fr);
   }
-  .o03-pair > div + div {
+  .o03-pair > div + div,
+  .o03-pair > div:nth-child(even) {
     border-inline-start: 0;
     border-block-start: 1px solid var(--border-row);
+  }
+  .o03-pair > div:nth-child(even) {
+    padding-inline-start: 0;
   }
 }
 .o03-live .live-table th {

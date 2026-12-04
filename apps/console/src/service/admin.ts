@@ -9,7 +9,7 @@ import { credentialOf, selfPageOf } from "./account-read";
 import { organizationsPageOf, organizationTreeOf } from "./organization-read";
 import { ReadParseError, boolean as readFlag, text as readText } from "./strict-read";
 import { accessHistoryOf, HistoryParseError, type AccessHistoryPage, type AccessHistoryQuery } from "./access-history";
-import { contractDetailOf, contractsPageOf, contractsQueryString, type ContractDetail, type ContractsPage, type ContractsQuery } from "./contracts";
+import { contractDetailOf, contractsPageOf, contractsQueryString, policyPageOf as contractPolicyPageOf, type ContractDetail, type ContractPolicyPage, type ContractsPage, type ContractsQuery } from "./contracts";
 import { installationOf, proposalOf as installProposalOf, type InstallationPage, type InstallProposal } from "./installation";
 import { keptFactsOf, keptPageOf, type KeptFacts, type KeptPage } from "./kept";
 import { deliveriesPageOf, type Delivery as IntegrationDelivery, historyPageOf, integrationsOf, pluginProposalOf, type HistoryEntry, type IntegrationsPage, type PluginProposal } from "./integrations";
@@ -734,6 +734,17 @@ export type CommandId =
   | "contract.settle_approve"
   | "contract.settle_withdraw"
   | "contract.reopen"
+  | "contract.void"
+  | "contract.terms_approve"
+  | "contract.terms_withdraw"
+  | "contract.start_approve"
+  | "contract.start_withdraw"
+  | "contract.change_propose"
+  | "contract.change_approve"
+  | "contract.change_withdraw"
+  | "contract.policy_propose"
+  | "contract.policy_approve"
+  | "contract.policy_withdraw"
   | "installation.approve"
   | "installation.withdraw"
   | "installation.propose_plan"
@@ -1200,6 +1211,14 @@ export function adminClient(csrf: string, f: Fetch = fetch.bind(globalThis), ste
       const qs = q.toString();
       try {
         return contractDetailOf(await send("/contracts/" + encodeURIComponent(id) + (qs ? "?" + qs : ""), { method: "GET" }, attempt().request));
+      } catch (e) {
+        if (e instanceof AdminError && e.code === "unsupported_command") return "missing";
+        throw e;
+      }
+    },
+    async contractPolicy(id: string, after = ""): Promise<ContractPolicyPage | "missing"> {
+      try {
+        return contractPolicyPageOf(await send("/contracts/" + encodeURIComponent(id) + "/policy" + (after ? "?after=" + encodeURIComponent(after) : ""), { method: "GET" }, attempt().request));
       } catch (e) {
         if (e instanceof AdminError && e.code === "unsupported_command") return "missing";
         throw e;

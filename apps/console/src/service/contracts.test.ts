@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AdminError, adminClient } from "./admin";
-import { actionKeys, contractDetailOf, contractsPageOf } from "./contracts";
+import { actionKeys, contractDetailOf, contractsPageOf, policyPageOf } from "./contracts";
 
 function fake(status: number, body: unknown) {
   const calls: string[] = [];
@@ -121,8 +121,46 @@ test("contract detail reads the reader's rights and the proposals and fails both
   assert.deepEqual(got.viewer_rights, { operate_contract_lifecycle: true });
   assert.equal(got.proposals.length, 2);
   assert.deepEqual(got.proposals[0], { kind: "settle", state: "proposed", digest: "d", proposer: "u1", proposer_login: "a@x", viewer_may_approve: true,
-    viewer_may_withdraw: false, settle: { contract_sequence: 3, as_of: "2026-11-30" } });
+    viewer_may_withdraw: false, terms: { revision: null, customer: "", seller: "", path: "", previous_revision: null, previous_seller: "", previous_path: "", components: [] },
+    start: null, change: null, policy: null, settle: { contract_sequence: 3, as_of: "2026-11-30" } });
   assert.equal(got.proposals[1].settle, null);
   const empty = contractDetailOf({});
   assert.deepEqual([empty.viewer_rights, empty.proposals], [{}, []]);
+});
+
+test("contract detail reads the step 9 members and fails each closed", () => {
+  const got = contractDetailOf({
+    contract: { id: "c1", voided: true }, term_end: "2027-06-01", binding: { state: "broken", rule: "invoice_parties" },
+    actions: { "contract.end": { allowed: true, blocked: "", earliest: "2026-12-01", hint: "end_or_extend_needed" }, "contract.settle": { allowed: false, blocked: "grace_period", grace_until: "2027-01-30" },
+      "contract.void": { allowed: true, blocked: "" } },
+    evidence: [{ kind: "secured", reference_standing: "not_held", coverage: "not_checked" }, { kind: "missing", owner_standing: "lost", follow_up_standing: "unverified" }],
+    proposals: [{ kind: "change", state: "proposed", digest: "d1", change: { contract_sequence: 4, from: "2026-12-07", revision: 2, term_end: "", event_kind: "change" },
+      terms: { revision: 2, previous_revision: 1, components: [{ id: "x", kind: "provider_charge", change: "gained", proposed: true }, "bad"] } },
+    { kind: "policy", state: "proposed", digest: "d2", policy: { contract_sequence: 4, policy: { from: "2027-01-01", billing_cycle: "quarterly", grace_days: 30 } } }],
+  });
+  assert.deepEqual([got.contract.voided, got.term_end, got.binding], [true, "2027-06-01", { state: "broken", rule: "invoice_parties" }]);
+  assert.deepEqual(got.actions["contract.end"], { allowed: true, blocked: "", earliest: "2026-12-01", hint: "end_or_extend_needed" });
+  assert.deepEqual(got.actions["contract.settle"], { allowed: false, blocked: "grace_period", earliest: "", grace_until: "2027-01-30" });
+  assert.equal(got.actions["contract.void"].allowed, true);
+  assert.deepEqual([got.evidence[0].reference_standing, got.evidence[0].coverage, got.evidence[1].owner_standing, got.evidence[1].follow_up_standing], ["not_held", "not_checked", "lost", "unverified"]);
+  assert.deepEqual(got.proposals[0].change, { contract_sequence: 4, from: "2026-12-07", revision: 2, term_end: "", event_kind: "change" });
+  assert.deepEqual([got.proposals[0].terms.previous_revision, got.proposals[0].terms.components.length, got.proposals[0].terms.components[0].change], [1, 1, "gained"]);
+  assert.deepEqual(got.proposals[1].policy, { contract_sequence: 4, policy: { from: "2027-01-01", day_basis: "", suspended: "", remainder: "", grace_days: 30, billing_cycle: "quarterly" } });
+  const empty = contractDetailOf({ binding: { state: "maybe" } });
+  assert.deepEqual([empty.contract.voided, empty.term_end, empty.binding.state], [null, "", "unknown"], "an absent voided flag is unknown, never false");
+});
+
+test("the policy read sends no extra parameter and reads the versions", async () => {
+  const r = fake(200, { revision: "r3", contract: "c1", today: "2026-11-16", at: "2026-11-16", contract_sequence: 2, voided: false, count: 2, next: "abcdabcdabcdabcd.1",
+    in_force: { from: "", billing_cycle: "monthly", in_force: true }, versions: [{ from: "", until: "2027-01-01", billing_cycle: "monthly", grace_days: 60, in_force: true }, null] });
+  const got = await adminClient("t", r.f).contractPolicy("c 1");
+  assert.equal(r.calls[0], "/api/v1/contracts/c%201/policy");
+  assert.deepEqual([got !== "missing" && got.versions.length, got !== "missing" && got.versions[0].until, got !== "missing" && got.in_force?.in_force, got !== "missing" && got.next], [1, "2027-01-01", true, "abcdabcdabcdabcd.1"]);
+  await adminClient("t", r.f).contractPolicy("c1", "abcdabcdabcdabcd.1");
+  assert.equal(r.calls[1], "/api/v1/contracts/c1/policy?after=abcdabcdabcdabcd.1", "only after, never at or limit");
+  const missing = fake(404, { code: "unsupported_command" });
+  assert.equal(await adminClient("t", missing.f).contractPolicy("gone"), "missing");
+  assert.deepEqual(policyPageOf({}).in_force, null);
+  const conflict = fake(409, { code: "revision_conflict", fields: ["after"] });
+  await assert.rejects(adminClient("t", conflict.f).contractPolicy("c1", "x.1"), (e: unknown) => e instanceof AdminError && e.code === "revision_conflict" && e.fields.includes("after"));
 });

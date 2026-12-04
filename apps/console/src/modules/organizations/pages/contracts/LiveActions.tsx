@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import { AdminError, attempt, type AdminClient, type CommandId } from "../../../../service/admin";
 import type { ContractActionKey, ContractDetail, ContractEvent } from "../../../../service/contracts";
@@ -11,6 +11,8 @@ import {
   lifecycles, maxResolves, offered, openGaps, pendingFor, pendingNow, permitted, react, reasonTooLong, reopenReasons, settle, settleBounds, utf8Bytes, type Reaction,
 } from "./live-model";
 import { day, ltr } from "./live-format";
+import { kp } from "./proposal-copy";
+import { actionView, viewOnly } from "./proposal-model";
 
 export type Shared = {
   l: Locale;
@@ -25,6 +27,11 @@ export type Shared = {
 };
 
 export const staleNote = "o03-detail-stale";
+
+export function staleGuard(stale?: boolean) {
+  if (!stale) return {};
+  return { "aria-disabled": true as const, "aria-describedby": staleNote, onClickCapture: (e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); } };
+}
 
 const fieldIds: Record<string, string> = {
   from: "o03-f-from",
@@ -45,33 +52,49 @@ function slotOf(key: ContractActionKey, event?: ContractEvent): string {
   return event ? key + ":" + event.id : key;
 }
 
-export function ActionBar({ keys, title, ...shared }: Shared & { keys: ContractActionKey[]; title: string }) {
+export type ExtraAction = { label: string; blocked: string; render: (onClose: (done?: boolean) => void) => ReactNode };
+
+export function ActionBar({ keys, title, extra, ...shared }: Shared & { keys: ContractActionKey[]; title: string; extra?: ExtraAction }) {
   const { l, detail } = shared;
-  const [open, setOpen] = useState<ContractActionKey | null>(null);
+  const [open, setOpen] = useState<ContractActionKey | "extra" | null>(null);
+  const readOnly = viewOnly(detail);
   const opener = useRef<HTMLButtonElement | null>(null);
   const contract = detail.contract.id;
   const trusted = !!detail.revision && !!contract;
   const usable = (key: ContractActionKey) => trusted && permitted(detail, key) && (offered(actionOf(detail, key), lifecycles.includes(key)) || !!pendingNow(slotOf(key), contract));
   const blocked = keys.filter((key) => !usable(key));
+  const views = keys.map((key) => actionView(detail, key));
+  const lapsed = views.some((v) => v.hint === "end_or_extend_needed");
+  const grace = views.find((v) => v.grace)?.grace ?? "";
   return (
     <section className="live-group o03-actions" aria-labelledby={"o03-actions-" + keys[0]}>
       <h3 id={"o03-actions-" + keys[0]}>{title}</h3>
       <div className="live-buttons">
         {keys.filter(usable).map((key) => (
           <button
-            key={key} type="button" className="live-secondary" aria-expanded={open === key} disabled={shared.stale} aria-describedby={shared.stale ? staleNote : undefined}
+            key={key} type="button" className="live-secondary" aria-expanded={open === key} {...staleGuard(shared.stale)}
             onClick={(e) => { opener.current = e.currentTarget; setOpen(open === key ? null : key); }}
           >
             {k.command(l, key)}
           </button>
         ))}
+        {extra && !extra.blocked && !readOnly && (
+          <button type="button" className="live-secondary" aria-expanded={open === "extra"} {...staleGuard(shared.stale)}
+            onClick={(e) => { opener.current = e.currentTarget; setOpen(open === "extra" ? null : "extra"); }}>
+            {extra.label}
+          </button>
+        )}
       </div>
-      {blocked.length > 0 && (
+      {lapsed && <p className="live-note">{kp.endOrExtend(l)}</p>}
+      {readOnly ? <p className="o03-blocked-note">{kp.viewOnly(l)}</p> : (blocked.length > 0 || extra?.blocked) && (
         <ul className="o03-blocked">
           {blocked.map((key) => <li key={key}>{k.blocked(l, key, blockerOf(detail, key))}</li>)}
+          {extra?.blocked && <li>{extra.blocked}</li>}
         </ul>
       )}
-      {open && (
+      {grace && <p className="live-note">{kp.graceFrom(l, day(l, grace))}</p>}
+      {open === "extra" && extra?.render((done) => { setOpen(null); if (!done) requestAnimationFrame(() => opener.current?.focus()); })}
+      {open && open !== "extra" && (
         <CommandForm
           key={open} commandKey={open} {...shared}
           onClose={(done) => { setOpen(null); if (!done) requestAnimationFrame(() => opener.current?.focus()); }}
@@ -90,6 +113,7 @@ function initial(key: ContractActionKey, detail: ContractDetail): Values {
   if (key === "contract.evidence.missing") return { reason: "", follow_up: "", rationale: "" };
   if (key === "contract.settle") return { as_of: detail.today, rationale: "" };
   if (key === "contract.reopen") return { reason: "", rationale: "" };
+  if (key === "contract.void") return { rationale: "" };
   return { cancel: "", rationale: "" };
 }
 
@@ -237,6 +261,7 @@ export function CommandForm({ commandKey: key, event, onClose, ...shared }: Shar
             </div>
           )}
           {key === "contract.end" && <p className="live-impact">{k.form.endImpact(l)}</p>}
+          {key === "contract.void" && <p className="live-impact">{kp.voidImpact(l)}</p>}
           {key === "contract.withdraw" && event?.cancel_required && (
             <fieldset className="live-roles" id="o03-f-cancel" tabIndex={-1} aria-describedby={described("cancel", "o03-f-cancel-hint")}>
               <legend>{k.form.cancelLegend(l)}</legend>
@@ -331,7 +356,7 @@ export function CommandForm({ commandKey: key, event, onClose, ...shared }: Shar
               aria-describedby={described("rationale", "o03-f-rationale-hint")} onChange={(e) => set("rationale", e.target.value)} />
           </div>
           <div className="live-buttons">
-            <button type="submit" className="live-secondary" disabled={shared.stale} aria-describedby={shared.stale ? staleNote : undefined}>{k.form.review(l)}</button>
+            <button type="submit" className="live-secondary" {...staleGuard(shared.stale)}>{k.form.review(l)}</button>
             <button type="button" className="service-button-link" onClick={() => onClose()}>{k.form.cancel(l)}</button>
           </div>
         </form>
@@ -353,8 +378,9 @@ export function CommandForm({ commandKey: key, event, onClose, ...shared }: Shar
             <p className="live-impact">{event?.cancel_required ? k.form.withdrawReopens(l) + " " : ""}{k.form.withdrawKeepsGaps(l)}</p>
           )}
           {key === "contract.settle" && <p className="live-impact">{k.form.settleImpact(l)}</p>}
+          {key === "contract.void" && <p className="live-impact">{kp.voidImpact(l)}</p>}
           <div className="live-buttons">
-            <button type="button" className="live-primary" disabled={busy || shared.stale} aria-describedby={shared.stale ? staleNote : undefined} onClick={() => void send()}>{busy ? k.form.sending(l) : k.confirmVerb(l, k.command(l, key))}</button>
+            <button type="button" className="live-primary" disabled={busy} {...staleGuard(shared.stale)} onClick={() => void send()}>{busy ? k.form.sending(l) : k.confirmVerb(l, k.command(l, key))}</button>
             <button type="button" className="live-secondary" disabled={busy} onClick={() => setStep("edit")}>{k.form.backToEdit(l)}</button>
           </div>
         </div>

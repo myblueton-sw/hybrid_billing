@@ -252,6 +252,24 @@ type contractDetail struct {
 	Rights     map[string]bool      `json:"viewer_rights"`
 	Binding    contractBinding      `json:"binding"`
 	Proposals  []proposalRow        `json:"proposals"`
+	TermEnd    string               `json:"term_end"`
+}
+
+func termDay(events []contracts.Event, today contracts.Day) contracts.Day {
+	if len(events) > 0 && today.Before(events[0].From) {
+		return events[0].From
+	}
+	return today
+}
+
+func termEndOn(events []contracts.Event, on contracts.Day) contracts.Day {
+	term := contracts.Day{}
+	for _, e := range events {
+		if !on.Before(e.From) && (e.Kind == contracts.Start || (e.Kind == contracts.Change || e.Kind == contracts.Renew) && e.TermEnd.Valid()) {
+			term = e.TermEnd
+		}
+	}
+	return term
 }
 
 func withdrawable(e contracts.Event, today contracts.Day) bool {
@@ -316,7 +334,8 @@ func (s *Server) readContract(w http.ResponseWriter, r *http.Request) {
 	checks := contractChecks{binding: s.bindingOf(m, events), reference: s.settlementReference(m.workspace, settlement)}
 	detail := contractDetail{Revision: s.Revision(), Today: today.String(), From: period.Start().String(), Until: period.End().String(), Impact: contractImpact,
 		Contract: row, Terms: s.contractTerms(m), Events: []eventRow{}, Segments: []segmentRow{}, Reopenings: settlement.Reopenings,
-		Evidence: []evidenceRow{}, Records: []recordRow{}, Rights: rights, Binding: checks.binding, Proposals: s.proposalRows(m.workspace, m.id, answer.User(), rights)}
+		Evidence: []evidenceRow{}, Records: []recordRow{}, Rights: rights, Binding: checks.binding, Proposals: s.proposalRows(m.workspace, m.id, answer.User(), rights),
+		TermEnd: termEndOn(events, termDay(events, today)).String()}
 	for _, e := range events {
 		blocked, cancel := withdrawHint(events, settlement, e.ID, today, roomOf(s.lifecycleLimits, records), checks.binding.bound())
 		detail.Events = append(detail.Events, eventRow{ID: e.ID, Kind: string(e.Kind), From: e.From.String(), Revision: e.Revision, Withdraw: blocked, Cancel: cancel})

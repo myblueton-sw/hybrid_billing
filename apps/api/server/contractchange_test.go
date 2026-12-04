@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/contracts"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
 	"github.com/myblueton-sw/hybrid_billing/modules/organizations"
 )
@@ -151,6 +152,9 @@ func TestATermIsExtendedOrLiftedOnlyThroughAChangeWithATermEnd(t *testing.T) {
 	f.startFresh(root, second, map[string]string{"from": "2026-11-20", "term_end": "2026-12-01"})
 	digest := ok(t, "terms revision 2", f.proposeTerms(root, freshContract, freshContract, map[string]string{"components": "cloud-usage,provider_charge,sample-le-seller,true"}))["digest"].(string)
 	ok(t, "approve revision 2", f.decideTerms(second, "approve", freshContract, freshContract, digest))
+	if before := f.contract(root, freshContract, ""); before.body["term_end"] != "2026-12-01" {
+		t.Errorf("term end before the start %v", before.body["term_end"])
+	}
 	f.advance(20 * 24 * time.Hour)
 	root, second = f.as(AdminLogin), f.as(Admin2Login)
 	detail := f.contract(root, freshContract, "")
@@ -169,6 +173,9 @@ func TestATermIsExtendedOrLiftedOnlyThroughAChangeWithATermEnd(t *testing.T) {
 		t.Errorf("lifting change %v", lifted)
 	}
 	ok(t, "approve the extension", f.decideAmend(second, changeApprove, freshContract, lifted["digest"].(string)))
+	if lapsed := f.contract(root, freshContract, ""); lapsed.body["term_end"] != "2026-12-01" {
+		t.Errorf("term end before the extension takes effect %v", lapsed.body["term_end"])
+	}
 	after := f.contract(root, freshContract, "?from=2026-12-01&until=2027-01-01")
 	if s := segmentsOf(after); s != "2026-12-01/2026-12-07/lapsed/1 2026-12-07/2027-01-01/active/2" {
 		t.Errorf("segments %s", s)
@@ -238,5 +245,21 @@ func TestWithdrawingAFutureStartPointsToVoid(t *testing.T) {
 	}
 	if seq, _ := f.s.lifecycles.Sequence(SampleWorkspace, "sample-contract-05"); seq != 1 {
 		t.Errorf("the refused withdrawal wrote: %d", seq)
+	}
+}
+
+func TestTheDetailTermEndIsTheTermInForceOnTheDay(t *testing.T) {
+	day := func(m, d int) contracts.Day { return contractDay(2027, m, d) }
+	events := []contracts.Event{{ID: "s", Kind: contracts.Start, From: day(1, 1), Revision: 1, TermEnd: day(6, 1)}, {ID: "c", Kind: contracts.Change, From: day(3, 1), Revision: 2},
+		{ID: "r", Kind: contracts.Renew, From: day(5, 1), TermEnd: day(12, 1)}, {ID: "x", Kind: contracts.Suspend, From: day(7, 1)}}
+	for on, want := range map[contracts.Day]string{contractDay(2026, 12, 1): "2027-06-01", day(1, 1): "2027-06-01", day(3, 1): "2027-06-01", day(4, 30): "2027-06-01", day(5, 1): "2027-12-01",
+		day(8, 1): "2027-12-01"} {
+		if got := termEndOn(events, termDay(events, on)).String(); got != want {
+			t.Errorf("%s: %s, want %s", on, got, want)
+		}
+	}
+	open := []contracts.Event{{ID: "s", Kind: contracts.Start, From: day(1, 1), Revision: 1}}
+	if got := termEndOn(open, day(2, 1)); got.Valid() || termEndOn(nil, day(2, 1)).Valid() || termDay(nil, day(2, 1)) != day(2, 1) {
+		t.Errorf("an open-ended or voided contract %s", got)
 	}
 }

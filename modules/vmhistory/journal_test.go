@@ -213,7 +213,7 @@ func (r *Registry) state() string {
 				for _, held := range owner.aggregates {
 					ids = append(ids, held.id)
 				}
-				out = append(out, fmt.Sprintf("asset aggregates %s/%s %v", prefix, id, ids))
+				out = append(out, fmt.Sprintf("asset aggregates %s/%s %v evicted=%+v", prefix, id, ids, owner.evicted))
 			}
 			for id, twins := range home.uuids {
 				var ids []string
@@ -233,7 +233,7 @@ func (r *Registry) state() string {
 				for _, held := range meter.live {
 					live = append(live, held.spec.At.Unix())
 				}
-				out = append(out, fmt.Sprintf("counter %s/%s %+v %s %s %s %v live=%v", prefix, id, meter.spec, meter.print, meter.state, meter.reason, parts, live))
+				out = append(out, fmt.Sprintf("counter %s/%s %+v %s %s %s %v live=%v gone=%v buried=%d", prefix, id, meter.spec, meter.print, meter.state, meter.reason, parts, live, meter.gone, meter.buried))
 			}
 		}
 		unlock()

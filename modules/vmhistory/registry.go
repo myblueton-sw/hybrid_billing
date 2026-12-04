@@ -40,6 +40,8 @@ type counter struct {
 	reason   VoidReason
 	readings map[int64]*reading
 	live     []*reading
+	gone     []stretch
+	buried   int
 }
 
 type asset struct {
@@ -56,6 +58,7 @@ type asset struct {
 	on         []*placement
 	hosting    []*placement
 	change     uint64
+	evicted    []Tombstone
 }
 
 type source struct {
@@ -694,6 +697,11 @@ func (r *Registry) storeReadings(home *source, id string, specs []Reading, now t
 			return nil, nil, ErrInvalid
 		}
 	}
+	for _, spec := range specs {
+		if owner.evictedAt(spec.At) {
+			return nil, nil, ErrEvicted
+		}
+	}
 	states := make([]State, len(specs))
 	made := make([]*reading, len(specs))
 	grown := map[*reading][]Origin{}
@@ -773,7 +781,7 @@ func (r *Registry) storeReadings(home *source, id string, specs []Reading, now t
 	if !owner.epochsApart(meter, next) {
 		return nil, nil, ErrRejected
 	}
-	if len(meter.readings)+added > r.limits.Readings {
+	if len(meter.readings)+meter.buried+added > r.limits.Readings {
 		return nil, nil, ErrLimit
 	}
 	for _, entry := range made {
@@ -818,10 +826,16 @@ func (r *Registry) VoidReading(workspaceID, name, id string, at time.Time, revis
 	sources, unlock := r.enter(workspaceID)
 	defer unlock()
 	home := sources[name]
-	if home == nil || home.counters[id] == nil || home.counters[id].readings[at.Unix()] == nil {
+	if home == nil || home.counters[id] == nil {
 		return "", ErrNotFound
 	}
 	meter := home.counters[id]
+	if meter.owner.evictedAt(at) {
+		return "", ErrEvicted
+	}
+	if meter.readings[at.Unix()] == nil {
+		return "", ErrNotFound
+	}
 	held := meter.readings[at.Unix()]
 	if held.state == Voided && held.spec.Revision == revision {
 		if held.reason != reason {

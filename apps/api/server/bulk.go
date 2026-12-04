@@ -153,11 +153,17 @@ func executeBulk(s *Server, ctx commands.Context, user string) (commands.Outcome
 	}
 	generation := s.identity.Subjects().Generation()
 	v, _ := s.bulk.Execute(ctx.Workspace, m.ID, m.Digest, user, generation, held)
+	swept, unswept := s.vmCloseLost(user)
+	closed, failed := 0, 0
+	if ctx.Workspace == s.bootWorkspace {
+		closed, failed = swept, unswept
+	}
+	v.VMClosed, v.VMUnclosed = closed, failed
+	_ = s.bulk.Swept(v.Workspace, v.ID, closed, failed)
 	s.recordJob(v)
-	closed, failed := s.vmCloseLost(user)
 	s.startCleanup(v)
-	s.log.Info("bulk_revocation_executed", "bulk", v.ID, "targets", v.Counts.Targets, "held", v.Counts.Held, "excluded", v.Counts.Excluded, "vm_history_closed", closed,
-		"vm_history_close_failed", failed)
+	s.log.Info("bulk_revocation_executed", "bulk", v.ID, "targets", v.Counts.Targets, "held", v.Counts.Held, "excluded", v.Counts.Excluded, "vm_history_closed", swept,
+		"vm_history_close_failed", unswept)
 	return commands.Outcome{Accepted: true, JobID: v.ID, Fields: map[string]string{"bulk": v.ID, "targets": strconv.Itoa(v.Counts.Targets),
 		"held": strconv.Itoa(v.Counts.Held), "excluded": strconv.Itoa(v.Counts.Excluded), "vm_history_closed": strconv.Itoa(closed),
 		"vm_history_close_failed": strconv.Itoa(failed)}}, nil
@@ -183,7 +189,7 @@ func (s *Server) commitBatch(batch []decisionledger.Decision) ([]decisionledger.
 func (s *Server) recordJob(v bulkrevoke.View) {
 	header, reason := s.commitIdentity(decisionledger.Decision{Decision: decisionledger.BulkRevocationJob, Target: v.ID, RequestDigest: v.Digest, Effect: string(v.Effect),
 		RequestedBy: v.Owner, ApprovedBy: v.Executor, Targets: uint64(v.Counts.Targets), Held: uint64(v.Counts.Held), Excluded: uint64(v.Counts.Excluded),
-		DenyGeneration: v.DenyGeneration})
+		DenyGeneration: v.DenyGeneration, VMClosed: uint64(v.VMClosed), VMUnclosed: uint64(v.VMUnclosed)})
 	_ = s.bulk.Header(v.Workspace, v.ID, bulkrevoke.Receipt{Sequence: header.Sequence, Watermark: header.Watermark, Reason: reason})
 	if reason != "" {
 		for _, item := range v.Items {

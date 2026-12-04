@@ -182,20 +182,27 @@ func (r *Registry) Sources(workspaceID string) ([]SourceView, error) {
 	return out, nil
 }
 
-func (r *Registry) OrganisationHosts(workspaceID, name, organization string) (map[string]bool, error) {
-	if _, built := r.tick(); !built || !validID(workspaceID) || !validID(name) || !validID(organization) {
+func (r *Registry) StatementHosts(workspaceID, name, id string) (map[string]bool, error) {
+	if _, built := r.tick(); !built || !validID(workspaceID) || !validID(name) || !validID(id) {
 		return nil, ErrInvalid
 	}
 	sources, unlock := r.enter(workspaceID)
 	defer unlock()
 	home := sources[name]
-	if home == nil {
+	if home == nil || home.statements[id] == nil {
 		return nil, ErrNotFound
 	}
+	sealed := home.statements[id]
 	out := map[string]bool{}
+	for _, cited := range sealed.spec.Citations {
+		out[cited.Host] = true
+	}
 	for _, held := range home.records {
+		if held.ordinal > sealed.records {
+			continue
+		}
 		for _, share := range held.spec.Shares {
-			if share.Organization == organization {
+			if share.Organization == sealed.spec.Organization {
 				out[held.spec.Host] = true
 			}
 		}

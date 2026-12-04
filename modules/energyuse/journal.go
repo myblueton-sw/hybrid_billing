@@ -126,8 +126,7 @@ func (l *Ledger) replay(op Op) error {
 		if held == nil || held.uses[op.ID] == nil || held.uses[op.ID].State != Active {
 			return ErrNotFound
 		}
-		use := held.uses[op.ID]
-		use.State, use.Releaser, use.Released = Released, op.Actor, op.At
+		held.release(held.uses[op.ID], op.Actor, op.At)
 		return nil
 	}
 	return ErrInvalid

@@ -89,9 +89,23 @@ type Limits struct {
 
 func (l Limits) valid() bool { return l.Workspaces > 0 && l.Uses > 0 }
 
+type consumerKey struct {
+	source   string
+	consumer Consumer
+}
+
+type hostKey struct{ source, host string }
+
 type book struct {
-	uses  map[string]*UseView
-	order []*UseView
+	uses      map[string]*UseView
+	order     []*UseView
+	live      int
+	consumers map[consumerKey]*UseView
+	hosts     map[hostKey][]*UseView
+}
+
+func newBook() *book {
+	return &book{uses: map[string]*UseView{}, consumers: map[consumerKey]*UseView{}, hosts: map[hostKey][]*UseView{}}
 }
 
 type Ledger struct {
@@ -209,7 +223,7 @@ func (l *Ledger) admit(workspaceID string) (*book, func(), error) {
 			l.mu.Unlock()
 			return nil, func() {}, ErrLimit
 		}
-		lock, held = &sync.Mutex{}, &book{uses: map[string]*UseView{}}
+		lock, held = &sync.Mutex{}, newBook()
 		l.locks[workspaceID], l.books[workspaceID] = lock, held
 	}
 	l.mu.Unlock()
@@ -224,21 +238,20 @@ func (l *Ledger) coverage() (HawkEyeCoverage, PoolCoverage) {
 }
 
 func (b *book) active(source string, consumer Consumer) *UseView {
-	for _, held := range b.order {
-		if held.State == Active && held.Use.Source == source && held.Use.Consumer == consumer {
-			return held
-		}
-	}
-	return nil
+	return b.consumers[consumerKey{source: source, consumer: consumer}]
 }
 
-func (b *book) claimed(use Use) bool {
-	for _, held := range b.order {
-		if held.State == Active && held.Use.Source == use.Source && held.Use.Host == use.Host && overlaps(use.From, use.To, held.Use.From, held.Use.To) {
+func (b *book) overlapping(source, host string, from, to time.Time) bool {
+	for _, held := range b.hosts[hostKey{source: source, host: host}] {
+		if overlaps(from, to, held.Use.From, held.Use.To) {
 			return true
 		}
 	}
 	return false
+}
+
+func (b *book) claimed(use Use) bool {
+	return b.overlapping(use.Source, use.Host, use.From, use.To)
 }
 
 func (b *book) repeat(use Use) (UseView, bool, error) {
@@ -322,7 +335,29 @@ func (b *book) store(id string, use Use, actor string, at time.Time) UseView {
 	held := &UseView{ID: id, Use: use, State: Active, Actor: actor, Taken: at}
 	b.uses[id] = held
 	b.order = append(b.order, held)
+	b.live++
+	b.consumers[consumerKey{source: use.Source, consumer: use.Consumer}] = held
+	key := hostKey{source: use.Source, host: use.Host}
+	b.hosts[key] = append(b.hosts[key], held)
 	return *held
+}
+
+func (b *book) release(held *UseView, actor string, at time.Time) {
+	held.State, held.Releaser, held.Released = Released, actor, at
+	b.live--
+	delete(b.consumers, consumerKey{source: held.Use.Source, consumer: held.Use.Consumer})
+	key := hostKey{source: held.Use.Source, host: held.Use.Host}
+	kept := b.hosts[key][:0]
+	for _, each := range b.hosts[key] {
+		if each != held {
+			kept = append(kept, each)
+		}
+	}
+	if len(kept) == 0 {
+		delete(b.hosts, key)
+		return
+	}
+	b.hosts[key] = kept
 }
 
 func (l *Ledger) Release(workspaceID, id, actor string) (UseView, error) {
@@ -345,7 +380,7 @@ func (l *Ledger) Release(workspaceID, id, actor string) (UseView, error) {
 	if err := l.commit(Op{Kind: OpRelease, At: now, Workspace: workspaceID, ID: id, Actor: actor}); err != nil {
 		return UseView{}, err
 	}
-	use.State, use.Releaser, use.Released = Released, actor, now
+	held.release(use, actor, now)
 	return *use, nil
 }
 
@@ -410,12 +445,19 @@ func (l *Ledger) InUse(workspaceID, source, host string, from, to time.Time) (bo
 	if held == nil {
 		return false, nil
 	}
-	for _, each := range held.order {
-		if each.State == Active && each.Use.Source == source && each.Use.Host == host && overlaps(from, to, each.Use.From, each.Use.To) {
-			return true, nil
-		}
+	return held.overlapping(source, host, from, to), nil
+}
+
+func (l *Ledger) Mark(workspaceID string) int {
+	if _, built := l.tick(); !built || !validID(workspaceID) {
+		return -1
 	}
-	return false, nil
+	held, unlock := l.enter(workspaceID)
+	defer unlock()
+	if held == nil {
+		return 0
+	}
+	return 2*len(held.order) - held.live
 }
 
 func (l *Ledger) Workspaces() []string {
@@ -434,12 +476,4 @@ func (l *Ledger) Workspaces() []string {
 
 func (l *Ledger) Failed() bool { return l != nil && l.failed.Load() }
 
-func (b *book) holding() int {
-	count := 0
-	for _, held := range b.order {
-		if held.State == Active {
-			count++
-		}
-	}
-	return count
-}
+func (b *book) holding() int { return b.live }

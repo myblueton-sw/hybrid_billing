@@ -57,6 +57,8 @@ type bulkRow struct {
 	Ledger     bulkLedger  `json:"ledger"`
 	Cleanup    bulkCleanup `json:"cleanup"`
 	RecordedAt string      `json:"recorded_at"`
+	Closed     int         `json:"vm_history_closed"`
+	Unclosed   int         `json:"vm_history_close_failed"`
 }
 
 type bulkPage struct {
@@ -172,7 +174,8 @@ var outsideScope = []string{"B7", "B8", "B9", "B10"}
 func (s *Server) bulkRow(v bulkrevoke.View, caller string) bulkRow {
 	row := bulkRow{ID: v.ID, State: string(v.State), Origin: v.Origin, Effect: string(v.Effect), Selection: v.Selection, Preparer: v.Owner,
 		PreparedAt: stampOr(v.PreparedAt), ExpiresAt: stampOr(v.ExpiresAt), Executor: v.Executor, ExecutedAt: stampOr(v.ExecutedAt), DenyAt: stampOr(v.DenyAt),
-		Digest: v.Digest, Counts: bulkCounts(v.Counts), RecordedAt: stampOr(v.RecordedAt), Staged: v.Count}
+		Digest: v.Digest, Counts: bulkCounts(v.Counts), RecordedAt: stampOr(v.RecordedAt), Staged: v.Count,
+		Closed: v.VMClosed, Unclosed: v.VMUnclosed}
 	if v.Selection == bulkrevoke.Filter {
 		filter := filterOf(v.Filter)
 		if caller != v.Owner && filter.Q != "" {

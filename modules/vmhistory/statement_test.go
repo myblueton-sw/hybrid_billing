@@ -307,3 +307,73 @@ func TestStatementRecordsReplayAndArePinned(t *testing.T) {
 		}
 	}
 }
+
+func TestAStatementShowsTheOrganisationsHostsAsOfItsSeal(t *testing.T) {
+	s := newScene(t)
+	s.chargeOn()
+	s.energyHost("host", "8", 1, pulse)
+	s.energyHost("host-2", "8", 1, pulse)
+	s.vm("vm-1", "2", "cust-a")
+	s.vm("vm-2", "4", "cust-b")
+	s.vm("vm-4", "2", "cust-a")
+	s.place("p-vm-1", "vm-1", "host", at(-240), at(24*20))
+	s.place("p-vm-2", "vm-2", "host", at(-240), at(24*20))
+	s.place("p-vm-4", "vm-4", "host-2", at(-240), at(24*20))
+	s.mapKey("map-a", "cust-a", "org-1", october.Add(-10*day), time.Time{})
+	s.mapKey("map-b", "cust-b", "org-2", october.Add(-10*day), time.Time{})
+	s.seal(1, "host", "host-2", "vm-1", "vm-2", "vm-4")
+	s.record("att-0", "host", 0)
+	uses := useBook{}
+	drafted := s.draft("org-1", october, october.Add(day), uses)
+	if len(drafted.Excluded) != 1 || drafted.Excluded[0].Host != "host-2" {
+		t.Fatalf("the unrecorded host is excluded: %s", citedText(drafted))
+	}
+	if _, err := s.r.SealStatement("ws1", "vc-1", "st-1", drafted, "carol", uses.check); err != nil {
+		t.Fatal(err)
+	}
+	other := s.draft("org-2", october, october.Add(day), uses)
+	if _, err := s.r.SealStatement("ws1", "vc-1", "st-2", other, "carol", uses.check); err != nil {
+		t.Fatal(err)
+	}
+	s.record("att-1", "host-2", 0)
+	for name, r := range map[string]*Registry{"live": s.r, "replayed": func() *Registry { again, _ := s.replayed(s.journal, s.settings, s.ports()); return again }()} {
+		for id, want := range map[string]string{"st-1": "map[host:true]", "st-2": "map[host:true]"} {
+			if got, err := r.StatementHosts("ws1", "vc-1", id); err != nil || fmt.Sprint(got) != want {
+				t.Fatalf("%s %s: %v %v", name, id, got, err)
+			}
+		}
+	}
+	for name, c := range map[string][3]string{"another workspace": {"ws2", "vc-1", "st-1"}, "another source": {"ws1", "vc-9", "st-1"}, "no statement": {"ws1", "vc-1", "st-9"}} {
+		if _, err := s.r.StatementHosts(c[0], c[1], c[2]); err != ErrNotFound {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	if _, err := s.r.StatementHosts("ws1", "vc-1", "s t"); err != ErrInvalid {
+		t.Fatalf("a malformed id: %v", err)
+	}
+}
+
+func TestAStatementIDIsUniqueAcrossTheSourcesOfAWorkspace(t *testing.T) {
+	s := chargedOrgs(t)
+	s.record("att-0", "host", 0)
+	if err := s.r.PutAsset("ws1", "vc-2", machine("vm-9")); err != nil {
+		t.Fatal(err)
+	}
+	uses := useBook{}
+	sealed, err := s.r.SealStatement("ws1", "vc-1", "st-1", s.draft("org-1", october, october.Add(day), uses), "carol", uses.check)
+	if err != nil {
+		t.Fatal(err)
+	}
+	elsewhere, err := s.r.DraftStatement("ws1", "vc-2", "org-1", october, october.Add(day), uses.check)
+	if err != nil || elsewhere.Microjoules != "0" {
+		t.Fatalf("an empty statement of the other source: %+v %v", elsewhere, err)
+	}
+	_, err = s.r.SealStatement("ws1", "vc-2", "st-1", elsewhere, "carol", uses.check)
+	wantErr(t, err, ErrConflict, "the id of a statement of another source")
+	if again, err := s.r.SealStatement("ws1", "vc-1", "st-1", sealed.Statement, "carol", uses.check); err != nil || again.Source != "vc-1" {
+		t.Fatalf("the identical repeat in its own source: %+v %v", again, err)
+	}
+	if view, err := s.r.SealStatement("ws1", "vc-2", "st-2", elsewhere, "carol", uses.check); err != nil || view.Source != "vc-2" {
+		t.Fatalf("another id: %+v %v", view, err)
+	}
+}

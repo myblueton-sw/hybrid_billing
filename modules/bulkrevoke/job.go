@@ -90,6 +90,16 @@ func (r *Registry) Header(workspace, id string, receipt Receipt) error {
 	})
 }
 
+func (r *Registry) Swept(workspace, id string, closed, unclosed int) error {
+	return r.update(workspace, id, func(v *View) bool {
+		if closed < 0 || unclosed < 0 {
+			return false
+		}
+		v.VMClosed, v.VMUnclosed = closed, unclosed
+		return true
+	})
+}
+
 func (r *Registry) Record(workspace, id string, indexes []int, receipts []Receipt) error {
 	return r.update(workspace, id, func(v *View) bool {
 		if !v.Headed || v.Header.Reason != "" || len(indexes) != len(receipts) {

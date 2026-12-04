@@ -67,10 +67,11 @@ type StatementView struct {
 }
 
 type statement struct {
-	id    string
-	spec  Statement
-	actor string
-	at    time.Time
+	id      string
+	spec    Statement
+	actor   string
+	at      time.Time
+	records int
 }
 
 func (s Statement) copied() Statement {
@@ -307,7 +308,7 @@ func (home *source) claimed(stated Statement) bool {
 }
 
 func (home *source) storeStatement(id string, stated Statement, actor string, at time.Time) StatementView {
-	held := &statement{id: id, spec: stated.copied(), actor: actor, at: at}
+	held := &statement{id: id, spec: stated.copied(), actor: actor, at: at, records: len(home.records)}
 	home.statements[id] = held
 	for _, each := range stated.Citations {
 		key := [2]string{each.Host, stated.Organization}
@@ -342,6 +343,11 @@ func (r *Registry) SealStatement(workspaceID, name, id string, stated Statement,
 			return StatementView{}, ErrConflict
 		}
 		return named(earlier.view(), name), nil
+	}
+	for other, elsewhere := range sources {
+		if other != name && elsewhere.statements[id] != nil {
+			return StatementView{}, ErrConflict
+		}
 	}
 	drafted, err := r.draft(workspaceID, name, home, stated.Organization, stated.From, stated.To, used)
 	if err != nil {

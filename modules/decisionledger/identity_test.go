@@ -474,3 +474,47 @@ func TestVersionedKindsNeedAVersion(t *testing.T) {
 		}
 	}
 }
+
+func TestOnlyAHeaderHoldsVMHistoryCloseCountsAndTheyReopen(t *testing.T) {
+	header := identitySamples()[BulkRevocationJob]
+	plain, _ := json.Marshal(lineFor(header))
+	if bytes.Contains(plain, []byte("vm_history_close")) {
+		t.Fatalf("a header without close counts writes them: %s", plain)
+	}
+	header.VMClosed, header.VMUnclosed = 3, 2
+	if rec := lineFor(header); !rec.shaped() {
+		t.Fatal("a header with close counts is refused")
+	}
+	for kind, d := range identitySamples() {
+		if kind == BulkRevocationJob {
+			continue
+		}
+		for _, set := range []func(*Decision){func(d *Decision) { d.VMClosed = 1 }, func(d *Decision) { d.VMUnclosed = 1 }} {
+			copied := d
+			set(&copied)
+			rec := lineFor(copied)
+			rec.Seq = 5
+			if rec.shaped() {
+				t.Errorf("%s with a close count is shaped", kind)
+			}
+		}
+	}
+	revoked := sample("1")
+	revoked.VMUnclosed = 1
+	if rec := lineFor(revoked); rec.shaped() {
+		t.Error("a grant revocation with a close count is shaped")
+	}
+	o := options(t)
+	l := must(t, o)
+	commit(t, l, "a")
+	if _, err := l.Commit(header); err != nil {
+		t.Fatal(err)
+	}
+	l.Close()
+	again := must(t, o)
+	defer again.Close()
+	got := again.Decisions()
+	if last := got[len(got)-1].Decision; last.VMClosed != 3 || last.VMUnclosed != 2 {
+		t.Fatalf("reopened %+v", last)
+	}
+}

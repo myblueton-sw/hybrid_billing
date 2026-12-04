@@ -264,6 +264,8 @@ type View struct {
 	ReplayMissing   int
 	Items           []Item
 	Counts          Counts
+	VMClosed        int
+	VMUnclosed      int
 }
 
 type Cleaning struct {

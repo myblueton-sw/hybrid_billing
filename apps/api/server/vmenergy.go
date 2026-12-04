@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"slices"
 	"sort"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/energyuse"
@@ -127,6 +128,43 @@ func (s *Server) vmEnergyReconcile() []VMEnergyItem {
 		out = append(out, s.vmEnergyReconcileIn(workspace)...)
 	}
 	return out
+}
+
+type vmReconcileKey struct {
+	records int
+	uses    int
+	charged bool
+}
+
+type vmReconciled struct {
+	key   vmReconcileKey
+	items []VMEnergyItem
+}
+
+func (s *Server) vmReconcileKey(workspace string) (vmReconcileKey, bool) {
+	key := vmReconcileKey{records: s.vmHistory.registry.RecordMark(workspace), uses: s.energyUse.ledger.Mark(workspace), charged: s.vmHistory.registry.EnergyCharged()}
+	return key, key.records >= 0 && key.uses >= 0
+}
+
+func (s *Server) vmEnergyReconcileCached(workspace string) []VMEnergyItem {
+	book := s.energyUse
+	before, keyed := s.vmReconcileKey(workspace)
+	book.mu.Lock()
+	held, found := book.reconciled[workspace]
+	book.mu.Unlock()
+	if keyed && found && held.key == before {
+		return slices.Clone(held.items)
+	}
+	items := s.vmEnergyReconcileIn(workspace)
+	if after, still := s.vmReconcileKey(workspace); keyed && still && after == before {
+		book.mu.Lock()
+		if book.reconciled == nil {
+			book.reconciled = map[string]vmReconciled{}
+		}
+		book.reconciled[workspace] = vmReconciled{key: before, items: slices.Clone(items)}
+		book.mu.Unlock()
+	}
+	return items
 }
 
 func (s *Server) vmEnergyReconcileIn(workspace string) []VMEnergyItem {

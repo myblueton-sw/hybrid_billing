@@ -212,6 +212,9 @@ type AccessSettings struct {
 	FXPage              int
 	FXJournalMiB        int
 	FXJournalReserveMiB int
+	FXWorkspaces        int
+	FXDeviationBPS      int
+	FXLookbackDays      int
 	FXOffsetMinutes     int
 	FXCurrencyQuanta    string
 
@@ -503,6 +506,9 @@ var settingNotes = map[string]string{
 	"fx_needs":                            "; a snapshot record carries every need, so start is refused unless 4096 + fx_needs × 1024 + 256 bytes fit the journal line limit of 1 MiB",
 	"fx_snapshots":                        "; a triggering record carries the mark of every linked snapshot, so start is refused unless 4096 + fx_snapshots × 320 + 256 bytes fit the journal line limit of 1 MiB; start is refused when lowered below what the FX journal holds",
 	"fx_journal_mib":                      "; the whole FX journal is replayed at start, so this bounds restart time",
+	"fx_workspaces":                       "; FX commands run only in the boot workspace; start is refused when lowered below what the FX journal holds",
+	"fx_manual_deviation_bps":             "; a manual or file rate further than this from the feed value of its key, or else from the last approved value on an earlier date, is refused and cannot be approved",
+	"fx_fetch_lookback_days":              "; how many days before a manual or file rate's date are searched for an approved reference when its key has no feed value",
 	"fx_journal_reserve_mib":              "; ordinary FX records stop this many MiB before fx_journal_mib; snapshot withdrawals, cleared and stale marks may use it; below fx_journal_mib",
 	"org_hierarchy_depth":                 "; ancestors on a dated hierarchy chain; 2 allows account → unit → legal entity and refuses account → unit → unit → legal entity",
 }

@@ -128,7 +128,7 @@ func (r *Registry) RecordCalendarRevision(workspace, id string, in CalendarInput
 	if c != nil && in.Revision > len(c.revisions)+1 {
 		return CalendarRevisionView{}, ErrRejected
 	}
-	if c == nil && s != nil && len(s.calendars) >= r.limits.Calendars {
+	if r.crowded(s) || c == nil && s != nil && len(s.calendars) >= r.limits.Calendars {
 		return CalendarRevisionView{}, ErrLimit
 	}
 	marks := r.calendarMarks(workspace, id)

@@ -207,3 +207,13 @@ const (
 )
 
 func FormulaRights() []Action { return auth.FormulaRights() }
+
+const (
+	MaintainFXRates  = auth.MaintainFXRates
+	ApproveFXRates   = auth.ApproveFXRates
+	AuthorFXPolicies = auth.AuthorFXPolicies
+	ApproveFXChanges = auth.ApproveFXChanges
+	ActivateFX       = auth.ActivateFX
+)
+
+func FXRights() []Action { return auth.FXRights() }

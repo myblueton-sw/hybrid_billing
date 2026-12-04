@@ -63,6 +63,15 @@ func (s *Server) fxRead(read func(registry *fx.Registry, workspace string, r *ht
 	}
 }
 
+func fxIntact(read func(registry *fx.Registry, workspace string, r *http.Request) (any, error)) func(*fx.Registry, string, *http.Request) (any, error) {
+	return func(registry *fx.Registry, workspace string, r *http.Request) (any, error) {
+		if registry.Failed() {
+			return nil, fx.ErrJournal
+		}
+		return read(registry, workspace, r)
+	}
+}
+
 func (s *Server) fxReadStatus(registry *fx.Registry, workspace string, _ *http.Request) (any, error) {
 	state := "ok"
 	if registry.Failed() {
@@ -130,11 +139,11 @@ func fxReadObservation(registry *fx.Registry, workspace string, r *http.Request)
 
 func (s *Server) fxRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/fx/status", s.fxRead(s.fxReadStatus))
-	mux.HandleFunc("GET /api/v1/fx/snapshots", s.fxRead(s.fxReadSnapshots))
-	mux.HandleFunc("GET /api/v1/fx/snapshots/{id}", s.fxRead(fxReadSnapshot))
-	mux.HandleFunc("GET /api/v1/fx/policies/{id}", s.fxRead(fxReadPolicy))
-	mux.HandleFunc("GET /api/v1/fx/calendars/{id}", s.fxRead(fxReadCalendar))
-	mux.HandleFunc("GET /api/v1/fx/observations", s.fxRead(fxReadObservation))
+	mux.HandleFunc("GET /api/v1/fx/snapshots", s.fxRead(fxIntact(s.fxReadSnapshots)))
+	mux.HandleFunc("GET /api/v1/fx/snapshots/{id}", s.fxRead(fxIntact(fxReadSnapshot)))
+	mux.HandleFunc("GET /api/v1/fx/policies/{id}", s.fxRead(fxIntact(fxReadPolicy)))
+	mux.HandleFunc("GET /api/v1/fx/calendars/{id}", s.fxRead(fxIntact(fxReadCalendar)))
+	mux.HandleFunc("GET /api/v1/fx/observations", s.fxRead(fxIntact(fxReadObservation)))
 }
 
 func fxReadPaths() map[string]any {

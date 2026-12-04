@@ -61,6 +61,11 @@ type fxHeader struct {
 	body any
 }
 
+type fxOwed struct {
+	quanta bool
+	offset bool
+}
+
 type fxBook struct {
 	registry *fx.Registry
 	recorder *fxRecorder
@@ -157,9 +162,10 @@ func (s *Server) openFXJournal() (bool, error) {
 	return false, nil
 }
 
-func readFXJournal(entries []appendjournal.Entry, initial fxFormat) ([]fx.Op, *fxJournalSettings, error) {
+func readFXJournal(entries []appendjournal.Entry, initial fxFormat) ([]fx.Op, *fxJournalSettings, fxOwed, error) {
 	ops := []fx.Op{}
 	var settings *fxJournalSettings
+	var owed fxOwed
 	for index, entry := range entries {
 		var err error
 		switch {
@@ -174,6 +180,8 @@ func readFXJournal(entries []appendjournal.Entry, initial fxFormat) ([]fx.Op, *f
 		case entry.Kind == recordFXSettings:
 			var read fxJournalSettings
 			err = strictDecode(entry.Body, &read)
+			owed.quanta = owed.quanta || settings == nil || settings.Quanta != read.Quanta
+			owed.offset = owed.offset || settings == nil || settings.Offset != read.Offset
 			settings = &read
 		case entry.Kind != recordFXCommand:
 			err = errors.New("an unknown or repeated record kind")
@@ -186,17 +194,19 @@ func readFXJournal(entries []appendjournal.Entry, initial fxFormat) ([]fx.Op, *f
 				err = errors.New("a command without an actor and reason")
 			}
 			ops = append(ops, command.Op)
+			owed.quanta = owed.quanta && command.Op.Kind != fx.OpQuanta
+			owed.offset = owed.offset && command.Op.Kind != fx.OpOffset
 		}
 		if err != nil {
-			return nil, nil, fmt.Errorf("%w: fx journal record %d: %v", ErrConfig, entry.Seq, err)
+			return nil, nil, fxOwed{}, fmt.Errorf("%w: fx journal record %d: %v", ErrConfig, entry.Seq, err)
 		}
 	}
-	return ops, settings, nil
+	return ops, settings, owed, nil
 }
 
 func (s *Server) restoreFX(registry *fx.Registry, recorder *fxRecorder, entries []appendjournal.Entry) error {
 	initial := fxFormat{Format: FXJournalFormat, Quanta: registry.Quanta(), Offset: registry.Offset()}
-	ops, settings, err := readFXJournal(entries, initial)
+	ops, settings, owed, err := readFXJournal(entries, initial)
 	if err != nil {
 		return err
 	}
@@ -213,12 +223,12 @@ func (s *Server) restoreFX(registry *fx.Registry, recorder *fxRecorder, entries 
 		}
 	}
 	table, _ := parseFXQuanta(access.FXCurrencyQuanta)
-	if fxQuantaText(registry.Quanta()) != current.Quanta {
+	if (settings == nil || settings.Quanta != current.Quanta || owed.quanta) && fxQuantaText(registry.Quanta()) != current.Quanta {
 		if err := recorder.as(fxInstallation, "fx_currency_quanta", func() error { return registry.SetQuanta(table) }); err != nil {
 			return fmt.Errorf("%w: fx_currency_quanta: %w", ErrConfig, err)
 		}
 	}
-	if registry.Offset() != access.FXOffsetMinutes {
+	if (settings == nil || settings.Offset != current.Offset || owed.offset) && registry.Offset() != access.FXOffsetMinutes {
 		if err := recorder.as(fxInstallation, "fx_offset_minutes", func() error { return registry.SetOffset(access.FXOffsetMinutes) }); err != nil {
 			return fmt.Errorf("%w: fx_offset_minutes: %w", ErrConfig, err)
 		}

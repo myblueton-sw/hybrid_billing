@@ -21,7 +21,7 @@ var holdAllowed = []string{
 	"connectors.source_key_retire", "contract.change_withdraw", "contract.policy_withdraw", "contract.settle_withdraw", "contract.start_withdraw", "contract.terms_withdraw", "document_authority.reject", "document_authority.withdraw", "document_evidence.revoke", "erp_final.reject",
 	"erp_final_authority.revoke", "erp_final_permission.reject", "erp_final_permission.withdraw", "erp_final_request_permission.reject",
 	"erp_final_request_permission.withdraw", "financial_authority.revoke", "financial_charge.reject", "financial_permission.reject",
-	"financial_permission.withdraw", "financial_request_permission.reject", "financial_request_permission.withdraw", "formula.withdraw", "identity.depart_user",
+	"financial_permission.withdraw", "financial_request_permission.reject", "financial_request_permission.withdraw", "formula.withdraw", "fx.observation_void", "fx.policy_withdraw", "fx.void_approve", "identity.depart_user",
 	"identity.remove_membership", "identity.revoke_invitation", "identity.suspend_membership", "identity.suspend_user", "input.reject",
 	"input_authority.reject", "input_authority.withdraw", "installation.withdraw", "intake.source_abandon", "integrations.destination_revoke",
 	"integrations.destination_stop", "integrations.event_source_unbind", "integrations.event_type_revoke", "integrations.letter_withdraw_dismiss",
@@ -56,7 +56,8 @@ var holdRefused = []string{
 	"erp_final_request_permission.propose_human", "erp_preparation.prepare", "erp_result.apply", "financial_authority.confirm",
 	"financial_authority.propose", "financial_charge.approve", "financial_charge.request", "financial_permission.approve",
 	"financial_permission.propose", "financial_policy.confirm", "financial_policy.propose", "financial_request_permission.approve",
-	"financial_request_permission.propose_console", "financial_request_permission.propose_human", "formula.check", "formula.draft", "identity.create_user", "identity.invite",
+	"financial_request_permission.propose_console", "financial_request_permission.propose_human", "formula.check", "formula.draft",
+	"fx.calendar_approve", "fx.calendar_record", "fx.observation_approve", "fx.observation_record", "fx.offset_set", "fx.policy_record", "fx.quanta_set", "identity.create_user", "identity.invite",
 	"identity.issue_reset_link", "identity.issue_set_link", "identity.reinstate_membership", "identity.reinstate_user", "input.confirm_publish",
 	"input_authority.approve", "input_authority.propose_console", "input_authority.propose_human", "installation.approve", "installation.propose_plan",
 	"intake.extraction_verify", "intake.source_publish", "intake.source_reattach", "intake.source_retire_approve", "intake.source_retire_propose",
@@ -128,7 +129,7 @@ func TestHoldTableIsExplicitAndComplete(t *testing.T) {
 			t.Errorf("%s rows\n%v\nwant\n%v", key, got, want)
 		}
 	}
-	if len(registered) != 338 || len(holdTable) != 338 {
+	if len(registered) != 348 || len(holdTable) != 348 {
 		t.Errorf("registered %d rows %d", len(registered), len(holdTable))
 	}
 	data, err := os.ReadFile("boundary.go")

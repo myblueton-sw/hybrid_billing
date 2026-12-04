@@ -39,6 +39,9 @@ var fxSettings = []AccessSetting{
 	{"fx_page", "fx-page", "items per page", 100, 1, 1000, func(s *AccessSettings) *int { return &s.FXPage }},
 	{"fx_journal_mib", "fx-journal-mib", "MiB", 256, 1, 1024, func(s *AccessSettings) *int { return &s.FXJournalMiB }},
 	{"fx_journal_reserve_mib", "fx-journal-reserve-mib", "MiB", 16, 1, 1024, func(s *AccessSettings) *int { return &s.FXJournalReserveMiB }},
+	{"fx_workspaces", "fx-workspaces", "workspaces", 1, 1, 4096, func(s *AccessSettings) *int { return &s.FXWorkspaces }},
+	{"fx_manual_deviation_bps", "fx-manual-deviation-bps", "basis points", 200, 1, 10000, func(s *AccessSettings) *int { return &s.FXDeviationBPS }},
+	{"fx_fetch_lookback_days", "fx-fetch-lookback-days", "days", 7, 0, 31, func(s *AccessSettings) *int { return &s.FXLookbackDays }},
 }
 
 func FXSettingList() []AccessSetting { return append([]AccessSetting(nil), fxSettings...) }
@@ -85,7 +88,12 @@ func (s AccessSettings) fxError() string {
 
 func (s AccessSettings) fxLimits() fx.Limits {
 	return fx.Limits{Keys: s.FXKeys, Revisions: s.FXRevisions, Policies: s.FXPolicies, Versions: s.FXVersions, Needs: s.FXNeeds, Snapshots: s.FXSnapshots,
-		Lines: s.FXLines, Digits: s.FXDigits, Page: s.FXPage, Calendars: s.FXCalendars, Holidays: s.FXHolidays, Attempts: s.FXAttempts}
+		Lines: s.FXLines, Digits: s.FXDigits, Page: s.FXPage, Calendars: s.FXCalendars, Holidays: s.FXHolidays, Attempts: s.FXAttempts,
+		Workspaces: s.FXWorkspaces}
+}
+
+func (s AccessSettings) fxBound() fx.Bound {
+	return fx.Bound{BPS: s.FXDeviationBPS, Lookback: s.FXLookbackDays}
 }
 
 type fxJournalSettings struct {
@@ -103,6 +111,9 @@ type fxJournalSettings struct {
 	Page       int    `json:"page"`
 	JournalMiB int    `json:"journal_mib"`
 	ReserveMiB int    `json:"journal_reserve_mib"`
+	Workspaces int    `json:"workspaces"`
+	Deviation  int    `json:"manual_deviation_bps"`
+	Lookback   int    `json:"fetch_lookback_days"`
 	Offset     int    `json:"offset_minutes"`
 	Quanta     string `json:"currency_quanta"`
 }
@@ -115,5 +126,6 @@ func (s AccessSettings) fxJournalSettings() fxJournalSettings {
 	}
 	return fxJournalSettings{Keys: s.FXKeys, Revisions: s.FXRevisions, Attempts: s.FXAttempts, Policies: s.FXPolicies, Versions: s.FXVersions,
 		Calendars: s.FXCalendars, Holidays: s.FXHolidays, Needs: s.FXNeeds, Snapshots: s.FXSnapshots, Lines: s.FXLines, Digits: s.FXDigits,
-		Page: s.FXPage, JournalMiB: s.FXJournalMiB, ReserveMiB: s.FXJournalReserveMiB, Offset: s.FXOffsetMinutes, Quanta: fxQuantaText(list)}
+		Page: s.FXPage, JournalMiB: s.FXJournalMiB, ReserveMiB: s.FXJournalReserveMiB, Workspaces: s.FXWorkspaces, Deviation: s.FXDeviationBPS,
+		Lookback: s.FXLookbackDays, Offset: s.FXOffsetMinutes, Quanta: fxQuantaText(list)}
 }

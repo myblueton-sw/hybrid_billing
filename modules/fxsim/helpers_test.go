@@ -38,7 +38,7 @@ func registry(t testing.TB) *fx.Registry {
 	if err != nil {
 		t.Fatal(err)
 	}
-	limits := fx.Limits{Keys: 1000, Revisions: 5, Policies: 10, Versions: 2, Needs: 300, Snapshots: 100, Lines: 10, Digits: 200, Page: 10, Calendars: 1, Holidays: 10, Attempts: 5}
+	limits := fx.Limits{Keys: 1000, Revisions: 5, Policies: 10, Versions: 2, Needs: 300, Snapshots: 100, Lines: 10, Digits: 200, Page: 10, Calendars: 1, Holidays: 10, Attempts: 5, Workspaces: 1}
 	clock := &moment{at: before}
 	r, err := fx.NewRegistry(profile, limits, clock.read)
 	if err != nil {

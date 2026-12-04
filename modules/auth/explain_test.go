@@ -17,7 +17,7 @@ func requestFor(action Action, workspace string) Request {
 	return Request{Action: action, Kind: InstallationKind, Resource: Resource{WorkspaceID: workspace}}
 }
 
-func TestInstallationActionsAreExactlyTheForty(t *testing.T) {
+func TestInstallationActionsAreExactlyTheFortyFive(t *testing.T) {
 	named := map[Action]bool{"administer_installation": true, "trust_propose": true, "trust_validate": true, "trust_approve": true, "trust_activate": true,
 		"revoke_access_in_bulk": true, "administer_api_clients": true, "administer_modules": true, "approve_modules": true, "stop_modules": true,
 		"administer_channels": true, "approve_channels": true, "stop_channels": true, "reprocess_events": true, "cancel_job": true, "resolve_job_outcome": true,
@@ -27,7 +27,8 @@ func TestInstallationActionsAreExactlyTheForty(t *testing.T) {
 		"run_reconciliation": true, "explain_differences": true, "approve_reconciliation_changes": true,
 		"operate_contract_lifecycle": true, "record_contract_evidence": true, "approve_contract_changes": true,
 		"approve_vm_history_changes": true, "record_vm_billing": true,
-		"author_formulas": true, "run_formula_impact": true, "approve_formula_changes": true, "activate_formulas": true}
+		"author_formulas": true, "run_formula_impact": true, "approve_formula_changes": true, "activate_formulas": true,
+		"maintain_fx_rates": true, "approve_fx_rates": true, "author_fx_policies": true, "approve_fx_changes": true, "activate_fx": true}
 	for action := range actions {
 		if InstallationAction(action) != named[action] {
 			t.Errorf("%s: %v", action, InstallationAction(action))
@@ -38,7 +39,7 @@ func TestInstallationActionsAreExactlyTheForty(t *testing.T) {
 			t.Errorf("%s is not in the catalogue", action)
 		}
 	}
-	if InstallationAction("trust_unknown") || InstallationAction("administer_integrations") || len(named) != 40 {
+	if InstallationAction("trust_unknown") || InstallationAction("administer_integrations") || len(named) != 45 {
 		t.Error("an unknown action is an installation action")
 	}
 	rights := IntegrationRights()
@@ -70,6 +71,9 @@ func TestInstallationActionsAreExactlyTheForty(t *testing.T) {
 	if formulas := FormulaRights(); len(formulas) != 4 || formulas[0] != AuthorFormulas || formulas[1] != RunFormulaImpact || formulas[2] != ApproveFormulaChanges ||
 		formulas[3] != ActivateFormulas {
 		t.Errorf("formula rights %v", formulas)
+	}
+	if fx := FXRights(); len(fx) != 5 || fx[0] != MaintainFXRates || fx[1] != ApproveFXRates || fx[2] != AuthorFXPolicies || fx[3] != ApproveFXChanges || fx[4] != ActivateFX {
+		t.Errorf("fx rights %v", fx)
 	}
 	rights[0] = View
 	if IntegrationRights()[0] != AdministerAPIClients {

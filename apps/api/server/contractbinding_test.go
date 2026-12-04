@@ -81,10 +81,10 @@ func TestEachBindingRuleBrokenAloneRefusesAsStated(t *testing.T) {
 			if got := bindingOfDetail(detail); got != "broken "+c.rule {
 				t.Fatalf("binding %s", got)
 			}
-			suspend := actionOf(detail, "contract.suspend")
+			suspend, resume := actionOf(detail, "contract.suspend"), actionOf(detail, "contract.resume")
 			earliest := actionOf(detail, "contract.end")["earliest"].(string)
-			if suspend["blocked"] != "binding_broken" && suspend["blocked"] != "not_active" {
-				t.Errorf("suspend hint %+v", suspend)
+			if suspend["blocked"] == "binding_broken" || resume["blocked"] != "binding_broken" && resume["blocked"] != "not_suspended" {
+				t.Errorf("suspend hint %+v, resume hint %+v", suspend, resume)
 			}
 			if a := actionOf(detail, "contract.renew"); a["blocked"] != "binding_broken" {
 				t.Errorf("renew hint %+v", a)
@@ -93,9 +93,12 @@ func TestEachBindingRuleBrokenAloneRefusesAsStated(t *testing.T) {
 				t.Errorf("end hint %+v", a)
 			}
 			seq, _ := f.s.lifecycles.Sequence(SampleWorkspace, c.contract)
-			for _, command := range []string{"contract.suspend", "contract.resume", "contract.renew"} {
-				f.code(t, command, f.run(root, command, c.contract, map[string]string{"from": earliest}), http.StatusUnprocessableEntity, string(commands.PrerequisiteFailed))
+			f.code(t, "renew", f.run(root, "contract.renew", c.contract, map[string]string{"from": earliest}), http.StatusUnprocessableEntity, string(commands.PrerequisiteFailed))
+			resumeCode := string(commands.PrerequisiteFailed)
+			if resume["blocked"] == "not_suspended" {
+				resumeCode = string(commands.InvalidStage)
 			}
+			f.code(t, "resume", f.run(root, "contract.resume", c.contract, map[string]string{"from": earliest}), http.StatusUnprocessableEntity, resumeCode)
 			if after, _ := f.s.lifecycles.Sequence(SampleWorkspace, c.contract); after != seq {
 				t.Fatalf("a refused command was written: %d -> %d", seq, after)
 			}

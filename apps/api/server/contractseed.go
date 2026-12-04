@@ -27,12 +27,13 @@ type writeMeta struct {
 }
 
 type contractStore struct {
-	byKey  map[string]*contractMeta
-	writes map[string]writeMeta
+	byKey     map[string]*contractMeta
+	writes    map[string]writeMeta
+	proposals map[string][]*contractProposal
 }
 
 func newContractStore() *contractStore {
-	return &contractStore{byKey: map[string]*contractMeta{}, writes: map[string]writeMeta{}}
+	return &contractStore{byKey: map[string]*contractMeta{}, writes: map[string]writeMeta{}, proposals: map[string][]*contractProposal{}}
 }
 
 func (c *contractStore) get(workspace, id string) *contractMeta {
@@ -144,6 +145,9 @@ func (s *Server) seedContracts() error {
 			entry.Revisions = append(entry.Revisions, revisionRecordOf(organizations.ContractRevision{ContractID: c.id, Revision: uint64(index + 1), WorkspaceID: ws,
 				ProviderRef: "sample-provider-" + c.id[len(c.id)-2:], CustomerID: c.customer, SellerID: c.seller, Path: path, Components: components}))
 		}
+		if err := s.seedBinding(ws, c, entry); err != nil {
+			return err
+		}
 		write := "cw-" + c.id[len(c.id)-2:] + "-seed"
 		if err := s.contractWrite(ws, c.id, write, entry, func() error {
 			_, err := s.lifecycles.Amend(ws, c.id, 0, write, nil, c.events, "", defaultContractPolicy())
@@ -156,24 +160,17 @@ func (s *Server) seedContracts() error {
 				return err
 			}
 		}
-		if err := s.seededBound(ws, c.id); err != nil {
-			return err
-		}
 	}
 	return nil
 }
 
-func (s *Server) seededBound(ws, id string) error {
-	seq, err := s.lifecycles.Sequence(ws, id)
-	if err != nil {
-		return err
+func (s *Server) seedBinding(ws string, c sampleContract, entry contractEntry) error {
+	src := withRevisions{bindingSource: s.orgs}
+	for _, record := range entry.Revisions {
+		src.added = append(src.added, record.revision())
 	}
-	events, err := s.lifecycles.Lifecycle(ws, id, seq)
-	if err != nil {
-		return err
-	}
-	if binding := s.bindingOf(s.contracts.get(ws, id), events); !binding.bound() {
-		return fmt.Errorf("the sample contract %s is not bound: %s", id, binding.Rule)
+	if rule := bindingRule(src, ws, c.id, c.profile, c.events); rule != "" {
+		return fmt.Errorf("the sample contract %s is not bound: %s", c.id, rule)
 	}
 	return nil
 }

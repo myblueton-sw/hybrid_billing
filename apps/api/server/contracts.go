@@ -242,6 +242,7 @@ type contractDetail struct {
 	Actions    map[string]actionRow `json:"actions"`
 	Rights     map[string]bool      `json:"viewer_rights"`
 	Binding    contractBinding      `json:"binding"`
+	Proposals  []proposalRow        `json:"proposals"`
 }
 
 func withdrawable(e contracts.Event, today contracts.Day) bool {
@@ -306,7 +307,7 @@ func (s *Server) readContract(w http.ResponseWriter, r *http.Request) {
 	checks := contractChecks{binding: s.bindingOf(m, events), reference: s.settlementReference(m.workspace, settlement)}
 	detail := contractDetail{Revision: s.Revision(), Today: today.String(), From: period.Start().String(), Until: period.End().String(), Impact: contractImpact,
 		Contract: row, Terms: s.contractTerms(m), Events: []eventRow{}, Segments: []segmentRow{}, Reopenings: settlement.Reopenings,
-		Evidence: []evidenceRow{}, Records: []recordRow{}, Rights: rights, Binding: checks.binding}
+		Evidence: []evidenceRow{}, Records: []recordRow{}, Rights: rights, Binding: checks.binding, Proposals: s.proposalRows(m, answer.User(), rights)}
 	for _, e := range events {
 		blocked, cancel := withdrawHint(events, settlement, e.ID, today, roomOf(s.lifecycleLimits, records), checks.binding.bound())
 		detail.Events = append(detail.Events, eventRow{ID: e.ID, Kind: string(e.Kind), From: e.From.String(), Revision: e.Revision, Withdraw: blocked, Cancel: cancel})
@@ -420,10 +421,10 @@ func (r room) full(reserved bool) bool {
 
 func withdrawHint(events []contracts.Event, settlement contracts.Settlement, id string, today contracts.Day, space room, bound bool) (string, bool) {
 	remaining := []contracts.Event{}
-	allowed := false
+	allowed, lowers := false, false
 	for _, e := range events {
 		if e.ID == id {
-			allowed = withdrawable(e, today)
+			allowed, lowers = withdrawable(e, today), withdrawalLowersBilling(e.Kind)
 			continue
 		}
 		remaining = append(remaining, e)
@@ -435,7 +436,7 @@ func withdrawHint(events []contracts.Event, settlement contracts.Settlement, id 
 		return "settled", false
 	case !validAfter(remaining):
 		return "breaks_lifecycle", false
-	case !bound:
+	case !bound && !lowers:
 		return "binding_broken", false
 	case space.full(false):
 		return "write_limit", false
@@ -533,7 +534,7 @@ func actionsFor(events []contracts.Event, settlement contracts.Settlement, recor
 		if blocked == "" && mustAdd(today, horizonDays).Before(day) {
 			blocked = "horizon"
 		}
-		if blocked == "" && kind != contracts.End && !checks.binding.bound() {
+		if blocked == "" && !lowersBilling(kind) && !checks.binding.bound() {
 			blocked = "binding_broken"
 		}
 		r := row(limited(blocked, space, reservedKind(kind)))
@@ -577,7 +578,7 @@ type lifecycleCommand struct {
 
 func (h lifecycleCommand) Resolve(workspace, target string) (commands.Target, commands.Resolution) {
 	s := h.s
-	if s.lifecycles == nil || s.lifecycles.Failed() {
+	if s.contractsUnavailable() {
 		return commands.Target{}, commands.Unavailable
 	}
 	if workspace != s.bootWorkspace || s.contracts.get(workspace, target) == nil {
@@ -654,13 +655,23 @@ func (h lifecycleCommand) add(ctx commands.Context, m *contractMeta, seq uint64,
 	if !ok || from.Before(today) || mustAdd(today, horizonDays).Before(from) {
 		return nil, refuse(commands.InvalidRequest, "from")
 	}
-	if h.kind != string(contracts.End) {
-		if err := h.s.requireBound(m, seq); err != nil {
+	event := contracts.Event{ID: newEvent(), Kind: contracts.Kind(h.kind), From: from}
+	events, err := h.s.lifecycles.Lifecycle(m.workspace, m.id, seq)
+	if err != nil {
+		return nil, refuse(commands.DependencyUnavailable)
+	}
+	if !lowersBilling(event.Kind) {
+		settlement, err := h.s.lifecycles.Settlement(m.workspace, m.id, seq)
+		if err != nil {
+			return nil, refuse(commands.DependencyUnavailable)
+		}
+		if settlement.State == contracts.Settled || !validAfter(append(append([]contracts.Event{}, events...), event)) {
+			return nil, refuse(commands.InvalidStage)
+		}
+		if err := h.s.requireBound(m, events); err != nil {
 			return nil, err
 		}
 	}
-	event := contracts.Event{ID: newEvent(), Kind: contracts.Kind(h.kind), From: from}
-	var err error
 	if h.s.faulty("contract-amend") {
 		err = contracts.ErrInvalid
 	} else {
@@ -855,7 +866,7 @@ func (s *Server) contractDefinitions() []commands.Definition {
 			Handler: lifecycleCommand{s: s, kind: kind}}
 	}
 	from := commands.Field{Name: "from", Type: commands.Text, Required: true}
-	return []commands.Definition{
+	return append(s.termsDefinitions(), []commands.Definition{
 		define("suspend", from),
 		define("resume", from),
 		define("renew", from),
@@ -871,5 +882,5 @@ func (s *Server) contractDefinitions() []commands.Definition {
 		define("settle", commands.Field{Name: "as_of", Type: commands.Text, Required: true}),
 		define("reopen", commands.Field{Name: "reason", Type: commands.Enum, Required: true,
 			Values: []string{string(contracts.LateSource), string(contracts.LateCredit), string(contracts.Correcting)}}),
-	}
+	}...)
 }

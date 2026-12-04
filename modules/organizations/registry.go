@@ -289,6 +289,34 @@ func (r *Registry) DocumentKey(workspaceID, profileID string) (DocumentKey, erro
 func (r *Registry) AppendContractRevision(revision ContractRevision) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	key := scoped{revision.WorkspaceID, revision.ContractID}
+	history := r.contracts[key]
+	if err := r.admitRevision(revision, history); err != nil {
+		return err
+	}
+	stored := revision
+	stored.Components = append([]Component(nil), revision.Components...)
+	r.contracts[key] = append(history, stored)
+	r.queryChanged(revision.WorkspaceID)
+	return nil
+}
+
+func (r *Registry) CheckContractRevisions(revisions ...ContractRevision) error {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	added := map[scoped][]ContractRevision{}
+	for _, revision := range revisions {
+		key := scoped{revision.WorkspaceID, revision.ContractID}
+		history := append(append([]ContractRevision(nil), r.contracts[key]...), added[key]...)
+		if err := r.admitRevision(revision, history); err != nil {
+			return err
+		}
+		added[key] = append(added[key], revision)
+	}
+	return nil
+}
+
+func (r *Registry) admitRevision(revision ContractRevision, history []ContractRevision) error {
 	if !validID(revision.ContractID) || !validID(revision.WorkspaceID) || !validID(revision.ProviderRef) ||
 		(revision.Path != Direct && revision.Path != Resale) || len(revision.Components) == 0 {
 		return ErrInvalid
@@ -344,18 +372,12 @@ func (r *Registry) AppendContractRevision(revision ContractRevision) error {
 			return ErrInvalid
 		}
 	}
-	key := scoped{revision.WorkspaceID, revision.ContractID}
-	history := r.contracts[key]
 	if len(history) > 0 && (history[0].CustomerID != revision.CustomerID || history[0].ProviderRef != revision.ProviderRef) {
 		return ErrInvalid
 	}
 	if revision.Revision != uint64(len(history))+1 {
 		return ErrConflict
 	}
-	stored := revision
-	stored.Components = append([]Component(nil), revision.Components...)
-	r.contracts[key] = append(history, stored)
-	r.queryChanged(revision.WorkspaceID)
 	return nil
 }
 

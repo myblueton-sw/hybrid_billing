@@ -8,6 +8,7 @@ updated: 2026-12-03
 | Scope | Result |
 | --- | --- |
 | Design (financial, tenant, public contract) | Round 1 CHANGES REQUIRED (policy effective day, settlement recheck, journal atomicity and capacity, single-person term extension); round 2 CHANGES REQUIRED (reserve default, first policy version); round 3 CHANGES REQUIRED (void stranding) resolved by a constant-size void; APPROVE. Recorded in design sections 17 to 19. |
+| Step 5 change review (financial, tenant, public contract) | APPROVE WITH CONDITIONS. Two-person integrity, staleness rechecks, tenant scoping, capacity (closes step 3 C1, C3, C4) and the binding exemption pass; eligibility against revision N-1 accepted for terms approval. |
 | Step 4 change review (tenant, financial, public contract) | APPROVE WITH CONDITIONS. End never blocked; binding rules, tenant equivalence, fail-closed outage, settlement checks and the hint property pass. Deviations 2 to 7 accepted. |
 | Step 3 change review (financial, DBA, public contract) | APPROVE WITH CONDITIONS. Step 2b conditions met; atomicity, fail-closed paths, settings record, replay tenant scoping and the new start refusals pass. |
 | Step 2b change review (financial, DBA) | APPROVE. Replay determinism, recorder ordering, format and pins pass; checking limits only after replay is accepted (fail-closed, recoverable by restoring the earlier setting); `ErrNotPeriod` has no current caller outside the module. |
@@ -55,3 +56,11 @@ updated: 2026-12-03
 - **Seed.** The seed binding check runs after the seed's journal writes, so a failed first start leaves an unchecked seed on the next start: check before writing or recheck the seeded contracts on every start.
 - **Step 7.** `settle_approve` reruns the settle, binding and reference checks against live state, with a test for a reference purged or a binding broken between proposal and approval.
 - **Step 8.** The port's `Bound` uses the same binding rule; document `binding`, `reference_standing`, `coverage`, `owner_standing` and `follow_up_standing` in the OpenAPI `x-reads`.
+**Conditions carried from step 5:**
+
+- **Before O03 offers approval (step 6 or 8).** Revision 1 of a new contract has no in-product approval view: expose pending proposals of contracts without a lifecycle, with terms and eligibility (`/contracts/{id}/proposals`).
+- **Step 6.** `change_propose` and `change_approve` show eligibility gained and lost against the revision in force on the change's `from`; the shortening renew becomes exempt from the binding check once it has `term_end`; `contract.void` carries no binding check; enforce R19 and the 3,660-day horizon.
+- **Still open from step 3 (C2), now also proposal decisions.** Encode the envelope with HTML escaping off and reject control characters in the rationale (a 256-byte reason of `<` refuses a withdrawal or a lost-right close at 128-byte identifiers); revisit admitting decisions to the byte reserve with that fix.
+- **Setting note.** Withdrawn proposals of contracts without a lifecycle keep a `contract_contracts` slot.
+- **Step 7.** Settlement approvals reuse the proposal machinery (digest, sequence moved gives `approval_stale`, lost-right close, rechecks at approval); recheck separation pins and `viewer_may_approve`.
+- **Step 8.** Document `proposals`, the eligibility rows and `viewer_may_approve` in the OpenAPI `x-reads`.

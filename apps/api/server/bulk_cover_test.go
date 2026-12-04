@@ -183,7 +183,7 @@ func TestProposalStoresCoverEveryProposingNamespace(t *testing.T) {
 	for _, store := range fallibleProposalStores {
 		known[store.prefix] = true
 	}
-	exempt := map[string]string{"contract": "lifecycle events, no proposer awaiting approval", "bulk_revocation": "drafts change no access", "target_list": "fixed target lists change no access and await no approval", "view_group": "its proposals are relationship plans, counted under relationship"}
+	exempt := map[string]string{"bulk_revocation": "drafts change no access", "target_list": "fixed target lists change no access and await no approval", "view_group": "its proposals are relationship plans, counted under relationship"}
 	for id := range f.s.mutating {
 		namespace, verb, _ := strings.Cut(id, ".")
 		if !strings.Contains(verb, "propose") && !strings.Contains(verb, "request") && !strings.Contains(verb, "withdraw") && verb != "discard" {

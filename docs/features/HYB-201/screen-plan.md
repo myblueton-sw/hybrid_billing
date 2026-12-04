@@ -135,3 +135,16 @@ EN terms: Daily usage record (aggregate), Usage statement (Energy / Capacity), S
 
 - ui-designer review of the 13b console change: CHANGES REQUIRED (codes shown raw, bare dashes, focus after open, back and paging, and an unchecked usage period), corrected in the step's single commit; re-review PASS, with five small notes also taken (expired-window disclosure wording, a dead CSS rule, the shared field-error style, a reason code that no read emits, and the first-page button staying mounted while loading).
 - Not verified: the focus moves need a runtime browser check; static render tests cover only their markup. Korean and Arabic copy stays a draft pending TW and native-language review. Owner browser verification of populated states is NOT_RUN (F1).
+
+### Step 13c implementation notes
+
+- `intervals` works: Awaiting approval (proposals read with `family=aggregate`, integer-offset pager), Propose (Asset and Day fields checked before review; the proposal ID `agg-` + day + 6 hex is generated when "Review proposal" opens the panel and reused for retries) and Approved records (aggregates read for one asset, taken from the `asset` parameter or the records form).
+- The decision panel opens below the awaiting table for one row at a time. Approve sends `proposal` and `digest`; Withdraw sends `proposal`. The expected revision is the proposals read's `server_revision`, read again just before sending. Without Approve VM history changes the row and the Propose section say which right is needed instead of offering the action.
+- Strings added beyond this plan: the empty states, "Showing {from}–{to} of {total}.", the field hints and errors, the panel notes for propose, approve and withdraw, "Not approved: you proposed this…", the withdraw refusal and outcome, the outcome for a proposal closed because its proposer lost the right, "Current" for an approved record with no standing, "Replaced by a later revision" for the superseded state and standing, a "Billing zone:" line under a record day cut in a zone other than the header's, and the day column header "Day ({zone})".
+- After propose, approve or withdraw, the sources read is fetched again in the background; the tab stays mounted and keeps its outcome notice, so the work summary's proposal count updates.
+
+### Step 13c review outcome
+
+- ui-designer review of the 13c console change: CHANGES REQUIRED for two refusal texts (the limit text named statement limits, and the dependency text named energy uses and overlap checks that propose, approve and withdraw never meet), corrected with the reviewer's exact copy. Non-blocking notes also taken: background reload of the sources read, an empty Day field, the waiting-time hint wording, no unlabelled digest in the awaiting table, "Day ({zone})" headers, plain end-aligned revision numbers, and "Current" / "Replaced by a later revision" standings.
+- Proposer identity checked: the session read returns `answer.User()` as `user`, the command context's `User` is the same `call.Answer.User()`, and the proposals read returns the stored proposer from that context, so the own-proposal comparison uses one identifier.
+- Not verified: focus moves and live command flows (step-up, sending, server refusals) need a runtime browser check. Korean and Arabic copy stays a draft. Owner browser verification of populated states is NOT_RUN (F1).

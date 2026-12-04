@@ -58,3 +58,41 @@ export const usageBody = {
     used: [{ quantity: "cpu_used", unit: "MHz-s", result: "incomplete", reasons: ["counter_gap"], covered: 80000, uncovered: 6400, total: "" }],
   },
 };
+
+const digest = "9f2c4a1be07d55aa31c0d9e8f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4";
+
+export const proposalsBody = {
+  proposals: [
+    {
+      family: "aggregate", kind: "aggregate", proposal: "agg-2026-12-02-a1b2c3", proposer: "admin-2", proposed: "2026-12-03T09:30:00Z", digest, asset: "vm-1", day: "2026-12-02",
+      summary: { configuration_result: "complete", configuration_reasons: [], energy_result: "settled", energy_reasons: ["boundary_settled"], revision: 1, supersedes: "" }, stated: {},
+    },
+    {
+      family: "aggregate", kind: "aggregate", proposal: "agg-2026-12-02-d4e5f6", proposer: "admin-1", proposed: "2026-12-03T10:00:00Z", digest: "short", asset: "host-1", day: "2026-12-02",
+      summary: {}, stated: {},
+    },
+  ],
+  total: 27, after: 0, limit: 25, server_revision: "r12",
+};
+
+export const recordsBody = {
+  aggregates: [
+    {
+      id: "agg-2026-11-30-0a0b0c", state: "superseded", standing: "", proposer: "admin-1", approver: "admin-2", approved: "2026-12-01T08:00:00Z",
+      aggregate: { asset: "vm-1", day: "2026-11-30", zone: "UTC", revision: 1, result: { configuration: { result: "complete" }, energy: { result: "incomplete" } } },
+    },
+    {
+      id: "agg-2026-11-30-1a1b1c", state: "approved", standing: "superseded_pending", proposer: "admin-2", approver: "admin-1", approved: "2026-12-02T08:00:00Z",
+      aggregate: { asset: "vm-1", day: "2026-11-30", zone: "UTC", revision: 2, supersedes: "agg-2026-11-30-0a0b0c", result: { configuration: { result: "complete" }, energy: { result: "settled" } } },
+    },
+    {
+      id: "agg-2026-12-01-2a2b2c", state: "approved", standing: "raw_evicted", proposer: "admin-1", approver: "admin-2", approved: "0001-01-01T00:00:00Z",
+      aggregate: { asset: "vm-1", day: "2026-12-01", zone: "UTC", revision: 1, result: { configuration: { result: "not_applicable" }, energy: { result: "" } } },
+    },
+    {
+      id: "agg-2026-12-02-3a3b3c", state: "approved", standing: "", proposer: "admin-2", approver: "admin-1", approved: "2026-12-03T08:00:00Z",
+      aggregate: { asset: "vm-1", day: "2026-12-02", zone: "UTC", revision: 1, result: { configuration: { result: "complete" }, energy: { result: "complete" } } },
+    },
+  ],
+  total: 4, after: 0, limit: 25, server_revision: "r12",
+};

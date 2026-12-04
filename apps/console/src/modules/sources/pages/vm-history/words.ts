@@ -63,6 +63,23 @@ export const reasonWords: Words = {
   unbilled_seconds: ["Accepted unbilled seconds", "청구하지 않기로 승인된 초", "ثوانٍ مقبولة دون فوترة"],
 };
 
+export const resultWords: Words = {
+  complete: ["Complete — billable", "완전 — 청구 가능", "مكتمل — قابل للفوترة"],
+  settled: ["Settled — billable", "정산됨 — 청구 가능", "مُسوّى — قابل للفوترة"],
+  incomplete: ["Incomplete — not billable", "불완전 — 청구 불가", "غير مكتمل — غير قابل للفوترة"],
+  not_applicable: ["Not applicable", "해당 없음", "لا ينطبق"],
+};
+
+export const recordStateWords: Words = {
+  approved: ["Approved", "승인됨", "معتمد"],
+  superseded: ["Replaced by a later revision", "이후 개정으로 대체됨", "استُبدل بمراجعة لاحقة"],
+};
+
+export const standingWords: Words = {
+  superseded_pending: ["Needs action: Changed after approval — a new revision is needed.", "조치 필요: 승인 후 변경됨 — 새 개정이 필요합니다.", "يلزم إجراء: تغيّر بعد الاعتماد — يلزم إصدار مراجعة جديدة."],
+  raw_evicted: ["Raw readings removed — record no longer usable.", "원본 측정값 삭제됨 — 더 이상 사용할 수 없는 기록입니다.", "أُزيلت القراءات الأولية — لم يعد السجل صالحاً للاستخدام."],
+};
+
 export function word(l: Locale, words: Words, code: string, values: Record<string, string> = {}): string | null {
   const w = words[code];
   if (!w) return null;

@@ -981,3 +981,38 @@ Financial, tenant, DBA and public-contract design review of section 11 (ce72c823
 5. All three reads keep requiring `organization` outside the installation workspace, and keep the 404 for another workspace's source.
 
 **Conditions for 12d-3.** A `None` entry or an unclaimed key keeps the day, and the property checks both the claims and the step 11 record rule. `Evict` stays unwired until D06 and step 11 C3 and C6.
+
+## Step 12d-1 review carry-forwards
+
+Financial, tenant and DBA review of step 12d-1 (5dd4d45b, plus the follow-up tests): APPROVE WITH CONDITIONS.
+
+**What the review confirmed.**
+
+- **Double billing.** The claim rule matches the design. The disjoint-seconds precondition is enforced at citation time, not only tested.
+- **Replay.** Replay rechecks every billed amount and claim, without asking any port or clock.
+- **Rounding and scoping.** The floor arithmetic matches an independent oracle, and ids and organisations are scoped to the workspace.
+- **Measurement.** At 15,500 VM-days the seal took 0.23–0.75 s, so the default stays.
+
+**Deviations accepted.**
+
+- A mismatched draft is refused `facts_changed`.
+- A new code, `seconds_not_disjoint`, refuses keys that do not hold disjoint seconds.
+
+**Applied before merge.**
+
+- A test reaches the `RecordBound` refusal and shows that nothing is appended.
+- A test shows that zone-change straddled hours are excluded and never cited or claimed.
+
+**Conditions for 12d-2.**
+
+1. The energy seal refuses an id equal to a quantity statement id or one of its line ids, before `vmhistory.quantity_seal` is wired.
+2. The `vm_quantity_statement_vm_days` setting (31–200,000, 0 for the default).
+3. Capacity rows and raised defaults, with a start error that names the setting and its minimum.
+4. Error mapping:
+   - `facts_changed`, `seconds_not_disjoint` and `quantity_basis_unsupported` → `invalid_stage`;
+   - `quantity_unavailable` → 503 with retry.
+5. A `capacity_exhausted` test for quantity seals.
+6. The guard test against server calls to `QuantityLines` or `vmStatementLine` until owner questions 3, 4, 10 and 11 are answered, and a measurement of claim-index memory.
+7. Both draft reads return the digest each seal accepts.
+
+**Conditions for 12d-3.** The "claimed in full" rule reads the claim index: every keyed entry of the cited aggregate revision is claimed, and any day with a `None` entry is kept. The eviction property is extended as designed.

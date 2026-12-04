@@ -311,6 +311,8 @@ type Limits struct {
 	MaxGap     int64
 	Workspaces int
 	Placements int
+
+	QuantityVMDays int `json:",omitempty"`
 }
 
 const (
@@ -320,7 +322,8 @@ const (
 
 func (l Limits) valid() bool {
 	return l.Sources > 0 && l.Assets > 0 && l.Spans > 0 && l.Counters > 0 && l.Readings > 0 && l.Batch > 0 && l.Page > 0 && l.MaxPeriod <= longestPeriod && l.MaxGap > 0 && l.MaxGap <= int64(l.MaxPeriod/time.Second) &&
-		l.Workspaces >= 0 && l.Placements >= 0
+		l.Workspaces >= 0 && l.Placements >= 0 &&
+		(l.QuantityVMDays == 0 || l.QuantityVMDays >= MinQuantityVMDays && l.QuantityVMDays <= MaxQuantityVMDays)
 }
 
 func (l Limits) withDefaults() Limits {

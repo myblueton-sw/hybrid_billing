@@ -77,6 +77,8 @@ type Op struct {
 	Attribution *Attribution `json:"attribution,omitempty"`
 	Statement   *Statement   `json:"statement,omitempty"`
 	Eviction    *Eviction    `json:"eviction,omitempty"`
+
+	Quantity *QuantityStatement `json:"quantity,omitempty"`
 }
 
 type Recorder interface {

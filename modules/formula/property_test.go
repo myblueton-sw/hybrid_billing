@@ -766,7 +766,7 @@ func TestTheSourceUsesNoFloatingPointRunsNothingAndHasNoComments(t *testing.T) {
 			}
 		}
 	}
-	if read != 6 {
+	if read != 8 {
 		t.Fatalf("files read: %d", read)
 	}
 }

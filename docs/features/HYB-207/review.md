@@ -283,3 +283,171 @@ Independent read-only financial change review of 28a7961d: APPROVE WITH CONDITIO
   - Rating holds the rule on any unknown declared row value before calling `EvaluateRows`, including a value only in an untaken branch.
   - Pass only the declared rows, since the work budget does not count row parsing.
   - Refuse the binding when `Work(target, Lines)` exceeds the recorded work.
+
+# Step 3. Text syntax
+
+Author's verification on 2026-12-03, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb2073`, branch `feat/HYB-207-step3` from main `2b6083e6`. The independent public contract and security review has not run yet.
+
+## What changed
+
+- `syntax.go`: `Parse(profile, limits, textBytes, text) (Set, *SyntaxError, error)` and `SyntaxError{Code, Offset}`. Codes `syntax_unexpected`, `syntax_byte` and `syntax_too_long` are new; `too_large` and `too_deep` are the HB-206 codes. `MinTextBytes` 256 and `MaxTextBytes` 4,096 bound `textBytes` (`formula_text_bytes`, design 4.10).
+- `print.go`: `Print(set) string`.
+- No change to compile, evaluation, digests, the registry, rating, the server or `packages/primitives`.
+
+## Grammar as implemented
+
+The grammar of design 4.5, with these readings:
+
+- A statement keyword, `target`, `rank`, `output`, `quantum`, `mode` and a type word are recognised only where the grammar expects them, so any of them can be a name, a target or a formula identifier.
+- `num(N)` is a `number` constant. `num(N, number)` parses to the same tree and prints as `num(N)`.
+- Every call has exactly the arity of its kind: two for `add`, `sub`, `mul`, `div`, `min`, `max`, `gross_up`, `lt`, `le` and `eq`; three for `if`; one for `sum`. A missing or extra operand is `syntax_unexpected` at the token where it shows.
+- Parse refuses at the token everything `structure` would call malformed in one statement: a name, target, identifier or unit that is not a valid identifier; a currency other than three capital letters; a rank other than 1 to 999 written without a sign or leading zero; a quantum outside the quantum table or not readable under the profile; an unknown mode; a number the profile cannot read. Duplicate names and the counts of variables and formulas stay with `Compile` (`malformed`, `too_many`).
+- Parse returns statements in text order. `Print` sorts.
+
+## Bounds and errors
+
+1. Configuration: a profile or limits that are not valid, or `textBytes` outside 256 to 4,096, return `ErrInvalid`.
+2. A text longer than `textBytes` is `syntax_too_long` at offset 0 before any byte is read.
+3. The lexer reads one token ahead and allocates no token list. A word longer than 128 bytes (the identifier limit) is `syntax_unexpected` at its first byte. A byte outside words, punctuation and the four whitespace bytes is `syntax_byte` at that byte.
+4. A number token longer than 64 bytes is refused before `decimal.Parse`.
+5. Nodes are counted per formula in preorder, as `structure` counts them. At each call the node count is checked first (`too_large`), then the depth (`too_deep`), both before any operand is read. Recursion therefore stops at `Limits.Depth` + 1 frames, at most 101.
+6. Errors are reported in text order. A token is checked before the lexer moves past it, so an earlier error always wins over a later one.
+7. When the canonical print of the parsed set is longer than `textBytes`, the result is `syntax_too_long` at offset 0. A successful parse therefore always prints within the limit.
+8. `SyntaxError.Error()` is `formula syntax <code> at byte <offset>`. It carries no text from the input.
+
+## Canonical form
+
+- Statements are printed in digest order: variables by name, rows by name, then formulas by identifier. Each statement is on its own line and ends with `;`.
+- Words are separated by single spaces, ` = ` precedes the expression, and operands are separated by `", "`. There is no space inside parentheses, and a `price` type prints as `price(CUR, unit)`.
+- Number text keeps its written form, so `1.5` and `1.50` give different content digests.
+  - The digest already treated the two as different contents, and `TestNumberTextKeepsItsWrittenForm` pins this.
+  - Each spelling is its own revision and is approved separately.
+  - Normalising number text would change the digests, so it would need a new semantics label.
+- `Print(Parse(text))` is a fixed point. For a valid set, `Parse(Print(set))` gives the same content digest, and its `structure` copy equals the original copy.
+
+## Results
+
+- **Example tests** (`syntax_test.go`):
+  - A literal grammar table covers each statement, each type form, each of the twelve operators, typed and untyped constants, `num(N, number)`, a reference, loose whitespace including tab and CRLF, statements printed in digest order, keywords used as names, and identifiers containing every word byte. Each case is checked to print canonically and to be a fixed point, and one parsed tree is compared field by field.
+  - 44 refusals, each pinned with its code and offset. They include:
+    - bytes outside the set: `$`, `#`, `+`, non-ASCII, NUL and vertical tab;
+    - every misplaced keyword or punctuation mark;
+    - wrong arity for `add`, `if` and `sum`;
+    - ranks 0, 01, 1000 and -1;
+    - an unknown quantum or mode, an unreadable number, and a number beyond the profile;
+    - infix text and a comment;
+    - end of text;
+    - ordering between an unexpected token and a byte outside the set, in both orders.
+  - The text limit: 256 bytes are accepted, and 257 bytes are refused before a leading `$` is read. The same holds at 4,096 and 4,097. A limit of 255 or 4,097 is `ErrInvalid`, as are invalid limits and an invalid profile.
+  - The canonical print: a 244-byte text whose print is 257 bytes is refused, and a print of exactly 256 bytes is accepted.
+  - Nodes and depth at the limit and one beyond:
+    - depth inside `sum`, inside an `if` branch, inside a comparison, and inside a `sum` inside an `if`;
+    - nodes inside a `sum`;
+    - a node that exceeds both limits, which gives `too_large` as `Compile` does;
+    - nodes counted per formula, not across formulas.
+    - Each case gives the same code from `Compile`.
+  - 100,000 nested calls give `syntax_too_long` through `Parse`. Fed to the internal parser without the byte limit, they give `too_deep` at byte 63 + 4 × `Depth`, and the parser read no further. 800 nested `sum` calls within 4,096 bytes give `too_deep`.
+  - A 64-byte number is accepted under a profile wide enough for 65 bytes, and a 65-byte number is refused.
+  - A 128-byte identifier and unit are accepted, and 129 bytes are refused.
+  - Error text never contains the input.
+  - The step 2a review condition: an `if` nested inside a comparison branch, together with `if` under `if`, prints its operands in order. It round-trips to the same digest, the operands are checked by position, and swapped branches change the digest.
+  - The step 2b review conditions:
+    - `sum` round-trips;
+    - rows print sorted after the variables and re-parse to the same digest from any order;
+    - a set whose only v2 feature is a row prints and labels `formula_v2`, and differs from the same name declared as a variable;
+    - the whole-volume example re-parsed from its print evaluates to 8,008 at 1,001.
+  - `Print` leaves the caller's slices in their order.
+  - A quantum outside the profile's scale is refused at its offset.
+  - A set whose only v2 feature is a row statement prints, re-parses, and the parsed set is labelled `formula_v2`. The test asserts the label on the `structure` copy and in the evaluation result, and checks that the digest is unchanged (`TestARowAloneIsLabelledV2AfterAPrintAndAParse`).
+- **Properties** (`syntax_property_test.go`):
+  - 20,000 sets with seed 2075, generated by the HB-206, 2a and 2b grower in turn: v1, with conditionals, and with rows, sums and conditionals.
+    - Declarations are shuffled, ranks run from 1 to 999, every quantum and mode appears, and the identifiers and targets include keywords.
+    - `Print` does not depend on the order of declaration.
+    - `Parse(Print(set))` returns the same print, the same content digest, the same label and an equal `structure` copy.
+    - The same print with random whitespace, which can be none next to punctuation, and with random `, number` added to untyped constants, parses to the same print.
+    - Counts: 8,978 sets labelled v1 and 11,022 labelled v2; 19,998 round trips through whitespace-changed text. Two whitespace-changed texts were over the limit and skipped. No print was over 4,096 bytes, so that branch was not reached here; the example tests cover it.
+  - 10,000 single-formula sets with seed 2076 under random `Nodes` 1 to 30 and `Depth` 1 to 6. Parsing the print gives the code `structure` gives, or none when `structure` gives none: 4,058 accepted, 4,156 `too_deep` and 1,786 `too_large`.
+  - 20,000 printed sets with seed 2077 and one to three random mutations: byte deletion, insertion from an alphabet of punctuation, control and non-ASCII bytes, random byte replacement, slice duplication and slice deletion. Each mutated text is either refused or parsed. A refusal must carry a known code, an offset within the text and no content. It is also checked by code:
+    - `syntax_byte` points at a byte outside the set;
+    - `too_large` and `too_deep` point at a call word;
+    - `syntax_unexpected` points at a token start or the end;
+    - `syntax_too_long` is at offset 0.
+    - A parsed text must print within the limit as a fixed point, with equal `structure` findings and an equal digest.
+    - Counts: 621 parsed, 16,931 `syntax_unexpected`, 2,433 `syntax_byte`, 12 `too_deep` and 3 `syntax_too_long`.
+- **Fuzzing** (`syntax_fuzz_test.go`): `FuzzParse` applies the same checks as the mutation property, with `Nodes` 60 and `Depth` 10.
+  - The seed corpus has ten `f.Add` seeds and ten committed files under `testdata/fuzz/FuzzParse`.
+  - The first 60 s run found a defect in the test's own offset check: whitespace between a call word and `(` was read as part of the word. The parser was correct. The check was fixed, and the input is kept as `space_before_call`.
+  - Then `go test -run '^$' -fuzz '^FuzzParse$' -fuzztime 60s ./modules/formula/` passed: 5,467,480 executions, with 97 entries in the corpus cache at the end.
+  - A second 90 s run passed: 11,495,533 executions on 11 workers, with 110 entries in the cache.
+  - The execution rate stalled for about 10 s in both runs and then resumed; no failure or hang was reported.
+- **Commands.** `gofmt -l modules packages` returned nothing. `go vet ./modules/...` and `go build ./...` were clean. `go test -race -count=1 ./modules/formula/...` passed in 97.7 s. The source scan's file count moves from six to eight.
+
+## Hand mutants
+
+A script outside the repository applied 50 mutants in place. For each it ran `go test -count=1 ./modules/formula/` and restored the file. 47 were killed and 3 survived as equivalent.
+
+- **Second pass.** Two first versions did not compile: mode not checked, and print operands reversed. They were rewritten in a form that compiles, and both were killed.
+- **Killed after a new test.** "Quantum not read under the profile" survived the first pass, because every quantum in the table was readable under the test profile. `TestAQuantumIsReadUnderTheProfile` now refuses `0.001` under a profile of scale 2, and the mutant is killed.
+- **Survived, equivalent (3).**
+  - The lexer's 128-byte word limit off by one.
+  - `validID` not checked for `var` names.
+  - `validID` not checked for units.
+
+  The word bytes are exactly the identifier bytes, so in each case the other check refuses the same word at the same offset with the same code. The checks are kept as a second guard.
+- **Killed mutants by gate:**
+  - **Text bounds:** the text limit off by one; the print length not checked; the `textBytes` range at either end; profile or limits not checked.
+  - **Node and depth bounds:**
+    - nodes or depth off by one, or checked one early;
+    - either check removed;
+    - depth checked before nodes;
+    - the count not reset per formula;
+    - depth not increased;
+    - the `too_deep` offset moved;
+    - the `too_large` code changed.
+  - **Tokens:**
+    - the number length off by one, or not checked;
+    - the number not read under the profile;
+    - the quantum table or profile not checked;
+    - ranks with a leading zero or four digits;
+    - mode, currency or typed constant not checked;
+    - arity fixed at two;
+    - operands reversed;
+    - `syntax_byte` reported as unexpected, or at the wrong offset;
+    - tab or CR not whitespace;
+    - `=` not punctuation;
+    - the end offset moved;
+    - rows read as variables;
+    - the error text without its offset;
+    - `:` not a word byte.
+  - **Print:**
+    - variables or formulas not sorted;
+    - the `number` type printed;
+    - `,` without a space;
+    - price unit and currency swapped;
+    - rows before variables;
+    - rows printed as variables;
+    - no newline after a formula;
+    - operands reversed.
+
+## Deviations from the design
+
+- The signature is `Parse(profile, limits, textBytes, text) (Set, *SyntaxError, error)`. Design 4.5 has `Parse(profile, limits, text) (Set, *SyntaxError)`. `formula_text_bytes` is an installation setting, not part of `Limits`, which revisions will record in step 4, so it is passed separately. The third return value is `ErrInvalid` for a configuration that is not valid, which is not a syntax error and has no offset.
+- Parse checks the canonical print against `textBytes` itself. Design 4.5 places that check in `formula.parse` and `formula.draft`; the server still needs it in step 6 for a draft given as a tree.
+- Parse refuses, at their token, the per-statement errors that `structure` calls `malformed`, and fixes call arity. Design 4.5 lists the codes but does not say which semantic checks happen in Parse.
+- An identifier longer than 128 bytes is refused by the lexer with `syntax_unexpected`, before the parser sees it.
+
+## Not verified
+
+- The independent public contract and security review.
+- Fuzzing beyond the two runs above. Coverage-guided fuzzing on platforms other than macOS arm64.
+- Operating systems other than macOS.
+- The full `go test -race ./...` and the server suite. Nothing outside `modules/formula` imports it.
+
+### Step 3 review outcome
+
+Public-contract and security review of 02240d36 (with the follow-up tests): APPROVE WITH CONDITIONS. The parser is bounded and linear, has no panic path and accepts nothing Compile reads differently; the four deviations are accepted. Pre-merge conditions met: the commit is retitled at squash, the row-only `formula_v2` literal test and the written-form number property are added, and the full server suite is not run because no package outside `modules/formula` imports it (the change cannot alter server behaviour); `go build ./...` and `-race` on the module are run.
+
+**Conditions for steps 4 to 6.**
+
+- **Step 4.** The journal draft record carries the canonical print; `Restore` re-parses it with the recorded `textBytes` and limits, not the current ones, and requires the same content digest.
+- **Step 6.** `formula.draft` accepts text only, and any tree path applies `len(Print(set)) <= formula_text_bytes`; `formula.parse` and `draft` return only the code and offset of a `SyntaxError`, in responses and logs; `textBytes` comes from `formula_text_bytes`, and the 4,096 command value cap is not raised for this field; the command contract tests pin the error codes and offsets.

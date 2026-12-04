@@ -345,7 +345,7 @@ func TestTypeRules(t *testing.T) {
 			allowed[same][[2]Type{kind, kind}] = kind
 		}
 	}
-	if len(allowed) != len(operations) {
+	if len(allowed) != len(arity)-len(conditionals) {
 		t.Fatalf("operations: %d", len(allowed))
 	}
 	counted := 0

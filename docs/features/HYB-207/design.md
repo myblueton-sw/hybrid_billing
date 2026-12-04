@@ -126,7 +126,7 @@ Written on 2026-12-03 in `/private/tmp/hyb207` (branch `design/HYB-207`, main `0
 - New type kind `condition`, the type of `lt`, `le` and `eq`, usable only as the first operand of `if`; a variable, constant, output or other operand of kind `condition` is `type_mismatch` (a declared `condition` type is `malformed`).
 - `lt(a, b)`, `le(a, b)`, `eq(a, b)`: exactly two operands of equal type, compared exactly. `if(c, x, y)`: exactly three operands, `c` a condition, `x` and `y` of equal type, giving that type.
 - Evaluation follows R4. `eq` on money compares the values the tree holds (a referenced amount is rounded, R5).
-- Whole-volume example: `if(le(sum(var(quantity)), num(1000)), mul(sum(var(quantity)), num(10, price(KRW, gb))), mul(sum(var(quantity)), num(8, price(KRW, gb))))`.
+- Whole-volume example: `if(le(sum(var(quantity)), num(1000, quantity(gb))), mul(sum(var(quantity)), num(10, price(KRW, gb))), mul(sum(var(quantity)), num(8, price(KRW, gb))))`.
 
 ## 4.3 Row scope and pool sums (D, step 2b)
 

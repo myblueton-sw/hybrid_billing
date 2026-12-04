@@ -88,12 +88,13 @@ var productions = map[Type][][3]interface{}{
 }
 
 type grower struct {
-	random    *rand.Rand
-	depth     int
-	reference Type
-	refers    bool
-	fresh     bool
-	declared  []Variable
+	random       *rand.Rand
+	depth        int
+	reference    Type
+	refers       bool
+	fresh        bool
+	conditionals bool
+	declared     []Variable
 }
 
 func (g *grower) leaf(kind Type, margin bool) Node {
@@ -120,6 +121,9 @@ func (g *grower) node(kind Type, depth int, margin bool) Node {
 	if depth >= g.depth || g.random.Intn(5) == 0 {
 		return g.leaf(kind, margin)
 	}
+	if g.conditionals && depth+2 <= g.depth && g.random.Intn(4) == 0 {
+		return g.choice(kind, depth, margin)
+	}
 	switch pick := g.random.Intn(8); {
 	case pick < 4:
 		return op([]string{NodeAdd, NodeSub, NodeMin, NodeMax}[pick], g.node(kind, depth+1, false), g.node(kind, depth+1, false))
@@ -135,6 +139,7 @@ type oracle struct {
 	digits int
 	seen   *big.Rat
 	reason string
+	met    map[string]int
 }
 
 func (o *oracle) fits(value *big.Rat) (*big.Rat, string, bool) {
@@ -156,6 +161,8 @@ func (o *oracle) eval(node Node) (*big.Rat, string, bool) {
 		return o.values[node.Name], "", false
 	case NodeReference:
 		return o.seen, o.reason, false
+	case NodeIf:
+		return o.choose(node)
 	}
 	left, reason, over := o.eval(node.Operands[0])
 	if over || reason != "" {

@@ -35,6 +35,13 @@ func (r *run) divided(left, right exact.Fraction) (exact.Fraction, string, error
 	return r.within(value)
 }
 
+func truth(holds bool) exact.Fraction {
+	if holds {
+		return exact.Whole(1)
+	}
+	return exact.Whole(0)
+}
+
 func (r *run) eval(s *step) (exact.Fraction, string, error) {
 	switch s.kind {
 	case NodeConstant:
@@ -47,6 +54,15 @@ func (r *run) eval(s *step) (exact.Fraction, string, error) {
 	case NodeReference:
 		result := r.results[s.formula]
 		return result.seen, result.reason, nil
+	case NodeIf:
+		test, reason, err := r.eval(s.test)
+		if err != nil || reason != "" {
+			return exact.Fraction{}, reason, err
+		}
+		if test.Sign() != 0 {
+			return r.eval(s.left)
+		}
+		return r.eval(s.right)
 	}
 	left, reason, err := r.eval(s.left)
 	if err != nil || reason != "" {
@@ -68,6 +84,12 @@ func (r *run) eval(s *step) (exact.Fraction, string, error) {
 			return exact.Fraction{}, ReasonDivideByZero, nil
 		}
 		return r.divided(left, right)
+	case NodeLt:
+		return truth(left.Less(right)), "", nil
+	case NodeLe:
+		return truth(!right.Less(left)), "", nil
+	case NodeEq:
+		return truth(!left.Less(right) && !right.Less(left)), "", nil
 	case NodeMin:
 		if right.Less(left) {
 			return r.within(right)
@@ -182,7 +204,7 @@ func (c *Compiled) Evaluate(target string, inputs []Input) (Result, error) {
 		}
 		r.results[index] = result
 	}
-	out := Result{Semantics: Semantics, ProfileID: c.profile.ID(), ProfileRevision: c.profile.Revision(), Target: target, Outcome: r.outcome(chosen), Reached: []Outcome{}}
+	out := Result{Semantics: c.semantics, ProfileID: c.profile.ID(), ProfileRevision: c.profile.Revision(), Target: target, Outcome: r.outcome(chosen), Reached: []Outcome{}}
 	for index := range c.units {
 		if needed[index] && index != chosen {
 			out.Reached = append(out.Reached, r.outcome(index))

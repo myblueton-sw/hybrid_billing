@@ -1,13 +1,14 @@
 import { useState } from "react";
 import type { Locale } from "../../../../shared/types";
 import type { PluginInstall, PluginVersion } from "../../../../service/integrations";
-import { k, storageText } from "./live-copy";
+import { k } from "./live-copy";
+import { SentenceRef } from "../../../../shared/state-view/TechnicalRef";
 import {
   blockerPolicy, capabilityOf, changeKey, frozenValues, installOf, keepDraft, draftOf, pendingNow, pluginIds, pluginTarget, proposeOffer, proposeValues, refusedNow, existingProposal,
   refusedByList, refusedLicense, refusedValues,
   type Change, type ChangeKind, changeKinds,
 } from "./live-model";
-import { Code, Known, ListOr, MarkText, Num, Prose, UnknownCode, Who, fsi, ltr, stamp } from "./live-format";
+import { Code, Known, ListOr, MarkText, Num, Prose, StorageText, UnknownCode, Who, fsi, ltr, stamp } from "./live-format";
 import { CommandForm, RowNote, blockerLines, plain, useOpen, type Blocker, type Shared } from "./LiveCommand";
 import { LicenseLine, Marked, Proposals, keptLicenseText } from "./LiveProposals";
 import { installApplies, lostAny, lostRight } from "./live-rights";
@@ -150,9 +151,15 @@ function Licenses({ l, page }: Shared) {
   );
 }
 
-function ChangeText({ l, c }: { l: Locale; c: Change }) {
+function ChangeText({ l, c, plain = false }: { l: Locale; c: Change; plain?: boolean }) {
   const [before, after = ""] = k.change(l, c.kind, "\u0000").split("\u0000");
-  return <>{before}{c.version ? ltr(c.version) : null}{after}</>;
+  return (
+    <SentenceRef l={l} code={plain || k.changeKnown(c.kind) ? "" : c.kind}>
+      {before}
+      {c.version ? ltr(c.version) : null}
+      {after}
+    </SentenceRef>
+  );
 }
 
 function initialChange(plugin: string): Change | null {
@@ -227,7 +234,7 @@ function Propose({ plugin, ...shared }: Shared & { plugin: string }) {
                     type="radio" name={id + "-change"} id={n === 0 ? id + "-first" : undefined} checked={!!chosen && changeKey(chosen) === changeKey(o)}
                     onChange={() => pickChange(o)}
                   />
-                  <span><ChangeText l={l} c={o} /></span>
+                  <span><ChangeText l={l} c={o} plain /></span>
                 </label>
               ))}
               {notes}
@@ -243,7 +250,7 @@ function Propose({ plugin, ...shared }: Shared & { plugin: string }) {
                 <dt>{k.factInstalled(l)}</dt>
                 <dd>{install ? <><Known l={l} value={install.version} /> · <Code l={l} value={install.state} say={k.installState} /></> : k.notInstalled(l)}</dd>
               </div>
-              {chosen?.kind === "remove" && current && <div><dt>{k.storageAfterRemoval(l)}</dt><dd>{storageText(l, current.storage)}</dd></div>}
+              {chosen?.kind === "remove" && current && <div><dt>{k.storageAfterRemoval(l)}</dt><dd><StorageText l={l} s={current.storage} /></dd></div>}
             </>
           }
           impact={k.proposeImpact(l)}
@@ -285,7 +292,7 @@ function Installations(shared: Shared) {
                 {removed && (
                   <>
                     <h4>{k.storageAfterRemoval(l)}</h4>
-                    <p className="p02-small">{i.disposal ? <>{storageText(l, i.disposal)} · <Code l={l} value={i.disposal.migration} say={k.migration} /></> : k.unknown(l)}</p>
+                    <div className="p02-small">{i.disposal ? <><StorageText l={l} s={i.disposal} /><p><Code l={l} value={i.disposal.migration} say={k.migration} /></p></> : k.unknown(l)}</div>
                   </>
                 )}
                 <RuntimeActions {...shared} i={i} />
@@ -342,7 +349,7 @@ function Details({ l, v }: { l: Locale; v: PluginVersion }) {
           <ul className="p02-effect-list">
             <li>{k.namespace(l)}: <Known l={l} value={v.storage.namespace} /></li>
             <li>{k.owner(l)}: <Known l={l} value={v.storage.owner} /></li>
-            <li>{storageText(l, v.storage)}</li>
+            <li><StorageText l={l} s={v.storage} /></li>
             <li><Code l={l} value={v.storage.migration} say={k.migration} /></li>
           </ul>
         </section>

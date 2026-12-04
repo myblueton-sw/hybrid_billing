@@ -165,16 +165,16 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
             </button>
           ))}
         </div>
-        <p>
-          {t(
-            l,
-            "Synthetic fixed snapshot",
-            "합성 고정 스냅샷",
-            "لقطة تجريبية ثابتة",
-          )}{" "}
-          <bdi>{asOf}</bdi> · UTC
-        </p>
       </div>
+      <DataNote>
+        {t(
+          l,
+          "Synthetic fixed snapshot",
+          "합성 고정 스냅샷",
+          "لقطة تجريبية ثابتة",
+        )}{" "}
+        <bdi>{asOf}</bdi> · UTC
+      </DataNote>
       {ready && (
         <DataNote className="closing-note">
           {t(

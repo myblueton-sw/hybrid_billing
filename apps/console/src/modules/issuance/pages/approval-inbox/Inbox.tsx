@@ -208,7 +208,7 @@ export default function Inbox({
             </bdi>
           </summary>
           <div
-            className="b09-table-region"
+            className="table-wrap b09-table-region"
             role="region"
             tabIndex={0}
             aria-label={t(
@@ -218,7 +218,18 @@ export default function Inbox({
               "جدول أدلة طلبات الاعتماد",
             )}
           >
-            <table>
+            <table className="data-table">
+              <colgroup>
+                <col className="col-id" />
+                <col className="col-state" />
+                <col className="col-name" />
+                <col className="col-name" />
+                <col className="col-date" />
+                <col className="col-state" />
+                <col className="col-name" />
+                <col className="col-date" />
+                <col className="col-state" />
+              </colgroup>
               <caption>
                 {t(
                   l,

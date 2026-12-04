@@ -18,7 +18,8 @@ export function PageHeader({ l, crumbs, title, status, tags = [], description, r
   actions?: ReactNode;
   devId?: string;
 }) {
-  const shown = crumbs.filter((c, i) => crumbs[i + 1]?.label !== c.label);
+  const kept = crumbs.filter((c, i) => crumbs[i + 1]?.label !== c.label);
+  const shown = kept.length === 1 && kept[0].label === title ? [] : kept;
   const last = shown.length - 1;
   return (
     <header className="page-header">

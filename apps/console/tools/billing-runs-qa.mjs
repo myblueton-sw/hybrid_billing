@@ -350,7 +350,7 @@ try {
         await page
           .locator("table tbody tr")
           .nth(index)
-          .locator("td.money")
+          .locator("td.cell-num")
           .allInnerTexts()
       ).map((text) => text.trim());
     const openRow = async (index) => {
@@ -525,7 +525,7 @@ try {
           await page
             .locator("table tbody tr")
             .first()
-            .locator("td")
+            .locator(":is(th, td)")
             .first()
             .innerText()
         ).includes(missing),
@@ -629,7 +629,7 @@ try {
             family: s.fontFamily,
             direction: s.direction,
             overflow: document.documentElement.scrollWidth > innerWidth + 1,
-            bad: [...el.querySelectorAll("button,input,select,td,th")]
+            bad: [...el.querySelectorAll("button,input,select,td,tbody th")]
               .filter(visible)
               .filter((x) => getComputedStyle(x).fontSize !== "16px")
               .map((x) => x.tagName),

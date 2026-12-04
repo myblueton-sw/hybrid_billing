@@ -429,9 +429,9 @@ export default function Onboarding({
                   </h3>
                   <p>
                     {c(
-                      "This metadata does not return reconciliation results. S06 compares source and storage; a match does not prove independently verified billing.",
-                      "이 메타데이터는 대사 결과를 제공하지 않습니다. S06의 원본·저장 비교가 일치해도 독립적인 청구 검증을 뜻하지 않습니다.",
-                      "هذه البيانات الوصفية لا تقدم نتائج المطابقة. يقارن S06 المصدر والتخزين؛ التطابق لا يثبت تحققاً مستقلاً من الفوترة.",
+                      "This metadata does not return reconciliation results. Reconciliation and input publication compares source and storage; a match does not prove independently verified billing.",
+                      "이 메타데이터는 대사 결과를 제공하지 않습니다. 대사·입력 확정의 원본·저장 비교가 일치해도 독립적인 청구 검증을 뜻하지 않습니다.",
+                      "هذه البيانات الوصفية لا تقدم نتائج المطابقة. تقارن شاشة المطابقة ونشر المدخلات المصدر والتخزين؛ التطابق لا يثبت تحققاً مستقلاً من الفوترة.",
                     )}
                   </p>
                   {destination(data, "reconciliation", locale) ? (

@@ -313,55 +313,19 @@
   border-block-start: 1px solid var(--border-section);
   padding-block-start: var(--space-12);
 }
-.b09-table-region {
-  overflow: auto;
-  max-width: 100%;
-  min-width: 0;
-}
-.b09-screen table {
-  width: 100%;
+.b09-table-region > table {
   min-width: 1500px;
-  border-collapse: collapse;
-  font-size: var(--text-16);
-  font-family: inherit;
-  table-layout: fixed;
 }
-.b09-screen caption {
-  font-size: var(--text-14);
-  color: var(--text-muted);
-  text-align: start;
-  padding-block: var(--space-12);
-}
-.b09-screen :is(th, td) {
-  font-size: var(--text-16);
-  height: auto;
-  padding: var(--space-12) var(--space-12);
-  text-align: start;
-  vertical-align: top;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  word-break: normal;
-  color: var(--text-body);
-  background: var(--surface-page);
-  border-block-end: 1px solid var(--border-row);
-  border-inline: 0;
-}
-.b09-screen th {
-  font-weight: var(--weight-strong);
-  word-break: keep-all;
-}
-.b09-screen tbody th {
+.b09-table-region tbody th {
   font-weight: var(--weight-regular);
 }
-.b09-screen :is(td, th):first-child {
+.b09-table-region :is(td, th):first-child {
   position: sticky;
   inset-inline-start: 0;
-  background: var(--surface-page);
   z-index: 1;
 }
-.b09-screen td button {
-  max-width: 100%;
-  padding: var(--space-8);
+.b09-table-region thead th:first-child {
+  z-index: 2;
 }
 @media (max-width: 1250px) {
   .b09-screen .b09-toolbar {

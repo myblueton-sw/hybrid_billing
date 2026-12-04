@@ -496,8 +496,14 @@ export default function Results({
               )}
         </p>
       )}
-      <div className="b05-comparison-table">
-        <table>
+      <div className="table-wrap">
+        <table className="data-table row-list">
+          <colgroup>
+            <col className="col-name" />
+            <col />
+            <col />
+            <col />
+          </colgroup>
           <thead>
             <tr>
               <th>{t(l, "Review item", "검토 항목", "عنصر المراجعة")}</th>

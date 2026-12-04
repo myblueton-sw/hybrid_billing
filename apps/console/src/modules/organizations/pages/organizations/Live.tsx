@@ -443,7 +443,7 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
     if (armed.run(place, pageScroller(), opener, true) === "restored" && !editor.target) opener(place.anchor)?.focus({ preventScroll: true });
   });
   if (status === "error" && error instanceof AdminError && error.failure === "denied") {
-    return <div className="live-users"><Denied l={l} id="o01-denied" target={screenLocal(l, screenTitles.O01)} error={error} onRecheck={() => store.reset()} /></div>;
+    return <div className="live-users"><Denied l={l} id="o01-denied" target={screenLocal(l, screenTitles.O01)} wholePage error={error} onRecheck={() => store.reset()} /></div>;
   }
   const toHistory = (member: string) => {
     setHistoryMember(member);

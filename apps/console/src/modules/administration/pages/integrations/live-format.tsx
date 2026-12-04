@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
-import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
+import { SentenceRef, TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
 import type { Locale } from "../../../../shared/types";
-import type { MarkValue } from "../../../../service/integrations";
+import type { MarkValue, Storage } from "../../../../service/integrations";
 import { actor, timeKnown } from "./live-model";
-import { k } from "./live-copy";
+import { k, storageText } from "./live-copy";
 
 const tags: Record<Locale, string> = { en: "en-US", ko: "ko-KR", ar: "ar" };
 
@@ -33,6 +33,15 @@ export function UnknownCode({ l, code }: { l: Locale; code: string }) {
       {k.unknown(l)}
       <TechnicalRef l={l} code={code} />
     </>
+  );
+}
+
+export function StorageText({ l, s }: { l: Locale; s: Storage }) {
+  const known = s.deletion === "retain_for_evidence" || s.deletion === "delete_on_removal";
+  return (
+    <SentenceRef l={l} code={known ? "" : s.deletion}>
+      {storageText(l, s)}
+    </SentenceRef>
   );
 }
 

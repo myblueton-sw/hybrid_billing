@@ -93,7 +93,7 @@ export default function Inbox({
           <p>
             {t(
               l,
-              "This is a validated empty response for the current view and filter, not an unconnected service.",
+              "The service is connected and returned no records for the current view and filter.",
               "현재 보기·필터의 검증된 빈 응답입니다. 서비스 미연결 상태와는 다릅니다.",
               "هذه استجابة فارغة متحقق منها لهذا العرض والمرشّح، وليست خدمة غير متصلة.",
             )}

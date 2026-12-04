@@ -50,6 +50,7 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
   const [detailPending, setDetailPending] = useState(false);
   const [parties, setParties] = useState<OrgParty[]>([]);
   const [denied, setDenied] = useState(false);
+  const denials = useRef({ list: false, detail: false, action: false });
   const [signedOut, setSignedOut] = useState(false);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -63,8 +64,14 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
   const period = periodOf(params);
   const filters = filtersOf(params);
 
-  const fail = (e: unknown) => {
-    if (e instanceof AdminError && e.failure === "denied") setDenied(true);
+  const deny = (source: "list" | "detail" | "action", on: boolean) => {
+    denials.current[source] = on;
+    const d = denials.current;
+    setDenied(d.list || d.detail || d.action);
+  };
+  const fail = (e: unknown, source: "list" | "detail" | "action") => {
+    const refused = e instanceof AdminError && e.failure === "denied";
+    if (refused || source !== "action") deny(source, refused);
     if (e instanceof AdminError && e.failure === "unauthenticated") setSignedOut(true);
   };
 
@@ -81,10 +88,10 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
       setLoadedWith(asked);
       setStatus("ready");
       setLoadError(null);
-      setDenied(false);
+      deny("list", false);
     } catch (e) {
       if (n !== seq.current) return;
-      fail(e);
+      fail(e, "list");
       setLoadError(e);
       setStatus("error");
     } finally {
@@ -108,7 +115,7 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
         void load();
         return;
       }
-      fail(e);
+      fail(e, "action");
       setPaging("failed");
     }
   };
@@ -122,7 +129,7 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
       setNotice("");
       shownId.current = selectedId;
     }
-    if (!selectedId) { setDetailPending(false); return; }
+    if (!selectedId) { setDetailPending(false); deny("detail", false); return; }
     setDetailPending(true);
     try {
       const got = period.problem ? await api.contract(selectedId) : await api.contract(selectedId, period.from, period.until);
@@ -130,9 +137,10 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
       setDetail(got);
       setDetailError(null);
       setDetailPending(false);
+      deny("detail", false);
     } catch (e) {
       if (n !== detailSeq.current) return;
-      fail(e);
+      fail(e, "detail");
       setDetailError(e);
       setDetailPending(false);
     }
@@ -169,13 +177,14 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
   });
 
   const reloadAll = async () => {
+    deny("action", false);
     await Promise.all([load(), loadDetail()]);
   };
 
   if (denied) {
     return (
       <div className="o03-live live-users">
-        <Denied l={l} id="o03-denied" target={screenLocal(l, screenTitles.O03)} error={loadError} onRecheck={() => void reloadAll()} />
+        <Denied l={l} id="o03-denied" target={screenLocal(l, screenTitles.O03)} wholePage error={loadError} onRecheck={() => void reloadAll()} />
       </div>
     );
   }
@@ -278,7 +287,7 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
                 l={l} view={view} detail={detail} stale={detailError != null} parties={parties} api={api} session={session} params={params} period={period}
                 setupOn={on || page?.on || ""} onParams={onParams} onReload={reloadAll}
                 onDone={(text) => { setNotice(text); void reloadAll(); requestAnimationFrame(() => document.getElementById("o03-notice")?.focus()); }}
-                onDenied={() => setDenied(true)} onSignedOut={() => setSignedOut(true)}
+                onDenied={() => deny("action", true)} onSignedOut={() => setSignedOut(true)}
               />
               </>
             ) : (
@@ -363,7 +372,7 @@ function Table({ l, rows, parties, on, selected, onSelect }: {
     <div className="live-table">
       <table className="o03-table">
         <colgroup>
-          <col className="o03-c19" /><col className="o03-c14" /><col className="o03-c13" /><col className="o03-c9" />
+          <col className="o03-c19" /><col className="o03-c12" /><col className="o03-c11" /><col className="o03-c13" />
           <col className="o03-c15" /><col className="o03-c11" /><col className="o03-c13" /><col className="o03-c6" />
         </colgroup>
         <thead>

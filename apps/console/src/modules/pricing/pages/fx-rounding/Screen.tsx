@@ -747,9 +747,9 @@ export default function Screen({
                 <p className="b05-meta">
                   {t(
                     l,
-                    "Related service scopes: B08 conversion results · B09 FX approval. No authority or state is inferred.",
-                    "관련 서비스 범위: B08 환산 결과 · B09 환율 승인. 권한·상태를 추정하지 않습니다.",
-                    "نطاقات الخدمة ذات الصلة: B08 نتائج التحويل · B09 اعتماد سعر الصرف. لا تُستنتج صلاحيات أو حالات.",
+                    "Related service scopes: conversion results in Billing runs and comparison · FX approval in Approvals. No authority or state is inferred.",
+                    "관련 서비스 범위: 청구 실행·전후 비교의 환산 결과 · 승인함의 환율 승인. 권한·상태를 추정하지 않습니다.",
+                    "نطاقات الخدمة ذات الصلة: نتائج التحويل في تشغيل الفوترة والمقارنة · اعتماد سعر الصرف في الموافقات. لا تُستنتج صلاحيات أو حالات.",
                   )}
                 </p>
               </section>

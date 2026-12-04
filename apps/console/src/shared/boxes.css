@@ -34,6 +34,28 @@
   border: 0;
   color: var(--text-body);
 }
+.card-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.card-list > * {
+  display: grid;
+  align-content: start;
+  gap: var(--space-12);
+  min-inline-size: 0;
+  padding: var(--space-16);
+  border: 1px solid var(--border-container);
+}
+.card-list > [aria-current="true"] {
+  background: var(--surface-active);
+}
+.card-list > * > :is(h3, h4, dl, p) {
+  margin: 0;
+}
 .kpi-strip {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));

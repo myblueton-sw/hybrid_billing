@@ -253,40 +253,55 @@ export default function GroupTable({
                   ] as [string, (g: Group) => ReactNode],
               ),
             ];
-  const table = (selection: boolean) => (
-    <table>
+  const table = (
+    <table className="data-table row-list">
+      <colgroup>
+        <col className="col-name" />
+        {columns.slice(1).map(([h]) => (
+          <col key={h} />
+        ))}
+      </colgroup>
       <thead>
         <tr>
-          {selection && <th>{t(l, "Inspect", "상세 보기", "فحص")}</th>}
-          {columns.map(([h]) => (
-            <th key={h}>{h}</th>
+          {columns.map(([h], i) => (
+            <th key={h} className={i && view === "utilization" ? "cell-num" : undefined}>
+              {h}
+            </th>
           ))}
         </tr>
       </thead>
       <tbody>
-        {data.groups.map((g) => (
+        {data.groups.map((g, row) => (
           <tr
             key={g.id}
             aria-current={data.selected?.group === g.id ? "true" : undefined}
           >
-            {selection && (
-              <td>
-                <button
-                  data-b06-group={g.id}
-                  aria-pressed={data.selected?.group === g.id}
-                  onClick={() => select(g.id)}
+            {columns.map(([h, render], i) =>
+              i === 0 ? (
+                <th key={h} scope="row">
+                  <span id={`b06-group-${row}`} className="b06-group-id">{render(g)}</span>
+                  <button
+                    className="b06-inspect"
+                    aria-describedby={`b06-group-${row}`}
+                    data-b06-group={g.id}
+                    aria-pressed={data.selected?.group === g.id}
+                    onClick={() => select(g.id)}
+                  >
+                    {data.selected?.group === g.id
+                      ? t(l, "Selected", "선택됨", "محدد")
+                      : t(l, "Inspect group", "그룹 상세 보기", "فحص المجموعة")}
+                  </button>
+                </th>
+              ) : (
+                <td
+                  key={h}
+                  className={view === "utilization" ? "cell-num" : undefined}
+                  data-label={h}
                 >
-                  {data.selected?.group === g.id
-                    ? t(l, "Selected", "선택됨", "محدد")
-                    : t(l, "Inspect group", "그룹 상세 보기", "فحص المجموعة")}
-                </button>
-              </td>
+                  {render(g)}
+                </td>
+              ),
             )}
-            {columns.map(([h, render]) => (
-              <td key={h} data-label={h}>
-                {render(g)}
-              </td>
-            ))}
           </tr>
         ))}
       </tbody>
@@ -330,7 +345,7 @@ export default function GroupTable({
       ) : (
         <>
           <div
-            className="b06-group-table b06-scroll"
+            className="table-wrap b06-group-table"
             role="region"
             tabIndex={0}
             aria-label={t(
@@ -340,39 +355,8 @@ export default function GroupTable({
               "مجموعات مصدر الالتزام",
             )}
           >
-            {table(true)}
+            {table}
           </div>
-          <details className="b06-mobile-columns">
-            <summary>
-              {t(
-                l,
-                "All columns — scroll horizontally",
-                "모든 열 보기 — 가로 스크롤",
-                "كل الأعمدة — تمرير أفقي",
-              )}
-            </summary>
-            <p className="b06-meta">
-              {t(
-                l,
-                "Scroll horizontally to inspect all source columns.",
-                "가로로 스크롤하여 전체 원천 열을 확인하세요.",
-                "مرّر أفقياً لفحص كل أعمدة المصدر.",
-              )}
-            </p>
-            <div
-              className="b06-scroll"
-              role="region"
-              tabIndex={0}
-              aria-label={t(
-                l,
-                "All commitment group columns",
-                "약정 그룹 전체 열",
-                "كل أعمدة مجموعات الالتزام",
-              )}
-            >
-              {table(false)}
-            </div>
-          </details>
         </>
       )}
       <div className="b06-pager">

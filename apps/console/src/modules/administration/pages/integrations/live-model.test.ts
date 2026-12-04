@@ -200,7 +200,7 @@ test("storage wording keeps a real zero", () => {
   assert.equal(storageText("en", s("retain_for_evidence", 0)), "Kept for evidence for 0 days after removal");
   assert.ok(storageText("en", s("retain_for_evidence", null)).includes("unknown"));
   assert.equal(storageText("en", s("delete_on_removal", 30)), "Deleted on removal");
-  assert.equal(storageText("en", s("odd", 1)), "Unknown (odd)");
+  assert.equal(storageText("en", s("odd", 1)), "Unknown");
 });
 
 test("unknown versus zero, null lists, null flags and a year-1 time", () => {

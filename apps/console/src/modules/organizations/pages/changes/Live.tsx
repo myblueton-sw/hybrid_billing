@@ -892,7 +892,7 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
     if (history.key !== null) history.retry();
   };
   if (denied) {
-    return <div className="live-users"><Denied l={l} id="o02-denied" target={screenLocal(l, screenTitles.O02)} error={loadError} onRecheck={recheck} /></div>;
+    return <div className="live-users"><Denied l={l} id="o02-denied" target={screenLocal(l, screenTitles.O02)} wholePage error={loadError} onRecheck={recheck} /></div>;
   }
 
   const adoptBase = () => {

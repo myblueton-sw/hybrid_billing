@@ -214,14 +214,12 @@
 .o03-c40 { inline-size: 40%; }
 .o03-c10 { inline-size: 10%; }
 .o03-c12 { inline-size: 12%; }
-.o03-c14 { inline-size: 14%; }
 .o03-c20 { inline-size: 20%; }
 .o03-c6 { inline-size: 6%; }
 .o03-c15 { inline-size: 15%; }
-.o03-c19 { inline-size: 19%; }
-.o03-c9 { inline-size: 9%; }
 .o03-c11 { inline-size: 11%; }
 .o03-c13 { inline-size: 13%; }
+.o03-c19 { inline-size: 19%; }
 .o03-c28 { inline-size: 28%; }
 .o03-pair {
   display: grid;

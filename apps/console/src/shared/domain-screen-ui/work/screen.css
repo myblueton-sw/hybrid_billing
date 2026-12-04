@@ -53,7 +53,7 @@
   outline: var(--hb-focus-w) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
-.work-domain :is(bdi, dd, p, th, td) {
+.work-domain :is(bdi, dd, p, tbody th, td) {
   overflow-wrap: anywhere;
 }
 .work-domain :lang(ko) {
@@ -157,23 +157,23 @@
   overflow-x: auto;
   max-width: 100%;
 }
-.work-domain table {
+.work-table-scroll table {
   width: 100%;
   min-width: 580px;
   border-collapse: collapse;
   font-size: var(--text-16);
 }
-.work-domain :is(th, td) {
+.work-table-scroll :is(th, td) {
   text-align: start;
   vertical-align: top;
   padding: var(--space-12) var(--space-12);
   border-block-end: 1px solid var(--border-divider);
 }
-.work-domain th {
+.work-table-scroll th {
   background: var(--surface-muted);
   font-weight: var(--weight-strong);
 }
-.work-domain td {
+.work-table-scroll td {
   height: 112px;
 }
 .work-result > .work-meta {

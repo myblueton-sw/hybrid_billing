@@ -184,9 +184,9 @@ export default function RuleEditor({
         <p className="b05-meta">
           {t(
             l,
-            "User declaration only; supplier conversion history is unconnected. Source cost is not the B04 selling amount.",
-            "사용자 선언이며 공급사 환산 이력은 미연결입니다. 원천 비용은 B04 판매 금액이 아닙니다.",
-            "إقرار مستخدم فقط؛ سجل تحويل المزوّد غير متصل. تكلفة المصدر ليست مبلغ البيع في B04.",
+            "User declaration only; supplier conversion history is unconnected. Source cost is not the selling amount from Sales pricing policies.",
+            "사용자 선언이며 공급사 환산 이력은 미연결입니다. 원천 비용은 판매 요금 정책의 판매 금액이 아닙니다.",
+            "إقرار مستخدم فقط؛ سجل تحويل المزوّد غير متصل. تكلفة المصدر ليست مبلغ البيع في سياسات تسعير المبيعات.",
           )}
         </p>
       </fieldset>

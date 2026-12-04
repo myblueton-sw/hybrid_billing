@@ -10,6 +10,14 @@ import { t, notCalculated } from "./copy";
 import { money, number } from "./values";
 import { fieldLabel } from "../../../sources/collected-focus/labels";
 import { SourceAmount } from "../../../sources/collected-focus/SourceValues";
+function traceHeads(l: Locale) {
+  return [
+    t(l, "Integer numerator", "정수 분자", "البسط الصحيح"),
+    t(l, "Integer denominator", "정수 분모", "المقام الصحيح"),
+    t(l, "Quotient", "몫", "خارج القسمة"),
+    t(l, "Raw signed remainder", "부호 있는 정수 나머지", "الباقي الصحيح بإشارته"),
+  ];
+}
 export function Summary({
   locale: l,
   result,
@@ -283,7 +291,7 @@ export default function Results({
               )}
             </p>
             <div
-              className="pricing-table-scroll pricing-trace"
+              className="table-wrap pricing-trace"
               role="region"
               tabIndex={0}
               aria-label={t(
@@ -293,29 +301,20 @@ export default function Results({
                 "أثر الحساب الدقيق",
               )}
             >
-              <table>
+              <table className="row-list">
                 <thead>
                   <tr>
-                    {[
-                      t(l, "Stage", "단계", "المرحلة"),
-                      t(l, "Integer numerator", "정수 분자", "البسط الصحيح"),
-                      t(l, "Integer denominator", "정수 분모", "المقام الصحيح"),
-                      t(l, "Quotient", "몫", "خارج القسمة"),
-                      t(
-                        l,
-                        "Raw signed remainder",
-                        "부호 있는 정수 나머지",
-                        "الباقي الصحيح بإشارته",
-                      ),
-                    ].map((x) => (
-                      <th key={x}>{x}</th>
+                    {[t(l, "Stage", "단계", "المرحلة"), ...traceHeads(l)].map((x, i) => (
+                      <th key={x} className={i ? "cell-num" : undefined}>
+                        {x}
+                      </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {(["base", "discount"] as const).map((k) => (
                     <tr key={k}>
-                      <th>
+                      <th scope="row">
                         {k === "base"
                           ? t(
                               l,
@@ -337,8 +336,8 @@ export default function Results({
                           "quotient",
                           "remainder",
                         ] as const
-                      ).map((f) => (
-                        <td key={f}>
+                      ).map((f, i) => (
+                        <td key={f} className="cell-num" data-label={traceHeads(l)[i]}>
                           <bdi dir="ltr">{result.trace[k][f]}</bdi>
                         </td>
                       ))}
@@ -404,7 +403,7 @@ export default function Results({
         )}
       </p>
       <div
-        className="pricing-table-scroll pricing-comparison"
+        className="table-wrap pricing-comparison"
         role="region"
         tabIndex={0}
         aria-label={t(
@@ -414,15 +413,21 @@ export default function Results({
           "مقارنة الأساس",
         )}
       >
-        <table>
+        <table className="data-table row-list">
+          <colgroup>
+            <col className="col-name" />
+            <col />
+            <col />
+            <col />
+          </colgroup>
           <thead>
             <tr>
               <th>{t(l, "Amount", "금액", "المبلغ")}</th>
-              <th>
+              <th className="cell-num">
                 {t(l, "Session baseline", "세션 비교 기준", "أساس الجلسة")}
               </th>
-              <th>{t(l, "Current", "현재", "الحالي")}</th>
-              <th>{t(l, "Change", "변화", "التغير")}</th>
+              <th className="cell-num">{t(l, "Current", "현재", "الحالي")}</th>
+              <th className="cell-num">{t(l, "Change", "변화", "التغير")}</th>
             </tr>
           </thead>
           <tbody>
@@ -457,8 +462,9 @@ export default function Results({
                   : null;
                 return (
                   <tr key={k}>
-                    <th>{label}</th>
+                    <th scope="row">{label}</th>
                     <td
+                      className="cell-num"
                       data-label={t(
                         l,
                         "Session baseline",
@@ -472,12 +478,12 @@ export default function Results({
                           : t(l, "Not set", "미설정", "غير محدد")}
                       </bdi>
                     </td>
-                    <td data-label={t(l, "Current", "현재", "الحالي")}>
+                    <td className="cell-num" data-label={t(l, "Current", "현재", "الحالي")}>
                       <bdi dir="ltr">
                         {result ? format(result) : notCalculated(l)}
                       </bdi>
                     </td>
-                    <td data-label={t(l, "Change", "변화", "التغير")}>
+                    <td className="cell-num" data-label={t(l, "Change", "변화", "التغير")}>
                       {delta === null ? (
                         t(l, "Not comparable", "비교 불가", "غير قابل للمقارنة")
                       ) : (
@@ -508,7 +514,7 @@ export default function Results({
             )}
             {(["base", "discounted", "total"] as const).map((k) => (
               <tr key={k}>
-                <th>
+                <th scope="row">
                   {k === "base"
                     ? t(l, "Base", "기본 금액", "الأساس")
                     : k === "discounted"
@@ -516,6 +522,7 @@ export default function Results({
                       : t(l, "Review amount", "검토 금액", "مبلغ المراجعة")}
                 </th>
                 <td
+                  className="cell-num"
                   data-label={t(
                     l,
                     "Session baseline",
@@ -529,14 +536,14 @@ export default function Results({
                       : t(l, "Not set", "미설정", "غير محدد")}
                   </bdi>
                 </td>
-                <td data-label={t(l, "Current", "현재", "الحالي")}>
+                <td className="cell-num" data-label={t(l, "Current", "현재", "الحالي")}>
                   <bdi dir="ltr">
                     {result
                       ? money(result[k], result.currency, l)
                       : notCalculated(l)}
                   </bdi>
                 </td>
-                <td data-label={t(l, "Change", "변화", "التغير")}>
+                <td className="cell-num" data-label={t(l, "Change", "변화", "التغير")}>
                   {same ? (
                     <>
                       <bdi dir="ltr">

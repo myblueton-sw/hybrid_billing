@@ -1,7 +1,7 @@
 ---
 type: VerificationRecord
 title: HYB-469 verification
-description: Records the checks actually run for each HYB-469 step. Step 4e (recheck behaviour, whole-page denial chrome, page purposes for every screen, sample notes in About this data, drawer identity, compact U01 rows, closed U02 filters on phones, plain codes, unused denial copy) passed unit tests, typecheck, build and the browser QA listed in its section. Step 4d (compact mobile row lists with show-more, row-list table roles, one denied pattern, plain wording for internal codes, a header data-source badge with page purposes, the connections empty state and the 320 px header) passed unit tests, typecheck, build and the browser QA listed in its section. Step 4 (first part: header rows, U02 boxes, converged page boxes, denied states, one dialog backdrop, page primaries, destructive confirmations) passed unit tests, typecheck, build, artifact verification and the design check; its remaining parts are listed. Step 3 (shared table, box, notice and state rules, white canvas and the step 1 and step 2 carry-forwards) and its correction pass passed unit tests, typecheck, build, artifact verification and the design check. Step 3a (signed-out and session-ended states) passed unit tests, typecheck, build, artifact verification and the design check after one correction pass on the design and code review findings. Step 1 (shared tokens) passed unit tests with the new style guard, typecheck, build, artifact verification and the design check. Step 2 (one page header with a review cluster, one tab style, header session cluster) passed unit tests, typecheck, build, artifact verification and the design check. Rendered captures, reviews and owner screen verification are pending.
+description: Records the checks actually run for each HYB-469 step. Step 4f (shared table classes and labelled row lists on B04–B09 and P01, a shared leading status word, a shared card-list rule, Technical reference after sentences with unknown codes, whole-page denial on O01–O03, the lone breadcrumb, the U02 snapshot note and not-connected wording) passed unit tests, typecheck, build and the browser QA listed in its section, with pre-existing QA failures and reader stalls recorded; a correction pass for the design review FIX and code review notes (header word breaks, B04 picker, sentence-reference placement, O03 per-source denial, tests and a capture script) followed; its remaining parts are listed for 4g. Step 4e (recheck behaviour, whole-page denial chrome, page purposes for every screen, sample notes in About this data, drawer identity, compact U01 rows, closed U02 filters on phones, plain codes, unused denial copy) passed unit tests, typecheck, build and the browser QA listed in its section. Step 4d (compact mobile row lists with show-more, row-list table roles, one denied pattern, plain wording for internal codes, a header data-source badge with page purposes, the connections empty state and the 320 px header) passed unit tests, typecheck, build and the browser QA listed in its section. Step 4 (first part: header rows, U02 boxes, converged page boxes, denied states, one dialog backdrop, page primaries, destructive confirmations) passed unit tests, typecheck, build, artifact verification and the design check; its remaining parts are listed. Step 3 (shared table, box, notice and state rules, white canvas and the step 1 and step 2 carry-forwards) and its correction pass passed unit tests, typecheck, build, artifact verification and the design check. Step 3a (signed-out and session-ended states) passed unit tests, typecheck, build, artifact verification and the design check after one correction pass on the design and code review findings. Step 1 (shared tokens) passed unit tests with the new style guard, typecheck, build, artifact verification and the design check. Step 2 (one page header with a review cluster, one tab style, header session cluster) passed unit tests, typecheck, build, artifact verification and the design check. Rendered captures, reviews and owner screen verification are pending.
 status: draft
 ticket: HYB-469
 updated: 2026-12-03
@@ -11,6 +11,260 @@ sources:
 ---
 
 # HYB-469 verification
+
+## Step 4f: shared tables, status words, card lists, sentence references and whole-page denial
+
+Run in `/private/tmp/hyb4694f` on branch `feat/HYB-469-step4f` from `e6425b36` (4a–4e merged; `origin/main` has since moved to `5c7db623`, so the branch needs a rebase before its PR), on the MacBook Pro (`machine:macbook_pro`), on 2026-12-03. `apps/console/node_modules` was linked entry by entry to the main checkout's installed packages (without `.vite` and `.vite-temp`) for the runs, then removed.
+
+### Changes
+
+- **Shared table rules** (`shared/table/table.css`). Row headers in a `.data-table` or `.row-list` body are on the base surface with a divider rule, body size, top-aligned; their `small` and `.cell-secondary` lines are regular weight. Header cells break only between words (`overflow-wrap: normal`, `word-break: keep-all`), and the `.work-domain` and remaining-screen `overflow-wrap: anywhere` rules now reach body cells only. A `.data-table` header with `.cell-num` may wrap. A `.data-table` caption is 14/20 muted at the start.
+- **B04 sales pricing.** The source-row picker, the calculation trace and the comparison move to `table-wrap` with `data-table row-list` (the trace is `row-list` with automatic layout because its scaled integers do not wrap), shared column classes, the source row as the row header, `cell-num` on quantities and amounts, and the evidence row as a `data-row-detail` row. About 140 lines of page table CSS are removed, including the page's own mobile card layout.
+- **B05 FX and rounding.** The source-row picker and the comparison move to the same rules; the page's two mobile layouts (at 800 px and 640 px) are removed. The exact trace keeps its horizontal scroll and its own rules, now scoped to `table:not(.row-list)`.
+- **B06 commitments.** The source totals, the commitment groups and the status partition move to the shared rules. The "Inspect group" button moves under the commitment ID in the row header, and the duplicate "All columns — scroll horizontally" table shown only on phones is removed; on phones the groups table is now a labelled row list.
+- **B07 marketplace and B08 billing runs.** The full-column tables sit in `table-wrap` (B08 with `data-table` and shared column classes; B07 with `data-table` kept at automatic layout because fixed columns clipped its charge start and evidence cells), a row header, `cell-num` and `aria-current` instead of a `.selected` class; their page table CSS is removed. The phone card lists stay (see deviations). The QA scripts select `td.cell-num` instead of `td.money`.
+- **B09 approvals.** The full-column request table uses `table-wrap` and `data-table` with nine shared column classes; the 1,500 px minimum and the sticky first column stay inside its region. The draft lines (`b09-draft-line-cards` plus a separate table) and the result reference context (a table plus `b09-results-reference-blocks`) are each one labelled row list.
+- **P01 installation.** Releases, allowed destinations and diagnostic reports use `table-wrap` with `data-table row-list`, shared column classes and a row header; the percentage column classes and the page's mobile label rules are removed. The `.work-domain` table rules (including a 112 px cell height that leaked into every live screen under `.work-domain`) are scoped to the work-domain table region they were written for.
+- **Leading status words** (`shared/state-view/StatusWord.tsx`). `StatusWord` renders a strong word and a colon from one vocabulary: Blocked, Needs action, Failed, Not connected, Note (en/ko/ar). Applied to the S01 connection failure, the S05 "Select evidence" and "Evidence unavailable" notices, the B01 "Source unavailable" and "Check the draft" notices and the S06 input-review read failure (Blocked when the read was refused). Tested in `status-word.test.tsx`.
+- **Card lists.** `.card-list` in `shared/boxes.css`: a wrapping grid of panel boxes (container border, padding 16, base fill, `aria-current` on the active surface). O03 field cards use it; their page rules are removed.
+- **Technical reference after a sentence** (`SentenceRef` in `shared/state-view/TechnicalRef.tsx`). P02's change kind, signer sentence and storage text (`StorageText`) and P04's counted population (`PopulationNote`) and decision record now say "Unknown" in the sentence and put the code in a closed Technical reference after it, instead of "Unknown (code)".
+- **Screen IDs in copy.** B03, B04, B08, B09 and S06 inside sentences on B05, B06 and S02 are replaced by the screen names ("Allocation policies", "Sales pricing policies", "Billing runs and comparison", "Approvals", "Reconciliation and input publication"). B06's "Unconnected" becomes "Not connected".
+- **Whole-page denial on O01–O03.** Every O01, O02 and O03 tab renders through the live component that returns the denied state before any tab-specific content, so their `Denied` now hides the tab bar and Related work. O03 tracks a denial per source (list, selected contract, command) and shows the page again only when no source still holds one; a recheck clears the command denial and rereads both. `denied-screens.test.ts` now lists O01–O03. M01–M03 keep their tabs: M01 revocation jobs read through their own denied state, and M02 (all tabs except policies) and M03 (roles, support) have tabs without the denied read.
+- **Breadcrumb.** A breadcrumb whose only remaining crumb equals the page title is not shown, and its navigation (with the developer ID) is not rendered then. Tested.
+- **U02.** "Synthetic fixed snapshot … UTC" moves from the view row into About this data.
+- **Wording.** B11 "Credit and inquiry service unconnected" → "… not connected"; the B11 empty response says "The service is connected and returned no records for the current view and filter." B08 and B11 purposes state that running calculations and recording adjustments need a service that is not connected.
+- **Not changed.** Amount values and precision (HYB-472), Overview and approvals structure (HYB-470/471), `tokens.css`, Go, permissions and API contracts.
+
+### Measurements
+
+Page height / visible table heights (px), EN and AR, 1440 and 390, collected-FOCUS reader; before = `dist4694e` (`e6425b36`), after = `dist4694f`:
+
+| Screen | Before | After |
+| --- | --- | --- |
+| B04 `#/rates` EN 1440 | 1,789 / 451 | 1,884 / 544 |
+| B04 EN 390 | 3,729 / 1,077 | 3,601 / 948 |
+| B04 AR 390 | 3,752 / 1,095 | 3,609 / 951 |
+| B05 `#/exchange-rates` EN 1440 | 3,060 / 371 | 3,033 / 343 |
+| B05 EN 390 | 5,204 / 1,128 | 5,009 / 912 |
+| B05 AR 390 | 5,198 / 1,155 | 4,839 / 795 |
+| B06 `#/commitments` EN 1440 | 2,066 / 185, 628 | 1,930 / 178, 494 |
+| B06 EN 390 | 3,487 / 704, 978, 628 (+402 px sideways scroll) | 2,906 / 388, 755 |
+| B06 AR 390 | 3,479 / 706, 1,002, 666 | 2,893 / 370, 794 |
+| B07 `#/marketplace` EN 1440 | 1,782 / 196 | 1,803 / 215 |
+| B08 `#/billing-runs?view=inputs` EN 1440 | 3,543 / 1,829 | 2,379 / 1,639 (in the 640 px table region) |
+| B08 EN 390 | 11,302 | 11,326 (cards unchanged) |
+
+P01 with a fixture installation read (two releases, two destinations, two reports; `/api/v1/session` and `/api/v1/installation` routed in Playwright):
+
+| P01 | Before | After |
+| --- | --- | --- |
+| Plan EN 390: page / releases | 3,562 / 1,145 | 2,939 / 521 |
+| Diagnostics EN 390: page / destinations / reports | 2,764 / 618 / 1,022 | 2,060 / 346 / 589 |
+| Plan EN 1440: releases | 219 | 245 |
+| Diagnostics EN 1440: destinations / reports | 163 / 304 | 147 / 280 |
+
+No document overflow in any variant; no table region scrolls sideways at 390 px.
+
+### Deviations
+
+- **B04 picker** (corrected in the correction pass below): the first pass made the page 95 px taller at 1440; after the correction it is 34 px shorter than the base bundle on the same stack.
+- **B07 and B08 keep their phone card lists** with the full table behind a disclosure; turning them into one row list (as B06 and B09 drafts now are) changes their QA flow and is listed for 4g. B08 at 1440 px now scrolls inside the shared 640 px table region (25 rows per page, bounded).
+- **B01 and B03 tables are not migrated.** B01's table holds an editor row per selected item; B03 is the FIX-accepted screen (`B03:table:recipient-manifest`) and changing its tables needs the acceptance note. Both are listed for 4g.
+- **Status words cover a first set of seven notices**, not the about 170 state notices. The rest need a per-notice meaning check; headings that already start with the state ("Not connected in this build.", "Credit and inquiry service not connected") do not get a second word.
+- **Card lists.** Only O03 moved; `receipt-card` (an S03 phone replacement for its table, best turned into a row list) and `entry-card` (sign-in shell) are listed for 4g. The B09 draft-line cards were removed in favour of one row list.
+- **M01–M03 keep their tab bar** on denial, for the reasons above.
+- **The `.work-domain` table scoping** changes cell padding (12 → shared 8 block) and removes the 112 px cell height on the live tables of O01–O03, S03 and P02–P05 that had no override; captures owed.
+- **Changed lines.** 60 files, 484 insertions and 934 deletions before this record (mostly removed page table CSS), so the remaining items stop here.
+
+### Strings for TW review
+
+Implementer drafts, not native or TW reviewed: the status words (조치 필요 / يلزم إجراء, 실패 / تعذّر, 연결되지 않음 / غير متصل, 참고 / ملاحظة); the B08 and B11 purposes in all three languages; the B11 empty-response sentence (EN changed; KO/AR keep the earlier wording and need alignment); the screen-name sentences on B05, B06 and S02 in ko/ar; the P02 signer sentence "Signer: Unknown." (서명기: 알 수 없음. / أداة التوقيع: غير معروفة.).
+
+### Results
+
+| Check | Command (from `apps/console` unless noted) | Result |
+| --- | --- | --- |
+| Unit tests | `npm test` | PASS: 1,814 tests, 1,809 passed, 0 failed, 5 skipped |
+| Typecheck | `npx tsc --noEmit` | PASS |
+| Build | `npx vite build` (after the typecheck), copied to `scratchpad/view/dist4694f` | PASS; the existing chunk-size warning only |
+| Artifact hashes | `node tools/verify-build.mjs` | PASS: 440 hashes verified |
+| Design foundations | `npm run check --prefix tools/design` (repository root) | PASS: 8 immutable foundations |
+| Whitespace | `git diff --check` | PASS |
+| Comments | added lines scanned for `/*` and `//` | none |
+| File size | largest changed file | `organizations/pages/changes/Live.tsx` 1,265 lines |
+
+**Browser QA.** Bundle in `scratchpad/view/dist4694f`, served on port 8862 by a static server forwarding `/api/*` to the collected-FOCUS reader on port 8861 (`tools/focus_overview.py --local-operator --actor reader-company-north --port 8861 --ui-port 8860`, run with `uv run --with-requirements tools/console-service-requirements.txt python -B` from the main checkout); the base bundle `dist4694e` on port 8860 for the before measurements. Playwright from the HawkEye checkout. All processes stopped by PID afterwards.
+
+| QA script | Result |
+| --- | --- |
+| `closing-qa` (U02) | PASS: 18 locale/viewport renders, filters, history, dialog focus, empty/error/revoked/unconnected |
+| `overview-qa` (collected-FOCUS reader) | PASS: six locale/layout variants and the source-field terms at seven widths in three languages |
+| `denied-rerender-qa` | PASS: 11 live screens, EN and AR at 1440 and 390; tab bar and Related work hidden on P01–P04 and O01–O03; recheck to a failed read clears the denial |
+| `commitment-benefits-qa` (B06) | PASS (bundle before `211b0c38`) |
+| `billing-runs-qa` (B08) | PASS before `211b0c38`: 36 captures, no faults (selectors updated from `td.money` to `td.cell-num` and the first row cell to `:is(th, td)`) |
+| `marketplace-qa` (B07) | PASS (selectors updated to `td.cell-num`, `tbody th` font check and the row-header service field) |
+| `remaining-qa` | FAIL with 162 findings, all "decorative colored borders rgb(27, 58, 92)" on L01–L03 and M01–M05 at 1440 ko; the same script against the base bundle `dist4694e` gives the same 876 checks, 714 passed and 162 findings, so it is not introduced by 4f |
+| `fx-rounding-qa` (B05), `sales-pricing-qa` (B04) | FAIL at the denied-state check (`deniedShown`: no button or link inside `[data-kind=denied]`); the unchanged scripts fail at the same line against the base bundle, because the 4e denied state carries a Recheck button. Not introduced by 4f; the scripts need updating in 4g |
+
+After `211b0c38` (B07 automatic layout; a row-header rule widened to any table directly inside `.table-wrap`, narrowed back in the correction pass), `closing-qa` and `marketplace-qa` passed again. The `commitment-benefits-qa` and `billing-runs-qa` reruns could not load data: the collected-FOCUS reader answered `/api/focus-commitments` and the B08 read with 503 after about 21 s on both the 4f and the base bundle, also after restarting the reader (the main checkout had moved to `5c7db623` meanwhile). B06 and B08 tables already carry `data-table`, so the widened rule did not change them.
+
+The first `marketplace-qa` run found the B07 row header at 14 px and a too-narrow fixed column at 1440; B07's table now carries `data-table` with a page rule keeping the automatic layout and no fixed column classes.
+
+### Correction pass (design review FIX and code review notes)
+
+After the rebase onto `1c884c62`.
+
+- **F1 header and identifier breaks.**
+  - The P01 releases columns are now: Version and Upgrade from `col-state`, Key version `col-id`, Platforms `col-text`, Services and Volumes automatic. The P01 report route column is automatic.
+  - Header cells take `overflow-wrap: normal` and `word-break: keep-all`. The `#content [data-remaining-screen] th` and `.work-domain th` rules that set `overflow-wrap: anywhere` on headers now apply to body cells only.
+  - O03 contract list:
+    - The issuance path column is 13 % (it was 9 %); buyer and payer are 12 % and 11 %; the contract column stays at 19 %.
+    - At 1440, no word breaks in EN or AR (before: "Internal chargebac/k"). The KO period phrase "전까지(해당일" still breaks inside its cell.
+    - At 1024, "None" breaks in the 6 % gaps column. This is listed for 4g.
+  - Audit of `col-count` in the tables 4f touched:
+    - B09 drafts "Tax line" → `col-state`.
+    - B09 results "Line" → `col-state`.
+    - B06 summary "Currency" → `col-state`.
+    - Remaining `col-count` columns are numeric only: B06 rows, P01 port.
+  - Rendered check with a fixture installation read (version "2026.11.0", key "sample-key-1"), measuring every word in every visible table cell:
+    - P01 headers and identifiers have no mid-word breaks at 1440 EN/AR.
+    - The only breaks are host names in the 390 px row list, where `overflow-wrap: anywhere` is intended.
+- **B04 picker.**
+  - The select column is `col-select` with a radio button per row. A text button cannot fit 48 px in three languages, and the choice is single. Each radio has an accessible name ("Select row: <service>") and a visually hidden "Select" header.
+  - Other columns: source row automatic, pricing quantity `col-state`, billed cost `col-amount` with `cell-num`, evidence `col-state`.
+  - Deviation: pricing quantity is `col-state`, not `col-amount`. With two `col-amount` columns the row header shrank to 188 px and the page grew to 1,872.
+  - `sales-pricing-qa` selects `input[data-pricing-row]`.
+  - Page height and table height (px), signed-in stack with the same data:
+
+    | Variant | Base bundle `dist4694e` | First pass | After correction |
+    | --- | --- | --- | --- |
+    | 1440 EN | 1,846 / 451 | 1,872 / 476 | 1,812 / 416 |
+    | 1440 AR | 1,911 / 495 | — | 1,824 / 406 |
+    | 390 EN | 3,774 / 1,077 | — | 3,646 / 948 |
+    | 390 AR | 3,801 / 1,095 | — | 3,658 / 951 |
+
+  - The earlier 1,789 baseline came from the reader-only stack, which has no session header or banner, so it is not comparable.
+- **Row-header rule.** Narrowed back to `.data-table` and `.row-list`, so it no longer reaches U01/U02 overview row headers. B07 carries `data-table`, with a page rule keeping its automatic layout.
+- **Technical reference placement.** A `<details>` no longer sits inside phrasing content:
+  - P02: the removed-module storage line is a `div` with the migration word in its own paragraph.
+  - P04: `DecisionSub` renders a `div` and moved to `retention/live-format.tsx`.
+  - P02: change options inside a radio label render without the reference (`plain`). The chosen change in the facts list keeps it.
+- **Tests.**
+  - New `sentence-ref.test.tsx`:
+    - Unknown code: "Unknown", then a closed Technical reference with the code.
+    - Known or empty code: no `<details>`.
+    - Covers `StorageText`, `PopulationNote` and `DecisionSub`, plus `changeKnown` and the "Unknown" change word.
+  - `status-word.test.tsx` asserts every lead in all three languages.
+  - `denied-screens.test.ts` lists O01–O03.
+  - `page-header.test.tsx` asserts that no navigation is rendered when only a developer ID would remain.
+- **O03 denial per source.** List, selected contract and command denials are tracked separately. The denied state clears only when none holds a denial; a recheck clears the command denial and rereads both.
+- **Info items.**
+  - B06 "Inspect group" stays under the commitment ID and is described by it (`aria-describedby`).
+  - The breadcrumb navigation is not rendered when the lone crumb is hidden.
+  - Unused table classes removed: `b05-comparison-table`, `b06-status-table`, `b06-summary-table`, `b09-draft-table`, `b09-results-table`.
+  - The B11 empty-response sentence (`history/pages/credits-cases/Inbox.tsx`) is in the TW list: the EN sentence changed; the KO/AR sentences keep the earlier wording ("a verified empty response for this view and filter, not the same as not connected").
+- **Results after the correction.**
+  - `npm test`: 1,818 tests, 1,813 passed, 0 failed, 5 skipped.
+  - typecheck and build: PASS.
+  - `verify-build`: 440 hashes, PASS.
+  - Design check: PASS.
+  - `git diff --check`: PASS.
+  - Browser QA:
+
+    | QA | Server | Result |
+    | --- | --- | --- |
+    | `denied-rerender-qa` (11 live screens, including O01–O03) | Reader-only on 8866/8867 | PASS |
+    | `overview-qa` | Reader-only on 8866/8867 | PASS |
+    | `marketplace-qa` | Reader-only on 8866/8867 | PASS |
+    | `closing-qa` | Reader-only on 8866/8867 | PASS |
+
+- **Reader stalls.**
+  - The collected-FOCUS readers stopped answering (503 `service_unavailable` after about 21 s, or "a request ended without a complete response") after a few heavy page loads. This happened on both bundles.
+  - Restarting the reader process recovered them, so the captures ran in batches with reader restarts.
+  - This is an environment limitation, not a console change.
+
+### Capture script
+
+`scratchpad/view/capture4f-targets.mjs` is modelled on `capture4694.mjs` and uses the same activation sign-in.
+
+- **Usage:** `node capture4f-targets.mjs $S`.
+- **Environment:**
+  - `CAPTURE_ONLY`: a file-name regex.
+  - `CAPTURE_WAIT`: the loading wait in ms (default 60,000).
+  - `CAPTURE_SETUP_ADMIN`: the account used for the O03 target.
+- **Behaviour:**
+  - Waits for the loading text to clear, or for a screen's loaded marker.
+  - Triggers each state: a row selected, Technical reference open, unknown codes injected into GET responses, a failed read routed to 503, an empty draft saved.
+  - Checks the intended state.
+  - Writes EN 1440 and KO or AR 390 to `$S/shots4694k`.
+- **Stack:** an own `hb-api` (8863, own data directory), readers (8864/8865) and a static server for this bundle (8862).
+
+Captured in their intended state:
+
+- B04 (row selected, evidence open).
+- B05 (row selected).
+- B06 details and utilization (group selected).
+- B07 (row selected).
+- B08 inputs.
+- P01 plan and diagnostics.
+- U01.
+- U02 (About this data open, snapshot line present).
+- S03 receipts.
+- S01 failed read.
+- S05 "Needs action" notice.
+- S06 input-review failed read.
+- B01 "Failed: Source unavailable" and "Needs action: Check the draft".
+- P02 channels (unknown signer, reference open).
+- P02 modules (a Technical reference present).
+- P04 expiry (unknown population and decision, reference open).
+- O01–O03, P02–P05 at 390 EN/AR: no document overflow.
+- O01–O03 denied as a member: no tab bar.
+
+Not captured in the intended state:
+
+- **B09 drafts and results:** the sample approval reads answer "The current data could not be verified", so no draft or result can be selected.
+- **O03 field cards:** issuance setup inspection is refused for the sample `admin` and `admin2` (`permission_denied`). Its QA scripts use routed fixtures.
+- **P02 modules:** the capture shows a Technical reference, but not specifically the storage line of a removed module (it appears only after a module removal is chosen).
+
+### Remaining for 4g
+
+- Table migration: B01 cost items (with its editor rows), B03 (with the acceptance note), B10, B11, S01–S06 (S03 files is done), M01, U03/U04, I01–I04 and the finance/work domain tables; B07 and B08 phone card lists into one row list with `RowListMore`; the S03 `receipt-cards` the same way.
+- `fx-rounding-qa` and `sales-pricing-qa` denied-state checks for the 4e Recheck button; the L01–L03 and M01–M05 `remaining-qa` border findings (present on the base bundle).
+- Leading status words on the remaining state notices (`live-note-rule`, `service-status`, `p07-state`, `rs-state`, `ops-status`, `p05-notice`, `fin-note`, `b11-note` and the CommandPanel outcomes), each after a meaning check.
+- `entry-card` onto the shared box rules.
+- Whole-page denial for M01–M03 needs a per-tab denied state first (revocation jobs, the unread M02 tabs, M03 roles and support).
+- O03 contract list: the KO period phrase and the 1024 px gaps column still break inside cells; the list would be better on the shared column classes.
+- B09 and O03 field-card captures need fixture-backed routes (the sample stack refuses or cannot verify them).
+- Screen IDs left in non-sentence places (review item IDs are not user copy and stay).
+- TW: explicit per-screen tab labels, menu/title pairs, the B08 meaning in ko/ar and B11 naming (from 4e).
+
+### Recaptures owed (root)
+
+The capture script above produced the intended states listed there in `$S/shots4694k`; still owed are B09 draft lines and result references, the O03 field cards (both need fixture-backed routes) and the `review=1` variants. The original list:
+
+- B04 picker at 1440 and 390 (EN, AR), a row selected and its evidence open: `#/rates?lang=en`, `#/rates?lang=ar`.
+- B05 source rows and the comparison at 390: `#/exchange-rates?lang=en`, then `#/exchange-rates?lang=en&view=comparison` after keeping a baseline.
+- B06 groups at 1440 (Inspect group under the ID) and as a row list at 390, utilization tab: `#/commitments?lang=en`, `#/commitments?lang=en&view=utilization`, `#/commitments?lang=ar`.
+- B07 and B08 full tables at 1440 with a selected row: `#/marketplace?lang=en`, `#/billing-runs?lang=en&view=inputs`.
+- B09 full request table, draft lines and result reference context at 1440 and 390 (approval services needed): `#/approvals?lang=en&view=drafts`, `#/approvals?lang=en&view=results`.
+- P01 releases, destinations and reports at 1440 and 390 (installation service): `#/installation?lang=en&view=plan`, `#/installation?lang=ar&view=diagnostics`.
+- O01–O03 denied as a member: no tab bar, no Related work: `#/organizations?lang=en`, `#/organization-changes?lang=en`, `#/contracts?lang=ar`.
+- O01–O03, S03 and P02–P05 live tables after the `.work-domain` scoping: `#/organizations?lang=en&view=accounts`, `#/integrations?lang=en`, `#/retention?lang=en&view=expiry`.
+- P02 unknown change kind, signer and storage text with Technical reference closed and open: `#/integrations?lang=en&view=modules`, `#/integrations?lang=en&view=channels`. P04 counted population and decision record: `#/retention?lang=en&view=expiry`.
+- Status words: `#/cost-pools?lang=ko` with a failed source read, `#/evidence?lang=ar`, `#/connections?lang=en` with a failed read.
+- O03 field cards: `#/contracts?lang=en&view=documents&part=changes` (contract selected).
+- Breadcrumb hidden on a top-level screen whose crumb equals its title, e.g. `#/reports?lang=en`; U02 About this data with the snapshot line: `#/closing?lang=en`.
+- B08 and B11 purposes and the B11 not-connected heading: `#/billing-runs?lang=ko`, `#/credits-cases?lang=en`.
+- The same pages with `review=1` in the hash query, e.g. `#/rates?lang=en&review=1`.
+
+### Review outcomes
+
+- **Design (ui-designer, read-only).** FIX (F1 mid-word header breaks on P01; F2 captures missing or loading) -> bounded re-review PASS WITH NOTES on the shots4694k captures. Its one new defect, N1 (P02 fold rules caught the nested Technical reference, so an open reference kept its closed arrow and bold label), is fixed by scoping the three `.p02-fold summary` rules to `.p02-fold > summary`; the reviewer stated that this fix needs no re-review.
+- **Code (independent, read-only).** PASS WITH NOTES; every note was applied in the correction pass.
+- **B09 drafts and results, O03 field cards.** Accepted on fixture-only evidence: 4f only moved them onto the shared row-list and `.card-list` rules, which B04, B06 and P01 captures show working. Owed in 4g: captures in state, and fixture QA asserting that every phone row-list cell shows its label, no sideways overflow at 390 and the active marker on the current card.
+- **Notes for 4g.** Show P04's "Counted population: Unknown" once above the class list; move O03's raw `permission_denied` into a Technical reference; check the side menu position with viewport-height captures; align B04's "Source evidence" disclosure to the start of the note line.
+
+This is not owner screen acceptance.
 
 ## Step 4e: recheck behaviour, whole-page denial, purposes and notes
 

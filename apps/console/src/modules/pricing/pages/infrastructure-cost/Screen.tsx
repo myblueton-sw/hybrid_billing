@@ -19,6 +19,7 @@ import Summary from "./Summary";
 import RelationEnd from "./RelationEnd";
 import "./screen.css";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
+import { StatusWord } from "../../../../shared/state-view/StatusWord";
 type State = {
   key: string;
   data?: OverviewData;
@@ -407,6 +408,7 @@ export default function Screen({
       {current?.error && current.error !== "unauthenticated" && !isDenied(current.error) && (
         <div className="infra-feedback" role="alert">
           <h2>
+            <StatusWord l={l} kind="failed" />
             {t(l, "Source unavailable", "원천 조회 불가", "المصدر غير متاح")}
           </h2>
           <p>{issueLabel(l, current.error)}</p>
@@ -505,6 +507,7 @@ export default function Screen({
               role="alert"
             >
               <h2>
+                <StatusWord l={l} kind="action" />
                 {t(l, "Check the draft", "초안 확인 필요", "تحقّق من المسودة")}
               </h2>
               <ul>

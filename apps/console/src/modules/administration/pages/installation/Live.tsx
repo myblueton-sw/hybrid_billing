@@ -203,18 +203,18 @@ function Diagnostics({ l, page }: { l: Locale; page: InstallationPage }) {
         {page.destinations.length === 0 ? (
           <p className="live-empty">{k.noDestinations(l)}</p>
         ) : (
-          <div className="live-table">
-            <table className="p01-table">
-              <colgroup><col className="p01-c20" /><col className="p01-c30" /><col className="p01-c10" /><col className="p01-c40" /></colgroup>
+          <div className="table-wrap">
+            <table className="data-table row-list">
+              <colgroup><col className="col-id" /><col /><col className="col-count" /><col /></colgroup>
               <thead>
-                <tr><th scope="col">{k.colId(l)}</th><th scope="col">{k.colHost(l)}</th><th scope="col" className="p01-num">{k.colPort(l)}</th><th scope="col">{k.colRanges(l)}</th></tr>
+                <tr><th scope="col">{k.colId(l)}</th><th scope="col">{k.colHost(l)}</th><th scope="col" className="cell-num">{k.colPort(l)}</th><th scope="col">{k.colRanges(l)}</th></tr>
               </thead>
               <tbody>
                 {page.destinations.map((d, i) => (
                   <tr key={d.id || i}>
-                    <td className="p01-first"><Known l={l} value={d.id} /></td>
+                    <th scope="row"><Known l={l} value={d.id} /></th>
                     <td data-label={k.colHost(l)} className="p01-wrap"><Known l={l} value={d.host} mono={false} /></td>
-                    <td data-label={k.colPort(l)} className="p01-num">{d.port === null ? k.unknown(l) : <bdi dir="ltr">{d.port}</bdi>}</td>
+                    <td data-label={k.colPort(l)} className="cell-num">{d.port === null ? k.unknown(l) : <bdi dir="ltr">{d.port}</bdi>}</td>
                     <td data-label={k.colRanges(l)}>{d.ranges.length === 0 ? k.none(l) : d.ranges.map((r) => <span key={r} className="live-sub">{ltr(r)}</span>)}</td>
                   </tr>
                 ))}
@@ -228,10 +228,10 @@ function Diagnostics({ l, page }: { l: Locale; page: InstallationPage }) {
         {page.reports.length === 0 ? (
           <p className="live-empty">{k.noReports(l)}</p>
         ) : (
-          <div className="live-table">
-            <table className="p01-table">
+          <div className="table-wrap">
+            <table className="data-table row-list">
               <colgroup>
-                <col className="p01-c12" /><col className="p01-c18" /><col className="p01-c16" /><col className="p01-c10" /><col className="p01-c12" /><col className="p01-c32" />
+                <col className="col-state" /><col className="col-text" /><col className="col-state" /><col className="col-state" /><col /><col />
               </colgroup>
               <thead>
                 <tr>
@@ -242,7 +242,7 @@ function Diagnostics({ l, page }: { l: Locale; page: InstallationPage }) {
               <tbody>
                 {page.reports.map((r, i) => (
                   <tr key={i}>
-                    <td className="p01-first"><Code l={l} value={r.kind} say={k.check} /></td>
+                    <th scope="row"><Code l={l} value={r.kind} say={k.check} /></th>
                     <td data-label={k.colTarget(l)}>
                       <Known l={l} value={r.destination} />
                       <span className="live-sub">{r.address ? <bdi dir="ltr">{r.address}</bdi> : k.notResolved(l)}</span>
@@ -250,7 +250,7 @@ function Diagnostics({ l, page }: { l: Locale; page: InstallationPage }) {
                     <td data-label={k.colStatus(l)}><span className="p01-tag"><Code l={l} value={r.failure} say={k.failure} /></span></td>
                     <td data-label={k.colRequired(l)}>{reportPassed(r.failure) ? k.none(l) : k.required(l)}</td>
                     <td data-label={k.colRoute(l)}>{r.via ? <>{k.via(l)} {ltr(r.via)}</> : k.direct(l)}</td>
-                    <td data-label={k.colNext(l)}>
+                    <td data-label={k.colNext(l)} data-row-wide>
                       <Code l={l} value={r.cause} say={k.cause} />
                       {r.steps.length > 0 && <ol className="p01-steps">{r.steps.map((s) => <li key={s}><Code l={l} value={s} say={k.step} /></li>)}</ol>}
                     </td>

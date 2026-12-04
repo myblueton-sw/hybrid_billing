@@ -197,7 +197,7 @@ export default function SourceInputs({
                 )}
               </summary>
               <div
-                className="b08-table-region"
+                className="table-wrap b08-table-region"
                 role="region"
                 tabIndex={0}
                 aria-label={t(
@@ -207,7 +207,14 @@ export default function SourceInputs({
                   "جدول صفوف مدخلات المصدر",
                 )}
               >
-                <table>
+                <table className="data-table">
+                  <colgroup>
+                    <col className="col-name" />
+                    <col className="col-id" />
+                    <col className="col-amount" />
+                    <col className="col-amount" />
+                    <col className="col-state" />
+                  </colgroup>
                   <caption>
                     {t(
                       l,
@@ -229,7 +236,7 @@ export default function SourceInputs({
                         </small>
                       </th>
                       {(["billed_cost", "effective_cost"] as const).map((b) => (
-                        <th className="money" scope="col" key={b}>
+                        <th className="cell-num" scope="col" key={b}>
                           {basisLabel(l, b)}
                         </th>
                       ))}
@@ -238,8 +245,8 @@ export default function SourceInputs({
                   </thead>
                   <tbody>
                     {d.rows.map((r) => (
-                      <tr key={r.id}>
-                        <td>
+                      <tr key={r.id} aria-current={selected?.id === r.id ? "true" : undefined}>
+                        <th scope="row">
                           {r.service ?? (
                             <strong className="b08-state">
                               {missingLabel(l)}
@@ -248,7 +255,7 @@ export default function SourceInputs({
                           <small>
                             <bdi dir="ltr">{r.provider}</bdi>
                           </small>
-                        </td>
+                        </th>
                         <td>
                           <bdi dir="ltr">{r.billing_account}</bdi>
                           <small>
@@ -257,7 +264,7 @@ export default function SourceInputs({
                         </td>
                         {(["billed_cost", "effective_cost"] as const).map(
                           (b) => (
-                            <td className="money" key={b}>
+                            <td className="cell-num" key={b}>
                               <RowAmount
                                 value={r[b]}
                                 currency={r.currency}

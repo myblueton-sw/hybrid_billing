@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
-import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
+import { SentenceRef, TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
 import type { HoldRow, Person } from "../../../../service/retention";
-import { actor, textProblem, timeKnown } from "./live-model";
+import { actor, decisionLine, textProblem, timeKnown } from "./live-model";
 import { k, mono } from "./live-copy";
 import { counted, type Plural } from "./live-codes";
 
@@ -39,6 +39,14 @@ export function Rich({ text }: { text: string }) {
         piece.startsWith("") ? <bdi key={n} dir="ltr" className="live-mono p04-nobr">{piece.slice(1, -1)}</bdi> : <span key={n}>{piece}</span>,
       )}
     </>
+  );
+}
+
+export function PopulationNote({ l, code, className }: { l: Locale; code: string; className?: string }) {
+  return (
+    <SentenceRef l={l} code={code === "registered_sample_artifacts" ? "" : code}>
+      <p className={className}>{k.populationNote(l, code)}</p>
+    </SentenceRef>
   );
 }
 
@@ -174,6 +182,19 @@ export function ItemsFoot({ l, kind, list, shown, total, of }: { l: Locale; kind
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+export function DecisionSub({ l, decision, needed }: { l: Locale; decision: string; needed: boolean }) {
+  const d = decisionLine(decision, needed);
+  if (d.kind === "none") return null;
+  const text = d.kind === "not_connected" ? k.decision(l, "not_connected") : k.decisionUnknown(l);
+  return (
+    <div className="live-sub p04-small-text">
+      <SentenceRef l={l} code={d.kind === "code" ? d.code : ""}>
+        <Rich text={text} />
+      </SentenceRef>
     </div>
   );
 }

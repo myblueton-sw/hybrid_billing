@@ -6,6 +6,7 @@ import type { Locale } from "../../../../shared/types";
 import { allowed, freshAttempt, reasonValid, reviewOf, uncertain, type Decision, type Intent, type Review } from "./model";
 import { copyFor, type CopyKey } from "./copy";
 import "./style.css";
+import { StatusWord } from "../../../../shared/state-view/StatusWord";
 
 type Props = { locale: Locale; objectId?: string; onDirty: (dirty: boolean) => void };
 export default function InputReview(props: Props) {
@@ -92,7 +93,7 @@ function ReviewScreen({ locale, objectId, onDirty }: Props) {
     <p>{t("limits")}</p>
     <div data-review-item="S06:input:async" aria-live="polite" aria-atomic="true">
       {!objectId && <p>{t("empty")}</p>}{reading && <p role="status">{t("loading")}</p>}
-      {!!readError && <div className="ir-notice" role="alert"><p>{t(readError instanceof AdminError && readError.failure === "denied" ? "denied" : "failed")}</p><ErrorDiagnostics l={locale} error={readError} /></div>}
+      {!!readError && <div className="ir-notice" role="alert"><p><StatusWord l={locale} kind={readError instanceof AdminError && readError.failure === "denied" ? "blocked" : "failed"} />{t(readError instanceof AdminError && readError.failure === "denied" ? "denied" : "failed")}</p><ErrorDiagnostics l={locale} error={readError} /></div>}
       {notice && <div className="ir-notice"><p>{t(notice)}</p>{!!failure && <><p>{t(guidance)}</p><ErrorDiagnostics l={locale} error={failure} /></>}{diagnostic && <div>{notice === "unknown" && <p>{t("earlier")}</p>}<dl>{rows(diagnostic, ["request"])}{diagnostic.operation && rows(diagnostic, ["operation"])}</dl></div>}</div>}
     </div>
     {f && review && <><dl className="ir-status" data-review-item="S06:input:status">

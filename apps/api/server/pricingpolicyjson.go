@@ -138,6 +138,11 @@ func parsePricingSpec(raw, workspace string) (pricingpolicy.Spec, error) {
 	if err := json.Unmarshal([]byte(raw), &spec); err != nil {
 		return spec, pricingpolicy.ErrInvalid
 	}
+	for _, rule := range spec.Policy.Rules {
+		if rule.Source != "" {
+			return spec, pricingpolicy.ErrInvalid
+		}
+	}
 	if err := pricingpolicy.ValidateSpec(spec); err != nil {
 		return spec, err
 	}

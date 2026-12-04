@@ -446,7 +446,7 @@ func (c *Compiled) Rate(lines []Line) (Result, error) {
 					exclude(made.line.ID, RuleHeld)
 				}
 			}
-			out.Traces = append(out.Traces, Trace{Rule: held.spec.ID, Steps: []Step{{Name: StepHeld, Outcome: strconv.Itoa(unknown)}}, Total: "0"})
+			out.Traces = append(out.Traces, held.trace([]Step{{Name: StepHeld, Outcome: strconv.Itoa(unknown)}}, "0"))
 			continue
 		}
 		if below := short(group); below > 0 {
@@ -454,7 +454,7 @@ func (c *Compiled) Rate(lines []Line) (Result, error) {
 			for _, made := range group {
 				exclude(made.line.ID, RuleHeld)
 			}
-			out.Traces = append(out.Traces, Trace{Rule: held.spec.ID, Steps: []Step{{Name: StepHeld, Parameter: HeldNegativeNet, Outcome: strconv.Itoa(below)}}, Total: "0"})
+			out.Traces = append(out.Traces, held.trace([]Step{{Name: StepHeld, Parameter: HeldNegativeNet, Outcome: strconv.Itoa(below)}}, "0"))
 			continue
 		}
 		if held.bound != nil {
@@ -467,11 +467,11 @@ func (c *Compiled) Rate(lines []Line) (Result, error) {
 				for _, made := range group {
 					exclude(made.line.ID, RuleHeld)
 				}
-				out.Traces = append(out.Traces, Trace{Rule: held.spec.ID, Steps: []Step{{Name: StepFormulaHeld, Basis: held.bound.label(), Parameter: held.bound.revision.Digest, Outcome: reason}}, Total: "0"})
+				out.Traces = append(out.Traces, held.trace([]Step{{Name: StepFormulaHeld, Basis: held.bound.label(), Parameter: held.bound.revision.Digest, Outcome: reason}}, "0"))
 				continue
 			}
 			out.Charges = append(out.Charges, done.charges...)
-			out.Traces = append(out.Traces, Trace{Rule: held.spec.ID, Steps: done.steps, Total: done.sum.String()})
+			out.Traces = append(out.Traces, held.trace(done.steps, done.sum.String()))
 			if total, err = decimal.Add(c.profile, total, done.sum); err != nil {
 				return Result{}, bound(err)
 			}
@@ -487,7 +487,7 @@ func (c *Compiled) Rate(lines []Line) (Result, error) {
 			}
 		}
 		out.Charges = append(out.Charges, done.charges...)
-		out.Traces = append(out.Traces, Trace{Rule: held.spec.ID, Steps: done.steps, Total: done.sum.String()})
+		out.Traces = append(out.Traces, held.trace(done.steps, done.sum.String()))
 		if total, err = decimal.Add(c.profile, total, done.sum); err != nil {
 			return Result{}, bound(err)
 		}
@@ -501,4 +501,11 @@ func (c *Compiled) Rate(lines []Line) (Result, error) {
 	}
 	out.Total = total.String()
 	return out, nil
+}
+
+func (r *rule) trace(steps []Step, total string) Trace {
+	if r.spec.Source != "" {
+		steps = append([]Step{{Name: StepSource, Outcome: r.spec.Source}}, steps...)
+	}
+	return Trace{Rule: r.spec.ID, Steps: steps, Total: total}
 }

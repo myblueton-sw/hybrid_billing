@@ -155,7 +155,7 @@ func (z *resolver) resolve(need Need) (Entry, rates, error) {
 	}
 	in := v.input
 	entry.Method, entry.Construction, entry.Pivot, entry.Month, entry.Averaging = in.Method, in.Construction, in.Pivot, in.Month, in.Averaging
-	entry.LeastDays, entry.Rule, entry.MaxDays = in.LeastDays, in.Rule, in.MaxDays
+	entry.LeastDays, entry.Rule, entry.MaxDays, entry.Calendar = in.LeastDays, in.Rule, in.MaxDays, in.Calendar
 	entry.Spread, entry.QuoteScale, entry.QuoteMode, entry.Tolerance = in.Spread, in.QuoteScale, in.QuoteMode, in.Tolerance
 	entry.Fee, entry.Quantum, entry.AmountMode, entry.Order = in.Fee, in.Quantum, in.AmountMode, in.Order
 	var quoted exact.Fraction
@@ -171,7 +171,11 @@ func (z *resolver) resolve(need Need) (Entry, rates, error) {
 		unit = in.Unit
 	case MethodDated:
 		var held string
-		quoted, unit, held = z.dated(&entry, v, need, date)
+		if in.Rule == RulePreviousBusinessDay {
+			quoted, unit, held = z.businessDated(&entry, v, need, date)
+		} else {
+			quoted, unit, held = z.dated(&entry, v, need, date)
+		}
 		if held != "" {
 			return z.hold(&entry, held)
 		}
@@ -222,15 +226,8 @@ func (z *resolver) dated(entry *Entry, v *version, need Need, date time.Time) (e
 			if back > 0 {
 				entry.DateUsed, entry.DaysElapsed = dateText(day), back
 			}
-			for _, rev := range found {
-				entry.Observations = append(entry.Observations, used(rev))
-			}
-			if v.input.Construction == ConstructionCross {
-				made, _ := normalised(found[0], z.r).Over(normalised(found[1], z.r))
-				return made, 1, ""
-			}
-			_, value, _ := z.r.number(found[0].input.Value)
-			return value, found[0].input.Unit, ""
+			quoted, unit := z.quoteOf(entry, v, found)
+			return quoted, unit, ""
 		}
 	}
 	for _, leg := range seen {
@@ -239,6 +236,18 @@ func (z *resolver) dated(entry *Entry, v *version, need Need, date time.Time) (e
 		}
 	}
 	return exact.Fraction{}, 0, ReasonLegsNotOnOneDate
+}
+
+func (z *resolver) quoteOf(entry *Entry, v *version, found []*revision) (exact.Fraction, int) {
+	for _, rev := range found {
+		entry.Observations = append(entry.Observations, used(rev))
+	}
+	if v.input.Construction == ConstructionCross {
+		made, _ := normalised(found[0], z.r).Over(normalised(found[1], z.r))
+		return made, 1
+	}
+	_, value, _ := z.r.number(found[0].input.Value)
+	return value, found[0].input.Unit
 }
 
 func (z *resolver) average(entry *Entry, v *version, need Need, date time.Time) (exact.Fraction, int, string, error) {
@@ -250,6 +259,14 @@ func (z *resolver) average(entry *Entry, v *version, need Need, date time.Time) 
 	if z.local.Before(end) {
 		return exact.Fraction{}, 0, ReasonMonthNotEnded, nil
 	}
+	var c *calendarRevision
+	if v.input.Averaging == AveragingBusinessDays {
+		var held string
+		if c, held = z.businessMonth(entry, v, start, end); held != "" {
+			return exact.Fraction{}, 0, held, nil
+		}
+	}
+	missing := false
 	legs := len(z.keys(v, need, start))
 	sums := make([]exact.Fraction, legs)
 	counts := make([]int, legs)
@@ -258,13 +275,19 @@ func (z *resolver) average(entry *Entry, v *version, need Need, date time.Time) 
 		sums[index] = exact.Whole(0)
 	}
 	for day := start; day.Before(end); day = day.AddDate(0, 0, 1) {
+		if c != nil && !c.business(day) {
+			continue
+		}
 		for index, key := range z.keys(v, need, day) {
 			state, rev := z.at(key)
 			switch state {
 			case givePending:
 				return exact.Fraction{}, 0, ReasonAwaitingApproval, nil
+			case giveNone:
+				missing = true
 			case giveVoid:
 				entry.VoidsPassed++
+				missing = true
 			case giveValue:
 				sums[index] = sums[index].Plus(normalised(rev, z.r))
 				if err := z.fit(sums[index]); err != nil {
@@ -277,6 +300,9 @@ func (z *resolver) average(entry *Entry, v *version, need Need, date time.Time) 
 				entry.Observations = append(entry.Observations, used(rev))
 			}
 		}
+	}
+	if c != nil && missing {
+		return exact.Fraction{}, 0, ReasonNotEnoughDays, nil
 	}
 	for _, count := range counts {
 		if count < v.input.LeastDays {

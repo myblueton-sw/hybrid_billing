@@ -24,8 +24,16 @@ func (p printer) number(value int) { p.field(strconv.Itoa(value)) }
 func (p printer) hex() string { return hex.EncodeToString(p.sum.Sum(nil)) }
 
 func contentDigest(workspace string, entries []Entry) string {
+	calendared := false
+	for _, e := range entries {
+		calendared = calendared || e.Calendar != ""
+	}
 	p := printer{sum: sha256.New()}
-	p.field(contentLabel)
+	if calendared {
+		p.field(ContentLabelV2)
+	} else {
+		p.field(contentLabel)
+	}
 	p.field(workspace)
 	p.number(len(entries))
 	for _, e := range entries {
@@ -46,6 +54,10 @@ func contentDigest(workspace string, entries []Entry) string {
 		p.number(e.LeastDays)
 		p.field(e.Rule)
 		p.number(e.MaxDays)
+		if calendared {
+			p.field(e.Calendar)
+			p.number(e.CalendarRevision)
+		}
 		p.number(len(e.Observations))
 		for _, o := range e.Observations {
 			for _, text := range []string{o.Key.Source, o.Key.Series, o.Key.Base, o.Key.Quote, o.Key.Date} {

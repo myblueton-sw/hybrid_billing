@@ -76,11 +76,20 @@ func (s *Server) Document() ([]byte, error) {
 		reads[path] = entry
 	}
 	reads["/contracts"] = contractsReadPath()
+	for path, entry := range contractReadPaths() {
+		reads[path] = entry
+	}
+	for command, entry := range contractProposalCommands() {
+		if item, ok := doc["paths"].(map[string]any)["/commands/"+command].(map[string]any); ok {
+			item["post"].(map[string]any)["x-proposal"] = entry
+		}
+	}
 	reads["/jobs/{id}"] = s.jobReadPath()
 	reads["/licenses"] = licensesReadPath()
 	reads["/licenses/keys/{key}"] = licenseTrustReadPath("key")
 	reads["/licenses/key-changes/{number}"] = licenseTrustReadPath("number")
 	doc["x-reads"] = reads
+	doc["x-contract-digests"] = contractDigestDefinitions()
 	doc["x-uploads"] = intakeReadPaths(true)
 	doc["x-preservation"] = preservationCommandDocument()
 	doc["x-self"] = selfPaths()

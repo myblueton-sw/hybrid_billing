@@ -167,6 +167,11 @@ func (a *financialIssuance) applyTermWrite(kind string, ctx commands.Context) (c
 	if err != nil {
 		return commands.Outcome{}, termWriteError(step.Self, err)
 	}
+	if family == "binding" {
+		if err := a.requireIssuableContract(workspace, c.Spec.Contract); err != nil {
+			return commands.Outcome{}, err
+		}
+	}
 	reference := configurationReference(c)
 	head := map[string]string{"contract": contract, "configuration": c.Spec.ID, "current_eligibility": "unchecked"}
 	termName := id

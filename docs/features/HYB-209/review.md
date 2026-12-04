@@ -466,4 +466,3 @@ The list reads (observations paged, policies, fetches) and the R22 reference in 
 - **R26 gate.** `fx.snapshot_release` of a billing or accounting snapshot is refused `unsupported_capability` unless `fx_provider` is `synthetic` or `fx_owner_decisions` is `named`. Test both values and the sample-only coupling.
 - **Fetched revisions.** Snapshot resolution treats a fetched revision 2 or later in `awaiting_approval` as holding, and keeps a recorded revision 1 usable under `synthetic` only.
 - **Real providers.** Any real provider is its own gated decision with an R22 re-review, not a third `fx_provider` value.
-

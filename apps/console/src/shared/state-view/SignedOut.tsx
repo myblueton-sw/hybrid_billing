@@ -52,9 +52,10 @@ export function Denied({ l, target, action = misc.readAction, headingLevel = 2, 
       headingLevel={headingLevel}
       evidence={{ kind: "denied", action: pick(l, action), target, outOfScope }}
       fromAction
+      factsInReference
       guidance={outOfScope ? pick(l, misc.outOfScope) : deniedGuidance(l, target)}
       reference={[code, requestId].filter(Boolean).join(" · ") || undefined}
-      actions={onRecheck ? [{ label: pick(l, misc.recheckAccess), onPress: onRecheck }] : []}
+      actions={[{ label: pick(l, misc.recheckAccess), onPress: onRecheck ?? (() => location.reload()) }]}
     />
   );
 }

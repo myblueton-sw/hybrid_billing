@@ -403,7 +403,7 @@ export default function Screen({
         </p>
       )}
       {current?.error === "unauthenticated" && <SignedOut l={l} />}
-      {isDenied(current?.error) && <Denied l={l} target={screenLocal(l, screenTitles.B01)} />}
+      {isDenied(current?.error) && <Denied l={l} target={screenLocal(l, screenTitles.B01)} onRecheck={refresh} />}
       {current?.error && current.error !== "unauthenticated" && !isDenied(current.error) && (
         <div className="infra-feedback" role="alert">
           <h2>

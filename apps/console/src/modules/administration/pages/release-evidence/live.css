@@ -145,10 +145,6 @@
 .p05-live .p05-message {
   margin-block: var(--space-16);
 }
-.p05-live .p05-quiet-note {
-  padding-block: var(--space-8);
-  border-block-start: 1px solid var(--border-row);
-}
 .p05-error-detail {
   display: flex;
   flex-wrap: wrap;

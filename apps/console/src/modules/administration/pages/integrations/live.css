@@ -514,14 +514,6 @@
   table-layout: fixed;
   inline-size: 100%;
 }
-.p02-code-ref {
-  display: inline-block;
-  max-inline-size: 100%;
-}
-.p02-live .p02-code-ref > .cell-id {
-  white-space: normal;
-  overflow-wrap: break-word;
-}
 .p02-c8 { inline-size: 8%; }
 .p02-c10 { inline-size: 10%; }
 .p02-c12 { inline-size: 12%; }

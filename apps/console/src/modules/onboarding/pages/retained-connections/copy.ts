@@ -128,11 +128,12 @@ export const words = {
     "No registered connection or evidence ID matches this prefix.",
     "لا يوجد اتصال مسجل أو معرّف دليل يطابق هذه البادئة.",
   ],
-  emptyScope: [
-    "현재 허용 범위에 등록된 연결이 없습니다. 이 범위 밖의 연결은 포함하지 않습니다.",
-    "No registered connections in the current permitted scope. Connections outside this scope are not counted.",
-    "لا توجد اتصالات مسجلة ضمن النطاق المسموح الحالي. لا تُحتسب الاتصالات خارج هذا النطاق.",
+  noneYet: [
+    "아직 원천 연결이 없습니다. 비용 데이터를 수집하려면 클라우드 청구 원천을 연결하세요.",
+    "No source connections yet. Connect a cloud billing source to start collecting cost data.",
+    "لا توجد اتصالات مصادر بعد. اربط مصدر فوترة سحابياً لبدء جمع بيانات التكلفة.",
   ],
+  startOnboarding: ["원천 개통 시작", "Start source onboarding", "بدء تهيئة المصادر"],
   legacy: [
     "기존 수집 접수만으로 연결 등록을 추정하지 않습니다.",
     "Existing collection deliveries do not imply a connection registration.",

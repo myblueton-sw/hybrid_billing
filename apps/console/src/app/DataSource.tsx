@@ -1,0 +1,54 @@
+import { useEffect, useRef } from "react";
+import type { Locale } from "../shared/types";
+import { text as t } from "../shared/copy";
+import { dataNotesId } from "../shared/DataNote";
+
+export function DataSource({ l, connected, detail }: { l: Locale; connected: boolean; detail: string }) {
+  const root = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (refocus: boolean) => {
+      const node = root.current;
+      if (!node?.open) return;
+      node.open = false;
+      if (refocus) node.querySelector("summary")?.focus();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && root.current?.open) close(root.current.contains(document.activeElement));
+    };
+    const onPointer = (e: PointerEvent) => {
+      if (root.current && e.target instanceof Node && !root.current.contains(e.target)) close(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+    };
+  }, []);
+  return (
+    <details className="data-source" ref={root}>
+      <summary>
+        <span className="data-source-badge">
+          {connected ? t(l, "Sample data", "예제 데이터", "بيانات تجريبية") : t(l, "Not connected", "미연결", "غير متصل")}
+        </span>
+        <span className="data-source-about">
+          <span className="data-source-about-long">{t(l, "About this data", "이 데이터 안내", "حول هذه البيانات")}</span>
+          <span className="data-source-about-short" aria-hidden="true">{t(l, "About", "안내", "حول")}</span>
+        </span>
+        <span className="data-source-cue" aria-hidden="true" />
+      </summary>
+      <div className="data-source-panel">
+        <p>{detail}</p>
+        <p>
+          {t(
+            l,
+            "Values that are not known are shown as unknown, never as zero.",
+            "알 수 없는 값은 0이 아니라 미확인으로 표시합니다.",
+            "القيم غير المعروفة تُعرض على أنها غير معروفة، ولا تُعرض صفراً أبداً.",
+          )}
+        </p>
+        <div id={dataNotesId} className="data-source-notes" />
+      </div>
+    </details>
+  );
+}

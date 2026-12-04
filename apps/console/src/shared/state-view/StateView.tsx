@@ -5,7 +5,7 @@ import { stateText, type Evidence } from "./vocabulary";
 
 export type StateAction = { label: string; onPress?: () => void; href?: string; primary?: boolean; cancel?: boolean };
 
-export function StateView({ l, evidence, actions = [], axis, fromAction = false, headingLevel = 3, note, id, guidance, reference }: {
+export function StateView({ l, evidence, actions = [], axis, fromAction = false, headingLevel = 3, note, id, guidance, reference, factsInReference = false }: {
   l: Locale;
   evidence: Evidence;
   actions?: StateAction[];
@@ -16,11 +16,22 @@ export function StateView({ l, evidence, actions = [], axis, fromAction = false,
   id?: string;
   guidance?: string;
   reference?: string;
+  factsInReference?: boolean;
 }) {
   const text = stateText(evidence, l);
   const Heading = `h${headingLevel}` as "h3";
   const titleId = (id ?? "state-view") + "-title";
   const offered = offeredActions(evidence, actions);
+  const factsList = text.facts.length > 0 && (
+    <dl className="state-view-facts">
+      {text.facts.map((f) => (
+        <div key={f.label} className="state-view-fact" data-span={f.prose ? "full" : undefined}>
+          <dt>{f.label}</dt>
+          <dd className={f.missing ? "state-view-missing" : undefined}>{f.machine && !f.missing ? <bdi dir="ltr" className="state-view-mono">{f.text}</bdi> : f.text}</dd>
+        </div>
+      ))}
+    </dl>
+  );
   return (
     <section id={id} className="state-view" data-kind={evidence.kind} role={fromAction ? "alert" : "status"} aria-labelledby={titleId} tabIndex={fromAction ? -1 : undefined}>
       <div className="state-view-head">
@@ -40,23 +51,15 @@ export function StateView({ l, evidence, actions = [], axis, fromAction = false,
           {evidence.kind === "loading" ? text.value : <bdi dir="ltr">{text.value}</bdi>}
         </p>
       )}
-      {text.facts.length > 0 && (
-        <dl className="state-view-facts">
-          {text.facts.map((f) => (
-            <div key={f.label} className="state-view-fact" data-span={f.prose ? "full" : undefined}>
-              <dt>{f.label}</dt>
-              <dd className={f.missing ? "state-view-missing" : undefined}>{f.machine && !f.missing ? <bdi dir="ltr" className="state-view-mono">{f.text}</bdi> : f.text}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      {!factsInReference && factsList}
       {text.unbalanced && <p className="state-view-note state-view-unbalanced">{pick(l, misc.unbalanced)}</p>}
       {(offered.length === 0 || evidence.kind === "signed-out" || evidence.kind === "session-ended" || evidence.kind === "denied") && <p className="state-view-note">{guidance ?? text.guidance}</p>}
       {note && <p className="state-view-note">{note}</p>}
-      {reference && (
+      {(reference || (factsInReference && factsList)) && (
         <details className="state-view-reference">
           <summary>{pick(l, misc.technical)}</summary>
-          <p><bdi dir="ltr" className="state-view-mono">{reference}</bdi></p>
+          {factsInReference && factsList}
+          {reference && <p><bdi dir="ltr" className="state-view-mono">{reference}</bdi></p>}
         </details>
       )}
       {offered.length > 0 && (

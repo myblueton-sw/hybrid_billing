@@ -25,6 +25,8 @@ import { anchorOffset, armRestore, pageScroller, placeContext, savePlace, takePl
 import { closeObject, consumeReturn, hashWith, openObject } from "../../../../shared/object-history";
 import "../../../identity/pages/users/live.css";
 import "./live.css";
+import { Denied } from "../../../../shared/state-view/SignedOut";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 
 const tags: Record<Locale, string> = { en: "en-US", ko: "ko-KR", ar: "ar" };
 
@@ -646,10 +648,6 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
     lastActive.current = page.active_revision;
   }, [page, loadChoices]);
 
-  if (denied) {
-    return <div className="live-users"><section className="live-unavailable" aria-labelledby="o02-denied"><h2 id="o02-denied">{c.deniedTitle(l)}</h2><p>{o.denied(l)}</p></section></div>;
-  }
-
   const split = wide && view !== "result";
   const parties = choices?.parties ?? [];
   const allMembers = seen;
@@ -867,6 +865,10 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
     if (!place) { armed.dispose(); return; }
     if (armed.run(place, pageScroller(), planOpener, true) === "restored") planOpener(place.anchor)?.focus({ preventScroll: true });
   });
+
+  if (denied) {
+    return <div className="live-users"><Denied l={l} id="o02-denied" target={screenLocal(l, screenTitles.O02)} error={loadError} onRecheck={() => void load().then((got) => { if (got) setDenied(false); })} /></div>;
+  }
 
   const adoptBase = () => {
     if (!page || !handoff) return;

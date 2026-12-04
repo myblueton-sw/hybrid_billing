@@ -44,13 +44,6 @@
 .service-shell .planning-installation {
   min-inline-size: 0;
 }
-.service-shell .planning-installation .service-environment {
-  display: block;
-  max-inline-size: 32ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 @media (min-width: 768px) {
   .service-shell .planning-header {
     display: grid;
@@ -142,10 +135,73 @@
 .service-shell .planning-unavailable > h1 {
   margin-block: var(--space-8) var(--space-16);
 }
-.service-environment {
-  font-size: var(--text-12);
+.data-source {
+  position: relative;
+  min-inline-size: 0;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+}
+.planning-header .planning-installation .data-source > summary {
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+  min-block-size: var(--control-h);
+  cursor: pointer;
+  list-style: none;
+}
+.data-source > summary::-webkit-details-marker {
+  display: none;
+}
+.data-source-badge {
+  padding: 0 var(--space-8);
+  border: 1px solid var(--border-container);
+  color: var(--text-body);
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+}
+.data-source-about {
+  color: var(--c-link);
+  text-decoration: underline;
+  white-space: nowrap;
+}
+.data-source-about-short {
+  display: none;
+}
+.data-source-cue {
   color: var(--text-muted);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+}
+.data-source-cue::before {
+  content: "\25BE" / "";
+}
+.data-source[open] .data-source-cue::before {
+  content: "\25B4" / "";
+}
+.data-source-panel {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  z-index: 20;
+  inline-size: min(48ch, calc(100vw - 2 * var(--space-16)));
+  padding: var(--space-16);
+  border: 1px solid var(--border-container);
+  background: var(--surface-base);
+  color: var(--text-body);
   white-space: normal;
+}
+.data-source-panel p {
+  margin: 0 0 var(--space-8);
+}
+.data-source-notes:empty {
+  display: none;
+}
+.data-source-notes {
+  padding-block-start: var(--space-8);
+  border-block-start: 1px solid var(--border-divider);
 }
 .service-shell .planning-layout {
   grid-template-columns: 256px minmax(0, 1fr);
@@ -217,13 +273,52 @@
     padding: var(--space-16) var(--space-16);
   }
   .service-shell .planning-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-4) var(--space-12);
     padding-inline: var(--space-16);
-    flex-wrap: wrap;
-    gap: var(--space-12);
+    padding-block: var(--space-4);
   }
-  .service-shell .planning-installation {
-    flex-basis: 100%;
-    padding-block-end: var(--space-8);
+  .service-shell .planning-header > .planning-menu-button {
+    grid-area: 1 / 1;
+  }
+  .service-shell .planning-header > .brand {
+    grid-area: 1 / 2 / 2 / -1;
+    justify-self: start;
+  }
+  .service-shell .planning-header > .planning-installation {
+    grid-area: 2 / 1 / 3 / 3;
+    display: flex;
+    justify-self: start;
+    min-inline-size: 0;
+    margin: 0;
+  }
+  .service-shell .planning-header > :is(.header-session, .preview-session-label) {
+    grid-area: 2 / 3;
+    justify-self: end;
+    flex: none;
+    margin: 0;
+  }
+  .data-source-about-long {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .data-source-about-short {
+    display: inline;
+  }
+  .service-shell .planning-header {
+    position: relative;
+  }
+  .service-shell .planning-header .data-source {
+    position: static;
+  }
+  .data-source-panel {
+    inset-inline: var(--space-16);
+    inline-size: auto;
   }
   .service-shell .service-navigation {
     position: static;
@@ -279,4 +374,18 @@
 .service-shell .planning-user-environment > span {
   display: block;
   font-weight: var(--weight-strong);
+}
+.planning-menu-identity {
+  padding: var(--space-8);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+}
+.planning-menu-identity p {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.planning-menu-identity-label {
+  color: var(--text-muted);
 }

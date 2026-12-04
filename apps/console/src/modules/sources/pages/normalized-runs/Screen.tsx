@@ -13,9 +13,7 @@ import { Runs } from "./Runs";
 import { Counted } from "./Counted";
 import { Mappings } from "./Mappings";
 import { History } from "./History";
-import { useRead } from "../../../../shared/preservation/parts";
-import { AdminError } from "../../../../service/admin";
-import { Denied } from "../../../../shared/state-view/SignedOut";
+import { PageDenialFrame } from "../../../../shared/preservation/page-denial";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 import "../../../../shared/domain-screen-ui/work/screen.css";
 import "../../../identity/pages/users/live.css";
@@ -48,18 +46,10 @@ export default function NormalizationService({ locale: l, view, params, session,
   const [notice, setNotice, clearNotice] = useNotice();
   const ctx = useNormalizeContext(l, session, onSignOut, subject, setNotice);
   const section = normalizeSectionOf(view);
-  const gate = useRead(() => ctx.reads.runs(null, 0, 1), "gate" + ctx.generation);
-  const denied = gate.read.state === "error" && gate.read.error instanceof AdminError && gate.read.error.failure === "denied" ? gate.read.error : null;
-  if (denied) {
-    return (
-      <div className="remaining-security pv-live ik-live nz-live" dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
-        <Denied l={l} target={screenLocal(l, screenTitles.S04)} error={denied} />
-      </div>
-    );
-  }
   return (
     <NoticeReset.Provider value={clearNotice}>
       <div className="remaining-security pv-live ik-live nz-live" data-section={section} dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
+        <PageDenialFrame l={l} target={screenLocal(l, screenTitles.S04)}>
         <div className="live-toolbar"><h2 id="nz-title" tabIndex={-1}>{nc.title(l)}</h2></div>
         <p className="pv-lead">{nc.lead(l)}</p>
         <p className="pv-note">{nc.separate(l)} <a className="ik-link" href={collectedHref()} onClick={(e) => { e.preventDefault(); onCollected(); }}>{nc.collected(l)}</a></p>
@@ -70,6 +60,7 @@ export default function NormalizationService({ locale: l, view, params, session,
         {section === "fields" && <Mappings ctx={ctx} />}
         {section === "usage" && <Counted ctx={ctx} />}
         {section === "history" && <History ctx={ctx} />}
+        </PageDenialFrame>
       </div>
     </NoticeReset.Provider>
   );

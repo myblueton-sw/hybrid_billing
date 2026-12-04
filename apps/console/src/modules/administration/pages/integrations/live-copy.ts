@@ -90,7 +90,6 @@ export const k = {
   noClients: (l: Locale) => t(l, "No API clients.", "API client가 없습니다.", "لا يوجد عملاء API."),
   grantsTitle: (l: Locale) => t(l, "Console grants", "콘솔 권한 부여", "منح وحدة التحكم"),
   grantsFor: (l: Locale, id: string) => t(l, `Client ${iso(id)}`, `Client ${iso(id)}`, `العميل ${iso(id)}`),
-  colGrant: (l: Locale) => t(l, "Grant", "권한 부여", "المنحة"),
   colAction: (l: Locale) => t(l, "Action", "작업", "الإجراء"),
   colDataKind: (l: Locale) => t(l, "Data kind", "데이터 종류", "نوع البيانات"),
   colScope: (l: Locale) => t(l, "Scope", "범위", "النطاق"),

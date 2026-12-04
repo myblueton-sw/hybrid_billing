@@ -7,6 +7,8 @@ import { NoticeReset, useNotice } from "../../../../shared/preservation/CommandP
 import { pc } from "../../../../shared/preservation/copy";
 import { intakeReads, type IntakeReads, type Subject } from "./api";
 import { ic } from "./copy";
+import { PageDenialFrame } from "../../../../shared/preservation/page-denial";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 import { intakeSectionOf, subjectOf, validSubject } from "./model";
 import { Files } from "./Files";
 import { Quarantine } from "./Quarantine";
@@ -42,6 +44,7 @@ export default function IntakeService({ locale: l, view, params, session, onSign
   return (
     <NoticeReset.Provider value={clearNotice}>
       <div className="remaining-security pv-live ik-live" data-section={section} dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
+        <PageDenialFrame l={l} target={screenLocal(l, screenTitles.S03)}>
         <div className="live-toolbar"><h2 id="ik-title" tabIndex={-1}>{ic.title(l)}</h2></div>
         <p className="pv-lead">{ic.lead(l)}</p>
         <p className="pv-note">{ic.separate(l)} <a className="ik-link" href={receiptsHref()} onClick={(e) => { e.preventDefault(); onReceipts(); }}>{ic.receipts(l)}</a></p>
@@ -52,6 +55,7 @@ export default function IntakeService({ locale: l, view, params, session, onSign
         {section === "quarantine" && <Quarantine ctx={ctx} />}
         {section === "completeness" && <Completeness ctx={ctx} />}
         {section === "extraction" && <Extractions ctx={ctx} />}
+        </PageDenialFrame>
       </div>
     </NoticeReset.Provider>
   );

@@ -38,6 +38,7 @@ import {
 import { focusHref } from "../../../sources/collected-focus/query";
 import FocusChart from "./FocusChart";
 import Sum, { MissingCount } from "./Sum";
+import { RowListMore, useRowListMore } from "../../../../shared/table/RowListMore";
 import "./overview.css";
 import "./focus.css";
 const keys = [
@@ -206,6 +207,11 @@ export default function Overview({
     ),
     t(l, "Rows", "행", "صفوف"),
   ];
+  const accountMore = useRowListMore(
+      data ? `${key}|${data.snapshot}:${data.account_after}` : "",
+      data?.accounts.length ?? 0,
+    ),
+    sourceMore = useRowListMore(`${key}|${pageKey}`, data?.rows.length ?? 0);
   const sourceHeads = [
     sourceLabel(l, "charge_month"),
     `${sourceLabel(l, "provider")} · ${sourceLabel(l, "service")}`,
@@ -389,6 +395,7 @@ export default function Overview({
           l={l}
           target={t(l, "Billing overview", "통합 빌링 현황", "نظرة عامة على الفوترة")}
           error={error}
+          onRecheck={refresh}
         />
       )}
       {error && error !== "unauthenticated" && !isDenied(error) && (
@@ -753,22 +760,26 @@ export default function Overview({
                 </form>
                 {table(
                   t(l, "Account mapping", "계정 매핑", "ربط الحسابات"),
-                  <table className="row-list">
-                    <thead>
-                      <tr>
+                  <table className="row-list" role="table" {...accountMore.table}>
+                    <thead role="rowgroup">
+                      <tr role="row">
                         {accountHeads.map((h) => (
-                          <th key={h}>{h}</th>
+                          <th key={h} role="columnheader">
+                            {h}
+                          </th>
                         ))}
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup">
                       {data.accounts.map((a) => (
-                        <tr key={a.id}>
-                          <td data-label={accountHeads[0]}>
+                        <tr key={a.id} role="row">
+                          <td role="cell" data-label={accountHeads[0]}>
                             <bdi>{a.tenant}</bdi>
                           </td>
-                          <td data-label={accountHeads[1]}>{a.provider}</td>
-                          <th data-label={accountHeads[2]}>
+                          <td role="cell" data-label={accountHeads[1]}>
+                            {a.provider}
+                          </td>
+                          <th role="rowheader" data-label={accountHeads[2]}>
                             <button
                               onClick={() => change({ account: a.id, q: "" })}
                             >
@@ -776,13 +787,14 @@ export default function Overview({
                             </button>
                           </th>
                           <td
+                            role="cell"
                             data-u01-field="account-sub_account"
                             data-label={accountHeads[3]}
                             data-row-wide
                           >
                             <SourceText value={a.sub_account} locale={l} />
                           </td>
-                          <td data-label={accountHeads[4]}>
+                          <td role="cell" data-label={accountHeads[4]}>
                             {a.amounts.map((v) => (
                               <div
                                 className="focus-account-money"
@@ -823,12 +835,15 @@ export default function Overview({
                               </div>
                             ))}
                           </td>
-                          <td data-label={accountHeads[5]}>{a.rows}</td>
+                          <td role="cell" data-label={accountHeads[5]}>
+                            {a.rows}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>,
                 )}
+                <RowListMore value={accountMore.control} locale={l} />
                 {!data.account_matches && (
                   <p role="status">
                     {t(
@@ -881,40 +896,53 @@ export default function Overview({
                     "수집 FOCUS 행",
                     "صفوف FOCUS المجمعة",
                   ),
-                  <table className="row-list">
-                    <thead>
-                      <tr>
-                        <th>{sourceLabel(l, "charge_month")}</th>
-                        <th>
+                  <table className="row-list" role="table" {...sourceMore.table}>
+                    <thead role="rowgroup">
+                      <tr role="row">
+                        <th role="columnheader">
+                          {sourceLabel(l, "charge_month")}
+                        </th>
+                        <th role="columnheader">
                           <span>{sourceLabel(l, "provider")}</span>
                           <span>{sourceLabel(l, "service")}</span>
                         </th>
-                        <th>
+                        <th role="columnheader">
                           <span>{sourceLabel(l, "billing_account")}</span>
                           <span>{sourceLabel(l, "sub_account")}</span>
                         </th>
-                        <th>{sourceLabel(l, "billed_cost")}</th>
-                        <th>{sourceLabel(l, "effective_cost")}</th>
-                        <th>{sourceLabel(l, "evidence_class")}</th>
+                        <th role="columnheader">
+                          {sourceLabel(l, "billed_cost")}
+                        </th>
+                        <th role="columnheader">
+                          {sourceLabel(l, "effective_cost")}
+                        </th>
+                        <th role="columnheader">
+                          {sourceLabel(l, "evidence_class")}
+                        </th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup">
                       {data.rows.map((r) => (
                         <Fragment key={r.id}>
-                          <tr data-u01-row={r.id}>
+                          <tr data-u01-row={r.id} role="row">
                             <td
+                              role="cell"
                               data-u01-field="charge_month"
                               data-label={sourceHeads[0]}
                             >
                               <bdi>{r.charge_month}</bdi>
                             </td>
-                            <td data-label={sourceHeads[1]}>
+                            <td role="cell" data-label={sourceHeads[1]}>
                               {r.provider}
                               <small data-u01-field="service">
                                 <SourceText value={r.service} locale={l} />
                               </small>
                             </td>
-                            <td data-label={sourceHeads[2]} data-row-wide>
+                            <td
+                              role="cell"
+                              data-label={sourceHeads[2]}
+                              data-row-wide
+                            >
                               <bdi
                                 id={`u01-row-${r.id}`}
                                 data-u01-field="billing_account"
@@ -926,6 +954,7 @@ export default function Overview({
                               </small>
                             </td>
                             <td
+                              role="cell"
                               data-u01-field="billed_cost"
                               data-label={sourceHeads[3]}
                             >
@@ -936,6 +965,7 @@ export default function Overview({
                               />
                             </td>
                             <td
+                              role="cell"
                               data-u01-field="effective_cost"
                               data-label={sourceHeads[4]}
                             >
@@ -945,7 +975,11 @@ export default function Overview({
                                 locale={l}
                               />
                             </td>
-                            <td data-label={sourceHeads[5]} data-row-wide>
+                            <td
+                              role="cell"
+                              data-label={sourceHeads[5]}
+                              data-row-wide
+                            >
                               <span data-u01-field="evidence_class">
                                 {provenanceLabel(
                                   l,
@@ -978,8 +1012,10 @@ export default function Overview({
                             <tr
                               className="focus-evidence"
                               id={`u01-evidence-${r.id}`}
+                              role="row"
+                              data-row-detail
                             >
-                              <td colSpan={6}>
+                              <td role="cell" colSpan={6}>
                                 <div className="focus-evidence-box">
                                   <dl>
                                     {(
@@ -1015,6 +1051,7 @@ export default function Overview({
                     </tbody>
                   </table>,
                 )}
+                <RowListMore value={sourceMore.control} locale={l} />
                 {!data.row_count && (
                   <p>
                     {t(

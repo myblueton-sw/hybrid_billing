@@ -416,6 +416,7 @@ try {
         })
         .map((x) => x.className),
       targets: [...el.querySelectorAll(".focus-evidence-toggle")]
+        .filter((x) => x.getClientRects().length)
         .map((x) => Math.round(x.getBoundingClientRect().height))
         .filter((h) => h < (innerWidth <= 767 ? 44 : 32)),
       evidence: [...el.querySelectorAll(".focus-evidence dl")].map((x) => {

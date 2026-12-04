@@ -204,3 +204,61 @@
 .closing-detail tbody th {
   position: static;
 }
+@media (max-width: 640px) {
+  .closing-list .table-wrap > table.closing-rows > tbody > tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "contract state"
+      "stage status"
+      "current current"
+      "original original"
+      "blocker blocker";
+    gap: var(--space-4) var(--space-12);
+  }
+  .closing-list .table-wrap > table.closing-rows > tbody > tr > [data-cell] {
+    grid-area: var(--cell-area);
+  }
+  .closing-list table.closing-rows [data-cell="contract"] {
+    --cell-area: contract;
+  }
+  .closing-list table.closing-rows [data-cell="state"] {
+    --cell-area: state;
+    font-weight: var(--weight-strong);
+    text-align: end;
+  }
+  .closing-list table.closing-rows [data-cell="stage"] {
+    --cell-area: stage;
+  }
+  .closing-list table.closing-rows [data-cell="status"] {
+    --cell-area: status;
+    text-align: end;
+  }
+  .closing-list table.closing-rows [data-cell="current"] {
+    --cell-area: current;
+  }
+  .closing-list table.closing-rows [data-cell="original"] {
+    --cell-area: original;
+  }
+  .closing-list table.closing-rows [data-cell="blocker"] {
+    --cell-area: blocker;
+  }
+  .closing-list .table-wrap > table.closing-rows > tbody > tr > [data-cell="original"][data-same] {
+    display: none;
+  }
+  .closing-list .table-wrap > table.closing-rows > tbody > tr > [data-label]::before {
+    display: inline;
+    content: attr(data-label) ": ";
+    content: attr(data-label) ": " / "";
+  }
+  .closing-list table.closing-rows [data-cell="contract"] > .closing-open {
+    display: block;
+    text-align: start;
+  }
+  .closing-list table.closing-rows [data-cell] > small {
+    display: inline;
+  }
+  .closing-list table.closing-rows [data-cell] > small + small::before,
+  .closing-list table.closing-rows [data-cell="blocker"] > small::before {
+    content: " · ";
+  }
+}

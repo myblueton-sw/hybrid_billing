@@ -10,6 +10,8 @@ import { Mono, PagedNav, PagedSummary, ReadState, Stamp, usePaged, useRead } fro
 import { blockReasons, canDecide, deleteReasons, holdScope, releaseReasons, target } from "../../../../shared/preservation/model";
 import "../../../../shared/list/list-pattern.css";
 import "../../../../shared/preservation/preservation.css";
+import { PageDenialFrame } from "../../../../shared/preservation/page-denial";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 
 type Ctx = { l: Locale; api: AdminClient; reads: PreservationReads; me: string; onSignOut: () => void; onDone: (text: string) => void; generation: number };
 
@@ -27,10 +29,12 @@ export function PreservationP04({ l, view, session, onSignOut }: { l: Locale; vi
   return (
     <NoticeReset.Provider value={clearNotice}>
       <div className="pv-live pv-p04" data-section={view}>
+      <PageDenialFrame l={l} target={screenLocal(l, screenTitles.P04)}>
       <div className="live-toolbar"><h2 id="pv-p04-title" tabIndex={-1}>{pc.title(l)}</h2></div>
       <p className="pv-note">{pc.memoryNote(l)}</p>
       {notice && <div id="pv-p04-notice" className="service-status" tabIndex={-1} role="status"><p>{notice}</p></div>}
       {view === "holds" ? <><Holds ctx={ctx} /><Proposals ctx={ctx} /></> : <><Blocked ctx={ctx} /><ExposedList ctx={ctx} /><Deletion ctx={ctx} /></>}
+      </PageDenialFrame>
       </div>
     </NoticeReset.Provider>
   );

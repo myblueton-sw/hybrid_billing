@@ -5,6 +5,7 @@ import { text as t } from "../../../../shared/copy";
 import { k } from "./live-copy";
 import { Code, Known, ListOr, Num, Who, fsi, ltr, stamp } from "./live-format";
 import type { Shared } from "./LiveCommand";
+import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
 
 function Selector({ l, value, period = false }: { l: Locale; value: string; period?: boolean }) {
   const word = k.scopeWord(l, value);
@@ -28,19 +29,18 @@ function Grants({ l, grants }: { l: Locale; grants: ClientGrant[] }) {
     <div className="live-table">
       <table className="p02-table">
         <colgroup>
-          <col className="p02-c16" /><col className="p02-c12" /><col className="p02-c14" /><col className="p02-c16" /><col className="p02-c15" /><col className="p02-c15" /><col className="p02-c12" />
+          <col className="p02-c16" /><col className="p02-c16" /><col className="p02-c16" /><col className="p02-c15" /><col className="p02-c15" /><col className="p02-c12" />
         </colgroup>
         <thead>
           <tr>
-            <th scope="col">{k.colGrant(l)}</th><th scope="col">{k.colAction(l)}</th><th scope="col">{k.colDataKind(l)}</th><th scope="col">{k.colScope(l)}</th>
+            <th scope="col">{k.colAction(l)}</th><th scope="col">{k.colDataKind(l)}</th><th scope="col">{k.colScope(l)}</th>
             <th scope="col">{k.colFrom(l)}</th><th scope="col">{k.colUntil(l)}</th><th scope="col">{k.colState(l)}</th>
           </tr>
         </thead>
         <tbody>
           {grants.map((g, i) => (
             <tr key={g.id || i}>
-              <td className="p02-first p02-wrap"><Known l={l} value={g.id} /></td>
-              <td data-label={k.colAction(l)}><Code l={l} value={g.action} say={(x, v) => actionLabel(x, v) ?? k.unknownCode(x, v)} /></td>
+              <td className="p02-first p02-wrap"><Code l={l} value={g.action} say={(x, v) => actionLabel(x, v) ?? k.unknownCode(x, v)} /><TechnicalRef l={l} code={g.id} /></td>
               <td data-label={k.colDataKind(l)}><Code l={l} value={g.kind} say={(x, v) => kindLabel(x, v) ?? k.unknownCode(x, v)} /></td>
               <td data-label={k.colScope(l)}><Scope l={l} s={g.scope} /></td>
               <td data-label={k.colFrom(l)}>{fsi(stamp(l, g.not_before))}</td>

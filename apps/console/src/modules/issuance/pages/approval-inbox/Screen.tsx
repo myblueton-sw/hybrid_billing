@@ -157,13 +157,19 @@ function ApprovalScreen({
       documents: { enabled: documents.enabled, context: documents.state.context.phase, history: [documents.state.documents.phase,documents.state.preparations.phase], detail: [documents.state.document.phase,documents.state.preparation.phase], review: documents.state.review?.action, error: documents.state.error, entries: documents.state.entries.map(e => [e.intent.target,e.phase,e.error]) },
       decision: { checking: decision.state.checking, action: decision.state.action, error: decision.state.error, prepared: !!decision.state.preparation, entries: Object.values(decision.state.entries).map(e => [e.submission.target, e.phase, e.error]) },
     });
+  const denied =
+      !!current?.error &&
+      /denied|revoked|forbidden/.test(current.error),
+    stale =
+      !!current?.error &&
+      /stale|snapshot|permission_revision|cursor/.test(current.error);
   useEffect(() => onState(review, items), [review, onState]);
   useEffect(() => {
     if (focusStatus.current && phase !== "loading") {
       focusStatus.current = false;
       (denied ? document.getElementById("b09-denied") : status.current)?.focus();
     }
-  }, [phase, data]);
+  }, [phase, data, denied]);
   function go(next: URLSearchParams, focus = true) {
     if(draftEditing&&!window.confirm(t(l,"Discard the unsaved draft form?","저장하지 않은 초안 입력을 버릴까요?","هل تريد تجاهل بيانات المسودة غير المحفوظة؟")))return;
     setState({ key: "pending" });
@@ -210,12 +216,6 @@ function ApprovalScreen({
     next.set("approval-permission_revision", data.permission_revision);
     go(next);
   }
-  const denied =
-      !!current?.error &&
-      /denied|revoked|forbidden/.test(current.error),
-    stale =
-      !!current?.error &&
-      /stale|snapshot|permission_revision|cursor/.test(current.error);
   const errorCopy =
     current?.error === "producer_unbound"
       ? t(

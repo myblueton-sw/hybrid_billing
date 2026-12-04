@@ -461,7 +461,7 @@ export default function Screen({
       ) : current?.error === "unauthenticated" ? (
         <SignedOut l={l} />
       ) : isDenied(current?.error) ? (
-        <Denied l={l} target={screenLocal(l, screenTitles.B03)} error={{ code: current?.error, requestId: current?.requestId ?? "" }} />
+        <Denied l={l} target={screenLocal(l, screenTitles.B03)} error={{ code: current?.error, requestId: current?.requestId ?? "" }} onRecheck={refresh} />
       ) : current?.error ? (
         <section className="allocation-blocked" role="alert">
           <h2>

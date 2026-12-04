@@ -1,5 +1,6 @@
 import { hash, iso, keys, type Data } from "./contract";
 import { body, ReadError } from "./api";
+import { gatewayRefusalOf } from "../../../../service/gateway-refusal";
 export const provenanceKeys = [
   "official-public",
   "official-public-subset",
@@ -232,6 +233,8 @@ export async function loadStatus(
   }
   aborted();
   if (!response.ok) {
+    const refused = gatewayRefusalOf(result);
+    if (refused) throw new ReadError(refused.code, refused.requestId, response.status);
     if (
       !keys(result, ["error", "request_id"]) ||
       typeof result.error !== "string" ||

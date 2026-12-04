@@ -1,4 +1,5 @@
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
 import type { Locale } from "../../../../shared/types";
 import type { MarkValue } from "../../../../service/integrations";
 import { actor, timeKnown } from "./live-model";
@@ -27,13 +28,10 @@ export function Code({ l, value, say }: { l: Locale; value: string; say: (l: Loc
 }
 
 export function UnknownCode({ l, code }: { l: Locale; code: string }) {
-  const parts = code.split("_");
   return (
     <>
-      {k.unknown(l)}{" "}
-      <span className="p02-code-ref">
-        (<bdi dir="ltr" className="live-mono cell-id">{parts.map((p, i) => (i === 0 ? p : <Fragment key={i}>_<wbr />{p}</Fragment>))}</bdi>)
-      </span>
+      {k.unknown(l)}
+      <TechnicalRef l={l} code={code} />
     </>
   );
 }

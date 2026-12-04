@@ -1,7 +1,7 @@
 ---
 type: VerificationRecord
 title: HYB-469 verification
-description: Records the checks actually run for each HYB-469 step. Step 4 (first part: header rows, U02 boxes, converged page boxes, denied states, one dialog backdrop, page primaries, destructive confirmations) passed unit tests, typecheck, build, artifact verification and the design check; its remaining parts are listed. Step 3 (shared table, box, notice and state rules, white canvas and the step 1 and step 2 carry-forwards) and its correction pass passed unit tests, typecheck, build, artifact verification and the design check. Step 3a (signed-out and session-ended states) passed unit tests, typecheck, build, artifact verification and the design check after one correction pass on the design and code review findings. Step 1 (shared tokens) passed unit tests with the new style guard, typecheck, build, artifact verification and the design check. Step 2 (one page header with a review cluster, one tab style, header session cluster) passed unit tests, typecheck, build, artifact verification and the design check. Rendered captures, reviews and owner screen verification are pending.
+description: Records the checks actually run for each HYB-469 step. Step 4d (compact mobile row lists with show-more, row-list table roles, one denied pattern, plain wording for internal codes, a header data-source badge with page purposes, the connections empty state and the 320 px header) passed unit tests, typecheck, build and the browser QA listed in its section. Step 4 (first part: header rows, U02 boxes, converged page boxes, denied states, one dialog backdrop, page primaries, destructive confirmations) passed unit tests, typecheck, build, artifact verification and the design check; its remaining parts are listed. Step 3 (shared table, box, notice and state rules, white canvas and the step 1 and step 2 carry-forwards) and its correction pass passed unit tests, typecheck, build, artifact verification and the design check. Step 3a (signed-out and session-ended states) passed unit tests, typecheck, build, artifact verification and the design check after one correction pass on the design and code review findings. Step 1 (shared tokens) passed unit tests with the new style guard, typecheck, build, artifact verification and the design check. Step 2 (one page header with a review cluster, one tab style, header session cluster) passed unit tests, typecheck, build, artifact verification and the design check. Rendered captures, reviews and owner screen verification are pending.
 status: draft
 ticket: HYB-469
 updated: 2026-12-03
@@ -11,6 +11,115 @@ sources:
 ---
 
 # HYB-469 verification
+
+## Step 4d: mobile length, row-list roles, denied pattern, plain codes and data-source badge
+
+Run in `/private/tmp/hyb4694d` on branch `feat/HYB-469-step4d` from `e1b23a89`, on the MacBook Pro (`machine:macbook_pro`), on 2026-12-03. `apps/console/node_modules` was linked entry by entry to the main checkout's installed packages for the runs, then removed. The machine load average was 30 to 54 during the runs, so typecheck and the unit tests took several minutes each.
+
+### Changes
+
+- **Mobile length** (`shared/table/RowListMore.tsx`, `table.css`). One pattern: at 640 px and narrower a row list longer than eight rows shows the first eight and a "Show {n} more rows on this page" button (`aria-expanded`, `aria-controls` on the table); it toggles to "Show the first 8 rows only". The limit resets with the scope or page. Detail rows (`data-row-detail`, the U01 lineage row) follow their row. Applied to U01 account mapping and collected source rows, and U02 closing targets. Above 640 px nothing changes.
+- **U02 compact rows** (`closing.css`, `core-index-close/Screen.tsx`). At 640 px and narrower: contract (row header, no label) and closing state on the first line, stage and deadline status next, the current deadline, the original deadline only when it differs, then blocker and owner; labels sit inline ("Stage: Calculation"); the organization, period and path read on one line. "—" for no blocker reads "No blocker". `OWNER-n` reads "Sample owner n" in the list, the owner filter and the detail (`ownerLabel`); the filter still matches by ID.
+- **Measured page height at 390 px** (U01 with the collected-FOCUS reader, U02 sample data, preview state): U01 EN 17,543 → 7,748, KO 16,948 → 7,493, AR 17,238 → 7,646; U02 EN 8,394 → 3,013, KO 8,348 → 2,945, AR 8,602 → 3,037. At 320 px: U01 EN 22,172 → 9,307, AR 22,494 → 9,390; U02 EN 10,493 → 3,520, AR 10,751 → 3,298. A U02 row is 188 px (EN), 166 (KO) and 173 (AR) at 390 px (before 337, 337, 349). No document overflow at 390 or 320 px.
+- **Row-list roles.** The three row-list tables carry explicit `table`, `rowgroup`, `row`, `columnheader`, `rowheader` and `cell` roles. At 640 px and narrower the header row is visually hidden (clipped, 1 px) instead of `display: none`, so the column headers stay in the accessibility tree, and the visible CSS label uses `content: attr(data-label) / ""` (with a plain `attr()` fallback) so it is not read twice. Verified with the Chromium accessibility tree (CDP `Accessibility.getFullAXTree`, headless shell 1243) at 390 px: each table exposes one header row of `columnheader` nodes (7, 6 and 6) and 8 data rows of `rowheader`/`cell` nodes whose names hold only the value (for example `cell:Calculation`, `cell:Blocked`); before, the same tables exposed no column headers and every cell name began with its label. Not verified with VoiceOver or another screen reader.
+- **Denied pattern: "Check access again" everywhere.** `Denied` always offers the action: the screen's own re-read where one exists (U01, B03, B09, S01 service view, S04 local and collected rows, S05, B01, the shared `ReadState` lists) and otherwise a page reload (B04–B08, S01 local, S02, S06).
+- **Denied placement** (`shared/preservation/page-denial.tsx`). S03 intake, S05 evidence preservation, P04 retention and the S04 normalization service wrap their content in `PageDenialFrame`: when every read on the page is denied, one denied state with the screen name is shown at the top and the content (leads, subject form, sections) is hidden; a page with one permitted read keeps showing it with the denial inline. "Check access again" re-runs every read. The S04 normalization probe read (`runs(null, 0, 1)` duplicated by the runs list) is removed.
+- **B09.** The state-view title margin is set inside the component (`.state-view .state-view-head > .state-view-title`, which outranks the page's `h2` rule); the focus effect now follows the `denied` declaration and lists it as a dependency.
+- **S03 gateway shape.** `service/gateway-refusal.ts` parses the gateway refusal (`code`, `retry`, `next_action`, `request_id`, known keys only); S01 retained connections and S03 collection status both use it, and S03 keeps the HTTP status.
+- **Plain wording.** P02 grants: the grant-ID column is removed; the action cell carries the grant ID in a "Technical reference" disclosure (`shared/state-view/TechnicalRef.tsx`). Unknown P02 codes read "Unknown" with the code in the same disclosure; `evidence_preservation` reads "Preserved evidence bundles". S04 normalization: `run_too_large_for_sync` is replaced by a sentence. U02 detail: "Fixture evidence confirmed" → "Confirmed (sample evidence)". B09: "Synthetic source reader" → "Read as sample user".
+- **Data-source badge** (`app/DataSource.tsx`). The header environment text is replaced by one badge, "Sample data" or "Not connected", and an "About this data" disclosure holding the former environment sentence, "Values that are not known are shown as unknown, never as zero." and the screen's own data notes. `shared/DataNote.tsx` portals a screen note into that panel (inline when the header is absent); U02's "Read-only candidate · 1,200 example targets…" note moved there. Below 768 px the badge shows without the visible "About this data" text (kept for assistive technology) and the panel opens toward inline-end.
+- **Page purpose.** `planning/purposes.ts` gives one sentence under the title (`PageHeader` description) for U01, U02, S01–S06, B01–B09, I01, M01, P02 and P04.
+- **Connections empty state.** With no registered connection and no search, S01 says "No source connections yet. Connect a cloud billing source to start collecting cost data." with a "Start source onboarding" link to S02 (`#/onboarding`); the counter and the search form are not shown, so no "0 / 0".
+- **Header at 320 px.** "My account" moved into the menu drawer on phones. Measured header height (preview, EN/AR): 320 px 125/125 (before 125/125), 390 px 101/101 (before 125/125), 768 and 1440 px 113/117 (unchanged).
+- **Boxes.** `live-preview-note`, `p05-quiet-note`, `work-policy-note` and `o03-impact-note` join the shared notice rule; their page borders and paddings are removed.
+- **Tests.** `shared/table/row-list-more.test.tsx` (new, in `npm test`): collapsed list and control, no control within the limit, owner labels, purposes. `parts-render.test.tsx`: the check-access action, `placedDenial`, the four framed pages. `signed-out-render.test.tsx`: one check-access action. `status-api.test.ts`: the gateway refusal shape. QA scripts: `overview-qa` skips toggles of hidden rows; `closing-qa` expects the new detail wording.
+- **Not changed.** Amounts and their precision (HYB-472), Overview and approvals structure (HYB-470/471), `tokens.css`, Go, permissions and API contracts.
+
+### Deviations
+
+- **"Technical reference", not "Technical details".** The disclosure reuses the existing denied-state label so one term covers both.
+- **Purposes cover 21 of 49 screens.** The rest are listed for 4e; a purpose needs the screen's actual job, not a generated sentence.
+- **Per-screen notes moved only on U02.** The `DataNote` mechanism exists; other screens' synthetic/preview paragraphs are 4e.
+- **The S01 empty state and the framed denials were not rendered in a browser.** S01 service view, S03, S05, P04 and S04 normalization need the API or local-operator services, which write to shared local stores. They are covered by unit tests and source checks only.
+- **Signed-in header heights were not measured**: the QA session cookie did not reach a service session on this bundle without `service=api`; the 4c measurement method is in the recapture list.
+
+### Strings for TW review
+
+All Korean and Arabic strings below are implementer drafts: the show-more labels; "Sample owner n" (예제 담당자 / مسؤول تجريبي); "No blocker" (차단 없음 / لا يوجد عائق); "Confirmed (sample evidence)"; "Read as sample user" (조회 사용자(예제) / القراءة بصفة مستخدم تجريبي); "Preserved evidence bundles" (보존 증빙 묶음 / حزم الأدلة المحفوظة); the normalization limit sentence; "Sample data", "Not connected", "About this data" and the unknown-is-not-zero sentence; the S01 empty state and "Start source onboarding"; all 21 page purposes. The Arabic show-more labels put the count in parentheses to avoid number agreement.
+
+### Results
+
+| Check | Command (from `apps/console` unless noted) | Result |
+| --- | --- | --- |
+| Unit tests | `npm test` | PASS: 1,803 tests, 1,798 passed, 0 failed, 5 skipped |
+| Typecheck | `npx tsc --noEmit` | PASS |
+| Build | `npm run build` | PASS; the existing chunk-size warning only |
+| Artifact hashes | `node tools/verify-build.mjs` | PASS: 440 hashes verified |
+| Design foundations | `npm run check --prefix tools/design` (repository root) | PASS: 8 immutable foundations |
+| Whitespace | `git diff --check` | PASS |
+| Comments | added lines scanned for `/*` and `//` | none |
+
+**Browser QA.** Bundle in `scratchpad/view/dist4694d`, served on port 8860 with `/api/*` forwarded to the collected-FOCUS reader on port 8861 (`tools/focus_overview.py --local-operator --actor reader-company-north --port 8861 --ui-port 8862`, from the main checkout); the base bundle (`e1b23a89`) on port 8862 for the before measurements. Playwright from the HawkEye checkout, Chromium headless shell 1243. All processes stopped by PID afterwards.
+
+| Script | Result |
+| --- | --- |
+| `closing-qa.mjs` | PASS |
+| `overview-qa.mjs` | First run (after the row-list change) FAIL: the evidence-toggle target probe counted toggles of rows hidden behind "Show more" (height 0); the probe now skips unrendered toggles, rerun PASS. Two later runs at load average 40–54 timed out at line 324 (the foreign-scope error took 29.7 s against a 30 s wait; the page reached the expected error state); the final run at load average about 25 PASS |
+| `planning-qa.mjs` | FAIL at line 241, the known failure since step 3: the header must be below 90 px at 390 px Arabic; it is now about 101 px (125 before) because the session row still wraps under the brand. The steps before it passed |
+| `connections-qa`, `retained-connections-qa`, `collection-status-qa`, `evidence-qa`, `source-data-qa`, `approval-read-qa` | Not run: they need the API or local-operator services |
+
+### Remaining for 4e
+
+- Page purposes for the other 28 screens; moving the other per-screen synthetic/preview notes (U01 provenance line, B09 "Synthetic record", S04 leads, I01 and B11 notices) into `DataNote`.
+- Leading status words on state notices (about 170 usages).
+- Remaining card lists (`receipt-card`, `o03-field-cards`, `entry-card`, `b09-draft-line-cards`), `.b11-historical`, `.b11-hold-record`.
+- Table migration to `.data-table` column classes, B01–B09 first, then P01, S01–S06, M01; labelled row lists for B09, P01 and the other wide tables.
+- U01 row height at 390 px (about 300 px per account or source row): compact layout like U02.
+- U02 filters open by default on phones; consider closed below 640 px.
+- Plain wording still open: `synthetic-charge-target` (from `apps/api/server/candidateseed.go`), the string form of `unknownCode` used in sentences, screen IDs in remaining copy.
+- Explicit per-screen tab labels (TW); menu/title pairs, the B08 meaning and B11 naming (TW); S04 menu label vs content.
+
+### Recaptures owed (root)
+
+- U02 at 390 and 320 px (EN, KO, AR), list scrolled to the end with "Show 12 more rows on this page", then expanded: `#/closing?lang=en` (and `lang=ko`, `lang=ar`).
+- U01 at 390 px with both show-more controls: `#/home?lang=en`.
+- Header with the data-source badge at 320, 390, 768 and 1440 px, closed and with "About this data" open on U02 (shows the moved note): `#/closing?lang=en`, `lang=ar`; signed in as well as preview.
+- The menu drawer at 390 px showing "My account": `#/closing?lang=en`, then Menu.
+- A page purpose under the title in each language, e.g. `#/approvals?lang=ko`.
+- P02 grants with the technical reference closed and opened: `#/integrations?lang=en` (API service).
+- A member denied on S03 intake, S05 preservation, P04 and S04 normalization (page-level state at the top with "Check access again"), and on B09 (heading margin): API service as a member.
+- S01 service view with no registered connection (empty state and onboarding link).
+- The same pages with `review=1` in the hash query, e.g. `#/closing?lang=en&review=1`.
+
+### Correction pass (B1, S1, S2, Note 1)
+
+- **B1 live-screen denials.** On a refused read (`AdminError` failure `denied`, code `permission_denied` or `scope_denied`) these screens now render only the shared `Denied` state: target = the screen title, guidance "You don't have permission to view {screen}. Workspace administrators can grant access in Users and access.", the server code and request ID inside Technical reference, and "Check access again" re-running the screen's read (it clears the denied state when the read succeeds). No `CommandDiagnostics` or `ErrorDiagnostics` renders above it. Screens: P01 installation, P02 integrations (the "last action lost access" line stays below the state and focus still moves to it), P03 recovery, P04 retention, P05 release evidence (denied and revoked; the revoked sentence stays below), O01 organizations, O02 organization changes, O03 contracts, M01 users (page and revocation jobs), M02 authentication policy and M03 access. The anchor IDs used by `admin-read-order-qa.mjs` (`#p0n-denied`, `#p05-revoked`) are kept.
+- **B1 other failures.** `ErrorDiagnostics` is now a `Technical reference` disclosure (code and request ID inside). On P01–P04 it moved from above the page into the read-failure box after the heading, the sentence and before "Try again"; on the signed-out branches of P01–P05 the heading comes first and the diagnostics follow it. The same component is also used by M04 service accounts and S06 input review, which already put the sentence first. `CommandDiagnostics` (command results after an action) is unchanged on the normal page.
+- **Consumers checked.** `CommandDiagnostics`/`ErrorDiagnostics`/`DiagnosticDetails`: P01–P05, M04 service accounts, S06 input review. Live-copy denial strings (`deniedTitle`/`denied`): the 11 screens above. The now-unused `deniedTitle`/`denied`/`revoked*` copy entries remain in the live-copy files (removal is a copy cleanup for 4e; the users `deniedTitle` is still used by `failureText`).
+- **Note 1.** The denied state puts its "Missing action / Request target" facts inside Technical reference (`StateView` `factsInReference`), so the visible state is heading, guidance and "Check access again" on every screen that uses `Denied`.
+- **S1 data-source trigger.** Below 768 px the chip reads "Sample data", then "About" (안내 / حول) in link style, then a ▾/▴ cue in `--text-muted` 14; the full "About this data" stays available to assistive technology. Escape closes the panel (focus returns to the trigger when it was inside); a pointer press outside closes it. Below 768 px the panel spans the header width (16 px insets) instead of extending off-screen. Measured at 390 EN/AR and 1440 EN: open, Escape closes, outside click closes.
+- **S2 drawer utilities.** AI Assistant, My work, Help and My account (and the language selector) sit in one `.planning-menu-utility` group ending in one 1px `--border-divider` rule before the navigation. Every utility row is 16/24 regular, 44 px, transparent, no border; "My account" is no longer filled. Measured at 390 EN/AR: four rows 44 px, 16px/24px/400, transparent background.
+- **Tests.** `service/denied-screens.test.ts` (new, in `npm test`) checks that the 11 screens render `Denied` with the screen title and a recheck and no diagnostics in that branch, and that P01–P04 put diagnostics after the failure heading. `signed-out-render.test.tsx` now expects the facts inside Technical reference.
+- **Strings for TW.** "About" (안내 / حول) is an implementer draft.
+- **Results after the pass:** `npm test` 1,805 tests (1,800 pass, 0 fail, 5 skipped); `tsc` PASS; build PASS (bundle in `scratchpad/view/dist4694d`); `verify-build` 440 hashes; design check PASS (8 immutable foundations); `git diff --check` PASS; `closing-qa` PASS; `overview-qa` PASS.
+- **Not rendered here.** The B1 denied states need a console service with a member session; the local FOCUS reader serves only the overview data, so P01–P05 and O01–O03 rendered their preview versions. Covered by unit tests and source checks only; the captures are listed below.
+
+### Recaptures owed for the correction pass (root)
+
+- Member denied, 1440 and 390 px, EN and AR: `#/installation`, `#/integrations`, `#/organizations`, `#/retention`, `#/release-evidence` (also `#/recovery`, `#/organization-changes`, `#/contracts`), each with Technical reference closed and open and after "Check access again".
+- "About this data" at 390 px (EN, AR) on `#/closing?lang=en`: click `.data-source > summary`, then Escape, then open again and tap outside.
+- The drawer at 390 px: `#/closing?lang=en`, click `.planning-menu-button`.
+
+### Second correction pass (N1, N2)
+
+- **N1 root cause.** O01 organizations and O02 organization changes returned their denied branch before later hooks in the same component (O01: `useRef`/`useEffect` for the narrow-screen step and list-place restore; O02: the same for the plan step). The first render (loading) ran those hooks; the denied render skipped them, so React threw error #300 ("Rendered fewer hooks than expected", confirmed unminified in a development build of `51c7409f`) and the whole app unmounted, leaving later routes blank. The early return predates 4d (it arrived with HYB-414, `6a145b8b`); 4d made it reachable for members via the API service. Fix: both denied branches now return after the last hook. A component-wide scan of every touched live screen, and of all `modules`, `shared` and `app` components, found no other top-level early return before a hook.
+- **N1 tests.**
+  - `service/denied-screens.test.ts` (in `npm test`) now also fails when any of the 11 live screens has a top-level `if (…) return` before a later hook in the same component; it fails on `51c7409f` for O01 and O02.
+  - `tools/denied-rerender-qa.mjs` (new; Playwright, mocked session and API, any static server) navigates P01 → P02 → O01 → P03 → P04 → P05 → O02 → O03 → M01 → M02 (policies) → M03 (grants) in one mount, EN and AR at 1440 and 390: each shows the denied state with no command diagnostics, then "Check access again" re-reads into a failed read, and no page error occurs. PASS on this branch; on a development build of `51c7409f` it fails at O01 with "Rendered fewer hooks than expected". Rendering a successful read needs per-screen fixtures and is left to the API-service captures.
+- **N2 phone header.** Below 768 px the header is a two-row grid: Menu and brand; then the data-source chip with "About ▾" at the inline start and Sign out at the inline end. Workspace and user moved into the menu drawer's utility group, above My account (`SessionIdentity`, 14 px, workspace label muted, user truncated). Rows use 4 px padding and gap. Measured header heights (signed in with a mocked member session / preview): 320 px EN 101/103, AR 101/107; 390 px EN 101/101, AR 101/101; 768 and 1440 px unchanged (113 EN, 117 AR). The preview label wraps to two lines at 320 px.
+- **Minor checks.** "Check access again" (P02, AR, 390): white background with a 1px solid grey outline; the muted fill seen in a capture is the hover/focus state right after the click and goes away on blur. "About": Escape, an outside tap and a second tap on the trigger all close the panel; after Escape and the second tap focus is on the trigger.
+- **Recorded for 4e.** When every tab on a page depends on the same denied read, hide the tab bar and Related work in `PageDenialFrame` and in the live-screen denied branch (U01, S03, B09, P01 consistently).
+- **Results after the pass:** `npm test` 1,806 tests (1,801 pass, 0 fail, 5 skipped); `tsc` PASS; build PASS (bundle rebuilt into `scratchpad/view/dist4694d`); `verify-build` 440 hashes; design check PASS (8 immutable foundations); `git diff --check` PASS; `closing-qa` PASS; `denied-rerender-qa` PASS. `overview-qa` NOT VERIFIED: two runs failed at the first load because the collected-FOCUS reader (main checkout, now at `9c6e4b11`) answered every `/api/focus-overview` request with 503 `collected_unavailable`; the same reader answered the same way for the `51c7409f` bundle that passed earlier, so this is the reader environment, not the bundle. The pass touches no overview code.
 
 ## Step 4c: row lists, header, KPI strip, denied states and review mode
 
@@ -614,3 +723,15 @@ Step 4c reviews: design review FIX REQUIRED (review-mode and U01 evidence missin
 - The B09 Denied heading margin set inside the component; the B09 focus effect reads `denied` before its declaration.
 - The normalization denial check duplicates the runs read.
 - TW: U01 "Billing overview" vs "Settlement overview"; S06 title vs Denied target.
+
+Step 4d reviews: design review FIX REQUIRED (P01/P02 old denied pattern; phone About cue; drawer) then FIX REQUIRED on the correction pass (React #300 crash from an early return before hooks in O01/O02, reproduced by root; three-row phone header) then PASS WITH NOTES at f5352f3e on 125 captures with no overflow and a 101 px phone header. Code review PASS WITH NOTES at f5352f3e (compiler-based hook-order scan of 61 files: no violations). Added to 4e:
+
+- "Check access again" that fails for another reason (5xx or ended session) keeps the denied state and hides the sign-in prompt on P01, P03, P04 and O02: clear the denied flag when the new failure is not a denial.
+- O02 recheck re-runs only the plans read although the denial can come from the choices, adoption or history reads.
+- Focus falls to the body after a successful recheck; move it to the page heading.
+- `Denied` without `onRecheck` reloads the page (B04-B08, S01 local, S02, S06, reconciliation service parts).
+- Replace the regex hook-order test with the TypeScript compiler or eslint-plugin-react-hooks.
+- The CSS row limit (`nth-child(n + 9 ...)`) duplicates `rowListLimit = 8`.
+- The About panel's Escape handler does not stop propagation.
+- Drawer: workspace and user on two lines with the user in strong weight; breadcrumb on phones may show only the parent.
+- Hide the tab bar and Related work when every tab depends on the same denied read.

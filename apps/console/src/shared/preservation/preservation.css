@@ -313,3 +313,6 @@
   margin-inline-start: auto;
   font-weight: var(--weight-strong);
 }
+.page-denial-content:not([hidden]) {
+  display: contents;
+}

@@ -186,9 +186,9 @@ export const nc = {
   close: (l: Locale) => t(l, "Close", "닫기", "إغلاق"),
   runAction: (l: Locale) => t(l, "Run normalization", "정규화 실행", "تشغيل التوحيد"),
   runNote: (l: Locale, rows: number, mib: number) =>
-    t(l, `Runs are processed at once up to ${rows} manifest records and ${mib} MiB of originals. Above either cap the service refuses the run (run_too_large_for_sync); an asynchronous job is not available yet.`,
-      `실행은 매니페스트 레코드 ${rows}개, 원본 ${mib}MiB까지 한 번에 처리합니다. 둘 중 하나라도 넘으면 서비스가 실행을 거부합니다(run_too_large_for_sync). 비동기 작업은 아직 없습니다.`,
-      `تُعالج التشغيلات دفعة واحدة حتى ${rows} سجلًا في البيان و${mib} MiB من الأصول. فوق أيٍّ من الحدّين ترفض الخدمة التشغيل (run_too_large_for_sync)؛ ولا تتوفر مهمة غير متزامنة بعد.`),
+    t(l, `Runs are processed at once up to ${rows} manifest records and ${mib} MiB of originals. Above either limit the service refuses the run as too large to process at once; processing larger runs in the background is not available yet.`,
+      `실행은 매니페스트 레코드 ${rows}개, 원본 ${mib}MiB까지 한 번에 처리합니다. 둘 중 하나라도 넘으면 한 번에 처리하기에 너무 크다는 이유로 서비스가 실행을 거부합니다. 더 큰 실행을 백그라운드에서 처리하는 기능은 아직 없습니다.`,
+      `تُعالج التشغيلات دفعة واحدة حتى ${rows} سجلًا في البيان و${mib} MiB من الأصول. فوق أيٍّ من الحدّين ترفض الخدمة التشغيل لأنه أكبر من أن يُعالَج دفعة واحدة؛ ولا تتوفر بعد معالجة التشغيلات الأكبر في الخلفية.`),
   runId: (l: Locale) => t(l, "Run ID", "실행 ID", "معرّف التشغيل"),
   sourceVersion: (l: Locale) => t(l, "Source version (mapping)", "원천 버전(매핑)", "إصدار المصدر (الربط)"),
   manifestNumber: (l: Locale) => t(l, "Manifest number", "매니페스트 번호", "رقم البيان"),

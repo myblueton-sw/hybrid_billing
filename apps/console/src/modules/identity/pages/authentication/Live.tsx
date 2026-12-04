@@ -21,6 +21,8 @@ import type { ActionKey } from "./trust-model";
 import "../users/live.css";
 import "../../../../shared/list/list-pattern.css";
 import "./trust.css";
+import { Denied } from "../../../../shared/state-view/SignedOut";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 
 type Form = { revise: TrustChange | null; initial: Proposed | null };
 
@@ -143,7 +145,7 @@ export default function LivePolicy({ locale: l, view, session, onSignOut, onView
   if (revoked) {
     return <Revoked l={l} onReload={() => void load()} />;
   }
-  if (status === "error" && !page && error instanceof AdminError && error.failure === "denied") return <Unavailable l={l} title={p.deniedTitle(l)} body={p.denied(l)} />;
+  if (status === "error" && !page && error instanceof AdminError && error.failure === "denied") return <div className="live-users"><Denied l={l} id="policy-denied" target={screenLocal(l, screenTitles.M02)} error={error} onRecheck={() => void load()} /></div>;
   const open = (id: string, number: number | null = null) => { setForm(null); setSelected(id); setSelectedNumber(number); setFocusTo(".m02-detail-title"); };
   const closeDetail = () => { const back = selected ? `[data-change="${selected}"].m02-open` : ".m02-propose"; setSelected(""); setForm(null); setFocusTo(back); };
   const change = page && detail.read.state === "ready" ? detail.read.change : null;

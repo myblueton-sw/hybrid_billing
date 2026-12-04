@@ -31,6 +31,8 @@ import { bare, fc } from "./filter-copy";
 import { filterKeys } from "./filter-model";
 import { appliedKeys, filterViews, linkOf, selectableIds, loginParts, lostPerson, membershipEnded, merge, noFilters, parseLink, queryOf, sameInstant, without as dropFilter, type FilterKey, type UserFilters } from "./filter-model";
 import { FilterBand, PagingArea, ScopeLine, type Paging } from "./filters";
+import { Denied } from "../../../../shared/state-view/SignedOut";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 
 type Mode =
   | { kind: "none" }
@@ -749,10 +751,7 @@ export default function LiveUsers({ locale: l, view, session, onSignOut, onView,
   if (status === "error" && error instanceof AdminError && error.failure === "denied") {
     return (
       <div className="live-users" data-live={view} data-state="denied">
-        <section className="live-unavailable" aria-labelledby="live-denied">
-          <h2 id="live-denied">{w.deniedTitle(l)}</h2>
-          <p>{w.denied(l)}</p>
-        </section>
+        <Denied l={l} id="live-denied" target={screenLocal(l, screenTitles.M01)} error={error} onRecheck={() => void load(false, true)} />
       </div>
     );
   }

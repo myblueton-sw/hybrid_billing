@@ -3,6 +3,7 @@ import type { ScreenProps } from "../../../../shared/types";
 import { text as t } from "../../../../shared/copy";
 import { useLocation, routeUrl } from "../../../../shared/navigation";
 import Paging, { usePage } from "../overview/Paging";
+import { RowListMore, useRowListMore } from "../../../../shared/table/RowListMore";
 import {
   asOf,
   cyclePeriods,
@@ -15,8 +16,9 @@ import {
   type Filter,
   type Target,
 } from "./model";
-import { stateLabel, stageLabel } from "./copy";
+import { ownerLabel, stateLabel, stageLabel } from "./copy";
 import Calendar from "./Calendar";
+import { DataNote } from "../../../../shared/DataNote";
 import Detail from "./Detail";
 import "./closing.css";
 export default function Screen({ locale: l, mode, onState }: ScreenProps) {
@@ -49,6 +51,7 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
       ? filtered.filter((r) => r.current.startsWith(date))
       : filtered;
   const page = usePage(visible, key);
+  const more = useRowListMore(`${key}|${page.page}`, page.rows.length);
   const heads = [
     t(l, "Contract / cycle", "계약 / 주기", "العقد / الدورة"),
     t(l, "Stage", "단계", "المرحلة"),
@@ -167,14 +170,14 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
         </p>
       </div>
       {ready && (
-        <p className="closing-note">
+        <DataNote className="closing-note">
           {t(
             l,
             "Read-only candidate · 1,200 example targets · no live connection. Original and current deadlines are supplied fixture timestamps, not an approved business calendar.",
             "조회 시안 · 예제 마감 대상 1,200건 · 실제 연동 없음. 원 기한·현재 기한은 예제 지정 시각이며 승인된 영업일 달력이 아닙니다.",
             "نموذج قراءة · 1200 هدف تجريبي · دون اتصال حي. المواعيد أوقات تجريبية وليست تقويماً معتمداً.",
           )}
-        </p>
+        </DataNote>
       )}
       {ready ? (
         <>
@@ -204,7 +207,9 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
                 >
                   <option value="">{t(l, "All", "전체", "الكل")}</option>
                   {Array.from({ length: 8 }, (_, i) => (
-                    <option key={i}>OWNER-{i + 1}</option>
+                    <option key={i} value={`OWNER-${i + 1}`}>
+                      {ownerLabel(l, `OWNER-${i + 1}`)}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -341,7 +346,11 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
                 </p>
               ) : (
                 <div className="table-wrap">
-                  <table className="data-table row-list">
+                  <table
+                    className="data-table row-list closing-rows"
+                    role="table"
+                    {...more.table}
+                  >
                     <colgroup>
                       <col className="col-id" />
                       <col />
@@ -351,17 +360,19 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
                       <col />
                       <col className="col-text" />
                     </colgroup>
-                    <thead>
-                      <tr>
+                    <thead role="rowgroup">
+                      <tr role="row">
                         {heads.map((h) => (
-                          <th key={h}>{h}</th>
+                          <th key={h} role="columnheader">
+                            {h}
+                          </th>
                         ))}
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup">
                       {page.rows.map((r) => (
-                        <tr key={r.id}>
-                          <th data-label={heads[0]}>
+                        <tr key={r.id} role="row">
+                          <th role="rowheader" data-cell="contract">
                             <button
                               className="closing-open"
                               onClick={() => inspect(r)}
@@ -373,36 +384,46 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
                                 {r.organization} · {r.period}
                               </bdi>
                             </small>
-                            <small>
+                            <small className="closing-path">
                               {r.internal
                                 ? t(l, "Internal", "내부 정산", "داخلي")
                                 : t(l, "External", "외부 청구", "خارجي")}
                             </small>
                           </th>
-                          <td data-label={heads[1]}>
+                          <td role="cell" data-cell="stage" data-label={heads[1]}>
                             {stageLabel(l, r.stage)}
                           </td>
-                          <td data-label={heads[2]}>
+                          <td
+                            role="cell"
+                            data-cell="original"
+                            data-label={heads[2]}
+                            data-same={r.original === r.current || undefined}
+                          >
                             <bdi>
                               {r.original.slice(0, 16).replace("T", " ")}
                             </bdi>
                           </td>
-                          <td data-label={heads[3]}>
+                          <td role="cell" data-cell="current" data-label={heads[3]}>
                             <bdi>
                               {r.current.slice(0, 16).replace("T", " ")}
                             </bdi>
                           </td>
-                          <td data-label={heads[4]}>
+                          <td role="cell" data-cell="status">
                             {r.state === "complete" || r.state === "exempt"
                               ? t(l, "Not open", "미결 대상 아님", "ليس مفتوحاً")
                               : isOverdue(r)
                                 ? t(l, "Overdue", "기한 초과", "متأخر")
                                 : t(l, "Upcoming", "예정", "قادم")}
                           </td>
-                          <td data-label={heads[5]}>
+                          <td role="cell" data-cell="state">
                             {stateLabel(l, r.state)}
                           </td>
-                          <td data-label={heads[6]} data-row-wide>
+                          <td
+                            role="cell"
+                            data-cell="blocker"
+                            data-label={heads[6]}
+                            data-row-wide
+                          >
                             {r.erp === "unknown"
                               ? t(
                                   l,
@@ -410,10 +431,8 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
                                   "ERP 미확인",
                                   "ERP غير مؤكد",
                                 )
-                              : "—"}
-                            <small>
-                              <bdi>{r.owner}</bdi>
-                            </small>
+                              : t(l, "No blocker", "차단 없음", "لا يوجد عائق")}
+                            <small>{ownerLabel(l, r.owner)}</small>
                           </td>
                         </tr>
                       ))}
@@ -421,6 +440,7 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
                   </table>
                 </div>
               )}
+              <RowListMore value={more.control} locale={l} />
               <Paging value={page} locale={l} />
             </section>
           )}

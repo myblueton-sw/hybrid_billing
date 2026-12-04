@@ -3,6 +3,7 @@ import type { Locale } from "../types";
 import { AdminError } from "../../service/admin";
 import { ListPager, ListSummary } from "../list/ListParts";
 import { Denied } from "../state-view/SignedOut";
+import { useDenialReport } from "./page-denial";
 import type { Instance, Listed } from "./api";
 import { pc } from "./copy";
 import { lossReasonOf, nextAfter, pageSize, previousAfter, verificationOf } from "./model";
@@ -52,7 +53,9 @@ export function failureText(l: Locale, e: unknown): string {
 
 export function ReadState<T>({ l, title, read, onRetry, children }: { l: Locale; title: string; read: Read<T>; onRetry: () => void; children: (data: T) => ReactNode }) {
   const id = "denied" + useId().replace(/[^A-Za-z0-9]/g, "");
-  if (read.state === "error" && read.error instanceof AdminError && read.error.failure === "denied") return <Denied l={l} id={id} target={title} headingLevel={4} error={read.error} />;
+  const denied = read.state === "error" && read.error instanceof AdminError && read.error.failure === "denied" ? read.error : null;
+  const placed = useDenialReport(denied, onRetry);
+  if (denied) return placed ? null : <Denied l={l} id={id} target={title} headingLevel={4} error={denied} onRecheck={onRetry} />;
   if (read.state === "loading") return <p className="live-meta pv-loading" role="status">{pc.loading(l)}</p>;
   if (read.state === "error") {
     return (

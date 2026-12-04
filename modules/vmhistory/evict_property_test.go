@@ -8,7 +8,11 @@ import (
 	"time"
 )
 
-const evictionCases = 30
+const (
+	evictionCases    = 30
+	everyKeyCases    = 20
+	leastClaimedGone = 20
+)
 
 type evictionCase struct {
 	cumulative bool
@@ -22,6 +26,10 @@ type evictionCase struct {
 	recorded   [4]bool
 	statement  bool
 	windows    [][2]int
+	claimRule  bool
+	quantity   bool
+	split      bool
+	everyKey   bool
 }
 
 func evictionCaseOf(rnd *rand.Rand) evictionCase {
@@ -46,6 +54,7 @@ func evictionCaseOf(rnd *rand.Rand) evictionCase {
 		from := rnd.Intn(4*96 - 1)
 		c.windows = append(c.windows, [2]int{from, from + 1 + rnd.Intn(4*96-from)})
 	}
+	c.claimRule, c.quantity, c.split = rnd.Intn(2) == 0, rnd.Intn(4) > 0, rnd.Intn(4) == 0
 	return c
 }
 
@@ -98,7 +107,13 @@ func (c evictionCase) build(t *testing.T) *scene {
 			t.Fatal(err)
 		}
 	}
-	s.vm("vm-1", "2", "cust-a")
+	if c.split {
+		s.asset(machine("vm-1"))
+		s.span(sized("vm-1-s", "vm-1", -240, 24+12, "2", "4 GiB", "10 GiB", "cust-a"))
+		s.span(sized("vm-1-t", "vm-1", 24+12, 24*20, "2", "4 GiB", "10 GiB", "cust-b"))
+	} else {
+		s.vm("vm-1", "2", "cust-a")
+	}
 	s.vm("vm-2", "3", "")
 	if c.used {
 		if _, err := s.r.PutCounter("ws1", "vc-1", Counter{ID: "vm-1-c", Asset: "vm-1", Unit: "MHz", MaxGap: 3600, Quantity: QuantityCPUUsed, Kind: KindLevel, Role: RolePrimary, Interval: 300, Origins: delivery()}); err != nil {
@@ -117,6 +132,9 @@ func (c evictionCase) build(t *testing.T) *scene {
 	s.place("p-vm-1", "vm-1", "host", at(-240), at(24*20))
 	s.place("p-vm-2", "vm-2", "host", at(-240), at(24*20))
 	s.mapKey("map-a", "cust-a", "org-1", october.Add(-10*day), time.Time{})
+	if c.everyKey {
+		s.mapKey("map-b", "cust-b", "org-2", october.Add(-10*day), time.Time{})
+	}
 	s.through(october.Add(4 * day))
 	for n := range 4 {
 		if c.sealed[n] {
@@ -130,6 +148,14 @@ func (c evictionCase) build(t *testing.T) *scene {
 	for n := range 4 {
 		if c.recorded[n] {
 			_, _ = s.r.RecordAttribution("ws1", "vc-1", fmt.Sprintf("att-%d", n), "host", dayText(n), "carol")
+		}
+	}
+	if c.quantity {
+		if draft, err := s.r.DraftQuantityStatement("ws1", "vc-1", "org-1", october, october.Add(4*day)); err == nil {
+			_, _ = s.r.SealQuantityStatement("ws1", "vc-1", "q-1", draft, "carol")
+		}
+		if draft, err := s.r.DraftQuantityStatement("ws1", "vc-1", "org-2", october, october.Add(4*day)); err == nil && c.everyKey {
+			_, _ = s.r.SealQuantityStatement("ws1", "vc-1", "q-2", draft, "carol")
 		}
 	}
 	if c.statement {
@@ -192,12 +218,70 @@ func evictedDays(s *scene, asset string) map[int]bool {
 	return out
 }
 
+func claimedInFullByStatements(s *scene, n int) bool {
+	cited := map[string]bool{}
+	views, err := s.r.QuantityStatements("ws1", "vc-1")
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	from, to := october.Add(time.Duration(n)*day), october.Add(time.Duration(n+1)*day)
+	for _, view := range views {
+		for _, each := range view.Statement.Citations {
+			if each.VM == "vm-1" && !each.From.After(from) && !each.To.Before(to) {
+				cited[each.Key] = true
+			}
+		}
+	}
+	aggregates, err := s.r.Aggregates("ws1", "vc-1", "vm-1")
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	for _, held := range aggregates {
+		cfg := held.Aggregate.Result.Configuration
+		if held.State != AggregateApproved || !held.Aggregate.From.Equal(from) {
+			continue
+		}
+		if cfg.None != nil || len(cfg.Entries) == 0 {
+			return false
+		}
+		for _, entry := range cfg.Entries {
+			if !cited[entry.Organization] {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+
+func recordedOn(s *scene, n int) bool {
+	records, err := s.r.AttributionRecords("ws1", "vc-1", "host")
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	for _, each := range records {
+		if each.Attribution.From.Equal(october.Add(time.Duration(n) * day)) {
+			return true
+		}
+	}
+	return false
+}
+
 func TestEvictingNeverChangesARetainedPeriodAndReplaysEqually(t *testing.T) {
 	rnd := rand.New(rand.NewSource(20261203))
-	evictedAny, keptAny := 0, 0
-	for index := range evictionCases {
+	evictedAny, keptAny, claimedEvicted, claimedKept := 0, 0, 0, 0
+	t.Cleanup(func() { evictUnclaimed = false })
+	for index := range evictionCases + everyKeyCases {
 		c := evictionCaseOf(rnd)
+		if index >= evictionCases {
+			c.claimRule, c.quantity, c.used, c.everyKey = true, true, true, true
+		}
+		evictUnclaimed = !c.claimRule
 		s := c.build(t)
+		claimed := map[int]bool{}
+		for n := range 4 {
+			claimed[n] = claimedInFullByStatements(s, n)
+		}
 		before := c.view(s)
 		s.clock.advance(retained + time.Hour)
 		out := s.evict(retained)
@@ -215,6 +299,19 @@ func TestEvictingNeverChangesARetainedPeriodAndReplaysEqually(t *testing.T) {
 				if after.days[asset][n] != before.days[asset][n] {
 					t.Fatalf("case %d: retained %s day %d changed:\n%s\n%s", index, asset, n, before.days[asset][n], after.days[asset][n])
 				}
+			}
+		}
+		for n := range 4 {
+			if !c.claimRule {
+				break
+			}
+			if gone["host"][n] || gone["vm-2"][n] || gone["vm-1"][n] && (!claimed[n] || recordedOn(s, n)) {
+				t.Fatalf("case %d: day %d evicted without a full quantity claim or with a host record: host %v vm-1 %v vm-2 %v", index, n, gone["host"][n], gone["vm-1"][n], gone["vm-2"][n])
+			}
+			if gone["vm-1"][n] {
+				claimedEvicted++
+			} else if claimed[n] {
+				claimedKept++
 			}
 		}
 		for n := range 4 {
@@ -261,7 +358,8 @@ func TestEvictingNeverChangesARetainedPeriodAndReplaysEqually(t *testing.T) {
 			}
 		}
 	}
-	if evictedAny < evictionCases || keptAny < evictionCases {
-		t.Fatalf("the cases evict %d and keep %d days", evictedAny, keptAny)
+	if evictedAny < evictionCases/2 || keptAny < evictionCases || claimedEvicted < leastClaimedGone || claimedKept == 0 {
+		t.Fatalf("the cases evict %d and keep %d days; under the claim rule %d claimed VM days are evicted and %d kept", evictedAny, keptAny, claimedEvicted, claimedKept)
 	}
+	t.Logf("%d cases (%d sealing every key): %d days evicted, %d kept; under the claim rule %d claimed VM days evicted and %d claimed days kept", evictionCases+everyKeyCases, everyKeyCases, evictedAny, keptAny, claimedEvicted, claimedKept)
 }

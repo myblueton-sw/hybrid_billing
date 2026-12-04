@@ -21,6 +21,8 @@ const (
 
 var ErrEvicted = fmt.Errorf("%w: raw_evicted", ErrRejected)
 
+var evictUnclaimed = false
+
 type EvictedDay struct {
 	Asset     string    `json:"asset,omitempty"`
 	Aggregate string    `json:"aggregate,omitempty"`
@@ -199,6 +201,23 @@ func (home *source) evictable(index evictionIndex, held *aggregate, now time.Tim
 			if record.spec.From.Before(to) && from.Before(record.spec.To) {
 				return false
 			}
+		}
+	}
+	return evictUnclaimed || home.claimedInFull(held)
+}
+
+func (home *source) claimedInFull(held *aggregate) bool {
+	cfg := held.spec.Result.Configuration
+	if held.owner.spec.Kind != VM || cfg.None != nil || len(cfg.Entries) == 0 {
+		return false
+	}
+	for _, entry := range cfg.Entries {
+		claimed := false
+		for _, each := range home.qclaims[held.owner.spec.ID] {
+			claimed = claimed || each.aggregate == held.id && each.key == entry.Organization && each.from.Equal(held.spec.From) && each.to.Equal(held.spec.To)
+		}
+		if !claimed {
+			return false
 		}
 	}
 	return true

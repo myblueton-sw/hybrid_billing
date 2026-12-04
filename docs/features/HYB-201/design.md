@@ -1047,3 +1047,19 @@ Written on branch `feat/HYB-201-step12d2` from main `70199c33`. Facts are measur
 - Accepted decisions: energy host-days default 155; unfiltered energy draft read for vm history rights holders while no customer reader exists; 12d-1 condition 6 is met in substance rather than literally, because display rows in `vmQuantityRows` read `QuantityLines` but build no `rating.Line`, and no server code calls `vmStatementLine` or `vmQuantityLines`.
 - An idempotent retry by the same actor after the facts change answers `evidence_stale` instead of the sealed view, because the server redrafts first. This fails safe and is kept.
 - Conditions for 12d-3 and later: the 12d-3 keep rule (a `None` entry or unclaimed key keeps the day) with the property over claims and the step 11 record rule; `Evict` stays unwired until D06 and step 11 C3 and C6; restrict or filter the energy draft read before any customer or organisation-scoped role receives vm history rights; keep the guard tests until owner questions 3, 4, 10 and 11 are answered; keep connector `Profiles` and `AllowVerified` false until 10a C5 is decided.
+
+## Step 12d-3 implementation notes
+
+Written on branch `feat/HYB-201-step12d3` from main `dcaaf85f`.
+
+- **Rule (`modules/vmhistory/evict.go`).** After every step 11 rule, `evictable` admits a day only when `claimedInFull` holds: the day belongs to a VM, its approved aggregate's frozen configuration has no `None` entry and at least one keyed entry, and every keyed entry has a quantity claim for that VM, key, aggregate revision and day. Host days are therefore never evicted: no statement claims an unrecorded host day, and a recorded host day stays kept by the step 11 record rule. Replay of an eviction record runs the same `evictable`, with the claim index rebuilt from the journal up to that record.
+- **Test seam (deviation).** The step 11 eviction tests exercise removal, tombstones and replay on host days, which the rule now keeps. They run with the unexported package variable `evictUnclaimed` set by `stepElevenOnly(t)` and restored by cleanup. No non-test file assigns it (`TestOnlyTestsMayRelaxTheClaimRule`), and its zero value keeps the rule. The property `TestEvictingNeverChangesARetainedPeriodAndReplaysEqually` runs half of its 30 seeded cases (seed 20261203) under the rule. Those cases add a random quantity seal and a VM whose day splits between a mapped and an unmapped key, and assert that each evicted day is a VM day fully claimed by sealed statements (checked through the public reads), and that no evicted VM day lies on a recorded host day.
+- **Not wired.** `Evict` still has no server caller (`TestVMHistoryEvictionHasNoServerCaller`) until D06 and step 11 C3 and C6. No server file changed.
+
+## Step 12d-3 review outcome
+
+- Financial and DBA review of the 12d-3 change: APPROVE WITH CONDITIONS. The corrections below are amended into the step's single commit.
+- **Applied.** Forged-replay tests: an eviction record of a VM day missing one key's claim, and one of a day with a `None` entry, are refused on replay. Both journals replay when the claim rule is relaxed, which shows the claim rule is the reason. The property adds 20 cases that seal every key and requires at least 40 claimed VM days evicted; the run evicts 59 and keeps the safety assertions.
+- **Equivalent mutants kept as defence in depth.** Dropping the VM-kind check or the day-edge check leaves the tests green: host configurations hold only a `None` entry, and a claim is bound to an aggregate whose day fixes the edges.
+- **Test seam accepted.** `evictUnclaimed` is accepted. The guard catches direct assignments only, not writes through a pointer or in `init`; a `Registry` option would be cleaner.
+- **Conditions for step 13.** An evicted day is corrected only from its frozen aggregate, never recomputed from raw facts. Un-claiming must not make an evicted day look unevicted. `Evict` keeps no server caller until D06 and step 11 C3 and C6.

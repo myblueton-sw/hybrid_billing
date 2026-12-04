@@ -25,6 +25,7 @@ const (
 	OpActivate      = "activate"
 	OpWithdraw      = "withdraw"
 	PartSize        = 250
+	MaxParts        = (maxSubjects + PartSize - 1) / PartSize
 	dayLayout       = "2006-01-02"
 )
 
@@ -239,7 +240,7 @@ func batches(ops []Op) ([][]Op, error) {
 		op := ops[index]
 		size := 1
 		if op.Kind == OpImpact {
-			if op.Impact == nil || op.Impact.Parts < 0 || op.Impact.Parts > (maxSubjects+PartSize-1)/PartSize {
+			if op.Impact == nil || op.Impact.Parts < 0 || op.Impact.Parts > MaxParts {
 				return nil, fmt.Errorf("record %d: an impact header without a valid part count", index+1)
 			}
 			size += op.Impact.Parts

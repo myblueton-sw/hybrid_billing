@@ -212,6 +212,23 @@ type AccessSettings struct {
 	FXJournalReserveMiB int
 	FXOffsetMinutes     int
 	FXCurrencyQuanta    string
+
+	FormulaWorkspaces        int
+	FormulaSets              int
+	FormulaRevisions         int
+	FormulaVariables         int
+	FormulaFormulas          int
+	FormulaNodes             int
+	FormulaDepth             int
+	FormulaDigits            int
+	FormulaRows              int
+	FormulaWork              int
+	FormulaTextBytes         int
+	FormulaHistory           int
+	FormulaSubjects          int
+	FormulaPage              int
+	FormulaJournalMiB        int
+	FormulaJournalReserveMiB int
 }
 
 type AccessSetting struct {
@@ -319,7 +336,7 @@ func CredentialSettingList() []AccessSetting {
 }
 
 func settingGroups() [][]AccessSetting {
-	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings, erpSettings, evidenceSettings, connectorSettings, intakeSettings, normalizeSettings, sourceRoleSettings, reconcileSettings, vmhistorySettings, energyUseSettings, contractSettings, fxSettings}
+	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings, erpSettings, evidenceSettings, connectorSettings, intakeSettings, normalizeSettings, sourceRoleSettings, reconcileSettings, vmhistorySettings, energyUseSettings, contractSettings, fxSettings, formulaSettings}
 }
 
 func allSettings() []AccessSetting {
@@ -399,6 +416,9 @@ func (s AccessSettings) validate() error {
 		return settingError(name)
 	}
 	if name := s.contractError(); name != "" {
+		return settingError(name)
+	}
+	if name := s.formulaError(); name != "" {
 		return settingError(name)
 	}
 	if name := s.vmHistoryError(); name != "" {

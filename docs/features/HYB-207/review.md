@@ -4,7 +4,7 @@ title: HYB-207 review and verification record
 description: Records the verification of HYB-207 step 1, where rating and formula move onto packages/primitives/exact, with result pins, the legacy differential, server pin runs and hand mutants; later steps append their own sections.
 status: draft
 ticket: HYB-207
-updated: 2026-12-03
+updated: 2026-12-04
 tags: [HYB-207, W-17, formula, rating]
 sources:
   - resource: design.md
@@ -920,3 +920,161 @@ Financial and public-contract review of 2978dacc: APPROVE WITH CONDITIONS, with 
 - **Steps 6 to 8.**
   - The trace steps `formula` and `formula_held` and the hold words `quantity_unit_differs`, `negative_cost`, `negative_output` and `zero_weight` go through terminology review.
   - Reads show the set, revision, digest and epoch for each rule.
+
+# Step 6a. Formula settings, workspace bound and journal
+
+Author's verification on 2026-12-04, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb2076a`, branch `feat/HYB-207-step6a` from main `662bb4fc`. The independent tenant, DBA, public-contract and security review has not run yet.
+
+## Split
+
+- **Step 6a (this change).**
+  - The sixteen `formula_*` settings, with the journal capacity check.
+  - The workspace bound in the registry.
+  - The distinct amount refusal `ErrAmount`.
+  - The persistent formula journal through `modules/appendjournal`, with restore at start.
+- **Step 6b.**
+  - The rights `author_formulas`, `run_formula_impact`, `approve_formula_changes` and `activate_formulas`.
+  - The commands parse, draft, check and withdraw. Activation stays out of step 6.
+  - The reads (`GET /api/v1/formulas`, `/formulas/{set}`, `/formulas/{set}/revisions/{n}`, `.../impact`), OpenAPI pins and terminology entries.
+- **Shared server files.** The server files shared with HYB-209 get only small edits:
+  - `settings.go`: the fields, the group entry and one `validate` line.
+  - `server.go`: one field.
+  - `seed.go`: one start step and one release.
+  - `ledger.go`: one `Close`.
+  - `trust_hold_test.go` and the OpenAPI pins are untouched; the count stays 334.
+
+## Settings
+
+The settings follow design 4.10: names, ranges and defaults, and the `formula-prelaunch` profile revision 1 (input 14.8, result 16.8, intermediate 80). A start with a value outside a range, or with a capacity that does not fit, fails with `ErrConfig` naming the setting:
+
+- **`formula_journal_reserve_mib`.** The reserve must hold one 4 KiB withdrawal for every set: workspaces × sets × (4 KiB + 256 bytes of line overhead).
+- **`formula_journal_mib`.** The journal must hold the reserve, the room for one impact at `formula_impact_subjects` (4 KiB + ⌈subjects/250⌉ × 160 KiB, each with 256 bytes of overhead) and 1,024 settings records.
+
+## Journal and restore
+
+- **Location and records.**
+  - The journal is `<data>/formula/journal.jsonl`. Its first record is `settings`.
+  - Every formula op is one `command` record `{actor, reason, op}`, appended with its own fsync. Impact parts omit the reason, which the header carries.
+  - `discard` marks a dropped impact.
+- **Before any append.** A write encodes all its records first. It is refused with `formula.ErrNotRecorded` when:
+  - a record exceeds its kind's maximum: settings 1 KiB, draft 8 KiB, approval reset 2 KiB, impact header 4 KiB, part 160 KiB, every other kind 4 KiB;
+  - the batch would enter the reserve, unless it is a single withdrawal;
+  - the write names no actor.
+
+  A refused write leaves the registry usable.
+- **Append failure.** A failed append marks the host and the registry failed. Every later write answers `formula.ErrJournal`.
+- **Integrity at start.**
+  - `appendjournal` verifies the hash chain. A changed byte gives `ErrCorrupt`, and start is refused.
+  - The `.head` file is the tail anchor (last sequence and hash). A removed final record, such as a dropped final withdrawal, gives `ErrTruncated`, as does a torn final line that `.head` had already confirmed. Both refuse start; tests cover both on a real file.
+  - The journal opens with `DropTorn`. An unconfirmed torn final line is truncated and logged with its byte count. If that line was an impact part, the batch becomes an incomplete final impact, which start discards durably (test `TestATornFinalPartBecomesAnIncompleteImpactAndIsDiscarded`).
+- **Impact batches.** An impact and its parts form one batch.
+  - **Incomplete at the end.** The batch is dropped: start appends a durable `discard {from, records}` and logs a warning naming both.
+  - **Incomplete elsewhere.** An incomplete batch followed by anything other than its matching discard refuses start, as does a stray or mismatched discard, a part outside its impact, a first record other than settings, an unknown kind and a command without an actor.
+- **Usage against settings.** Before restore, the usage the journal holds is compared with the settings. Start is refused with `ErrConfig` naming the setting and the usage, for example `it holds 2 workspaces, more than the setting allows (1) …: formula_workspaces`:
+  - workspaces;
+  - sets in one workspace;
+  - revisions of one set;
+  - replaced impacts of one revision (impacts − 1 + approval resets);
+  - subjects in one impact.
+- **Profile.** A draft or check recorded under a profile other than the current profile ID and revision refuses start with `ErrConfig` naming the `formula profile`. A profile change therefore needs a migration.
+- **Restore.** The ops are replayed through `formula.Registry.Restore`, which re-verifies every transition, digest and check outcome. A changed settings record is appended once; an unchanged restart appends nothing.
+
+## Module changes
+
+- **`RegistryLimits.Workspaces` (1–4096).** A draft that would create a new workspace beyond the limit answers `ErrLimit`.
+- **`ErrAmount`.** Some bound failures now answer `ErrAmount`, "an impact amount or the sum of its differences exceeds the profile's bounds", instead of `ErrInvalid`:
+  - **`ErrAmount`:** a running sum of the deltas beyond the result bound, a `New − Baseline` subtraction beyond the bounds, and an `Absolute` beyond the input bound. The absolute is parsed under the input bound, so a sum inside the result bound but beyond the input bound is refused with `ErrAmount`.
+  - **Still `ErrInvalid`:** an individual baseline, new value or delta beyond the input bound, and any unreadable number. `impact_test.go` pins this ("a delta beyond the input bound").
+- **`MaxParts`.** The constant is exported for the journal reader.
+
+## Measurements
+
+**Widest records.** All IDs are 128 bytes, numbers have 24 characters, and the print is 4,096 bytes of `row a number;\n`. The reason is either 256 bytes of `"`, which escapes to 512 bytes, or 256 plain bytes.
+
+| Kind | Bytes (256 `"`) | Bytes (256 plain) | Maximum |
+| --- | --- | --- | --- |
+| draft | 6,115 | 5,859 | 8,192 |
+| check | 1,725 | 1,469 | 4,096 |
+| impact header | 1,941 | 1,685 | 4,096 |
+| impact part (250 differences) | 89,985 | 89,985 | 163,840 |
+| approval | 2,259 | 2,003 | 4,096 |
+| approval reset | 1,252 | 996 | 2,048 |
+| activate | 1,244 | 988 | 4,096 |
+| withdraw | 1,259 | 1,003 | 4,096 |
+| settings | 558 | — | 1,024 |
+
+**Largest impact.** The run recorded a 100,000-subject impact: 401 records, 28,557,425 journal bytes, inside the room check. It used 304 MB of total allocation, 108 MB of heap in use after the append, and 4.1 s. Restoring it at start took 671 MB of total allocation and 0.63 s. These are single runs on the development machine, not a capacity certification.
+
+## Tests
+
+- **Module.**
+  - `TestAnImpactBeyondTheProfileIsRefusedWithItsOwnReason`.
+  - `TestTheWorkspaceBound`.
+  - Limits cases for workspaces 0 and 4097.
+- **Server.**
+  - `formulajournal_test.go`:
+    - restart byte equality over draft, check, impact (three parts), approval, reset, a second impact, approval, activate, a second draft and withdraw;
+    - ten damage cases;
+    - an incomplete final impact dropped and reported, then later writes and a second restart;
+    - an incomplete impact before other records;
+    - a torn final part that is discarded;
+    - exactly 1,023 and 1,024 settings records;
+    - lowering each of five settings, with history counting an approval reset;
+    - a profile change for a draft and for a check.
+  - `formulajournal_size_test.go`: widest records, oversized and reserve refusals with no append, the unattributed write, and the largest-impact measurement.
+  - `formulasettings_test.go`: ranges, flags, the capacity boundaries and a failed append.
+- **Hand mutants.** The script `mutants6a.py` sits in the scratchpad, outside the repository. All 28 mutants are killed. The first run left three survivors and five that did not compile:
+  - The reserve `<` to `<=` and the impact parts rounded down survived. Exact-boundary capacity cases now kill them: 4,096 × 1 sets at 17 and 16 MiB, and 1,000 and 1,001 subjects in a 3 MiB journal.
+  - Resets left uncounted in history survived. The lowering test now records an approval reset, and the case expects 3 replaced impacts.
+  - The five non-compiling mutants were rewritten. Four of them had failed only because the disk was briefly full.
+
+## Deviations
+
+- **Durable append per impact batch.** An impact batch is not a single durable append. A 100,000-subject impact is about 28 MB, beyond `appendjournal`'s 1 MiB line limit. Each record is its own fsynced append. An incomplete final batch is dropped through a durable `discard` record and reported, and an incomplete batch anywhere else refuses start.
+- **Tail anchor (owner residual).** The tail anchor is `appendjournal`'s `.head` file in the same directory. Deleting the journal and `.head` together, or rolling both back to an earlier consistent pair, is not detected. An externally kept last sequence and hash is an owner residual.
+- **Usage refusals.** Usage limits are refused at start, which is when settings changes take effect, not at a separate runtime setting change.
+- **Profile refusal.** The profile refusal covers drafts as well as checks under the old profile.
+
+## Deferred to step 6b or later
+
+- **Step 6b.**
+  - **Request limits.** The impact request body bound (subjects × per-difference maximum) and its memory measurement at the HTTP limit.
+  - **Commands.** `formula.draft` taking text only, parse and draft errors returning only the `SyntaxError` code and offset, `textBytes` from `formula_text_bytes` under the unchanged 4,096 command value cap, and command contract pins.
+  - **Reads and copy.** The reads showing set, revision, digest and epoch, and the terminology entries.
+- **Command reason.** The reason a command records must be capped at 256 bytes (`maxRationale`) so that the measured maxima hold.
+
+## Not verified
+
+- No independent review has run.
+- No HYB-209 step 5a merge interaction was tested.
+- No test covers power loss between fsync and the `.head` update beyond `appendjournal`'s own tests.
+- The memory figures come from a single run each.
+
+## Step 6a review outcome
+
+Tenant, DBA, public-contract and security review: APPROVE WITH CONDITIONS.
+
+**Resolved before merge.**
+
+- **P1. `ErrAmount` wording.** The module change now matches the code. A sum, subtraction or absolute beyond the bounds answers `ErrAmount`; an individual baseline, new value or delta beyond the input bound stays `ErrInvalid`.
+- **M1. Merge with main.** `origin/main` was merged in, bringing HYB-209 step 5a and HYB-179 step 10 (`d400eeeb`). The result is squashed into one commit on top of `d400eeeb`.
+  - `seed.go` keeps both the `fx-journal` and `formula-journal` start steps and both releases.
+  - `settings.go` keeps both field blocks, both groups and both `validate` lines.
+  - The trust-hold count stays at main's value, because step 6a registers no hold entries.
+- **M2. `DropTorn`.** The formula journal opens with `DropTorn`. An unconfirmed torn final line is dropped and logged. A torn final part becomes an incomplete batch followed by a durable discard, and a test covers it.
+- **6b-5, done now.** A test covers exactly 1,023 and 1,024 settings records: the 1,024th is appended, and a change beyond it refuses start.
+
+**Conditions for steps 6b to 9.**
+
+- **6b-1. Reserve.** The reserve serves only withdrawals of active revisions, or it is sized for the set that may use it. A test shows that withdrawing stale revisions cannot exhaust it.
+- **6b-2. Startup cost.** Restore currently allocates about 23 times the journal size and grows with the whole journal, so C3 is not met. One of these is required:
+  - measure peak heap and time at a full default journal;
+  - cap `formula_journal_mib` to a measured bound;
+  - stream the restore.
+- **6b-3. Command input bounds.**
+  - The command reason is at most 256 bytes.
+  - The impact request body is bounded.
+- **6b-4. Lowered per-formula limits.** Document that lowering a per-formula limit does not refuse start, and that old revisions keep their recorded limits.
+- **Step 7. Append failure in an impact batch.** A journal append failure inside an impact batch is an unknown outcome, because a restart may apply the complete batch. A test covers it.
+- **Tenant.** Before `formula_workspaces` exceeds 1, each workspace gets its own share of the journal bytes and the reserve.
+- **Owner residual.** Rolling back the journal and `.head` together is not detected.

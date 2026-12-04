@@ -36,6 +36,7 @@ func TestNewRegistry(t *testing.T) {
 		"page zero": func(l *RegistryLimits) { l.Page = 0 }, "page high": func(l *RegistryLimits) { l.Page = 1001 },
 		"subjects zero": func(l *RegistryLimits) { l.Subjects = 0 }, "subjects high": func(l *RegistryLimits) { l.Subjects = 100001 },
 		"text low": func(l *RegistryLimits) { l.TextBytes = MinTextBytes - 1 }, "text high": func(l *RegistryLimits) { l.TextBytes = MaxTextBytes + 1 },
+		"workspaces zero": func(l *RegistryLimits) { l.Workspaces = 0 }, "workspaces high": func(l *RegistryLimits) { l.Workspaces = 4097 },
 	}
 	for name, change := range cases {
 		limits := registryLimits()
@@ -44,11 +45,11 @@ func TestNewRegistry(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	top := RegistryLimits{Limits: testLimits(), Sets: 100000, Revisions: 999999, History: 1000, Page: 1000, Subjects: 100000, TextBytes: MaxTextBytes}
+	top := RegistryLimits{Limits: testLimits(), Sets: 100000, Revisions: 999999, History: 1000, Page: 1000, Subjects: 100000, TextBytes: MaxTextBytes, Workspaces: 4096}
 	if _, err := NewRegistry(testProfile(t), top, clock); err != nil {
 		t.Fatalf("limits at their bounds: %v", err)
 	}
-	low := RegistryLimits{Limits: testLimits(), Sets: 1, Revisions: 1, History: 1, Page: 1, Subjects: 1, TextBytes: MinTextBytes}
+	low := RegistryLimits{Limits: testLimits(), Sets: 1, Revisions: 1, History: 1, Page: 1, Subjects: 1, TextBytes: MinTextBytes, Workspaces: 1}
 	if _, err := NewRegistry(testProfile(t), low, clock); err != nil {
 		t.Fatalf("limits of one: %v", err)
 	}
@@ -117,7 +118,7 @@ func TestTheContentDigestIsAPrintOfEveryField(t *testing.T) {
 	}
 	seen := map[string]string{first: "the base"}
 	number := 2
-	other, _ := NewRegistry(testProfile(t), RegistryLimits{Limits: testLimits(), Sets: 3, Revisions: 100, History: 2, Page: 3, Subjects: 10, TextBytes: MaxTextBytes}, func() time.Time { return start })
+	other, _ := NewRegistry(testProfile(t), RegistryLimits{Limits: testLimits(), Sets: 3, Revisions: 100, History: 2, Page: 3, Subjects: 10, TextBytes: MaxTextBytes, Workspaces: 3}, func() time.Time { return start })
 	for name, change := range changes {
 		set := base()
 		change(&set)

@@ -16,8 +16,8 @@ func (r *Registry) validApproval(approval Approval) bool {
 		}
 		seen[approver] = true
 	}
-	value, ok := amount(r.profile, approval.Amount)
-	return ok && value.Sign() > 0
+	value, err := amount(r.profile, approval.Amount)
+	return err == nil && value.Sign() > 0
 }
 
 func sameApproval(left, right Approval) bool {

@@ -336,3 +336,65 @@ func decimalText(value *big.Rat) string {
 	}
 	return text
 }
+
+func TestAnImpactBeyondTheProfileIsRefusedWithItsOwnReason(t *testing.T) {
+	limits := registryLimits()
+	limits.Subjects = 200
+	r, err := NewRegistry(testProfile(t), limits, func() time.Time { return start })
+	if err != nil {
+		t.Fatal(err)
+	}
+	checked(t, r, 1, "2")
+	wide := func(count int, delta string) Impact {
+		impact := counted(0, 0, 0, 0)
+		impact.Changed, impact.Evaluated = count, count
+		for index := 0; index < count; index++ {
+			impact.Differences = append(impact.Differences, Difference{Subject: fmt.Sprintf("s-%d", index), SubjectDigest: digestA, State: DifferenceChanged,
+				Baseline: "0", New: delta, Delta: delta})
+		}
+		impact.Absolute = "1"
+		return impact
+	}
+	sum := wide(101, "999999999999")
+	near := wide(100, "999999999999")
+	near.Absolute = "99999999999900"
+	absolute := counted(0, 4, 0, 0)
+	absolute.Absolute = "1000000000000"
+	for name, each := range map[string]struct {
+		impact Impact
+		want   string
+	}{
+		"a sum beyond the result bound":                            {sum, "amount"},
+		"an absolute beyond the input bound":                       {absolute, "amount"},
+		"a delta beyond the input bound":                           {wide(1, "1999999999998"), "invalid"},
+		"a sum within the result bound but beyond the input bound": {near, "amount"},
+	} {
+		_, err := r.RecordImpact("ws", "set", 1, "worker", each.impact)
+		if kind(err) != each.want || each.want == "amount" && err.Error() != "an impact amount or the sum of its differences exceeds the profile's bounds" {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if view, _ := r.Revision("ws", "set", 1); view.State != StateChecked {
+		t.Fatal("nothing is recorded")
+	}
+}
+
+func TestTheWorkspaceBound(t *testing.T) {
+	limits := registryLimits()
+	limits.Workspaces = 2
+	r, err := NewRegistry(testProfile(t), limits, func() time.Time { return start })
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, workspace := range []string{"ws1", "ws2"} {
+		if _, err := r.Draft(workspace, "set", 1, "author", plain("2")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := r.Draft("ws3", "set", 1, "author", plain("2")); kind(err) != "limit" {
+		t.Fatalf("a third workspace: %v", err)
+	}
+	if _, err := r.Draft("ws1", "other", 1, "author", plain("2")); err != nil {
+		t.Fatalf("another set in a known workspace: %v", err)
+	}
+}

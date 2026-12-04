@@ -105,6 +105,9 @@ func (s *Server) Close() error {
 	if s.energyUse != nil {
 		errs = append(errs, s.energyUse.journal.Close())
 	}
+	if s.fx != nil {
+		errs = append(errs, s.fx.journal.Close())
+	}
 	if s.vmHistory != nil {
 		errs = append(errs, s.vmHistory.journal.Close())
 	}

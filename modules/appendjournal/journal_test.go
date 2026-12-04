@@ -193,3 +193,53 @@ func TestPlainEntriesKeepTheirBytesAndMixWithEscapedOnes(t *testing.T) {
 		t.Errorf("escaped entry %+v %v", first, err)
 	}
 }
+
+func TestATornFinalLineIsDroppedOnlyWhenAsked(t *testing.T) {
+	dir := written(t, 3)
+	path := filepath.Join(dir, "connectors.jsonl")
+	whole, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	torn := append(append([]byte{}, whole...), []byte(`{"seq":4,"prev":"`)...)
+	if err := os.WriteFile(path, torn, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := Open(Options{Dir: dir, Name: "connectors", MaxBytes: 1 << 20}); !errors.Is(err, ErrTruncated) {
+		t.Fatalf("a torn line without the option: %v", err)
+	}
+	j, entries, err := Open(Options{Dir: dir, Name: "connectors", MaxBytes: 1 << 20, DropTorn: true})
+	if err != nil || len(entries) != 3 || j.Dropped() != int64(len(torn)-len(whole)) || j.Size() != int64(len(whole)) {
+		t.Fatalf("a dropped torn line: %v %d", err, len(entries))
+	}
+	if err := j.Append("note", note{N: 4}); err != nil {
+		t.Fatal(err)
+	}
+	j.Close()
+	j, entries, err = Open(Options{Dir: dir, Name: "connectors", MaxBytes: 1 << 20, DropTorn: true})
+	if err != nil || len(entries) != 4 || j.Dropped() != 0 {
+		t.Fatalf("after the drop: %v %d", err, len(entries))
+	}
+	j.Close()
+	data, _ := os.ReadFile(path)
+	cut := bytes.LastIndexByte(data[:len(data)-1], '\n') + 1
+	if err := os.WriteFile(path, append(append([]byte{}, data[:cut]...), data[cut:len(data)-1]...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	refused := func(name string, content []byte, want error) {
+		t.Helper()
+		if err := os.WriteFile(path, content, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := Open(Options{Dir: dir, Name: "connectors", MaxBytes: 1 << 22, DropTorn: true}); !errors.Is(err, want) {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if after, _ := os.ReadFile(path); !bytes.Equal(after, content) {
+			t.Fatalf("%s: the refused journal changed", name)
+		}
+	}
+	refused("a confirmed line without its newline", append(append([]byte{}, data[:cut]...), data[cut:len(data)-1]...), ErrTruncated)
+	refused("an oversize tail", append(append([]byte{}, data...), bytes.Repeat([]byte("x"), MaxLine+1)...), ErrTruncated)
+	refused("a damaged line with a torn tail", append(append(append([]byte{}, data[:10]...), append([]byte{'X'}, data[11:]...)...), []byte(`{"seq":5`)...), ErrCorrupt)
+	refused("a damaged line", append(append([]byte{}, data[:10]...), append([]byte{'X'}, data[11:]...)...), ErrCorrupt)
+}

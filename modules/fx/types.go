@@ -130,30 +130,30 @@ type ObservationInput struct {
 }
 
 type Approval struct {
-	Approver  string
-	Reference string
-	At        time.Time
+	Approver  string    `json:"approver"`
+	Reference string    `json:"reference"`
+	At        time.Time `json:"at"`
 }
 
 type Void struct {
-	Voider   string
-	Evidence string
-	Reason   string
-	At       time.Time
-	Approval *Approval
+	Voider   string    `json:"voider"`
+	Evidence string    `json:"evidence"`
+	Reason   string    `json:"reason"`
+	At       time.Time `json:"at"`
+	Approval *Approval `json:"approval"`
 }
 
 type RevisionView struct {
-	Revision   int
-	State      string
-	Unit       int
-	Value      string
-	Origin     string
-	Evidence   string
-	Recorder   string
-	RecordedAt time.Time
-	Approval   *Approval
-	Void       *Void
+	Revision   int       `json:"revision"`
+	State      string    `json:"state"`
+	Unit       int       `json:"unit"`
+	Value      string    `json:"value"`
+	Origin     string    `json:"origin"`
+	Evidence   string    `json:"evidence"`
+	Recorder   string    `json:"recorder"`
+	RecordedAt time.Time `json:"recorded_at"`
+	Approval   *Approval `json:"approval"`
+	Void       *Void     `json:"void"`
 }
 
 type PolicyAttributes struct {
@@ -193,24 +193,24 @@ type VersionInput struct {
 }
 
 type Withdrawal struct {
-	Withdrawer string
-	Reason     string
-	At         time.Time
+	Withdrawer string    `json:"withdrawer"`
+	Reason     string    `json:"reason"`
+	At         time.Time `json:"at"`
 }
 
 type VersionView struct {
 	VersionInput
-	Digest     string
-	State      string
-	RecordedAt time.Time
-	Approval   *Approvals
-	Withdrawal *Withdrawal
+	Digest     string      `json:"digest"`
+	State      string      `json:"state"`
+	RecordedAt time.Time   `json:"recorded_at"`
+	Approval   *Approvals  `json:"approval"`
+	Withdrawal *Withdrawal `json:"withdrawal"`
 }
 
 type PolicyView struct {
-	ID         string
-	Attributes PolicyAttributes
-	Versions   []VersionView
+	ID         string           `json:"id"`
+	Attributes PolicyAttributes `json:"attributes"`
+	Versions   []VersionView    `json:"versions"`
 }
 
 type Need struct {
@@ -225,85 +225,85 @@ type Need struct {
 }
 
 type Used struct {
-	Key       Key
-	Revision  int
-	Unit      int
-	Value     string
-	Origin    string
-	Evidence  string
-	Reference string
+	Key       Key    `json:"key"`
+	Revision  int    `json:"revision"`
+	Unit      int    `json:"unit"`
+	Value     string `json:"value"`
+	Origin    string `json:"origin"`
+	Evidence  string `json:"evidence"`
+	Reference string `json:"reference"`
 }
 
 type Entry struct {
-	Need             Need
-	Kind             string
-	Reason           string
-	Level            string
-	Policy           string
-	Version          int
-	AllowingPolicy   string
-	AllowingVersion  int
-	Method           string
-	Construction     string
-	Pivot            string
-	Month            string
-	Averaging        string
-	LeastDays        int
-	Rule             string
-	MaxDays          int
-	Calendar         string
-	CalendarRevision int
-	Observations     []Used
-	FixedUnit        int
-	FixedValue       string
-	FixedEvidence    string
-	FixedReference   string
-	DateUsed         string
-	DaysElapsed      int
-	VoidsPassed      int
-	PerSource        string
-	QuotedRate       string
-	Unit             int
-	Spread           string
-	ExactQuote       string
-	SalesQuote       string
-	QuoteScale       int
-	QuoteMode        string
-	Tolerance        string
-	Difference       string
-	SalesRate        string
-	Fee              string
-	Quantum          string
-	AmountMode       string
-	Order            string
+	Need             Need   `json:"need"`
+	Kind             string `json:"kind"`
+	Reason           string `json:"reason"`
+	Level            string `json:"level"`
+	Policy           string `json:"policy"`
+	Version          int    `json:"version"`
+	AllowingPolicy   string `json:"allowing_policy"`
+	AllowingVersion  int    `json:"allowing_version"`
+	Method           string `json:"method"`
+	Construction     string `json:"construction"`
+	Pivot            string `json:"pivot"`
+	Month            string `json:"month"`
+	Averaging        string `json:"averaging"`
+	LeastDays        int    `json:"least_days"`
+	Rule             string `json:"rule"`
+	MaxDays          int    `json:"max_days"`
+	Calendar         string `json:"calendar"`
+	CalendarRevision int    `json:"calendar_revision"`
+	Observations     []Used `json:"observations"`
+	FixedUnit        int    `json:"fixed_unit"`
+	FixedValue       string `json:"fixed_value"`
+	FixedEvidence    string `json:"fixed_evidence"`
+	FixedReference   string `json:"fixed_reference"`
+	DateUsed         string `json:"date_used"`
+	DaysElapsed      int    `json:"days_elapsed"`
+	VoidsPassed      int    `json:"voids_passed"`
+	PerSource        string `json:"per_source"`
+	QuotedRate       string `json:"quoted_rate"`
+	Unit             int    `json:"unit"`
+	Spread           string `json:"spread"`
+	ExactQuote       string `json:"exact_quote"`
+	SalesQuote       string `json:"sales_quote"`
+	QuoteScale       int    `json:"quote_scale"`
+	QuoteMode        string `json:"quote_mode"`
+	Tolerance        string `json:"tolerance"`
+	Difference       string `json:"difference"`
+	SalesRate        string `json:"sales_rate"`
+	Fee              string `json:"fee"`
+	Quantum          string `json:"quantum"`
+	AmountMode       string `json:"amount_mode"`
+	Order            string `json:"order"`
 }
 
 type Release struct {
-	Releaser  string
-	Reference string
-	At        time.Time
+	Releaser  string    `json:"releaser"`
+	Reference string    `json:"reference"`
+	At        time.Time `json:"at"`
 }
 
 type Snapshot struct {
-	ID            string
-	Preparer      string
-	PreparedAt    time.Time
-	Entries       []Entry
-	Held          int
-	ContentDigest string
-	Digest        string
-	State         string
-	Release       *Release
-	Withdrawal    *Withdrawal
-	Mark          int
-	Changed       []string
+	ID            string      `json:"id"`
+	Preparer      string      `json:"preparer"`
+	PreparedAt    time.Time   `json:"prepared_at"`
+	Entries       []Entry     `json:"entries"`
+	Held          int         `json:"held"`
+	ContentDigest string      `json:"content_digest"`
+	Digest        string      `json:"digest"`
+	State         string      `json:"state"`
+	Release       *Release    `json:"release"`
+	Withdrawal    *Withdrawal `json:"withdrawal"`
+	Mark          int         `json:"mark"`
+	Changed       []string    `json:"changed"`
 }
 
 type Listed struct {
-	ID            string
-	State         string
-	ContentDigest string
-	Digest        string
+	ID            string `json:"id"`
+	State         string `json:"state"`
+	ContentDigest string `json:"content_digest"`
+	Digest        string `json:"digest"`
 }
 
 type RecheckResult struct {
@@ -313,8 +313,8 @@ type RecheckResult struct {
 }
 
 type Pending struct {
-	Snapshot string
-	Mark     int
+	Snapshot string `json:"snapshot"`
+	Mark     int    `json:"mark"`
 }
 
 type Line struct {
@@ -397,21 +397,21 @@ type CalendarInput struct {
 }
 
 type Approvals struct {
-	Approvers []string
-	Reference string
-	At        time.Time
+	Approvers []string  `json:"approvers"`
+	Reference string    `json:"reference"`
+	At        time.Time `json:"at"`
 }
 
 type CalendarRevisionView struct {
 	CalendarInput
-	State      string
-	RecordedAt time.Time
-	Approval   *Approvals
+	State      string     `json:"state"`
+	RecordedAt time.Time  `json:"recorded_at"`
+	Approval   *Approvals `json:"approval"`
 }
 
 type CalendarView struct {
-	ID        string
-	Revisions []CalendarRevisionView
+	ID        string                 `json:"id"`
+	Revisions []CalendarRevisionView `json:"revisions"`
 }
 
 type Limits struct {

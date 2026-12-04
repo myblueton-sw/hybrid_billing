@@ -141,6 +141,20 @@ func accessFlags(fs *flag.FlagSet) (*server.AccessSettings, func()) {
 		access.Given["connector_subject_key"] = true
 		return nil
 	})
+	fs.Func("fx-offset-minutes", "fx_offset_minutes: the FX calendar offset in minutes, -720 to 840 (default 0, UTC); a change is journaled in the FX journal", func(raw string) error {
+		n, err := strconv.Atoi(raw)
+		if err != nil || strconv.Itoa(n) != raw || n < -720 || n > 840 {
+			return errors.New("fx-offset-minutes must be a whole number from -720 to 840")
+		}
+		access.FXOffsetMinutes = n
+		access.Given["fx_offset_minutes"] = true
+		return nil
+	})
+	fs.Func("fx-currency-quanta", "fx_currency_quanta: comma-separated CUR:quantum entries, quantum 1, 0.1, 0.01, 0.001 or 0.0001 (default "+server.FXDefaultQuanta+"); a change is journaled in the FX journal and marks the snapshots of a changed currency", func(raw string) error {
+		access.FXCurrencyQuanta = raw
+		access.Given["fx_currency_quanta"] = true
+		return nil
+	})
 	fs.Func("evidence-required-roles", "evidence_required_roles: comma-separated evidence kinds every new bundle must contain (default "+access.EvidenceRequiredRoles+")", func(raw string) error {
 		access.EvidenceRequiredRoles = raw
 		access.Given["evidence_required_roles"] = true

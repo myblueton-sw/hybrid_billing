@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/appendjournal"
+	"github.com/myblueton-sw/hybrid_billing/modules/energyuse"
 	"github.com/myblueton-sw/hybrid_billing/modules/vmhistory"
 )
 
@@ -97,5 +98,20 @@ func (s *Server) vmHistoryCapacityRead() VMHistoryCapacity {
 	}
 	out := s.cfg.Access.vmHistoryCapacity(book.registry.Admitted(), held)
 	out.JournalBytes, out.JournalMeasured = book.journal.Size(), true
+	if s.energyUse == nil {
+		return out
+	}
+	ledger := s.energyUse.ledger
+	out.EnergyUse.JournalBytes, out.EnergyUse.JournalMeasured = s.energyUse.journal.Size(), true
+	for _, workspace := range ledger.Workspaces() {
+		uses, _ := ledger.Uses(workspace)
+		for _, use := range uses {
+			if use.State == energyuse.Active {
+				out.EnergyUse.ActiveUses++
+			} else {
+				out.EnergyUse.ReleasedUses++
+			}
+		}
+	}
 	return out
 }

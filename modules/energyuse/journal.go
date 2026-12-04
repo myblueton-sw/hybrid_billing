@@ -112,7 +112,7 @@ func (l *Ledger) replay(op Op) error {
 			return ErrConflict
 		case held.active(use.Source, use.Consumer) != nil || held.claimed(use):
 			return ErrClaimed
-		case len(held.order) >= l.settings.Limits.Uses:
+		case held.holding() >= l.settings.Limits.Uses:
 			return ErrLimit
 		}
 		held.store(op.ID, use, op.Actor, op.At)
@@ -140,7 +140,7 @@ func (l *Ledger) fits(current Settings) error {
 		return ErrLimit
 	}
 	for _, held := range l.books {
-		if len(held.order) > current.Limits.Uses {
+		if held.holding() > current.Limits.Uses {
 			return ErrLimit
 		}
 	}

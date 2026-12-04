@@ -28,34 +28,48 @@ const (
 	vmAttributionBytesPerYear     = vmReferenceHosts * 365 * (vmAttributionBytes + vmhistory.RecordFrame)
 	vmAggregateBytesPerSourceYear = vmReferenceHosts*365*(vmHostAggregateBytes+vmAggregateApprovalBytes+vmAggregateFrameBytes) +
 		vmReferenceVMs*365*(vmVMAggregateBytes+vmAggregateApprovalBytes+vmAggregateFrameBytes)
+	vmEnergyUseRecordBytes      = 650
+	vmEnergyUseBytesPerYear     = vmReferenceHosts * 365 * vmEnergyUseRecordBytes
 	vmJournalBytesPerSourceYear = vmReadingsPerSourceYear*vmReadingJournalBytes + vmChangesPerDay*vmChangeBytes*365 + vmArtifactsPerSourceYear*2*vmMarkerBytes +
 		vmRecollectedDays*vmRecollectedFacts*vmMarkerBytes + vmAggregateBytesPerSourceYear + vmAttributionBytesPerYear
 )
 
 var vmCapacitySettings = []string{"vm_workspace_journal_mib", "intake_vm_history_artifacts", "connector_collections", "vm_intake_journal_share", "vm_connector_journal_share",
-	"intake_journal_max_mib", "connector_journal_max_mib"}
+	"intake_journal_max_mib", "connector_journal_max_mib", "energy_uses", "energyuse_journal_mib"}
 
 type VMJournalShare struct {
-	Percent       int
-	BoundBytes    int64
-	ShareBytes    int64
-	YearNeedBytes int64
+	Percent       int   `json:"percent,omitempty"`
+	BoundBytes    int64 `json:"bound_bytes,omitempty"`
+	ShareBytes    int64 `json:"share_bytes,omitempty"`
+	YearNeedBytes int64 `json:"year_need_bytes,omitempty"`
+}
+
+type VMEnergyUseCapacity struct {
+	JournalBoundBytes      int64 `json:"journal_bound_bytes,omitempty"`
+	JournalBytes           int64 `json:"journal_bytes,omitempty"`
+	JournalMeasured        bool  `json:"journal_measured,omitempty"`
+	UsesPerWorkspace       int   `json:"uses_per_workspace,omitempty"`
+	ActiveUses             int   `json:"active_uses,omitempty"`
+	ReleasedUses           int   `json:"released_uses,omitempty"`
+	SourceYearJournalBytes int64 `json:"source_year_journal_bytes,omitempty"`
 }
 
 type VMHistoryCapacity struct {
-	JournalBoundBytes      int64
-	WorkspaceBudgetBytes   int64
-	WorkspaceCap           int
-	Workspaces             int
-	JournalBytes           int64
-	JournalMeasured        bool
-	HeldReadings           int64
-	HeldReadingBytes       int64
-	SourceYearJournalBytes int64
-	ExhaustionDays         int64
-	IntakeShare            VMJournalShare
-	ConnectorShare         VMJournalShare
-	Alert                  string
+	JournalBoundBytes      int64               `json:"journal_bound_bytes,omitempty"`
+	WorkspaceBudgetBytes   int64               `json:"workspace_budget_bytes,omitempty"`
+	WorkspaceCap           int                 `json:"workspace_cap,omitempty"`
+	Workspaces             int                 `json:"workspaces,omitempty"`
+	JournalBytes           int64               `json:"journal_bytes,omitempty"`
+	JournalMeasured        bool                `json:"journal_measured,omitempty"`
+	HeldReadings           int64               `json:"held_readings,omitempty"`
+	HeldReadingBytes       int64               `json:"held_reading_bytes,omitempty"`
+	HeldProposals          int                 `json:"held_proposals,omitempty"`
+	SourceYearJournalBytes int64               `json:"source_year_journal_bytes,omitempty"`
+	ExhaustionDays         int64               `json:"exhaustion_days,omitempty"`
+	IntakeShare            VMJournalShare      `json:"intake_share,omitempty"`
+	ConnectorShare         VMJournalShare      `json:"connector_share,omitempty"`
+	EnergyUse              VMEnergyUseCapacity `json:"energy_use,omitempty"`
+	Alert                  string              `json:"alert,omitempty"`
 }
 
 func journalShare(percent, boundMiB int, need int64) VMJournalShare {
@@ -81,7 +95,9 @@ func (s AccessSettings) vmHistoryCapacity(admitted int, held []vmhistory.Held) V
 		Workspaces: admitted, SourceYearJournalBytes: vmJournalBytesPerSourceYear, IntakeShare: s.vmIntakeShare(), ConnectorShare: s.vmConnectorShare(), Alert: vmCapacityAlert()}
 	for _, workspace := range held {
 		out.HeldReadings += workspace.Readings
+		out.HeldProposals += workspace.Proposals
 	}
+	out.EnergyUse = VMEnergyUseCapacity{JournalBoundBytes: int64(s.EnergyUseJournalMiB) * mib, UsesPerWorkspace: s.EnergyUses, SourceYearJournalBytes: vmEnergyUseBytesPerYear}
 	out.HeldReadingBytes = out.HeldReadings * vmReadingMemoryBytes
 	if s.VMSources > 0 {
 		out.ExhaustionDays = out.WorkspaceBudgetBytes * 365 / (int64(s.VMSources) * vmJournalBytesPerSourceYear)

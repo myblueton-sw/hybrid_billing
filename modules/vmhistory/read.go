@@ -154,3 +154,66 @@ func (r *Registry) Workspaces() []string {
 	sort.Strings(out)
 	return out
 }
+
+type SourceView struct {
+	Name       string
+	Sequence   uint64
+	Assets     int
+	Spans      int
+	Placements int
+	Counters   int
+	Pending    int
+	Records    int
+	Statements int
+}
+
+func (r *Registry) Sources(workspaceID string) ([]SourceView, error) {
+	if _, built := r.tick(); !built || !validID(workspaceID) {
+		return nil, ErrInvalid
+	}
+	sources, unlock := r.enter(workspaceID)
+	defer unlock()
+	out := make([]SourceView, 0, len(sources))
+	for name, home := range sources {
+		out = append(out, SourceView{Name: name, Sequence: home.sequence, Assets: len(home.assets), Spans: len(home.spans), Placements: len(home.placements),
+			Counters: len(home.counters), Pending: home.pending, Records: len(home.records), Statements: len(home.statements)})
+	}
+	sort.Slice(out, func(a, b int) bool { return out[a].Name < out[b].Name })
+	return out, nil
+}
+
+func (r *Registry) OrganisationHosts(workspaceID, name, organization string) (map[string]bool, error) {
+	if _, built := r.tick(); !built || !validID(workspaceID) || !validID(name) || !validID(organization) {
+		return nil, ErrInvalid
+	}
+	sources, unlock := r.enter(workspaceID)
+	defer unlock()
+	home := sources[name]
+	if home == nil {
+		return nil, ErrNotFound
+	}
+	out := map[string]bool{}
+	for _, held := range home.records {
+		for _, share := range held.spec.Shares {
+			if share.Organization == organization {
+				out[held.spec.Host] = true
+			}
+		}
+	}
+	return out, nil
+}
+
+func (r *Registry) Asset(workspaceID, name, id string) (Asset, error) {
+	if _, built := r.tick(); !built || !validID(workspaceID) || !validID(name) || !validID(id) {
+		return Asset{}, ErrInvalid
+	}
+	sources, unlock := r.enter(workspaceID)
+	defer unlock()
+	home := sources[name]
+	if home == nil || home.assets[id] == nil {
+		return Asset{}, ErrNotFound
+	}
+	spec := home.assets[id].spec
+	spec.Origins = copyOrigins(spec.Origins)
+	return spec, nil
+}

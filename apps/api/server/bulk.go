@@ -154,11 +154,13 @@ func executeBulk(s *Server, ctx commands.Context, user string) (commands.Outcome
 	generation := s.identity.Subjects().Generation()
 	v, _ := s.bulk.Execute(ctx.Workspace, m.ID, m.Digest, user, generation, held)
 	s.recordJob(v)
-	s.vmCloseLost(user)
+	closed, failed := s.vmCloseLost(user)
 	s.startCleanup(v)
-	s.log.Info("bulk_revocation_executed", "bulk", v.ID, "targets", v.Counts.Targets, "held", v.Counts.Held, "excluded", v.Counts.Excluded)
+	s.log.Info("bulk_revocation_executed", "bulk", v.ID, "targets", v.Counts.Targets, "held", v.Counts.Held, "excluded", v.Counts.Excluded, "vm_history_closed", closed,
+		"vm_history_close_failed", failed)
 	return commands.Outcome{Accepted: true, JobID: v.ID, Fields: map[string]string{"bulk": v.ID, "targets": strconv.Itoa(v.Counts.Targets),
-		"held": strconv.Itoa(v.Counts.Held), "excluded": strconv.Itoa(v.Counts.Excluded)}}, nil
+		"held": strconv.Itoa(v.Counts.Held), "excluded": strconv.Itoa(v.Counts.Excluded), "vm_history_closed": strconv.Itoa(closed),
+		"vm_history_close_failed": strconv.Itoa(failed)}}, nil
 }
 
 func itemKind(effect bulkrevoke.Effect) string {

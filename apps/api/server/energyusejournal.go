@@ -13,11 +13,18 @@ import (
 )
 
 const (
-	energyUseJournalDir    = "energyuse"
-	energyUseJournalName   = "journal"
-	energyUseJournalMiB    = 256
-	energyUsesPerWorkspace = 100000
+	energyUseJournalDir  = "energyuse"
+	energyUseJournalName = "journal"
 )
+
+var energyUseSettings = []AccessSetting{
+	{"energy_uses", "energy-uses", "active energy uses per workspace", 100000, 1000, 1000000, func(s *AccessSettings) *int { return &s.EnergyUses }},
+	{"energyuse_journal_mib", "energyuse-journal-mib", "MiB", 256, 1, 4096, func(s *AccessSettings) *int { return &s.EnergyUseJournalMiB }},
+}
+
+func EnergyUseSettingList() []AccessSetting {
+	return append([]AccessSetting(nil), energyUseSettings...)
+}
 
 type energyUseBook struct {
 	journal *appendjournal.Journal
@@ -92,7 +99,7 @@ func readEnergyUseJournal(entries []appendjournal.Entry) ([]energyuse.Op, error)
 }
 
 func (s AccessSettings) energyUseSettings() energyuse.Settings {
-	return energyuse.Settings{Limits: energyuse.Limits{Workspaces: s.VMWorkspaces, Uses: energyUsesPerWorkspace}, JournalBytes: energyUseJournalMiB * mib}
+	return energyuse.Settings{Limits: energyuse.Limits{Workspaces: s.VMWorkspaces, Uses: s.EnergyUses}, JournalBytes: int64(s.EnergyUseJournalMiB) * mib}
 }
 
 func (s *Server) openEnergyUseJournal() (bool, error) {

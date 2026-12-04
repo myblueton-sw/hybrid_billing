@@ -43,23 +43,41 @@ func (s *Server) vmEnergyTakeHeld(workspace, source, record string, stated vmhis
 	return s.energyUse.ledger.Take(workspace, use, actor)
 }
 
+type vmRecorded struct {
+	view  vmhistory.AttributionView
+	use   energyuse.UseView
+	taken error
+}
+
 func (s *Server) vmRecordAttribution(workspace, source, id, host, day, actor string) (vmhistory.AttributionView, error) {
 	s.domain.Lock()
 	defer s.domain.Unlock()
+	got, err := s.vmRecordAttributionHeld(workspace, source, id, host, day, actor)
+	if err == nil {
+		err = got.taken
+	}
+	return got.view, err
+}
+
+func (s *Server) vmRecordAttributionHeld(workspace, source, id, host, day, actor string) (vmRecorded, error) {
 	if s.vmHistory == nil || s.energyUse == nil {
-		return vmhistory.AttributionView{}, vmhistory.ErrUnavailable
+		return vmRecorded{}, vmhistory.ErrUnavailable
 	}
 	view, err := s.vmHistory.registry.RecordAttribution(workspace, source, id, host, day, actor)
 	if err != nil || !view.Attribution.UseExpected {
-		return view, err
+		return vmRecorded{view: view}, err
 	}
-	_, err = s.vmEnergyTakeHeld(workspace, source, view.ID, view.Attribution, actor)
-	return view, err
+	use, taken := s.vmEnergyTakeHeld(workspace, source, view.ID, view.Attribution, actor)
+	return vmRecorded{view: view, use: use, taken: taken}, nil
 }
 
 func (s *Server) vmEnergyRelease(workspace, id, actor string, entitled func(actor string) bool) (energyuse.UseView, error) {
 	s.domain.Lock()
 	defer s.domain.Unlock()
+	return s.vmEnergyReleaseHeld(workspace, id, actor, entitled)
+}
+
+func (s *Server) vmEnergyReleaseHeld(workspace, id, actor string, entitled func(actor string) bool) (energyuse.UseView, error) {
 	if s.vmHistory == nil || s.energyUse == nil {
 		return energyuse.UseView{}, vmhistory.ErrUnavailable
 	}

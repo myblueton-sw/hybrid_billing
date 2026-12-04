@@ -151,11 +151,14 @@ func TestLimitsCapacityAndAFailedAppend(t *testing.T) {
 	_, err := f.l.Take("ws2", dayUse("vc-1", "host", 0, 1, "1", "att-1"), "system")
 	wantErr(t, err, ErrLimit, "a second workspace")
 	used := f.take("ws1", dayUse("vc-1", "host", 1, 1, "1", "att-2"))
+	_, err = f.l.Take("ws1", dayUse("vc-1", "host", 2, 1, "1", "att-3"), "system")
+	wantErr(t, err, ErrLimit, "two active uses fill the limit")
 	if _, err := f.l.Release("ws1", used.ID, "carol"); err != nil {
 		t.Fatal(err)
 	}
-	_, err = f.l.Take("ws1", dayUse("vc-1", "host", 1, 1, "1", "att-2"), "system")
-	wantErr(t, err, ErrLimit, "a released use still counts")
+	if again := f.take("ws1", dayUse("vc-1", "host", 2, 1, "1", "att-3")); again.ID != "use-3" {
+		t.Fatalf("a released use no longer counts: %+v", again)
+	}
 	before := len(f.journal.lines)
 	settings = testSettings()
 	g := newFixture(t, settings)

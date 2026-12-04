@@ -339,5 +339,6 @@ type Held struct {
 	Spans        int
 	Counters     int
 	Readings     int64
+	Proposals    int   `json:",omitempty"`
 	JournalBytes int64 `json:",omitempty"`
 }

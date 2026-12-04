@@ -2,6 +2,7 @@ package vmhistory
 
 import (
 	"reflect"
+	"sort"
 	"time"
 )
 
@@ -274,7 +275,7 @@ func (r *Registry) attempt(home *source, p Proposal, made staged, now time.Time,
 		}
 		return nil, nil
 	case ProposeOrgMap, VoidOrgMapProposal:
-		return nil, r.attemptMap(home, p, made, dry)
+		return r.attemptMap(home, p, made, dry)
 	case ProposeHostScope, VoidHostScopeProposal:
 		return r.attemptScope(home, p, made, dry)
 	case VoidPlacementProposal:
@@ -303,7 +304,42 @@ func (r *Registry) attempt(home *source, p Proposal, made staged, now time.Time,
 	return nil, err
 }
 
-func (r *Registry) inUse(workspaceID, name string, reaches []reach) error {
+func (home *source) hostReaches(reaches []reach) []reach {
+	out := append([]reach(nil), reaches...)
+	ids := make([]string, 0, len(home.placements))
+	for id := range home.placements {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, scope := range reaches {
+		if scope.asset.spec.Kind == Host {
+			continue
+		}
+		for _, id := range ids {
+			held := home.placements[id]
+			if held.vm != scope.asset || !held.spec.From.Before(scope.to) && !scope.to.IsZero() || !scope.from.Before(held.spec.To) {
+				continue
+			}
+			end := held.spec.To
+			if !scope.to.IsZero() {
+				end = earlier(end, scope.to)
+			}
+			out = appendReach(out, reach{asset: held.host, from: later(held.spec.From, scope.from), to: end})
+		}
+	}
+	return out
+}
+
+func appendReach(list []reach, made reach) []reach {
+	for _, held := range list {
+		if held.asset == made.asset && held.from.Equal(made.from) && held.to.Equal(made.to) {
+			return list
+		}
+	}
+	return append(list, made)
+}
+
+func (r *Registry) inUse(workspaceID, name string, home *source, reaches []reach) error {
 	if r.replaying.Load() || len(reaches) == 0 {
 		return nil
 	}
@@ -311,7 +347,7 @@ func (r *Registry) inUse(workspaceID, name string, reaches []reach) error {
 	if port == nil {
 		return ErrUnavailable
 	}
-	for _, scope := range reaches {
+	for _, scope := range home.hostReaches(reaches) {
 		switch port.InUse(workspaceID, name, scope.asset.spec.ID, scope.from, scope.to) {
 		case UseFree:
 		case UseHeld:
@@ -334,7 +370,7 @@ func (r *Registry) check(workspaceID, name string, home *source, p Proposal, mad
 	if p.Kind == ProposeOrgMap {
 		return r.known(workspaceID, p.Map.Organization)
 	}
-	return r.inUse(workspaceID, name, reaches)
+	return r.inUse(workspaceID, name, home, reaches)
 }
 
 func (r *Registry) Propose(workspaceID, name string, stated Proposal, proposer string) (ProposalView, error) {
@@ -502,4 +538,37 @@ func (r *Registry) ProposalOf(workspaceID, name, id string) (ProposalView, error
 	}
 	_, seen, err := r.held(workspaceID, name, id)
 	return seen, err
+}
+
+type PendingProposal struct {
+	Source   string `json:",omitempty"`
+	ID       string `json:",omitempty"`
+	Zone     int    `json:",omitempty"`
+	Proposer string
+}
+
+func (r *Registry) PendingProposals(workspaceID string) ([]PendingProposal, error) {
+	if _, built := r.tick(); !built || !validID(workspaceID) {
+		return nil, ErrInvalid
+	}
+	sources, unlock := r.enter(workspaceID)
+	defer unlock()
+	if sources == nil {
+		return nil, nil
+	}
+	var out []PendingProposal
+	for name, home := range sources {
+		for id, held := range home.proposals {
+			if held.state == ProposalPending {
+				out = append(out, PendingProposal{Source: name, ID: id, Proposer: held.proposer})
+			}
+		}
+	}
+	sort.Slice(out, func(a, b int) bool {
+		return out[a].Source < out[b].Source || out[a].Source == out[b].Source && out[a].ID < out[b].ID
+	})
+	if pending := r.zonesOf(workspaceID).pending; pending != nil {
+		out = append(out, PendingProposal{Zone: pending.number, Proposer: pending.proposer})
+	}
+	return out, nil
 }

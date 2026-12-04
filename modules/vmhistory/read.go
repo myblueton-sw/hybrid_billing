@@ -133,6 +133,7 @@ func (r *Registry) Held(workspaceID string) (Held, error) {
 		out.Assets += len(home.assets)
 		out.Spans += len(home.spans)
 		out.Counters += len(home.counters)
+		out.Proposals += len(home.proposals)
 		for _, meter := range home.counters {
 			out.Readings += int64(len(meter.readings))
 		}

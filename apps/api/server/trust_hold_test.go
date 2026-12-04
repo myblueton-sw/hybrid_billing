@@ -37,7 +37,8 @@ var holdAllowed = []string{
 	"recovery.lock", "recovery.withdraw",
 	"relationship.discard", "release_evidence.withdraw", "result_authority.reject", "result_authority.withdraw", "result_evidence.revoke",
 	"retention.place_hold", "retention.stop_run", "retention.withdraw", "service.retire", "service.revoke_credential", "service.suspend",
-	"target_list.discard", "target_list.exclude", "target_list.fix", "target_list.include", "view_group.discard_draft", "vmhistory.collection_abandon",
+	"target_list.discard", "target_list.exclude", "target_list.fix", "target_list.include", "view_group.discard_draft",
+	"vmhistory.accept_loss_withdraw", "vmhistory.aggregate_withdraw", "vmhistory.collection_abandon", "vmhistory.host_scope_withdraw", "vmhistory.meter_group_withdraw", "vmhistory.org_map_withdraw", "vmhistory.profile_withdraw", "vmhistory.void_withdraw", "vmhistory.zone_withdraw",
 }
 
 var holdConditional = []string{"access.approve_request", "identity.change_role", "identity.set_role_period"}
@@ -90,6 +91,7 @@ var holdRefused = []string{
 	"retention.propose_policy", "retention.propose_release", "service.create", "service.declare", "service.issue_credential", "service.reinstate",
 	"service.rotate_credential", "trust.activate", "trust.approve", "trust.cancel", "trust.propose", "trust.reject", "trust.validate",
 	"view_group.draft", "view_group.edit", "view_group.propose",
+	"vmhistory.accept_loss_approve", "vmhistory.accept_loss_propose", "vmhistory.aggregate_approve", "vmhistory.aggregate_propose", "vmhistory.host_scope_approve", "vmhistory.host_scope_propose", "vmhistory.meter_group_approve", "vmhistory.meter_group_propose", "vmhistory.org_map_approve", "vmhistory.org_map_propose", "vmhistory.profile_approve", "vmhistory.profile_propose", "vmhistory.statement_seal", "vmhistory.void_approve", "vmhistory.void_propose", "vmhistory.zone_approve", "vmhistory.zone_propose",
 }
 
 func TestHoldTableIsExplicitAndComplete(t *testing.T) {
@@ -126,7 +128,7 @@ func TestHoldTableIsExplicitAndComplete(t *testing.T) {
 			t.Errorf("%s rows\n%v\nwant\n%v", key, got, want)
 		}
 	}
-	if len(registered) != 298 || len(holdTable) != 298 {
+	if len(registered) != 323 || len(holdTable) != 323 {
 		t.Errorf("registered %d rows %d", len(registered), len(holdTable))
 	}
 	data, err := os.ReadFile("boundary.go")

@@ -120,6 +120,13 @@ func ContractRights() []Action {
 	return []Action{OperateContractLifecycle, RecordContractEvidence, ApproveContractChanges}
 }
 
+const (
+	ApproveVMHistoryChanges Action = "approve_vm_history_changes"
+	RecordVMBilling         Action = "record_vm_billing"
+)
+
+func VMHistoryRights() []Action { return []Action{ApproveVMHistoryChanges, RecordVMBilling} }
+
 const InstallationKind = "installation"
 
 var actions = map[Action]struct{}{
@@ -147,6 +154,7 @@ var actions = map[Action]struct{}{
 	DeclareMappings: {}, AdoptMappings: {}, RunNormalization: {}, ReplaceNormalizedRuns: {}, AdministerSourceRoles: {},
 	RunReconciliation: {}, ExplainDifferences: {}, ApproveReconciliation: {},
 	OperateContractLifecycle: {}, RecordContractEvidence: {}, ApproveContractChanges: {},
+	ApproveVMHistoryChanges: {}, RecordVMBilling: {},
 	ProposePricingPolicy: {}, ApprovePricingPolicy: {}, RevokePricingPolicy: {}, UsePricingPolicy: {},
 }
 
@@ -172,7 +180,7 @@ func InstallationAction(action Action) bool {
 		ImportSources, VerifyExtractions, PublishInputs, RetireSources,
 		DeclareMappings, AdoptMappings, RunNormalization, ReplaceNormalizedRuns, AdministerSourceRoles,
 		RunReconciliation, ExplainDifferences, ApproveReconciliation,
-		OperateContractLifecycle, RecordContractEvidence, ApproveContractChanges:
+		OperateContractLifecycle, RecordContractEvidence, ApproveContractChanges, ApproveVMHistoryChanges, RecordVMBilling:
 		return true
 	}
 	return false

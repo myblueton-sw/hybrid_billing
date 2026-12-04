@@ -101,29 +101,50 @@ func (r *Registry) known(workspaceID, organization string) error {
 	return ErrUnavailable
 }
 
-func (r *Registry) attemptMap(home *source, p Proposal, made staged, dry bool) error {
+func (r *Registry) attemptMap(home *source, p Proposal, made staged, dry bool) ([]reach, error) {
 	if p.Kind == ProposeOrgMap {
 		if err := r.checkMap(home, made.orgMap); err != nil || dry {
-			return err
+			return nil, err
 		}
 		stored := made.orgMap
 		stored.Origins = []Origin{{Proposal: p.ID}}
 		held := &orgMap{spec: stored, state: Live}
 		home.maps[stored.ID] = held
 		home.keyed[stored.Key] = append(home.keyed[stored.Key], held)
-		return nil
+		return nil, nil
 	}
 	held := home.maps[p.Target]
 	switch {
 	case held == nil:
-		return ErrNotFound
+		return nil, ErrNotFound
 	case held.state == Voided:
-		return ErrRejected
+		return nil, ErrRejected
 	case dry:
-		return nil
+		return home.keyReaches(held.spec), nil
 	}
 	held.state, held.reason = Voided, p.Reason
-	return nil
+	return nil, nil
+}
+
+func (home *source) keyReaches(spec OrgMap) []reach {
+	ids := make([]string, 0, len(home.spans))
+	for id := range home.spans {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	var out []reach
+	for _, id := range ids {
+		held := home.spans[id]
+		if held.spec.Organization != spec.Key || !spec.overlaps(held.spec.From, held.spec.To) {
+			continue
+		}
+		from, to := later(held.spec.From, spec.From), held.spec.To
+		if !spec.To.IsZero() && (to.IsZero() || spec.To.Before(to)) {
+			to = spec.To
+		}
+		out = append(out, reach{asset: held.owner, from: from, to: to})
+	}
+	return out
 }
 
 type mapped struct {

@@ -92,6 +92,28 @@ export const blockerWords: Words = {
   dependency_unavailable: ["A required check is unavailable right now", "필요한 확인을 지금 사용할 수 없음", "فحص مطلوب غير متاح الآن"],
 };
 
+export const exclusionWords: Words = {
+  ...blockerWords,
+  use_pending: ["Waiting for an energy use", "에너지 사용 대기", "بانتظار استخدام طاقة"],
+  energy_unavailable: ["Energy not available yet", "에너지를 아직 사용할 수 없음", "الطاقة غير متاحة بعد"],
+  energy_stale: ["Attribution changed after recording", "기록 후 귀속이 바뀜", "تغيّر الإسناد بعد التسجيل"],
+  energy_charge_off: ["Energy charge off — not billed", "에너지 과금 꺼짐 — 청구 안 됨", "احتساب الطاقة متوقف — لا يُفوتر"],
+  attribution_unrecorded: ["Attribution not recorded for this day", "이 날짜의 귀속이 기록되지 않음", "لم يُسجَّل الإسناد لهذا اليوم"],
+  zone_change_straddled: ["Not a whole day: the billing zone changed on this day", "하루 전체가 아님: 이 날짜에 청구 시간대가 바뀜", "ليس يوماً كاملاً: تغيّرت منطقة الفوترة في هذا اليوم"],
+  quantity_unavailable: ["Usage not available yet", "사용량을 아직 사용할 수 없음", "الاستخدام غير متاح بعد"],
+  aggregate_unapproved: ["No approved daily usage record", "승인된 일별 사용 기록 없음", "لا يوجد سجل استخدام يومي معتمد"],
+  organisation_split_in_day: ["The organisation changed within the day", "하루 중 조직이 바뀜", "تغيّرت المؤسسة خلال اليوم"],
+  quantity_basis_unsupported: ["Capacity basis not supported", "지원하지 않는 용량 기준", "أساس السعة غير مدعوم"],
+  seconds_not_disjoint: ["Overlapping configuration seconds", "구성 초가 겹침", "ثواني تكوين متداخلة"],
+};
+
+export const lineWords: Words = {
+  "vm.vcpu_hour": ["vCPU hours", "vCPU 시간", "ساعات vCPU"],
+  "vm.memory_gib_hour": ["Memory GiB-hours", "메모리 GiB-시간", "ساعات GiB للذاكرة"],
+  "vm.disk_gib_hour": ["Disk GiB-hours", "디스크 GiB-시간", "ساعات GiB للقرص"],
+  "vm.energy_kwh": ["Energy (kWh)", "에너지(kWh)", "الطاقة (kWh)"],
+};
+
 export const useStateWords: Words = {
   active: ["In use", "사용 중", "قيد الاستخدام"],
   released: ["Released", "해제됨", "مُحرَّر"],

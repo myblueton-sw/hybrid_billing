@@ -132,3 +132,58 @@ export const usesPageBody = {
     { workspace: "w1", source: "synthetic-vcenter:lab", record: "attr-2026-11-15-eeeeee", use: "use-9", standing: "energy_stale" },
   ],
 };
+
+const draftDigest = "5eal0000111122223333444455556666777788889999aaaabbbbccccddddeeee";
+
+export const energyDraftBody = {
+  server_revision: "r30", digest: draftDigest,
+  line: { sku: "vm.energy_kwh", class: "other", quantity: "0.02", unit: "kWh", remainder_microjoules: "1234567" },
+  draft: {
+    organization: "cust-a", from: "2026-12-01T00:00:00Z", to: "2026-12-03T00:00:00Z", microjoules: "73201234567",
+    citations: [
+      { host: "host-1", day: "2026-12-01", from: "2026-12-01T00:00:00Z", to: "2026-12-02T00:00:00Z", record: "attr-2026-12-01-aaaaaa", revision: 1, microjoules: "1" },
+      { host: "host-1", day: "2026-12-02", from: "2026-12-02T00:00:00Z", to: "2026-12-03T00:00:00Z", record: "attr-2026-12-02-bbbbbb", revision: 2, microjoules: "2" },
+    ],
+    excluded: [
+      { host: "host-2", day: "2026-12-01", from: "2026-12-01T00:00:00Z", to: "2026-12-02T00:00:00Z", reasons: ["use_pending"] },
+      { host: "host-2", day: "2026-12-02", from: "2026-12-02T00:00:00Z", to: "2026-12-03T00:00:00Z", reasons: ["energy_charge_off"] },
+    ],
+  },
+};
+
+export const quantityDraftBody = {
+  server_revision: "r30", digest: "q" + draftDigest.slice(1),
+  draft: {
+    organization: "cust-a", from: "2026-12-01T00:00:00Z", to: "2026-12-03T00:00:00Z", quantum: "0.000001",
+    cpu_seconds: "172800", memory_byte_seconds: "371085174374400", disk_byte_seconds: "927712935936000",
+    citations: [{ vm: "vm-1", key: "key-a", from: "2026-12-01T00:00:00Z", to: "2026-12-03T00:00:00Z", cpu_seconds: "172800", memory_byte_seconds: "371085174374400", disk_byte_seconds: "927712935936000" }],
+    excluded: [{ vm: "vm-2", key: "key-a", from: "2026-12-01T00:00:00Z", to: "2026-12-02T00:00:00Z", reasons: ["aggregate_unapproved"] }],
+  },
+  lines: [
+    { sku: "vm.vcpu_hour", class: "other", quantity: "48", unit: "vCPU-hour", remainder: "0" },
+    { sku: "vm.memory_gib_hour", class: "other", quantity: "96", unit: "GiB-hour", remainder: "0" },
+    { sku: "vm.disk_gib_hour", class: "other", quantity: "239.999999", unit: "GiB-hour", remainder: "3865470566399" },
+  ],
+};
+
+export const sealedEnergyBody = {
+  total: 2, after: 0, limit: 25, server_revision: "r30",
+  statements: [
+    { id: "stmt-2026-11-01-aaaaaa", source: "synthetic-vcenter:lab", actor: "admin-1", sealed: "2026-11-05T09:00:00Z", exclusions_withheld: 0, digest: draftDigest,
+      line: { sku: "vm.energy_kwh", class: "other", quantity: "1.5", unit: "kWh", remainder_microjoules: "0" },
+      statement: { organization: "cust-a", from: "2026-11-01T00:00:00Z", to: "2026-11-02T00:00:00Z", microjoules: "5400000000000" } },
+    { id: "stmt-2026-11-02-bbbbbb", source: "synthetic-vcenter:lab", actor: "admin-2", sealed: "2026-11-06T09:00:00Z", exclusions_withheld: 3,
+      line: { sku: "vm.energy_kwh", class: "other", quantity: "0", unit: "kWh", remainder_microjoules: "5" },
+      statement: { organization: "cust-a", from: "2026-11-02T00:00:00Z", to: "2026-11-03T00:00:00Z", microjoules: "5" } },
+  ],
+};
+
+export const sealedQuantityBody = {
+  total: 1, after: 0, limit: 25, server_revision: "r30",
+  statements: [{
+    id: "qst-2026-11-01-cccccc", source: "synthetic-vcenter:lab", actor: "admin-1", sealed: "2026-11-05T09:00:00Z", digest: draftDigest,
+    statement: { organization: "cust-a", from: "2026-11-01T00:00:00Z", to: "2026-11-02T00:00:00Z", quantum: "0.000001", cpu_seconds: "3600", memory_byte_seconds: "0", disk_byte_seconds: "0",
+      citations: [{ vm: "vm-1", key: "key-a", superseded: true }, { vm: "vm-2", key: "key-a", superseded: false }] },
+    lines: [{ id: "qst-2026-11-01-cccccc.vcpu", sku: "vm.vcpu_hour", class: "other", quantity: "1", unit: "vCPU-hour", remainder: "0" }],
+  }],
+};

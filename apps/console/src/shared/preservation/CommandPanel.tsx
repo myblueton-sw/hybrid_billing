@@ -37,6 +37,8 @@ type Props = {
   onDone: (out: Outcome) => void;
   onClose: () => void;
   onSignedOut?: () => void;
+  initial?: Record<string, string>;
+  fieldError?: (err: unknown) => [string, string] | null;
 };
 
 type Draft = Record<string, string>;
@@ -68,9 +70,9 @@ function valuesOf(fields: FieldSpec[], draft: Draft): Record<string, string> {
   return out;
 }
 
-export function CommandPanel({ l, api, command, target, expected: revisionOf, fixed, proposal: twoPersonCommand, describe, refusalTitle, final, action, fields = [], facts = [], note, approving = false, rationaleLabel, onDone, onClose, onSignedOut }: Props) {
+export function CommandPanel({ l, api, command, target, expected: revisionOf, fixed, proposal: twoPersonCommand, describe, refusalTitle, final, action, fields = [], facts = [], note, approving = false, rationaleLabel, onDone, onClose, onSignedOut, initial, fieldError }: Props) {
   const id = "pv-" + command.replace(/^[a-z_]+\./, "") + "-" + target.replace(/[^A-Za-z0-9-]/g, "");
-  const [draft, setDraft] = useState<Draft>({ rationale: "" });
+  const [draft, setDraft] = useState<Draft>({ ...initial, rationale: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [summaryKey, setSummaryKey] = useState(0);
   const [step, setStep] = useState<"edit" | "confirm">("edit");
@@ -141,6 +143,13 @@ export function CommandPanel({ l, api, command, target, expected: revisionOf, fi
       resetNotice();
       if (kind === "unauthenticated" && onSignedOut) { onSignedOut(); return; }
       const named = err instanceof AdminError ? err.fields.filter((f) => fields.some((x) => x.name === f) || f === "rationale") : [];
+      const placed = fieldError?.(err);
+      if (placed && fields.some((x) => x.name === placed[0])) {
+        setErrors({ [placed[0]]: placed[1] });
+        setStep("edit");
+        setSummaryKey((n) => n + 1);
+        return;
+      }
       if (kind === "invalid" && named.length > 0) {
         setErrors(Object.fromEntries(named.map((f) => [f, f === "rationale" ? pc.field.rationaleLong(l) : pc.field.invalid(l)])));
         setStep("edit");

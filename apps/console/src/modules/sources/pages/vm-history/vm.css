@@ -341,3 +341,50 @@
 .vm-shares .data-table {
   min-inline-size: 16rem;
 }
+.vm-kinds {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-24);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.vm-kinds legend {
+  margin-block-end: var(--space-4);
+  font-size: var(--text-14);
+  font-weight: var(--weight-strong);
+}
+.vm-kinds label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-block-size: 44px;
+}
+.vm-draft {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  margin-block-start: var(--space-24);
+}
+.vm-draft h5 {
+  margin: var(--space-12) 0 0;
+}
+.vm-evidence summary {
+  min-block-size: 44px;
+  padding-block: var(--space-12);
+  box-sizing: border-box;
+  cursor: pointer;
+}
+.vm-blocks {
+  margin: 0 0 var(--space-4);
+}
+.vm-readiness {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  max-inline-size: 72ch;
+}
+.vm-readiness p {
+  margin: 0;
+}

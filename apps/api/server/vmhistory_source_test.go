@@ -1,7 +1,9 @@
 package server
 
 import (
+	"go/ast"
 	"go/parser"
+	"go/printer"
 	"go/token"
 	"io/fs"
 	"path/filepath"
@@ -67,5 +69,47 @@ func TestOnlyListedFilesImportTheVMHistoryModules(t *testing.T) {
 				t.Errorf("%s is listed for %s but does not import it", file, module)
 			}
 		}
+	}
+}
+
+func TestVMHistoryEvictionHasNoServerCaller(t *testing.T) {
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	known := map[string]bool{"s.connectors.Evict": true, "s.jobs.Evict": true}
+	unwired := map[string]bool{"Evict": true, "Evictions": true, "MinRetention": true, "Eviction": true, "EvictedDay": true, "Tombstone": true, "Evicted": true, "OpEvict": true, "RawEvicted": true, "ErrEvicted": true}
+	for _, name := range files {
+		if strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		set := token.NewFileSet()
+		file, err := parser.ParseFile(set, name, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		vmhistory := ""
+		for _, spec := range file.Imports {
+			if strings.HasSuffix(strings.Trim(spec.Path.Value, `"`), "/modules/vmhistory") {
+				vmhistory = "vmhistory"
+				if spec.Name != nil {
+					vmhistory = spec.Name.Name
+				}
+			}
+		}
+		ast.Inspect(file, func(node ast.Node) bool {
+			selector, ok := node.(*ast.SelectorExpr)
+			if !ok || !unwired[selector.Sel.Name] {
+				return true
+			}
+			var text strings.Builder
+			if err := printer.Fprint(&text, set, selector); err != nil {
+				t.Fatal(err)
+			}
+			if ident, named := selector.X.(*ast.Ident); named && vmhistory != "" && ident.Name == vmhistory || selector.Sel.Name == "Evict" && !known[text.String()] || selector.Sel.Name == "Evictions" {
+				t.Errorf("%s:%d uses %s; vm history eviction stays unwired (HYB-201 step 11, D06)", name, set.Position(selector.Pos()).Line, text.String())
+			}
+			return true
+		})
 	}
 }

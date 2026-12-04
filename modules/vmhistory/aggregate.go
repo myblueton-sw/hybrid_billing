@@ -206,6 +206,9 @@ func (r *Registry) recompute(workspaceID, name string, home *source, owner *asse
 }
 
 func (r *Registry) standing(workspaceID, name string, home *source, held *aggregate) string {
+	if held.owner.evictedOver(held.spec.From, held.spec.To) {
+		return RawEvicted
+	}
 	current, found := r.recompute(workspaceID, name, home, held.owner, held.spec.From, held.spec.To, held.spec.Result.Profile)
 	if err := temporary(current); found && err != nil {
 		return err.Error()
@@ -223,6 +226,9 @@ func (r *Registry) checkAggregate(workspaceID, name string, home *source, id str
 	}
 	if err := home.overlapping(owner, id, stated); err != nil {
 		return err
+	}
+	if owner.evictedOver(stated.From, stated.To) {
+		return ErrEvicted
 	}
 	if r.replaying.Load() {
 		return nil

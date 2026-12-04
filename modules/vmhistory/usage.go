@@ -175,6 +175,9 @@ func (r *Registry) usageOf(workspaceID, name string, home *source, owner *asset,
 	if overlaps(energyTerms.expired, start, end) {
 		out.retentionExceeded()
 	}
+	if owner.evictedNear(start, end, settings.still) {
+		out.rawEvicted()
+	}
 	return out
 }
 

@@ -24,7 +24,7 @@ const (
 	formulaSyntax      = "syntax_error"
 )
 
-var formulaCommandOrder = []string{formulaParse, formulaDraft, formulaCheck, formulaImpactStart, formulaWithdraw}
+var formulaCommandOrder = []string{formulaParse, formulaDraft, formulaCheck, formulaImpactStart, formulaRequestApproval, formulaApprove, formulaReject, formulaWithdraw}
 
 var formulaWithdrawals = []string{"mistake", "replaced", "refused", "stopped"}
 
@@ -37,6 +37,7 @@ func formulaFields(kind string) []commands.Field {
 	text := commands.Field{Name: "text", Type: commands.Text, Required: true}
 	set := commands.Field{Name: "set", Type: commands.ID, Required: true}
 	revision := commands.Field{Name: "revision", Type: commands.Integer, Required: true}
+	subject := commands.Field{Name: "subject_digest", Type: commands.Text, Required: true}
 	switch kind {
 	case formulaParse:
 		return []commands.Field{text}
@@ -46,6 +47,10 @@ func formulaFields(kind string) []commands.Field {
 		return []commands.Field{set, revision}
 	case formulaImpactStart:
 		return []commands.Field{set, revision, {Name: "expected_epoch", Type: commands.Integer, Required: true}}
+	case formulaRequestApproval, formulaApprove:
+		return []commands.Field{set, revision, subject}
+	case formulaReject:
+		return []commands.Field{set, revision, subject, {Name: "reason", Type: commands.Enum, Required: true, Values: formulaRejections}}
 	}
 	return []commands.Field{set, revision, {Name: "reason", Type: commands.Enum, Required: true, Values: formulaWithdrawals}}
 }
@@ -53,12 +58,17 @@ func formulaFields(kind string) []commands.Field {
 func (s *Server) formulaDefinitions() []commands.Definition {
 	out := []commands.Definition{}
 	for _, kind := range formulaCommandOrder {
-		mutating, action := kind != formulaParse, gate.AuthorFormulas
-		if kind == formulaImpactStart {
+		mutating, action, refusals := kind != formulaParse, gate.AuthorFormulas, []commands.Code(nil)
+		switch kind {
+		case formulaImpactStart:
 			action = gate.RunFormulaImpact
+		case formulaRequestApproval:
+			action, refusals = gate.RunFormulaImpact, []commands.Code{commands.EvidenceStale}
+		case formulaApprove, formulaReject:
+			action, refusals = gate.ApproveFormulaChanges, []commands.Code{commands.EvidenceStale, commands.SelfApprovalDenied}
 		}
 		out = append(out, commands.Definition{ID: formulaCommand + kind, Permission: commands.Permission{Action: action, Kind: gate.InstallationKind},
-			Mutating: mutating, Rationale: mutating, Fields: formulaFields(kind), Handler: formulaHandler{s: s, kind: kind}})
+			Mutating: mutating, Rationale: mutating, Fields: formulaFields(kind), Refusals: refusals, Handler: formulaHandler{s: s, kind: kind}})
 	}
 	return out
 }
@@ -107,8 +117,13 @@ func (h formulaHandler) Apply(ctx commands.Context) (commands.Outcome, error) {
 		return h.parse(ctx)
 	}
 	write := h.write
-	if h.kind == formulaImpactStart {
+	switch h.kind {
+	case formulaImpactStart:
 		write = h.startImpact
+	case formulaRequestApproval:
+		write = h.requestApproval
+	case formulaApprove, formulaReject:
+		write = h.decide
 	}
 	fields, err := write(ctx)
 	if err != nil {

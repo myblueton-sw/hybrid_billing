@@ -12,6 +12,7 @@ type financialPolicyStage uint8
 const (
 	chargePolicyStage financialPolicyStage = iota
 	erpFinalPolicyStage
+	formulaPolicyStage
 )
 
 type financialPolicyDomain struct {
@@ -25,6 +26,8 @@ func (s *Server) financialPolicyDomain(stage financialPolicyStage) (financialPol
 		return financialPolicyDomain{approvals.StageCharge, "financial_policy", s.financialPolicies}, nil
 	case erpFinalPolicyStage:
 		return financialPolicyDomain{approvals.StageERPFinal, "erp_final_policy", s.erpFinalPolicies}, nil
+	case formulaPolicyStage:
+		return financialPolicyDomain{approvals.StageFormula, "formula_policy", s.formulaPolicies}, nil
 	default:
 		return financialPolicyDomain{}, commands.Fail(commands.UnsupportedCapability)
 	}

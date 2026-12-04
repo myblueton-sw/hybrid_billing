@@ -24,6 +24,8 @@ func (s *Server) financialAuthorityBoundary(command string, call commands.Call) 
 		stage, kind = erpFinalPolicyStage, "revoke"
 	case "erp_final_authority.inspect":
 		stage, kind = erpFinalPolicyStage, "inspect"
+	case "formula_authority.propose", "formula_authority.confirm", "formula_authority.revoke", "formula_authority.inspect":
+		stage, kind = formulaPolicyStage, command[len("formula_authority."):]
 	default:
 		return ""
 	}

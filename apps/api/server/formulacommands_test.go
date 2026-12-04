@@ -86,12 +86,17 @@ func TestFormulaCommandsCarryTheirRightsHoldRowsAndSeedGrants(t *testing.T) {
 			continue
 		}
 		count++
-		mutating, action := entry.ID != fc(formulaParse), gate.AuthorFormulas
-		if entry.ID == fc(formulaImpactStart) {
+		mutating, action, refusals := entry.ID != fc(formulaParse), gate.AuthorFormulas, "[]"
+		switch entry.ID {
+		case fc(formulaImpactStart):
 			action = gate.RunFormulaImpact
+		case fc(formulaRequestApproval):
+			action, refusals = gate.RunFormulaImpact, "[evidence_stale]"
+		case fc(formulaApprove), fc(formulaReject):
+			action, refusals = gate.ApproveFormulaChanges, "[evidence_stale self_approval_denied]"
 		}
 		if entry.Permission.Action != action || entry.Permission.Kind != gate.InstallationKind || entry.Mutating != mutating || entry.Rationale != mutating ||
-			entry.Approval || entry.Author || len(entry.Refusals) != 0 || f.s.stepUp(entry.ID) != mutating {
+			entry.Approval || entry.Author || fmt.Sprint(entry.Refusals) != refusals || f.s.stepUp(entry.ID) != mutating {
 			t.Errorf("%s: %+v", entry.ID, entry)
 		}
 		rule, known := holdTable[entry.ID]
@@ -104,13 +109,17 @@ func TestFormulaCommandsCarryTheirRightsHoldRowsAndSeedGrants(t *testing.T) {
 			if rule != (holdRule{holdAllow, reasonStop}) {
 				t.Errorf("withdraw hold %+v", rule)
 			}
+		case fc(formulaReject):
+			if rule != (holdRule{holdAllow, reasonPending}) {
+				t.Errorf("reject hold %+v", rule)
+			}
 		default:
 			if rule != (holdRule{holdRefuse, reasonChange}) {
 				t.Errorf("%s hold %+v", entry.ID, rule)
 			}
 		}
 	}
-	if count != 5 {
+	if count != 8 {
 		t.Fatalf("formula commands %d", count)
 	}
 	now := f.s.clock()

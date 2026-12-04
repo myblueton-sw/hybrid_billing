@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/myblueton-sw/hybrid_billing/modules/approvals"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/formula"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
@@ -48,6 +49,16 @@ type formulaApprovalRead struct {
 	At        time.Time `json:"at"`
 }
 
+type formulaRequestRead struct {
+	Request   string `json:"request"`
+	State     string `json:"state"`
+	Policy    int    `json:"policy_revision"`
+	Requester string `json:"requester"`
+	Amount    string `json:"amount"`
+	Currency  string `json:"currency"`
+	Digest    string `json:"request_digest"`
+}
+
 type formulaImpactSummary struct {
 	Manifest     string               `json:"manifest"`
 	Epoch        int                  `json:"epoch"`
@@ -65,6 +76,7 @@ type formulaImpactSummary struct {
 	RecordedBy   string               `json:"recorded_by"`
 	At           time.Time            `json:"at"`
 	Approval     *formulaApprovalRead `json:"approval"`
+	Request      *formulaRequestRead  `json:"approval_request"`
 }
 
 type formulaRevisionRead struct {
@@ -88,6 +100,7 @@ type formulaRevisionRead struct {
 	Impact          *formulaImpactSummary `json:"impact"`
 	History         int                   `json:"replaced_impacts"`
 	ViewerRights    map[string]bool       `json:"viewer_rights"`
+	MayApprove      bool                  `json:"viewer_may_approve"`
 }
 
 type formulaDifferenceRead struct {
@@ -260,6 +273,13 @@ func formulaReadRevision(s *Server, workspace, user string, r *http.Request) (an
 			out.Impact.Approval = &formulaApprovalRead{Request: approval.Request, Policy: approval.Policy, Requester: approval.Requester,
 				Approvers: append([]string{}, approval.Approvers...), Subject: approval.Subject, Amount: approval.Amount, At: approval.At}
 		}
+		if s.approvals != nil {
+			if request, err := s.approvals.RequestOf(workspace, formulaRequestID(record.Subject)); err == nil && request.Subject.Stage == approvals.StageFormula {
+				out.Impact.Request = &formulaRequestRead{Request: request.Subject.ID, State: request.State, Policy: request.Policy, Requester: request.Requester,
+					Amount: request.Subject.Amount, Currency: request.Subject.Currency, Digest: request.Digest}
+				out.MayApprove = s.formulaMayApprove(workspace, user, view, request)
+			}
+		}
 	}
 	return out, nil
 }
@@ -326,7 +346,7 @@ func formulaReadPaths() map[string]any {
 		"/formulas/{set}": entry("formulas.set", "the set's active revision, active digest, epoch and one page of its revisions; after is a revision number",
 			append([]any{set}, page...), true),
 		"/formulas/{set}/revisions/{revision}": entry("formulas.revision",
-			"state, digest, epoch, canonical print, findings, actors, recorded limits and profile, impact summary with its approval, and viewer_rights", []any{set, revision}, true),
+			"state, digest, epoch, canonical print, findings, actors, recorded limits and profile, impact summary with its approval and approval request, viewer_rights and viewer_may_approve", []any{set, revision}, true),
 		"/formulas/{set}/revisions/{revision}/impact": entry("formulas.impact",
 			"one page of the recorded impact's listed differences in manifest order, each labelled would_differ; after is a position; 404 when no impact is recorded",
 			append([]any{set, revision}, page...), true),

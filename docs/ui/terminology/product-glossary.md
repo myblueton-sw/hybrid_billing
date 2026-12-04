@@ -958,6 +958,20 @@ AI drafts written on 2026-12-04 for `formula.impact_start` and the `formula_impa
 | unchanged / changed / without value / failed | 변동 없음 / 변동 / 값 없음 / 계산 실패 | Unchanged / Changed / Without value / Failed | دون تغيير / تغيّر / بلا قيمة / فشل | Subject states. Unchanged subjects are counted, not listed. |
 | impact stopping reasons | 대상 변경됨 / 통화 혼재 / 기준 변경됨 / 묶음 실패 / 실행 정보 없음 / 금액 범위 초과 / 기록 안 됨 / 기록 결과 불명 | Subject changed / Mixed currency / Superseded / Part failed / Run lost / Amount out of range / Not recorded / Recording outcome unknown | تغيّر العنصر / عملات مختلطة / تجاوزه تغيير / فشل جزء / فُقد التشغيل / مبلغ خارج النطاق / لم يُسجَّل / نتيجة التسجيل غير معروفة | `impact_stale`, `impact_mixed_currency`, `impact_superseded`, `impact_part_failed`, `impact_lost`, `impact_amount_unheld`, `impact_not_recorded`, `impact_journal_failed`. Each records nothing, except `impact_journal_failed`, where a restart may apply a batch that reached the disk. |
 
+## Formula approval (HYB-207 step 8)
+
+These are AI drafts, written on 2026-12-04, for `formula.request_approval`, `formula.approve`, `formula.reject` and the `formula_activation` approval stage. No screen uses these terms yet. No native-speaker, practitioner or technical-writing review has taken place. Request identifiers, digests and codes stay left-to-right.
+
+| Concept | Korean | English | Arabic | Contract and excluded implications |
+| --- | --- | --- | --- | --- |
+| formula approval request | 계산식 승인 요청 | Formula approval request | طلب اعتماد الصيغة | `formula.request_approval`. It binds one recorded impact subject and changes no charge. Only the impact's requester can make it. |
+| approval amount | 승인 기준 금액 | Approval amount | مبلغ الاعتماد | `amount`. The highest limit among the confirmed formula approval authorities in the impact currency. It is not a charge amount. |
+| formula approval authority | 계산식 승인 한도 | Formula approval limit | حد اعتماد الصيغة | `formula_authority.*`. A person's limit for one currency and period. An approver needs a limit that covers the approval amount. |
+| formula approval policy | 계산식 승인 정책 | Formula approval policy | سياسة اعتماد الصيغة | `formula_policy.*`. It must require the input, result and rule evidence. |
+| approve / reject | 승인 / 반려 | Approve / Reject | اعتماد / رفض | `formula.approve`, `formula.reject`. The author and the requester cannot decide. A rejection needs a reason. |
+| approval recorded | 승인 기록됨 | Approval recorded | سُجّل الاعتماد | Revision state `approval_recorded`. It does not activate the revision; activation is a separate step. |
+| you can approve | 승인 가능 | You can approve | يمكنك الاعتماد | `viewer_may_approve`. A display hint only; the decision is checked again when it is made. |
+
 ## B02 VM history (HYB-201 step 13)
 
 English is final as fixed in the [HYB-201 screen plan](../../features/HYB-201/screen-plan.md) section 7. Korean and Arabic are AI drafts taken from the console copy (`apps/console/src/modules/sources/pages/vm-history/`); no native-speaker, practitioner or technical-writing review has taken place, and the screen root carries `data-copy="draft"` for them. Identifiers, digests, zone names, codes and dates stay left-to-right; every state and reason is shown with its code.

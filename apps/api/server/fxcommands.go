@@ -169,8 +169,8 @@ func (h fxHandler) Apply(ctx commands.Context) (commands.Outcome, error) {
 		return commands.Outcome{}, refuse(commands.DependencyUnavailable)
 	}
 	fields, err := h.write(ctx)
-	if errors.Is(err, fx.ErrDeviates) {
-		s.log.Info("fx_finding", "finding", "deviates_from_reference", "command", h.kind, "user", ctx.User)
+	if found := (*fx.Deviation)(nil); errors.As(err, &found) {
+		s.log.Info("fx_finding", "finding", "deviates_from_reference", "source", found.Source, "command", h.kind, "user", ctx.User)
 	}
 	if err != nil {
 		if _, named := err.(*commands.Failure); !named {

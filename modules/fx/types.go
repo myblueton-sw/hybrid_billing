@@ -156,6 +156,9 @@ type RevisionView struct {
 	RecordedAt time.Time `json:"recorded_at"`
 	Approval   *Approval `json:"approval"`
 	Void       *Void     `json:"void"`
+
+	RecordedAgainst *Compared `json:"recorded_against"`
+	ApprovedAgainst *Compared `json:"approved_against"`
 }
 
 type PolicyAttributes struct {

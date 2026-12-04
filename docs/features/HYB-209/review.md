@@ -333,3 +333,60 @@ The list reads (observations paged, policies, fetches) and the R22 reference in 
 - Checked on `ecdb7755` with the FX seed call removed: the tree reproduces exactly the hashes origin/main itself now produces.
 - origin/main at `ecdb7755` fails this test on its own, because the HYB-207 step 6b formula grants were not repinned.
 - The new pins include both the formula and the FX grants.
+
+## Step 5c
+
+**Scope.**
+
+- Module list reads, each paged by `after` and `limit` (at most `fx_page`) within one workspace:
+  - `Observations`: keys ordered by `source/series/base/quote/date`, each with its cursor, revision count and latest revision;
+  - `Fetches`: fetched keys in the same order, each with its cursor, attempt count and latest outcome;
+  - `Policies`: ordered by id, each with its attributes, version count and latest version.
+- The R22 reference actually used is stored on the revision. `recorded_against` and `approved_against` hold:
+  - the source of the finding: `feed_same_key`, `approved_earlier_date` or `none`;
+  - the reference key, revision, unit and value;
+  - the `bps` and `lookback_days` in force.
+  Both are null when no bound applied: feed values, and writes outside the commands.
+- The comparison is written in the journal record (`compared`), and a replay keeps the recorded comparison. Before applying a record that carries one, the replay checks it against the registry state at that point in the journal, and refuses the journal as corrupted unless all of the following hold:
+  - the comparison is well formed: a known source, `bps` and `lookback_days` within their ranges, and a key, revision, unit and value exactly when the source is not `none`;
+  - the revision being recorded or approved is not a feed value;
+  - looking up the reference again with the recorded `lookback_days` finds the same source;
+  - for `feed_same_key` or `approved_earlier_date`, that lookup finds the same key, revision, unit and value, and the value is within the recorded `bps` of it.
+
+  A journal without comparisons, from before this step, still replays.
+- A refused deviation returns `fx.Deviation`, which still matches `ErrDeviates`. The `fx_finding` log line now names its source.
+- Server reads, all under `administer_installation` on `x-reads`, and answering 503 `dependency_unavailable` after `Failed()`:
+  - `GET /fx/observations`, `/fx/fetches` and `/fx/policies` (paged; `next` is the last cursor or id when the page is full);
+  - `GET /fx/observations/{source}/{series}/{base}/{quote}/{date}`.
+
+**Recorded deviation.** The single-key read moves from query parameters on `/fx/observations` (step 5a) to the path form, so that `/fx/observations` can be the paged list the design names. No client used the query form. The design's `{key}` is written out as five path segments, because identifiers may contain `:`, `.` and `-`, and only `/` separates them unambiguously.
+
+**Tenant.** The checks were repeated with `fx_workspaces` at 2 and another workspace holding an observation, a fetch attempt and a policy:
+
+- another workspace's policy and observation key answer byte-identically to missing ones (404 `unsupported_command`, request id aside);
+- the list reads do not show another workspace's items;
+- status counts only the session workspace's keys and policies;
+- a member is refused 403, and a `workspace` parameter is refused 422;
+- a restart reproduces each read byte for byte.
+
+**Checks.** Author:
+
+- gofmt, vet, build, linux/386 build, linux/386 vet of `modules/fx`. The linux/386 vet of the server fails on origin/main itself, in the HYB-207 file `formulajournal_size_test.go` (`1 << 40` overflows int).
+- `-race` on `modules/fx`, `modules/fxsim` and the server FX tests.
+- Server `-run 'FX|OpenAPI|SourceRules|Literal|Catalogue|ResultAuthority|Hold'`.
+- 55 hand mutants: 44 over the list ordering, cursors, limits and truncation, the latest items and counts, the reference source, key and bound, the copies, replay and its validation, the stored comparisons, the next cursor, `fxIntact` on each new route and the logged source, and 11 over the replay lookup. All are killed.
+
+**Residuals.**
+
+- Bounded records written under step 5b read back with null `recorded_against` and `approved_against`. Step 5b never reached a real installation, so this affects only development data.
+- Each list page scans and sorts the workspace's keys, which is O(keys log keys) and bounded by `Limits.Keys`. If `Limits.Keys` rises substantially, replace the scan with a sorted index.
+
+## Step 5c review outcome
+
+**Verdict.** APPROVE WITH CONDITIONS. Both conditions are met in this step.
+
+- **Replay lookup.** The root chose a lookup over rewording the claim. Replay now refuses a comparison that is well formed but false, as described in the scope above.
+  - Tests: a false value, unit, revision, key, source, look-back or bound is refused at start; a comparison on a feed value is refused; the legitimate journal replays; a journal with every comparison removed replays, with null comparisons.
+  - Eleven mutants over the lookup are killed.
+- **Documentation.** The replay claim now states exactly what replay checks, and the residuals are recorded above.
+

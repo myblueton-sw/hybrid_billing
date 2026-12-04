@@ -52,6 +52,7 @@ type Op struct {
 	Reason      string            `json:"reason,omitempty"`
 	Approvers   []string          `json:"approvers,omitempty"`
 	Observation *ObservationInput `json:"observation,omitempty"`
+	Compared    *Compared         `json:"compared,omitempty"`
 	Fetch       *FetchOutcome     `json:"fetch,omitempty"`
 	Calendar    *CalendarInput    `json:"calendar,omitempty"`
 	Attributes  *PolicyAttributes `json:"attributes,omitempty"`
@@ -163,14 +164,17 @@ func (r *Registry) dispatch(op Op) error {
 	if op.Key != nil {
 		key = *op.Key
 	}
+	if !op.Compared.valid() {
+		return ErrInvalid
+	}
 	switch op.Kind {
 	case OpObservation:
 		if op.Observation == nil {
 			return ErrInvalid
 		}
-		_, err = r.RecordObservation(op.Workspace, *op.Observation)
+		_, err = r.recordObservation(op.Workspace, *op.Observation, nil, op.Compared)
 	case OpObservationApproval:
-		_, err = r.RecordObservationApproval(op.Workspace, key, op.Number, op.Actor, op.Reference)
+		_, err = r.approveObservation(op.Workspace, key, op.Number, op.Actor, op.Reference, nil, op.Compared)
 	case OpVoid:
 		_, err = r.VoidObservation(op.Workspace, key, op.Number, op.Actor, op.Evidence, op.Reason)
 	case OpVoidApproval:

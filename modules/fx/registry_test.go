@@ -781,7 +781,7 @@ func TestTheSourceUsesNoFloatingPointAndHasNoComments(t *testing.T) {
 			}
 		}
 	}
-	if sources != 12 {
+	if sources != 13 {
 		t.Errorf("%d source files scanned", sources)
 	}
 }

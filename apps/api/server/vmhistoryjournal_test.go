@@ -96,7 +96,7 @@ func TestTheVMHistoryJournalOpensAtStartAndReplaysAcrossRestarts(t *testing.T) {
 	if len(ops) != 2+1+3*2 || ops[0].Kind != vmhistory.OpSettings || ops[1].Kind != vmhistory.OpProfileInstall || ops[2].Kind != vmhistory.OpAdmit || ops[len(ops)-1].Kind != vmhistory.OpWindowApplied {
 		t.Fatalf("records after two unchanged restarts: %d %+v", len(ops), ops[:3])
 	}
-	if ops[0].Settings.JournalBytes != 2048*mib || ops[0].Settings.WorkspaceBytes != 1024*mib || ops[0].Settings.Limits.Batch != 2000 {
+	if ops[0].Settings.JournalBytes != 2112*mib || ops[0].Settings.WorkspaceBytes != 1056*mib || ops[0].Settings.Limits.Batch != 2000 {
 		t.Fatalf("%+v", ops[0].Settings)
 	}
 	h := setupWith(t, func(c *Config) { c.Data = dir; c.Access = DefaultAccessSettings(); c.Access.VMReadings = 5000 })

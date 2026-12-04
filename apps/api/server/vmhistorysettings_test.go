@@ -13,13 +13,13 @@ import (
 
 func roomyVMHistory() AccessSettings {
 	access := DefaultAccessSettings()
-	access.VMSources, access.VMWorkspaces, access.VMHistoryArtifacts, access.VMHistoryJournalMiB, access.VMWorkspaceJournalMiB = 1, 1, 1000000, 4096, 1024
+	access.VMSources, access.VMWorkspaces, access.VMHistoryArtifacts, access.VMHistoryJournalMiB, access.VMWorkspaceJournalMiB = 1, 1, 1000000, 4096, 1056
 	access.IntakeJournalMiB, access.ConnectorJournalMiB, access.ConnectorCollections = 4096, 4096, 1000000
 	return access
 }
 
 func TestVMHistorySettingsRanges(t *testing.T) {
-	if len(VMHistorySettingList()) != 16 {
+	if len(VMHistorySettingList()) != 18 {
 		t.Fatalf("vm history settings %d", len(VMHistorySettingList()))
 	}
 	unreachable := map[string]string{"vm_workspaces 4096": "vm_workspace_journal_mib", "vmhistory_journal_max_mib 1": "vm_workspace_journal_mib", "vm_workspace_journal_mib 1": "vm_sources", "vm_sources 55": "vm_sources"}
@@ -64,7 +64,7 @@ func TestAllZeroVMHistorySettingsTakeTheConservativeDefaults(t *testing.T) {
 	if got := filled.vmHistoryLimits(); got != want {
 		t.Errorf("%+v", got)
 	}
-	if filled.VMHistoryArtifacts != 40000 || filled.VMHistoryJournalMiB != 2048 || filled.VMWorkspaceJournalMiB != 1024 || filled.VMIntakeJournalShare != 30 || filled.VMConnectorShare != 25 {
+	if filled.VMHistoryArtifacts != 40000 || filled.VMHistoryJournalMiB != 2112 || filled.VMWorkspaceJournalMiB != 1056 || filled.VMIntakeJournalShare != 30 || filled.VMConnectorShare != 25 {
 		t.Errorf("%+v", filled)
 	}
 }
@@ -96,11 +96,11 @@ func TestTheVMBatchDefaultIsPinnedWithinHalfAJournalLine(t *testing.T) {
 func TestEachOverBudgetVMHistoryConfigurationIsRefusedAtStart(t *testing.T) {
 	for name, change := range map[string]func(*AccessSettings){
 		"vm_workspace_journal_mib": func(a *AccessSettings) {
-			a.VMWorkspaceJournalMiB, a.VMWorkspaces, a.VMHistoryJournalMiB = 1025, 2, 2048
+			a.VMWorkspaceJournalMiB, a.VMWorkspaces, a.VMHistoryJournalMiB = 1057, 2, 2112
 		},
 		"intake_vm_history_artifacts": func(a *AccessSettings) { a.VMSources, a.VMHistoryArtifacts = 3, 3*vmArtifactsPerSourceYear-1 },
 		"vm_sources":                  func(a *AccessSettings) { a.VMSources = 2 },
-		"vm_sources ":                 func(a *AccessSettings) { a.VMWorkspaceJournalMiB = 1019 },
+		"vm_sources ":                 func(a *AccessSettings) { a.VMWorkspaceJournalMiB = 1048 },
 	} {
 		name = strings.TrimSpace(name)
 		access := DefaultAccessSettings()
@@ -109,13 +109,13 @@ func TestEachOverBudgetVMHistoryConfigurationIsRefusedAtStart(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if DefaultAccessSettings().vmHistoryError() != "" || vmAggregateBytesPerSourceYear != 367354250 || vmAttributionBytesPerYear != 27375000 || vmJournalBytesPerSourceYear != 1069526250 {
-		t.Fatal("the provisional defaults hold one source-year of 1069526250 bytes")
+	if DefaultAccessSettings().vmHistoryError() != "" || vmAggregateBytesPerSourceYear != 367354250 || vmAttributionBytesPerYear != 27375000 || vmStatementBytesPerSourceYear != 29823500 || vmJournalBytesPerSourceYear != 1099349750 {
+		t.Fatal("the provisional defaults hold one source-year of 1099349750 bytes")
 	}
 	least := DefaultAccessSettings()
-	least.VMWorkspaceJournalMiB = 1020
+	least.VMWorkspaceJournalMiB = 1049
 	if name := least.vmHistoryError(); name != "" {
-		t.Fatalf("1020 MiB holds one source-year: %s", name)
+		t.Fatalf("1049 MiB holds one source-year: %s", name)
 	}
 	access := DefaultAccessSettings()
 	access.VMWorkspaceJournalMiB, access.VMWorkspaces, access.VMHistoryJournalMiB = 4096, 1, 4096
@@ -194,7 +194,8 @@ func TestTheVMHistoryCapacityRead(t *testing.T) {
 	if got.Workspaces != 2 || got.WorkspaceCap != 2 || got.HeldReadings != 7 || got.HeldReadingBytes != 7*400 || got.JournalMeasured || got.JournalBytes != 0 {
 		t.Errorf("%+v", got)
 	}
-	if got.JournalBoundBytes != 2048*mib || got.WorkspaceBudgetBytes != 1024*mib || got.SourceYearJournalBytes != 1069526250 || got.ExhaustionDays != 366 {
+	if got.JournalBoundBytes != 2112*mib || got.WorkspaceBudgetBytes != 1056*mib || got.SourceYearJournalBytes != 1099349750 || got.ExhaustionDays != 367 ||
+		got.StatementBytes != 29823500 || got.ClaimMemoryBytes != 32850000 || got.QuantityVMDays != 15500 || got.EnergyHostDays != 155 {
 		t.Errorf("%+v", got)
 	}
 	if got.IntakeShare.Percent != 30 || got.ConnectorShare.Percent != 25 || got.IntakeShare.YearNeedBytes != 2*17885*1024 {

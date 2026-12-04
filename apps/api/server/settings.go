@@ -183,6 +183,8 @@ type AccessSettings struct {
 	VMWorkspaceJournalMiB  int
 	VMIntakeJournalShare   int
 	VMConnectorShare       int
+	VMQuantityVMDays       int
+	VMEnergyHostDays       int
 	EnergyUses             int
 	EnergyUseJournalMiB    int
 
@@ -383,6 +385,7 @@ func (s AccessSettings) withDefaults() AccessSettings {
 	if s.JobUnknownDisplay != "" {
 		out.JobUnknownDisplay = s.JobUnknownDisplay
 	}
+	out = out.vmStatementBounds()
 	out.FXOffsetMinutes = s.FXOffsetMinutes
 	if s.FXCurrencyQuanta != "" {
 		out.FXCurrencyQuanta = s.FXCurrencyQuanta
@@ -421,8 +424,8 @@ func (s AccessSettings) validate() error {
 	if name := s.formulaError(); name != "" {
 		return settingError(name)
 	}
-	if name := s.vmHistoryError(); name != "" {
-		return settingError(name)
+	if err := s.vmHistoryStartError(); err != nil {
+		return err
 	}
 	if name := s.vmSharedJournalError(); name != "" {
 		return settingError(name)
@@ -477,15 +480,17 @@ var settingNotes = map[string]string{
 	"job_terminal_kept":                   "; finished jobs kept per workspace beyond job_terminal_retention_days",
 	"bulk_revocation_retained_people_max": "; start is refused when (2 × bulk_revocation_jobs_kept + bulk_revocation_pending) × bulk_revocation_max_matching exceeds it",
 	"vm_batch":                            "; start is refused when vm_batch × 256 bytes exceeds half of the journal line limit of 1 MiB",
-	"vm_workspace_journal_mib":            "; start is refused when vm_workspace_journal_mib × vm_workspaces exceeds vmhistory_journal_max_mib, or when vm_workspace_journal_mib does not hold one year of vm_sources × 1069526250 bytes (readings, changes, markers, re-collection, daily aggregates and host-day attribution records of a reference source)",
+	"vm_workspace_journal_mib":            "; start is refused when vm_workspace_journal_mib × vm_workspaces exceeds vmhistory_journal_max_mib, or when vm_workspace_journal_mib does not hold one year of vm_sources × 1099349750 bytes (readings, changes, markers, re-collection, daily aggregates, host-day attribution records and sealed statements of a reference source); the refusal names the minimum of both journal settings",
 	"intake_vm_history_artifacts":         "; start is refused below vm_sources × 17885, one year of window artifacts",
+	"vm_quantity_statement_vm_days":       "; candidate VM-days a quantity statement draft or seal counts before recomputing them under the server lock; above it they are refused (prerequisite_failed for the seal, invalid_request for the draft read); 0 takes the default",
+	"vm_energy_statement_host_days":       "; host-days an energy statement draft or seal counts before recomputing them under the server lock; above it they are refused (prerequisite_failed for the seal, invalid_request for the draft read); 0 takes the default",
 	"vm_intake_journal_share":             "; one year of VM history must fit: vm_workspaces × vm_sources × 17885 artifacts × 1024 bytes within this percent of intake_journal_max_mib",
 	"vm_connector_journal_share":          "; one year of VM history must fit: vm_workspaces × vm_sources × 11534000 bytes within this percent of connector_journal_max_mib",
 	"intake_journal_max_mib":              "; start is refused unless one year of VM history fits: vm_workspaces × vm_sources × 17885 artifacts × 1024 bytes within vm_intake_journal_share percent of it",
 	"connector_journal_max_mib":           "; start is refused unless one year of VM history fits: vm_workspaces × vm_sources × 11534000 bytes within vm_connector_journal_share percent of it",
 	"connector_collections":               "; start is refused below vm_sources × 1095, one year of VM history day collections per workspace",
 	"vm_workspaces":                       "; start is refused unless one year of VM history fits within vm_intake_journal_share and vm_connector_journal_share: vm_workspaces × vm_sources × 17885 artifacts × 1024 bytes of intake_journal_max_mib and vm_workspaces × vm_sources × 11534000 bytes of connector_journal_max_mib",
-	"vm_sources":                          "; start is refused unless one year of VM history fits within vm_intake_journal_share and vm_connector_journal_share (vm_workspaces × vm_sources × 17885 artifacts × 1024 bytes of intake_journal_max_mib; vm_workspaces × vm_sources × 11534000 bytes of connector_journal_max_mib) and connector_collections is at least vm_sources × 1095, and unless vm_workspace_journal_mib holds one year of vm_sources × 1069526250 bytes (refused as vm_sources)",
+	"vm_sources":                          "; start is refused unless one year of VM history fits within vm_intake_journal_share and vm_connector_journal_share (vm_workspaces × vm_sources × 17885 artifacts × 1024 bytes of intake_journal_max_mib; vm_workspaces × vm_sources × 11534000 bytes of connector_journal_max_mib) and connector_collections is at least vm_sources × 1095, and unless vm_workspace_journal_mib holds one year of vm_sources × 1099349750 bytes (refused as vm_sources)",
 	"contract_workspaces":                 "; start is refused when lowered below what the contracts journal holds",
 	"contract_contracts":                  "; contracts with a lifecycle or terms; a contract whose terms were proposed keeps its slot even when the proposal was withdrawn or closed and the contract never started; start is refused when lowered below what the contracts journal holds",
 	"contract_writes":                     "; start is refused when lowered below what the contracts journal holds",

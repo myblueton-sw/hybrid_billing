@@ -24,6 +24,9 @@ const (
 	DefaultQuantityVMDays = 15500
 	MinQuantityVMDays     = 31
 	MaxQuantityVMDays     = 200000
+	DefaultEnergyHostDays = 155
+	MinEnergyHostDays     = 1
+	MaxEnergyHostDays     = 20000
 
 	maxQuantityIDBytes = 120
 	maxQuantityDigits  = 40
@@ -117,6 +120,13 @@ func (l Limits) quantityVMDays() int {
 	return l.QuantityVMDays
 }
 
+func (l Limits) energyHostDays() int {
+	if l.EnergyHostDays == 0 {
+		return DefaultEnergyHostDays
+	}
+	return l.EnergyHostDays
+}
+
 func quantityID(id string) bool { return validID(id) && len(id) <= maxQuantityIDBytes }
 
 func quantityNames(id string) []string {
@@ -140,6 +150,20 @@ func idTaken(sources map[string]*source, id string) bool {
 				if slices.Contains(names, name) {
 					return true
 				}
+			}
+		}
+	}
+	return false
+}
+
+func energyIDTaken(sources map[string]*source, id string) bool {
+	for _, home := range sources {
+		if home.statements[id] != nil {
+			return true
+		}
+		for held := range home.quantities {
+			if slices.Contains(quantityNames(held), id) {
+				return true
 			}
 		}
 	}

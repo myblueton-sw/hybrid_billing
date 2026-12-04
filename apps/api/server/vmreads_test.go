@@ -47,6 +47,8 @@ func vmConcrete(template string) string {
 		return path + "?from=" + vmCreated.Format(time.RFC3339) + "&to=" + vmCreated.Add(24*time.Hour).Format(time.RFC3339)
 	case strings.HasSuffix(path, "/attribution"):
 		return path + "?from=" + vmDayText(0) + "&to=" + vmDayText(1)
+	case strings.HasSuffix(path, "/draft"):
+		return path + "?organization=org-1&from=" + vmCreated.Format(time.RFC3339) + "&to=" + vmCreated.Add(24*time.Hour).Format(time.RFC3339)
 	}
 	return path
 }
@@ -69,7 +71,7 @@ func TestEveryVMHistoryReadIsDocumentedAndAdmitsOnlyTheVMRights(t *testing.T) {
 	a, c, m := f.as(AdminLogin), f.as(Admin3Login), f.as(MemberLogin)
 	paths := vmReadPathsOf(t)
 	documented := vmReadPaths()
-	if len(paths) != 11 || len(documented) != len(paths) {
+	if len(paths) != 14 || len(documented) != len(paths) {
 		t.Fatalf("routes %v documented %d", paths, len(documented))
 	}
 	reads := map[string]any{}

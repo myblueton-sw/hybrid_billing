@@ -1063,3 +1063,9 @@ Written on branch `feat/HYB-201-step12d3` from main `dcaaf85f`.
 - **Equivalent mutants kept as defence in depth.** Dropping the VM-kind check or the day-edge check leaves the tests green: host configurations hold only a `None` entry, and a claim is bound to an aggregate whose day fixes the edges.
 - **Test seam accepted.** `evictUnclaimed` is accepted. The guard catches direct assignments only, not writes through a pointer or in `init`; a `Registry` option would be cleaner.
 - **Conditions for step 13.** An evicted day is corrected only from its frozen aggregate, never recomputed from raw facts. Un-claiming must not make an evicted day look unevicted. `Evict` keeps no server caller until D06 and step 11 C3 and C6.
+
+## Step 13a review outcome
+
+- Public-contract and tenant review of the 13a server reads: APPROVE WITH CONDITIONS. The corrections below are amended into the step's single commit.
+- **Applied.** `billing_zone_next` names the first approved later zone change, not the last; a test approves two later changes. The `rights` boolean for `approve_vm_history_changes` is false outside the installation workspace, matching the entitlement the approval commands apply; `record_vm_billing` has no such condition. The x-reads entry calls `rights` a display hint: step-up and trust hold are not reflected and the command still rechecks. The proposals read leaves out proposal kinds that no vm history command family decides (span and placement); no fixture can create them through a command, so that filter has no test.
+- **Skipped.** A `reason` on `dependency_unavailable` refusals (coverage_unavailable, use_pending, aggregate_not_due, quantity_unavailable, energy_unavailable) is not added. `commands.Failure` carries only a code and field names, and refusals pass through the shared commands registry, its stored replay results and the error envelope of every command. A reason needs its own shared-contract design and review.

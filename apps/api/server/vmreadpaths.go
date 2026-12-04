@@ -2,8 +2,10 @@ package server
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/connectors"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
 )
 
@@ -41,13 +43,15 @@ func vmReadPaths() map[string]any {
 	days := []any{source, id, parameter("from", "query", "date", true), parameter("to", "query", "date", true)}
 	pageLimit := "limit 1 to " + strconv.Itoa(vmReadPage) + " (and at most vm_page); 0 or above answers invalid_request"
 	return map[string]any{
-		"/vmhistory/sources":                 read("vmhistory_sources.list", "every vm history source of the caller's workspace with its sequence and counts of assets, spans, placements, counters, pending proposals, attribution records and sealed statements", []any{}, false),
+		"/vmhistory/sources": read("vmhistory_sources.list", "every vm history source of the caller's workspace with its sequence, counts of assets, spans, placements, counters, pending proposals, attribution records and sealed statements, and synthetic (the source id starts with "+connectors.VCenterSimulatorProvider+":); the workspace's billing_zone in effect now, billing_zone_next (zone and from of an approved later change, else empty) and rights (whether the commands would accept the session for each vm history right; approve_vm_history_changes only in the installation workspace; display hint; step-up and trust hold are not reflected and the command still rechecks)", []any{}, false),
+		"/vmhistory/sources/{source}/proposals": read("vmhistory_proposals.list", "a page of the source's pending proposals that a vm history command family decides, in id order, optionally of one command family, each with family, kind, proposal, proposer, proposed, the digest the family's approve command accepts, asset and day (aggregates only), a summary of the proposed result (aggregates only) and the stated proposal; a family other than "+strings.Join(vmFamilyNames(), ", ")+" answers invalid_request; "+pageLimit,
+			[]any{source, parameter("family", "query", "", false), after, limit}, false),
 		"/vmhistory/sources/{source}/assets": read("vmhistory_assets.list", "a page of assets in id order after the given id with their origins; "+pageLimit, []any{source, after, limit}, false),
 		"/vmhistory/sources/{source}/assets/{id}": read("vmhistory_asset.read", "one asset with its origins and one page each of spans (after spans_after), placements (after placements_after) and counters (after counters_after), each with more; a host's placements are read through attribution; "+pageLimit,
 			[]any{source, id, limit, parameter("spans_after", "query", "date-time", false), parameter("placements_after", "query", "date-time", false), parameter("counters_after", "query", "", false)}, false),
 		"/vmhistory/sources/{source}/assets/{id}/usage":      read("vmhistory_usage.read", "the raw usage result of the asset over [from, to) with configuration, energy (read joules only from a complete or settled result) and used series; a window above vm_max_period_days answers invalid_request", window, false),
 		"/vmhistory/sources/{source}/assets/{id}/aggregates": read("vmhistory_aggregates.list", "a page of the asset's approved and superseded daily aggregates in day and revision order, each frozen result with its standing; "+pageLimit, []any{source, id, after, limit}, false),
-		"/vmhistory/sources/{source}/hosts/{id}/attribution": read("vmhistory_attribution.read", "per billing-zone day from from to to (at most 31 days) the usable record, or the frozen record with its standing, or the blockers of an unrecorded day; a VM id answers invalid_stage", days, false),
+		"/vmhistory/sources/{source}/hosts/{id}/attribution": read("vmhistory_attribution.read", "per billing-zone day from from to to (at most 31 days) the usable record, or the frozen record with its standing, each with the digest vmhistory.energy_take accepts, or the blockers of an unrecorded day; a VM id answers invalid_stage", days, false),
 		"/vmhistory/sources/{source}/checkpoints":            read("vmhistory_checkpoints.read", "per collected stream the latest checkpoint, the count and latest expired windows, and for samples the windows at risk: unfetched windows whose source retention ends within six window lags; resume_not_permitted days and refused windows wait for 12c", []any{source}, false),
 		"/vmhistory/sources/{source}/statements": read("vmhistory_statements.list", "a page of sealed energy statements of one organization (required outside the installation workspace, optional inside it), each with its kWh line with the floored-away remainder in microjoules and only the exclusions of hosts it cites or on which the organization held an attribution share when it was sealed; the others are counted in exclusions_withheld; the digest of the sealed statement is shown only when nothing is withheld; "+pageLimit,
 			[]any{source, parameter("organization", "query", "", false), after, limit}, false),

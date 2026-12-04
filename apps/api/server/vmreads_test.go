@@ -71,7 +71,7 @@ func TestEveryVMHistoryReadIsDocumentedAndAdmitsOnlyTheVMRights(t *testing.T) {
 	a, c, m := f.as(AdminLogin), f.as(Admin3Login), f.as(MemberLogin)
 	paths := vmReadPathsOf(t)
 	documented := vmReadPaths()
-	if len(paths) != 14 || len(documented) != len(paths) {
+	if len(paths) != 15 || len(documented) != len(paths) {
 		t.Fatalf("routes %v documented %d", paths, len(documented))
 	}
 	reads := map[string]any{}
@@ -115,7 +115,7 @@ func TestVMHistoryReadsTreatAnotherWorkspacesIDsAsMissing(t *testing.T) {
 	f.must(r.Admit("other-ws"))
 	f.must(r.PutAsset("other-ws", "vc-2", vmhistory.Asset{ID: "h", Kind: vmhistory.Host, Created: vmCreated, Revision: 1, Origins: vmFed}))
 	for _, path := range []string{"sources/vc-2/assets", "sources/vc-2/assets/h", "sources/vc-1/assets/nope", "sources/vc-2/checkpoints", "sources/vc-2/statements",
-		vmConcrete("/vmhistory/sources/vc-2/assets/{id}/usage"), "sources/vc-2/assets/h/aggregates", vmConcrete("/vmhistory/sources/vc-2/hosts/{id}/attribution")} {
+		vmConcrete("/vmhistory/sources/vc-2/assets/{id}/usage"), "sources/vc-2/assets/h/aggregates", "sources/vc-2/proposals", vmConcrete("/vmhistory/sources/vc-2/hosts/{id}/attribution")} {
 		f.code(t, path, f.vmGet(a, path), http.StatusNotFound, string(commands.UnsupportedCommand))
 	}
 	sources := f.vmGet(a, "sources").body["sources"].([]any)
@@ -135,7 +135,7 @@ func TestVMHistoryReadsTreatAnotherWorkspacesIDsAsMissing(t *testing.T) {
 func TestVMHistoryReadPagesTakeOneToAHundred(t *testing.T) {
 	f, _ := vmSealWorld(t)
 	a := f.as(AdminLogin)
-	for _, path := range []string{"sources/vc-1/assets", "sources/vc-1/assets/h", "sources/vc-1/assets/h/aggregates", "sources/vc-1/statements", "uses"} {
+	for _, path := range []string{"sources/vc-1/assets", "sources/vc-1/assets/h", "sources/vc-1/assets/h/aggregates", "sources/vc-1/proposals", "sources/vc-1/statements", "uses"} {
 		for limit, status := range map[string]int{"0": http.StatusUnprocessableEntity, "100": http.StatusOK, "101": http.StatusUnprocessableEntity, "x": http.StatusUnprocessableEntity} {
 			if got := f.vmGet(a, path+"?limit="+limit); got.status != status {
 				t.Errorf("%s limit %s: %d %s", path, limit, got.status, got.raw)

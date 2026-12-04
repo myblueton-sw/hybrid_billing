@@ -331,7 +331,7 @@ func TestAChainAtTheLimits(t *testing.T) {
 func TestAValueDoesNotDependOnProfileOrLimits(t *testing.T) {
 	set := setOf(common(), fm("f", usd, op(NodeMul, vr("cost"), ref("s"))), fm("s", number, op(NodeDiv, vr("a"), vr("b"))))
 	base := value(t, set, "f", "cost", "100", "a", "1", "b", "3")
-	wide, found, err := Compile(profileOf(t, 18, 8, 20), Limits{Variables: 1000, Formulas: 1000, Nodes: 10000, Depth: 100, Digits: 10000}, set)
+	wide, found, err := Compile(profileOf(t, 18, 8, 20), Limits{Variables: 1000, Formulas: 1000, Nodes: 10000, Depth: 100, Digits: 10000, Rows: 100000, Work: 100000000}, set)
 	if err != nil || wide == nil {
 		t.Fatalf("compile: %v %v", err, found)
 	}

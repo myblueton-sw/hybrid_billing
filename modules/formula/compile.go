@@ -13,6 +13,7 @@ type step struct {
 	kind     string
 	value    exact.Fraction
 	variable int
+	row      bool
 	formula  int
 	test     *step
 	left     *step
@@ -20,12 +21,14 @@ type step struct {
 }
 
 type unit struct {
-	id     string
-	output Type
-	scale  int
-	mode   string
-	root   *step
-	refs   []int
+	id      string
+	output  Type
+	scale   int
+	mode    string
+	root    *step
+	refs    []int
+	outside int64
+	inside  int64
 }
 
 type Compiled struct {
@@ -33,6 +36,7 @@ type Compiled struct {
 	profile   decimal.Profile
 	limits    Limits
 	variables map[string]int
+	rows      map[string]int
 	units     []unit
 	order     []int
 	targets   map[string]int
@@ -108,20 +112,24 @@ func (w *walk) copy(node Node, depth int) (Node, string) {
 
 func structure(profile decimal.Profile, limits Limits, set Set) (Set, []Finding) {
 	found := findings{}
-	if len(set.Variables) > limits.Variables || len(set.Formulas) > limits.Formulas {
+	if len(set.Variables)+len(set.Rows) > limits.Variables || len(set.Formulas) > limits.Formulas {
 		found.add(CodeTooMany, "")
 		return Set{}, found.list()
 	}
-	out := Set{Variables: make([]Variable, 0, len(set.Variables)), Formulas: make([]Formula, 0, len(set.Formulas))}
+	out := Set{Variables: make([]Variable, 0, len(set.Variables)), Rows: make([]Variable, 0, len(set.Rows)), Formulas: make([]Formula, 0, len(set.Formulas))}
 	names := map[string]bool{}
-	for _, variable := range set.Variables {
-		if !validID(variable.Name) || !validType(variable.Type) || names[variable.Name] {
-			found.add(CodeMalformed, "")
-			continue
+	declare := func(declared []Variable, into *[]Variable) {
+		for _, variable := range declared {
+			if !validID(variable.Name) || !validType(variable.Type) || names[variable.Name] {
+				found.add(CodeMalformed, "")
+				continue
+			}
+			names[variable.Name] = true
+			*into = append(*into, variable)
 		}
-		names[variable.Name] = true
-		out.Variables = append(out.Variables, variable)
 	}
+	declare(set.Variables, &out.Variables)
+	declare(set.Rows, &out.Rows)
 	ids := map[string]bool{}
 	for _, formula := range set.Formulas {
 		if !validID(formula.ID) {
@@ -156,6 +164,7 @@ func structure(profile decimal.Profile, limits Limits, set Set) (Set, []Finding)
 		return Set{}, found.list()
 	}
 	sort.Slice(out.Variables, func(a, b int) bool { return out.Variables[a].Name < out.Variables[b].Name })
+	sort.Slice(out.Rows, func(a, b int) bool { return out.Rows[a].Name < out.Rows[b].Name })
 	sort.Slice(out.Formulas, func(a, b int) bool { return out.Formulas[a].ID < out.Formulas[b].ID })
 	return out, nil
 }
@@ -201,6 +210,9 @@ type builder struct {
 	profile   decimal.Profile
 	variables map[string]Type
 	slots     map[string]int
+	rows      map[string]Type
+	rowSlots  map[string]int
+	inSum     bool
 	outputs   map[string]Type
 	indexes   map[string]int
 	found     findings
@@ -220,6 +232,12 @@ func (b *builder) build(node Node) (*step, Type, bool) {
 		}
 		return &step{kind: NodeConstant, value: value}, node.Type, true
 	case NodeVariable:
+		if declared, ok := b.rows[node.Name]; ok {
+			if !b.inSum {
+				b.found.add(CodeRowOutsideSum, b.id)
+			}
+			return &step{kind: NodeVariable, variable: b.rowSlots[node.Name], row: true}, declared, true
+		}
 		declared, ok := b.variables[node.Name]
 		if !ok {
 			b.found.add(CodeUnknownName, b.id)
@@ -227,6 +245,9 @@ func (b *builder) build(node Node) (*step, Type, bool) {
 		}
 		return &step{kind: NodeVariable, variable: b.slots[node.Name]}, declared, true
 	case NodeReference:
+		if b.inSum {
+			b.found.add(CodeReferenceInSum, b.id)
+		}
 		output, ok := b.outputs[node.Formula]
 		if !ok {
 			b.found.add(CodeUnknownName, b.id)
@@ -237,6 +258,9 @@ func (b *builder) build(node Node) (*step, Type, bool) {
 	}
 	if node.Kind == NodeIf {
 		return b.choice(node)
+	}
+	if node.Kind == NodeSum {
+		return b.total(node)
 	}
 	left, leftType, leftTyped := b.build(node.Operands[0])
 	right, rightType, rightTyped := b.build(node.Operands[1])
@@ -279,6 +303,79 @@ func (b *builder) choice(node Node) (*step, Type, bool) {
 	return &step{kind: NodeIf, test: test, left: left, right: right}, leftType, true
 }
 
+func (b *builder) total(node Node) (*step, Type, bool) {
+	if b.inSum {
+		b.found.add(CodeNestedSum, b.id)
+	}
+	outer := b.inSum
+	b.inSum = true
+	operand, operandType, typed := b.build(node.Operands[0])
+	b.inSum = outer
+	if !typed {
+		return nil, Type{}, false
+	}
+	if operandType.Kind == KindCondition {
+		b.found.add(CodeTypeMismatch, b.id)
+		return nil, Type{}, false
+	}
+	return &step{kind: NodeSum, left: operand}, operandType, true
+}
+
+func count(node Node, inSum bool) (int64, int64) {
+	outside, inside := int64(1), int64(0)
+	if inSum {
+		outside, inside = 0, 1
+	}
+	for _, operand := range node.Operands {
+		more, within := count(operand, inSum || node.Kind == NodeSum)
+		outside, inside = outside+more, inside+within
+	}
+	return outside, inside
+}
+
+func added(left, right int64) int64 {
+	if left > workCeiling-right {
+		return workCeiling
+	}
+	return left + right
+}
+
+func (c *Compiled) work(chosen int, rows int64) int64 {
+	reached := map[int]bool{chosen: true}
+	stack := []int{chosen}
+	total := int64(0)
+	for len(stack) > 0 {
+		index := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		u := c.units[index]
+		scaled := workCeiling
+		if u.inside == 0 || rows <= workCeiling/u.inside {
+			scaled = u.inside * rows
+		}
+		total = added(total, added(u.outside, scaled))
+		for _, ref := range u.refs {
+			if !reached[ref] {
+				reached[ref] = true
+				stack = append(stack, ref)
+			}
+		}
+	}
+	return total
+}
+
+func (c *Compiled) Work(target string, rows int) (int64, error) {
+	if !validID(target) || rows < 1 {
+		return 0, ErrInvalid
+	}
+	chosen, ok := c.targets[target]
+	if !ok {
+		return 0, ErrNotFound
+	}
+	return c.work(chosen, int64(rows)), nil
+}
+
+func (c *Compiled) Limits() Limits { return c.limits }
+
 func Compile(profile decimal.Profile, limits Limits, set Set) (*Compiled, []Finding, error) {
 	if !profile.Valid() || !limits.valid() {
 		return nil, nil, ErrInvalid
@@ -291,10 +388,14 @@ func Compile(profile decimal.Profile, limits Limits, set Set) (*Compiled, []Find
 }
 
 func compile(profile decimal.Profile, limits Limits, set Set) (*Compiled, []Finding, error) {
-	b := &builder{profile: profile, variables: map[string]Type{}, slots: map[string]int{}, outputs: map[string]Type{}, indexes: map[string]int{}, found: findings{}}
+	b := &builder{profile: profile, variables: map[string]Type{}, slots: map[string]int{}, rows: map[string]Type{}, rowSlots: map[string]int{}, outputs: map[string]Type{}, indexes: map[string]int{}, found: findings{}}
 	for index, variable := range set.Variables {
 		b.variables[variable.Name] = variable.Type
 		b.slots[variable.Name] = index
+	}
+	for index, row := range set.Rows {
+		b.rows[row.Name] = row.Type
+		b.rowSlots[row.Name] = index
 	}
 	for index, formula := range set.Formulas {
 		b.outputs[formula.ID] = formula.Output
@@ -305,9 +406,9 @@ func compile(profile decimal.Profile, limits Limits, set Set) (*Compiled, []Find
 		rank   int
 	}
 	places := map[place]int{}
-	compiled := &Compiled{semantics: semantics(set), profile: profile, limits: limits, variables: b.slots, units: make([]unit, len(set.Formulas)), targets: map[string]int{}}
+	compiled := &Compiled{semantics: semantics(set), profile: profile, limits: limits, variables: b.slots, rows: b.rowSlots, units: make([]unit, len(set.Formulas)), targets: map[string]int{}}
 	for index, formula := range set.Formulas {
-		b.id, b.refs = formula.ID, map[int]bool{}
+		b.id, b.refs, b.inSum = formula.ID, map[int]bool{}, false
 		root, output, typed := b.build(formula.Root)
 		if typed && output != formula.Output {
 			b.found.add(CodeTypeMismatch, formula.ID)
@@ -317,7 +418,8 @@ func compile(profile decimal.Profile, limits Limits, set Set) (*Compiled, []Find
 			refs = append(refs, ref)
 		}
 		sort.Ints(refs)
-		compiled.units[index] = unit{id: formula.ID, output: formula.Output, scale: quanta[formula.Quantum], mode: formula.Mode, root: root, refs: refs}
+		outside, inside := count(formula.Root, false)
+		compiled.units[index] = unit{id: formula.ID, output: formula.Output, scale: quanta[formula.Quantum], mode: formula.Mode, root: root, refs: refs, outside: outside, inside: inside}
 		places[place{formula.Target, formula.Rank}]++
 		if best, ok := compiled.targets[formula.Target]; !ok || formula.Rank < set.Formulas[best].Rank {
 			compiled.targets[formula.Target] = index
@@ -351,9 +453,12 @@ func compile(profile decimal.Profile, limits Limits, set Set) (*Compiled, []Find
 			b.found.add(CodeCycle, compiled.units[index].id)
 		}
 	}
-	for _, formula := range set.Formulas {
+	for index, formula := range set.Formulas {
 		if places[place{formula.Target, formula.Rank}] > 1 {
 			b.found.add(CodeRankConflict, formula.ID)
+		}
+		if compiled.work(index, int64(limits.Rows)) > int64(limits.Work) {
+			b.found.add(CodeTooMuchWork, formula.ID)
 		}
 	}
 	if b.broken {

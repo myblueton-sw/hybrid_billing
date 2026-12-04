@@ -142,3 +142,144 @@ Independent read-only financial change review of da0dfdce and 325c5ddc: APPROVE 
 - **2b.** `semantics(set)` also prints v2 when any row is declared or `sum` is used (R6), with a test of a set with rows and no conditional; extend the lazy oracle property to `sum` over random rows with an unknown row value in a taken and an untaken branch; count the work budget over every branch of an `if`.
 - **Step 3.** `print`/`parse` emit `if` operands in order, with a round trip of an `if` nested inside a comparison branch.
 - **Step 5.** A rating test confirms the unknown-row hold comes before formula evaluation.
+
+# Step 2b. Row scope and pool sums
+
+Author's verification on 2026-12-03, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb2072b`, branch `feat/HYB-207-step2b` from main `6de72881`. The independent financial change review has not run yet.
+
+## What changed
+
+- `types.go`: node kind `sum` with arity 1; findings `row_outside_sum`, `nested_sum`, `reference_in_sum` and `too_much_work`, ordered after `rank_conflict` in that order; `Set.Rows`; `Limits.Rows` (1 to 100,000) and `Limits.Work` (1 to 100,000,000), both required for every set, v1 included. The 2a `conditionals` set is now `laterKinds` and includes `sum`.
+- `compile.go`:
+  - Rows are declared like variables. Names are unique across variables and rows, and a clash is `malformed`. Rows count with variables against `Limits.Variables` (`too_many`). Rows are sorted by name.
+  - A row variable outside a `sum` is `row_outside_sum`. A `sum` under a `sum` is `nested_sum`. A reference under a `sum` is `reference_in_sum`. Each still types, so the other findings of the formula are reported too.
+  - `sum` has the type of its operand. An operand of kind `condition` is `type_mismatch`.
+  - Work: `(*Compiled).Work(target, rows)` and `(*Compiled).Limits()` are new. The check adds `too_much_work` for every formula whose work at `Limits.Rows` exceeds `Limits.Work`.
+- `evaluate.go`: `EvaluateRows(target, inputs, rows)`; `Evaluate` is `EvaluateRows` with no rows. A `sum` evaluates its operand once per row in the given order, adds exactly, and applies the digit limit after every addition. The first reason or limit error in a row is the sum's result. Over zero rows the sum is zero.
+- `digest.go`: `semantics` is `formula_v2` when a row is declared or any later kind (`if`, `lt`, `le`, `eq`, `sum`) is used. The v2 print writes the row count and then each row as name, kind, currency and unit, in name order. A v2 set without rows still prints the count 0, so the 2a digests are unchanged. `cloneSet` copies rows.
+- No change to the registry, `RunCheck`, `read.go`, rating, the server or `packages/primitives`. `RunCheck` reports `too_much_work` through `compile`, and the compiled revision keeps its limits.
+
+## Work budget
+
+For one formula, the local work counts 1 for each node outside any `sum`, the `sum` node included. It adds the node count of each `sum` operand times the rows bound. Every branch of an `if` is counted, so the bound does not depend on the data. The work of a formula is the sum of the local work of the formula and of every formula it reaches through references, each counted once even when it is reached by more than one path. The check uses the rows bound `Limits.Rows`. `Work(target, rows)` computes the same quantity for the formula a target selects, with any rows bound of 1 or more, which is what `rating.CompileWith` needs in step 5. The arithmetic is `int64` and saturates at 2^62, so a large bound cannot overflow on any platform.
+
+## Order of holds and refusals in `EvaluateRows`
+
+1. More rows than `Limits.Rows` gives `ErrLimit`, before any row is read.
+2. Then the inputs: more than `Limits.Variables` gives `ErrLimit`. A malformed or duplicate entry gives `ErrInvalid`, as does a name that is not a scalar variable.
+3. Then each row in order: more entries than `Limits.Variables` gives `ErrLimit`. A malformed or duplicate entry gives `ErrInvalid`, as does a name that is not a row.
+4. Then the target: a malformed name gives `ErrInvalid`, and an unknown one gives `ErrNotFound`.
+5. Evaluation follows, with references first as in HB-206 and 2a, and the rows of a `sum` in the given order. In a `sum`, a row value that is missing or empty gives `variable_not_known` when it is evaluated. It never counts as zero. An unknown value in an untaken branch of an `if` inside the sum is not evaluated (R4), so the sum keeps its value. A sum over zero rows is zero.
+
+## Results
+
+- **Example tests** (`sum_test.go`):
+  - Sums over 0 rows, 1 row and `Rows` rows, and with no rows argument at all. One row beyond the limit is `ErrLimit`, even when every row is malformed.
+  - A missing or empty row value, in the first or a later row, is `variable_not_known`. A sum over zero rows is zero.
+  - Row and input validation, each with its error kind.
+  - The digit limit after every addition: rows 999, 1, −1 under 3 digits give a limit error, while 999, −1, 1 give 999.
+  - Three amounts of 0.004 USD sum to 0.012 and round once to 0.01. A referenced sum is seen at its quantum. Dollars added to won is `type_mismatch`.
+  - The whole-volume example over rows at 999, 1,000 and 1,001 gb (9,990, 10,000 and 8,008 KRW), at 1,000.5 and 999.95, over no rows, and with an unknown row.
+  - Lazy branches inside and around a sum, with the result pinned: an unknown row value in the branch taken is `variable_not_known`, and in the branch not taken the sum has a value. A sum in an untaken branch is not evaluated. A per-row division by zero is guarded in one case and exposed in the other.
+  - Each new finding alone, all three in code order, and after every earlier finding. Also: a row after a nested sum; a sum of a condition, alone and used as a condition; a reference beside a sum (allowed).
+  - Malformed sums of 0 and 2 operands, or with a number, name, type or formula. Malformed row declarations: a condition type, a bad name or type, a name clash with a variable or another row. Rows counted with variables for `too_many`.
+  - Work exactly at `Work` and one above for:
+    - a scaled sum (13);
+    - a sum over both branches of an `if` (33);
+    - a reached formula (10);
+    - a diamond of references, each counted once (14);
+    - a sum with no rows declared;
+    - a set without sums;
+    - `too_much_work` after the other findings.
+  - `Work(target, rows)` at 1, 4, 1,000 and 100,000 rows, saturating at the largest `int`, with invalid and unknown targets. The work of a ranked target. `Limits()`. `RunCheck` gives `check_failed` with `too_much_work@f`.
+  - v2 prints built by hand:
+    - a sum over rows;
+    - rows declared with neither a sum nor a choice, row count 2 (the 2a review condition);
+    - independent of row order;
+    - changed when a row moves to the variables.
+  - A sum without rows is v2. The result label is v2. Rows are copied on draft and read.
+- **Properties** (`sum_property_test.go`):
+  - 30,000 cases with seed 2072 extend the HB-206 and 2a generator with `sum` over row variables, together with `if` and comparisons. Each has 0 to 7 random rows, under a limit of 6, with missing and empty row values. Each is checked against the independent lazy `math/big.Rat` oracle, extended with `sum`, and the result label is checked too. Counts:
+    - 16,858 targets with a sum;
+    - 7,523 sums over zero rows;
+    - 8,704 sums stopped by a row;
+    - 125 sums over the digit limit;
+    - 728 unknown row values in a taken branch, which become `variable_not_known`;
+    - 799 unknown row values in an untaken branch, where the value is kept;
+    - 3,368 row counts over the limit;
+    - 1,580 limit errors.
+  - 10,000 cases with seed 2073 compare `too_much_work` and `Work(target, rows)` with an independent counter over the node trees. The budget is set at, one below and one above each formula's work. 6,331 were refused and 3,669 accepted; 967 reached a formula and 1,006 had a sum beside a choice.
+  - 8,000 cases with seed 2074 cover digests:
+    - Independent of the order of variables, rows and formulas.
+    - No two contents share a digest; there were 7,886 distinct prints.
+    - All 1,514 v1 sets match the frozen v1 printer.
+    - All 1,161 sets with a choice and no rows match a frozen copy of the 2a v2 printer.
+    - None of the 5,325 sets with rows (2,989 with a sum) matches it, and removing the rows changes the digest.
+  - The 2a property counts are unchanged (2,623 v1 and 3,377 v2 sets; 25,354 sets with a choice), so the generator change leaves existing draws as they were. The step-1 pins and the 2a v1 and v2 digest pins pass unchanged.
+- **Commands.**
+  - `gofmt -l modules packages` returned nothing.
+  - `go vet ./modules/... ./packages/...` and `go build ./...` were clean.
+  - `go test -race -count=1 ./modules/formula/... ./modules/rating/... ./packages/primitives/...` passed.
+  - No package outside `modules/formula` imports it.
+
+## Hand mutants
+
+A script outside the repository applied 47 mutants in place. For each it ran `go test -count=1 ./modules/formula/` and restored the file. All 47 were killed. Five needed a second pass:
+
+- Three first versions did not compile, so they were rewritten in a form that compiles and then killed: `inSum` not restored to the outer value, `inSum` left set, and work never checked.
+- Two survived the first pass:
+  - A sum of a condition was allowed. The output type check had hidden it, so a test now uses that sum as a condition, and the mutant is killed.
+  - The first version of "digits checked only at the end" kept the per-addition check, so it was not a real mutant. The rewritten version is killed.
+
+The killed mutants cover:
+
+- **Print:** the label ignoring rows; the row count fixed at 0; row names or types omitted; `sum` not a later kind; `sum` arity 2.
+- **Declaration:** rows not counted for `too_many`; rows not sorted; names not unique; rows declared as variables.
+- **Findings:** each new finding dropped; the scope not restored; the sum typed as a number; a row step without its flag; the finding order swapped; `too_much_work` first.
+- **Work:**
+  - work at the budget refused, or never checked;
+  - rows ignored, or the limits' rows used instead of the argument;
+  - reached formulas not counted, or counted twice;
+  - the `sum` node counted per row, or nodes outside sums ignored;
+  - no saturation;
+  - rows of 0 accepted.
+- **Limits:** the bounds of `Rows` and `Work`.
+- **Evaluation:**
+  - the row limit off by one, or checked after reading;
+  - rows read as scalars and inputs read as rows;
+  - row values taken from scalars;
+  - digits not checked, or only at the end;
+  - a reason in a row skipped;
+  - zero rows treated as not known;
+  - only the first row summed;
+  - an unknown row value treated as zero;
+  - rows ignored.
+- **Copies:** cloned content sharing its rows.
+
+## Deviations from the design
+
+- `too_much_work` is computed in `compile`, so `Compile` and `RunCheck` both report it, and it is ordered last, after `reference_in_sum`. Design 4.3 names `RunCheck` and does not place the code in the order.
+- A formula reached by several paths counts once in the work, matching evaluation, which computes each needed formula once. Design 4.3 says "the work of every formula it reaches" without settling repeats.
+- Two accessors are added: `(*Compiled).Work(target, rows)` for step 5's rebinding check and `(*Compiled).Limits()`. The registry does not yet store the work or the limits separately; recorded limits on the revision belong to step 4, and here the compiled revision keeps them.
+- `Registry.EvaluateRevision` takes no rows; nothing in 2b needs it.
+- Design 4.3 says an unknown row value inside a `sum` is `variable_not_known`. Under R4 that applies only when the value is evaluated: in an untaken branch of an `if` inside the sum, the sum keeps its value. This is pinned by tests and counted in the property. It relies on rating holding a rule with an unknown row value before the formula runs (step 5 condition from the 2a review).
+- `compile_test.go` now reads `len(arity)-len(laterKinds)`. Several tests gained `Rows` and `Work` in their `Limits` literals. `property_test.go` gained the `rows` and `inSum` grower flags and the oracle's row lookup; `conditional_property_test.go` gained the row-value counters in `choose`.
+
+## Not verified
+
+- The full `go test -race ./...` and the server suite. Nothing outside `modules/formula` imports it.
+- Operating systems other than macOS. 32-bit platforms were not run; the work arithmetic is `int64` with saturation.
+- Memory and time at `Rows` 100,000 with large row sets. The limits bound only counts.
+- The independent financial change review.
+
+### Step 2b financial change review
+
+Independent read-only financial change review of 28a7961d: APPROVE WITH CONDITIONS. The 2a conditions for 2b are met (rows or `sum` print v2; the lazy oracle covers rows with an unknown value in taken and untaken branches; work counts every branch). Requiring `Limits.Rows` and `Limits.Work` breaks no caller, because nothing imports `modules/formula` and no set is stored. A pool is summed exactly, digit-checked after each addition, and rounded once at the output quantum, with no pre-rounded reference inside a sum. Evaluation cannot exceed the static work bound.
+
+- **Before merge, done.** The commit is retitled. The full suite was not rerun because nothing outside `modules/formula` imports it; `go test -race` on `modules/...` and `packages/...` ran instead. The known HYB-466 server failure is unaffected.
+- **Step 3.** `sum` round-trips, a `row` statement prints sorted and re-parses to the same digest, a set whose only v2 feature is a row prints `formula_v2`, and depth counting applies inside `sum` and `if`.
+- **Step 4.** Store `Limits`, including `Rows` and `Work`, with the revision, so a later settings change cannot move a checked revision across the bound; test it.
+- **Step 5.**
+  - Rating holds the rule on any unknown declared row value before calling `EvaluateRows`, including a value only in an untaken branch.
+  - Pass only the declared rows, since the work budget does not count row parsing.
+  - Refuse the binding when `Work(target, Lines)` exceeds the recorded work.

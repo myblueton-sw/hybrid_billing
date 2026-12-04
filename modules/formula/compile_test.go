@@ -18,6 +18,8 @@ func TestCompileRefusesAProfileOrLimitsThatAreNotValid(t *testing.T) {
 		"nodes zero": func(l *Limits) { l.Nodes = 0 }, "nodes high": func(l *Limits) { l.Nodes = 10001 },
 		"depth zero": func(l *Limits) { l.Depth = 0 }, "depth high": func(l *Limits) { l.Depth = 101 },
 		"digits zero": func(l *Limits) { l.Digits = 0 }, "digits high": func(l *Limits) { l.Digits = 10001 },
+		"rows zero": func(l *Limits) { l.Rows = 0 }, "rows high": func(l *Limits) { l.Rows = 100001 },
+		"work zero": func(l *Limits) { l.Work = 0 }, "work high": func(l *Limits) { l.Work = 100000001 },
 	}
 	for name, change := range cases {
 		limits := good
@@ -26,11 +28,11 @@ func TestCompileRefusesAProfileOrLimitsThatAreNotValid(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	top := Limits{Variables: 1000, Formulas: 1000, Nodes: 10000, Depth: 100, Digits: 10000}
+	top := Limits{Variables: 1000, Formulas: 1000, Nodes: 10000, Depth: 100, Digits: 10000, Rows: 100000, Work: 100000000}
 	if compiled, _, err := Compile(testProfile(t), top, plain("2")); err != nil || compiled == nil {
 		t.Fatalf("limits at their bounds: %v", err)
 	}
-	low := Limits{Variables: 1, Formulas: 1, Nodes: 3, Depth: 2, Digits: 1}
+	low := Limits{Variables: 1, Formulas: 1, Nodes: 3, Depth: 2, Digits: 1, Rows: 1, Work: 3}
 	if compiled, found, err := Compile(testProfile(t), low, plain("2")); err != nil || compiled == nil {
 		t.Fatalf("limits of one: %v %v", err, found)
 	}
@@ -345,7 +347,7 @@ func TestTypeRules(t *testing.T) {
 			allowed[same][[2]Type{kind, kind}] = kind
 		}
 	}
-	if len(allowed) != len(arity)-len(conditionals) {
+	if len(allowed) != len(arity)-len(laterKinds) {
 		t.Fatalf("operations: %d", len(allowed))
 	}
 	counted := 0

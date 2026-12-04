@@ -22,6 +22,7 @@ const (
 	maxRank        = 999
 	maxRevision    = 999999
 	maxCount       = 1000000000
+	workCeiling    = int64(1) << 62
 )
 
 const (
@@ -47,6 +48,7 @@ const (
 	NodeLt        = "lt"
 	NodeLe        = "le"
 	NodeEq        = "eq"
+	NodeSum       = "sum"
 )
 
 const (
@@ -60,6 +62,10 @@ const (
 	CodeMarginRange    = "margin_out_of_range"
 	CodeCycle          = "cycle"
 	CodeRankConflict   = "rank_conflict"
+	CodeRowOutsideSum  = "row_outside_sum"
+	CodeNestedSum      = "nested_sum"
+	CodeReferenceInSum = "reference_in_sum"
+	CodeTooMuchWork    = "too_much_work"
 	ReasonNotKnown     = "variable_not_known"
 	ReasonDivideByZero = "division_by_zero"
 	ReasonMarginRange  = "margin_out_of_range"
@@ -81,11 +87,12 @@ const (
 var codeOrder = map[string]int{
 	CodeTooMany: 1, CodeTooLarge: 2, CodeTooDeep: 3, CodeMalformed: 4, CodeUnknownName: 5,
 	CodeTypeMismatch: 6, CodeConstantZero: 7, CodeMarginRange: 8, CodeCycle: 9, CodeRankConflict: 10,
+	CodeRowOutsideSum: 11, CodeNestedSum: 12, CodeReferenceInSum: 13, CodeTooMuchWork: 14,
 }
 
-var arity = map[string]int{NodeAdd: 2, NodeSub: 2, NodeMul: 2, NodeDiv: 2, NodeMin: 2, NodeMax: 2, NodeGrossUp: 2, NodeIf: 3, NodeLt: 2, NodeLe: 2, NodeEq: 2}
+var arity = map[string]int{NodeAdd: 2, NodeSub: 2, NodeMul: 2, NodeDiv: 2, NodeMin: 2, NodeMax: 2, NodeGrossUp: 2, NodeIf: 3, NodeLt: 2, NodeLe: 2, NodeEq: 2, NodeSum: 1}
 
-var conditionals = map[string]bool{NodeIf: true, NodeLt: true, NodeLe: true, NodeEq: true}
+var laterKinds = map[string]bool{NodeIf: true, NodeLt: true, NodeLe: true, NodeEq: true, NodeSum: true}
 
 var withdrawals = map[string]bool{"mistake": true, "replaced": true, "refused": true, "stopped": true}
 
@@ -121,6 +128,7 @@ type Formula struct {
 
 type Set struct {
 	Variables []Variable
+	Rows      []Variable
 	Formulas  []Formula
 }
 
@@ -130,11 +138,14 @@ type Limits struct {
 	Nodes     int
 	Depth     int
 	Digits    int
+	Rows      int
+	Work      int
 }
 
 func (l Limits) valid() bool {
 	return l.Variables > 0 && l.Variables <= 1000 && l.Formulas > 0 && l.Formulas <= 1000 &&
-		l.Nodes > 0 && l.Nodes <= 10000 && l.Depth > 0 && l.Depth <= 100 && l.Digits > 0 && l.Digits <= 10000
+		l.Nodes > 0 && l.Nodes <= 10000 && l.Depth > 0 && l.Depth <= 100 && l.Digits > 0 && l.Digits <= 10000 &&
+		l.Rows > 0 && l.Rows <= 100000 && l.Work > 0 && l.Work <= 100000000
 }
 
 type RegistryLimits struct {

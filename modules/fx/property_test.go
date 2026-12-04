@@ -40,6 +40,7 @@ type model struct {
 	dateUsed  string
 	fetches   map[Key]string
 	tries     map[Key]int
+	quanta    map[string]string
 }
 
 func rat(text string) *big.Rat {
@@ -256,37 +257,43 @@ func (m *model) resolve(n Need) (string, string, *big.Rat, *big.Rat) {
 	pick := func(level, keyed string) *refVersion {
 		return m.on(place{level, keyed, n.Purpose, n.Source, n.Target}, date)
 	}
-	held := ""
-	if v := pick(LevelCustomer, n.Customer); v != nil && (v.withdrawn || v.in.Method != MethodEnded) {
+	gate := func(v *refVersion) string {
 		if v.withdrawn {
-			held = ReasonWithdrawnInForce
-		} else {
+			return ReasonWithdrawnInForce
+		}
+		if !v.approved {
+			return ReasonAwaitingApproval
+		}
+		return ""
+	}
+	held := ""
+	if v := pick(LevelCustomer, n.Customer); v != nil && (gate(v) != "" || v.in.Method != MethodEnded) {
+		if held = gate(v); held == "" {
 			chosen = v
 		}
-	} else if v := pick(LevelContract, n.Contract); v == nil || (!v.withdrawn && v.in.Method == MethodEnded) {
+	} else if v := pick(LevelContract, n.Contract); v == nil {
 		held = ReasonContractNotStated
-	} else if v.withdrawn {
-		held = ReasonWithdrawnInForce
+	} else if held = gate(v); held != "" {
+	} else if v.in.Method == MethodEnded {
+		held = ReasonContractNotStated
 	} else if v.in.Method != MethodDefaultAllowed {
 		chosen = v
 	} else if d := pick(LevelMSP, ""); d == nil {
 		held = ReasonNoDefaultPolicy
-	} else if d.withdrawn {
-		held = ReasonWithdrawnInForce
-	} else {
+	} else if held = gate(d); held == "" {
 		chosen = d
 	}
 	if held != "" {
 		return EntryHeld, held, nil, nil
+	}
+	if m.quanta[n.Target] != chosen.in.Quantum {
+		return EntryHeld, ReasonQuantumMismatch, nil, nil
 	}
 	v := chosen.in
 	var quoted *big.Rat
 	unit := 1
 	switch v.Method {
 	case MethodFixed:
-		if !chosen.approved {
-			return EntryHeld, ReasonAwaitingApproval, nil, nil
-		}
 		quoted, unit = rat(v.Value), v.Unit
 	case MethodDated:
 		if v.Rule == RulePreviousBusinessDay {
@@ -455,15 +462,15 @@ func TestRandomFactsAgainstAReference(t *testing.T) {
 	values := map[[2]string][]string{{"USD", "KRW"}: {"1350", "1349.5", "1351.25"}, {"EUR", "KRW"}: {"1450", "1461.7"}, {"JPY", "KRW"}: {"905.25", "9.0525"},
 		{"EUR", "USD"}: {"1.08", "1.0912"}, {"KRW", "USD"}: {"0.74", "0.7407"}}
 	keys := [][2]string{{"USD", "KRW"}, {"EUR", "KRW"}, {"JPY", "KRW"}, {"EUR", "USD"}, {"KRW", "USD"}}
-	for round := 0; round < 400; round++ {
+	for round := 0; round < 500; round++ {
 		limits := testLimits()
 		limits.Keys, limits.Revisions, limits.Policies, limits.Needs, limits.Lines, limits.Snapshots = 1000, 4, 40, 40, 40, 4
-		r, err := NewRegistry(testProfile(t), limits, func() time.Time { return start })
+		r, err := NewRegistry(testProfile(t), limits, func() time.Time { return setup })
 		if err != nil {
 			t.Fatal(err)
 		}
 		clean := random.Intn(3) == 0
-		m := &model{obs: map[Key][]*refRev{}, policies: map[place][]*refVersion{}, ids: map[place]string{}, local: time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC)}
+		m := &model{obs: map[Key][]*refRev{}, policies: map[place][]*refVersion{}, ids: map[place]string{}, local: time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC), quanta: randomQuanta(t, random, r)}
 		for day := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC); day.Before(m.local.AddDate(0, 0, 1)); day = day.AddDate(0, 0, 1) {
 			for _, pair := range keys {
 				k := Key{"bank", "deal", pair[0], pair[1], dateText(day)}
@@ -485,9 +492,9 @@ func TestRandomFactsAgainstAReference(t *testing.T) {
 						t.Fatalf("record: %v", err)
 					}
 					rev := &refRev{value: rat(value), unit: unit, state: ObservationRecorded}
-					if origin != OriginFeed {
+					if origin != OriginFeed || revision > 1 {
 						rev.state = ObservationAwaiting
-						if random.Intn(3) != 0 {
+						if clean || random.Intn(3) != 0 {
 							r.RecordObservationApproval("ws", k, revision, "boss", "ok")
 							rev.state = ObservationApproved
 						}
@@ -502,7 +509,7 @@ func TestRandomFactsAgainstAReference(t *testing.T) {
 					}
 					m.obs[k] = append(m.obs[k], rev)
 				}
-				randomAttempts(t, fetching, r, m, k, values[pair], limits.Revisions, 40)
+				randomAttempts(t, fetching, r, m, k, values[pair], limits.Revisions, 30)
 			}
 		}
 		for _, pair := range pairs {
@@ -525,7 +532,7 @@ func TestRandomFactsAgainstAReference(t *testing.T) {
 					if v.Method != MethodEnded && v.Method != MethodDefaultAllowed {
 						v.Spread, v.Fee = []string{"0", "0.005", "0.01"}[random.Intn(3)], []string{"0", "0.1"}[random.Intn(2)]
 						v.QuoteScale, v.QuoteMode = []int{0, 2, 4}[random.Intn(3)], modes[random.Intn(6)]
-						v.Tolerance, v.Quantum, v.AmountMode, v.Order = []string{"0.0001", "0.01"}[random.Intn(2)], []string{"1", "0.01"}[random.Intn(2)], modes[random.Intn(6)], Order
+						v.Tolerance, v.Quantum, v.AmountMode, v.Order = []string{"0.0001", "0.01"}[random.Intn(2)], m.quanta[pair[1]], modes[random.Intn(6)], Order
 					}
 					construction := []string{ConstructionDirect, ConstructionInverse, ConstructionCross}
 					switch v.Method {
@@ -557,8 +564,10 @@ func TestRandomFactsAgainstAReference(t *testing.T) {
 					}
 					effective, _ := parseDate(v.Effective)
 					made := &refVersion{in: v, effective: effective}
-					if v.Method == MethodFixed && random.Intn(3) != 0 {
-						r.RecordPolicyApproval("ws", id, version, "boss", "ok")
+					if random.Intn(4) != 0 {
+						if _, err := r.RecordPolicyApproval("ws", id, version, Approvals{Approvers: []string{"boss"}, Reference: "ok"}); err != nil {
+							t.Fatal(err)
+						}
 						made.approved = true
 					}
 					if random.Intn(8) == 0 {
@@ -570,6 +579,7 @@ func TestRandomFactsAgainstAReference(t *testing.T) {
 				}
 			}
 		}
+		shiftQuanta(t, random, r, m)
 		needs := []Need{}
 		for index := 0; index < 30; index++ {
 			pair := pairs[random.Intn(len(pairs))]
@@ -579,9 +589,12 @@ func TestRandomFactsAgainstAReference(t *testing.T) {
 			day := time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC).AddDate(0, 0, -random.Intn(30))
 			needs = append(needs, Need{ID: fmt.Sprintf("n%d", index), Purpose: "billing", Source: pair[0], Target: pair[1], Customer: "cust-1", Contract: "con-1", Date: dateText(day)})
 		}
-		snap, err := r.Prepare("ws", "run", needs)
+		snap, err := ready(r).Prepare("ws", "run", "preparer", needs)
 		if err != nil {
 			t.Fatalf("round %d prepare: %v", round, err)
+		}
+		if _, err := r.ReleaseSnapshot("ws", "run", "releaser", "ok"); err != nil {
+			t.Fatalf("round %d release: %v", round, err)
 		}
 		lines := []Line{}
 		for index, n := range needs {
@@ -638,7 +651,7 @@ func TestRandomFactsAgainstAReference(t *testing.T) {
 		"rate customer_exception", "rate contract", "rate msp_default",
 		"held contract_not_stated", "held no_default_policy", "held withdrawn_in_force", "held date_not_reached", "held month_not_ended",
 		"held awaiting_approval", "held no_rate_recorded", "held rate_rounds_to_zero", "held legs_not_on_one_date", "held not_enough_days", "held rate_precision_lost",
-		"held rate_fetch_failed", "held rate_not_published",
+		"held rate_fetch_failed", "held rate_not_published", "held quantum_mismatch",
 		"same_currency ", "dated direct", "dated inverse", "dated cross", "monthly_average direct", "monthly_average inverse", "monthly_average cross",
 		"fixed direct", "fixed inverse", "fallback", "void passed", "converted",
 	}
@@ -669,7 +682,7 @@ func TestPreparingBesideARevision(t *testing.T) {
 		go func() {
 			defer group.Done()
 			<-gate
-			snap, _ = r.Prepare("ws", "run", []Need{need("n", "USD", "KRW", "2026-11-10")})
+			snap, _ = ready(r).Prepare("ws", "run", "preparer", []Need{need("n", "USD", "KRW", "2026-11-10")})
 		}()
 		go func() {
 			defer group.Done()
@@ -679,7 +692,7 @@ func TestPreparingBesideARevision(t *testing.T) {
 		close(gate)
 		group.Wait()
 		e := snap.Entries[0]
-		if !(e.SalesRate == "1350" && e.Observations[0].Revision == 1) && !(e.SalesRate == "1360" && e.Observations[0].Revision == 2) {
+		if !(e.SalesRate == "1350" && e.Observations[0].Revision == 1) && !(e.Kind == EntryHeld && e.Reason == ReasonAwaitingApproval) {
 			t.Fatalf("a snapshot of half a revision: %+v", e)
 		}
 	}
@@ -709,13 +722,16 @@ func TestConversionsBesideOneAnother(t *testing.T) {
 		defer group.Done()
 		<-gate
 		r.RecordObservation("ws", ObservationInput{Key: key("USD", "KRW", "2026-11-10"), Revision: 2, Unit: 1, Value: "1360", Origin: OriginFeed, Recorder: "loader"})
-		r.Prepare("ws", "other", []Need{need("n", "USD", "KRW", "2026-11-10")})
+		ready(r).Prepare("ws", "other", "preparer", []Need{need("n", "USD", "KRW", "2026-11-10")})
 	}()
 	close(gate)
 	group.Wait()
 	snap, _ := r.Snapshot("ws", "run")
+	if snap.State != SnapshotRecheckPending {
+		t.Fatalf("the revision left the snapshot %s", snap.State)
+	}
 	for index, result := range results {
-		if result != "ok a=1215000 KRW fee 0 total 1215000 quoted 1215000 "+snap.Digest {
+		if result != "ok a=1215000 KRW fee 0 total 1215000 quoted 1215000 "+snap.Digest && result != "rejected  " {
 			t.Fatalf("goroutine %d: %s", index, result)
 		}
 	}
@@ -767,11 +783,11 @@ func TestRandomCalendarsAgainstAReference(t *testing.T) {
 	for round := 0; round < 400; round++ {
 		limits := testLimits()
 		limits.Keys, limits.Revisions, limits.Policies, limits.Needs, limits.Snapshots, limits.Calendars, limits.Holidays = 1000, 4, 40, 40, 4, 3, 10
-		r, err := NewRegistry(testProfile(t), limits, func() time.Time { return start })
+		r, err := NewRegistry(testProfile(t), limits, func() time.Time { return setup })
 		if err != nil {
 			t.Fatal(err)
 		}
-		m := &model{obs: map[Key][]*refRev{}, policies: map[place][]*refVersion{}, ids: map[place]string{}, local: local, calendars: map[string]*refCalendar{}}
+		m := &model{obs: map[Key][]*refRev{}, policies: map[place][]*refVersion{}, ids: map[place]string{}, local: local, calendars: map[string]*refCalendar{}, quanta: randomQuanta(t, random, r)}
 		skip := []int{0, 0, 25, 5}[random.Intn(4)]
 		for day := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC); !day.After(local.AddDate(0, 0, 1)); day = day.AddDate(0, 0, 1) {
 			for _, pair := range keys {
@@ -792,13 +808,17 @@ func TestRandomCalendarsAgainstAReference(t *testing.T) {
 					value := values[pair][random.Intn(len(values[pair]))]
 					in := ObservationInput{Key: k, Revision: revision, Unit: unit, Value: value, Origin: OriginFeed, Recorder: "rec"}
 					rev := &refRev{value: rat(value), unit: unit, state: ObservationRecorded}
-					if skip > 0 && random.Intn(10) == 0 {
-						in.Origin, in.Evidence, rev.state = OriginManual, "doc", ObservationAwaiting
+					manual := skip > 0 && random.Intn(10) == 0
+					if manual {
+						in.Origin, in.Evidence = OriginManual, "doc"
+					}
+					if manual || revision > 1 {
+						rev.state = ObservationAwaiting
 					}
 					if _, err := r.RecordObservation("ws", in); err != nil {
 						t.Fatalf("record: %v", err)
 					}
-					if rev.state == ObservationAwaiting && random.Intn(3) != 0 {
+					if rev.state == ObservationAwaiting && (!manual || random.Intn(3) != 0) {
 						r.RecordObservationApproval("ws", k, revision, "boss", "ok")
 						rev.state = ObservationApproved
 					}
@@ -866,15 +886,18 @@ func TestRandomCalendarsAgainstAReference(t *testing.T) {
 					default:
 						v = VersionInput{Version: version, Effective: v.Effective, Author: "author", Method: method}
 					}
+					if v.Method != MethodDefaultAllowed {
+						v.Quantum = m.quanta[pair[1]]
+					}
 					if _, err := r.RecordPolicyVersion("ws", id, PolicyAttributes{Level: level, Key: keyed, Purpose: "billing", Source: pair[0], Target: pair[1]}, v); err != nil {
 						t.Fatalf("policy %+v: %v", v, err)
 					}
 					effective, _ := parseDate(v.Effective)
 					made := &refVersion{in: v, effective: effective}
-					if v.Method == MethodFixed {
-						r.RecordPolicyApproval("ws", id, version, "boss", "ok")
-						made.approved = true
+					if _, err := r.RecordPolicyApproval("ws", id, version, Approvals{Approvers: []string{"boss"}, Reference: "ok"}); err != nil {
+						t.Fatal(err)
 					}
+					made.approved = true
 					m.policies[at] = append(m.policies[at], made)
 				}
 			}
@@ -885,7 +908,7 @@ func TestRandomCalendarsAgainstAReference(t *testing.T) {
 			day := local.AddDate(0, 0, 1-random.Intn(30))
 			needs = append(needs, Need{ID: fmt.Sprintf("n%d", index), Purpose: "billing", Source: pair[0], Target: pair[1], Customer: "cust-1", Contract: "con-1", Date: dateText(day)})
 		}
-		snap, err := r.Prepare("ws", "run", needs)
+		snap, err := ready(r).Prepare("ws", "run", "preparer", needs)
 		if err != nil {
 			t.Fatalf("round %d prepare: %v", round, err)
 		}
@@ -938,4 +961,25 @@ func TestRandomCalendarsAgainstAReference(t *testing.T) {
 		}
 	}
 	t.Logf("met: %v", met)
+}
+
+func randomQuanta(t testing.TB, random *rand.Rand, r *Registry) map[string]string {
+	t.Helper()
+	table := map[string]string{"KRW": []string{"1", "0.01"}[random.Intn(2)], "USD": []string{"1", "0.01"}[random.Intn(2)], "EUR": "0.01", "JPY": "1"}
+	if err := r.SetQuanta(table); err != nil {
+		t.Fatal(err)
+	}
+	return table
+}
+
+func shiftQuanta(t testing.TB, random *rand.Rand, r *Registry, m *model) {
+	t.Helper()
+	if random.Intn(4) != 0 {
+		return
+	}
+	code := []string{"KRW", "USD"}[random.Intn(2)]
+	m.quanta[code] = map[string]string{"1": "0.01", "0.01": "1"}[m.quanta[code]]
+	if err := r.SetQuanta(m.quanta); err != nil {
+		t.Fatal(err)
+	}
 }

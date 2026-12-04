@@ -26,14 +26,11 @@ func (r *Registry) Convert(workspace, id string, lines []Line) (Result, error) {
 		return Result{}, ErrInvalid
 	}
 	r.enter()
-	s := r.workspaces[workspace]
-	var found *stored
-	if s != nil {
-		found = s.snapshots[id]
-	}
+	found, err := r.findSnapshot(workspace, id)
+	released := err == nil && found.snapshot.State == SnapshotReleased
 	r.leave()
-	if found == nil {
-		return Result{}, ErrNotFound
+	if err != nil {
+		return Result{}, err
 	}
 	index := map[string]int{}
 	for position, entry := range found.snapshot.Entries {
@@ -43,6 +40,9 @@ func (r *Registry) Convert(workspace, id string, lines []Line) (Result, error) {
 		if _, ok := index[line.Need]; !ok {
 			return Result{}, ErrNotFound
 		}
+	}
+	if !released {
+		return Result{}, ErrRejected
 	}
 	kinds := make([]string, len(lines))
 	for position, line := range lines {

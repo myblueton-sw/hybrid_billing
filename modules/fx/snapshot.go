@@ -107,6 +107,15 @@ func copyEntries(entries []Entry) []Entry {
 
 func copySnapshot(s Snapshot) Snapshot {
 	s.Entries = copyEntries(s.Entries)
+	s.Changed = append([]string(nil), s.Changed...)
+	if s.Release != nil {
+		made := *s.Release
+		s.Release = &made
+	}
+	if s.Withdrawal != nil {
+		made := *s.Withdrawal
+		s.Withdrawal = &made
+	}
 	return s
 }
 
@@ -128,7 +137,22 @@ func sameNeeds(a, b []Need) bool {
 	return true
 }
 
-func (r *Registry) Prepare(workspace, id string, needs []Need) (Snapshot, error) {
+func (r *Registry) resolveAll(s *space, needs []Need, now time.Time) ([]Entry, []rates, int, error) {
+	entries, rated, held := make([]Entry, 0, len(needs)), make([]rates, 0, len(needs)), 0
+	for _, need := range needs {
+		entry, rate, err := (&resolver{r: r, s: s, local: localOf(now, need)}).resolve(need)
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		if entry.Kind == EntryHeld {
+			held++
+		}
+		entries, rated = append(entries, entry), append(rated, rate)
+	}
+	return entries, rated, held, nil
+}
+
+func (r *Registry) Prepare(workspace, id, preparer string, needs []Need) (Snapshot, error) {
 	if len(needs) > r.limits.Needs {
 		return Snapshot{}, ErrLimit
 	}
@@ -139,7 +163,7 @@ func (r *Registry) Prepare(workspace, id string, needs []Need) (Snapshot, error)
 		}
 		seen[need.ID] = true
 	}
-	if !validID(workspace) || !validID(id) || len(needs) == 0 {
+	if !validID(workspace) || !validID(id) || !validID(preparer) || len(needs) == 0 {
 		return Snapshot{}, ErrInvalid
 	}
 	copied := append([]Need{}, needs...)
@@ -147,7 +171,7 @@ func (r *Registry) Prepare(workspace, id string, needs []Need) (Snapshot, error)
 	defer r.leave()
 	s := r.workspaces[workspace]
 	if s != nil && s.snapshots[id] != nil {
-		if !sameNeeds(s.snapshots[id].needs, copied) {
+		if !sameNeeds(s.snapshots[id].needs, copied) || s.snapshots[id].snapshot.Preparer != preparer {
 			return Snapshot{}, ErrConflict
 		}
 		return copySnapshot(s.snapshots[id].snapshot), nil
@@ -155,20 +179,11 @@ func (r *Registry) Prepare(workspace, id string, needs []Need) (Snapshot, error)
 	if s != nil && len(s.snapshots) >= r.limits.Snapshots {
 		return Snapshot{}, ErrLimit
 	}
-	made := stored{needs: copied, snapshot: Snapshot{ID: id, PreparedAt: now, Entries: make([]Entry, 0, len(copied))}}
-	for _, need := range copied {
-		offset := now.Add(time.Duration(need.Offset) * time.Minute)
-		local := time.Date(offset.Year(), offset.Month(), offset.Day(), 0, 0, 0, 0, time.UTC)
-		entry, rated, err := (&resolver{r: r, s: s, local: local}).resolve(need)
-		if err != nil {
-			return Snapshot{}, err
-		}
-		if entry.Kind == EntryHeld {
-			made.snapshot.Held++
-		}
-		made.snapshot.Entries = append(made.snapshot.Entries, entry)
-		made.rates = append(made.rates, rated)
+	entries, rated, held, err := r.resolveAll(s, copied, now)
+	if err != nil {
+		return Snapshot{}, err
 	}
+	made := stored{needs: copied, rates: rated, snapshot: Snapshot{ID: id, Preparer: preparer, PreparedAt: now, Entries: entries, Held: held, State: SnapshotPrepared}}
 	made.snapshot.ContentDigest = contentDigest(workspace, made.snapshot.Entries)
 	made.snapshot.Digest = snapshotDigest(id, made.snapshot.ContentDigest)
 	r.space(workspace).snapshots[id] = &made
@@ -180,14 +195,10 @@ func (r *Registry) Snapshot(workspace, id string) (Snapshot, error) {
 		return Snapshot{}, ErrInvalid
 	}
 	r.enter()
-	s := r.workspaces[workspace]
-	var found *stored
-	if s != nil {
-		found = s.snapshots[id]
-	}
-	r.leave()
-	if found == nil {
-		return Snapshot{}, ErrNotFound
+	defer r.leave()
+	found, err := r.findSnapshot(workspace, id)
+	if err != nil {
+		return Snapshot{}, err
 	}
 	return copySnapshot(found.snapshot), nil
 }
@@ -215,7 +226,7 @@ func (r *Registry) Snapshots(workspace, after string, limit int) ([]Listed, erro
 	}
 	for _, id := range ids {
 		snap := s.snapshots[id].snapshot
-		out = append(out, Listed{ID: id, ContentDigest: snap.ContentDigest, Digest: snap.Digest})
+		out = append(out, Listed{ID: id, State: snap.State, ContentDigest: snap.ContentDigest, Digest: snap.Digest})
 	}
 	return out, nil
 }

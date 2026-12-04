@@ -235,7 +235,7 @@ func TestRandomRefetchesAgainstTheRevisionRule(t *testing.T) {
 	for round := 0; round < 400; round++ {
 		limits := testLimits()
 		limits.Revisions, limits.Attempts = 1+random.Intn(8), 1+random.Intn(20)
-		r, _ := NewRegistry(testProfile(t), limits, func() time.Time { return start })
+		r, _ := NewRegistry(testProfile(t), limits, func() time.Time { return setup })
 		k := key("USD", "KRW", "2026-11-10")
 		type revisionRef struct {
 			unit  int

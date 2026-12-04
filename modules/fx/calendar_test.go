@@ -35,12 +35,12 @@ func TestRecordCalendarRevision(t *testing.T) {
 	r, clock := open(t)
 	good := calendarInput(1)
 	view, err := r.RecordCalendarRevision("ws", "kr", good)
-	if err != nil || view.State != VersionAwaiting || !view.RecordedAt.Equal(start) || view.Approval != nil || view.From != "2026-01-01" || len(view.Holidays) != 1 {
+	if err != nil || view.State != VersionAwaiting || !view.RecordedAt.Equal(setup) || view.Approval != nil || view.From != "2026-01-01" || len(view.Holidays) != 1 {
 		t.Fatalf("recorded: %v %+v", err, view)
 	}
 	view.Weekend[0], view.Holidays[0] = 3, "2026-11-10"
 	clock.set(start.Add(time.Hour))
-	if again, err := r.RecordCalendarRevision("ws", "kr", good); err != nil || !again.RecordedAt.Equal(start) || again.Weekend[0] != 0 || again.Holidays[0] != "2026-11-09" {
+	if again, err := r.RecordCalendarRevision("ws", "kr", good); err != nil || !again.RecordedAt.Equal(setup) || again.Weekend[0] != 0 || again.Holidays[0] != "2026-11-09" {
 		t.Fatalf("an identical repeat writes nothing and a view is a copy: %v %+v", err, again)
 	}
 	change := func(apply func(*CalendarInput)) CalendarInput {
@@ -182,27 +182,28 @@ func TestRecordCalendarApproval(t *testing.T) {
 		{"a missing calendar", "ws", "none", 1, []string{"boss"}, "ok", "not_found"},
 		{"a missing revision", "ws", "kr", 3, []string{"boss"}, "ok", "not_found"},
 		{"another workspace", "other", "kr", 1, []string{"boss"}, "ok", "not_found"},
-		{"the author", "ws", "kr", 1, []string{"clerk"}, "ok", "rejected"},
-		{"the author among three", "ws", "kr", 1, []string{"boss", "auditor", "clerk"}, "ok", "rejected"},
+		{"the author", "ws", "kr", 2, []string{"clerk"}, "ok", "rejected"},
+		{"the author among three", "ws", "kr", 2, []string{"boss", "auditor", "clerk"}, "ok", "rejected"},
+		{"a revision that is no longer the highest", "ws", "kr", 1, []string{"boss"}, "ok", "rejected"},
 	}
 	for _, c := range cases {
 		if _, err := r.RecordCalendarApproval(c.workspace, c.id, c.revision, c.approvers, c.reference); kind(err) != c.want {
 			t.Errorf("%s: %v", c.name, err)
 		}
 	}
-	if view, _ := r.Calendar("ws", "kr"); view.Revisions[0].State != VersionAwaiting || view.Revisions[0].Approval != nil {
-		t.Fatalf("a refusal approved: %+v", view.Revisions[0])
+	if view, _ := r.Calendar("ws", "kr"); view.Revisions[0].Approval != nil || view.Revisions[1].State != VersionAwaiting || view.Revisions[1].Approval != nil {
+		t.Fatalf("a refusal approved: %+v", view.Revisions)
 	}
 	approvers := []string{"boss", "auditor", "cfo"}
-	view, err := r.RecordCalendarApproval("ws", "kr", 1, approvers, "ok")
-	if err != nil || view.State != VersionApproved || view.Approval == nil || len(view.Approval.Approvers) != 3 || !view.Approval.At.Equal(start) || view.Approval.Reference != "ok" {
+	view, err := r.RecordCalendarApproval("ws", "kr", 2, approvers, "ok")
+	if err != nil || view.State != VersionApproved || view.Approval == nil || len(view.Approval.Approvers) != 3 || !view.Approval.At.Equal(setup) || view.Approval.Reference != "ok" {
 		t.Fatalf("three approvers: %v %+v", err, view)
 	}
 	approvers[0] = "changed"
 	view.Approval.Approvers[1] = "changed"
 	clock.set(start.Add(time.Hour))
-	again, err := r.RecordCalendarApproval("ws", "kr", 1, []string{"boss", "auditor", "cfo"}, "ok")
-	if err != nil || again.Approval.Approvers[0] != "boss" || again.Approval.Approvers[1] != "auditor" || !again.Approval.At.Equal(start) {
+	again, err := r.RecordCalendarApproval("ws", "kr", 2, []string{"boss", "auditor", "cfo"}, "ok")
+	if err != nil || again.Approval.Approvers[0] != "boss" || again.Approval.Approvers[1] != "auditor" || !again.Approval.At.Equal(setup) {
 		t.Fatalf("an identical repeat writes nothing and keeps its own copy: %v %+v", err, again)
 	}
 	for name, c := range map[string]struct {
@@ -214,11 +215,12 @@ func TestRecordCalendarApproval(t *testing.T) {
 		"another reference": {[]string{"boss", "auditor", "cfo"}, "ok-2"},
 		"the author":        {[]string{"clerk"}, "ok"},
 	} {
-		if _, err := r.RecordCalendarApproval("ws", "kr", 1, c.approvers, c.reference); kind(err) != "conflict" {
+		if _, err := r.RecordCalendarApproval("ws", "kr", 2, c.approvers, c.reference); kind(err) != "conflict" {
 			t.Errorf("%s after an approval: %v", name, err)
 		}
 	}
-	if view, err := r.RecordCalendarApproval("ws", "kr", 2, []string{"boss"}, "ok"); err != nil || view.State != VersionApproved || len(view.Approval.Approvers) != 1 {
+	recordCalendar(t, r, "kr", calendarInput(3))
+	if view, err := r.RecordCalendarApproval("ws", "kr", 3, []string{"boss"}, "ok"); err != nil || view.State != VersionApproved || len(view.Approval.Approvers) != 1 {
 		t.Fatalf("one approver: %v %+v", err, view)
 	}
 }

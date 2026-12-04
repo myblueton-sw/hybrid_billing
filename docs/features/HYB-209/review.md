@@ -14,6 +14,7 @@ sources:
 | 1 Business-day calendar | 6242b25d | Financial, read-only, separate from the author | APPROVE WITH CONDITIONS |
 | 2a Fetch outcomes and Provider port | 536894e8 | Financial and security, read-only, separate from the author | APPROVE WITH CONDITIONS |
 | 2b Synthetic provider `modules/fxsim` | a020e351 | Financial and security, read-only, separate from the author | APPROVE WITH CONDITIONS |
+| 3a Approvals, snapshot states, recheck index, quanta | ca1bc581 | Financial and DBA, read-only, separate from the author | APPROVE WITH CONDITIONS |
 
 ## Step 1
 
@@ -69,3 +70,25 @@ sources:
   - Add the server FX-path import scan.
 
 **Checks.** Reviewer: `-race` on `modules/fx` and `modules/fxsim`, the linux/386 test build, 9 own mutants all killed. Author: 30 mutants killed, every fault end to end through the registry, 40-way concurrency. Root reran `modules/fxsim` with `-race` after the range change.
+
+## Step 3a
+
+**Scope.** `modules/fx` and `modules/fxsim`: two-person approval of every policy version and its digest, the snapshot states (`prepared`, `released`, `recheck_pending`, `stale`, `withdrawn`), the recheck index and triggers, `SetQuanta` with `quantum_mismatch`, and the step 1, 2a and 2b conditions for step 3. Step 3b (`Op`/`Restore`, format pin, replay equality) is split into its own change because 3a alone is about 2,080 changed lines.
+
+**Findings.** No released snapshot can stay released after a change that alters an amount. The index holds every observation key and fetch outcome the resolver reads, the deciding calendar, all three selection places of every need and every target currency. Every write that can change such a fact marks linked snapshots in the same locked call. A clear re-resolves and rebuilds the index, and release re-resolves under the lock, so prepared snapshots need no mark. The far-date pass (2100-01-01) covers every later read because need dates end in 2099. Policy writes mark needs dated on or after the effective date, and effective dates ascend. Approval integrity holds. Feed revisions above 1 await approval (closing 2a condition e). Approving a calendar revision that is no longer the highest is refused (root decision, closing step 1 condition 4). Deviations accepted: wider triggers than 4.8 (over-marking only), `ClearRecheck` taking the mark, `SetOffset` in the module, idempotent withdrawal, and held fixed-rate entries awaiting approval dropping their fixed-rate fields.
+
+**Limitations recorded.** Time alone never marks a snapshot: a held entry (`date_not_reached`, `month_not_ended`) that would resolve later stays held until a new snapshot or a recheck, so its lines wait and nothing is billed wrongly. The now pass is redundant: removing it is an equivalent mutant, and it costs one resolution per need.
+
+**Conditions.**
+
+- **Step 3b, before the `Op` encoding is pinned.**
+  - `MarkStale` takes the mark like `ClearRecheck`, and either checks the changed list against a re-resolution under the lock or requires Recheck's exact output for that mark.
+  - The journal records release, clear with its mark, stale with its list, withdrawal, `SetQuanta`, `SetOffset` and each triggering write with its marks.
+  - Replay rebuilds each index by re-resolving at the recorded time, or persists it, and proves equality with live state.
+- **Steps 4 and 8.** A released snapshot holding entries is not final, and held lines wait for a new snapshot (R23). Execution rechecks the snapshot state at execution and does not rely on `Convert`'s check.
+- **Step 5.**
+  - **Bound and benchmark the lock time.** Measured: release of 10,000 needs took 5.0 s under the single registry mutex. Set `Limits.Needs` from a measured budget, drop the now pass or reuse resolutions for needs that share keys, and add a timing test.
+  - **Bound index memory.** Cap the released snapshots per workspace or retire superseded ones, and report index size in reads.
+  - **Settings.** `SetQuanta` and `SetOffset` require `administer_installation` and are journaled.
+
+**Checks.** Reviewer: `-race` on `modules/fx` and `modules/fxsim`, the linux/386 test build, 12 own mutants (11 killed, the now-pass removal equivalent), and a cost measurement at 10,000 needs. Author: a state-machine property with brute-force re-resolution after every trigger, and 61 mutants (52 killed, 6 equivalent, 1 covered by the reviewer's clear-rebuild mutant, 2 not rerun).

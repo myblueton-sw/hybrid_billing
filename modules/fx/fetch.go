@@ -219,6 +219,9 @@ func (r *Registry) RecordFetchOutcome(workspace string, in FetchOutcome) (FetchA
 		a.revision = rev.input.Revision
 	}
 	s.fetches[in.Key] = append(made, a)
+	if top := s.keys[in.Key]; rev != nil || len(top) == 0 || (top[len(top)-1].state != ObservationRecorded && top[len(top)-1].state != ObservationApproved) {
+		s.markKey(in.Key)
+	}
 	return viewAttempt(a), nil
 }
 
@@ -240,6 +243,9 @@ func (r *Registry) Attempts(workspace string, key Key) ([]FetchAttemptView, erro
 }
 
 func (z *resolver) lastOutcome(key Key) string {
+	if z.fp != nil {
+		z.fp.keys[key] = true
+	}
 	if z.s == nil || len(z.s.fetches[key]) == 0 {
 		return ""
 	}

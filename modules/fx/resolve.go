@@ -18,6 +18,7 @@ type resolver struct {
 	r     *Registry
 	s     *space
 	local time.Time
+	fp    *footprint
 }
 
 type give int
@@ -37,6 +38,9 @@ func (z *resolver) fit(f exact.Fraction) error {
 }
 
 func (z *resolver) at(key Key) (give, *revision) {
+	if z.fp != nil {
+		z.fp.keys[key] = true
+	}
 	if z.s == nil {
 		return giveNone, nil
 	}
@@ -92,12 +96,22 @@ func (z *resolver) hold(entry *Entry, reason string) (Entry, rates, error) {
 	return *entry, rates{}, nil
 }
 
+func selectable(v *version) string {
+	if v.withdrawal != nil {
+		return ReasonWithdrawnInForce
+	}
+	if v.state != VersionApproved {
+		return ReasonAwaitingApproval
+	}
+	return ""
+}
+
 func (z *resolver) choose(entry *Entry, need Need, date time.Time) (*version, string) {
 	if p := z.policy(LevelCustomer, need.Customer, need); p != nil {
 		if v := p.on(date); v != nil {
 			entry.Level, entry.Policy, entry.Version = LevelCustomer, p.id, v.input.Version
-			if v.withdrawal != nil {
-				return nil, ReasonWithdrawnInForce
+			if held := selectable(v); held != "" {
+				return nil, held
 			}
 			if v.input.Method != MethodEnded {
 				entry.Reason = ReasonCustomerException
@@ -111,12 +125,16 @@ func (z *resolver) choose(entry *Entry, need Need, date time.Time) (*version, st
 		return nil, ReasonContractNotStated
 	}
 	v := p.on(date)
-	if v == nil || (v.withdrawal == nil && v.input.Method == MethodEnded) {
+	if v == nil {
 		return nil, ReasonContractNotStated
 	}
 	entry.Level, entry.Policy, entry.Version = LevelContract, p.id, v.input.Version
-	if v.withdrawal != nil {
-		return nil, ReasonWithdrawnInForce
+	if held := selectable(v); held != "" {
+		return nil, held
+	}
+	if v.input.Method == MethodEnded {
+		entry.Level, entry.Policy, entry.Version = "", "", 0
+		return nil, ReasonContractNotStated
 	}
 	if v.input.Method != MethodDefaultAllowed {
 		entry.Reason = ReasonContract
@@ -132,8 +150,8 @@ func (z *resolver) choose(entry *Entry, need Need, date time.Time) (*version, st
 		return nil, ReasonNoDefaultPolicy
 	}
 	entry.Level, entry.Policy, entry.Version = LevelMSP, p.id, v.input.Version
-	if v.withdrawal != nil {
-		return nil, ReasonWithdrawnInForce
+	if held := selectable(v); held != "" {
+		return nil, held
 	}
 	entry.Reason = ReasonMSPDefault
 	return v, ""
@@ -153,6 +171,9 @@ func (z *resolver) resolve(need Need) (Entry, rates, error) {
 	if v == nil {
 		return z.hold(&entry, reason)
 	}
+	if quantum, ok := z.r.table[need.Target]; !ok || quantum != v.input.Quantum {
+		return z.hold(&entry, ReasonQuantumMismatch)
+	}
 	in := v.input
 	entry.Method, entry.Construction, entry.Pivot, entry.Month, entry.Averaging = in.Method, in.Construction, in.Pivot, in.Month, in.Averaging
 	entry.LeastDays, entry.Rule, entry.MaxDays, entry.Calendar = in.LeastDays, in.Rule, in.MaxDays, in.Calendar
@@ -163,9 +184,6 @@ func (z *resolver) resolve(need Need) (Entry, rates, error) {
 	switch in.Method {
 	case MethodFixed:
 		entry.FixedUnit, entry.FixedValue, entry.FixedEvidence = in.Unit, in.Value, in.Evidence
-		if v.approval == nil {
-			return z.hold(&entry, ReasonAwaitingApproval)
-		}
 		entry.FixedReference = v.approval.Reference
 		_, quoted, _ = z.r.number(in.Value)
 		unit = in.Unit

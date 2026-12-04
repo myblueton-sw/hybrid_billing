@@ -344,7 +344,7 @@ func TestBusinessDayAverages(t *testing.T) {
 }
 
 func TestBusinessDayAveragesOverMonthsOfEveryLength(t *testing.T) {
-	clock := &testClock{now: start}
+	clock := &testClock{now: setup}
 	r, err := NewRegistry(testProfile(t), Limits{Keys: 1000, Revisions: 3, Policies: 4, Versions: 4, Needs: 8, Snapshots: 8, Lines: 8, Digits: 60, Page: 3, Calendars: 1, Holidays: 10, Attempts: 5}, clock.read)
 	if err != nil {
 		t.Fatal(err)
@@ -496,7 +496,7 @@ func TestACalendarApprovedWhileASnapshotIsPrepared(t *testing.T) {
 		go func() {
 			defer group.Done()
 			<-gate
-			snap, _ = r.Prepare("ws", "run", []Need{need("n", "USD", "KRW", "2026-11-09")})
+			snap, _ = ready(r).Prepare("ws", "run", "preparer", []Need{need("n", "USD", "KRW", "2026-11-09")})
 		}()
 		go func() {
 			defer group.Done()

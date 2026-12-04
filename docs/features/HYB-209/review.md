@@ -13,6 +13,7 @@ sources:
 | Design | aadd947c, fa732453 | Financial, tenant, public contract, DBA, security | FAIL (B1) -> PASS WITH CONDITIONS; recorded in the design, sections 12 and 12.2 |
 | 1 Business-day calendar | 6242b25d | Financial, read-only, separate from the author | APPROVE WITH CONDITIONS |
 | 2a Fetch outcomes and Provider port | 536894e8 | Financial and security, read-only, separate from the author | APPROVE WITH CONDITIONS |
+| 2b Synthetic provider `modules/fxsim` | a020e351 | Financial and security, read-only, separate from the author | APPROVE WITH CONDITIONS |
 
 ## Step 1
 
@@ -47,3 +48,24 @@ sources:
 **Checks.** Reviewer: `go test -race -count=1 ./modules/fx/...`, the linux/386 test build, `gofmt`, `go vet`, 18 own mutants (17 killed, one equivalent). Author: 38 mutants (37 killed, one equivalent), fetch and revision properties against a model, reference properties extended with attempts.
 
 **Not checked.** Server and full-repository tests (no server file changed).
+
+## Step 2b
+
+**Scope.** `modules/fxsim`: Go-literal fixtures from a deterministic generator with a pinned digest, the fault plan, and the source scan, against section 7.2 (2b) and the step 2a condition for 2b.
+
+**Findings.** fxsim cannot produce a rate the fixture does not define. Its only other value is the one a `changed` fault names: positive and canonical, served from the second call as revision 2 awaiting approval. Every faulted answer is refused by `fx.Fetch` and holds. The provider is deterministic and race-free, and has no network, file, randomness or clock access. Deviations accepted: the generator instead of a table, `wrong_unit` added, value faults on an unpublished day leaving it unpublished, and an immediate timeout.
+
+**Applied before merge (condition 1).** A known pair on a date outside the fixture range was answered `not_published`, which claims something the fixture does not say. Under the module-only `previous_recorded` rule it could also fall back onto the last fixture day. Such dates are now `refused` and hold `rate_fetch_failed`, like an unserved pair.
+
+**Conditions.**
+
+- **Step 3.** The `changed` fault's revision 2 marks linked released snapshots.
+- **Step 5.** `fx_provider = synthetic` is an installation setting under `administer_installation`, journaled and shown on reads. It is refused unless the installation is itself a synthetic or sample installation, and is tested both ways. Otherwise one setting could open the R26 release gate in a real installation.
+- **Step 6.**
+  - Construct fxsim only when the setting is `synthetic`.
+  - Only `Fetch` output reaches `RecordFetchOutcome`.
+  - Never log the provider's error text.
+  - Enforce a per-call deadline.
+  - Add the server FX-path import scan.
+
+**Checks.** Reviewer: `-race` on `modules/fx` and `modules/fxsim`, the linux/386 test build, 9 own mutants all killed. Author: 30 mutants killed, every fault end to end through the registry, 40-way concurrency. Root reran `modules/fxsim` with `-race` after the range change.

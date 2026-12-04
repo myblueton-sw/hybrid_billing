@@ -1,0 +1,115 @@
+---
+type: DesignRecord
+title: HYB-201 step 13 VM history screen plan
+description: Placement, layout, states, copy, command flows and sub-steps for the VM history screens of HYB-201 step 13 in B02 Metering and asset history, from the read-only ui-designer proposal of 2026-12-04, with root decisions on the open items.
+status: draft
+ticket: HYB-201
+updated: 2026-12-04
+tags: [HYB-201, W-13, vmhistory, screens, B02]
+sources:
+  - resource: design.md
+---
+
+# HYB-201 step 13 VM history screen plan
+
+This plan is a design proposal. It is not a rendered review and not owner screen acceptance; the owner verifies the screens (HYB-451).
+
+## 1. Facts that shape the plan
+
+- F1. No runtime path creates VM sources: `queueVMCollection` has no non-test caller and `vmhistory.collect` is not wired. A running server shows only the empty state.
+- F2. No read lists pending aggregate proposals or their digests; only the proposer receives the digest, so a second administrator cannot approve from the screen.
+- F3. The attribution read carries no record digest, which `vmhistory.energy_take` requires.
+- F4. No read the session can reach exposes `vm_billing_zone`, whether the source is synthetic, or which of the two vm history rights the viewer holds.
+- F5. `coverage_unavailable`, `use_pending`, `aggregate_not_due`, `quantity_unavailable` and `energy_unavailable` all reach the console as `dependency_unavailable`. `PoolCoverage` is unwired, so every energy take is refused today; `energy_charge` defaults to off.
+- F6. The source id is `provider:account`, so `synthetic-vcenter:` identifies the synthetic source.
+- F7. `CommandPanel` refuses past `datetime` values; day and period values go in as `fixed` values shown as `facts`.
+
+## 2. Placement
+
+| Screen | Gets | Why |
+|---|---|---|
+| B02 Metering and asset history (`/meters`, under S04) | The VM history workbench. Tabs in workflow order: `collection` (new, default), `assets`, `intervals` labelled "Daily usage records", `attribution` (new), `statements` (new), `capacity` (new, installation workspace only). | Its purpose is asset history, intervals, attribution and gaps; one screen in task order keeps the flow self-explaining. |
+| S01 Connections | One line in a `synthetic-vcenter` connection's detail linking to B02 `?view=collection&source=…`. | S01 owns connections; collection health stays with the VM source data. |
+| S04 Source data | Nothing new; it stays B02's navigation parent. | VM history is not cost rows. |
+| P06 Demo and scenarios | Nothing in step 13. | P06 is an unbound preview. |
+
+In live mode B02 hides the preview tabs `gaps` and `meters`; their content moves into the asset detail, and deep links with `view=gaps` or `view=meters` open `assets`. Navigation: Costs and allocation › Source data › Metering and asset history › tab.
+
+## 3. Shared layout
+
+- Full viewport width; gutters 32 / 24 / 16; prose at most 72ch (60ch in Arabic). Fields `repeat(auto-fill, minmax(14rem, 20rem))`, dates 12rem, buttons 44 px (36 px in rows under a fine pointer).
+- Rhythm: header to rights line 24, rights line to work summary 16, summary to tabs 24, tabs to lead 24, sections 32 (24 below 1024), heading to content 12, summary line to table 8.
+- Type: title 24/32 (20/28 below 768), h2 18/24 600 with `.section-rule`, h3 16/24 600, body 16/24, secondary 14/20 muted. Ids, digests, codes and times in mono 14/20 inside `<bdi dir="ltr">`. Numbers in `.cell-num`, end-aligned, tabular, unit in the column header only.
+- Header: title plus a neutral tag "Synthetic data — not countable" for a synthetic source. A rights line names only the clauses the viewer holds: "You can view VM history. You can propose and approve daily usage records (Approve VM history changes). You can record attribution, take energy uses and seal statements (Record VM billing)."
+- The rights line follows the sources read's `rights` booleans, which say only what the commands will accept apart from step-up and trust hold (approval only in the installation workspace); the command still rechecks.
+- The header shows the sources read's `billing_zone`, the zone in effect now, and `billing_zone_next` when an approved change is due. Day lists, drafts and seals cut each day's edges by the zone in effect on that day, which can differ from the header.
+- Source bar: a select only with more than one source; otherwise "Source: `<id>`".
+- Work summary `.kpi-strip` (4 / 2 / 1 columns), each cell linking to its tab: Windows at risk, Proposals awaiting approval, Records waiting for an energy use, Stale energy uses. Zero reads "None"; unknown reads "Not available" with its reason.
+- Tabs use the shared `.tab-list`; each tab opens with a lead paragraph giving its purpose and next step.
+- Master–detail at 1280 px and wider (list 1/3, min 22rem); a step view below; `.row-list` cards at 640 px and narrower.
+- Energy is shown in MJ by moving the decimal point of the exact µJ string twelve places and trimming trailing zeros (formatting only); kWh appears only where the server supplies the floored line, with "1 kWh = 3.6 MJ." stated once. Seconds are grouped integers with a secondary "24 h 0 min"; byte-seconds and vCPU-seconds stay exact in base units.
+
+### Shared states
+
+| State | Treatment |
+|---|---|
+| Loading | "Loading {list}…" with a static skeleton and `aria-busy`. |
+| 403 | "Denied: you cannot view Metering and asset history. Viewing needs Approve VM history changes or Record VM billing." |
+| 404 | "This {source/asset/host} is not in this workspace, or it does not exist." with "Choose another source". |
+| 503 | "VM history is unavailable right now. Nothing is shown rather than partial data." with "Try again"; for uses, "Energy uses are unavailable right now." |
+| 422 on attribution of a VM | "Attribution is shown for hosts only. Choose a host." |
+| Synthetic | Page tag, and in results: "Synthetic source — never countable for billing." |
+| Unknown code | Shown in mono, never dropped. |
+
+## 4. Panels
+
+- `collection` (checkpoints). Lead: "Each stream is collected per UTC day in windows. A window must be fetched before the source discards it. Next: review assets and usage." Facts: source retention, window lag, server time. Streams table: Stream 16, Applied up to 18, Windows at risk 12, At-risk range 24, Expired windows 12, State 18 ("Needs action: {n} windows will be lost if collection does not reach them by {until}.", "Note: {n} windows expired at the source. Results over them are Incomplete.", "No windows at risk"). A disclosure lists expired windows; a muted line says days waiting for permission to resume and refused windows are not shown yet.
+- `assets` (assets, asset, usage). Lead: "Review what each VM and host was, where it ran and what it used. Only Complete and Settled results can be billed. Next: propose daily usage records." List: Asset 50, Kind 18, Lifetime 32, cursor pager, no client filters. Detail: facts; usage form (From, To, default the previous whole UTC day) with results Measure 18, Result 14, Covered (s) 12, Not covered (s) 12, Amount 16, Reasons 28 using "Complete — billable", "Settled — billable; {n} s settled", "Incomplete — not billable", "No data in this period"; configuration entries (Organisation key, Seconds, vCPU-seconds, Memory byte-seconds, Disk byte-seconds; the `None` entry reads "No organisation key — never billed"); energy counters; spans, placements and counters tables with their cursors; links to the asset's daily usage records and, for hosts, attribution.
+- `intervals` "Daily usage records" (aggregates, proposals). Lead: "A daily usage record freezes one asset's usage for one billing-zone day. One administrator proposes it and another approves it. Next: record host energy attribution." Awaiting approval first (Proposal, Asset, Day, Proposed by, Proposed at, Result, Action: "Review and approve" or, for one's own, "Withdraw" with "You proposed this; another administrator must approve it."), fingerprint in the O03 form; then Propose (Asset, Day, "Review proposal"); then Approved records (Day, Revision, State, Standing, Configuration, Energy, Approved by, Approved at; `superseded_pending` reads "Needs action: Changed after approval — a new revision is needed.", `raw_evicted` reads "Raw readings removed — record no longer usable.").
+- `attribution` "Host energy attribution" (attribution, uses). Lead: "Each host's daily energy is split among organisations by allocated vCPU time. Idle energy is borne by the service provider and takes every rounding remainder. Recording a day takes an energy use, so the same host energy is never billed twice. Next: prepare usage statements." Notes for energy charge off and for the overlap checks. Form: Host, First day, Last day (up to 31 days). Day table: Day, Record, State, Host energy (MJ), Idle (MJ), Unattributed (MJ), Energy use, Action (Record attribution, Take energy use, Release use), with a shares disclosure showing server values only. Energy uses table and a "Needs action" list of unreconciled items.
+- `statements` "Usage statements" (drafts, sealed lists). Lead: "Prepare a statement for one organisation and whole billing-zone days, check the draft, then seal it. Sealing records exactly the draft you checked." Prepare: kind (Energy (kWh) / Capacity (vCPU, memory and disk hours)), Organisation, First day, Last day ("Whole days in the billing zone {zone}"). Draft panel "Draft — not sealed" with lines (Line, Quantity, Unit, Not billed (remainder): "Less than one 0.000001 {unit} step; kept on the statement, never carried."), the disk line note "What allocated disk means is not decided yet; no consumer uses this line.", citations and exclusions (temporary reasons marked "Blocks sealing"). A blocked readiness line disables Seal; otherwise "Seal statement". Sealed statements list with withheld and superseded notes.
+- `capacity` "Profile and capacity" (installation workspace only): profile facts and a capacity table (Item, Used, Bound, Share; MiB with exact bytes).
+
+## 5. Command flows
+
+All commands use the shared `CommandPanel`, target `vm-source:<source>`, carry rationale and step-up, pass chosen values as `fixed` shown as `facts`, and generate ids once per panel open (`agg-`, `attr-`, `stmt-`, `qst-` + day + 6 random hex) so retries are idempotent.
+
+| Action | Command | Fixed | Notes |
+|---|---|---|---|
+| Propose daily usage record | `aggregate_propose` | proposal, asset, day | Two-person note |
+| Approve | `aggregate_approve` | proposal, digest | Needs the proposals read |
+| Withdraw | `aggregate_withdraw` | proposal | |
+| Record attribution | `attribution_record` | record, host, day | `use_pending` success is an outcome, not an error |
+| Take energy use | `energy_take` | record, digest | Needs the attribution digest |
+| Release use | `energy_release` | use | "Releasing frees this host time for another consumer. It is refused while a sealed statement cites the use." |
+| Seal energy statement | `statement_seal` | organization, from, to, digest | Editable `statement` id |
+| Seal capacity statement | `quantity_seal` | organization, from, to, digest | Editable `statement` id |
+
+Seal note: "Sealing records exactly this draft, fingerprint `{short}`. The server prepares the draft again and seals only if the fingerprint still matches; otherwise nothing is sealed. A sealed statement cannot be changed or unsealed here. Corrections need two administrators and are not available yet."
+
+Refusal copy: `evidence_stale` on seal "Not sealed: the draft changed after you prepared it. Prepare the draft again, check it, then seal." with "Prepare draft again"; on take "Not taken: the attribution record changed since you loaded it. Reload the day and try again."; `invalid_stage` per command (seal: a cited day is already sealed, the facts changed, the organisation is unknown, or the profile bills used capacity; record: the day is blocked or no longer matches; take: unknown or superseded record or the host time is already used; release: cited by a sealed statement or not in this source; approve: no longer waiting or a fact is in use); `prerequisite_failed` "Not sent: a limit was reached (too many days, hosts or VMs in one statement, or the journal budget is full). Seal a shorter period or fewer hosts. If the journal is full, an installation administrator must raise its capacity (Profile and capacity)."; `revision_conflict` on seal as a field error "This statement ID is already used in this workspace. Choose another.", otherwise "Not sent: the data changed while you were working. Reload and try again."; `permission_denied` names the missing right; `dependency_unavailable` "Not sent: a required check or service is unavailable right now. The day may still be collecting or not yet due, an energy use may be missing, or an overlap check may not be connected. Nothing changed. Try again later." with "Try again"; `approval_stale` "Not approved: the proposal changed after you loaded it. Review it again."
+
+Outcomes: "Proposed: daily usage record {id}. Another administrator must approve it.", "Approved: {asset}, {day}.", "Recorded: {record}; energy use taken.", "Recorded: {record}; the energy use was not taken ({code}). Take it from this row when the check is available.", "Recorded: {record}; no energy use expected (energy charge off).", "Taken: {use}.", "Released: {use}.", "Sealed: {statement} for {organisation}, {period}."
+
+## 6. Sub-steps
+
+| Step | Scope | Review |
+|---|---|---|
+| 13a | Server, additive: pending proposals read with digests; `digest` per attribution record; `billing_zone`, `synthetic` and the viewer's two rights on the sources read; the reason behind `dependency_unavailable` where it can be named without leaking another workspace. | Public-contract and tenant review |
+| 13b | B02 live switch, client reads, exact formatters, header, rights line, work summary, tabs, `collection`, `assets` | ui-designer review |
+| 13c | `intervals`: proposals, propose, approve, withdraw, approved records | ui-designer review |
+| 13d | `attribution`: days, record, take, release, uses, needs action | ui-designer review |
+| 13e | `statements`: drafts, seals, sealed lists, superseded, withheld | ui-designer and financial review |
+| 13f | `capacity`, S01 link, `screens.json` tabs, navigation label, glossary entries, screen item ids | ui-designer and TW review |
+
+Corrections of sealed statements and un-claiming change billing amounts and need their own design and an independent financial review; step 13 shows them as not available yet.
+
+## 7. Terminology drafts
+
+EN terms: Daily usage record (aggregate), Usage statement (Energy / Capacity), Seal statement / Sealed, Host energy attribution, Idle (borne by the service provider), Unattributed, Energy use, Not billed (remainder), Fingerprint (digest), Applied up to / Windows at risk / Expired windows, Complete — billable / Settled — billable / Incomplete — not billable, Synthetic data — not countable, Billing zone. Korean and Arabic drafts need TW and native-language review. "Usage statement" conflicts with the glossary's `statements` (진술) and I01 internal statements (내부 명세); "Seal" carries the open 봉인 versus 확정 question; both are resolved in 13f.
+
+## 8. Root decisions
+
+- Populated states (F1): render tests with fixtures cover the populated states; owner browser verification of populated states is recorded NOT_RUN until collection is wired. No sample VM seed is added, because it would be a new data path needing its own review.
+- The tab structure, MJ display, generated ids, nothing in P06 and S04, and moving `gaps` and `meters` into the asset detail are root defaults that the owner judges at screen acceptance.
+- External domain references (VMware Aria Operations showback, Stripe draft and finalize, GOV.UK check answers) were named from general knowledge and are fetched and recorded before 13b implementation.

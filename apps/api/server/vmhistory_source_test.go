@@ -19,7 +19,7 @@ func TestOnlyListedFilesImportTheVMHistoryModules(t *testing.T) {
 			"apps/api/server/vmcollect.go": true, "apps/api/server/vmwindow.go": true, "apps/api/server/vmshares.go": true,
 			"apps/api/server/energyusejournal.go": true, "apps/api/server/vmenergy.go": true, "apps/api/server/vmstatement.go": true,
 			"apps/api/server/vmhistorycmds.go": true, "apps/api/server/vmproposals.go": true, "apps/api/server/vmchanges.go": true, "apps/api/server/vmreads.go": true,
-			"apps/api/server/vmqstatement.go": true},
+			"apps/api/server/vmqstatement.go": true, "apps/api/server/vmscreenreads.go": true},
 		"vcentersim": {"apps/api/server/connectorsettings.go": true, "apps/api/server/vmcollect.go": true, "apps/api/server/vmwindow.go": true},
 		"energyuse": {"apps/api/server/energyusejournal.go": true, "apps/api/server/vmenergy.go": true, "apps/api/server/vmhistoryjournal.go": true,
 			"apps/api/server/vmbilling.go": true},

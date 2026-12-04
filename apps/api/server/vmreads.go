@@ -86,20 +86,25 @@ func vmList[T any](items []T) []any {
 }
 
 func (s *Server) vmReader(w http.ResponseWriter, r *http.Request, installation bool, params ...string) (string, *vmhistory.Registry, bool) {
+	workspace, registry, _, ok := s.vmReaderHeld(w, r, installation, params...)
+	return workspace, registry, ok
+}
+
+func (s *Server) vmReaderHeld(w http.ResponseWriter, r *http.Request, installation bool, params ...string) (string, *vmhistory.Registry, map[string]bool, bool) {
 	request := r.Header.Get("X-Request-Id")
 	found, ok := s.lookup(r)
 	if !ok {
 		failCode(w, commands.Unauthenticated, request)
-		return "", nil, false
+		return "", nil, nil, false
 	}
 	if !sameToken(r.Header.Get(csrfHeader), found.csrf) {
 		fail(w, http.StatusForbidden, CodeCSRF, request)
-		return "", nil, false
+		return "", nil, nil, false
 	}
 	answer, code := s.access(found)
 	if code != "" {
 		failCode(w, code, request)
-		return "", nil, false
+		return "", nil, nil, false
 	}
 	for name := range r.URL.Query() {
 		known := false
@@ -108,29 +113,29 @@ func (s *Server) vmReader(w http.ResponseWriter, r *http.Request, installation b
 		}
 		if !known {
 			failCode(w, commands.InvalidRequest, request)
-			return "", nil, false
+			return "", nil, nil, false
 		}
 	}
-	workspace, allowed, unavailable := answer.Workspace(), false, false
+	workspace, allowed, unavailable, held := answer.Workspace(), false, false, map[string]bool{}
 	for _, right := range gate.VMHistoryRights() {
 		decision := s.gate.Decide(gate.Answer(answer), ConsoleClient, gate.Request{Action: right, Kind: gate.InstallationKind, Resource: gate.Resource{WorkspaceID: workspace}})
-		allowed = allowed || decision.Allowed
+		allowed, held[string(right)] = allowed || decision.Allowed, decision.Allowed
 		unavailable = unavailable || decision.Code == gate.AuthorityUnavailable
 	}
 	switch {
 	case !allowed && unavailable:
 		failCode(w, commands.AuthorityUnavailable, request)
-		return "", nil, false
+		return "", nil, nil, false
 	case !allowed, installation && workspace != s.bootWorkspace:
 		failCode(w, commands.PermissionDenied, request)
-		return "", nil, false
+		return "", nil, nil, false
 	}
 	registry := s.vmRegistry()
 	if registry == nil {
 		failCode(w, commands.DependencyUnavailable, request)
-		return "", nil, false
+		return "", nil, nil, false
 	}
-	return workspace, registry, true
+	return workspace, registry, held, true
 }
 
 func vmReadFailure(w http.ResponseWriter, err error, request string) {
@@ -174,7 +179,7 @@ func (s *Server) readVMSources(w http.ResponseWriter, r *http.Request) {
 	request := r.Header.Get("X-Request-Id")
 	s.domain.RLock()
 	defer s.domain.RUnlock()
-	workspace, registry, ok := s.vmReader(w, r, false)
+	workspace, registry, held, ok := s.vmReaderHeld(w, r, false)
 	if !ok {
 		return
 	}
@@ -183,7 +188,13 @@ func (s *Server) readVMSources(w http.ResponseWriter, r *http.Request) {
 		vmReadFailure(w, err, request)
 		return
 	}
-	writeJSON(w, http.StatusOK, request, map[string]any{"sources": vmList(sources), "server_revision": s.Revision()})
+	held[string(gate.ApproveVMHistoryChanges)] = held[string(gate.ApproveVMHistoryChanges)] && workspace == s.bootWorkspace
+	zone, next, err := s.vmBillingZone(registry, workspace)
+	if err != nil {
+		vmReadFailure(w, err, request)
+		return
+	}
+	writeJSON(w, http.StatusOK, request, map[string]any{"sources": vmSourceRows(sources), "billing_zone": zone, "billing_zone_next": next, "rights": held, "server_revision": s.Revision()})
 }
 
 func (s *Server) readVMAssets(w http.ResponseWriter, r *http.Request) {
@@ -312,7 +323,7 @@ func (s *Server) readVMAttribution(w http.ResponseWriter, r *http.Request) {
 		vmReadFailure(w, err, request)
 		return
 	}
-	writeJSON(w, http.StatusOK, request, map[string]any{"days": vmList(days), "server_revision": s.Revision()})
+	writeJSON(w, http.StatusOK, request, map[string]any{"days": vmAttributionRows(days), "server_revision": s.Revision()})
 }
 
 func (s *Server) readVMCheckpoints(w http.ResponseWriter, r *http.Request) {

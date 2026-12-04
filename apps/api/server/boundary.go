@@ -153,6 +153,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/vmhistory/sources/{source}/assets/{id}", s.readVMAsset)
 	mux.HandleFunc("GET /api/v1/vmhistory/sources/{source}/assets/{id}/usage", s.readVMUsage)
 	mux.HandleFunc("GET /api/v1/vmhistory/sources/{source}/assets/{id}/aggregates", s.readVMAggregates)
+	mux.HandleFunc("GET /api/v1/vmhistory/sources/{source}/proposals", s.readVMProposals)
 	mux.HandleFunc("GET /api/v1/vmhistory/sources/{source}/hosts/{id}/attribution", s.readVMAttribution)
 	mux.HandleFunc("GET /api/v1/vmhistory/sources/{source}/checkpoints", s.readVMCheckpoints)
 	mux.HandleFunc("GET /api/v1/vmhistory/sources/{source}/statements", s.readVMStatements)

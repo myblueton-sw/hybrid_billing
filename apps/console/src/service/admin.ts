@@ -731,6 +731,8 @@ export type CommandId =
   | "contract.withdraw"
   | "contract.evidence"
   | "contract.settle"
+  | "contract.settle_approve"
+  | "contract.settle_withdraw"
   | "contract.reopen"
   | "installation.approve"
   | "installation.withdraw"

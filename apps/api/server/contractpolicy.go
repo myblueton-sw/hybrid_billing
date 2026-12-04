@@ -42,11 +42,11 @@ func statedVersion(f map[string]string, today contracts.Day) (contracts.Policy, 
 	return policy, ""
 }
 
-func (s *Server) lastCaptured(workspace, contract string) (contracts.Day, error) {
-	last := contracts.Day{}
+func (s *Server) capturedUntil(workspace, contract string) (contracts.Day, error) {
+	until := contracts.Day{}
 	p := s.chargeProducer
 	if p == nil {
-		return last, nil
+		return until, nil
 	}
 	for key := range p.captureBindings {
 		if key[0] != workspace {
@@ -54,20 +54,20 @@ func (s *Server) lastCaptured(workspace, contract string) (contracts.Day, error)
 		}
 		owned, err := p.captureBinding(workspace, key[1])
 		if err != nil {
-			return last, err
+			return until, err
 		}
 		if owned.Binding.Contract != contract {
 			continue
 		}
 		day, ok := parseContractDay(owned.Binding.To)
 		if !ok {
-			return last, errCandidateInvalid
+			return until, errCandidateInvalid
 		}
-		if last.Before(day) {
-			last = day
+		if until.Before(day) {
+			until = day
 		}
 	}
-	return last, nil
+	return until, nil
 }
 
 func (s *Server) policyChecks(m *contractMeta, v contractView, policy contracts.Policy) error {
@@ -84,11 +84,11 @@ func (s *Server) policyChecks(m *contractMeta, v contractView, policy contracts.
 	if !policy.From.PeriodStart(current.Cycle) {
 		return refuse(commands.InvalidRequest, "from")
 	}
-	last, err := s.lastCaptured(m.workspace, m.id)
+	until, err := s.capturedUntil(m.workspace, m.id)
 	switch {
 	case err != nil || s.faulty("contract-captured"):
 		return refuse(commands.DependencyUnavailable)
-	case last.Valid() && !last.Before(policy.From):
+	case policy.From.Before(until):
 		return refuse(commands.InvalidStage)
 	case !s.bindingOf(m, v.events).bound(), roomOf(s.lifecycleLimits, v.records).full(false):
 		return refuse(commands.PrerequisiteFailed)

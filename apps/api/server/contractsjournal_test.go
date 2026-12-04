@@ -65,7 +65,7 @@ func (f world) contractHistory(a actor) {
 	ok(f.t, "reopen", f.run(a, "contract.reopen", "sample-contract-04", map[string]string{"reason": "late_credit"}))
 	ok(f.t, "secured", f.run(a, "contract.evidence", "sample-contract-04", map[string]string{"kind": "secured", "reference": f.held("final-04b"), "covered_until": "2026-08-01"}))
 	ok(f.t, "secured again", f.run(a, "contract.evidence", "sample-contract-04", map[string]string{"kind": "secured", "reference": f.held("final-04c"), "covered_until": "2026-08-01"}))
-	ok(f.t, "settle", f.run(a, "contract.settle", "sample-contract-04", map[string]string{"as_of": "2026-11-16"}))
+	ok(f.t, "settle", f.settleBoth(a, f.as(Admin2Login), "sample-contract-04", "2026-11-16"))
 	if gap["write"] == "" {
 		f.t.Fatal("no gap write")
 	}
@@ -79,10 +79,15 @@ func TestContractsRestartReproducesEveryReadByteForByte(t *testing.T) {
 	want := f.contractReads(root)
 	f.must(f.s.Close())
 	entries := contractJournalEntries(t, dir)
-	if len(entries) != 1+8+10 || entries[0].Kind != recordContractSettings {
+	if len(entries) != 1+8+11 || entries[0].Kind != recordContractSettings {
 		t.Fatalf("records %d, first %s", len(entries), entries[0].Kind)
 	}
-	for index, entry := range entries[9:] {
+	proposed, approved := contractCommandOf(t, entries[18]), contractCommandOf(t, entries[19])
+	if proposed.Actor != SampleAdmin || proposed.Op != nil || proposed.Proposal.Decision != proposalProposed || approved.Actor != SampleAdmin2 || approved.Op == nil ||
+		approved.Op.Record.Kind != contracts.WriteSettle || approved.Proposal.Decision != proposalApproved {
+		t.Errorf("settlement records %s / %s", entries[18].Body, entries[19].Body)
+	}
+	for index, entry := range entries[9:18] {
 		command := contractCommandOf(t, entry)
 		if command.Actor != SampleAdmin || command.Reason != "sample reason" || command.Op == nil || command.Contract != nil || len(command.Revisions) > 0 {
 			t.Errorf("command %d: %s", index, entry.Body)

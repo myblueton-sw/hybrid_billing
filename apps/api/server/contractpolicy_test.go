@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"math/rand"
 	"net/http"
 	"testing"
 	"time"
@@ -149,5 +150,42 @@ func TestAPolicyApprovalRechecksTheContractLive(t *testing.T) {
 	}
 	if policies, _ := f.s.lifecycles.Policies(SampleWorkspace, "sample-contract-01", 2); len(policies) != 1 {
 		t.Errorf("a refused or closed policy was written %+v", policies)
+	}
+}
+
+func TestThePolicyGuardTreatsACaptureEndAsExclusiveProperty(t *testing.T) {
+	f := setup(t, SeedSample).ready()
+	m := f.s.contracts.get(SampleWorkspace, "sample-contract-01")
+	v, err := f.s.contractRead(SampleWorkspace, m.id, contractToday(f.s.clock()))
+	f.must(err)
+	rng := rand.New(rand.NewSource(1797))
+	accepted, refused := 0, 0
+	for draw := 0; draw < 400; draw++ {
+		from := contractDay(2027, 1+rng.Intn(4), 1)
+		to := mustAdd(from, rng.Intn(121)-60)
+		switch draw {
+		case 0:
+			to = from
+		case 1:
+			to = mustAdd(from, 1)
+		case 2:
+			to = mustAdd(from, -1)
+		}
+		f.s.chargeProducer.captureBindings = nil
+		f.captured(m.id, "cap-guard", to.String())
+		policy := *defaultContractPolicy()
+		policy.From = from
+		got := f.s.policyChecks(m, v, policy)
+		if want := !from.Before(to); (got == nil) != want {
+			t.Fatalf("draw %d: a policy from %s against a capture ending before %s answered %v", draw, from, to, got)
+		}
+		if got == nil {
+			accepted++
+		} else {
+			refused++
+		}
+	}
+	if accepted < 100 || refused < 100 {
+		t.Fatalf("vacuous: %d accepted, %d refused", accepted, refused)
 	}
 }

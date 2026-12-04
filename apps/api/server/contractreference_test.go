@@ -149,7 +149,7 @@ func TestSettlementRechecksTheLatestSecuredReference(t *testing.T) {
 	f.code(t, "no evidence registry", f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-11-30"}), http.StatusServiceUnavailable, string(commands.DependencyUnavailable))
 	f.s.preserve = saved
 	ok(t, "a new held reference", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": f.held("final-03c"), "covered_until": "2026-10-01"}))
-	ok(t, "settle", f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-11-30"}))
+	ok(t, "settle", f.settleBoth(root, f.as(Admin2Login), id, "2026-11-30"))
 }
 
 func TestAGapOwnerIsRecheckedAtRead(t *testing.T) {

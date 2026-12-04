@@ -23,6 +23,7 @@ var contractCommandRights = map[string]gate.Action{
 	"contract.void":           gate.OperateContractLifecycle,
 	"contract.change_propose": gate.OperateContractLifecycle, "contract.change_withdraw": gate.OperateContractLifecycle, "contract.change_approve": gate.ApproveContractChanges,
 	"contract.policy_propose": gate.OperateContractLifecycle, "contract.policy_withdraw": gate.OperateContractLifecycle, "contract.policy_approve": gate.ApproveContractChanges,
+	"contract.settle_withdraw": gate.OperateContractLifecycle, "contract.settle_approve": gate.ApproveContractChanges,
 }
 
 func contractShapeFields() map[string]map[string]string {
@@ -43,6 +44,7 @@ func contractShapeFields() map[string]map[string]string {
 		"contract.policy_propose": {"contract": "c", "from": "2027-01-01", "day_basis": "actual_days", "suspended": "skip_suspended", "remainder": "credit_on_approval",
 			"grace_days": "60", "billing_cycle": "monthly"},
 		"contract.policy_approve": {"contract": "c", "digest": "d"}, "contract.policy_withdraw": {"contract": "c", "digest": "d"},
+		"contract.settle_approve": {"contract": "c", "digest": "d"}, "contract.settle_withdraw": {"contract": "c", "digest": "d"},
 	}
 }
 

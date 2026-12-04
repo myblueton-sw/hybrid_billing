@@ -6,6 +6,7 @@ import {
   actionOf, activeFilters, actorText, addDays, clearDraft, countText, coversEnd, dayProblem, draftOf, filtersOf, merged, queryOf, forget, idProblem, keepDraft,
   keepsAttempt, knownBlockers, legalEntities, lifecycleBounds, minDay, offered, openGaps, pendingFor, pendingNow, periodOf, react, reasonTooLong, revisionText,
   setScope, settle, settleBounds, discard, bodyFor, commandFor, controlFor, canWithdraw, endPassed, spanDays, utf8Bytes, validDay, withdrawable,
+  blockerOf, decisionBody, pendingSettlement, permitted, rightFor, settlementChoices,
 } from "./live-model";
 import { k, tables } from "./live-copy";
 
@@ -260,4 +261,43 @@ test("a step-up refusal or cancellation keeps the attempt and the form", () => {
     assert.equal(react(f, []), "reauth");
     assert.equal(keepsAttempt(react(f, [])), true);
   }
+});
+
+test("contract actions are offered only with the reader's own right", () => {
+  const d = contractDetailOf({ viewer_rights: { operate_contract_lifecycle: true, record_contract_evidence: "yes", approve_contract_changes: false },
+    actions: { "contract.settle": { allowed: true, blocked: "" }, "contract.evidence.secured": { allowed: true, blocked: "" } } });
+  assert.equal(rightFor("contract.settle"), "operate_contract_lifecycle");
+  assert.equal(rightFor("contract.evidence.missing"), "record_contract_evidence");
+  assert.equal(permitted(d, "contract.settle"), true);
+  assert.equal(permitted(d, "contract.evidence.secured"), false, "only a boolean true grants a right");
+  assert.equal(blockerOf(d, "contract.evidence.secured"), "no_right");
+  assert.equal(blockerOf(d, "contract.settle"), "");
+  assert.equal(permitted(null, "contract.settle"), false);
+  assert.equal(permitted(contractDetailOf({}), "contract.settle"), false, "no rights read means no action");
+});
+
+test("a pending settlement proposal offers approve and withdraw only to the right person", () => {
+  const row = (over: object) => ({ kind: "settle", state: "proposed", digest: "d1", proposer: "u1", settle: { contract_sequence: 3, as_of: "2026-11-30" }, ...over });
+  const approver = contractDetailOf({ proposals: [row({ kind: "policy" }), row({ viewer_may_approve: true })] });
+  const p = pendingSettlement(approver);
+  assert.equal(p?.digest, "d1");
+  assert.deepEqual(settlementChoices(p), ["contract.settle_approve"]);
+  assert.deepEqual(decisionBody("c3", p!), { contract: "c3", digest: "d1" });
+  assert.deepEqual(settlementChoices(pendingSettlement(contractDetailOf({ proposals: [row({ viewer_may_withdraw: true })] }))), ["contract.settle_withdraw"]);
+  assert.deepEqual(settlementChoices(pendingSettlement(contractDetailOf({ proposals: [row({ viewer_may_approve: "true" })] }))), []);
+  for (const odd of [row({ state: "approved" }), row({ digest: "" }), row({ settle: null }), row({ kind: "settlement" })]) {
+    assert.equal(pendingSettlement(contractDetailOf({ proposals: [odd] })), undefined, JSON.stringify(odd));
+  }
+  assert.equal(pendingSettlement(null), undefined);
+  assert.deepEqual(settlementChoices(undefined), []);
+});
+
+test("settlement is worded as a proposal with its own approval", () => {
+  for (const l of ["en", "ko", "ar"] as const) {
+    assert.notEqual(k.command(l, "contract.settle"), k.command(l, "contract.settle_approve"));
+    assert.notEqual(k.command(l, "contract.settle_withdraw"), "contract.settle_withdraw");
+  }
+  assert.equal(k.command("en", "contract.settle"), "Propose settlement");
+  assert.match(k.form.settleImpact("en"), /Another administrator/);
+  assert.match(k.blocked("en", "contract.settle", "proposal_pending"), /already waiting for approval/);
 });

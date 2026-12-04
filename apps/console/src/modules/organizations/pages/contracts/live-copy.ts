@@ -75,6 +75,13 @@ const blockerWords: Record<string, [string, string, string]> = {
   open_gaps: ["evidence gaps are still open.", "아직 해결되지 않은 증빙 공백이 있습니다.", "ما زالت هناك فجوات أدلة مفتوحة."],
   evidence_needed: ["secured evidence newer than the last change and covering the end day is needed.", "마지막 변경 이후에 기록되고 종료일까지 포함하는 확보 증빙이 필요합니다.", "يلزم دليل مؤمَّن أحدث من آخر تغيير ويغطي يوم الانتهاء."],
   not_settled: ["the contract is not settled.", "계약이 정산 완료 상태가 아닙니다.", "العقد غير مسوّى."],
+  grace_period: ["the final grace period after the end has not passed yet.", "종료 후 최종 유예 기간이 아직 지나지 않았습니다.", "لم تنقضِ بعد فترة السماح النهائية بعد الانتهاء."],
+  binding_broken: ["the contract no longer matches its billing profile or terms.", "계약이 청구 프로파일이나 계약 조건과 더 이상 맞지 않습니다.", "لم يعد العقد مطابقًا لملف الفوترة أو الشروط."],
+  reference_not_held: ["the latest secured evidence is no longer held.", "최근 확보 증빙이 더 이상 보관되어 있지 않습니다.", "لم يعد أحدث دليل مؤمَّن محفوظًا."],
+  reference_unavailable: ["the evidence store cannot be checked now.", "지금은 증빙 보관소를 확인할 수 없습니다.", "يتعذّر التحقق من مخزن الأدلة الآن."],
+  proposal_pending: ["a settlement proposal is already waiting for approval.", "승인을 기다리는 정산 제안이 이미 있습니다.", "هناك اقتراح تسوية ينتظر الاعتماد بالفعل."],
+  proposal_limit: ["this contract's proposal record is full.", "이 계약의 제안 기록 한도에 도달했습니다.", "سجل الاقتراحات لهذا العقد ممتلئ."],
+  no_right: ["you do not hold the right for this action.", "이 작업 권한이 없습니다.", "لا تملك صلاحية هذا الإجراء."],
 };
 
 const commandWords: Record<string, [string, string, string]> = {
@@ -85,7 +92,9 @@ const commandWords: Record<string, [string, string, string]> = {
   "contract.withdraw": ["Withdraw an event", "이벤트 철회", "سحب حدث"],
   "contract.evidence.secured": ["Record secured evidence", "확보 증빙 기록", "تسجيل دليل مؤمَّن"],
   "contract.evidence.missing": ["Record missing evidence", "증빙 공백 기록", "تسجيل دليل مفقود"],
-  "contract.settle": ["Settle", "정산 완료 처리", "تسوية"],
+  "contract.settle": ["Propose settlement", "정산 완료 제안", "اقتراح التسوية"],
+  "contract.settle_approve": ["Approve settlement", "정산 완료 승인", "اعتماد التسوية"],
+  "contract.settle_withdraw": ["Withdraw the settlement proposal", "정산 제안 철회", "سحب اقتراح التسوية"],
   "contract.reopen": ["Reopen", "다시 열기", "إعادة فتح"],
 };
 
@@ -299,7 +308,10 @@ export const k = {
     owner: (l: Locale, who: string) => t(l, `Recorded with you (${who}) as the owner.`, `담당자는 본인(${who})으로 기록됩니다.`, `يُسجَّل باسمك (${who}) بصفتك المسؤول.`),
     chooseReason: (l: Locale) => t(l, "Choose a reason", "사유 선택", "اختر سببًا"),
     asOf: (l: Locale) => t(l, "As of", "기준일", "اعتبارًا من"),
-    settleImpact: (l: Locale) => t(l, "Settling closes final evidence only. The final amount decision is not computed.", "정산 완료 처리는 최종 증빙만 마감합니다. 최종 금액 결정은 계산하지 않습니다.", "التسوية تُغلق الأدلة النهائية فقط. قرار المبلغ النهائي غير محسوب."),
+    settleImpact: (l: Locale) =>
+      t(l, "This only proposes settlement. Another administrator with approval rights must approve it, and the evidence, billing binding and grace period are checked again then. Settling closes final evidence only; the final amount decision is not computed.",
+        "정산을 제안만 합니다. 승인 권한이 있는 다른 관리자가 승인해야 하며, 그때 증빙·청구 연결·유예 기간을 다시 확인합니다. 정산 완료는 최종 증빙만 마감하며 최종 금액 결정은 계산하지 않습니다.",
+        "هذا اقتراح للتسوية فقط. يجب أن يعتمده مسؤول آخر يملك صلاحية الاعتماد، ويُعاد عندها التحقق من الأدلة وربط الفوترة وفترة السماح. التسوية تُغلق الأدلة النهائية فقط؛ قرار المبلغ النهائي غير محسوب."),
     reopenCause: (l: Locale) => t(l, "Reopen cause", "다시 여는 원인", "سبب إعادة الفتح"),
     confirmTitle: (l: Locale) => t(l, "Check and confirm", "확인 후 실행", "تحقّق وأكّد"),
     action: (l: Locale) => t(l, "Action", "작업", "الإجراء"),
@@ -316,6 +328,15 @@ export const k = {
     checkValue: (l: Locale) => t(l, "Check this value and try again.", "이 값을 확인하고 다시 시도하세요.", "تحقّق من هذه القيمة وحاول مجددًا."),
     renew: (l: Locale) => t(l, "That request expired. Review and confirm again.", "요청이 만료되었습니다. 다시 검토하고 확인하세요.", "انتهت صلاحية الطلب. راجع وأكّد مجددًا."),
     stillBlocked: (l: Locale) => t(l, "The contract changed. The current state is shown below.", "계약 상태가 바뀌었습니다. 현재 상태를 아래에 표시합니다.", "تغيّر العقد. تظهر الحالة الحالية أدناه."),
+  },
+  proposal: {
+    title: (l: Locale) => t(l, "Settlement proposal", "정산 제안", "اقتراح التسوية"),
+    by: (l: Locale, who: string, d: string) => t(l, `Proposed by ${who}, as of ${iso(d)}.`, `${who}님이 ${iso(d)} 기준으로 제안했습니다.`, `اقترحه ${who}، اعتبارًا من ${iso(d)}.`),
+    waiting: (l: Locale) => t(l, "Waiting for another administrator with approval rights. Nothing is settled until it is approved.", "승인 권한이 있는 다른 관리자의 승인을 기다립니다. 승인되기 전에는 정산되지 않습니다.", "بانتظار مسؤول آخر يملك صلاحية الاعتماد. لا تتم أي تسوية قبل الاعتماد."),
+    approveImpact: (l: Locale) => t(l, "Approving settles the contract now, after the evidence, billing binding and grace period are checked again.", "승인하면 증빙·청구 연결·유예 기간을 다시 확인한 뒤 바로 정산 완료됩니다.", "يؤدي الاعتماد إلى تسوية العقد الآن بعد إعادة التحقق من الأدلة وربط الفوترة وفترة السماح."),
+    withdrawImpact: (l: Locale) => t(l, "Withdrawing closes the proposal. Final settlement stays pending.", "철회하면 제안이 닫히고 최종 정산은 대기 상태로 남습니다.", "يؤدي السحب إلى إغلاق الاقتراح. تبقى التسوية النهائية قيد الانتظار."),
+    stale: (l: Locale) => t(l, "The contract changed after the proposal. Withdraw it and propose again.", "제안 뒤에 계약이 바뀌었습니다. 철회한 뒤 다시 제안하세요.", "تغيّر العقد بعد الاقتراح. اسحبه واقترح مجددًا."),
+    closed: (l: Locale) => t(l, "The proposer no longer holds the right, so the proposal was closed without settling.", "제안자에게 더 이상 권한이 없어 정산하지 않고 제안을 닫았습니다.", "لم يعد المقترِح يملك الصلاحية، لذا أُغلق الاقتراح دون تسوية."),
   },
   done: (l: Locale, cmd: string, d: string, settlement: string) =>
     t(l, `${cmd} done${d ? " (" + iso(d) + ")" : ""}. Final settlement: ${settlement}.`, `${cmd} 완료${d ? "(" + iso(d) + ")" : ""}. 최종 정산: ${settlement}.`, `اكتمل ${cmd}${d ? " (" + iso(d) + ")" : ""}. التسوية النهائية: ${settlement}.`),

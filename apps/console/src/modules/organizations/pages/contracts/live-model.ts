@@ -1,4 +1,4 @@
-import type { ContractAction, ContractActionKey, ContractDetail, ContractEvent, ContractEvidence, ContractRow, ContractsPage, ContractsQuery } from "../../../../service/contracts";
+import type { ContractAction, ContractActionKey, ContractDetail, ContractEvent, ContractEvidence, ContractProposal, ContractRow, ContractsPage, ContractsQuery } from "../../../../service/contracts";
 
 export type Filters = { state: string; settlement: string; path: string; buyer: string };
 
@@ -93,7 +93,47 @@ export const knownBlockers = [
   "open_gaps",
   "evidence_needed",
   "not_settled",
+  "grace_period",
+  "binding_broken",
+  "reference_not_held",
+  "reference_unavailable",
+  "proposal_pending",
+  "proposal_limit",
+  "no_right",
 ];
+
+export const operateRight = "operate_contract_lifecycle";
+export const evidenceRight = "record_contract_evidence";
+
+export function rightFor(key: ContractActionKey): string {
+  return key.startsWith("contract.evidence") ? evidenceRight : operateRight;
+}
+
+export function permitted(detail: ContractDetail | null, key: ContractActionKey): boolean {
+  return detail?.viewer_rights[rightFor(key)] === true;
+}
+
+export function blockerOf(detail: ContractDetail | null, key: ContractActionKey): string {
+  return permitted(detail, key) ? actionOf(detail, key).blocked : "no_right";
+}
+
+export type SettlementDecision = "contract.settle_approve" | "contract.settle_withdraw";
+
+export function pendingSettlement(detail: ContractDetail | null): ContractProposal | undefined {
+  return detail?.proposals.find((p) => p.kind === "settle" && p.state === "proposed" && p.digest !== "" && p.settle !== null);
+}
+
+export function settlementChoices(p: ContractProposal | undefined): SettlementDecision[] {
+  if (!p) return [];
+  const out: SettlementDecision[] = [];
+  if (p.viewer_may_approve) out.push("contract.settle_approve");
+  if (p.viewer_may_withdraw) out.push("contract.settle_withdraw");
+  return out;
+}
+
+export function decisionBody(contract: string, p: ContractProposal): Record<string, string> {
+  return { contract, digest: p.digest };
+}
 
 export function withdrawable(e: ContractEvent): boolean {
   return e.withdraw_blocked === "";

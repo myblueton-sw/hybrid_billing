@@ -8,6 +8,7 @@ updated: 2026-12-03
 | Scope | Result |
 | --- | --- |
 | Design (financial, tenant, public contract) | Round 1 CHANGES REQUIRED (policy effective day, settlement recheck, journal atomicity and capacity, single-person term extension); round 2 CHANGES REQUIRED (reserve default, first policy version); round 3 CHANGES REQUIRED (void stranding) resolved by a constant-size void; APPROVE. Recorded in design sections 17 to 19. |
+| Step 7 change review (financial, tenant, public contract) | APPROVE WITH CONDITIONS. Settlement proposals reuse the sequence pin, digest and lost-right close; approval reruns the dry run, binding and reference; voided contracts skip binding, reference and grace; the policy guard now treats a capture's `to_exclusive` as exclusive without allowing a policy inside a captured period; deviations 1-7 accepted. |
 | Step 6b change review (financial, tenant, public contract) | APPROVE WITH CONDITIONS. No retroactive billing from policy or change approvals; sequence pinning race-free; two-person integrity, tenant scoping and the binding exemption pass; deviations 1-6 accepted; the `cycle` read now means the cycle in force today. |
 | Step 6a change review (financial, tenant, public contract) | APPROVE WITH CONDITIONS. Two-person start, void (no fail-open, terminal, bills nothing), AppendPlain compatibility, renew R19 boundaries, UTC today and horizon, and tenant scoping of the proposals read pass; deviations 1-5 accepted. |
 | Step 5 change review (financial, tenant, public contract) | APPROVE WITH CONDITIONS. Two-person integrity, staleness rechecks, tenant scoping, capacity (closes step 3 C1, C3, C4) and the binding exemption pass; eligibility against revision N-1 accepted for terms approval. |
@@ -75,6 +76,7 @@ updated: 2026-12-03
 - **Step 7.** Settlement of a voided contract moves to the two-person flow with no evidence and no grace; `settle_approve` reruns the binding and reference checks for other contracts.
 - **Step 8.** OpenAPI `x-reads` for `/contracts/{id}/proposals`, `voided`, the start rows and `viewer_may_approve`; publish the digest definition (SHA-256 of `json.Marshal` with HTML escaping) or require clients to echo it.
 - **Before step 7 merges.** Run the full `-race` server suite with a timeout above 60 minutes.
+  Run on the step 7 branch before the final merge of main (240-minute timeout, about 100 minutes): only `TestASealedChargeBundleKeepsItsBytesAndReproducesAfterTheTargetChange` (known, HYB-466) and `TestResultAuthorityReadSnapshotsAreUnchanged` failed. The second was base drift: its pins were updated on main by HYB-201 step 12a, and it passes after main is merged, together with the hold tests at the summed count of 334 commands.
 **Conditions carried from step 6b:**
 
 - **Step 7.** Settlement proposals reuse the sequence pin, digest and lost-right close; `settle_approve` reruns the binding, reference and grace checks; a voided contract settles with no evidence and no grace.
@@ -82,3 +84,9 @@ updated: 2026-12-03
 - **Step 8.** OpenAPI `x-reads` for the change and policy rows, `contract_sequence`, `withdraw_blocked: use_void`, `end_or_extend_needed` and the new `cycle` meaning; publish the three digest definitions or require clients to echo them.
 - **Step 9.** O03 adds the change and policy propose and approve hints, shows eligibility against the revision in force on `from`, and offers `contract.void` where `withdraw_blocked: use_void` appears; label `cycle` as in force today.
 - **HYB-205.** Before rating consumes `ProrateAt`: policy `from` also after the last issued document period; revision changes on periods captured in advance produce an approved correction, not a re-bill; the capture-based guard reads persisted state.
+**Conditions carried from step 7:**
+
+- **Before the HYB-179 close.** Replay refuses a proposal-less `WriteSettle`, `WritePolicy` or first-write start batch unless the actor is the seed actor or the record precedes a recorded cutover; document that change and renew events rest on live two-person enforcement because the record alone cannot classify them.
+- **Step 8.** OpenAPI and command contract: `contract.settle` becomes a proposal; the settle family's `proposal` field, `contract_sequence`, `grace_until`, the `proposal_pending` and `proposal_limit` hints and `viewer_may_withdraw`; the settle digest definition or a rule that clients echo digests unchanged; the step 6b `cycle` meaning.
+- **Step 9.** O03 settlement proposal and approval wording, the grace day, the voided-contract path and hidden actions, through the terminology guide in English, Korean and Arabic; owner screen verification (HYB-451).
+- **Step 10.** AUD-QA-02 settlement situations through the API, including a reference purged and a binding broken between proposal and approval, and settlement inside the grace period.

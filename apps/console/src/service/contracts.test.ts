@@ -111,3 +111,18 @@ test("the contracts read sends the filters and the cursor and reads the paging f
   assert.equal(r.calls[0], "/api/v1/contracts?on=2026-11-16&state=active&buyer=le-1&after=abcd.c3&limit=50");
   assert.deepEqual([got.next, got.count, got.buyers, got.scan_stopped, got.scan_budget], ["abcd.c9", { value: 12, certainty: "lower_bound" }, ["le-1"], true, 100]);
 });
+
+test("contract detail reads the reader's rights and the proposals and fails both closed", () => {
+  const got = contractDetailOf({
+    viewer_rights: { operate_contract_lifecycle: true, approve_contract_changes: 1, record_contract_evidence: false },
+    proposals: [{ kind: "settle", state: "proposed", digest: "d", proposer: "u1", proposer_login: "a@x", viewer_may_approve: true, viewer_may_withdraw: "yes",
+      settle: { contract_sequence: 3, as_of: "2026-11-30" } }, null, { kind: "policy", settle: [1] }],
+  });
+  assert.deepEqual(got.viewer_rights, { operate_contract_lifecycle: true });
+  assert.equal(got.proposals.length, 2);
+  assert.deepEqual(got.proposals[0], { kind: "settle", state: "proposed", digest: "d", proposer: "u1", proposer_login: "a@x", viewer_may_approve: true,
+    viewer_may_withdraw: false, settle: { contract_sequence: 3, as_of: "2026-11-30" } });
+  assert.equal(got.proposals[1].settle, null);
+  const empty = contractDetailOf({});
+  assert.deepEqual([empty.viewer_rights, empty.proposals], [{}, []]);
+});

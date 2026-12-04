@@ -256,7 +256,7 @@ func TestContractEndSettleReopen(t *testing.T) {
 	f.code(t, "early as_of", f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-11-19"}), 422, "prerequisite_failed")
 	f.advance(24 * time.Hour)
 	root = f.as(AdminLogin)
-	if got := f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-11-20"}); got.status != 200 || got.body["business_state"] != "settled" {
+	if got := f.settleBoth(root, f.as(Admin2Login), id, "2026-11-20"); got.status != 200 || got.body["business_state"] != "settled" {
 		t.Fatalf("settle %s", got.raw)
 	}
 	f.code(t, "missing on settled", f.run(root, "contract.evidence", id, map[string]string{"kind": "missing", "reason": "not_attempted", "follow_up": "late"}), 422, "invalid_stage")
@@ -276,7 +276,7 @@ func TestContractEndSettleReopen(t *testing.T) {
 		t.Errorf("settle hint after reopen %+v", a)
 	}
 	ok(t, "secured again", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": f.held("final-02c"), "covered_until": "2026-11-21"}))
-	ok(t, "settle again", f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-11-21"}))
+	ok(t, "settle again", f.settleBoth(root, f.as(Admin2Login), id, "2026-11-21"))
 	if detail := f.contract(root, id, ""); fmt.Sprint(detail.body["reopenings"]) != "1" || detail.body["contract"].(map[string]any)["settlement"] != "settled" {
 		t.Errorf("detail %s", detail.raw)
 	}
@@ -357,7 +357,7 @@ func TestContractEvidenceRules(t *testing.T) {
 	if a := actionOf(f.contract(root, id, ""), "contract.settle"); a["allowed"] != true {
 		t.Errorf("settle hint on the grace day %+v", a)
 	}
-	ok(t, "settle on the grace day", f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-11-30"}))
+	ok(t, "settle on the grace day", f.settleBoth(root, f.as(Admin2Login), id, "2026-11-30"))
 	f.code(t, "secured on none", f.run(root, "contract.evidence", "sample-contract-01", map[string]string{"kind": "secured", "reference": f.held("r"), "covered_until": "2026-10-01"}), 422, "invalid_stage")
 	ok(t, "missing on none", f.run(root, "contract.evidence", "sample-contract-01", map[string]string{"kind": "missing", "reason": "not_attempted", "follow_up": "f"}))
 }
@@ -426,7 +426,7 @@ func TestContractFaults(t *testing.T) {
 		{"contract-amend", "contract.renew", "sample-contract-02", map[string]string{"from": "2026-12-01"}},
 		{"contract-amend", "contract.withdraw", "sample-contract-01", map[string]string{"event": end, "cancel": "contract_continues"}},
 		{"contract-evidence", "contract.evidence", "sample-contract-03", map[string]string{"kind": "missing", "reason": "not_attempted", "follow_up": "f"}},
-		{"contract-settle", "contract.settle", "sample-contract-03", map[string]string{"as_of": "2026-10-01"}},
+		{"contract-settle-check", "contract.settle", "sample-contract-03", map[string]string{"as_of": "2026-10-01"}},
 		{"contract-reopen", "contract.reopen", "sample-contract-04", map[string]string{"reason": "correction"}},
 		{"contract-read", "contract.withdraw", "sample-contract-01", map[string]string{"event": "ev-01-start"}},
 		{"contract-read", "contract.evidence", "sample-contract-03", map[string]string{"kind": "secured", "reference": "artifact:r", "covered_until": "2026-10-01"}},

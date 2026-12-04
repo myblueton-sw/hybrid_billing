@@ -60,7 +60,7 @@ func TestAFutureContractIsVoidedByOnePersonWithoutABindingCheck(t *testing.T) {
 	if list := f.contractsRead(root, ""); list.status != http.StatusOK || contractRowOf(t, list, id)["voided"] != true || contractRowOf(t, list, "sample-contract-01")["voided"] != false {
 		t.Fatalf("list with a voided contract %s", list.raw)
 	}
-	ok(t, "a voided contract settles without evidence or grace", f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-11-16"}))
+	ok(t, "a voided contract settles without evidence or grace", f.settleBoth(root, f.as(Admin2Login), id, "2026-11-16"))
 }
 
 func TestVoidRefusals(t *testing.T) {

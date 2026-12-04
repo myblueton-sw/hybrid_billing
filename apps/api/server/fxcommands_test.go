@@ -384,7 +384,7 @@ func TestAfterAnFXJournalFailureReadsAndCommandsAnswerUnavailable(t *testing.T) 
 		t.Fatal("the registry did not fail")
 	}
 	w.code(t, "a write after the failure", w.run(w.a, fxc(fxCalendarRecord), fxTarget, fxCalendarFields(2)), http.StatusServiceUnavailable, string(commands.DependencyUnavailable))
-	for _, path := range []string{"snapshots", "snapshots/s", "snapshots/missing", "policies/usd", "calendars/kr", "observations?source=bank&series=deal&base=USD&quote=KRW&date=2026-11-17"} {
+	for _, path := range []string{"observations", "fetches", "policies", "snapshots", "snapshots/s", "snapshots/missing", "policies/usd", "calendars/kr", "observations/bank/deal/USD/KRW/2026-11-17"} {
 		if got := w.fxGet(w.a, path); got.status != http.StatusServiceUnavailable || got.body["code"] != string(commands.DependencyUnavailable) {
 			t.Errorf("%s after the failure: %d %s", path, got.status, got.raw)
 		}

@@ -11,11 +11,13 @@ import (
 )
 
 type revision struct {
-	input      ObservationInput
-	state      string
-	recordedAt time.Time
-	approval   *Approval
-	void       *Void
+	input           ObservationInput
+	state           string
+	recordedAt      time.Time
+	approval        *Approval
+	void            *Void
+	recordedAgainst *Compared
+	approvedAgainst *Compared
 }
 
 type version struct {
@@ -144,7 +146,8 @@ func copyApproval(approval *Approval) *Approval {
 
 func viewRevision(rev *revision) RevisionView {
 	out := RevisionView{Revision: rev.input.Revision, State: rev.state, Unit: rev.input.Unit, Value: rev.input.Value, Origin: rev.input.Origin,
-		Evidence: rev.input.Evidence, Recorder: rev.input.Recorder, RecordedAt: rev.recordedAt, Approval: copyApproval(rev.approval)}
+		Evidence: rev.input.Evidence, Recorder: rev.input.Recorder, RecordedAt: rev.recordedAt, Approval: copyApproval(rev.approval),
+		RecordedAgainst: copyCompared(rev.recordedAgainst), ApprovedAgainst: copyCompared(rev.approvedAgainst)}
 	if rev.void != nil {
 		made := *rev.void
 		made.Approval = copyApproval(rev.void.Approval)
@@ -154,10 +157,10 @@ func viewRevision(rev *revision) RevisionView {
 }
 
 func (r *Registry) RecordObservation(workspace string, in ObservationInput) (RevisionView, error) {
-	return r.recordObservation(workspace, in, nil)
+	return r.recordObservation(workspace, in, nil, nil)
 }
 
-func (r *Registry) recordObservation(workspace string, in ObservationInput, bound *Bound) (RevisionView, error) {
+func (r *Registry) recordObservation(workspace string, in ObservationInput, bound *Bound, compared *Compared) (RevisionView, error) {
 	canonical, formed := r.positive(in.Value)
 	evidenced := (in.Origin == OriginFeed) == (in.Evidence == "") && (in.Evidence == "" || validID(in.Evidence))
 	if !validID(workspace) || !validKey(in.Key) || in.Revision < 1 || in.Revision > maxRevision || !units[in.Unit] ||
@@ -184,8 +187,13 @@ func (r *Registry) recordObservation(workspace string, in ObservationInput, boun
 	if in.Revision > len(revisions)+1 {
 		return RevisionView{}, ErrRejected
 	}
-	if bound != nil && r.deviates(s, in, *bound) {
-		return RevisionView{}, ErrDeviates
+	if bound != nil {
+		var err error
+		if compared, err = r.compare(s, in, *bound); err != nil {
+			return RevisionView{}, err
+		}
+	} else if compared != nil && !r.replayed(s, in, compared) {
+		return RevisionView{}, ErrInvalid
 	}
 	if r.crowded(s) || len(revisions) >= r.limits.Revisions || (len(revisions) == 0 && s != nil && len(s.keys) >= r.limits.Keys) {
 		return RevisionView{}, ErrLimit
@@ -196,10 +204,10 @@ func (r *Registry) recordObservation(workspace string, in ObservationInput, boun
 	}
 	marks := r.keyMarks(workspace, in.Key)
 	recorded := in
-	if err := r.note(Op{Kind: OpObservation, At: now, Workspace: workspace, Observation: &recorded, Marks: marks}); err != nil {
+	if err := r.note(Op{Kind: OpObservation, At: now, Workspace: workspace, Observation: &recorded, Compared: copyCompared(compared), Marks: marks}); err != nil {
 		return RevisionView{}, err
 	}
-	rev := &revision{input: in, state: state, recordedAt: now}
+	rev := &revision{input: in, state: state, recordedAt: now, recordedAgainst: copyCompared(compared)}
 	s = r.space(workspace)
 	s.keys[in.Key] = append(revisions, rev)
 	r.apply(marks)
@@ -222,10 +230,10 @@ func (r *Registry) topMarks(workspace string, key Key, number int) []Mark {
 }
 
 func (r *Registry) RecordObservationApproval(workspace string, key Key, number int, approver, reference string) (RevisionView, error) {
-	return r.approveObservation(workspace, key, number, approver, reference, nil)
+	return r.approveObservation(workspace, key, number, approver, reference, nil, nil)
 }
 
-func (r *Registry) approveObservation(workspace string, key Key, number int, approver, reference string, bound *Bound) (RevisionView, error) {
+func (r *Registry) approveObservation(workspace string, key Key, number int, approver, reference string, bound *Bound, compared *Compared) (RevisionView, error) {
 	if !validID(workspace) || !validKey(key) || number < 1 || number > maxRevision || !validID(approver) || !validID(reference) {
 		return RevisionView{}, ErrInvalid
 	}
@@ -244,14 +252,19 @@ func (r *Registry) approveObservation(workspace string, key Key, number int, app
 	if rev.state != ObservationAwaiting || approver == rev.input.Recorder {
 		return RevisionView{}, ErrRejected
 	}
-	if bound != nil && rev.input.Origin != OriginFeed && r.deviates(r.workspaces[workspace], rev.input, *bound) {
-		return RevisionView{}, ErrDeviates
+	if bound != nil && rev.input.Origin != OriginFeed {
+		if compared, err = r.compare(r.workspaces[workspace], rev.input, *bound); err != nil {
+			return RevisionView{}, err
+		}
+	} else if compared != nil && !r.replayed(r.workspaces[workspace], rev.input, compared) {
+		return RevisionView{}, ErrInvalid
 	}
 	marks := r.topMarks(workspace, key, number)
-	if err := r.note(Op{Kind: OpObservationApproval, At: now, Workspace: workspace, Key: keyRef(key), Number: number, Actor: approver, Reference: reference, Marks: marks}); err != nil {
+	if err := r.note(Op{Kind: OpObservationApproval, At: now, Workspace: workspace, Key: keyRef(key), Number: number, Actor: approver, Reference: reference, Compared: copyCompared(compared), Marks: marks}); err != nil {
 		return RevisionView{}, err
 	}
 	rev.approval = &Approval{Approver: approver, Reference: reference, At: now}
+	rev.approvedAgainst = copyCompared(compared)
 	rev.state = ObservationApproved
 	r.apply(marks)
 	return viewRevision(rev), nil

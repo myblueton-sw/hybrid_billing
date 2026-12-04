@@ -160,7 +160,7 @@ func (f world) fxReads(a actor) string {
 	f.t.Helper()
 	parts := []string{}
 	for _, path := range []string{"status", "snapshots", "snapshots/s", "snapshots/t", "snapshots/u", "snapshots/v", "snapshots/w", "policies/usd", "calendars/kr",
-		"observations?source=bank&series=deal&base=USD&quote=KRW&date=2026-11-17", "observations?source=bank&series=deal&base=USD&quote=KRW&date=2026-11-12"} {
+		"observations/bank/deal/USD/KRW/2026-11-17", "observations/bank/deal/USD/KRW/2026-11-12"} {
 		got := f.fxGet(a, path)
 		parts = append(parts, fmt.Sprintf("%s %d %s", path, got.status, fxRequestID.ReplaceAllString(got.raw, "")))
 	}
@@ -533,7 +533,7 @@ func TestFXReadsAdmitInstallationAdministratorsOfTheirWorkspaceOnly(t *testing.T
 	f.must(err)
 	var listed map[string]any
 	f.must(json.Unmarshal(doc, &listed))
-	if len(routes) != 6 || len(documented) != len(routes) {
+	if len(routes) != 9 || len(documented) != len(routes) {
 		t.Fatalf("routes %v", routes)
 	}
 	for _, route := range routes {
@@ -541,7 +541,7 @@ func TestFXReadsAdmitInstallationAdministratorsOfTheirWorkspaceOnly(t *testing.T
 			t.Errorf("%s is not documented", route)
 		}
 	}
-	for _, path := range []string{"status", "snapshots", "snapshots/s", "policies/usd", "calendars/kr", "observations?source=bank&series=deal&base=USD&quote=KRW&date=2026-11-17"} {
+	for _, path := range []string{"status", "snapshots", "snapshots/s", "policies/usd", "calendars/kr", "observations/bank/deal/USD/KRW/2026-11-17"} {
 		if got := f.fxGet(a, path); got.status != http.StatusOK {
 			t.Errorf("%s: %d %s", path, got.status, got.raw)
 		}
@@ -561,7 +561,7 @@ func TestFXReadsAdmitInstallationAdministratorsOfTheirWorkspaceOnly(t *testing.T
 	if elsewhere.status != http.StatusNotFound || fxRequestID.ReplaceAllString(elsewhere.raw, "") != missing.raw {
 		t.Fatalf("another workspace's snapshot: %d %s against %s", elsewhere.status, elsewhere.raw, missing.raw)
 	}
-	for _, path := range []string{"policies/missing", "calendars/missing", "observations?source=bank&series=deal&base=USD&quote=KRW&date=2026-11-12"} {
+	for _, path := range []string{"policies/missing", "calendars/missing", "observations/bank/deal/USD/KRW/2026-11-12"} {
 		if got := f.fxGet(a, path); fxRequestID.ReplaceAllString(got.raw, "") != missing.raw {
 			t.Errorf("%s: %s", path, got.raw)
 		}

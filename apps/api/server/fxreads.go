@@ -32,6 +32,21 @@ type fxSnapshotPage struct {
 	Next      string      `json:"next"`
 }
 
+type fxObservationPage struct {
+	Observations []fx.KeyListed `json:"observations"`
+	Next         string         `json:"next"`
+}
+
+type fxFetchPage struct {
+	Fetches []fx.FetchListed `json:"fetches"`
+	Next    string           `json:"next"`
+}
+
+type fxPolicyPage struct {
+	Policies []fx.PolicyListed `json:"policies"`
+	Next     string            `json:"next"`
+}
+
 func (s *Server) fxRead(read func(registry *fx.Registry, workspace string, r *http.Request) (any, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		request := r.Header.Get("X-Request-Id")
@@ -81,25 +96,72 @@ func (s *Server) fxReadStatus(registry *fx.Registry, workspace string, _ *http.R
 		DroppedBytes: s.fx.dropped, Quanta: registry.Quanta(), Offset: registry.Offset(), Workspace: registry.Stats(workspace)}, nil
 }
 
-func (s *Server) fxReadSnapshots(registry *fx.Registry, workspace string, r *http.Request) (any, error) {
+func (s *Server) fxLimit(r *http.Request) (string, int, error) {
 	query := r.URL.Query()
 	limit := s.cfg.Access.FXPage
 	if text := query.Get("limit"); text != "" {
 		n, err := strconv.Atoi(text)
 		if err != nil || strconv.Itoa(n) != text || n < 1 {
-			return nil, fx.ErrInvalid
+			return "", 0, fx.ErrInvalid
 		}
 		limit = n
 	}
-	list, err := registry.Snapshots(workspace, query.Get("after"), limit)
+	return query.Get("after"), limit, nil
+}
+
+func fxNext[T any](list []T, limit int, cursor func(T) string) string {
+	if len(list) == limit {
+		return cursor(list[len(list)-1])
+	}
+	return ""
+}
+
+func (s *Server) fxReadSnapshots(registry *fx.Registry, workspace string, r *http.Request) (any, error) {
+	after, limit, err := s.fxLimit(r)
 	if err != nil {
 		return nil, err
 	}
-	page := fxSnapshotPage{Snapshots: list}
-	if len(list) == limit {
-		page.Next = list[len(list)-1].ID
+	list, err := registry.Snapshots(workspace, after, limit)
+	if err != nil {
+		return nil, err
 	}
-	return page, nil
+	return fxSnapshotPage{Snapshots: list, Next: fxNext(list, limit, func(item fx.Listed) string { return item.ID })}, nil
+}
+
+func (s *Server) fxReadObservations(registry *fx.Registry, workspace string, r *http.Request) (any, error) {
+	after, limit, err := s.fxLimit(r)
+	if err != nil {
+		return nil, err
+	}
+	list, err := registry.Observations(workspace, after, limit)
+	if err != nil {
+		return nil, err
+	}
+	return fxObservationPage{Observations: list, Next: fxNext(list, limit, func(item fx.KeyListed) string { return item.Cursor })}, nil
+}
+
+func (s *Server) fxReadFetches(registry *fx.Registry, workspace string, r *http.Request) (any, error) {
+	after, limit, err := s.fxLimit(r)
+	if err != nil {
+		return nil, err
+	}
+	list, err := registry.Fetches(workspace, after, limit)
+	if err != nil {
+		return nil, err
+	}
+	return fxFetchPage{Fetches: list, Next: fxNext(list, limit, func(item fx.FetchListed) string { return item.Cursor })}, nil
+}
+
+func (s *Server) fxReadPolicies(registry *fx.Registry, workspace string, r *http.Request) (any, error) {
+	after, limit, err := s.fxLimit(r)
+	if err != nil {
+		return nil, err
+	}
+	list, err := registry.Policies(workspace, after, limit)
+	if err != nil {
+		return nil, err
+	}
+	return fxPolicyPage{Policies: list, Next: fxNext(list, limit, func(item fx.PolicyListed) string { return item.ID })}, nil
 }
 
 func fxReadSnapshot(registry *fx.Registry, workspace string, r *http.Request) (any, error) {
@@ -115,8 +177,7 @@ func fxReadCalendar(registry *fx.Registry, workspace string, r *http.Request) (a
 }
 
 func fxReadObservation(registry *fx.Registry, workspace string, r *http.Request) (any, error) {
-	query := r.URL.Query()
-	key := fx.Key{Source: query.Get("source"), Series: query.Get("series"), Base: query.Get("base"), Quote: query.Get("quote"), Date: query.Get("date")}
+	key := fx.Key{Source: r.PathValue("source"), Series: r.PathValue("series"), Base: r.PathValue("base"), Quote: r.PathValue("quote"), Date: r.PathValue("date")}
 	revisions, err := registry.Observation(workspace, key)
 	if err != nil && !errors.Is(err, fx.ErrNotFound) {
 		return nil, err
@@ -141,9 +202,12 @@ func (s *Server) fxRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/fx/status", s.fxRead(s.fxReadStatus))
 	mux.HandleFunc("GET /api/v1/fx/snapshots", s.fxRead(fxIntact(s.fxReadSnapshots)))
 	mux.HandleFunc("GET /api/v1/fx/snapshots/{id}", s.fxRead(fxIntact(fxReadSnapshot)))
+	mux.HandleFunc("GET /api/v1/fx/policies", s.fxRead(fxIntact(s.fxReadPolicies)))
 	mux.HandleFunc("GET /api/v1/fx/policies/{id}", s.fxRead(fxIntact(fxReadPolicy)))
 	mux.HandleFunc("GET /api/v1/fx/calendars/{id}", s.fxRead(fxIntact(fxReadCalendar)))
-	mux.HandleFunc("GET /api/v1/fx/observations", s.fxRead(fxIntact(fxReadObservation)))
+	mux.HandleFunc("GET /api/v1/fx/observations", s.fxRead(fxIntact(s.fxReadObservations)))
+	mux.HandleFunc("GET /api/v1/fx/observations/{source}/{series}/{base}/{quote}/{date}", s.fxRead(fxIntact(fxReadObservation)))
+	mux.HandleFunc("GET /api/v1/fx/fetches", s.fxRead(fxIntact(s.fxReadFetches)))
 }
 
 func fxReadPaths() map[string]any {
@@ -151,7 +215,7 @@ func fxReadPaths() map[string]any {
 	inPath := []any{map[string]any{"name": "id", "in": "path", "required": true, "schema": text}}
 	key := []any{}
 	for _, name := range []string{"source", "series", "base", "quote", "date"} {
-		key = append(key, map[string]any{"name": name, "in": "query", "required": true, "schema": text})
+		key = append(key, map[string]any{"name": name, "in": "path", "required": true, "schema": text})
 	}
 	page := []any{map[string]any{"name": "after", "in": "query", "schema": text}, map[string]any{"name": "limit", "in": "query", "schema": map[string]any{"type": "integer", "minimum": 1, "x-maximum-setting": "fx_page", "x-default-setting": "fx_page"}}}
 	entry := func(id, description string, params []any, found bool) map[string]any {
@@ -174,8 +238,11 @@ func fxReadPaths() map[string]any {
 		"/fx/status":         entry("fx.status", "journal format, state (ok or failed_outcome_unknown), bytes, torn bytes dropped at start, currency quanta, offset and the workspace's counts and index links", nil, false),
 		"/fx/snapshots":      entry("fx.snapshots", "one page of snapshots ordered by id; next is the last id when the page is full", page, false),
 		"/fx/snapshots/{id}": entry("fx.snapshot", "the snapshot with its entries, state, release, withdrawal, mark and changed needs", inPath, true),
+		"/fx/policies":       entry("fx.policies", "one page of policies ordered by id, each with its attributes, version count and latest version; next is the last id when the page is full", page, false),
 		"/fx/policies/{id}":  entry("fx.policy", "the policy with its versions, digests, approvals and withdrawals", inPath, true),
 		"/fx/calendars/{id}": entry("fx.calendar", "the calendar with its revisions and approvals", inPath, true),
-		"/fx/observations":   entry("fx.observation", "the revisions and fetch attempts of one key", key, true),
+		"/fx/observations":   entry("fx.observations", "one page of observation keys ordered by source, series, base, quote and date, each with its cursor, revision count and latest revision; after and next are a cursor source/series/base/quote/date", page, false),
+		"/fx/observations/{source}/{series}/{base}/{quote}/{date}": entry("fx.observation", "the revisions of one key, each with the R22 reference it was recorded and approved against (recorded_against, approved_against: source feed_same_key, approved_earlier_date or none, the reference key, revision, unit and value, bps and lookback_days; null when no bound applied), and the key's fetch attempts", key, true),
+		"/fx/fetches": entry("fx.fetches", "one page of fetched keys ordered like observations, each with its cursor, attempt count and latest outcome; after and next are a cursor source/series/base/quote/date", page, false),
 	}
 }

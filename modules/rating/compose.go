@@ -45,6 +45,7 @@ func copied(spec Rule, source string) Rule {
 	spec.Source = source
 	spec.Tiers = slices.Clone(spec.Tiers)
 	spec.Discounts = slices.Clone(spec.Discounts)
+	spec.BasisClasses = slices.Clone(spec.BasisClasses)
 	if spec.Formula != nil {
 		ref := *spec.Formula
 		spec.Formula = &ref

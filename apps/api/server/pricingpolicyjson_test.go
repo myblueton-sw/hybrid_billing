@@ -135,3 +135,27 @@ func TestPricingPolicyRefusesASubmittedSourceAndTakesTheContractLevel(t *testing
 	}
 	f.ok(t, "a contract-level rule proposed", f.runWith(maker, prepared.body["result_revision"].(string), "pricing_policy.propose", "contract-policy", policyProposalFields(prepared, text)), pricingpolicy.Pending, "")
 }
+
+func TestPricingPolicyRefusesABasisFeeUntilCapture(t *testing.T) {
+	fee := policyHTTPSpec()
+	fee.Policy.Path, fee.Policy.Eligible = rating.Direct, nil
+	fee.Policy.Rules = []rating.Rule{{ID: "fee", Level: rating.Default, Type: rating.BasisFee, Rate: "0.1", BasisClasses: []rating.Class{rating.CSPUsage}}}
+	classes := policyHTTPSpec()
+	classes.Policy.Rules[0].BasisClasses = []rating.Class{rating.CSPUsage}
+	for name, spec := range map[string]pricingpolicy.Spec{"a basis fee": fee, "basis classes": classes} {
+		if _, err := parsePricingSpec(policySpecText(t, spec), SampleWorkspace); !errors.Is(err, pricingpolicy.ErrInvalid) {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	f, maker, _, spec, _ := policyHTTPWorld(t)
+	text := policySpecText(t, fee)
+	f.code(t, "prepare with a basis fee", policyRead(f, maker, "prepare", "fee-policy", map[string]string{"spec": text}), 422, string(commands.InvalidRequest))
+	prepared := policyRead(f, maker, "prepare", "fee-policy", map[string]string{"spec": spec})
+	if prepared.status != 200 {
+		t.Fatal(prepared.raw)
+	}
+	f.code(t, "propose with a basis fee", f.runWith(maker, prepared.body["result_revision"].(string), "pricing_policy.propose", "fee-policy", policyProposalFields(prepared, text)), 422, string(commands.InvalidRequest))
+	if _, err := f.s.chargeProducer.pricingPolicies.Record(SampleWorkspace, "fee-policy"); !errors.Is(err, pricingpolicy.ErrNotFound) {
+		t.Fatal("a basis fee proposal stored", err)
+	}
+}

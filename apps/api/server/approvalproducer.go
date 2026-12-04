@@ -192,6 +192,9 @@ func (s *chargeCandidates) capture(in chargeInput) (chargeCandidate, error) {
 		return chargeCandidate{}, errCandidateInvalid
 	}
 	schema := candidateSchema(copied)
+	if len(result.Basis) > 0 && schema != "hb_charge_candidate_v10" {
+		return chargeCandidate{}, errCandidateInvalid
+	}
 	envelope, err := json.Marshal(chargeEnvelope{Schema: schema, Input: copied, Result: result})
 	if err != nil {
 		return chargeCandidate{}, err

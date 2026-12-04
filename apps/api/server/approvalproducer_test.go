@@ -257,3 +257,54 @@ func TestChargeCandidateOutputBound(t *testing.T) {
 		t.Fatal("oversized output reserved identity", err)
 	}
 }
+
+func TestChargeCandidateRefusesABasisFeeBeforeV10(t *testing.T) {
+	var store chargeCandidates
+	in := candidateFixture()
+	in.Policy.Path, in.Policy.Eligible = rating.Direct, nil
+	in.Policy.Rules = []rating.Rule{{ID: "fee", Level: rating.Default, Type: rating.BasisFee, Rate: "0.1", BasisClasses: []rating.Class{rating.CSPUsage}}}
+	result, err := rateCandidateInput(in)
+	if err != nil || len(result.Basis) != 2 || len(result.Excluded) != 0 || !result.NoRuleHeld || result.Total != "1.5" {
+		t.Fatalf("the fixture does not rate a fee: %+v %v", result, err)
+	}
+	if _, err := store.capture(in); !errors.Is(err, errCandidateInvalid) {
+		t.Fatalf("a basis fee captured before v10: %v", err)
+	}
+	if _, err := store.read("workspace", "run"); !errors.Is(err, errCandidateMissing) {
+		t.Fatal("a refused candidate stored", err)
+	}
+	in.Policy.Rules = []rating.Rule{{ID: "default", Level: rating.Default, Type: rating.PassThrough}}
+	made, err := store.capture(in)
+	if err != nil || len(made.Envelope.Result.Basis) != 0 || len(made.Envelope.Result.Excluded) != 2 {
+		t.Fatalf("a direct candidate without a fee: %+v %v", made.Envelope.Result, err)
+	}
+}
+
+func TestChargeCandidateRefusesABasisFeeInEverySchemaBeforeV10(t *testing.T) {
+	f, maker, _, fields := captureHTTPWorld(t, true)
+	f.ok(t, "capture", policyMutate(f, maker, "capture", "governed-fee", fields), "captured", "")
+	for _, schema := range []string{"hb_charge_candidate_v6", "hb_charge_candidate_v7"} {
+		value, err := f.s.chargeProducer.candidates.read(SampleWorkspace, "governed-fee")
+		if err != nil {
+			t.Fatal(err)
+		}
+		in := value.Envelope.Input
+		if schema == "hb_charge_candidate_v6" {
+			in.Normalized.CaptureAuthor = ""
+		}
+		in.ID = "fee-" + schema[len(schema)-2:]
+		in.Policy.Path, in.Policy.Eligible = rating.Direct, nil
+		in.Policy.Rules = []rating.Rule{{ID: "fee", Level: rating.Default, Type: rating.BasisFee, Rate: "0.1", BasisClasses: []rating.Class{rating.CSPUsage}}}
+		for index := range in.Lines {
+			in.Lines[index].Class = rating.CSPUsage
+		}
+		result, err := rateCandidateInput(in)
+		if err != nil || len(result.Basis) == 0 || len(result.Excluded) != 0 || !result.NoRuleHeld || candidateSchema(in) != schema || !validCandidateInput(in) {
+			t.Fatalf("%s: the fixture does not reach the backstop: %+v %v", schema, result, err)
+		}
+		store := &chargeCandidates{}
+		if _, err := store.capture(in); !errors.Is(err, errCandidateInvalid) || len(store.records) != 0 {
+			t.Fatalf("%s: a basis fee captured: %v", schema, err)
+		}
+	}
+}

@@ -127,6 +127,9 @@ func (w *work) spread(kind string, total decimal.Decimal, members []*entry, weig
 
 func (c *Compiled) base(held *rule, members []*entry, w *work) (*big.Int, error) {
 	mode := c.policy.Mode
+	if held.spec.Type == BasisFee {
+		return c.basisFee(held, members, w)
+	}
 	if held.spec.Type == Flat {
 		amount, err := c.amount(held.amount)
 		if err != nil {
@@ -408,7 +411,7 @@ func (c *Compiled) Rate(lines []Line) (Result, error) {
 	members := map[*rule][]*entry{}
 	for _, made := range entries {
 		switch held := c.match(made.line); {
-		case !c.eligible[made.line.Class]:
+		case !held.admits(made.line.Class, c.eligible[made.line.Class]):
 			exclude(made.line.ID, ClassNotEligible)
 		case held == nil:
 			exclude(made.line.ID, NoRule)
@@ -457,6 +460,23 @@ func (c *Compiled) Rate(lines []Line) (Result, error) {
 			out.Traces = append(out.Traces, held.trace([]Step{{Name: StepHeld, Parameter: HeldNegativeNet, Outcome: strconv.Itoa(below)}}, "0"))
 			continue
 		}
+		if held.basis != nil {
+			sum, err := c.basisSum(group)
+			if err != nil {
+				return Result{}, err
+			}
+			if sum.Sign() < 0 {
+				out.NoRuleHeld = false
+				for _, made := range group {
+					exclude(made.line.ID, RuleHeld)
+				}
+				out.Traces = append(out.Traces, held.trace([]Step{{Name: StepHeld, Parameter: HeldNegativeBasis, Outcome: sum.String()}}, "0"))
+				continue
+			}
+			for _, made := range group {
+				out.Basis = append(out.Basis, BasisLine{Line: made.line.ID, Rule: held.spec.ID})
+			}
+		}
 		if held.bound != nil {
 			done, reason, err := c.priced(held, group)
 			if err != nil {
@@ -494,6 +514,7 @@ func (c *Compiled) Rate(lines []Line) (Result, error) {
 	}
 	sort.Slice(out.Excluded, func(a, b int) bool { return out.Excluded[a].Line < out.Excluded[b].Line })
 	sort.Slice(out.Covered, func(a, b int) bool { return out.Covered[a].Line < out.Covered[b].Line })
+	sort.Slice(out.Basis, func(a, b int) bool { return out.Basis[a].Line < out.Basis[b].Line })
 	for _, reason := range []string{ClassNotEligible, NoRule, CostNotKnown, QuantityNotKnown, RuleHeld} {
 		if reasons[reason] > 0 {
 			out.Exclusions = append(out.Exclusions, Count{Reason: reason, Lines: reasons[reason]})

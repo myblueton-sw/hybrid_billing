@@ -77,6 +77,7 @@ const (
 	Volume       Type = "volume"
 	Flat         Type = "flat"
 	Formula      Type = "formula"
+	BasisFee     Type = "basis_fee"
 )
 
 func (t Type) costBased() bool { return t == PassThrough || t == Markup || t == TargetMargin }
@@ -108,21 +109,22 @@ type Discount struct {
 }
 
 type Rule struct {
-	ID        string
-	Level     Level
-	Key       string
-	Type      Type
-	Rate      string
-	Margin    string
-	Price     Price
-	Included  string
-	Tiers     []Tier
-	Amount    string
-	Discounts []Discount
-	Minimum   string
-	Maximum   string
-	Formula   *FormulaRef `json:",omitempty"`
-	Source    string      `json:",omitempty"`
+	ID           string
+	Level        Level
+	Key          string
+	Type         Type
+	Rate         string
+	Margin       string
+	Price        Price
+	Included     string
+	Tiers        []Tier
+	Amount       string
+	Discounts    []Discount
+	Minimum      string
+	Maximum      string
+	Formula      *FormulaRef `json:",omitempty"`
+	Source       string      `json:",omitempty"`
+	BasisClasses []Class     `json:",omitempty"`
 }
 
 type FormulaRef struct {
@@ -191,6 +193,7 @@ const (
 	DiscountCharge = "discount"
 	MinimumTopUp   = "minimum_top_up"
 	MaximumCap     = "maximum_cap"
+	BasisFeeCharge = "basis_fee"
 
 	ClassNotEligible = "class_not_eligible"
 	NoRule           = "no_rule"
@@ -216,6 +219,7 @@ const (
 	StepFormula       = "formula"
 	StepFormulaHeld   = "formula_held"
 	StepSource        = "source"
+	StepBasisCosts    = "basis_costs"
 
 	FromContract = "contract"
 	FromTemplate = "template"
@@ -225,6 +229,7 @@ const (
 	HeldNegativeOutput = "negative_output"
 	HeldZeroWeight     = "zero_weight"
 	HeldNegativeNet    = "negative_net"
+	HeldNegativeBasis  = "negative_basis"
 )
 
 type Charge struct {
@@ -235,6 +240,11 @@ type Charge struct {
 }
 
 type Covered struct {
+	Line string
+	Rule string
+}
+
+type BasisLine struct {
 	Line string
 	Rule string
 }
@@ -288,4 +298,5 @@ type Result struct {
 	Exclusions      []Count
 	Formulas        []FormulaUse `json:",omitempty"`
 	Netted          []Netted     `json:",omitempty"`
+	Basis           []BasisLine  `json:",omitempty"`
 }

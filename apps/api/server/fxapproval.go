@@ -21,8 +21,10 @@ const (
 	fxRequestPrefix   = "fxrq-"
 	fxExecutionPrefix = "fxex-"
 	fxPolicyPrefix    = "fxpv-"
+	fxSnapshotPrefix  = "fxsn-"
 	fxRequestLabel    = "fx_approval_request_v1"
 	fxPolicyTarget    = "fx_policy_target_v1"
+	fxSnapshotTarget  = "fx_snapshot_target_v1"
 )
 
 var (
@@ -36,6 +38,13 @@ func fxPolicyApprovalTarget(workspace, policy string, version int) string {
 	p.field(policy)
 	p.field(strconv.Itoa(version))
 	return fxPolicyPrefix + p.hex()[:40]
+}
+
+func fxSnapshotApprovalTarget(workspace, snapshot string) string {
+	p := newFormulaPrinter(fxSnapshotTarget)
+	p.field(workspace)
+	p.field(snapshot)
+	return fxSnapshotPrefix + p.hex()[:40]
 }
 
 func fxApprovalRequestID(target string, sequence int) string {
@@ -108,166 +117,133 @@ func (s *Server) fxTopLimit(workspace string, stage financialPolicyStage, curren
 	return "", refuse(commands.PrerequisiteFailed)
 }
 
-type fxVersion struct {
-	policy  string
-	attrs   fx.PolicyAttributes
-	view    fx.VersionView
-	target  string
-	request *approvals.RequestView
+type fxSubject struct {
+	stage    financialPolicyStage
+	field    string
+	name     string
+	kind     string
+	target   string
+	author   string
+	digest   string
+	currency string
+	recorded *fx.Requested
+	requests int
+	request  *approvals.RequestView
+	reset    func(request string) error
+	record   func(request string) error
+	apply    func(request string, approvers []string) error
 }
 
-func (h fxHandler) version(ctx commands.Context) (fxVersion, error) {
-	s, f := h.s, ctx.Fields
-	number, err := fxNumber(f, "version")
-	if err != nil || number < 1 {
-		return fxVersion{}, refuse(commands.InvalidRequest, "version")
-	}
-	if s.approvals == nil {
-		return fxVersion{}, refuse(commands.PrerequisiteFailed)
-	}
-	found, err := s.fx.registry.Policy(ctx.Workspace, f["policy"])
-	if err != nil {
-		return fxVersion{}, err
-	}
-	if number > len(found.Versions) {
-		return fxVersion{}, fx.ErrNotFound
-	}
-	out := fxVersion{policy: found.ID, attrs: found.Attributes, view: found.Versions[number-1], target: fxPolicyApprovalTarget(ctx.Workspace, found.ID, number)}
-	if f["digest"] != out.view.Digest {
-		return out, refuse(commands.EvidenceStale)
-	}
-	if out.view.Request != nil {
-		if request, err := s.approvals.RequestOf(ctx.Workspace, out.view.Request.Request); err == nil {
-			out.request = &request
+func (s *Server) fxLoad(workspace string, subject *fxSubject) {
+	subject.request = nil
+	if subject.recorded != nil {
+		if request, err := s.approvals.RequestOf(workspace, subject.recorded.Request); err == nil {
+			subject.request = &request
 		}
 	}
-	return out, nil
 }
 
-func (v fxVersion) fields(state string) map[string]string {
-	out := map[string]string{"state": state, "policy": v.policy, "version": strconv.Itoa(v.view.Version), "digest": v.view.Digest, "version_state": v.view.State}
-	if v.request != nil {
-		out["request"], out["request_state"], out["request_digest"] = v.request.Subject.ID, v.request.State, v.request.Digest
-		out["amount"], out["currency"], out["policy_revision"] = v.request.Subject.Amount, v.request.Subject.Currency, strconv.Itoa(v.request.Policy)
+func (subject *fxSubject) fields(out map[string]string) map[string]string {
+	if r := subject.request; r != nil {
+		out["request"], out["request_state"], out["request_digest"] = r.Subject.ID, r.State, r.Digest
+		out["amount"], out["currency"], out["policy_revision"] = r.Subject.Amount, r.Subject.Currency, strconv.Itoa(r.Policy)
 	}
 	return out
 }
 
-func (v fxVersion) current() bool {
-	r := v.request
-	return r != nil && r.Subject.Stage == approvals.StageFXPolicy && r.Subject.Target == v.target && r.Subject.Author == v.view.Author &&
-		len(r.Subject.Digests) == 1 && r.Subject.Digests["rule"] == v.view.Digest && r.Subject.Currency == v.attrs.Target
+func (subject *fxSubject) current() bool {
+	r := subject.request
+	return r != nil && r.Subject.Stage == subject.name && r.Subject.Target == subject.target && r.Subject.Author == subject.author &&
+		len(r.Subject.Digests) == 1 && r.Subject.Digests[subject.kind] == subject.digest && r.Subject.Currency == subject.currency
 }
 
-func (h fxHandler) policyApproval(ctx commands.Context) (map[string]string, error) {
-	v, err := h.version(ctx)
+func (h fxHandler) fxRequest(ctx commands.Context, subject *fxSubject) error {
+	s, ws, user := h.s, ctx.Workspace, ctx.User
+	policy, err := s.approvals.PolicyOf(ws, subject.name)
+	if err != nil || !slices.Equal(policy.Required, []string{subject.kind}) {
+		return refuse(commands.PrerequisiteFailed)
+	}
+	limit, err := s.fxTopLimit(ws, subject.stage, subject.currency)
 	if err != nil {
-		return nil, err
+		return fxApprovalError(err)
 	}
-	if v.view.Withdrawal != nil || v.view.Approval != nil {
-		return nil, refuse(commands.InvalidStage, "version")
+	if subject.current() && subject.request.State == approvals.StatePending && subject.request.Requester == user && subject.request.Subject.Amount == limit &&
+		subject.request.Policy == policy.Revision {
+		return nil
 	}
-	switch h.kind {
-	case fxPolicyRequestApproval:
-		return h.requestPolicyApproval(ctx, v)
-	case fxPolicyActivate:
-		return h.activatePolicy(ctx, v)
+	if subject.recorded != nil {
+		if live := subject.request != nil && (subject.request.State == approvals.StatePending || subject.request.State == approvals.StateApproved); live {
+			if subject.request.Requester != user {
+				return refuse(commands.InvalidStage, subject.field)
+			}
+			if _, err := s.approvals.Withdraw(ws, subject.request.Subject.ID, supersedingWithdrawer(*subject.request)); err != nil {
+				return fxApprovalError(err)
+			}
+		}
+		if err := s.fx.recorder.as(user, ctx.Rationale, func() error { return subject.reset(subject.recorded.Request) }); err != nil {
+			return err
+		}
 	}
-	if !v.current() {
-		return nil, refuse(commands.EvidenceStale)
+	made := approvals.Subject{ID: fxApprovalRequestID(subject.target, subject.requests+1), Stage: subject.name, Target: subject.target, Author: subject.author,
+		Digests: map[string]string{subject.kind: subject.digest}, Amount: limit, Currency: subject.currency}
+	request, err := s.approvals.Request(ws, made, fxHuman(user))
+	if err != nil {
+		return fxApprovalError(err)
 	}
-	if ctx.User == v.view.Author || ctx.User == v.request.Requester {
-		return nil, refuse(commands.SelfApprovalDenied)
+	if err := s.fx.recorder.as(user, ctx.Rationale, func() error { return subject.record(made.ID) }); err != nil {
+		if _, withdrawn := s.approvals.Withdraw(ws, made.ID, fxHuman(user)); withdrawn != nil {
+			s.log.Warn("fx_request_not_withdrawn", "request", made.ID)
+		}
+		return err
+	}
+	subject.request = &request
+	return nil
+}
+
+func (h fxHandler) fxDecide(ctx commands.Context, subject *fxSubject, reject bool) error {
+	if !subject.current() {
+		return refuse(commands.EvidenceStale)
+	}
+	if ctx.User == subject.author || ctx.User == subject.request.Requester {
+		return refuse(commands.SelfApprovalDenied)
 	}
 	decision := approvals.Decision{Verdict: approvals.VerdictApprove}
-	if h.kind == fxPolicyReject {
+	if reject {
 		decision = approvals.Decision{Verdict: approvals.VerdictReject, Reason: ctx.Fields["reason"]}
 	}
-	decided, err := h.s.approvals.Decide(ctx.Workspace, v.request.Subject.ID, decision, fxHuman(ctx.User))
+	decided, err := h.s.approvals.Decide(ctx.Workspace, subject.request.Subject.ID, decision, fxHuman(ctx.User))
 	if err != nil {
-		return nil, fxApprovalError(err)
+		return fxApprovalError(err)
 	}
-	v.request = &decided
-	return v.fields(decided.State), nil
+	subject.request = &decided
+	return nil
 }
 
-func (h fxHandler) requestPolicyApproval(ctx commands.Context, v fxVersion) (map[string]string, error) {
-	s, ws, user := h.s, ctx.Workspace, ctx.User
-	policy, err := s.approvals.PolicyOf(ws, approvals.StageFXPolicy)
-	if err != nil || !slices.Equal(policy.Required, []string{"rule"}) {
-		return nil, refuse(commands.PrerequisiteFailed)
-	}
-	limit, err := s.fxTopLimit(ws, fxPolicyStage, v.attrs.Target)
-	if err != nil {
-		return nil, fxApprovalError(err)
-	}
-	if v.current() && v.request.State == approvals.StatePending && v.request.Requester == user && v.request.Subject.Amount == limit && v.request.Policy == policy.Revision {
-		return v.fields(fxRequested), nil
-	}
-	if v.view.Request != nil {
-		if live := v.request != nil && (v.request.State == approvals.StatePending || v.request.State == approvals.StateApproved); live {
-			if v.request.Requester != user {
-				return nil, refuse(commands.InvalidStage, "version")
-			}
-			if _, err := s.approvals.Withdraw(ws, v.request.Subject.ID, supersedingWithdrawer(*v.request)); err != nil {
-				return nil, fxApprovalError(err)
-			}
-		}
-		err = s.fx.recorder.as(user, ctx.Rationale, func() (err error) {
-			v.view, err = s.fx.registry.ResetPolicyRequest(ws, v.policy, v.view.Version, v.view.Request.Request, user)
-			return err
-		})
-		if err != nil {
-			return nil, err
-		}
-	}
-	subject := approvals.Subject{ID: fxApprovalRequestID(v.target, v.view.Requests+1), Stage: approvals.StageFXPolicy, Target: v.target, Author: v.view.Author,
-		Digests: map[string]string{"rule": v.view.Digest}, Amount: limit, Currency: v.attrs.Target}
-	request, err := s.approvals.Request(ws, subject, fxHuman(user))
-	if err != nil {
-		return nil, fxApprovalError(err)
-	}
-	err = s.fx.recorder.as(user, ctx.Rationale, func() (err error) {
-		v.view, err = s.fx.registry.RecordPolicyRequest(ws, v.policy, v.view.Version, subject.ID, user)
-		return err
-	})
-	if err != nil {
-		if _, withdrawn := s.approvals.Withdraw(ws, subject.ID, fxHuman(user)); withdrawn != nil {
-			s.log.Warn("fx_request_not_withdrawn", "request", subject.ID)
-		}
-		return nil, err
-	}
-	v.request = &request
-	return v.fields(fxRequested), nil
-}
-
-func (h fxHandler) activatePolicy(ctx commands.Context, v fxVersion) (map[string]string, error) {
+func (h fxHandler) fxExecute(ctx commands.Context, subject *fxSubject, field string) (string, error) {
 	s, ws, user := h.s, ctx.Workspace, ctx.User
 	switch {
-	case v.request == nil:
-		return nil, refuse(commands.PrerequisiteFailed, "version")
-	case !v.current():
-		return nil, refuse(commands.EvidenceStale)
-	case user == v.view.Author || user == v.request.Requester:
-		return nil, refuse(commands.SelfApprovalDenied)
-	case v.request.State != approvals.StateApproved:
-		return nil, refuse(commands.PrerequisiteFailed, "version")
+	case subject.request == nil:
+		return "", refuse(commands.PrerequisiteFailed, field)
+	case !subject.current():
+		return "", refuse(commands.EvidenceStale)
+	case user == subject.author || user == subject.request.Requester:
+		return "", refuse(commands.SelfApprovalDenied)
+	case subject.request.State != approvals.StateApproved:
+		return "", refuse(commands.PrerequisiteFailed, field)
 	}
 	approvers := []string{}
-	for _, decided := range v.request.Decisions {
+	for _, decided := range subject.request.Decisions {
 		if decided.Decision.Verdict == approvals.VerdictApprove {
 			approvers = append(approvers, decided.Actor)
 		}
 	}
-	execution := approvals.Execution{ID: fxExecutionPrefix + v.request.Subject.ID[len(fxRequestPrefix):], Request: v.request.Subject.ID, Stage: approvals.StageFXPolicy,
-		Target: v.target, Digests: map[string]string{"rule": v.view.Digest}, Amount: v.request.Subject.Amount, Currency: v.request.Subject.Currency}
+	id := subject.request.Subject.ID
+	execution := approvals.Execution{ID: fxExecutionPrefix + id[len(fxRequestPrefix):], Request: id, Stage: subject.name, Target: subject.target,
+		Digests: map[string]string{subject.kind: subject.digest}, Amount: subject.request.Subject.Amount, Currency: subject.request.Subject.Currency}
 	if _, err := s.approvals.Execute(ws, execution, fxHuman(user)); err != nil {
-		return nil, fxApprovalError(err)
+		return "", fxApprovalError(err)
 	}
-	err := s.fx.recorder.as(user, ctx.Rationale, func() (err error) {
-		v.view, err = s.fx.registry.RecordPolicyApproval(ws, v.policy, v.view.Version, fx.Approvals{Approvers: approvers, Reference: v.request.Subject.ID})
-		return err
-	})
+	err := s.fx.recorder.as(user, ctx.Rationale, func() error { return subject.apply(id, approvers) })
 	outcome := approvals.Outcome{Result: approvals.ResultSucceeded}
 	if err != nil {
 		outcome = approvals.Outcome{Result: approvals.ResultFailed, Reason: "external_error"}
@@ -276,10 +252,72 @@ func (h fxHandler) activatePolicy(ctx commands.Context, v fxVersion) (map[string
 		s.log.Warn("fx_execution_not_reported", "execution", execution.ID)
 	}
 	if err != nil {
-		s.log.Error("fx_activation_failed", "execution", execution.ID, "policy", v.policy, "version", v.view.Version)
+		s.log.Error("fx_execution_failed", "execution", execution.ID, "target", subject.target)
+		return "", err
+	}
+	return execution.ID, nil
+}
+
+func (h fxHandler) policyApproval(ctx commands.Context) (map[string]string, error) {
+	s, f, ws := h.s, ctx.Fields, ctx.Workspace
+	number, err := fxNumber(f, "version")
+	if err != nil || number < 1 {
+		return nil, refuse(commands.InvalidRequest, "version")
+	}
+	if s.approvals == nil {
+		return nil, refuse(commands.PrerequisiteFailed)
+	}
+	found, err := s.fx.registry.Policy(ws, f["policy"])
+	if err != nil {
 		return nil, err
 	}
-	fields := v.fields(v.view.State)
-	fields["execution"] = execution.ID
-	return fields, nil
+	if number > len(found.Versions) {
+		return nil, fx.ErrNotFound
+	}
+	view := found.Versions[number-1]
+	if f["digest"] != view.Digest {
+		return nil, refuse(commands.EvidenceStale)
+	}
+	if view.Withdrawal != nil || view.Approval != nil {
+		return nil, refuse(commands.InvalidStage, "version")
+	}
+	registry := s.fx.registry
+	subject := &fxSubject{stage: fxPolicyStage, field: "version", name: approvals.StageFXPolicy, kind: "rule", target: fxPolicyApprovalTarget(ws, found.ID, number), author: view.Author,
+		digest: view.Digest, currency: found.Attributes.Target, recorded: view.Request, requests: view.Requests}
+	subject.reset = func(request string) (err error) {
+		view, err = registry.ResetPolicyRequest(ws, found.ID, number, request, ctx.User)
+		return err
+	}
+	subject.record = func(request string) (err error) {
+		view, err = registry.RecordPolicyRequest(ws, found.ID, number, request, ctx.User)
+		return err
+	}
+	subject.apply = func(request string, approvers []string) (err error) {
+		view, err = registry.RecordPolicyApproval(ws, found.ID, number, fx.Approvals{Approvers: approvers, Reference: request})
+		return err
+	}
+	s.fxLoad(ws, subject)
+	state, execution := "", ""
+	switch h.kind {
+	case fxPolicyRequestApproval:
+		err, state = h.fxRequest(ctx, subject), fxRequested
+	case fxPolicyActivate:
+		execution, err = h.fxExecute(ctx, subject, "version")
+	default:
+		err = h.fxDecide(ctx, subject, h.kind == fxPolicyReject)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if state == "" {
+		state = view.State
+		if h.kind == fxPolicyApprove || h.kind == fxPolicyReject {
+			state = subject.request.State
+		}
+	}
+	out := subject.fields(map[string]string{"state": state, "policy": found.ID, "version": strconv.Itoa(number), "digest": view.Digest, "version_state": view.State})
+	if execution != "" {
+		out["execution"] = execution
+	}
+	return out, nil
 }

@@ -29,7 +29,7 @@ func (r *Registry) ReleaseSnapshot(workspace, id, releaser, reference string) (S
 		}
 		return Snapshot{}, ErrRejected
 	}
-	if st.snapshot.State != SnapshotPrepared || releaser == st.snapshot.Preparer {
+	if st.snapshot.State != SnapshotPrepared || releaser == st.snapshot.Preparer || st.snapshot.Request != nil && st.snapshot.Request.Request != reference {
 		return Snapshot{}, ErrRejected
 	}
 	s := r.workspaces[workspace]

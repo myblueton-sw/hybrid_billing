@@ -551,3 +551,95 @@ No digest kind, subject, execution or other command changes. After the rebase on
 
 - The FX policy and snapshot authority bindings are installation-global server maps, as for the other stages. They need per-workspace bindings before `fx_workspaces` exceeds 1.
 - Unify `fxTopLimit` with HYB-207's formula top-limit code once both have merged.
+## Step 7b: snapshot approval and release
+
+**Scope.** 7b is stacked on 7a. It adds snapshot prepare, check, request, approve, reject, release and withdraw, together with the R13 refusal of mixed snapshots and the R26 release gate. It also covers the condition from the step 6 review on fetched revisions.
+
+**Module (`modules/fx`).**
+
+- `Snapshot` gains `request` and `requests` (additive read members). `copySnapshot` copies the request.
+- `RecordSnapshotRequest` and `ResetSnapshotRequest` journal `approval_request` and `approval_reset` with `number` 0, which marks a snapshot. Replay dispatches on that number.
+- `ReleaseSnapshot` refuses a reference other than the recorded request. It already refused the preparer.
+- `Check` re-resolves a snapshot that is not withdrawn against current facts and stores nothing. `Recheck` stays limited to `recheck_pending`.
+
+**Settings.** `fx_owner_decisions` takes `pending` (the default) or `named`, and any other value refuses start. No flag or command sets it: only the settings value does, and the product never sets `named` (R26).
+
+**Commands.** The flow lives in the new file `fxsnapshot.go`. It shares the request, decide and execute steps with 7a through `fxSubject`, which is a refactor of `fxapproval.go`. The 7a review conditions therefore apply to snapshots too: while a request is live, only its requester may re-request, and the superseded request is withdrawn through `supersedingWithdrawer`.
+
+| Command | Right | Trust hold |
+| --- | --- | --- |
+| `fx.snapshot_prepare` | `author_fx_policies` | refused |
+| `fx.snapshot_check` | `author_fx_policies` | refused |
+| `fx.snapshot_request_approval` | `author_fx_policies` | refused |
+| `fx.snapshot_approve` | `approve_fx_changes` | refused |
+| `fx.snapshot_reject` | `approve_fx_changes` | allowed |
+| `fx.snapshot_release` | `activate_fx` | refused |
+| `fx.snapshot_withdraw` | `activate_fx` | allowed |
+
+The fx command count is now 23, matching the 4.12 table without `fx.posting_record` (step 9). The hold rows move from 373 to 380.
+
+- **Prepare input (root decision, changeable).** `fx.snapshot_prepare` takes the snapshot identifier and an explicit `needs` list. Each need is `purpose,source,target,customer,contract,date`, and needs are separated by `;`.
+  - The need identifier is `n-` plus the first 24 hex of the length-prefixed SHA-256 of those six fields. The offset is `fx_offset_minutes`.
+  - Before preparing, the command checks room: `2 KiB + ceil(needs / 250) × 128 KiB` before the reserve.
+  - Step 8 adds derivation from a capture scope. This form stays for tests and administrative snapshots until step 8 decides otherwise.
+- **Subject.** Stage `fx_snapshot_approval`, target `fxsn-`, author the preparer, digest `{fx: content digest}`. The amount is the R14 top limit in the target currency.
+- **Mixed snapshots.** A snapshot with more than one purpose or target currency is refused at request with `prerequisite_failed` and logs the finding `snapshot_mixed_target`. The design's bare refusal codes have no dedicated code for it.
+- **R26.** A `billing` or `accounting` snapshot cannot be released unless `fx_provider` is `synthetic` or `fx_owner_decisions` is `named`; otherwise release answers `unsupported_capability`. A `display` snapshot is not gated.
+- **Fetched revisions.**
+  - A fetched revision 2 or later is recorded as `awaiting_approval`, and resolution holds on it with `awaiting_approval`. A module test now pins this.
+  - A recorded, unapproved fetched revision 1 can be used only while `fx_provider` is `synthetic`. Otherwise both request and release refuse with `prerequisite_failed` and log the finding `unapproved_feed_rate`. Preparing such a snapshot is still allowed, so the prepared snapshot can be inspected.
+  - This is a server gate, not a resolver change. Stored snapshot digests and their replay therefore do not depend on the provider.
+
+**Acceptance covered by tests (7b).** Each item is tested.
+
+- Malformed needs are refused.
+- The needs, their identifiers and the offset are as prepared.
+- An unchanged check matches, and a changed check names the need. A withdrawn snapshot refuses check.
+- A tampered digest is refused at request.
+- The approvals subject has the stage, target, author, `fx` digest, amount and currency above.
+- Release is refused before approval.
+- The preparer and the requester are refused at approve and at release.
+- The release journals the request reference, and a second release is refused.
+- Withdraw works.
+- Mixed targets and mixed purposes are refused at request, with no request recorded.
+- R26, both ways:
+  - Under `off` with `pending`, billing and accounting are refused `unsupported_capability` and display is released.
+  - Under `off` with `named`, billing is released.
+  - Under `synthetic` with `pending`, billing is released.
+- The coupling: an `fx_owner_decisions` value other than `pending` or `named` refuses start, and `synthetic` outside a sample installation refuses start.
+- A recorded fetched revision 1 is refused at request under `off` and accepted under `synthetic`. At release it is refused while the provider is switched to `off`, and released once it is `synthetic` again.
+- The room check refuses a prepare that would enter the reserve.
+- A fetched revision 2 awaiting approval holds.
+- After a restart, a pending snapshot request is reset by `approval_reset` (number 0).
+- An append failure at release reports `failed` and stops writes.
+- Request records replay to the same state.
+
+**Hand mutants.** All 15 are killed: the mixed target and mixed purpose checks, the R26 gate, its named, synthetic and purpose conditions, the unapproved feed test at request and at release, the release by the preparer, the setting validation, the module release reference, the single snapshot request, the check of a withdrawn snapshot, the replay dispatch for snapshot requests, and the room check.
+
+**Residuals.**
+
+- Withdrawing a snapshot leaves any live approvals request in place. Release is refused anyway, because the snapshot is no longer `prepared`.
+- `fx_owner_decisions` is not yet shown in the status read.
+
+## Step 7b review outcome
+
+**Verdict.** APPROVE WITH CONDITIONS.
+
+**Taken in this step.**
+
+- **Pre-merge.** `fx.snapshot_withdraw` now withdraws the snapshot's approvals request if it is still pending or approved. It runs after the module withdrawal and uses `supersedingWithdrawer`, as in 7a.
+  - The withdrawal is the system's act, even though the registry records the original requester as `ended_by`.
+  - Test: for both a pending and an approved request, after the snapshot is withdrawn the request reads `withdrawn` and release is refused.
+  - Two hand mutants are killed: removing the request withdrawal, and withdrawing only pending requests.
+- **Re-request rule for snapshots.** A snapshot-specific test covers the shared rule:
+  - while a request is pending or approved, another `author_fx_policies` holder cannot displace it, and nothing is journaled;
+  - a re-request by the original requester withdraws the old request, journals `approval_reset` and carries the new top limit;
+  - after a rejection, another holder may request.
+- **Repeated needs.** No test covered this before. A module test now refuses a repeated need identifier and stores nothing. A server test refuses a repeated `needs` item with `invalid_request` and prepares no snapshot.
+
+**Conditions for step 8.**
+
+- Conversion uses only released snapshots whose purpose equals the conversion purpose.
+- **Release basis.** The release record journals the basis of the release: `fx_provider`, `fx_owner_decisions`, and whether an unapproved feed rate was used.
+- **Unapproved feed rates.** Conversion refuses a snapshot that uses an unapproved feed rate unless the current provider is `synthetic`.
+- **Visibility of `fx_owner_decisions`.** The setting appears in the status read and in the journal settings record before anything can set `named`.

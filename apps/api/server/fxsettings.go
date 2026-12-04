@@ -9,19 +9,21 @@ import (
 )
 
 const (
-	FXProviderOff       = "off"
-	FXProviderSynthetic = "synthetic"
-	FXDefaultQuanta     = "EUR:0.01,JPY:1,KRW:1,USD:0.01"
-	fxOffsetLow         = -720
-	fxOffsetHigh        = 840
-	fxQuantaMax         = 50
-	fxRecordBase        = 4 << 10
-	fxNeedBytes         = 1 << 10
-	fxMarkBytes         = 320
-	fxChangedBytes      = 136
-	fxHolidayBytes      = 16
-	fxLineOverhead      = 256
-	fxSettingsMaximum   = 4 << 10
+	FXProviderOff           = "off"
+	FXProviderSynthetic     = "synthetic"
+	FXOwnerDecisionsPending = "pending"
+	FXOwnerDecisionsNamed   = "named"
+	FXDefaultQuanta         = "EUR:0.01,JPY:1,KRW:1,USD:0.01"
+	fxOffsetLow             = -720
+	fxOffsetHigh            = 840
+	fxQuantaMax             = 50
+	fxRecordBase            = 4 << 10
+	fxNeedBytes             = 1 << 10
+	fxMarkBytes             = 320
+	fxChangedBytes          = 136
+	fxHolidayBytes          = 16
+	fxLineOverhead          = 256
+	fxSettingsMaximum       = 4 << 10
 )
 
 var fxQuantumValues = map[string]bool{"1": true, "0.1": true, "0.01": true, "0.001": true, "0.0001": true}
@@ -87,6 +89,8 @@ func (s AccessSettings) fxError() string {
 		return "fx_offset_minutes"
 	case s.FXProvider != FXProviderOff && s.FXProvider != FXProviderSynthetic:
 		return "fx_provider"
+	case s.FXOwnerDecisions != FXOwnerDecisionsPending && s.FXOwnerDecisions != FXOwnerDecisionsNamed:
+		return "fx_owner_decisions"
 	}
 	if _, ok := parseFXQuanta(s.FXCurrencyQuanta); !ok {
 		return "fx_currency_quanta"

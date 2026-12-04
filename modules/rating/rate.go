@@ -352,7 +352,7 @@ func (c *Compiled) settle(held *rule, members []*entry) (*work, error) {
 
 func (c *Compiled) read(line Line) (*entry, bool) {
 	made := &entry{line: line}
-	if !validID(line.ID) || !line.Class.known() || line.Currency != c.policy.Currency {
+	if !validID(line.ID) || !line.Class.known() || line.Currency != c.policy.Currency || (line.Usage != "" && !validID(line.Usage)) {
 		return nil, false
 	}
 	for _, key := range []string{line.SKU, line.Service, line.Group} {
@@ -368,7 +368,7 @@ func (c *Compiled) read(line Line) (*entry, bool) {
 		made.costed = true
 	}
 	if line.Quantity != "" {
-		if made.quantity, err = decimal.Parse(c.profile, line.Quantity); err != nil || strings.HasPrefix(line.Quantity, "-") {
+		if made.quantity, err = decimal.Parse(c.profile, line.Quantity); err != nil || (line.Usage == "" && strings.HasPrefix(line.Quantity, "-")) {
 			return nil, false
 		}
 		made.counted = true
@@ -394,7 +394,11 @@ func (c *Compiled) Rate(lines []Line) (Result, error) {
 		entries = append(entries, made)
 	}
 	sort.Slice(entries, func(a, b int) bool { return entries[a].line.ID < entries[b].line.ID })
-	out := Result{PolicyID: c.policy.ID, Version: c.policy.Version, Currency: c.policy.Currency, CostBasis: c.policy.CostBasis, Path: c.policy.Path, Quantum: c.policy.Quantum, Mode: c.policy.Mode,
+	entries, netted, err := c.net(entries)
+	if err != nil {
+		return Result{}, err
+	}
+	out := Result{Netted: netted, PolicyID: c.policy.ID, Version: c.policy.Version, Currency: c.policy.Currency, CostBasis: c.policy.CostBasis, Path: c.policy.Path, Quantum: c.policy.Quantum, Mode: c.policy.Mode,
 		ProfileID: c.profile.ID(), ProfileRevision: c.profile.Revision(), Algorithm: Algorithm, Lines: len(lines), NoRuleHeld: true}
 	reasons := map[string]int{}
 	exclude := func(line, reason string) {
@@ -443,6 +447,14 @@ func (c *Compiled) Rate(lines []Line) (Result, error) {
 				}
 			}
 			out.Traces = append(out.Traces, Trace{Rule: held.spec.ID, Steps: []Step{{Name: StepHeld, Outcome: strconv.Itoa(unknown)}}, Total: "0"})
+			continue
+		}
+		if below := short(group); below > 0 {
+			out.NoRuleHeld = false
+			for _, made := range group {
+				exclude(made.line.ID, RuleHeld)
+			}
+			out.Traces = append(out.Traces, Trace{Rule: held.spec.ID, Steps: []Step{{Name: StepHeld, Parameter: HeldNegativeNet, Outcome: strconv.Itoa(below)}}, Total: "0"})
 			continue
 		}
 		if held.bound != nil {

@@ -167,6 +167,7 @@ type Line struct {
 	Quantity string
 	Currency string
 	Unit     string `json:",omitempty"`
+	Usage    string `json:",omitempty"`
 }
 
 type Limits struct {
@@ -217,6 +218,7 @@ const (
 	HeldNegativeCost   = "negative_cost"
 	HeldNegativeOutput = "negative_output"
 	HeldZeroWeight     = "zero_weight"
+	HeldNegativeNet    = "negative_net"
 )
 
 type Charge struct {
@@ -229,6 +231,11 @@ type Charge struct {
 type Covered struct {
 	Line string
 	Rule string
+}
+
+type Netted struct {
+	Line string
+	Into string
 }
 
 type Excluded struct {
@@ -274,4 +281,5 @@ type Result struct {
 	NoRuleHeld      bool
 	Exclusions      []Count
 	Formulas        []FormulaUse `json:",omitempty"`
+	Netted          []Netted     `json:",omitempty"`
 }

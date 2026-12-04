@@ -4,6 +4,8 @@ import (
 	"crypto/sha256"
 	"sort"
 	"time"
+
+	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
 )
 
 const (
@@ -124,8 +126,8 @@ func (r *Registry) SetQuanta(table map[string]string) error {
 }
 
 func (r *Registry) Quanta() []string {
-	r.enter()
-	defer r.leave()
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	return quantaList(r.table)
 }
 
@@ -148,4 +150,57 @@ func (r *Registry) SetOffset(minutes int) error {
 func (r *Registry) versionMarks(workspace, id string, v *version) []Mark {
 	attrs := r.workspaces[workspace].policies[id].attrs
 	return r.placeMarks(workspace, place{attrs.Level, attrs.Key, attrs.Purpose, attrs.Source, attrs.Target}, v.effective)
+}
+
+func PrelaunchProfile() (decimal.Profile, error) {
+	return decimal.NewProfile(decimal.ProfileSpec{ID: "fx-prelaunch", Revision: "1", InputIntegerDigits: 14, InputScale: 8, ResultIntegerDigits: 16, ResultScale: 8, IntermediateDigits: 80})
+}
+
+type Stats struct {
+	Keys      int  `json:"keys"`
+	Policies  int  `json:"policies"`
+	Calendars int  `json:"calendars"`
+	Snapshots int  `json:"snapshots"`
+	Released  int  `json:"released"`
+	Pending   int  `json:"recheck_pending"`
+	Links     int  `json:"index_links"`
+	Failed    bool `json:"failed"`
+}
+
+func (r *Registry) Offset() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.offset
+}
+
+func (r *Registry) Stats(workspace string) Stats {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := Stats{Failed: r.failed}
+	s := r.workspaces[workspace]
+	if s == nil {
+		return out
+	}
+	out.Keys, out.Policies, out.Calendars, out.Snapshots = len(s.keys), len(s.policies), len(s.calendars), len(s.snapshots)
+	for _, st := range s.snapshots {
+		switch st.snapshot.State {
+		case SnapshotReleased:
+			out.Released++
+		case SnapshotRecheckPending:
+			out.Pending++
+		}
+	}
+	for _, ids := range s.index.keys {
+		out.Links += len(ids)
+	}
+	for _, ids := range s.index.calendars {
+		out.Links += len(ids)
+	}
+	for _, ids := range s.index.places {
+		out.Links += len(ids)
+	}
+	for _, ids := range s.index.currencies {
+		out.Links += len(ids)
+	}
+	return out
 }

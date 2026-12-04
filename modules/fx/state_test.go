@@ -369,3 +369,24 @@ func TestAPolicyDateIsJudgedOnTheNeedsOfItsScope(t *testing.T) {
 		t.Fatalf("a USD version after the USD need, beside a later JPY need: %s", got)
 	}
 }
+
+func TestStatsCountTheIndex(t *testing.T) {
+	r := usdWorld(t)
+	if got := r.Stats("ws"); got.Snapshots != 0 || got.Links != 0 || got.Keys != 1 || got.Policies != 1 || got.Failed {
+		t.Fatalf("before: %+v", got)
+	}
+	prepare(t, r, "s", need("n", "USD", "KRW", "2026-11-10"))
+	if got := r.Stats("ws"); got.Released != 1 || got.Links == 0 {
+		t.Fatalf("released: %+v", got)
+	}
+	feed(t, r, key("USD", "KRW", "2026-11-10"), 2, 1, "1360")
+	if got := r.Stats("ws"); got.Released != 0 || got.Pending != 1 {
+		t.Fatalf("pending: %+v", got)
+	}
+	if _, err := r.WithdrawSnapshot("ws", "s", "boss", "mistake"); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.Stats("ws"); got.Links != 0 || got.Snapshots != 1 || r.Stats("other") != (Stats{}) || r.Offset() != 0 {
+		t.Fatalf("withdrawn: %+v", got)
+	}
+}

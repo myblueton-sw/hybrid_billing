@@ -17,6 +17,7 @@ sources:
 | 3a Approvals, snapshot states, recheck index, quanta | ca1bc581 | Financial and DBA, read-only, separate from the author | APPROVE WITH CONDITIONS |
 | 3b Journal, restore and replay equality | 5361c90d | Financial and DBA, read-only, separate from the author | APPROVE WITH CONDITIONS |
 | 4 ConvertCharges | 5ab4eed6 | Financial, read-only, separate from the author | APPROVE WITH CONDITIONS |
+| 5a FX journal, settings, restore and reads | 72e2eadc (amended) | Tenant, DBA, public contract and security, read-only, separate from the author | APPROVE WITH CONDITIONS; `DropTorn` ordering fixed before merge |
 
 ## Step 1
 
@@ -164,3 +165,62 @@ Author:
 - HB-18 and COM08 worked examples, the use and state matrix, and held lines.
 - A 20,000-case property against an independent `big.Rat` oracle.
 - 32 of 32 mutants killed.
+
+## Step 5a
+
+**Scope.** The FX journal at `<data>/fx/journal.jsonl` through `modules/appendjournal`:
+
+- records `format` (`fx_journal_v1`), `settings` and `command`;
+- restore at start;
+- FX settings;
+- `fx_currency_quanta` and `fx_offset_minutes` applied at start as journaled installation writes;
+- the opt-in torn-line drop;
+- `administer_installation` reads confined to the session workspace.
+
+Commands, FX actions and `fx_workspaces` are step 5b.
+
+**Outcome.** Tenant, DBA, public contract and security review: APPROVE WITH CONDITIONS.
+
+The reviewer found that `load()` truncated an unterminated last line before checking the head. A record the head had confirmed could therefore be destroyed before start was refused. Fixed before merge:
+
+- complete lines are parsed in memory and the head is checked first;
+- the tail is truncated only when the head does not confirm it and it is at most `MaxLine` bytes;
+- a test asserts the file is byte-identical after each refusal (a confirmed tail, an oversize tail, a corrupt line).
+
+**Deviations accepted.**
+
+- `fx_needs` at most 1,000 and `fx_snapshots` at most 3,000, so a snapshot record or a triggering record's marks fit one 1 MiB line. No header-plus-parts records.
+- `fx_journal_mib` at most 1,024, default 256.
+- The format and settings records are written lazily, before the first command.
+- Quanta and offset are set only at start.
+
+**Residuals.**
+
+- The hash chain and head file are unkeyed, so a consistent rewrite of both is not detected; this rests on storage trust.
+- Restart replays the whole journal: about 2.5 minutes at 256 MiB and about 9 minutes at 1,024 MiB in the snapshot-heavy worst case.
+- A full journal stops FX writes. Only snapshot withdrawals, cleared marks and stale marks use the reserve.
+- A durable append takes 13 to 14 ms inside the registry lock, about 70 writes per second.
+- The full server suite was not verified in this step (40-minute timeout).
+- The sealed-bundle test failure (HYB-466) also fails on origin/main.
+
+**Conditions.**
+
+- **Step 5b.**
+  - Runtime quanta and offset commands require `administer_installation` only and are journaled with actor and reason. A quanta change marks snapshots in every workspace, with a test.
+  - Every observation, void, calendar and policy command writes through `recorder.as(actor, reason)`, and an unattributed write is refused, with a test.
+  - After `registry.Failed()`, reads answer `dependency_unavailable` or carry `failed_outcome_unknown` in every body.
+- **Step 6 and later.**
+  - Checkpointing or compaction before the `fx_journal_mib` default is raised above 256, or an owner residual.
+  - The status read reports bytes, reserve and bound, with an alert on entering the reserve.
+  - The fetch scheduler budgets about 70 appends per second and never holds the lock while it waits on providers.
+- **Before `fx_workspaces` above 1.** Re-check status exposure and 404 equality, with a two-workspace isolation test for every read.
+- **Steps 7 and 8.**
+  - Every release and mark goes through the journaled module call.
+  - The execution guard reads the state under the lock.
+
+**Checks.** Author:
+
+- gofmt, vet, build, the linux/386 builds;
+- `-race` on `modules/fx`, `modules/fxsim`, `modules/appendjournal` and the server FX tests;
+- the targeted server tests;
+- 43 hand mutants including the torn-line ordering (42 killed, 1 equivalent, then removed).

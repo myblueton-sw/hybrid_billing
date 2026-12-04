@@ -195,6 +195,23 @@ type AccessSettings struct {
 	ContractProposals         int
 	ContractJournalMiB        int
 	ContractJournalReserveMiB int
+
+	FXKeys              int
+	FXRevisions         int
+	FXAttempts          int
+	FXPolicies          int
+	FXVersions          int
+	FXCalendars         int
+	FXHolidays          int
+	FXNeeds             int
+	FXSnapshots         int
+	FXLines             int
+	FXDigits            int
+	FXPage              int
+	FXJournalMiB        int
+	FXJournalReserveMiB int
+	FXOffsetMinutes     int
+	FXCurrencyQuanta    string
 }
 
 type AccessSetting struct {
@@ -302,7 +319,7 @@ func CredentialSettingList() []AccessSetting {
 }
 
 func settingGroups() [][]AccessSetting {
-	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings, erpSettings, evidenceSettings, connectorSettings, intakeSettings, normalizeSettings, sourceRoleSettings, reconcileSettings, vmhistorySettings, energyUseSettings, contractSettings}
+	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings, erpSettings, evidenceSettings, connectorSettings, intakeSettings, normalizeSettings, sourceRoleSettings, reconcileSettings, vmhistorySettings, energyUseSettings, contractSettings, fxSettings}
 }
 
 func allSettings() []AccessSetting {
@@ -316,7 +333,7 @@ func allSettings() []AccessSetting {
 func AllAccessSettingList() []AccessSetting { return allSettings() }
 
 func DefaultAccessSettings() AccessSettings {
-	s := AccessSettings{Given: map[string]bool{}, JobUnknownDisplay: JobUnknownAlways, EvidenceRequiredRoles: defaultEvidenceRoles(), EvidenceOpenGaps: string(evidence.BindGaps), EvidenceHoldCopy: string(evidence.CopyOnHold), ConnectorSubjectKey: string(connectors.KeySource)}
+	s := AccessSettings{Given: map[string]bool{}, JobUnknownDisplay: JobUnknownAlways, EvidenceRequiredRoles: defaultEvidenceRoles(), EvidenceOpenGaps: string(evidence.BindGaps), EvidenceHoldCopy: string(evidence.CopyOnHold), FXCurrencyQuanta: FXDefaultQuanta, ConnectorSubjectKey: string(connectors.KeySource)}
 	for _, a := range allSettings() {
 		a.Set(&s, a.Default)
 	}
@@ -348,6 +365,10 @@ func (s AccessSettings) withDefaults() AccessSettings {
 	out.AcceptShortening, out.AcceptHistoryClock, out.ReleaseMarker, out.ReleaseReason = s.AcceptShortening, s.AcceptHistoryClock, s.ReleaseMarker, s.ReleaseReason
 	if s.JobUnknownDisplay != "" {
 		out.JobUnknownDisplay = s.JobUnknownDisplay
+	}
+	out.FXOffsetMinutes = s.FXOffsetMinutes
+	if s.FXCurrencyQuanta != "" {
+		out.FXCurrencyQuanta = s.FXCurrencyQuanta
 	}
 	for _, text := range []struct{ from, to *string }{{&s.EvidenceRequiredRoles, &out.EvidenceRequiredRoles}, {&s.EvidenceOpenGaps, &out.EvidenceOpenGaps}, {&s.EvidenceHoldCopy, &out.EvidenceHoldCopy}, {&s.ConnectorSubjectKey, &out.ConnectorSubjectKey}} {
 		if *text.from != "" {
@@ -384,6 +405,9 @@ func (s AccessSettings) validate() error {
 		return settingError(name)
 	}
 	if name := s.vmSharedJournalError(); name != "" {
+		return settingError(name)
+	}
+	if name := s.fxError(); name != "" {
 		return settingError(name)
 	}
 	switch {
@@ -451,6 +475,10 @@ var settingNotes = map[string]string{
 	"contract_proposals":                  "; proposal and decision records per contract, two held back for each new proposal's decision; start is refused when lowered below what the contracts journal holds; counted in the contracts journal capacity check",
 	"contract_journal_mib":                "; start is refused unless contract_workspaces × contract_contracts × ((contract_writes + contract_reserve) × (max(1024 + contract_batch × 512, 4096) + 256) + contract_proposals × (24576 + 256)) bytes, 1 MiB for settings and seed records, and contract_journal_reserve_mib fit within contract_journal_mib",
 	"contract_journal_reserve_mib":        "; ordinary contract writes stop this many MiB before contract_journal_mib; start is refused below contract_workspaces × contract_contracts × contract_reserve × (max(1024 + contract_batch × 512, 4096) + 256) bytes",
+	"fx_needs":                            "; a snapshot record carries every need, so start is refused unless 4096 + fx_needs × 1024 + 256 bytes fit the journal line limit of 1 MiB",
+	"fx_snapshots":                        "; a triggering record carries the mark of every linked snapshot, so start is refused unless 4096 + fx_snapshots × 320 + 256 bytes fit the journal line limit of 1 MiB; start is refused when lowered below what the FX journal holds",
+	"fx_journal_mib":                      "; the whole FX journal is replayed at start, so this bounds restart time",
+	"fx_journal_reserve_mib":              "; ordinary FX records stop this many MiB before fx_journal_mib; snapshot withdrawals, cleared and stale marks may use it; below fx_journal_mib",
 	"org_hierarchy_depth":                 "; ancestors on a dated hierarchy chain; 2 allows account → unit → legal entity and refuses account → unit → unit → legal entity",
 }
 

@@ -66,8 +66,8 @@ type FetchOutcome struct {
 
 type FetchAttemptView struct {
 	FetchOutcome
-	Revision   int
-	RecordedAt time.Time
+	Revision   int       `json:"revision"`
+	RecordedAt time.Time `json:"recorded_at"`
 }
 
 type attempt struct {

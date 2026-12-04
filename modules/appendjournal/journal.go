@@ -33,6 +33,7 @@ type Options struct {
 	Dir      string
 	Name     string
 	MaxBytes int64
+	DropTorn bool
 }
 
 type Entry struct {
@@ -66,6 +67,8 @@ type Journal struct {
 	seq    uint64
 	last   string
 	closed bool
+	torn   bool
+	drop   int64
 }
 
 func validName(name string) bool {
@@ -103,7 +106,7 @@ func Open(o Options) (*Journal, []Entry, error) {
 	if err := sys.checkDir(info); err != nil {
 		return nil, nil, err
 	}
-	j := &Journal{sys: sys, dir: o.Dir, path: filepath.Join(o.Dir, o.Name+".jsonl"), head: filepath.Join(o.Dir, o.Name+".head"), max: o.MaxBytes}
+	j := &Journal{sys: sys, dir: o.Dir, path: filepath.Join(o.Dir, o.Name+".jsonl"), head: filepath.Join(o.Dir, o.Name+".head"), max: o.MaxBytes, torn: o.DropTorn}
 	file, err := sys.openFile(j.path, false)
 	if errors.Is(err, fs.ErrNotExist) {
 		file, err = sys.openFile(j.path, true)
@@ -135,10 +138,12 @@ func (j *Journal) load() ([]Entry, error) {
 	if int64(len(data)) > j.max {
 		return nil, ErrFull
 	}
-	j.size = int64(len(data))
-	if len(data) > 0 && data[len(data)-1] != '\n' {
+	whole := bytes.LastIndexByte(data, '\n') + 1
+	tail := len(data) - whole
+	if tail > 0 && (!j.torn || tail > MaxLine) {
 		return nil, ErrTruncated
 	}
+	data = data[:whole]
 	entries, sums := []Entry{}, []string{}
 	for _, raw := range bytes.SplitAfter(data, []byte("\n")) {
 		if len(raw) == 0 {
@@ -170,6 +175,16 @@ func (j *Journal) load() ([]Entry, error) {
 	case err == nil && j.seq > confirmed.Seq+1:
 		return nil, ErrCorrupt
 	}
+	if tail > 0 {
+		if err := j.file.Truncate(int64(whole)); err != nil {
+			return nil, err
+		}
+		if err := j.file.Sync(); err != nil {
+			return nil, err
+		}
+		j.drop = int64(tail)
+	}
+	j.size = int64(whole)
 	if err := j.writeHead(); err != nil {
 		return nil, err
 	}
@@ -281,6 +296,12 @@ func (j *Journal) write(kind string, encoded []byte, escape bool) error {
 		return errors.Join(ErrClosed, err)
 	}
 	return nil
+}
+
+func (j *Journal) Dropped() int64 {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return j.drop
 }
 
 func (j *Journal) Size() int64 {

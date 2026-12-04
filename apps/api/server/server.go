@@ -243,6 +243,7 @@ type Server struct {
 	reconcileMemo       *documentMemo
 	vmHistory           *vmHistoryBook
 	energyUse           *energyUseBook
+	fx                  *fxBook
 	trustJournal        *appendjournal.Journal
 	sourceTrust         *trust.Registry
 	connectorBook       *connectorBook

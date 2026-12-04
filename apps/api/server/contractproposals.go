@@ -12,6 +12,7 @@ import (
 
 const (
 	proposalTerms      = "terms"
+	proposalStart      = "start"
 	proposalProposed   = "proposed"
 	proposalApproved   = "approved"
 	proposalWithdrawn  = "withdrawn"
@@ -27,6 +28,7 @@ type proposalRecord struct {
 	Digest    string          `json:"digest"`
 	Reason    string          `json:"reason,omitzero"`
 	Terms     *revisionRecord `json:"terms,omitzero"`
+	Start     *startRecord    `json:"start,omitzero"`
 }
 
 type contractProposal struct {
@@ -36,6 +38,7 @@ type contractProposal struct {
 	digest    string
 	proposer  string
 	terms     revisionRecord
+	start     startRecord
 	state     string
 	decider   string
 	reason    string
@@ -46,6 +49,15 @@ func termsDigest(terms revisionRecord) string {
 		Kind  string         `json:"kind"`
 		Terms revisionRecord `json:"terms"`
 	}{proposalTerms, terms})
+	sum := sha256.Sum256(encoded)
+	return hex.EncodeToString(sum[:])
+}
+
+func startDigest(start startRecord) string {
+	encoded, _ := json.Marshal(struct {
+		Kind  string      `json:"kind"`
+		Start startRecord `json:"start"`
+	}{proposalStart, start})
 	sum := sha256.Sum256(encoded)
 	return hex.EncodeToString(sum[:])
 }
@@ -105,8 +117,14 @@ func (c *contractStore) pendingProposals(workspace string) []*contractProposal {
 func (c *contractStore) decide(actor string, record proposalRecord) {
 	key := planKey(record.Workspace, record.Contract)
 	if record.Decision == proposalProposed {
-		c.proposals[key] = append(c.proposals[key], &contractProposal{kind: record.Kind, workspace: record.Workspace, contract: record.Contract, digest: record.Digest,
-			proposer: actor, terms: *record.Terms, state: proposalProposed})
+		p := &contractProposal{kind: record.Kind, workspace: record.Workspace, contract: record.Contract, digest: record.Digest, proposer: actor, state: proposalProposed}
+		if record.Terms != nil {
+			p.terms = *record.Terms
+		}
+		if record.Start != nil {
+			p.start = *record.Start
+		}
+		c.proposals[key] = append(c.proposals[key], p)
 		return
 	}
 	p := c.pending(record.Workspace, record.Contract, record.Kind)
@@ -145,10 +163,10 @@ func (c *contractStore) over(access AccessSettings) (string, string) {
 
 func (s *Server) replayProposal(entry contractEntry) error {
 	p := entry.Proposal
-	if p.Kind != proposalTerms {
+	if p.Kind != proposalTerms && p.Kind != proposalStart {
 		return fmt.Errorf("an unknown proposal kind %q", p.Kind)
 	}
-	if entry.Contract != nil || p.Workspace != s.bootWorkspace {
+	if p.Workspace != s.bootWorkspace || entry.Contract != nil && (p.Kind != proposalStart || p.Decision != proposalApproved) {
 		return fmt.Errorf("a proposal of %s outside the boot workspace or with contract metadata", p.Contract)
 	}
 	if p.Reason != "" && p.Decision != proposalClosed {
@@ -157,13 +175,19 @@ func (s *Server) replayProposal(entry contractEntry) error {
 	pending := s.contracts.pending(p.Workspace, p.Contract, p.Kind)
 	var err error
 	switch {
+	case p.Decision == proposalProposed && p.Kind == proposalStart:
+		err = s.proposedStartReplays(entry, pending)
 	case p.Decision == proposalProposed:
 		err = proposedReplays(entry, pending)
 		if err == nil && p.Terms.Revision != s.revisionCount(p.Workspace, p.Contract)+1 {
 			err = errors.New("a proposed revision number that does not follow")
 		}
-	case pending == nil || pending.digest != p.Digest || p.Terms != nil:
+	case pending == nil || pending.digest != p.Digest || p.Terms != nil || p.Start != nil:
 		err = errors.New("a decision without its pending proposal")
+	case p.Decision == proposalApproved && p.Kind == proposalStart:
+		err = startApprovalReplays(entry, pending)
+	case entry.Op != nil:
+		err = errors.New("a lifecycle write with a decision other than a start approval")
 	case p.Decision == proposalApproved:
 		if entry.Actor == pending.proposer || len(entry.Revisions) != 1 || termsDigest(entry.Revisions[0]) != p.Digest {
 			err = errors.New("an approval by the proposer or with other terms than proposed")
@@ -180,7 +204,11 @@ func (s *Server) replayProposal(entry contractEntry) error {
 	if err != nil {
 		return fmt.Errorf("%s of %s: %w", p.Kind, p.Contract, err)
 	}
-	return s.applyContractEntry(entry, p.Workspace, p.Contract, "")
+	write := ""
+	if entry.Op != nil {
+		write = entry.Op.Record.Write
+	}
+	return s.applyContractEntry(entry, p.Workspace, p.Contract, write)
 }
 
 func proposedReplays(entry contractEntry, pending *contractProposal) error {
@@ -188,7 +216,7 @@ func proposedReplays(entry contractEntry, pending *contractProposal) error {
 	switch {
 	case pending != nil:
 		return errors.New("a second pending proposal")
-	case p.Terms == nil || len(entry.Revisions) > 0:
+	case p.Terms == nil || p.Start != nil || len(entry.Revisions) > 0:
 		return errors.New("a proposal without its terms or with a revision")
 	case p.Terms.Workspace != p.Workspace || p.Terms.Contract != p.Contract:
 		return errors.New("terms of another contract")

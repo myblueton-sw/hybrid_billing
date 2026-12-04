@@ -124,6 +124,10 @@ func lowersBilling(kind contracts.Kind) bool {
 	return kind == contracts.End || kind == contracts.Suspend
 }
 
+func shortens(event contracts.Event) bool {
+	return event.Kind == contracts.Renew && event.TermEnd.Valid()
+}
+
 func withdrawalLowersBilling(withdrawn contracts.Kind) bool {
 	return withdrawn == contracts.Resume
 }

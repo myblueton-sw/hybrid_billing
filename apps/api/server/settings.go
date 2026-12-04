@@ -441,7 +441,7 @@ var settingNotes = map[string]string{
 	"vm_workspaces":                       "; start is refused unless one year of VM history fits within vm_intake_journal_share and vm_connector_journal_share: vm_workspaces × vm_sources × 17885 artifacts × 1024 bytes of intake_journal_max_mib and vm_workspaces × vm_sources × 11534000 bytes of connector_journal_max_mib",
 	"vm_sources":                          "; start is refused unless one year of VM history fits within vm_intake_journal_share and vm_connector_journal_share (vm_workspaces × vm_sources × 17885 artifacts × 1024 bytes of intake_journal_max_mib; vm_workspaces × vm_sources × 11534000 bytes of connector_journal_max_mib) and connector_collections is at least vm_sources × 1095, and unless vm_workspace_journal_mib holds one year of vm_sources × 1069526250 bytes (refused as vm_sources)",
 	"contract_workspaces":                 "; start is refused when lowered below what the contracts journal holds",
-	"contract_contracts":                  "; contracts with a lifecycle or terms; start is refused when lowered below what the contracts journal holds",
+	"contract_contracts":                  "; contracts with a lifecycle or terms; a contract whose terms were proposed keeps its slot even when the proposal was withdrawn or closed and the contract never started; start is refused when lowered below what the contracts journal holds",
 	"contract_writes":                     "; start is refused when lowered below what the contracts journal holds",
 	"contract_reserve":                    "; start is refused when lowered below what the contracts journal holds",
 	"contract_batch":                      "; start is refused when lowered below what the contracts journal holds",

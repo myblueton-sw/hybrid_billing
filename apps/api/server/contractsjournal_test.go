@@ -304,17 +304,18 @@ func TestACrashAfterTheAppendReplaysTheWholeCommand(t *testing.T) {
 func TestAContractRecordOverItsMaximumIsRefusedBeforeAppend(t *testing.T) {
 	f := setup(t, SeedSample).ready()
 	root := f.as(AdminLogin)
-	f.s.contractLog.batch = 1
+	f.s.contractLog.batch = -1
 	size := f.s.contractLog.journal.Size()
-	got := f.admin(root, "contract.suspend", "sample-contract-01", strings.Repeat("<", maxRationale), map[string]string{"from": "2026-12-01"})
-	f.code(t, "an escaped rationale over the batch maximum", got, http.StatusUnprocessableEntity, string(commands.InvalidRequest))
+	got := f.admin(root, "contract.suspend", "sample-contract-01", strings.Repeat("r", maxRationale), map[string]string{"from": "2026-12-01"})
+	f.code(t, "a record over the batch maximum", got, http.StatusUnprocessableEntity, string(commands.InvalidRequest))
 	if f.s.contractLog.journal.Size() != size || f.s.lifecycles.Failed() {
 		t.Fatalf("a refused record was appended or failed the registry")
 	}
 	if seq, _ := f.s.lifecycles.Sequence(SampleWorkspace, "sample-contract-01"); seq != 1 {
 		t.Errorf("a refused record changed the contract: %d", seq)
 	}
-	ok(t, "the same write with a plain rationale", f.admin(root, "contract.suspend", "sample-contract-01", strings.Repeat("r", maxRationale), map[string]string{"from": "2026-12-01"}))
+	f.s.contractLog.batch = 1
+	ok(t, "a rationale of < is not escaped and fits", f.admin(root, "contract.suspend", "sample-contract-01", strings.Repeat("<", maxRationale), map[string]string{"from": "2026-12-01"}))
 }
 
 func TestTheJournalByteReserveAdmitsOnlyStoppingWrites(t *testing.T) {

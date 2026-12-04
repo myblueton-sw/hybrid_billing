@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,7 +20,7 @@ const (
 	contractLineOverhead   = 256
 	contractBatchBase      = 1 << 10
 	contractBatchPerEvent  = 512
-	contractVoidMaximum    = 1 << 10
+	contractVoidMaximum    = 2 << 10
 	contractSmallMaximum   = 2 << 10
 	contractEvidenceMax    = 4 << 10
 	contractStartMaximum   = 4 << 10
@@ -140,7 +141,7 @@ func (j *contractJournal) maximum(entry contractEntry) int {
 	switch {
 	case len(entry.Revisions) > 0, entry.Proposal != nil && entry.Proposal.Terms != nil:
 		return contractTermsMaximum
-	case entry.Contract != nil:
+	case entry.Contract != nil, entry.Proposal != nil && entry.Proposal.Start != nil:
 		return contractStartMaximum
 	case entry.Op == nil:
 		return contractSmallMaximum
@@ -192,8 +193,18 @@ func (j *contractJournal) Record(op contracts.Op) error {
 	return j.append(entry)
 }
 
+func encodeContractEntry(entry contractEntry) ([]byte, error) {
+	var buffer bytes.Buffer
+	encoder := json.NewEncoder(&buffer)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(entry); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(buffer.Bytes(), []byte("\n")), nil
+}
+
 func (j *contractJournal) append(entry contractEntry) error {
-	encoded, err := json.Marshal(entry)
+	encoded, err := encodeContractEntry(entry)
 	if err != nil {
 		return err
 	}
@@ -203,7 +214,7 @@ func (j *contractJournal) append(entry contractEntry) error {
 	if !reservable(entry) && j.journal.Size()+int64(len(encoded))+contractLineOverhead > j.bound-j.reserve {
 		return fmt.Errorf("%w: %w", contracts.ErrNotRecorded, errContractReserve)
 	}
-	return j.journal.Append(recordContractCommand, json.RawMessage(encoded))
+	return j.journal.AppendPlain(recordContractCommand, encoded)
 }
 
 func (s *Server) contractsUnavailable() bool {
@@ -290,8 +301,12 @@ func (s *Server) applyContractEntry(entry contractEntry, workspace, id, write st
 		if _, _, err := s.orgs.BillingProfile(workspace, entry.Contract.Profile); err != nil {
 			return fmt.Errorf("the billing profile %s of %s does not exist: %w", entry.Contract.Profile, id, err)
 		}
+		cycle := contracts.Monthly
+		if entry.Op != nil && entry.Op.Record.Policy != nil {
+			cycle = entry.Op.Record.Policy.Cycle
+		}
 		s.contracts.byKey[planKey(workspace, id)] = &contractMeta{workspace: workspace, id: id, name: entry.Contract.Name,
-			profile: entry.Contract.Profile, timezone: "UTC", cycle: "monthly"}
+			profile: entry.Contract.Profile, timezone: "UTC", cycle: string(cycle)}
 	}
 	if write != "" {
 		s.contracts.note(workspace, id, write, entry.Actor, entry.Reason)
@@ -352,12 +367,12 @@ func (s *Server) replayContractEntry(entry contractEntry) error {
 		return fmt.Errorf("the first write of %s carries no metadata", op.Contract)
 	case op != nil && op.Record.Sequence > 1 && s.contracts.get(op.Workspace, op.Contract) == nil:
 		return fmt.Errorf("a write of %s before its first write", op.Contract)
-	case op != nil && entry.Proposal != nil:
+	case op != nil && entry.Proposal != nil && (entry.Proposal.Kind != proposalStart || entry.Proposal.Decision != proposalApproved):
 		return fmt.Errorf("a proposal decision in a lifecycle write of %s", op.Contract)
 	case op == nil && entry.Proposal == nil:
 		return errors.New("a command without a lifecycle write or a proposal decision")
 	}
-	if op == nil {
+	if entry.Proposal != nil {
 		return s.replayProposal(entry)
 	}
 	for _, revision := range entry.Revisions {

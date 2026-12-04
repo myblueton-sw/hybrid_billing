@@ -318,9 +318,14 @@ func TestContractReadFailsClosed(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	f.code(t, "empty list", f.contractsRead(root, ""), 503, "dependency_unavailable")
-	f.code(t, "empty detail", f.contract(root, id, ""), 503, "dependency_unavailable")
-	f.code(t, "empty evidence", f.run(root, "contract.evidence", id, map[string]string{"kind": "missing", "reason": "not_attempted", "follow_up": "f"}), 503, "dependency_unavailable")
+	if list := f.contractsRead(root, ""); list.status != 200 || contractRowOf(t, list, id)["voided"] != true {
+		t.Errorf("an emptied lifecycle reads as voided: %s", list.raw)
+	}
+	f.code(t, "evidence on an emptied lifecycle", f.run(root, "contract.evidence", id, map[string]string{"kind": "missing", "reason": "not_attempted", "follow_up": "f"}), 422,
+		"invalid_stage")
+	f.s.contracts.byKey[planKey(SampleWorkspace, "ghost")] = &contractMeta{workspace: SampleWorkspace, id: "ghost", profile: "sample-profile-north"}
+	f.code(t, "metadata without a lifecycle in the list", f.contractsRead(root, ""), 503, "dependency_unavailable")
+	f.code(t, "metadata without a lifecycle in the detail", f.contract(root, "ghost", ""), 503, "dependency_unavailable")
 }
 
 func TestContractHintMutantsKilled(t *testing.T) {

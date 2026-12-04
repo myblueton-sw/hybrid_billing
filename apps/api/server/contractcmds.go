@@ -12,7 +12,7 @@ import (
 var contractRights = map[string]gate.Action{
 	"suspend": gate.OperateContractLifecycle, "resume": gate.OperateContractLifecycle, "renew": gate.OperateContractLifecycle,
 	"end": gate.OperateContractLifecycle, "withdraw": gate.OperateContractLifecycle, "settle": gate.OperateContractLifecycle,
-	"reopen": gate.OperateContractLifecycle, "evidence": gate.RecordContractEvidence,
+	"reopen": gate.OperateContractLifecycle, "void": gate.OperateContractLifecycle, "evidence": gate.RecordContractEvidence,
 }
 
 func contractPermission(kind string) commands.Permission {

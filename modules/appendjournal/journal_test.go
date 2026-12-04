@@ -154,3 +154,42 @@ func TestBoundsAndOptions(t *testing.T) {
 		t.Errorf("closing nothing")
 	}
 }
+
+func TestPlainEntriesKeepTheirBytesAndMixWithEscapedOnes(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "j")
+	j, _ := opened(t, dir, 1<<20)
+	if err := j.Append("note", note{N: 1, Text: "<&>"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := j.AppendPlain("note", json.RawMessage(`{ "n": 2, "text": "<&>\"" }`)); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []json.RawMessage{json.RawMessage(`{"n":`), nil} {
+		if err := j.AppendPlain("note", bad); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+	if err := j.AppendPlain("Bad Kind", json.RawMessage(`{}`)); !errors.Is(err, ErrInvalid) {
+		t.Errorf("kind: %v", err)
+	}
+	if err := j.Close(); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "connectors.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := bytes.Split(bytes.TrimSuffix(raw, []byte("\n")), []byte("\n"))
+	if len(lines) != 2 || !bytes.Contains(lines[0], []byte(`\u003c\u0026\u003e`)) || !bytes.Contains(lines[1], []byte(`"body":{"n":2,"text":"<&>\""}`)) {
+		t.Fatalf("lines %s", raw)
+	}
+	again, entries := opened(t, dir, 1<<20)
+	defer again.Close()
+	if len(entries) != 2 || string(entries[1].Body) != `{"n":2,"text":"<&>\""}` {
+		t.Fatalf("entries %+v", entries)
+	}
+	var first note
+	if err := json.Unmarshal(entries[0].Body, &first); err != nil || first.Text != "<&>" {
+		t.Errorf("escaped entry %+v %v", first, err)
+	}
+}

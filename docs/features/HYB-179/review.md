@@ -8,6 +8,7 @@ updated: 2026-12-03
 | Scope | Result |
 | --- | --- |
 | Design (financial, tenant, public contract) | Round 1 CHANGES REQUIRED (policy effective day, settlement recheck, journal atomicity and capacity, single-person term extension); round 2 CHANGES REQUIRED (reserve default, first policy version); round 3 CHANGES REQUIRED (void stranding) resolved by a constant-size void; APPROVE. Recorded in design sections 17 to 19. |
+| Step 6a change review (financial, tenant, public contract) | APPROVE WITH CONDITIONS. Two-person start, void (no fail-open, terminal, bills nothing), AppendPlain compatibility, renew R19 boundaries, UTC today and horizon, and tenant scoping of the proposals read pass; deviations 1-5 accepted. |
 | Step 5 change review (financial, tenant, public contract) | APPROVE WITH CONDITIONS. Two-person integrity, staleness rechecks, tenant scoping, capacity (closes step 3 C1, C3, C4) and the binding exemption pass; eligibility against revision N-1 accepted for terms approval. |
 | Step 4 change review (tenant, financial, public contract) | APPROVE WITH CONDITIONS. End never blocked; binding rules, tenant equivalence, fail-closed outage, settlement checks and the hint property pass. Deviations 2 to 7 accepted. |
 | Step 3 change review (financial, DBA, public contract) | APPROVE WITH CONDITIONS. Step 2b conditions met; atomicity, fail-closed paths, settings record, replay tenant scoping and the new start refusals pass. |
@@ -64,3 +65,12 @@ updated: 2026-12-03
 - **Setting note.** Withdrawn proposals of contracts without a lifecycle keep a `contract_contracts` slot.
 - **Step 7.** Settlement approvals reuse the proposal machinery (digest, sequence moved gives `approval_stale`, lost-right close, rechecks at approval); recheck separation pins and `viewer_may_approve`.
 - **Step 8.** Document `proposals`, the eligibility rows and `viewer_may_approve` in the OpenAPI `x-reads`.
+**Conditions carried from step 6a:**
+
+- **Design text.** Correct R2, R4, R5, R17 and section 5.5 to say the `contract_default_*` values are fixed for now (no settings).
+- **6b change proposals.** Eligibility against the revision in force on `from`; two-person term extension within the horizon; lift a lapsed term only through a change with `term_end` after `from`; the `end_or_extend_needed` hint.
+- **6b policy proposals.** `from` after the last billed or issued period, within the horizon and a period start under both cycles; refused on a voided contract (or state why harmless).
+- **6b.** Withdrawing a future start through `contract.withdraw` leaves an empty lifecycle without a void record: route it to `contract.void` or label it identically.
+- **Step 7.** Settlement of a voided contract moves to the two-person flow with no evidence and no grace; `settle_approve` reruns the binding and reference checks for other contracts.
+- **Step 8.** OpenAPI `x-reads` for `/contracts/{id}/proposals`, `voided`, the start rows and `viewer_may_approve`; publish the digest definition (SHA-256 of `json.Marshal` with HTML escaping) or require clients to echo it.
+- **Before step 7 merges.** Run the full `-race` server suite with a timeout above 60 minutes.

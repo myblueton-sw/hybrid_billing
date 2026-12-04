@@ -258,3 +258,25 @@ func policyAt(expected uint64) *Policy {
 	policy := testPolicy
 	return &policy
 }
+
+func TestTermOnFollowsTheLatestStatedTermUpToTheDay(t *testing.T) {
+	events := evs(t, "s start 2027-01-01 1 term=2027-07-01", "c change 2027-03-01 2", "r renew 2027-05-01 term=2027-06-01", "x change 2027-08-01 3 term=2028-01-01")
+	for _, c := range []struct {
+		on, want string
+		fixed    bool
+	}{
+		{"2026-12-31", "", false}, {"2027-01-01", "2027-07-01", true}, {"2027-04-30", "2027-07-01", true}, {"2027-05-01", "2027-06-01", true},
+		{"2027-07-31", "2027-06-01", true}, {"2027-08-01", "2028-01-01", true},
+	} {
+		got, fixed := TermOn(events, day(t, c.on))
+		if got.String() != c.want || fixed != c.fixed {
+			t.Errorf("%s: %s %v", c.on, got, fixed)
+		}
+	}
+	if got, fixed := TermOn(evs(t, "s start 2027-01-01 1"), day(t, "2030-01-01")); fixed || got.Valid() {
+		t.Errorf("until ended %s %v", got, fixed)
+	}
+	if got, fixed := TermOn(nil, day(t, "2030-01-01")); fixed || got.Valid() {
+		t.Errorf("empty %s %v", got, fixed)
+	}
+}

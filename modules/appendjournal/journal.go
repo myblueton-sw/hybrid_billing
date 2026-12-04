@@ -217,11 +217,35 @@ func (j *Journal) writeHead() error {
 }
 
 func (j *Journal) Append(kind string, body any) error {
-	if !validKind(kind) {
-		return ErrInvalid
-	}
 	encoded, err := json.Marshal(body)
 	if err != nil {
+		return ErrInvalid
+	}
+	return j.write(kind, encoded, true)
+}
+
+func (j *Journal) AppendPlain(kind string, body json.RawMessage) error {
+	var compacted bytes.Buffer
+	if json.Compact(&compacted, body) != nil {
+		return ErrInvalid
+	}
+	return j.write(kind, compacted.Bytes(), false)
+}
+
+func encodeLine(next line, escape bool) []byte {
+	if escape {
+		data, _ := json.Marshal(next)
+		return append(data, '\n')
+	}
+	var buffer bytes.Buffer
+	encoder := json.NewEncoder(&buffer)
+	encoder.SetEscapeHTML(false)
+	_ = encoder.Encode(next)
+	return buffer.Bytes()
+}
+
+func (j *Journal) write(kind string, encoded []byte, escape bool) error {
+	if !validKind(kind) {
 		return ErrInvalid
 	}
 	j.mu.Lock()
@@ -231,8 +255,7 @@ func (j *Journal) Append(kind string, body any) error {
 	}
 	next := line{Seq: j.seq + 1, Prev: j.last, Kind: kind, Body: encoded}
 	next.Sum = sumOf(next.Seq, next.Prev, next.Kind, next.Body)
-	data, _ := json.Marshal(next)
-	data = append(data, '\n')
+	data := encodeLine(next, escape)
 	if len(data) > MaxLine {
 		return ErrInvalid
 	}

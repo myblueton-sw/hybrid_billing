@@ -102,6 +102,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/charge-candidates", s.readChargeCandidates)
 	mux.HandleFunc("GET /api/v1/charge-candidates/{id}", s.readChargeCandidates)
 	mux.HandleFunc("GET /api/v1/contracts/{id}", s.readContract)
+	mux.HandleFunc("GET /api/v1/contracts/{id}/proposals", s.readContractProposals)
 	mux.HandleFunc("GET /api/v1/installation", s.readInstallation)
 	mux.HandleFunc("GET /api/v1/installation/proposals", s.listInstallProposals)
 	mux.HandleFunc("GET /api/v1/licenses", s.readLicense)

@@ -37,11 +37,26 @@ func TestTheContractsJournalRecordsArePinned(t *testing.T) {
 }
 
 func TestContractRecordMaximaHoldTheLargestContent(t *testing.T) {
+	for _, reason := range []string{strings.Repeat("r", maxRationale), strings.Repeat("<", maxRationale), strings.Repeat(`"`, maxRationale), strings.Repeat("\u00e9", maxRationale/2)} {
+		if !contractRationale(reason) {
+			t.Fatalf("a worst-case reason is refused: %q", reason)
+		}
+		contractMaximaHold(t, reason)
+	}
+	for _, refused := range []string{strings.Repeat("r", maxRationale+1), "a\nb", "a\x00b", "a\u2028b", "a\u0085b", "\xff"} {
+		if contractRationale(refused) {
+			t.Errorf("%q is admitted", refused)
+		}
+	}
+}
+
+func contractMaximaHold(t *testing.T, reason string) {
+	t.Helper()
 	id := func(c string) string { return strings.Repeat(c, 128) }
 	far := contractDay(9999, 12, 31)
 	at := time.Date(9999, 12, 31, 23, 59, 59, 999999999, time.UTC)
 	base := func(kind contracts.WriteKind) contractEntry {
-		return contractEntry{Actor: id("a"), Reason: strings.Repeat("r", maxRationale), Op: &contracts.Op{Workspace: id("w"), Contract: id("c"),
+		return contractEntry{Actor: id("a"), Reason: reason, Op: &contracts.Op{Workspace: id("w"), Contract: id("c"),
 			Record: contracts.Record{Sequence: ^uint64(0), At: at, Write: id("x"), Kind: kind, State: contracts.PendingFinal}}}
 	}
 	log := &contractJournal{batch: 8}
@@ -64,10 +79,18 @@ func TestContractRecordMaximaHoldTheLargestContent(t *testing.T) {
 	reopen.Op.Record.Reopen = contracts.LateSource
 	version := base(contracts.WritePolicy)
 	version.Op.Record.Policy, version.Op.Record.Today = policy, far
+	name := strings.Repeat(`"`, maxContractName)
+	digest := strings.Repeat("d", 64)
 	start := base(contracts.WriteBatch)
 	start.Op.Record.Events, start.Op.Record.Policy = []contracts.Event{{ID: id("s"), Kind: contracts.Start, From: far, Revision: ^uint64(0), TermEnd: far}}, policy
-	start.Contract = &contractRecord{Name: strings.Repeat("n", 120), Profile: id("p")}
-	terms := contractEntry{Actor: id("a"), Reason: strings.Repeat("r", maxRationale), Revisions: []revisionRecord{{Contract: id("c"), Revision: ^uint64(0), Workspace: id("w"),
+	start.Contract = &contractRecord{Name: name, Profile: id("p")}
+	start.Proposal = &proposalRecord{Kind: proposalStart, Decision: proposalApproved, Workspace: id("w"), Contract: id("c"), Digest: digest}
+	proposed := contractEntry{Actor: id("a"), Reason: reason, Proposal: &proposalRecord{Kind: proposalStart, Decision: proposalProposed, Workspace: id("w"), Contract: id("c"),
+		Digest: digest, Start: &startRecord{Contract: id("c"), Workspace: id("w"), Name: name, Profile: id("p"), Revision: ^uint64(0), From: far, Continuation: untilEnded,
+			TermEnd: far, Policy: *policy}}}
+	closing := contractEntry{Actor: id("a"), Reason: reason, Proposal: &proposalRecord{Kind: proposalStart, Decision: proposalClosed, Workspace: id("w"), Contract: id("c"),
+		Digest: digest, Reason: requesterLostRight}}
+	terms := contractEntry{Actor: id("a"), Reason: reason, Revisions: []revisionRecord{{Contract: id("c"), Revision: ^uint64(0), Workspace: id("w"),
 		ProviderRef: id("v"), Customer: id("u"), Seller: id("s"), Path: string(organizations.Resale)}}}
 	for n := 0; n < 32; n++ {
 		terms.Revisions[0].Components = append(terms.Revisions[0].Components, componentRecord{ID: id("i"), Kind: string(organizations.ProviderCharge), Responsible: id("s"), SellerBillable: true})
@@ -77,16 +100,17 @@ func TestContractRecordMaximaHoldTheLargestContent(t *testing.T) {
 		entry contractEntry
 		max   int
 	}{
-		{"batch of 8", batch, 1024 + 8*512}, {"void", void, 1024}, {"evidence", evidence, 4096}, {"settle", settle, 2048}, {"reopen", reopen, 2048},
-		{"policy version", version, 2048}, {"start with metadata", start, 4096}, {"terms with 32 components", terms, 24 * 1024},
+		{"batch of 8", batch, 1024 + 8*512}, {"void", void, 2048}, {"evidence", evidence, 4096}, {"settle", settle, 2048}, {"reopen", reopen, 2048},
+		{"policy version", version, 2048}, {"start approval with metadata", start, 4096}, {"start proposal", proposed, 4096}, {"closing", closing, 2048},
+		{"terms with 32 components", terms, 24 * 1024},
 	} {
-		encoded, err := json.Marshal(c.entry)
+		encoded, err := encodeContractEntry(c.entry)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if log.maximum(c.entry) != c.max || len(encoded) > c.max {
-			t.Errorf("%s: %d bytes, maximum %d of %d", c.name, len(encoded), log.maximum(c.entry), c.max)
+			t.Errorf("%s with %q: %d bytes, maximum %d of %d", c.name, reason[:1], len(encoded), log.maximum(c.entry), c.max)
 		}
-		t.Logf("%s: %d bytes of %d", c.name, len(encoded), c.max)
+		t.Logf("%s with %q: %d bytes of %d", c.name, reason[:1], len(encoded), c.max)
 	}
 }

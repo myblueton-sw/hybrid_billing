@@ -42,6 +42,15 @@ export type HeldRecord = {
 export type AttributionDay = { day: string; zone: string; record: HeldRecord | null; frozen: HeldRecord | null; standing: string; blockers: string[] };
 export type Attribution = { days: AttributionDay[]; serverRevision: string };
 
+export type Line = { id: string; sku: string; quantity: string; unit: string; remainder: string };
+export type Cited = { subject: string; key: string; day: string; from: string; to: string; record: string; revision: number; amounts: string[] };
+export type Excluded = { subject: string; key: string; day: string; from: string; to: string; reasons: string[] };
+export type Drafted = {
+  kind: "energy" | "quantity"; organization: string; from: string; to: string; totals: string[]; citations: Cited[]; excluded: Excluded[]; lines: Line[]; digest: string; serverRevision: string;
+};
+export type Sealed = Drafted & { id: string; actor: string; sealed: string; withheld: number; superseded: number };
+export type SealedPage = { statements: Sealed[]; total: number; after: number };
+
 export type Results = { configuration: string; energy: string };
 export type Pending = { proposal: string; proposer: string; proposed: string; digest: string; asset: string; day: string; results: Results; revision: number };
 export type Proposals = { proposals: Pending[]; total: number; after: number; serverRevision: string };
@@ -156,6 +165,40 @@ export const attributionOf = (b: Raw): Attribution => ({
   serverRevision: str(b.server_revision),
 });
 
+const quantityAmounts = (r: Raw) => [str(r.cpu_seconds), str(r.memory_byte_seconds), str(r.disk_byte_seconds)];
+
+function draftedOf(kind: Drafted["kind"], b: Raw, body: Raw): Drafted {
+  const energy = kind === "energy";
+  const line = maybe(b.line);
+  return {
+    kind, organization: str(body.organization), from: at(body.from), to: at(body.to), totals: energy ? [str(body.microjoules)] : quantityAmounts(body),
+    citations: list(body.citations, (v) => {
+      const r = obj(v);
+      return { subject: str(energy ? r.host : r.vm), key: str(r.key), day: str(r.day), from: at(r.from), to: at(r.to), record: str(r.record), revision: num(r.revision),
+        amounts: energy ? [str(r.microjoules)] : quantityAmounts(r) };
+    }),
+    excluded: list(body.excluded, (v) => { const r = obj(v); return { subject: str(energy ? r.host : r.vm), key: str(r.key), day: str(r.day), from: at(r.from), to: at(r.to), reasons: list(r.reasons, str) }; }),
+    lines: energy ? (line ? [{ id: "", sku: str(line.sku), quantity: str(line.quantity), unit: str(line.unit), remainder: str(line.remainder_microjoules) }] : [])
+      : list(b.lines, (v) => { const r = obj(v); return { id: str(r.id), sku: id(r.sku), quantity: str(r.quantity), unit: str(r.unit), remainder: str(r.remainder) }; }),
+    digest: str(b.digest), serverRevision: str(b.server_revision),
+  };
+}
+
+export const draftOf = (kind: Drafted["kind"]) => (b: Raw): Drafted => {
+  const d = draftedOf(kind, b, obj(b.draft));
+  if (!d.digest) throw bad();
+  return d;
+};
+
+export const sealedPageOf = (kind: Drafted["kind"]) => (b: Raw): SealedPage => ({
+  statements: list(b.statements, (v) => {
+    const r = obj(v), body = obj(r.statement);
+    const cited = list(body.citations, (c) => obj(c));
+    return { ...draftedOf(kind, r, body), id: id(r.id), actor: str(r.actor), sealed: at(r.sealed), withheld: num(r.exclusions_withheld), superseded: cited.filter((c) => c.superseded === true).length };
+  }),
+  total: num(b.total), after: num(b.after),
+});
+
 const resultOf = (v: unknown): string => str((maybe(v) ?? {}).result);
 
 export const proposalsOf = (b: Raw): Proposals => ({
@@ -198,6 +241,10 @@ export function vmReads(api: Pick<AdminClient, "read">) {
     usage: (source: string, asset: string, from: string, to: string) => get(`${src(source)}/assets/${enc(asset)}/usage?from=${enc(from)}&to=${enc(to)}`, usageOf),
     uses: () => get("uses?limit=1", usesOf),
     usesPage: (after: number, limit = pageSize) => get(`uses?limit=${limit}` + (after ? "&after=" + after : ""), usesOf),
+    draft: (source: string, kind: Drafted["kind"], organization: string, from: string, to: string) =>
+      get(`${src(source)}/${kind === "energy" ? "statements" : "quantity-statements"}/draft?organization=${enc(organization)}&from=${enc(from)}&to=${enc(to)}`, draftOf(kind)),
+    sealed: (source: string, kind: Drafted["kind"], organization: string, after: number) =>
+      get(`${src(source)}/${kind === "energy" ? "statements" : "quantity-statements"}?limit=${pageSize}` + (organization ? "&organization=" + enc(organization) : "") + (after ? "&after=" + after : ""), sealedPageOf(kind)),
     attribution: (source: string, host: string, from: string, to: string) => get(`${src(source)}/hosts/${enc(host)}/attribution?from=${from}&to=${to}`, attributionOf),
     proposals: (source: string, after: number) => get(`${src(source)}/proposals?family=aggregate&limit=${pageSize}` + (after ? "&after=" + after : ""), proposalsOf),
     records: (source: string, asset: string, after: number) => get(`${src(source)}/assets/${enc(asset)}/aggregates?limit=${pageSize}` + (after ? "&after=" + after : ""), recordsOf),

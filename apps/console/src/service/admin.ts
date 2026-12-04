@@ -804,7 +804,9 @@ export type CommandId =
   | "vmhistory.aggregate_withdraw"
   | "vmhistory.attribution_record"
   | "vmhistory.energy_take"
-  | "vmhistory.energy_release";
+  | "vmhistory.energy_release"
+  | "vmhistory.statement_seal"
+  | "vmhistory.quantity_seal";
 
 export type Outcome = { status: string; state: string; job_id: string; revision?: string; fields: Record<string, string> };
 

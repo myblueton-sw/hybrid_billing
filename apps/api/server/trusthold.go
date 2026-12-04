@@ -385,8 +385,6 @@ var holdTable = map[string]holdRule{
 	"fx.policy_withdraw":     {holdAllow, reasonPending},
 	"fx.quanta_set":          {holdRefuse, reasonChange},
 	"fx.offset_set":          {holdRefuse, reasonChange},
-	"fx.feed_configure":      {holdRefuse, reasonChange},
-	"fx.feed_run":            {holdRefuse, reasonChange},
 }
 
 var holdRoutes = map[string]holdRule{

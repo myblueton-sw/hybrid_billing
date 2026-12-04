@@ -234,7 +234,6 @@ func (s *Server) runWorker() {
 			s.drainFormulaImpact()
 		})
 	}()
-	s.runFXFetch()
 	go func() {
 		defer s.workers.Done()
 		every(outboxRelayEvery, s.stop, nil, s.relayRound)

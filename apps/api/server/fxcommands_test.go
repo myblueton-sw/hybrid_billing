@@ -100,8 +100,7 @@ func TestFXCommandsCarryTheirRightsHoldRowsAndSeedGrants(t *testing.T) {
 	f := setup(t, SeedSample).ready()
 	rights := map[string]gate.Action{"observation_record": gate.MaintainFXRates, "observation_approve": gate.ApproveFXRates, "observation_void": gate.MaintainFXRates,
 		"void_approve": gate.ApproveFXRates, "calendar_record": gate.MaintainFXRates, "calendar_approve": gate.ApproveFXRates, "policy_record": gate.AuthorFXPolicies,
-		"policy_withdraw": gate.AuthorFXPolicies, "quanta_set": gate.AdministerInstallation, "offset_set": gate.AdministerInstallation,
-		"feed_configure": gate.MaintainFXRates, "feed_run": gate.MaintainFXRates}
+		"policy_withdraw": gate.AuthorFXPolicies, "quanta_set": gate.AdministerInstallation, "offset_set": gate.AdministerInstallation}
 	count := 0
 	for _, entry := range f.s.commands.Catalogue() {
 		if !strings.HasPrefix(entry.ID, fxCommand) {

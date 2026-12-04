@@ -16,7 +16,7 @@ func TestJobSettingDefaults(t *testing.T) {
 	}
 	limits := d.jobLimits()
 	cleanup := limits.Kinds[cleanupKind]
-	if limits.Jobs != jobsPerSpace || limits.Attempts != 10 || limits.Changes != 100000 || limits.UnknownDisplay != jobs.UnknownAlways || len(limits.Kinds) != 6 ||
+	if limits.Jobs != jobsPerSpace || limits.Attempts != 10 || limits.Changes != 100000 || limits.UnknownDisplay != jobs.UnknownAlways || len(limits.Kinds) != 5 ||
 		cleanup.PerType != 1 || cleanup.PerWorkspace != 1 || cleanup.Batch != 1 || !cleanup.Repeatable || cleanup.Cancellable ||
 		len(cleanup.Workers) != 1 || cleanup.Workers[0] != cleanupWorker {
 		t.Errorf("the default limits %+v", limits)

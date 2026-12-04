@@ -177,7 +177,7 @@ func TestTheFXJournalFormatIsPinned(t *testing.T) {
 	want := [][2]string{
 		{recordFXFormat, `{"format":"fx_journal_v1","quanta":["EUR:0.01","JPY:1","KRW:1","USD:0.01"],"offset_minutes":0}`},
 		{recordFXSettings, `{"keys":100000,"revisions":50,"attempts":5,"policies":1000,"versions":100,"calendars":10,"holidays":200,"needs":1000,"snapshots":1000,"lines":10000,` +
-			`"digits":200,"page":100,"journal_mib":256,"journal_reserve_mib":16,"workspaces":1,"manual_deviation_bps":200,"fetch_lookback_days":7,"offset_minutes":0,"currency_quanta":"EUR:0.01,JPY:1,KRW:1,USD:0.01","provider":"off"}`},
+			`"digits":200,"page":100,"journal_mib":256,"journal_reserve_mib":16,"workspaces":1,"manual_deviation_bps":200,"fetch_lookback_days":7,"offset_minutes":0,"currency_quanta":"EUR:0.01,JPY:1,KRW:1,USD:0.01"}`},
 		{recordFXCommand, `{"actor":"tester","reason":"test","op":{"kind":"observation","at":"2026-11-16T09:00:00Z","workspace":"` + SampleWorkspace +
 			`","observation":{"key":{"source":"bank","series":"deal","base":"USD","quote":"KRW","date":"2026-11-17"},"revision":1,"unit":1,"value":"1350","origin":"manual","evidence":"doc","recorder":"clerk"}}}`},
 	}

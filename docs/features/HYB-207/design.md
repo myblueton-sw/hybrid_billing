@@ -211,7 +211,7 @@ OP        = add | sub | mul | div | min | max | gross_up | if | lt | le | eq | s
 | `formula_history` (impacts per revision) | 1 to 1,000 | 5 |
 | `formula_impact_subjects` | 1 to 100,000 | 10,000 |
 | `formula_page` | 1 to 1,000 | 100 |
-| `formula_journal_mib` | 1 to 65,536 | 1,024 |
+| `formula_journal_mib` | 1 to 1,024 (step 6b root decision, see review) | 256 |
 | `formula_journal_reserve_mib` | 1 to 1,024 | 16 |
 
 Registered with `AccessSetting`; 0 means the default. Registry profile: `formula-prelaunch` revision 1 (input 14.8, result 16.8, intermediate 80 digits, as `approvalseed.go:30`). Rating-bound evaluation uses the candidate's own profile; `CompileWith` refuses a formula whose quantum that profile cannot read.

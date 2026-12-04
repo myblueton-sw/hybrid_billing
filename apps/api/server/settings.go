@@ -403,7 +403,7 @@ func settingError(name string) error { return fmt.Errorf("%w: %s", ErrConfig, na
 func (s AccessSettings) validate() error {
 	for _, a := range allSettings() {
 		if v := a.Value(s); v < a.Min || v > a.Max {
-			return settingError(a.Name)
+			return fmt.Errorf("%w: %d is outside %d to %d: %s", ErrConfig, v, a.Min, a.Max, a.Name)
 		}
 	}
 	if name := s.evidenceTextError(); name != "" {

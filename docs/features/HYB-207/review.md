@@ -1078,3 +1078,188 @@ Tenant, DBA, public-contract and security review: APPROVE WITH CONDITIONS.
 - **Step 7. Append failure in an impact batch.** A journal append failure inside an impact batch is an unknown outcome, because a restart may apply the complete batch. A test covers it.
 - **Tenant.** Before `formula_workspaces` exceeds 1, each workspace gets its own share of the journal bytes and the reserve.
 - **Owner residual.** Rolling back the journal and `.head` together is not detected.
+
+# Step 6b. Formula rights, commands and reads
+
+Author's verification on 2026-12-04, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb2076b`, branch `feat/HYB-207-step6b` from main `175cee30`. The independent tenant, DBA, public-contract and security review has not run yet.
+
+## Scope
+
+- **Not split.** This step is one change of about 1,450 lines: rights, commands, reads, OpenAPI read paths, terminology and the step 6a conditions.
+- **Still out of scope.** `formula.impact_start`, `request_approval`, `approve`, `reject` and `activate`, the approval stage and `viewer_may_approve` belong to steps 7 to 9.
+
+## Rights and seed grants
+
+- **Installation actions.** Four actions are added (36 to 40): `author_formulas`, `run_formula_impact`, `approve_formula_changes` and `activate_formulas`. `gate.FormulaRights()` lists them.
+- **Seed grants.** The seed grants the four rights to `sample-admin` and `sample-admin-2` in the boot workspace, plus console client grants. `sample-admin-3` and members hold none, and no grant reaches another workspace.
+
+## Commands
+
+| Command | Right | Mutating | Fields | Trust hold |
+| --- | --- | --- | --- | --- |
+| `formula.parse` | `author_formulas` | no (no rationale) | `text` | allowed (read-only list) |
+| `formula.draft` | `author_formulas` | yes | `set`, `revision`, `text` | refused, changes state |
+| `formula.check` | `author_formulas` | yes | `set`, `revision` | refused, changes state |
+| `formula.withdraw` | `author_formulas`; an active revision also needs `activate_formulas` | yes | `set`, `revision`, `reason` (`mistake`, `replaced`, `refused`, `stopped`) | allowed, stops an effect |
+
+- **Where commands run.**
+  - Commands run only in the boot workspace against target `formulas`. Another workspace or target does not resolve.
+  - Commands need the console client and a human session.
+  - The rationale is at most 256 bytes and must be printable text.
+  - Mutating commands need step-up.
+- **The trust-hold table.** It grows from 334 to 337 rows. `formula.parse` is non-mutating, so it is allowed during a hold through the read-only list instead.
+- **Text handling.**
+  - `formula.Prepare` parses the text under `formula_text_bytes`. `Parse` refuses a canonical print longer than the setting with `syntax_too_long` at offset 0. `Registry.Draft` keeps its own print bound for any tree, so the bound applies on every path.
+  - An earlier copy of the print check in `Prepare` was redundant, and its mutant survived, so it was removed.
+  - The command value cap stays at 4,096 bytes: a longer `text` is `invalid_request` with fields `[text]`.
+  - `formula.draft` accepts text only.
+- **Parse answers.**
+  - **Accepted text:** `outcome=parsed`, `print`, `digest`, `findings` (`code:formula`, comma-separated, cut to 4,096 bytes) and `findings_count`.
+  - **Syntax error:** exactly `outcome=syntax_error`, `syntax_code` and `syntax_offset`.
+- **Draft syntax error.** A draft with a syntax error is refused `invalid_request` with fields `[text]`.
+- **What is logged.** The log line `formula_syntax` holds the code, offset, command and user. The text is never echoed or logged, and tests check both.
+- **Refusal codes.** Codes follow the commands catalogue:
+
+  | Error | Code |
+  | --- | --- |
+  | `ErrInvalid` | `invalid_request` |
+  | `ErrNotFound` | `invalid_stage` |
+  | `ErrConflict` | `revision_conflict` |
+  | `ErrRejected`, `ErrLimit`, `ErrNotRecorded`, `ErrAmount` | `prerequisite_failed` |
+  | A failed journal | `dependency_unavailable` |
+  | A missing right | `permission_denied` |
+
+- **Command answers.** A mutating command answers `set`, `revision`, `state`, `digest`, `epoch`, `findings` and `findings_count`, and journals `{actor, reason, op}`.
+
+## Reads
+
+The reads are listed under `x-reads`, require `administer_installation` admission, and refuse a `workspace` parameter with `invalid_request`.
+
+| Read | Answer |
+| --- | --- |
+| `GET /api/v1/formulas?after=&limit=` | Sets ordered by name, each with `active_revision`, `active_digest`, `epoch` and `revisions`; `next` |
+| `GET /api/v1/formulas/{set}?after=&limit=` | `active_revision`, `active_digest`, `epoch` and one page of revisions with their states |
+| `GET /api/v1/formulas/{set}/revisions/{revision}` | `state`, `digest`, `epoch`, canonical `print`, `findings`, actors, withdrawal, recorded profile and limits, effective date, times, impact summary with approval, `replaced_impacts` and `viewer_rights` |
+| `GET .../impact?after=&limit=` | Listed differences in manifest order, each labelled `would_differ`, paged by position; 404 when no impact is recorded |
+
+- **Paging.** `limit` defaults to `formula_page` and may not exceed it.
+- **Tenant boundary.** Another workspace's set answers the same bytes as a missing one, 404 `unsupported_command`. Tests compare the bodies for the set, revision and impact reads.
+
+## Step 6a conditions
+
+- **6b-1. Reserve for active-revision withdrawals only.**
+  - The registry marks a withdraw op `was_active` when the revision was active. Replay re-derives the mark, so a flipped mark refuses start. A new forgery kind and a pin cover this.
+  - Only a single `was_active` withdrawal may enter the reserve, and at most one revision per set is active. The reserve of workspaces × sets × 4 KiB therefore covers every possible stop.
+  - A test fills the journal to the reserve. Withdrawals of two stale drafts and a later draft, and a new draft, are refused with no append. Stopping the active revision is admitted.
+- **6b-2. Startup cost.** A full default journal was measured, with no cap and no streaming: 1,074,338,731 bytes, 657 impacts of up to 10,000 subjects.
+
+  | Measure | Value |
+  | --- | --- |
+  | Restore time | 35.2 s |
+  | Peak heap | 5.08 GB (4.7× the journal) |
+  | Total allocated | 27.2 GB |
+  | Live after start | 202 MB |
+
+  - The default test run measures 16 MiB: 0.49 s and 4.5× peak.
+  - It fails if the heap still live after start exceeds the journal size. The peak heap is only logged, because it depends on collector timing and the rest of the test process: one targeted run measured 17.8× at 16 MiB.
+  - Set `HYB_FORMULA_RESTORE_MIB` to measure another size.
+  - **Root decision after review.**
+    - `formula_journal_mib` now defaults to 256 MiB, down from 1,024.
+    - Its maximum is 1,024 MiB, down from 65,536. That is the largest measured size.
+    - A larger value refuses start, for example `configuration is invalid: 4096 is outside 1 to 1024: formula_journal_mib`. Every out-of-range setting error now names the value and the range before the setting name.
+    - The default still holds the reserve, one 100,000-subject impact (about 64 MiB) and 1,024 settings records. With 100,000 subjects, the reserve may be at most 192 MiB, and the boundary cases are tested.
+  - **Sizing guidance.**
+    - The measured peak heap is 4.7× the journal at 1,024 MiB, about 5 GB.
+    - The worst observed peak was 17.8× under test-process load. By that ratio, 256 MiB may need about 4.5 GB, and 1,024 MiB about 18 GB.
+    - Restore time grows with the journal: 35 s at 1,024 MiB.
+    - Raising the maximum needs either a streaming restore or a new measurement at the new size.
+- **6b-3. Rationale cap and request size.**
+  - The rationale is capped at 256 bytes; a test covers the cap.
+  - Impact differences never arrive in a request body. `formula.impact_start` takes only set, revision and expected epoch in step 7, and the worker reads candidates. Every command body is capped at 1 MiB (`maxBodyBytes`), and a test covers the refusal of a larger body.
+  - At the 4,096-byte value cap, with an 18-level nested formula and a 256-byte rationale, a parse allocated 89,880 bytes and a draft 196,437 bytes in one run.
+- **6b-4. Lowered per-formula limits.**
+  - Lowering `formula_variables`, `formula_formulas`, `formula_nodes`, `formula_depth`, `formula_digits`, `formula_rows`, `formula_work` or `formula_text_bytes` does not refuse start.
+  - Each stored revision keeps the limits and `text_bytes` it was drafted and checked under. Replay and every later use apply the recorded values.
+  - The new values apply only to new parses, drafts and checks. A draft checked after the change is checked under the new limits and records them.
+
+## Step 3 and step 5 conditions
+
+- **Step 3.** Done in this step:
+  - `formula.draft` accepts text only, and the print bound applies on every path.
+  - Parse and draft return and log only the syntax code and offset.
+  - `textBytes` comes from `formula_text_bytes`, and the 4,096 command value cap is not raised.
+  - Contract tests pin the codes and offsets: `syntax_byte` 31, `syntax_unexpected` 24 and 30, and `syntax_too_long` 0 for text and for a print.
+- **Step 5.** Done in this step:
+  - The trace steps `formula` and `formula_held` and the hold words have glossary entries.
+  - The formula reads show set, revision, digest and epoch.
+  - Not done here: showing them for each priced rule. That waits for the rating and pricing-policy reads of step 9.
+
+## Terminology
+
+The product glossary gains "Formula sets and revisions (HYB-207 step 6b)". The entries are AI drafts in Korean, English and Arabic for the formula concepts, states, rights, reasons, trace steps and hold words, with open questions. No native-speaker, practitioner or technical-writing review has run.
+
+## Tests
+
+- **Module.**
+  - `TestPrepareGivesTheDraftsPrintDigestAndFindingsOrOnlyACodeAndOffset`.
+  - `TestSetsAreListedInOrderWithTheirActiveRevisionPerWorkspace`.
+  - The active-withdraw pin.
+  - The `was_active` forgery kind.
+- **Server.**
+  - `formulacommands_test.go`: catalogue, rights, hold rows, seed holders and resolution; parse codes, offsets and logs; the draft, check and withdraw flows with refusals; journal attribution; the active withdrawal and restart; request size and memory.
+  - `formulareads_test.go`: routes documented, paging, refusals, member denial, viewer rights and byte-identical tenant 404.
+  - `formulajournal_size_test.go`: the 6b-1 reserve and the restore measurement.
+- **Auth.** The action count is 40, and the formula rights are kept separate.
+- **Source scan.** The formula source scan now reads 12 files, with `preview.go` added.
+
+## Hand mutants
+
+The script `mutants6b.py` sits in the scratchpad, outside the repository. All 20 mutants are killed:
+- **Journal:** the reserve opened to any withdrawal; a withdrawal never marked active.
+- **Text:** the print bound in `Parse` removed; the value cap used instead of `formula_text_bytes`; the syntax log carrying the text; the syntax refusal naming no field.
+- **Commands:** the rationale cap removed; an active withdrawal without the activate right; another workspace resolving; a missing set answered as an invalid request.
+- **Grants and hold:** the second administrator not granted; `formula.parse` refused during a hold.
+- **Reads:** a `workspace` parameter accepted; a page above the setting; impact rows not labelled; impact paging ignoring `after`; `next` on a short page; viewer rights all true.
+- **Registry:** the set list ignoring `after`; the set list unbounded.
+
+Three mutants survived the first run and were fixed:
+- The print check in `Prepare` was redundant and was removed.
+- A test now refuses `limit=101` on the set and impact reads.
+- One mutant that did not compile was rewritten.
+
+## Deviations
+
+- **Missing refusal codes.** The design lists `not_found` and `limit_exceeded`, but the commands catalogue has neither code. Following FX, a missing set or revision is `invalid_stage`, and a registry limit is `prerequisite_failed`. Reads use 404 `unsupported_command`.
+- **Syntax refusals.** `formula.draft` refuses a syntax error with fields `[text]` and does not return the code and offset; `formula.parse` gives those.
+- **Withdraw right.** `formula.withdraw` is catalogued under `author_formulas`. The `activate_formulas` check for an active revision happens in the handler, so the catalogue shows one permission.
+- **Impact page `after`.** The impact page's `after` is a position, not a subject identifier.
+
+## Not verified
+
+- No independent review has run.
+- There is no screen, so the terminology has not been reviewed in rendered context.
+- Interaction with HYB-209 step 5b is untested; it is expected to conflict in the auth action count, `trusthold.go`, `trust_hold_test.go`, `admin.go` and `seed.go`.
+- The restore measurement is a single run on the development machine with 18 GiB of memory.
+
+## Step 6b review outcome
+
+Tenant, DBA, public-contract and security review: APPROVE WITH CONDITIONS.
+
+**Resolved before merge.**
+
+- **C3, root decision.** `formula_journal_mib` defaults to 256 MiB and its maximum is 1,024 MiB.
+  - The settings pins and the capacity tests are updated.
+  - The default still holds one 100,000-subject impact with the reserve and settings records.
+  - A value above 1,024 refuses start, and the error names the setting, the value and the range.
+  - The restore measurement caps its size at 960 MiB.
+- **Sizing guidance.** Recorded in 6b-2 above: 4.7× measured peak heap and a worst observed 17.8×. Raising the maximum needs a streaming restore or a new measurement.
+- **Merge.** `origin/main` (`66d60750`) is merged. The result is squashed to one commit, and the diff touches only this step's files.
+
+**Conditions for later steps.**
+
+- **Step 7.**
+  - A journal failure during an impact batch is an unknown outcome, because a complete batch on disk applies at restart. A test covers it.
+  - The journal room check is rechecked against the new 256 MiB default.
+- **Step 8.** Activation, and any path other than a command that changes revision state, takes `s.domain.Lock()`.
+- **Step 9.** The formula reads answer 503 after a registry or journal failure, as the FX reads do.
+- **Terminology.** The glossary entries remain AI drafts until technical-writing and native-speaker review.

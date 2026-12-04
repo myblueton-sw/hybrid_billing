@@ -74,6 +74,34 @@ func (r *Registry) Content(workspace, set string, number int) (Set, error) {
 	return cloneSet(rev.content), nil
 }
 
+func (r *Registry) Sets(workspace, after string, limit int) ([]SetListed, error) {
+	r.enter()
+	defer r.leave()
+	if !validID(workspace) || after != "" && !validID(after) || limit < 1 || limit > r.limits.Page {
+		return nil, ErrInvalid
+	}
+	names := []string{}
+	for name := range r.workspaces[workspace] {
+		if name > after {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	if len(names) > limit {
+		names = names[:limit]
+	}
+	out := make([]SetListed, 0, len(names))
+	for _, name := range names {
+		f := r.workspaces[workspace][name]
+		listed := SetListed{Set: name, Active: f.active, Epoch: f.epoch, Revisions: len(f.revisions)}
+		if rev, ok := f.revisions[f.active]; ok {
+			listed.Digest = rev.digest
+		}
+		out = append(out, listed)
+	}
+	return out, nil
+}
+
 func (r *Registry) Revisions(workspace, set string, after, limit int) ([]Listed, error) {
 	r.enter()
 	defer r.leave()

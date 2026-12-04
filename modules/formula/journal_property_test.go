@@ -151,6 +151,7 @@ func forgeries() []forgery {
 			return ops
 		}},
 		{"another effective date", kindIs(OpActivate), func(ops []Op, index int) []Op { ops[index].Effective = "2026-11-12"; return ops }},
+		{"a withdrawal marked the other way", kindIs(OpWithdraw), func(ops []Op, index int) []Op { ops[index].WasActive = !ops[index].WasActive; return ops }},
 	}
 }
 

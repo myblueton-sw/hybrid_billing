@@ -50,6 +50,8 @@ func TestEveryRecordKindIsPinned(t *testing.T) {
 	pinOp(t, "approval reset", with(OpApprovalReset, func(o *Op) { o.Actor = "server" }), fmt.Sprintf(head, "approval_reset")+`,"actor":"server"}`)
 	pinOp(t, "activate", with(OpActivate, func(o *Op) { o.Actor, o.Effective = "activator", "2026-12-05" }), fmt.Sprintf(head, "activate")+`,"actor":"activator","effective":"2026-12-05"}`)
 	pinOp(t, "withdraw", with(OpWithdraw, func(o *Op) { o.Actor, o.Reason = "operator", "stopped" }), fmt.Sprintf(head, "withdraw")+`,"actor":"operator","reason":"stopped"}`)
+	pinOp(t, "active withdraw", with(OpWithdraw, func(o *Op) { o.Actor, o.Reason, o.WasActive = "operator", "stopped", true }),
+		fmt.Sprintf(head, "withdraw")+`,"actor":"operator","reason":"stopped","was_active":true}`)
 	if len(ops) != 2 || len(impactOps(base, counted(0, 0, 0, 0), digestB)) != 1 || len(impactOps(base, counted(0, 2*PartSize, 0, 0), digestB)) != 3 ||
 		len(impactOps(base, counted(0, 2*PartSize+1, 0, 0), digestB)) != 4 {
 		t.Fatal("parts of 250")

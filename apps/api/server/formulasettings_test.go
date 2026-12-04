@@ -13,7 +13,7 @@ func TestFormulaSettingsAreRegisteredWithTheDesignedRanges(t *testing.T) {
 		"formula_workspaces": {1, 1, 4096}, "formula_sets": {50, 1, 100000}, "formula_revisions": {100, 1, 999999}, "formula_variables": {20, 1, 1000},
 		"formula_formulas": {20, 1, 1000}, "formula_nodes": {200, 1, 10000}, "formula_depth": {20, 1, 100}, "formula_digits": {200, 1, 10000},
 		"formula_rows": {10000, 1, 100000}, "formula_work": {2000000, 1, 100000000}, "formula_text_bytes": {4096, 256, 4096}, "formula_history": {5, 1, 1000},
-		"formula_impact_subjects": {10000, 1, 100000}, "formula_page": {100, 1, 1000}, "formula_journal_mib": {1024, 1, 65536}, "formula_journal_reserve_mib": {16, 1, 1024},
+		"formula_impact_subjects": {10000, 1, 100000}, "formula_page": {100, 1, 1000}, "formula_journal_mib": {256, 1, 1024}, "formula_journal_reserve_mib": {16, 1, 1024},
 	}
 	seen := 0
 	for _, setting := range AllAccessSettingList() {
@@ -45,6 +45,9 @@ func TestFormulaJournalCapacityIsCheckedAtSettingChange(t *testing.T) {
 		want   string
 	}{
 		{"defaults", func(*AccessSettings) {}, ""},
+		{"the default journal holds the largest impact", func(s *AccessSettings) { s.FormulaSubjects = 100000 }, ""},
+		{"the default journal with the largest reserve", func(s *AccessSettings) { s.FormulaSubjects, s.FormulaJournalReserveMiB = 100000, 192 }, ""},
+		{"the default journal with a reserve too large", func(s *AccessSettings) { s.FormulaSubjects, s.FormulaJournalReserveMiB = 100000, 193 }, "formula_journal_mib"},
 		{"a reserve too small for every set's withdrawal", func(s *AccessSettings) { s.FormulaWorkspaces, s.FormulaSets = 4096, 1000 }, "formula_journal_reserve_mib"},
 		{"a reserve that holds them", func(s *AccessSettings) {
 			s.FormulaWorkspaces, s.FormulaSets, s.FormulaJournalReserveMiB, s.FormulaJournalMiB = 1024, 50, 213, 1024
@@ -111,5 +114,26 @@ func TestAFailedFormulaAppendStopsFurtherWrites(t *testing.T) {
 	}
 	if _, err := s.formula.registry.Revision(ws, "pricing", 1); err == nil {
 		t.Fatal("a failed draft is visible")
+	}
+}
+
+func TestTheFormulaJournalIsCappedAtTheLargestMeasuredSize(t *testing.T) {
+	access := DefaultAccessSettings()
+	if access.FormulaJournalMiB != 256 {
+		t.Fatalf("default %d", access.FormulaJournalMiB)
+	}
+	access.FormulaJournalMiB = 1024
+	if err := access.validate(); err != nil {
+		t.Fatalf("the largest measured size: %v", err)
+	}
+	access.FormulaJournalMiB = 1025
+	if err := access.validate(); !errors.Is(err, ErrConfig) || err.Error() != "configuration is invalid: 1025 is outside 1 to 1024: formula_journal_mib" {
+		t.Fatalf("above the maximum: %v", err)
+	}
+	access = DefaultAccessSettings()
+	access.FormulaJournalMiB = 4096
+	_, err := New(Config{ServiceCatalog: testServiceCatalog(), Data: t.TempDir() + "/data", Seed: SeedNone, Passwords: fastPasswords(), Identity: IdentityLimits(), Access: access})
+	if !errors.Is(err, ErrConfig) || !strings.Contains(err.Error(), "outside 1 to 1024: formula_journal_mib") {
+		t.Fatalf("start above the maximum: %v", err)
 	}
 }

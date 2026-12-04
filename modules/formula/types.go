@@ -283,6 +283,14 @@ type ActiveView struct {
 	Sequence int
 }
 
+type SetListed struct {
+	Set       string
+	Active    int
+	Digest    string
+	Epoch     int
+	Revisions int
+}
+
 type Listed struct {
 	Number int
 	State  string

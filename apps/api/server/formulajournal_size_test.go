@@ -2,8 +2,11 @@ package server
 
 import (
 	"fmt"
+	"os"
 	"runtime"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -50,7 +53,7 @@ func widestFormulaOps() []formula.Op {
 	})
 	add(formula.OpApprovalReset, func(op *formula.Op) { op.Reason = "impact_replaced" })
 	add(formula.OpActivate, func(op *formula.Op) { op.Effective = "2026-12-31" })
-	add(formula.OpWithdraw, func(op *formula.Op) { op.Reason = "superseded_before_activation" })
+	add(formula.OpWithdraw, func(op *formula.Op) { op.Reason, op.WasActive = "superseded_before_activation", true })
 	return ops
 }
 
@@ -72,7 +75,7 @@ func TestTheWidestFormulaRecordsFitTheirMaxima(t *testing.T) {
 		}
 	}
 	settings, _ := encodeFormulaRecord(formulaJournalSettings{Workspaces: 4096, Sets: 100000, Revisions: 999999, Variables: 1000, Formulas: 1000, Nodes: 10000, Depth: 100,
-		Digits: 10000, Rows: 100000, Work: 100000000, TextBytes: 4096, History: 1000, Subjects: 100000, Page: 1000, JournalMiB: 65536, ReserveMiB: 1024,
+		Digits: 10000, Rows: 100000, Work: 100000000, TextBytes: 4096, History: 1000, Subjects: 100000, Page: 1000, JournalMiB: 1024, ReserveMiB: 1024,
 		Profile: strings.Repeat("p", 128), ProfileRevision: strings.Repeat("r", 128)})
 	t.Logf("settings: %d of %d bytes", len(settings), formulaSettingsMax)
 	if len(settings) > formulaSettingsMax {
@@ -85,7 +88,7 @@ func TestAnOversizedOrReserveEnteringRecordIsRefusedBeforeAnyAppend(t *testing.T
 	clock := &formulaClock{now: formulaStart}
 	s := mustFormulas(t, dir, clock, func(c *Config) {
 		c.Access = DefaultAccessSettings()
-		c.Access.FormulaJournalMiB, c.Access.FormulaJournalReserveMiB, c.Access.FormulaSubjects = 4, 1, 250
+		c.Access.FormulaJournalMiB, c.Access.FormulaJournalReserveMiB, c.Access.FormulaSubjects = 4, 1, 1000
 	})
 	defer s.Close()
 	ws := s.Workspace()
@@ -95,18 +98,30 @@ func TestAnOversizedOrReserveEnteringRecordIsRefusedBeforeAnyAppend(t *testing.T
 	}); !strings.Contains(fmt.Sprint(err), "exceeds its maximum encoded size") || host.registry.Failed() {
 		t.Fatalf("an oversized draft: %v", err)
 	}
-	formulaDo(t, s, "draft", func(r *formula.Registry) error { return errOf(r.Draft(ws, "pricing", 1, "author", formulaSet(t, "2"))) })
+	formulaHistory(t, s, clock)
+	for _, set := range []string{"stale-a", "stale-b"} {
+		formulaDo(t, s, "draft", func(r *formula.Registry) error { return errOf(r.Draft(ws, set, 1, "author", formulaSet(t, "2"))) })
+	}
+	formulaDo(t, s, "draft 3", func(r *formula.Registry) error { return errOf(r.Draft(ws, "pricing", 3, "author", formulaSet(t, "4"))) })
 	host.bound = host.journal.Size() + host.reserve + 100
 	size := host.journal.Size()
-	if err := s.formulaWrite("actor", "reason", func(r *formula.Registry) error {
-		return errOf(r.Draft(ws, "pricing", 2, "author", formulaSet(t, "3")))
-	}); !strings.Contains(fmt.Sprint(err), "byte reserve") || host.journal.Size() != size {
-		t.Fatalf("a draft into the reserve: %v", err)
+	for name, call := range map[string]func(r *formula.Registry) error{
+		"a draft":                    func(r *formula.Registry) error { return errOf(r.Draft(ws, "pricing", 4, "author", formulaSet(t, "3"))) },
+		"a stale draft's withdrawal": func(r *formula.Registry) error { return errOf(r.Withdraw(ws, "stale-a", 1, "author", "mistake")) },
+		"another stale withdrawal":   func(r *formula.Registry) error { return errOf(r.Withdraw(ws, "stale-b", 1, "author", "replaced")) },
+		"a later draft's withdrawal": func(r *formula.Registry) error { return errOf(r.Withdraw(ws, "pricing", 3, "author", "mistake")) },
+	} {
+		if err := s.formulaWrite("actor", "reason", call); !strings.Contains(fmt.Sprint(err), "byte reserve") || host.journal.Size() != size || host.registry.Failed() {
+			t.Fatalf("%s into the reserve: %v", name, err)
+		}
 	}
-	formulaDo(t, s, "withdraw", func(r *formula.Registry) error { return errOf(r.Withdraw(ws, "pricing", 1, "author", "mistake")) })
+	formulaDo(t, s, "withdraw", func(r *formula.Registry) error { return errOf(r.Withdraw(ws, "pricing", 1, "stopper", "stopped")) })
+	if active, _ := host.registry.Active(ws, "pricing"); active.Revision != 0 || host.journal.Size() <= size {
+		t.Fatalf("the active withdrawal was not admitted: %+v", active)
+	}
 	size = host.journal.Size()
 	if err := s.formulaWrite("", "reason", func(r *formula.Registry) error {
-		return errOf(r.Draft(ws, "pricing", 3, "author", formulaSet(t, "4")))
+		return errOf(r.Draft(ws, "pricing", 5, "author", formulaSet(t, "5")))
 	}); !strings.Contains(fmt.Sprint(err), "without an actor") || host.journal.Size() != size || host.registry.Failed() {
 		t.Fatalf("an unattributed write: %v", err)
 	}
@@ -162,4 +177,75 @@ func TestRecordingTheLargestImpactIsMeasured(t *testing.T) {
 		t.Fatal("the impact was not restored")
 	}
 	t.Logf("restoring it: %d bytes allocated, %v", end.TotalAlloc-start.TotalAlloc, elapsed)
+}
+
+func TestTheFormulaRestoreCostIsMeasured(t *testing.T) {
+	target := int64(16)
+	if text := os.Getenv("HYB_FORMULA_RESTORE_MIB"); text != "" {
+		n, err := strconv.Atoi(text)
+		if err != nil || n < 1 {
+			t.Fatal(text)
+		}
+		target = min(int64(n), 960)
+	} else if testing.Short() {
+		t.Skip("measures a restore")
+	}
+	dir := t.TempDir() + "/data"
+	clock := &formulaClock{now: formulaStart}
+	settings := func(c *Config) {
+		c.Access = DefaultAccessSettings()
+		c.Access.FormulaJournalMiB, c.Access.FormulaSets = min(1024, max(256, int(target)+64)), 1000
+	}
+	s := mustFormulas(t, dir, clock, settings)
+	ws := s.Workspace()
+	impacts := 0
+	for set := 0; s.formula.journal.Size() < target*mib; set++ {
+		name := fmt.Sprintf("set-%d", set)
+		formulaDo(t, s, "draft", func(r *formula.Registry) error { return errOf(r.Draft(ws, name, 1, "author", formulaSet(t, "2"))) })
+		formulaDo(t, s, "check", func(r *formula.Registry) error { return errOf(r.RunCheck(ws, name, 1, "checker")) })
+		for round := 0; round <= s.cfg.Access.FormulaHistory && s.formula.journal.Size() < target*mib; round++ {
+			impact := formulaImpact(0, s.cfg.Access.FormulaSubjects-round)
+			formulaDo(t, s, "impact", func(r *formula.Registry) error { return errOf(r.RecordImpact(ws, name, 1, "worker", impact)) })
+			impacts++
+		}
+	}
+	size := s.formula.journal.Size()
+	s.Close()
+	runtime.GC()
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	peak := atomic.Uint64{}
+	stop := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		var stats runtime.MemStats
+		for {
+			runtime.ReadMemStats(&stats)
+			if stats.HeapAlloc > peak.Load() {
+				peak.Store(stats.HeapAlloc)
+			}
+			select {
+			case <-stop:
+				return
+			case <-time.After(5 * time.Millisecond):
+			}
+		}
+	}()
+	began := time.Now()
+	again := mustFormulas(t, dir, clock, settings)
+	elapsed := time.Since(began)
+	close(stop)
+	<-done
+	runtime.ReadMemStats(&after)
+	runtime.GC()
+	var settled runtime.MemStats
+	runtime.ReadMemStats(&settled)
+	again.Close()
+	t.Logf("restore of %d journal bytes (%d impacts of up to %d subjects): %v, peak heap %d bytes (%d‰ of the journal), %d bytes allocated, %d bytes live after start",
+		size, impacts, s.cfg.Access.FormulaSubjects, elapsed, peak.Load()-before.HeapAlloc, (peak.Load()-before.HeapAlloc)*1000/uint64(size),
+		after.TotalAlloc-before.TotalAlloc, settled.HeapAlloc-before.HeapAlloc)
+	if settled.HeapAlloc > before.HeapAlloc && settled.HeapAlloc-before.HeapAlloc > uint64(size) {
+		t.Errorf("the restored registry keeps more than the journal size live")
+	}
 }

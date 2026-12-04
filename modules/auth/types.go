@@ -127,6 +127,17 @@ const (
 
 func VMHistoryRights() []Action { return []Action{ApproveVMHistoryChanges, RecordVMBilling} }
 
+const (
+	AuthorFormulas        Action = "author_formulas"
+	RunFormulaImpact      Action = "run_formula_impact"
+	ApproveFormulaChanges Action = "approve_formula_changes"
+	ActivateFormulas      Action = "activate_formulas"
+)
+
+func FormulaRights() []Action {
+	return []Action{AuthorFormulas, RunFormulaImpact, ApproveFormulaChanges, ActivateFormulas}
+}
+
 const InstallationKind = "installation"
 
 var actions = map[Action]struct{}{
@@ -156,6 +167,7 @@ var actions = map[Action]struct{}{
 	OperateContractLifecycle: {}, RecordContractEvidence: {}, ApproveContractChanges: {},
 	ApproveVMHistoryChanges: {}, RecordVMBilling: {},
 	ProposePricingPolicy: {}, ApprovePricingPolicy: {}, RevokePricingPolicy: {}, UsePricingPolicy: {},
+	AuthorFormulas: {}, RunFormulaImpact: {}, ApproveFormulaChanges: {}, ActivateFormulas: {},
 }
 
 func fieldAction(action Action) bool {
@@ -180,7 +192,8 @@ func InstallationAction(action Action) bool {
 		ImportSources, VerifyExtractions, PublishInputs, RetireSources,
 		DeclareMappings, AdoptMappings, RunNormalization, ReplaceNormalizedRuns, AdministerSourceRoles,
 		RunReconciliation, ExplainDifferences, ApproveReconciliation,
-		OperateContractLifecycle, RecordContractEvidence, ApproveContractChanges, ApproveVMHistoryChanges, RecordVMBilling:
+		OperateContractLifecycle, RecordContractEvidence, ApproveContractChanges, ApproveVMHistoryChanges, RecordVMBilling,
+		AuthorFormulas, RunFormulaImpact, ApproveFormulaChanges, ActivateFormulas:
 		return true
 	}
 	return false

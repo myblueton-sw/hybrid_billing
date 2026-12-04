@@ -24,6 +24,7 @@ type unit struct {
 	id      string
 	output  Type
 	scale   int
+	quantum string
 	mode    string
 	root    *step
 	refs    []int
@@ -33,6 +34,9 @@ type unit struct {
 
 type Compiled struct {
 	semantics string
+	digest    string
+	declared  []Variable
+	declRows  []Variable
 	profile   decimal.Profile
 	limits    Limits
 	variables map[string]int
@@ -376,6 +380,33 @@ func (c *Compiled) Work(target string, rows int) (int64, error) {
 
 func (c *Compiled) Limits() Limits { return c.limits }
 
+type Signature struct {
+	Formula string
+	Output  Type
+	Quantum string
+	Mode    string
+}
+
+func (c *Compiled) Digest() string { return c.digest }
+
+func (c *Compiled) Profile() (string, string) { return c.profile.ID(), c.profile.Revision() }
+
+func (c *Compiled) Variables() []Variable { return append([]Variable{}, c.declared...) }
+
+func (c *Compiled) Rows() []Variable { return append([]Variable{}, c.declRows...) }
+
+func (c *Compiled) Signature(target string) (Signature, error) {
+	if !validID(target) {
+		return Signature{}, ErrInvalid
+	}
+	chosen, ok := c.targets[target]
+	if !ok {
+		return Signature{}, ErrNotFound
+	}
+	u := c.units[chosen]
+	return Signature{Formula: u.id, Output: u.output, Quantum: u.quantum, Mode: u.mode}, nil
+}
+
 func Compile(profile decimal.Profile, limits Limits, set Set) (*Compiled, []Finding, error) {
 	if !profile.Valid() || !limits.valid() {
 		return nil, nil, ErrInvalid
@@ -406,7 +437,7 @@ func compile(profile decimal.Profile, limits Limits, set Set) (*Compiled, []Find
 		rank   int
 	}
 	places := map[place]int{}
-	compiled := &Compiled{semantics: semantics(set), profile: profile, limits: limits, variables: b.slots, rows: b.rowSlots, units: make([]unit, len(set.Formulas)), targets: map[string]int{}}
+	compiled := &Compiled{semantics: semantics(set), digest: contentDigest(set), declared: append([]Variable{}, set.Variables...), declRows: append([]Variable{}, set.Rows...), profile: profile, limits: limits, variables: b.slots, rows: b.rowSlots, units: make([]unit, len(set.Formulas)), targets: map[string]int{}}
 	for index, formula := range set.Formulas {
 		b.id, b.refs, b.inSum = formula.ID, map[int]bool{}, false
 		root, output, typed := b.build(formula.Root)
@@ -419,7 +450,7 @@ func compile(profile decimal.Profile, limits Limits, set Set) (*Compiled, []Find
 		}
 		sort.Ints(refs)
 		outside, inside := count(formula.Root, false)
-		compiled.units[index] = unit{id: formula.ID, output: formula.Output, scale: quanta[formula.Quantum], mode: formula.Mode, root: root, refs: refs, outside: outside, inside: inside}
+		compiled.units[index] = unit{id: formula.ID, output: formula.Output, scale: quanta[formula.Quantum], quantum: formula.Quantum, mode: formula.Mode, root: root, refs: refs, outside: outside, inside: inside}
 		places[place{formula.Target, formula.Rank}]++
 		if best, ok := compiled.targets[formula.Target]; !ok || formula.Rank < set.Formulas[best].Rank {
 			compiled.targets[formula.Target] = index

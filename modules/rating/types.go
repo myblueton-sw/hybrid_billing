@@ -1,6 +1,10 @@
 package rating
 
-import "errors"
+import (
+	"errors"
+
+	"github.com/myblueton-sw/hybrid_billing/modules/formula"
+)
 
 var (
 	ErrInvalid   = errors.New("policy or line is incomplete or malformed")
@@ -71,6 +75,7 @@ const (
 	Graduated    Type = "graduated"
 	Volume       Type = "volume"
 	Flat         Type = "flat"
+	Formula      Type = "formula"
 )
 
 func (t Type) costBased() bool { return t == PassThrough || t == Markup || t == TargetMargin }
@@ -115,6 +120,29 @@ type Rule struct {
 	Discounts []Discount
 	Minimum   string
 	Maximum   string
+	Formula   *FormulaRef `json:",omitempty"`
+}
+
+type FormulaRef struct {
+	Set      string
+	Target   string
+	Revision int
+	Digest   string
+}
+
+type FormulaRevision struct {
+	Set      string
+	Revision int
+	Digest   string
+	Epoch    int
+	Compiled *formula.Compiled
+}
+
+type FormulaUse struct {
+	Set      string
+	Revision int
+	Digest   string
+	Epoch    int
 }
 
 type Policy struct {
@@ -138,6 +166,7 @@ type Line struct {
 	Cost     string
 	Quantity string
 	Currency string
+	Unit     string `json:",omitempty"`
 }
 
 type Limits struct {
@@ -181,6 +210,13 @@ const (
 	StepMaximum       = "maximum"
 	StepTotal         = "total"
 	StepHeld          = "held"
+	StepFormula       = "formula"
+	StepFormulaHeld   = "formula_held"
+
+	HeldQuantityUnit   = "quantity_unit_differs"
+	HeldNegativeCost   = "negative_cost"
+	HeldNegativeOutput = "negative_output"
+	HeldZeroWeight     = "zero_weight"
 )
 
 type Charge struct {
@@ -237,4 +273,5 @@ type Result struct {
 	Total           string
 	NoRuleHeld      bool
 	Exclusions      []Count
+	Formulas        []FormulaUse `json:",omitempty"`
 }

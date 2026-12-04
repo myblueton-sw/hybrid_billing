@@ -38,6 +38,7 @@ type rule struct {
 	discounts []discount
 	minimum   *big.Int
 	maximum   *big.Int
+	bound     *binding
 }
 
 type Compiled struct {
@@ -54,8 +55,12 @@ type Compiled struct {
 }
 
 type parser struct {
-	profile decimal.Profile
-	scale   int
+	profile  decimal.Profile
+	scale    int
+	limits   Limits
+	policy   Policy
+	formulas map[formulaKey]FormulaRevision
+	used     map[formulaKey]bool
 }
 
 func of(value decimal.Decimal) (exact.Fraction, error) {
@@ -115,7 +120,10 @@ func (p parser) price(spec Price) (price, error) {
 
 func (p parser) rule(spec Rule) (*rule, error) {
 	made := &rule{spec: spec, included: exact.Whole(0)}
-	made.spec.Tiers, made.spec.Discounts = nil, nil
+	made.spec.Tiers, made.spec.Discounts, made.spec.Formula = nil, nil, nil
+	if (spec.Formula != nil) != (spec.Type == Formula) {
+		return nil, ErrInvalid
+	}
 	keyed := spec.Level == SKU || spec.Level == Service || spec.Level == Group
 	if !validID(spec.ID) || (!keyed && spec.Level != Default) || keyed != (spec.Key != "") || (keyed && !validID(spec.Key)) {
 		return nil, ErrInvalid
@@ -171,6 +179,15 @@ func (p parser) rule(spec Rule) (*rule, error) {
 			}
 			made.tiers = append(made.tiers, entry)
 		}
+	case Formula:
+		if len(spec.Discounts) > 0 || spec.Minimum != "" || spec.Maximum != "" {
+			return nil, ErrInvalid
+		}
+		ref := *spec.Formula
+		made.spec.Formula = &ref
+		if made.bound, err = p.bind(ref); err != nil {
+			return nil, err
+		}
 	case Flat:
 		if spec.Level == Default {
 			return nil, ErrInvalid
@@ -225,6 +242,10 @@ func (p parser) rule(spec Rule) (*rule, error) {
 }
 
 func Compile(profile decimal.Profile, limits Limits, policy Policy) (*Compiled, error) {
+	return compile(profile, limits, policy, nil, nil)
+}
+
+func compile(profile decimal.Profile, limits Limits, policy Policy, formulas map[formulaKey]FormulaRevision, used map[formulaKey]bool) (*Compiled, error) {
 	if !limits.valid() {
 		return nil, ErrInvalid
 	}
@@ -259,7 +280,7 @@ func Compile(profile decimal.Profile, limits Limits, policy Policy) (*Compiled, 
 	if len(policy.Rules) > limits.Rules {
 		return nil, ErrLimit
 	}
-	reader := parser{profile: profile, scale: made.scale}
+	reader := parser{profile: profile, scale: made.scale, limits: limits, policy: policy, formulas: formulas, used: used}
 	ids := map[string]bool{}
 	for _, spec := range policy.Rules {
 		if len(spec.Tiers) > limits.Tiers || len(spec.Discounts) > limits.Discounts {

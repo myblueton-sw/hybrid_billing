@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/contracts"
@@ -168,4 +169,52 @@ func TestPaymentTermsBindOnlyToAContractTheLifecycleRegistryHolds(t *testing.T) 
 	foreignDigest := w.approvedTermOf(t, foreign, "foreign-term")
 	f.s.contracts.byKey[planKey("other-ws", "foreign-contract")] = &contractMeta{workspace: "other-ws", id: "foreign-contract", name: "x", profile: "sample-profile-north"}
 	refused("held only in another workspace", "bind_term", foreign, termBindFields("foreign-binding", "foreign-term", foreignDigest))
+}
+
+func TestAnApprovedBindingIsNotOfferedOrConsumedOnceItsContractIsVoided(t *testing.T) {
+	w := publicTerms(t)
+	f, a := w.f, w.f.s.financialIssuance
+	root, second := f.as(AdminLogin), f.as(Admin2Login)
+	f.freshTerms(root, second, freshContract)
+	fresh := termConfiguration(w, freshContract)
+	digest := w.approvedTermOf(t, fresh, "fresh-term")
+	startDigest := ok(t, "propose the start", f.proposeStart(root, freshContract, nil))["digest"].(string)
+	ok(t, "approve the start", f.decideStart(second, "approve", freshContract, startDigest))
+	bound := termWrite(f, w.author, "bind_term", fresh, termBindFields("fresh-binding", "fresh-term", digest))
+	f.ok(t, "bind", bound, "pending", "")
+	approved := termWrite(f, w.approver, "approve_term_binding", fresh, map[string]string{"binding": "fresh-binding", "binding_digest": field(bound, "binding_digest")})
+	f.ok(t, "approve the binding", approved, "approved", "")
+	bindingDigest := field(approved, "binding_digest")
+	at := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	offered := func() []map[string]string {
+		t.Helper()
+		choices, err := a.contextBindingChoices(fresh, at)
+		f.must(err)
+		return choices
+	}
+	if choices := offered(); len(choices) != 1 || choices[0]["binding"] != "fresh-binding" {
+		t.Fatalf("before the void the approved binding is offered once, got %v", choices)
+	}
+	if _, err := a.ownedBindingForConsumption(fresh.Workspace, "fresh-binding", bindingDigest); err != nil {
+		t.Fatalf("before the void the binding is consumable: %v", err)
+	}
+	ok(t, "void", f.run(root, "contract.void", freshContract, map[string]string{}))
+	if a.bindingIntents["fresh-binding"].State != "approved" {
+		t.Fatalf("the void does not rewrite the binding record %+v", a.bindingIntents["fresh-binding"])
+	}
+	if choices := offered(); len(choices) != 0 {
+		t.Errorf("a binding to a voided contract is still offered: %v", choices)
+	}
+	_, err := a.ownedBindingForConsumption(fresh.Workspace, "fresh-binding", bindingDigest)
+	if commandCode(err) != commands.PrerequisiteFailed {
+		t.Errorf("consuming a binding to a voided contract answers %v, want %s", err, commands.PrerequisiteFailed)
+	}
+	f.s.fault = func(step string) bool { return step == "contract-ref" }
+	if _, err := a.contextBindingChoices(fresh, at); commandCode(err) != commands.DependencyUnavailable {
+		t.Errorf("an unreadable registry offers choices: %v", err)
+	}
+	if _, err := a.ownedBindingForConsumption(fresh.Workspace, "fresh-binding", bindingDigest); commandCode(err) != commands.DependencyUnavailable {
+		t.Errorf("an unreadable registry admits consumption: %v", err)
+	}
+	f.s.fault = nil
 }

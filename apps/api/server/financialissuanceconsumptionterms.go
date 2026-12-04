@@ -25,6 +25,9 @@ func (a *financialIssuance) ownedBindingForConsumption(workspace, id, digest str
 	if err := a.termScopeOwned(term); err != nil {
 		return financialTermBinding{}, err
 	}
+	if err := a.requireIssuableContract(workspace, p.Binding.Contract); err != nil {
+		return financialTermBinding{}, err
+	}
 	if err := a.retainedSetupOrigin(workspace, term.Spec.Profile, term.Spec.ProfileDigest, term.Spec.Configuration, term.Profile, term.Configuration); err != nil {
 		return financialTermBinding{}, err
 	}

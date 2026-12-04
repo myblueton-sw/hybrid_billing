@@ -326,6 +326,7 @@ type contractReplay struct {
 
 func (s *Server) replayContractEntries(entries []appendjournal.Entry) (contractReplay, error) {
 	read := contractReplay{}
+	seeding := true
 	for _, entry := range entries {
 		var err error
 		switch {
@@ -342,8 +343,9 @@ func (s *Server) replayContractEntries(entries []appendjournal.Entry) (contractR
 			var command contractEntry
 			err = strictDecode(entry.Body, &command)
 			if err == nil {
-				err = s.replayContractEntry(command)
+				err = s.replayContractEntry(command, seeding)
 			}
+			seeding = seeding && command.Actor == contractSeedActor
 			if err == nil && command.Op != nil {
 				read.ops = append(read.ops, *command.Op)
 			}
@@ -356,7 +358,7 @@ func (s *Server) replayContractEntries(entries []appendjournal.Entry) (contractR
 	return read, nil
 }
 
-func (s *Server) replayContractEntry(entry contractEntry) error {
+func (s *Server) replayContractEntry(entry contractEntry, seeding bool) error {
 	op := entry.Op
 	switch {
 	case entry.Actor == "":
@@ -372,8 +374,14 @@ func (s *Server) replayContractEntry(entry contractEntry) error {
 	case op == nil && entry.Proposal == nil:
 		return errors.New("a command without a lifecycle write or a proposal decision")
 	}
+	if entry.Actor == contractSeedActor && (!seeding || entry.Reason != contractSeedReason || entry.Proposal != nil) {
+		return errors.New("a seed write outside the seed batch")
+	}
 	if entry.Proposal != nil {
 		return s.replayProposal(entry)
+	}
+	if err := proposalLessReplays(entry); err != nil {
+		return err
 	}
 	for _, revision := range entry.Revisions {
 		if revision.Workspace != op.Workspace || revision.Contract != op.Contract {
@@ -381,6 +389,36 @@ func (s *Server) replayContractEntry(entry contractEntry) error {
 		}
 	}
 	return s.applyContractEntry(entry, op.Workspace, op.Contract, op.Record.Write)
+}
+
+func proposalLessReplays(entry contractEntry) error {
+	record := entry.Op.Record
+	if entry.Actor == contractSeedActor {
+		if record.Kind == contracts.WriteEvidence || record.Kind == contracts.WriteSettle || record.Kind == contracts.WriteBatch && record.Sequence == 1 {
+			return nil
+		}
+		return fmt.Errorf("a %s write of %s at %d that the seed batch never writes", record.Kind, entry.Op.Contract, record.Sequence)
+	}
+	switch {
+	case record.Kind == contracts.WriteSettle:
+		return fmt.Errorf("a settlement of %s by %s without an approved proposal", entry.Op.Contract, entry.Actor)
+	case record.Kind == contracts.WritePolicy:
+		return fmt.Errorf("a policy version of %s by %s without an approved proposal", entry.Op.Contract, entry.Actor)
+	case record.Sequence == 1:
+		return fmt.Errorf("a start of %s by %s without an approved proposal", entry.Op.Contract, entry.Actor)
+	case changes(record):
+		return fmt.Errorf("a terms change of %s by %s without an approved proposal", entry.Op.Contract, entry.Actor)
+	}
+	return nil
+}
+
+func changes(record contracts.Record) bool {
+	for _, event := range record.Events {
+		if event.Kind == contracts.Change {
+			return true
+		}
+	}
+	return false
 }
 
 func contractLimitSetting(limit string) string {

@@ -1,7 +1,7 @@
 ---
 title: HYB-209 review record
 description: Independent review outcomes for HYB-209 steps, with the reviewed revision, scope, conditions and limitations.
-status: active
+status: draft
 sources:
   - docs/features/HYB-209/design.md
 ---
@@ -389,3 +389,81 @@ The list reads (observations paged, policies, fetches) and the R22 reference in 
   - Tests: a false value, unit, revision, key, source, look-back or bound is refused at start; a comparison on a feed value is refused; the legitimate journal replays; a journal with every comparison removed replays, with null comparisons.
   - Eleven mutants over the lookup are killed.
 - **Documentation.** The replay claim now states exactly what replay checks, and the residuals are recorded above.
+
+## Step 6
+
+**Scope.**
+
+- Module (`modules/fx/feed.go`):
+  - `SetFeedPlan` stores one fetch plan per workspace: `source`, `series`, an existing calendar of the workspace, and 1 to 100 distinct `BASE/QUOTE` pairs. It is journaled as `feed_plan`, an identical plan writes nothing, and replay restores it.
+  - `Due` lists the planned keys for each business day of the plan's calendar, from today − `fx_fetch_lookback_days` to today, with today taken in `fx_offset_minutes`. A key is listed when it has no `fetched` attempt, fewer than `fx_attempts` attempts, and its last attempt is at least `fx_fetch_backoff_minutes` old. A top calendar revision that is not approved lists nothing.
+  - `Plan`, `Planned` and `Today` are read helpers.
+- Commands, both under `maintain_fx_rates` with trust hold `refuse`, so the trust-hold rows rise from 348 to 350:
+  - `fx.feed_configure` (`source`, `series`, `calendar`, `pairs`) refuses more pairs than `fx_fetch_pairs`.
+  - `fx.feed_run` wakes the loop. It is refused `prerequisite_failed` when `fx_provider` is `off`.
+- Server loop (`apps/api/server/fxfetch.go`):
+  - Every `fx_fetch_interval_minutes`, and on `fx.feed_run`, when `fx_provider` is `synthetic`, the loop creates for each planned workspace one job `fx-fetch:<workspace>:<sequence>` of kind `fx_fetch` (`PerType` 1, `PerWorkspace` 1, `Batch` 1, repeatable tasks, at most the jobs task limit per job).
+  - No second job is created in a workspace while its job is open.
+  - The worker leases under the domain lock, calls the provider outside it with `fx_fetch_timeout_seconds`, then under the lock extends the lease and records the outcome as `system:fx-fetch` with reason `scheduled_fetch`.
+  - A lost or expired lease records nothing, and the repeatable task is leased again.
+  - A `not_published` answer for today completes the task without recording, so the key is due again at the next interval.
+  - A task whose key is unknown, for example after a restart, fails `request_lost`. A refused record fails `not_recorded`.
+  - Appends are paced at about 70 per second.
+- Settings:
+  - `fx_provider` (`off` or `synthetic`, default `off`): written in the journal's settings record, shown on the status read, and refused with `ErrConfig` unless the installation is a sample installation (step 5 condition).
+  - `fx_fetch_interval_minutes` (15 to 1,440, default 60), `fx_fetch_backoff_minutes` (1 to 1,440, default 30), `fx_fetch_pairs` (1 to 100, default 20) and `fx_fetch_timeout_seconds` (1 to 300, default 30).
+  - fxsim is constructed only when `fx_provider` is `synthetic`.
+- Rights, seed grants and the result-authority golden are unchanged.
+
+**Step 6 conditions from earlier reviews.**
+
+- Met:
+  - fxsim is constructed only for `synthetic`;
+  - only `Fetch` output reaches `RecordFetchOutcome`;
+  - the provider's error text is never logged, only the fixed failure kind;
+  - each call has a deadline;
+  - the FX fetch path's imports are scanned, transitively through in-repository packages, for network and process imports;
+  - the lock is never held while waiting on the provider;
+  - appends are paced at about 70 per second.
+- Not in this step, carried to step 7:
+  - Policy request, approval and activation (R12, under `approve_fx_changes` and `activate_fx`, refusing the author and the requester) are step 7 commands.
+  - The snapshot release gate (R26 and `fx_provider`) belongs to `fx.snapshot_release`, which step 7 adds.
+  - Neither command exists yet, so neither gate is weakened.
+
+**Tests.** The server tests use fxsim through a shim that shifts dates by 637 days (91 weeks), because the fixture covers 2025-01 to 2025-03 and the test clock is in 2026-11. They cover:
+
+- tasks only for business days that are due, then none once fetched;
+- no second job while one is open;
+- every fxsim fault recorded as its outcome;
+- `not_published` today not recorded, and on an earlier day recorded;
+- the backoff edge;
+- a lost lease recording nothing and then retried;
+- an unknown task;
+- a failing append;
+- another workspace's plan fetched only into that workspace;
+- a stalled provider recorded as `timeout` at the deadline;
+- `fx_provider` `off` creating nothing;
+- the sample-only gate both ways;
+- the provider in the status and the settings record;
+- the command refusals and the wake.
+
+## Step 6 review outcome
+
+**Verdict.** APPROVE WITH CONDITIONS. The pre-merge condition and the cheap test are taken in this step.
+
+- **Pre-merge.** A stored fetch plan with more pairs than `fx_fetch_pairs` refuses start with `ErrConfig` naming `fx_fetch_pairs`, as other limits lowered below stored usage do. `Due` no longer truncates the plan. Tests: an equal limit starts, and a lower limit is refused. Two mutants over the refusal are killed.
+- **Interval goroutine.** A test starts `runFXFetch`, wakes it through `fx.feed_run`, and waits for the round to record both due keys under `-race`. The ticker interval itself, at least 15 minutes, is not waited for.
+
+**Notes.**
+
+- The `fetch.keys` entries of jobs that end with tasks never leased are not deleted. They are bounded by the jobs task limit per round. Clean them up when a job becomes terminal in a later step.
+- A record refused after its key entry was deleted fails `request_lost`, and the key is listed again at the next schedule.
+- `fx.feed_run` records nothing, but it is a mutating command with a rationale and step-up.
+- Revision 1 of a fetched value is usable without approval. This is safe only while the provider is `synthetic`, which is admitted only in a sample installation.
+
+**Conditions for step 7.**
+
+- **R26 gate.** `fx.snapshot_release` of a billing or accounting snapshot is refused `unsupported_capability` unless `fx_provider` is `synthetic` or `fx_owner_decisions` is `named`. Test both values and the sample-only coupling.
+- **Fetched revisions.** Snapshot resolution treats a fetched revision 2 or later in `awaiting_approval` as holding, and keeps a recorded revision 1 usable under `synthetic` only.
+- **Real providers.** Any real provider is its own gated decision with an R22 re-review, not a third `fx_provider` value.
+

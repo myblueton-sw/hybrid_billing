@@ -312,3 +312,18 @@ test("a missing session is named unauthenticated before body validation", async 
   globalThis.fetch = async () => new Response(JSON.stringify({ code: "csrf_refused" }), { status: 403 });
   await assert.rejects(loadStatus(scope, new AbortController().signal), (e: unknown) => e instanceof ReadError && e.code === "invalid_response");
 });
+test("a gateway refusal keeps its code, request and status instead of reading as an invalid response", async (t) => {
+  const original = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = original;
+  });
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify({ code: "permission_denied", retry: false, next_action: "none", request_id: "req-07" }), { status: 403, headers: { "content-type": "application/json" } });
+  await assert.rejects(
+    loadStatus(scope, new AbortController().signal),
+    (e: unknown) => e instanceof ReadError && e.code === "permission_denied" && e.requestId === "req-07" && e.httpStatus === 403,
+  );
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify({ code: "permission_denied", retry: false, request_id: "req-07", extra: 1 }), { status: 403, headers: { "content-type": "application/json" } });
+  await assert.rejects(loadStatus(scope, new AbortController().signal), (e: unknown) => e instanceof ReadError && e.code === "invalid_response");
+});

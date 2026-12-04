@@ -28,6 +28,8 @@ import { pc } from "./person-copy";
 import "../users/live.css";
 import "../../../../shared/list/list-pattern.css";
 import "./access.css";
+import { Denied } from "../../../../shared/state-view/SignedOut";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 
 type Target = { kind: "grant"; id: string; who: string; access: string; customer: string; status: string } | { kind: "delegation"; id: string; who: string; access: string; until: string };
 type Mode = { kind: "form" } | { kind: "revoke"; target: Target } | { kind: "decide"; action: Decision; row: ListedRequest };
@@ -418,7 +420,7 @@ export default function LiveAccess({ locale: l, view, session, onSignOut, onView
   const refresh = () => read(true);
   if (status === "error" && error instanceof AdminError && error.failure === "denied") {
     return (
-      <div className="live-users"><section className="live-unavailable" aria-labelledby="access-denied"><h2 id="access-denied">{a.deniedTitle(l)}</h2><p>{a.denied(l)}</p></section></div>
+      <div className="live-users"><Denied l={l} id="access-denied" target={screenLocal(l, screenTitles.M03)} error={error} onRecheck={() => void load()} /></div>
     );
   }
   const loadError = status === "error" && (

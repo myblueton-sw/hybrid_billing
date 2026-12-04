@@ -4,6 +4,8 @@ import { diagnosticCopy } from "../../../../service/diagnostic-copy";
 import { currentScope } from "./live-model";
 import "../../../../service/command-diagnostics.css";
 import { CommandDiagnostics, ErrorDiagnostics, useCommandDiagnostics } from "../../../../service/CommandDiagnostics";
+import { Denied } from "../../../../shared/state-view/SignedOut";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Locale } from "../../../../shared/types";
 import { AdminError, attempt } from "../../../../service/admin";
@@ -387,36 +389,25 @@ export default function LiveReleaseEvidence({ locale: l, view: rawView, params, 
   if (access === "revoked" || (access === "denied" && revokedNow())) {
     return (
       <div className="p05-live" ref={root} aria-busy={busy || undefined}>
-        <CommandDiagnostics l={l} detail={terminalDetail ?? detail} />
-        {failure && <ErrorDiagnostics l={l} error={failure.error} />}
-        {scopeBar}
-        <section className="live-unavailable p05-revoked" aria-labelledby="p05-revoked">
-          <h2 id="p05-revoked">{k.revokedTitle(l)}</h2>
-          <p>{k.revoked(l)}</p>
-        </section>
+        <Denied l={l} id="p05-revoked" target={screenLocal(l, screenTitles.P05)} error={failure?.error} onRecheck={() => void load(true)} />
+        <p className="p05-revoked" role="status">{k.revoked(l)}</p>
       </div>
     );
   }
   if (access === "denied") {
     return (
       <div className="p05-live" ref={root} aria-busy={busy || undefined}>
-        <CommandDiagnostics l={l} detail={terminalDetail ?? detail} />
-        {failure && <ErrorDiagnostics l={l} error={failure.error} />}
-        {scopeBar}
-        <section className="live-unavailable" aria-labelledby="p05-denied">
-          <h2 id="p05-denied">{k.deniedTitle(l)}</h2>
-          <p>{k.denied(l)}</p>
-        </section>
+        <Denied l={l} id="p05-denied" target={screenLocal(l, screenTitles.P05)} error={failure?.error} onRecheck={() => void load(true)} />
       </div>
     );
   }
   if (signedOut) {
     return (
       <div className="p05-live" ref={root}>
-        <CommandDiagnostics l={l} detail={terminalDetail ?? detail} />
-        {failure && <ErrorDiagnostics l={l} error={failure.error} />}
         <div className="live-error" role="alert">
           <h2>{k.sessionEnded(l)}</h2>
+          {failure && <ErrorDiagnostics l={l} error={failure.error} />}
+          <CommandDiagnostics l={l} detail={terminalDetail ?? detail} />
           <button type="button" className="live-secondary" onClick={() => { forget(); onSignOut(); }}>{k.signInAgain(l)}</button>
         </div>
       </div>

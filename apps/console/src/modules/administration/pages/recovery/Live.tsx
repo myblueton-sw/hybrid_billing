@@ -4,6 +4,8 @@ import { currentScope } from "./live-model";
 import { diagnosticCopy } from "../../../../service/diagnostic-copy";
 import "../../../../service/command-diagnostics.css";
 import { CommandDiagnostics, ErrorDiagnostics, useCommandDiagnostics } from "../../../../service/CommandDiagnostics";
+import { Denied } from "../../../../shared/state-view/SignedOut";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Locale } from "../../../../shared/types";
 import { AdminError } from "../../../../service/admin";
@@ -120,22 +122,17 @@ export default function LiveRecovery({ locale: l, view: rawView, params, session
   if (denied) {
     return (
       <div className="p03-live">
-        <CommandDiagnostics l={l} detail={terminalDetail ?? detail} />
-        {loadError != null && <ErrorDiagnostics l={l} error={loadError} />}
-        <section className="live-unavailable" aria-labelledby="p03-denied">
-          <h2 id="p03-denied">{k.deniedTitle(l)}</h2>
-          <p>{k.denied(l)}</p>
-        </section>
+        <Denied l={l} id="p03-denied" target={screenLocal(l, screenTitles.P03)} error={loadError} onRecheck={() => void load(true).then((ok) => { if (ok) setDenied(false); })} />
       </div>
     );
   }
   if (signedOut) {
     return (
       <div className="p03-live">
-        <CommandDiagnostics l={l} detail={terminalDetail ?? detail} />
-        {loadError != null && <ErrorDiagnostics l={l} error={loadError} />}
         <div className="live-error" role="alert">
           <h2>{k.sessionEnded(l)}</h2>
+          {loadError != null && <ErrorDiagnostics l={l} error={loadError} />}
+          <CommandDiagnostics l={l} detail={terminalDetail ?? detail} />
           <button type="button" className="live-secondary" onClick={() => { forget(); onSignOut(); }}>{k.signInAgain(l)}</button>
         </div>
       </div>
@@ -163,7 +160,6 @@ export default function LiveRecovery({ locale: l, view: rawView, params, session
     <div className="p03-live" data-live={view} aria-busy={busy || undefined}>
       <p className="visually-hidden p03-read-status" role="status" aria-live="polite">{readComplete ? sc.dataReloaded(l) : ""}</p>
         <CommandDiagnostics l={l} detail={terminalDetail ?? detail} />
-      {loadError != null && <ErrorDiagnostics l={l} error={loadError} />}
       <div className="p03-scope">
         <dl className="p03-scope-facts">
           <div><dt>{k.workspace(l)}</dt><dd>{page ? <Known l={l} value={session.workspace} /> : "—"}</dd></div>
@@ -179,6 +175,7 @@ export default function LiveRecovery({ locale: l, view: rawView, params, session
         <div className="live-error p03-failure" role="alert">
           <h2>{diagnosticCopy.load(l, "recovery")}</h2>
           {failure && <p>{failure}</p>}
+          {loadError != null && <ErrorDiagnostics l={l} error={loadError} />}
           <button type="button" className="live-secondary" onClick={() => refresh(true)}>{sc.tryAgain(l)}</button>
         </div>
       )}

@@ -16,6 +16,8 @@ import { anchorOffset, armRestore, pageScroller, placeContext, savePlace, takePl
 import { closeObject, consumeReturn, openObject } from "../../../../shared/object-history";
 import "../../../identity/pages/users/live.css";
 import "./live.css";
+import { Denied } from "../../../../shared/state-view/SignedOut";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 
 type Props = {
   locale: Locale;
@@ -79,6 +81,7 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
       setLoadedWith(asked);
       setStatus("ready");
       setLoadError(null);
+      setDenied(false);
     } catch (e) {
       if (n !== seq.current) return;
       fail(e);
@@ -172,10 +175,7 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
   if (denied) {
     return (
       <div className="o03-live live-users">
-        <section className="live-unavailable" aria-labelledby="o03-denied">
-          <h2 id="o03-denied">{k.deniedTitle(l)}</h2>
-          <p>{k.denied(l)}</p>
-        </section>
+        <Denied l={l} id="o03-denied" target={screenLocal(l, screenTitles.O03)} error={loadError} onRecheck={() => void reloadAll()} />
       </div>
     );
   }

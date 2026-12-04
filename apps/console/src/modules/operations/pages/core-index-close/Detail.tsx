@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import type { Locale } from "../../../../shared/types";
 import { text as t } from "../../../../shared/copy";
 import { stages, type Target } from "./model";
-import { stageLabel, stateLabel } from "./copy";
+import { ownerLabel, stageLabel, stateLabel } from "./copy";
 export default function Detail({
   row: r,
   locale: l,
@@ -59,9 +59,7 @@ export default function Detail({
           </bdi>
         </dd>
         <dt>{t(l, "Owner", "담당자", "المسؤول")}</dt>
-        <dd>
-          <bdi>{r.owner}</bdi>
-        </dd>
+        <dd>{ownerLabel(l, r.owner)}</dd>
         <dt>
           {t(l, "Schedule / revision", "일정 / 개정", "الجدول / المراجعة")}
         </dt>
@@ -114,9 +112,9 @@ export default function Detail({
                         (s === "accounting" && r.erp === "confirmed")
                       ? t(
                           l,
-                          "Fixture evidence confirmed",
-                          "예제 근거 확인",
-                          "تم تأكيد دليل تجريبي",
+                          "Confirmed (sample evidence)",
+                          "확인됨(예제 근거)",
+                          "مؤكَّد (دليل تجريبي)",
                         )
                       : t(
                           l,

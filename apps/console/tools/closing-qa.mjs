@@ -104,7 +104,7 @@ try {
       .locator(".closing-detail tbody tr")
       .filter({ hasText: "Accounting" })
       .innerText(),
-    /Fixture evidence confirmed/,
+    /Confirmed \(sample evidence\)/,
   );
   await page
     .locator(".closing-detail")

@@ -20,6 +20,8 @@ import { anchorOffset, armRestore, pageScroller, placeContext, savePlace, takePl
 import { closeObject, consumeReturn, openObject } from "../../../../shared/object-history";
 import "../../../identity/pages/users/live.css";
 import "./live.css";
+import { Denied } from "../../../../shared/state-view/SignedOut";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 
 const listPage = 50;
 const searchPage = 10;
@@ -361,9 +363,6 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
     if (params.get("from") === "link") onParams({ from: null });
     setFocusTo("#o01-history-title");
   }, [view, timeline.current, timeline.status]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (status === "error" && error instanceof AdminError && error.failure === "denied") {
-    return <div className="live-users"><section className="live-unavailable" aria-labelledby="o01-denied"><h2 id="o01-denied">{o.deniedTitle(l)}</h2><p>{o.denied(l)}</p></section></div>;
-  }
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (status === "loading") return;
@@ -443,6 +442,9 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
     if (!place) { armed.dispose(); return; }
     if (armed.run(place, pageScroller(), opener, true) === "restored" && !editor.target) opener(place.anchor)?.focus({ preventScroll: true });
   });
+  if (status === "error" && error instanceof AdminError && error.failure === "denied") {
+    return <div className="live-users"><Denied l={l} id="o01-denied" target={screenLocal(l, screenTitles.O01)} error={error} onRecheck={() => store.reset()} /></div>;
+  }
   const toHistory = (member: string) => {
     setHistoryMember(member);
     setPicking(false);

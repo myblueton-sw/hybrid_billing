@@ -14,6 +14,8 @@ import { w } from "./live-copy";
 import { m } from "./match-copy";
 import { BasisFacts, BasisLine } from "./Matching";
 import { setting } from "./period-model";
+import { Denied } from "../../../../shared/state-view/SignedOut";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 
 export function ReasonCode({ l, code }: { l: Locale; code: string }) {
   const known = b.reasonCode(l, code);
@@ -298,7 +300,7 @@ export default function RevocationJobs({ l, api, wide, initial, self, revision, 
     return <section className="live-error" role="alert"><p>{w.ended(l)}</p><button type="button" className="live-secondary" onClick={onSignOut}>{w.signInAgain(l)}</button></section>;
   }
   if (error instanceof AdminError && error.failure === "denied") {
-    return <section className="live-unavailable"><h2>{w.deniedTitle(l)}</h2><p>{w.denied(l)}</p></section>;
+    return <Denied l={l} target={screenLocal(l, screenTitles.M01)} error={error} onRecheck={() => void load()} />;
   }
   const groupsOf = split(page?.jobs ?? []);
   const days = setting(page?.settings ?? [], "role_period_warning_days", 14);

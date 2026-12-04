@@ -4,6 +4,8 @@ import { diagnosticCopy } from "../../../../service/diagnostic-copy";
 import { currentScope, withMoreDeliveries } from "./live-model";
 import "../../../../service/command-diagnostics.css";
 import { CommandDiagnostics, ErrorDiagnostics, useCommandDiagnostics } from "../../../../service/CommandDiagnostics";
+import { Denied } from "../../../../shared/state-view/SignedOut";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Locale } from "../../../../shared/types";
 import { AdminError } from "../../../../service/admin";
@@ -109,6 +111,10 @@ export default function LiveIntegrations({ locale: l, view: rawView, params, ses
     document.getElementById(selectedId)?.scrollIntoView({ block: "center" });
   }, [selectedId]);
 
+  useEffect(() => {
+    if (denied && lostAccess) document.getElementById("p02-denied")?.focus();
+  }, [denied, lostAccess]);
+
   const showNotice = (text: string, reference?: CommandDiagnostic) => {
     setNoticeDetail(reference ?? null);
     setNotice(text);
@@ -118,23 +124,18 @@ export default function LiveIntegrations({ locale: l, view: rawView, params, ses
   if (denied) {
     return (
       <div className="p02-live">
-        <CommandDiagnostics l={l} detail={terminalDetail ?? detail} />
-        {loadError != null && <ErrorDiagnostics l={l} error={loadError} />}
-        <section className="live-unavailable" aria-labelledby="p02-denied">
-          <h2 id="p02-denied" tabIndex={-1} ref={(h) => { if (h && lostAccess) h.focus(); }}>{k.deniedTitle(l)}</h2>
-          {lostAccess && <p className="p02-lost-access" role="status">{r.lastActionLost(l)}</p>}
-          <p>{k.denied(l)}</p>
-        </section>
+        <Denied l={l} id="p02-denied" target={screenLocal(l, screenTitles.P02)} error={loadError} onRecheck={() => void load(true).then((ok) => { if (ok) setDenied(false); })} />
+        {lostAccess && <p className="p02-lost-access" role="status">{r.lastActionLost(l)}</p>}
       </div>
     );
   }
   if (signedOut) {
     return (
       <div className="p02-live">
-        <CommandDiagnostics l={l} detail={terminalDetail ?? detail} />
-        {loadError != null && <ErrorDiagnostics l={l} error={loadError} />}
         <div className="live-error" role="alert">
           <h2>{k.sessionEnded(l)}</h2>
+          {loadError != null && <ErrorDiagnostics l={l} error={loadError} />}
+          <CommandDiagnostics l={l} detail={terminalDetail ?? detail} />
           <button type="button" className="live-secondary" onClick={() => { forget(); forgetLost(); onSignOut(); }}>{k.signInAgain(l)}</button>
         </div>
       </div>
@@ -189,7 +190,6 @@ export default function LiveIntegrations({ locale: l, view: rawView, params, ses
     <div className="p02-live" data-live={view} aria-busy={busy || undefined}>
       <p className="visually-hidden p02-read-status" role="status" aria-live="polite">{readComplete ? sc.dataReloaded(l) : ""}</p>
         <CommandDiagnostics l={l} detail={terminalDetail ?? detail} />
-      {loadError != null && <ErrorDiagnostics l={l} error={loadError} />}
       <div className="p02-scope">
         <dl className="p02-scope-facts">
           <div><dt>{k.workspace(l)}</dt><dd>{page ? <Known l={l} value={session.workspace} /> : "—"}</dd></div>
@@ -213,6 +213,7 @@ export default function LiveIntegrations({ locale: l, view: rawView, params, ses
         <div className="live-error p02-failure" role="alert">
           <h2>{r.loadFailed(l)}</h2>
           {failure && <p>{failure}</p>}
+          {loadError != null && <ErrorDiagnostics l={l} error={loadError} />}
           <button type="button" className="live-secondary" onClick={() => refresh(true)}>{sc.tryAgain(l)}</button>
         </div>
       )}

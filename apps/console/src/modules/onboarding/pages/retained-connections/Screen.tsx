@@ -341,8 +341,9 @@ export default function RetainedConnections(props: Props) {
         : errorCode === "invalid_response"
           ? words.invalidResponse
           : words.error;
+  const noneYet = data?.total === 0 && !requested?.q;
   const counter =
-    data && data.total !== null ? (
+    data && data.total !== null && data.total > 0 ? (
       <span className="retained-connection-counter">
         {text(locale, words.range)}:{" "}
         <bdi dir="ltr">
@@ -481,6 +482,7 @@ export default function RetainedConnections(props: Props) {
                   <p>{text(locale, words.capabilityLimit)}</p>
                 </>
               )}
+{!noneYet && (
               <form
                 role="search"
                 className="retained-connection-filter"
@@ -566,6 +568,7 @@ export default function RetainedConnections(props: Props) {
                   </p>
                 )}
               </form>
+)}
             </>
           )}
           <p
@@ -589,13 +592,19 @@ export default function RetainedConnections(props: Props) {
                 locale,
                 props.view === "security" ? words.security : words.diagnostics,
               )
+            ) : noneYet ? (
+              text(locale, words.noneYet)
             ) : data?.total === 0 ? (
-              text(
-                locale,
-                requested?.q ? words.emptyFiltered : words.emptyScope,
-              )
+              text(locale, words.emptyFiltered)
             ) : null}
           </p>
+          {noneYet && phase !== "error" && (
+            <p>
+              <a href={`#/onboarding?${new URLSearchParams({ lang: locale }).toString()}`}>
+                {text(locale, words.startOnboarding)}
+              </a>
+            </p>
+          )}
           {readSignedOut && <SignedOut l={locale} />}
           {!readSignedOut && (phase === "error" || phase === "unconnected") && (
             <div className="retained-connection-error">

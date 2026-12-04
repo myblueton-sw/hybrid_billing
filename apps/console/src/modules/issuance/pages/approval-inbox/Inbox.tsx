@@ -79,9 +79,9 @@ export default function Inbox({
         <span>
           {t(
             l,
-            "Synthetic source reader",
-            "합성 원천 조회자",
-            "قارئ المصدر التجريبي",
+            "Read as sample user",
+            "조회 사용자(예제)",
+            "القراءة بصفة مستخدم تجريبي",
           )}{" "}
           <bdi dir="ltr">{d.actor.label}</bdi>
         </span>

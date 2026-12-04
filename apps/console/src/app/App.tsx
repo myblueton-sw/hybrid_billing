@@ -1,3 +1,5 @@
+import { DataSource } from "./DataSource";
+import { purposeOf } from "../planning/purposes";
 import { scopeSignature } from "../shared/scope-signature";
 import { previewLabel, previewScenarios } from "../shared/state-view/preview";
 import RemainingEntryShell from "./RemainingEntryShell";
@@ -15,7 +17,7 @@ import "../shared/page-header/page-header.css";
 import "../shared/review-panel.css";
 import "../shared/tabs/tabs.css";
 import { useSelectedTabInView } from "../shared/tabs/selected-tab";
-import SessionCluster from "./SessionCluster";
+import SessionCluster, { SessionIdentity } from "./SessionCluster";
 import "./session-cluster.css";
 import "./service-shell.css";
 import { useLocation, setNavigationGuard } from "../shared/navigation";
@@ -356,6 +358,23 @@ export default function App() {
                               "البيانات غير متصلة",
                             ],
                   );
+  const sampleData =
+    connectionInspection ||
+    liveIntake ||
+    liveNormalized ||
+    liveReconcile ||
+    liveRoles ||
+    receiptInspection ||
+    (!remaining &&
+      !liveCredits &&
+      !liveClaims &&
+      (liveInbox ||
+        liveOverview ||
+        liveCollectedSource ||
+        livePricing ||
+        liveBilling ||
+        liveService ||
+        mode === "synthetic"));
   const headerActions = (
     <div className="planning-header-actions">
       {developer && !portal && !liveService && (
@@ -457,7 +476,7 @@ export default function App() {
     </div>
   );
   const sessionCluster = serviceSession && (
-    <SessionCluster l={l} session={serviceSession.session} onSignOut={serviceSession.signOut} />
+    <SessionCluster l={l} session={serviceSession.session} onSignOut={serviceSession.signOut} compact={mobile} />
   );
   const reviewTools = (
     <details className="planning-review-tools">
@@ -682,9 +701,7 @@ export default function App() {
           />
         </a>
         <span className="planning-installation">
-          <span className="service-environment" title={environment}>
-            {environment}
-          </span>
+          <DataSource l={l} connected={sampleData} detail={environment} />
         </span>
         {mobile && !serviceSession && <PreviewLabel l={l} />}
         {!mobile && (
@@ -692,14 +709,6 @@ export default function App() {
             {headerActions}
             {sessionCluster || <PreviewLabel l={l} />}
           </div>
-        )}
-        {mobile && (
-          <button
-            className="planning-mobile-account"
-            onClick={() => navigate("/my-security")}
-          >
-            {local(l, ["내 계정", "My account", "حسابي"])}
-          </button>
         )}
         {mobile && sessionCluster}
       </header>
@@ -799,6 +808,7 @@ export default function App() {
                 devId={developer ? screen.id : undefined}
                 tags={developer ? [{ label: local(l, ["검토 시안", "Review candidate", "معاينة للمراجعة"]), cue: "plain" }] : []}
                 title={pageTitle}
+                description={purposeOf(l, screen.id)}
                 review={developer && (
                   <ReviewPanel
                     screen={screen.id}
@@ -1109,7 +1119,21 @@ export default function App() {
         >
           {local(l, ["메뉴 닫기", "Close menu", "إغلاق القائمة"])}
         </button>
-        {mobile && headerActions}
+        {mobile && (
+          <div className="planning-menu-utility">
+            {headerActions}
+            {serviceSession && <SessionIdentity l={l} session={serviceSession.session} />}
+            <button
+              className="planning-mobile-account"
+              onClick={() => {
+                menuDialog.current?.close();
+                navigate("/my-security");
+              }}
+            >
+              {local(l, ["내 계정", "My account", "حسابي"])}
+            </button>
+          </div>
+        )}
         {!portal && sidebar}
       </dialog>
       <dialog

@@ -55,6 +55,9 @@
   line-height: var(--text-16-lh);
   color: var(--text-body);
 }
+.state-view .state-view-head > .state-view-title {
+  margin: 0;
+}
 .state-view[data-kind="failure"] .state-view-title {
   color: var(--hb-danger);
 }
@@ -242,5 +245,23 @@ button[data-blocked="signed-out"][aria-disabled="true"]:hover {
 }
 .state-view-reference > p {
   margin-block: var(--space-4) 0;
+  overflow-wrap: anywhere;
+}
+.tech-ref {
+  margin-block-start: var(--space-4);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  font-weight: var(--weight-regular);
+}
+.tech-ref > summary {
+  color: var(--text-muted);
+  cursor: pointer;
+  inline-size: fit-content;
+}
+.tech-ref-code {
+  display: block;
+  font-family: var(--hb-font-mono);
+  font-size: var(--text-mono-14);
+  line-height: var(--text-mono-14-lh);
   overflow-wrap: anywhere;
 }

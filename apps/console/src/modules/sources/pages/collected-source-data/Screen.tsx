@@ -322,7 +322,7 @@ export default function CollectedSource({
         </section>
       )}
       {isSignedOut(error) && <SignedOut l={l} />}
-      {isDenied(error) && <Denied l={l} target={screenLocal(l, screenTitles.S04)} />}
+      {isDenied(error) && <Denied l={l} target={screenLocal(l, screenTitles.S04)} onRecheck={refresh} />}
       {error && !isSignedOut(error) && !isDenied(error) && (
         <section role="alert">
           <h2>

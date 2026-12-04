@@ -145,10 +145,12 @@
   border-block-start: 1px solid var(--border-divider);
 }
 .work-empty,
-.work-conversation,
-.work-policy-note {
+.work-conversation {
   padding-block: var(--space-24);
   border-block: 1px solid var(--border-divider);
+  margin-block: var(--space-16);
+}
+.work-policy-note {
   margin-block: var(--space-16);
 }
 .work-table-scroll {

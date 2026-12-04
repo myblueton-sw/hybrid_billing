@@ -477,8 +477,6 @@
   padding: 0;
 }
 .remaining-security .live-preview-note {
-  border-block-start: 1px solid var(--border-row);
-  padding-block: var(--space-16);
   max-inline-size: 68ch;
   margin: 0 0 var(--space-24);
 }

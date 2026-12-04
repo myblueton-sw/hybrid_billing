@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "../shared/types";
+import { misc, pick } from "../shared/state-view/copy";
 import { useService } from "./context";
 import type { AdminClient } from "./admin";
 import { diagnosticOf, observeCommands, type CommandDiagnostic, type RowDiagnostic } from "./command-diagnostics";
@@ -30,7 +31,12 @@ export function DiagnosticDetails({ l, detail }: { l: Locale; detail: CommandDia
 }
 
 export function ErrorDiagnostics({ l, error }: { l: Locale; error: unknown }) {
-  return <DiagnosticDetails l={l} detail={diagnosticOf(error)} />;
+  return (
+    <details className="tech-ref command-diagnostics-ref">
+      <summary>{pick(l, misc.technical)}</summary>
+      <DiagnosticDetails l={l} detail={diagnosticOf(error)} />
+    </details>
+  );
 }
 
 export function CommandDiagnostics({ l, detail }: { l: Locale; detail: CommandDiagnostic | null }) {

@@ -65,7 +65,7 @@ test("requery controls are blocked only while signed out and point at the reason
   assert.equal(isSignedOut(null), false);
 });
 
-test("a refused permission has its own denied state with no retry and no raw code", () => {
+test("a refused permission has its own denied state with one check-access action, no retry and no raw code", () => {
   for (const [l, i] of [["en", 0], ["ko", 1], ["ar", 2]] as const) {
     const html = renderToStaticMarkup(createElement(Denied, { l, target: "Received files" }));
     assert.match(html, /data-kind="denied"/);
@@ -76,7 +76,10 @@ test("a refused permission has its own denied state with no retry and no raw cod
     assert.ok(html.includes(escaped(deniedGuidance(l, "Received files"))));
     assert.equal(html.includes(guidance.denied[i]), false);
     assert.match(html, /role="alert"/);
-    assert.equal(/<button|service_unavailable|permission_denied/.test(html), false);
+    assert.equal(/service_unavailable|permission_denied/.test(html), false);
+    assert.equal((html.match(/<button/g) ?? []).length, 1);
+    assert.match(html, /<details class="state-view-reference"><summary>[^<]+<\/summary><dl class="state-view-facts">/);
+    assert.ok(html.includes(misc.recheckAccess[i]));
     assert.ok(html.includes(["Users and access", "사용자·접근", "المستخدمون والوصول"][i]));
   }
   assert.equal(isDenied("permission_denied"), true);
@@ -92,7 +95,8 @@ test("the data collection screens keep the request in a technical reference and 
       const refused = renderToStaticMarkup(createElement(Denied, { l, target, error: { code: "permission_denied", requestId: "req-7" } }));
       assert.ok(refused.includes(target), id);
       assert.ok(refused.includes(escaped(deniedGuidance(l, target))), id);
-      assert.match(refused, /<details class="state-view-reference"><summary>[^<]+<\/summary><p><bdi dir="ltr" class="state-view-mono">permission_denied · req-7<\/bdi><\/p><\/details>/);
+      assert.match(refused, /<details class="state-view-reference"><summary>[^<]+<\/summary><dl class="state-view-facts">.*<\/dl><p><bdi dir="ltr" class="state-view-mono">permission_denied · req-7<\/bdi><\/p><\/details>/);
+      assert.ok(refused.indexOf(escaped(deniedGuidance(l, target))) < refused.indexOf("state-view-reference"), id);
       assert.ok(refused.includes(misc.technical[i]));
       const scoped = renderToStaticMarkup(createElement(Denied, { l, target, error: { code: "scope_denied", requestId: "" } }));
       assert.ok(scoped.includes(misc.outOfScope[i]), id);
@@ -101,5 +105,5 @@ test("the data collection screens keep the request in a technical reference and 
       assert.ok(scoped.includes(">scope_denied<"), id);
     }
   }
-  assert.equal(renderToStaticMarkup(createElement(Denied, { l: "en", target: "Files" })).includes("state-view-reference"), false);
+  assert.equal(renderToStaticMarkup(createElement(Denied, { l: "en", target: "Files" })).includes("state-view-mono"), false);
 });

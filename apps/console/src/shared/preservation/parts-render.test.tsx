@@ -6,11 +6,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { AdminError } from "../../service/admin";
 import { misc } from "../state-view/copy";
 import { ConfirmButtons, ReadState } from "./parts";
+import { placedDenial } from "./page-denial";
 import { pc } from "./copy";
 
 const noop = () => undefined;
 
-test("a denied read shows the denied state with the list as target and the request in a technical reference, without retry", () => {
+test("a denied read shows the denied state with the list as target, the request in a technical reference and a check-access action instead of retry", () => {
   const error = new AdminError("denied", [], 0, "", "permission_denied", "req-41");
   const html = renderToStaticMarkup(createElement(ReadState<string[]>, { l: "en", title: "Received files", read: { state: "error", error }, onRetry: noop, children: () => "rows" }));
   assert.match(html, /data-kind="denied"/);
@@ -19,7 +20,29 @@ test("a denied read shows the denied state with the list as target and the reque
   assert.ok(html.includes(misc.technical[0]));
   assert.ok(html.includes("permission_denied · req-41"));
   assert.equal(html.includes("rows"), false);
-  assert.equal(/<button/.test(html), false);
+  assert.equal((html.match(/<button/g) ?? []).length, 1);
+  assert.ok(html.includes(misc.recheckAccess[0]));
+  assert.equal(html.includes(pc.retry("en")), false);
+});
+
+test("a page places one denial at the top only when every read on it is denied", () => {
+  const denied = { error: new AdminError("denied") }, open = { error: null }, loading = { error: null };
+  assert.equal(placedDenial([]), null);
+  assert.equal(placedDenial([denied, open]), null);
+  assert.equal(placedDenial([loading, denied]), null);
+  assert.equal(placedDenial([denied, { error: new AdminError("denied") }]), denied);
+});
+
+test("the intake, evidence, retention and normalization pages frame their reads for a page-level denial", () => {
+  for (const [path, screen] of [
+    ["../../modules/sources/pages/imports-service/Screen.tsx", "S03"],
+    ["../../modules/sources/pages/evidence/Preservation.tsx", "S05"],
+    ["../../modules/administration/pages/retention/LivePreservation.tsx", "P04"],
+    ["../../modules/sources/pages/normalized-runs/Screen.tsx", "S04"],
+  ] as const) {
+    const source = readFileSync(new URL(path, import.meta.url), "utf8");
+    assert.match(source, new RegExp(`<PageDenialFrame l=\\{l\\} target=\\{screenLocal\\(l, screenTitles\\.${screen}\\)\\}>`), screen);
+  }
 });
 
 test("a failed read that is not a denial keeps its retry and does not show the denied state", () => {

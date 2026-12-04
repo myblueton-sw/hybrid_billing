@@ -31,3 +31,8 @@ export function stageLabel(l: Locale, stage: Stage) {
     )[stage],
   );
 }
+export function ownerLabel(l: Locale, owner: string) {
+  const n = /^OWNER-(\d+)$/.exec(owner)?.[1];
+  if (!n) return owner;
+  return t(l, `Sample owner ${n}`, `예제 담당자 ${n}`, `مسؤول تجريبي ${n}`);
+}

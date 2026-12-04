@@ -8,6 +8,8 @@ import { CommandPanel, NoticeReset, useNotice } from "../../../../shared/preserv
 import { Mono, PagedNav, PagedSummary, ReadState, Stamp, usePaged, useRead } from "../../../../shared/preservation/parts";
 import { evidenceRoles, recordableGapReasons, restrictKinds, sectionOf, storeVerification, target } from "../../../../shared/preservation/model";
 import { BundlePanel } from "./PreservationBundle";
+import { PageDenialFrame } from "../../../../shared/preservation/page-denial";
+import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 import { SourceOriginals } from "./SourceOriginals";
 import type { AdminClient, Outcome } from "../../../../service/admin";
 import "../../../../shared/domain-screen-ui/work/screen.css";
@@ -35,6 +37,7 @@ export default function Preservation({ locale: l, view, params, session, onSignO
   return (
     <NoticeReset.Provider value={clearNotice}>
       <div className="remaining-security pv-live" data-section={section} dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
+      <PageDenialFrame l={l} target={screenLocal(l, screenTitles.S05)}>
       <div className="live-toolbar"><h2 id="pv-title" tabIndex={-1}>{pc.title(l)}</h2></div>
       <p className="pv-lead">{pc.lead(l)}</p>
       <p className="pv-note">{pc.memoryNote(l)}</p>
@@ -43,6 +46,7 @@ export default function Preservation({ locale: l, view, params, session, onSignO
       {section === "originals" && <SourceOriginals ctx={ctx} />}
       {section === "gaps" && <><Gaps ctx={ctx} /><Restrict ctx={ctx} /></>}
       {section === "stores" && <Stores ctx={ctx} />}
+      </PageDenialFrame>
       </div>
     </NoticeReset.Provider>
   );

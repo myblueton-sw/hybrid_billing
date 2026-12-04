@@ -94,6 +94,9 @@ html[dir="rtl"] :is(td, th) :is(.cell-secondary, small, .live-sub, .pv-sub, .mut
 .data-table {
   table-layout: fixed;
 }
+.row-list-more {
+  display: none;
+}
 .data-table :is(td, th) {
   white-space: normal;
   overflow-wrap: normal;
@@ -145,6 +148,7 @@ html[dir="rtl"] :is(td, th) :is(.cell-secondary, small, .live-sub, .pv-sub, .mut
 }
 @media (max-width: 640px) {
   .table-wrap:has(> table.row-list) {
+    position: relative;
     max-height: none;
     max-block-size: none;
     overflow: visible;
@@ -157,8 +161,24 @@ html[dir="rtl"] :is(td, th) :is(.cell-secondary, small, .live-sub, .pv-sub, .mut
     inline-size: 100%;
     min-inline-size: 0;
   }
-  .table-wrap > table.row-list > :is(thead, colgroup) {
+  .table-wrap > table.row-list > colgroup {
     display: none;
+  }
+  .table-wrap > table.row-list > thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .table-wrap > table.row-list[data-row-limit] > tbody > tr:nth-child(n + 9 of :not([data-row-detail])),
+  .table-wrap > table.row-list[data-row-limit] > tbody > tr:nth-child(n + 9 of :not([data-row-detail])) + tr[data-row-detail] {
+    display: none;
+  }
+  .row-list-more {
+    display: block;
+    padding-block: var(--space-12);
   }
   .table-wrap > table.row-list > tbody > tr {
     display: grid;
@@ -186,6 +206,7 @@ html[dir="rtl"] :is(td, th) :is(.cell-secondary, small, .live-sub, .pv-sub, .mut
   }
   .table-wrap > table.row-list > tbody > tr > [data-label]::before {
     content: attr(data-label);
+    content: attr(data-label) / "";
     display: block;
     color: var(--text-muted);
     font-size: var(--text-14);

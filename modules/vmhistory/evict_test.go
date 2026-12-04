@@ -20,6 +20,11 @@ func evictScene(t *testing.T, days int) *scene {
 	return s
 }
 
+func stepElevenOnly(t *testing.T) {
+	evictUnclaimed = true
+	t.Cleanup(func() { evictUnclaimed = false })
+}
+
 func (s *scene) evict(retention time.Duration) Evicted {
 	s.t.Helper()
 	out, err := s.r.Evict("ws1", retention)
@@ -62,6 +67,7 @@ func (s *scene) dayPrints(asset string, first, last int) []string {
 const interior = (daySeconds-2*3600)/300 - 1
 
 func TestEvictionRemovesTheRawReadingsInsideASettledDayAndLeavesATombstone(t *testing.T) {
+	stepElevenOnly(t)
 	s := evictScene(t, 4)
 	beforeDays := s.dayPrints("host", 0, 3)
 	held, _ := s.r.Held("ws1")
@@ -108,6 +114,7 @@ func TestEvictionRemovesTheRawReadingsInsideASettledDayAndLeavesATombstone(t *te
 }
 
 func TestEvictArgumentsAreConservative(t *testing.T) {
+	stepElevenOnly(t)
 	s := evictScene(t, 1)
 	s.clock.advance(retained + time.Hour)
 	before := s.r.state()
@@ -142,6 +149,7 @@ func TestEvictArgumentsAreConservative(t *testing.T) {
 }
 
 func TestTheRetentionRunsFromTheLaterOfTheDayEndAndItsApproval(t *testing.T) {
+	stepElevenOnly(t)
 	s := evictScene(t, 1)
 	retention := 40 * day
 	if !october.Add(day + retention).Before(s.clock.at) {
@@ -158,6 +166,7 @@ func TestTheRetentionRunsFromTheLaterOfTheDayEndAndItsApproval(t *testing.T) {
 }
 
 func TestAnUnavailableOrHeldUseKeepsTheDay(t *testing.T) {
+	stepElevenOnly(t)
 	for _, c := range []struct {
 		answer UseAnswer
 		want   error
@@ -185,6 +194,7 @@ func TestAnUnavailableOrHeldUseKeepsTheDay(t *testing.T) {
 }
 
 func TestAVMDayAsksForItsHostsAndKeepsWhileAHostDayIsRecorded(t *testing.T) {
+	stepElevenOnly(t)
 	s := newScene(t)
 	s.energyHost("host", "8", 2, pulse)
 	s.vm("vm-1", "2", "")
@@ -230,6 +240,7 @@ func TestAVMDayAsksForItsHostsAndKeepsWhileAHostDayIsRecorded(t *testing.T) {
 }
 
 func TestADayThatIsNotFinalPendingOrRunningIsKept(t *testing.T) {
+	stepElevenOnly(t)
 	gapped := newScene(t)
 	gapped.energyHost("host", "8", 2, pulse)
 	for k := 100; k < 115; k++ {
@@ -288,6 +299,7 @@ func TestADayThatIsNotFinalPendingOrRunningIsKept(t *testing.T) {
 }
 
 func TestASealedStatementAndItsRecordKeepTheirDays(t *testing.T) {
+	stepElevenOnly(t)
 	s := chargedOrgs(t)
 	s.record("att-0", "host", 0)
 	uses := useBook{}
@@ -316,6 +328,7 @@ func TestASealedStatementAndItsRecordKeepTheirDays(t *testing.T) {
 }
 
 func TestEvictionRecordsReplayAndArePinned(t *testing.T) {
+	stepElevenOnly(t)
 	s := evictScene(t, 2)
 	s.clock.advance(retained + time.Hour)
 	s.evict(retained)
@@ -377,6 +390,7 @@ func TestEvictionRecordsReplayAndArePinned(t *testing.T) {
 }
 
 func TestEvictedReadingsStillCountAgainstTheReadingLimit(t *testing.T) {
+	stepElevenOnly(t)
 	s := &scene{orgs: &orgPort{}, standings: collections{}, settings: sceneSettings()}
 	s.settings.Limits.Readings = 2 * 288
 	s.harness, s.journal = journaled(t, s.settings, s.ports())
@@ -397,6 +411,7 @@ func TestEvictedReadingsStillCountAgainstTheReadingLimit(t *testing.T) {
 }
 
 func TestALaterProfileThatReachesIntoAnEvictedDayWithholdsItsNeighbour(t *testing.T) {
+	stepElevenOnly(t)
 	s := evictScene(t, 3)
 	s.clock.advance(retained + time.Hour)
 	before := s.usage("host", october.Add(2*day), october.Add(3*day))
@@ -420,6 +435,7 @@ func TestALaterProfileThatReachesIntoAnEvictedDayWithholdsItsNeighbour(t *testin
 }
 
 func TestOnlyTheCurrentRevisionOfADayIsEvicted(t *testing.T) {
+	stepElevenOnly(t)
 	s := evictScene(t, 1)
 	reading := Reading{At: granuleAt(100), Value: "1.5", Generation: 1, Revision: 2, Origins: delivery()}
 	if _, err := s.r.PutReadings("ws1", "vc-1", "host-e", []Reading{reading}); err != nil {

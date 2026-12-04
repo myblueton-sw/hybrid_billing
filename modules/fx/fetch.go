@@ -54,14 +54,14 @@ type FetchResponse struct {
 }
 
 type FetchOutcome struct {
-	Key      Key
-	Attempt  int
-	Outcome  string
-	Failure  string
-	Unit     int
-	Value    string
-	Provider string
-	Actor    string
+	Key      Key    `json:"key"`
+	Attempt  int    `json:"attempt,omitempty"`
+	Outcome  string `json:"outcome,omitempty"`
+	Failure  string `json:"failure,omitempty"`
+	Unit     int    `json:"unit,omitempty"`
+	Value    string `json:"value,omitempty"`
+	Provider string `json:"provider,omitempty"`
+	Actor    string `json:"actor,omitempty"`
 }
 
 type FetchAttemptView struct {
@@ -210,6 +210,14 @@ func (r *Registry) RecordFetchOutcome(workspace string, in FetchOutcome) (FetchA
 			rev = &revision{state: ObservationAwaiting}
 		}
 	}
+	var marks []Mark
+	if rev != nil || len(revisions) == 0 || (revisions[len(revisions)-1].state != ObservationRecorded && revisions[len(revisions)-1].state != ObservationApproved) {
+		marks = r.keyMarks(workspace, in.Key)
+	}
+	recorded := in
+	if err := r.note(Op{Kind: OpFetchOutcome, At: now, Workspace: workspace, Fetch: &recorded, Marks: marks}); err != nil {
+		return FetchAttemptView{}, err
+	}
 	s = r.space(workspace)
 	a := &attempt{outcome: in, recordedAt: now}
 	if rev != nil {
@@ -219,9 +227,7 @@ func (r *Registry) RecordFetchOutcome(workspace string, in FetchOutcome) (FetchA
 		a.revision = rev.input.Revision
 	}
 	s.fetches[in.Key] = append(made, a)
-	if top := s.keys[in.Key]; rev != nil || len(top) == 0 || (top[len(top)-1].state != ObservationRecorded && top[len(top)-1].state != ObservationApproved) {
-		s.markKey(in.Key)
-	}
+	r.apply(marks)
 	return viewAttempt(a), nil
 }
 

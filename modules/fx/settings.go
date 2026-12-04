@@ -83,7 +83,7 @@ func (r *Registry) SetQuanta(table map[string]string) error {
 	for code, quantum := range table {
 		made[code] = quantum
 	}
-	r.enter()
+	now := r.enter()
 	defer r.leave()
 	changed := map[string]bool{}
 	for code, quantum := range made {
@@ -99,38 +99,53 @@ func (r *Registry) SetQuanta(table map[string]string) error {
 	if len(changed) == 0 {
 		return nil
 	}
-	r.table = made
-	for _, s := range r.workspaces {
-		for code := range changed {
-			s.markAll(s.index.currencies[code], nil)
-		}
+	names := make([]string, 0, len(r.workspaces))
+	for workspace := range r.workspaces {
+		names = append(names, workspace)
 	}
+	sort.Strings(names)
+	marks := []Mark{}
+	for _, workspace := range names {
+		s := r.workspaces[workspace]
+		ids := map[string]bool{}
+		for code := range changed {
+			for id := range s.index.currencies[code] {
+				ids[id] = true
+			}
+		}
+		marks = append(marks, s.linked(workspace, ids, nil)...)
+	}
+	if err := r.note(Op{Kind: OpQuanta, At: now, Quanta: quantaList(made), Marks: marks}); err != nil {
+		return err
+	}
+	r.table = made
+	r.apply(marks)
 	return nil
 }
 
 func (r *Registry) Quanta() []string {
 	r.enter()
 	defer r.leave()
-	out := make([]string, 0, len(r.table))
-	for code, quantum := range r.table {
-		out = append(out, code+":"+quantum)
-	}
-	sort.Strings(out)
-	return out
+	return quantaList(r.table)
 }
 
 func (r *Registry) SetOffset(minutes int) error {
 	if minutes < minOffset || minutes > maxOffset {
 		return ErrInvalid
 	}
-	r.enter()
+	now := r.enter()
 	defer r.leave()
+	if r.offset == minutes {
+		return nil
+	}
+	if err := r.note(Op{Kind: OpOffset, At: now, Offset: &minutes}); err != nil {
+		return err
+	}
 	r.offset = minutes
 	return nil
 }
 
-func (r *Registry) markVersion(workspace, id string, v *version) {
-	s := r.workspaces[workspace]
-	attrs := s.policies[id].attrs
-	s.markPlace(place{attrs.Level, attrs.Key, attrs.Purpose, attrs.Source, attrs.Target}, v.effective)
+func (r *Registry) versionMarks(workspace, id string, v *version) []Mark {
+	attrs := r.workspaces[workspace].policies[id].attrs
+	return r.placeMarks(workspace, place{attrs.Level, attrs.Key, attrs.Purpose, attrs.Source, attrs.Target}, v.effective)
 }

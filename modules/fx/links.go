@@ -1,6 +1,9 @@
 package fx
 
-import "time"
+import (
+	"sort"
+	"time"
+)
 
 var farLocal = time.Date(lastYear+1, 1, 1, 0, 0, 0, 0, time.UTC)
 
@@ -56,7 +59,7 @@ func localOf(now time.Time, n Need) time.Time {
 	return time.Date(offset.Year(), offset.Month(), offset.Day(), 0, 0, 0, 0, time.UTC)
 }
 
-func (r *Registry) footprintOf(s *space, needs []Need, now time.Time) *footprint {
+func (r *Registry) footprintOf(s *space, needs []Need) *footprint {
 	fp := newFootprint()
 	for _, n := range needs {
 		if n.Source == n.Target {
@@ -66,7 +69,6 @@ func (r *Registry) footprintOf(s *space, needs []Need, now time.Time) *footprint
 			fp.places[at] = true
 		}
 		fp.currencies[n.Target] = true
-		(&resolver{r: r, s: s, local: localOf(now, n), fp: fp}).resolve(n)
 		(&resolver{r: r, s: s, local: farLocal, fp: fp}).resolve(n)
 	}
 	return fp
@@ -108,7 +110,11 @@ func (s *space) detach(id string) {
 	s.snapshots[id].links = nil
 }
 
-func (s *space) markAll(ids map[string]bool, admit func(*stored) bool) {
+func (s *space) linked(workspace string, ids map[string]bool, admit func(*stored) bool) []Mark {
+	if s == nil {
+		return nil
+	}
+	out := []Mark{}
 	for id := range ids {
 		st := s.snapshots[id]
 		if state := st.snapshot.State; state != SnapshotReleased && state != SnapshotRecheckPending {
@@ -117,17 +123,41 @@ func (s *space) markAll(ids map[string]bool, admit func(*stored) bool) {
 		if admit != nil && !admit(st) {
 			continue
 		}
-		st.snapshot.State = SnapshotRecheckPending
-		st.snapshot.Mark++
+		out = append(out, Mark{Workspace: workspace, Snapshot: id, Mark: st.snapshot.Mark + 1})
+	}
+	sort.Slice(out, func(a, b int) bool { return out[a].Snapshot < out[b].Snapshot })
+	return out
+}
+
+func (r *Registry) apply(marks []Mark) {
+	for _, m := range marks {
+		st := r.workspaces[m.Workspace].snapshots[m.Snapshot]
+		st.snapshot.State, st.snapshot.Mark = SnapshotRecheckPending, m.Mark
 	}
 }
 
-func (s *space) markKey(key Key) { s.markAll(s.index.keys[key], nil) }
+func (r *Registry) keyMarks(workspace string, key Key) []Mark {
+	s := r.workspaces[workspace]
+	if s == nil {
+		return nil
+	}
+	return s.linked(workspace, s.index.keys[key], nil)
+}
 
-func (s *space) markCalendar(id string) { s.markAll(s.index.calendars[id], nil) }
+func (r *Registry) calendarMarks(workspace, id string) []Mark {
+	s := r.workspaces[workspace]
+	if s == nil {
+		return nil
+	}
+	return s.linked(workspace, s.index.calendars[id], nil)
+}
 
-func (s *space) markPlace(at place, effective time.Time) {
-	s.markAll(s.index.places[at], func(st *stored) bool {
+func (r *Registry) placeMarks(workspace string, at place, effective time.Time) []Mark {
+	s := r.workspaces[workspace]
+	if s == nil {
+		return nil
+	}
+	return s.linked(workspace, s.index.places[at], func(st *stored) bool {
 		for _, n := range st.needs {
 			date, _ := parseDate(n.Date)
 			if date.Before(effective) {

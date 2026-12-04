@@ -55,7 +55,7 @@ func TestSnapshotStatesAndRefusals(t *testing.T) {
 	for _, call := range []func() error{
 		func() error { _, err := r.Recheck("ws", "s"); return err },
 		func() error { _, err := r.ClearRecheck("ws", "s", 1); return err },
-		func() error { _, err := r.MarkStale("ws", "s", []string{"n"}); return err },
+		func() error { _, err := r.MarkStale("ws", "s", 1, []string{"n"}); return err },
 	} {
 		if err := call(); kind(err) != "rejected" {
 			t.Errorf("a recheck step on a released snapshot: %v", err)
@@ -79,15 +79,15 @@ func TestSnapshotStatesAndRefusals(t *testing.T) {
 		changed []string
 		want    string
 	}{"none": {nil, "invalid"}, "twice": {[]string{"n", "n"}, "invalid"}, "unknown": {[]string{"m"}, "not_found"}} {
-		if _, err := r.MarkStale("ws", "s", c.changed); kind(err) != c.want {
+		if _, err := r.MarkStale("ws", "s", 1, c.changed); kind(err) != c.want {
 			t.Errorf("stale %s: %v", name, err)
 		}
 	}
-	stale, err := r.MarkStale("ws", "s", check.Changed)
+	stale, err := r.MarkStale("ws", "s", check.Mark, check.Changed)
 	if err != nil || stale.State != SnapshotStale || !reflect.DeepEqual(stale.Changed, []string{"n"}) {
 		t.Fatalf("stale: %v %+v", err, stale)
 	}
-	if _, err := r.MarkStale("ws", "s", []string{"n"}); err != nil {
+	if _, err := r.MarkStale("ws", "s", 1, []string{"n"}); err != nil {
 		t.Errorf("identical repeat: %v", err)
 	}
 	if _, err := r.ReleaseSnapshot("ws", "s", "rel", "ok"); kind(err) != "rejected" {
@@ -317,7 +317,7 @@ func TestRecheckFindsEachKindOfChange(t *testing.T) {
 			t.Errorf("%s: %v %+v", name, err, check)
 			continue
 		}
-		if stale, err := r.MarkStale("ws", "s", check.Changed); err != nil || stale.State != SnapshotStale {
+		if stale, err := r.MarkStale("ws", "s", check.Mark, check.Changed); err != nil || stale.State != SnapshotStale {
 			t.Errorf("%s stale: %v", name, err)
 		}
 	}

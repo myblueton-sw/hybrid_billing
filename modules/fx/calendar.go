@@ -131,13 +131,18 @@ func (r *Registry) RecordCalendarRevision(workspace, id string, in CalendarInput
 	if c == nil && s != nil && len(s.calendars) >= r.limits.Calendars {
 		return CalendarRevisionView{}, ErrLimit
 	}
+	marks := r.calendarMarks(workspace, id)
+	recorded := copyCalendarInput(in)
+	if err := r.note(Op{Kind: OpCalendarRevision, At: now, Workspace: workspace, ID: id, Calendar: &recorded, Marks: marks}); err != nil {
+		return CalendarRevisionView{}, err
+	}
 	made.state, made.recordedAt = VersionAwaiting, now
 	if c == nil {
 		c = &calendar{}
 		r.space(workspace).calendars[id] = c
 	}
 	c.revisions = append(c.revisions, made)
-	r.workspaces[workspace].markCalendar(id)
+	r.apply(marks)
 	return viewCalendarRevision(made), nil
 }
 
@@ -203,9 +208,13 @@ func (r *Registry) RecordCalendarApproval(workspace, id string, number int, appr
 			return CalendarRevisionView{}, ErrRejected
 		}
 	}
+	marks := r.calendarMarks(workspace, id)
+	if err := r.note(Op{Kind: OpCalendarApproval, At: now, Workspace: workspace, ID: id, Number: number, Approvers: append([]string{}, approvers...), Reference: reference, Marks: marks}); err != nil {
+		return CalendarRevisionView{}, err
+	}
 	rev.approval = &Approvals{Approvers: append([]string{}, approvers...), Reference: reference, At: now}
 	rev.state = VersionApproved
-	r.workspaces[workspace].markCalendar(id)
+	r.apply(marks)
 	return viewCalendarRevision(rev), nil
 }
 

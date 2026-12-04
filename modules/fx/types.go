@@ -112,21 +112,21 @@ var (
 )
 
 type Key struct {
-	Source string
-	Series string
-	Base   string
-	Quote  string
-	Date   string
+	Source string `json:"source,omitempty"`
+	Series string `json:"series,omitempty"`
+	Base   string `json:"base,omitempty"`
+	Quote  string `json:"quote,omitempty"`
+	Date   string `json:"date,omitempty"`
 }
 
 type ObservationInput struct {
-	Key      Key
-	Revision int
-	Unit     int
-	Value    string
-	Origin   string
-	Evidence string
-	Recorder string
+	Key      Key    `json:"key,omitempty"`
+	Revision int    `json:"revision,omitempty"`
+	Unit     int    `json:"unit,omitempty"`
+	Value    string `json:"value,omitempty"`
+	Origin   string `json:"origin,omitempty"`
+	Evidence string `json:"evidence,omitempty"`
+	Recorder string `json:"recorder,omitempty"`
 }
 
 type Approval struct {
@@ -157,39 +157,39 @@ type RevisionView struct {
 }
 
 type PolicyAttributes struct {
-	Level   string
-	Key     string
-	Purpose string
-	Source  string
-	Target  string
+	Level   string `json:"level,omitempty"`
+	Key     string `json:"key,omitempty"`
+	Purpose string `json:"purpose,omitempty"`
+	Source  string `json:"source,omitempty"`
+	Target  string `json:"target,omitempty"`
 }
 
 type VersionInput struct {
-	Version      int
-	Effective    string
-	Author       string
-	Method       string
-	Unit         int
-	Value        string
-	Evidence     string
-	RateSource   string
-	Series       string
-	Construction string
-	Pivot        string
-	Rule         string
-	MaxDays      int
-	Month        string
-	Averaging    string
-	LeastDays    int
-	Spread       string
-	Fee          string
-	QuoteScale   int
-	QuoteMode    string
-	Tolerance    string
-	Quantum      string
-	AmountMode   string
-	Order        string
-	Calendar     string
+	Version      int    `json:"version,omitempty"`
+	Effective    string `json:"effective,omitempty"`
+	Author       string `json:"author,omitempty"`
+	Method       string `json:"method,omitempty"`
+	Unit         int    `json:"unit,omitempty"`
+	Value        string `json:"value,omitempty"`
+	Evidence     string `json:"evidence,omitempty"`
+	RateSource   string `json:"rate_source,omitempty"`
+	Series       string `json:"series,omitempty"`
+	Construction string `json:"construction,omitempty"`
+	Pivot        string `json:"pivot,omitempty"`
+	Rule         string `json:"rule,omitempty"`
+	MaxDays      int    `json:"max_days,omitempty"`
+	Month        string `json:"month,omitempty"`
+	Averaging    string `json:"averaging,omitempty"`
+	LeastDays    int    `json:"least_days,omitempty"`
+	Spread       string `json:"spread,omitempty"`
+	Fee          string `json:"fee,omitempty"`
+	QuoteScale   int    `json:"quote_scale,omitempty"`
+	QuoteMode    string `json:"quote_mode,omitempty"`
+	Tolerance    string `json:"tolerance,omitempty"`
+	Quantum      string `json:"quantum,omitempty"`
+	AmountMode   string `json:"amount_mode,omitempty"`
+	Order        string `json:"order,omitempty"`
+	Calendar     string `json:"calendar,omitempty"`
 }
 
 type Withdrawal struct {
@@ -214,14 +214,14 @@ type PolicyView struct {
 }
 
 type Need struct {
-	ID       string
-	Purpose  string
-	Source   string
-	Target   string
-	Customer string
-	Contract string
-	Date     string
-	Offset   int
+	ID       string `json:"id,omitempty"`
+	Purpose  string `json:"purpose,omitempty"`
+	Source   string `json:"source,omitempty"`
+	Target   string `json:"target,omitempty"`
+	Customer string `json:"customer,omitempty"`
+	Contract string `json:"contract,omitempty"`
+	Date     string `json:"date,omitempty"`
+	Offset   int    `json:"offset,omitempty"`
 }
 
 type Used struct {
@@ -347,13 +347,13 @@ type Result struct {
 }
 
 type CalendarInput struct {
-	Revision int
-	From     string
-	To       string
-	Weekend  []int
-	Holidays []string
-	Evidence string
-	Author   string
+	Revision int      `json:"revision,omitempty"`
+	From     string   `json:"from,omitempty"`
+	To       string   `json:"to,omitempty"`
+	Weekend  []int    `json:"weekend,omitempty"`
+	Holidays []string `json:"holidays,omitempty"`
+	Evidence string   `json:"evidence,omitempty"`
+	Author   string   `json:"author,omitempty"`
 }
 
 type Approvals struct {

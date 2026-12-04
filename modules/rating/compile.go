@@ -53,6 +53,7 @@ type Compiled struct {
 	byService map[string]*rule
 	byGroup   map[string]*rule
 	contract  *rule
+	included  map[Inclusion]*rule
 	fallback  *rule
 }
 
@@ -123,11 +124,15 @@ func (p parser) price(spec Price) (price, error) {
 func (p parser) rule(spec Rule) (*rule, error) {
 	made := &rule{spec: spec, included: exact.Whole(0)}
 	made.spec.Tiers, made.spec.Discounts, made.spec.Formula, made.spec.BasisClasses = nil, nil, nil, nil
+	made.spec.Includes = append([]Inclusion(nil), spec.Includes...)
 	if (spec.Formula != nil) != (spec.Type == Formula) {
 		return nil, ErrInvalid
 	}
 	keyed := spec.Level == SKU || spec.Level == Service || spec.Level == Group
 	if !validID(spec.ID) || (!keyed && spec.Level != Contract && spec.Level != Default) || keyed != (spec.Key != "") || (keyed && !validID(spec.Key)) {
+		return nil, ErrInvalid
+	}
+	if !includes(spec) {
 		return nil, ErrInvalid
 	}
 	if !labelled(spec) {
@@ -198,7 +203,7 @@ func (p parser) rule(spec Rule) (*rule, error) {
 			return nil, err
 		}
 	case Flat:
-		if spec.Level == Default || spec.Level == Contract {
+		if spec.Level == Default || (spec.Level == Contract && len(spec.Includes) == 0) {
 			return nil, ErrInvalid
 		}
 		if made.amount, err = p.quanta(spec.Amount); err != nil {
@@ -291,6 +296,7 @@ func compile(profile decimal.Profile, limits Limits, policy Policy, formulas map
 	}
 	reader := parser{profile: profile, scale: made.scale, limits: limits, policy: policy, formulas: formulas, used: used}
 	ids := map[string]bool{}
+	contracted := false
 	for _, spec := range policy.Rules {
 		if len(spec.Tiers) > limits.Tiers || len(spec.Discounts) > limits.Discounts {
 			return nil, ErrLimit
@@ -305,10 +311,13 @@ func compile(profile decimal.Profile, limits Limits, policy Policy, formulas map
 		ids[spec.ID] = true
 		index := map[Level]map[string]*rule{SKU: made.bySKU, Service: made.byService, Group: made.byGroup}[spec.Level]
 		switch {
-		case spec.Level == Default && made.fallback != nil, spec.Level == Contract && made.contract != nil, index != nil && index[spec.Key] != nil:
+		case spec.Level == Default && made.fallback != nil, spec.Level == Contract && contracted, index != nil && index[spec.Key] != nil:
 			return nil, ErrInvalid
 		case spec.Level == Contract:
-			made.contract = entry
+			contracted = true
+			if len(spec.Includes) == 0 {
+				made.contract = entry
+			}
 		case spec.Level == Default:
 			made.fallback = entry
 		default:
@@ -316,11 +325,17 @@ func compile(profile decimal.Profile, limits Limits, policy Policy, formulas map
 		}
 		made.rules = append(made.rules, entry)
 	}
+	if err := made.include(); err != nil {
+		return nil, err
+	}
 	sort.Slice(made.rules, func(a, b int) bool { return made.rules[a].spec.ID < made.rules[b].spec.ID })
 	return made, nil
 }
 
 func (c *Compiled) match(line Line) *rule {
+	if found := c.inclusion(line); found != nil {
+		return found
+	}
 	if found := c.bySKU[line.SKU]; line.SKU != "" && found != nil {
 		return found
 	}
@@ -341,7 +356,7 @@ func labelled(spec Rule) bool {
 	case "", FromContract:
 		return true
 	case FromTemplate:
-		return spec.Level == Group || spec.Level == Default
+		return (spec.Level == Group || spec.Level == Default) && len(spec.Includes) == 0
 	}
 	return false
 }

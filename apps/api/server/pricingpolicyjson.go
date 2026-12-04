@@ -139,7 +139,7 @@ func parsePricingSpec(raw, workspace string) (pricingpolicy.Spec, error) {
 		return spec, pricingpolicy.ErrInvalid
 	}
 	for _, rule := range spec.Policy.Rules {
-		if rule.Source != "" || rule.Type == rating.BasisFee || len(rule.BasisClasses) > 0 {
+		if rule.Source != "" || rule.Type == rating.BasisFee || len(rule.BasisClasses) > 0 || len(rule.Includes) > 0 {
 			return spec, pricingpolicy.ErrInvalid
 		}
 	}

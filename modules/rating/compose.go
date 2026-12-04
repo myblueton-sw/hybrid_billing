@@ -29,7 +29,7 @@ func Compose(contract Policy, template Policy) (Policy, error) {
 		made.Rules = append(made.Rules, copied(spec, FromContract))
 	}
 	for _, spec := range template.Rules {
-		if spec.Source != "" || ids[spec.ID] || (spec.Level != Group && spec.Level != Default) {
+		if spec.Source != "" || ids[spec.ID] || (spec.Level != Group && spec.Level != Default) || len(spec.Includes) > 0 {
 			return Policy{}, ErrInvalid
 		}
 		ids[spec.ID] = true
@@ -46,6 +46,7 @@ func copied(spec Rule, source string) Rule {
 	spec.Tiers = slices.Clone(spec.Tiers)
 	spec.Discounts = slices.Clone(spec.Discounts)
 	spec.BasisClasses = slices.Clone(spec.BasisClasses)
+	spec.Includes = slices.Clone(spec.Includes)
 	if spec.Formula != nil {
 		ref := *spec.Formula
 		spec.Formula = &ref

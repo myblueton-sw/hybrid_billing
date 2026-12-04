@@ -159,3 +159,22 @@ func TestPricingPolicyRefusesABasisFeeUntilCapture(t *testing.T) {
 		t.Fatal("a basis fee proposal stored", err)
 	}
 }
+
+func TestPricingPolicyRefusesInclusionsUntilCapture(t *testing.T) {
+	included := policyHTTPSpec()
+	included.Policy.Rules = append(included.Policy.Rules, rating.Rule{ID: "rack", Level: rating.Contract, Type: rating.Flat, Amount: "500", Includes: []rating.Inclusion{{Level: rating.Service, Key: "power"}}})
+	if _, err := parsePricingSpec(policySpecText(t, included), SampleWorkspace); !errors.Is(err, pricingpolicy.ErrInvalid) {
+		t.Fatalf("inclusions: %v", err)
+	}
+	f, maker, _, spec, _ := policyHTTPWorld(t)
+	text := policySpecText(t, included)
+	f.code(t, "prepare with inclusions", policyRead(f, maker, "prepare", "rack-policy", map[string]string{"spec": text}), 422, string(commands.InvalidRequest))
+	prepared := policyRead(f, maker, "prepare", "rack-policy", map[string]string{"spec": spec})
+	if prepared.status != 200 {
+		t.Fatal(prepared.raw)
+	}
+	f.code(t, "propose with inclusions", f.runWith(maker, prepared.body["result_revision"].(string), "pricing_policy.propose", "rack-policy", policyProposalFields(prepared, text)), 422, string(commands.InvalidRequest))
+	if _, err := f.s.chargeProducer.pricingPolicies.Record(SampleWorkspace, "rack-policy"); !errors.Is(err, pricingpolicy.ErrNotFound) {
+		t.Fatal("a proposal with inclusions stored", err)
+	}
+}

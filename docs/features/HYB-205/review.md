@@ -294,3 +294,112 @@ Round 1 (2026-12-04, independent financial review of `71720cb6`): **CHANGES REQU
 - **Rebase.** Onto main `042e089e` (HYB-207 step 8), with no conflict.
 
 A bounded re-review of the server diff is required before merge.
+
+# Step 4. Flat inclusions
+
+Author's verification on 2026-12-04, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb2054`, branch `feat/HYB-205-step4` from main `fae96f51`, rebased onto `e94be2e7` (HYB-209 step 7). Design: [design.md](design.md) R7, 4.4 and 7.4; AUD-AR-10 for its rating half; the step 2 amendment to 4.2 (C2). Review class: financial. The independent review returned APPROVE WITH CONDITIONS; see "Step 4 review outcome". Allowed files: `modules/rating/*`, this record, and `apps/api/server/pricingpolicyjson.go`, `apps/api/server/approvalproducer.go` and their tests for the server refusals below; widened by the review to a bounded edit of `design.md` (R11, 8a acceptance, OQ10a).
+
+## Change
+
+- `Rule.Includes []Inclusion{Level, Key}` (`omitempty`), only on `flat` rules; each inclusion is at level `sku` or `service` with a valid key. Anything else is `ErrInvalid`.
+- New file `include.go`. After all rules are read, compile refuses with `ErrInclusionOverlap` (which wraps `ErrInvalid`, so `errors.Is(err, ErrInvalid)` holds) when one level and key is included twice, by two flat rules or twice by one, or when any other rule sits at an included level and key. A flat rule may include its own level and key.
+- `match` tests inclusions first (SKU, then service), then the precedence of step 2. An included line is a member of the flat rule and is listed in `Covered`, never charged as usage. The class test still comes first: an included line of a class the policy does not admit is excluded `class_not_eligible`.
+- **Contract-level flat rule (step 2 amendment).** A `flat` rule at `contract` level is accepted only when it lists `Includes`, and then it covers only its inclusions: it does not take the contract slot of the precedence, so lines that no rule names still fall to group, default or `no_rule`. A catch-all flat fee at contract level stays refused; **the owner must explicitly accept a catch-all flat fee** before it is allowed. At most one rule of any type at `contract` level is still allowed.
+- **Templates carry no inclusions (review C1).** `Compose` refuses a template rule with `Includes`, and compile refuses a rule labelled `template` with `Includes`, because inclusions are tested before precedence and a template inclusion would override contract prices and under-charge. Contract rules may carry inclusions; `Compose` copies them.
+- The source scan in `compile_test.go` now counts eight source files.
+
+## Server exposure and refusals
+
+The step 3 lesson was checked against the current server:
+
+- **Proposal path.** `parsePricingSpec` (`apps/api/server/pricingpolicyjson.go:125-156`) checks the JSON shape against `rating.Policy` by reflection, so a submitted `Includes` would have been accepted, and `pricing_policy.prepare`, `pricing_policy.propose` and approval would have recorded it. It now refuses any rule with `Includes` (`pricingpolicy.ErrInvalid`, `invalid_request`), in the same clause as the `Source`, `basis_fee` and `BasisClasses` refusals (`:141-145`).
+- **Capture path.** `chargeCandidates.capture` (`apps/api/server/approvalproducer.go:160`) rates any input through `rateCandidateInput` (`:218-228`), and the governed capture builds that input from the approved policy and normalized rows (`approvalnormalized.go:401`). A capture carrying `Includes` would put a new member into a v5 to v7 envelope, against R21. The step 3 backstop now also refuses an input whose policy has any rule with `Includes` unless the schema is v10 (`:195`, helper `includesAny`), whether or not an inclusion matched a line.
+- `formulaimpactrun.go:159` re-rates only inputs already captured, so it cannot meet `Includes` while both refusals stand.
+- **Step 8a lifts both refusals**, with the fixed `inclusion_overlap` finding on proposal (design 4.9), together with the step 3 refusals.
+
+## Public-contract changes
+
+| Item | Change | Encoding |
+| --- | --- | --- |
+| `rating.Rule.Includes`, `rating.Inclusion{Level, Key}` | New field, last in the struct | `omitempty`: rules without it encode byte-identically |
+| `rating.ErrInclusionOverlap` | New error wrapping `ErrInvalid`, text ending `inclusion_overlap` | Callers testing `ErrInvalid` see no change |
+| Contract-level `flat` | Accepted with `Includes`, covering only them; still refused without | Was refused in step 2 |
+| Matching | Inclusions before precedence | Only for policies with `Includes` |
+| `pricing_policy.prepare`, `pricing_policy.propose` | A rule with `Includes` is refused `invalid_request` until step 8a | Unchanged for every policy accepted before |
+| Charge candidate capture | An input policy with `Includes` is refused `errCandidateInvalid` before schema v10 | v5 to v7 bytes unchanged |
+| Contract-level `flat` validity | Valid only with `Includes`, and then covers only what it includes (no catch-all) | A catch-all flat fee at contract level needs the owner's explicit acceptance |
+| Inclusion precedence | An inclusion takes a line before any SKU or service rule, and before contract, group and default | Only for policies with `Includes` |
+| Template inclusions | `Compose` refuses a template rule with `Includes`; compile refuses a `template`-labelled rule with `Includes` | Templates without inclusions compose as before |
+
+Every pin in `result_pin_test.go` and the server candidate pins pass unchanged without edits.
+
+## Deviations and notes
+
+- **Residual: a flat fee is charged only when it has a member line**, as in HB-204. An inclusion-only contract fee (for example a rack fee that includes power) is therefore not charged in a period with no included line. Recorded in design R11 and the step 8a acceptance: step 8a must make an approved flat rule with no matched line in the period visible, by refusing the capture `prerequisite_failed` or by reporting it in the result through a new `omitempty` member; silent omission is not acceptable. Owner question OQ10a (charge or hold a fixed fee with no matched line) is added next to OQ10.
+- **Note for step 6a.** Two flat rules can claim one line through a SKU inclusion on one and a service inclusion on the other (a line with the included SKU and the included service goes to the SKU inclusion). Compile cannot see this, because it depends on the lines; the prepare dry run in step 6a must show it.
+- Inclusions are unlimited in quantity; a limited allowance is a `unit_price` with an included quantity (R7, OQ10 open).
+- The number of inclusions is not bounded by `rating.Limits`; the server field size bounds it, and the server refuses inclusions until step 8a. Step 8a should decide whether a limit is needed.
+- The design's "unique across the policy" is enforced as overlap: the same key twice in one rule is `inclusion_overlap`, not a different refusal.
+
+## Tests
+
+| File | Content |
+| --- | --- |
+| `include_test.go` | AUD-AR-10 rating half: a contract rack fee including service `power`, a SKU rule for `gpu1` and a default rule; the `gpu1` line of power is covered by the fee, the other `gpu1` line is rated by the SKU rule; the contract fee with inclusions is no catch-all (`no_rule`); a SKU inclusion before a service inclusion; a flat rule covering its own key and its inclusions; a flat rule including its own key; the class test before inclusion. Overlaps refused as `ErrInclusionOverlap` (a service rule beside the inclusion, a SKU rule for an included SKU, two fees including one key, one key twice in one fee, a flat fee at an included key). Other refusals as plain `ErrInvalid` (group, contract, default or unknown inclusion level, no key, malformed key, inclusions on a markup, on a fee on a basis or on an unknown type, a contract flat fee without inclusions, a default flat fee with them, a second contract rule). `Compose` refuses a template flat fee with inclusions; a contract inclusion composes with a template flat fee and is not shared; a `template`-labelled rule with inclusions is refused at compile (plain `ErrInvalid`) and the same rule labelled `contract` compiles; a contract rule at a key the contract includes is refused at compile; encodings without inclusions unchanged |
+| `include_property_test.go` | 3,000 fixed-seed rounds: six SKU and service keys each left free, given a markup rule or included by a contract or group flat fee; random lines with SKU, service and group from small pools; every line reaches the rule a reference model gives (SKU inclusion, service inclusion, SKU rule, service rule, group, default); a covered line is never charged; each flat fee is charged exactly once when it has members and not at all otherwise. Each fee is reached at least 500 times |
+| `pricingpolicyjson_test.go` | `TestPricingPolicyRefusesInclusionsUntilCapture`: `ErrInvalid` in `parsePricingSpec`; prepare and propose 422 `invalid_request`; nothing stored |
+| `approvalproducer_test.go` | `TestChargeCandidateRefusesInclusionsBeforeV10`: a v5 input with an inclusion that covers a line, and one whose inclusion matches nothing, are refused and not stored; a governed v7 input from a real capture with an unused inclusion, which passes every other capture check, is refused |
+
+## Commands run
+
+| Command | Result |
+| --- | --- |
+| `gofmt -l modules/rating apps/api/server` | PASS (no output) |
+| `go vet ./modules/rating/ ./apps/api/server/` | PASS |
+| `GOOS=linux GOARCH=386 go vet ./modules/rating/ ./apps/api/server/` | PASS |
+| `GOOS=linux GOARCH=386 go build ./...` | PASS |
+| `go test -race -count=1 ./modules/rating/` | PASS (53 s; 55 s after the rebase) |
+| `go test -count=1 -timeout 40m ./apps/api/server/ -run 'Rating\|Candidate\|Formula\|Pricing\|ResultAuthority\|SourceRules'` | PASS (217 s; 186 s after the rebase) |
+| `git diff --check origin/main` | PASS |
+
+## Hand mutants
+
+Applied one at a time with `go test -overlay`; the worktree was never changed.
+
+| No. | Fault | Result |
+| --- | --- | --- |
+| 1 | Inclusions accepted on any type | Caught |
+| 2 | A group inclusion accepted | Caught |
+| 3 | The inclusion key unchecked | Caught |
+| 4 | One key included twice accepted | Caught |
+| 5 | An overlapping markup accepted | Caught |
+| 6 | No overlap check | Caught |
+| 7 | A flat rule's own key refused as overlap | Survived the first run; caught after the own-key test was added |
+| 8 | The overlap not named `inclusion_overlap` | Caught |
+| 9–10 | SKU or service inclusions ignored | Caught |
+| 11 | Inclusions after precedence | Caught |
+| 12 | A contract flat fee with inclusions refused | Caught |
+| 13 | A contract flat fee without inclusions accepted | Caught |
+| 14 | A contract flat fee with inclusions made a catch-all | Caught |
+| 15 | A second contract rule beside a contract flat fee accepted | Caught (first written so that it did not compile) |
+| 16 | Inclusions shared by `Compose` | Caught |
+| 17 | Submitted inclusions accepted by `parsePricingSpec` | Caught |
+| 18 | The inclusion backstop removed | Caught |
+| 19 | The backstop needs two inclusions in one rule | Caught |
+| C1-1 | `Compose` accepts a template rule with inclusions | Caught |
+| C1-2 | Compile accepts a `template`-labelled rule with inclusions | Caught |
+| C1-3 | A `template` label accepted at any level when it has no inclusions | Caught |
+
+## Not verified
+
+The independent financial review; operating systems other than macOS (linux/386 is vetted and built, not tested); capture with inclusions and the `inclusion_overlap` finding on proposal, which are step 8a.
+
+## Step 4 review outcome
+
+Round 1 (2026-12-04, independent financial review of the step 4 commit): **APPROVE WITH CONDITIONS**.
+
+- **C1.** A template flat rule with `Includes` would be tested before precedence and override contract prices, under-charging silently. `Compose` now refuses a template rule with `Includes` (beside the level check), and `labelled` in `compile.go` refuses a `template` rule with `Includes`. Tests in `TestInclusionsComposeAndEncode`; mutants C1-1 to C1-3 caught.
+- **C2.** "A flat fee only when it has lines" is recorded as a residual here, in design R11 and in the step 8a acceptance (bounded `design.md` edit), with owner question OQ10a.
+- **Public contract.** Three entries added: contract-level `flat` valid only with `Includes` and covering only them; inclusions before SKU and service rules; templates refused with `Includes`.
+- **Note for 6a.** Two flat rules claiming one line through a SKU inclusion against a service inclusion is shown in the prepare dry run.
+- **Checks rerun:** `gofmt`, `go vet` and linux/386 `go vet` on `modules/rating` and `apps/api/server`: PASS; `go test -race -count=1 ./modules/rating/`: PASS (56 s); the server run: PASS (134 s); `git diff --check origin/main`: PASS. `python3 -m unittest tests/docs_format/test_okf_status.py` fails on seven HYB-341 documents on main as well (unchanged by this step); the HYB-205 documents pass.

@@ -216,20 +216,28 @@
     "reactBodies": [],
     "tabs": [
       {
+        "key": "collection",
+        "labelKo": "수집"
+      },
+      {
         "key": "assets",
-        "labelKo": "자산 이력"
+        "labelKo": "자산"
       },
       {
         "key": "intervals",
-        "labelKo": "계측 구간"
+        "labelKo": "일별 사용 기록"
       },
       {
-        "key": "gaps",
-        "labelKo": "누락·reset"
+        "key": "attribution",
+        "labelKo": "호스트 에너지 귀속"
       },
       {
-        "key": "meters",
-        "labelKo": "모델·미터"
+        "key": "statements",
+        "labelKo": "사용량 명세"
+      },
+      {
+        "key": "capacity",
+        "labelKo": "프로필·용량"
       }
     ],
     "scopeKeys": [

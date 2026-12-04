@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { t, viewFields, type Props, type Text } from "../../../../shared/domain-screen-ui/finance/contracts";
 import {
   Criteria,
@@ -47,27 +46,9 @@ const lanes: readonly Text[] = [
   ["누락·reset", "Gaps and resets", "الفجوات وإعادة الضبط"],
   ["측정 구간", "Measurement interval", "فترة القياس"],
 ];
-const measureHelp: Record<string, Text> = {
-  cumulative: [
-    "누적값은 reset과 수집 구간의 원천 근거가 필요합니다. 브라우저에서 차감해 사용량을 만들지 않습니다.",
-    "Cumulative readings require reset and collection-interval evidence. The browser does not subtract them to create usage.",
-    "القراءات التراكمية تتطلب أدلة إعادة الضبط وفترات الجمع. لا يطرح المتصفح القيم لإنشاء استخدام.",
-  ],
-  interval: [
-    "구간합계는 시작 포함·끝 제외와 계약 시간대를 보존합니다. 겹친 구간을 임의 합산하지 않습니다.",
-    "Interval totals preserve inclusive start, exclusive end and contract timezone. Overlapping intervals are not summed implicitly.",
-    "تحافظ إجماليات الفترات على شمول البداية واستبعاد النهاية والمنطقة الزمنية للعقد. لا تُجمع الفترات المتداخلة ضمنياً.",
-  ],
-  instantaneous: [
-    "순간값은 사용량 합계나 에너지량이 아닙니다. kW와 kWh, GB와 GiB를 암묵 변환하지 않습니다.",
-    "Instantaneous readings are not usage totals or energy. kW/kWh and GB/GiB are not implicitly converted.",
-    "القراءات اللحظية ليست إجماليات استخدام أو طاقة. لا تُحول kW وkWh أو GB وGiB ضمنياً.",
-  ],
-};
 export default function Metering(props: Props) {
   const { locale: l, view, onDirty } = props;
-  const [measurement, setMeasurement] = useState("cumulative");
-  const [, onReview] = useScreenState(props, "B02", { measurement });
+  const [, onReview] = useScreenState(props, "B02");
   return (
     <div
       className="fin-screen fin-metering"
@@ -156,7 +137,7 @@ export default function Metering(props: Props) {
             ]}
           />
         </Panel>
-      ) : view === "gaps" ? (
+      ) : view === "collection" ? (
         <div className="fin-two">
           <Panel
             title={t(l, [
@@ -192,56 +173,22 @@ export default function Metering(props: Props) {
           </Panel>
         </div>
       ) : (
-        <div className="fin-two">
-          <Panel
-            title={t(l, [
-              "모델·미터와 단가 분모",
-              "Models, meters and rate denominators",
-              "النماذج والعدادات ومقامات الأسعار",
-            ])}
-          >
-            <Evidence l={l} screenId="B02" keys={viewFields.B02.meters} />
-          </Panel>
-          <Panel
-            title={t(l, [
-              "측정 방식의 의미",
-              "Measurement semantics",
-              "دلالات القياس",
-            ])}
-          >
-            <label className="fin-purpose">
-              {t(l, [
-                "설명할 측정 종류",
-                "Measurement kind to inspect",
-                "نوع القياس المراد فحصه",
-              ])}
-              <select
-                value={measurement}
-                onChange={(e) => setMeasurement(e.target.value)}
-                data-item="B02:input:measurement-kind"
-              >
-                <option value="cumulative">
-                  {t(l, ["누적값", "Cumulative", "تراكمي"])}
-                </option>
-                <option value="interval">
-                  {t(l, ["구간합계", "Interval total", "إجمالي الفترة"])}
-                </option>
-                <option value="instantaneous">
-                  {t(l, ["순간값", "Instantaneous", "لحظي"])}
-                </option>
-              </select>
-            </label>
-            <p>{t(l, measureHelp[measurement])}</p>
-            <Notice
-              l={l}
-              text={[
-                "모델 별칭과 1천·100만 단가 분모는 해당 시점의 계약 근거가 필요합니다. AI 성공·실패·취소·스트리밍 완료도 과금 적격성과 별도로 확인합니다.",
-                "Model aliases and per-thousand/per-million rate denominators require time-specific contract evidence. AI success, failure, cancellation and streaming completion are checked separately from billing eligibility.",
-                "أسماء النماذج ومقامات السعر للألف أو المليون تتطلب أدلة عقد خاصة بالوقت. نجاح الذكاء الاصطناعي وفشله وإلغاؤه واكتمال البث تُفحص منفصلة عن أهلية الفوترة.",
-              ]}
-            />
-          </Panel>
-        </div>
+        <Panel
+          title={t(l, [
+            "로그인 후 제공되는 보기",
+            "Available after you sign in",
+            "متاح بعد تسجيل الدخول",
+          ])}
+        >
+          <Notice
+            l={l}
+            text={[
+              "호스트 에너지 귀속, 사용량 명세, 프로필·용량은 VM 이력 서비스의 기록만 보여 줍니다. 이 미리보기에는 예시 값이 없습니다. 로그인하면 이 보기를 사용할 수 있습니다. 프로필·용량은 VM 이력 변경을 승인할 수 있는 설치 업무 공간 관리자에게만 표시됩니다.",
+              "Host energy attribution, usage statements, and profile and capacity show only records from the VM history service. This preview has no sample values. Sign in to use these views; profile and capacity is shown only to administrators of the installation workspace who can approve VM history changes.",
+              "يعرض إسناد طاقة المضيف وكشوف الاستخدام والملف والسعة سجلات خدمة سجل الأجهزة الافتراضية فقط. لا تحتوي هذه المعاينة على قيم نموذجية. سجّل الدخول لاستخدام هذه العروض؛ لا يظهر الملف والسعة إلا لمسؤولي مساحة عمل التثبيت الذين يمكنهم اعتماد تغييرات سجل الأجهزة الافتراضية.",
+            ]}
+          />
+        </Panel>
       )}
       <p className="fin-meta">
         {t(l, [

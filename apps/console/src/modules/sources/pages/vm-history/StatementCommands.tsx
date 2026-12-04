@@ -128,7 +128,7 @@ export function StatementsTab({ l, reads, source, zone, rights, onChooseSource, 
 
   return (
     <NoticeReset.Provider value={() => setNotice("")}>
-      <section className="vm-panel" aria-labelledby="vm-statements-title" data-panel="statements">
+      <section className="vm-panel" aria-labelledby="vm-statements-title" data-panel="statements" data-item="B02:vm:statements">
         <h2 id="vm-statements-title">{vc(l, "statements")}</h2>
         <p className="vm-lead">{vc(l, "leadStatements")}</p>
         {notice && <p id="vm-seal-notice" tabIndex={-1} className="live-note-rule vm-notice" role="status">{notice}</p>}

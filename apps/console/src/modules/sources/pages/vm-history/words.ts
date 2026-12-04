@@ -119,6 +119,36 @@ export const useStateWords: Words = {
   released: ["Released", "해제됨", "مُحرَّر"],
 };
 
+export const versionStateWords: Words = {
+  active: ["In effect", "적용 중", "ساري"],
+  proposed: ["Waiting for approval", "승인 대기", "بانتظار الاعتماد"],
+  replaced: ["Replaced by a later version", "이후 버전으로 대체됨", "استُبدل بإصدار لاحق"],
+  closed: ["Closed without taking effect", "적용되지 않고 종료됨", "أُغلق دون أن يسري"],
+};
+
+export const boundaryWords: Words = {
+  none: ["Not split — the result is incomplete", "나누지 않음 — 결과가 불완전함", "لا تُقسَّم — النتيجة غير مكتملة"],
+  pro_rata_seconds: ["Split by seconds (pro rata)", "초 단위 비례 분할", "تُقسَّم بالثواني (بالتناسب)"],
+};
+
+export const chargeWords: Words = {
+  on: ["On — daily usage records take energy uses", "켜짐 — 일별 사용 기록이 에너지 사용을 확보함", "مفعّلة — تحجز سجلات الاستخدام اليومية استخدامات الطاقة"],
+  off: ["Off — no energy is billed", "꺼짐 — 에너지를 청구하지 않음", "معطّلة — لا تُفوتر الطاقة"],
+};
+
+export const measuredWords: Words = {
+  allocated: ["Allocated", "할당량", "المخصص"],
+  used: ["Used", "사용량", "المستخدم"],
+};
+
+export const capacityUnitWords: Words = {
+  logical_cpu: ["Logical CPU", "논리 CPU", "معالج منطقي"],
+};
+
+export const roundingWords: Words = {
+  floor: ["Round down", "내림", "تقريب للأسفل"],
+};
+
 export function word(l: Locale, words: Words, code: string, values: Record<string, string> = {}): string | null {
   const w = words[code];
   if (!w) return null;

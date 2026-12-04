@@ -11,7 +11,7 @@ const purposes: Record<string, Tr> = {
   S05: ["수집 데이터의 근거가 되는 원본 파일과 보존된 증빙을 찾습니다.", "Find the original source files and preserved evidence behind collected data.", "اعثر على ملفات المصدر الأصلية والأدلة المحفوظة وراء البيانات المجمّعة."],
   S06: ["원천 입력을 비교하고 차이를 해소한 뒤 계산용 입력으로 확정합니다.", "Compare source inputs, resolve differences and publish inputs for calculation.", "قارن مدخلات المصدر وعالج الفروق وانشر المدخلات للحساب."],
   B01: ["배분 전 인프라 원가가 어떻게 구성되는지 확인합니다.", "See how infrastructure costs are composed before they are allocated.", "اطّلع على مكوّنات تكلفة البنية التحتية قبل توزيعها."],
-  B02: ["자산과 기록된 계측값을 확인합니다.", "Review assets and the measurements recorded for them.", "راجع الأصول والقياسات المسجّلة لها."],
+  B02: ["VM 수집, 자산, 일별 사용 기록, 귀속과 사용량 명세를 확인합니다.", "Review VM collection, assets, daily usage records, attribution and usage statements.", "راجع جمع الأجهزة الافتراضية والأصول وسجلات الاستخدام اليومية والإسناد وكشوف الاستخدام."],
   B03: ["공유 비용을 조직·계약에 나누는 방식을 정의합니다.", "Define how shared costs are split across organizations and contracts.", "حدّد طريقة توزيع التكاليف المشتركة على المؤسسات والعقود."],
   B04: ["사용량과 원가에 적용할 판매 요금을 설정합니다.", "Set the sales prices applied to usage and costs.", "اضبط أسعار البيع المطبقة على الاستخدام والتكاليف."],
   B05: ["계산에 쓰는 환율과 반올림 규칙을 설정합니다.", "Set the exchange rates and rounding rules used in calculation.", "اضبط أسعار الصرف وقواعد التقريب المستخدمة في الحساب."],

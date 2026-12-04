@@ -48,7 +48,7 @@ export const titles: Record<string, Tr> = {
     "Infrastructure cost composition",
     "مكوّنات تكلفة البنية التحتية",
   ],
-  B02: ["자산·계측", "Assets and measurements", "الأصول والقياسات"],
+  B02: ["계측·자산 이력", "Metering and asset history", "سجل القياس والأصول"],
   B03: ["배분 정책", "Allocation policies", "سياسات التوزيع"],
   B04: ["판매 요금 정책", "Sales pricing policies", "سياسات تسعير المبيعات"],
   B05: [

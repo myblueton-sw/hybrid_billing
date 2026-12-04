@@ -8,8 +8,8 @@ import { assetDetailOf, assetPageOf, checkpointsOf, sourcesOf, usageOf, usesOf }
 import { AssetFacts, AssetList, UsageForm, UsageResult } from "./Assets";
 import { CollectionPanel } from "./Collection";
 import { assetBody, assetsBody, checkpointsBody, sourcesBody, usageBody, usesBody } from "./fixtures";
-import { leads, summaryOf } from "./model";
-import { Header, LaterTab, Loading, Problem, RightsLine, Shell, SummaryStrip, TabBar, Worded } from "./parts";
+import { summaryOf, tabs } from "./model";
+import { Header, Loading, Problem, RightsLine, Shell, SummaryStrip, TabBar, Worded } from "./parts";
 import { AssetPager } from "./Assets";
 import { basisWords, reasonWords, roleWords, streamWords } from "./words";
 
@@ -29,7 +29,8 @@ test("the header tags a synthetic source, names the zone in effect and the next 
   assert.match(single, /Source: vcenter:prod/);
   assert.doesNotMatch(single, /Synthetic data|Changes on/);
   assert.equal(text(html(<RightsLine l="en" rights={sources.rights} />)), "You can view VM history. You can propose and approve daily usage records (Approve VM history changes).");
-  assert.match(text(html(<RightsLine l="en" rights={{ approve: false, record: true }} />)), /^You can view VM history\. You can record attribution, take energy uses and seal statements \(Record VM billing\)\.$/);
+  assert.match(text(html(<RightsLine l="en" rights={{ approve: false, record: true }} />)),
+    /^You can view VM history\. You can record attribution, take energy uses and seal statements \(Record VM billing\)\. Profile and capacity is shown only to administrators of the installation workspace who can approve VM history changes\.$/);
 });
 
 test("the work summary shows counts, None at zero and Not available with its reason, each linking to its tab", () => {
@@ -46,15 +47,12 @@ test("the work summary shows counts, None at zero and Not available with its rea
   assert.doesNotMatch(unknown, /Windows at risk 0/);
 });
 
-test("six tabs in workflow order; the later ones show their lead and say they come later", () => {
-  const bar = html(<TabBar l="en" current="assets" />);
+test("six tabs in workflow order, each with its label", () => {
+  const bar = html(<TabBar l="en" shown={tabs} current="assets" />);
   assert.deepEqual([...bar.matchAll(/data-tab="(\w+)"/g)].map((m) => m[1]), ["collection", "assets", "intervals", "attribution", "statements", "capacity"]);
   assert.match(bar, /data-tab="assets"[^>]*aria-current="page"/);
+  assert.match(bar, /data-item="B02:vm:views"/);
   assert.match(text(bar), /Daily usage records Host energy attribution Usage statements Profile and capacity/);
-  const later = text(html(<LaterTab l="en" tab="statements" lead={leads.statements} />));
-  assert.match(later, /^Usage statements Prepare a statement for one organisation/);
-  assert.match(html(<LaterTab l="en" tab="statements" lead={leads.statements} />), /<h2 id="vm-later-title">/);
-  assert.match(later, /Note: Not built yet\. This view arrives in a later step; nothing here can be acted on now\.$/);
 });
 
 test("collection lists each stream with its applied point, risk, expiry and state", () => {
@@ -142,7 +140,7 @@ test("every locale renders the screen pieces, Arabic right to left, with ko and 
     assert.match(page, new RegExp(`data-copy="${l === "en" ? "plan" : "draft"}"`));
     assert.match(page, /aria-busy="true"/);
     if (l === "ar") assert.match(page, /dir="rtl"/);
-    const parts = html(<><Header l={l} sources={sources} source={sources.sources[0]} onSource={noop} /><TabBar l={l} current="collection" /><CollectionPanel l={l} data={checkpointsOf(checkpointsBody)} /><UsageResult l={l} usage={usageOf(usageBody)} synthetic /></>);
+    const parts = html(<><Header l={l} sources={sources} source={sources.sources[0]} onSource={noop} /><TabBar l={l} shown={tabs} current="collection" /><CollectionPanel l={l} data={checkpointsOf(checkpointsBody)} /><UsageResult l={l} usage={usageOf(usageBody)} synthetic /></>);
     assert.match(parts, /<bdi dir="ltr" class="vm-code">Asia\/Seoul<\/bdi>/);
     assert.match(parts, /1\.2345675/);
   }

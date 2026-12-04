@@ -83,7 +83,7 @@ export function IntervalsTab({ l, reads, source, zone, rights, asset, onAsset, o
 
   return (
     <NoticeReset.Provider value={() => setNotice("")}>
-      <section className="vm-panel" aria-labelledby="vm-intervals-title" data-panel="intervals">
+      <section className="vm-panel" aria-labelledby="vm-intervals-title" data-panel="intervals" data-item="B02:vm:intervals">
         <h2 id="vm-intervals-title">{vc(l, "intervals")}</h2>
         <p className="vm-lead">{vc(l, "leadIntervals")}</p>
         {notice && <p id="vm-interval-notice" tabIndex={-1} className="live-note-rule vm-notice" role="status">{notice}</p>}

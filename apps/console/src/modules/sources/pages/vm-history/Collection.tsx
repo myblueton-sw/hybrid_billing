@@ -25,7 +25,7 @@ function Range({ l, s }: { l: Locale; s: StreamState }) {
 export function CollectionPanel({ l, data }: { l: Locale; data: Checkpoints }) {
   const expired = data.streams.flatMap((s) => s.expiredLatest);
   return (
-    <section className="vm-panel" aria-labelledby="vm-collection-title" data-panel="collection">
+    <section className="vm-panel" aria-labelledby="vm-collection-title" data-panel="collection" data-item="B02:vm:collection">
       <h2 id="vm-collection-title">{vc(l, "collection")}</h2>
       <p className="vm-lead">{vc(l, "leadCollection")}</p>
       <Facts rows={[

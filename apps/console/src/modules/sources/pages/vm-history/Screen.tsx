@@ -5,13 +5,14 @@ import { useRead } from "../../../../shared/preservation/parts";
 import { vmReads, type AssetDetail, type AssetPage, type Checkpoints, type Sources, type Usage, type Uses } from "./api";
 import { vc } from "./copy";
 import { previousUTCDay } from "./format";
-import { chosenSource, failureOf, hashWith, idParam, leads, summaryOf, tabOf, working } from "./model";
-import { Header, LaterTab, Loading, Problem, ReadBody, RightsLine, Shell, SummaryStrip, TabBar } from "./parts";
+import { chosenSource, failureOf, hashWith, idParam, itemsOf, shownTab, summaryOf, tabOf, tabsFor } from "./model";
+import { Header, Loading, Problem, ReadBody, RightsLine, Shell, SummaryStrip, TabBar } from "./parts";
 import { CollectionPanel } from "./Collection";
 import { AssetFacts, AssetList, AssetPager, UsageForm, UsageResult } from "./Assets";
 import { IntervalsTab } from "./IntervalCommands";
 import { AttributionTab } from "./AttributionCommands";
 import { StatementsTab } from "./StatementCommands";
+import { CapacityTab } from "./Capacity";
 import "../../../../shared/domain-screen-ui/work/screen.css";
 import "../../../identity/pages/users/live.css";
 import "../../../../service/service.css";
@@ -27,7 +28,7 @@ const focusId = (id: string) => { const e = document.getElementById(id); e?.focu
 export default function VMHistory({ locale: l, params, onState }: Props) {
   const api = useAdminClient();
   const reads = useMemo(() => vmReads(api), [api]);
-  const tab = tabOf(params);
+  const asked = tabOf(params);
   const wanted = idParam(params, "source"), asset = idParam(params, "asset"), host = idParam(params, "host");
   const sources = useRead(() => reads.sources(), "sources");
   const lastSources = useRef<Sources | null>(null);
@@ -36,10 +37,11 @@ export default function VMHistory({ locale: l, params, onState }: Props) {
   const list = sources.read.state === "ready" ? sources.read.data : refreshing ? lastSources.current : null;
   const source = list ? (wanted ? list.sources.find((s) => s.name === wanted) ?? null : chosenSource(list.sources, "")) : null;
   const name = source?.name ?? "";
+  const tab = list ? shownTab(asked, list.rights) : asked;
   const checkpoints = useRead<Checkpoints | null>(() => (name ? reads.checkpoints(name) : Promise.resolve(null)), `cp:${name}`);
   const uses = useRead<Uses | null>(() => (name ? reads.uses() : Promise.resolve(null)), `uses:${name}`);
   useEffect(() => {
-    onState?.(JSON.stringify({ tab, source: name, sources: sources.read.state, checkpoints: checkpoints.read.state }), []);
+    onState?.(JSON.stringify({ tab, source: name, sources: sources.read.state, checkpoints: checkpoints.read.state }), itemsOf(tab));
   }, [tab, name, sources.read.state, checkpoints.read.state, onState]);
   const go = (changes: Record<string, string>) => { location.hash = hashWith(location.hash, changes); };
   const shell = (body: ReactNode) => <Shell l={l}>{body}</Shell>;
@@ -55,8 +57,8 @@ export default function VMHistory({ locale: l, params, onState }: Props) {
       <Header l={l} sources={data} source={source} onSource={(s) => go({ source: s, asset: "" })} />
       <RightsLine l={l} rights={data.rights} />
       <div className="vm-summary-slot">{checkpoints.read.state === "loading" || uses.read.state === "loading" ? <Loading l={l} list="listSummary" /> : <SummaryStrip l={l} summary={summary} />}</div>
-      <TabBar l={l} current={tab} />
-      {!working.includes(tab) ? <LaterTab l={l} tab={tab} lead={leads[tab]} />
+      <TabBar l={l} shown={tabsFor(data.rights)} current={tab} />
+      {tab === "capacity" ? <CapacityTab l={l} reads={reads} />
         : tab === "collection" ? (
           <ReadBody l={l} read={checkpoints.read} list="listStreams" thing="thingSource" onRetry={checkpoints.reload} onChooseSource={() => go({ source: "" })}>
             {(c) => (c ? <CollectionPanel l={l} data={c} /> : null)}
@@ -98,7 +100,7 @@ function AssetsTab({ l, reads, source, synthetic, asset, onSelect, onChooseSourc
   const turn = (to: string) => { moved.current = "page"; setAfter(to); };
   const last = known.current?.page.assets.at(-1)?.id ?? "";
   return (
-    <section className="vm-panel" aria-labelledby="vm-assets-title" data-panel="assets">
+    <section className="vm-panel" aria-labelledby="vm-assets-title" data-panel="assets" data-item="B02:vm:assets">
       <h2 id="vm-assets-title">{vc(l, "assets")}</h2>
       <p className="vm-lead">{vc(l, "leadAssets")}</p>
       <div className="vm-split" data-open={asset ? "" : undefined}>

@@ -388,3 +388,10 @@
 .vm-readiness p {
   margin: 0;
 }
+.vm-bytes {
+  display: block;
+}
+.vm-server-text {
+  max-inline-size: 72ch;
+  overflow-wrap: anywhere;
+}

@@ -2,10 +2,9 @@ import type { ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import { Stamp, type Read } from "../../../../shared/preservation/parts";
 import { AdminError } from "../../../../service/admin";
-import { StatusWord } from "../../../../shared/state-view/StatusWord";
 import type { Rights, SourceRow, Sources } from "./api";
 import { copyStatus, vc, type Key } from "./copy";
-import { currentHash, failureOf, hashWith, tabs, working, type Cell, type Failure, type Summary, type Tab } from "./model";
+import { currentHash, failureOf, hashWith, type Cell, type Failure, type Summary, type Tab } from "./model";
 import { word, type Words } from "./words";
 
 export { Stamp };
@@ -74,7 +73,7 @@ export function ReadBody<T>({ l, read, list, thing, onRetry, onChooseSource, chi
 
 export function Header({ l, sources, source, onSource }: { l: Locale; sources: Sources; source: SourceRow; onSource: (name: string) => void }) {
   return (
-    <div className="vm-header">
+    <div className="vm-header" data-item="B02:vm:source">
       <div className="vm-title">
         <h2 id="vm-title">{vc(l, "title")}</h2>
         {source.synthetic && <span className="vm-tag" data-synthetic="">{vc(l, "syntheticTag")}</span>}
@@ -98,8 +97,8 @@ export function Header({ l, sources, source, onSource }: { l: Locale; sources: S
 
 export function RightsLine({ l, rights }: { l: Locale; rights: Rights }) {
   return (
-    <p className="vm-rights" data-rights={[rights.approve ? "approve" : "", rights.record ? "record" : ""].filter(Boolean).join(" ")}>
-      {vc(l, "rightsView")}{rights.approve && <> {vc(l, "rightsApprove")}</>}{rights.record && <> {vc(l, "rightsRecord")}</>}
+    <p className="vm-rights" data-item="B02:vm:rights" data-rights={[rights.approve ? "approve" : "", rights.record ? "record" : ""].filter(Boolean).join(" ")}>
+      {vc(l, "rightsView")}{rights.approve && <> {vc(l, "rightsApprove")}</>}{rights.record && <> {vc(l, "rightsRecord")}</>}{!rights.approve && <> {vc(l, "rightsCapacity")}</>}
     </p>
   );
 }
@@ -113,7 +112,7 @@ function CellValue({ l, cell }: { l: Locale; cell: Cell }) {
 
 export function SummaryStrip({ l, summary }: { l: Locale; summary: Summary }) {
   return (
-    <section className="vm-summary" aria-labelledby="vm-summary-title">
+    <section className="vm-summary" aria-labelledby="vm-summary-title" data-item="B02:vm:summary">
       <h3 id="vm-summary-title" className="visually-hidden">{vc(l, "summary")}</h3>
       <div className="kpi-strip">
         {cells.map(([key, label, tab]) => (
@@ -127,26 +126,16 @@ export function SummaryStrip({ l, summary }: { l: Locale; summary: Summary }) {
   );
 }
 
-export function TabBar({ l, current }: { l: Locale; current: Tab }) {
+export function TabBar({ l, shown, current }: { l: Locale; shown: readonly Tab[]; current: Tab }) {
   return (
-    <nav className="tab-list vm-tabs" aria-label={vc(l, "tabs")}>
-      {tabs.map((t) => (
-        <button key={t} type="button" data-label={vc(l, t)} data-tab={t} data-working={working.includes(t) ? "" : undefined} aria-current={t === current ? "page" : undefined}
+    <nav className="tab-list vm-tabs" aria-label={vc(l, "tabs")} data-item="B02:vm:views">
+      {shown.map((t) => (
+        <button key={t} type="button" data-label={vc(l, t)} data-tab={t} aria-current={t === current ? "page" : undefined}
           onClick={() => { location.hash = hashWith(currentHash(), { view: t, asset: "" }); }}>
           {vc(l, t)}
         </button>
       ))}
     </nav>
-  );
-}
-
-export function LaterTab({ l, tab, lead }: { l: Locale; tab: Tab; lead: Key }) {
-  return (
-    <section className="vm-panel" aria-labelledby="vm-later-title" data-later={tab}>
-      <h2 id="vm-later-title">{vc(l, tab)}</h2>
-      <p className="vm-lead">{vc(l, lead)}</p>
-      <p><StatusWord l={l} kind="note" />{vc(l, "later")}</p>
-    </section>
   );
 }
 

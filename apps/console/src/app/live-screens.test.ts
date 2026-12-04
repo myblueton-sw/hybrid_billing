@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { planningScreens } from "../planning/registry";
 import { liveScreens } from "./live-screens";
 import { producerContext } from "./review-context";
+import { screenTabText } from "./ScreenTabLabel";
+import { tabs as vmTabs } from "../modules/sources/pages/vm-history/model";
 
 const s06 = planningScreens.find((s) => s.id === "S06")!;
 const q = (text: string) => new URLSearchParams(text);
@@ -39,7 +41,11 @@ test("B02 shows the VM history service to a signed-in session and the preview ot
   assert.equal(live.liveMeters, true);
   assert.equal(live.remaining, false);
   assert.equal(live.liveService, true);
+  assert.equal(producerContext(live).producer, "vm-history");
   const preview = liveScreens(b02, "admin", q(""), false, {});
   assert.equal(preview.liveMeters, false);
   assert.equal(preview.remaining, true);
+  assert.deepEqual(b02.tabs.map((t) => t.key), [...vmTabs]);
+  assert.deepEqual(b02.tabs.map((t) => screenTabText("B02", "en", t)), ["Collection", "Assets", "Daily usage records", "Host energy attribution", "Usage statements", "Profile and capacity"]);
+  assert.equal(screenTabText("B02", "ko", b02.tabs[2]), b02.tabs[2].labelKo);
 });

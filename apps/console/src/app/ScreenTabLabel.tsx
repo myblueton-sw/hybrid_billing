@@ -6,6 +6,8 @@ import { tabLabel as inboxTab } from "../modules/issuance/pages/approval-inbox/c
 import { tabLabel as billingTab } from "../modules/calculation/pages/billing-runs/copy";
 import { tabLabel as marketplaceTab } from "../modules/pricing/pages/marketplace/copy";
 import { tabLabel as reconcileTab } from "../modules/sources/pages/reconciliation-service/copy";
+import { vc } from "../modules/sources/pages/vm-history/copy";
+import { tabs as vmTabs } from "../modules/sources/pages/vm-history/model";
 type Tab = { key: string; labelKo: string };
 export function screenTabText(id: string, l: Locale, t: Tab): string {
   const liveCredits = id === "B11",
@@ -18,6 +20,8 @@ export function screenTabText(id: string, l: Locale, t: Tab): string {
     livePricing = id === "B01" || id === "B03" || id === "B04";
   return id === "S06" && reconcileTab(l, t.key)
     ? reconcileTab(l, t.key)!
+    : id === "B02" && (vmTabs as readonly string[]).includes(t.key)
+    ? vc(l, t.key as (typeof vmTabs)[number])
     : liveCredits
     ? creditsTab(l, t.key)
     : liveClaims

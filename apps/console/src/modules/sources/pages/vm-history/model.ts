@@ -1,13 +1,11 @@
 import { AdminError } from "../../../../service/admin";
-import type { Checkpoints, SourceRow, Uses } from "./api";
+import type { Checkpoints, Rights, SourceRow, Uses } from "./api";
 import type { Key } from "./copy";
 
 export const tabs = ["collection", "assets", "intervals", "attribution", "statements", "capacity"] as const;
 export type Tab = (typeof tabs)[number];
-export const working: readonly Tab[] = ["collection", "assets", "intervals", "attribution", "statements"];
-export const leads: Record<Tab, Key> = {
-  collection: "leadCollection", assets: "leadAssets", intervals: "leadIntervals", attribution: "leadAttribution", statements: "leadStatements", capacity: "leadCapacity",
-};
+export const tabsFor = (rights: Rights): readonly Tab[] => (rights.approve ? tabs : tabs.filter((t) => t !== "capacity"));
+export const shownTab = (tab: Tab, rights: Rights): Tab => (tabsFor(rights).includes(tab) ? tab : "collection");
 
 export function tabOf(params: URLSearchParams): Tab {
   const view = params.get("view") ?? "";
@@ -60,3 +58,6 @@ export function summaryOf(source: SourceRow, checkpoints: Checkpoints | null, us
   };
   return { windows, proposals: { kind: "count", n: source.pending }, waiting: standing("use_pending"), stale: standing("energy_stale") };
 }
+
+export const itemsOf = (tab: Tab): string[] =>
+  ["B02:vm:source", "B02:vm:rights", "B02:vm:summary", "B02:vm:views", `B02:vm:${tab}`, ...(tab === "capacity" ? ["B02:vm:profile", "B02:vm:journal-capacity"] : [])];

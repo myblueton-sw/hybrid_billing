@@ -152,7 +152,7 @@ func (r *Registry) Draft(workspace, set string, number int, author string, conte
 		}
 		return f.view(set, existing), nil
 	}
-	if f == nil && len(r.workspaces[workspace]) >= r.limits.Sets {
+	if f == nil && (len(r.workspaces[workspace]) >= r.limits.Sets || r.workspaces[workspace] == nil && len(r.workspaces) >= r.limits.Workspaces) {
 		return RevisionView{}, ErrLimit
 	}
 	if f != nil && len(f.revisions) >= r.limits.Revisions {

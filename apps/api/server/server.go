@@ -149,6 +149,7 @@ type Server struct {
 	relLimits        relationships.Limits
 	lifecycles       *contracts.Registry
 	contractLog      *contractJournal
+	formula          *formulaHost
 	contracts        *contractStore
 	lifecycleLimits  contracts.Limits
 	installer        *installer.Registry

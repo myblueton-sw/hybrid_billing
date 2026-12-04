@@ -1,6 +1,10 @@
 package formula
 
-import "github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
+import (
+	"errors"
+
+	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
+)
 
 func validCounts(impact Impact) bool {
 	for _, count := range []int{impact.Epoch, impact.Evaluated, impact.Changed, impact.WithoutValue, impact.Failed} {
@@ -14,12 +18,25 @@ func validCounts(impact Impact) bool {
 		validDigest(impact.ResultDigest) && validCurrency(impact.Currency) && validID(impact.Requester)
 }
 
-func amount(profile decimal.Profile, text string) (decimal.Decimal, bool) {
+func amount(profile decimal.Profile, text string) (decimal.Decimal, error) {
 	if text == "" || len(text) > maxNumberBytes {
-		return decimal.Decimal{}, false
+		return decimal.Decimal{}, ErrInvalid
 	}
 	value, err := decimal.Parse(profile, text)
-	return value, err == nil
+	if err != nil {
+		return decimal.Decimal{}, ErrInvalid
+	}
+	return value, nil
+}
+
+func amountError(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, decimal.ErrInputBound), errors.Is(err, decimal.ErrResultBound), errors.Is(err, decimal.ErrIntermediateBound):
+		return ErrAmount
+	}
+	return ErrInvalid
 }
 
 func (r *Registry) checkImpact(impact Impact) error {
@@ -38,9 +55,9 @@ func (r *Registry) checkImpact(impact Impact) error {
 		}
 		subjects[difference.Subject] = true
 		states[difference.State]++
-		baseline, ok := amount(r.profile, difference.Baseline)
-		if !ok {
-			return ErrInvalid
+		baseline, err := amount(r.profile, difference.Baseline)
+		if err != nil {
+			return err
 		}
 		if difference.State != DifferenceChanged {
 			if (difference.State != DifferenceWithout && difference.State != DifferenceFailed) || difference.New != "" || difference.Delta != "" {
@@ -48,13 +65,22 @@ func (r *Registry) checkImpact(impact Impact) error {
 			}
 			continue
 		}
-		after, okAfter := amount(r.profile, difference.New)
-		delta, okDelta := amount(r.profile, difference.Delta)
-		if !okAfter || !okDelta || delta.Sign() == 0 {
+		after, err := amount(r.profile, difference.New)
+		if err != nil {
+			return err
+		}
+		delta, err := amount(r.profile, difference.Delta)
+		if err != nil {
+			return err
+		}
+		if delta.Sign() == 0 {
 			return ErrInvalid
 		}
 		moved, err := decimal.Sub(r.profile, after, baseline)
-		if err != nil || !moved.Equal(delta) {
+		if err != nil {
+			return amountError(err)
+		}
+		if !moved.Equal(delta) {
 			return ErrInvalid
 		}
 		if delta.Sign() < 0 {
@@ -64,11 +90,17 @@ func (r *Registry) checkImpact(impact Impact) error {
 			total, err = decimal.Add(r.profile, total, delta)
 		}
 		if err != nil {
-			return ErrInvalid
+			return amountError(err)
 		}
 	}
-	absolute, ok := amount(r.profile, impact.Absolute)
-	if !ok || !absolute.Equal(total) || states[DifferenceChanged] != impact.Changed ||
+	if len(impact.Absolute) > maxNumberBytes {
+		return ErrInvalid
+	}
+	absolute, err := decimal.Parse(r.profile, impact.Absolute)
+	if err != nil {
+		return amountError(err)
+	}
+	if !absolute.Equal(total) || states[DifferenceChanged] != impact.Changed ||
 		states[DifferenceWithout] != impact.WithoutValue || states[DifferenceFailed] != impact.Failed {
 		return ErrInvalid
 	}

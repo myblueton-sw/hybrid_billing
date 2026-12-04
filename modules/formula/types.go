@@ -11,6 +11,7 @@ var (
 	ErrConflict = errors.New("another fact is already recorded under this identifier")
 	ErrRejected = errors.New("a recorded state or rule refuses this request")
 	ErrLimit    = errors.New("a configured limit or bound is exceeded")
+	ErrAmount   = errors.New("an impact amount or the sum of its differences exceeds the profile's bounds")
 )
 
 const (
@@ -22,6 +23,7 @@ const (
 	maxApprovers   = 3
 	maxAheadDays   = 3660
 	maxSubjects    = 100000
+	maxWorkspaces  = 4096
 	maxIDBytes     = 128
 	maxNumberBytes = 64
 	maxRank        = 999
@@ -158,18 +160,19 @@ func (l Limits) valid() bool {
 
 type RegistryLimits struct {
 	Limits
-	Sets      int
-	Revisions int
-	History   int
-	Page      int
-	Subjects  int
-	TextBytes int
+	Sets       int
+	Revisions  int
+	History    int
+	Page       int
+	Subjects   int
+	TextBytes  int
+	Workspaces int
 }
 
 func (l RegistryLimits) valid() bool {
 	return l.Limits.valid() && l.Sets > 0 && l.Sets <= 100000 && l.Revisions > 0 && l.Revisions <= maxRevision &&
 		l.History > 0 && l.History <= 1000 && l.Page > 0 && l.Page <= 1000 && l.Subjects > 0 && l.Subjects <= maxSubjects &&
-		l.TextBytes >= MinTextBytes && l.TextBytes <= MaxTextBytes
+		l.TextBytes >= MinTextBytes && l.TextBytes <= MaxTextBytes && l.Workspaces > 0 && l.Workspaces <= maxWorkspaces
 }
 
 type Finding struct {

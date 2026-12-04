@@ -137,6 +137,8 @@ func kind(err error) string {
 		return "rejected"
 	case errors.Is(err, ErrLimit):
 		return "limit"
+	case errors.Is(err, ErrAmount):
+		return "amount"
 	}
 	return fmt.Sprintf("other:%v", err)
 }
@@ -169,7 +171,7 @@ var start = time.Date(2026, 11, 13, 9, 0, 0, 0, time.UTC)
 var today = time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC)
 
 func registryLimits() RegistryLimits {
-	return RegistryLimits{Limits: testLimits(), Sets: 3, Revisions: 6, History: 2, Page: 3, Subjects: 10, TextBytes: MaxTextBytes}
+	return RegistryLimits{Limits: testLimits(), Sets: 3, Revisions: 6, History: 2, Page: 3, Subjects: 10, TextBytes: MaxTextBytes, Workspaces: 3}
 }
 
 func open(t testing.TB) (*Registry, *testClock) {

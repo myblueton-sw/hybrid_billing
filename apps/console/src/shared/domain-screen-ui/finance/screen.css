@@ -49,21 +49,6 @@
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
-.fin-intro {
-  padding-block-end: var(--space-16);
-  border-block-end: 1px solid var(--border-section);
-}
-.fin-source {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-8) var(--space-24);
-  align-items: baseline;
-  margin-block: var(--space-16) var(--space-8);
-}
-.fin-source > span {
-  font-size: var(--text-14);
-  color: var(--text-muted);
-}
 .fin-panel,
 .fin-criteria {
   min-width: 0;

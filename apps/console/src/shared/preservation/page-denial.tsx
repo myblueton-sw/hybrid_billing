@@ -28,7 +28,7 @@ export function placedDenial<E extends { error: unknown }>(entries: E[]): E | nu
   return entries.length > 0 && entries.every((e) => e.error) ? entries[0] : null;
 }
 
-export function PageDenialFrame({ l, target, children }: { l: Locale; target: string; children: ReactNode }) {
+export function PageDenialFrame({ l, target, wholePage = false, children }: { l: Locale; target: string; wholePage?: boolean; children: ReactNode }) {
   const [entries, setEntries] = useState<Record<string, Entry>>({});
   const report = useCallback((id: string, entry: Entry | null) => {
     setEntries((prev) => {
@@ -44,7 +44,7 @@ export function PageDenialFrame({ l, target, children }: { l: Locale; target: st
   const retry = () => all.forEach((e) => e.retry());
   return (
     <PageDenial.Provider value={{ report, placed: !!first }}>
-      {first && <Denied l={l} target={target} error={first.error} onRecheck={retry} />}
+      {first && <Denied l={l} target={target} error={first.error} onRecheck={retry} wholePage={wholePage} />}
       <div className="page-denial-content" hidden={!!first}>
         {children}
       </div>

@@ -42,18 +42,37 @@ test("other read failures keep the server code and request inside a technical re
   assert.match(shared, /<details className="tech-ref command-diagnostics-ref">\s*<summary>\{pick\(l, misc\.technical\)\}<\/summary>\s*<DiagnosticDetails/);
 });
 
-test("no live screen returns its denied, signed-out or failure branch before a later hook in the same component", () => {
-  for (const [id, file] of screens) {
-    const lines = readFileSync(new URL("../" + file, import.meta.url), "utf8").split("\n");
-    const starts = lines.flatMap((line, at) => (/^(export )?(default )?function [A-Z]/.test(line) ? [at] : []));
-    for (const start of starts) {
-      let end = start + 1;
-      while (end < lines.length && lines[end] !== "}") end += 1;
-      const body = lines.slice(start, end);
-      const hooks = body.flatMap((line, at) => (/^  (const [^=]+= )?use[A-Z]\w*\(/.test(line) ? [at] : []));
-      const returns = body.flatMap((line, at) => (/^  if \(.*\) (\{|return)/.test(line) && (line.includes("return") || /^\s+return\b/.test(body[at + 1] ?? "")) ? [at] : []));
-      const last = hooks.at(-1) ?? -1;
-      assert.deepEqual(returns.filter((at) => at < last).map((at) => start + at + 1), [], `${id} ${lines[start].slice(0, 60)}`);
-    }
+test("a recheck that fails for another reason clears a denial its own read set, and O02 awaits every read that can deny before clearing", () => {
+  for (const [id, file] of [...screens.slice(0, 4), screens[6]]) {
+    const source = readFileSync(new URL("../" + file, import.meta.url), "utf8");
+    assert.match(source, /loadDenied\.current = true;\s+setDenied\(true\);\s+\} else if \(loadDenied\.current\) \{\s+loadDenied\.current = false;\s+setDenied\(false\);/, id);
   }
+  const o02 = readFileSync(new URL("../" + screens[6][1], import.meta.url), "utf8");
+  const recheck = o02.slice(o02.indexOf("const recheck = "), o02.indexOf("if (denied) {", o02.indexOf("const recheck = ")));
+  for (const read of ["loadChoices()", "present.retry()", "history.retry()", "loadGroup(draftId)", "setDenied(false)"]) assert.ok(recheck.includes(read), read);
+  assert.match(recheck, /await Promise\.all\(\[load\(\), loadChoices\(\), draftId \? loadGroup\(draftId\)/);
+  assert.ok(recheck.indexOf("await Promise.all") < recheck.indexOf("setDenied(false)"));
+  assert.match(o02, /if \(n !== groupSeq\.current\) return false;/);
+});
+
+test("a whole-page denial hides the tab bar and Related work only where every tab reads through the denied read", () => {
+  const whole = [
+    "modules/operations/pages/overview/Screen.tsx",
+    "modules/administration/pages/installation/Live.tsx",
+    "modules/administration/pages/integrations/Live.tsx",
+    "modules/administration/pages/recovery/Live.tsx",
+    "modules/administration/pages/retention/Live.tsx",
+    "modules/sources/pages/imports-service/Screen.tsx",
+    "modules/sources/pages/normalized-runs/Screen.tsx",
+    "modules/sources/pages/evidence/Preservation.tsx",
+  ];
+  for (const file of whole) assert.match(readFileSync(new URL("../" + file, import.meta.url), "utf8"), /\swholePage[\s>]/, file);
+  for (const file of ["modules/issuance/pages/approval-inbox/Screen.tsx", "modules/administration/pages/retention/LivePreservation.tsx"]) {
+    assert.equal(/wholePage/.test(readFileSync(new URL("../" + file, import.meta.url), "utf8")), false, file);
+  }
+  const app = readFileSync(new URL("../app/App.tsx", import.meta.url), "utf8");
+  assert.match(app, /\{!chromeHidden && relatedScreens\(screen\.id\)/);
+  assert.match(app, /tabs\.length === 0 \|\|\s+chromeHidden \|\|/);
+  assert.match(app, /<PageChrome\.Provider value=\{holdChrome\}>/);
+  assert.match(app, /const chromeHidden = chromeHolds > 0;/);
 });

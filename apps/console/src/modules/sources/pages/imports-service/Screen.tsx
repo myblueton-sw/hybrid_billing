@@ -14,6 +14,7 @@ import { Files } from "./Files";
 import { Quarantine } from "./Quarantine";
 import { Completeness } from "./Completeness";
 import { Extractions } from "./Extraction";
+import { DataNote } from "../../../../shared/DataNote";
 import "../../../../shared/domain-screen-ui/work/screen.css";
 import "../../../identity/pages/users/live.css";
 import "../../../../shared/list/list-pattern.css";
@@ -44,11 +45,11 @@ export default function IntakeService({ locale: l, view, params, session, onSign
   return (
     <NoticeReset.Provider value={clearNotice}>
       <div className="remaining-security pv-live ik-live" data-section={section} dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
-        <PageDenialFrame l={l} target={screenLocal(l, screenTitles.S03)}>
+        <PageDenialFrame l={l} target={screenLocal(l, screenTitles.S03)} wholePage>
         <div className="live-toolbar"><h2 id="ik-title" tabIndex={-1}>{ic.title(l)}</h2></div>
         <p className="pv-lead">{ic.lead(l)}</p>
         <p className="pv-note">{ic.separate(l)} <a className="ik-link" href={receiptsHref()} onClick={(e) => { e.preventDefault(); onReceipts(); }}>{ic.receipts(l)}</a></p>
-        <p className="pv-note">{ic.memory(l)}</p>
+        <DataNote className="pv-note">{ic.memory(l)}</DataNote>
         <SubjectForm l={l} subject={subject} onChange={setSubject} />
         {notice && <div id="ik-notice" className="service-status" tabIndex={-1} role="status"><p>{notice}</p></div>}
         {section === "imports" && <Files ctx={ctx} />}

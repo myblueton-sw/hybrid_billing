@@ -220,7 +220,7 @@ try {
   assert.equal(await page.locator("[data-focus-rows]").innerText(), "0");
   assert.equal(await page.locator("[data-u01-provenance]").count(), 0);
   assert.doesNotMatch(
-    await page.locator(".overview-basis > p").first().textContent(),
+    await page.locator("#data-source-notes > p").first().textContent(),
     /·\s*·/,
   );
   await open("&focus-q=%20AWS%20");

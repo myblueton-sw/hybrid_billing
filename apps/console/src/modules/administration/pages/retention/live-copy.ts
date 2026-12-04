@@ -12,9 +12,6 @@ export const plain = (s: string) => s.replace(/[]/g, "");
 const has = (table: object, key: string) => Object.prototype.hasOwnProperty.call(table, key);
 
 export const k = {
-  deniedTitle: (l: Locale) => t(l, "Retention is not available to you", "데이터 보관·삭제 화면을 볼 수 없습니다", "الاحتفاظ غير متاح لك"),
-  denied: (l: Locale) =>
-    t(l, "You do not have permission to manage retention in this installation.", "이 설치에서 데이터 보관을 관리할 권한이 없습니다.", "ليست لديك صلاحية إدارة الاحتفاظ في هذا التثبيت."),
   sessionEnded: (l: Locale) => t(l, "Your session has ended.", "세션이 끝났습니다.", "انتهت جلستك."),
   signInAgain: (l: Locale) => t(l, "Sign in again", "다시 로그인", "تسجيل الدخول مجددًا"),
   loading: (l: Locale) =>

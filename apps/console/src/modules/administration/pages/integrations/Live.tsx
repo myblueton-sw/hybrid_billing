@@ -55,6 +55,7 @@ export default function LiveIntegrations({ locale: l, view: rawView, params, ses
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [loadError, setLoadError] = useState<unknown>(null);
   const [denied, setDenied] = useState(false);
+  const loadDenied = useRef(false);
   const [signedOut, setSignedOut] = useState(false);
   const [lostAccess, setLostAccess] = useState(false);
   const [notice, setNotice] = useState("");
@@ -89,7 +90,13 @@ export default function LiveIntegrations({ locale: l, view: rawView, params, ses
       return got;
     } catch (e) {
       if (n !== seq.current || generation !== currentScope()) return null;
-      if (e instanceof AdminError && e.failure === "denied") setDenied(true);
+      if (e instanceof AdminError && e.failure === "denied") {
+        loadDenied.current = true;
+        setDenied(true);
+      } else if (loadDenied.current) {
+        loadDenied.current = false;
+        setDenied(false);
+      }
       if (e instanceof AdminError && e.failure === "unauthenticated") setSignedOut(true);
       setLoadError(e);
       setStatus("error");
@@ -124,7 +131,7 @@ export default function LiveIntegrations({ locale: l, view: rawView, params, ses
   if (denied) {
     return (
       <div className="p02-live">
-        <Denied l={l} id="p02-denied" target={screenLocal(l, screenTitles.P02)} error={loadError} onRecheck={() => void load(true).then((ok) => { if (ok) setDenied(false); })} />
+        <Denied l={l} id="p02-denied" target={screenLocal(l, screenTitles.P02)} wholePage error={loadError} onRecheck={() => load(true).then((ok) => { if (!ok) return; loadDenied.current = false; setDenied(false); })} />
         {lostAccess && <p className="p02-lost-access" role="status">{r.lastActionLost(l)}</p>}
       </div>
     );

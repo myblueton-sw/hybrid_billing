@@ -13,7 +13,7 @@
 }
 .box-panel,
 .panel,
-:is(.ops-panel, .ir-actions, .approval-card, .infra-source-notice) {
+:is(.ops-panel, .ir-actions, .approval-card, .infra-source-notice, .b11-hold-record) {
   min-inline-size: 0;
   padding: var(--space-16);
   background: none;
@@ -28,7 +28,7 @@
   margin-block: var(--space-16);
 }
 .box-notice,
-:is(.connection-notice, .evidence-notice, .ir-notice, .rs-state, .ops-status, .p07-state, .service-status, .fin-note, .b11-note, .p05-notice, .live-note-rule, .infra-feedback, .live-preview-note, .p05-quiet-note, .work-policy-note, .o03-impact-note) {
+:is(.connection-notice, .evidence-notice, .ir-notice, .rs-state, .ops-status, .p07-state, .service-status, .fin-note, .b11-note, .p05-notice, .live-note-rule, .infra-feedback, .live-preview-note, .p05-quiet-note, .work-policy-note, .o03-impact-note, .b11-historical) {
   padding: var(--space-12) var(--space-16);
   background: var(--surface-muted);
   border: 0;

@@ -61,6 +61,12 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
     t(l, "Closing state", "마감 상태", "حالة الإقفال"),
     t(l, "Blocker / owner", "차단 / 담당", "العائق / المسؤول"),
   ];
+  const [filtersOpen] = useState(
+    () =>
+      typeof window === "undefined" ||
+      window.innerWidth > 640 ||
+      Object.values(filter).some(Boolean),
+  );
   const [selection, setSelection] = useState<{
       key: string;
       id: string;
@@ -181,7 +187,7 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
       )}
       {ready ? (
         <>
-          <details className="closing-filter-panel" open>
+          <details className="closing-filter-panel" open={filtersOpen}>
             <summary>{t(l, "Filters", "조회 조건", "عوامل التصفية")}</summary>
             <div className="closing-filters">
               <label>

@@ -1,4 +1,5 @@
 import { CreateDraft } from "./drafts/Create";
+import { DataNote } from "../../../../shared/DataNote";
 import { Denied, SignedOut, requeryBlock } from "../../../../shared/state-view/SignedOut";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 import { DraftOutcomes } from "./drafts/Outcomes";
@@ -261,14 +262,9 @@ function ApprovalScreen({
         }
       }}
     >
-      <details className="b09-help">
-        <summary>
-          {t(l, "About this screen", "이 화면 안내", "حول هذه الشاشة")}
-        </summary>
-        <p>
+      <DataNote>
           {dc(l,"help")}
-        </p>
-      </details>
+      </DataNote>
       {phase !== "unconnected" && view !== "delegation" && !denied && (
         <form
           className="b09-toolbar"

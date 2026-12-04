@@ -15,6 +15,7 @@ import { Mappings } from "./Mappings";
 import { History } from "./History";
 import { PageDenialFrame } from "../../../../shared/preservation/page-denial";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
+import { DataNote } from "../../../../shared/DataNote";
 import "../../../../shared/domain-screen-ui/work/screen.css";
 import "../../../identity/pages/users/live.css";
 import "../../../../shared/list/list-pattern.css";
@@ -49,11 +50,10 @@ export default function NormalizationService({ locale: l, view, params, session,
   return (
     <NoticeReset.Provider value={clearNotice}>
       <div className="remaining-security pv-live ik-live nz-live" data-section={section} dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
-        <PageDenialFrame l={l} target={screenLocal(l, screenTitles.S04)}>
+        <PageDenialFrame l={l} target={screenLocal(l, screenTitles.S04)} wholePage>
         <div className="live-toolbar"><h2 id="nz-title" tabIndex={-1}>{nc.title(l)}</h2></div>
-        <p className="pv-lead">{nc.lead(l)}</p>
         <p className="pv-note">{nc.separate(l)} <a className="ik-link" href={collectedHref()} onClick={(e) => { e.preventDefault(); onCollected(); }}>{nc.collected(l)}</a></p>
-        <p className="pv-note">{nc.memory(l)}</p>
+        <DataNote className="pv-note">{nc.memory(l)}</DataNote>
         <SubjectForm l={l} subject={subject} onChange={setSubject} />
         {notice && <div id="nz-notice" className="service-status" tabIndex={-1} role="status"><p>{notice}</p></div>}
         {section === "rows" && <Runs ctx={ctx} />}

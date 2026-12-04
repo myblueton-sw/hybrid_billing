@@ -481,6 +481,8 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
   const [notice, setNotice] = useState<Notice>(null);
   const [failure, setFailure] = useState<Failure>(null);
   const [denied, setDenied] = useState(false);
+  const loadDenied = useRef(false);
+  const groupSeq = useRef(0);
   const historyQ = (params.get("hq") ?? "").slice(0, 200);
   const setHistoryQ = (q: string) => onParams({ hq: q.trim() || null });
   const [historyMore, setHistoryMore] = useState(false);
@@ -537,7 +539,13 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
       return got;
     } catch (e) {
       if (n !== seq.current) return null;
-      if (e instanceof AdminError && e.failure === "denied") setDenied(true);
+      if (e instanceof AdminError && e.failure === "denied") {
+        loadDenied.current = true;
+        setDenied(true);
+      } else if (loadDenied.current) {
+        loadDenied.current = false;
+        setDenied(false);
+      }
       setLoadError(e);
       setStatus("error");
       return null;
@@ -550,7 +558,7 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
     return true;
   };
 
-  const loadChoices = useCallback(async () => {
+  const loadChoices = useCallback(async (): Promise<boolean> => {
     const n = ++choiceSeq.current;
     setChoicesFailed(false);
     setChoices(null);
@@ -558,10 +566,13 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
     try {
       const got = await readChoices(api, todayUTC(new Date()));
       if (n === choiceSeq.current) setChoices(got);
+      return false;
     } catch (e) {
-      if (n !== choiceSeq.current) return;
-      if (e instanceof AdminError && e.failure === "denied") setDenied(true);
+      if (n !== choiceSeq.current) return false;
+      const refused = e instanceof AdminError && e.failure === "denied";
+      if (refused) setDenied(true);
       setChoicesFailed(true);
+      return refused;
     }
   }, [api]);
 
@@ -622,7 +633,8 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
     }
     setTouched(step.touched);
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
-  const loadGroup = useCallback(async (id: string) => {
+  const loadGroup = useCallback(async (id: string): Promise<boolean> => {
+    const n = ++groupSeq.current;
     setGroup((g) => ({ ...g, status: "loading" }));
     try {
       let after = "";
@@ -634,10 +646,15 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
         if (!after) break;
       }
       const members = found ? await api.draftMembers(id, "", 50) : "missing";
+      if (n !== groupSeq.current) return false;
       setGroup({ status: draftLoad(found), draft: found, members: members === "missing" ? [] : members.members });
+      return false;
     } catch (e) {
-      if (e instanceof AdminError && e.failure === "denied") setDenied(true);
+      if (n !== groupSeq.current) return false;
+      const refused = e instanceof AdminError && e.failure === "denied";
+      if (refused) setDenied(true);
       setGroup({ status: draftLoad("error"), draft: null, members: [] });
+      return refused;
     }
   }, [api]);
   useEffect(() => { if (initial?.draft) void loadGroup(initial.draft); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -866,8 +883,16 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
     if (armed.run(place, pageScroller(), planOpener, true) === "restored") planOpener(place.anchor)?.focus({ preventScroll: true });
   });
 
+  const recheck = async () => {
+    const [got, choicesRefused, groupRefused] = await Promise.all([load(), loadChoices(), draftId ? loadGroup(draftId) : Promise.resolve(false)]);
+    if (!got || choicesRefused || groupRefused) return;
+    loadDenied.current = false;
+    setDenied(false);
+    present.retry();
+    if (history.key !== null) history.retry();
+  };
   if (denied) {
-    return <div className="live-users"><Denied l={l} id="o02-denied" target={screenLocal(l, screenTitles.O02)} error={loadError} onRecheck={() => void load().then((got) => { if (got) setDenied(false); })} /></div>;
+    return <div className="live-users"><Denied l={l} id="o02-denied" target={screenLocal(l, screenTitles.O02)} error={loadError} onRecheck={recheck} /></div>;
   }
 
   const adoptBase = () => {

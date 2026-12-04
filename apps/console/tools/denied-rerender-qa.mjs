@@ -43,16 +43,29 @@ try {
         await denied.waitFor({ timeout: 15000 }).catch((e) => { throw new Error(`${id} ${lang} ${width}: no denied state; page errors: ${errors.join(" | ") || "none"}; ${e.message.split("\n")[0]}`); });
         assert.equal(await page.locator(".command-diagnostics").count(), 0, id);
         assert.ok((await page.locator("main").innerText()).length > 0, id);
+        const whole = ["P01", "P02", "P03", "P04"].includes(id);
+        if (whole) {
+          assert.equal(await page.locator(".planning-tabs").isVisible(), false, `${id} tab bar hidden`);
+          assert.equal(await page.locator(".service-related").count(), 0, `${id} related work hidden`);
+        }
         answer = 503;
         await denied.locator(".state-view-actions button").click();
-        await page.waitForFunction((a) => !document.getElementById(a), anchor, { timeout: 15000 }).catch(() => {});
+        const cleared = await page.waitForFunction((a) => !document.getElementById(a), anchor, { timeout: 15000 }).then(() => true, () => false);
+        if (whole || id === "O02") {
+          assert.ok(cleared, `${id} recheck to a failed read leaves the denied state`);
+          await page.waitForFunction(() => document.activeElement?.tagName === "H1", null, { timeout: 5000 });
+        }
+        if (whole) {
+          assert.equal(await page.locator(".planning-tabs").isVisible(), true, `${id} tab bar back after the denial ends`);
+          if (id === "P01") assert.equal(await page.locator(".service-related").count(), 1, `${id} related work back after the denial ends`);
+        }
         assert.ok((await page.locator("main").innerText()).length > 0, `${id} after recheck`);
         assert.deepEqual(errors, [], id);
       }
       await page.close();
     }
   }
-  console.log("PASS: 11 live screens, EN and AR at 1440 and 390: denied state on a refused read, recheck to a failed read in the same mount, navigation between them, no page errors");
+  console.log("PASS: 11 live screens, EN and AR at 1440 and 390: denied state on a refused read, tab bar and related work hidden on P01-P04, recheck to a failed read in the same mount clears the denial on P01-P04 and O02, focuses the page heading and brings the tab bar back, navigation between them, no page errors");
 } finally {
   await browser.close();
 }

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
+import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
 import { actor, generationNumber, lostOf, timeKnown, type Basis } from "./live-model";
 import { k } from "./live-copy";
 
@@ -49,7 +50,7 @@ export function Known({ l, value, wrap = false }: { l: Locale; value: string; wr
 export function Code({ l, value, say }: { l: Locale; value: string; say: (l: Locale, s: string) => string }) {
   const text = say(l, value);
   if (text !== k.unknownCode(l, value)) return <>{text}</>;
-  return value ? <>{k.unknown(l)} ({ltr(value)})</> : <>{k.unknown(l)}</>;
+  return value ? <>{k.unknown(l)}<TechnicalRef l={l} code={value} /></> : <>{k.unknown(l)}</>;
 }
 
 export function Num({ l, n }: { l: Locale; n: number | null }) {

@@ -105,9 +105,13 @@ header.page-header h1 {
 .page-header-tag[data-cue="code"] {
   font-family: var(--hb-font-mono);
 }
-.page-header-description {
+.page-header > .page-header-description {
   margin: 0;
   max-inline-size: 72ch;
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+  font-weight: var(--weight-regular);
+  color: var(--text-muted);
 }
 .page-header-actions {
   display: flex;
@@ -130,4 +134,9 @@ header.page-header h1 {
   display: inline-flex;
   align-items: center;
   min-block-size: 44px;
+}
+@media (max-width: 399px) {
+  .page-header-crumbs li:last-child:not(:first-child) {
+    display: none;
+  }
 }

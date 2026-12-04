@@ -258,8 +258,116 @@
     text-align: end;
   }
 }
+@media (max-width: 640px) {
+  .focus-overview .table-wrap > table.focus-account-rows > tbody > tr {
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+    grid-template-areas:
+      "account money"
+      "provider count"
+      "sub sub"
+      "tenant tenant";
+    gap: var(--space-4) var(--space-12);
+  }
+  .focus-overview .table-wrap > table.focus-source-rows > tbody > tr:not([data-row-detail]) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+    grid-template-areas:
+      "month billed"
+      "provider effective"
+      "account account"
+      "evidence evidence";
+    gap: var(--space-4) var(--space-12);
+  }
+  .focus-overview .table-wrap > table.row-list > tbody > tr > [data-cell] {
+    grid-area: var(--cell-area);
+  }
+
+  .focus-overview .table-wrap > table.row-list > tbody > tr > [data-cell="account"]:is(th)::before {
+    content: none;
+  }
+  .focus-overview table.row-list [data-cell="account"] { --cell-area: account; }
+  .focus-overview table.row-list [data-cell="money"] { --cell-area: money; }
+  .focus-overview table.row-list [data-cell="provider"] { --cell-area: provider; }
+  .focus-overview table.row-list [data-cell="count"] { --cell-area: count; }
+  .focus-overview table.row-list [data-cell="sub"] { --cell-area: sub; }
+  .focus-overview table.row-list [data-cell="tenant"] { --cell-area: tenant; }
+  .focus-overview table.row-list [data-cell="month"] { --cell-area: month; }
+  .focus-overview table.row-list [data-cell="billed"] { --cell-area: billed; }
+  .focus-overview table.row-list [data-cell="effective"] { --cell-area: effective; }
+  .focus-overview table.row-list [data-cell="evidence"] { --cell-area: evidence; }
+  .focus-overview table.row-list :is([data-cell="money"], [data-cell="count"], [data-cell="billed"], [data-cell="effective"]) {
+    text-align: end;
+  }
+  .focus-overview table.row-list [data-cell="month"] bdi {
+    white-space: nowrap;
+  }
+  .focus-overview table.focus-source-rows [data-cell] > small {
+    display: inline;
+  }
+  .focus-overview table.focus-source-rows [data-cell] > small::before {
+    content: " · ";
+  }
+  .focus-overview table.row-list [data-cell="account"] > button {
+    font-weight: var(--weight-strong);
+    text-align: start;
+  }
+}
+@media (max-width: 359px) {
+  .focus-overview .table-wrap > table.focus-account-rows > tbody > tr {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "account" "money" "provider" "count" "sub" "tenant";
+  }
+  .focus-overview .table-wrap > table.focus-source-rows > tbody > tr:not([data-row-detail]) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "month" "billed" "effective" "provider" "account" "evidence";
+  }
+  .focus-overview table.row-list :is([data-cell="money"], [data-cell="count"], [data-cell="billed"], [data-cell="effective"]) {
+    text-align: start;
+  }
+}
 .focus-providers .focus-table :is(th, td) {
   vertical-align: middle;
+}
+@media (max-width: 400px) {
+  .focus-providers .focus-table table.focus-provider-rows,
+  .focus-providers .focus-table table.focus-provider-rows > tbody {
+    display: block;
+  }
+  .focus-providers .focus-table table.focus-provider-rows > thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .focus-providers .focus-table table.focus-provider-rows > tbody > tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: var(--space-4) var(--space-12);
+    padding-block: var(--space-8);
+    border-block-end: 1px solid var(--border-divider);
+  }
+  .focus-providers .focus-table table.focus-provider-rows > tbody > tr > :is(th, td) {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+  .focus-providers .focus-table table.focus-provider-rows > tbody > tr > th {
+    grid-column: 1 / -1;
+    text-align: start;
+  }
+  .focus-providers .focus-table table.focus-provider-rows > tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    content: attr(data-label) / "";
+    display: block;
+    color: var(--text-muted);
+    font-size: var(--text-14);
+    font-weight: var(--weight-strong);
+    line-height: var(--text-14-lh);
+  }
+  .focus-providers .focus-table table.focus-provider-rows > tbody > tr > td:first-of-type {
+    text-align: start;
+  }
 }
 .overview-dashboard.unified-overview .focus-providers .focus-table button {
   min-block-size: var(--control-h-compact);

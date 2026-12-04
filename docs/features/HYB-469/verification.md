@@ -1,7 +1,7 @@
 ---
 type: VerificationRecord
 title: HYB-469 verification
-description: Records the checks actually run for each HYB-469 step. Step 4d (compact mobile row lists with show-more, row-list table roles, one denied pattern, plain wording for internal codes, a header data-source badge with page purposes, the connections empty state and the 320 px header) passed unit tests, typecheck, build and the browser QA listed in its section. Step 4 (first part: header rows, U02 boxes, converged page boxes, denied states, one dialog backdrop, page primaries, destructive confirmations) passed unit tests, typecheck, build, artifact verification and the design check; its remaining parts are listed. Step 3 (shared table, box, notice and state rules, white canvas and the step 1 and step 2 carry-forwards) and its correction pass passed unit tests, typecheck, build, artifact verification and the design check. Step 3a (signed-out and session-ended states) passed unit tests, typecheck, build, artifact verification and the design check after one correction pass on the design and code review findings. Step 1 (shared tokens) passed unit tests with the new style guard, typecheck, build, artifact verification and the design check. Step 2 (one page header with a review cluster, one tab style, header session cluster) passed unit tests, typecheck, build, artifact verification and the design check. Rendered captures, reviews and owner screen verification are pending.
+description: Records the checks actually run for each HYB-469 step. Step 4e (recheck behaviour, whole-page denial chrome, page purposes for every screen, sample notes in About this data, drawer identity, compact U01 rows, closed U02 filters on phones, plain codes, unused denial copy) passed unit tests, typecheck, build and the browser QA listed in its section. Step 4d (compact mobile row lists with show-more, row-list table roles, one denied pattern, plain wording for internal codes, a header data-source badge with page purposes, the connections empty state and the 320 px header) passed unit tests, typecheck, build and the browser QA listed in its section. Step 4 (first part: header rows, U02 boxes, converged page boxes, denied states, one dialog backdrop, page primaries, destructive confirmations) passed unit tests, typecheck, build, artifact verification and the design check; its remaining parts are listed. Step 3 (shared table, box, notice and state rules, white canvas and the step 1 and step 2 carry-forwards) and its correction pass passed unit tests, typecheck, build, artifact verification and the design check. Step 3a (signed-out and session-ended states) passed unit tests, typecheck, build, artifact verification and the design check after one correction pass on the design and code review findings. Step 1 (shared tokens) passed unit tests with the new style guard, typecheck, build, artifact verification and the design check. Step 2 (one page header with a review cluster, one tab style, header session cluster) passed unit tests, typecheck, build, artifact verification and the design check. Rendered captures, reviews and owner screen verification are pending.
 status: draft
 ticket: HYB-469
 updated: 2026-12-03
@@ -11,6 +11,135 @@ sources:
 ---
 
 # HYB-469 verification
+
+## Step 4e: recheck behaviour, whole-page denial, purposes and notes
+
+Run in `/private/tmp/hyb4694e` on branch `feat/HYB-469-step4e` from `0235684c`, on the MacBook Pro (`machine:macbook_pro`), on 2026-12-03. `apps/console/node_modules` was linked entry by entry to the main checkout's installed packages (without `.vite` and `.vite-temp`) for the runs, then removed.
+
+### Changes
+
+- **Recheck clears a stale denial.** P01, P02, P03, P04 and O02 set the denied flag from each plans/page read (`setDenied(failure === "denied")`), so "Check access again" that ends in a 5xx shows the read failure and one that ends in an ended session shows the sign-in state. O02's recheck re-reads plans and, when that succeeds, choices (which re-runs the hierarchy adoption read), the member history (`present.retry`), the closed-plan history pager and the group draft.
+- **Focus after a recheck.** `Denied` remembers a press of its recheck; when it then unmounts, focus moves to the page `h1` (`focusPageHeading`, `tabindex="-1"` added if missing). This covers every screen that uses `Denied`.
+- **About panel Escape.** The keydown listener runs in the capture phase and stops propagation and the default action when it closes the panel.
+- **Row limit from one source.** `row-list-more.test.tsx` reads `table.css` and fails unless every `nth-child(n + N of …)` start equals `rowListLimit + 1`.
+- **Hook order.** `shared/hook-order.test.ts` (in `npm test`) parses every non-test `.ts`/`.tsx` file under `app`, `modules`, `shared`, `planning`, `service`, `extensions` and `profiles` with the TypeScript compiler and fails when a component or `use*` function calls a hook in a top-level statement after any statement that contains a `return` in its own body (nested functions and classes excluded). Its self-test covers the late hook, `React.useX`, nested functions and non-component helpers. The regex check in `denied-screens.test.ts` is removed. `eslint-plugin-react-hooks` is not installed in the console.
+- **Whole-page denial** (`shared/page-chrome.tsx`). `Denied wholePage` and `PageDenialFrame wholePage` mount `HidePageChrome`, which tells the shell (context `PageChrome`) to hide the tab bar and Related work until it unmounts. Applied where every tab reads through the same denied read: U01 (one FOCUS overview read for all tabs), P01–P04 live screens (one page read each), S03 intake (all reads behind `gate.IntakeRights`), S04 normalization (all behind `gate.NormalizeRights`) and S05 preservation (all `gate.View` on the preservation kind). Kept: B09 (the drafts and results tabs read other services) and the P04 preservation frame inside the retention page (the retention read may be permitted).
+- **Page purposes for every screen.** `planning/purposes.ts` now covers all 49 screens (28 added: L01–L03, U03, U04, O01–O03, B10, B11, I02–I04, R01, R02, A01, M02–M05, P01, P03, P05–P07, C01–C03); the entry shell shows them too. The test now requires a one-sentence purpose for every screen in `titles`.
+- **Notes into About this data.** Through `DataNote`: the U01 "Collected FOCUS samples · provenance · No FX conversion" line; the S04 collected rows provenance line; the B09, B10 and B11 synthetic notices (the per-card copies, the B09 per-row "Synthetic record" and the B10/B11 per-row "Synthetic" tags are removed); the S03, S04 normalization and S05 preservation memory notes (the S04 normalization lead, which repeated the page purpose, is removed); the finance intro (I01, I02, I03, I04, R01 and other `Intro` users) "Read service not connected · As-of and authorized scope: unknown" and its source sentence. The per-field "Read service not connected" under every "Unknown" in finance evidence lists is removed (the header badge says it once). B11's unconnected sentence no longer repeats "not connected" and says why the two linked screens help.
+- **Drawer and breadcrumb.** The drawer identity shows the workspace line, then the user in strong weight. Below 400 px the breadcrumb hides its last item (the page title, which the `h1` repeats), so only the parent shows.
+- **U01 compact rows** (`focus.css`, ≤ 640 px). Account rows: account ID and amount, provider and row count, subaccount, tenant; source rows: month and billed cost, provider · service and effective cost, account · subaccount, evidence class with its lineage button; labels inline, amounts end-aligned.
+- **U02 filters** start closed at 640 px and narrower unless a filter is set.
+- **Plain codes.** P01, P03, P04 and P05 `Code` show "Unknown" with the code in Technical reference (as P02 did). The normalization target reads "Sample charge format (not a FOCUS version)" with `synthetic-charge-target` in Technical reference.
+- **Copy cleanup.** Unused `deniedTitle`/`denied` entries removed from the installation, recovery, integrations, release-evidence, access, retention, contracts, changes and organizations live copy. Kept because still used: users and authentication (`failureText`), organizations `denied` (drafts notice), release-evidence `revoked`/`revokedTitle`, service-accounts `denied` (tests).
+- **Boxes.** `.b11-historical` joins the shared notice rule and `.b11-hold-record` the panel rule; their page borders and padding are removed.
+- **QA scripts.** `overview-qa` reads the basis line from `#data-source-notes`. `denied-rerender-qa` also asserts the hidden tab bar and Related work on P01–P04, and that a recheck ending in 503 leaves the denied state on P01–P04 and O02 with focus on the `h1`.
+- **Not changed.** Amounts and their precision (HYB-472), Overview and approvals structure (HYB-470/471), `tokens.css`, Go, permissions and API contracts.
+
+### Measurements
+
+U01 at 390 and 320 px with the collected-FOCUS reader (first account row / first source row / page height, px; before = `dist4694d` at `0235684c`):
+
+| Variant | Before | After |
+| --- | --- | --- |
+| EN 390 | 282 / 324 / 7,748 | 172 / 287 / 6,764 |
+| KO 390 | 262 / 324 / 7,493 | 172 / 264 / 6,508 |
+| AR 390 | 265 / 329 / 7,646 | 177 / 321 / 6,929 |
+| EN 320 | 363 / 446 / 9,285 | 218 / 424 / 9,233 |
+| KO 320 | 363 / 446 / 9,119 | 172 / 332 / 7,515 |
+| AR 320 | 369 / 453 / 9,376 | 201 / 417 / 9,495 |
+
+No document overflow in any variant. At 320 px the source rows gain little and the Arabic page is 119 px taller, because the end-aligned amount column wraps long amounts; see 4f. U02 at 390 px: filters closed, page 3,013 → 2,529 (EN) and 3,037 → 2,512 (AR).
+
+### Deviations
+
+- **Leading status words, card lists and the table migration (item 7) were not done**; they are listed for 4f. Only the two B11 boxes moved.
+- **Whole-page denial is applied by read, not by the brief's screen list alone.** B09 keeps its tabs because two of its tabs read other services.
+- **Focus moves to the heading whenever a pressed recheck ends the denied state**, including when the new state is a failure or sign-in prompt, rather than only after success; otherwise focus would fall to the document body.
+- **The finance `Intro` keeps its screen-specific sentence** under the page purpose; only the connection lines moved.
+- **Unknown codes inside sentences** (P02 `change`, the signer sentence, the deletion storage text, P04 counted population and decision record) still use the string form; they need a sentence-level slot for Technical reference (4f).
+
+### Strings for TW review
+
+Implementer drafts, not native or TW reviewed: the 28 new page purposes (en/ko/ar); "Sample charge format (not a FOCUS version)" (예제 과금 형식(FOCUS 버전 아님) / صيغة رسوم تجريبية (ليست إصدار FOCUS)); the B11 unconnected sentence.
+
+### Results
+
+| Check | Command (from `apps/console` unless noted) | Result |
+| --- | --- | --- |
+| Unit tests | `npm test` | PASS: 1,810 tests, 1,805 passed, 0 failed, 5 skipped |
+| Typecheck | `npx tsc --noEmit` | PASS |
+| Build | `npx vite build` (after the typecheck) | PASS; the existing chunk-size warning only |
+| Artifact hashes | `node tools/verify-build.mjs` | PASS: 440 hashes verified |
+| Design foundations | `npm run check --prefix tools/design` (repository root) | PASS: 8 immutable foundations |
+| Whitespace | `git diff --check` | PASS |
+| Comments | added lines scanned for `/*` and `//` | none |
+
+**Browser QA.** Bundle in `scratchpad/view/dist4694e`, served on port 8860 by a static server forwarding `/api/*` to the collected-FOCUS reader on port 8861 (`tools/focus_overview.py --local-operator --actor reader-company-north --port 8861 --ui-port 8860`, run from the main checkout because it reads its local `.env`). Playwright from the HawkEye checkout. Both processes stopped by PID afterwards.
+
+| Script | Result |
+| --- | --- |
+| `closing-qa.mjs` | PASS |
+| `overview-qa.mjs` | First run timed out at line 324 (foreign-scope error, load average about 30), the known instability from 4d; second run PASS |
+| `denied-rerender-qa.mjs` | PASS (EN, AR at 1440 and 390). On the base bundle it fails at "P01 tab bar hidden" |
+| `remaining-qa.mjs` | FAIL with only the known 162 "decorative colored borders rgb(27, 58, 92)" findings from the navy `button.primary` (recorded since 4c); no other finding |
+| `approval-read-qa`, `source-data-qa`, `collected-source-qa`, `evidence-qa`, `connections-qa` | Not run: they need the API or local-operator services, which write to shared local stores |
+
+### Remaining for 4f
+
+- Leading status words on state notices (about 170 usages).
+- Remaining card lists (`receipt-card`, `o03-field-cards`, `entry-card`, `b09-draft-line-cards`).
+- Table migration to `.data-table` column classes, B01–B09 first, then P01, S01–S06, M01; labelled row lists for B09, P01 and the other wide tables.
+- Unknown codes inside sentences (P02, P04) with a Technical reference slot; screen IDs in remaining copy.
+- Whole-page denial for O01–O03 and M01–M03 after checking which of their tabs share the denied read.
+- The U02 "Synthetic fixed snapshot" line in the scope row could move into About this data.
+- Explicit per-screen tab labels (TW); menu/title pairs, the B08 meaning and B11 naming (TW).
+
+### Recaptures owed (root)
+
+- A member denied on P01 with tabs and Related work hidden, then "Check access again" with the service failing (503): the read-failure box and focus on the heading. `#/installation?lang=en`, `lang=ar` (API service, member). Same for `#/organization-changes?lang=en`.
+- U01 denied as a member: no tab bar, no Related work: `#/home?lang=en`.
+- B09 denied: tabs still shown: `#/approvals?lang=en`.
+- About this data open on U01, B09, B11, I01 and S04 (collected rows) showing the moved notes: `#/home?lang=en`, `#/approvals?lang=en`, `#/credits-cases?lang=en`, `#/invoices?lang=en`, `#/source-data?lang=en`; Escape closes it while the menu drawer stays as it was.
+- U01 at 390 and 320 px (EN, KO, AR), account mapping and collected source rows: `#/home?lang=en`.
+- U02 at 390 px with the filters closed, then opened: `#/closing?lang=en`.
+- The drawer at 390 px signed in (workspace line, user in strong weight): `#/closing?lang=en`, then Menu.
+- The breadcrumb at 375 px (parent only) and 400 px (both): `#/approvals?lang=ko`.
+- Page purposes on the newly covered screens, e.g. `#/organizations?lang=ko`, `#/login?lang=ar`.
+- P04 unknown code with Technical reference closed and opened; the normalization target format: `#/source-data?lang=en` (normalization service).
+- B11 unconnected: `#/credits-cases?lang=en`.
+- The same pages with `review=1` in the hash query, e.g. `#/closing?lang=en&review=1`.
+
+### Correction pass (design B1 and should-fixes, code notes 1–5)
+
+- **B1 U01 at 320 px.** At 640 px and narrower, every U01 row-list cell puts its label above its value (the row header has none), the start column is `minmax(0, 1fr)` and the end column `minmax(0, max-content)`, and the charge month never breaks. At 359 px and narrower the account and source rows are one column (account/month, amounts, provider, count/subaccount, tenant/evidence), matching the shared one-column rule. The Provider composition table becomes a labelled row list at 400 px and narrower (provider on its own line, then "Billed cost" and "Rows" side by side), so the amount no longer runs into the Rows column.
+- **Measured** (first account row / first source row / page height, px; before = `0235684c`):
+
+| Variant | Before | After |
+| --- | --- | --- |
+| EN 390 | 282 / 324 / 7,748 | 228 / 298 / 7,461 |
+| KO 390 | 262 / 324 / 7,493 | 228 / 298 / 7,407 |
+| AR 390 | 265 / 329 / 7,646 | 233 / 305 / 7,554 |
+| EN 320 | 363 / 446 / 9,285 | 323 / 415 / 8,971 |
+| KO 320 | 363 / 446 / 9,119 | 323 / 415 / 8,826 |
+| AR 320 | 369 / 453 / 9,376 | 329 / 425 / 9,064 |
+
+  Narrowest start cell 168 px at 390 and 288 px (full row) at 320; provider · service at most two value lines in the first eight rows of every variant; no document overflow. U02 at 390 px with filters closed: 2,561 (EN), 2,520 (AR).
+- **Duplicate intros.** The finance `Intro` sentence (I01 "Inspect issuance responsibility…", R01 "Compare costs, sales and allocations…" and the other `Intro` users) and the B09, B10 and B11 "About this screen" disclosures move into About this data; the visible purpose line is the page header's.
+- **One purpose-line style.** `.page-header > .page-header-description` is 16/24, regular, `--text-muted`, at most 72ch; measured 16px/24px on U01 at 390 and 320 px in all three languages.
+- **Breadcrumb.** A crumb whose label equals the next crumb's is dropped, so "Reports › Reports" reads "Reports" (current page). Tested in `page-header.test.tsx`.
+- **Rule recorded.** An unconnected table keeps its inline unavailable notice ("Rows are unavailable until the read service is connected.") next to the header "Not connected" badge; only repetitions per field or per row were removed.
+- **Code note 4.** `Denied` keeps its focus-after-recheck flag only while the recheck's promise is pending plus 250 ms; P01–P04 and O02 now return their recheck promise. A recheck that does not return a promise keeps the previous behaviour.
+- **Code note 5.** `PageChrome` is a counter (`holdChrome(+1/−1)`, hidden while the count is above zero). `denied-rerender-qa` now asserts the tab bar comes back on P01–P04 after a recheck that leaves the denied state, and Related work on P01.
+- **Code note 2.** O02's recheck awaits plans, choices and the group draft together (`loadChoices` and `loadGroup` return whether they were refused) and clears the denial only when none was refused; then it re-runs the member history and closed-plan history, which re-deny through their own handlers if refused. `loadGroup` has a sequence guard.
+- **Code note 3.** P01–P04 and O02 clear the denied flag from a failed load only when that load set it (`loadDenied` ref); a denial set by a command or another read stays.
+- **Code note 1.** `hook-order.test.ts` also fails on hooks inside `if`/`else`, loops, `switch` cases, ternary branches and the right side of `&&`, `||` and `??`, and checks `memo`/`forwardRef` arrows and unnamed default exports. `useService()?.session.user ?? ""` is not flagged (self-test). The whole console passes.
+- **Results:** `npm test` 1,812 tests (1,807 pass, 0 fail, 5 skipped); `tsc` PASS; build PASS (bundle rebuilt into `scratchpad/view/dist4694e`); `verify-build` 440 hashes; design check PASS; `git diff --check` PASS; no comments added. `closing-qa` PASS; `overview-qa` PASS (one intermediate run failed "degraded ko 390: clipped focus-table" when the Provider table only gained padding; fixed by the row list above); `denied-rerender-qa` PASS.
+
+### Recaptures owed for the correction pass (root)
+
+- U01 at 320 and 390 px in EN, KO and AR, scrolled through Provider composition, Account mapping and Collected source rows: `#/home?lang=en` (and `ko`, `ar`).
+- R01, I01 and B11 at 1440 px EN with About this data closed and open: `#/reports?lang=en`, `#/invoices?lang=en`, `#/credits-cases?lang=en`.
+- The breadcrumb at 390 px KO: `#/approvals?lang=ko`.
 
 ## Step 4d: mobile length, row-list roles, denied pattern, plain codes and data-source badge
 
@@ -735,3 +864,5 @@ Step 4d reviews: design review FIX REQUIRED (P01/P02 old denied pattern; phone A
 - The About panel's Escape handler does not stop propagation.
 - Drawer: workspace and user on two lines with the user in strong weight; breadcrumb on phones may show only the parent.
 - Hide the tab bar and Related work when every tab depends on the same denied read.
+
+Step 4e reviews: design review FIX REQUIRED (U01 rows at 320 px broke one word per line) then PASS WITH NOTES on the correction pass at 6f46c560 (162 captures, no overflow). Code review PASS WITH NOTES at 8d3c629f; its notes 1-5 were applied in the correction pass. Added to 4f: hide a single breadcrumb that repeats the title on top-level screens; TW: B11 heading "unconnected" should read "not connected" and its purpose should not promise adjustments while the service is not connected.

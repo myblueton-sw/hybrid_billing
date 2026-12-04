@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { RowListMore, rowListLimit, useRowListMore } from "./RowListMore";
@@ -33,13 +34,20 @@ test("sample owner IDs read as sample owner names and other values stay unchange
   assert.equal(ownerLabel("en", "someone"), "someone");
 });
 
-test("page purposes exist only for known screens and are one sentence in every language", () => {
-  for (const id of ["U01", "U02", "S01", "S03", "B03", "B09", "M01", "P02", "P04", "I01"]) {
+test("every screen has a page purpose of one sentence in every language", () => {
+  for (const id of Object.keys(titles)) {
     assert.ok(id in titles, id);
     for (const l of ["en", "ko", "ar"] as const) {
       const text = purposeOf(l, id);
-      assert.ok(text && text.length > 10 && text.length < 160, `${id} ${l}`);
+      assert.ok(text && text.length > 10 && text.length < 160 && text.split(/[.。]\s/).length === 1, `${id} ${l}`);
     }
   }
   assert.equal(purposeOf("en", "ZZ9"), undefined);
+});
+
+test("the collapsed-list CSS hides rows from the one after rowListLimit", () => {
+  const css = readFileSync(new URL("./table.css", import.meta.url), "utf8");
+  const starts = [...css.matchAll(/tr:nth-child\(n \+ (\d+) of :not\(\[data-row-detail\]\)\)/g)].map((m) => Number(m[1]));
+  assert.ok(starts.length >= 2);
+  assert.deepEqual([...new Set(starts)], [rowListLimit + 1]);
 });

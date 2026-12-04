@@ -292,5 +292,4 @@ export const c = {
     t(l, "A view group is not ownership. Creating or editing a draft grants no access and changes no relationship. Members join only when a change plan is activated.",
       "조회 그룹은 소유권이 아닙니다. 초안을 만들거나 고쳐도 접근 권한이 부여되지 않고 관계도 바뀌지 않습니다. 변경 계획이 활성화되어야 구성원이 추가됩니다.",
       "مجموعة العرض ليست ملكية. إنشاء المسودة أو تعديلها لا يمنح أي صلاحية وصول ولا يغيّر أي علاقة. ينضم الأعضاء فقط عند تفعيل خطة تغيير."),
-  deniedTitle: (l: Locale) => t(l, "Relationship changes are not available to you", "관계 변경을 사용할 수 없습니다", "تغييرات العلاقات غير متاحة لك"),
 };

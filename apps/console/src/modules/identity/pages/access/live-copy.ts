@@ -221,9 +221,6 @@ export const a = {
     ),
   loading: (l: Locale) => t(l, "Loading access…", "권한 정보를 불러오는 중…", "جارٍ تحميل الصلاحيات…"),
   loadFailed: (l: Locale) => t(l, "Access could not be loaded", "권한 정보를 불러오지 못했습니다", "تعذّر تحميل الصلاحيات"),
-  deniedTitle: (l: Locale) => t(l, "You can't manage access here", "여기에서는 권한을 관리할 수 없습니다", "لا يمكنك إدارة الصلاحيات هنا"),
-  denied: (l: Locale) =>
-    t(l, "You do not have permission to manage access in this installation.", "이 설치 환경에서 권한을 관리할 권한이 없습니다.", "ليست لديك صلاحية إدارة الصلاحيات في هذا التثبيت."),
 };
 
 const actions: Record<string, [string, string, string]> = {

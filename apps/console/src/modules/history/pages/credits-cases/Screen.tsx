@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { DataNote } from "../../../../shared/DataNote";
 import { SignedOut, requeryBlock } from "../../../../shared/state-view/SignedOut";
 import type { Locale } from "../../../../shared/types";
 import {
@@ -213,19 +214,14 @@ export default function Screen({
         }
       }}
     >
-      <details className="b11-help">
-        <summary>
-          {t(l, "About this screen", "이 화면 안내", "حول هذه الشاشة")}
-        </summary>
-        <p>
+      <DataNote>
           {t(
             l,
             "Read credit, inquiry and payment evidence separately. This screen cannot create cases, send replies, apply credits, change due dates, record receipts or release holds. An inquiry or hold is not a payment exemption.",
             "크레딧·문의·지급 근거를 구분해 조회합니다. 문의 등록·답변 전송·크레딧 적용·지급 기한 변경·수납 확정·보류 해제를 실행하지 않습니다. 문의나 보류는 납부 의무 면제가 아닙니다.",
             "اقرأ أدلة الأرصدة والاستفسارات والسداد بشكل منفصل. لا تنشئ الشاشة استفسارات ولا ترسل ردوداً ولا تطبق أرصدة ولا تغيّر المواعيد أو تسجل إيصالات أو ترفع إجراءات تعليق. الاستفسار أو التعليق ليس إعفاءً من السداد.",
           )}
-        </p>
-      </details>
+      </DataNote>
       {phase !== "unconnected" && (
         <form
           className="b11-toolbar"
@@ -313,9 +309,9 @@ export default function Screen({
           <p>
             {t(
               l,
-              "The service that provides credit and inquiry records is not connected. This does not mean there are zero records.",
-              "크레딧·문의 기록을 제공하는 서비스가 연결되지 않아 목록을 표시할 수 없습니다. 크레딧·문의 기록이 0건이라는 뜻은 아닙니다.",
-              "الخدمة التي توفر سجلات الأرصدة والاستفسارات غير متصلة. هذا لا يعني أن عدد السجلات صفر.",
+              "No records can be listed yet; this does not mean there are zero records. Related approvals and billing application history have their own screens.",
+              "아직 기록을 표시할 수 없으며, 기록이 0건이라는 뜻은 아닙니다. 관련 승인과 청구 적용 이력은 각 화면에서 확인할 수 있습니다.",
+              "لا يمكن عرض السجلات بعد، وهذا لا يعني أن عددها صفر. للاعتمادات وسجل تطبيق الفوترة المرتبطة شاشات خاصة بها.",
             )}
           </p>
           <div className="b11-actions">

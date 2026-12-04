@@ -41,7 +41,7 @@ test("the intake, evidence, retention and normalization pages frame their reads 
     ["../../modules/sources/pages/normalized-runs/Screen.tsx", "S04"],
   ] as const) {
     const source = readFileSync(new URL(path, import.meta.url), "utf8");
-    assert.match(source, new RegExp(`<PageDenialFrame l=\\{l\\} target=\\{screenLocal\\(l, screenTitles\\.${screen}\\)\\}>`), screen);
+    assert.match(source, new RegExp(`<PageDenialFrame l=\\{l\\} target=\\{screenLocal\\(l, screenTitles\\.${screen}\\)\\}( wholePage)?>`), screen);
   }
 });
 

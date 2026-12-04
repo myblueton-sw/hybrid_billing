@@ -13,15 +13,18 @@ export function DataSource({ l, connected, detail }: { l: Locale; connected: boo
       if (refocus) node.querySelector("summary")?.focus();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && root.current?.open) close(root.current.contains(document.activeElement));
+      if (e.key !== "Escape" || !root.current?.open) return;
+      e.stopPropagation();
+      e.preventDefault();
+      close(root.current.contains(document.activeElement));
     };
     const onPointer = (e: PointerEvent) => {
       if (root.current && e.target instanceof Node && !root.current.contains(e.target)) close(false);
     };
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
     document.addEventListener("pointerdown", onPointer);
     return () => {
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("pointerdown", onPointer);
     };
   }, []);

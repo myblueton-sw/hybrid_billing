@@ -55,10 +55,14 @@ import logo from "../../../../packages/design-system/assets/logo/hb-lockup-color
 import "../planning/planning.css";
 import { guardUnload } from "../shared/unload-intent";
 import { clearPlaces, setPlaceFrame } from "../shared/list-place";
+import { PageChrome } from "../shared/page-chrome";
 const personas = ["all", "OP", "AM", "PR", "BL", "AP", "CP", "AU", "CU", "IA"];
 export default function App() {
   const serviceSession = useService();
   const [mobile, setMobile] = useState(() => window.innerWidth < 768);
+  const [chromeHolds, setChromeHolds] = useState(0);
+  const chromeHidden = chromeHolds > 0;
+  const holdChrome = useCallback((change: 1 | -1) => setChromeHolds((n) => Math.max(0, n + change)), []);
   useEffect(() => {
     const media = window.matchMedia("(max-width: 767px)");
     const update = () => setMobile(media.matches);
@@ -869,7 +873,7 @@ export default function App() {
                   />
                 )}
               />
-              {relatedScreens(screen.id).some((id) =>
+              {!chromeHidden && relatedScreens(screen.id).some((id) =>
                 allowed.some((s) => s.id === id),
               ) && (
                 <details className="service-related">
@@ -982,6 +986,7 @@ export default function App() {
                 className="tab-list planning-tabs"
                 style={
                   tabs.length === 0 ||
+                  chromeHidden ||
                   (liveService &&
                   !(
                     liveOverview ||
@@ -1076,8 +1081,10 @@ export default function App() {
                     : screenKey + ":" + tab + (liveService ? ":" + l : "")
                 }
               >
-                <ScreenBody live={live} screen={screen} l={l} params={params} tab={tab} audience={audience} mode={mode} scenario={scenario} scope={scope} portal={portal}
-                  objectId={route.objectId} serviceSession={serviceSession} onState={onState} setDirty={setDirty} canLeave={canLeave} />
+                <PageChrome.Provider value={holdChrome}>
+                  <ScreenBody live={live} screen={screen} l={l} params={params} tab={tab} audience={audience} mode={mode} scenario={scenario} scope={scope} portal={portal}
+                    objectId={route.objectId} serviceSession={serviceSession} onState={onState} setDirty={setDirty} canLeave={canLeave} />
+                </PageChrome.Provider>
               </div>
               <p className="planning-legacy-map" hidden={!developer}>
                 {local(l, [

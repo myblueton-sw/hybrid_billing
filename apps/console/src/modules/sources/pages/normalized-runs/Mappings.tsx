@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from "react";
+import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
 import { CommandPanel } from "../../../../shared/preservation/CommandPanel";
 import { pc } from "../../../../shared/preservation/copy";
 import { idPattern } from "../../../../shared/preservation/model";
@@ -64,7 +65,7 @@ function AdoptionView({ ctx, k }: { ctx: NormalizeContext; k: Key }) {
       {(a) => (
         <>
           <dl className="pv-facts nz-facts">
-            <div><dt>{nc.target(l)}</dt><dd><Mono v={a.target} /><span className="pv-sub">{nc.syntheticTarget(l)}</span></dd></div>
+            <div><dt>{nc.target(l)}</dt><dd>{nc.syntheticTarget(l)}<TechnicalRef l={l} code={a.target} /></dd></div>
             <div><dt>{nc.declared(l)}</dt><dd>{a.declared ? <Mono v={String(a.declared)} /> : nc.none(l)}</dd></div>
             <div><dt>{nc.adopted(l)}</dt><dd><Entry l={l} a={a.adopted} /></dd></div>
             <div><dt>{nc.pending(l)}</dt><dd><Entry l={l} a={a.pending} /></dd></div>

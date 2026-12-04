@@ -12,6 +12,7 @@ import { PageDenialFrame } from "../../../../shared/preservation/page-denial";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 import { SourceOriginals } from "./SourceOriginals";
 import type { AdminClient, Outcome } from "../../../../service/admin";
+import { DataNote } from "../../../../shared/DataNote";
 import "../../../../shared/domain-screen-ui/work/screen.css";
 import "../../../identity/pages/users/live.css";
 import "../../../../shared/list/list-pattern.css";
@@ -37,10 +38,10 @@ export default function Preservation({ locale: l, view, params, session, onSignO
   return (
     <NoticeReset.Provider value={clearNotice}>
       <div className="remaining-security pv-live" data-section={section} dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
-      <PageDenialFrame l={l} target={screenLocal(l, screenTitles.S05)}>
+      <PageDenialFrame l={l} target={screenLocal(l, screenTitles.S05)} wholePage>
       <div className="live-toolbar"><h2 id="pv-title" tabIndex={-1}>{pc.title(l)}</h2></div>
       <p className="pv-lead">{pc.lead(l)}</p>
-      <p className="pv-note">{pc.memoryNote(l)}</p>
+      <DataNote className="pv-note">{pc.memoryNote(l)}</DataNote>
       {notice && <div id="pv-notice" className="service-status" tabIndex={-1} role="status"><p>{notice}</p></div>}
       {section === "bundles" && <Bundles ctx={ctx} selected={selected} onSelect={setSelected} />}
       {section === "originals" && <SourceOriginals ctx={ctx} />}

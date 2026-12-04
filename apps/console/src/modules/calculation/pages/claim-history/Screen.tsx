@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { DataNote } from "../../../../shared/DataNote";
 import { SignedOut, requeryBlock } from "../../../../shared/state-view/SignedOut";
 import type { Locale } from "../../../../shared/types";
 import {
@@ -210,19 +211,14 @@ export default function Screen({
         }
       }}
     >
-      <details className="b10-help">
-        <summary>
-          {t(l, "About this screen", "이 화면 안내", "حول هذه الشاشة")}
-        </summary>
-        <p>
+      <DataNote>
           {t(
             l,
             "Inspect application records, coverage and external evidence. This screen cannot reserve, release, reverse, replace, submit, correct or pay. Scalar observations do not establish overlap protection or eligibility to rebill.",
             "적용 기록·적용 범위·외부 근거를 조회합니다. 예약·해제·적용 취소·대체·제출·정정·결제를 실행하지 않습니다. 수치만으로 중복 방지나 재청구 가능 여부를 확정하지 않습니다.",
             "افحص سجلات التطبيق والتغطية والأدلة الخارجية. لا تنفّذ الشاشة الحجز أو التحرير أو العكس أو الاستبدال أو الإرسال أو التصحيح أو الدفع. لا تثبت القيم العددية منع التداخل أو أهلية إعادة الفوترة.",
           )}
-        </p>
-      </details>
+      </DataNote>
       {phase !== "unconnected" && (
         <form
           className="b10-toolbar"

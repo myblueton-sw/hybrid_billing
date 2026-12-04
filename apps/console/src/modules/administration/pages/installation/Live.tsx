@@ -46,6 +46,7 @@ export default function LiveInstallation({ locale: l, view: rawView, params, ses
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [loadError, setLoadError] = useState<unknown>(null);
   const [denied, setDenied] = useState(false);
+  const loadDenied = useRef(false);
   const [signedOut, setSignedOut] = useState(false);
   const [notice, setNotice] = useState("");
   const [readComplete, setReadComplete] = useState(false);
@@ -73,7 +74,13 @@ export default function LiveInstallation({ locale: l, view: rawView, params, ses
       return true;
     } catch (e) {
       if (n !== seq.current || generation !== currentScope()) return false;
-      if (e instanceof AdminError && e.failure === "denied") setDenied(true);
+      if (e instanceof AdminError && e.failure === "denied") {
+        loadDenied.current = true;
+        setDenied(true);
+      } else if (loadDenied.current) {
+        loadDenied.current = false;
+        setDenied(false);
+      }
       if (e instanceof AdminError && e.failure === "unauthenticated") setSignedOut(true);
       setLoadError(e);
       setStatus("error");
@@ -104,7 +111,7 @@ export default function LiveInstallation({ locale: l, view: rawView, params, ses
   if (denied) {
     return (
       <div className="p01-live">
-        <Denied l={l} id="p01-denied" target={screenLocal(l, screenTitles.P01)} error={loadError} onRecheck={() => void load(true).then((ok) => { if (ok) setDenied(false); })} />
+        <Denied l={l} id="p01-denied" target={screenLocal(l, screenTitles.P01)} wholePage error={loadError} onRecheck={() => load(true).then((ok) => { if (!ok) return; loadDenied.current = false; setDenied(false); })} />
       </div>
     );
   }

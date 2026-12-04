@@ -1,4 +1,5 @@
 import type { Locale } from "../../../../shared/types";
+import { DataNote } from "../../../../shared/DataNote";
 import type { ClaimRecord } from "./contract";
 import {
   t,
@@ -52,7 +53,7 @@ export function CoverageValue({
   );
 }
 export function SyntheticNotice({ locale: l }: { locale: Locale }) {
-  return <p className="b10-synthetic">{synthetic(l)}</p>;
+  return <DataNote className="b10-synthetic">{synthetic(l)}</DataNote>;
 }
 function Facts({
   locale: l,
@@ -103,7 +104,6 @@ export default function ClaimCard({
         }
       }}
     >
-      <SyntheticNotice locale={l} />
       <header>
         <div>
           <h2 tabIndex={-1} data-b10-detail-heading>

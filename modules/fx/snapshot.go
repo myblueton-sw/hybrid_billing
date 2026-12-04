@@ -176,7 +176,7 @@ func (r *Registry) Prepare(workspace, id, preparer string, needs []Need) (Snapsh
 		}
 		return copySnapshot(s.snapshots[id].snapshot), nil
 	}
-	if s != nil && len(s.snapshots) >= r.limits.Snapshots {
+	if r.crowded(s) || s != nil && len(s.snapshots) >= r.limits.Snapshots {
 		return Snapshot{}, ErrLimit
 	}
 	entries, rated, held, err := r.resolveAll(s, copied, now)

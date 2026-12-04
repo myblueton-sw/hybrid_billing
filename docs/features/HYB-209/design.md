@@ -257,7 +257,10 @@ Installation actions: `maintain_fx_rates`, `approve_fx_rates`, `author_fx_polici
 | `fx.snapshot_prepare` (capture scope), `fx.snapshot_check` | `author_fx_policies` | yes | refuse |
 | `fx.snapshot_withdraw` (`snapshot`, `reason`) | `activate_fx` | yes | allow (stops an effect) |
 | `fx.posting_record` (`document`, `snapshot`) | `activate_fx` | yes | refuse |
+| `fx.quanta_set` (`currency_quanta`), `fx.offset_set` (`offset_minutes`) (root-accepted deviation in step 5b, for owner visibility) | `administer_installation` | yes | refuse |
 | `financial_policy.*` and `financial_authority.*` for stages `fx_policy_approval`, `fx_snapshot_approval` | as today | yes | as today |
+
+`fx.quanta_set` and `fx.offset_set` are installation configuration and need one person: under R7 a quanta change only moves approved versions toward holding with `quantum_mismatch` and never re-rounds issued amounts.
 
 Every mutating command has a rationale and step-up; the workspace and actor come from the session only. Refusal codes are bare: `invalid_request`, `not_found`, `permission_denied`, `revision_conflict`, `prerequisite_failed`, `self_approval_denied`, `evidence_stale`, `limit_exceeded`, `unsupported_capability`. Reads (`x-reads`, `administer_installation`): `GET /api/v1/fx/observations` (paged) and `/fx/observations/{key}` (revisions, fetch attempts, the reference value compared under R22); `/fx/calendars/{id}`; `/fx/policies` and `/fx/policies/{id}` (versions, digests, approval request and state); `/fx/snapshots` and `/fx/snapshots/{id}` (state, entries with per-need rate detail, approval, stale needs, bound candidates as `awaiting_reapproval` or `would_differ`, `viewer_rights`, `viewer_may_approve`); `/fx/fetches` (outcomes paged); `/fx/postings` (intents paged).
 

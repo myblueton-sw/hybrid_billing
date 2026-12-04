@@ -18,6 +18,7 @@ sources:
 | 3b Journal, restore and replay equality | 5361c90d | Financial and DBA, read-only, separate from the author | APPROVE WITH CONDITIONS |
 | 4 ConvertCharges | 5ab4eed6 | Financial, read-only, separate from the author | APPROVE WITH CONDITIONS |
 | 5a FX journal, settings, restore and reads | 72e2eadc (amended) | Tenant, DBA, public contract and security, read-only, separate from the author | APPROVE WITH CONDITIONS; `DropTorn` ordering fixed before merge |
+| 5b FX actions, commands, R22 and workspace bound | this step's commit | Tenant, security, financial and public contract, read-only, separate from the author | CHANGES REQUIRED (F1, F2) -> fixed; C3 recorded in the design |
 
 ## Step 1
 
@@ -224,3 +225,111 @@ The reviewer found that `load()` truncated an unterminated last line before chec
 - `-race` on `modules/fx`, `modules/fxsim`, `modules/appendjournal` and the server FX tests;
 - the targeted server tests;
 - 43 hand mutants including the torn-line ordering (42 killed, 1 equivalent, then removed).
+
+## Step 5b
+
+**Scope.**
+
+- Five installation actions (`maintain_fx_rates`, `approve_fx_rates`, `author_fx_policies`, `approve_fx_changes`, `activate_fx`), granted by the sample seed to `sample-admin` and `sample-admin-2` only.
+- Ten commands, all mutating with a rationale and step-up, on the fixed target `fx`, and resolved only in the boot workspace:
+  - `fx.observation_record`, `fx.observation_approve`, `fx.observation_void`, `fx.void_approve`;
+  - `fx.calendar_record`, `fx.calendar_approve`;
+  - `fx.policy_record`, `fx.policy_withdraw`;
+  - `fx.quanta_set` and `fx.offset_set` under `administer_installation` only.
+- R22 in `modules/fx`: `RecordBoundedObservation` and `ApproveBoundedObservation` compare under the registry lock and refuse `ErrDeviates`.
+- `Limits.Workspaces`, enforced by every write that opens a workspace.
+- Three settings, also recorded in the journal's settings record: `fx_workspaces`, `fx_manual_deviation_bps` and `fx_fetch_lookback_days`.
+- After `Failed()`, every FX read except status answers 503 `dependency_unavailable`.
+
+The list reads (observations paged, policies, fetches) and the R22 reference in the observation read are step 5c.
+
+**Conditions of step 5a.**
+
+- **Runtime quanta and offset.** `fx.quanta_set` and `fx.offset_set` need `administer_installation` and are journaled with the session user and the rationale. A quanta change marks the linked snapshots of every workspace (test with two workspaces). At start, a configured value is applied only when it differs from the last settings record, so a runtime value survives a restart with unchanged settings.
+- **Attribution.** Every observation, void, calendar and policy command writes through `recorder.as(user, rationale)`. Tests cover:
+  - the journal entries of each command;
+  - a write without attribution, which is refused `ErrNotRecorded` and changes neither the journal nor the registry.
+- **Reads after failure.** After `Failed()`, every read except status answers `dependency_unavailable`. Status answers `failed_outcome_unknown`.
+
+**Refusals.**
+
+| Condition | Answer |
+| --- | --- |
+| Another workspace, another target, a member, `sample-admin-3` on the FX rights | 403 `permission_denied` |
+| Approval of an observation by its recorder, of a void by its voider, or of a calendar revision by its author | 403 `self_approval_denied` |
+| A missing key, revision, calendar, policy version or calendar named by a policy | 422 `invalid_stage` |
+| A value beyond `fx_manual_deviation_bps` of its reference, a revision gap, an effective date before today, a limit, or a journal without room | 422 `prerequisite_failed` |
+| A changed repeat | 409 `revision_conflict` |
+| No evidence, a `feed` origin, `previous_recorded`, recorded-days averaging, a malformed weekend, quanta table or offset | 422 `invalid_request` |
+
+**Deviations (author).**
+
+- **Not found.** The design names `not_found`. The command registry answers a target that does not resolve with 403 `permission_denied`, and an item named in the body that is missing answers `invalid_stage`, as vmhistory proposals do. Neither path can reach another workspace's items, because commands resolve only in the boot workspace.
+- **Finding code.** `deviates_from_reference` is logged (`fx_finding`) but is not in the refusal body; refusal bodies carry no finding codes.
+- **Command value size.** One command value is at most 4,096 bytes, so `fx.calendar_record` carries at most about 370 holidays. The default `fx_holidays` of 200 fits.
+- **Approvers.** A calendar approval through a command records one approver, the session user. The approval reference is the command's operation identifier.
+- **R22 reference.**
+  - The feed reference is the latest feed revision of the same key in state `recorded` or `approval_recorded`.
+  - Otherwise, the reference is the top revision in one of those states on the nearest earlier date within `fx_fetch_lookback_days`.
+  - Approval re-checks R22, so a value recorded before its reference existed cannot be approved.
+  - Replay does not re-check.
+- **Command count.** `fx.quanta_set` and `fx.offset_set` answer the step 5a condition and are now in the design's command table (4.12) as a root-accepted deviation, so the ticket's FX commands become 25.
+- **`fx_provider`.** Not added in this step; it belongs to step 6. R22 does not depend on it.
+
+**Residuals.**
+
+- A quanta change carries the marks of every workspace in one record. When the snapshots of all workspaces together exceed the line limit, the change is refused. This cannot happen with `fx_workspaces` at 1 and `fx_snapshots` at most 3,000.
+- `fx_workspaces` above 1 still needs the step 5a re-check of status exposure and 404 equality.
+
+**Checks.** Author:
+
+- gofmt, vet, build, and the linux/386 build and vet;
+- `-race` on `modules/fx`, `modules/fxsim`, `modules/appendjournal`, `modules/auth`, `modules/gate` and the server FX tests;
+- targeted server tests: FX, OpenAPI, golden, seed, step-up, rights, settings, hold, source, literal, catalogue, installation, bulk and revocation;
+- 45 hand mutants over the commands, rights, refusals, R22, the workspace bound, restart precedence and reads after failure, all killed. Five survived the first pass and are killed by tests added in this step: a field-named offset refusal, a signed weekend day, a manual value per hundred, and the runtime-settings test, which the `FX` filter had not selected.
+
+## Step 5b review outcome
+
+**Verdict.** Tenant, security, financial and public contract review: CHANGES REQUIRED, with two defects. Both are fixed in this step.
+
+**F1. R22 masking.** The earlier-date reference looked only at each date's top revision. A pending or void top revision therefore hid the approved revision beneath it, and a missing reference let any value through.
+
+- **Fix.** Each date's revisions are now scanned from newest to oldest, and the first `recorded` or `approval_recorded` revision is the reference.
+- **Decision.** A void top revision falls back to the approved revision beneath it. This is the stricter choice: it refuses more values, and it matches "the last approved value on an earlier date".
+- **Tests.**
+  - A pending revision on the reference date does not remove the reference.
+  - A void top revision falls back to the approved one.
+  - The reviewer's probe is refused `ErrDeviates` both at recording and at approval.
+
+**F2. Quanta and offset lost on a failed start.** The settings record was appended before `SetQuanta` and `SetOffset`. A failure between the two left the next start silently on the old table.
+
+- **Fix.** A settings record whose quanta or offset differs from the previous settings record leaves that value owed until a quanta or offset command follows it. At start, a value that is still owed is applied when the registry differs from it.
+- **Unchanged.** A runtime command still clears the owed value, so it survives a restart with unchanged settings.
+- **Test.** The test simulates a start that stopped after the settings record. The next start puts the configured table and offset in force, and a further restart writes nothing.
+
+**C3.** `fx.quanta_set` and `fx.offset_set` are recorded in design 4.12 with these properties, as a root-accepted deviation for owner visibility:
+
+- right `administer_installation`, one person (installation configuration);
+- hold `refuse`;
+- under R7, a quanta change only moves approved versions toward holding with `quantum_mismatch` and never re-rounds issued amounts.
+
+**Recorded deviations.**
+
+- The design's `not_found` is answered as 403 `permission_denied` when the target does not resolve. A missing item named in the body is answered as 422 `invalid_stage`.
+- A calendar command carries at most about 370 holidays. Keep `fx_holidays` within that, or add a multi-part calendar command.
+
+**Conditions.**
+
+- **Step 5c.**
+  - The observation read shows the R22 reference actually used and the source of the finding.
+  - Before `fx_workspaces` goes above 1, repeat the 404-equality and status-exposure checks.
+- **Step 6 and later.**
+  - Policy request, approval and activation use `approve_fx_changes` and `activate_fx`, and refuse the author and the requester (R12).
+  - Snapshot release is gated by R26 and `fx_provider`.
+
+**Result-authority golden.**
+
+- The pending-history, applied-history and ceilings hashes move because of the ten seeded FX grants (five actions for two administrators), as in earlier steps that added seeded grants.
+- Checked on `ecdb7755` with the FX seed call removed: the tree reproduces exactly the hashes origin/main itself now produces.
+- origin/main at `ecdb7755` fails this test on its own, because the HYB-207 step 6b formula grants were not repinned.
+- The new pins include both the formula and the FX grants.

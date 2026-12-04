@@ -191,7 +191,7 @@ func (r *Registry) RecordFetchOutcome(workspace string, in FetchOutcome) (FetchA
 	if in.Attempt > len(made)+1 {
 		return FetchAttemptView{}, ErrRejected
 	}
-	if len(made) >= r.limits.Attempts || (len(made) == 0 && s != nil && len(s.fetches) >= r.limits.Keys) {
+	if r.crowded(s) || len(made) >= r.limits.Attempts || (len(made) == 0 && s != nil && len(s.fetches) >= r.limits.Keys) {
 		return FetchAttemptView{}, ErrLimit
 	}
 	var rev *revision

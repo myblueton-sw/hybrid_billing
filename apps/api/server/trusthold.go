@@ -373,6 +373,17 @@ var holdTable = map[string]holdRule{
 	"formula.draft":    {holdRefuse, reasonChange},
 	"formula.check":    {holdRefuse, reasonChange},
 	"formula.withdraw": {holdAllow, reasonStop},
+
+	"fx.observation_record":  {holdRefuse, reasonChange},
+	"fx.observation_approve": {holdRefuse, reasonChange},
+	"fx.observation_void":    {holdAllow, reasonStop},
+	"fx.void_approve":        {holdAllow, reasonStop},
+	"fx.calendar_record":     {holdRefuse, reasonChange},
+	"fx.calendar_approve":    {holdRefuse, reasonChange},
+	"fx.policy_record":       {holdRefuse, reasonChange},
+	"fx.policy_withdraw":     {holdAllow, reasonPending},
+	"fx.quanta_set":          {holdRefuse, reasonChange},
+	"fx.offset_set":          {holdRefuse, reasonChange},
 }
 
 var holdRoutes = map[string]holdRule{

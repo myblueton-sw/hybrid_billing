@@ -154,6 +154,10 @@ func viewRevision(rev *revision) RevisionView {
 }
 
 func (r *Registry) RecordObservation(workspace string, in ObservationInput) (RevisionView, error) {
+	return r.recordObservation(workspace, in, nil)
+}
+
+func (r *Registry) recordObservation(workspace string, in ObservationInput, bound *Bound) (RevisionView, error) {
 	canonical, formed := r.positive(in.Value)
 	evidenced := (in.Origin == OriginFeed) == (in.Evidence == "") && (in.Evidence == "" || validID(in.Evidence))
 	if !validID(workspace) || !validKey(in.Key) || in.Revision < 1 || in.Revision > maxRevision || !units[in.Unit] ||
@@ -180,7 +184,10 @@ func (r *Registry) RecordObservation(workspace string, in ObservationInput) (Rev
 	if in.Revision > len(revisions)+1 {
 		return RevisionView{}, ErrRejected
 	}
-	if len(revisions) >= r.limits.Revisions || (len(revisions) == 0 && s != nil && len(s.keys) >= r.limits.Keys) {
+	if bound != nil && r.deviates(s, in, *bound) {
+		return RevisionView{}, ErrDeviates
+	}
+	if r.crowded(s) || len(revisions) >= r.limits.Revisions || (len(revisions) == 0 && s != nil && len(s.keys) >= r.limits.Keys) {
 		return RevisionView{}, ErrLimit
 	}
 	state := ObservationRecorded
@@ -215,6 +222,10 @@ func (r *Registry) topMarks(workspace string, key Key, number int) []Mark {
 }
 
 func (r *Registry) RecordObservationApproval(workspace string, key Key, number int, approver, reference string) (RevisionView, error) {
+	return r.approveObservation(workspace, key, number, approver, reference, nil)
+}
+
+func (r *Registry) approveObservation(workspace string, key Key, number int, approver, reference string, bound *Bound) (RevisionView, error) {
 	if !validID(workspace) || !validKey(key) || number < 1 || number > maxRevision || !validID(approver) || !validID(reference) {
 		return RevisionView{}, ErrInvalid
 	}
@@ -232,6 +243,9 @@ func (r *Registry) RecordObservationApproval(workspace string, key Key, number i
 	}
 	if rev.state != ObservationAwaiting || approver == rev.input.Recorder {
 		return RevisionView{}, ErrRejected
+	}
+	if bound != nil && rev.input.Origin != OriginFeed && r.deviates(r.workspaces[workspace], rev.input, *bound) {
+		return RevisionView{}, ErrDeviates
 	}
 	marks := r.topMarks(workspace, key, number)
 	if err := r.note(Op{Kind: OpObservationApproval, At: now, Workspace: workspace, Key: keyRef(key), Number: number, Actor: approver, Reference: reference, Marks: marks}); err != nil {
@@ -421,7 +435,7 @@ func (r *Registry) RecordPolicyVersion(workspace, id string, attrs PolicyAttribu
 	if effective.Before(r.recordingDate(now)) || !r.quantumFits(attrs.Target, in) {
 		return VersionView{}, ErrRejected
 	}
-	if (p == nil && s != nil && len(s.policies) >= r.limits.Policies) || (p != nil && len(p.versions) >= r.limits.Versions) {
+	if r.crowded(s) || (p == nil && s != nil && len(s.policies) >= r.limits.Policies) || (p != nil && len(p.versions) >= r.limits.Versions) {
 		return VersionView{}, ErrLimit
 	}
 	marks := r.placeMarks(workspace, at, effective)

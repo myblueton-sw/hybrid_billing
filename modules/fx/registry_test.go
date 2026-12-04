@@ -34,6 +34,7 @@ func TestNewRegistry(t *testing.T) {
 		"calendars": func(l *Limits) { l.Calendars = 0 }, "calendars high": func(l *Limits) { l.Calendars = 1001 },
 		"holidays": func(l *Limits) { l.Holidays = 0 }, "holidays high": func(l *Limits) { l.Holidays = 1001 },
 		"attempts": func(l *Limits) { l.Attempts = 0 }, "attempts high": func(l *Limits) { l.Attempts = 21 },
+		"workspaces": func(l *Limits) { l.Workspaces = 0 }, "workspaces high": func(l *Limits) { l.Workspaces = 4097 },
 	}
 	for name, change := range cases {
 		limits := testLimits()
@@ -42,11 +43,11 @@ func TestNewRegistry(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	top := Limits{Keys: 1000000, Revisions: 1000, Policies: 100000, Versions: 10000, Needs: 10000, Snapshots: 100000, Lines: 100000, Digits: 10000, Page: 1000, Calendars: 1000, Holidays: 1000, Attempts: 20}
+	top := Limits{Keys: 1000000, Revisions: 1000, Policies: 100000, Versions: 10000, Needs: 10000, Snapshots: 100000, Lines: 100000, Digits: 10000, Page: 1000, Calendars: 1000, Holidays: 1000, Attempts: 20, Workspaces: 4096}
 	if _, err := NewRegistry(testProfile(t), top, clock); err != nil {
 		t.Fatalf("bounds: %v", err)
 	}
-	low := Limits{Keys: 1, Revisions: 1, Policies: 1, Versions: 1, Needs: 1, Snapshots: 1, Lines: 1, Digits: 1, Page: 1, Calendars: 1, Holidays: 1, Attempts: 1}
+	low := Limits{Keys: 1, Revisions: 1, Policies: 1, Versions: 1, Needs: 1, Snapshots: 1, Lines: 1, Digits: 1, Page: 1, Calendars: 1, Holidays: 1, Attempts: 1, Workspaces: 1}
 	if _, err := NewRegistry(testProfile(t), low, clock); err != nil {
 		t.Fatalf("ones: %v", err)
 	}
@@ -122,7 +123,7 @@ func TestRecordObservation(t *testing.T) {
 	if _, err := r.RecordObservation("ws", full); kind(err) != "limit" {
 		t.Fatalf("a full key: %v", err)
 	}
-	small, _ := NewRegistry(testProfile(t), Limits{Keys: 1, Revisions: 3, Policies: 1, Versions: 1, Needs: 1, Snapshots: 1, Lines: 1, Digits: 60, Page: 1, Calendars: 1, Holidays: 1, Attempts: 1}, func() time.Time { return setup })
+	small, _ := NewRegistry(testProfile(t), Limits{Keys: 1, Revisions: 3, Policies: 1, Versions: 1, Needs: 1, Snapshots: 1, Lines: 1, Digits: 60, Page: 1, Calendars: 1, Holidays: 1, Attempts: 1, Workspaces: 2}, func() time.Time { return setup })
 	if _, err := small.RecordObservation("ws", good); err != nil {
 		t.Fatal(err)
 	}
@@ -133,6 +134,9 @@ func TestRecordObservation(t *testing.T) {
 	}
 	if _, err := small.RecordObservation("ws2", other); err != nil {
 		t.Fatalf("another workspace has its own room: %v", err)
+	}
+	if _, err := small.RecordObservation("ws3", other); kind(err) != "limit" {
+		t.Fatalf("a workspace beyond Limits.Workspaces: %v", err)
 	}
 	revisions, err := r.Observation("ws", good.Key)
 	if err != nil || len(revisions) != 3 || revisions[2].Value != "1360" || revisions[0].Value != "1350" {
@@ -381,7 +385,7 @@ func TestRecordPolicyVersion(t *testing.T) {
 	if _, err := r.Policy("ws", ""); kind(err) != "invalid" {
 		t.Fatal("read form")
 	}
-	small, _ := NewRegistry(testProfile(t), Limits{Keys: 1, Revisions: 1, Policies: 1, Versions: 1, Needs: 1, Snapshots: 1, Lines: 1, Digits: 60, Page: 1, Calendars: 1, Holidays: 1, Attempts: 1}, func() time.Time { return setup })
+	small, _ := NewRegistry(testProfile(t), Limits{Keys: 1, Revisions: 1, Policies: 1, Versions: 1, Needs: 1, Snapshots: 1, Lines: 1, Digits: 60, Page: 1, Calendars: 1, Holidays: 1, Attempts: 1, Workspaces: 1}, func() time.Time { return setup })
 	if _, err := small.RecordPolicyVersion("ws", "a", a, good); err != nil {
 		t.Fatal(err)
 	}
@@ -643,7 +647,7 @@ func TestPrepareRefusals(t *testing.T) {
 	if _, err := ready(r).Prepare("ws", "run", "preparer", reordered); kind(err) != "conflict" {
 		t.Fatalf("the same needs in another order: %v", err)
 	}
-	small, _ := NewRegistry(testProfile(t), Limits{Keys: 1, Revisions: 1, Policies: 1, Versions: 1, Needs: 1, Snapshots: 1, Lines: 1, Digits: 60, Page: 1, Calendars: 1, Holidays: 1, Attempts: 1}, func() time.Time { return setup })
+	small, _ := NewRegistry(testProfile(t), Limits{Keys: 1, Revisions: 1, Policies: 1, Versions: 1, Needs: 1, Snapshots: 1, Lines: 1, Digits: 60, Page: 1, Calendars: 1, Holidays: 1, Attempts: 1, Workspaces: 1}, func() time.Time { return setup })
 	if _, err := ready(small).Prepare("ws", "a", "preparer", []Need{n}); err != nil {
 		t.Fatal(err)
 	}
@@ -653,7 +657,7 @@ func TestPrepareRefusals(t *testing.T) {
 	if _, err := ready(small).Prepare("ws", "b", "preparer", []Need{n}); kind(err) != "limit" {
 		t.Fatalf("a full workspace: %v", err)
 	}
-	tiny, _ := NewRegistry(testProfile(t), Limits{Keys: 9, Revisions: 1, Policies: 9, Versions: 1, Needs: 2, Snapshots: 9, Lines: 1, Digits: 4, Page: 1, Calendars: 1, Holidays: 1, Attempts: 5}, func() time.Time { return setup })
+	tiny, _ := NewRegistry(testProfile(t), Limits{Keys: 9, Revisions: 1, Policies: 9, Versions: 1, Needs: 2, Snapshots: 9, Lines: 1, Digits: 4, Page: 1, Calendars: 1, Holidays: 1, Attempts: 5, Workspaces: 4}, func() time.Time { return setup })
 	policyVersion(t, tiny, "usd", attrs(LevelContract, "con-1", "USD", "KRW"), dated(1, "2026-01-01", ConstructionDirect))
 	feed(t, tiny, key("USD", "KRW", "2026-11-10"), 1, 1, "13500.5")
 	if _, err := ready(tiny).Prepare("ws", "a", "preparer", []Need{need("s", "KRW", "KRW", "2026-11-10"), n}); kind(err) != "limit" {
@@ -777,7 +781,7 @@ func TestTheSourceUsesNoFloatingPointAndHasNoComments(t *testing.T) {
 			}
 		}
 	}
-	if sources != 11 {
+	if sources != 12 {
 		t.Errorf("%d source files scanned", sources)
 	}
 }

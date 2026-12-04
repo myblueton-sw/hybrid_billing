@@ -60,6 +60,30 @@ func chargebackParties(src bindingSource, workspace string, profile organization
 	return err == nil && entity == revision.CustomerID
 }
 
+func revisionParties(src bindingSource, workspace string, profile organizations.BillingProfile, revision organizations.ContractRevision) string {
+	switch {
+	case profile.Path == organizations.ExternalInvoice && (profile.BuyerID != revision.CustomerID || revision.SellerID != "" && profile.IssuerID != revision.SellerID):
+		return bindingInvoiceParties
+	case profile.Path == organizations.InternalChargeback && !chargebackParties(src, workspace, profile, revision):
+		return bindingChargebackParties
+	}
+	return ""
+}
+
+type withRevisions struct {
+	bindingSource
+	added []organizations.ContractRevision
+}
+
+func (w withRevisions) ContractRevision(workspaceID, contractID string, revision uint64) (organizations.ContractRevision, error) {
+	for _, added := range w.added {
+		if added.WorkspaceID == workspaceID && added.ContractID == contractID && added.Revision == revision {
+			return added, nil
+		}
+	}
+	return w.bindingSource.ContractRevision(workspaceID, contractID, revision)
+}
+
 func bindingRule(src bindingSource, workspace, contract, profileID string, events []contracts.Event) string {
 	profile, _, err := src.BillingProfile(workspace, profileID)
 	if err != nil || profile.WorkspaceID != workspace || profile.State != organizations.Active ||
@@ -71,11 +95,8 @@ func bindingRule(src bindingSource, workspace, contract, profileID string, event
 		return bindingRevision
 	}
 	for _, revision := range revisions {
-		switch {
-		case profile.Path == organizations.ExternalInvoice && (profile.BuyerID != revision.CustomerID || revision.SellerID != "" && profile.IssuerID != revision.SellerID):
-			return bindingInvoiceParties
-		case profile.Path == organizations.InternalChargeback && !chargebackParties(src, workspace, profile, revision):
-			return bindingChargebackParties
+		if rule := revisionParties(src, workspace, profile, revision); rule != "" {
+			return rule
 		}
 	}
 	space, _, err := src.Workspace(workspace)
@@ -92,13 +113,17 @@ func (s *Server) bindingOf(m *contractMeta, events []contracts.Event) contractBi
 	return contractBinding{State: bindingBound}
 }
 
-func (s *Server) requireBound(m *contractMeta, seq uint64) error {
-	events, err := s.lifecycles.Lifecycle(m.workspace, m.id, seq)
-	if err != nil {
-		return refuse(commands.DependencyUnavailable)
-	}
+func (s *Server) requireBound(m *contractMeta, events []contracts.Event) error {
 	if !s.bindingOf(m, events).bound() {
 		return refuse(commands.PrerequisiteFailed)
 	}
 	return nil
+}
+
+func lowersBilling(kind contracts.Kind) bool {
+	return kind == contracts.End || kind == contracts.Suspend
+}
+
+func withdrawalLowersBilling(withdrawn contracts.Kind) bool {
+	return withdrawn == contracts.Resume
 }

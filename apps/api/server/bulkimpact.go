@@ -49,6 +49,11 @@ var proposalStores = []proposalStore{
 			visit(proposer)
 		}
 	}},
+	{"contract_proposals", "contract", false, func(s *Server, visit func(string)) {
+		for _, p := range s.contracts.pendingProposals(s.bootWorkspace) {
+			visit(p.proposer)
+		}
+	}},
 	{"intake_proposals", "intake", false, func(s *Server, visit func(string)) {
 		for _, id := range s.intakeBook.order() {
 			if r := s.intakeBook.records[id]; r.state == intakePending && r.workspace == s.bootWorkspace {

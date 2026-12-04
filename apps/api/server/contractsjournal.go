@@ -24,12 +24,17 @@ const (
 	contractEvidenceMax    = 4 << 10
 	contractStartMaximum   = 4 << 10
 	contractTermsMaximum   = 24 << 10
+	contractModuleFloor    = 4 << 10
+	contractFixedBytes     = 1 << 20
+	contractSettingsMax    = 512
+	contractSettingsLimit  = 1024
 )
 
 var (
-	errContractTooLarge     = errors.New("the contract record exceeds its maximum encoded size")
-	errContractReserve      = errors.New("the contract record would enter the journal byte reserve")
-	errContractUnattributed = errors.New("a contract write without an actor and reason")
+	errContractTooLarge      = errors.New("the contract record exceeds its maximum encoded size")
+	errContractReserve       = errors.New("the contract record would enter the journal byte reserve")
+	errContractUnattributed  = errors.New("a contract write without an actor and reason")
+	errContractJournalFailed = errors.New("the contracts journal failed")
 )
 
 type contractJournalSettings struct {
@@ -72,6 +77,7 @@ type contractEntry struct {
 	Op        *contracts.Op    `json:"op,omitzero"`
 	Contract  *contractRecord  `json:"contract,omitzero"`
 	Revisions []revisionRecord `json:"revisions,omitzero"`
+	Proposal  *proposalRecord  `json:"proposal,omitzero"`
 }
 
 type contractJournal struct {
@@ -80,6 +86,7 @@ type contractJournal struct {
 	reserve int64
 	batch   int
 	next    *contractEntry
+	failed  bool
 }
 
 func (s AccessSettings) contractJournalSettings() contractJournalSettings {
@@ -92,14 +99,19 @@ func contractBatchMaximum(batch int) int64 {
 	return contractBatchBase + int64(batch)*contractBatchPerEvent
 }
 
+func contractModuleRecord(batch int) int64 {
+	return max(contractBatchMaximum(batch), contractModuleFloor) + contractLineOverhead
+}
+
 func (s AccessSettings) contractError() string {
 	contracts := int64(s.ContractWorkspaces) * int64(s.ContractContracts)
-	batch := contractBatchMaximum(s.ContractBatch)
+	module := contractModuleRecord(s.ContractBatch)
+	proposal := int64(contractTermsMaximum + contractLineOverhead)
 	reserve := int64(s.ContractJournalReserveMiB) * mib
 	switch {
-	case reserve < contracts*int64(s.ContractReserve)*batch:
+	case reserve < contracts*int64(s.ContractReserve)*module:
 		return "contract_journal_reserve_mib"
-	case contracts*(int64(s.ContractWrites+s.ContractReserve)*batch+int64(s.ContractProposals)*contractTermsMaximum)+reserve > int64(s.ContractJournalMiB)*mib:
+	case contracts*(int64(s.ContractWrites+s.ContractReserve)*module+int64(s.ContractProposals)*proposal)+contractFixedBytes+reserve > int64(s.ContractJournalMiB)*mib:
 		return "contract_journal_mib"
 	}
 	return ""
@@ -126,7 +138,7 @@ func (r revisionRecord) revision() organizations.ContractRevision {
 
 func (j *contractJournal) maximum(entry contractEntry) int {
 	switch {
-	case len(entry.Revisions) > 0:
+	case len(entry.Revisions) > 0, entry.Proposal != nil && entry.Proposal.Terms != nil:
 		return contractTermsMaximum
 	case entry.Contract != nil:
 		return contractStartMaximum
@@ -145,7 +157,7 @@ func (j *contractJournal) maximum(entry contractEntry) int {
 }
 
 func reservable(entry contractEntry) bool {
-	if entry.Op == nil || entry.Contract != nil || len(entry.Revisions) > 0 {
+	if entry.Op == nil || entry.Contract != nil || len(entry.Revisions) > 0 || entry.Proposal != nil {
 		return false
 	}
 	record := entry.Op.Record
@@ -169,7 +181,10 @@ func reservable(entry contractEntry) bool {
 }
 
 func (j *contractJournal) Record(op contracts.Op) error {
-	if j.next == nil {
+	switch {
+	case j.failed:
+		return errContractJournalFailed
+	case j.next == nil:
 		return errContractUnattributed
 	}
 	entry := *j.next
@@ -191,7 +206,39 @@ func (j *contractJournal) append(entry contractEntry) error {
 	return j.journal.Append(recordContractCommand, json.RawMessage(encoded))
 }
 
+func (s *Server) contractsUnavailable() bool {
+	return s.lifecycles == nil || s.lifecycles.Failed() || s.contractLog != nil && s.contractLog.failed
+}
+
+func (s *Server) failContracts() {
+	if s.contractLog != nil {
+		s.contractLog.failed = true
+	}
+}
+
+func (s *Server) checkContractEntry(entry contractEntry, workspace, id string) error {
+	revisions := []organizations.ContractRevision{}
+	for _, record := range entry.Revisions {
+		if record.Workspace != workspace || record.Contract != id {
+			return fmt.Errorf("a revision of %s in a write of %s", record.Contract, id)
+		}
+		revisions = append(revisions, record.revision())
+	}
+	if err := s.orgs.CheckContractRevisions(revisions...); err != nil {
+		return fmt.Errorf("the revisions of %s do not apply: %w", id, err)
+	}
+	if entry.Contract != nil {
+		if _, _, err := s.orgs.BillingProfile(workspace, entry.Contract.Profile); err != nil {
+			return fmt.Errorf("the billing profile %s of %s does not exist: %w", entry.Contract.Profile, id, err)
+		}
+	}
+	return nil
+}
+
 func (s *Server) contractWrite(workspace, id, write string, entry contractEntry, call func() error) error {
+	if err := s.checkContractEntry(entry, workspace, id); err != nil {
+		return err
+	}
 	if s.contractLog != nil {
 		s.contractLog.next = &entry
 		defer func() { s.contractLog.next = nil }()
@@ -199,7 +246,38 @@ func (s *Server) contractWrite(workspace, id, write string, entry contractEntry,
 	if err := call(); err != nil {
 		return err
 	}
-	return s.applyContractEntry(entry, workspace, id, write)
+	if err := s.applyContractEntry(entry, workspace, id, write); err != nil {
+		s.failContracts()
+		return fmt.Errorf("%w: %w", contracts.ErrJournal, err)
+	}
+	return nil
+}
+
+func (s *Server) contractAppend(entry contractEntry, workspace, id string) error {
+	if err := s.checkContractEntry(entry, workspace, id); err != nil {
+		return fmt.Errorf("%w: %w", contracts.ErrState, err)
+	}
+	if s.faulty("contract-append") {
+		s.failContracts()
+		return contracts.ErrJournal
+	}
+	if s.contractLog != nil {
+		if s.contractLog.failed {
+			return contracts.ErrJournal
+		}
+		if err := s.contractLog.append(entry); err != nil {
+			if errors.Is(err, contracts.ErrNotRecorded) {
+				return err
+			}
+			s.failContracts()
+			return fmt.Errorf("%w: %w", contracts.ErrJournal, err)
+		}
+	}
+	if err := s.applyContractEntry(entry, workspace, id, ""); err != nil || s.faulty("contract-apply") {
+		s.failContracts()
+		return fmt.Errorf("%w: %v", contracts.ErrJournal, err)
+	}
+	return nil
 }
 
 func (s *Server) applyContractEntry(entry contractEntry, workspace, id, write string) error {
@@ -218,13 +296,17 @@ func (s *Server) applyContractEntry(entry contractEntry, workspace, id, write st
 	if write != "" {
 		s.contracts.note(workspace, id, write, entry.Actor, entry.Reason)
 	}
+	if entry.Proposal != nil {
+		s.contracts.decide(entry.Actor, *entry.Proposal)
+	}
 	return nil
 }
 
 type contractReplay struct {
-	ops      []contracts.Op
-	settings *contractJournalSettings
-	commands int
+	ops       []contracts.Op
+	settings  *contractJournalSettings
+	commands  int
+	settingsN int
 }
 
 func (s *Server) replayContractEntries(entries []appendjournal.Entry) (contractReplay, error) {
@@ -236,6 +318,7 @@ func (s *Server) replayContractEntries(entries []appendjournal.Entry) (contractR
 			var settings contractJournalSettings
 			err = strictDecode(entry.Body, &settings)
 			read.settings = &settings
+			read.settingsN++
 		case entry.Kind != recordContractCommand:
 			err = errors.New("an unknown record kind")
 		case read.settings == nil:
@@ -269,14 +352,18 @@ func (s *Server) replayContractEntry(entry contractEntry) error {
 		return fmt.Errorf("the first write of %s carries no metadata", op.Contract)
 	case op != nil && op.Record.Sequence > 1 && s.contracts.get(op.Workspace, op.Contract) == nil:
 		return fmt.Errorf("a write of %s before its first write", op.Contract)
-	}
-	for _, revision := range entry.Revisions {
-		if op != nil && (revision.Workspace != op.Workspace || revision.Contract != op.Contract) {
-			return fmt.Errorf("a revision of %s in a write of %s", revision.Contract, op.Contract)
-		}
+	case op != nil && entry.Proposal != nil:
+		return fmt.Errorf("a proposal decision in a lifecycle write of %s", op.Contract)
+	case op == nil && entry.Proposal == nil:
+		return errors.New("a command without a lifecycle write or a proposal decision")
 	}
 	if op == nil {
-		return s.applyContractEntry(entry, "", "", "")
+		return s.replayProposal(entry)
+	}
+	for _, revision := range entry.Revisions {
+		if revision.Workspace != op.Workspace || revision.Contract != op.Contract {
+			return fmt.Errorf("a revision of %s in a write of %s", revision.Contract, op.Contract)
+		}
 	}
 	return s.applyContractEntry(entry, op.Workspace, op.Contract, op.Record.Write)
 }
@@ -332,8 +419,14 @@ func (s *Server) restoreContracts(log *contractJournal, entries []appendjournal.
 		}
 		return fmt.Errorf("%w: contracts journal: %w", ErrConfig, err)
 	}
+	if setting, detail := s.contracts.over(s.cfg.Access); setting != "" {
+		return fmt.Errorf("%w: contracts journal: %s holds more than the setting allows; lowering a limit below what is stored refuses start: %s", ErrConfig, detail, setting)
+	}
 	current := s.cfg.Access.contractJournalSettings()
 	if read.settings == nil || *read.settings != current {
+		if read.settingsN >= contractSettingsLimit {
+			return fmt.Errorf("%w: contracts journal: it holds %d settings records, the most the capacity check allows for", ErrConfig, read.settingsN)
+		}
 		if err := log.journal.Append(recordContractSettings, current); err != nil {
 			return fmt.Errorf("%w: contracts journal: %w", ErrConfig, err)
 		}

@@ -18,16 +18,19 @@ var contractCommandRights = map[string]gate.Action{
 	"contract.suspend": gate.OperateContractLifecycle, "contract.resume": gate.OperateContractLifecycle, "contract.renew": gate.OperateContractLifecycle,
 	"contract.end": gate.OperateContractLifecycle, "contract.withdraw": gate.OperateContractLifecycle, "contract.settle": gate.OperateContractLifecycle,
 	"contract.reopen": gate.OperateContractLifecycle, "contract.evidence": gate.RecordContractEvidence,
+	"contract.terms_propose": gate.OperateContractLifecycle, "contract.terms_withdraw": gate.OperateContractLifecycle, "contract.terms_approve": gate.ApproveContractChanges,
 }
 
 func contractShapeFields() map[string]map[string]string {
 	from := map[string]string{"from": "2026-12-01"}
 	return map[string]map[string]string{
 		"contract.suspend": from, "contract.resume": from, "contract.renew": from, "contract.end": from,
-		"contract.withdraw": {"event": "ev-x"},
-		"contract.evidence": {"kind": "missing", "reason": "not_attempted", "follow_up": "f"},
-		"contract.settle":   {"as_of": "2026-11-16"},
-		"contract.reopen":   {"reason": string(contracts.LateSource)},
+		"contract.withdraw":      {"event": "ev-x"},
+		"contract.evidence":      {"kind": "missing", "reason": "not_attempted", "follow_up": "f"},
+		"contract.settle":        {"as_of": "2026-11-16"},
+		"contract.reopen":        {"reason": string(contracts.LateSource)},
+		"contract.terms_propose": {"contract": "c", "provider_ref": "p", "customer": "cu", "path": "resale", "components": "x,seller_service,,false"},
+		"contract.terms_approve": {"contract": "c", "digest": "d"}, "contract.terms_withdraw": {"contract": "c", "digest": "d"},
 	}
 }
 

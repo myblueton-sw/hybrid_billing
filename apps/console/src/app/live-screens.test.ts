@@ -32,3 +32,14 @@ test("no screen selects no live body", () => {
 test("the reconciliation service reports its own producer", () => {
   assert.equal(producerContext(liveScreens(s06, "admin", q(""), true, {})).producer, "reconciliation");
 });
+
+test("B02 shows the VM history service to a signed-in session and the preview otherwise", () => {
+  const b02 = planningScreens.find((s) => s.id === "B02")!;
+  const live = liveScreens(b02, "admin", q("view=collection"), true, {});
+  assert.equal(live.liveMeters, true);
+  assert.equal(live.remaining, false);
+  assert.equal(live.liveService, true);
+  const preview = liveScreens(b02, "admin", q(""), false, {});
+  assert.equal(preview.liveMeters, false);
+  assert.equal(preview.remaining, true);
+});

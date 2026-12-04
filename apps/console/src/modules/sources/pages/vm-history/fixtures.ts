@@ -1,0 +1,60 @@
+export const sourcesBody = {
+  sources: [
+    { name: "synthetic-vcenter:lab", sequence: 42, assets: 2, spans: 3, placements: 1, counters: 2, pending: 3, records: 1, statements: 0, synthetic: true },
+    { name: "vcenter:prod", sequence: 7, assets: 1, spans: 1, placements: 0, counters: 0, pending: 0, records: 0, statements: 0, synthetic: false },
+  ],
+  billing_zone: "UTC", billing_zone_next: { zone: "Asia/Seoul", from: "2026-12-10T15:00:00Z" },
+  rights: { approve_vm_history_changes: true, record_vm_billing: false }, server_revision: "r9",
+};
+
+export const checkpointsBody = {
+  source: "synthetic-vcenter:lab", retention_seconds: 86400, window_lag_seconds: 3600, server_time: "2026-12-04T09:00:00Z", server_revision: "r9",
+  streams: [
+    { stream: "inventory", expired: 0, expired_latest: [], checkpoint: { stream: "inventory", from: "2026-12-03T00:00:00Z", to: "2026-12-04T00:00:00Z", collection: "col-1" } },
+    { stream: "events", expired: 0, expired_latest: [] },
+    {
+      stream: "samples", expired: 2,
+      expired_latest: [{ stream: "samples", from: "2026-12-01T00:00:00Z", to: "2026-12-01T01:00:00Z", collection: "col-0", expired: true }],
+      checkpoint: { stream: "samples", from: "2026-12-02T00:00:00Z", to: "2026-12-02T06:00:00Z", collection: "col-1" },
+      at_risk: { windows: 4, from: "2026-12-02T06:00:00Z", until: "2026-12-04T10:00:00Z" },
+    },
+  ],
+};
+
+export const usesBody = {
+  uses: [], total: 0, after: 0, limit: 1, unreconciled_total: 3, server_revision: "r9",
+  unreconciled: [
+    { workspace: "w1", source: "synthetic-vcenter:lab", record: "att-1", standing: "use_pending" },
+    { workspace: "w1", source: "synthetic-vcenter:lab", use: "use-2", standing: "energy_stale" },
+    { workspace: "w1", source: "vcenter:prod", record: "att-9", standing: "use_pending" },
+  ],
+};
+
+export const assetsBody = {
+  assets: [
+    { id: "vm-1", kind: "vm", created: "2026-11-01T00:00:00Z", deleted: "", revision: 2, instance_uuid: "4211-aa", origins: [{ collection: "col-1", artifact: "a", record: 1 }] },
+    { id: "host-1", kind: "host", created: "2026-10-01T00:00:00Z", deleted: "2026-12-01T00:00:00Z", revision: 1 },
+  ],
+  more: true, sequence: 42, limit: 25, server_revision: "r9",
+};
+
+export const assetBody = {
+  asset: assetsBody.assets[0], limit: 25, sequence: 42, change: 3, server_revision: "r9",
+  spans: { items: [{ id: "s-1", asset: "vm-1", from: "2026-11-01T00:00:00Z", to: "", cpus: "2", memory: { value: "4", unit: "GiB" }, disk: { value: "10", unit: "GiB" }, organization: "cust-a", basis: "event" }], more: true },
+  placements: { items: [{ id: "p-1", vm: "vm-1", host: "host-1", from: "2026-11-01T00:00:00Z", to: "", basis: "event" }], more: false },
+  counters: { items: [], more: false },
+};
+
+export const usageBody = {
+  server_revision: "r9",
+  result: {
+    asset: "vm-1", window_start: "2026-12-03T00:00:00Z", window_end: "2026-12-04T00:00:00Z", window: 86400,
+    configuration: {
+      result: "complete", covered: 86400, uncovered: 0,
+      entries: [{ organization: "cust-a", seconds: 86400, cpu: { integral: "172800", not_stated_seconds: 0 }, memory: { integral: "371085174374400", not_stated_seconds: 0 }, disk: { integral: "927712935936000" } }],
+      none: { organization: "", seconds: 3600, cpu: { integral: "7200" }, memory: { integral: "15461882265600" }, disk: { integral: "38654705664000" } },
+    },
+    energy: { result: "settled", covered: 86400, uncovered: 0, settled: 300, joules: "1234567.5", total: "", counters: [{ counter: "c-1", energy: "", seconds: 86400, joules: "1234567.5", role: "primary" }, { counter: "c-2", seconds: 0, role: "redundant" }] },
+    used: [{ quantity: "cpu_used", unit: "MHz-s", result: "incomplete", reasons: ["counter_gap"], covered: 80000, uncovered: 6400, total: "" }],
+  },
+};

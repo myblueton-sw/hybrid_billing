@@ -113,3 +113,25 @@ EN terms: Daily usage record (aggregate), Usage statement (Energy / Capacity), S
 - Populated states (F1): render tests with fixtures cover the populated states; owner browser verification of populated states is recorded NOT_RUN until collection is wired. No sample VM seed is added, because it would be a new data path needing its own review.
 - The tab structure, MJ display, generated ids, nothing in P06 and S04, and moving `gaps` and `meters` into the asset detail are root defaults that the owner judges at screen acceptance.
 - External domain references (VMware Aria Operations showback, Stripe draft and finalize, GOV.UK check answers) were named from general knowledge and are fetched and recorded before 13b implementation.
+
+### External references (fetched 2026-12-04, step 13b)
+
+| Reference | URL | Taken | Not taken |
+|---|---|---|---|
+| VMware Aria Operations 8.16, Showback VM Cost dashboard | https://techdocs.broadcom.com/us/en/vmware-cis/aria/aria-operations/8-16/vmware-aria-operations-configuration-guide-8-16/predefined-dashboards-in-vrealize-operations-manager/cost-dashboards/consumer-layer/showback-vm-cost-dashboard.html | One group selector drives every widget (here: the source bar drives the summary and tabs); a summary row above a member list with a per-VM detail (work summary, asset list and asset detail). | Month-to-date cost, projected cost and potential savings: B02 shows measured usage, not money, and the reference costs are estimates. The 8.18 docs.vmware.com page redirected to a generic guide index and was not used. |
+| Stripe, How invoicing works | https://docs.stripe.com/invoicing/overview | A draft can change; finalizing makes most details immutable; corrections replace or credit rather than edit (13e: "Draft — not sealed", seal records exactly the checked draft, corrections not available yet). | Payment, void and uncollectible states: a sealed usage statement is not an invoice. |
+| GOV.UK Design System, Check answers pattern | https://design-system.service.gov.uk/patterns/check-answers/ | Show the answers before the final action, make clear nothing is done until confirmed, and name the action on the button (13c and 13e review-then-confirm panels: "Review proposal", "Seal statement"). | Two-thirds column: service screens use the full viewport width. |
+
+### Step 13b implementation notes
+
+- Live switch: B02 renders the VM history service for a signed-in session (`liveMeters` in `app/live-screens.ts`) and the preview otherwise; `service=local` is not used. The screen draws its own six-tab `.tab-list` from the `view` parameter, because `screens.json` tabs change in 13f; the shell's B02 tab bar is hidden for the live screen, as for other live service screens. `view=gaps` and `view=meters` open `assets`.
+- `collection` and `assets` work; `intervals`, `attribution`, `statements` and `capacity` show their lead and "Available in a later step." `capacity` is shown to every session until 13f restricts it to the installation workspace.
+- Copy: English follows this plan. Korean and Arabic strings are drafts; the screen root carries `data-copy="draft"` for them until TW and native-language review in 13f. Strings added beyond this plan: the empty state ("No VM history source is in this workspace…"), "Not tracked for this stream", "Not collected yet", "Not applicable", "Not shown for an incomplete result", "Not counted", the session and rejected-request states, the usage window note, and the source, zone and pager labels.
+- Usage amounts: energy in MJ by moving the decimal point of the exact joule string six places (µJ twelve places); CPU and memory used keep the server's exact total and unit. Amounts of an incomplete result are not shown.
+- Work summary: windows at risk from the checkpoints read; proposals from the sources read's pending count; records waiting and stale uses from the workspace uses read, counted for the source, and "Not available" when the read fails or more items wait than the read lists.
+- Populated states are covered by render tests with fixtures; owner browser verification of populated states stays NOT_RUN (F1).
+
+### Step 13b review outcome
+
+- ui-designer review of the 13b console change: CHANGES REQUIRED (codes shown raw, bare dashes, focus after open, back and paging, and an unchecked usage period), corrected in the step's single commit; re-review PASS, with five small notes also taken (expired-window disclosure wording, a dead CSS rule, the shared field-error style, a reason code that no read emits, and the first-page button staying mounted while loading).
+- Not verified: the focus moves need a runtime browser check; static render tests cover only their markup. Korean and Arabic copy stays a draft pending TW and native-language review. Owner browser verification of populated states is NOT_RUN (F1).

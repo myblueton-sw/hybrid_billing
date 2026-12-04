@@ -313,6 +313,8 @@ export default function App() {
         ? local(l, ["정규화 서비스", "Normalization service", "خدمة التوحيد"])
       : liveReconcile
         ? local(l, ["대사 서비스", "Reconciliation service", "خدمة المطابقة"])
+      : live.liveMeters
+        ? local(l, ["VM 이력 서비스", "VM history service", "خدمة سجل الأجهزة الافتراضية"])
       : liveRoles
         ? local(l, ["원천 역할 서비스", "Source role service", "خدمة أدوار المصدر"])
       : receiptInspection

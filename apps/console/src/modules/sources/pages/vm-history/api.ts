@@ -1,0 +1,143 @@
+import type { AdminClient } from "../../../../service/admin";
+import { AdminError } from "../../../../service/admin";
+
+export type Rights = { approve: boolean; record: boolean };
+export type SourceRow = {
+  name: string; sequence: number; assets: number; spans: number; placements: number; counters: number; pending: number; records: number; statements: number; synthetic: boolean;
+};
+export type Sources = { sources: SourceRow[]; billingZone: string; billingZoneNext: { zone: string; from: string } | null; rights: Rights; serverRevision: string };
+
+export type Window = { stream: string; from: string; to: string; collection: string; expired: boolean; rebased: boolean };
+export type StreamState = { stream: string; expired: number; expiredLatest: Window[]; checkpoint: Window | null; atRisk: { windows: number; from: string; until: string } | null };
+export type Checkpoints = { source: string; streams: StreamState[]; retentionSeconds: number; windowLagSeconds: number; serverTime: string };
+
+export type Asset = { id: string; kind: string; created: string; deleted: string; revision: number; instanceUuid: string; origins: number };
+export type AssetPage = { assets: Asset[]; more: boolean; limit: number };
+export type Size = { value: string; unit: string };
+export type Span = { id: string; from: string; to: string; cpus: string; memory: Size; disk: Size; organization: string; basis: string };
+export type Placement = { id: string; vm: string; host: string; from: string; to: string; basis: string };
+export type Counter = { id: string; unit: string; quantity: string; kind: string; role: string; interval: number; meter: string };
+export type Paged<T> = { items: T[]; more: boolean };
+export type AssetDetail = { asset: Asset; limit: number; spans: Paged<Span>; placements: Paged<Placement>; counters: Paged<Counter> };
+
+export type Dimension = { integral: string; notStated: number };
+export type Entry = { organization: string; seconds: number; cpu: Dimension; memory: Dimension; disk: Dimension };
+export type Outcome = { result: string; reasons: string[]; covered: number; uncovered: number };
+export type CounterEnergy = { counter: string; joules: string; seconds: number; role: string };
+export type Usage = {
+  from: string; to: string;
+  configuration: Outcome & { entries: Entry[]; none: Entry | null };
+  energy: Outcome & { joules: string; settled: number; counters: CounterEnergy[] };
+  used: (Outcome & { quantity: string; unit: string; total: string })[];
+};
+export type Waiting = { source: string; standing: string };
+export type Uses = { unreconciled: Waiting[]; total: number };
+
+type Raw = Record<string, unknown>;
+const bad = () => new AdminError("invalid");
+const obj = (v: unknown): Raw => (v && typeof v === "object" && !Array.isArray(v) ? (v as Raw) : (() => { throw bad(); })());
+const maybe = (v: unknown): Raw | null => (v === null || v === undefined || (typeof v === "object" && v && Object.keys(v).length === 0) ? null : obj(v));
+const str = (v: unknown): string => (typeof v === "string" ? v : v === undefined || v === null ? "" : (() => { throw bad(); })());
+const num = (v: unknown): number => (typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? v : v === undefined || v === null ? 0 : (() => { throw bad(); })());
+const flag = (v: unknown): boolean => (typeof v === "boolean" ? v : v === undefined || v === null ? false : (() => { throw bad(); })());
+const list = <T>(v: unknown, each: (x: unknown) => T): T[] => (Array.isArray(v) ? v.map(each) : v === undefined || v === null ? [] : (() => { throw bad(); })());
+const id = (v: unknown): string => { const s = str(v); if (!s) throw bad(); return s; };
+const right = (v: unknown): boolean => { if (typeof v !== "boolean") throw bad(); return v; };
+
+export function sourcesOf(b: Raw): Sources {
+  const rights = obj(b.rights);
+  const next = maybe(b.billing_zone_next);
+  return {
+    sources: list(b.sources, (v) => {
+      const r = obj(v);
+      return { name: id(r.name), sequence: num(r.sequence), assets: num(r.assets), spans: num(r.spans), placements: num(r.placements), counters: num(r.counters), pending: num(r.pending),
+        records: num(r.records), statements: num(r.statements), synthetic: flag(r.synthetic) };
+    }),
+    billingZone: id(b.billing_zone),
+    billingZoneNext: next ? { zone: id(next.zone), from: id(next.from) } : null,
+    rights: { approve: right(rights.approve_vm_history_changes), record: right(rights.record_vm_billing) },
+    serverRevision: str(b.server_revision),
+  };
+}
+
+const windowOf = (v: unknown): Window => {
+  const r = obj(v);
+  return { stream: str(r.stream), from: str(r.from), to: str(r.to), collection: str(r.collection), expired: flag(r.expired), rebased: flag(r.rebased) };
+};
+
+export function checkpointsOf(b: Raw): Checkpoints {
+  return {
+    source: str(b.source),
+    streams: list(b.streams, (v) => {
+      const r = obj(v);
+      const risk = maybe(r.at_risk), held = maybe(r.checkpoint);
+      return { stream: id(r.stream), expired: num(r.expired), expiredLatest: list(r.expired_latest, windowOf), checkpoint: held ? windowOf(held) : null,
+        atRisk: risk ? { windows: num(risk.windows), from: str(risk.from), until: str(risk.until) } : null };
+    }),
+    retentionSeconds: num(b.retention_seconds), windowLagSeconds: num(b.window_lag_seconds), serverTime: str(b.server_time),
+  };
+}
+
+const assetOf = (v: unknown): Asset => {
+  const r = obj(v);
+  return { id: id(r.id), kind: str(r.kind), created: str(r.created), deleted: str(r.deleted), revision: num(r.revision), instanceUuid: str(r.instance_uuid), origins: list(r.origins, obj).length };
+};
+const sizeOf = (v: unknown): Size => { const r = maybe(v) ?? {}; return { value: str(r.value), unit: str(r.unit) }; };
+const paged = <T>(v: unknown, each: (x: unknown) => T): Paged<T> => { const r = maybe(v) ?? {}; return { items: list(r.items, each), more: flag(r.more) }; };
+
+export const assetPageOf = (b: Raw): AssetPage => ({ assets: list(b.assets, assetOf), more: flag(b.more), limit: num(b.limit) });
+
+export function assetDetailOf(b: Raw): AssetDetail {
+  return {
+    asset: assetOf(b.asset), limit: num(b.limit),
+    spans: paged(b.spans, (v) => { const r = obj(v); return { id: id(r.id), from: str(r.from), to: str(r.to), cpus: str(r.cpus), memory: sizeOf(r.memory), disk: sizeOf(r.disk), organization: str(r.organization), basis: str(r.basis) }; }),
+    placements: paged(b.placements, (v) => { const r = obj(v); return { id: id(r.id), vm: str(r.vm), host: str(r.host), from: str(r.from), to: str(r.to), basis: str(r.basis) }; }),
+    counters: paged(b.counters, (v) => { const r = obj(v); return { id: id(r.id), unit: str(r.unit), quantity: str(r.quantity), kind: str(r.kind), role: str(r.role), interval: num(r.interval), meter: str(r.meter) }; }),
+  };
+}
+
+const outcomeOf = (r: Raw): Outcome => ({ result: id(r.result), reasons: list(r.reasons, str), covered: num(r.covered), uncovered: num(r.uncovered) });
+const dimensionOf = (v: unknown): Dimension => { const r = maybe(v) ?? {}; return { integral: str(r.integral), notStated: num(r.not_stated_seconds) }; };
+const entryOf = (v: unknown): Entry => { const r = obj(v); return { organization: str(r.organization), seconds: num(r.seconds), cpu: dimensionOf(r.cpu), memory: dimensionOf(r.memory), disk: dimensionOf(r.disk) }; };
+
+export function usageOf(b: Raw): Usage {
+  const r = obj(b.result), c = obj(r.configuration), e = obj(r.energy), none = maybe(c.none);
+  return {
+    from: str(r.window_start), to: str(r.window_end),
+    configuration: { ...outcomeOf(c), entries: list(c.entries, entryOf), none: none ? entryOf(none) : null },
+    energy: { ...outcomeOf(e), joules: str(e.joules), settled: num(e.settled),
+      counters: list(e.counters, (v) => { const x = obj(v); return { counter: id(x.counter), joules: str(x.joules), seconds: num(x.seconds), role: str(x.role) }; }) },
+    used: list(r.used, (v) => { const x = obj(v); return { ...outcomeOf(x), quantity: str(x.quantity), unit: str(x.unit), total: str(x.total) }; }),
+  };
+}
+
+export const usesOf = (b: Raw): Uses => ({
+  unreconciled: list(b.unreconciled, (v) => { const r = obj(v); return { source: str(r.source), standing: id(r.standing) }; }),
+  total: num(b.unreconciled_total),
+});
+
+export const pageSize = 25;
+const enc = encodeURIComponent;
+
+export function vmReads(api: Pick<AdminClient, "read">) {
+  const get = async <T>(path: string, parse: (b: Raw) => T): Promise<T> => {
+    const body = await api.read("/vmhistory/" + path);
+    try {
+      return parse(body);
+    } catch (e) {
+      throw e instanceof AdminError ? e : bad();
+    }
+  };
+  const src = (source: string) => "sources/" + enc(source);
+  return {
+    sources: () => get("sources", sourcesOf),
+    checkpoints: (source: string) => get(src(source) + "/checkpoints", checkpointsOf),
+    assets: (source: string, after: string) => get(`${src(source)}/assets?limit=${pageSize}` + (after ? "&after=" + enc(after) : ""), assetPageOf),
+    asset: (source: string, asset: string, cursors: Record<string, string>) =>
+      get(`${src(source)}/assets/${enc(asset)}?limit=${pageSize}` + Object.entries(cursors).filter(([, v]) => v).map(([k, v]) => `&${k}=${enc(v)}`).join(""), assetDetailOf),
+    usage: (source: string, asset: string, from: string, to: string) => get(`${src(source)}/assets/${enc(asset)}/usage?from=${enc(from)}&to=${enc(to)}`, usageOf),
+    uses: () => get("uses?limit=1", usesOf),
+  };
+}
+
+export type VMReads = ReturnType<typeof vmReads>;

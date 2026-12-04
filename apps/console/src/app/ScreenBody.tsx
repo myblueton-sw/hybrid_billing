@@ -14,6 +14,7 @@ import SourceData from "../modules/sources/pages/source-data/Screen";
 import InputReview from "../modules/sources/pages/input-review/Screen";
 import Reconciliation from "../modules/sources/pages/reconciliation/Screen";
 import ReconcileService from "../modules/sources/pages/reconciliation-service/Screen";
+import VMHistory from "../modules/sources/pages/vm-history/Screen";
 import LiveImports from "../modules/sources/pages/live-imports/Screen";
 import CandidateWorkbench from "../planning/CandidateWorkbench";
 import CreditsCases from "../modules/history/pages/credits-cases/Screen";
@@ -41,8 +42,10 @@ type Props = {
 export default function ScreenBody({ live, screen, l, params, tab, audience, mode, scenario, scope, portal, objectId, serviceSession, onState, setDirty, canLeave }: Props): ReactNode {
   const { remaining, liveCredits, liveClaims, liveInbox, liveBilling, liveMarketplace, liveCommitments, liveFx, liveRates, liveAllocation, livePricing, liveNormalized, liveRoles,
     liveCollectedSource, liveOnboarding, connectionInspection, liveConnections, livePreservation, liveEvidence, liveSourceData, liveReconcile, liveInputReview, liveReconciliation,
-    liveImports } = live;
-  return remaining ? (
+    liveImports, liveMeters } = live;
+  return liveMeters ? (
+    <VMHistory key={`${serviceSession?.session.workspace}:${serviceSession?.session.user}`} locale={l} params={params} onState={onState} />
+  ) : remaining ? (
     <RemainingScreens
       screenId={screen.id}
       locale={l}

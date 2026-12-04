@@ -14,6 +14,7 @@ type step struct {
 	value    exact.Fraction
 	variable int
 	formula  int
+	test     *step
 	left     *step
 	right    *step
 }
@@ -28,6 +29,7 @@ type unit struct {
 }
 
 type Compiled struct {
+	semantics string
 	profile   decimal.Profile
 	limits    Limits
 	variables map[string]int
@@ -73,8 +75,8 @@ func (w *walk) form(node Node) bool {
 		return validID(node.Name) && node.Number == "" && node.Formula == "" && node.Type == Type{}
 	case node.Kind == NodeReference:
 		return validID(node.Formula) && node.Number == "" && node.Name == "" && node.Type == Type{}
-	case operations[node.Kind]:
-		return len(node.Operands) == 2 && node.Number == "" && node.Name == "" && node.Formula == "" && node.Type == Type{}
+	case arity[node.Kind] > 0:
+		return len(node.Operands) == arity[node.Kind] && node.Number == "" && node.Name == "" && node.Formula == "" && node.Type == Type{}
 	}
 	return false
 }
@@ -88,11 +90,11 @@ func (w *walk) copy(node Node, depth int) (Node, string) {
 		return Node{}, CodeTooDeep
 	}
 	out := Node{Kind: node.Kind, Number: node.Number, Type: node.Type, Name: node.Name, Formula: node.Formula}
-	if !w.form(node) || (!operations[node.Kind] && len(node.Operands) > 0) {
+	if !w.form(node) || (arity[node.Kind] == 0 && len(node.Operands) > 0) {
 		w.malformed = true
 	}
-	if operations[node.Kind] && len(node.Operands) == 2 {
-		out.Operands = make([]Node, 0, 2)
+	if arity[node.Kind] > 0 && len(node.Operands) == arity[node.Kind] {
+		out.Operands = make([]Node, 0, len(node.Operands))
 		for _, operand := range node.Operands {
 			child, code := w.copy(operand, depth+1)
 			if code != "" {
@@ -159,7 +161,12 @@ func structure(profile decimal.Profile, limits Limits, set Set) (Set, []Finding)
 }
 
 func rule(kind string, left, right Type) (Type, bool) {
+	if left.Kind == KindCondition || right.Kind == KindCondition {
+		return Type{}, false
+	}
 	switch kind {
+	case NodeLt, NodeLe, NodeEq:
+		return Type{Kind: KindCondition}, left == right
 	case NodeAdd, NodeSub, NodeMin, NodeMax:
 		return left, left == right
 	case NodeMul:
@@ -228,6 +235,9 @@ func (b *builder) build(node Node) (*step, Type, bool) {
 		b.refs[b.indexes[node.Formula]] = true
 		return &step{kind: NodeReference, formula: b.indexes[node.Formula]}, output, true
 	}
+	if node.Kind == NodeIf {
+		return b.choice(node)
+	}
 	left, leftType, leftTyped := b.build(node.Operands[0])
 	right, rightType, rightTyped := b.build(node.Operands[1])
 	if node.Operands[1].Kind == NodeConstant {
@@ -253,6 +263,20 @@ func (b *builder) build(node Node) (*step, Type, bool) {
 		return nil, Type{}, false
 	}
 	return &step{kind: node.Kind, left: left, right: right}, result, true
+}
+
+func (b *builder) choice(node Node) (*step, Type, bool) {
+	test, testType, testTyped := b.build(node.Operands[0])
+	left, leftType, leftTyped := b.build(node.Operands[1])
+	right, rightType, rightTyped := b.build(node.Operands[2])
+	if !testTyped || !leftTyped || !rightTyped {
+		return nil, Type{}, false
+	}
+	if testType.Kind != KindCondition || leftType != rightType || leftType.Kind == KindCondition {
+		b.found.add(CodeTypeMismatch, b.id)
+		return nil, Type{}, false
+	}
+	return &step{kind: NodeIf, test: test, left: left, right: right}, leftType, true
 }
 
 func Compile(profile decimal.Profile, limits Limits, set Set) (*Compiled, []Finding, error) {
@@ -281,7 +305,7 @@ func compile(profile decimal.Profile, limits Limits, set Set) (*Compiled, []Find
 		rank   int
 	}
 	places := map[place]int{}
-	compiled := &Compiled{profile: profile, limits: limits, variables: b.slots, units: make([]unit, len(set.Formulas)), targets: map[string]int{}}
+	compiled := &Compiled{semantics: semantics(set), profile: profile, limits: limits, variables: b.slots, units: make([]unit, len(set.Formulas)), targets: map[string]int{}}
 	for index, formula := range set.Formulas {
 		b.id, b.refs = formula.ID, map[int]bool{}
 		root, output, typed := b.build(formula.Root)

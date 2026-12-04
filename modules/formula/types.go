@@ -15,6 +15,7 @@ var (
 
 const (
 	Semantics      = "formula_v1"
+	SemanticsV2    = "formula_v2"
 	subjectLabel   = "formula_approval_subject_v1"
 	maxIDBytes     = 128
 	maxNumberBytes = 64
@@ -24,10 +25,11 @@ const (
 )
 
 const (
-	KindNumber   = "number"
-	KindMoney    = "money"
-	KindQuantity = "quantity"
-	KindPrice    = "price"
+	KindNumber    = "number"
+	KindMoney     = "money"
+	KindQuantity  = "quantity"
+	KindPrice     = "price"
+	KindCondition = "condition"
 )
 
 const (
@@ -41,6 +43,10 @@ const (
 	NodeMin       = "min"
 	NodeMax       = "max"
 	NodeGrossUp   = "gross_up"
+	NodeIf        = "if"
+	NodeLt        = "lt"
+	NodeLe        = "le"
+	NodeEq        = "eq"
 )
 
 const (
@@ -77,7 +83,9 @@ var codeOrder = map[string]int{
 	CodeTypeMismatch: 6, CodeConstantZero: 7, CodeMarginRange: 8, CodeCycle: 9, CodeRankConflict: 10,
 }
 
-var operations = map[string]bool{NodeAdd: true, NodeSub: true, NodeMul: true, NodeDiv: true, NodeMin: true, NodeMax: true, NodeGrossUp: true}
+var arity = map[string]int{NodeAdd: 2, NodeSub: 2, NodeMul: 2, NodeDiv: 2, NodeMin: 2, NodeMax: 2, NodeGrossUp: 2, NodeIf: 3, NodeLt: 2, NodeLe: 2, NodeEq: 2}
+
+var conditionals = map[string]bool{NodeIf: true, NodeLt: true, NodeLe: true, NodeEq: true}
 
 var withdrawals = map[string]bool{"mistake": true, "replaced": true, "refused": true, "stopped": true}
 

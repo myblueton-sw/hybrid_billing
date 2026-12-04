@@ -36,20 +36,46 @@ func (p printer) node(node Node) {
 	case NodeReference:
 		p.field(node.Formula)
 	default:
-		p.node(node.Operands[0])
-		p.node(node.Operands[1])
+		for _, operand := range node.Operands {
+			p.node(operand)
+		}
 	}
 }
 
 func (p printer) hex() string { return hex.EncodeToString(p.sum.Sum(nil)) }
 
+func uses(node Node) bool {
+	if conditionals[node.Kind] {
+		return true
+	}
+	for _, operand := range node.Operands {
+		if uses(operand) {
+			return true
+		}
+	}
+	return false
+}
+
+func semantics(set Set) string {
+	for _, formula := range set.Formulas {
+		if uses(formula.Root) {
+			return SemanticsV2
+		}
+	}
+	return Semantics
+}
+
 func contentDigest(set Set) string {
 	p := printer{sum: sha256.New()}
-	p.field(Semantics)
+	label := semantics(set)
+	p.field(label)
 	p.number(len(set.Variables))
 	for _, variable := range set.Variables {
 		p.field(variable.Name)
 		p.kind(variable.Type)
+	}
+	if label == SemanticsV2 {
+		p.number(0)
 	}
 	p.number(len(set.Formulas))
 	for _, formula := range set.Formulas {
@@ -85,7 +111,10 @@ func subjectDigest(workspace, set string, revision int, content string, impact I
 func cloneNode(node Node) Node {
 	out := node
 	if len(node.Operands) > 0 {
-		out.Operands = []Node{cloneNode(node.Operands[0]), cloneNode(node.Operands[1])}
+		out.Operands = make([]Node, len(node.Operands))
+		for index, operand := range node.Operands {
+			out.Operands[index] = cloneNode(operand)
+		}
 	}
 	return out
 }

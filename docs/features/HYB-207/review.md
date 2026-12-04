@@ -71,3 +71,74 @@ A script outside the repository applied 49 mutants to a clone of commit B. For e
 Independent financial change review of commits 533c4923 (pins) and 96e6cd0d (switch): APPROVE WITH CONDITIONS. Every rounding site maps to the same value, mode and scale; the legacy copies match the deleted `fraction.go` files; the 66 pins are byte-identical across the switch; no input moves between held, refused and priced. Conditions: run the full `-race` suite and the full server package and record the results, with the known HYB-466 failure shown as pre-existing; use repository commit subjects; if step 4 touches `RunCheck`, propagate `ErrInvalid` instead of recording an empty `check_failed`.
 
 **Full-suite condition met.** `go test -race -count=1 -timeout 180m ./...` at ddefd2cb: 95 packages passed; the only failure is the server package's `TestASealedChargeBundleKeepsItsBytesAndReproducesAfterTheTargetChange`, the pre-existing HYB-466 engine-digest failure described above (server package 8,780 s). Every other server test passed, including those that use rating, formula and the candidate schemas.
+
+# Step 2a. Conditionals, condition type, formula_v2 print
+
+Author's verification on 2026-12-03, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb2072a`, branch `feat/HYB-207-step2a` from main `1c884c62`. The independent financial change review has not run yet.
+
+## What changed
+
+- `types.go`: kinds `if`, `lt`, `le`, `eq`; type kind `condition`; label `SemanticsV2 = "formula_v2"`; an `arity` table (seven binary operations and the comparisons 2, `if` 3) replaces the `operations` set.
+- `compile.go`: the structure walk checks each kind's arity, so a wrong arity is `malformed`. `rule` refuses any `condition` operand, and a comparison of two equal non-condition types gives `condition`. `builder.choice` builds the condition and both branches and records `type_mismatch` if the condition is not a `condition`, the branches differ, or a branch is a `condition`. `validType` already refuses a declared `condition`, which is `malformed`. `Compiled` records the content's label.
+- `evaluate.go`: `if` evaluates its condition first, and a reason or error from the condition is the `if`'s result. Only the selected branch is evaluated (R4). Comparisons are exact and evaluate left before right. References are computed first, as in HB-206, so a limit error stays visible even when the reference is in a branch that is not taken. `Result.Semantics` is the content's label.
+- `digest.go`: v1 content prints byte-identically. Content with any new kind prints `formula_v2`, then the variables, then a row count (always 0 in 2a), then the formulas. Nodes print their operands in order. `cloneNode` copies any number of operands.
+- No new finding or reason code. No change to the registry, `RunCheck`, rating, the server or `packages/primitives/exact`.
+
+## Results
+
+- **Example tests** (`conditional_test.go`):
+  - The whole-volume example at 999, 1,000 and 1,001 gb gives 9,990, 10,000 and 8,008 KRW, matching values worked out by hand. 1,000.5 and 999.95 also match.
+  - Comparisons are exact, including a referenced amount compared as rounded and a share compared as exact.
+  - Lazy branches: a division by zero, a margin out of range or an unknown value is ignored in the branch not taken and is the result in the branch taken. A reason in the condition is the `if`'s reason.
+  - Digit limits are not checked in a branch that is not taken, but a reference in that branch is still computed and its limit error is returned.
+  - Type and arity rules are refused, alone and together with other findings in code order. Node and depth limits are tested at and beyond the bound.
+  - The v1 and v2 prints are built by hand with the existing `printed` helper and pinned as hex.
+  - Content and compiled copies are deep copies.
+- **Properties** (`conditional_property_test.go`):
+  - 30,000 cases with seed 2070 use the HB-206 generator extended with `if` and comparisons. Each is checked against an independent `math/big.Rat` oracle with lazy branches, and the result label is checked too. Counts: 25,354 sets with a choice, 3,604 equalities that hold, 15,573 conditions with a reason or limit, 7,847 branches not taken that hold a reason or limit, 1,123 limit errors.
+  - 6,000 cases with seed 2071 cover the digest:
+    - It is independent of declaration order and of the call.
+    - No two different contents share a digest.
+    - All 2,623 v1 sets match a frozen copy of the step-1 v1 printer.
+    - None of the 3,377 v2 sets matches that printer, and each returns to the frozen v1 print once its choices are removed.
+  - The step-1 pins (`result_pin_test.go`) pass unchanged.
+- **Commands.** `gofmt -l` returned nothing. `go vet ./modules/... ./packages/...` and `go build ./...` were clean. `go test -race -count=1 ./modules/formula/... ./modules/rating/... ./packages/primitives/...` passed. No package outside `modules/formula` imports it.
+
+## Hand mutants
+
+A script outside the repository applied 32 mutants in place, ran `go test -count=1 ./modules/formula/` for each and restored the file. All 32 were killed. Four needed a second pass:
+
+- Two first versions did not compile, so they were rewritten in a form that compiles and then killed: the condition-type check removed, and the branch-type check removed.
+- Two survived the first pass and were killed after tests were added: a `condition`-typed `if` used as a condition, and branches not typed when the condition is untyped.
+
+The killed mutants cover:
+
+- **Comparisons:** `lt` read as `le`, `le` as `lt`, `eq` one-sided, `eq` inverted.
+- **Evaluation:** branches swapped; a reason or limit error from the condition ignored; branches evaluated eagerly.
+- **Typing:** condition operands allowed; comparisons of any type or of the same kind only; the `if` given the condition's type.
+- **Arity and new kinds:** `if` arity 2, comparison arity 3, arity not checked, `eq` or `if` not counted as a new kind.
+- **Label:** taken from the root only or from the first formula only; always v2; always v1.
+- **Print:** row count omitted, printed in v1 too, or printed after the formula count; only two operands printed.
+- **Result and copies:** result label fixed; clone copies two operands; clone shares operands.
+
+## Deviations from the design
+
+- The whole-volume example in design 4.2 writes `le(..., num(1000))`. In 4.5, `num` without a type is a number, so comparing it with a quantity is `type_mismatch` under the rule "two operands of equal type". The tests use `num(1000, quantity(gb))` and pin the literal form as `type_mismatch`. Design 4.2 and later examples should write the typed threshold.
+- 2a has no `sum`, so the example binds `quantity` as a scalar variable. The pool form belongs to 2b.
+- The v2 print already includes the row count, as 0, so that adding rows in 2b leaves a row-less v2 set with the same digest.
+- `compile_test.go` changed by one line: its operation count now reads `len(arity)-len(conditionals)`. `property_test.go` gained a `conditionals` flag on the grower, the `if` case in the oracle and a counter map. Existing draws are unchanged when the flag is off.
+
+## Not verified
+
+- The full `go test -race ./...` and the server suite. The server does not import `modules/formula`.
+- Operating systems other than macOS.
+- The independent financial change review.
+
+### Step 2a financial change review
+
+Independent read-only financial change review of da0dfdce and 325c5ddc: APPROVE WITH CONDITIONS. No path bills a different amount than the tree says and no hold is skipped: a `condition` never reaches arithmetic, an output, a variable or a constant; all three `if` operands are typed at compile; only the selected branch is evaluated, which is correct under R4 because rating binds only row variables and holds the rule on an unknown row value before the formula runs; comparisons are exact under R5; the v1 print and pins are unchanged and v2 is prefix-free.
+
+- **Before merge, done.** Commits squashed to the repository convention. The full suite was not rerun: nothing outside `modules/formula` imports it, so `go test -race` on `modules/...` and `packages/...` was run instead and the server package was not; the known HYB-466 failure is in the server package and unaffected. The design 4.2 example now uses the typed threshold `num(1000, quantity(gb))`.
+- **2b.** `semantics(set)` also prints v2 when any row is declared or `sum` is used (R6), with a test of a set with rows and no conditional; extend the lazy oracle property to `sum` over random rows with an unknown row value in a taken and an untaken branch; count the work budget over every branch of an `if`.
+- **Step 3.** `print`/`parse` emit `if` operands in order, with a round trip of an `if` nested inside a comparison branch.
+- **Step 5.** A rating test confirms the unknown-row hold comes before formula evaluation.

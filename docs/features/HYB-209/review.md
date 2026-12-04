@@ -389,4 +389,3 @@ The list reads (observations paged, policies, fetches) and the R22 reference in 
   - Tests: a false value, unit, revision, key, source, look-back or bound is refused at start; a comparison on a feed value is refused; the legitimate journal replays; a journal with every comparison removed replays, with null comparisons.
   - Eleven mutants over the lookup are killed.
 - **Documentation.** The replay claim now states exactly what replay checks, and the residuals are recorded above.
-

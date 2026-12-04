@@ -113,17 +113,13 @@ const guidanceStates: W = {
 
 export const nc = {
   title: (l: Locale) => t(l, "Normalized source data", "정규화된 원천 데이터", "بيانات المصدر الموحّدة"),
-  lead: (l: Locale) =>
-    t(l, "Normalize a published input manifest with this workspace's adopted mapping, see each run's format and billing verdicts, and which run counts for a provider, scope and period.",
-      "게시된 입력 매니페스트를 이 작업 공간에서 채택한 매핑으로 정규화하고, 실행별 형식·청구 판정과 공급자·범위·기간별 집계 대상 실행을 확인합니다.",
-      "وحّد بيان إدخال منشورًا بالربط المعتمد في مساحة العمل هذه، واطّلع على حكمَي الصيغة والفوترة لكل تشغيل، وعلى التشغيل المحتسب لكل مزوّد ونطاق وفترة."),
   separate: (l: Locale) =>
     t(l, "This is the normalization service. Collected FOCUS data from the separate local reader is a different source and is not counted here.",
       "이 화면은 정규화 서비스입니다. 별도 로컬 리더의 수집 FOCUS 데이터는 다른 원천이며 여기에서 집계하지 않습니다.",
       "هذه خدمة التوحيد. بيانات FOCUS المجمّعة من القارئ المحلي المنفصل مصدر مختلف ولا تُحتسب هنا."),
   collected: (l: Locale) => t(l, "Open collected FOCUS data", "수집 FOCUS 데이터 열기", "افتح بيانات FOCUS المجمّعة"),
   target: (l: Locale) => t(l, "Target", "대상 형식", "الهدف"),
-  syntheticTarget: (l: Locale) => t(l, "Synthetic target, not a FOCUS version", "합성 대상 형식(FOCUS 버전 아님)", "هدف اصطناعي، وليس إصدار FOCUS"),
+  syntheticTarget: (l: Locale) => t(l, "Sample charge format (not a FOCUS version)", "예제 과금 형식(FOCUS 버전 아님)", "صيغة رسوم تجريبية (ليست إصدار FOCUS)"),
   memory: (l: Locale) =>
     t(l, "Runs are journaled; original bytes are held in memory only, so after a restart a counted run stays counted but cannot be used until its originals are re-attached.",
       "실행은 기록되지만 원본 바이트는 메모리에만 있어, 재시작 후 집계 대상 실행은 유지되지만 원본을 다시 첨부할 때까지 사용할 수 없습니다.",

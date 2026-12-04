@@ -1,4 +1,5 @@
 import TableRegion from "../../TableRegion";
+import { DataNote } from "../../DataNote";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "../../types";
 import {
@@ -73,20 +74,18 @@ export function Panel({
 }
 export function Intro({ l, purpose }: { l: Locale; purpose: Text }) {
   return (
-    <div className="fin-intro">
-      <p>{t(l, purpose)}</p>
-      <div className="fin-source">
-        <strong>{t(l, words.unavailable)}</strong>
-        <span>
-          {t(l, [
-            "기준시각·조회 범위: 미확인",
-            "As-of and authorized scope: unknown",
-            "الوقت المرجعي والنطاق المصرح: غير معروفين",
-          ])}
-        </span>
-      </div>
-      <p className="fin-meta">{t(l, words.source)}</p>
-    </div>
+    <>
+      <DataNote>{t(l, purpose)}</DataNote>
+      <DataNote>
+        {t(l, words.unavailable)} ·{" "}
+        {t(l, [
+          "기준시각·조회 범위: 미확인",
+          "As-of and authorized scope: unknown",
+          "الوقت المرجعي والنطاق المصرح: غير معروفين",
+        ])}
+      </DataNote>
+      <DataNote>{t(l, words.source)}</DataNote>
+    </>
   );
 }
 export function Evidence({
@@ -103,10 +102,7 @@ export function Evidence({
       {keys.map((key) => (
         <div key={key} data-item={`${screenId}:data:${fields[key].id}`}>
           <dt>{t(l, fields[key].label)}</dt>
-          <dd>
-            {t(l, words.unknown)}
-            <small>{t(l, words.unavailable)}</small>
-          </dd>
+          <dd>{t(l, words.unknown)}</dd>
         </div>
       ))}
     </dl>

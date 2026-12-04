@@ -67,6 +67,7 @@ export default function LiveRetention({ locale: l, view: rawView, params, sessio
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [loadError, setLoadError] = useState<unknown>(null);
   const [denied, setDenied] = useState(false);
+  const loadDenied = useRef(false);
   const [signedOut, setSignedOut] = useState(false);
   const [notice, setNotice] = useState("");
   const [readComplete, setReadComplete] = useState(false);
@@ -109,7 +110,13 @@ export default function LiveRetention({ locale: l, view: rawView, params, sessio
       return got;
     } catch (e) {
       if (n !== seq.current || generation !== currentScope()) return null;
-      if (e instanceof AdminError && e.failure === "denied") setDenied(true);
+      if (e instanceof AdminError && e.failure === "denied") {
+        loadDenied.current = true;
+        setDenied(true);
+      } else if (loadDenied.current) {
+        loadDenied.current = false;
+        setDenied(false);
+      }
       if (e instanceof AdminError && e.failure === "unauthenticated") setSignedOut(true);
       setLoadError(e);
       setStatus("error");
@@ -189,7 +196,7 @@ export default function LiveRetention({ locale: l, view: rawView, params, sessio
   if (denied) {
     return (
       <div className="p04-live">
-        <Denied l={l} id="p04-denied" target={screenLocal(l, screenTitles.P04)} error={loadError} onRecheck={() => void load(true).then((ok) => { if (ok) setDenied(false); })} />
+        <Denied l={l} id="p04-denied" target={screenLocal(l, screenTitles.P04)} wholePage error={loadError} onRecheck={() => load(true).then((ok) => { if (!ok) return; loadDenied.current = false; setDenied(false); })} />
       </div>
     );
   }

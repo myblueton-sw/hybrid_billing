@@ -1,4 +1,5 @@
 import type { Locale } from "../../../../shared/types";
+import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
 import { timeKnown } from "./live-model";
 import { k } from "./live-copy";
 
@@ -21,5 +22,5 @@ export function Known({ l, value, mono = true }: { l: Locale; value: string; mon
 export function Code({ l, value, say }: { l: Locale; value: string; say: (l: Locale, s: string) => string }) {
   const text = say(l, value);
   if (text !== k.unknownCode(l, value)) return <>{text}</>;
-  return value ? <>{k.unknown(l)} ({ltr(value)})</> : <>{k.unknown(l)}</>;
+  return value ? <>{k.unknown(l)}<TechnicalRef l={l} code={value} /></> : <>{k.unknown(l)}</>;
 }

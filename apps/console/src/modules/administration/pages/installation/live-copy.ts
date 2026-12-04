@@ -10,9 +10,6 @@ export const iso = (s: string) => (s ? "⁨" + s + "⁩" : s);
 const reasonPhrase = (l: Locale, code: string) => words(l, reasonWords, code);
 
 export const k = {
-  deniedTitle: (l: Locale) => t(l, "Installation is not available to you", "설치 화면을 볼 수 없습니다", "التثبيت غير متاح لك"),
-  denied: (l: Locale) =>
-    t(l, "This screen needs installation administration. Ask an administrator if you need access.", "이 화면은 설치 관리 권한이 필요합니다. 필요하면 관리자에게 요청하세요.", "تحتاج هذه الشاشة إلى صلاحية إدارة التثبيت. اطلب الوصول من مسؤول إذا احتجت إليه."),
   sessionEnded: (l: Locale) => t(l, "Your session has ended.", "세션이 끝났습니다.", "انتهت جلستك."),
   signInAgain: (l: Locale) => t(l, "Sign in again", "다시 로그인", "تسجيل الدخول مجددًا"),
   loading: (l: Locale) => t(l, "Loading installation…", "설치 정보를 불러오는 중…", "جارٍ تحميل التثبيت…"),

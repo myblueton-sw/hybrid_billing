@@ -18,13 +18,14 @@ export function PageHeader({ l, crumbs, title, status, tags = [], description, r
   actions?: ReactNode;
   devId?: string;
 }) {
-  const last = crumbs.length - 1;
+  const shown = crumbs.filter((c, i) => crumbs[i + 1]?.label !== c.label);
+  const last = shown.length - 1;
   return (
     <header className="page-header">
-      {crumbs.length > 0 && (
+      {shown.length > 0 && (
         <nav className="crumb page-header-crumbs" aria-label={breadcrumb(l)}>
           <ol>
-            {crumbs.map((c, i) => (
+            {shown.map((c, i) => (
               <li key={i}>
                 {i === last ? (
                   <span aria-current="page">{c.label}</span>

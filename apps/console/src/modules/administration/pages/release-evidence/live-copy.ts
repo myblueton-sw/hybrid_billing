@@ -8,8 +8,6 @@ import {
 export const iso = (s: string) => (s ? "\u2066" + s + "\u2069" : s);
 
 export const k = {
-  deniedTitle: (l: Locale) => t(l, "Release evidence is not available to you", "출시 증거를 볼 수 없습니다", "أدلة الإصدار غير متاحة لك"),
-  denied: (l: Locale) => t(l, "You do not have permission to view release evidence in this installation.", "이 설치에서 출시 증거를 볼 권한이 없습니다.", "ليست لديك صلاحية عرض أدلة الإصدار في هذا التثبيت."),
   revokedTitle: (l: Locale) => t(l, "Your access has been withdrawn", "접근 권한이 회수되었습니다", "تم سحب صلاحية وصولك"),
   revoked: (l: Locale) => t(l, "Your access has been withdrawn. Details, files and follow-up commands are not shown. Ask a person with access.", "접근 권한이 회수되었습니다. 세부 정보, 파일, 후속 명령을 표시하지 않습니다. 권한이 있는 사람에게 요청하세요.", "تم سحب صلاحية وصولك. لا تُعرض التفاصيل والملفات والأوامر اللاحقة. اطلب ذلك من شخص لديه صلاحية."),
   sessionEnded: (l: Locale) => t(l, "Your session has ended.", "세션이 끝났습니다.", "انتهت جلستك."),

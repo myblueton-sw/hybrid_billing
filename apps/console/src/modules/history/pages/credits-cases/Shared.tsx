@@ -1,4 +1,5 @@
 import type { Locale } from "../../../../shared/types";
+import { DataNote } from "../../../../shared/DataNote";
 import type { Dimension, Money, Hold } from "./contract";
 import { t, unknown, synthetic, reported } from "./copy";
 export function SourceValue({
@@ -100,7 +101,7 @@ export function MoneyValues({
   );
 }
 export function SyntheticNotice({ locale: l }: { locale: Locale }) {
-  return <p className="b11-synthetic">{synthetic(l)}</p>;
+  return <DataNote className="b11-synthetic">{synthetic(l)}</DataNote>;
 }
 export function Holds({ locale: l, holds }: { locale: Locale; holds: Hold[] }) {
   return (

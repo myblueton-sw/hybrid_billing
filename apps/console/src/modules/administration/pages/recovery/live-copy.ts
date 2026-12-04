@@ -11,9 +11,6 @@ export const plain = (s: string) => s.replace(/[\uE000\uE001]/g, "");
 const has = (table: object, key: string) => Object.prototype.hasOwnProperty.call(table, key);
 
 export const k = {
-  deniedTitle: (l: Locale) => t(l, "Recovery is not available to you", "복구 화면을 볼 수 없습니다", "الاسترداد غير متاح لك"),
-  denied: (l: Locale) =>
-    t(l, "You do not have permission to manage recovery in this installation.", "이 설치에서 복구를 관리할 권한이 없습니다.", "ليست لديك صلاحية إدارة الاسترداد في هذا التثبيت."),
   sessionEnded: (l: Locale) => t(l, "Your session has ended.", "세션이 끝났습니다.", "انتهت جلستك."),
   signInAgain: (l: Locale) => t(l, "Sign in again", "다시 로그인", "تسجيل الدخول مجددًا"),
   loading: (l: Locale) => t(l, "Loading recovery state…", "복구 상태를 불러오는 중…", "جارٍ تحميل حالة الاسترداد…"),

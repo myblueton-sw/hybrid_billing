@@ -15,6 +15,7 @@ import { planningScreens } from "../planning/registry";
 import { screenTabText } from "./ScreenTabLabel";
 import { PageHeader } from "../shared/page-header/PageHeader";
 import { local, titles } from "../planning/copy";
+import { purposeOf } from "../planning/purposes";
 import logo from "../../../../packages/design-system/assets/logo/hb-lockup-color.svg";
 export default function RemainingEntryShell({
   screenId,
@@ -81,6 +82,7 @@ export default function RemainingEntryShell({
           l={l}
           crumbs={[]}
           title={local(l, titles[screenId])}
+          description={purposeOf(l, screenId)}
           review={params.get("review") === "1" && (
             <ReviewPanel
               screen={screenId}

@@ -90,9 +90,6 @@ const commandWords: Record<string, [string, string, string]> = {
 };
 
 export const k = {
-  deniedTitle: (l: Locale) => t(l, "Contracts are not available to you", "계약을 볼 수 없습니다", "العقود غير متاحة لك"),
-  denied: (l: Locale) =>
-    t(l, "This screen needs installation administration. Ask an administrator if you need access.", "이 화면은 설치 관리 권한이 필요합니다. 필요하면 관리자에게 요청하세요.", "تحتاج هذه الشاشة إلى صلاحية إدارة التثبيت. اطلب الوصول من مسؤول إذا احتجت إليه."),
   sessionEnded: (l: Locale) => t(l, "Your session has ended.", "세션이 끝났습니다.", "انتهت جلستك."),
   signInAgain: (l: Locale) => t(l, "Sign in again", "다시 로그인", "تسجيل الدخول مجددًا"),
   title: (l: Locale) => t(l, "Contracts and lifecycle", "계약과 수명주기", "العقود ودورة الحياة"),

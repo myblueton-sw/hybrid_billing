@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState, type ReactNode, type RefObject } from "react";
 import type { Locale } from "../../../../shared/types";
+import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
 import type { Candidate, Person } from "../../../../service/release-evidence";
 import { commitPattern, digestPattern, timeKnown, type Absent, type Locator } from "./live-model";
 import { k } from "./live-copy";
@@ -55,7 +56,7 @@ export function Known({ l, value, wrap = false }: { l: Locale; value: string; wr
 
 export function Code({ l, value, table, say }: { l: Locale; value: string; table: Words; say: (l: Locale, s: string) => string }) {
   if (value && has(table, value)) return <>{say(l, value)}</>;
-  return value ? <Absent>{k.unknown(l)} (<bdi dir="ltr" className="live-mono">{value}</bdi>)</Absent> : <Absent>{k.unknown(l)}</Absent>;
+  return value ? <><Absent>{k.unknown(l)}</Absent><TechnicalRef l={l} code={value} /></> : <Absent>{k.unknown(l)}</Absent>;
 }
 
 export function Unexpected({ l, code }: { l: Locale; code: Locator }) {

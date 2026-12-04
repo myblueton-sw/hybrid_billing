@@ -389,3 +389,6 @@
 .planning-menu-identity-label {
   color: var(--text-muted);
 }
+.planning-menu-identity-user {
+  font-weight: var(--weight-strong);
+}

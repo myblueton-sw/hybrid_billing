@@ -1,7 +1,7 @@
 import type { Locale } from "../../../../shared/types";
 import type { EvidenceRecord } from "./contract";
 import { t, reported, recordLabel } from "./copy";
-import { Facts, SyntheticNotice, SourceValue } from "./Shared";
+import { Facts, SourceValue } from "./Shared";
 import EvidencePanels from "./EvidencePanels";
 export default function RecordCard({
   locale: l,
@@ -32,7 +32,6 @@ export default function RecordCard({
         }
       }}
     >
-      <SyntheticNotice locale={l} />
       <header>
         <div>
           <h2 tabIndex={-1} data-b11-detail-heading>

@@ -1,3 +1,4 @@
+import { DataNote } from "../../../../shared/DataNote";
 import DocumentPanel from "./documents/Panel";
 import type { DocumentBinding } from "./documents/use-documents";
 import DecisionPanel from "./DecisionPanel";
@@ -55,21 +56,8 @@ export function Money({
     </div>
   );
 }
-export function SyntheticNotice({
-  locale: l,
-  compact = false,
-}: {
-  locale: Locale;
-  compact?: boolean;
-}) {
-  return (
-    <p
-      className={compact ? "b09-synthetic b09-meta" : "b09-synthetic"}
-      data-b09-synthetic
-    >
-      {synthetic(l)}
-    </p>
-  );
+export function SyntheticNotice({ locale: l }: { locale: Locale }) {
+  return <DataNote className="b09-synthetic">{synthetic(l)}</DataNote>;
 }
 function KindBoundary({
   locale: l,
@@ -253,7 +241,6 @@ export default function ResultCard({
         }
       }}
     >
-      <SyntheticNotice locale={l} compact />
       <header>
         <div>
           <h2 tabIndex={-1} data-b09-detail-heading>

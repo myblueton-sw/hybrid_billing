@@ -53,6 +53,7 @@ export default function LiveRecovery({ locale: l, view: rawView, params, session
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [loadError, setLoadError] = useState<unknown>(null);
   const [denied, setDenied] = useState(false);
+  const loadDenied = useRef(false);
   const [signedOut, setSignedOut] = useState(false);
   const [notice, setNotice] = useState("");
   const [readComplete, setReadComplete] = useState(false);
@@ -81,7 +82,13 @@ export default function LiveRecovery({ locale: l, view: rawView, params, session
       return got;
     } catch (e) {
       if (n !== seq.current || generation !== currentScope()) return null;
-      if (e instanceof AdminError && e.failure === "denied") setDenied(true);
+      if (e instanceof AdminError && e.failure === "denied") {
+        loadDenied.current = true;
+        setDenied(true);
+      } else if (loadDenied.current) {
+        loadDenied.current = false;
+        setDenied(false);
+      }
       if (e instanceof AdminError && e.failure === "unauthenticated") setSignedOut(true);
       setLoadError(e);
       setStatus("error");
@@ -122,7 +129,7 @@ export default function LiveRecovery({ locale: l, view: rawView, params, session
   if (denied) {
     return (
       <div className="p03-live">
-        <Denied l={l} id="p03-denied" target={screenLocal(l, screenTitles.P03)} error={loadError} onRecheck={() => void load(true).then((ok) => { if (ok) setDenied(false); })} />
+        <Denied l={l} id="p03-denied" target={screenLocal(l, screenTitles.P03)} wholePage error={loadError} onRecheck={() => load(true).then((ok) => { if (!ok) return; loadDenied.current = false; setDenied(false); })} />
       </div>
     );
   }

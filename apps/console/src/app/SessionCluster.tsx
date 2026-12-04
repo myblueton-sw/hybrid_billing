@@ -6,7 +6,7 @@ export function SessionIdentity({ l, session }: { l: Locale; session: Session })
   return (
     <div className="planning-menu-identity">
       <p><span className="planning-menu-identity-label">{c.workspace(l)}</span> <bdi dir="ltr">{session.workspace}</bdi></p>
-      <p title={session.user}><bdi dir="ltr">{session.user}</bdi></p>
+      <p className="planning-menu-identity-user" title={session.user}><bdi dir="ltr">{session.user}</bdi></p>
     </div>
   );
 }

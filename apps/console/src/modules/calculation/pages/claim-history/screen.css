@@ -443,12 +443,6 @@
   width: 100%;
   font-weight: var(--weight-strong);
 }
-.b10-synthetic-tag {
-  border: 1px solid var(--border-row);
-  padding: var(--space-4) var(--space-4);
-  font-size: var(--text-14);
-  font-weight: var(--weight-regular);
-}
 .b10-external-warning {
   border: 1px solid var(--border-section);
   padding: var(--space-12);

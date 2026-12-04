@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
 import { CommandPanel } from "../../../../shared/preservation/CommandPanel";
 import { pc } from "../../../../shared/preservation/copy";
 import { Mono, PagedNav, PagedSummary, ReadState, Stamp, usePaged, useRead } from "../../../../shared/preservation/parts";
@@ -27,7 +28,8 @@ export function Runs({ ctx }: { ctx: NormalizeContext }) {
         </div>
         {caps.read.state === "ready" && (
           <>
-            <p className="pv-note">{nc.target(l)}: <Mono v={caps.read.data.target} /> · {nc.syntheticTarget(l)}</p>
+            <p className="pv-note">{nc.target(l)}: {nc.syntheticTarget(l)}</p>
+            <TechnicalRef l={l} code={caps.read.data.target} />
             <p className="pv-note nz-caps">{nc.runNote(l, caps.read.data.sync.rows, caps.read.data.sync.mib)}</p>
           </>
         )}

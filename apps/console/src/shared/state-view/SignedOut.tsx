@@ -1,7 +1,9 @@
+import { useEffect, useRef } from "react";
 import type { Locale } from "../types";
 import { useService } from "../../service/context";
 import { deniedGuidance, misc, pick, type Words } from "./copy";
 import { StateView } from "./StateView";
+import { HidePageChrome } from "../page-chrome";
 
 export const signedOutTitleId = "signed-out-title";
 
@@ -42,10 +44,32 @@ export function SignedOut({ l, headingLevel = 2, at }: {
   );
 }
 
-export function Denied({ l, target, action = misc.readAction, headingLevel = 2, id = "denied", error, onRecheck }: { l: Locale; target: string; action?: Words; headingLevel?: 2 | 3 | 4; id?: string; error?: unknown; onRecheck?: () => void }) {
+export function focusPageHeading(): void {
+  requestAnimationFrame(() => {
+    const heading = document.querySelector<HTMLElement>("main .page-header h1") ?? document.querySelector<HTMLElement>("main h1");
+    if (!heading) return;
+    if (!heading.hasAttribute("tabindex")) heading.tabIndex = -1;
+    heading.focus();
+  });
+}
+
+function press(recheck: () => unknown, rechecked: { current: boolean }) {
+  rechecked.current = true;
+  const pending = recheck();
+  if (pending instanceof Promise) void pending.finally(() => setTimeout(() => { rechecked.current = false; }, 250));
+}
+
+export function Denied({ l, target, action = misc.readAction, headingLevel = 2, id = "denied", error, onRecheck, wholePage = false }: { l: Locale; target: string; action?: Words; headingLevel?: 2 | 3 | 4; id?: string; error?: unknown; onRecheck?: () => unknown; wholePage?: boolean }) {
+  const rechecked = useRef(false);
+  useEffect(() => () => {
+    if (rechecked.current) focusPageHeading();
+  }, []);
   const { code, requestId } = deniedReference(error);
   const outOfScope = code === "scope_denied";
+  const recheck = onRecheck ?? (() => location.reload());
   return (
+    <>
+    {wholePage && <HidePageChrome />}
     <StateView
       l={l}
       id={id}
@@ -55,8 +79,9 @@ export function Denied({ l, target, action = misc.readAction, headingLevel = 2, 
       factsInReference
       guidance={outOfScope ? pick(l, misc.outOfScope) : deniedGuidance(l, target)}
       reference={[code, requestId].filter(Boolean).join(" · ") || undefined}
-      actions={[{ label: pick(l, misc.recheckAccess), onPress: onRecheck ?? (() => location.reload()) }]}
+      actions={[{ label: pick(l, misc.recheckAccess), onPress: () => press(recheck, rechecked) }]}
     />
+    </>
   );
 }
 

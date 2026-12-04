@@ -40,6 +40,7 @@ import FocusChart from "./FocusChart";
 import Sum, { MissingCount } from "./Sum";
 import { RowListMore, useRowListMore } from "../../../../shared/table/RowListMore";
 import "./overview.css";
+import { DataNote } from "../../../../shared/DataNote";
 import "./focus.css";
 const keys = [
   "period",
@@ -396,6 +397,7 @@ export default function Overview({
           target={t(l, "Billing overview", "통합 빌링 현황", "نظرة عامة على الفوترة")}
           error={error}
           onRecheck={refresh}
+          wholePage
         />
       )}
       {error && error !== "unauthenticated" && !isDenied(error) && (
@@ -427,7 +429,7 @@ export default function Overview({
       {data && (
         <>
           <div className="overview-basis">
-            <p>
+            <DataNote>
               {t(
                 l,
                 "Collected FOCUS samples",
@@ -446,7 +448,7 @@ export default function Overview({
                 "환산 없음 · 조회 전용",
                 "دون تحويل عملة · للقراءة فقط",
               )}
-            </p>
+            </DataNote>
             <details>
               <summary>
                 {t(
@@ -629,7 +631,7 @@ export default function Overview({
                   </header>
                   {table(
                     t(l, "Provider amounts", "공급사별 금액", "مبالغ المزودين"),
-                    <table>
+                    <table className="focus-provider-rows">
                       <thead>
                         <tr>
                           <th>{t(l, "Provider", "공급사", "المزود")}</th>
@@ -643,7 +645,7 @@ export default function Overview({
                             <th>
                               {a.currency} {t(l, "total", "합계", "المجموع")}
                             </th>
-                            <td>
+                            <td data-label={label}>
                               <Sum
                                 value={a[basis].coefficient}
                                 currency={a.currency}
@@ -658,7 +660,7 @@ export default function Overview({
                                 </small>
                               )}
                             </td>
-                            <td>{a.rows}</td>
+                            <td data-label={t(l, "Rows", "행", "صفوف")}>{a.rows}</td>
                           </tr>
                         ))}
                         {data.providers.flatMap((p) =>
@@ -676,7 +678,7 @@ export default function Overview({
                                   {p.provider}
                                 </button>
                               </th>
-                              <td>
+                              <td data-label={label}>
                                 <Sum
                                   value={a[basis].coefficient}
                                   currency={a.currency}
@@ -691,7 +693,7 @@ export default function Overview({
                                   </small>
                                 )}
                               </td>
-                              <td>{a.rows}</td>
+                              <td data-label={t(l, "Rows", "행", "صفوف")}>{a.rows}</td>
                             </tr>
                           )),
                         )}
@@ -760,7 +762,7 @@ export default function Overview({
                 </form>
                 {table(
                   t(l, "Account mapping", "계정 매핑", "ربط الحسابات"),
-                  <table className="row-list" role="table" {...accountMore.table}>
+                  <table className="row-list focus-account-rows" role="table" {...accountMore.table}>
                     <thead role="rowgroup">
                       <tr role="row">
                         {accountHeads.map((h) => (
@@ -773,13 +775,13 @@ export default function Overview({
                     <tbody role="rowgroup">
                       {data.accounts.map((a) => (
                         <tr key={a.id} role="row">
-                          <td role="cell" data-label={accountHeads[0]}>
+                          <td role="cell" data-cell="tenant" data-label={accountHeads[0]}>
                             <bdi>{a.tenant}</bdi>
                           </td>
-                          <td role="cell" data-label={accountHeads[1]}>
+                          <td role="cell" data-cell="provider" data-label={accountHeads[1]}>
                             {a.provider}
                           </td>
-                          <th role="rowheader" data-label={accountHeads[2]}>
+                          <th role="rowheader" data-cell="account" data-label={accountHeads[2]}>
                             <button
                               onClick={() => change({ account: a.id, q: "" })}
                             >
@@ -789,12 +791,13 @@ export default function Overview({
                           <td
                             role="cell"
                             data-u01-field="account-sub_account"
+                            data-cell="sub"
                             data-label={accountHeads[3]}
                             data-row-wide
                           >
                             <SourceText value={a.sub_account} locale={l} />
                           </td>
-                          <td role="cell" data-label={accountHeads[4]}>
+                          <td role="cell" data-cell="money" data-label={accountHeads[4]}>
                             {a.amounts.map((v) => (
                               <div
                                 className="focus-account-money"
@@ -835,7 +838,7 @@ export default function Overview({
                               </div>
                             ))}
                           </td>
-                          <td role="cell" data-label={accountHeads[5]}>
+                          <td role="cell" data-cell="count" data-label={accountHeads[5]}>
                             {a.rows}
                           </td>
                         </tr>
@@ -896,7 +899,7 @@ export default function Overview({
                     "수집 FOCUS 행",
                     "صفوف FOCUS المجمعة",
                   ),
-                  <table className="row-list" role="table" {...sourceMore.table}>
+                  <table className="row-list focus-source-rows" role="table" {...sourceMore.table}>
                     <thead role="rowgroup">
                       <tr role="row">
                         <th role="columnheader">
@@ -928,11 +931,12 @@ export default function Overview({
                             <td
                               role="cell"
                               data-u01-field="charge_month"
+                              data-cell="month"
                               data-label={sourceHeads[0]}
                             >
                               <bdi>{r.charge_month}</bdi>
                             </td>
-                            <td role="cell" data-label={sourceHeads[1]}>
+                            <td role="cell" data-cell="provider" data-label={sourceHeads[1]}>
                               {r.provider}
                               <small data-u01-field="service">
                                 <SourceText value={r.service} locale={l} />
@@ -940,6 +944,7 @@ export default function Overview({
                             </td>
                             <td
                               role="cell"
+                              data-cell="account"
                               data-label={sourceHeads[2]}
                               data-row-wide
                             >
@@ -956,6 +961,7 @@ export default function Overview({
                             <td
                               role="cell"
                               data-u01-field="billed_cost"
+                              data-cell="billed"
                               data-label={sourceHeads[3]}
                             >
                               <SourceAmount
@@ -967,6 +973,7 @@ export default function Overview({
                             <td
                               role="cell"
                               data-u01-field="effective_cost"
+                              data-cell="effective"
                               data-label={sourceHeads[4]}
                             >
                               <SourceAmount
@@ -977,6 +984,7 @@ export default function Overview({
                             </td>
                             <td
                               role="cell"
+                              data-cell="evidence"
                               data-label={sourceHeads[5]}
                               data-row-wide
                             >

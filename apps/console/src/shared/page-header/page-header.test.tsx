@@ -51,3 +51,10 @@ test("the unavailable view names no reason, shows no object data and offers one 
     assert.match(html, /<h2 /);
   }
 });
+
+test("a parent crumb with the same label as the page is shown once, as the current page", async () => {
+  const { PageHeader } = await import("./PageHeader");
+  const html = renderToStaticMarkup(createElement(PageHeader, { l: "en", crumbs: [{ label: "Reports" }, { label: "Reports" }], title: "Reports" }));
+  assert.equal(html.match(/<li>/g)?.length, 1);
+  assert.match(html, /<li><span aria-current="page">Reports<\/span><\/li>/);
+});

@@ -128,9 +128,6 @@ export default function Inbox({
                   >
                     <span className="b10-row-heading">
                       <bdi dir="ltr">{r.id}</bdi>
-                      <span className="b10-synthetic-tag">
-                        {t(l, "Synthetic", "합성", "تجريبي")}
-                      </span>
                     </span>
                     <span>
                       <bdi dir="auto">{r.target.label}</bdi>

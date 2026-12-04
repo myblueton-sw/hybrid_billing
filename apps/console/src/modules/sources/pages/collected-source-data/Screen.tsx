@@ -24,6 +24,7 @@ import {
   unitMissingLabel,
   zeroLabel,
 } from "../../collected-focus/labels";
+import { DataNote } from "../../../../shared/DataNote";
 import "./style.css";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 export default function CollectedSource({
@@ -352,7 +353,7 @@ export default function CollectedSource({
       {data && (
         <>
           <div className="collected-provenance">
-            <p>
+            <DataNote>
               {t(
                 l,
                 "Collected FOCUS samples",
@@ -366,7 +367,7 @@ export default function CollectedSource({
                 "조회 전용 · 환산 없음",
                 "للاستعلام فقط · دون تحويل عملة",
               )}
-            </p>
+            </DataNote>
             <details>
               <summary>
                 {t(

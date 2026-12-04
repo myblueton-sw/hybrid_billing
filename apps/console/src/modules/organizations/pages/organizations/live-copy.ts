@@ -91,7 +91,6 @@ export const o = {
   newer: (l: Locale, n: number, r: number) =>
     t(l, `Revision ${n} is now active. You are viewing revision ${r}.`, `리비전 ${n}이(가) 활성화되었습니다. 현재 리비전 ${r}을(를) 보고 있습니다.`, `المراجعة ${n} نشطة الآن. أنت تعرض المراجعة ${r}.`),
   showRevision: (l: Locale, n: number) => t(l, `Show revision ${n}`, `리비전 ${n} 보기`, `عرض المراجعة ${n}`),
-  deniedTitle: (l: Locale) => t(l, "Organizations are not available to you", "조직과 관계를 볼 수 없습니다", "المؤسسات غير متاحة لك"),
   denied: (l: Locale) =>
     t(l, "Your account cannot view organizations and relationships. Ask an installation administrator.", "계정에 조직·관계 조회 권한이 없습니다. 설치 관리자에게 요청하세요.", "لا يمكن لحسابك عرض المؤسسات والعلاقات. اطلب ذلك من مسؤول التثبيت."),
   failedTitle: (l: Locale) => t(l, "Organizations could not be loaded", "조직과 관계를 불러오지 못했습니다", "تعذر تحميل المؤسسات والعلاقات"),

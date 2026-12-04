@@ -9,6 +9,12 @@ import (
 
 	"github.com/myblueton-sw/hybrid_billing/modules/allocation"
 	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
+	"github.com/myblueton-sw/hybrid_billing/packages/primitives/exact"
+)
+
+var (
+	bigZero = big.NewInt(0)
+	bigOne  = big.NewInt(1)
 )
 
 type entry struct {
@@ -130,7 +136,7 @@ func (c *Compiled) base(held *rule, members []*entry, w *work) (*big.Int, error)
 		return new(big.Int).Set(held.amount), w.charge(FlatCharge, "", amount, false)
 	}
 	if held.spec.Type.costBased() {
-		above, below := whole(0), whole(0)
+		above, below := exact.Whole(0), exact.Whole(0)
 		var rated, passed []*entry
 		var ratedWeights, passedWeights []decimal.Decimal
 		for _, member := range members {
@@ -139,97 +145,133 @@ func (c *Compiled) base(held *rule, members []*entry, w *work) (*big.Int, error)
 				if err != nil {
 					return nil, bound(err)
 				}
-				below = below.plus(of(member.cost))
+				value, err := of(member.cost)
+				if err != nil {
+					return nil, err
+				}
+				below = below.Plus(value)
 				passed, passedWeights = append(passed, member), append(passedWeights, size)
 				continue
 			}
-			above = above.plus(of(member.cost))
+			value, err := of(member.cost)
+			if err != nil {
+				return nil, err
+			}
+			above = above.Plus(value)
 			rated, ratedWeights = append(rated, member), append(ratedWeights, member.cost)
 		}
-		w.step(StepCostsAbove, "", "", above.text())
-		w.step(StepCostsBelow, "", "", below.text())
+		w.step(StepCostsAbove, "", "", above.Text())
+		w.step(StepCostsBelow, "", "", below.Text())
 		value, parameter := above, ""
 		switch held.spec.Type {
 		case Markup:
-			value, parameter = above.times(held.factor), held.spec.Rate
+			value, parameter = above.Times(held.factor), held.spec.Rate
 		case TargetMargin:
-			value, parameter = above.over(held.factor), held.spec.Margin
+			divided, ok := above.Over(held.factor)
+			if !ok {
+				return nil, ErrSelfCheck
+			}
+			value, parameter = divided, held.spec.Margin
 		}
-		w.step(StepBase, above.text(), parameter, value.text())
-		count := value.quanta(c.scale, mode)
+		w.step(StepBase, above.Text(), parameter, value.Text())
+		count, err := quanta(value, c.scale, mode)
+		if err != nil {
+			return nil, err
+		}
 		amount, err := c.amount(count)
 		if err != nil {
 			return nil, err
 		}
-		w.step(StepBaseAmount, value.text(), c.policy.Quantum, amount.String())
+		w.step(StepBaseAmount, value.Text(), c.policy.Quantum, amount.String())
 		if err := w.spread(Rated, amount, rated, ratedWeights); err != nil {
 			return nil, err
 		}
-		w.passed = below.quanta(c.scale, mode)
+		if w.passed, err = quanta(below, c.scale, mode); err != nil {
+			return nil, err
+		}
 		credit, err := c.amount(w.passed)
 		if err != nil {
 			return nil, err
 		}
-		w.step(StepPassed, "", "", below.text())
-		w.step(StepPassedAmount, below.text(), c.policy.Quantum, credit.String())
+		w.step(StepPassed, "", "", below.Text())
+		w.step(StepPassedAmount, below.Text(), c.policy.Quantum, credit.String())
 		return count, w.spread(PassedAtCost, credit, passed, passedWeights)
 	}
-	quantity := whole(0)
+	quantity := exact.Whole(0)
 	weights := make([]decimal.Decimal, len(members))
 	for index, member := range members {
-		quantity = quantity.plus(of(member.quantity))
+		value, err := of(member.quantity)
+		if err != nil {
+			return nil, err
+		}
+		quantity = quantity.Plus(value)
 		weights[index] = member.quantity
 	}
-	over := quantity.minus(held.included)
-	if over.sign() < 0 {
-		over = whole(0)
+	over := quantity.Minus(held.included)
+	if over.Sign() < 0 {
+		over = exact.Whole(0)
 	}
-	w.step(StepQuantity, "", "", quantity.text())
-	w.step(StepIncluded, "", "", held.included.text())
-	w.step(StepAboveIncluded, quantity.text(), held.included.text(), over.text())
-	value := whole(0)
-	cost := func(part fraction, at price) fraction {
-		return part.times(at.amount).over(whole(at.per))
+	w.step(StepQuantity, "", "", quantity.Text())
+	w.step(StepIncluded, "", "", held.included.Text())
+	w.step(StepAboveIncluded, quantity.Text(), held.included.Text(), over.Text())
+	value := exact.Whole(0)
+	cost := func(part exact.Fraction, at price) (exact.Fraction, error) {
+		priced, ok := part.Times(at.amount).Over(exact.Whole(at.per))
+		if !ok {
+			return exact.Fraction{}, ErrSelfCheck
+		}
+		return priced, nil
 	}
+	var err error
 	switch held.spec.Type {
 	case UnitPrice:
-		value = cost(over, held.price)
+		if value, err = cost(over, held.price); err != nil {
+			return nil, err
+		}
 	case Graduated:
-		lower := whole(0)
+		lower := exact.Whole(0)
 		for _, each := range held.tiers {
 			top := over
-			if each.bounded && each.upTo.less(over) {
+			if each.bounded && each.upTo.Less(over) {
 				top = each.upTo
 			}
-			part := top.minus(lower)
-			if part.sign() <= 0 {
+			part := top.Minus(lower)
+			if part.Sign() <= 0 {
 				break
 			}
-			priced := cost(part, each.price)
-			w.step(StepTier, part.text(), each.price.text+"/"+strconv.FormatInt(each.price.per, 10), priced.text())
-			value = value.plus(priced)
+			priced, err := cost(part, each.price)
+			if err != nil {
+				return nil, err
+			}
+			w.step(StepTier, part.Text(), each.price.text+"/"+strconv.FormatInt(each.price.per, 10), priced.Text())
+			value = value.Plus(priced)
 			lower = top
 		}
 	case Volume:
 		for _, each := range held.tiers {
-			if over.sign() == 0 {
+			if over.Sign() == 0 {
 				break
 			}
-			if each.bounded && each.upTo.less(over) {
+			if each.bounded && each.upTo.Less(over) {
 				continue
 			}
-			value = cost(over, each.price)
-			w.step(StepTier, over.text(), each.price.text+"/"+strconv.FormatInt(each.price.per, 10), value.text())
+			if value, err = cost(over, each.price); err != nil {
+				return nil, err
+			}
+			w.step(StepTier, over.Text(), each.price.text+"/"+strconv.FormatInt(each.price.per, 10), value.Text())
 			break
 		}
 	}
-	w.step(StepBase, over.text(), "", value.text())
-	count := value.quanta(c.scale, mode)
+	w.step(StepBase, over.Text(), "", value.Text())
+	count, err := quanta(value, c.scale, mode)
+	if err != nil {
+		return nil, err
+	}
 	amount, err := c.amount(count)
 	if err != nil {
 		return nil, err
 	}
-	w.step(StepBaseAmount, value.text(), c.policy.Quantum, amount.String())
+	w.step(StepBaseAmount, value.Text(), c.policy.Quantum, amount.String())
 	return count, w.spread(Rated, amount, members, weights)
 }
 
@@ -250,7 +292,13 @@ func (c *Compiled) settle(held *rule, members []*entry) (*work, error) {
 		}
 		size := each.fixed
 		if each.percent {
-			size = round(new(big.Int).Mul(left, each.rate.num), each.rate.den, c.policy.Mode)
+			units, ok := exact.Units(left, 0)
+			if !ok {
+				return nil, ErrSelfCheck
+			}
+			if size, err = quanta(units.Times(each.rate), 0, c.policy.Mode); err != nil {
+				return nil, err
+			}
 		}
 		if size.Cmp(left) > 0 {
 			size = left

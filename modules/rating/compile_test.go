@@ -233,47 +233,64 @@ func TestRoundingAgreesWithThePrimitive(t *testing.T) {
 		t.Fatal(err)
 	}
 	random := rand.New(rand.NewSource(204))
-	ties := 0
-	for round := 0; round < 20000; round++ {
-		numerator := fmt.Sprintf("%d.%d", random.Intn(2000)-1000, random.Intn(4)*25)
-		denominator := fmt.Sprintf("%d.%d", 1+random.Intn(40), random.Intn(2)*5)
-		if random.Intn(4) == 0 {
-			denominator = []string{"2", "4", "8", "0.5"}[random.Intn(4)]
+	quanta := []string{"1", "0.1", "0.01", "0.001", "0.0001"}
+	ties, negativeTies := 0, 0
+	for round := 0; round < 2000; round++ {
+		above := fmt.Sprintf("%d.%02d", random.Intn(1000), random.Intn(4)*25)
+		below := fmt.Sprintf("-%d.%04d", random.Intn(1000), random.Intn(4)*1250+random.Intn(2)*5)
+		margin := fmt.Sprintf("0.%04d", random.Intn(10000))
+		if random.Intn(2) == 0 {
+			margin = []string{"0.5", "0.75", "0.875", "0"}[random.Intn(4)]
 		}
-		top, _ := decimal.Parse(profile, numerator)
-		bottom, _ := decimal.Parse(profile, denominator)
-		value := of(top).over(of(bottom))
-		for scale := 0; scale <= 4; scale++ {
+		top, _ := decimal.Parse(profile, above)
+		bottom, _ := decimal.Parse(profile, below)
+		left, _ := new(big.Rat).SetString(margin)
+		divisor, _ := decimal.Parse(profile, new(big.Rat).Sub(big.NewRat(1, 1), left).FloatString(4))
+		single, _ := decimal.Parse(profile, "1")
+		exactBase, _ := new(big.Rat).SetString(above)
+		exactBase.Quo(exactBase, new(big.Rat).Sub(big.NewRat(1, 1), left))
+		for scale, quantum := range quanta {
 			for _, name := range []string{"toward_zero", "away_from_zero", "floor", "ceiling", "half_up", "half_even"} {
 				mode, err := decimal.ParseMode(name)
 				if err != nil {
 					t.Fatal(err)
 				}
-				want, err := decimal.DivideRound(profile, top, bottom, scale, mode)
+				p := Policy{ID: "pol-1", Version: "v1", Currency: "KRW", CostBasis: Billed, Quantum: quantum, Mode: name, Path: Resale, Eligible: []Class{CSPUsage},
+					Rules: []Rule{{ID: "default", Level: Default, Type: TargetMargin, Margin: margin}}}
+				compiled, err := Compile(profile, testLimits(), p)
+				if err != nil {
+					t.Fatalf("margin %s: %v", margin, err)
+				}
+				out, err := compiled.Rate([]Line{cost("a", above), cost("b", below)})
+				if err != nil {
+					t.Fatalf("%s and %s under margin %s: %v", above, below, margin, err)
+				}
+				wantBase, err := decimal.DivideRound(profile, top, divisor, scale, mode)
 				if err != nil {
 					t.Fatal(err)
 				}
-				got, err := decimal.New(profile, value.quanta(scale, name), scale)
-				if err != nil || !got.Equal(want) {
-					t.Fatalf("%s over %s at scale %d under %s: %s, the primitive %s (%v)", numerator, denominator, scale, name, got, want, err)
+				wantPassed, err := decimal.DivideRound(profile, bottom, single, scale, mode)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got := map[string]string{}
+				for _, step := range out.Traces[0].Steps {
+					got[step.Name] = step.Outcome
+				}
+				if got[StepBaseAmount] != wantBase.String() || got[StepPassedAmount] != wantPassed.String() || got[StepBase] != exactBase.RatString() {
+					t.Fatalf("%s and %s under margin %s at %s %s: %v, want %s %s %s", above, below, margin, quantum, name, got, wantBase, wantPassed, exactBase.RatString())
 				}
 			}
-			twice := new(big.Int).Mul(new(big.Int).Mul(value.num, power(scale)), big.NewInt(2))
-			if new(big.Int).Rem(twice, value.den).Sign() == 0 && new(big.Int).Rem(new(big.Int).Mul(value.num, power(scale)), value.den).Sign() != 0 {
-				ties++
+			for value, count := range map[*big.Rat]*int{exactBase: &ties, new(big.Rat).SetFrac(bottom.Coefficient(), new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(bottom.Scale())), nil)): &negativeTies} {
+				scaled := new(big.Rat).Mul(value, new(big.Rat).SetInt(new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(scale)), nil)))
+				if scaled.Denom().Cmp(big.NewInt(2)) == 0 {
+					*count++
+				}
 			}
 		}
 	}
-	if ties < 2000 {
-		t.Fatalf("only %d ties", ties)
-	}
-	for text, want := range map[string]string{"10/4": "5/2", "-10/4": "-5/2", "0/7": "0", "8/4": "2", "7/1": "7", "-3/9": "-1/3"} {
-		parts := strings.Split(text, "/")
-		num, _ := new(big.Int).SetString(parts[0], 10)
-		den, _ := new(big.Int).SetString(parts[1], 10)
-		if got := (fraction{num: num, den: den}).text(); got != want {
-			t.Errorf("%s written as %s", text, got)
-		}
+	if ties < 250 || negativeTies < 1000 {
+		t.Fatalf("only %d ties above zero and %d below", ties, negativeTies)
 	}
 }
 
@@ -333,7 +350,7 @@ func TestOrderConcurrencyAndTheSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	banned := regexp.MustCompile(`float32|float64|"math"|math\.|ParseFloat|big\.Float|big\.Rat|time\.|rand\.|\.Quo\(p|decimal\.(Mul|Quo|DivideRound|Round|RoundToQuantum|Quanta|Sub)\(`)
+	banned := regexp.MustCompile(`float32|float64|"math"|math\.|ParseFloat|big\.Float|big\.Rat|time\.|rand\.|\.Quo\(p|decimal\.(Mul|Quo|DivideRound|Round|RoundToQuantum|Quanta|Sub)\(|QuoRem`)
 	scanned := 0
 	for _, name := range files {
 		if strings.HasSuffix(name, "_test.go") {
@@ -353,7 +370,7 @@ func TestOrderConcurrencyAndTheSource(t *testing.T) {
 			}
 		}
 	}
-	if scanned != 4 {
+	if scanned != 3 {
 		t.Fatalf("scanned %d source files", scanned)
 	}
 }

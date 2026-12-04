@@ -192,7 +192,7 @@ func (s *chargeCandidates) capture(in chargeInput) (chargeCandidate, error) {
 		return chargeCandidate{}, errCandidateInvalid
 	}
 	schema := candidateSchema(copied)
-	if len(result.Basis) > 0 && schema != "hb_charge_candidate_v10" {
+	if (len(result.Basis) > 0 || includesAny(copied.Policy)) && schema != "hb_charge_candidate_v10" {
 		return chargeCandidate{}, errCandidateInvalid
 	}
 	envelope, err := json.Marshal(chargeEnvelope{Schema: schema, Input: copied, Result: result})
@@ -248,4 +248,13 @@ func candidateSchema(in chargeInput) string {
 		return "hb_charge_candidate_v6"
 	}
 	return "hb_charge_candidate_v5"
+}
+
+func includesAny(policy rating.Policy) bool {
+	for _, rule := range policy.Rules {
+		if len(rule.Includes) > 0 {
+			return true
+		}
+	}
+	return false
 }

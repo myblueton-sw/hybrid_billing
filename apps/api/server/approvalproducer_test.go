@@ -308,3 +308,42 @@ func TestChargeCandidateRefusesABasisFeeInEverySchemaBeforeV10(t *testing.T) {
 		}
 	}
 }
+
+func TestChargeCandidateRefusesInclusionsBeforeV10(t *testing.T) {
+	rack := rating.Rule{ID: "rack", Level: rating.Group, Key: "rack", Type: rating.Flat, Amount: "5", Includes: []rating.Inclusion{{Level: rating.Service, Key: "power"}}}
+	var store chargeCandidates
+	in := candidateFixture()
+	in.Policy.Rules = append(in.Policy.Rules, rack)
+	in.Lines[0].Service = "power"
+	result, err := rateCandidateInput(in)
+	if err != nil || len(result.Covered) != 1 || result.Covered[0].Rule != "rack" {
+		t.Fatalf("the fixture does not include a line: %+v %v", result, err)
+	}
+	if _, err := store.capture(in); !errors.Is(err, errCandidateInvalid) {
+		t.Fatalf("inclusions captured before v10: %v", err)
+	}
+	in.Lines[0].Service = ""
+	if _, err := store.capture(in); !errors.Is(err, errCandidateInvalid) {
+		t.Fatalf("an unused inclusion captured before v10: %v", err)
+	}
+	if _, err := store.read("workspace", "run"); !errors.Is(err, errCandidateMissing) {
+		t.Fatal("a refused candidate stored", err)
+	}
+	f, maker, _, fields := captureHTTPWorld(t, true)
+	f.ok(t, "capture", policyMutate(f, maker, "capture", "governed-rack", fields), "captured", "")
+	value, err := f.s.chargeProducer.candidates.read(SampleWorkspace, "governed-rack")
+	if err != nil {
+		t.Fatal(err)
+	}
+	governed := value.Envelope.Input
+	governed.ID = "rack-v7"
+	rack.Includes[0] = rating.Inclusion{Level: rating.Service, Key: "unused-service"}
+	governed.Policy.Rules = append(governed.Policy.Rules, rack)
+	if result, err := rateCandidateInput(governed); err != nil || !result.NoRuleHeld || len(result.Excluded) != 0 || candidateSchema(governed) != "hb_charge_candidate_v7" || !validCandidateInput(governed) {
+		t.Fatalf("the governed fixture does not reach the backstop: %+v %v", result, err)
+	}
+	other := &chargeCandidates{}
+	if _, err := other.capture(governed); !errors.Is(err, errCandidateInvalid) || len(other.records) != 0 {
+		t.Fatalf("a v7 candidate with inclusions captured: %v", err)
+	}
+}

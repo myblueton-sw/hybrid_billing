@@ -2,14 +2,16 @@ package rating
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/formula"
 )
 
 var (
-	ErrInvalid   = errors.New("policy or line is incomplete or malformed")
-	ErrLimit     = errors.New("a configured limit or bound is exceeded")
-	ErrSelfCheck = errors.New("a result failed its own check and nothing was returned")
+	ErrInvalid          = errors.New("policy or line is incomplete or malformed")
+	ErrLimit            = errors.New("a configured limit or bound is exceeded")
+	ErrSelfCheck        = errors.New("a result failed its own check and nothing was returned")
+	ErrInclusionOverlap = fmt.Errorf("%w: inclusion_overlap", ErrInvalid)
 )
 
 const (
@@ -125,6 +127,12 @@ type Rule struct {
 	Formula      *FormulaRef `json:",omitempty"`
 	Source       string      `json:",omitempty"`
 	BasisClasses []Class     `json:",omitempty"`
+	Includes     []Inclusion `json:",omitempty"`
+}
+
+type Inclusion struct {
+	Level Level
+	Key   string
 }
 
 type FormulaRef struct {

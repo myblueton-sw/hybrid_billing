@@ -920,3 +920,27 @@ AI drafts written on 2026-12-01 for the Go normalization panel on S04 and the so
 | role-registry-stopped | 역할 레지스트리 중지됨 | Role registry stopped | سجل الأدوار متوقف | 503 after a failed role journal write. |
 
 Open questions: 정규화 against 표준화; the Arabic for normalization (التوحيد) against التطبيع; whether 집계 대상 fits "counted" for finance staff.
+
+## Formula sets and revisions (HYB-207 step 6b)
+
+AI drafts written on 2026-12-04 for the formula commands and reads (`formula.*`, `/formulas/*`). No screen uses these terms yet, and no native-speaker, practitioner or technical-writing review has taken place. Identifiers, digests, codes, offsets and dates stay left-to-right; every reason and state is shown with its code.
+
+| Concept | Korean | English | Arabic | Contract and excluded implications |
+| --- | --- | --- | --- | --- |
+| formula-set | 요금 계산식 묶음 | Formula set | مجموعة الصيغ | Named, versioned pricing formulas of one workspace. Not a pricing policy and not in force by itself. |
+| formula-revision | 계산식 개정 | Formula revision | مراجعة الصيغة | One numbered, immutable content of a set. A new number is a new revision, never an edit. |
+| canonical-print | 정규 표기 | Canonical text | النص القياسي | The server's normalized text of a revision. Its digest identifies the content; spacing in the submitted text does not. |
+| content-digest | 내용 다이제스트 | Content digest | ملخص المحتوى | `digest`, 64 hex characters. Identifies content, not approval or activation. |
+| epoch | 활성 세대 | Activation epoch | حقبة التفعيل | `epoch`; rises on every activation or withdrawal of an active revision. Impacts and approvals of an older epoch are stale. |
+| draft / checked / check failed | 초안 / 검사 완료 / 검사 실패 | Draft / Checked / Check failed | مسودة / تم الفحص / فشل الفحص | States `draft`, `checked`, `check_failed`. Checked means the content compiled under the recorded limits; it is not an approval and has no billing effect. |
+| impact recorded / approval recorded | 영향 기록됨 / 승인 기록됨 | Impact recorded / Approval recorded | سُجّل الأثر / سُجّلت الموافقة | States `impact_recorded`, `approval_recorded`. Neither puts the revision in force. |
+| active / superseded / withdrawn | 적용 중 / 대체됨 / 철회됨 | Active / Superseded / Withdrawn | سارية / مستبدَلة / مسحوبة | States `active`, `superseded`, `withdrawn`. Only an active revision can price; withdrawing an active one stops it and needs the activate right. |
+| withdrawal-reason | 철회 사유 | Withdrawal reason | سبب السحب | `mistake`, `replaced`, `refused`, `stopped` (실수 / 대체 / 거부 / 중지; خطأ / استُبدلت / رُفضت / أُوقفت). |
+| finding | 검사 결과 항목 | Finding | ملاحظة | A code with the formula it names, for example `type_mismatch:price`. Not an error in billing. |
+| syntax-error | 구문 오류 코드와 위치 | Syntax error code and position | رمز الخطأ النحوي وموضعه | `syntax_code` and `syntax_offset` (byte offset) only; the submitted text is never echoed or logged. |
+| would-differ | 달라질 금액 | Would differ | سيختلف | The label of each listed impact difference. A projection from recorded candidates, not a charge, credit or invoice change. |
+| formula rights | 계산식 작성 / 영향 계산 실행 / 계산식 변경 승인 / 계산식 적용 | Author formulas / Run formula impact / Approve formula changes / Activate formulas | تأليف الصيغ / تشغيل حساب الأثر / اعتماد تغييرات الصيغ / تفعيل الصيغ | `author_formulas`, `run_formula_impact`, `approve_formula_changes`, `activate_formulas`. Separate installation rights; holding one does not imply another. |
+| formula trace steps | 계산식 적용 / 계산식 보류 | Formula applied / Formula held | طُبّقت الصيغة / عُلّقت الصيغة | Rating trace steps `formula` and `formula_held`. Held means the line was not priced by the formula and is shown, never dropped. |
+| formula hold reasons | 수량 단위 불일치 / 음수 원가 / 음수 결과 / 가중치 0 | Quantity unit differs / Negative cost / Negative output / Zero weight | اختلاف وحدة الكمية / تكلفة سالبة / ناتج سالب / وزن صفري | `quantity_unit_differs`, `negative_cost`, `negative_output`, `zero_weight`. A negative cost includes a credit; pricing credits through formulas is an open owner decision. |
+
+Open questions: 요금 계산식 묶음 against 계산식 세트; 활성 세대 against 적용 차수 for `epoch`; the Arabic for withdraw (سحب) against stop (إيقاف) for an active revision.

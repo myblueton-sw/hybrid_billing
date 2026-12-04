@@ -834,3 +834,31 @@ func TestErrorsAreFixedValues(t *testing.T) {
 		t.Fatalf("a finding: %s", codes(found))
 	}
 }
+
+func TestSetsAreListedInOrderWithTheirActiveRevisionPerWorkspace(t *testing.T) {
+	r, _ := open(t)
+	activated(t, r, 1, "2")
+	drafted(t, r, 2, "3")
+	for _, name := range []string{"b", "a"} {
+		if _, err := r.Draft("ws", name, 1, "author", plain("2")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list, err := r.Sets("ws", "", 2)
+	if err != nil || len(list) != 2 || list[0] != (SetListed{Set: "a", Revisions: 1}) || list[1] != (SetListed{Set: "b", Revisions: 1}) {
+		t.Fatalf("%+v %v", list, err)
+	}
+	list, err = r.Sets("ws", "b", 2)
+	active, _ := r.Active("ws", "set")
+	if err != nil || len(list) != 1 || list[0] != (SetListed{Set: "set", Active: 1, Digest: active.Digest, Epoch: 1, Revisions: 2}) || active.Digest == "" {
+		t.Fatalf("%+v %v", list, err)
+	}
+	if list, err := r.Sets("other", "", 2); err != nil || len(list) != 0 {
+		t.Fatalf("another workspace: %+v %v", list, err)
+	}
+	for name, call := range map[string][3]any{"workspace": {"w s", "", 1}, "after": {"ws", "a b", 1}, "zero": {"ws", "", 0}, "above the page": {"ws", "", registryLimits().Page + 1}} {
+		if _, err := r.Sets(call[0].(string), call[1].(string), call[2].(int)); kind(err) != "invalid" {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

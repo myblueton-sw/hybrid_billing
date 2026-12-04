@@ -198,3 +198,12 @@ const (
 )
 
 func VMHistoryRights() []Action { return auth.VMHistoryRights() }
+
+const (
+	AuthorFormulas        = auth.AuthorFormulas
+	RunFormulaImpact      = auth.RunFormulaImpact
+	ApproveFormulaChanges = auth.ApproveFormulaChanges
+	ActivateFormulas      = auth.ActivateFormulas
+)
+
+func FormulaRights() []Action { return auth.FormulaRights() }

@@ -69,6 +69,7 @@ type formulaDiscard struct {
 }
 
 type formulaHost struct {
+	profile  decimal.Profile
 	registry *formula.Registry
 	journal  *appendjournal.Journal
 	bound    int64
@@ -135,7 +136,7 @@ func (h *formulaHost) Record(ops []formula.Op) error {
 		encoded = append(encoded, data)
 		total += int64(len(data)) + formulaLineOverhead
 	}
-	reservable := len(ops) == 1 && ops[0].Kind == formula.OpWithdraw
+	reservable := len(ops) == 1 && ops[0].Kind == formula.OpWithdraw && ops[0].WasActive
 	if !reservable && h.journal.Size()+total > h.bound-h.reserve {
 		return fmt.Errorf("%w: %w", formula.ErrNotRecorded, errFormulaReserve)
 	}
@@ -337,7 +338,7 @@ func (s *Server) openFormulaJournal() (bool, error) {
 	case err != nil:
 		return false, fmt.Errorf("%w: formula journal: %w", ErrConfig, err)
 	}
-	host := &formulaHost{registry: registry, journal: journal, bound: int64(access.FormulaJournalMiB) * mib, reserve: int64(access.FormulaJournalReserveMiB) * mib}
+	host := &formulaHost{profile: profile, registry: registry, journal: journal, bound: int64(access.FormulaJournalMiB) * mib, reserve: int64(access.FormulaJournalReserveMiB) * mib}
 	if torn := journal.Dropped(); torn > 0 {
 		s.log.Warn("formula journal: an unconfirmed torn final line was dropped", "bytes", torn)
 	}

@@ -111,6 +111,7 @@ type Op struct {
 	Part      *ImpactPart     `json:"part,omitempty"`
 	Approval  *ApprovalRecord `json:"approval,omitempty"`
 	Effective string          `json:"effective,omitempty"`
+	WasActive bool            `json:"was_active,omitempty"`
 }
 
 type Recorder interface {

@@ -20,7 +20,7 @@ var formulaSettings = []AccessSetting{
 	{"formula_history", "formula-history", "impacts per revision", 5, 1, 1000, func(s *AccessSettings) *int { return &s.FormulaHistory }},
 	{"formula_impact_subjects", "formula-impact-subjects", "subjects per impact", 10000, 1, 100000, func(s *AccessSettings) *int { return &s.FormulaSubjects }},
 	{"formula_page", "formula-page", "items per page", 100, 1, 1000, func(s *AccessSettings) *int { return &s.FormulaPage }},
-	{"formula_journal_mib", "formula-journal-mib", "MiB", 1024, 1, 65536, func(s *AccessSettings) *int { return &s.FormulaJournalMiB }},
+	{"formula_journal_mib", "formula-journal-mib", "MiB", 256, 1, 1024, func(s *AccessSettings) *int { return &s.FormulaJournalMiB }},
 	{"formula_journal_reserve_mib", "formula-journal-reserve-mib", "MiB", 16, 1, 1024, func(s *AccessSettings) *int { return &s.FormulaJournalReserveMiB }},
 }
 

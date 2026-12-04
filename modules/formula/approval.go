@@ -161,7 +161,7 @@ func (r *Registry) Withdraw(workspace, set string, number int, actor, reason str
 		return f.view(set, rev), nil
 	}
 	if err := r.note(Op{Format: OpFormat, Kind: OpWithdraw, At: now, Workspace: workspace, Set: set, Revision: number, Sequence: f.sequence + 1, Actor: actor,
-		Reason: reason}); err != nil {
+		Reason: reason, WasActive: rev.state == StateActive}); err != nil {
 		return RevisionView{}, err
 	}
 	if rev.state == StateActive {

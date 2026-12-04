@@ -472,7 +472,7 @@ func TestHistoriesAgainstAModel(t *testing.T) {
 					}
 					sequence++
 				}
-				_, err = r.RunCheck("ws", "set", number)
+				_, err = r.RunCheck("ws", "set", number, "checker")
 			case "impact":
 				impact := full(epoch)
 				broken := false
@@ -784,7 +784,7 @@ func TestTheSourceUsesNoFloatingPointRunsNothingAndHasNoComments(t *testing.T) {
 			}
 		}
 	}
-	if read != 10 {
+	if read != 11 {
 		t.Fatalf("files read: %d", read)
 	}
 }

@@ -597,3 +597,159 @@ Financial and DBA review of 03f87363: APPROVE WITH CONDITIONS, with no blocking 
   - `request_approval` requires the actor to be the impact's requester, recomputes the manifest, refuses mixed currencies, and takes the Amount as the top authority limit.
   - `activate` checks epoch, subject and manifest under one lock before `approvals.Execute`, and computes `effective_from` in UTC.
   - A revision that is not active is withdrawn only by holders of `author_formulas`.
+
+## Step 4b: journal, Restore and format pins
+
+### What changed
+
+- `journal.go` adds the journal:
+  - `Op` with the format label `formula_op_v1`, plus `EncodeOp` and `DecodeOp`. `DecodeOp` refuses unknown members, trailing data and any other format.
+  - The `Recorder` interface, `ErrJournal` and `ErrNotRecorded`, and `Failed`.
+  - `Restore` and replay.
+- Every write records its op before mutating anything, following the `modules/fx` pattern:
+  - `ErrNotRecorded` passes through and leaves the registry usable.
+  - Any other recorder error makes the registry fail, and the failure is sticky.
+- `RunCheck` now takes an actor. `RevisionView.CheckedBy` reports it.
+- During replay, `Draft` and `RunCheck` use the op's recorded limits and `TextBytes` instead of the registry's current ones.
+
+### Op format
+
+- Every record carries `format`, `kind`, `at` (UTC), `workspace`, `set`, `revision` and `sequence`. `sequence` is the family sequence after the write.
+- Kinds and their members:
+
+| Kind | Members |
+| --- | --- |
+| `draft` | `actor` (author), `digest`, `print` (canonical text), `text_bytes`, `limits`, `profile` (id, revision) |
+| `check` | `actor`, `limits`, `profile`, `check` (the resulting `state`, `checked` or `check_failed`; the `findings` count; and `findings_digest`, labelled `formula_check_findings_v1`) |
+| `impact` | `actor`, then `impact`: the header fields, `parts` and the `subject` digest |
+| `impact_part` | `part` (`index` from 1, up to 250 `differences`) |
+| `approval` | `approval` (request, request digest, policy, requester, approvers, subject, amount) |
+| `approval_reset` | `actor` |
+| `activate` | `actor`, `effective` (`YYYY-MM-DD`) |
+| `withdraw` | `actor`, `reason` |
+
+- An impact is written to the recorder as one batch: the header followed by its parts.
+- Every kind is pinned literally, as are the subject v2, limits v1 and check-findings v1 digests.
+
+### Replay
+
+- `Restore(ops, recorder)` accepts only a fresh registry: no recorder, never restored, not failed, and no clock read. It groups an impact header with its declared parts. The part count is bounded by 100,000 / 250, which also keeps the arithmetic from overflowing.
+- Each batch calls the public write with the recorded arguments, at the recorded time:
+  - A draft re-parses its print under the recorded limits and `TextBytes`.
+  - An impact rebuilds its differences from the parts.
+- The write regenerates its own op or batch, which must match the record exactly. That one comparison refuses all of the following:
+  - a changed content digest, because the digest is recomputed from the re-parsed text;
+  - a changed subject, because it is recomputed from the journaled differences;
+  - a missing, reordered or misplaced part;
+  - another sequence or workspace;
+  - another profile revision;
+  - a time that goes backwards, because the regenerated time is the high-water mark;
+  - a check outcome that differs from the recorded one, for example after a code change alters a compile decision.
+- A record that the registry accepts without writing anything (a repeat) is refused. So is a write the rules reject.
+- Any failure makes the restored registry fail permanently.
+
+### Results
+
+- `gofmt -l modules packages`: no output. `go vet ./modules/...`, `go build ./...` and `GOOS=linux GOARCH=386 go test -c` pass.
+- `go test -race -count=1 ./modules/formula/...` passes in 165 s.
+- **Pins.** All 8 kinds are pinned, and each round-trips through `DecodeOp`. Part counts are checked for 0, 2, 500 and 501 differences. The limits v1 and subject v2 digests are pinned. `DecodeOp` is tested against 12 refused inputs.
+- **Prefix and replay-equality property** (seed 2079, 250 histories of 60 random steps over three families). After every recorded batch, a registry restored from exactly that prefix of decoded records has the same full state:
+  - views, `Content` print and evaluation result of every revision;
+  - the active view, with epoch and sequence.
+
+  Each record's kind, sequence and time match the live write. Cutting the last part of an impact is refused. The run covered 4,319 prefixes, 1,023 multi-part impacts, 79 activations and 57 resets.
+- **Forgery property** (seed 2080, 100 histories, 22 forgeries each applied to a random fitting record). Every forgery is refused with `ErrJournal`, and later writes fail. The forgeries are:
+  - a changed digest, print or subject;
+  - invalid recorded limits;
+  - a changed difference;
+  - a missing, reordered, other-revision or overflowing part;
+  - activation by the author, or approval by the requester;
+  - an invalid actor;
+  - another workspace or sequence;
+  - time going backwards, or a non-UTC time;
+  - a repeated record;
+  - another format, an unknown kind, or another effective date;
+  - a changed check state, or changed check findings.
+- **Check outcome.** A recorded outcome that differs from the recomputed one is refused, for both a passing and a failing check. The test simulates a compile decision changed by code by editing the record: the other state, another findings count, another findings digest, or no outcome at all.
+- **Limits change after check.** The journal is restored under smaller limits (nodes 3, depth 2, work 50, `TextBytes` 256), which the content no longer fits. It restores the same state with the recorded limits, and new drafts and checks use the current limits. A restore under wider limits is also identical. A profile with another revision is refused.
+- **100,000-subject impact.** 401 records totalling 15,647,899 bytes. The header is 592 bytes and the largest part is 42,667 bytes, against design 4.9's 4 KiB and 160 KiB. Recording took about 118 ms and restoring about 238 ms on this Mac.
+
+### Hand mutants
+
+The script is `mutants4b.py` in the session scratchpad. 25 of 25 were killed:
+
+- **Decoding:** unknown members, trailing data and format.
+- **Recorder:** a refusal failing the registry, a non-sticky failure, record after mutate for check and for impact.
+- **Replay:**
+  - no comparison;
+  - restoring after a clock read;
+  - an unbounded part count;
+  - an absent part (panics);
+  - an accepted repeat;
+  - a non-sticky failed restore;
+  - the draft or check using current limits;
+  - accepting a non-UTC time;
+  - replay time below the high-water mark.
+- **Content:**
+  - the check actor not recorded;
+  - the draft without its profile;
+  - parts of 251;
+  - no subject in the header;
+  - withdraw replayed without its reason;
+  - reset or activate without its actor or date;
+  - withdraw without its sequence.
+
+In the first run, seven structural guards survived. Each was redundant with the regenerate-and-compare check, so they were removed rather than kept as untested code:
+
+- the part index, workspace and time checks;
+- the time-going-backwards check;
+- the used-registry check;
+- the draft `TextBytes` bound, which `Parse` already enforces.
+
+- **Check-outcome mutants.** A second script, `mutants4b_outcome.py`, killed 6 of 7: the op without an outcome, a constant state, a zero count, the digest of nothing, the digest ignoring the formula, and the digest ignoring the count. The survivor recomputes the state after recording. It is equivalent, because it yields the same state from the same compile result.
+
+### Deviations
+
+- The journal is not authenticated. A coordinated edit that renames an actor to another valid actor who still satisfies separation of duties will replay. Refusal covers actors that break a rule or are invalid. Integrity of the stored records belongs to the storage layer.
+- `Recorder.Record` takes a batch (`[]Op`) so that an impact header and its parts are appended together. `modules/fx` takes a single op.
+- Only the per-revision limits and `TextBytes` are recorded. Registry-wide counts are checked with current values during replay: sets, revisions, history and subjects. A restore under lower counts is therefore refused rather than truncated.
+- The profile is checked, not reconstructed. Replay requires the registry's profile id and revision to equal the recorded ones.
+- New members use `omitempty` on strings, which is equivalent to `omitzero` for them.
+- The `approval` op names its approvers in the record and has no separate `actor`. Parts carry no actor; the header carries it.
+
+### Not verified
+
+- Memory use at 100,000 subjects; only time and encoded size were measured.
+- A storage backend, fsync behaviour and a torn final record. `Restore` refuses an impact with a missing part, but nothing truncates a torn tail.
+- The independent financial and DBA review of step 4b.
+- Operating systems other than macOS; only the `linux/386` test build was checked.
+
+### Step 4b review outcome
+
+Financial and DBA review: APPROVE WITH CONDITIONS. The pre-merge condition was to record the check outcome in the `check` op and verify it byte for byte; it is addressed in this step.
+
+**Known limitations.**
+
+- The sequence is per set. The format cannot detect deleted trailing records of a set or a truncated file. For example, dropping a final `withdraw` reactivates a formula.
+- Restore fails in two cases:
+  - registry-wide limits lowered below current usage;
+  - a changed profile revision.
+
+**Conditions for step 6.**
+
+- **Durable appends.**
+  - Write through `modules/appendjournal` and verify its hash chain at start; a broken chain refuses start.
+  - Keep a tail anchor, the externally kept last sequence and hash, or record the missing tail anchor as an owner residual.
+  - Add a test that dropping a final `withdraw` is detected.
+  - One impact batch is one durable append. An incomplete final batch is dropped and reported; an incomplete batch anywhere else refuses start.
+- **Settings.**
+  - Lowering `formula_sets`, `revisions`, `history` or `subjects` below usage is refused at the setting change, naming the usage.
+  - A profile revision change needs a migration or is refused.
+  - Start errors name the setting.
+- **Impact requests.** The request body is bounded by Subjects × the per-difference maximum, and memory is measured at the limit.
+
+**Conditions for steps 7 to 9.**
+
+- An approval is journaled only after `approvals.Decide` approves.
+- `activate` journals after `approvals.Execute`, under one lock.
+- A failed append after execution marks the journal failed and answers 503.

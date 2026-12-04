@@ -260,7 +260,7 @@ func TestContentIsACopy(t *testing.T) {
 	if again.Variables[0].Type != usd || again.Formulas[0].ID != "price" || len(again.Formulas[0].Root.Operands) != 2 || again.Formulas[0].Root.Operands[1].Number != "2" {
 		t.Fatalf("after the caller changed what it read: %+v", again)
 	}
-	if _, err := r.RunCheck("ws", "set", 1); err != nil {
+	if _, err := r.RunCheck("ws", "set", 1, "checker"); err != nil {
 		t.Fatal(err)
 	}
 	result, err := r.EvaluateRevision("ws", "set", 1, "price", in("cost", "10"))
@@ -281,23 +281,23 @@ func TestRunCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	clock.add(time.Minute)
-	view, err := r.RunCheck("ws", "set", 1)
+	view, err := r.RunCheck("ws", "set", 1, "checker")
 	if err != nil || view.State != "checked" || len(view.Findings) != 0 || !view.CheckedAt.Equal(start.Add(time.Minute)) {
 		t.Fatalf("a check that passes: %v %+v", err, view)
 	}
-	failed, err := r.RunCheck("ws", "set", 2)
+	failed, err := r.RunCheck("ws", "set", 2, "checker")
 	if err != nil || failed.State != "check_failed" || codes(failed.Findings) != "unknown_name@f cycle@g" || !failed.CheckedAt.Equal(start.Add(time.Minute)) {
 		t.Fatalf("a check that fails: %v %+v", err, failed)
 	}
 	before, _ := r.Active("ws", "set")
 	clock.add(time.Minute)
 	for number, want := range map[int]string{1: "checked", 2: "check_failed"} {
-		again, err := r.RunCheck("ws", "set", number)
+		again, err := r.RunCheck("ws", "set", number, "checker")
 		if err != nil || again.State != want || !again.CheckedAt.Equal(start.Add(time.Minute)) {
 			t.Fatalf("a repeat on %d: %v %+v", number, err, again)
 		}
 	}
-	if again, _ := r.RunCheck("ws", "set", 2); codes(again.Findings) != "unknown_name@f cycle@g" {
+	if again, _ := r.RunCheck("ws", "set", 2, "checker"); codes(again.Findings) != "unknown_name@f cycle@g" {
 		t.Fatalf("findings are kept: %+v", again.Findings)
 	}
 	if after, _ := r.Active("ws", "set"); after.Sequence != before.Sequence || before.Sequence != 4 {
@@ -319,7 +319,7 @@ func TestRunCheck(t *testing.T) {
 		{"w s", "set", 1, "invalid"}, {"ws", "", 1, "invalid"}, {"ws", "set", 0, "invalid"}, {"ws", "set", 1000000, "invalid"}, {"ws", "", 3, "invalid"},
 	}
 	for _, c := range cases {
-		if _, err := r.RunCheck(c.workspace, c.set, c.number); kind(err) != c.want {
+		if _, err := r.RunCheck(c.workspace, c.set, c.number, "checker"); kind(err) != c.want {
 			t.Errorf("%s %s %d: %v", c.workspace, c.set, c.number, err)
 		}
 	}
@@ -335,7 +335,7 @@ func TestStates(t *testing.T) {
 		"checked": func(t testing.TB, r *Registry) { checked(t, r, 1, "2") },
 		"check_failed": func(t testing.TB, r *Registry) {
 			r.Draft("ws", "set", 1, "author", setOf(nil, fm("f", usd, ref("f"))))
-			r.RunCheck("ws", "set", 1)
+			r.RunCheck("ws", "set", 1, "checker")
 		},
 		"impact_recorded":   func(t testing.TB, r *Registry) { impacted(t, r, 1, "2") },
 		"approval_recorded": func(t testing.TB, r *Registry) { approved(t, r, 1, "2") },
@@ -375,7 +375,7 @@ func TestStates(t *testing.T) {
 			var err error
 			switch operation {
 			case 0:
-				_, err = r.RunCheck("ws", "set", 1)
+				_, err = r.RunCheck("ws", "set", 1, "checker")
 			case 1:
 				_, err = r.RecordImpact("ws", "set", 1, "worker", other)
 			case 2:
@@ -682,7 +682,7 @@ func TestReadsAndPages(t *testing.T) {
 	for _, number := range []int{5, 2, 9, 7} {
 		drafted(t, r, number, "2")
 	}
-	r.RunCheck("ws", "set", 7)
+	r.RunCheck("ws", "set", 7, "checker")
 	list := func(after, limit int) string {
 		listed, err := r.Revisions("ws", "set", after, limit)
 		if err != nil {
@@ -742,7 +742,7 @@ func TestTheTenantBoundary(t *testing.T) {
 	if _, err := r.Draft("other", "set", 1, "author", plain("2")); err != nil {
 		t.Fatal(err)
 	}
-	r.RunCheck("other", "set", 1)
+	r.RunCheck("other", "set", 1, "checker")
 	view, err := r.RecordImpact("other", "set", 1, "worker", full(0))
 	mine, _ := r.Revision("ws", "set", 1)
 	if err != nil || view.Digest != mine.Digest || view.Impact.Subject == subject {
@@ -754,7 +754,7 @@ func TestTheTenantBoundary(t *testing.T) {
 	if _, err := r.Draft("ws", "second", 1, "author", plain("2")); err != nil {
 		t.Fatal(err)
 	}
-	r.RunCheck("ws", "second", 1)
+	r.RunCheck("ws", "second", 1, "checker")
 	sibling, _ := r.RecordImpact("ws", "second", 1, "worker", full(0))
 	checked(t, r, 2, "2")
 	twin, _ := r.RecordImpact("ws", "set", 2, "worker", full(0))
@@ -798,7 +798,7 @@ func TestTimeIsTheHighestReadingInUTC(t *testing.T) {
 		t.Fatalf("drafted at: %v", view.DraftedAt)
 	}
 	clock.set(start)
-	checked, _ := r.RunCheck("ws", "set", 1)
+	checked, _ := r.RunCheck("ws", "set", 1, "checker")
 	if !checked.CheckedAt.Equal(start.Add(time.Hour)) {
 		t.Fatalf("a clock that went back: %v", checked.CheckedAt)
 	}

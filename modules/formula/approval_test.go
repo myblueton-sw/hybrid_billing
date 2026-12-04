@@ -186,7 +186,7 @@ func TestResetApprovalFromEveryState(t *testing.T) {
 		"checked": func(t testing.TB, r *Registry) { checked(t, r, 1, "2") },
 		"check_failed": func(t testing.TB, r *Registry) {
 			r.Draft("ws", "set", 1, "author", setOf(nil, fm("f", usd, ref("f"))))
-			r.RunCheck("ws", "set", 1)
+			r.RunCheck("ws", "set", 1, "checker")
 		},
 		"impact_recorded":   func(t testing.TB, r *Registry) { impacted(t, r, 1, "2") },
 		"approval_recorded": func(t testing.TB, r *Registry) { approved(t, r, 1, "2") },

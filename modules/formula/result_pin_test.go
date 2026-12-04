@@ -97,7 +97,7 @@ func TestResultsAndDigestsArePinned(t *testing.T) {
 		if _, err := r.Draft("ws", "set", 1, "author", each.set); err != nil {
 			t.Fatalf("%s: draft %v", each.name, err)
 		}
-		view, err := r.RunCheck("ws", "set", 1)
+		view, err := r.RunCheck("ws", "set", 1, "checker")
 		if err != nil || view.State != StateChecked {
 			t.Fatalf("%s: check %v %v", each.name, err, view.Findings)
 		}

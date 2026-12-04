@@ -384,7 +384,7 @@ func TestACheckRecordsTooMuchWork(t *testing.T) {
 	if _, err := r.Draft("ws", "set", 1, "author", set); err != nil {
 		t.Fatal(err)
 	}
-	view, err := r.RunCheck("ws", "set", 1)
+	view, err := r.RunCheck("ws", "set", 1, "checker")
 	if err != nil || view.State != StateCheckFailed || codes(view.Findings) != "too_much_work@f" {
 		t.Fatalf("check: %v %+v", err, view)
 	}
@@ -421,7 +421,7 @@ func TestRowsPrintVersionTwo(t *testing.T) {
 	if semantics(scalar) != SemanticsV2 {
 		t.Fatalf("a sum without rows prints as v1")
 	}
-	if _, err := r.RunCheck("ws", "rows", 2); err != nil {
+	if _, err := r.RunCheck("ws", "rows", 2, "checker"); err != nil {
 		t.Fatal(err)
 	}
 	result, err := r.EvaluateRevision("ws", "rows", 2, "f", in("a", "4"))

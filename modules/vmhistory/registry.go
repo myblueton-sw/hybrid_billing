@@ -73,12 +73,16 @@ type source struct {
 	scopes     map[string]*hostScope
 	scoped     map[string][]*hostScope
 	uuids      map[string][]*asset
+	statements map[string]*statement
+	claims     map[[2]string][]Citation
+	citing     map[string]int
 	sequence   uint64
 	pending    int
 }
 
 func newSource() *source {
-	return &source{assets: map[string]*asset{}, spans: map[string]*span{}, counters: map[string]*counter{}, groups: map[string]*meterGroup{}, losses: map[string]*loss{}, placements: map[string]*placement{}, proposals: map[string]*proposal{}, aggregates: map[string]*aggregate{}, maps: map[string]*orgMap{}, keyed: map[string][]*orgMap{}, records: map[string]*attribution{}, scopes: map[string]*hostScope{}, scoped: map[string][]*hostScope{}, uuids: map[string][]*asset{}}
+	return &source{assets: map[string]*asset{}, spans: map[string]*span{}, counters: map[string]*counter{}, groups: map[string]*meterGroup{}, losses: map[string]*loss{}, placements: map[string]*placement{}, proposals: map[string]*proposal{}, aggregates: map[string]*aggregate{}, maps: map[string]*orgMap{}, keyed: map[string][]*orgMap{}, records: map[string]*attribution{}, scopes: map[string]*hostScope{}, scoped: map[string][]*hostScope{}, uuids: map[string][]*asset{},
+		statements: map[string]*statement{}, claims: map[[2]string][]Citation{}, citing: map[string]int{}}
 }
 
 type Registry struct {

@@ -191,6 +191,16 @@ func (r *Registry) state() string {
 				spec, _ := json.Marshal(held.spec)
 				out = append(out, fmt.Sprintf("attribution %s/%s %s %s %s %s %s", prefix, id, held.state, held.owner.spec.ID, held.actor, held.at, spec))
 			}
+			for id, held := range home.statements {
+				spec, _ := json.Marshal(held.spec)
+				out = append(out, fmt.Sprintf("statement %s/%s %s %s %s", prefix, id, held.actor, held.at, spec))
+			}
+			for key, held := range home.claims {
+				out = append(out, fmt.Sprintf("claims %s/%v %d", prefix, key, len(held)))
+			}
+			for id, count := range home.citing {
+				out = append(out, fmt.Sprintf("citing %s/%s %d", prefix, id, count))
+			}
 			for id, owner := range home.assets {
 				var ids []string
 				for _, held := range owner.records {

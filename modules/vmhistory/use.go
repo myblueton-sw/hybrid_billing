@@ -45,7 +45,10 @@ func (r *Registry) UsableRecord(workspaceID, name, id string, stated Attribution
 	case err != nil:
 		return AttributionView{}, ErrStale
 	}
-	day := r.attributionDay(workspaceID, name, home, held.owner, edges)
+	return usableOf(r.attributionDay(workspaceID, name, home, held.owner, edges), id, stated, profile)
+}
+
+func usableOf(day AttributionDay, id string, stated Attribution, profile Profile) (AttributionView, error) {
 	if err := temporaryOf(day.Blockers); err != nil {
 		return AttributionView{}, err
 	}

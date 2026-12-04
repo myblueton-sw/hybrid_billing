@@ -116,6 +116,10 @@ func copySnapshot(s Snapshot) Snapshot {
 		made := *s.Withdrawal
 		s.Withdrawal = &made
 	}
+	if s.Request != nil {
+		made := *s.Request
+		s.Request = &made
+	}
 	return s
 }
 

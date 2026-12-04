@@ -102,7 +102,9 @@ func TestFXCommandsCarryTheirRightsHoldRowsAndSeedGrants(t *testing.T) {
 		"void_approve": gate.ApproveFXRates, "calendar_record": gate.MaintainFXRates, "calendar_approve": gate.ApproveFXRates, "policy_record": gate.AuthorFXPolicies,
 		"policy_withdraw": gate.AuthorFXPolicies, "quanta_set": gate.AdministerInstallation, "offset_set": gate.AdministerInstallation,
 		"feed_configure": gate.MaintainFXRates, "feed_run": gate.MaintainFXRates, "policy_request_approval": gate.AuthorFXPolicies, "policy_approve": gate.ApproveFXChanges,
-		"policy_reject": gate.ApproveFXChanges, "policy_activate": gate.ActivateFX}
+		"policy_reject": gate.ApproveFXChanges, "policy_activate": gate.ActivateFX, "snapshot_prepare": gate.AuthorFXPolicies, "snapshot_check": gate.AuthorFXPolicies,
+		"snapshot_request_approval": gate.AuthorFXPolicies, "snapshot_approve": gate.ApproveFXChanges, "snapshot_reject": gate.ApproveFXChanges,
+		"snapshot_release": gate.ActivateFX, "snapshot_withdraw": gate.ActivateFX}
 	count := 0
 	for _, entry := range f.s.commands.Catalogue() {
 		if !strings.HasPrefix(entry.ID, fxCommand) {
@@ -111,13 +113,14 @@ func TestFXCommandsCarryTheirRightsHoldRowsAndSeedGrants(t *testing.T) {
 		count++
 		kind := strings.TrimPrefix(entry.ID, fxCommand)
 		approval := kind == fxObservationApprove || kind == fxVoidApprove || kind == fxCalendarApprove
-		staged := kind == fxPolicyRequestApproval || kind == fxPolicyApprove || kind == fxPolicyReject || kind == fxPolicyActivate
+		staged := kind == fxPolicyRequestApproval || kind == fxPolicyApprove || kind == fxPolicyReject || kind == fxPolicyActivate || kind == fxSnapshotRequestApproval ||
+			kind == fxSnapshotApprove || kind == fxSnapshotReject || kind == fxSnapshotRelease
 		declared := fmt.Sprint(entry.Refusals)
 		if entry.Permission.Action != rights[kind] || entry.Permission.Kind != gate.InstallationKind || !entry.Mutating || !entry.Rationale || entry.Approval ||
 			approval != (declared == "[self_approval_denied]") || staged != (declared == "[self_approval_denied evidence_stale]") || !f.s.stepUp(entry.ID) {
 			t.Errorf("%s: %+v", entry.ID, entry)
 		}
-		allowed := kind == fxObservationVoid || kind == fxVoidApprove || kind == fxPolicyWithdraw || kind == fxPolicyReject
+		allowed := kind == fxObservationVoid || kind == fxVoidApprove || kind == fxPolicyWithdraw || kind == fxPolicyReject || kind == fxSnapshotReject || kind == fxSnapshotWithdraw
 		if rule := holdTable[entry.ID]; allowed != (rule.rule == holdAllow) || rule.rule == "" {
 			t.Errorf("%s hold %+v", entry.ID, rule)
 		}

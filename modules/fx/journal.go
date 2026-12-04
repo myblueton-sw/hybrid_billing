@@ -205,8 +205,16 @@ func (r *Registry) dispatch(op Op) error {
 	case OpPolicyWithdrawal:
 		_, err = r.WithdrawPolicyVersion(op.Workspace, op.ID, op.Number, op.Actor, op.Reason)
 	case OpApprovalRequest:
+		if op.Number == 0 {
+			_, err = r.RecordSnapshotRequest(op.Workspace, op.ID, op.Reference, op.Actor)
+			break
+		}
 		_, err = r.RecordPolicyRequest(op.Workspace, op.ID, op.Number, op.Reference, op.Actor)
 	case OpApprovalReset:
+		if op.Number == 0 {
+			_, err = r.ResetSnapshotRequest(op.Workspace, op.ID, op.Reference, op.Actor)
+			break
+		}
 		_, err = r.ResetPolicyRequest(op.Workspace, op.ID, op.Number, op.Reference, op.Actor)
 	case OpSnapshotPrepare:
 		_, err = r.Prepare(op.Workspace, op.ID, op.Actor, op.Needs)

@@ -218,6 +218,7 @@ type AccessSettings struct {
 	FXOffsetMinutes     int
 	FXCurrencyQuanta    string
 	FXProvider          string
+	FXOwnerDecisions    string
 	FXFetchInterval     int
 	FXFetchBackoff      int
 	FXFetchPairs        int
@@ -360,7 +361,7 @@ func allSettings() []AccessSetting {
 func AllAccessSettingList() []AccessSetting { return allSettings() }
 
 func DefaultAccessSettings() AccessSettings {
-	s := AccessSettings{Given: map[string]bool{}, JobUnknownDisplay: JobUnknownAlways, EvidenceRequiredRoles: defaultEvidenceRoles(), EvidenceOpenGaps: string(evidence.BindGaps), EvidenceHoldCopy: string(evidence.CopyOnHold), FXCurrencyQuanta: FXDefaultQuanta, FXProvider: FXProviderOff, ConnectorSubjectKey: string(connectors.KeySource)}
+	s := AccessSettings{Given: map[string]bool{}, JobUnknownDisplay: JobUnknownAlways, EvidenceRequiredRoles: defaultEvidenceRoles(), EvidenceOpenGaps: string(evidence.BindGaps), EvidenceHoldCopy: string(evidence.CopyOnHold), FXCurrencyQuanta: FXDefaultQuanta, FXProvider: FXProviderOff, FXOwnerDecisions: FXOwnerDecisionsPending, ConnectorSubjectKey: string(connectors.KeySource)}
 	for _, a := range allSettings() {
 		a.Set(&s, a.Default)
 	}
@@ -398,7 +399,7 @@ func (s AccessSettings) withDefaults() AccessSettings {
 	if s.FXCurrencyQuanta != "" {
 		out.FXCurrencyQuanta = s.FXCurrencyQuanta
 	}
-	for _, text := range []struct{ from, to *string }{{&s.EvidenceRequiredRoles, &out.EvidenceRequiredRoles}, {&s.EvidenceOpenGaps, &out.EvidenceOpenGaps}, {&s.EvidenceHoldCopy, &out.EvidenceHoldCopy}, {&s.ConnectorSubjectKey, &out.ConnectorSubjectKey}, {&s.FXProvider, &out.FXProvider}} {
+	for _, text := range []struct{ from, to *string }{{&s.EvidenceRequiredRoles, &out.EvidenceRequiredRoles}, {&s.EvidenceOpenGaps, &out.EvidenceOpenGaps}, {&s.EvidenceHoldCopy, &out.EvidenceHoldCopy}, {&s.ConnectorSubjectKey, &out.ConnectorSubjectKey}, {&s.FXProvider, &out.FXProvider}, {&s.FXOwnerDecisions, &out.FXOwnerDecisions}} {
 		if *text.from != "" {
 			*text.to = *text.from
 		}

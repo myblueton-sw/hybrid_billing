@@ -311,6 +311,8 @@ type Snapshot struct {
 	Withdrawal    *Withdrawal `json:"withdrawal"`
 	Mark          int         `json:"mark"`
 	Changed       []string    `json:"changed"`
+	Request       *Requested  `json:"request,omitempty"`
+	Requests      int         `json:"requests,omitempty"`
 }
 
 type Listed struct {

@@ -1,7 +1,7 @@
 ---
 type: Design
 title: vCenter adapter, counter kinds, boundary settlement, attribution, single-use energy and persistence for W-13
-description: Records what of W-13 exists after HB-200 and designs a read-only synthetic vCenter collected as stream-day Pages subjects whose windows survive restarts as interruptions, one rowless intake artifact per window, provenance from every fact to its intake artifact, counters by measured quantity in exact units, observation bases, profile-governed boundary and reset settlement, two-person daily aggregates, granule-additive host-to-VM and VM-to-organisation attribution, a neutral single-use energy ledger with HawkEye and cost-pool ports that answer truthfully, a capacity-derived journal, commands and a screen, as fourteen mergeable steps with conservative provisional defaults; revised after design review rounds 1 to 3.
+description: Records what of W-13 exists after HB-200 and designs a read-only synthetic vCenter collected as stream-day Pages subjects whose windows survive restarts as interruptions, one rowless intake artifact per window, provenance from every fact to its intake artifact, counters by measured quantity in exact units, observation bases, profile-governed boundary and reset settlement, two-person daily aggregates, granule-additive host-to-VM and VM-to-organisation attribution, a neutral single-use energy ledger with HawkEye and cost-pool ports that answer truthfully, a capacity-derived journal, commands and a screen, as fourteen mergeable steps with conservative provisional defaults; revised after design review rounds 1 to 3; section 11 designs the step 12d vCPU, memory and disk quantity statements, their claims and lines.
 status: draft
 ticket: HYB-201
 updated: 2026-12-03
@@ -727,3 +727,257 @@ Tenant, security, financial, DBA and public-contract review of step 12c: APPROVE
 - **Release notes.** Once a bulk run records non-zero vm close counts, an older binary cannot open the decision ledger; rollback past that point is impossible.
 - **12d.** The window between the vm closes and the job record can lose the counts with the job record (the job loss already existed); for an exact audit, write the job first and amend it, or journal the sweep with the job.
 - **12d, carried.** Quantity statements need their own design and review first (claims, step 11 C1 for quantities); `Evict` stays unwired until D06 and step 11 C1, C3 and C6; the seal time bound and size; the quantum from the rating profile; cross-source id uniqueness is checked at seal only.
+
+# 11. Step 12d design: quantity statements
+
+Written on 2026-12-03 on branch `design/HYB-201-step12d` from main `3fc33bb3`. This section is decision-complete for 12d-1 to 12d-3 below and needs an independent financial, tenant, DBA and public-contract design review before any code (`.agents/rules/design-first.md`). Marks as in section 1: **F** fact read at `3fc33bb3`, **A** assumption, **U** unknown, **D** decision. Root decisions are taken under the owner's delegation for pending build-out decisions and are changeable; each fails toward not billing, changes no amount silently and writes nothing off.
+
+## 11.1 Facts
+
+- **Frozen day content (F).** An approved aggregate freezes the `Usage` result of one asset and billing-zone day (`modules/vmhistory/aggregate.go:30-39`). Its `Configuration` holds one `Entry` per span organisation key with `Seconds` and, per dimension, `Integral` and `NotStatedSeconds` (`modules/vmhistory/types.go:193-213`); the empty key is kept apart in `None` (`modules/vmhistory/usage.go:86-91`). The integral is value × seconds summed over spans (`usage.go:16-28`, `:73`): CPUs are whole counts (`registry.go:388-393`) and memory and disk are bytes (`number.go:36-46`), so the integrals are exact vCPU-seconds and byte-seconds. The configuration is `incomplete` for uncovered seconds, a dimension not stated, a basis that is not billable or a provenance standing (`usage.go:93-110`).
+- **Day gate (F).** `dayView` presents the frozen result only while its recomputed standing is empty; otherwise the result is withheld and the frozen one is given apart in `Frozen` (`aggregate.go:385-403`); the standing is `raw_evicted`, a temporary code or `superseded_pending` (`aggregate.go:208-220`).
+- **Keys are not organisations (F).** A span's `Organization` is a source key; a two-person `org_map` maps it to an organisation id for a period on the 900 s grid (`modules/vmhistory/orgmap.go:120-170`), and the `Organisations` port answers `known`, `not_found` or `dependency_unavailable` (`orgmap.go:29-39`).
+- **Energy statement model to mirror (F).** Draft and seal compute the same statement under the vmhistory workspace lock (`modules/vmhistory/statement.go:189-238`, `:325-373`); claims are kept per source and (host, organisation) and rebuilt by replay (`statement.go:292-321`, `registry.go:80-81`); replay checks shape, sums, records and claims and asks no port (`statement.go:380-406`). Statement ids are unique across the sources of a workspace at seal only (`statement.go:347-351`).
+- **Seal command (F).** `vmhistory.statement_seal` recomputes the draft and compares its SHA-256 digest with the stated one (`apps/api/server/vmchanges.go:205-231`). No route serves a draft: `vmStatementDraft` has no caller (`apps/api/server/vmstatement.go:36-43`; routes `apps/api/server/boundary.go:149-159`), so a client cannot learn the digest it must state over HTTP.
+- **Rating path (F).** `vmStatementLine` builds one `rating.Line` with class `other`, SKU `vm.energy_kwh`, a quantity floored to six decimals and the remainder (`vmstatement.go:12-16`, `:55-77`). `vmStatementLine` has no caller outside tests (repository grep at `3fc33bb3`), and charge candidates are priced from normalised charges only (`apps/api/server/candidatepricing.go:13-104`). A line quantity is parsed under the consumer's decimal profile and refused, not rounded, when it has more fraction digits than `InputScale` (`packages/primitives/decimal/decimal.go:160-161`); the seeded charge profile has `InputScale` 4 (`apps/api/server/candidateseed.go:19`). A rating policy's `Quantum` is a money quantum from 1 to 0.0001 (`modules/rating/types.go:33-35`), not a quantity quantum.
+- **Profile (F).** `cpu_basis` and `memory_basis` default to `allocated`, `quantum` to `0.000001` and `rounding` to `floor` (`modules/vmhistory/profile.go:87-92`); profile proposals cannot change bases or quantum (step 12a deviations).
+- **Bounds (F).** `RecordBound` is 512 KiB (`modules/vmhistory/journal.go:39`); identifiers are at most 128 bytes (`types.go:22`), as are rating line ids (`modules/rating/types.go:12-27`). The start-up capacity formula has no row for statements (`apps/api/server/vmhistorycapacity.go:28-34`).
+- **Eviction (F).** `evictable` keeps a day that is not approved and final, is not yet due, has a pending revision, or overlaps any attribution record of the host or of a host the VM was placed on (`modules/vmhistory/evict.go:188-204`); it has no rule for statements because only recorded days are cited today.
+
+## 11.2 What a quantity statement is (D)
+
+- **Content.** `QuantityStatement{Organization, From, To, Quantum, CPUSeconds, MemoryByteSeconds, DiskByteSeconds, Citations, Excluded}` for one source and one organisation over a period of whole billing-zone days (the 10b `wholeDays` rule and `period_not_whole_days`). Amounts are exact integer decimal strings: vCPU-seconds and byte-seconds. `Quantum` is the active profile's quantum, recorded on the statement.
+- **Lines.** Three: vCPU-hours, memory GiB-hours and disk GiB-hours (section 2 "Billing units"). Hours are seconds / 3,600 and GiB is 2^30 bytes.
+- **Source of truth (step 11 C4).** Only the frozen `Configuration.Entries` of approved, current aggregates of VM days. A day is citable only when its `DayView` has an empty standing, a `Configuration.Result` of `complete`, and its frozen profile version has `cpu_basis` and `memory_basis` `allocated`. The energy and used results of the day play no part. A sealed statement keeps the integrals it cited. Reads and replay compare them with the frozen `Aggregate.Result`, which is never evicted, and never recompute raw facts.
+- **Who is in a statement.** Candidate VMs are those with a span whose key has a live mapping to the organisation that overlaps the period. A candidate VM-day is checked for each such key. A key is citable for a day only when the live mappings of the key cover the whole day with exactly that organisation.
+- **Citations.** One citation is a maximal run of consecutive citable billing-zone days of one VM and key: `QuantityCitation{VM, Key, From, To, CPUSeconds, MemoryByteSeconds, DiskByteSeconds}`, holding the exact sums of the key's frozen entries over those days. Citations are ordered by VM, key and `From`.
+- **Exclusions.** `QuantityExclusion{VM, Key, From, To, Reasons}` lists runs of candidate VM-days with the same reasons. Reasons:
+  - `quantity_unavailable`: a temporary standing (`collection_running`, `dependency_unavailable`).
+  - `aggregate_unapproved`: no approved aggregate on exactly those edges. This is a catch-up signal and never blocks a seal (10b R4).
+  - The standing (`superseded_pending`, `raw_evicted`), or `aggregate_overlap`.
+  - The frozen configuration's reasons when it is not `complete`.
+  - `quantity_basis_unsupported`, `organisation_unmapped` or `organisation_split_in_day` for the key.
+  - `zone_change_straddled` for the straddled hours of a zone change.
+- **Never in a statement.** The `None` entry (an empty key) is never cited or listed. Days of VMs whose keys map to other organisations are never listed, so the statement names only the organisation's own VMs (10b R3).
+- **Totals.** `CPUSeconds`, `MemoryByteSeconds` and `DiskByteSeconds` are the exact sums of the citations. A statement of exclusions only seals with zero totals.
+
+## 11.3 Rounding and remainder (R1 for quantities, D)
+
+- **Per line.** `steps = floor(amount × 10^6 / divisor)` and `remainder = amount × 10^6 − steps × divisor`. The quantity is `steps` / 10^6 with trailing zeros trimmed. The divisor is 3,600 for vCPU and 3,865,470,566,400 (2^30 × 3,600) for memory and disk. The remainder is in millionths of a vCPU-second or byte-second.
+- **Literal values (computed for this design).**
+
+  | Amount | Quantity | Remainder |
+  | --- | --- | --- |
+  | 4 vCPU × 86,400 s = 345,600 vCPU-s | 96 vCPU-hours | 0 |
+  | 1 vCPU-s | 0.000277 vCPU-hours | 2,800 |
+  | 10^9 B × 3,600 s | 0.931322 GiB-hours | 2,221,159,219,200 |
+  | 4,194,304 KiB × 300 s = 1,288,490,188,800 byte-s | 0.333333 GiB-hours | 1,288,490,188,800 |
+  | 8 GiB × 86,400 s | 192 GiB-hours | 0 |
+
+- **Not carried.** The remainder is recorded on the sealed statement and shown on each line. It is not carried into the next statement. A line is never above its exact value, and at most one quantum per line (0.0036 vCPU-s, or about 3.87 MB-s) is not billed.
+- **Quantum.** The quantum is the vmhistory profile's `0.000001` with `floor`, recorded per statement. It is not read from a rating profile: no rating consumer of vm lines exists, and a rating policy's quantum rounds money, not quantities (11.1). A consumer whose decimal profile has fewer than six input decimals refuses the line (`ErrInputBound`) and never rounds it again. A future consumer must state its input scale before it is wired.
+
+## 11.4 Claims and use protection (D)
+
+- **Claim index.** Each source has a `quantityClaims` index keyed by VM. Each entry is `{From, To, Aggregate, Key, Statement}` for one cited VM-day. It is built at seal and rebuilt by replay from the statements and the aggregates current at that point of the journal.
+- **Claim rule.** A citable VM-day (VM, edges, key K, aggregate A) is refused `quantity_claimed` at seal when a claim entry of the VM overlaps the day and either its aggregate is not A, or its key is K. So:
+  - A VM, dimension and second is in at most one sealed statement, whatever the organisation (section 2).
+  - Two organisations may each seal their own keys of one VM-day of the same aggregate revision, because keys hold disjoint seconds.
+  - After a later revision of a claimed day, no key of that day can be cited again until the step 13 corrections.
+  - A remapped key cannot be billed to a second organisation.
+- **All three dimensions together.** A citation claims vCPU, memory and disk of its VM-day and key together. A day whose configuration is not `complete` is excluded for all three, so no dimension is billed alone.
+- **Energy claims.** The index is separate from the energy claims (`statement.go:292-321`) and from `energyuse`. Energy statements bill host energy shares and quantity statements bill allocated capacity, so a VM-day may be in one of each. Whether customers pay both is owner question 4.
+- **Sealed-statement guards.**
+  - Claims are never released in 12d, and no quantity statement is unsealed. Corrections and un-claiming are step 13 and two-person (12a condition).
+  - Quantity claims do not make facts `fact_in_use`. A later change to a cited day turns its aggregate `superseded_pending` and leaves the sealed statement unchanged, so the gap is visible and no amount changes. This keeps the N4 meter-group re-declaration possible.
+  - The statements read marks each citation whose cited aggregate is no longer current (`superseded`). It is computed at read time from aggregate states only.
+- **Seal refused while temporary.** The seal is refused `quantity_unavailable` (temporary) while any candidate VM-day is `quantity_unavailable`, as energy seals are with `energy_unavailable`.
+
+## 11.5 Seal, digest, ids, time and size (D)
+
+- **Who seals.** One person with `record_vm_billing`, through the command `vmhistory.quantity_seal`. This is consistent with the energy seal (12a): the statement only records what two-person-approved aggregates and mappings already fix, and the stated digest binds it.
+- **Digest.** The SHA-256 of the canonical JSON (`json.Marshal` of the Go value, as `vmDigest`) of the drafted `QuantityStatement`. The command recomputes the draft under the `s.domain` write lock and the vmhistory workspace lock. Another digest is refused `evidence_stale`. Then the module seals the identical draft.
+- **Ids (10b R5).**
+  - Statement and line ids share one namespace per workspace across sources and both kinds. Energy line ids are their statement ids. Quantity line ids are `<id>.vcpu`, `<id>.memory` and `<id>.disk`, so a quantity statement id is at most 120 bytes.
+  - A seal of either kind is refused `ErrConflict` (`revision_conflict`) when its id or a line id equals an id or line id of any statement of the workspace.
+  - Quantity replay rechecks this, because no older journal holds the new op. Energy replay keeps accepting older journals (as 12c).
+- **Time bound.** The seal holds the server-wide `s.domain` write lock while it recomputes one standing per candidate VM-day.
+  - New setting `vm_quantity_statement_vm_days`: default 15,500 (500 VMs × 31 days), range 31–200,000. Draft and seal count the candidate VM-days before any recomputation and refuse `ErrLimit` (`prerequisite_failed`) above it.
+  - 12d-1 measures the seal at the default with reference spans, without and with the used series (`TestMeasuredQuantitySealTimeAtTheBound`). If the worst case passes 2 s on the development machine, the default is lowered until it does not, and the measured value is recorded here.
+  - The same pattern closes R3's second half for energy statements. New setting `vm_energy_statement_host_days`: default 1,550 (50 hosts × 31 days), range 1–20,000, measured in 12d-2 against the same 2 s target.
+- **Size.**
+  - A citation run with 36-byte identifiers is about 240 B and an exclusion run about 170 B (assumptions, measured in 12d-1 by `TestMeasuredQuantityStatementBytes`).
+  - A statement is one journal record. Above `RecordBound` it is refused `ErrLimit` before append, and the operator seals a shorter period. That allows about 2,100 runs: a reference month of 500 VMs with one run each is about 120 KB, and the worst case, every other day excluded, is reached at about 70 VMs × 31 days.
+  - Multi-record statements are not built.
+
+## 11.6 Eviction (step 11 C1, D)
+
+- **What counts as claimed.** A VM-day counts as claimed for C1 only when every keyed entry of the cited aggregate revision is claimed by a sealed quantity statement. A day with a `None` entry, or with any unclaimed key, is never claimed in full and is kept. That keeps more; it writes nothing off.
+- **Keep rule in the module.** 12d-3 adds the C1 rule to `evictable`, so that a future wiring cannot forget it: a VM day is evictable only when it is claimed in full. All step 11 rules still apply, including the keep of every day that touches an attribution record.
+- **Effect.** A sealed quantity statement allows eviction only for a VM whose hosts have no attribution record over that day. The statement, its claims and its replay stay unchanged after eviction, because they read the frozen aggregate (C4). Host days are never claimed in full by quantity statements, and they stay kept by the record rule.
+- **Not wired.** `Evict` stays unwired until owner decision D06, a retention rule for records and claims, C3 and the C6 origin check (11.10).
+
+## 11.7 Module API, commands, reads, rights and settings (D)
+
+- **Module (`modules/vmhistory/qstatement.go`).**
+  - Functions: `DraftQuantityStatement(workspace, source, organization, from, to)`, `SealQuantityStatement(workspace, source, id, stated, actor)`, `QuantityStatements(workspace, source)` and `QuantityStatementSuperseded(workspace, source, id)`.
+  - Types: `QuantityStatement`, `QuantityCitation`, `QuantityExclusion` and `QuantityStatementView`.
+  - Codes: `ErrQuantityUnavailable` and `ErrQuantityBasisUnsupported`.
+  - Draft and seal ask the `Organisations` port for the organisation under the workspace lock (lock order: vmhistory, then organisations). `not_found` gives `ErrNotFound`, and `dependency_unavailable` or an unwired port gives `ErrUnavailable`.
+- **Seal refusal order.**
+  1. `ErrInvalid`.
+  2. `ErrJournal`.
+  3. `ErrNotFound`: the source.
+  4. An identical repeat returns the sealed view; any other use of the id in the source gives `ErrConflict`.
+  5. `ErrConflict`: the id or a line id is held in the workspace.
+  6. `ErrLimit` or `period_not_whole_days`.
+  7. `ErrLimit`: candidate VM-days.
+  8. The `Organisations` answer.
+  9. `quantity_basis_unsupported`: the active profile has a `used` basis.
+  10. The draft, then `quantity_unavailable`.
+  11. `ErrStale`: the draft differs in any byte.
+  12. `quantity_claimed`.
+  13. `ErrLimit`: above `RecordBound`.
+  14. `capacity_exhausted` before append.
+- **Command.** `vmhistory.quantity_seal`:
+  - Target `vm-source:<source>`; right `record_vm_billing`; mutating with rationale, step-up and trust-hold rows. The catalogue grows from 326 to 327 mutating commands.
+  - Fields: `statement`, `organization`, `from`, `to` and `digest`.
+  - Success fields: `state` `sealed`, `statement`, `organization`, `cpu_seconds`, `memory_byte_seconds`, `disk_byte_seconds`, `citations`, `exclusions` and `digest`.
+- **Error mapping.**
+  - `quantity_unavailable` and `ErrUnavailable` answer `dependency_unavailable` (503, retry).
+  - `quantity_claimed`, `quantity_basis_unsupported`, `ErrNotFound` and `ErrStale` answer `invalid_stage`.
+  - `ErrLimit` and `capacity_exhausted` answer `prerequisite_failed`.
+  - `ErrConflict` answers `revision_conflict`.
+- **Reads.** Each has an `x-reads` entry and the 12b read refusal order.
+  - `GET /api/v1/vmhistory/sources/{source}/quantity-statements?organization&after&limit` lists sealed statements. Each row has its three lines (`sku`, `class` `other`, `quantity`, `unit`, `remainder`, `id`), the `superseded` mark per citation and its digest. Nothing is withheld, because exclusions name only the organisation's VMs.
+  - `GET /api/v1/vmhistory/sources/{source}/quantity-statements/draft?organization&from&to` returns the draft, its lines and its digest.
+  - `GET /api/v1/vmhistory/sources/{source}/statements/draft?organization&from&to` returns the energy draft and its digest. Today that digest cannot be obtained (11.1).
+  - Outside the installation workspace `organization` is required (12c rule).
+  - The drafts run under the `s.domain` read lock and the same bounds as the seals.
+- **Rights.** No new right: sealing needs `record_vm_billing`, and reading needs either right of `VMHistoryRights()`.
+- **Settings.** `vm_quantity_statement_vm_days` and `vm_energy_statement_host_days` (11.5), in the vm history group; 0 takes the default.
+- **Capacity.**
+  - New row `vmStatementBytesPerSourceYear`, under the reference assumption of 10 organisations each holding a share of every host:
+    - Energy citations: 10 × 50 × 365 × 155 B = 28,287,500 B.
+    - Quantity runs: 500 VMs × 12 months × 240 B = 1,440,000 B.
+    - Envelopes: 2 kinds × 10 × 12 × 400 B = 96,000 B.
+    - Total: about 29.8 MB.
+  - It joins `vmJournalBytesPerSourceYear`, which becomes about 1,099,350,000 B, above the 1,024 MiB default (1,073,741,824 B).
+  - The defaults rise to the next multiple of 32 MiB that holds one source-year after measurement: about 1,056 MiB for `vm_workspace_journal_mib` and 2,112 MiB for `vmhistory_journal_max_mib`, both within 4,096. Release notes say that an installation that set 1,024 MiB explicitly is refused at start.
+  - Start-up memory gains the claim index, about 120 B per claimed VM-day (about 22 MB per reference source-year, measured in 12d-1).
+
+## 11.8 Journal, replay and tenant boundaries (D)
+
+- **Journal.** A new vmhistory op kind `quantity_statement`, with an `omitempty` `quantity` field holding the statement. Existing pins are unchanged; the new record is pinned in `TestQuantityStatementRecordsReplayAndArePinned`.
+- **Replay** asks no port and no clock. It checks:
+  - The shape: ids, organisation, ordered and non-overlapping runs per VM, exact sums, and `Quantum` `0.000001`.
+  - That the id and line ids are free in the workspace.
+  - That each run is tiled exactly by approved aggregates of the VM that are current at that point. Each aggregate has a `complete` configuration, an entry for the key with `NotStatedSeconds` 0, and a frozen profile version with both bases `allocated`.
+  - That the integrals equal the sum of the frozen entries.
+  - That the live mappings of the key at that point cover each day wholly with the organisation.
+  - That no claim is violated. Then it stores the statement and its claims.
+  - Like 10b R6, replay does not recheck standings, exclusions, whole days or the VM-days bound. It cannot over-bill, because the integrals and claims are checked.
+- **Tenant boundaries.**
+  - Workspace and actor come from the session. The source must belong to the session's workspace, and another workspace's source answers 403 on the command and 404 on reads.
+  - The organisation is checked through the `Organisations` port scoped to the session's workspace, so another workspace's organisation is indistinguishable from a missing one.
+  - Candidate VMs come only from the organisation's mappings in the source, so no statement or draft names another organisation's VM, key or host.
+  - Claims and id uniqueness are per workspace and source. Double counting across sources or workspaces that bind one machine stays the 10a C5 owner residual.
+- **Public contract added, for the 12d reviews.**
+  - Journal op `quantity_statement`.
+  - Go API: the module functions and types in 11.7.
+  - Codes: `quantity_unavailable`, `aggregate_unapproved`, `organisation_split_in_day`, `quantity_basis_unsupported` (new) and `quantity_claimed` (wider meaning).
+  - The command `vmhistory.quantity_seal` with its fields.
+  - The three read routes.
+  - SKUs `vm.vcpu_hour`, `vm.memory_gib_hour` and `vm.disk_gib_hour` with class `other`, line ids `<id>.vcpu`, `<id>.memory` and `<id>.disk`, and the remainder field.
+  - The two settings.
+  - The capacity read rows and the changed journal defaults.
+  - The energy seal's new `ErrLimit` and its line-id uniqueness.
+
+## 11.9 Steps
+
+Each step is one branch and one PR of at most about 1,500 changed lines. Each keeps `go test -race ./...` green, keeps files under 1,500 lines and records its review in `docs/features/HYB-201/review.md`. The design review of this section comes first.
+
+- **12d-1. Module quantity statements and claims (~1,400; financial, tenant and DBA review).**
+  - Scope: `qstatement.go` (model, draft, seal, claim index, line-id namespace, `Organisations` check, VM-days bound), the replay and pin, and the quantity line arithmetic as a module function.
+  - Example tests: the literal table in 11.3; the refusal order; a superseding revision of a claimed day not citable; two organisations sealing their own keys of one VM-day; a remapped key refused; a key split in a day excluded; a `None` entry never cited or listed; a `used` basis refused; a temporary standing refusing the seal; `aggregate_unapproved` excluded without blocking; an id or line id held by an energy statement of another source; `RecordBound` and VM-days `ErrLimit`; an organisation `not_found` and unavailable; another organisation's VMs never listed.
+  - Properties (seeded `math/big` model, 200 seeds):
+    - `steps × divisor + remainder = amount × 10^6` with `0 ≤ remainder < divisor`.
+    - No VM, dimension and second in two sealed statements, over random sealing orders, organisations, mappings and revisions.
+    - Statements over adjoining periods of usable days sum to the statement over their union.
+    - Sealed integrals equal the frozen entries and are unchanged by later fact changes.
+    - Replay equals the live state, claim index included.
+  - Measured bytes, claim memory and seal time.
+  - Hand mutants on each refusal and claim branch.
+- **12d-2. Server command, reads, settings and capacity (~1,100; tenant, security, financial and public-contract review).**
+  - Scope: `vmhistory.quantity_seal`; the three read routes and `x-reads`; `vmQuantityLines`; the two settings; the energy seal's host-days bound and line-id check; the capacity rows and raised defaults with the release note.
+  - Tests:
+    - Rights per seeded actor, step-up and trust-hold rows.
+    - Another workspace's source 403 or 404, and another workspace's organisation refused like a missing one.
+    - The draft digest from both draft reads equals the digest each seal accepts.
+    - `limit` 0, 100, 101; the settings at their bounds and 0; the start check at the old and new defaults.
+    - The catalogue count 327.
+    - The 503 retry for `quantity_unavailable`.
+    - The energy host-days bound measured.
+- **12d-3. Eviction keep rule for quantity claims (~400; financial and DBA review).**
+  - Scope: the C1 claimed-in-full rule in `evictable`.
+  - Tests: a VM day with an unclaimed key or a `None` entry kept; a VM day claimed in full and without records evicted, with its statement, claims and replay unchanged; `TestVMHistoryEvictionHasNoServerCaller` still passing.
+  - Property: extend `evict_property_test.go` so that no evicted VM day lacks a full claim.
+
+## 11.10 Root decisions and items outside this design
+
+**Root decision (2026-12-03), changeable.**
+
+1. **Source of truth.** Quantities come only from frozen, usable, approved aggregates. No raw fallback and no estimate, because a frozen, two-person-approved day is the only billable record (step 11 C4).
+2. **Allocated only.** A `used` basis is refused, not approximated. Section 2 forbids billing both bases, and the used series are off by default.
+3. **Whole VM-day or nothing.** An incomplete configuration excludes all three dimensions. A partial day would bill seconds that a reviewer did not see complete.
+4. **Day-wide mapping.** A key split across organisations or partly unmapped within a day is excluded. The frozen entry has no per-second split, and splitting it would invent one. `None` seconds are never billed.
+5. **Floor, recorded remainder, no carry.** A line is never above its exact value, and the remainder stays on the statement instead of moving silently into another period.
+6. **Quantum from the vmhistory profile.** A consumer with fewer decimals refuses the line instead of rounding it again, because no rating consumer exists to read a quantum from.
+7. **Organisation-independent claims by VM-day, key and aggregate revision.** Claims are never released before step 13, so a revision or a remapping can never bill a second twice.
+8. **No `fact_in_use` from quantity claims.** Changes stay possible and show as `superseded_pending`, and sealed amounts never change.
+9. **One-person, digest-bound seal under `record_vm_billing`**, consistent with the energy seal.
+10. **One id and line-id namespace per workspace**, so rating line ids never collide.
+11. **Temporary standings refuse the seal; unapproved days are excluded and shown.** Billing is delayed rather than wrong.
+12. **Exclusions only for the organisation's VMs**, so nothing is withheld and the digest is always shown.
+13. **Bounds.** A VM-days bound and a host-days bound measured against 2 s under `s.domain`, and a single record within `RecordBound`. The server-wide lock must not stall other commands unboundedly.
+14. **Statement rows in the capacity formula, with defaults raised after measurement.** The start check must stay truthful.
+15. **The C1 keep rule in the module before any wiring**, so that eviction never writes off unbilled days.
+16. **No separate quantity-charge switch.** Each seal is an explicit right-gated act, and no production consumer or rate exists (owner question 3).
+
+**Owner questions (continuing section 7).**
+
+7. Carry floored-away quantity remainders into the next statement, or keep them recorded and unbilled (root default: unbilled, at most one quantum per line)?
+8. Should seconds of VMs without an organisation key (`None`) ever be billed, and to whom (root default: never)?
+9. Bill organisation changes within a day by seconds? That needs a new aggregate content with per-second keys and a new two-person approval (root default: exclude the day).
+10. Does allocated disk mean provisioned capacity, including thin-provisioned space, or committed space? `Span.Disk` semantics from a real vCenter are **U**.
+11. Can one VM be charged both vCPU-hours and a share of host energy (refines question 4)?
+
+**12d items not in this design, with their blockers.**
+
+- **`vmhistory.collect` and the checkpoints read's `resume_not_permitted` days and refused windows.** Blocked by the step 6b conditions before any queue path: events produce no facts, the window settings are constants, skipped-sample counts are not durable, and fetch-history targets are not refused in `connectors.collection_*`.
+- **`Evict` wiring.** Blocked by owner decision D06 (retention), by a retention rule for attribution records and claims, by step 11 C3 (no `s.domain` across `Evict`, a bounded `plan`) and by the C6 origin check that replaces the `vmday-` prefix keep.
+- **Batch aggregate propose and approve (step 8 N4).** It changes a two-person approval flow, so it needs its own design and an independent permission and public-contract review. Until then each asset-day is one command, which limits how fast days become citable.
+- **Bulk-revocation audit window (12c review).** Writing the job before the vm closes, or journaling the sweep with the job, is an identity and decision-ledger change outside quantity statements.
+- **Corrections of sealed statements and un-claiming (step 13), and cross-source double counting (10a C5).** They wait for step 13 and an owner decision.
+
+## Step 12d design review
+
+Financial, tenant, DBA and public-contract design review of section 11 (ce72c823): PASS WITH CONDITIONS, with no blockers. The claim model prevents double billing across organisations, aggregate revisions and the three dimensions, because the keys of one aggregate hold disjoint seconds. The section 11.3 arithmetic was recomputed independently. Floor without carry is accepted as the conservative default, since the loss is at most one quantum per line per statement and is recorded. The one-person digest-bound seal matches energy. Refusing at start an explicit configuration below the raised capacity defaults matches the truthful-start principle.
+
+**Conditions for 12d-1.**
+
+1. State the precondition that the keys of one aggregate hold disjoint seconds because a VM's live spans do not overlap, with a test that fails if spans could overlap in a cited aggregate.
+2. The no-double-billing property interleaves remappings to another organisation and superseding revisions, in random order, with seals of both organisations.
+3. "Adjoining periods sum to their union" compares exact integrals, not floored line quantities.
+4. Replay checks `NotStatedSeconds == 0` for all three dimensions of the cited key and the frozen profile's bases, with a forged-op test for each.
+5. Measure seal time and size. If the 2 s bound needs a lower `vm_quantity_statement_vm_days` default, record the measured value in section 11.
+
+**Conditions for 12d-2.**
+
+1. Both draft reads return the digest each seal accepts, which also makes the energy seal usable.
+2. A guard test fails if any non-test server file calls `vmStatementLine` or `vmQuantityLines`, kept until owner questions 3, 4 and 11 are answered. The disk line stays out of any consumer until owner question 10 is answered.
+3. A start refused because of the new defaults names `vm_workspace_journal_mib` and `vmhistory_journal_max_mib` and their minimums, and the release notes say so.
+4. No countable or real profile may exist until 10a C5 (deduplication across sources and workspaces) is decided, because quantity statements raise the per-VM double-billing risk.
+5. All three reads keep requiring `organization` outside the installation workspace, and keep the 404 for another workspace's source.
+
+**Conditions for 12d-3.** A `None` entry or an unclaimed key keeps the day, and the property checks both the claims and the step 11 record rule. `Evict` stays unwired until D06 and step 11 C3 and C6.

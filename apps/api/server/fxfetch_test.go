@@ -110,18 +110,20 @@ func TestTheFXFetchLoopFetchesOnlyDueBusinessDaysOnce(t *testing.T) {
 	if done := w.s.drainFXFetch(0); done != 10 {
 		t.Fatalf("tasks done: %d", done)
 	}
-	want := `JPYKRW 11-10 1 fetched 
-JPYKRW 11-11 1 fetched 
-JPYKRW 11-12 1 fetched 
-JPYKRW 11-13 1 fetched 
-JPYKRW 11-16 1 fetched 
-USDKRW 11-10 1 fetched 
-USDKRW 11-11 1 fetched 
-USDKRW 11-12 1 fetched 
-USDKRW 11-13 1 fetched 
-USDKRW 11-16 1 fetched `
+	want := []string{
+		"JPYKRW 11-10 1 fetched ",
+		"JPYKRW 11-11 1 fetched ",
+		"JPYKRW 11-12 1 fetched ",
+		"JPYKRW 11-13 1 fetched ",
+		"JPYKRW 11-16 1 fetched ",
+		"USDKRW 11-10 1 fetched ",
+		"USDKRW 11-11 1 fetched ",
+		"USDKRW 11-12 1 fetched ",
+		"USDKRW 11-13 1 fetched ",
+		"USDKRW 11-16 1 fetched ",
+	}
 	got := w.fetched(t, w.s.Workspace())
-	for _, line := range strings.Split(want, "\n") {
+	for _, line := range want {
 		if !strings.Contains(got, line) {
 			t.Errorf("missing %q in\n%s", line, got)
 		}

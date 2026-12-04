@@ -1,0 +1,2 @@
+go test fuzz v1
+string("\t variable\ra\nnumber ; formula f target t rank 1 output number quantum 1 mode floor=num( 1 ,number );")

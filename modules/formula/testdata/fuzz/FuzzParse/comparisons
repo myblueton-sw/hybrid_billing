@@ -1,0 +1,2 @@
+go test fuzz v1
+string("variable a money(USD);\nformula f target t rank 1 output number quantum 1 mode floor = if(eq(var(a), num(1, money(USD))), num(1), if(lt(var(a), num(0, money(USD))), num(2), if(le(var(a), var(a)), num(3), num(4))));\n")

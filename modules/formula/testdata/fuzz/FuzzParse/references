@@ -1,0 +1,2 @@
+go test fuzz v1
+string("variable a number;\nformula f target t rank 1 output number quantum 0.01 mode half_up = ref(g);\nformula g target t rank 2 output number quantum 0.0001 mode ceiling = var(a);\n")

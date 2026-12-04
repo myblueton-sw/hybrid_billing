@@ -1,0 +1,2 @@
+go test fuzz v1
+string("formula 0 target 0 rank 1 output number quantum 1 mode floor=sub(sub(sub(sub(sub(sub(sub(sub(sub(sub(sub ")

@@ -1,0 +1,2 @@
+go test fuzz v1
+string("row quantity quantity(gb);\nformula price target price rank 1 output money(KRW) quantum 1 mode half_even = if(le(sum(var(quantity)), num(1000, quantity(gb))), mul(sum(var(quantity)), num(10, price(KRW, gb))), mul(sum(var(quantity)), num(8, price(KRW, gb))));\n")

@@ -1,0 +1,2 @@
+go test fuzz v1
+string("variable variable number; row row number; formula formula target target rank 1 output number quantum 1 mode floor = add(var(variable), sum(var(row)));")

@@ -1,0 +1,2 @@
+go test fuzz v1
+string("variable a number;\nformula f target t rank 1 output number quantum 1 mode floor = max(min(sub(add(var(a), num(1)), mul(var(a), num(2))), div(var(a), num(3))), gross_up(var(a), num(0.5)));\n")

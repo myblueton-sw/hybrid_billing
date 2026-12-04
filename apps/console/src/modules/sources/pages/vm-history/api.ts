@@ -57,6 +57,23 @@ export type Proposals = { proposals: Pending[]; total: number; after: number; se
 export type DayRecord = { id: string; day: string; zone: string; revision: number; state: string; standing: string; results: Results; approver: string; approved: string };
 export type Records = { records: DayRecord[]; total: number; after: number };
 
+export type Label = { asset: string; name: string; quantity: string; kind: string; unit: string; sourceUnit: string; role: string; interval: number; collected: boolean };
+export type Settings = {
+  name: string; labels: Label[]; streams: string[]; retention: { interval: number; seconds: number }[]; boundaryRule: string; bases: string[]; stillSeconds: number; toleranceBP: number;
+  energyCharge: string; cpuBasis: string; memoryBasis: string; granule: number; capacityUnit: string; quantum: string; rounding: string; sealAfterHours: number; provisional: boolean;
+};
+export type ProfileVersion = { version: number; settings: Settings; state: string; installed: boolean; proposer: string; approver: string; proposed: string; decided: string };
+export type ZoneRow = { number: number; zone: string; from: string; state: string; proposer: string; approver: string; proposed: string; decided: string };
+export type Profile = { active: ProfileVersion; pending: ProfileVersion | null; zones: ZoneRow[]; serverRevision: string };
+export type JournalShare = { percent: number; boundBytes: number; shareBytes: number; yearNeedBytes: number };
+export type Capacity = {
+  journalBoundBytes: number; workspaceBudgetBytes: number; workspaceCap: number; workspaces: number; journalBytes: number; journalMeasured: boolean; heldReadings: number; heldReadingBytes: number;
+  heldProposals: number; sourceYearJournalBytes: number; statementBytes: number; claimMemoryBytes: number; quantityVMDays: number; energyHostDays: number; exhaustionDays: number;
+  intake: JournalShare; connector: JournalShare;
+  energyUse: { journalBoundBytes: number; journalBytes: number; journalMeasured: boolean; usesPerWorkspace: number; activeUses: number; releasedUses: number; sourceYearJournalBytes: number };
+  alert: string; serverRevision: string;
+};
+
 type Raw = Record<string, unknown>;
 const bad = () => new AdminError("invalid");
 const obj = (v: unknown): Raw => (v && typeof v === "object" && !Array.isArray(v) ? (v as Raw) : (() => { throw bad(); })());
@@ -199,6 +216,54 @@ export const sealedPageOf = (kind: Drafted["kind"]) => (b: Raw): SealedPage => (
   total: num(b.total), after: num(b.after),
 });
 
+const settingsOf = (v: unknown): Settings => {
+  const r = obj(v);
+  return {
+    name: str(r.name), streams: list(r.streams, str), bases: list(r.bases, str), boundaryRule: str(r.boundary_rule), stillSeconds: num(r.still_seconds), toleranceBP: num(r.redundant_tolerance_bp),
+    energyCharge: str(r.energy_charge), cpuBasis: str(r.cpu_basis), memoryBasis: str(r.memory_basis), granule: num(r.granule), capacityUnit: str(r.capacity_unit), quantum: str(r.quantum),
+    rounding: str(r.rounding), sealAfterHours: num(r.seal_after_hours), provisional: flag(r.provisional),
+    retention: list(r.retention, (x) => { const t = obj(x); return { interval: num(t.interval), seconds: num(t.seconds) }; }),
+    labels: list(r.labels, (x) => {
+      const t = obj(x);
+      return { asset: str(t.asset), name: id(t.name), quantity: str(t.quantity), kind: str(t.kind), unit: str(t.unit), sourceUnit: str(t.source_unit), role: str(t.role), interval: num(t.interval),
+        collected: flag(t.collected) };
+    }),
+  };
+};
+
+const versionOf = (v: unknown): ProfileVersion => {
+  const r = obj(v);
+  return { version: num(r.version), settings: settingsOf(r.profile), state: id(r.state), installed: flag(r.installed), proposer: str(r.proposer), approver: str(r.approver), proposed: at(r.proposed),
+    decided: at(r.decided) };
+};
+
+export const profileOf = (b: Raw): Profile => {
+  const pending = maybe(b.pending);
+  return {
+    active: versionOf(b.active), pending: pending ? versionOf(pending) : null, serverRevision: str(b.server_revision),
+    zones: list(b.zones, (v) => {
+      const r = obj(v), c = maybe(r.change) ?? {};
+      return { number: num(r.number), zone: id(c.zone), from: at(c.from), state: id(r.state), proposer: str(r.proposer), approver: str(r.approver), proposed: at(r.proposed), decided: at(r.decided) };
+    }),
+  };
+};
+
+const shareOf = (v: unknown): JournalShare => { const r = maybe(v) ?? {}; return { percent: num(r.percent), boundBytes: num(r.bound_bytes), shareBytes: num(r.share_bytes), yearNeedBytes: num(r.year_need_bytes) }; };
+
+export const capacityOf = (b: Raw): Capacity => {
+  const r = obj(b.capacity), e = maybe(r.energy_use) ?? {};
+  return {
+    journalBoundBytes: num(r.journal_bound_bytes), workspaceBudgetBytes: num(r.workspace_budget_bytes), workspaceCap: num(r.workspace_cap), workspaces: num(r.workspaces),
+    journalBytes: num(r.journal_bytes), journalMeasured: flag(r.journal_measured), heldReadings: num(r.held_readings), heldReadingBytes: num(r.held_reading_bytes), heldProposals: num(r.held_proposals),
+    sourceYearJournalBytes: num(r.source_year_journal_bytes), statementBytes: num(r.statement_source_year_bytes), claimMemoryBytes: num(r.claim_memory_source_year_bytes),
+    quantityVMDays: num(r.quantity_statement_vm_days), energyHostDays: num(r.energy_statement_host_days), exhaustionDays: num(r.exhaustion_days),
+    intake: shareOf(r.intake_share), connector: shareOf(r.connector_share),
+    energyUse: { journalBoundBytes: num(e.journal_bound_bytes), journalBytes: num(e.journal_bytes), journalMeasured: flag(e.journal_measured), usesPerWorkspace: num(e.uses_per_workspace),
+      activeUses: num(e.active_uses), releasedUses: num(e.released_uses), sourceYearJournalBytes: num(e.source_year_journal_bytes) },
+    alert: str(r.alert), serverRevision: str(b.server_revision),
+  };
+};
+
 const resultOf = (v: unknown): string => str((maybe(v) ?? {}).result);
 
 export const proposalsOf = (b: Raw): Proposals => ({
@@ -234,6 +299,8 @@ export function vmReads(api: Pick<AdminClient, "read">) {
   const src = (source: string) => "sources/" + enc(source);
   return {
     sources: () => get("sources", sourcesOf),
+    profile: () => get("profile", profileOf),
+    capacity: () => get("capacity", capacityOf),
     checkpoints: (source: string) => get(src(source) + "/checkpoints", checkpointsOf),
     assets: (source: string, after: string) => get(`${src(source)}/assets?limit=${pageSize}` + (after ? "&after=" + enc(after) : ""), assetPageOf),
     asset: (source: string, asset: string, cursors: Record<string, string>) =>

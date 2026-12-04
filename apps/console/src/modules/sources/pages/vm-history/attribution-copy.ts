@@ -92,9 +92,9 @@ const words = {
   stageTake: ["Not taken: the record is unknown or replaced, or this host time is already used by another energy use.", "확보되지 않음: 기록을 알 수 없거나 대체되었거나, 이 호스트 시간을 이미 다른 에너지 사용이 쓰고 있습니다.", "لم يُحجز: السجل غير معروف أو مستبدل، أو أن زمن هذا المضيف مستخدم بالفعل لاستخدام طاقة آخر."],
   stageRelease: ["Not released: a sealed statement cites this use, or the use is not in this source.", "해제되지 않음: 봉인된 명세가 이 사용을 인용하거나 사용이 이 원천에 없습니다.", "لم يُحرَّر: كشف مختوم يستشهد بهذا الاستخدام، أو أن الاستخدام ليس في هذا المصدر."],
   limit: [
-    "Not sent: a limit was reached (the energy use limit or a journal budget is full). An installation administrator must raise its capacity (Profile and capacity).",
-    "보내지 않음: 한도에 도달했습니다(에너지 사용 한도 또는 저널 예산이 가득 참). 설치 관리자가 용량을 늘려야 합니다(프로필·용량).",
-    "لم يُرسل: بُلغ حد (حد استخدامات الطاقة أو ميزانية سجل ممتلئة). يجب على مسؤول التثبيت رفع السعة (الملف والسعة).",
+    "Not sent: a limit was reached (the energy use limit or a journal budget is full). An installation administrator must raise the limit (Profile and capacity).",
+    "보내지 않음: 한도에 도달했습니다(에너지 사용 한도 또는 저널 예산이 가득 참). 설치 관리자가 한도를 올려야 합니다(프로필·용량).",
+    "لم يُرسل: بُلغ حد (حد استخدامات الطاقة أو ميزانية سجل ممتلئة). يجب على مسؤول التثبيت رفع الحد (الملف والسعة).",
   ],
   conflict: ["Not sent: the data changed while you were working. Reload and try again.", "보내지 않음: 작업하는 동안 데이터가 바뀌었습니다. 다시 불러온 뒤 다시 시도하세요.", "لم يُرسل: تغيّرت البيانات أثناء عملك. أعد التحميل وحاول مرة أخرى."],
   denied: ["Not sent: you do not hold Record VM billing.", "보내지 않음: VM 청구 기록 권한이 없습니다.", "لم يُرسل: لا تملك صلاحية تسجيل فوترة الأجهزة الافتراضية."],

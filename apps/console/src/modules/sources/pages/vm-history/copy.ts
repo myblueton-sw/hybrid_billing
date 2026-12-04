@@ -14,6 +14,11 @@ const words = {
     "일별 사용 기록을 제안하고 승인할 수 있습니다(VM 이력 변경 승인).",
     "يمكنك اقتراح سجلات الاستخدام اليومية واعتمادها (اعتماد تغييرات سجل الأجهزة الافتراضية).",
   ],
+  rightsCapacity: [
+    "Profile and capacity is shown only to administrators of the installation workspace who can approve VM history changes.",
+    "프로필·용량은 VM 이력 변경을 승인할 수 있는 설치 업무 공간 관리자에게만 표시됩니다.",
+    "لا يظهر الملف والسعة إلا لمسؤولي مساحة عمل التثبيت الذين يمكنهم اعتماد تغييرات سجل الأجهزة الافتراضية.",
+  ],
   rightsRecord: [
     "You can record attribution, take energy uses and seal statements (Record VM billing).",
     "귀속을 기록하고 에너지 사용을 확보하며 명세를 봉인할 수 있습니다(VM 청구 기록).",
@@ -45,7 +50,6 @@ const words = {
   attribution: ["Host energy attribution", "호스트 에너지 귀속", "إسناد طاقة المضيف"],
   statements: ["Usage statements", "사용량 명세", "كشوف الاستخدام"],
   capacity: ["Profile and capacity", "프로필·용량", "الملف والسعة"],
-  later: ["Not built yet. This view arrives in a later step; nothing here can be acted on now.", "아직 만들어지지 않았습니다. 이 보기는 이후 단계에서 제공되며 지금은 여기서 할 수 있는 작업이 없습니다.", "لم يُبنَ بعد. يصل هذا العرض في خطوة لاحقة؛ لا يمكن تنفيذ أي إجراء هنا الآن."],
   leadCollection: [
     "Each stream is collected per UTC day in windows. A window must be fetched before the source discards it. Next: review assets and usage.",
     "각 스트림은 UTC 하루 단위 구간으로 수집됩니다. 원천이 구간을 폐기하기 전에 가져와야 합니다. 다음: 자산과 사용량을 검토합니다.",
@@ -133,8 +137,8 @@ const words = {
   measureConfiguration: ["Configuration", "구성", "التكوين"],
   measureEnergy: ["Energy (MJ)", "전력량(MJ)", "الطاقة (MJ)"],
   measureUsed: ["{quantity} ({unit})", "{quantity}({unit})", "{quantity} ({unit})"],
-  resultComplete: ["Complete — billable", "완료 — 청구 가능", "مكتمل — قابل للفوترة"],
-  resultSettled: ["Settled — billable; {n} s settled", "정산 — 청구 가능, {n}초 정산", "مسوّى — قابل للفوترة؛ سُوّيت {n} ث"],
+  resultComplete: ["Complete — billable", "완전 — 청구 가능", "مكتمل — قابل للفوترة"],
+  resultSettled: ["Settled — billable; {n} s settled", "정산됨 — 청구 가능, {n}초 정산", "مُسوّى — قابل للفوترة؛ سُوّيت {n} ث"],
   resultIncomplete: ["Incomplete — not billable", "불완전 — 청구 불가", "غير مكتمل — غير قابل للفوترة"],
   resultNoData: ["No data in this period", "이 기간에 데이터 없음", "لا بيانات في هذه الفترة"],
   resultNotApplicable: ["Not applicable", "해당 없음", "لا ينطبق"],
@@ -197,6 +201,10 @@ const words = {
   listStreams: ["streams", "스트림", "التدفقات"],
   listAssets: ["assets", "자산", "الأصول"],
   listAsset: ["the asset", "자산", "الأصل"],
+  listProfile: ["the counting profile", "집계 프로필", "ملف الاحتساب"],
+  listCapacity: ["journal space and limits", "저널 공간과 한도", "مساحة السجل وحدوده"],
+  thingProfile: ["profile", "프로필", "الملف"],
+  thingJournal: ["journal space read", "저널 공간 조회", "قراءة مساحة السجل"],
   listUsage: ["usage", "사용량", "الاستخدام"],
 } satisfies Record<string, W>;
 

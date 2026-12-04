@@ -84,9 +84,9 @@ const words = {
     "لم يُختم: يوم مستشهد به مختوم بالفعل لهذه المؤسسة، أو تغيّرت الحقائق، أو المؤسسة غير معروفة، أو يفوتر الملف السعة المستخدمة بدلاً من السعة المخصصة. جهّز المسودة مرة أخرى لترى ما الذي تغيّر.",
   ],
   limit: [
-    "Not sealed: a limit was reached — too many days, hosts or VMs for one statement, or the journal budget is full. Prepare a draft for a shorter period. If the journal is full, an installation administrator must raise its capacity (Profile and capacity).",
-    "봉인되지 않음: 한도에 도달했습니다 — 한 명세에 날짜·호스트·VM이 너무 많거나 저널 예산이 가득 찼습니다. 더 짧은 기간으로 초안을 준비하세요. 저널이 가득 찼다면 설치 관리자가 용량을 늘려야 합니다(프로필·용량).",
-    "لم يُختم: بُلغ حد — أيام أو مضيفون أو أجهزة افتراضية كثيرة لكشف واحد، أو امتلأت ميزانية السجل. جهّز مسودة لفترة أقصر. إذا امتلأ السجل، فيجب على مسؤول التثبيت رفع سعته (الملف والسعة).",
+    "Not sealed: a limit was reached — too many days, hosts or VMs for one statement, or the journal budget is full. Prepare a draft for a shorter period. If the journal is full, an installation administrator must raise the limit (Profile and capacity).",
+    "봉인되지 않음: 한도에 도달했습니다 — 한 명세에 날짜·호스트·VM이 너무 많거나 저널 예산이 가득 찼습니다. 더 짧은 기간으로 초안을 준비하세요. 저널이 가득 찼다면 설치 관리자가 한도를 올려야 합니다(프로필·용량).",
+    "لم يُختم: بُلغ حد — أيام أو مضيفون أو أجهزة افتراضية كثيرة لكشف واحد، أو امتلأت ميزانية السجل. جهّز مسودة لفترة أقصر. إذا امتلأ السجل، فيجب على مسؤول التثبيت رفع الحد (الملف والسعة).",
   ],
   denied: ["Not sealed: you do not hold Record VM billing.", "봉인되지 않음: VM 청구 기록 권한이 없습니다.", "لم يُختم: لا تملك صلاحية تسجيل فوترة الأجهزة الافتراضية."],
   busy: [

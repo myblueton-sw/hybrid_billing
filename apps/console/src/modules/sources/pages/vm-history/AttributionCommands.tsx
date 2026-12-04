@@ -93,7 +93,7 @@ export function AttributionTab({ l, reads, source, zone, rights, host, onChooseS
 
   return (
     <NoticeReset.Provider value={() => setNotice("")}>
-      <section className="vm-panel" aria-labelledby="vm-attribution-title" data-panel="attribution">
+      <section className="vm-panel" aria-labelledby="vm-attribution-title" data-panel="attribution" data-item="B02:vm:attribution">
         <h2 id="vm-attribution-title">{vc(l, "attribution")}</h2>
         <p className="vm-lead">{vc(l, "leadAttribution")}</p>
         <Notes l={l} />

@@ -65,9 +65,9 @@ const words = {
     "لم يُقترح: الأصل ليس في هذا المصدر، أو يتداخل اليوم مع سجل استخدام يومي آخر، أو لا يتوافق مع منطقة الفوترة، أو تغيّر الاستخدام. تحقق من الأصل واليوم.",
   ],
   limit: [
-    "Not sent: a limit was reached (too many waiting proposals for this source, or the journal budget is full). Decide or withdraw waiting proposals. If the journal is full, an installation administrator must raise its capacity (Profile and capacity).",
-    "보내지 않음: 한도에 도달했습니다(이 원천의 대기 중인 제안이 너무 많거나 저널 예산이 가득 참). 대기 중인 제안을 결정하거나 철회하세요. 저널이 가득 찼다면 설치 관리자가 용량을 늘려야 합니다(프로필·용량).",
-    "لم يُرسل: بُلغ حد (اقتراحات منتظرة كثيرة لهذا المصدر، أو امتلأت ميزانية السجل). قرّر بشأن الاقتراحات المنتظرة أو اسحبها. إذا امتلأ السجل، فيجب على مسؤول التثبيت رفع سعته (الملف والسعة).",
+    "Not sent: a limit was reached (too many waiting proposals for this source, or the journal budget is full). Decide or withdraw waiting proposals. If the journal is full, an installation administrator must raise the limit (Profile and capacity).",
+    "보내지 않음: 한도에 도달했습니다(이 원천의 대기 중인 제안이 너무 많거나 저널 예산이 가득 참). 대기 중인 제안을 결정하거나 철회하세요. 저널이 가득 찼다면 설치 관리자가 한도를 올려야 합니다(프로필·용량).",
+    "لم يُرسل: بُلغ حد (اقتراحات منتظرة كثيرة لهذا المصدر، أو امتلأت ميزانية السجل). قرّر بشأن الاقتراحات المنتظرة أو اسحبها. إذا امتلأ السجل، فيجب على مسؤول التثبيت رفع الحد (الملف والسعة).",
   ],
   conflict: ["Not sent: the data changed while you were working. Reload and try again.", "보내지 않음: 작업하는 동안 데이터가 바뀌었습니다. 다시 불러온 뒤 다시 시도하세요.", "لم يُرسل: تغيّرت البيانات أثناء عملك. أعد التحميل وحاول مرة أخرى."],
   denied: ["Not sent: you do not hold Approve VM history changes.", "보내지 않음: VM 이력 변경 승인 권한이 없습니다.", "لم يُرسل: لا تملك صلاحية اعتماد تغييرات سجل الأجهزة الافتراضية."],

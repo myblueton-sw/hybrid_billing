@@ -957,3 +957,36 @@ AI drafts written on 2026-12-04 for `formula.impact_start` and the `formula_impa
 | part | 계산 묶음 | Part | جزء | One job task of at most 250 subjects. |
 | unchanged / changed / without value / failed | 변동 없음 / 변동 / 값 없음 / 계산 실패 | Unchanged / Changed / Without value / Failed | دون تغيير / تغيّر / بلا قيمة / فشل | Subject states. Unchanged subjects are counted, not listed. |
 | impact stopping reasons | 대상 변경됨 / 통화 혼재 / 기준 변경됨 / 묶음 실패 / 실행 정보 없음 / 금액 범위 초과 / 기록 안 됨 / 기록 결과 불명 | Subject changed / Mixed currency / Superseded / Part failed / Run lost / Amount out of range / Not recorded / Recording outcome unknown | تغيّر العنصر / عملات مختلطة / تجاوزه تغيير / فشل جزء / فُقد التشغيل / مبلغ خارج النطاق / لم يُسجَّل / نتيجة التسجيل غير معروفة | `impact_stale`, `impact_mixed_currency`, `impact_superseded`, `impact_part_failed`, `impact_lost`, `impact_amount_unheld`, `impact_not_recorded`, `impact_journal_failed`. Each records nothing, except `impact_journal_failed`, where a restart may apply a batch that reached the disk. |
+
+## B02 VM history (HYB-201 step 13)
+
+English is final as fixed in the [HYB-201 screen plan](../../features/HYB-201/screen-plan.md) section 7. Korean and Arabic are AI drafts taken from the console copy (`apps/console/src/modules/sources/pages/vm-history/`); no native-speaker, practitioner or technical-writing review has taken place, and the screen root carries `data-copy="draft"` for them. Identifiers, digests, zone names, codes and dates stay left-to-right; every state and reason is shown with its code.
+
+| Concept | Korean | English | Arabic | Contract and excluded implications |
+| --- | --- | --- | --- | --- |
+| metering-and-asset-history (B02 title and menu) | 계측·자산 이력 | Metering and asset history | سجل القياس والأصول | `navigationLabels.B02` and the B02 title; screen ID `B02` and route `/meters` unchanged. Replaces 자산·계측 / Assets and measurements / الأصول والقياسات. Covers VM collection, assets, daily usage records, attribution, usage statements and the installation's profile and capacity. Not a billing, invoice or payment history. |
+| daily-usage-record / aggregate | 일별 사용 기록 | Daily usage record | سجل الاستخدام اليومي | One asset's usage frozen for one billing-zone day (`vmhistory.aggregate_*`); proposed by one administrator and approved by another. Not a statement, an invoice line or a charge. |
+| usage-statement / energy and quantity statement | 사용량 명세 (에너지 / 용량) | Usage statement (Energy / Capacity) | كشف الاستخدام (الطاقة / السعة) | One organisation's usage over whole billing-zone days, sealed from a checked draft (`statement_seal`, `quantity_seal`). Energy is in kWh; Capacity is vCPU, memory and disk hours. Not an invoice and carries no price or currency. |
+| seal-statement / sealed | 명세 봉인 / 봉인됨 | Seal statement / Sealed | ختم الكشف / مختوم | Records exactly the checked draft, identified by its fingerprint; the amounts then never change, and corrections are not available yet. Not a financial approval, an issuance or a payment. |
+| host-energy-attribution | 호스트 에너지 귀속 | Host energy attribution | إسناد طاقة المضيف | A host's daily energy split among organisations by allocated vCPU time (`attribution_record`). |
+| idle | 유휴 (서비스 제공자 부담) | Idle (borne by the service provider) | الخمول (يتحمّله مزوّد الخدمة) | Host energy not taken by VM shares: host capacity no VM was allocated, plus every floor remainder of the split (bearer `msp`). Never spread to or billed to an organisation. |
+| unattributed | 미귀속 | Unattributed | غير مُسند | A VM's share for seconds without a mapped organisation (bearer `unattributed`). Shown on its own and never billed. |
+| energy-use | 에너지 사용 | Energy use | استخدام الطاقة | The claim a recorded day takes on a host's energy so the same energy is never billed twice (`energy_take`, `energy_release`). Not consumption and not a meter reading. |
+| not-billed-remainder | 청구 안 됨(나머지) | Not billed (remainder) | غير مُفوتر (الباقي) | The part of a statement line below the quantum (0.000001 of the unit) left by floor rounding and recorded on the line. Not a credit. |
+| fingerprint / digest | 지문 | Fingerprint | البصمة | The server digest of a proposal, record or draft. A decision or seal applies only to the content with that fingerprint. Not a signature. |
+| applied-up-to / windows-at-risk / expired-windows | 반영 시점 / 유실 위험 구간 / 만료 구간 | Applied up to / Windows at risk / Expired windows | مطبّق حتى / نوافذ معرّضة للخطر / نوافذ منتهية | Collection checkpoint end; windows the source discards before collection reaches them; windows the source already discarded. Expired windows are never estimated. |
+| usage-result | 완전 — 청구 가능 / 정산됨 — 청구 가능 / 불완전 — 청구 불가 | Complete — billable / Settled — billable / Incomplete — not billable | مكتمل — قابل للفوترة / مُسوّى — قابل للفوترة / غير مكتمل — غير قابل للفوترة | `complete`, `settled`, `incomplete`. Settled means a gap was accepted by two administrators. Billable states eligibility, not that anything was billed. |
+| synthetic-data-not-countable | 합성 데이터 — 집계 불가 | Synthetic data — not countable | بيانات اصطناعية — غير قابلة للاحتساب | A `synthetic-vcenter:` source. Its results are never counted for billing. |
+| billing-zone | 청구 시간대 | Billing zone | منطقة الفوترة | The time zone whose midnights bound each billing day of a workspace; a change is two-person and applies from a later day. Not the viewer's time zone or a jurisdiction. |
+| profile-and-capacity | 프로필·용량 | Profile and capacity | الملف والسعة | The counting profile in effect and the journal space and limits of VM history; shown only in the installation workspace. Changing either is not available on the screen. |
+| journal | 저널 | Journal | سجل | A server's append-only store of records. The screen shows the VM history, energy use, intake and connector journals. |
+| journal-budget | 저널 예산 | Journal budget | ميزانية السجل | The storage limit a workspace may use in a journal; raising it needs an installation administrator and a restart, not this screen. A storage limit in bytes; not a cost, spending or billing budget. |
+| counting-profile | 집계 프로필 | Counting profile | ملف الاحتساب | The approved settings that decide how VM history is counted; a change needs two administrators. |
+
+Recorded conflicts, not resolved here:
+
+- "Usage statement" (사용량 명세) sits next to the O03 `statements` part (진술, an author's accountable claim) and the I01 internal statements (청구서·내부 명세). The three are different objects; whether Korean needs a more distinct word than 명세 for the VM usage statement is open for the terminology review.
+- "Seal" carries the open 봉인 versus 확정 question already recorded for S03 `sealed` above. B02 uses 봉인 in the draft copy until that question is decided for both screens.
+- "Capacity" in the tab name "Profile and capacity" means journal space and limits, not the billed VM capacity of a Capacity usage statement; whether to rename the tab is open for the terminology review.
+- Arabic "سجل" stands for both history and journal (the VM history journal, the energy use journal and the screen title "سجل القياس والأصول" read alike). It needs native-language review; a draft candidate for journal is "دفتر القيود".
+- 저널 예산 (journal budget) may read as a money budget in Korean; 저널 할당량 and 저널 저장 한도 are candidates for the terminology review.

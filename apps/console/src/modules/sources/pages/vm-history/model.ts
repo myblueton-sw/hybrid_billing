@@ -4,7 +4,7 @@ import type { Key } from "./copy";
 
 export const tabs = ["collection", "assets", "intervals", "attribution", "statements", "capacity"] as const;
 export type Tab = (typeof tabs)[number];
-export const working: readonly Tab[] = ["collection", "assets", "intervals"];
+export const working: readonly Tab[] = ["collection", "assets", "intervals", "attribution"];
 export const leads: Record<Tab, Key> = {
   collection: "leadCollection", assets: "leadAssets", intervals: "leadIntervals", attribution: "leadAttribution", statements: "leadStatements", capacity: "leadCapacity",
 };

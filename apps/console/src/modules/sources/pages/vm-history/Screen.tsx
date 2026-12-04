@@ -10,6 +10,7 @@ import { Header, LaterTab, Loading, Problem, ReadBody, RightsLine, Shell, Summar
 import { CollectionPanel } from "./Collection";
 import { AssetFacts, AssetList, AssetPager, UsageForm, UsageResult } from "./Assets";
 import { IntervalsTab } from "./IntervalCommands";
+import { AttributionTab } from "./AttributionCommands";
 import "../../../../shared/domain-screen-ui/work/screen.css";
 import "../../../identity/pages/users/live.css";
 import "../../../../service/service.css";
@@ -26,7 +27,7 @@ export default function VMHistory({ locale: l, params, onState }: Props) {
   const api = useAdminClient();
   const reads = useMemo(() => vmReads(api), [api]);
   const tab = tabOf(params);
-  const wanted = idParam(params, "source"), asset = idParam(params, "asset");
+  const wanted = idParam(params, "source"), asset = idParam(params, "asset"), host = idParam(params, "host");
   const sources = useRead(() => reads.sources(), "sources");
   const lastSources = useRef<Sources | null>(null);
   if (sources.read.state === "ready") lastSources.current = sources.read.data;
@@ -59,6 +60,9 @@ export default function VMHistory({ locale: l, params, onState }: Props) {
           <ReadBody l={l} read={checkpoints.read} list="listStreams" thing="thingSource" onRetry={checkpoints.reload} onChooseSource={() => go({ source: "" })}>
             {(c) => (c ? <CollectionPanel l={l} data={c} /> : null)}
           </ReadBody>
+        ) : tab === "attribution" ? (
+          <AttributionTab key={name} l={l} reads={reads} source={name} zone={data.billingZone} rights={data.rights} host={host} onChanged={() => { sources.reload(); uses.reload(); }}
+            onChooseSource={() => go({ source: "", host: "" })} />
         ) : tab === "intervals" ? (
           <IntervalsTab key={name} l={l} reads={reads} source={name} zone={data.billingZone} rights={data.rights} asset={asset} onAsset={(id) => go({ asset: id })} onChanged={sources.reload}
             onChooseSource={() => go({ source: "", asset: "" })} />

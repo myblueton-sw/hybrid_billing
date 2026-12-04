@@ -96,3 +96,39 @@ export const recordsBody = {
   ],
   total: 4, after: 0, limit: 25, server_revision: "r12",
 };
+
+const attributed = (id: string, day: string, extra: Record<string, unknown> = {}) => ({
+  id, state: "recorded", actor: "admin-1", recorded: "2026-12-03T10:00:00Z", digest: "c0ffee00112233445566778899aabbccddeeff00112233445566778899aabbcc",
+  attribution: {
+    host: "host-1", day, zone: "UTC", revision: 1, aggregate: "agg-h", profile: 1, granule: 300, energy: "86400000000000", idle: "21600000000000", unattributed: "1000000",
+    shares: [{ organization: "cust-a", microjoules: "43199999000000" }, { organization: "cust-b", microjoules: "21600000000000" }], use_expected: true,
+  },
+  ...extra,
+});
+
+export const attributionBody = {
+  server_revision: "r20",
+  days: [
+    { day: "2026-11-29", zone: "UTC", from: "2026-11-29T00:00:00Z", to: "2026-11-30T00:00:00Z" },
+    { day: "2026-11-30", zone: "UTC", from: "2026-11-30T00:00:00Z", to: "2026-12-01T00:00:00Z", blockers: ["host_incomplete", "collection_running"] },
+    { day: "2026-12-01", zone: "UTC", record: attributed("attr-2026-12-01-aaaaaa", "2026-12-01") },
+    { day: "2026-12-02", zone: "UTC", record: attributed("attr-2026-12-02-bbbbbb", "2026-12-02") },
+    { day: "2026-12-03", zone: "Asia/Seoul", standing: "superseded_pending", blockers: ["superseded_pending"],
+      frozen: attributed("attr-2026-12-03-cccccc", "2026-12-03", { standing: "superseded_pending" }) },
+    { day: "2026-12-04", zone: "UTC", record: attributed("attr-2026-12-04-dddddd", "2026-12-04", { attribution: { host: "host-1", day: "2026-12-04", revision: 2, energy: "0", shares: [] } }) },
+  ],
+};
+
+export const usesPageBody = {
+  uses: [
+    { id: "use-1", use: { source: "synthetic-vcenter:lab", host: "host-1", from: "2026-12-02T00:00:00Z", to: "2026-12-03T00:00:00Z", microjoules: "86400000000000", consumer: { kind: "vm_attribution", id: "attr-2026-12-02-bbbbbb" } },
+      state: "active", actor: "admin-2", taken: "2026-12-03T11:00:00Z" },
+    { id: "use-0", use: { source: "synthetic-vcenter:lab", host: "host-1", from: "2026-11-20T00:00:00Z", to: "2026-11-21T00:00:00Z", microjoules: "5", consumer: { kind: "vm_attribution", id: "attr-old" } },
+      state: "released", actor: "admin-2", taken: "2026-11-22T11:00:00Z", releaser: "admin-1", released: "2026-11-23T11:00:00Z" },
+  ],
+  total: 2, after: 0, limit: 25, server_revision: "r20", unreconciled_total: 2,
+  unreconciled: [
+    { workspace: "w1", source: "synthetic-vcenter:lab", record: "attr-2026-12-01-aaaaaa", standing: "use_pending" },
+    { workspace: "w1", source: "synthetic-vcenter:lab", record: "attr-2026-11-15-eeeeee", use: "use-9", standing: "energy_stale" },
+  ],
+};

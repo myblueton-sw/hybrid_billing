@@ -30,8 +30,17 @@ export type Usage = {
   energy: Outcome & { joules: string; settled: number; counters: CounterEnergy[] };
   used: (Outcome & { quantity: string; unit: string; total: string })[];
 };
-export type Waiting = { source: string; standing: string };
-export type Uses = { unreconciled: Waiting[]; total: number };
+export type Waiting = { source: string; standing: string; record: string; use: string };
+export type EnergyUse = { id: string; source: string; host: string; from: string; to: string; microjoules: string; record: string; state: string; actor: string; taken: string; released: string };
+export type Uses = { unreconciled: Waiting[]; total: number; uses: EnergyUse[]; usesTotal: number; after: number; serverRevision: string };
+
+export type Share = { organization: string; microjoules: string };
+export type HeldRecord = {
+  id: string; state: string; standing: string; actor: string; recorded: string; digest: string; revision: number; zone: string; energy: string; idle: string; unattributed: string;
+  shares: Share[]; useExpected: boolean;
+};
+export type AttributionDay = { day: string; zone: string; record: HeldRecord | null; frozen: HeldRecord | null; standing: string; blockers: string[] };
+export type Attribution = { days: AttributionDay[]; serverRevision: string };
 
 export type Results = { configuration: string; energy: string };
 export type Pending = { proposal: string; proposer: string; proposed: string; digest: string; asset: string; day: string; results: Results; revision: number };
@@ -117,13 +126,37 @@ export function usageOf(b: Raw): Usage {
   };
 }
 
+const at = (v: unknown): string => { const s = str(v); return s.startsWith("0001-") ? "" : s; };
+
 export const usesOf = (b: Raw): Uses => ({
-  unreconciled: list(b.unreconciled, (v) => { const r = obj(v); return { source: str(r.source), standing: id(r.standing) }; }),
+  unreconciled: list(b.unreconciled, (v) => { const r = obj(v); return { source: str(r.source), standing: id(r.standing), record: str(r.record), use: str(r.use) }; }),
   total: num(b.unreconciled_total),
+  uses: list(b.uses, (v) => {
+    const r = obj(v), u = maybe(r.use) ?? {}, c = maybe(u.consumer) ?? {};
+    return { id: id(r.id), source: str(u.source), host: str(u.host), from: at(u.from), to: at(u.to), microjoules: str(u.microjoules), record: str(c.id), state: id(r.state), actor: str(r.actor),
+      taken: at(r.taken), released: at(r.released) };
+  }),
+  usesTotal: num(b.total), after: num(b.after), serverRevision: str(b.server_revision),
+});
+
+const heldOf = (v: unknown): HeldRecord | null => {
+  const r = maybe(v);
+  if (!r) return null;
+  const a = maybe(r.attribution) ?? {};
+  return { id: id(r.id), state: id(r.state), standing: str(r.standing), actor: str(r.actor), recorded: at(r.recorded), digest: id(r.digest), revision: num(a.revision), zone: str(a.zone),
+    energy: str(a.energy), idle: str(a.idle), unattributed: str(a.unattributed), useExpected: flag(a.use_expected),
+    shares: list(a.shares, (x) => { const s = obj(x); return { organization: str(s.organization), microjoules: str(s.microjoules) }; }) };
+};
+
+export const attributionOf = (b: Raw): Attribution => ({
+  days: list(b.days, (v) => {
+    const r = obj(v);
+    return { day: id(r.day), zone: str(r.zone), record: heldOf(r.record), frozen: heldOf(r.frozen), standing: str(r.standing), blockers: list(r.blockers, str) };
+  }),
+  serverRevision: str(b.server_revision),
 });
 
 const resultOf = (v: unknown): string => str((maybe(v) ?? {}).result);
-const at = (v: unknown): string => { const s = str(v); return s.startsWith("0001-") ? "" : s; };
 
 export const proposalsOf = (b: Raw): Proposals => ({
   proposals: list(b.proposals, (v) => {
@@ -164,6 +197,8 @@ export function vmReads(api: Pick<AdminClient, "read">) {
       get(`${src(source)}/assets/${enc(asset)}?limit=${pageSize}` + Object.entries(cursors).filter(([, v]) => v).map(([k, v]) => `&${k}=${enc(v)}`).join(""), assetDetailOf),
     usage: (source: string, asset: string, from: string, to: string) => get(`${src(source)}/assets/${enc(asset)}/usage?from=${enc(from)}&to=${enc(to)}`, usageOf),
     uses: () => get("uses?limit=1", usesOf),
+    usesPage: (after: number, limit = pageSize) => get(`uses?limit=${limit}` + (after ? "&after=" + after : ""), usesOf),
+    attribution: (source: string, host: string, from: string, to: string) => get(`${src(source)}/hosts/${enc(host)}/attribution?from=${from}&to=${to}`, attributionOf),
     proposals: (source: string, after: number) => get(`${src(source)}/proposals?family=aggregate&limit=${pageSize}` + (after ? "&after=" + after : ""), proposalsOf),
     records: (source: string, asset: string, after: number) => get(`${src(source)}/assets/${enc(asset)}/aggregates?limit=${pageSize}` + (after ? "&after=" + after : ""), recordsOf),
   };

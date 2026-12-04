@@ -31,11 +31,12 @@ type proposalRecord struct {
 	Start     *startRecord          `json:"start,omitzero"`
 	Change    *contractChangeRecord `json:"change,omitzero"`
 	Policy    *contractPolicyRecord `json:"policy,omitzero"`
+	Settle    *contractSettleRecord `json:"settle,omitzero"`
 }
 
 func (p proposalRecord) contents() int {
 	n := 0
-	for _, held := range []bool{p.Terms != nil, p.Start != nil, p.Change != nil, p.Policy != nil} {
+	for _, held := range []bool{p.Terms != nil, p.Start != nil, p.Change != nil, p.Policy != nil, p.Settle != nil} {
 		if held {
 			n++
 		}
@@ -44,7 +45,7 @@ func (p proposalRecord) contents() int {
 }
 
 func (p proposalRecord) amendsLifecycle() bool {
-	return p.Decision == proposalApproved && (p.Kind == proposalStart || p.Kind == proposalChange || p.Kind == proposalPolicy)
+	return p.Decision == proposalApproved && (p.Kind == proposalStart || p.Kind == proposalChange || p.Kind == proposalPolicy || p.Kind == proposalSettle)
 }
 
 type contractProposal struct {
@@ -57,6 +58,7 @@ type contractProposal struct {
 	start     startRecord
 	change    contractChangeRecord
 	policy    contractPolicyRecord
+	settle    contractSettleRecord
 	state     string
 	decider   string
 	reason    string
@@ -148,6 +150,9 @@ func (c *contractStore) decide(actor string, record proposalRecord) {
 		if record.Policy != nil {
 			p.policy = *record.Policy
 		}
+		if record.Settle != nil {
+			p.settle = *record.Settle
+		}
 		c.proposals[key] = append(c.proposals[key], p)
 		return
 	}
@@ -187,7 +192,7 @@ func (c *contractStore) over(access AccessSettings) (string, string) {
 
 func (s *Server) replayProposal(entry contractEntry) error {
 	p := entry.Proposal
-	if p.Kind != proposalTerms && p.Kind != proposalStart && p.Kind != proposalChange && p.Kind != proposalPolicy {
+	if p.Kind != proposalTerms && p.Kind != proposalStart && p.Kind != proposalChange && p.Kind != proposalPolicy && p.Kind != proposalSettle {
 		return fmt.Errorf("an unknown proposal kind %q", p.Kind)
 	}
 	if p.Workspace != s.bootWorkspace || entry.Contract != nil && (p.Kind != proposalStart || p.Decision != proposalApproved) {

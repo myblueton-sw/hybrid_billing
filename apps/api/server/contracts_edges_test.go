@@ -44,7 +44,7 @@ func TestContractHintsForSettlement(t *testing.T) {
 	f.code(t, "short settle", f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-11-16"}), 422, "prerequisite_failed")
 	ok(t, "full", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": f.held("full"), "covered_until": "2026-11-16"}))
 	settle("")
-	ok(t, "settle", f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-11-16"}))
+	ok(t, "settle", f.settleBoth(root, f.as(Admin2Login), id, "2026-11-16"))
 	settle("not_pending_final")
 	detail := f.contract(root, id, "")
 	if a := actionOf(detail, "contract.withdraw"); a["blocked"] != "settled" {
@@ -189,6 +189,10 @@ func TestContractHintsAreExactProperty(t *testing.T) {
 			if (got.status == 200) != (hint["allowed"] == true) {
 				t.Fatalf("run %d step %d %s %s %v hint %v got %s", run, step, command, id, fields, hint, got.raw)
 			}
+			if command == "contract.settle" && got.status == 200 {
+				digest := got.body["fields"].(map[string]any)["digest"].(string)
+				ok(t, "approve the settlement", f.decideAmend(f.as(Admin2Login), settleApprove, id, digest))
+			}
 			for _, row := range f.contractsRead(root, "").body["contracts"].([]any) {
 				r := row.(map[string]any)
 				seq, _ := f.s.lifecycles.Sequence(SampleWorkspace, r["id"].(string))
@@ -263,7 +267,7 @@ func TestContractReserveForSuspendAndReopen(t *testing.T) {
 		t.Fatal(err)
 	}
 	ok(t, "secured", f.run(root, "contract.evidence", id, map[string]string{"kind": "secured", "reference": f.held("r"), "covered_until": "2026-08-01"}))
-	ok(t, "settle", f.run(root, "contract.settle", id, map[string]string{"as_of": "2026-08-01"}))
+	ok(t, "settle", f.settleBoth(root, f.as(Admin2Login), id, "2026-08-01"))
 	if a := actionOf(f.contract(root, id, ""), "contract.reopen"); a["allowed"] != true {
 		t.Errorf("reopen hint %+v", a)
 	}
@@ -346,7 +350,7 @@ func TestContractHintMutantsKilled(t *testing.T) {
 	f.code(t, "no reason", f.run(root, "contract.reopen", "sample-contract-04", map[string]string{}), 422, "invalid_request")
 	ok(t, "end 02", f.run(root, "contract.end", "sample-contract-02", map[string]string{"from": "2026-11-17"}))
 	ok(t, "secured 02", f.run(root, "contract.evidence", "sample-contract-02", map[string]string{"kind": "secured", "reference": f.held("r2"), "covered_until": "2026-11-17"}))
-	ok(t, "settle 02", f.run(root, "contract.settle", "sample-contract-02", map[string]string{"as_of": "2026-11-17"}))
+	ok(t, "settle 02", f.settleBoth(root, f.as(Admin2Login), "sample-contract-02", "2026-11-17"))
 	settled := f.contract(root, "sample-contract-02", "")
 	for _, e := range settled.body["events"].([]any) {
 		if row := e.(map[string]any); row["kind"] == "end" && (row["withdraw_blocked"] != "settled" || row["cancel_required"] != false) {

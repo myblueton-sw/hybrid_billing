@@ -6,6 +6,7 @@ import type { Session } from "../../../../service/api";
 import { k } from "./live-copy";
 import { actorText, canWithdraw, endPassed, maxPeriod, pendingNow, revisionText, spanDays, validDay, type Period } from "./live-model";
 import { ActionBar, CommandForm, staleNote, type Shared } from "./LiveActions";
+import { SettlementProposal } from "./LiveSettlement";
 import { day, ltr, nameOf, stamp } from "./live-format";
 import { Documents } from "./setup/Documents";
 import { partOf } from "./setup/scope";
@@ -323,6 +324,7 @@ function Termination({ l, detail, shared }: { l: Locale; detail: ContractDetail;
           </div>
         )}
       </section>
+      <SettlementProposal {...shared} />
       <ActionBar keys={["contract.evidence.secured", "contract.evidence.missing", "contract.settle", "contract.reopen"]} title={k.settlementActions(l)} {...shared} />
       <section aria-labelledby="o03-h-log">
         <h3 id="o03-h-log">{k.log(l)}</h3>

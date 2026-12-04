@@ -59,7 +59,7 @@ func TestChangeAndPolicyProposalsKeepTheirInvariantsProperty(t *testing.T) {
 		f := setupWith(t, func(c *Config) { c.Data = dir })
 		admins := []actor{f.as(AdminLogin), f.as(Admin2Login)}
 		users := []string{SampleAdmin, SampleAdmin2}
-		lastCaptured := map[string]contracts.Day{}
+		capturedUntil := map[string]contracts.Day{}
 		moved := time.Duration(0)
 		for step := 0; step < 60; step++ {
 			id := ids[rng.Intn(len(ids))]
@@ -98,8 +98,8 @@ func TestChangeAndPolicyProposalsKeepTheirInvariantsProperty(t *testing.T) {
 				}
 				if kind == proposalPolicy {
 					approvedPolicies++
-					if !today.Before(p.policy.Policy.From) || !lastCaptured[id].Before(p.policy.Policy.From) {
-						t.Fatalf("seed %d step %d: a policy from %s approved on %s after capture %s", seed, step, p.policy.Policy.From, today, lastCaptured[id])
+					if !today.Before(p.policy.Policy.From) || p.policy.Policy.From.Before(capturedUntil[id]) {
+						t.Fatalf("seed %d step %d: a policy from %s approved on %s after capture %s", seed, step, p.policy.Policy.From, today, capturedUntil[id])
 					}
 					continue
 				}
@@ -118,8 +118,8 @@ func TestChangeAndPolicyProposalsKeepTheirInvariantsProperty(t *testing.T) {
 				to := contractDay(2026, 12, 1)
 				to = mustAdd(to, rng.Intn(60))
 				f.captured(id, fmt.Sprintf("cap-%d-%d", seed, step), to.String())
-				if lastCaptured[id].Before(to) {
-					lastCaptured[id] = to
+				if capturedUntil[id].Before(to) {
+					capturedUntil[id] = to
 				}
 			case 8:
 				if moved > 15*24*time.Hour {

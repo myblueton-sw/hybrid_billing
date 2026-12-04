@@ -60,6 +60,11 @@ type contractPolicyRow struct {
 	Policy   contracts.Policy `json:"policy"`
 }
 
+type contractSettleRow struct {
+	Sequence uint64 `json:"contract_sequence"`
+	AsOf     string `json:"as_of"`
+}
+
 type proposalRow struct {
 	Kind          string             `json:"kind"`
 	State         string             `json:"state"`
@@ -67,10 +72,12 @@ type proposalRow struct {
 	Proposer      string             `json:"proposer"`
 	ProposerLogin string             `json:"proposer_login"`
 	MayApprove    bool               `json:"viewer_may_approve"`
+	MayWithdraw   bool               `json:"viewer_may_withdraw"`
 	Terms         termsChangeRow     `json:"terms"`
 	Start         *startRow          `json:"start,omitzero"`
 	Change        *contractChangeRow `json:"change,omitzero"`
 	Policy        *contractPolicyRow `json:"policy,omitzero"`
+	Settle        *contractSettleRow `json:"settle,omitzero"`
 }
 
 func eligibilityOf(revision organizations.ContractRevision, id string) organizations.Decision {
@@ -143,7 +150,7 @@ func (s *Server) proposalRows(workspace, contract, viewer string, rights map[str
 			continue
 		}
 		row := proposalRow{Kind: p.kind, State: p.state, Digest: p.digest, Proposer: p.proposer, ProposerLogin: s.loginOf(p.proposer),
-			MayApprove: rights[string(gate.ApproveContractChanges)] && viewer != p.proposer}
+			MayApprove: rights[string(gate.ApproveContractChanges)] && viewer != p.proposer, MayWithdraw: rights[string(gate.OperateContractLifecycle)] && viewer == p.proposer}
 		switch p.kind {
 		case proposalStart:
 			st := p.start
@@ -154,6 +161,9 @@ func (s *Server) proposalRows(workspace, contract, viewer string, rights map[str
 			c := p.change
 			row.Terms = s.changeView(s.heldEvents(workspace, contract), c)
 			row.Change = &contractChangeRow{Sequence: c.Sequence, From: c.From.String(), Revision: c.Revision, TermEnd: c.TermEnd.String(), EventKind: string(c.event("").Kind)}
+		case proposalSettle:
+			row.Terms = termsChangeRow{Components: []eligibilityRow{}}
+			row.Settle = &contractSettleRow{Sequence: p.settle.Sequence, AsOf: p.settle.AsOf.String()}
 		case proposalPolicy:
 			row.Terms = termsChangeRow{Components: []eligibilityRow{}}
 			row.Policy = &contractPolicyRow{Sequence: p.policy.Sequence, Policy: p.policy.Policy}

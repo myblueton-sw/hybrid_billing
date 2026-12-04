@@ -11,7 +11,7 @@ import (
 
 var contractRights = map[string]gate.Action{
 	"suspend": gate.OperateContractLifecycle, "resume": gate.OperateContractLifecycle, "renew": gate.OperateContractLifecycle,
-	"end": gate.OperateContractLifecycle, "withdraw": gate.OperateContractLifecycle, "settle": gate.OperateContractLifecycle,
+	"end": gate.OperateContractLifecycle, "withdraw": gate.OperateContractLifecycle,
 	"reopen": gate.OperateContractLifecycle, "void": gate.OperateContractLifecycle, "evidence": gate.RecordContractEvidence,
 }
 

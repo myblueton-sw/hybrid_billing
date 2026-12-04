@@ -249,6 +249,8 @@ var holdTable = map[string]holdRule{
 	"contract.policy_propose":                       {holdRefuse, reasonChange},
 	"contract.policy_approve":                       {holdRefuse, reasonChange},
 	"contract.policy_withdraw":                      {holdAllow, reasonPending},
+	"contract.settle_approve":                       {holdRefuse, reasonChange},
+	"contract.settle_withdraw":                      {holdAllow, reasonPending},
 	"release_evidence.withdraw":                     {holdAllow, reasonPending},
 	"release_evidence.approve":                      {holdRefuse, reasonChange},
 	"release_evidence.retire_requirement":           {holdRefuse, reasonChange},

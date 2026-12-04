@@ -320,57 +320,6 @@ func (found *contract) open() bool {
 	return false
 }
 
-func (r *Registry) Settle(workspace, id string, expected uint64, write string, asOf Day) (Outcome, error) {
-	record := Record{Write: write, Kind: WriteSettle, AsOf: asOf}
-	if r != nil {
-		r.mu.Lock()
-		defer r.mu.Unlock()
-	}
-	found, outcome, replay, err := r.begin(workspace, id, expected, record)
-	if err != nil || replay {
-		return outcome, err
-	}
-	now := r.now()
-	if !asOf.Valid() {
-		return Outcome{}, ErrInvalid
-	}
-	if found == nil {
-		return Outcome{}, ErrNotFound
-	}
-	if found.state != PendingFinal {
-		return Outcome{}, ErrState
-	}
-	if found.open() {
-		return Outcome{}, ErrRejected
-	}
-	if last, over := ended(found.holding(found.sequence)); over {
-		if len(found.evidence) == 0 {
-			return Outcome{}, ErrRejected
-		}
-		latest := found.evidence[len(found.evidence)-1]
-		if latest.evidence.Kind != Secured || latest.sequence <= found.entered || latest.sequence <= found.batch ||
-			latest.evidence.CoveredUntil.Before(last) || !graceOver(found, last, asOf) {
-			return Outcome{}, ErrRejected
-		}
-	}
-	if !r.room(found, false) {
-		return Outcome{}, ErrLimit
-	}
-	if err := r.note(workspace, id, found, record, Settled, now); err != nil {
-		return Outcome{}, err
-	}
-	return r.commit(workspace, found, record, Settled, now), nil
-}
-
-func graceOver(found *contract, last, asOf Day) bool {
-	policy, held := PolicyOn(found.versions(found.sequence), last)
-	if !held {
-		return false
-	}
-	until, err := last.Add(policy.GraceDays)
-	return err == nil && !asOf.Before(until)
-}
-
 func (r *Registry) Reopen(workspace, id string, expected uint64, write string, reason ReopenReason) (Outcome, error) {
 	record := Record{Write: write, Kind: WriteReopen, Reopen: reason}
 	if r != nil {

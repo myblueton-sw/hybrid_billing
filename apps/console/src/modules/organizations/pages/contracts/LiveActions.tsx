@@ -7,8 +7,8 @@ import { Summary, type Problems } from "../../../../service/Service";
 import { c as sc, retryPhrase } from "../../../../service/copy";
 import { k } from "./live-copy";
 import {
-  actionOf, bodyFor, cancelReasons, clearDraft, commandFor, controlFor, coversEnd, dayProblem, discard, draftOf, gapReasons, idProblem, keepDraft, lifecycleBounds,
-  lifecycles, maxResolves, offered, openGaps, pendingFor, pendingNow, react, reasonTooLong, reopenReasons, settle, settleBounds, utf8Bytes, type Reaction,
+  actionOf, blockerOf, bodyFor, cancelReasons, clearDraft, commandFor, controlFor, coversEnd, dayProblem, discard, draftOf, gapReasons, idProblem, keepDraft, lifecycleBounds,
+  lifecycles, maxResolves, offered, openGaps, pendingFor, pendingNow, permitted, react, reasonTooLong, reopenReasons, settle, settleBounds, utf8Bytes, type Reaction,
 } from "./live-model";
 import { day, ltr } from "./live-format";
 
@@ -51,7 +51,7 @@ export function ActionBar({ keys, title, ...shared }: Shared & { keys: ContractA
   const opener = useRef<HTMLButtonElement | null>(null);
   const contract = detail.contract.id;
   const trusted = !!detail.revision && !!contract;
-  const usable = (key: ContractActionKey) => trusted && (offered(actionOf(detail, key), lifecycles.includes(key)) || !!pendingNow(slotOf(key), contract));
+  const usable = (key: ContractActionKey) => trusted && permitted(detail, key) && (offered(actionOf(detail, key), lifecycles.includes(key)) || !!pendingNow(slotOf(key), contract));
   const blocked = keys.filter((key) => !usable(key));
   return (
     <section className="live-group o03-actions" aria-labelledby={"o03-actions-" + keys[0]}>
@@ -68,7 +68,7 @@ export function ActionBar({ keys, title, ...shared }: Shared & { keys: ContractA
       </div>
       {blocked.length > 0 && (
         <ul className="o03-blocked">
-          {blocked.map((key) => <li key={key}>{k.blocked(l, key, actionOf(detail, key).blocked)}</li>)}
+          {blocked.map((key) => <li key={key}>{k.blocked(l, key, blockerOf(detail, key))}</li>)}
         </ul>
       )}
       {open && (

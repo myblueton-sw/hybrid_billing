@@ -348,6 +348,8 @@ func (s *Server) proposedAmendReplays(entry contractEntry, pending *contractProp
 		workspace, contract, digest = p.Change.Workspace, p.Change.Contract, contractChangeDigest(*p.Change)
 	case p.Kind == proposalPolicy && p.Policy != nil:
 		workspace, contract, digest = p.Policy.Workspace, p.Policy.Contract, contractPolicyDigest(*p.Policy)
+	case p.Kind == proposalSettle && p.Settle != nil:
+		workspace, contract, digest = p.Settle.Workspace, p.Settle.Contract, contractSettleDigest(*p.Settle)
 	default:
 		return errors.New("a proposal whose content is of another kind")
 	}
@@ -373,6 +375,9 @@ func amendApprovalReplays(entry contractEntry, pending *contractProposal) error 
 		return errors.New("an approval writing another contract")
 	}
 	record := op.Record
+	if pending.kind == proposalSettle {
+		return settleApprovalReplays(record, pending.settle)
+	}
 	if pending.kind == proposalChange {
 		change := pending.change
 		if record.Sequence != change.Sequence+1 || record.Kind != contracts.WriteBatch || len(record.Withdrawals) > 0 || record.Cancel != "" || record.Policy != nil ||

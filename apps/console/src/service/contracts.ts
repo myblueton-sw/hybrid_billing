@@ -83,6 +83,17 @@ export const actionKeys: ContractActionKey[] = [
   "contract.reopen",
 ];
 
+export type ContractProposal = {
+  kind: string;
+  state: string;
+  digest: string;
+  proposer: string;
+  proposer_login: string;
+  viewer_may_approve: boolean;
+  viewer_may_withdraw: boolean;
+  settle: { contract_sequence: number | null; as_of: string } | null;
+};
+
 export type ContractDetail = {
   revision: string;
   today: string;
@@ -98,6 +109,8 @@ export type ContractDetail = {
   records: ContractRecord[];
   earlier_records: number | null;
   actions: Record<ContractActionKey, ContractAction>;
+  viewer_rights: Record<string, boolean>;
+  proposals: ContractProposal[];
 };
 
 type Raw = Record<string, unknown>;
@@ -168,6 +181,24 @@ function actionOf(v: unknown): ContractAction {
   return { allowed: false, blocked: blocked || "unknown", earliest: "" };
 }
 
+export function proposalOf(p: Raw): ContractProposal {
+  const settle = p.settle && typeof p.settle === "object" && !Array.isArray(p.settle) ? (p.settle as Raw) : null;
+  return {
+    kind: str(p.kind),
+    state: str(p.state),
+    digest: str(p.digest),
+    proposer: str(p.proposer),
+    proposer_login: str(p.proposer_login),
+    viewer_may_approve: p.viewer_may_approve === true,
+    viewer_may_withdraw: p.viewer_may_withdraw === true,
+    settle: settle ? { contract_sequence: num(settle.contract_sequence), as_of: str(settle.as_of) } : null,
+  };
+}
+
+function rightsOf(v: unknown): Record<string, boolean> {
+  return Object.fromEntries(Object.entries(obj(v)).filter(([, held]) => held === true).map(([right]) => [right, true]));
+}
+
 export function contractDetailOf(body: Raw): ContractDetail {
   const actions = obj(body.actions);
   return {
@@ -224,5 +255,7 @@ export function contractDetailOf(body: Raw): ContractDetail {
     })),
     earlier_records: num(body.earlier_records),
     actions: Object.fromEntries(actionKeys.map((k) => [k, actionOf(actions[k])])) as Record<ContractActionKey, ContractAction>,
+    viewer_rights: rightsOf(body.viewer_rights),
+    proposals: rows(body.proposals, proposalOf),
   };
 }

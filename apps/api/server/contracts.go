@@ -216,6 +216,7 @@ type actionRow struct {
 	Blocked  string `json:"blocked"`
 	Earliest string `json:"earliest"`
 	Hint     string `json:"hint,omitzero"`
+	Grace    string `json:"grace_until,omitzero"`
 }
 
 type componentRow struct {
@@ -340,6 +341,7 @@ func (s *Server) readContract(w http.ResponseWriter, r *http.Request) {
 	} else {
 		detail.Actions = actionsFor(events, settlement, v.records, v.policies, today, roomOf(s.lifecycleLimits, v.records), checks)
 	}
+	s.settleBlocked(m.workspace, m.id, detail.Actions)
 	writeJSON(w, http.StatusOK, request, detail)
 }
 
@@ -471,12 +473,8 @@ func securedHint(events []contracts.Event, settlement contracts.Settlement, toda
 }
 
 func graceOver(policies []contracts.Policy, end, today contracts.Day) bool {
-	policy, held := contracts.PolicyOn(policies, end)
-	if !held {
-		return false
-	}
-	until, err := end.Add(policy.GraceDays)
-	return err == nil && !today.Before(until)
+	until, held := contracts.GraceUntil(policies, end)
+	return held && !today.Before(until)
 }
 
 func settleHint(events []contracts.Event, settlement contracts.Settlement, records []contracts.Record, policies []contracts.Policy, today contracts.Day) string {
@@ -587,6 +585,13 @@ func actionsFor(events []contracts.Event, settlement contracts.Settlement, recor
 		"contract.settle":           row(limited(checks.settleHint(settleHint(events, settlement, records, policies, today)), space, false)),
 		"contract.reopen":           row(limited(reopen, space, true)),
 		"contract.void":             row(limited(voidHint(events, settlement, today), space, true)),
+	}
+	if day, ended := endDay(events); ended {
+		if until, held := contracts.GraceUntil(policies, day); held {
+			graced := actions["contract.settle"]
+			graced.Grace = until.String()
+			actions["contract.settle"] = graced
+		}
 	}
 	if !settled && stateAt(events, earliest(events, today)) == contracts.Lapsed {
 		for _, command := range []string{"contract.end", "contract.renew"} {
@@ -967,7 +972,7 @@ func (s *Server) contractDefinitions() []commands.Definition {
 			Handler: lifecycleCommand{s: s, kind: kind}}
 	}
 	from := commands.Field{Name: "from", Type: commands.Text, Required: true}
-	return append(append(append(s.termsDefinitions(), s.startDefinitions()...), s.amendDefinitions()...), []commands.Definition{
+	return append(append(append(append(s.termsDefinitions(), s.startDefinitions()...), s.amendDefinitions()...), s.settleDefinitions()...), []commands.Definition{
 		define("suspend", from),
 		define("resume", from),
 		define("renew", from, commands.Field{Name: "term_end", Type: commands.Text}),
@@ -981,7 +986,6 @@ func (s *Server) contractDefinitions() []commands.Definition {
 			commands.Field{Name: "reason", Type: commands.Enum, Values: []string{string(contracts.SourceUnavailable), string(contracts.AccessWithdrawnEmergency),
 				string(contracts.ProviderRefused), string(contracts.NotAttempted), string(contracts.LateSourceReceived)}},
 			commands.Field{Name: "follow_up", Type: commands.Text}),
-		define("settle", commands.Field{Name: "as_of", Type: commands.Text, Required: true}),
 		define("reopen", commands.Field{Name: "reason", Type: commands.Enum, Required: true,
 			Values: []string{string(contracts.LateSource), string(contracts.LateCredit), string(contracts.Correcting)}}),
 	}...)

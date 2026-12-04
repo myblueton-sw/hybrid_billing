@@ -62,6 +62,10 @@ func (r *Registry) RecordApproval(workspace, set string, number int, approval Ap
 			return RevisionView{}, ErrRejected
 		}
 	}
+	if err := r.note(Op{Format: OpFormat, Kind: OpApproval, At: now, Workspace: workspace, Set: set, Revision: number, Sequence: f.sequence + 1,
+		Approval: approvalRecord(approval)}); err != nil {
+		return RevisionView{}, err
+	}
 	approval.Approvers = append([]string{}, approval.Approvers...)
 	approval.At = now
 	rev.impact.Approval = &approval
@@ -85,6 +89,9 @@ func (r *Registry) ResetApproval(workspace, set string, number int, actor string
 	}
 	if len(rev.history) >= r.limits.History {
 		return RevisionView{}, ErrLimit
+	}
+	if err := r.note(Op{Format: OpFormat, Kind: OpApprovalReset, At: now, Workspace: workspace, Set: set, Revision: number, Sequence: f.sequence + 1, Actor: actor}); err != nil {
+		return RevisionView{}, err
 	}
 	moved := copyRecord(*rev.impact)
 	moved.ResetBy, moved.ResetAt = actor, now
@@ -123,6 +130,10 @@ func (r *Registry) Activate(workspace, set string, number int, actor string, eff
 	if rev.state != StateApprovalRecorded || rev.impact.Impact.Epoch != f.epoch || actor == rev.author {
 		return RevisionView{}, ErrRejected
 	}
+	if err := r.note(Op{Format: OpFormat, Kind: OpActivate, At: now, Workspace: workspace, Set: set, Revision: number, Sequence: f.sequence + 1, Actor: actor,
+		Effective: effective.Format(dayLayout)}); err != nil {
+		return RevisionView{}, err
+	}
 	if previous, ok := f.revisions[f.active]; ok {
 		previous.state, previous.supersededAt = StateSuperseded, now
 	}
@@ -148,6 +159,10 @@ func (r *Registry) Withdraw(workspace, set string, number int, actor, reason str
 			return RevisionView{}, ErrConflict
 		}
 		return f.view(set, rev), nil
+	}
+	if err := r.note(Op{Format: OpFormat, Kind: OpWithdraw, At: now, Workspace: workspace, Set: set, Revision: number, Sequence: f.sequence + 1, Actor: actor,
+		Reason: reason}); err != nil {
+		return RevisionView{}, err
 	}
 	if rev.state == StateActive {
 		f.active = 0

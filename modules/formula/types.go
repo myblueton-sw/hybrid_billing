@@ -18,8 +18,10 @@ const (
 	SemanticsV2    = "formula_v2"
 	subjectLabel   = "formula_approval_subject_v2"
 	limitsLabel    = "formula_recorded_limits_v1"
+	findingsLabel  = "formula_check_findings_v1"
 	maxApprovers   = 3
 	maxAheadDays   = 3660
+	maxSubjects    = 100000
 	maxIDBytes     = 128
 	maxNumberBytes = 64
 	maxRank        = 999
@@ -166,7 +168,7 @@ type RegistryLimits struct {
 
 func (l RegistryLimits) valid() bool {
 	return l.Limits.valid() && l.Sets > 0 && l.Sets <= 100000 && l.Revisions > 0 && l.Revisions <= maxRevision &&
-		l.History > 0 && l.History <= 1000 && l.Page > 0 && l.Page <= 1000 && l.Subjects > 0 && l.Subjects <= 100000 &&
+		l.History > 0 && l.History <= 1000 && l.Page > 0 && l.Page <= 1000 && l.Subjects > 0 && l.Subjects <= maxSubjects &&
 		l.TextBytes >= MinTextBytes && l.TextBytes <= MaxTextBytes
 }
 
@@ -257,6 +259,7 @@ type RevisionView struct {
 	Current         bool
 	History         []ImpactRecord
 	Withdrawal      string
+	CheckedBy       string
 	Limits          Limits
 	ProfileID       string
 	ProfileRevision string

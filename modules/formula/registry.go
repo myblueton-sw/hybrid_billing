@@ -18,6 +18,7 @@ type revision struct {
 	impact       *ImpactRecord
 	history      []ImpactRecord
 	withdrawal   string
+	checkedBy    string
 	limits       Limits
 	limitsDigest string
 	profileID    string
@@ -46,6 +47,13 @@ type Registry struct {
 	clock      func() time.Time
 	now        time.Time
 	workspaces map[string]map[string]*family
+	recorder   Recorder
+	replaying  bool
+	replayAt   time.Time
+	pending    []Op
+	mismatch   bool
+	restored   bool
+	failed     bool
 }
 
 func NewRegistry(profile decimal.Profile, limits RegistryLimits, clock func() time.Time) (*Registry, error) {
@@ -58,6 +66,9 @@ func NewRegistry(profile decimal.Profile, limits RegistryLimits, clock func() ti
 func (r *Registry) enter() time.Time {
 	r.mu.Lock()
 	now := r.clock().UTC().Round(0)
+	if r.replaying {
+		now = r.replayAt
+	}
 	if now.After(r.now) {
 		r.now = now
 	}
@@ -98,7 +109,7 @@ func (f *family) view(set string, rev *revision) RevisionView {
 	out := RevisionView{
 		Set: set, Number: rev.number, State: rev.state, Author: rev.author, Digest: rev.digest,
 		Findings: append([]Finding{}, rev.findings...), History: make([]ImpactRecord, 0, len(rev.history)), Withdrawal: rev.withdrawal,
-		Limits: rev.limits, ProfileID: rev.profileID, ProfileRevision: rev.profileRev, ActivatedBy: rev.activatedBy, EffectiveFrom: rev.effective, WithdrawnBy: rev.withdrawnBy,
+		CheckedBy: rev.checkedBy, Limits: rev.limits, ProfileID: rev.profileID, ProfileRevision: rev.profileRev, ActivatedBy: rev.activatedBy, EffectiveFrom: rev.effective, WithdrawnBy: rev.withdrawnBy,
 		DraftedAt: rev.draftedAt, CheckedAt: rev.checkedAt, ActivatedAt: rev.activatedAt, SupersededAt: rev.supersededAt, WithdrawnAt: rev.withdrawnAt,
 	}
 	if rev.impact != nil {
@@ -112,7 +123,13 @@ func (f *family) view(set string, rev *revision) RevisionView {
 }
 
 func (r *Registry) Draft(workspace, set string, number int, author string, content Set) (RevisionView, error) {
-	copied, found := structure(r.profile, r.limits.Limits, content)
+	now := r.enter()
+	defer r.leave()
+	limits, textBytes := r.limits.Limits, r.limits.TextBytes
+	if recorded := r.recorded(); recorded != nil {
+		limits, textBytes = recorded.Limits.limits(), recorded.TextBytes
+	}
+	copied, found := structure(r.profile, limits, content)
 	malformed := false
 	for _, finding := range found {
 		if finding.Code != CodeMalformed {
@@ -123,12 +140,11 @@ func (r *Registry) Draft(workspace, set string, number int, author string, conte
 	if malformed || !validID(workspace) || !validID(set) || !validRevision(number) || !validID(author) {
 		return RevisionView{}, ErrInvalid
 	}
-	if len(Print(copied)) > r.limits.TextBytes {
+	printed := Print(copied)
+	if len(printed) > textBytes {
 		return RevisionView{}, ErrLimit
 	}
 	digest := contentDigest(copied)
-	now := r.enter()
-	defer r.leave()
 	f, existing, ok := r.find(workspace, set, number)
 	if ok {
 		if existing.digest != digest || existing.author != author {
@@ -141,6 +157,14 @@ func (r *Registry) Draft(workspace, set string, number int, author string, conte
 	}
 	if f != nil && len(f.revisions) >= r.limits.Revisions {
 		return RevisionView{}, ErrLimit
+	}
+	sequence := 1
+	if f != nil {
+		sequence = f.sequence + 1
+	}
+	if err := r.note(Op{Format: OpFormat, Kind: OpDraft, At: now, Workspace: workspace, Set: set, Revision: number, Sequence: sequence, Actor: author,
+		Digest: digest, Print: printed, TextBytes: textBytes, Limits: limitsRecord(limits), Profile: r.profileRecord()}); err != nil {
+		return RevisionView{}, err
 	}
 	if f == nil {
 		if r.workspaces[workspace] == nil {
@@ -155,10 +179,10 @@ func (r *Registry) Draft(workspace, set string, number int, author string, conte
 	return f.view(set, rev), nil
 }
 
-func (r *Registry) RunCheck(workspace, set string, number int) (RevisionView, error) {
+func (r *Registry) RunCheck(workspace, set string, number int, actor string) (RevisionView, error) {
 	now := r.enter()
 	defer r.leave()
-	if !validID(workspace) || !validID(set) || !validRevision(number) {
+	if !validID(workspace) || !validID(set) || !validRevision(number) || !validID(actor) {
 		return RevisionView{}, ErrInvalid
 	}
 	f, rev, ok := r.find(workspace, set, number)
@@ -171,16 +195,28 @@ func (r *Registry) RunCheck(workspace, set string, number int) (RevisionView, er
 	if rev.state != StateDraft {
 		return f.view(set, rev), nil
 	}
-	compiled, found, err := compile(r.profile, r.limits.Limits, rev.content)
+	limits := r.limits.Limits
+	if recorded := r.recorded(); recorded != nil {
+		limits = recorded.Limits.limits()
+		if !limits.valid() {
+			return RevisionView{}, ErrJournal
+		}
+	}
+	compiled, found, err := compile(r.profile, limits, rev.content)
 	if err != nil {
 		return RevisionView{}, err
 	}
-	rev.checkedAt, rev.limits, rev.profileID, rev.profileRev = now, r.limits.Limits, r.profile.ID(), r.profile.Revision()
-	rev.limitsDigest = limitsDigest(rev.profileID, rev.profileRev, rev.limits)
-	rev.state, rev.compiled, rev.findings = StateChecked, compiled, found
+	state := StateChecked
 	if compiled == nil {
-		rev.state = StateCheckFailed
+		state = StateCheckFailed
 	}
+	if err := r.note(Op{Format: OpFormat, Kind: OpCheck, At: now, Workspace: workspace, Set: set, Revision: number, Sequence: f.sequence + 1, Actor: actor,
+		Limits: limitsRecord(limits), Profile: r.profileRecord(), Check: &CheckRecord{State: state, Findings: len(found), FindingsDigest: findingsDigest(found)}}); err != nil {
+		return RevisionView{}, err
+	}
+	rev.checkedAt, rev.checkedBy, rev.limits, rev.profileID, rev.profileRev = now, actor, limits, r.profile.ID(), r.profile.Revision()
+	rev.limitsDigest = limitsDigest(rev.profileID, rev.profileRev, rev.limits)
+	rev.state, rev.compiled, rev.findings = state, compiled, found
 	f.sequence++
 	return f.view(set, rev), nil
 }

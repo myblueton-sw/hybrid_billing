@@ -224,7 +224,7 @@ func TestARecordedLimitStaysWithTheRevision(t *testing.T) {
 	if later.Limits.Rows != 2 || later.Limits.Work != 500 {
 		t.Fatalf("%+v", later.Limits)
 	}
-	if again, _ := r.RunCheck("ws", "set", 1); again.Limits != testLimits() {
+	if again, _ := r.RunCheck("ws", "set", 1, "checker"); again.Limits != testLimits() {
 		t.Fatalf("a repeated check moved the limits: %+v", again.Limits)
 	}
 	first, _ := r.RecordImpact("ws", "set", 1, "worker", full(0))

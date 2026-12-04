@@ -292,7 +292,7 @@ func TestTheLabelFollowsTheContent(t *testing.T) {
 		seen[view.Digest] = true
 	}
 	for _, set := range []string{"one", "two"} {
-		if _, err := r.RunCheck("ws", set, 1); err != nil {
+		if _, err := r.RunCheck("ws", set, 1, "checker"); err != nil {
 			t.Fatal(err)
 		}
 	}

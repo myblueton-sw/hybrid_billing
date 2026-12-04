@@ -229,7 +229,7 @@ func drafted(t testing.TB, r *Registry, number int, amount string) {
 func checked(t testing.TB, r *Registry, number int, amount string) {
 	t.Helper()
 	drafted(t, r, number, amount)
-	if view, err := r.RunCheck("ws", "set", number); err != nil || view.State != StateChecked {
+	if view, err := r.RunCheck("ws", "set", number, "checker"); err != nil || view.State != StateChecked {
 		t.Fatalf("check %d: %v %v", number, err, view.State)
 	}
 }

@@ -121,14 +121,19 @@ func (r *Registry) RecordImpact(workspace, set string, number int, actor string,
 	if (rev.state != StateChecked && rev.state != StateImpactRecorded && rev.state != StateApprovalRecorded) || impact.Epoch != f.epoch {
 		return RevisionView{}, ErrRejected
 	}
-	if rev.impact != nil {
-		if len(rev.history) >= r.limits.History {
-			return RevisionView{}, ErrLimit
-		}
-		rev.retire(*rev.impact)
+	if rev.impact != nil && len(rev.history) >= r.limits.History {
+		return RevisionView{}, ErrLimit
 	}
 	impact = copyImpact(impact)
-	rev.impact = &ImpactRecord{Impact: impact, Subject: subjectDigest(workspace, set, number, rev.digest, rev.limitsDigest, impact), RecordedBy: actor, At: now}
+	subject := subjectDigest(workspace, set, number, rev.digest, rev.limitsDigest, impact)
+	base := Op{Format: OpFormat, At: now, Workspace: workspace, Set: set, Revision: number, Sequence: f.sequence + 1, Actor: actor}
+	if err := r.note(impactOps(base, impact, subject)...); err != nil {
+		return RevisionView{}, err
+	}
+	if rev.impact != nil {
+		rev.retire(*rev.impact)
+	}
+	rev.impact = &ImpactRecord{Impact: impact, Subject: subject, RecordedBy: actor, At: now}
 	rev.state = StateImpactRecorded
 	f.sequence++
 	return f.view(set, rev), nil

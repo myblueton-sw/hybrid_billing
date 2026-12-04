@@ -159,3 +159,14 @@ func cloneSet(set Set) Set {
 	}
 	return out
 }
+
+func findingsDigest(findings []Finding) string {
+	p := printer{sha256.New()}
+	p.field(findingsLabel)
+	p.number(len(findings))
+	for _, finding := range findings {
+		p.field(finding.Code)
+		p.field(finding.Formula)
+	}
+	return p.hex()
+}

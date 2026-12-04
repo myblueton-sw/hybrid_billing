@@ -17,7 +17,7 @@ func requestFor(action Action, workspace string) Request {
 	return Request{Action: action, Kind: InstallationKind, Resource: Resource{WorkspaceID: workspace}}
 }
 
-func TestInstallationActionsAreExactlyTheThirtyFour(t *testing.T) {
+func TestInstallationActionsAreExactlyTheThirtySix(t *testing.T) {
 	named := map[Action]bool{"administer_installation": true, "trust_propose": true, "trust_validate": true, "trust_approve": true, "trust_activate": true,
 		"revoke_access_in_bulk": true, "administer_api_clients": true, "administer_modules": true, "approve_modules": true, "stop_modules": true,
 		"administer_channels": true, "approve_channels": true, "stop_channels": true, "reprocess_events": true, "cancel_job": true, "resolve_job_outcome": true,
@@ -25,7 +25,8 @@ func TestInstallationActionsAreExactlyTheThirtyFour(t *testing.T) {
 		"import_sources": true, "verify_extractions": true, "publish_inputs": true, "retire_sources": true,
 		"declare_mappings": true, "adopt_mappings": true, "run_normalization": true, "replace_normalized_runs": true, "administer_source_roles": true,
 		"run_reconciliation": true, "explain_differences": true, "approve_reconciliation_changes": true,
-		"operate_contract_lifecycle": true, "record_contract_evidence": true, "approve_contract_changes": true}
+		"operate_contract_lifecycle": true, "record_contract_evidence": true, "approve_contract_changes": true,
+		"approve_vm_history_changes": true, "record_vm_billing": true}
 	for action := range actions {
 		if InstallationAction(action) != named[action] {
 			t.Errorf("%s: %v", action, InstallationAction(action))
@@ -36,7 +37,7 @@ func TestInstallationActionsAreExactlyTheThirtyFour(t *testing.T) {
 			t.Errorf("%s is not in the catalogue", action)
 		}
 	}
-	if InstallationAction("trust_unknown") || InstallationAction("administer_integrations") || len(named) != 34 {
+	if InstallationAction("trust_unknown") || InstallationAction("administer_integrations") || len(named) != 36 {
 		t.Error("an unknown action is an installation action")
 	}
 	rights := IntegrationRights()
@@ -61,6 +62,9 @@ func TestInstallationActionsAreExactlyTheThirtyFour(t *testing.T) {
 	}
 	if contract := ContractRights(); len(contract) != 3 || contract[0] != OperateContractLifecycle || contract[1] != RecordContractEvidence || contract[2] != ApproveContractChanges {
 		t.Errorf("contract rights %v", contract)
+	}
+	if vm := VMHistoryRights(); len(vm) != 2 || vm[0] != ApproveVMHistoryChanges || vm[1] != RecordVMBilling {
+		t.Errorf("vm history rights %v", vm)
 	}
 	rights[0] = View
 	if IntegrationRights()[0] != AdministerAPIClients {

@@ -76,6 +76,11 @@ var proposalStores = []proposalStore{
 			visit(proposer)
 		}
 	}},
+	{"vmhistory_proposals", "vmhistory", true, func(s *Server, visit func(string)) {
+		for _, item := range s.vmPending() {
+			visit(item.Proposer)
+		}
+	}},
 	{"trust_changes", "trust", true, func(s *Server, visit func(string)) {
 		for _, v := range s.trust.List(s.bootWorkspace) {
 			if trustchange.Open(v.State) {

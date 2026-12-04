@@ -8,6 +8,7 @@ import (
 
 	"github.com/myblueton-sw/hybrid_billing/modules/appendjournal"
 	"github.com/myblueton-sw/hybrid_billing/modules/energyuse"
+	"github.com/myblueton-sw/hybrid_billing/modules/organizations"
 	"github.com/myblueton-sw/hybrid_billing/modules/vmhistory"
 )
 
@@ -40,6 +41,39 @@ func (v vmHostScopes) HawkEye(workspaceID, source, host string, from, to time.Ti
 		return energyuse.None
 	}
 	return energyuse.Unavailable
+}
+
+type vmHostUses struct {
+	ledger *energyuse.Ledger
+}
+
+func (v vmHostUses) InUse(workspaceID, source, asset string, from, to time.Time) vmhistory.UseAnswer {
+	held, err := v.ledger.InUse(workspaceID, source, asset, from, to)
+	switch {
+	case err != nil:
+		return vmhistory.UseUnknown
+	case held:
+		return vmhistory.UseHeld
+	}
+	return vmhistory.UseFree
+}
+
+type vmOrganisations struct {
+	orgs *organizations.Registry
+}
+
+func (v vmOrganisations) Known(workspaceID, organization string) vmhistory.OrgAnswer {
+	if v.orgs == nil {
+		return vmhistory.OrgUnavailable
+	}
+	_, _, err := v.orgs.Party(workspaceID, organization)
+	switch {
+	case err == nil:
+		return vmhistory.OrgKnown
+	case errors.Is(err, organizations.ErrNotFound):
+		return vmhistory.OrgNotFound
+	}
+	return vmhistory.OrgUnavailable
 }
 
 func readEnergyUseJournal(entries []appendjournal.Entry) ([]energyuse.Op, error) {
@@ -88,6 +122,7 @@ func (s *Server) openEnergyUseJournal() (bool, error) {
 		return false, err
 	}
 	ledger.Wire(energyuse.Ports{HawkEye: vmHostScopes{registry: s.vmHistory.registry}})
+	s.vmHistory.registry.Wire(vmhistory.Ports{Collections: vmCollections{registry: s.connectors}, Uses: vmHostUses{ledger: ledger}, Organisations: vmOrganisations{orgs: s.orgs}})
 	s.energyUse = &energyUseBook{journal: journal, ledger: ledger}
 	for _, item := range s.vmEnergyReconcile() {
 		s.log.Warn("vm_energy_unreconciled", "workspace", item.Workspace, "source", item.Source, "record", item.Record, "use", item.Use, "standing", item.Standing)

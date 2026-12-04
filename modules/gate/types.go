@@ -191,3 +191,10 @@ const (
 )
 
 func ContractRights() []Action { return auth.ContractRights() }
+
+const (
+	ApproveVMHistoryChanges = auth.ApproveVMHistoryChanges
+	RecordVMBilling         = auth.RecordVMBilling
+)
+
+func VMHistoryRights() []Action { return auth.VMHistoryRights() }

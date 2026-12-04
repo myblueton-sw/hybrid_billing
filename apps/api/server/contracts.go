@@ -137,6 +137,9 @@ func (s *Server) contractRow(m *contractMeta, on contracts.Day) (contractRow, co
 		return contractRow{}, v, err
 	}
 	row.Buyer, row.Payer, row.Issuer, row.Path, row.Currency = p.BuyerID, p.PayerID, p.IssuerID, string(p.Path), p.Currency
+	if policy, held := contracts.PolicyOn(v.policies, on); held {
+		row.Cycle = string(policy.Cycle)
+	}
 	if !row.Voided {
 		row.Started = v.events[0].From.String()
 		if day, ended := endDay(v.events); ended {
@@ -212,6 +215,7 @@ type actionRow struct {
 	Allowed  bool   `json:"allowed"`
 	Blocked  string `json:"blocked"`
 	Earliest string `json:"earliest"`
+	Hint     string `json:"hint,omitzero"`
 }
 
 type componentRow struct {
@@ -429,17 +433,20 @@ func (r room) full(reserved bool) bool {
 
 func withdrawHint(events []contracts.Event, settlement contracts.Settlement, id string, today contracts.Day, space room, bound bool) (string, bool) {
 	remaining := []contracts.Event{}
-	allowed, lowers := false, false
+	allowed, lowers, voidable := false, false, false
 	for _, e := range events {
 		if e.ID == id {
 			allowed, lowers = withdrawable(e, today), withdrawalLowersBilling(e.Kind)
+			voidable = e.Kind == contracts.Start && today.Before(e.From) && settlement.State != contracts.Settled
 			continue
 		}
 		remaining = append(remaining, e)
 	}
 	switch {
+	case voidable:
+		return withdrawUseVoid, false
 	case !allowed:
-		return "not_withdrawable", false
+		return notWithdrawable, false
 	case settlement.State == contracts.Settled:
 		return "settled", false
 	case !validAfter(remaining):
@@ -569,7 +576,7 @@ func actionsFor(events []contracts.Event, settlement contracts.Settlement, recor
 	} else {
 		reopen = "not_settled"
 	}
-	return map[string]actionRow{
+	actions := map[string]actionRow{
 		"contract.suspend":          lifecycle(contracts.Suspend),
 		"contract.resume":           lifecycle(contracts.Resume),
 		"contract.renew":            lifecycle(contracts.Renew),
@@ -581,6 +588,14 @@ func actionsFor(events []contracts.Event, settlement contracts.Settlement, recor
 		"contract.reopen":           row(limited(reopen, space, true)),
 		"contract.void":             row(limited(voidHint(events, settlement, today), space, true)),
 	}
+	if !settled && stateAt(events, earliest(events, today)) == contracts.Lapsed {
+		for _, command := range []string{"contract.end", "contract.renew"} {
+			hinted := actions[command]
+			hinted.Hint = endOrExtend
+			actions[command] = hinted
+		}
+	}
+	return actions
 }
 
 func voidHint(events []contracts.Event, settlement contracts.Settlement, today contracts.Day) string {
@@ -775,7 +790,7 @@ func (h lifecycleCommand) withdraw(ctx commands.Context, m *contractMeta, seq ui
 	name := ctx.Fields["event"]
 	blocked, needs := withdrawHint(events, settlement, name, today, room{writes: 1}, h.s.bindingOf(m, events).bound())
 	switch blocked {
-	case "not_withdrawable":
+	case notWithdrawable, withdrawUseVoid:
 		return nil, refuse(commands.InvalidRequest, "event")
 	case "binding_broken":
 		return nil, refuse(commands.PrerequisiteFailed)
@@ -952,7 +967,7 @@ func (s *Server) contractDefinitions() []commands.Definition {
 			Handler: lifecycleCommand{s: s, kind: kind}}
 	}
 	from := commands.Field{Name: "from", Type: commands.Text, Required: true}
-	return append(append(s.termsDefinitions(), s.startDefinitions()...), []commands.Definition{
+	return append(append(append(s.termsDefinitions(), s.startDefinitions()...), s.amendDefinitions()...), []commands.Definition{
 		define("suspend", from),
 		define("resume", from),
 		define("renew", from, commands.Field{Name: "term_end", Type: commands.Text}),

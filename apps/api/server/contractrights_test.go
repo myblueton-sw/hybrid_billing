@@ -20,7 +20,9 @@ var contractCommandRights = map[string]gate.Action{
 	"contract.reopen": gate.OperateContractLifecycle, "contract.evidence": gate.RecordContractEvidence,
 	"contract.terms_propose": gate.OperateContractLifecycle, "contract.terms_withdraw": gate.OperateContractLifecycle, "contract.terms_approve": gate.ApproveContractChanges,
 	"contract.start_propose": gate.OperateContractLifecycle, "contract.start_withdraw": gate.OperateContractLifecycle, "contract.start_approve": gate.ApproveContractChanges,
-	"contract.void": gate.OperateContractLifecycle,
+	"contract.void":           gate.OperateContractLifecycle,
+	"contract.change_propose": gate.OperateContractLifecycle, "contract.change_withdraw": gate.OperateContractLifecycle, "contract.change_approve": gate.ApproveContractChanges,
+	"contract.policy_propose": gate.OperateContractLifecycle, "contract.policy_withdraw": gate.OperateContractLifecycle, "contract.policy_approve": gate.ApproveContractChanges,
 }
 
 func contractShapeFields() map[string]map[string]string {
@@ -35,7 +37,12 @@ func contractShapeFields() map[string]map[string]string {
 		"contract.terms_approve": {"contract": "c", "digest": "d"}, "contract.terms_withdraw": {"contract": "c", "digest": "d"},
 		"contract.start_propose": {"contract": "c", "name": "n", "profile": "p", "from": "2026-12-01", "continuation": "until_ended"},
 		"contract.start_approve": {"contract": "c", "digest": "d"}, "contract.start_withdraw": {"contract": "c", "digest": "d"},
-		"contract.void": {},
+		"contract.void":           {},
+		"contract.change_propose": {"contract": "c", "from": "2026-12-01", "revision": "1"},
+		"contract.change_approve": {"contract": "c", "digest": "d"}, "contract.change_withdraw": {"contract": "c", "digest": "d"},
+		"contract.policy_propose": {"contract": "c", "from": "2027-01-01", "day_basis": "actual_days", "suspended": "skip_suspended", "remainder": "credit_on_approval",
+			"grace_days": "60", "billing_cycle": "monthly"},
+		"contract.policy_approve": {"contract": "c", "digest": "d"}, "contract.policy_withdraw": {"contract": "c", "digest": "d"},
 	}
 }
 

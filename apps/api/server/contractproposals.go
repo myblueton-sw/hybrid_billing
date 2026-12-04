@@ -21,14 +21,30 @@ const (
 )
 
 type proposalRecord struct {
-	Kind      string          `json:"kind"`
-	Decision  string          `json:"decision"`
-	Workspace string          `json:"workspace"`
-	Contract  string          `json:"contract"`
-	Digest    string          `json:"digest"`
-	Reason    string          `json:"reason,omitzero"`
-	Terms     *revisionRecord `json:"terms,omitzero"`
-	Start     *startRecord    `json:"start,omitzero"`
+	Kind      string                `json:"kind"`
+	Decision  string                `json:"decision"`
+	Workspace string                `json:"workspace"`
+	Contract  string                `json:"contract"`
+	Digest    string                `json:"digest"`
+	Reason    string                `json:"reason,omitzero"`
+	Terms     *revisionRecord       `json:"terms,omitzero"`
+	Start     *startRecord          `json:"start,omitzero"`
+	Change    *contractChangeRecord `json:"change,omitzero"`
+	Policy    *contractPolicyRecord `json:"policy,omitzero"`
+}
+
+func (p proposalRecord) contents() int {
+	n := 0
+	for _, held := range []bool{p.Terms != nil, p.Start != nil, p.Change != nil, p.Policy != nil} {
+		if held {
+			n++
+		}
+	}
+	return n
+}
+
+func (p proposalRecord) amendsLifecycle() bool {
+	return p.Decision == proposalApproved && (p.Kind == proposalStart || p.Kind == proposalChange || p.Kind == proposalPolicy)
 }
 
 type contractProposal struct {
@@ -39,6 +55,8 @@ type contractProposal struct {
 	proposer  string
 	terms     revisionRecord
 	start     startRecord
+	change    contractChangeRecord
+	policy    contractPolicyRecord
 	state     string
 	decider   string
 	reason    string
@@ -124,6 +142,12 @@ func (c *contractStore) decide(actor string, record proposalRecord) {
 		if record.Start != nil {
 			p.start = *record.Start
 		}
+		if record.Change != nil {
+			p.change = *record.Change
+		}
+		if record.Policy != nil {
+			p.policy = *record.Policy
+		}
 		c.proposals[key] = append(c.proposals[key], p)
 		return
 	}
@@ -163,7 +187,7 @@ func (c *contractStore) over(access AccessSettings) (string, string) {
 
 func (s *Server) replayProposal(entry contractEntry) error {
 	p := entry.Proposal
-	if p.Kind != proposalTerms && p.Kind != proposalStart {
+	if p.Kind != proposalTerms && p.Kind != proposalStart && p.Kind != proposalChange && p.Kind != proposalPolicy {
 		return fmt.Errorf("an unknown proposal kind %q", p.Kind)
 	}
 	if p.Workspace != s.bootWorkspace || entry.Contract != nil && (p.Kind != proposalStart || p.Decision != proposalApproved) {
@@ -177,15 +201,19 @@ func (s *Server) replayProposal(entry contractEntry) error {
 	switch {
 	case p.Decision == proposalProposed && p.Kind == proposalStart:
 		err = s.proposedStartReplays(entry, pending)
+	case p.Decision == proposalProposed && p.Kind != proposalTerms:
+		err = s.proposedAmendReplays(entry, pending)
 	case p.Decision == proposalProposed:
 		err = proposedReplays(entry, pending)
 		if err == nil && p.Terms.Revision != s.revisionCount(p.Workspace, p.Contract)+1 {
 			err = errors.New("a proposed revision number that does not follow")
 		}
-	case pending == nil || pending.digest != p.Digest || p.Terms != nil || p.Start != nil:
+	case pending == nil || pending.digest != p.Digest || p.contents() > 0:
 		err = errors.New("a decision without its pending proposal")
 	case p.Decision == proposalApproved && p.Kind == proposalStart:
 		err = startApprovalReplays(entry, pending)
+	case p.Decision == proposalApproved && p.Kind != proposalTerms:
+		err = amendApprovalReplays(entry, pending)
 	case entry.Op != nil:
 		err = errors.New("a lifecycle write with a decision other than a start approval")
 	case p.Decision == proposalApproved:
@@ -216,7 +244,7 @@ func proposedReplays(entry contractEntry, pending *contractProposal) error {
 	switch {
 	case pending != nil:
 		return errors.New("a second pending proposal")
-	case p.Terms == nil || p.Start != nil || len(entry.Revisions) > 0:
+	case p.Terms == nil || p.contents() != 1 || len(entry.Revisions) > 0:
 		return errors.New("a proposal without its terms or with a revision")
 	case p.Terms.Workspace != p.Workspace || p.Terms.Contract != p.Contract:
 		return errors.New("terms of another contract")

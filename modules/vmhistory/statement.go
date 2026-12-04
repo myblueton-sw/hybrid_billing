@@ -199,6 +199,17 @@ func (r *Registry) draft(workspaceID, name string, home *source, organization st
 		}
 	}
 	sort.Strings(hosts)
+	count := 0
+	for _, id := range hosts {
+		for _, each := range pieces {
+			if alive(home.assets[id], each) {
+				count++
+			}
+		}
+	}
+	if count > r.limits.energyHostDays() {
+		return Statement{}, ErrLimit
+	}
 	out := Statement{Organization: organization, From: from, To: to}
 	total := new(big.Int)
 	for _, id := range hosts {
@@ -344,10 +355,8 @@ func (r *Registry) SealStatement(workspaceID, name, id string, stated Statement,
 		}
 		return named(earlier.view(), name), nil
 	}
-	for other, elsewhere := range sources {
-		if other != name && elsewhere.statements[id] != nil {
-			return StatementView{}, ErrConflict
-		}
+	if energyIDTaken(sources, id) {
+		return StatementView{}, ErrConflict
 	}
 	drafted, err := r.draft(workspaceID, name, home, stated.Organization, stated.From, stated.To, used)
 	if err != nil {

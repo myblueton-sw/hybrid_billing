@@ -18,7 +18,7 @@ import (
 func TestTheVMHistoryAbandonCommandCarriesItsRight(t *testing.T) {
 	f := setup(t, SeedSample).ready()
 	definitions := f.s.vmHistoryDefinitions()
-	if len(definitions) != 29 {
+	if len(definitions) != 30 {
 		t.Fatalf("definitions %d", len(definitions))
 	}
 	d := definitions[0]

@@ -55,7 +55,7 @@ func TestVMHistoryCommandsCarryTheirRightsAndHoldRows(t *testing.T) {
 		}
 		count++
 		want := gate.ApproveVMHistoryChanges
-		if entry.ID == vmc("statement_seal") || entry.ID == vmc("attribution_record") || strings.HasPrefix(entry.ID, vmc("energy_")) {
+		if entry.ID == vmc("statement_seal") || entry.ID == vmc("quantity_seal") || entry.ID == vmc("attribution_record") || strings.HasPrefix(entry.ID, vmc("energy_")) {
 			want = gate.RecordVMBilling
 		}
 		approval := strings.HasSuffix(entry.ID, "_approve")
@@ -68,7 +68,7 @@ func TestVMHistoryCommandsCarryTheirRightsAndHoldRows(t *testing.T) {
 			t.Errorf("%s hold %+v", entry.ID, rule)
 		}
 	}
-	if count != 28 {
+	if count != 29 {
 		t.Fatalf("vm history commands %d", count)
 	}
 	now := f.s.clock()

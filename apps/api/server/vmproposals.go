@@ -69,7 +69,7 @@ func mapVMHistory(err error) error {
 	case errors.Is(err, vmhistory.ErrInvalid):
 		return refuse(commands.InvalidRequest)
 	case errors.Is(err, vmhistory.ErrJournal), errors.Is(err, vmhistory.ErrUnavailable), errors.Is(err, vmhistory.ErrRunning), errors.Is(err, vmhistory.ErrNotDue),
-		errors.Is(err, vmhistory.ErrEnergyUnavailable), errors.Is(err, vmhistory.ErrUsePending):
+		errors.Is(err, vmhistory.ErrEnergyUnavailable), errors.Is(err, vmhistory.ErrUsePending), errors.Is(err, vmhistory.ErrQuantityUnavailable):
 		return refuse(commands.DependencyUnavailable)
 	case errors.Is(err, vmhistory.ErrLimit), errors.Is(err, vmhistory.ErrCapacity):
 		return refuse(commands.PrerequisiteFailed)
@@ -118,6 +118,8 @@ func (h vmCommand) Apply(ctx commands.Context) (commands.Outcome, error) {
 		fields, err = s.vmProfile(ctx, h.step)
 	case vmFamilyStatement:
 		fields, err = s.vmSeal(ctx)
+	case vmFamilyQuantity:
+		fields, err = s.vmQuantitySeal(ctx)
 	case vmFamilyAttribution, vmFamilyEnergy:
 		fields, err = s.vmBilling(ctx, h.family, h.step)
 	default:

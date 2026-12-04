@@ -28,10 +28,18 @@ const (
 	vmAttributionBytesPerYear     = vmReferenceHosts * 365 * (vmAttributionBytes + vmhistory.RecordFrame)
 	vmAggregateBytesPerSourceYear = vmReferenceHosts*365*(vmHostAggregateBytes+vmAggregateApprovalBytes+vmAggregateFrameBytes) +
 		vmReferenceVMs*365*(vmVMAggregateBytes+vmAggregateApprovalBytes+vmAggregateFrameBytes)
-	vmEnergyUseRecordBytes      = 650
-	vmEnergyUseBytesPerYear     = vmReferenceHosts * 365 * vmEnergyUseRecordBytes
+	vmEnergyUseRecordBytes        = 650
+	vmEnergyUseBytesPerYear       = vmReferenceHosts * 365 * vmEnergyUseRecordBytes
+	vmReferenceOrganisations      = 10
+	vmEnergyCitationBytes         = 155
+	vmQuantityRunBytes            = 240
+	vmStatementEnvelopeBytes      = 400
+	vmQuantityClaimMemoryBytes    = 180
+	vmStatementBytesPerSourceYear = vmReferenceOrganisations*vmReferenceHosts*365*vmEnergyCitationBytes + vmReferenceVMs*12*vmQuantityRunBytes +
+		2*vmReferenceOrganisations*12*vmStatementEnvelopeBytes
+	vmClaimMemoryPerSourceYear  = vmReferenceVMs * 365 * vmQuantityClaimMemoryBytes
 	vmJournalBytesPerSourceYear = vmReadingsPerSourceYear*vmReadingJournalBytes + vmChangesPerDay*vmChangeBytes*365 + vmArtifactsPerSourceYear*2*vmMarkerBytes +
-		vmRecollectedDays*vmRecollectedFacts*vmMarkerBytes + vmAggregateBytesPerSourceYear + vmAttributionBytesPerYear
+		vmRecollectedDays*vmRecollectedFacts*vmMarkerBytes + vmAggregateBytesPerSourceYear + vmAttributionBytesPerYear + vmStatementBytesPerSourceYear
 )
 
 var vmCapacitySettings = []string{"vm_workspace_journal_mib", "intake_vm_history_artifacts", "connector_collections", "vm_intake_journal_share", "vm_connector_journal_share",
@@ -65,6 +73,10 @@ type VMHistoryCapacity struct {
 	HeldReadingBytes       int64               `json:"held_reading_bytes,omitempty"`
 	HeldProposals          int                 `json:"held_proposals,omitempty"`
 	SourceYearJournalBytes int64               `json:"source_year_journal_bytes,omitempty"`
+	StatementBytes         int64               `json:"statement_source_year_bytes,omitempty"`
+	ClaimMemoryBytes       int64               `json:"claim_memory_source_year_bytes,omitempty"`
+	QuantityVMDays         int                 `json:"quantity_statement_vm_days,omitempty"`
+	EnergyHostDays         int                 `json:"energy_statement_host_days,omitempty"`
 	ExhaustionDays         int64               `json:"exhaustion_days,omitempty"`
 	IntakeShare            VMJournalShare      `json:"intake_share,omitempty"`
 	ConnectorShare         VMJournalShare      `json:"connector_share,omitempty"`
@@ -92,7 +104,8 @@ func vmCapacityAlert() string {
 
 func (s AccessSettings) vmHistoryCapacity(admitted int, held []vmhistory.Held) VMHistoryCapacity {
 	out := VMHistoryCapacity{JournalBoundBytes: int64(s.VMHistoryJournalMiB) * mib, WorkspaceBudgetBytes: int64(s.VMWorkspaceJournalMiB) * mib, WorkspaceCap: s.VMWorkspaces,
-		Workspaces: admitted, SourceYearJournalBytes: vmJournalBytesPerSourceYear, IntakeShare: s.vmIntakeShare(), ConnectorShare: s.vmConnectorShare(), Alert: vmCapacityAlert()}
+		Workspaces: admitted, SourceYearJournalBytes: vmJournalBytesPerSourceYear, StatementBytes: vmStatementBytesPerSourceYear, ClaimMemoryBytes: vmClaimMemoryPerSourceYear,
+		QuantityVMDays: s.VMQuantityVMDays, EnergyHostDays: s.VMEnergyHostDays, IntakeShare: s.vmIntakeShare(), ConnectorShare: s.vmConnectorShare(), Alert: vmCapacityAlert()}
 	for _, workspace := range held {
 		out.HeldReadings += workspace.Readings
 		out.HeldProposals += workspace.Proposals

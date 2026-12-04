@@ -325,6 +325,7 @@ var holdTable = map[string]holdRule{
 	"vmhistory.profile_approve":                     {holdRefuse, reasonChange},
 	"vmhistory.profile_withdraw":                    {holdAllow, reasonPending},
 	"vmhistory.statement_seal":                      {holdRefuse, reasonChange},
+	"vmhistory.quantity_seal":                       {holdRefuse, reasonChange},
 	"vmhistory.attribution_record":                  {holdRefuse, reasonChange},
 	"vmhistory.energy_take":                         {holdRefuse, reasonChange},
 	"vmhistory.energy_release":                      {holdRefuse, reasonChange},

@@ -186,6 +186,9 @@ func (r *Registry) Prepare(workspace, id, preparer string, needs []Need) (Snapsh
 	made := stored{needs: copied, rates: rated, snapshot: Snapshot{ID: id, Preparer: preparer, PreparedAt: now, Entries: entries, Held: held, State: SnapshotPrepared}}
 	made.snapshot.ContentDigest = contentDigest(workspace, made.snapshot.Entries)
 	made.snapshot.Digest = snapshotDigest(id, made.snapshot.ContentDigest)
+	if err := r.note(Op{Kind: OpSnapshotPrepare, At: now, Workspace: workspace, ID: id, Actor: preparer, Needs: append([]Need{}, copied...), Content: made.snapshot.ContentDigest}); err != nil {
+		return Snapshot{}, err
+	}
 	r.space(workspace).snapshots[id] = &made
 	return copySnapshot(made.snapshot), nil
 }

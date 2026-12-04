@@ -15,6 +15,7 @@ sources:
 | 2a Fetch outcomes and Provider port | 536894e8 | Financial and security, read-only, separate from the author | APPROVE WITH CONDITIONS |
 | 2b Synthetic provider `modules/fxsim` | a020e351 | Financial and security, read-only, separate from the author | APPROVE WITH CONDITIONS |
 | 3a Approvals, snapshot states, recheck index, quanta | ca1bc581 | Financial and DBA, read-only, separate from the author | APPROVE WITH CONDITIONS |
+| 3b Journal, restore and replay equality | 5361c90d | Financial and DBA, read-only, separate from the author | APPROVE WITH CONDITIONS |
 
 ## Step 1
 
@@ -92,3 +93,29 @@ sources:
   - **Settings.** `SetQuanta` and `SetOffset` require `administer_installation` and are journaled.
 
 **Checks.** Reviewer: `-race` on `modules/fx` and `modules/fxsim`, the linux/386 test build, 12 own mutants (11 killed, the now-pass removal equivalent), and a cost measurement at 10,000 needs. Author: a state-machine property with brute-force re-resolution after every trigger, and 61 mutants (52 killed, 6 equivalent, 1 covered by the reviewer's clear-rebuild mutant, 2 not rerun).
+
+## Step 3b
+
+**Scope.** `modules/fx` journal: one JSON `Op` per write across 17 kinds, `Restore` by replaying each public call at the recorded time, `MarkStale` with its mark and an exact list check, and the removal of the redundant now pass.
+
+**Findings.** The 3a conditions for 3b are met. Every write records its op, with the exact new marks sorted, after all refusal checks and before it mutates anything, so a recorded op is never refused live. A refused record changes nothing, and any other recorder failure is sticky. Replay cannot diverge from live: the clock is pinned to the record time, the marks, workspaces and quanta are sorted, and each replayed call must produce a byte-identical record. Structural corruptions are refused, every prefix restores, and full state, indexes included, equals live state. Deviations accepted: a same-value `SetOffset` writes nothing, and JSON tags are added to the public input types.
+
+**Known limitations.**
+
+- After a recorder failure, the outcome of that write is unknown: the op may be persisted while live state lacks it, and after a restart the journal wins.
+- A self-consistent change to a recorded value is not detected unless a later record's marks or digest cover it.
+- The journal grows without bound (each prepare carries every need, about 2 MB per 10,000-need snapshot), and replay repeats every resolution in history.
+- `Record` runs inside the global registry lock.
+
+**Conditions.**
+
+- **Before step 5 persists any journal.** Add a format version, as a header or a per-record label such as `fx_journal_v1`. The JSON field names become a versioned contract that changes only with a migration.
+- **Step 5.**
+  - `ErrJournal` is reported as an unknown outcome, never as a refusal; FX writes stop and the server restarts from the journal.
+  - `Record` returns only after the line is durable. A torn final line without a newline is dropped and reported, and any other bad line refuses startup.
+  - Decoding uses `DisallowUnknownFields`, and a hash chain or per-record checksum detects bit-rot and edits.
+  - Nothing is served until `Restore` returns.
+  - Measure replay time and release size at the chosen `Limits.Needs`, define checkpointing, compaction or retention so restart time is bounded, and measure or move the journal write out of the lock.
+  - `SetQuanta` and `SetOffset` are reached only through `administer_installation` commands and are journaled in the FX journal (R21).
+
+**Checks.** Reviewer: `-race` on `modules/fx` and `modules/fxsim`, the linux/386 test build, and 14 own mutants (13 killed, one equivalent). Author: a format pin of 18 hand-written records, replay equality over the 3a state machine, 16 refused corruptions, and 34 mutants (33 killed, one equivalent).

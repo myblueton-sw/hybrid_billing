@@ -68,6 +68,13 @@ type Registry struct {
 	workspaces map[string]*space
 	table      map[string]string
 	offset     int
+	recorder   Recorder
+	failed     bool
+	restored   bool
+	replaying  bool
+	mismatch   bool
+	replayAt   time.Time
+	pending    *Op
 }
 
 func NewRegistry(profile decimal.Profile, limits Limits, clock func() time.Time) (*Registry, error) {
@@ -80,6 +87,9 @@ func NewRegistry(profile decimal.Profile, limits Limits, clock func() time.Time)
 func (r *Registry) enter() time.Time {
 	r.mu.Lock()
 	now := r.clock().UTC().Round(0)
+	if r.replaying {
+		now = r.replayAt
+	}
 	if now.After(r.now) {
 		r.now = now
 	}
@@ -177,10 +187,15 @@ func (r *Registry) RecordObservation(workspace string, in ObservationInput) (Rev
 	if in.Origin != OriginFeed || in.Revision > 1 {
 		state = ObservationAwaiting
 	}
+	marks := r.keyMarks(workspace, in.Key)
+	recorded := in
+	if err := r.note(Op{Kind: OpObservation, At: now, Workspace: workspace, Observation: &recorded, Marks: marks}); err != nil {
+		return RevisionView{}, err
+	}
 	rev := &revision{input: in, state: state, recordedAt: now}
 	s = r.space(workspace)
 	s.keys[in.Key] = append(revisions, rev)
-	s.markKey(in.Key)
+	r.apply(marks)
 	return viewRevision(rev), nil
 }
 
@@ -192,11 +207,11 @@ func (r *Registry) findRevision(workspace string, key Key, number int) (*revisio
 	return s.keys[key][number-1], nil
 }
 
-func (r *Registry) markTop(workspace string, key Key, number int) {
-	s := r.workspaces[workspace]
-	if number == len(s.keys[key]) {
-		s.markKey(key)
+func (r *Registry) topMarks(workspace string, key Key, number int) []Mark {
+	if number != len(r.workspaces[workspace].keys[key]) {
+		return nil
 	}
+	return r.keyMarks(workspace, key)
 }
 
 func (r *Registry) RecordObservationApproval(workspace string, key Key, number int, approver, reference string) (RevisionView, error) {
@@ -218,9 +233,13 @@ func (r *Registry) RecordObservationApproval(workspace string, key Key, number i
 	if rev.state != ObservationAwaiting || approver == rev.input.Recorder {
 		return RevisionView{}, ErrRejected
 	}
+	marks := r.topMarks(workspace, key, number)
+	if err := r.note(Op{Kind: OpObservationApproval, At: now, Workspace: workspace, Key: keyRef(key), Number: number, Actor: approver, Reference: reference, Marks: marks}); err != nil {
+		return RevisionView{}, err
+	}
 	rev.approval = &Approval{Approver: approver, Reference: reference, At: now}
 	rev.state = ObservationApproved
-	r.markTop(workspace, key, number)
+	r.apply(marks)
 	return viewRevision(rev), nil
 }
 
@@ -240,9 +259,13 @@ func (r *Registry) VoidObservation(workspace string, key Key, number int, voider
 		}
 		return viewRevision(rev), nil
 	}
+	marks := r.topMarks(workspace, key, number)
+	if err := r.note(Op{Kind: OpVoid, At: now, Workspace: workspace, Key: keyRef(key), Number: number, Actor: voider, Evidence: evidence, Reason: reason, Marks: marks}); err != nil {
+		return RevisionView{}, err
+	}
 	rev.void = &Void{Voider: voider, Evidence: evidence, Reason: reason, At: now}
 	rev.state = ObservationVoidAwaiting
-	r.markTop(workspace, key, number)
+	r.apply(marks)
 	return viewRevision(rev), nil
 }
 
@@ -265,9 +288,13 @@ func (r *Registry) RecordVoidApproval(workspace string, key Key, number int, app
 	if rev.void == nil || approver == rev.void.Voider {
 		return RevisionView{}, ErrRejected
 	}
+	marks := r.topMarks(workspace, key, number)
+	if err := r.note(Op{Kind: OpVoidApproval, At: now, Workspace: workspace, Key: keyRef(key), Number: number, Actor: approver, Reference: reference, Marks: marks}); err != nil {
+		return RevisionView{}, err
+	}
 	rev.void.Approval = &Approval{Approver: approver, Reference: reference, At: now}
 	rev.state = ObservationVoid
-	r.markTop(workspace, key, number)
+	r.apply(marks)
 	return viewRevision(rev), nil
 }
 
@@ -397,6 +424,11 @@ func (r *Registry) RecordPolicyVersion(workspace, id string, attrs PolicyAttribu
 	if (p == nil && s != nil && len(s.policies) >= r.limits.Policies) || (p != nil && len(p.versions) >= r.limits.Versions) {
 		return VersionView{}, ErrLimit
 	}
+	marks := r.placeMarks(workspace, at, effective)
+	recordedAttrs, recordedVersion := attrs, in
+	if err := r.note(Op{Kind: OpPolicyVersion, At: now, Workspace: workspace, ID: id, Attributes: &recordedAttrs, Version: &recordedVersion, Marks: marks}); err != nil {
+		return VersionView{}, err
+	}
 	v := &version{input: in, digest: versionDigest(workspace, id, attrs, in), effective: effective, state: VersionAwaiting, recordedAt: now}
 	s = r.space(workspace)
 	if p == nil {
@@ -405,7 +437,7 @@ func (r *Registry) RecordPolicyVersion(workspace, id string, attrs PolicyAttribu
 		s.places[at] = id
 	}
 	p.versions = append(p.versions, v)
-	s.markPlace(at, effective)
+	r.apply(marks)
 	return viewVersion(v), nil
 }
 
@@ -441,9 +473,13 @@ func (r *Registry) RecordPolicyApproval(workspace, id string, number int, approv
 			return VersionView{}, ErrRejected
 		}
 	}
+	marks := r.versionMarks(workspace, id, v)
+	if err := r.note(Op{Kind: OpPolicyApproval, At: now, Workspace: workspace, ID: id, Number: number, Approvers: append([]string{}, approvals.Approvers...), Reference: approvals.Reference, Marks: marks}); err != nil {
+		return VersionView{}, err
+	}
 	v.approval = &Approvals{Approvers: append([]string{}, approvals.Approvers...), Reference: approvals.Reference, At: now}
 	v.state = VersionApproved
-	r.markVersion(workspace, id, v)
+	r.apply(marks)
 	return viewVersion(v), nil
 }
 
@@ -463,8 +499,12 @@ func (r *Registry) WithdrawPolicyVersion(workspace, id string, number int, withd
 		}
 		return viewVersion(v), nil
 	}
+	marks := r.versionMarks(workspace, id, v)
+	if err := r.note(Op{Kind: OpPolicyWithdrawal, At: now, Workspace: workspace, ID: id, Number: number, Actor: withdrawer, Reason: reason, Marks: marks}); err != nil {
+		return VersionView{}, err
+	}
 	v.withdrawal = &Withdrawal{Withdrawer: withdrawer, Reason: reason, At: now}
-	r.markVersion(workspace, id, v)
+	r.apply(marks)
 	return viewVersion(v), nil
 }
 

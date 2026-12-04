@@ -21,6 +21,7 @@ type machine struct {
 	needs   map[string][]Need
 	tally   map[string]int
 	version map[string]int
+	recent  Key
 }
 
 func (m *machine) at() time.Time {
@@ -77,6 +78,9 @@ func (m *machine) trigger() string {
 	r, random := m.r, m.random
 	k := m.keys[random.Intn(len(m.keys))]
 	k.Date = m.day("2026-10-01", 51)
+	if m.recent != (Key{}) && random.Intn(2) == 0 {
+		k = m.recent
+	}
 	top := 0
 	if views, err := r.Observation("ws", k); err == nil {
 		top = len(views)
@@ -84,12 +88,14 @@ func (m *machine) trigger() string {
 	number := 1 + random.Intn(top+1)
 	switch random.Intn(12) {
 	case 0:
+		m.recent = k
 		r.RecordObservation("ws", ObservationInput{Key: k, Revision: top + 1, Unit: 1, Value: m.pick([]string{"1350", "905", "1450", "1351"}), Origin: OriginManual, Evidence: "doc", Recorder: "clerk"})
 		return "observation"
 	case 1:
 		r.RecordObservationApproval("ws", k, number, "boss", "ok")
 		return "observation approval"
 	case 2:
+		m.recent = k
 		r.VoidObservation("ws", k, number, "clerk", "doc", "mistake")
 		return "void"
 	case 3:
@@ -140,8 +146,44 @@ func (m *machine) trigger() string {
 		r.WithdrawPolicyVersion("ws", id, 1+random.Intn(m.version[id]+1), "boss", "mistake")
 		return "policy withdrawal"
 	}
+	if random.Intn(4) == 0 {
+		r.SetOffset([]int{0, 540, -300}[random.Intn(3)])
+		return "offset"
+	}
 	r.SetQuanta(map[string]string{"KRW": m.pick([]string{"1", "0.01"}), "USD": "1", "JPY": "1", "EUR": "1"})
 	return "quanta"
+}
+
+func replayed(t *testing.T, live *Registry, limits Limits, recorded *tape, tally map[string]int) {
+	t.Helper()
+	lines := recorded.lines(t)
+	again, err := restored(t, limits, lines)
+	if err != nil {
+		t.Fatalf("replay of %d records: %v", len(lines), err)
+	}
+	if !sameState(live, again) {
+		t.Fatalf("the replay of %d records differs from the live registry", len(lines))
+	}
+	last := map[string]int{}
+	for _, op := range decoded(t, lines) {
+		tally["record "+op.Kind]++
+		if len(op.Marks) > 0 {
+			tally["record marks"]++
+		}
+		for _, m := range op.Marks {
+			if m.Mark != last[m.Snapshot]+1 {
+				t.Fatalf("snapshot %s marked %d after %d", m.Snapshot, m.Mark, last[m.Snapshot])
+			}
+			last[m.Snapshot] = m.Mark
+		}
+	}
+	live.mu.Lock()
+	defer live.mu.Unlock()
+	for id, st := range live.workspaces["ws"].snapshots {
+		if st.snapshot.Mark != last[id] {
+			t.Fatalf("snapshot %s holds mark %d, the journal %d", id, st.snapshot.Mark, last[id])
+		}
+	}
 }
 
 func (m *machine) randomVersion(number int, effective string) VersionInput {
@@ -209,7 +251,7 @@ func (m *machine) transition() string {
 		m.states[id] = SnapshotReleased
 		return "clear"
 	}
-	if _, err := r.MarkStale("ws", id, check.Changed); err != nil {
+	if _, err := r.MarkStale("ws", id, check.Mark, check.Changed); err != nil {
 		m.t.Fatalf("stale %s: %v", id, err)
 	}
 	m.states[id] = SnapshotStale
@@ -281,10 +323,7 @@ func TestSnapshotStatesAgainstAModelAndMarksAgainstReResolution(t *testing.T) {
 		limits := testLimits()
 		limits.Keys, limits.Revisions, limits.Policies, limits.Versions, limits.Snapshots, limits.Attempts = 1000, 20, 40, 40, 40, 20
 		clock := &testClock{now: setup}
-		r, err := NewRegistry(testProfile(t), limits, clock.read)
-		if err != nil {
-			t.Fatal(err)
-		}
+		r, recorded := recording(t, limits, clock.read)
 		r.SetQuanta(map[string]string{"KRW": "1", "USD": "1", "JPY": "1", "EUR": "1"})
 		m := &machine{t: t, random: random, r: r, clock: clock, states: map[string]string{}, marks: map[string]int{}, needs: map[string][]Need{}, tally: tally, version: map[string]int{}}
 		recordCalendar(t, r, "kr", calendarInput(1), "boss")
@@ -342,9 +381,14 @@ func TestSnapshotStatesAgainstAModelAndMarksAgainstReResolution(t *testing.T) {
 				m.states[id] = SnapshotReleased
 			}
 		}
+		middle := random.Intn(60)
 		for step := 0; step < 60; step++ {
+			if step == middle {
+				replayed(t, r, limits, recorded, tally)
+			}
 			m.step()
 		}
+		replayed(t, r, limits, recorded, tally)
 	}
 	names := []string{}
 	for name, count := range tally {
@@ -353,7 +397,11 @@ func TestSnapshotStatesAgainstAModelAndMarksAgainstReResolution(t *testing.T) {
 	sort.Strings(names)
 	t.Log(names)
 	for _, name := range []string{"observation", "observation approval", "void", "void approval", "fetch failed", "fetch fetched", "fetch not_published", "calendar", "calendar approval",
-		"policy version", "policy approval", "policy withdrawal", "quanta", "release", "withdraw", "convert", "clear", "stale", "recheck refused", "time", "marked"} {
+		"policy version", "policy approval", "policy withdrawal", "quanta", "offset",
+		"record " + OpObservation, "record " + OpObservationApproval, "record " + OpVoid, "record " + OpVoidApproval, "record " + OpFetchOutcome,
+		"record " + OpCalendarRevision, "record " + OpCalendarApproval, "record " + OpPolicyVersion, "record " + OpPolicyApproval, "record " + OpPolicyWithdrawal,
+		"record " + OpSnapshotPrepare, "record " + OpSnapshotRelease, "record " + OpSnapshotWithdrawal, "record " + OpRecheckClear, "record " + OpSnapshotStale,
+		"record " + OpQuanta, "record " + OpOffset, "record marks", "release", "withdraw", "convert", "clear", "stale", "recheck refused", "time", "marked"} {
 		if tally[name] < 20 {
 			t.Errorf("%s reached %d times", name, tally[name])
 		}

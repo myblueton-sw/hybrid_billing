@@ -40,7 +40,10 @@ func (r *Registry) ReleaseSnapshot(workspace, id, releaser, reference string) (S
 	if contentDigest(workspace, entries) != st.snapshot.ContentDigest {
 		return Snapshot{}, ErrRejected
 	}
-	fp := r.footprintOf(s, st.needs, now)
+	if err := r.note(Op{Kind: OpSnapshotRelease, At: now, Workspace: workspace, ID: id, Actor: releaser, Reference: reference}); err != nil {
+		return Snapshot{}, err
+	}
+	fp := r.footprintOf(s, st.needs)
 	st.snapshot.State = SnapshotReleased
 	st.snapshot.Release = &Release{Releaser: releaser, Reference: reference, At: now}
 	s.attach(id, fp)
@@ -62,6 +65,9 @@ func (r *Registry) WithdrawSnapshot(workspace, id, withdrawer, reason string) (S
 			return Snapshot{}, ErrConflict
 		}
 		return copySnapshot(st.snapshot), nil
+	}
+	if err := r.note(Op{Kind: OpSnapshotWithdrawal, At: now, Workspace: workspace, ID: id, Actor: withdrawer, Reason: reason}); err != nil {
+		return Snapshot{}, err
 	}
 	st.snapshot.State = SnapshotWithdrawn
 	st.snapshot.Withdrawal = &Withdrawal{Withdrawer: withdrawer, Reason: reason, At: now}
@@ -126,7 +132,10 @@ func (r *Registry) ClearRecheck(workspace, id string, mark int) (Snapshot, error
 	if contentDigest(workspace, entries) != st.snapshot.ContentDigest {
 		return Snapshot{}, ErrRejected
 	}
-	fp := r.footprintOf(s, st.needs, now)
+	if err := r.note(Op{Kind: OpRecheckClear, At: now, Workspace: workspace, ID: id, Number: mark}); err != nil {
+		return Snapshot{}, err
+	}
+	fp := r.footprintOf(s, st.needs)
 	s.detach(id)
 	st.snapshot.State = SnapshotReleased
 	s.attach(id, fp)
@@ -145,7 +154,7 @@ func sameStrings(a, b []string) bool {
 	return true
 }
 
-func (r *Registry) MarkStale(workspace, id string, changed []string) (Snapshot, error) {
+func (r *Registry) MarkStale(workspace, id string, mark int, changed []string) (Snapshot, error) {
 	if len(changed) > r.limits.Needs {
 		return Snapshot{}, ErrLimit
 	}
@@ -156,10 +165,10 @@ func (r *Registry) MarkStale(workspace, id string, changed []string) (Snapshot, 
 		}
 		seen[need] = true
 	}
-	if !validID(workspace) || !validID(id) || len(changed) == 0 {
+	if !validID(workspace) || !validID(id) || mark < 1 || len(changed) == 0 {
 		return Snapshot{}, ErrInvalid
 	}
-	r.enter()
+	now := r.enter()
 	defer r.leave()
 	st, err := r.findSnapshot(workspace, id)
 	if err != nil {
@@ -175,13 +184,26 @@ func (r *Registry) MarkStale(workspace, id string, changed []string) (Snapshot, 
 		}
 	}
 	if st.snapshot.State == SnapshotStale {
-		if !sameStrings(st.snapshot.Changed, changed) {
+		if st.snapshot.Mark != mark || !sameStrings(st.snapshot.Changed, changed) {
 			return Snapshot{}, ErrConflict
 		}
 		return copySnapshot(st.snapshot), nil
 	}
 	if st.snapshot.State != SnapshotRecheckPending {
 		return Snapshot{}, ErrRejected
+	}
+	if st.snapshot.Mark != mark {
+		return Snapshot{}, ErrConflict
+	}
+	entries, _, _, err := r.resolveAll(r.workspaces[workspace], st.needs, now)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	if !sameStrings(changedNeeds(workspace, st.snapshot.Entries, entries), changed) {
+		return Snapshot{}, ErrRejected
+	}
+	if err := r.note(Op{Kind: OpSnapshotStale, At: now, Workspace: workspace, ID: id, Number: mark, Changed: append([]string{}, changed...)}); err != nil {
+		return Snapshot{}, err
 	}
 	st.snapshot.State = SnapshotStale
 	st.snapshot.Changed = append([]string{}, changed...)

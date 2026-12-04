@@ -39,6 +39,7 @@ type rule struct {
 	minimum   *big.Int
 	maximum   *big.Int
 	bound     *binding
+	basis     map[Class]bool
 }
 
 type Compiled struct {
@@ -121,7 +122,7 @@ func (p parser) price(spec Price) (price, error) {
 
 func (p parser) rule(spec Rule) (*rule, error) {
 	made := &rule{spec: spec, included: exact.Whole(0)}
-	made.spec.Tiers, made.spec.Discounts, made.spec.Formula = nil, nil, nil
+	made.spec.Tiers, made.spec.Discounts, made.spec.Formula, made.spec.BasisClasses = nil, nil, nil, nil
 	if (spec.Formula != nil) != (spec.Type == Formula) {
 		return nil, ErrInvalid
 	}
@@ -134,7 +135,7 @@ func (p parser) rule(spec Rule) (*rule, error) {
 	}
 	quantity := spec.Type.quantityBased()
 	tiered := spec.Type == Graduated || spec.Type == Volume
-	if (spec.Rate != "") != (spec.Type == Markup) || (spec.Margin != "") != (spec.Type == TargetMargin) || (spec.Amount != "") != (spec.Type == Flat) ||
+	if (spec.Rate != "") != (spec.Type == Markup || spec.Type == BasisFee) || (len(spec.BasisClasses) > 0) != (spec.Type == BasisFee) || (spec.Margin != "") != (spec.Type == TargetMargin) || (spec.Amount != "") != (spec.Type == Flat) ||
 		(spec.Price != Price{}) != (spec.Type == UnitPrice) || (len(spec.Tiers) > 0) != tiered || (spec.Included != "" && !quantity) {
 		return nil, ErrInvalid
 	}
@@ -190,6 +191,10 @@ func (p parser) rule(spec Rule) (*rule, error) {
 		ref := *spec.Formula
 		made.spec.Formula = &ref
 		if made.bound, err = p.bind(ref); err != nil {
+			return nil, err
+		}
+	case BasisFee:
+		if made.factor, made.basis, err = p.basis(spec); err != nil {
 			return nil, err
 		}
 	case Flat:

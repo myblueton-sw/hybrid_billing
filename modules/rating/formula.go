@@ -107,7 +107,7 @@ func (r *rule) needsCost() bool {
 	if r.bound != nil {
 		return r.bound.cost || !r.bound.quantity
 	}
-	return r.spec.Type.costBased()
+	return r.spec.Type.costBased() || r.spec.Type == BasisFee
 }
 
 func (r *rule) needsQuantity() bool {

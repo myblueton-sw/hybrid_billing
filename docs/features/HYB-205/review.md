@@ -187,3 +187,110 @@ Round 1 (2026-12-04, independent financial and public-contract review of the ste
 - **C2.** A flat fee at contract level is refused in `parser.rule` beside the default-level check; the test that accepted it now expects the refusal. **Amendment to design 4.2:** "flat is allowed at `contract` level" is replaced by "flat is refused at `contract` level". Step 4 may allow a contract-level flat rule only when it lists `Includes`; otherwise a catch-all flat fee needs the owner's explicit acceptance.
 - **Notes recorded:** unreachable rules under a contract rule (step 6a decides between a prepare report and skipping in `Compose`); `Compose` ignores the template's eligible classes, identifier and version, and step 6a records the template's identity in the policy record.
 - **Checks rerun after the conditions:** see the commands table above; mutants C1-1 to C2-2 caught.
+
+# Step 3. Fee on a basis
+
+Author's verification on 2026-12-04, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb2053`, branch `feat/HYB-205-step3`, rebased onto main `042e089e` (HYB-207 step 8). Design: [design.md](design.md) R6, 4.3 and 7.3. Review class: financial. The first review returned CHANGES REQUIRED; see "Step 3 review outcome". Allowed files: `modules/rating/*` and this record, widened by the review to `apps/api/server/pricingpolicyjson.go`, `apps/api/server/approvalproducer.go` and their tests.
+
+## Change
+
+- New type `basis_fee` with `Rate` (at least 0) and `Rule.BasisClasses` (`omitempty`). It is refused at compile unless the policy path is `direct`; resale stays refused (owner question OQ4). `BasisClasses` is required on `basis_fee` and refused on every other type; its only allowed value is `csp_usage`, listed once. `Included`, `Margin`, `Price`, `Amount`, `Tiers` and a formula are refused as on cost-based types. Keyed at any level, including `contract`; the step 2 template rule (group or default only) applies.
+- Eligibility: a line whose matched rule is a `basis_fee` passes the class test only when its class is in the rule's `BasisClasses`, even though the direct path does not charge `csp_usage`; a line of such a rule outside `BasisClasses` (for example `service_fee`) is excluded `class_not_eligible`. Lines of other rules are tested as before.
+- Rating, in `basis.go`: the net basis is the exact sum of the members' costs, credits included, after step 1 netting. An unknown cost holds the rule as before (`cost_not_known`, others `rule_held`). A net basis below zero holds it: every member is excluded `rule_held`, the trace has one step `held` with parameter `negative_basis` and the net sum, the total is zero and `NoRuleHeld` is false. Otherwise the fee is the rate times the net basis as an exact fraction rounded once to the quantum in the policy mode; it is one rule-level charge of kind `basis_fee` (no line) when not zero, followed by discounts, minimum and maximum as for the other types. Trace steps: `basis_costs`, `base`, `base_amount`, then as HB-204 N6.
+- Every member of a rated fee is listed once in `Result.Basis{Line, Rule}` (`omitempty`), ordered by line, and is never charged or excluded. A member netted into another line appears in `Netted`, not in `Basis`.
+- `Compose` copies `BasisClasses`, so a composed policy shares no storage with its template. The source scan in `compile_test.go` now counts seven source files.
+
+## Public-contract changes
+
+| Item | Change | Encoding |
+| --- | --- | --- |
+| `rating.Type` | New value `BasisFee` = `"basis_fee"` | Was `ErrInvalid` before |
+| `rating.Rule.BasisClasses` | New `[]Class` field, last in the struct | `omitempty`: rules without it encode byte-identically |
+| `rating.Result.Basis`, `rating.BasisLine{Line, Rule}` | New list | `omitempty`: results without basis lines encode byte-identically |
+| `rating.BasisFeeCharge` | New charge kind `"basis_fee"` | Only from `basis_fee` rules |
+| `rating.HeldNegativeBasis`, `rating.StepBasisCosts` | New hold `"negative_basis"`, trace step `"basis_costs"` | Only from `basis_fee` rules |
+| `pricing_policy.prepare`, `pricing_policy.propose` | A rule of type `basis_fee` or with `BasisClasses` is refused `invalid_request` by `parsePricingSpec` until step 8a | Unchanged for every policy accepted before |
+| Charge candidate capture | `chargeCandidates.capture` refuses a result with `Basis` lines unless the schema is `hb_charge_candidate_v10` (`errCandidateInvalid`); no schema before v10 exists, so every such capture is refused | v5 to v7 bytes unchanged |
+| Trace step names | A fee reuses `base` (basis: the net basis, parameter: the rate) and `base_amount`, the names of the HB-204 types, after its own `basis_costs` | Readers that interpret `base` by rule type must read the rule type |
+| Eligibility | A line matched by a `basis_fee` rule whose class is not a basis class is excluded `class_not_eligible`, even when the path admits that class (for example `service_fee` under `direct`) | Only for `basis_fee` rules |
+
+Every pin in `result_pin_test.go` and the server candidate pins pass unchanged without edits.
+
+## Deviations and notes
+
+- **Server capture (corrected after review).** The first note said the direct-path capture excludes CSP usage before rating. That was wrong: the server builds one `rating.Line` per normalized row with its bound class (`apps/api/server/approvalnormalized.go:401`), so after this step CSP usage under a `basis_fee` rule would have become basis lines and a v7 candidate could have been captured without R10 (credits without a usage key), R12, R21 or R23. Two refusals now close that: `parsePricingSpec` refuses `basis_fee` and `BasisClasses` (no such policy can be prepared, proposed or approved), and `chargeCandidates.capture` refuses any rated result with `Basis` lines before schema v10, as a backstop for inputs that do not come through a policy record. **Step 8a lifts both refusals together**, with R10, R12 and R23 and candidate v10.
+- A candidate whose `basis_fee` rule is held (negative or unknown basis) has no `Basis` lines and no fee charge, so the backstop does not refuse it; a governed capture refuses it already because the rule is held, and an ungoverned v5 input carries no money for it. Such policies cannot be submitted (first refusal).
+- **Installation allowlist.** R1's `rating_types` setting, which would let an installation refuse `basis_fee` proposals, is not part of this step.
+- **"Counts as a service fee"** (R6) is a classification for the billing side (steps 8 to 10). The module marks it only by the charge kind `basis_fee`.
+- The hold outcome is the net sum, not a count of lines, since the hold is about the sum.
+- A fee of zero (rate 0, or a basis that rounds to zero) is rated, not held: the lines are listed in `Basis` and no `basis_fee` charge is written. A minimum still tops it up.
+
+## Tests
+
+| File | Content |
+| --- | --- |
+| `basis_test.go` | The 4.3 example (600,000 and 400,000 KRW at 0.1 give 100,000; both lines in `Basis`; no exclusion; `NoRuleHeld`); rounding once (three lines of 1 at 0.5 give 2, not 0); a credit netted in the basis (1,000 and −400 give 60); a netted usage listed once in `Basis` and once in `Netted`; a basis of zero with a minimum; a net basis below zero held `negative_basis`; an unknown cost held; minimum, maximum and discounts on a fee; service fee, licence and SKU-matched CSP lines `class_not_eligible`, a service fee under a SKU markup still charged; a contract-level fee above a group fee; refusals (resale, `service_fee`, `licence` or an unknown class as basis, a class twice, no class, no rate, a negative or malformed rate, included quantity, margin, amount, price, a formula, `BasisClasses` on a markup or pass-through, a template fee at SKU level); a fee composed from a template, with its `source` step and unshared `BasisClasses`; encodings without a fee unchanged |
+| `approvalproducer_test.go` | `TestChargeCandidateRefusesABasisFeeBeforeV10`: a v5 input whose rating has two basis lines and no exclusion is refused `errCandidateInvalid` and not stored, and the same input without the fee is captured. `TestChargeCandidateRefusesABasisFeeInEverySchemaBeforeV10`: governed v6 and v7 inputs taken from a real capture, rewritten to a direct fee over CSP lines that would otherwise pass every capture check, are refused. Both fail without the backstop (mutant S4) |
+| `pricingpolicyjson_test.go` | `TestPricingPolicyRefusesABasisFeeUntilCapture`: a `basis_fee` rule and `BasisClasses` on a pass-through are `ErrInvalid` in `parsePricingSpec`; prepare and propose with a fee answer 422 `invalid_request` and store nothing |
+| `basis_property_test.go` | 3,000 fixed-seed rounds of direct policies (a fee at default or contract level, a SKU markup, every mode, quanta 1 to 0.01, seven rates) with CSP, service fee and licence lines, credits included, against a `math/big.Rat` model: the fee equals the rate times the net basis rounded once; a negative net holds with the exact sum; `Basis` is exactly the members, ordered; a basis line is never charged; every line appears exactly once across charges, covered, excluded, `Basis` and `Netted`; a result with basis lines and no exclusion has `NoRuleHeld`. Partition: 2,000 rounds, each basis line cut into up to four parts of any sign that add up exactly, shuffled, with or without a shared usage key, give the same fee, total and `NoRuleHeld`; with a usage key the `Basis` list has as many lines as the whole |
+
+## Commands run
+
+| Command | Result |
+| --- | --- |
+| `gofmt -l modules/rating apps/api/server` | PASS (no output) |
+| `go vet ./modules/rating/ ./apps/api/server/` | PASS |
+| `GOOS=linux GOARCH=386 go vet ./modules/rating/ ./apps/api/server/` | PASS |
+| `GOOS=linux GOARCH=386 go build ./...` | PASS |
+| `go test -race -count=1 ./modules/rating/` | PASS (55 s; 57 s after the review) |
+| `go test -count=1 -timeout 40m ./apps/api/server/ -run 'Rating\|Candidate\|Formula\|Pricing\|ResultAuthority\|SourceRules'` | PASS (195 s; 161 s after the review) |
+| `git diff --check origin/main` | PASS |
+
+## Hand mutants
+
+Applied one at a time with `go test -overlay`; the worktree was never changed.
+
+| No. | Fault | Result |
+| --- | --- | --- |
+| 1 | A fee accepted under resale | Caught |
+| 2–3 | Any class as basis; a basis class twice | Caught |
+| 4 | A line outside the basis classes admitted when eligible | Caught |
+| 5 | Basis lines not admitted | Caught |
+| 6 | The basis not summed | Caught |
+| 7 | The rate applied as a markup (one plus the rate) | Caught |
+| 8 | The policy mode ignored | Caught |
+| 9 | The wrong charge kind | Caught |
+| 10 | A fee of zero charged | Caught |
+| 11 | No `basis_costs` step | Caught |
+| 12 | A negative basis rated | Caught |
+| 13 | A basis of zero held | Survived the first run; caught after the zero-basis test with a minimum was added |
+| 14 | The hold outcome wrong | Caught |
+| 15 | A hold keeps `NoRuleHeld` | Caught |
+| 16–17 | Basis lines listed twice; not listed | Caught |
+| 18 | `Basis` in reverse order | Caught |
+| 19 | An unknown cost not held | Caught |
+| 20 | A fee without the rate check | Caught |
+| 21 | `BasisClasses` accepted on any type | Caught |
+| 22 | `BasisClasses` shared by `Compose` | Caught |
+| S1 | `parsePricingSpec` accepts `basis_fee` and `BasisClasses` | Caught |
+| S2 | Only the `basis_fee` type check removed | Survived: equivalent, because a fee without `BasisClasses` is refused by compilation in `ValidateSpec` and every valid fee has `BasisClasses` |
+| S3 | Only the `BasisClasses` check removed | Survived: equivalent, because `BasisClasses` on any other type is refused by compilation in `ValidateSpec`. The two checks are kept together as one clause; S1 removes both |
+| S4 | The capture backstop removed | Caught (both backstop tests fail: "a basis fee captured before v10" for v5, and for v6 and v7) |
+| S5 | The backstop needs more than two basis lines | Caught |
+| S6 | The backstop admits everything but v7 | Survived the first run (the first test used only v5); caught after the v6 and v7 test was added |
+| S7 | The backstop refuses every candidate | Caught |
+
+## Not verified
+
+The independent financial review; operating systems other than macOS (linux/386 is vetted and built, not tested); capture of CSP usage under a fee, which is step 8a.
+
+## Step 3 review outcome
+
+Round 1 (2026-12-04, independent financial review of `71720cb6`): **CHANGES REQUIRED**. The rating logic was found sound; the blocking finding was on the server.
+
+- **Finding.** The server builds every normalized row into a line with its bound class (`approvalnormalized.go:401`), so `csp_usage` stops being excluded under a `basis_fee` rule in this step, and a v7 candidate could be captured while bypassing R10, R12, R21 and R23. The step's "Server capture" note was wrong.
+- **Fix.** `parsePricingSpec` refuses a rule of type `basis_fee` or with `BasisClasses` (`pricingpolicy.ErrInvalid`, `invalid_request`), next to the `Source` refusal; `chargeCandidates.capture` refuses a rated result with `Basis` lines unless the schema is v10 (`errCandidateInvalid`). Step 8a lifts both refusals together with R10, R12 and R23. The note is corrected, and the public-contract list now includes the server refusals, the reuse of the `base` and `base_amount` step names and the exclusion of non-basis classes under a fee even where the path admits them.
+- **Tests and mutants.** Server tests as listed under Tests; mutants S1 to S7 (S2 and S3 equivalent, S6 caught after the v6 and v7 test).
+- **Rebase.** Onto main `042e089e` (HYB-207 step 8), with no conflict.
+
+A bounded re-review of the server diff is required before merge.

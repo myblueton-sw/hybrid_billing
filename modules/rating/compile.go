@@ -51,6 +51,7 @@ type Compiled struct {
 	bySKU     map[string]*rule
 	byService map[string]*rule
 	byGroup   map[string]*rule
+	contract  *rule
 	fallback  *rule
 }
 
@@ -125,7 +126,10 @@ func (p parser) rule(spec Rule) (*rule, error) {
 		return nil, ErrInvalid
 	}
 	keyed := spec.Level == SKU || spec.Level == Service || spec.Level == Group
-	if !validID(spec.ID) || (!keyed && spec.Level != Default) || keyed != (spec.Key != "") || (keyed && !validID(spec.Key)) {
+	if !validID(spec.ID) || (!keyed && spec.Level != Contract && spec.Level != Default) || keyed != (spec.Key != "") || (keyed && !validID(spec.Key)) {
+		return nil, ErrInvalid
+	}
+	if !labelled(spec) {
 		return nil, ErrInvalid
 	}
 	quantity := spec.Type.quantityBased()
@@ -189,7 +193,7 @@ func (p parser) rule(spec Rule) (*rule, error) {
 			return nil, err
 		}
 	case Flat:
-		if spec.Level == Default {
+		if spec.Level == Default || spec.Level == Contract {
 			return nil, ErrInvalid
 		}
 		if made.amount, err = p.quanta(spec.Amount); err != nil {
@@ -296,8 +300,10 @@ func compile(profile decimal.Profile, limits Limits, policy Policy, formulas map
 		ids[spec.ID] = true
 		index := map[Level]map[string]*rule{SKU: made.bySKU, Service: made.byService, Group: made.byGroup}[spec.Level]
 		switch {
-		case spec.Level == Default && made.fallback != nil, index != nil && index[spec.Key] != nil:
+		case spec.Level == Default && made.fallback != nil, spec.Level == Contract && made.contract != nil, index != nil && index[spec.Key] != nil:
 			return nil, ErrInvalid
+		case spec.Level == Contract:
+			made.contract = entry
 		case spec.Level == Default:
 			made.fallback = entry
 		default:
@@ -316,8 +322,21 @@ func (c *Compiled) match(line Line) *rule {
 	if found := c.byService[line.Service]; line.Service != "" && found != nil {
 		return found
 	}
+	if c.contract != nil {
+		return c.contract
+	}
 	if found := c.byGroup[line.Group]; line.Group != "" && found != nil {
 		return found
 	}
 	return c.fallback
+}
+
+func labelled(spec Rule) bool {
+	switch spec.Source {
+	case "", FromContract:
+		return true
+	case FromTemplate:
+		return spec.Level == Group || spec.Level == Default
+	}
+	return false
 }

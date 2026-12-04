@@ -87,9 +87,9 @@ func rateModel(p Policy, lines []Line) model {
 		}
 	}
 	find := func(line Line) *Rule {
-		for _, level := range []Level{SKU, Service, Group, Default} {
-			key := map[Level]string{SKU: line.SKU, Service: line.Service, Group: line.Group, Default: ""}[level]
-			if level != Default && key == "" {
+		for _, level := range []Level{SKU, Service, Contract, Group, Default} {
+			key := map[Level]string{SKU: line.SKU, Service: line.Service, Group: line.Group}[level]
+			if level != Contract && level != Default && key == "" {
 				continue
 			}
 			for index := range p.Rules {
@@ -280,13 +280,13 @@ func generate(rnd *rand.Rand) generated {
 	keys := []struct {
 		level Level
 		key   string
-	}{{SKU, "k1"}, {SKU, "k2"}, {Service, "s1"}, {Group, "g1"}, {Default, ""}}
+	}{{SKU, "k1"}, {SKU, "k2"}, {Service, "s1"}, {Contract, ""}, {Group, "g1"}, {Default, ""}}
 	for index, at := range keys {
-		if rnd.Intn(4) == 0 {
+		if rnd.Intn(4) == 0 || (at.level == Contract && rnd.Intn(2) == 0) {
 			continue
 		}
 		rule := Rule{ID: fmt.Sprintf("rule%d", index), Level: at.level, Key: at.key, Type: Type(pick("pass_through", "markup", "target_margin", "unit_price", "graduated", "volume", "flat"))}
-		if rule.Type == Flat && at.level == Default {
+		if rule.Type == Flat && (at.level == Default || at.level == Contract) {
 			rule.Type = Markup
 		}
 		switch rule.Type {

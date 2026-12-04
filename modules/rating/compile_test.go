@@ -40,7 +40,7 @@ func TestRefusalsOfAPolicy(t *testing.T) {
 		"a quantum of two": func(p *Policy) { p.Quantum = "2" }, "a quantum written otherwise": func(p *Policy) { p.Quantum = "1.0" }, "no quantum": func(p *Policy) { p.Quantum = "" }, "a mode": func(p *Policy) { p.Mode = "bankers" }, "no mode": func(p *Policy) { p.Mode = "" },
 		"a path": func(p *Policy) { p.Path = "reseller" }, "no path": func(p *Policy) { p.Path = "" }, "a direct policy with classes": func(p *Policy) { p.Path = Direct }, "an unknown class": func(p *Policy) { p.Eligible = []Class{"usage"} },
 		"a class twice": func(p *Policy) { p.Eligible = []Class{Other, Licence, Other} }, "no rule": func(p *Policy) { p.Rules = nil },
-		"a rule without an identifier": rule(0, func(r *Rule) { r.ID = "" }), "a rule twice": rule(1, func(r *Rule) { r.ID = "r-sku" }), "a level": rule(0, func(r *Rule) { r.Level = "contract" }), "no level": rule(0, func(r *Rule) { r.Level = "" }), "a level without a key": rule(0, func(r *Rule) { r.Level, r.Key = "contract", "" }),
+		"a rule without an identifier": rule(0, func(r *Rule) { r.ID = "" }), "a rule twice": rule(1, func(r *Rule) { r.ID = "r-sku" }), "a level": rule(0, func(r *Rule) { r.Level = "account" }), "a contract level with a key": rule(0, func(r *Rule) { r.Level = Contract }), "no level": rule(0, func(r *Rule) { r.Level = "" }), "a level without a key": rule(0, func(r *Rule) { r.Level, r.Key = "account", "" }), "a source": rule(0, func(r *Rule) { r.Source = "owner" }), "a template rule at SKU level": rule(0, func(r *Rule) { r.Source = FromTemplate }), "a template rule at service level": rule(1, func(r *Rule) { r.Source = FromTemplate }),
 		"a keyed level without a key": rule(0, func(r *Rule) { r.Key = "" }), "a malformed key": rule(0, func(r *Rule) { r.Key = "sku 1" }), "a default rule with a key": rule(3, func(r *Rule) { r.Key = "x" }),
 		"two rules of one level and key": rule(1, func(r *Rule) { r.Level, r.Key = SKU, "sku-1" }), "two default rules": rule(2, func(r *Rule) { r.Level, r.Key, r.Type, r.Amount, r.Rate = Default, "", Markup, "", "0.1" }),
 		"a type": rule(3, func(r *Rule) { r.Type = "cost_plus" }), "no type": rule(3, func(r *Rule) { r.Type, r.Rate = "", "" }), "a markup without a rate": rule(3, func(r *Rule) { r.Rate = "" }), "a negative rate": rule(3, func(r *Rule) { r.Rate = "-0.1" }),
@@ -370,7 +370,7 @@ func TestOrderConcurrencyAndTheSource(t *testing.T) {
 			}
 		}
 	}
-	if scanned != 5 {
+	if scanned != 6 {
 		t.Fatalf("scanned %d source files", scanned)
 	}
 }

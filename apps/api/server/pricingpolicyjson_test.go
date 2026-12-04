@@ -2,11 +2,14 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/pricingpolicy"
+	"github.com/myblueton-sw/hybrid_billing/modules/rating"
 )
 
 func TestPricingPolicyJSONRefusesAmbiguityAndMissingTerms(t *testing.T) {
@@ -100,4 +103,35 @@ func TestPricingPolicyUnicodeEscapes(t *testing.T) {
 			t.Fatal("valid Unicode refused", raw)
 		}
 	}
+}
+
+func TestPricingPolicyRefusesASubmittedSourceAndTakesTheContractLevel(t *testing.T) {
+	for _, source := range []string{rating.FromContract, rating.FromTemplate} {
+		labelled := policyHTTPSpec()
+		labelled.Policy.Rules[0].Source = source
+		if _, err := parsePricingSpec(policySpecText(t, labelled), SampleWorkspace); !errors.Is(err, pricingpolicy.ErrInvalid) {
+			t.Fatalf("a submitted source %q: %v", source, err)
+		}
+	}
+	f, maker, _, spec, _ := policyHTTPWorld(t)
+	labelled := policyHTTPSpec()
+	labelled.Policy.Rules[0].Source = rating.FromTemplate
+	sourced := policySpecText(t, labelled)
+	f.code(t, "prepare with a source", policyRead(f, maker, "prepare", "sourced-policy", map[string]string{"spec": sourced}), 422, string(commands.InvalidRequest))
+	prepared := policyRead(f, maker, "prepare", "sourced-policy", map[string]string{"spec": spec})
+	if prepared.status != 200 {
+		t.Fatal(prepared.raw)
+	}
+	f.code(t, "propose with a source", f.runWith(maker, prepared.body["result_revision"].(string), "pricing_policy.propose", "sourced-policy", policyProposalFields(prepared, sourced)), 422, string(commands.InvalidRequest))
+	if _, err := f.s.chargeProducer.pricingPolicies.Record(SampleWorkspace, "sourced-policy"); !errors.Is(err, pricingpolicy.ErrNotFound) {
+		t.Fatal("a sourced proposal stored", err)
+	}
+	contract := policyHTTPSpec()
+	contract.Policy.Rules = append(contract.Policy.Rules, rating.Rule{ID: "whole", Level: rating.Contract, Type: rating.Markup, Rate: "0.1"})
+	text := policySpecText(t, contract)
+	prepared = policyRead(f, maker, "prepare", "contract-policy", map[string]string{"spec": text})
+	if prepared.status != 200 {
+		t.Fatal(prepared.raw)
+	}
+	f.ok(t, "a contract-level rule proposed", f.runWith(maker, prepared.body["result_revision"].(string), "pricing_policy.propose", "contract-policy", policyProposalFields(prepared, text)), pricingpolicy.Pending, "")
 }

@@ -59,10 +59,11 @@ func (c Class) known() bool { return c == CSPUsage || c == ServiceFee || c == Li
 type Level string
 
 const (
-	SKU     Level = "sku"
-	Service Level = "service"
-	Group   Level = "group"
-	Default Level = "default"
+	SKU      Level = "sku"
+	Service  Level = "service"
+	Contract Level = "contract"
+	Group    Level = "group"
+	Default  Level = "default"
 )
 
 type Type string
@@ -121,6 +122,7 @@ type Rule struct {
 	Minimum   string
 	Maximum   string
 	Formula   *FormulaRef `json:",omitempty"`
+	Source    string      `json:",omitempty"`
 }
 
 type FormulaRef struct {
@@ -213,6 +215,10 @@ const (
 	StepHeld          = "held"
 	StepFormula       = "formula"
 	StepFormulaHeld   = "formula_held"
+	StepSource        = "source"
+
+	FromContract = "contract"
+	FromTemplate = "template"
 
 	HeldQuantityUnit   = "quantity_unit_differs"
 	HeldNegativeCost   = "negative_cost"

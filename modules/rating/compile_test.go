@@ -370,7 +370,7 @@ func TestOrderConcurrencyAndTheSource(t *testing.T) {
 			}
 		}
 	}
-	if scanned != 8 {
+	if scanned != 9 {
 		t.Fatalf("scanned %d source files", scanned)
 	}
 }

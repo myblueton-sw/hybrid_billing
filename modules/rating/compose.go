@@ -12,11 +12,12 @@ type place struct {
 
 func Compose(contract Policy, template Policy) (Policy, error) {
 	if contract.Currency != template.Currency || contract.Quantum != template.Quantum || contract.Mode != template.Mode ||
-		contract.CostBasis != template.CostBasis || contract.Path != template.Path {
+		contract.CostBasis != template.CostBasis || contract.Path != template.Path || len(template.Aliases) > 0 || len(template.Sellable) > 0 {
 		return Policy{}, ErrInvalid
 	}
 	made := contract
 	made.Eligible = slices.Clone(contract.Eligible)
+	made.Aliases, made.Sellable = slices.Clone(contract.Aliases), slices.Clone(contract.Sellable)
 	made.Rules = make([]Rule, 0, len(contract.Rules)+len(template.Rules))
 	ids := map[string]bool{}
 	defined := map[place]bool{}

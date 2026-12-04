@@ -167,6 +167,8 @@ type Policy struct {
 	Path      Path
 	Eligible  []Class
 	Rules     []Rule
+	Aliases   []Alias  `json:",omitempty"`
+	Sellable  []string `json:",omitempty"`
 }
 
 type Line struct {
@@ -180,6 +182,7 @@ type Line struct {
 	Currency string
 	Unit     string `json:",omitempty"`
 	Usage    string `json:",omitempty"`
+	Outcome  string `json:",omitempty"`
 }
 
 type Limits struct {
@@ -203,11 +206,12 @@ const (
 	MaximumCap     = "maximum_cap"
 	BasisFeeCharge = "basis_fee"
 
-	ClassNotEligible = "class_not_eligible"
-	NoRule           = "no_rule"
-	CostNotKnown     = "cost_not_known"
-	QuantityNotKnown = "quantity_not_known"
-	RuleHeld         = "rule_held"
+	ClassNotEligible  = "class_not_eligible"
+	NoRule            = "no_rule"
+	CostNotKnown      = "cost_not_known"
+	QuantityNotKnown  = "quantity_not_known"
+	RuleHeld          = "rule_held"
+	AliasNotEffective = "alias_not_effective"
 
 	StepCostsAbove    = "costs_above_zero"
 	StepCostsBelow    = "costs_below_zero"
@@ -255,6 +259,23 @@ type Covered struct {
 type BasisLine struct {
 	Line string
 	Rule string
+}
+
+type Alias struct {
+	Alias string
+	Key   string
+	From  string `json:",omitempty"`
+	To    string `json:",omitempty"`
+}
+
+type Period struct {
+	From string
+	To   string
+}
+
+type Unsold struct {
+	Line    string
+	Outcome string
 }
 
 type Netted struct {
@@ -307,4 +328,5 @@ type Result struct {
 	Formulas        []FormulaUse `json:",omitempty"`
 	Netted          []Netted     `json:",omitempty"`
 	Basis           []BasisLine  `json:",omitempty"`
+	NotSold         []Unsold     `json:",omitempty"`
 }

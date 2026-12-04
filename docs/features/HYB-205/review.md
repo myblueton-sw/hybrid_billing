@@ -403,3 +403,123 @@ Round 1 (2026-12-04, independent financial review of the step 4 commit): **APPRO
 - **Public contract.** Three entries added: contract-level `flat` valid only with `Includes` and covering only them; inclusions before SKU and service rules; templates refused with `Includes`.
 - **Note for 6a.** Two flat rules claiming one line through a SKU inclusion against a service inclusion is shown in the prepare dry run.
 - **Checks rerun:** `gofmt`, `go vet` and linux/386 `go vet` on `modules/rating` and `apps/api/server`: PASS; `go test -race -count=1 ./modules/rating/`: PASS (56 s); the server run: PASS (134 s); `git diff --check origin/main`: PASS. `python3 -m unittest tests/docs_format/test_okf_status.py` fails on seven HYB-341 documents on main as well (unchanged by this step); the HYB-205 documents pass.
+
+# Step 5a. Aliases and sellable outcomes
+
+Author's verification on 2026-12-04, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb2055a`, branch `feat/HYB-205-step5a` from main `ade45efb`, rebased onto `d8ee51e2` (HYB-209 step 7b, no file of this step touched). Design: [design.md](design.md) R8, 4.5 and 7.2 (5a); AUD-AR-04 for its rating half. Review classes: financial and public contract. The independent review has not run yet. Allowed files: `modules/rating/*`, `apps/api/server/pricingpolicyjson.go`, `apps/api/server/approvalproducer.go`, their tests and this record.
+
+## Change
+
+- **Period and `RateIn`.** `Period{From, To}` is a half-open range of days `[From, To)`, both required as `YYYY-MM-DD`, `From` before `To`. `(*Compiled).RateIn(period, lines)` rates with a period; `Rate(lines)` is `RateIn` with no period and refuses a policy with aliases (`ErrInvalid`). Days are checked without the `time` package, which the source scan bans.
+- **Aliases** (new file `alias.go`). `Policy.Aliases []Alias{Alias, Key, From, To}` (`omitempty`; `From` and `To` optional, `omitempty`, half-open). Compile refuses: a malformed alias or key, an alias equal to its key, a malformed or non-existent day, `From` not before `To`, two entries of one alias that overlap (open ends included), a chain (a key that is itself an alias), and a SKU rule or a SKU inclusion keyed on an alias, which no line could reach. Before netting, a line whose SKU is an alias takes the key of the one entry that covers the whole period; if none covers it, the line is excluded `alias_not_effective` and falls through to no other rule. Period alignment of alias boundaries (R13) is a server check (6a and 8a).
+- **Outcomes.** `Line.Outcome` (`omitempty`) from the closed list `succeeded`, `failed`, `cancelled`, `stream_incomplete`; `Policy.Sellable []string` (`omitempty`) from the same list, each once. **No default:** a call with any line carrying an outcome against a policy without `Sellable` is `ErrInvalid`, as is an unknown outcome. After netting, a line whose outcome is not sellable is listed in `Result.NotSold []Unsold{Line, Outcome}` (`omitempty`, ordered by line) and is neither charged nor excluded; lines without an outcome are unaffected.
+- **Netting.** Members of one usage must also agree on `Outcome`. Aliases are mapped first, so an alias and its key under one usage net.
+- **Order per line:** alias, netting, outcome, class, inclusion, precedence (design 4.5; price windows follow in 5b).
+- Exclusion counts list `alias_not_effective` after `quantity_not_known` and before `rule_held`.
+- `Compose` refuses a template with `Aliases` or `Sellable` and copies the contract's. The source scan now counts nine source files.
+
+## Server exposure and refusals
+
+- **Proposal path.** `parsePricingSpec` (`apps/api/server/pricingpolicyjson.go:125-159`) checks the shape of `rating.Policy` by reflection, so `Aliases` and `Sellable` would have passed prepare, propose and approval. It now refuses a policy with either (`:141-143`, `invalid_request`), before the rule-level refusals of steps 2 to 4.
+- **Capture path.** `chargeCandidates.capture` (`apps/api/server/approvalproducer.go:160`), whose only caller is the governed capture (`approvalnormalized.go:290`), now checks the input before rating (`:187-190`): `ratingMembers` (`:256`) is true for a policy with `Aliases`, `Sellable` or any rule with `Includes` (moved here from the step 4 check), or any line with an `Outcome`, and such an input is refused `errCandidateInvalid` unless the schema is v10. The step 3 check on `Result.Basis` stays after rating (`:198`). Normalized lines (`approvalnormalized.go:401`) carry no outcome today; the check guards any other construction of an input.
+- **Step 8a lifts these refusals** with the binding's outcome field, the `prerequisite_failed` refusal of an outcome field without an explicit non-empty `Sellable`, and alias alignment.
+
+## Public-contract changes
+
+| Item | Change | Encoding |
+| --- | --- | --- |
+| `rating.Policy.Aliases`, `rating.Alias{Alias, Key, From, To}` | New | `omitempty`; `From`, `To` `omitempty` |
+| `rating.Policy.Sellable` | New | `omitempty` |
+| `rating.Line.Outcome` | New, closed list | `omitempty` |
+| `rating.Result.NotSold`, `rating.Unsold{Line, Outcome}` | New | `omitempty` |
+| `rating.Period`, `(*Compiled).RateIn` | New; `Rate` is `RateIn` with no period | `RateIn` without aliases equals `Rate` |
+| `rating.AliasNotEffective` | New exclusion `"alias_not_effective"`, counted before `rule_held` | Only with aliases |
+| `Rate` | Refuses a policy with aliases; refuses a line with an outcome when the policy has no `Sellable` | Unchanged for policies and lines without them |
+| Netting agreement | Members of one usage must agree on `Outcome` | Unchanged without outcomes |
+| `Compose` | Refuses a template with `Aliases` or `Sellable` | Unchanged otherwise |
+| `pricing_policy.prepare`, `pricing_policy.propose` | A policy with `Aliases` or `Sellable` is refused `invalid_request` until 8a | Unchanged for every policy accepted before |
+| Charge candidate capture | An input with `Aliases`, `Sellable`, `Includes` or a line `Outcome` is refused `errCandidateInvalid` before schema v10, now before rating | v5 to v7 bytes unchanged |
+
+Every pin in `result_pin_test.go` and the server candidate pins pass unchanged without edits.
+
+## Deviations and notes
+
+- **`RateIn` moved from 5b to 5a**, because an alias is valid only for a period that it covers whole. Step 5b adds price windows to `RateIn` and makes `Rate` refuse windows too.
+- **An expired alias takes its whole usage.** When a line is excluded `alias_not_effective` and carries a usage key, every line of that usage is excluded `alias_not_effective` too, so a reversal is never netted against part of its usage or passed alone as a credit. This is stricter than the design, which only orders alias before netting.
+- **`NotSold` does not refuse a capture.** R22 refuses a capture on exclusions and holds; a line not sold is a decision of the approved policy and is listed, not excluded. The financial review should confirm this reading.
+- **"No default" in the module** is the refusal of an outcome without `Sellable` (`ErrInvalid`); the server form (a binding with an outcome field and a policy without `Sellable` refused `prerequisite_failed`) is step 8a.
+
+## Tests
+
+| File | Content |
+| --- | --- |
+| `alias_test.go` | An alias valid for the whole period maps; one ending mid-period excludes `alias_not_effective`, counted, with no fall-through to the service rule; an alias that moves from one key to another at a period boundary maps to each in its period, and a period across the change is excluded; an alias and its key under one usage key net (100 and −40 at markup 0.2 give 72); an expired alias takes its whole usage. Refusals: overlapping, open and nested entries; an alias of itself; a chain; malformed alias, missing key, malformed and non-existent days, a reversed or empty window, a leap-year boundary; a SKU rule or a SKU inclusion on an alias; unknown or repeated sellable outcomes; `Rate` with aliases; reversed, empty, half-open and malformed periods. `RateIn` without aliases equals `Rate`. Outcomes outside `Sellable` listed `NotSold` and not excluded; a policy selling `failed` charges it; lines without outcome charged; an outcome without `Sellable` and an unknown outcome refused; two outcomes under one usage refused; a netted usage not sold listed once. `Compose` refuses a template with aliases or outcomes and does not share the contract's; encodings without the new members unchanged |
+| `alias_property_test.go` | Alias invariance, 3,000 fixed-seed rounds over the generated policies and lines of `property_test.go`: aliases that no line uses leave the result equal to `Rate`; renaming any SKU to an alias of it gives an identical result. Netting across aliases, 3,000 rounds: lines cut into two parts of one usage key, cost and quantity split exactly with parts of any sign, each part named by the alias or the key at random and shuffled, give the same result as the whole apart from `Netted` and the line count |
+| `pricingpolicyjson_test.go` | `TestPricingPolicyRefusesAliasesAndOutcomesUntilCapture`: `ErrInvalid` in `parsePricingSpec` for aliases and for `Sellable`; prepare and propose answer 422 `invalid_request` for each; nothing stored |
+| `approvalproducer_test.go` | `TestChargeCandidateRefusesAliasesAndOutcomesBeforeV10`: v5 inputs with aliases, with `Sellable`, with a line outcome, and with outcomes sold and not sold are refused `errCandidateInvalid` and not stored; a governed v7 input from a real capture with `Sellable` and outcomes on every line, which rates with no exclusion and nothing unsold, is refused |
+
+## Commands run
+
+| Command | Result |
+| --- | --- |
+| `gofmt -l modules/rating apps/api/server` | PASS (no output) |
+| `go vet ./modules/rating/ ./apps/api/server/` | PASS |
+| `GOOS=linux GOARCH=386 go vet ./modules/rating/ ./apps/api/server/` | PASS |
+| `GOOS=linux GOARCH=386 go build ./...` | PASS |
+| `go test -race -count=1 ./modules/rating/` | PASS (59 s; 58 s after the rebase) |
+| `go test -count=1 -timeout 40m ./apps/api/server/ -run 'Rating\|Candidate\|Formula\|Pricing\|ResultAuthority\|SourceRules'` | PASS (158 s; 159 s after the rebase) |
+| `git diff --check origin/main` | PASS |
+
+## Hand mutants
+
+Applied one at a time with `go test -overlay`; the worktree was never changed.
+
+| No. | Fault | Result |
+| --- | --- | --- |
+| 1–3 | Alias start ignored; alias end ignored; an alias need not cover the whole period | Caught |
+| 4 | Overlapping entries accepted | Caught (first written so that it did not compile) |
+| 5 | An open end not seen as overlapping | Caught |
+| 6 | An alias equal to its key accepted | Survived: equivalent, because such an entry is also a chain (its key is an alias) and the chain check refuses it |
+| 7 | A chain accepted | Caught |
+| 8–9 | A SKU rule or a SKU inclusion on an alias accepted | Caught |
+| 10 | An empty alias window accepted | Caught |
+| 11 | Every February taken as leap | Caught |
+| 12–13 | An unknown or repeated sellable outcome accepted | Caught |
+| 14 | An alias not mapped to its key | Caught |
+| 15 | Usage partners of an expired alias kept | Caught |
+| 16 | An empty period accepted | Caught (first written against the wrong text, rewritten) |
+| 17 | `Rate` accepts aliases | Caught |
+| 18 | An outcome without `Sellable` accepted | Caught |
+| 19 | An unknown outcome accepted | Caught |
+| 20 | Unsold lines charged | Caught |
+| 21 | The `alias_not_effective` exclusion dropped | Caught |
+| 22 | The new reason not counted | Caught |
+| 23 | Aliases skipped | Caught |
+| 24 | Outcomes not part of the netting agreement | Caught |
+| 25–26 | A template with aliases or `Sellable` accepted | Caught |
+| 27 | Aliases or outcomes shared by `Compose` | Caught |
+| 28–29 | Submitted aliases or `Sellable` accepted by `parsePricingSpec` | Caught |
+| 30 | The capture backstop removed | Caught |
+| 31 | Policy members not checked by `ratingMembers` | Caught |
+| 32 | Line outcomes not checked | Caught |
+| 33 | Inclusions not checked (step 4 member moved here) | Caught |
+
+## Not verified
+
+The independent financial and public-contract review; operating systems other than macOS (linux/386 is vetted and built, not tested); alias alignment with billing periods and the outcome binding, which are steps 6a and 8a.
+
+## Step 5a review outcome
+
+Independent financial and public-contract review of b9dfcdd8: APPROVE WITH CONDITIONS, nothing blocking. `go test -race ./modules/rating/...` passed for the reviewer.
+
+- Aliases cannot double-charge or silently under-charge: overlaps, chains, an alias equal to its key and an alias naming a SKU rule or inclusion are refused at compile; an alias that changes key mid-period excludes the line (`alias_not_effective`) with no fall-through, and capture refuses any exclusion (R22).
+- The whole-usage exclusion for an expired alias is accepted as a recorded deviation, stricter than the design.
+- `NotSold` not refusing capture is accepted because sellable outcomes are an explicit, two-person-approved term; it hides absorbed cost, so step 8a must show it (below). `NotSold` lines are outside any `basis_fee` basis, because the outcome test precedes the class and basis tests.
+- Moving `RateIn` into 5a is sound; the server backstop is complete for today's paths; the public-contract list is complete.
+
+Conditions for step 8a:
+
+1. Alias `From` and `To` aligned to billing-period first days, checked at propose and approve (R8, R13).
+2. When the binding names an outcome field, a line missing that field is refused or excluded, never sold by default.
+3. The candidate or capture read shows `NotSold` with a line count and the source cost total per currency.
+4. The server refusal codes for `alias_not_effective` and the `NotSold` presentation are pinned in the capture contract.

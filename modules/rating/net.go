@@ -7,7 +7,7 @@ import (
 )
 
 func sameUsage(a, b Line) bool {
-	return a.Class == b.Class && a.SKU == b.SKU && a.Service == b.Service && a.Group == b.Group && a.Unit == b.Unit && a.Currency == b.Currency
+	return a.Class == b.Class && a.SKU == b.SKU && a.Service == b.Service && a.Group == b.Group && a.Unit == b.Unit && a.Currency == b.Currency && a.Outcome == b.Outcome
 }
 
 func (c *Compiled) net(entries []*entry) ([]*entry, []Netted, error) {

@@ -4,6 +4,7 @@ import { subscriptionActions, type HistoryEntry, type Subscription, type Subscri
 import { AdminError } from "../../../../service/admin";
 import { useOlderRows, type OlderPage } from "../../../../shared/older-rows";
 import { k } from "./live-copy";
+import { SentenceRef } from "../../../../shared/state-view/TechnicalRef";
 import {
   blockerPolicy, coveredBy, draftOf, duplicateIn, frozenValues, keepDraft, normalTypes, pendingNow, refusedNow, subscribeBlocker, subscribeProblems, subscriptionTarget,
   validTarget, webhooksTarget, type CommandKey,
@@ -122,7 +123,11 @@ function Fold({ l, s, revision, read, onRefused }: { l: Locale; s: Subscription;
           </div>
         )}
       </ListOr>
-      <p className="p02-small live-quiet">{k.signerNote(l, s.signer)}</p>
+      <div className="p02-small live-quiet">
+        <SentenceRef l={l} code={s.signer === "not_connected" ? "" : s.signer}>
+          <p>{k.signerNote(l, s.signer)}</p>
+        </SentenceRef>
+      </div>
     </details>
   );
 }

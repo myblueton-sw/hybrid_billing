@@ -66,6 +66,8 @@
 }
 #content [data-remaining-screen] th {
   white-space: normal;
+}
+#content [data-remaining-screen] tbody th {
   overflow-wrap: anywhere;
 }
 #content [data-remaining-screen] .ops-radio label {

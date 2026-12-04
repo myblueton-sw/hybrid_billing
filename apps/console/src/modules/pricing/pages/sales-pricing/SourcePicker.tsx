@@ -219,7 +219,7 @@ export default function SourcePicker({
         </p>
       ) : (
         <div
-          className="pricing-table-scroll"
+          className="table-wrap"
           role="region"
           aria-label={t(
             l,
@@ -229,7 +229,14 @@ export default function SourcePicker({
           )}
           tabIndex={0}
         >
-          <table>
+          <table className="data-table row-list">
+            <colgroup>
+              <col className="col-select" />
+              <col />
+              <col className="col-state" />
+              <col className="col-amount" />
+              <col className="col-state" />
+            </colgroup>
             <thead>
               <tr>
                 {[
@@ -248,8 +255,10 @@ export default function SourcePicker({
                     "근거 / 검토 가능 여부",
                     "الأدلة / الأهلية",
                   ),
-                ].map((h) => (
-                  <th key={h}>{h}</th>
+                ].map((h, i) => (
+                  <th key={h} className={i === 2 || i === 3 ? "cell-num" : undefined}>
+                    {i === 0 ? <span className="sr-only">{h}</span> : h}
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -261,18 +270,17 @@ export default function SourcePicker({
                     data-evidence-open={openId === r.id}
                     aria-current={selected === r.id ? "true" : undefined}
                   >
-                    <td>
-                      <button
+                    <td data-label={t(l, "Select", "선택", "اختيار")}>
+                      <input
+                        type="radio"
+                        name="pricing-source-row"
                         data-pricing-row={r.id}
-                        aria-pressed={selected === r.id}
-                        onClick={() => select(r.id)}
-                      >
-                        {selected === r.id
-                          ? t(l, "Selected", "선택됨", "محدد")
-                          : t(l, "Select row", "이 행 선택", "اختر الصف")}
-                      </button>
+                        checked={selected === r.id}
+                        onChange={() => select(r.id)}
+                        aria-label={`${t(l, "Select row", "이 행 선택", "اختر الصف")}: ${r.service ?? r.id}`}
+                      />
                     </td>
-                    <td>
+                    <th scope="row">
                       <span data-pricing-service>
                         {r.service ?? <Missing locale={l} />}
                       </span>
@@ -287,8 +295,9 @@ export default function SourcePicker({
                         {fieldLabel(l, "sub_account")}:{" "}
                         <SourceText value={r.sub_account} locale={l} />
                       </small>
-                    </td>
+                    </th>
                     <td
+                      className="cell-num"
                       data-label={t(
                         l,
                         "Pricing quantity / unit",
@@ -302,14 +311,22 @@ export default function SourcePicker({
                         locale={l}
                       />
                     </td>
-                    <td data-label={fieldLabel(l, "billed_cost")}>
+                    <td className="cell-num" data-label={fieldLabel(l, "billed_cost")}>
                       <SourceAmount
                         value={r.billed_cost}
                         currency={r.currency}
                         locale={l}
                       />
                     </td>
-                    <td>
+                    <td
+                      data-row-wide
+                      data-label={t(
+                        l,
+                        "Evidence / eligibility",
+                        "근거 / 검토 가능 여부",
+                        "الأدلة / الأهلية",
+                      )}
+                    >
                       <span>
                         {r.pricing_quantity === null
                           ? t(
@@ -363,6 +380,7 @@ export default function SourcePicker({
                   {openId === r.id && (
                     <tr
                       className="pricing-evidence-row"
+                      data-row-detail
                       id={`pricing-evidence-${r.id}`}
                       data-evidence-for={r.id}
                     >

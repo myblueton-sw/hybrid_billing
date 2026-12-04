@@ -295,44 +295,19 @@
 .p01-closed {
   font-size: var(--text-14);
 }
-.p01-live .live-table td {
-  vertical-align: top;
-  padding-block: var(--space-12);
-  overflow-wrap: break-word;
-}
-.p01-live .live-table td .live-sub {
-  display: block;
-}
 .p01-live .p01-wrap {
   overflow-wrap: anywhere;
 }
-.p01-service {
+.p01-service,
+.p01-live .table-wrap .live-sub {
   display: block;
-}
-.p01-service + .p01-service {
-  margin-block-start: var(--space-8);
 }
 .p01-num {
   font-variant-numeric: tabular-nums;
 }
-.p01-live th.p01-num,
-.p01-live td.p01-num {
-  text-align: end;
+.p01-service + .p01-service {
+  margin-block-start: var(--space-8);
 }
-.p01-table {
-  table-layout: fixed;
-  inline-size: 100%;
-}
-.p01-c10 { inline-size: 10%; }
-.p01-c12 { inline-size: 12%; }
-.p01-c14 { inline-size: 14%; }
-.p01-c16 { inline-size: 16%; }
-.p01-c18 { inline-size: 18%; }
-.p01-c20 { inline-size: 20%; }
-.p01-c22 { inline-size: 22%; }
-.p01-c30 { inline-size: 30%; }
-.p01-c32 { inline-size: 32%; }
-.p01-c40 { inline-size: 40%; }
 .p01-steps {
   margin: var(--space-8) 0 0;
   padding-inline-start: var(--space-24);
@@ -354,17 +329,6 @@
 .p01-live .live-toolbar + .p01-unconnected,
 .p01-live .live-toolbar + .p01-status {
   margin-block-start: var(--space-8);
-}
-.p01-live .live-table tr,
-.p01-live .live-table td {
-  block-size: auto;
-  min-block-size: 0;
-}
-.p01-live .live-table td .live-sub {
-  margin: 0;
-}
-.p01-live .live-table th {
-  position: static;
 }
 @media (min-width: 768px) {
   .p01-effects {
@@ -407,26 +371,6 @@
   .p01-scope-facts {
     margin-inline-start: 0;
     inline-size: 100%;
-  }
-  .p01-table {
-    table-layout: auto;
-  }
-  .p01-live .live-table td.p01-first,
-  .p01-live .live-table td.p01-first * {
-    font-size: var(--text-16);
-    font-weight: var(--weight-strong);
-  }
-  .p01-live .live-table td[data-label]::before {
-    content: attr(data-label);
-    display: block;
-    font-weight: var(--weight-strong);
-    color: var(--text-body);
-    font-size: var(--text-14);
-    margin-block-end: var(--space-4);
-  }
-  .p01-live th.p01-num,
-  .p01-live td.p01-num {
-    text-align: start;
   }
 }
 .p01-live .p01-row-note {

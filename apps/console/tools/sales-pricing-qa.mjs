@@ -81,10 +81,10 @@ try {
   await loaded();
   await open();
   const ids = await page
-    .locator("button[data-pricing-row]")
+    .locator("input[data-pricing-row]")
     .evaluateAll((es) => es.map((e) => e.getAttribute("data-pricing-row")));
   assert.equal(ids.length, 3);
-  await page.locator("button[data-pricing-row]").first().click();
+  await page.locator("input[data-pricing-row]").first().click();
   await selected(ids[0]);
   await fill();
   await page.locator("#pricing-preview").click();
@@ -159,11 +159,11 @@ try {
   await page.locator("#pricing-unit-price").fill("4");
   await page.locator(".planning-tabs button").first().click();
   page.once("dialog", (d) => d.dismiss());
-  await page.locator("button[data-pricing-row]").nth(1).click();
+  await page.locator("input[data-pricing-row]").nth(1).click();
   await selected(ids[0]);
   assert.equal(await page.locator("#pricing-unit-price").inputValue(), "4");
   page.once("dialog", (d) => d.accept());
-  await page.locator("button[data-pricing-row]").nth(1).click();
+  await page.locator("input[data-pricing-row]").nth(1).click();
   await selected(ids[1]);
   assert.equal(await page.locator("#pricing-name").inputValue(), "");
   console.log("QA dirty row guard passed");
@@ -300,7 +300,7 @@ try {
     path: `${out}/en-oracle-evidence.png`,
     fullPage: true,
   });
-  await pickerRow(0).locator("button[data-pricing-row]").click();
+  await pickerRow(0).locator("input[data-pricing-row]").click();
   assert.deepEqual(await lines(page.locator(".source-period")), [
     "Start 2024-09-30 22:00:00 UTC",
     "End 2024-09-30 23:00:00 UTC",
@@ -478,7 +478,7 @@ try {
           "Shown as collected; not converted to UTC",
         ),
       );
-    await pickerRow(0).locator("button[data-pricing-row]").click();
+    await pickerRow(0).locator("input[data-pricing-row]").click();
     assert.equal(
       (
         await page.locator("[data-pricing-selected-service]").innerText()

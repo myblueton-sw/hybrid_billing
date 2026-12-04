@@ -12,6 +12,7 @@ import {
   type Field,
 } from "./api";
 import "./style.css";
+import { StatusWord } from "../../../../shared/state-view/StatusWord";
 export default function EvidenceScreen({
   locale: l,
   objectId,
@@ -171,6 +172,7 @@ export default function EvidenceScreen({
       {!selected && !invalid && !error && (
         <section className="evidence-notice">
           <h2>
+            <StatusWord l={l} kind="action" />
             {c(
               "Select evidence from source data",
               "명세에서 증빙을 선택하세요",
@@ -191,6 +193,7 @@ export default function EvidenceScreen({
       {error && !isSignedOut(error) && !isDenied(error) && (
         <section role="alert" className="evidence-notice">
           <h2>
+            <StatusWord l={l} kind="failed" />
             {c(
               "Evidence unavailable",
               "증빙을 열람할 수 없습니다",

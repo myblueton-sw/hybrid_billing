@@ -173,35 +173,6 @@
   font-size: var(--text-24);
   font-weight: var(--weight-strong);
 }
-.b06-screen .b06-scroll {
-  overflow-x: auto;
-  width: 100%;
-  max-width: 100%;
-  scrollbar-gutter: stable;
-}
-.b06-screen table {
-  border-collapse: collapse;
-  width: 100%;
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
-  table-layout: fixed;
-}
-.b06-screen thead {
-  background: var(--surface-table-head);
-}
-.b06-screen th,
-.b06-screen td {
-  border-block-end: 1px solid var(--border-row);
-  text-align: start;
-  vertical-align: top;
-  padding: var(--space-12) var(--space-8);
-  height: auto;
-  min-height: 0;
-  overflow-wrap: anywhere;
-}
-.b06-screen th {
-  font-weight: var(--weight-strong);
-}
 .b06-screen .b06-measure {
   display: block;
 }
@@ -211,9 +182,6 @@
 }
 .b06-screen .b06-cost-summary td:nth-last-child(-n + 2) {
   text-align: end;
-}
-.b06-screen .b06-summary-table table {
-  table-layout: auto;
 }
 .b06-screen .b06-workspace {
   display: grid;
@@ -230,24 +198,15 @@
   border-inline-start: 1px solid var(--border-nav);
   padding-inline-start: var(--space-24);
 }
-.b06-screen .b06-group-table table {
-  table-layout: fixed;
+.b06-screen .b06-group-id {
+  display: block;
 }
-.b06-screen .b06-group-table th:first-child {
-  width: 108px;
+.b06-screen .b06-inspect {
+  margin-block-start: var(--space-8);
+  font-weight: var(--weight-regular);
 }
-.b06-screen .b06-group-table th:nth-child(2) {
-  width: 30%;
-}
-.b06-screen .b06-group-table th,
-.b06-screen .b06-group-table td {
-  padding: var(--space-12) var(--space-8);
-}
-.b06-screen .b06-group-table button {
-  font-size: var(--text-16);
-  padding-inline: var(--space-8);
-  white-space: normal;
-  width: 100%;
+.b06-screen .b06-scope-identity {
+  font-weight: var(--weight-regular);
 }
 .b06-screen .b06-source-id {
   font-family: var(--font-body);
@@ -329,12 +288,6 @@
 .b06-screen .b06-selected-costs dd {
   font-weight: var(--weight-strong);
 }
-.b06-screen .b06-status-table table {
-  table-layout: auto;
-}
-.b06-screen .b06-status-table td {
-  min-width: 90px;
-}
 .b06-screen .b06-evidence > div {
   padding-block: var(--space-12);
   border-block-end: 1px solid var(--border-row);
@@ -368,9 +321,6 @@
 .b06-screen .b06-error {
   padding-block: var(--space-8);
 }
-.b06-screen .b06-mobile-columns {
-  display: none;
-}
 .b06-screen:lang(ko) {
   word-break: keep-all;
 }
@@ -393,9 +343,6 @@
     border-block-start: 1px solid var(--border-nav);
     padding-inline-start: 0;
     padding-block-start: var(--space-24);
-  }
-  .b06-screen .b06-group-table th:nth-child(2) {
-    width: 34%;
   }
 }
 @media (max-width: 760px) {
@@ -426,74 +373,6 @@
   .planning-main .b06-screen .b06-toolbar label {
     grid-column: 1/-1;
   }
-  .planning-main .b06-screen .b06-group-table,
-  .planning-main .b06-screen .b06-status-table {
-    overflow: visible;
-  }
-  .planning-main
-    .b06-screen
-    :is(.b06-group-table, .b06-summary-table, .b06-status-table)
-    :is(table, tbody) {
-    display: block;
-    table-layout: auto;
-    height: auto;
-    min-height: 0;
-  }
-  .planning-main
-    .b06-screen
-    :is(.b06-group-table, .b06-summary-table, .b06-status-table)
-    thead {
-    display: none;
-  }
-  .planning-main
-    .b06-screen
-    :is(.b06-group-table, .b06-summary-table, .b06-status-table)
-    tr {
-    display: block;
-    padding-block: var(--space-16);
-    border-block-end: 1px solid var(--border-control);
-    height: auto;
-    min-height: 0;
-  }
-  .planning-main
-    .b06-screen
-    :is(.b06-group-table, .b06-summary-table, .b06-status-table)
-    :is(td, th) {
-    display: block;
-    padding: var(--space-8) 0;
-    border: 0;
-    text-align: start;
-    height: auto;
-    min-height: 0;
-    width: auto;
-  }
-  .planning-main
-    .b06-screen
-    :is(.b06-group-table, .b06-summary-table, .b06-status-table)
-    td[data-label]:before {
-    content: attr(data-label);
-    display: block;
-    font-size: var(--text-14);
-    color: var(--text-muted);
-    height: auto;
-    min-height: 0;
-    line-height: var(--text-14-lh);
-  }
-  .planning-main .b06-screen .b06-group-table td:first-child button {
-    width: 100%;
-    font-size: var(--text-16);
-  }
-  .planning-main .b06-screen .b06-group-table th:first-child,
-  .planning-main .b06-screen .b06-group-table th:nth-child(2) {
-    width: auto;
-  }
-  .b06-screen .b06-mobile-columns {
-    display: block;
-  }
-  .b06-screen .b06-mobile-columns table {
-    min-width: 760px;
-    table-layout: fixed;
-  }
   .b06-screen .b06-selected-costs,
   .b06-screen .b06-charge-costs {
     grid-template-columns: 1fr;
@@ -512,12 +391,6 @@
   }
 }
 
-.planning-main .b06-screen :is(th, td) {
-  font-size: var(--text-16);
-  white-space: normal;
-  height: auto;
-  block-size: auto;
-}
 
 .b06-screen .b06-cost-summary th:nth-last-child(-n + 2) {
   text-align: end;

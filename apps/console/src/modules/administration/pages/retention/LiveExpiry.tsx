@@ -2,8 +2,8 @@ import type { Locale } from "../../../../shared/types";
 import { standingKeys, type ArtifactRow, type ClassGroup, type Counts } from "../../../../service/retention";
 import { counted, plurals } from "./live-codes";
 import { k } from "./live-copy";
-import { artifactTarget, blockerPolicy, decisionLine, keptKey, pendingNow, refusedNow, rowId, runNumber } from "./live-model";
-import { Code, ItemsFoot, ListOr, MoreLine, Rich, Stamp, href, ltr } from "./live-format";
+import { artifactTarget, blockerPolicy, keptKey, pendingNow, refusedNow, rowId, runNumber } from "./live-model";
+import { Code, DecisionSub, ItemsFoot, ListOr, MoreLine, PopulationNote, Rich, Stamp, href, ltr } from "./live-format";
 import { RowNote, useOpen, type Shared } from "./LiveCommand";
 import { HoldCommand, itemContext } from "./LiveHoldForm";
 
@@ -21,13 +21,6 @@ export function Strip({ l, counts, keys, label, cls }: { l: Locale; counts: Coun
       })}
     </dl>
   );
-}
-
-export function DecisionSub({ l, decision, needed }: { l: Locale; decision: string; needed: boolean }) {
-  const d = decisionLine(decision, needed);
-  if (d.kind === "none") return null;
-  const text = d.kind === "not_connected" ? k.decision(l, "not_connected") : d.kind === "code" ? k.decisionCode(l, d.code) : k.decisionUnknown(l);
-  return <span className="live-sub p04-small-text"><Rich text={text} /></span>;
 }
 
 function ItemBody({ a, group, ...shared }: Shared & { a: ArtifactRow; group: ClassGroup }) {
@@ -122,7 +115,7 @@ function Group({ g, ...shared }: Shared & { g: ClassGroup }) {
         {k.usage(l)}: <Code l={l} value={g.usage} say={k.connection} /> · {k.growth(l)}: <Code l={l} value={g.growth} say={k.connection} /> · {k.bytes(l)}:{" "}
         <Code l={l} value={g.bytes} say={k.connection} />
       </p>
-      {g.population !== "registered_sample_artifacts" && <p className="p04-small"><Rich text={k.populationNote(l, g.population)} /></p>}
+      {g.population !== "registered_sample_artifacts" && <PopulationNote l={l} code={g.population} className="p04-small" />}
       {!shared.listOf && <MoreLine l={l} more={g.more} total={g.total} forms={plurals.showingOf} />}
       {g.artifacts === null ? (
         <p className="live-empty">{k.unknown(l)}</p>
@@ -162,7 +155,7 @@ export function ExpiryView(shared: Shared) {
   return (
     <>
       <div className="p04-notes">
-        <p><Rich text={k.populationNote(l, population)} /></p>
+        <PopulationNote l={l} code={population} />
         <p>{k.decisionNote(l)}</p>
       </div>
       {groups === null ? (

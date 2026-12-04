@@ -235,7 +235,8 @@ export const k = {
     }
     return t(l, "This is not available now.", "지금은 사용할 수 없습니다.", "هذا غير متاح الآن.");
   },
-  change: (l: Locale, kind: string, v: string) => (has(changeWords, kind) ? words(l, changeWords, kind).replace("{v}", v) : unknownCode(l, kind)),
+  change: (l: Locale, kind: string, v: string) => (has(changeWords, kind) ? words(l, changeWords, kind).replace("{v}", v) : t(l, "Unknown", "알 수 없음", "غير معروف")),
+  changeKnown: (kind: string) => has(changeWords, kind),
   changeLegend: (l: Locale) => t(l, "Change", "변경", "التغيير"),
   chooseChange: (l: Locale) => t(l, "Choose a change.", "변경을 선택하세요.", "اختر تغييرًا."),
   confirmChange: (l: Locale) => t(l, "Confirm plugin change", "플러그인 변경 확인", "تأكيد تغيير الإضافة"),
@@ -365,7 +366,7 @@ export const k = {
   signerNote: (l: Locale, signer: string) =>
     signer === "not_connected"
       ? t(l, "Signer: Not connected. Key proposals and rotation are not connected in this build.", "서명기: 연결되지 않음. 이 빌드에서는 키 제안과 교체가 연결되어 있지 않습니다.", "أداة التوقيع: غير متصلة. اقتراح المفاتيح وتدويرها غير متصلين في هذا الإصدار.")
-      : t(l, `Signer: ${unknownCode("en", signer)}. Key proposals and rotation are not connected in this build.`, `서명기: ${unknownCode("ko", signer)}. 이 빌드에서는 키 제안과 교체가 연결되어 있지 않습니다.`, `أداة التوقيع: ${unknownCode("ar", signer)}. اقتراح المفاتيح وتدويرها غير متصلين في هذا الإصدار.`),
+      : t(l, "Signer: Unknown. Key proposals and rotation are not connected in this build.", "서명기: 알 수 없음. 이 빌드에서는 키 제안과 교체가 연결되어 있지 않습니다.", "أداة التوقيع: غير معروفة. اقتراح المفاتيح وتدويرها غير متصلين في هذا الإصدار."),
   subAction: (l: Locale, a: string) =>
     a === "approve" ? t(l, "Approve", "승인", "اعتماد")
       : a === "pause" ? t(l, "Pause", "일시 중지", "إيقاف مؤقت")
@@ -559,5 +560,5 @@ export const k = {
 export function storageText(l: Locale, s: Storage): string {
   if (s.deletion === "retain_for_evidence") return s.retention_days === null ? k.keptUnknown(l) : k.keptDays(l, s.retention_days);
   if (s.deletion === "delete_on_removal") return k.deletion(l, s.deletion);
-  return s.deletion ? k.unknownCode(l, s.deletion) : k.unknown(l);
+  return k.unknown(l);
 }

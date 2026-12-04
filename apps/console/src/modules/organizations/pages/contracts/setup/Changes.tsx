@@ -48,7 +48,7 @@ export function Changes({ l, session, contract, scope, writes, statements, settl
   <PartFeedback l={l} state={cards} />
   {cards.value && <>
    <p className="live-meta">{rulesText(l, "readAt")}: {stamp(l, cards.value.at)} · {text(l, "eligibility")}</p>
-   <ul className="o03-field-cards" aria-label={c(l, "fields")}>{protectedFields.map(key => {
+   <ul className="card-list o03-field-cards" aria-label={c(l, "fields")}>{protectedFields.map(key => {
     const f = cards.value!.fields[key];
     return <li key={key} aria-current={key === field ? "true" : undefined}>
      <h4>{c(l, key)}</h4>

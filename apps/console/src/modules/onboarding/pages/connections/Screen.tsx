@@ -5,6 +5,7 @@ import type { Locale } from "../../../../shared/types";
 import { text } from "../../../../shared/copy";
 import { connection, actionUrl, ServiceError, type Connection } from "./api";
 import "./style.css";
+import { StatusWord } from "../../../../shared/state-view/StatusWord";
 const displayTime = (value: string) =>
   !Number.isFinite(Date.parse(value)) ? "—" : new Date(value)
     .toISOString()
@@ -127,6 +128,7 @@ export default function Connections({
       {error && !isSignedOut(error) && !isDenied(error) && (
         <section role="alert" className="connection-notice">
           <h2>
+            <StatusWord l={l} kind="failed" />
             {c(
               "Connection details unavailable",
               "연결 상세를 조회할 수 없습니다",

@@ -166,7 +166,7 @@ export default function GroupDetail({
             )}
           </h3>
           <div
-            className="b06-scroll b06-status-table"
+            className="table-wrap"
             role="region"
             tabIndex={0}
             aria-label={t(
@@ -176,15 +176,21 @@ export default function GroupDetail({
               "تصنيفات المصدر وأسس التكلفة المنفصلة",
             )}
           >
-            <table>
+            <table className="data-table row-list">
+              <colgroup>
+                <col className="col-state" />
+                <col className="col-count" />
+                <col />
+                <col />
+              </colgroup>
               <thead>
                 <tr>
                   <th>
                     {t(l, "Source classification", "원천 분류", "تصنيف المصدر")}
                   </th>
-                  <th>{t(l, "Rows", "행", "صفوف")}</th>
-                  <th>{costLabel(l, "billed_cost")}</th>
-                  <th>{costLabel(l, "effective_cost")}</th>
+                  <th className="cell-num">{t(l, "Rows", "행", "صفوف")}</th>
+                  <th className="cell-num">{costLabel(l, "billed_cost")}</th>
+                  <th className="cell-num">{costLabel(l, "effective_cost")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -195,11 +201,11 @@ export default function GroupDetail({
                     data-b06-status-rows={g.statuses[s].rows}
                   >
                     <th scope="row">{statusLabel(l, s)}</th>
-                    <td data-label={t(l, "Rows", "행", "صفوف")}>
+                    <td className="cell-num" data-label={t(l, "Rows", "행", "صفوف")}>
                       <bdi dir="ltr">{g.statuses[s].rows}</bdi>
                     </td>
                     {(["billed_cost", "effective_cost"] as const).map((k) => (
-                      <td key={k} data-label={costLabel(l, k)}>
+                      <td key={k} className="cell-num" data-label={costLabel(l, k)}>
                         <MeasureValue
                           locale={l}
                           value={g.statuses[s][k]}
@@ -285,9 +291,9 @@ export default function GroupDetail({
               <p>
                 {t(
                   l,
-                  "Unconnected — no authorized B03 allocation evidence.",
-                  "미연결 — 권한 있는 B03 배분 근거 없음.",
-                  "غير متصل — لا توجد أدلة توزيع مخولة من B03.",
+                  "Not connected — no authorized allocation evidence from Allocation policies.",
+                  "미연결 — 배분 정책의 권한 있는 배분 근거 없음.",
+                  "غير متصل — لا توجد أدلة توزيع مخولة من سياسات التوزيع.",
                 )}
               </p>
             </li>
@@ -303,9 +309,9 @@ export default function GroupDetail({
               <p>
                 {t(
                   l,
-                  "Unconnected — no authorized B04 selling-policy evidence.",
-                  "미연결 — 권한 있는 B04 판매 정책 근거 없음.",
-                  "غير متصل — لا توجد أدلة سياسة بيع مخولة من B04.",
+                  "Not connected — no authorized selling-policy evidence from Sales pricing policies.",
+                  "미연결 — 판매 요금 정책의 권한 있는 근거 없음.",
+                  "غير متصل — لا توجد أدلة مخولة من سياسات تسعير المبيعات.",
                 )}
               </p>
             </li>

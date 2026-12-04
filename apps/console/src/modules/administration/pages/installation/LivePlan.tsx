@@ -186,11 +186,11 @@ function Releases({ l, page }: { l: Locale; page: InstallationPage }) {
       {page.releases.length === 0 ? (
         <p className="live-empty">{k.noReleases(l)}</p>
       ) : (
-        <div className="live-table">
-          <table className="p01-table">
+        <div className="table-wrap">
+          <table className="data-table row-list">
             <colgroup>
-              <col className="p01-c10" /><col className="p01-c12" /><col className="p01-c12" /><col className="p01-c12" />
-              <col className="p01-c22" /><col className="p01-c22" /><col className="p01-c10" />
+              <col className="col-state" /><col className="col-id" /><col className="col-state" /><col className="col-text" />
+              <col /><col /><col className="col-state" />
             </colgroup>
             <thead>
               <tr>
@@ -201,7 +201,7 @@ function Releases({ l, page }: { l: Locale; page: InstallationPage }) {
             <tbody>
               {page.releases.map((r, n) => (
                 <tr key={r.version || n}>
-                  <td className="p01-first"><Known l={l} value={r.version} /></td>
+                  <th scope="row"><Known l={l} value={r.version} /></th>
                   <td data-label={k.keyVersion(l)}><Known l={l} value={r.key_version} /></td>
                   <td data-label={k.upgradeFrom(l)}>{words(r.upgrade_from) ?? ltr((r.upgrade_from ?? []).join(", "))}</td>
                   <td data-label={k.platforms(l)}>{words(r.platforms) ?? (r.platforms ?? []).map((p) => <span key={p} className="live-sub">{ltr(p)}</span>)}</td>

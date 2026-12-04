@@ -191,9 +191,7 @@ export const k = {
           "건수는 이 업무 공간에 대해 보관 레지스트리에 등록된 샘플 항목만 포함하며 설치의 전체 데이터가 아닙니다.",
           "تشمل الأعداد فقط عناصر العينة المسجّلة في سجل الاحتفاظ لمساحة العمل هذه، وليس كل بيانات التثبيت.",
         )
-      : !code
-        ? t(l, "Counted population: Unknown", "집계 대상: 알 수 없음", "المجموعة المحسوبة: غير معروف")
-        : t(l, `Counted population: ${unknownCode(l, mono(code))}`, `집계 대상: ${unknownCode(l, mono(code))}`, `المجموعة المحسوبة: ${unknownCode(l, mono(code))}`),
+      : t(l, "Counted population: Unknown", "집계 대상: 알 수 없음", "المجموعة المحسوبة: غير معروف"),
   decisionNote: (l: Locale) =>
     t(
       l,
@@ -220,7 +218,6 @@ export const k = {
   placeHold: (l: Locale) => t(l, "Place hold", "보존 보류 등록", "وضع تعليق الحذف"),
   tagDamaged: (l: Locale) => t(l, "Partly deleted (damaged)", "일부 삭제됨(손상)", "محذوف جزئيًا (تالف)"),
   decisionUnknown: (l: Locale) => t(l, "Decision record: Unknown", "결정 기록: 알 수 없음", "سجل القرار: غير معروف"),
-  decisionCode: (l: Locale, code: string) => t(l, `Decision record: ${unknownCode(l, mono(code))}`, `결정 기록: ${unknownCode(l, mono(code))}`, `سجل القرار: ${unknownCode(l, mono(code))}`),
 
   placeWorkspaceHold: (l: Locale) => t(l, "Place a workspace hold", "업무 공간 보존 보류 등록", "وضع تعليق حذف لمساحة العمل"),
   tenantNote: (l: Locale) =>

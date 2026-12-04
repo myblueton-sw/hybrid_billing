@@ -641,8 +641,15 @@ export default function Screen({
                 "إجماليات الخادم قبل التقسيم، منفصلة حسب العملة وأدلة المعرّف. التكلفة المفوترة والفعلية أساسان مختلفان؛ لا يُستنتج فرق أو توفير.",
               )}
             </p>
-            <div className="b06-summary-table">
-              <table>
+            <div className="table-wrap">
+              <table className="data-table row-list">
+                <colgroup>
+                  <col className="col-name" />
+                  <col className="col-state" />
+                  <col className="col-count" />
+                  <col />
+                  <col />
+                </colgroup>
                 <thead>
                   <tr>
                     <th>
@@ -654,9 +661,9 @@ export default function Screen({
                       )}
                     </th>
                     <th>{t(l, "Currency", "통화", "العملة")}</th>
-                    <th>{t(l, "Source rows", "원천 행", "صفوف المصدر")}</th>
-                    <th>{costLabel(l, "billed_cost")}</th>
-                    <th>{costLabel(l, "effective_cost")}</th>
+                    <th className="cell-num">{t(l, "Source rows", "원천 행", "صفوف المصدر")}</th>
+                    <th className="cell-num">{costLabel(l, "billed_cost")}</th>
+                    <th className="cell-num">{costLabel(l, "effective_cost")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -689,6 +696,7 @@ export default function Screen({
                           <bdi dir="ltr">{a.currency}</bdi>
                         </td>
                         <td
+                          className="cell-num"
                           data-label={t(
                             l,
                             "Source rows",
@@ -700,7 +708,7 @@ export default function Screen({
                         </td>
                         {(["billed_cost", "effective_cost"] as const).map(
                           (k) => (
-                            <td key={k} data-label={costLabel(l, k)}>
+                            <td key={k} className="cell-num" data-label={costLabel(l, k)}>
                               <MeasureValue
                                 locale={l}
                                 value={a[k]}

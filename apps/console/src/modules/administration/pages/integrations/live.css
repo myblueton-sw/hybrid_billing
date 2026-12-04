@@ -156,6 +156,9 @@
   font-size: var(--text-14);
   margin: 0 0 var(--space-8);
 }
+.p02-live .p02-small > p {
+  margin: 0;
+}
 .p02-muted {
   font-size: var(--text-14);
   color: var(--text-muted);
@@ -293,7 +296,7 @@
   display: block;
   font-size: var(--text-14);
 }
-.p02-fold summary {
+.p02-fold > summary {
   min-block-size: var(--control-h);
   display: flex;
   align-items: center;
@@ -301,10 +304,10 @@
   font-weight: var(--weight-strong);
   list-style: none;
 }
-.p02-fold summary::-webkit-details-marker {
+.p02-fold > summary::-webkit-details-marker {
   display: none;
 }
-.p02-fold summary::before {
+.p02-fold > summary::before {
   content: "";
   inline-size: 0;
   block-size: 0;

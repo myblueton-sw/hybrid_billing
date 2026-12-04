@@ -29,6 +29,7 @@ thead th {
   z-index: 1;
   white-space: normal;
   overflow-wrap: normal;
+  word-break: keep-all;
 }
 td {
   height: var(--control-h);
@@ -36,6 +37,18 @@ td {
   border-bottom: 1px solid var(--border-divider);
   font-size: var(--ui-size);
   font-variant-numeric: tabular-nums;
+}
+:is(.data-table, .row-list) tbody th {
+  background: var(--surface-base);
+  border-bottom-color: var(--border-divider);
+  font-size: var(--ui-size);
+  vertical-align: top;
+}
+:is(.data-table, .row-list) tbody td {
+  vertical-align: top;
+}
+:is(.data-table, .row-list) tbody th :is(small, .cell-secondary) {
+  font-weight: var(--weight-regular);
 }
 tbody tr:last-child > :is(td, th) {
   border-bottom: 0;
@@ -94,6 +107,13 @@ html[dir="rtl"] :is(td, th) :is(.cell-secondary, small, .live-sub, .pv-sub, .mut
 .data-table {
   table-layout: fixed;
 }
+:is(.data-table, .table-wrap > table) > caption {
+  padding-block: var(--space-8);
+  color: var(--text-muted);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  text-align: start;
+}
 .row-list-more {
   display: none;
 }
@@ -108,6 +128,12 @@ html[dir="rtl"] :is(td, th) :is(.cell-secondary, small, .live-sub, .pv-sub, .mut
 }
 .data-table .cell-num {
   white-space: nowrap;
+}
+.data-table thead th {
+  word-break: keep-all;
+}
+.data-table thead th.cell-num {
+  white-space: normal;
 }
 .data-table col.col-select {
   inline-size: 48px;
@@ -226,7 +252,7 @@ html[dir="rtl"] :is(td, th) :is(.cell-secondary, small, .live-sub, .pv-sub, .mut
   td:first-child:has(> input[type="checkbox"]) {
     width: 56px;
   }
-  td > input[type="checkbox"],
+  td > input:is([type="checkbox"], [type="radio"]),
   .record-card > input[type="checkbox"] {
     width: 24px;
     height: 24px;

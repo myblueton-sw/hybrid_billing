@@ -65,6 +65,9 @@ test("a whole-page denial hides the tab bar and Related work only where every ta
     "modules/sources/pages/imports-service/Screen.tsx",
     "modules/sources/pages/normalized-runs/Screen.tsx",
     "modules/sources/pages/evidence/Preservation.tsx",
+    "modules/organizations/pages/organizations/Live.tsx",
+    "modules/organizations/pages/changes/Live.tsx",
+    "modules/organizations/pages/contracts/Live.tsx",
   ];
   for (const file of whole) assert.match(readFileSync(new URL("../" + file, import.meta.url), "utf8"), /\swholePage[\s>]/, file);
   for (const file of ["modules/issuance/pages/approval-inbox/Screen.tsx", "modules/administration/pages/retention/LivePreservation.tsx"]) {

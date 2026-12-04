@@ -46,7 +46,7 @@ export const recordLabel = (l: Locale, k: EvidenceRecord["kind"]) =>
 export const environment = (l: Locale) =>
   t(
     l,
-    "Credit and inquiry service unconnected",
+    "Credit and inquiry service not connected",
     "크레딧·문의 조회 서비스 미연결",
     "خدمة الأرصدة والاستفسارات غير متصلة",
   );

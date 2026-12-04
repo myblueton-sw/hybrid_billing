@@ -54,7 +54,19 @@ test("the unavailable view names no reason, shows no object data and offers one 
 
 test("a parent crumb with the same label as the page is shown once, as the current page", async () => {
   const { PageHeader } = await import("./PageHeader");
-  const html = renderToStaticMarkup(createElement(PageHeader, { l: "en", crumbs: [{ label: "Reports" }, { label: "Reports" }], title: "Reports" }));
+  const html = renderToStaticMarkup(createElement(PageHeader, { l: "en", crumbs: [{ label: "Reports" }, { label: "Reports" }], title: "Report views" }));
   assert.equal(html.match(/<li>/g)?.length, 1);
   assert.match(html, /<li><span aria-current="page">Reports<\/span><\/li>/);
+  const same = renderToStaticMarkup(createElement(PageHeader, { l: "en", crumbs: [{ label: "Reports" }, { label: "Reports" }], title: "Reports" }));
+  assert.equal(same.includes("<li>"), false, same);
+});
+
+test("a single crumb that only repeats the title is not shown", async () => {
+  const { PageHeader } = await import("./PageHeader");
+  const html = renderToStaticMarkup(createElement(PageHeader, { l: "en", crumbs: [{ label: "Reports" }], title: "Reports" }));
+  assert.equal(html.includes("page-header-crumbs"), false, html);
+  const withId = renderToStaticMarkup(createElement(PageHeader, { l: "en", crumbs: [{ label: "Reports" }], title: "Reports", devId: "R01" }));
+  assert.equal(withId.includes("<nav"), false, withId);
+  const parent = renderToStaticMarkup(createElement(PageHeader, { l: "en", crumbs: [{ label: "Settlement" }], title: "Reports" }));
+  assert.ok(parent.includes('<span aria-current="page">Settlement</span>'), parent);
 });

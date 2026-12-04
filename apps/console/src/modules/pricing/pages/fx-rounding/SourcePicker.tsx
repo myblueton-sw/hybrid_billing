@@ -126,16 +126,24 @@ export default function SourcePicker({
         </p>
       ) : (
         <div
-          className="b05-source-table b05-scroll"
+          className="table-wrap b05-source-table"
           role="region"
           tabIndex={0}
           aria-label={t(l, "Source rows", "원천 행", "صفوف المصدر")}
         >
-          <table>
+          <table className="data-table row-list">
+            <colgroup>
+              <col className="col-state" />
+              <col />
+              <col className="col-amount" />
+              <col className="col-text" />
+            </colgroup>
             <thead>
               <tr>
-                {headings.map((h) => (
-                  <th key={h}>{h}</th>
+                {headings.map((h, i) => (
+                  <th key={h} className={i === 2 ? "cell-num" : undefined}>
+                    {h}
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -147,7 +155,7 @@ export default function SourcePicker({
                     data-evidence-open={openId === r.id}
                     aria-current={selected === r.id ? "true" : undefined}
                   >
-                    <td>
+                    <td data-row-wide>
                       <button
                         data-fx-row={r.id}
                         aria-pressed={selected === r.id}
@@ -158,7 +166,7 @@ export default function SourcePicker({
                           : t(l, "Select row", "이 행 선택", "اختر الصف")}
                       </button>
                     </td>
-                    <td data-label={headings[1]}>
+                    <th scope="row">
                       <span className="b05-service" data-fx-service>
                         {r.service ?? <Missing locale={l} />}
                       </span>
@@ -173,8 +181,8 @@ export default function SourcePicker({
                         {fieldLabel(l, "sub_account")}:{" "}
                         <SourceText value={r.sub_account} locale={l} />
                       </small>
-                    </td>
-                    <td data-label={headings[2]} data-fx-cost>
+                    </th>
+                    <td className="cell-num" data-label={headings[2]} data-fx-cost>
                       <SourceAmount
                         value={r[basis]}
                         currency={r.currency}
@@ -222,6 +230,7 @@ export default function SourcePicker({
                   {openId === r.id && (
                     <tr
                       className="b05-evidence-row"
+                      data-row-detail
                       id={`fx-evidence-${r.id}`}
                       data-evidence-for={r.id}
                     >

@@ -267,7 +267,7 @@ try {
             family: style.fontFamily,
             direction: style.direction,
             overflow: document.documentElement.scrollWidth > innerWidth + 1,
-            bad: [...el.querySelectorAll("button,input,select,td,th")]
+            bad: [...el.querySelectorAll("button,input,select,td,tbody th")]
               .filter(visible)
               .filter((x) => getComputedStyle(x).fontSize !== "16px")
               .map((x) => x.tagName),
@@ -552,11 +552,11 @@ try {
       await page.locator(".b07-screen[data-b07-state=loaded]").count(),
       1,
     );
-    assert.equal(await text("td [data-b07-field=service]"), w.missing);
-    assert.equal(await text("td.money"), w.missing);
+    assert.equal(await text(":is(td, th) [data-b07-field=service]"), w.missing);
+    assert.equal(await text("td.cell-num"), w.missing);
     assert.equal(
       await page
-        .locator("td.money .source-value[data-source-value=zero]")
+        .locator("td.cell-num .source-value[data-source-value=zero]")
         .count(),
       1,
     );
@@ -665,7 +665,7 @@ try {
   await fresh("en", 1440);
   assert.equal(await page.locator("button[data-b07-row]:visible").count(), 2);
   assert.equal(
-    await page.locator("td.money [data-source-value=missing]").count(),
+    await page.locator("td.cell-num [data-source-value=missing]").count(),
     1,
   );
   assert.equal(
@@ -687,7 +687,7 @@ try {
   await page.unroute(endpoint);
   await degrade("negative");
   await fresh("en", 1440);
-  assert.equal(await text("td.money bdi"), "USD -2.00");
+  assert.equal(await text("td.cell-num bdi"), "USD -2.00");
   assert.equal(
     await text(`${visibleDetail} [data-b07-field=billed_cost] bdi`),
     "USD -2.00",

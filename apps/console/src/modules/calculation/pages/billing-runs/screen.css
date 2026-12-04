@@ -244,58 +244,8 @@
 .b08-source-context {
   margin-block-start: var(--space-16);
 }
-.b08-table-region {
-  overflow: auto;
-  max-width: 100%;
-  min-width: 0;
-}
-.b08-screen table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-  font-family: inherit;
-  font-size: var(--text-16);
-}
-.b08-screen caption {
-  font-size: var(--text-14);
-  color: var(--text-muted);
-  text-align: start;
-  padding-block: var(--space-8);
-}
-.b08-screen :is(th, td) {
-  font-size: var(--text-16);
-  padding: var(--space-12) var(--space-8);
-  height: auto;
-  white-space: normal;
-  word-break: normal;
-  overflow-wrap: anywhere;
-  text-align: start;
-  vertical-align: top;
-  border-block-end: 1px solid var(--border-row);
-  border-inline: 0;
-  background: var(--surface-page);
-  color: var(--text-body);
-}
-.b08-screen th {
-  font-weight: var(--weight-strong);
-}
-.b08-screen td > span {
+.b08-screen :is(td, th) > span {
   display: block;
-}
-.b08-screen .selected td {
-  background: var(--surface-hover);
-}
-.b08-screen .money {
-  text-align: end;
-}
-.b08-screen th:first-child {
-  width: 26%;
-}
-.b08-screen th:nth-child(2) {
-  width: 22%;
-}
-.b08-screen th:last-child {
-  width: 17%;
 }
 .b08-screen td button {
   padding: var(--space-8);
@@ -429,7 +379,7 @@
   .b08-full-table > summary {
     display: list-item;
   }
-  .b08-screen table {
+  .b08-screen .b08-table-region > table {
     min-width: 800px;
   }
   .b08-settlement > div {
@@ -454,10 +404,6 @@
   }
 }
 
-.b08-screen th.money {
-  word-break: keep-all;
-  overflow-wrap: normal;
-}
 .b08-screen .b08-charge-date {
   display: block;
   white-space: nowrap;

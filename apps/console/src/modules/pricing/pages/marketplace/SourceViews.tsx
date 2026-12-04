@@ -723,7 +723,7 @@ export function CandidateList({
                 )}
               </summary>
               <div
-                className="b07-table-region"
+                className="table-wrap b07-table-region"
                 tabIndex={0}
                 role="region"
                 aria-label={t(
@@ -733,7 +733,7 @@ export function CandidateList({
                   "جدول صفوف المصدر المرشّحة",
                 )}
               >
-                <table>
+                <table className="data-table">
                   <caption>
                     {t(
                       l,
@@ -748,7 +748,7 @@ export function CandidateList({
                         <th
                           scope="col"
                           key={label}
-                          className={i === 2 || i === 3 ? "money" : ""}
+                          className={i === 2 || i === 3 ? "cell-num" : undefined}
                         >
                           {label.split(" / ").map((part) => (
                             <span key={part}>{part}</span>
@@ -761,16 +761,22 @@ export function CandidateList({
                     {d.rows.map((r) => (
                       <tr
                         key={r.id}
-                        className={d.selected?.id === r.id ? "selected" : ""}
+                        aria-current={d.selected?.id === r.id ? "true" : undefined}
                       >
-                        {columns.map(([label, render], i) => (
-                          <td
-                            key={label}
-                            className={i === 2 || i === 3 ? "money" : ""}
-                          >
-                            {render(r)}
-                          </td>
-                        ))}
+                        {columns.map(([label, render], i) =>
+                          i === 0 ? (
+                            <th key={label} scope="row">
+                              {render(r)}
+                            </th>
+                          ) : (
+                            <td
+                              key={label}
+                              className={i === 2 || i === 3 ? "cell-num" : undefined}
+                            >
+                              {render(r)}
+                            </td>
+                          ),
+                        )}
                       </tr>
                     ))}
                   </tbody>

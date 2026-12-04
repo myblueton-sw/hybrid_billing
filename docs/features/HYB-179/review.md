@@ -2,7 +2,7 @@
 title: HYB-179 review record
 status: stable
 ticket: HYB-179
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 | Scope | Result |
@@ -10,6 +10,7 @@ updated: 2026-12-03
 | Design (financial, tenant, public contract) | Round 1 CHANGES REQUIRED (policy effective day, settlement recheck, journal atomicity and capacity, single-person term extension); round 2 CHANGES REQUIRED (reserve default, first policy version); round 3 CHANGES REQUIRED (void stranding) resolved by a constant-size void; APPROVE. Recorded in design sections 17 to 19. |
 | Step 7 change review (financial, tenant, public contract) | APPROVE WITH CONDITIONS. Settlement proposals reuse the sequence pin, digest and lost-right close; approval reruns the dry run, binding and reference; voided contracts skip binding, reference and grace; the policy guard now treats a capture's `to_exclusive` as exclusive without allowing a policy inside a captured period; deviations 1-7 accepted. |
 | Step 8 change review (financial, public contract) | APPROVE WITH CONDITIONS, then PASS on bounded re-review. Tenant isolation, the term-binding check with approval recheck under the domain lock, the cursor marks and the published digest definitions hold; pre-merge OpenAPI gaps (detail period parameters, record, terms and impact schemas, 422 fields), registry errors answering 503 and cross-contract cursors were fixed; `term_end` on the detail moves to step 9 (deviation 4). |
+| Step 10 QA and domain verification (independent, read-only) | Recorded in [verification.md](verification.md). AUD-QA-02, the lifecycle side of REV01, the two-person flows and the section 3 decisions hold. D1 (a binding to a voided contract was still offered and consumable) and D2 (replay accepted a proposal-less settlement by a member) were fixed after QA, with no cutover marker. D3 (fixture gap) and D4 (truncated regression log, rerun with the full log) are recorded; NOT_RUN items name their owning tickets. |
 | Step 9 design review (ui-designer, source only) | FIX (B1 approver stale wording, B2 rights summary, B3 focusable stale-blocked controls, B4 fingerprint overflow), then a new B5 (dead propose button for view-only readers), then PASS WITH NOTES on bounded re-review. Notes N1-N11 applied. Owner screen verification is pending in HYB-451 and is not claimed. |
 | Step 6b change review (financial, tenant, public contract) | APPROVE WITH CONDITIONS. No retroactive billing from policy or change approvals; sequence pinning race-free; two-person integrity, tenant scoping and the binding exemption pass; deviations 1-6 accepted; the `cycle` read now means the cycle in force today. |
 | Step 6a change review (financial, tenant, public contract) | APPROVE WITH CONDITIONS. Two-person start, void (no fail-open, terminal, bills nothing), AppendPlain compatibility, renew R19 boundaries, UTC today and horizon, and tenant scoping of the proposals read pass; deviations 1-5 accepted. |
@@ -88,7 +89,7 @@ updated: 2026-12-03
 - **HYB-205.** Before rating consumes `ProrateAt`: policy `from` also after the last issued document period; revision changes on periods captured in advance produce an approved correction, not a re-bill; the capture-based guard reads persisted state.
 **Conditions carried from step 7:**
 
-- **Before the HYB-179 close.** Replay refuses a proposal-less `WriteSettle`, `WritePolicy` or first-write start batch unless the actor is the seed actor or the record precedes a recorded cutover; document that change and renew events rest on live two-person enforcement because the record alone cannot classify them.
+- **Before the HYB-179 close.** Replay refuses a proposal-less `WriteSettle`, `WritePolicy` or first-write start batch unless the actor is the seed actor or the record precedes a recorded cutover; document that change and renew events rest on live two-person enforcement because the record alone cannot classify them. Met in step 10 without a cutover marker, and tightened on step 10 review: a proposal-less batch with a change event is refused too, because no single-person command emits one, so only renew rests on live enforcement; the seed exemption is limited to the leading seed batch and its kinds. See [verification.md](verification.md), "Fixes after QA".
 - **Step 8.** OpenAPI and command contract: `contract.settle` becomes a proposal; the settle family's `proposal` field, `contract_sequence`, `grace_until`, the `proposal_pending` and `proposal_limit` hints and `viewer_may_withdraw`; the settle digest definition or a rule that clients echo digests unchanged; the step 6b `cycle` meaning.
 - **Step 9.** O03 settlement proposal and approval wording, the grace day, the voided-contract path and hidden actions, through the terminology guide in English, Korean and Arabic; owner screen verification (HYB-451).
 - **Step 10.** AUD-QA-02 settlement situations through the API, including a reference purged and a binding broken between proposal and approval, and settlement inside the grace period.

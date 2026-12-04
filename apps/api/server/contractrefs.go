@@ -42,12 +42,20 @@ func (l lifecycleRefs) Ref(workspace, contract string, day contracts.Day) (Contr
 	return ref, nil
 }
 
-func (a *financialIssuance) requireIssuableContract(workspace, contract string) error {
+func (a *financialIssuance) issuableContract(workspace, contract string) (bool, error) {
 	ref, err := a.server.contractRefs().Ref(workspace, contract, contractToday(a.server.clock()))
+	if err != nil {
+		return false, err
+	}
+	return ref.Known && !ref.Voided, nil
+}
+
+func (a *financialIssuance) requireIssuableContract(workspace, contract string) error {
+	issuable, err := a.issuableContract(workspace, contract)
 	if err != nil {
 		return err
 	}
-	if !ref.Known || ref.Voided {
+	if !issuable {
 		return commands.Fail(commands.PrerequisiteFailed)
 	}
 	return nil

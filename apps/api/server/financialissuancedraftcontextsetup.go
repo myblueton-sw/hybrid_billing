@@ -119,6 +119,13 @@ func (a *financialIssuance) contextBindingChoices(c financialIssuanceConfigurati
 		if p.State == "pending" || date < p.Binding.From || date > termBindingEnd(p.Binding.To) {
 			continue
 		}
+		issuable, err := a.issuableContract(c.Workspace, p.Binding.Contract)
+		if err != nil {
+			return nil, err
+		}
+		if !issuable {
+			continue
+		}
 		coverage, err := a.configuredCoverage(c, id, p.Digest, at)
 		if err != nil {
 			return nil, err

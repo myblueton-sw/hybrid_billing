@@ -189,6 +189,17 @@ func damageContractJournal(t *testing.T, dir string, damage func([]byte) []byte)
 	}
 }
 
+func rewriteContractJournal(t *testing.T, dir string, change func(int, appendjournal.Entry) any) {
+	t.Helper()
+	entries := contractJournalEntries(t, dir)
+	if err := os.RemoveAll(filepath.Join(dir, contractJournalDir)); err != nil {
+		t.Fatal(err)
+	}
+	for index, entry := range entries {
+		appendContractRecord(t, dir, entry.Kind, change(index, entry))
+	}
+}
+
 func TestADamagedOrUnreplayableContractsJournalStopsTheStart(t *testing.T) {
 	suspend := func(dir string) contractEntry {
 		entries := contractJournalEntries(t, dir)
@@ -255,10 +266,15 @@ func TestADamagedOrUnreplayableContractsJournalStopsTheStart(t *testing.T) {
 		}},
 		"revisions naming parties the installation does not hold": {change: func(c *Config) { c.Seed = SeedNone }, names: "sample-contract-01"},
 		"a missing billing profile": {damage: func(t *testing.T, dir string) {
-			first := contractCommandOf(t, contractJournalEntries(t, dir)[1])
-			first.Op.Contract, first.Contract.Profile, first.Revisions = "sample-contract-77", "missing-profile", nil
-			appendContractRecord(t, dir, recordContractCommand, first)
-		}, names: "sample-contract-77"},
+			rewriteContractJournal(t, dir, func(index int, entry appendjournal.Entry) any {
+				if index != 1 {
+					return entry.Body
+				}
+				first := contractCommandOf(t, entry)
+				first.Contract.Profile = "missing-profile"
+				return first
+			})
+		}, names: "sample-contract-01"},
 	}
 	reasons := map[string]string{"a flipped byte": "does not verify", "a torn tail": "shorter than its confirmed head", "no settings record": "not the settings record",
 		"an unknown record kind": "an unknown record kind", "an unknown field": "unknown field", "a command without an actor": "without an actor",

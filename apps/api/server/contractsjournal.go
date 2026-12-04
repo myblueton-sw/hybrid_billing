@@ -141,7 +141,7 @@ func (j *contractJournal) maximum(entry contractEntry) int {
 	switch {
 	case len(entry.Revisions) > 0, entry.Proposal != nil && entry.Proposal.Terms != nil:
 		return contractTermsMaximum
-	case entry.Contract != nil, entry.Proposal != nil && entry.Proposal.Start != nil:
+	case entry.Contract != nil, entry.Proposal != nil && (entry.Proposal.contents() > 0 || entry.Op != nil):
 		return contractStartMaximum
 	case entry.Op == nil:
 		return contractSmallMaximum
@@ -367,7 +367,7 @@ func (s *Server) replayContractEntry(entry contractEntry) error {
 		return fmt.Errorf("the first write of %s carries no metadata", op.Contract)
 	case op != nil && op.Record.Sequence > 1 && s.contracts.get(op.Workspace, op.Contract) == nil:
 		return fmt.Errorf("a write of %s before its first write", op.Contract)
-	case op != nil && entry.Proposal != nil && (entry.Proposal.Kind != proposalStart || entry.Proposal.Decision != proposalApproved):
+	case op != nil && entry.Proposal != nil && !entry.Proposal.amendsLifecycle():
 		return fmt.Errorf("a proposal decision in a lifecycle write of %s", op.Contract)
 	case op == nil && entry.Proposal == nil:
 		return errors.New("a command without a lifecycle write or a proposal decision")

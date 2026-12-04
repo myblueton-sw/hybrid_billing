@@ -47,15 +47,30 @@ type startRow struct {
 	Policy       contracts.Policy `json:"policy"`
 }
 
+type contractChangeRow struct {
+	Sequence  uint64 `json:"contract_sequence"`
+	From      string `json:"from"`
+	Revision  uint64 `json:"revision"`
+	TermEnd   string `json:"term_end"`
+	EventKind string `json:"event_kind"`
+}
+
+type contractPolicyRow struct {
+	Sequence uint64           `json:"contract_sequence"`
+	Policy   contracts.Policy `json:"policy"`
+}
+
 type proposalRow struct {
-	Kind          string         `json:"kind"`
-	State         string         `json:"state"`
-	Digest        string         `json:"digest"`
-	Proposer      string         `json:"proposer"`
-	ProposerLogin string         `json:"proposer_login"`
-	MayApprove    bool           `json:"viewer_may_approve"`
-	Terms         termsChangeRow `json:"terms"`
-	Start         *startRow      `json:"start,omitzero"`
+	Kind          string             `json:"kind"`
+	State         string             `json:"state"`
+	Digest        string             `json:"digest"`
+	Proposer      string             `json:"proposer"`
+	ProposerLogin string             `json:"proposer_login"`
+	MayApprove    bool               `json:"viewer_may_approve"`
+	Terms         termsChangeRow     `json:"terms"`
+	Start         *startRow          `json:"start,omitzero"`
+	Change        *contractChangeRow `json:"change,omitzero"`
+	Policy        *contractPolicyRow `json:"policy,omitzero"`
 }
 
 func eligibilityOf(revision organizations.ContractRevision, id string) organizations.Decision {
@@ -129,17 +144,34 @@ func (s *Server) proposalRows(workspace, contract, viewer string, rights map[str
 		}
 		row := proposalRow{Kind: p.kind, State: p.state, Digest: p.digest, Proposer: p.proposer, ProposerLogin: s.loginOf(p.proposer),
 			MayApprove: rights[string(gate.ApproveContractChanges)] && viewer != p.proposer}
-		if p.kind == proposalStart {
+		switch p.kind {
+		case proposalStart:
 			st := p.start
 			row.Terms = s.startChange(st)
 			row.Start = &startRow{Name: st.Name, Profile: st.Profile, Revision: st.Revision, From: st.From.String(), Continuation: st.Continuation,
 				TermEnd: st.TermEnd.String(), Policy: st.Policy}
-		} else {
+		case proposalChange:
+			c := p.change
+			row.Terms = s.changeView(s.heldEvents(workspace, contract), c)
+			row.Change = &contractChangeRow{Sequence: c.Sequence, From: c.From.String(), Revision: c.Revision, TermEnd: c.TermEnd.String(), EventKind: string(c.event("").Kind)}
+		case proposalPolicy:
+			row.Terms = termsChangeRow{Components: []eligibilityRow{}}
+			row.Policy = &contractPolicyRow{Sequence: p.policy.Sequence, Policy: p.policy.Policy}
+		default:
 			row.Terms = s.termsChange(workspace, p.terms)
 		}
 		rows = append(rows, row)
 	}
 	return rows
+}
+
+func (s *Server) heldEvents(workspace, contract string) []contracts.Event {
+	seq, err := s.lifecycles.Sequence(workspace, contract)
+	if err != nil {
+		return nil
+	}
+	events, _ := s.lifecycles.Lifecycle(workspace, contract, seq)
+	return events
 }
 
 type contractProposalsPage struct {

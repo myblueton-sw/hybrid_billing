@@ -266,7 +266,7 @@ func (s *Server) proposedStartReplays(entry contractEntry, pending *contractProp
 	switch {
 	case pending != nil:
 		return errors.New("a second pending proposal")
-	case p.Start == nil || p.Terms != nil || len(entry.Revisions) > 0 || entry.Op != nil:
+	case p.Start == nil || p.contents() != 1 || len(entry.Revisions) > 0 || entry.Op != nil:
 		return errors.New("a start proposal without its content or with a revision or a lifecycle write")
 	case p.Start.Workspace != p.Workspace || p.Start.Contract != p.Contract:
 		return errors.New("a start of another contract")

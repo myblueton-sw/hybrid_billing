@@ -6,7 +6,7 @@ import { offerFor, shortDigest, validAsset, validDay } from "./interval-model";
 import { Code, Stamp, Worded } from "./parts";
 import { recordStateWords, resultWords, standingWords } from "./words";
 
-const cols = (widths: number[]) => <colgroup>{widths.map((w, n) => <col key={n} className={"vm-w" + w} />)}</colgroup>;
+export const cols = (widths: number[]) => <colgroup>{widths.map((w, n) => <col key={n} className={"vm-w" + w} />)}</colgroup>;
 
 export function Fingerprint({ l, digest }: { l: Locale; digest: string }) {
   return (
@@ -90,7 +90,7 @@ export function Awaiting({ l, zone, data, me, rights, opened, onToggle, button, 
   );
 }
 
-function Field({ label, value, hint, error, set }: { label: string; value: string; hint: string; error: string; set: (v: string) => void }) {
+export function Field({ label, value, hint, error, set }: { label: string; value: string; hint: string; error: string; set: (v: string) => void }) {
   const id = useId();
   return (
     <div className="service-field vm-command-field">

@@ -80,6 +80,23 @@ export const standingWords: Words = {
   raw_evicted: ["Raw readings removed — record no longer usable.", "원본 측정값 삭제됨 — 더 이상 사용할 수 없는 기록입니다.", "أُزيلت القراءات الأولية — لم يعد السجل صالحاً للاستخدام."],
 };
 
+export const blockerWords: Words = {
+  ...reasonWords,
+  aggregate_overlap: ["Overlaps another attribution record of this host", "이 호스트의 다른 귀속 기록과 겹침", "يتداخل مع سجل إسناد آخر لهذا المضيف"],
+  host_incomplete: ["Host energy incomplete or no approved daily usage record", "호스트 에너지가 불완전하거나 승인된 일별 사용 기록 없음", "طاقة المضيف غير مكتملة أو لا يوجد سجل استخدام يومي معتمد"],
+  host_capacity_unknown: ["Host configuration incomplete", "호스트 구성이 불완전함", "تكوين المضيف غير مكتمل"],
+  vm_incomplete: ["A VM on the host has no usable daily usage record", "호스트의 VM에 사용 가능한 일별 사용 기록 없음", "جهاز افتراضي على المضيف بلا سجل استخدام يومي صالح"],
+  organisation_unmapped: ["An organisation key is not mapped", "조직 키가 매핑되지 않음", "مفتاح مؤسسة غير مربوط"],
+  facts_changed: ["Facts changed since the daily usage record", "일별 사용 기록 이후 사실이 바뀜", "تغيّرت الحقائق منذ سجل الاستخدام اليومي"],
+  superseded_pending: ["Needs action: Changed after recording — record the day again.", "조치 필요: 기록 후 변경됨 — 날짜를 다시 기록하세요.", "يلزم إجراء: تغيّر بعد التسجيل — سجّل اليوم مرة أخرى."],
+  dependency_unavailable: ["A required check is unavailable right now", "필요한 확인을 지금 사용할 수 없음", "فحص مطلوب غير متاح الآن"],
+};
+
+export const useStateWords: Words = {
+  active: ["In use", "사용 중", "قيد الاستخدام"],
+  released: ["Released", "해제됨", "مُحرَّر"],
+};
+
 export function word(l: Locale, words: Words, code: string, values: Record<string, string> = {}): string | null {
   const w = words[code];
   if (!w) return null;

@@ -801,7 +801,10 @@ export type CommandId =
   | "reconciliation.reconcile_profile_withdraw"
   | "vmhistory.aggregate_propose"
   | "vmhistory.aggregate_approve"
-  | "vmhistory.aggregate_withdraw";
+  | "vmhistory.aggregate_withdraw"
+  | "vmhistory.attribution_record"
+  | "vmhistory.energy_take"
+  | "vmhistory.energy_release";
 
 export type Outcome = { status: string; state: string; job_id: string; revision?: string; fields: Record<string, string> };
 

@@ -3,6 +3,7 @@ package formula
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -165,8 +166,10 @@ func (c *testClock) add(d time.Duration) {
 
 var start = time.Date(2026, 11, 13, 9, 0, 0, 0, time.UTC)
 
+var today = time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC)
+
 func registryLimits() RegistryLimits {
-	return RegistryLimits{Limits: testLimits(), Sets: 3, Revisions: 6, History: 2, Page: 3}
+	return RegistryLimits{Limits: testLimits(), Sets: 3, Revisions: 6, History: 2, Page: 3, Subjects: 10, TextBytes: MaxTextBytes}
 }
 
 func open(t testing.TB) (*Registry, *testClock) {
@@ -181,12 +184,39 @@ func open(t testing.TB) (*Registry, *testClock) {
 
 const digestA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
+const digestB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
 func plain(amount string) Set {
 	return setOf(vars(decl("cost", usd)), fm("price", usd, op(NodeMul, vr("cost"), con(amount, number))))
 }
 
-func full(epoch int) Impact {
-	return Impact{Manifest: "m-1", ManifestDigest: digestA, Epoch: epoch, Coverage: CoverageFull, Evaluated: 10, Changed: 4}
+func counted(epoch, changed, without, failed int) Impact {
+	impact := Impact{Manifest: "m-1", ManifestDigest: digestA, Epoch: epoch, Coverage: CoverageFull, Evaluated: 10,
+		Changed: changed, WithoutValue: without, Failed: failed, ResultDigest: digestB, Currency: "USD", Requester: "requester"}
+	total := 0
+	for index := 1; index <= changed; index++ {
+		impact.Differences = append(impact.Differences, Difference{Subject: fmt.Sprintf("c-%d", index), SubjectDigest: digestA, State: DifferenceChanged,
+			Baseline: "10", New: strconv.Itoa(10 + index), Delta: strconv.Itoa(index)})
+		total += index
+	}
+	for index := 1; index <= without+failed; index++ {
+		state := DifferenceWithout
+		if index > without {
+			state = DifferenceFailed
+		}
+		impact.Differences = append(impact.Differences, Difference{Subject: fmt.Sprintf("w-%d", index), SubjectDigest: digestA, State: state, Baseline: "10"})
+	}
+	if len(impact.Differences) > impact.Evaluated {
+		impact.Evaluated = len(impact.Differences)
+	}
+	impact.Absolute = strconv.Itoa(total)
+	return impact
+}
+
+func full(epoch int) Impact { return counted(epoch, 4, 0, 0) }
+
+func grant(approver, request, subject string) Approval {
+	return Approval{Request: request, RequestDigest: digestA, Policy: "policy-1", Requester: "requester", Approvers: []string{approver}, Subject: subject, Amount: "1000"}
 }
 
 func drafted(t testing.TB, r *Registry, number int, amount string) {
@@ -208,7 +238,7 @@ func impacted(t testing.TB, r *Registry, number int, amount string) string {
 	t.Helper()
 	checked(t, r, number, amount)
 	active, _ := r.Active("ws", "set")
-	view, err := r.RecordImpact("ws", "set", number, full(active.Epoch))
+	view, err := r.RecordImpact("ws", "set", number, "worker", full(active.Epoch))
 	if err != nil {
 		t.Fatalf("impact %d: %v", number, err)
 	}
@@ -218,7 +248,7 @@ func impacted(t testing.TB, r *Registry, number int, amount string) string {
 func approved(t testing.TB, r *Registry, number int, amount string) {
 	t.Helper()
 	subject := impacted(t, r, number, amount)
-	if _, err := r.RecordApproval("ws", "set", number, "approver", "ref-1", subject); err != nil {
+	if _, err := r.RecordApproval("ws", "set", number, grant("approver", "ref-1", subject)); err != nil {
 		t.Fatalf("approval %d: %v", number, err)
 	}
 }
@@ -226,7 +256,7 @@ func approved(t testing.TB, r *Registry, number int, amount string) {
 func activated(t testing.TB, r *Registry, number int, amount string) {
 	t.Helper()
 	approved(t, r, number, amount)
-	if _, err := r.Activate("ws", "set", number); err != nil {
+	if _, err := r.Activate("ws", "set", number, "activator", today); err != nil {
 		t.Fatalf("activate %d: %v", number, err)
 	}
 }

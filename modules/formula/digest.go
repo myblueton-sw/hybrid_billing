@@ -97,7 +97,18 @@ func contentDigest(set Set) string {
 	return p.hex()
 }
 
-func subjectDigest(workspace, set string, revision int, content string, impact Impact) string {
+func limitsDigest(profileID, profileRevision string, limits Limits) string {
+	p := printer{sum: sha256.New()}
+	p.field(limitsLabel)
+	p.field(profileID)
+	p.field(profileRevision)
+	for _, value := range []int{limits.Variables, limits.Formulas, limits.Nodes, limits.Depth, limits.Digits, limits.Rows, limits.Work} {
+		p.number(value)
+	}
+	return p.hex()
+}
+
+func subjectDigest(workspace, set string, revision int, content, limits string, impact Impact) string {
 	p := printer{sum: sha256.New()}
 	p.field(subjectLabel)
 	p.field(workspace)
@@ -112,6 +123,20 @@ func subjectDigest(workspace, set string, revision int, content string, impact I
 	p.number(impact.Changed)
 	p.number(impact.WithoutValue)
 	p.number(impact.Failed)
+	p.field(impact.ResultDigest)
+	p.field(impact.Currency)
+	p.field(impact.Absolute)
+	p.field(impact.Requester)
+	p.field(limits)
+	p.number(len(impact.Differences))
+	for _, difference := range impact.Differences {
+		p.field(difference.Subject)
+		p.field(difference.SubjectDigest)
+		p.field(difference.State)
+		p.field(difference.Baseline)
+		p.field(difference.New)
+		p.field(difference.Delta)
+	}
 	return p.hex()
 }
 

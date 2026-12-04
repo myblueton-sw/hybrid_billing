@@ -451,3 +451,149 @@ Public-contract and security review of 02240d36 (with the follow-up tests): APPR
 
 - **Step 4.** The journal draft record carries the canonical print; `Restore` re-parses it with the recorded `textBytes` and limits, not the current ones, and requires the same content digest.
 - **Step 6.** `formula.draft` accepts text only, and any tree path applies `len(Print(set)) <= formula_text_bytes`; `formula.parse` and `draft` return only the code and offset of a `SyntaxError`, in responses and logs; `textBytes` comes from `formula_text_bytes`, and the 4,096 command value cap is not raised for this field; the command contract tests pin the error codes and offsets.
+
+# Step 4a. Registry v2 rules
+
+Author's verification on 2026-12-03, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb2074`, branch `feat/HYB-207-step4` from main `6266869f`. Step 4b, the format (`Op`, `Restore`, pins), was not started. 4a alone changes about 1,600 lines, so the two together would exceed the step size. The independent financial and DBA review has not run yet.
+
+## What changed
+
+- **`types.go`:**
+  - `Difference{Subject, SubjectDigest, State, Baseline, New, Delta}` with the states `changed`, `without_value` and `failed`.
+  - `Impact` gains `ResultDigest`, `Currency`, `Absolute`, `Requester` and `Differences`.
+  - `Approval` is now `{Request, RequestDigest, Policy, Requester, Approvers, Subject, Amount, At}`.
+  - `ImpactRecord` gains `RecordedBy`, `ResetBy` and `ResetAt`.
+  - `RevisionView` gains `Limits`, `ProfileID`, `ProfileRevision`, `ActivatedBy`, `EffectiveFrom` and `WithdrawnBy`.
+  - `RegistryLimits` gains `Subjects` (1 to 100,000) and `TextBytes` (256 to 4,096).
+- **Signatures:**
+  - `RecordImpact(ws, set, n, actor, impact)`
+  - `RecordApproval(ws, set, n, approval)`
+  - new `ResetApproval(ws, set, n, actor)`
+  - `Activate(ws, set, n, actor, effectiveFrom)`
+  - `Withdraw(ws, set, n, actor, reason)`
+- **`Draft`** refuses with `ErrLimit` a set whose canonical print exceeds `TextBytes`.
+- **`RunCheck`** stores the limits and profile identity it checked under, and returns `ErrInvalid` without recording anything when `compile` fails internally (step 1 review condition).
+- **New files:** `impact.go` holds impact validation and `RecordImpact`; `approval.go` holds approval, reset, activation and withdrawal.
+
+## Rules
+
+- **Impact.** In order, a call is refused:
+  1. `ErrInvalid` for a malformed header. The header fields are the counts (`changed + without + failed <= evaluated`), result digest, currency, requester and actor.
+  2. `ErrLimit` when there are more differences than `Subjects`, before any entry is read.
+  3. `ErrInvalid` for a malformed entry. Each entry needs a valid, unique subject and a subject digest. Its baseline must be readable under the registry profile. A `changed` entry must have readable `New` and `Delta` with `New − Baseline = Delta` exactly and `Delta ≠ 0`. The other states must have empty `New` and `Delta`. The per-state counts must equal `Changed`, `WithoutValue` and `Failed`. `Absolute` must equal the exact sum of the absolute deltas.
+  4. Then not found, repeat, conflict, rejected and history limit, as in HB-206.
+  - An identical repeat by another actor is `ErrConflict`.
+  - A replaced impact goes to the history without its differences; its counts, subject and actors are kept.
+- **Subject `formula_approval_subject_v2`.** It prints:
+  - the v1 fields;
+  - result digest, currency, absolute and requester;
+  - the recorded-limits digest (`formula_recorded_limits_v1`: profile ID, profile revision and the seven `Limits` values);
+  - the count of differences and each difference's six fields in order.
+- **Approval.**
+  - `ErrInvalid` for a malformed request, request digest, policy, requester or subject; for zero, duplicate or more than three approvers; or for an amount that is not readable and positive.
+  - `ErrRejected` when the state is not `impact_recorded`, for an impact of another epoch, a sample, a `without_value` or `failed` entry, another subject, a requester other than the impact's, or any approver who is the author or the requester.
+  - An identical repeat writes nothing. A difference in any field, approver order included, is `ErrConflict`.
+- **`ResetApproval`.** It applies only to `approval_recorded` in the current epoch; anything else is `ErrRejected`. It is `ErrLimit` when the history is full. It moves the record to the history with `ResetBy` and `ResetAt` and without differences. The impact in force, its subject and its differences stay, so a new approval of the same subject is accepted.
+- **`Activate`.**
+  - Any repeat on an active revision with a different actor or date is `ErrConflict`.
+  - The effective-from date must be a UTC midnight from today (by the UTC date of the registry clock) to today + 3,660 days, else `ErrInvalid`. A time at midnight in another location, even the same instant, is refused.
+  - The author is `ErrRejected`.
+  - A superseded revision keeps its actor and date.
+- **`Withdraw`.** A repeat by another actor is `ErrConflict`.
+
+## Results
+
+- **New example tests** (`impact_test.go`, `approval_test.go`):
+  - Every refusal above, alone.
+  - The limit at and beyond `Subjects`, ahead of a malformed entry but after a malformed header.
+  - The v2 subject printed by hand, including a negative delta, and a v1 print never matching it.
+  - The subject changing with each new field, the order of differences, `Rows`, `Work` and the profile.
+  - A check under changed registry limits records them for that revision only, and the subject carries each revision's own recorded limits.
+  - A draft print at 256 and 257 bytes.
+  - Three approvers, and copies that never share slices.
+  - `ResetApproval` from all nine states, with its history entry, a second reset, a new approval after a reset, and the full history.
+  - Activation:
+    - the effective-date bounds (yesterday, not midnight, KST midnight, UTC midnight in KST, beyond 3,660 days, zero, today at the last instant, the far bound);
+    - the author refused;
+    - repeats and conflicts;
+    - actors in the views.
+- **Existing tests** were adapted to the new signatures. `TestRecordImpact` and `TestRecordApproval` were replaced by the new files. `TestStates`, the activation, withdrawal and tenant tests, the concurrency tests and the HB-206 model property pass with the new arguments.
+- **Properties:**
+  - `TestHistoriesAgainstAModel` (seed 2062, 4,000 histories of 60 steps) now includes `ResetApproval`, with its outcomes `ok`, `not_found`, `rejected` and `limit` all met. Its forced opening phase now runs revisions 1 and 2 in turn, so `superseded` is still reached.
+  - `TestDifferencesAgainstAnExactReference` (seed 2078, 5,000 impacts of up to seven differences) checks acceptance against a `math/big.Rat` reference of each delta and the sum of magnitudes, with one in four cases perturbed (absolute shifted, or one delta negated). Counts: 2,777 accepted, 2,223 refused, 3,960 with changes.
+- **Commands.**
+  - `gofmt -l modules packages` returned nothing.
+  - `go vet ./modules/...` and `go build ./...` were clean.
+  - `GOOS=linux GOARCH=386 go test -c ./modules/formula/` compiled.
+  - `go test -race -count=1 ./modules/formula/...` passed in 105.6 s.
+  - The source-scan file count moves from eight to ten.
+
+## Hand mutants
+
+A script outside the repository applied 61 mutants in place, one at a time, running `go test -count=1 ./modules/formula/` and restoring the file each time.
+
+- **First pass.** 50 were killed and 4 did not compile; the 4 were rewritten in a form that compiles and killed.
+- **Survivors.** Six survived and were killed after new tests:
+  - a baseline of a `without_value` or `failed` entry, which was not read before;
+  - an unknown state whose counts add up;
+  - a zero delta with a matching absolute;
+  - the without-value count;
+  - repeats that differ only in requester or in one entry;
+  - UTC midnight given in another location.
+- **Removed guard.** One check survived because it repeated the per-state counts: the entry count equal to `changed + without + failed`. The guard was removed, which made the unknown-state guard necessary, and that guard is now killed.
+- **Two more mutants** were added and killed: the changed and failed counts unchecked.
+- **Covered gates:**
+  - impact form, bound, entries and arithmetic;
+  - repeat and conflict;
+  - history without differences;
+  - each subject and limits field;
+  - draft print length;
+  - recorded limits in the view and in the subject;
+  - approval form, count, duplicates, amount and repeat fields;
+  - segregation of author and requester;
+  - copies;
+  - reset epoch, history, actor, state and sequence;
+  - effective-from bounds, midnight and location;
+  - activation by the author, and its repeats;
+  - withdrawal repeat.
+
+## Deviations from the design
+
+- `Amount` is in `Approval`, recorded with the request, and not in `Impact`. Design 4.6 lists `Amount` in `Impact`, but R24 as revised in round 2 fixes it at request time, outside the impact subject.
+- Subject v2 also prints every recorded difference, not only the result digest. The module cannot recompute the server's result digest, because unchanged subjects are not stored. Printing the entries binds what the registry holds to the approved subject.
+- `RegistryLimits.TextBytes` is new. `Draft` enforces the print length, so step 4b's `Restore` can re-parse the draft print under the recorded value (step 3 review condition).
+- `RunCheck` takes no actor; the journal envelope records the actor in step 6.
+- Approval requires the impact's requester as `Approval.Requester`; the server condition in design 4.8 becomes a module refusal.
+- Refusal kinds: an effective-from date out of range is `ErrInvalid`, checked after the lookup because it depends on the clock. Approvers equal to the author or requester are `ErrRejected`.
+- The step 2b condition is met in part. Limits are stored per revision and used for the subject, and compiled revisions keep theirs. A changed limit is exercised by setting the registry's limits inside the test; the settings path, a restart restoring under new limits, belongs to step 4b.
+
+## Not verified
+
+- Step 4b: `Op`, `Restore`, the draft print re-parsed under the recorded `TextBytes` and limits, encoding pins, journal-prefix and forged-op properties.
+- The `RunCheck` `ErrInvalid` path, which is unreachable: `compile` reports an internal error only when `exact.Of` refuses a parsed decimal.
+- The full `go test ./...` and the server suite. Nothing outside `modules/formula` imports it; `go build ./...` passes.
+- Operating systems other than macOS, and running on 32-bit; only the `linux/386` test build was checked.
+- The independent financial and DBA review.
+
+### Step 4a review outcome
+
+Financial and DBA review of 03f87363: APPROVE WITH CONDITIONS, with no blocking issues. Impact amounts are exact, and separation of duties matches R8. No two different impacts can share a subject digest, because every field is length-prefixed. A reset cannot let a stale impact be approved. Activation dates are bounded. All seven deviations are accepted.
+
+**Recorded before merge.**
+
+- An Absolute or sum that overflows the profile's result bound is refused as `ErrInvalid`. This is safe but unexplained.
+- Only the impact in force keeps its differences; history drops them. The journal must therefore keep them, or a historical subject digest cannot be recomputed.
+- Profile identity in the limits digest relies on the convention that the profile revision is bumped whenever the profile changes.
+
+**Conditions.**
+
+- **4b.** Re-parse the canonical print under each revision's recorded limits and profile, and test a limits change after check.
+- **5 and 6.**
+  - Map an overflowing Absolute or sum to a distinct, explained refusal.
+  - The journal records the actor of check, impact, reset, activate and withdraw, and stores impacts as a header plus parts of 250 differences.
+  - Pin the subject v2 and limits v1 encodings, and prove that replay recomputes the same subject digest.
+  - Enforce the impact-room reservation (4.9) before a 100,000-subject impact, and measure its size and memory at the limit.
+- **8 and 9.**
+  - `request_approval` requires the actor to be the impact's requester, recomputes the manifest, refuses mixed currencies, and takes the Amount as the top authority limit.
+  - `activate` checks epoch, subject and manifest under one lock before `approvals.Execute`, and computes `effective_from` in UTC.
+  - A revision that is not active is withdrawn only by holders of `author_formulas`.

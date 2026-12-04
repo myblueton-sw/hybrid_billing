@@ -433,9 +433,11 @@ func TestHistoriesAgainstAModel(t *testing.T) {
 			m := model[number]
 			var err error
 			want := "ok"
-			operation := []string{"draft", "check", "impact", "impact", "approval", "approval", "activate", "activate", "withdraw", "evaluate"}[random.Intn(10)]
-			if step < 12 && random.Intn(2) == 0 {
+			operation := []string{"draft", "check", "impact", "impact", "approval", "approval", "activate", "activate", "withdraw", "evaluate", "reset"}[random.Intn(11)]
+			if step < 20 && random.Intn(4) != 0 {
 				operation = []string{"draft", "check", "impact", "approval", "activate"}[step%5]
+				number = 1 + (step/5)%2
+				m = model[number]
 			}
 			before, beforeErr := r.Active("ws", "set")
 			switch operation {
@@ -473,26 +475,27 @@ func TestHistoriesAgainstAModel(t *testing.T) {
 				_, err = r.RunCheck("ws", "set", number)
 			case "impact":
 				impact := full(epoch)
+				broken := false
 				switch random.Intn(10) {
 				case 0:
 					impact.Epoch = random.Intn(4)
 				case 1:
 					impact.Coverage = CoverageSample
 				case 2:
-					impact.WithoutValue = 1
+					impact = counted(epoch, 4, 1, 0)
 				case 3:
-					impact.Failed = 2
+					impact = counted(epoch, 4, 0, 2)
 				case 4:
-					impact.Changed = 11
+					impact.Changed, broken = 11, true
 				case 5:
-					impact.Changed = random.Intn(3)
+					impact = counted(epoch, random.Intn(3), 0, 0)
 				}
 				switch {
-				case impact.Changed > impact.Evaluated:
+				case broken:
 					want = "invalid"
 				case m == nil:
 					want = "not_found"
-				case m.impact != nil && *m.impact == impact:
+				case m.impact != nil && sameImpact(*m.impact, impact):
 				case m.impact != nil && m.approval != nil && m.impact.Epoch == epoch:
 					want = "conflict"
 				case (m.state != "checked" && m.state != "impact_recorded" && m.state != "approval_recorded") || impact.Epoch != epoch:
@@ -506,7 +509,7 @@ func TestHistoriesAgainstAModel(t *testing.T) {
 					m.impact, m.approval, m.state = &impact, nil, "impact_recorded"
 					sequence++
 				}
-				_, err = r.RecordImpact("ws", "set", number, impact)
+				_, err = r.RecordImpact("ws", "set", number, "worker", impact)
 			case "approval":
 				approver := []string{"approver", "approver", "author", "second"}[random.Intn(4)]
 				subject := digestA
@@ -527,7 +530,7 @@ func TestHistoriesAgainstAModel(t *testing.T) {
 					m.approval, m.state = &given, "approval_recorded"
 					sequence++
 				}
-				_, err = r.RecordApproval("ws", "set", number, approver, "ref-1", subject)
+				_, err = r.RecordApproval("ws", "set", number, grant(approver, "ref-1", subject))
 			case "activate":
 				switch {
 				case m == nil:
@@ -543,7 +546,7 @@ func TestHistoriesAgainstAModel(t *testing.T) {
 					epoch++
 					sequence++
 				}
-				_, err = r.Activate("ws", "set", number)
+				_, err = r.Activate("ws", "set", number, "activator", today)
 			case "withdraw":
 				reason := []string{"mistake", "mistake", "stopped", "none"}[random.Intn(4)]
 				switch {
@@ -562,7 +565,21 @@ func TestHistoriesAgainstAModel(t *testing.T) {
 					m.state, m.reason = "withdrawn", reason
 					sequence++
 				}
-				_, err = r.Withdraw("ws", "set", number, reason)
+				_, err = r.Withdraw("ws", "set", number, "withdrawer", reason)
+			case "reset":
+				switch {
+				case m == nil:
+					want = "not_found"
+				case m.state != "approval_recorded" || m.impact.Epoch != epoch:
+					want = "rejected"
+				case m.history >= 2:
+					want = "limit"
+				default:
+					m.approval, m.state = nil, "impact_recorded"
+					m.history++
+					sequence++
+				}
+				_, err = r.ResetApproval("ws", "set", number, "server")
 			case "evaluate":
 				switch {
 				case m == nil:
@@ -615,14 +632,14 @@ func TestHistoriesAgainstAModel(t *testing.T) {
 					t.Fatalf("history %d step %d: the digest of %d changed", history, step, other)
 				}
 				if view.Impact != nil {
-					if view.Impact.Impact != *expected.impact || (view.Impact.Approval == nil) != (expected.approval == nil) || view.Current != (expected.impact.Epoch == epoch) {
+					if !sameImpact(view.Impact.Impact, *expected.impact) || (view.Impact.Approval == nil) != (expected.approval == nil) || view.Current != (expected.impact.Epoch == epoch) {
 						t.Fatalf("history %d step %d: the impact of %d is %+v, the model %+v", history, step, other, view.Impact, expected.impact)
 					}
 				}
 				if view.State == "active" {
 					actives++
 					approval := view.Impact.Approval
-					if after.Revision != other || after.Digest != view.Digest || approval == nil || approval.Approver == view.Author || approval.Subject != view.Impact.Subject ||
+					if after.Revision != other || after.Digest != view.Digest || approval == nil || approval.Approvers[0] == view.Author || view.ActivatedBy == view.Author || approval.Subject != view.Impact.Subject ||
 						view.Impact.Impact.Coverage != CoverageFull || view.Impact.Impact.WithoutValue != 0 || view.Impact.Impact.Failed != 0 || view.Impact.Impact.Epoch >= after.Epoch {
 						t.Fatalf("history %d step %d: revision %d is active as %+v", history, step, other, view)
 					}
@@ -641,6 +658,7 @@ func TestHistoriesAgainstAModel(t *testing.T) {
 		"activate ok", "activate not_found", "activate rejected",
 		"withdraw ok", "withdraw invalid", "withdraw not_found", "withdraw conflict",
 		"evaluate ok", "evaluate not_found", "evaluate rejected",
+		"reset ok", "reset not_found", "reset rejected", "reset limit",
 		"state draft", "state check_failed", "state checked", "state impact_recorded", "state approval_recorded", "state active", "state superseded", "state withdrawn",
 	}
 	for _, name := range expected {
@@ -663,7 +681,7 @@ func TestConcurrentActivation(t *testing.T) {
 			go func(index int) {
 				defer group.Done()
 				<-gate
-				_, err := r.Activate("ws", "set", index+1)
+				_, err := r.Activate("ws", "set", index+1, "activator", today)
 				outcomes[index] = kind(err)
 			}(index)
 		}
@@ -691,19 +709,19 @@ func TestAnApprovalBesideAnActivation(t *testing.T) {
 		go func() {
 			defer group.Done()
 			<-gate
-			_, activation = r.Activate("ws", "set", 1)
+			_, activation = r.Activate("ws", "set", 1, "activator", today)
 		}()
 		go func() {
 			defer group.Done()
 			<-gate
-			_, approval = r.RecordApproval("ws", "set", 2, "approver", "ref-1", subject)
+			_, approval = r.RecordApproval("ws", "set", 2, grant("approver", "ref-1", subject))
 		}()
 		close(gate)
 		group.Wait()
 		if activation != nil || (kind(approval) != "ok" && kind(approval) != "rejected") {
 			t.Fatalf("activation %v, approval %v", activation, approval)
 		}
-		if _, err := r.Activate("ws", "set", 2); kind(err) != "rejected" {
+		if _, err := r.Activate("ws", "set", 2, "activator", today); kind(err) != "rejected" {
 			t.Fatalf("the second revision became active on an approval of the earlier epoch: %v", err)
 		}
 	}
@@ -731,9 +749,9 @@ func TestEvaluationBesideChanges(t *testing.T) {
 	go func() {
 		defer group.Done()
 		<-gate
-		r.Activate("ws", "set", 2)
-		r.Withdraw("ws", "set", 1, "replaced")
-		r.Withdraw("ws", "set", 2, "stopped")
+		r.Activate("ws", "set", 2, "activator", today)
+		r.Withdraw("ws", "set", 1, "withdrawer", "replaced")
+		r.Withdraw("ws", "set", 2, "withdrawer", "stopped")
 	}()
 	close(gate)
 	group.Wait()
@@ -766,7 +784,7 @@ func TestTheSourceUsesNoFloatingPointRunsNothingAndHasNoComments(t *testing.T) {
 			}
 		}
 	}
-	if read != 8 {
+	if read != 10 {
 		t.Fatalf("files read: %d", read)
 	}
 }

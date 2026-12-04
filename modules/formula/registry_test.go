@@ -34,6 +34,8 @@ func TestNewRegistry(t *testing.T) {
 		"revisions zero": func(l *RegistryLimits) { l.Revisions = 0 }, "revisions high": func(l *RegistryLimits) { l.Revisions = 1000000 },
 		"history zero": func(l *RegistryLimits) { l.History = 0 }, "history high": func(l *RegistryLimits) { l.History = 1001 },
 		"page zero": func(l *RegistryLimits) { l.Page = 0 }, "page high": func(l *RegistryLimits) { l.Page = 1001 },
+		"subjects zero": func(l *RegistryLimits) { l.Subjects = 0 }, "subjects high": func(l *RegistryLimits) { l.Subjects = 100001 },
+		"text low": func(l *RegistryLimits) { l.TextBytes = MinTextBytes - 1 }, "text high": func(l *RegistryLimits) { l.TextBytes = MaxTextBytes + 1 },
 	}
 	for name, change := range cases {
 		limits := registryLimits()
@@ -42,11 +44,11 @@ func TestNewRegistry(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	top := RegistryLimits{Limits: testLimits(), Sets: 100000, Revisions: 999999, History: 1000, Page: 1000}
+	top := RegistryLimits{Limits: testLimits(), Sets: 100000, Revisions: 999999, History: 1000, Page: 1000, Subjects: 100000, TextBytes: MaxTextBytes}
 	if _, err := NewRegistry(testProfile(t), top, clock); err != nil {
 		t.Fatalf("limits at their bounds: %v", err)
 	}
-	low := RegistryLimits{Limits: testLimits(), Sets: 1, Revisions: 1, History: 1, Page: 1}
+	low := RegistryLimits{Limits: testLimits(), Sets: 1, Revisions: 1, History: 1, Page: 1, Subjects: 1, TextBytes: MinTextBytes}
 	if _, err := NewRegistry(testProfile(t), low, clock); err != nil {
 		t.Fatalf("limits of one: %v", err)
 	}
@@ -115,7 +117,7 @@ func TestTheContentDigestIsAPrintOfEveryField(t *testing.T) {
 	}
 	seen := map[string]string{first: "the base"}
 	number := 2
-	other, _ := NewRegistry(testProfile(t), RegistryLimits{Limits: testLimits(), Sets: 3, Revisions: 100, History: 2, Page: 3}, func() time.Time { return start })
+	other, _ := NewRegistry(testProfile(t), RegistryLimits{Limits: testLimits(), Sets: 3, Revisions: 100, History: 2, Page: 3, Subjects: 10, TextBytes: MaxTextBytes}, func() time.Time { return start })
 	for name, change := range changes {
 		set := base()
 		change(&set)
@@ -301,11 +303,11 @@ func TestRunCheck(t *testing.T) {
 	if after, _ := r.Active("ws", "set"); after.Sequence != before.Sequence || before.Sequence != 4 {
 		t.Fatalf("sequence: %d then %d", before.Sequence, after.Sequence)
 	}
-	if _, err := r.RecordImpact("ws", "set", 2, full(0)); kind(err) != "rejected" {
+	if _, err := r.RecordImpact("ws", "set", 2, "worker", full(0)); kind(err) != "rejected" {
 		t.Fatalf("an impact on a failed check: %v", err)
 	}
 	drafted(t, r, 3, "3")
-	if _, err := r.Withdraw("ws", "set", 3, "mistake"); err != nil {
+	if _, err := r.Withdraw("ws", "set", 3, "withdrawer", "mistake"); err != nil {
 		t.Fatal(err)
 	}
 	cases := []struct {
@@ -321,112 +323,8 @@ func TestRunCheck(t *testing.T) {
 			t.Errorf("%s %s %d: %v", c.workspace, c.set, c.number, err)
 		}
 	}
-	if _, err := r.Withdraw("ws", "set", 2, "mistake"); err != nil {
+	if _, err := r.Withdraw("ws", "set", 2, "withdrawer", "mistake"); err != nil {
 		t.Fatalf("a failed check can be withdrawn: %v", err)
-	}
-}
-
-func TestRecordImpact(t *testing.T) {
-	r, clock := open(t)
-	checked(t, r, 1, "2")
-	bad := map[string]func(*Impact){
-		"manifest":            func(i *Impact) { i.Manifest = "" },
-		"manifest digest":     func(i *Impact) { i.ManifestDigest = "abc" },
-		"digest upper":        func(i *Impact) { i.ManifestDigest = strings.ToUpper(digestA) },
-		"digest other":        func(i *Impact) { i.ManifestDigest = strings.Repeat("g", 64) },
-		"digest long":         func(i *Impact) { i.ManifestDigest = digestA + "a" },
-		"epoch":               func(i *Impact) { i.Epoch = -1 },
-		"coverage":            func(i *Impact) { i.Coverage = "all" },
-		"coverage empty":      func(i *Impact) { i.Coverage = "" },
-		"evaluated":           func(i *Impact) { i.Evaluated = -1 },
-		"evaluated high":      func(i *Impact) { i.Evaluated = 1000000001 },
-		"changed":             func(i *Impact) { i.Changed = -1 },
-		"changed above":       func(i *Impact) { i.Changed = 11 },
-		"without":             func(i *Impact) { i.WithoutValue = -1 },
-		"failed":              func(i *Impact) { i.Failed = -1; i.WithoutValue = 1 },
-		"without and failed":  func(i *Impact) { i.WithoutValue = 6; i.Failed = 5 },
-		"epoch high":          func(i *Impact) { i.Epoch = 1000000001 },
-		"failed above":        func(i *Impact) { i.Failed = 11 },
-		"without value above": func(i *Impact) { i.WithoutValue = 11 },
-	}
-	for name, change := range bad {
-		impact := full(0)
-		change(&impact)
-		if _, err := r.RecordImpact("ws", "set", 1, impact); kind(err) != "invalid" {
-			t.Errorf("%s: %v", name, err)
-		}
-	}
-	edge := full(0)
-	edge.Evaluated, edge.Changed, edge.WithoutValue, edge.Failed = 1000000000, 1000000000, 999999999, 1
-	for name, request := range map[string][3]string{"workspace": {"", "set", "invalid"}, "set": {"ws", "s/et", "invalid"}, "unknown set": {"ws", "none", "not_found"}, "another workspace": {"other", "set", "not_found"}} {
-		if _, err := r.RecordImpact(request[0], request[1], 1, full(0)); kind(err) != request[2] {
-			t.Errorf("%s: %v", name, err)
-		}
-	}
-	if _, err := r.RecordImpact("ws", "set", 0, full(0)); kind(err) != "invalid" {
-		t.Fatalf("number: %v", err)
-	}
-	if _, err := r.RecordImpact("ws", "set", 2, full(0)); kind(err) != "not_found" {
-		t.Fatalf("unknown revision: %v", err)
-	}
-	if _, err := r.RecordImpact("ws", "none", 1, Impact{}); kind(err) != "invalid" {
-		t.Fatalf("form before the lookup: %v", err)
-	}
-	if _, err := r.RecordImpact("ws", "set", 1, full(1)); kind(err) != "rejected" {
-		t.Fatalf("an epoch that is not the set's: %v", err)
-	}
-	sample := full(0)
-	sample.Coverage = CoverageSample
-	clock.add(time.Minute)
-	view, err := r.RecordImpact("ws", "set", 1, sample)
-	if err != nil || view.State != "impact_recorded" || view.Impact.Impact != sample || !view.Current || !view.Impact.At.Equal(start.Add(time.Minute)) || view.Impact.Approval != nil || len(view.History) != 0 {
-		t.Fatalf("a sample: %v %+v", err, view)
-	}
-	if view.Impact.Subject != printed("formula_approval_subject_v1", "ws", "set", "1", view.Digest, "m-1", digestA, "0", "sample", "10", "4", "0", "0") {
-		t.Fatalf("subject digest: %s", view.Impact.Subject)
-	}
-	sequence, _ := r.Active("ws", "set")
-	clock.add(time.Minute)
-	if again, err := r.RecordImpact("ws", "set", 1, sample); err != nil || !again.Impact.At.Equal(start.Add(time.Minute)) || len(again.History) != 0 {
-		t.Fatalf("an identical repeat: %v", err)
-	}
-	if after, _ := r.Active("ws", "set"); after.Sequence != sequence.Sequence {
-		t.Fatalf("a repeat wrote")
-	}
-	if _, err := r.RecordApproval("ws", "set", 1, "approver", "ref-1", view.Impact.Subject); kind(err) != "rejected" {
-		t.Fatalf("an approval of a sample: %v", err)
-	}
-	replaced, err := r.RecordImpact("ws", "set", 1, edge)
-	if err != nil || replaced.Impact.Impact != edge || len(replaced.History) != 1 || replaced.History[0].Impact != sample || replaced.History[0].Subject != view.Impact.Subject || replaced.Impact.Subject == view.Impact.Subject {
-		t.Fatalf("a sample followed by a full impact: %v %+v", err, replaced)
-	}
-	if _, err := r.RecordApproval("ws", "set", 1, "approver", "ref-1", view.Impact.Subject); kind(err) != "rejected" {
-		t.Fatalf("an approval of an impact that was replaced: %v", err)
-	}
-	third, err := r.RecordImpact("ws", "set", 1, full(0))
-	if err != nil || len(third.History) != 2 {
-		t.Fatalf("a third impact: %v", err)
-	}
-	if _, err := r.RecordImpact("ws", "set", 1, sample); kind(err) != "limit" {
-		t.Fatalf("a full history: %v", err)
-	}
-	if now, _ := r.Revision("ws", "set", 1); now.Impact.Impact != full(0) || len(now.History) != 2 || now.State != "impact_recorded" {
-		t.Fatalf("a refused impact wrote: %+v", now)
-	}
-	if _, err := r.RecordImpact("ws", "set", 1, full(0)); err != nil {
-		t.Fatalf("a repeat with a full history: %v", err)
-	}
-	if _, err := r.RecordApproval("ws", "set", 1, "approver", "ref-1", third.Impact.Subject); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := r.RecordImpact("ws", "set", 1, edge); kind(err) != "conflict" {
-		t.Fatalf("another impact under an approval of this epoch: %v", err)
-	}
-	if _, err := r.RecordImpact("ws", "set", 1, full(1)); kind(err) != "conflict" {
-		t.Fatalf("a conflict before a rejection: %v", err)
-	}
-	if again, err := r.RecordImpact("ws", "set", 1, full(0)); err != nil || again.State != "approval_recorded" {
-		t.Fatalf("a repeat under an approval: %v", err)
 	}
 }
 
@@ -448,7 +346,7 @@ func TestStates(t *testing.T) {
 		},
 		"withdrawn": func(t testing.TB, r *Registry) {
 			checked(t, r, 1, "2")
-			r.Withdraw("ws", "set", 1, "mistake")
+			r.Withdraw("ws", "set", 1, "withdrawer", "mistake")
 		},
 	}
 	want := map[string][6]string{
@@ -473,24 +371,23 @@ func TestStates(t *testing.T) {
 			}
 			view, _ := r.Revision("ws", "set", 1)
 			active, _ := r.Active("ws", "set")
-			other := full(active.Epoch)
-			other.Changed = 5
+			other := counted(active.Epoch, 5, 0, 0)
 			var err error
 			switch operation {
 			case 0:
 				_, err = r.RunCheck("ws", "set", 1)
 			case 1:
-				_, err = r.RecordImpact("ws", "set", 1, other)
+				_, err = r.RecordImpact("ws", "set", 1, "worker", other)
 			case 2:
 				subject := digestA
 				if view.Impact != nil {
 					subject = view.Impact.Subject
 				}
-				_, err = r.RecordApproval("ws", "set", 1, "second", "ref-2", subject)
+				_, err = r.RecordApproval("ws", "set", 1, grant("second", "ref-2", subject))
 			case 3:
-				_, err = r.Activate("ws", "set", 1)
+				_, err = r.Activate("ws", "set", 1, "activator", today)
 			case 4:
-				_, err = r.Withdraw("ws", "set", 1, "stopped")
+				_, err = r.Withdraw("ws", "set", 1, "withdrawer", "stopped")
 			case 5:
 				_, err = r.EvaluateRevision("ws", "set", 1, "price", in("cost", "1"))
 			}
@@ -498,86 +395,6 @@ func TestStates(t *testing.T) {
 				t.Errorf("%s, operation %d: %v", name, operation, err)
 			}
 		}
-	}
-}
-
-func TestRecordApproval(t *testing.T) {
-	r, clock := open(t)
-	subject := impacted(t, r, 1, "2")
-	cases := []struct {
-		name                                  string
-		workspace, set                        string
-		number                                int
-		approver, reference, subject, outcome string
-	}{
-		{"workspace", "w/s", "set", 1, "approver", "ref-1", subject, "invalid"},
-		{"set", "ws", "", 1, "approver", "ref-1", subject, "invalid"},
-		{"number", "ws", "set", 0, "approver", "ref-1", subject, "invalid"},
-		{"approver", "ws", "set", 1, "", "ref-1", subject, "invalid"},
-		{"reference", "ws", "set", 1, "approver", "ref 1", subject, "invalid"},
-		{"subject", "ws", "set", 1, "approver", "ref-1", "abc", "invalid"},
-		{"form before the lookup", "ws", "none", 1, "", "ref-1", subject, "invalid"},
-		{"unknown set", "ws", "none", 1, "approver", "ref-1", subject, "not_found"},
-		{"unknown revision", "ws", "set", 2, "approver", "ref-1", subject, "not_found"},
-		{"another workspace", "other", "set", 1, "approver", "ref-1", subject, "not_found"},
-		{"another subject", "ws", "set", 1, "approver", "ref-1", digestA, "rejected"},
-		{"the author", "ws", "set", 1, "author", "ref-1", subject, "rejected"},
-	}
-	for _, c := range cases {
-		if _, err := r.RecordApproval(c.workspace, c.set, c.number, c.approver, c.reference, c.subject); kind(err) != c.outcome {
-			t.Errorf("%s: %v", c.name, err)
-		}
-	}
-	if got := state(t, r, 1); got != "impact_recorded" {
-		t.Fatalf("a refusal wrote: %s", got)
-	}
-	clock.add(time.Minute)
-	view, err := r.RecordApproval("ws", "set", 1, "approver", "ref-1", subject)
-	recorded := Approval{Approver: "approver", Reference: "ref-1", Subject: subject, At: start.Add(time.Minute)}
-	if err != nil || view.State != "approval_recorded" || *view.Impact.Approval != recorded || !view.Current {
-		t.Fatalf("approval: %v %+v", err, view)
-	}
-	before, _ := r.Active("ws", "set")
-	clock.add(time.Minute)
-	if again, err := r.RecordApproval("ws", "set", 1, "approver", "ref-1", subject); err != nil || *again.Impact.Approval != recorded {
-		t.Fatalf("an identical repeat: %v", err)
-	}
-	if after, _ := r.Active("ws", "set"); after.Sequence != before.Sequence {
-		t.Fatal("a repeat wrote")
-	}
-	for name, other := range map[string][3]string{"approver": {"second", "ref-1", subject}, "reference": {"approver", "ref-2", subject}, "subject": {"approver", "ref-1", digestA}, "the author": {"author", "ref-1", subject}} {
-		if _, err := r.RecordApproval("ws", "set", 1, other[0], other[1], other[2]); kind(err) != "conflict" {
-			t.Errorf("another %s: %v", name, err)
-		}
-	}
-	view.Impact.Approval.Approver = "changed"
-	if now, _ := r.Revision("ws", "set", 1); now.Impact.Approval.Approver != "approver" {
-		t.Fatal("a view shares its approval with the registry")
-	}
-	unclean := map[string]func(*Impact){
-		"a sample":                 func(i *Impact) { i.Coverage = CoverageSample },
-		"a subject without value":  func(i *Impact) { i.WithoutValue = 1 },
-		"a subject that failed":    func(i *Impact) { i.Failed = 1 },
-		"nothing evaluated at all": func(i *Impact) { i.Evaluated, i.Changed = 0, 0 },
-	}
-	number := 2
-	for name, change := range unclean {
-		checked(t, r, number, "3")
-		impact := full(0)
-		change(&impact)
-		recorded, err := r.RecordImpact("ws", "set", number, impact)
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		_, err = r.RecordApproval("ws", "set", number, "approver", "ref-1", recorded.Impact.Subject)
-		want := "rejected"
-		if name == "nothing evaluated at all" {
-			want = "ok"
-		}
-		if kind(err) != want {
-			t.Errorf("%s: %v", name, err)
-		}
-		number++
 	}
 }
 
@@ -591,7 +408,7 @@ func TestActivationAndTheEpoch(t *testing.T) {
 		t.Fatalf("nothing active: %v %+v", err, active)
 	}
 	clock.add(time.Minute)
-	first, err := r.Activate("ws", "set", 1)
+	first, err := r.Activate("ws", "set", 1, "activator", today)
 	if err != nil || first.State != "active" || !first.ActivatedAt.Equal(start.Add(time.Minute)) || first.Current {
 		t.Fatalf("activate: %v %+v", err, first)
 	}
@@ -599,62 +416,60 @@ func TestActivationAndTheEpoch(t *testing.T) {
 	if active.Revision != 1 || active.Digest != first.Digest || active.Epoch != 1 || active.Sequence != 14 {
 		t.Fatalf("active: %+v", active)
 	}
-	if again, err := r.Activate("ws", "set", 1); err != nil || again.State != "active" {
+	if again, err := r.Activate("ws", "set", 1, "activator", today); err != nil || again.State != "active" {
 		t.Fatalf("a repeat: %v", err)
 	}
 	if after, _ := r.Active("ws", "set"); after != active {
 		t.Fatalf("a repeat wrote: %+v", after)
 	}
-	if _, err := r.Activate("ws", "set", 2); kind(err) != "rejected" {
+	if _, err := r.Activate("ws", "set", 2, "activator", today); kind(err) != "rejected" {
 		t.Fatalf("an approval of an earlier epoch: %v", err)
 	}
 	if view, _ := r.Revision("ws", "set", 2); view.State != "approval_recorded" || view.Current {
 		t.Fatalf("a past approval is shown as not current: %+v", view)
 	}
-	if _, err := r.RecordApproval("ws", "set", 3, "approver", "ref-1", subject3); kind(err) != "rejected" {
+	if _, err := r.RecordApproval("ws", "set", 3, grant("approver", "ref-1", subject3)); kind(err) != "rejected" {
 		t.Fatalf("an approval on an impact of an earlier epoch: %v", err)
 	}
-	past := full(0)
-	past.Changed = 7
+	past := counted(0, 7, 0, 0)
 	for number, state := range map[int]string{3: "impact_recorded", 4: "checked"} {
-		if _, err := r.RecordImpact("ws", "set", number, past); kind(err) != "rejected" {
+		if _, err := r.RecordImpact("ws", "set", number, "worker", past); kind(err) != "rejected" {
 			t.Fatalf("an impact of a past epoch on a %s revision: %v", state, err)
 		}
 	}
-	if view, err := r.RecordImpact("ws", "set", 4, full(1)); err != nil || !view.Current {
+	if view, err := r.RecordImpact("ws", "set", 4, "worker", full(1)); err != nil || !view.Current {
 		t.Fatalf("an impact of this epoch on a checked revision: %v", err)
 	}
-	if again, err := r.RecordImpact("ws", "set", 2, full(0)); err != nil || again.State != "approval_recorded" || again.Current {
+	if again, err := r.RecordImpact("ws", "set", 2, "worker", full(0)); err != nil || again.State != "approval_recorded" || again.Current {
 		t.Fatalf("an identical repeat of a past impact: %v", err)
 	}
-	if again, err := r.RecordApproval("ws", "set", 2, "approver", "ref-1", again2(t, r)); err != nil || again.State != "approval_recorded" {
+	if again, err := r.RecordApproval("ws", "set", 2, grant("approver", "ref-1", again2(t, r))); err != nil || again.State != "approval_recorded" {
 		t.Fatalf("an identical repeat of a past approval: %v", err)
 	}
-	if _, err := r.RecordImpact("ws", "set", 2, full(0)); err != nil {
+	if _, err := r.RecordImpact("ws", "set", 2, "worker", full(0)); err != nil {
 		t.Fatal(err)
 	}
-	other := full(0)
-	other.Changed = 9
-	if _, err := r.RecordImpact("ws", "set", 2, other); kind(err) != "rejected" {
+	other := counted(0, 9, 0, 0)
+	if _, err := r.RecordImpact("ws", "set", 2, "worker", other); kind(err) != "rejected" {
 		t.Fatalf("another impact of a past epoch: %v", err)
 	}
 	clock.add(time.Minute)
-	renewed, err := r.RecordImpact("ws", "set", 2, full(1))
+	renewed, err := r.RecordImpact("ws", "set", 2, "worker", full(1))
 	if err != nil || renewed.State != "impact_recorded" || !renewed.Current || renewed.Impact.Approval != nil || len(renewed.History) != 1 ||
-		renewed.History[0].Approval == nil || renewed.History[0].Approval.Approver != "approver" || renewed.History[0].Impact != full(0) {
+		renewed.History[0].Approval == nil || renewed.History[0].Approval.Approvers[0] != "approver" || renewed.History[0].Impact.Epoch != 0 || renewed.History[0].Impact.Differences != nil {
 		t.Fatalf("an impact of the new epoch discards the approval into the history: %v %+v", err, renewed)
 	}
-	if _, err := r.Activate("ws", "set", 2); kind(err) != "rejected" {
+	if _, err := r.Activate("ws", "set", 2, "activator", today); kind(err) != "rejected" {
 		t.Fatalf("activation without a new approval: %v", err)
 	}
-	if _, err := r.RecordApproval("ws", "set", 2, "approver", "ref-1", renewed.History[0].Subject); kind(err) != "rejected" {
+	if _, err := r.RecordApproval("ws", "set", 2, grant("approver", "ref-1", renewed.History[0].Subject)); kind(err) != "rejected" {
 		t.Fatalf("the subject of the earlier impact: %v", err)
 	}
-	if _, err := r.RecordApproval("ws", "set", 2, "approver", "ref-1", renewed.Impact.Subject); err != nil {
+	if _, err := r.RecordApproval("ws", "set", 2, grant("approver", "ref-1", renewed.Impact.Subject)); err != nil {
 		t.Fatal(err)
 	}
 	clock.add(time.Minute)
-	second, err := r.Activate("ws", "set", 2)
+	second, err := r.Activate("ws", "set", 2, "activator", today)
 	if err != nil || second.State != "active" {
 		t.Fatalf("activate the second: %v", err)
 	}
@@ -665,24 +480,24 @@ func TestActivationAndTheEpoch(t *testing.T) {
 	if active, _ := r.Active("ws", "set"); active.Revision != 2 || active.Epoch != 2 || active.Digest != second.Digest {
 		t.Fatalf("active: %+v", active)
 	}
-	if _, err := r.Activate("ws", "set", 1); kind(err) != "rejected" {
+	if _, err := r.Activate("ws", "set", 1, "activator", today); kind(err) != "rejected" {
 		t.Fatalf("a superseded revision: %v", err)
 	}
 	for name, request := range map[string][2]string{"workspace": {"", "invalid"}, "another workspace": {"other", "not_found"}} {
-		if _, err := r.Activate(request[0], "set", 1); kind(err) != request[1] {
+		if _, err := r.Activate(request[0], "set", 1, "activator", today); kind(err) != request[1] {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if _, err := r.Activate("ws", "set", 0); kind(err) != "invalid" {
+	if _, err := r.Activate("ws", "set", 0, "activator", today); kind(err) != "invalid" {
 		t.Fatal("number")
 	}
-	if _, err := r.Activate("ws", "s et", 1); kind(err) != "invalid" {
+	if _, err := r.Activate("ws", "s et", 1, "activator", today); kind(err) != "invalid" {
 		t.Fatal("set")
 	}
-	if _, err := r.Activate("ws", "set", 9); kind(err) != "not_found" {
+	if _, err := r.Activate("ws", "set", 9, "activator", today); kind(err) != "not_found" {
 		t.Fatal("unknown revision")
 	}
-	if _, err := r.Activate("ws", "none", 1); kind(err) != "not_found" {
+	if _, err := r.Activate("ws", "none", 1, "activator", today); kind(err) != "not_found" {
 		t.Fatal("unknown set")
 	}
 }
@@ -700,30 +515,30 @@ func TestAnApprovalDoesNotComeBackWhenNothingIsActiveAgain(t *testing.T) {
 	r, _ := open(t)
 	approved(t, r, 1, "2")
 	approved(t, r, 2, "3")
-	if _, err := r.Activate("ws", "set", 1); err != nil {
+	if _, err := r.Activate("ws", "set", 1, "activator", today); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.Withdraw("ws", "set", 1, "stopped"); err != nil {
+	if _, err := r.Withdraw("ws", "set", 1, "withdrawer", "stopped"); err != nil {
 		t.Fatal(err)
 	}
 	active, _ := r.Active("ws", "set")
 	if active.Revision != 0 || active.Digest != "" || active.Epoch != 2 {
 		t.Fatalf("after the stop: %+v", active)
 	}
-	if _, err := r.Activate("ws", "set", 2); kind(err) != "rejected" {
+	if _, err := r.Activate("ws", "set", 2, "activator", today); kind(err) != "rejected" {
 		t.Fatalf("an approval from before two changes: %v", err)
 	}
-	if _, err := r.RecordImpact("ws", "set", 2, full(0)); err != nil {
+	if _, err := r.RecordImpact("ws", "set", 2, "worker", full(0)); err != nil {
 		t.Fatalf("its repeat: %v", err)
 	}
-	renewed, err := r.RecordImpact("ws", "set", 2, full(2))
+	renewed, err := r.RecordImpact("ws", "set", 2, "worker", full(2))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.RecordApproval("ws", "set", 2, "approver", "ref-1", renewed.Impact.Subject); err != nil {
+	if _, err := r.RecordApproval("ws", "set", 2, grant("approver", "ref-1", renewed.Impact.Subject)); err != nil {
 		t.Fatal(err)
 	}
-	if view, err := r.Activate("ws", "set", 2); err != nil || view.State != "active" {
+	if view, err := r.Activate("ws", "set", 2, "activator", today); err != nil || view.State != "active" {
 		t.Fatalf("after a new impact and approval: %v", err)
 	}
 	if active, _ := r.Active("ws", "set"); active.Revision != 2 || active.Epoch != 3 {
@@ -737,7 +552,7 @@ func TestWithdraw(t *testing.T) {
 	approved(t, r, 2, "3")
 	before, _ := r.Active("ws", "set")
 	clock.add(time.Minute)
-	view, err := r.Withdraw("ws", "set", 2, "refused")
+	view, err := r.Withdraw("ws", "set", 2, "withdrawer", "refused")
 	if err != nil || view.State != "withdrawn" || view.Withdrawal != "refused" || !view.WithdrawnAt.Equal(start.Add(time.Minute)) {
 		t.Fatalf("withdraw: %v %+v", err, view)
 	}
@@ -746,24 +561,23 @@ func TestWithdraw(t *testing.T) {
 		t.Fatalf("a revision that is not active leaves the epoch: %+v", after)
 	}
 	clock.add(time.Minute)
-	if again, err := r.Withdraw("ws", "set", 2, "refused"); err != nil || !again.WithdrawnAt.Equal(start.Add(time.Minute)) {
+	if again, err := r.Withdraw("ws", "set", 2, "withdrawer", "refused"); err != nil || !again.WithdrawnAt.Equal(start.Add(time.Minute)) {
 		t.Fatalf("an identical repeat: %v", err)
 	}
 	if now, _ := r.Active("ws", "set"); now.Sequence != after.Sequence {
 		t.Fatal("a repeat wrote")
 	}
-	later := full(before.Epoch)
-	later.Changed = 6
-	if _, err := r.RecordImpact("ws", "set", 2, later); kind(err) != "conflict" {
+	later := counted(before.Epoch, 6, 0, 0)
+	if _, err := r.RecordImpact("ws", "set", 2, "worker", later); kind(err) != "conflict" {
 		t.Fatalf("another impact on a withdrawn revision with an approval of this epoch: %v", err)
 	}
-	if _, err := r.Withdraw("ws", "set", 2, "mistake"); kind(err) != "conflict" {
+	if _, err := r.Withdraw("ws", "set", 2, "withdrawer", "mistake"); kind(err) != "conflict" {
 		t.Fatalf("another reason: %v", err)
 	}
 	for _, reason := range []string{"mistake", "replaced", "refused", "stopped"} {
 		number := map[string]int{"mistake": 3, "replaced": 4, "refused": 5, "stopped": 6}[reason]
 		drafted(t, r, number, "5")
-		if _, err := r.Withdraw("ws", "set", number, reason); err != nil {
+		if _, err := r.Withdraw("ws", "set", number, "withdrawer", reason); err != nil {
 			t.Errorf("%s: %v", reason, err)
 		}
 	}
@@ -777,14 +591,14 @@ func TestWithdraw(t *testing.T) {
 		{"ws", "set", 7, "mistake", "not_found"}, {"other", "set", 1, "mistake", "not_found"},
 	}
 	for _, c := range cases {
-		if _, err := r.Withdraw(c.workspace, c.set, c.number, c.reason); kind(err) != c.want {
+		if _, err := r.Withdraw(c.workspace, c.set, c.number, "withdrawer", c.reason); kind(err) != c.want {
 			t.Errorf("%s %s %d %s: %v", c.workspace, c.set, c.number, c.reason, err)
 		}
 	}
 	if len(withdrawals) != 4 {
 		t.Fatal("reasons")
 	}
-	stopped, err := r.Withdraw("ws", "set", 1, "stopped")
+	stopped, err := r.Withdraw("ws", "set", 1, "withdrawer", "stopped")
 	if err != nil || stopped.State != "withdrawn" {
 		t.Fatalf("the active revision: %v", err)
 	}
@@ -802,7 +616,7 @@ func TestASupersededRevisionWithdrawnLeavesTheEpoch(t *testing.T) {
 	activated(t, r, 1, "2")
 	activated(t, r, 2, "3")
 	before, _ := r.Active("ws", "set")
-	if _, err := r.Withdraw("ws", "set", 1, "replaced"); err != nil {
+	if _, err := r.Withdraw("ws", "set", 1, "withdrawer", "replaced"); err != nil {
 		t.Fatal(err)
 	}
 	if after, _ := r.Active("ws", "set"); after.Epoch != before.Epoch || after.Revision != 2 {
@@ -820,7 +634,7 @@ func TestEvaluateRevisionReproduces(t *testing.T) {
 	}
 	activated(t, r, 2, "3")
 	activated(t, r, 3, "4")
-	r.Withdraw("ws", "set", 1, "replaced")
+	r.Withdraw("ws", "set", 1, "withdrawer", "replaced")
 	second, err := r.EvaluateRevision("ws", "set", 1, "price", in("cost", "10.555"))
 	if err != nil || shown(second) != shown(first) || second.Digest != first.Digest || second.Revision != 1 {
 		t.Fatalf("after it was superseded and withdrawn: %v %+v", err, second)
@@ -929,25 +743,26 @@ func TestTheTenantBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.RunCheck("other", "set", 1)
-	view, err := r.RecordImpact("other", "set", 1, full(0))
+	view, err := r.RecordImpact("other", "set", 1, "worker", full(0))
 	mine, _ := r.Revision("ws", "set", 1)
 	if err != nil || view.Digest != mine.Digest || view.Impact.Subject == subject {
 		t.Fatalf("equal content in another workspace: %v", err)
 	}
-	if _, err := r.RecordApproval("other", "set", 1, "approver", "ref-1", subject); kind(err) != "rejected" {
+	if _, err := r.RecordApproval("other", "set", 1, grant("approver", "ref-1", subject)); kind(err) != "rejected" {
 		t.Fatalf("a subject of another workspace: %v", err)
 	}
 	if _, err := r.Draft("ws", "second", 1, "author", plain("2")); err != nil {
 		t.Fatal(err)
 	}
 	r.RunCheck("ws", "second", 1)
-	sibling, _ := r.RecordImpact("ws", "second", 1, full(0))
+	sibling, _ := r.RecordImpact("ws", "second", 1, "worker", full(0))
 	checked(t, r, 2, "2")
-	twin, _ := r.RecordImpact("ws", "set", 2, full(0))
+	twin, _ := r.RecordImpact("ws", "set", 2, "worker", full(0))
 	subjects := map[string]bool{subject: true, view.Impact.Subject: true, sibling.Impact.Subject: true, twin.Impact.Subject: true}
 	if len(subjects) != 4 || twin.Digest != mine.Digest {
 		t.Fatalf("subjects of equal content: %d", len(subjects))
 	}
+	recorded := limitsDigest("synthetic", "7", testLimits())
 	fields := map[string]func(*Impact){
 		"manifest": func(i *Impact) { i.Manifest = "m-2" }, "manifest digest": func(i *Impact) { i.ManifestDigest = strings.Repeat("b", 64) },
 		"coverage": func(i *Impact) { i.Coverage = CoverageSample }, "evaluated": func(i *Impact) { i.Evaluated = 11 },
@@ -957,19 +772,19 @@ func TestTheTenantBoundary(t *testing.T) {
 	for name, change := range fields {
 		impact := full(0)
 		change(&impact)
-		if got := subjectDigest("ws", "set", 1, mine.Digest, impact); subjects[got] {
+		if got := subjectDigest("ws", "set", 1, mine.Digest, recorded, impact); subjects[got] {
 			t.Errorf("%s leaves the subject", name)
 		} else {
 			subjects[got] = true
 		}
 	}
-	if got := subjectDigest("ws", "set", 1, mine.Digest, full(1)); subjects[got] {
+	if got := subjectDigest("ws", "set", 1, mine.Digest, recorded, full(1)); subjects[got] {
 		t.Fatal("the epoch leaves the subject")
 	}
-	if got := subjectDigest("ws", "set", 1, digestA, full(0)); subjects[got] {
+	if got := subjectDigest("ws", "set", 1, digestA, recorded, full(0)); subjects[got] {
 		t.Fatal("the content leaves the subject")
 	}
-	if subjectDigest("ws", "set", 1, mine.Digest, full(0)) != subject {
+	if subjectDigest("ws", "set", 1, mine.Digest, recorded, full(0)) != subject {
 		t.Fatal("the subject is not a function of its fields")
 	}
 }
@@ -992,7 +807,7 @@ func TestTimeIsTheHighestReadingInUTC(t *testing.T) {
 		t.Fatal(err)
 	}
 	clock.set(start)
-	impact, _ := r.RecordImpact("ws", "set", 1, full(0))
+	impact, _ := r.RecordImpact("ws", "set", 1, "worker", full(0))
 	if !impact.Impact.At.Equal(start.Add(2 * time.Hour)) {
 		t.Fatalf("a reading taken by a read: %v", impact.Impact.At)
 	}

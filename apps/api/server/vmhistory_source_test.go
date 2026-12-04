@@ -15,7 +15,7 @@ func TestOnlyListedFilesImportTheVMHistoryModules(t *testing.T) {
 	allowed := map[string]map[string]bool{
 		"vmhistory": {"apps/api/server/vmhistorysettings.go": true, "apps/api/server/vmhistorycapacity.go": true, "apps/api/server/vmhistoryjournal.go": true,
 			"apps/api/server/vmcollect.go": true, "apps/api/server/vmwindow.go": true, "apps/api/server/vmshares.go": true,
-			"apps/api/server/energyusejournal.go": true, "apps/api/server/vmenergy.go": true},
+			"apps/api/server/energyusejournal.go": true, "apps/api/server/vmenergy.go": true, "apps/api/server/vmstatement.go": true},
 		"vcentersim": {"apps/api/server/connectorsettings.go": true, "apps/api/server/vmcollect.go": true, "apps/api/server/vmwindow.go": true},
 		"energyuse":  {"apps/api/server/energyusejournal.go": true, "apps/api/server/vmenergy.go": true},
 	}

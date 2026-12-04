@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"sort"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/energyuse"
@@ -25,6 +26,12 @@ func vmConsumer(record string) energyuse.Consumer {
 }
 
 func (s *Server) vmEnergyTake(workspace, source, record string, stated vmhistory.Attribution, actor string) (energyuse.UseView, error) {
+	s.domain.Lock()
+	defer s.domain.Unlock()
+	return s.vmEnergyTakeHeld(workspace, source, record, stated, actor)
+}
+
+func (s *Server) vmEnergyTakeHeld(workspace, source, record string, stated vmhistory.Attribution, actor string) (energyuse.UseView, error) {
 	if s.vmHistory == nil || s.energyUse == nil {
 		return energyuse.UseView{}, vmhistory.ErrUnavailable
 	}
@@ -37,6 +44,8 @@ func (s *Server) vmEnergyTake(workspace, source, record string, stated vmhistory
 }
 
 func (s *Server) vmRecordAttribution(workspace, source, id, host, day, actor string) (vmhistory.AttributionView, error) {
+	s.domain.Lock()
+	defer s.domain.Unlock()
 	if s.vmHistory == nil || s.energyUse == nil {
 		return vmhistory.AttributionView{}, vmhistory.ErrUnavailable
 	}
@@ -44,8 +53,33 @@ func (s *Server) vmRecordAttribution(workspace, source, id, host, day, actor str
 	if err != nil || !view.Attribution.UseExpected {
 		return view, err
 	}
-	_, err = s.vmEnergyTake(workspace, source, view.ID, view.Attribution, actor)
+	_, err = s.vmEnergyTakeHeld(workspace, source, view.ID, view.Attribution, actor)
 	return view, err
+}
+
+func (s *Server) vmEnergyRelease(workspace, id, actor string, entitled func(actor string) bool) (energyuse.UseView, error) {
+	s.domain.Lock()
+	defer s.domain.Unlock()
+	if s.vmHistory == nil || s.energyUse == nil {
+		return energyuse.UseView{}, vmhistory.ErrUnavailable
+	}
+	if entitled == nil || !entitled(actor) {
+		return energyuse.UseView{}, energyuse.ErrRejected
+	}
+	held, err := s.energyUse.ledger.UseOf(workspace, id)
+	if err != nil {
+		return energyuse.UseView{}, err
+	}
+	if held.Use.Consumer.Kind == energyuse.KindVMAttribution {
+		cited, err := s.vmHistory.registry.Cited(workspace, held.Use.Source, held.Use.Consumer.ID)
+		switch {
+		case err != nil && !errors.Is(err, vmhistory.ErrNotFound):
+			return energyuse.UseView{}, err
+		case cited:
+			return energyuse.UseView{}, vmhistory.ErrStatementSealed
+		}
+	}
+	return s.energyUse.ledger.Release(workspace, id, actor)
 }
 
 func vmUseMatches(use energyuse.Use, record vmhistory.RecordRef) bool {

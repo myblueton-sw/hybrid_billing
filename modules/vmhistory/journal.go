@@ -75,6 +75,7 @@ type Op struct {
 	Zone       *ZoneChange `json:"zone,omitempty"`
 
 	Attribution *Attribution `json:"attribution,omitempty"`
+	Statement   *Statement   `json:"statement,omitempty"`
 }
 
 type Recorder interface {

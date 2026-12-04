@@ -95,7 +95,8 @@ func (op Op) carried() bool {
 	profiled := op.Kind == OpProfileInstall || op.Kind == OpProfilePropose
 	windowed := op.Kind == OpWindow || op.Kind == OpWindowApplied
 	return op.shaped() && (op.Settings != nil) == (op.Kind == OpSettings) && (op.Profile != nil) == profiled && (op.Proposal != nil) == (op.Kind == OpProposal) && (op.Window != nil) == windowed &&
-		(op.Checkpoint != nil) == (op.Kind == OpCheckpoint) && (op.Zone != nil) == (op.Kind == OpZonePropose) && (op.Attribution != nil) == (op.Kind == OpAttribution)
+		(op.Checkpoint != nil) == (op.Kind == OpCheckpoint) && (op.Zone != nil) == (op.Kind == OpZonePropose) && (op.Attribution != nil) == (op.Kind == OpAttribution) &&
+		(op.Statement != nil) == (op.Kind == OpStatement)
 }
 
 func closing(kind string) bool {
@@ -124,6 +125,8 @@ func (r *Registry) apply(op Op, windows map[string][]Op) error {
 		return r.replayCheckpoint(op)
 	case OpAttribution:
 		return r.replayAttribution(op)
+	case OpStatement:
+		return r.replayStatement(op)
 	case OpZonePropose, OpZoneApprove, OpZoneWithdraw, OpZoneClose:
 		return r.applyZone(op)
 	case OpAsset, OpSpan, OpPlacement, OpCounter, OpOriginAdd:

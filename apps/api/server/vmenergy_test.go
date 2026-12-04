@@ -30,6 +30,13 @@ func vmDayText(n int) string { return vmCreated.AddDate(0, 0, n).Format(time.Dat
 
 func vmChargedHost(t *testing.T, f world, charge string) *vmhistory.Registry {
 	t.Helper()
+	r := vmHostFacts(t, f, charge)
+	vmApproveDays(t, f, r, "h")
+	return r
+}
+
+func vmHostFacts(t *testing.T, f world, charge string) *vmhistory.Registry {
+	t.Helper()
 	r := f.s.vmHistory.registry
 	r.Wire(vmhistory.Ports{Collections: vmEffective{}})
 	if charge == "on" {
@@ -61,21 +68,31 @@ func vmChargedHost(t *testing.T, f world, charge string) *vmhistory.Registry {
 			t.Fatal(err)
 		}
 	}
+	return r
+}
+
+func vmApproveDays(t *testing.T, f world, r *vmhistory.Registry, assets ...string) {
+	t.Helper()
+	day := 24 * time.Hour
 	for n := range 2 {
 		for _, stream := range []vmhistory.Stream{vmhistory.StreamInventory, vmhistory.StreamEvents, vmhistory.StreamSamples} {
 			if _, err := r.PutCheckpoint(SampleWorkspace, "vc-1", vmhistory.Checkpoint{Stream: stream, From: vmCreated.Add(time.Duration(n) * day), To: vmCreated.Add(time.Duration(n+1) * day), Collection: "col-1"}); err != nil {
 				t.Fatal(err)
 			}
 		}
-		id := fmt.Sprintf("agg-%d", n)
-		if _, err := r.ProposeAggregate(SampleWorkspace, "vc-1", id, "h", vmDayText(n), "alice"); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := r.ApproveProposal(SampleWorkspace, "vc-1", id, "bob", vmAnyone); err != nil {
-			t.Fatal(err)
+		for _, asset := range assets {
+			id := fmt.Sprintf("agg-%d", n)
+			if asset != "h" {
+				id = fmt.Sprintf("agg-%s-%d", asset, n)
+			}
+			if _, err := r.ProposeAggregate(SampleWorkspace, "vc-1", id, asset, vmDayText(n), "alice"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := r.ApproveProposal(SampleWorkspace, "vc-1", id, "bob", vmAnyone); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
-	return r
 }
 
 func vmScope(t *testing.T, r *vmhistory.Registry) {

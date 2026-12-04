@@ -139,14 +139,14 @@ func TestVoidsAndTiesInAverages(t *testing.T) {
 func TestDigitsInAnAverage(t *testing.T) {
 	limits := testLimits()
 	limits.Digits = 6
-	r, err := NewRegistry(testProfile(t), limits, func() time.Time { return start })
+	r, err := NewRegistry(testProfile(t), limits, func() time.Time { return setup })
 	if err != nil {
 		t.Fatal(err)
 	}
 	v := pricing(VersionInput{Version: 1, Effective: "2026-01-01", Author: "author", Method: MethodMonthlyAverage, RateSource: "bank", Series: "deal", Construction: ConstructionDirect, Month: MonthPrevious, Averaging: Averaging, LeastDays: 1})
 	policyVersion(t, r, "usd", attrs(LevelContract, "con-1", "USD", "KRW"), v)
 	feed(t, r, key("USD", "KRW", "2026-10-01"), 1, 1, "1.2345678")
-	if _, err := r.Prepare("ws", "a", []Need{need("n", "USD", "KRW", "2026-11-10")}); kind(err) != "limit" {
+	if _, err := ready(r).Prepare("ws", "a", "preparer", []Need{need("n", "USD", "KRW", "2026-11-10")}); kind(err) != "limit" {
 		t.Fatalf("digits in an average: %v", err)
 	}
 }
@@ -154,7 +154,7 @@ func TestDigitsInAnAverage(t *testing.T) {
 func TestLimitsInPreparationAndConversion(t *testing.T) {
 	limits := testLimits()
 	limits.Digits = 6
-	r, _ := NewRegistry(testProfile(t), limits, func() time.Time { return start })
+	r, _ := NewRegistry(testProfile(t), limits, func() time.Time { return setup })
 	policyVersion(t, r, "usd", attrs(LevelContract, "con-1", "USD", "KRW"), dated(1, "2026-01-01", ConstructionDirect))
 	feed(t, r, key("USD", "KRW", "2026-11-10"), 1, 1, "1350")
 	feed(t, r, key("USD", "KRW", "2026-11-09"), 1, 1, "1234.56")
@@ -168,13 +168,13 @@ func TestLimitsInPreparationAndConversion(t *testing.T) {
 	if _, err := r.Convert("ws", "run", []Line{line("a", "n", "1234.5678", "USD", StateSource)}); kind(err) != "limit" {
 		t.Fatalf("an exact amount beyond the digits: %v", err)
 	}
-	wide, _ := NewRegistry(testProfile(t), testLimits(), func() time.Time { return start })
+	wide, _ := NewRegistry(testProfile(t), testLimits(), func() time.Time { return setup })
 	cross := dated(1, "2026-01-01", ConstructionCross)
 	cross.Tolerance = "0.01"
 	policyVersion(t, wide, "eur", attrs(LevelContract, "con-1", "EUR", "KRW"), cross)
 	feed(t, wide, key("EUR", "USD", "2026-11-10"), 1, 1, "99999999999999")
 	feed(t, wide, key("KRW", "USD", "2026-11-10"), 1, 1, "0.00000001")
-	if _, err := wide.Prepare("ws", "big", []Need{need("n", "EUR", "KRW", "2026-11-10")}); kind(err) != "limit" {
+	if _, err := ready(wide).Prepare("ws", "big", "preparer", []Need{need("n", "EUR", "KRW", "2026-11-10")}); kind(err) != "limit" {
 		t.Fatalf("a quote the profile cannot hold: %v", err)
 	}
 	fee := dated(1, "2026-01-01", ConstructionDirect)
@@ -219,7 +219,7 @@ func TestHeldCountsAndSelectionsLeftEmpty(t *testing.T) {
 func TestExactlyAtTheLimitOfDigits(t *testing.T) {
 	limits := testLimits()
 	limits.Digits = 6
-	r, _ := NewRegistry(testProfile(t), limits, func() time.Time { return start })
+	r, _ := NewRegistry(testProfile(t), limits, func() time.Time { return setup })
 	policyVersion(t, r, "usd", attrs(LevelContract, "con-1", "USD", "KRW"), dated(1, "2026-01-01", ConstructionDirect))
 	feed(t, r, key("USD", "KRW", "2026-11-08"), 1, 1, "123456")
 	if snap := prepare(t, r, "six", need("n", "USD", "KRW", "2026-11-08")); snap.Entries[0].SalesRate != "123456" {

@@ -76,7 +76,7 @@ func TestEveryFixtureValueIsFetchedAndResolved(t *testing.T) {
 			fx.Need{ID: fmt.Sprintf("eur%d", index), Purpose: "billing", Source: "EUR", Target: "KRW", Customer: "cust-1", Contract: "con-1", Date: d},
 			fx.Need{ID: fmt.Sprintf("inv%d", index), Purpose: "billing", Source: "USD", Target: "KRW", Customer: "cust-1", Contract: "con-inv", Date: d})
 	}
-	snap, err := r.Prepare("ws", "all", needs)
+	snap, err := r.Prepare("ws", "all", "preparer", needs)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -139,17 +139,17 @@ func TestWithdrawalsHold(t *testing.T) {
 func TestFixedRates(t *testing.T) {
 	r, _ := open(t)
 	fixed := pricing(VersionInput{Version: 1, Effective: "2026-01-01", Author: "author", Method: MethodFixed, Construction: ConstructionDirect, Unit: 1, Value: "1300.00", Evidence: "contract-annex"})
-	policyVersion(t, r, "fix", attrs(LevelContract, "con-1", "USD", "KRW"), fixed)
+	recordVersion(t, r, "fix", attrs(LevelContract, "con-1", "USD", "KRW"), fixed)
 	inverse := pricing(VersionInput{Version: 1, Effective: "2026-01-01", Author: "author", Method: MethodFixed, Construction: ConstructionInverse, Unit: 1, Value: "1350", Evidence: "contract-annex"})
-	policyVersion(t, r, "inv", attrs(LevelContract, "con-1", "KRW", "USD"), inverse)
+	recordVersion(t, r, "inv", attrs(LevelContract, "con-1", "KRW", "USD"), inverse)
 	if got := reason(t, r, "f1", need("n", "USD", "KRW", "2026-11-10")); got != "held:awaiting_approval" {
 		t.Fatalf("a fixed rate awaiting approval: %s", got)
 	}
-	if _, err := r.RecordPolicyApproval("ws", "fix", 1, "author", "ok-1"); kind(err) != "rejected" {
+	if _, err := r.RecordPolicyApproval("ws", "fix", 1, Approvals{Approvers: []string{"author"}, Reference: "ok-1"}); kind(err) != "rejected" {
 		t.Fatalf("approved by its author: %v", err)
 	}
 	for _, id := range []string{"fix", "inv"} {
-		if _, err := r.RecordPolicyApproval("ws", id, 1, "manager", "ok-1"); err != nil {
+		if _, err := r.RecordPolicyApproval("ws", id, 1, Approvals{Approvers: []string{"manager"}, Reference: "ok-1"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -328,12 +328,13 @@ func TestMonthlyAverages(t *testing.T) {
 	if got := reason(t, r, "m6", kst); got != "contract/eur/1450" {
 		t.Fatalf("a month ended under a calendar ahead of UTC: %s", got)
 	}
-	clock2 := &testClock{now: time.Date(2026, 10, 31, 15, 0, 0, 0, time.UTC)}
+	clock2 := &testClock{now: setup}
 	r2, err := NewRegistry(testProfile(t), testLimits(), clock2.read)
 	if err != nil {
 		t.Fatal(err)
 	}
 	policyVersion(t, r2, "eur", attrs(LevelContract, "con-1", "EUR", "KRW"), pricing(same))
+	clock2.set(time.Date(2026, 10, 31, 15, 0, 0, 0, time.UTC))
 	feed(t, r2, key("EUR", "KRW", "2026-10-31"), 1, 1, "1450")
 	if got := reason(t, r2, "m7", need("n", "EUR", "KRW", "2026-10-20")); got != "held:month_not_ended" {
 		t.Fatalf("the last day of the month in UTC: %s", got)

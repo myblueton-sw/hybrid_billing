@@ -201,3 +201,32 @@ func manyFaults(count int) []Fault {
 	}
 	return plan
 }
+
+func TestAChangedValueMarksTheReleasedSnapshotsThatUsedIt(t *testing.T) {
+	r := registry(t)
+	s := simulator(t, Fault{Base: "USD", Quote: "KRW", Date: day, Kind: FaultChanged, Value: "1462.5"})
+	fetchAndRecord(t, r, s, ask("USD", "KRW", day), 1)
+	fetchAndRecord(t, r, s, ask("JPY", "KRW", day), 1)
+	for _, id := range []string{"usd", "jpy"} {
+		source := map[string]string{"usd": "USD", "jpy": "JPY"}[id]
+		if e := entry(t, r, id, "con-1", source, "KRW", day); e.Kind != fx.EntryRate {
+			t.Fatalf("%s: %s", id, held(e))
+		}
+		if _, err := r.ReleaseSnapshot("ws", id, "releaser", "ok"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fetchAndRecord(t, r, s, ask("USD", "KRW", day), 2)
+	usd, _ := r.Snapshot("ws", "usd")
+	jpy, _ := r.Snapshot("ws", "jpy")
+	if usd.State != fx.SnapshotRecheckPending || jpy.State != fx.SnapshotReleased {
+		t.Fatalf("after revision 2: usd %s, jpy %s", usd.State, jpy.State)
+	}
+	check, err := r.Recheck("ws", "usd")
+	if err != nil || len(check.Changed) != 1 {
+		t.Fatalf("recheck: %v %+v", err, check)
+	}
+	if _, err := r.Convert("ws", "usd", []fx.Line{{ID: "a", Need: "n", Amount: "1", Currency: "USD", State: fx.StateSource}}); err == nil {
+		t.Fatal("a snapshot awaiting its recheck converted")
+	}
+}

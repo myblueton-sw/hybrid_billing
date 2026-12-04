@@ -14,7 +14,7 @@ import (
 )
 
 func TestNewRegistry(t *testing.T) {
-	clock := func() time.Time { return start }
+	clock := func() time.Time { return setup }
 	if _, err := NewRegistry(decimal.Profile{}, testLimits(), clock); kind(err) != "invalid" {
 		t.Fatal("profile")
 	}
@@ -56,7 +56,7 @@ func TestRecordObservation(t *testing.T) {
 	r, _ := open(t)
 	good := ObservationInput{Key: key("USD", "KRW", "2026-11-10"), Revision: 1, Unit: 1, Value: "1350.00", Origin: OriginFeed, Recorder: "loader"}
 	view, err := r.RecordObservation("ws", good)
-	if err != nil || view.Value != "1350" || view.State != ObservationRecorded || !view.RecordedAt.Equal(start) || view.Approval != nil || view.Void != nil {
+	if err != nil || view.Value != "1350" || view.State != ObservationRecorded || !view.RecordedAt.Equal(setup) || view.Approval != nil || view.Void != nil {
 		t.Fatalf("recorded: %v %+v", err, view)
 	}
 	repeat := good
@@ -122,7 +122,7 @@ func TestRecordObservation(t *testing.T) {
 	if _, err := r.RecordObservation("ws", full); kind(err) != "limit" {
 		t.Fatalf("a full key: %v", err)
 	}
-	small, _ := NewRegistry(testProfile(t), Limits{Keys: 1, Revisions: 3, Policies: 1, Versions: 1, Needs: 1, Snapshots: 1, Lines: 1, Digits: 60, Page: 1, Calendars: 1, Holidays: 1, Attempts: 1}, func() time.Time { return start })
+	small, _ := NewRegistry(testProfile(t), Limits{Keys: 1, Revisions: 3, Policies: 1, Versions: 1, Needs: 1, Snapshots: 1, Lines: 1, Digits: 60, Page: 1, Calendars: 1, Holidays: 1, Attempts: 1}, func() time.Time { return setup })
 	if _, err := small.RecordObservation("ws", good); err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +164,7 @@ func TestApprovalsAndVoids(t *testing.T) {
 		}
 	}
 	view, err := r.RecordObservationApproval("ws", k, 2, "manager", "ok")
-	if err != nil || view.State != ObservationApproved || view.Approval.Approver != "manager" || !view.Approval.At.Equal(start) {
+	if err != nil || view.State != ObservationApproved || view.Approval.Approver != "manager" || !view.Approval.At.Equal(setup) {
 		t.Fatalf("approved: %v %+v", err, view)
 	}
 	if _, err := r.RecordObservationApproval("ws", k, 2, "manager", "ok"); err != nil {
@@ -240,7 +240,7 @@ func TestRecordPolicyVersion(t *testing.T) {
 	a := attrs(LevelContract, "con-1", "USD", "KRW")
 	good := dated(1, "2026-01-01", ConstructionDirect)
 	view, err := r.RecordPolicyVersion("ws", "pol", a, good)
-	if err != nil || view.State != VersionRecorded || view.Spread != "0" {
+	if err != nil || view.State != VersionAwaiting || view.Spread != "0" {
 		t.Fatalf("recorded: %v %+v", err, view)
 	}
 	change := func(apply func(*VersionInput)) VersionInput {
@@ -381,7 +381,7 @@ func TestRecordPolicyVersion(t *testing.T) {
 	if _, err := r.Policy("ws", ""); kind(err) != "invalid" {
 		t.Fatal("read form")
 	}
-	small, _ := NewRegistry(testProfile(t), Limits{Keys: 1, Revisions: 1, Policies: 1, Versions: 1, Needs: 1, Snapshots: 1, Lines: 1, Digits: 60, Page: 1, Calendars: 1, Holidays: 1, Attempts: 1}, func() time.Time { return start })
+	small, _ := NewRegistry(testProfile(t), Limits{Keys: 1, Revisions: 1, Policies: 1, Versions: 1, Needs: 1, Snapshots: 1, Lines: 1, Digits: 60, Page: 1, Calendars: 1, Holidays: 1, Attempts: 1}, func() time.Time { return setup })
 	if _, err := small.RecordPolicyVersion("ws", "a", a, good); err != nil {
 		t.Fatal(err)
 	}
@@ -393,9 +393,9 @@ func TestRecordPolicyVersion(t *testing.T) {
 func TestPolicyApprovalAndWithdrawal(t *testing.T) {
 	r, _ := open(t)
 	fixed := pricing(VersionInput{Version: 1, Effective: "2026-01-01", Author: "author", Method: MethodFixed, Construction: ConstructionDirect, Unit: 1, Value: "1300", Evidence: "doc"})
-	policyVersion(t, r, "fix", attrs(LevelContract, "con-1", "USD", "KRW"), fixed)
-	policyVersion(t, r, "dat", attrs(LevelContract, "con-2", "USD", "KRW"), dated(1, "2026-01-01", ConstructionDirect))
-	policyVersion(t, r, "gone", attrs(LevelContract, "con-3", "USD", "KRW"), fixed)
+	recordVersion(t, r, "fix", attrs(LevelContract, "con-1", "USD", "KRW"), fixed)
+	recordVersion(t, r, "dat", attrs(LevelContract, "con-2", "USD", "KRW"), dated(1, "2026-01-01", ConstructionDirect))
+	recordVersion(t, r, "gone", attrs(LevelContract, "con-3", "USD", "KRW"), fixed)
 	for name, c := range map[string]struct {
 		id       string
 		version  int
@@ -405,26 +405,26 @@ func TestPolicyApprovalAndWithdrawal(t *testing.T) {
 	}{
 		"id": {"", 1, "manager", "ok", "invalid"}, "version": {"fix", 0, "manager", "ok", "invalid"}, "approver": {"fix", 1, "", "ok", "invalid"},
 		"no policy": {"none", 1, "manager", "ok", "not_found"}, "no version": {"fix", 2, "manager", "ok", "not_found"},
-		"not fixed": {"dat", 1, "manager", "ok", "rejected"}, "the author": {"fix", 1, "author", "ok", "rejected"},
+		"not fixed": {"dat", 1, "manager", "ok", "ok"}, "the author": {"fix", 1, "author", "ok", "rejected"},
 	} {
-		if _, err := r.RecordPolicyApproval("ws", c.id, c.version, c.approver, c.ref); kind(err) != c.want {
+		if _, err := r.RecordPolicyApproval("ws", c.id, c.version, Approvals{Approvers: []string{c.approver}, Reference: c.ref}); kind(err) != c.want {
 			t.Errorf("approval %s: %v", name, err)
 		}
 	}
 	if _, err := r.WithdrawPolicyVersion("ws", "gone", 1, "manager", "mistake"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.RecordPolicyApproval("ws", "gone", 1, "manager", "ok"); kind(err) != "rejected" {
+	if _, err := r.RecordPolicyApproval("ws", "gone", 1, Approvals{Approvers: []string{"manager"}, Reference: "ok"}); kind(err) != "rejected" {
 		t.Fatalf("approval of a withdrawn version: %v", err)
 	}
-	view, err := r.RecordPolicyApproval("ws", "fix", 1, "manager", "ok")
+	view, err := r.RecordPolicyApproval("ws", "fix", 1, Approvals{Approvers: []string{"manager"}, Reference: "ok"})
 	if err != nil || view.State != VersionApproved || view.Approval.Reference != "ok" {
 		t.Fatalf("approved: %v %+v", err, view)
 	}
-	if _, err := r.RecordPolicyApproval("ws", "fix", 1, "manager", "ok"); err != nil {
+	if _, err := r.RecordPolicyApproval("ws", "fix", 1, Approvals{Approvers: []string{"manager"}, Reference: "ok"}); err != nil {
 		t.Fatal("repeat")
 	}
-	if _, err := r.RecordPolicyApproval("ws", "fix", 1, "manager", "ok-2"); kind(err) != "conflict" {
+	if _, err := r.RecordPolicyApproval("ws", "fix", 1, Approvals{Approvers: []string{"manager"}, Reference: "ok-2"}); kind(err) != "conflict" {
 		t.Fatal("another reference")
 	}
 	for name, c := range map[string][3]string{"withdrawer": {"", "mistake", "invalid"}, "reason": {"manager", "typo", "invalid"}} {
@@ -448,10 +448,10 @@ func TestPolicyApprovalAndWithdrawal(t *testing.T) {
 		}
 	}
 	read, _ := r.Policy("ws", "fix")
-	read.Versions[0].Approval.Approver = "changed"
+	read.Versions[0].Approval.Approvers[0] = "changed"
 	read.Versions[0].Withdrawal.Reason = "changed"
 	again, _ := r.Policy("ws", "fix")
-	if again.Versions[0].Approval.Approver != "manager" || again.Versions[0].Withdrawal.Reason != "replaced" {
+	if again.Versions[0].Approval.Approvers[0] != "manager" || again.Versions[0].Withdrawal.Reason != "replaced" {
 		t.Fatal("a read shares its records")
 	}
 }
@@ -632,31 +632,31 @@ func TestPrepareRefusals(t *testing.T) {
 		{"offsets at their bounds", "ws", "run", []Need{change(func(x *Need) { x.Offset = -720 }), change(func(x *Need) { x.ID, x.Offset = "m", 840 })}, "ok"},
 	}
 	for _, c := range cases {
-		if _, err := r.Prepare(c.workspace, c.id, c.needs); kind(err) != c.want {
+		if _, err := ready(r).Prepare(c.workspace, c.id, "preparer", c.needs); kind(err) != c.want {
 			t.Errorf("%s: %v", c.name, err)
 		}
 	}
-	if _, err := r.Prepare("ws", "run", []Need{n}); kind(err) != "conflict" {
+	if _, err := ready(r).Prepare("ws", "run", "preparer", []Need{n}); kind(err) != "conflict" {
 		t.Fatalf("other needs under an identifier: %v", err)
 	}
 	reordered := []Need{change(func(x *Need) { x.ID, x.Offset = "m", 840 }), change(func(x *Need) { x.Offset = -720 })}
-	if _, err := r.Prepare("ws", "run", reordered); kind(err) != "conflict" {
+	if _, err := ready(r).Prepare("ws", "run", "preparer", reordered); kind(err) != "conflict" {
 		t.Fatalf("the same needs in another order: %v", err)
 	}
-	small, _ := NewRegistry(testProfile(t), Limits{Keys: 1, Revisions: 1, Policies: 1, Versions: 1, Needs: 1, Snapshots: 1, Lines: 1, Digits: 60, Page: 1, Calendars: 1, Holidays: 1, Attempts: 1}, func() time.Time { return start })
-	if _, err := small.Prepare("ws", "a", []Need{n}); err != nil {
+	small, _ := NewRegistry(testProfile(t), Limits{Keys: 1, Revisions: 1, Policies: 1, Versions: 1, Needs: 1, Snapshots: 1, Lines: 1, Digits: 60, Page: 1, Calendars: 1, Holidays: 1, Attempts: 1}, func() time.Time { return setup })
+	if _, err := ready(small).Prepare("ws", "a", "preparer", []Need{n}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := small.Prepare("ws", "a", []Need{n}); err != nil {
+	if _, err := ready(small).Prepare("ws", "a", "preparer", []Need{n}); err != nil {
 		t.Fatalf("a repeat in a full workspace: %v", err)
 	}
-	if _, err := small.Prepare("ws", "b", []Need{n}); kind(err) != "limit" {
+	if _, err := ready(small).Prepare("ws", "b", "preparer", []Need{n}); kind(err) != "limit" {
 		t.Fatalf("a full workspace: %v", err)
 	}
-	tiny, _ := NewRegistry(testProfile(t), Limits{Keys: 9, Revisions: 1, Policies: 9, Versions: 1, Needs: 2, Snapshots: 9, Lines: 1, Digits: 4, Page: 1, Calendars: 1, Holidays: 1, Attempts: 5}, func() time.Time { return start })
+	tiny, _ := NewRegistry(testProfile(t), Limits{Keys: 9, Revisions: 1, Policies: 9, Versions: 1, Needs: 2, Snapshots: 9, Lines: 1, Digits: 4, Page: 1, Calendars: 1, Holidays: 1, Attempts: 5}, func() time.Time { return setup })
 	policyVersion(t, tiny, "usd", attrs(LevelContract, "con-1", "USD", "KRW"), dated(1, "2026-01-01", ConstructionDirect))
 	feed(t, tiny, key("USD", "KRW", "2026-11-10"), 1, 1, "13500.5")
-	if _, err := tiny.Prepare("ws", "a", []Need{need("s", "KRW", "KRW", "2026-11-10"), n}); kind(err) != "limit" {
+	if _, err := ready(tiny).Prepare("ws", "a", "preparer", []Need{need("s", "KRW", "KRW", "2026-11-10"), n}); kind(err) != "limit" {
 		t.Fatalf("a fraction beyond the digits: %v", err)
 	}
 	if _, err := tiny.Snapshot("ws", "a"); kind(err) != "not_found" {
@@ -724,7 +724,7 @@ func TestTheTenantBoundaryAndFixedErrors(t *testing.T) {
 	r, _ := open(t)
 	policyVersion(t, r, "usd", attrs(LevelContract, "con-1", "USD", "KRW"), dated(1, "2026-01-01", ConstructionDirect))
 	feed(t, r, key("USD", "KRW", "2026-11-10"), 1, 1, "1350")
-	if _, err := r.Prepare("other", "run", []Need{need("n", "USD", "KRW", "2026-11-10")}); err != nil {
+	if _, err := ready(r).Prepare("other", "run", "preparer", []Need{need("n", "USD", "KRW", "2026-11-10")}); err != nil {
 		t.Fatal(err)
 	}
 	snap, _ := r.Snapshot("other", "run")
@@ -777,7 +777,7 @@ func TestTheSourceUsesNoFloatingPointAndHasNoComments(t *testing.T) {
 			}
 		}
 	}
-	if sources != 7 {
+	if sources != 10 {
 		t.Errorf("%d source files scanned", sources)
 	}
 }

@@ -201,7 +201,7 @@ func TestRecordFetchOutcomeRefusals(t *testing.T) {
 		t.Errorf("a second attempt first: %v", err)
 	}
 	first, err := r.RecordFetchOutcome("ws", good)
-	if err != nil || first.Attempt != 1 || first.Revision != 0 || !first.RecordedAt.Equal(start) || first.Failure != FailureTimeout {
+	if err != nil || first.Attempt != 1 || first.Revision != 0 || !first.RecordedAt.Equal(setup) || first.Failure != FailureTimeout {
 		t.Fatalf("first: %v %+v", err, first)
 	}
 	if again, err := r.RecordFetchOutcome("ws", good); err != nil || again != first {
@@ -266,7 +266,7 @@ func TestRecordFetchOutcomeRefusals(t *testing.T) {
 func TestFetchKeysAndRevisionsAreBounded(t *testing.T) {
 	limits := testLimits()
 	limits.Keys, limits.Revisions, limits.Attempts = 2, 2, 20
-	r, err := NewRegistry(testProfile(t), limits, func() time.Time { return start })
+	r, err := NewRegistry(testProfile(t), limits, func() time.Time { return setup })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -287,7 +287,7 @@ func TestFetchKeysAndRevisionsAreBounded(t *testing.T) {
 	if again := recordAttempt(t, r, a, 4, OutcomeFetched, "", 1, "1360"); again.Revision != 0 {
 		t.Errorf("an equal value wrote a revision: %+v", again)
 	}
-	other, _ := NewRegistry(testProfile(t), limits, func() time.Time { return start })
+	other, _ := NewRegistry(testProfile(t), limits, func() time.Time { return setup })
 	feed(t, other, a, 1, 1, "1350")
 	feed(t, other, b, 1, 1, "1450")
 	if _, err := other.RecordFetchOutcome("ws", FetchOutcome{Key: c, Attempt: 1, Outcome: OutcomeFetched, Unit: 100, Value: "905", Provider: "fxsim", Actor: "fx-fetch"}); kind(err) != "limit" {
@@ -540,7 +540,7 @@ func TestFetchingBesideAPreparation(t *testing.T) {
 	go func() {
 		defer wait.Done()
 		for index := range reasons {
-			snap, err := r.Prepare("ws", fmt.Sprintf("s%d", index), []Need{need("n", "USD", "KRW", "2026-11-10")})
+			snap, err := ready(r).Prepare("ws", fmt.Sprintf("s%d", index), "preparer", []Need{need("n", "USD", "KRW", "2026-11-10")})
 			if err != nil {
 				t.Error(err)
 				return

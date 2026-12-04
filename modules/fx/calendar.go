@@ -98,13 +98,7 @@ func (r *Registry) formCalendar(workspace, id string, in CalendarInput) (*calend
 }
 
 func viewCalendarRevision(c *calendarRevision) CalendarRevisionView {
-	out := CalendarRevisionView{CalendarInput: copyCalendarInput(c.input), State: c.state, RecordedAt: c.recordedAt}
-	if c.approval != nil {
-		made := *c.approval
-		made.Approvers = append([]string{}, c.approval.Approvers...)
-		out.Approval = &made
-	}
-	return out
+	return CalendarRevisionView{CalendarInput: copyCalendarInput(c.input), State: c.state, RecordedAt: c.recordedAt, Approval: copyApprovals(c.approval)}
 }
 
 func (r *Registry) RecordCalendarRevision(workspace, id string, in CalendarInput) (CalendarRevisionView, error) {
@@ -143,6 +137,7 @@ func (r *Registry) RecordCalendarRevision(workspace, id string, in CalendarInput
 		r.space(workspace).calendars[id] = c
 	}
 	c.revisions = append(c.revisions, made)
+	r.workspaces[workspace].markCalendar(id)
 	return viewCalendarRevision(made), nil
 }
 
@@ -200,6 +195,9 @@ func (r *Registry) RecordCalendarApproval(workspace, id string, number int, appr
 		}
 		return viewCalendarRevision(rev), nil
 	}
+	if number != len(c.revisions) {
+		return CalendarRevisionView{}, ErrRejected
+	}
 	for _, approver := range approvers {
 		if approver == rev.input.Author {
 			return CalendarRevisionView{}, ErrRejected
@@ -207,6 +205,7 @@ func (r *Registry) RecordCalendarApproval(workspace, id string, number int, appr
 	}
 	rev.approval = &Approvals{Approvers: append([]string{}, approvers...), Reference: reference, At: now}
 	rev.state = VersionApproved
+	r.workspaces[workspace].markCalendar(id)
 	return viewCalendarRevision(rev), nil
 }
 
@@ -228,6 +227,9 @@ func (r *Registry) Calendar(workspace, id string) (CalendarView, error) {
 }
 
 func (z *resolver) deciding(entry *Entry, id string) *calendarRevision {
+	if z.fp != nil {
+		z.fp.calendars[id] = true
+	}
 	if z.s == nil || z.s.calendars[id] == nil {
 		return nil
 	}

@@ -42,13 +42,28 @@ func (c *testClock) set(now time.Time) {
 	c.now = now
 }
 
-var start = time.Date(2026, 11, 13, 3, 0, 0, 0, time.UTC)
+var (
+	start = time.Date(2026, 11, 13, 3, 0, 0, 0, time.UTC)
+	setup = time.Date(2023, 12, 1, 3, 0, 0, 0, time.UTC)
+)
+
+func ready(r *Registry) *Registry {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.clock().After(setup) && r.now.Before(start) {
+		r.now = start
+	}
+	return r
+}
 
 func open(t testing.TB) (*Registry, *testClock) {
 	t.Helper()
-	clock := &testClock{now: start}
+	clock := &testClock{now: setup}
 	r, err := NewRegistry(testProfile(t), testLimits(), clock.read)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.SetQuanta(map[string]string{"KRW": "1", "JPY": "1", "USD": "1", "EUR": "1", "GBP": "1", "CHF": "1"}); err != nil {
 		t.Fatal(err)
 	}
 	return r, clock
@@ -81,6 +96,12 @@ func feed(t testing.TB, r *Registry, k Key, revision, unit int, value string) {
 	if _, err := r.RecordObservation("ws", ObservationInput{Key: k, Revision: revision, Unit: unit, Value: value, Origin: OriginFeed, Recorder: "loader"}); err != nil {
 		t.Fatalf("feed %v %d: %v", k, revision, err)
 	}
+	if revision == 1 {
+		return
+	}
+	if _, err := r.RecordObservationApproval("ws", k, revision, "checker", "ok-feed"); err != nil {
+		t.Fatalf("feed approval %v %d: %v", k, revision, err)
+	}
 }
 
 func manual(t testing.TB, r *Registry, k Key, revision, unit int, value string) {
@@ -107,10 +128,36 @@ func attrs(level, keyed, source, target string) PolicyAttributes {
 	return PolicyAttributes{Level: level, Key: keyed, Purpose: "billing", Source: source, Target: target}
 }
 
+func asOfSetup(r *Registry, write func()) {
+	r.mu.Lock()
+	saved := r.now
+	r.now = setup
+	r.mu.Unlock()
+	write()
+	r.mu.Lock()
+	r.now = saved
+	r.mu.Unlock()
+}
+
+func recordVersion(t testing.TB, r *Registry, id string, a PolicyAttributes, v VersionInput) {
+	t.Helper()
+	asOfSetup(r, func() {
+		if _, err := r.RecordPolicyVersion("ws", id, a, v); err != nil {
+			t.Fatalf("policy %s v%d: %v", id, v.Version, err)
+		}
+	})
+}
+
 func policyVersion(t testing.TB, r *Registry, id string, a PolicyAttributes, v VersionInput) {
 	t.Helper()
-	if _, err := r.RecordPolicyVersion("ws", id, a, v); err != nil {
-		t.Fatalf("policy %s v%d: %v", id, v.Version, err)
+	recordVersion(t, r, id, a, v)
+	approveVersion(t, r, id, v.Version)
+}
+
+func approveVersion(t testing.TB, r *Registry, id string, number int) {
+	t.Helper()
+	if _, err := r.RecordPolicyApproval("ws", id, number, Approvals{Approvers: []string{"checker"}, Reference: "ok-policy"}); err != nil {
+		t.Fatalf("approve %s v%d: %v", id, number, err)
 	}
 }
 
@@ -120,11 +167,18 @@ func need(id, source, target, date string) Need {
 
 func prepare(t testing.TB, r *Registry, id string, needs ...Need) Snapshot {
 	t.Helper()
-	snap, err := r.Prepare("ws", id, needs)
+	snap, err := ready(r).Prepare("ws", id, "preparer", needs)
 	if err != nil {
 		t.Fatalf("prepare %s: %v", id, err)
 	}
-	return snap
+	if snap.State != SnapshotPrepared {
+		return snap
+	}
+	released, err := r.ReleaseSnapshot("ws", id, "releaser", "ok-release")
+	if err != nil {
+		t.Fatalf("release %s: %v", id, err)
+	}
+	return released
 }
 
 func line(id, needID, amount, currency, state string) Line {

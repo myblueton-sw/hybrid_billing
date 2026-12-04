@@ -24,14 +24,17 @@ func TestTheFiguresOfTheAcceptance(t *testing.T) {
 	if got := shown(convert(t, r, "run-2", line("l1", "n1", "900", "USD", StateSource))); got != "l1=1224000 KRW fee 0 total 1224000 quoted 1224000" {
 		t.Fatalf("900 at 1360: %s", got)
 	}
-	if got := shown(convert(t, r, "run-1", line("l1", "n1", "900", "USD", StateSource))); got != "l1=1215000 KRW fee 0 total 1215000 quoted 1215000" {
-		t.Fatalf("the first snapshot after the revision: %s", got)
+	if _, err := r.Convert("ws", "run-1", []Line{line("l1", "n1", "900", "USD", StateSource)}); kind(err) != "rejected" {
+		t.Fatalf("the first snapshot after the revision: %v", err)
+	}
+	if check, err := r.Recheck("ws", "run-1"); err != nil || len(check.Changed) != 1 || check.ContentDigest != second.ContentDigest {
+		t.Fatalf("recheck of the first snapshot: %v %+v", err, check)
 	}
 	if first.ContentDigest == second.ContentDigest || first.Digest == second.Digest {
 		t.Fatal("a changed rate kept the digest")
 	}
 	again := prepare(t, r, "run-1", need("n1", "USD", "KRW", "2026-11-10"))
-	if again.ContentDigest != first.ContentDigest || again.Digest != first.Digest || entryOf(again) != entryOf(first) {
+	if again.ContentDigest != first.ContentDigest || again.Digest != first.Digest || entryOf(again) != entryOf(first) || again.State != SnapshotRecheckPending {
 		t.Fatal("a repeat of a prepared snapshot resolved again")
 	}
 	third := prepare(t, r, "run-3", need("n1", "USD", "KRW", "2026-11-10"))
@@ -42,6 +45,9 @@ func TestTheFiguresOfTheAcceptance(t *testing.T) {
 
 func TestQuotedUnitsInversesAndLargeAmounts(t *testing.T) {
 	r, _ := open(t)
+	if err := r.SetQuanta(map[string]string{"KRW": "1", "USD": "1", "EUR": "0.01"}); err != nil {
+		t.Fatal(err)
+	}
 	jpy := dated(1, "2026-01-01", ConstructionDirect)
 	policyVersion(t, r, "jpy", attrs(LevelContract, "con-1", "JPY", "KRW"), jpy)
 	policyVersion(t, r, "krw-usd", attrs(LevelContract, "con-1", "KRW", "USD"), dated(1, "2026-01-01", ConstructionInverse))
@@ -72,6 +78,9 @@ func TestQuotedUnitsInversesAndLargeAmounts(t *testing.T) {
 
 func TestSpreadFeeAndRounding(t *testing.T) {
 	r, _ := open(t)
+	if err := r.SetQuanta(map[string]string{"KRW": "1", "USD": "0.01"}); err != nil {
+		t.Fatal(err)
+	}
 	v := dated(1, "2026-01-01", ConstructionDirect)
 	v.Spread, v.Fee, v.QuoteScale, v.Quantum, v.AmountMode = "0.005", "0.1", 1, "1", "half_up"
 	policyVersion(t, r, "usd", attrs(LevelContract, "con-1", "USD", "KRW"), v)

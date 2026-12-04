@@ -53,6 +53,9 @@ func TestUnitsQuantaAndScalesAtTheirBounds(t *testing.T) {
 		v := dated(1, "2026-01-01", ConstructionDirect)
 		v.QuoteScale, v.Quantum, v.Tolerance = 5, quantum, "0.0001"
 		id := "q" + string(rune('a'+index))
+		if err := r.SetQuanta(map[string]string{"KRW": quantum}); err != nil {
+			t.Fatal(err)
+		}
 		policyVersion(t, r, id, attrs(LevelContract, "con-"+id, "EUR", "KRW"), v)
 		n := need("n", "EUR", "KRW", "2026-11-10")
 		n.Contract = "con-" + id
@@ -73,7 +76,7 @@ func TestUnitsQuantaAndScalesAtTheirBounds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w, _ := NewRegistry(wide, testLimits(), func() time.Time { return start })
+	w, _ := NewRegistry(wide, testLimits(), func() time.Time { return setup })
 	for scale, want := range map[int]string{8: "ok", 9: "invalid"} {
 		v := dated(1, "2026-01-01", ConstructionDirect)
 		v.QuoteScale = scale
@@ -93,7 +96,7 @@ func TestUnitsQuantaAndScalesAtTheirBounds(t *testing.T) {
 	for offset, want := range map[int]string{-720: "ok", 840: "ok", -721: "invalid", 841: "invalid"} {
 		n := need("n", "KRW", "KRW", "2026-11-10")
 		n.Offset = offset
-		if _, err := r.Prepare("ws", "off"+strconv.Itoa(offset+1000), []Need{n}); kind(err) != want {
+		if _, err := ready(r).Prepare("ws", "off"+strconv.Itoa(offset+1000), "preparer", []Need{n}); kind(err) != want {
 			t.Errorf("offset %d: %v", offset, err)
 		}
 	}
@@ -121,7 +124,7 @@ func TestNumbersOfRevisionsAndVersionsAtTheirBounds(t *testing.T) {
 		if _, err := r.RecordPolicyVersion("ws", "p", attrs(LevelContract, "con-1", "USD", "KRW"), v); kind(err) != want {
 			t.Errorf("version %d: %v", number, err)
 		}
-		if _, err := r.RecordPolicyApproval("ws", "p", number, "boss", "ok"); kind(err) != want {
+		if _, err := r.RecordPolicyApproval("ws", "p", number, Approvals{Approvers: []string{"boss"}, Reference: "ok"}); kind(err) != want {
 			t.Errorf("approve version %d: %v", number, err)
 		}
 		if _, err := r.WithdrawPolicyVersion("ws", "p", number, "boss", "mistake"); kind(err) != want {
@@ -200,7 +203,7 @@ func TestMoreBoundsAndRepeats(t *testing.T) {
 	if _, err := r.WithdrawPolicyVersion("ws", "", 1, "boss", "mistake"); kind(err) != "invalid" {
 		t.Errorf("withdraw id: %v", err)
 	}
-	if _, err := r.RecordPolicyApproval("", "a", 1, "boss", "ok"); kind(err) != "invalid" {
+	if _, err := r.RecordPolicyApproval("", "a", 1, Approvals{Approvers: []string{"boss"}, Reference: "ok"}); kind(err) != "invalid" {
 		t.Errorf("approve workspace: %v", err)
 	}
 }

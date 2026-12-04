@@ -45,7 +45,6 @@ const (
 	ObservationVoid         = "void"
 	VersionAwaiting         = "awaiting_approval"
 	VersionApproved         = "approval_recorded"
-	VersionRecorded         = "recorded"
 	LevelCustomer           = "customer"
 	LevelContract           = "contract"
 	LevelMSP                = "msp"
@@ -92,6 +91,13 @@ const (
 	ReasonCalendarAwaiting      = "calendar_awaiting_approval"
 	ReasonCalendarNotCovered    = "calendar_not_covered"
 	ReasonBusinessDayOutOfRange = "business_day_out_of_range"
+	ReasonQuantumMismatch       = "quantum_mismatch"
+
+	SnapshotPrepared       = "prepared"
+	SnapshotReleased       = "released"
+	SnapshotRecheckPending = "recheck_pending"
+	SnapshotStale          = "stale"
+	SnapshotWithdrawn      = "withdrawn"
 )
 
 var (
@@ -99,6 +105,7 @@ var (
 	origins        = map[string]bool{OriginFeed: true, OriginManual: true, OriginFile: true}
 	voidReasons    = map[string]bool{"mistake": true, "duplicate": true, "source_withdrew": true}
 	withdrawReason = map[string]bool{"mistake": true, "replaced": true}
+	snapshotReason = map[string]bool{"mistake": true, "replaced": true, "stopped": true}
 	levels         = map[string]bool{LevelCustomer: true, LevelContract: true, LevelMSP: true}
 	purposes       = map[string]bool{"billing": true, "display": true, "accounting": true}
 	quanta         = map[string]int{"1": 0, "0.1": 1, "0.01": 2, "0.001": 3, "0.0001": 4}
@@ -193,9 +200,10 @@ type Withdrawal struct {
 
 type VersionView struct {
 	VersionInput
+	Digest     string
 	State      string
 	RecordedAt time.Time
-	Approval   *Approval
+	Approval   *Approvals
 	Withdrawal *Withdrawal
 }
 
@@ -270,19 +278,43 @@ type Entry struct {
 	Order            string
 }
 
+type Release struct {
+	Releaser  string
+	Reference string
+	At        time.Time
+}
+
 type Snapshot struct {
 	ID            string
+	Preparer      string
 	PreparedAt    time.Time
 	Entries       []Entry
 	Held          int
 	ContentDigest string
 	Digest        string
+	State         string
+	Release       *Release
+	Withdrawal    *Withdrawal
+	Mark          int
+	Changed       []string
 }
 
 type Listed struct {
 	ID            string
+	State         string
 	ContentDigest string
 	Digest        string
+}
+
+type RecheckResult struct {
+	ContentDigest string
+	Changed       []string
+	Mark          int
+}
+
+type Pending struct {
+	Snapshot string
+	Mark     int
 }
 
 type Line struct {

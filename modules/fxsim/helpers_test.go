@@ -2,6 +2,7 @@ package fxsim
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 
@@ -9,7 +10,27 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
 )
 
-var after = time.Date(2025, 4, 1, 3, 0, 0, 0, time.UTC)
+var (
+	after  = time.Date(2025, 4, 1, 3, 0, 0, 0, time.UTC)
+	before = time.Date(2023, 12, 1, 3, 0, 0, 0, time.UTC)
+)
+
+type moment struct {
+	mu sync.Mutex
+	at time.Time
+}
+
+func (m *moment) read() time.Time {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.at
+}
+
+func (m *moment) set(at time.Time) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.at = at
+}
 
 func registry(t testing.TB) *fx.Registry {
 	t.Helper()
@@ -18,7 +39,8 @@ func registry(t testing.TB) *fx.Registry {
 		t.Fatal(err)
 	}
 	limits := fx.Limits{Keys: 1000, Revisions: 5, Policies: 10, Versions: 2, Needs: 300, Snapshots: 100, Lines: 10, Digits: 200, Page: 10, Calendars: 1, Holidays: 10, Attempts: 5}
-	r, err := fx.NewRegistry(profile, limits, func() time.Time { return after })
+	clock := &moment{at: before}
+	r, err := fx.NewRegistry(profile, limits, clock.read)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +68,11 @@ func registry(t testing.TB) *fx.Registry {
 		if _, err := r.RecordPolicyVersion("ws", p.id, attrs, v); err != nil {
 			t.Fatalf("policy %s: %v", p.id, err)
 		}
+		if _, err := r.RecordPolicyApproval("ws", p.id, 1, fx.Approvals{Approvers: []string{"boss"}, Reference: "ok"}); err != nil {
+			t.Fatalf("policy approval %s: %v", p.id, err)
+		}
 	}
+	clock.set(after)
 	return r
 }
 
@@ -76,7 +102,7 @@ func fetchAndRecord(t testing.TB, r *fx.Registry, s *Simulator, request fx.Fetch
 
 func entry(t testing.TB, r *fx.Registry, id, contract, source, target, day string) fx.Entry {
 	t.Helper()
-	snap, err := r.Prepare("ws", id, []fx.Need{{ID: "n", Purpose: "billing", Source: source, Target: target, Customer: "cust-1", Contract: contract, Date: day}})
+	snap, err := r.Prepare("ws", id, "preparer", []fx.Need{{ID: "n", Purpose: "billing", Source: source, Target: target, Customer: "cust-1", Contract: contract, Date: day}})
 	if err != nil {
 		t.Fatalf("prepare %s: %v", id, err)
 	}

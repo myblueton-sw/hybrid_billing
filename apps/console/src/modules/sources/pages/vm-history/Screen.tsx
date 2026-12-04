@@ -9,6 +9,7 @@ import { chosenSource, failureOf, hashWith, idParam, leads, summaryOf, tabOf, wo
 import { Header, LaterTab, Loading, Problem, ReadBody, RightsLine, Shell, SummaryStrip, TabBar } from "./parts";
 import { CollectionPanel } from "./Collection";
 import { AssetFacts, AssetList, AssetPager, UsageForm, UsageResult } from "./Assets";
+import { IntervalsTab } from "./IntervalCommands";
 import "../../../../shared/domain-screen-ui/work/screen.css";
 import "../../../identity/pages/users/live.css";
 import "../../../../service/service.css";
@@ -27,7 +28,10 @@ export default function VMHistory({ locale: l, params, onState }: Props) {
   const tab = tabOf(params);
   const wanted = idParam(params, "source"), asset = idParam(params, "asset");
   const sources = useRead(() => reads.sources(), "sources");
-  const list = sources.read.state === "ready" ? sources.read.data : null;
+  const lastSources = useRef<Sources | null>(null);
+  if (sources.read.state === "ready") lastSources.current = sources.read.data;
+  const refreshing = sources.read.state === "loading" && !!lastSources.current;
+  const list = sources.read.state === "ready" ? sources.read.data : refreshing ? lastSources.current : null;
   const source = list ? (wanted ? list.sources.find((s) => s.name === wanted) ?? null : chosenSource(list.sources, "")) : null;
   const name = source?.name ?? "";
   const checkpoints = useRead<Checkpoints | null>(() => (name ? reads.checkpoints(name) : Promise.resolve(null)), `cp:${name}`);
@@ -38,9 +42,9 @@ export default function VMHistory({ locale: l, params, onState }: Props) {
   const go = (changes: Record<string, string>) => { location.hash = hashWith(location.hash, changes); };
   const shell = (body: ReactNode) => <Shell l={l}>{body}</Shell>;
   const title = <h2 id="vm-title">{vc(l, "title")}</h2>;
-  if (sources.read.state === "loading") return shell(<>{title}<Loading l={l} list="listSources" /></>);
+  if (!list && sources.read.state === "loading") return shell(<>{title}<Loading l={l} list="listSources" /></>);
   if (sources.read.state === "error") return shell(<>{title}<Problem l={l} error={sources.read.error} thing="thingSource" onRetry={sources.reload} /></>);
-  const data = sources.read.data as Sources;
+  const data = list as Sources;
   if (data.sources.length === 0) return shell(<>{title}<RightsLine l={l} rights={data.rights} /><p className="vm-empty" data-state="empty">{vc(l, "noSources")}</p></>);
   if (!source) return shell(<>{title}<RightsLine l={l} rights={data.rights} /><Problem l={l} kind="notFound" thing="thingSource" onChooseSource={() => go({ source: "", asset: "" })} /></>);
   const summary = summaryOf(source, checkpoints.read.state === "ready" ? checkpoints.read.data : null, uses.read.state === "ready" ? uses.read.data : null);
@@ -55,6 +59,9 @@ export default function VMHistory({ locale: l, params, onState }: Props) {
           <ReadBody l={l} read={checkpoints.read} list="listStreams" thing="thingSource" onRetry={checkpoints.reload} onChooseSource={() => go({ source: "" })}>
             {(c) => (c ? <CollectionPanel l={l} data={c} /> : null)}
           </ReadBody>
+        ) : tab === "intervals" ? (
+          <IntervalsTab key={name} l={l} reads={reads} source={name} zone={data.billingZone} rights={data.rights} asset={asset} onAsset={(id) => go({ asset: id })} onChanged={sources.reload}
+            onChooseSource={() => go({ source: "", asset: "" })} />
         ) : <AssetsTab key={name} l={l} reads={reads} source={name} synthetic={source.synthetic} asset={asset} onSelect={(id) => go({ asset: id })} onChooseSource={() => go({ source: "", asset: "" })} />}
     </>,
   );

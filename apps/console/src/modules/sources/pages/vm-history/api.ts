@@ -33,6 +33,12 @@ export type Usage = {
 export type Waiting = { source: string; standing: string };
 export type Uses = { unreconciled: Waiting[]; total: number };
 
+export type Results = { configuration: string; energy: string };
+export type Pending = { proposal: string; proposer: string; proposed: string; digest: string; asset: string; day: string; results: Results; revision: number };
+export type Proposals = { proposals: Pending[]; total: number; after: number; serverRevision: string };
+export type DayRecord = { id: string; day: string; zone: string; revision: number; state: string; standing: string; results: Results; approver: string; approved: string };
+export type Records = { records: DayRecord[]; total: number; after: number };
+
 type Raw = Record<string, unknown>;
 const bad = () => new AdminError("invalid");
 const obj = (v: unknown): Raw => (v && typeof v === "object" && !Array.isArray(v) ? (v as Raw) : (() => { throw bad(); })());
@@ -116,6 +122,27 @@ export const usesOf = (b: Raw): Uses => ({
   total: num(b.unreconciled_total),
 });
 
+const resultOf = (v: unknown): string => str((maybe(v) ?? {}).result);
+const at = (v: unknown): string => { const s = str(v); return s.startsWith("0001-") ? "" : s; };
+
+export const proposalsOf = (b: Raw): Proposals => ({
+  proposals: list(b.proposals, (v) => {
+    const r = obj(v), s = maybe(r.summary) ?? {};
+    return { proposal: id(r.proposal), proposer: str(r.proposer), proposed: at(r.proposed), digest: id(r.digest), asset: str(r.asset), day: str(r.day),
+      results: { configuration: str(s.configuration_result), energy: str(s.energy_result) }, revision: num(s.revision) };
+  }),
+  total: num(b.total), after: num(b.after), serverRevision: str(b.server_revision),
+});
+
+export const recordsOf = (b: Raw): Records => ({
+  records: list(b.aggregates, (v) => {
+    const r = obj(v), a = maybe(r.aggregate) ?? {}, result = maybe(a.result) ?? {};
+    return { id: id(r.id), day: str(a.day), zone: str(a.zone), revision: num(a.revision), state: id(r.state), standing: str(r.standing),
+      results: { configuration: resultOf(result.configuration), energy: resultOf(result.energy) }, approver: str(r.approver), approved: at(r.approved) };
+  }),
+  total: num(b.total), after: num(b.after),
+});
+
 export const pageSize = 25;
 const enc = encodeURIComponent;
 
@@ -137,6 +164,8 @@ export function vmReads(api: Pick<AdminClient, "read">) {
       get(`${src(source)}/assets/${enc(asset)}?limit=${pageSize}` + Object.entries(cursors).filter(([, v]) => v).map(([k, v]) => `&${k}=${enc(v)}`).join(""), assetDetailOf),
     usage: (source: string, asset: string, from: string, to: string) => get(`${src(source)}/assets/${enc(asset)}/usage?from=${enc(from)}&to=${enc(to)}`, usageOf),
     uses: () => get("uses?limit=1", usesOf),
+    proposals: (source: string, after: number) => get(`${src(source)}/proposals?family=aggregate&limit=${pageSize}` + (after ? "&after=" + after : ""), proposalsOf),
+    records: (source: string, asset: string, after: number) => get(`${src(source)}/assets/${enc(asset)}/aggregates?limit=${pageSize}` + (after ? "&after=" + after : ""), recordsOf),
   };
 }
 

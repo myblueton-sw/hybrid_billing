@@ -189,11 +189,18 @@ type contractProposalsPage struct {
 	Contract  string          `json:"contract"`
 	Lifecycle bool            `json:"lifecycle"`
 	Rights    map[string]bool `json:"viewer_rights"`
+	Count     int             `json:"count"`
 	Proposals []proposalRow   `json:"proposals"`
+	Next      string          `json:"next"`
 }
 
 func (s *Server) readContractProposals(w http.ResponseWriter, r *http.Request) {
 	request := r.Header.Get("X-Request-Id")
+	q, bad := parseContractRows(r)
+	if bad != "" {
+		failRead(w, commands.InvalidRequest, request, bad)
+		return
+	}
 	s.domain.RLock()
 	defer s.domain.RUnlock()
 	_, answer, ok := s.admitted(w, r)
@@ -210,6 +217,13 @@ func (s *Server) readContractProposals(w http.ResponseWriter, r *http.Request) {
 		failCode(w, code, request)
 		return
 	}
-	writeJSON(w, http.StatusOK, request, contractProposalsPage{Revision: s.Revision(), Contract: id, Lifecycle: s.contracts.get(workspace, id) != nil, Rights: rights,
-		Proposals: s.proposalRows(workspace, id, answer.User(), rights)})
+	revision := s.Revision()
+	all := s.proposalRows(workspace, id, answer.User(), rights)
+	rows, next, fresh := pageRows(all, q, contractRowsMark("proposals", id, "", revision))
+	if !fresh {
+		failRead(w, commands.RevisionConflict, request, "after")
+		return
+	}
+	writeJSON(w, http.StatusOK, request, contractProposalsPage{Revision: revision, Contract: id, Lifecycle: s.contracts.get(workspace, id) != nil, Rights: rights,
+		Count: len(all), Proposals: rows, Next: next})
 }

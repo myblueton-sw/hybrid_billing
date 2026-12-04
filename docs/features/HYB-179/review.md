@@ -9,6 +9,7 @@ updated: 2026-12-03
 | --- | --- |
 | Design (financial, tenant, public contract) | Round 1 CHANGES REQUIRED (policy effective day, settlement recheck, journal atomicity and capacity, single-person term extension); round 2 CHANGES REQUIRED (reserve default, first policy version); round 3 CHANGES REQUIRED (void stranding) resolved by a constant-size void; APPROVE. Recorded in design sections 17 to 19. |
 | Step 7 change review (financial, tenant, public contract) | APPROVE WITH CONDITIONS. Settlement proposals reuse the sequence pin, digest and lost-right close; approval reruns the dry run, binding and reference; voided contracts skip binding, reference and grace; the policy guard now treats a capture's `to_exclusive` as exclusive without allowing a policy inside a captured period; deviations 1-7 accepted. |
+| Step 8 change review (financial, public contract) | APPROVE WITH CONDITIONS, then PASS on bounded re-review. Tenant isolation, the term-binding check with approval recheck under the domain lock, the cursor marks and the published digest definitions hold; pre-merge OpenAPI gaps (detail period parameters, record, terms and impact schemas, 422 fields), registry errors answering 503 and cross-contract cursors were fixed; `term_end` on the detail moves to step 9 (deviation 4). |
 | Step 6b change review (financial, tenant, public contract) | APPROVE WITH CONDITIONS. No retroactive billing from policy or change approvals; sequence pinning race-free; two-person integrity, tenant scoping and the binding exemption pass; deviations 1-6 accepted; the `cycle` read now means the cycle in force today. |
 | Step 6a change review (financial, tenant, public contract) | APPROVE WITH CONDITIONS. Two-person start, void (no fail-open, terminal, bills nothing), AppendPlain compatibility, renew R19 boundaries, UTC today and horizon, and tenant scoping of the proposals read pass; deviations 1-5 accepted. |
 | Step 5 change review (financial, tenant, public contract) | APPROVE WITH CONDITIONS. Two-person integrity, staleness rechecks, tenant scoping, capacity (closes step 3 C1, C3, C4) and the binding exemption pass; eligibility against revision N-1 accepted for terms approval. |
@@ -90,3 +91,13 @@ updated: 2026-12-03
 - **Step 8.** OpenAPI and command contract: `contract.settle` becomes a proposal; the settle family's `proposal` field, `contract_sequence`, `grace_until`, the `proposal_pending` and `proposal_limit` hints and `viewer_may_withdraw`; the settle digest definition or a rule that clients echo digests unchanged; the step 6b `cycle` meaning.
 - **Step 9.** O03 settlement proposal and approval wording, the grace day, the voided-contract path and hidden actions, through the terminology guide in English, Korean and Arabic; owner screen verification (HYB-451).
 - **Step 10.** AUD-QA-02 settlement situations through the API, including a reference purged and a binding broken between proposal and approval, and settlement inside the grace period.
+
+**Conditions carried from step 8:**
+
+- **Step 9.**
+  - The console sends no extra query parameters to `/proposals` or `/policy`, and restarts paging from the first page on a 409 `revision_conflict` from `after`.
+  - Serve the detail `term_end` together with the O03 update.
+- **Step 10.**
+  - QA covers a binding approved before its contract is voided: decide whether issuance or draft context refuses it, or record it as a residual.
+  - QA covers terms bound to an ended or settled contract, which the check allows.
+  - A cross-workspace read test for `/policy` and `/proposals`.

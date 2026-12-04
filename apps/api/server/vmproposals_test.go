@@ -54,7 +54,7 @@ func TestVMHistoryCommandsCarryTheirRightsAndHoldRows(t *testing.T) {
 		}
 		count++
 		want := gate.ApproveVMHistoryChanges
-		if entry.ID == vmc("statement_seal") {
+		if entry.ID == vmc("statement_seal") || entry.ID == vmc("attribution_record") || strings.HasPrefix(entry.ID, vmc("energy_")) {
 			want = gate.RecordVMBilling
 		}
 		approval := strings.HasSuffix(entry.ID, "_approve")
@@ -67,7 +67,7 @@ func TestVMHistoryCommandsCarryTheirRightsAndHoldRows(t *testing.T) {
 			t.Errorf("%s hold %+v", entry.ID, rule)
 		}
 	}
-	if count != 25 {
+	if count != 28 {
 		t.Fatalf("vm history commands %d", count)
 	}
 	now := f.s.clock()
@@ -278,7 +278,7 @@ func TestABulkRevocationClosesTheRevokedProposersVMHistoryProposals(t *testing.T
 	if counted != "3 true" {
 		t.Fatalf("the impact counts the target's vm history proposals: %q", counted)
 	}
-	if got := f.execute(root, id, digest); got.status != http.StatusAccepted {
+	if got := f.execute(root, id, digest); got.status != http.StatusAccepted || field(got, "vm_history_closed") != "3" || field(got, "vm_history_close_failed") != "0" {
 		t.Fatalf("execute %s", got.raw)
 	}
 	closed, err := r.ProposalOf(SampleWorkspace, "vc-1", "sp-1")

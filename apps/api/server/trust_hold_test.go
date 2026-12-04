@@ -91,7 +91,7 @@ var holdRefused = []string{
 	"retention.propose_policy", "retention.propose_release", "service.create", "service.declare", "service.issue_credential", "service.reinstate",
 	"service.rotate_credential", "trust.activate", "trust.approve", "trust.cancel", "trust.propose", "trust.reject", "trust.validate",
 	"view_group.draft", "view_group.edit", "view_group.propose",
-	"vmhistory.accept_loss_approve", "vmhistory.accept_loss_propose", "vmhistory.aggregate_approve", "vmhistory.aggregate_propose", "vmhistory.host_scope_approve", "vmhistory.host_scope_propose", "vmhistory.meter_group_approve", "vmhistory.meter_group_propose", "vmhistory.org_map_approve", "vmhistory.org_map_propose", "vmhistory.profile_approve", "vmhistory.profile_propose", "vmhistory.statement_seal", "vmhistory.void_approve", "vmhistory.void_propose", "vmhistory.zone_approve", "vmhistory.zone_propose",
+	"vmhistory.accept_loss_approve", "vmhistory.accept_loss_propose", "vmhistory.aggregate_approve", "vmhistory.aggregate_propose", "vmhistory.attribution_record", "vmhistory.energy_release", "vmhistory.energy_take", "vmhistory.host_scope_approve", "vmhistory.host_scope_propose", "vmhistory.meter_group_approve", "vmhistory.meter_group_propose", "vmhistory.org_map_approve", "vmhistory.org_map_propose", "vmhistory.profile_approve", "vmhistory.profile_propose", "vmhistory.statement_seal", "vmhistory.void_approve", "vmhistory.void_propose", "vmhistory.zone_approve", "vmhistory.zone_propose",
 }
 
 func TestHoldTableIsExplicitAndComplete(t *testing.T) {
@@ -128,7 +128,7 @@ func TestHoldTableIsExplicitAndComplete(t *testing.T) {
 			t.Errorf("%s rows\n%v\nwant\n%v", key, got, want)
 		}
 	}
-	if len(registered) != 329 || len(holdTable) != 329 {
+	if len(registered) != 332 || len(holdTable) != 332 {
 		t.Errorf("registered %d rows %d", len(registered), len(holdTable))
 	}
 	data, err := os.ReadFile("boundary.go")

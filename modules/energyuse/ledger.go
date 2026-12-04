@@ -308,7 +308,7 @@ func (l *Ledger) Take(workspaceID string, stated Use, actor string) (UseView, er
 	if held.claimed(use) {
 		return UseView{}, ErrClaimed
 	}
-	if len(held.order) >= l.settings.Limits.Uses {
+	if held.holding() >= l.settings.Limits.Uses {
 		return UseView{}, ErrLimit
 	}
 	id := "use-" + strconv.Itoa(len(held.order)+1)
@@ -433,3 +433,13 @@ func (l *Ledger) Workspaces() []string {
 }
 
 func (l *Ledger) Failed() bool { return l != nil && l.failed.Load() }
+
+func (b *book) holding() int {
+	count := 0
+	for _, held := range b.order {
+		if held.State == Active {
+			count++
+		}
+	}
+	return count
+}

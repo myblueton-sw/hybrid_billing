@@ -122,7 +122,8 @@ func (s *Server) vmHistoryDefinitions() []commands.Definition {
 			define(family, vmApprove, gate.ApproveVMHistoryChanges, approvals, vmDecisionFields(family, vmApprove)),
 			define(family, vmWithdraw, gate.ApproveVMHistoryChanges, nil, vmDecisionFields(family, vmWithdraw)))
 	}
-	return append(out, define(vmFamilyStatement, vmSeal, gate.RecordVMBilling, []commands.Code{commands.EvidenceStale}, vmFamilyFields(vmFamilyStatement)))
+	out = append(out, define(vmFamilyStatement, vmSeal, gate.RecordVMBilling, []commands.Code{commands.EvidenceStale}, vmFamilyFields(vmFamilyStatement)))
+	return append(out, s.vmBillingDefinitions(define)...)
 }
 
 func (s *Server) grantVMHistory(user string, now time.Time) error {

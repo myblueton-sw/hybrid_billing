@@ -72,6 +72,9 @@ func (s *Server) Document() ([]byte, error) {
 	for path, entry := range preservationReadPaths() {
 		reads[path] = entry
 	}
+	for path, entry := range vmReadPaths() {
+		reads[path] = entry
+	}
 	reads["/contracts"] = contractsReadPath()
 	reads["/jobs/{id}"] = s.jobReadPath()
 	reads["/licenses"] = licensesReadPath()

@@ -40,7 +40,7 @@ func (s *Server) vmRegistry() *vmhistory.Registry {
 func (h vmCommand) Resolve(workspace, target string) (commands.Target, commands.Resolution) {
 	s := h.s
 	r := s.vmRegistry()
-	if r == nil || h.family == vmFamilyStatement && s.energyUse == nil {
+	if r == nil || vmBillingFamily(h.family) && (s.energyUse == nil || s.energyUse.ledger.Failed()) {
 		return commands.Target{}, commands.Unavailable
 	}
 	if vmWorkspaceFamily(h.family) {
@@ -69,13 +69,13 @@ func mapVMHistory(err error) error {
 	case errors.Is(err, vmhistory.ErrInvalid):
 		return refuse(commands.InvalidRequest)
 	case errors.Is(err, vmhistory.ErrJournal), errors.Is(err, vmhistory.ErrUnavailable), errors.Is(err, vmhistory.ErrRunning), errors.Is(err, vmhistory.ErrNotDue),
-		errors.Is(err, vmhistory.ErrEnergyUnavailable):
+		errors.Is(err, vmhistory.ErrEnergyUnavailable), errors.Is(err, vmhistory.ErrUsePending):
 		return refuse(commands.DependencyUnavailable)
 	case errors.Is(err, vmhistory.ErrLimit), errors.Is(err, vmhistory.ErrCapacity):
 		return refuse(commands.PrerequisiteFailed)
 	case errors.Is(err, vmhistory.ErrConflict):
 		return refuse(commands.RevisionConflict)
-	case errors.Is(err, vmhistory.ErrNotFound), errors.Is(err, vmhistory.ErrRejected), errors.Is(err, vmhistory.ErrUsePending):
+	case errors.Is(err, vmhistory.ErrNotFound), errors.Is(err, vmhistory.ErrRejected):
 		return refuse(commands.InvalidStage)
 	}
 	return refuse(commands.DependencyUnavailable)
@@ -118,6 +118,8 @@ func (h vmCommand) Apply(ctx commands.Context) (commands.Outcome, error) {
 		fields, err = s.vmProfile(ctx, h.step)
 	case vmFamilyStatement:
 		fields, err = s.vmSeal(ctx)
+	case vmFamilyAttribution, vmFamilyEnergy:
+		fields, err = s.vmBilling(ctx, h.family, h.step)
 	default:
 		fields, err = s.vmProposal(ctx, h.family, h.step, strings.TrimPrefix(ctx.Target, vmSourceTarget))
 	}
@@ -248,15 +250,16 @@ func (s *Server) vmPending() []vmPendingItem {
 	return out
 }
 
-func (s *Server) vmCloseLost(trigger string) int {
+func (s *Server) vmCloseLost(trigger string) (int, int) {
 	r := s.vmRegistry()
-	if r == nil {
-		return 0
-	}
 	entitled := s.vmEntitled(s.bootWorkspace)
-	closed := 0
+	closed, failed := 0, 0
 	for _, item := range s.vmPending() {
 		if entitled(item.Proposer) {
+			continue
+		}
+		if r == nil {
+			failed++
 			continue
 		}
 		var err error
@@ -270,11 +273,12 @@ func (s *Server) vmCloseLost(trigger string) int {
 		}
 		if err != nil {
 			s.log.Error("vm_history_proposal_close_failed", "source", item.Source, "proposal", item.ID, "zone", item.Zone, "profile", item.profile, "error", err.Error())
+			failed++
 			continue
 		}
 		closed++
 		s.log.Info("vm_history_proposal_closed", "source", item.Source, "proposal", item.ID, "zone", item.Zone, "profile", item.profile,
 			"reason", vmhistory.RequesterLostRight, "proposer", item.Proposer, "user", trigger)
 	}
-	return closed
+	return closed, failed
 }

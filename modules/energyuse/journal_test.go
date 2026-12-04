@@ -78,7 +78,7 @@ func TestARestartReplaysToTheIdenticalState(t *testing.T) {
 		t.Fatal("the state shows the current settings")
 	}
 	tight := testSettings()
-	tight.Limits.Uses = 2
+	tight.Limits.Uses = 1
 	if _, _, err := restart(t, &testClock{at: base}, f.journal.ops(t), tight, f.ports); !errors.Is(err, ErrJournal) {
 		t.Fatalf("settings that no longer hold the stored uses: %v", err)
 	}

@@ -18,9 +18,10 @@ func TestOnlyListedFilesImportTheVMHistoryModules(t *testing.T) {
 		"vmhistory": {"apps/api/server/vmhistorysettings.go": true, "apps/api/server/vmhistorycapacity.go": true, "apps/api/server/vmhistoryjournal.go": true,
 			"apps/api/server/vmcollect.go": true, "apps/api/server/vmwindow.go": true, "apps/api/server/vmshares.go": true,
 			"apps/api/server/energyusejournal.go": true, "apps/api/server/vmenergy.go": true, "apps/api/server/vmstatement.go": true,
-			"apps/api/server/vmhistorycmds.go": true, "apps/api/server/vmproposals.go": true, "apps/api/server/vmchanges.go": true},
+			"apps/api/server/vmhistorycmds.go": true, "apps/api/server/vmproposals.go": true, "apps/api/server/vmchanges.go": true, "apps/api/server/vmreads.go": true},
 		"vcentersim": {"apps/api/server/connectorsettings.go": true, "apps/api/server/vmcollect.go": true, "apps/api/server/vmwindow.go": true},
-		"energyuse":  {"apps/api/server/energyusejournal.go": true, "apps/api/server/vmenergy.go": true},
+		"energyuse": {"apps/api/server/energyusejournal.go": true, "apps/api/server/vmenergy.go": true, "apps/api/server/vmhistoryjournal.go": true,
+			"apps/api/server/vmbilling.go": true},
 	}
 	owners := map[string]string{"modules/vmhistory": "vmhistory", "modules/vcentersim": "vcentersim", "modules/energyuse": "energyuse"}
 	found := map[string]int{}

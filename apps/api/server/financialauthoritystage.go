@@ -18,6 +18,10 @@ func (s *Server) financialAuthorityDomain(stage financialPolicyStage) (financial
 		return financialAuthorityDomain{approvals.StageERPFinal, "erp_final_authority", "erp-final-limit-", s.erpFinalAuthorities}, nil
 	case formulaPolicyStage:
 		return financialAuthorityDomain{approvals.StageFormula, "formula_authority", "formula-limit-", s.formulaAuthorities}, nil
+	case fxPolicyStage:
+		return financialAuthorityDomain{approvals.StageFXPolicy, "fx_policy_approval_authority", "fx-policy-limit-", s.fxPolicyAuthorities}, nil
+	case fxSnapshotStage:
+		return financialAuthorityDomain{approvals.StageFXSnapshot, "fx_snapshot_approval_authority", "fx-snapshot-limit-", s.fxSnapshotAuthorities}, nil
 	default:
 		return financialAuthorityDomain{}, commands.Fail(commands.UnsupportedCapability)
 	}

@@ -62,6 +62,9 @@ func policyForm(p Policy) bool {
 		}
 		seen[k] = true
 	}
+	if only, exact := exactRequired[p.Stage]; exact {
+		return len(p.Required) == 1 && seen[only]
+	}
 	return seen["result"]
 }
 

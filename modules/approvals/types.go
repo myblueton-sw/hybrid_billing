@@ -35,6 +35,9 @@ const (
 	StageDeliver  = "deliver"
 	StageFormula  = "formula_activation"
 
+	StageFXPolicy   = "fx_policy_approval"
+	StageFXSnapshot = "fx_snapshot_approval"
+
 	ProposePolicy      = "policy"
 	ProposeGrant       = "grant"
 	ProposeAddAdmin    = "add_admin"
@@ -76,7 +79,8 @@ const (
 
 var (
 	kinds          = map[string]bool{KindHuman: true, KindAssistant: true, KindSystem: true}
-	stages         = map[string]bool{StageCharge: true, StageERPFinal: true, StageIssue: true, StageDeliver: true, StageFormula: true}
+	stages         = map[string]bool{StageCharge: true, StageERPFinal: true, StageIssue: true, StageDeliver: true, StageFormula: true, StageFXPolicy: true, StageFXSnapshot: true}
+	exactRequired  = map[string]string{StageFXPolicy: "rule", StageFXSnapshot: "fx"}
 	digestKinds    = map[string]bool{"input": true, "rule": true, "mapping": true, "fx": true, "attribution": true, "erp_draft": true, "result": true}
 	excludeReasons = map[string]bool{"not_eligible": true, "blocked_error": true, "customer_hold": true, "data_missing": true}
 	rejectReasons  = map[string]bool{"incorrect_amount": true, "missing_evidence": true, "policy_violation": true, "other": true}

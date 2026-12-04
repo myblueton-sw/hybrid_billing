@@ -40,6 +40,8 @@ func (s *Server) initApprovals() error {
 	s.erpFinalAuthorities = make(map[string]financialAuthorityBinding)
 	s.formulaPolicies = make(map[string]financialPolicyBinding)
 	s.formulaAuthorities = make(map[string]financialAuthorityBinding)
+	s.fxPolicyPolicies, s.fxSnapshotPolicies = make(map[string]financialPolicyBinding), make(map[string]financialPolicyBinding)
+	s.fxPolicyAuthorities, s.fxSnapshotAuthorities = make(map[string]financialAuthorityBinding), make(map[string]financialAuthorityBinding)
 	s.approvals, err = approvals.NewRegistry(profile, approvals.Limits{Workspaces: 100, Admins: 4, Proposals: 100, Authorities: 100, Requests: approvalCap, Items: 100, Executions: 1000}, s.clock)
 	if err != nil {
 		return err

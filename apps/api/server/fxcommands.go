@@ -35,10 +35,11 @@ var fxCommandRights = map[string]gate.Action{
 	fxObservationRecord: gate.MaintainFXRates, fxObservationApprove: gate.ApproveFXRates, fxObservationVoid: gate.MaintainFXRates, fxVoidApprove: gate.ApproveFXRates,
 	fxCalendarRecord: gate.MaintainFXRates, fxCalendarApprove: gate.ApproveFXRates, fxPolicyRecord: gate.AuthorFXPolicies, fxPolicyWithdraw: gate.AuthorFXPolicies,
 	fxQuantaSet: gate.AdministerInstallation, fxOffsetSet: gate.AdministerInstallation, fxFeedConfigure: gate.MaintainFXRates, fxFeedRun: gate.MaintainFXRates,
+	fxPolicyRequestApproval: gate.AuthorFXPolicies, fxPolicyApprove: gate.ApproveFXChanges, fxPolicyReject: gate.ApproveFXChanges, fxPolicyActivate: gate.ActivateFX,
 }
 
 var fxCommandOrder = []string{fxObservationRecord, fxObservationApprove, fxObservationVoid, fxVoidApprove, fxCalendarRecord, fxCalendarApprove, fxPolicyRecord,
-	fxPolicyWithdraw, fxQuantaSet, fxOffsetSet, fxFeedConfigure, fxFeedRun}
+	fxPolicyWithdraw, fxQuantaSet, fxOffsetSet, fxFeedConfigure, fxFeedRun, fxPolicyRequestApproval, fxPolicyApprove, fxPolicyReject, fxPolicyActivate}
 
 type fxHandler struct {
 	s    *Server
@@ -86,6 +87,10 @@ func fxFields(kind string) []commands.Field {
 		return []commands.Field{id("source", true), id("series", true), id("calendar", true), {Name: "pairs", Type: commands.Text, Required: true}}
 	case fxFeedRun:
 		return nil
+	case fxPolicyRequestApproval, fxPolicyApprove, fxPolicyActivate:
+		return []commands.Field{id("policy", true), integer("version", true), id("digest", true)}
+	case fxPolicyReject:
+		return []commands.Field{id("policy", true), integer("version", true), id("digest", true), enum("reason", true, fxRejections...)}
 	}
 	return []commands.Field{integer("offset_minutes", true)}
 }
@@ -94,8 +99,11 @@ func (s *Server) fxDefinitions() []commands.Definition {
 	out := []commands.Definition{}
 	for _, kind := range fxCommandOrder {
 		var refusals []commands.Code
-		if kind == fxObservationApprove || kind == fxVoidApprove || kind == fxCalendarApprove {
+		switch kind {
+		case fxObservationApprove, fxVoidApprove, fxCalendarApprove:
 			refusals = []commands.Code{commands.SelfApprovalDenied}
+		case fxPolicyRequestApproval, fxPolicyApprove, fxPolicyReject, fxPolicyActivate:
+			refusals = []commands.Code{commands.SelfApprovalDenied, commands.EvidenceStale}
 		}
 		out = append(out, commands.Definition{ID: fxCommand + kind, Permission: commands.Permission{Action: fxCommandRights[kind], Kind: gate.InstallationKind},
 			Mutating: true, Rationale: true, Fields: fxFields(kind), Refusals: refusals, Handler: fxHandler{s: s, kind: kind}})
@@ -199,6 +207,8 @@ func (h fxHandler) write(ctx commands.Context) (map[string]string, error) {
 		return h.calendar(ctx)
 	case fxPolicyRecord:
 		return h.policy(ctx)
+	case fxPolicyRequestApproval, fxPolicyApprove, fxPolicyReject, fxPolicyActivate:
+		return h.policyApproval(ctx)
 	case fxPolicyWithdraw:
 		version, err := fxNumber(f, "version")
 		if err != nil {

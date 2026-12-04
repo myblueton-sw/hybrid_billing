@@ -53,6 +53,7 @@ type space struct {
 	places    map[place]string
 	snapshots map[string]*stored
 	calendars map[string]*calendar
+	fetches   map[Key][]*attempt
 }
 
 type Registry struct {
@@ -85,7 +86,7 @@ func (r *Registry) leave() { r.mu.Unlock() }
 func (r *Registry) space(workspace string) *space {
 	s, ok := r.workspaces[workspace]
 	if !ok {
-		s = &space{keys: map[Key][]*revision{}, policies: map[string]*policy{}, places: map[place]string{}, snapshots: map[string]*stored{}, calendars: map[string]*calendar{}}
+		s = &space{keys: map[Key][]*revision{}, policies: map[string]*policy{}, places: map[place]string{}, snapshots: map[string]*stored{}, calendars: map[string]*calendar{}, fetches: map[Key][]*attempt{}}
 		r.workspaces[workspace] = s
 	}
 	return s

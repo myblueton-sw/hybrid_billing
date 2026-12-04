@@ -38,6 +38,8 @@ type model struct {
 	local     time.Time
 	calendars map[string]*refCalendar
 	dateUsed  string
+	fetches   map[Key]string
+	tries     map[Key]int
 }
 
 func rat(text string) *big.Rat {
@@ -177,6 +179,9 @@ func (m *model) businessDay(v VersionInput, n Need, date time.Time) (*big.Rat, i
 		}
 	}
 	if !every(day) {
+		if held := m.lacking(keys, true); held != "" {
+			return nil, 0, held
+		}
 		return nil, 0, ReasonNoRateRecorded
 	}
 	quoted, unit := m.valueOf(keys)
@@ -208,6 +213,13 @@ func (m *model) businessMean(v VersionInput, n Need, begin, end time.Time) (*big
 				return nil, 0, ReasonAwaitingApproval
 			}
 		}
+	}
+	monthKeys := []Key{}
+	for _, day := range days {
+		monthKeys = append(monthKeys, m.legs(v, n, day)...)
+	}
+	if held := m.lacking(monthKeys, true); held != "" {
+		return nil, 0, held
 	}
 	legs := len(m.legs(v, n, begin))
 	sums := []*big.Rat{new(big.Rat), new(big.Rat)}
@@ -310,6 +322,11 @@ func (m *model) resolve(n Need) (string, string, *big.Rat, *big.Rat) {
 					return EntryHeld, ReasonAwaitingApproval, nil, nil
 				}
 			}
+			if len(found) < legs {
+				if held := m.lacking(m.legs(v, n, day), v.Rule == RuleHold); held != "" {
+					return EntryHeld, held, nil, nil
+				}
+			}
 			if len(found) == legs {
 				if back > 0 {
 					m.dateUsed = dateText(day)
@@ -352,7 +369,9 @@ func (m *model) resolve(n Need) (string, string, *big.Rat, *big.Rat) {
 		legs := len(m.legs(v, n, begin))
 		sums := []*big.Rat{new(big.Rat), new(big.Rat)}
 		counts, largest := []int{0, 0}, []int{0, 0}
+		monthKeys := []Key{}
 		for day := begin; day.Before(end); day = day.AddDate(0, 0, 1) {
+			monthKeys = append(monthKeys, m.legs(v, n, day)...)
 			for index, k := range m.legs(v, n, day) {
 				state, rev := m.give(k)
 				if state == "pending" {
@@ -366,6 +385,9 @@ func (m *model) resolve(n Need) (string, string, *big.Rat, *big.Rat) {
 					}
 				}
 			}
+		}
+		if m.lacking(monthKeys, false) == ReasonRateFetchFailed {
+			return EntryHeld, ReasonRateFetchFailed, nil, nil
 		}
 		for index := 0; index < legs; index++ {
 			if counts[index] < v.LeastDays {
@@ -427,6 +449,7 @@ var pairs = [][2]string{{"USD", "KRW"}, {"EUR", "KRW"}, {"JPY", "KRW"}, {"KRW", 
 
 func TestRandomFactsAgainstAReference(t *testing.T) {
 	random := rand.New(rand.NewSource(2082))
+	fetching := rand.New(rand.NewSource(2095))
 	met := map[string]int{}
 	modes := []string{"toward_zero", "away_from_zero", "floor", "ceiling", "half_up", "half_even"}
 	values := map[[2]string][]string{{"USD", "KRW"}: {"1350", "1349.5", "1351.25"}, {"EUR", "KRW"}: {"1450", "1461.7"}, {"JPY", "KRW"}: {"905.25", "9.0525"},
@@ -479,6 +502,7 @@ func TestRandomFactsAgainstAReference(t *testing.T) {
 					}
 					m.obs[k] = append(m.obs[k], rev)
 				}
+				randomAttempts(t, fetching, r, m, k, values[pair], limits.Revisions, 40)
 			}
 		}
 		for _, pair := range pairs {
@@ -614,6 +638,7 @@ func TestRandomFactsAgainstAReference(t *testing.T) {
 		"rate customer_exception", "rate contract", "rate msp_default",
 		"held contract_not_stated", "held no_default_policy", "held withdrawn_in_force", "held date_not_reached", "held month_not_ended",
 		"held awaiting_approval", "held no_rate_recorded", "held rate_rounds_to_zero", "held legs_not_on_one_date", "held not_enough_days", "held rate_precision_lost",
+		"held rate_fetch_failed", "held rate_not_published",
 		"same_currency ", "dated direct", "dated inverse", "dated cross", "monthly_average direct", "monthly_average inverse", "monthly_average cross",
 		"fixed direct", "fixed inverse", "fallback", "void passed", "converted",
 	}
@@ -732,6 +757,7 @@ func randomCalendar(random *rand.Rand, revision int) (CalendarInput, *refCalenda
 
 func TestRandomCalendarsAgainstAReference(t *testing.T) {
 	random := rand.New(rand.NewSource(2093))
+	fetching := rand.New(rand.NewSource(2096))
 	met := map[string]int{}
 	modes := []string{"toward_zero", "away_from_zero", "floor", "ceiling", "half_up", "half_even"}
 	values := map[[2]string][]string{{"USD", "KRW"}: {"1350", "1349.5", "1351.25"}, {"EUR", "KRW"}: {"1450", "1461.7"}, {"JPY", "KRW"}: {"905.25", "9.0525"},
@@ -749,10 +775,11 @@ func TestRandomCalendarsAgainstAReference(t *testing.T) {
 		skip := []int{0, 0, 25, 5}[random.Intn(4)]
 		for day := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC); !day.After(local.AddDate(0, 0, 1)); day = day.AddDate(0, 0, 1) {
 			for _, pair := range keys {
+				k := Key{"bank", "deal", pair[0], pair[1], dateText(day)}
 				if skip > 0 && random.Intn(skip) == 0 {
+					randomAttempts(t, fetching, r, m, k, values[pair], limits.Revisions, 4)
 					continue
 				}
-				k := Key{"bank", "deal", pair[0], pair[1], dateText(day)}
 				revisions := 1
 				if random.Intn(6) == 0 {
 					revisions = 2
@@ -785,6 +812,7 @@ func TestRandomCalendarsAgainstAReference(t *testing.T) {
 					}
 					m.obs[k] = append(m.obs[k], rev)
 				}
+				randomAttempts(t, fetching, r, m, k, values[pair], limits.Revisions, 4)
 			}
 		}
 		for _, id := range []string{"c1", "c2"} {
@@ -895,6 +923,7 @@ func TestRandomCalendarsAgainstAReference(t *testing.T) {
 	required := []string{
 		"held calendar_awaiting_approval", "held calendar_not_covered", "held business_day_out_of_range", "held date_not_reached", "held month_not_ended",
 		"held awaiting_approval", "held no_rate_recorded", "held not_enough_days", "rate customer_exception", "rate contract", "rate msp_default",
+		"held rate_fetch_failed", "held rate_not_published",
 		"dated direct", "dated inverse", "dated cross", "monthly_average direct", "monthly_average inverse", "monthly_average cross",
 		"previous business day used", "local business day used",
 	}

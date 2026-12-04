@@ -222,6 +222,11 @@ func (z *resolver) dated(entry *Entry, v *version, need Need, date time.Time) (e
 				entry.VoidsPassed++
 			}
 		}
+		if len(found) != len(keys) {
+			if held := z.unfetched(keys, v.input.Rule == RuleHold); held != "" {
+				return exact.Fraction{}, 0, held
+			}
+		}
 		if len(found) == len(keys) {
 			if back > 0 {
 				entry.DateUsed, entry.DaysElapsed = dateText(day), back
@@ -266,7 +271,7 @@ func (z *resolver) average(entry *Entry, v *version, need Need, date time.Time) 
 			return exact.Fraction{}, 0, held, nil
 		}
 	}
-	missing := false
+	missing, failed, unpublished := false, false, false
 	legs := len(z.keys(v, need, start))
 	sums := make([]exact.Fraction, legs)
 	counts := make([]int, legs)
@@ -283,11 +288,17 @@ func (z *resolver) average(entry *Entry, v *version, need Need, date time.Time) 
 			switch state {
 			case givePending:
 				return exact.Fraction{}, 0, ReasonAwaitingApproval, nil
-			case giveNone:
+			case giveNone, giveVoid:
+				if state == giveVoid {
+					entry.VoidsPassed++
+				}
 				missing = true
-			case giveVoid:
-				entry.VoidsPassed++
-				missing = true
+				switch z.lastOutcome(key) {
+				case OutcomeFailed:
+					failed = true
+				case OutcomeNotPublished:
+					unpublished = true
+				}
 			case giveValue:
 				sums[index] = sums[index].Plus(normalised(rev, z.r))
 				if err := z.fit(sums[index]); err != nil {
@@ -300,6 +311,12 @@ func (z *resolver) average(entry *Entry, v *version, need Need, date time.Time) 
 				entry.Observations = append(entry.Observations, used(rev))
 			}
 		}
+	}
+	if failed {
+		return exact.Fraction{}, 0, ReasonRateFetchFailed, nil
+	}
+	if c != nil && unpublished {
+		return exact.Fraction{}, 0, ReasonRateNotPublished, nil
 	}
 	if c != nil && missing {
 		return exact.Fraction{}, 0, ReasonNotEnoughDays, nil

@@ -6,32 +6,33 @@ import (
 	"strings"
 
 	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
+	"github.com/myblueton-sw/hybrid_billing/packages/primitives/exact"
 )
 
 type price struct {
-	amount fraction
+	amount exact.Fraction
 	per    int64
 	text   string
 }
 
 type tier struct {
-	upTo    fraction
+	upTo    exact.Fraction
 	bounded bool
 	price   price
 }
 
 type discount struct {
 	percent bool
-	rate    fraction
+	rate    exact.Fraction
 	fixed   *big.Int
 	text    string
 }
 
 type rule struct {
 	spec      Rule
-	factor    fraction
+	factor    exact.Fraction
 	price     price
-	included  fraction
+	included  exact.Fraction
 	tiers     []tier
 	amount    *big.Int
 	discounts []discount
@@ -57,6 +58,22 @@ type parser struct {
 	scale   int
 }
 
+func of(value decimal.Decimal) (exact.Fraction, error) {
+	made, ok := exact.Of(value)
+	if !ok {
+		return exact.Fraction{}, ErrSelfCheck
+	}
+	return made, nil
+}
+
+func quanta(value exact.Fraction, scale int, mode string) (*big.Int, error) {
+	count, ok := value.Quanta(scale, mode)
+	if !ok {
+		return nil, ErrSelfCheck
+	}
+	return count, nil
+}
+
 func (p parser) number(text string) (decimal.Decimal, bool) {
 	if strings.HasPrefix(text, "-") {
 		return decimal.Decimal{}, false
@@ -65,126 +82,146 @@ func (p parser) number(text string) (decimal.Decimal, bool) {
 	return value, err == nil
 }
 
-func (p parser) quanta(text string) (*big.Int, bool) {
+func (p parser) value(text string) (exact.Fraction, error) {
+	value, formed := p.number(text)
+	if !formed {
+		return exact.Fraction{}, ErrInvalid
+	}
+	return of(value)
+}
+
+func (p parser) quanta(text string) (*big.Int, error) {
 	value, formed := p.number(text)
 	if !formed || value.Scale() > p.scale {
-		return nil, false
+		return nil, ErrInvalid
 	}
-	return of(value).quanta(p.scale, "toward_zero"), true
+	made, err := of(value)
+	if err != nil {
+		return nil, err
+	}
+	return quanta(made, p.scale, "toward_zero")
 }
 
-func (p parser) price(spec Price) (price, bool) {
-	amount, formed := p.number(spec.Amount)
-	if !formed || (spec.Per != 1 && spec.Per != 1000 && spec.Per != 1000000) {
-		return price{}, false
+func (p parser) price(spec Price) (price, error) {
+	if spec.Per != 1 && spec.Per != 1000 && spec.Per != 1000000 {
+		return price{}, ErrInvalid
 	}
-	return price{amount: of(amount), per: int64(spec.Per), text: spec.Amount}, true
+	amount, err := p.value(spec.Amount)
+	if err != nil {
+		return price{}, err
+	}
+	return price{amount: amount, per: int64(spec.Per), text: spec.Amount}, nil
 }
 
-func (p parser) rule(spec Rule) (*rule, bool) {
-	made := &rule{spec: spec, included: whole(0)}
+func (p parser) rule(spec Rule) (*rule, error) {
+	made := &rule{spec: spec, included: exact.Whole(0)}
 	made.spec.Tiers, made.spec.Discounts = nil, nil
 	keyed := spec.Level == SKU || spec.Level == Service || spec.Level == Group
 	if !validID(spec.ID) || (!keyed && spec.Level != Default) || keyed != (spec.Key != "") || (keyed && !validID(spec.Key)) {
-		return nil, false
+		return nil, ErrInvalid
 	}
 	quantity := spec.Type.quantityBased()
 	tiered := spec.Type == Graduated || spec.Type == Volume
 	if (spec.Rate != "") != (spec.Type == Markup) || (spec.Margin != "") != (spec.Type == TargetMargin) || (spec.Amount != "") != (spec.Type == Flat) ||
 		(spec.Price != Price{}) != (spec.Type == UnitPrice) || (len(spec.Tiers) > 0) != tiered || (spec.Included != "" && !quantity) {
-		return nil, false
+		return nil, ErrInvalid
 	}
+	var err error
 	switch spec.Type {
 	case PassThrough:
 	case Markup:
-		rate, formed := p.number(spec.Rate)
-		if !formed {
-			return nil, false
+		rate, err := p.value(spec.Rate)
+		if err != nil {
+			return nil, err
 		}
-		made.factor = whole(1).plus(of(rate))
+		made.factor = exact.Whole(1).Plus(rate)
 	case TargetMargin:
-		margin, formed := p.number(spec.Margin)
-		if !formed || !of(margin).less(whole(1)) {
-			return nil, false
+		margin, err := p.value(spec.Margin)
+		if err != nil {
+			return nil, err
 		}
-		made.factor = whole(1).minus(of(margin))
+		if !margin.Less(exact.Whole(1)) {
+			return nil, ErrInvalid
+		}
+		made.factor = exact.Whole(1).Minus(margin)
 	case UnitPrice:
-		parsed, formed := p.price(spec.Price)
-		if !formed {
-			return nil, false
+		if made.price, err = p.price(spec.Price); err != nil {
+			return nil, err
 		}
-		made.price = parsed
 	case Graduated, Volume:
-		last := whole(0)
+		last := exact.Whole(0)
 		for index, each := range spec.Tiers {
-			parsed, formed := p.price(each.Price)
-			if !formed {
-				return nil, false
+			parsed, err := p.price(each.Price)
+			if err != nil {
+				return nil, err
 			}
 			entry := tier{price: parsed}
 			if index < len(spec.Tiers)-1 {
-				bound, formed := p.number(each.UpTo)
-				if !formed || !last.less(of(bound)) {
-					return nil, false
+				bound, err := p.value(each.UpTo)
+				if err != nil {
+					return nil, err
 				}
-				entry.upTo, entry.bounded = of(bound), true
+				if !last.Less(bound) {
+					return nil, ErrInvalid
+				}
+				entry.upTo, entry.bounded = bound, true
 				last = entry.upTo
 			} else if each.UpTo != "" {
-				return nil, false
+				return nil, ErrInvalid
 			}
 			made.tiers = append(made.tiers, entry)
 		}
 	case Flat:
-		amount, formed := p.quanta(spec.Amount)
-		if !formed || spec.Level == Default {
-			return nil, false
+		if spec.Level == Default {
+			return nil, ErrInvalid
 		}
-		made.amount = amount
+		if made.amount, err = p.quanta(spec.Amount); err != nil {
+			return nil, err
+		}
 	default:
-		return nil, false
+		return nil, ErrInvalid
 	}
 	if spec.Included != "" {
-		included, formed := p.number(spec.Included)
-		if !formed {
-			return nil, false
+		if made.included, err = p.value(spec.Included); err != nil {
+			return nil, err
 		}
-		made.included = of(included)
 	}
 	for _, each := range spec.Discounts {
 		entry := discount{}
 		switch {
 		case each.Percent != "" && each.Fixed == "":
-			rate, formed := p.number(each.Percent)
-			if !formed || !of(rate).less(whole(1)) {
-				return nil, false
+			rate, err := p.value(each.Percent)
+			if err != nil {
+				return nil, err
 			}
-			entry.percent, entry.rate, entry.text = true, of(rate), each.Percent
+			if !rate.Less(exact.Whole(1)) {
+				return nil, ErrInvalid
+			}
+			entry.percent, entry.rate, entry.text = true, rate, each.Percent
 		case each.Fixed != "" && each.Percent == "":
-			fixed, formed := p.quanta(each.Fixed)
-			if !formed {
-				return nil, false
+			if entry.fixed, err = p.quanta(each.Fixed); err != nil {
+				return nil, err
 			}
-			entry.fixed, entry.text = fixed, each.Fixed
+			entry.text = each.Fixed
 		default:
-			return nil, false
+			return nil, ErrInvalid
 		}
 		made.discounts = append(made.discounts, entry)
 	}
-	var formed bool
 	if spec.Minimum != "" {
-		if made.minimum, formed = p.quanta(spec.Minimum); !formed {
-			return nil, false
+		if made.minimum, err = p.quanta(spec.Minimum); err != nil {
+			return nil, err
 		}
 	}
 	if spec.Maximum != "" {
-		if made.maximum, formed = p.quanta(spec.Maximum); !formed {
-			return nil, false
+		if made.maximum, err = p.quanta(spec.Maximum); err != nil {
+			return nil, err
 		}
 	}
 	if made.minimum != nil && made.maximum != nil && made.minimum.Cmp(made.maximum) > 0 {
-		return nil, false
+		return nil, ErrInvalid
 	}
-	return made, true
+	return made, nil
 }
 
 func Compile(profile decimal.Profile, limits Limits, policy Policy) (*Compiled, error) {
@@ -198,7 +235,7 @@ func Compile(profile decimal.Profile, limits Limits, policy Policy) (*Compiled, 
 		return nil, ErrInvalid
 	}
 	quantum, err := decimal.Parse(profile, policy.Quantum)
-	if err != nil || !modes[policy.Mode] {
+	if err != nil || !exact.ValidMode(policy.Mode) {
 		return nil, ErrInvalid
 	}
 	made := &Compiled{profile: profile, limits: limits, policy: policy, scale: quantum.Scale(), eligible: map[Class]bool{}, bySKU: map[string]*rule{}, byService: map[string]*rule{}, byGroup: map[string]*rule{}}
@@ -228,8 +265,11 @@ func Compile(profile decimal.Profile, limits Limits, policy Policy) (*Compiled, 
 		if len(spec.Tiers) > limits.Tiers || len(spec.Discounts) > limits.Discounts {
 			return nil, ErrLimit
 		}
-		entry, formed := reader.rule(spec)
-		if !formed || ids[spec.ID] {
+		entry, err := reader.rule(spec)
+		if err != nil {
+			return nil, err
+		}
+		if ids[spec.ID] {
 			return nil, ErrInvalid
 		}
 		ids[spec.ID] = true

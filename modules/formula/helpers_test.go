@@ -22,6 +22,8 @@ var (
 	usdGB   = Type{Kind: KindPrice, Currency: "USD", Unit: "gb"}
 )
 
+var modes = map[string]bool{"toward_zero": true, "away_from_zero": true, "floor": true, "ceiling": true, "half_up": true, "half_even": true}
+
 func profileOf(t testing.TB, whole, scale, result int) decimal.Profile {
 	t.Helper()
 	made, err := decimal.NewProfile(decimal.ProfileSpec{ID: "synthetic", Revision: "7", InputIntegerDigits: whole, InputScale: scale, ResultIntegerDigits: result, ResultScale: scale, IntermediateDigits: 60})

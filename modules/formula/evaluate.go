@@ -4,35 +4,44 @@ import (
 	"sort"
 
 	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
+	"github.com/myblueton-sw/hybrid_billing/packages/primitives/exact"
 )
 
 type computed struct {
-	exact  fraction
-	seen   fraction
+	exact  exact.Fraction
+	seen   exact.Fraction
 	value  string
 	reason string
 }
 
 type run struct {
 	compiled *Compiled
-	values   []*fraction
+	values   []*exact.Fraction
 	results  []computed
 }
 
-func (r *run) within(value fraction) (fraction, string, error) {
-	if value.digits() > r.compiled.limits.Digits {
-		return fraction{}, "", ErrLimit
+func (r *run) within(value exact.Fraction) (exact.Fraction, string, error) {
+	if value.Digits() > r.compiled.limits.Digits {
+		return exact.Fraction{}, "", ErrLimit
 	}
 	return value, "", nil
 }
 
-func (r *run) eval(s *step) (fraction, string, error) {
+func (r *run) divided(left, right exact.Fraction) (exact.Fraction, string, error) {
+	value, ok := left.Over(right)
+	if !ok {
+		return exact.Fraction{}, "", ErrInvalid
+	}
+	return r.within(value)
+}
+
+func (r *run) eval(s *step) (exact.Fraction, string, error) {
 	switch s.kind {
 	case NodeConstant:
 		return s.value, "", nil
 	case NodeVariable:
 		if r.values[s.variable] == nil {
-			return fraction{}, ReasonNotKnown, nil
+			return exact.Fraction{}, ReasonNotKnown, nil
 		}
 		return *r.values[s.variable], "", nil
 	case NodeReference:
@@ -41,46 +50,46 @@ func (r *run) eval(s *step) (fraction, string, error) {
 	}
 	left, reason, err := r.eval(s.left)
 	if err != nil || reason != "" {
-		return fraction{}, reason, err
+		return exact.Fraction{}, reason, err
 	}
 	right, reason, err := r.eval(s.right)
 	if err != nil || reason != "" {
-		return fraction{}, reason, err
+		return exact.Fraction{}, reason, err
 	}
 	switch s.kind {
 	case NodeAdd:
-		return r.within(left.plus(right))
+		return r.within(left.Plus(right))
 	case NodeSub:
-		return r.within(left.minus(right))
+		return r.within(left.Minus(right))
 	case NodeMul:
-		return r.within(left.times(right))
+		return r.within(left.Times(right))
 	case NodeDiv:
-		if right.sign() == 0 {
-			return fraction{}, ReasonDivideByZero, nil
+		if right.Sign() == 0 {
+			return exact.Fraction{}, ReasonDivideByZero, nil
 		}
-		return r.within(left.over(right))
+		return r.divided(left, right)
 	case NodeMin:
-		if right.less(left) {
+		if right.Less(left) {
 			return r.within(right)
 		}
 		return r.within(left)
 	case NodeMax:
-		if left.less(right) {
+		if left.Less(right) {
 			return r.within(right)
 		}
 		return r.within(left)
 	}
-	if right.sign() < 0 || !right.less(whole(1)) {
-		return fraction{}, ReasonMarginRange, nil
+	if right.Sign() < 0 || !right.Less(exact.Whole(1)) {
+		return exact.Fraction{}, ReasonMarginRange, nil
 	}
-	return r.within(left.over(whole(1).minus(right)))
+	return r.divided(left, exact.Whole(1).Minus(right))
 }
 
 func (r *run) outcome(index int) Outcome {
 	u, result := r.compiled.units[index], r.results[index]
 	out := Outcome{Formula: u.id, Type: u.output, Reason: result.reason}
 	if result.reason == "" {
-		out.Value, out.Exact = result.value, result.exact.text()
+		out.Value, out.Exact = result.value, result.exact.Text()
 	}
 	return out
 }
@@ -109,7 +118,7 @@ func (c *Compiled) Evaluate(target string, inputs []Input) (Result, error) {
 	if !formed(c.profile, inputs) {
 		return Result{}, ErrInvalid
 	}
-	values := make([]*fraction, len(c.variables))
+	values := make([]*exact.Fraction, len(c.variables))
 	for _, input := range inputs {
 		slot, declared := c.variables[input.Name]
 		if !declared {
@@ -117,7 +126,10 @@ func (c *Compiled) Evaluate(target string, inputs []Input) (Result, error) {
 		}
 		if input.Value != "" {
 			parsed, _ := decimal.Parse(c.profile, input.Value)
-			value := of(parsed)
+			value, ok := exact.Of(parsed)
+			if !ok {
+				return Result{}, ErrInvalid
+			}
 			values[slot] = &value
 		}
 	}
@@ -147,20 +159,25 @@ func (c *Compiled) Evaluate(target string, inputs []Input) (Result, error) {
 			continue
 		}
 		u := c.units[index]
-		exact, reason, err := r.eval(u.root)
+		value, reason, err := r.eval(u.root)
 		if err != nil {
 			return Result{}, err
 		}
 		result := computed{reason: reason}
 		if reason == "" {
-			units := exact.quanta(u.scale, u.mode)
+			units, ok := value.Quanta(u.scale, u.mode)
+			if !ok {
+				return Result{}, ErrInvalid
+			}
 			rounded, err := decimal.New(c.profile, units, u.scale)
 			if err != nil {
 				return Result{}, ErrLimit
 			}
-			result.exact, result.seen, result.value = exact, exact, rounded.String()
+			result.exact, result.seen, result.value = value, value, rounded.String()
 			if u.output.Kind == KindMoney {
-				result.seen = lowest(units, power(u.scale))
+				if result.seen, ok = exact.Units(units, u.scale); !ok {
+					return Result{}, ErrInvalid
+				}
 			}
 		}
 		r.results[index] = result

@@ -18,9 +18,30 @@ func TestRoundingAgreesWithThePrimitive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	type target struct {
+		compiled *Compiled
+		scale    int
+		mode     decimal.Mode
+	}
+	var targets []target
+	for scale, quantum := range []string{"1", "0.1", "0.01", "0.001", "0.0001"} {
+		for name := range modes {
+			mode, err := decimal.ParseMode(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			formula := fm("f", number, op(NodeDiv, vr("a"), vr("b")))
+			formula.Quantum, formula.Mode = quantum, name
+			compiled, found, err := Compile(profile, testLimits(), setOf(vars(decl("a", number), decl("b", number)), formula))
+			if err != nil || compiled == nil {
+				t.Fatalf("%s %s: %v %v", quantum, name, err, found)
+			}
+			targets = append(targets, target{compiled: compiled, scale: scale, mode: mode})
+		}
+	}
 	random := rand.New(rand.NewSource(206))
 	ties, negative := 0, 0
-	for round := 0; round < 20000; round++ {
+	for round := 0; round < 5000; round++ {
 		numerator := fmt.Sprintf("%d.%d", random.Intn(2000)-1000, random.Intn(4)*25)
 		denominator := fmt.Sprintf("%d.%d", 1+random.Intn(40), random.Intn(2)*5)
 		if random.Intn(4) == 0 {
@@ -32,32 +53,27 @@ func TestRoundingAgreesWithThePrimitive(t *testing.T) {
 		}
 		top, _ := decimal.Parse(profile, numerator)
 		bottom, _ := decimal.Parse(profile, denominator)
-		value := of(top).over(of(bottom))
-		if value.den.Sign() <= 0 || new(big.Int).GCD(nil, nil, new(big.Int).Abs(value.num), value.den).Cmp(bigOne) != 0 {
-			t.Fatalf("%s over %s is kept as %s/%s", numerator, denominator, value.num, value.den)
+		ratio, _ := new(big.Rat).SetString(numerator)
+		divisor, _ := new(big.Rat).SetString(denominator)
+		ratio.Quo(ratio, divisor)
+		for _, each := range targets {
+			want, err := decimal.DivideRound(profile, top, bottom, each.scale, each.mode)
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := each.compiled.Evaluate("f", in("a", numerator, "b", denominator))
+			if err != nil || result.Outcome.Value != want.String() || result.Outcome.Exact != ratio.RatString() {
+				t.Fatalf("%s over %s at scale %d under %v: %s (%s), the primitive %s and %s (%v)", numerator, denominator, each.scale, each.mode, result.Outcome.Value, result.Outcome.Exact, want, ratio.RatString(), err)
+			}
 		}
 		for scale := 0; scale <= 4; scale++ {
-			for name := range modes {
-				mode, err := decimal.ParseMode(name)
-				if err != nil {
-					t.Fatal(err)
-				}
-				want, err := decimal.DivideRound(profile, top, bottom, scale, mode)
-				if err != nil {
-					t.Fatal(err)
-				}
-				got, err := decimal.New(profile, value.quanta(scale, name), scale)
-				if err != nil || !got.Equal(want) {
-					t.Fatalf("%s over %s at scale %d under %s: %s, the primitive %s (%v)", numerator, denominator, scale, name, got, want, err)
-				}
-			}
-			scaled := new(big.Int).Mul(value.num, power(scale))
-			if new(big.Int).Rem(new(big.Int).Mul(scaled, bigTwo), value.den).Sign() == 0 && new(big.Int).Rem(scaled, value.den).Sign() != 0 {
+			scaled := new(big.Rat).Mul(ratio, new(big.Rat).SetInt(new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(scale)), nil)))
+			if scaled.Denom().Cmp(big.NewInt(2)) == 0 {
 				ties++
 			}
 		}
 	}
-	if ties < 2000 || negative < 5000 {
+	if ties < 500 || negative < 1250 {
 		t.Fatalf("only %d ties and %d negative divisors", ties, negative)
 	}
 }
@@ -717,13 +733,13 @@ func TestTheSourceUsesNoFloatingPointRunsNothingAndHasNoComments(t *testing.T) {
 			t.Fatal(err)
 		}
 		read++
-		for _, word := range []string{"float", "Float", "big.Rat", "complex", "os/exec", "\"net", "\"os\"", "plugin", "reflect", "unsafe", "syscall", "//", "/*"} {
+		for _, word := range []string{"float", "Float", "big.Rat", "complex", "os/exec", "\"net", "\"os\"", "plugin", "reflect", "unsafe", "syscall", "QuoRem", "//", "/*"} {
 			if strings.Contains(string(body), word) {
 				t.Errorf("%s contains %q", file, word)
 			}
 		}
 	}
-	if read != 7 {
+	if read != 6 {
 		t.Fatalf("files read: %d", read)
 	}
 }

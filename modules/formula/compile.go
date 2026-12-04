@@ -4,11 +4,14 @@ import (
 	"sort"
 
 	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
+	"github.com/myblueton-sw/hybrid_billing/packages/primitives/exact"
 )
+
+var quanta = map[string]int{"1": 0, "0.1": 1, "0.01": 2, "0.001": 3, "0.0001": 4}
 
 type step struct {
 	kind     string
-	value    fraction
+	value    exact.Fraction
 	variable int
 	formula  int
 	left     *step
@@ -140,7 +143,7 @@ func structure(profile decimal.Profile, limits Limits, set Set) (Set, []Finding)
 			readable = err == nil
 		}
 		if w.malformed || !validID(formula.Target) || formula.Rank < 1 || formula.Rank > maxRank ||
-			!validType(formula.Output) || !readable || !modes[formula.Mode] {
+			!validType(formula.Output) || !readable || !exact.ValidMode(formula.Mode) {
 			found.add(CodeMalformed, formula.ID)
 		}
 		copied := formula
@@ -196,13 +199,19 @@ type builder struct {
 	found     findings
 	id        string
 	refs      map[int]bool
+	broken    bool
 }
 
 func (b *builder) build(node Node) (*step, Type, bool) {
 	switch node.Kind {
 	case NodeConstant:
-		value, _ := decimal.Parse(b.profile, node.Number)
-		return &step{kind: NodeConstant, value: of(value)}, node.Type, true
+		parsed, _ := decimal.Parse(b.profile, node.Number)
+		value, ok := exact.Of(parsed)
+		if !ok {
+			b.broken = true
+			return nil, Type{}, false
+		}
+		return &step{kind: NodeConstant, value: value}, node.Type, true
 	case NodeVariable:
 		declared, ok := b.variables[node.Name]
 		if !ok {
@@ -222,12 +231,16 @@ func (b *builder) build(node Node) (*step, Type, bool) {
 	left, leftType, leftTyped := b.build(node.Operands[0])
 	right, rightType, rightTyped := b.build(node.Operands[1])
 	if node.Operands[1].Kind == NodeConstant {
-		value, _ := decimal.Parse(b.profile, node.Operands[1].Number)
-		margin := of(value)
-		if node.Kind == NodeDiv && margin.sign() == 0 {
+		parsed, _ := decimal.Parse(b.profile, node.Operands[1].Number)
+		margin, ok := exact.Of(parsed)
+		if !ok {
+			b.broken = true
+			return nil, Type{}, false
+		}
+		if node.Kind == NodeDiv && margin.Sign() == 0 {
 			b.found.add(CodeConstantZero, b.id)
 		}
-		if node.Kind == NodeGrossUp && (margin.sign() < 0 || !margin.less(whole(1))) {
+		if node.Kind == NodeGrossUp && (margin.Sign() < 0 || !margin.Less(exact.Whole(1))) {
 			b.found.add(CodeMarginRange, b.id)
 		}
 	}
@@ -318,6 +331,9 @@ func compile(profile decimal.Profile, limits Limits, set Set) (*Compiled, []Find
 		if places[place{formula.Target, formula.Rank}] > 1 {
 			b.found.add(CodeRankConflict, formula.ID)
 		}
+	}
+	if b.broken {
+		return nil, nil, ErrInvalid
 	}
 	if len(b.found) > 0 {
 		return nil, b.found.list(), nil

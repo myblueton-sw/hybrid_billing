@@ -16,7 +16,10 @@ var (
 const (
 	Semantics      = "formula_v1"
 	SemanticsV2    = "formula_v2"
-	subjectLabel   = "formula_approval_subject_v1"
+	subjectLabel   = "formula_approval_subject_v2"
+	limitsLabel    = "formula_recorded_limits_v1"
+	maxApprovers   = 3
+	maxAheadDays   = 3660
 	maxIDBytes     = 128
 	maxNumberBytes = 64
 	maxRank        = 999
@@ -82,6 +85,9 @@ const (
 	StateWithdrawn        = "withdrawn"
 	CoverageFull          = "full"
 	CoverageSample        = "sample"
+	DifferenceChanged     = "changed"
+	DifferenceWithout     = "without_value"
+	DifferenceFailed      = "failed"
 )
 
 var codeOrder = map[string]int{
@@ -154,11 +160,14 @@ type RegistryLimits struct {
 	Revisions int
 	History   int
 	Page      int
+	Subjects  int
+	TextBytes int
 }
 
 func (l RegistryLimits) valid() bool {
 	return l.Limits.valid() && l.Sets > 0 && l.Sets <= 100000 && l.Revisions > 0 && l.Revisions <= maxRevision &&
-		l.History > 0 && l.History <= 1000 && l.Page > 0 && l.Page <= 1000
+		l.History > 0 && l.History <= 1000 && l.Page > 0 && l.Page <= 1000 && l.Subjects > 0 && l.Subjects <= 100000 &&
+		l.TextBytes >= MinTextBytes && l.TextBytes <= MaxTextBytes
 }
 
 type Finding struct {
@@ -191,6 +200,15 @@ type Result struct {
 	Digest          string
 }
 
+type Difference struct {
+	Subject       string
+	SubjectDigest string
+	State         string
+	Baseline      string
+	New           string
+	Delta         string
+}
+
 type Impact struct {
 	Manifest       string
 	ManifestDigest string
@@ -200,38 +218,56 @@ type Impact struct {
 	Changed        int
 	WithoutValue   int
 	Failed         int
+	ResultDigest   string
+	Currency       string
+	Absolute       string
+	Requester      string
+	Differences    []Difference
 }
 
 type Approval struct {
-	Approver  string
-	Reference string
-	Subject   string
-	At        time.Time
+	Request       string
+	RequestDigest string
+	Policy        string
+	Requester     string
+	Approvers     []string
+	Subject       string
+	Amount        string
+	At            time.Time
 }
 
 type ImpactRecord struct {
-	Impact   Impact
-	Subject  string
-	At       time.Time
-	Approval *Approval
+	Impact     Impact
+	Subject    string
+	RecordedBy string
+	At         time.Time
+	Approval   *Approval
+	ResetBy    string
+	ResetAt    time.Time
 }
 
 type RevisionView struct {
-	Set          string
-	Number       int
-	State        string
-	Author       string
-	Digest       string
-	Findings     []Finding
-	Impact       *ImpactRecord
-	Current      bool
-	History      []ImpactRecord
-	Withdrawal   string
-	DraftedAt    time.Time
-	CheckedAt    time.Time
-	ActivatedAt  time.Time
-	SupersededAt time.Time
-	WithdrawnAt  time.Time
+	Set             string
+	Number          int
+	State           string
+	Author          string
+	Digest          string
+	Findings        []Finding
+	Impact          *ImpactRecord
+	Current         bool
+	History         []ImpactRecord
+	Withdrawal      string
+	Limits          Limits
+	ProfileID       string
+	ProfileRevision string
+	ActivatedBy     string
+	EffectiveFrom   time.Time
+	WithdrawnBy     string
+	DraftedAt       time.Time
+	CheckedAt       time.Time
+	ActivatedAt     time.Time
+	SupersededAt    time.Time
+	WithdrawnAt     time.Time
 }
 
 type ActiveView struct {

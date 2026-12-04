@@ -26,6 +26,7 @@ const (
 	maxDays        = 31
 	maxRevision    = 1000
 	maxVersion     = 10000
+	maxRequests    = 100
 	firstYear      = 2000
 	lastYear       = 2099
 
@@ -210,6 +211,14 @@ type VersionView struct {
 	RecordedAt time.Time   `json:"recorded_at"`
 	Approval   *Approvals  `json:"approval"`
 	Withdrawal *Withdrawal `json:"withdrawal"`
+	Request    *Requested  `json:"request,omitempty"`
+	Requests   int         `json:"requests,omitempty"`
+}
+
+type Requested struct {
+	Request   string    `json:"request"`
+	Requester string    `json:"requester"`
+	At        time.Time `json:"at"`
 }
 
 type PolicyView struct {

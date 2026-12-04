@@ -466,3 +466,88 @@ The list reads (observations paged, policies, fetches) and the R22 reference in 
 - **R26 gate.** `fx.snapshot_release` of a billing or accounting snapshot is refused `unsupported_capability` unless `fx_provider` is `synthetic` or `fx_owner_decisions` is `named`. Test both values and the sample-only coupling.
 - **Fetched revisions.** Snapshot resolution treats a fetched revision 2 or later in `awaiting_approval` as holding, and keeps a recorded revision 1 usable under `synthetic` only.
 - **Real providers.** Any real provider is its own gated decision with an R22 re-review, not a third `fx_provider` value.
+
+## Step 7a: policy approval and the FX approval stages
+
+**Split.** The design splits step 7 into 7a (policy) and 7b (snapshot). This change is 7a. Step 7b covers snapshot prepare, request, approve, reject, release, withdraw and check, the `snapshot_mixed_target` refusal, the R26 release gate with `fx_owner_decisions`, and the fetched-revision resolution rule.
+
+**Approvals public contract (reviewed as such).** The changes to `modules/approvals` are:
+
+- `types.go`: the constants `StageFXPolicy` (`fx_policy_approval`) and `StageFXSnapshot` (`fx_snapshot_approval`). Both are added to the closed `stages` map, and the new map `exactRequired` names `rule` and `fx` for them.
+- `admin.go` `policyForm`: a policy of a stage in `exactRequired` must require exactly that one digest. Every other stage still requires `result`.
+- `forms_test.go`: one new test. It accepts `[rule]` and `[fx]`, and refuses `result`, extra digests and the other stage's digest. The four existing stages keep their `result` rule.
+
+No digest kind, subject, execution or other command changes. After the rebase onto HYB-207 step 8, `stages` holds `StageFormula` and both FX stages. The stage dispatch keeps the formula and FX entries side by side, and the formula stage keeps its exact `input,result,rule` rule.
+
+**Stage commands.** The stage-parameterised policy and authority commands gain two stages. The policy commands are `fx_policy_approval_policy.*` and `fx_snapshot_approval_policy.*`. The authority commands are `fx_policy_approval_authority.*` and `fx_snapshot_approval_authority.*`, with the identifier prefixes `fx-policy-limit-` and `fx-snapshot-limit-`.
+
+- `financialPolicySpecForStage` refuses any `required` for these stages other than exactly `rule` or `fx`.
+- These two stages are not seeded. Their first proposal may therefore be revision 1 when no policy exists. Seeded stages keep the revision rule they have today.
+- As today, these commands are sample-only.
+
+**Module.**
+
+- `RecordPolicyRequest` and `ResetPolicyRequest` journal `approval_request` and `approval_reset`. A version holds at most one recorded request, and `maxRequests` (100) bounds how many it may have had.
+- `RecordPolicyApproval` refuses a reference other than the recorded request.
+- `VersionView` gains `request` and `requests` (additive read members).
+
+**Server flow.** The new file `fxapproval.go` holds the flow:
+
+- **Request.** `fx.policy_request_approval` (`author_fx_policies`) needs the stage policy with exactly `[rule]` and the R14 top limit in the policy's target currency. The subject is target `fxpv-`, author the version author, and digest `rule` the version digest. A recorded request that is not live and pending is reset by a journaled `approval_reset` before the new request; this includes one lost at restart (R21). An identical repeat records nothing.
+- **Approve and reject.** `fx.policy_approve` and `fx.policy_reject` (`approve_fx_changes`) refuse the author and the requester. `approvals.Decide` applies the authority check.
+- **Activate.** `fx.policy_activate` (`activate_fx`) refuses the author and the requester, a request that is not approved, and a subject whose digest, target, author or currency differs from the version. It then runs `approvals.Execute`, journals the approval and reports the outcome. If the append fails after execution, the outcome is reported `failed` (`external_error`) and the FX journal fails, so writes answer 503. The approval is consumed.
+- **Actors.** Every approvals actor is the session user as `human`. A test pins this in the source, and another shows that the registry refuses assistant and system actors on an FX request.
+
+**Rights and hold rows.** The fx command count is now 16. There are 14 new hold rows, and the total moves from 359 (main after HYB-207 step 8) to 373:
+
+- **Allowed:** `fx.policy_reject` and the two authority revocations.
+- **Refused:** the rest.
+- **Reads:** the stage reads pass a hold, as the other stage reads do.
+
+**Acceptance covered by tests (7a).** Each item is tested.
+
+- Existing stage policies are unchanged.
+- No stage policy refuses.
+- A required other than exactly `[rule]` or `[fx]` is refused at proposal, in the module and by the command.
+- No authority, and an authority in another currency, refuse.
+- A member without the right is refused.
+- Author, requester, assistant and system actors are refused.
+- An authority below the R14 amount is refused.
+- A tampered digest is refused at request, approval and activation.
+- Activation is refused before approval, and by the author or the requester.
+- Each target executes once: a second activation and a direct second `Execute` are refused. A later version activates after an earlier one.
+- An approved subject with another rule digest is refused at activation, and nothing is journaled.
+- An append failure after execution reports `failed`, and writes then answer 503.
+- After a restart, an approval of the lost request is refused, and the next request journals `approval_reset`.
+- A rejection is followed by a reset and a new request.
+
+**Residuals.**
+
+- `fxTopLimit` repeats the top-limit selection that HYB-207 step 8 adds for formulas. Unify them after both merge.
+- If `ErrNotRecorded` occurs after execution (the journal reserve), the outcome is reported `failed` without failing the journal. The same activator can retry once room exists, because the approvals registry allows failed to succeeded once.
+- The policy read has no `viewer_may_approve` yet (step 10).
+
+**Hand mutants (7a).** Ten of 14 are killed. Each of the four survivors is a guard that another layer also enforces:
+
+| Survivor | Guarded by |
+| --- | --- |
+| The exact `required` check in `financialPolicySpecForStage` | `modules/approvals` `policyForm` refuses the same proposal. |
+| The subject digest check in `current()` before activation | `approvals.Execute` refuses `subject_changed`, which maps to the same `evidence_stale`. |
+| The currency filter in `fxTopLimit` | `CheckAuthorityCoverage` fails for an authority in another currency. |
+| The recheck of the stage policy's `Required` at request | `policyForm` already guarantees exactly `[rule]` for this stage. |
+
+## Step 7a review outcome
+
+**Verdict.** APPROVE WITH CONDITIONS. No stage can satisfy another stage's policy or authority.
+
+**Taken in this step.**
+
+- **Re-request (root's choice).** A re-request that resets the FX record first withdraws the old approvals request, as HYB-207 step 8's formula supersede does.
+- **Who withdraws.** The superseding withdrawal is performed by the system, not by the requester. `approvals.Withdraw` accepts only the requester as actor, so the actor comes from HYB-207's `supersedingWithdrawer` in `formulaapproval.go`, and the registry records the original requester as `ended_by`. An audit read must not present this as the requester's act; it must present it as a system withdrawal caused by the re-request. The FX policy read shows only the module's request record, so it shows no `ended_by` today.
+- **Who may re-request.** While the old request is live (pending or approved), only its requester may re-request. Any other holder is refused with `invalid_stage` and nothing is journaled. Once the request has ended (rejected, withdrawn, superseded, or lost at restart), any holder of `author_fx_policies` may request.
+- **Test.** The old request reads `withdrawn`, with `ended_by` the original requester as above. Another holder cannot displace a pending or an approved request. After a rejection another holder may request.
+
+**Residuals.**
+
+- The FX policy and snapshot authority bindings are installation-global server maps, as for the other stages. They need per-workspace bindings before `fx_workspaces` exceeds 1.
+- Unify `fxTopLimit` with HYB-207's formula top-limit code once both have merged.

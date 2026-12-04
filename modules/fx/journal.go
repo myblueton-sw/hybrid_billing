@@ -32,6 +32,8 @@ const (
 	OpQuanta              = "quanta"
 	OpOffset              = "offset"
 	OpFeedPlan            = "feed_plan"
+	OpApprovalRequest     = "approval_request"
+	OpApprovalReset       = "approval_reset"
 )
 
 type Mark struct {
@@ -202,6 +204,10 @@ func (r *Registry) dispatch(op Op) error {
 		_, err = r.RecordPolicyApproval(op.Workspace, op.ID, op.Number, Approvals{Approvers: op.Approvers, Reference: op.Reference})
 	case OpPolicyWithdrawal:
 		_, err = r.WithdrawPolicyVersion(op.Workspace, op.ID, op.Number, op.Actor, op.Reason)
+	case OpApprovalRequest:
+		_, err = r.RecordPolicyRequest(op.Workspace, op.ID, op.Number, op.Reference, op.Actor)
+	case OpApprovalReset:
+		_, err = r.ResetPolicyRequest(op.Workspace, op.ID, op.Number, op.Reference, op.Actor)
 	case OpSnapshotPrepare:
 		_, err = r.Prepare(op.Workspace, op.ID, op.Actor, op.Needs)
 	case OpSnapshotRelease:

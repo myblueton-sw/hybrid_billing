@@ -109,6 +109,10 @@ type Server struct {
 	erpFinalAuthorities        map[string]financialAuthorityBinding
 	formulaPolicies            map[string]financialPolicyBinding
 	formulaAuthorities         map[string]financialAuthorityBinding
+	fxPolicyPolicies           map[string]financialPolicyBinding
+	fxSnapshotPolicies         map[string]financialPolicyBinding
+	fxPolicyAuthorities        map[string]financialAuthorityBinding
+	fxSnapshotAuthorities      map[string]financialAuthorityBinding
 	documentAuthority          *serverGrantAuthority
 	resultAuthority            *serverGrantAuthority
 	financialPermission        *serverGrantAuthority

@@ -372,3 +372,26 @@ func TestSmallHelpers(t *testing.T) {
 		expect(t, "conflict", second(r.Decide("ws", "q", d, human("xen"))), name)
 	}
 }
+
+func TestFXStagesRequireExactlyTheirDigest(t *testing.T) {
+	clock := &testClock{now: start}
+	r, _ := NewRegistry(testProfile(t), testLimits(), clock.read)
+	must(r.Open("ws", []string{"a", "b"}, human("i")))
+	cases := []struct {
+		stage    string
+		required []string
+		ok       bool
+	}{
+		{StageFXPolicy, []string{"rule"}, true}, {StageFXPolicy, []string{"result"}, false}, {StageFXPolicy, []string{"result", "rule"}, false}, {StageFXPolicy, []string{"fx"}, false},
+		{StageFXSnapshot, []string{"fx"}, true}, {StageFXSnapshot, []string{"result"}, false}, {StageFXSnapshot, []string{"fx", "result"}, false}, {StageFXSnapshot, []string{"rule"}, false},
+		{StageCharge, []string{"result"}, true}, {StageERPFinal, []string{"fx", "result"}, true}, {StageIssue, []string{"result"}, true}, {StageDeliver, []string{"input", "result"}, true},
+		{StageCharge, []string{"rule"}, false}, {StageIssue, []string{"fx"}, false}, {StageDeliver, []string{"input"}, false}, {StageERPFinal, []string{"input"}, false},
+	}
+	for index, c := range cases {
+		p := Proposal{ID: "p" + strings.Repeat("x", index), Kind: ProposePolicy, Policy: Policy{Stage: c.stage, Revision: 1, Approvals: 1, Required: c.required, Validity: time.Hour}}
+		_, err := r.Propose("ws", p, human("a"))
+		if (err == nil) != c.ok {
+			t.Errorf("%s %v: %v", c.stage, c.required, err)
+		}
+	}
+}

@@ -395,7 +395,26 @@ var holdTable = map[string]holdRule{
 	"fx.offset_set":          {holdRefuse, reasonChange},
 	"fx.feed_configure":      {holdRefuse, reasonChange},
 	"fx.feed_run":            {holdRefuse, reasonChange},
+
+	"fx.policy_request_approval": {holdRefuse, reasonChange},
+	"fx.policy_approve":          {holdRefuse, reasonChange},
+	"fx.policy_reject":           {holdAllow, reasonPending},
+	"fx.policy_activate":         {holdRefuse, reasonChange},
+
+	"fx_policy_approval_policy.propose":      {holdRefuse, reasonChange},
+	"fx_policy_approval_policy.confirm":      {holdRefuse, reasonChange},
+	"fx_policy_approval_authority.propose":   {holdRefuse, reasonChange},
+	"fx_policy_approval_authority.confirm":   {holdRefuse, reasonChange},
+	"fx_policy_approval_authority.revoke":    {holdAllow, reasonReduce},
+	"fx_snapshot_approval_policy.propose":    {holdRefuse, reasonChange},
+	"fx_snapshot_approval_policy.confirm":    {holdRefuse, reasonChange},
+	"fx_snapshot_approval_authority.propose": {holdRefuse, reasonChange},
+	"fx_snapshot_approval_authority.confirm": {holdRefuse, reasonChange},
+	"fx_snapshot_approval_authority.revoke":  {holdAllow, reasonReduce},
 }
+
+var fxStageReads = map[string]bool{"fx_policy_approval_policy.inspect": true, "fx_policy_approval_policy.current": true, "fx_policy_approval_authority.inspect": true,
+	"fx_snapshot_approval_policy.inspect": true, "fx_snapshot_approval_policy.current": true, "fx_snapshot_approval_authority.inspect": true}
 
 var holdRoutes = map[string]holdRule{
 	"/api/v1/me/sessions/selections":         {holdAllow, "prepares a read-only own-session snapshot without changing authority"},
@@ -437,6 +456,9 @@ func (s *Server) holdAllows(command string, call commands.Call, caller identity.
 		return true
 	}
 	if command == "erp_final_permission.inspect" || command == "erp_final_request_permission.inspect" || command == "erp_final_authority.inspect" || command == "erp_final_policy.inspect" || command == "erp_final_policy.current" || command == "financial_permission.inspect" || command == "financial_authority.inspect" || command == "financial_policy.current" || command == "financial_policy.inspect" || command == "pricing_policy.prepare" || command == "pricing_policy.inspect" || command == "pricing_authority.inspect" || command == "input_authority.inspect" || command == "input.inspect" || command == "preservation.reproduce" || command == "formula.parse" || command == "formula_policy.inspect" || command == "formula_policy.current" || command == "formula_authority.inspect" {
+		return true
+	}
+	if fxStageReads[command] {
 		return true
 	}
 	rule, known := holdTable[command]

@@ -42,6 +42,10 @@ func financialPolicySpecForStage(fields map[string]string, stage financialPolicy
 		name = approvals.StageERPFinal
 	case formulaPolicyStage:
 		name = approvals.StageFormula
+	case fxPolicyStage:
+		name = approvals.StageFXPolicy
+	case fxSnapshotStage:
+		name = approvals.StageFXSnapshot
 	default:
 		return approvals.Policy{}, approvals.ErrInvalid
 	}
@@ -65,7 +69,7 @@ func financialPolicySpecForStage(fields map[string]string, stage financialPolicy
 			return p, approvals.ErrInvalid
 		}
 	}
-	if !slices.Contains(p.Required, "result") || stage == formulaPolicyStage && fields["required"] != "input,result,rule" {
+	if exact := fxStageRequired[stage]; exact != "" && fields["required"] != exact || exact == "" && (!slices.Contains(p.Required, "result") || stage == formulaPolicyStage && fields["required"] != "input,result,rule") {
 		return p, approvals.ErrInvalid
 	}
 	return p, nil
@@ -130,6 +134,9 @@ func (s *Server) proposeFinancialPolicyForStage(ctx commands.Context, stage fina
 		return approvals.ProposalView{}, financialPolicyBinding{}, approvals.ErrLimit
 	}
 	current, err := s.approvals.PolicyOf(ctx.Workspace, domain.stage)
+	if fxStageRequired[stage] != "" && errors.Is(err, approvals.Refusal{Reason: approvals.ReasonNoPolicy}) {
+		current, err = approvals.Policy{}, nil
+	}
 	if err != nil {
 		return approvals.ProposalView{}, financialPolicyBinding{}, err
 	}

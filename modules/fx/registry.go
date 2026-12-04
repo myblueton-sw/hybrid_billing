@@ -28,6 +28,8 @@ type version struct {
 	recordedAt time.Time
 	approval   *Approvals
 	withdrawal *Withdrawal
+	request    *Requested
+	requests   int
 }
 
 type place struct {
@@ -397,7 +399,11 @@ func (r *Registry) validVersion(attrs PolicyAttributes, in *VersionInput) bool {
 }
 
 func viewVersion(v *version) VersionView {
-	out := VersionView{VersionInput: v.input, Digest: v.digest, State: v.state, RecordedAt: v.recordedAt, Approval: copyApprovals(v.approval)}
+	out := VersionView{VersionInput: v.input, Digest: v.digest, State: v.state, RecordedAt: v.recordedAt, Approval: copyApprovals(v.approval), Requests: v.requests}
+	if v.request != nil {
+		made := *v.request
+		out.Request = &made
+	}
 	if v.withdrawal != nil {
 		made := *v.withdrawal
 		out.Withdrawal = &made
@@ -493,7 +499,7 @@ func (r *Registry) RecordPolicyApproval(workspace, id string, number int, approv
 		}
 		return viewVersion(v), nil
 	}
-	if v.withdrawal != nil {
+	if v.withdrawal != nil || v.request != nil && v.request.Request != approvals.Reference {
 		return VersionView{}, ErrRejected
 	}
 	for _, approver := range approvals.Approvers {

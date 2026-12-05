@@ -203,3 +203,25 @@ func TestPricingPolicyRefusesAliasesAndOutcomesUntilCapture(t *testing.T) {
 		t.Fatal("a proposal with aliases or outcomes stored", err)
 	}
 }
+
+func TestPricingPolicyRefusesPriceWindowsUntilCapture(t *testing.T) {
+	from, to := policyHTTPSpec(), policyHTTPSpec()
+	from.Policy.Rules[0].From = "2026-10-01"
+	to.Policy.Rules[0].To = "2026-11-01"
+	f, maker, _, spec, _ := policyHTTPWorld(t)
+	prepared := policyRead(f, maker, "prepare", "window-policy", map[string]string{"spec": spec})
+	if prepared.status != 200 {
+		t.Fatal(prepared.raw)
+	}
+	for name, value := range map[string]pricingpolicy.Spec{"a window start": from, "a window end": to} {
+		text := policySpecText(t, value)
+		if _, err := parsePricingSpec(text, SampleWorkspace); !errors.Is(err, pricingpolicy.ErrInvalid) {
+			t.Fatalf("%s: %v", name, err)
+		}
+		f.code(t, "prepare with "+name, policyRead(f, maker, "prepare", "window-policy", map[string]string{"spec": text}), 422, string(commands.InvalidRequest))
+		f.code(t, "propose with "+name, f.runWith(maker, prepared.body["result_revision"].(string), "pricing_policy.propose", "window-policy", policyProposalFields(prepared, text)), 422, string(commands.InvalidRequest))
+	}
+	if _, err := f.s.chargeProducer.pricingPolicies.Record(SampleWorkspace, "window-policy"); !errors.Is(err, pricingpolicy.ErrNotFound) {
+		t.Fatal("a proposal with windows stored", err)
+	}
+}

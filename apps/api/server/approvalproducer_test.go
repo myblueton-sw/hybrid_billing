@@ -385,3 +385,35 @@ func TestChargeCandidateRefusesAliasesAndOutcomesBeforeV10(t *testing.T) {
 		t.Fatalf("a v7 candidate with outcomes captured: %v", err)
 	}
 }
+
+func TestChargeCandidateRefusesPriceWindowsBeforeV10(t *testing.T) {
+	for name, apply := range map[string]func(*rating.Rule){"a window start": func(r *rating.Rule) { r.From = "2026-10-01" }, "a window end": func(r *rating.Rule) { r.To = "2026-11-01" }} {
+		var store chargeCandidates
+		in := candidateFixture()
+		apply(&in.Policy.Rules[0])
+		if _, err := store.capture(in); !errors.Is(err, errCandidateInvalid) {
+			t.Fatalf("%s captured before v10: %v", name, err)
+		}
+		if _, err := store.read("workspace", "run"); !errors.Is(err, errCandidateMissing) {
+			t.Fatalf("%s: a refused candidate stored: %v", name, err)
+		}
+	}
+	f, maker, _, fields := captureHTTPWorld(t, true)
+	f.ok(t, "capture", policyMutate(f, maker, "capture", "governed-window", fields), "captured", "")
+	value, err := f.s.chargeProducer.candidates.read(SampleWorkspace, "governed-window")
+	if err != nil {
+		t.Fatal(err)
+	}
+	governed := value.Envelope.Input
+	governed.ID = "window-v7"
+	for index := range governed.Policy.Rules {
+		governed.Policy.Rules[index].To = "2099-01-01"
+	}
+	if candidateSchema(governed) != "hb_charge_candidate_v7" || !validCandidateInput(governed) {
+		t.Fatal("the governed fixture does not reach the backstop")
+	}
+	other := &chargeCandidates{}
+	if _, err := other.capture(governed); !errors.Is(err, errCandidateInvalid) || len(other.records) != 0 {
+		t.Fatalf("a v7 candidate with windows captured: %v", err)
+	}
+}

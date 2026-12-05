@@ -43,20 +43,17 @@ type rule struct {
 }
 
 type Compiled struct {
-	profile   decimal.Profile
-	limits    Limits
-	policy    Policy
-	scale     int
-	eligible  map[Class]bool
-	rules     []*rule
-	bySKU     map[string]*rule
-	byService map[string]*rule
-	byGroup   map[string]*rule
-	contract  *rule
-	included  map[Inclusion]*rule
-	aliases   map[string][]Alias
-	sellable  map[string]bool
-	fallback  *rule
+	profile  decimal.Profile
+	limits   Limits
+	policy   Policy
+	scale    int
+	eligible map[Class]bool
+	rules    []*rule
+	placed   map[place][]*rule
+	windows  bool
+	included map[Inclusion]*rule
+	aliases  map[string][]Alias
+	sellable map[string]bool
 }
 
 type parser struct {
@@ -135,6 +132,9 @@ func (p parser) rule(spec Rule) (*rule, error) {
 		return nil, ErrInvalid
 	}
 	if !includes(spec) {
+		return nil, ErrInvalid
+	}
+	if !validWindow(spec.From, spec.To) || ((spec.From != "" || spec.To != "") && len(spec.Includes) > 0) {
 		return nil, ErrInvalid
 	}
 	if !labelled(spec) {
@@ -275,7 +275,7 @@ func compile(profile decimal.Profile, limits Limits, policy Policy, formulas map
 	if err != nil || !exact.ValidMode(policy.Mode) {
 		return nil, ErrInvalid
 	}
-	made := &Compiled{profile: profile, limits: limits, policy: policy, scale: quantum.Scale(), eligible: map[Class]bool{}, bySKU: map[string]*rule{}, byService: map[string]*rule{}, byGroup: map[string]*rule{}}
+	made := &Compiled{profile: profile, limits: limits, policy: policy, scale: quantum.Scale(), eligible: map[Class]bool{}, placed: map[place][]*rule{}}
 	made.policy.Eligible, made.policy.Rules, made.policy.Aliases, made.policy.Sellable = nil, nil, nil, nil
 	switch policy.Path {
 	case Direct:
@@ -298,7 +298,7 @@ func compile(profile decimal.Profile, limits Limits, policy Policy, formulas map
 	}
 	reader := parser{profile: profile, scale: made.scale, limits: limits, policy: policy, formulas: formulas, used: used}
 	ids := map[string]bool{}
-	contracted := false
+	seen := map[place][]*rule{}
 	for _, spec := range policy.Rules {
 		if len(spec.Tiers) > limits.Tiers || len(spec.Discounts) > limits.Discounts {
 			return nil, ErrLimit
@@ -311,19 +311,8 @@ func compile(profile decimal.Profile, limits Limits, policy Policy, formulas map
 			return nil, ErrInvalid
 		}
 		ids[spec.ID] = true
-		index := map[Level]map[string]*rule{SKU: made.bySKU, Service: made.byService, Group: made.byGroup}[spec.Level]
-		switch {
-		case spec.Level == Default && made.fallback != nil, spec.Level == Contract && contracted, index != nil && index[spec.Key] != nil:
-			return nil, ErrInvalid
-		case spec.Level == Contract:
-			contracted = true
-			if len(spec.Includes) == 0 {
-				made.contract = entry
-			}
-		case spec.Level == Default:
-			made.fallback = entry
-		default:
-			index[spec.Key] = entry
+		if err := made.place(spec, entry, seen); err != nil {
+			return nil, err
 		}
 		made.rules = append(made.rules, entry)
 	}
@@ -335,25 +324,6 @@ func compile(profile decimal.Profile, limits Limits, policy Policy, formulas map
 	}
 	sort.Slice(made.rules, func(a, b int) bool { return made.rules[a].spec.ID < made.rules[b].spec.ID })
 	return made, nil
-}
-
-func (c *Compiled) match(line Line) *rule {
-	if found := c.inclusion(line); found != nil {
-		return found
-	}
-	if found := c.bySKU[line.SKU]; line.SKU != "" && found != nil {
-		return found
-	}
-	if found := c.byService[line.Service]; line.Service != "" && found != nil {
-		return found
-	}
-	if c.contract != nil {
-		return c.contract
-	}
-	if found := c.byGroup[line.Group]; line.Group != "" && found != nil {
-		return found
-	}
-	return c.fallback
 }
 
 func labelled(spec Rule) bool {

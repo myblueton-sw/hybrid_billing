@@ -523,3 +523,110 @@ Conditions for step 8a:
 2. When the binding names an outcome field, a line missing that field is refused or excluded, never sold by default.
 3. The candidate or capture read shows `NotSold` with a line count and the source cost total per currency.
 4. The server refusal codes for `alias_not_effective` and the `NotSold` presentation are pinned in the capture contract.
+
+# Step 5b. Price windows
+
+Author's verification on 2026-12-04, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb2055b`, branch `feat/HYB-205-step5b` from main `7c9e9fcf`. Design: [design.md](design.md) R9, R13, 4.5 and 7.2 (5b); AUD-AR-04 for its rating half. Review classes: financial and public contract. The independent review has not run yet. Allowed files: `modules/rating/*`, `apps/api/server/pricingpolicyjson.go`, `apps/api/server/approvalproducer.go`, their tests and this record.
+
+## Change
+
+- `Rule.From` and `Rule.To` (`omitempty`): a half-open window of days `[From, To)`, either open, `From` before `To`; malformed, non-existent and empty windows are `ErrInvalid`. Shared helpers in the new file `window.go` (`validWindow`, `covering`, `overlapping`) also serve the step 5a aliases.
+- **Several rules per level and key.** Compile now keeps every rule of one level and key (contract and default included) and refuses two whose windows overlap; an open rule overlaps every other, so without windows the old rule of one rule per level and key is unchanged. A rule with `Includes` may not carry a window, and a contract flat fee with inclusions still counts as a contract rule for the overlap check.
+- **Matching with a period.** Precedence still runs SKU, service, contract, group, default. At the first level and key that has rules, the rule whose window contains the whole `RateIn` period applies; if none does, the line is excluded `price_not_effective` and **never falls through** to a less specific rule. A period that straddles a window change is therefore excluded, never blended.
+- The class test comes first; a late `basis_fee` rule still judges the class, so a CSP line under an out-of-window fee is `price_not_effective`, not `class_not_eligible`.
+- `Rate` refuses a policy with any window (`ErrInvalid`), as with aliases; `RateIn` with a period reuses the step 5a `Period`.
+- Exclusion counts list `price_not_effective` after `alias_not_effective` and before `rule_held`.
+- `Compose` is unchanged: a contract rule at a level and key shadows every template window there. The source scan now counts ten source files.
+
+## What the module does not check
+
+- **Period alignment and future-only.** Window boundaries must be first days of billing periods of the contract cycle in force and later than today (R9, R13). The module has no contract cycle and no clock (the source scan bans `time.`), so both checks belong to the server at propose and approve (steps 6a and 8a). The module only enforces well-formed, non-overlapping windows and the whole-period rule.
+
+## Server exposure and refusals
+
+- **Proposal path.** `parsePricingSpec` (`apps/api/server/pricingpolicyjson.go:125-159`) would have accepted `From` and `To` through its reflection shape check. The rule-level refusal (`:145`) now also refuses a rule with `From` or `To` (`invalid_request`).
+- **Capture path.** `chargeCandidates.capture` (`apps/api/server/approvalproducer.go:160`) checks the input before rating (`:188`); `ratingMembers` (`:256`) now also returns true for a rule with `From` or `To` (`:261`), so such an input is refused `errCandidateInvalid` unless the schema is v10. The capture rates with `Rate`, which would refuse a windowed policy anyway; the backstop makes the refusal explicit and uniform.
+- **Step 8a lifts these refusals** together with the alignment and future-only checks and `RateIn` over the capture period.
+
+## Public-contract changes
+
+| Item | Change | Encoding |
+| --- | --- | --- |
+| `rating.Rule.From`, `rating.Rule.To` | New, half-open window | `omitempty`: rules without a window encode byte-identically |
+| Rules per level and key | Several when their windows do not overlap | Unchanged without windows |
+| `rating.PriceNotEffective` | New exclusion `"price_not_effective"`, counted after `alias_not_effective` | Only with windows |
+| `Rate` | Also refuses a policy with windows | Unchanged without windows |
+| `pricing_policy.prepare`, `pricing_policy.propose` | A rule with `From` or `To` is refused `invalid_request` until 8a | Unchanged for every policy accepted before |
+| Charge candidate capture | An input with a windowed rule is refused `errCandidateInvalid` before v10 | v5 to v7 bytes unchanged |
+
+Every pin in `result_pin_test.go` and the server candidate pins pass unchanged without edits.
+
+## Tests
+
+| File | Content |
+| --- | --- |
+| `window_test.go` | Two windows of one SKU rule: September and October each take their price; a period across the change is `price_not_effective`, counted, with no fall-through to the service or default rule; an ended price and a price not yet started are `price_not_effective`; windows at contract and default level behave alike; AUD-AR-04 rating half: token prices per 1,000,000 (2.5 then 3) give 7.5 and 9 for 3,000,000 tokens. The class test before the window; a fee on a basis out of its window is `price_not_effective` and lists no basis, in its window it charges. Refusals: overlapping, open beside windowed, two open, nested and overlapping contract windows; malformed, non-existent, reversed and empty windows; a window on inclusions; an inclusion beside contract windows; `Rate` with windows. A contract rule shadows every template window at its place; encodings without windows unchanged |
+| `window_property_test.go` | Window invariance, 3,000 fixed-seed rounds over the generated policies of `property_test.go`: windows that cover the period, with extra rules at the same level and key before and after them, rate identically to the policy with no windows. A period across a change, 3,000 rounds: every rule split at 1 October charges nothing for a straddling period, every line excluded with its previous reason or `price_not_effective`; in September only the earlier rules and in October only the later rules charge |
+| `compose_property_test.go` | Uses the new `match(line, period)` |
+| `pricingpolicyjson_test.go` | `TestPricingPolicyRefusesPriceWindowsUntilCapture`: a window start and a window end each `ErrInvalid` in `parsePricingSpec` and 422 `invalid_request` on prepare and propose; nothing stored |
+| `approvalproducer_test.go` | `TestChargeCandidateRefusesPriceWindowsBeforeV10`: v5 inputs with a window start or end refused and not stored; a governed v7 input from a real capture with windows on its rules refused |
+
+## Commands run
+
+| Command | Result |
+| --- | --- |
+| `gofmt -l modules/rating apps/api/server` | PASS (no output) |
+| `go vet ./modules/rating/ ./apps/api/server/` | PASS |
+| `GOOS=linux GOARCH=386 go vet ./modules/rating/ ./apps/api/server/` | PASS |
+| `GOOS=linux GOARCH=386 go build ./...` | PASS |
+| `go test -race -count=1 ./modules/rating/` | PASS (109 s) |
+| `go test -count=1 -timeout 40m ./apps/api/server/ -run 'Rating\|Candidate\|Formula\|Pricing\|ResultAuthority\|SourceRules'` | PASS (142 s) |
+| `git diff --check origin/main` | PASS |
+
+## Hand mutants
+
+Applied one at a time with `go test -overlay`; the worktree was never changed. All 21 were caught.
+
+| No. | Fault |
+| --- | --- |
+| 1–3 | Window start ignored; window end ignored; a window need not cover the whole period |
+| 4–5 | An open end not seen as overlapping; overlapping windows accepted |
+| 6–7 | An empty window accepted; the start day unchecked |
+| 8 | A late price falls through to a less specific rule |
+| 9 | Windows not noted, so `Rate` accepts them |
+| 10 | A contract flat fee with inclusions placed in the precedence |
+| 11 | Precedence order changed |
+| 12 | Windows on inclusions accepted |
+| 13 | `Rate` accepts windows |
+| 14 | A late price not excluded |
+| 15 | The class judged without the late rule |
+| 16 | The new reason not counted |
+| 17 | A SKU rule on an alias accepted (moved to the new placement map) |
+| 18–19 | Submitted windows, or a window end alone, accepted by `parsePricingSpec` |
+| 20–21 | Windows, or a window end alone, missing from the capture backstop |
+
+## Not verified
+
+The independent financial and public-contract review; operating systems other than macOS (linux/386 is vetted and built, not tested); period alignment, future-only and capture with `RateIn`, which are steps 6a and 8a.
+
+## Step 5b review outcome
+
+Independent financial and public-contract review of 883b83b7: APPROVE WITH CONDITIONS, nothing blocking. `go test -race ./modules/rating/...` passed for the reviewer.
+
+- No double or silent under-charge: one rule per line, overlapping windows refused (an open rule overlaps every other), a straddling period excluded with no fall-through and never blended; capture refuses any exclusion, so it holds.
+- A contract rule whose windows miss the period shadows a covering template rule and answers `price_not_effective`: conservative and consistent with R5.
+- A gap in the first level with rules holds rather than falling through (R9).
+- Aliases map before matching; a rule with `Includes` carries no window.
+- The server backstop is complete.
+
+Public-contract additions:
+
+1. At most one rule per level and key (contract and default included) becomes non-overlapping windows; without windows the behaviour is unchanged.
+2. `RateIn` with a zero period refuses a policy with windows; `price_not_effective` is counted between `alias_not_effective` and `rule_held`.
+
+Conditions for step 8a:
+
+1. Period alignment: at `pricing_policy.propose` and again at `approve`, every non-empty rule and alias `From`/`To` is the first day of a billing period of the contract cycle in force on that day, read through the contract reference port; otherwise `invalid_request`. Tests cover a misaligned window and a cycle change between propose and approve.
+2. Future only: a version's `From` is after today (UTC) at propose and again at approve, the approve check using the approver's day.
+3. Capture rates with `RateIn` over the capture period `[From, To+1 day)`; a `price_not_effective` exclusion refuses the capture with the reason pinned in the capture contract.
+4. The `parsePricingSpec` `From`/`To` refusal and the `ratingMembers` backstop are lifted only in the change that adds conditions 1 to 3 and v10, with a test that a windowed policy is captured only as v10.

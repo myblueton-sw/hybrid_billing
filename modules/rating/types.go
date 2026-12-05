@@ -128,6 +128,8 @@ type Rule struct {
 	Source       string      `json:",omitempty"`
 	BasisClasses []Class     `json:",omitempty"`
 	Includes     []Inclusion `json:",omitempty"`
+	From         string      `json:",omitempty"`
+	To           string      `json:",omitempty"`
 }
 
 type Inclusion struct {
@@ -212,6 +214,7 @@ const (
 	QuantityNotKnown  = "quantity_not_known"
 	RuleHeld          = "rule_held"
 	AliasNotEffective = "alias_not_effective"
+	PriceNotEffective = "price_not_effective"
 
 	StepCostsAbove    = "costs_above_zero"
 	StepCostsBelow    = "costs_below_zero"

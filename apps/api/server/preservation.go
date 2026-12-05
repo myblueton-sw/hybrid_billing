@@ -92,6 +92,7 @@ func newPreservation(parts preservationParts) (*preservation, error) {
 	if err != nil {
 		return nil, err
 	}
+	rater.candidates = &parts.charges.candidates
 	p := &preservation{store: store, verifier: verifier, retention: parts.retention, charges: parts.charges, rater: rater, engine: engine, clock: parts.clock, data: parts.data,
 		mode: evidencestore.Operational, remotes: map[string]*evidencestore.RemoteStore{}, every: time.Duration(parts.settings.EvidenceRecheckHours) * time.Hour, stage: func(string) {}, book: newPreservationBook()}
 	if parts.seed == SeedSample {

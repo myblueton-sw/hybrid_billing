@@ -56,14 +56,20 @@ func (s *Server) financialIssuanceSourceLocked(workspace, request, digest, consu
 	if s.chargeProducer == nil {
 		return fail(commands.DependencyUnavailable)
 	}
-	candidate, err := s.chargeProducer.candidates.financialCandidate(workspace, owned.Candidate)
+	candidate, envelope, err := s.chargeProducer.candidates.financialRecord(workspace, owned.Candidate)
 	if err != nil {
 		return financialIssuanceSourceView{}, financialChargeEvidenceError(err)
 	}
 	input := candidate.Envelope.Input
 	origin := input.Normalized
 	contract, profile, link := origin.Contract, origin.BillingProfile, origin.Binding
-	if candidate.Envelope.Schema != "hb_charge_candidate_v7" || candidate.Digest != owned.CandidateDigest || input.Workspace != workspace || input.ID != owned.Candidate || origin.Document != result.Document.Document || contract.WorkspaceID != workspace || contract.ContractID != link.Contract || contract.Revision != link.ContractRevision || contract.CustomerID != input.Customer || input.Customer != result.Packet.Customer || profile.WorkspaceID != workspace || profile.ID != link.BillingProfile || link.BillingRevision == 0 || profile.Currency != subject.Currency || profile.Path != origin.Document.Path || origin.Document.WorkspaceID != workspace || origin.Document.Currency != subject.Currency || link.Period != result.Packet.Period || !validRequestID(contract.ContractID) || !validRequestID(profile.ID) {
+	if !s.chargeProducer.candidates.sealable(candidate.Envelope.Schema, input, envelope) || candidate.Digest != owned.CandidateDigest || input.Workspace != workspace || input.ID != owned.Candidate || origin.Document != result.Document.Document || contract.WorkspaceID != workspace || contract.ContractID != link.Contract || contract.Revision != link.ContractRevision || contract.CustomerID != input.Customer || input.Customer != result.Packet.Customer || profile.WorkspaceID != workspace || profile.ID != link.BillingProfile || link.BillingRevision == 0 || profile.Currency != subject.Currency || profile.Path != origin.Document.Path || origin.Document.WorkspaceID != workspace || origin.Document.Currency != subject.Currency || link.Period != result.Packet.Period || !validRequestID(contract.ContractID) || !validRequestID(profile.ID) {
+		return fail(commands.EvidenceStale)
+	}
+	if s.preserve == nil {
+		return fail(commands.DependencyUnavailable)
+	}
+	if label, err := s.preserve.sealedResult(workspace, result.Document.Request, envelope); err != nil || label != candidate.Envelope.Schema {
 		return fail(commands.EvidenceStale)
 	}
 	basis := financialIssuanceSource{

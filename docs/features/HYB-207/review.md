@@ -1826,3 +1826,138 @@ Conditions for step 10:
 3. Re-measure one part under the domain lock at 250 subjects with real v8 candidates.
 4. A ticket-tracked follow-up gives `prerequisite_failed` a user-visible reason, so `formula_not_effective` (wait) is distinguishable from `formula_unavailable` (re-pin the policy); today the reason is in the log only.
 5. HYB-205 v10 decides whether it carries `Formulas` or a combined schema is defined; a v10-first precedence never drops the formula binding.
+
+## Step 10. v8 downstream wiring and QA
+
+### Scope
+
+Design 7.10 is a read-only verification step with no file list. The coordinator redefined step 10 to wire v8 into the seal, issuance and evidence re-render, and to close the step 9b review conditions and HYB-209 8b's v8 seal condition. Files changed: `formulacandidate.go`, `preservationseal.go`, `preservation.go`, `evidencerestrict.go`, `financialissuancesource.go` (all in `apps/api/server`), the new test file `formulaseal_test.go` and this file. Each production change is the smallest one that routes v8 through the shared check below.
+
+### One verified path
+
+- **`formulaEnvelope`** (`formulacandidate.go:135`) runs the resolver recheck. It requires recorded `Formulas` and `candidateSchema(in) == v8`. It rebinds with the current registry (`:143`): the bound set, revision, digest and epoch must equal the recorded ones, which refuses a superseded, withdrawn or not yet effective revision. It re-rates by the recorded revision through the resolver and re-encodes `chargeEnvelope{v8, in, result}`. The bytes must equal the stored envelope (`:152`). Any failure is `errCandidateConflict`.
+- **`sealable`** (`formulacandidate.go:158`) accepts the v7 label as before. It accepts the v8 label only when `formulaEnvelope` passes, and refuses every other label, including v9, v10, v6, v5 and empty.
+
+### Decisions
+
+- **Seal: accept v8 through the verified path.** `prepareSeal` (`preservationseal.go:97`) calls `sealable` as its first statement, so a refused envelope keeps nothing and answers `evidence_stale`. The result item is kept under the envelope's own label (`:137`): `hb_charge_candidate_v8` for v8. For v7, the check and the item bytes are unchanged. v9 stays refused; HYB-209 step 9 owns its label.
+- **Issuance: accept v8 through the same path.** `financialIssuanceSourceLocked` (`financialissuancesource.go:66`) now reads the stored envelope bytes through `financialRecord` and calls `sealable` in place of the v7-only test. A v8 candidate whose revision is no longer active and effective, or whose envelope the resolver does not reproduce, answers `evidence_stale`. v9 stays refused at issuance.
+- **Evidence re-render: accept v8 by the recorded revision, with a resolver and without a rebind.** `chargeRater` gains the candidate store (`evidencerestrict.go:52`), wired at `preservation.go:95`. `Rate` resolves through it (`evidencerestrict.go:124`), never with a nil resolver. A missing resolver or a failed formula journal therefore refuses. `Rate` also refuses a formula input under any label other than v8, and a v8 label without recorded formulas (`:93`). Re-render deliberately does not rebind. A sealed bundle is historical evidence, and R14 requires that the old candidate re-rate under revision 1 after revision 2 is active. Rebinding would make every sealed v8 bundle unreproducible once its revision is superseded. The recorded digest is still checked against the registry (`compiledFormula`).
+
+### Conditions
+
+| Condition | Where | Evidence |
+|---|---|---|
+| 9b-1 / HYB-209 S1 pins: v7, v8 and v9 records, input and envelope SHA-256, and the untagged `chargeFormula` member names | `formulaseal_test.go:197`, pins at `:234` | `TestTheV7V8AndV9RecordsKeepTheirPinnedBytes`; the v8 case also asserts the literal `"Formulas":[{"Set":…,"Revision":1,"Digest":…,"Epoch":1}]` in both input and envelope |
+| 9b-2 / 8b: v8 seal label; resolver recheck before the seal with a byte comparison; v7 byte-identical; v9 refused | `preservationseal.go:97`, `:137`; `formulacandidate.go:135-166` | `TestAFormulaChargeSealsUnderTheV8LabelAndReproducesByTheRecordedRevision` (real HTTP request and approval; the result item is labelled v8 and equals the candidate envelope; the bundle reproduces, and still reproduces after the revision is withdrawn; re-render without a resolver does not reproduce; a formula input relabelled v7 is refused); `TestTheSealAcceptsAV8EnvelopeOnlyWhenTheResolverReproducesItsBytes` (changed total, another epoch, no recorded formulas, trailing byte, bad date, no resolver, and v9, v10, v6, v5 and empty labels are refused; a refused `prepareSeal` keeps no result artifact); `TestAV8ChargeIsRefusedAtTheSealAfterAnotherRevisionActivates`; existing `TestAV7EnvelopeStillSealsItsExactBytes` |
+| 9b-2 issuance and re-render | `financialissuancesource.go:66`; `evidencerestrict.go:93`, `:124` | See the decisions above. Issuance shares `sealable` with the seal; see "Not verified" |
+| 9b-3 performance | `formulaseal_test.go:239` | `TestOneImpactPartOfRealV8CandidatesUnderTheDomainLock`: one HTTP-captured v8 candidate and 249 copies of its real input and result (only the ID differs), and one part of 250 under `s.domain.Lock()`, including the journal record. Every difference is changed, 30 to 45. Measured on this Mac: 43 ms and 76 ms without `-race`, and 346 to 386 ms over three `-race` runs |
+| 9b-4 user-visible reason for `prerequisite_failed` | not implemented | `modules/commands` (`execute.go:405-418`) surfaces failure fields only for `invalid_request`, so the reason needs a public error-contract change in a shared module. The review asks for a ticket-tracked follow-up; root files it. No ticket was created in this step |
+| 9b-5 v10 precedence | `approvalproducer.go:195`, `:277` | Unchanged and carried to HYB-205. Formula with FX is refused (`fx_with_formula`, and the capture backstop, `fxcapture_test.go:231-238`). Formula with contract-level members is refused before v10 (`TestAFormulaCaptureRecordsTheActiveRevisionUnderV8`). Rating is driven by recorded `Formulas`, never by the label, and `sealable` and `Rate` refuse any label other than v8 for a formula input, so a future v10 cannot be sealed, issued or re-rendered with formulas until HYB-205 defines it |
+| Step 7 performance (deferred to step 10) | as 9b-3 | as 9b-3 |
+
+### Hand mutants
+
+The mutants ran with `go test -count=1 -p 1 -timeout 60s` over the new tests and the v7 seal, v8 capture, v9 capture and issuance-source tests. After the runs, `git diff --stat` showed only the intended change and no `.bak` files remained.
+
+**Killed:**
+- `sealable` v8 without the recheck;
+- the rebind equality, after the "another epoch with its own envelope" case was added;
+- the byte comparison;
+- v9 accepted;
+- v7 label on the v8 item;
+- the seal restricted to v7 again;
+- the `Rate` label guard removed;
+- `Rate` with a nil resolver;
+- the rater not wired;
+- v7 refused by `sealable`.
+
+**Equivalent:**
+- the `len(in.Formulas) == 0` guard alone and the `candidateSchema` guard alone: with FX nil, v8 implies recorded formulas, and FX with formulas is refused at capture;
+- ignoring the re-rating error: a zero result never re-encodes to the stored bytes.
+
+**Survived:** the two issuance call-site mutants. Both are resolved in the review outcome below.
+
+### Validation
+
+- `gofmt`, `go vet` and `GOOS=linux GOARCH=386 go vet` on `apps/api/server`: clean. `TestSourceRules` passes.
+- Targeted `-race` with `-run 'Formula|Seal|Preserv|Issuance|Financial|FX|Recheck|Evidence|Charge|Candidate|Capture|Reproduc|Normalize|Pricing'`: zero data races.
+  - Every test passed except two:
+    - `TestAV8ChargeIsRefusedAtTheSealAfterAnotherRevisionActivates`: the test used stale sessions. Fixed by refreshing the actors in `formulaChargeWorld`. The five new tests then passed three times under `-race`.
+    - `TestASealedChargeBundleKeepsItsBytesAndReproducesAfterTheTargetChange` (HYB-477): every pinned line, including `result=a17508f0…`, matches; only the toolchain-dependent `engine=` line differs. It is not counted as passing.
+- The full server suite was not run.
+
+### Not verified
+
+- Memory at 250 subjects; only time was measured, on one Mac.
+- The follow-up ticket for condition 9b-4, filed afterwards as HYB-478.
+
+## Step 10 review outcome
+
+Financial and public-contract review of b410a59b: APPROVE with one pre-merge condition. Root added two code items. All three items were addressed in the amended commit.
+
+**1. v8 issuance chain test (pre-merge condition).** `formulaIssuanceWorld` (`apps/api/server/formulaissuance_test.go:24`) runs the `issuanceSourceWorld` chain on the formula fixture's v8 candidate. The chain is: charge request and approval with the seal, document evidence, ERP preparation, ERP result (20.5 and 9.5 net, 0.25 and 0.75 tax), result application, final policy and authority (31), and final approval.
+
+- `TestAFormulaChargeReachesTheIssuanceSourceUntilAnotherRevisionActivates` (`:117`):
+  - the issuance source answers for the v8 charge with amount 31, net 30.00, tax 1.00 and the two rows;
+  - after the final approval, revision 2 is activated as in `formulaseal_test.go:172`, and issuance answers `evidence_stale`.
+- Mutants:
+  - **"v7-only" is killed.**
+  - **"Accept any" survives, and it is equivalent on every reachable state.** Every issuance read rechecks the charge evidence upstream before line 66:
+    1. `financialissuancesource.go:36`
+    2. `financialfinalcurrent.go:63`
+    3. `financialfinalsubject.go:65`
+    4. `financialcurrent.go:57`
+    5. `financialEvidenceLocked`, which rebinds (`financialsubject.go:141`) and re-rates (`:150`) with DeepEqual.
+
+    That recheck refuses the superseded revision first. At issuance, `sealable` differs from it only by comparing bytes rather than decoded values, and no reachable state tells the two apart. The check stays as defence in depth.
+
+**2. Sealed result label at issuance (root decision).**
+- `preservation.sealedResult` (`preservationseal.go:189`) reads the charge bundle `bundleID(workspace, request)`. It requires exactly one result item, and that item must be the candidate envelope itself (`rs-` content ID). It returns that item's `Version`.
+- Issuance refuses when preservation is missing (`dependency_unavailable`, `financialissuancesource.go:69`). It refuses with `evidence_stale` when the bundle is missing, the result item is not the candidate envelope, or the label differs from the envelope schema (`:72`). This closes the pre-8b residual: a v8 envelope sealed under the v7 label is not issued.
+- `TestIssuanceRefusesAV8ChargeWhoseSealedResultCarriesTheV7Label` (`formulaissuance_test.go:180`) swaps in copies of the sealed bundle made by `copiedPreservation` (`:140`):
+  - a faithful copy is accepted;
+  - a copy whose result item is labelled v7 is refused;
+  - a copy whose result is another envelope is refused;
+  - a copy with a second result item is refused;
+  - no preservation answers `dependency_unavailable`;
+  - the original bundle is accepted again.
+- Mutants:
+  - the label comparison, the result identity and the nil check are killed;
+  - the duplicate-result check is equivalent, because the identity check refuses the second item;
+  - the empty-label check is equivalent, because an empty label never equals a schema.
+
+**3. v7 hardening.**
+- `sealable` accepts the v7 label only when `candidateSchema(in)` is v7 (`formulacandidate.go:161`).
+- `TestTheSealAcceptsAV8EnvelopeOnlyWhenTheResolverReproducesItsBytes` now shows that a v8 input under the v7 label is refused.
+- The mutant that accepts the v7 label without the check is killed.
+
+**Validation of the amendment.** gofmt, `go vet`, `linux/386` vet and `git diff --check` are clean. `-race -run 'Formula|Seal|Issuance|Evidence'` (378 s) had zero data races, and every test passed except the HYB-477 test below.
+
+**HYB-477.** `TestASealedChargeBundleKeepsItsBytesAndReproducesAfterTheTargetChange` fails on main and on this branch. Only its toolchain-dependent `engine=` line differs; every other pinned item, including `result=`, matches. It is not counted as passing.
+
+**HYB-478** is filed for user-visible `prerequisite_failed` reasons (condition 9b-4).
+
+Conditions for HYB-209 step 9 (v9):
+
+1. v9 is added to `sealable` only through a `formulaEnvelope`-like check. That check requires `fxCandidateUsable` (the current released snapshot with unchanged digests and no pending recheck), re-rates and reconverts, and compares the re-encoded envelope with the stored bytes.
+2. The bundle's result item carries the v9 label, so the issuance label check accepts it.
+3. `Rate` refuses FX input under any label other than v9.
+4. An issuance chain test covers the positive case and a snapshot withdrawn after the final approval.
+5. v9 bytes stay pinned (`TestTheV7V8AndV9RecordsKeepTheirPinnedBytes`).
+
+Conditions for HYB-205 (v10):
+
+1. The same pattern applies against the recorded policy revision: rebind, re-rate and compare bytes before the seal and at issuance, with the result item under the v10 label.
+2. Re-render resolves by the recorded revision and digest, with no rebind.
+3. An issuance chain test covers the positive case and a policy change after the approval.
+4. If v10 contains nested v8 or v9 members, every nested check must pass.
+
+Common conditions:
+
+- Formula revisions, FX snapshots and policy revisions that a retained sealed bundle cites are never purged while the bundle is retained.
+- A charge stranded at issuance (`evidence_stale` after a revision change) is recovered by recapture and a new approval. The operator copy is tracked in HYB-478.
+
+## Step 10 correction re-review outcome
+
+Bounded independent re-review of 726e39ad against b410a59b: APPROVE, no correction. The surviving "accept any" issuance mutant is equivalent on every reachable state: before line 66 the issuance read rebinds and re-rates with `DeepEqual` against envelope bytes that are sha256-checked and pinned to the approved candidate digest, so a value-equal re-rating cannot differ in bytes in a way that affects money. `sealedResult` passes v7 bundles sealed before HYB-209 step 8b and refuses only v8 or v9 bodies sealed under the v7 label; it holds the financial then registry lock order of the seal path; its two survivors are equivalent. The four guard failures in the targeted run (HYB-479) and HYB-477 predate this commit. Condition added for HYB-209 step 9 (v9) and HYB-205 (v10): each new label is also checked at issuance through `sealedResult`.

@@ -33,30 +33,38 @@ type entry struct {
 }
 
 type run struct {
-	spec        RunSpec
-	home        *version
-	state       State
-	judged      bool
-	published   bool
-	chunks      map[place]*chunk
-	targets     map[entry]int
-	bearers     map[string]Bearer
-	hold        string
-	holdStep    StepKind
-	digest      string
-	views       []StepView
-	totals      []Total
-	weightSum   string
-	denominator string
-	alternative *Alternative
-	approval    Approval
-	reason      WithdrawReason
-	shares      []Share
-	byBearer    map[Bearer]string
-	residual    string
-	residualWhy string
-	started     time.Time
-	changed     time.Time
+	spec         RunSpec
+	home         *version
+	state        State
+	judged       bool
+	published    bool
+	chunks       map[place]*chunk
+	targets      map[entry]int
+	bearers      map[string]Bearer
+	hold         string
+	holdStep     StepKind
+	digest       string
+	views        []StepView
+	totals       []Total
+	weightSum    string
+	denominator  string
+	starter      string
+	pending      *Alternative
+	settled      map[StepKind]Alternative
+	order        []Alternative
+	review       *Review
+	approval     Approval
+	reason       WithdrawReason
+	withdrawer   string
+	supersededBy RunRef
+	active       int
+	writers      map[string]bool
+	shares       []Share
+	byBearer     map[Bearer]string
+	residual     string
+	residualWhy  string
+	started      time.Time
+	changed      time.Time
 }
 
 type version struct {
@@ -68,6 +76,8 @@ type version struct {
 	quantum   decimal.Decimal
 	capacity  decimal.Decimal
 	steps     []basis
+	opener    string
+	approver  string
 	runs      map[string]*run
 }
 
@@ -161,9 +171,9 @@ func (held *run) touch(r *Registry) {
 	held.home.home.sequence++
 }
 
-func (r *Registry) OpenPool(spec Spec) error {
+func (r *Registry) OpenPool(spec Spec, actor string) error {
 	defer r.leave()
-	if !r.enter() || !validID(spec.WorkspaceID) || !validID(spec.Pool) || spec.Version < 1 || spec.Version > maxVersion || !validCurrency(spec.Currency) || !r.period(spec.PeriodStart, spec.PeriodEnd) {
+	if !r.enter() || !validID(actor) || !spec.Inputs.valid() || !validID(spec.WorkspaceID) || !validID(spec.Pool) || spec.Version < 1 || spec.Version > maxVersion || !validCurrency(spec.Currency) || !r.period(spec.PeriodStart, spec.PeriodEnd) {
 		return ErrInvalid
 	}
 	quantum, sized := r.number(spec.Quantum)
@@ -171,7 +181,7 @@ func (r *Registry) OpenPool(spec Spec) error {
 	if _, fraction, _ := strings.Cut(spec.Amount, "."); !validQuantum(spec.Quantum) || !sized || !formed || len(fraction) > maxAmountFraction || amount.Scale() > quantum.Scale() {
 		return ErrInvalid
 	}
-	made := &version{amount: amount, quantum: quantum, algorithm: allocation.ResidualAlgorithm, runs: map[string]*run{}}
+	made := &version{amount: amount, quantum: quantum, algorithm: allocation.ResidualAlgorithm, opener: actor, runs: map[string]*run{}}
 	var prints []string
 	if len(spec.Steps) == 0 {
 		spec.Steps = nil
@@ -199,9 +209,9 @@ func (r *Registry) OpenPool(spec Spec) error {
 	}
 	spec.PeriodStart, spec.PeriodEnd = spec.PeriodStart.UTC().Round(0), spec.PeriodEnd.UTC().Round(0)
 	made.spec = spec
-	made.print = join(append([]string{spec.Currency, spec.PeriodStart.Format(time.RFC3339), spec.PeriodEnd.Format(time.RFC3339), spec.Amount, spec.Quantum, "=" + spec.Capacity, string(spec.Denominator), string(spec.ResidualBearer)}, prints...)...)
+	made.print = join(append([]string{spec.Currency, spec.PeriodStart.Format(time.RFC3339), spec.PeriodEnd.Format(time.RFC3339), spec.Amount, spec.Quantum, "=" + spec.Capacity, string(spec.Denominator), string(spec.ResidualBearer), spec.Inputs.CountKey, spec.Inputs.Run, spec.Inputs.Manifest, spec.Inputs.Revision, spec.Inputs.Target}, prints...)...)
 	if held := r.find(spec.WorkspaceID, spec.Pool, spec.Version); held != nil {
-		if held.print != made.print {
+		if held.print != made.print || held.opener != actor {
 			return ErrConflict
 		}
 		return nil
@@ -225,24 +235,29 @@ func (r *Registry) OpenPool(spec Spec) error {
 	return nil
 }
 
-func (r *Registry) StartRun(workspaceID, name string, number int, spec RunSpec) (State, error) {
+func (r *Registry) StartRun(workspaceID, name string, number int, spec RunSpec, actor string) (State, error) {
 	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(name) || number < 1 || !validID(spec.ID) || (spec.Purpose != Showback && spec.Purpose != Simulation && spec.Purpose != Chargeback) || !spec.shaped() {
+	if !r.enter() || !validID(actor) || !validStatements(spec.Statements) || !validID(workspaceID) || !validID(name) || number < 1 || !validID(spec.ID) || (spec.Purpose != Showback && spec.Purpose != Simulation && spec.Purpose != Chargeback) || !spec.shaped() {
 		return "", ErrInvalid
 	}
 	home := r.find(workspaceID, name, number)
 	if home == nil {
 		return "", ErrNotFound
 	}
-	if !spec.within(r.limits.Chunks) {
+	if !spec.within(r.limits.Chunks) || len(spec.Statements) > r.limits.Targets {
 		return "", ErrLimit
 	}
 	spec.Steps = append([]StepChunks(nil), spec.Steps...)
 	if len(spec.Steps) == 0 {
 		spec.Steps = nil
 	}
+	spec.Statements = append([]string(nil), spec.Statements...)
+	sort.Strings(spec.Statements)
+	if len(spec.Statements) == 0 {
+		spec.Statements = nil
+	}
 	if held := home.runs[spec.ID]; held != nil {
-		if !held.spec.same(spec) {
+		if !held.spec.same(spec) || held.starter != actor {
 			return "", ErrConflict
 		}
 		return held.state, nil
@@ -250,32 +265,35 @@ func (r *Registry) StartRun(workspaceID, name string, number int, spec RunSpec) 
 	if !home.fits(spec) {
 		return "", ErrRejected
 	}
+	if !home.serves(spec.Purpose) {
+		return "", ErrPrerequisiteFailed
+	}
 	if len(home.runs) >= r.limits.Runs {
 		return "", ErrLimit
 	}
-	made := &run{spec: spec, home: home, state: Staging, chunks: map[place]*chunk{}, targets: map[entry]int{}, bearers: map[string]Bearer{}, started: r.now}
+	made := &run{spec: spec, home: home, state: Staging, chunks: map[place]*chunk{}, targets: map[entry]int{}, bearers: map[string]Bearer{}, settled: map[StepKind]Alternative{}, writers: map[string]bool{}, starter: actor, started: r.now}
 	home.runs[spec.ID] = made
 	made.touch(r)
 	return Staging, nil
 }
 
-func (r *Registry) StageChunk(workspaceID, name string, number int, id string, position int, weights []Weight) (State, error) {
+func (r *Registry) StageChunk(workspaceID, name string, number int, id string, position int, weights []Weight, actor string) (State, error) {
 	defer r.leave()
-	if !r.enter() {
+	if !r.enter() || !validID(actor) {
 		return "", ErrInvalid
 	}
-	return r.stage(workspaceID, name, number, id, "", position, weights)
+	return r.stage(workspaceID, name, number, id, "", position, weights, actor)
 }
 
-func (r *Registry) StageStep(workspaceID, name string, number int, id string, step StepKind, position int, weights []Weight) (State, error) {
+func (r *Registry) StageStep(workspaceID, name string, number int, id string, step StepKind, position int, weights []Weight, actor string) (State, error) {
 	defer r.leave()
-	if !r.enter() || step.rank() == 0 || step == Common {
+	if !r.enter() || !validID(actor) || step.rank() == 0 || step == Common {
 		return "", ErrInvalid
 	}
-	return r.stage(workspaceID, name, number, id, step, position, weights)
+	return r.stage(workspaceID, name, number, id, step, position, weights, actor)
 }
 
-func (r *Registry) stage(workspaceID, name string, number int, id string, step StepKind, position int, weights []Weight) (State, error) {
+func (r *Registry) stage(workspaceID, name string, number int, id string, step StepKind, position int, weights []Weight, actor string) (State, error) {
 	if !validID(workspaceID) || !validID(name) || number < 1 || !validID(id) || position < 1 || len(weights) == 0 {
 		return "", ErrInvalid
 	}
@@ -332,33 +350,38 @@ func (r *Registry) stage(workspaceID, name string, number int, id string, step S
 		held.bearers[one.weight.Target] = one.weight.Bearer
 	}
 	held.chunks[at] = made
+	held.writers[actor] = true
 	held.touch(r)
 	return held.state, nil
 }
 
-func (r *Registry) Withdraw(workspaceID, name string, number int, id string, reason WithdrawReason) error {
-	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(name) || number < 1 || !validID(id) || (reason != EnteredInError && reason != ByOperator) {
-		return ErrInvalid
-	}
-	held := r.lookup(workspaceID, name, number, id)
-	if held == nil {
-		return ErrNotFound
-	}
-	if held.state == Withdrawn {
-		if held.reason != reason {
-			return ErrConflict
+func validStatements(statements []string) bool {
+	seen := map[string]bool{}
+	for _, statement := range statements {
+		if !validID(statement) || seen[statement] {
+			return false
 		}
-		return nil
+		seen[statement] = true
 	}
-	home := held.home.home
-	for index, other := range home.charged {
-		if other == held {
-			home.charged = append(home.charged[:index], home.charged[index+1:]...)
-			break
+	return true
+}
+
+func (i Inputs) valid() bool {
+	for _, field := range []string{i.CountKey, i.Run, i.Manifest, i.Revision, i.Target} {
+		if field != "" && !validID(field) {
+			return false
 		}
 	}
-	held.state, held.reason = Withdrawn, reason
-	held.touch(r)
-	return nil
+	return true
+}
+
+func (home *version) serves(purpose Purpose) bool {
+	return purpose == Simulation || len(home.steps) == 0 && home.approver != ""
+}
+
+func (home *version) bases() []basis {
+	if len(home.steps) > 0 {
+		return home.steps
+	}
+	return []basis{{spec: Step{Amount: home.spec.Amount, Denominator: home.spec.Denominator, Capacity: home.spec.Capacity, ResidualBearer: home.spec.ResidualBearer}, amount: home.amount, quantum: home.quantum, capacity: home.capacity}}
 }

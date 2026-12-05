@@ -8,14 +8,6 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
 )
 
-func (held *run) entries() []staged {
-	out := make([]staged, 0, len(held.targets))
-	for _, part := range held.chunks {
-		out = append(out, part.weights...)
-	}
-	return out
-}
-
 func (held *run) unknown() int {
 	count := 0
 	for _, part := range held.chunks {
@@ -83,9 +75,9 @@ func (r *Registry) store(held *run, shares []Share, amounts []decimal.Decimal) b
 	return true
 }
 
-func (r *Registry) Seal(workspaceID, name string, number int, id string) (State, error) {
+func (r *Registry) Seal(workspaceID, name string, number int, id string, actor string) (State, error) {
 	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(name) || number < 1 || !validID(id) {
+	if !r.enter() || !validID(actor) || !validID(workspaceID) || !validID(name) || number < 1 || !validID(id) {
 		return "", ErrInvalid
 	}
 	held := r.lookup(workspaceID, name, number, id)
@@ -98,27 +90,7 @@ func (r *Registry) Seal(workspaceID, name string, number int, id string) (State,
 	if held.state != Staging || len(held.chunks) != held.spec.total() {
 		return "", ErrRejected
 	}
-	if len(held.home.steps) > 0 {
-		return r.sealSteps(held)
-	}
-	home := held.home
-	whole := basis{spec: Step{Amount: home.spec.Amount, Denominator: home.spec.Denominator, Capacity: home.spec.Capacity, ResidualBearer: home.spec.ResidualBearer}, amount: home.amount, quantum: home.quantum, capacity: home.capacity}
-	got, err := r.allocate(whole, "", held.stepEntries(""))
-	if err != nil {
-		return "", err
-	}
-	if got.hold != "" {
-		held.state, held.judged, held.hold, held.weightSum = Held, true, got.hold, got.sum
-		held.touch(r)
-		return Held, nil
-	}
-	if !r.store(held, got.shares, got.amounts) {
-		return "", ErrSelfCheck
-	}
-	held.state, held.judged, held.weightSum, held.denominator, held.residualWhy = Sealed, true, got.view.WeightSum, got.view.Denominator, got.view.ResidualReason
-	held.digest = r.digest(held)
-	held.touch(r)
-	return Sealed, nil
+	return r.judge(held)
 }
 
 func (r *Registry) allocate(step basis, kind StepKind, entries []staged) (outcome, error) {
@@ -204,80 +176,88 @@ func (r *Registry) allocate(step basis, kind StepKind, entries []staged) (outcom
 	return outcome{sum: sum.String(), shares: shares, amounts: amounts, view: StepView{WeightSum: sum.String(), Denominator: denominator.String(), Residual: kept.String(), ResidualReason: why}}, nil
 }
 
-func (r *Registry) Settle(workspaceID, name string, number int, id string, alternative Alternative) (State, error) {
-	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(name) || number < 1 || !validID(id) || !validID(alternative.Approver) || !validID(alternative.Reference) || !alternative.Bearer.residual() {
-		return "", ErrInvalid
-	}
-	held := r.lookup(workspaceID, name, number, id)
-	if held == nil {
-		return "", ErrNotFound
-	}
-	if held.alternative != nil {
-		if *held.alternative != alternative {
-			return "", ErrConflict
-		}
-		return held.state, nil
-	}
-	if held.state != Held || held.hold != ZeroDenominator || len(held.home.steps) > 0 {
-		return "", ErrRejected
-	}
-	entries := held.entries()
+func (r *Registry) settle(step basis, kind StepKind, entries []staged, alternative Alternative) outcome {
 	shares := make([]Share, 0, len(entries)+1)
-	amounts := make([]decimal.Decimal, 0, len(entries)+1)
-	for _, entry := range entries {
-		shares = append(shares, Share{Target: entry.weight.Target, Bearer: entry.weight.Bearer, Weight: entry.weight.Weight, Amount: r.zero.String()})
-		amounts = append(amounts, r.zero)
+	for _, one := range entries {
+		shares = append(shares, Share{Step: kind, Target: one.weight.Target, Bearer: one.weight.Bearer, Weight: one.weight.Weight, Amount: r.zero.String()})
 	}
-	shares = append(shares, Share{Target: residualID, Bearer: alternative.Bearer, Weight: r.zero.String(), Amount: held.home.amount.String(), Residual: true})
-	amounts = append(amounts, held.home.amount)
-	order := make([]int, len(shares))
-	for index := range order {
-		order[index] = index
+	shares = append(shares, Share{Step: kind, Target: residualOf(kind), Bearer: alternative.Bearer, Weight: r.zero.String(), Amount: step.amount.String(), Residual: true})
+	sort.Slice(shares, func(a, b int) bool { return shares[a].Target < shares[b].Target })
+	amounts := make([]decimal.Decimal, len(shares))
+	for index, share := range shares {
+		amounts[index] = r.zero
+		if share.Residual {
+			amounts[index] = step.amount
+		}
 	}
-	sort.Slice(order, func(a, b int) bool { return shares[order[a]].Target < shares[order[b]].Target })
-	sorted, values := make([]Share, len(shares)), make([]decimal.Decimal, len(shares))
-	for position, index := range order {
-		sorted[position], values[position] = shares[index], amounts[index]
+	return outcome{shares: shares, amounts: amounts, view: StepView{Residual: step.amount.String(), ResidualReason: RecordedAlternative}}
+}
+
+func (r *Registry) judge(held *run) (State, error) {
+	var shares []Share
+	var amounts []decimal.Decimal
+	var views []StepView
+	single := len(held.home.steps) == 0
+	prior := map[string]decimal.Decimal{}
+	for _, step := range held.home.bases() {
+		kind := step.spec.Kind
+		view := StepView{Kind: kind, Amount: step.spec.Amount, Declared: held.spec.declared(kind), Staged: held.staged(kind)}
+		if kind == Common && step.spec.Key == ToResidual {
+			shares = append(shares, Share{Step: Common, Target: residualOf(Common), Bearer: step.spec.ResidualBearer, Weight: r.zero.String(), Amount: step.amount.String(), Residual: true})
+			amounts = append(amounts, step.amount)
+			view.WeightSum, view.Denominator, view.Residual, view.ResidualReason = r.zero.String(), r.zero.String(), step.spec.Amount, CommonCost
+			views = append(views, view)
+			continue
+		}
+		entries := held.stepEntries(kind)
+		if kind == Common {
+			entries = nil
+			for target, sum := range prior {
+				entries = append(entries, staged{weight: Weight{Target: target, Bearer: Organization, Weight: sum.String()}, value: sum, known: true})
+			}
+		}
+		var got outcome
+		var err error
+		if alternative, found := held.settled[kind]; found {
+			got = r.settle(step, kind, entries, alternative)
+		} else if got, err = r.allocate(step, kind, entries); err != nil {
+			return "", err
+		}
+		if got.hold != "" {
+			held.state, held.judged, held.hold, held.holdStep, held.weightSum = Held, true, got.hold, kind, got.sum
+			held.touch(r)
+			return Held, nil
+		}
+		for index, share := range got.shares {
+			shares = append(shares, share)
+			amounts = append(amounts, got.amounts[index])
+			if share.Bearer != Organization {
+				continue
+			}
+			before, found := prior[share.Target]
+			if !found {
+				before = r.zero
+			}
+			if prior[share.Target], err = decimal.Add(r.profile, before, got.amounts[index]); err != nil {
+				return "", ErrLimit
+			}
+		}
+		view.WeightSum, view.Denominator, view.Residual, view.ResidualReason = got.view.WeightSum, got.view.Denominator, got.view.Residual, got.view.ResidualReason
+		views = append(views, view)
 	}
-	if !r.store(held, sorted, values) {
+	if !r.store(held, shares, amounts) {
 		return "", ErrSelfCheck
 	}
-	held.state, held.alternative, held.residualWhy = Sealed, &alternative, RecordedAlternative
+	held.state, held.judged, held.residualWhy = Sealed, true, PerStep
+	if single {
+		held.residualWhy, held.denominator = views[0].ResidualReason, views[0].Denominator
+		if views[0].ResidualReason != RecordedAlternative {
+			held.weightSum = views[0].WeightSum
+		}
+	} else {
+		held.views = views
+	}
 	held.digest = r.digest(held)
 	held.touch(r)
 	return Sealed, nil
-}
-
-func (r *Registry) Publish(workspaceID, name string, number int, id string, approval Approval) (State, error) {
-	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(name) || number < 1 || !validID(id) || (approval.Approver != "" && !validID(approval.Approver)) || (approval.Reference != "" && !validID(approval.Reference)) {
-		return "", ErrInvalid
-	}
-	held := r.lookup(workspaceID, name, number, id)
-	if held == nil {
-		return "", ErrNotFound
-	}
-	if held.published {
-		if held.approval != approval {
-			return "", ErrConflict
-		}
-		return held.state, nil
-	}
-	charged := held.spec.Purpose == Chargeback
-	if held.state != Sealed || charged != (approval.Approver != "") || charged != (approval.Reference != "") {
-		return "", ErrRejected
-	}
-	home := held.home.home
-	if charged {
-		for _, other := range home.charged {
-			if held.home.spec.PeriodStart.Before(other.home.spec.PeriodEnd) && other.home.spec.PeriodStart.Before(held.home.spec.PeriodEnd) {
-				return "", ErrRejected
-			}
-		}
-		home.charged = append(home.charged, held)
-	}
-	held.state, held.published, held.approval = Published, true, approval
-	held.touch(r)
-	return Published, nil
 }

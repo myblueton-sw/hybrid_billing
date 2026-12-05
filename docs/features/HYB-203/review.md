@@ -274,3 +274,117 @@ Conditions for step 3:
 4. S4: self-approval follows design C4, and the review view shows the hold step and the digest.
 
 Optional for step 3: refuse `proportional_to_prior` at open when no earlier non-zero step exists.
+
+## Step 3. Actors, approval, review and publication (financial, tenant)
+
+Author's verification on 2026-12-05, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb2033`, branch `feat/HYB-203-step3` from main `404c626a`. Design: [design.md](design.md) 4.4, the module part of 4.5, and 8.3. The independent financial and tenant change review is pending.
+
+### Change
+
+- **Actors on every write.**
+  - `OpenPool`, `StartRun`, `StageChunk`, `StageStep`, `Seal`, `ProposeSettle`, `ApproveSettle`, `Review` and `Withdraw` take an `actor`. `Publish` takes it as `Approval.Approver`.
+  - The opener, version approver, starter, proposer, settlement approver, reviewer, publisher and withdrawer are recorded and shown.
+  - Repeating `OpenPool` or `StartRun` by another actor is `ErrConflict`.
+- **Reasons.** New reasons wrap `ErrRejected`: `self_approval`, `prerequisite_failed`, `run_unreviewed`, `review_stale`, `chargeback_overlap`, `share_in_use`. `Withdraw` takes the reasons `entered_in_error` and `operator`. `superseded` is written only by `Publish`.
+- **Pinned input references (module part of 4.5).**
+  - `Spec.Inputs` holds opaque identifiers (count key, normalize run, manifest, relationships revision, pool target) and is part of the version print.
+  - `RunSpec.Statements` holds the usage statement IDs. They are stored sorted, are unique, are bounded by the target limit, and are part of the run identity.
+  - Staleness is judged by the server in step 10b.
+- **Settlement.** `Settle` is removed. It is replaced by `ProposeSettle(Settlement{Step, Bearer, Reference, Deviation})` and `ApproveSettle`.
+- **Review.** `Review` records the review. `ReviewView` is an internal paged read showing the shares, the digest, the hold step, the settlements, the review, the current same-period chargeback and the per-target differences from it.
+- **Publication.** `Publish` checks the chargeback rules and performs a supersede.
+- **Version approval.** `ApproveVersion` is new.
+- **Seal code moved.** The step-2 seal now lives in `seal.go` as `judge`, which also applies the approved settlements step by step. It replaces `sealSteps` in `steps.go`.
+- **Tests and test adapter.**
+  - New `approve_test.go`.
+  - The property model in `property_model_test.go` gained version approval, the two-person settlement, review, the C4 and S1 checks, overlap and supersede.
+  - `property_steps_test.go` now settles zero denominators in any step and re-checks P5 after settlement.
+  - Existing tests were moved to the new signatures.
+  - `modules/reconcile/pools_test.go` (the test adapter named in design 6) changed only its call signatures.
+
+**Scope deviation.** `steps.go` is not in the 8.3 list. It changed in three places, each required by a step-3 condition:
+
+- `sealSteps` was removed, because the seal moved to `seal.go` for S3.
+- `RunSpec.same` compares the pinned statements.
+- `openSteps` takes the optional refusal of `proportional_to_prior`.
+
+### Conditions
+
+| Condition | How it is met |
+| --- | --- |
+| Version approval (two people), R16 | `approve.go:3-27`: the opener cannot approve (`self_approval`), a second approver is a conflict, and a repeat is idempotent. `registry.go:267` with `:376-378`: `showback` and `chargeback` runs need an approved version (`prerequisite_failed`). `simulation` runs are free. Tests: `approve_test.go:16-73` |
+| S1 | `approve.go:98-119`: `Review` records (run ID, digest, reviewer). `approve.go:150-155`: publish answers `run_unreviewed` without a review. It answers `review_stale` when the review names another run, the approval's digest differs, or the run's digest moved. Tests: `approve_test.go:109-169`, including tampered review-run and moved-digest cases. Model: `publish/review_stale` and `run_unreviewed` floors |
+| S2 | `approve.go:21-23`: a version with stated `Steps` is not approved (`prerequisite_failed`). `registry.go:376-378` (`serves`): such a version serves `simulation` only, even if an approval were present. This is checked at `StartRun` (`registry.go:267`) and `Publish` (`approve.go:141`). Tests: `approve_test.go:56-72`. **Reading for versions without steps:** they keep their behaviour except for R16 (design 4.4 and R16 require an approved version for `showback` and `chargeback`). This is recorded as a design deviation in the step 3 review outcome (P2) |
+| S3 | `approve.go:38-96`, `seal.go:179-194,221-226`: a settlement names the held step (`""` for single basis). It is accepted only on a `zero_denominator` hold in that step, including `common`. The bearer must be the step's own residual bearer, or `Deviation: true` must state a different one, explicitly; the approver confirms it. The approver must not be the proposer (`self_approval`). After approval, the run is judged again, so a later step can hold and be settled in turn. Tests: `approve_test.go:232-280`, `steps_test.go:212-224` (`common`), `run_test.go:62-117`. Model: `property_steps_test.go` settles zero denominators in every step kind (deviation reached 44 times), and P5 holds after settlement |
+| S4 (C4) | `approve.go:110-112`: the reviewer is neither the opener nor the starter. `approve.go:147-149`: the chargeback publisher is neither the opener nor the starter. The reviewer may publish (`approve_test.go:162-164`). `ReviewView` shows the hold step and the digest (`read.go:215-252`) |
+| Supersede | `approve.go:156-184`. Every overlapping published chargeback must be exactly the named run (version and run) of the same period, otherwise the answer is `chargeback_overlap`. A named run that is not found is refused. A named run with an active use is refused `share_in_use`. The replaced run is withdrawn as `superseded`, with `SupersededBy` and the withdrawer, in the same write. `Withdraw` is refused `share_in_use` while a use is active (`approve.go:211-213`). The use counter `run.active` stays 0 until step 5 maintains it; tests set it directly. Tests: `approve_test.go:171-230` |
+| Optional: prior key needs an earlier non-zero step | `steps.go:49`; `steps_test.go:72` |
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l modules/` | PASS (empty) |
+| `go vet ./modules/sharedpool ./modules/reconcile` | PASS |
+| `GOOS=linux GOARCH=386 go vet` on the same packages | PASS |
+| `go build ./...` | PASS |
+| `go test -race -count=1 ./modules/sharedpool/... ./modules/reconcile/...` | PASS |
+| `go test -count=20 ./modules/sharedpool` | PASS |
+| History model, 300 seeds × 180 steps | PASS. New floors: `approve/ok` 100, `review/ok` 100, each new refusal 15, `chargeback_overlap` 3, `superseded` 1, `propose/ok` 10, `settle/self_approval` 4. These lowered floors reflect the two-person and R16 gates: `shuffled` 250→180, `published/showback` 60→40, `published/simulation` 60→50, `residual/rounding` 60→40, `recorded_alternative` 15→3, `settle/ok` 30→15, `leftover` 40→30. Supersede is exercised mainly by the literal tests |
+| Step model, 300 seeds × 6 versions | PASS. `hold/zero_denominator` lowered from 120 to 30 and `hold/step/common` from 10 to 5, because most zero denominators are now settled. New floors: `settled/<kind>` 15, `settled/common` 10, `settled/deviation` 30 |
+| No comments; files under 1,500 lines (largest `property_model_test.go`, 1,140) | PASS |
+| `git diff --check`; scope check | PASS; the scope deviation is recorded above |
+
+### Mutants
+
+59 hand mutants of the step-3 code, each run against `go test ./modules/sharedpool ./modules/reconcile`. The script is kept outside the repository.
+
+- **53 caught on the first pass.**
+- **2 did not compile**: the inputs check and the pending view. Rewritten forms of both are caught.
+- **4 not caught, then killed by added tests:**
+  - S2 on a forced-approved stated-steps version;
+  - the weight sum of a settled single-basis run;
+  - the current chargeback of another period in `ReviewView`;
+  - targets only in the current run in the differences.
+- **Final: all 59 caught.**
+
+`run.active` is maintained from step 5. Its checks are killed here only by tests that set it directly.
+
+## Step 3 review outcome
+
+Independent financial and tenant review of `1bacdf56`: **CHANGES REQUIRED**. P1 and P2 are applied in the amended commit.
+
+- **P1, role separation.**
+  - Each newly stored chunk records its sender as a stager (`registry.go:353`).
+  - A run's opener, starter, stagers and the proposers of its approved settlements may not review it, nor publish it as a chargeback. Both answer `self_approval` (`approve.go:187-197`, used at `:110` and `:147`).
+  - A repeated chunk writes nothing, so its sender is not recorded as a stager. The settlement approver may still review and publish.
+  - Literal tests: `approve_test.go:281-322`.
+  - Property P12: the history model stages as `starter`, `stager` or `reviewer`, and reviews or publishes as `stager` or `proposer`. It reaches `p12/stager-reviews` 37 times and `p12/stager-publishes` 46 times, against floors of 25 (`property_model_test.go:312-321,793,841,853`).
+  - Four further hand mutants are all caught: stagers not recorded, stagers not refused, proposers not refused, and a stager recorded as the starter.
+- **P2, recorded design deviation.** Versions without `Steps` may serve showback and chargeback once approved; until step 7 these carry caller-stated amounts and weights. design.md 4.2 is amended to match.
+- **F3.** The `Deviation` settlement is correct: the bearer is always `msp` or `unattributed`.
+- **F4.** Supersede is atomic.
+- **F6.** The lowered floors are accepted. `settle/ok` moved from 15 to 12 because the stager actors shift the random stream. The supersede and in-use floors are raised in step 5.
+- **F7.** The scope deviations are accepted: `judge` moved to `seal.go`, and the reconcile test signatures changed.
+
+Conditions:
+
+1. **Step 4:**
+   - judge and apply are separate calls;
+   - the costpool aliases keep the same JSON tags;
+   - costpool's format, journal and property tests are unchanged and pass;
+   - the step waits for any HYB-199 step that touches `uses.go` or `op.go`.
+2. **Step 5:**
+   - `active` is maintained by `shareuse` uses, and is released only by consumer events or a two-person stranded release;
+   - raise the floors;
+   - prove, with real uses, that withdraw and supersede are refused while a share is in use;
+   - decide `pool_balance` against `charge_basis` per key;
+   - a use requires that `Chargeback(period)` returns this run, published and not stale; staleness is a fact the caller states.
+3. **S6, the step 6 journal:**
+   - record the stagers, the review (run, digest, reviewer), the settlements with their deviation flag, and the supersede links;
+   - restore re-checks every role separation, including stagers.
+4. **S7, steps 9 and 10a:** until step 7 classification exists, the server does one of two things for versions without steps:
+   - it does not offer chargeback publication for them; or
+   - it marks them, in the command and on the screen, as operator-stated amounts.
+
+   This is an owner decision. The root default is not to offer it.

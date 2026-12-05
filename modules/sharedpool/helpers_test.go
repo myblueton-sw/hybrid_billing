@@ -71,32 +71,54 @@ func w(target string, bearer Bearer, weight string) Weight {
 	return Weight{Target: target, Bearer: bearer, Weight: weight}
 }
 
-var approved = Approval{Approver: "approver-1", Reference: "approval-doc-1"}
+var shown = Approval{Approver: "publisher"}
 
 func (h *harness) pool(spec Spec) {
 	h.t.Helper()
-	if err := h.r.OpenPool(spec); err != nil {
+	if err := h.r.OpenPool(spec, "opener"); err != nil {
 		h.t.Fatalf("pool %d: %v", spec.Version, err)
 	}
+	if len(spec.Steps) == 0 {
+		if err := h.r.ApproveVersion(spec.WorkspaceID, spec.Pool, spec.Version, "approver"); err != nil {
+			h.t.Fatalf("approve %d: %v", spec.Version, err)
+		}
+	}
+}
+
+func (h *harness) settled(version int, id string, settlement Settlement) (State, error) {
+	h.t.Helper()
+	if _, err := h.r.ProposeSettle("ws1", "shared-1", version, id, settlement, "proposer"); err != nil {
+		return "", err
+	}
+	return h.r.ApproveSettle("ws1", "shared-1", version, id, "checker")
+}
+
+func (h *harness) approved(version int, id string) Approval {
+	h.t.Helper()
+	digest, err := h.r.Review("ws1", "shared-1", version, id, "reviewer")
+	if err != nil {
+		h.t.Fatalf("review %s: %v", id, err)
+	}
+	return Approval{Approver: "reviewer", Digest: digest}
 }
 
 func (h *harness) run(version int, id string, purpose Purpose, chunks int) {
 	h.t.Helper()
-	if state, err := h.r.StartRun("ws1", "shared-1", version, RunSpec{ID: id, Purpose: purpose, Chunks: chunks}); err != nil || state != Staging {
+	if state, err := h.r.StartRun("ws1", "shared-1", version, RunSpec{ID: id, Purpose: purpose, Chunks: chunks}, "starter"); err != nil || state != Staging {
 		h.t.Fatalf("run %s: %v %v", id, state, err)
 	}
 }
 
 func (h *harness) stage(version int, id string, position int, weights ...Weight) {
 	h.t.Helper()
-	if state, err := h.r.StageChunk("ws1", "shared-1", version, id, position, weights); err != nil || state != Staging {
+	if state, err := h.r.StageChunk("ws1", "shared-1", version, id, position, weights, "starter"); err != nil || state != Staging {
 		h.t.Fatalf("chunk %d of %s: %v %v", position, id, state, err)
 	}
 }
 
 func (h *harness) seal(version int, id string) State {
 	h.t.Helper()
-	state, err := h.r.Seal("ws1", "shared-1", version, id)
+	state, err := h.r.Seal("ws1", "shared-1", version, id, "starter")
 	if err != nil {
 		h.t.Fatalf("seal %s: %v", id, err)
 	}
@@ -106,9 +128,12 @@ func (h *harness) seal(version int, id string) State {
 func (h *harness) publish(version int, id string) {
 	h.t.Helper()
 	view := h.view(version, id)
-	approval := Approval{}
-	if view.Purpose == Chargeback {
-		approval = approved
+	approval := shown
+	switch {
+	case view.WasPublished:
+		approval = view.Approval
+	case view.Purpose == Chargeback:
+		approval = h.approved(version, id)
 	}
 	if state, err := h.r.Publish("ws1", "shared-1", version, id, approval); err != nil || state != Published {
 		h.t.Fatalf("publish %s: %v %v", id, state, err)
@@ -193,17 +218,14 @@ func (r *Registry) dump() string {
 			sort.Strings(charged)
 			out = append(out, fmt.Sprintf("pool %s/%s sequence=%d versions=%d charged=%v", ws, name, home.sequence, len(home.versions), charged))
 			for number, held := range home.versions {
-				out = append(out, fmt.Sprintf("version %s/%s/%06d %s runs=%d", ws, name, number, held.print, len(held.runs)))
+				out = append(out, fmt.Sprintf("version %s/%s/%06d %s runs=%d by=%s/%s", ws, name, number, held.print, len(held.runs), held.opener, held.approver))
 				for id, made := range held.runs {
 					var chunks []string
 					for at, part := range made.chunks {
 						chunks = append(chunks, fmt.Sprintf("%s/%d:%s", at.step, at.position, part.print))
 					}
 					sort.Strings(chunks)
-					alternative := ""
-					if made.alternative != nil {
-						alternative = fmt.Sprintf("%+v", *made.alternative)
-					}
+					alternative := fmt.Sprintf("%+v/%+v/%+v/%s/%s/%+v/%d", made.pending, made.order, made.review, made.starter, made.withdrawer, made.supersededBy, made.active)
 					out = append(out, fmt.Sprintf("run %s/%s/%06d/%s %+v %s judged=%v published=%v %v targets=%d hold=%s sum=%s den=%s alt=%s %+v %s %s %v res=%s/%s %s %s step=%s digest=%s views=%+v totals=%+v", ws, name, number, id, made.spec, made.state, made.judged, made.published, chunks,
 						len(made.targets), made.hold, made.weightSum, made.denominator, alternative, made.approval, made.reason, shareText(made.shares), made.byBearer, made.residual, made.residualWhy, made.started.Format(time.RFC3339), made.changed.Format(time.RFC3339), made.holdStep, made.digest, made.views, made.totals))
 				}

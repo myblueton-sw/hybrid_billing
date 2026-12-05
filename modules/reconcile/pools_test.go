@@ -68,7 +68,7 @@ func sharedPools(t *testing.T) *sharedpool.Registry {
 		if capacity != "" {
 			spec.Denominator = sharedpool.ByCapacity
 		}
-		if err := r.OpenPool(spec); err != nil {
+		if err := r.OpenPool(spec, "opener"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -77,17 +77,17 @@ func sharedPools(t *testing.T) *sharedpool.Registry {
 
 func publishShared(t *testing.T, r *sharedpool.Registry, version int, id string, publish bool, weights ...sharedpool.Weight) {
 	t.Helper()
-	if _, err := r.StartRun("ws1", "shared-1", version, sharedpool.RunSpec{ID: id, Purpose: sharedpool.Simulation, Chunks: 1}); err != nil {
+	if _, err := r.StartRun("ws1", "shared-1", version, sharedpool.RunSpec{ID: id, Purpose: sharedpool.Simulation, Chunks: 1}, "starter"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.StageChunk("ws1", "shared-1", version, id, 1, weights); err != nil {
+	if _, err := r.StageChunk("ws1", "shared-1", version, id, 1, weights, "starter"); err != nil {
 		t.Fatal(err)
 	}
-	if state, err := r.Seal("ws1", "shared-1", version, id); err != nil || state != sharedpool.Sealed {
+	if state, err := r.Seal("ws1", "shared-1", version, id, "starter"); err != nil || state != sharedpool.Sealed {
 		t.Fatal(state, err)
 	}
 	if publish {
-		if _, err := r.Publish("ws1", "shared-1", version, id, sharedpool.Approval{}); err != nil {
+		if _, err := r.Publish("ws1", "shared-1", version, id, sharedpool.Approval{Approver: "publisher"}); err != nil {
 			t.Fatal(err)
 		}
 	}

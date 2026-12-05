@@ -12,13 +12,13 @@ import (
 func TestRunsAndChunks(t *testing.T) {
 	h := newHarness(t, nil)
 	h.pool(capped(1, 10, "1000", ""))
-	start := func(spec RunSpec) error { return second(h.r.StartRun("ws1", "shared-1", 1, spec)) }
+	start := func(spec RunSpec) error { return second(h.r.StartRun("ws1", "shared-1", 1, spec, "starter")) }
 	for name, spec := range map[string]RunSpec{"identifier": {Purpose: Showback, Chunks: 1}, "purpose": {ID: "r", Purpose: "billing", Chunks: 1}, "no purpose": {ID: "r", Chunks: 1}, "no chunk": {ID: "r", Purpose: Showback}, "negative chunks": {ID: "r", Purpose: Showback, Chunks: -1}} {
 		wantErr(t, start(spec), ErrInvalid, name)
-		wantErr(t, second(h.r.StartRun("ws1", "shared-9", 1, spec)), ErrInvalid, name+" before the pool is looked up")
+		wantErr(t, second(h.r.StartRun("ws1", "shared-9", 1, spec, "starter")), ErrInvalid, name+" before the pool is looked up")
 	}
 	wantErr(t, start(RunSpec{ID: "r", Purpose: Showback, Chunks: 5}), ErrLimit, "more chunks than the limit")
-	wantErr(t, second(h.r.StartRun("ws1", "shared-9", 1, RunSpec{ID: "r", Purpose: Showback, Chunks: 5})), ErrNotFound, "the pool is looked up before the number of chunks is judged")
+	wantErr(t, second(h.r.StartRun("ws1", "shared-9", 1, RunSpec{ID: "r", Purpose: Showback, Chunks: 5}, "starter")), ErrNotFound, "the pool is looked up before the number of chunks is judged")
 	h.run(1, "r", Showback, 4)
 	h.clock.advance(time.Hour)
 	h.view(1, "r")
@@ -34,7 +34,7 @@ func TestRunsAndChunks(t *testing.T) {
 	wantErr(t, start(RunSpec{ID: "r", Purpose: Showback, Chunks: 3}), ErrConflict, "another number of chunks")
 	h.unchanged(before, "repeats and conflicts")
 	stage := func(id string, position int, weights ...Weight) error {
-		return second(h.r.StageChunk("ws1", "shared-1", 1, id, position, weights))
+		return second(h.r.StageChunk("ws1", "shared-1", 1, id, position, weights, "starter"))
 	}
 	good := []Weight{w("b", Organization, "2"), w("a", Organization, "1.0"), w("c", MSP, "")}
 	for name, c := range map[string]struct {
@@ -94,17 +94,17 @@ func TestRunsAndChunks(t *testing.T) {
 	if view := h.view(1, "r"); view.Staged != 3 || view.Declared != 4 || view.Targets != 8 || view.NotKnown != 1 || view.State != Staging || !view.Started.Equal(start0) || !view.Changed.Equal(start0.Add(2*time.Hour)) || view.Amount != "1000" {
 		t.Fatalf("%+v", view)
 	}
-	if err := h.r.Withdraw("ws1", "shared-1", 1, "r", ByOperator); err != nil {
+	if err := h.r.Withdraw("ws1", "shared-1", 1, "r", ByOperator, "operator-1"); err != nil {
 		t.Fatal(err)
 	}
 	wantErr(t, stage("r", 4, w("z", MSP, "1")), ErrRejected, "a chunk for a run that is not staging")
-	if state, err := h.r.StageChunk("ws1", "shared-1", 1, "r", 2, good); err != nil || state != Withdrawn {
+	if state, err := h.r.StageChunk("ws1", "shared-1", 1, "r", 2, good, "starter"); err != nil || state != Withdrawn {
 		t.Fatal(state, err)
 	}
-	if state, err := h.r.StartRun("ws1", "shared-1", 1, RunSpec{ID: "r", Purpose: Showback, Chunks: 4}); err != nil || state != Withdrawn {
+	if state, err := h.r.StartRun("ws1", "shared-1", 1, RunSpec{ID: "r", Purpose: Showback, Chunks: 4}, "starter"); err != nil || state != Withdrawn {
 		t.Fatal(state, err)
 	}
-	wantErr(t, second(h.r.Seal("ws1", "shared-1", 1, "r")), ErrRejected, "a seal of a run withdrawn while staging")
+	wantErr(t, second(h.r.Seal("ws1", "shared-1", 1, "r", "starter")), ErrRejected, "a seal of a run withdrawn while staging")
 	for _, id := range []string{"m", "c", "x", "a", "k", "b"} {
 		h.run(1, id, Simulation, 1)
 	}
@@ -134,7 +134,7 @@ func TestSealHoldsResidualsAndBounds(t *testing.T) {
 		h.pool(spec)
 		h.run(spec.Version, "r", Simulation, 1)
 		h.stage(spec.Version, "r", 1, weights...)
-		state, err := h.r.Seal("ws1", "shared-1", spec.Version, "r")
+		state, err := h.r.Seal("ws1", "shared-1", spec.Version, "r", "starter")
 		return h, state, err
 	}
 	h, state, err := one(capped(1, 10, "100", "10"), w("a", Organization, ""), w("b", Organization, "99"), w("c", MSP, ""))
@@ -146,16 +146,16 @@ func TestSealHoldsResidualsAndBounds(t *testing.T) {
 		t.Fatalf("%+v %v", view, err)
 	}
 	before := h.r.dump()
-	if state, err := h.r.Seal("ws1", "shared-1", 1, "r"); err != nil || state != Held {
+	if state, err := h.r.Seal("ws1", "shared-1", 1, "r", "starter"); err != nil || state != Held {
 		t.Fatal(state, err)
 	}
-	wantErr(t, second(h.r.Settle("ws1", "shared-1", 1, "r", Alternative{Approver: "a", Reference: "r", Bearer: MSP})), ErrRejected, "an alternative for a run over its capacity")
-	wantErr(t, second(h.r.Publish("ws1", "shared-1", 1, "r", Approval{})), ErrRejected, "a held run published")
+	wantErr(t, second(h.r.ProposeSettle("ws1", "shared-1", 1, "r", Settlement{Reference: "r", Bearer: MSP}, "proposer")), ErrRejected, "an alternative for a run over its capacity")
+	wantErr(t, second(h.r.Publish("ws1", "shared-1", 1, "r", shown)), ErrRejected, "a held run published")
 	h.unchanged(before, "a held run")
-	if err := h.r.Withdraw("ws1", "shared-1", 1, "r", EnteredInError); err != nil {
+	if err := h.r.Withdraw("ws1", "shared-1", 1, "r", EnteredInError, "operator-1"); err != nil {
 		t.Fatal(err)
 	}
-	if state, err := h.r.Seal("ws1", "shared-1", 1, "r"); err != nil || state != Withdrawn {
+	if state, err := h.r.Seal("ws1", "shared-1", 1, "r", "starter"); err != nil || state != Withdrawn {
 		t.Fatalf("a run that a seal has judged answers with its state: %v %v", state, err)
 	}
 	h, state, err = one(capped(1, 10, "100", "10"), w("a", Organization, "0"), w("b", MSP, "0"))
@@ -237,13 +237,13 @@ func TestSealHoldsResidualsAndBounds(t *testing.T) {
 	s.stage(1, "r", 1, w("a", Organization, "999"), w("b", Organization, "1"))
 	before = s.r.dump()
 	for attempt := 0; attempt < 2; attempt++ {
-		wantErr(t, second(s.r.Seal("ws1", "shared-1", 1, "r")), ErrLimit, "weights whose sum the profile cannot hold")
+		wantErr(t, second(s.r.Seal("ws1", "shared-1", 1, "r", "starter")), ErrLimit, "weights whose sum the profile cannot hold")
 	}
 	s.unchanged(before, "a seal that ends on a bound")
 	if view := s.view(1, "r"); view.State != Staging {
 		t.Fatal(view.State)
 	}
-	if err := s.r.Withdraw("ws1", "shared-1", 1, "r", ByOperator); err != nil {
+	if err := s.r.Withdraw("ws1", "shared-1", 1, "r", ByOperator, "operator-1"); err != nil {
 		t.Fatalf("the exit of a run that can never be sealed: %v", err)
 	}
 	tight, err := NewRegistry(testLimits(), profileOf(t, 3, 4, 7), clock.read)
@@ -255,14 +255,14 @@ func TestSealHoldsResidualsAndBounds(t *testing.T) {
 	tt.run(1, "r", Simulation, 1)
 	tt.stage(1, "r", 1, w("a", Organization, "1"), w("b", Organization, "1"))
 	before = tt.r.dump()
-	wantErr(t, second(tt.r.Seal("ws1", "shared-1", 1, "r")), ErrLimit, "the primitive's bound of intermediates")
+	wantErr(t, second(tt.r.Seal("ws1", "shared-1", 1, "r", "starter")), ErrLimit, "the primitive's bound of intermediates")
 	tt.unchanged(before, "a bound of the primitive")
 	narrow := newHarness(t, func(l *Limits) { l.Intermediate = 6 })
 	narrow.pool(capped(1, 10, "1200000", ""))
 	narrow.run(1, "r", Simulation, 1)
 	narrow.stage(1, "r", 1, w("a", Organization, "60"), w("b", Organization, "40"))
 	before = narrow.r.dump()
-	wantErr(t, second(narrow.r.Seal("ws1", "shared-1", 1, "r")), ErrLimit, "the allocation's bound of intermediates")
+	wantErr(t, second(narrow.r.Seal("ws1", "shared-1", 1, "r", "starter")), ErrLimit, "the allocation's bound of intermediates")
 	narrow.unchanged(before, "a bound of the allocation")
 }
 
@@ -283,19 +283,20 @@ func TestPublishingWithdrawingAndChargeback(t *testing.T) {
 	}
 	ready(1, "c1", Chargeback)
 	ready(1, "s1", Showback)
-	for _, bad := range []Approval{{Approver: "a b", Reference: "r"}, {Approver: "a", Reference: "see mail"}} {
+	for _, bad := range []Approval{{}, {Approver: "a b"}, {Approver: "a", Digest: "see mail"}, {Approver: "a", Supersedes: RunRef{Run: "c0"}}, {Approver: "a", Supersedes: RunRef{Version: 1}}, {Approver: "a", Supersedes: RunRef{Version: 1, Run: "c 0"}}} {
 		wantErr(t, second(h.r.Publish("ws1", "shared-1", 1, "c1", bad)), ErrInvalid, "an approval")
 	}
 	before := h.r.dump()
 	for name, c := range map[string]struct {
 		id       string
 		approval Approval
-	}{"a chargeback without an approver": {"c1", Approval{Reference: "r"}}, "a chargeback without a reference": {"c1", Approval{Approver: "a"}}, "a chargeback without an approval": {"c1", Approval{}},
-		"a showback with an approver": {"s1", Approval{Approver: "a"}}, "a showback with a reference": {"s1", Approval{Reference: "r"}}, "a showback with an approval": {"s1", approved}} {
-		wantErr(t, second(h.r.Publish("ws1", "shared-1", 1, c.id, c.approval)), ErrRejected, name)
+		want     error
+	}{"a chargeback without a review": {"c1", Approval{Approver: "reviewer"}, ErrRunUnreviewed}, "a chargeback with a digest but no review": {"c1", Approval{Approver: "reviewer", Digest: "d"}, ErrRunUnreviewed},
+		"a showback with a digest": {"s1", Approval{Approver: "publisher", Digest: "d"}, ErrRejected}, "a showback that supersedes": {"s1", Approval{Approver: "publisher", Supersedes: RunRef{Version: 1, Run: "c1"}}, ErrRejected}} {
+		wantErr(t, second(h.r.Publish("ws1", "shared-1", 1, c.id, c.approval)), c.want, name)
 	}
 	h.unchanged(before, "a refused publication")
-	if billed, err := h.r.Chargeback("ws1", "shared-1", from, to); err != ErrNotFound || billed != (PublishedChargeback{Sequence: 7}) {
+	if billed, err := h.r.Chargeback("ws1", "shared-1", from, to); err != ErrNotFound || billed != (PublishedChargeback{Sequence: 8}) {
 		t.Fatal(billed, err)
 	}
 	h.clock.advance(time.Hour)
@@ -304,23 +305,24 @@ func TestPublishingWithdrawingAndChargeback(t *testing.T) {
 	before = h.r.dump()
 	h.publish(1, "c1")
 	h.publish(1, "s1")
-	wantErr(t, second(h.r.Publish("ws1", "shared-1", 1, "c1", Approval{Approver: "approver-2", Reference: approved.Reference})), ErrConflict, "another approver")
-	wantErr(t, second(h.r.Publish("ws1", "shared-1", 1, "c1", Approval{Approver: approved.Approver, Reference: "doc-2"})), ErrConflict, "another reference")
+	approved := h.view(1, "c1").Approval
+	wantErr(t, second(h.r.Publish("ws1", "shared-1", 1, "c1", alter(approved, func(a *Approval) { a.Approver = "approver-2" }))), ErrConflict, "another approver")
+	wantErr(t, second(h.r.Publish("ws1", "shared-1", 1, "c1", alter(approved, func(a *Approval) { a.Digest = "doc-2" }))), ErrConflict, "another digest")
 	wantErr(t, second(h.r.Publish("ws1", "shared-1", 1, "s1", approved)), ErrConflict, "an approval for a published showback")
-	if state, err := h.r.Seal("ws1", "shared-1", 1, "c1"); err != nil || state != Published {
+	if state, err := h.r.Seal("ws1", "shared-1", 1, "c1", "starter"); err != nil || state != Published {
 		t.Fatal(state, err)
 	}
-	wantErr(t, second(h.r.Settle("ws1", "shared-1", 1, "c1", Alternative{Approver: "a", Reference: "r", Bearer: MSP})), ErrRejected, "an alternative for a published run")
+	wantErr(t, second(h.r.ProposeSettle("ws1", "shared-1", 1, "c1", Settlement{Reference: "r", Bearer: MSP}, "proposer")), ErrRejected, "an alternative for a published run")
 	h.unchanged(before, "repeats after publication")
 	billed, err := h.r.Chargeback("ws1", "shared-1", from.In(time.FixedZone("kst", 9*3600)), to)
-	if err != nil || billed != (PublishedChargeback{Version: 1, Run: "c1", Sequence: 9}) {
+	if err != nil || billed != (PublishedChargeback{Version: 1, Run: "c1", Sequence: 11}) {
 		t.Fatalf("%+v %v", billed, err)
 	}
-	if view := h.view(1, "c1"); view.Approval != approved || !view.WasPublished || !view.Changed.Equal(start.Add(time.Hour)) || view.ByBearer[Organization] != "75" || view.Residual != "25" {
+	if view := h.view(1, "c1"); view.Approval != (Approval{Approver: "reviewer", Digest: view.Digest}) || view.Review != (Review{Run: "c1", Digest: view.Digest, Reviewer: "reviewer"}) || !view.WasPublished || !view.Changed.Equal(start.Add(time.Hour)) || view.ByBearer[Organization] != "75" || view.Residual != "25" {
 		t.Fatalf("%+v", view)
 	}
 	page, err := h.r.Shares("ws1", "shared-1", 1, "c1", "", 2)
-	if err != nil || len(page.Items) != 2 || !page.More || page.State != Published || page.Purpose != Chargeback || page.Sequence != 9 || page.Items[0] != (Share{Target: residualID, Bearer: MSP, Weight: "1", Amount: "25", Residual: true}) {
+	if err != nil || len(page.Items) != 2 || !page.More || page.State != Published || page.Purpose != Chargeback || page.Sequence != 11 || page.Items[0] != (Share{Target: residualID, Bearer: MSP, Weight: "1", Amount: "25", Residual: true}) {
 		t.Fatalf("%+v %v", page, err)
 	}
 	page.Items[0].Amount = "9"
@@ -345,17 +347,18 @@ func TestPublishingWithdrawingAndChargeback(t *testing.T) {
 	ready(3, "nov", Chargeback)
 	h.pool(alter(capped(4, 10, "400", ""), func(s *Spec) { s.PeriodStart, s.PeriodEnd, s.Currency = to.Add(-day), to.Add(day), "USD" }))
 	ready(4, "across", Chargeback)
+	reviewed := map[string]Approval{"c2": h.approved(1, "c2"), "c3": h.approved(2, "c3"), "across": h.approved(4, "across")}
 	before = h.r.dump()
 	for name, c := range map[string]struct {
 		version int
 		id      string
 	}{"a second chargeback of the version": {1, "c2"}, "a chargeback of another version of the period": {2, "c3"}, "a chargeback of a period that overlaps, in another currency": {4, "across"}} {
-		wantErr(t, second(h.r.Publish("ws1", "shared-1", c.version, c.id, approved)), ErrRejected, name)
+		wantErr(t, second(h.r.Publish("ws1", "shared-1", c.version, c.id, reviewed[c.id])), ErrChargebackOverlap, name)
 	}
 	h.unchanged(before, "a refused chargeback")
 	h.publish(2, "sim")
 	h.publish(3, "nov")
-	wantErr(t, second(h.r.Publish("ws1", "shared-1", 4, "across", approved)), ErrRejected, "a chargeback across two published ones")
+	wantErr(t, second(h.r.Publish("ws1", "shared-1", 4, "across", reviewed["across"])), ErrChargebackOverlap, "a chargeback across two published ones")
 	for name, period := range map[string][2]time.Time{"a day": {from, from.Add(day)}, "its last day": {to.Add(-day), to}, "the month and a second": {from, to.Add(time.Second)}} {
 		got, err := h.r.Chargeback("ws1", "shared-1", period[0], period[1])
 		if err != ErrNotFound || got.Version != 0 || got.Run != "" || got.Sequence == 0 {
@@ -374,18 +377,18 @@ func TestPublishingWithdrawingAndChargeback(t *testing.T) {
 		wantErr(t, err, c.want, "chargeback")
 	}
 	for _, reason := range []WithdrawReason{"", "superseded", "replaced"} {
-		wantErr(t, h.r.Withdraw("ws1", "shared-1", 1, "c1", reason), ErrInvalid, "a reason")
+		wantErr(t, h.r.Withdraw("ws1", "shared-1", 1, "c1", reason, "operator-1"), ErrInvalid, "a reason")
 	}
-	wantErr(t, h.r.Withdraw("ws1", "shared-1", 1, "c9", ByOperator), ErrNotFound, "a run that does not exist")
+	wantErr(t, h.r.Withdraw("ws1", "shared-1", 1, "c9", ByOperator, "operator-1"), ErrNotFound, "a run that does not exist")
 	_, sequence := h.billed(10)
 	h.clock.advance(time.Hour)
-	if err := h.r.Withdraw("ws1", "shared-1", 1, "c1", EnteredInError); err != nil {
+	if err := h.r.Withdraw("ws1", "shared-1", 1, "c1", EnteredInError, "operator-1"); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.r.Withdraw("ws1", "shared-1", 1, "c1", EnteredInError); err != nil {
+	if err := h.r.Withdraw("ws1", "shared-1", 1, "c1", EnteredInError, "operator-1"); err != nil {
 		t.Fatal(err)
 	}
-	wantErr(t, h.r.Withdraw("ws1", "shared-1", 1, "c1", ByOperator), ErrConflict, "a second reason")
+	wantErr(t, h.r.Withdraw("ws1", "shared-1", 1, "c1", ByOperator, "operator-1"), ErrConflict, "a second reason")
 	if run, after := h.billed(10); run != "" || after != sequence+1 {
 		t.Fatal(run, after)
 	}
@@ -399,11 +402,11 @@ func TestPublishingWithdrawingAndChargeback(t *testing.T) {
 	if state, err := h.r.Publish("ws1", "shared-1", 1, "c1", approved); err != nil || state != Withdrawn {
 		t.Fatal(state, err)
 	}
-	if err := h.r.Withdraw("ws1", "shared-1", 1, "c2", ByOperator); err != nil {
+	if err := h.r.Withdraw("ws1", "shared-1", 1, "c2", ByOperator, "operator-1"); err != nil {
 		t.Fatal(err)
 	}
 	wantErr(t, second(h.r.Shares("ws1", "shared-1", 1, "c2", "", 4)), ErrRejected, "a run withdrawn before publication stays unreadable")
-	wantErr(t, second(h.r.Publish("ws1", "shared-1", 1, "c2", approved)), ErrRejected, "a withdrawn run published")
+	wantErr(t, second(h.r.Publish("ws1", "shared-1", 1, "c2", reviewed["c2"])), ErrRejected, "a withdrawn run published")
 	h.publish(2, "c3")
 	if run, _ := h.billed(10); run != "c3" {
 		t.Fatal("after the withdrawal the period is free for another chargeback")
@@ -417,19 +420,26 @@ func TestPublishingWithdrawingAndChargeback(t *testing.T) {
 	far := capped(1, 10, "100", "")
 	far.WorkspaceID = "ws2"
 	alone := h.r.dump()
-	if err := h.r.OpenPool(far); err != nil {
+	if err := h.r.OpenPool(far, "opener"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.r.StartRun("ws2", "shared-1", 1, RunSpec{ID: "c3", Purpose: Chargeback, Chunks: 1}); err != nil {
+	if err := h.r.ApproveVersion("ws2", "shared-1", 1, "approver"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.r.StageChunk("ws2", "shared-1", 1, "c3", 1, []Weight{w("a", Organization, "1")}); err != nil {
+	if _, err := h.r.StartRun("ws2", "shared-1", 1, RunSpec{ID: "c3", Purpose: Chargeback, Chunks: 1}, "starter"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.r.Seal("ws2", "shared-1", 1, "c3"); err != nil {
+	if _, err := h.r.StageChunk("ws2", "shared-1", 1, "c3", 1, []Weight{w("a", Organization, "1")}, "starter"); err != nil {
 		t.Fatal(err)
 	}
-	if state, err := h.r.Publish("ws2", "shared-1", 1, "c3", approved); err != nil || state != Published {
+	if _, err := h.r.Seal("ws2", "shared-1", 1, "c3", "starter"); err != nil {
+		t.Fatal(err)
+	}
+	digest, err := h.r.Review("ws2", "shared-1", 1, "c3", "reviewer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state, err := h.r.Publish("ws2", "shared-1", 1, "c3", Approval{Approver: "reviewer", Digest: digest}); err != nil || state != Published {
 		t.Fatalf("a chargeback of the same pool name and period in another workspace: %v %v", state, err)
 	}
 	for _, line := range strings.Split(alone, "\n") {
@@ -440,13 +450,17 @@ func TestPublishingWithdrawingAndChargeback(t *testing.T) {
 	var unbuilt Registry
 	var missing *Registry
 	for _, r := range []*Registry{&unbuilt, missing} {
-		wantErr(t, r.OpenPool(capped(1, 10, "1", "")), ErrInvalid, "pool")
-		wantErr(t, second(r.StartRun("ws1", "shared-1", 1, RunSpec{ID: "r", Purpose: Showback, Chunks: 1})), ErrInvalid, "run")
-		wantErr(t, second(r.StageChunk("ws1", "shared-1", 1, "r", 1, []Weight{w("a", MSP, "1")})), ErrInvalid, "stage")
-		wantErr(t, second(r.Seal("ws1", "shared-1", 1, "r")), ErrInvalid, "seal")
-		wantErr(t, second(r.Settle("ws1", "shared-1", 1, "r", Alternative{Approver: "a", Reference: "r", Bearer: MSP})), ErrInvalid, "settle")
-		wantErr(t, second(r.Publish("ws1", "shared-1", 1, "r", approved)), ErrInvalid, "publish")
-		wantErr(t, r.Withdraw("ws1", "shared-1", 1, "r", ByOperator), ErrInvalid, "withdraw")
+		wantErr(t, r.OpenPool(capped(1, 10, "1", ""), "opener"), ErrInvalid, "pool")
+		wantErr(t, second(r.StartRun("ws1", "shared-1", 1, RunSpec{ID: "r", Purpose: Showback, Chunks: 1}, "starter")), ErrInvalid, "run")
+		wantErr(t, second(r.StageChunk("ws1", "shared-1", 1, "r", 1, []Weight{w("a", MSP, "1")}, "starter")), ErrInvalid, "stage")
+		wantErr(t, second(r.Seal("ws1", "shared-1", 1, "r", "starter")), ErrInvalid, "seal")
+		wantErr(t, r.ApproveVersion("ws1", "shared-1", 1, "approver"), ErrInvalid, "approve")
+		wantErr(t, second(r.ProposeSettle("ws1", "shared-1", 1, "r", Settlement{Reference: "r", Bearer: MSP}, "proposer")), ErrInvalid, "propose")
+		wantErr(t, second(r.ApproveSettle("ws1", "shared-1", 1, "r", "checker")), ErrInvalid, "settle")
+		wantErr(t, second(r.Review("ws1", "shared-1", 1, "r", "reviewer")), ErrInvalid, "review")
+		wantErr(t, second(r.ReviewView("ws1", "shared-1", 1, "r", "", 1)), ErrInvalid, "review view")
+		wantErr(t, second(r.Publish("ws1", "shared-1", 1, "r", shown)), ErrInvalid, "publish")
+		wantErr(t, r.Withdraw("ws1", "shared-1", 1, "r", ByOperator, "operator-1"), ErrInvalid, "withdraw")
 		wantErr(t, second(r.Pool("ws1", "shared-1", 1)), ErrInvalid, "read pool")
 		wantErr(t, second(r.Versions("ws1", "shared-1", 0, 1)), ErrInvalid, "versions")
 		wantErr(t, second(r.Run("ws1", "shared-1", 1, "r")), ErrInvalid, "read run")
@@ -474,33 +488,48 @@ func TestTheSequenceNumberAndTheSourceScan(t *testing.T) {
 		return sequence
 	}
 	h.pool(capped(1, 10, "100", ""))
+	var reviewed Approval
 	steps := []struct {
 		name string
 		call func() error
 		want uint64
 	}{
-		{"a repeated pool", func() error { return h.r.OpenPool(capped(1, 10, "100", "")) }, 1},
+		{"a repeated pool", func() error { return h.r.OpenPool(capped(1, 10, "100", ""), "opener") }, 2},
 		{"a run", func() error {
-			return second(h.r.StartRun("ws1", "shared-1", 1, RunSpec{ID: "r", Purpose: Chargeback, Chunks: 1}))
-		}, 2},
+			return second(h.r.StartRun("ws1", "shared-1", 1, RunSpec{ID: "r", Purpose: Chargeback, Chunks: 1}, "starter"))
+		}, 3},
 		{"the run repeated", func() error {
-			return second(h.r.StartRun("ws1", "shared-1", 1, RunSpec{ID: "r", Purpose: Chargeback, Chunks: 1}))
-		}, 2},
-		{"a chunk", func() error { return second(h.r.StageChunk("ws1", "shared-1", 1, "r", 1, []Weight{w("a", MSP, "0")})) }, 3},
-		{"the chunk repeated", func() error { return second(h.r.StageChunk("ws1", "shared-1", 1, "r", 1, []Weight{w("a", MSP, "0")})) }, 3},
-		{"a seal that holds", func() error { return second(h.r.Seal("ws1", "shared-1", 1, "r")) }, 4},
-		{"the seal repeated", func() error { return second(h.r.Seal("ws1", "shared-1", 1, "r")) }, 4},
-		{"a settlement", func() error {
-			return second(h.r.Settle("ws1", "shared-1", 1, "r", Alternative{Approver: "a", Reference: "d", Bearer: MSP}))
-		}, 5},
-		{"the settlement repeated", func() error {
-			return second(h.r.Settle("ws1", "shared-1", 1, "r", Alternative{Approver: "a", Reference: "d", Bearer: MSP}))
-		}, 5},
-		{"a publication", func() error { return second(h.r.Publish("ws1", "shared-1", 1, "r", approved)) }, 6},
-		{"the publication repeated", func() error { return second(h.r.Publish("ws1", "shared-1", 1, "r", approved)) }, 6},
-		{"a withdrawal", func() error { return h.r.Withdraw("ws1", "shared-1", 1, "r", ByOperator) }, 7},
-		{"the withdrawal repeated", func() error { return h.r.Withdraw("ws1", "shared-1", 1, "r", ByOperator) }, 7},
-		{"another version", func() error { return h.r.OpenPool(capped(2, 11, "100", "")) }, 8},
+			return second(h.r.StartRun("ws1", "shared-1", 1, RunSpec{ID: "r", Purpose: Chargeback, Chunks: 1}, "starter"))
+		}, 3},
+		{"a chunk", func() error {
+			return second(h.r.StageChunk("ws1", "shared-1", 1, "r", 1, []Weight{w("a", MSP, "0")}, "starter"))
+		}, 4},
+		{"the chunk repeated", func() error {
+			return second(h.r.StageChunk("ws1", "shared-1", 1, "r", 1, []Weight{w("a", MSP, "0")}, "starter"))
+		}, 4},
+		{"a seal that holds", func() error { return second(h.r.Seal("ws1", "shared-1", 1, "r", "starter")) }, 5},
+		{"the seal repeated", func() error { return second(h.r.Seal("ws1", "shared-1", 1, "r", "starter")) }, 5},
+		{"a proposed settlement", func() error {
+			return second(h.r.ProposeSettle("ws1", "shared-1", 1, "r", Settlement{Reference: "d", Bearer: MSP}, "proposer"))
+		}, 6},
+		{"the proposal repeated", func() error {
+			return second(h.r.ProposeSettle("ws1", "shared-1", 1, "r", Settlement{Reference: "d", Bearer: MSP}, "proposer"))
+		}, 6},
+		{"a settlement", func() error { return second(h.r.ApproveSettle("ws1", "shared-1", 1, "r", "checker")) }, 7},
+		{"the settlement repeated", func() error { return second(h.r.ApproveSettle("ws1", "shared-1", 1, "r", "checker")) }, 7},
+		{"a review", func() error {
+			digest, err := h.r.Review("ws1", "shared-1", 1, "r", "reviewer")
+			reviewed = Approval{Approver: "reviewer", Digest: digest}
+			return err
+		}, 8},
+		{"the review repeated", func() error { return second(h.r.Review("ws1", "shared-1", 1, "r", "reviewer")) }, 8},
+		{"a publication", func() error { return second(h.r.Publish("ws1", "shared-1", 1, "r", reviewed)) }, 9},
+		{"the publication repeated", func() error { return second(h.r.Publish("ws1", "shared-1", 1, "r", reviewed)) }, 9},
+		{"a withdrawal", func() error { return h.r.Withdraw("ws1", "shared-1", 1, "r", ByOperator, "operator-1") }, 10},
+		{"the withdrawal repeated", func() error { return h.r.Withdraw("ws1", "shared-1", 1, "r", ByOperator, "operator-1") }, 10},
+		{"another version", func() error { return h.r.OpenPool(capped(2, 11, "100", ""), "opener") }, 11},
+		{"its approval", func() error { return h.r.ApproveVersion("ws1", "shared-1", 2, "approver") }, 12},
+		{"the approval repeated", func() error { return h.r.ApproveVersion("ws1", "shared-1", 2, "approver") }, 12},
 	}
 	for _, step := range steps {
 		if err := step.call(); err != nil {
@@ -511,24 +540,27 @@ func TestTheSequenceNumberAndTheSourceScan(t *testing.T) {
 		}
 	}
 	for name, call := range map[string]func() error{
-		"a refused pool": func() error { return h.r.OpenPool(capped(1, 10, "101", "")) },
+		"a refused pool": func() error { return h.r.OpenPool(capped(1, 10, "101", ""), "opener") },
 		"a refused run": func() error {
-			return second(h.r.StartRun("ws1", "shared-1", 1, RunSpec{ID: "r", Purpose: Showback, Chunks: 1}))
+			return second(h.r.StartRun("ws1", "shared-1", 1, RunSpec{ID: "r", Purpose: Showback, Chunks: 1}, "starter"))
 		},
-		"a refused chunk": func() error { return second(h.r.StageChunk("ws1", "shared-1", 1, "r", 1, []Weight{w("a", MSP, "1")})) },
+		"a refused chunk": func() error {
+			return second(h.r.StageChunk("ws1", "shared-1", 1, "r", 1, []Weight{w("a", MSP, "1")}, "starter"))
+		},
 		"a refused settlement": func() error {
-			return second(h.r.Settle("ws1", "shared-1", 1, "r", Alternative{Approver: "b", Reference: "d", Bearer: MSP}))
+			return second(h.r.ProposeSettle("ws1", "shared-1", 1, "r", Settlement{Reference: "e", Bearer: MSP}, "proposer"))
 		},
-		"a refused withdrawal": func() error { return h.r.Withdraw("ws1", "shared-1", 1, "r", EnteredInError) },
+		"a refused approval":   func() error { return h.r.ApproveVersion("ws1", "shared-1", 2, "other") },
+		"a refused withdrawal": func() error { return h.r.Withdraw("ws1", "shared-1", 1, "r", EnteredInError, "operator-1") },
 	} {
-		if call() == nil || number() != 8 {
+		if call() == nil || number() != 12 {
 			t.Fatalf("%s moved the number or succeeded", name)
 		}
 	}
 	other := capped(1, 10, "100", "")
 	other.Pool = "shared-2"
 	h.pool(other)
-	if number() != 8 {
+	if number() != 12 {
 		t.Fatal("another pool has its own number")
 	}
 	files, err := filepath.Glob("*.go")
@@ -570,7 +602,7 @@ func TestTheSequenceNumberAndTheSourceScan(t *testing.T) {
 			}
 		}
 	}
-	if scanned != 5 {
+	if scanned != 6 {
 		t.Fatalf("scanned %d source files", scanned)
 	}
 }

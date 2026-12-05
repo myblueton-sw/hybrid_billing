@@ -3,6 +3,8 @@ package sharedpool
 import (
 	"sort"
 	"time"
+
+	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
 )
 
 func (r *Registry) Pool(workspaceID, name string, number int) (Spec, error) {
@@ -39,7 +41,7 @@ func (r *Registry) Versions(workspaceID, name string, after, limit int) ([]Versi
 	var out []VersionRow
 	for _, number := range numbers {
 		spec := home.versions[number].spec
-		out = append(out, VersionRow{Version: number, Algorithm: home.versions[number].algorithm, Currency: spec.Currency, PeriodStart: spec.PeriodStart, PeriodEnd: spec.PeriodEnd})
+		out = append(out, VersionRow{Version: number, Algorithm: home.versions[number].algorithm, Opener: home.versions[number].opener, Approver: home.versions[number].approver, Currency: spec.Currency, PeriodStart: spec.PeriodStart, PeriodEnd: spec.PeriodEnd})
 	}
 	return out, nil
 }
@@ -54,10 +56,14 @@ func (r *Registry) Run(workspaceID, name string, number int, id string) (RunView
 		return RunView{}, ErrNotFound
 	}
 	view := RunView{ID: held.spec.ID, Algorithm: held.home.algorithm, HoldStep: held.holdStep, Purpose: held.spec.Purpose, State: held.state, Declared: held.spec.total(), Staged: len(held.chunks), Targets: len(held.targets), NotKnown: held.unknown(), Hold: held.hold,
-		WeightSum: held.weightSum, Amount: held.home.spec.Amount, Denominator: held.denominator, Approval: held.approval, WasPublished: held.published, WithdrawReason: held.reason, Started: held.started, Changed: held.changed}
-	if held.alternative != nil {
-		recorded := *held.alternative
-		view.Alternative = &recorded
+		WeightSum: held.weightSum, Amount: held.home.spec.Amount, Denominator: held.denominator, Approval: held.approval, WasPublished: held.published, WithdrawReason: held.reason, Started: held.started, Changed: held.changed,
+		Starter: held.starter, Statements: append([]string(nil), held.spec.Statements...), Settled: append([]Alternative(nil), held.order...), Withdrawer: held.withdrawer, SupersededBy: held.supersededBy}
+	if held.pending != nil {
+		pending := *held.pending
+		view.Pending = &pending
+	}
+	if held.review != nil {
+		view.Review = *held.review
 	}
 	if held.published {
 		view.ByBearer = map[Bearer]string{}
@@ -204,4 +210,91 @@ func (r *Registry) Chargeback(workspaceID, name string, from, to time.Time) (Pub
 		}
 	}
 	return PublishedChargeback{Sequence: home.sequence}, ErrNotFound
+}
+
+func (r *Registry) ReviewView(workspaceID, name string, number int, id, after string, limit int) (ReviewPage, error) {
+	defer r.leave()
+	if !r.enter() || !validID(workspaceID) || !validID(name) || number < 1 || !validID(id) || (after != "" && !validID(after)) || limit < 1 || limit > r.limits.Page {
+		return ReviewPage{}, ErrInvalid
+	}
+	held := r.lookup(workspaceID, name, number, id)
+	if held == nil {
+		return ReviewPage{}, ErrNotFound
+	}
+	if held.spec.Purpose != Chargeback || held.digest == "" {
+		return ReviewPage{}, ErrRejected
+	}
+	out := ReviewPage{Digest: held.digest, HoldStep: held.holdStep, Settled: append([]Alternative(nil), held.order...), Sequence: held.home.home.sequence}
+	if held.review != nil {
+		out.Review = *held.review
+	}
+	first := sort.Search(len(held.shares), func(index int) bool { return held.shares[index].Key() > after })
+	for _, share := range held.shares[first:] {
+		if len(out.Items) == limit {
+			out.More = true
+			break
+		}
+		out.Items = append(out.Items, share)
+	}
+	var current *run
+	for _, other := range held.home.home.charged {
+		if other != held && other.home.spec.PeriodStart.Equal(held.home.spec.PeriodStart) && other.home.spec.PeriodEnd.Equal(held.home.spec.PeriodEnd) {
+			current = other
+			out.Current = RunRef{Version: other.home.spec.Version, Run: other.spec.ID}
+		}
+	}
+	differences, err := r.differences(held.totals, current)
+	if err != nil {
+		return ReviewPage{}, err
+	}
+	out.Differences = differences
+	return out, nil
+}
+
+func (r *Registry) differences(totals []Total, current *run) ([]Difference, error) {
+	before := map[string]string{}
+	if current != nil {
+		for _, total := range current.totals {
+			before[total.Target] = total.Amount
+		}
+	}
+	seen := map[string]bool{}
+	var out []Difference
+	add := func(target, amount, was string) error {
+		left, right := r.zero, r.zero
+		var formed bool
+		if amount != "" {
+			if left, formed = r.number(amount); !formed {
+				return ErrSelfCheck
+			}
+		}
+		if was != "" {
+			if right, formed = r.number(was); !formed {
+				return ErrSelfCheck
+			}
+		}
+		moved, err := decimal.Sub(r.profile, left, right)
+		if err != nil {
+			return ErrLimit
+		}
+		out = append(out, Difference{Target: target, Amount: amount, Current: was, Difference: moved.String()})
+		return nil
+	}
+	for _, total := range totals {
+		seen[total.Target] = true
+		if err := add(total.Target, total.Amount, before[total.Target]); err != nil {
+			return nil, err
+		}
+	}
+	if current != nil {
+		for _, total := range current.totals {
+			if !seen[total.Target] {
+				if err := add(total.Target, "", total.Amount); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
+	sort.Slice(out, func(a, b int) bool { return out[a].Target < out[b].Target })
+	return out, nil
 }

@@ -78,11 +78,11 @@ func TestTheFloorAndResidualRuleWorkedByHand(t *testing.T) {
 		}
 		wantErr(t, second(h.r.Shares("ws1", "shared-1", 1, "r", "", 4)), ErrRejected, name)
 		if c.hold == AttributionMismatch {
-			wantErr(t, second(h.r.Settle("ws1", "shared-1", 1, "r", Alternative{Approver: "a", Reference: "d", Bearer: MSP})), ErrRejected, "a mismatch has no alternative")
+			wantErr(t, second(h.r.ProposeSettle("ws1", "shared-1", 1, "r", Settlement{Reference: "d", Bearer: MSP}, "proposer")), ErrRejected, "a mismatch has no alternative")
 		}
 	}
 	h, _ = sealedAlone(t, byAmount("0"), w("a", Organization, "0"))
-	if state, err := h.r.Settle("ws1", "shared-1", 1, "r", Alternative{Approver: "a", Reference: "d", Bearer: Unattributed}); err != nil || state != Sealed {
+	if state, err := h.settled(1, "r", Settlement{Reference: "d", Bearer: Unattributed, Deviation: true}); err != nil || state != Sealed {
 		t.Fatal(state, err)
 	}
 	h.publish(1, "r")

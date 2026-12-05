@@ -18,6 +18,7 @@ type pricingPolicyCommand struct {
 	s        *Server
 	kind     string
 	template bool
+	binding  bool
 }
 
 func (h pricingPolicyCommand) Resolve(workspace, target string) (commands.Target, commands.Resolution) {
@@ -82,8 +83,11 @@ func (h pricingPolicyCommand) prepare(ctx commands.Context) (pricingpolicy.Spec,
 
 func pricingPolicyReceipt(record pricingpolicy.Record) map[string]string {
 	name := "policy"
-	if record.Proposal.Kind == pricingpolicy.KindTemplate {
+	switch record.Proposal.Kind {
+	case pricingpolicy.KindTemplate:
 		name = "template"
+	case pricingpolicy.KindBinding:
+		name = "binding"
 	}
 	return map[string]string{"mode": "synthetic", name: record.Proposal.ID, "digest": record.Digest, "recorded_state": record.State, "receipt": "historical_decision"}
 }
@@ -108,6 +112,11 @@ func (h pricingPolicyCommand) inspect(record pricingpolicy.Record) (commands.Out
 			fields[decision.prefix+"_reason"] = decision.value.Rationale
 			fields[decision.prefix+"_at"] = decision.value.At.Format(time.RFC3339Nano)
 		}
+	}
+	if record.Proposal.Kind == pricingpolicy.KindBinding {
+		delete(fields, "spec")
+		fields["mapping"], err = chargeBindingText(record)
+		return commands.Outcome{Fields: fields}, err
 	}
 	if record.Proposal.Kind == pricingpolicy.KindTemplate {
 		return commands.Outcome{Fields: fields}, nil
@@ -138,7 +147,7 @@ func (h pricingPolicyCommand) Apply(ctx commands.Context) (commands.Outcome, err
 	if ctx.Client != ConsoleClient || h.s.answer.Kind() != identity.Human {
 		return commands.Outcome{}, commands.Fail(commands.PermissionDenied)
 	}
-	if (h.kind == "propose" || h.kind == "approve" || h.kind == "revoke" || h.kind == "capture") && !h.s.pricingUsable() {
+	if (h.kind == "propose" || h.kind == "approve" || h.kind == "revoke" || h.kind == "capture" || h.kind == "link") && !h.s.pricingUsable() {
 		return commands.Outcome{}, commands.Fail(commands.DependencyUnavailable)
 	}
 	authority := serverPricingPolicyAuthority{s: h.s}
@@ -148,7 +157,7 @@ func (h pricingPolicyCommand) Apply(ctx commands.Context) (commands.Outcome, err
 		}
 	} else {
 		action := "pricing_policy." + h.kind
-		if h.kind == "capture" {
+		if h.kind == "capture" || h.kind == "link" {
 			action = pricingpolicy.UseAction
 		}
 		if err := authority.Check(pricingpolicy.Scope{Workspace: ctx.Workspace}, ctx.User, action); err != nil {
@@ -157,6 +166,9 @@ func (h pricingPolicyCommand) Apply(ctx commands.Context) (commands.Outcome, err
 	}
 	if h.template {
 		return h.applyTemplate(ctx, r)
+	}
+	if h.binding {
+		return h.applyBinding(ctx, r)
 	}
 	if h.kind == "capture" {
 		if record, err := r.Record(ctx.Workspace, ctx.Fields["policy"]); err == nil && record.Proposal.Kind != "" {
@@ -270,5 +282,5 @@ func (s *Server) pricingPolicyDefinitions() []commands.Definition {
 		}
 		out = append(out, commands.Definition{ID: "pricing_policy." + kind, Permission: permission, Mutating: mutation, Rationale: mutation, Fields: fields, Refusals: refusals, Handler: pricingPolicyCommand{s: s, kind: kind}})
 	}
-	return append(out, s.pricingTemplateDefinitions()...)
+	return append(append(out, s.pricingTemplateDefinitions()...), s.chargeBindingDefinitions()...)
 }

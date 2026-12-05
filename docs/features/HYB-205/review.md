@@ -907,3 +907,136 @@ Conditions for step 7b:
 2. The v10 capture path calls `fxCandidateUsable` and `pricingUsable` before the refusal of versioned records is lifted.
 3. A start flag for `rating_types`.
 4. A quarterly boundary test for the first link that uses `Period`.
+
+# Step 7b. Binding mapping and link commands, reads, trust-hold and command pins
+
+Author's verification on 2026-12-05, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb2057b`, branch `feat/HYB-205-step7b` from main `f3ebdcca` (step 7a merged), rebased onto `bca4949a` (HYB-209 step 8b and HYB-203 step 8; no file of this step touched). Design: [design.md](design.md) R14, 4.6, 4.9, 5, 6 and 7.4 (7b); the step 7a review conditions for step 7b. Review class: tenant, public contract and security. The independent review has not run yet.
+
+## Change
+
+- **Binding commands** (`chargebindingcommands.go`): `charge_binding.prepare` and `.inspect` (`ViewCost` with the evidence field), `.propose` (`ProposePricingPolicy`), `.approve` (`ApprovePricingPolicy`) and `.revoke` (`RevokePricingPolicy`). They share the 7a pricing handler, so the console-only, human-only, journal-open, journal-usable and authority checks are the 7a ones. The `binding` field is one JSON object of at most 4,096 bytes (`customer`, `entity`, `contract`, `billing_profile`, `from`, `to`, `provider`, `source_version`, `mapping_revision`, `accounts`, `fields`, `classes`, `usage`, `outcome`). It is decoded strictly: duplicate keys, unknown members, trailing values, unknown classes, repeated accounts and an empty window are all refused `invalid_request`. The scope must name a known, non-voided contract of the session workspace whose billing profile, customer and seller are those given. `prepare` returns a preparation digest of the identifier and the canonical mapping, and `propose` requires it. A proposal is a `binding` draft through `ProposeDraft` (family and `supersedes` as for templates; no guards). Approval and revocation go through the 7a `decide` path restricted to binding records, so a binding approved by its proposer is `self_approval_denied`, and a clash at approve (same contract and billing profile, or an account held by another in-force mapping for an overlapping period) is the module's `ErrConflict`, answered `evidence_stale`.
+- **Link command**, `charge_link.record` (`UsePricingPolicy`, target = a binding record, fields `run` and `period`). The server reads the run from `modules/normalize` in the session workspace. A missing run, or a run of another workspace, answers the same `permission_denied` body as a missing binding. The run's facts are passed to `RecordLink`, which applies the module checks of 6a:
+  - closed: `State == Closed`;
+  - counted-effective: `normalize.Effective` for the run's count key is `counted`, usable, and names this run;
+  - provider, account scope, source version and mapping revision;
+  - the window.
+
+  `period` must equal the run's window start (`evidence_stale` otherwise). The scope is the named binding record's scope; the module resolves the version in force for the run's window, so a link never selects between mappings. `live` is true when the session workspace holds a candidate for the same contract and billing profile whose period overlaps the run window and whose pricing record is not revoked; a candidate without a pricing record is always live. The write goes through `pricingWrite(ctx.User, …)`. Refusals: `ErrConflict` is `revision_conflict` (a run already linked for another contract, a relink of the contract and period while a candidate is live, or a mapping mismatch); `ErrRejected` is `prerequisite_failed` (not closed, not counted-effective, no mapping in force for the window, or a window that is not one billing period of the contract's cycle on its first day).
+- **Reads** (`pricingreads.go`, routes in `boundary.go`, OpenAPI `x-reads` in `openapi.go`):
+  - Routes: `GET /api/v1/pricing-policies`, `/pricing-templates` and `/charge-bindings`, each with a `/{id}` detail.
+  - Admission: session, CSRF, then `ViewCost` on the pricing resource with the evidence field.
+  - Lists are pages of at most 1,000 summaries ordered by identifier, with `after` and `limit`; any other parameter, or a repeated one, is `invalid_request`. Details refuse every query parameter.
+  - A detail gives:
+    - the summary, the scope, the lineage, approval and revocation;
+    - every version of the family;
+    - for policies and templates, each rule with its level, type and source;
+    - for a policy, the recorded target with `current` (`matched`, `changed` or `unavailable`);
+    - for a binding, the mapping and the links recorded against that version.
+  - A missing record, a record of another kind and another workspace's record all answer the same 404 `unsupported_command` body, as the candidate and formula reads do.
+- **Trust hold** (`trusthold.go`): `charge_binding.propose`, `.approve` and `charge_link.record` refuse; `charge_binding.revoke` is allowed (it reduces); `.prepare` and `.inspect` are reads. The hold pins move from 384 to 388 rows. Together with the five commands of step 7a, the eleven new commands of design 4.9 are registered.
+- **Start flag** (`cmd/hb-api/main.go`): `--rating-types`, recorded as given, validated at start by the 7a `rating_types` check.
+
+## Conditions
+
+| Condition | Where |
+| --- | --- |
+| 7a-1 `RecordLink` through `pricingWrite` with a real actor | `chargebindingcommands.go:335-336`; the recorder refuses any actor other than the command's (7a) |
+| 7a-1 link records within 32 KiB with the largest account mapping | `chargebinding_size_test.go:33`. The largest mapping the 4,096-byte command field can carry has 100 accounts with every other member at 128 characters. Measured: its draft record is 9,827 bytes and the largest link record is 2,291 bytes; both are recorded. A module-maximum mapping (100 accounts and 100 fields of 128 characters) cannot arrive through the command, and the recorder refuses it before append (`errPricingTooLarge`) |
+| 7a-2 v10 capture calls `fxCandidateUsable` and `pricingUsable` before the refusal is lifted | Not lifted in 7b: `pricingpolicycommands.go:174` still refuses capture of any versioned record `prerequisite_failed`, ahead of `h.capture`. Step 8a, which defines v10, must add both checks when it lifts it |
+| 7a-3 start flag for `rating_types` | `cmd/hb-api/main.go:166`; `main_test.go` `TestRatingTypesFlag` (default, given, three invalid values refuse start naming `rating_types`) |
+| 7a-4 quarterly boundary for the first link using `Period` | `chargebinding_http_test.go:321`: the contract becomes quarterly from 2027-01-01, then: a monthly December run links; one month of the quarter is refused; a quarter off its start is refused; January to April links |
+| Binding refused for an account the mapping does not hold | `chargebinding_http_test.go:175` (`revision_conflict`) |
+| Binding refused for another mapping revision or source version | `:191` (the February run against the version 2 mapping revision) and `:212` (another source version) |
+| Binding refused for a run that is not closed or not counted-effective | `:177` (an open run) and `:178` (a closed run whose billing check fails, so it is not counted) |
+| Binding refused for a window that is not one billing period | `:176` and the quarterly test (`:333-334`) |
+| Second mapping refused at approve: same contract and billing profile; another contract on the same account | `:160` and `:162` |
+| One run linked to two contracts | `:210` (`revision_conflict` after the first mapping is revoked and another contract's mapping approved) |
+| A superseding version resolves for later periods only | `:189` (January resolves version 1) and `:191` (February resolves version 2) |
+| Relink with a live candidate | `:202` refused `revision_conflict`; `:204` accepted after the candidate's policy is revoked |
+| Links survive restart unchanged; boots identically twice | `:244` and `:248`: two restarts keep links and records equal, and the pricing journal is byte-identical |
+| Another workspace's mapping or run: identical `not_found` body | `:218` and `:221`; reads in `chargeBindingReads` |
+| A binding approved by its proposer is refused | `:150` (`self_approval_denied` on the server's approval path) |
+| A candidate without a pricing record stays live | quarterly test, `revision_conflict` for a second December run |
+
+## Deviations and decisions
+
+1. **Files outside the 7b list**, each a minimal edit:
+   - `pricingpolicycommands.go`: a `binding` flag on the shared handler; `link` added to the usable-journal gate and to the use action; the receipt names a binding `binding`; `inspect` of a binding returns `mapping` instead of a target; the binding definitions are registered.
+   - `trusthold.go` and `trust_hold_test.go`: the hold rows and pins that the step table in design section 7 assigns to 7b.
+   - `openapi.go`: one loop registering the reads.
+   - `cmd/hb-api/main.go` and `main_test.go`: the flag, allowed by the step 7a outcome.
+2. **`retainCaptureBindingLocked` from the approved binding is not wired in 7b.** The retained capture binding is per account and period and lives only in memory. Retaining it from a link would need a rebuild from the journal at start, and it would change `pricing_policy.capture` before step 8a defines v10 and its R12 and R23 checks. 7b therefore leaves `candidatecapture.go` unchanged, and links are recorded and read only. Step 8a should derive the capture binding from the link and the in-force mapping version at capture time, not from a retained copy.
+3. **The seed is unchanged and creates no registry binding.** A first binding version must start after the approval day, and approval needs two live human sessions holding pricing authority. A seed can satisfy neither without an authority bypass, which this step does not add. The sample's capture binding stays the seeded capture-only binding. The registry starts empty, and two boots of a populated journal are identical (condition above). The root should confirm this, or decide a seeded binding as an owner decision.
+4. `not_found` is expressed as the existing codes: `permission_denied` for commands (as in 7a) and 404 `unsupported_command` for reads (as the candidate and formula reads). Bodies are identical apart from `request_id`.
+5. A mapping mismatch is `revision_conflict`: the module returns one `ErrConflict` for mismatches and link conflicts.
+6. Scope validation uses the contract reference port, the contract store and the contract revision in force on the binding's first day. It does not use the pricing target, because a binding has no target or currency.
+7. `candidatecapture.go`, `candidateseed.go` and `candidatepricing.go` are not changed, so there is no conflict with the HYB-209 8b change at `candidatepricing.go:98`.
+
+## Public-contract changes
+
+| Item | Change |
+| --- | --- |
+| `charge_binding.prepare`, `.propose`, `.approve`, `.revoke`, `.inspect` | New |
+| `charge_link.record` | New; fields `run`, `period`; receipt `binding`, `binding_version`, `binding_digest`, `run`, `account`, `contract`, `billing_profile`, `from`, `to` |
+| Reads | `GET /api/v1/pricing-policies`, `/pricing-templates`, `/charge-bindings`, each with `/{id}` |
+| Start flag | `--rating-types` |
+| Trust hold | Four rows (388) and two reads |
+
+## Tests
+
+| File | Content |
+| --- | --- |
+| `chargebinding_http_test.go` | Covers the following, against real normalize runs built like the seed's:<ul><li>Eight malformed binding requests and another billing profile.</li><li>A stale preparation; self-approval; the proposer without the approval right.</li><li>Inspect; both approve clashes; supersession.</li><li>Every link refusal above; the approver without the use right.</li><li>Idempotent relink; a second run without a live candidate; the live-candidate relink; one run for two contracts.</li><li>Identical refusal bodies.</li><li>Reads: pages, `after`, details, kinds, five refused queries, a non-grantee, no session, and `x-reads`.</li><li>Two restarts with identical links, records and journal.</li></ul> The quarterly boundary test |
+| Mutants | 21 hand mutants run with `-timeout 60s -p 1` over the binding, link, read and hold tests. 19 are killed: the revocation and overlap terms of the live check, an unpriced candidate's liveness, the scope customer and billing profile, the period match, the conflict code, the binding kind filter, duplicate keys, unknown members, repeated accounts, the preparation digest, the read kind filters, the query refusal, the link-by-version filter, read admission, the link's use action and the link's hold row. Two survive, an equivalent pair: dropping `Closed` and dropping the counted run's identity each survive alone, because normalize counts only closed eligible runs and refuses a second closed run for one count key. A run is accepted only when both hold, and each refusal is reached by the other term |
+| `chargebinding_size_test.go` | The largest command mapping and link measured and recorded; a module-maximum mapping refused before append |
+| `cmd/hb-api/main_test.go` | `TestRatingTypesFlag` |
+| `trust_hold_test.go` | 388 rows, with the new rows in their rule lists |
+
+## Verification
+
+- `gofmt -l`, `go vet ./apps/api/...` and `GOOS=linux GOARCH=386 go vet` are clean, and so is `git diff --check`. Every file is under 1,500 lines.
+- `go test -race ./modules/pricingpolicy/` passes. `go test ./apps/api/cmd/hb-api/` passes.
+- A targeted server `-race` run (`Pricing|Policy|Charge|Capture|Hold|Template|Candidate|Journal|OpenAPI|Document|Reads|Financial|Reconcile|Seed|Restart`, 1,681 s) passed except `TestASealedChargeBundleKeepsItsBytesAndReproducesAfterTheTargetChange`. That test pins the engine digest of the Go build information, and it fails the same way on unchanged main `193e5832`. It is not caused by this step and is left for the root.
+- After the rebase, the binding, link, hold and template tests pass again under `-race`.
+- The full server suite was not run, to share memory with the other agents.
+
+## Step 7b review outcome
+
+**Verdict: APPROVE WITH CONDITIONS.** The independent tenant, DBA, public-contract and security review approved step 7b with the corrections below, which are applied in the amended wip commit.
+
+1. **P2, reads after a journal failure (fixed).** The pricing reads answer 503 `dependency_unavailable` when `!s.pricingUsable()`, as the commands do (`pricingreads.go:265`; documented at `pricingreads.go:309`).
+   - Test: the quarterly test makes a link fail with the `pricing-append` fault, then reads both lists and both details, and every read answers 503 (`chargebinding_http_test.go:352-355`).
+   - Mutant: removing the term is killed.
+2. **P3, duplicate keys (fixed).** `uniqueJSONKeys` compares top-level keys case-folded with `strings.EqualFold` (`chargebindingcommands.go:49`), because `encoding/json` matches struct members case-insensitively. Keys inside the `fields` and `classes` maps stay exact, because two normalize field names may differ only in case.
+   - Test: `chargebinding_http_test.go:128` (`customer` and `CUSTOMER` refused `invalid_request`).
+   - Mutant: removing the folding is killed.
+3. **P3, `Current` under the read lock (checked, no change).** `candidatePricingTargets.Current` (`candidatepricing.go:33`, called at `pricingreads.go:202`) writes no shared state. It reads through:
+   - `organizations` and `contracts` registry reads, which use their own mutexes (`Sequence` and `SegmentsAt`, from `modules/contracts/registry.go:365`);
+   - `attribution` and `activeParty` (`approvalnormalized.go:187`, `:167`);
+   - `lifecycleCoverage` (`candidatelifecycle.go:24`);
+   - `scopeSourceCurrency` (`fxcapture.go:199`), which only iterates `captureBindings` and `sources`. Those maps are written only under the domain write lock.
+
+   Concurrent readers under `s.domain.RLock` are therefore safe, as for the candidate reads.
+4. **P2, detail size (root decision: documented, not paged).** The read paths state that a detail's `versions` are bounded by `pricing_versions` and that a binding's `links` grow by one per linked period and are not paged (`pricingreads.go:317`, `x-detail-bounds`). Paging both arrays is a step 8b residual.
+
+**P1, residual: a live candidate can stay live for ever.**
+- **The problem.** A candidate counts as live for ever when it has no pricing record or its policy record is not found, because candidates are never retired. After a corrected run, that can permanently block relinking a scope and period.
+- **Severity.** The failure is closed: there is no money risk, only a stuck period.
+- **The fix, in step 8a.** Narrow "live" to candidates whose recorded source run is the linked run, and keep unpriced candidates fail-closed.
+
+**Root decisions accepted:**
+1. No seed binding. This remains a residual.
+2. Step 8a derives the capture binding.
+3. Refusal codes: `permission_denied` for commands, 404 `unsupported_command` for reads, and `revision_conflict` for a mapping mismatch.
+
+**The scope deviations are accepted:** `pricingpolicycommands.go`, `trusthold.go`, `trust_hold_test.go`, `openapi.go`, `cmd/hb-api/main.go` and `main_test.go`.
+
+Conditions for step 8a:
+
+1. Derive the capture binding from a link whose run is still `normalize.Effective`, counted and usable. Choose deterministically, refuse when the choice is ambiguous, and record the link reference in the candidate.
+2. Pricing evidence includes the binding version and digest. Capture refuses when the binding was revoked or superseded for the bound period.
+3. `pricingUsable` and `fxCandidateUsable` run before any v10 capture. The refusal of versioned records is lifted only together with tests for both.
+4. The candidate envelope carries the source run, so that `live()` can match it (P1).
+5. Measure `live()` at `pricing_records` scale, or index it.
+
+Residuals for step 8b: page the detail `versions` and `links` arrays.

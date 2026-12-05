@@ -96,6 +96,7 @@ type Registry struct {
 	now        time.Time
 	zero       decimal.Decimal
 	workspaces map[string]map[string]*pool
+	uses       map[string]book
 }
 
 func NewRegistry(limits Limits, profile decimal.Profile, clock func() time.Time) (*Registry, error) {
@@ -106,7 +107,7 @@ func NewRegistry(limits Limits, profile decimal.Profile, clock func() time.Time)
 	if err != nil {
 		return nil, ErrInvalid
 	}
-	return &Registry{built: true, limits: limits, profile: profile, clock: clock, zero: zero, workspaces: map[string]map[string]*pool{}}, nil
+	return &Registry{built: true, limits: limits, profile: profile, clock: clock, zero: zero, workspaces: map[string]map[string]*pool{}, uses: map[string]book{}}, nil
 }
 
 func (r *Registry) enter() bool {

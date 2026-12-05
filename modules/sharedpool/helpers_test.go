@@ -232,6 +232,19 @@ func (r *Registry) dump() string {
 			}
 		}
 	}
+	for ws, ledger := range r.uses {
+		for consumer, taken := range ledger.Consumers {
+			for _, use := range taken {
+				out = append(out, fmt.Sprintf("use %s/%v %+v", ws, consumer, *use))
+			}
+		}
+		for key, use := range ledger.Keys {
+			out = append(out, fmt.Sprintf("key %s/%+v=%v", ws, key, use.Consumer))
+		}
+		for consumer, actor := range ledger.Proposals {
+			out = append(out, fmt.Sprintf("proposal %s/%v=%s", ws, consumer, actor))
+		}
+	}
 	sort.Strings(out)
 	return strings.Join(out, "\n")
 }

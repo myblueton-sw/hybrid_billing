@@ -465,3 +465,96 @@ Conditions for step 5:
 4. Decide `pool_balance` against `charge_basis` per key; a use rechecks that `Chargeback(period)` returns this run, published and not stale.
 5. A property test with real uses shows withdraw and supersede refused while uses exist, with raised supersede and in-use floors.
 6. The step 3 stager separation is on main before step 5 builds on publication (met by bcad401b).
+
+## Step 5. Share uses (financial, DBA)
+
+Author's verification on 2026-12-05, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb2035`, branch `feat/HYB-203-step5` from main `bed7336c`. Design: [design.md](design.md) 4.6 and 8.5, and the step 4 review outcome. The independent financial and DBA change review is pending.
+
+### Change
+
+- **`modules/sharedpool/uses.go` (new).**
+  - `UseShares(workspace, pool, RunRef, targets, Consumer, stale, actor)` returns `Taken{Version, Run, Sequence}`.
+  - `ReleaseShares`, `ProposeRelease`, `CancelRelease` and `ApproveRelease` behave as in costpool.
+  - The reads are `Uses(workspace, pool, version, run)` and `UseOf(workspace, consumer)`.
+  - `auditUses` is the use audit.
+  - The aliases `UseKind`, `Consumer`, `Use`, `Stranded` and `Release`, the kinds, and the reasons `consumer_event` and `consumer_missing` come from `shareuse`.
+  - The new refusals are `ErrEvidenceStale` (`evidence_stale`) and `ErrNotStranded` (`invalid_stage`). Both wrap sharedpool's own `ErrRejected`.
+- **`registry.go`.** The registry holds one `shareuse.Book[shareuse.Key]` per workspace (`registry.go:99,110`). A book is stored only when a use is applied.
+- **Tests.**
+  - New files: `uses_test.go` and `property_uses_test.go`.
+  - `property_model_test.go`: the history model takes real uses, and its `publish` and `withdraw` refuse `share_in_use`.
+  - `helpers_test.go`: `dump` includes the book.
+  - `stage_test.go`: the source scan now expects 7 source files.
+- `read.go` is unchanged. The run page reads its uses through `Uses`, and the server combines that read with its own staleness judgement to show a stuck period (design 7).
+
+### Conditions
+
+| Condition | How it is met |
+| --- | --- |
+| 1. Order; `run.active` | `UseShares` runs under the registry lock, from `r.enter()` to `r.leave()`: repeat (`uses.go:142-150`), then the chargeback recheck (`:151`), then staleness (`:154`), then the bearer checks (`:158-164`), then `JudgeUse` (`:165`), then the book is stored and `ApplyUse` runs (`:168-169`). Step 6 puts its note between `:167` and `:168`. `run.active` is never counted separately. `recount` (`:82-93`) sets it from the book after every apply, for the run that holds the version's uses. `auditUses` (`:268-309`) checks that every run's `active` equals the book's count. `approve.go` still reads `active` to refuse withdraw and supersede |
+| 2. One book per registry and workspace; key | `registry.go:99,110`. The key is `shareuse.KeyOf`: pool name, Unix-second period start and end, and target. Another pool's use of the same target is a different key (`uses_test.go:423`) |
+| 3. Errors | Sharedpool keeps its own `ErrRejected`. `refused` (`uses.go:39-50`) maps every `shareuse` refusal to sharedpool's own error. `shareuse.ErrInvalid` maps to `ErrSelfCheck`, and any unknown error is also `ErrSelfCheck`. Test: `uses_test.go:63` |
+| 4. One use per key; `Chargeback` recheck | **Root default: a `pool_balance` use and a `charge_basis` (or `cost_of_sale`) use exclude each other on a key, as in HYB-199 R10.** A balance takes every share of the run, including msp, unattributed and residual shares. Owner question Q17 below. The recheck (`uses.go:72-80,151`) refuses a run that is not the published chargeback its period's `Chargeback` returns (`ErrRejected`). Staleness is a caller-stated fact: `stale` is refused `evidence_stale`. Tests: `uses_test.go:80,175` |
+| 5. Property test with real uses | `property_uses_test.go:264`, 300 seeds × 40 steps over two versions of one period and one of another. It runs real uses, releases, two-person releases, publications with and without `Supersedes`, and withdrawals, checked against a model after every step. Reached: `superseded` 188 (floor 150), `publish/share_in_use` 422 (150), `withdraw/share_in_use` 383 (150), `use/ok` 781 (500), `use/share_in_use` 475 (100), `use/evidence_stale` 198 (30), `in-use` 6313 (1000). The history model (`property_model_test.go`, 300 seeds × 300 steps, up from 180) also takes real uses: `use/ok` 675 (300), `in-use` 130 (60), `withdraw/share_in_use` 7 (3), `publish/share_in_use` 2 (1). Its `superseded` floor stays at 1, because the dedicated test above carries the supersede reach |
+| 6. Release | `active` falls only through `ReleaseShares` (a consumer event) or `ApproveRelease` (the two-person stranded release). Both recount from the book (`uses.go:174-179`). Staleness, withdraw and supersede never release a use. Test: `uses_test.go:261` |
+| 7. Stuck period | The repeat comes before the staleness check, so a stale run's existing consumers repeat successfully and only new uses are refused (`uses_test.go:175`). While a use is held, the period is stuck: withdraw and supersede are refused `share_in_use`, and `Chargeback` keeps returning the used run. After the release, the replacement publishes, and the superseded run is refused for new uses (`uses_test.go:212`) |
+| P11 under race | `uses_test.go:379`: eight concurrent uses of one key race a concurrent supersede, 20 rounds under `-race`. Either exactly one use wins and the supersede is refused `share_in_use`, or the supersede wins and every use is refused |
+
+**Recorded decision (root default, Q17).** One active use per key, of any kind. A read-only reconcile balance (`pool_balance`) and a billing use (`charge_basis`, `cost_of_sale`) cannot share a key.
+
+**Q17 (owner):** May a read-only reconcile check share a key with a billing use? Until the owner answers, they may not.
+
+**Not in this step.** The journal note between judge and apply (step 6). The server's staleness judgement (step 10b). Restore (step 6).
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l modules/` | PASS (empty) |
+| `go vet` on sharedpool, shareuse, costpool and reconcile | PASS |
+| `GOOS=linux GOARCH=386 go vet` on the same packages | PASS |
+| `go build ./...` | PASS |
+| `go test -race -count=1` on sharedpool, shareuse, costpool and reconcile | PASS |
+| `go test -count=3 ./modules/sharedpool` | PASS |
+| No comments; files under 1,500 lines (largest `property_model_test.go`, 1,178) | PASS |
+| `git diff --check`; scope check | PASS. Changed: `modules/sharedpool/{uses.go (new), registry.go}`, sharedpool tests, and this file. `approve.go`, `types.go`, shareuse and costpool are unchanged |
+
+### Mutants
+
+70 hand mutants of `uses.go`, each run against `go test ./modules/sharedpool/`. The script was kept outside the repository and deleted after the run.
+
+- **First pass:**
+  - 49 caught;
+  - 7 did not compile and were rewritten;
+  - 14 not caught.
+- **Tests added:**
+  - the per-pool count and the caller's targets (`uses_test.go:423`);
+  - the balance target set taken once and in order (`:463`);
+  - audit cases that rekey the use, so the version-fact checks are reached, not the book audit.
+- **Dead code removed:**
+  - `held.state != Published` (a chargeback run is always published);
+  - `len(targets) == 0` (`JudgeUse` refuses an empty take);
+  - `home == nil` in `recount`;
+  - the version filter in `Uses` (one charged run per period).
+- **Final: 69 mutants, 63 caught, 6 equivalent:**
+  - `shareuse.ErrInvalid` not mapped: the default is also `ErrSelfCheck`;
+  - unknown target, with `!found` dropped: an unknown target has no bearer;
+  - the recheck comparing only the period start, or only the end: two published chargebacks of a pool never overlap;
+  - a repeated proposal written again: it writes the same proposer;
+  - a cancel without a proposal applied: it deletes nothing.
+  - The last two matter from step 6, when the note is skipped for them.
+
+## Step 5 review outcome
+
+Independent financial and DBA review of 7410f829: APPROVE, no pre-merge change. A share cannot be used twice (one use per pool, Unix-second period and target in a workspace, across versions and kinds) and no use comes from a run that is not the period's published chargeback; supersede and withdraw are refused while uses are held, and the race test shows exactly one side winning. The root default Q17 (one use per key, a balance blocks billing until released) is conservative. The four removed checks are unreachable and the six survivors are equivalent in memory. Tenant isolation holds through one book per workspace.
+
+Conditions for step 6:
+
+1. The note is written after `JudgeUse` and before both storing a new book and `ApplyUse`; on a note failure nothing changes, including no new empty book (tested with a failing recorder).
+2. No op is written when nothing changes: a proposal repeated by the same proposer, a cancel with no proposal, a release for a consumer with no uses; a test that counts recorded ops kills the two equivalent survivors.
+3. The use op carries the recorded sequence, taken time, actor, consumer, pool, version, period and sorted targets; replay applies these, not the current clock or sequence, then recounts the version.
+4. Restore replays release ops (`consumer_event`, and two-person `consumer_missing` with proposer and approver) through the same judgement and ends with `auditUses`, including the `active` cross-check; any audit failure is `ErrConfig`.
+5. Restore refuses with `ErrConfig` a history that supersedes or withdraws a run while the book still holds one of its uses.
+6. A format test pins the op and the `Consumer` and `Use` members, and the taken sequence is stable across a restart.
+
+For later steps: step 10b derives `stale` from the server's staleness judgement and never accepts it from a request. Q17 stays open.

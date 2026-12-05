@@ -156,6 +156,7 @@ type Server struct {
 	lifecycles       *contracts.Registry
 	contractLog      *contractJournal
 	formula          *formulaHost
+	pricing          *pricingHost
 	contracts        *contractStore
 	lifecycleLimits  contracts.Limits
 	installer        *installer.Registry
@@ -497,9 +498,9 @@ func New(cfg Config) (*Server, error) {
 					s.inputReviews, err = newCandidateInputReviews(s.chargeProducer, serverInputReviewAuthority{s: s}, cfg.Access.reconcileLimits(), s.clock)
 				}
 				if err == nil {
-					policies, perr := s.chargeProducer.newPricingPolicies(serverPricingPolicyAuthority{s: s}, s.clock)
+					policies, perr := s.chargeProducer.newPricingPolicies(cfg.Access.pricingRecordLimit(), serverPricingPolicyAuthority{s: s}, s.clock)
 					if err = perr; err == nil {
-						err = policies.UseFormulas(formulaPricing{s: s})
+						err = errors.Join(policies.UseFormulas(formulaPricing{s: s}), policies.UseCycles(pricingCycles{s: s}))
 					}
 				}
 			}

@@ -240,6 +240,14 @@ type AccessSettings struct {
 	FormulaPage              int
 	FormulaJournalMiB        int
 	FormulaJournalReserveMiB int
+
+	PricingWorkspaces        int
+	PricingRecords           int
+	PricingVersions          int
+	RatingTypes              string
+	RatingDiscounts          int
+	PricingJournalMiB        int
+	PricingJournalReserveMiB int
 }
 
 type AccessSetting struct {
@@ -347,7 +355,7 @@ func CredentialSettingList() []AccessSetting {
 }
 
 func settingGroups() [][]AccessSetting {
-	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings, erpSettings, evidenceSettings, connectorSettings, intakeSettings, normalizeSettings, sourceRoleSettings, reconcileSettings, vmhistorySettings, energyUseSettings, contractSettings, fxSettings, formulaSettings}
+	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings, erpSettings, evidenceSettings, connectorSettings, intakeSettings, normalizeSettings, sourceRoleSettings, reconcileSettings, vmhistorySettings, energyUseSettings, contractSettings, fxSettings, formulaSettings, pricingSettings}
 }
 
 func allSettings() []AccessSetting {
@@ -361,7 +369,7 @@ func allSettings() []AccessSetting {
 func AllAccessSettingList() []AccessSetting { return allSettings() }
 
 func DefaultAccessSettings() AccessSettings {
-	s := AccessSettings{Given: map[string]bool{}, JobUnknownDisplay: JobUnknownAlways, EvidenceRequiredRoles: defaultEvidenceRoles(), EvidenceOpenGaps: string(evidence.BindGaps), EvidenceHoldCopy: string(evidence.CopyOnHold), FXCurrencyQuanta: FXDefaultQuanta, FXProvider: FXProviderOff, FXOwnerDecisions: FXOwnerDecisionsPending, ConnectorSubjectKey: string(connectors.KeySource)}
+	s := AccessSettings{Given: map[string]bool{}, JobUnknownDisplay: JobUnknownAlways, EvidenceRequiredRoles: defaultEvidenceRoles(), EvidenceOpenGaps: string(evidence.BindGaps), EvidenceHoldCopy: string(evidence.CopyOnHold), FXCurrencyQuanta: FXDefaultQuanta, FXProvider: FXProviderOff, FXOwnerDecisions: FXOwnerDecisionsPending, RatingTypes: PricingDefaultTypes(), ConnectorSubjectKey: string(connectors.KeySource)}
 	for _, a := range allSettings() {
 		a.Set(&s, a.Default)
 	}
@@ -399,7 +407,7 @@ func (s AccessSettings) withDefaults() AccessSettings {
 	if s.FXCurrencyQuanta != "" {
 		out.FXCurrencyQuanta = s.FXCurrencyQuanta
 	}
-	for _, text := range []struct{ from, to *string }{{&s.EvidenceRequiredRoles, &out.EvidenceRequiredRoles}, {&s.EvidenceOpenGaps, &out.EvidenceOpenGaps}, {&s.EvidenceHoldCopy, &out.EvidenceHoldCopy}, {&s.ConnectorSubjectKey, &out.ConnectorSubjectKey}, {&s.FXProvider, &out.FXProvider}, {&s.FXOwnerDecisions, &out.FXOwnerDecisions}} {
+	for _, text := range []struct{ from, to *string }{{&s.EvidenceRequiredRoles, &out.EvidenceRequiredRoles}, {&s.EvidenceOpenGaps, &out.EvidenceOpenGaps}, {&s.EvidenceHoldCopy, &out.EvidenceHoldCopy}, {&s.ConnectorSubjectKey, &out.ConnectorSubjectKey}, {&s.FXProvider, &out.FXProvider}, {&s.FXOwnerDecisions, &out.FXOwnerDecisions}, {&s.RatingTypes, &out.RatingTypes}} {
 		if *text.from != "" {
 			*text.to = *text.from
 		}
@@ -440,6 +448,9 @@ func (s AccessSettings) validate() error {
 		return settingError(name)
 	}
 	if name := s.fxError(); name != "" {
+		return settingError(name)
+	}
+	if name := s.pricingError(); name != "" {
 		return settingError(name)
 	}
 	switch {

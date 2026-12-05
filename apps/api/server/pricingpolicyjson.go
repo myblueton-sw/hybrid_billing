@@ -125,7 +125,7 @@ func pricingSpecJSON(spec pricingpolicy.Spec) (string, error) {
 	return string(body), nil
 }
 
-func parsePricingSpec(raw, workspace string, formulas pricingpolicy.Formulas) (pricingpolicy.Spec, error) {
+func decodePricingSpec(raw string) (pricingpolicy.Spec, error) {
 	var spec pricingpolicy.Spec
 	if len(raw) == 0 || len(raw) > pricingPolicyFieldBytes || !pricingJSONUnicode(raw) {
 		return spec, pricingpolicy.ErrInvalid
@@ -149,7 +149,11 @@ func parsePricingSpec(raw, workspace string, formulas pricingpolicy.Formulas) (p
 			return spec, pricingpolicy.ErrInvalid
 		}
 	}
-	if err := pricingpolicy.ValidateSpecWith(spec, formulas); err != nil {
+	return spec, nil
+}
+
+func checkPricingSpec(spec, validated pricingpolicy.Spec, workspace string, formulas pricingpolicy.Formulas) (pricingpolicy.Spec, error) {
+	if err := pricingpolicy.ValidateSpecWith(validated, formulas); err != nil {
 		return spec, err
 	}
 	if spec.Scope.Workspace != workspace {
@@ -159,4 +163,31 @@ func parsePricingSpec(raw, workspace string, formulas pricingpolicy.Formulas) (p
 		return spec, err
 	}
 	return spec, nil
+}
+
+func parsePricingSpec(raw, workspace string, formulas pricingpolicy.Formulas) (pricingpolicy.Spec, error) {
+	spec, err := decodePricingSpec(raw)
+	if err != nil {
+		return spec, err
+	}
+	return checkPricingSpec(spec, spec, workspace, formulas)
+}
+
+func parseTemplateSpec(raw, workspace string, formulas pricingpolicy.Formulas) (pricingpolicy.Spec, error) {
+	spec, err := decodePricingSpec(raw)
+	if err != nil {
+		return spec, err
+	}
+	scope := spec.Scope
+	if scope.Customer != "" || scope.Entity != "" || scope.Contract != "" || scope.BillingProfile != "" {
+		return spec, pricingpolicy.ErrInvalid
+	}
+	for _, rule := range spec.Policy.Rules {
+		if rule.Level != rating.Group && rule.Level != rating.Default {
+			return spec, pricingpolicy.ErrInvalid
+		}
+	}
+	filled := spec
+	filled.Scope = pricingpolicy.Scope{Workspace: scope.Workspace, Customer: "template", Entity: "template", Contract: "template", BillingProfile: "template"}
+	return checkPricingSpec(spec, filled, workspace, formulas)
 }

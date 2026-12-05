@@ -42,7 +42,7 @@ func pricingFixture(t *testing.T) (*normalizedCharges, normalizedBinding, *prici
 		t.Fatal(err)
 	}
 	authority := &pricingFixtureAuthority{}
-	registry, err := p.newPricingPolicies(authority, func() time.Time { return time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC) })
+	registry, err := p.newPricingPolicies(1000, authority, func() time.Time { return time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +256,7 @@ func TestGovernedPricingRegistryIsBoundToProducer(t *testing.T) {
 		t.Fatal("foreign registry accepted", err)
 	}
 	p.domain.Lock()
-	_, err := p.newPricingPolicies(&pricingFixtureAuthority{}, time.Now)
+	_, err := p.newPricingPolicies(1000, &pricingFixtureAuthority{}, time.Now)
 	p.domain.Unlock()
 	if !errors.Is(err, errCandidateConflict) {
 		t.Fatal("registry replaced", err)

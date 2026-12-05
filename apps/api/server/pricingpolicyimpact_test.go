@@ -113,7 +113,7 @@ func TestPricingPolicyInspectionOutputBounds(t *testing.T) {
 				continue
 			}
 			err := inputAuthorityAs(f, maker, func() error {
-				_, err := (pricingPolicyCommand{s: f.s, kind: kind}).Apply(commands.Context{Workspace: SampleWorkspace, User: SampleMember, Target: id})
+				_, err := (pricingPolicyCommand{s: f.s, kind: kind}).Apply(commands.Context{Workspace: SampleWorkspace, User: SampleMember, Client: ConsoleClient, Target: id})
 				return err
 			})
 			var failure *commands.Failure

@@ -796,3 +796,114 @@ Conditions for step 7a:
 5. Restore runs no authority check; the audit view shows the actor exactly as recorded.
 6. Settings refuse a record limit below what the journal holds.
 7. Formula-bound policies restore without the formulas port; capture still binds an active formula revision (HYB-207 9b).
+
+# Step 7a. Server settings, pricing journal, template commands and proposal fields
+
+Author's verification on 2026-12-05, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb2057a`, branch `feat/HYB-205-step7a` from main `a962ccc5`, rebased on `481c0a8c`. Design: [design.md](design.md) 4.8, 4.9, 5, 6 and 7.4 (7a); the step 6b review conditions 1 to 7 and the HYB-209 step 8a conditions for this step. Pattern: the HYB-207 formula journal (`formulajournal.go`). Review class: tenant, DBA, public contract and security.
+
+## Change
+
+- **Settings** (`pricingsettings.go`, `settings.go`): `pricing_workspaces` 1 to 4,096 (1), `pricing_records` per workspace 1 to 100,000 (1,000), `pricing_versions` per family 1 to 9,999 (100), `rating_discounts_per_rule` 1 to 1,000 (1), `pricing_journal_mib` 1 to 1,024 (256) and `pricing_journal_reserve_mib` 1 to 1,024 (16), all `AccessSetting` rows with start flags, 0 meaning the default; `rating_types` is a text setting, a comma-separated list of the nine rating types (default all nine), with no start flag yet (see residuals). The capacity check refuses a reserve smaller than one revocation of every record (`pricing_workspaces` × `pricing_records` × (8 KiB + 256)) and a journal smaller than the reserve, one largest command and 1,024 settings records. The registry record limit is `pricing_workspaces` × `pricing_records`; the per-workspace, workspace-count and per-family limits are enforced by the recorder.
+- **Journal** (`pricingjournal.go`): `<data>/pricing/journal.jsonl` through `modules/appendjournal` (hash chain and head anchor, `DropTorn` only for an unconfirmed final line). A `settings` record first and whenever the settings change, then one `command` record `{actor, reason, op}` per successful write, where `actor` and `reason` equal the operation's. Reading decodes the envelope strictly, then the operation with `pricingpolicy.DecodeOp`, and checks the kind against the five known kinds and the actor and reason against the operation. The stored counts are checked against the settings before `Restore`; a limit below them refuses start naming the setting. Any read, decode, count or replay failure is `ErrConfig` and refuses start.
+- **Recorder.** Synchronous: it refuses before writing, as `ErrNotRecorded`, a write whose actor is not the command's actor, one that exceeds a pricing setting, one larger than its maximum (32 KiB for proposals, drafts, approvals and links; 8 KiB for revocations), and a non-revocation that would enter the reserve; a revocation may use the reserve but not pass the journal bound. It appends once with no callback and no retry; an append failure fails the host and the registry, and the outcome is unknown (the record may be on disk and is replayed at the next start).
+- **Wiring** (`server.go`, `seed.go`, `ledger.go`): the registry gets its formulas and cycles ports in `New`; the start step `pricing-journal` runs after `formula-journal` and before any seed or command, opens the journal and calls `Restore(ops, host)` with the host as recorder even for an empty journal; `Close` and the start failure path close the journal. With `SeedNone` there is no registry and no pricing journal, as before.
+- **Commands** (`pricingpolicycommands.go`, `pricingtemplatecommands.go`): `pricing_policy.propose` gains the optional `template`, `template_digest`, `supersedes`, `supersedes_digest` and `from`; without them it writes a version 1 proposal as before, with any of them a `policy` draft through `ProposeDraft` (family: the predecessor's, else the proposal identifier; template number read from the template record; `from` must equal the specification's first day; guards from `rating_types`, `rating_discounts_per_rule` and the live FX quantum table). New `pricing_template.prepare`, `.inspect` (`ViewCost` with the evidence field), `.propose`, `.approve` and `.revoke`. Every pricing command refuses an API client and a non-human answer `permission_denied`, answers `dependency_unavailable` when the journal is not open, and refuses every write `dependency_unavailable` once the journal or registry has failed. Template commands see only template records and policy commands only policy records; another kind, a missing record and another workspace all answer the same `permission_denied` body. `pricing_policy.inspect` reports `kind`, `family`, `version`, `from`, `to` (the shortened end of a superseded version), and the `supersedes`, `template` and `superseded_by` references for versioned records; a version 1 record reads as before.
+- **Cycles port** (`pricingpolicyauthority.go`): period starts and one billing period from the contract reference port's policy cycle for the day.
+- **Trust hold** (`trusthold.go`): `pricing_template.propose` and `.approve` refuse, `.revoke` is allowed (reduces), `.prepare` and `.inspect` are reads. The hold pins move from 381 to 384 rows.
+
+## Conditions
+
+| Condition | Where |
+| --- | --- |
+| 6b-1 hash chain, head anchor, final torn line only, `DecodeOp` and kind check, `ErrConfig` | `pricingjournal.go` `openPricingJournal`, `decodePricingCommand`, `readPricingJournal`; start is refused, and with a failed journal every write answers 503 |
+| 6b-2 ports bound, then `Restore` with a non-nil recorder before any read or write, even empty | `server.go` (`UseFormulas`, `UseCycles`), `seed.go` step `pricing-journal`, `restorePricing` |
+| 6b-3 synchronous recorder, largest op admitted, refusal before writing, unknown outcome | `pricingHost.Record`; largest draft measured at 10,428 bytes and largest revocation at 4,573 bytes (`TestPricingRecordSizesAndTheReserve`) |
+| 6b-4 one order under the domain lock, recorded before apply | commands run under `s.domain`; `pricingWrite` sets the actor; the module records before applying |
+| 6b-5 no authority on restore; actor as recorded | module replay; reads show the replayed actors; the envelope actor must equal the operation actor |
+| 6b-6 settings refuse limits below the journal | `pricingStoredUsage` |
+| 6b-7 formula policies restore without the formulas port | module replay; `TestFormulaBoundPoliciesRestoreThroughTheJournal` |
+| 6b F5 restore precondition | Decided by start ordering: the registry is created in `New` without a recorder and is not reachable by commands before the start step (the handler answers 503 while the host is absent), the step runs once and refuses a second open; `modules/pricingpolicy` is outside the 7a files |
+| HYB-209 T1 draft and template paths keep the specification refusals | `decodePricingSpec` shared by `parsePricingSpec` and `parseTemplateSpec` (source, `basis_fee`, basis classes, inclusions, rule windows, aliases, sellable; `pool_share` through compile) |
+| HYB-209 T2 target with `scopeSourceCurrency`, policy currency equal, same function at approval | `candidatePricingTargets.Current` at preparation, at `ProposeDraft` and in `Registry.Approve` |
+| HYB-209 T3 target from the op; public-contract note | module replay takes `op.Target`; [design.md](design.md) section 6 |
+| HYB-209 T4 v10 combinations refused | `pricing_policy.capture` of a versioned record answers `prerequisite_failed` before the capture path |
+| HYB-209 8b condition 1, period-dependent source currency | 7a never calls `scopeSourceCurrency` directly: every target comes from `candidatePricingTargets.Current(scope, spec.From, spec.To)` with the policy's own window, at preparation, at proposal (`Propose` and `ProposeDraft` through the registry's target port) and at approval (`Registry.current`), and the policy currency must equal the target currency in all three. When HYB-209 8b passes the window into `scopeSourceCurrency` inside `Current`, all three follow without a 7a change |
+| HYB-209 8b T5, `fxCandidateUsable` before a v10 subject is used with FX | Met by refusal: a versioned record is refused before `h.capture`, so no v10 candidate or subject exists; version 1 captures keep the existing FX path unchanged |
+| Scope `To` exclusive | `Spec.To` is an exclusive midnight: `pricingDays` builds the interval `[From, To)`, the capture binding's last day is `To` minus one day, a successor's `From` equals the predecessor's shortened `Until`, and `inspect` reports `to` as that exclusive day |
+
+## Deviations and decisions
+
+1. `seed.go` (one step and one release line) and `ledger.go` (`Close`) were changed for the wiring, as the formula journal is wired; they are not in the 7a file list, which names `server.go` for wiring.
+2. The refusal for a missing record and for another workspace is `permission_denied` (the existing pricing-policy mapping); the command layer has no `not_found` code. Bodies are byte-identical.
+3. `pricing_template.prepare` returns a preparation digest of the identifier and specification; `propose` requires it.
+4. Capture of any versioned record (v2) is refused until step 8a defines v10.
+
+## Public-contract changes
+
+| Item | Change |
+| --- | --- |
+| `pricing_policy.propose` | Optional `template`, `template_digest`, `supersedes`, `supersedes_digest`, `from` |
+| `pricing_policy.inspect` | For versioned records: `kind`, `family`, `version`, `from`, `to`, `supersedes*`, `template*`, `superseded_by*` |
+| `pricing_template.prepare`, `.propose`, `.approve`, `.revoke`, `.inspect` | New |
+| Pricing commands | API clients and non-human answers refused `permission_denied`; 503 while the journal is absent or failed; `prerequisite_failed` when the recorder refuses |
+| `pricing_policy.capture` | A versioned policy refuses `prerequisite_failed` |
+| Settings | Seven settings; start flags for the six numeric ones |
+| Pricing journal | `settings` and `command` records, pinned in `pricingjournal_format_test.go` |
+| `Target.Currency` | Documented in design section 6 |
+
+## Tests
+
+| File | Content |
+| --- | --- |
+| `pricingsettings_test.go` | Registered ranges, defaults valid, 0 is the default, bounds at minimum and maximum, out of range per setting, capacity and reserve edges, `rating_types` parsing, guards from settings |
+| `pricingjournal_test.go` | Twelve damaged journals refuse start with their message (changed byte, dropped and truncated final record, removed middle record, command before settings, unknown record kind, unknown entry and operation members, unknown operation kind, actor mismatch, missing actor, forged self-approval); settings record first, unchanged restart appends nothing, a settings change is recorded, guards follow the settings, lowered `pricing_records` and `pricing_versions` refuse start, the recorder's per-family and per-workspace limits answer `prerequisite_failed`; record maxima measured, oversized and unattributed writes refused before append, the reserve admits a revocation and refuses a proposal, a failed host takes no write; a failed append answers 503, stops later writes and is restored after restart; a formula-bound policy restores |
+| `pricingjournal_format_test.go` | Every record of the scripted history pinned by digest, four bodies byte for byte, every command re-encodes identically |
+| `pricingtemplate_http_test.go` | Template, composed policy, successor, version 1 policy, revocations; inspection of versions and the shortened `to`; restart through the real journal with byte-identical reads and the record sequence; writes after restart; revoked template refuses composition; template refusals (fee on a basis, pool share, source, rule window, contract rule, contract scope, sellable); approver and non-grantee refused; stale preparation; half lineage; cross-kind lineage; missing, other kind and other workspace give identical refusals; wrong `from`, a version from today, a version not on a period start; capture of a versioned policy refused; API client and non-human answers; hold rules; concurrent proposals under `-race` |
+
+## Commands run
+
+| Command | Result |
+| --- | --- |
+| `gofmt -l apps modules` | PASS (no output) |
+| `go vet ./apps/api/...` | PASS |
+| `GOOS=linux GOARCH=386 go vet ./apps/api/server` | PASS |
+| `go test -race -count=1 -timeout 40m ./apps/api/server -run 'Pricing|Policy|Binding|Formula|Settings|Journal|Restart|SourceRules|Hold|StepUp|Capture|Candidate'` | PASS |
+| `git diff --check origin/main` | PASS |
+
+## Hand mutants
+
+Applied one at a time and restored (scripts in the author's scratchpad, deleted after the run), each against the pricing, journal, settings and hold tests: 47 of 50 were caught. They cover each recorder refusal (failed host, actor, capacity per workspace, workspace count and family, maximum per kind, reserve and revocation bound, fault, usage count), strict reading (first record, record kind, envelope and operation decoding, kind, actor and reason), stored-count checks, settings append, restore, the write actor, the client and human checks separately, the failed-journal and absent-journal answers, the capture refusal of versioned records, the kind filter, the error mapping, `from`, lineage kind, guards from settings and the FX table, the template preparation digest, template level and scope checks, the rule source check, the cycles port, both capacity checks, `rating_types` parsing and defaulting, the hold rows and reads, `UseCycles` and the start step. Three survivors are masked by an equivalent earlier or later check: the failed check inside `pricingWrite` (the command refuses first), the template-kind check in `proposePolicy` (`ProposeDraft` refuses the same with `ErrNotFound`), and the `basis_fee` type in `decodePricingSpec` (a fee on a basis needs exactly one basis class, which the basis-class refusal rejects first).
+
+## Not verified
+
+The full server suite; operating systems other than macOS; independent review.
+
+## Residuals
+
+- `rating_types` has no start flag: `apps/api/cmd/hb-api/main.go` is outside the 7a files.
+- Binding mappings with many accounts (step 7b) must be measured against the 32 KiB command maximum.
+- The cycles port's `Period` is first used by links in step 7b.
+
+## Step 7a review outcome
+
+Independent tenant, DBA, public-contract and security review of the first 7a commit: CHANGES REQUIRED, one blocking finding (P1) and one note (P2).
+
+- **P1: a failed append left pricing policies in use.** After the pricing host failed, capture (`Resolve`), the financial evidence check (`CheckEvidence`) and the reconcile price evidence still read the registry, so a revocation on disk but not applied in memory could still bill. Fix:
+  - `Server.pricingUsable` (journal open, host not failed, registry not failed);
+  - `pricing_policy.capture` joins the write gate and answers `dependency_unavailable` (503);
+  - the governed capture in the producer refuses a failed registry with `ErrJournal`;
+  - the financial evidence answers `dependency_unavailable` before `CheckEvidence`;
+  - the reconcile price evidence answers `inputs_unavailable`, its existing unavailable standing.
+  - Test `TestAFailedRevocationStopsEveryUseOfPricingPolicies`: a revocation whose append fails, then capture 503, financial evidence `dependency_unavailable`, reconcile `inputs_unavailable`, the producer refusal, and the revocation restored after restart.
+  - Re-verification: `gofmt -l`, `go vet ./apps/api/...`, `GOOS=linux GOARCH=386 go vet ./apps/api/server`, `git diff --check` PASS; `go test -race -count=1 ./apps/api/server -run 'Pricing|Policy|Capture|Financial|Reconcile|Journal|Hold'` PASS.
+  - Gate mutants: 4 of 7 caught (the producer, financial and reconcile gates and `pricingUsable` as a whole). Each of the three survivors is masked by an equivalent check: dropping either failed flag from `pricingUsable` (a failed append always sets both), and dropping capture from the command gate (the producer refuses the failed registry and the answer is the same 503).
+  - The reconcile and producer gates check the registry's failed state, which the host failure always sets, because a failed append returns an error the registry treats as a journal failure. The reconcile unit fixture has no server.
+- **P2: settings space is not reserved (no code change, root decision).** A full journal can refuse the next settings change at start with `ErrFull`; the operator recovers by raising `pricing_journal_mib`. The formula journal has the same pattern. HYB-205 step 8b, the hardening step, reserves the settings allowance in the command limit.
+- **Checked without findings:** one record per write before apply; append and sync with no retry; restore ordering (ports bound, restore before any use); tenant-uniform `permission_denied`; size bounds; template specification limits; the T2 window carried through preparation, proposal and approval; the cycles port; the `seed.go` and `ledger.go` wiring deviation, which is accepted.
+
+Conditions for step 7b:
+
+1. `RecordLink` goes through `pricingWrite` with a real actor, and link records stay within 32 KiB, measured with the largest account mapping.
+2. The v10 capture path calls `fxCandidateUsable` and `pricingUsable` before the refusal of versioned records is lifted.
+3. A start flag for `rating_types`.
+4. A quarterly boundary test for the first link that uses `Period`.

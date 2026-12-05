@@ -1,6 +1,9 @@
 package server
 
 import (
+	"time"
+
+	"github.com/myblueton-sw/hybrid_billing/modules/contracts"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
 	"github.com/myblueton-sw/hybrid_billing/modules/identity"
 	"github.com/myblueton-sw/hybrid_billing/modules/pricingauthority"
@@ -73,4 +76,39 @@ func (a serverPricingPolicyAuthority) Check(scope pricingpolicy.Scope, actor, ac
 
 func (a serverPricingPolicyAuthority) inspect(workspace string) error {
 	return a.caller(workspace, gate.ViewCost, []string{pricingauthority.EvidenceField})
+}
+
+type pricingCycles struct{ s *Server }
+
+func (c pricingCycles) cycle(scope pricingpolicy.Scope, day time.Time) (contracts.Day, contracts.Cycle, error) {
+	day = day.UTC()
+	d, err := contracts.NewDay(day.Year(), int(day.Month()), day.Day())
+	if err != nil {
+		return d, "", pricingpolicy.ErrInvalid
+	}
+	ref, err := c.s.contractRefs().Ref(scope.Workspace, scope.Contract, d)
+	if err != nil {
+		return d, "", err
+	}
+	if !ref.Known || ref.Voided {
+		return d, "", pricingpolicy.ErrNotFound
+	}
+	return d, ref.Policy.Cycle, nil
+}
+
+func (c pricingCycles) Starts(scope pricingpolicy.Scope, day time.Time) (bool, error) {
+	d, cycle, err := c.cycle(scope, day)
+	return err == nil && d.PeriodStart(cycle), err
+}
+
+func (c pricingCycles) Period(scope pricingpolicy.Scope, from, to time.Time) (bool, error) {
+	d, cycle, err := c.cycle(scope, from)
+	if err != nil || !d.PeriodStart(cycle) {
+		return false, err
+	}
+	months := 1
+	if cycle == contracts.Quarterly {
+		months = 3
+	}
+	return to.Equal(from.AddDate(0, months, 0)), nil
 }

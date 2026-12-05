@@ -32,7 +32,7 @@ var holdAllowed = []string{
 	"issuance_term_authority.withdraw", "jobs.cancel", "licenses.withdraw_key_change", "normalization.mapping_adopt_withdraw",
 	"normalization.normalization_abandon", "normalization.normalization_discard", "normalization.normalized_run_replace_withdraw",
 	"normalization.source_role_withdraw", "preservation.extend", "preservation.place_hold", "preservation.record_gap", "preservation.restrict",
-	"preservation.withdraw", "pricing_authority.reject", "pricing_authority.withdraw", "pricing_policy.revoke",
+	"preservation.withdraw", "pricing_authority.reject", "pricing_authority.withdraw", "pricing_policy.revoke", "pricing_template.revoke",
 	"reconciliation.document_revision_correct_withdraw", "reconciliation.reconcile_profile_withdraw", "reconciliation.reconciliation_void_withdraw",
 	"recovery.lock", "recovery.withdraw",
 	"relationship.discard", "release_evidence.withdraw", "result_authority.reject", "result_authority.withdraw", "result_evidence.revoke",
@@ -83,7 +83,7 @@ var holdRefused = []string{
 	"normalization.normalized_run_replace_approve", "normalization.normalized_run_replace_propose", "normalization.source_role_grant",
 	"preservation.approve", "preservation.close_gap", "preservation.delete_artifact", "preservation.propose_release", "preservation.propose_shorten",
 	"preservation.purge", "pricing_authority.approve", "pricing_authority.propose_console", "pricing_authority.propose_human", "pricing_policy.approve",
-	"pricing_policy.capture", "pricing_policy.propose", "reconciliation.document_revision_correct_approve",
+	"pricing_policy.capture", "pricing_policy.propose", "pricing_template.approve", "pricing_template.propose", "reconciliation.document_revision_correct_approve",
 	"reconciliation.document_revision_correct_propose", "reconciliation.reconcile_profile_approve", "reconciliation.reconcile_profile_propose",
 	"reconciliation.reconciliation_close", "reconciliation.reconciliation_complete", "reconciliation.reconciliation_line_add",
 	"reconciliation.reconciliation_line_check", "reconciliation.reconciliation_open", "reconciliation.reconciliation_void_approve",
@@ -130,7 +130,7 @@ func TestHoldTableIsExplicitAndComplete(t *testing.T) {
 			t.Errorf("%s rows\n%v\nwant\n%v", key, got, want)
 		}
 	}
-	if len(registered) != 381 || len(holdTable) != 381 {
+	if len(registered) != 384 || len(holdTable) != 384 {
 		t.Errorf("registered %d rows %d", len(registered), len(holdTable))
 	}
 	data, err := os.ReadFile("boundary.go")

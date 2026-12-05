@@ -101,11 +101,11 @@ func (t candidatePricingTargets) Current(scope pricingpolicy.Scope, from, to tim
 	}
 	return pricingpolicy.Target{ContractRevision: contract.Revision, BillingRevision: billingRevision, Currency: currency, Path: rating.Path(contract.Path), Fingerprint: fingerprint}, nil
 }
-func (p *normalizedCharges) newPricingPolicies(authority pricingpolicy.Authority, clock func() time.Time) (*pricingpolicy.Registry, error) {
+func (p *normalizedCharges) newPricingPolicies(limit int, authority pricingpolicy.Authority, clock func() time.Time) (*pricingpolicy.Registry, error) {
 	if p.pricingPolicies != nil {
 		return nil, errCandidateConflict
 	}
-	registry, err := pricingpolicy.New(1000, authority, candidatePricingTargets{p}, clock)
+	registry, err := pricingpolicy.New(limit, authority, candidatePricingTargets{p}, clock)
 	if err != nil {
 		return nil, err
 	}
@@ -129,6 +129,9 @@ func (p *normalizedCharges) captureGovernedInputLocked(policies *pricingpolicy.R
 	last, e2 := time.Parse(time.DateOnly, b.To)
 	if e1 != nil || e2 != nil || last.AddDate(0, 0, 1).Year() > 9999 {
 		return chargeCandidate{}, errCandidateInvalid
+	}
+	if policies.Failed() {
+		return chargeCandidate{}, pricingpolicy.ErrJournal
 	}
 	approved, err := policies.Resolve(scope, policyID, digest, actor, from, last.AddDate(0, 0, 1))
 	if err != nil {

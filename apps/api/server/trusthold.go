@@ -128,6 +128,9 @@ var holdTable = map[string]holdRule{
 	"pricing_policy.propose":                        {holdRefuse, reasonChange},
 	"pricing_policy.approve":                        {holdRefuse, reasonChange},
 	"pricing_policy.revoke":                         {holdAllow, reasonReduce},
+	"pricing_template.propose":                      {holdRefuse, reasonChange},
+	"pricing_template.approve":                      {holdRefuse, reasonChange},
+	"pricing_template.revoke":                       {holdAllow, reasonReduce},
 	"pricing_authority.propose_console":             {holdRefuse, reasonIncrease},
 	"pricing_authority.propose_human":               {holdRefuse, reasonIncrease},
 	"pricing_authority.approve":                     {holdRefuse, reasonIncrease},
@@ -463,7 +466,7 @@ func (s *Server) holdAllows(command string, call commands.Call, caller identity.
 	if command == "erp_final.preview" || command == "erp_final.review" || command == "erp_final.prepare" || command == "financial_charge.review" || command == "financial_charge.prepare" || command == "financial_request_permission.inspect" || command == "document_authority.inspect" || command == "result_authority.inspect" || command == "issuance_protected_authority.inspect" || command == "issuance_term_authority.inspect" || command == "issuance_draft_authority.inspect" {
 		return true
 	}
-	if command == "erp_final_permission.inspect" || command == "erp_final_request_permission.inspect" || command == "erp_final_authority.inspect" || command == "erp_final_policy.inspect" || command == "erp_final_policy.current" || command == "financial_permission.inspect" || command == "financial_authority.inspect" || command == "financial_policy.current" || command == "financial_policy.inspect" || command == "pricing_policy.prepare" || command == "pricing_policy.inspect" || command == "pricing_authority.inspect" || command == "input_authority.inspect" || command == "input.inspect" || command == "preservation.reproduce" || command == "formula.parse" || command == "formula_policy.inspect" || command == "formula_policy.current" || command == "formula_authority.inspect" {
+	if command == "erp_final_permission.inspect" || command == "erp_final_request_permission.inspect" || command == "erp_final_authority.inspect" || command == "erp_final_policy.inspect" || command == "erp_final_policy.current" || command == "financial_permission.inspect" || command == "financial_authority.inspect" || command == "financial_policy.current" || command == "financial_policy.inspect" || command == "pricing_policy.prepare" || command == "pricing_policy.inspect" || command == "pricing_template.prepare" || command == "pricing_template.inspect" || command == "pricing_authority.inspect" || command == "input_authority.inspect" || command == "input.inspect" || command == "preservation.reproduce" || command == "formula.parse" || command == "formula_policy.inspect" || command == "formula_policy.current" || command == "formula_authority.inspect" {
 		return true
 	}
 	if fxStageReads[command] {

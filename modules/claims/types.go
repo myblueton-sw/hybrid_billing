@@ -22,6 +22,8 @@ const (
 	identityLabel    = "billing_application_id_v1"
 	eligibilityLabel = "billing_eligibility_v1"
 	reversalLabel    = "billing_reversal_v1"
+	holdLabel        = "billing_hold_v1"
+	defaultHolds     = 100000
 )
 
 const (
@@ -48,6 +50,17 @@ const (
 	StateReplaced  = "replaced"
 	StateExpired   = "expired"
 	StateReversed  = "reversed"
+	StatePending   = "pending"
+
+	OriginExternal = "external"
+
+	HoldRouteUnknown  = "route_unknown"
+	HoldClaimConflict = "claim_conflict"
+	HoldHeld          = "held"
+	HoldResolved      = "resolved"
+
+	DismissalPending   = "pending"
+	DismissalEffective = "effective"
 
 	ReversalPending   = "pending"
 	ReversalEffective = "effective"
@@ -64,6 +77,7 @@ const (
 	ReasonCapacityMismatch   = "capacity_mismatch"
 	ReasonSourceInOtherScope = "source_in_other_scope"
 	ReasonCapacityExceeded   = "capacity_exceeded"
+	ReasonUsageRestated      = "usage_restated"
 )
 
 var (
@@ -80,6 +94,12 @@ type Component struct {
 	Route     string
 	Reference string
 	Instances []string
+	Rules     []RuleBinding
+}
+
+type RuleBinding struct {
+	Rule     string
+	Instance string
 }
 
 type Revision struct {
@@ -126,6 +146,15 @@ type Application struct {
 	Lifetime     int
 	Credit       bool
 	Pinned       bool
+	Origin       string
+	Reference    string
+	Fingerprint  string
+	Term         Term
+}
+
+type Term struct {
+	Start string
+	End   string
 }
 
 type ApplicationView struct {
@@ -200,12 +229,75 @@ type Limits struct {
 	Sources      int
 	Reversals    int
 	Batch        int
+	Holds        int
+	Dismissals   int
+	Workspaces   int
+}
+
+type HoldView struct {
+	ID           string
+	Kind         string
+	State        string
+	Scope        Scope
+	Start        string
+	End          string
+	Calculation  string
+	Candidate    string
+	Applications []string
+	Reason       string
+	Count        int
+	FirstSeen    time.Time
+	LastSeen     time.Time
+	RecordedBy   string
+	ResolvedBy   string
+	ApprovedBy   string
+	ApprovedAt   time.Time
+}
+
+type DismissalView struct {
+	Source     string
+	Other      string
+	State      string
+	Author     string
+	Approver   string
+	WrittenAt  time.Time
+	ApprovedAt time.Time
 }
 
 func (l Limits) valid() bool {
 	return l.Contracts > 0 && l.Contracts <= 100000 && l.Revisions > 0 && l.Revisions <= 1000 && l.Components > 0 && l.Components <= 1000 &&
 		l.Applications > 0 && l.Applications <= 1000000 && l.Sources > 0 && l.Sources <= 1000000 && l.Reversals > 0 && l.Reversals <= 1000 &&
-		l.Batch > 0 && l.Batch <= 10000
+		l.Batch > 0 && l.Batch <= 10000 && l.Holds >= 0 && l.Holds <= 1000000 && l.Dismissals >= 0 && l.Dismissals <= 1000000 &&
+		l.Workspaces >= 0 && l.Workspaces <= 1000000
+}
+
+func (l Limits) withDefaults() Limits {
+	if l.Holds == 0 {
+		l.Holds = defaultHolds
+	}
+	if l.Dismissals == 0 {
+		l.Dismissals = defaultHolds
+	}
+	return l
+}
+
+func (l Limits) share(total int) int {
+	if l.Workspaces == 0 {
+		return total
+	}
+	return total / l.Workspaces
+}
+
+func validFingerprint(text string) bool {
+	if len(text) != 64 {
+		return false
+	}
+	for index := 0; index < len(text); index++ {
+		if c := text[index]; !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
 }
 
 func validID(id string) bool {

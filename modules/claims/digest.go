@@ -39,8 +39,15 @@ func applicationDigest(workspace string, a Application) string {
 	p := newPrinter(applicationLabel)
 	p.fields(workspace, a.ID, a.Scope.Contract, a.Scope.Component, a.Scope.Instance, a.Start, a.End, a.Mode, a.Source, a.CapQuantity, a.CapAmount,
 		a.Quantity, a.Amount, a.Currency, a.Calculation, a.Replaces, a.CorrectsKind, a.Corrects)
-	if a.Credit || a.Pinned {
+	extended := a.Origin != "" || a.Fingerprint != ""
+	if a.Credit || a.Pinned || extended {
 		p.fields(flag(a.Credit, "credit"), flag(a.Pinned, "pinned"))
+	}
+	if extended {
+		p.fields(a.Origin, a.Reference, a.Fingerprint)
+	}
+	if a.Term != (Term{}) {
+		p.fields(a.Term.Start, a.Term.End)
 	}
 	return p.hex()
 }
@@ -64,6 +71,18 @@ func eligibilityDigest(workspace, contract string, number int, rev Revision) str
 	for _, c := range rev.Components {
 		p.fields(c.ID, c.Kind, strconv.FormatBool(c.Billable), c.Route, c.Reference, strconv.Itoa(len(c.Instances)))
 		p.fields(c.Instances...)
+	}
+	ruled := false
+	for _, c := range rev.Components {
+		ruled = ruled || len(c.Rules) > 0
+	}
+	if ruled {
+		for _, c := range rev.Components {
+			p.fields(c.ID, strconv.Itoa(len(c.Rules)))
+			for _, rule := range c.Rules {
+				p.fields(rule.Rule, rule.Instance)
+			}
+		}
 	}
 	return p.hex()
 }

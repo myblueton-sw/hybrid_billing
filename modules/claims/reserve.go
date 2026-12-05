@@ -14,7 +14,10 @@ func (r *Registry) applicationForm(a Application) (Application, bool) {
 	if !validDate(a.Start) || !validDate(a.End) || a.End <= a.Start || !modes[a.Mode] || !validCurrency(a.Currency) || !validID(a.Calculation) {
 		return Application{}, false
 	}
-	if a.Pinned != (a.Lifetime == 0) || a.Lifetime < 0 || a.Lifetime > maxLifetime || a.Credit && a.Mode != ModeInterval || !optionalID(a.Replaces) || a.Replaces == a.ID || !optionalID(a.Corrects) {
+	if !originForm(a) || a.Lifetime < 0 || a.Lifetime > maxLifetime || a.Credit && a.Mode != ModeInterval || !optionalID(a.Replaces) || a.Replaces == a.ID || !optionalID(a.Corrects) {
+		return Application{}, false
+	}
+	if a.Fingerprint != "" && (a.Mode != ModeSource || !validFingerprint(a.Fingerprint)) {
 		return Application{}, false
 	}
 	if (a.CorrectsKind == "") != (a.Corrects == "") || a.CorrectsKind != "" && a.CorrectsKind != CorrectsApplication && a.CorrectsKind != CorrectsReversal {
@@ -42,6 +45,16 @@ func (r *Registry) applicationForm(a Application) (Application, bool) {
 }
 
 func sameRequest(a, b Application) bool { return a == b }
+
+func originForm(a Application) bool {
+	switch a.Origin {
+	case "":
+		return a.Pinned == (a.Lifetime == 0) && a.Reference == "" && a.Term == Term{}
+	case OriginExternal:
+		return a.Lifetime == 0 && !a.Pinned && validID(a.Reference) && a.Replaces == "" && a.Corrects == "" && a.CorrectsKind == "" && termForm(a)
+	}
+	return false
+}
 
 func (r *Registry) reversed(app *application) (exact.Fraction, exact.Fraction) {
 	quantity, amount := exact.Whole(0), exact.Whole(0)
@@ -109,6 +122,9 @@ func (r *Registry) scopeReason(s *space, a Application, skip *application, now t
 	}
 	src := s.sources[a.Source]
 	if src == nil || r.capacityOpen(src, skip, now) {
+		if r.restated(s, a, skip, now) {
+			return ReasonUsageRestated
+		}
 		if r.value(a.CapQuantity).Less(r.value(a.Quantity)) || r.value(a.CapAmount).Less(r.value(a.Amount)) {
 			return ReasonCapacityExceeded
 		}
@@ -125,6 +141,9 @@ func (r *Registry) scopeReason(s *space, a Application, skip *application, now t
 		if other.a.Scope != a.Scope {
 			return ReasonSourceInOtherScope
 		}
+	}
+	if r.restated(s, a, skip, now) {
+		return ReasonUsageRestated
 	}
 	for _, other := range src.apps {
 		if other != skip && r.active(other, now) {
@@ -154,4 +173,11 @@ func (r *Registry) view(app *application, now time.Time) ApplicationView {
 	return ApplicationView{Application: app.a, State: r.stateOf(app, now), Expiry: app.expiry, ReversedQuantity: q, ReversedAmount: m,
 		ReservedBy: app.reservedBy, ReservedAt: app.reservedAt, ConfirmedBy: app.confirmedBy, ConfirmedAt: app.confirmedAt,
 		ReleasedBy: app.releasedBy, ReleasedAt: app.releasedAt, ReplacedBy: app.replacedBy, ReplacedAt: app.replacedAt, Digest: app.digest}
+}
+
+func termForm(a Application) bool {
+	if a.Mode != ModeInterval {
+		return a.Term == Term{}
+	}
+	return validDate(a.Term.Start) && validDate(a.Term.End) && a.Term.Start <= a.Start && a.End <= a.Term.End
 }

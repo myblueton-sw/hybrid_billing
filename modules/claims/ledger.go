@@ -40,7 +40,7 @@ func (r *Registry) Confirm(workspace string, ids []string, actor string) ([]Appl
 		if app.state != StateReserved {
 			continue
 		}
-		reason := eligibilityReason(s.contracts[app.a.Scope.Contract], app.a)
+		reason := r.eligibilityReason(s, app.a, now)
 		if reason == "" && app.a.Mode == ModeSource {
 			src := s.sources[app.a.Source]
 			if src.quantity != app.a.CapQuantity || src.amount != app.a.CapAmount || src.currency != app.a.Currency {

@@ -30,7 +30,7 @@ func TestNewRegistry(t *testing.T) {
 			t.Errorf("limit %d", index)
 		}
 	}
-	for _, limits := range []Limits{{1, 1, 1, 1, 1, 1, 1}, {100000, 1000, 1000, 1000000, 1000000, 1000, 10000}} {
+	for _, limits := range []Limits{{1, 1, 1, 1, 1, 1, 1, 0, 0, 0}, {100000, 1000, 1000, 1000000, 1000000, 1000, 10000, 1000000, 1000000, 1000000}} {
 		if _, err := NewRegistry(testProfile(t), limits, time.Now); err != nil {
 			t.Fatalf("%+v", limits)
 		}

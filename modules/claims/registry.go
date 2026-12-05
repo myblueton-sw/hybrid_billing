@@ -67,6 +67,8 @@ type space struct {
 	scopes       map[Scope][]*application
 	sources      map[string]*source
 	reversals    map[string]*reversal
+	holds        map[string]*hold
+	dismissals   map[[2]string]*dismissal
 }
 
 type Registry struct {
@@ -79,7 +81,8 @@ type Registry struct {
 }
 
 func NewRegistry(profile decimal.Profile, limits Limits, clock func() time.Time) (*Registry, error) {
-	if !profile.Valid() || !limits.valid() || clock == nil {
+	limits = limits.withDefaults()
+	if !profile.Valid() || !limits.valid() || clock == nil || limits.share(min(limits.Applications, limits.Sources, limits.Holds, limits.Dismissals)) == 0 {
 		return nil, ErrInvalid
 	}
 	return &Registry{profile: profile, limits: limits, clock: clock, workspaces: map[string]*space{}}, nil
@@ -98,7 +101,7 @@ func (r *Registry) leave() { r.mu.Unlock() }
 
 func emptySpace() *space {
 	return &space{contracts: map[string][]*revision{}, applications: map[string]*application{}, scopes: map[Scope][]*application{},
-		sources: map[string]*source{}, reversals: map[string]*reversal{}}
+		sources: map[string]*source{}, reversals: map[string]*reversal{}, holds: map[string]*hold{}, dismissals: map[[2]string]*dismissal{}}
 }
 
 func (r *Registry) space(workspace string) *space {
@@ -152,8 +155,22 @@ func revisionForm(rev Revision) (Revision, bool) {
 				return Revision{}, false
 			}
 		}
+		declared := map[string]bool{}
+		for _, instance := range instances {
+			declared[instance] = true
+		}
+		var rules []RuleBinding
+		if len(c.Rules) > 0 {
+			rules = append([]RuleBinding{}, c.Rules...)
+			sort.Slice(rules, func(a, b int) bool { return rules[a].Rule < rules[b].Rule })
+		}
+		for index, rule := range rules {
+			if !validID(rule.Rule) || !declared[rule.Instance] || index > 0 && rules[index-1].Rule == rule.Rule {
+				return Revision{}, false
+			}
+		}
 		seen[c.ID] = true
-		c.Instances = instances
+		c.Instances, c.Rules = instances, rules
 		out.Components = append(out.Components, c)
 	}
 	sort.Slice(out.Components, func(a, b int) bool { return out.Components[a].ID < out.Components[b].ID })
@@ -166,8 +183,14 @@ func sameRevision(a, b Revision) bool {
 	}
 	for index := range a.Components {
 		x, y := a.Components[index], b.Components[index]
-		if x.ID != y.ID || x.Kind != y.Kind || x.Billable != y.Billable || x.Route != y.Route || x.Reference != y.Reference || len(x.Instances) != len(y.Instances) {
+		if x.ID != y.ID || x.Kind != y.Kind || x.Billable != y.Billable || x.Route != y.Route || x.Reference != y.Reference || len(x.Instances) != len(y.Instances) ||
+			len(x.Rules) != len(y.Rules) {
 			return false
+		}
+		for i := range x.Rules {
+			if x.Rules[i] != y.Rules[i] {
+				return false
+			}
 		}
 		for i := range x.Instances {
 			if x.Instances[i] != y.Instances[i] {
@@ -183,6 +206,9 @@ func copyRevision(rev Revision) Revision {
 	out.Components = make([]Component, 0, len(rev.Components))
 	for _, c := range rev.Components {
 		c.Instances = append([]string{}, c.Instances...)
+		if c.Rules != nil {
+			c.Rules = append([]RuleBinding{}, c.Rules...)
+		}
 		out.Components = append(out.Components, c)
 	}
 	return out
@@ -198,7 +224,7 @@ func (r *Registry) RecordEligibility(workspace, contract string, number int, rev
 		return EligibilityView{}, ErrLimit
 	}
 	for _, c := range rev.Components {
-		if len(c.Instances) > maxInstances {
+		if len(c.Instances) > maxInstances || len(c.Rules) > maxInstances {
 			return EligibilityView{}, ErrLimit
 		}
 	}
@@ -223,7 +249,7 @@ func (r *Registry) RecordEligibility(workspace, contract string, number int, rev
 	if number > len(revisions)+1 {
 		return EligibilityView{}, ErrRejected
 	}
-	if len(revisions) >= r.limits.Revisions || len(revisions) == 0 && s != nil && len(s.contracts) >= r.limits.Contracts {
+	if len(revisions) >= r.limits.Revisions || len(revisions) == 0 && s != nil && len(s.contracts) >= r.limits.Contracts || s == nil && r.limits.Workspaces > 0 && len(r.workspaces) >= r.limits.Workspaces {
 		return EligibilityView{}, ErrLimit
 	}
 	s = r.space(workspace)
@@ -257,7 +283,7 @@ func (r *Registry) ApproveEligibility(workspace, contract string, number int, ap
 		}
 		return viewEligibility(contract, rev), nil
 	}
-	if approver == rev.author {
+	if approver == rev.author || !rev.ruleScopesUnique() {
 		return EligibilityView{}, ErrRejected
 	}
 	ended := []*revision{}
@@ -276,7 +302,7 @@ func (r *Registry) ApproveEligibility(workspace, contract string, number int, ap
 				continue
 			}
 			c := rev.components[app.a.Scope.Component]
-			if c == nil || !c.c.Billable || c.c.Route != RoutePlatform || !c.instances[app.a.Scope.Instance] {
+			if c == nil || !c.c.Billable || !c.instances[app.a.Scope.Instance] || !r.routeAllows(s, c, app.a, now) {
 				return EligibilityView{}, ErrRejected
 			}
 		}
@@ -310,8 +336,8 @@ func covering(revisions []*revision, start, end string) *revision {
 	return nil
 }
 
-func eligibilityReason(revisions []*revision, a Application) string {
-	rev := covering(revisions, a.Start, a.End)
+func (r *Registry) eligibilityReason(s *space, a Application, now time.Time) string {
+	rev := covering(s.contracts[a.Scope.Contract], a.Start, a.End)
 	if rev == nil {
 		return ReasonNoEligibility
 	}
@@ -321,10 +347,23 @@ func eligibilityReason(revisions []*revision, a Application) string {
 		return ReasonNotEligible
 	case !c.instances[a.Scope.Instance]:
 		return ReasonUnknownInstance
-	case c.c.Route == RouteExternal:
+	case c.c.Route == RouteExternal && !r.externalOpens(s, a, c.c.Reference, now):
 		return ReasonRoutedExternally
 	case c.c.Route == RouteUnknown:
 		return ReasonRouteUnknown
 	}
 	return ""
+}
+
+func (rev *revision) ruleScopesUnique() bool {
+	for _, c := range rev.r.Components {
+		bound := map[string]bool{}
+		for _, rule := range c.Rules {
+			if bound[rule.Instance] {
+				return false
+			}
+			bound[rule.Instance] = true
+		}
+	}
+	return true
 }

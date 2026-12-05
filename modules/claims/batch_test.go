@@ -139,7 +139,7 @@ func TestABatchIsAllOrNone(t *testing.T) {
 		t.Fatal("no scope left behind")
 	}
 	r2, _ := openWith(t)
-	if refusal, err := r2.Check("ws", []Application{first}, "runner-1"); err != nil || refusal.Reason != ReasonNoEligibility {
+	if refusal, err := r2.Check("ws", []Application{first}, "runner-1", false); err != nil || refusal.Reason != ReasonNoEligibility {
 		t.Fatalf("check: %v %+v", err, refusal)
 	}
 	if len(r2.workspaces) != 0 {
@@ -223,7 +223,7 @@ func TestBatchErrorsRollBack(t *testing.T) {
 		if _, _, err := r.ReserveBatch("ws", c, "runner-1"); kind(err) != want {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if _, err := r.Check("ws", c, "runner-1"); kind(err) != want {
+		if _, err := r.Check("ws", c, "runner-1", false); kind(err) != want {
 			t.Fatalf("check %s: %v", name, err)
 		}
 	}
@@ -277,15 +277,15 @@ func TestRuleLevelScopeBesideTheUsageScope(t *testing.T) {
 		t.Fatalf("credit and zero sums are stored: %+v", views)
 	}
 	clash := ruleLevel("clash", "usage", "main", "1", false)
-	if refusal, err := r.Check("ws", []Application{clash}, "runner-1"); err != nil || refusal.Reason != ReasonModeMismatch {
+	if refusal, err := r.Check("ws", []Application{clash}, "runner-1", false); err != nil || refusal.Reason != ReasonModeMismatch {
 		t.Fatalf("one mode per scope: %v %+v", err, refusal)
 	}
 	again := ruleLevel("flat-2", "usage", "main.rule", "30", false)
-	if refusal, _ := r.Check("ws", []Application{again}, "runner-2"); refusal.Reason != ReasonAlreadyClaimed {
+	if refusal, _ := r.Check("ws", []Application{again}, "runner-2", false); refusal.Reason != ReasonAlreadyClaimed {
 		t.Fatalf("a second candidate cannot add a rule-level charge: %+v", refusal)
 	}
 	held := ruleLevel("h", "open", "o", "1", false)
-	if refusal, err := r.Check("ws", []Application{held}, "runner-1"); err != nil || refusal.Reason != ReasonRouteUnknown {
+	if refusal, err := r.Check("ws", []Application{held}, "runner-1", false); err != nil || refusal.Reason != ReasonRouteUnknown {
 		t.Fatalf("unknown route: %v %+v", err, refusal)
 	}
 }
@@ -394,7 +394,7 @@ func TestCanonicalOrderAcrossScopes(t *testing.T) {
 			if flip {
 				batch = []Application{late, early}
 			}
-			if refusal, err := r.Check("ws", batch, "runner-1"); err != nil || refusal.Application != "a-late" || refusal.Reason != ReasonSourceInOtherScope {
+			if refusal, err := r.Check("ws", batch, "runner-1", false); err != nil || refusal.Application != "a-late" || refusal.Reason != ReasonSourceInOtherScope {
 				t.Fatalf("%+v flip %v: %v %+v", c, flip, err, refusal)
 			}
 		}
@@ -463,7 +463,7 @@ func TestPinnedReplacementAndRepeats(t *testing.T) {
 	if v, _ := r.Application("ws", "p"); v.State != StateReleased {
 		t.Fatalf("state unchanged: %s", v.State)
 	}
-	if refusal, err := r.Check("ws", []Application{again}, "runner-1"); kind(err) != "rejected" || refusal.Application != "p" {
+	if refusal, err := r.Check("ws", []Application{again}, "runner-1", false); kind(err) != "rejected" || refusal.Application != "p" {
 		t.Fatalf("check: %v %+v", err, refusal)
 	}
 }

@@ -19,7 +19,7 @@ func (st *staged) rollback() {
 }
 
 func (r *Registry) Reserve(workspace string, a Application, actor string) (Decision, error) {
-	views, refusal, err := r.batch(workspace, []Application{a}, actor, true)
+	views, refusal, err := r.batch(workspace, []Application{a}, actor, true, false)
 	if err != nil {
 		return Decision{}, err
 	}
@@ -30,11 +30,11 @@ func (r *Registry) Reserve(workspace string, a Application, actor string) (Decis
 }
 
 func (r *Registry) ReserveBatch(workspace string, apps []Application, actor string) ([]ApplicationView, BatchRefusal, error) {
-	return r.batch(workspace, apps, actor, true)
+	return r.batch(workspace, apps, actor, true, false)
 }
 
-func (r *Registry) Check(workspace string, apps []Application, actor string) (BatchRefusal, error) {
-	_, refusal, err := r.batch(workspace, apps, actor, false)
+func (r *Registry) Check(workspace string, apps []Application, actor string, hold bool) (BatchRefusal, error) {
+	_, refusal, err := r.batch(workspace, apps, actor, false, hold)
 	return refusal, err
 }
 
@@ -52,7 +52,7 @@ func canonicalLess(a, b Application) bool {
 	return a.ID < b.ID
 }
 
-func (r *Registry) batch(workspace string, apps []Application, actor string, keep bool) ([]ApplicationView, BatchRefusal, error) {
+func (r *Registry) batch(workspace string, apps []Application, actor string, keep, hold bool) ([]ApplicationView, BatchRefusal, error) {
 	if len(apps) > r.limits.Batch {
 		return nil, BatchRefusal{}, ErrLimit
 	}
@@ -60,7 +60,7 @@ func (r *Registry) batch(workspace string, apps []Application, actor string, kee
 	seen := map[string]bool{}
 	for index, a := range apps {
 		canonical, ok := r.applicationForm(a)
-		if !ok || seen[canonical.ID] {
+		if !ok || seen[canonical.ID] || canonical.Origin != "" {
 			return nil, BatchRefusal{}, ErrInvalid
 		}
 		seen[canonical.ID] = true
@@ -88,6 +88,9 @@ func (r *Registry) batch(workspace string, apps []Application, actor string, kee
 		app, reason, err := r.reserveLocked(s, workspace, formed[index], actor, now, st)
 		if err != nil || reason != "" {
 			st.rollback()
+			if hold && reason == ReasonRouteUnknown {
+				err = r.storeRouteHold(s, formed[index], now)
+			}
 			return nil, BatchRefusal{Index: index, Application: formed[index].ID, Reason: reason}, err
 		}
 		stored[index] = app
@@ -141,14 +144,14 @@ func (r *Registry) reserveLocked(s *space, workspace string, canonical Applicati
 			return nil, "", ErrRejected
 		}
 	}
-	if reason := eligibilityReason(s.contracts[canonical.Scope.Contract], canonical); reason != "" {
+	if reason := r.eligibilityReason(s, canonical, now); reason != "" {
 		return nil, reason, nil
 	}
 	if reason := r.scopeReason(s, canonical, target, now); reason != "" {
 		return nil, reason, nil
 	}
 	newSource := canonical.Mode == ModeSource && s.sources[canonical.Source] == nil
-	if len(s.applications) >= r.limits.Applications || newSource && len(s.sources) >= r.limits.Sources {
+	if len(s.applications) >= r.limits.share(r.limits.Applications) || newSource && len(s.sources) >= r.limits.share(r.limits.Sources) {
 		return nil, "", ErrLimit
 	}
 	app := &application{a: canonical, state: StateReserved, reservedBy: actor, reservedAt: now, digest: applicationDigest(workspace, canonical)}

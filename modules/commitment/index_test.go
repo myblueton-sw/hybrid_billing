@@ -10,14 +10,18 @@ import (
 )
 
 func scanDuplicate(s *space, own *stored, month string, rev *revision) bool {
-	sources := map[string]bool{}
+	sources, adjustments := map[string]bool{}, map[string]bool{}
 	for _, line := range rev.facts.Lines {
 		sources[line.Source] = true
 	}
+	for _, a := range rev.facts.Adjustments {
+		adjustments[a.role()+"/"+a.Source] = true
+	}
 	for _, st := range s.commitments {
-		if st.c.Provider != own.c.Provider || st.c.PayerAccount != own.c.PayerAccount {
+		if st.c.Provider != own.c.Provider {
 			continue
 		}
+		samePayer := st.c.PayerAccount == own.c.PayerAccount
 		for other, q := range st.periods {
 			if st == own && other == month {
 				continue
@@ -27,7 +31,12 @@ func scanDuplicate(s *space, own *stored, month string, rev *revision) bool {
 					continue
 				}
 				for _, line := range candidate.facts.Lines {
-					if sources[line.Source] {
+					if samePayer && sources[line.Source] {
+						return true
+					}
+				}
+				for _, a := range candidate.facts.Adjustments {
+					if adjustments[a.role()+"/"+a.Source] {
 						return true
 					}
 				}
@@ -47,7 +56,12 @@ func indexPrint(s *space) string {
 	rows := []string{}
 	for key, holders := range s.sources {
 		for p := range holders {
-			rows = append(rows, fmt.Sprintf("%s|%s|%s|%s", key.provider, key.payer, key.source, names[p]))
+			rows = append(rows, fmt.Sprintf("%s|%s|%s|%s|%s", key.provider, key.payer, key.role, key.source, names[p]))
+		}
+	}
+	for key, holders := range s.usages {
+		for p := range holders {
+			rows = append(rows, fmt.Sprintf("usage|%s|%s|%s|%s", key.provider, key.month, key.usage, names[p]))
 		}
 	}
 	sort.Strings(rows)
@@ -55,18 +69,18 @@ func indexPrint(s *space) string {
 }
 
 func rebuiltPrint(s *space) string {
-	fresh := &space{commitments: s.commitments, sources: map[sourceKey]map[*period]struct{}{}}
-	saved := map[*period][]string{}
+	fresh := &space{commitments: s.commitments, sources: map[sourceKey]map[*period]struct{}{}, usages: map[usageKey]map[*period]struct{}{}}
+	saved, savedUsages := map[*period][]sourceKey{}, map[*period][]usageKey{}
 	for _, st := range s.commitments {
-		for _, p := range st.periods {
-			saved[p] = p.indexed
-			p.indexed = nil
-			fresh.reindex(st, p)
+		for month, p := range st.periods {
+			saved[p], savedUsages[p] = p.indexed, p.usages
+			p.indexed, p.usages = nil, nil
+			fresh.reindex(st, month, p)
 		}
 	}
 	out := indexPrint(fresh)
 	for p, indexed := range saved {
-		p.indexed = indexed
+		p.indexed, p.usages = indexed, savedUsages[p]
 	}
 	return out
 }
@@ -123,8 +137,27 @@ func TestIndexedDuplicateEqualsTheScan(t *testing.T) {
 				if p := st.periods[month]; p != nil {
 					next = len(p.revisions) + 1
 				}
+				adjustments := []Adjustment{}
+				for count := 0; count < random.Intn(3); count++ {
+					source := sources[random.Intn(len(sources))]
+					if picked["a"+source] {
+						continue
+					}
+					picked["a"+source] = true
+					adjustments = append(adjustments, Adjustment{Source: source, Kind: []string{AdjustCredit, AdjustRefund}[random.Intn(2)], Amount: "0"})
+					if adjustments[len(adjustments)-1].Kind == AdjustCredit {
+						adjustments[len(adjustments)-1].Part = PartRecurring
+					} else {
+						adjustments[len(adjustments)-1].Part = PartPrepaid
+					}
+				}
+				if len(adjustments) > 0 {
+					for index := range lines {
+						lines[index].Usage = "u-" + lines[index].Source
+					}
+				}
 				recurring := fmt.Sprint(len(lines))
-				if _, err := r.RecordPeriod("ws", id, month, next, Facts{Recurring: recurring, Amortized: "0", Lines: lines}); err != nil && kind(err) != "limit" {
+				if _, err := r.RecordPeriod("ws", id, month, next, Facts{Recurring: recurring, Amortized: "0", Lines: lines, Adjustments: adjustments}); err != nil && kind(err) != "limit" {
 					t.Fatalf("round %d: %v", round, err)
 				}
 			} else if p := st.periods[month]; p != nil {
@@ -145,6 +178,11 @@ func TestIndexedDuplicateEqualsTheScan(t *testing.T) {
 			for key, holders := range r.workspaces["ws"].sources {
 				if len(holders) == 0 {
 					t.Fatalf("round %d: empty holder set kept for %v", round, key)
+				}
+			}
+			for key, holders := range r.workspaces["ws"].usages {
+				if len(holders) == 0 {
+					t.Fatalf("round %d: empty usage set kept for %v", round, key)
 				}
 			}
 			if got, want := indexPrint(r.workspaces["ws"]), rebuiltPrint(r.workspaces["ws"]); got != want {

@@ -1,7 +1,6 @@
 package commitment
 
 import (
-	"sort"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -23,7 +22,8 @@ type revision struct {
 
 type period struct {
 	revisions []*revision
-	indexed   []string
+	indexed   []sourceKey
+	usages    []usageKey
 }
 
 func (p *period) highest() *revision { return p.revisions[len(p.revisions)-1] }
@@ -50,6 +50,7 @@ type space struct {
 	mu          sync.Mutex
 	commitments map[string]*stored
 	sources     map[sourceKey]map[*period]struct{}
+	usages      map[usageKey]map[*period]struct{}
 }
 
 type Registry struct {
@@ -96,7 +97,7 @@ func (r *Registry) enter(workspace string, create bool) (*space, time.Time, erro
 		return nil, time.Time{}, ErrLimit
 	}
 	if s == nil {
-		s = &space{commitments: map[string]*stored{}, sources: map[sourceKey]map[*period]struct{}{}}
+		s = &space{commitments: map[string]*stored{}, sources: map[sourceKey]map[*period]struct{}{}, usages: map[usageKey]map[*period]struct{}{}}
 		r.workspaces[workspace] = s
 	}
 	r.mu.Unlock()
@@ -154,58 +155,10 @@ func (r *Registry) RecordCommitment(workspace string, c Commitment) (Commitment,
 	return c, nil
 }
 
-func (r *Registry) factsForm(f Facts) (Facts, bool) {
-	_, recurring, okR := r.amount(f.Recurring)
-	_, amortized, okA := r.amount(f.Amortized)
-	if !okR || !okA {
-		return Facts{}, false
-	}
-	out := Facts{Recurring: recurring, Amortized: amortized, Lines: make([]Line, 0, len(f.Lines))}
-	seen := map[string]bool{}
-	for _, line := range f.Lines {
-		_, rec, okR := r.amount(line.Recurring)
-		_, am, okA := r.amount(line.Amortized)
-		if !validID(line.Source) || seen[line.Source] || !validID(line.Commitment) || !okR || !okA {
-			return Facts{}, false
-		}
-		seen[line.Source] = true
-		switch line.Kind {
-		case LineUsed:
-			_, list, okL := r.amount(line.List)
-			if !validID(line.Account) || !okL {
-				return Facts{}, false
-			}
-			line.List = list
-		case LineUnused:
-			if line.Account != "" || line.List != "" {
-				return Facts{}, false
-			}
-		default:
-			return Facts{}, false
-		}
-		line.Recurring, line.Amortized = rec, am
-		out.Lines = append(out.Lines, line)
-	}
-	sort.Slice(out.Lines, func(a, b int) bool { return out.Lines[a].Source < out.Lines[b].Source })
-	return out, true
-}
-
-func sameFacts(a, b Facts) bool {
-	if a.Recurring != b.Recurring || a.Amortized != b.Amortized || len(a.Lines) != len(b.Lines) {
-		return false
-	}
-	for index := range a.Lines {
-		if a.Lines[index] != b.Lines[index] {
-			return false
-		}
-	}
-	return true
-}
-
 func zeroText(text string) bool { return text == "0" }
 
 func (r *Registry) RecordPeriod(workspace, id, month string, number int, facts Facts) (RevisionState, error) {
-	if len(facts.Lines) > r.limits.Lines {
+	if len(facts.Lines) > r.limits.Lines || len(facts.Adjustments) > r.limits.Lines {
 		return RevisionState{}, ErrLimit
 	}
 	canonical, formed := r.factsForm(facts)
@@ -246,6 +199,13 @@ func (r *Registry) RecordPeriod(workspace, id, month string, number int, facts F
 			}
 		}
 	}
+	for _, a := range canonical.Adjustments {
+		if exchange(a.Kind) {
+			if err := s.exchangeLinked(st, a); err != nil {
+				return RevisionState{}, err
+			}
+		}
+	}
 	if count >= r.limits.Revisions {
 		return RevisionState{}, ErrLimit
 	}
@@ -261,7 +221,7 @@ func (r *Registry) RecordPeriod(workspace, id, month string, number int, facts F
 	rev := &revision{number: number, versions: st.stamps(month), facts: canonical, state: StateWritten, writtenAt: now, reasons: []string{}}
 	rev.digest = periodDigest(workspace, st.c, month, number, canonical, rev.versions)
 	p.revisions = append(p.revisions, rev)
-	s.reindex(st, p)
+	s.reindex(st, month, p)
 	return viewRevision(rev), nil
 }
 
@@ -336,26 +296,21 @@ func (r *Registry) Seal(workspace, id, month string, number int) (RevisionState,
 	if !same(r.sum(recurring...), r.sum(rev.facts.Recurring)) || !same(r.sum(amortized...), r.sum(rev.facts.Amortized)) {
 		reasons = append(reasons, ReasonCostNotPreserved)
 	}
-	counted := []string{rev.facts.Amortized}
-	for other, q := range st.periods {
-		if other == month {
-			continue
-		}
-		largest := q.highest().facts.Amortized
-		if sealed := q.lastSealed(); sealed != nil && r.sum(largest).Less(r.sum(sealed.facts.Amortized)) {
-			largest = sealed.facts.Amortized
-		}
-		counted = append(counted, largest)
-	}
-	if r.sum(st.c.Prepaid).Less(r.sum(counted...)) {
+	if r.prepaidExceeded(st, month, rev) {
 		reasons = append(reasons, ReasonPrepaidExceeded)
 	}
 	reasons = append(reasons, st.termReasons(month, rev.facts.Lines)...)
+	if s.unpaired(st, rev) {
+		reasons = append(reasons, ReasonExchangeUnpaired)
+	}
+	if r.balanceDiffers(st, month, rev) {
+		reasons = append(reasons, ReasonPrepaidBalanceDiffers)
+	}
 	rev.reasons, rev.judgedAt, rev.state = reasons, now, StateSealed
 	if len(reasons) > 0 {
 		rev.state = StateHeld
 	}
-	s.reindex(st, p)
+	s.reindex(st, month, p)
 	return viewRevision(rev), nil
 }
 
@@ -436,8 +391,7 @@ func (r *Registry) Revision(workspace, id, month string, number int) (Period, er
 	if rev != p.highest() || rev.state != StateSealed {
 		return Period{}, ErrRejected
 	}
-	facts := rev.facts
-	facts.Lines = append([]Line{}, rev.facts.Lines...)
+	facts := copyFacts(rev.facts)
 	return Period{made: true, profile: r.profile, limits: r.limits, commitment: st.c, month: month, revision: number, versions: append([]VersionStamp{}, rev.versions...), facts: facts, digest: rev.digest}, nil
 }
 

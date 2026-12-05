@@ -415,8 +415,8 @@ func TestVersionDigestsAndThePeriodPrint(t *testing.T) {
 		tail          []string
 		stamps        []VersionStamp
 	}{
-		{"2026-03", "m", "commitment_period_v2", []string{"2", "1", one, "2", two}, []VersionStamp{{1, one}, {2, two}}},
-		{"2026-04", "b", "commitment_period_v2", []string{"1", "2", two}, []VersionStamp{{2, two}}},
+		{"2026-03", "m", "commitment_period_v2", []string{"2", "1", one, "2", two, "", "", "", "1", "", "0", NotProvidedBySource, ""}, []VersionStamp{{1, one}, {2, two}}},
+		{"2026-04", "b", "commitment_period_v2", []string{"1", "2", two, "", "", "", "1", "", "0", NotProvidedBySource, ""}, []VersionStamp{{2, two}}},
 		{"2026-01", "a", "commitment_period_v1", nil, []VersionStamp{{1, one}}},
 	} {
 		if check.month != "2026-01" {

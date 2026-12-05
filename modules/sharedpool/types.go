@@ -109,6 +109,8 @@ type Step struct {
 	Capacity       string      `json:"capacity,omitzero"`
 	ResidualBearer Bearer      `json:"residual_bearer,omitzero"`
 	Key            CommonKey   `json:"key,omitzero"`
+	Lines          int         `json:"lines,omitzero"`
+	Digest         string      `json:"digest,omitzero"`
 }
 
 type Spec struct {

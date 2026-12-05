@@ -86,6 +86,7 @@ func (w fxWorld) last(t *testing.T) fxEntry {
 func (w fxWorld) releaseIn(t *testing.T, workspace, id string) {
 	t.Helper()
 	if err := w.s.fx.recorder.as("tester", "test", func() error {
+		w.s.fx.recorder.next.basis = &fxReleaseBasis{Provider: FXProviderOff, OwnerDecisions: FXOwnerDecisionsPending}
 		if _, err := w.s.fx.registry.Prepare(workspace, id, "preparer", []fx.Need{fxNeed("n", "2026-11-16")}); err != nil {
 			return err
 		}

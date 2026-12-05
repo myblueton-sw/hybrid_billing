@@ -205,7 +205,7 @@ func (p *normalizedCharges) attribution(workspace string, b normalizedBinding) (
 		return contract, profile, key, err
 	}
 	if version != b.BillingRevision || profile.State != organizations.Active || profile.WorkspaceID != workspace || contract.WorkspaceID != workspace ||
-		contract.CustomerID != profile.BuyerID || contract.SellerID != profile.IssuerID || profile.Currency != b.Policy.Currency || string(contract.Path) != string(b.Policy.Path) {
+		contract.CustomerID != profile.BuyerID || contract.SellerID != profile.IssuerID || string(contract.Path) != string(b.Policy.Path) {
 		return contract, profile, key, errCandidateInvalid
 	}
 	for _, id := range []string{profile.BuyerID, profile.IssuerID, profile.PayerID, profile.RecipientID} {

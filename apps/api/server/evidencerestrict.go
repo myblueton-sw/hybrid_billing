@@ -89,6 +89,9 @@ func (c chargeRater) Rate(result []byte, rows []normalize.OutRow, bound evidence
 	if err := json.Unmarshal(result, &envelope); err != nil {
 		return nil, err
 	}
+	if envelope.Input.FX != nil || envelope.FXResult != nil {
+		return nil, errCandidateInvalid
+	}
 	profile, err := evidencelink.EncodeProfile(envelope.Input.Profile)
 	if err != nil || !bytes.Equal(profile, bound.Profile) {
 		return nil, evidencelink.ErrProfileDiffer

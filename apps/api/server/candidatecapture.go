@@ -176,10 +176,14 @@ func (h pricingPolicyCommand) capture(ctx commands.Context) (commands.Outcome, e
 	case errors.Is(err, errFormulaNotEffective):
 		reason = "formula_not_effective"
 	}
+	var refused *fxCaptureError
 	switch {
 	case reason != "":
 		h.s.log.Info("formula_capture_refused", "reason", reason, "candidate", ctx.Target, "user", ctx.User)
 		return commands.Outcome{}, refuse(commands.PrerequisiteFailed, reason)
+	case errors.As(err, &refused):
+		h.s.log.Info("fx_capture_refused", "reason", refused.reason, "candidate", ctx.Target, "user", ctx.User)
+		return commands.Outcome{}, refuse(refused.code, refused.reason)
 	case err != nil:
 		return commands.Outcome{}, pricingPolicyError(err)
 	}

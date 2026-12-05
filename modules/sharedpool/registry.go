@@ -22,15 +22,30 @@ type chunk struct {
 	print   string
 }
 
+type place struct {
+	step     StepKind
+	position int
+}
+
+type entry struct {
+	step   StepKind
+	target string
+}
+
 type run struct {
 	spec        RunSpec
 	home        *version
 	state       State
 	judged      bool
 	published   bool
-	chunks      map[int]*chunk
-	targets     map[string]int
+	chunks      map[place]*chunk
+	targets     map[entry]int
+	bearers     map[string]Bearer
 	hold        string
+	holdStep    StepKind
+	digest      string
+	views       []StepView
+	totals      []Total
 	weightSum   string
 	denominator string
 	alternative *Alternative
@@ -52,6 +67,7 @@ type version struct {
 	amount    decimal.Decimal
 	quantum   decimal.Decimal
 	capacity  decimal.Decimal
+	steps     []basis
 	runs      map[string]*run
 }
 
@@ -155,20 +171,35 @@ func (r *Registry) OpenPool(spec Spec) error {
 	if _, fraction, _ := strings.Cut(spec.Amount, "."); !validQuantum(spec.Quantum) || !sized || !formed || len(fraction) > maxAmountFraction || amount.Scale() > quantum.Scale() {
 		return ErrInvalid
 	}
-	if !spec.Denominator.known() || !spec.ResidualBearer.residual() || (spec.Denominator == ByCapacity) != (spec.Capacity != "") {
-		return ErrInvalid
-	}
 	made := &version{amount: amount, quantum: quantum, algorithm: allocation.ResidualAlgorithm, runs: map[string]*run{}}
-	if spec.Denominator == ByCapacity {
-		capacity, stated := r.number(spec.Capacity)
-		if !stated || capacity.Sign() <= 0 {
+	var prints []string
+	if len(spec.Steps) == 0 {
+		spec.Steps = nil
+		if !spec.Denominator.known() || !spec.ResidualBearer.residual() || (spec.Denominator == ByCapacity) != (spec.Capacity != "") {
 			return ErrInvalid
 		}
-		made.capacity = capacity
+		if spec.Denominator == ByCapacity {
+			capacity, stated := r.number(spec.Capacity)
+			if !stated || capacity.Sign() <= 0 {
+				return ErrInvalid
+			}
+			made.capacity = capacity
+		}
+	} else {
+		steps, err := r.openSteps(spec, quantum, amount)
+		if err != nil {
+			return err
+		}
+		spec.Steps = make([]Step, len(steps))
+		for index, step := range steps {
+			spec.Steps[index] = step.spec
+			prints = append(prints, string(step.spec.Kind), step.spec.Amount, "="+step.spec.Capacity, string(step.spec.Denominator), string(step.spec.ResidualBearer), string(step.spec.Key))
+		}
+		made.steps = steps
 	}
 	spec.PeriodStart, spec.PeriodEnd = spec.PeriodStart.UTC().Round(0), spec.PeriodEnd.UTC().Round(0)
 	made.spec = spec
-	made.print = join(spec.Currency, spec.PeriodStart.Format(time.RFC3339), spec.PeriodEnd.Format(time.RFC3339), spec.Amount, spec.Quantum, "="+spec.Capacity, string(spec.Denominator), string(spec.ResidualBearer))
+	made.print = join(append([]string{spec.Currency, spec.PeriodStart.Format(time.RFC3339), spec.PeriodEnd.Format(time.RFC3339), spec.Amount, spec.Quantum, "=" + spec.Capacity, string(spec.Denominator), string(spec.ResidualBearer)}, prints...)...)
 	if held := r.find(spec.WorkspaceID, spec.Pool, spec.Version); held != nil {
 		if held.print != made.print {
 			return ErrConflict
@@ -196,26 +227,33 @@ func (r *Registry) OpenPool(spec Spec) error {
 
 func (r *Registry) StartRun(workspaceID, name string, number int, spec RunSpec) (State, error) {
 	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(name) || number < 1 || !validID(spec.ID) || (spec.Purpose != Showback && spec.Purpose != Simulation && spec.Purpose != Chargeback) || spec.Chunks < 1 {
+	if !r.enter() || !validID(workspaceID) || !validID(name) || number < 1 || !validID(spec.ID) || (spec.Purpose != Showback && spec.Purpose != Simulation && spec.Purpose != Chargeback) || !spec.shaped() {
 		return "", ErrInvalid
 	}
 	home := r.find(workspaceID, name, number)
 	if home == nil {
 		return "", ErrNotFound
 	}
-	if spec.Chunks > r.limits.Chunks {
+	if !spec.within(r.limits.Chunks) {
 		return "", ErrLimit
 	}
+	spec.Steps = append([]StepChunks(nil), spec.Steps...)
+	if len(spec.Steps) == 0 {
+		spec.Steps = nil
+	}
 	if held := home.runs[spec.ID]; held != nil {
-		if held.spec != spec {
+		if !held.spec.same(spec) {
 			return "", ErrConflict
 		}
 		return held.state, nil
 	}
+	if !home.fits(spec) {
+		return "", ErrRejected
+	}
 	if len(home.runs) >= r.limits.Runs {
 		return "", ErrLimit
 	}
-	made := &run{spec: spec, home: home, state: Staging, chunks: map[int]*chunk{}, targets: map[string]int{}, started: r.now}
+	made := &run{spec: spec, home: home, state: Staging, chunks: map[place]*chunk{}, targets: map[entry]int{}, bearers: map[string]Bearer{}, started: r.now}
 	home.runs[spec.ID] = made
 	made.touch(r)
 	return Staging, nil
@@ -223,7 +261,22 @@ func (r *Registry) StartRun(workspaceID, name string, number int, spec RunSpec) 
 
 func (r *Registry) StageChunk(workspaceID, name string, number int, id string, position int, weights []Weight) (State, error) {
 	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(name) || number < 1 || !validID(id) || position < 1 || len(weights) == 0 {
+	if !r.enter() {
+		return "", ErrInvalid
+	}
+	return r.stage(workspaceID, name, number, id, "", position, weights)
+}
+
+func (r *Registry) StageStep(workspaceID, name string, number int, id string, step StepKind, position int, weights []Weight) (State, error) {
+	defer r.leave()
+	if !r.enter() || step.rank() == 0 || step == Common {
+		return "", ErrInvalid
+	}
+	return r.stage(workspaceID, name, number, id, step, position, weights)
+}
+
+func (r *Registry) stage(workspaceID, name string, number int, id string, step StepKind, position int, weights []Weight) (State, error) {
+	if !validID(workspaceID) || !validID(name) || number < 1 || !validID(id) || position < 1 || len(weights) == 0 {
 		return "", ErrInvalid
 	}
 	if len(weights) > r.limits.ChunkWeights {
@@ -232,7 +285,7 @@ func (r *Registry) StageChunk(workspaceID, name string, number int, id string, p
 	made := &chunk{weights: make([]staged, len(weights))}
 	seen := map[string]bool{}
 	for index, weight := range weights {
-		entry := staged{weight: weight}
+		one := staged{weight: weight}
 		if !validID(weight.Target) || weight.Target[0] == ':' || seen[weight.Target] || !weight.Bearer.known() {
 			return "", ErrInvalid
 		}
@@ -241,42 +294,44 @@ func (r *Registry) StageChunk(workspaceID, name string, number int, id string, p
 			if !formed {
 				return "", ErrInvalid
 			}
-			entry.value, entry.known = value, true
+			one.value, one.known = value, true
 		}
 		seen[weight.Target] = true
-		made.weights[index] = entry
+		made.weights[index] = one
 	}
 	sort.Slice(made.weights, func(a, b int) bool { return made.weights[a].weight.Target < made.weights[b].weight.Target })
 	prints := make([]string, 0, 3*len(weights))
-	for _, entry := range made.weights {
-		prints = append(prints, entry.weight.Target, string(entry.weight.Bearer), "="+entry.weight.Weight)
+	for _, one := range made.weights {
+		prints = append(prints, one.weight.Target, string(one.weight.Bearer), "="+one.weight.Weight)
 	}
 	made.print = join(prints...)
 	held := r.lookup(workspaceID, name, number, id)
 	if held == nil {
 		return "", ErrNotFound
 	}
-	if earlier := held.chunks[position]; earlier != nil {
+	at := place{step, position}
+	if earlier := held.chunks[at]; earlier != nil {
 		if earlier.print != made.print {
 			return "", ErrConflict
 		}
 		return held.state, nil
 	}
-	if held.state != Staging || position > held.spec.Chunks {
+	if held.state != Staging || position > held.spec.declared(step) {
 		return "", ErrRejected
 	}
-	for _, entry := range made.weights {
-		if held.targets[entry.weight.Target] != 0 {
+	for _, one := range made.weights {
+		if bearer, seen := held.bearers[one.weight.Target]; held.targets[entry{step, one.weight.Target}] != 0 || seen && bearer != one.weight.Bearer {
 			return "", ErrRejected
 		}
 	}
 	if len(held.targets)+len(weights) > r.limits.Targets {
 		return "", ErrLimit
 	}
-	for _, entry := range made.weights {
-		held.targets[entry.weight.Target] = position
+	for _, one := range made.weights {
+		held.targets[entry{step, one.weight.Target}] = position
+		held.bearers[one.weight.Target] = one.weight.Bearer
 	}
-	held.chunks[position] = made
+	held.chunks[at] = made
 	held.touch(r)
 	return held.state, nil
 }

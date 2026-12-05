@@ -141,7 +141,11 @@ func shareText(shares []Share) string {
 		if share.Residual {
 			mark = "/residual"
 		}
-		parts = append(parts, fmt.Sprintf("%s=%s(%s/%s%s)", share.Target, share.Amount, share.Bearer, share.Weight, mark))
+		step := ""
+		if share.Step != "" {
+			step = string(share.Step) + "/"
+		}
+		parts = append(parts, fmt.Sprintf("%s%s=%s(%s/%s%s)", step, share.Target, share.Amount, share.Bearer, share.Weight, mark))
 	}
 	return strings.Join(parts, " ")
 }
@@ -159,7 +163,7 @@ func (h *harness) shares(version int, id string) string {
 		if !page.More {
 			return shareText(all)
 		}
-		after = page.Items[len(page.Items)-1].Target
+		after = page.Items[len(page.Items)-1].Key()
 	}
 }
 
@@ -192,16 +196,16 @@ func (r *Registry) dump() string {
 				out = append(out, fmt.Sprintf("version %s/%s/%06d %s runs=%d", ws, name, number, held.print, len(held.runs)))
 				for id, made := range held.runs {
 					var chunks []string
-					for position, part := range made.chunks {
-						chunks = append(chunks, fmt.Sprintf("%d:%s", position, part.print))
+					for at, part := range made.chunks {
+						chunks = append(chunks, fmt.Sprintf("%s/%d:%s", at.step, at.position, part.print))
 					}
 					sort.Strings(chunks)
 					alternative := ""
 					if made.alternative != nil {
 						alternative = fmt.Sprintf("%+v", *made.alternative)
 					}
-					out = append(out, fmt.Sprintf("run %s/%s/%06d/%s %+v %s judged=%v published=%v %v targets=%d hold=%s sum=%s den=%s alt=%s %+v %s %s %v res=%s/%s %s %s", ws, name, number, id, made.spec, made.state, made.judged, made.published, chunks,
-						len(made.targets), made.hold, made.weightSum, made.denominator, alternative, made.approval, made.reason, shareText(made.shares), made.byBearer, made.residual, made.residualWhy, made.started.Format(time.RFC3339), made.changed.Format(time.RFC3339)))
+					out = append(out, fmt.Sprintf("run %s/%s/%06d/%s %+v %s judged=%v published=%v %v targets=%d hold=%s sum=%s den=%s alt=%s %+v %s %s %v res=%s/%s %s %s step=%s digest=%s views=%+v totals=%+v", ws, name, number, id, made.spec, made.state, made.judged, made.published, chunks,
+						len(made.targets), made.hold, made.weightSum, made.denominator, alternative, made.approval, made.reason, shareText(made.shares), made.byBearer, made.residual, made.residualWhy, made.started.Format(time.RFC3339), made.changed.Format(time.RFC3339), made.holdStep, made.digest, made.views, made.totals))
 				}
 			}
 		}

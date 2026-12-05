@@ -200,7 +200,7 @@ The marks follow [the HYB-199 design](../HYB-199/design.md) and [the HYB-215 des
 - I2: for each step, Σ shares including its residual = step amount.
 - I3: every share is a non-negative multiple of `q`.
 - I4: `0 ≤ exact_i − share_i < q` for every organisation share, where `exact_i = A × w_i / D`.
-- I5: `residual − exact_residual < n × q`, where `n` is the number of organisation targets of the step and `exact_residual = A × unused / D`; and `residual ≥ exact_residual`.
+- I5: `residual − exact_residual < n × q`, where `n` is the number of non-residual targets of the step and `exact_residual = A × unused / D`; and `residual ≥ exact_residual`.
 - I6: the per-bearer sums add up to the pool amount (COM06), and the residual equals the unused cost plus rounding (COM04).
 - I7: each target's total equals the sum of its step shares, and the per-bearer sums are computed from the same stored shares.
 - I8: each step's recorded line digest equals the digest of the line IDs and amounts that `Classify` assigned to it, and the step amount equals the sum of those amounts.

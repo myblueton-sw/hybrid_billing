@@ -53,7 +53,7 @@ func (r *Registry) Run(workspaceID, name string, number int, id string) (RunView
 	if held == nil {
 		return RunView{}, ErrNotFound
 	}
-	view := RunView{ID: held.spec.ID, Algorithm: held.home.algorithm, Purpose: held.spec.Purpose, State: held.state, Declared: held.spec.Chunks, Staged: len(held.chunks), Targets: len(held.targets), NotKnown: held.unknown(), Hold: held.hold,
+	view := RunView{ID: held.spec.ID, Algorithm: held.home.algorithm, HoldStep: held.holdStep, Purpose: held.spec.Purpose, State: held.state, Declared: held.spec.total(), Staged: len(held.chunks), Targets: len(held.targets), NotKnown: held.unknown(), Hold: held.hold,
 		WeightSum: held.weightSum, Amount: held.home.spec.Amount, Denominator: held.denominator, Approval: held.approval, WasPublished: held.published, WithdrawReason: held.reason, Started: held.started, Changed: held.changed}
 	if held.alternative != nil {
 		recorded := *held.alternative
@@ -64,7 +64,15 @@ func (r *Registry) Run(workspaceID, name string, number int, id string) (RunView
 		for class, sum := range held.byBearer {
 			view.ByBearer[class] = sum
 		}
-		view.Residual, view.ResidualReason = held.residual, held.residualWhy
+		view.Residual, view.ResidualReason, view.Digest = held.residual, held.residualWhy, held.digest
+	}
+	for index, step := range held.home.steps {
+		kind := step.spec.Kind
+		row := StepView{Kind: kind, Amount: step.spec.Amount, Declared: held.spec.declared(kind), Staged: held.staged(kind)}
+		if held.published && index < len(held.views) {
+			row.WeightSum, row.Denominator, row.Residual, row.ResidualReason = held.views[index].WeightSum, held.views[index].Denominator, held.views[index].Residual, held.views[index].ResidualReason
+		}
+		view.Steps = append(view.Steps, row)
 	}
 	return view, nil
 }
@@ -82,7 +90,7 @@ func (r *Registry) Shares(workspaceID, name string, number int, id, after string
 		return SharePage{}, ErrRejected
 	}
 	out := SharePage{State: held.state, Purpose: held.spec.Purpose, Sequence: held.home.home.sequence}
-	first := sort.Search(len(held.shares), func(index int) bool { return held.shares[index].Target > after })
+	first := sort.Search(len(held.shares), func(index int) bool { return held.shares[index].Key() > after })
 	for _, share := range held.shares[first:] {
 		if len(out.Items) == limit {
 			out.More = true
@@ -95,14 +103,53 @@ func (r *Registry) Shares(workspaceID, name string, number int, id, after string
 
 func (r *Registry) Chunk(workspaceID, name string, number int, id string, position int, after string, limit int) (WeightPage, error) {
 	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(name) || number < 1 || !validID(id) || position < 1 || (after != "" && !validID(after)) || limit < 1 || limit > r.limits.Page {
+	if !r.enter() {
+		return WeightPage{}, ErrInvalid
+	}
+	return r.chunk(workspaceID, name, number, id, "", position, after, limit)
+}
+
+func (r *Registry) StepChunk(workspaceID, name string, number int, id string, step StepKind, position int, after string, limit int) (WeightPage, error) {
+	defer r.leave()
+	if !r.enter() || step.rank() == 0 {
+		return WeightPage{}, ErrInvalid
+	}
+	return r.chunk(workspaceID, name, number, id, step, position, after, limit)
+}
+
+func (r *Registry) Totals(workspaceID, name string, number int, id, after string, limit int) (TotalPage, error) {
+	defer r.leave()
+	if !r.enter() || !validID(workspaceID) || !validID(name) || number < 1 || !validID(id) || (after != "" && !validID(after)) || limit < 1 || limit > r.limits.Page {
+		return TotalPage{}, ErrInvalid
+	}
+	held := r.lookup(workspaceID, name, number, id)
+	if held == nil {
+		return TotalPage{}, ErrNotFound
+	}
+	if !held.published {
+		return TotalPage{}, ErrRejected
+	}
+	out := TotalPage{State: held.state, Purpose: held.spec.Purpose, Sequence: held.home.home.sequence}
+	first := sort.Search(len(held.totals), func(index int) bool { return held.totals[index].Target > after })
+	for _, total := range held.totals[first:] {
+		if len(out.Items) == limit {
+			out.More = true
+			break
+		}
+		out.Items = append(out.Items, total)
+	}
+	return out, nil
+}
+
+func (r *Registry) chunk(workspaceID, name string, number int, id string, step StepKind, position int, after string, limit int) (WeightPage, error) {
+	if !validID(workspaceID) || !validID(name) || number < 1 || !validID(id) || position < 1 || (after != "" && !validID(after)) || limit < 1 || limit > r.limits.Page {
 		return WeightPage{}, ErrInvalid
 	}
 	held := r.lookup(workspaceID, name, number, id)
-	if held == nil || held.chunks[position] == nil {
+	if held == nil || held.chunks[place{step, position}] == nil {
 		return WeightPage{}, ErrNotFound
 	}
-	weights := held.chunks[position].weights
+	weights := held.chunks[place{step, position}].weights
 	first := sort.Search(len(weights), func(index int) bool { return weights[index].weight.Target > after })
 	var out WeightPage
 	for _, entry := range weights[first:] {

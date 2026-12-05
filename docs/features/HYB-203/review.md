@@ -128,3 +128,149 @@ Conditions:
 
 1. Step 2: per-step residuals are `:residual:<kind>`, the single `:residual` stays only for versions without steps; real P9 (no organisation receives any common amount under `common` to residual); the hold order per step with a literal I5 bound test per step kind; the always-present residual and the algorithm label are part of the run digest.
 2. Step 3: the two-person settlement either requires the spec's residual bearer or records a different bearer as an explicit approved deviation.
+
+## Step 2. Ordered steps (financial, public contract)
+
+Author's verification on 2026-12-05, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb2032`, branch `feat/HYB-203-step2` from main `5b2ed0f5`. Design: [design.md](design.md) 4.2 and 8.2. The independent financial and public-contract change review is pending.
+
+### Change
+
+- `modules/sharedpool/types.go`:
+  - `StepKind` in the fixed order `direct`, `tag`, `ratio`, `usage`, `reservation`, `common`;
+  - `CommonKey` (`residual`, `proportional_to_prior`), `Step`, and `Spec.Steps`;
+  - `StepChunks` and `RunSpec.Steps`;
+  - `ErrStepsDoNotAddUp`, which wraps `ErrInvalid` with the text `steps_do_not_add_up`;
+  - `Share.Step`;
+  - `Total` and `TotalPage`;
+  - `StepView`, plus `RunView.Digest`, `HoldStep` and `Steps`;
+  - the residual reasons `common_cost` and `per_step`.
+- `modules/sharedpool/steps.go` (new):
+  - version step validation;
+  - run shape checks;
+  - the multi-step seal;
+  - per-target totals with the I7 self-check;
+  - the run digest;
+  - `Share.Key`, the share cursor `<rank>:<target>`.
+- `modules/sharedpool/registry.go`:
+  - `OpenPool` takes either the HB-202 single basis or `Steps`. The kept steps are part of the version print.
+  - `StartRun` takes a per-step chunk count and must match the version's kept steps.
+  - `StageStep` stages a chunk for one step. A target may appear once per step and in several steps, always with the same bearer.
+- `modules/sharedpool/seal.go`:
+  - The judgement and allocation of one basis moved into `allocate`, which both paths share.
+  - `store` sums every residual and stores the totals.
+  - A single-basis run also gets a digest.
+  - `Settle` applies only to versions without steps.
+- `modules/sharedpool/read.go`:
+  - `Run` shows the digest, the held step and a row per step.
+  - `Shares` pages by `Share.Key`.
+  - `Totals` is new, and `StepChunk` reads a step's chunk.
+- Tests:
+  - new `steps_test.go`;
+  - `property_test.go` renamed to `property_model_test.go` (one `RunSpec` comparison changed);
+  - new `property_steps_test.go`;
+  - `helpers_test.go` (step-aware share text, cursor and dump);
+  - `stage_test.go` (the source scan now counts five files).
+- `modules/reconcile` is unchanged and passes.
+
+### Conditions
+
+| Condition | How it is met |
+| --- | --- |
+| Per-step residual `:residual:<kind>`, single `:residual` only without steps | `steps.go:20-25` (`residualOf`); `seal.go:164` (each step's `FloorResidualV1` names its own residual); `steps.go:196-201` (`common` under `residual`). Literal: `steps_test.go:127-147`. Model: `property_steps_test.go:170-230`. Single-basis runs keep `:residual` (`residual_test.go` unchanged and passing) |
+| Real P9 | `steps.go:196-201`: under `residual` the whole `common` amount is `:residual:common` and no target is allocated. Literal: `steps_test.go:191-203` (organisations keep exactly their direct shares). Model: `property_steps_test.go:413-416` checks no organisation share in `common` and a residual equal to the step amount, reached 289 times against a floor of 200 |
+| `proportional_to_prior` uses the earlier shares | `steps.go:204-209` (weights are each organisation's sum of earlier shares) and `:222` (only `organization` bearers count). `steps_test.go:204-212`: 33, 66 and a residual of 1 from earlier shares of 100 and 200, with the MSP's 300 excluded. `:213-222`: without an earlier organisation share, the run holds `zero_denominator` in `common` |
+| Hold order per step; a hold holds the run and names the step | `seal.go:124-160` keeps `weight_not_known`, `zero_denominator`, `over_capacity`, `attribution_mismatch` within a step. `steps.go:188-217` judges the steps in the fixed order and stores `holdStep`. `steps_test.go:224-259`: five cases, including an earlier step judged before a later one. Model: every hold and its step match (`property_steps_test.go:301-308`) |
+| Literal I5 bound test per step kind | `steps_test.go:261-316`: for each of the five weighed kinds and `common` under `proportional_to_prior`, three equal targets over 2 units give a residual of 2 = n−1 with an exact residual of 0, below n·q, and no organisation unit. For `common` under `residual`, n = 0 and the residual equals the step amount. Model: `property_steps_test.go:402-412` checks I5 for every step, with the n−1 bound reached 556 times (floor 300) |
+| Digest includes the residual and the algorithm label | `steps.go:293-315`: SHA-256 over the length-prefixed listing of the algorithm, version print, step order, each step's residual name, sorted targets and weights, and every share, including each residual. `steps_test.go:177-188` shows that changing the label or the residual amount changes the digest. `steps_test.go:155-158`: single-basis runs have one too |
+| P5 | `steps_test.go:159-176` (re-cut and reordered chunks give the same digest; other weights give another). Model: `property_steps_test.go:316-323`, which re-stages every sealed case with fresh shuffles and cuts (1,013 cases, floor 800) |
+| P3 and P9 against a `big.Rat` model | `property_steps_test.go:170-230` (`modelSteps`, exact floor per target and step) and `:341-389`: every share equals the model (`:357`), and every share is at most its exact proportion and within q of it (I4/P3, reached 6,175 times) |
+| C1: zero steps omitted | `steps.go:65-67` drops a zero step from the version spec and print; `:77-79` refuses a version with no step left. `steps_test.go:88-95`. Negative amounts are refused by the number parser (`registry.go:138`) |
+| C2: `steps_do_not_add_up`; I7 | `steps.go:74-76`; `steps_test.go:64-65,83-85`. I7: `steps.go:252-291` builds the per-target totals from the same stored shares and checks them against the per-bearer sums (`seal.go:75`). `steps_test.go:143-147`, and the model at `property_steps_test.go:422-437` |
+| I1, I2, I3, I6 | `property_steps_test.go:360-362,391-399,430-437`; `seal.go:201` (per-step sum self-check) and `store` (pool total) |
+
+**Deferred to step 7, where `Classify` arrives:**
+
+- I8, the per-step line digest;
+- `cost_negative`;
+- the derivation of `Spec.Amount` from classified lines;
+- the rule that a version without `Steps` serves only `simulation` runs. Enforcing it now would break every HB-202 caller and the reconcile adapter.
+
+In step 2, step amounts are stated, and the only C2 check is that they add up to `Spec.Amount`.
+
+**Re-judging on restore** belongs to step 6.
+
+**Settlement of a step-level `zero_denominator`** is not offered. It belongs to step 3, which reworks settlement.
+
+**I5's n.** I5 counts every non-residual target of the step as n, not only organisation targets, because the floor applies to MSP- and unattributed-borne targets too. This is the bound the allocator actually guarantees.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l modules/` | PASS (empty) |
+| `go vet ./modules/sharedpool ./modules/reconcile ./modules/allocation` | PASS |
+| `GOOS=linux GOARCH=386 go vet` on the same packages | PASS |
+| `go build ./...` | PASS |
+| `go test -race -count=1 ./modules/sharedpool ./modules/reconcile ./modules/allocation` | PASS |
+| `go test -count=20 ./modules/sharedpool` | PASS |
+| HB-202 property model, 300 seeds × 180 steps | PASS, unchanged minimums |
+| Step property model, 300 fixed seeds × 6 versions | PASS. Minimums: `sealed` 800, `p5` 800, `p3/leftover` 3000, `p9` 200, `prior` 180, `i5/bound` 300; per hold 100 to 200; each step kind 400; a hold in `common` 10 |
+| No comments; files under 1,500 lines (largest `property_model_test.go`, 950) | PASS (the source scan; `wc -l`) |
+| `git diff --check`; scope limited to the 8.2 files and this record | PASS |
+
+### Mutants
+
+57 hand mutants of the changed code, each run against `go test ./modules/sharedpool ./modules/reconcile`. The script is kept outside the repository.
+
+- **3 removed as equivalent.** The code they changed was deleted:
+  - the six-step count is implied by the strict order;
+  - the negative-amount sign check repeats the parser's refusal;
+  - the prior-weight residual exclusion repeats the organisation-bearer test.
+- **6 did not compile** in their first form. Rewritten mutants for each are caught.
+- **Further tests added for survivors:** for 4 survivors, tests now kill them:
+  - an extra run step;
+  - a bearer change across steps;
+  - the kind left out of the print;
+  - a single-basis run without a digest.
+- **49 caught in the final count.** Among them:
+  - order, repeats and adding up;
+  - the error identity;
+  - zero-step omission;
+  - every shape check;
+  - each hold and the held step;
+  - the common key, its bearer and the prior weights;
+  - a single residual name;
+  - the algorithm, residual and order in the digest;
+  - the share cursor;
+  - the declared count;
+  - totals before publication.
+- **5 not caught.** Four are defensive self-checks that cannot fail with a correct `FloorResidualV1` and staging rules:
+  - the totals' bearer consistency (staging already enforces it);
+  - the class count;
+  - the class comparison;
+  - the per-step sum.
+
+  The fifth, the key left out of the version print, is equivalent: the `common` denominator is fixed by the key, and the denominator is in the print. No test produces a failed self-check.
+
+## Step 2 review outcome
+
+Independent financial and public-contract review of the step 2 wip commit: **APPROVE WITH CONDITIONS**.
+
+- **Coherence.** The reviewer verified that the worktree is coherent. The interrupted interactive checkout during the author's mutation work left no trace.
+- **I5 deviation confirmed.** `n` counts the non-residual targets of the step. design.md 4.2 I5 now says so.
+- **Digest.** The run digest excludes the run ID and purpose. Step 3 binds the (run ID, digest) pair.
+- **Survivors.** All five surviving mutants are equivalent.
+- **Public contract added in step 2:**
+  - `StageStep` and `RunSpec.Steps`;
+  - `Totals`, `StepChunk`, and `RunView.Steps`, `HoldStep` and `Digest`;
+  - `Shares` paging by `<rank>:<target>`.
+- **P1, applied before merge.** `steps_test.go` `TestSharesPageAcrossStepsOneAtATime` publishes a three-step run and pages `Shares` with limit 1. Each page passes the returned `Key()` as the next `after`. The concatenated pages equal the stored shares exactly, with no skip and no duplicate, across both step boundaries and the `:residual:usage` and `:residual:common` rows.
+
+Conditions for step 3:
+
+1. S1: the review records (run ID, digest), and publish compares both, answering `review_stale` on mismatch.
+2. S2: until step 7 derives the amounts, a version with stated `Steps` amounts may serve only `simulation` runs. Approving or publishing `showback` or `chargeback` from it is refused with `prerequisite_failed`.
+3. S3: two-person settlement covers step versions for a `zero_denominator` in any step, including `common`, using that step's own residual bearer.
+4. S4: self-approval follows design C4, and the review view shows the hold step and the digest.
+
+Optional for step 3: refuse `proportional_to_prior` at open when no earlier non-zero step exists.

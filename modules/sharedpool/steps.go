@@ -46,7 +46,7 @@ func (r *Registry) openSteps(spec Spec, quantum, amount decimal.Decimal) ([]basi
 			}
 			switch {
 			case made.spec.Key == ToResidual && step.Denominator == "" && step.Capacity == "":
-			case made.spec.Key == ProportionalToPrior && step.Denominator == ByWeights && step.Capacity == "":
+			case made.spec.Key == ProportionalToPrior && step.Denominator == ByWeights && step.Capacity == "" && (len(out) > 0 || value.Sign() == 0):
 			default:
 				return nil, ErrInvalid
 			}
@@ -119,7 +119,7 @@ func (s RunSpec) same(other RunSpec) bool {
 			return false
 		}
 	}
-	return true
+	return strings.Join(s.Statements, ",") == strings.Join(other.Statements, ",")
 }
 
 func (s RunSpec) declared(kind StepKind) int {
@@ -183,63 +183,6 @@ type outcome struct {
 	shares  []Share
 	amounts []decimal.Decimal
 	view    StepView
-}
-
-func (r *Registry) sealSteps(held *run) (State, error) {
-	var shares []Share
-	var amounts []decimal.Decimal
-	var views []StepView
-	prior := map[string]decimal.Decimal{}
-	for _, step := range held.home.steps {
-		kind := step.spec.Kind
-		view := StepView{Kind: kind, Amount: step.spec.Amount, Declared: held.spec.declared(kind), Staged: held.staged(kind)}
-		if kind == Common && step.spec.Key == ToResidual {
-			shares = append(shares, Share{Step: Common, Target: residualOf(Common), Bearer: step.spec.ResidualBearer, Weight: r.zero.String(), Amount: step.amount.String(), Residual: true})
-			amounts = append(amounts, step.amount)
-			view.WeightSum, view.Denominator, view.Residual, view.ResidualReason = r.zero.String(), r.zero.String(), step.spec.Amount, CommonCost
-			views = append(views, view)
-			continue
-		}
-		entries := held.stepEntries(kind)
-		if kind == Common {
-			entries = nil
-			for target, sum := range prior {
-				entries = append(entries, staged{weight: Weight{Target: target, Bearer: Organization, Weight: sum.String()}, value: sum, known: true})
-			}
-		}
-		got, err := r.allocate(step, kind, entries)
-		if err != nil {
-			return "", err
-		}
-		if got.hold != "" {
-			held.state, held.judged, held.hold, held.holdStep, held.weightSum = Held, true, got.hold, kind, got.sum
-			held.touch(r)
-			return Held, nil
-		}
-		for index, share := range got.shares {
-			shares = append(shares, share)
-			amounts = append(amounts, got.amounts[index])
-			if share.Bearer != Organization {
-				continue
-			}
-			before, found := prior[share.Target]
-			if !found {
-				before = r.zero
-			}
-			if prior[share.Target], err = decimal.Add(r.profile, before, got.amounts[index]); err != nil {
-				return "", ErrLimit
-			}
-		}
-		view.WeightSum, view.Denominator, view.Residual, view.ResidualReason = got.view.WeightSum, got.view.Denominator, got.view.Residual, got.view.ResidualReason
-		views = append(views, view)
-	}
-	if !r.store(held, shares, amounts) {
-		return "", ErrSelfCheck
-	}
-	held.state, held.judged, held.views, held.residualWhy = Sealed, true, views, PerStep
-	held.digest = r.digest(held)
-	held.touch(r)
-	return Sealed, nil
 }
 
 func (s Share) Key() string {

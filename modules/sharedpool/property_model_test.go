@@ -6,12 +6,13 @@ import (
 	"math/big"
 	"math/rand"
 	"sort"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 )
 
-var errorKinds = []error{ErrInvalid, ErrNotFound, ErrConflict, ErrRejected, ErrLimit, ErrSelfCheck}
+var errorKinds = []error{ErrSelfApproval, ErrPrerequisiteFailed, ErrRunUnreviewed, ErrReviewStale, ErrChargebackOverlap, ErrShareInUse, ErrStepsDoNotAddUp, ErrInvalid, ErrNotFound, ErrConflict, ErrRejected, ErrLimit, ErrSelfCheck}
 
 func kindOf(err error) string {
 	if err == nil {
@@ -19,6 +20,9 @@ func kindOf(err error) string {
 	}
 	for _, kind := range errorKinds {
 		if errors.Is(err, kind) {
+			if _, reason, found := strings.Cut(kind.Error(), ": "); found {
+				return reason
+			}
 			return kind.Error()[:12]
 		}
 	}
@@ -34,21 +38,27 @@ func ratOf(text string) *big.Rat {
 }
 
 type mRun struct {
-	spec        RunSpec
-	state       State
-	judged      bool
-	published   bool
-	chunks      map[int][]Weight
-	hold        string
-	alternative *Alternative
-	approval    Approval
-	reason      WithdrawReason
-	plan        [][]Weight
+	spec      RunSpec
+	state     State
+	judged    bool
+	published bool
+	chunks    map[int][]Weight
+	hold      string
+	starter   string
+	writers   map[string]bool
+	pending   *Alternative
+	order     []Alternative
+	review    *Review
+	approval  Approval
+	reason    WithdrawReason
+	plan      [][]Weight
 }
 
 type mVersion struct {
-	spec Spec
-	runs map[string]*mRun
+	spec     Spec
+	opener   string
+	approver string
+	runs     map[string]*mRun
 }
 
 type world struct {
@@ -69,7 +79,7 @@ func chunkKey(weights []Weight) string {
 
 var formed = map[string]bool{"": true, "0": true, "1": true, "2": true, "3.5": true, "60": true, "40": true, "0.0": true, "100": true, "7": true, "1000000": true, "12.5": true, "-1": false, "x": false}
 
-func (w *world) open(spec Spec) error {
+func (w *world) open(spec Spec, actor string) error {
 	amount, read := new(big.Rat).SetString(spec.Amount)
 	quanta := map[string]bool{"1": true, "0.1": true, "0.01": true}
 	if spec.Version < 1 || !spec.PeriodStart.Before(spec.PeriodEnd) || !read || !quanta[spec.Quantum] || !new(big.Rat).Quo(amount, ratOf(spec.Quantum)).IsInt() || !spec.ResidualBearer.residual() ||
@@ -81,7 +91,7 @@ func (w *world) open(spec Spec) error {
 	}
 	versions := w.pools[spec.Pool]
 	if held := versions[spec.Version]; held != nil {
-		if specKey(held.spec) != specKey(spec) {
+		if specKey(held.spec) != specKey(spec) || held.opener != actor {
 			return ErrConflict
 		}
 		return nil
@@ -93,7 +103,7 @@ func (w *world) open(spec Spec) error {
 		versions = map[int]*mVersion{}
 		w.pools[spec.Pool] = versions
 	}
-	versions[spec.Version] = &mVersion{spec: spec, runs: map[string]*mRun{}}
+	versions[spec.Version] = &mVersion{spec: spec, opener: actor, runs: map[string]*mRun{}}
 	w.sequence[spec.Pool]++
 	return nil
 }
@@ -106,7 +116,24 @@ func (w *world) find(pool string, version int, id string) (*mVersion, *mRun) {
 	return held, held.runs[id]
 }
 
-func (w *world) start(pool string, version int, spec RunSpec) (State, error) {
+func (w *world) approve(pool string, version int, actor string) error {
+	home := w.pools[pool][version]
+	switch {
+	case home == nil:
+		return ErrNotFound
+	case home.approver != "" && home.approver != actor:
+		return ErrConflict
+	case home.approver != "":
+		return nil
+	case actor == home.opener:
+		return ErrSelfApproval
+	}
+	home.approver = actor
+	w.sequence[pool]++
+	return nil
+}
+
+func (w *world) start(pool string, version int, spec RunSpec, actor string) (State, error) {
 	if (spec.Purpose != Showback && spec.Purpose != Simulation && spec.Purpose != Chargeback) || spec.Chunks < 1 {
 		return "", ErrInvalid
 	}
@@ -118,20 +145,23 @@ func (w *world) start(pool string, version int, spec RunSpec) (State, error) {
 		return "", ErrLimit
 	}
 	if held != nil {
-		if !held.spec.same(spec) {
+		if !held.spec.same(spec) || held.starter != actor {
 			return "", ErrConflict
 		}
 		return held.state, nil
 	}
+	if spec.Purpose != Simulation && home.approver == "" {
+		return "", ErrPrerequisiteFailed
+	}
 	if len(home.runs) >= w.limits.Runs {
 		return "", ErrLimit
 	}
-	home.runs[spec.ID] = &mRun{spec: spec, state: Staging, chunks: map[int][]Weight{}}
+	home.runs[spec.ID] = &mRun{spec: spec, state: Staging, chunks: map[int][]Weight{}, starter: actor, writers: map[string]bool{}}
 	w.sequence[pool]++
 	return Staging, nil
 }
 
-func (w *world) stage(pool string, version int, id string, position int, weights []Weight) (State, error) {
+func (w *world) stage(pool string, version int, id string, position int, weights []Weight, actor string) (State, error) {
 	if position < 1 || len(weights) == 0 {
 		return "", ErrInvalid
 	}
@@ -171,6 +201,7 @@ func (w *world) stage(pool string, version int, id string, position int, weights
 		return "", ErrLimit
 	}
 	held.chunks[position] = append([]Weight(nil), weights...)
+	held.writers[actor] = true
 	w.sequence[pool]++
 	return held.state, nil
 }
@@ -236,26 +267,76 @@ func floorShare(amount, weight, denominator, quantum *big.Rat) *big.Rat {
 	return new(big.Rat).Mul(new(big.Rat).SetInt(whole), quantum)
 }
 
-func (w *world) settle(pool string, version int, id string, alternative Alternative) (State, error) {
-	if alternative.Approver == "" || alternative.Reference == "" || !alternative.Bearer.residual() {
+func (w *world) propose(pool string, version int, id string, settlement Settlement, actor string) (State, error) {
+	if settlement.Reference == "" || !settlement.Bearer.residual() {
 		return "", ErrInvalid
 	}
-	_, held := w.find(pool, version, id)
+	home, held := w.find(pool, version, id)
 	if held == nil {
 		return "", ErrNotFound
 	}
-	if held.alternative != nil {
-		if *held.alternative != alternative {
+	proposed := Alternative{Settlement: settlement, Proposer: actor}
+	if held.pending != nil {
+		if *held.pending != proposed {
 			return "", ErrConflict
 		}
 		return held.state, nil
 	}
-	if held.state != Held || held.hold != ZeroDenominator {
+	if held.state != Held || held.hold != ZeroDenominator || settlement.Step != "" || settlement.Deviation != (settlement.Bearer != home.spec.ResidualBearer) {
 		return "", ErrRejected
 	}
-	held.state, held.alternative = Sealed, &alternative
+	held.pending = &proposed
+	w.sequence[pool]++
+	return held.state, nil
+}
+
+func (w *world) settle(pool string, version int, id string, actor string) (State, error) {
+	_, held := w.find(pool, version, id)
+	switch {
+	case held == nil:
+		return "", ErrNotFound
+	case held.pending == nil && len(held.order) > 0 && held.order[len(held.order)-1].Approver == actor:
+		return held.state, nil
+	case held.pending == nil:
+		return "", ErrRejected
+	case held.pending.Proposer == actor:
+		return "", ErrSelfApproval
+	}
+	approved := *held.pending
+	approved.Approver = actor
+	held.state, held.pending, held.order = Sealed, nil, append(held.order, approved)
 	w.sequence[pool]++
 	return Sealed, nil
+}
+
+func (held *mRun) involves(home *mVersion, actor string) bool {
+	if actor == home.opener || actor == held.starter || held.writers[actor] {
+		return true
+	}
+	for _, settled := range held.order {
+		if settled.Proposer == actor {
+			return true
+		}
+	}
+	return false
+}
+
+func (w *world) review(pool string, version int, id string, actor, digest string) error {
+	home, held := w.find(pool, version, id)
+	switch {
+	case held == nil:
+		return ErrNotFound
+	case held.state != Sealed || held.spec.Purpose != Chargeback:
+		return ErrRejected
+	case held.involves(home, actor):
+		return ErrSelfApproval
+	}
+	made := Review{Run: id, Digest: digest, Reviewer: actor}
+	if held.review == nil || *held.review != made {
+		held.review = &made
+		w.sequence[pool]++
+	}
+	return nil
 }
 
 func (w *world) charged(pool string) []*mRun {
@@ -281,7 +362,11 @@ func (w *world) versionOf(pool string, target *mRun) *mVersion {
 	return nil
 }
 
-func (w *world) publish(pool string, version int, id string, approval Approval) (State, error) {
+func (w *world) publish(pool string, version int, id string, approval Approval, digest string) (State, error) {
+	named := approval.Supersedes != RunRef{}
+	if approval.Approver == "" {
+		return "", ErrInvalid
+	}
 	home, held := w.find(pool, version, id)
 	if held == nil {
 		return "", ErrNotFound
@@ -293,16 +378,39 @@ func (w *world) publish(pool string, version int, id string, approval Approval) 
 		return held.state, nil
 	}
 	charged := held.spec.Purpose == Chargeback
-	if held.state != Sealed || charged != (approval.Approver != "") || charged != (approval.Reference != "") {
+	if held.state != Sealed || !charged && (approval.Digest != "" || named) {
 		return "", ErrRejected
 	}
+	if held.spec.Purpose != Simulation && home.approver == "" {
+		return "", ErrPrerequisiteFailed
+	}
+	var replaced *mRun
 	if charged {
+		switch {
+		case held.involves(home, approval.Approver):
+			return "", ErrSelfApproval
+		case held.review == nil:
+			return "", ErrRunUnreviewed
+		case held.review.Digest != approval.Digest || held.review.Digest != digest:
+			return "", ErrReviewStale
+		}
 		for _, other := range w.charged(pool) {
 			against := w.versionOf(pool, other).spec
-			if home.spec.PeriodStart.Before(against.PeriodEnd) && against.PeriodStart.Before(home.spec.PeriodEnd) {
-				return "", ErrRejected
+			if !home.spec.PeriodStart.Before(against.PeriodEnd) || !against.PeriodStart.Before(home.spec.PeriodEnd) {
+				continue
 			}
+			if !named || against.Version != approval.Supersedes.Version || other.spec.ID != approval.Supersedes.Run || !against.PeriodStart.Equal(home.spec.PeriodStart) || !against.PeriodEnd.Equal(home.spec.PeriodEnd) {
+				return "", ErrChargebackOverlap
+			}
+			replaced = other
 		}
+		if named && replaced == nil {
+			return "", ErrRejected
+		}
+	}
+	if replaced != nil {
+		replaced.state, replaced.reason = Withdrawn, Superseded
+		w.sequence[pool]++
 	}
 	held.state, held.published, held.approval = Published, true, approval
 	w.sequence[pool]++
@@ -396,7 +504,7 @@ func (g *generator) checkShares(at address) {
 	}
 	denominator := denominatorOf(home.spec, sum)
 	residualWeight := new(big.Rat).Sub(denominator, sum)
-	settled := held.alternative != nil
+	settled := len(held.order) > 0
 	if len(shares) != len(staged)+1 {
 		t.Fatalf("seed %d %v: %d shares for %d targets and the residual", g.seed, at, len(shares), len(staged))
 	}
@@ -422,7 +530,7 @@ func (g *generator) checkShares(at address) {
 			bearer := home.spec.ResidualBearer
 			weight.Set(residualWeight)
 			if settled {
-				bearer = held.alternative.Bearer
+				bearer = held.order[len(held.order)-1].Bearer
 				weight.SetInt64(0)
 			}
 			if share.Target != residualID || share.Bearer != bearer || ratOf(share.Weight).Cmp(weight) != 0 {
@@ -502,25 +610,25 @@ func (g *generator) checkShares(at address) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := other.OpenPool(home.spec); err != nil {
+	if err := other.OpenPool(home.spec, "opener"); err != nil {
 		t.Fatal(err)
 	}
 	shuffled := append([]Weight(nil), staged...)
 	g.rnd.Shuffle(len(shuffled), func(a, b int) { shuffled[a], shuffled[b] = shuffled[b], shuffled[a] })
 	cuts := 1 + g.rnd.Intn(len(shuffled))
-	if _, err := other.StartRun("ws1", at.pool, at.version, RunSpec{ID: "again", Purpose: Simulation, Chunks: cuts}); err != nil {
+	if _, err := other.StartRun("ws1", at.pool, at.version, RunSpec{ID: "again", Purpose: Simulation, Chunks: cuts}, "starter"); err != nil {
 		t.Fatal(err)
 	}
 	for position := cuts; position >= 1; position-- {
 		first, last := (position-1)*len(shuffled)/cuts, position*len(shuffled)/cuts
-		if _, err := other.StageChunk("ws1", at.pool, at.version, "again", position, shuffled[first:last]); err != nil {
+		if _, err := other.StageChunk("ws1", at.pool, at.version, "again", position, shuffled[first:last], "starter"); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if state, err := other.Seal("ws1", at.pool, at.version, "again"); err != nil || state != Sealed {
+	if state, err := other.Seal("ws1", at.pool, at.version, "again", "starter"); err != nil || state != Sealed {
 		t.Fatal(state, err)
 	}
-	if _, err := other.Publish("ws1", at.pool, at.version, "again", Approval{}); err != nil {
+	if _, err := other.Publish("ws1", at.pool, at.version, "again", shown); err != nil {
 		t.Fatal(err)
 	}
 	var again []Share
@@ -563,12 +671,25 @@ func (g *generator) step() {
 		case 4:
 			spec.ResidualBearer = ""
 		}
-		g.same("pool", fmt.Sprint(spec.Pool, spec.Version), g.r.OpenPool(spec), g.w.open(spec))
+		if rnd.Intn(3) == 0 && len(g.w.pools) > 0 {
+			actor := g.pick("approver", "approver", "opener", "approver-2")
+			g.same("approve", fmt.Sprint(spec.Pool, spec.Version), g.r.ApproveVersion("ws1", spec.Pool, spec.Version, actor), g.w.approve(spec.Pool, spec.Version, actor))
+			return
+		}
+		actor := "opener"
+		if rnd.Intn(10) == 0 {
+			actor = "opener-2"
+		}
+		opened := g.w.open(spec, actor)
+		g.same("pool", fmt.Sprint(spec.Pool, spec.Version), g.r.OpenPool(spec, actor), opened)
+		if opened == nil && rnd.Intn(5) > 0 {
+			g.same("approve", fmt.Sprint(spec.Pool, spec.Version), g.r.ApproveVersion("ws1", spec.Pool, spec.Version, "approver"), g.w.approve(spec.Pool, spec.Version, "approver"))
+		}
 		return
 	}
 	if choice < 26 {
 		at := address{g.pick("p0", "p0", "p1"), 1 + rnd.Intn(5), g.pick("r0", "r1", "r2", "r3", "r4")}
-		spec := RunSpec{ID: at.run, Purpose: Purpose(g.pick("showback", "simulation", "chargeback")), Chunks: 1 + rnd.Intn(3)}
+		spec := RunSpec{ID: at.run, Purpose: Purpose(g.pick("showback", "simulation", "chargeback", "chargeback")), Chunks: 1 + rnd.Intn(3)}
 		if rnd.Intn(20) == 0 {
 			spec.Chunks = 5
 		}
@@ -576,8 +697,9 @@ func (g *generator) step() {
 			spec.Purpose = ""
 		}
 		_, before := g.w.find(at.pool, at.version, at.run)
-		state, err := g.r.StartRun("ws1", at.pool, at.version, spec)
-		want, wantErr := g.w.start(at.pool, at.version, spec)
+		actor := g.pick("starter", "starter", "starter", "starter-2")
+		state, err := g.r.StartRun("ws1", at.pool, at.version, spec, actor)
+		want, wantErr := g.w.start(at.pool, at.version, spec, actor)
 		g.same("run", at, err, wantErr)
 		if state != want {
 			g.t.Fatal(state, want)
@@ -592,7 +714,7 @@ func (g *generator) step() {
 			held.plan = make([][]Weight, spec.Chunks)
 			for index := 0; index < count; index++ {
 				weight := g.pick("1", "2", "3.5", "60", "40", "0", "1", "2")
-				if kind < 2 {
+				if kind < 2 || kind == 11 {
 					weight = g.pick("0", "0.0")
 				}
 				if kind == 2 && index == 0 {
@@ -615,12 +737,24 @@ func (g *generator) step() {
 	}
 	at := g.order[rnd.Intn(len(g.order))]
 	_, held := g.w.find(at.pool, at.version, at.run)
-	if choice >= 76 && choice < 82 {
+	if choice >= 76 && choice < 85 {
 		for _, other := range g.order {
-			if _, made := g.w.find(other.pool, other.version, other.run); made.hold == ZeroDenominator && (made.state == Held || rnd.Intn(3) == 0) {
+			if _, made := g.w.find(other.pool, other.version, other.run); made.hold == ZeroDenominator && (made.state == Held || rnd.Intn(3) == 0) && (made.pending != nil || rnd.Intn(2) == 0) {
 				at, held = other, made
 				break
 			}
+		}
+	}
+	if choice >= 85 && choice < 94 && rnd.Intn(2) == 0 {
+		var sealed []address
+		for _, other := range g.order {
+			if _, made := g.w.find(other.pool, other.version, other.run); made.spec.Purpose == Chargeback && made.state == Sealed {
+				sealed = append(sealed, other)
+			}
+		}
+		if len(sealed) > 0 {
+			at = sealed[rnd.Intn(len(sealed))]
+			_, held = g.w.find(at.pool, at.version, at.run)
 		}
 	}
 	switch {
@@ -656,54 +790,127 @@ func (g *generator) step() {
 		if rnd.Intn(4) == 0 {
 			rnd.Shuffle(len(weights), func(a, b int) { weights[a], weights[b] = weights[b], weights[a] })
 		}
-		state, err := g.r.StageChunk("ws1", at.pool, at.version, at.run, position, weights)
-		want, wantErr := g.w.stage(at.pool, at.version, at.run, position, weights)
+		actor := g.pick("starter", "starter", "starter", "stager", "reviewer")
+		state, err := g.r.StageChunk("ws1", at.pool, at.version, at.run, position, weights, actor)
+		want, wantErr := g.w.stage(at.pool, at.version, at.run, position, weights, actor)
+
 		g.same("chunk", at, err, wantErr)
 		if state != want {
 			g.t.Fatal(state, want)
 		}
 	case choice < 76:
-		state, err := g.r.Seal("ws1", at.pool, at.version, at.run)
+		state, err := g.r.Seal("ws1", at.pool, at.version, at.run, "starter")
 		want, wantErr := g.w.seal(at.pool, at.version, at.run)
 		g.same("seal", at, err, wantErr)
 		if state != want {
 			g.t.Fatalf("seed %d %v: sealed as %s, the model %s", g.seed, at, state, want)
 		}
-	case choice < 82:
-		alternative := Alternative{Approver: "approver", Reference: g.pick("d1", "d1", "d2"), Bearer: Bearer(g.pick("msp", "unattributed", "msp", "organization"))}
-		state, err := g.r.Settle("ws1", at.pool, at.version, at.run, alternative)
-		want, wantErr := g.w.settle(at.pool, at.version, at.run, alternative)
+	case choice < 85 && rnd.Intn(2) == 0:
+		home, _ := g.w.find(at.pool, at.version, at.run)
+		settlement := Settlement{Reference: g.pick("d1", "d1", "d1", "d1", "d2", ""), Bearer: Bearer(g.pick("msp", "unattributed", "msp", "unattributed", "msp", "organization"))}
+		settlement.Deviation = (settlement.Bearer != home.spec.ResidualBearer) != (rnd.Intn(8) == 0)
+		actor := g.pick("proposer", "proposer", "checker")
+		state, err := g.r.ProposeSettle("ws1", at.pool, at.version, at.run, settlement, actor)
+		want, wantErr := g.w.propose(at.pool, at.version, at.run, settlement, actor)
+		g.same("propose", at, err, wantErr)
+		if state != want {
+			g.t.Fatal(state, want)
+		}
+		if wantErr == nil && rnd.Intn(2) == 0 {
+			state, err := g.r.ApproveSettle("ws1", at.pool, at.version, at.run, "checker")
+			want, wantErr := g.w.settle(at.pool, at.version, at.run, "checker")
+			g.same("settle", at, err, wantErr)
+			if state != want {
+				g.t.Fatal(state, want)
+			}
+		}
+	case choice < 85:
+		actor := g.pick("checker", "checker", "proposer")
+		state, err := g.r.ApproveSettle("ws1", at.pool, at.version, at.run, actor)
+		want, wantErr := g.w.settle(at.pool, at.version, at.run, actor)
 		g.same("settle", at, err, wantErr)
 		if state != want {
 			g.t.Fatal(state, want)
 		}
-	case choice < 94:
-		approval := Approval{}
-		if (held.spec.Purpose == Chargeback) != (rnd.Intn(8) == 0) {
-			approval = Approval{Approver: "approver", Reference: g.pick("doc-1", "doc-1", "doc-2")}
+	case choice < 94 && held.spec.Purpose == Chargeback && held.state == Sealed && rnd.Intn(4) < map[bool]int{true: 3, false: 1}[held.review == nil]:
+		actor := g.pick("reviewer", "reviewer", "reviewer-2", "starter", "opener", "stager", "proposer")
+		digest, err := g.r.Review("ws1", at.pool, at.version, at.run, actor)
+		wantErr := g.w.review(at.pool, at.version, at.run, actor, g.digestOf(at))
+		g.same("review", at, err, wantErr)
+		if wantErr == ErrSelfApproval && held.writers[actor] && actor != held.starter {
+			g.once("p12/stager-reviews", at)
 		}
+		if err == nil && digest != g.digestOf(at) {
+			g.t.Fatal(digest)
+		}
+	case choice < 94:
+		approval := g.approval(at, held)
 		was := held.published
 		state, err := g.r.Publish("ws1", at.pool, at.version, at.run, approval)
-		want, wantErr := g.w.publish(at.pool, at.version, at.run, approval)
+		want, wantErr := g.w.publish(at.pool, at.version, at.run, approval, g.digestOf(at))
 		g.same("publish", at, err, wantErr)
+		if wantErr == ErrSelfApproval && held.writers[approval.Approver] && approval.Approver != held.starter {
+			g.once("p12/stager-publishes", at)
+		}
 		if state != want {
 			g.t.Fatal(state, want)
 		}
 		if wantErr == nil && !was {
 			g.checkShares(at)
 			g.once("published/"+string(held.spec.Purpose), at)
+			if approval.Supersedes != (RunRef{}) {
+				g.reached["superseded"]++
+			}
 		}
 	default:
-		reason := WithdrawReason(g.pick("entered_in_error", "operator", "operator", ""))
+		reason := WithdrawReason(g.pick("entered_in_error", "operator", "operator", "", "superseded"))
 		if rnd.Intn(3) > 0 && held.state != Withdrawn && held.state != Published && held.state != Held {
 			return
 		}
-		g.same("withdraw", at, g.r.Withdraw("ws1", at.pool, at.version, at.run, reason), g.w.withdraw(at.pool, at.version, at.run, reason))
+		if held.state == Published && held.spec.Purpose == Chargeback && rnd.Intn(4) > 0 {
+			return
+		}
+		g.same("withdraw", at, g.r.Withdraw("ws1", at.pool, at.version, at.run, reason, "operator-1"), g.w.withdraw(at.pool, at.version, at.run, reason))
 		if rnd.Intn(3) == 0 {
 			other := map[WithdrawReason]WithdrawReason{EnteredInError: ByOperator, ByOperator: EnteredInError, "": ByOperator}[reason]
-			g.same("withdraw", at, g.r.Withdraw("ws1", at.pool, at.version, at.run, other), g.w.withdraw(at.pool, at.version, at.run, other))
+			g.same("withdraw", at, g.r.Withdraw("ws1", at.pool, at.version, at.run, other, "operator-1"), g.w.withdraw(at.pool, at.version, at.run, other))
 		}
 	}
+}
+
+func (g *generator) digestOf(at address) string {
+	g.r.mu.Lock()
+	defer g.r.mu.Unlock()
+	return g.r.workspaces["ws1"][at.pool].versions[at.version].runs[at.run].digest
+}
+
+func (g *generator) approval(at address, held *mRun) Approval {
+	rnd := g.rnd
+	if held.spec.Purpose != Chargeback {
+		approval := Approval{Approver: g.pick("publisher", "publisher", "publisher", "publisher", "publisher", "publisher", "")}
+		if rnd.Intn(8) == 0 {
+			approval.Digest = g.digestOf(at)
+		}
+		return approval
+	}
+	approval := Approval{Approver: g.pick("reviewer", "reviewer", "reviewer", "reviewer", "reviewer", "publisher", "starter", "opener", "stager", "proposer", "")}
+	switch rnd.Intn(10) {
+	case 0:
+		approval.Digest = "stale"
+	case 1:
+	default:
+		approval.Digest = g.digestOf(at)
+	}
+	if rnd.Intn(4) == 0 {
+		charged := g.w.charged(at.pool)
+		if len(charged) > 0 && rnd.Intn(5) > 0 {
+			other := charged[rnd.Intn(len(charged))]
+			approval.Supersedes = RunRef{Version: g.w.versionOf(at.pool, other).spec.Version, Run: other.spec.ID}
+		} else if rnd.Intn(4) == 0 {
+			approval.Supersedes = RunRef{Version: 1 + rnd.Intn(5), Run: g.pick("r0", "r1")}
+		}
+	}
+	return approval
 }
 
 func (g *generator) audit() {
@@ -718,7 +925,7 @@ func (g *generator) audit() {
 			}
 		}
 		if err != nil || view.State != held.state || view.Purpose != held.spec.Purpose || view.Staged != len(held.chunks) || view.Declared != held.spec.Chunks || view.Targets != len(held.all()) || view.NotKnown != unknown || view.Hold != held.hold ||
-			view.WasPublished != held.published || view.Approval != held.approval || view.WithdrawReason != held.reason || (view.Alternative == nil) != (held.alternative == nil) || view.Amount != home.spec.Amount {
+			view.WasPublished != held.published || view.Approval != held.approval || view.WithdrawReason != held.reason || (view.Pending == nil) != (held.pending == nil) || len(view.Settled) != len(held.order) || view.Starter != held.starter || (view.Review == Review{}) != (held.review == nil) || view.Amount != home.spec.Amount {
 			t.Fatalf("seed %d %v: %+v %v against %+v", g.seed, at, view, err, held)
 		}
 		g.once("state/"+string(view.State), at)
@@ -787,15 +994,20 @@ func TestRandomHistoriesAgainstAModelAndInvariants(t *testing.T) {
 		}
 		g.audit()
 	}
-	least := map[string]int{"shuffled": 250, "billed": 60, "published/chargeback": 60, "published/showback": 60, "published/simulation": 60, "residual/" + BelowCapacity: 60, "residual/" + Rounding: 60, "residual/" + RecordedAlternative: 15, "settle/ok": 30, "leftover": 40, "p9": 30,
+	least := map[string]int{"shuffled": 180, "billed": 60, "published/chargeback": 60, "published/showback": 40, "published/simulation": 50, "residual/" + BelowCapacity: 60, "residual/" + Rounding: 40, "residual/" + RecordedAlternative: 3, "settle/ok": 12, "leftover": 30, "p9": 30,
+		"approve/ok": 100, "review/ok": 100, "superseded": 1, "p12/stager-reviews": 25, "p12/stager-publishes": 25,
 		"state/staging": 200, "state/held": 60, "state/sealed": 100, "state/published": 150, "state/withdrawn": 100, "hold/" + WeightNotKnown: 20, "hold/" + ZeroDenominator: 20, "hold/" + OverCapacity: 20, "hold/" + AttributionMismatch: 20}
 	for _, key := range []string{"pool/ok", "run/ok", "chunk/ok", "seal/ok", "publish/ok", "withdraw/ok"} {
 		least[key] = 100
 	}
 	for _, key := range []string{"pool/" + kindOf(ErrInvalid), "pool/" + kindOf(ErrConflict), "pool/" + kindOf(ErrLimit), "run/" + kindOf(ErrInvalid), "run/" + kindOf(ErrNotFound), "run/" + kindOf(ErrConflict), "run/" + kindOf(ErrLimit),
-		"chunk/" + kindOf(ErrInvalid), "chunk/" + kindOf(ErrConflict), "chunk/" + kindOf(ErrRejected), "chunk/" + kindOf(ErrLimit), "seal/" + kindOf(ErrRejected), "settle/" + kindOf(ErrInvalid), "settle/" + kindOf(ErrConflict), "settle/" + kindOf(ErrRejected),
+		"chunk/" + kindOf(ErrInvalid), "chunk/" + kindOf(ErrConflict), "chunk/" + kindOf(ErrRejected), "chunk/" + kindOf(ErrLimit), "seal/" + kindOf(ErrRejected), "propose/" + kindOf(ErrInvalid), "propose/" + kindOf(ErrRejected), "settle/" + kindOf(ErrRejected),
+		"approve/" + kindOf(ErrSelfApproval), "approve/" + kindOf(ErrConflict), "review/" + kindOf(ErrSelfApproval), "run/" + kindOf(ErrPrerequisiteFailed), "publish/" + kindOf(ErrSelfApproval), "publish/" + kindOf(ErrReviewStale), "publish/" + kindOf(ErrRunUnreviewed),
 		"publish/" + kindOf(ErrConflict), "publish/" + kindOf(ErrRejected), "withdraw/" + kindOf(ErrInvalid), "withdraw/" + kindOf(ErrConflict)} {
 		least[key] = 15
+	}
+	for key, floor := range map[string]int{"propose/ok": 10, "propose/" + kindOf(ErrConflict): 2, "settle/" + kindOf(ErrSelfApproval): 4, "publish/" + kindOf(ErrChargebackOverlap): 3} {
+		least[key] = floor
 	}
 	keys := make([]string, 0, len(least))
 	for key := range least {
@@ -849,7 +1061,7 @@ func TestConcurrentUse(t *testing.T) {
 		for twice := 0; twice < 2; twice++ {
 			for position := 4; position >= 1; position-- {
 				work(func() {
-					if _, err := r.StageChunk("ws1", "shared-1", 1, "run", position, weights[position-1]); err != nil {
+					if _, err := r.StageChunk("ws1", "shared-1", 1, "run", position, weights[position-1], "starter"); err != nil {
 						t.Errorf("chunk %d: %v", position, err)
 					}
 				})
@@ -857,7 +1069,7 @@ func TestConcurrentUse(t *testing.T) {
 		}
 		for sealer := 0; sealer < 3; sealer++ {
 			work(func() {
-				state, err := r.Seal("ws1", "shared-1", 1, "run")
+				state, err := r.Seal("ws1", "shared-1", 1, "run", "starter")
 				if err == nil && state != Sealed {
 					t.Errorf("sealed as %s", state)
 				}
@@ -888,16 +1100,17 @@ func TestConcurrentUse(t *testing.T) {
 		}
 		begin = make(chan struct{})
 		published := make([]error, 2)
-		work(func() { _, published[0] = r.Publish("ws1", "shared-1", 1, "run", approved) })
-		work(func() { _, published[1] = r.Publish("ws1", "shared-1", 2, "rival", approved) })
+		runApproval, rivalApproval := h.approved(1, "run"), h.approved(2, "rival")
+		work(func() { _, published[0] = r.Publish("ws1", "shared-1", 1, "run", runApproval) })
+		work(func() { _, published[1] = r.Publish("ws1", "shared-1", 2, "rival", rivalApproval) })
 		close(begin)
 		group.Wait()
-		if (published[0] == nil) == (published[1] == nil) || (published[0] != nil && published[0] != ErrRejected) || (published[1] != nil && published[1] != ErrRejected) {
+		if (published[0] == nil) == (published[1] == nil) || (published[0] != nil && published[0] != ErrChargebackOverlap) || (published[1] != nil && published[1] != ErrChargebackOverlap) {
 			t.Fatalf("round %d: two chargeback runs of one period: %v %v", round, published[0], published[1])
 		}
 		const winner, version = "run", 1
 		if published[1] == nil {
-			if err := r.Withdraw("ws1", "shared-1", 2, "rival", ByOperator); err != nil {
+			if err := r.Withdraw("ws1", "shared-1", 2, "rival", ByOperator, "operator-1"); err != nil {
 				t.Fatal(err)
 			}
 			h.publish(1, "run")
@@ -937,7 +1150,7 @@ func TestConcurrentUse(t *testing.T) {
 					t.Errorf("run: %v", err)
 				}
 			}
-			if err := r.Withdraw("ws1", "shared-1", version, winner, EnteredInError); err != nil {
+			if err := r.Withdraw("ws1", "shared-1", version, winner, EnteredInError, "operator-1"); err != nil {
 				t.Errorf("withdraw: %v", err)
 			}
 		})

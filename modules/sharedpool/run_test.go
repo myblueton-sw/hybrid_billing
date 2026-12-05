@@ -41,7 +41,7 @@ func TestTheCasesOfTheAcceptance(t *testing.T) {
 	h.run(1, "below", Chargeback, 2)
 	h.stage(1, "below", 1, w("org-a", Organization, "60.0"))
 	before := h.r.dump()
-	wantErr(t, second(h.r.Seal("ws1", "shared-1", 1, "below")), ErrRejected, "a run with a chunk missing")
+	wantErr(t, second(h.r.Seal("ws1", "shared-1", 1, "below", "starter")), ErrRejected, "a run with a chunk missing")
 	h.unchanged(before, "a refused seal")
 	h.stage(1, "below", 2, w("org-b", Organization, "25"))
 	if state := h.seal(1, "below"); state != Sealed {
@@ -69,21 +69,36 @@ func TestTheCasesOfTheAcceptance(t *testing.T) {
 	if view := z.view(1, "zero"); view.Hold != ZeroDenominator || view.WeightSum != "0" || view.Denominator != "" || view.State != Held {
 		t.Fatalf("%+v", view)
 	}
-	wantErr(t, second(z.r.Publish("ws1", "shared-1", 1, "zero", approved)), ErrRejected, "a held run")
+	wantErr(t, second(z.r.Publish("ws1", "shared-1", 1, "zero", Approval{Approver: "reviewer", Digest: "d"})), ErrRejected, "a held run")
 	wantErr(t, second(z.r.Shares("ws1", "shared-1", 1, "zero", "", 4)), ErrRejected, "a held run has no share")
-	for _, bad := range []Alternative{{Reference: "r", Bearer: MSP}, {Approver: "a", Bearer: MSP}, {Approver: "a", Reference: "r"}, {Approver: "a", Reference: "r", Bearer: Organization}, {Approver: "a b", Reference: "r", Bearer: MSP}} {
-		wantErr(t, second(z.r.Settle("ws1", "shared-1", 1, "zero", bad)), ErrInvalid, "an alternative")
+	for _, bad := range []Settlement{{Bearer: MSP}, {Reference: "r"}, {Reference: "r", Bearer: Organization}, {Reference: "r b", Bearer: MSP}, {Step: "other", Reference: "r", Bearer: MSP}} {
+		wantErr(t, second(z.r.ProposeSettle("ws1", "shared-1", 1, "zero", bad, "proposer")), ErrInvalid, "an alternative")
 	}
-	alternative := Alternative{Approver: "approver-2", Reference: "decision-7", Bearer: Unattributed}
-	if state, err := z.r.Settle("ws1", "shared-1", 1, "zero", alternative); err != nil || state != Sealed {
+	wantErr(t, second(z.r.ProposeSettle("ws1", "shared-1", 1, "zero", Settlement{Reference: "r", Bearer: MSP}, "a b")), ErrInvalid, "an actor")
+	wantErr(t, second(z.r.ProposeSettle("ws1", "shared-1", 1, "zero", Settlement{Reference: "r", Bearer: Unattributed}, "proposer")), ErrRejected, "another bearer that is not stated as a deviation")
+	wantErr(t, second(z.r.ProposeSettle("ws1", "shared-1", 1, "zero", Settlement{Reference: "r", Bearer: MSP, Deviation: true}, "proposer")), ErrRejected, "the spec's bearer stated as a deviation")
+	wantErr(t, second(z.r.ProposeSettle("ws1", "shared-1", 1, "zero", Settlement{Step: Direct, Reference: "r", Bearer: MSP}, "proposer")), ErrRejected, "a step the run does not hold")
+	wantErr(t, second(z.r.ApproveSettle("ws1", "shared-1", 1, "zero", "checker")), ErrRejected, "nothing proposed")
+	settlement := Settlement{Reference: "decision-7", Bearer: Unattributed, Deviation: true}
+	if state, err := z.r.ProposeSettle("ws1", "shared-1", 1, "zero", settlement, "proposer"); err != nil || state != Held {
 		t.Fatal(state, err)
 	}
+	if view := z.view(1, "zero"); view.Pending == nil || *view.Pending != (Alternative{Settlement: settlement, Proposer: "proposer"}) || view.State != Held {
+		t.Fatalf("a proposal alone settles nothing: %+v", view)
+	}
+	wantErr(t, second(z.r.ProposeSettle("ws1", "shared-1", 1, "zero", settlement, "checker")), ErrConflict, "the same proposal by another person")
+	wantErr(t, second(z.r.ApproveSettle("ws1", "shared-1", 1, "zero", "proposer")), ErrSelfApproval, "the proposer approves")
+	if state, err := z.r.ApproveSettle("ws1", "shared-1", 1, "zero", "checker"); err != nil || state != Sealed {
+		t.Fatal(state, err)
+	}
+	alternative := Alternative{Settlement: settlement, Proposer: "proposer", Approver: "checker"}
 	before = z.r.dump()
-	if state, err := z.r.Settle("ws1", "shared-1", 1, "zero", alternative); err != nil || state != Sealed {
+	if state, err := z.r.ApproveSettle("ws1", "shared-1", 1, "zero", "checker"); err != nil || state != Sealed {
 		t.Fatal(state, err)
 	}
-	wantErr(t, second(z.r.Settle("ws1", "shared-1", 1, "zero", alter(alternative, func(a *Alternative) { a.Bearer = MSP }))), ErrConflict, "another alternative")
-	if state, err := z.r.Seal("ws1", "shared-1", 1, "zero"); err != nil || state != Sealed {
+	wantErr(t, second(z.r.ApproveSettle("ws1", "shared-1", 1, "zero", "other")), ErrRejected, "a second approval by another person")
+	wantErr(t, second(z.r.ProposeSettle("ws1", "shared-1", 1, "zero", settlement, "proposer")), ErrRejected, "a proposal for a sealed run")
+	if state, err := z.r.Seal("ws1", "shared-1", 1, "zero", "starter"); err != nil || state != Sealed {
 		t.Fatal(state, err)
 	}
 	z.unchanged(before, "repeats of a settlement")
@@ -92,11 +107,11 @@ func TestTheCasesOfTheAcceptance(t *testing.T) {
 		t.Fatalf("a settled run: %s", got)
 	}
 	view = z.view(1, "zero")
-	if got := sums(view); got != "published amount=1000000 denominator= residual=1000000(recorded_alternative) organization=0 unattributed=1000000" || *view.Alternative != alternative || view.Hold != ZeroDenominator {
-		t.Fatal(got)
+	if got := sums(view); got != "published amount=1000000 denominator= residual=1000000(recorded_alternative) organization=0 unattributed=1000000" || view.WeightSum != "0" || len(view.Settled) != 1 || view.Settled[0] != alternative || view.Pending != nil || view.Hold != ZeroDenominator {
+		t.Fatal(got, view)
 	}
-	view.Alternative.Bearer, view.ByBearer[Organization] = MSP, "9"
-	if again := z.view(1, "zero"); again.Alternative.Bearer != Unattributed || again.ByBearer[Organization] != "0" {
+	view.Settled[0].Bearer, view.ByBearer[Organization] = MSP, "9"
+	if again := z.view(1, "zero"); again.Settled[0].Bearer != Unattributed || again.ByBearer[Organization] != "0" {
 		t.Fatal("a view shares state")
 	}
 }
@@ -118,7 +133,7 @@ func TestPoolVersions(t *testing.T) {
 		"normalising without a bearer": func(s *Spec) { s.Capacity, s.Denominator, s.ResidualBearer = "", ByWeights, "" }, "the amount without a bearer": func(s *Spec) { s.Capacity, s.Denominator, s.ResidualBearer = "", ByAmount, "" },
 		"normalising for an organisation": func(s *Spec) { s.Capacity, s.Denominator, s.ResidualBearer = "", ByWeights, Organization },
 	} {
-		wantErr(t, h.r.OpenPool(alter(good, apply)), ErrInvalid, name)
+		wantErr(t, h.r.OpenPool(alter(good, apply), "opener"), ErrInvalid, name)
 	}
 	if h.r.dump() != "" {
 		t.Fatal("a refused pool wrote")
@@ -127,16 +142,16 @@ func TestPoolVersions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantErr(t, fine.OpenPool(alter(good, func(s *Spec) { s.Quantum, s.Amount = "0.0001", "0.00001" })), ErrInvalid, "five places under a profile that reads six")
-	wantErr(t, fine.OpenPool(alter(good, func(s *Spec) { s.Quantum, s.Amount = "0.0001", "7.00000" })), ErrInvalid, "five places that are zeros")
-	if err := fine.OpenPool(alter(good, func(s *Spec) { s.Quantum, s.Amount = "0.0001", "7.0000" })); err != nil {
+	wantErr(t, fine.OpenPool(alter(good, func(s *Spec) { s.Quantum, s.Amount = "0.0001", "0.00001" }), "opener"), ErrInvalid, "five places under a profile that reads six")
+	wantErr(t, fine.OpenPool(alter(good, func(s *Spec) { s.Quantum, s.Amount = "0.0001", "7.00000" }), "opener"), ErrInvalid, "five places that are zeros")
+	if err := fine.OpenPool(alter(good, func(s *Spec) { s.Quantum, s.Amount = "0.0001", "7.0000" }), "opener"); err != nil {
 		t.Fatalf("four places: %v", err)
 	}
 	coarse, err := NewRegistry(testLimits(), profileOf(t, 12, 2, 40), h.clock.read)
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantErr(t, coarse.OpenPool(alter(good, func(s *Spec) { s.Quantum = "0.001" })), ErrInvalid, "a quantum finer than the profile reads")
+	wantErr(t, coarse.OpenPool(alter(good, func(s *Spec) { s.Quantum = "0.001" }), "opener"), ErrInvalid, "a quantum finer than the profile reads")
 	for index, c := range [][2]string{{"1", "7"}, {"0.1", "7.5"}, {"0.01", "7.25"}, {"0.001", "7.125"}, {"0.0001", "7.0625"}, {"1", "0"}, {"0.01", "7.5"}} {
 		spec := alter(good, func(s *Spec) { s.Version, s.Quantum, s.Amount = index+1, c[0], c[1] })
 		spec.Pool = fmt.Sprintf("q%d", index/4)
@@ -156,7 +171,7 @@ func TestPoolVersions(t *testing.T) {
 		"the spelling of the amount": func(s *Spec) { s.Amount = "1000000.0"; s.Quantum = "0.1" }, "quantum": func(s *Spec) { s.Quantum = "0.1" }, "capacity": func(s *Spec) { s.Capacity = "101" },
 		"the spelling of the capacity": func(s *Spec) { s.Capacity = "100.0" }, "the bearer": func(s *Spec) { s.ResidualBearer = Unattributed }, "normalising": func(s *Spec) { s.Capacity, s.Denominator = "", ByWeights }, "the amount": func(s *Spec) { s.Capacity, s.Denominator = "", ByAmount },
 	} {
-		wantErr(t, h.r.OpenPool(alter(good, apply)), ErrConflict, name)
+		wantErr(t, h.r.OpenPool(alter(good, apply), "opener"), ErrConflict, name)
 	}
 	h.unchanged(before, "repeats and conflicts")
 	spec, err := h.r.Pool("ws1", "shared-1", 999999)
@@ -169,23 +184,26 @@ func TestPoolVersions(t *testing.T) {
 		want     error
 	}{{"ws2", "shared-1", 1, ErrNotFound}, {"ws1", "shared-2", 1, ErrNotFound}, {"ws1", "shared-1", 2, ErrNotFound}, {"", "shared-1", 1, ErrInvalid}, {"ws1", "", 1, ErrInvalid}, {"ws1", "shared-1", 0, ErrInvalid}} {
 		wantErr(t, second(h.r.Pool(c.ws, c.pool, c.number)), c.want, "pool")
-		wantErr(t, second(h.r.StartRun(c.ws, c.pool, c.number, RunSpec{ID: "r", Purpose: Showback, Chunks: 1})), c.want, "run")
+		wantErr(t, second(h.r.StartRun(c.ws, c.pool, c.number, RunSpec{ID: "r", Purpose: Showback, Chunks: 1}, "starter")), c.want, "run")
 		wantErr(t, second(h.r.Runs(c.ws, c.pool, c.number, "", 1)), c.want, "runs")
 		wantErr(t, second(h.r.Run(c.ws, c.pool, c.number, "r")), c.want, "a run")
-		wantErr(t, second(h.r.Seal(c.ws, c.pool, c.number, "r")), c.want, "seal")
-		wantErr(t, second(h.r.Publish(c.ws, c.pool, c.number, "r", approved)), c.want, "publish")
-		wantErr(t, second(h.r.Settle(c.ws, c.pool, c.number, "r", Alternative{Approver: "a", Reference: "r", Bearer: MSP})), c.want, "settle")
-		wantErr(t, h.r.Withdraw(c.ws, c.pool, c.number, "r", ByOperator), c.want, "withdraw")
+		wantErr(t, second(h.r.Seal(c.ws, c.pool, c.number, "r", "starter")), c.want, "seal")
+		wantErr(t, second(h.r.Publish(c.ws, c.pool, c.number, "r", shown)), c.want, "publish")
+		wantErr(t, second(h.r.ProposeSettle(c.ws, c.pool, c.number, "r", Settlement{Reference: "r", Bearer: MSP}, "proposer")), c.want, "propose")
+		wantErr(t, second(h.r.ApproveSettle(c.ws, c.pool, c.number, "r", "checker")), c.want, "settle")
+		wantErr(t, second(h.r.Review(c.ws, c.pool, c.number, "r", "reviewer")), c.want, "review")
+		wantErr(t, second(h.r.ReviewView(c.ws, c.pool, c.number, "r", "", 1)), c.want, "review view")
+		wantErr(t, h.r.Withdraw(c.ws, c.pool, c.number, "r", ByOperator, "operator-1"), c.want, "withdraw")
 		wantErr(t, second(h.r.Shares(c.ws, c.pool, c.number, "r", "", 1)), c.want, "shares")
 		wantErr(t, second(h.r.Chunk(c.ws, c.pool, c.number, "r", 1, "", 1)), c.want, "chunk")
-		wantErr(t, second(h.r.StageChunk(c.ws, c.pool, c.number, "r", 1, []Weight{w("a", MSP, "1")})), c.want, "stage")
+		wantErr(t, second(h.r.StageChunk(c.ws, c.pool, c.number, "r", 1, []Weight{w("a", MSP, "1")}, "starter")), c.want, "stage")
 	}
 	for index := 2; index <= 5; index++ {
 		h.pool(alter(good, func(s *Spec) { s.Version = index }))
 	}
-	wantErr(t, h.r.OpenPool(alter(good, func(s *Spec) { s.Version = 7 })), ErrLimit, "a seventh version")
+	wantErr(t, h.r.OpenPool(alter(good, func(s *Spec) { s.Version = 7 }), "opener"), ErrLimit, "a seventh version")
 	rows, err := h.r.Versions("ws1", "shared-1", 0, 4)
-	if err != nil || len(rows) != 4 || rows[0] != (VersionRow{Version: 1, Algorithm: allocation.ResidualAlgorithm, Currency: "KRW", PeriodStart: from, PeriodEnd: to}) || rows[3].Version != 4 {
+	if err != nil || len(rows) != 4 || rows[0] != (VersionRow{Version: 1, Algorithm: allocation.ResidualAlgorithm, Opener: "opener", Approver: "approver", Currency: "KRW", PeriodStart: from, PeriodEnd: to}) || rows[3].Version != 4 {
 		t.Fatalf("%+v %v", rows, err)
 	}
 	rows, err = h.r.Versions("ws1", "shared-1", 4, 4)
@@ -201,10 +219,10 @@ func TestPoolVersions(t *testing.T) {
 		h.pool(alter(good, func(s *Spec) { s.Pool = name }))
 	}
 	before = h.r.dump()
-	wantErr(t, h.r.OpenPool(alter(good, func(s *Spec) { s.Pool = "p4" })), ErrLimit, "a fourth pool")
-	wantErr(t, h.r.OpenPool(alter(good, func(s *Spec) { s.Amount = "1" })), ErrConflict, "a conflict before no room")
+	wantErr(t, h.r.OpenPool(alter(good, func(s *Spec) { s.Pool = "p4" }), "opener"), ErrLimit, "a fourth pool")
+	wantErr(t, h.r.OpenPool(alter(good, func(s *Spec) { s.Amount = "1" }), "opener"), ErrConflict, "a conflict before no room")
 	h.unchanged(before, "limits")
-	if err := h.r.OpenPool(alter(good, func(s *Spec) { s.WorkspaceID, s.Pool = "ws2", "p4" })); err != nil {
+	if err := h.r.OpenPool(alter(good, func(s *Spec) { s.WorkspaceID, s.Pool = "ws2", "p4" }), "opener"); err != nil {
 		t.Fatalf("limits are per workspace: %v", err)
 	}
 }

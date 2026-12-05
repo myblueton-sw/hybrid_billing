@@ -71,7 +71,7 @@ func randomStepCase(rnd *rand.Rand) stepCase {
 		step := Step{Kind: kind, Amount: decimalText(amount, quantum), ResidualBearer: stepBearers[3+rnd.Intn(2)]}
 		var weights []Weight
 		if kind == Common {
-			if rnd.Intn(2) == 0 {
+			if rnd.Intn(2) == 0 && len(made.kept) > 0 {
 				step.Key, step.Denominator = ProportionalToPrior, ByWeights
 			}
 		} else {
@@ -154,6 +154,15 @@ func proportionalWeights(rnd *rand.Rand, weights []Weight, amount *big.Rat) []We
 	return out
 }
 
+func (c stepCase) bearerOf(kind StepKind) (Bearer, bool) {
+	for _, step := range c.kept {
+		if step.spec.Kind == kind {
+			return step.spec.ResidualBearer, true
+		}
+	}
+	return "", false
+}
+
 func floorTo(value, quantum *big.Rat) *big.Rat {
 	units := new(big.Int).Quo(new(big.Int).Mul(value.Num(), quantum.Denom()), new(big.Int).Mul(value.Denom(), quantum.Num()))
 	return new(big.Rat).Mul(new(big.Rat).SetInt(units), quantum)
@@ -167,7 +176,7 @@ func decimalText(value, quantum *big.Rat) string {
 	return value.FloatString(places)
 }
 
-func modelSteps(c stepCase) (string, StepKind, []mShare) {
+func modelSteps(c stepCase, settled map[StepKind]Bearer) (string, StepKind, []mShare) {
 	var out []mShare
 	prior := map[string]*big.Rat{}
 	for _, step := range c.kept {
@@ -183,6 +192,19 @@ func modelSteps(c stepCase) (string, StepKind, []mShare) {
 			for target, sum := range prior {
 				weights = append(weights, Weight{Target: target, Bearer: Organization, Weight: sum.RatString()})
 			}
+		}
+		if bearer, found := settled[kind]; found {
+			var shares []mShare
+			for _, weight := range weights {
+				shares = append(shares, mShare{step: kind, target: weight.Target, bearer: weight.Bearer, weight: weight.Weight, amount: new(big.Rat), exact: new(big.Rat)})
+				if weight.Bearer == Organization && prior[weight.Target] == nil {
+					prior[weight.Target] = new(big.Rat)
+				}
+			}
+			shares = append(shares, mShare{step: kind, target: residualTarget, bearer: bearer, amount: step.amount, exact: step.amount, residual: true})
+			sort.Slice(shares, func(a, b int) bool { return shares[a].target < shares[b].target })
+			out = append(out, shares...)
+			continue
 		}
 		sum := new(big.Rat)
 		for _, weight := range weights {
@@ -254,7 +276,7 @@ func stageCase(t *testing.T, r *Registry, c stepCase, id string, rnd *rand.Rand)
 		cuts[step.spec.Kind] = cut(rnd, step.weights, 1+rnd.Intn(3))
 		declared = append(declared, StepChunks{step.spec.Kind, len(cuts[step.spec.Kind])})
 	}
-	if _, err := r.StartRun("ws1", "shared-1", 1, RunSpec{ID: id, Purpose: Showback, Steps: declared}); err != nil {
+	if _, err := r.StartRun("ws1", "shared-1", 1, RunSpec{ID: id, Purpose: Simulation, Steps: declared}, "starter"); err != nil {
 		t.Fatalf("%s: %v %+v", id, err, declared)
 	}
 	type piece struct {
@@ -273,7 +295,7 @@ func stageCase(t *testing.T, r *Registry, c stepCase, id string, rnd *rand.Rand)
 	})
 	rnd.Shuffle(len(pieces), func(a, b int) { pieces[a], pieces[b] = pieces[b], pieces[a] })
 	for _, part := range pieces {
-		if _, err := r.StageStep("ws1", "shared-1", 1, id, part.kind, part.position, part.weights); err != nil {
+		if _, err := r.StageStep("ws1", "shared-1", 1, id, part.kind, part.position, part.weights, "starter"); err != nil {
 			t.Fatalf("%s %s/%d: %v", id, part.kind, part.position, err)
 		}
 	}
@@ -290,32 +312,67 @@ func TestRandomStepVersionsAgainstABigRatModel(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := r.OpenPool(c.spec); err != nil {
+			if err := r.OpenPool(c.spec, "opener"); err != nil {
 				t.Fatalf("seed %d: %v %+v", seed, err, c.spec)
 			}
 			where := fmt.Sprintf("seed %d round %d", seed, round)
 			stageCase(t, r, c, "first", rnd)
-			state, err := r.Seal("ws1", "shared-1", 1, "first")
-			hold, holdStep, want := modelSteps(c)
-			view, _ := r.Run("ws1", "shared-1", 1, "first")
-			if hold != "" {
-				if err != nil || state != Held || view.Hold != hold || view.HoldStep != holdStep {
+			state, err := r.Seal("ws1", "shared-1", 1, "first", "starter")
+			settled := map[StepKind]Bearer{}
+			var hold string
+			var holdStep StepKind
+			var want []mShare
+			for {
+				hold, holdStep, want = modelSteps(c, settled)
+				view, _ := r.Run("ws1", "shared-1", 1, "first")
+				if hold != "" && (err != nil || state != Held || view.Hold != hold || view.HoldStep != holdStep) {
 					t.Fatalf("%s: model holds %s in %s, got %s %v %+v", where, hold, holdStep, state, err, view)
 				}
+				if hold != ZeroDenominator || rnd.Intn(4) == 0 {
+					break
+				}
+				spec, _ := c.bearerOf(holdStep)
+				settlement := Settlement{Step: holdStep, Bearer: spec, Reference: "decision-1"}
+				if rnd.Intn(3) == 0 {
+					settlement.Bearer, settlement.Deviation = map[Bearer]Bearer{MSP: Unattributed, Unattributed: MSP}[spec], true
+				}
+				if _, err := r.ProposeSettle("ws1", "shared-1", 1, "first", settlement, "proposer"); err != nil {
+					t.Fatalf("%s: %+v %v", where, settlement, err)
+				}
+				state, err = r.ApproveSettle("ws1", "shared-1", 1, "first", "checker")
+				settled[holdStep] = settlement.Bearer
+				reached["settled/"+string(holdStep)]++
+				if settlement.Deviation {
+					reached["settled/deviation"]++
+				}
+			}
+			if hold != "" {
 				reached["hold/"+hold]++
 				reached["hold/step/"+string(holdStep)]++
 				continue
 			}
 			if err != nil || state != Sealed {
-				t.Fatalf("%s: %s %v %+v", where, state, err, view)
+				t.Fatalf("%s: %s %v", where, state, err)
 			}
-			if _, err := r.Publish("ws1", "shared-1", 1, "first", Approval{}); err != nil {
+			if _, err := r.Publish("ws1", "shared-1", 1, "first", shown); err != nil {
 				t.Fatal(err)
 			}
 			checkStepShares(t, r, c, want, where, reached)
 			stageCase(t, r, c, "second", rnd)
-			r.Seal("ws1", "shared-1", 1, "second")
-			r.Publish("ws1", "shared-1", 1, "second", Approval{})
+			state, _ = r.Seal("ws1", "shared-1", 1, "second", "starter")
+			for state == Held {
+				view, _ := r.Run("ws1", "shared-1", 1, "second")
+				bearer, found := settled[view.HoldStep]
+				spec, _ := c.bearerOf(view.HoldStep)
+				if !found || view.Hold != ZeroDenominator {
+					t.Fatalf("%s: the second cut holds otherwise: %+v", where, view)
+				}
+				if _, err := r.ProposeSettle("ws1", "shared-1", 1, "second", Settlement{Step: view.HoldStep, Bearer: bearer, Reference: "decision-1", Deviation: bearer != spec}, "proposer"); err != nil {
+					t.Fatal(err)
+				}
+				state, _ = r.ApproveSettle("ws1", "shared-1", 1, "second", "checker")
+			}
+			r.Publish("ws1", "shared-1", 1, "second", shown)
 			first, _ := r.Run("ws1", "shared-1", 1, "first")
 			second, _ := r.Run("ws1", "shared-1", 1, "second")
 			if first.Digest == "" || first.Digest != second.Digest {
@@ -324,9 +381,12 @@ func TestRandomStepVersionsAgainstABigRatModel(t *testing.T) {
 			reached["p5"]++
 		}
 	}
-	least := map[string]int{"sealed": 800, "p5": 800, "p3/leftover": 3000, "p9": 200, "prior": 180, "i5/bound": 300, "hold/" + WeightNotKnown: 200, "hold/" + ZeroDenominator: 120, "hold/" + OverCapacity: 100, "hold/" + AttributionMismatch: 120, "hold/step/" + string(Common): 10}
+	least := map[string]int{"sealed": 800, "p5": 800, "p3/leftover": 3000, "p9": 200, "prior": 180, "i5/bound": 300, "hold/" + WeightNotKnown: 200, "hold/" + ZeroDenominator: 30, "hold/" + OverCapacity: 100, "hold/" + AttributionMismatch: 120, "hold/step/" + string(Common): 5, "settled/deviation": 30, "settled/" + string(Common): 10}
 	for _, kind := range stepOrder {
 		least["step/"+string(kind)] = 400
+		if kind != Common {
+			least["settled/"+string(kind)] = 15
+		}
 	}
 	for key, floor := range least {
 		if reached[key] < floor {

@@ -179,7 +179,7 @@ The marks follow [the HYB-199 design](../HYB-199/design.md) and [the HYB-215 des
 - For a classified version, `Spec.Amount` is the exact sum of the in-pool line costs, computed by `Classify` (4.3). A stated `Amount` that differs is refused `steps_do_not_add_up` (`ErrInvalid`). The amounts of the steps add up to it exactly.
 - A step whose classified amount is 0 is omitted.
 - The version records, per step, a digest of the classified line IDs and their amounts (I8).
-- A version without `Steps` keeps the HB-202 single-basis model, with weights staged by the caller. It can be used only by `simulation` runs.
+- A version without `Steps` keeps the HB-202 single-basis model, with weights staged by the caller. Recorded deviation (step 3 review, P2): versions without `Steps` may serve showback and chargeback once approved; until step 7 these carry caller-stated amounts and weights.
 
 **Runs and seal.**
 

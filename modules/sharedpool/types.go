@@ -14,7 +14,13 @@ var (
 	ErrLimit     = errors.New("a configured limit or bound is exceeded")
 	ErrSelfCheck = errors.New("a result failed its own check and nothing was written")
 
-	ErrStepsDoNotAddUp = fmt.Errorf("%w: steps_do_not_add_up", ErrInvalid)
+	ErrStepsDoNotAddUp    = fmt.Errorf("%w: steps_do_not_add_up", ErrInvalid)
+	ErrSelfApproval       = fmt.Errorf("%w: self_approval", ErrRejected)
+	ErrPrerequisiteFailed = fmt.Errorf("%w: prerequisite_failed", ErrRejected)
+	ErrRunUnreviewed      = fmt.Errorf("%w: run_unreviewed", ErrRejected)
+	ErrReviewStale        = fmt.Errorf("%w: review_stale", ErrRejected)
+	ErrChargebackOverlap  = fmt.Errorf("%w: chargeback_overlap", ErrRejected)
+	ErrShareInUse         = fmt.Errorf("%w: share_in_use", ErrRejected)
 )
 
 const (
@@ -118,6 +124,15 @@ type Spec struct {
 	Denominator    Denominator
 	ResidualBearer Bearer
 	Steps          []Step
+	Inputs         Inputs
+}
+
+type Inputs struct {
+	CountKey string
+	Run      string
+	Manifest string
+	Revision string
+	Target   string
 }
 
 type Purpose string
@@ -134,10 +149,11 @@ type StepChunks struct {
 }
 
 type RunSpec struct {
-	ID      string
-	Purpose Purpose
-	Chunks  int
-	Steps   []StepChunks
+	ID         string
+	Purpose    Purpose
+	Chunks     int
+	Steps      []StepChunks
+	Statements []string
 }
 
 type Weight struct {
@@ -169,15 +185,34 @@ const (
 	RecordedAlternative = "recorded_alternative"
 )
 
-type Alternative struct {
-	Approver  string
-	Reference string
+type Settlement struct {
+	Step      StepKind
 	Bearer    Bearer
+	Reference string
+	Deviation bool
+}
+
+type Alternative struct {
+	Settlement
+	Proposer string
+	Approver string
+}
+
+type RunRef struct {
+	Version int
+	Run     string
 }
 
 type Approval struct {
-	Approver  string
-	Reference string
+	Approver   string
+	Digest     string
+	Supersedes RunRef
+}
+
+type Review struct {
+	Run      string
+	Digest   string
+	Reviewer string
 }
 
 type WithdrawReason string
@@ -185,6 +220,7 @@ type WithdrawReason string
 const (
 	EnteredInError WithdrawReason = "entered_in_error"
 	ByOperator     WithdrawReason = "operator"
+	Superseded     WithdrawReason = "superseded"
 )
 
 type StepView struct {
@@ -214,10 +250,16 @@ type RunView struct {
 	WeightSum      string
 	Amount         string
 	Denominator    string
-	Alternative    *Alternative
+	Starter        string
+	Statements     []string
+	Pending        *Alternative
+	Settled        []Alternative
+	Review         Review
 	Approval       Approval
 	WasPublished   bool
 	WithdrawReason WithdrawReason
+	Withdrawer     string
+	SupersededBy   RunRef
 	Started        time.Time
 	Changed        time.Time
 	ByBearer       map[Bearer]string
@@ -256,6 +298,25 @@ type TotalPage struct {
 	Sequence uint64
 }
 
+type Difference struct {
+	Target     string
+	Amount     string
+	Current    string
+	Difference string
+}
+
+type ReviewPage struct {
+	Items       []Share
+	More        bool
+	Digest      string
+	HoldStep    StepKind
+	Settled     []Alternative
+	Review      Review
+	Current     RunRef
+	Differences []Difference
+	Sequence    uint64
+}
+
 type WeightPage struct {
 	Items []Weight
 	More  bool
@@ -264,6 +325,8 @@ type WeightPage struct {
 type VersionRow struct {
 	Version     int
 	Algorithm   string
+	Opener      string
+	Approver    string
 	Currency    string
 	PeriodStart time.Time
 	PeriodEnd   time.Time

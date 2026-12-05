@@ -380,7 +380,11 @@ func (c *Compiled) read(line Line) (*entry, bool) {
 }
 
 func (c *Compiled) Rate(lines []Line) (Result, error) {
-	if c == nil || !c.profile.Valid() {
+	return c.RateIn(Period{}, lines)
+}
+
+func (c *Compiled) RateIn(period Period, lines []Line) (Result, error) {
+	if c == nil || !c.profile.Valid() || (period != Period{} && !period.valid()) || (period == Period{} && len(c.aliases) > 0) {
 		return Result{}, ErrInvalid
 	}
 	if len(lines) > c.limits.Lines {
@@ -390,6 +394,9 @@ func (c *Compiled) Rate(lines []Line) (Result, error) {
 	seen := map[string]bool{}
 	for _, line := range lines {
 		made, formed := c.read(line)
+		if formed && line.Outcome != "" && (!outcomes[line.Outcome] || len(c.sellable) == 0) {
+			formed = false
+		}
 		if !formed || seen[line.ID] {
 			return Result{}, ErrInvalid
 		}
@@ -397,6 +404,7 @@ func (c *Compiled) Rate(lines []Line) (Result, error) {
 		entries = append(entries, made)
 	}
 	sort.Slice(entries, func(a, b int) bool { return entries[a].line.ID < entries[b].line.ID })
+	entries, gone := c.alias(period, entries)
 	entries, netted, err := c.net(entries)
 	if err != nil {
 		return Result{}, err
@@ -408,8 +416,17 @@ func (c *Compiled) Rate(lines []Line) (Result, error) {
 		out.Excluded = append(out.Excluded, Excluded{Line: line, Reason: reason})
 		reasons[reason]++
 	}
+	for _, line := range lines {
+		if gone[line.ID] {
+			exclude(line.ID, AliasNotEffective)
+		}
+	}
 	members := map[*rule][]*entry{}
 	for _, made := range entries {
+		if made.line.Outcome != "" && !c.sellable[made.line.Outcome] {
+			out.NotSold = append(out.NotSold, Unsold{Line: made.line.ID, Outcome: made.line.Outcome})
+			continue
+		}
 		switch held := c.match(made.line); {
 		case !held.admits(made.line.Class, c.eligible[made.line.Class]):
 			exclude(made.line.ID, ClassNotEligible)
@@ -515,7 +532,7 @@ func (c *Compiled) Rate(lines []Line) (Result, error) {
 	sort.Slice(out.Excluded, func(a, b int) bool { return out.Excluded[a].Line < out.Excluded[b].Line })
 	sort.Slice(out.Covered, func(a, b int) bool { return out.Covered[a].Line < out.Covered[b].Line })
 	sort.Slice(out.Basis, func(a, b int) bool { return out.Basis[a].Line < out.Basis[b].Line })
-	for _, reason := range []string{ClassNotEligible, NoRule, CostNotKnown, QuantityNotKnown, RuleHeld} {
+	for _, reason := range []string{ClassNotEligible, NoRule, CostNotKnown, QuantityNotKnown, AliasNotEffective, RuleHeld} {
 		if reasons[reason] > 0 {
 			out.Exclusions = append(out.Exclusions, Count{Reason: reason, Lines: reasons[reason]})
 		}

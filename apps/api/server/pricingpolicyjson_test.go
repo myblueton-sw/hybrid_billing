@@ -178,3 +178,28 @@ func TestPricingPolicyRefusesInclusionsUntilCapture(t *testing.T) {
 		t.Fatal("a proposal with inclusions stored", err)
 	}
 }
+
+func TestPricingPolicyRefusesAliasesAndOutcomesUntilCapture(t *testing.T) {
+	aliases := policyHTTPSpec()
+	aliases.Policy.Aliases = []rating.Alias{{Alias: "gpt-latest", Key: "gpt-4o"}}
+	sellable := policyHTTPSpec()
+	sellable.Policy.Sellable = []string{"succeeded"}
+	for name, spec := range map[string]pricingpolicy.Spec{"aliases": aliases, "sellable outcomes": sellable} {
+		if _, err := parsePricingSpec(policySpecText(t, spec), SampleWorkspace); !errors.Is(err, pricingpolicy.ErrInvalid) {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	f, maker, _, spec, _ := policyHTTPWorld(t)
+	prepared := policyRead(f, maker, "prepare", "alias-policy", map[string]string{"spec": spec})
+	if prepared.status != 200 {
+		t.Fatal(prepared.raw)
+	}
+	for name, value := range map[string]pricingpolicy.Spec{"aliases": aliases, "sellable outcomes": sellable} {
+		text := policySpecText(t, value)
+		f.code(t, "prepare with "+name, policyRead(f, maker, "prepare", "alias-policy", map[string]string{"spec": text}), 422, string(commands.InvalidRequest))
+		f.code(t, "propose with "+name, f.runWith(maker, prepared.body["result_revision"].(string), "pricing_policy.propose", "alias-policy", policyProposalFields(prepared, text)), 422, string(commands.InvalidRequest))
+	}
+	if _, err := f.s.chargeProducer.pricingPolicies.Record(SampleWorkspace, "alias-policy"); !errors.Is(err, pricingpolicy.ErrNotFound) {
+		t.Fatal("a proposal with aliases or outcomes stored", err)
+	}
+}

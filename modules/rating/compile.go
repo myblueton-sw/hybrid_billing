@@ -54,6 +54,8 @@ type Compiled struct {
 	byGroup   map[string]*rule
 	contract  *rule
 	included  map[Inclusion]*rule
+	aliases   map[string][]Alias
+	sellable  map[string]bool
 	fallback  *rule
 }
 
@@ -274,7 +276,7 @@ func compile(profile decimal.Profile, limits Limits, policy Policy, formulas map
 		return nil, ErrInvalid
 	}
 	made := &Compiled{profile: profile, limits: limits, policy: policy, scale: quantum.Scale(), eligible: map[Class]bool{}, bySKU: map[string]*rule{}, byService: map[string]*rule{}, byGroup: map[string]*rule{}}
-	made.policy.Eligible, made.policy.Rules = nil, nil
+	made.policy.Eligible, made.policy.Rules, made.policy.Aliases, made.policy.Sellable = nil, nil, nil, nil
 	switch policy.Path {
 	case Direct:
 		if len(policy.Eligible) != 0 {
@@ -326,6 +328,9 @@ func compile(profile decimal.Profile, limits Limits, policy Policy, formulas map
 		made.rules = append(made.rules, entry)
 	}
 	if err := made.include(); err != nil {
+		return nil, err
+	}
+	if err := made.readAliases(policy); err != nil {
 		return nil, err
 	}
 	sort.Slice(made.rules, func(a, b int) bool { return made.rules[a].spec.ID < made.rules[b].spec.ID })

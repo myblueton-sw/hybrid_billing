@@ -184,6 +184,10 @@ func (s *chargeCandidates) capture(in chargeInput) (chargeCandidate, error) {
 	if len(s.records) >= 1000 {
 		return chargeCandidate{}, errCandidateLimit
 	}
+	schema := candidateSchema(copied)
+	if ratingMembers(copied) && schema != "hb_charge_candidate_v10" {
+		return chargeCandidate{}, errCandidateInvalid
+	}
 	result, err := rateCandidateInput(copied)
 	if err != nil {
 		return chargeCandidate{}, err
@@ -191,8 +195,7 @@ func (s *chargeCandidates) capture(in chargeInput) (chargeCandidate, error) {
 	if copied.Normalized.Pricing != nil && (!result.NoRuleHeld || len(result.Excluded) != 0) {
 		return chargeCandidate{}, errCandidateInvalid
 	}
-	schema := candidateSchema(copied)
-	if (len(result.Basis) > 0 || includesAny(copied.Policy)) && schema != "hb_charge_candidate_v10" {
+	if len(result.Basis) > 0 && schema != "hb_charge_candidate_v10" {
 		return chargeCandidate{}, errCandidateInvalid
 	}
 	envelope, err := json.Marshal(chargeEnvelope{Schema: schema, Input: copied, Result: result})
@@ -250,9 +253,17 @@ func candidateSchema(in chargeInput) string {
 	return "hb_charge_candidate_v5"
 }
 
-func includesAny(policy rating.Policy) bool {
-	for _, rule := range policy.Rules {
+func ratingMembers(in chargeInput) bool {
+	if len(in.Policy.Aliases) > 0 || len(in.Policy.Sellable) > 0 {
+		return true
+	}
+	for _, rule := range in.Policy.Rules {
 		if len(rule.Includes) > 0 {
+			return true
+		}
+	}
+	for _, line := range in.Lines {
+		if line.Outcome != "" {
 			return true
 		}
 	}

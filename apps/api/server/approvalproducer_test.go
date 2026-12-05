@@ -347,3 +347,41 @@ func TestChargeCandidateRefusesInclusionsBeforeV10(t *testing.T) {
 		t.Fatalf("a v7 candidate with inclusions captured: %v", err)
 	}
 }
+
+func TestChargeCandidateRefusesAliasesAndOutcomesBeforeV10(t *testing.T) {
+	for name, apply := range map[string]func(*chargeInput){
+		"aliases":                    func(in *chargeInput) { in.Policy.Aliases = []rating.Alias{{Alias: "gpt-latest", Key: "gpt-4o"}} },
+		"sellable outcomes":          func(in *chargeInput) { in.Policy.Sellable = []string{"succeeded"} },
+		"an outcome on a line":       func(in *chargeInput) { in.Lines[0].Outcome = "succeeded" },
+		"outcomes sold and not sold": func(in *chargeInput) { in.Policy.Sellable, in.Lines[0].Outcome = []string{"succeeded"}, "failed" },
+	} {
+		var store chargeCandidates
+		in := candidateFixture()
+		apply(&in)
+		if _, err := store.capture(in); !errors.Is(err, errCandidateInvalid) {
+			t.Fatalf("%s captured before v10: %v", name, err)
+		}
+		if _, err := store.read("workspace", "run"); !errors.Is(err, errCandidateMissing) {
+			t.Fatalf("%s: a refused candidate stored: %v", name, err)
+		}
+	}
+	f, maker, _, fields := captureHTTPWorld(t, true)
+	f.ok(t, "capture", policyMutate(f, maker, "capture", "governed-sold", fields), "captured", "")
+	value, err := f.s.chargeProducer.candidates.read(SampleWorkspace, "governed-sold")
+	if err != nil {
+		t.Fatal(err)
+	}
+	governed := value.Envelope.Input
+	governed.ID = "sold-v7"
+	governed.Policy.Sellable = []string{"succeeded"}
+	for index := range governed.Lines {
+		governed.Lines[index].Outcome = "succeeded"
+	}
+	if result, err := rateCandidateInput(governed); err != nil || !result.NoRuleHeld || len(result.Excluded) != 0 || len(result.NotSold) != 0 || candidateSchema(governed) != "hb_charge_candidate_v7" || !validCandidateInput(governed) {
+		t.Fatalf("the governed fixture does not reach the backstop: %+v %v", result, err)
+	}
+	other := &chargeCandidates{}
+	if _, err := other.capture(governed); !errors.Is(err, errCandidateInvalid) || len(other.records) != 0 {
+		t.Fatalf("a v7 candidate with outcomes captured: %v", err)
+	}
+}

@@ -723,3 +723,76 @@ Independent financial, tenant and DBA review of 8a8b6e4b: APPROVE WITH CONDITION
 3. C3. One content per (workspace, `Policy.ID`, `Version`) for v2 policy and template records, as in v1.
 4. C4. The public-contract table lists the new types, the `Cycles` interface, the constants, `Number`, the error mapping and `Prepare`.
 5. C5. The residuals and the step 6b pins above.
+
+# Step 6b. Registry journal operations and restore
+
+Author's verification on 2026-12-05, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb2056b`, branch `feat/HYB-205-step6b` from main `c0666a50`. Design: [design.md](design.md) 4.6 (`Op` and `Restore`), 4.8 and 7.3 (6b); the step 6a section "What step 6b must pin". Pattern: the HYB-215 step 3 claims journal (`modules/claims/journal.go`). Review class: DBA.
+
+## Change
+
+- **Op.** One `Op` per successful write, with `kind`, `at` (the registry's instant), `workspace` and `actor`, and per kind: `propose` (identifier, reason, `spec`, the recorded `target`, the resulting `digest`); `draft` (identifier, reason, the caller's `draft`, the recorded `target` for a policy, the resulting `digest`); `approve` (identifier, reason, `digest`, and for a version the `predecessor` reference, its new `until` and its `superseded_by`); `revoke` (identifier, reason, `digest`); `link` (`scope`, `run`, `live`, the resolved `binding` reference). Members are `omitzero`. A repeat that changes nothing writes no `Op`.
+- **Judge, record, apply.** Every write judges fully, builds its `Op`, hands it to the `Recorder`, and changes memory only after the recorder accepts. `ErrNotRecorded` from the recorder refuses the write and leaves the registry usable; any other recorder error fails the registry closed: that write and every later write answer `ErrJournal`, reads continue. The approval and the predecessor's `Superseded` state, `Until` and `SupersededBy` are applied together under one lock after one `Op`, and the predecessor fields are taken from that `Op`.
+- **Restore(ops, recorder).** Only once and only on a registry without records (reads before it are allowed): otherwise `ErrConflict`; a nil recorder is `ErrInvalid`. Each `Op` instant becomes the registry clock, so the existing clock rule refuses a missing, non-UTC or earlier instant; the `Op` is replayed through the same public write, which rebuilds its `Op` at record time; the rebuilt `Op` must be byte-identical (canonical JSON) to the stored one, and the write must succeed and change state. Then the stored invariants are checked. Any failure answers `ErrConfig` naming the record and leaves the registry failed, so it takes no writes. After success the recorder is attached.
+- **Ports: never asked again.** During replay no port is called: authority, `Targets`, `Cycles` and `Formulas` checks are skipped, the clock is the `Op` instant. Where a write stored a port answer in its record (the proposal `Target`), replay takes it from the `Op`; checks whose answer was only a yes (authority, approval-time target, period starts, one billing period, formula binding) are not repeated, because the `Op` exists only after they said yes. Deterministic checks are repeated: form, guards, composition, digests, timing against the `Op` instant, overlap and binding conflicts, link rules, limits, and `rating.Compile` for policies without a formula rule.
+- **DecodeOp** is strict: unknown members at any depth, trailing data or a non-object are `ErrInvalid`.
+- **Stored invariants checked on restore** (`verify.go`): records and links within the limit; key equal to (workspace, proposal identifier); schema and digest of the proposal; proposal instant set, approver not the proposer, approval not before the proposal, revocation only after an approval; the state machine (pending without decisions or window; approved with an approval only; superseded with an approval, `Until` and `SupersededBy`; revoked with approval and revocation; no other state); a v1 record without any v2 member; v2 kind known, `Number` 1 exactly when nothing is superseded; unique (workspace, family, number) among approved records and first versions; at most one approved successor per record, and `SupersededBy` naming it with its number and digest and its `From` equal to `Until` inside the old window; predecessor of the same kind, family and scope with number one less and matching digest; template reference to a template with matching number and digest; one content per (workspace, `Policy.ID`, `Version`) for policies and templates; no two in-force policies of one contract and no two in-force bindings of one contract and billing profile or sharing a provider account for one period; unique link (workspace, run, from, to), no run linked twice for overlapping periods, and each link naming an approved binding of its scope by number and digest, inside its window, holding its account.
+
+## Deviations and decisions
+
+1. Uniqueness of (workspace, family, number) holds for approved records (and for first versions); two pending proposals may compete for one successor number, as step 6a allows, and only one can be approved. Making it unique at propose would let an abandoned pending successor block its family, because there is no withdrawal.
+2. Authority is not asked during replay either, so a later role change does not stop a restart.
+3. Writes check the failed state first, so a failed registry answers `ErrJournal` before authority or port checks.
+4. A dropped independent record or a changed actor on a proposal or link is not detectable by replay; journal integrity (checksums, truncation) is the server journal's job in step 7a.
+5. Restore needs neither the cycles nor the formulas port to be bound.
+
+## Public-contract changes
+
+| Item | Change | Encoding |
+| --- | --- | --- |
+| `Op`, `OpPropose`, `OpDraft`, `OpApprove`, `OpRevoke`, `OpLink` | New | snake-case members, `omitzero`; nested proposal types keep their Go names; pinned in `journal_format_test.go` |
+| `Recorder`, `Restore`, `Failed`, `DecodeOp` | New | |
+| `ErrJournal`, `ErrNotRecorded`, `ErrConfig` | New | |
+| Every write | May answer `ErrJournal` or `ErrNotRecorded` once a recorder is attached | Unchanged without a recorder |
+
+## Tests
+
+| File | Content |
+| --- | --- |
+| `journal_test.go` | Every kind (v1 proposal, template, composed policy, successor, binding, link, two revocations) restores to byte-identical reads with zero port calls, and the approval `Op` carries the predecessor reference, `Until` and `SupersededBy`; restore under a smaller limit is `ErrConfig`; a formula-bound record replays without the formulas port, and a record that passes the form but not `rating.Compile` is refused; restore without the cycles and formulas ports; a second restore after a failed one is refused; 24 broken journals (repeats, earlier, local and missing times, unknown kind, another workspace, digests, target changed, missing or extra, missing payloads, predecessor and successor changed, linked binding changed, revocation before its approval, approval by the proposer, a dropped dependency) are `ErrConfig`, leave the registry failed and refuse later writes; restore preconditions; every write refused by `ErrNotRecorded` leaves the registry unchanged, a failed recorder closes it, and the journal still restores to the live state; strict decoding |
+| `journal_format_test.go` | All 13 `Op` encodings of the scripted history, decoded and re-encoded byte-identically; a v1 record encodes none of the v2 members, a superseded v2 record encodes them, a binding encodes its mapping, a link and a plain approval encode no optional member |
+| `journal_verify_test.go` | 50 corruptions of a live state, each found by the invariant check with the expected message, so no check is masked by another |
+| `journal_property_test.go` | 4,000 seeded histories of 10 to 39 random steps over v1 proposals, policy, template and binding drafts with successors, approvals (some by the proposer), revocations and links: the restore equals the live registry with no port call; a random prefix restores; a duplicated record, a swap that puts a later record first, another workspace and another digest are each `ErrConfig`. Reach floors on every outcome and on supersessions of each kind |
+
+The step 6a pin of the v1 digest (`1fc8d200…0446`) is unchanged.
+
+## Commands run
+
+| Command | Result |
+| --- | --- |
+| `gofmt -l modules/pricingpolicy` | PASS (no output) |
+| `go vet ./modules/pricingpolicy/` | PASS |
+| `GOOS=linux GOARCH=386 go vet ./modules/pricingpolicy/` | PASS |
+| `go test -race -count=1 ./modules/pricingpolicy` | PASS |
+| `git diff --check origin/main` | PASS |
+
+## Hand mutants
+
+Applied one at a time and restored (`mut2056b.py` in the author's scratchpad); 76 of 77 were caught: replay not compared; recorder failure not closing or `ErrNotRecorded` closing; restore twice or over records; unused records accepted; halt not failing; each port (authority, targets at propose and at approve, formulas, cycles, period) asked during replay; formula-bound records compiled without the port; replay skipping compile; the failed state not closing writes; lax or trailing decoding; the replay clock; each write ignoring its recorder or recording a wrong `Op` (propose, draft target, approve predecessor, revoke, link); replay needing the cycles port; and weakenings of each single invariant check in `verify.go`. The survivor removes the invariant check after replay: every invariant is also enforced by the writes that replay goes through, so no journal reaches the check with a broken state; it stays as the backstop the design asks for and is tested directly by `journal_verify_test.go`.
+
+## Not verified
+
+The independent DBA review; operating systems other than macOS; the server journal file, settings record and restart (step 7a).
+
+## Step 6b review outcome
+
+Independent DBA and financial review of 46608c9b: APPROVE WITH CONDITIONS, no pre-merge change. Every 6a pin is met: the approve op carries the predecessor reference, `Until` and `SupersededBy` and is applied atomically; no port is re-asked on replay and the one port answer that becomes state (the proposal target) comes from the op and is covered by the digest; persisted keys, link uniqueness, one content per policy identifier and version and the state machine are verified. Deviation 1 is accepted, with a residual: a pending proposal has no withdrawal and stays against the record limit (later withdraw or expire item). The `verify` survivor is equivalent and stays as a regression guard. Optional hardening not taken: compiling formula policies on replay with a permissive resolver, and a stricter `Restore` precondition; condition 2 below covers the latter.
+
+Conditions for step 7a:
+
+1. `appendjournal` with the hash chain and head anchor detects a dropped or edited record and truncation; `DropTorn` only for the final torn line; `DecodeOp` with a kind check; on `ErrConfig` reads and writes answer 503.
+2. At startup the ports are bound, then `Restore(ops, recorder)` runs with a non-nil recorder before any read or write, even for an empty journal.
+3. The recorder appends and syncs synchronously with no callback and no retry, admits the largest op (a full draft, or a binding with all accounts), refuses before writing as `ErrNotRecorded`, and reports `ErrJournal` as an unknown outcome.
+4. A command writing the pricing registry together with another journal keeps one order under the domain lock and records before applying.
+5. Restore runs no authority check; the audit view shows the actor exactly as recorded.
+6. Settings refuse a record limit below what the journal holds.
+7. Formula-bound policies restore without the formulas port; capture still binds an active formula revision (HYB-207 9b).

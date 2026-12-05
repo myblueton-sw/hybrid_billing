@@ -113,7 +113,10 @@ func (r *Registry) RecordLink(scope Scope, actor string, run Run, live bool) (Bi
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if err := r.authority.Check(scope, actor, UseAction); err != nil {
+	if err := r.closed(); err != nil {
+		return BindingLink{}, err
+	}
+	if err := r.allowed(scope, actor, UseAction); err != nil {
 		return BindingLink{}, err
 	}
 	from, to := run.From.UTC(), run.To.UTC()
@@ -134,10 +137,7 @@ func (r *Registry) RecordLink(scope Scope, actor string, run Run, live bool) (Bi
 	if run.Provider != m.Provider || run.SourceVersion != m.SourceVersion || run.MappingRevision != m.MappingRevision || !slices.Contains(m.Accounts, run.Account) {
 		return BindingLink{}, ErrConflict
 	}
-	if r.cycles == nil {
-		return BindingLink{}, ErrRejected
-	}
-	period, err := r.cycles.Period(scope, from, to)
+	period, err := r.period(scope, from, to)
 	if err != nil {
 		return BindingLink{}, err
 	}
@@ -158,6 +158,9 @@ func (r *Registry) RecordLink(scope Scope, actor string, run Run, live bool) (Bi
 		return BindingLink{}, ErrLimit
 	}
 	link := BindingLink{Scope: scope, Binding: Ref{ID: record.Proposal.ID, Number: record.Proposal.Number, Digest: record.Digest}, Run: run.ID, Account: run.Account, From: from, To: to, Actor: actor, At: at}
+	if err = r.note(Op{Kind: OpLink, At: at, Workspace: scope.Workspace, Actor: actor, Scope: &scope, Run: &run, Live: live, Binding: &link.Binding}); err != nil {
+		return BindingLink{}, err
+	}
 	r.links = append(r.links, link)
 	return link, nil
 }

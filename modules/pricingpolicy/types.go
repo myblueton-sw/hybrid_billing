@@ -136,4 +136,11 @@ type Registry struct {
 	clock     func() time.Time
 	last      time.Time
 	limit     int
+	recorder  Recorder
+	failed    bool
+	restored  bool
+	replaying bool
+	mismatch  bool
+	pending   *Op
+	replayAt  time.Time
 }

@@ -336,6 +336,9 @@ func (held *version) mark() {
 }
 
 func (r *Registry) audit() error {
+	if err := r.auditUses(); err != nil {
+		return err
+	}
 	for workspaceID, book := range r.register {
 		for external, id := range book.refs {
 			if held := book.assets[id]; held == nil || held.identity.External != external {

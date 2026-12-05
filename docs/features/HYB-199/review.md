@@ -1,7 +1,7 @@
 ---
 type: Review
 title: HYB-199 review and verification record
-description: Records the verification of HYB-199 steps 1 to 4, the asset register with stated depreciation and lease schedules capped by the acquisition price, single backing of an entry by current versions and an external reference unique per workspace in modules/costpool, with literal tests, property tests and hand mutants; later steps append their own sections.
+description: Records the verification of HYB-199 steps 1 to 5, the asset register with stated depreciation and lease schedules capped by the acquisition price, single backing of an entry by current versions and an external reference unique per workspace in modules/costpool, with literal tests, property tests and hand mutants; later steps append their own sections.
 status: draft
 ticket: HYB-199
 updated: 2026-12-05
@@ -296,3 +296,114 @@ The independent financial and public-contract review of commit 1577cea4 returned
 - C3. Carried forward above: the step 5 `Withdraw` rule, the step 8a inventory binding and the step 12 HawkEye scope rule.
 - C4. `TestEveryQuantumIsAPowerOfTen` pins that every quantum `validQuantum` accepts is 10^-k and names `approve.go:158` on failure. Two mutants are killed: accepting 0.5, and accepting a fifth place.
 - C5. `UseInventory` refuses an untyped nil, a nil map and a nil pointer with `ErrInvalid`, and a second call with `ErrConflict`, keeping the first port. All six mutants are killed.
+
+# Step 5. Share uses
+
+Author's verification on 2026-12-05, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb1995`, branch `feat/HYB-199-step5` from main `72d69b1d`. Design: [design.md](design.md) R5, R10, 4.5 and 7.5, and the conditions carried from steps 3 and 4. Independent financial and DBA review is required before merge.
+
+## Change
+
+- `modules/costpool/uses.go` adds share uses. A share is keyed by (pool, period start, period end, target), independent of the version, and holds at most one active use of any kind.
+- `UseShares(workspace, pool, version, targets, Consumer{Kind, ID}, actor)` is all or none and returns `Counted{Version, Sequence}`.
+  - Kinds are `charge_basis`, `cost_of_sale` and `pool_balance`.
+  - A `pool_balance` use states no targets and takes every share of the version, including `msp` and `unattributed`. The other kinds name at least one target, up to `Limits.Targets`, without repeats.
+  - The version must be current and be the version `Counting` returns for its exact period, else `ErrRejected`.
+  - `charge_basis` and `cost_of_sale` refuse a share borne by `msp` or `unattributed`, or a target outside the version, with `ErrRejected`. This is the step 3 condition, and its test is kept.
+  - A key already in use is `share_in_use` (`ErrShareInUse`, wraps `ErrRejected`), and nothing is taken.
+  - A consumer takes one set of shares. Its repeat with the same version and targets returns the recorded sequence; anything else is `ErrConflict`.
+- The pool sequence is recorded on each use and returned, for audit only. The recheck is "`Counting` still returns this version", which the server performs with `Uses` and `Counting`. Taking a use does not raise the sequence. This replaces the HB-198 idea of detecting a use by comparing sequence numbers.
+- `Withdraw` of a version with an active use, and `RecordApproval` of a version that names a superseded version with an active use, are refused `share_in_use`. So a used version stays current, and the step 4 `Covered` read keeps counting it (step 4 condition).
+- `ReleaseShares(workspace, consumer, actor)` releases every use of a consumer and returns the count; releasing a consumer without uses returns 0. The server calls it on the consumer's own events.
+- Two-person stranded release (B1):
+  - `ProposeRelease(workspace, consumer, Stranded, actor)` records the proposer. A repeat by the same actor is accepted; another proposer is `ErrConflict`.
+  - `ApproveRelease(workspace, consumer, Stranded, actor)` needs a proposal (else `ErrRejected`) and an approver other than the proposer (else `self_approval`). It releases the uses and returns `Release{Consumer, Proposer, Approver, Reason: consumer_missing, Uses}` for the journal.
+  - Both steps take the server's findings as a stated fact, `Stranded{ConsumerMissing, ClaimsClear}`. Unless both are true, they are refused `invalid_stage` (`ErrNotStranded`, wraps `ErrRejected`). A consumer without uses is `ErrNotFound`.
+  - Any release of a consumer also drops its pending proposal.
+- Reads: `Uses(workspace, pool, version)` lists the active uses held by that version in target order, and `UseOf(workspace, consumer)` returns a consumer's uses and its pending proposer.
+- `audit()` checks that every use is held by a current version of its exact period, that the share exists and has an allowed bearer, that keys and consumers agree one to one, that no consumer is empty, and that every proposal has uses.
+- `Counting` uses the same lookup as `UseShares` (`pool.counting`). Its behaviour is unchanged.
+
+## Verification
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l modules/costpool` | empty |
+| `go vet ./modules/costpool/` | pass |
+| `GOOS=linux GOARCH=386 go vet ./modules/costpool/` | pass |
+| `go test -race -count=1 ./modules/costpool/` | pass |
+| `git diff --check` | clean |
+
+Literal acceptance (design 7.5):
+
+- A second use of a share by any kind is refused `share_in_use`, including a pool balance over a used share and a share under a pool balance.
+- A use of a draft, superseded or withdrawn version is refused.
+- Withdrawal and supersession of a used version are refused and accepted after release; `Counting` still returns the used version meanwhile.
+- `pool_balance` takes the whole version.
+- `msp` and `unattributed` shares are refused for `charge_basis` and `cost_of_sale`.
+- The recorded sequence is returned and repeated.
+- Race: eight goroutines, alternating `charge_basis` and `cost_of_sale`, use one share 50 times; exactly one wins each time, and the others get `share_in_use`.
+- The stranded release needs two distinct actors and returns both, with reason `consumer_missing`. It is refused while the consumer exists or a claim depends on it, at both steps.
+
+Property test: 300 random histories of 40 steps mix recording (with supersession), withdrawal, uses of all kinds, releases, proposals and approvals with random findings and actors. After every step:
+- the audit passes;
+- no share key is used twice across versions;
+- every used version is current;
+- a withdrawal or supersession of a used version is refused `share_in_use`;
+- a successful approval always follows a proposal by another actor, with both findings true;
+- a consumer's uses disappear only by a release.
+
+Minimums are asserted for uses taken, `share_in_use` refusals, guarded withdrawals and supersessions, and two-person releases.
+
+The source scan bans the word "sale" in costpool sources; it now ignores the use kind `cost_of_sale` (`CostOfSale`), which the design names, and expects eight source files.
+
+Hand mutants (49, all killed):
+- the forms of targets, kinds, consumers and actors, and the target bound;
+- the copy of the caller's targets;
+- the repeat rules;
+- the current-version check;
+- the bearer and unknown-target checks, and a balance limited to organisations;
+- the key check, the key fields and the stored consumer;
+- the recorded and returned sequence;
+- the release of keys and proposals;
+- each stated finding;
+- proposals, approval by the proposer, a missing proposal, the reason and the recorded actors;
+- the `Uses` filter and the proposer read;
+- the withdrawal and supersession guards;
+- every audit check, and the audit call.
+
+## Deviations and limitations
+
+1. The two release findings, that the consumer is missing and that no pinned or confirmed claim application depends on it, are a stated fact (`Stranded`) passed by the server at both steps, not a port. The server evaluates them under `s.domain` (steps 9a and 11), where the claims ledger and candidates live. This keeps the module free of claims and candidates.
+2. The module names the refusal `invalid_stage` because the design does; the server maps it to its own `invalid_stage`.
+3. The design does not name the refusal for a bearer, a target outside the version or a version that is not current; they are plain `ErrRejected`.
+4. Uses are in memory; journaling them is step 6. `Release` carries what the journal needs.
+5. `ReleaseShares` takes an actor for the journal but does not check rights; the server does.
+6. No new limit: a consumer holds at most `Limits.Targets` uses, and active keys are bounded by the shares of current versions.
+
+## Public contract of step 5
+
+- `modules/costpool`:
+  - `UseKind` with `ChargeBasis`, `CostOfSale` and `PoolBalance`; `Consumer`, `Use`, `Stranded`, `Release` and `ConsumerMissing` (`consumer_missing`);
+  - `UseShares`, `ReleaseShares`, `ProposeRelease`, `ApproveRelease`, `Uses` and `UseOf`;
+  - `ErrShareInUse` (`share_in_use`) and `ErrNotStranded` (`invalid_stage`), both wrapping `ErrRejected`.
+- Behaviour changes: `Withdraw` and supersession of a used version are refused `share_in_use`. Nothing else changes for registries without uses.
+
+## Conditions carried forward
+
+- Step 6: journal uses, releases and proposals, and re-judge on restore that a share key has at most one active use and every use cites a current version.
+- Steps 9a and 11: the server evaluates `Stranded` under `s.domain`, checks `withdraw_cost_pool` for the proposer and `record_cost_pool_approval` for the approver, and rechecks `Counting` against a use's version before relying on it.
+
+## Step 5 review outcome
+
+Independent financial and DBA review of ef4008fa: APPROVE WITH CONDITIONS, no pre-merge change. A share cannot be used twice within one process: one key per pool, period and target, all-or-none uses, and a used version can be neither withdrawn nor superseded. msp and unattributed shares cannot reach `charge_basis` or `cost_of_sale`. Separation of duties holds for the stranded release. Deviations 1 to 6 are accepted under the conditions below.
+
+Optional hardening carried to step 6: `inUse` compares the version number, so a superseded version can be withdrawn while the current one is used (F2); `UseShares` refuses an empty target set (F3); `auditUses` also checks one pool and version per consumer, sorted unique targets, `Sequence` not above the pool sequence and a valid proposer.
+
+Conditions for the server and step 6:
+
+1. `ReleaseShares` is called only from the consumer's own void or cancel path, after its charge, cost-of-sale or balance entry is reversed in the same domain-locked command, with the rights check there; never as a free user action.
+2. `UseShares` is not wired to the server before step 6 journals each use, release, proposal and approval before applying it, and replay rebuilds the keys and runs `audit` including `auditUses`, failing closed.
+3. The server computes `ConsumerMissing` and `ClaimsClear` itself at both propose and approve under the domain lock, in the same workspace, with the session human actor; `self_approval` and `invalid_stage` map to refusals.
+4. The server derives the consumer kind and identifier from the actual consumer entity; only the pool balance path passes `pool_balance`.
+5. Step 6 adds a proposer cancel or drops a proposal whose facts are false at approval, and gives `ReleaseShares` a release record.
+6. Step 6 pins whole-second UTC periods in the key, one current version per period, the target order in a use, and `Sequence` as audit only.

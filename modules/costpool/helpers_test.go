@@ -319,6 +319,19 @@ func (r *Registry) dump() string {
 			out = append(out, "ref "+ws+"/"+external+"="+id)
 		}
 	}
+	for ws, ledger := range r.uses {
+		for consumer, taken := range ledger.consumers {
+			for _, use := range taken {
+				out = append(out, fmt.Sprintf("use %s/%v %+v", ws, consumer, *use))
+			}
+		}
+		for key, use := range ledger.keys {
+			out = append(out, fmt.Sprintf("key %s/%v=%v", ws, key, use.Consumer))
+		}
+		for consumer, actor := range ledger.proposals {
+			out = append(out, fmt.Sprintf("proposal %s/%v=%s", ws, consumer, actor))
+		}
+	}
 	sort.Strings(out)
 	return strings.Join(out, "\n")
 }

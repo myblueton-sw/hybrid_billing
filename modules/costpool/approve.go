@@ -147,6 +147,9 @@ func (r *Registry) RecordApproval(workspaceID, name string, number int, approval
 		if named = held.home.versions[held.spec.Supersedes]; named.superseded {
 			return "", ErrRejected
 		}
+		if r.inUse(workspaceID, name, named) {
+			return "", ErrShareInUse
+		}
 	}
 	if len(r.overlapping(held)) > 0 || !r.cited(held) {
 		return "", ErrRejected
@@ -277,6 +280,9 @@ func (r *Registry) Withdraw(workspaceID, name string, number int, reason Withdra
 			return ErrConflict
 		}
 		return nil
+	}
+	if r.inUse(workspaceID, name, held) {
+		return ErrShareInUse
 	}
 	held.state, held.reason, held.withdrawnBy = Withdrawn, reason, actor
 	held.touch(r)

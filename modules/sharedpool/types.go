@@ -103,36 +103,36 @@ const (
 )
 
 type Step struct {
-	Kind           StepKind
-	Amount         string
-	Denominator    Denominator
-	Capacity       string
-	ResidualBearer Bearer
-	Key            CommonKey
+	Kind           StepKind    `json:"kind"`
+	Amount         string      `json:"amount"`
+	Denominator    Denominator `json:"denominator,omitzero"`
+	Capacity       string      `json:"capacity,omitzero"`
+	ResidualBearer Bearer      `json:"residual_bearer,omitzero"`
+	Key            CommonKey   `json:"key,omitzero"`
 }
 
 type Spec struct {
-	WorkspaceID    string
-	Pool           string
-	Version        int
-	Currency       string
-	PeriodStart    time.Time
-	PeriodEnd      time.Time
-	Amount         string
-	Quantum        string
-	Capacity       string
-	Denominator    Denominator
-	ResidualBearer Bearer
-	Steps          []Step
-	Inputs         Inputs
+	WorkspaceID    string      `json:"workspace"`
+	Pool           string      `json:"pool"`
+	Version        int         `json:"version"`
+	Currency       string      `json:"currency"`
+	PeriodStart    time.Time   `json:"period_start"`
+	PeriodEnd      time.Time   `json:"period_end"`
+	Amount         string      `json:"amount"`
+	Quantum        string      `json:"quantum"`
+	Capacity       string      `json:"capacity,omitzero"`
+	Denominator    Denominator `json:"denominator,omitzero"`
+	ResidualBearer Bearer      `json:"residual_bearer,omitzero"`
+	Steps          []Step      `json:"steps,omitzero"`
+	Inputs         Inputs      `json:"inputs,omitzero"`
 }
 
 type Inputs struct {
-	CountKey string
-	Run      string
-	Manifest string
-	Revision string
-	Target   string
+	CountKey string `json:"count_key,omitzero"`
+	Run      string `json:"run,omitzero"`
+	Manifest string `json:"manifest,omitzero"`
+	Revision string `json:"revision,omitzero"`
+	Target   string `json:"target,omitzero"`
 }
 
 type Purpose string
@@ -144,22 +144,22 @@ const (
 )
 
 type StepChunks struct {
-	Kind   StepKind
-	Chunks int
+	Kind   StepKind `json:"kind"`
+	Chunks int      `json:"chunks"`
 }
 
 type RunSpec struct {
-	ID         string
-	Purpose    Purpose
-	Chunks     int
-	Steps      []StepChunks
-	Statements []string
+	ID         string       `json:"id"`
+	Purpose    Purpose      `json:"purpose"`
+	Chunks     int          `json:"chunks,omitzero"`
+	Steps      []StepChunks `json:"steps,omitzero"`
+	Statements []string     `json:"statements,omitzero"`
 }
 
 type Weight struct {
-	Target string
-	Bearer Bearer
-	Weight string
+	Target string `json:"target"`
+	Bearer Bearer `json:"bearer"`
+	Weight string `json:"weight,omitzero"`
 }
 
 type State string
@@ -186,10 +186,10 @@ const (
 )
 
 type Settlement struct {
-	Step      StepKind
-	Bearer    Bearer
-	Reference string
-	Deviation bool
+	Step      StepKind `json:"step,omitzero"`
+	Bearer    Bearer   `json:"bearer"`
+	Reference string   `json:"reference"`
+	Deviation bool     `json:"deviation,omitzero"`
 }
 
 type Alternative struct {
@@ -199,14 +199,14 @@ type Alternative struct {
 }
 
 type RunRef struct {
-	Version int
-	Run     string
+	Version int    `json:"version"`
+	Run     string `json:"run"`
 }
 
 type Approval struct {
-	Approver   string
-	Digest     string
-	Supersedes RunRef
+	Approver   string `json:"approver"`
+	Digest     string `json:"digest,omitzero"`
+	Supersedes RunRef `json:"supersedes,omitzero"`
 }
 
 type Review struct {

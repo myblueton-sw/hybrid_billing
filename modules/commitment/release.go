@@ -60,6 +60,10 @@ func (r *Registry) ReleaseSnapshot(workspace string, key SnapshotKey, number int
 	if !validKey(workspace, key) || number < 1 || digest == "" || !validID(releaser) {
 		return SnapshotView{}, ErrInvalid
 	}
+	if err := r.writable(); err != nil {
+		return SnapshotView{}, err
+	}
+	t, ports := taped(ports)
 	if err := r.holds(ports, workspace, releaser, RightApprove); err != nil {
 		return SnapshotView{}, err
 	}
@@ -84,6 +88,11 @@ func (r *Registry) ReleaseSnapshot(workspace string, key SnapshotKey, number int
 		return SnapshotView{}, Refusal{Reason: ReasonAcknowledgeLoss}
 	case s.evidence(key).digest != snap.ev.digest:
 		return SnapshotView{}, Refusal{Reason: ReasonEvidenceStale}
+	}
+	op := Op{Kind: OpSnapshotRelease, At: now, Workspace: workspace, Actor: releaser, Provider: key.Provider, Payer: key.Payer, Month: key.Month, Number: number,
+		Digest: digest, AcknowledgeLoss: acknowledgeLoss}
+	if err := r.note(op, t.lines...); err != nil {
+		return SnapshotView{}, err
 	}
 	if older := s.released[key]; older != nil {
 		older.markStale(StaleNewerRelease, now)
@@ -118,32 +127,58 @@ func (s *space) restaleCiting(now time.Time, cause string, st *stored) {
 	})
 }
 
+func (s *space) staleUnknown(now time.Time, id string) {
+	s.markCiting(now, StaleCommitment, func(snap *snapshot) bool { return snap.unknown[id] })
+}
+
+func (s *space) citing(match func(*snapshot) bool) []SnapshotKey {
+	marked := []SnapshotKey{}
+	for key, list := range s.snapshots {
+		for _, snap := range list {
+			if (snap.state == SnapshotReleased || snap.state == SnapshotPrepared) && match(snap) {
+				marked = append(marked, key)
+				break
+			}
+		}
+	}
+	sort.Slice(marked, func(a, b int) bool { return keyLess(marked[a], marked[b]) })
+	return marked
+}
+
+func (s *space) markCiting(now time.Time, cause string, match func(*snapshot) bool) {
+	for key, list := range s.snapshots {
+		for _, snap := range list {
+			if (snap.state == SnapshotReleased || snap.state == SnapshotPrepared) && match(snap) {
+				snap.markStale(cause, now)
+			}
+		}
+		if s.released[key] != nil && s.released[key].state == SnapshotStale {
+			delete(s.released, key)
+		}
+	}
+}
+
 func (r *Registry) Restale(workspace, portKey, cause string) ([]SnapshotKey, error) {
 	if !validID(workspace) || !validID(portKey) || !validID(cause) {
 		return nil, ErrInvalid
+	}
+	if err := r.writable(); err != nil {
+		return nil, err
 	}
 	s, now, err := r.enter(workspace, false)
 	if err != nil {
 		return nil, err
 	}
 	defer s.mu.Unlock()
-	marked := []SnapshotKey{}
-	for key, list := range s.snapshots {
-		hit := false
-		for _, snap := range list {
-			if (snap.state == SnapshotReleased || snap.state == SnapshotPrepared) && snap.portKeys[portKey] {
-				snap.markStale(cause, now)
-				hit = true
-			}
-		}
-		if s.released[key] != nil && s.released[key].state == SnapshotStale {
-			delete(s.released, key)
-		}
-		if hit {
-			marked = append(marked, key)
-		}
+	match := func(snap *snapshot) bool { return snap.portKeys[portKey] }
+	marked := s.citing(match)
+	if len(marked) == 0 {
+		return marked, nil
 	}
-	sort.Slice(marked, func(a, b int) bool { return keyLess(marked[a], marked[b]) })
+	if err := r.note(Op{Kind: OpRestale, At: now, Workspace: workspace, PortKey: portKey, Reason: cause}, staleLines(marked)...); err != nil {
+		return nil, err
+	}
+	s.markCiting(now, cause, match)
 	return marked, nil
 }
 
@@ -161,10 +196,14 @@ func (r *Registry) WithdrawSnapshot(workspace string, key SnapshotKey, number in
 	if !validKey(workspace, key) || number < 1 || !validID(actor) {
 		return SnapshotView{}, ErrInvalid
 	}
+	if err := r.writable(); err != nil {
+		return SnapshotView{}, err
+	}
+	t, ports := taped(ports)
 	if err := r.holds(ports, workspace, actor, RightOperate); err != nil {
 		return SnapshotView{}, err
 	}
-	s, _, err := r.enter(workspace, false)
+	s, now, err := r.enter(workspace, false)
 	if err != nil {
 		return SnapshotView{}, err
 	}
@@ -177,6 +216,10 @@ func (r *Registry) WithdrawSnapshot(workspace string, key SnapshotKey, number in
 		return snap.copyView(), nil
 	case snap.state != SnapshotPrepared && snap.state != SnapshotReleased:
 		return SnapshotView{}, ErrRejected
+	}
+	op := Op{Kind: OpSnapshotWithdraw, At: now, Workspace: workspace, Actor: actor, Provider: key.Provider, Payer: key.Payer, Month: key.Month, Number: number}
+	if err := r.note(op, t.lines...); err != nil {
+		return SnapshotView{}, err
 	}
 	if s.released[key] == snap {
 		delete(s.released, key)
@@ -262,8 +305,7 @@ func (r *Registry) RecoveryBalances(workspace, id string, allocations ...Allocat
 		if !a.made || a.view.Commitment != id {
 			return RecoveryBalancesView{}, ErrInvalid
 		}
-		rev := s.settled(st, a.view.Month)
-		if rev == nil || rev.digest != a.view.PeriodDigest {
+		if !s.releasedAllocation(a) {
 			return RecoveryBalancesView{}, ErrConflict
 		}
 		supplied[a.view.Month] = true
@@ -279,4 +321,15 @@ func (r *Registry) RecoveryBalances(workspace, id string, allocations ...Allocat
 		}
 	}
 	return RecoveryBalancesView{Commitment: id, Complete: complete, Customers: customers}, nil
+}
+
+func (s *space) releasedAllocation(a Allocation) bool {
+	for _, snap := range s.released {
+		for _, held := range snap.view.allocations {
+			if held.view.Digest == a.view.Digest {
+				return true
+			}
+		}
+	}
+	return false
 }

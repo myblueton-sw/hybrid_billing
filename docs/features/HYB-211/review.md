@@ -578,3 +578,104 @@ Residuals and conditions:
 1. B1 edge (step 6): a released snapshot completed after dismissing an `unknown_commitment` usage row is not marked stale when that commitment is later recorded under another payer, although a fresh judgement would hold `usage_unlinked`. Amounts are unaffected. Step 6 either restales unconditionally by provider in `RecordCommitment` or adds each usage-row commitment's known state to the citation.
 2. Step 6 port contract: usage-row keys never collide with line `Source` identifiers.
 3. Step 6 or 9: for payer-shared scopes, verify each account belongs to its payer; today `covers` treats a payer-shared scope as covering every account, so the D6 and `scopeFits` checks are vacuous there.
+
+### Step 6
+
+Branch `feat/HYB-211-step6` from main `5c6991e1`. Review class: financial, tenant, public contract, DBA. Change review: not yet held.
+
+**Scope.** The §8 list allows the new `journal.go`, `format_test.go` and `restore_test.go`, the `registry.go` note hook and this record. Journaling every write needs one `note` call per write between its judgement and its first change, so the other write files change minimally:
+
+- `registry.go`: the journal state on `Registry`; `enter` returns the recorded time during replay; `RecordCommitment`, `RecordPeriod` and `Seal` note; `RecordCommitment` marks snapshots citing the new identifier as an unknown commitment (5b residual 1).
+- `version.go`, `recovery.go`, `inputs.go`, `dismissal.go`: one `note` per write and a `writable` check. `WithdrawInput` on an already withdrawn version now returns it without a write; the result is unchanged.
+- `prepare.go`: the port tape, the note, the unknown-commitment set and the usage-key collision check.
+- `release.go`: the notes; `Restale` is split into `citing` and `markCiting` so that it is judged, noted and applied; `RecoveryBalances` takes only allocations of currently released snapshots.
+
+| Condition | Evidence | Status |
+| --- | --- | --- |
+| Every op kind restores to equal reads (§8 step 6) | Kinds: `commitment`, `version`, `version_approval`, `version_withdrawal`, `period`, `seal`, `input`, `input_approval`, `input_rejection`, `input_withdrawal`, `recovery`, `recovery_approval`, `recovery_reversal`, `reversal_approval`, `dismissal`, `dismissal_approval`, `snapshot_prepare`, `snapshot_release`, `snapshot_withdraw`, `restale` and `part` (`journal.go`). `restore_test.go` `TestEveryOpKindRestoresToEqualReads` writes each kind and compares every read of every workspace (commitments, versions, revisions and their facts, current states, prepaid, recovery, input logs, dismissals, snapshots with stored allocations, payer-months, and the internal port keys, unknown commitments and release index) byte for byte | Met |
+| Judge, note, apply; `ErrNotRecorded` is a clean refusal; any other recorder error closes the registry with `ErrJournal` | Each write calls `note` after its last refusal and before its first change. `note` (`journal.go:359`) returns `ErrNotRecorded` unchanged and otherwise sets `failed` (`:390`). `writable` (`:396`) refuses every later write. `TestARecorderRefusalIsCleanAndAFailureCloses` checks that a refused write changes no read and that all eighteen writes return `ErrJournal` after a failure without calling the recorder. The random history test refuses one write in twelve and checks that a write without a record changes no read | Met |
+| Restore replays through the public writes at the recorded time and compares ops byte for byte | `Restore` (`journal.go:660`) groups a header with its parts, sets the recorded time (`registry.go` `enter`) and calls the public write (`dispatch`, `:774`); the write builds its own batch, and `note` compares it byte for byte with the recorded batch (`:365`). A record that is refused, changes nothing, differs, or is left unused fails | Met |
+| Restore requires a fresh registry, runs the audit and returns `ErrConfig` on any failure | A registry with a workspace, a recorder, a failure or an earlier restore is `ErrConflict`; a nil recorder is `ErrInvalid` (`TestRestoreNeedsAFreshRegistryAndARecorder`). Any replay or audit failure returns `ErrConfig` and leaves the registry failed (`TestACorruptJournalFailsWithErrConfig`, 32 corruptions) | Met |
+| Recorded port answers are replayed, never asked again | Every write that takes `Ports` wraps them in a tape (`journal.go:478`) that records each answer of the rights, accounts, completeness, reconciliation and usage ports as part lines. Replay serves the recorded answers (`replayedPorts`, `:573`) and refuses another question, another workspace, or an answer left over. The restore test counts the fake ports' calls before and after restore | Met |
+| The prepare op records the full usage answer in parts of at most 250 rows, with the count key, run and manifest (§4.9, step 6 row) | The usage answer is one `answer` line with the count key, run, manifest and truncation flag, followed by one `row` line per row. All lines are cut into parts of 250 (`split`, `:349`). Replay re-judges the holds from the recorded answers and recomputes allocations and sales; the snapshot digest is in the op's result, so a different hold set or digest fails | Met |
+| A journal that exceeds the prepaid amount, over-recovers or unpairs an exchange fails with `ErrConfig`; a recomputed allocation digest that differs fails (§8 step 6) | `TestAForgedSequenceFailsWithErrConfig`: a seal recorded `sealed` that replays `held` for `prepaid_exceeded`; a recovery whose approval replays past the basis; an exchange pair with the counterpart's period removed; a prepare op whose snapshot digest the recomputed allocation does not give | Met |
+| Two released, non-stale snapshots for one payer-month fail `ErrConfig` (step 6 row) | The audit (`auditReleases`, `journal.go:911`) refuses a released snapshot that is not the payer-month's release index entry (so two released snapshots for one payer-month fail), a release index that names another snapshot or key, a released allocation whose recomputed digest differs, and one commitment-month allocated in two released snapshots (P4). `TestTheAuditRefusesBrokenInvariants` breaks each in turn | Met |
+| The audit re-checks P2, P3, P4 and P5 and rebuilds the indexes (§4.9) | P2: the sealed in-term amortized cost does not exceed the prepaid amount (`auditPrepaid`, `:893`). P3: each counted recovery entry has the commitment's currency and an approver other than its author. P4: as above. P5: every exchange adjustment is linked. The source and usage indexes are rebuilt from the periods and compared (`auditIndexes`, `:945`). Each check is broken in the audit test. The audit holds every space lock (`audit`, `:826`) | Met, with the limits in decision 3 |
+| `Restore` and audit hold every space lock or run before sharing (step 1 carry-forward) | `Restore` requires a fresh registry and is documented to run before the registry is shared; the audit takes every space lock in name order | Met |
+| Encodings are pinned; new members are `omitzero` | `format_test.go`: the journal of the journey is pinned by SHA-256, six records are pinned byte for byte, every optional member is omitted when zero, and the record bound is pinned | Met |
+| P12 on random histories, with prefix restores and corruption cases | `TestReplayEqualsLiveOnRandomHistories`: 30 histories of 45 random steps over every write, with port answers and rights changing between steps. Each full journal restores to the live reads, and two record boundaries per history restore to the live reads at that point. `TestConcurrentWritersReplayToEqualReads` restores a journal written by four goroutines under `-race` | Met |
+| 5b: restale on every port-answer change, with the exact port key in the same transaction | The module hook is `Restale(workspace, portKey, cause)`, now judged, noted (`restale` op with the marked keys) and applied. It marks released and prepared snapshots that cite the key. The server must call it in step 9 in the same transaction as: a normalize supersession, with the superseded count key and cause `normalize_superseded`; a reconcile verdict change, with the reconcile run identifier; and a usage run change, with the usage count key and the previous usage run identifier | Hook met; server call in step 9 |
+| 5b: prepare, release, stale, withdrawal and dismissal ops are journaled; restore byte-compares the views | `snapshot_prepare`, `snapshot_release`, `restale`, `snapshot_withdraw`, `dismissal` and `dismissal_approval`; stale marks that follow from a write replay with that write. The restore tests compare every snapshot view, including stored allocations | Met |
+| 5b: `RecoveryBalances` takes only `StoredAllocations()` of currently released snapshots | `release.go:308`, `:326`: each allocation must carry the digest of an allocation held by a currently released snapshot, or `ErrConflict`. The digest prints the commitment, month and period digest, so the earlier settled-revision check is implied and was removed (a changed revision marks the release stale). `TestRecoveryBalancesTakeOnlyReleasedAllocations` refuses a prepared, a stale and a changed allocation | Met |
+| 5b residual 1: B1 edge | A prepared snapshot records the commitments its usage rows name that are unknown at prepare. `RecordCommitment` marks every prepared or released snapshot naming the new identifier `stale` with cause `commitment`, whatever its payer (`registry.go:196`, `release.go:130`, set at `prepare.go:386`). `TestAnUnknownCommitmentMarksItsCitersStale`: a commitment that no row names leaves the release standing; the named one marks both the release and a prepared snapshot, and a fresh judgement holds `usage_unlinked` | Met |
+| 5b residual 2: usage-row keys never collide with line `Source` identifiers | A line with a usage key is linked by that key, and a line without one by its source. Prepare refuses `ErrUnavailable` when a usage row's key equals the source of a line that is linked by a different usage key (`prepare.go:365`, `:481`), and stores nothing. `TestAUsageKeyNamingALinkedSourceIsRefused` | Met |
+| 5b residual 3: in a payer-shared scope, each account belongs to its payer | The Accounts port answers `Customer(workspace, account, day)` only; it cannot say which payer an account belongs to. Carried to step 9 | Carried to step 9 |
+| Record size bound computed from the limits; an oversized record is refused before the append as `ErrNotRecorded` | `boundOf` (`journal.go:279`) builds the largest header (every member at its limit: identifiers 128 bytes, a 512-byte reason in its worst JSON escape, 16 seal reasons, integers at the 32-bit minimum, the latest time) and the largest part (250 copies of the widest single line, with 4 port arguments), and takes the larger: 333,246 bytes, the same on every platform. `note` refuses a larger record before calling the recorder, with or without one (`:379`). `TestAnOversizedRecordIsRefusedBeforeTheAppend` checks the bound is inclusive; `TestTheLargestRecordsFitTheBound` builds the largest real period and rejection records | Met |
+| Step 3 carry-forward: the v2 period print is frozen and pinned | `TestThePeriodPrintsAreFrozen` pins the SHA-256 of the v2 print with a source reference, usage keys, adjustments and a stated value, and of the v1 print. Any later change needs a new label | Met |
+| Existing prints and pins stay byte-stable | No label or printer changes; every earlier pin test passes | Met |
+
+Root decisions in this step:
+
+1. **One batch per write.** The recorder takes `Record(ops []Op)`: a header and its parts in one call, as in `formula`. A part is a list of up to 250 lines, each holding one list element: a fact line, an adjustment, a version account or recovered customer, a mapping, a sale policy, a port answer, a reconcile run, a purchase line, a usage row or a stale key. Every list goes into parts, not only usage rows, so no header grows with `Limits` and the bound is a constant.
+2. **Record types are owned by the journal.** `Op` carries tagged record types (`CommitmentRecord`, `LineRecord` and so on) converted from the domain types, so a later member of a domain type does not change old records. The op result carries the digest, state and reasons the write produced, so replay compares outcomes as well as inputs.
+3. **What the audit does not re-check.** Σ counted recovery ≤ basis and the pairing of exchanges depend on later facts: a later refund lowers the basis, and a counterpart correction can unpair a sealed month. Both are reachable through the public writes. Replay re-judges each approval and seal at its recorded time, so a journal that over-recovers or unpairs at write time fails, but the audit does not hold the final state to these sums.
+4. **Accounts answers.** The tape stores a customer that is not a valid identifier as empty. It can never equal a mapping's customer, so the judgement is the same, and every recorded string stays within the bound.
+5. **A refused first commitment leaves an empty workspace.** As before step 6, `RecordCommitment` creates the workspace before its checks. An empty workspace has no records, so a restored registry lacks it; reads of an empty workspace show no commitment either way.
+
+Public contract additions:
+
+- **Calls:** `Restore`, `Failed`, `RecordBound`, `DecodeOp`.
+- **Types:** `Op`, `Part`, `PartLine`, `Recorder`, and the record types (`CommitmentRecord`, `VersionRecord`, `FactsRecord`, `SourceRecord`, `LineRecord`, `AdjustmentRecord`, `InputRecord`, `AttributionRecord`, `AllocationRecord`, `MappingRecord`, `SaleRecord`, `EntryRecord`, `EvidenceRecord`, `DismissalRecord`, `KeyRecord`, `AnswerRecord`, `RunRecord`, `PurchaseRecord`, `RowRecord`, `ResultRecord`).
+- **Errors:** `ErrJournal`, `ErrNotRecorded`, `ErrConfig`.
+- **Constants:** the op kinds and `PartSize`.
+- **Behaviour:** `RecoveryBalances` refuses an allocation that no currently released snapshot holds; prepare refuses a usage key equal to a linked line's source; `RecordCommitment` marks snapshots naming it `stale`.
+
+Mutation pass (`go test -timeout 30s -p 1 -count=1` per mutant, through `-overlay`, on every added or changed line of `journal.go` and the write files):
+
+- **First full pass:** 281 mutants, 254 killed, 27 survivors.
+  - Tests added: purchase lines on replay, a missing answer, a payload line after an answer, a missing payload for each payload kind, a time going back on a record without parts, a repeat of a whole batch, extra index keys, a held seal with other reasons, the restored clock, the exact unknown-commitment set, and an allocation no release holds.
+  - Equivalent code removed: the monotonic-reading test on replay times (decoded times never carry one), the count of released snapshots per payer-month (the index check already refuses a second), the settled-revision check and the commitment and month comparison in `RecoveryBalances` (implied by the allocation digest of a current release), and the length test in the batch comparison (one comparison of the whole batch encoding).
+- **Second full pass:** 269 mutants, 262 killed; a targeted re-run killed the seal-reasons mutant. **Six survivors remain, all equivalent:**
+  - `>` against `>=` when choosing the widest line for the bound (a tie keeps a line of the same size);
+  - `true` for the held value returned with `ErrUnavailable` by a missing rights or reconciliation port (`holds` and `ask` ignore the value on error);
+  - the port and argument check in `replayed.next` and `equalStrings` (a different question is also refused by the byte comparison of the re-recorded tape);
+  - the part-as-header guard in `replayAll` (such a record is refused by `dispatch` or by the byte comparison).
+
+Validation: `gofmt`, `go vet`, `GOOS=linux GOARCH=386 go vet`, `go test -race -p 1` on `modules/commitment`, `git diff --check`; every file is under 1,500 lines; no comments.
+
+Residuals carried forward:
+
+- **Step 9:** the server calls `Restale` in the same transaction as a normalize supersession, a reconcile verdict change and a usage run change, with the exact port key; it supplies a `Recorder` and calls `Restore` with the stored journal at start.
+- **Step 9:** payer-shared scopes: verify each account belongs to its payer once a port can answer it.
+- **Step 9:** the recorder stores records of up to `RecordBound()` bytes (333,246).
+
+## Step 6 review outcome
+
+An independent DBA and financial review of `80f801da` returned **APPROVE WITH CONDITIONS**.
+
+Condition before merge: a newer sealed revision makes `RecoveryBalances` refuse the old allocation with `ErrConflict`. An existing test already covers it, so no test was added: `snapshot_stale_test.go:140`–`:142` writes and seals revision 2 of the month (`world.period` seals), then refuses the stored allocations of the earlier release with `conflict`.
+
+Decisions accepted:
+
+- **Audit scope.** Replay re-judges each write at its recorded time and compares the ops byte for byte, so not re-checking the final Σ recovery ≤ basis and exchange pairing is safe.
+- **`RecoveryBalances`.** The removed settled-revision check is implied by the allocation digest of a current release together with restale.
+- **Accounts answers.** A customer that is not a valid identifier is recorded as empty.
+- **Withdraw repeat.** Withdrawing an already withdrawn input writes nothing.
+- **Public additions** as listed in the step 6 section.
+
+**P1 (step 9 condition).** A write cut off between its header and its parts blocks a restart. `replayAll` refuses a header whose parts are missing (`journal.go:690`), and `DropTorn` drops only one torn line. The server recorder must therefore:
+
+- write a batch as one unit, or drop an unfinished trailing batch at start (safe, because it was never confirmed);
+- serialize batches across workspaces;
+- size `MaxBytes` and the reserve for the largest whole batch, not only `RecordBound`.
+
+**P2 (pre-existing residual, root decision: residual).** `enter(workspace, true)` creates the space before the write is judged (`registry.go:121`–`:130`). A refused first write therefore leaves an empty space that counts toward `limits.Workspaces` until restart. Replay never creates it, so the deviation is harmless. Fix it when the workspace lifecycle is next touched.
+
+Conditions for step 9:
+
+1. P1.
+2. `Restore` runs at start, before any read or write, even for an empty journal, with a non-nil recorder. After `ErrConfig` or `Failed()`, reads and writes answer 503, including `RecoveryBalances` and `Current`.
+3. `Restale` runs in the same transaction as the normalize, reconcile and usage changes. If `Restale` returns `ErrJournal` after the other journal has committed, the server fails closed with 503.
+4. Payer-shared account ownership is checked once a port can answer it.
+5. `ErrJournal` maps to "outcome unknown".
+6. The commitment journal runs under `s.domain`, in one order with the other journals.

@@ -242,6 +242,10 @@ func (r *Registry) ProposeInput(workspace string, in Input, ports Ports) (InputV
 	if err := r.inputForm(&in); err != nil {
 		return InputView{}, err
 	}
+	if err := r.writable(); err != nil {
+		return InputView{}, err
+	}
+	t, ports := taped(ports)
 	if err := r.holds(ports, workspace, in.Author, RightAuthor); err != nil {
 		return InputView{}, err
 	}
@@ -271,6 +275,10 @@ func (r *Registry) ProposeInput(workspace string, in Input, ports Ports) (InputV
 	if in.Supersedes != 0 && !supersedable(log[in.Supersedes-1], in) {
 		return InputView{}, ErrRejected
 	}
+	op := Op{Kind: OpInput, At: now, Workspace: workspace, Actor: in.Author, Input: inputRecordOf(in), Result: &ResultRecord{Digest: digest}}
+	if err := r.note(op, append(inputLines(in), t.lines...)...); err != nil {
+		return InputView{}, err
+	}
 	record := &inputRecord{in: in, status: InputPending, digest: digest, proposedAt: now}
 	s.inputs[key] = append(log, record)
 	return record.view(), nil
@@ -292,6 +300,10 @@ func (r *Registry) ApproveInput(workspace, kind, provider, payer string, number 
 	if !validID(workspace) || !validID(provider) || !validID(payer) || number < 1 || number > maxInputVersions || digest == "" || !validID(approver) {
 		return InputView{}, ErrInvalid
 	}
+	if err := r.writable(); err != nil {
+		return InputView{}, err
+	}
+	t, ports := taped(ports)
 	s, _, err := r.enter(workspace, false)
 	if err != nil {
 		return InputView{}, err
@@ -353,6 +365,10 @@ func (r *Registry) ApproveInput(workspace, kind, provider, payer string, number 
 			return InputView{}, Refusal{Reason: ReasonInputOverlap}
 		}
 	}
+	op := Op{Kind: OpInputApproval, At: now, Workspace: workspace, Actor: approver, InputKind: kind, Provider: provider, Payer: payer, Number: number, Digest: digest}
+	if err := r.note(op, t.lines...); err != nil {
+		return InputView{}, err
+	}
 	if target != nil {
 		target.status = InputSuperseded
 	}
@@ -402,10 +418,14 @@ func (r *Registry) RejectInput(workspace, kind, provider, payer string, number i
 	if !validID(workspace) || !validID(provider) || !validID(payer) || number < 1 || number > maxInputVersions || !validReason(reason) || !validID(approver) {
 		return InputView{}, ErrInvalid
 	}
+	if err := r.writable(); err != nil {
+		return InputView{}, err
+	}
+	t, ports := taped(ports)
 	if err := r.holds(ports, workspace, approver, RightApprove); err != nil {
 		return InputView{}, err
 	}
-	s, _, err := r.enter(workspace, false)
+	s, now, err := r.enter(workspace, false)
 	if err != nil {
 		return InputView{}, err
 	}
@@ -420,6 +440,10 @@ func (r *Registry) RejectInput(workspace, kind, provider, payer string, number i
 	if record.status != InputPending || record.in.Author == approver {
 		return InputView{}, ErrRejected
 	}
+	op := Op{Kind: OpInputRejection, At: now, Workspace: workspace, Actor: approver, InputKind: kind, Provider: provider, Payer: payer, Number: number, Reason: reason}
+	if err := r.note(op, t.lines...); err != nil {
+		return InputView{}, err
+	}
 	record.status, record.rejectedBy, record.rejection = InputWithdrawn, approver, reason
 	return record.view(), nil
 }
@@ -428,7 +452,10 @@ func (r *Registry) WithdrawInput(workspace, kind, provider, payer string, number
 	if !validID(workspace) || !validID(provider) || !validID(payer) || number < 1 || number > maxInputVersions || !validID(author) {
 		return InputView{}, ErrInvalid
 	}
-	s, _, err := r.enter(workspace, false)
+	if err := r.writable(); err != nil {
+		return InputView{}, err
+	}
+	s, now, err := r.enter(workspace, false)
 	if err != nil {
 		return InputView{}, err
 	}
@@ -439,6 +466,13 @@ func (r *Registry) WithdrawInput(workspace, kind, provider, payer string, number
 	}
 	if record.in.Author != author || (record.status != InputPending && record.status != InputWithdrawn) {
 		return InputView{}, ErrRejected
+	}
+	if record.status == InputWithdrawn {
+		return record.view(), nil
+	}
+	op := Op{Kind: OpInputWithdrawal, At: now, Workspace: workspace, Actor: author, InputKind: kind, Provider: provider, Payer: payer, Number: number}
+	if err := r.note(op); err != nil {
+		return InputView{}, err
 	}
 	record.status = InputWithdrawn
 	return record.view(), nil

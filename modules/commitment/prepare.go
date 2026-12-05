@@ -22,6 +22,7 @@ type snapshot struct {
 	view     SnapshotView
 	preparer string
 	portKeys map[string]bool
+	unknown  map[string]bool
 }
 
 func (m *member) included() bool { return m.rev != nil && !m.excluded }
@@ -341,6 +342,10 @@ func (r *Registry) PrepareSnapshot(workspace string, key SnapshotKey, preparer s
 	if !validID(workspace) || !validID(key.Provider) || !validID(key.Payer) || !validMonth(key.Month) || !validID(preparer) {
 		return SnapshotView{}, ErrInvalid
 	}
+	if err := r.writable(); err != nil {
+		return SnapshotView{}, err
+	}
+	t, ports := taped(ports)
 	if err := r.holds(ports, workspace, preparer, RightOperate); err != nil {
 		return SnapshotView{}, err
 	}
@@ -357,6 +362,9 @@ func (r *Registry) PrepareSnapshot(workspace string, key SnapshotKey, preparer s
 	if err != nil {
 		return SnapshotView{}, err
 	}
+	if ev.collides(ans.usage) {
+		return SnapshotView{}, ErrUnavailable
+	}
 	s, now, err := r.enter(workspace, false)
 	if err != nil {
 		return SnapshotView{}, err
@@ -372,8 +380,18 @@ func (r *Registry) PrepareSnapshot(workspace string, key SnapshotKey, preparer s
 	if err != nil {
 		return SnapshotView{}, err
 	}
-	snap := &snapshot{key: key, number: len(s.snapshots[key]) + 1, state: SnapshotPrepared, ev: ev, preparer: preparer, portKeys: map[string]bool{}}
+	snap := &snapshot{key: key, number: len(s.snapshots[key]) + 1, state: SnapshotPrepared, ev: ev, preparer: preparer, portKeys: map[string]bool{}, unknown: map[string]bool{}}
 	snap.view = r.snapshotView(workspace, snap, ans, j, now)
+	for _, row := range ans.usage.Rows {
+		if row.Commitment != "" && s.commitments[row.Commitment] == nil {
+			snap.unknown[row.Commitment] = true
+		}
+	}
+	op := Op{Kind: OpSnapshotPrepare, At: now, Workspace: workspace, Actor: preparer, Provider: key.Provider, Payer: key.Payer, Month: key.Month, Number: snap.number,
+		Result: &ResultRecord{Digest: snap.view.Digest}}
+	if err := r.note(op, t.lines...); err != nil {
+		return SnapshotView{}, err
+	}
 	for _, older := range s.snapshots[key] {
 		if older.state == SnapshotPrepared {
 			older.state, older.view.State = SnapshotReplaced, SnapshotReplaced
@@ -458,6 +476,26 @@ func (r *Registry) snapshotView(workspace string, snap *snapshot, ans answers, j
 	v.Trace = Trace{Steps: trace}
 	v.Digest = snapshotDigest(workspace, v)
 	return v
+}
+
+func (ev *evidence) collides(usage UsageRows) bool {
+	sources := map[string]bool{}
+	for _, m := range ev.members {
+		if m.top == nil {
+			continue
+		}
+		for _, line := range m.top.facts.Lines {
+			if benefitKey(line) != line.Source {
+				sources[line.Source] = true
+			}
+		}
+	}
+	for _, row := range usage.Rows {
+		if sources[row.Key] {
+			return true
+		}
+	}
+	return false
 }
 
 func sortedAnswerKeys(set map[string]CompletenessAnswer) []string {

@@ -22,15 +22,18 @@ func ConflictHoldID(candidate string) string {
 	return "h-" + p.hex()[:40]
 }
 
-func (r *Registry) storeRouteHold(s *space, a Application, now time.Time) error {
+func (r *Registry) storeRouteHold(s *space, a Application, now time.Time, op Op) error {
 	id := routeHoldID(a)
+	if s.holds[id] == nil && len(s.holds) >= r.limits.share(r.limits.Holds) {
+		return ErrLimit
+	}
+	if err := r.note(op); err != nil {
+		return err
+	}
 	if h := s.holds[id]; h != nil {
 		h.v.Count++
 		h.v.LastSeen, h.v.Calculation = now, a.Calculation
 		return nil
-	}
-	if len(s.holds) >= r.limits.share(r.limits.Holds) {
-		return ErrLimit
 	}
 	s.holds[id] = &hold{v: HoldView{ID: id, Kind: HoldRouteUnknown, Scope: a.Scope, Start: a.Start, End: a.End, Calculation: a.Calculation, Count: 1, FirstSeen: now, LastSeen: now}}
 	return nil
@@ -131,6 +134,9 @@ func (r *Registry) RecordConflict(workspace, candidate string, ids []string, rea
 	if len(s.holds) >= r.limits.share(r.limits.Holds) {
 		return HoldView{}, ErrLimit
 	}
+	if err := r.note(Op{Kind: OpConflict, At: now, Workspace: workspace, Actor: actor, Candidate: candidate, IDs: slices.Clone(sorted), Reason: reason}); err != nil {
+		return HoldView{}, err
+	}
 	h := &hold{v: HoldView{ID: id, Kind: HoldClaimConflict, Candidate: candidate, Applications: sorted, Reason: reason, Count: 1, FirstSeen: now, LastSeen: now, RecordedBy: actor}}
 	s.holds[id] = h
 	return viewHold(s, h), nil
@@ -158,14 +164,20 @@ func (r *Registry) ConflictHold(workspace, candidate string) (HoldView, error) {
 }
 
 func (r *Registry) ResolveConflict(workspace, candidate, actor string) (HoldView, error) {
-	r.enter()
+	now := r.enter()
 	defer r.leave()
 	s, h, err := r.conflictHold(workspace, candidate, actor)
 	if err != nil {
 		return HoldView{}, err
 	}
-	if h.v.ResolvedBy != "" && h.v.ResolvedBy != actor {
-		return HoldView{}, ErrConflict
+	if h.v.ResolvedBy != "" {
+		if h.v.ResolvedBy != actor {
+			return HoldView{}, ErrConflict
+		}
+		return viewHold(s, h), nil
+	}
+	if err := r.note(Op{Kind: OpConflictResolve, At: now, Workspace: workspace, Actor: actor, Candidate: candidate}); err != nil {
+		return HoldView{}, err
 	}
 	h.v.ResolvedBy = actor
 	return viewHold(s, h), nil
@@ -185,6 +197,9 @@ func (r *Registry) ApproveResolution(workspace, candidate, approver string) (Hol
 		return HoldView{}, ErrConflict
 	case h.v.ResolvedBy == "" || h.v.ResolvedBy == approver:
 		return HoldView{}, ErrRejected
+	}
+	if err := r.note(Op{Kind: OpConflictApproval, At: now, Workspace: workspace, Actor: approver, Candidate: candidate}); err != nil {
+		return HoldView{}, err
 	}
 	h.v.ApprovedBy, h.v.ApprovedAt = approver, now
 	return viewHold(s, h), nil

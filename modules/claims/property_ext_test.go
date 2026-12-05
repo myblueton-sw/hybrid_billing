@@ -8,20 +8,23 @@ import (
 	"time"
 )
 
-func externalWorld(t *testing.T) (*Registry, *testClock) {
-	clock := &testClock{now: start}
-	limits := Limits{Contracts: 4, Revisions: 3, Components: 4, Applications: 2000, Sources: 100, Reversals: 1000, Batch: 4, Holds: 1, Dismissals: 100}
-	r, err := NewRegistry(testProfile(t), limits, clock.read)
-	if err != nil {
-		t.Fatal(err)
-	}
-	eligible(t, r, "c1", 1, Revision{From: "2026-01-01", To: "2027-01-01", Path: PathResale, Components: []Component{
+func propertyLimits() Limits {
+	return Limits{Contracts: 4, Revisions: 3, Components: 4, Applications: 2000, Sources: 100, Reversals: 1000, Batch: 4, Holds: 1, Dismissals: 100}
+}
+
+func propertyRevision() Revision {
+	return Revision{From: "2026-01-01", To: "2027-01-01", Path: PathResale, Components: []Component{
 		comp("usage", KindCSPUsage, true, RouteExternal, "main"),
 		comp("fee", KindMSPService, true, RouteExternal, "fee-1"),
 		comp("plain", KindMSPService, true, RoutePlatform, "p"),
 		comp("open", KindMSPService, true, RouteUnknown, "o-1", "o-2"),
-	}})
-	return r, clock
+	}}
+}
+
+func externalWorld(t *testing.T) (*Registry, *testClock, *tape) {
+	r, clock, recorder := journaled(t, propertyLimits())
+	eligible(t, r, "c1", 1, propertyRevision())
+	return r, clock, recorder
 }
 
 func randomApp(rng *rand.Rand, n int, reversals []string) Application {
@@ -103,7 +106,7 @@ func TestExternalHoldAndRestatementProperties(t *testing.T) {
 	rng := rand.New(rand.NewSource(20261206))
 	reached := map[string]int{}
 	for round := 0; round < 120; round++ {
-		r, clock := externalWorld(t)
+		r, clock, recorder := externalWorld(t)
 		ids, externals, reversals := []string{}, []string{}, []string{}
 		n := 0
 		for step := 0; step < 80; step++ {
@@ -201,7 +204,10 @@ func TestExternalHoldAndRestatementProperties(t *testing.T) {
 				if _, err := r.Reverse("ws", Reversal{ID: rid, Application: id, Quantity: v.Application.Quantity, Amount: v.Application.Amount}, "clerk-1"); err != nil {
 					t.Fatalf("%s: reverse %v", label, err)
 				}
-				if rng.Intn(3) > 0 {
+				switch rng.Intn(4) {
+				case 0:
+					r.CancelReversal("ws", rid, "clerk-1")
+				case 1, 2:
 					r.ApproveReversal("ws", rid, "lead-1")
 				}
 				reversals = append(reversals, rid)
@@ -213,6 +219,13 @@ func TestExternalHoldAndRestatementProperties(t *testing.T) {
 					_, err = r.ApproveDismissal("ws", x, y, []string{"lead-1", "clerk-1"}[rng.Intn(2)])
 				}
 				reached["dismiss:"+kind(err)]++
+				if len(ids) > 0 && rng.Intn(2) == 0 {
+					candidate := fmt.Sprintf("cand-%d", rng.Intn(3))
+					r.RecordConflict("ws", candidate, []string{ids[rng.Intn(len(ids))]}, "confirm_rejected", "runner-1")
+					r.ResolveConflict("ws", candidate, "clerk-1")
+					_, err := r.ApproveResolution("ws", candidate, []string{"lead-1", "clerk-1"}[rng.Intn(2)])
+					reached["conflict:"+kind(err)]++
+				}
 			default:
 				clock.advance(time.Duration(rng.Intn(10800)) * time.Second)
 				r.Application("ws", "probe")
@@ -220,11 +233,12 @@ func TestExternalHoldAndRestatementProperties(t *testing.T) {
 			batchInvariants(t, r, label)
 			restatementInvariant(t, r, label)
 		}
+		replayCheck(t, rng, fmt.Sprintf("round %d", round), r, recorder.ops, propertyLimits(), clock.read(), reached)
 	}
 	for _, key := range []string{"record:ok:", "record:rejected:", "record:ok:already_claimed", "record:ok:capacity_exceeded", "approve:ok:", "approve:rejected:",
 		"approve:ok:already_claimed", "reserve:ok:", "reserve:ok:routed_externally", "reserve:ok:usage_restated", "reserve:ok:capacity_exceeded",
 		"reserve:ok:already_claimed", "reserve:ok:route_unknown", "check:ok:route_unknown", "check:limit:route_unknown", "confirm:ok", "reversal", "dismiss:ok",
-		"dismiss:rejected"} {
+		"dismiss:rejected", "conflict:ok", "conflict:rejected", "replay", "corrupt:duplicate", "corrupt:earlier", "corrupt:workspace", "corrupt:kind"} {
 		if reached[key] < 5 {
 			t.Errorf("%s reached %d times: %v", key, reached[key], reached)
 		}

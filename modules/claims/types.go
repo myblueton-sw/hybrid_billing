@@ -88,25 +88,25 @@ var (
 )
 
 type Component struct {
-	ID        string
-	Kind      string
-	Billable  bool
-	Route     string
-	Reference string
-	Instances []string
-	Rules     []RuleBinding
+	ID        string        `json:"id"`
+	Kind      string        `json:"kind"`
+	Billable  bool          `json:"billable"`
+	Route     string        `json:"route"`
+	Reference string        `json:"reference,omitzero"`
+	Instances []string      `json:"instances"`
+	Rules     []RuleBinding `json:"rules,omitzero"`
 }
 
 type RuleBinding struct {
-	Rule     string
-	Instance string
+	Rule     string `json:"rule"`
+	Instance string `json:"instance"`
 }
 
 type Revision struct {
-	From       string
-	To         string
-	Path       string
-	Components []Component
+	From       string      `json:"from"`
+	To         string      `json:"to"`
+	Path       string      `json:"path"`
+	Components []Component `json:"components"`
 }
 
 type EligibilityView struct {
@@ -122,39 +122,39 @@ type EligibilityView struct {
 }
 
 type Scope struct {
-	Contract  string
-	Component string
-	Instance  string
+	Contract  string `json:"contract"`
+	Component string `json:"component"`
+	Instance  string `json:"instance"`
 }
 
 type Application struct {
-	ID           string
-	Scope        Scope
-	Start        string
-	End          string
-	Mode         string
-	Source       string
-	CapQuantity  string
-	CapAmount    string
-	Quantity     string
-	Amount       string
-	Currency     string
-	Calculation  string
-	Replaces     string
-	CorrectsKind string
-	Corrects     string
-	Lifetime     int
-	Credit       bool
-	Pinned       bool
-	Origin       string
-	Reference    string
-	Fingerprint  string
-	Term         Term
+	ID           string `json:"id"`
+	Scope        Scope  `json:"scope"`
+	Start        string `json:"start"`
+	End          string `json:"end"`
+	Mode         string `json:"mode"`
+	Source       string `json:"source,omitzero"`
+	CapQuantity  string `json:"cap_quantity,omitzero"`
+	CapAmount    string `json:"cap_amount,omitzero"`
+	Quantity     string `json:"quantity"`
+	Amount       string `json:"amount"`
+	Currency     string `json:"currency"`
+	Calculation  string `json:"calculation"`
+	Replaces     string `json:"replaces,omitzero"`
+	CorrectsKind string `json:"corrects_kind,omitzero"`
+	Corrects     string `json:"corrects,omitzero"`
+	Lifetime     int    `json:"lifetime,omitzero"`
+	Credit       bool   `json:"credit,omitzero"`
+	Pinned       bool   `json:"pinned,omitzero"`
+	Origin       string `json:"origin,omitzero"`
+	Reference    string `json:"reference,omitzero"`
+	Fingerprint  string `json:"fingerprint,omitzero"`
+	Term         Term   `json:"term,omitzero"`
 }
 
 type Term struct {
-	Start string
-	End   string
+	Start string `json:"start"`
+	End   string `json:"end"`
 }
 
 type ApplicationView struct {
@@ -180,10 +180,10 @@ type Decision struct {
 }
 
 type Reversal struct {
-	ID          string
-	Application string
-	Quantity    string
-	Amount      string
+	ID          string `json:"id"`
+	Application string `json:"application"`
+	Quantity    string `json:"quantity"`
+	Amount      string `json:"amount"`
 }
 
 type ReversalView struct {

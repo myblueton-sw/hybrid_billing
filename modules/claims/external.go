@@ -42,6 +42,7 @@ func (r *Registry) RecordExternal(workspace string, a Application, reference str
 	if a.Origin != "" || a.Reference != "" || a.Term != (Term{}) {
 		return Decision{}, ErrInvalid
 	}
+	input := a
 	a.Origin, a.Reference, a.Term = OriginExternal, reference, term
 	canonical, formed := r.applicationForm(a)
 	if !validID(workspace) || !validID(author) || !formed {
@@ -67,6 +68,9 @@ func (r *Registry) RecordExternal(workspace string, a Application, reference str
 	}
 	if len(s.applications) >= r.limits.share(r.limits.Applications) {
 		return Decision{}, ErrLimit
+	}
+	if err := r.note(Op{Kind: OpExternal, At: now, Workspace: workspace, Actor: author, Application: &input, Reference: reference, Term: termOp(term)}); err != nil {
+		return Decision{}, err
 	}
 	app := &application{a: canonical, state: StatePending, reservedBy: author, reservedAt: now, digest: applicationDigest(workspace, canonical)}
 	s.applications[canonical.ID] = app
@@ -100,6 +104,9 @@ func (r *Registry) ApproveExternal(workspace, id, approver string) (Decision, er
 	newSource := app.a.Mode == ModeSource && s.sources[app.a.Source] == nil
 	if newSource && len(s.sources) >= r.limits.share(r.limits.Sources) {
 		return Decision{}, ErrLimit
+	}
+	if err := r.note(Op{Kind: OpExternalApproval, At: now, Workspace: workspace, Actor: approver, ID: id}); err != nil {
+		return Decision{}, err
 	}
 	if app.a.Mode == ModeSource {
 		if newSource {

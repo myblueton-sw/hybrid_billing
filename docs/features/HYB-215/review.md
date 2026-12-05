@@ -236,3 +236,121 @@ Mutation run after F1 and F2: 70 mutants, including 18 on the term lines and 3 o
 Bounded re-review of 487a018b: PASS, nothing blocking. F2 is fixed; F1 is closed by the root term rule: a platform application opens an `external_order` route in interval mode only inside the term of an active external application with the same reference, the term is approved by two people, and overlapping terms widen where a remainder may lie but never what can be claimed twice. Whole-date term ends and `rejected` for a term outside the revision are accepted.
 
 Additional step 6 condition: the term comes from the `erpledger` anchor of the external order (its ordered period), never from free input.
+
+# Step 3. Journal format and restore
+
+Built on branch `feat/HYB-215-step3` from main `8875e39f`, on a MacBook Pro. Only `modules/claims` and this record changed. Server wiring (`<data>/claims/journal.jsonl`, settings, 503 on a failed append) is step 4.
+
+## What was built
+
+- **`Op` (R13).** One record per successful write that changes state, with kind, UTC time, workspace, actor and the request. The 17 kinds are:
+  - eligibility and its approval;
+  - batch (from `Reserve` and `ReserveBatch`, including pinned members);
+  - hold (from `Check` with `hold: true`, when it stores or updates a hold);
+  - confirm and confirm-pinned;
+  - release;
+  - reversal, its approval and its cancellation;
+  - external application (with reference and term) and its approval;
+  - conflict, its resolution and the approval of that resolution;
+  - dismissal and its approval.
+
+  Repeats, refusals, errors and `Check` without a stored hold write nothing.
+- **Order of writing.** Each write is judged, then recorded through `Recorder.Record`, then applied. A batch is staged and rolled back if recording fails.
+  - `ErrNotRecorded` from the recorder leaves the registry working and unchanged.
+  - Any other recorder error fails the registry: later writes answer `ErrJournal`, and reads go on.
+- **`Restore(ops, recorder)`.**
+  - Only a fresh registry can be restored.
+  - Each record replays through the same public write at its own time. The write it produces must equal the record byte for byte, after canonical form, so a record that is refused, changes nothing, differs from its canonical form, has no time, a time that is not UTC, or an earlier time is refused.
+  - After replay, `verify` re-checks every workspace:
+    - limits and shares;
+    - identifiers (applications, scopes, reversals, holds, dismissals stored under their keys, without duplicates);
+    - one mode and one currency per scope, and no interval overlap among active applications;
+    - one scope and one capacity per source, and remaining claims within capacity;
+    - effective reversals within their application, and only on a confirmed application.
+  - Any failure wraps `ErrConfig`, fails the registry and leaves no recorder.
+- **`DecodeOp`** decodes strictly: no unknown fields and no trailing data.
+- **Encoding.**
+  - JSON tags are added to `Application`, `Scope`, `Term`, `Revision`, `Component`, `RuleBinding` and `Reversal`.
+  - Optional and new members are `omitzero`, so an application without step 1 or 2 members encodes without them.
+  - The HB-214 and step 1 digests are unchanged; HB-214 had no journal encoding.
+
+## Deviations from the design
+
+- **J1 extra files.** The note hook sits in every write (`batch.go`, `external.go`, `hold.go`, `ledger.go`, `restate.go`, `registry.go`), not only `registry.go`. The invariant check is in `verify.go`. The file-journal test is in `journal_test.go`, and the journal property is in `property_journal_test.go`.
+- **J2 errors.** `ErrJournal` (failed registry) and `ErrNotRecorded` (refused before recording) follow `modules/fx`. Restore failures wrap `ErrConfig`, as R13 says.
+- **J3 duplicated hold records.** A repeated hold record replays as a further sighting (count + 1), so a duplicated hold record cannot be told from a real repeat. Every other duplicated record is refused.
+
+## Executed checks
+
+- `gofmt -l modules/claims`: empty.
+- `go vet ./modules/claims` and `GOOS=linux GOARCH=386 go vet ./modules/claims`: pass.
+- `go test -race -count=1 ./modules/claims` and `-count=2`: pass. Coverage is 99.3 %.
+- `go build ./...`: pass.
+- `git diff --check`: clean. Changed paths are only under `modules/claims` and this record.
+
+## Tests added
+
+- `format_test.go`:
+  - the JSON of the first record of each of the 17 kinds is pinned, and round-trips through `DecodeOp`;
+  - an HB-214-shaped application, an application with every member and a revision are pinned;
+  - `DecodeOp` refuses unknown fields, trailing records and malformed input.
+- `restore_test.go`:
+  - **every kind:** a scenario writes every kind; restore gives equal reads, and repeats record nothing;
+  - **broken journals:** each of these is refused with `ErrConfig` and fails the registry:
+    - an overlapping batch, over capacity, over-reversal and a duplicate;
+    - an unknown kind;
+    - no time (also for the first record), local time and an earlier time;
+    - a missing payload, a self-approval and a missing first record;
+    - a hold record that stores no hold;
+    - a non-canonical amount and unsorted instances;
+    - smaller limits;
+  - **preconditions:** Restore on a used, restored or failed registry is refused;
+  - **recorder failures:** every write, made at the point of each record with a refusing recorder, changes nothing; `ErrNotRecorded` keeps the registry, and other errors fail it;
+  - **corrupted state:** `verify` finds 18 kinds of corrupted state and 10 kinds of exceeded limits.
+- `journal_test.go`: the scenario written through `modules/appendjournal` restores equal. A torn last line gives `ErrTruncated` without `DropTorn`. With `DropTorn` the line is dropped and the restored state is the state before it.
+- **Properties.** `TestBatchProperties` and `TestExternalHoldAndRestatementProperties` now run on journaled registries. At the end of every round (450 histories):
+  - the restored registry equals the live one;
+  - a random prefix restores;
+  - four corruptions are refused with `ErrConfig`: a duplicated record (not hold), an earlier time, another workspace and an unknown kind.
+
+  The external property also exercises cancellation and conflict resolution.
+
+## Mutation check
+
+55 hand mutants over `journal.go`, `verify.go`, the note hooks and the encoding. Results:
+
+- **Killed: 50.** Before that, 10 mutants did not build and were rewritten to build. Five survivors were killed by added tests: the restore precondition, a zero first time, a scope missing an application, a reversal unlisted on its application, and a source under two scopes. The external-input mutant was replaced because external applications always have lifetime 0.
+- **Survived: 5.**
+  - **Equivalent (4).** The earlier-time and non-UTC checks in `replay`, and the separate mismatch case: the byte comparison of the produced record already refuses these. The identifier check on applications: the scope check finds the same fault.
+  - **Not reachable from a journal (1).** Skipping `verify` after replay. Replay judges every record under the same limits, so no accepted journal reaches a state that `verify` refuses. `verify` itself is tested directly on corrupted state.
+
+## Conditions for later steps
+
+- **Step 4:**
+  - append through `modules/appendjournal` with `DropTorn: true`;
+  - decode with `DecodeOp`;
+  - answer 503 when `Failed()`;
+  - map `ErrNotRecorded` to a refusal that leaves the registry working;
+  - restore before serving.
+
+## Not verified
+
+- No DBA review of step 3 yet.
+- No real billing input was used.
+
+## Step 3 review outcome
+
+Independent DBA and financial review of b256a114: APPROVE WITH CONDITIONS, no pre-merge change. Time handling, reversals and external terms replay correctly at the record time; failure is fail-closed; `verify` covers the money invariants and stays as a guard against future write-path regressions; J1 to J3 are accepted (a hold `Count` is a lower bound of sightings); the four survivors are equivalent and skipping `verify` is unreachable on any accepted journal. Replay compares canonical re-encodings, not stored bytes; the optional strict canonical check in `DecodeOp` moves to step 4 with the recorder.
+
+Conditions for step 4:
+
+1. Call `Restore(ops, recorder)` with a non-nil recorder before serving, even for an empty journal.
+2. Nothing reads or writes the registry before or during `Restore`.
+3. The recorder runs under the registry lock in apply order, appends and syncs synchronously, never calls back, stores exactly `json.Marshal(op)`, uses `appendjournal` with `DropTorn`, decodes with `DecodeOp` and checks the kind; `DecodeOp` gains the canonical re-encoding check.
+4. After `ErrConfig` or while `Failed()`, reads and writes answer 503; partial state is never served.
+5. `ErrJournal` maps to an unknown outcome; `ErrNotRecorded` is a clean refusal.
+6. `Record` is never retried.
+7. The recorder bound admits the largest op the limits permit, a full journal refuses before writing as `ErrNotRecorded`, and step 4 decides whether release and reversal cancellation need reserved room.
+8. Settings refuse limits below what the journal holds.
+9. A command writing claims and another journal keeps one order, records before applying and uses one clock.
+10. The decimal profile and canonical forms are part of the journal format; changing either needs a versioned migration.

@@ -93,7 +93,7 @@ func (s *Server) financialEvidenceLocked(workspace, request, candidateID, digest
 		return financialEvidence{}, err
 	}
 	in, origin := value.Envelope.Input, value.Envelope.Input.Normalized
-	if value.Envelope.Schema != "hb_charge_candidate_v7" || in.Workspace != workspace || in.ID != candidateID || value.Digest != digest || !candidateForm(in) || !validCandidateInput(in) || !validRequestID(origin.CaptureAuthor) || origin.InputEligibility == nil || origin.Pricing == nil || !value.Envelope.Result.NoRuleHeld || len(value.Envelope.Result.Excluded) != 0 {
+	if value.Envelope.Schema != "hb_charge_candidate_v7" && value.Envelope.Schema != chargeFormulaSchema || value.Envelope.Schema != candidateSchema(in) || in.Workspace != workspace || in.ID != candidateID || value.Digest != digest || !candidateForm(in) || !validCandidateInput(in) || !validRequestID(origin.CaptureAuthor) || origin.InputEligibility == nil || origin.Pricing == nil || !value.Envelope.Result.NoRuleHeld || len(value.Envelope.Result.Excluded) != 0 {
 		return financialEvidence{}, errCandidateInvalid
 	}
 	actual, err := normalizedDigest(value.Envelope)
@@ -132,10 +132,13 @@ func (s *Server) financialEvidenceLocked(workspace, request, candidateID, digest
 	if err != nil {
 		return financialEvidence{}, err
 	}
+	if rebuilt.Formulas, err = p.candidates.bindFormulas(workspace, rebuilt.Policy, from); err != nil {
+		return financialEvidence{}, errCandidateConflict
+	}
 	if !reflect.DeepEqual(rebuilt, in) {
 		return financialEvidence{}, errCandidateConflict
 	}
-	result, err := rateCandidateInput(in)
+	result, err := rateCandidateInput(in, p.candidates.formulas)
 	if err != nil {
 		return financialEvidence{}, err
 	}

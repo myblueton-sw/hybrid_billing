@@ -1748,3 +1748,81 @@ Financial, tenant, public contract and DBA review: CHANGES REQUIRED. Both findin
 ## Step 9a re-review outcome
 
 Bounded re-review of the F1 and F2 fixes (037ffc04): PASS. The only failure reachable after `Execute` is a real journal append error, which stops formula writes as intended; journal room is checked under the exclusive domain lock, the record size is bounded, and effective day, state, epoch and author are judged with one `now` under the registry lock before the hook. Running `Execute` inside the registry lock is acceptable: the lock order is domain, formula registry, approvals registry, and approvals has no path back into formula. Replay skips the hook. Note, not blocking: an already-active identical repeat answers `prerequisite_failed`; idempotency replays the stored result for the same key.
+
+## Step 9b. Formula capture under schema v8
+
+### Scope
+
+9b implements capture under a formula binding and closes the 9b conditions from the step 9a review.
+
+### Capture
+
+- **Binding.** `chargeCandidates.bindFormulas` (`apps/api/server/formulacandidate.go`) runs after the governed input is prepared and before the store (`candidatepricing.go`). For every formula rule of the bound policy:
+  - the referenced revision and digest must equal the set's active revision;
+  - the revision must be in state `active`;
+  - the usage period must start on or after its effective-from date.
+- **Refusals.** A failure refuses `prerequisite_failed` with field `formula_unavailable` (no active revision, another revision active, digest mismatch, formula journal failed, or another workspace) or `formula_not_effective` (usage before effective-from). No candidate is stored.
+- **Recorded binding.** `chargeInput.Formulas` records set, revision, digest and epoch, deduplicated and sorted by set. The member is `omitempty`, so input without a formula rule serializes as before.
+
+### Schema precedence
+
+`candidateSchema` tests for `Formulas` first:
+
+1. A formula rule with no recorded `Formulas` is refused by `rating.Compile`; schema v8 is never inferred from the policy alone.
+2. Recorded `Formulas` give `hb_charge_candidate_v8`, before the v7 `CaptureAuthor` branch.
+3. HYB-205 contract-level members are refused unless the schema is v10. A v8 input that also carries those members is therefore refused by the `ratingMembers` backstop in `capture`. v10 is not produced yet, so the combination waits for HYB-205.
+
+### Rating by the recorded revision
+
+- `rateCandidateInput(in, formulas)` uses `rating.Compile` when `Formulas` is empty. Otherwise it resolves each recorded revision in any state, checks the digest, compiles it and calls `rating.CompileWith` with the recorded epoch. A missing resolver refuses.
+- **Financial subject.** `financialsubject.go` accepts v7 and v8 only when the stored schema equals `candidateSchema(in)`. The rebuilt input binds `Formulas` again with the current registry. A bind failure (the recorded revision is no longer active or effective) or a different binding answers `errCandidateConflict`. The stored result is then re-rated by the recorded revision.
+- **Impact.** `rateUnderImpact` uses the shared `compiledFormula` helper and takes the epoch from the input's recorded `Formulas`, so the impact rates a v8 input as capture did.
+- **Evidence re-render.** `chargeRater` passes no resolver, so a v8 envelope is refused there. This fails toward not rendering.
+
+### Acceptance evidence
+
+All tests are in `apps/api/server/formulacapture_test.go`.
+
+- **`TestAFormulaCaptureRecordsTheActiveRevisionUnderV8`:**
+  - real HTTP capture records the revision 1 binding with epoch 1 under v8, totalling 30;
+  - re-rating reproduces the result; without a resolver or without `Formulas` it refuses;
+  - a v8 candidate relabelled v5, v6 or v7 is not read;
+  - formula plus HYB-205 members is refused before v10.
+- **`TestAFormulaCaptureBeforeTheEffectiveDateOrWithoutAnActiveRevisionIsRefused`:** `formula_not_effective`, then `formula_unavailable` after withdrawal; nothing is stored.
+- **`TestARevisionTwoActivationEndsTheOldCandidateAndARecaptureIsANewSubject`:**
+  - revision 2's impact labels the v8 candidate changed, 30 to 45;
+  - after revision 2 activates, the old candidate is no longer approvable;
+  - the old result still re-rates exactly under revision 1;
+  - AUD-AR-07 formula half: the charge approval of the old candidate is refused `subject_changed` when executed against the recapture's subject;
+  - after revision 2 is withdrawn, the recapture answers `errCandidateConflict`;
+  - a recorded digest that differs does not resolve.
+- **`TestABindingRefusesAnotherWorkspaceAndTwoRevisionsOfOneSet`:** a repeated reference binds once; two revisions of one set, another workspace and a period before effective-from are refused.
+- **Byte identity.** `TestAPolicyWithoutAFormulaRuleKeepsV7Bytes`, plus the existing v5 and v6 pins (`TestCandidateCapturePreservesV5Bytes`, `TestCandidateAuthorPreservesV6Bytes`), which are unchanged and pass.
+
+### Mutants
+
+Killed: effective-from, recorded epoch, repeated set, recorded digest on resolution, v8 schema branch, `Formulas`-only `CompileWith`, capture bind, subject rebind, subject v8 acceptance, capture reason mapping, and the active-revision and state guards removed together.
+
+Equivalent, not killed:
+- the active-revision guard alone and the state guard alone, which back each other up;
+- the workspace guard, since the registry holds no other workspace's sets;
+- the subject's schema equality, since the schema is inside the digested envelope;
+- rating `rebuilt` instead of `in`, since the two are equal after the DeepEqual check.
+
+### Deferred to step 10
+
+- **Issuance of a v8 candidate.** `financialissuancesource.go` requires v7, so issuance refuses v8. The file was outside 9b's allowed files.
+- **Preservation and evidence re-render of v8.** `preservationseal.go` pins v7, and `chargeRater` has no resolver, so both refuse v8.
+- **Step 7 performance condition.** The timing of one part under the domain lock at 250 subjects with real-path v8 candidates has not been re-measured.
+
+## Step 9b review outcome
+
+Independent financial, tenant, public-contract and DBA review of 647dc5a9: APPROVE WITH CONDITIONS, no pre-merge code change. A candidate cannot be billed with a revision other than the one recorded: capture binds the active, effective revision with its digest and epoch, the subject bind rebinds and requires equality, a recapture is a new subject (`subject_changed`), and an unbound path refuses. Re-rating by the recorded revision is consistent with R14 and AUD-AR-07. Refusing v8 at issuance, preservation and evidence re-render is fail-closed. The `source_test.go` decimal allowlist entry for `formulacandidate.go` is accepted as a test-scope deviation. The five survivors are equivalent; the workspace guard stays as defence in depth.
+
+Conditions for step 10:
+
+1. Stored SHA-256 pins for one v7 and one v8 record, input and envelope, freezing the untagged `chargeFormula` member names.
+2. Issuance, preservation and evidence re-render accept v8 only through the rebind and recorded-revision path with a resolver, never a nil resolver.
+3. Re-measure one part under the domain lock at 250 subjects with real v8 candidates.
+4. A ticket-tracked follow-up gives `prerequisite_failed` a user-visible reason, so `formula_not_effective` (wait) is distinguishable from `formula_unavailable` (re-pin the policy); today the reason is in the log only.
+5. HYB-205 v10 decides whether it carries `Formulas` or a combined schema is defined; a v10-first precedence never drops the formula binding.

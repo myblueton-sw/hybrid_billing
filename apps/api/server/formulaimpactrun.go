@@ -137,24 +137,24 @@ func (s *Server) rateUnderImpact(run *formulaRun, profile decimal.Profile, in ch
 			continue
 		}
 		seen[key] = true
-		for _, use := range recorded.Formulas {
+		for _, use := range in.Formulas {
 			if !found && use.Set == ref.Set && use.Revision == ref.Revision && use.Digest == ref.Digest {
 				epoch, found = use.Epoch, true
 			}
 		}
-		view, err := registry.Revision(start.Workspace, ref.Set, ref.Revision)
-		if err != nil || !found || view.Digest != ref.Digest {
-			return rating.Result{}, errors.Join(formula.ErrNotFound, err)
+		for _, use := range recorded.Formulas {
+			if !found && len(in.Formulas) == 0 && use.Set == ref.Set && use.Revision == ref.Revision && use.Digest == ref.Digest {
+				epoch, found = use.Epoch, true
+			}
 		}
-		content, err := registry.Content(start.Workspace, ref.Set, ref.Revision)
+		if !found {
+			return rating.Result{}, formula.ErrNotFound
+		}
+		revision, err := compiledFormula(registry, start.Workspace, profile, ref.Set, ref.Revision, ref.Digest, epoch)
 		if err != nil {
 			return rating.Result{}, err
 		}
-		compiled, findings, err := formula.Compile(profile, view.Limits, content)
-		if err != nil || len(findings) > 0 || compiled == nil {
-			return rating.Result{}, errors.Join(formula.ErrInvalid, err)
-		}
-		revisions = append(revisions, rating.FormulaRevision{Set: ref.Set, Revision: ref.Revision, Digest: ref.Digest, Epoch: epoch, Compiled: compiled})
+		revisions = append(revisions, revision)
 	}
 	compiled, err := rating.CompileWith(profile, in.Limits, policy, revisions)
 	if err != nil {

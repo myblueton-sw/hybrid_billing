@@ -263,7 +263,7 @@ func TestChargeCandidateRefusesABasisFeeBeforeV10(t *testing.T) {
 	in := candidateFixture()
 	in.Policy.Path, in.Policy.Eligible = rating.Direct, nil
 	in.Policy.Rules = []rating.Rule{{ID: "fee", Level: rating.Default, Type: rating.BasisFee, Rate: "0.1", BasisClasses: []rating.Class{rating.CSPUsage}}}
-	result, err := rateCandidateInput(in)
+	result, err := rateCandidateInput(in, nil)
 	if err != nil || len(result.Basis) != 2 || len(result.Excluded) != 0 || !result.NoRuleHeld || result.Total != "1.5" {
 		t.Fatalf("the fixture does not rate a fee: %+v %v", result, err)
 	}
@@ -298,7 +298,7 @@ func TestChargeCandidateRefusesABasisFeeInEverySchemaBeforeV10(t *testing.T) {
 		for index := range in.Lines {
 			in.Lines[index].Class = rating.CSPUsage
 		}
-		result, err := rateCandidateInput(in)
+		result, err := rateCandidateInput(in, nil)
 		if err != nil || len(result.Basis) == 0 || len(result.Excluded) != 0 || !result.NoRuleHeld || candidateSchema(in) != schema || !validCandidateInput(in) {
 			t.Fatalf("%s: the fixture does not reach the backstop: %+v %v", schema, result, err)
 		}
@@ -315,7 +315,7 @@ func TestChargeCandidateRefusesInclusionsBeforeV10(t *testing.T) {
 	in := candidateFixture()
 	in.Policy.Rules = append(in.Policy.Rules, rack)
 	in.Lines[0].Service = "power"
-	result, err := rateCandidateInput(in)
+	result, err := rateCandidateInput(in, nil)
 	if err != nil || len(result.Covered) != 1 || result.Covered[0].Rule != "rack" {
 		t.Fatalf("the fixture does not include a line: %+v %v", result, err)
 	}
@@ -339,7 +339,7 @@ func TestChargeCandidateRefusesInclusionsBeforeV10(t *testing.T) {
 	governed.ID = "rack-v7"
 	rack.Includes[0] = rating.Inclusion{Level: rating.Service, Key: "unused-service"}
 	governed.Policy.Rules = append(governed.Policy.Rules, rack)
-	if result, err := rateCandidateInput(governed); err != nil || !result.NoRuleHeld || len(result.Excluded) != 0 || candidateSchema(governed) != "hb_charge_candidate_v7" || !validCandidateInput(governed) {
+	if result, err := rateCandidateInput(governed, nil); err != nil || !result.NoRuleHeld || len(result.Excluded) != 0 || candidateSchema(governed) != "hb_charge_candidate_v7" || !validCandidateInput(governed) {
 		t.Fatalf("the governed fixture does not reach the backstop: %+v %v", result, err)
 	}
 	other := &chargeCandidates{}
@@ -377,7 +377,7 @@ func TestChargeCandidateRefusesAliasesAndOutcomesBeforeV10(t *testing.T) {
 	for index := range governed.Lines {
 		governed.Lines[index].Outcome = "succeeded"
 	}
-	if result, err := rateCandidateInput(governed); err != nil || !result.NoRuleHeld || len(result.Excluded) != 0 || len(result.NotSold) != 0 || candidateSchema(governed) != "hb_charge_candidate_v7" || !validCandidateInput(governed) {
+	if result, err := rateCandidateInput(governed, nil); err != nil || !result.NoRuleHeld || len(result.Excluded) != 0 || len(result.NotSold) != 0 || candidateSchema(governed) != "hb_charge_candidate_v7" || !validCandidateInput(governed) {
 		t.Fatalf("the governed fixture does not reach the backstop: %+v %v", result, err)
 	}
 	other := &chargeCandidates{}

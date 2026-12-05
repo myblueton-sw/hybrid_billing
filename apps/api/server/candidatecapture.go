@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"reflect"
 	"strconv"
 
@@ -168,7 +169,18 @@ func (h pricingPolicyCommand) capture(ctx commands.Context) (commands.Outcome, e
 		return commands.Outcome{}, err
 	}
 	candidate, err := p.captureGovernedInputLocked(p.pricingPolicies, owned.Scope, ctx.Fields["policy"], ctx.Fields["policy_digest"], ctx.User, owned.SourceRun, ctx.Target, owned.Binding, input, ctx.User)
-	if err != nil {
+	reason := ""
+	switch {
+	case errors.Is(err, errFormulaUnavailable):
+		reason = "formula_unavailable"
+	case errors.Is(err, errFormulaNotEffective):
+		reason = "formula_not_effective"
+	}
+	switch {
+	case reason != "":
+		h.s.log.Info("formula_capture_refused", "reason", reason, "candidate", ctx.Target, "user", ctx.User)
+		return commands.Outcome{}, refuse(commands.PrerequisiteFailed, reason)
+	case err != nil:
 		return commands.Outcome{}, pricingPolicyError(err)
 	}
 	return commands.Outcome{ResultRevision: h.s.Next(), BusinessState: "captured", Fields: map[string]string{"mode": "synthetic", "candidate": ctx.Target, "digest": candidate.Digest, "receipt": "historical_capture"}}, nil

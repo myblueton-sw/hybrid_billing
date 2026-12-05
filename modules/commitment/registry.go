@@ -3,6 +3,7 @@ package commitment
 import (
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
@@ -21,6 +22,7 @@ type revision struct {
 
 type period struct {
 	revisions []*revision
+	indexed   []string
 }
 
 func (p *period) highest() *revision { return p.revisions[len(p.revisions)-1] }
@@ -40,7 +42,9 @@ type stored struct {
 }
 
 type space struct {
+	mu          sync.Mutex
 	commitments map[string]*stored
+	sources     map[sourceKey]map[*period]struct{}
 }
 
 type Registry struct {
@@ -48,7 +52,7 @@ type Registry struct {
 	profile    decimal.Profile
 	limits     Limits
 	clock      func() time.Time
-	now        time.Time
+	now        atomic.Pointer[time.Time]
 	workspaces map[string]*space
 }
 
@@ -56,19 +60,44 @@ func NewRegistry(profile decimal.Profile, limits Limits, clock func() time.Time)
 	if !profile.Valid() || !limits.valid() || clock == nil {
 		return nil, ErrInvalid
 	}
+	if limits.Workspaces == 0 {
+		limits.Workspaces = defaultWorkspaces
+	}
 	return &Registry{profile: profile, limits: limits, clock: clock, workspaces: map[string]*space{}}, nil
 }
 
-func (r *Registry) enter() time.Time {
-	r.mu.Lock()
-	now := r.clock().UTC().Round(0)
-	if now.After(r.now) {
-		r.now = now
+func (r *Registry) tick() time.Time {
+	reading := r.clock().UTC().Round(0)
+	for {
+		seen := r.now.Load()
+		if seen != nil && !reading.After(*seen) {
+			return *seen
+		}
+		if r.now.CompareAndSwap(seen, &reading) {
+			return reading
+		}
 	}
-	return r.now
 }
 
-func (r *Registry) leave() { r.mu.Unlock() }
+func (r *Registry) enter(workspace string, create bool) (*space, time.Time, error) {
+	r.mu.Lock()
+	s := r.workspaces[workspace]
+	if s == nil && !create {
+		r.mu.Unlock()
+		return nil, time.Time{}, ErrNotFound
+	}
+	if s == nil && len(r.workspaces) >= r.limits.Workspaces {
+		r.mu.Unlock()
+		return nil, time.Time{}, ErrLimit
+	}
+	if s == nil {
+		s = &space{commitments: map[string]*stored{}, sources: map[sourceKey]map[*period]struct{}{}}
+		r.workspaces[workspace] = s
+	}
+	r.mu.Unlock()
+	s.mu.Lock()
+	return s, r.tick(), nil
+}
 
 func (r *Registry) amount(text string) (decimal.Decimal, string, bool) {
 	if len(text) > maxNumberBytes {
@@ -102,21 +131,19 @@ func (r *Registry) RecordCommitment(workspace string, c Commitment) (Commitment,
 	if !validID(workspace) || !r.commitmentForm(&c) {
 		return Commitment{}, ErrInvalid
 	}
-	r.enter()
-	defer r.leave()
-	s := r.workspaces[workspace]
-	if s != nil && s.commitments[c.ID] != nil {
+	s, _, err := r.enter(workspace, true)
+	if err != nil {
+		return Commitment{}, err
+	}
+	defer s.mu.Unlock()
+	if s.commitments[c.ID] != nil {
 		if s.commitments[c.ID].c != c {
 			return Commitment{}, ErrConflict
 		}
 		return c, nil
 	}
-	if s != nil && len(s.commitments) >= r.limits.Commitments {
+	if len(s.commitments) >= r.limits.Commitments {
 		return Commitment{}, ErrLimit
-	}
-	if s == nil {
-		s = &space{commitments: map[string]*stored{}}
-		r.workspaces[workspace] = s
 	}
 	s.commitments[c.ID] = &stored{c: c, periods: map[string]*period{}}
 	return c, nil
@@ -180,9 +207,12 @@ func (r *Registry) RecordPeriod(workspace, id, month string, number int, facts F
 	if !validID(workspace) || !validID(id) || !validMonth(month) || number < 1 || number > 1000 || !formed {
 		return RevisionState{}, ErrInvalid
 	}
-	now := r.enter()
-	defer r.leave()
-	st, err := r.find(workspace, id)
+	s, now, err := r.enter(workspace, false)
+	if err != nil {
+		return RevisionState{}, err
+	}
+	defer s.mu.Unlock()
+	st, err := s.find(id)
 	if err != nil {
 		return RevisionState{}, err
 	}
@@ -226,12 +256,12 @@ func (r *Registry) RecordPeriod(workspace, id, month string, number int, facts F
 	rev := &revision{number: number, facts: canonical, state: StateWritten, writtenAt: now, reasons: []string{}}
 	rev.digest = periodDigest(workspace, st.c, month, number, canonical)
 	p.revisions = append(p.revisions, rev)
+	s.reindex(st, p)
 	return viewRevision(rev), nil
 }
 
-func (r *Registry) find(workspace, id string) (*stored, error) {
-	s := r.workspaces[workspace]
-	if s == nil || s.commitments[id] == nil {
+func (s *space) find(id string) (*stored, error) {
+	if s.commitments[id] == nil {
 		return nil, ErrNotFound
 	}
 	return s.commitments[id], nil
@@ -261,9 +291,12 @@ func (r *Registry) Seal(workspace, id, month string, number int) (RevisionState,
 	if !validID(workspace) || !validID(id) || !validMonth(month) || number < 1 || number > 1000 {
 		return RevisionState{}, ErrInvalid
 	}
-	now := r.enter()
-	defer r.leave()
-	st, err := r.find(workspace, id)
+	s, now, err := r.enter(workspace, false)
+	if err != nil {
+		return RevisionState{}, err
+	}
+	defer s.mu.Unlock()
+	st, err := s.find(id)
 	if err != nil {
 		return RevisionState{}, err
 	}
@@ -285,7 +318,7 @@ func (r *Registry) Seal(workspace, id, month string, number int) (RevisionState,
 			break
 		}
 	}
-	if r.duplicate(workspace, st, month, rev) {
+	if s.duplicate(st, p, rev) {
 		reasons = append(reasons, ReasonDuplicateSource)
 	}
 	recurring, amortized := []string{}, []string{}
@@ -313,44 +346,20 @@ func (r *Registry) Seal(workspace, id, month string, number int) (RevisionState,
 	if len(reasons) > 0 {
 		rev.state = StateHeld
 	}
+	s.reindex(st, p)
 	return viewRevision(rev), nil
-}
-
-func (r *Registry) duplicate(workspace string, own *stored, month string, rev *revision) bool {
-	sources := map[string]bool{}
-	for _, line := range rev.facts.Lines {
-		sources[line.Source] = true
-	}
-	for _, st := range r.workspaces[workspace].commitments {
-		if st.c.Provider != own.c.Provider || st.c.PayerAccount != own.c.PayerAccount {
-			continue
-		}
-		for other, q := range st.periods {
-			if st == own && other == month {
-				continue
-			}
-			for _, candidate := range []*revision{q.highest(), q.lastSealed()} {
-				if candidate == nil {
-					continue
-				}
-				for _, line := range candidate.facts.Lines {
-					if sources[line.Source] {
-						return true
-					}
-				}
-			}
-		}
-	}
-	return false
 }
 
 func (r *Registry) Current(workspace, id, month string) (CurrentView, error) {
 	if !validID(workspace) || !validID(id) || !validMonth(month) {
 		return CurrentView{}, ErrInvalid
 	}
-	r.enter()
-	defer r.leave()
-	st, err := r.find(workspace, id)
+	s, _, err := r.enter(workspace, false)
+	if err != nil {
+		return CurrentView{}, err
+	}
+	defer s.mu.Unlock()
+	st, err := s.find(id)
 	if err != nil {
 		return CurrentView{}, err
 	}
@@ -373,9 +382,12 @@ func (r *Registry) Revisions(workspace, id, month string) ([]RevisionState, erro
 	if !validID(workspace) || !validID(id) || !validMonth(month) {
 		return nil, ErrInvalid
 	}
-	r.enter()
-	defer r.leave()
-	st, err := r.find(workspace, id)
+	s, _, err := r.enter(workspace, false)
+	if err != nil {
+		return nil, err
+	}
+	defer s.mu.Unlock()
+	st, err := s.find(id)
 	if err != nil {
 		return nil, err
 	}
@@ -394,9 +406,12 @@ func (r *Registry) Revision(workspace, id, month string, number int) (Period, er
 	if !validID(workspace) || !validID(id) || !validMonth(month) || number < 1 || number > 1000 {
 		return Period{}, ErrInvalid
 	}
-	r.enter()
-	defer r.leave()
-	st, err := r.find(workspace, id)
+	s, _, err := r.enter(workspace, false)
+	if err != nil {
+		return Period{}, err
+	}
+	defer s.mu.Unlock()
+	st, err := s.find(id)
 	if err != nil {
 		return Period{}, err
 	}
@@ -417,9 +432,12 @@ func (r *Registry) Commitment(workspace, id string) (Commitment, error) {
 	if !validID(workspace) || !validID(id) {
 		return Commitment{}, ErrInvalid
 	}
-	r.enter()
-	defer r.leave()
-	st, err := r.find(workspace, id)
+	s, _, err := r.enter(workspace, false)
+	if err != nil {
+		return Commitment{}, err
+	}
+	defer s.mu.Unlock()
+	st, err := s.find(id)
 	if err != nil {
 		return Commitment{}, err
 	}

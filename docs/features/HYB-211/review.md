@@ -42,8 +42,65 @@ Round 1 was held on 2026-12-05 by an independent read-only reviewer on revision 
 
 ## Step reviews
 
-None yet. Each step adds its own section with the reviewed revision, review class, outcome, findings, re-review and the mutation-pass summary for module steps.
+Each step adds its own section with the reviewed revision, review class, outcome, findings, re-review and the mutation-pass summary for module steps.
+
+### Step 1. Per-workspace lock and source index
+
+Branch `feat/HYB-211-step1` from main `a15257da`. Review class: financial, DBA. Change review: not yet held.
+
+**Delivered.**
+
+- One lock per workspace under a short top lock for the workspace map (`modules/commitment/registry.go:82-100`).
+- A registry-wide clock maximum, advanced by a compare-and-swap loop and read inside the workspace lock (`registry.go:69-80`, `:99`).
+- A per-workspace source index keyed by provider, payer account and source, holding each period's highest and last sealed revision (`modules/commitment/index.go`). It is updated at `registry.go:259` and `:349` and replaces the HB-210 scan at `registry.go:321`.
+- `Limits.Workspaces`: 0 means 1,000, bounded at 100,000 (`types.go`). A lookup never creates a workspace.
+
+**Conditions of the step 1 row.**
+
+| Condition | How it is met | Status |
+| --- | --- | --- |
+| `prepaid_exceeded` under concurrency | The prepaid sum at `registry.go:331-344` runs under the workspace lock. `TestConcurrentSealsAgainstThePrepaidAmount` (unchanged) and `TestPrepaidHoldsUnderConcurrencyBesideAnotherWorkspace` (`concurrency_test.go:67`) cover all written, 140 of 150 and 170 of 150, with another workspace active | Met |
+| Exchange pair and payer move in one workspace under race | `TestAnExchangePairInOneWorkspaceIsLinearizable` (`concurrency_test.go:150`) and `TestAPayerMoveInOneWorkspaceIsLinearizable` (`:166`): every concurrent outcome equals one of the two sequential orders. Versions do not exist until step 2, so the shapes HB-210 already has are used: a line moved from c1 to c2 of one payer, and the same source under two payers | Met with HB-210 shapes; with versions in step 2 |
+| Counterpart or move payer in another workspace is `not_found` | Every operation against a commitment of another workspace, or a missing workspace, answers `not_found` (`concurrency_test.go:193`); the index is per workspace. The version API that names counterparts and payers is step 2, which carries this test for those fields | Structural here; explicit test in step 2 |
+| Clock maximum by compare-and-swap | `registry.go:69-80`; `TestTheClockMaximumUnderContention` (`concurrency_test.go:310`) and `TestTheClockMaximumAcrossWorkspaces` (`:227`); `TestWriteTimesFollowTheLockOrderInAWorkspace` (`:354`) shows the clock is read inside the lock | Met |
+| `Restore` and audit hold every space lock or run before sharing | No `Restore` or audit exists in step 1, and no step-1 code reads across workspaces. Carried to step 6 | Carried to step 6 |
+| Indexed duplicate check equals the scan (P8) | `TestIndexedDuplicateEqualsTheScan` (`index_test.go:83`): 1,500 random histories over two providers and two payers. Before every seal the scan copied from HB-210 is compared with the seal's `duplicate_source`, and after every operation the index equals one rebuilt from scratch, with no empty holder sets. Both outcomes are reached | Met |
+
+**Deviation for the reviewer.** Design 4.1 lists usage-key and payer-month indexes. They have no consumer until steps 3 and 5 (`design-first.md`: no extension without a consumer), so each is built in the step that first reads it.
+
+**Checks** (2026-12-05, macOS arm64, `/private/tmp/hyb2111`):
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l modules/commitment` | PASS (no output) |
+| `go vet ./modules/commitment`; `GOOS=linux GOARCH=386 go vet ./modules/commitment`; `GOOS=linux GOARCH=386 go test -c ./modules/commitment` | PASS; builds only, nothing run on 386 |
+| `go build ./...` | PASS |
+| `go test -race -count=1 ./modules/commitment` | PASS |
+| `go test -race -count=10` on the concurrency, limit and tenant tests | PASS |
+| `go test -count=3` on the property tests | PASS |
+| Files at or under 1,500 lines; no comments or floating point in `index.go` (`TestTheIndexHasNoFloatingPointOrComments`) and the HB-210 scan list | PASS |
+
+**Mutation pass.** 21 hand mutants were run with `go test -race -count=1`, each file restored and read back. 21 were killed.
+
+- In the first pass, four survived:
+  - the cleanup of empty holder sets;
+  - locking the space while still holding the top lock;
+  - `Store` in place of compare-and-swap;
+  - reading the clock before the workspace lock.
+- Tests were added for each: the empty-set check, `TestAWaitingWorkspaceDoesNotHoldTheOthers`, the publish-and-compare clock test, and the seal-versus-write time order. All four are now killed.
+- The other 17 mutants were killed in both passes: inverted and dropped holder checks, highest-only and last-sealed-only indexes, keys without payer or provider, missing reindex at record or seal, no space lock, the workspace limit at `>` or skipped, lookups creating workspaces, a never-advancing clock, a wrong default, and the bounds of `Workspaces`.
 
 ## Design re-review outcome
 
 Round 2 on 5eb01206: `design.md` PASS. The per-step condition rows for steps 1, 2, 4, 5b, 6, 7, 8, 9, 10a, 10b and 12 were completed by root with the reviewer's exact text. Optional for the step 5b PR: drop the duplicate acceptance line "Release by the preparer is refused". The prepare-time `evidence_stale` check compares revisions only; the release check, which compares every cited item, stays the gate.
+
+## Step 1 review outcome
+
+Independent financial and DBA review of c07d84cd: APPROVE. The top lock is held only to find or create a space and is released before the space lock is taken, so no path holds two locks and a busy workspace never blocks another; the registry-wide clock never goes backwards. The source index equals the HB-210 scan and is rebuilt after the only two writes that change it. The `Workspaces` limit refuses a new workspace with `ErrLimit` and never leaves an empty space behind. The deferrals of conditions 2, 3 and 5 and of the usage-key and payer-month indexes are accepted.
+
+Carried forward:
+
+1. Step 2: explicit tests that an exchange counterpart and a move payer in another workspace answer `not_found`, and the exchange and move race repeated with real versions. Decide the source-index key: either narrow P4 to "(provider, payer account)" or key the index on (provider, source); if it stays per payer, it uses the commitment's identity payer (`st.c.PayerAccount`), not the payer of the version in force, so a moved commitment keeps one key.
+2. Step 3: the usage-key index with an equivalence test against a scan.
+3. Step 5b: the payer-month index with an equivalence test against a scan.
+4. Step 6: `Restore` and audit hold every space lock or run before the registry is shared.

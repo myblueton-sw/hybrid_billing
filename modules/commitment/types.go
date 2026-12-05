@@ -15,14 +15,15 @@ var (
 )
 
 const (
-	maxIDBytes     = 128
-	maxNumberBytes = 64
-	periodLabel    = "commitment_period_v1"
-	attributionLbl = "commitment_attribution_v1"
-	allocPolicyLbl = "commitment_allocation_policy_v1"
-	salePolicyLbl  = "commitment_sale_policy_v1"
-	AllocationLbl  = "commitment_allocation_v1"
-	SaleLbl        = "commitment_sale_v1"
+	maxIDBytes        = 128
+	maxNumberBytes    = 64
+	defaultWorkspaces = 1000
+	periodLabel       = "commitment_period_v1"
+	attributionLbl    = "commitment_attribution_v1"
+	allocPolicyLbl    = "commitment_allocation_policy_v1"
+	salePolicyLbl     = "commitment_sale_policy_v1"
+	AllocationLbl     = "commitment_allocation_v1"
+	SaleLbl           = "commitment_sale_v1"
 )
 
 const (
@@ -221,10 +222,11 @@ type Limits struct {
 	Lines       int
 	Customers   int
 	Digits      int
+	Workspaces  int
 }
 
 func (l Limits) valid() bool {
-	return l.Commitments > 0 && l.Commitments <= 100000 && l.Revisions > 0 && l.Revisions <= 1000 && l.Lines > 0 && l.Lines <= 100000 &&
+	return l.Workspaces >= 0 && l.Workspaces <= 100000 && l.Commitments > 0 && l.Commitments <= 100000 && l.Revisions > 0 && l.Revisions <= 1000 && l.Lines > 0 && l.Lines <= 100000 &&
 		l.Customers > 0 && l.Customers <= 10000 && l.Digits > 0 && l.Digits <= 10000
 }
 

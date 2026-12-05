@@ -97,6 +97,11 @@ type Registry struct {
 	zero       decimal.Decimal
 	workspaces map[string]map[string]*pool
 	uses       map[string]book
+	recorder   Recorder
+	failed     bool
+	replaying  bool
+	replayAt   time.Time
+	pending    *Op
 }
 
 func NewRegistry(limits Limits, profile decimal.Profile, clock func() time.Time) (*Registry, error) {
@@ -118,7 +123,11 @@ func (r *Registry) enter() bool {
 	if !r.built {
 		return false
 	}
-	if read := r.clock().UTC().Round(0); read.After(r.now) {
+	read := r.replayAt
+	if !r.replaying {
+		read = r.clock().UTC().Round(0)
+	}
+	if read.After(r.now) {
 		r.now = read
 	}
 	return true
@@ -222,6 +231,9 @@ func (r *Registry) OpenPool(spec Spec, actor string) error {
 	if home == nil && len(pools) >= r.limits.Pools || home != nil && len(home.versions) >= r.limits.Versions {
 		return ErrLimit
 	}
+	if err := r.note(Op{Kind: OpOpen, Workspace: spec.WorkspaceID, Actor: actor, Spec: &made.spec}); err != nil {
+		return err
+	}
 	if pools == nil {
 		pools = map[string]*pool{}
 		r.workspaces[spec.WorkspaceID] = pools
@@ -271,6 +283,9 @@ func (r *Registry) StartRun(workspaceID, name string, number int, spec RunSpec, 
 	}
 	if len(home.runs) >= r.limits.Runs {
 		return "", ErrLimit
+	}
+	if err := r.note(Op{Kind: OpStart, Workspace: workspaceID, Actor: actor, Pool: name, Number: number, RunSpec: &spec}); err != nil {
+		return "", err
 	}
 	made := &run{spec: spec, home: home, state: Staging, chunks: map[place]*chunk{}, targets: map[entry]int{}, bearers: map[string]Bearer{}, settled: map[StepKind]Alternative{}, writers: map[string]bool{}, starter: actor, started: r.now}
 	home.runs[spec.ID] = made
@@ -345,6 +360,13 @@ func (r *Registry) stage(workspaceID, name string, number int, id string, step S
 	}
 	if len(held.targets)+len(weights) > r.limits.Targets {
 		return "", ErrLimit
+	}
+	sorted := make([]Weight, len(made.weights))
+	for index, one := range made.weights {
+		sorted[index] = one.weight
+	}
+	if err := r.note(Op{Kind: OpStage, Workspace: workspaceID, Actor: actor, Pool: name, Number: number, Run: id, Step: step, Position: position, Weights: sorted}); err != nil {
+		return "", err
 	}
 	for _, one := range made.weights {
 		held.targets[entry{step, one.weight.Target}] = position

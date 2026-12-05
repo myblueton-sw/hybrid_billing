@@ -165,6 +165,9 @@ func (r *Registry) UseShares(workspaceID, name string, ref RunRef, targets []str
 	if err := ledger.JudgeUse(made); err != nil {
 		return Taken{}, refused(err)
 	}
+	if err := r.note(Op{Kind: OpUse, Workspace: workspaceID, Actor: actor, Pool: name, Number: ref.Version, Run: ref.Run, Consumer: &consumer, Targets: targets, PeriodStart: held.home.spec.PeriodStart, PeriodEnd: held.home.spec.PeriodEnd, Sequence: home.sequence}); err != nil {
+		return Taken{}, err
+	}
 	r.uses[workspaceID] = ledger
 	ledger.ApplyUse(made)
 	r.recount(workspaceID, name, ref.Version)
@@ -188,6 +191,9 @@ func (r *Registry) ReleaseShares(workspaceID string, consumer Consumer, actor st
 	if !held {
 		return out, nil
 	}
+	if err := r.note(Op{Kind: OpRelease, Workspace: workspaceID, Actor: actor, Consumer: &consumer}); err != nil {
+		return Release{}, err
+	}
 	return r.released(workspaceID, ledger.ApplyRelease(consumer, actor)), nil
 }
 
@@ -200,6 +206,9 @@ func (r *Registry) ProposeRelease(workspaceID string, consumer Consumer, facts S
 	write, err := ledger.JudgePropose(consumer, facts, actor)
 	if err != nil || !write {
 		return refused(err)
+	}
+	if err := r.note(Op{Kind: OpReleaseProposal, Workspace: workspaceID, Actor: actor, Consumer: &consumer, Stranded: &facts}); err != nil {
+		return err
 	}
 	ledger.ApplyPropose(consumer, actor)
 	return nil
@@ -215,6 +224,9 @@ func (r *Registry) CancelRelease(workspaceID string, consumer Consumer, actor st
 	if err != nil || !write {
 		return refused(err)
 	}
+	if err := r.note(Op{Kind: OpReleaseCancel, Workspace: workspaceID, Actor: actor, Consumer: &consumer}); err != nil {
+		return err
+	}
 	ledger.ApplyCancel(consumer)
 	return nil
 }
@@ -227,6 +239,9 @@ func (r *Registry) ApproveRelease(workspaceID string, consumer Consumer, facts S
 	ledger := r.ledger(workspaceID)
 	if err := ledger.JudgeApprove(consumer, facts, actor); err != nil {
 		return Release{}, refused(err)
+	}
+	if err := r.note(Op{Kind: OpReleaseApproval, Workspace: workspaceID, Actor: actor, Consumer: &consumer, Stranded: &facts}); err != nil {
+		return Release{}, err
 	}
 	return r.released(workspaceID, ledger.ApplyApprove(consumer, actor)), nil
 }

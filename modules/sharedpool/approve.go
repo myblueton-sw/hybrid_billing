@@ -21,6 +21,9 @@ func (r *Registry) ApproveVersion(workspaceID, name string, number int, actor st
 	if len(home.steps) > 0 {
 		return ErrPrerequisiteFailed
 	}
+	if err := r.note(Op{Kind: OpApproveVersion, Workspace: workspaceID, Actor: actor, Pool: name, Number: number}); err != nil {
+		return err
+	}
 	home.approver = actor
 	home.home.sequence++
 	return nil
@@ -57,6 +60,9 @@ func (r *Registry) ProposeSettle(workspaceID, name string, number int, id string
 	if bearer, _ := held.home.bearerOf(settlement.Step); settlement.Deviation != (settlement.Bearer != bearer) {
 		return "", ErrRejected
 	}
+	if err := r.note(Op{Kind: OpSettleProposal, Workspace: workspaceID, Actor: actor, Pool: name, Number: number, Run: id, Settlement: &settlement}); err != nil {
+		return "", err
+	}
 	held.pending = &proposed
 	held.touch(r)
 	return held.state, nil
@@ -82,16 +88,23 @@ func (r *Registry) ApproveSettle(workspaceID, name string, number int, id string
 	}
 	approved := *held.pending
 	approved.Approver = actor
-	held.settled[approved.Step], held.pending, held.judged = approved, nil, false
-	state, err := r.judge(held)
+	trial := *held
+	trial.settled = map[StepKind]Alternative{approved.Step: approved}
+	for step, settled := range held.settled {
+		if step != approved.Step {
+			trial.settled[step] = settled
+		}
+	}
+	trial.pending = nil
+	state, err := r.trial(&trial)
 	if err != nil {
-		delete(held.settled, approved.Step)
-		pending := approved
-		pending.Approver = ""
-		held.pending, held.judged = &pending, true
 		return "", err
 	}
-	held.order = append(held.order, approved)
+	if err := r.note(Op{Kind: OpSettleApproval, Workspace: workspaceID, Actor: actor, Pool: name, Number: number, Run: id, State: state, Digest: trial.digest}); err != nil {
+		return "", err
+	}
+	trial.order = append(append([]Alternative(nil), held.order...), approved)
+	r.adopt(held, &trial)
 	return state, nil
 }
 
@@ -112,6 +125,9 @@ func (r *Registry) Review(workspaceID, name string, number int, id string, actor
 	}
 	made := Review{Run: held.spec.ID, Digest: held.digest, Reviewer: actor}
 	if held.review == nil || *held.review != made {
+		if err := r.note(Op{Kind: OpReview, Workspace: workspaceID, Actor: actor, Pool: name, Number: number, Run: id, Digest: held.digest}); err != nil {
+			return "", err
+		}
 		held.review = &made
 		held.touch(r)
 	}
@@ -171,6 +187,9 @@ func (r *Registry) Publish(workspaceID, name string, number int, id string, appr
 			return "", ErrShareInUse
 		}
 	}
+	if err := r.note(Op{Kind: OpPublish, Workspace: workspaceID, Actor: approval.Approver, Pool: name, Number: number, Run: id, Approval: &approval}); err != nil {
+		return "", err
+	}
 	if replaced != nil {
 		home.uncharge(replaced)
 		replaced.state, replaced.reason, replaced.withdrawer, replaced.supersededBy = Withdrawn, Superseded, approval.Approver, RunRef{Version: held.home.spec.Version, Run: held.spec.ID}
@@ -222,6 +241,9 @@ func (r *Registry) Withdraw(workspaceID, name string, number int, id string, rea
 	}
 	if held.active > 0 {
 		return ErrShareInUse
+	}
+	if err := r.note(Op{Kind: OpWithdraw, Workspace: workspaceID, Actor: actor, Pool: name, Number: number, Run: id, Reason: reason}); err != nil {
+		return err
 	}
 	held.home.home.uncharge(held)
 	held.state, held.reason, held.withdrawer = Withdrawn, reason, actor

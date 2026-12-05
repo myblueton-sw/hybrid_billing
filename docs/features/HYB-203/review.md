@@ -558,3 +558,95 @@ Conditions for step 6:
 6. A format test pins the op and the `Consumer` and `Use` members, and the taken sequence is stable across a restart.
 
 For later steps: step 10b derives `stale` from the server's staleness judgement and never accepts it from a request. Q17 stays open.
+
+## Step 6. Journal and restore (DBA)
+
+Author's verification on 2026-12-05, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb2036`, branch `feat/HYB-203-step6` from main `7061a592`. Design: [design.md](design.md) 4.7 and 8.6, the step 3 outcome S6, the design review F6, and the step 5 outcome conditions 1-6. The independent DBA change review is pending.
+
+### Change
+
+- **`modules/sharedpool/op.go` (new).**
+  - Contents: `Op`, the 15 op kinds of 4.7, `Recorder`, `DecodeOp`, `Failed`, and the errors `ErrJournal`, `ErrNotRecorded` and `ErrConfig`.
+  - `note` follows costpool:
+    - while replaying, it compares the recomputed op with the recorded one;
+    - `ErrNotRecorded` is a clean refusal;
+    - any other recorder error sets the failed state, and every later write answers `ErrJournal`.
+- **`modules/sharedpool/restore.go` (new).**
+  - `Restore(ops, recorder)` needs a fresh registry. It replays each op through the public write path, then runs the restore audit, and attaches the recorder last.
+  - Any refusal, mismatch or audit failure is `ErrConfig` and leaves the registry failed.
+- **Scope deviation, recorded here.** 8.6 lists only `op.go`, `restore.go` and tests, but a note has to sit inside each write between its judgement and its first change, so these files also changed:
+  - `registry.go`: the journal fields, `enter` reading the replayed time instead of the clock, and the notes in open, start and stage;
+  - `approve.go`, `seal.go` and `uses.go`: notes in every write;
+  - `types.go`: JSON tags only, on the journaled `Spec`, `Step`, `Inputs`, `RunSpec`, `StepChunks`, `Weight`, `Settlement`, `RunRef` and `Approval`.
+- **Seal and settlement approval** judge on a copy of the run (`seal.go:105` `trial`). The copy is adopted, and the pool sequence advanced, only after the note (`seal.go:113` `adopt`). A refused note leaves the run unchanged.
+- **Removed.** `trial.judged = false` in `ApproveSettle`. `judge` always sets `judged`, so the reset was dead code.
+- **Tests.**
+  - New files: `journal_test.go`, `journal_property_test.go` and `format_test.go`.
+  - `stage_test.go`: the source scan now expects 9 files.
+
+### Conditions
+
+| Condition | How it is met |
+| --- | --- |
+| 1. Note after `JudgeUse`, before the book is stored and `ApplyUse` runs | `uses.go:165` judge, `:168` note, `:171` store, `:172` apply. A failing recorder (both `ErrNotRecorded` and a hard error) leaves no book, `active` 0 and an unchanged dump (`journal_test.go:274`). Every other write is covered too (`journal_test.go:182`) |
+| 2. No op when nothing changes | Notes are only on writing paths. A release with no uses (`uses.go:191-194`), a proposal repeated by its proposer (`:207-210`) and a cancel with no proposal (`:224-227`) write nothing, and neither do the idempotent repeats of open, approve, start, stage, seal, settle, withdraw and use. The recorded ops are counted in `journal_test.go:298` |
+| 3. The use op carries the use | The op holds the sequence, taken time (`at`), actor, consumer, pool, version, run, period and sorted targets (`uses.go:168`). Replay recomputes the use through `UseShares` under the recorded time, and `note` refuses any field that differs. The recorded values are therefore the ones applied, and `recount` follows. A balance use is replayed without stated targets and must recompute the same target list. Pins: `format_test.go:62`. A sequence, period, target, balance-target or time change is refused (`journal_test.go:357`) |
+| 4. Releases through the same judgement; `auditUses` | `dispatch` (`restore.go:70`) sends release, proposal, approval and cancel ops through the public methods. The audit begins with `auditUses` (`restore.go:144`), including the `active` cross-check. Any failure is `ErrConfig` (`restore.go:24,32`). A release approved by its proposer, or one that changes nothing, is refused |
+| 5. Supersede or withdraw while a use is held | Replay runs the live refusal `share_in_use`. Cases: "a withdrawal while used" and "a supersede while used" (the release removed) in `journal_test.go:357` both end in `ErrConfig` |
+| 6. Format pins; sequence stable | `format_test.go:45` pins all 32 ops of a history covering every kind byte for byte, and each decodes back. `:62` pins the `Consumer` and `Stranded` members and the `Use` field set. `journal_test.go:126` shows the taken sequence (and the whole `Use`) equal after a restart, and the restored registry records new writes |
+| 7. S6 | Stagers come from the stage op's actor. The review op records run, digest and reviewer. Proposals carry the settlement with `deviation`, and approvals carry the approver. Publish carries `Approval` with `Supersedes`. The restore audit re-checks every role separation (`restore.go:162,212,215,219`), with the stagers included through `involves`. Replay also re-judges them: "a review by a stager" and "a publisher who staged" are refused |
+| 8. F6 | At most one published chargeback per period and no overlap (`restore.go:176`). The charged list agrees with the runs (`:196`). Each superseded run is named by exactly one same-period `Supersedes` (`:167,199`). Staged chunks equal the declared count (`:209`), and a target is staged once per step (`:206`). The review digest equals the run digest (`:212`). No used run is withdrawn (`auditUses`). I7 (`restore.go:228-247`) recomputes the totals and bearer sums from the stored shares. Each rule is broken in turn in `journal_test.go:437` |
+| 9. Fail closed | Judge, then note, then apply in every write. `op.go:80` handles `ErrNotRecorded` and failure as described above, and `Failed()` reports it. While replaying, `enter` reads the recorded time (`registry.go:126`). The restore test registry fails if its clock is read (`journal_test.go`, `restored`). Restore calls no port: the sharedpool registry has none |
+| 10. Stage records bounded by Limits | A stage op carries at most `ChunkWeights` weights (`registry.go:368`, after the existing limit checks). A journal staged under larger limits is `ErrConfig` under smaller ones (`journal_test.go:503`, "a stage beyond the limits") |
+
+**Journal size (condition 10).** `journal_test.go:503` builds the largest run allowed under `Chunks` 8, `ChunkWeights` 500 and `Targets` 4,000. Targets have 128-byte identifiers (the maximum). The weights are `99999999.9999`, the largest that still seal: 4,000 maximum weights overflow the 12-digit test profile at seal. The run takes 14 ops and 766,414 bytes of JSON in all. The largest stage record is 95,646 bytes, at 191 bytes per weight. The bound is asserted as 512 + `ChunkWeights` × 191 bytes per stage record, so a record grows linearly with `ChunkWeights` and the journal with `Targets`.
+
+**Not in this step.**
+- The stage op's source digest (4.7) comes with the chunk source digests in step 8.
+- I8, the line digests, comes in step 7.
+- The server's journal file and replay at start come in step 9.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l modules/` | PASS (empty) |
+| `go vet` on sharedpool, shareuse, costpool and reconcile | PASS |
+| `GOOS=linux GOARCH=386 go vet` on the same packages | PASS |
+| `go build ./...` | PASS |
+| `go test -race -count=1` on sharedpool, shareuse, costpool and reconcile | PASS |
+| `go test -count=3 ./modules/sharedpool` | PASS |
+| Journal property (`journal_property_test.go:10`), 300 seeds × 300 steps of the history model with a recorder attached | PASS. Replay equals live (dump) for every seed. Prefix restore: every cut for seeds 1-10 and two random cuts for the rest, 1,100 cuts in all. Each restore then re-dispatches the remaining ops and must record identical ops and reach the live dump. One corruption per seed is refused `ErrConfig`: duplicate 123, digest 84, time 74, sequence 19. Reached: 16,828 ops, including stage 4,992, use 320, release 160, release approval 59, publish 370, withdraw 875 and settle approval 33. `release_cancel` is not produced by the model; `journal_test.go:126` replays it |
+| No comments; files under 1,500 lines (largest `property_model_test.go`, 1,178) | PASS |
+| `git diff --check`; scope check | PASS. Changed: `modules/sharedpool/{op.go, restore.go (new), registry.go, approve.go, seal.go, uses.go, types.go}`, sharedpool tests, and this file. shareuse and costpool are unchanged |
+
+### Mutants
+
+Hand mutants of `op.go`, `restore.go` and the changed lines of `registry.go`, `approve.go`, `seal.go` and `uses.go`, each run against `go test ./modules/sharedpool/`. The mutations are operator flips, boolean flips, removed `!`, skipped error returns and deleted assignments. The script was kept outside the repository and deleted after the run.
+
+- **First pass: 156 mutants, 14 not caught.** The pass exposed a test bug: one corruption case changed the shared `*Approval` of the base history, so every other case failed early at that publish. The case now copies the approval, and every case first checks that the untouched history still restores.
+- **Tests added:**
+  - the restore preconditions: a registry that was not built, one that already has a recorder, one whose restore failed, and `Failed` on a nil registry;
+  - an extra stored total (I7);
+  - a stager review of a chargeback run.
+- **Dead code removed:**
+  - the `len(r.uses)` precondition (uses imply a pool);
+  - the UTC and order checks in `replay` (the note comparison refuses both: a test case covers each);
+  - `held.published` in the supersede count (only a publication sets `Supersedes`);
+  - the charged-list state check in `auditPool` (`auditRun` checks the list against each run);
+  - `trial.judged = false` in `ApproveSettle`.
+- **Final: 144 mutants, 142 caught, 2 equivalent:**
+  - `halt` leaving `replaying` true: a failed registry refuses every write with `ErrJournal` either way;
+  - clearing `pending` after a replayed op: the next op overwrites it and `halt` clears it.
+
+## Step 6 review outcome
+
+Independent DBA review with a financial-integrity check of e349159f: APPROVE, no pre-merge change. Every write judges, notes and then applies, including the trial and adopt of `Seal` and `ApproveSettle`, which leave the run untouched on a refused judgement or a failed note. The encoding is stable (no maps, UTC times, strict decoding, all 32 ops pinned). Replay re-runs each op through the public write at its recorded time and compares the recomputed op byte for byte. Fail-closed behaviour matches costpool. The F6 and S6 restore checks are complete for this step; I8 and the stage source digest are deferred to steps 7 and 8. The removed checks are unreachable, the two survivors are equivalent, and the scope deviation (notes inside each write, JSON tags in `types.go`) is accepted.
+
+Conditions for step 9:
+
+1. `Restore` completes before the registry reaches any handler; on failure start-up refuses with `ErrConfig` and the half-restored registry is never served, reads included.
+2. The record size bound is computed from the limits (maximum target identifier, bearer and the profile's maximum weight digits), not from a measurement; settings are refused at start-up when 512 + `ChunkWeights` × the per-weight maximum exceeds the journal's maximum record size; an oversized record is refused before the append as `ErrNotRecorded`; a test pins the computed bound.
+3. The settings record comes first and holds the limits and the profile; replay runs under the recorded settings, and a journal that does not replay under the current limits is `ErrConfig`.
+4. A use op is written under the domain lock, ordered with the claims and costpool journals that release share uses; `stale` comes from the server's staleness judgement, never from the request.
+5. One trust-hold row per write command, with approvals, releases and withdrawals allowed during a hold, as in HYB-199 step 9a.

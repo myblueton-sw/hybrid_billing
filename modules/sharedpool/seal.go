@@ -90,7 +90,29 @@ func (r *Registry) Seal(workspaceID, name string, number int, id string, actor s
 	if held.state != Staging || len(held.chunks) != held.spec.total() {
 		return "", ErrRejected
 	}
-	return r.judge(held)
+	trial := *held
+	state, err := r.trial(&trial)
+	if err != nil {
+		return "", err
+	}
+	if err := r.note(Op{Kind: OpSeal, Workspace: workspaceID, Actor: actor, Pool: name, Number: number, Run: id, State: state, Digest: trial.digest}); err != nil {
+		return "", err
+	}
+	r.adopt(held, &trial)
+	return state, nil
+}
+
+func (r *Registry) trial(made *run) (State, error) {
+	home := made.home.home
+	before := home.sequence
+	state, err := r.judge(made)
+	home.sequence = before
+	return state, err
+}
+
+func (r *Registry) adopt(held, made *run) {
+	*held = *made
+	held.touch(r)
 }
 
 func (r *Registry) allocate(step basis, kind StepKind, entries []staged) (outcome, error) {

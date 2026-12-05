@@ -94,7 +94,7 @@ func (p *preservation) sources(workspace, run string) ([]evidence.Item, bool, er
 func (p *preservation) prepareSeal(r sealRequest) (sealed, error) {
 	ws, e := r.workspace, r.evidence
 	var labelled struct{ Schema string }
-	if err := json.Unmarshal(e.Envelope, &labelled); err != nil || labelled.Schema != chargeEnvelopeSchema {
+	if err := json.Unmarshal(e.Envelope, &labelled); err != nil || !p.charges.candidates.sealable(labelled.Schema, e.Input, e.Envelope) {
 		return sealed{}, commands.Fail(commands.EvidenceStale)
 	}
 	origin := e.Input.Normalized
@@ -134,7 +134,7 @@ func (p *preservation) prepareSeal(r sealRequest) (sealed, error) {
 		{ID: contentID("sr-", e.Wrappers["rule"]), Kind: evidence.Policy, Version: evidenceSchemaName, Marker: evidence.SubjectWrapper, Body: e.Wrappers["rule"]},
 		{ID: contentID("sa-", e.Wrappers["attribution"]), Kind: evidence.Attribution, Version: evidenceSchemaName, Body: e.Wrappers["attribution"]},
 		{ID: contentID("en-", p.engine), Kind: evidence.Engine, Version: p.rater.version, Body: p.engine},
-		{ID: contentID("rs-", e.Envelope), Kind: evidence.Result, Version: chargeEnvelopeSchema, Body: e.Envelope},
+		{ID: contentID("rs-", e.Envelope), Kind: evidence.Result, Version: labelled.Schema, Body: e.Envelope},
 	}
 	out := sealed{subject: map[string]string{"input": kept[2].ID, "mapping": kept[3].ID, "rule": kept[4].ID, "attribution": kept[5].ID, "result": kept[7].ID}, ordered: ordered}
 	views := map[string]evidence.ArtifactView{manifest.Spec.ID: manifest}
@@ -184,6 +184,33 @@ func (p *preservation) prepareSeal(r sealRequest) (sealed, error) {
 	}
 	out.spec = spec
 	return out, nil
+}
+
+func (p *preservation) sealedResult(workspace, request string, envelope []byte) (string, error) {
+	id, label := bundleID(workspace, request), ""
+	for after := 0; ; after += preservationPage {
+		page, err := p.registry.Items(workspace, id, after, preservationPage)
+		if err != nil {
+			return "", err
+		}
+		for _, item := range page {
+			if item.Role != evidence.Result {
+				continue
+			}
+			view, err := p.registry.Artifact(workspace, item.Artifact)
+			if err != nil || label != "" || item.Artifact != contentID("rs-", envelope) {
+				return "", errSealDigest
+			}
+			label = view.Spec.Version
+		}
+		if len(page) < preservationPage {
+			break
+		}
+	}
+	if label == "" {
+		return "", errSealDigest
+	}
+	return label, nil
 }
 
 func (p *preservation) seal(spec evidence.BundleSpec, decide func() error) (evidence.Confirmation, error) {

@@ -46,9 +46,10 @@ func engineDescriptor() ([]byte, error) {
 }
 
 type chargeRater struct {
-	version string
-	digest  string
-	chunk   int
+	version    string
+	digest     string
+	chunk      int
+	candidates *chargeCandidates
 }
 
 func newChargeRater(chunk int) (chargeRater, []byte, error) {
@@ -89,7 +90,7 @@ func (c chargeRater) Rate(result []byte, rows []normalize.OutRow, bound evidence
 	if err := json.Unmarshal(result, &envelope); err != nil {
 		return nil, err
 	}
-	if envelope.Input.FX != nil || envelope.FXResult != nil {
+	if envelope.Input.FX != nil || envelope.FXResult != nil || (envelope.Schema == chargeFormulaSchema || len(envelope.Input.Formulas) > 0) && envelope.Schema != candidateSchema(envelope.Input) {
 		return nil, errCandidateInvalid
 	}
 	profile, err := evidencelink.EncodeProfile(envelope.Input.Profile)
@@ -118,7 +119,11 @@ func (c chargeRater) Rate(result []byte, rows []normalize.OutRow, bound evidence
 			return nil, evidencelink.ErrRowsDiffer
 		}
 	}
-	rated, err := rateCandidateInput(envelope.Input, nil)
+	var formulas candidateFormulas
+	if c.candidates != nil {
+		formulas = c.candidates.formulas
+	}
+	rated, err := rateCandidateInput(envelope.Input, formulas)
 	if err != nil {
 		return nil, err
 	}

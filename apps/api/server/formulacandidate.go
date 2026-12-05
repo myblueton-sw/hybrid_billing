@@ -1,7 +1,10 @@
 package server
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
+	"reflect"
 	"sort"
 	"time"
 
@@ -127,4 +130,37 @@ func (s *chargeCandidates) bindFormulas(workspace string, policy rating.Policy, 
 		return nil, errFormulaUnavailable
 	}
 	return s.formulas.bind(workspace, policy, from)
+}
+
+func (s *chargeCandidates) formulaEnvelope(in chargeInput, envelope []byte) error {
+	if len(in.Formulas) == 0 || candidateSchema(in) != chargeFormulaSchema {
+		return errCandidateConflict
+	}
+	from, err := time.Parse(time.DateOnly, in.From)
+	if err != nil {
+		return errCandidateInvalid
+	}
+	bound, err := s.bindFormulas(in.Workspace, in.Policy, from)
+	if err != nil || !reflect.DeepEqual(bound, in.Formulas) {
+		return errCandidateConflict
+	}
+	result, err := rateCandidateInput(in, s.formulas)
+	if err != nil {
+		return errCandidateConflict
+	}
+	rebuilt, err := json.Marshal(chargeEnvelope{Schema: chargeFormulaSchema, Input: in, Result: result})
+	if err != nil || !bytes.Equal(rebuilt, envelope) {
+		return errCandidateConflict
+	}
+	return nil
+}
+
+func (s *chargeCandidates) sealable(schema string, in chargeInput, envelope []byte) bool {
+	switch schema {
+	case chargeEnvelopeSchema:
+		return candidateSchema(in) == chargeEnvelopeSchema
+	case chargeFormulaSchema:
+		return s.formulaEnvelope(in, envelope) == nil
+	}
+	return false
 }

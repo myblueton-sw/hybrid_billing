@@ -42,16 +42,16 @@ func validQuantum(text string) bool {
 }
 
 type Spec struct {
-	WorkspaceID string
-	Pool        string
-	Version     int
-	Currency    string
-	PeriodStart time.Time
-	PeriodEnd   time.Time
-	Owner       string
-	Quantum     string
-	Supersedes  int
-	Covers      []Cover
+	WorkspaceID string    `json:"workspace"`
+	Pool        string    `json:"pool"`
+	Version     int       `json:"version"`
+	Currency    string    `json:"currency"`
+	PeriodStart time.Time `json:"period_start"`
+	PeriodEnd   time.Time `json:"period_end"`
+	Owner       string    `json:"owner"`
+	Quantum     string    `json:"quantum"`
+	Supersedes  int       `json:"supersedes,omitzero"`
+	Covers      []Cover   `json:"covers,omitzero"`
 }
 
 type CoverKind string
@@ -63,10 +63,10 @@ const (
 )
 
 type Cover struct {
-	Kind      CoverKind
-	Source    string
-	ID        string
-	Excluding []string
+	Kind      CoverKind `json:"kind"`
+	Source    string    `json:"source"`
+	ID        string    `json:"id,omitzero"`
+	Excluding []string  `json:"excluding,omitzero"`
 }
 
 const (
@@ -130,23 +130,23 @@ const (
 )
 
 type Power struct {
-	Grade  Grade
-	Source string
-	PUE    string
-	From   time.Time
-	To     time.Time
+	Grade  Grade     `json:"grade"`
+	Source string    `json:"source,omitzero"`
+	PUE    string    `json:"pue,omitzero"`
+	From   time.Time `json:"from"`
+	To     time.Time `json:"to"`
 }
 
 type Component struct {
-	ID         string
-	Kind       Kind
-	Amount     string
-	Asset      string
-	Evidence   string
-	IncludedIn string
-	Entry      time.Time
-	Power      *Power
-	Target     string
+	ID         string    `json:"id"`
+	Kind       Kind      `json:"kind"`
+	Amount     string    `json:"amount,omitzero"`
+	Asset      string    `json:"asset,omitzero"`
+	Evidence   string    `json:"evidence"`
+	IncludedIn string    `json:"included_in,omitzero"`
+	Entry      time.Time `json:"entry,omitzero"`
+	Power      *Power    `json:"power,omitzero"`
+	Target     string    `json:"target,omitzero"`
 }
 
 type Measure string
@@ -158,22 +158,22 @@ const (
 )
 
 type MeasuredTarget struct {
-	ID       string
-	Bearer   Bearer
-	Quantity string
-	Idle     bool
+	ID       string `json:"id"`
+	Bearer   Bearer `json:"bearer"`
+	Quantity string `json:"quantity,omitzero"`
+	Idle     bool   `json:"idle,omitzero"`
 }
 
 type Provenance struct {
-	Record   string
-	Revision int
+	Record   string `json:"record"`
+	Revision int    `json:"revision"`
 }
 
 type MeasuredBasis struct {
-	ID         string
-	Capacity   string
-	Targets    []MeasuredTarget
-	Provenance []Provenance
+	ID         string           `json:"id"`
+	Capacity   string           `json:"capacity,omitzero"`
+	Targets    []MeasuredTarget `json:"targets"`
+	Provenance []Provenance     `json:"provenance,omitzero"`
 }
 
 type Bearer string
@@ -187,30 +187,30 @@ const (
 func (b Bearer) known() bool { return b == Organization || b == MSP || b == Unattributed }
 
 type Target struct {
-	ID     string
-	Bearer Bearer
-	Weight string
-	Idle   bool
+	ID     string `json:"id"`
+	Bearer Bearer `json:"bearer"`
+	Weight string `json:"weight"`
+	Idle   bool   `json:"idle,omitzero"`
 }
 
 type Basis struct {
-	ID       string
-	Measure  Measure
-	Capacity string
-	Targets  []Target
+	ID       string   `json:"id"`
+	Measure  Measure  `json:"measure"`
+	Capacity string   `json:"capacity,omitzero"`
+	Targets  []Target `json:"targets"`
 }
 
 type Document struct {
-	Artifact    string
-	Digest      string
-	RetainUntil time.Time
-	FinalDays   int
+	Artifact    string    `json:"artifact"`
+	Digest      string    `json:"digest"`
+	RetainUntil time.Time `json:"retain_until"`
+	FinalDays   int       `json:"final_days"`
 }
 
 type Approval struct {
-	Approver  string
-	Reference string
-	Document  Document
+	Approver  string   `json:"approver"`
+	Reference string   `json:"reference"`
+	Document  Document `json:"document"`
 }
 
 type Attestation string

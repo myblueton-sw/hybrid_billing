@@ -18,21 +18,21 @@ var (
 )
 
 type Entry struct {
-	From   time.Time
-	To     time.Time
-	Amount string
+	From   time.Time `json:"from"`
+	To     time.Time `json:"to"`
+	Amount string    `json:"amount"`
 }
 
 type Record struct {
-	ID       string
-	External string
-	Pool     string
-	Kind     AssetKind
-	Method   Kind
-	Currency string
-	Cap      string
-	Evidence string
-	Entries  []Entry
+	ID       string    `json:"id"`
+	External string    `json:"external"`
+	Pool     string    `json:"pool"`
+	Kind     AssetKind `json:"kind"`
+	Method   Kind      `json:"method"`
+	Currency string    `json:"currency"`
+	Cap      string    `json:"cap"`
+	Evidence string    `json:"evidence"`
+	Entries  []Entry   `json:"entries"`
 }
 
 type RevisionState string
@@ -204,6 +204,13 @@ func (r *Registry) RegisterAsset(workspaceID string, record Record, author strin
 		if book != nil && len(book.assets) >= r.limits.Registered {
 			return 0, ErrLimit
 		}
+	}
+	stated := made.record
+	stated.Entries = append([]Entry(nil), made.record.Entries...)
+	if err := r.note(Op{Kind: OpRegister, Workspace: workspaceID, Actor: author, Record: &stated}); err != nil {
+		return 0, err
+	}
+	if held == nil {
 		if book == nil {
 			book = &ledger{assets: map[string]*holding{}, refs: map[string]string{}}
 			r.register[workspaceID] = book
@@ -255,6 +262,9 @@ func (r *Registry) ApproveAsset(workspaceID, id string, number int, approver str
 	}
 	if held.approved != nil && !held.keeps(made) {
 		return "", ErrEntryInUse
+	}
+	if err := r.note(Op{Kind: OpAssetApproval, Workspace: workspaceID, Actor: approver, Asset: id, Number: number}); err != nil {
+		return "", err
 	}
 	if held.approved != nil {
 		held.approved.state, held.approved.changed = Retired, r.now
@@ -369,6 +379,11 @@ func (r *Registry) audit() error {
 		borne := map[string]decimal.Decimal{}
 		for name, home := range pools {
 			for number, held := range home.versions {
+				for other, peer := range home.versions {
+					if other != number && held.current() && peer.current() && held.overlaps(peer) {
+						return fmt.Errorf("%s/%s: current versions %d and %d overlap", workspaceID, name, number, other)
+					}
+				}
 				if held.recorded && (held.approval.Approver == held.opener || held.writers[held.approval.Approver]) {
 					return fmt.Errorf("%s/%s/%d: the approver opened or wrote the version", workspaceID, name, number)
 				}

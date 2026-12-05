@@ -22,8 +22,12 @@ type Inventory interface {
 }
 
 func (r *Registry) UseInventory(port Inventory) error {
-	defer r.leave()
-	if !r.enter() || nilPort(port) {
+	if r == nil || nilValue(port) {
+		return ErrInvalid
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.built {
 		return ErrInvalid
 	}
 	if r.inventory != nil {
@@ -33,7 +37,7 @@ func (r *Registry) UseInventory(port Inventory) error {
 	return nil
 }
 
-func nilPort(port Inventory) bool {
+func nilValue(port any) bool {
 	if port == nil {
 		return true
 	}
@@ -106,11 +110,8 @@ func (r *Registry) complete(workspaceID string, spec Spec) error {
 		if cover.Kind != HostCover {
 			continue
 		}
-		if r.inventory == nil {
-			return ErrCoverIncomplete
-		}
-		hosts, known := r.inventory.Hosts(workspaceID, cover.Source, spec.PeriodStart, spec.PeriodEnd)
-		if !known {
+		hosts, known, asked := r.hosts(workspaceID, cover.Source, spec.PeriodStart, spec.PeriodEnd)
+		if !asked || !known {
 			return ErrCoverIncomplete
 		}
 		if len(hosts) > r.limits.Hosts {

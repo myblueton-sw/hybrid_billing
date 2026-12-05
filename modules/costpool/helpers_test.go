@@ -38,6 +38,7 @@ type harness struct {
 	t     testing.TB
 	r     *Registry
 	clock *testClock
+	tape  *tape
 }
 
 func newHarness(t testing.TB, change func(*Limits)) *harness {
@@ -51,7 +52,7 @@ func newHarness(t testing.TB, change func(*Limits)) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &harness{t: t, r: r, clock: clock}
+	return &harness{t: t, r: r, clock: clock, tape: journal(t, r)}
 }
 
 func month(number int) (time.Time, time.Time) {

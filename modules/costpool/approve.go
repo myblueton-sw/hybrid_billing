@@ -251,6 +251,9 @@ func (r *Registry) RecordApproval(workspaceID, name string, number int, approval
 			stored.PricesNotStated++
 		}
 	}
+	if err := r.note(Op{Kind: OpApproval, Workspace: workspaceID, Actor: approval.Approver, Pool: name, Number: number, Approval: &approval}); err != nil {
+		return "", err
+	}
 	held.assetSums = make([]AssetSum, 0, len(figures.byAsset))
 	for id, sum := range figures.byAsset {
 		held.assetSums = append(held.assetSums, AssetSum{Asset: id, Sum: sum.String()})
@@ -283,6 +286,9 @@ func (r *Registry) Withdraw(workspaceID, name string, number int, reason Withdra
 	}
 	if r.inUse(workspaceID, name, held) {
 		return ErrShareInUse
+	}
+	if err := r.note(Op{Kind: OpWithdraw, Workspace: workspaceID, Actor: actor, Pool: name, Number: number, Reason: reason}); err != nil {
+		return err
 	}
 	held.state, held.reason, held.withdrawnBy = Withdrawn, reason, actor
 	held.touch(r)

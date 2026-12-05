@@ -687,6 +687,7 @@ func TestRandomHistoriesAgainstAModelAndInvariants(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		journal(t, r)
 		g := &generator{t: t, rnd: rand.New(rand.NewSource(seed)), r: r, w: newWorld(limits), limits: limits, reached: reached, counted: map[string]bool{}, gone: map[address]bool{}}
 		for step := 0; step < 120; step++ {
 			g.step()

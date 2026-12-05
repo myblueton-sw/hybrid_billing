@@ -1,6 +1,7 @@
 package commitment
 
 import (
+	"math/big"
 	"sort"
 	"strings"
 
@@ -18,7 +19,7 @@ func salePolicyDigest(s SalePolicy) string {
 }
 
 func saleDigest(s Sale) string {
-	p := newPrinter(SaleLbl)
+	p := newPrinter(s.Label)
 	p.fields(s.ProfileID, s.ProfileRevision, s.AllocationDigest)
 	p.number(len(s.Charges))
 	for _, c := range s.Charges {
@@ -33,6 +34,13 @@ func saleDigest(s Sale) string {
 		below = "true"
 	}
 	p.fields(s.Total, s.CostCompared, s.Recovered, priced, s.MSPResult, below)
+	if s.Label == SaleLblV2 {
+		p.number(len(s.Charges))
+		for _, c := range s.Charges {
+			p.fields(c.Customer, c.Recovered)
+		}
+		p.fields(s.ExactTotal, s.RoundedTotal, s.RoundingDifference)
+	}
 	return p.hex()
 }
 
@@ -121,8 +129,12 @@ func Sell(a Allocation, policies []SalePolicy) (Sale, error) {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	out := Sale{Label: SaleLbl, ProfileID: a.view.ProfileID, ProfileRevision: a.view.ProfileRevision, AllocationDigest: a.view.Digest, Charges: []Charge{}, AllCustomersPriced: true}
-	total := exact.Whole(0)
+	label := SaleLbl
+	if a.view.Label == AllocationLblV2 {
+		label = SaleLblV2
+	}
+	out := Sale{Label: label, ProfileID: a.view.ProfileID, ProfileRevision: a.view.ProfileRevision, AllocationDigest: a.view.Digest, Charges: []Charge{}, AllCustomersPriced: true}
+	total, exactTotal, priced := exact.Whole(0), exact.Whole(0), 0
 	for _, name := range names {
 		part := a.customers[name]
 		s, ok := byCustomer[name]
@@ -133,9 +145,11 @@ func Sell(a Allocation, policies []SalePolicy) (Sale, error) {
 			continue
 		}
 		charge.PolicyID, charge.PolicyVersion, charge.PolicyDigest = s.ID, s.Version, salePolicyDigest(s)
-		used, unused := part.usedRecurring.Plus(part.usedAmortized), part.unusedRecurring.Plus(part.unusedAmortized)
-		if a.recovered {
-			used, unused = part.usedRecurring, part.unusedRecurring
+		used, unused := part.net(), part.unusedRecurring.Plus(part.unusedAmortized)
+		recovered := a.recovers(name)
+		if recovered {
+			used, unused = part.usedRecurring.Minus(part.creditRecurring), part.unusedRecurring
+			charge.Recovered, _ = format(part.recovered())
 		}
 		var value exact.Fraction
 		switch s.Method {
@@ -149,7 +163,7 @@ func Sell(a Allocation, policies []SalePolicy) (Sale, error) {
 				value = value.Plus(unused)
 			}
 		default:
-			if a.recovered {
+			if recovered {
 				charge.Hold = HoldRecoveredWithSavingsShare
 			} else if part.negative > 0 {
 				charge.Hold = HoldNegativeSavings
@@ -160,7 +174,7 @@ func Sell(a Allocation, policies []SalePolicy) (Sale, error) {
 				continue
 			}
 			share, _, _ := rate(s.Share, true)
-			savings := part.list.Minus(part.usedRecurring).Minus(part.usedAmortized)
+			savings := part.list.Minus(part.net())
 			value = part.list.Minus(savings.Times(share)).Plus(unused)
 		}
 		if value.Digits() > a.limits.Digits {
@@ -170,15 +184,30 @@ func Sell(a Allocation, policies []SalePolicy) (Sale, error) {
 		rounded, _ := exact.Units(units, a.scale)
 		charge.Amount, _ = format(rounded)
 		charge.Exact, _ = format(value)
-		total = total.Plus(rounded)
+		total, exactTotal, priced = total.Plus(rounded), exactTotal.Plus(value), priced+1
 		out.Charges = append(out.Charges, charge)
 	}
-	compared := a.cost
 	recovered := exact.Whole(0)
-	if a.recovered {
-		compared, recovered = a.cost.Minus(a.amortized), a.amortized
+	if a.recoveredAll {
+		recovered = a.amortized.Minus(a.unattributed)
 	}
+	for name, part := range a.customers {
+		if a.recoveredAll {
+			recovered = recovered.Minus(part.creditAmortized)
+		} else if a.recoveredSet[name] {
+			recovered = recovered.Plus(part.recovered())
+		}
+	}
+	compared := a.cost.Minus(a.credits).Minus(recovered)
+	difference := total.Minus(exactTotal)
+	bound, _ := exact.Units(big.NewInt(int64(priced)), a.scale)
+	if bound.Less(difference) || bound.Less(exact.Whole(0).Minus(difference)) {
+		return Sale{}, ErrSelfCheck
+	}
+	out.ExactTotal, _ = format(exactTotal)
+	out.RoundingDifference, _ = format(difference)
 	out.Total, _ = format(total)
+	out.RoundedTotal = out.Total
 	out.CostCompared, _ = format(compared)
 	out.Recovered, _ = format(recovered)
 	if out.AllCustomersPriced {

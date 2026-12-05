@@ -44,6 +44,7 @@ type stored struct {
 	pending       *versionRecord
 	withdrawn     int
 	exchangedFrom []string
+	recoveries    []*recoveryRecord
 }
 
 type space struct {
@@ -392,7 +393,7 @@ func (r *Registry) Revision(workspace, id, month string, number int) (Period, er
 		return Period{}, ErrRejected
 	}
 	facts := copyFacts(rev.facts)
-	return Period{made: true, profile: r.profile, limits: r.limits, commitment: st.c, month: month, revision: number, versions: append([]VersionStamp{}, rev.versions...), facts: facts, digest: rev.digest}, nil
+	return Period{made: true, profile: r.profile, limits: r.limits, commitment: st.c, month: month, revision: number, versions: append([]VersionStamp{}, rev.versions...), recovered: st.recoveredIn(rev.versions), allRecover: st.recoversAll(rev.versions), facts: facts, digest: rev.digest}, nil
 }
 
 func (r *Registry) Commitment(workspace, id string) (Commitment, error) {

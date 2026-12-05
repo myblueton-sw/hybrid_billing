@@ -24,8 +24,9 @@ const (
 	CurrentVersionChanged = "version_changed"
 	CurrentOutsideTerm    = "outside_term"
 
-	versionLabel = "commitment_version_v1"
-	maxVersions  = 1000
+	versionLabel   = "commitment_version_v1"
+	versionLabelV2 = "commitment_version_v2"
+	maxVersions    = 1000
 )
 
 var (
@@ -43,6 +44,8 @@ type Version struct {
 	State    string
 	Exchange string
 	Author   string
+
+	RecoveredCustomers []string
 }
 
 type VersionView struct {
@@ -76,6 +79,7 @@ type versionRecord struct {
 func (v versionRecord) view() VersionView {
 	out := v.v
 	out.Accounts = append([]string{}, v.v.Accounts...)
+	out.RecoveredCustomers = append([]string{}, v.v.RecoveredCustomers...)
 	return VersionView{Version: out, Status: v.status, Approver: v.approver, Digest: v.digest, ProposedAt: v.proposedAt, ApprovedAt: v.approvedAt}
 }
 
@@ -90,24 +94,33 @@ func lastDay(month string) string {
 }
 
 func versionDigest(workspace, id string, v Version) string {
-	p := newPrinter(versionLabel)
+	label := versionLabel
+	if len(v.RecoveredCustomers) > 0 {
+		label = versionLabelV2
+	}
+	p := newPrinter(label)
 	p.fields(workspace, id)
 	p.number(v.Number)
 	p.fields(v.From, v.Payer, v.Scope)
 	p.number(len(v.Accounts))
 	p.fields(v.Accounts...)
 	p.fields(v.End, v.State, v.Exchange, v.Author)
+	if len(v.RecoveredCustomers) > 0 {
+		p.number(len(v.RecoveredCustomers))
+		p.fields(v.RecoveredCustomers...)
+	}
 	return p.hex()
 }
 
 func firstVersion(workspace string, c Commitment) *versionRecord {
-	v := Version{Number: 1, From: c.First + "-01", Payer: c.PayerAccount, Scope: ScopePayerShared, Accounts: []string{}, End: lastDay(c.Last), State: TermActive}
+	v := Version{Number: 1, From: c.First + "-01", Payer: c.PayerAccount, Scope: ScopePayerShared, Accounts: []string{}, End: lastDay(c.Last), State: TermActive, RecoveredCustomers: []string{}}
 	return &versionRecord{v: v, status: VersionEffective, digest: versionDigest(workspace, c.ID, v)}
 }
 
 func (r *Registry) versionForm(id string, v *Version) bool {
 	if v.Number < 2 || v.Number > maxVersions || !validDay(v.From) || !validDay(v.End) || v.End < v.From || !validID(v.Payer) ||
-		!scopes[v.Scope] || !terms[v.State] || !validID(v.Author) || len(v.Accounts) > r.limits.Lines {
+		!scopes[v.Scope] || !terms[v.State] || !validID(v.Author) || len(v.Accounts) > r.limits.Lines ||
+		len(v.RecoveredCustomers) > r.limits.Customers {
 		return false
 	}
 	if (v.Scope == ScopeAccounts) != (len(v.Accounts) > 0) {
@@ -124,16 +137,31 @@ func (r *Registry) versionForm(id string, v *Version) bool {
 		}
 	}
 	v.Accounts = accounts
+	recovered := append([]string{}, v.RecoveredCustomers...)
+	sort.Strings(recovered)
+	for index, customer := range recovered {
+		if !validID(customer) || (index > 0 && recovered[index-1] == customer) {
+			return false
+		}
+	}
+	v.RecoveredCustomers = recovered
 	return true
 }
 
 func sameVersion(a, b Version) bool {
 	if a.Number != b.Number || a.From != b.From || a.Payer != b.Payer || a.Scope != b.Scope || a.End != b.End || a.State != b.State ||
-		a.Exchange != b.Exchange || a.Author != b.Author || len(a.Accounts) != len(b.Accounts) {
+		a.Exchange != b.Exchange || a.Author != b.Author {
 		return false
 	}
-	for index := range a.Accounts {
-		if a.Accounts[index] != b.Accounts[index] {
+	return sameList(a.Accounts, b.Accounts) && sameList(a.RecoveredCustomers, b.RecoveredCustomers)
+}
+
+func sameList(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for index := range a {
+		if a[index] != b[index] {
 			return false
 		}
 	}
@@ -141,6 +169,33 @@ func sameVersion(a, b Version) bool {
 }
 
 func (st *stored) current() *versionRecord { return st.versions[len(st.versions)-1] }
+
+func (st *stored) recoveredIn(stamps []VersionStamp) []string {
+	seen := map[string]bool{}
+	out := []string{}
+	for _, stamp := range stamps {
+		for _, customer := range st.versions[stamp.Number-1].v.RecoveredCustomers {
+			if !seen[customer] {
+				seen[customer] = true
+				out = append(out, customer)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func (st *stored) recoversAll(stamps []VersionStamp) bool {
+	if st.c.Recovery != RecoveryRecovered {
+		return false
+	}
+	for _, stamp := range stamps {
+		if len(st.versions[stamp.Number-1].v.RecoveredCustomers) == 0 {
+			return true
+		}
+	}
+	return false
+}
 
 func (st *stored) endMonth() string { return st.current().v.End[:7] }
 

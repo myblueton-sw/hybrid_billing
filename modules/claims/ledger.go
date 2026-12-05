@@ -92,7 +92,8 @@ func (r *Registry) reversalFits(app *application, rev Reversal) bool {
 }
 
 func viewReversal(rev *reversal) ReversalView {
-	return ReversalView{Reversal: rev.r, State: rev.state, Author: rev.author, Approver: rev.approver, Digest: rev.digest, WrittenAt: rev.writtenAt, ApprovedAt: rev.approvedAt}
+	return ReversalView{Reversal: rev.r, State: rev.state, Author: rev.author, Approver: rev.approver, CancelledBy: rev.cancelledBy, Digest: rev.digest,
+		WrittenAt: rev.writtenAt, ApprovedAt: rev.approvedAt, CancelledAt: rev.cancelledAt}
 }
 
 func (r *Registry) Reverse(workspace string, rev Reversal, actor string) (ReversalView, error) {
@@ -145,9 +146,72 @@ func (r *Registry) ApproveReversal(workspace, id, approver string) (ReversalView
 		return viewReversal(rev), nil
 	}
 	app := s.applications[rev.r.Application]
-	if approver == rev.author || r.stateOf(app, now) != StateConfirmed || !r.reversalFits(app, rev.r) {
+	if rev.state == ReversalCancelled || approver == rev.author || r.stateOf(app, now) != StateConfirmed || !r.reversalFits(app, rev.r) {
 		return ReversalView{}, ErrRejected
 	}
 	rev.state, rev.approver, rev.approvedAt = ReversalEffective, approver, now
 	return viewReversal(rev), nil
+}
+
+func (r *Registry) CancelReversal(workspace, id, actor string) (ReversalView, error) {
+	if !validID(workspace) || !validID(id) || !validID(actor) {
+		return ReversalView{}, ErrInvalid
+	}
+	now := r.enter()
+	defer r.leave()
+	s := r.workspaces[workspace]
+	if s == nil || s.reversals[id] == nil {
+		return ReversalView{}, ErrNotFound
+	}
+	rev := s.reversals[id]
+	switch rev.state {
+	case ReversalCancelled:
+		return viewReversal(rev), nil
+	case ReversalPending:
+		rev.state, rev.cancelledBy, rev.cancelledAt = ReversalCancelled, actor, now
+		return viewReversal(rev), nil
+	}
+	return ReversalView{}, ErrRejected
+}
+
+func (r *Registry) ConfirmPinned(workspace string, ids []string, actor string) ([]ApplicationView, Refusal, error) {
+	if len(ids) > r.limits.Batch {
+		return nil, Refusal{}, ErrLimit
+	}
+	seen := map[string]bool{}
+	for _, id := range ids {
+		if !validID(id) || seen[id] {
+			return nil, Refusal{}, ErrInvalid
+		}
+		seen[id] = true
+	}
+	if !validID(workspace) || !validID(actor) || len(ids) == 0 {
+		return nil, Refusal{}, ErrInvalid
+	}
+	now := r.enter()
+	defer r.leave()
+	s := r.workspaces[workspace]
+	apps := make([]*application, 0, len(ids))
+	for _, id := range ids {
+		if s == nil || s.applications[id] == nil {
+			return nil, Refusal{}, ErrNotFound
+		}
+		apps = append(apps, s.applications[id])
+	}
+	for _, app := range apps {
+		switch state := r.stateOf(app, now); {
+		case !app.a.Pinned:
+			return nil, Refusal{Application: app.a.ID}, ErrRejected
+		case state != StateReserved && state != StateConfirmed && state != StateReversed:
+			return nil, Refusal{Application: app.a.ID}, ErrRejected
+		}
+	}
+	out := make([]ApplicationView, 0, len(apps))
+	for _, app := range apps {
+		if app.state == StateReserved {
+			app.state, app.confirmedBy, app.confirmedAt = StateConfirmed, actor, now
+		}
+		out = append(out, r.view(app, now))
+	}
+	return out, Refusal{}, nil
 }

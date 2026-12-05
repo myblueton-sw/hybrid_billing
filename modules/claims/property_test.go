@@ -406,3 +406,240 @@ func TestRandomSequencesAgainstAReference(t *testing.T) {
 		}
 	}
 }
+
+type batchWorld struct {
+	r     *Registry
+	clock *testClock
+}
+
+func newBatchWorld(t *testing.T) batchWorld {
+	clock := &testClock{now: start}
+	r, err := NewRegistry(testProfile(t), Limits{Contracts: 4, Revisions: 3, Components: 4, Applications: 400, Sources: 40, Reversals: 3, Batch: 4}, clock.read)
+	if err != nil {
+		t.Fatal(err)
+	}
+	eligible(t, r, "c1", 1, withRule())
+	return batchWorld{r: r, clock: clock}
+}
+
+func batchApp(rng *rand.Rand, n int, made []Application) Application {
+	if len(made) > 0 && rng.Intn(10) == 0 {
+		old := made[rng.Intn(len(made))]
+		if rng.Intn(2) == 0 {
+			old.Amount = fmt.Sprint(rng.Intn(5) + 200)
+		}
+		return old
+	}
+	month := rng.Intn(6) + 1
+	from := time.Date(2026, time.Month(month), 1, 0, 0, 0, 0, time.UTC)
+	to := from.AddDate(0, rng.Intn(2)+1, 0)
+	a := Application{ID: fmt.Sprintf("a%d", n), Start: from.Format(time.DateOnly), End: to.Format(time.DateOnly), Mode: ModeInterval, Quantity: "1",
+		Amount: fmt.Sprint(rng.Intn(50)), Currency: "USD", Calculation: "calc-1"}
+	switch rng.Intn(5) {
+	case 0, 1:
+		a.Scope = Scope{Contract: "c1", Component: "fee", Instance: []string{"fee-1", "fee-2", "fee-1.rule"}[rng.Intn(3)]}
+		a.Credit = rng.Intn(4) == 0
+	case 2:
+		a.Scope = Scope{Contract: "c1", Component: "usage", Instance: "main"}
+		a.Mode, a.Source = ModeSource, fmt.Sprintf("s%d", rng.Intn(4))
+		a.CapQuantity, a.CapAmount = []string{"100", "90"}[rng.Intn(2)], "50"
+		a.Quantity, a.Amount = fmt.Sprint(rng.Intn(61)), fmt.Sprintf("%d.5", rng.Intn(30))
+	case 3:
+		a.Scope = Scope{Contract: "c1", Component: "usage", Instance: []string{"main", "main.rule"}[rng.Intn(2)]}
+	default:
+		a.Scope = Scope{Contract: "c1", Component: []string{"open", "fee"}[rng.Intn(2)], Instance: []string{"o", "fee-9"}[rng.Intn(2)]}
+	}
+	if rng.Intn(2) == 0 {
+		a.Pinned = true
+	} else {
+		a.Lifetime = rng.Intn(7200) + 1
+	}
+	if len(made) > 0 && rng.Intn(8) == 0 {
+		a.Replaces = made[rng.Intn(len(made))].ID
+	}
+	return a
+}
+
+func snapshot(r *Registry) string {
+	s := r.workspaces["ws"]
+	if s == nil {
+		return "none"
+	}
+	ids := []string{}
+	for id := range s.applications {
+		ids = append(ids, id)
+	}
+	sortStrings(ids)
+	out := fmt.Sprintf("scopes=%d sources=%d;", len(s.scopes), len(s.sources))
+	for _, id := range ids {
+		app := s.applications[id]
+		out += fmt.Sprintf("%s|%s|%s|%s;", id, r.stateOf(app, r.now), app.digest, app.replacedBy)
+	}
+	srcs := []string{}
+	for id := range s.sources {
+		srcs = append(srcs, id)
+	}
+	sortStrings(srcs)
+	for _, id := range srcs {
+		src := s.sources[id]
+		out += fmt.Sprintf("%s|%s|%s|%s|%d;", id, src.quantity, src.amount, src.currency, len(src.apps))
+	}
+	for scope, apps := range s.scopes {
+		if len(apps) == 0 {
+			out += fmt.Sprintf("empty %v;", scope)
+		}
+	}
+	return out
+}
+
+func sortStrings(list []string) {
+	for i := 1; i < len(list); i++ {
+		for j := i; j > 0 && list[j] < list[j-1]; j-- {
+			list[j], list[j-1] = list[j-1], list[j]
+		}
+	}
+}
+
+func batchInvariants(t *testing.T, r *Registry, step string) {
+	t.Helper()
+	s := r.workspaces["ws"]
+	if s == nil {
+		return
+	}
+	for scope, apps := range s.scopes {
+		live := []*application{}
+		for _, app := range apps {
+			if r.active(app, r.now) {
+				live = append(live, app)
+			}
+		}
+		for i, x := range live {
+			for _, y := range live[i+1:] {
+				if x.a.Mode != y.a.Mode || x.a.Currency != y.a.Currency {
+					t.Fatalf("%s: one mode and currency per scope %v", step, scope)
+				}
+				if x.a.Mode == ModeInterval && x.a.Start < y.a.End && y.a.Start < x.a.End {
+					t.Fatalf("%s: overlap in %v: %s %s", step, scope, x.a.ID, y.a.ID)
+				}
+			}
+		}
+	}
+	for id, src := range s.sources {
+		q, a := new(big.Rat), new(big.Rat)
+		var scope *Scope
+		for _, app := range src.apps {
+			if !r.active(app, r.now) {
+				continue
+			}
+			if scope != nil && *scope != app.a.Scope {
+				t.Fatalf("%s: source %s under two scopes", step, id)
+			}
+			copied := app.a.Scope
+			scope = &copied
+			q.Add(q, ratOf(app.a.Quantity))
+			a.Add(a, ratOf(app.a.Amount))
+			if app.a.CapQuantity != src.quantity || app.a.CapAmount != src.amount {
+				t.Fatalf("%s: capacity of %s", step, id)
+			}
+		}
+		if scope != nil && (q.Cmp(ratOf(src.quantity)) > 0 || a.Cmp(ratOf(src.amount)) > 0) {
+			t.Fatalf("%s: source %s over capacity %s %s", step, id, q.RatString(), a.RatString())
+		}
+	}
+}
+
+func TestBatchProperties(t *testing.T) {
+	rng := rand.New(rand.NewSource(20261205))
+	reached := map[string]int{}
+	for round := 0; round < 150; round++ {
+		a, b := newBatchWorld(t), newBatchWorld(t)
+		made := []Application{}
+		n := 0
+		for step := 0; step < 60; step++ {
+			label := fmt.Sprintf("round %d step %d", round, step)
+			switch choice := rng.Intn(10); {
+			case choice < 6:
+				size := rng.Intn(4) + 1
+				if rng.Intn(30) == 0 {
+					size = 5
+				}
+				batch := make([]Application, size)
+				for i := range batch {
+					n++
+					batch[i] = batchApp(rng, n, made)
+				}
+				shuffled := append([]Application(nil), batch...)
+				rng.Shuffle(len(shuffled), func(i, j int) { shuffled[i], shuffled[j] = shuffled[j], shuffled[i] })
+				before := snapshot(a.r)
+				views, refusal, err := a.r.ReserveBatch("ws", batch, "runner-1")
+				beforeB := snapshot(b.r)
+				checked, errC := b.r.Check("ws", shuffled, "runner-1")
+				if snapshot(b.r) != beforeB {
+					t.Fatalf("%s: Check stored something", label)
+				}
+				_, refusalB, errB := b.r.ReserveBatch("ws", shuffled, "runner-1")
+				if kind(err) != kind(errB) || kind(err) != kind(errC) || refusal.Application != refusalB.Application || refusal.Reason != refusalB.Reason ||
+					checked.Application != refusal.Application || checked.Reason != refusal.Reason {
+					t.Fatalf("%s: order or Check changed the outcome: %v %+v / %v %+v / %v %+v", label, err, refusal, errB, refusalB, errC, checked)
+				}
+				if refusal.Application != "" && batch[refusal.Index].ID != refusal.Application {
+					t.Fatalf("%s: index %+v", label, refusal)
+				}
+				switch {
+				case err != nil:
+					reached["error:"+kind(err)]++
+					if snapshot(a.r) != before {
+						t.Fatalf("%s: an error changed the registry", label)
+					}
+				case refusal.Reason != "":
+					reached["refused:"+refusal.Reason]++
+					if snapshot(a.r) != before {
+						t.Fatalf("%s: a refusal changed the registry", label)
+					}
+				default:
+					reached["accepted"]++
+					for i, view := range views {
+						if view.Application.ID != batch[i].ID || a.r.workspaces["ws"].applications[batch[i].ID] == nil {
+							t.Fatalf("%s: every member stored", label)
+						}
+					}
+					made = append(made, batch...)
+				}
+			case choice < 7 && len(made) > 0:
+				id := made[rng.Intn(len(made))].ID
+				_, errA := a.r.Release("ws", id, "runner-1")
+				_, errB := b.r.Release("ws", id, "runner-1")
+				if kind(errA) != kind(errB) {
+					t.Fatalf("%s: release", label)
+				}
+			case choice < 9 && len(made) > 0:
+				ids := []string{made[rng.Intn(len(made))].ID}
+				if other := made[rng.Intn(len(made))].ID; other != ids[0] && rng.Intn(2) == 0 {
+					ids = append(ids, other)
+				}
+				_, refA, errA := a.r.ConfirmPinned("ws", ids, "runner-1")
+				_, refB, errB := b.r.ConfirmPinned("ws", ids, "runner-1")
+				if kind(errA) != kind(errB) || refA != refB {
+					t.Fatalf("%s: confirm", label)
+				}
+				reached["confirm:"+kind(errA)]++
+			default:
+				d := time.Duration(rng.Intn(10800)) * time.Second
+				a.clock.advance(d)
+				b.clock.advance(d)
+				a.r.Application("ws", "probe")
+				b.r.Application("ws", "probe")
+			}
+			batchInvariants(t, a.r, label)
+			if snapshot(a.r) != snapshot(b.r) {
+				t.Fatalf("%s: the two registries differ", label)
+			}
+		}
+	}
+	for _, key := range []string{"accepted", "refused:already_claimed", "refused:capacity_exceeded", "refused:mode_mismatch", "refused:route_unknown",
+		"refused:unknown_instance", "refused:capacity_mismatch", "error:conflict", "error:rejected", "error:invalid", "error:limit", "confirm:ok", "confirm:rejected"} {
+		if reached[key] < 5 {
+			t.Fatalf("%s reached %d times: %v", key, reached[key], reached)
+		}
+	}
+}

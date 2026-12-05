@@ -39,7 +39,23 @@ func applicationDigest(workspace string, a Application) string {
 	p := newPrinter(applicationLabel)
 	p.fields(workspace, a.ID, a.Scope.Contract, a.Scope.Component, a.Scope.Instance, a.Start, a.End, a.Mode, a.Source, a.CapQuantity, a.CapAmount,
 		a.Quantity, a.Amount, a.Currency, a.Calculation, a.Replaces, a.CorrectsKind, a.Corrects)
+	if a.Credit || a.Pinned {
+		p.fields(flag(a.Credit, "credit"), flag(a.Pinned, "pinned"))
+	}
 	return p.hex()
+}
+
+func flag(set bool, name string) string {
+	if set {
+		return name
+	}
+	return ""
+}
+
+func ApplicationID(workspace, candidate, candidateDigest, row string) string {
+	p := newPrinter(identityLabel)
+	p.fields(workspace, candidate, candidateDigest, row)
+	return "ca-" + p.hex()[:40]
 }
 
 func eligibilityDigest(workspace, contract string, number int, rev Revision) string {

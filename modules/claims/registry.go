@@ -27,13 +27,15 @@ type revision struct {
 }
 
 type reversal struct {
-	r          Reversal
-	state      string
-	author     string
-	approver   string
-	digest     string
-	writtenAt  time.Time
-	approvedAt time.Time
+	r           Reversal
+	state       string
+	author      string
+	approver    string
+	cancelledBy string
+	digest      string
+	writtenAt   time.Time
+	approvedAt  time.Time
+	cancelledAt time.Time
 }
 
 type application struct {

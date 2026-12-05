@@ -14,7 +14,7 @@ func (r *Registry) applicationForm(a Application) (Application, bool) {
 	if !validDate(a.Start) || !validDate(a.End) || a.End <= a.Start || !modes[a.Mode] || !validCurrency(a.Currency) || !validID(a.Calculation) {
 		return Application{}, false
 	}
-	if a.Lifetime < 1 || a.Lifetime > maxLifetime || !optionalID(a.Replaces) || a.Replaces == a.ID || !optionalID(a.Corrects) {
+	if a.Pinned != (a.Lifetime == 0) || a.Lifetime < 0 || a.Lifetime > maxLifetime || a.Credit && a.Mode != ModeInterval || !optionalID(a.Replaces) || a.Replaces == a.ID || !optionalID(a.Corrects) {
 		return Application{}, false
 	}
 	if (a.CorrectsKind == "") != (a.Corrects == "") || a.CorrectsKind != "" && a.CorrectsKind != CorrectsApplication && a.CorrectsKind != CorrectsReversal {
@@ -67,7 +67,7 @@ func (r *Registry) whollyReversed(app *application) bool {
 
 func (r *Registry) stateOf(app *application, now time.Time) string {
 	switch {
-	case app.state == StateReserved && !now.Before(app.expiry):
+	case app.state == StateReserved && !app.a.Pinned && !now.Before(app.expiry):
 		return StateExpired
 	case app.state == StateConfirmed && r.whollyReversed(app):
 		return StateReversed
@@ -154,77 +154,4 @@ func (r *Registry) view(app *application, now time.Time) ApplicationView {
 	return ApplicationView{Application: app.a, State: r.stateOf(app, now), Expiry: app.expiry, ReversedQuantity: q, ReversedAmount: m,
 		ReservedBy: app.reservedBy, ReservedAt: app.reservedAt, ConfirmedBy: app.confirmedBy, ConfirmedAt: app.confirmedAt,
 		ReleasedBy: app.releasedBy, ReleasedAt: app.releasedAt, ReplacedBy: app.replacedBy, ReplacedAt: app.replacedAt, Digest: app.digest}
-}
-
-func (r *Registry) Reserve(workspace string, a Application, actor string) (Decision, error) {
-	canonical, formed := r.applicationForm(a)
-	if !validID(workspace) || !validID(actor) || !formed {
-		return Decision{}, ErrInvalid
-	}
-	now := r.enter()
-	defer r.leave()
-	s := r.workspaces[workspace]
-	if s == nil {
-		s = emptySpace()
-	}
-	var target *application
-	if canonical.Replaces != "" {
-		if target = s.applications[canonical.Replaces]; target == nil {
-			return Decision{}, ErrNotFound
-		}
-	}
-	if canonical.CorrectsKind == CorrectsApplication && s.applications[canonical.Corrects] == nil ||
-		canonical.CorrectsKind == CorrectsReversal && s.reversals[canonical.Corrects] == nil {
-		return Decision{}, ErrNotFound
-	}
-	if existing := s.applications[canonical.ID]; existing != nil {
-		if !sameRequest(existing.a, canonical) {
-			return Decision{}, ErrConflict
-		}
-		return Decision{Application: r.view(existing, now)}, nil
-	}
-	if target != nil && (target.a.Scope != canonical.Scope || r.stateOf(target, now) != StateReserved) {
-		return Decision{}, ErrRejected
-	}
-	switch canonical.CorrectsKind {
-	case CorrectsApplication:
-		corrected := s.applications[canonical.Corrects]
-		state := r.stateOf(corrected, now)
-		if corrected.a.Scope != canonical.Scope || state != StateConfirmed && state != StateReversed {
-			return Decision{}, ErrRejected
-		}
-	case CorrectsReversal:
-		rev := s.reversals[canonical.Corrects]
-		if rev.state != ReversalEffective || s.applications[rev.r.Application].a.Scope != canonical.Scope {
-			return Decision{}, ErrRejected
-		}
-	}
-	if reason := eligibilityReason(s.contracts[canonical.Scope.Contract], canonical); reason != "" {
-		return Decision{Reason: reason}, nil
-	}
-	if reason := r.scopeReason(s, canonical, target, now); reason != "" {
-		return Decision{Reason: reason}, nil
-	}
-	newSource := canonical.Mode == ModeSource && s.sources[canonical.Source] == nil
-	if len(s.applications) >= r.limits.Applications || newSource && len(s.sources) >= r.limits.Sources {
-		return Decision{}, ErrLimit
-	}
-	s = r.space(workspace)
-	app := &application{a: canonical, state: StateReserved, expiry: now.Add(time.Duration(canonical.Lifetime) * time.Second), reservedBy: actor, reservedAt: now,
-		digest: applicationDigest(workspace, canonical)}
-	s.applications[canonical.ID] = app
-	s.scopes[canonical.Scope] = append(s.scopes[canonical.Scope], app)
-	if canonical.Mode == ModeSource {
-		if newSource {
-			s.sources[canonical.Source] = &source{}
-		}
-		if src := s.sources[canonical.Source]; r.capacityOpen(src, target, now) {
-			src.quantity, src.amount, src.currency = canonical.CapQuantity, canonical.CapAmount, canonical.Currency
-		}
-		s.sources[canonical.Source].apps = append(s.sources[canonical.Source].apps, app)
-	}
-	if target != nil {
-		target.state, target.replacedBy, target.replacedAt = StateReplaced, canonical.ID, now
-	}
-	return Decision{Application: r.view(app, now)}, nil
 }

@@ -454,3 +454,69 @@ func TestAZeroChargeStillClaimsItsScope(t *testing.T) {
 		t.Fatalf("reversed with an effective reversal: %+v", v)
 	}
 }
+
+func TestCancellingPendingReversals(t *testing.T) {
+	r, clock := openWith(t)
+	eligible(t, r, "c1", 1, resale())
+	billed(t, r, monthly("m", "c1", "fee-1", "2026-03-01", "2026-04-01", "100"))
+	if _, err := r.Reverse("ws", Reversal{ID: "w1", Application: "m", Quantity: "1", Amount: "100"}, "clerk-1"); err != nil {
+		t.Fatal(err)
+	}
+	clock.advance(time.Minute)
+	v, err := r.CancelReversal("ws", "w1", "clerk-1")
+	if err != nil || v.State != ReversalCancelled || v.CancelledBy != "clerk-1" || !v.CancelledAt.Equal(start.Add(time.Minute)) {
+		t.Fatalf("cancel by the author: %v %+v", err, v)
+	}
+	if again, err := r.CancelReversal("ws", "w1", "lead-9"); err != nil || again.CancelledBy != "clerk-1" {
+		t.Fatalf("a repeat returns the cancelled reversal: %v %+v", err, again)
+	}
+	if _, err := r.ApproveReversal("ws", "w1", "lead-1"); kind(err) != "rejected" {
+		t.Fatalf("approval after cancellation: %v", err)
+	}
+	if reason := refused(t, r, monthly("again", "c1", "fee-1", "2026-03-01", "2026-04-01", "100")); reason != ReasonAlreadyClaimed {
+		t.Fatalf("a cancelled whole reversal frees nothing: %s", reason)
+	}
+	if v, _ := r.Application("ws", "m"); v.State != StateConfirmed || v.ReversedAmount != "0" {
+		t.Fatalf("application: %+v", v)
+	}
+	if repeat, err := r.Reverse("ws", Reversal{ID: "w1", Application: "m", Quantity: "1", Amount: "100"}, "clerk-1"); err != nil || repeat.State != ReversalCancelled {
+		t.Fatalf("an identical record returns the cancelled reversal: %v %+v", err, repeat)
+	}
+	if _, err := r.Reverse("ws", Reversal{ID: "w2", Application: "m", Quantity: "1", Amount: "100"}, "clerk-1"); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := r.CancelReversal("ws", "w2", "lead-1"); err != nil || v.CancelledBy != "lead-1" {
+		t.Fatalf("cancel by another actor: %v %+v", err, v)
+	}
+	reverse(t, r, "w3", "m", "1", "100")
+	if _, err := r.CancelReversal("ws", "w3", "clerk-1"); kind(err) != "rejected" {
+		t.Fatalf("an effective reversal cannot be cancelled: %v", err)
+	}
+	if list, _ := r.Reversals("ws", "m"); len(list) != 3 || list[0].State != ReversalCancelled || list[2].State != ReversalEffective {
+		t.Fatalf("history: %+v", list)
+	}
+	if _, err := r.Reverse("ws", Reversal{ID: "w4", Application: "m", Quantity: "1", Amount: "100"}, "clerk-1"); kind(err) != "rejected" {
+		t.Fatalf("reversed: %v", err)
+	}
+	for _, c := range []struct{ ws, id, actor, want string }{{"bad ws", "w1", "a", "invalid"}, {"ws", "", "a", "invalid"}, {"ws", "w1", "", "invalid"},
+		{"ws", "missing", "a", "not_found"}, {"other", "w1", "a", "not_found"}} {
+		if _, err := r.CancelReversal(c.ws, c.id, c.actor); kind(err) != c.want {
+			t.Fatalf("%+v: %v", c, err)
+		}
+	}
+}
+
+func TestCancelledReversalsCountTowardTheLimit(t *testing.T) {
+	r, _ := openWith(t)
+	eligible(t, r, "c1", 1, resale())
+	billed(t, r, usage("u", "c1", "line-1", "10", "5"))
+	for _, id := range []string{"r1", "r2", "r3"} {
+		if _, err := r.Reverse("ws", Reversal{ID: id, Application: "u", Quantity: "1", Amount: "1"}, "clerk-1"); err != nil {
+			t.Fatal(err)
+		}
+		r.CancelReversal("ws", id, "clerk-1")
+	}
+	if _, err := r.Reverse("ws", Reversal{ID: "r4", Application: "u", Quantity: "1", Amount: "1"}, "clerk-1"); kind(err) != "limit" {
+		t.Fatalf("limit: %v", err)
+	}
+}

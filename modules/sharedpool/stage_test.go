@@ -165,8 +165,8 @@ func TestSealHoldsResidualsAndBounds(t *testing.T) {
 	}
 	h, _, _ = one(capped(1, 10, "100", "100"), w("a", Organization, "60.0"), w("b", Organization, "40"))
 	h.publish(1, "r")
-	if view := h.view(1, "r"); h.shares(1, "r") != "a=60(organization/60.0) b=40(organization/40)" || view.Residual != "" || view.ResidualReason != "" || sums(view) != "published amount=100 denominator=100 organization=100" {
-		t.Fatalf("weights that use the capacity up leave no residual: %s", sums(view))
+	if view := h.view(1, "r"); h.shares(1, "r") != ":residual=0(msp/0/residual) a=60(organization/60.0) b=40(organization/40)" || view.Residual != "0" || view.ResidualReason != Rounding || sums(view) != "published amount=100 denominator=100 residual=0(rounding) msp=0 organization=100" {
+		t.Fatalf("weights that use the capacity up leave a residual of zero for rounding: %s", sums(view))
 	}
 	h, _, _ = one(capped(1, 10, "0", "100"), w("a", Organization, "60"))
 	h.publish(1, "r")
@@ -174,25 +174,25 @@ func TestSealHoldsResidualsAndBounds(t *testing.T) {
 		t.Fatalf("an amount of zero has a residual of zero, which is not no residual: %+v", view)
 	}
 	for _, c := range []struct{ first, second, want string }{
-		{"1a", "b", "1a=1(organization/1) :residual=0(msp/1/residual) b=0(organization/1)"},
+		{"1a", "b", "1a=0(organization/1) :residual=1(msp/1/residual) b=0(organization/1)"},
 		{"a", "b", ":residual=1(msp/1/residual) a=0(organization/1) b=0(organization/1)"},
-		{"-x", "b", "-x=1(organization/1) :residual=0(msp/1/residual) b=0(organization/1)"},
-		{".x", "b", ".x=1(organization/1) :residual=0(msp/1/residual) b=0(organization/1)"},
+		{"-x", "b", "-x=0(organization/1) :residual=1(msp/1/residual) b=0(organization/1)"},
+		{".x", "b", ".x=0(organization/1) :residual=1(msp/1/residual) b=0(organization/1)"},
 		{"_x", "b", ":residual=1(msp/1/residual) _x=0(organization/1) b=0(organization/1)"},
 		{"Z", "b", ":residual=1(msp/1/residual) Z=0(organization/1) b=0(organization/1)"},
 	} {
 		h, _, _ = one(capped(1, 10, "1", "3"), w(c.second, Organization, "1"), w(c.first, Organization, "1"))
 		h.publish(1, "r")
 		if got := h.shares(1, "r"); got != c.want {
-			t.Fatalf("a unit left over between equal weights:\n got %s\nwant %s", got, c.want)
+			t.Fatalf("a unit left over goes to the residual whatever the identifiers:\n got %s\nwant %s", got, c.want)
 		}
 	}
 	for _, c := range []struct{ quantum, amount, want string }{
 		{"0.1", "10", ":residual=2.5(msp/1/residual) a=5(organization/2) b=2.5(organization/1)"},
-		{"0.01", "0.03", ":residual=0.01(msp/1/residual) a=0.01(organization/2) b=0.01(organization/1)"},
-		{"0.001", "0.001", ":residual=0(msp/1/residual) a=0.001(organization/2) b=0(organization/1)"},
-		{"0.0001", "1.0001", ":residual=0.25(msp/1/residual) a=0.5001(organization/2) b=0.25(organization/1)"},
-		{"1", "7", ":residual=2(msp/1/residual) a=3(organization/2) b=2(organization/1)"},
+		{"0.01", "0.03", ":residual=0.02(msp/1/residual) a=0.01(organization/2) b=0(organization/1)"},
+		{"0.001", "0.001", ":residual=0.001(msp/1/residual) a=0(organization/2) b=0(organization/1)"},
+		{"0.0001", "1.0001", ":residual=0.2501(msp/1/residual) a=0.5(organization/2) b=0.25(organization/1)"},
+		{"1", "7", ":residual=3(msp/1/residual) a=3(organization/2) b=1(organization/1)"},
 	} {
 		spec := capped(1, 10, c.amount, "4")
 		spec.Quantum = c.quantum

@@ -56,7 +56,7 @@ var holdRefused = []string{
 	"erp_final_request_permission.propose_human", "erp_preparation.prepare", "erp_result.apply", "financial_authority.confirm",
 	"financial_authority.propose", "financial_charge.approve", "financial_charge.request", "financial_permission.approve",
 	"financial_permission.propose", "financial_policy.confirm", "financial_policy.propose", "financial_request_permission.approve",
-	"financial_request_permission.propose_console", "financial_request_permission.propose_human", "formula.approve", "formula.check", "formula.draft", "formula.impact_start", "formula.request_approval",
+	"financial_request_permission.propose_console", "financial_request_permission.propose_human", "formula.activate", "formula.approve", "formula.check", "formula.draft", "formula.impact_start", "formula.request_approval",
 	"formula_authority.confirm", "formula_authority.propose", "formula_policy.confirm", "formula_policy.propose",
 	"fx.calendar_approve", "fx.calendar_record", "fx.feed_configure", "fx.feed_run", "fx.observation_approve", "fx.observation_record", "fx.offset_set", "fx.policy_activate", "fx.policy_approve", "fx.policy_record", "fx.policy_request_approval", "fx.quanta_set", "fx.snapshot_approve", "fx.snapshot_check", "fx.snapshot_prepare", "fx.snapshot_release", "fx.snapshot_request_approval", "fx_policy_approval_authority.confirm", "fx_policy_approval_authority.propose", "fx_policy_approval_policy.confirm", "fx_policy_approval_policy.propose", "fx_snapshot_approval_authority.confirm", "fx_snapshot_approval_authority.propose", "fx_snapshot_approval_policy.confirm", "fx_snapshot_approval_policy.propose", "identity.create_user", "identity.invite",
 	"identity.issue_reset_link", "identity.issue_set_link", "identity.reinstate_membership", "identity.reinstate_user", "input.confirm_publish",
@@ -130,7 +130,7 @@ func TestHoldTableIsExplicitAndComplete(t *testing.T) {
 			t.Errorf("%s rows\n%v\nwant\n%v", key, got, want)
 		}
 	}
-	if len(registered) != 380 || len(holdTable) != 380 {
+	if len(registered) != 381 || len(holdTable) != 381 {
 		t.Errorf("registered %d rows %d", len(registered), len(holdTable))
 	}
 	data, err := os.ReadFile("boundary.go")

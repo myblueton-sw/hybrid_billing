@@ -972,6 +972,17 @@ These are AI drafts, written on 2026-12-04, for `formula.request_approval`, `for
 | approval recorded | 승인 기록됨 | Approval recorded | سُجّل الاعتماد | Revision state `approval_recorded`. It does not activate the revision; activation is a separate step. |
 | you can approve | 승인 가능 | You can approve | يمكنك الاعتماد | `viewer_may_approve`. A display hint only; the decision is checked again when it is made. |
 
+## Formula activation (HYB-207 step 9a)
+
+These are AI drafts, written on 2026-12-04, for `formula.activate` and for pricing policies that bind a formula revision. No screen uses these terms yet. No native-speaker, practitioner or technical-writing review has taken place. Dates, digests and codes stay left-to-right.
+
+| Concept | Korean | English | Arabic | Contract and excluded implications |
+| --- | --- | --- | --- | --- |
+| activate | 적용 시작 | Activate | تفعيل | `formula.activate`. It uses the approval once. Neither the author nor anyone without `activate_formulas` can activate. Without journal room it is refused `prerequisite_failed` (`journal_room`) before the approval is used. |
+| effective from | 적용 시작일 | Effective from | يسري من | `effective_from`. A UTC date, today or later and at most 3,660 days ahead. It is not a backdating tool. |
+| formula binding | 계산식 연결 | Formula binding | ربط الصيغة | A pricing-policy rule of type `formula` that names a set, target, revision and digest. It is accepted only while that revision is approval recorded or active. |
+| re-approval before activation | 적용 전 재승인 | Re-approval before activation | إعادة الاعتماد قبل التفعيل | Activation is refused while an approved pricing policy binds the set at another revision. That policy is revoked, and a policy for the new revision is approved first. |
+
 ## B02 VM history (HYB-201 step 13)
 
 English is final as fixed in the [HYB-201 screen plan](../../features/HYB-201/screen-plan.md) section 7. Korean and Arabic are AI drafts taken from the console copy (`apps/console/src/modules/sources/pages/vm-history/`); no native-speaker, practitioner or technical-writing review has taken place, and the screen root carries `data-copy="draft"` for them. Identifiers, digests, zone names, codes and dates stay left-to-right; every state and reason is shown with its code.

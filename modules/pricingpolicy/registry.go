@@ -26,6 +26,18 @@ func New(limit int, authority Authority, targets Targets, clock func() time.Time
 	}
 	return &Registry{limit: limit, authority: authority, targets: targets, clock: clock, records: make(map[[2]string]Record)}, nil
 }
+func (r *Registry) UseFormulas(formulas Formulas) error {
+	if nilPort(formulas) {
+		return ErrInvalid
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.formulas != nil {
+		return ErrConflict
+	}
+	r.formulas = formulas
+	return nil
+}
 func (r *Registry) now() (time.Time, error) {
 	at := r.clock()
 	if !instant(at) || !r.last.IsZero() && at.Before(r.last) {
@@ -65,7 +77,7 @@ func (r *Registry) Propose(id, actor, reason string, spec Spec) (Record, error) 
 	if err != nil {
 		return Record{}, err
 	}
-	if err = compile(record.Proposal.Spec); err != nil {
+	if err = compile(record.Proposal.Spec, r.formulas); err != nil {
 		return Record{}, err
 	}
 	at, err := r.now()
@@ -118,6 +130,9 @@ func (r *Registry) Approve(workspace, id, want, actor, reason string) (Record, e
 		return Record{}, ErrConflict
 	}
 	if err := r.current(p); err != nil {
+		return Record{}, err
+	}
+	if err := compile(p.Spec, r.formulas); err != nil {
 		return Record{}, err
 	}
 	at, err := r.now()

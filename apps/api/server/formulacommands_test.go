@@ -94,6 +94,8 @@ func TestFormulaCommandsCarryTheirRightsHoldRowsAndSeedGrants(t *testing.T) {
 			action, refusals = gate.RunFormulaImpact, "[evidence_stale]"
 		case fc(formulaApprove), fc(formulaReject):
 			action, refusals = gate.ApproveFormulaChanges, "[evidence_stale self_approval_denied]"
+		case fc(formulaActivate):
+			action, refusals = gate.ActivateFormulas, "[evidence_stale self_approval_denied]"
 		}
 		if entry.Permission.Action != action || entry.Permission.Kind != gate.InstallationKind || entry.Mutating != mutating || entry.Rationale != mutating ||
 			entry.Approval || entry.Author || fmt.Sprint(entry.Refusals) != refusals || f.s.stepUp(entry.ID) != mutating {
@@ -119,7 +121,7 @@ func TestFormulaCommandsCarryTheirRightsHoldRowsAndSeedGrants(t *testing.T) {
 			}
 		}
 	}
-	if count != 8 {
+	if count != 9 {
 		t.Fatalf("formula commands %d", count)
 	}
 	now := f.s.clock()

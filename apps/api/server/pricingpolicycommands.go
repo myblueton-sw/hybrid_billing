@@ -33,7 +33,7 @@ func pricingPolicyError(err error) error {
 		return commands.Fail(commands.PermissionDenied)
 	case errors.Is(err, pricingpolicy.ErrConflict), errors.Is(err, errCandidateConflict), errors.Is(err, organizations.ErrConflict), errors.Is(err, contracts.ErrConflict):
 		return commands.Fail(commands.EvidenceStale)
-	case errors.Is(err, pricingpolicy.ErrLimit), errors.Is(err, errCandidateLimit), errors.Is(err, contracts.ErrLimit), errors.Is(err, organizations.ErrSuspended), errors.Is(err, contracts.ErrRejected):
+	case errors.Is(err, pricingpolicy.ErrLimit), errors.Is(err, errCandidateLimit), errors.Is(err, errFormulaUnbound), errors.Is(err, contracts.ErrLimit), errors.Is(err, organizations.ErrSuspended), errors.Is(err, contracts.ErrRejected):
 		return commands.Fail(commands.PrerequisiteFailed)
 	default:
 		return commands.Fail(commands.DependencyUnavailable)
@@ -57,7 +57,7 @@ func pricingTargetFields(target pricingpolicy.Target) map[string]string {
 }
 
 func (h pricingPolicyCommand) prepare(ctx commands.Context) (pricingpolicy.Spec, pricingpolicy.Target, string, error) {
-	spec, err := parsePricingSpec(ctx.Fields["spec"], ctx.Workspace)
+	spec, err := parsePricingSpec(ctx.Fields["spec"], ctx.Workspace, formulaPricing{s: h.s})
 	if err != nil {
 		return spec, pricingpolicy.Target{}, "", err
 	}

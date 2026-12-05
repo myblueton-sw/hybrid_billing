@@ -377,6 +377,7 @@ var holdTable = map[string]holdRule{
 	"formula.request_approval":  {holdRefuse, reasonChange},
 	"formula.approve":           {holdRefuse, reasonChange},
 	"formula.reject":            {holdAllow, reasonPending},
+	"formula.activate":          {holdRefuse, reasonChange},
 	"formula_policy.propose":    {holdRefuse, reasonChange},
 	"formula_policy.confirm":    {holdRefuse, reasonChange},
 	"formula_authority.propose": {holdRefuse, reasonChange},

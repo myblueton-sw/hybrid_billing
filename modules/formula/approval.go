@@ -109,6 +109,10 @@ func effectiveDay(effective, now time.Time) bool {
 }
 
 func (r *Registry) Activate(workspace, set string, number int, actor string, effective time.Time) (RevisionView, error) {
+	return r.ActivateAfter(workspace, set, number, actor, effective, nil)
+}
+
+func (r *Registry) ActivateAfter(workspace, set string, number int, actor string, effective time.Time, before func() error) (RevisionView, error) {
 	if !validID(workspace) || !validID(set) || !validRevision(number) || !validID(actor) {
 		return RevisionView{}, ErrInvalid
 	}
@@ -129,6 +133,11 @@ func (r *Registry) Activate(workspace, set string, number int, actor string, eff
 	}
 	if rev.state != StateApprovalRecorded || rev.impact.Impact.Epoch != f.epoch || actor == rev.author {
 		return RevisionView{}, ErrRejected
+	}
+	if before != nil && !r.replaying {
+		if err := before(); err != nil {
+			return RevisionView{}, err
+		}
 	}
 	if err := r.note(Op{Format: OpFormat, Kind: OpActivate, At: now, Workspace: workspace, Set: set, Revision: number, Sequence: f.sequence + 1, Actor: actor,
 		Effective: effective.Format(dayLayout)}); err != nil {

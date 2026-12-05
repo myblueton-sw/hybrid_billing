@@ -42,12 +42,12 @@ func TestPricingPolicyJSONRefusesAmbiguityAndMissingTerms(t *testing.T) {
 			if raw == valid {
 				t.Fatal("fixture did not change input")
 			}
-			if _, err := parsePricingSpec(raw, SampleWorkspace); err == nil {
+			if _, err := parsePricingSpec(raw, SampleWorkspace, nil); err == nil {
 				t.Fatal("invalid spec accepted")
 			}
 		})
 	}
-	if _, err := parsePricingSpec(valid, SampleWorkspace); err != nil {
+	if _, err := parsePricingSpec(valid, SampleWorkspace, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -60,7 +60,7 @@ func TestPricingPolicyJSONOptionalFieldsAndInspectExpansion(t *testing.T) {
 	policy := payload["Policy"].(map[string]any)
 	policy["Rules"] = []map[string]any{{"ID": "pass", "Level": "default", "Type": "pass_through"}}
 	body, _ := json.Marshal(payload)
-	parsed, err := parsePricingSpec(string(body), SampleWorkspace)
+	parsed, err := parsePricingSpec(string(body), SampleWorkspace, nil)
 	if err != nil {
 		t.Fatal("valid optional zero fields refused", err)
 	}
@@ -87,7 +87,7 @@ func TestPricingPolicyJSONOptionalFieldsAndInspectExpansion(t *testing.T) {
 	if _, err := pricingSpecJSON(expanded); err == nil {
 		t.Fatal("fixture does not expand past output bound")
 	}
-	if _, err := parsePricingSpec(string(body), SampleWorkspace); err == nil {
+	if _, err := parsePricingSpec(string(body), SampleWorkspace, nil); err == nil {
 		t.Fatal("uninspectable expanded spec admitted")
 	}
 }
@@ -109,7 +109,7 @@ func TestPricingPolicyRefusesASubmittedSourceAndTakesTheContractLevel(t *testing
 	for _, source := range []string{rating.FromContract, rating.FromTemplate} {
 		labelled := policyHTTPSpec()
 		labelled.Policy.Rules[0].Source = source
-		if _, err := parsePricingSpec(policySpecText(t, labelled), SampleWorkspace); !errors.Is(err, pricingpolicy.ErrInvalid) {
+		if _, err := parsePricingSpec(policySpecText(t, labelled), SampleWorkspace, nil); !errors.Is(err, pricingpolicy.ErrInvalid) {
 			t.Fatalf("a submitted source %q: %v", source, err)
 		}
 	}
@@ -143,7 +143,7 @@ func TestPricingPolicyRefusesABasisFeeUntilCapture(t *testing.T) {
 	classes := policyHTTPSpec()
 	classes.Policy.Rules[0].BasisClasses = []rating.Class{rating.CSPUsage}
 	for name, spec := range map[string]pricingpolicy.Spec{"a basis fee": fee, "basis classes": classes} {
-		if _, err := parsePricingSpec(policySpecText(t, spec), SampleWorkspace); !errors.Is(err, pricingpolicy.ErrInvalid) {
+		if _, err := parsePricingSpec(policySpecText(t, spec), SampleWorkspace, nil); !errors.Is(err, pricingpolicy.ErrInvalid) {
 			t.Fatalf("%s: %v", name, err)
 		}
 	}
@@ -163,7 +163,7 @@ func TestPricingPolicyRefusesABasisFeeUntilCapture(t *testing.T) {
 func TestPricingPolicyRefusesInclusionsUntilCapture(t *testing.T) {
 	included := policyHTTPSpec()
 	included.Policy.Rules = append(included.Policy.Rules, rating.Rule{ID: "rack", Level: rating.Contract, Type: rating.Flat, Amount: "500", Includes: []rating.Inclusion{{Level: rating.Service, Key: "power"}}})
-	if _, err := parsePricingSpec(policySpecText(t, included), SampleWorkspace); !errors.Is(err, pricingpolicy.ErrInvalid) {
+	if _, err := parsePricingSpec(policySpecText(t, included), SampleWorkspace, nil); !errors.Is(err, pricingpolicy.ErrInvalid) {
 		t.Fatalf("inclusions: %v", err)
 	}
 	f, maker, _, spec, _ := policyHTTPWorld(t)
@@ -185,7 +185,7 @@ func TestPricingPolicyRefusesAliasesAndOutcomesUntilCapture(t *testing.T) {
 	sellable := policyHTTPSpec()
 	sellable.Policy.Sellable = []string{"succeeded"}
 	for name, spec := range map[string]pricingpolicy.Spec{"aliases": aliases, "sellable outcomes": sellable} {
-		if _, err := parsePricingSpec(policySpecText(t, spec), SampleWorkspace); !errors.Is(err, pricingpolicy.ErrInvalid) {
+		if _, err := parsePricingSpec(policySpecText(t, spec), SampleWorkspace, nil); !errors.Is(err, pricingpolicy.ErrInvalid) {
 			t.Fatalf("%s: %v", name, err)
 		}
 	}
@@ -215,7 +215,7 @@ func TestPricingPolicyRefusesPriceWindowsUntilCapture(t *testing.T) {
 	}
 	for name, value := range map[string]pricingpolicy.Spec{"a window start": from, "a window end": to} {
 		text := policySpecText(t, value)
-		if _, err := parsePricingSpec(text, SampleWorkspace); !errors.Is(err, pricingpolicy.ErrInvalid) {
+		if _, err := parsePricingSpec(text, SampleWorkspace, nil); !errors.Is(err, pricingpolicy.ErrInvalid) {
 			t.Fatalf("%s: %v", name, err)
 		}
 		f.code(t, "prepare with "+name, policyRead(f, maker, "prepare", "window-policy", map[string]string{"spec": text}), 422, string(commands.InvalidRequest))

@@ -497,7 +497,10 @@ func New(cfg Config) (*Server, error) {
 					s.inputReviews, err = newCandidateInputReviews(s.chargeProducer, serverInputReviewAuthority{s: s}, cfg.Access.reconcileLimits(), s.clock)
 				}
 				if err == nil {
-					_, err = s.chargeProducer.newPricingPolicies(serverPricingPolicyAuthority{s: s}, s.clock)
+					policies, perr := s.chargeProducer.newPricingPolicies(serverPricingPolicyAuthority{s: s}, s.clock)
+					if err = perr; err == nil {
+						err = policies.UseFormulas(formulaPricing{s: s})
+					}
 				}
 			}
 			return

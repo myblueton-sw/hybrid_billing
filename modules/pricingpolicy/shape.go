@@ -75,6 +75,8 @@ func bounded(v reflect.Value, left *int) bool {
 				return false
 			}
 		}
+	case reflect.Pointer:
+		return v.IsNil() || bounded(v.Elem(), left)
 	}
 	return true
 }
@@ -111,22 +113,37 @@ func digest(p Proposal) (string, error) {
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:]), nil
 }
-func compile(s Spec) error {
+func compile(s Spec, formulas Formulas) error {
 	profile, err := decimal.NewProfile(s.Profile)
 	if err != nil {
 		return ErrInvalid
 	}
-	if _, err = rating.Compile(profile, s.Limits, s.Policy); err != nil {
+	bound := false
+	for _, rule := range s.Policy.Rules {
+		bound = bound || rule.Formula != nil
+	}
+	if !bound || formulas == nil {
+		_, err = rating.Compile(profile, s.Limits, s.Policy)
+	} else {
+		revisions, rerr := formulas.Revisions(s.Scope.Workspace, profile, s.Policy)
+		if rerr != nil {
+			return rerr
+		}
+		_, err = rating.CompileWith(profile, s.Limits, s.Policy, revisions)
+	}
+	if err != nil {
 		return ErrInvalid
 	}
 	return nil
 }
 
-func ValidateSpec(s Spec) error {
+func ValidateSpec(s Spec) error { return ValidateSpecWith(s, nil) }
+
+func ValidateSpecWith(s Spec, formulas Formulas) error {
 	if !form(s) {
 		return ErrInvalid
 	}
-	return compile(s)
+	return compile(s, formulas)
 }
 func clone(in Record) Record {
 	out := in

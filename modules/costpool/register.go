@@ -405,6 +405,9 @@ func (r *Registry) audit() error {
 				}
 			}
 		}
+		if err := r.auditCovers(workspaceID, pools); err != nil {
+			return err
+		}
 		for id, sum := range borne {
 			limit, _ := r.fraction(r.holding(workspaceID, id).approved.record.Cap)
 			if order, err := decimal.Cmp(r.profile, sum, limit); err != nil || order > 0 {

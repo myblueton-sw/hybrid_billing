@@ -1,7 +1,7 @@
 ---
 type: Review
 title: HYB-199 review and verification record
-description: Records the verification of HYB-199 steps 1 to 3, the asset register with stated depreciation and lease schedules capped by the acquisition price, single backing of an entry by current versions and an external reference unique per workspace in modules/costpool, with literal tests, property tests and hand mutants; later steps append their own sections.
+description: Records the verification of HYB-199 steps 1 to 4, the asset register with stated depreciation and lease schedules capped by the acquisition price, single backing of an entry by current versions and an external reference unique per workspace in modules/costpool, with literal tests, property tests and hand mutants; later steps append their own sections.
 status: draft
 ticket: HYB-199
 updated: 2026-12-05
@@ -204,3 +204,95 @@ The independent financial and public-contract review of commit bffd4145 returned
 - C1. Canonical quantity text: `wholeNumber` refuses leading zeros except `0` itself, for quantities and the capacity. Tested by the forms `007` for a quantity and a capacity and by `TestCanonicalQuantitiesAndTheirBound` accepting `0`; three mutants killed.
 - C2. Limit, not malformed: a quantity or capacity beyond the profile and a sum the profile cannot hold answer `ErrLimit` after every form check, so a malformed target or a missing `msp` target still answers first. Tested at twelve and thirteen digits, while held, for the sum, and for the order of judgement; seven mutants killed.
 - C3. This record: the public contract list, the required `Limits.Provenance`, the two behaviour changes, the step 5 condition and this section.
+
+# Step 4. Power covers, cited grades and direct components
+
+Author's verification on 2026-12-05, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb1994`, branch `feat/HYB-199-step4` from main `e184b889`. Design: [design.md](design.md) R7, 4.4, C6 and 7.4. An independent financial and public-contract review is required before merge.
+
+## Change
+
+- Covers. `Spec.Covers []Cover{Kind, Source, ID, Excluding}` is part of the version print, sorted by kind, source and identifier with each exclusion list sorted, so the order stated does not matter. Kinds are `vcenter_source` (no `ID`), `host` (an `ID`) and `hawkeye_source` (no `ID`, no exclusions). A malformed cover, a cover stated twice, an exclusion repeated or a host excluding itself is `ErrInvalid`. Covers are bounded by the new `Limits.Covers`, and exclusion lists and stated inventories by the new `Limits.Hosts`. A version without covers keeps its step 3 print.
+- `cover_incomplete` (wraps `ErrRejected`). A `host` cover must list every other host of its source in `Excluding`. The module checks this against a stated inventory, an `Inventory` port (`Hosts(workspace, source, from, to) ([]string, bool)`) set with `Registry.UseInventory`. Without a port, or for a source the port does not know, a `host` cover is `cover_incomplete`. Hosts in the exclusion list that the inventory does not name are allowed. The check runs at `Open` and again at `RecordApproval`, so a host that appears in between blocks the record.
+- `cover_in_other_pool` (wraps `ErrRejected`). `Open` refuses a cover that overlaps, in time and scope, a cover of a non-withdrawn version of another pool in the workspace. Periods are half-open, so adjacent periods do not overlap. A `vcenter_source` cover overlaps every `vcenter_source` and `host` cover of the same source, whatever it excludes; two `host` covers overlap when they name the same host; `hawkeye_source` covers overlap only each other. Within one pool, overlap is allowed.
+- `power_scope_missing` (wraps `ErrRejected`). `RecordApproval` refuses a version with a power component and no cover.
+- `Covered(workspace, source, host, from, to)` answers `covered` or `none`. It answers `covered` when a non-withdrawn version with a power component overlaps `[from, to)` and has a cover of that source that names the host or does not exclude it. A `host` cover therefore also covers a host its inventory did not name when it was checked, such as a host added later; this keeps every host of a covered source counted by a pool rather than left uncovered. With `host` empty, any cover of the source counts.
+- `grade_uncited` (wraps `ErrInvalid`). A `measured` power model must cite `claim:<id>` or `document:<id>`, else `PutComponent` refuses it. The module checks the form only; resolving the citation is server work (step 12). PUE is stored, printed and returned as stated, and never enters an amount. A test records the same version with PUE 1, 1.4 and 3.25 and gets identical shares and figures.
+- Direct components. A power component whose source is `claim:<id>` must name `Component.Target`; no other component may. The target is printed, so a changed target is a conflict, and a direct component cannot be included in another component. At record the target must be an `organization` target of the basis, else `ErrRejected`. The total of the other summed components is allocated over the basis, and each direct amount is added to its target's share. `Share.Direct` shows the direct part. The self-check (shares sum to the total, class sums agree) is unchanged and now covers the added amounts.
+- `audit()` also checks that no recorded power version lacks a cover, that no non-withdrawn version's cover overlaps another pool, and that every recorded direct component has an `organization` share showing its direct part.
+
+## Verification
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l modules/costpool` | empty |
+| `go vet ./modules/costpool/` | pass |
+| `GOOS=linux GOARCH=386 go vet ./modules/costpool/` | pass |
+| `go test -race -count=1 ./modules/costpool/` | pass |
+| `go test -count=1 ./modules/...` | pass |
+| `git diff --check` | clean |
+
+Literal acceptance (design 7.4):
+
+- A power component without a cover blocks the record with `power_scope_missing`, and a covered version records.
+- A cover overlapping another pool's cover is refused; the same cover in the same pool, another month, another source or a withdrawn version is accepted.
+- `Covered` is exact to the second at both ends of the period, holds for every host of a `vcenter_source` cover except the excluded one, and for a `host` cover holds for its host and any host it does not exclude.
+- A `host` cover missing a host of the inventory is refused `cover_incomplete`.
+- `measured` with a plain source is refused `grade_uncited`.
+- A direct component of 100,000 for A in a pool of 1,200,000 with weights 60/20/20 gives A 100,000 + 660,000 = 760,000, and 220,000 each to B and C.
+- A direct amount that is not a multiple of the quantum is refused.
+
+Property tests:
+
+- Covers: 300 random histories over three pools, two sources and four hosts, with random host and source covers, exclusion lists, power components and withdrawals. Every `host` cover with an incomplete exclusion list is refused `cover_incomplete`, and every refusal leaves the registry unchanged. For every source, inventory host and day, at most one pool covers the host. For those hosts and for a host outside the inventory, `Covered` answers `covered` exactly when a non-withdrawn power-bearing version covers it. Two pools may both cover a host outside the inventory, and the test asserts that this case occurs. Minimums are asserted for opened versions, refusals and covered answers.
+- Conservation: 400 random versions with quanta 1, 0.1 and 0.01 and up to three direct components on two organisation targets. The shares add up to the total, each target's `Direct` equals the sum of its direct components, and the audit passes. At least 300 records are asserted.
+
+Existing tests changed: the test limits gain `Covers` and `Hosts`. Tests that record power components now state a `vcenter_source` cover, and `measured` test models cite `document:` sources. The source scan expects seven source files. No figure changed.
+
+Hand mutants (61, all killed): the citation prefix and identifier; every cover form check and bound; the sort keys and the exclusions in the print; the inventory port, an unknown inventory and the completeness rule; overlap by source, kind, host and period ends, withdrawn versions and the same pool; `Covered` for power, withdrawal, period ends, the host query, exclusions and its forms; the copy of covers in a view; the open and record checks; the target rules of a direct component; a direct target outside the basis or borne by `msp`; included components counted; the remainder allocated instead of the total; the direct part not added or not shown; and the three audit checks.
+
+Simplified after mutants, because the removed checks were unreachable: `Covered` does not convert the zone of its bounds, and the per-amount and remainder quantum checks were removed. Quanta are powers of ten and the scale of a sum is the largest scale of its terms, so the existing check of the total's scale refuses any direct amount or remainder that is not a multiple of the quantum.
+
+## Deviations and limitations
+
+1. The stated inventory is a port on the registry (`UseInventory`) rather than a parameter of `Open` or `RecordApproval`. The server step binds it to vmhistory.
+7. A host outside every inventory read so far may be covered by host covers of two pools; the single-pool rule holds for the hosts the inventory names.
+2. Covers are checked against other pools at `Open` only. `RecordApproval` rechecks completeness against the inventory but not overlap, because overlap cannot arise after `Open`: covers are immutable, and every later `Open` is checked against them.
+3. `Covered` with an empty host answers for the source as a whole, so any cover of the source counts.
+4. A `hawkeye_source` cover never overlaps `vcenter_source` or `host` covers, even with the same source name.
+5. A direct target outside the basis, or one not borne by `organization`, is refused at record (`ErrRejected`) and not at `PutComponent`, because the basis may be set later.
+6. `grade_uncited` checks the citation's form only; whether the claim or document exists is server work.
+
+## Public contract of step 4
+
+- `modules/costpool`:
+  - `Cover`, `CoverKind`, `VCenterSource`, `HostCover`, `HawkEyeSource`, and `Spec.Covers`;
+  - `Inventory`, `Registry.UseInventory` and `Registry.Covered`, with `Covered` and `NotCovered` (`"covered"`, `"none"`);
+  - `ClaimPrefix` (`claim:`) and `DocumentForm` (`document:`);
+  - `Component.Target` and `Share.Direct`, both empty when unused; the server pins them as `omitzero` (step 8a);
+  - `ErrCoverIncomplete`, `ErrCoverInOtherPool` and `ErrPowerScopeMissing` (wrap `ErrRejected`), and `ErrGradeUncited` (wraps `ErrInvalid`).
+- `Inventory.Hosts` has no error path: `known == false` means the inventory of that source is unknown, and a `host` cover over it is `cover_incomplete`.
+- `UseInventory` refuses a nil port, including a typed nil, with `ErrInvalid`, and a second call with `ErrConflict`, as `UseFormulas` does; the first port stays.
+- The version print includes the sorted covers when there are any. A version without covers keeps its step 3 print.
+- A direct target outside the basis, or one not borne by `organization`, is refused at record with plain `ErrRejected`.
+- `Covered` answers `covered` for a host a `host` cover does not exclude, including a host the inventory did not name.
+- `Limits.Covers` and `Limits.Hosts` are required. This is breaking: a zero value makes the limits invalid, and `NewRegistry` refuses them.
+- Behaviour changes:
+  - a version with a power component needs a cover to record;
+  - a `measured` power model needs a cited source.
+
+## Conditions carried forward
+
+- Step 5: the step 3 condition stands. Direct shares are borne by `organization`, so they do not change it.
+- Step 5: `Withdraw` refuses a version that has a taken share use; otherwise `Covered` would keep counting a version whose shares are in use, or stop counting one that was used.
+- Step 8a: the server binds `Inventory` to vmhistory. A read that is unavailable answers `known == false`.
+- Step 12: a pool power component stated for vCenter or host hardware inside a HawkEye-bound scope is refused, or must cite that scope's claim. Step 12 also resolves `claim:` and `document:` citations.
+
+## Step 4 review outcome
+
+The independent financial and public-contract review of commit 1577cea4 returned APPROVE WITH CONDITIONS, with C1 blocking. All five conditions are taken in the amended commit:
+
+- C1. New hosts count as covered. `Cover.reaches` answers a `host` cover for its own host or any host it does not exclude. Tested by a `host` cover over inventory {h1, h2} that excludes h2: h1 and h3 are covered, h2 is not. The property model applies the single-pool rule to inventory hosts only and also checks a host outside the inventory. Of three mutants, two are killed. The survivor drops `cover.ID == host` and is equivalent, because a cover cannot exclude its own host.
+- C2. The public contract above adds `Inventory.Hosts` without an error path, the `UseInventory` rules, covers in the print, plain `ErrRejected` for a direct target, the `Covered` answer for a new host and empty `Target` and `Direct`.
+- C3. Carried forward above: the step 5 `Withdraw` rule, the step 8a inventory binding and the step 12 HawkEye scope rule.
+- C4. `TestEveryQuantumIsAPowerOfTen` pins that every quantum `validQuantum` accepts is 10^-k and names `approve.go:158` on failure. Two mutants are killed: accepting 0.5, and accepting a fifth place.
+- C5. `UseInventory` refuses an untyped nil, a nil map and a nil pointer with `ErrInvalid`, and a second call with `ErrConflict`, keeping the first port. All six mutants are killed.

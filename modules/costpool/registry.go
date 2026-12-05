@@ -74,6 +74,7 @@ type Registry struct {
 	one        decimal.Decimal
 	workspaces map[string]map[string]*pool
 	register   map[string]*ledger
+	inventory  Inventory
 }
 
 func NewRegistry(limits Limits, profile decimal.Profile, clock func() time.Time) (*Registry, error) {
@@ -179,7 +180,12 @@ func (r *Registry) Open(spec Spec, actor string) (State, error) {
 		return "", ErrInvalid
 	}
 	spec.PeriodStart, spec.PeriodEnd = spec.PeriodStart.UTC().Round(0), spec.PeriodEnd.UTC().Round(0)
-	print := join(spec.Currency, spec.PeriodStart.Format(time.RFC3339), spec.PeriodEnd.Format(time.RFC3339), spec.Owner, spec.Quantum, strconv.Itoa(spec.Supersedes))
+	covers, coverPrints, err := r.covers(spec.Covers)
+	if err != nil {
+		return "", err
+	}
+	spec.Covers = covers
+	print := join(append([]string{spec.Currency, spec.PeriodStart.Format(time.RFC3339), spec.PeriodEnd.Format(time.RFC3339), spec.Owner, spec.Quantum, strconv.Itoa(spec.Supersedes)}, coverPrints...)...)
 	if held := r.find(spec.WorkspaceID, spec.Pool, spec.Version); held != nil {
 		if held.print != print {
 			return "", ErrConflict
@@ -199,6 +205,12 @@ func (r *Registry) Open(spec Spec, actor string) (State, error) {
 	}
 	if home == nil && len(pools) >= r.limits.Pools || home != nil && len(home.versions) >= r.limits.Versions {
 		return "", ErrLimit
+	}
+	if r.claimedElsewhere(spec.WorkspaceID, spec.Pool, spec) {
+		return "", ErrCoverInOtherPool
+	}
+	if err := r.complete(spec.WorkspaceID, spec); err != nil {
+		return "", err
 	}
 	if pools == nil {
 		pools = map[string]*pool{}
@@ -287,6 +299,10 @@ func (r *Registry) shape(spec Component) (*component, bool) {
 	if (spec.Kind == PowerCost) != (spec.Power != nil) {
 		return nil, false
 	}
+	direct := spec.Power != nil && strings.HasPrefix(spec.Power.Source, ClaimPrefix)
+	if !direct && spec.Target != "" || direct && (!validID(spec.Target) || spec.IncludedIn != "" || !cited(spec.Power.Source)) {
+		return nil, false
+	}
 	if spec.Power != nil {
 		model := *spec.Power
 		stated := model.Grade == Measured || model.Grade == Estimated
@@ -305,6 +321,9 @@ func (r *Registry) shape(spec Component) (*component, bool) {
 		made.spec.Power = &model
 		prints = append(prints, "power", string(model.Grade), model.Source, model.PUE, model.From.Format(time.RFC3339), model.To.Format(time.RFC3339))
 	}
+	if direct {
+		prints = append(prints, "target", spec.Target)
+	}
 	made.print = join(prints...)
 	return made, true
 }
@@ -317,6 +336,9 @@ func (r *Registry) PutComponent(workspaceID, name string, number int, spec Compo
 	made, formed := r.shape(spec)
 	if !formed {
 		return "", ErrInvalid
+	}
+	if made.spec.Power != nil && made.spec.Power.Grade == Measured && !cited(made.spec.Power.Source) {
+		return "", ErrGradeUncited
 	}
 	held := r.find(workspaceID, name, number)
 	if held == nil {

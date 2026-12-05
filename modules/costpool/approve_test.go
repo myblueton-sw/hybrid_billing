@@ -47,7 +47,7 @@ func TestTheCasesOfTheAcceptance(t *testing.T) {
 	if err := h.r.Withdraw("ws1", "dc-1", 1, EnteredInError, "operator-1"); err != nil {
 		t.Fatal(err)
 	}
-	h.open(header(2, 10, 0))
+	h.open(covered(header(2, 10, 0)))
 	h.asset(2, Asset{ID: "srv-1"})
 	h.asset(2, Asset{ID: "rack-1"})
 	h.put(2, cost("fee", Facility, "200000"), scheduled("lease", Lease, "rack-1", 10), on(power("p1", "100000", Measured, 10), "", "fee"), on(power("p2", "150000", Estimated, 10), "srv-1", ""),
@@ -130,7 +130,7 @@ func TestRecordingAnApproval(t *testing.T) {
 	h.clock.advance(time.Hour)
 	h.record(1)
 	twice := newHarness(t, nil)
-	twice.open(header(1, 10, 0))
+	twice.open(covered(header(1, 10, 0)))
 	twice.put(1, power("p1", "10", Measured, 10), power("p2", "20", Measured, 10), power("p3", "5", GradeNotKnown, 10))
 	twice.basis(1, shares("1"))
 	twice.record(1)
@@ -570,7 +570,7 @@ func TestRefusalsAreFixedValuesAndTheSourceOnlyAdds(t *testing.T) {
 			}
 		}
 	}
-	if scanned != 6 {
+	if scanned != 7 {
 		t.Fatalf("scanned %d source files", scanned)
 	}
 }

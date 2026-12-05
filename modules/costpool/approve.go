@@ -136,6 +136,12 @@ func (r *Registry) RecordApproval(workspaceID, name string, number int, approval
 	if held.basis.without > 0 {
 		return "", ErrWeightNotKnown
 	}
+	if held.powered() && len(held.spec.Covers) == 0 {
+		return "", ErrPowerScopeMissing
+	}
+	if err := r.complete(workspaceID, held.spec); err != nil {
+		return "", err
+	}
 	var named *version
 	if held.spec.Supersedes != 0 {
 		if named = held.home.versions[held.spec.Supersedes]; named.superseded {
@@ -152,12 +158,16 @@ func (r *Registry) RecordApproval(workspaceID, name string, number int, approval
 	if figures.total.Scale() > quantum.Scale() {
 		return "", ErrRejected
 	}
+	direct, remainder, err := r.direct(held)
+	if err != nil {
+		return "", err
+	}
 	targets := make([]allocation.Target, 0, len(held.basis.spec.Targets))
 	for _, target := range held.basis.spec.Targets {
 		targets = append(targets, allocation.Target{ID: target.ID, Weight: held.basis.weights[target.ID]})
 	}
 	result, err := allocation.FloorResidualV1(allocation.ResidualRequest{Request: allocation.Request{Profile: r.profile, Limits: allocation.Limits{MaxTargets: r.limits.Targets, MaxIntermediateDigits: r.limits.Intermediate},
-		Encoding: allocation.EncodingASCIIBytewiseV1, Total: figures.total, Quantum: quantum, Mode: decimal.HalfEven, Targets: targets}, Residual: held.basis.residual})
+		Encoding: allocation.EncodingASCIIBytewiseV1, Total: remainder, Quantum: quantum, Mode: decimal.HalfEven, Targets: targets}, Residual: held.basis.residual})
 	switch {
 	case errors.Is(err, decimal.ErrResultBound) || errors.Is(err, decimal.ErrIntermediateBound) || errors.Is(err, allocation.ErrIntermediateBound):
 		return "", ErrLimit
@@ -174,12 +184,19 @@ func (r *Registry) RecordApproval(workspaceID, name string, number int, approval
 		if share.ID != target.ID || share.Amount.Sign() < 0 {
 			return "", ErrSelfCheck
 		}
-		shares[index] = Share{Target: target.ID, Bearer: target.Bearer, Weight: target.Weight, Idle: target.Idle, Amount: share.Amount.String()}
+		amount := share.Amount
+		if added, ok := direct[target.ID]; ok {
+			if !r.add(&amount, added) {
+				return "", ErrSelfCheck
+			}
+			shares[index].Direct = added.String()
+		}
+		shares[index].Target, shares[index].Bearer, shares[index].Weight, shares[index].Idle, shares[index].Amount = target.ID, target.Bearer, target.Weight, target.Idle, amount.String()
 		class, ok := classes[target.Bearer]
 		if !ok {
 			class = r.zero
 		}
-		sound = r.add(&class, share.Amount) && r.add(&all, share.Amount) && sound
+		sound = r.add(&class, amount) && r.add(&all, amount) && sound
 		classes[target.Bearer] = class
 		if target.Idle {
 			stored.HasIdle = true
@@ -264,4 +281,36 @@ func (r *Registry) Withdraw(workspaceID, name string, number int, reason Withdra
 	held.state, held.reason, held.withdrawnBy = Withdrawn, reason, actor
 	held.touch(r)
 	return nil
+}
+
+func (r *Registry) direct(held *version) (map[string]decimal.Decimal, decimal.Decimal, error) {
+	out := map[string]decimal.Decimal{}
+	remainder := r.zero
+	organizations := map[string]bool{}
+	for _, target := range held.basis.spec.Targets {
+		organizations[target.ID] = target.Bearer == Organization
+	}
+	for _, made := range held.components {
+		if !summed(made) {
+			continue
+		}
+		if made.spec.Target == "" {
+			if !r.add(&remainder, made.amount) {
+				return nil, decimal.Decimal{}, ErrLimit
+			}
+			continue
+		}
+		if !organizations[made.spec.Target] {
+			return nil, decimal.Decimal{}, ErrRejected
+		}
+		added, ok := out[made.spec.Target]
+		if !ok {
+			added = r.zero
+		}
+		if !r.add(&added, made.amount) {
+			return nil, decimal.Decimal{}, ErrLimit
+		}
+		out[made.spec.Target] = added
+	}
+	return out, remainder, nil
 }

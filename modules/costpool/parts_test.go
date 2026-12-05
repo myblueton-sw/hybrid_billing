@@ -115,48 +115,56 @@ func TestComponents(t *testing.T) {
 	h.put(1, cost("fee", Facility, "200000"))
 	meter := power("p1", "100000", Measured, 10)
 	malformed := map[string]Component{
-		"identifier":                           cost("", Facility, "1"),
-		"kind":                                 cost("x", "rent", "1"),
-		"no kind":                              cost("x", "", "1"),
-		"no evidence":                          change(cost("x", Facility, "1"), func(c *Component) { c.Evidence = "" }),
-		"no evidence for an unknown amount":    change(cost("x", Facility, ""), func(c *Component) { c.Evidence = "" }),
-		"a negative amount":                    cost("x", Facility, "-1"),
-		"a negative zero":                      cost("x", Facility, "-0"),
-		"an amount that is no number":          cost("x", Facility, "many"),
-		"an amount with five places":           cost("x", Facility, "0.00001"),
-		"an amount beyond the profile":         cost("x", Facility, "1000000000000"),
-		"a malformed asset":                    change(cost("x", Facility, "1"), func(c *Component) { c.Asset = "srv 1" }),
-		"a depreciation without an asset":      scheduled("x", Depreciation, "", 10),
-		"a lease without an asset":             scheduled("x", Lease, "", 10),
-		"a depreciation with an amount":        change(scheduled("x", Depreciation, "srv-1", 10), func(c *Component) { c.Amount = "400000" }),
-		"a depreciation without an entry":      change(scheduled("x", Depreciation, "srv-1", 10), func(c *Component) { c.Entry = time.Time{} }),
-		"a lease without an entry":             change(scheduled("x", Lease, "rack-1", 10), func(c *Component) { c.Entry = time.Time{} }),
-		"an entry with a fraction":             change(scheduled("x", Depreciation, "srv-1", 10), func(c *Component) { c.Entry = from.Add(time.Millisecond) }),
-		"an entry on another kind":             change(cost("x", Operations, "1"), func(c *Component) { c.Entry = from }),
-		"a malformed container":                change(cost("x", Licence, "1"), func(c *Component) { c.IncludedIn = "a b" }),
-		"included in itself":                   change(cost("x", Licence, "1"), func(c *Component) { c.IncludedIn = "x" }),
-		"a facility fee that is included":      change(cost("x", Facility, "1"), func(c *Component) { c.IncludedIn = "fee" }),
-		"a depreciation that is included":      change(scheduled("x", Depreciation, "srv-1", 10), func(c *Component) { c.IncludedIn = "fee" }),
-		"a lease that is included":             change(scheduled("x", Lease, "rack-1", 10), func(c *Component) { c.IncludedIn = "fee" }),
-		"power without a model":                cost("x", PowerCost, "1"),
-		"a model on another kind":              change(cost("x", Operations, "1"), func(c *Component) { c.Power = meter.Power }),
-		"a grade":                              change(meter, func(c *Component) { c.Power = &Power{Grade: "guessed", Source: "m", PUE: "1.2", From: from, To: to} }),
-		"no grade":                             change(meter, func(c *Component) { c.Power = &Power{Source: "m", PUE: "1.2", From: from, To: to} }),
-		"measured without a source":            change(meter, func(c *Component) { c.Power = &Power{Grade: Measured, PUE: "1.2", From: from, To: to} }),
-		"estimated without a source":           change(meter, func(c *Component) { c.Power = &Power{Grade: Estimated, PUE: "1.2", From: from, To: to} }),
-		"measured without a PUE":               change(meter, func(c *Component) { c.Power = &Power{Grade: Measured, Source: "m", From: from, To: to} }),
-		"estimated without a PUE":              change(meter, func(c *Component) { c.Power = &Power{Grade: Estimated, Source: "m", From: from, To: to} }),
-		"a PUE below one":                      change(meter, func(c *Component) { c.Power = &Power{Grade: Measured, Source: "m", PUE: "0.9999", From: from, To: to} }),
+		"identifier":                        cost("", Facility, "1"),
+		"kind":                              cost("x", "rent", "1"),
+		"no kind":                           cost("x", "", "1"),
+		"no evidence":                       change(cost("x", Facility, "1"), func(c *Component) { c.Evidence = "" }),
+		"no evidence for an unknown amount": change(cost("x", Facility, ""), func(c *Component) { c.Evidence = "" }),
+		"a negative amount":                 cost("x", Facility, "-1"),
+		"a negative zero":                   cost("x", Facility, "-0"),
+		"an amount that is no number":       cost("x", Facility, "many"),
+		"an amount with five places":        cost("x", Facility, "0.00001"),
+		"an amount beyond the profile":      cost("x", Facility, "1000000000000"),
+		"a malformed asset":                 change(cost("x", Facility, "1"), func(c *Component) { c.Asset = "srv 1" }),
+		"a depreciation without an asset":   scheduled("x", Depreciation, "", 10),
+		"a lease without an asset":          scheduled("x", Lease, "", 10),
+		"a depreciation with an amount":     change(scheduled("x", Depreciation, "srv-1", 10), func(c *Component) { c.Amount = "400000" }),
+		"a depreciation without an entry":   change(scheduled("x", Depreciation, "srv-1", 10), func(c *Component) { c.Entry = time.Time{} }),
+		"a lease without an entry":          change(scheduled("x", Lease, "rack-1", 10), func(c *Component) { c.Entry = time.Time{} }),
+		"an entry with a fraction":          change(scheduled("x", Depreciation, "srv-1", 10), func(c *Component) { c.Entry = from.Add(time.Millisecond) }),
+		"an entry on another kind":          change(cost("x", Operations, "1"), func(c *Component) { c.Entry = from }),
+		"a malformed container":             change(cost("x", Licence, "1"), func(c *Component) { c.IncludedIn = "a b" }),
+		"included in itself":                change(cost("x", Licence, "1"), func(c *Component) { c.IncludedIn = "x" }),
+		"a facility fee that is included":   change(cost("x", Facility, "1"), func(c *Component) { c.IncludedIn = "fee" }),
+		"a depreciation that is included":   change(scheduled("x", Depreciation, "srv-1", 10), func(c *Component) { c.IncludedIn = "fee" }),
+		"a lease that is included":          change(scheduled("x", Lease, "rack-1", 10), func(c *Component) { c.IncludedIn = "fee" }),
+		"power without a model":             cost("x", PowerCost, "1"),
+		"a model on another kind":           change(cost("x", Operations, "1"), func(c *Component) { c.Power = meter.Power }),
+		"a grade":                           change(meter, func(c *Component) { c.Power = &Power{Grade: "guessed", Source: "m", PUE: "1.2", From: from, To: to} }),
+		"no grade":                          change(meter, func(c *Component) { c.Power = &Power{Source: "m", PUE: "1.2", From: from, To: to} }),
+		"measured without a source":         change(meter, func(c *Component) { c.Power = &Power{Grade: Measured, PUE: "1.2", From: from, To: to} }),
+		"estimated without a source":        change(meter, func(c *Component) { c.Power = &Power{Grade: Estimated, PUE: "1.2", From: from, To: to} }),
+		"measured without a PUE":            change(meter, func(c *Component) { c.Power = &Power{Grade: Measured, Source: "document:m", From: from, To: to} }),
+		"estimated without a PUE":           change(meter, func(c *Component) { c.Power = &Power{Grade: Estimated, Source: "m", From: from, To: to} }),
+		"a PUE below one": change(meter, func(c *Component) {
+			c.Power = &Power{Grade: Measured, Source: "document:m", PUE: "0.9999", From: from, To: to}
+		}),
 		"a PUE below one for an unknown grade": change(meter, func(c *Component) { c.Power = &Power{Grade: GradeNotKnown, PUE: "0.5", From: from, To: to} }),
 		"a PUE of negative zero":               change(meter, func(c *Component) { c.Power = &Power{Grade: GradeNotKnown, PUE: "-0", From: from, To: to} }),
-		"a negative PUE":                       change(meter, func(c *Component) { c.Power = &Power{Grade: Measured, Source: "m", PUE: "-2", From: from, To: to} }),
-		"a malformed source":                   change(meter, func(c *Component) { c.Power = &Power{Grade: GradeNotKnown, Source: "m 1", From: from, To: to} }),
-		"a model period backwards":             change(meter, func(c *Component) { c.Power = &Power{Grade: Measured, Source: "m", PUE: "1.2", From: to, To: from} }),
-		"a model period of no length":          change(meter, func(c *Component) { c.Power = &Power{Grade: Measured, Source: "m", PUE: "1.2", From: from, To: from} }),
-		"a model period with a fraction": change(meter, func(c *Component) {
-			c.Power = &Power{Grade: Measured, Source: "m", PUE: "1.2", From: from.Add(time.Millisecond), To: to}
+		"a negative PUE": change(meter, func(c *Component) {
+			c.Power = &Power{Grade: Measured, Source: "document:m", PUE: "-2", From: from, To: to}
 		}),
-		"a model without a period": change(meter, func(c *Component) { c.Power = &Power{Grade: Measured, Source: "m", PUE: "1.2"} }),
+		"a malformed source": change(meter, func(c *Component) { c.Power = &Power{Grade: GradeNotKnown, Source: "m 1", From: from, To: to} }),
+		"a model period backwards": change(meter, func(c *Component) {
+			c.Power = &Power{Grade: Measured, Source: "document:m", PUE: "1.2", From: to, To: from}
+		}),
+		"a model period of no length": change(meter, func(c *Component) {
+			c.Power = &Power{Grade: Measured, Source: "document:m", PUE: "1.2", From: from, To: from}
+		}),
+		"a model period with a fraction": change(meter, func(c *Component) {
+			c.Power = &Power{Grade: Measured, Source: "document:m", PUE: "1.2", From: from.Add(time.Millisecond), To: to}
+		}),
+		"a model without a period": change(meter, func(c *Component) { c.Power = &Power{Grade: Measured, Source: "document:m", PUE: "1.2"} }),
 	}
 	for name, spec := range malformed {
 		before := h.r.dump()
@@ -172,10 +180,10 @@ func TestComponents(t *testing.T) {
 		"an entry of another period":        scheduled("x", Depreciation, "srv-1", 11),
 		"an entry that does not exist":      scheduled("x", Depreciation, "srv-1", 9),
 		"a model that starts before the version": change(meter, func(c *Component) {
-			c.Power = &Power{Grade: Measured, Source: "m", PUE: "1.2", From: from.Add(-time.Second), To: to}
+			c.Power = &Power{Grade: Measured, Source: "document:m", PUE: "1.2", From: from.Add(-time.Second), To: to}
 		}),
 		"a model that ends after the version": change(meter, func(c *Component) {
-			c.Power = &Power{Grade: Measured, Source: "m", PUE: "1.2", From: from, To: to.Add(time.Second)}
+			c.Power = &Power{Grade: Measured, Source: "document:m", PUE: "1.2", From: from, To: to.Add(time.Second)}
 		}),
 		"a container that does not exist": change(cost("x", Licence, "1"), func(c *Component) { c.IncludedIn = "fee-9" }),
 	}
@@ -218,7 +226,7 @@ func TestComponents(t *testing.T) {
 		"inclusion":                 change(cost("lic", Licence, "100000"), func(c *Component) { c.IncludedIn = "fee" }),
 		"no inclusion":              meter,
 		"grade":                     change(inside, func(c *Component) { c.Power = change(*c.Power, func(p *Power) { p.Grade = Estimated }).ptr() }),
-		"source":                    change(inside, func(c *Component) { c.Power = change(*c.Power, func(p *Power) { p.Source = "meter-2" }).ptr() }),
+		"source":                    change(inside, func(c *Component) { c.Power = change(*c.Power, func(p *Power) { p.Source = "document:meter-2" }).ptr() }),
 		"PUE":                       change(inside, func(c *Component) { c.Power = change(*c.Power, func(p *Power) { p.PUE = "1.40" }).ptr() }),
 		"model start": change(inside, func(c *Component) {
 			c.Power = change(*c.Power, func(p *Power) { p.From = from.Add(time.Second) }).ptr()
@@ -229,18 +237,20 @@ func TestComponents(t *testing.T) {
 		wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, spec, "operator-1")), ErrConflict, name)
 	}
 	h.unchanged(before, "repeats and conflicts")
-	caller := change(cost("p4", PowerCost, "1"), func(c *Component) { c.Power = &Power{Grade: Measured, Source: "m", PUE: "1", From: from, To: to} })
+	caller := change(cost("p4", PowerCost, "1"), func(c *Component) {
+		c.Power = &Power{Grade: Measured, Source: "document:m", PUE: "1", From: from, To: to}
+	})
 	h.put(1, caller)
 	caller.Power.Source = "changed"
 	page, err := h.r.Components("ws1", "dc-1", 1, "p3", 4)
-	if err != nil || len(page) != 1 || page[0].ID != "p4" || page[0].Power.Source != "m" || page[0].Power.From.Location() != time.UTC {
+	if err != nil || len(page) != 1 || page[0].ID != "p4" || page[0].Power.Source != "document:m" || page[0].Power.From.Location() != time.UTC {
 		t.Fatalf("%+v %v", page, err)
 	}
 	if zoned, err := h.r.Components("ws1", "dc-1", 1, "p1", 1); err != nil || zoned[0].ID != "p2" || zoned[0].Power.From.Location() != time.UTC || !zoned[0].Power.From.Equal(to.Add(-time.Second)) {
 		t.Fatalf("a model is kept in UTC: %+v %v", zoned, err)
 	}
 	page[0].Power.Source = "changed"
-	if again, _ := h.r.Components("ws1", "dc-1", 1, "p3", 4); again[0].Power.Source != "m" {
+	if again, _ := h.r.Components("ws1", "dc-1", 1, "p3", 4); again[0].Power.Source != "document:m" {
 		t.Fatal("a page shares a model")
 	}
 	first, err := h.r.Components("ws1", "dc-1", 1, "", 4)

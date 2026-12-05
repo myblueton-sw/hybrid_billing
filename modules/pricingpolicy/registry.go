@@ -40,6 +40,9 @@ func (r *Registry) UseFormulas(formulas Formulas) error {
 }
 func (r *Registry) now() (time.Time, error) {
 	at := r.clock()
+	if r.replaying {
+		at = r.replayAt
+	}
 	if !instant(at) || !r.last.IsZero() && at.Before(r.last) {
 		return time.Time{}, ErrRejected
 	}
@@ -47,6 +50,9 @@ func (r *Registry) now() (time.Time, error) {
 	return r.last, nil
 }
 func (r *Registry) current(p Proposal) error {
+	if r.replaying {
+		return nil
+	}
 	target, err := r.targets.Current(p.Spec.Scope, p.Spec.From, p.Spec.To)
 	if err != nil {
 		return err
@@ -62,10 +68,13 @@ func (r *Registry) Propose(id, actor, reason string, spec Spec) (Record, error) 
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if err := r.authority.Check(spec.Scope, actor, ProposeAction); err != nil {
+	if err := r.closed(); err != nil {
 		return Record{}, err
 	}
-	target, err := r.targets.Current(spec.Scope, spec.From, spec.To)
+	if err := r.allowed(spec.Scope, actor, ProposeAction); err != nil {
+		return Record{}, err
+	}
+	target, err := r.target(spec.Scope, spec.From, spec.To)
 	if err != nil {
 		return Record{}, err
 	}
@@ -77,7 +86,7 @@ func (r *Registry) Propose(id, actor, reason string, spec Spec) (Record, error) 
 	if err != nil {
 		return Record{}, err
 	}
-	if err = compile(record.Proposal.Spec, r.formulas); err != nil {
+	if err = r.compiled(record.Proposal.Spec); err != nil {
 		return Record{}, err
 	}
 	at, err := r.now()
@@ -101,6 +110,9 @@ func (r *Registry) Propose(id, actor, reason string, spec Spec) (Record, error) 
 			return Record{}, ErrConflict
 		}
 	}
+	if err = r.note(Op{Kind: OpPropose, At: at, Workspace: spec.Scope.Workspace, Actor: actor, ID: id, Reason: reason, Spec: &spec, Target: &target, Digest: record.Digest}); err != nil {
+		return Record{}, err
+	}
 	record.ProposedAt = at
 	r.records[key] = record
 	return clone(record), nil
@@ -111,6 +123,9 @@ func (r *Registry) Approve(workspace, id, want, actor, reason string) (Record, e
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if err := r.closed(); err != nil {
+		return Record{}, err
+	}
 	key := [2]string{workspace, id}
 	record, ok := r.records[key]
 	if !ok {
@@ -120,10 +135,10 @@ func (r *Registry) Approve(workspace, id, want, actor, reason string) (Record, e
 	if actor == p.Proposer {
 		return Record{}, ErrRejected
 	}
-	if err := r.authority.Check(p.Spec.Scope, actor, ApproveAction); err != nil {
+	if err := r.allowed(p.Spec.Scope, actor, ApproveAction); err != nil {
 		return Record{}, err
 	}
-	if err := r.authority.Check(p.Spec.Scope, p.Proposer, ProposeAction); err != nil {
+	if err := r.allowed(p.Spec.Scope, p.Proposer, ProposeAction); err != nil {
 		return Record{}, err
 	}
 	if record.Digest != want {
@@ -135,7 +150,7 @@ func (r *Registry) Approve(workspace, id, want, actor, reason string) (Record, e
 		}
 	}
 	if p.Kind != KindBinding {
-		if err := compile(p.Spec, r.formulas); err != nil {
+		if err := r.compiled(p.Spec); err != nil {
 			return Record{}, err
 		}
 	}
@@ -161,11 +176,18 @@ func (r *Registry) Approve(workspace, id, want, actor, reason string) (Record, e
 	if priced(p) && r.clashes(record, prior) {
 		return Record{}, ErrConflict
 	}
+	op := Op{Kind: OpApprove, At: at, Workspace: workspace, Actor: actor, ID: id, Reason: reason, Digest: want}
+	if prior != nil {
+		op.Predecessor, op.Until, op.SupersededBy = &Ref{ID: prior.Proposal.ID, Number: prior.Proposal.Number, Digest: prior.Digest}, p.Spec.From, &Ref{ID: p.ID, Number: p.Number, Digest: record.Digest}
+	}
+	if err = r.note(op); err != nil {
+		return Record{}, err
+	}
 	record.State = Approved
 	record.Approval = &Decision{Actor: actor, Rationale: reason, At: at}
 	r.records[key] = record
 	if prior != nil {
-		prior.State, prior.Until, prior.SupersededBy = Superseded, p.Spec.From, &Ref{ID: p.ID, Number: p.Number, Digest: record.Digest}
+		prior.State, prior.Until, prior.SupersededBy = Superseded, op.Until, op.SupersededBy
 		r.records[[2]string{prior.Proposal.Spec.Scope.Workspace, prior.Proposal.ID}] = *prior
 	}
 	return clone(record), nil
@@ -176,12 +198,15 @@ func (r *Registry) Revoke(workspace, id, want, actor, reason string) (Record, er
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if err := r.closed(); err != nil {
+		return Record{}, err
+	}
 	key := [2]string{workspace, id}
 	record, ok := r.records[key]
 	if !ok {
 		return Record{}, ErrNotFound
 	}
-	if err := r.authority.Check(record.Proposal.Spec.Scope, actor, RevokeAction); err != nil {
+	if err := r.allowed(record.Proposal.Spec.Scope, actor, RevokeAction); err != nil {
 		return Record{}, err
 	}
 	if record.Digest != want {
@@ -199,6 +224,9 @@ func (r *Registry) Revoke(workspace, id, want, actor, reason string) (Record, er
 	}
 	if record.State != Approved && record.State != Superseded {
 		return Record{}, ErrRejected
+	}
+	if err = r.note(Op{Kind: OpRevoke, At: at, Workspace: workspace, Actor: actor, ID: id, Reason: reason, Digest: want}); err != nil {
+		return Record{}, err
 	}
 	record.State = Revoked
 	record.Revocation = &Decision{Actor: actor, Rationale: reason, At: at}

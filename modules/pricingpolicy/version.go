@@ -156,7 +156,7 @@ func (r *Registry) timely(p Proposal, prior *Record, at time.Time) error {
 	if p.Kind == KindTemplate {
 		return nil
 	}
-	if r.cycles == nil {
+	if !r.replaying && r.cycles == nil {
 		return ErrRejected
 	}
 	days, ok := boundaries(p.Spec)
@@ -164,7 +164,7 @@ func (r *Registry) timely(p Proposal, prior *Record, at time.Time) error {
 		return ErrInvalid
 	}
 	for _, day := range days {
-		starts, err := r.cycles.Starts(p.Spec.Scope, day)
+		starts, err := r.starts(p.Spec.Scope, day)
 		if err != nil {
 			return err
 		}
@@ -190,8 +190,11 @@ func (r *Registry) ProposeDraft(id, actor, reason string, d Draft) (Record, erro
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if err := r.closed(); err != nil {
+		return Record{}, err
+	}
 	spec, workspace := d.Spec, d.Spec.Scope.Workspace
-	if err := r.authority.Check(spec.Scope, actor, ProposeAction); err != nil {
+	if err := r.allowed(spec.Scope, actor, ProposeAction); err != nil {
 		return Record{}, err
 	}
 	var prior, template *Record
@@ -231,7 +234,7 @@ func (r *Registry) ProposeDraft(id, actor, reason string, d Draft) (Record, erro
 		proposal.Guards = d.Guards.copied()
 	}
 	if d.Kind == KindPolicy {
-		target, err := r.targets.Current(spec.Scope, spec.From, spec.To)
+		target, err := r.target(spec.Scope, spec.From, spec.To)
 		if err != nil {
 			return Record{}, err
 		}
@@ -249,7 +252,7 @@ func (r *Registry) ProposeDraft(id, actor, reason string, d Draft) (Record, erro
 		if !d.Guards.admits(record.Proposal.Spec.Policy) {
 			return Record{}, ErrInvalid
 		}
-		if err = compile(record.Proposal.Spec, r.formulas); err != nil {
+		if err = r.compiled(record.Proposal.Spec); err != nil {
 			return Record{}, err
 		}
 	}
@@ -283,6 +286,13 @@ func (r *Registry) ProposeDraft(id, actor, reason string, d Draft) (Record, erro
 	}
 	if len(r.records) >= r.limit {
 		return Record{}, ErrLimit
+	}
+	op := Op{Kind: OpDraft, At: at, Workspace: workspace, Actor: actor, ID: id, Reason: reason, Draft: &d, Digest: record.Digest}
+	if d.Kind == KindPolicy {
+		op.Target = &record.Proposal.Target
+	}
+	if err = r.note(op); err != nil {
+		return Record{}, err
 	}
 	record.ProposedAt = at
 	r.records[key] = record

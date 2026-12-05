@@ -18,6 +18,7 @@ const (
 	maxIDBytes        = 128
 	maxNumberBytes    = 64
 	defaultWorkspaces = 1000
+	defaultUsageRows  = 100000
 	periodLabel       = "commitment_period_v1"
 	periodLabelV2     = "commitment_period_v2"
 	attributionLbl    = "commitment_attribution_v1"
@@ -252,11 +253,12 @@ type Limits struct {
 	Customers   int
 	Digits      int
 	Workspaces  int
+	UsageRows   int
 }
 
 func (l Limits) valid() bool {
 	return l.Workspaces >= 0 && l.Workspaces <= 100000 && l.Commitments > 0 && l.Commitments <= 100000 && l.Revisions > 0 && l.Revisions <= 1000 && l.Lines > 0 && l.Lines <= 100000 &&
-		l.Customers > 0 && l.Customers <= 10000 && l.Digits > 0 && l.Digits <= 10000
+		l.Customers > 0 && l.Customers <= 10000 && l.Digits > 0 && l.Digits <= 10000 && l.UsageRows >= 0 && l.UsageRows <= 10000000
 }
 
 func validID(id string) bool {

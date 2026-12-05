@@ -163,24 +163,17 @@ func Allocate(period Period, attribution Attribution, policy AllocationPolicy) (
 	if !period.made {
 		return Allocation{}, ErrInvalid
 	}
-	if len(attribution.Mappings) > period.limits.Customers {
-		return Allocation{}, ErrLimit
+	attribution, err := attributionForm(attribution, period.limits.Customers)
+	if err != nil {
+		return Allocation{}, err
+	}
+	if !allocationPolicyValid(policy) {
+		return Allocation{}, ErrInvalid
 	}
 	mapped := map[string]string{}
 	for _, m := range attribution.Mappings {
-		if !validID(m.Account) || !validID(m.Customer) || mapped[m.Account] != "" {
-			return Allocation{}, ErrInvalid
-		}
 		mapped[m.Account] = m.Customer
 	}
-	if !validID(attribution.ID) || !validID(attribution.Version) || !validID(policy.ID) || !validID(policy.Version) ||
-		!bearings[policy.Bearing] || (policy.Bearing == BearCustomer) != (policy.Customer != "") || (policy.Customer != "" && !validID(policy.Customer)) ||
-		(policy.CreditCustomer != "" && !validID(policy.CreditCustomer)) {
-		return Allocation{}, ErrInvalid
-	}
-	sorted := append([]Mapping{}, attribution.Mappings...)
-	sort.Slice(sorted, func(i, j int) bool { return sorted[i].Account < sorted[j].Account })
-	attribution.Mappings = sorted
 	c := period.commitment
 	credits := []Adjustment{}
 	for _, adjustment := range period.facts.Adjustments {

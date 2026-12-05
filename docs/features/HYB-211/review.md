@@ -377,3 +377,72 @@ Mutation pass on the corrected points, with a passing baseline: 13 of 13 killed.
 - each adjustment kind in the basis, and the sign of the basis.
 
 Residual: under the HB-210 "all customers" default, no version lists a customer, so `ApproveRecovery` refuses every entry `customer_not_recovered`; the ledger needs an explicit list. Owner question Q16: "Should 'all customers' commitments use the recovery ledger?"
+
+### Step 5a
+
+Branch `feat/HYB-211-step5a` from main `481c0a8c`. Review class: financial, tenant, public contract. Change review: not yet held.
+
+**Scope.** Every change is under `modules/commitment/*`, which the §8 list for step 5a allows. Besides the new `inputs.go` and `ports.go`, four existing files change:
+
+- `allocate.go` and `sell.go`: the attribution, allocation policy and sale policy checks move into shared functions in `inputs.go`, so that `ProposeInput` and `Allocate`/`Sell` apply one rule. Behaviour is unchanged; every earlier test and pin passes.
+- `types.go` and `registry.go`: the limit `Limits.UsageRows` (`commitment_usage_rows`, default 100,000), and the per-workspace input store.
+
+Kept out, as carried to later steps: the snapshot and its holds, the `version_changed_in_month` marker, payer-month re-judging, stored allocations and the `RecoveryBalances` read (5b); the v2 print freeze, `Op` and `Restore` (6); replacing `knownPayer` (8). The design places none of these in 5a.
+
+| Condition | Evidence | Status |
+| --- | --- | --- |
+| Input versions are two-person; self-approval refused | `ApproveInput` refuses the author with `ErrRejected` (`modules/commitment/inputs.go:292`). A second approver after approval is a conflict; an identical repeat writes nothing (`inputs_test.go:104`) | Met |
+| Overlap refused `input_overlap` | Two approved versions of one kind for one (workspace, provider, payer) may not share a month (`inputs.go:321`). Adjacent months and another kind are accepted (`inputs_test.go:139`). `TestApprovedInputsNeverOverlapAndReadAsAScan` (`inputs_property_test.go:9`, 60 rounds, seed 211) checks that no month has two approved versions of a kind, and that the in-force read equals a scan | Met |
+| A right revoked before approval is refused | Approval asks `Rights.Holds(workspace, approver, approve_commitment_changes)` at approval time, and proposal asks for `author_commitments` (`inputs.go:303`, `:232`). A revoked right, or a right held only in another workspace, refuses `right_missing`. A port error or a missing port refuses `ErrUnavailable` and writes nothing (`inputs_test.go:171`) | Met |
+| `attribution_mismatch` on the first and last day of each month (R18) | Attribution approval asks `Accounts.Customer(workspace, account, day)` for every mapping on the first and last day of every month in the interval, outside the lock. A different customer or no relationship refuses `attribution_mismatch` (`inputs.go:340`). Tests: a February 28 move, a missing March 1 relationship, and the exact set of 12 asks (`inputs_test.go:213`) | Met |
+| Ports carry the workspace | Every port method takes the workspace first (`ports.go:16`–`:34`). Fakes key their answers on it. A relationship, right or completeness answer held only in another workspace is not used (`inputs_test.go:254`, `ports_test.go:55`). Another workspace's input read and approval are `not_found` | Met |
+| A missing input is never treated as 0 | `Inputs` lists every kind with no approved version in force under `Missing`; no zero or default policy is supplied (`inputs.go:397`). A usage row with no list cost is kept with an empty cost and listed under `NotProvided` (`ports.go:191`); a row with cost `0` stays 0 (`ports_test.go:151`). An unknown count key answers `Found: false`, and a malformed answer is `ErrUnavailable` | Met |
+| Stale pinned inputs are refused | `CheckInputs` refuses `evidence_stale` unless the pins equal the set of approved inputs in force for the month, by kind, number and digest (`inputs.go:420`). `ApproveInput` takes the digest the approver saw and refuses `evidence_stale` on a difference (`:294`), or when the version left `pending` while the ports were asked (`:316`). Tests: `inputs_test.go:371`, `:459` | Met |
+| Port interfaces with fakes; no snapshot yet | `Rights`, `Accounts`, `Completeness`, `Reconciliation` and `Usage` (`ports.go:16`–`:34`), with unexported forms and asks that step 5b will use (`ports.go:106`–`:176`). The usage port receives the row limit and an over-limit or truncated answer is `ErrLimit` (`ports.go:177`, `ports_test.go:215`). Fakes cover changed runs, manifests, reconcile verdicts and usage rows | Met |
+| v1 and v2 bytes stay pinned; a new label only with new members | No existing print changes; every earlier pin passes. Inputs print under the new label `commitment_input_v1`, pinned (`inputs_test.go:449`), and reuse the existing attribution and policy digests | Met |
+
+Root decisions in this step:
+
+1. **A `Rights` port.** The design asks approval to recheck the approver's right. The module asks `Rights.Holds(workspace, actor, right)` instead of trusting the caller. The server backs it in step 8.
+2. **Ports are asked outside the lock.** Approval checks the stored version under the lock, asks the rights and accounts ports without it, then re-enters and refuses `evidence_stale` if the version left `pending`. The overlap check runs under that second lock, so two approvals cannot both pass it (`inputs_test.go:425`).
+3. **One pending version per kind.** A new version may be proposed only when the last one is approved or withdrawn, and only the author withdraws a pending version.
+4. **Approved versions are final.** An approved version cannot be withdrawn or replaced in its months, because the design forbids overlap; a correction uses later months only. Root asks whether the owner wants supersession (Q17 below).
+5. **Bounds.** At most 120 months per version and 1,000 versions per key; mappings and sale policies are bounded by `Limits.Customers`.
+6. **The new error `ErrUnavailable`** stands for a port error, a missing port or a malformed answer. The server maps it to `dependency_unavailable`.
+7. **The payer must be known.** Inputs exist only for a provider and payer that have a commitment in the workspace (`knownPayer`, replaced in step 8).
+
+Public contract additions:
+
+- Calls: `ProposeInput`, `ApproveInput`, `WithdrawInput`, `InputVersions`, `Inputs` and `CheckInputs`.
+- Types:
+  - inputs: `Input`, `InputView`, `InputPin` and `ApprovedInputs`;
+  - ports: `Ports`, `Rights`, `Accounts`, `Completeness`, `Reconciliation` and `Usage`;
+  - answers: `CompletenessAnswer`, `ReconcileAnswer`, `ReconcileRun`, `PurchaseLine`, `UsageAnswer`, `UsageRow` and `UsageRows`.
+- Rights names: `author_commitments`, `approve_commitment_changes` and `operate_commitments`.
+- Reasons: `right_missing`, `input_overlap`, `attribution_mismatch` and `evidence_stale`.
+- Other: `Limits.UsageRows`, `ErrUnavailable` and the label `commitment_input_v1`.
+
+Mutation pass by hand (`go test -count=1` per mutant), with a passing baseline:
+
+- **First pass:** 66 mutants on `inputs.go`, `ports.go` and `types.go`, 60 killed.
+- **Two survivors were equivalent re-checks, and the code was removed:** the digest and the record identity checked again after the ports were asked. Neither can change, because records are never replaced. With them gone, the first digest check is observable and killed.
+- **Three survivors needed tests:**
+  - sale policies over the customer limit;
+  - a completeness answer without a manifest;
+  - the workspace passed to the completeness port.
+- **Second pass:** 65 mutants, one survivor: the `pending` re-check after the ports were asked. A deterministic test now withdraws the version during the rights call (`inputs_test.go:459`).
+- **Third pass:** 65 of 65 killed.
+- **Shared validation:** 9 of 9 mutants on the checks moved out of `allocate.go` and `sell.go` were killed by the full suite.
+
+Open question for the owner: **Q17.** Should an approved input version be replaceable for its remaining months (supersession), or is a correction limited to months after its `To`?
+
+## Step 5a review outcome
+
+Independent financial, tenant and public-contract review of b33df7a5: APPROVE, no pre-merge change. Inputs are two-person, non-overlapping, workspace-scoped and pinned; the port answers are asked outside the lock and the approval re-checks under the lock that the same record is still `pending`; a port error writes nothing. Decisions 1, 2, 3, 5, 6 and 7 are accepted. Decision 4 (no correction of an approved input) is a gap closed by condition 1, which is the root default for Q17.
+
+Conditions:
+
+1. Before step 5b releases anything: a two-person supersede of an approved input. `Input.Supersedes` names the approved version of the same key, is printed in the input digest only when non-zero, and the new version has exactly that version's `From` and `To`. Approval re-checks under the lock that the superseded version is still approved and not already superseded; it becomes `superseded`, stays readable, and the overlap check skips it. Every pin of it then answers `evidence_stale`; issued months are corrected only through the step 10b path. Tests: a superseded attribution changes the in-force input, a prior pin is `evidence_stale`, self-approval and superseding a superseded version are refused.
+2. Step 5b: `RejectInput` lets a holder of `approve_commitment_changes` other than the author withdraw a pending version with a recorded reason.
+3. Step 5b: snapshot prepare re-runs the attribution check through the Accounts port for the month under prepare and holds `attribution_mismatch` on a mismatch.
+4. Step 8: the server backs Rights with session rights and Accounts with `relationships` in the session workspace; another workspace's account or count key answers `ok:false` or `Found:false`; `ErrUnavailable` maps to `dependency_unavailable` and `right_missing` to `permission_denied`.

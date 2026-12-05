@@ -100,26 +100,8 @@ func Sell(a Allocation, policies []SalePolicy) (Sale, error) {
 	}
 	byCustomer := map[string]SalePolicy{}
 	for _, s := range policies {
-		if !validID(s.Customer) || !validID(s.ID) || !validID(s.Version) || !exact.ValidMode(s.Mode) || byCustomer[s.Customer].ID != "" {
-			return Sale{}, ErrInvalid
-		}
-		switch s.Method {
-		case MethodCostPlus:
-			if _, shown, ok := rate(s.Fee, false); !ok || s.Share != "" {
-				return Sale{}, ErrInvalid
-			} else {
-				s.Fee = shown
-			}
-		case MethodSavingsShare:
-			if _, shown, ok := rate(s.Share, true); !ok || s.Fee != "" || s.FeeOnUnused {
-				return Sale{}, ErrInvalid
-			} else {
-				s.Share = shown
-			}
-		default:
-			return Sale{}, ErrInvalid
-		}
-		if a.customers[s.Customer] == nil {
+		s, ok := salePolicyForm(s)
+		if !ok || byCustomer[s.Customer].ID != "" || a.customers[s.Customer] == nil {
 			return Sale{}, ErrInvalid
 		}
 		byCustomer[s.Customer] = s

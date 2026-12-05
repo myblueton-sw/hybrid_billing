@@ -12,12 +12,10 @@ func (p parser) basis(spec Rule) (exact.Fraction, map[Class]bool, error) {
 		return exact.Fraction{}, nil, ErrInvalid
 	}
 	classes := map[Class]bool{}
-	for _, class := range spec.BasisClasses {
-		if class != CSPUsage || classes[class] {
-			return exact.Fraction{}, nil, ErrInvalid
-		}
-		classes[class] = true
+	if len(spec.BasisClasses) != 1 || spec.BasisClasses[0] != CSPUsage && spec.BasisClasses[0] != PoolShare {
+		return exact.Fraction{}, nil, ErrInvalid
 	}
+	classes[spec.BasisClasses[0]] = true
 	rate, err := p.value(spec.Rate)
 	if err != nil {
 		return exact.Fraction{}, nil, err

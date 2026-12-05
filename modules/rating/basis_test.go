@@ -164,3 +164,76 @@ func TestAFeeComposesAndEncodes(t *testing.T) {
 		t.Fatalf("the basis list: %s", encoded)
 	}
 }
+
+func shareFee(id string, level Level, rate string) Rule {
+	return alter(feeRule(id, level, "", rate), func(r *Rule) { r.BasisClasses = []Class{PoolShare} })
+}
+
+func share(id, amount string) Line {
+	return Line{ID: id, Class: PoolShare, Cost: amount, Currency: "KRW"}
+}
+
+func TestAFeeOnAPoolShare(t *testing.T) {
+	out := rate(t, direct(shareFee("fee", Default, "0.1")), share("s1", "720000"))
+	if charges(out) != "fee/basis_fee/-=72000" || out.Total != "72000" || basisOf(out) != "s1:fee" || len(out.Excluded) != 0 || !out.NoRuleHeld {
+		t.Fatalf("the example: %s %s %s %v", charges(out), out.Total, basisOf(out), excluded(out))
+	}
+	if got := steps(out, "fee"); got != "basis_costs(;)=720000 base(720000;0.1)=72000 base_amount(72000;1)=72000 total(;)=72000 | 72000" {
+		t.Fatalf("the trace: %s", got)
+	}
+	out = rate(t, direct(shareFee("fee", Default, "0.1")), share("s1", "720000"), share("s2", "240000"), cost("l1", "500"))
+	if charges(out) != "fee/basis_fee/-=96000" || basisOf(out) != "s1:fee s2:fee" || excluded(out) != "l1:class_not_eligible" {
+		t.Fatalf("usage beside shares: %s %s %s", charges(out), basisOf(out), excluded(out))
+	}
+	out = rate(t, direct(feeRule("fee", Default, "", "0.1")), share("s1", "720000"), cost("l1", "500"))
+	if charges(out) != "fee/basis_fee/-=50" || basisOf(out) != "l1:fee" || excluded(out) != "s1:class_not_eligible" {
+		t.Fatalf("a share beside a usage fee: %s %s %s", charges(out), basisOf(out), excluded(out))
+	}
+}
+
+func TestAPoolShareUnderAnyOtherRuleIsNotEligible(t *testing.T) {
+	sku := share("s2", "100")
+	sku.SKU = "k1"
+	for name, p := range map[string]Policy{
+		"a resale markup":          policy(marked("m", Default, "", "0.1")),
+		"a resale pass-through":    policy(byDefault(PassThrough, nil)),
+		"a resale markup on a SKU": policy(byDefault(PassThrough, nil), marked("sku", SKU, "k1", "0.2")),
+		"a direct markup":          direct(marked("m", Default, "", "0.1")),
+		"a direct usage fee":       direct(feeRule("fee", Default, "", "0.1")),
+		"a direct markup on a SKU": direct(shareFee("fee", Contract, "0.1"), marked("sku", SKU, "k1", "0.2")),
+	} {
+		out := rate(t, p, share("s1", "100"), sku)
+		want := "s1:class_not_eligible s2:class_not_eligible"
+		if name == "a direct markup on a SKU" {
+			want = "s2:class_not_eligible"
+		}
+		if excluded(out) != want {
+			t.Fatalf("%s: %s %s", name, excluded(out), charges(out))
+		}
+		for _, charge := range out.Charges {
+			if charge.Line != "" {
+				t.Fatalf("%s: a share charged as a line: %s", name, charges(out))
+			}
+		}
+	}
+}
+
+func TestPoolShareRefusals(t *testing.T) {
+	profile := profileOf(t, 12, 4, 14)
+	if _, err := Compile(profile, testLimits(), direct(shareFee("fee", Default, "0.1"))); err != nil {
+		t.Fatal(err)
+	}
+	for name, p := range map[string]Policy{
+		"eligible under resale":      alter(policy(marked("m", Default, "", "0.1")), func(p *Policy) { p.Eligible = []Class{CSPUsage, PoolShare} }),
+		"only eligible under resale": alter(policy(marked("m", Default, "", "0.1")), func(p *Policy) { p.Eligible = []Class{PoolShare} }),
+		"eligible under direct":      alter(direct(shareFee("fee", Default, "0.1")), func(p *Policy) { p.Eligible = []Class{PoolShare} }),
+		"mixed with usage":           direct(alter(shareFee("fee", Default, "0.1"), func(r *Rule) { r.BasisClasses = []Class{CSPUsage, PoolShare} })),
+		"mixed the other way":        direct(alter(shareFee("fee", Default, "0.1"), func(r *Rule) { r.BasisClasses = []Class{PoolShare, CSPUsage} })),
+		"a share basis twice":        direct(alter(shareFee("fee", Default, "0.1"), func(r *Rule) { r.BasisClasses = []Class{PoolShare, PoolShare} })),
+		"a share fee under resale":   policy(shareFee("fee", Default, "0.1")),
+		"shares on a markup":         direct(alter(marked("m", Default, "", "0.1"), func(r *Rule) { r.BasisClasses = []Class{PoolShare} })),
+	} {
+		_, err := Compile(profile, testLimits(), p)
+		wantErr(t, err, ErrInvalid, name)
+	}
+}

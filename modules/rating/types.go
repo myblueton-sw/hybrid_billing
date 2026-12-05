@@ -54,9 +54,12 @@ const (
 	ServiceFee Class = "service_fee"
 	Licence    Class = "licence"
 	Other      Class = "other"
+	PoolShare  Class = "pool_share"
 )
 
-func (c Class) known() bool { return c == CSPUsage || c == ServiceFee || c == Licence || c == Other }
+func (c Class) known() bool {
+	return c == CSPUsage || c == ServiceFee || c == Licence || c == Other || c == PoolShare
+}
 
 type Level string
 

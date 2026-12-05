@@ -417,3 +417,35 @@ func TestChargeCandidateRefusesPriceWindowsBeforeV10(t *testing.T) {
 		t.Fatalf("a v7 candidate with windows captured: %v", err)
 	}
 }
+
+func TestChargeCandidateRefusesPoolShares(t *testing.T) {
+	var store chargeCandidates
+	fee := candidateFixture()
+	fee.Policy.Path, fee.Policy.Eligible = rating.Direct, nil
+	fee.Policy.Rules = []rating.Rule{{ID: "fee", Level: rating.Default, Type: rating.BasisFee, Rate: "0.1", BasisClasses: []rating.Class{rating.PoolShare}}}
+	for index := range fee.Lines {
+		fee.Lines[index].Class = rating.PoolShare
+	}
+	result, err := rateCandidateInput(fee, nil)
+	if err != nil || len(result.Basis) != 2 || len(result.Excluded) != 0 || result.Total != "1.5" {
+		t.Fatalf("the fixture does not rate a fee on shares: %+v %v", result, err)
+	}
+	line := candidateFixture()
+	line.Lines[1].Class = rating.PoolShare
+	if result, err := rateCandidateInput(line, nil); err != nil || len(result.Excluded) != 1 || result.Excluded[0].Reason != rating.ClassNotEligible {
+		t.Fatalf("a share under a resale policy: %+v %v", result, err)
+	}
+	eligible := candidateFixture()
+	eligible.Policy.Eligible = append(eligible.Policy.Eligible, rating.PoolShare)
+	if !poolShares(eligible) || !poolShares(fee) || !poolShares(line) || poolShares(candidateFixture()) {
+		t.Fatal("the guard")
+	}
+	for name, in := range map[string]chargeInput{"a fee on pool shares": fee, "a pool share line": line, "pool shares eligible": eligible} {
+		if _, err := store.capture(in); !errors.Is(err, errCandidateInvalid) {
+			t.Fatalf("%s captured: %v", name, err)
+		}
+	}
+	if len(store.records) != 0 {
+		t.Fatal("a refused candidate stored")
+	}
+}

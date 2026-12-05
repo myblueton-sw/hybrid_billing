@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -190,6 +191,9 @@ func (s *chargeCandidates) capture(in chargeInput) (chargeCandidate, error) {
 	if ratingMembers(copied) && schema != "hb_charge_candidate_v10" {
 		return chargeCandidate{}, errCandidateInvalid
 	}
+	if poolShares(copied) {
+		return chargeCandidate{}, errCandidateInvalid
+	}
 	result, err := rateCandidateInput(copied, s.formulas)
 	if err != nil {
 		return chargeCandidate{}, err
@@ -268,6 +272,23 @@ func candidateSchema(in chargeInput) string {
 		return "hb_charge_candidate_v6"
 	}
 	return "hb_charge_candidate_v5"
+}
+
+func poolShares(in chargeInput) bool {
+	if slices.Contains(in.Policy.Eligible, rating.PoolShare) {
+		return true
+	}
+	for _, rule := range in.Policy.Rules {
+		if slices.Contains(rule.BasisClasses, rating.PoolShare) {
+			return true
+		}
+	}
+	for _, line := range in.Lines {
+		if line.Class == rating.PoolShare {
+			return true
+		}
+	}
+	return false
 }
 
 func ratingMembers(in chargeInput) bool {

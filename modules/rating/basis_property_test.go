@@ -20,16 +20,18 @@ func feeCaseOf(rnd *rand.Rand) feeCase {
 	pick := func(options ...string) string { return options[rnd.Intn(len(options))] }
 	level := []Level{Default, Contract}[rnd.Intn(2)]
 	made := feeCase{policy: direct(feeRule("fee", level, "", pick("0", "0.1", "0.175", "0.05", "1.5", "0.333", "0.0001")), marked("sku", SKU, "k1", "0.2"))}
+	basis := []Class{CSPUsage, PoolShare}[rnd.Intn(2)]
+	made.policy.Rules[0].BasisClasses = []Class{basis}
 	made.policy.Quantum = pick("1", "0.1", "0.01")
 	made.policy.Mode = pick("toward_zero", "away_from_zero", "floor", "ceiling", "half_up", "half_even")
 	for index, count := 0, rnd.Intn(10); index < count; index++ {
-		line := Line{ID: fmt.Sprintf("l%03d", index*10), Class: Class(pick("csp_usage", "csp_usage", "csp_usage", "service_fee", "licence")), SKU: pick("", "", "", "k1"), Currency: "KRW"}
+		line := Line{ID: fmt.Sprintf("l%03d", index*10), Class: Class(pick("csp_usage", "csp_usage", "pool_share", "pool_share", "service_fee", "licence")), SKU: pick("", "", "", "k1"), Currency: "KRW"}
 		value := rnd.Int63n(200000) - 20000
 		if rnd.Intn(5) == 0 {
 			value = -rnd.Int63n(100000)
 		}
 		line.Cost = cents(value)
-		if line.Class == CSPUsage && line.SKU == "" {
+		if line.Class == basis && line.SKU == "" {
 			made.members = append(made.members, line.ID)
 			made.net += value
 		}
@@ -195,6 +197,78 @@ func TestAFeeIsTheSameOverAnyPartitionOfItsBasis(t *testing.T) {
 		}
 		if keyed && len(split.Basis) != len(whole.Basis) {
 			t.Fatalf("seed %d: keyed parts listed %d times, the whole %d", seed, len(split.Basis), len(whole.Basis))
+		}
+	}
+}
+
+func TestPoolShareLinesAreNeverChargedOnTheirOwn(t *testing.T) {
+	reached := map[string]int{}
+	rules := []Rule{
+		byDefault(PassThrough, nil), marked("all", Default, "", "0.1"), marked("sku", SKU, "k1", "0.2"),
+		feeRule("csp", Default, "", "0.1"), alter(feeRule("pool", Default, "", "0.25"), func(r *Rule) { r.BasisClasses = []Class{PoolShare} }),
+		alter(feeRule("whole", Contract, "", "0.5"), func(r *Rule) { r.BasisClasses = []Class{PoolShare} }),
+	}
+	for seed := int64(1); seed <= 3000; seed++ {
+		rnd := rand.New(rand.NewSource(seed))
+		p := policy(rules[rnd.Intn(len(rules))])
+		if rnd.Intn(2) == 0 {
+			p.Path, p.Eligible = Direct, nil
+		}
+		if rnd.Intn(3) == 0 {
+			p.Rules = append(p.Rules, marked("sku", SKU, "k1", "0.3"))
+		}
+		compiled, err := Compile(profileOf(t, 12, 4, 14), testLimits(), p)
+		if err != nil {
+			reached["refused"]++
+			continue
+		}
+		var lines []Line
+		pooled := map[string]bool{}
+		for index, count := 0, 1+rnd.Intn(8); index < count; index++ {
+			line := Line{ID: fmt.Sprintf("l%02d", index), Class: []Class{PoolShare, PoolShare, CSPUsage, ServiceFee, Licence, Other}[rnd.Intn(6)], SKU: []string{"", "", "k1"}[rnd.Intn(3)], Cost: cents(rnd.Int63n(100000)), Currency: "KRW"}
+			if line.Class == PoolShare {
+				pooled[line.ID] = true
+			}
+			lines = append(lines, line)
+		}
+		out, err := compiled.Rate(lines)
+		if err != nil {
+			t.Fatalf("seed %d: %v", seed, err)
+		}
+		lineOnce(t, seed, out, lines)
+		for _, charge := range out.Charges {
+			if pooled[charge.Line] {
+				t.Fatalf("seed %d: the share %s is charged: %+v", seed, charge.Line, charge)
+			}
+		}
+		for _, each := range out.Covered {
+			if pooled[each.Line] {
+				t.Fatalf("seed %d: the share %s is covered", seed, each.Line)
+			}
+		}
+		for _, each := range out.Excluded {
+			if pooled[each.Line] {
+				reached["excluded"]++
+				if each.Reason != ClassNotEligible && each.Reason != RuleHeld {
+					t.Fatalf("seed %d: %+v", seed, each)
+				}
+			}
+		}
+		for _, each := range out.Basis {
+			if pooled[each.Line] {
+				reached["basis"]++
+				if p.Path != Direct {
+					t.Fatalf("seed %d: a share in the basis of a resale policy", seed)
+				}
+			}
+		}
+		if ratOf(out.Total).Cmp(sumOf(out)) != 0 {
+			t.Fatalf("seed %d: the total", seed)
+		}
+	}
+	for _, need := range []string{"refused", "excluded", "basis"} {
+		if reached[need] < 100 {
+			t.Fatalf("reached %v", reached)
 		}
 	}
 }

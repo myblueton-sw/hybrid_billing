@@ -38,14 +38,22 @@ type fxFormat struct {
 }
 
 type fxEntry struct {
-	Actor  string `json:"actor"`
-	Reason string `json:"reason"`
-	Op     fx.Op  `json:"op"`
+	Actor  string          `json:"actor"`
+	Reason string          `json:"reason"`
+	Op     fx.Op           `json:"op"`
+	Basis  *fxReleaseBasis `json:"basis,omitempty"`
+}
+
+type fxReleaseBasis struct {
+	Provider       string `json:"fx_provider"`
+	OwnerDecisions string `json:"fx_owner_decisions"`
+	UnapprovedFeed bool   `json:"unapproved_feed"`
 }
 
 type fxCause struct {
 	actor  string
 	reason string
+	basis  *fxReleaseBasis
 }
 
 type fxRecorder struct {
@@ -103,7 +111,14 @@ func (r *fxRecorder) Record(op fx.Op) error {
 	if r.next == nil {
 		return fmt.Errorf("%w: %w", fx.ErrNotRecorded, errFXUnattributed)
 	}
-	encoded, err := encodeFXEntry(fxEntry{Actor: r.next.actor, Reason: r.next.reason, Op: op})
+	var basis *fxReleaseBasis
+	if op.Kind == fx.OpSnapshotRelease {
+		if r.next.basis == nil {
+			return fmt.Errorf("%w: %w", fx.ErrNotRecorded, errFXUnattributed)
+		}
+		basis = r.next.basis
+	}
+	encoded, err := encodeFXEntry(fxEntry{Actor: r.next.actor, Reason: r.next.reason, Op: op, Basis: basis})
 	if err != nil {
 		return fmt.Errorf("%w: %w", fx.ErrNotRecorded, err)
 	}
@@ -207,6 +222,9 @@ func readFXJournal(entries []appendjournal.Entry, initial fxFormat) ([]fx.Op, *f
 			err = strictDecode(entry.Body, &command)
 			if err == nil && (command.Actor == "" || command.Reason == "") {
 				err = errors.New("a command without an actor and reason")
+			}
+			if err == nil && command.Basis != nil && command.Op.Kind != fx.OpSnapshotRelease {
+				err = errors.New("a release basis on a record that is not a release")
 			}
 			ops = append(ops, command.Op)
 			owed.quanta = owed.quanta && command.Op.Kind != fx.OpQuanta

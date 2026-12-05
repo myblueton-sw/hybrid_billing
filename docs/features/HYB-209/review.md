@@ -643,3 +643,122 @@ The fx command count is now 23, matching the 4.12 table without `fx.posting_reco
 - **Release basis.** The release record journals the basis of the release: `fx_provider`, `fx_owner_decisions`, and whether an unapproved feed rate was used.
 - **Unapproved feed rates.** Conversion refuses a snapshot that uses an unapproved feed rate unless the current provider is `synthetic`.
 - **Visibility of `fx_owner_decisions`.** The setting appears in the status read and in the journal settings record before anything can set `named`.
+
+## Step 8a: conversion at capture under schema v9
+
+**Scope.** 8a adds the capture side of billing use: source-currency pricing targets, need derivation, the choice of a released snapshot, conversion after rating, candidate schema `hb_charge_candidate_v9` and the target-currency charge subject. Recheck jobs, stale marks, recheck at execution and re-approval are 8b.
+
+**Attribution (owner-approved).** `attribution` in `approvalnormalized.go` no longer requires the billing profile currency to equal the pricing policy currency. This is the only change in that file; the owner approved it for 8a. The `capture` backstop now carries the currency rule: a cross-currency input without an `FX` binding is refused.
+
+**Candidate.**
+
+- `chargeInput` gains `FX *fxBinding{Snapshot, Digest, ContentDigest}`, and the envelope gains `FXResult *fxCaptureResult{Currency, Total, Charges}`. Both are `omitempty`, so v5 to v8 bytes are unchanged. The members are untagged, like `chargeFormula`.
+- **Schema precedence.** `candidateSchema` tests `FX` first, which gives v9. Then come `Formulas` (v8), `CaptureAuthor` (v7), input eligibility (v6) and v5.
+- **Formula and FX (HYB-207 9b condition 5).** Root default, changeable: a candidate with both a formula binding and a conversion is refused until a combined schema is designed. `bind` refuses `prerequisite_failed` with `fx_with_formula`, and the `capture` backstop refuses the pair. v9 therefore never drops a formula binding.
+- **HYB-205 members** stay refused unless the schema is v10. A v9 input with contract-level members is refused by the existing `ratingMembers` backstop.
+- **Capture backstop.** `capture` refuses an input whose billing profile currency differs from its policy currency without an `FX` binding, and an `FX` binding on a same-currency input.
+
+**Pricing target.** `candidatePricingTargets.Current` prices a scope in its source currency.
+- The source currency is the single cost currency of the source runs of the scope's capture bindings.
+- With no binding it is the billing profile currency, so existing scopes are unchanged.
+- With more than one currency the target is invalid.
+
+**Need and snapshot.**
+
+- **Need.** One need per capture: purpose `billing`, source the policy currency, target the billing profile currency, the candidate's customer and contract, and date the usage period's last day (R5). The offset is `fx_offset_minutes`, and the identifier is the 7b need identifier.
+- **Choice of snapshot.** Root decision, changeable: the capture does not name a snapshot. Instead, the server binds the single `released` snapshot that holds exactly the derived need and is not mixed.
+  - None answers `evidence_stale` with `fx_snapshot_not_released`. This covers no snapshot, one that is withdrawn, stale or `recheck_pending`, and one that misses the need.
+  - More than one answers `prerequisite_failed` with `fx_snapshot_ambiguous`.
+  - Reason: the capture command's fields are declared in `pricingpolicycommands.go`, outside 8a's files. Naming the snapshot remains possible later as an additive field.
+- **Conversion purpose.** Only billing snapshots are used. The need must be held exactly, which carries purpose `billing`, the snapshot must not be mixed, and `ConvertCharges` runs with `use` `billing`.
+
+**Conversion.** Each rated charge becomes one source line of the need, and `ConvertCharges(billing)` converts them. The capture is refused when:
+- a line is held (`prerequisite_failed`, `fx_line_held`);
+- a line is not `converted`, there is not exactly one group, or the group's source total differs from the rated total (`fx_not_converted`);
+- the snapshot or content digest changed (`evidence_stale`).
+
+The candidate records the rated result in the source currency and the conversion with per-line rate references and the group's rounding differences.
+
+**Unapproved feed rates.** Binding and conversion refuse a snapshot that uses an unapproved feed rate unless `fx_provider` is `synthetic` (`prerequisite_failed`, `unapproved_feed_rate`).
+
+**Charge subject.** `financialsubject.go` accepts v9 when the stored schema equals `candidateSchema(in)`.
+- It binds the rebuilt input to a snapshot again; a refusal answers `errCandidateConflict`.
+- It re-converts with the recorded snapshot and requires the stored conversion.
+- The subject amount and currency are the converted total and the target currency.
+
+**Release basis.** The `snapshot_release` journal record carries `basis {fx_provider, fx_owner_decisions, unapproved_feed}`, measured when the release is executed.
+- The recorder refuses a release without a basis.
+- Replay refuses a basis on any other record.
+- Other records keep their bytes.
+
+**`fx_owner_decisions` visibility.** The setting is shown as `owner_decisions` in the status read and in the journal settings record. The pinned settings encoding is updated, so an existing journal appends one new settings record at start.
+
+**Downstream refusal of v9 until wired.**
+- Issuance: `financialissuancesource.go:66` requires v7.
+- Preservation: `preservationseal.go:17` pins v7.
+- Evidence re-render: `chargeRater.Rate` in `evidencerestrict.go` refuses an envelope with `FX` or `FXResult` before any other work.
+- The candidate read accepts v9 only with both members, and adds `converted_total`, `converted_currency` and `fx_snapshot`.
+
+**Acceptance covered by tests (`fxcapture_test.go`).**
+
+- **Through the real capture command** (`TestACrossCurrencyCaptureThroughTheCommandGivesAKRWChargeSubject`). The setup is a KRW billing profile with its own capture binding, a USD source-currency pricing policy and the confirmed input review.
+  - Before any snapshot is released, the capture is refused `evidence_stale` and nothing is stored.
+  - With a released snapshot, it captures v9 with USD 15 converted to KRW 20250.
+  - The charge subject is KRW 20250.
+  - After the snapshot is withdrawn, the subject answers `errCandidateConflict` and a new capture is refused `evidence_stale`.
+- **USD 15 at 1350.** It converts to KRW 20250 under v9 with the recorded snapshot and digests, one group, amount difference 0, and rate references on every line. Re-conversion with the recorded snapshot gives the same result.
+- **Schema.** v9 is not read as v5 to v8.
+- **Refusals.** Each of these is refused:
+  - no released snapshot;
+  - a withdrawn snapshot, at capture and at re-conversion;
+  - a tampered digest;
+  - a held line, with nothing stored;
+  - two released snapshots;
+  - a snapshot only for another need;
+  - formula with FX, at bind and in the backstop;
+  - HYB-205 members before v10;
+  - an unapproved feed rate outside `synthetic`, at bind and at conversion;
+  - no resolver;
+  - another workspace;
+  - cross-currency without a binding;
+  - a binding on a same-currency input;
+  - evidence re-render of v9;
+  - a v9 read without its conversion.
+- **Release basis.** Synthetic with an unapproved feed, and synthetic with approved rates, are both journaled. Replay works after a restart, and a release without a basis is refused.
+- **Status.** The status read shows `owner_decisions`.
+- **Pricing target.** A KRW profile with a USD source is priced in USD, and an unbound scope falls back to the profile currency.
+- **Bytes.** v7 and sample v5 bytes gain no FX member, and the existing v5 and v6 pins pass.
+
+**Hand mutants.**
+- Killed: the subject amount, the need match, formula refusal, ambiguity, unapproved feed at bind and at conversion, held line, workspace confinement, source-currency target, capture backstop, formula backstop, v9 schema branch, conversion at capture, evidence refusal, basis required, basis written, unapproved basis bit, read pairing and status member.
+- Equivalent, because `ConvertCharges` enforces the same thing: the released-state and need checks inside conversion, and the snapshot digest check before conversion, which the later result digest check also catches.
+- Defensive: the rated-total self-check.
+- The target-currency subject amount is now killed by the command-level test.
+
+**Deferred to 8b.** Recheck jobs and stale marks at triggers; refusing executions of v9 candidates whose snapshot is `recheck_pending`, `stale` or `withdrawn` (C3, before `approvals.Execute`); restart recreation of recheck jobs; recapture and re-approval (`subject_changed`); and issued documents listed `would_differ`.
+
+## Step 8a review outcome
+
+Independent financial, tenant, public-contract and DBA review of 0c9319d7: APPROVE WITH CONDITIONS, no code correction. Capture and the charge subject convert only with the single released billing snapshot that holds the exact need, re-read by digest and content digest; a withdrawn or ambiguous snapshot fails closed for new captures and existing subjects; issuance, preservation and evidence re-render refuse v9. The owner-approved removal of the attribution currency rule is covered by the capture backstop on every path. v5 and v6 hash pins hold; the new members are omitempty.
+
+Recorded (P1):
+
+- **Target currency.** `pricingpolicy.Target.Currency` is now the source cost currency of the scope's source runs, falling back to the billing-profile currency when the scope has no binding and invalid when the runs carry more than one currency. For same-currency scopes the value is unchanged.
+- **Synthetic feed.** `fxFeedTrusted` lets rates from an unapproved feed convert only under the `synthetic` provider; this relies on the R26 sample-only gate, so a non-sample install never runs synthetic.
+
+Public contract: refusal reasons `fx_unavailable`, `fx_with_formula`, `fx_snapshot_ambiguous`, `fx_line_held`, `fx_not_converted` and `fx_unapproved_feed` under `prerequisite_failed`, and `fx_snapshot_not_released` under `evidence_stale` (reasons reach the log only, as in HYB-207 9b); the v9 envelope members `Input.FX` and `FXResult`; the candidate summary members `converted_total`, `converted_currency` and `fx_snapshot`; the journal release `basis`; `fx_owner_decisions` in settings and status.
+
+Conditions for step 8b:
+
+1. A superseding snapshot or rate version marks existing v9 candidates `would_differ` or stale; re-approval uses the same two-person path; the C3 execution check runs at approval and at issuance.
+2. On restart the FX journal is restored before candidates are re-judged; a release record without a basis fails closed.
+3. `scopeSourceCurrency` is bounded to source runs whose period overlaps the policy's `[From, To]`, with a test that a historic run in another currency does not poison a new period, unless the owner decides to keep the current rule.
+4. A capture with many bindings under the domain lock is measured, as for the step 7 performance condition.
+5. Hash pins for v7, v8 and v9 envelopes exist before issuance accepts v9; issuance, preservation and evidence re-render accept v9 only through rebind and reconversion, never from the stored result alone.
+
+Conditions for HYB-205 step 7a:
+
+1. The draft and template server path applies the same refusals as `parsePricingSpec`, including the `pool_share` and `basis_fee` refusals from HYB-199 step 7.
+2. The pricing target is computed with `scopeSourceCurrency`, the policy currency equals that target currency, and the approve-time comparison uses the same function.
+3. The 7a journal records the target from the op, so a restart does not depend on current source runs; the target currency change is documented in the HYB-205 public contract.
+4. v10 defines how it combines with v9 and v8; until then combinations stay refused under the precedence v9, v8, v7, v6, v5 with the rating-members backstop.

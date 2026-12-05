@@ -95,7 +95,11 @@ func (t candidatePricingTargets) Current(scope pricingpolicy.Scope, from, to tim
 	if err != nil {
 		return pricingpolicy.Target{}, err
 	}
-	return pricingpolicy.Target{ContractRevision: contract.Revision, BillingRevision: billingRevision, Currency: profile.Currency, Path: rating.Path(contract.Path), Fingerprint: fingerprint}, nil
+	currency, err := p.scopeSourceCurrency(scope, profile.Currency)
+	if err != nil {
+		return pricingpolicy.Target{}, err
+	}
+	return pricingpolicy.Target{ContractRevision: contract.Revision, BillingRevision: billingRevision, Currency: currency, Path: rating.Path(contract.Path), Fingerprint: fingerprint}, nil
 }
 func (p *normalizedCharges) newPricingPolicies(authority pricingpolicy.Authority, clock func() time.Time) (*pricingpolicy.Registry, error) {
 	if p.pricingPolicies != nil {
@@ -141,6 +145,9 @@ func (p *normalizedCharges) captureGovernedInputLocked(policies *pricingpolicy.R
 		return chargeCandidate{}, err
 	}
 	if input.Formulas, err = p.candidates.bindFormulas(scope.Workspace, input.Policy, from); err != nil {
+		return chargeCandidate{}, err
+	}
+	if input.FX, err = p.candidates.bindFX(input); err != nil {
 		return chargeCandidate{}, err
 	}
 	return p.candidates.capture(input)

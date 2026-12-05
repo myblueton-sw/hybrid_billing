@@ -22,6 +22,9 @@ type candidateSummary struct {
 	Lines     int    `json:"lines"`
 	Excluded  int    `json:"excluded"`
 	Held      bool   `json:"has_held_rule"`
+	Converted string `json:"converted_total,omitempty"`
+	Target    string `json:"converted_currency,omitempty"`
+	Snapshot  string `json:"fx_snapshot,omitempty"`
 }
 
 type candidateLine struct {
@@ -125,8 +128,15 @@ func summarizeCandidate(v chargeCandidate, workspace, id string) (candidateSumma
 	if v.Envelope.Schema != candidateSchema(in) || !validCandidateInput(in) || in.SourceMode != "synthetic" || in.Workspace != workspace || in.ID != id {
 		return candidateSummary{}, errCandidateInvalid
 	}
-	return candidateSummary{ID: in.ID, Digest: v.Digest, Customer: in.Customer, Entity: in.Entity, From: in.From, To: in.To, Total: result.Total, Currency: result.Currency,
-		CostBasis: string(result.CostBasis), Lines: result.Lines, Excluded: len(result.Excluded), Held: !result.NoRuleHeld}, nil
+	if (in.FX == nil) != (v.Envelope.FXResult == nil) {
+		return candidateSummary{}, errCandidateInvalid
+	}
+	out := candidateSummary{ID: in.ID, Digest: v.Digest, Customer: in.Customer, Entity: in.Entity, From: in.From, To: in.To, Total: result.Total, Currency: result.Currency,
+		CostBasis: string(result.CostBasis), Lines: result.Lines, Excluded: len(result.Excluded), Held: !result.NoRuleHeld}
+	if converted := v.Envelope.FXResult; converted != nil {
+		out.Converted, out.Target, out.Snapshot = converted.Total, converted.Currency, in.FX.Snapshot
+	}
+	return out, nil
 }
 
 func (s *chargeCandidates) summaries(workspace string) ([]candidateSummary, error) {

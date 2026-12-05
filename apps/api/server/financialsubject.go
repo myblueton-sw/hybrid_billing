@@ -93,7 +93,7 @@ func (s *Server) financialEvidenceLocked(workspace, request, candidateID, digest
 		return financialEvidence{}, err
 	}
 	in, origin := value.Envelope.Input, value.Envelope.Input.Normalized
-	if value.Envelope.Schema != "hb_charge_candidate_v7" && value.Envelope.Schema != chargeFormulaSchema || value.Envelope.Schema != candidateSchema(in) || in.Workspace != workspace || in.ID != candidateID || value.Digest != digest || !candidateForm(in) || !validCandidateInput(in) || !validRequestID(origin.CaptureAuthor) || origin.InputEligibility == nil || origin.Pricing == nil || !value.Envelope.Result.NoRuleHeld || len(value.Envelope.Result.Excluded) != 0 {
+	if value.Envelope.Schema != "hb_charge_candidate_v7" && value.Envelope.Schema != chargeFormulaSchema && value.Envelope.Schema != chargeFXSchema || value.Envelope.Schema != candidateSchema(in) || in.Workspace != workspace || in.ID != candidateID || value.Digest != digest || !candidateForm(in) || !validCandidateInput(in) || !validRequestID(origin.CaptureAuthor) || origin.InputEligibility == nil || origin.Pricing == nil || !value.Envelope.Result.NoRuleHeld || len(value.Envelope.Result.Excluded) != 0 {
 		return financialEvidence{}, errCandidateInvalid
 	}
 	actual, err := normalizedDigest(value.Envelope)
@@ -135,6 +135,9 @@ func (s *Server) financialEvidenceLocked(workspace, request, candidateID, digest
 	if rebuilt.Formulas, err = p.candidates.bindFormulas(workspace, rebuilt.Policy, from); err != nil {
 		return financialEvidence{}, errCandidateConflict
 	}
+	if rebuilt.FX, err = p.candidates.bindFX(rebuilt); err != nil {
+		return financialEvidence{}, errCandidateConflict
+	}
 	if !reflect.DeepEqual(rebuilt, in) {
 		return financialEvidence{}, errCandidateConflict
 	}
@@ -145,6 +148,17 @@ func (s *Server) financialEvidenceLocked(workspace, request, candidateID, digest
 	if !reflect.DeepEqual(result, value.Envelope.Result) {
 		return financialEvidence{}, errCandidateConflict
 	}
+	amount, currency := result.Total, result.Currency
+	if in.FX != nil || value.Envelope.FXResult != nil {
+		if in.FX == nil || p.candidates.fx == nil {
+			return financialEvidence{}, errCandidateConflict
+		}
+		converted, err := p.candidates.fx.convert(in, result)
+		if err != nil || !reflect.DeepEqual(converted, value.Envelope.FXResult) {
+			return financialEvidence{}, errCandidateConflict
+		}
+		amount, currency = converted.Total, converted.Currency
+	}
 	financialPolicy, err := s.currentOwnedFinancialPolicyLocked(workspace)
 	if err != nil {
 		return financialEvidence{}, err
@@ -153,7 +167,7 @@ func (s *Server) financialEvidenceLocked(workspace, request, candidateID, digest
 	if err != nil {
 		return financialEvidence{}, err
 	}
-	subject := approvals.Subject{ID: request, Stage: approvals.StageCharge, Target: "financial-target-" + target, Author: origin.CaptureAuthor, Amount: result.Total, Currency: result.Currency, Digests: map[string]string{}}
+	subject := approvals.Subject{ID: request, Stage: approvals.StageCharge, Target: "financial-target-" + target, Author: origin.CaptureAuthor, Amount: amount, Currency: currency, Digests: map[string]string{}}
 	wrappers, err := financialWrappers(origin, input, policy)
 	if err != nil {
 		return financialEvidence{}, err

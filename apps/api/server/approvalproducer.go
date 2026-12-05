@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/rating"
 	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
 )
@@ -46,12 +47,14 @@ type chargeInput struct {
 	Policy     rating.Policy
 	Lines      []rating.Line
 	Formulas   []chargeFormula `json:",omitempty"`
+	FX         *fxBinding      `json:",omitempty"`
 }
 
 type chargeEnvelope struct {
-	Schema string
-	Input  chargeInput
-	Result rating.Result
+	Schema   string
+	Input    chargeInput
+	Result   rating.Result
+	FXResult *fxCaptureResult `json:",omitempty"`
 }
 
 type chargeCandidate struct {
@@ -69,6 +72,7 @@ type chargeCandidates struct {
 	mu       sync.Mutex
 	records  map[[2]string]chargeRecord
 	formulas candidateFormulas
+	fx       candidateFX
 }
 
 func candidateText(v reflect.Value, remaining *int) bool {
@@ -161,7 +165,7 @@ func decodeCandidate(record chargeRecord) (chargeCandidate, error) {
 }
 
 func (s *chargeCandidates) capture(in chargeInput) (chargeCandidate, error) {
-	if !candidateForm(in) || !validCandidateInput(in) {
+	if !candidateForm(in) || !validCandidateInput(in) || !validFXBinding(in.FX) || fxConverts(in) != (in.FX != nil) || in.FX != nil && len(in.Formulas) > 0 {
 		return chargeCandidate{}, errCandidateInvalid
 	}
 	encoded, err := json.Marshal(in)
@@ -204,7 +208,16 @@ func (s *chargeCandidates) capture(in chargeInput) (chargeCandidate, error) {
 	if len(result.Basis) > 0 && schema != "hb_charge_candidate_v10" {
 		return chargeCandidate{}, errCandidateInvalid
 	}
-	envelope, err := json.Marshal(chargeEnvelope{Schema: schema, Input: copied, Result: result})
+	var converted *fxCaptureResult
+	if copied.FX != nil {
+		if s.fx == nil {
+			return chargeCandidate{}, fxRefusal(commands.PrerequisiteFailed, fxCaptureUnavailable)
+		}
+		if converted, err = s.fx.convert(copied, result); err != nil {
+			return chargeCandidate{}, err
+		}
+	}
+	envelope, err := json.Marshal(chargeEnvelope{Schema: schema, Input: copied, Result: result, FXResult: converted})
 	if err != nil {
 		return chargeCandidate{}, err
 	}
@@ -262,6 +275,9 @@ func (s *chargeCandidates) read(workspace, id string) (chargeCandidate, error) {
 }
 
 func candidateSchema(in chargeInput) string {
+	if in.FX != nil {
+		return chargeFXSchema
+	}
 	if len(in.Formulas) > 0 {
 		return chargeFormulaSchema
 	}

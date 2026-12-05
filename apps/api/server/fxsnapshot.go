@@ -84,6 +84,10 @@ func (s *Server) fxReleaseAllowed(snap fx.Snapshot) bool {
 	return true
 }
 
+func (s *Server) fxReleaseBasis(snap fx.Snapshot) *fxReleaseBasis {
+	return &fxReleaseBasis{Provider: s.cfg.Access.FXProvider, OwnerDecisions: s.cfg.Access.FXOwnerDecisions, UnapprovedFeed: fxUsesUnapprovedFeed(snap)}
+}
+
 func (s *Server) fxRoom(needs int) bool {
 	r := s.fx.recorder
 	parts := int64((needs + fxPreparePart - 1) / fxPreparePart)
@@ -175,6 +179,9 @@ func (h fxHandler) snapshot(ctx commands.Context) (map[string]string, error) {
 		return err
 	}
 	subject.apply = func(request string, _ []string) (err error) {
+		if s.fx.recorder.next != nil {
+			s.fx.recorder.next.basis = s.fxReleaseBasis(snap)
+		}
 		snap, err = registry.ReleaseSnapshot(ws, snap.ID, user, request)
 		return err
 	}

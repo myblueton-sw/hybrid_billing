@@ -40,7 +40,7 @@ func wholeNumber(text string) bool {
 	return true
 }
 
-func (r *Registry) place(workspaceID, name string, number int, made *basis, actor string) (State, error) {
+func (r *Registry) place(workspaceID, name string, number int, made *basis, actor string, op Op) (State, error) {
 	held := r.find(workspaceID, name, number)
 	if held == nil {
 		return "", ErrNotFound
@@ -56,6 +56,10 @@ func (r *Registry) place(workspaceID, name string, number int, made *basis, acto
 	}
 	if !held.admits(r, actor) {
 		return "", ErrLimit
+	}
+	op.Workspace, op.Actor, op.Pool, op.Number = workspaceID, actor, name, number
+	if err := r.note(op); err != nil {
+		return "", err
 	}
 	held.writers[actor] = true
 	held.basis = made
@@ -136,5 +140,9 @@ func (r *Registry) SetMeasuredBasis(workspaceID, name string, number int, spec M
 		}
 	}
 	made.residual, made.print = IdleTarget, join(prints...)
-	return r.place(workspaceID, name, number, made, actor)
+	recorded := MeasuredBasis{ID: spec.ID, Capacity: spec.Capacity, Provenance: append([]Provenance(nil), made.provenance...)}
+	for _, target := range made.spec.Targets {
+		recorded.Targets = append(recorded.Targets, MeasuredTarget{ID: target.ID, Bearer: target.Bearer, Quantity: target.Weight, Idle: target.Idle})
+	}
+	return r.place(workspaceID, name, number, made, actor, Op{Kind: OpMeasuredBasis, Measured: &recorded})
 }

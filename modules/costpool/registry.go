@@ -76,6 +76,13 @@ type Registry struct {
 	register   map[string]*ledger
 	inventory  Inventory
 	uses       map[string]*book
+	recorder   Recorder
+	replaying  bool
+	replayAt   time.Time
+	pending    *Op
+	failed     bool
+	answers    []Answer
+	answerAt   int
 }
 
 func NewRegistry(limits Limits, profile decimal.Profile, clock func() time.Time) (*Registry, error) {
@@ -101,9 +108,14 @@ func (r *Registry) enter() bool {
 	if !r.built {
 		return false
 	}
-	if read := r.clock().UTC().Round(0); read.After(r.now) {
+	read := r.replayAt
+	if !r.replaying {
+		read = r.clock().UTC().Round(0)
+	}
+	if read.After(r.now) {
 		r.now = read
 	}
+	r.answers, r.answerAt = nil, 0
 	return true
 }
 
@@ -213,6 +225,11 @@ func (r *Registry) Open(spec Spec, actor string) (State, error) {
 	if err := r.complete(spec.WorkspaceID, spec); err != nil {
 		return "", err
 	}
+	recorded := spec
+	recorded.Covers = copyCovers(spec.Covers)
+	if err := r.note(Op{Kind: OpOpen, Workspace: spec.WorkspaceID, Actor: actor, Spec: &recorded}); err != nil {
+		return "", err
+	}
 	if pools == nil {
 		pools = map[string]*pool{}
 		r.workspaces[spec.WorkspaceID] = pools
@@ -241,6 +258,9 @@ func (r *Registry) PutAsset(workspaceID, name string, number int, spec Asset, ac
 			if !held.admits(r, actor) {
 				return "", ErrLimit
 			}
+			if err := r.note(Op{Kind: OpAsset, Workspace: workspaceID, Actor: actor, Pool: name, Number: number, Asset: spec.ID}); err != nil {
+				return "", err
+			}
 			held.writers[actor] = true
 			stated := earlier.holder.approved
 			earlier.spec.Kind, earlier.spec.Acquisition, earlier.revision = stated.record.Kind, stated.record.Cap, stated.number
@@ -263,6 +283,9 @@ func (r *Registry) PutAsset(workspaceID, name string, number int, spec Asset, ac
 	}
 	if len(held.assets) >= r.limits.Assets || !held.admits(r, actor) {
 		return "", ErrLimit
+	}
+	if err := r.note(Op{Kind: OpAsset, Workspace: workspaceID, Actor: actor, Pool: name, Number: number, Asset: spec.ID}); err != nil {
+		return "", err
 	}
 	held.writers[actor] = true
 	stated := owner.approved.record
@@ -341,6 +364,11 @@ func (r *Registry) PutComponent(workspaceID, name string, number int, spec Compo
 	if made.spec.Power != nil && made.spec.Power.Grade == Measured && !cited(made.spec.Power.Source) {
 		return "", ErrGradeUncited
 	}
+	request := made.spec
+	if request.Power != nil {
+		model := *request.Power
+		request.Power = &model
+	}
 	held := r.find(workspaceID, name, number)
 	if held == nil {
 		return "", ErrNotFound
@@ -380,6 +408,9 @@ func (r *Registry) PutComponent(workspaceID, name string, number int, spec Compo
 	}
 	if len(held.components) >= r.limits.Components || !held.admits(r, actor) {
 		return "", ErrLimit
+	}
+	if err := r.note(Op{Kind: OpComponent, Workspace: workspaceID, Actor: actor, Pool: name, Number: number, Component: &request}); err != nil {
+		return "", err
 	}
 	held.writers[actor] = true
 	held.components[spec.ID] = made
@@ -426,5 +457,7 @@ func (r *Registry) SetBasis(workspaceID, name string, number int, spec Basis, ac
 	if made.residual = residualOf(made.spec.Targets); made.residual == "" {
 		return "", ErrMSPMissing
 	}
-	return r.place(workspaceID, name, number, made, actor)
+	recorded := made.spec
+	recorded.Targets = append([]Target(nil), made.spec.Targets...)
+	return r.place(workspaceID, name, number, made, actor, Op{Kind: OpBasis, Basis: &recorded})
 }

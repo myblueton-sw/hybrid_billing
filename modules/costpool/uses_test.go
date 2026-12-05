@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sync"
 	"testing"
+	"time"
 )
 
 var (
@@ -65,10 +66,10 @@ func TestASharePerKeyHasOneUse(t *testing.T) {
 	if _, _, err := h.r.UseOf("ws1", sale); !errors.Is(err, ErrNotFound) {
 		t.Fatal("no use", err)
 	}
-	if released, err := h.r.ReleaseShares("ws1", charge, "server"); err != nil || released != 2 {
+	if released, err := h.r.ReleaseShares("ws1", charge, "server"); err != nil || len(released.Uses) != 2 || released.Actor != "server" || released.Reason != ConsumerEvent || released.Consumer != charge {
 		t.Fatal(released, err)
 	}
-	if released, err := h.r.ReleaseShares("ws1", charge, "server"); err != nil || released != 0 {
+	if released, err := h.r.ReleaseShares("ws1", charge, "server"); err != nil || len(released.Uses) != 0 {
 		t.Fatal("a repeated release", released, err)
 	}
 	taken := h.use(1, balance)
@@ -266,7 +267,41 @@ func TestTheAuditFindsBrokenUses(t *testing.T) {
 			use.Target = "t9"
 			ledger.keys[keyOf(use)] = use
 		},
-		"a proposal without uses": func(_ *harness, ledger *book) { ledger.proposals[sale] = "a" },
+		"a proposal without uses":       func(_ *harness, ledger *book) { ledger.proposals[sale] = "a" },
+		"a proposal without a proposer": func(_ *harness, ledger *book) { ledger.proposals[charge] = "" },
+		"a sequence not yet reached":    func(_ *harness, ledger *book) { ledger.consumers[charge][0].Sequence = 1 << 40 },
+		"a consumer over two versions": func(h *harness, ledger *book) {
+			h.whole(header(2, 11, 0), "500")
+			use := &Use{Pool: "dc-1", Version: 2, Start: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), End: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), Target: "t2", Consumer: charge}
+			ledger.consumers[charge] = append(ledger.consumers[charge], use)
+			ledger.keys[keyOf(use)] = use
+		},
+		"a consumer over two pools": func(h *harness, ledger *book) {
+			other := pooled(header(1, 10, 0), "dc-2")
+			if _, err := h.r.Open(other, "operator-1"); err != nil {
+				h.t.Fatal(err)
+			}
+			h.r.PutComponent("ws1", "dc-2", 1, cost("fee", Facility, "10"), "operator-1")
+			h.r.SetBasis("ws1", "dc-2", 1, shares("60", "20", "20"), "operator-1")
+			if _, err := h.r.RecordApproval("ws1", "dc-2", 1, approved); err != nil {
+				h.t.Fatal(err)
+			}
+			use := *ledger.consumers[charge][0]
+			use.Pool, use.Target = "dc-2", "t2"
+			ledger.consumers[charge] = append(ledger.consumers[charge], &use)
+			ledger.keys[keyOf(&use)] = &use
+		},
+		"targets out of order": func(h *harness, ledger *book) {
+			use := *ledger.consumers[charge][0]
+			use.Target = "t0"
+			ledger.consumers[charge] = append(ledger.consumers[charge], &use)
+			ledger.keys[keyOf(&use)] = &use
+		},
+		"a target twice": func(h *harness, ledger *book) {
+			use := *ledger.consumers[charge][0]
+			ledger.consumers[charge] = append(ledger.consumers[charge], &use)
+			ledger.keys[shareKey{target: "spare"}] = &use
+		},
 	} {
 		h := used(t)
 		h.use(1, charge, "t1")
@@ -307,4 +342,61 @@ func TestAConsumerRepeatsOnlyItsOwnUse(t *testing.T) {
 	h.whole(header(2, 11, 0), "500")
 	h.use(1, charge, "t1")
 	wantErr(t, second(h.r.UseShares("ws1", "dc-1", 2, []string{"t1"}, charge, "operator-1")), ErrConflict, "the same targets of another version")
+}
+
+func TestASupersededVersionIsWithdrawnWhileItsSuccessorIsUsed(t *testing.T) {
+	h := used(t)
+	h.fill(header(2, 10, 1), "2000")
+	h.record(2)
+	h.use(2, charge, "t1")
+	if page, _ := h.r.Uses("ws1", "dc-1", 1); len(page) != 0 {
+		t.Fatal("the superseded version holds no use")
+	}
+	if err := h.r.Withdraw("ws1", "dc-1", 1, ByOperator, "operator-1"); err != nil {
+		t.Fatalf("the superseded version is not in use: %v", err)
+	}
+	wantErr(t, h.r.Withdraw("ws1", "dc-1", 2, ByOperator, "operator-1"), ErrShareInUse, "the used successor")
+}
+
+func TestAPoolBalanceNeedsShares(t *testing.T) {
+	h := used(t)
+	held := h.r.find("ws1", "dc-1", 1)
+	kept := held.shares
+	held.shares = nil
+	wantErr(t, second(h.r.UseShares("ws1", "dc-1", 1, nil, balance, "operator-1")), ErrRejected, "a balance of no shares")
+	held.shares = kept
+	h.use(1, balance)
+}
+
+func TestTheProposerCancels(t *testing.T) {
+	h := used(t)
+	wantErr(t, h.r.CancelRelease("ws1", charge, "a"), ErrNotFound, "no use")
+	h.use(1, charge, "t1")
+	before := h.r.dump()
+	if err := h.r.CancelRelease("ws1", charge, "a"); err != nil {
+		t.Fatal("no proposal", err)
+	}
+	h.unchanged(before, "a cancel without a proposal")
+	if err := h.r.ProposeRelease("ws1", charge, gone, "a"); err != nil {
+		t.Fatal(err)
+	}
+	proposed := h.r.dump()
+	wantErr(t, h.r.CancelRelease("ws1", charge, "b"), ErrRejected, "another actor")
+	wantErr(t, h.r.CancelRelease("ws1", charge, ""), ErrInvalid, "no actor")
+	wantErr(t, h.r.CancelRelease("ws1", Consumer{}, "a"), ErrInvalid, "no consumer")
+	wantErr(t, h.r.CancelRelease("ws9", charge, "a"), ErrNotFound, "another workspace")
+	h.unchanged(proposed, "refused cancels")
+	if err := h.r.CancelRelease("ws1", charge, "a"); err != nil {
+		t.Fatal(err)
+	}
+	if _, proposer, _ := h.r.UseOf("ws1", charge); proposer != "" {
+		t.Fatal(proposer)
+	}
+	wantErr(t, second(h.r.ApproveRelease("ws1", charge, gone, "b")), ErrRejected, "a cancelled proposal")
+	if err := h.r.ProposeRelease("ws1", charge, gone, "b"); err != nil {
+		t.Fatal("another proposer after a cancel", err)
+	}
+	if release, err := h.r.ReleaseShares("ws1", charge, "server"); err != nil || release.Proposer != "b" || release.Actor != "server" || len(release.Uses) != 1 {
+		t.Fatalf("%+v %v", release, err)
+	}
 }

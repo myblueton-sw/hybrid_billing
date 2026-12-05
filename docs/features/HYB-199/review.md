@@ -1,7 +1,7 @@
 ---
 type: Review
 title: HYB-199 review and verification record
-description: Records the verification of HYB-199 steps 1 to 5, the asset register with stated depreciation and lease schedules capped by the acquisition price, single backing of an entry by current versions and an external reference unique per workspace in modules/costpool, with literal tests, property tests and hand mutants; later steps append their own sections.
+description: Records the verification of HYB-199 steps 1 to 6, the asset register with stated depreciation and lease schedules capped by the acquisition price, single backing of an entry by current versions and an external reference unique per workspace in modules/costpool, with literal tests, property tests and hand mutants; later steps append their own sections.
 status: draft
 ticket: HYB-199
 updated: 2026-12-05
@@ -407,3 +407,104 @@ Conditions for the server and step 6:
 4. The server derives the consumer kind and identifier from the actual consumer entity; only the pool balance path passes `pool_balance`.
 5. Step 6 adds a proposer cancel or drops a proposal whose facts are false at approval, and gives `ReleaseShares` a release record.
 6. Step 6 pins whole-second UTC periods in the key, one current version per period, the target order in a use, and `Sequence` as audit only.
+
+# Step 6. Journal ops and replay
+
+Author's verification on 2026-12-05, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb1996`, branch `feat/HYB-199-step6` from main `c1b75dbd`. Design: [design.md](design.md) 4.6 and 7.6, the step 1 pins and the step 5 conditions. Pattern: the HYB-215 step 3 claims journal. DBA review is required before merge.
+
+## Change
+
+- `op.go` adds `Op{Kind, At, Workspace, Actor, Pool, Number, Spec, Asset, Component, Basis, Measured, Approval, Reason, Record, Targets, Consumer, Stranded, Inventory}`, the `Recorder` port, the strict `DecodeOp`, and `ErrJournal`, `ErrNotRecorded` and `ErrConfig`.
+- Every write that changes state records one op of fourteen kinds: `open`, `asset`, `component`, `basis`, `measured_basis`, `approval`, `withdraw`, `register`, `asset_approval`, `use`, `release`, `release_proposal`, `release_approval` and `release_cancel`. A repeat or a refusal records nothing.
+- Each write is judged, then recorded, then applied. A recorder that answers `ErrNotRecorded` refuses that write and changes nothing. Any other recorder failure answers `ErrJournal`, changes nothing, and marks the registry failed, so every later write is refused `ErrJournal`. `Failed()` reports this.
+- Ops record the normalized request: whole-second UTC periods and times, sorted covers and exclusions, basis targets sorted by identifier, sorted provenance, register entries sorted by `From` with amounts and the cap as stated texts, and use targets sorted. A pool balance records no targets. The op time is the registry's time of the write, `At`.
+- Ports are not asked on replay. Each inventory answer used by `Open` or `RecordApproval` is recorded in the op's `Inventory` list in the order it was asked. On replay the answers come from the op, so the restored registry needs neither the port nor the clock. The stated release facts are recorded in `Stranded` and passed back to the same judgement on replay.
+- `Restore(ops, recorder)` runs only on a registry with no state, no failure and no recorder that has never read its clock. It replays each op through the public write with the op's time as the clock, and the write must rebuild a byte-identical op (JSON). Otherwise the restore is refused, and so it is if an op is refused, changes nothing, carries a time that is zero, not UTC or earlier than the last, or names an unknown kind. After replay it runs `audit()`, including `auditCovers` and `auditUses`. Any failure answers `ErrConfig` and marks the registry failed. The recorder is attached only after a successful restore. A registry that will never be restored attaches a recorder with `Restore(nil, recorder)`.
+- JSON names are pinned on `Spec`, `Cover`, `Component`, `Power`, `Basis`, `Target`, `MeasuredBasis`, `MeasuredTarget`, `Provenance`, `Approval`, `Document`, `Record`, `Entry`, `Consumer` and `Stranded`. Optional members are `omitzero`.
+- `audit()` also checks that the current versions of a pool do not overlap, so one version is current per period.
+- Step 5 hardening:
+  - `inUse` compares the version, so a superseded version can be withdrawn while its successor is used (F2);
+  - `UseShares` refuses an empty set of shares (F3);
+  - `auditUses` also checks one pool and one version per consumer, targets sorted and unique, `Sequence` not above the pool sequence, and a valid proposer;
+  - `CancelRelease(workspace, consumer, actor)` lets the proposer withdraw a pending proposal (another actor gets `ErrRejected`, a consumer without uses `ErrNotFound`, no proposal is a no-op);
+  - `ReleaseShares` returns a `Release` record with the actor, the reason `consumer_event`, any proposer and the released uses. `Release` gains `Actor`; a two-person release sets it to the approver.
+  - `UseShares` no longer creates a workspace's use book before judging, so a refused use leaves no state.
+- `UseInventory` no longer reads the clock, so it can be called before `Restore`.
+
+## Verification
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l modules/costpool` | empty |
+| `go vet ./modules/costpool/` | pass |
+| `GOOS=linux GOARCH=386 go vet ./modules/costpool/` | pass |
+| `go test -race -count=1 ./modules/costpool/` | pass |
+| `git diff --check` | clean |
+
+Tests:
+
+- **Format pins:** `TestOpFormatPins` pins the JSON of the first op of each of the fourteen kinds, live and after a decode and encode. `TestMemberFormatPins` pins a direct power component, a model without a source, a plain component, a whole-source cover, a spec without covers, a basis, the entry key `(asset, From)` and the `operator_attested` label. `DecodeOp` refuses unknown members and trailing data.
+- **Replay equals live everywhere:** every test harness, and every registry of the random model histories, journals all writes. At the end of each test whose live state passes the audit, the journal is decoded, restored into a fresh registry, and its full state dump must equal the live one. This covers every unit and property test of the package.
+- **Prefixes and corruption:** `TestRandomHistoriesRestoreFromAnyPrefix` runs 4,000 seeded model histories of 30 steps. A prefix cut at a random step restores to exactly the live state at that step. One corruption per history (another actor, a repeated op, or a version number moved) is refused `ErrConfig`.
+- **Restore without ports or clock:** every op kind restores with a clock and an inventory that are never called, and `Covered` answers as live.
+- **Broken journals:** a dropped registration, a repeated op, earlier, zero and zoned times, an unknown kind, each kind without its payload, another workspace, missing, changed, extra or misattributed inventory answers, false release facts, another approver, an unknown withdraw reason, an `msp` share in a use and another use time are all refused `ErrConfig`. Swapping two ops with different times never restores the same state.
+- **Crafted invariant breaks:** appended to a valid journal, each crafted stream is refused `ErrConfig`. The streams cover a second use of a share, a use of an `msp` share, withdrawal of a used version, an overlapping current version, an entry backing two versions, an entry over the cap, an external reference twice, an asset in another pool, a cover in two pools, a cited entry of another period and a release approved by its proposer.
+- **Recorded before applied:** for every op of the every-kind journal, a recorder refusal leaves the state unchanged. `ErrNotRecorded` leaves the registry open and the retry records once. Any other failure answers `ErrJournal`, fails the registry and refuses the retry.
+- **Preconditions:** a second restore, a restore after a read, after a write or after a registration, a nil or typed-nil recorder and a nil registry are refused. Repeats record nothing. A recorder that mutates its op cannot change the registry.
+
+Hand mutants (48, 45 killed, 3 equivalent). They cover:
+- the op time, recorded answers, the byte comparison, a failed registry, `ErrNotRecorded`, a kept failure and strict decoding;
+- the answer source, consumption and record, the port without answers, and the port or clock used on replay;
+- the restore preconditions (recorder, pools, register, reads), halting and each time and refusal rule;
+- the payload checks, the copies of covers and power in an op;
+- `inUse` and the version, the empty balance, the stored book, a release of nothing, the release proposer, a repeated proposal, and cancel without a proposal, by another actor, keeping the proposal or for a consumer without uses;
+- each new audit check, the op kind and an unbuilt registry.
+
+The three survivors are equivalent:
+- the audit after replay removed, because every invariant is also judged during replay (deviation 5);
+- the earlier-time check removed, because the rebuilt op then fails the byte comparison (deviation 4);
+- `<=` relaxed to `<` in the target order of a consumer, because a repeated target shares one key, which the key check refuses.
+
+Simplified after mutants: a separate mismatch flag, a `restored` flag and a rounding comparison of the op time were removed. Each was unreachable, because the write's error, the attached recorder or failure, and `Round(0)` already decide those cases.
+
+## Deviations and limitations
+
+1. `Restore(nil, recorder)` is how a new registry attaches its recorder, as in claims. There is no separate `UseRecorder`.
+2. Ops record the normalized request rather than the caller's text. For a register op the step 1 pin holds: entries sorted by `From`, whole-second UTC times, and amounts as stated.
+3. The used set, revision states (`Replaced`, `Retired`), sequences, shares and figures are not recorded; they are rebuilt by replay, as the step 1 pin requires.
+4. `Restore` checks that op times do not go backwards. Since the registry's time never goes backwards and the op time is rebuilt from it, an earlier time would also fail the byte comparison; the explicit check names the cause.
+5. The audit after replay is defence in depth: every invariant is also judged by the writes during replay, so no journal accepted by the judgements has been found that the audit refuses.
+6. `CancelRelease` is proposer-only. A proposal left by a departed proposer is removed by the consumer's own release.
+7. The design's 4.6 invariant "an asset belongs to one pool" holds through the register's pool identity and `asset_in_other_pool`; the audit checks it as in step 1.
+
+## Public contract of step 6
+
+- `modules/costpool`:
+  - `Op`, the fourteen `Op*` kind constants, `Answer`, `Recorder`, `DecodeOp`, `Restore`, `Failed`, `CancelRelease` and `ConsumerEvent` (`consumer_event`);
+  - `ErrJournal`, `ErrNotRecorded` and `ErrConfig`;
+  - JSON tags on the request types listed above. These are new: no JSON encoding of these types existed.
+- Breaking:
+  - `ReleaseShares` returns `(Release, error)` instead of `(int, error)`;
+  - `Release` gains `Actor`.
+- Behaviour changes:
+  - a superseded version whose successor is used may be withdrawn;
+  - a write after a journal failure is refused `ErrJournal`.
+
+## Conditions carried forward
+
+- Step 8a: the server recorder writes before memory changes and stops writes (503) on a failed append. It restores with the stored journal before serving, and binds `Inventory`; the journal carries the answers.
+- Steps 9a and 11: `CancelRelease` is wired with the proposer's right; `ReleaseShares` keeps the step 5 condition 1.
+
+## Step 6 review outcome
+
+Independent DBA and financial review of 9cf7b6a2: APPROVE WITH CONDITIONS, no pre-merge change. All 14 writes are judged, recorded and then applied; recorded inventory answers are complete and faithful, so a replayed answer cannot differ from the one judged live; replay reads neither the clock nor the port; failure is fail-closed as in the claims journal. The step 5 conditions S2, S5, the release record and the hardening are met; S1, S3 and S4 stay with the server. The three survivors are equivalent and the post-replay audit stays as a regression guard.
+
+Conditions for step 8a:
+
+1. `ReleaseShares` is called only from the consumer's own void path inside the same domain-locked command that reverses its entry, with the rights check there; the returned `Release` record is persisted or shown in the audit view.
+2. At startup `UseInventory`, then `Restore(ops, recorder)` with a non-nil recorder even for an empty journal, before any read or write; after `ErrConfig` or `Failed()` reads and writes answer 503.
+3. The recorder uses `appendjournal` with `DropTorn`, `DecodeOp` and a kind check, appends and syncs synchronously with no callback and no retry, admits the largest op the limits permit (covers with full host lists, a record with every entry), refuses before writing as `ErrNotRecorded`, and reports `ErrJournal` as an unknown outcome.
+4. The server computes the stranded facts at propose and approve under the domain lock for the same workspace and the session human, derives the consumer from the real entity, and maps `share_in_use`, `invalid_stage`, `self_approval_denied` and a non-proposer cancel.
+5. Inventory answers are frozen into the journal as point-in-time evidence; a later inventory change does not alter restored pools.
+6. Settings refuse limits below what the journal holds.
+7. A command writing costpool together with another journal keeps one journal order under the domain lock.

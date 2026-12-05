@@ -17,6 +17,7 @@ type Period struct {
 	commitment Commitment
 	month      string
 	revision   int
+	versions   []VersionStamp
 	facts      Facts
 	digest     string
 }
@@ -25,6 +26,7 @@ type PeriodView struct {
 	Commitment Commitment
 	Month      string
 	Revision   int
+	Versions   []VersionStamp
 	Facts      Facts
 	Digest     string
 }
@@ -32,7 +34,7 @@ type PeriodView struct {
 func (p Period) View() PeriodView {
 	facts := p.facts
 	facts.Lines = append([]Line{}, p.facts.Lines...)
-	return PeriodView{Commitment: p.commitment, Month: p.month, Revision: p.revision, Facts: facts, Digest: p.digest}
+	return PeriodView{Commitment: p.commitment, Month: p.month, Revision: p.revision, Versions: append([]VersionStamp{}, p.versions...), Facts: facts, Digest: p.digest}
 }
 
 type printer struct{ sum hash.Hash }
@@ -64,8 +66,12 @@ func (p printer) commitment(c Commitment) {
 	p.fields(c.ID, c.Provider, c.PayerAccount, c.Kind, c.Currency, c.First, c.Last, c.Payment, c.Prepaid, c.Quantum, c.Recovery)
 }
 
-func periodDigest(workspace string, c Commitment, month string, number int, facts Facts) string {
-	p := newPrinter(periodLabel)
+func periodDigest(workspace string, c Commitment, month string, number int, facts Facts, versions []VersionStamp) string {
+	label := periodLabel
+	if !onlyFirst(versions) {
+		label = periodLabelV2
+	}
+	p := newPrinter(label)
 	p.field(workspace)
 	p.commitment(c)
 	p.field(month)
@@ -74,6 +80,13 @@ func periodDigest(workspace string, c Commitment, month string, number int, fact
 	p.number(len(facts.Lines))
 	for _, line := range facts.Lines {
 		p.fields(line.Source, line.Kind, line.Commitment, line.Account, line.Recurring, line.Amortized, line.List)
+	}
+	if !onlyFirst(versions) {
+		p.number(len(versions))
+		for _, stamp := range versions {
+			p.number(stamp.Number)
+			p.field(stamp.Digest)
+		}
 	}
 	return p.hex()
 }

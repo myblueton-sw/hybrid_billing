@@ -104,3 +104,103 @@ Carried forward:
 2. Step 3: the usage-key index with an equivalence test against a scan.
 3. Step 5b: the payer-month index with an equivalence test against a scan.
 4. Step 6: `Restore` and audit hold every space lock or run before the registry is shared.
+
+### Step 2
+
+Branch `feat/HYB-211-step2` from main `01c5de84`. Review class: financial, public contract. Change review: not yet held.
+
+Root decision on the source-index key: the index stays keyed on (provider, identity payer account, source), and the identity payer is `Commitment.PayerAccount` (`modules/commitment/index.go:9`), never the payer of the version in force. A moved commitment therefore keeps one key across the move. P4 in `design.md` is narrowed to "per (provider, identity payer account)". `TestAMovedCommitmentKeepsOneSourceKey` (`version_test.go:481`) shows a source written before a move and repeated after it holds `duplicate_source`, while the same source under another identity payer does not.
+
+| Condition | Evidence | Status |
+| --- | --- | --- |
+| Versions are two-person (R5) | `ApproveVersion` refuses the author as approver with `rejected` (`version.go:240`). Number n + 1 needs an effective n, `From` is after the previous `From`, and one proposal is pending at a time. An identical repeat writes nothing; anything else is `conflict` (`version_test.go:41`, `:124`) | Met |
+| Move payer and exchange counterpart in the same workspace, `not_found` otherwise | A new payer must already be a payer of a commitment of the same provider in the workspace (`version.go:191`); the counterpart is looked up in the workspace (`version.go:195`). A payer or counterpart known only in another workspace, or a payer under another provider, answers `not_found` (`version_test.go:220`) | Met |
+| Exchange and move race with real versions | Approving an exchange races a seal of either commitment and a record after the exchange day; approving a move races a seal of the move month and a version of another commitment. Every concurrent outcome equals one of the two sequential orders (`version_test.go:519`, `:553`) | Met |
+| Union scope only within one payer | Used lines are checked against the union of the scopes in force per payer, and each payer's union must cover the account (`version.go:334`). A narrowed scope within one payer accepts the month of the change, and a move with a narrowed scope holds `scope_mismatch` (`version_test.go:332`) | Met |
+| `payer_moved_in_month` alone and in order | Two payers in force in a month add the reason (`version.go:359`). It is tested alone, with moves on the first and last day of a month (`version_test.go:176`), and in order after the existing four and `scope_mismatch` (`version_test.go:362`) | Met |
+| Cancellation 2027-03-14 refuses April and accepts a March correction | `RecordPeriod` refuses months after the end month of the version in force (`registry.go:236`). A month written before the cancellation holds `outside_term` at seal (`version_test.go:251`) | Met |
+| Exchange links both commitments | On approval the counterpart lists the old commitment in `ExchangedFrom` (`version.go:240`). Another provider or currency is `rejected` (`version_test.go:290`) | Met |
+| v1 bytes pinned and v2 changes with every field | `TestVersionDigestsAndThePeriodPrint` (`version_test.go:396`) pins the main `01c5de84` digest `6481800782eb...eaed1` of the example period, computed from a copy of main's code. The v2 label is used only for a version above 1 (`period.go:71`, `:84`), and every version field changes the version digest | Met |
+
+Deviations, for the change review:
+
+- Only the version members that step 2 needs are present: `Number`, `From`, `Payer`, `Scope`, `Accounts`, `End`, `State`, `Exchange` and `Author`. `Start`, `RecoveredCustomers` and `Purchase` are left to the steps that read them; new members are added with `omitzero` encodings in step 6.
+- The v2 print carries the version number and version digest. Usage keys, adjustments, `Remaining` and source references join it in the steps that add them (3 and later), so the v2 label is now set only by a version above 1.
+- The payer-month index stays deferred to step 5b (step 1 outcome, carried item 3). "A move puts the month into both payers' indexes" is shown through the versions in force per month (`version.go:295`, `version_test.go:176`), which the index will be checked against.
+- The two-person assignment that clears `payer_moved_in_month` belongs to dismissals (4.6). The `exchange_out` and `exchange_in` adjustments belong to step 3. `source_incomplete` and `prepaid_balance_differs` belong to their own steps.
+- `WithdrawVersion` lets the author withdraw a pending proposal so a refused or mistaken proposal does not block the commitment. The withdrawn number may be proposed again, and withdrawals count against the 1,000-version bound.
+
+Mutation pass by hand (`go test -race -count=1` per mutant), 44 mutants:
+
+- The first pass killed 41 of 45. Three survivors needed tests:
+  - accepting a version after a cancellation whose `End` is after its `From`;
+  - an active version that shortens `End`;
+  - `From` equal to the last day of a month in `inForce`.
+- The fourth survivor, `From > last.End`, was redundant with the form check and `End <= last.End`, so the clause was removed and its mutant dropped.
+- A second pass of the five changed points killed all five.
+- The killed mutants cover:
+  - self approval;
+  - number, gap and `From` order;
+  - the same-workspace payer and counterpart;
+  - provider and currency of the counterpart;
+  - the exchange link;
+  - author-only withdrawal;
+  - identical-repeat checks;
+  - every form rule;
+  - the end month at record;
+  - seal reasons dropped;
+  - grouping of scopes per payer;
+  - shared-scope coverage;
+  - unused lines;
+  - the v2 label, number and digest;
+  - version digest fields;
+  - the month's last day;
+  - the version bound.
+
+## Step 2 review outcome
+
+Independent financial and public-contract review of the step 2 wip commit: CHANGES REQUIRED. In both findings (B1, B2), a sealed month stayed billable after a version changed what governs it. Corrections 1 to 3 are applied:
+
+1. **The versions in force are stamped.** `RecordPeriod` stores on each revision the number and digest of every version in force in the month (`registry.go:261`, `version.go:310`). The v2 period print ends with the count, then each version's number and digest (`period.go:84`). `commitment_period_v2` is used whenever the set is not exactly version 1 (`version.go:332`, `period.go:71`), so the v1 pin holds. Test: `TestVersionDigestsAndThePeriodPrint` (`version_test.go:396`) checks a month with versions 1 and 2, a month with version 2 alone, a version 1 month in v1 bytes, and that every count, number, digest and byte boundary changes the print.
+2. **A version change re-opens the month.** `Seal` refuses with `ErrConflict` when the versions in force differ from the revision's stamp (`registry.go:319`); the caller records revision n + 1. A sealed revision is still returned unchanged on a repeated seal. `Current` reads `version_changed` when the highest revision's stamp differs (`registry.go:384`). Test: `TestAChangedVersionReopensASealedMonth` (`version_test.go:610`):
+   - It seals March 2027, then approves either a scope narrowed from 2027-03-10 or a payer move from 2027-03-10.
+   - March and an unsealed April read `version_changed`. Sealing April's revision 1 is a `conflict`. February is unchanged and seals.
+   - Revision 2 of the move holds `payer_moved_in_month` in March.
+   - Revision 2 of the narrowed scope holds `scope_mismatch` in April. In March it seals, because the union within one payer still covers the month.
+3. **Months outside the term read `outside_term`.** `Current` reads `outside_term` when the month is before `First` or after the end month of the version in force, whatever the revision says (`registry.go:382`, `version.go:330`). `inForce` skips a version whose `End` is before the first day of the month (`version.go:299`). A revision outside the term is still judged at `Seal` and holds `outside_term`, without the stamp conflict, so the reason stays reachable. Test: `TestAMonthAfterACancellationReadsOutsideTerm` (`version_test.go:653`) seals May, approves a cancellation ending 2027-03-14, and reads May `outside_term` and March `version_changed`; a March correction then seals.
+
+Public contract additions:
+
+- `Current` states `version_changed` and `outside_term`.
+- `ProposeVersion`, `ApproveVersion`, `WithdrawVersion`, and the `Versions` read with `VersionsView`, `VersionView` and `VersionStamp`.
+- `PeriodView.Versions`, which replaces the single version number and digest.
+
+Deviations accepted: 1, 2 (replaced by correction 1), 3, 4 and 5. Deviation 6 (`knownPayer`) stands for now. Step 8 replaces it with the relationships payer check through the Accounts port (`not_found` otherwise), with a test that a new payer in the workspace with no commitment yet is accepted.
+
+Mutation pass on the corrected points, 17 mutants, 16 killed. The killed mutants cover:
+
+- the `End` skip in `inForce`;
+- the stamp length check;
+- `onlyFirst` loosened two ways;
+- `outsideTerm` on `Last`;
+- the seal conflict dropped or applied outside the term;
+- either `Current` state dropped;
+- a stamp taken from another month;
+- the view's versions dropped;
+- the label, count, number and digest of the v2 print.
+
+The survivor compares stamps by number only. It is equivalent: stamps are taken only from effective versions, which never change, so one number always has one digest in a commitment.
+
+Carried forward:
+
+1. Step 3: an exchange counterpart must be `active` when the exchange is approved and must not exchange back into its source, so no cycles. P5 pairs per source.
+2. Step 5b:
+   - Consumers read only revisions whose `Current` is `sealed`, never `version_changed` or `outside_term`.
+   - An approved version marks stale the released snapshots of every month whose in-force set it changes.
+   - Clearing `payer_moved_in_month` assigns the month to one payer, after which `scope_mismatch` is judged against that payer's versions only.
+
+### Step 2 re-review outcome
+
+Bounded re-review of 2ce5f1a8..4a6bbab4: PASS. Corrections 1 to 3 close B1 and B2. The narrowed-scope behaviour (March seals under the union of versions 1 and 2 of one payer, April holds `scope_mismatch`) is correct under R5 and accepted as a root default with the risk recorded in Q4. Judging and holding a month outside the term is accepted. The stamp-by-number survivor is equivalent.
+
+Addition to carried-forward item 2 (step 5b): the payer-month read and the snapshot mark a month `version_changed_in_month` when more than one version of one payer is in force in it (R5 union, Q4); the marker is part of the snapshot digest.

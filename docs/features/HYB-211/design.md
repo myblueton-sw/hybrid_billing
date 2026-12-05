@@ -288,7 +288,7 @@ A held snapshot is stored with every reason, so the screen lists all blockers at
 | P1b | Credit conservation: Σ unattributed credits + Σ applied credits = Σ credit adjustments of the revision, exactly. Sale rounding is not part of P1a or P1b; it is P6 |
 | P2 | Prepaid: for every commitment, Σ amortized over current revisions ≤ purchase + `exchange_in` − refunds − `exchange_out`; equality at the last term month, or at the end month of a cancellation, when the snapshot is complete |
 | P3 | Recovery: Σ approved recovery ≤ purchase + `exchange_in`; no customer in `RecoveredCustomers` is charged an amortized part; customers outside it are |
-| P4 | Coverage: in a complete snapshot, for every usage key, Σ covered list ≤ the row's list; each source identifier and each adjustment source is current in at most one period of the workspace; each used line and each unused line of a commitment-month is allocated in at most one released snapshot of the workspace |
+| P4 | Coverage: in a complete snapshot, for every usage key, Σ covered list ≤ the row's list; each source identifier and each adjustment source is current in at most one period of the workspace per (provider, identity payer account); each used line and each unused line of a commitment-month is allocated in at most one released snapshot of the workspace |
 | P5 | Exchange: Σ `exchange_out` of a commitment = Σ `exchange_in` of its counterparts, per source |
 | P6 | Rounding: each charge is within one quantum of its exact value; |RoundingDifference| ≤ priced customers × quantum |
 | P7 | Order independence: allocation, sale, snapshot digest and indexes are independent of input order |

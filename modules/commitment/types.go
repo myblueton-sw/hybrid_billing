@@ -19,6 +19,7 @@ const (
 	maxNumberBytes    = 64
 	defaultWorkspaces = 1000
 	periodLabel       = "commitment_period_v1"
+	periodLabelV2     = "commitment_period_v2"
 	attributionLbl    = "commitment_attribution_v1"
 	allocPolicyLbl    = "commitment_allocation_policy_v1"
 	salePolicyLbl     = "commitment_sale_policy_v1"

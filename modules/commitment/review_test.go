@@ -132,7 +132,7 @@ func TestLimitsOfThePureFunctions(t *testing.T) {
 func TestThePeriodDigestCoversEveryField(t *testing.T) {
 	c := commitmentOf("c1", PaymentPartial, "10", RecoveryCharged)
 	facts := Facts{Recurring: "3", Amortized: "1", Lines: []Line{used("a", "acct-a", "1", "1", "5"), unused("b", "2", "0")}}
-	base := periodDigest("ws", c, "2026-01", 1, facts)
+	base := periodDigest("ws", c, "2026-01", 1, facts, []VersionStamp{{Number: 1, Digest: "d"}})
 	seen := map[string]string{base: "base"}
 	variants := map[string]func(*Commitment, *Facts, *string, *int, *string){
 		"workspace":            func(c *Commitment, f *Facts, m *string, n *int, w *string) { *w = "ws2" },
@@ -164,7 +164,7 @@ func TestThePeriodDigestCoversEveryField(t *testing.T) {
 	for name, change := range variants {
 		cc, ff, month, number, ws := c, Facts{Recurring: facts.Recurring, Amortized: facts.Amortized, Lines: append([]Line{}, facts.Lines...)}, "2026-01", 1, "ws"
 		change(&cc, &ff, &month, &number, &ws)
-		got := periodDigest(ws, cc, month, number, ff)
+		got := periodDigest(ws, cc, month, number, ff, []VersionStamp{{Number: 1, Digest: "d"}})
 		if earlier, ok := seen[got]; ok {
 			t.Errorf("%s has the digest of %s", name, earlier)
 		}

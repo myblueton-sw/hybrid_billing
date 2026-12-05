@@ -12,6 +12,7 @@ import (
 
 type revision struct {
 	number    int
+	versions  []VersionStamp
 	facts     Facts
 	state     string
 	reasons   []string
@@ -37,8 +38,12 @@ func (p *period) lastSealed() *revision {
 }
 
 type stored struct {
-	c       Commitment
-	periods map[string]*period
+	c             Commitment
+	periods       map[string]*period
+	versions      []*versionRecord
+	pending       *versionRecord
+	withdrawn     int
+	exchangedFrom []string
 }
 
 type space struct {
@@ -145,7 +150,7 @@ func (r *Registry) RecordCommitment(workspace string, c Commitment) (Commitment,
 	if len(s.commitments) >= r.limits.Commitments {
 		return Commitment{}, ErrLimit
 	}
-	s.commitments[c.ID] = &stored{c: c, periods: map[string]*period{}}
+	s.commitments[c.ID] = &stored{c: c, periods: map[string]*period{}, versions: []*versionRecord{firstVersion(workspace, c)}}
 	return c, nil
 }
 
@@ -228,7 +233,7 @@ func (r *Registry) RecordPeriod(workspace, id, month string, number int, facts F
 		}
 		return viewRevision(existing), nil
 	}
-	if number > count+1 || month < st.c.First || month > st.c.Last {
+	if number > count+1 || month < st.c.First || month > st.endMonth() {
 		return RevisionState{}, ErrRejected
 	}
 	if st.c.Payment == PaymentNone {
@@ -253,8 +258,8 @@ func (r *Registry) RecordPeriod(workspace, id, month string, number int, facts F
 			earlier.state = StateSuperseded
 		}
 	}
-	rev := &revision{number: number, facts: canonical, state: StateWritten, writtenAt: now, reasons: []string{}}
-	rev.digest = periodDigest(workspace, st.c, month, number, canonical)
+	rev := &revision{number: number, versions: st.stamps(month), facts: canonical, state: StateWritten, writtenAt: now, reasons: []string{}}
+	rev.digest = periodDigest(workspace, st.c, month, number, canonical, rev.versions)
 	p.revisions = append(p.revisions, rev)
 	s.reindex(st, p)
 	return viewRevision(rev), nil
@@ -311,6 +316,9 @@ func (r *Registry) Seal(workspace, id, month string, number int) (RevisionState,
 	if rev.state == StateSealed {
 		return viewRevision(rev), nil
 	}
+	if !st.outsideTerm(month) && !sameStamps(rev.versions, st.stamps(month)) {
+		return RevisionState{}, ErrConflict
+	}
 	reasons := []string{}
 	for _, line := range rev.facts.Lines {
 		if line.Commitment != id {
@@ -342,6 +350,7 @@ func (r *Registry) Seal(workspace, id, month string, number int) (RevisionState,
 	if r.sum(st.c.Prepaid).Less(r.sum(counted...)) {
 		reasons = append(reasons, ReasonPrepaidExceeded)
 	}
+	reasons = append(reasons, st.termReasons(month, rev.facts.Lines)...)
 	rev.reasons, rev.judgedAt, rev.state = reasons, now, StateSealed
 	if len(reasons) > 0 {
 		rev.state = StateHeld
@@ -369,10 +378,14 @@ func (r *Registry) Current(workspace, id, month string) (CurrentView, error) {
 	}
 	top := p.highest()
 	state := CurrentNotJudged
-	switch top.state {
-	case StateSealed:
+	switch {
+	case st.outsideTerm(month):
+		state = CurrentOutsideTerm
+	case !sameStamps(top.versions, st.stamps(month)):
+		state = CurrentVersionChanged
+	case top.state == StateSealed:
 		state = CurrentSealed
-	case StateHeld:
+	case top.state == StateHeld:
 		state = CurrentCorrectionHeld
 	}
 	return CurrentView{State: state, Revision: top.number, Digest: top.digest}, nil
@@ -425,7 +438,7 @@ func (r *Registry) Revision(workspace, id, month string, number int) (Period, er
 	}
 	facts := rev.facts
 	facts.Lines = append([]Line{}, rev.facts.Lines...)
-	return Period{made: true, profile: r.profile, limits: r.limits, commitment: st.c, month: month, revision: number, facts: facts, digest: rev.digest}, nil
+	return Period{made: true, profile: r.profile, limits: r.limits, commitment: st.c, month: month, revision: number, versions: append([]VersionStamp{}, rev.versions...), facts: facts, digest: rev.digest}, nil
 }
 
 func (r *Registry) Commitment(workspace, id string) (Commitment, error) {

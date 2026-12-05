@@ -102,12 +102,16 @@ type Line struct {
 	Recurring  string
 	Amortized  string
 	List       string
+	Usage      string
 }
 
 type Facts struct {
-	Recurring string
-	Amortized string
-	Lines     []Line
+	Recurring   string
+	Amortized   string
+	Lines       []Line
+	Adjustments []Adjustment
+	Remaining   string
+	Source      SourceRef
 }
 
 type RevisionState struct {

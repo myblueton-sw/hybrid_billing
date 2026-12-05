@@ -32,8 +32,7 @@ type PeriodView struct {
 }
 
 func (p Period) View() PeriodView {
-	facts := p.facts
-	facts.Lines = append([]Line{}, p.facts.Lines...)
+	facts := copyFacts(p.facts)
 	return PeriodView{Commitment: p.commitment, Month: p.month, Revision: p.revision, Versions: append([]VersionStamp{}, p.versions...), Facts: facts, Digest: p.digest}
 }
 
@@ -67,8 +66,9 @@ func (p printer) commitment(c Commitment) {
 }
 
 func periodDigest(workspace string, c Commitment, month string, number int, facts Facts, versions []VersionStamp) string {
+	v2 := !onlyFirst(versions) || facts.extended()
 	label := periodLabel
-	if !onlyFirst(versions) {
+	if v2 {
 		label = periodLabelV2
 	}
 	p := newPrinter(label)
@@ -81,11 +81,25 @@ func periodDigest(workspace string, c Commitment, month string, number int, fact
 	for _, line := range facts.Lines {
 		p.fields(line.Source, line.Kind, line.Commitment, line.Account, line.Recurring, line.Amortized, line.List)
 	}
-	if !onlyFirst(versions) {
+	if v2 {
 		p.number(len(versions))
 		for _, stamp := range versions {
 			p.number(stamp.Number)
 			p.field(stamp.Digest)
+		}
+		p.fields(facts.Source.CountKey, facts.Source.Run, facts.Source.Manifest)
+		p.number(len(facts.Lines))
+		for _, line := range facts.Lines {
+			p.field(line.Usage)
+		}
+		p.number(len(facts.Adjustments))
+		for _, a := range facts.Adjustments {
+			p.fields(a.Source, a.Kind, a.Part, a.Amount, a.Line, a.Counterpart)
+		}
+		if facts.Remaining == "" {
+			p.fields(NotProvidedBySource, "")
+		} else {
+			p.fields(StatedProvided, facts.Remaining)
 		}
 	}
 	return p.hex()

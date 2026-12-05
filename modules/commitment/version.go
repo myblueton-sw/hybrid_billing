@@ -196,7 +196,7 @@ func (r *Registry) ProposeVersion(workspace, id string, v Version) (VersionView,
 		if err != nil {
 			return VersionView{}, err
 		}
-		if counterpart.c.Provider != st.c.Provider || counterpart.c.Currency != st.c.Currency {
+		if counterpart.c.Provider != st.c.Provider || counterpart.c.Currency != st.c.Currency || counterpart.current().v.State != TermActive {
 			return VersionView{}, ErrRejected
 		}
 	}
@@ -230,6 +230,9 @@ func (r *Registry) ApproveVersion(workspace, id string, number int, approver str
 		return VersionView{}, ErrNotFound
 	}
 	if st.pending.v.Author == approver {
+		return VersionView{}, ErrRejected
+	}
+	if st.pending.v.State == TermExchanged && s.commitments[st.pending.v.Exchange].current().v.State != TermActive {
 		return VersionView{}, ErrRejected
 	}
 	record := st.pending

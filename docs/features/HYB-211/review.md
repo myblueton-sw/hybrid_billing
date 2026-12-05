@@ -204,3 +204,88 @@ Carried forward:
 Bounded re-review of 2ce5f1a8..4a6bbab4: PASS. Corrections 1 to 3 close B1 and B2. The narrowed-scope behaviour (March seals under the union of versions 1 and 2 of one payer, April holds `scope_mismatch`) is correct under R5 and accepted as a root default with the risk recorded in Q4. Judging and holding a month outside the term is accepted. The stamp-by-number survivor is equivalent.
 
 Addition to carried-forward item 2 (step 5b): the payer-month read and the snapshot mark a month `version_changed_in_month` when more than one version of one payer is in force in it (R5 union, Q4); the marker is part of the snapshot digest.
+
+### Step 3
+
+Branch `feat/HYB-211-step3` from main `97615d4b`. Review class: financial, public contract. Change review: not yet held.
+
+| Condition | Evidence | Status |
+| --- | --- | --- |
+| A credit never carries part `prepaid` | Allowed parts per kind: credits `recurring` or `amortized`; refunds and exchanges `prepaid` only (`modules/commitment/facts.go:22`). Any other pair is `ErrInvalid` (`facts_test.go:37`) | Met |
+| P2 equality at the last term month and at a cancellation end month | `PrepaidBalance` returns the end month of the version in force, whether every term month has a sealed highest revision (`Complete`), and the closing computed balance (`prepaid.go:81`). Closing is 0 at 2026-12 over a full term (`facts_test.go:145`) and at the end month 2027-03 of a cancellation on 2027-03-14; it is 10 when March is short (`exchange_test.go:156`) | Met |
+| `exchange_in` and `exchange_out` pair only within one workspace | At record, a counterpart missing from the workspace or only in another workspace is `not_found`; a counterpart the commitment is not linked to by an effective exchange version (out) or `ExchangedFrom` (in) is `rejected`; the commitment itself is `invalid` (`facts.go:154`, `registry.go:204`, `exchange_test.go:21`) | Met |
+| Exchange counterpart `active` at approval, no cycles, P5 per source | Propose and approve refuse a counterpart whose version in force is not `active` (`version.go:199`, `:235`). An exchanged commitment is never active, so a back-exchange and a cycle of three are refused (`exchange_test.go:117`). `exchange_unpaired` holds each side whose exchange source has no partner of the opposite kind with the same source and amount that names it back (`facts.go:177`, `exchange_test.go:67`, `:89`) | Met |
+| The usage-key index equals a scan | `usages` is rebuilt with the source index in the same critical section (`index.go:72`). `TestTheUsageIndexEqualsTheScan` (`prepaid_property_test.go:194`, 800 rounds, seed 2114) compares it after every step with a scan of the highest and last sealed revisions, including revisions without keys. The P8 test (`index_test.go:97`) now covers adjustment sources too | Met |
+| A missing provider statement is never 0 (R11) | An absent `Remaining` reads `not_provided_by_source` with an empty stated value and no difference; a stated 0 reads `provided` (`prepaid.go:108`, `:111`, `facts_test.go:145`). The v2 print keeps absent and 0 apart (`exchange_test.go:192`) | Met |
+| Adjustment sources unique in the workspace (R9) | Adjustment keys are (provider, role, source) with no payer, so a credit or refund source repeated in any period of the workspace holds `duplicate_source`, across identity payers too. Exchange out and exchange in are their own roles, so a pair shares a source (`index.go:20`, `facts_test.go:217`) | Met |
+
+Root decisions in this step, for the change review:
+
+1. **Adjustment key.** Adjustment sources are unique per provider in the workspace, which is stricter than P4's per (provider, identity payer) for lines. A line and an adjustment may share a source string, because they are different provider documents.
+2. **Usage key index.** Keyed by (provider, month, usage key), not by payer. One key in used lines of several commitments under distinct sources is accepted at seal (`facts_test.go:253`); `over_covered` is judged at snapshot (step 5).
+3. **When usage keys are required.** `Line.Usage` is required on used lines when the facts carry adjustments, `Remaining`, a source reference or any usage key (`facts.go:52`). v1 facts without them stay valid, and they keep v1 bytes unless the version set says otherwise.
+4. **Credits.** A credit may name a used line of the same revision (`Line`); refunds and exchanges name no line. Credits are stored, indexed and printed only. Allocation (R10, P1b) is step 4.
+5. **Prepaid terms.** `prepaid_exceeded` sums, per month, the larger net of the highest and last sealed revisions, where net = amortized + refunds + exchange out − exchange in. This extends the HB-210 rule; months outside the term are not counted, so a month recorded before a cancellation cannot block the months that are still in the term (`prepaid.go:56`). `prepaid_balance_differs` compares the stated `Remaining` with purchase − Σ net up to the month, using the last sealed revision of earlier months, or the highest when none is sealed (`prepaid.go:68`). `PrepaidBalance` uses the same current revision and marks each month `Sealed`.
+6. **v2 print.** After the version stamps, the v2 print adds:
+   - the source reference;
+   - one usage key per line;
+   - the adjustments, in source order;
+   - the stated state, then the value.
+
+   The step 2 v2 test pin was updated to this layout. v1 bytes are unchanged.
+7. **`Facts.Source` is recorded, but not yet checked.** `source_incomplete` (R4) needs the completeness port and comes with it.
+
+Public contract additions:
+
+- `Line.Usage`.
+- `Facts.Adjustments`, `Facts.Remaining` and `Facts.Source`.
+- `Adjustment` and `SourceRef`.
+- The kind and part constants.
+- The seal reasons `exchange_unpaired` and `prepaid_balance_differs`, which come after `payer_moved_in_month` in that order.
+- `PrepaidBalance`, with `PrepaidView` and `PrepaidMonth`.
+
+Mutation pass by hand (`go test -race -count=1` per mutant):
+
+- **First pass:** 83 mutants, 72 killed.
+- **Simplified code (4 survivors):** these four were equivalent, so I removed the redundant code and the mutants no longer apply:
+  - the usage check on non-extended facts;
+  - the state test beside the exchange link;
+  - the exchange-in kind test;
+  - the line role, since lines carry a payer and adjustments do not.
+- **New tests (the other 7 survivors):**
+  - each of the three extended triggers on its own;
+  - the run of a source reference;
+  - the counterpart named back by the partner;
+  - lines without usage keys in the usage index;
+  - a term that crosses a year.
+- **Second pass:** 10 mutants (the seven above plus three on the simplified code), all killed.
+- **Final result:** 79 of 79 applicable mutants killed.
+
+Property tests:
+
+- `TestPrepaidJudgementsEqualTheReference` (`prepaid_property_test.go:73`, 400 rounds, seed 2113) checks `prepaid_exceeded`, `prepaid_balance_differs` and every computed month against a `math/big.Rat` reference. The histories cover refunds, an exchange pair and stated balances, and every outcome is reached.
+
+## Step 3 review outcome
+
+Independent financial and public-contract review of 67863518: APPROVE with two corrections, both applied.
+
+1. **A stated balance needs every earlier month sealed.** `balanceDiffers` returns true when `Remaining` is stated and any in-term month from `First` to the month before is missing or has no sealed revision; otherwise it compares against the last sealed revisions (`modules/commitment/prepaid.go:68`, `:85`). `PrepaidBalance` still shows unsealed figures, marked `Sealed: false`. Test: `TestAStatedBalanceNeedsEverySealedEarlierMonth` (`facts_test.go:201`). Month 2 states `Remaining` while month 1 is written and not sealed, and it holds `prepaid_balance_differs`; a missing earlier month holds too. Once month 1 is sealed, revision 2 of month 2 seals. The property reference (`prepaid_property_test.go:73`) applies the same rule.
+2. **`Sealed` in `PrepaidBalance` needs the stamped versions to match.** It is true only when the current revision is the highest, is sealed, and its stamped versions equal the versions in force now (`prepaid.go:115`). Test: `TestASealedMonthUnderChangedVersionsIsNotSealedInTheBalance` (`facts_test.go:226`). A scope change approved after month 1 is sealed makes month 1 read `Sealed: false` and the term `Complete: false`; a version from a later month leaves it sealed.
+
+Decisions 1 to 5, 7 and 8 are accepted. Decision 6 is replaced by correction 1.
+
+Mutation pass on the corrected points: 9 of 9 killed. The mutants covered:
+
+- falling back to the highest revision;
+- counting the month itself;
+- dropping the count of earlier months, or loosening it;
+- skipping that count;
+- the highest revision used for the balance;
+- each of the three `Sealed` conditions.
+
+Carried forward:
+
+1. Step 5b:
+   - The snapshot re-judges `prepaid_balance_differs` and `exchange_unpaired` against current revisions. A correction of an earlier month, or a change to the counterpart's revision, does not re-open a later month that is already sealed.
+   - Usage-index holders are filtered to the snapshot's payer-month before `over_covered` is judged.
+2. Step 6: the v2 period print (source reference, usage keys, adjustments, stated value) is frozen and pinned. Any later change needs a new label.

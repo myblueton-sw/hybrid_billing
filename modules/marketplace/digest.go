@@ -92,3 +92,21 @@ func chargeDigest(view ChargeView) string {
 	p.fields(view.Total, view.ChargedTotal, view.Margin)
 	return p.hex()
 }
+
+func chargeDigestV2(view ChargeView) string {
+	p := newPrinter(ChargeLabelV2)
+	p.fields(view.ProfileID, view.ProfileRev, view.Transaction, view.Month)
+	p.number(view.Revision)
+	p.fields(view.StatementHash, view.PolicyID, view.PolicyVersion, view.PolicyDigest, view.PolicyFirst, view.PolicyLast, view.Customer, view.Hold)
+	p.fields(view.Currency, view.QuantaVersion, view.Quantum)
+	p.number(len(view.Lines))
+	for _, line := range view.Lines {
+		p.fields(line.Source, line.Kind, line.Charged, line.Discount, line.Exact, line.Amount, line.Residue)
+	}
+	p.number(len(view.Recognitions))
+	for _, rec := range view.Recognitions {
+		p.fields(rec.Program, rec.State, rec.Amount, rec.Evidence)
+	}
+	p.fields(view.Total, view.ChargedTotal, view.Margin, view.ExactTotal, view.Residue)
+	return p.hex()
+}

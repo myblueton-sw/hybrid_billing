@@ -21,6 +21,7 @@ const (
 	settlementLbl  = "marketplace_settlement_v1"
 	policyLabel    = "marketplace_policy_v1"
 	ChargeLabel    = "marketplace_charge_v1"
+	ChargeLabelV2  = "marketplace_charge_v2"
 )
 
 const (
@@ -77,6 +78,8 @@ const (
 	HoldSellerTransaction  = "seller_transaction"
 	HoldCollectedElsewhere = "collected_elsewhere"
 	HoldSourceUnknown      = "source_discount_unknown"
+
+	HoldCurrencyQuantumUnknown = "currency_quantum_unknown"
 )
 
 var (
@@ -214,6 +217,15 @@ type ChargeLine struct {
 	Charged  string
 	Discount string
 	Amount   string
+	Exact    string
+	Residue  string
+}
+
+type ConversionLine struct {
+	Source   string
+	Kind     string
+	Exact    string
+	Currency string
 }
 
 type ChargeView struct {
@@ -236,6 +248,11 @@ type ChargeView struct {
 	Total         string
 	ChargedTotal  string
 	Margin        string
+	Currency      string
+	QuantaVersion string
+	Quantum       string
+	ExactTotal    string
+	Residue       string
 	Digest        string
 }
 

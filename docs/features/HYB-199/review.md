@@ -1,11 +1,11 @@
 ---
 type: Review
 title: HYB-199 review and verification record
-description: Records the verification of HYB-199 step 1 and step 2, the asset register with stated depreciation and lease schedules capped by the acquisition price, single backing of an entry by current versions and an external reference unique per workspace in modules/costpool, with literal tests, property tests and hand mutants; later steps append their own sections.
+description: Records the verification of HYB-199 steps 1 to 3, the asset register with stated depreciation and lease schedules capped by the acquisition price, single backing of an entry by current versions and an external reference unique per workspace in modules/costpool, with literal tests, property tests and hand mutants; later steps append their own sections.
 status: draft
 ticket: HYB-199
 updated: 2026-12-05
-tags: [HYB-199, W-12, costpool]
+tags: [HYB-199, W-12, costpool, allocation]
 sources:
   - resource: design.md
 ---
@@ -120,3 +120,87 @@ Conditions for step 8a:
 2. `RetainUntil` and `FinalDays` come from the artifact store's retention record and the workspace final-retention policy, never from the request body.
 3. The approver is the session human of the same workspace holding the approval right; `self_approval` maps to `self_approval_denied`.
 4. `document_retention_short` and `self_approval_denied` join the server refusal list.
+
+# Step 3. Measured basis and the remainder rule
+
+Author's verification on 2026-12-05, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb1993`, branch `feat/HYB-199-step3` from main `628ecd37`. Design: [design.md](design.md) R3, R8, 4.3 and 7.3. The independent financial and public-contract review returned APPROVE WITH CONDITIONS; see "Step 3 review outcome".
+
+## Change
+
+- `modules/allocation/residual.go` adds `FloorResidualV1(ResidualRequest{Request, Residual})`, algorithm `floor_residual_v1`. Every target receives the floor of its exact proportion in quanta, taken on the magnitude of the quantized total, and every quantum left over goes to the named residual target. A residual that is not among the targets is `ErrResidualTarget`; other refusals equal those of `LargestRemainderV1`. The result embeds `Result` and adds `Residual` and `Leftover`. `allocation.go` and its tests are unchanged.
+- `costpool` allocates every basis with `FloorResidualV1`. The residual target is the `msp` target with the least identifier (ASCII bytewise). A stated basis without an `msp` target is refused `msp_target_missing` (wrapping `ErrInvalid`); its weight may be 0.
+- `SetMeasuredBasis(workspace, pool, version, MeasuredBasis{ID, Capacity, Targets[{ID, Bearer, Quantity, Idle}], Provenance[{Record, Revision}]}, actor)` writes a basis with measure `measured_energy`. Quantities are non-negative whole numbers (microjoules) in canonical text, without leading zeros except `0` itself, or empty; the capacity follows the same rule. `:idle` must be idle and borne by `msp` and is the residual target; `:unattributed` must be borne by `unattributed`; every other target is borne by `organization` and not idle. A basis without `:idle` is `msp_target_missing`. When every quantity is known they must add up to a positive capacity exactly. A quantity or capacity beyond the decimal profile, or a sum the profile cannot hold, is `ErrLimit`, judged after every form check. Provenance is bounded by the new `Limits.Provenance`, has unique records with revisions of at least 1, and is sorted and printed into the basis digest, so another provenance is a conflict. `SetBasis` refuses `measured_energy`, so weights cannot be typed for it.
+- With any quantity empty the basis is stored held: `View.Held` is `weight_not_known`, `View.WithoutWeight` counts the targets without a weight, `Targets` shows empty weights, and `RecordApproval` refuses `weight_not_known` (wrapping `ErrRejected`) before any allocation, so a held basis never yields shares or figures. The capacity may be empty while held. A held basis is left by withdrawing the version.
+- `Figures` adds `Rounding` (the leftover), `ResidualTarget` and `Residual`: the idle shares plus the rounding when the residual target is not itself idle, so idle and rounding are reported as one msp residual without counting the rounding twice.
+
+## Changed HB-198 results, intended
+
+The rounding rule changes from largest remainder to floor with the remainder to `msp`. In the existing tests: `shares("1", "1", "1")` over 100 gives `t1=33 t2=33 t3=34` instead of `34 33 33` (design acceptance); seven over weights 0.5, 0.25 and 0.25, all `msp`, gives `t1=5 t2=1 t3=1` instead of `3 2 2`, since every target is `msp` and the least identifier takes the remainder; 200 equal targets over 33,450 give 167 each and 217 to `t000`, the least `msp` identifier, instead of 167 or 168 each. Test bases with fewer than three weights gain an `msp` target of weight 0. Every other figure is unchanged.
+
+## Verification
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l modules/costpool modules/allocation` | empty |
+| `go vet ./modules/costpool/... ./modules/allocation/...` | pass |
+| `GOARCH=386 GOOS=linux go vet` on both | pass |
+| `go test -race -count=1 ./modules/costpool ./modules/allocation` | pass |
+| `go test -count=3` on both | pass |
+| `go test` of rating, erpledger, commitment and sharedpool (other users of `LargestRemainderV1`) | pass |
+| `go build ./...`, `go vet ./modules/vmhistory/` | pass |
+| `git diff --check` | clean |
+
+Literal acceptance (design 7.3): quantities 600, 200, 150 and 50 (idle) over 1,000 allocate 1,200,000 as 720,000, 240,000, 180,000 and 60,000; one empty quantity stores a held basis whose record is refused `weight_not_known`, and `Version` counts the missing weights; a sum different from the capacity is invalid; `:idle` must be borne by `msp` and `:unattributed` by `unattributed`; weights typed for this measure are refused; provenance is in the digest (another record or revision conflicts, order does not); weights 1 and 1 for two organisations and 1 for `msp` over 100 give 33, 33 and 34, and a basis without an `msp` target is refused `msp_target_missing`.
+
+Property tests:
+
+- `allocation`: 3,000 drawn requests (the existing generator) with a random residual target. Refusals equal those of `LargestRemainderV1`, and so do the quantized total, the rounding component and the denominator. The shares add up to the quantized total. Every target except the residual gets exactly the floor of its exact proportion, and the residual gets at least its exact share. The leftover is fewer quanta than there are targets, and the result does not depend on the target order.
+- `costpool` random histories: every recorded version checks that each non-residual share is the floor of its exact share, that the residual's excess over its floor equals `Figures.Rounding`, and that `Residual` is the idle shares plus the rounding when the residual target is not idle. The model refuses bases without `msp`. A minimum of 100 roundings is asserted.
+- Measured bases: 400 random bases, some with unknown quantities. A held basis is always refused `weight_not_known` and has no shares or figures. Otherwise the total is conserved, no organisation or unattributed share exceeds the floor of its exact share, and `:idle` is never below its exact share. Minimums are asserted for held bases, records, roundings and floored organisations.
+
+Hand mutants (27, 26 killed):
+
+- `allocation`: the leftover to the first target, rounding instead of floor, the leftover's sign, a missing residual accepted, and the algorithm name.
+- The residual choice: never finding it, or taking the last `msp` target.
+- The `msp` check removed, a held basis recorded, the rounding added twice, the rounding not reported.
+- The measured basis: the capacity sum unchecked, a zero capacity, the idle mark, the bearers of `:unattributed` and `:idle`, the `:idle` target optional.
+- Provenance: not printed, not sorted, a record repeated, revision zero, unbounded.
+- Held and missing weights not shown, or the count not kept; provenance shared with the view.
+
+The survivor is the leftover bound `>= len` relaxed to `> len`. It is equivalent, because the sum of floors is always more than the units minus the number of targets.
+
+After review (10, all killed): a leading zero allowed, `0` refused, the capacity form unchecked, a quantity beyond the profile, a sum overflow or a capacity beyond the profile answered as malformed or ignored, the bound ignored, a held capacity left unbounded, a zero capacity and an unchecked capacity sum.
+
+## Deviations and limitations
+
+1. The design's `Measured` type is named `MeasuredBasis`, because `Measured` is already the power grade.
+2. Several `msp` targets are allowed in a stated basis. The one with the least identifier takes the remainder; the design says "the basis's `msp` target" without settling this case.
+3. `msp_target_missing` wraps `ErrInvalid`, a refusal of the form of the basis; `weight_not_known` wraps `ErrRejected`.
+4. Quantities are bounded by the decimal profile as weights are; a quantity beyond it is `ErrLimit`. Microjoule totals of a large site need a profile wide enough for them (step 10).
+5. A held basis may state a capacity or none; it is printed either way.
+
+## Public contract of step 3
+
+- `modules/allocation`: `FloorResidualV1`, `ResidualRequest{Request, Residual}`, `ResidualResult{Result, Residual, Leftover}`, `ResidualAlgorithm = "floor_residual_v1"` and `ErrResidualTarget`. `LargestRemainderV1` and its types are unchanged.
+- `modules/costpool`:
+  - `MeasuredEnergy`, `MeasuredBasis`, `MeasuredTarget`, `Provenance` and `SetMeasuredBasis`;
+  - `IdleTarget` (`:idle`) and `UnattributedTarget` (`:unattributed`);
+  - `ErrMSPMissing` (`msp_target_missing`, wraps `ErrInvalid`) and `ErrWeightNotKnown` (`weight_not_known`, wraps `ErrRejected`);
+  - `Figures.Rounding`, `Figures.Residual` and `Figures.ResidualTarget`;
+  - `View.Held`, `View.WithoutWeight` and `View.Provenance`.
+- `Limits.Provenance` is required. This is breaking: a zero value makes the limits invalid and `NewRegistry` refuses them.
+- Behaviour changes:
+  - every stated basis needs an `msp` target, else `msp_target_missing`;
+  - shares follow the floor-plus-residual rule instead of the largest remainder.
+
+## Conditions carried forward
+
+- Step 5: `charge_basis` and `cost_of_sale` uses refuse shares borne by `msp` or `unattributed`, and that refusal keeps a test.
+
+## Step 3 review outcome
+
+The independent financial and public-contract review of commit bffd4145 returned APPROVE WITH CONDITIONS. All three conditions are taken in the amended commit:
+
+- C1. Canonical quantity text: `wholeNumber` refuses leading zeros except `0` itself, for quantities and the capacity. Tested by the forms `007` for a quantity and a capacity and by `TestCanonicalQuantitiesAndTheirBound` accepting `0`; three mutants killed.
+- C2. Limit, not malformed: a quantity or capacity beyond the profile and a sum the profile cannot hold answer `ErrLimit` after every form check, so a malformed target or a missing `msp` target still answers first. Tested at twelve and thirteen digits, while held, for the sum, and for the order of judgement; seven mutants killed.
+- C3. This record: the public contract list, the required `Limits.Provenance`, the two behaviour changes, the step 5 condition and this section.

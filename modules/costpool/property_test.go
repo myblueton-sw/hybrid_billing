@@ -185,6 +185,14 @@ func (g *generator) allShares(at address) []Share {
 	}
 }
 
+func (g *generator) view(at address) View {
+	view, err := g.r.Version(at.ws, at.pool, at.number)
+	if err != nil {
+		g.t.Fatal(err)
+	}
+	return view
+}
+
 func (g *generator) checkShares(at address, held *modelVersion) {
 	t := g.t
 	sums := held.sums()
@@ -202,19 +210,23 @@ func (g *generator) checkShares(at address, held *modelVersion) {
 		}
 		amount := ratOf(share.Amount)
 		exact := new(big.Rat).Mul(sums.total, new(big.Rat).Quo(ratOf(target.Weight), capacity))
-		if distance := new(big.Rat).Abs(new(big.Rat).Sub(amount, exact)); distance.Cmp(quantum) >= 0 || amount.Sign() < 0 || !multiple(amount, held.spec.Quantum) {
-			t.Fatalf("share %s of %s, exact %s at quantum %s", share.Amount, ratText(sums.total), exact.FloatString(8), held.spec.Quantum)
+		gap := new(big.Rat).Sub(exact, amount)
+		if amount.Sign() < 0 || !multiple(amount, held.spec.Quantum) {
+			t.Fatalf("share %s of %s at quantum %s", share.Amount, ratText(sums.total), held.spec.Quantum)
 		}
-		if ratOf(target.Weight).Sign() == 0 && amount.Sign() != 0 {
-			t.Fatalf("a weight of zero has the share %s", share.Amount)
-		}
-		for other := 0; other < index; other++ {
-			order := ratOf(targets[other].Weight).Cmp(ratOf(target.Weight))
-			earlier := ratOf(shares[other].Amount)
-			difference := new(big.Rat).Sub(earlier, amount)
-			if order > 0 && difference.Sign() < 0 || order < 0 && difference.Sign() > 0 || order == 0 && difference.Abs(difference).Cmp(quantum) > 0 {
-				t.Fatalf("weights %s and %s have the shares %s and %s", targets[other].Weight, target.Weight, shares[other].Amount, share.Amount)
+		if target.ID == residualOf(targets) {
+			if gap.Sign() > 0 || new(big.Rat).Neg(gap).Cmp(new(big.Rat).Mul(quantum, new(big.Rat).SetInt64(int64(len(targets))))) >= 0 {
+				t.Fatalf("the residual %s of %s, exact %s", share.Amount, ratText(sums.total), exact.FloatString(8))
 			}
+			left := new(big.Rat).Sub(amount, new(big.Rat).Mul(quantum, new(big.Rat).SetInt(new(big.Int).Quo(new(big.Rat).Quo(exact, quantum).Num(), new(big.Rat).Quo(exact, quantum).Denom()))))
+			if ratText(left) != ratText(ratOf(g.view(at).Figures.Rounding)) {
+				t.Fatalf("the rounding %s, the residual's excess %s", g.view(at).Figures.Rounding, ratText(left))
+			}
+			if left.Sign() > 0 {
+				g.reached["shares/rounding"]++
+			}
+		} else if gap.Sign() < 0 || gap.Cmp(quantum) >= 0 {
+			t.Fatalf("%s=%s of %s is not the floor of %s at quantum %s", target.ID, share.Amount, ratText(sums.total), exact.FloatString(8), held.spec.Quantum)
 		}
 		sum.Add(sum, amount)
 	}
@@ -304,6 +316,9 @@ func (g *generator) plan(at address, spec Spec) []func() {
 		bearer := Bearer(g.pick("organization", "organization", "msp", "unattributed"))
 		made.Targets = append(made.Targets, Target{ID: fmt.Sprintf("t%d", rnd.Intn(1000)*10+index), Bearer: bearer, Weight: weight, Idle: bearer != Organization && rnd.Intn(3) == 0})
 		total.Add(total, ratOf(weight))
+	}
+	if residualOf(made.Targets) == "" && (clean || rnd.Intn(10) > 0) {
+		made.Targets[len(made.Targets)-1].Bearer = MSP
 	}
 	made.Capacity = ratText(total)
 	formedAmount[made.Capacity] = true
@@ -590,6 +605,22 @@ func (g *generator) audit() {
 					if any {
 						sums.figures.HasIdle, sums.figures.Idle = true, ratText(idle)
 					}
+					var targets []Target
+					for _, share := range g.allShares(at) {
+						targets = append(targets, Target{ID: share.Target, Bearer: share.Bearer, Idle: share.Idle})
+					}
+					residual := new(big.Rat).Set(idle)
+					sums.figures.ResidualTarget, sums.figures.Rounding = residualOf(targets), ratText(ratOf(view.Figures.Rounding))
+					for _, target := range targets {
+						if target.ID == sums.figures.ResidualTarget && !target.Idle {
+							residual.Add(residual, ratOf(view.Figures.Rounding))
+						}
+					}
+					sums.figures.Residual = ratText(residual)
+					if ratText(ratOf(view.Figures.Residual)) != sums.figures.Residual || ratText(ratOf(view.Figures.Rounding)) != view.Figures.Rounding && view.Figures.Rounding != "0" {
+						t.Fatalf("%v: the residual %s/%s, the model %s", at, view.Figures.Residual, view.Figures.Rounding, sums.figures.Residual)
+					}
+					sums.figures.Residual = view.Figures.Residual
 					if flat(view.Figures) != flat(sums.figures) || whole.Cmp(sums.total) != 0 {
 						t.Fatalf("%v figures\n got %s\nwant %s", at, flat(view.Figures), flat(sums.figures))
 					}
@@ -649,7 +680,7 @@ func (g *generator) audit() {
 
 func TestRandomHistoriesAgainstAModelAndInvariants(t *testing.T) {
 	reached := map[string]int{}
-	limits := Limits{Pools: 2, Versions: 12, Assets: 1, Components: 4, Targets: 3, Page: 2, Listed: 1, MaxPeriod: 40 * day, Intermediate: 40, Registered: 64, Revisions: 4, Entries: 6}
+	limits := Limits{Pools: 2, Versions: 12, Assets: 1, Components: 4, Targets: 3, Page: 2, Listed: 1, MaxPeriod: 40 * day, Intermediate: 40, Registered: 64, Revisions: 4, Entries: 6, Provenance: 4}
 	for seed := int64(1); seed <= 360; seed++ {
 		clock := &testClock{at: start}
 		r, err := NewRegistry(limits, profileOf(t, 12, 14), clock.read)
@@ -666,7 +697,7 @@ func TestRandomHistoriesAgainstAModelAndInvariants(t *testing.T) {
 		}
 		g.audit()
 	}
-	least := map[string]int{"recorded": 600, "record/self_approval": 50, "recorded/approver_apart": 300, "supersessions": 60, "shares/several": 300, "counting": 400, "superseder/withdrawn": 10, "overlap/told": 50, "included": 50,
+	least := map[string]int{"recorded": 600, "shares/rounding": 100, "record/self_approval": 50, "recorded/approver_apart": 300, "supersessions": 60, "shares/several": 300, "counting": 400, "superseder/withdrawn": 10, "overlap/told": 50, "included": 50,
 		"standing/current[]": 300, "standing/not_current[withdrawn]": 100, "standing/not_current[no_approval_recorded]": 300, "standing/not_current[superseded]": 50,
 		"multiple/yes": 100, "multiple/no": 30, "multiple/not_determined": 30, "grade/measured": 20, "grade/estimated": 20, "grade/not_known": 20}
 	for _, key := range []string{"open/ok", "asset/ok", "component/ok", "basis/ok", "record/ok", "withdraw/ok"} {
@@ -805,7 +836,7 @@ func TestConcurrentUse(t *testing.T) {
 					t.Fatalf("round %d: an identical component was refused although it is stored", round)
 				}
 			}
-			if view.Components != 1 || view.Figures.Total != "500" || h.shares(6) != "t1=250(organization/1) t2=250(organization/1)" {
+			if view.Components != 1 || view.Figures.Total != "500" || h.shares(6) != "msp=0(msp/0) t1=250(organization/1) t2=250(organization/1)" {
 				t.Fatalf("round %d: %+v", round, view)
 			}
 		case results[4] == ErrRejected:

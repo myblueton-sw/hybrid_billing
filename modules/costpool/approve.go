@@ -133,6 +133,9 @@ func (r *Registry) RecordApproval(workspaceID, name string, number int, approval
 	if figures.summed == 0 || figures.unknown > 0 || held.without() > 0 || held.basis == nil {
 		return "", ErrRejected
 	}
+	if held.basis.without > 0 {
+		return "", ErrWeightNotKnown
+	}
 	var named *version
 	if held.spec.Supersedes != 0 {
 		if named = held.home.versions[held.spec.Supersedes]; named.superseded {
@@ -153,8 +156,8 @@ func (r *Registry) RecordApproval(workspaceID, name string, number int, approval
 	for _, target := range held.basis.spec.Targets {
 		targets = append(targets, allocation.Target{ID: target.ID, Weight: held.basis.weights[target.ID]})
 	}
-	result, err := allocation.LargestRemainderV1(allocation.Request{Profile: r.profile, Limits: allocation.Limits{MaxTargets: r.limits.Targets, MaxIntermediateDigits: r.limits.Intermediate},
-		Encoding: allocation.EncodingASCIIBytewiseV1, Total: figures.total, Quantum: quantum, Mode: decimal.HalfEven, Targets: targets})
+	result, err := allocation.FloorResidualV1(allocation.ResidualRequest{Request: allocation.Request{Profile: r.profile, Limits: allocation.Limits{MaxTargets: r.limits.Targets, MaxIntermediateDigits: r.limits.Intermediate},
+		Encoding: allocation.EncodingASCIIBytewiseV1, Total: figures.total, Quantum: quantum, Mode: decimal.HalfEven, Targets: targets}, Residual: held.basis.residual})
 	switch {
 	case errors.Is(err, decimal.ErrResultBound) || errors.Is(err, decimal.ErrIntermediateBound) || errors.Is(err, allocation.ErrIntermediateBound):
 		return "", ErrLimit
@@ -205,6 +208,13 @@ func (r *Registry) RecordApproval(workspaceID, name string, number int, approval
 	if stored.HasIdle {
 		stored.Idle = idle.String()
 	}
+	residual := idle
+	for _, target := range held.basis.spec.Targets {
+		if target.ID == held.basis.residual && !target.Idle && !r.add(&residual, result.Leftover) {
+			return "", ErrSelfCheck
+		}
+	}
+	stored.Rounding, stored.Residual, stored.ResidualTarget = result.Leftover.String(), residual.String(), held.basis.residual
 	for _, made := range held.components {
 		switch {
 		case summed(made):

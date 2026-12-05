@@ -338,7 +338,7 @@ func TestBasis(t *testing.T) {
 		"weights moved": func(b *Basis) {
 			b.Targets = []Target{{ID: "org-b", Bearer: Organization, Weight: "60.0"}, {ID: "org-a", Bearer: Organization, Weight: "20"}, good.Targets[2]}
 		},
-		"a target less": func(b *Basis) { b.Capacity, b.Targets = "80.0", b.Targets[:2] },
+		"a target less": func(b *Basis) { b.Capacity, b.Targets = "80.0", b.Targets[1:] },
 	} {
 		wantErr(t, second(h.r.SetBasis("ws1", "dc-1", 1, change(good, apply), "operator-1")), ErrConflict, name)
 	}

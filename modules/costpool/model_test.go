@@ -276,6 +276,9 @@ func (w *world) setBasis(ws, pool string, number int, spec Basis, actor string) 
 	if sum.Cmp(ratOf(spec.Capacity)) != 0 {
 		return "", ErrInvalid
 	}
+	if !hasMSP(spec.Targets) {
+		return "", ErrMSPMissing
+	}
 	held := w.find(ws, pool, number)
 	if held == nil {
 		return "", ErrNotFound
@@ -476,4 +479,13 @@ func standingOf(state State, recorded, superseded bool) string {
 		return "not_current[superseded]"
 	}
 	return "current[]"
+}
+
+func hasMSP(targets []Target) bool {
+	for _, target := range targets {
+		if target.Bearer == MSP {
+			return true
+		}
+	}
+	return false
 }

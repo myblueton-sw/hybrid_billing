@@ -285,7 +285,7 @@ func compile(profile decimal.Profile, limits Limits, policy Policy, formulas map
 		made.eligible[ServiceFee] = true
 	case Resale:
 		for _, class := range policy.Eligible {
-			if !class.known() || made.eligible[class] {
+			if !class.known() || class == PoolShare || made.eligible[class] {
 				return nil, ErrInvalid
 			}
 			made.eligible[class] = true

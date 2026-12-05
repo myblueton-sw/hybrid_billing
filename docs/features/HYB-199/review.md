@@ -1,7 +1,7 @@
 ---
 type: Review
 title: HYB-199 review and verification record
-description: Records the verification of HYB-199 steps 1 to 6, the asset register with stated depreciation and lease schedules capped by the acquisition price, single backing of an entry by current versions and an external reference unique per workspace in modules/costpool, with literal tests, property tests and hand mutants; later steps append their own sections.
+description: Records the verification of HYB-199 steps 1 to 7, the asset register with stated depreciation and lease schedules capped by the acquisition price, single backing of an entry by current versions and an external reference unique per workspace in modules/costpool, with literal tests, property tests and hand mutants; later steps append their own sections.
 status: draft
 ticket: HYB-199
 updated: 2026-12-05
@@ -508,3 +508,71 @@ Conditions for step 8a:
 5. Inventory answers are frozen into the journal as point-in-time evidence; a later inventory change does not alter restored pools.
 6. Settings refuse limits below what the journal holds.
 7. A command writing costpool together with another journal keeps one journal order under the domain lock.
+
+# Step 7. Rating class `pool_share`
+
+Author's verification on 2026-12-05, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb1997`, branch `feat/HYB-199-step7` from main `08f2035b`, rebased onto `2d14dc04` (HYB-205 6b; the capture guard sits before the new `rateCandidateInput(copied, s.formulas)`). Design: [design.md](design.md) R9, 4.9 and 7.7. Independent financial and public-contract review is required before merge.
+
+## Change
+
+- `modules/rating` adds class `pool_share` (`PoolShare`) to `known()`. It is basis-only:
+  - `Compile` refuses it in `Policy.Eligible` on both paths. The direct path already refuses any `Eligible`; the resale path now refuses `pool_share` by name.
+  - `basis_fee` accepts `BasisClasses` of exactly `[csp_usage]` or exactly `[pool_share]`. Mixing them, repeating one, an empty list or any other class is `ErrInvalid`, as are basis classes on any other rule type and a `basis_fee` outside the direct path (unchanged).
+  - A `pool_share` line is a basis line of a `basis_fee` on `pool_share`. Under any other rule it is excluded `class_not_eligible`, because no path can make it eligible. So it is never priced, covered or charged as its own line.
+- No other rule type, level, step, result member or algorithm label changes. The result pins and the source-scan count are unchanged, since no source file was added.
+- Behaviour change: a `pool_share` line used to be refused as an unknown class (`ErrInvalid` from `Rate`). It is now accepted and excluded `class_not_eligible` unless a `basis_fee` on `pool_share` takes it.
+- `apps/api/server/approvalproducer.go`: capture refuses any candidate input with a `pool_share` line, a `pool_share` basis class or `pool_share` in `Eligible` (`poolShares`, `errCandidateInvalid`), until step 11. This guard was needed because of the behaviour change: without it, a resale candidate with a `pool_share` line would have captured with that line excluded, where it was refused before. A fee on `pool_share` was already refused, because basis lines need schema v10, which nothing produces yet.
+
+## Verification
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l modules/rating apps/api/server` | empty |
+| `go vet ./modules/rating/ ./apps/api/server/` | pass |
+| `GOOS=linux GOARCH=386 go vet` on both | pass |
+| `go test -race -count=1 ./modules/rating/` | pass |
+| `go test -count=1 -run 'PoolShares\|Rating\|Candidate\|Pricing' ./apps/api/server/` | pass |
+| `git diff --check` | clean |
+
+Literal acceptance (design 7.7):
+
+- `pool_share` in `Eligible` is refused on both paths.
+- A direct `basis_fee` on `pool_share` at 0.1 over a share of 720,000 charges 72,000 and lists the share in `Basis`. Usage beside it is `class_not_eligible`, and a share beside a usage fee is `class_not_eligible`.
+- Mixing `csp_usage` and `pool_share` in either order, or naming `pool_share` twice, is refused.
+- A `pool_share` line under resale and direct markups, a pass-through, a SKU markup and a usage fee is `class_not_eligible`.
+- The pins are unchanged.
+
+Property tests:
+
+- The fee model of HYB-205 now draws the basis class from `csp_usage` and `pool_share` over lines of both classes. Over 3,000 seeds the fee equals the model, every line appears exactly once, and basis lines are never charged.
+- `TestPoolShareLinesAreNeverChargedOnTheirOwn` uses 3,000 seeds of resale and direct policies with markups, pass-through, SKU markups and usage or share fees, and lines of every class. A `pool_share` line is never in a charge or a covered entry. It is either in the basis of a direct share fee or excluded `class_not_eligible` or `rule_held`. The total equals the sum of charges. Minimums are asserted for refused policies, excluded shares and shares in a basis.
+
+Server: `TestPricingPolicyRefusesPoolShares` confirms that `parsePricingSpec` refuses a `basis_fee` on `pool_share`, `pool_share` basis classes on other rules, and `pool_share` in `Eligible`. `TestChargeCandidateRefusesPoolShares` confirms that capture refuses a fee on shares, a share line under resale and an eligible `pool_share`, and stores nothing.
+
+Hand mutants (14, 13 killed):
+- rating: the class unknown, eligible under resale, mixed basis classes, a share basis refused, a usage basis refused, any known class as a basis, the basis class lost, a share admitted by any fee, and a share made eligible;
+- server: the capture guard removed, and each of its three conditions (eligible, basis class, line).
+
+The survivor relaxes `len != 1` to `len > 1` for an empty basis list. It is equivalent, because `compile.go:145` already refuses a `basis_fee` without basis classes.
+
+## Conditions on other tickets
+
+- HYB-205 8a: `parsePricingSpec` keeps refusing every `basis_fee` and every `BasisClasses` (tested above for `pool_share`). When 8a lifts `BasisClasses`, it keeps refusing `pool_share` until HYB-199 step 11. The capture guard `poolShares` keeps refusing shares at capture until then.
+- HYB-215 6a: `pool_share` lines are basis lines, so they add no claimable row; the fee's rule-level row claims the period once. This is recorded here only, with no code change in this step.
+
+## Public contract of step 7
+
+- `modules/rating`: `PoolShare` (`pool_share`), accepted as a line class and as the single basis class of a `basis_fee`, refused in `Eligible`.
+- Behaviour change: a `pool_share` line is excluded `class_not_eligible` instead of failing `Rate`.
+- `apps/api/server`: no API change. Capture refuses candidate inputs that name `pool_share`.
+
+## Step 7 review outcome
+
+Independent financial and public-contract review of 8265e12d: APPROVE WITH CONDITIONS, no pre-merge change. Every current rating path is closed to a `pool_share` line: capture refuses it before rating on the v7 and v8 paths, every other path rates a stored input that only capture produces, and subject, document and current reads refuse any excluded line. Excluding the line inside rating is the right primitive. `pool_share` is reserved in the public contract and refused at the server until step 11; narrowing `basis_fee` to one class changes no existing policy. The survivor is equivalent (`compile.go:145`).
+
+Conditions:
+
+1. HYB-205 7a: the draft and template server path applies the same refusals as `parsePricingSpec` (no `basis_fee`, no `pool_share` in eligible or basis classes) until step 11.
+2. Step 8a: the server derives charge-basis and cost-of-sale uses from the step 5 use answer and never puts `pool_share` lines into a resale capture before step 11.
+3. Step 11, when the capture guard is removed: refuse a capture whose `pool_share` lines are not all consumed as the basis of a `basis_fee [pool_share]` rule; keep the empty-excluded gates; each share line carries an approved, in-use costpool share whose version, target and amount match the uses for that consumer; add schema hash pins for share-based candidates.
+4. Step 11: before the guard is removed, a server test shows a share line with no share fee refuses the candidate.

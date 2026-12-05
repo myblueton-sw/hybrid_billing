@@ -225,3 +225,18 @@ func TestPricingPolicyRefusesPriceWindowsUntilCapture(t *testing.T) {
 		t.Fatal("a proposal with windows stored", err)
 	}
 }
+
+func TestPricingPolicyRefusesPoolShares(t *testing.T) {
+	fee := policyHTTPSpec()
+	fee.Policy.Path, fee.Policy.Eligible = rating.Direct, nil
+	fee.Policy.Rules = []rating.Rule{{ID: "fee", Level: rating.Default, Type: rating.BasisFee, Rate: "0.1", BasisClasses: []rating.Class{rating.PoolShare}}}
+	classes := policyHTTPSpec()
+	classes.Policy.Rules[0].BasisClasses = []rating.Class{rating.PoolShare}
+	eligible := policyHTTPSpec()
+	eligible.Policy.Eligible = append(eligible.Policy.Eligible, rating.PoolShare)
+	for name, spec := range map[string]pricingpolicy.Spec{"a basis fee on pool shares": fee, "pool share basis classes": classes, "pool shares eligible": eligible} {
+		if _, err := parsePricingSpec(policySpecText(t, spec), SampleWorkspace, nil); !errors.Is(err, pricingpolicy.ErrInvalid) {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+}

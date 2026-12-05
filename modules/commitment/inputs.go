@@ -3,6 +3,8 @@ package commitment
 import (
 	"sort"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/myblueton-sw/hybrid_billing/packages/primitives/exact"
 )
@@ -60,9 +62,10 @@ const (
 	InputAllocation  = "allocation_policy"
 	InputSale        = "sale_policy"
 
-	InputPending   = "pending"
-	InputApproved  = "approved"
-	InputWithdrawn = "withdrawn"
+	InputPending    = "pending"
+	InputApproved   = "approved"
+	InputWithdrawn  = "withdrawn"
+	InputSuperseded = "superseded"
 
 	ReasonRightMissing        = "right_missing"
 	ReasonInputOverlap        = "input_overlap"
@@ -70,6 +73,7 @@ const (
 	ReasonEvidenceStale       = "evidence_stale"
 
 	inputLabel       = "commitment_input_v1"
+	maxReasonBytes   = 512
 	maxInputMonths   = 120
 	maxInputVersions = 1000
 )
@@ -87,6 +91,7 @@ type Input struct {
 	Allocation  AllocationPolicy
 	Sales       []SalePolicy
 	Author      string
+	Supersedes  int
 }
 
 type InputView struct {
@@ -96,6 +101,8 @@ type InputView struct {
 	Digest     string
 	ProposedAt time.Time
 	ApprovedAt time.Time
+	RejectedBy string
+	Rejection  string
 }
 
 type InputPin struct {
@@ -125,6 +132,8 @@ type inputRecord struct {
 	digest     string
 	proposedAt time.Time
 	approvedAt time.Time
+	rejectedBy string
+	rejection  string
 }
 
 func copyInput(in Input) Input {
@@ -134,7 +143,8 @@ func copyInput(in Input) Input {
 }
 
 func (record *inputRecord) view() InputView {
-	return InputView{Input: copyInput(record.in), Status: record.status, Approver: record.approver, Digest: record.digest, ProposedAt: record.proposedAt, ApprovedAt: record.approvedAt}
+	return InputView{Input: copyInput(record.in), Status: record.status, Approver: record.approver, Digest: record.digest, ProposedAt: record.proposedAt, ApprovedAt: record.approvedAt,
+		RejectedBy: record.rejectedBy, Rejection: record.rejection}
 }
 
 func monthSpan(from, to string) int {
@@ -155,7 +165,7 @@ func monthsOf(from, to string) []string {
 
 func (r *Registry) inputForm(in *Input) error {
 	if !validID(in.Provider) || !validID(in.Payer) || in.Number < 1 || in.Number > maxInputVersions || !validMonth(in.From) || !validMonth(in.To) ||
-		in.To < in.From || !validID(in.Author) {
+		in.To < in.From || !validID(in.Author) || in.Supersedes < 0 || in.Supersedes >= in.Number {
 		return ErrInvalid
 	}
 	if monthSpan(in.From, in.To) > maxInputMonths {
@@ -218,6 +228,9 @@ func inputDigest(workspace string, in Input) string {
 			p.field(salePolicyDigest(s))
 		}
 	}
+	if in.Supersedes != 0 {
+		p.number(in.Supersedes)
+	}
 	return p.hex()
 }
 
@@ -255,9 +268,16 @@ func (r *Registry) ProposeInput(workspace string, in Input, ports Ports) (InputV
 	if len(log) > 0 && log[len(log)-1].status == InputPending {
 		return InputView{}, ErrConflict
 	}
+	if in.Supersedes != 0 && !supersedable(log[in.Supersedes-1], in) {
+		return InputView{}, ErrRejected
+	}
 	record := &inputRecord{in: in, status: InputPending, digest: digest, proposedAt: now}
 	s.inputs[key] = append(log, record)
 	return record.view(), nil
+}
+
+func supersedable(target *inputRecord, in Input) bool {
+	return target.status == InputApproved && target.in.From == in.From && target.in.To == in.To
 }
 
 func (s *space) inputRecord(kind, provider, payer string, number int) *inputRecord {
@@ -304,8 +324,12 @@ func (r *Registry) ApproveInput(workspace, kind, provider, payer string, number 
 		return InputView{}, err
 	}
 	if in.Kind == InputAttribution {
-		if err := r.accountsMatch(ports, workspace, in); err != nil {
+		mismatched, err := r.accountsMismatched(ports, workspace, in.Attribution.Mappings, monthsOf(in.From, in.To))
+		if err != nil {
 			return InputView{}, err
+		}
+		if len(mismatched) > 0 {
+			return InputView{}, Refusal{Reason: ReasonAttributionMismatch}
 		}
 	}
 	s, now, err := r.enter(workspace, false)
@@ -316,33 +340,88 @@ func (r *Registry) ApproveInput(workspace, kind, provider, payer string, number 
 	if record.status != InputPending {
 		return InputView{}, Refusal{Reason: ReasonEvidenceStale}
 	}
-	for _, other := range s.inputs[inputKey{provider: provider, payer: payer, kind: kind}] {
-		if other.status == InputApproved && other.in.From <= in.To && in.From <= other.in.To {
+	log := s.inputs[inputKey{provider: provider, payer: payer, kind: kind}]
+	var target *inputRecord
+	if in.Supersedes != 0 {
+		target = log[in.Supersedes-1]
+		if !supersedable(target, in) {
+			return InputView{}, ErrRejected
+		}
+	}
+	for _, other := range log {
+		if other != target && other.status == InputApproved && other.in.From <= in.To && in.From <= other.in.To {
 			return InputView{}, Refusal{Reason: ReasonInputOverlap}
 		}
 	}
+	if target != nil {
+		target.status = InputSuperseded
+	}
 	record.status, record.approver, record.approvedAt = InputApproved, approver, now
+	s.restale(now, StaleInput, func(snap *snapshot) bool {
+		return snap.key.Provider == provider && snap.key.Payer == payer && in.From <= snap.key.Month && snap.key.Month <= in.To
+	})
 	return record.view(), nil
 }
 
-func (r *Registry) accountsMatch(ports Ports, workspace string, in Input) error {
+func (r *Registry) accountsMismatched(ports Ports, workspace string, mappings []Mapping, months []string) ([]string, error) {
 	if ports.Accounts == nil {
-		return ErrUnavailable
+		return nil, ErrUnavailable
 	}
-	for _, m := range in.Attribution.Mappings {
-		for _, month := range monthsOf(in.From, in.To) {
+	mismatched := []string{}
+	for _, m := range mappings {
+		matched := true
+		for _, month := range months {
 			for _, day := range []string{month + "-01", lastDay(month)} {
 				customer, ok, err := ports.Accounts.Customer(workspace, m.Account, day)
 				if err != nil {
-					return ErrUnavailable
+					return nil, ErrUnavailable
 				}
-				if !ok || customer != m.Customer {
-					return Refusal{Reason: ReasonAttributionMismatch}
-				}
+				matched = matched && ok && customer == m.Customer
 			}
 		}
+		if !matched {
+			mismatched = append(mismatched, m.Account)
+		}
 	}
-	return nil
+	return mismatched, nil
+}
+
+func validReason(text string) bool {
+	if text == "" || len(text) > maxReasonBytes || !utf8.ValidString(text) {
+		return false
+	}
+	for _, c := range text {
+		if unicode.IsControl(c) {
+			return false
+		}
+	}
+	return true
+}
+
+func (r *Registry) RejectInput(workspace, kind, provider, payer string, number int, reason, approver string, ports Ports) (InputView, error) {
+	if !validID(workspace) || !validID(provider) || !validID(payer) || number < 1 || number > maxInputVersions || !validReason(reason) || !validID(approver) {
+		return InputView{}, ErrInvalid
+	}
+	if err := r.holds(ports, workspace, approver, RightApprove); err != nil {
+		return InputView{}, err
+	}
+	s, _, err := r.enter(workspace, false)
+	if err != nil {
+		return InputView{}, err
+	}
+	defer s.mu.Unlock()
+	record := s.inputRecord(kind, provider, payer, number)
+	if record == nil {
+		return InputView{}, ErrNotFound
+	}
+	if record.status == InputWithdrawn && record.rejectedBy == approver && record.rejection == reason {
+		return record.view(), nil
+	}
+	if record.status != InputPending || record.in.Author == approver {
+		return InputView{}, ErrRejected
+	}
+	record.status, record.rejectedBy, record.rejection = InputWithdrawn, approver, reason
+	return record.view(), nil
 }
 
 func (r *Registry) WithdrawInput(workspace, kind, provider, payer string, number int, author string) (InputView, error) {

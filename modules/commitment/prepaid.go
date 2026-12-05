@@ -43,6 +43,26 @@ func (r *Registry) net(f Facts) exact.Fraction {
 	return total
 }
 
+func (st *stored) settledFacts(month string, p *period) *revision {
+	if sealed := p.lastSealed(); sealed != nil {
+		return sealed
+	}
+	top := p.highest()
+	if !movedOnly(top) {
+		return nil
+	}
+	group := []Version{}
+	for _, record := range st.inForce(month) {
+		group = append(group, record.v)
+	}
+	for _, line := range top.facts.Lines {
+		if line.Kind == LineUsed && !covers(group, line.Account) {
+			return nil
+		}
+	}
+	return top
+}
+
 func (p *period) current() *revision {
 	if sealed := p.lastSealed(); sealed != nil {
 		return sealed
@@ -75,7 +95,7 @@ func (r *Registry) balanceDiffers(st *stored, month string, rev *revision) bool 
 		if other >= month {
 			continue
 		}
-		sealed := q.lastSealed()
+		sealed := st.settledFacts(other, q)
 		if sealed == nil {
 			return true
 		}

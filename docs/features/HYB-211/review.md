@@ -446,3 +446,135 @@ Conditions:
 2. Step 5b: `RejectInput` lets a holder of `approve_commitment_changes` other than the author withdraw a pending version with a recorded reason.
 3. Step 5b: snapshot prepare re-runs the attribution check through the Accounts port for the month under prepare and holds `attribution_mismatch` on a mismatch.
 4. Step 8: the server backs Rights with session rights and Accounts with `relationships` in the session workspace; another workspace's account or count key answers `ok:false` or `Found:false`; `ErrUnavailable` maps to `dependency_unavailable` and `right_missing` to `permission_denied`.
+
+### Step 5b
+
+Branch `feat/HYB-211-step5b` from main `193e5832`. Review class: financial, tenant, public contract. Change review: not yet held.
+
+**Scope.** Every change is under `modules/commitment/*`, which the §8 list for step 5b allows. The snapshot is split by responsibility into `snapshot.go` (types, payer-month index, citation), `prepare.go` (port asks, holds, allocation, digest), `release.go` (release, withdraw, stale marks, reads) and `dismissal.go`. Existing files change only to wire the new state:
+
+- `registry.go`: the new space maps; `RecordPeriod` and `Seal` mark citing snapshots stale; `Current` and `Revision` reuse the shared helpers.
+- `version.go`: an approved version updates the payer index and marks stale the provider's released snapshots whose citation changed.
+- `recovery.go`: approval, reversal and reversal approval mark citing snapshots stale; the ledger body moves into `ledger(st)`.
+- `inputs.go`: supersede and `RejectInput`; an input approval marks stale.
+- `prepaid.go`: `balanceDiffers` counts an earlier month held only for a payer move (see decision 6).
+- `types.go`: `Limits.Snapshots` (`commitment_snapshots`, default 10,000).
+
+| Condition | Evidence | Status |
+| --- | --- | --- |
+| Every 4.6 hold alone and all together, in order | `judge` emits the holds in a fixed order (`modules/commitment/prepare.go:128`–`:186`, usage holds `:268`–`:272`). Each hold alone: `snapshot_test.go:92`, `:145`, `:165`, `snapshot_gaps_test.go:7`, `:23`. All sixteen together, in order, with their keys: `snapshot_holds_test.go:8` | Met |
+| `payer_moved_in_month` in both payers; cleared only by a two-person assignment; P4 | A revision held only for the move (and `scope_mismatch`) holds `payer_moved_in_month` in both payers (`snapshot.go:156`, `:208`). `DismissFinding` with `assign_to_payer` names one payer in force; approval refuses the author (`dismissal.go:183`). The other payer then excludes the commitment-month, and the assigned payer judges scope against its own versions only (`snapshot.go:170`). Tests: `snapshot_holds_test.go:73` (both payers held, one-person refused, released once), `snapshot_gaps_test.go:143`, `:178`; P4 property `snapshot_property_test.go:126` | Met |
+| Release separation and release check | `ReleaseSnapshot` needs `approve_commitment_changes`, a complete `prepared` snapshot and the digest the releaser saw; it refuses the preparer and every author or approver of a cited version, input, recovery entry or dismissal (`release.go:82`), a loss without `acknowledge_loss` (`:84`), and any change to the citation under the lock (`:86`). Tests: `snapshot_test.go:8`, `snapshot_gaps_test.go:118`, `:103`, `snapshot_stale_test.go:92`, `:152`, `:229` | Met |
+| One released, non-stale snapshot per payer-month; the older one marked `stale` | `release.go:89`; `snapshot_test.go:8`; P10 property (`snapshot_property_test.go:126`) counts at most one released snapshot per payer-month | Met |
+| Only `operate_commitments` prepares | `prepare.go:336`; `snapshot_stale_test.go:184` | Met |
+| A new revision, input approval, version, dismissal or recovery marks stale in the same call | Each write re-derives the citation of the matching released snapshots under the same lock and marks them `stale` with a cause (`release.go:101`; calls at `registry.go:243`, `:333`, `version.go:297`, `inputs.go:360`, `dismissal.go`, `recovery.go:204`, `:217`, `:240`). `Restale(workspace, portKey, cause)` marks snapshots citing a count key, usage run or reconcile run (`release.go:121`). Tests: `snapshot_stale_test.go:30`, `:92`; P10 property | Met |
+| Prepare-time `evidence_stale` | Prepare compares the citation before and after the port asks (`prepare.go:361`); a revision written while the usage port answered refuses and writes nothing (`snapshot_stale_test.go:152`) | Met |
+| Fake ports cover changed runs, manifests, verdicts and usage rows | `snapshot_gaps_test.go:7` (every completeness field), `snapshot_test.go:92` (reconcile, rows), `snapshot_stale_test.go:184` (each port down gives `ErrUnavailable` and writes nothing) | Met |
+| The trace names every digest | `TraceStep{Name, Commitment, InputDigests, OutputDigest}` for `facts`, `seal`, `snapshot`, `allocation` and `sale` (`prepare.go`, `snapshotView`); `snapshot_test.go:63` | Met |
+| `version_changed_in_month` marker, printed | `snapshot.go:217`; part of the content digest (`snapshotDigest`) and of the `PayerMonth` read; `snapshot_property_test.go:80` | Met |
+| Re-judging and filtering at the payer-month | `exchange_unpaired`, `prepaid_balance_differs` and `amortization_incomplete` are judged again against current revisions (`prepare.go:167`–`:169`); usage coverage counts only the snapshot's included commitments (`prepare.go:205`). Tests: `snapshot_test.go:165`. The payer-month index equals a scan on random histories (`snapshot_property_test.go:28`) | Met |
+| Stored allocations and `RecoveryBalances` | A complete snapshot stores its `Allocation` values (`SnapshotView.StoredAllocations`). `RecoveryBalances(workspace, id, allocations...)` refuses `ErrConflict` unless each allocation's `PeriodDigest` is the month's current settled revision, and reports `Complete: false` unless every settled month is supplied (`release.go:239`, `:259`, `:270`); `snapshot_stale_test.go:92`, `snapshot_gaps_test.go:208` | Met |
+| 5a C1: two-person supersede | `Input.Supersedes` is printed only when non-zero (`inputs.go:231`); the new version has the same `From` and `To` and the target must be approved (`:279`); approval marks it `superseded`, skips it in the overlap check, and pins of it answer `evidence_stale` (`:345`–`:357`). `inputs_supersede_test.go:8` | Met |
+| 5a C2: `RejectInput` | An approver other than the author withdraws a pending version with a recorded reason (`inputs.go:401`); `inputs_supersede_test.go:73` | Met |
+| 5a C3: attribution re-checked at prepare | Prepare asks the Accounts port for the month and holds `attribution_mismatch` (`prepare.go:80`, `:131`); `snapshot_test.go:92` | Met |
+| Ports carry the workspace; a missing input is never 0 | Every ask passes the workspace (`snapshot_stale_test.go:184`, `snapshot_property_test.go:261`). A missing period holds `commitment_not_sealed`, a missing row `benefit_without_usage`, a missing list cost `partial_coverage`, a missing purchase line `purchase_unreconciled`, a missing month `amortization_incomplete`, and no allocation gives `Complete: false` | Met |
+| v1 and v2 prints pinned | No existing print changes; every earlier pin passes. New labels: `commitment_snapshot_v1`, `commitment_citation_v1` (internal), `commitment_dismissal_v1` | Met |
+
+Root decisions in this step:
+
+1. **Two extra holds in the 4.6 order.** `attribution_mismatch` (5a C3) follows `no_approved_input`; `prepaid_balance_differs` (re-judged) follows `exchange_unpaired`. Allocation and sale holds (`account_not_attributed`, `no_basis`, `credit_exceeds_use`, `no_sale_policy`, `recovered_with_savings_share`) follow `credit_unattributed`. `negative_savings` and `below_cost` do not hold; they require `acknowledge_loss`.
+2. **`credit_unattributed`** is judged from the facts: a credit without a line holds unless the allocation policy in force names a credit bearer.
+3. **Usage findings.** A used line without a usage key uses its source as the key of `benefit_without_usage`. A row naming a commitment of the payer-month that is not sealed or is held for the move adds no finding (its commitment already holds). A row naming a commitment assigned to the other payer holds `usage_unlinked`, which can be dismissed. A row without a list cost holds `partial_coverage`.
+4. **The citation.** Release and stale marks compare one digest over: the payer-month members; each member's current state, top revision, stamped versions, move and assignment; the current revisions of earlier in-term months; counted recovery entries; the inputs in force; and approved dismissals. Earlier months are included because they decide `prepaid_balance_differs` and `amortization_incomplete`. Prepare compares the whole citation, which is stricter than the design's "revisions only".
+5. **The payer index** is (provider, payer) → commitments, with the month filtered by the versions in force. It is not a (provider, payer, month) index, because terms have no month bound. It equals a scan.
+6. **A month held only for a payer move counts toward later prepaid balances** (`prepaid.go:46`). Otherwise every later month with a stated `Remaining` would hold `prepaid_balance_differs` for good. The move does not change the facts.
+7. **Content digest.** `commitment_snapshot_v1` prints the citation digest instead of repeating each revision, version, input and dismissal digest. It adds the port answers, the holds, the markers and the allocation and sale digests. The snapshot number is not printed, so equal content has an equal digest.
+8. **Stale marking re-derives the citation.** A write marks a released snapshot `stale` only when its citation changed, so P10 ("no released snapshot cites a non-current input") holds by construction. The match functions only narrow the candidates.
+9. **Dismissals.** There is one record per (provider, payer, month, finding, key), and per commitment-month for an assignment. There is no withdrawal. A pending record blocks a different one with `ErrConflict`. The workspace cap is 1,000,000 records.
+10. **Other.** A prepare that finds no commitment in the payer-month is `ErrNotFound`. An unreleased prepared snapshot is `replaced` by a newer prepare. Withdrawal takes a prepared or released snapshot to `withdrawn`.
+
+Public contract additions:
+
+- **Calls:** `PrepareSnapshot`, `ReleaseSnapshot`, `WithdrawSnapshot`, `Snapshot`, `Snapshots`, `Restale`, `PayerMonth`, `RecoveryBalances`, `DismissFinding`, `ApproveDismissal`, `Dismissals` and `RejectInput`.
+- **Types:**
+  - snapshot: `SnapshotKey`, `SnapshotView` (with `StoredAllocations`), `SnapshotHold`, `SnapshotCommitment`, `CountAnswer`, `CurrencyAnswer`, `Trace` and `TraceStep`;
+  - dismissals: `Dismissal` and `DismissalView`;
+  - reads: `PayerMonthView`, `PayerMonthCommitment` and `RecoveryBalancesView`.
+- **Members:** `Input.Supersedes` and `InputView.RejectedBy`/`Rejection`.
+- **Constants:**
+  - holds;
+  - dismissal codes;
+  - snapshot states and stale causes;
+  - `self_approval_denied` and `acknowledge_loss`;
+  - `InputSuperseded`, `CurrentNotRecorded` and `PurchaseCategory`.
+- **Limit:** `Limits.Snapshots`.
+
+Mutation pass by hand (`go test -timeout 30s -p 1 -count=1` per mutant), with a passing baseline:
+
+- **First pass:** 135 mutants, 87 killed.
+- **48 survivors:**
+  - Equivalent code was removed: the outer payer-count guard, the term check in the payer index and in `RecoveryBalances`, the derived citation fields (top state, payers, marker, input kind and number), the payment check for purchases, the empty-usage and line-kind checks, the `held` check in `settledFacts`, the second assignment check at dismissal approval (payers in force for a month only grow, because versions are ordered), and `!Found` (a not-found answer is never counted).
+  - The rest needed tests. Those tests are now in `snapshot_gaps_test.go`, and one approver check was added to `snapshot_holds_test.go:73`.
+- **Second pass:** 125 mutants, 116 killed.
+  - Four survivors were removed as equivalent code: `!Found`, the second assignment check, the top revision number and the input status in the citation.
+  - The assignment approver got a test.
+  - A third, targeted pass of 5 mutants killed 4.
+- **Five survivors remain, all equivalent:**
+  - The candidate filters for stale marking (`release.go:101`, `inputs.go:360`). They narrow the candidates only, and the citation comparison decides.
+  - The dismissal digest print. Approved dismissals are append-only and immutable, and their count is printed.
+  - `balance.Sign() != 0` against `> 0`. A negative balance cannot be sealed because of `prepaid_exceeded`.
+  - The top revision digest print. Every change of the top revision also changes the current state or the earlier-month history, or keeps the snapshot held.
+
+Residuals carried forward:
+
+- **Step 6:** journal ops for prepare, release, withdraw, dismissal and restale, with the recorded port answers.
+- **Step 9:** `operate_commitments`, the commands and the `not_required` reconcile setting at the server.
+- **Step 10a:** usage rows under a moved commitment assigned to the other payer stay `usage_unlinked` until dismissed. Owner question: should the platform split such rows by the move day?
+
+## Step 5b review outcome
+
+Independent financial, tenant and public-contract review of 46fdbd1d: REQUEST CHANGES. All four corrections are applied in the amended commit.
+
+1. **B1. A new commitment marks stale.**
+   - What changed: `RecordCommitment` re-derives the citation of the provider's released snapshots and marks changed ones `stale` with the cause `commitment` (`modules/commitment/registry.go:173`).
+   - Tests: `TestReviewCorrections` (`snapshot_gaps_test.go:255`). A commitment of another provider leaves the release alone; `c9` on the same payer marks it stale. The P10 property (`snapshot_property_test.go:145`) now also records a commitment after releases.
+2. **B2. `Restale` reaches prepared snapshots.**
+   - What changed: released and prepared snapshots citing the port key become `stale` and their keys are returned. Replaced and withdrawn snapshots keep their state, and a restaled release leaves the released slot (`release.go:134`).
+   - Tests: a prepared snapshot restaled is refused at release. A later release does not overwrite the restale cause (`snapshot_gaps_test.go:255`).
+3. **F3. Usage lookup by the benefit key.**
+   - What changed: a used line is looked up by its usage key, or by its source when it has none, in both coverage and linkage. An unused line never links a row (`prepare.go:225`, `:284`).
+   - Tests: a line with an empty usage key is found by its source; a missing source row holds `benefit_without_usage`; an unused line with the row's key leaves the row `usage_unlinked` (`snapshot_gaps_test.go:255`).
+4. **D6. A moved month counts toward later balances only inside the scopes.**
+   - What changed: a month held only for a payer move counts only when every used line fits the union of that month's version scopes (`prepaid.go:46`), consistent with `s.settled`.
+   - Test: `TestAMovedMonthOutsideEveryScopeDoesNotCount` (`snapshot_gaps_test.go:315`). With narrowed scopes, February outside every scope leaves March held `prepaid_balance_differs`; February inside one payer's scope does not.
+
+Decisions 1 to 5 and 7 to 10 are accepted. Decision 6 is corrected by fix 4.
+
+Mutation pass on the fixes (`go test -timeout 30s -p 1`), with a passing baseline: 11 of 11 killed. One more mutant, the provider filter of the commitment stale mark, is equivalent, because the citation comparison decides.
+
+**Owner question Q18.** Should usage rows of a commitment moved within a month be split by the move day?
+- The reviewer recommends a split.
+- Until the owner decides, the month stays held without an assignment. With an assignment, rows naming the commitment under the other payer hold `usage_unlinked` until dismissed.
+
+Conditions for step 6:
+
+1. Every port-answer change calls `Restale` with the exact port key in the same transaction: normalize supersession, a change of reconcile verdict, and a change of usage run.
+2. These ops are journaled: prepare, release, stale, withdrawal and dismissal.
+3. Restore replays the ops through the public writes and byte-compares the views.
+4. `RecoveryBalances` takes only `StoredAllocations()` of currently released snapshots. Add that check in the module if feasible.
+
+Conditions for step 9:
+
+1. Invoicing reads only `released` snapshots and re-checks the citation and the port keys at issue.
+2. The `Snapshots` and dismissal limits become server settings.
+3. `LossToAcknowledge` and the person who acknowledged it are shown.
+
+## Step 5b correction re-review outcome
+
+Bounded independent re-review of 335e8206 against 46fdbd1d: APPROVE, no pre-merge change. Both reproductions from the first review now fail as expected (a new commitment marks the release stale; `Restale` marks a prepared snapshot and its release is refused). B1 matches an unconditional restale whenever the new commitment is in force for the billed payer-month, so no billed amount can change under an unchanged citation. B2, F3 (stricter: only used lines link a usage row) and D6 are sound.
+
+Residuals and conditions:
+
+1. B1 edge (step 6): a released snapshot completed after dismissing an `unknown_commitment` usage row is not marked stale when that commitment is later recorded under another payer, although a fresh judgement would hold `usage_unlinked`. Amounts are unaffected. Step 6 either restales unconditionally by provider in `RecordCommitment` or adds each usage-row commitment's known state to the citation.
+2. Step 6 port contract: usage-row keys never collide with line `Source` identifiers.
+3. Step 6 or 9: for payer-shared scopes, verify each account belongs to its payer; today `covers` treats a payer-shared scope as covering every account, so the D6 and `scopeFits` checks are vacuous there.

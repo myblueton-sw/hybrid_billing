@@ -201,11 +201,12 @@ func (r *Registry) ApproveRecovery(workspace, id, entryID, approver string) (Rec
 		return RecoveryView{}, Refusal{Reason: RefusalRecoveryExceedsPurchase}
 	}
 	record.status, record.approver, record.approvedAt = RecoveryApproved, approver, now
+	s.restaleCiting(now, StaleRecovery, st)
 	return record.view(), nil
 }
 
 func (r *Registry) ReverseRecovery(workspace, id, entryID, author string) (RecoveryView, error) {
-	s, _, record, _, err := r.recoveryEntry(workspace, id, entryID, author)
+	s, st, record, now, err := r.recoveryEntry(workspace, id, entryID, author)
 	if err != nil {
 		return RecoveryView{}, err
 	}
@@ -213,6 +214,7 @@ func (r *Registry) ReverseRecovery(workspace, id, entryID, author string) (Recov
 	switch record.status {
 	case RecoveryApproved:
 		record.status, record.reversalAuthor = RecoveryReversalPending, author
+		s.restaleCiting(now, StaleRecovery, st)
 	case RecoveryReversalPending, RecoveryReversed:
 		if record.reversalAuthor != author {
 			return RecoveryView{}, ErrConflict
@@ -224,7 +226,7 @@ func (r *Registry) ReverseRecovery(workspace, id, entryID, author string) (Recov
 }
 
 func (r *Registry) ApproveReversal(workspace, id, entryID, approver string) (RecoveryView, error) {
-	s, _, record, now, err := r.recoveryEntry(workspace, id, entryID, approver)
+	s, st, record, now, err := r.recoveryEntry(workspace, id, entryID, approver)
 	if err != nil {
 		return RecoveryView{}, err
 	}
@@ -235,6 +237,7 @@ func (r *Registry) ApproveReversal(workspace, id, entryID, approver string) (Rec
 			return RecoveryView{}, ErrRejected
 		}
 		record.status, record.reversalApprover, record.reversedAt = RecoveryReversed, approver, now
+		s.restaleCiting(now, StaleRecovery, st)
 	case RecoveryReversed:
 		if record.reversalApprover != approver {
 			return RecoveryView{}, ErrConflict
@@ -277,6 +280,11 @@ func (r *Registry) Recovery(workspace, id string) (RecoveryLedger, error) {
 	if err != nil {
 		return RecoveryLedger{}, err
 	}
+	return r.ledger(st), nil
+}
+
+func (r *Registry) ledger(st *stored) RecoveryLedger {
+	id := st.c.ID
 	basis, recovered := r.recoveryBasis(st), r.recovered(st)
 	ledger := RecoveryLedger{Commitment: id, Currency: st.c.Currency, RecoveredCustomers: append([]string{}, st.current().v.RecoveredCustomers...), Customers: []CustomerLedger{}, Entries: []RecoveryView{}}
 	ledger.Basis, _ = format(basis)
@@ -302,7 +310,7 @@ func (r *Registry) Recovery(workspace, id string) (RecoveryLedger, error) {
 		text, _ := format(totals[name])
 		ledger.Customers = append(ledger.Customers, CustomerLedger{Customer: name, Recovered: text})
 	}
-	return ledger, nil
+	return ledger
 }
 
 func (l RecoveryLedger) balances(allocations ...Allocation) ([]CustomerRecovery, error) {

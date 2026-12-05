@@ -40,9 +40,15 @@ type fakeUsage struct {
 	fail    bool
 	asked   []string
 	limits  []int
+	during  func()
 }
 
 func (f *fakeUsage) Rows(workspace, provider, payer, month string, limit int) (UsageAnswer, error) {
+	if f.during != nil {
+		during := f.during
+		f.during = nil
+		during()
+	}
 	key := strings.Join([]string{workspace, provider, payer, month}, "/")
 	f.asked = append(f.asked, key)
 	f.limits = append(f.limits, limit)
@@ -234,7 +240,7 @@ func TestTheUsageRowsLimitIsEnforcedOnTheAnswer(t *testing.T) {
 }
 
 func TestTheInputAndPortSourcesHaveNoFloatingPointOrComments(t *testing.T) {
-	for _, file := range []string{"inputs.go", "ports.go"} {
+	for _, file := range []string{"inputs.go", "ports.go", "snapshot.go", "prepare.go", "release.go", "dismissal.go"} {
 		body := readSource(file)
 		if body == "" {
 			t.Fatalf("%s not read", file)

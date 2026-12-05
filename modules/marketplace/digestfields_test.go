@@ -131,3 +131,29 @@ func TestEveryChargeFieldChangesItsDigest(t *testing.T) {
 		t.Fatal("the customer")
 	}
 }
+
+func TestEveryRoundingFieldChangesTheV2Digest(t *testing.T) {
+	p := terms("pol", "1", "tx-1", "0", []string{KindInfrastructure}, Excluded)
+	usd := chargeIn(t, "USD", []Line{line("a", KindInfrastructure, "10.005", notApplied())}, p)
+	quanta := func(version, text string) Quanta {
+		q, err := ParseQuanta(version, text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return q
+	}
+	base := mustRound(t, usd).View()
+	seen := map[string]bool{base.Digest: true, usd.View().Digest: true}
+	for name, v := range map[string]ChargeView{
+		"version":  rounded(t, usd, quanta("q2", DefaultCurrencyQuanta)),
+		"quantum":  rounded(t, usd, quanta("q1", "USD:0.001")),
+		"currency": rounded(t, chargeIn(t, "EUR", []Line{line("a", KindInfrastructure, "10.005", notApplied())}, p), testQuanta(t)),
+		"residue":  rounded(t, chargeIn(t, "USD", []Line{line("a", KindInfrastructure, "10.006", notApplied())}, p), testQuanta(t)),
+		"held":     rounded(t, usd, quanta("q1", "EUR:0.01")),
+	} {
+		if seen[v.Digest] {
+			t.Errorf("%s", name)
+		}
+		seen[v.Digest] = true
+	}
+}

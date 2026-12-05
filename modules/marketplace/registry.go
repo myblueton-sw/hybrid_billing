@@ -75,13 +75,39 @@ type Registry struct {
 	clock      func() time.Time
 	now        time.Time
 	workspaces map[string]*space
+	quanta     Quanta
 }
 
-func NewRegistry(profile decimal.Profile, limits Limits, clock func() time.Time) (*Registry, error) {
+type Option func(*Registry) error
+
+func WithQuanta(q Quanta) Option {
+	return func(r *Registry) error {
+		if !q.made || r.quanta.made {
+			return ErrInvalid
+		}
+		r.quanta = q
+		return nil
+	}
+}
+
+func NewRegistry(profile decimal.Profile, limits Limits, clock func() time.Time, options ...Option) (*Registry, error) {
 	if !profile.Valid() || !limits.valid() || clock == nil {
 		return nil, ErrInvalid
 	}
-	return &Registry{profile: profile, limits: limits, clock: clock, workspaces: map[string]*space{}}, nil
+	r := &Registry{profile: profile, limits: limits, clock: clock, workspaces: map[string]*space{}}
+	for _, option := range options {
+		if option == nil || option(r) != nil {
+			return nil, ErrInvalid
+		}
+	}
+	return r, nil
+}
+
+func (r *Registry) Quanta() (Quanta, error) {
+	if !r.quanta.made {
+		return Quanta{}, ErrNotFound
+	}
+	return r.quanta, nil
 }
 
 func (r *Registry) enter() time.Time {

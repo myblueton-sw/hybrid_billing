@@ -5,6 +5,8 @@ import (
 	"math/big"
 	"math/rand"
 	"testing"
+
+	"github.com/myblueton-sw/hybrid_billing/packages/primitives/exact"
 )
 
 func randomAmount(rng *rand.Rand) string {
@@ -158,6 +160,158 @@ func TestRandomChargesAgainstAReference(t *testing.T) {
 	for _, hold := range []string{"", HoldSellerTransaction, HoldCollectedElsewhere, HoldSourceUnknown} {
 		if seen[hold] < 50 {
 			t.Errorf("hold %q reached %d times", hold, seen[hold])
+		}
+	}
+}
+
+func truncated(value, quantum *big.Rat) *big.Rat {
+	steps := new(big.Rat).Quo(value, quantum)
+	whole := new(big.Int).Quo(steps.Num(), steps.Denom())
+	return new(big.Rat).Mul(new(big.Rat).SetInt(whole), quantum)
+}
+
+func absRat(value *big.Rat) *big.Rat { return new(big.Rat).Abs(value) }
+
+func TestRoundingOnceBySignAgainstAReference(t *testing.T) {
+	rng := rand.New(rand.NewSource(213))
+	signs := map[int]int{}
+	for round := 0; round < 3000; round++ {
+		units := new(big.Int).Rand(rng, new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(1+rng.Intn(16))), nil))
+		if rng.Intn(2) == 0 {
+			units.Neg(units)
+		}
+		valueScale, scale := rng.Intn(9), rng.Intn(5)
+		value, _ := exact.Units(units, valueScale)
+		amount, residue, ok := roundOnce(value, scale)
+		if !ok {
+			t.Fatalf("round %d refused", round)
+		}
+		ref := new(big.Rat).SetFrac(units, new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(valueScale)), nil))
+		quantum := new(big.Rat).SetFrac(big.NewInt(1), new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(scale)), nil))
+		want := truncated(ref, quantum)
+		gotAmount, gotResidue := rat(fractionText(t, amount)), rat(fractionText(t, residue))
+		signs[ref.Sign()]++
+		if gotAmount.Cmp(want) != 0 || new(big.Rat).Add(gotAmount, gotResidue).Cmp(ref) != 0 ||
+			absRat(gotAmount).Cmp(absRat(ref)) > 0 || absRat(gotResidue).Cmp(quantum) >= 0 || gotResidue.Sign()*ref.Sign() < 0 {
+			t.Fatalf("round %d %s at %d: %s + %s", round, ref.RatString(), scale, gotAmount.RatString(), gotResidue.RatString())
+		}
+	}
+	if signs[-1] < 1000 || signs[1] < 1000 {
+		t.Fatalf("signs %v", signs)
+	}
+}
+
+func fractionText(t testing.TB, f exact.Fraction) string {
+	t.Helper()
+	text, ok := format(f)
+	if !ok {
+		t.Fatalf("format %s", f.Text())
+	}
+	return text
+}
+
+func TestRandomRoundedChargesAgainstAReference(t *testing.T) {
+	rng := rand.New(rand.NewSource(2131))
+	table := map[string]string{"USD": "0.01", "JPY": "1", "KRW": "1", "EUR": "0.1", "BHD": "0.001", "XAU": "0.0001"}
+	q, err := NewQuanta("q2", table)
+	if err != nil {
+		t.Fatal(err)
+	}
+	currencies := []string{"USD", "JPY", "KRW", "EUR", "BHD", "XAU", "CHF"}
+	kinds := []string{KindSoftware, KindInfrastructure, KindOther}
+	seen := map[string]int{}
+	for round := 0; round < 1500; round++ {
+		currency := currencies[rng.Intn(len(currencies))]
+		tx := buyerPrivate("tx")
+		tx.Type = []string{TypePublic, TypePrivate}[rng.Intn(2)]
+		tx.Term.Currency = currency
+		facts := Facts{}
+		for index := 0; index < 1+rng.Intn(5); index++ {
+			benefit := notApplied()
+			if rng.Intn(3) == 0 {
+				benefit = applied(randomAmount(rng))
+			}
+			facts.Lines = append(facts.Lines, line(fmt.Sprintf("l%d", index), kinds[rng.Intn(3)], randomAmount(rng), benefit))
+		}
+		rate := []string{"0", "0.1", "0.2", "0.333", "0.99999999", "0.05"}[rng.Intn(6)]
+		source := Excluded
+		if rate != "0" && rng.Intn(2) == 0 {
+			source = Included
+		}
+		p := terms("pol", "1", "tx", rate, kinds[:1+rng.Intn(3)], source)
+		p.Quantum = []string{"1", "0.1", "0.01", "0.001", "0.0001"}[rng.Intn(5)]
+		r := open(t)
+		record(t, r, tx)
+		write(t, r, "tx", "2026-03", 1, facts)
+		approve(t, r, p)
+		c, err := ComputeCharge(sealed(t, r, "tx", "2026-03", 1), policyFor(t, r, "tx", "2026-03"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := RoundCharge(c, q)
+		if err != nil {
+			t.Fatalf("round %d: %v", round, err)
+		}
+		v := out.View()
+		quantumText, known := table[currency]
+		if !known {
+			seen["held"]++
+			if v.Hold != HoldCurrencyQuantumUnknown || len(v.Lines) != 0 || v.Total != "" {
+				t.Fatalf("round %d unknown currency %+v", round, v)
+			}
+			continue
+		}
+		seen[currency]++
+		_, want, exactTotal, charged := referenceCharge(tx, facts, p)
+		qc, qp, rateRat := rat(quantumText), rat(p.Quantum), rat(rate)
+		byLine := map[string]Line{}
+		for _, l := range facts.Lines {
+			byLine[l.Source] = l
+		}
+		total, residues := new(big.Rat), new(big.Rat)
+		for _, l := range v.Lines {
+			ex, amount, residue := want[l.Source], rat(l.Amount), rat(l.Residue)
+			if rat(l.Exact).Cmp(ex) != 0 || amount.Cmp(truncated(ex, qc)) != 0 || new(big.Rat).Add(amount, residue).Cmp(ex) != 0 ||
+				absRat(amount).Cmp(absRat(ex)) > 0 || absRat(residue).Cmp(qc) >= 0 {
+				t.Fatalf("round %d line %+v want %s", round, l, ex.RatString())
+			}
+			value := rat(l.Charged)
+			ideal := value
+			bound := new(big.Rat).Set(qc)
+			private := tx.Type == TypePrivate
+			marked := byLine[l.Source].Discount.State == Applied || private && l.Kind == KindSoftware
+			inScope := false
+			for _, k := range p.Scope {
+				inScope = inScope || k == l.Kind
+			}
+			if inScope && (marked && source == Included || !marked && byLine[l.Source].Discount.State == NotApplied) {
+				ideal = new(big.Rat).Sub(value, new(big.Rat).Mul(value, rateRat))
+				bound.Add(bound, qp)
+			}
+			if absRat(new(big.Rat).Sub(amount, ideal)).Cmp(bound) >= 0 {
+				t.Fatalf("round %d combined bound %+v", round, l)
+			}
+			total.Add(total, amount)
+			residues.Add(residues, residue)
+		}
+		if rat(v.Total).Cmp(total) != 0 || rat(v.Residue).Cmp(residues) != 0 || rat(v.ExactTotal).Cmp(exactTotal) != 0 ||
+			new(big.Rat).Add(total, residues).Cmp(exactTotal) != 0 || rat(v.ChargedTotal).Cmp(charged) != 0 ||
+			rat(v.Margin).Cmp(new(big.Rat).Sub(total, charged)) != 0 || v.Quantum != quantumText || v.QuantaVersion != "q2" {
+			t.Fatalf("round %d totals %+v", round, v)
+		}
+		lines, err := ConversionLines(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, cl := range lines {
+			if rat(cl.Exact).Cmp(want[cl.Source]) != 0 || cl.Currency != currency {
+				t.Fatalf("round %d conversion %+v", round, cl)
+			}
+		}
+	}
+	for _, key := range append([]string{"held"}, currencies[:6]...) {
+		if seen[key] < 100 {
+			t.Errorf("%s reached %d times", key, seen[key])
 		}
 	}
 }

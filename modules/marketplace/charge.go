@@ -9,8 +9,12 @@ import (
 )
 
 type Charge struct {
-	made bool
-	view ChargeView
+	made     bool
+	view     ChargeView
+	currency string
+	exact    []exact.Fraction
+	total    exact.Fraction
+	cost     exact.Fraction
 }
 
 func (c Charge) View() ChargeView {
@@ -111,10 +115,10 @@ func ComputeCharge(s Statement, policy Policy) (Charge, error) {
 	}
 	if view.Hold != "" {
 		view.Digest = chargeDigest(view)
-		return Charge{made: true, view: view}, nil
+		return Charge{made: true, view: view, currency: t.Term.Currency}, nil
 	}
 	view.Recognitions = append(view.Recognitions, s.facts.Recognitions...)
-	total, cost := exact.Whole(0), exact.Whole(0)
+	total, cost, exacts := exact.Whole(0), exact.Whole(0), []exact.Fraction{}
 	for _, line := range s.facts.Lines {
 		charged := of(s.profile, line.Charged)
 		discount := exact.Whole(0)
@@ -129,7 +133,7 @@ func ComputeCharge(s Statement, policy Policy) (Charge, error) {
 		if discount.Sign() < 0 || amount.Sign() < 0 {
 			return Charge{}, ErrSelfCheck
 		}
-		total, cost = total.Plus(amount), cost.Plus(charged)
+		total, cost, exacts = total.Plus(amount), cost.Plus(charged), append(exacts, amount)
 		discountText, okD := format(discount)
 		amountText, okA := format(amount)
 		if !okD || !okA {
@@ -149,7 +153,7 @@ func ComputeCharge(s Statement, policy Policy) (Charge, error) {
 	}
 	view.Total, view.ChargedTotal, view.Margin = totalText, costText, marginText
 	view.Digest = chargeDigest(view)
-	return Charge{made: true, view: view}, nil
+	return Charge{made: true, view: view, currency: t.Term.Currency, exact: exacts, total: total, cost: cost}, nil
 }
 
 func ViewForCustomer(c Charge) (CustomerView, error) {

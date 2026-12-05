@@ -112,3 +112,60 @@ Run on 2026-12-05 in `/private/tmp/hyb213d` on macOS (MacBook Pro), on the desig
 ## Design review round 3 outcome
 
 Root verified that C1 to C4 are folded in with the reviewer's exact text (credit-only correction and void after correction, ledger release reversing claims in one batch, quanta-version history in the identity with an atomic start batch, the 22,200-line total and the 11a1 capture refusal). The design is accepted for step 1. Owner questions Q1, Q3, Q4, Q6, Q10, Q12, Q13 and Q15 stay open; the other root defaults stand until the owner changes them.
+
+## Step 1
+
+Branch `feat/HYB-213-step1` from main `8ac9f799`, on macOS (MacBook Pro). Scope: currency quanta and a v2 charge rounded once with its residue (design 4.1). Files: `modules/marketplace/{quanta.go (new), types.go, registry.go, charge.go, digest.go}`, tests `rounding_test.go` (new), `property_test.go`, `digestfields_test.go`, and this record.
+
+**Decisions.**
+
+- Rounding is a separate pure function, `RoundCharge(Charge, Quanta)`, applied to a v1 charge. `ComputeCharge` is unchanged, so v1 bytes cannot move. A charge that already carries the v2 label is refused (`ErrInvalid`), so rounding happens once by construction.
+- `Quanta` is an opaque, versioned value from `NewQuanta` or `ParseQuanta`. `DefaultCurrencyQuanta` equals the FX default `EUR:0.01,JPY:1,KRW:1,USD:0.01`; a test pins it against `apps/api/server/fxsettings.go`. A registry takes one table through the option `WithQuanta`. `NewRegistry` stays source-compatible because options are variadic. A v2 charge records `QuantaVersion`, so a snapshot (step 6b) can record the version it used.
+- A currency missing from the table gives the hold `currency_quantum_unknown`. It applies only when no earlier hold exists. A held v2 charge has no lines or amounts.
+- FX path: `ConversionLines` returns the unrounded `Exact` amounts (for v1, the amount, which is exact), never a rounded amount. A converting caller therefore rounds only in FX.
+- The v2 digest (`marketplace_charge_v2`) adds the following to the v1 fields: currency, quanta version, quantum, per-line exact and residue, exact total and residue total. v1 views and digests are unchanged.
+- Credit lines arrive in step 3. P2 by sign is proven on the rounding function with negative values; at the charge level every exact amount is ≥ 0 in this step.
+
+**Verification.**
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l`, `go vet`, linux/386 `go vet` (marketplace) | PASS |
+| `go build ./...` | PASS |
+| `go test -race -p 1 -count=1 ./modules/marketplace` | PASS |
+| v1 pins (`refusal_test.go` `TestDigests`) unchanged | PASS |
+| P2 by sign on 3,000 signed values against `big.Rat` (`property_test.go` `TestRoundingOnceBySignAgainstAReference`) | PASS |
+| 1,500 random charges in six currencies with quanta 1 to 0.0001 plus an unknown currency, against a `big.Rat` reference, including the combined bound (`TestRandomRoundedChargesAgainstAReference`) | PASS |
+| Hand mutation pass (`-timeout 30s -p 1`) | 58 mutants. First run: 54 mutants, 46 killed and 8 survived. Of the 8, four were unreachable self-checks or redundant guards, removed (the empty-text check, the magnitude and step checks, the sum identity, `!c.made`). Three were killed by new tests (a held charge rounded twice; the first hold kept for a seller in CHF; the currency kept on a held charge). The eighth was the `ok` branch of `roundOnce`, removed as unreachable. Re-run of the 45 that still applied: 45 killed. Four mutants on the revised lines: 4 killed. Result: 0 survivors |
+| `git diff --check`; files under 1,500 lines; no comments or floating point (`TestTheSourceHasNoFloatingPointOrComments`) | PASS |
+
+Review: financial and public contract, pending.
+
+## Step 1 review outcome
+
+Independent financial and public-contract review of `9a6f3275`: **APPROVE**, with one point P3 that root applied.
+
+- **P3.** `roundOnce` now returns the flags of `value.Quanta` and `exact.Units`. `RoundCharge` maps a false flag to `ErrSelfCheck` (`modules/marketplace/quanta.go`). Reachability:
+  - At function level, a negative scale makes `Quanta` refuse. This is pinned by `TestRoundingRefusesAScaleItCannotUse` in `rounding_test.go`.
+  - The `exact.Units` flag cannot be reached, because `Quanta` already refuses a negative scale and never returns nil units.
+  - Through `RoundCharge`, neither flag can be reached: the scale comes from the fixed quantum set (0 to 4) and the mode is a constant. The mapping stays as a guard and has no `RoundCharge` test.
+
+**Decisions accepted.**
+
+1. Rounding is the separate pure function `RoundCharge` over a v1 charge. A v2 charge is refused, so rounding happens once.
+2. `Quanta` is an opaque versioned value. `DefaultCurrencyQuanta` is pinned to the FX default. The registry takes one table through `WithQuanta`, with variadic options.
+3. `currency_quantum_unknown` applies only when no earlier hold exists. A held v2 charge has no amounts.
+4. `ConversionLines` returns `Exact` only, so FX rounds once.
+5. The v2 digest adds currency, quanta version, quantum, per-line exact and residue, exact total and residue total; v1 bytes are unchanged.
+
+**Conditions for later steps.**
+
+| No. | Step | Condition |
+| --- | --- | --- |
+| C1 | 6b, 11a | Billing use accepts only `ChargeLabelV2` charges and refuses v1 with `ErrInvalid`, pinned by a test |
+| C2 | 6b | `RoundCharge` is called only with `r.Quanta()`; the snapshot cites `QuantaVersion` and `Quantum`; a snapshot built under another quanta version is stale or refused, with a test |
+| C3 | 3 | Credit lines go through `RoundCharge`; negative P2 is asserted on real credit charges; `negative_total` applies before any customer use |
+| C4 | 7 | Replay of `RoundCharge` with the recorded quanta version reproduces the v2 digest |
+| C5 | 11a | A converted charge records that FX rounded it, so the v2 rounded `Amount` and `Total` are never also issued |
+
+After P3: `gofmt -l`, `go vet` and linux/386 `go vet` on marketplace, `go test -race -p 1 -count=1 ./modules/marketplace`, and `git diff --check` all PASS.

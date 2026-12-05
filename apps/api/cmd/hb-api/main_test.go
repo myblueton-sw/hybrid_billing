@@ -575,3 +575,23 @@ func TestInboundFlagsAreAllOrNone(t *testing.T) {
 		t.Errorf("no inbound flags: %+v", in)
 	}
 }
+
+func TestRatingTypesFlag(t *testing.T) {
+	fs := flag.NewFlagSet("t", flag.ContinueOnError)
+	access, _ := accessFlags(fs)
+	if access.RatingTypes != server.PricingDefaultTypes() || access.Given["rating_types"] {
+		t.Fatalf("default %q", access.RatingTypes)
+	}
+	if err := fs.Parse([]string{"--rating-types", "markup,flat"}); err != nil {
+		t.Fatal(err)
+	}
+	if access.RatingTypes != "markup,flat" || !access.Given["rating_types"] {
+		t.Fatalf("flag %q %v", access.RatingTypes, access.Given["rating_types"])
+	}
+	for _, raw := range []string{"bogus", "markup,markup", "markup,"} {
+		err := run([]string{"--listen", "127.0.0.1:0", "--data", t.TempDir() + "/d", "--rating-types", raw}, make(chan os.Signal))
+		if err == nil || !strings.Contains(err.Error(), "rating_types") {
+			t.Errorf("%q: %v", raw, err)
+		}
+	}
+}

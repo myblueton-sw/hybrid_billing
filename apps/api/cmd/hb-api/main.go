@@ -163,6 +163,11 @@ func accessFlags(fs *flag.FlagSet) (*server.AccessSettings, func()) {
 		access.Given["fx_currency_quanta"] = true
 		return nil
 	})
+	fs.Func("rating-types", "rating_types: comma-separated rating rule types a new pricing proposal may use (default "+server.PricingDefaultTypes()+"); recorded in the pricing journal settings", func(raw string) error {
+		access.RatingTypes = raw
+		access.Given["rating_types"] = true
+		return nil
+	})
 	fs.Func("evidence-required-roles", "evidence_required_roles: comma-separated evidence kinds every new bundle must contain (default "+access.EvidenceRequiredRoles+")", func(raw string) error {
 		access.EvidenceRequiredRoles = raw
 		access.Given["evidence_required_roles"] = true

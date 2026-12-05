@@ -36,6 +36,11 @@ func formulaApprovalTarget(set string, revision int) string {
 	return formulaTargetPrefix + p.hex()[:40]
 }
 
+func formulaEvidence(view formula.RevisionView) map[string]string {
+	impact := view.Impact.Impact
+	return map[string]string{"input": impact.ManifestDigest, "result": impact.ResultDigest, "rule": view.Digest}
+}
+
 func formulaApprovalError(err error) error {
 	var failure *commands.Failure
 	var refusal approvals.Refusal
@@ -106,7 +111,11 @@ func (s *Server) formulaTopLimit(workspace, currency string) (string, error) {
 
 func (s *Server) formulaRequestLive(workspace string, approval *formula.Approval) bool {
 	view, err := s.approvals.RequestOf(workspace, approval.Request)
-	return err == nil && view.State == approvals.StateApproved && view.Subject.Stage == approvals.StageFormula
+	if err != nil || view.State != approvals.StateApproved || view.Subject.Stage != approvals.StageFormula {
+		return false
+	}
+	policy, err := s.approvals.PolicyOf(workspace, approvals.StageFormula)
+	return err == nil && policy.Revision == view.Policy && s.clock().Sub(view.ApprovedAt) <= policy.Validity
 }
 
 func (h formulaHandler) revisionFor(ctx commands.Context) (formula.RevisionView, formula.ActiveView, error) {
@@ -180,7 +189,7 @@ func (h formulaHandler) requestApproval(ctx commands.Context) (map[string]string
 	if prior, err := s.approvals.RequestOf(ws, formulaRequestID(view.Impact.Subject)); err == nil && prior.State == approvals.StateRejected {
 		return nil, refuse(commands.PrerequisiteFailed, "revision")
 	}
-	evidence := map[string]string{"input": impact.ManifestDigest, "result": impact.ResultDigest, "rule": view.Digest}
+	evidence := formulaEvidence(view)
 	subject := approvals.Subject{ID: formulaRequestID(view.Impact.Subject), Stage: approvals.StageFormula, Target: formulaApprovalTarget(view.Set, view.Number),
 		Author: view.Author, Digests: map[string]string{}, Amount: limit, Currency: impact.Currency}
 	for _, kind := range policy.Required {

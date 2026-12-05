@@ -24,7 +24,7 @@ const (
 	formulaSyntax      = "syntax_error"
 )
 
-var formulaCommandOrder = []string{formulaParse, formulaDraft, formulaCheck, formulaImpactStart, formulaRequestApproval, formulaApprove, formulaReject, formulaWithdraw}
+var formulaCommandOrder = []string{formulaParse, formulaDraft, formulaCheck, formulaImpactStart, formulaRequestApproval, formulaApprove, formulaReject, formulaActivate, formulaWithdraw}
 
 var formulaWithdrawals = []string{"mistake", "replaced", "refused", "stopped"}
 
@@ -51,6 +51,8 @@ func formulaFields(kind string) []commands.Field {
 		return []commands.Field{set, revision, subject}
 	case formulaReject:
 		return []commands.Field{set, revision, subject, {Name: "reason", Type: commands.Enum, Required: true, Values: formulaRejections}}
+	case formulaActivate:
+		return []commands.Field{set, revision, subject, {Name: "expected_epoch", Type: commands.Integer, Required: true}, {Name: "effective_from", Type: commands.Text, Required: true}}
 	}
 	return []commands.Field{set, revision, {Name: "reason", Type: commands.Enum, Required: true, Values: formulaWithdrawals}}
 }
@@ -66,6 +68,8 @@ func (s *Server) formulaDefinitions() []commands.Definition {
 			action, refusals = gate.RunFormulaImpact, []commands.Code{commands.EvidenceStale}
 		case formulaApprove, formulaReject:
 			action, refusals = gate.ApproveFormulaChanges, []commands.Code{commands.EvidenceStale, commands.SelfApprovalDenied}
+		case formulaActivate:
+			action, refusals = gate.ActivateFormulas, []commands.Code{commands.EvidenceStale, commands.SelfApprovalDenied}
 		}
 		out = append(out, commands.Definition{ID: formulaCommand + kind, Permission: commands.Permission{Action: action, Kind: gate.InstallationKind},
 			Mutating: mutating, Rationale: mutating, Fields: formulaFields(kind), Refusals: refusals, Handler: formulaHandler{s: s, kind: kind}})
@@ -124,6 +128,8 @@ func (h formulaHandler) Apply(ctx commands.Context) (commands.Outcome, error) {
 		write = h.requestApproval
 	case formulaApprove, formulaReject:
 		write = h.decide
+	case formulaActivate:
+		write = h.activate
 	}
 	fields, err := write(ctx)
 	if err != nil {

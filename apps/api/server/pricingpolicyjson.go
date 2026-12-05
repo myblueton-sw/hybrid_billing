@@ -57,6 +57,9 @@ func pricingJSONShape(d *json.Decoder, typ reflect.Type, depth int) bool {
 	if depth > 12 {
 		return false
 	}
+	if typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
+	}
 	token, err := d.Token()
 	if err != nil || token == nil {
 		return false
@@ -122,7 +125,7 @@ func pricingSpecJSON(spec pricingpolicy.Spec) (string, error) {
 	return string(body), nil
 }
 
-func parsePricingSpec(raw, workspace string) (pricingpolicy.Spec, error) {
+func parsePricingSpec(raw, workspace string, formulas pricingpolicy.Formulas) (pricingpolicy.Spec, error) {
 	var spec pricingpolicy.Spec
 	if len(raw) == 0 || len(raw) > pricingPolicyFieldBytes || !pricingJSONUnicode(raw) {
 		return spec, pricingpolicy.ErrInvalid
@@ -146,7 +149,7 @@ func parsePricingSpec(raw, workspace string) (pricingpolicy.Spec, error) {
 			return spec, pricingpolicy.ErrInvalid
 		}
 	}
-	if err := pricingpolicy.ValidateSpec(spec); err != nil {
+	if err := pricingpolicy.ValidateSpecWith(spec, formulas); err != nil {
 		return spec, err
 	}
 	if spec.Scope.Workspace != workspace {

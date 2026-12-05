@@ -1565,3 +1565,186 @@ The reasons are in "Hand mutants" above. The review accepts them.
 - The activator holds `activate_formulas` and is not the author.
 - Pricing-policy re-approval (R14) is in place before rating binds formulas.
 - Per-workspace authority bindings and the cap of 100 come before there is more than one formula workspace.
+
+## Step 9a. Formula activation and pricing-policy binding
+
+### Scope and split
+
+Step 9 is split, as design table row 9 allows:
+
+- **9a (this change):**
+  - `formula.activate`;
+  - the pricing-policy binding of a formula revision at proposal and approval (R14);
+  - the R14 activation refusal;
+  - the step 9 governance conditions from the step 8 review.
+- **9b:**
+  - capture with schema `hb_charge_candidate_v8`;
+  - `formula_unavailable` and `formula_not_effective` at capture;
+  - re-rating by the recorded revision, with `errCandidateConflict`;
+  - the formula half of AUD-AR-07;
+  - byte-identical v5 to v7 envelopes.
+
+Until 9b, `rateCandidateInput` still refuses a formula rule, so no candidate can be captured under a formula binding. That direction fails toward not billing.
+
+### Public contract added
+
+**`formula.activate`** on target `formula`:
+
+- Fields: `set`, `revision`, `subject_digest`, `expected_epoch` and `effective_from` (a `YYYY-MM-DD` date).
+- Right: `activate_formulas`.
+- Declared refusals: `evidence_stale` and `self_approval_denied`.
+- Answers `set`, `revision`, `state` (`active`), `epoch`, `effective_from`, `execution` and `subject_digest`.
+- Trust hold: refused with reason `change`. The hold table has 381 rows: main's 380 plus 1.
+
+**Pricing policies.**
+
+- A pricing-policy `spec` may hold a rule of type `formula` with a `Formula` member (`Set`, `Target`, `Revision`, `Digest`). The spec JSON shape check now accepts that object member. A `null` is refused.
+- If the bound revision is not `approval_recorded` or `active` with that digest, `pricing_policy.prepare`, `pricing_policy.propose` and `pricing_policy.approve` refuse it `prerequisite_failed`. The same applies when it does not compile under the policy's profile.
+- `pricing_policy.approve` re-runs the compile, so a revision withdrawn or superseded after the proposal is refused at approval.
+
+**`modules/pricingpolicy`.**
+
+- Adds the `Formulas` port (`Revisions(workspace, profile, policy)`), `Registry.UseFormulas` (once; a nil port is `ErrInvalid` and a second port is `ErrConflict`) and `ValidateSpecWith`.
+- `ValidateSpec` keeps its behaviour.
+- A policy without a formula rule never calls the port.
+- `bounded` now walks pointers.
+
+### Activation
+
+`formula.activate` runs inside the command, under `s.domain.Lock()` (commands.go:225). Its checks, in order:
+
+1. `effective_from` is a UTC date from today to 3,660 days ahead, otherwise `invalid_request`.
+2. `subject_digest` is the current impact subject, otherwise `evidence_stale`.
+3. `expected_epoch` is the active epoch, otherwise `revision_conflict`.
+4. The revision is `approval_recorded`, and its impact epoch is the active epoch, otherwise `prerequisite_failed`.
+5. The caller is not the author, otherwise `self_approval_denied`.
+6. The recorded request is live, otherwise `prerequisite_failed`. Live means approved, under the current policy revision and within the policy's validity.
+7. `formulaManifestDigest` is recomputed with the same epoch and pair rules, otherwise `evidence_stale`.
+8. No approved pricing policy of the workspace binds the set at another revision (R14), otherwise `prerequisite_failed`.
+9. The journal has room for one command record outside the reserve (`formulaCommandMax` plus `formulaLineOverhead`), otherwise `prerequisite_failed` with handler field `journal_room`.
+
+Every check runs before `approvals.Execute`, so a refusal does not consume the approval. The execution then proceeds as follows:
+
+- **Execution identity.** The execution ID is `formula-run-` followed by the first 32 hex characters of the subject. Its digests are taken from the current evidence, under the request's digest kinds.
+- **One instant (review F1).**
+  - `formula.Registry.ActivateAfter` runs the module's checks under its own lock and one `now`: the effective-from day, the state, the epoch and the author.
+  - Only then does it call the hook that runs `approvals.Execute`, and after the hook it writes the journal record.
+  - A UTC midnight between the server's date check and the module's therefore refuses `invalid_request` before `Execute`.
+  - `Activate` keeps its behaviour, including during replay; it is `ActivateAfter` with no hook.
+- **Order.** The module checks run first, then `Execute`, then the journal append and state change, then `Report`.
+- **Failure after `Execute`.** Only the journal record can fail after `Execute`:
+  - The server reports the execution `failed` (`external_error`) and logs `formula_activation_not_recorded`.
+  - On `formula.ErrJournal` it marks the formula journal failed (the recorder has already done so) and answers `dependency_unavailable`. Later writes answer the same until a restart.
+  - Any other error (`ErrNotRecorded`, which the room check makes unreachable) is mapped as usual, and later writes continue.
+  - The approval is consumed; this is the cost the design states.
+
+### Step 9 conditions (step 8 review)
+
+| Condition | Status |
+| --- | --- |
+| `activate` recomputes the manifest digest and checks the epoch | Met: steps 3, 4 and 7 |
+| `activate` checks the request is still approved and not expired (`formulaRequestLive`) | Met: `formulaRequestLive` also checks the policy revision and validity, and `request_approval` uses the same check |
+| Execute, append and Report under `s.domain.Lock()` | Met: the command path holds the lock |
+| An append failure reports `failed` (`external_error`) and marks the journal failed | Met: tested with the `formula-append` fault |
+| The activator holds `activate_formulas` and is not the author | Met |
+| R14 re-approval is in place before rating binds formulas | Met in 9a; rating binds formulas in 9b |
+| Per-workspace authority bindings and the cap of 100 before more than one formula workspace | Carried forward. Formula commands run only in the boot workspace (R18), so there is still one formula workspace |
+
+### Tests
+
+- `apps/api/server/formulaactivate_test.go`:
+  - `TestActivationConsumesTheApprovalOnceAndAdvancesTheEpoch` covers:
+    - refusals for the author, a member, a stale epoch, out-of-range dates, a tampered subject and a candidate added after the impact;
+    - no execution after a refusal;
+    - the activation fields and the succeeded execution;
+    - the journal `activate` record;
+    - a second activation refused;
+    - an approval from an earlier epoch refused without execution;
+    - revision 2 activated after revision 1, with revision 1 superseded;
+    - a withdrawn approved revision refused without execution.
+  - `TestActivationNeedsALiveUnexpiredApproval` covers a restart, the expiry after seven days and a changed policy revision.
+  - `TestAnAppendFailureAfterExecutionReportsFailedAndStopsWrites`.
+  - `TestActivationIsRefusedBeforeExecutionWithoutJournalRoom`: refused with no execution, and the approval still executes afterwards.
+  - `TestANonJournalFailureAfterExecutionDoesNotStopWrites`: a non-journal error leaves later writes working; a journal error stops them.
+  - `TestOnlyABindingOfTheSameSetBlocksActivation`: a policy bound to another set does not block.
+  - `TestPricingPoliciesBindOnlyAnApprovedRevisionAndActivationWaitsForReapproval` covers:
+    - a checked revision and another digest refused;
+    - binding an approval-recorded revision and the active revision;
+    - activation refused while the revision 1 policy is approved;
+    - overlap refused;
+    - revoke, approve and activate;
+    - superseded, withdrawn and withdrawn-active revisions refused at proposal or approval.
+- `modules/formula/activateafter_test.go`: a UTC midnight that has passed, and the author, refuse before the hook. A refusing hook leaves the revision unchanged. A refused record after the hook leaves it unchanged without failing the registry.
+- `modules/pricingpolicy/formulas_test.go`: the port, its single use, propagation of its refusal, and no call for a policy without a formula rule.
+- `formulacommands_test.go` and `trust_hold_test.go` are updated for the new command and row. `pricingpolicyjson_test.go` passes a nil port.
+- `source_test.go`: `formulapricing.go` joins the decimal-import allowlist. It only passes the policy profile to `formula.Compile`.
+
+### Hand mutants
+
+28 mutants were run against the step 9a tests and the formula and pricingpolicy module tests, after the review fixes. The script is outside the repository. 21 were killed:
+
+- the expected epoch;
+- the author;
+- liveness;
+- the expiry;
+- the manifest recompute;
+- the R14 refusal;
+- the R14 other-revision, approved-only and set filters;
+- the `failed` report;
+- `failed = true` only on a journal error;
+- the room check;
+- the module date check before the hook;
+- the hook before the journal record;
+- the binding state, including `active` being allowed;
+- the binding digest;
+- the approval-time recompile;
+- the `prerequisite_failed` mapping;
+- the module port use;
+- the activate right.
+
+Seven survive. Each is equivalent:
+
+- **The server's state, impact-epoch and two effective-date checks.** `ActivateAfter` repeats them under the registry lock before the hook, with the same codes. The server checks stay as early refusals.
+- **The policy-revision term in `formulaRequestLive`.** Confirming a new policy revision already ends the approved request.
+- **Execution digests taken from the current evidence.** The subject digest check and the manifest recompute run first, so both sources give the same values.
+- **The boot-workspace term in the formula port.** Pricing-policy commands resolve only in the boot workspace.
+
+### Deviations
+
+- `formula.activate` answers `dependency_unavailable` after an append failure. A request that runs after the failure is refused the same way by the command guard.
+- **The non-journal failure after `Execute` is tested by calling `formulaActivationFailed` directly.** The room check makes it unreachable through the command.
+- **A formula-bound policy is validated under its own numeric profile.** A formula set that does not compile under that profile is refused `prerequisite_failed` at proposal.
+
+### Not verified
+
+- Full server suite: only the targeted run.
+- 9b items: capture, `formula_unavailable`, `formula_not_effective`, v8, re-rating by the recorded revision, AUD-AR-07 and the v5 to v7 envelope bytes.
+- Activation effects on rating, since nothing binds rating to a formula until 9b.
+
+## Step 9a review outcome
+
+Financial, tenant, public contract and DBA review: CHANGES REQUIRED. Both findings were taken in the same commit.
+
+**F1. A failure after `Execute` was reachable.** Two paths led to it: a journal without room, and a UTC midnight between the server's date check and the module's.
+
+- **Room.** The activation refuses `prerequisite_failed` (`journal_room`) before `Execute` when one command record does not fit outside the reserve.
+- **One instant.** `formula.Registry.ActivateAfter` makes the module's checks and `Execute` share one lock and one `now`. `Execute` runs as the last step before the journal record.
+- **Stopping writes.** The server marks the formula journal failed only on `formula.ErrJournal`. Any other failure after `Execute` reports `failed` and returns, without stopping writes.
+- **Tests:** room, midnight (module level, with an injected clock) and the non-journal failure.
+
+**F2. The R14 set filter was a test gap.** `TestOnlyABindingOfTheSameSetBlocksActivation` now shows that a policy bound to another set does not block. The existing test shows that a policy bound to another revision of the same set does block. The set-filter mutant is killed, and so is the `failed = true` mutant, now as `failed = true` only on a journal error.
+
+**Step 9 conditions.**
+
+- Conditions 1 to 6 are met, as the table above shows.
+- Condition 7, per-workspace authority bindings and the cap of 100, is carried forward safely: every formula command and pricing-policy command runs only in the boot workspace.
+
+**Conditions for 9b.**
+
+- Rate only with a revision that is active and effective for the usage period. Otherwise refuse `formula_not_effective`, or `formula_unavailable` when the revision is not active.
+- Record the rated revision and epoch on the candidate, and re-rate stored candidates by the recorded revision.
+- Replace the `rateCandidateInput` refusal of formula rules only together with the full checks.
+
+## Step 9a re-review outcome
+
+Bounded re-review of the F1 and F2 fixes (037ffc04): PASS. The only failure reachable after `Execute` is a real journal append error, which stops formula writes as intended; journal room is checked under the exclusive domain lock, the record size is bounded, and effective day, state, epoch and author are judged with one `now` under the registry lock before the hook. Running `Execute` inside the registry lock is acceptable: the lock order is domain, formula registry, approvals registry, and approvals has no path back into formula. Replay skips the hook. Note, not blocking: an already-active identical repeat answers `prerequisite_failed`; idempotency replays the stored result for the same key.

@@ -65,11 +65,15 @@ type Authority interface {
 type Targets interface {
 	Current(Scope, time.Time, time.Time) (Target, error)
 }
+type Formulas interface {
+	Revisions(workspace string, profile decimal.Profile, policy rating.Policy) ([]rating.FormulaRevision, error)
+}
 type Registry struct {
 	mu        sync.Mutex
 	records   map[[2]string]Record
 	authority Authority
 	targets   Targets
+	formulas  Formulas
 	clock     func() time.Time
 	last      time.Time
 	limit     int

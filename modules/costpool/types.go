@@ -3,13 +3,15 @@ package costpool
 import (
 	"errors"
 	"time"
+
+	"github.com/myblueton-sw/hybrid_billing/modules/shareuse"
 )
 
 var (
 	ErrInvalid   = errors.New("request is incomplete or malformed")
 	ErrNotFound  = errors.New("pool or version does not exist in this workspace, or nothing counts")
 	ErrConflict  = errors.New("request conflicts with what is stored")
-	ErrRejected  = errors.New("the stored state or a rule does not allow this step")
+	ErrRejected  = shareuse.ErrRejected
 	ErrLimit     = errors.New("a configured limit or bound is exceeded")
 	ErrSelfCheck = errors.New("a result failed its own check and nothing was written")
 )

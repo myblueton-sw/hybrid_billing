@@ -6,6 +6,8 @@ import (
 	"errors"
 	"slices"
 	"time"
+
+	"github.com/myblueton-sw/hybrid_billing/modules/shareuse"
 )
 
 var (
@@ -29,7 +31,7 @@ const (
 	OpReleaseProposal = "release_proposal"
 	OpReleaseApproval = "release_approval"
 	OpReleaseCancel   = "release_cancel"
-	ConsumerEvent     = "consumer_event"
+	ConsumerEvent     = shareuse.ConsumerEvent
 )
 
 type Answer struct {

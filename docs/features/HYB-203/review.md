@@ -388,3 +388,80 @@ Conditions:
    - it marks them, in the command and on the screen, as operator-stated amounts.
 
    This is an owner decision. The root default is not to offer it.
+
+## Step 4. Extract `shareuse` (financial, DBA)
+
+Author's verification on 2026-12-05, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb2034`, branch `feat/HYB-203-step4` from main `bcad401b`. Design: [design.md](design.md) 4.6 and 8.4. No HYB-199 step on `modules/costpool/uses.go` or `op.go` was in progress. The independent financial and DBA change review is pending.
+
+### Change
+
+- **New `modules/shareuse`.** It has no journal, no clock, no lock and no identifier rules of its own.
+  - `types.go`: `Kind` with `ChargeBasis`, `CostOfSale` and `PoolBalance`; `Consumer`, `Use`, `Stranded` and `Release`; the reasons `consumer_event` and `consumer_missing`; `Key` and `KeyOf`; the errors `ErrShareInUse` (`share_in_use`), `ErrNotStranded` (`invalid_stage`) and `ErrSelfApproval` (`self_approval`), all wrapping `ErrRejected`, plus `ErrInvalid`, `ErrNotFound` and `ErrConflict`.
+  - `book.go`: `Book[K]` holds the keys, the consumers' uses and the release proposals, with the key function. Each write is a judge call that changes nothing and an apply call that cannot fail: `JudgeUse`/`ApplyUse`, `JudgeRelease`/`ApplyRelease`, `JudgePropose`/`ApplyPropose`, `JudgeCancel`/`ApplyCancel` and `JudgeApprove`/`ApplyApprove`. `Repeat`, `At` and `Of` are reads. `Audit` checks the book's own structure.
+  - `JudgeUse` also refuses a take that is empty, spans consumers, pools, versions or periods, or is not in strict target order (`ErrInvalid`), and a consumer that already holds uses (`ErrConflict`). costpool never reaches these refusals, because it checks first.
+- **costpool.**
+  - `uses.go`: the public types, kinds, `ConsumerMissing`, `ErrShareInUse` and `ErrNotStranded` are aliases of the `shareuse` ones. Each write runs judge, `note`, apply in one function under the registry lock. `inUse`, `Uses`, `UseOf` and `auditUses` read through the book.
+  - `types.go`: `ErrRejected` is `shareuse.ErrRejected`, with the same text, so `share_in_use` and `invalid_stage` still wrap costpool's `ErrRejected`.
+  - `op.go`: `ConsumerEvent` is `shareuse.ConsumerEvent`, with the same value. `Op` is unchanged.
+- **Deviation: costpool keeps its storage struct.** The unchanged costpool tests reach `book.keys`, `book.consumers`, `book.proposals`, `shareKey{target: ...}`, `keyOf` and `Registry.uses` directly (`uses_test.go:240-338`, `helpers_test.go:323-335`). So costpool keeps `book` and `shareKey`, and `book.shares()` passes the same maps to `shareuse.Book[shareKey]` with `keyOf` (`uses.go:32-54`). All logic over those maps is in `shareuse`. This is why `Book` takes its key type as a parameter. Sharedpool can use `shareuse.New(shareuse.KeyOf)` in step 5.
+- **Refusal mapping.** `refused` (`uses.go:56-63`) maps `shareuse`'s `ErrNotFound`, `ErrConflict` and `ErrSelfApproval` to costpool's own errors. `ErrRejected`, `share_in_use` and `invalid_stage` are the same values. A `shareuse.ErrInvalid` would mean costpool built a malformed take, so it maps to `ErrSelfCheck`.
+- Sharedpool does not use `shareuse` yet (step 5).
+
+### Conditions
+
+| Condition | How it is met |
+| --- | --- |
+| Separate judge and apply; costpool notes in between under its lock | `shareuse/book.go:31-57,70-143`. costpool: `UseShares` `uses.go:136-143`, `ReleaseShares` `:165-172`, `ProposeRelease` `:194-201`, `CancelRelease` `:214-221`, `ApproveRelease` `:234-240`. Each holds the registry lock from `r.enter()` to `r.leave()` |
+| Aliases with the same JSON tags | `uses.go:12-30`. The tags are in `shareuse/types.go:37-40,54-57`, pinned by `book_test.go:71-86`. costpool's `format_test.go` passes unchanged |
+| costpool format, journal and property tests unchanged and passing | `git diff --stat origin/main -- 'modules/costpool/*_test.go'` is empty. `go test -race ./modules/costpool/` passes. The source scan still counts 10 costpool source files |
+| Bearer and current-version checks, `counting` and `inUse` stay in costpool | `uses.go:69-80` (`inUse`), `:123-131` (current version, `counting`, bearer), `:147-154` (`counting`), and the version facts of `auditUses` at `:281-302` |
+| Each module keeps its own journal | `shareuse` has no `Op` and no recorder. Only costpool's `note` writes |
+| Sharedpool does not use `shareuse` | No import in `modules/sharedpool` |
+| `shareuse` literal and property tests | Literal: `book_test.go:104` (one use per key), `:124` (all or none), `:138` (take form), `:159` (repeats), `:180` (consumer event), `:208` (two-person stranded release), `:240` (cancel), `:263` (copies), `:282` (audit). Property: `book_property_test.go:78` |
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l modules/shareuse modules/costpool` | PASS (empty) |
+| `go vet` on shareuse, costpool, sharedpool and reconcile | PASS |
+| `GOOS=linux GOARCH=386 go vet` on the same packages | PASS |
+| `go build ./...` | PASS |
+| `go test -race -count=1` on shareuse, costpool, sharedpool and reconcile | PASS |
+| `shareuse` model, 300 seeds × 40 steps, against a model of keys, takes and proposals, with a failed note one time in six | PASS. After every step the audit passes and the book equals the model. Reached: `use` 1929, `share_in_use` 529, `not_noted` 441, `repeat` 577, `repeat/conflict` 531, `release` 1107, `propose` 625, `propose/repeat` 67, `cancel` 95, `approve` 141, `self_approval` 65, `invalid_stage` 358. Floors are asserted for each |
+| No comments; files under 1,500 lines (largest `book_test.go`, 331) | PASS |
+| `git diff --check`; scope check | PASS. Changed: `modules/shareuse/*` (new), `modules/costpool/{uses.go, op.go, types.go}` and this file |
+
+### Mutants
+
+The script is kept outside the repository. A mutant that does not compile is rewritten (for example `&& false`) and run again.
+
+**costpool rerun.** 74 mutants of the HYB-199 step 5 list, at the code's new place in `costpool/uses.go` or `shareuse`, plus the new refusal mapping and `ErrRejected` identity. Each was run against `go test ./modules/costpool/` only.
+
+- First pass: 54 caught, 15 did not compile, 5 not caught.
+- The 15 rewrites: 13 caught, 2 not caught.
+- **Final: 68 caught and 6 not caught.**
+  - **Targets on a balance**: not caught at first, because `JudgeUse` refused the duplicate take with `ErrInvalid`, which costpool returned as `ErrInvalid`. The fix maps that refusal to `ErrSelfCheck`, and the mutant is now caught.
+  - **Not caught on main `bcad401b` either**, rechecked there: the copy of the caller's targets; the audit's unknown-share check (`bearer == ""`); the audit's target order (`<=` removed); the audit's repeat (`<=` to `<`). They are not regressions. The two book-audit checks are caught by `shareuse`'s own tests.
+  - **Equivalent:**
+    - unknown target (`!found` dropped): an unknown target has no bearer, so a non-balance use is still refused, and a balance takes only the version's targets;
+    - `shareuse.ErrInvalid` not mapped: unreachable unless costpool builds a malformed take.
+  - The earlier HYB-199 runs may have counted mutants that did not compile as killed. This rerun counts them only after a rewrite.
+
+**`shareuse` own.** 68 mutants run against `go test ./modules/shareuse/` only: the book parts of the rerun list, each `JudgeUse` form check, keys, kinds, error wrapping and names, reasons, JSON tags, reads and repeats.
+
+- 67 caught (2 after a rewrite).
+- One is equivalent: the audit's repeat (`<=` to `<`). Two uses of one target share a key, so the key check already fails.
+
+## Step 4 review outcome
+
+Independent financial and DBA review of 51549ee0: APPROVE, no pre-merge change. Costpool journal and format bytes are unchanged: `Op` is unchanged, `Consumer` and `Stranded` are aliases with identical tags, and no costpool test changed. Every costpool use write keeps judge, note, apply under its lock, and the book is attached only after the note. Sharing the `ErrRejected` sentinel carries no data across tenants. Mapping `shareuse.ErrInvalid` to `ErrSelfCheck` is fail-closed and unreachable. Keeping costpool's storage struct behind `shareuse.Book[shareKey]` is accepted. The four survivors that also survive on main need no costpool test in this step; two now live in `shareuse.Audit` and are killed there, and tests for the target copy and the audit unknown-share check are added in the next costpool-touching step (HYB-199 8a or a costpool hardening ticket).
+
+Conditions for step 5:
+
+1. Sharedpool uses `shareuse.Book` under its own lock with the same order (repeat, version, chargeback and bearer checks, `JudgeUse`, then from step 6 the note, then `ApplyUse`); `run.active` is derived from or kept in step with the book, never maintained separately.
+2. One book per registry and workspace, never shared; the sharedpool key includes the pool name and the Unix-second period, matching `KeyOf`.
+3. Sharedpool keeps its own `ErrRejected` and maps shareuse refusals as costpool's `refused` does, or the shared sentinel is documented and the server maps per call site.
+4. Decide `pool_balance` against `charge_basis` per key; a use rechecks that `Chargeback(period)` returns this run, published and not stale.
+5. A property test with real uses shows withdraw and supersede refused while uses exist, with raised supersede and in-use floors.
+6. The step 3 stager separation is on main before step 5 builds on publication (met by bcad401b).

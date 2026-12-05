@@ -5,52 +5,29 @@ import (
 	"slices"
 	"sort"
 	"time"
+
+	"github.com/myblueton-sw/hybrid_billing/modules/shareuse"
 )
 
 var (
-	ErrShareInUse  = fmt.Errorf("%w: share_in_use", ErrRejected)
-	ErrNotStranded = fmt.Errorf("%w: invalid_stage", ErrRejected)
+	ErrShareInUse  = shareuse.ErrShareInUse
+	ErrNotStranded = shareuse.ErrNotStranded
 )
 
-type UseKind string
+type (
+	UseKind  = shareuse.Kind
+	Consumer = shareuse.Consumer
+	Use      = shareuse.Use
+	Stranded = shareuse.Stranded
+	Release  = shareuse.Release
+)
 
 const (
-	ChargeBasis     UseKind = "charge_basis"
-	CostOfSale      UseKind = "cost_of_sale"
-	PoolBalance     UseKind = "pool_balance"
-	ConsumerMissing         = "consumer_missing"
+	ChargeBasis     = shareuse.ChargeBasis
+	CostOfSale      = shareuse.CostOfSale
+	PoolBalance     = shareuse.PoolBalance
+	ConsumerMissing = shareuse.ConsumerMissing
 )
-
-type Consumer struct {
-	Kind UseKind `json:"kind"`
-	ID   string  `json:"id"`
-}
-
-type Use struct {
-	Pool     string
-	Version  int
-	Start    time.Time
-	End      time.Time
-	Target   string
-	Consumer Consumer
-	Sequence uint64
-	Actor    string
-	Taken    time.Time
-}
-
-type Stranded struct {
-	ConsumerMissing bool `json:"consumer_missing"`
-	ClaimsClear     bool `json:"claims_clear"`
-}
-
-type Release struct {
-	Consumer Consumer
-	Actor    string
-	Proposer string
-	Approver string
-	Reason   string
-	Uses     []Use
-}
 
 type shareKey struct {
 	pool       string
@@ -68,8 +45,25 @@ func keyOf(use *Use) shareKey {
 	return shareKey{use.Pool, use.Start.Unix(), use.End.Unix(), use.Target}
 }
 
-func (c Consumer) valid() bool {
-	return (c.Kind == ChargeBasis || c.Kind == CostOfSale || c.Kind == PoolBalance) && validID(c.ID)
+func newBook() *book {
+	return &book{keys: map[shareKey]*Use{}, consumers: map[Consumer][]*Use{}, proposals: map[Consumer]string{}}
+}
+
+func (ledger *book) shares() shareuse.Book[shareKey] {
+	return shareuse.Book[shareKey]{Keys: ledger.keys, Consumers: ledger.consumers, Proposals: ledger.proposals, Key: keyOf}
+}
+
+var refusals = map[error]error{shareuse.ErrInvalid: ErrSelfCheck, shareuse.ErrNotFound: ErrNotFound, shareuse.ErrConflict: ErrConflict, shareuse.ErrSelfApproval: ErrSelfApproval}
+
+func refused(err error) error {
+	if mapped, found := refusals[err]; found {
+		return mapped
+	}
+	return err
+}
+
+func validConsumer(c Consumer) bool {
+	return c.Kind.Known() && validID(c.ID)
 }
 
 func (r *Registry) inUse(workspaceID, name string, held *version) bool {
@@ -78,7 +72,7 @@ func (r *Registry) inUse(workspaceID, name string, held *version) bool {
 		return false
 	}
 	for _, share := range held.shares {
-		if use := ledger.keys[shareKey{name, held.spec.PeriodStart.Unix(), held.spec.PeriodEnd.Unix(), share.Target}]; use != nil && use.Version == held.spec.Version {
+		if use, found := ledger.shares().At(shareKey{name, held.spec.PeriodStart.Unix(), held.spec.PeriodEnd.Unix(), share.Target}); found && use.Version == held.spec.Version {
 			return true
 		}
 	}
@@ -88,7 +82,7 @@ func (r *Registry) inUse(workspaceID, name string, held *version) bool {
 func (r *Registry) UseShares(workspaceID, name string, number int, targets []string, consumer Consumer, actor string) (Counted, error) {
 	defer r.leave()
 	whole := consumer.Kind == PoolBalance
-	if !r.enter() || !validID(workspaceID) || !validID(name) || number < 1 || !consumer.valid() || !validID(actor) || whole != (len(targets) == 0) {
+	if !r.enter() || !validID(workspaceID) || !validID(name) || number < 1 || !validConsumer(consumer) || !validID(actor) || whole != (len(targets) == 0) {
 		return Counted{}, ErrInvalid
 	}
 	if len(targets) > r.limits.Targets {
@@ -118,17 +112,13 @@ func (r *Registry) UseShares(workspaceID, name string, number int, targets []str
 	}
 	ledger := r.uses[workspaceID]
 	if ledger == nil {
-		ledger = &book{keys: map[shareKey]*Use{}, consumers: map[Consumer][]*Use{}, proposals: map[Consumer]string{}}
+		ledger = newBook()
 	}
-	if taken := ledger.consumers[consumer]; taken != nil {
-		same := len(taken) == len(targets) && taken[0].Pool == name && taken[0].Version == number
-		for index, use := range taken {
-			same = same && use.Target == targets[index]
+	if sequence, repeated, err := ledger.shares().Repeat(consumer, name, number, targets); repeated {
+		if err != nil {
+			return Counted{}, refused(err)
 		}
-		if !same {
-			return Counted{}, ErrConflict
-		}
-		return Counted{Version: number, Sequence: taken[0].Sequence}, nil
+		return Counted{Version: number, Sequence: sequence}, nil
 	}
 	if !held.current() || held.home.counting(held.spec.PeriodStart, held.spec.PeriodEnd) != number || len(targets) == 0 {
 		return Counted{}, ErrRejected
@@ -141,20 +131,16 @@ func (r *Registry) UseShares(workspaceID, name string, number int, targets []str
 	}
 	made := make([]*Use, 0, len(targets))
 	for _, target := range targets {
-		use := &Use{Pool: name, Version: number, Start: held.spec.PeriodStart, End: held.spec.PeriodEnd, Target: target, Consumer: consumer, Sequence: held.home.sequence, Actor: actor, Taken: r.now}
-		if ledger.keys[keyOf(use)] != nil {
-			return Counted{}, ErrShareInUse
-		}
-		made = append(made, use)
+		made = append(made, &Use{Pool: name, Version: number, Start: held.spec.PeriodStart, End: held.spec.PeriodEnd, Target: target, Consumer: consumer, Sequence: held.home.sequence, Actor: actor, Taken: r.now})
+	}
+	if err := ledger.shares().JudgeUse(made); err != nil {
+		return Counted{}, refused(err)
 	}
 	if err := r.note(Op{Kind: OpUse, Workspace: workspaceID, Actor: actor, Pool: name, Number: number, Targets: stated, Consumer: &consumer}); err != nil {
 		return Counted{}, err
 	}
 	r.uses[workspaceID] = ledger
-	for _, use := range made {
-		ledger.keys[keyOf(use)] = use
-	}
-	ledger.consumers[consumer] = made
+	ledger.shares().ApplyUse(made)
 	return Counted{Version: number, Sequence: held.home.sequence}, nil
 }
 
@@ -167,47 +153,33 @@ func (home *pool) counting(from, to time.Time) int {
 	return 0
 }
 
-func (r *Registry) drop(ledger *book, consumer Consumer) []Use {
-	out := make([]Use, 0, len(ledger.consumers[consumer]))
-	for _, use := range ledger.consumers[consumer] {
-		delete(ledger.keys, keyOf(use))
-		out = append(out, *use)
-	}
-	delete(ledger.consumers, consumer)
-	delete(ledger.proposals, consumer)
-	return out
-}
-
 func (r *Registry) ReleaseShares(workspaceID string, consumer Consumer, actor string) (Release, error) {
 	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !consumer.valid() || !validID(actor) {
+	if !r.enter() || !validID(workspaceID) || !validConsumer(consumer) || !validID(actor) {
 		return Release{}, ErrInvalid
 	}
-	out := Release{Consumer: consumer, Actor: actor, Reason: ConsumerEvent}
 	ledger := r.uses[workspaceID]
-	if ledger == nil || ledger.consumers[consumer] == nil {
+	if ledger == nil {
+		ledger = newBook()
+	}
+	out, held := ledger.shares().JudgeRelease(consumer, actor)
+	if !held {
 		return out, nil
 	}
 	if err := r.note(Op{Kind: OpRelease, Workspace: workspaceID, Actor: actor, Consumer: &consumer}); err != nil {
 		return Release{}, err
 	}
-	out.Proposer = ledger.proposals[consumer]
-	out.Uses = r.drop(ledger, consumer)
-	return out, nil
+	return ledger.shares().ApplyRelease(consumer, actor), nil
 }
 
-func (r *Registry) stranded(workspaceID string, consumer Consumer, facts Stranded, actor string) (*book, error) {
-	if !validID(workspaceID) || !consumer.valid() || !validID(actor) {
+func (r *Registry) ledger(workspaceID string, consumer Consumer, actor string) (*book, error) {
+	if !validID(workspaceID) || !validConsumer(consumer) || !validID(actor) {
 		return nil, ErrInvalid
 	}
-	ledger := r.uses[workspaceID]
-	if ledger == nil || ledger.consumers[consumer] == nil {
-		return nil, ErrNotFound
+	if ledger := r.uses[workspaceID]; ledger != nil {
+		return ledger, nil
 	}
-	if !facts.ConsumerMissing || !facts.ClaimsClear {
-		return nil, ErrNotStranded
-	}
-	return ledger, nil
+	return newBook(), nil
 }
 
 func (r *Registry) ProposeRelease(workspaceID string, consumer Consumer, facts Stranded, actor string) error {
@@ -215,43 +187,38 @@ func (r *Registry) ProposeRelease(workspaceID string, consumer Consumer, facts S
 	if !r.enter() {
 		return ErrInvalid
 	}
-	ledger, err := r.stranded(workspaceID, consumer, facts, actor)
+	ledger, err := r.ledger(workspaceID, consumer, actor)
 	if err != nil {
 		return err
 	}
-	if proposer, found := ledger.proposals[consumer]; found {
-		if proposer != actor {
-			return ErrConflict
-		}
-		return nil
+	write, err := ledger.shares().JudgePropose(consumer, facts, actor)
+	if err != nil || !write {
+		return refused(err)
 	}
 	if err := r.note(Op{Kind: OpReleaseProposal, Workspace: workspaceID, Actor: actor, Consumer: &consumer, Stranded: &facts}); err != nil {
 		return err
 	}
-	ledger.proposals[consumer] = actor
+	ledger.shares().ApplyPropose(consumer, actor)
 	return nil
 }
 
 func (r *Registry) CancelRelease(workspaceID string, consumer Consumer, actor string) error {
 	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !consumer.valid() || !validID(actor) {
+	if !r.enter() {
 		return ErrInvalid
 	}
-	ledger := r.uses[workspaceID]
-	if ledger == nil || ledger.consumers[consumer] == nil {
-		return ErrNotFound
+	ledger, err := r.ledger(workspaceID, consumer, actor)
+	if err != nil {
+		return err
 	}
-	proposer, found := ledger.proposals[consumer]
-	if !found {
-		return nil
-	}
-	if proposer != actor {
-		return ErrRejected
+	write, err := ledger.shares().JudgeCancel(consumer, actor)
+	if err != nil || !write {
+		return refused(err)
 	}
 	if err := r.note(Op{Kind: OpReleaseCancel, Workspace: workspaceID, Actor: actor, Consumer: &consumer}); err != nil {
 		return err
 	}
-	delete(ledger.proposals, consumer)
+	ledger.shares().ApplyCancel(consumer)
 	return nil
 }
 
@@ -260,21 +227,17 @@ func (r *Registry) ApproveRelease(workspaceID string, consumer Consumer, facts S
 	if !r.enter() {
 		return Release{}, ErrInvalid
 	}
-	ledger, err := r.stranded(workspaceID, consumer, facts, actor)
+	ledger, err := r.ledger(workspaceID, consumer, actor)
 	if err != nil {
 		return Release{}, err
 	}
-	proposer, found := ledger.proposals[consumer]
-	if !found {
-		return Release{}, ErrRejected
-	}
-	if proposer == actor {
-		return Release{}, ErrSelfApproval
+	if err := ledger.shares().JudgeApprove(consumer, facts, actor); err != nil {
+		return Release{}, refused(err)
 	}
 	if err := r.note(Op{Kind: OpReleaseApproval, Workspace: workspaceID, Actor: actor, Consumer: &consumer, Stranded: &facts}); err != nil {
 		return Release{}, err
 	}
-	return Release{Consumer: consumer, Actor: actor, Proposer: proposer, Approver: actor, Reason: ConsumerMissing, Uses: r.drop(ledger, consumer)}, nil
+	return ledger.shares().ApplyApprove(consumer, actor), nil
 }
 
 func (r *Registry) Uses(workspaceID, name string, number int) ([]Use, error) {
@@ -292,8 +255,8 @@ func (r *Registry) Uses(workspaceID, name string, number int) ([]Use, error) {
 		return out, nil
 	}
 	for _, share := range held.shares {
-		if use := ledger.keys[shareKey{name, held.spec.PeriodStart.Unix(), held.spec.PeriodEnd.Unix(), share.Target}]; use != nil && use.Version == number {
-			out = append(out, *use)
+		if use, found := ledger.shares().At(shareKey{name, held.spec.PeriodStart.Unix(), held.spec.PeriodEnd.Unix(), share.Target}); found && use.Version == number {
+			out = append(out, use)
 		}
 	}
 	return out, nil
@@ -301,34 +264,29 @@ func (r *Registry) Uses(workspaceID, name string, number int) ([]Use, error) {
 
 func (r *Registry) UseOf(workspaceID string, consumer Consumer) ([]Use, string, error) {
 	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !consumer.valid() {
+	if !r.enter() || !validID(workspaceID) || !validConsumer(consumer) {
 		return nil, "", ErrInvalid
 	}
 	ledger := r.uses[workspaceID]
-	if ledger == nil || ledger.consumers[consumer] == nil {
+	if ledger == nil {
 		return nil, "", ErrNotFound
 	}
-	out := make([]Use, 0, len(ledger.consumers[consumer]))
-	for _, use := range ledger.consumers[consumer] {
-		out = append(out, *use)
+	out, proposer, found := ledger.shares().Of(consumer)
+	if !found {
+		return nil, "", ErrNotFound
 	}
-	return out, ledger.proposals[consumer], nil
+	return out, proposer, nil
 }
 
 func (r *Registry) auditUses() error {
 	for workspaceID, ledger := range r.uses {
-		count := 0
+		if err := ledger.shares().Audit(validID); err != nil {
+			return fmt.Errorf("%s: %w", workspaceID, err)
+		}
 		for consumer, taken := range ledger.consumers {
-			if len(taken) == 0 {
-				return fmt.Errorf("%s: consumer %v without uses", workspaceID, consumer)
-			}
-			for index, use := range taken {
-				count++
-				if use.Pool != taken[0].Pool || use.Version != taken[0].Version || index > 0 && use.Target <= taken[index-1].Target {
-					return fmt.Errorf("%s: consumer %v spans versions or repeats a target", workspaceID, consumer)
-				}
+			for _, use := range taken {
 				held := r.find(workspaceID, use.Pool, use.Version)
-				if ledger.keys[keyOf(use)] != use || use.Consumer != consumer || held == nil || !held.current() || !use.Start.Equal(held.spec.PeriodStart) || !use.End.Equal(held.spec.PeriodEnd) {
+				if held == nil || !held.current() || !use.Start.Equal(held.spec.PeriodStart) || !use.End.Equal(held.spec.PeriodEnd) {
 					return fmt.Errorf("%s: use %v of %v is not held by a current version", workspaceID, keyOf(use), consumer)
 				}
 				if use.Sequence > held.home.sequence {
@@ -337,14 +295,6 @@ func (r *Registry) auditUses() error {
 				if bearer := held.bearer(use.Target); bearer == "" || consumer.Kind != PoolBalance && bearer != Organization {
 					return fmt.Errorf("%s: use %v of %v takes a share it may not", workspaceID, keyOf(use), consumer)
 				}
-			}
-		}
-		if count != len(ledger.keys) {
-			return fmt.Errorf("%s: %d keys for %d uses", workspaceID, len(ledger.keys), count)
-		}
-		for consumer, proposer := range ledger.proposals {
-			if ledger.consumers[consumer] == nil || !validID(proposer) {
-				return fmt.Errorf("%s: a release proposal without uses", workspaceID)
 			}
 		}
 	}

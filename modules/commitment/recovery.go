@@ -149,6 +149,9 @@ func (r *Registry) RecordRecovery(workspace, id string, entry RecoveryEntry, aut
 	if !validID(workspace) || !validID(id) || !validID(author) || !r.entryForm(&entry) {
 		return RecoveryView{}, ErrInvalid
 	}
+	if err := r.writable(); err != nil {
+		return RecoveryView{}, err
+	}
 	s, now, err := r.enter(workspace, false)
 	if err != nil {
 		return RecoveryView{}, err
@@ -169,6 +172,9 @@ func (r *Registry) RecordRecovery(workspace, id string, entry RecoveryEntry, aut
 	}
 	if len(st.recoveries) >= maxRecoveries {
 		return RecoveryView{}, ErrLimit
+	}
+	if err := r.note(Op{Kind: OpRecovery, At: now, Workspace: workspace, Actor: author, ID: id, Recovery: entryRecord(entry)}); err != nil {
+		return RecoveryView{}, err
 	}
 	record := &recoveryRecord{entry: entry, status: RecoveryPending, author: author, recordedAt: now}
 	st.recoveries = append(st.recoveries, record)
@@ -200,6 +206,9 @@ func (r *Registry) ApproveRecovery(workspace, id, entryID, approver string) (Rec
 	if r.recoveryBasis(st).Less(r.recovered(st).Plus(r.sum(record.entry.Amount))) {
 		return RecoveryView{}, Refusal{Reason: RefusalRecoveryExceedsPurchase}
 	}
+	if err := r.note(Op{Kind: OpRecoveryApproval, At: now, Workspace: workspace, Actor: approver, ID: id, Entry: entryID}); err != nil {
+		return RecoveryView{}, err
+	}
 	record.status, record.approver, record.approvedAt = RecoveryApproved, approver, now
 	s.restaleCiting(now, StaleRecovery, st)
 	return record.view(), nil
@@ -213,6 +222,9 @@ func (r *Registry) ReverseRecovery(workspace, id, entryID, author string) (Recov
 	defer s.mu.Unlock()
 	switch record.status {
 	case RecoveryApproved:
+		if err := r.note(Op{Kind: OpRecoveryReversal, At: now, Workspace: workspace, Actor: author, ID: id, Entry: entryID}); err != nil {
+			return RecoveryView{}, err
+		}
 		record.status, record.reversalAuthor = RecoveryReversalPending, author
 		s.restaleCiting(now, StaleRecovery, st)
 	case RecoveryReversalPending, RecoveryReversed:
@@ -236,6 +248,9 @@ func (r *Registry) ApproveReversal(workspace, id, entryID, approver string) (Rec
 		if record.reversalAuthor == approver {
 			return RecoveryView{}, ErrRejected
 		}
+		if err := r.note(Op{Kind: OpReversalApproval, At: now, Workspace: workspace, Actor: approver, ID: id, Entry: entryID}); err != nil {
+			return RecoveryView{}, err
+		}
 		record.status, record.reversalApprover, record.reversedAt = RecoveryReversed, approver, now
 		s.restaleCiting(now, StaleRecovery, st)
 	case RecoveryReversed:
@@ -251,6 +266,9 @@ func (r *Registry) ApproveReversal(workspace, id, entryID, approver string) (Rec
 func (r *Registry) recoveryEntry(workspace, id, entryID, actor string) (*space, *stored, *recoveryRecord, time.Time, error) {
 	if !validID(workspace) || !validID(id) || !validID(entryID) || !validID(actor) {
 		return nil, nil, nil, time.Time{}, ErrInvalid
+	}
+	if err := r.writable(); err != nil {
+		return nil, nil, nil, time.Time{}, err
 	}
 	s, now, err := r.enter(workspace, false)
 	if err != nil {

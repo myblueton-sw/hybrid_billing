@@ -69,6 +69,13 @@ type Registry struct {
 	clock      func() time.Time
 	now        atomic.Pointer[time.Time]
 	workspaces map[string]*space
+	recorder   Recorder
+	failed     atomic.Bool
+	restored   bool
+	replaying  bool
+	replayAt   time.Time
+	pending    []Op
+	mismatch   bool
 }
 
 func NewRegistry(profile decimal.Profile, limits Limits, clock func() time.Time) (*Registry, error) {
@@ -88,7 +95,10 @@ func NewRegistry(profile decimal.Profile, limits Limits, clock func() time.Time)
 }
 
 func (r *Registry) tick() time.Time {
-	reading := r.clock().UTC().Round(0)
+	return r.advance(r.clock().UTC().Round(0))
+}
+
+func (r *Registry) advance(reading time.Time) time.Time {
 	for {
 		seen := r.now.Load()
 		if seen != nil && !reading.After(*seen) {
@@ -102,6 +112,7 @@ func (r *Registry) tick() time.Time {
 
 func (r *Registry) enter(workspace string, create bool) (*space, time.Time, error) {
 	r.mu.Lock()
+	replaying, at := r.replaying, r.replayAt
 	s := r.workspaces[workspace]
 	if s == nil && !create {
 		r.mu.Unlock()
@@ -119,6 +130,10 @@ func (r *Registry) enter(workspace string, create bool) (*space, time.Time, erro
 	}
 	r.mu.Unlock()
 	s.mu.Lock()
+	if replaying {
+		r.advance(at)
+		return s, at, nil
+	}
 	return s, r.tick(), nil
 }
 
@@ -154,6 +169,9 @@ func (r *Registry) RecordCommitment(workspace string, c Commitment) (Commitment,
 	if !validID(workspace) || !r.commitmentForm(&c) {
 		return Commitment{}, ErrInvalid
 	}
+	if err := r.writable(); err != nil {
+		return Commitment{}, err
+	}
 	s, now, err := r.enter(workspace, true)
 	if err != nil {
 		return Commitment{}, err
@@ -168,9 +186,14 @@ func (r *Registry) RecordCommitment(workspace string, c Commitment) (Commitment,
 	if len(s.commitments) >= r.limits.Commitments {
 		return Commitment{}, ErrLimit
 	}
+	record := CommitmentRecord(c)
+	if err := r.note(Op{Kind: OpCommitment, At: now, Workspace: workspace, Commitment: &record}); err != nil {
+		return Commitment{}, err
+	}
 	s.commitments[c.ID] = &stored{c: c, periods: map[string]*period{}, versions: []*versionRecord{firstVersion(workspace, c)}}
 	s.indexPayers(s.commitments[c.ID])
 	s.restale(now, StaleCommitment, func(snap *snapshot) bool { return snap.key.Provider == c.Provider })
+	s.staleUnknown(now, c.ID)
 	return c, nil
 }
 
@@ -183,6 +206,9 @@ func (r *Registry) RecordPeriod(workspace, id, month string, number int, facts F
 	canonical, formed := r.factsForm(facts)
 	if !validID(workspace) || !validID(id) || !validMonth(month) || number < 1 || number > 1000 || !formed {
 		return RevisionState{}, ErrInvalid
+	}
+	if err := r.writable(); err != nil {
+		return RevisionState{}, err
 	}
 	s, now, err := r.enter(workspace, false)
 	if err != nil {
@@ -228,6 +254,12 @@ func (r *Registry) RecordPeriod(workspace, id, month string, number int, facts F
 	if count >= r.limits.Revisions {
 		return RevisionState{}, ErrLimit
 	}
+	stamps := st.stamps(month)
+	digest := periodDigest(workspace, st.c, month, number, canonical, stamps)
+	op := Op{Kind: OpPeriod, At: now, Workspace: workspace, ID: id, Month: month, Number: number, Facts: factsRecord(canonical), Result: &ResultRecord{Digest: digest}}
+	if err := r.note(op, factsLines(canonical)...); err != nil {
+		return RevisionState{}, err
+	}
 	if p == nil {
 		p = &period{}
 		st.periods[month] = p
@@ -237,8 +269,7 @@ func (r *Registry) RecordPeriod(workspace, id, month string, number int, facts F
 			earlier.state = StateSuperseded
 		}
 	}
-	rev := &revision{number: number, versions: st.stamps(month), facts: canonical, state: StateWritten, writtenAt: now, reasons: []string{}}
-	rev.digest = periodDigest(workspace, st.c, month, number, canonical, rev.versions)
+	rev := &revision{number: number, versions: stamps, facts: canonical, state: StateWritten, writtenAt: now, reasons: []string{}, digest: digest}
 	p.revisions = append(p.revisions, rev)
 	s.reindex(st, month, p)
 	s.restaleCiting(now, StaleRevision, st)
@@ -275,6 +306,9 @@ func same(a, b exact.Fraction) bool { return !a.Less(b) && !b.Less(a) }
 func (r *Registry) Seal(workspace, id, month string, number int) (RevisionState, error) {
 	if !validID(workspace) || !validID(id) || !validMonth(month) || number < 1 || number > 1000 {
 		return RevisionState{}, ErrInvalid
+	}
+	if err := r.writable(); err != nil {
+		return RevisionState{}, err
 	}
 	s, now, err := r.enter(workspace, false)
 	if err != nil {
@@ -326,10 +360,18 @@ func (r *Registry) Seal(workspace, id, month string, number int) (RevisionState,
 	if r.balanceDiffers(st, month, rev) {
 		reasons = append(reasons, ReasonPrepaidBalanceDiffers)
 	}
-	rev.reasons, rev.judgedAt, rev.state = reasons, now, StateSealed
+	state := StateSealed
 	if len(reasons) > 0 {
-		rev.state = StateHeld
+		state = StateHeld
 	}
+	result := &ResultRecord{State: state}
+	if len(reasons) > 0 {
+		result.Reasons = reasons
+	}
+	if err := r.note(Op{Kind: OpSeal, At: now, Workspace: workspace, ID: id, Month: month, Number: number, Result: result}); err != nil {
+		return RevisionState{}, err
+	}
+	rev.reasons, rev.judgedAt, rev.state = reasons, now, state
 	s.reindex(st, month, p)
 	s.restaleCiting(now, StaleSeal, st)
 	return viewRevision(rev), nil

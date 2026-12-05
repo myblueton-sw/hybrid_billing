@@ -217,6 +217,9 @@ func (r *Registry) ProposeVersion(workspace, id string, v Version) (VersionView,
 	if !validID(workspace) || !validID(id) || !r.versionForm(id, &v) {
 		return VersionView{}, ErrInvalid
 	}
+	if err := r.writable(); err != nil {
+		return VersionView{}, err
+	}
 	s, now, err := r.enter(workspace, false)
 	if err != nil {
 		return VersionView{}, err
@@ -258,13 +261,21 @@ func (r *Registry) ProposeVersion(workspace, id string, v Version) (VersionView,
 	if len(st.versions)+st.withdrawn >= maxVersions {
 		return VersionView{}, ErrLimit
 	}
-	st.pending = &versionRecord{v: v, status: VersionPending, digest: versionDigest(workspace, id, v), proposedAt: now}
+	digest := versionDigest(workspace, id, v)
+	op := Op{Kind: OpVersion, At: now, Workspace: workspace, Actor: v.Author, ID: id, Version: versionOp(v), Result: &ResultRecord{Digest: digest}}
+	if err := r.note(op, versionLines(v)...); err != nil {
+		return VersionView{}, err
+	}
+	st.pending = &versionRecord{v: v, status: VersionPending, digest: digest, proposedAt: now}
 	return st.pending.view(), nil
 }
 
 func (r *Registry) ApproveVersion(workspace, id string, number int, approver string) (VersionView, error) {
 	if !validID(workspace) || !validID(id) || number < 2 || number > maxVersions || !validID(approver) {
 		return VersionView{}, ErrInvalid
+	}
+	if err := r.writable(); err != nil {
+		return VersionView{}, err
 	}
 	s, now, err := r.enter(workspace, false)
 	if err != nil {
@@ -290,6 +301,9 @@ func (r *Registry) ApproveVersion(workspace, id string, number int, approver str
 	if st.pending.v.State == TermExchanged && s.commitments[st.pending.v.Exchange].current().v.State != TermActive {
 		return VersionView{}, ErrRejected
 	}
+	if err := r.note(Op{Kind: OpVersionApproval, At: now, Workspace: workspace, Actor: approver, ID: id, Number: number}); err != nil {
+		return VersionView{}, err
+	}
 	record := st.pending
 	record.status, record.approver, record.approvedAt = VersionEffective, approver, now
 	st.versions, st.pending = append(st.versions, record), nil
@@ -307,7 +321,10 @@ func (r *Registry) WithdrawVersion(workspace, id string, number int, author stri
 	if !validID(workspace) || !validID(id) || number < 2 || number > maxVersions || !validID(author) {
 		return VersionView{}, ErrInvalid
 	}
-	s, _, err := r.enter(workspace, false)
+	if err := r.writable(); err != nil {
+		return VersionView{}, err
+	}
+	s, now, err := r.enter(workspace, false)
 	if err != nil {
 		return VersionView{}, err
 	}
@@ -321,6 +338,9 @@ func (r *Registry) WithdrawVersion(workspace, id string, number int, author stri
 	}
 	if st.pending.v.Author != author {
 		return VersionView{}, ErrRejected
+	}
+	if err := r.note(Op{Kind: OpVersionWithdrawal, At: now, Workspace: workspace, Actor: author, ID: id, Number: number}); err != nil {
+		return VersionView{}, err
 	}
 	record := st.pending
 	record.status = VersionWithdrawn

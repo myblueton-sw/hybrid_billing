@@ -132,6 +132,10 @@ func (r *Registry) DismissFinding(workspace string, d Dismissal, ports Ports) (D
 	if !validID(workspace) || !dismissalForm(d) {
 		return DismissalView{}, ErrInvalid
 	}
+	if err := r.writable(); err != nil {
+		return DismissalView{}, err
+	}
+	t, ports := taped(ports)
 	if err := r.holds(ports, workspace, d.Author, RightAuthor); err != nil {
 		return DismissalView{}, err
 	}
@@ -157,6 +161,10 @@ func (r *Registry) DismissFinding(workspace string, d Dismissal, ports Ports) (D
 	if len(s.dismissals) >= maxDismissals {
 		return DismissalView{}, ErrLimit
 	}
+	op := Op{Kind: OpDismissal, At: now, Workspace: workspace, Actor: d.Author, Dismissal: dismissalRecordOf(d), Result: &ResultRecord{Digest: digest}}
+	if err := r.note(op, t.lines...); err != nil {
+		return DismissalView{}, err
+	}
 	record := &dismissalRecord{d: d, status: DismissalPending, digest: digest, at: now}
 	s.dismissals[key] = record
 	return record.view(), nil
@@ -166,6 +174,10 @@ func (r *Registry) ApproveDismissal(workspace string, d Dismissal, digest, appro
 	if !validID(workspace) || !dismissalForm(d) || digest == "" || !validID(approver) {
 		return DismissalView{}, ErrInvalid
 	}
+	if err := r.writable(); err != nil {
+		return DismissalView{}, err
+	}
+	t, ports := taped(ports)
 	s, _, err := r.enter(workspace, false)
 	if err != nil {
 		return DismissalView{}, err
@@ -199,6 +211,10 @@ func (r *Registry) ApproveDismissal(workspace string, d Dismissal, digest, appro
 	defer s.mu.Unlock()
 	if record.status != DismissalPending {
 		return DismissalView{}, Refusal{Reason: ReasonEvidenceStale}
+	}
+	op := Op{Kind: OpDismissalApproval, At: now, Workspace: workspace, Actor: approver, Dismissal: dismissalRecordOf(d), Digest: digest}
+	if err := r.note(op, t.lines...); err != nil {
+		return DismissalView{}, err
 	}
 	record.status, record.approver, record.approvedAt = DismissalApproved, approver, now
 	if record.d.Finding != HoldPayerMoved {

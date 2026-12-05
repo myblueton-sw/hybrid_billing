@@ -105,6 +105,9 @@ func (s *Server) Close() error {
 	if s.formula != nil {
 		errs = append(errs, s.formula.journal.Close())
 	}
+	if s.pricing != nil {
+		errs = append(errs, s.pricing.journal.Close())
+	}
 	if s.energyUse != nil {
 		errs = append(errs, s.energyUse.journal.Close())
 	}

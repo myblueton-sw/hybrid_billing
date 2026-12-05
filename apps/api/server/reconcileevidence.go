@@ -19,6 +19,9 @@ func (e reconcileEvidence) record(workspace string, ref reconcile.PriceRef) (pri
 	if e.p == nil || e.p.pricingPolicies == nil {
 		return pricingpolicy.Record{}, reconcile.ErrPriceNotApproved
 	}
+	if e.p.pricingPolicies.Failed() {
+		return pricingpolicy.Record{}, reconcile.ErrInputsUnavailable
+	}
 	record, err := e.p.pricingPolicies.Record(workspace, ref.Evidence)
 	if err != nil {
 		return pricingpolicy.Record{}, reconcile.ErrPriceNotApproved

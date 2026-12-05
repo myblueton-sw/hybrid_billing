@@ -115,6 +115,9 @@ func (s *Server) financialEvidenceLocked(workspace, request, candidateID, digest
 	if e1 != nil || e2 != nil || last.AddDate(0, 0, 1).Year() > 9999 {
 		return financialEvidence{}, errCandidateInvalid
 	}
+	if !s.pricingUsable() {
+		return financialEvidence{}, commands.Fail(commands.DependencyUnavailable)
+	}
 	policy, err := p.pricingPolicies.CheckEvidence(owned.Scope, origin.Pricing.Proposal.ID, origin.Pricing.Digest, from, last.AddDate(0, 0, 1))
 	if err != nil {
 		return financialEvidence{}, err

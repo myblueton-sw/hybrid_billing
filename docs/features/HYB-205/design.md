@@ -4,7 +4,7 @@ title: Contract-level rules, policy sources, fees on a basis, inclusions, aliase
 description: Records what of W-16 exists after HB-204 and the later server capture path, and designs netting of one usage, a contract level with template sources composed at approval, a fee on a basis that is not charged (AR-01), flat-fee inclusions (AR-10), model aliases, sellable outcomes and price validity (AR-04), journaled and versioned pricing policies and capture bindings, capture with a contract billing period and candidate v10, and a read-only claim projection for W-21, as ten steps with root defaults for the four HB-204 owner decisions; AR-07 adjustments, proration, screens and candidate persistence are proposed as follow-up tickets; revised after design review round 1.
 status: draft
 ticket: HYB-205
-updated: 2026-12-04
+updated: 2026-12-05
 tags: [HYB-205, W-16, rating]
 sources:
   - resource: ../HB-204/plan.md
@@ -222,6 +222,7 @@ Every mutating command has a rationale and step-up; refusal codes are the bare e
 - Capture behaviour changes for new captures: a credit without a usage field refuses (R10); the period must be one monthly billing period (R12); one live candidate per contract and period, single run only (R23); an outcome field needs an explicit `Sellable` (R8); a quantum that no longer matches `fx_currency_quanta` refuses (R3); a revoked template blocks its composed policies (R5).
 - Refusal finding `inclusion_overlap` on proposal (R7).
 - Meaning of `pricing_policy.revoke` and `.inspect` under versions (4.9).
+- Target currency (HYB-209 step 8a, recorded by step 7a): the proposal `Target.Currency` is the source cost currency of the scope's captured source runs (`scopeSourceCurrency`), falling back to the billing-profile currency when the scope has none, and the target is invalid when the runs carry more than one currency. A policy's currency must equal it at proposal and again at approval, both through `candidatePricingTargets.Current`; the journal stores the target from the proposal operation, so a restart never recomputes it.
 - Unchanged: every existing rating result, candidate envelope v5 to v9, approvals subject and command.
 
 # 7. Steps

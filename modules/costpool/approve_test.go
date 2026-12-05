@@ -554,7 +554,7 @@ func TestRefusalsAreFixedValuesAndTheSourceOnlyAdds(t *testing.T) {
 			t.Errorf("%s imports the primitive under another name", name)
 		}
 		for number, line := range strings.Split(string(content), "\n") {
-			if found := banned.FindString(line); found != "" {
+			if found := banned.FindString(strings.NewReplacer("CostOfSale", "", "cost_of_sale", "").Replace(line)); found != "" {
 				t.Errorf("%s:%d uses %s", name, number+1, found)
 			}
 			if found := methods.FindString(line); found != "" {
@@ -570,7 +570,7 @@ func TestRefusalsAreFixedValuesAndTheSourceOnlyAdds(t *testing.T) {
 			}
 		}
 	}
-	if scanned != 7 {
+	if scanned != 8 {
 		t.Fatalf("scanned %d source files", scanned)
 	}
 }

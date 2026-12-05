@@ -41,10 +41,8 @@ func (r *Registry) Counting(workspaceID, name string, from, to time.Time) (Count
 	if home == nil {
 		return Counted{}, ErrNotFound
 	}
-	for number, held := range home.versions {
-		if held.current() && held.spec.PeriodStart.Equal(from) && held.spec.PeriodEnd.Equal(to) {
-			return Counted{Version: number, Sequence: home.sequence}, nil
-		}
+	if number := home.counting(from, to); number != 0 {
+		return Counted{Version: number, Sequence: home.sequence}, nil
 	}
 	return Counted{Sequence: home.sequence}, ErrNotFound
 }

@@ -33,6 +33,8 @@ type modelVersion struct {
 	superseded bool
 	by         int
 	approval   Approval
+	opener     string
+	writers    map[string]bool
 	reason     WithdrawReason
 	assets     map[string]Asset
 	components map[string]Component
@@ -103,7 +105,7 @@ func (w *world) pools0(ws string) int {
 	return count
 }
 
-func (w *world) open(spec Spec) (State, error) {
+func (w *world) open(spec Spec, actor string) (State, error) {
 	quanta := map[string]bool{"1": true, "0.1": true, "0.01": true, "0.001": true, "0.0001": true}
 	if spec.Version < 1 || spec.Supersedes < 0 || spec.Supersedes >= spec.Version || !quanta[spec.Quantum] || !spec.PeriodStart.Before(spec.PeriodEnd) || spec.PeriodEnd.Sub(spec.PeriodStart) > w.limits.MaxPeriod || spec.Owner == "" {
 		return "", ErrInvalid
@@ -127,12 +129,12 @@ func (w *world) open(spec Spec) (State, error) {
 	if w.pools[key] == nil {
 		w.pools[key] = map[int]*modelVersion{}
 	}
-	w.pools[key][spec.Version] = &modelVersion{spec: spec, state: Draft, assets: map[string]Asset{}, components: map[string]Component{}}
+	w.pools[key][spec.Version] = &modelVersion{spec: spec, state: Draft, assets: map[string]Asset{}, components: map[string]Component{}, opener: actor, writers: map[string]bool{}}
 	w.sequence[key]++
 	return Draft, nil
 }
 
-func (w *world) asset(ws, pool string, number int, spec Asset) (State, error) {
+func (w *world) asset(ws, pool string, number int, spec Asset, actor string) (State, error) {
 	if spec.Kind != "" || spec.Method != "" || spec.Acquisition != "" {
 		return "", ErrInvalid
 	}
@@ -158,6 +160,7 @@ func (w *world) asset(ws, pool string, number int, spec Asset) (State, error) {
 	if len(held.assets) >= w.limits.Assets {
 		return "", ErrLimit
 	}
+	held.writers[actor] = true
 	held.assets[spec.ID] = Asset{ID: spec.ID, Kind: owner.record.Kind, Method: owner.record.Method, Acquisition: owner.record.Cap}
 	w.sequence[ws+"/"+pool]++
 	return held.state, nil
@@ -203,7 +206,7 @@ func (held *modelVersion) methodHolder(asset string) bool {
 	return false
 }
 
-func (w *world) component(ws, pool string, number int, spec Component) (State, error) {
+func (w *world) component(ws, pool string, number int, spec Component, actor string) (State, error) {
 	if !modelFormed(spec) {
 		return "", ErrInvalid
 	}
@@ -248,12 +251,13 @@ func (w *world) component(ws, pool string, number int, spec Component) (State, e
 	if len(held.components) >= w.limits.Components {
 		return "", ErrLimit
 	}
+	held.writers[actor] = true
 	held.components[spec.ID] = spec
 	w.sequence[ws+"/"+pool]++
 	return held.state, nil
 }
 
-func (w *world) setBasis(ws, pool string, number int, spec Basis) (State, error) {
+func (w *world) setBasis(ws, pool string, number int, spec Basis, actor string) (State, error) {
 	if (spec.Measure != ReservedCapacity && spec.Measure != FixedAgreement) || len(spec.Targets) == 0 || !formedAmount[spec.Capacity] || spec.Capacity == "" || ratOf(spec.Capacity).Sign() <= 0 {
 		return "", ErrInvalid
 	}
@@ -287,6 +291,7 @@ func (w *world) setBasis(ws, pool string, number int, spec Basis) (State, error)
 	}
 	copied := spec
 	copied.Targets = append([]Target(nil), spec.Targets...)
+	held.writers[actor] = true
 	held.basis = &copied
 	w.sequence[ws+"/"+pool]++
 	return held.state, nil
@@ -411,13 +416,19 @@ func (w *world) record(ws, pool string, number int, approval Approval) (State, e
 		return "", ErrNotFound
 	}
 	if held.recorded {
-		if held.approval != approval {
+		if !sameApproval(held.approval, approval) {
 			return "", ErrConflict
 		}
 		return held.state, nil
 	}
+	if held.state != Draft {
+		return "", ErrRejected
+	}
+	if held.opener == approval.Approver || held.writers[approval.Approver] {
+		return "", ErrSelfApproval
+	}
 	sums := held.sums()
-	if held.state != Draft || sums.summed == 0 || sums.unknown > 0 || held.without() > 0 || held.basis == nil {
+	if sums.summed == 0 || sums.unknown > 0 || held.without() > 0 || held.basis == nil {
 		return "", ErrRejected
 	}
 	var named *modelVersion

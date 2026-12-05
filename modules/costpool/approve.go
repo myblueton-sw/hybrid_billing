@@ -2,6 +2,7 @@ package costpool
 
 import (
 	"errors"
+	"fmt"
 	"sort"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/allocation"
@@ -95,23 +96,38 @@ func (r *Registry) overlapping(held *version) []int {
 	return out
 }
 
+var ErrRetentionShort = fmt.Errorf("%w: document_retention_short", ErrRejected)
+
+func sameApproval(a, b Approval) bool {
+	return a.Approver == b.Approver && a.Reference == b.Reference && a.Document.Artifact == b.Document.Artifact && a.Document.Digest == b.Document.Digest
+}
+
 func (r *Registry) RecordApproval(workspaceID, name string, number int, approval Approval) (State, error) {
 	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(name) || number < 1 || !validID(approval.Approver) || !validID(approval.Reference) {
+	document := approval.Document
+	if !r.enter() || !validID(workspaceID) || !validID(name) || number < 1 || !validID(approval.Approver) || !validID(approval.Reference) || !validID(document.Artifact) || !validDigest(document.Digest) ||
+		document.RetainUntil.IsZero() || document.RetainUntil.Round(0).Nanosecond() != 0 || document.FinalDays < 0 || document.FinalDays > maxFinalDays {
 		return "", ErrInvalid
 	}
+	approval.Document.RetainUntil = document.RetainUntil.UTC().Round(0)
 	held := r.find(workspaceID, name, number)
 	if held == nil {
 		return "", ErrNotFound
 	}
 	if held.recorded {
-		if held.approval != approval {
+		if !sameApproval(held.approval, approval) {
 			return "", ErrConflict
 		}
 		return held.state, nil
 	}
 	if held.state != Draft {
 		return "", ErrRejected
+	}
+	if approval.Approver == held.opener || held.writers[approval.Approver] {
+		return "", ErrSelfApproval
+	}
+	if document.FinalDays == 0 || approval.Document.RetainUntil.Before(held.spec.PeriodEnd.AddDate(0, 0, document.FinalDays)) {
+		return "", ErrRetentionShort
 	}
 	figures, fits := r.total(held)
 	if figures.summed == 0 || figures.unknown > 0 || held.without() > 0 || held.basis == nil {
@@ -220,9 +236,9 @@ func (r *Registry) RecordApproval(workspaceID, name string, number int, approval
 	return held.state, nil
 }
 
-func (r *Registry) Withdraw(workspaceID, name string, number int, reason WithdrawReason) error {
+func (r *Registry) Withdraw(workspaceID, name string, number int, reason WithdrawReason, actor string) error {
 	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(name) || number < 1 || (reason != EnteredInError && reason != ByOperator) {
+	if !r.enter() || !validID(actor) || !validID(workspaceID) || !validID(name) || number < 1 || (reason != EnteredInError && reason != ByOperator) {
 		return ErrInvalid
 	}
 	held := r.find(workspaceID, name, number)
@@ -235,7 +251,7 @@ func (r *Registry) Withdraw(workspaceID, name string, number int, reason Withdra
 		}
 		return nil
 	}
-	held.state, held.reason = Withdrawn, reason
+	held.state, held.reason, held.withdrawnBy = Withdrawn, reason, actor
 	held.touch(r)
 	return nil
 }

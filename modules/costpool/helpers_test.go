@@ -88,11 +88,13 @@ func shares(weights ...string) Basis {
 	return made
 }
 
-var approved = Approval{Approver: "approver-1", Reference: "approval-doc-1"}
+var document = Document{Artifact: "doc-1", Digest: "0123456789abcdef", RetainUntil: time.Date(2037, 1, 1, 0, 0, 0, 0, time.UTC), FinalDays: 3650}
+
+var approved = Approval{Approver: "approver-1", Reference: "approval-doc-1", Document: document}
 
 func (h *harness) open(spec Spec) {
 	h.t.Helper()
-	if state, err := h.r.Open(spec); err != nil || state != Draft {
+	if state, err := h.r.Open(spec, "operator-1"); err != nil || state != Draft {
 		h.t.Fatalf("open %d: %v %v", spec.Version, state, err)
 	}
 }
@@ -127,7 +129,7 @@ func scheduled(id string, kind Kind, asset string, monthNumber int) Component {
 
 func (h *harness) asset(number int, spec Asset) {
 	h.t.Helper()
-	if state, err := h.r.PutAsset("ws1", "dc-1", number, spec); err != nil || state != Draft {
+	if state, err := h.r.PutAsset("ws1", "dc-1", number, spec, "operator-1"); err != nil || state != Draft {
 		h.t.Fatalf("asset %s: %v %v", spec.ID, state, err)
 	}
 }
@@ -135,7 +137,7 @@ func (h *harness) asset(number int, spec Asset) {
 func (h *harness) put(number int, specs ...Component) {
 	h.t.Helper()
 	for _, spec := range specs {
-		if state, err := h.r.PutComponent("ws1", "dc-1", number, spec); err != nil || state != Draft {
+		if state, err := h.r.PutComponent("ws1", "dc-1", number, spec, "operator-1"); err != nil || state != Draft {
 			h.t.Fatalf("component %s: %v %v", spec.ID, state, err)
 		}
 	}
@@ -143,7 +145,7 @@ func (h *harness) put(number int, specs ...Component) {
 
 func (h *harness) basis(number int, spec Basis) {
 	h.t.Helper()
-	if state, err := h.r.SetBasis("ws1", "dc-1", number, spec); err != nil || state != Draft {
+	if state, err := h.r.SetBasis("ws1", "dc-1", number, spec, "operator-1"); err != nil || state != Draft {
 		h.t.Fatalf("basis: %v %v", state, err)
 	}
 }
@@ -283,8 +285,13 @@ func (r *Registry) dump() string {
 				if held.basis != nil {
 					print = held.basis.print
 				}
-				out = append(out, fmt.Sprintf("version %s/%s/%06d %s %s %v %v/%d %+v %s %v %s %s %v %v %s %s", ws, name, number, held.print, held.state, held.recorded, held.superseded, held.supersededBy, held.approval, held.reason,
-					parts, print, flat(held.figures), held.shares, held.assetSums, held.opened.Format(time.RFC3339Nano), held.changed.Format(time.RFC3339Nano)))
+				var writers []string
+				for actor := range held.writers {
+					writers = append(writers, actor)
+				}
+				sort.Strings(writers)
+				out = append(out, fmt.Sprintf("version %s/%s/%06d %s %s %v %v/%d %+v %s %v %s %s %v %v %s %s %s %v %s", ws, name, number, held.print, held.state, held.recorded, held.superseded, held.supersededBy, held.approval, held.reason,
+					parts, print, flat(held.figures), held.shares, held.assetSums, held.opened.Format(time.RFC3339Nano), held.changed.Format(time.RFC3339Nano), held.opener, writers, held.withdrawnBy))
 			}
 		}
 	}

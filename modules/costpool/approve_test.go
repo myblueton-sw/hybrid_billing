@@ -33,10 +33,10 @@ func TestTheCasesOfTheAcceptance(t *testing.T) {
 	before := h.r.dump()
 	wantErr(t, second(h.r.RecordApproval("ws1", "dc-1", 1, approved)), ErrRejected, "an asset without the component of its method")
 	h.unchanged(before, "a refused approval")
-	wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, on(cost("dep", Depreciation, "400000"), "srv-1", ""))), ErrInvalid, "a depreciation with a stated amount")
-	wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, change(scheduled("dep", Depreciation, "srv-1", 10), func(c *Component) { c.Amount = "400000" }))), ErrInvalid, "a cited depreciation with a stated amount")
-	wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, scheduled("dep", Depreciation, "srv-1", 11))), ErrRejected, "the entry of another period")
-	wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, scheduled("dep", Depreciation, "srv-1", 9))), ErrRejected, "an entry that does not exist")
+	wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, on(cost("dep", Depreciation, "400000"), "srv-1", ""), "operator-1")), ErrInvalid, "a depreciation with a stated amount")
+	wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, change(scheduled("dep", Depreciation, "srv-1", 10), func(c *Component) { c.Amount = "400000" }), "operator-1")), ErrInvalid, "a cited depreciation with a stated amount")
+	wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, scheduled("dep", Depreciation, "srv-1", 11), "operator-1")), ErrRejected, "the entry of another period")
+	wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, scheduled("dep", Depreciation, "srv-1", 9), "operator-1")), ErrRejected, "an entry that does not exist")
 	h.put(1, scheduled("dep", Depreciation, "srv-1", 10))
 	if got := h.view(1).Blockers; got.WithoutAmount != 0 || got.AssetsWithoutComponent != 0 || got.Multiple != MultipleYes {
 		t.Fatalf("%+v", got)
@@ -44,7 +44,7 @@ func TestTheCasesOfTheAcceptance(t *testing.T) {
 	if page, err := h.r.Components("ws1", "dc-1", 1, "", 1); err != nil || page[0].ID != "dep" || page[0].Amount != "400000" {
 		t.Fatalf("the depreciation takes the entry's amount: %+v %v", page, err)
 	}
-	if err := h.r.Withdraw("ws1", "dc-1", 1, EnteredInError); err != nil {
+	if err := h.r.Withdraw("ws1", "dc-1", 1, EnteredInError, "operator-1"); err != nil {
 		t.Fatal(err)
 	}
 	h.open(header(2, 10, 0))
@@ -98,7 +98,7 @@ func TestTheCasesOfTheAcceptance(t *testing.T) {
 func TestRecordingAnApproval(t *testing.T) {
 	h := newHarness(t, nil)
 	h.open(header(1, 10, 0))
-	for _, bad := range []Approval{{}, {Approver: "a"}, {Reference: "r"}, {Approver: "kim minsu", Reference: "r"}, {Approver: "a", Reference: "see mail"}} {
+	for _, bad := range []Approval{{}, {Approver: "a", Document: document}, {Reference: "r", Document: document}, {Approver: "kim minsu", Reference: "r", Document: document}, {Approver: "a", Reference: "see mail", Document: document}, {Approver: "a", Reference: "r"}} {
 		wantErr(t, second(h.r.RecordApproval("ws1", "dc-1", 1, bad)), ErrInvalid, "an approval")
 		wantErr(t, second(h.r.RecordApproval("ws1", "dc-1", 9, bad)), ErrInvalid, "malformed before the version is looked up")
 	}
@@ -115,7 +115,7 @@ func TestRecordingAnApproval(t *testing.T) {
 	h.put(1, change(cost("inside", Operations, "5"), func(c *Component) { c.IncludedIn = "fee" }))
 	h.put(1, cost("late", Licence, ""))
 	step("a summed component without an amount")
-	if err := h.r.Withdraw("ws1", "dc-1", 1, ByOperator); err != nil {
+	if err := h.r.Withdraw("ws1", "dc-1", 1, ByOperator, "operator-1"); err != nil {
 		t.Fatal(err)
 	}
 	step("a withdrawn draft")
@@ -146,32 +146,35 @@ func TestRecordingAnApproval(t *testing.T) {
 	h.clock.advance(time.Hour)
 	before := h.r.dump()
 	h.record(1)
-	for _, other := range []Approval{{Approver: "approver-2", Reference: approved.Reference}, {Approver: approved.Approver, Reference: "approval-doc-2"}} {
+	for _, other := range []Approval{change(approved, func(a *Approval) { a.Approver = "approver-2" }), change(approved, func(a *Approval) { a.Reference = "approval-doc-2" }),
+		change(approved, func(a *Approval) { a.Document.Artifact = "doc-2" }), change(approved, func(a *Approval) { a.Document.Digest = "0123456789abcdee" })} {
 		wantErr(t, second(h.r.RecordApproval("ws1", "dc-1", 1, other)), ErrConflict, "a second approval")
 	}
 	for name, write := range map[string]func() error{
 		"an asset": func() error {
-			return second(h.r.PutAsset("ws1", "dc-1", 1, Asset{ID: "a"}))
+			return second(h.r.PutAsset("ws1", "dc-1", 1, Asset{ID: "a"}, "operator-1"))
 		},
-		"a component": func() error { return second(h.r.PutComponent("ws1", "dc-1", 1, cost("more", Licence, "1"))) },
+		"a component": func() error {
+			return second(h.r.PutComponent("ws1", "dc-1", 1, cost("more", Licence, "1"), "operator-1"))
+		},
 	} {
 		wantErr(t, write(), ErrRejected, name+" after the approval was recorded")
 	}
-	wantErr(t, second(h.r.SetBasis("ws1", "dc-1", 1, shares("1", "2"))), ErrConflict, "another basis")
-	if state, err := h.r.SetBasis("ws1", "dc-1", 1, shares("1", "1", "1")); err != nil || state != ApprovalRecorded {
+	wantErr(t, second(h.r.SetBasis("ws1", "dc-1", 1, shares("1", "2"), "operator-1")), ErrConflict, "another basis")
+	if state, err := h.r.SetBasis("ws1", "dc-1", 1, shares("1", "1", "1"), "operator-1"); err != nil || state != ApprovalRecorded {
 		t.Fatal(state, err)
 	}
-	if state, err := h.r.PutComponent("ws1", "dc-1", 1, cost("fee", Facility, "100")); err != nil || state != ApprovalRecorded {
+	if state, err := h.r.PutComponent("ws1", "dc-1", 1, cost("fee", Facility, "100"), "operator-1"); err != nil || state != ApprovalRecorded {
 		t.Fatal(state, err)
 	}
 	h.unchanged(before, "repeats after the approval")
-	if err := h.r.Withdraw("ws1", "dc-1", 1, EnteredInError); err != nil {
+	if err := h.r.Withdraw("ws1", "dc-1", 1, EnteredInError, "operator-1"); err != nil {
 		t.Fatal(err)
 	}
 	if state, err := h.r.RecordApproval("ws1", "dc-1", 1, approved); err != nil || state != Withdrawn {
 		t.Fatalf("a repeated approval after a withdrawal: %v %v", state, err)
 	}
-	wantErr(t, second(h.r.RecordApproval("ws1", "dc-1", 1, Approval{Approver: "x", Reference: "y"})), ErrConflict, "another approval after a withdrawal")
+	wantErr(t, second(h.r.RecordApproval("ws1", "dc-1", 1, Approval{Approver: "x", Reference: "y", Document: document})), ErrConflict, "another approval after a withdrawal")
 	if view := h.view(1); view.Figures == nil || h.shares(1) == "" || view.Blockers != nil || view.WithdrawReason != EnteredInError {
 		t.Fatalf("figures stay readable: %+v", view)
 	}
@@ -315,12 +318,16 @@ func TestOverlapStandingAndCounting(t *testing.T) {
 	h.put(1, cost("fee", Facility, "1200000"))
 	h.basis(1, shares("60", "20", "20"))
 	for name, call := range map[string]func() error{
-		"a refused component":  func() error { return second(h.r.PutComponent("ws1", "dc-1", 1, cost("fee", Facility, "1"))) },
-		"a refused asset":      func() error { return second(h.r.PutAsset("ws1", "dc-1", 1, Asset{ID: "a"})) },
-		"a refused basis":      func() error { return second(h.r.SetBasis("ws1", "dc-1", 1, shares("1"))) },
+		"a refused component": func() error {
+			return second(h.r.PutComponent("ws1", "dc-1", 1, cost("fee", Facility, "1"), "operator-1"))
+		},
+		"a refused asset":      func() error { return second(h.r.PutAsset("ws1", "dc-1", 1, Asset{ID: "a"}, "operator-1")) },
+		"a refused basis":      func() error { return second(h.r.SetBasis("ws1", "dc-1", 1, shares("1"), "operator-1")) },
 		"a refused approval":   func() error { return second(h.r.RecordApproval("ws1", "dc-1", 1, Approval{})) },
-		"a refused withdrawal": func() error { return h.r.Withdraw("ws1", "dc-1", 1, "because") },
-		"a refused header":     func() error { return second(h.r.Open(change(header(1, 10, 0), func(s *Spec) { s.Owner = "x" }))) },
+		"a refused withdrawal": func() error { return h.r.Withdraw("ws1", "dc-1", 1, "because", "operator-1") },
+		"a refused header": func() error {
+			return second(h.r.Open(change(header(1, 10, 0), func(s *Spec) { s.Owner = "x" }), "operator-1"))
+		},
 	} {
 		if call() == nil {
 			t.Fatal(name)
@@ -406,18 +413,18 @@ func TestOverlapStandingAndCounting(t *testing.T) {
 		reason WithdrawReason
 		want   error
 	}{{"", ErrInvalid}, {"replaced", ErrInvalid}, {"customer_rejected", ErrInvalid}} {
-		wantErr(t, h.r.Withdraw("ws1", "dc-1", 9, c.reason), c.want, "a reason")
+		wantErr(t, h.r.Withdraw("ws1", "dc-1", 9, c.reason, "operator-1"), c.want, "a reason")
 	}
 	_, sequence := h.counting(10)
 	h.clock.advance(time.Hour)
 	h.clock.advance(-3 * time.Hour)
-	if err := h.r.Withdraw("ws1", "dc-1", 9, EnteredInError); err != nil {
+	if err := h.r.Withdraw("ws1", "dc-1", 9, EnteredInError, "operator-1"); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.r.Withdraw("ws1", "dc-1", 9, EnteredInError); err != nil {
+	if err := h.r.Withdraw("ws1", "dc-1", 9, EnteredInError, "operator-1"); err != nil {
 		t.Fatal(err)
 	}
-	wantErr(t, h.r.Withdraw("ws1", "dc-1", 9, ByOperator), ErrConflict, "a second reason")
+	wantErr(t, h.r.Withdraw("ws1", "dc-1", 9, ByOperator, "operator-1"), ErrConflict, "a second reason")
 	if number, after := h.counting(10); number != 0 || after != sequence+1 || h.standing(9) != "not_current[withdrawn]" {
 		t.Fatal(number, after)
 	}
@@ -470,19 +477,19 @@ func TestTheBoundaryOfAWorkspace(t *testing.T) {
 	alone := h.r.dump()
 	far := header(1, 10, 0)
 	far.WorkspaceID = "ws2"
-	if _, err := h.r.Open(far); err != nil {
+	if _, err := h.r.Open(far, "operator-1"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.r.PutComponent("ws2", "dc-1", 1, cost("fee", Facility, "5")); err != nil {
+	if _, err := h.r.PutComponent("ws2", "dc-1", 1, cost("fee", Facility, "5"), "operator-1"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.r.SetBasis("ws2", "dc-1", 1, shares("1")); err != nil {
+	if _, err := h.r.SetBasis("ws2", "dc-1", 1, shares("1"), "operator-1"); err != nil {
 		t.Fatal(err)
 	}
 	if state, err := h.r.RecordApproval("ws2", "dc-1", 1, approved); err != nil || state != ApprovalRecorded {
 		t.Fatalf("the same period in another workspace does not overlap: %v %v", state, err)
 	}
-	if err := h.r.Withdraw("ws2", "dc-1", 1, ByOperator); err != nil {
+	if err := h.r.Withdraw("ws2", "dc-1", 1, ByOperator, "operator-1"); err != nil {
 		t.Fatal(err)
 	}
 	for _, line := range strings.Split(alone, "\n") {
@@ -497,11 +504,11 @@ func TestTheBoundaryOfAWorkspace(t *testing.T) {
 	var missing *Registry
 	from, to := month(10)
 	for _, r := range []*Registry{&unbuilt, missing} {
-		wantErr(t, second(r.Open(header(1, 10, 0))), ErrInvalid, "open")
-		wantErr(t, second(r.PutAsset("ws1", "dc-1", 1, Asset{ID: "a", Kind: Server, Method: Lease})), ErrInvalid, "asset")
-		wantErr(t, second(r.PutComponent("ws1", "dc-1", 1, cost("fee", Facility, "5"))), ErrInvalid, "component")
+		wantErr(t, second(r.Open(header(1, 10, 0), "operator-1")), ErrInvalid, "open")
+		wantErr(t, second(r.PutAsset("ws1", "dc-1", 1, Asset{ID: "a", Kind: Server, Method: Lease}, "operator-1")), ErrInvalid, "asset")
+		wantErr(t, second(r.PutComponent("ws1", "dc-1", 1, cost("fee", Facility, "5"), "operator-1")), ErrInvalid, "component")
 		wantErr(t, second(r.RecordApproval("ws1", "dc-1", 1, approved)), ErrInvalid, "record")
-		wantErr(t, r.Withdraw("ws1", "dc-1", 1, ByOperator), ErrInvalid, "withdraw")
+		wantErr(t, r.Withdraw("ws1", "dc-1", 1, ByOperator, "operator-1"), ErrInvalid, "withdraw")
 		wantErr(t, second(r.Standing("ws1", "dc-1", 1)), ErrInvalid, "standing")
 		wantErr(t, second(r.Counting("ws1", "dc-1", from, to)), ErrInvalid, "counting")
 		wantErr(t, second(r.Version("ws1", "dc-1", 1)), ErrInvalid, "version")
@@ -515,7 +522,7 @@ func TestRefusalsAreFixedValuesAndTheSourceOnlyAdds(t *testing.T) {
 	secret := "customer-9f3a"
 	spec := header(1, 10, 0)
 	spec.Pool, spec.Owner, spec.Currency = secret, secret, "xx"
-	_, err := h.r.Open(spec)
+	_, err := h.r.Open(spec, "operator-1")
 	if err != ErrInvalid || strings.Contains(err.Error(), secret) {
 		t.Fatal(err)
 	}

@@ -41,6 +41,9 @@ type version struct {
 	superseded   bool
 	supersededBy int
 	approval     Approval
+	opener       string
+	writers      map[string]bool
+	withdrawnBy  string
 	reason       WithdrawReason
 	assets       map[string]*asset
 	components   map[string]*component
@@ -157,9 +160,13 @@ func (held *version) touch(r *Registry) {
 	held.home.sequence++
 }
 
-func (r *Registry) Open(spec Spec) (State, error) {
+func (held *version) admits(r *Registry, actor string) bool {
+	return held.writers[actor] || len(held.writers) < r.limits.Components+r.limits.Assets+2
+}
+
+func (r *Registry) Open(spec Spec, actor string) (State, error) {
 	defer r.leave()
-	if !r.enter() {
+	if !r.enter() || !validID(actor) {
 		return "", ErrInvalid
 	}
 	if !validID(spec.WorkspaceID) || !validID(spec.Pool) || !validID(spec.Owner) || spec.Version > maxVersion || !validCurrency(spec.Currency) {
@@ -198,15 +205,15 @@ func (r *Registry) Open(spec Spec) (State, error) {
 		home = &pool{versions: map[int]*version{}}
 		pools[spec.Pool] = home
 	}
-	made := &version{spec: spec, print: print, home: home, state: Draft, assets: map[string]*asset{}, components: map[string]*component{}, opened: r.now}
+	made := &version{spec: spec, print: print, home: home, state: Draft, assets: map[string]*asset{}, components: map[string]*component{}, opened: r.now, opener: actor, writers: map[string]bool{}}
 	home.versions[spec.Version] = made
 	made.touch(r)
 	return Draft, nil
 }
 
-func (r *Registry) PutAsset(workspaceID, name string, number int, spec Asset) (State, error) {
+func (r *Registry) PutAsset(workspaceID, name string, number int, spec Asset, actor string) (State, error) {
 	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(name) || number < 1 || !validID(spec.ID) || spec.Kind != "" || spec.Method != "" || spec.Acquisition != "" {
+	if !r.enter() || !validID(actor) || !validID(workspaceID) || !validID(name) || number < 1 || !validID(spec.ID) || spec.Kind != "" || spec.Method != "" || spec.Acquisition != "" {
 		return "", ErrInvalid
 	}
 	held := r.find(workspaceID, name, number)
@@ -215,6 +222,10 @@ func (r *Registry) PutAsset(workspaceID, name string, number int, spec Asset) (S
 	}
 	if earlier := held.assets[spec.ID]; earlier != nil {
 		if held.state == Draft && earlier.holder.approved != nil && earlier.holder.approved.number != earlier.revision {
+			if !held.admits(r, actor) {
+				return "", ErrLimit
+			}
+			held.writers[actor] = true
 			stated := earlier.holder.approved
 			earlier.spec.Kind, earlier.spec.Acquisition, earlier.revision = stated.record.Kind, stated.record.Cap, stated.number
 			held.touch(r)
@@ -234,9 +245,10 @@ func (r *Registry) PutAsset(workspaceID, name string, number int, spec Asset) (S
 	if owner.identity.Currency != held.spec.Currency {
 		return "", ErrRejected
 	}
-	if len(held.assets) >= r.limits.Assets {
+	if len(held.assets) >= r.limits.Assets || !held.admits(r, actor) {
 		return "", ErrLimit
 	}
+	held.writers[actor] = true
 	stated := owner.approved.record
 	held.assets[spec.ID] = &asset{spec: Asset{ID: spec.ID, Kind: stated.Kind, Method: stated.Method, Acquisition: stated.Cap}, print: spec.ID, holder: owner, revision: owner.approved.number}
 	held.touch(r)
@@ -294,9 +306,9 @@ func (r *Registry) shape(spec Component) (*component, bool) {
 	return made, true
 }
 
-func (r *Registry) PutComponent(workspaceID, name string, number int, spec Component) (State, error) {
+func (r *Registry) PutComponent(workspaceID, name string, number int, spec Component, actor string) (State, error) {
 	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(name) || number < 1 {
+	if !r.enter() || !validID(actor) || !validID(workspaceID) || !validID(name) || number < 1 {
 		return "", ErrInvalid
 	}
 	made, formed := r.shape(spec)
@@ -340,9 +352,10 @@ func (r *Registry) PutComponent(workspaceID, name string, number int, spec Compo
 			return "", ErrRejected
 		}
 	}
-	if len(held.components) >= r.limits.Components {
+	if len(held.components) >= r.limits.Components || !held.admits(r, actor) {
 		return "", ErrLimit
 	}
+	held.writers[actor] = true
 	held.components[spec.ID] = made
 	if spec.Kind == Depreciation || spec.Kind == Lease {
 		owner.component = true
@@ -351,9 +364,9 @@ func (r *Registry) PutComponent(workspaceID, name string, number int, spec Compo
 	return held.state, nil
 }
 
-func (r *Registry) SetBasis(workspaceID, name string, number int, spec Basis) (State, error) {
+func (r *Registry) SetBasis(workspaceID, name string, number int, spec Basis, actor string) (State, error) {
 	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(name) || number < 1 || !validID(spec.ID) || (spec.Measure != ReservedCapacity && spec.Measure != FixedAgreement) {
+	if !r.enter() || !validID(actor) || !validID(workspaceID) || !validID(name) || number < 1 || !validID(spec.ID) || (spec.Measure != ReservedCapacity && spec.Measure != FixedAgreement) {
 		return "", ErrInvalid
 	}
 	capacity, parsed := r.number(spec.Capacity)
@@ -397,6 +410,10 @@ func (r *Registry) SetBasis(workspaceID, name string, number int, spec Basis) (S
 	if held.state != Draft {
 		return "", ErrRejected
 	}
+	if !held.admits(r, actor) {
+		return "", ErrLimit
+	}
+	held.writers[actor] = true
 	held.basis = made
 	held.touch(r)
 	return held.state, nil

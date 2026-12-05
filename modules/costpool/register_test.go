@@ -123,7 +123,7 @@ func TestRevisionsReferencesAndApproval(t *testing.T) {
 		t.Fatal("reasons")
 	}
 	h.open(header(1, 10, 0))
-	wantErr(t, second(h.r.PutAsset("ws1", "dc-1", 1, Asset{ID: "srv-1"})), ErrRejected, "an asset without an approved revision")
+	wantErr(t, second(h.r.PutAsset("ws1", "dc-1", 1, Asset{ID: "srv-1"}, "operator-1")), ErrRejected, "an asset without an approved revision")
 	wantErr(t, second(h.r.Registered("ws2", "srv-1")), ErrNotFound, "another workspace's asset")
 	wantErr(t, second(h.r.Revision("ws2", "srv-1", 1)), ErrNotFound, "another workspace's revision")
 	wantErr(t, second(h.r.Revision("ws1", "srv-1", 2)), ErrNotFound, "a revision that does not exist")
@@ -254,7 +254,7 @@ func TestOneEntryBacksOneCurrentVersion(t *testing.T) {
 	if err := h.r.audited(); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.r.Withdraw("ws1", "dc-1", 3, EnteredInError); err != nil {
+	if err := h.r.Withdraw("ws1", "dc-1", 3, EnteredInError, "operator-1"); err != nil {
 		t.Fatal(err)
 	}
 	h.record(2)
@@ -273,7 +273,7 @@ func TestAnAssetBelongsToOnePool(t *testing.T) {
 	other.Pool = "dc-2"
 	h.open(other)
 	before := h.r.dump()
-	wantErr(t, second(h.r.PutAsset("ws1", "dc-2", 1, Asset{ID: "srv-1"})), ErrOtherPool, "an asset of another pool")
+	wantErr(t, second(h.r.PutAsset("ws1", "dc-2", 1, Asset{ID: "srv-1"}, "operator-1")), ErrOtherPool, "an asset of another pool")
 	wantErr(t, second(h.r.RegisterAsset("ws1", change(recordOf("srv-1", Server, Depreciation, "1000", entryOf(10, "100")), func(r *Record) { r.Pool = "dc-2" }), "author-1")), ErrAssetIdentity, "moving an asset")
 	h.unchanged(before, "another pool")
 }

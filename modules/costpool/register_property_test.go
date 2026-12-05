@@ -142,12 +142,12 @@ func TestRandomRegisterHistoriesKeepTheCapAndOneBacking(t *testing.T) {
 					if rnd.Intn(3) == 0 {
 						continue
 					}
-					if _, err := h.r.PutAsset("ws1", "dc-1", versions, Asset{ID: asset}); err != nil {
+					if _, err := h.r.PutAsset("ws1", "dc-1", versions, Asset{ID: asset}, "operator-1"); err != nil {
 						wantErr(t, err, ErrRejected, "an asset not approved")
 						continue
 					}
 					copied[asset] = model[asset].accepted
-					if _, err := h.r.PutComponent("ws1", "dc-1", versions, scheduled("m-"+asset, model[asset].method, asset, monthNumber)); err != nil {
+					if _, err := h.r.PutComponent("ws1", "dc-1", versions, scheduled("m-"+asset, model[asset].method, asset, monthNumber), "operator-1"); err != nil {
 						if _, exists := model[asset].approved[from.Unix()]; exists {
 							t.Fatalf("seed %d: an approved entry refused: %v", seed, err)
 						}

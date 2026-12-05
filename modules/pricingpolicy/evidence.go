@@ -20,7 +20,10 @@ func (r *Registry) evidenceLocked(scope Scope, id, want string, from, to time.Ti
 	if record.Digest != want || p.Spec.Scope != scope {
 		return Record{}, ErrConflict
 	}
-	if record.State != Approved || from.Before(p.Spec.From) || to.After(p.Spec.To) {
+	if !priced(p) || !inForce(record) || from.Before(p.Spec.From) || to.After(end(record)) {
+		return Record{}, ErrRejected
+	}
+	if p.Template != nil && r.records[[2]string{scope.Workspace, p.Template.ID}].State == Revoked {
 		return Record{}, ErrRejected
 	}
 	if err := r.current(p); err != nil {

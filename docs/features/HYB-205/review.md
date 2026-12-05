@@ -4,7 +4,7 @@ title: HYB-205 review and verification record
 description: Records the verification of HYB-205 step 1, netting of the lines of one usage in modules/rating before rating, with literal tests, property tests, server runs and hand mutants; later steps append their own sections.
 status: draft
 ticket: HYB-205
-updated: 2026-12-04
+updated: 2026-12-05
 tags: [HYB-205, W-16, rating]
 sources:
   - resource: design.md
@@ -630,3 +630,96 @@ Conditions for step 8a:
 2. Future only: a version's `From` is after today (UTC) at propose and again at approve, the approve check using the approver's day.
 3. Capture rates with `RateIn` over the capture period `[From, To+1 day)`; a `price_not_effective` exclusion refuses the capture with the reason pinned in the capture contract.
 4. The `parsePricingSpec` `From`/`To` refusal and the `ratingMembers` backstop are lifted only in the change that adds conditions 1 to 3 and v10, with a test that a windowed policy is captured only as v10.
+
+# Step 6a. Pricing registry v2
+
+Author's verification on 2026-12-05, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb2056a`, branch `feat/HYB-205-step6a`. Design: [design.md](design.md) 4.6 and 7.3 (6a), R1 to R3, R9, R13 and R25; the step 5b conditions 1 and 2 for alignment and future-only. Review class: financial, tenant and DBA.
+
+## Change
+
+- **Records.** `Proposal` gains `Kind` (`policy`, `template`, `binding`), `Family`, `Number`, `Supersedes` (id and digest), `Template` (id, number and digest), `Binding` and `Guards`, all `omitzero`. A v1 record has none of them and keeps its digest; the `setup` fixture digest `1fc8d200…0446` is pinned. `Record` gains `Until` and `SupersededBy`, outside the digest, and the state `superseded`.
+- **Entry points.** `Propose` is unchanged and still writes v1 records. `ProposeDraft(id, actor, reason, Draft)` writes v2 records; `UseCycles(Cycles)` binds the contract reference port once, like `UseFormulas`.
+- **ProposeDraft order.** Form (`ErrInvalid`): kind, family, references, guards, midnight UTC `From`/`To`, and the per-kind form (a template has a workspace-only scope, group and default rules only, no inclusions, aliases or sellable outcomes; a binding has an empty policy, profile and limits and a valid mapping). Then authority; the superseded record and the template (`ErrNotFound`; a record of another workspace or of another kind is not found); template number and digest (`ErrConflict`); `rating.Compose(contract, template)`; the target (policy kind only); the digest of the composed proposal; guards (`ErrInvalid`) and `compile` through the `Formulas` port; the identifier repeat rule (same digest returns the stored record, else `ErrConflict`); superseded digest, kind, family and scope, or a second first version of a family (`ErrConflict`); a superseded record or template that is not approved (`ErrRejected`); timing; one content per `Policy.ID` and `Version` across the workspace's policy and template records, as in v1 (`ErrConflict`; bindings carry no policy and are skipped); the limit.
+- **Timing.** Every policy and binding version, the first included, and every superseding template version has a `From` after today (UTC) (`ErrRejected`; no retroactive first version). A superseding version's `From` is also after the superseded `From` and before its effective end, and its `To` is not before that end, so supersession leaves no gap (`ErrRejected`). For policies and bindings every boundary (`From`, `To`, each rule window and alias boundary) must be a period start of the contract cycle read through `Cycles.Starts` (`ErrInvalid`, matching the step 5b condition 1 `invalid_request`); a missing port is `ErrRejected` and a port error is returned as is.
+- **Guards.** `Types` (R1), `Discounts` per rule, at least 1 (R2), and `Quanta[currency]` equal to the policy quantum as text (R3) are recorded in the proposal; the composed policy must satisfy them.
+- **Approve.** Two-person as before. A v2 record re-checks that the superseded record is still approved with the same digest, that the template is approved or superseded with the same digest, and the timing and alignment against the approver's instant. The overlap rule covers policy kinds only, uses effective ends, and counts the superseded record as ending at the new `From`. On success the superseded record becomes `superseded` with `Until` set to the new `From` and `SupersededBy` set, in the same critical section.
+- **Bindings.** At approve, refused `ErrConflict` when another in-force binding of the workspace overlaps for the same contract and billing profile, or for the same provider with a shared account. `Binding(scope, from, to)` returns the in-force binding covering the window. `RecordLink(scope, actor, Run, live)` takes the run facts: use authority; an exact repeat returns the stored link and a repeat with another scope or account is `ErrConflict`; no covering binding, an open run or a run not counted effective is `ErrRejected`; another provider, source version, mapping revision or an account outside the mapping is `ErrConflict`; a window that is not one billing period (`Cycles.Period`) is `ErrRejected`; the run already linked for an overlapping period, or another run for the same scope while a live candidate is reported, is `ErrConflict`. Links are immutable; `Links(workspace)` reads them.
+- **Revoke** applies to approved and superseded records. **Resolve and `CheckEvidence`** accept policy kinds only, in state approved or superseded, for an interval inside `[From, effective end)`, and refuse a policy whose template is revoked.
+- **Prepare.** `Prepare(policy) Report` lists rules made unreachable by a contract rule (group and default) and pairs of flat rules where one includes a SKU and the other a service, the two 6a items from earlier reviews. `Compose` is unchanged; the template identity is recorded in the proposal.
+
+## Deviations from the design text
+
+1. Templates have no contract cycle, so their boundaries are not aligned at propose; the composed policy's boundaries are, at its own propose and approve.
+2. The spec `To` must also be a period start.
+3. The guard quantum is compared as text, the same text `fx_currency_quanta` holds.
+4. Composition happens inside the registry, so the stored and digested policy is the composition.
+5. `Op` and `Restore` are step 6b.
+6. No server file changed: every existing signature is unchanged, and the server still writes v1 records only. The step 3 to 5b server refusals stay until 8a.
+
+## Public-contract changes
+
+| Item | Change | Encoding |
+| --- | --- | --- |
+| `Proposal` | `Kind`, `Family`, `Number`, `Supersedes`, `Template`, `Binding`, `Guards` | `omitzero`: v1 digests unchanged |
+| `Record` | `Until`, `SupersededBy`; state `superseded` | `omitzero`, outside the digest |
+| `Registry` | `UseCycles`, `ProposeDraft`, `Binding`, `RecordLink`, `Links` | New |
+| `Prepare`, `Report` | New dry-run report | New |
+| `Revoke` | Also from `superseded` | Unchanged for v1 |
+| `Resolve`, `CheckEvidence` | Effective end; policy kinds only; revoked template refuses | Unchanged for v1 |
+| Types `Draft`, `Ref`, `Guards`, `BindingMapping`, `Run`, `BindingLink` | New; `Ref`, `Guards` and `BindingMapping` are encoded inside the proposal digest (`Ref.Number` `omitzero`; `Guards.Types` and `BindingMapping.Accounts` sorted before digesting) | New |
+| Interface `Cycles` | `Starts(scope, day)` and `Period(scope, from, to)`, bound once by `UseCycles` | New |
+| Constants `KindPolicy`, `KindTemplate`, `KindBinding`, `Superseded` | `"policy"`, `"template"`, `"binding"`, `"superseded"` | New |
+| `Number` | 1 for the first version of a family, the superseded record's `Number` plus 1 otherwise; set by the registry, never by the caller; `Supersedes` carries no number, `Template` carries the template's number | New |
+| Error mapping | `ErrInvalid`: form, guards, compile, or a boundary that is not a period start (step 5b condition 1 `invalid_request`). `ErrNotFound`: superseded record or template missing, of another workspace, or not a template. `ErrConflict`: digests, kind, family, scope, a second first version, one `Policy.ID` and `Version` with two contents, overlap, binding conflicts, link conflicts. `ErrRejected`: authority, a record not approved, after-today, supersession order or gap, no cycles port, an open or ineffective run, a window not one period. `ErrLimit`: registry full | New |
+| `Prepare` | Reports rules made unreachable by a contract rule and contested flat inclusions; `Compose` still keeps them, it does not skip them | New |
+
+## Tests
+
+| File | Content |
+| --- | --- |
+| `version_test.go` | The v1 digest pin; a first policy and binding version from today or the past refused at propose and at approve; a successor ending before its predecessor refused; one `Policy.ID` and `Version` with other rules or limits refused for v2 and for a v1 proposal after a v2 one, the same content accepted, bindings skipped; supersession at a period start with the shortened window, a spanning interval refused on both versions, the proposer refused, revocation of the active and of the superseded version; 24 propose refusals with their errors; a proposal made yesterday for today refused at approve; a From, window and alias boundary that stop being period starts refused at approve; the cycle port asked for every boundary; templates (pending, another workspace, missing, a policy named as one, wrong digest or number, composition stored and digested, identifier collision, superseded template keeps its policies, revoked template stops them); bindings (approve conflicts, the window lookup across a supersession, 13 link refusals, a run linked for another contract, a second run without a live candidate, links per workspace, 10 form refusals); `Prepare` |
+| `version_property_test.go` | 300 fixed seeds of 40 random steps (propose with aligned and misaligned boundaries, approve, revoke, clock moves) over two contracts and four families: no two in-force policies of one contract overlap; a superseded record's `Until` equals its successor's `From` and lies inside its window; no version takes effect on or before its approval day; `Resolve` matches the model for random one- and two-month intervals; at every successful supersession the monthly coverage of the old and new version together equals the old coverage plus the new window, so no month is lost. Reach floors on every outcome |
+
+## Commands run
+
+| Command | Result |
+| --- | --- |
+| `gofmt -l modules/pricingpolicy` | PASS (no output) |
+| `go vet ./modules/pricingpolicy/ ./apps/api/server/` | PASS |
+| `GOOS=linux GOARCH=386 go vet ./modules/pricingpolicy/` | PASS |
+| `go test -race -count=1 ./modules/pricingpolicy` | PASS |
+| `go test -count=1 -timeout 40m -run 'Pricing\|Formula\|Candidate\|Hold\|SourceRules' ./apps/api/server/` | PASS |
+| `git diff --check origin/main` | PASS |
+
+## Hand mutants
+
+Applied one at a time and restored; 54 of 55 were caught. The survivor, bindings counted in the `Policy.ID` and `Version` check, is equivalent: a binding's policy is empty and a policy or template needs an identifier, so the two never meet. Caught: after-today, after the old start and before the old end each removed; the cycle answer ignored; rule windows, aliases or all alignment skipped; approve skipping version checks; the superseded record left approved or its window not shortened; `Resolve` ignoring the shortened window, refusing superseded records, ignoring a revoked template or resolving other kinds; the overlap counting the superseded record whole, ignoring superseded records or including templates; `Revoke` refusing superseded records; quantum, currency, types and discounts guards weakened; family reuse, superseded digest, family, scope and kind unchecked; template number unchecked, a policy accepted as a template, a pending template or pending prior accepted; approve over a superseded prior; both binding conflicts removed; open and ineffective runs accepted; provider, account and period unchecked; the live candidate or run reuse ignored; a repeat across contracts; the binding lookup ignoring the shortened window or the scope; three `Prepare` weakenings; midnight and guard bounds unchecked; for the conditions, first versions not after today, today accepted, bindings exempt from after-today, a successor gap accepted, the content check removed or blind to limits.
+
+## Not verified
+
+The independent financial, tenant and DBA review; operating systems other than macOS; persistence of v2 records and links (the registry is in memory; storage is a later step); the server use of `ProposeDraft`, `UseCycles` and `RecordLink`, which lands with the server change that lifts the step 3 to 5b refusals.
+
+## Residuals
+
+- Revoking a version leaves its periods held: the superseded record keeps its shortened window, nothing reopens it, and the family cannot be recovered after its successor is revoked, because a new version must name an approved predecessor and a second first version of the family is refused.
+- A v1 record cannot be superseded by a v2 version; v1 records have no family.
+- Account exclusivity holds within a workspace only; two workspaces can bind the same provider account.
+- The binding prepare dry run is not built; it belongs to 8a.
+- The server must source the guards (`rating_types`, `rating_discounts_per_rule`, `fx_currency_quanta`) and the run facts (closed, counted effective, provider, account scope, source version, mapping revision, window) from its own state, never from the request; 8a.
+
+## What step 6b must pin
+
+- An atomic approve `Op` that carries the new record and the predecessor's `Until` and `SupersededBy`, applied together or not at all.
+- `Restore` never asks the `Cycles`, `Targets` or `Formulas` ports again; it replays the recorded outcomes.
+- Persisted keys: unique (workspace, id); unique (workspace, family, number); one first version per family; at most one `SupersededBy` per record; unique link (workspace, run, from, to); (workspace, `Policy.ID`, `Version`) mapped to one content; and the state machine pending to approved to superseded or revoked, approved or superseded to revoked, nothing else.
+- Encoding pins for v1 and v2 proposals and records, including the v1 digest pinned here.
+
+## Step 6a review outcome
+
+Independent financial, tenant and DBA review of 8a8b6e4b: APPROVE WITH CONDITIONS. All five conditions were applied in the amended commit:
+
+1. C1. Every policy and binding version, the first included, starts after today at propose and at approve; no retroactive first version.
+2. C2. A successor whose `To` is before its predecessor's end is refused; the property test checks that coverage is kept across each supersession.
+3. C3. One content per (workspace, `Policy.ID`, `Version`) for v2 policy and template records, as in v1.
+4. C4. The public-contract table lists the new types, the `Cycles` interface, the constants, `Number`, the error mapping and `Prepare`.
+5. C5. The residuals and the step 6b pins above.

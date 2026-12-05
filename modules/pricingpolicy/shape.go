@@ -164,5 +164,33 @@ func clone(in Record) Record {
 		d := *in.Revocation
 		out.Revocation = &d
 	}
+	policy.Aliases = append([]rating.Alias(nil), policy.Aliases...)
+	policy.Sellable = append([]string(nil), policy.Sellable...)
+	for i := range policy.Rules {
+		policy.Rules[i].BasisClasses = append([]rating.Class(nil), policy.Rules[i].BasisClasses...)
+		policy.Rules[i].Includes = append([]rating.Inclusion(nil), policy.Rules[i].Includes...)
+		if in.Proposal.Spec.Policy.Rules[i].Formula != nil {
+			f := *in.Proposal.Spec.Policy.Rules[i].Formula
+			policy.Rules[i].Formula = &f
+		}
+	}
+	if in.Proposal.Supersedes != nil {
+		ref := *in.Proposal.Supersedes
+		out.Proposal.Supersedes = &ref
+	}
+	if in.Proposal.Template != nil {
+		ref := *in.Proposal.Template
+		out.Proposal.Template = &ref
+	}
+	if in.Proposal.Binding != nil {
+		out.Proposal.Binding = in.Proposal.Binding.copied()
+	}
+	if in.Proposal.Guards != nil {
+		out.Proposal.Guards = in.Proposal.Guards.copied()
+	}
+	if in.SupersededBy != nil {
+		ref := *in.SupersededBy
+		out.SupersededBy = &ref
+	}
 	return out
 }

@@ -129,11 +129,15 @@ func (r *Registry) Approve(workspace, id, want, actor, reason string) (Record, e
 	if record.Digest != want {
 		return Record{}, ErrConflict
 	}
-	if err := r.current(p); err != nil {
-		return Record{}, err
+	if priced(p) {
+		if err := r.current(p); err != nil {
+			return Record{}, err
+		}
 	}
-	if err := compile(p.Spec, r.formulas); err != nil {
-		return Record{}, err
+	if p.Kind != KindBinding {
+		if err := compile(p.Spec, r.formulas); err != nil {
+			return Record{}, err
+		}
 	}
 	at, err := r.now()
 	if err != nil {
@@ -148,15 +152,22 @@ func (r *Registry) Approve(workspace, id, want, actor, reason string) (Record, e
 	if record.State != Pending {
 		return Record{}, ErrRejected
 	}
-	for _, other := range r.records {
-		s := other.Proposal.Spec
-		if other.State == Approved && s.Scope.Workspace == p.Spec.Scope.Workspace && s.Scope.Contract == p.Spec.Scope.Contract && s.From.Before(p.Spec.To) && p.Spec.From.Before(s.To) {
-			return Record{}, ErrConflict
+	var prior *Record
+	if versioned(p) {
+		if prior, err = r.approveVersion(record, at); err != nil {
+			return Record{}, err
 		}
+	}
+	if priced(p) && r.clashes(record, prior) {
+		return Record{}, ErrConflict
 	}
 	record.State = Approved
 	record.Approval = &Decision{Actor: actor, Rationale: reason, At: at}
 	r.records[key] = record
+	if prior != nil {
+		prior.State, prior.Until, prior.SupersededBy = Superseded, p.Spec.From, &Ref{ID: p.ID, Number: p.Number, Digest: record.Digest}
+		r.records[[2]string{prior.Proposal.Spec.Scope.Workspace, prior.Proposal.ID}] = *prior
+	}
 	return clone(record), nil
 }
 func (r *Registry) Revoke(workspace, id, want, actor, reason string) (Record, error) {
@@ -186,7 +197,7 @@ func (r *Registry) Revoke(workspace, id, want, actor, reason string) (Record, er
 		}
 		return clone(record), nil
 	}
-	if record.State != Approved {
+	if record.State != Approved && record.State != Superseded {
 		return Record{}, ErrRejected
 	}
 	record.State = Revoked

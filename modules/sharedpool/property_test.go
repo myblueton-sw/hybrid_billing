@@ -58,7 +58,7 @@ type world struct {
 }
 
 func specKey(s Spec) string {
-	return fmt.Sprintf("%s|%d|%d|%s|%s|%s|%s", s.Currency, s.PeriodStart.Unix(), s.PeriodEnd.Unix(), s.Amount, s.Quantum, s.Capacity, s.ResidualBearer)
+	return fmt.Sprintf("%s|%d|%d|%s|%s|%s|%s|%s", s.Currency, s.PeriodStart.Unix(), s.PeriodEnd.Unix(), s.Amount, s.Quantum, s.Capacity, s.Denominator, s.ResidualBearer)
 }
 
 func chunkKey(weights []Weight) string {
@@ -67,15 +67,16 @@ func chunkKey(weights []Weight) string {
 	return fmt.Sprint(sorted)
 }
 
-var formed = map[string]bool{"": true, "0": true, "1": true, "2": true, "3.5": true, "60": true, "40": true, "0.0": true, "-1": false, "x": false}
+var formed = map[string]bool{"": true, "0": true, "1": true, "2": true, "3.5": true, "60": true, "40": true, "0.0": true, "100": true, "7": true, "1000000": true, "12.5": true, "-1": false, "x": false}
 
 func (w *world) open(spec Spec) error {
 	amount, read := new(big.Rat).SetString(spec.Amount)
 	quanta := map[string]bool{"1": true, "0.1": true, "0.01": true}
-	if spec.Version < 1 || !spec.PeriodStart.Before(spec.PeriodEnd) || !read || !quanta[spec.Quantum] || !new(big.Rat).Quo(amount, ratOf(spec.Quantum)).IsInt() || (spec.Capacity == "") != (spec.ResidualBearer == "") {
+	if spec.Version < 1 || !spec.PeriodStart.Before(spec.PeriodEnd) || !read || !quanta[spec.Quantum] || !new(big.Rat).Quo(amount, ratOf(spec.Quantum)).IsInt() || !spec.ResidualBearer.residual() ||
+		(spec.Denominator != ByCapacity && spec.Denominator != ByAmount && spec.Denominator != ByWeights) || (spec.Denominator == ByCapacity) != (spec.Capacity != "") {
 		return ErrInvalid
 	}
-	if spec.Capacity != "" && (ratOf(spec.Capacity).Sign() <= 0 || !spec.ResidualBearer.residual()) {
+	if spec.Capacity != "" && ratOf(spec.Capacity).Sign() <= 0 {
 		return ErrInvalid
 	}
 	versions := w.pools[spec.Pool]
@@ -204,16 +205,35 @@ func (w *world) seal(pool string, version int, id string) (State, error) {
 		sum.Add(sum, ratOf(weight.Weight))
 	}
 	held.judged, held.state = true, Sealed
+	denominator := denominatorOf(home.spec, sum)
 	switch {
 	case unknown:
 		held.state, held.hold = Held, WeightNotKnown
-	case home.spec.Capacity == "" && sum.Sign() == 0:
+	case denominator.Sign() == 0:
 		held.state, held.hold = Held, ZeroDenominator
-	case home.spec.Capacity != "" && sum.Cmp(ratOf(home.spec.Capacity)) > 0:
+	case home.spec.Denominator == ByCapacity && sum.Cmp(denominator) > 0:
 		held.state, held.hold = Held, OverCapacity
+	case home.spec.Denominator == ByAmount && sum.Cmp(denominator) != 0:
+		held.state, held.hold = Held, AttributionMismatch
 	}
 	w.sequence[pool]++
 	return held.state, nil
+}
+
+func denominatorOf(spec Spec, sum *big.Rat) *big.Rat {
+	switch spec.Denominator {
+	case ByCapacity:
+		return ratOf(spec.Capacity)
+	case ByAmount:
+		return ratOf(spec.Amount)
+	}
+	return new(big.Rat).Set(sum)
+}
+
+func floorShare(amount, weight, denominator, quantum *big.Rat) *big.Rat {
+	units := new(big.Rat).Quo(new(big.Rat).Mul(amount, weight), new(big.Rat).Mul(denominator, quantum))
+	whole := new(big.Int).Quo(units.Num(), units.Denom())
+	return new(big.Rat).Mul(new(big.Rat).SetInt(whole), quantum)
 }
 
 func (w *world) settle(pool string, version int, id string, alternative Alternative) (State, error) {
@@ -374,19 +394,11 @@ func (g *generator) checkShares(at address) {
 	for _, weight := range staged {
 		sum.Add(sum, ratOf(weight.Weight))
 	}
-	denominator := sum
-	wantResidual, residualWeight := false, new(big.Rat)
-	if home.spec.Capacity != "" {
-		denominator = ratOf(home.spec.Capacity)
-		residualWeight.Sub(denominator, sum)
-		wantResidual = residualWeight.Sign() > 0
-	}
+	denominator := denominatorOf(home.spec, sum)
+	residualWeight := new(big.Rat).Sub(denominator, sum)
 	settled := held.alternative != nil
-	if settled {
-		wantResidual = true
-	}
-	if len(shares) != len(staged)+map[bool]int{true: 1, false: 0}[wantResidual] {
-		t.Fatalf("seed %d %v: %d shares for %d targets, residual %v", g.seed, at, len(shares), len(staged), wantResidual)
+	if len(shares) != len(staged)+1 {
+		t.Fatalf("seed %d %v: %d shares for %d targets and the residual", g.seed, at, len(shares), len(staged))
 	}
 	classes := map[Bearer]*big.Rat{}
 	total, others := new(big.Rat), new(big.Rat)
@@ -413,7 +425,7 @@ func (g *generator) checkShares(at address) {
 				bearer = held.alternative.Bearer
 				weight.SetInt64(0)
 			}
-			if share.Target != residualID || share.Bearer != bearer || ratOf(share.Weight).Cmp(weight) != 0 || !wantResidual {
+			if share.Target != residualID || share.Bearer != bearer || ratOf(share.Weight).Cmp(weight) != 0 {
 				t.Fatalf("seed %d %v: residual %+v", g.seed, at, share)
 			}
 		} else {
@@ -434,21 +446,30 @@ func (g *generator) checkShares(at address) {
 			continue
 		}
 		exact := new(big.Rat).Mul(amount, new(big.Rat).Quo(weight, denominator))
-		if distance := new(big.Rat).Abs(new(big.Rat).Sub(value, exact)); distance.Cmp(quantum) >= 0 || (weight.Sign() == 0 && value.Sign() != 0) {
-			t.Fatalf("seed %d %v: share %s, exact %s", g.seed, at, share.Amount, exact.FloatString(6))
-		}
-		for _, other := range pairs {
-			if order := other.weight.Cmp(weight); order > 0 && other.amount.Cmp(value) < 0 || order < 0 && other.amount.Cmp(value) > 0 {
-				t.Fatalf("seed %d %v: a larger weight has a smaller share", g.seed, at)
+		if share.Residual {
+			bound := new(big.Rat).Mul(big.NewRat(int64(len(staged)), 1), quantum)
+			over := new(big.Rat).Sub(value, exact)
+			if over.Sign() < 0 || over.Cmp(bound) >= 0 {
+				t.Fatalf("seed %d %v: I5: residual %s, exact %s, n %d", g.seed, at, share.Amount, exact.FloatString(6), len(staged))
 			}
+			if over.Cmp(quantum) >= 0 {
+				g.reached["leftover"]++
+			}
+		} else {
+			if value.Cmp(floorShare(amount, weight, denominator, quantum)) != 0 || value.Cmp(exact) > 0 || (weight.Sign() == 0 && value.Sign() != 0) {
+				t.Fatalf("seed %d %v: P3: share %s is not the floor of %s", g.seed, at, share.Amount, exact.FloatString(6))
+			}
+			for _, other := range pairs {
+				if order := other.weight.Cmp(weight); order > 0 && other.amount.Cmp(value) < 0 || order < 0 && other.amount.Cmp(value) > 0 {
+					t.Fatalf("seed %d %v: a larger weight has a smaller share", g.seed, at)
+				}
+			}
+			pairs = append(pairs, pair{weight, value})
 		}
-		pairs = append(pairs, pair{weight, value})
 	}
 	whole := new(big.Rat).Set(others)
-	if residual != "" {
-		whole.Add(whole, ratOf(residual))
-	}
-	if total.Cmp(amount) != 0 || whole.Cmp(amount) != 0 {
+	whole.Add(whole, ratOf(residual))
+	if total.Cmp(amount) != 0 || whole.Cmp(amount) != 0 || residual == "" {
 		t.Fatalf("seed %d %v: the shares add up to %s of %s", g.seed, at, total.FloatString(4), home.spec.Amount)
 	}
 	view, err := g.r.Run("ws1", at.pool, at.version, at.run)
@@ -460,15 +481,19 @@ func (g *generator) checkShares(at address) {
 			t.Fatalf("seed %d %v: the sum of %s is %s, the shares read add up to %s", g.seed, at, class, view.ByBearer[class], want.FloatString(4))
 		}
 	}
-	wantReason := map[bool]string{true: BelowCapacity, false: ""}[wantResidual]
+	wantReason := map[bool]string{true: BelowCapacity, false: Rounding}[residualWeight.Sign() > 0]
 	if settled {
 		wantReason = RecordedAlternative
 	}
 	if view.ResidualReason != wantReason {
 		t.Fatalf("seed %d %v: residual reason %q", g.seed, at, view.ResidualReason)
 	}
-	if wantResidual {
-		g.once("residual/"+wantReason, at)
+	g.once("residual/"+wantReason, at)
+	if sum.Sign() == 0 || settled {
+		if others.Sign() != 0 || ratOf(residual).Cmp(amount) != 0 {
+			t.Fatalf("seed %d %v: P9: organisations of no weight received %s", g.seed, at, others.FloatString(4))
+		}
+		g.once("p9", at)
 	}
 	if settled {
 		return
@@ -522,17 +547,21 @@ func (g *generator) step() {
 	if choice < 12 || len(g.w.pools) == 0 {
 		period := spans()[rnd.Intn(len(spans()))]
 		spec := Spec{WorkspaceID: "ws1", Pool: g.pick("p0", "p0", "p1"), Version: 1 + rnd.Intn(5), Currency: "KRW", PeriodStart: period.from, PeriodEnd: period.to, Amount: g.pick("100", "7", "0", "1000000", "100"), Quantum: g.pick("1", "1", "0.1", "0.01"),
-			Capacity: g.pick("", "", "200", "100", "100", "10")}
+			Capacity: g.pick("", "", "200", "100", "100", "10"), Denominator: Denominator(g.pick("weights", "weights", "amount")), ResidualBearer: Bearer(g.pick("msp", "unattributed"))}
 		if spec.Capacity != "" {
-			spec.ResidualBearer = Bearer(g.pick("msp", "unattributed"))
+			spec.Denominator = ByCapacity
 		}
-		switch rnd.Intn(20) {
+		switch rnd.Intn(24) {
 		case 0:
 			spec.Amount = "12.5"
 		case 1:
 			spec.ResidualBearer = Organization
 		case 2:
 			spec.PeriodEnd = spec.PeriodStart
+		case 3:
+			spec.Denominator = Denominator(g.pick("", "capacity", "amount", "sum"))
+		case 4:
+			spec.ResidualBearer = ""
 		}
 		g.same("pool", fmt.Sprint(spec.Pool, spec.Version), g.r.OpenPool(spec), g.w.open(spec))
 		return
@@ -559,6 +588,7 @@ func (g *generator) step() {
 			rnd.Shuffle(len(targets), func(a, b int) { targets[a], targets[b] = targets[b], targets[a] })
 			count := spec.Chunks + rnd.Intn(len(targets)-spec.Chunks+1)
 			kind := rnd.Intn(12)
+			home := g.w.pools[at.pool][at.version]
 			held.plan = make([][]Weight, spec.Chunks)
 			for index := 0; index < count; index++ {
 				weight := g.pick("1", "2", "3.5", "60", "40", "0", "1", "2")
@@ -567,6 +597,12 @@ func (g *generator) step() {
 				}
 				if kind == 2 && index == 0 {
 					weight = ""
+				}
+				if kind >= 3 && kind < 6 && home.spec.Denominator == ByAmount {
+					weight = "0"
+					if index == 0 {
+						weight = home.spec.Amount
+					}
 				}
 				position := index % spec.Chunks
 				held.plan[position] = append(held.plan[position], w(targets[index], Bearer(g.pick("organization", "organization", "msp", "unattributed")), weight))
@@ -751,8 +787,8 @@ func TestRandomHistoriesAgainstAModelAndInvariants(t *testing.T) {
 		}
 		g.audit()
 	}
-	least := map[string]int{"shuffled": 300, "billed": 60, "published/chargeback": 60, "published/showback": 60, "published/simulation": 60, "residual/" + BelowCapacity: 60, "residual/" + RecordedAlternative: 15, "settle/ok": 30,
-		"state/staging": 200, "state/held": 60, "state/sealed": 100, "state/published": 150, "state/withdrawn": 100, "hold/" + WeightNotKnown: 20, "hold/" + ZeroDenominator: 20, "hold/" + OverCapacity: 20}
+	least := map[string]int{"shuffled": 250, "billed": 60, "published/chargeback": 60, "published/showback": 60, "published/simulation": 60, "residual/" + BelowCapacity: 60, "residual/" + Rounding: 60, "residual/" + RecordedAlternative: 15, "settle/ok": 30, "leftover": 40, "p9": 30,
+		"state/staging": 200, "state/held": 60, "state/sealed": 100, "state/published": 150, "state/withdrawn": 100, "hold/" + WeightNotKnown: 20, "hold/" + ZeroDenominator: 20, "hold/" + OverCapacity: 20, "hold/" + AttributionMismatch: 20}
 	for _, key := range []string{"pool/ok", "run/ok", "chunk/ok", "seal/ok", "publish/ok", "withdraw/ok"} {
 		least[key] = 100
 	}

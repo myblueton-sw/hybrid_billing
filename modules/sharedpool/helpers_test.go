@@ -60,9 +60,9 @@ func month(number int) (time.Time, time.Time) {
 
 func capped(version, monthNumber int, amount, capacity string) Spec {
 	from, to := month(monthNumber)
-	spec := Spec{WorkspaceID: "ws1", Pool: "shared-1", Version: version, Currency: "KRW", PeriodStart: from, PeriodEnd: to, Amount: amount, Quantum: "1", Capacity: capacity}
+	spec := Spec{WorkspaceID: "ws1", Pool: "shared-1", Version: version, Currency: "KRW", PeriodStart: from, PeriodEnd: to, Amount: amount, Quantum: "1", Capacity: capacity, Denominator: ByWeights, ResidualBearer: MSP}
 	if capacity != "" {
-		spec.ResidualBearer = MSP
+		spec.Denominator = ByCapacity
 	}
 	return spec
 }

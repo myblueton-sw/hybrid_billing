@@ -54,6 +54,16 @@ func (b Bearer) known() bool { return b == Organization || b == MSP || b == Unat
 
 func (b Bearer) residual() bool { return b == MSP || b == Unattributed }
 
+type Denominator string
+
+const (
+	ByCapacity Denominator = "capacity"
+	ByAmount   Denominator = "amount"
+	ByWeights  Denominator = "weights"
+)
+
+func (d Denominator) known() bool { return d == ByCapacity || d == ByAmount || d == ByWeights }
+
 type Spec struct {
 	WorkspaceID    string
 	Pool           string
@@ -64,6 +74,7 @@ type Spec struct {
 	Amount         string
 	Quantum        string
 	Capacity       string
+	Denominator    Denominator
 	ResidualBearer Bearer
 }
 
@@ -98,11 +109,13 @@ const (
 )
 
 const (
-	WeightNotKnown  = "weight_not_known"
-	ZeroDenominator = "zero_denominator"
-	OverCapacity    = "over_capacity"
+	WeightNotKnown      = "weight_not_known"
+	ZeroDenominator     = "zero_denominator"
+	OverCapacity        = "over_capacity"
+	AttributionMismatch = "attribution_mismatch"
 
 	BelowCapacity       = "below_capacity"
+	Rounding            = "rounding"
 	RecordedAlternative = "recorded_alternative"
 )
 
@@ -126,6 +139,7 @@ const (
 
 type RunView struct {
 	ID             string
+	Algorithm      string
 	Purpose        Purpose
 	State          State
 	Declared       int
@@ -170,6 +184,7 @@ type WeightPage struct {
 
 type VersionRow struct {
 	Version     int
+	Algorithm   string
 	Currency    string
 	PeriodStart time.Time
 	PeriodEnd   time.Time

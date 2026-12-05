@@ -106,25 +106,33 @@ func (r *Registry) Seal(workspaceID, name string, number int, id string) (State,
 		}
 	}
 	denominator := sum
-	stated := home.spec.Capacity != ""
-	if stated {
+	switch home.spec.Denominator {
+	case ByCapacity:
 		denominator = home.capacity
+	case ByAmount:
+		denominator = home.amount
 	}
-	over := false
-	if stated {
-		order, err := decimal.Cmp(r.profile, sum, home.capacity)
-		if err != nil {
-			return "", ErrSelfCheck
-		}
-		over = order > 0
+	order, err := decimal.Cmp(r.profile, sum, denominator)
+	if err != nil {
+		return "", ErrSelfCheck
 	}
-	if (!stated && sum.Sign() == 0) || over {
-		held.state, held.judged, held.hold, held.weightSum = Held, true, ZeroDenominator, sum.String()
-		if over {
-			held.hold = OverCapacity
-		}
+	hold := ""
+	switch {
+	case denominator.Sign() == 0:
+		hold = ZeroDenominator
+	case home.spec.Denominator == ByCapacity && order > 0:
+		hold = OverCapacity
+	case home.spec.Denominator == ByAmount && order != 0:
+		hold = AttributionMismatch
+	}
+	if hold != "" {
+		held.state, held.judged, held.hold, held.weightSum = Held, true, hold, sum.String()
 		held.touch(r)
 		return Held, nil
+	}
+	unused, err := decimal.Sub(r.profile, denominator, sum)
+	if err != nil || unused.Sign() < 0 {
+		return "", ErrSelfCheck
 	}
 	targets := make([]allocation.Target, 0, len(entries)+1)
 	shares := make([]Share, 0, len(entries)+1)
@@ -132,22 +140,18 @@ func (r *Registry) Seal(workspaceID, name string, number int, id string) (State,
 		targets = append(targets, allocation.Target{ID: entry.weight.Target, Weight: entry.value})
 		shares = append(shares, Share{Target: entry.weight.Target, Bearer: entry.weight.Bearer, Weight: entry.weight.Weight})
 	}
-	why := ""
-	if stated && !r.same(sum, home.capacity) {
-		unused, err := decimal.Sub(r.profile, home.capacity, sum)
-		if err != nil {
-			return "", ErrSelfCheck
-		}
-		targets = append(targets, allocation.Target{ID: residualID, Weight: unused})
-		shares = append(shares, Share{Target: residualID, Bearer: home.spec.ResidualBearer, Weight: unused.String(), Residual: true})
+	targets = append(targets, allocation.Target{ID: residualID, Weight: unused})
+	shares = append(shares, Share{Target: residualID, Bearer: home.spec.ResidualBearer, Weight: unused.String(), Residual: true})
+	why := Rounding
+	if unused.Sign() > 0 {
 		why = BelowCapacity
 	}
-	result, err := allocation.LargestRemainderV1(allocation.Request{Profile: r.profile, Limits: allocation.Limits{MaxTargets: r.limits.Targets + 1, MaxIntermediateDigits: r.limits.Intermediate},
-		Encoding: allocation.EncodingASCIIBytewiseV1, Total: home.amount, Quantum: home.quantum, Mode: decimal.HalfEven, Targets: targets})
+	result, err := allocation.FloorResidualV1(allocation.ResidualRequest{Request: allocation.Request{Profile: r.profile, Limits: allocation.Limits{MaxTargets: r.limits.Targets + 1, MaxIntermediateDigits: r.limits.Intermediate},
+		Encoding: allocation.EncodingASCIIBytewiseV1, Total: home.amount, Quantum: home.quantum, Mode: decimal.HalfEven, Targets: targets}, Residual: residualID})
 	switch {
 	case errors.Is(err, decimal.ErrResultBound) || errors.Is(err, decimal.ErrIntermediateBound) || errors.Is(err, allocation.ErrIntermediateBound):
 		return "", ErrLimit
-	case err != nil || len(result.Shares) != len(shares) || !r.same(result.Denominator, denominator) || result.RoundingComponent.Sign() != 0:
+	case err != nil || result.Algorithm != home.algorithm || result.Residual != residualID || len(result.Shares) != len(shares) || !r.same(result.Denominator, denominator) || result.RoundingComponent.Sign() != 0:
 		return "", ErrSelfCheck
 	}
 	sort.Slice(shares, func(a, b int) bool { return shares[a].Target < shares[b].Target })

@@ -39,7 +39,7 @@ func (r *Registry) Versions(workspaceID, name string, after, limit int) ([]Versi
 	var out []VersionRow
 	for _, number := range numbers {
 		spec := home.versions[number].spec
-		out = append(out, VersionRow{Version: number, Currency: spec.Currency, PeriodStart: spec.PeriodStart, PeriodEnd: spec.PeriodEnd})
+		out = append(out, VersionRow{Version: number, Algorithm: home.versions[number].algorithm, Currency: spec.Currency, PeriodStart: spec.PeriodStart, PeriodEnd: spec.PeriodEnd})
 	}
 	return out, nil
 }
@@ -53,7 +53,7 @@ func (r *Registry) Run(workspaceID, name string, number int, id string) (RunView
 	if held == nil {
 		return RunView{}, ErrNotFound
 	}
-	view := RunView{ID: held.spec.ID, Purpose: held.spec.Purpose, State: held.state, Declared: held.spec.Chunks, Staged: len(held.chunks), Targets: len(held.targets), NotKnown: held.unknown(), Hold: held.hold,
+	view := RunView{ID: held.spec.ID, Algorithm: held.home.algorithm, Purpose: held.spec.Purpose, State: held.state, Declared: held.spec.Chunks, Staged: len(held.chunks), Targets: len(held.targets), NotKnown: held.unknown(), Hold: held.hold,
 		WeightSum: held.weightSum, Amount: held.home.spec.Amount, Denominator: held.denominator, Approval: held.approval, WasPublished: held.published, WithdrawReason: held.reason, Started: held.started, Changed: held.changed}
 	if held.alternative != nil {
 		recorded := *held.alternative

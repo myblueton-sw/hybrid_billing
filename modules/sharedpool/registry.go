@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/myblueton-sw/hybrid_billing/modules/allocation"
 	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
 )
 
@@ -44,13 +45,14 @@ type run struct {
 }
 
 type version struct {
-	spec     Spec
-	print    string
-	home     *pool
-	amount   decimal.Decimal
-	quantum  decimal.Decimal
-	capacity decimal.Decimal
-	runs     map[string]*run
+	spec      Spec
+	print     string
+	algorithm string
+	home      *pool
+	amount    decimal.Decimal
+	quantum   decimal.Decimal
+	capacity  decimal.Decimal
+	runs      map[string]*run
 }
 
 type pool struct {
@@ -153,21 +155,20 @@ func (r *Registry) OpenPool(spec Spec) error {
 	if _, fraction, _ := strings.Cut(spec.Amount, "."); !validQuantum(spec.Quantum) || !sized || !formed || len(fraction) > maxAmountFraction || amount.Scale() > quantum.Scale() {
 		return ErrInvalid
 	}
-	made := &version{amount: amount, quantum: quantum, runs: map[string]*run{}}
-	if spec.Capacity == "" {
-		if spec.ResidualBearer != "" {
-			return ErrInvalid
-		}
-	} else {
+	if !spec.Denominator.known() || !spec.ResidualBearer.residual() || (spec.Denominator == ByCapacity) != (spec.Capacity != "") {
+		return ErrInvalid
+	}
+	made := &version{amount: amount, quantum: quantum, algorithm: allocation.ResidualAlgorithm, runs: map[string]*run{}}
+	if spec.Denominator == ByCapacity {
 		capacity, stated := r.number(spec.Capacity)
-		if !stated || capacity.Sign() <= 0 || !spec.ResidualBearer.residual() {
+		if !stated || capacity.Sign() <= 0 {
 			return ErrInvalid
 		}
 		made.capacity = capacity
 	}
 	spec.PeriodStart, spec.PeriodEnd = spec.PeriodStart.UTC().Round(0), spec.PeriodEnd.UTC().Round(0)
 	made.spec = spec
-	made.print = join(spec.Currency, spec.PeriodStart.Format(time.RFC3339), spec.PeriodEnd.Format(time.RFC3339), spec.Amount, spec.Quantum, "="+spec.Capacity, string(spec.ResidualBearer))
+	made.print = join(spec.Currency, spec.PeriodStart.Format(time.RFC3339), spec.PeriodEnd.Format(time.RFC3339), spec.Amount, spec.Quantum, "="+spec.Capacity, string(spec.Denominator), string(spec.ResidualBearer))
 	if held := r.find(spec.WorkspaceID, spec.Pool, spec.Version); held != nil {
 		if held.print != made.print {
 			return ErrConflict

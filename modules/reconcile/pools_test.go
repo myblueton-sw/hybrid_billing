@@ -64,9 +64,9 @@ func sharedPools(t *testing.T) *sharedpool.Registry {
 	}
 	from, to := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	for version, capacity := range map[int]string{1: "", 2: "100"} {
-		spec := sharedpool.Spec{WorkspaceID: "ws1", Pool: "shared-1", Version: version, Currency: "KRW", PeriodStart: from, PeriodEnd: to, Amount: "1000000", Quantum: "1", Capacity: capacity}
+		spec := sharedpool.Spec{WorkspaceID: "ws1", Pool: "shared-1", Version: version, Currency: "KRW", PeriodStart: from, PeriodEnd: to, Amount: "1000000", Quantum: "1", Capacity: capacity, Denominator: sharedpool.ByWeights, ResidualBearer: sharedpool.MSP}
 		if capacity != "" {
-			spec.ResidualBearer = sharedpool.MSP
+			spec.Denominator = sharedpool.ByCapacity
 		}
 		if err := r.OpenPool(spec); err != nil {
 			t.Fatal(err)
@@ -121,7 +121,7 @@ func TestAPoolDocumentBalancesExactlyAgainstAPublishedSharedPoolRun(t *testing.T
 	}
 	wantErr(t, h.r.UsePools(sharedAdapter{r: pools}), ErrConflict, "a second port")
 	balance, err := h.r.BalancePool("ws1", "doc-1", run)
-	if err != nil || balance.Allocated != "1000000" || balance.Total != "1000000" || balance.Residual != "0" || balance.Shares != 5 || len(balance.Digest) != 64 {
+	if err != nil || balance.Allocated != "1000000" || balance.Total != "1000000" || balance.Residual != "1" || balance.Shares != 6 || len(balance.Digest) != 64 {
 		t.Fatalf("%+v %v", balance, err)
 	}
 	if again, err := h.r.BalancePool("ws1", "doc-1", run); err != nil || again != balance {

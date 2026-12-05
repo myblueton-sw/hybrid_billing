@@ -12,7 +12,7 @@ import (
 
 func TestTheCasesOfTheAcceptance(t *testing.T) {
 	weights := []Weight{w("org-a", Organization, "60"), w("org-b", Organization, "25"), w("org-c", Organization, "10"), w("ops", MSP, "3"), w("lost", Unattributed, "1")}
-	want := "lost=10101(unattributed/1) ops=30303(msp/3) org-a=606061(organization/60) org-b=252525(organization/25) org-c=101010(organization/10)"
+	want := ":residual=1(msp/0/residual) lost=10101(unattributed/1) ops=30303(msp/3) org-a=606060(organization/60) org-b=252525(organization/25) org-c=101010(organization/10)"
 	cuts := [][][]int{{{0, 1, 2, 3, 4}}, {{4, 3, 2, 1, 0}}, {{0}, {1}, {2}, {3, 4}}, {{4, 2}, {0}, {3, 1}}, {{1, 3}, {4}, {2, 0}}}
 	for index, cut := range cuts {
 		h := newHarness(t, func(l *Limits) { l.ChunkWeights = 5 })
@@ -32,7 +32,7 @@ func TestTheCasesOfTheAcceptance(t *testing.T) {
 		if got := h.shares(1, "r"); got != want {
 			t.Fatalf("cut %d:\n got %s\nwant %s", index, got, want)
 		}
-		if got := sums(h.view(1, "r")); got != "published amount=1000000 denominator=99 msp=30303 organization=959596 unattributed=10101" {
+		if got := sums(h.view(1, "r")); got != "published amount=1000000 denominator=99 residual=1(rounding) msp=30304 organization=959595 unattributed=10101" {
 			t.Fatal(got)
 		}
 	}
@@ -113,7 +113,10 @@ func TestPoolVersions(t *testing.T) {
 		"an amount finer than the quantum": func(s *Spec) { s.Amount = "1000000.5" }, "a quantum of two": func(s *Spec) { s.Quantum = "2" }, "a quantum of ten": func(s *Spec) { s.Quantum = "10" }, "a start with a fraction": func(s *Spec) { s.PeriodStart = from.Add(time.Millisecond) }, "a quantum written otherwise": func(s *Spec) { s.Quantum = "1.0" }, "no quantum": func(s *Spec) { s.Quantum = "" },
 		"a capacity of zero": func(s *Spec) { s.Capacity = "0" }, "a negative capacity": func(s *Spec) { s.Capacity = "-100" }, "a capacity that is no number": func(s *Spec) { s.Capacity = "all" },
 		"a capacity without a bearer": func(s *Spec) { s.ResidualBearer = "" }, "a residual borne by an organisation": func(s *Spec) { s.ResidualBearer = Organization }, "an unknown bearer": func(s *Spec) { s.ResidualBearer = "nobody" },
-		"a bearer without a capacity": func(s *Spec) { s.Capacity = "" },
+		"a bearer without a capacity": func(s *Spec) { s.Capacity = "" }, "no denominator": func(s *Spec) { s.Denominator = "" }, "an unknown denominator": func(s *Spec) { s.Denominator = "sum" },
+		"a capacity when normalising": func(s *Spec) { s.Denominator = ByWeights }, "a capacity with the amount": func(s *Spec) { s.Denominator = ByAmount },
+		"normalising without a bearer": func(s *Spec) { s.Capacity, s.Denominator, s.ResidualBearer = "", ByWeights, "" }, "the amount without a bearer": func(s *Spec) { s.Capacity, s.Denominator, s.ResidualBearer = "", ByAmount, "" },
+		"normalising for an organisation": func(s *Spec) { s.Capacity, s.Denominator, s.ResidualBearer = "", ByWeights, Organization },
 	} {
 		wantErr(t, h.r.OpenPool(alter(good, apply)), ErrInvalid, name)
 	}
@@ -151,13 +154,13 @@ func TestPoolVersions(t *testing.T) {
 	for name, apply := range map[string]func(*Spec){
 		"currency": func(s *Spec) { s.Currency = "USD" }, "start": func(s *Spec) { s.PeriodStart = from.Add(time.Second) }, "end": func(s *Spec) { s.PeriodEnd = to.Add(-time.Second) }, "amount": func(s *Spec) { s.Amount = "1000001" },
 		"the spelling of the amount": func(s *Spec) { s.Amount = "1000000.0"; s.Quantum = "0.1" }, "quantum": func(s *Spec) { s.Quantum = "0.1" }, "capacity": func(s *Spec) { s.Capacity = "101" },
-		"the spelling of the capacity": func(s *Spec) { s.Capacity = "100.0" }, "the bearer": func(s *Spec) { s.ResidualBearer = Unattributed }, "normalising": func(s *Spec) { s.Capacity, s.ResidualBearer = "", "" },
+		"the spelling of the capacity": func(s *Spec) { s.Capacity = "100.0" }, "the bearer": func(s *Spec) { s.ResidualBearer = Unattributed }, "normalising": func(s *Spec) { s.Capacity, s.Denominator = "", ByWeights }, "the amount": func(s *Spec) { s.Capacity, s.Denominator = "", ByAmount },
 	} {
 		wantErr(t, h.r.OpenPool(alter(good, apply)), ErrConflict, name)
 	}
 	h.unchanged(before, "repeats and conflicts")
 	spec, err := h.r.Pool("ws1", "shared-1", 999999)
-	if err != nil || spec.PeriodStart.Location() != time.UTC || !spec.PeriodEnd.Equal(from.Add(40*day)) || spec.Amount != "1000000" || spec.Capacity != "100" || spec.ResidualBearer != MSP {
+	if err != nil || spec.PeriodStart.Location() != time.UTC || !spec.PeriodEnd.Equal(from.Add(40*day)) || spec.Amount != "1000000" || spec.Capacity != "100" || spec.Denominator != ByCapacity || spec.ResidualBearer != MSP {
 		t.Fatalf("%+v %v", spec, err)
 	}
 	for _, c := range []struct {
@@ -182,7 +185,7 @@ func TestPoolVersions(t *testing.T) {
 	}
 	wantErr(t, h.r.OpenPool(alter(good, func(s *Spec) { s.Version = 7 })), ErrLimit, "a seventh version")
 	rows, err := h.r.Versions("ws1", "shared-1", 0, 4)
-	if err != nil || len(rows) != 4 || rows[0] != (VersionRow{Version: 1, Currency: "KRW", PeriodStart: from, PeriodEnd: to}) || rows[3].Version != 4 {
+	if err != nil || len(rows) != 4 || rows[0] != (VersionRow{Version: 1, Algorithm: allocation.ResidualAlgorithm, Currency: "KRW", PeriodStart: from, PeriodEnd: to}) || rows[3].Version != 4 {
 		t.Fatalf("%+v %v", rows, err)
 	}
 	rows, err = h.r.Versions("ws1", "shared-1", 4, 4)

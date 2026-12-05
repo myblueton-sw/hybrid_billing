@@ -52,6 +52,7 @@ type space struct {
 	commitments map[string]*stored
 	sources     map[sourceKey]map[*period]struct{}
 	usages      map[usageKey]map[*period]struct{}
+	inputs      map[inputKey][]*inputRecord
 }
 
 type Registry struct {
@@ -66,6 +67,9 @@ type Registry struct {
 func NewRegistry(profile decimal.Profile, limits Limits, clock func() time.Time) (*Registry, error) {
 	if !profile.Valid() || !limits.valid() || clock == nil {
 		return nil, ErrInvalid
+	}
+	if limits.UsageRows == 0 {
+		limits.UsageRows = defaultUsageRows
 	}
 	if limits.Workspaces == 0 {
 		limits.Workspaces = defaultWorkspaces
@@ -98,7 +102,7 @@ func (r *Registry) enter(workspace string, create bool) (*space, time.Time, erro
 		return nil, time.Time{}, ErrLimit
 	}
 	if s == nil {
-		s = &space{commitments: map[string]*stored{}, sources: map[sourceKey]map[*period]struct{}{}, usages: map[usageKey]map[*period]struct{}{}}
+		s = &space{commitments: map[string]*stored{}, sources: map[sourceKey]map[*period]struct{}{}, usages: map[usageKey]map[*period]struct{}{}, inputs: map[inputKey][]*inputRecord{}}
 		r.workspaces[workspace] = s
 	}
 	r.mu.Unlock()

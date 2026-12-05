@@ -95,7 +95,7 @@ func (t candidatePricingTargets) Current(scope pricingpolicy.Scope, from, to tim
 	if err != nil {
 		return pricingpolicy.Target{}, err
 	}
-	currency, err := p.scopeSourceCurrency(scope, profile.Currency)
+	currency, err := p.scopeSourceCurrency(scope, from, to, profile.Currency)
 	if err != nil {
 		return pricingpolicy.Target{}, err
 	}

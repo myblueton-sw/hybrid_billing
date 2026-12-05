@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"reflect"
@@ -301,10 +302,11 @@ func TestAScopeIsPricedInItsSourceCurrencyAndOldEnvelopesKeepTheirBytes(t *testi
 	p := f.s.chargeProducer
 	scope := policyHTTPSpec().Scope
 	f.s.domain.Lock()
-	source, err := p.scopeSourceCurrency(scope, "KRW")
+	spec := policyHTTPSpec()
+	source, err := p.scopeSourceCurrency(scope, spec.From, spec.To, "KRW")
 	other := scope
 	other.Contract = "another-contract"
-	fallback, ferr := p.scopeSourceCurrency(other, "KRW")
+	fallback, ferr := p.scopeSourceCurrency(other, spec.From, spec.To, "KRW")
 	f.s.domain.Unlock()
 	if err != nil || source != "USD" || ferr != nil || fallback != "KRW" {
 		t.Fatalf("source %q %v, fallback %q %v", source, err, fallback, ferr)
@@ -325,7 +327,7 @@ func TestAScopeIsPricedInItsSourceCurrencyAndOldEnvelopesKeepTheirBytes(t *testi
 	}
 	b := owned.Binding
 	b.ID, b.BillingProfile, b.BillingRevision, b.Policy = "krw-binding", profile.ID, version, rating.Policy{Currency: "KRW", Path: rating.Resale}
-	spec := policyHTTPSpec()
+	spec = policyHTTPSpec()
 	krw := scope
 	krw.BillingProfile = profile.ID
 	f.s.domain.Lock()
@@ -375,6 +377,11 @@ func fxKRWScope(t *testing.T) func(world) {
 
 func fxCommandWorld(t *testing.T) (fxWorld, map[string]string) {
 	t.Helper()
+	return fxCommandWorldAt(t, 13, 0)
+}
+
+func fxCommandWorldAt(t *testing.T, days, offset int) (fxWorld, map[string]string) {
+	t.Helper()
 	old := start
 	start = time.Date(2026, 10, 20, 9, 0, 0, 0, time.UTC)
 	t.Cleanup(func() { start = old })
@@ -397,11 +404,17 @@ func fxCommandWorld(t *testing.T) (fxWorld, map[string]string) {
 		version := fx.VersionInput{Version: 1, Effective: "2026-10-21", Author: "author", Method: fx.MethodDated, RateSource: "bank", Series: "deal",
 			Construction: fx.ConstructionDirect, Rule: fx.RuleHold, Spread: "0", Fee: "0", QuoteScale: 2, QuoteMode: "half_even", Tolerance: "0.0001", Quantum: "1",
 			AmountMode: "half_even", Order: fx.Order}
-		_, err := r.RecordPolicyVersion(ws, "usd", fx.PolicyAttributes{Level: fx.LevelContract, Key: "sample-contract-01", Purpose: "billing", Source: "USD", Target: "KRW"}, version)
+		var err error
+		if offset != 0 {
+			err = r.SetOffset(offset)
+		}
+		if err == nil {
+			_, err = r.RecordPolicyVersion(ws, "usd", fx.PolicyAttributes{Level: fx.LevelContract, Key: "sample-contract-01", Purpose: "billing", Source: "USD", Target: "KRW"}, version)
+		}
 		if err == nil {
 			_, err = r.RecordPolicyApproval(ws, "usd", 1, fx.Approvals{Approvers: []string{"boss"}, Reference: "ok"})
 		}
-		w.advance(13 * 24 * time.Hour)
+		w.advance(time.Duration(days) * 24 * time.Hour)
 		if err == nil {
 			_, err = r.RecordObservation(ws, fx.ObservationInput{Key: fxCaptureKey, Revision: 1, Unit: 1, Value: "1350", Origin: fx.OriginManual, Evidence: "doc", Recorder: "clerk"})
 		}
@@ -440,8 +453,80 @@ func TestACrossCurrencyCaptureThroughTheCommandGivesAKRWChargeSubject(t *testing
 		t.Fatalf("charge subject %+v %v", subject, err)
 	}
 	ok(t, "withdraw", w.onSnapshot(w.c, fxSnapshotWithdraw, "krw-snap", "reason", "stopped"))
-	if _, err := readSubject(w.world, "financial-krw-2", "krw-candidate", field(got, "digest")); !errors.Is(err, errCandidateConflict) {
+	if _, err := readSubject(w.world, "financial-krw-2", "krw-candidate", field(got, "digest")); !fxStaleCode(err) {
 		t.Fatalf("a candidate of a withdrawn snapshot is approvable: %v", err)
 	}
 	w.code(t, "withdrawn snapshot", policyMutate(w.world, w.m, "capture", "krw-late", fields), http.StatusConflict, string(commands.EvidenceStale))
+}
+
+func TestAHistoricRunInAnotherCurrencyDoesNotPoisonANewPeriod(t *testing.T) {
+	f, _, _, _ := captureHTTPWorld(t, true)
+	p := f.s.chargeProducer
+	spec := policyHTTPSpec()
+	f.s.domain.Lock()
+	defer f.s.domain.Unlock()
+	owned, err := p.captureBinding(SampleWorkspace, "sample-charge-binding")
+	if err != nil {
+		t.Fatal(err)
+	}
+	held := p.sources[[2]string{SampleWorkspace, owned.SourceRun}]
+	var packet sourcePacket
+	if err := json.Unmarshal(held.Packet, &packet); err != nil {
+		t.Fatal(err)
+	}
+	packet.Run.ID, packet.Run.Expected = "historic-run", map[string]map[string]string{packet.CostField: {"EUR": "15"}}
+	body, err := json.Marshal(packet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	historic := *held
+	historic.Packet = body
+	p.sources[[2]string{SampleWorkspace, "historic-run"}] = &historic
+	var bound candidateCaptureBinding
+	if err := json.Unmarshal(p.captureBindings[[2]string{SampleWorkspace, "sample-charge-binding"}], &bound); err != nil {
+		t.Fatal(err)
+	}
+	bound.SourceRun = "historic-run"
+	bound.Binding.ID, bound.Binding.Period, bound.Binding.From, bound.Binding.To = "historic-binding", "2026-09", "2026-09-01", "2026-09-30"
+	if body, err = json.Marshal(bound); err != nil {
+		t.Fatal(err)
+	}
+	p.captureBindings[[2]string{SampleWorkspace, "historic-binding"}] = body
+	september := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		name     string
+		from, to time.Time
+		want     string
+	}{
+		{"the new period", spec.From, spec.To, "USD"},
+		{"the historic period", september, spec.From, "EUR"},
+		{"a later period", spec.To, spec.To.AddDate(0, 1, 0), "KRW"},
+		{"a day before the historic period", september.AddDate(0, 0, -1), september, "KRW"},
+		{"the last historic day", spec.From.AddDate(0, 0, -1), spec.From, "EUR"},
+	} {
+		if got, err := p.scopeSourceCurrency(spec.Scope, c.from, c.to, "KRW"); err != nil || got != c.want {
+			t.Errorf("%s: %q %v", c.name, got, err)
+		}
+	}
+	if got, err := p.scopeSourceCurrency(spec.Scope, september, spec.To, "KRW"); !errors.Is(err, errCandidateInvalid) {
+		t.Fatalf("a span over both currencies: %q %v", got, err)
+	}
+	for _, c := range []struct {
+		from, to string
+		counted  bool
+	}{
+		{"2026-10-31", "2026-10-31", true},
+		{"2026-10-31", "2026-11-30", true},
+		{"2026-11-01", "2026-11-30", false},
+	} {
+		bound.Binding.From, bound.Binding.To = c.from, c.to
+		if body, err = json.Marshal(bound); err != nil {
+			t.Fatal(err)
+		}
+		p.captureBindings[[2]string{SampleWorkspace, "historic-binding"}] = body
+		got, err := p.scopeSourceCurrency(spec.Scope, spec.From, spec.To, "KRW")
+		if c.counted && !errors.Is(err, errCandidateInvalid) || !c.counted && (err != nil || got != "USD") {
+			t.Errorf("a binding from %s to %s against [%s, %s): %q %v", c.from, c.to, spec.From.Format(time.DateOnly), spec.To.Format(time.DateOnly), got, err)
+		}
+	}
 }

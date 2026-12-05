@@ -96,6 +96,9 @@ func (s *Server) financialEvidenceLocked(workspace, request, candidateID, digest
 	if value.Envelope.Schema != "hb_charge_candidate_v7" && value.Envelope.Schema != chargeFormulaSchema && value.Envelope.Schema != chargeFXSchema || value.Envelope.Schema != candidateSchema(in) || in.Workspace != workspace || in.ID != candidateID || value.Digest != digest || !candidateForm(in) || !validCandidateInput(in) || !validRequestID(origin.CaptureAuthor) || origin.InputEligibility == nil || origin.Pricing == nil || !value.Envelope.Result.NoRuleHeld || len(value.Envelope.Result.Excluded) != 0 {
 		return financialEvidence{}, errCandidateInvalid
 	}
+	if err := s.fxCandidateUsable(in); err != nil {
+		return financialEvidence{}, err
+	}
 	actual, err := normalizedDigest(value.Envelope)
 	if err != nil {
 		return financialEvidence{}, err

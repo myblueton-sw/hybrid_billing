@@ -45,7 +45,8 @@ func jobKindTable() map[string]jobKind {
 		vmCollectKind: vmCollectKindEntry(),
 		formulaImpactKind: {limits: jobs.KindLimits{PerType: 2, PerWorkspace: 1, Batch: 1, Workers: []string{formulaImpactWorker}, Repeatable: false, Cancellable: true},
 			action: gate.RunFormulaImpact, startedBy: formulaCommand + formulaImpactStart},
-		fxFetchKind: fxFetchKindEntry(),
+		fxFetchKind:   fxFetchKindEntry(),
+		fxRecheckKind: fxRecheckKindEntry(),
 	}
 }
 

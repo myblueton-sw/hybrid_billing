@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math/big"
 	"strconv"
+	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/fx"
@@ -189,7 +190,13 @@ func validFXBinding(b *fxBinding) bool {
 	return b == nil || validRequestID(b.Snapshot) && len(b.Digest) == 64 && len(b.ContentDigest) == 64
 }
 
-func (p *normalizedCharges) scopeSourceCurrency(scope pricingpolicy.Scope, fallback string) (string, error) {
+func fxPeriodOverlaps(b normalizedBinding, from, to time.Time) bool {
+	first, e1 := time.Parse(time.DateOnly, b.From)
+	last, e2 := time.Parse(time.DateOnly, b.To)
+	return e1 == nil && e2 == nil && first.Before(to) && last.AddDate(0, 0, 1).After(from)
+}
+
+func (p *normalizedCharges) scopeSourceCurrency(scope pricingpolicy.Scope, from, to time.Time, fallback string) (string, error) {
 	found := map[string]bool{}
 	for key, body := range p.captureBindings {
 		if key[0] != scope.Workspace {
@@ -199,7 +206,7 @@ func (p *normalizedCharges) scopeSourceCurrency(scope pricingpolicy.Scope, fallb
 		if err := json.Unmarshal(body, &owned); err != nil {
 			return "", err
 		}
-		if owned.Scope != scope {
+		if owned.Scope != scope || !fxPeriodOverlaps(owned.Binding, from, to) {
 			continue
 		}
 		held := p.sources[[2]string{scope.Workspace, owned.SourceRun}]

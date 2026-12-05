@@ -130,7 +130,27 @@ type Measure string
 const (
 	ReservedCapacity Measure = "reserved_capacity"
 	FixedAgreement   Measure = "fixed_agreement"
+	MeasuredEnergy   Measure = "measured_energy"
 )
+
+type MeasuredTarget struct {
+	ID       string
+	Bearer   Bearer
+	Quantity string
+	Idle     bool
+}
+
+type Provenance struct {
+	Record   string
+	Revision int
+}
+
+type MeasuredBasis struct {
+	ID         string
+	Capacity   string
+	Targets    []MeasuredTarget
+	Provenance []Provenance
+}
 
 type Bearer string
 
@@ -241,6 +261,9 @@ type Figures struct {
 	ByBearer         map[Bearer]string
 	Idle             string
 	HasIdle          bool
+	Rounding         string
+	Residual         string
+	ResidualTarget   string
 }
 
 type View struct {
@@ -254,6 +277,9 @@ type View struct {
 	Opener         string
 	Writers        []string
 	WithdrawnBy    string
+	Held           string
+	WithoutWeight  int
+	Provenance     []Provenance
 	WithdrawReason WithdrawReason
 	Opened         time.Time
 	Changed        time.Time
@@ -304,8 +330,9 @@ type Limits struct {
 	Registered   int
 	Revisions    int
 	Entries      int
+	Provenance   int
 }
 
 func (l Limits) valid() bool {
-	return l.Pools > 0 && l.Versions > 0 && l.Assets > 0 && l.Components > 0 && l.Targets > 0 && l.Page > 0 && l.Listed > 0 && l.MaxPeriod > 0 && l.Intermediate > 0 && l.Registered > 0 && l.Revisions > 0 && l.Entries > 0
+	return l.Pools > 0 && l.Versions > 0 && l.Assets > 0 && l.Components > 0 && l.Targets > 0 && l.Page > 0 && l.Listed > 0 && l.MaxPeriod > 0 && l.Intermediate > 0 && l.Registered > 0 && l.Revisions > 0 && l.Entries > 0 && l.Provenance > 0
 }

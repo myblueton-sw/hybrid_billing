@@ -56,7 +56,7 @@ func TestTheCasesOfTheAcceptance(t *testing.T) {
 	h.clock.advance(time.Hour)
 	h.record(2)
 	view := h.view(2)
-	want := "total=1200000 assets=2 included=1/1 prices=2/0 pool=300000 idle=240000 bearer/msp=240000 bearer/organization=960000 grade/estimated=150000 " +
+	want := "total=1200000 assets=2 included=1/1 prices=2/0 pool=300000 idle=240000 rounding=0 residual=spare/240000 bearer/msp=240000 bearer/organization=960000 grade/estimated=150000 " +
 		"kind/depreciation=400000 kind/facility=200000 kind/lease=300000 kind/licence=100000 kind/operations=50000 kind/power=150000"
 	if got := flat(view.Figures); got != want {
 		t.Fatalf("\n got %s\nwant %s", got, want)
@@ -134,13 +134,13 @@ func TestRecordingAnApproval(t *testing.T) {
 	twice.put(1, power("p1", "10", Measured, 10), power("p2", "20", Measured, 10), power("p3", "5", GradeNotKnown, 10))
 	twice.basis(1, shares("1"))
 	twice.record(1)
-	if got := flat(twice.view(1).Figures); got != "total=35 assets=0 included=0/0 prices=0/0 pool=35 bearer/organization=35 grade/measured=30 grade/not_known=5 kind/power=35" {
+	if got := flat(twice.view(1).Figures); got != "total=35 assets=0 included=0/0 prices=0/0 pool=35 rounding=0 residual=msp/0 bearer/msp=0 bearer/organization=35 grade/measured=30 grade/not_known=5 kind/power=35" {
 		t.Fatal(got)
 	}
-	if got := h.shares(1); got != "t1=34(organization/1) t2=33(organization/1) t3=33(msp/1)" {
-		t.Fatalf("the unit left over goes to the first identifier: %s", got)
+	if got := h.shares(1); got != "t1=33(organization/1) t2=33(organization/1) t3=34(msp/1)" {
+		t.Fatalf("the unit left over goes to the msp target: %s", got)
 	}
-	if got := flat(h.view(1).Figures); got != "total=100 assets=0 included=0/1 prices=0/0 pool=100 bearer/msp=33 bearer/organization=67 kind/facility=100" {
+	if got := flat(h.view(1).Figures); got != "total=100 assets=0 included=0/1 prices=0/0 pool=100 rounding=1 residual=t3/1 bearer/msp=34 bearer/organization=66 kind/facility=100" {
 		t.Fatal(got)
 	}
 	h.clock.advance(time.Hour)
@@ -199,7 +199,7 @@ func TestQuantaTotalsAndBounds(t *testing.T) {
 		{"0.001", []string{"0.001"}, []string{"1", "1"}, "total=0.001", "t1=0.001 t2=0"},
 		{"0.001", []string{"0.0005"}, []string{"1", "1"}, "", ""},
 		{"0.0001", []string{"0.0005", "1.2"}, []string{"3", "1"}, "total=1.2005", "t1=0.9004 t2=0.3001"},
-		{"1", []string{"7"}, []string{"0.5", "0.25", "0.25"}, "total=7", "t1=3 t2=2 t3=2"},
+		{"1", []string{"7"}, []string{"0.5", "0.25", "0.25"}, "total=7", "t1=5 t2=1 t3=1"},
 		{"1", []string{"999999999999", "999999999999"}, []string{"1"}, "total=1999999999998", "t1=1999999999998"},
 	}
 	for _, c := range cases {
@@ -272,7 +272,7 @@ func TestQuantaTotalsAndBounds(t *testing.T) {
 	h.put(3, cost("a", Operations, "499"), cost("b", Licence, "400"), scheduled("l", Lease, "s", 12), change(cost("o", Operations, "1"), func(c *Component) { c.Asset = "s" }))
 	h.basis(3, shares("1", "1"))
 	h.record(3)
-	if got := flat(h.view(3).Figures); got != "total=999 assets=1 included=0/0 prices=1/0 pool=899 bearer/organization=999 kind/lease=99 kind/licence=400 kind/operations=500" || h.assetSums(3) != "s=100" {
+	if got := flat(h.view(3).Figures); got != "total=999 assets=1 included=0/0 prices=1/0 pool=899 rounding=1 residual=msp/1 bearer/msp=1 bearer/organization=998 kind/lease=99 kind/licence=400 kind/operations=500" || h.assetSums(3) != "s=100" {
 		t.Fatal(got)
 	}
 	tight, err := decimal.NewProfile(decimal.ProfileSpec{ID: "tight", Revision: "1", InputIntegerDigits: 3, InputScale: 4, ResultIntegerDigits: 3, ResultScale: 4, IntermediateDigits: 7})
@@ -570,7 +570,7 @@ func TestRefusalsAreFixedValuesAndTheSourceOnlyAdds(t *testing.T) {
 			}
 		}
 	}
-	if scanned != 5 {
+	if scanned != 6 {
 		t.Fatalf("scanned %d source files", scanned)
 	}
 }
@@ -599,7 +599,11 @@ func TestAVersionAtItsLimits(t *testing.T) {
 	whole := new(big.Rat)
 	for _, part := range parts {
 		amount, read := new(big.Rat).SetString(strings.SplitN(strings.SplitN(part, "=", 2)[1], "(", 2)[0])
-		if !read || amount.Cmp(big.NewRat(167, 1)) < 0 || amount.Cmp(big.NewRat(168, 1)) > 0 {
+		want := big.NewRat(167, 1)
+		if strings.HasPrefix(part, "t000=") {
+			want = big.NewRat(217, 1)
+		}
+		if !read || amount.Cmp(want) != 0 {
 			t.Fatalf("a share of %s", part)
 		}
 		whole.Add(whole, amount)

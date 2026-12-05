@@ -31,7 +31,7 @@ func profileOf(t testing.TB, whole, result int) decimal.Profile {
 }
 
 func testLimits() Limits {
-	return Limits{Pools: 4, Versions: 12, Assets: 6, Components: 12, Targets: 6, Page: 4, Listed: 2, MaxPeriod: 40 * day, Intermediate: 40, Registered: 8, Revisions: 4, Entries: 6}
+	return Limits{Pools: 4, Versions: 12, Assets: 6, Components: 12, Targets: 6, Page: 4, Listed: 2, MaxPeriod: 40 * day, Intermediate: 40, Registered: 8, Revisions: 4, Entries: 6, Provenance: 4}
 }
 
 type harness struct {
@@ -83,6 +83,9 @@ func shares(weights ...string) Basis {
 		var value int
 		fmt.Sscan(weight, &value)
 		sum += value
+	}
+	if len(weights) < 3 {
+		made.Targets = append(made.Targets, Target{ID: "msp", Bearer: MSP, Weight: "0"})
 	}
 	made.Capacity = fmt.Sprint(sum)
 	return made
@@ -262,6 +265,7 @@ func flat(figures *Figures) string {
 	if figures.HasIdle {
 		out += " idle=" + figures.Idle
 	}
+	out += fmt.Sprintf(" rounding=%s residual=%s/%s", figures.Rounding, figures.ResidualTarget, figures.Residual)
 	return out + " " + strings.Join(parts, " ")
 }
 

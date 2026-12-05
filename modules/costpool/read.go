@@ -91,7 +91,11 @@ func (r *Registry) Version(workspaceID, name string, number int) (View, error) {
 	if held.basis != nil {
 		shown := held.basis.spec
 		shown.Targets = nil
-		view.Basis, view.Targets = &shown, len(held.basis.spec.Targets)
+		view.Basis, view.Targets, view.WithoutWeight = &shown, len(held.basis.spec.Targets), held.basis.without
+		view.Provenance = append([]Provenance(nil), held.basis.provenance...)
+		if held.basis.without > 0 {
+			view.Held = WeightNotKnown
+		}
 	}
 	if held.state == Draft {
 		view.Blockers = r.blockers(held)

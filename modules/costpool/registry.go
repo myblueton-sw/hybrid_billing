@@ -27,9 +27,12 @@ type component struct {
 }
 
 type basis struct {
-	spec    Basis
-	print   string
-	weights map[string]decimal.Decimal
+	spec       Basis
+	print      string
+	weights    map[string]decimal.Decimal
+	residual   string
+	without    int
+	provenance []Provenance
 }
 
 type version struct {
@@ -397,24 +400,8 @@ func (r *Registry) SetBasis(workspaceID, name string, number int, spec Basis, ac
 		return "", ErrInvalid
 	}
 	made.print = join(prints...)
-	held := r.find(workspaceID, name, number)
-	if held == nil {
-		return "", ErrNotFound
+	if made.residual = residualOf(made.spec.Targets); made.residual == "" {
+		return "", ErrMSPMissing
 	}
-	if held.basis != nil {
-		if held.basis.print != made.print {
-			return "", ErrConflict
-		}
-		return held.state, nil
-	}
-	if held.state != Draft {
-		return "", ErrRejected
-	}
-	if !held.admits(r, actor) {
-		return "", ErrLimit
-	}
-	held.writers[actor] = true
-	held.basis = made
-	held.touch(r)
-	return held.state, nil
+	return r.place(workspaceID, name, number, made, actor)
 }

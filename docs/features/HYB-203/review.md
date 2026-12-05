@@ -747,3 +747,103 @@ Independent financial and tenant review of `5c37fb3c`: **APPROVE** with one corr
 4. Classified versions open only from `Classify` output, and chargeback publication of a stepless version is refused (S7 root default). Both are in place before step 10a bills.
 5. The count key and the membership revision must belong to the session workspace; otherwise the answer is `not_found`.
 6. `Lines`, `Page` and `Map` become bounded settings, and the open op, including the digests, stays within the journal record bound.
+
+## Step 8. Weights, line digests and stage sources (financial)
+
+Author's verification on 2026-12-05, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb2038`, branch `feat/HYB-203-step8` from main `1336d168`. Design: [design.md](design.md) 4.3 (weights), 4.7 (stage source digest) and 8.7 (step 8), with step 7 review-outcome conditions 1 and 6. The independent financial and tenant change review is pending.
+
+### Change
+
+- **`modules/poolinputs/weights.go` (new).**
+  - `Weights(profile, workspace, inputs, basis, result, statements, limits) → Plan` (`weights.go:192`).
+  - `Basis` holds the version period, the targets with their intervals, the vmhistory source, the usage measure, the stated ratios and reservations, the statement IDs a run pinned, and the chunk size.
+  - `Plan` holds the findings, the declared chunks per step, the chunks with their source digests, and the statement pins.
+  - The statement port is `StatementSource.Statement(workspace, source, organization, from, until)`. It answers a `Statement`, or one of the sentinel errors `ErrStatementMissing` and `ErrMemberUnmapped`.
+- **`modules/sharedpool` (scope deviation, accepted by the coordinator).** 8.7 lists only `modules/poolinputs/*`. However, 8.13 says steps 7 and 8 "touch only `modules/sharedpool` and `modules/poolinputs`", and step 9's file list has no sharedpool files, so step 8 is the last step that may carry the I8 and stage-source changes.
+  - `types.go`: `Step.Lines` and `Step.Digest` (`omitzero`).
+  - `steps.go:42`: a version with a count key and steps (a classified version) requires, on every step, a lowercase 64-hex digest, `Lines ≥ 1` and a positive amount. A version without a count key may carry neither field.
+  - `registry.go:219`: `lines=N` and the digest join the step's print only when a digest is present. The version print already carries the count key, run, manifest, membership revision, pool target and currency.
+  - `registry.go:311`: new `StageFrom(…, step, position, weights, source, actor)`. `StageChunk` and `StageStep` call it without a source.
+    - A chunk of a classified version must carry a source, and a chunk of any other version must not (`registry.go:356`).
+    - The source is in the chunk print (`registry.go:349`), so the same chunk from another source is `ErrConflict`.
+  - `op.go`:
+    - `Op.Source` (`omitzero`);
+    - `RecordBound = 1 << 19` (`op.go:16`), following vmhistory, under appendjournal's 1 MiB `MaxLine`;
+    - an op whose JSON exceeds the bound is `ErrLimit` before the recorder is called (`op.go:96`). Nothing changes, the journal does not fail, and the bound is inclusive.
+  - `restore.go`:
+    - stage ops replay through `StageFrom` with their recorded source (`:86`);
+    - the audit refuses a classified step without a valid digest and line count, and a digest on an unclassified step (`:161`);
+    - it also refuses a chunk whose source presence or form disagrees with its version (`:205`).
+- **Tests:**
+  - `poolinputs`: `weights_test.go` and `weights_property_test.go`;
+  - `sharedpool`: `classified_test.go`;
+  - the poolinputs scan now expects 4 source files.
+
+Existing ops, prints and pins are byte-stable: all earlier format pins and run digests pass unchanged, and the new members appear only when present.
+
+### Conditions
+
+| Condition | How it is met |
+| --- | --- |
+| Usage covers exactly each target's interval | The statement is asked for the target's interval clipped to the version period (`weights.go:154,246-250`). The answer must echo exactly that interval (`weights.go:260`). A target outside the period gets no weight and no call. P8 (`weights_property_test.go:47`, 300 seeds): every usage weight equals its own clipped interval, and no weight is outside a target's interval. An interval change confined to July never changes June's plan (join 93, leave 126, active 862, outside 439) |
+| A missing statement is never 0 | `ErrStatementMissing` holds as `statement_missing` (`weights.go:253`) and `ErrMemberUnmapped` as `member_unmapped` (`:256`). A held plan has no chunks (`weights_test.go:139`) |
+| Another workspace, revision or period is refused | A statement whose workspace, source, organisation or interval differs, or that has no ID, is `ErrPort` (`weights.go:260`; `weights_test.go:163`). A statement ID other than the run's pin is `evidence_stale` (`weights.go:264`; `weights_test.go:88`) |
+| A negative or inexact weight holds | Stated ratios and reservations (`weights.go:236`) and usage measures (`:269`) must parse exactly under the profile and be non-negative; otherwise `weight_not_known`. The same holds for a missing stated value or an empty measure (`weights_test.go:139`) |
+| Chunks carry source digests; a re-cut does not change the seal | Each chunk's source is SHA-256 over a domain tag, the step, the step's line digest, and each weight's target, value and origin (`lines`, `stated`, or statement ID and measure) (`weights.go:165,287`). It is pinned against an independent computation (`weights_test.go:88`). `weights_test.go:307` stages the same plan cut at 1, 2, 3 and 100 into sharedpool through `StageFrom`, then seals and publishes: the weights and the run digest are identical |
+| Step 7 outcome 1: I8 in sharedpool | `Step.Lines`/`Digest` are in the version print and the open op (pinned in `classified_test.go:66`), beside the count key, run, manifest, revision, pool target and currency. Restore refuses a classified step without a digest, a dropped line count, or a moved digest (`classified_test.go:66`). The audit cases are in `classified_test.go:166` |
+| Step 7 outcome 6: record bound | The largest possible open op is 2,856 bytes (six steps, 128-byte identifiers, maximum amounts, digests) against `RecordBound` 524,288 (`classified_test.go:208`). A stage op over the bound is refused `ErrLimit` with nothing written, and the boundary is inclusive (`classified_test.go:243`). `Lines`, `Page` and `Map` become server settings in step 9 |
+| Step 6 deferral: stage source digest in the restore audit | `restore.go:86,205`. Restore refuses a missing, malformed or stray source (`classified_test.go:66,166`) |
+
+### Decisions for the reviewer
+
+1. **What restore can verify.** Restore checks that each source is present, well formed and consistent with its version's classification. It cannot detect a different well-formed source. Re-deriving it is the server's re-run at open, seal and publish (step 7 outcome condition 2).
+2. **Measure precision.** Weights must parse under the registry's decimal profile; otherwise they hold as `weight_not_known`. Byte-second measures exceed the 12.4 cost profile, so step 9 must choose a wide enough weight profile.
+3. **S2 is unchanged.** Versions with steps remain simulation-only. Lifting S2 for classified versions is a one-line change to `serves`, and it should land with the server's re-run check.
+4. **"Revision" for statements** is read as the statement ID the run pinned (4.5). The vmhistory source is also checked.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l` on poolinputs and sharedpool | PASS (empty) |
+| `go vet` on poolinputs, sharedpool and vmhistory | PASS |
+| `GOOS=linux GOARCH=386 go vet` on the same packages | PASS |
+| `go build ./...` | PASS |
+| `go test -race -count=1 -p 1` on poolinputs, sharedpool and vmhistory | PASS |
+| `go test ./modules/reconcile` (a `StageChunk` caller) | PASS |
+| No comments; files under 1,500 lines (largest `property_model_test.go`, 1,178) | PASS |
+| `git diff --check`; scope check | PASS. Changed: `modules/poolinputs/{weights.go (new), tests}`, `modules/sharedpool/{types.go, steps.go, registry.go, op.go, restore.go, classified_test.go (new)}`, and this file |
+
+### Mutants
+
+All of `weights.go`, and the changed lines of sharedpool's `registry.go`, `steps.go`, `restore.go` and `op.go`. Each mutant was run with `go test -timeout 30s -p 1 ./modules/poolinputs ./modules/sharedpool`, and a timeout counts as caught. The script was kept outside the repository and deleted after the run. Every file was compared with its backup afterwards, and none was left mutated.
+
+- **An earlier, unguarded attempt** was stopped by the system for low memory. A mutant that sets the chunk size to 0 loops forever while appending. The guards above make that mutant time out instead.
+- **First guarded pass: 162 mutants, 13 not caught.**
+- **Tests added:**
+  - the memory and disk measures;
+  - basis refusals run without a direct step, so each refusal is reached on its own;
+  - the inclusive record bound.
+- **Removed:** the three map-size checks on ratios, reservations and pins. Every key must be a known target, and the targets are already bounded by `Map`.
+- **Re-run of the survivors: 2 equivalent.** These are the `continue` after a hold in the stated and usage loops: a held plan returns before any weight or pin is used.
+
+## Step 8 review outcome
+
+Independent financial and tenant review of `60f9edf9`: **APPROVE WITH CONDITIONS**. F1 and F2 are fixed in the amended commit.
+
+- **F1:** Direct and Tag weights skipped the interval check. A Direct or Tag sum that names a target without an active interval in the period is now `ErrInvalid`, the same as an unknown target (`weights.go:219-221`). Tests: `weights_test.go`, "a direct target outside the period" and "a tag target outside the period".
+- **F2 (root decision: fixed now):** the usage origin now binds the clipped interval as well as the statement ID and measure: `<id>/<measure>/<from>/<until>`, in RFC 3339 UTC (`weights.go:274`). A usage chunk is pinned against an independent Python computation (`weights_test.go`, `TestWeightsComeFromLinesStatedValuesAndStatements`).
+- **Added test:** a version with a count key but no steps is unclassified, consistent with `classified()`. A source is refused, a plain chunk stages and seals, the audit passes, and the history restores (`classified_test.go`, `TestACountKeyWithoutStepsIsNotClassified`).
+- **Accepted:** decisions 1 to 4 above. The three removed map-size checks are confirmed redundant.
+
+**Conditions for step 9:**
+
+- **C2:** a weighted step whose weights sum to zero holds. It never splits evenly and never divides by zero.
+- **C3:** a weight decimal profile wide enough for byte-second measures. Bound the server's `ChunkWeights` and the basis `Size` so that the largest valid stage op fits `RecordBound`, and refuse configurations that cannot.
+- **C4:** the `Statement` adapter maps a target to its organisation within the membership revision, answers `ErrMemberUnmapped` when it cannot, and never falls back to the raw ID.
+- **C5:** every re-run passes a non-nil `Basis.Pinned`.
+- **C6:** Direct and Tag lines are checked by date against their target's interval.
+
+**Condition for step 10a:**
+
+- **C1:** before S2 is lifted, the server recomputes `Weights` at open, seal and publish, and byte-compares each chunk source with the staged one. A mismatch is `evidence_stale`, and nothing is written. S2 is lifted in the same change. Seal and publish also re-check the statement pins.

@@ -83,11 +83,7 @@ func (r *Registry) dispatch(op Op) error {
 		}
 		_, err = r.StartRun(op.Workspace, op.Pool, op.Number, *op.RunSpec, op.Actor)
 	case OpStage:
-		if op.Step == "" {
-			_, err = r.StageChunk(op.Workspace, op.Pool, op.Number, op.Run, op.Position, op.Weights, op.Actor)
-		} else {
-			_, err = r.StageStep(op.Workspace, op.Pool, op.Number, op.Run, op.Step, op.Position, op.Weights, op.Actor)
-		}
+		_, err = r.StageFrom(op.Workspace, op.Pool, op.Number, op.Run, op.Step, op.Position, op.Weights, op.Source, op.Actor)
 	case OpSeal:
 		_, err = r.Seal(op.Workspace, op.Pool, op.Number, op.Run, op.Actor)
 	case OpSettleProposal:
@@ -161,6 +157,11 @@ func (r *Registry) auditPool(workspaceID, name string, home *pool) error {
 		if made.approver != "" && made.approver == made.opener {
 			return fmt.Errorf("%s: version %d approved by its opener", where, made.spec.Version)
 		}
+		for _, step := range made.steps {
+			if made.classified() != validDigest(step.spec.Digest) || made.classified() != (step.spec.Lines > 0) {
+				return fmt.Errorf("%s: version %d has a classified step without its line digest, or a digest without classification", where, made.spec.Version)
+			}
+		}
 		for _, held := range made.runs {
 			if supersedes := held.approval.Supersedes; supersedes != (RunRef{}) {
 				if replaced := r.lookup(workspaceID, name, supersedes.Version, supersedes.Run); replaced != nil && replaced.home.spec.PeriodStart.Equal(made.spec.PeriodStart) && replaced.home.spec.PeriodEnd.Equal(made.spec.PeriodEnd) {
@@ -201,6 +202,9 @@ func (r *Registry) auditRun(home *pool, held *run, named int) error {
 	weights := 0
 	for _, part := range held.chunks {
 		weights += len(part.weights)
+		if held.home.classified() != validDigest(part.source) {
+			return errors.New("a staged chunk lacks its source digest, or carries one for a version that is not classified")
+		}
 	}
 	if weights != len(held.targets) {
 		return errors.New("a target is staged twice in a step")

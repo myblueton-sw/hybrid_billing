@@ -13,6 +13,8 @@ var (
 	ErrConfig      = errors.New("the shared pool journal does not replay under these limits or breaks a stored invariant")
 )
 
+const RecordBound = 1 << 19
+
 const (
 	OpOpen            = "open"
 	OpApproveVersion  = "approve_version"
@@ -44,6 +46,7 @@ type Op struct {
 	Step        StepKind       `json:"step,omitzero"`
 	Position    int            `json:"position,omitzero"`
 	Weights     []Weight       `json:"weights,omitzero"`
+	Source      string         `json:"source,omitzero"`
 	State       State          `json:"state,omitzero"`
 	Digest      string         `json:"digest,omitzero"`
 	Settlement  *Settlement    `json:"settlement,omitzero"`
@@ -89,6 +92,9 @@ func (r *Registry) note(op Op) error {
 	}
 	if r.failed {
 		return ErrJournal
+	}
+	if body, err := json.Marshal(op); err != nil || len(body) > RecordBound {
+		return ErrLimit
 	}
 	if r.recorder == nil {
 		return nil

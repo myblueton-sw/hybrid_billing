@@ -20,6 +20,7 @@ type staged struct {
 type chunk struct {
 	weights []staged
 	print   string
+	source  string
 }
 
 type place struct {
@@ -214,6 +215,9 @@ func (r *Registry) OpenPool(spec Spec, actor string) error {
 		for index, step := range steps {
 			spec.Steps[index] = step.spec
 			prints = append(prints, string(step.spec.Kind), step.spec.Amount, "="+step.spec.Capacity, string(step.spec.Denominator), string(step.spec.ResidualBearer), string(step.spec.Key))
+			if step.spec.Digest != "" {
+				prints = append(prints, "lines="+strconv.Itoa(step.spec.Lines), step.spec.Digest)
+			}
 		}
 		made.steps = steps
 	}
@@ -294,29 +298,32 @@ func (r *Registry) StartRun(workspaceID, name string, number int, spec RunSpec, 
 }
 
 func (r *Registry) StageChunk(workspaceID, name string, number int, id string, position int, weights []Weight, actor string) (State, error) {
-	defer r.leave()
-	if !r.enter() || !validID(actor) {
-		return "", ErrInvalid
-	}
-	return r.stage(workspaceID, name, number, id, "", position, weights, actor)
+	return r.StageFrom(workspaceID, name, number, id, "", position, weights, "", actor)
 }
 
 func (r *Registry) StageStep(workspaceID, name string, number int, id string, step StepKind, position int, weights []Weight, actor string) (State, error) {
-	defer r.leave()
-	if !r.enter() || !validID(actor) || step.rank() == 0 || step == Common {
+	if step == "" {
 		return "", ErrInvalid
 	}
-	return r.stage(workspaceID, name, number, id, step, position, weights, actor)
+	return r.StageFrom(workspaceID, name, number, id, step, position, weights, "", actor)
 }
 
-func (r *Registry) stage(workspaceID, name string, number int, id string, step StepKind, position int, weights []Weight, actor string) (State, error) {
+func (r *Registry) StageFrom(workspaceID, name string, number int, id string, step StepKind, position int, weights []Weight, source, actor string) (State, error) {
+	defer r.leave()
+	if !r.enter() || !validID(actor) || step != "" && (step.rank() == 0 || step == Common) || source != "" && !validDigest(source) {
+		return "", ErrInvalid
+	}
+	return r.stage(workspaceID, name, number, id, step, position, weights, source, actor)
+}
+
+func (r *Registry) stage(workspaceID, name string, number int, id string, step StepKind, position int, weights []Weight, source, actor string) (State, error) {
 	if !validID(workspaceID) || !validID(name) || number < 1 || !validID(id) || position < 1 || len(weights) == 0 {
 		return "", ErrInvalid
 	}
 	if len(weights) > r.limits.ChunkWeights {
 		return "", ErrLimit
 	}
-	made := &chunk{weights: make([]staged, len(weights))}
+	made := &chunk{weights: make([]staged, len(weights)), source: source}
 	seen := map[string]bool{}
 	for index, weight := range weights {
 		one := staged{weight: weight}
@@ -338,10 +345,16 @@ func (r *Registry) stage(workspaceID, name string, number int, id string, step S
 	for _, one := range made.weights {
 		prints = append(prints, one.weight.Target, string(one.weight.Bearer), "="+one.weight.Weight)
 	}
+	if source != "" {
+		prints = append(prints, "source="+source)
+	}
 	made.print = join(prints...)
 	held := r.lookup(workspaceID, name, number, id)
 	if held == nil {
 		return "", ErrNotFound
+	}
+	if held.home.classified() != (source != "") {
+		return "", ErrInvalid
 	}
 	at := place{step, position}
 	if earlier := held.chunks[at]; earlier != nil {
@@ -365,7 +378,7 @@ func (r *Registry) stage(workspaceID, name string, number int, id string, step S
 	for index, one := range made.weights {
 		sorted[index] = one.weight
 	}
-	if err := r.note(Op{Kind: OpStage, Workspace: workspaceID, Actor: actor, Pool: name, Number: number, Run: id, Step: step, Position: position, Weights: sorted}); err != nil {
+	if err := r.note(Op{Kind: OpStage, Workspace: workspaceID, Actor: actor, Pool: name, Number: number, Run: id, Step: step, Position: position, Weights: sorted, Source: source}); err != nil {
 		return "", err
 	}
 	for _, one := range made.weights {
@@ -392,6 +405,22 @@ func validStatements(statements []string) bool {
 func (i Inputs) valid() bool {
 	for _, field := range []string{i.CountKey, i.Run, i.Manifest, i.Revision, i.Target} {
 		if field != "" && !validID(field) {
+			return false
+		}
+	}
+	return true
+}
+
+func (home *version) classified() bool {
+	return home.spec.Inputs.CountKey != "" && len(home.steps) > 0
+}
+
+func validDigest(text string) bool {
+	if len(text) != 64 {
+		return false
+	}
+	for index := 0; index < len(text); index++ {
+		if c := text[index]; (c < '0' || c > '9') && (c < 'a' || c > 'f') {
 			return false
 		}
 	}

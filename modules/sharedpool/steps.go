@@ -39,6 +39,9 @@ func (r *Registry) openSteps(spec Spec, quantum, amount decimal.Decimal) ([]basi
 			return nil, ErrInvalid
 		}
 		last = rank
+		if classified := spec.Inputs.CountKey != ""; classified != (step.Digest != "") || classified && (!validDigest(step.Digest) || step.Lines < 1 || value.Sign() <= 0) || !classified && step.Lines != 0 {
+			return nil, ErrInvalid
+		}
 		made := basis{spec: step, amount: value, quantum: quantum}
 		if step.Kind == Common {
 			if step.Key == "" {

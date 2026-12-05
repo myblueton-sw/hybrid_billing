@@ -361,7 +361,7 @@ func TestTheSourceHasNoComments(t *testing.T) {
 		}
 		scanned++
 	}
-	if scanned != 3 {
+	if scanned != 4 {
 		t.Fatalf("scanned %d source files", scanned)
 	}
 }

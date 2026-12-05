@@ -573,7 +573,7 @@ func TestBatchProperties(t *testing.T) {
 				before := snapshot(a.r)
 				views, refusal, err := a.r.ReserveBatch("ws", batch, "runner-1")
 				beforeB := snapshot(b.r)
-				checked, errC := b.r.Check("ws", shuffled, "runner-1")
+				checked, errC := b.r.Check("ws", shuffled, "runner-1", false)
 				if snapshot(b.r) != beforeB {
 					t.Fatalf("%s: Check stored something", label)
 				}

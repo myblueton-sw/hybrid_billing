@@ -123,3 +123,116 @@ Independent read-only review of revision `f2e20e64` (2026-12-05): **APPROVE WITH
 | C4 ERP preparation guard | Recorded under "Conditions for later steps" for step 6b |
 
 Mutation run on the C1 and C2 lines: 7 mutants, 7 killed, none surviving or broken. After the corrections: `gofmt -l`, `go vet` (also `GOOS=linux GOARCH=386`), `go test -race -count=1 ./modules/claims` and `git diff --check` all pass. These corrections were not reviewed again.
+
+# Step 2. External orders, holds, restatements
+
+Built on branch `feat/HYB-215-step2` from main `607a2d3b`, on a MacBook Pro. Only `modules/claims` and this record changed. The journal is left for step 3.
+
+## What was built
+
+- **External applications (R6).** `RecordExternal(workspace, application, reference, term, author)` records a pending application with origin `external`. In interval mode it takes a bounded `Term{Start, End}`: both ends are dates, the term contains the application's interval, and it must lie inside the covering revision's validity. Source mode takes no term. It must have no lifetime, pin, replacement or correction, and the covering revision must route the scope `external_order` with the same reference on a billable component and declared instance. `ApproveExternal(workspace, id, approver)` confirms it by a second actor. Both judge the scope with the same overlap, mode, currency, capacity and source rules. A pending external application is not active: it consumes, frees and blocks nothing, and `Confirm` and `Release` reject it.
+- **Platform applications under `external_order`.** A platform application passes the route only when an active external application of the same reference stands in its scope. In interval mode the platform application must lie entirely inside that application's approved term. The normal overlap check still refuses any overlap with the external interval itself. In source mode, that application must be on the same source. It is then judged beside the external applications, so a source of 100 / 50 with 40 / 20 external takes 60 / 30 and refuses 61 / 30 `capacity_exceeded`. Without such an application the reason stays `routed_externally`. Revision approval keeps an active external application only under `external_order` with its reference, and a platform application only under `platform` or an opened `external_order`.
+- **Holds (R7).**
+  - **`route_unknown`:** `Check(workspace, apps, actor, hold)` with `hold` true stores or updates one hold per (scope, start, end) when the first refused member is `route_unknown`. It records the count, first and last seen and the last calculation. The batch is still rolled back.
+  - **`claim_conflict`:** `RecordConflict` stores a hold keyed by candidate over existing applications. `ResolveConflict` records one proposer, and `ApproveResolution` by a different actor resolves it.
+  - **Reads:** `Hold`, `Holds(workspace, contract)` and `ConflictHold` read holds. A `route_unknown` hold reads `resolved` once an approved revision gives the scope a known route.
+  - **No change to capacity:** holds never change applications or sources.
+- **Restatements (R8).** `Application.Fingerprint` is 64 lowercase hex and allowed only in source mode. `usage_restated` is judged after `source_in_other_scope` and before `capacity_exceeded`, on both new and bound sources. It refuses when an active application of another source in the same scope has the same fingerprint, unless `corrects` names an effective reversal of an application of that other source, or an effective dismissal covers the pair. `DismissRestatement` and `ApproveDismissal` (a second actor) record an unordered pair; `Dismissal` reads it.
+- **Rule-level-scope uniqueness.** `Component.Rules` (`RuleBinding{Rule, Instance}`) is the rule map. Its instance must be declared and its rule unique. It is sorted and compared in identical repeats. `ApproveEligibility` rejects a revision whose component maps two rules to one instance.
+- **Limits.**
+  - `Holds` and `Dismissals` default to 100,000 when 0.
+  - `Workspaces` set to N bounds the number of workspaces at N and each workspace's applications, sources and holds at the total divided by N. A share of 0 is invalid.
+- **Digests.**
+  - Application digest: origin, reference and fingerprint follow the step 1 flags only when origin or fingerprint is set, and the term follows them only when set.
+  - Eligibility digest: rules are appended only when any component has rules.
+  - HB-214 and step 1 digests are unchanged (`TestDigests` unchanged and passing).
+
+## Public contract of step 2
+
+New: `RecordExternal` (with `reference` and `term`), `Term`, `Application.Term`, `ApproveExternal`, `RecordConflict`, `ResolveConflict`, `ApproveResolution`, `ConflictHold`, `ConflictHoldID`, `Hold`, `Holds`, `DismissRestatement`, `ApproveDismissal`, `Dismissal`, `HoldView`, `DismissalView`, `RuleBinding`, `Component.Rules`, `Application.Origin`, `Application.Reference`, `Application.Fingerprint`, `Limits.Holds`, `Limits.Dismissals`, `Limits.Workspaces`, `ReasonUsageRestated`, `StatePending`, `OriginExternal`, `HoldRouteUnknown`, `HoldClaimConflict`, `HoldHeld`, `HoldResolved`, `DismissalPending`, `DismissalEffective`. Changed: `Check` gains a `hold bool` parameter.
+
+## Deviations from the design
+
+- **E1 `external_partial`:** no reason value is emitted. Passing an `external_order` route beside an external application is the accepting path, and refusals keep their existing reasons (`routed_externally`, `already_claimed`, `capacity_exceeded`), as the 7.2 acceptance expects.
+- **E2 hold writes:** only `Check` with `hold: true` writes a `route_unknown` hold. `Reserve` and `ReserveBatch` keep their signatures and store none. Billing uses `Check` before reserving (4.2).
+- **E3 fingerprints:** a fingerprint is optional in source mode in the module, so HB-214 and step 1 callers and digests are unchanged. Requiring it for billing source rows is left to the billing use in step 6.
+- **E4 holds when full:** a full hold store gives `ErrLimit` from `Check`. Mapping that to `prerequisite_failed` is the billing caller's (step 6).
+- **E5 `Workspaces` default:** `Workspaces` 0 means no share, so the existing bounds are unchanged by default.
+- **E6 dismissals:** a dismissal is recorded only when either source of the pair already exists in the workspace.
+- **E7 dismissal share:** with `Workspaces` set, dismissals are also bounded per workspace at the total divided by N (review F2).
+
+## Owner question
+
+- **Q-T1:** does the external system or the platform bill the remainder of an external order's term? Root default: the platform bills only inside an approved term, and nothing outside it.
+
+## Executed checks
+
+- `gofmt -l modules/claims`: empty.
+- `go vet ./modules/claims` and `GOOS=linux GOARCH=386 go vet ./modules/claims`: pass.
+- `go test -race -count=1 ./modules/claims`, `go test -count=3 ./modules/claims`: pass. Coverage 99.2 %.
+- `go build ./...` and `go test -count=1 ./...`: pass.
+- `git diff --check`: clean. Changed paths are only under `modules/claims` and this record.
+
+## Tests added
+
+- `external_test.go`:
+  - source mode 100 / 50 with 40 / 20 external (60 / 30 accepted, 61 / 30 `capacity_exceeded`);
+  - interval mode (January to March external, April accepted, February `already_claimed`);
+  - pending applications freeing and blocking nothing;
+  - self-approval, a `platform` route, another reference, an undeclared instance and a non-billable component rejected;
+  - forms, repeats, limits and digests;
+  - revisions that would strand an external application;
+  - rule bindings, the workspace limit and its share.
+- `hold_test.go`: hold creation, count, last seen, ordering and `resolved` after a platform revision; `ErrLimit` at the limit; conflict holds with one-person resolution rejected and two-person resolution accepted; argument errors.
+- `restate_test.go`:
+  - a new line refused, then accepted with `corrects` naming an effective reversal (a pending reversal is rejected, and a reversal of another line does not count);
+  - dismissal by one person rejected, by two accepted, and covering only its pair;
+  - pairwise reason order against `source_in_other_scope` and `capacity_exceeded`;
+  - fingerprint forms; released applications restating nothing.
+- `property_ext_test.go` (seed 20261206, 120 rounds of 80 steps): random external records and approvals (including self-approval), platform reservations with fingerprints and corrections, holding checks at a hold limit of 1, confirms, releases, reversals and dismissals. After every step:
+  - no interval overlap and one mode and currency per scope;
+  - no source over capacity, summed over all active platform and external applications;
+  - a check with a hold leaves applications and sources unchanged and raises the hold count by exactly one when it refuses `route_unknown`;
+  - no pending external application is active;
+  - no two active applications of different sources share a fingerprint without a dismissal or a correction.
+
+  The test asserts that every outcome class is reached at least 5 times.
+
+## Mutation check
+
+51 hand mutants over the new and changed lines, with restores read back by hash. Results:
+
+- **Killed: 50.** Five first-run survivors were killed by added tests: the external route check on revision approval (twice), the billable check, the in-application reference and the active check in restatements. Two mutants that did not build were rewritten to build and were then killed. One mutant matched no line; it was corrected and killed.
+- **Survived: 1, equivalent.** It removes `Origin == external` from the scope-opening test in `externalOpens`. Only external applications can carry a reference, because the form forbids a reference without an origin, so the condition is defensive.
+
+## Conditions for later steps
+
+- **Journal (step 3):** it must record `RecordExternal`, `ApproveExternal`, hold writes from `Check`, conflict holds and their resolution, and dismissals.
+- **Billing (step 6), set by the step 2 review:**
+  - The fingerprint is required for billing source rows. The server computes it from normalized provider, account scope, period, class, SKU, service and usage key, and never takes it from input.
+  - Billing calls `Check` with `hold: true` before every reserve.
+  - `ErrLimit` maps to `prerequisite_failed`.
+  - `usage_restated` and the hold kinds `route_unknown` and `claim_conflict` are added to the server code list.
+
+## Not verified
+
+- No independent review of step 2 yet. Financial and public-contract review is required.
+- No real billing input was used.
+
+# Step 2 review outcome
+
+Independent read-only review of revision `795378cc` (2026-12-05): **CHANGES REQUIRED**, with F1 and F2. E1 to E6 are accepted. The surviving mutant in `externalOpens` is confirmed equivalent.
+
+| Finding | Resolution |
+| --- | --- |
+| F1 in interval mode one external application opens the route for every interval | **Root decision, needs a bounded re-review.** A first attempt bounded the opening by the external application's own interval, and was withdrawn. Every application inside that interval overlaps it, so it would always be refused `already_claimed`, and design 7.2 (April billable) failed. Root then bounded the opening by a term recorded on the external order, approved by the same two people. A platform application opens only inside the term of an active external application of the same reference and scope. A term must be bounded, contain the application's interval and lie inside the revision's validity. Tests: `TestPartialExternalOrderInIntervalMode` (January to March with term January to June: April accepted, July and a June to July interval `routed_externally`, February `already_claimed`); `TestExternalTerms` (October with term October to December: November accepted, September and January refused; pending and reversed orders open nothing; non-containing, open, unbounded and out-of-validity terms refused; source-mode and platform terms invalid; digest). The property test asserts that every platform application accepted on the external component lies inside an approved active term |
+| F2 dismissals not divided by the `Workspaces` share | Taken: dismissals use the share, and a share of zero dismissals is invalid; `TestWorkspaceLimit`, `TestWorkspaceShare` |
+| Conditions for step 6 | Recorded under "Conditions for later steps" |
+
+Mutation run after F1 and F2: 70 mutants, including 18 on the term lines and 3 on the F2 lines. 69 were killed. The one survivor is the equivalent mutant above. One term mutant first survived because a test mixed two faults, and the split test kills it. After the corrections: `gofmt -l`, `go vet` (also `GOOS=linux GOARCH=386`), `go test -race -count=1 ./modules/claims` and `git diff --check` pass.
+
+## Step 2 re-review outcome
+
+Bounded re-review of 487a018b: PASS, nothing blocking. F2 is fixed; F1 is closed by the root term rule: a platform application opens an `external_order` route in interval mode only inside the term of an active external application with the same reference, the term is approved by two people, and overlapping terms widen where a remainder may lie but never what can be claimed twice. Whole-date term ends and `rejected` for a term outside the revision are accepted.
+
+Additional step 6 condition: the term comes from the `erpledger` anchor of the external order (its ordered period), never from free input.

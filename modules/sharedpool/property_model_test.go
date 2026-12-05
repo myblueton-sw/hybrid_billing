@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-var errorKinds = []error{ErrSelfApproval, ErrPrerequisiteFailed, ErrRunUnreviewed, ErrReviewStale, ErrChargebackOverlap, ErrShareInUse, ErrStepsDoNotAddUp, ErrInvalid, ErrNotFound, ErrConflict, ErrRejected, ErrLimit, ErrSelfCheck}
+var errorKinds = []error{ErrSelfApproval, ErrPrerequisiteFailed, ErrRunUnreviewed, ErrReviewStale, ErrChargebackOverlap, ErrShareInUse, ErrEvidenceStale, ErrNotStranded, ErrStepsDoNotAddUp, ErrInvalid, ErrNotFound, ErrConflict, ErrRejected, ErrLimit, ErrSelfCheck}
 
 func kindOf(err error) string {
 	if err == nil {
@@ -52,6 +52,7 @@ type mRun struct {
 	approval  Approval
 	reason    WithdrawReason
 	plan      [][]Weight
+	active    int
 }
 
 type mVersion struct {
@@ -407,6 +408,9 @@ func (w *world) publish(pool string, version int, id string, approval Approval, 
 		if named && replaced == nil {
 			return "", ErrRejected
 		}
+		if replaced != nil && replaced.active > 0 {
+			return "", ErrShareInUse
+		}
 	}
 	if replaced != nil {
 		replaced.state, replaced.reason = Withdrawn, Superseded
@@ -429,6 +433,8 @@ func (w *world) withdraw(pool string, version int, id string, reason WithdrawRea
 		return ErrConflict
 	case held.state == Withdrawn:
 		return nil
+	case held.active > 0:
+		return ErrShareInUse
 	}
 	held.state, held.reason = Withdrawn, reason
 	w.sequence[pool]++
@@ -452,6 +458,7 @@ type generator struct {
 	reached map[string]int
 	counted map[string]bool
 	order   []address
+	uses    *mUses
 }
 
 type address struct {
@@ -651,6 +658,10 @@ func (g *generator) checkShares(at address) {
 
 func (g *generator) step() {
 	rnd := g.rnd
+	if len(g.w.charged("p0"))+len(g.w.charged("p1")) > 0 && rnd.Intn(3) == 0 {
+		g.useStep()
+		return
+	}
 	choice := rnd.Intn(100)
 	if choice < 12 || len(g.w.pools) == 0 {
 		period := spans()[rnd.Intn(len(spans()))]
@@ -985,9 +996,11 @@ func TestRandomHistoriesAgainstAModelAndInvariants(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		g := &generator{t: t, rnd: rand.New(rand.NewSource(seed)), r: r, w: &world{limits: limits, pools: map[string]map[int]*mVersion{}, sequence: map[string]uint64{}}, seed: seed, reached: reached, counted: map[string]bool{}}
-		for step := 0; step < 180; step++ {
+		g := &generator{t: t, rnd: rand.New(rand.NewSource(seed)), r: r, w: &world{limits: limits, pools: map[string]map[int]*mVersion{}, sequence: map[string]uint64{}}, seed: seed, reached: reached, counted: map[string]bool{},
+			uses: &mUses{keys: map[string]Consumer{}, takes: map[Consumer]*mTake{}, proposals: map[Consumer]string{}}}
+		for step := 0; step < 300; step++ {
 			g.step()
+			g.auditUses()
 			if step%20 == 19 {
 				g.audit()
 			}
@@ -1006,7 +1019,9 @@ func TestRandomHistoriesAgainstAModelAndInvariants(t *testing.T) {
 		"publish/" + kindOf(ErrConflict), "publish/" + kindOf(ErrRejected), "withdraw/" + kindOf(ErrInvalid), "withdraw/" + kindOf(ErrConflict)} {
 		least[key] = 15
 	}
-	for key, floor := range map[string]int{"propose/ok": 10, "propose/" + kindOf(ErrConflict): 2, "settle/" + kindOf(ErrSelfApproval): 4, "publish/" + kindOf(ErrChargebackOverlap): 3} {
+	for key, floor := range map[string]int{"propose/ok": 10, "propose/" + kindOf(ErrConflict): 2, "settle/" + kindOf(ErrSelfApproval): 4, "publish/" + kindOf(ErrChargebackOverlap): 3,
+		"use/ok": 300, "use/" + kindOf(ErrShareInUse): 40, "use/" + kindOf(ErrEvidenceStale): 20, "use/" + kindOf(ErrConflict): 40, "in-use": 60, "release/ok": 300, "propose-release/ok": 60, "approve-release/ok": 25,
+		"approve-release/" + kindOf(ErrSelfApproval): 3, "approve-release/" + kindOf(ErrNotStranded): 10, "withdraw/" + kindOf(ErrShareInUse): 3, "publish/" + kindOf(ErrShareInUse): 1} {
 		least[key] = floor
 	}
 	keys := make([]string, 0, len(least))

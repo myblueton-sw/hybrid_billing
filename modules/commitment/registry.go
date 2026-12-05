@@ -53,6 +53,13 @@ type space struct {
 	sources     map[sourceKey]map[*period]struct{}
 	usages      map[usageKey]map[*period]struct{}
 	inputs      map[inputKey][]*inputRecord
+	payers      map[payerKey]map[string]struct{}
+	dismissals  map[dismissalKey]*dismissalRecord
+	dismissed   map[SnapshotKey][]*dismissalRecord
+	snapshots   map[SnapshotKey][]*snapshot
+	released    map[SnapshotKey]*snapshot
+
+	snapshotCount int
 }
 
 type Registry struct {
@@ -67,6 +74,9 @@ type Registry struct {
 func NewRegistry(profile decimal.Profile, limits Limits, clock func() time.Time) (*Registry, error) {
 	if !profile.Valid() || !limits.valid() || clock == nil {
 		return nil, ErrInvalid
+	}
+	if limits.Snapshots == 0 {
+		limits.Snapshots = defaultSnapshots
 	}
 	if limits.UsageRows == 0 {
 		limits.UsageRows = defaultUsageRows
@@ -102,7 +112,9 @@ func (r *Registry) enter(workspace string, create bool) (*space, time.Time, erro
 		return nil, time.Time{}, ErrLimit
 	}
 	if s == nil {
-		s = &space{commitments: map[string]*stored{}, sources: map[sourceKey]map[*period]struct{}{}, usages: map[usageKey]map[*period]struct{}{}, inputs: map[inputKey][]*inputRecord{}}
+		s = &space{commitments: map[string]*stored{}, sources: map[sourceKey]map[*period]struct{}{}, usages: map[usageKey]map[*period]struct{}{}, inputs: map[inputKey][]*inputRecord{},
+			payers: map[payerKey]map[string]struct{}{}, dismissals: map[dismissalKey]*dismissalRecord{}, dismissed: map[SnapshotKey][]*dismissalRecord{},
+			snapshots: map[SnapshotKey][]*snapshot{}, released: map[SnapshotKey]*snapshot{}}
 		r.workspaces[workspace] = s
 	}
 	r.mu.Unlock()
@@ -142,7 +154,7 @@ func (r *Registry) RecordCommitment(workspace string, c Commitment) (Commitment,
 	if !validID(workspace) || !r.commitmentForm(&c) {
 		return Commitment{}, ErrInvalid
 	}
-	s, _, err := r.enter(workspace, true)
+	s, now, err := r.enter(workspace, true)
 	if err != nil {
 		return Commitment{}, err
 	}
@@ -157,6 +169,8 @@ func (r *Registry) RecordCommitment(workspace string, c Commitment) (Commitment,
 		return Commitment{}, ErrLimit
 	}
 	s.commitments[c.ID] = &stored{c: c, periods: map[string]*period{}, versions: []*versionRecord{firstVersion(workspace, c)}}
+	s.indexPayers(s.commitments[c.ID])
+	s.restale(now, StaleCommitment, func(snap *snapshot) bool { return snap.key.Provider == c.Provider })
 	return c, nil
 }
 
@@ -227,6 +241,7 @@ func (r *Registry) RecordPeriod(workspace, id, month string, number int, facts F
 	rev.digest = periodDigest(workspace, st.c, month, number, canonical, rev.versions)
 	p.revisions = append(p.revisions, rev)
 	s.reindex(st, month, p)
+	s.restaleCiting(now, StaleRevision, st)
 	return viewRevision(rev), nil
 }
 
@@ -316,6 +331,7 @@ func (r *Registry) Seal(workspace, id, month string, number int) (RevisionState,
 		rev.state = StateHeld
 	}
 	s.reindex(st, month, p)
+	s.restaleCiting(now, StaleSeal, st)
 	return viewRevision(rev), nil
 }
 
@@ -332,21 +348,9 @@ func (r *Registry) Current(workspace, id, month string) (CurrentView, error) {
 	if err != nil {
 		return CurrentView{}, err
 	}
-	p := st.periods[month]
-	if p == nil {
+	state, top := s.currentOf(st, month)
+	if top == nil {
 		return CurrentView{}, ErrNotFound
-	}
-	top := p.highest()
-	state := CurrentNotJudged
-	switch {
-	case st.outsideTerm(month):
-		state = CurrentOutsideTerm
-	case !sameStamps(top.versions, st.stamps(month)):
-		state = CurrentVersionChanged
-	case top.state == StateSealed:
-		state = CurrentSealed
-	case top.state == StateHeld:
-		state = CurrentCorrectionHeld
 	}
 	return CurrentView{State: state, Revision: top.number, Digest: top.digest}, nil
 }
@@ -396,8 +400,7 @@ func (r *Registry) Revision(workspace, id, month string, number int) (Period, er
 	if rev != p.highest() || rev.state != StateSealed {
 		return Period{}, ErrRejected
 	}
-	facts := copyFacts(rev.facts)
-	return Period{made: true, profile: r.profile, limits: r.limits, commitment: st.c, month: month, revision: number, versions: append([]VersionStamp{}, rev.versions...), recovered: st.recoveredIn(rev.versions), allRecover: st.recoversAll(rev.versions), facts: facts, digest: rev.digest}, nil
+	return r.periodOf(st, month, rev), nil
 }
 
 func (r *Registry) Commitment(workspace, id string) (Commitment, error) {

@@ -293,6 +293,8 @@ func (r *Registry) ApproveVersion(workspace, id string, number int, approver str
 	record := st.pending
 	record.status, record.approver, record.approvedAt = VersionEffective, approver, now
 	st.versions, st.pending = append(st.versions, record), nil
+	s.indexPayers(st)
+	defer s.restale(now, StaleVersion, func(snap *snapshot) bool { return snap.key.Provider == st.c.Provider })
 	if record.v.State == TermExchanged {
 		counterpart := s.commitments[record.v.Exchange]
 		counterpart.exchangedFrom = append(counterpart.exchangedFrom, id)

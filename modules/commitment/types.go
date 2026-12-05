@@ -254,11 +254,12 @@ type Limits struct {
 	Digits      int
 	Workspaces  int
 	UsageRows   int
+	Snapshots   int
 }
 
 func (l Limits) valid() bool {
 	return l.Workspaces >= 0 && l.Workspaces <= 100000 && l.Commitments > 0 && l.Commitments <= 100000 && l.Revisions > 0 && l.Revisions <= 1000 && l.Lines > 0 && l.Lines <= 100000 &&
-		l.Customers > 0 && l.Customers <= 10000 && l.Digits > 0 && l.Digits <= 10000 && l.UsageRows >= 0 && l.UsageRows <= 10000000
+		l.Customers > 0 && l.Customers <= 10000 && l.Digits > 0 && l.Digits <= 10000 && l.UsageRows >= 0 && l.UsageRows <= 10000000 && l.Snapshots >= 0 && l.Snapshots <= 1000000
 }
 
 func validID(id string) bool {

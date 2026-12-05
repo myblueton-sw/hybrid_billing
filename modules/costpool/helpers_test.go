@@ -31,7 +31,7 @@ func profileOf(t testing.TB, whole, result int) decimal.Profile {
 }
 
 func testLimits() Limits {
-	return Limits{Pools: 4, Versions: 12, Assets: 6, Components: 12, Targets: 6, Page: 4, Listed: 2, MaxPeriod: 40 * day, Intermediate: 40}
+	return Limits{Pools: 4, Versions: 12, Assets: 6, Components: 12, Targets: 6, Page: 4, Listed: 2, MaxPeriod: 40 * day, Intermediate: 40, Registered: 8, Revisions: 4, Entries: 6}
 }
 
 type harness struct {
@@ -95,6 +95,34 @@ func (h *harness) open(spec Spec) {
 	if state, err := h.r.Open(spec); err != nil || state != Draft {
 		h.t.Fatalf("open %d: %v %v", spec.Version, state, err)
 	}
+}
+
+func entryOf(monthNumber int, amount string) Entry {
+	from, to := month(monthNumber)
+	return Entry{From: from, To: to, Amount: amount}
+}
+
+func recordOf(id string, kind AssetKind, method Kind, limit string, entries ...Entry) Record {
+	return Record{ID: id, External: "tag-" + id, Pool: "dc-1", Kind: kind, Method: method, Currency: "KRW", Cap: limit, Evidence: "invoice-" + id, Entries: entries}
+}
+
+func (h *harness) enrol(record Record) int {
+	h.t.Helper()
+	number, err := h.r.RegisterAsset("ws1", record, "author-1")
+	if err != nil {
+		h.t.Fatalf("register %s: %v", record.ID, err)
+	}
+	if state, err := h.r.ApproveAsset("ws1", record.ID, number, "approver-1"); err != nil || state != Approved {
+		h.t.Fatalf("approve %s/%d: %v %v", record.ID, number, state, err)
+	}
+	return number
+}
+
+func scheduled(id string, kind Kind, asset string, monthNumber int) Component {
+	from, _ := month(monthNumber)
+	made := cost(id, kind, "")
+	made.Asset, made.Entry = asset, from
+	return made
 }
 
 func (h *harness) asset(number int, spec Asset) {
@@ -245,7 +273,7 @@ func (r *Registry) dump() string {
 			for number, held := range home.versions {
 				var parts []string
 				for id, owned := range held.assets {
-					parts = append(parts, "a:"+id+owned.print+fmt.Sprint(owned.component))
+					parts = append(parts, fmt.Sprintf("a:%s%s%v%+v", id, owned.print, owned.component, owned.spec))
 				}
 				for id, made := range held.components {
 					parts = append(parts, "c:"+id+made.print)
@@ -260,8 +288,31 @@ func (r *Registry) dump() string {
 			}
 		}
 	}
+	for ws, book := range r.register {
+		for id, held := range book.assets {
+			var used []int64
+			for from := range held.used {
+				used = append(used, from)
+			}
+			sort.Slice(used, func(a, b int) bool { return used[a] < used[b] })
+			line := fmt.Sprintf("asset %s/%s %+v used=%v", ws, id, held.identity, used)
+			for _, made := range held.revisions {
+				line += fmt.Sprintf(" [%d %s %s %s %s %s %s]", made.number, made.state, made.author, made.approver, made.print, made.registered.Format(time.RFC3339Nano), made.changed.Format(time.RFC3339Nano))
+			}
+			out = append(out, line)
+		}
+		for external, id := range book.refs {
+			out = append(out, "ref "+ws+"/"+external+"="+id)
+		}
+	}
 	sort.Strings(out)
 	return strings.Join(out, "\n")
+}
+
+func (r *Registry) audited() error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.audit()
 }
 
 func (h *harness) unchanged(before, what string) {

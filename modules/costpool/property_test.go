@@ -43,15 +43,16 @@ type address struct {
 }
 
 type generator struct {
-	t       *testing.T
-	rnd     *rand.Rand
-	r       *Registry
-	w       *world
-	limits  Limits
-	order   []address
-	reached map[string]int
-	counted map[string]bool
-	gone    map[address]bool
+	t          *testing.T
+	rnd        *rand.Rand
+	r          *Registry
+	w          *world
+	limits     Limits
+	order      []address
+	reached    map[string]int
+	counted    map[string]bool
+	gone       map[address]bool
+	registered []string
 }
 
 func (g *generator) pick(options ...string) string { return options[g.rnd.Intn(len(options))] }
@@ -105,6 +106,18 @@ func (g *generator) asset(at address, spec Asset) {
 	if state != want {
 		g.t.Fatalf("asset: %v, model %v", state, want)
 	}
+}
+
+func (g *generator) enrol(ws string, record Record) {
+	number, err := g.r.RegisterAsset(ws, record, "author")
+	if err == nil {
+		_, err = g.r.ApproveAsset(ws, record.ID, number, "approver")
+	}
+	if err != nil {
+		g.t.Fatalf("register %s: %v", record.ID, err)
+	}
+	g.w.enrol(ws, record)
+	g.registered = append(g.registered, record.ID)
 }
 
 func (g *generator) component(at address, spec Component) {
@@ -230,13 +243,18 @@ func (g *generator) plan(at address, spec Spec) []func() {
 		return g.pick("100", "100", "40000", "1000.25")
 	}
 	if rnd.Intn(2) == 0 {
-		id := next("asset")
+		id := fmt.Sprintf("%s-%d-%s", at.pool, at.number, next("asset"))
 		method := Kind(g.pick("depreciation", "lease"))
-		steps = append(steps, func() { g.asset(at, Asset{ID: id, Kind: Server, Method: method, Acquisition: g.pick("", "40000")}) })
+		value := amount()
+		if value == "" {
+			value = "40000"
+		}
+		g.enrol(at.ws, Record{ID: id, External: "tag-" + id, Pool: at.pool, Kind: Server, Method: method, Currency: spec.Currency, Cap: g.pick("40000", "100000"), Evidence: "invoice",
+			Entries: []Entry{{From: spec.PeriodStart, To: spec.PeriodEnd, Amount: value}, {From: spec.PeriodEnd, To: spec.PeriodEnd.Add(day), Amount: "0"}}})
+		steps = append(steps, func() { g.asset(at, Asset{ID: id}) })
 		if rnd.Intn(8) > 0 || clean {
-			value := amount()
 			steps = append(steps, func() {
-				g.component(at, Component{ID: "method-" + id, Kind: method, Amount: value, Asset: id, Evidence: "doc"})
+				g.component(at, Component{ID: "method-" + id, Kind: method, Asset: id, Entry: spec.PeriodStart, Evidence: "doc"})
 			})
 		}
 		if rnd.Intn(3) == 0 {
@@ -395,7 +413,11 @@ func (g *generator) step() {
 		from := held.spec.PeriodStart
 		g.component(at, Component{ID: "wide", Kind: PowerCost, Amount: "100", Evidence: "doc", Power: &Power{Grade: Grade(g.pick("measured", "not_known", "guess")), Source: g.pick("m", ""), PUE: g.pick("1.4", "", "0.5"), From: from.Add(-time.Duration(rnd.Intn(2)) * time.Hour), To: from.Add(time.Hour)}})
 	case choice < 96:
-		g.asset(at, Asset{ID: g.pick("asset1", "asset9", "asset8", "asset7"), Kind: AssetKind(g.pick("server", "gpu", "")), Method: Kind(g.pick("depreciation", "lease", "facility")), Acquisition: g.pick("", "40000", "-1")})
+		id := g.pick("asset1", "asset9")
+		if len(g.registered) > 0 && rnd.Intn(6) > 0 {
+			id = g.registered[rnd.Intn(len(g.registered))]
+		}
+		g.asset(at, Asset{ID: id, Kind: AssetKind(g.pick("", "", "", "server")), Acquisition: g.pick("", "", "", "40000")})
 	case choice < 98:
 		made := Basis{ID: "basis", Measure: Measure(g.pick("reserved_capacity", "measured_usage")), Capacity: g.pick("100", "0", "200")}
 		for index, count := 0, rnd.Intn(6); index < count; index++ {
@@ -414,13 +436,16 @@ func (g *generator) step() {
 		case 2:
 			g.component(missing, cost("fee", Facility, "100"))
 		default:
-			g.asset(missing, Asset{ID: "a", Kind: Server, Method: Lease})
+			g.asset(missing, Asset{ID: "a"})
 		}
 	}
 }
 
 func (g *generator) audit() {
 	t := g.t
+	if err := g.r.audited(); err != nil {
+		t.Fatal(err)
+	}
 	for _, ws := range workspaceIDs {
 		for _, pool := range poolIDs {
 			versions := g.w.pools[ws+"/"+pool]
@@ -602,7 +627,7 @@ func (g *generator) audit() {
 
 func TestRandomHistoriesAgainstAModelAndInvariants(t *testing.T) {
 	reached := map[string]int{}
-	limits := Limits{Pools: 2, Versions: 12, Assets: 1, Components: 4, Targets: 3, Page: 2, Listed: 1, MaxPeriod: 40 * day, Intermediate: 40}
+	limits := Limits{Pools: 2, Versions: 12, Assets: 1, Components: 4, Targets: 3, Page: 2, Listed: 1, MaxPeriod: 40 * day, Intermediate: 40, Registered: 64, Revisions: 4, Entries: 6}
 	for seed := int64(1); seed <= 300; seed++ {
 		clock := &testClock{at: start}
 		r, err := NewRegistry(limits, profileOf(t, 12, 14), clock.read)
@@ -626,7 +651,7 @@ func TestRandomHistoriesAgainstAModelAndInvariants(t *testing.T) {
 		least[key] = 300
 	}
 	for _, key := range []string{"open/" + kindOf(ErrInvalid), "open/" + kindOf(ErrConflict), "open/" + kindOf(ErrRejected), "open/" + kindOf(ErrLimit),
-		"asset/" + kindOf(ErrInvalid), "asset/" + kindOf(ErrNotFound), "asset/" + kindOf(ErrConflict), "asset/" + kindOf(ErrRejected), "asset/" + kindOf(ErrLimit),
+		"asset/" + kindOf(ErrInvalid), "asset/" + kindOf(ErrNotFound), "asset/" + kindOf(ErrRejected), "asset/" + kindOf(ErrLimit),
 		"component/" + kindOf(ErrInvalid), "component/" + kindOf(ErrNotFound), "component/" + kindOf(ErrConflict), "component/" + kindOf(ErrRejected), "component/" + kindOf(ErrLimit),
 		"basis/" + kindOf(ErrInvalid), "basis/" + kindOf(ErrNotFound), "basis/" + kindOf(ErrConflict), "basis/" + kindOf(ErrRejected), "basis/" + kindOf(ErrLimit),
 		"record/" + kindOf(ErrInvalid), "record/" + kindOf(ErrNotFound), "record/" + kindOf(ErrConflict), "record/" + kindOf(ErrRejected),

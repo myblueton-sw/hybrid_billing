@@ -123,7 +123,7 @@ func (r *Registry) RecordApproval(workspaceID, name string, number int, approval
 			return "", ErrRejected
 		}
 	}
-	if len(r.overlapping(held)) > 0 {
+	if len(r.overlapping(held)) > 0 || !r.cited(held) {
 		return "", ErrRejected
 	}
 	if !fits {
@@ -212,6 +212,7 @@ func (r *Registry) RecordApproval(workspaceID, name string, number int, approval
 	sort.Slice(held.assetSums, func(a, b int) bool { return held.assetSums[a].Asset < held.assetSums[b].Asset })
 	held.figures, held.shares, held.approval = stored, shares, approval
 	held.state, held.recorded = ApprovalRecorded, true
+	held.mark()
 	if named != nil {
 		named.superseded, named.supersededBy, named.changed = true, number, r.now
 	}

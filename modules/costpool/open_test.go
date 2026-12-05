@@ -76,7 +76,7 @@ func TestHeaderRefusalsRepeatsAndSupersession(t *testing.T) {
 	for name, change := range malformed {
 		spec := header(5, 10, 0)
 		change(&spec)
-		wantErr(t, second(h.r.Open(spec)), ErrInvalid, name)
+		wantErr(t, second(h.r.Open(spec, "operator-1")), ErrInvalid, name)
 	}
 	if h.r.dump() != "" {
 		t.Fatal("a refused header wrote")
@@ -93,7 +93,7 @@ func TestHeaderRefusalsRepeatsAndSupersession(t *testing.T) {
 	}
 	fine := header(1, 10, 0)
 	fine.Quantum = "0.001"
-	wantErr(t, second(coarse.Open(fine)), ErrInvalid, "a quantum finer than the profile reads")
+	wantErr(t, second(coarse.Open(fine, "operator-1")), ErrInvalid, "a quantum finer than the profile reads")
 	h = newHarness(t, nil)
 	edge := header(999999, 10, 0)
 	edge.PeriodEnd = from.Add(40 * day)
@@ -113,19 +113,19 @@ func TestHeaderRefusalsRepeatsAndSupersession(t *testing.T) {
 	} {
 		other := header(1, 10, 0)
 		change(&other)
-		wantErr(t, second(h.r.Open(other)), ErrConflict, name)
+		wantErr(t, second(h.r.Open(other, "operator-1")), ErrConflict, name)
 	}
 	h.unchanged(before, "repeats and conflicts")
 	for name, spec := range map[string]Spec{
 		"a version that does not exist":         header(3, 10, 2),
 		"a version without a recorded approval": header(3, 10, 1),
 	} {
-		wantErr(t, second(h.r.Open(spec)), ErrRejected, name)
+		wantErr(t, second(h.r.Open(spec, "operator-1")), ErrRejected, name)
 	}
 	h.put(1, cost("fee", Facility, "1200000"))
 	h.basis(1, shares("60", "20", "20"))
 	h.record(1)
-	if state, err := h.r.Open(header(1, 10, 0)); err != nil || state != ApprovalRecorded {
+	if state, err := h.r.Open(header(1, 10, 0), "operator-1"); err != nil || state != ApprovalRecorded {
 		t.Fatal(state, err)
 	}
 	for name, change := range map[string]func(*Spec){
@@ -137,12 +137,12 @@ func TestHeaderRefusalsRepeatsAndSupersession(t *testing.T) {
 		spec := header(2, 10, 1)
 		change(&spec)
 		before := h.r.dump()
-		wantErr(t, second(h.r.Open(spec)), ErrRejected, name)
+		wantErr(t, second(h.r.Open(spec, "operator-1")), ErrRejected, name)
 		h.unchanged(before, name)
 	}
 	h.open(header(2, 10, 1))
 	h.open(header(3, 10, 1))
-	wantErr(t, second(h.r.Open(header(2, 10, 0))), ErrConflict, "the same version naming nothing")
+	wantErr(t, second(h.r.Open(header(2, 10, 0), "operator-1")), ErrConflict, "the same version naming nothing")
 	if view := h.view(1); view.Superseded || h.standing(1) != "current[]" {
 		t.Fatal("naming a version changes nothing until the approval is recorded")
 	}
@@ -160,12 +160,12 @@ func TestHeaderRefusalsRepeatsAndSupersession(t *testing.T) {
 	}
 	before = h.r.dump()
 	wantErr(t, second(h.r.RecordApproval("ws1", "dc-1", 3, approved)), ErrRejected, "the second of two versions that name the same one")
-	wantErr(t, second(h.r.Open(header(4, 10, 1))), ErrRejected, "naming a version that is superseded")
+	wantErr(t, second(h.r.Open(header(4, 10, 1), "operator-1")), ErrRejected, "naming a version that is superseded")
 	h.unchanged(before, "a version superseded meanwhile")
 	if blockers := h.view(3).Blockers; !blockers.NamedSuperseded || blockers.Overlapping.Total != 1 || blockers.Overlapping.Items[0] != 2 {
 		t.Fatalf("%+v", blockers)
 	}
-	if err := h.r.Withdraw("ws1", "dc-1", 2, EnteredInError); err != nil {
+	if err := h.r.Withdraw("ws1", "dc-1", 2, EnteredInError, "operator-1"); err != nil {
 		t.Fatal(err)
 	}
 	if h.standing(1) != "not_current[superseded]" || h.standing(2) != "not_current[withdrawn]" {
@@ -178,14 +178,14 @@ func TestHeaderRefusalsRepeatsAndSupersession(t *testing.T) {
 	if view := h.view(2); !view.Superseded || view.SupersededBy != 5 || view.State != Withdrawn {
 		t.Fatalf("a withdrawn version that had its approval recorded can be named: %+v", view)
 	}
-	if err := h.r.Withdraw("ws1", "dc-1", 5, ByOperator); err != nil {
+	if err := h.r.Withdraw("ws1", "dc-1", 5, ByOperator, "operator-1"); err != nil {
 		t.Fatal(err)
 	}
 	h.whole(header(6, 10, 0), "600000")
 	if number, _ := h.counting(10); number != 6 || h.standing(6) != "current[]" {
 		t.Fatal("the period is free again for a version that names nothing")
 	}
-	if err := h.r.Withdraw("ws1", "dc-1", 1, ByOperator); err != nil {
+	if err := h.r.Withdraw("ws1", "dc-1", 1, ByOperator, "operator-1"); err != nil {
 		t.Fatal(err)
 	}
 	if view := h.view(1); !view.Superseded || view.State != Withdrawn || h.standing(1) != "not_current[withdrawn]" {
@@ -206,11 +206,11 @@ func TestLimitsOfPoolsAndVersions(t *testing.T) {
 	h := newHarness(t, func(l *Limits) { l.Pools, l.Versions = 2, 2 })
 	h.open(header(1, 10, 0))
 	h.open(header(2, 11, 0))
-	wantErr(t, second(h.r.Open(header(3, 12, 0))), ErrLimit, "a third version")
-	if err := h.r.Withdraw("ws1", "dc-1", 1, ByOperator); err != nil {
+	wantErr(t, second(h.r.Open(header(3, 12, 0), "operator-1")), ErrLimit, "a third version")
+	if err := h.r.Withdraw("ws1", "dc-1", 1, ByOperator, "operator-1"); err != nil {
 		t.Fatal(err)
 	}
-	wantErr(t, second(h.r.Open(header(3, 12, 0))), ErrLimit, "a withdrawn version still counts")
+	wantErr(t, second(h.r.Open(header(3, 12, 0), "operator-1")), ErrLimit, "a withdrawn version still counts")
 	h.open(header(2, 11, 0))
 	other := header(1, 10, 0)
 	other.Pool = "dc-2"
@@ -218,19 +218,19 @@ func TestLimitsOfPoolsAndVersions(t *testing.T) {
 	third := header(1, 10, 0)
 	third.Pool = "dc-3"
 	before := h.r.dump()
-	wantErr(t, second(h.r.Open(third)), ErrLimit, "a third pool")
+	wantErr(t, second(h.r.Open(third, "operator-1")), ErrLimit, "a third pool")
 	h.unchanged(before, "limits")
 	far := header(1, 10, 0)
 	far.WorkspaceID, far.Pool = "ws2", "dc-3"
-	if _, err := h.r.Open(far); err != nil {
+	if _, err := h.r.Open(far, "operator-1"); err != nil {
 		t.Fatalf("limits are per workspace: %v", err)
 	}
 	invalid := header(3, 12, 0)
 	invalid.Currency = ""
-	wantErr(t, second(h.r.Open(invalid)), ErrInvalid, "malformed before no room")
+	wantErr(t, second(h.r.Open(invalid, "operator-1")), ErrInvalid, "malformed before no room")
 	conflict := header(2, 11, 0)
 	conflict.Owner = "owner-2"
-	wantErr(t, second(h.r.Open(conflict)), ErrConflict, "a conflict before no room")
-	wantErr(t, second(h.r.Open(header(3, 12, 9))), ErrInvalid, "a later version named")
-	wantErr(t, second(h.r.Open(header(3, 12, 1))), ErrRejected, "rejected before no room")
+	wantErr(t, second(h.r.Open(conflict, "operator-1")), ErrConflict, "a conflict before no room")
+	wantErr(t, second(h.r.Open(header(3, 12, 9), "operator-1")), ErrInvalid, "a later version named")
+	wantErr(t, second(h.r.Open(header(3, 12, 1), "operator-1")), ErrRejected, "rejected before no room")
 }

@@ -21,7 +21,7 @@ func TestAssets(t *testing.T) {
 		"a stated acquisition": func(a *Asset) { a.Acquisition = "20000000" },
 	} {
 		before := h.r.dump()
-		wantErr(t, second(h.r.PutAsset("ws1", "dc-1", 1, change(good, apply))), ErrInvalid, name)
+		wantErr(t, second(h.r.PutAsset("ws1", "dc-1", 1, change(good, apply), "operator-1")), ErrInvalid, name)
 		h.unchanged(before, name)
 	}
 	for _, c := range []struct {
@@ -29,11 +29,11 @@ func TestAssets(t *testing.T) {
 		number   int
 		want     error
 	}{{"ws2", "dc-1", 1, ErrNotFound}, {"ws1", "dc-2", 1, ErrNotFound}, {"ws1", "dc-1", 2, ErrNotFound}, {"ws1", "dc-1", 0, ErrInvalid}, {"", "dc-1", 1, ErrInvalid}, {"ws1", "", 1, ErrInvalid}} {
-		wantErr(t, second(h.r.PutAsset(c.ws, c.pool, c.number, good)), c.want, "asset")
-		wantErr(t, second(h.r.PutComponent(c.ws, c.pool, c.number, cost("fee", Facility, "1"))), c.want, "component")
-		wantErr(t, second(h.r.SetBasis(c.ws, c.pool, c.number, shares("1"))), c.want, "basis")
+		wantErr(t, second(h.r.PutAsset(c.ws, c.pool, c.number, good, "operator-1")), c.want, "asset")
+		wantErr(t, second(h.r.PutComponent(c.ws, c.pool, c.number, cost("fee", Facility, "1"), "operator-1")), c.want, "component")
+		wantErr(t, second(h.r.SetBasis(c.ws, c.pool, c.number, shares("1"), "operator-1")), c.want, "basis")
 		wantErr(t, second(h.r.RecordApproval(c.ws, c.pool, c.number, approved)), c.want, "record")
-		wantErr(t, h.r.Withdraw(c.ws, c.pool, c.number, ByOperator), c.want, "withdraw")
+		wantErr(t, h.r.Withdraw(c.ws, c.pool, c.number, ByOperator, "operator-1"), c.want, "withdraw")
 		wantErr(t, second(h.r.Standing(c.ws, c.pool, c.number)), c.want, "standing")
 		wantErr(t, second(h.r.Version(c.ws, c.pool, c.number)), c.want, "version")
 		wantErr(t, second(h.r.Assets(c.ws, c.pool, c.number, "", 1)), c.want, "assets")
@@ -42,7 +42,7 @@ func TestAssets(t *testing.T) {
 		wantErr(t, second(h.r.Shares(c.ws, c.pool, c.number, "", 1)), c.want, "shares")
 		wantErr(t, second(h.r.AssetSums(c.ws, c.pool, c.number, "", 1)), c.want, "asset sums")
 	}
-	wantErr(t, second(h.r.PutAsset("ws1", "dc-1", 9, change(good, func(a *Asset) { a.Kind = Server }))), ErrInvalid, "malformed before the version is looked up")
+	wantErr(t, second(h.r.PutAsset("ws1", "dc-1", 9, change(good, func(a *Asset) { a.Kind = Server }), "operator-1")), ErrInvalid, "malformed before the version is looked up")
 	if _, err := h.r.RegisterAsset("ws1", recordOf("pending", Server, Lease, "10", entryOf(10, "1")), "author-1"); err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestAssets(t *testing.T) {
 	}{"an asset that is not registered": {"srv-9", ErrRejected}, "an asset not yet approved": {"pending", ErrRejected}, "an asset of another workspace": {"theirs", ErrRejected},
 		"an asset of another pool": {"elsewhere", ErrOtherPool}, "an asset in another currency": {"dollars", ErrRejected}} {
 		before := h.r.dump()
-		wantErr(t, second(h.r.PutAsset("ws1", "dc-1", 1, Asset{ID: c.id})), c.want, name)
+		wantErr(t, second(h.r.PutAsset("ws1", "dc-1", 1, Asset{ID: c.id}, "operator-1")), c.want, name)
 		h.unchanged(before, name)
 	}
 	h.asset(1, good)
@@ -79,28 +79,28 @@ func TestAssets(t *testing.T) {
 	}
 	h.enrol(recordOf("a9", Server, Lease, "10", entryOf(10, "1")))
 	before = h.r.dump()
-	wantErr(t, second(h.r.PutAsset("ws1", "dc-1", 1, Asset{ID: "a9"})), ErrLimit, "a seventh asset")
-	wantErr(t, second(h.r.PutAsset("ws1", "dc-1", 1, Asset{ID: "elsewhere"})), ErrOtherPool, "rejected before no room")
+	wantErr(t, second(h.r.PutAsset("ws1", "dc-1", 1, Asset{ID: "a9"}, "operator-1")), ErrLimit, "a seventh asset")
+	wantErr(t, second(h.r.PutAsset("ws1", "dc-1", 1, Asset{ID: "elsewhere"}, "operator-1")), ErrOtherPool, "rejected before no room")
 	h.unchanged(before, "the limit of assets")
 	page, err := h.r.Assets("ws1", "dc-1", 1, "a1", 4)
 	if err != nil || len(page) != 4 || page[0] != (Asset{ID: "a2", Kind: Network, Method: Lease, Acquisition: "10"}) || page[3] != (Asset{ID: "srv-1", Kind: Server, Method: Depreciation, Acquisition: "20000000"}) {
 		t.Fatalf("kind, method and acquisition come from the register: %+v %v", page, err)
 	}
-	if err := h.r.Withdraw("ws1", "dc-1", 1, ByOperator); err != nil {
+	if err := h.r.Withdraw("ws1", "dc-1", 1, ByOperator, "operator-1"); err != nil {
 		t.Fatal(err)
 	}
-	if state, err := h.r.PutAsset("ws1", "dc-1", 1, good); err != nil || state != Withdrawn {
+	if state, err := h.r.PutAsset("ws1", "dc-1", 1, good, "operator-1"); err != nil || state != Withdrawn {
 		t.Fatal(state, err)
 	}
 	h2 := newHarness(t, nil)
 	h2.open(header(1, 10, 0))
 	h2.enrol(recordOf("srv-1", Server, Depreciation, "20000000", entryOf(10, "400000")))
-	if err := h2.r.Withdraw("ws1", "dc-1", 1, ByOperator); err != nil {
+	if err := h2.r.Withdraw("ws1", "dc-1", 1, ByOperator, "operator-1"); err != nil {
 		t.Fatal(err)
 	}
-	wantErr(t, second(h2.r.PutAsset("ws1", "dc-1", 1, good)), ErrRejected, "a new asset for a version that is not a draft")
-	wantErr(t, second(h2.r.PutComponent("ws1", "dc-1", 1, cost("fee", Facility, "1"))), ErrRejected, "a new component")
-	wantErr(t, second(h2.r.SetBasis("ws1", "dc-1", 1, shares("1"))), ErrRejected, "a basis")
+	wantErr(t, second(h2.r.PutAsset("ws1", "dc-1", 1, good, "operator-1")), ErrRejected, "a new asset for a version that is not a draft")
+	wantErr(t, second(h2.r.PutComponent("ws1", "dc-1", 1, cost("fee", Facility, "1"), "operator-1")), ErrRejected, "a new component")
+	wantErr(t, second(h2.r.SetBasis("ws1", "dc-1", 1, shares("1"), "operator-1")), ErrRejected, "a basis")
 	wantErr(t, second(h2.r.RecordApproval("ws1", "dc-1", 1, approved)), ErrRejected, "an approval")
 }
 
@@ -160,9 +160,9 @@ func TestComponents(t *testing.T) {
 	}
 	for name, spec := range malformed {
 		before := h.r.dump()
-		wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, spec)), ErrInvalid, name)
+		wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, spec, "operator-1")), ErrInvalid, name)
 		h.unchanged(before, name)
-		wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 9, spec)), ErrInvalid, name+" before the version is looked up")
+		wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 9, spec, "operator-1")), ErrInvalid, name+" before the version is looked up")
 	}
 	rejected := map[string]Component{
 		"an asset that does not exist":      change(cost("x", Operations, "1"), func(c *Component) { c.Asset = "srv-9" }),
@@ -181,9 +181,9 @@ func TestComponents(t *testing.T) {
 	}
 	for name, spec := range rejected {
 		before := h.r.dump()
-		wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, spec)), ErrRejected, name)
+		wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, spec, "operator-1")), ErrRejected, name)
 		h.unchanged(before, name)
-		wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 9, spec)), ErrNotFound, name+" for a version that does not exist")
+		wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 9, spec, "operator-1")), ErrNotFound, name+" for a version that does not exist")
 	}
 	dep := scheduled("dep", Depreciation, "srv-1", 10)
 	lease := scheduled("lease", Lease, "rack-1", 10)
@@ -195,7 +195,7 @@ func TestComponents(t *testing.T) {
 		"included in a depreciation":        change(cost("x", Operations, "1"), func(c *Component) { c.IncludedIn = "dep" }),
 		"included in an operating cost":     change(cost("x", Licence, "1"), func(c *Component) { c.IncludedIn = "ops" }),
 	} {
-		wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, spec)), ErrRejected, name)
+		wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, spec, "operator-1")), ErrRejected, name)
 	}
 	inside := change(meter, func(c *Component) { c.IncludedIn = "fee" })
 	edge := change(power("p2", "150000", Estimated, 10), func(c *Component) {
@@ -226,7 +226,7 @@ func TestComponents(t *testing.T) {
 		"model end":                        change(inside, func(c *Component) { c.Power = change(*c.Power, func(p *Power) { p.To = to.Add(-time.Second) }).ptr() }),
 		"an amount under a key that moved": change(cost("lic", Licence, ""), func(c *Component) { c.Asset = "100000" }),
 	} {
-		wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, spec)), ErrConflict, name)
+		wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, spec, "operator-1")), ErrConflict, name)
 	}
 	h.unchanged(before, "repeats and conflicts")
 	caller := change(cost("p4", PowerCost, "1"), func(c *Component) { c.Power = &Power{Grade: Measured, Source: "m", PUE: "1", From: from, To: to} })
@@ -255,18 +255,18 @@ func TestComponents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fine.Open(header(1, 10, 0)); err != nil {
+	if _, err := fine.Open(header(1, 10, 0), "operator-1"); err != nil {
 		t.Fatal(err)
 	}
-	wantErr(t, second(fine.PutComponent("ws1", "dc-1", 1, cost("x", Operations, "0.00001"))), ErrInvalid, "five places under a profile that reads six")
-	if _, err := fine.PutComponent("ws1", "dc-1", 1, cost("x", Operations, "0.0001")); err != nil {
+	wantErr(t, second(fine.PutComponent("ws1", "dc-1", 1, cost("x", Operations, "0.00001"), "operator-1")), ErrInvalid, "five places under a profile that reads six")
+	if _, err := fine.PutComponent("ws1", "dc-1", 1, cost("x", Operations, "0.0001"), "operator-1"); err != nil {
 		t.Fatal(err)
 	}
 	wantErr(t, second(fine.RegisterAsset("ws1", recordOf("a", Server, Lease, "0.00001", entryOf(10, "0")), "author-1")), ErrInvalid, "an acquisition of five places under a profile that reads six")
 	wantErr(t, second(fine.RegisterAsset("ws1", recordOf("a", Server, Lease, "1", entryOf(10, "0.00001")), "author-1")), ErrInvalid, "an entry of five places under a profile that reads six")
 	before = h.r.dump()
-	wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, cost("c13", Operations, "1"))), ErrLimit, "a thirteenth component")
-	wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, change(cost("c13", Operations, "1"), func(c *Component) { c.Asset = "srv-9" }))), ErrRejected, "rejected before no room")
+	wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, cost("c13", Operations, "1"), "operator-1")), ErrLimit, "a thirteenth component")
+	wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, change(cost("c13", Operations, "1"), func(c *Component) { c.Asset = "srv-9" }), "operator-1")), ErrRejected, "rejected before no room")
 	h.unchanged(before, "the limit of components")
 	if got := h.view(1).Blockers; got.Summed != 9 || got.WithoutAmount != 1 || got.Multiple != MultipleNotDetermined {
 		t.Fatalf("%+v", got)
@@ -306,25 +306,25 @@ func TestBasis(t *testing.T) {
 		"a capacity that is the used part":       func(b *Basis) { b.Capacity = "80" },
 	} {
 		before := h.r.dump()
-		wantErr(t, second(h.r.SetBasis("ws1", "dc-1", 1, change(good, apply))), ErrInvalid, name)
+		wantErr(t, second(h.r.SetBasis("ws1", "dc-1", 1, change(good, apply), "operator-1")), ErrInvalid, name)
 		h.unchanged(before, name)
 	}
 	many := Basis{ID: "b", Measure: FixedAgreement, Capacity: "7"}
 	for index := 0; index < 7; index++ {
 		many.Targets = append(many.Targets, Target{ID: fmt.Sprintf("t%d", index), Bearer: MSP, Weight: "1"})
 	}
-	wantErr(t, second(h.r.SetBasis("ws1", "dc-1", 1, many)), ErrLimit, "a seventh target")
-	wantErr(t, second(h.r.SetBasis("ws1", "dc-1", 9, many)), ErrLimit, "the number of targets is judged before the version is looked up")
-	wantErr(t, second(h.r.SetBasis("ws1", "dc-1", 1, change(many, func(b *Basis) { b.Targets = append([]Target(nil), b.Targets...); b.Targets[6].Weight = "x" }))), ErrLimit, "before the targets are read")
-	wantErr(t, second(h.r.SetBasis("ws1", "dc-1", 1, change(many, func(b *Basis) { b.Capacity = "0" }))), ErrInvalid, "after the basis's own fields")
+	wantErr(t, second(h.r.SetBasis("ws1", "dc-1", 1, many, "operator-1")), ErrLimit, "a seventh target")
+	wantErr(t, second(h.r.SetBasis("ws1", "dc-1", 9, many, "operator-1")), ErrLimit, "the number of targets is judged before the version is looked up")
+	wantErr(t, second(h.r.SetBasis("ws1", "dc-1", 1, change(many, func(b *Basis) { b.Targets = append([]Target(nil), b.Targets...); b.Targets[6].Weight = "x" }), "operator-1")), ErrLimit, "before the targets are read")
+	wantErr(t, second(h.r.SetBasis("ws1", "dc-1", 1, change(many, func(b *Basis) { b.Capacity = "0" }), "operator-1")), ErrInvalid, "after the basis's own fields")
 	small, err := NewRegistry(testLimits(), profileOf(t, 3, 3), h.clock.read)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := small.Open(header(1, 10, 0)); err != nil {
+	if _, err := small.Open(header(1, 10, 0), "operator-1"); err != nil {
 		t.Fatal(err)
 	}
-	wantErr(t, second(small.SetBasis("ws1", "dc-1", 1, Basis{ID: "b", Measure: FixedAgreement, Capacity: "999", Targets: []Target{{ID: "a", Bearer: MSP, Weight: "999"}, {ID: "b", Bearer: MSP, Weight: "1"}}})), ErrInvalid, "weights whose sum the profile cannot hold")
+	wantErr(t, second(small.SetBasis("ws1", "dc-1", 1, Basis{ID: "b", Measure: FixedAgreement, Capacity: "999", Targets: []Target{{ID: "a", Bearer: MSP, Weight: "999"}, {ID: "b", Bearer: MSP, Weight: "1"}}}, "operator-1")), ErrInvalid, "weights whose sum the profile cannot hold")
 	wantErr(t, second(h.r.Targets("ws1", "dc-1", 1, "", 1)), ErrRejected, "the targets of a version without a basis")
 	h.basis(1, good)
 	h.clock.advance(time.Hour)
@@ -340,7 +340,7 @@ func TestBasis(t *testing.T) {
 		},
 		"a target less": func(b *Basis) { b.Capacity, b.Targets = "80.0", b.Targets[:2] },
 	} {
-		wantErr(t, second(h.r.SetBasis("ws1", "dc-1", 1, change(good, apply))), ErrConflict, name)
+		wantErr(t, second(h.r.SetBasis("ws1", "dc-1", 1, change(good, apply), "operator-1")), ErrConflict, name)
 	}
 	h.unchanged(before, "repeats and conflicts")
 	view := h.view(1)

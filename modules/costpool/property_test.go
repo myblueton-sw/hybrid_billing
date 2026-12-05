@@ -57,6 +57,8 @@ type generator struct {
 
 func (g *generator) pick(options ...string) string { return options[g.rnd.Intn(len(options))] }
 
+func (g *generator) actor() string { return g.pick("op-1", "op-2") }
+
 func (g *generator) once(key string, where any) {
 	if mark := fmt.Sprint(key, "|", where); !g.counted[mark] {
 		g.counted[mark] = true
@@ -77,8 +79,9 @@ func (g *generator) same(what string, at address, got, want error) {
 }
 
 func (g *generator) open(spec Spec) bool {
-	state, err := g.r.Open(spec)
-	want, wantErr := g.w.open(spec)
+	actor := g.actor()
+	state, err := g.r.Open(spec, actor)
+	want, wantErr := g.w.open(spec, actor)
 	fresh := wantErr == nil && want == Draft && !g.known(address{spec.WorkspaceID, spec.Pool, spec.Version})
 	g.same("open", address{spec.WorkspaceID, spec.Pool, spec.Version}, err, wantErr)
 	if state != want {
@@ -100,8 +103,9 @@ func (g *generator) known(at address) bool {
 }
 
 func (g *generator) asset(at address, spec Asset) {
-	state, err := g.r.PutAsset(at.ws, at.pool, at.number, spec)
-	want, wantErr := g.w.asset(at.ws, at.pool, at.number, spec)
+	actor := g.actor()
+	state, err := g.r.PutAsset(at.ws, at.pool, at.number, spec, actor)
+	want, wantErr := g.w.asset(at.ws, at.pool, at.number, spec, actor)
 	g.same("asset", at, err, wantErr)
 	if state != want {
 		g.t.Fatalf("asset: %v, model %v", state, want)
@@ -121,8 +125,9 @@ func (g *generator) enrol(ws string, record Record) {
 }
 
 func (g *generator) component(at address, spec Component) {
-	state, err := g.r.PutComponent(at.ws, at.pool, at.number, spec)
-	want, wantErr := g.w.component(at.ws, at.pool, at.number, spec)
+	actor := g.actor()
+	state, err := g.r.PutComponent(at.ws, at.pool, at.number, spec, actor)
+	want, wantErr := g.w.component(at.ws, at.pool, at.number, spec, actor)
 	g.same("component", at, err, wantErr)
 	if state != want {
 		g.t.Fatalf("component %+v: %v, model %v", spec, state, want)
@@ -130,8 +135,9 @@ func (g *generator) component(at address, spec Component) {
 }
 
 func (g *generator) basis(at address, spec Basis) {
-	state, err := g.r.SetBasis(at.ws, at.pool, at.number, spec)
-	want, wantErr := g.w.setBasis(at.ws, at.pool, at.number, spec)
+	actor := g.actor()
+	state, err := g.r.SetBasis(at.ws, at.pool, at.number, spec, actor)
+	want, wantErr := g.w.setBasis(at.ws, at.pool, at.number, spec, actor)
 	g.same("basis", at, err, wantErr)
 	if state != want {
 		g.t.Fatalf("basis: %v, model %v", state, want)
@@ -144,6 +150,9 @@ func (g *generator) record(at address, approval Approval) {
 	state, err := g.r.RecordApproval(at.ws, at.pool, at.number, approval)
 	want, wantErr := g.w.record(at.ws, at.pool, at.number, approval)
 	g.same("record", at, err, wantErr)
+	if wantErr == ErrSelfApproval {
+		g.reached["record/self_approval"]++
+	}
 	if state != want {
 		g.t.Fatalf("record: %v, model %v", state, want)
 	}
@@ -157,7 +166,7 @@ func (g *generator) record(at address, approval Approval) {
 }
 
 func (g *generator) withdraw(at address, reason WithdrawReason) {
-	g.same("withdraw", at, g.r.Withdraw(at.ws, at.pool, at.number, reason), g.w.withdraw(at.ws, at.pool, at.number, reason))
+	g.same("withdraw", at, g.r.Withdraw(at.ws, at.pool, at.number, reason, g.actor()), g.w.withdraw(at.ws, at.pool, at.number, reason))
 }
 
 func (g *generator) allShares(at address) []Share {
@@ -308,7 +317,7 @@ func (g *generator) plan(at address, spec Spec) []func() {
 	})
 	position := rnd.Intn(len(steps) + 1)
 	steps = append(steps[:position], append([]func(){func() { g.basis(at, made) }}, steps[position:]...)...)
-	approval := Approval{Approver: "approver", Reference: g.pick("ref-1", "ref-1", "ref-2")}
+	approval := Approval{Approver: g.pick("approver", "approver", "approver", "approver", "approver", "approver", "approver", "op-1"), Reference: g.pick("ref-1", "ref-1", "ref-2"), Document: document}
 	return append(steps, func() { g.record(at, approval) })
 }
 
@@ -396,7 +405,7 @@ func (g *generator) step() {
 		}
 		g.basis(at, other)
 	case choice < 82:
-		g.record(at, Approval{Approver: "approver", Reference: g.pick("ref-1", "ref-2", "")})
+		g.record(at, Approval{Approver: g.pick("approver", "op-2"), Reference: g.pick("ref-1", "ref-2", ""), Document: document})
 	case choice < 86:
 		g.open(held.spec)
 	case choice < 89:
@@ -484,6 +493,19 @@ func (g *generator) audit() {
 					t.Fatalf("%v stands as %s, the model %s, its own view %s", at, got, standingOf(held.state, held.recorded, held.superseded), standingOf(view.State, view.Recorded, view.Superseded))
 				}
 				g.once("standing/"+got, at)
+				if view.Recorded {
+					if view.Attestation != OperatorAttested || view.Approval.Approver == view.Opener || view.Opener == "" {
+						t.Fatalf("%v: %+v", at, view)
+					}
+					for _, writer := range view.Writers {
+						if writer == view.Approval.Approver {
+							t.Fatalf("%v: the approver %s wrote the version", at, writer)
+						}
+					}
+					g.once("recorded/approver_apart", at)
+				} else if view.Attestation != "" {
+					t.Fatalf("%v: an attestation without an approval", at)
+				}
 				if g.gone[at] && !view.Superseded {
 					t.Fatalf("%v was superseded and is not any more", at)
 				}
@@ -628,7 +650,7 @@ func (g *generator) audit() {
 func TestRandomHistoriesAgainstAModelAndInvariants(t *testing.T) {
 	reached := map[string]int{}
 	limits := Limits{Pools: 2, Versions: 12, Assets: 1, Components: 4, Targets: 3, Page: 2, Listed: 1, MaxPeriod: 40 * day, Intermediate: 40, Registered: 64, Revisions: 4, Entries: 6}
-	for seed := int64(1); seed <= 300; seed++ {
+	for seed := int64(1); seed <= 360; seed++ {
 		clock := &testClock{at: start}
 		r, err := NewRegistry(limits, profileOf(t, 12, 14), clock.read)
 		if err != nil {
@@ -644,7 +666,7 @@ func TestRandomHistoriesAgainstAModelAndInvariants(t *testing.T) {
 		}
 		g.audit()
 	}
-	least := map[string]int{"recorded": 600, "supersessions": 60, "shares/several": 300, "counting": 400, "superseder/withdrawn": 10, "overlap/told": 50, "included": 50,
+	least := map[string]int{"recorded": 600, "record/self_approval": 50, "recorded/approver_apart": 300, "supersessions": 60, "shares/several": 300, "counting": 400, "superseder/withdrawn": 10, "overlap/told": 50, "included": 50,
 		"standing/current[]": 300, "standing/not_current[withdrawn]": 100, "standing/not_current[no_approval_recorded]": 300, "standing/not_current[superseded]": 50,
 		"multiple/yes": 100, "multiple/no": 30, "multiple/not_determined": 30, "grade/measured": 20, "grade/estimated": 20, "grade/not_known": 20}
 	for _, key := range []string{"open/ok", "asset/ok", "component/ok", "basis/ok", "record/ok", "withdraw/ok"} {
@@ -725,7 +747,7 @@ func TestConcurrentUse(t *testing.T) {
 			run(func() {
 				defer reported.Done()
 				<-componentsMay
-				switch _, err := r.PutComponent("ws1", "dc-1", 6, cost("fee", Facility, "500")); err {
+				switch _, err := r.PutComponent("ws1", "dc-1", 6, cost("fee", Facility, "500"), "operator-1"); err {
 				case nil:
 					added[index] = true
 				case ErrRejected:
@@ -831,7 +853,7 @@ func TestConcurrentUse(t *testing.T) {
 					t.Errorf("standing: %v", err)
 				}
 			}
-			if err := r.Withdraw("ws1", "dc-1", winner, ByOperator); err != nil {
+			if err := r.Withdraw("ws1", "dc-1", winner, ByOperator, "operator-1"); err != nil {
 				t.Errorf("withdraw: %v", err)
 			}
 		})

@@ -366,6 +366,12 @@ func (r *Registry) audit() error {
 		borne := map[string]decimal.Decimal{}
 		for name, home := range pools {
 			for number, held := range home.versions {
+				if held.recorded && (held.approval.Approver == held.opener || held.writers[held.approval.Approver]) {
+					return fmt.Errorf("%s/%s/%d: the approver opened or wrote the version", workspaceID, name, number)
+				}
+				if len(held.writers) > r.limits.Components+r.limits.Assets+2 {
+					return fmt.Errorf("%s/%s/%d: too many writers", workspaceID, name, number)
+				}
 				for _, owned := range held.assets {
 					if owned.holder.identity.Pool != name || owned.holder != r.holding(workspaceID, owned.spec.ID) {
 						return fmt.Errorf("%s/%s/%d: asset %s of another pool", workspaceID, name, number, owned.spec.ID)

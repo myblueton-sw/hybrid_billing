@@ -1,7 +1,7 @@
 ---
 type: Review
 title: HYB-199 review and verification record
-description: Records the verification of HYB-199 step 1, the asset register with stated depreciation and lease schedules capped by the acquisition price, single backing of an entry by current versions and an external reference unique per workspace in modules/costpool, with literal tests, property tests and hand mutants; later steps append their own sections.
+description: Records the verification of HYB-199 step 1 and step 2, the asset register with stated depreciation and lease schedules capped by the acquisition price, single backing of an entry by current versions and an external reference unique per workspace in modules/costpool, with literal tests, property tests and hand mutants; later steps append their own sections.
 status: draft
 ticket: HYB-199
 updated: 2026-12-05
@@ -70,3 +70,53 @@ The independent financial and DBA change review of commit 9077dd4a returned APPR
 - C1. Kind and cap freeze at first use: `holding.frozen` refuses `asset_identity` in `RegisterAsset` and `ApproveAsset`. Tested by `TestKindAndCapFreezeAtFirstUse`; five mutants killed.
 - C2. A stale asset copy is refused: the version's asset stores the approved revision number, `RecordApproval` refuses a copy whose number is no longer approved, and putting the asset again refreshes it. Tested by `TestAStaleAssetCopyIsRefused`, the adjusted `TestEntriesInUse` and the `record/stale_copy` reach of the register property test; four mutants killed.
 - C3. This record: the changed HB-198 price-known figures, the step 6 pin list, deviations 1 to 4 and this section.
+
+# Step 2. The approval document and actors
+
+Author's verification on 2026-12-05, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb1992`, branch `feat/HYB-199-step2` from main `1c28c566`. Design: [design.md](design.md) R4, 4.2, 5 and 7.2. Financial and tenant review are required and have not yet been performed.
+
+## Change
+
+- `Open`, `PutAsset`, `PutComponent`, `SetBasis` and `Withdraw` take a final `actor`, a valid identifier, else `ErrInvalid`. A version keeps its opener, the set of actors whose write changed it (a new asset, the refresh of a stale asset copy, a new component, the basis) and the actor of the withdrawal. Repeats record no actor. A write by a new actor beyond `Limits.Components + Limits.Assets + 2` writers is `ErrLimit`.
+- `Approval` becomes `{Approver, Reference, Document{Artifact, Digest, RetainUntil, FinalDays}}`. The artifact is an identifier, the digest is 8 to 128 lower-case hexadecimal characters (the evidence registry's rule), `RetainUntil` is a whole second and `FinalDays` is 0 to 36,600; anything else is `ErrInvalid`. The module stores the reference and never resolves it.
+- `RecordApproval` refuses `self_approval` when the approver is the opener or a writer. It refuses `document_retention_short` (wrapping `ErrRejected`) when `FinalDays` is 0, meaning the final retention policy is unavailable, or when `RetainUntil` is before the version's period end plus `FinalDays` days. `RetainUntil` is stored in UTC.
+- A repeat compares the approver, the reference, the artifact and the digest; another value of any of them is `ErrConflict`.
+- `View` carries `Attestation: operator_attested` once the approval is recorded, and `Opener`, `Writers` (sorted, copied) and `WithdrawnBy`.
+- `audit()` also checks that no recorded version's approver opened or wrote it and that writers stay within the bound.
+
+## Verification
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l modules/costpool` | empty |
+| `go vet ./modules/costpool/...` | pass |
+| `GOARCH=386 GOOS=linux go vet ./modules/costpool/...` | pass |
+| `go test -race -count=1 ./modules/costpool` | pass |
+| `go test -count=5 ./modules/costpool` | pass |
+| `go build ./...`, `go vet ./modules/vmhistory/` (import boundary test) | pass |
+| `git diff --check` | clean |
+
+Literal acceptance (design 7.2): an approval without a document, or with a malformed artifact, digest, retention or final days, is invalid before the version is looked up; the opener and each writer recording are refused `self_approval` and an actor whose write was only a repeat succeeds; repeats compare the document, and a different artifact or digest conflicts while a different retention repeats; the actor of every write is kept in the view, including the writer of a refreshed asset copy and the withdrawer; the view carries `operator_attested` only after recording; retention exactly at the period end plus the final days is accepted, one second short or with no policy is `document_retention_short`.
+
+Property test: the random history test (now 360 seeds) uses two operators for opening and writes and approves mostly as a third actor and sometimes as an operator. The model predicts `self_approval`; every checkpoint reads each recorded version and asserts the attestation and that the approver is neither the opener nor among the writers. Reach minimums: 50 self-approval refusals and 300 recorded versions checked apart.
+
+Hand mutants (34, all killed): opener or writer allowed to approve, the self-approval check removed, the writer of a new asset, a refreshed copy, a component or the basis not kept, the writer bound removed or counting a known writer again, repeats ignoring the approver, artifact or digest, no policy accepted, retention measured from the period start, final retention ignored, retention off by a second, zero, fractional or unnormalised retention accepted, negative or unbounded final days, artifact or digest unchecked, digest length and alphabet bounds, attestation missing or shown on a draft, withdrawer, opener and their validation not kept, and both new audit checks removed.
+
+## Deviations and limitations
+
+1. Retention is checked on stated metadata: the server passes the bundle's `RetainUntil` and the `final` policy period in days (`FinalDays`, 0 when the policy is unavailable). Building the pool-approval bundle, resolving the artifact (`evidence_stale`) and mapping `document_retention_short` to `prerequisite_failed` are server steps (8a).
+2. A repeat does not compare `RetainUntil` or `FinalDays`, since a retried server call computes a new retention for the same document.
+3. The rechecks of the document before charge approval (`approval_document_unavailable`) belong to the server and steps 8a and 11; the module exposes the stored artifact and digest in the view for them. No module recheck hook is assigned to step 2.
+4. The module uses `self_approval`; the server maps it to `self_approval_denied` (design 5).
+5. `Row` in the version list does not carry the attestation; the version view does.
+
+## Step 2 review outcome
+
+Independent financial and tenant review of c02db517: APPROVE WITH CONDITIONS, no pre-merge code change. One person cannot both prepare and approve: the opener and every writer are refused, a recorded version refuses further writes, refreshing a stale copy makes the actor a writer, and the writer bound fails closed. Retention is correct at its boundaries, assuming a UTC-midnight period end. Deviations 1 to 5 are accepted. A repeat does not extend retention: the first stored retention stands.
+
+Conditions for step 8a:
+
+1. `Artifact` and `Digest` come from the stored evidence or bundle artifact of the same workspace; the server computes the digest and never takes it from input.
+2. `RetainUntil` and `FinalDays` come from the artifact store's retention record and the workspace final-retention policy, never from the request body.
+3. The approver is the session human of the same workspace holding the approval right; `self_approval` maps to `self_approval_denied`.
+4. `document_retention_short` and `self_approval_denied` join the server refusal list.

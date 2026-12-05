@@ -80,7 +80,14 @@ func (r *Registry) Version(workspaceID, name string, number int) (View, error) {
 		return View{}, ErrNotFound
 	}
 	view := View{Spec: held.spec, State: held.state, Recorded: held.recorded, Superseded: held.superseded, SupersededBy: held.supersededBy, Approval: held.approval, WithdrawReason: held.reason,
-		Opened: held.opened, Changed: held.changed, Assets: len(held.assets), Components: len(held.components)}
+		Opened: held.opened, Changed: held.changed, Assets: len(held.assets), Components: len(held.components), Opener: held.opener, WithdrawnBy: held.withdrawnBy}
+	if held.recorded {
+		view.Attestation = OperatorAttested
+	}
+	for actor := range held.writers {
+		view.Writers = append(view.Writers, actor)
+	}
+	sort.Strings(view.Writers)
 	if held.basis != nil {
 		shown := held.basis.spec
 		shown.Targets = nil

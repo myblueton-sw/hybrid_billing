@@ -156,9 +156,35 @@ type Basis struct {
 	Targets  []Target
 }
 
+type Document struct {
+	Artifact    string
+	Digest      string
+	RetainUntil time.Time
+	FinalDays   int
+}
+
 type Approval struct {
 	Approver  string
 	Reference string
+	Document  Document
+}
+
+type Attestation string
+
+const OperatorAttested Attestation = "operator_attested"
+
+const maxFinalDays = 36600
+
+func validDigest(sum string) bool {
+	if len(sum) < 8 || len(sum) > 128 {
+		return false
+	}
+	for index := 0; index < len(sum); index++ {
+		if c := sum[index]; !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
 }
 
 type WithdrawReason string
@@ -224,6 +250,10 @@ type View struct {
 	Superseded     bool
 	SupersededBy   int
 	Approval       Approval
+	Attestation    Attestation
+	Opener         string
+	Writers        []string
+	WithdrawnBy    string
 	WithdrawReason WithdrawReason
 	Opened         time.Time
 	Changed        time.Time

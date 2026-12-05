@@ -56,6 +56,9 @@ func (r *Registry) DismissRestatement(workspace, source, other, author string) (
 	if len(s.dismissals) >= r.limits.share(r.limits.Dismissals) {
 		return DismissalView{}, ErrLimit
 	}
+	if err := r.note(Op{Kind: OpDismissal, At: now, Workspace: workspace, Actor: author, Source: source, Other: other}); err != nil {
+		return DismissalView{}, err
+	}
 	d := &dismissal{v: DismissalView{Source: key[0], Other: key[1], State: DismissalPending, Author: author, WrittenAt: now}}
 	s.dismissals[key] = d
 	return viewDismissal(d), nil
@@ -79,6 +82,9 @@ func (r *Registry) ApproveDismissal(workspace, source, other, approver string) (
 		return DismissalView{}, ErrConflict
 	case d.v.Author == approver:
 		return DismissalView{}, ErrRejected
+	}
+	if err := r.note(Op{Kind: OpDismissalApproval, At: now, Workspace: workspace, Actor: approver, Source: source, Other: other}); err != nil {
+		return DismissalView{}, err
 	}
 	d.v.State, d.v.Approver, d.v.ApprovedAt = DismissalEffective, approver, now
 	return viewDismissal(d), nil

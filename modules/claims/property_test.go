@@ -410,16 +410,17 @@ func TestRandomSequencesAgainstAReference(t *testing.T) {
 type batchWorld struct {
 	r     *Registry
 	clock *testClock
+	tape  *tape
+}
+
+func batchLimits() Limits {
+	return Limits{Contracts: 4, Revisions: 3, Components: 4, Applications: 400, Sources: 40, Reversals: 3, Batch: 4}
 }
 
 func newBatchWorld(t *testing.T) batchWorld {
-	clock := &testClock{now: start}
-	r, err := NewRegistry(testProfile(t), Limits{Contracts: 4, Revisions: 3, Components: 4, Applications: 400, Sources: 40, Reversals: 3, Batch: 4}, clock.read)
-	if err != nil {
-		t.Fatal(err)
-	}
+	r, clock, recorder := journaled(t, batchLimits())
 	eligible(t, r, "c1", 1, withRule())
-	return batchWorld{r: r, clock: clock}
+	return batchWorld{r: r, clock: clock, tape: recorder}
 }
 
 func batchApp(rng *rand.Rand, n int, made []Application) Application {
@@ -550,6 +551,7 @@ func batchInvariants(t *testing.T, r *Registry, step string) {
 
 func TestBatchProperties(t *testing.T) {
 	rng := rand.New(rand.NewSource(20261205))
+	replayRng := rand.New(rand.NewSource(20261207))
 	reached := map[string]int{}
 	for round := 0; round < 150; round++ {
 		a, b := newBatchWorld(t), newBatchWorld(t)
@@ -635,9 +637,12 @@ func TestBatchProperties(t *testing.T) {
 				t.Fatalf("%s: the two registries differ", label)
 			}
 		}
+		replayCheck(t, replayRng, fmt.Sprintf("round %d", round), a.r, a.tape.ops, batchLimits(), a.clock.read(), reached)
+		replayCheck(t, replayRng, fmt.Sprintf("round %d", round), b.r, b.tape.ops, batchLimits(), b.clock.read(), reached)
 	}
 	for _, key := range []string{"accepted", "refused:already_claimed", "refused:capacity_exceeded", "refused:mode_mismatch", "refused:route_unknown",
-		"refused:unknown_instance", "refused:capacity_mismatch", "error:conflict", "error:rejected", "error:invalid", "error:limit", "confirm:ok", "confirm:rejected"} {
+		"refused:unknown_instance", "refused:capacity_mismatch", "error:conflict", "error:rejected", "error:invalid", "error:limit", "confirm:ok", "confirm:rejected",
+		"replay", "corrupt:duplicate", "corrupt:earlier", "corrupt:workspace", "corrupt:kind"} {
 		if reached[key] < 5 {
 			t.Fatalf("%s reached %d times: %v", key, reached[key], reached)
 		}

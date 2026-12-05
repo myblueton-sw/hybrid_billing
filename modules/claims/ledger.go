@@ -1,5 +1,10 @@
 package claims
 
+import (
+	"slices"
+	"time"
+)
+
 type Refusal struct {
 	Application string
 	Reason      string
@@ -51,6 +56,9 @@ func (r *Registry) Confirm(workspace string, ids []string, actor string) ([]Appl
 			return nil, Refusal{Application: app.a.ID, Reason: reason}, ErrRejected
 		}
 	}
+	if err := r.noteConfirm(OpConfirm, workspace, ids, actor, now, apps); err != nil {
+		return nil, Refusal{}, err
+	}
 	out := make([]ApplicationView, 0, len(apps))
 	for _, app := range apps {
 		if app.state == StateReserved {
@@ -76,6 +84,9 @@ func (r *Registry) Release(workspace, id, actor string) (ApplicationView, error)
 	case StateReleased:
 		return r.view(app, now), nil
 	case StateReserved:
+		if err := r.note(Op{Kind: OpRelease, At: now, Workspace: workspace, Actor: actor, ID: id}); err != nil {
+			return ApplicationView{}, err
+		}
 		app.state, app.releasedBy, app.releasedAt = StateReleased, actor, now
 		return r.view(app, now), nil
 	}
@@ -122,6 +133,9 @@ func (r *Registry) Reverse(workspace string, rev Reversal, actor string) (Revers
 	if len(app.reversals) >= r.limits.Reversals {
 		return ReversalView{}, ErrLimit
 	}
+	if err := r.note(Op{Kind: OpReversal, At: now, Workspace: workspace, Actor: actor, Reversal: &rev}); err != nil {
+		return ReversalView{}, err
+	}
 	stored := &reversal{r: rev, state: ReversalPending, author: actor, writtenAt: now, digest: reversalDigest(workspace, rev)}
 	s.reversals[rev.ID] = stored
 	app.reversals = append(app.reversals, stored)
@@ -149,6 +163,9 @@ func (r *Registry) ApproveReversal(workspace, id, approver string) (ReversalView
 	if rev.state == ReversalCancelled || approver == rev.author || r.stateOf(app, now) != StateConfirmed || !r.reversalFits(app, rev.r) {
 		return ReversalView{}, ErrRejected
 	}
+	if err := r.note(Op{Kind: OpReversalApproval, At: now, Workspace: workspace, Actor: approver, ID: id}); err != nil {
+		return ReversalView{}, err
+	}
 	rev.state, rev.approver, rev.approvedAt = ReversalEffective, approver, now
 	return viewReversal(rev), nil
 }
@@ -168,6 +185,9 @@ func (r *Registry) CancelReversal(workspace, id, actor string) (ReversalView, er
 	case ReversalCancelled:
 		return viewReversal(rev), nil
 	case ReversalPending:
+		if err := r.note(Op{Kind: OpReversalCancel, At: now, Workspace: workspace, Actor: actor, ID: id}); err != nil {
+			return ReversalView{}, err
+		}
 		rev.state, rev.cancelledBy, rev.cancelledAt = ReversalCancelled, actor, now
 		return viewReversal(rev), nil
 	}
@@ -206,6 +226,9 @@ func (r *Registry) ConfirmPinned(workspace string, ids []string, actor string) (
 			return nil, Refusal{Application: app.a.ID}, ErrRejected
 		}
 	}
+	if err := r.noteConfirm(OpConfirmPinned, workspace, ids, actor, now, apps); err != nil {
+		return nil, Refusal{}, err
+	}
 	out := make([]ApplicationView, 0, len(apps))
 	for _, app := range apps {
 		if app.state == StateReserved {
@@ -214,4 +237,13 @@ func (r *Registry) ConfirmPinned(workspace string, ids []string, actor string) (
 		out = append(out, r.view(app, now))
 	}
 	return out, Refusal{}, nil
+}
+
+func (r *Registry) noteConfirm(kind, workspace string, ids []string, actor string, now time.Time, apps []*application) error {
+	for _, app := range apps {
+		if app.state == StateReserved {
+			return r.note(Op{Kind: kind, At: now, Workspace: workspace, Actor: actor, IDs: slices.Clone(ids)})
+		}
+	}
+	return nil
 }

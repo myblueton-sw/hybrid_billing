@@ -78,6 +78,13 @@ type Registry struct {
 	clock      func() time.Time
 	now        time.Time
 	workspaces map[string]*space
+	recorder   Recorder
+	replaying  bool
+	replayAt   time.Time
+	pending    *Op
+	mismatch   bool
+	failed     bool
+	restored   bool
 }
 
 func NewRegistry(profile decimal.Profile, limits Limits, clock func() time.Time) (*Registry, error) {
@@ -91,6 +98,9 @@ func NewRegistry(profile decimal.Profile, limits Limits, clock func() time.Time)
 func (r *Registry) enter() time.Time {
 	r.mu.Lock()
 	now := r.clock().UTC().Round(0)
+	if r.replaying {
+		now = r.replayAt
+	}
 	if now.After(r.now) {
 		r.now = now
 	}
@@ -252,6 +262,10 @@ func (r *Registry) RecordEligibility(workspace, contract string, number int, rev
 	if len(revisions) >= r.limits.Revisions || len(revisions) == 0 && s != nil && len(s.contracts) >= r.limits.Contracts || s == nil && r.limits.Workspaces > 0 && len(r.workspaces) >= r.limits.Workspaces {
 		return EligibilityView{}, ErrLimit
 	}
+	recorded := copyRevision(canonical)
+	if err := r.note(Op{Kind: OpEligibility, At: now, Workspace: workspace, Actor: author, Contract: contract, Number: number, Revision: &recorded}); err != nil {
+		return EligibilityView{}, err
+	}
 	s = r.space(workspace)
 	stored := &revision{number: number, r: canonical, components: map[string]*component{}, effectiveTo: canonical.To, author: author, writtenAt: now,
 		digest: eligibilityDigest(workspace, contract, number, canonical)}
@@ -306,6 +320,9 @@ func (r *Registry) ApproveEligibility(workspace, contract string, number int, ap
 				return EligibilityView{}, ErrRejected
 			}
 		}
+	}
+	if err := r.note(Op{Kind: OpEligibilityApproval, At: now, Workspace: workspace, Actor: approver, Contract: contract, Number: number}); err != nil {
+		return EligibilityView{}, err
 	}
 	for _, other := range ended {
 		other.effectiveTo = rev.r.From

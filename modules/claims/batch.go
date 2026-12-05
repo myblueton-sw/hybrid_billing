@@ -1,6 +1,7 @@
 package claims
 
 import (
+	"slices"
 	"sort"
 	"time"
 )
@@ -89,7 +90,7 @@ func (r *Registry) batch(workspace string, apps []Application, actor string, kee
 		if err != nil || reason != "" {
 			st.rollback()
 			if hold && reason == ReasonRouteUnknown {
-				err = r.storeRouteHold(s, formed[index], now)
+				err = r.storeRouteHold(s, formed[index], now, Op{Kind: OpHold, At: now, Workspace: workspace, Actor: actor, Applications: slices.Clone(formed)})
 			}
 			return nil, BatchRefusal{Index: index, Application: formed[index].ID, Reason: reason}, err
 		}
@@ -98,6 +99,12 @@ func (r *Registry) batch(workspace string, apps []Application, actor string, kee
 	if !keep {
 		st.rollback()
 		return nil, BatchRefusal{}, nil
+	}
+	if len(st.undo) > 0 {
+		if err := r.note(Op{Kind: OpBatch, At: now, Workspace: workspace, Actor: actor, Applications: slices.Clone(formed)}); err != nil {
+			st.rollback()
+			return nil, BatchRefusal{}, err
+		}
 	}
 	views := make([]ApplicationView, len(stored))
 	for index, app := range stored {

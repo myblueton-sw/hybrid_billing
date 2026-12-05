@@ -31,7 +31,7 @@ func profileOf(t testing.TB, whole, result int) decimal.Profile {
 }
 
 func testLimits() Limits {
-	return Limits{Pools: 4, Versions: 12, Assets: 6, Components: 12, Targets: 6, Page: 4, Listed: 2, MaxPeriod: 40 * day, Intermediate: 40, Registered: 8, Revisions: 4, Entries: 6, Provenance: 4}
+	return Limits{Pools: 4, Versions: 12, Assets: 6, Components: 12, Targets: 6, Page: 4, Listed: 2, MaxPeriod: 40 * day, Intermediate: 40, Registered: 8, Revisions: 4, Entries: 6, Provenance: 4, Covers: 4, Hosts: 8}
 }
 
 type harness struct {
@@ -71,6 +71,9 @@ func power(id, amount string, grade Grade, monthNumber int) Component {
 	from, to := month(monthNumber)
 	made := cost(id, PowerCost, amount)
 	made.Power = &Power{Grade: grade, Source: "meter-1", PUE: "1.4", From: from, To: to}
+	if grade == Measured {
+		made.Power.Source = "document:meter-1"
+	}
 	return made
 }
 
@@ -341,3 +344,8 @@ func wantErr(t testing.TB, err, want error, what string) {
 }
 
 func second[T any](_ T, err error) error { return err }
+
+func covered(spec Spec) Spec {
+	spec.Covers = []Cover{{Kind: VCenterSource, Source: "vc-1"}}
+	return spec
+}

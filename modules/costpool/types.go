@@ -51,7 +51,30 @@ type Spec struct {
 	Owner       string
 	Quantum     string
 	Supersedes  int
+	Covers      []Cover
 }
+
+type CoverKind string
+
+const (
+	VCenterSource CoverKind = "vcenter_source"
+	HostCover     CoverKind = "host"
+	HawkEyeSource CoverKind = "hawkeye_source"
+)
+
+type Cover struct {
+	Kind      CoverKind
+	Source    string
+	ID        string
+	Excluding []string
+}
+
+const (
+	Covered      = "covered"
+	NotCovered   = "none"
+	ClaimPrefix  = "claim:"
+	DocumentForm = "document:"
+)
 
 type State string
 
@@ -123,6 +146,7 @@ type Component struct {
 	IncludedIn string
 	Entry      time.Time
 	Power      *Power
+	Target     string
 }
 
 type Measure string
@@ -297,6 +321,7 @@ type Share struct {
 	Weight string
 	Idle   bool
 	Amount string
+	Direct string
 }
 
 type AssetSum struct {
@@ -331,8 +356,11 @@ type Limits struct {
 	Revisions    int
 	Entries      int
 	Provenance   int
+	Covers       int
+	Hosts        int
 }
 
 func (l Limits) valid() bool {
-	return l.Pools > 0 && l.Versions > 0 && l.Assets > 0 && l.Components > 0 && l.Targets > 0 && l.Page > 0 && l.Listed > 0 && l.MaxPeriod > 0 && l.Intermediate > 0 && l.Registered > 0 && l.Revisions > 0 && l.Entries > 0 && l.Provenance > 0
+	return l.Pools > 0 && l.Versions > 0 && l.Assets > 0 && l.Components > 0 && l.Targets > 0 && l.Page > 0 && l.Listed > 0 && l.MaxPeriod > 0 && l.Intermediate > 0 && l.Registered > 0 && l.Revisions > 0 && l.Entries > 0 && l.Provenance > 0 &&
+		l.Covers > 0 && l.Hosts > 0
 }

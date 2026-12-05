@@ -290,7 +290,7 @@ func (g *generator) plan(at address, spec Spec) []func() {
 	steps = append(steps, func() { g.component(at, Component{ID: fee, Kind: Facility, Amount: value, Evidence: "doc"}) })
 	if rnd.Intn(2) == 0 {
 		id, value, grade := next("power"), amount(), Grade(g.pick("measured", "estimated", "not_known"))
-		model := &Power{Grade: grade, Source: "meter", PUE: "1.4", From: spec.PeriodStart, To: spec.PeriodEnd}
+		model := &Power{Grade: grade, Source: "document:meter", PUE: "1.4", From: spec.PeriodStart, To: spec.PeriodEnd}
 		if grade == GradeNotKnown && rnd.Intn(2) == 0 {
 			model.Source, model.PUE = "", ""
 		}
@@ -344,7 +344,7 @@ func (g *generator) fresh() {
 		period = spans()[rnd.Intn(5)]
 	}
 	spec := Spec{WorkspaceID: ws, Pool: pool, Version: 1 + rnd.Intn(16), Currency: g.pick("KRW", "KRW", "KRW", "USD"), PeriodStart: period.from, PeriodEnd: period.to, Owner: "owner",
-		Quantum: g.pick("1", "1", "1", "1", "0.1", "0.01", "0.001", "0.0001")}
+		Quantum: g.pick("1", "1", "1", "1", "0.1", "0.01", "0.001", "0.0001"), Covers: []Cover{{Kind: VCenterSource, Source: "vc-" + pool}}}
 	if rnd.Intn(2) == 0 {
 		var live []int
 		for number := 1; number <= 16; number++ {
@@ -435,7 +435,7 @@ func (g *generator) step() {
 			return
 		}
 		from := held.spec.PeriodStart
-		g.component(at, Component{ID: "wide", Kind: PowerCost, Amount: "100", Evidence: "doc", Power: &Power{Grade: Grade(g.pick("measured", "not_known", "guess")), Source: g.pick("m", ""), PUE: g.pick("1.4", "", "0.5"), From: from.Add(-time.Duration(rnd.Intn(2)) * time.Hour), To: from.Add(time.Hour)}})
+		g.component(at, Component{ID: "wide", Kind: PowerCost, Amount: "100", Evidence: "doc", Power: &Power{Grade: Grade(g.pick("measured", "not_known", "guess")), Source: g.pick("document:m", ""), PUE: g.pick("1.4", "", "0.5"), From: from.Add(-time.Duration(rnd.Intn(2)) * time.Hour), To: from.Add(time.Hour)}})
 	case choice < 96:
 		id := g.pick("asset1", "asset9")
 		if len(g.registered) > 0 && rnd.Intn(6) > 0 {
@@ -680,7 +680,7 @@ func (g *generator) audit() {
 
 func TestRandomHistoriesAgainstAModelAndInvariants(t *testing.T) {
 	reached := map[string]int{}
-	limits := Limits{Pools: 2, Versions: 12, Assets: 1, Components: 4, Targets: 3, Page: 2, Listed: 1, MaxPeriod: 40 * day, Intermediate: 40, Registered: 64, Revisions: 4, Entries: 6, Provenance: 4}
+	limits := Limits{Pools: 2, Versions: 12, Assets: 1, Components: 4, Targets: 3, Page: 2, Listed: 1, MaxPeriod: 40 * day, Intermediate: 40, Registered: 64, Revisions: 4, Entries: 6, Provenance: 4, Covers: 4, Hosts: 8}
 	for seed := int64(1); seed <= 360; seed++ {
 		clock := &testClock{at: start}
 		r, err := NewRegistry(limits, profileOf(t, 12, 14), clock.read)

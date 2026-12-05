@@ -310,6 +310,25 @@ func TestTheAuditFindsBrokenInvariants(t *testing.T) {
 		"a current version citing a changed entry": func(h *harness) {
 			h.r.workspaces["ws1"]["dc-1"].versions[2].components["dep"].cited = &entry{spec: entryOf(10, "1"), print: "other"}
 		},
+		"a recorded power cost without covers": func(h *harness) {
+			held := h.r.workspaces["ws1"]["dc-1"].versions[2]
+			held.components["p"] = &component{spec: power("p", "0", Estimated, 10)}
+		},
+		"a cover that overlaps another pool": func(h *harness) {
+			h.r.workspaces["ws1"]["dc-1"].versions[2].spec.Covers = []Cover{{Kind: VCenterSource, Source: "vc-1"}}
+			h.r.workspaces["ws1"]["dc-2"] = &pool{versions: map[int]*version{1: {spec: covered(header(1, 10, 0))}}}
+		},
+		"a direct cost without its share": func(h *harness) {
+			held := h.r.workspaces["ws1"]["dc-1"].versions[2]
+			held.components["d"] = &component{spec: claimed("d", "0", "t1")}
+			held.spec.Covers = []Cover{{Kind: VCenterSource, Source: "vc-9"}}
+		},
+		"a direct share borne by the msp": func(h *harness) {
+			held := h.r.workspaces["ws1"]["dc-1"].versions[2]
+			held.components["d"] = &component{spec: claimed("d", "0", "msp")}
+			held.spec.Covers = []Cover{{Kind: VCenterSource, Source: "vc-9"}}
+			held.shares[len(held.shares)-1].Direct = "0"
+		},
 		"a sum over the cap": func(h *harness) {
 			made := h.r.workspaces["ws1"]["dc-1"].versions[2].components["dep"]
 			made.amount, _ = h.r.number("900")

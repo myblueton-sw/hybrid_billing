@@ -79,7 +79,9 @@ func (r *Registry) Version(workspaceID, name string, number int) (View, error) {
 	if held == nil {
 		return View{}, ErrNotFound
 	}
-	view := View{Spec: held.spec, State: held.state, Recorded: held.recorded, Superseded: held.superseded, SupersededBy: held.supersededBy, Approval: held.approval, WithdrawReason: held.reason,
+	spec := held.spec
+	spec.Covers = copyCovers(spec.Covers)
+	view := View{Spec: spec, State: held.state, Recorded: held.recorded, Superseded: held.superseded, SupersededBy: held.supersededBy, Approval: held.approval, WithdrawReason: held.reason,
 		Opened: held.opened, Changed: held.changed, Assets: len(held.assets), Components: len(held.components), Opener: held.opener, WithdrawnBy: held.withdrawnBy}
 	if held.recorded {
 		view.Attestation = OperatorAttested

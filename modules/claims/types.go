@@ -19,6 +19,7 @@ const (
 	maxLifetime      = 86400
 	maxInstances     = 1000
 	applicationLabel = "billing_application_v1"
+	identityLabel    = "billing_application_id_v1"
 	eligibilityLabel = "billing_eligibility_v1"
 	reversalLabel    = "billing_reversal_v1"
 )
@@ -50,6 +51,7 @@ const (
 
 	ReversalPending   = "pending"
 	ReversalEffective = "effective"
+	ReversalCancelled = "cancelled"
 
 	ReasonNoEligibility      = "no_eligibility"
 	ReasonNotEligible        = "not_eligible"
@@ -122,6 +124,8 @@ type Application struct {
 	CorrectsKind string
 	Corrects     string
 	Lifetime     int
+	Credit       bool
+	Pinned       bool
 }
 
 type ApplicationView struct {
@@ -154,13 +158,21 @@ type Reversal struct {
 }
 
 type ReversalView struct {
-	Reversal   Reversal
-	State      string
-	Author     string
-	Approver   string
-	Digest     string
-	WrittenAt  time.Time
-	ApprovedAt time.Time
+	Reversal    Reversal
+	State       string
+	Author      string
+	Approver    string
+	CancelledBy string
+	Digest      string
+	WrittenAt   time.Time
+	ApprovedAt  time.Time
+	CancelledAt time.Time
+}
+
+type BatchRefusal struct {
+	Index       int
+	Application string
+	Reason      string
 }
 
 type SourceView struct {

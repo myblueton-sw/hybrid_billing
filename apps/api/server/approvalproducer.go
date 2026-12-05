@@ -258,7 +258,7 @@ func ratingMembers(in chargeInput) bool {
 		return true
 	}
 	for _, rule := range in.Policy.Rules {
-		if len(rule.Includes) > 0 {
+		if len(rule.Includes) > 0 || rule.From != "" || rule.To != "" {
 			return true
 		}
 	}

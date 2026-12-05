@@ -32,18 +32,17 @@ func (p Period) valid() bool {
 }
 
 func (a Alias) covers(period Period) bool {
-	return (a.From == "" || a.From <= period.From) && (a.To == "" || period.To <= a.To)
+	return covering(a.From, a.To, period)
 }
 
 func (a Alias) overlaps(b Alias) bool {
-	return (a.To == "" || b.From == "" || b.From < a.To) && (b.To == "" || a.From == "" || a.From < b.To)
+	return overlapping(a.From, a.To, b.From, b.To)
 }
 
 func (c *Compiled) readAliases(policy Policy) error {
 	c.aliases = map[string][]Alias{}
 	for _, each := range policy.Aliases {
-		if !validID(each.Alias) || !validID(each.Key) || each.Alias == each.Key || (each.From != "" && !validDay(each.From)) || (each.To != "" && !validDay(each.To)) ||
-			(each.From != "" && each.To != "" && each.From >= each.To) {
+		if !validID(each.Alias) || !validID(each.Key) || each.Alias == each.Key || !validWindow(each.From, each.To) {
 			return ErrInvalid
 		}
 		for _, other := range c.aliases[each.Alias] {
@@ -54,7 +53,7 @@ func (c *Compiled) readAliases(policy Policy) error {
 		c.aliases[each.Alias] = append(c.aliases[each.Alias], each)
 	}
 	for _, each := range policy.Aliases {
-		if c.aliases[each.Key] != nil || c.bySKU[each.Alias] != nil || c.included[Inclusion{Level: SKU, Key: each.Alias}] != nil {
+		if c.aliases[each.Key] != nil || len(c.placed[place{SKU, each.Alias}]) > 0 || c.included[Inclusion{Level: SKU, Key: each.Alias}] != nil {
 			return ErrInvalid
 		}
 	}

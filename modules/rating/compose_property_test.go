@@ -74,7 +74,8 @@ func TestComposeAgainstAPrecedenceModel(t *testing.T) {
 			t.Fatalf("seed %d: %v %+v", seed, err, composed)
 		}
 		for _, line := range lines {
-			want, found := preferred(contract, template, line), compiled.match(line)
+			found, _ := compiled.match(line, Period{})
+			want := preferred(contract, template, line)
 			if (found == nil) != (want == "") || (found != nil && found.spec.ID != want) {
 				t.Fatalf("seed %d: line %+v went to %v, the model %q", seed, line, found, want)
 			}

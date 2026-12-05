@@ -384,7 +384,7 @@ func (c *Compiled) Rate(lines []Line) (Result, error) {
 }
 
 func (c *Compiled) RateIn(period Period, lines []Line) (Result, error) {
-	if c == nil || !c.profile.Valid() || (period != Period{} && !period.valid()) || (period == Period{} && len(c.aliases) > 0) {
+	if c == nil || !c.profile.Valid() || (period != Period{} && !period.valid()) || (period == Period{} && (len(c.aliases) > 0 || c.windows)) {
 		return Result{}, ErrInvalid
 	}
 	if len(lines) > c.limits.Lines {
@@ -427,9 +427,16 @@ func (c *Compiled) RateIn(period Period, lines []Line) (Result, error) {
 			out.NotSold = append(out.NotSold, Unsold{Line: made.line.ID, Outcome: made.line.Outcome})
 			continue
 		}
-		switch held := c.match(made.line); {
-		case !held.admits(made.line.Class, c.eligible[made.line.Class]):
+		held, late := c.match(made.line, period)
+		judge := held
+		if judge == nil {
+			judge = late
+		}
+		switch {
+		case !judge.admits(made.line.Class, c.eligible[made.line.Class]):
 			exclude(made.line.ID, ClassNotEligible)
+		case late != nil:
+			exclude(made.line.ID, PriceNotEffective)
 		case held == nil:
 			exclude(made.line.ID, NoRule)
 		default:
@@ -532,7 +539,7 @@ func (c *Compiled) RateIn(period Period, lines []Line) (Result, error) {
 	sort.Slice(out.Excluded, func(a, b int) bool { return out.Excluded[a].Line < out.Excluded[b].Line })
 	sort.Slice(out.Covered, func(a, b int) bool { return out.Covered[a].Line < out.Covered[b].Line })
 	sort.Slice(out.Basis, func(a, b int) bool { return out.Basis[a].Line < out.Basis[b].Line })
-	for _, reason := range []string{ClassNotEligible, NoRule, CostNotKnown, QuantityNotKnown, AliasNotEffective, RuleHeld} {
+	for _, reason := range []string{ClassNotEligible, NoRule, CostNotKnown, QuantityNotKnown, AliasNotEffective, PriceNotEffective, RuleHeld} {
 		if reasons[reason] > 0 {
 			out.Exclusions = append(out.Exclusions, Count{Reason: reason, Lines: reasons[reason]})
 		}

@@ -650,3 +650,100 @@ Conditions for step 9:
 3. The settings record comes first and holds the limits and the profile; replay runs under the recorded settings, and a journal that does not replay under the current limits is `ErrConfig`.
 4. A use op is written under the domain lock, ordered with the claims and costpool journals that release share uses; `stale` comes from the server's staleness judgement, never from the request.
 5. One trust-hold row per write command, with approvals, releases and withdrawals allowed during a hold, as in HYB-199 step 9a.
+
+## Step 7. `poolinputs` classification and boundaries (financial, tenant)
+
+Author's verification on 2026-12-05, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb2037`, branch `feat/HYB-203-step7` from main `d9f69a12`. Design: [design.md](design.md) 4.3 and 8.7, R3, R4, R5 and R8, and C1 to C3. The independent financial and tenant change review is pending.
+
+### Change
+
+`modules/poolinputs` is a new pure package. Its source imports neither normalize, vmhistory, relationships nor sharedpool, and it reads no clock. The source scan test asserts this.
+
+- **`types.go`:**
+  - `Inputs` (count key, run, manifest, revision, pool, currency, quantum, an optional stated amount, field names, and the direct and tag maps);
+  - the three selectors;
+  - `Line`, `Cell`, `Page`, `Segment`, `Span`, `Batch` and `Result`;
+  - the ports `LineSource` and `MemberSource`;
+  - `Limits` (lines, page, map entries);
+  - the reasons and errors.
+- **`load.go`:** `Load(workspace, inputs, lines, members, limits)` reads every page of the pinned count key. It then asks membership once for each distinct (account, charge-start day, last day + 1) span and checks that the answer covers the span exactly.
+- **`classify.go`:** `Classify(profile, inputs, batch, limits)` is the pure classification.
+
+**Port shape, a reading of 4.3.** 4.3 names `Member(workspace, revision, account, day)`. One day's membership cannot show whether a line crosses a change, so the port is `Segments(workspace, revision, account, from, until)`, which mirrors `relationships.Segments` for the `allocation_pool` kind. The server adapter in step 9 maps it.
+
+### Conditions
+
+| Condition | How it is met |
+| --- | --- |
+| C1: no netting; zero step omitted | A negative in-pool line holds the version as `cost_negative` (`classify.go:95`), and a +5 and a -5 line both stay visible (`classify_test.go:83`). A step whose exact sum is 0 is omitted, and so are its direct or tag weights (`classify.go:218`; `classify_test.go:68`) |
+| C2: derived amount | `Result.Amount` is the exact sum of the step amounts, computed by `Classify`. A stated `Inputs.Amount` that differs in value, or does not parse, is `steps_do_not_add_up` (`classify.go:232`); `12.50` equals `12.5` (`classify_test.go:191`) |
+| I8: per-step line digest | Each `StepAmount` carries `Lines` and a SHA-256 `Digest` over a domain tag, the step kind, and each claimed line's ID and canonical amount in ID order, length-prefixed (`classify.go:101`). The digest is pinned against an independent computation (`classify_test.go:203`). Trailing zeros do not change it, while a different amount, line or step does. **Not wired into sharedpool:** 8.7 allows only `modules/poolinputs/*`. Step 8 (or step 9, if 8.8 is the first step allowed to touch sharedpool) must add `Lines` and `Digest` to sharedpool's `Step`, include them in the version print, journal them in the open op, and have restore re-check that every classified step carries a digest. The server must re-run `Classify` on the pinned inputs at open and compare (I8 proper) |
+| C3: quantum by line precision | Each line's precision is its canonical scale, so `1.50` counts as one decimal place (`decimal.Parse` strips trailing zeros). The quantum is refused `amount_not_quantized` unless the finest line unit (10^-s) is a whole multiple of it (`classify.go:132`). The quantum is therefore no coarser than the finest line, and every line and step amount is a multiple of it. Cases: `0.1` over `1.50` passes, `0.1` over `1.25` fails, `0.05` over `0.1` passes, `0.5` over `1.5` fails, and `0.0003` over `0.01` fails (`classify_test.go:148`) |
+| Pure and independent of order (P6) | `Classify` reads no port or clock. It judges each line on its own (`classify.go:59`) and sorts findings, step lines and weights. Order independence and conservation are tested by `property_test.go:124`: 300 seeds, up to 64 lines, three pools, three shuffles each, against an exact `big.Rat` model. Each step equals the model's sum and the steps come in the fixed order. The steps add up to the amount, which equals the model's in-pool sum. Direct and tag weights add up to their step |
+| Boundaries (R3) | Under the pinned revision, a line belongs to the pool only when the pool holds over the line's whole span: from its UTC charge-start day (`load.go:34`) through the day of its charge end minus 1 ns (exclusive end) (`load.go:37`), as judged in `classify.go:74-77`. A line whose span holds this pool and also something else is `membership_split`. A move between two other pools does not hold this pool (`classify_test.go:83`, `elsewhere`). Day edges and offsets are tested in `classify_test.go:114`. A different currency on an in-pool line refuses the version as `currency_mismatch`, with the finding listed (`classify.go:84,198`; `classify_test.go:137`). Out-of-pool lines in another currency or with a negative cost are ignored. P7: the classified amounts of three exclusive pools add up to exactly the members' lines (`property_test.go`, `p7` 200). View groups are not an input of `poolinputs` at all |
+| Claiming (R4, R5) | `claim` (`classify.go:41`) tries the direct map (exact value of one named field), then the tag map, then the ratio, usage and reservation selectors (equality on one field), and otherwise `common`. A null cell never matches. Matching is exact and case-sensitive, with no wildcard (`classify_test.go:26`) |
+| Ports carry the workspace | Both ports take the workspace first. The fakes fail the test when any call carries a workspace or revision other than the one given (`helpers_test.go`, `world`). `load_test.go:19` loads the same lines under `ws2` |
+| A missing statement is never 0 | Statements are step 8. In step 7 a null or absent cost is `cost_missing` (`classify.go:88`), never zero. An unparseable cost, account, time or currency is `line_unreadable` |
+| Stepless versions | See the reading below |
+
+**New reason `line_unreadable` (hold).** It covers a line whose membership or amount cannot be decided: a null or invalid account, a charge start or end missing or not RFC 3339, an end before the start, a null currency, or a cost that does not parse under the profile. The line is held rather than dropped, because it may belong to the pool. The step 10a refusal mapping should list it with `cost_missing` (`prerequisite_failed` at opening).
+
+**Stale inputs at load.** A page whose run or manifest differs from the pinned one, or whose standing is not `counted`, is refused `evidence_stale` (`load.go:71`). A port failure, a page over the page limit, a duplicate or invalid line ID, more pages than the line limit allows, or a membership answer that does not exactly cover the span is `ErrPort`. More lines than `Limits.Lines` is `ErrLimit`.
+
+**Reading for versions without steps (step 3 P2 deviation).** The deviation stays. Classification exists now, but the 4.3 rule that a caller cannot state step amounts for showback or chargeback is enforced in sharedpool's `OpenPool` and `serves`, and those are outside 8.7's allowed files. A version without `Steps` does not go through `Classify`: it is the HB-202 single-basis model with caller-stated amount and weights. The natural place for the step 7 rule is the server (steps 9 and 10a, S7): open classified versions only from `Classify`, and, as the root default of S7, do not offer chargeback publication for stepless versions. Changing sharedpool's `serves` would also break the reconcile adapter and every HB-202 caller.
+
+**Signature, a reading of 4.3.** `Classify(inputs, lines) → StepAmounts, DirectWeights, TagWeights, Findings` becomes `Classify(profile, inputs, batch, limits) → Result`. The profile is needed for exact parsing, and the batch carries the membership segments that `Load` read, so `Classify` stays pure. `Result` holds the step amounts, the direct and tag weights, the sorted findings, `Held` and the count of outside lines.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l modules/poolinputs` | PASS (empty) |
+| `go vet` on poolinputs, sharedpool and normalize | PASS |
+| `GOOS=linux GOARCH=386 go vet` on the same packages | PASS |
+| `go build ./...` | PASS |
+| `go test -race -count=1` on poolinputs, sharedpool and normalize | PASS |
+| `go test -count=3 ./modules/poolinputs` | PASS |
+| Property test (`property_test.go:124`): 300 seeds × 3 pools, 3 shuffles each | PASS. Reached: classified 816 (floor 600), held 84 (60), p7 200 (190), and steps direct 610, tag 300, ratio 240, usage 237, reservation 111, common 127 |
+| No comments; files under 1,500 lines (largest `classify_test.go`, 359; package 1,476 lines) | PASS |
+| `git diff --check`; scope check | PASS. Changed: `modules/poolinputs/*` (new) and this file |
+
+### Mutants
+
+Hand mutants of `types.go`, `load.go` and `classify.go`, each run against `go test ./modules/poolinputs/`. The mutations are operator, boundary and boolean flips, removed `!`, skipped error returns and deleted assignments. The script was kept outside the repository and deleted after the run.
+
+- **First pass: 200 mutants, 20 not caught.**
+- **Tests added:**
+  - every limit tested on its own (the map limit had masked the line and page limits);
+  - exact boundaries: map size, selector length, the Classify line limit, and a trailing empty page at the line limit;
+  - a null start, an absent end, and a null account cell that still carries text.
+- **Redundant checks removed:**
+  - the found flags beside the zero cell;
+  - `len(segments) > 0` (an empty cover never reaches `until`);
+  - the page-progress check (the page bound and duplicate detection end every loop);
+  - the quantum sign in `quantized` (refused earlier as `ErrInvalid`);
+  - the profile validity check (`decimal.Parse` refuses an invalid profile).
+- **Final: 184 mutants, 182 caught, 2 equivalent.** Both skip the error return of `perTarget` for the direct and tag weights. Those weights add up a subset of the same non-negative lines as their step, so they cannot overflow when the step sum did not.
+
+## Step 7 review outcome
+
+Independent financial and tenant review of `5c37fb3c`: **APPROVE** with one correction and one wording fix, both applied in the amended commit.
+
+- **Correction:** `judge` takes `from` and `until` from `spanOf` and refuses with `ErrInvalid` a membership answer that is missing or does not cover the line's span exactly (`classify.go:60-65`). Before, a batch with an empty segment list would panic, and a batch with a gap would be judged on a partial answer. Tests: `classify_test.go:243` (empty list) and `:246` (gap), both `ErrInvalid`. Four mutants of the new condition are all caught.
+- **Wording:** membership is not judged on the charge-start day alone. A line is in the pool only when the pool holds over its whole span, from the UTC charge-start day through the day of the charge end minus 1 ns. The Boundaries row above is corrected.
+
+**Accepted decisions:**
+- the `Segments` port;
+- the `Classify(profile, inputs, batch, limits)` signature;
+- `line_unreadable` mapped to `prerequisite_failed` in step 10a;
+- the load mappings (`evidence_stale`, `ErrPort`, `ErrLimit`);
+- the stepless deviation, enforced at the server.
+
+**Conditions for steps 8 and 9:**
+
+1. Store I8 in sharedpool `Step` (`Lines`, `Digest`), in the version print and in the open op. Print the count key, run, manifest, membership revision, pool and currency beside them. Restore refuses a classified step without a digest.
+2. The server re-runs `Load` and `Classify` on the pinned inputs at open, seal and publish, and compares amount, lines and digest per step. A difference is `evidence_stale`. A held result is `prerequisite_failed`, with the reasons and the first 20 line IDs.
+3. Cross-pool exclusivity: either pin one membership revision per (workspace, period) for every pool version, or refuse `membership_conflict` at publish when another published chargeback of the period has the same line ID in a step. Test it with two pools on different revisions.
+4. Classified versions open only from `Classify` output, and chargeback publication of a stepless version is refused (S7 root default). Both are in place before step 10a bills.
+5. The count key and the membership revision must belong to the session workspace; otherwise the answer is `not_found`.
+6. `Lines`, `Page` and `Map` become bounded settings, and the open op, including the digests, stays within the journal record bound.

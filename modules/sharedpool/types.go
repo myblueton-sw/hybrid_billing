@@ -2,6 +2,7 @@ package sharedpool
 
 import (
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -12,6 +13,8 @@ var (
 	ErrRejected  = errors.New("the stored state or a rule does not allow this step")
 	ErrLimit     = errors.New("a configured limit or bound is exceeded")
 	ErrSelfCheck = errors.New("a result failed its own check and nothing was written")
+
+	ErrStepsDoNotAddUp = fmt.Errorf("%w: steps_do_not_add_up", ErrInvalid)
 )
 
 const (
@@ -64,6 +67,44 @@ const (
 
 func (d Denominator) known() bool { return d == ByCapacity || d == ByAmount || d == ByWeights }
 
+type StepKind string
+
+const (
+	Direct      StepKind = "direct"
+	Tag         StepKind = "tag"
+	Ratio       StepKind = "ratio"
+	Usage       StepKind = "usage"
+	Reservation StepKind = "reservation"
+	Common      StepKind = "common"
+)
+
+var stepOrder = [...]StepKind{Direct, Tag, Ratio, Usage, Reservation, Common}
+
+func (k StepKind) rank() int {
+	for index, kind := range stepOrder {
+		if kind == k {
+			return index + 1
+		}
+	}
+	return 0
+}
+
+type CommonKey string
+
+const (
+	ToResidual          CommonKey = "residual"
+	ProportionalToPrior CommonKey = "proportional_to_prior"
+)
+
+type Step struct {
+	Kind           StepKind
+	Amount         string
+	Denominator    Denominator
+	Capacity       string
+	ResidualBearer Bearer
+	Key            CommonKey
+}
+
 type Spec struct {
 	WorkspaceID    string
 	Pool           string
@@ -76,6 +117,7 @@ type Spec struct {
 	Capacity       string
 	Denominator    Denominator
 	ResidualBearer Bearer
+	Steps          []Step
 }
 
 type Purpose string
@@ -86,10 +128,16 @@ const (
 	Chargeback Purpose = "chargeback"
 )
 
+type StepChunks struct {
+	Kind   StepKind
+	Chunks int
+}
+
 type RunSpec struct {
 	ID      string
 	Purpose Purpose
 	Chunks  int
+	Steps   []StepChunks
 }
 
 type Weight struct {
@@ -116,6 +164,8 @@ const (
 
 	BelowCapacity       = "below_capacity"
 	Rounding            = "rounding"
+	CommonCost          = "common_cost"
+	PerStep             = "per_step"
 	RecordedAlternative = "recorded_alternative"
 )
 
@@ -137,9 +187,23 @@ const (
 	ByOperator     WithdrawReason = "operator"
 )
 
+type StepView struct {
+	Kind           StepKind
+	Amount         string
+	Declared       int
+	Staged         int
+	WeightSum      string
+	Denominator    string
+	Residual       string
+	ResidualReason string
+}
+
 type RunView struct {
 	ID             string
 	Algorithm      string
+	Digest         string
+	HoldStep       StepKind
+	Steps          []StepView
 	Purpose        Purpose
 	State          State
 	Declared       int
@@ -162,6 +226,7 @@ type RunView struct {
 }
 
 type Share struct {
+	Step     StepKind
 	Target   string
 	Bearer   Bearer
 	Weight   string
@@ -171,6 +236,20 @@ type Share struct {
 
 type SharePage struct {
 	Items    []Share
+	More     bool
+	State    State
+	Purpose  Purpose
+	Sequence uint64
+}
+
+type Total struct {
+	Target string
+	Bearer Bearer
+	Amount string
+}
+
+type TotalPage struct {
+	Items    []Total
 	More     bool
 	State    State
 	Purpose  Purpose

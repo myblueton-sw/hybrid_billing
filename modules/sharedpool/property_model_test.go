@@ -118,7 +118,7 @@ func (w *world) start(pool string, version int, spec RunSpec) (State, error) {
 		return "", ErrLimit
 	}
 	if held != nil {
-		if held.spec != spec {
+		if !held.spec.same(spec) {
 			return "", ErrConflict
 		}
 		return held.state, nil

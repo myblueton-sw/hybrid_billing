@@ -166,10 +166,6 @@ func (s *Server) fxReadPolicies(registry *fx.Registry, workspace string, r *http
 	return fxPolicyPage{Policies: list, Next: fxNext(list, limit, func(item fx.PolicyListed) string { return item.ID })}, nil
 }
 
-func fxReadSnapshot(registry *fx.Registry, workspace string, r *http.Request) (any, error) {
-	return registry.Snapshot(workspace, r.PathValue("id"))
-}
-
 func fxReadPolicy(registry *fx.Registry, workspace string, r *http.Request) (any, error) {
 	return registry.Policy(workspace, r.PathValue("id"))
 }
@@ -203,7 +199,7 @@ func fxReadObservation(registry *fx.Registry, workspace string, r *http.Request)
 func (s *Server) fxRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/fx/status", s.fxRead(s.fxReadStatus))
 	mux.HandleFunc("GET /api/v1/fx/snapshots", s.fxRead(fxIntact(s.fxReadSnapshots)))
-	mux.HandleFunc("GET /api/v1/fx/snapshots/{id}", s.fxRead(fxIntact(fxReadSnapshot)))
+	mux.HandleFunc("GET /api/v1/fx/snapshots/{id}", s.fxRead(fxIntact(s.fxReadSnapshot)))
 	mux.HandleFunc("GET /api/v1/fx/policies", s.fxRead(fxIntact(s.fxReadPolicies)))
 	mux.HandleFunc("GET /api/v1/fx/policies/{id}", s.fxRead(fxIntact(fxReadPolicy)))
 	mux.HandleFunc("GET /api/v1/fx/calendars/{id}", s.fxRead(fxIntact(fxReadCalendar)))

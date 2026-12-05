@@ -139,6 +139,7 @@ func (s *Server) recordFXFetch(c fxFetchCall, outcome fx.FetchOutcome) {
 		return
 	}
 	_, _ = s.jobs.Complete(ref, outcome.Outcome)
+	s.wakeFXRecheck()
 }
 
 func (s *Server) drainFXFetch(pace time.Duration) int {
@@ -171,6 +172,7 @@ func (s *Server) runFXFetch() {
 	if s.fx == nil {
 		return
 	}
+	s.runFXRecheck()
 	wake, interval := s.fx.fetch.wake, time.Duration(s.cfg.Access.FXFetchInterval)*time.Minute
 	s.workers.Add(1)
 	go func() {

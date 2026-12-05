@@ -762,3 +762,140 @@ Conditions for HYB-205 step 7a:
 2. The pricing target is computed with `scopeSourceCurrency`, the policy currency equals that target currency, and the approve-time comparison uses the same function.
 3. The 7a journal records the target from the op, so a restart does not depend on current source runs; the target currency change is documented in the HYB-205 public contract.
 4. v10 defines how it combines with v9 and v8; until then combinations stay refused under the precedence v9, v8, v7, v6, v5 with the rating-members backstop.
+
+## Step 8b: recheck jobs, stale marks, the execution check and re-approval
+
+**Scope.** 8b adds the recheck of released snapshots after a triggering write, the snapshot-state check at approval, execution and issuance (C3), the bound-candidate states in the snapshot read, the restart behaviour and the period bound on the source currency. Issuance, preservation and evidence re-render still refuse v9.
+
+**Recheck jobs (`fxrecheck.go`).**
+
+- Kind `fx_recheck` (PerType 1, PerWorkspace 1, Batch 1, worker `system:fx-recheck`, repeatable, not cancellable). The job ID is `fx-recheck:<workspace>:<highest mark>-<sequence>`, with one task per `recheck_pending` snapshot.
+- Under the domain lock each task calls `Recheck`, then `ClearRecheck` when the content digest is unchanged or `MarkStale` with the changed needs. Both are journaled under the actor `system:fx-recheck`. A task whose mark is outdated, or whose snapshot is no longer `recheck_pending`, completes as `skipped`.
+- The loop starts with the fx fetch worker and is woken after every fx command and every recorded fetch outcome.
+- **Root decision, changeable.** A job is created from the current `RecheckPending` list rather than from each triggering journal record. A trigger and a restart therefore follow the same path. After a restart the first round recreates one job for every snapshot still `recheck_pending`.
+
+**Execution check (C3).**
+
+- `fxCandidateUsable` runs inside `financialEvidenceLocked` (`financialsubject.go`). It refuses `evidence_stale` when a v9 candidate's snapshot is not `released`, or when its digest or content digest differs from the binding.
+- Every path that leads to `approvals.Execute` or a decision passes through it before the approvals registry is touched:
+  - charge request and decision;
+  - `currentFinancialChargeLocked`, which covers document, ERP, delivery and the ERP-final upstream check;
+  - `currentFinancialFinalLocked`, which covers issuance.
+- A refused execution leaves the approval `approved`, and a refused decision leaves the request `pending`.
+- A withdrawn snapshot now answers `evidence_stale` instead of 8a's `errCandidateConflict`.
+
+**Re-approval.**
+
+- A recapture binds the new released snapshot and gives a new candidate digest and amount.
+- The old approval does not cover the new subject: `CheckCurrent` answers `subject_changed`.
+- The old request cannot be rebound to the new candidate (`evidence_stale`).
+- A new charge request goes through the same requester and decider path, and the requester cannot decide it. That request supersedes the old approval for the same target.
+- Approval of a v9 charge still ends at the preservation and re-render refusal until those accept v9 through rebind and reconversion.
+
+**Snapshot read.** `GET /api/v1/fx/snapshots/{id}` adds `bound_candidates [{id, digest, state}]`, where the state is one of:
+- `current`;
+- `awaiting_reapproval`, when the snapshot is no longer released with the bound digests;
+- `would_differ`, when the candidate also has an approved charge request.
+
+Issuance of v9 is refused, so in 8b "issued" maps to the approved charge. The approved amount and any documents derived from it stay unchanged.
+
+**Restart.**
+- `fx-journal` opens before every candidate step in `seed.go`, so snapshot states are restored before any candidate is judged.
+- Replay now refuses a `snapshot_release` record without a basis, as well as a basis on any other record.
+- Candidates and charge requests are sample memory state that is not persisted. The restart test therefore re-judges a recorded v9 input against the restored registry.
+
+**Source currency (condition 3).** `scopeSourceCurrency` counts only capture bindings whose `[From, To]` overlaps the policy's `[From, To)`. A historic September EUR run no longer affects an October scope. A span over both periods is still invalid.
+
+**Measurement (condition 4).**
+- 1,000 capture bindings is the store cap. All of them are in the scope and the period, so each one decodes its source packet.
+- Under `s.domain`:
+  - `scopeSourceCurrency` takes 22.3 ms per call;
+  - a full capture through the command takes 23.1 ms on average.
+- With one binding, the same calls take 0.02 ms and 0.83 ms.
+- Under `-race`, the 1,000-binding figures are 277 ms and 307 ms.
+- These were measured on the MacBook Pro development machine and are not a production benchmark. Caching decoded packets per run would remove the repeated decode if needed.
+
+**Acceptance covered by tests.**
+- `fxrecheck_test.go`:
+  - `TestARateChangeRefusesExecutionUntilRecaptureAndASeparateReapproval`
+  - `TestAPendingDecisionIsRefusedBeforeTheRecheckAndAnOutdatedMarkIsSkipped`
+  - `TestAReleaseRecordWithoutItsBasisFailsClosedOnRestart`
+  - `TestTheRecheckJobKindRunsOneSystemTaskAtATime`
+- `fxcapture_test.go`: `TestAHistoricRunInAnotherCurrencyDoesNotPoisonANewPeriod`.
+- `jobsettings_test.go`: the kind count pin is now 7.
+
+**Hand mutants.** All 15 were killed:
+- the C3 nil guard, state check and call;
+- the clear or stale branch;
+- outdated-mark skip and rejected skip;
+- scheduling in the drain;
+- `would_differ` and the bound state;
+- release-basis replay;
+- the period filter and both period edges;
+- task cleanup;
+- the worker start.
+
+**Clear end to end.** It was added after review; see P1 in the step 8b review outcome.
+
+## Step 8b review outcome
+
+Independent financial, tenant, public-contract and DBA review of the 8b wip commit: **APPROVE WITH CONDITIONS**. The full `-race` set passed in 1404 s.
+
+**Findings.**
+
+- **F1: no execution path reaches a stale, withdrawn or `recheck_pending` snapshot.**
+  - `fxCandidateUsable` requires `released` and unchanged digests.
+  - It runs at the top of `financialEvidenceLocked`, which covers request, decide, prepare, current, document, ERP, deliver, final and issuance.
+  - An unchanged recheck returns to `released` only after the system worker verifies it.
+- **F2: the job lifecycle is tenant-safe and idempotent.**
+  - IDs, tasks and `RecheckPending` are per workspace, and `PerWorkspace` and `PerType` are 1.
+  - A changed mark is skipped and rescheduled.
+  - A restart rebuilds the jobs from the restored marks.
+  - Decisions are journaled as `system:fx-recheck`.
+- **F3: `evidence_stale` for a withdrawn snapshot is acceptable and more accurate.** A changed binding still answers conflict.
+- **F4: supersession is correct.** The old candidate reads `awaiting_reapproval`, and recapture answers `subject_changed`. `would_differ` is a state label, not a recomputed difference (step 9 S2).
+- **F5: timing is acceptable.** `fxBoundCandidates` decodes every candidate on each read, so it is to be measured at 250 subjects (S4).
+- **F6: the policy `To` is exclusive.**
+  - A policy interval is `[From, To)`: pricingpolicy's `interval` check and its overlap check use `From.Before(To)`.
+  - `candidatepricing.go` derives the binding's last day as `To` − 1 day.
+  - `fxPeriodOverlaps` keeps its exclusive reading. Boundary cases are added: a binding that starts on the policy's last day counts, and one that starts on the policy's `To` does not.
+- **Seal finding: v9 was sealed under the v7 label.** This was a pre-existing 8a defect. 8b fixes it by refusing v9 at the seal.
+
+**P1, resolved.** `TestAnUnchangedRecheckClearsTheMarkAndTheDecisionReachesTheSeal` covers the unchanged-content clear end to end, with no test seam. It uses a genuine sample trigger: an approved customer-level `ended` version effective on the need date, recorded with `fx_offset_minutes` −720 so that its recording date is not after the need date.
+- While the mark is pending, execution and decision are refused `evidence_stale` and the bound candidate reads `awaiting_reapproval`.
+- The drain answers `cleared`, and the snapshot is `released` again with the same digest and content digest.
+- The decision then reaches the seal. It is refused `evidence_stale`, the request stays `pending` with no decision, no bundle is written, and the bound candidate still reads `current`.
+
+**Seal refusal (scope deviation approved by root).**
+- `prepareSeal` (`preservationseal.go`) now decodes the envelope schema before anything is kept. It refuses `evidence_stale`, the code issuance uses for v9, unless the schema equals its label `chargeEnvelopeSchema` (`hb_charge_candidate_v7`).
+- This is the only change in that file, which is outside the 8b allowed files.
+- Until step 9 S1 adds a v9 label and path, a v9 charge cannot be approved.
+- **Consequence for v8.** The same rule refuses a v8 (HYB-207 formula) envelope, which was previously sealed under the v7 label in the same way. A formula charge cannot be approved until v8 has its own seal label; that is for HYB-207 to decide.
+- `TestAV7EnvelopeStillSealsItsExactBytes` shows that a v7 envelope still seals as one result item labelled v7, with bytes identical to the candidate envelope.
+- Seal mutants: all three were killed (the check removed, inverted, and replaced by an empty-schema test).
+- Before this fix, the approval reached `approved` and stored the v9 body under the v7 label (`preservationseal.go:17` and `:133`). The step 8a outcome's statement that preservation refuses v9 was true of the label pin only.
+
+**P2, recorded.**
+- Replay now refuses any `snapshot_release` record without a basis. An FX journal written before 8a therefore stops the server starting with `ErrConfig`.
+- Operator action: reset the sample FX journal. Installs holding pre-8a FX data must not take 8a or 8b.
+- Root decision: no such install exists, because FX data is sample-only.
+
+**Public contract.**
+- A candidate whose snapshot is withdrawn, stale or `recheck_pending` now answers `evidence_stale` at subject, request, decision and execution, instead of the conflict that 8a returned for a withdrawn snapshot.
+- The snapshot read adds `bound_candidates [{id, digest, state}]`, where the state is `current`, `awaiting_reapproval` or `would_differ`.
+- New job kind `fx_recheck`, with outcomes `cleared`, `stale` and `skipped`.
+
+**Conditions for step 9.**
+- **S1.** Issuance, preservation and re-render accept v9 only through `fxCandidateUsable`, rebind, a reconversion that is DeepEqual to the stored result, and the v7, v8 and v9 pins. The seal accepts v9 only under its own label.
+- **S2.** `would_differ` is either a recomputed difference or is named in the read contract as a state label only. Screens must not imply an amount difference that was never computed.
+- **S3.** Recheck outcomes show in the job read with their snapshot, and a stuck recheck shows as a hold.
+- **S4.** Measure `fxBoundCandidates` and the capture at the 250-subject set.
+
+**Conditions for HYB-205.**
+- T1–T4: the step 7a conditions recorded under the step 8a outcome.
+- Propose and approve call `scopeSourceCurrency` with the policy's own `From` and `To`.
+- **T5.** `fxCandidateUsable` runs before any v10 subject combined with FX is used.
+
+## Step 8b seal re-review outcome
+
+Bounded independent re-review of the seal change (781d19c8): APPROVE, no correction. The schema check is the first statement of `prepareSeal`, before the reconciliation mark, the bundle and the decision, so a refused v8 or v9 envelope writes nothing and leaves the request pending with `evidence_stale`. Refusing v8 is the fail-closed fix: no approval or decision test uses a formula envelope and issuance accepts only v7. The v8 seal label belongs to HYB-207 step 10 and the v9 label to HYB-209 step 9 S1. The `-race` set on Preservation, Seal, Issuance, Financial, FX, Recheck, Evidence, Formula and Charge had zero data races and one failure, `TestASealedChargeBundleKeepsItsBytesAndReproducesAfterTheTargetChange`, which fails identically on main because its `engine=` digest depends on the build toolchain; it is tracked as HYB-477 and is not counted as passing. After the rebase onto HYB-205 step 7a, root ran the FX, recheck, seal, pricing, policy, capture and candidate tests without `-race`: every test passed except that same HYB-477 test.

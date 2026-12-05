@@ -206,6 +206,7 @@ func (h fxHandler) Apply(ctx commands.Context) (commands.Outcome, error) {
 		return commands.Outcome{}, err
 	}
 	s.log.Info("fx_command", "kind", h.kind, "state", fields["state"], "user", ctx.User)
+	s.wakeFXRecheck()
 	return commands.Outcome{ResultRevision: s.Next(), BusinessState: fields["state"], Fields: fields}, nil
 }
 

@@ -93,6 +93,10 @@ func (p *preservation) sources(workspace, run string) ([]evidence.Item, bool, er
 
 func (p *preservation) prepareSeal(r sealRequest) (sealed, error) {
 	ws, e := r.workspace, r.evidence
+	var labelled struct{ Schema string }
+	if err := json.Unmarshal(e.Envelope, &labelled); err != nil || labelled.Schema != chargeEnvelopeSchema {
+		return sealed{}, commands.Fail(commands.EvidenceStale)
+	}
 	origin := e.Input.Normalized
 	run, err := p.charges.normal.Run(ws, origin.Run)
 	if err != nil {

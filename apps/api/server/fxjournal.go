@@ -82,6 +82,8 @@ type fxBook struct {
 	dropped  int64
 	provider fx.Provider
 	fetch    *fxFetchState
+	recheck  chan struct{}
+	rechecks *fxRecheckState
 }
 
 func fxMaximum(op fx.Op) int64 {
@@ -182,7 +184,7 @@ func (s *Server) openFXJournal() (bool, error) {
 			return false, fmt.Errorf("%w: fx_fetch_pairs: a stored fetch plan holds %d pairs", ErrConfig, len(plan.Pairs))
 		}
 	}
-	s.fx = &fxBook{registry: registry, recorder: recorder, journal: journal, dropped: journal.Dropped(), fetch: newFXFetchState()}
+	s.fx = &fxBook{registry: registry, recorder: recorder, journal: journal, dropped: journal.Dropped(), fetch: newFXFetchState(), rechecks: newFXRecheckState()}
 	if access.FXProvider == FXProviderSynthetic {
 		s.fx.provider, _ = fxsim.New(fxsim.FaultPlan{})
 	}
@@ -223,8 +225,8 @@ func readFXJournal(entries []appendjournal.Entry, initial fxFormat) ([]fx.Op, *f
 			if err == nil && (command.Actor == "" || command.Reason == "") {
 				err = errors.New("a command without an actor and reason")
 			}
-			if err == nil && command.Basis != nil && command.Op.Kind != fx.OpSnapshotRelease {
-				err = errors.New("a release basis on a record that is not a release")
+			if err == nil && (command.Basis != nil) != (command.Op.Kind == fx.OpSnapshotRelease) {
+				err = errors.New("a release record without its basis, or a basis on another record")
 			}
 			ops = append(ops, command.Op)
 			owed.quanta = owed.quanta && command.Op.Kind != fx.OpQuanta

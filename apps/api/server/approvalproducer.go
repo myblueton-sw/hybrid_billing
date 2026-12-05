@@ -44,6 +44,7 @@ type chargeInput struct {
 	Limits     rating.Limits
 	Policy     rating.Policy
 	Lines      []rating.Line
+	Formulas   []chargeFormula `json:",omitempty"`
 }
 
 type chargeEnvelope struct {
@@ -64,8 +65,9 @@ type chargeRecord struct {
 }
 
 type chargeCandidates struct {
-	mu      sync.Mutex
-	records map[[2]string]chargeRecord
+	mu       sync.Mutex
+	records  map[[2]string]chargeRecord
+	formulas candidateFormulas
 }
 
 func candidateText(v reflect.Value, remaining *int) bool {
@@ -188,7 +190,7 @@ func (s *chargeCandidates) capture(in chargeInput) (chargeCandidate, error) {
 	if ratingMembers(copied) && schema != "hb_charge_candidate_v10" {
 		return chargeCandidate{}, errCandidateInvalid
 	}
-	result, err := rateCandidateInput(copied)
+	result, err := rateCandidateInput(copied, s.formulas)
 	if err != nil {
 		return chargeCandidate{}, err
 	}
@@ -218,12 +220,24 @@ func (s *chargeCandidates) capture(in chargeInput) (chargeCandidate, error) {
 	return out, nil
 }
 
-func rateCandidateInput(in chargeInput) (rating.Result, error) {
+func rateCandidateInput(in chargeInput, formulas candidateFormulas) (rating.Result, error) {
 	profile, err := decimal.NewProfile(in.Profile)
 	if err != nil {
 		return rating.Result{}, err
 	}
-	compiled, err := rating.Compile(profile, in.Limits, in.Policy)
+	var compiled *rating.Compiled
+	if len(in.Formulas) == 0 {
+		compiled, err = rating.Compile(profile, in.Limits, in.Policy)
+	} else {
+		if formulas == nil {
+			return rating.Result{}, errFormulaUnavailable
+		}
+		revisions, rerr := formulas.revisions(in.Workspace, profile, in.Formulas)
+		if rerr != nil {
+			return rating.Result{}, rerr
+		}
+		compiled, err = rating.CompileWith(profile, in.Limits, in.Policy, revisions)
+	}
 	if err != nil {
 		return rating.Result{}, err
 	}
@@ -244,6 +258,9 @@ func (s *chargeCandidates) read(workspace, id string) (chargeCandidate, error) {
 }
 
 func candidateSchema(in chargeInput) string {
+	if len(in.Formulas) > 0 {
+		return chargeFormulaSchema
+	}
 	if in.Normalized.CaptureAuthor != "" {
 		return "hb_charge_candidate_v7"
 	}

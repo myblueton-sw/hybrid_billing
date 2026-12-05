@@ -115,7 +115,7 @@ func (c chargeRater) Rate(result []byte, rows []normalize.OutRow, bound evidence
 			return nil, evidencelink.ErrRowsDiffer
 		}
 	}
-	rated, err := rateCandidateInput(envelope.Input)
+	rated, err := rateCandidateInput(envelope.Input, nil)
 	if err != nil {
 		return nil, err
 	}

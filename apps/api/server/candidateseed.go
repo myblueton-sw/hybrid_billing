@@ -40,6 +40,7 @@ func (s *Server) newChargeProducer(settings AccessSettings, scanner, seed string
 		return nil, err
 	}
 	p.logger = s.log
+	p.candidates.formulas = formulaCandidates{s: s}
 	return p, nil
 }
 

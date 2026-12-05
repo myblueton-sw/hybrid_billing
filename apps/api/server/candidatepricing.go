@@ -136,5 +136,12 @@ func (p *normalizedCharges) captureGovernedInputLocked(policies *pricingpolicy.R
 	b.Policy = approved.Proposal.Spec.Policy
 	b.Profile = approved.Proposal.Spec.Profile
 	b.Limits = approved.Proposal.Spec.Limits
-	return p.captureEvidenceLocked(scope.Workspace, runID, candidateID, b, &approved, eligibility, author)
+	input, err := p.prepareEvidenceInputLocked(scope.Workspace, runID, candidateID, b, &approved, eligibility, author)
+	if err != nil {
+		return chargeCandidate{}, err
+	}
+	if input.Formulas, err = p.candidates.bindFormulas(scope.Workspace, input.Policy, from); err != nil {
+		return chargeCandidate{}, err
+	}
+	return p.candidates.capture(input)
 }

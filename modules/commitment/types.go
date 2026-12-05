@@ -23,8 +23,11 @@ const (
 	attributionLbl    = "commitment_attribution_v1"
 	allocPolicyLbl    = "commitment_allocation_policy_v1"
 	salePolicyLbl     = "commitment_sale_policy_v1"
+	allocPolicyLblV2  = "commitment_allocation_policy_v2"
 	AllocationLbl     = "commitment_allocation_v1"
+	AllocationLblV2   = "commitment_allocation_v2"
 	SaleLbl           = "commitment_sale_v1"
+	SaleLblV2         = "commitment_sale_v2"
 )
 
 const (
@@ -63,6 +66,7 @@ const (
 
 	HoldAccountNotAttributed = "account_not_attributed"
 	HoldNoBasis              = "no_basis"
+	HoldCreditExceedsUse     = "credit_exceeds_use"
 
 	MethodCostPlus     = "cost_plus"
 	MethodSavingsShare = "savings_share"
@@ -141,10 +145,11 @@ type Attribution struct {
 }
 
 type AllocationPolicy struct {
-	ID       string
-	Version  string
-	Bearing  string
-	Customer string
+	ID             string
+	Version        string
+	Bearing        string
+	Customer       string
+	CreditCustomer string
 }
 
 type SalePolicy struct {
@@ -167,6 +172,16 @@ type CustomerPart struct {
 	NegativeSavings int
 	UnusedRecurring string
 	UnusedAmortized string
+	CreditRecurring string
+	CreditAmortized string
+	Recovered       string
+}
+
+type CreditPart struct {
+	Source   string
+	Part     string
+	Amount   string
+	Customer string
 }
 
 type AllocationView struct {
@@ -193,6 +208,11 @@ type AllocationView struct {
 	RoundingAmortized     string
 	UnattributedRecurring string
 	UnattributedAmortized string
+	RecoveredCustomers    []string
+	CreditCustomer        string
+	Credits               []CreditPart
+	UnattributedCreditRec string
+	UnattributedCreditAm  string
 	Digest                string
 }
 
@@ -204,6 +224,7 @@ type Charge struct {
 	Hold          string
 	Amount        string
 	Exact         string
+	Recovered     string
 }
 
 type Sale struct {
@@ -218,6 +239,9 @@ type Sale struct {
 	AllCustomersPriced bool
 	MSPResult          string
 	BelowCost          bool
+	ExactTotal         string
+	RoundedTotal       string
+	RoundingDifference string
 	Digest             string
 }
 

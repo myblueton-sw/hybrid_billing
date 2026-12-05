@@ -18,6 +18,8 @@ type Period struct {
 	month      string
 	revision   int
 	versions   []VersionStamp
+	recovered  []string
+	allRecover bool
 	facts      Facts
 	digest     string
 }

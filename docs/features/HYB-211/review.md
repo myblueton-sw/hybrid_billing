@@ -289,3 +289,91 @@ Carried forward:
    - The snapshot re-judges `prepaid_balance_differs` and `exchange_unpaired` against current revisions. A correction of an earlier month, or a change to the counterpart's revision, does not re-open a later month that is already sealed.
    - Usage-index holders are filtered to the snapshot's payer-month before `over_covered` is judged.
 2. Step 6: the v2 period print (source reference, usage keys, adjustments, stated value) is frozen and pinned. Any later change needs a new label.
+
+### Step 4
+
+Branch `feat/HYB-211-step4` from main `e840408d`. Review class: financial, public contract. Change review: not yet held.
+
+**Scope deviation, for root.** The §8 list for step 4 is `allocate.go`, `sell.go`, `types.go`, new `recovery.go`, tests and `review.md`. The step also asks for recovered customers per version, and those cannot reach `Allocate` or the ledger without three small edits outside that list:
+
+- `version.go`: the `RecoveredCustomers` member, its form and repeat check, and the version print.
+- `period.go`: one unexported `Period.recovered` field.
+- `registry.go`: `Revision` passes the recovered customers of the revision's stamped versions; `stored` holds the ledger entries.
+
+No other behaviour in those files changes.
+
+| Condition | Evidence | Status |
+| --- | --- | --- |
+| P1a and P1b replace P1, each side from the facts against `big.Rat` | `Allocate` refuses `ErrSelfCheck` unless Σ customers (used − applied credits + unused) + MSP + rounding + unattributed = cost − applied credits, and applied + unattributed credits = Σ credits (`modules/commitment/allocate.go:330`). `TestCreditsAndRecoveryAgainstAReference` (`credit_property_test.go:18`, 2,000 rounds, seed 2115) computes the facts side, the applied credits and the holds from the lines, the attribution and the policy in `big.Rat`, and checks both equations and each customer's credits from the view | Met |
+| Sale rounding only in P6 | P1a and P1b use allocation parts only. The same property checks P6: each charge is less than one quantum from its exact value, `ExactTotal`, `RoundedTotal` and `RoundingDifference` equal the reference, and the difference is within priced customers × quantum | Met |
+| Unattributed cost is a used line without approved attribution, and it holds | A used line whose account has no mapping holds the allocation `account_not_attributed`, with no customers or credits (`credit_test.go:87`, and the property test) | Met |
+| A credit naming no line stays `unattributed` until a policy names its bearer (R10) | An unlined credit goes to `AllocationPolicy.CreditCustomer`, or else is listed with no customer and counted in `UnattributedCreditRec/Am` (`allocate.go:344`, `:352`). It is not passed on, but it lowers the MSP's compared cost (`sell.go:199`). A named bearer receives it, and the policy print becomes `commitment_allocation_policy_v2` (`credit_test.go:48`). A credit above its customer's use of that part, or a bearer with no use, holds `credit_exceeds_use` (`allocate.go:357`, `:367`, `credit_test.go:87`) | Met |
+| A recovered customer below its share reads an unrecovered balance, never 0 | `RecoveryLedger.Balances(allocations...)` returns per recovered customer the share (amortized parts left out in the given allocations, net of amortized credits), the ledger total and their difference (`recovery.go:305`, `:335`). No entries reads the full share; 100 of 140 reads 40; 0 only when fully recovered; a month before the version adds nothing (`recovery_test.go:176`) | Met |
+| Ledger is two-person and never exceeds the purchase (R12) | `ApproveRecovery` refuses its author (`recovery.go:187`). It refuses `customer_not_recovered` for a customer not in the version in force (`:195`), and `recovery_exceeds_purchase` above purchase + `exchange_in` of in-term current revisions (`:198`, `:110`); refusals are `Refusal` errors that match `ErrRejected`. A reversal is proposed and then approved by someone else (`:223`); a pending reversal still counts. Tests: `recovery_test.go:27`, `:120`, `:160` | Met |
+| Each charge rounded once with the difference recorded (R17); no monthly FX on recovery | `Sell` rounds each charge once and records `ExactTotal`, `RoundedTotal` and `RoundingDifference`, refusing `ErrSelfCheck` beyond the bound (`sell.go:200`, `:202`). Three customers at 0.005 with quantum 0.01 record −0.015 within 0.03 (`credit_test.go:193`). The commitment module converts nothing; amounts stay in the commitment currency, and billing issues no recovery (R17, C9) | Met |
+| v1 allocation and sale bytes pinned; v2 only with new members | The allocation digests and sale digests of the source example under three policies equal those computed from main's code and are pinned (`credit_test.go:215`). `commitment_allocation_v2` is used only with credits, recovered customers or a credit bearer (`allocate.go:192`); `commitment_sale_v2` only from a v2 allocation (`sell.go:134`); `commitment_version_v2` only with recovered customers (`version.go:99`). Every new member changes the v2 prints | Met |
+
+Root decisions in this step:
+
+1. **Recovered customers per month.** They are the union of the `RecoveredCustomers` of the revision's stamped versions (`version.go:173`). With none, the HB-210 `Recovery` keeps its "all customers" meaning (`allocate.go:194`).
+2. **Unused split weights.** The split uses used cost before credits, so the split does not change when a credit arrives. Savings and charges use cost net of credits.
+3. **Credit bearer.** A credit bearer is a customer only. A credit that is not passed on stays unattributed and lowers the MSP's compared cost.
+4. **The compared cost** is the period cost − every credit − the amortized parts left out for recovered customers (net of their amortized credits) (`sell.go:199`). For v1 data this is the HB-210 value.
+5. **Customer share for `Balances`.** The registry stores no allocations before step 5, so the share is taken from allocations the caller passes. It refuses `ErrInvalid` for a held allocation, another commitment, or a month given twice.
+6. **Recoverable customers.** `customer_not_recovered` is judged against the version in force at approval, which is the latest effective version.
+
+Public contract additions:
+
+- `Version.RecoveredCustomers` and `AllocationPolicy.CreditCustomer`.
+- Credit members on `CustomerPart` and `AllocationView` (credits, recovered customers, unattributed credit totals), and the `CreditPart` type.
+- `Charge.Recovered`, and on `Sale`: `ExactTotal`, `RoundedTotal` and `RoundingDifference`.
+- The hold `credit_exceeds_use`.
+- The labels `commitment_allocation_v2`, `commitment_sale_v2`, `commitment_allocation_policy_v2` and `commitment_version_v2`.
+- The ledger:
+  - calls: `RecordRecovery`, `ApproveRecovery`, `ReverseRecovery`, `ApproveReversal`, `Recovery` and `RecoveryLedger.Balances`;
+  - types: `RecoveryEntry`, `Evidence`, `RecoveryView`, `RecoveryLedger`, `CustomerLedger`, `CustomerRecovery` and `Refusal`, with its reasons.
+
+Mutation pass by hand (`go test -race -count=1` per mutant), with a passing baseline:
+
+- **First pass:** 76 mutants, 70 killed.
+- **Four survivors needed tests:**
+  - a policy that names only a credit bearer;
+  - exchange and refund adjustments are not credits;
+  - the view copy of recovered customers;
+  - a month before the version adds nothing to a share.
+
+  A second pass killed all four.
+- **Two survivors are equivalent:** they drop one of the two P1a/P1b self-checks. Those checks hold by construction for every valid input and stay as defensive refusals.
+- **Final result:** 74 of 76 killed; the two remaining are equivalent.
+
+## Step 4 review outcome
+
+Independent financial and public-contract review of 2db8c814: CHANGES REQUIRED. Corrections 1 to 4 are applied.
+
+1. **A month under more than one version.**
+   - What changed: when the commitment's `Recovery` is `recovered` and any stamped version of the revision lists no recovered customers, the month recovers every customer (`modules/commitment/version.go:188`, `registry.go:396`, `allocate.go:195`, flag `Period.allRecover`).
+   - Test: `TestAMonthWithAllCustomersAndAListRecoversEveryone` (`recovery_test.go:215`). March, under version 1 ("all") and version 2 ({A}), does not charge B's amortized part; April, under version 2 alone, does.
+2. **One recovery rule for both modes.**
+   - What changed: under "all customers" the recovered amount is the amortized cost less every amortized credit, unattributed included (`sell.go:192`, `:196`).
+   - Test: `TestBothRecoveryModesAgree` (`recovery_test.go:233`). With no unused cost borne by the MSP and lined credits only, "all customers" and an explicit list of every customer give equal `CostCompared`, `Recovered` and `BelowCost` (15, 120, false).
+   - The property reference (`credit_property_test.go:18`) applies the same rule, and now also draws months that carry both "all" and a list.
+3. **The recovery basis is the P2 net.**
+   - What changed: basis = purchase + Σ `exchange_in` − Σ refunds − Σ `exchange_out` over the current in-term revisions (`recovery.go:110`, `:120`). P3 in `design.md` now states that net.
+   - Test: `TestTheRecoveryBasisIsNetOfRefunds` (`recovery_test.go:260`). After a purchase of 1,200 and a refund of 300, 900.01 is refused `recovery_exceeds_purchase` and 900 is approved; an exchange out of 200 gives a basis of 1,000.
+4. **`balances` is unexported.**
+   - What changed: `RecoveryLedger.balances` (`recovery.go:308`) stays internal until step 5b supplies stored allocations. It is removed from the public contract.
+   - Carried to step 5b: expose a registry read that checks each allocation's `PeriodDigest` against the month's current sealed revision, and reports `Complete: false` unless every sealed in-term month is supplied.
+
+Decisions 2, 3, 5 and 6 are accepted. Decision 1 is corrected by fix 1, and decision 4 by fix 2. The scope deviation (`version.go`, `period.go`, `registry.go`) is accepted. Both P1a/P1b self-checks stay as defensive refusals.
+
+Mutation pass on the corrected points, with a passing baseline: 13 of 13 killed. The mutants covered:
+
+- the `recovered` test and the stamped version of the "all" flag;
+- dropping the flag;
+- each half of the allocation's "all" rule;
+- the unattributed amortized credit dropped, or taken from the recurring part;
+- the "all" amount without credits;
+- both modes counted at once;
+- each adjustment kind in the basis, and the sign of the basis.
+
+Residual: under the HB-210 "all customers" default, no version lists a customer, so `ApproveRecovery` refuses every entry `customer_not_recovered`; the ledger needs an explicit list. Owner question Q16: "Should 'all customers' commitments use the recovery ledger?"

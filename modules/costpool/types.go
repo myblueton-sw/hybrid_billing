@@ -121,6 +121,7 @@ type Component struct {
 	Asset      string
 	Evidence   string
 	IncludedIn string
+	Entry      time.Time
 	Power      *Power
 }
 
@@ -270,8 +271,11 @@ type Limits struct {
 	Listed       int
 	MaxPeriod    time.Duration
 	Intermediate int
+	Registered   int
+	Revisions    int
+	Entries      int
 }
 
 func (l Limits) valid() bool {
-	return l.Pools > 0 && l.Versions > 0 && l.Assets > 0 && l.Components > 0 && l.Targets > 0 && l.Page > 0 && l.Listed > 0 && l.MaxPeriod > 0 && l.Intermediate > 0
+	return l.Pools > 0 && l.Versions > 0 && l.Assets > 0 && l.Components > 0 && l.Targets > 0 && l.Page > 0 && l.Listed > 0 && l.MaxPeriod > 0 && l.Intermediate > 0 && l.Registered > 0 && l.Revisions > 0 && l.Entries > 0
 }

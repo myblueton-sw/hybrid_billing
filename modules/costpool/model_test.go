@@ -42,14 +42,31 @@ type modelVersion struct {
 
 func (held *modelVersion) current() bool { return held.state == ApprovalRecorded && !held.superseded }
 
+type modelAsset struct {
+	record  Record
+	entries map[int64]Entry
+}
+
 type world struct {
 	limits   Limits
 	pools    map[string]map[int]*modelVersion
 	sequence map[string]uint64
+	register map[string]map[string]*modelAsset
 }
 
 func newWorld(limits Limits) *world {
-	return &world{limits: limits, pools: map[string]map[int]*modelVersion{}, sequence: map[string]uint64{}}
+	return &world{limits: limits, pools: map[string]map[int]*modelVersion{}, sequence: map[string]uint64{}, register: map[string]map[string]*modelAsset{}}
+}
+
+func (w *world) enrol(ws string, record Record) {
+	if w.register[ws] == nil {
+		w.register[ws] = map[string]*modelAsset{}
+	}
+	made := &modelAsset{record: record, entries: map[int64]Entry{}}
+	for _, stated := range record.Entries {
+		made.entries[stated.From.Unix()] = stated
+	}
+	w.register[ws][record.ID] = made
 }
 
 func (w *world) find(ws, pool string, number int) *modelVersion { return w.pools[ws+"/"+pool][number] }
@@ -64,6 +81,9 @@ func componentKey(c Component) string {
 		model = fmt.Sprintf("%s|%s|%s|%d|%d", c.Power.Grade, c.Power.Source, c.Power.PUE, c.Power.From.Unix(), c.Power.To.Unix())
 	}
 	c.Power = nil
+	if !c.Entry.IsZero() {
+		c.Amount = ""
+	}
 	return fmt.Sprintf("%+v|%s", c, model)
 }
 
@@ -113,26 +133,32 @@ func (w *world) open(spec Spec) (State, error) {
 }
 
 func (w *world) asset(ws, pool string, number int, spec Asset) (State, error) {
-	if !spec.Kind.known() || (spec.Method != Depreciation && spec.Method != Lease) || !formedAmount[spec.Acquisition] {
+	if spec.Kind != "" || spec.Method != "" || spec.Acquisition != "" {
 		return "", ErrInvalid
 	}
 	held := w.find(ws, pool, number)
 	if held == nil {
 		return "", ErrNotFound
 	}
-	if earlier, stored := held.assets[spec.ID]; stored {
-		if earlier != spec {
-			return "", ErrConflict
-		}
+	if _, stored := held.assets[spec.ID]; stored {
 		return held.state, nil
 	}
 	if held.state != Draft {
 		return "", ErrRejected
 	}
+	owner := w.register[ws][spec.ID]
+	switch {
+	case owner == nil:
+		return "", ErrRejected
+	case owner.record.Pool != pool:
+		return "", ErrOtherPool
+	case owner.record.Currency != held.spec.Currency:
+		return "", ErrRejected
+	}
 	if len(held.assets) >= w.limits.Assets {
 		return "", ErrLimit
 	}
-	held.assets[spec.ID] = spec
+	held.assets[spec.ID] = Asset{ID: spec.ID, Kind: owner.record.Kind, Method: owner.record.Method, Acquisition: owner.record.Cap}
 	w.sequence[ws+"/"+pool]++
 	return held.state, nil
 }
@@ -141,7 +167,8 @@ func modelFormed(c Component) bool {
 	if !c.Kind.known() || c.Evidence == "" || !formedAmount[c.Amount] {
 		return false
 	}
-	if (c.Kind == Depreciation || c.Kind == Lease) && c.Asset == "" {
+	scheduled := c.Kind == Depreciation || c.Kind == Lease
+	if scheduled && (c.Asset == "" || c.Amount != "" || c.Entry.IsZero()) || !scheduled && !c.Entry.IsZero() {
 		return false
 	}
 	if c.IncludedIn != "" && (c.IncludedIn == c.ID || (c.Kind != PowerCost && c.Kind != Licence && c.Kind != Operations)) {
@@ -200,6 +227,13 @@ func (w *world) component(ws, pool string, number int, spec Component) (State, e
 		}
 		if (spec.Kind == Depreciation || spec.Kind == Lease) && (owner.Method != spec.Kind || held.methodHolder(spec.Asset)) {
 			return "", ErrRejected
+		}
+		if spec.Kind == Depreciation || spec.Kind == Lease {
+			stated, exists := w.register[ws][spec.Asset].entries[spec.Entry.Unix()]
+			if !exists || !stated.From.Equal(held.spec.PeriodStart) || !stated.To.Equal(held.spec.PeriodEnd) {
+				return "", ErrRejected
+			}
+			spec.Amount = stated.Amount
 		}
 	}
 	if spec.Power != nil && (spec.Power.From.Before(held.spec.PeriodStart) || spec.Power.To.After(held.spec.PeriodEnd)) {
@@ -345,6 +379,25 @@ func (w *world) overlapping(ws, pool string, held *modelVersion) []int {
 	return out
 }
 
+func (w *world) backed(ws, pool string, held *modelVersion) bool {
+	for _, c := range held.components {
+		if c.Entry.IsZero() {
+			continue
+		}
+		for number, other := range w.pools[ws+"/"+pool] {
+			if other == held || number == held.spec.Supersedes || !other.current() {
+				continue
+			}
+			for _, backing := range other.components {
+				if backing.Asset == c.Asset && backing.Entry.Equal(c.Entry) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 func multiple(total *big.Rat, quantum string) bool {
 	return new(big.Rat).Quo(total, ratOf(quantum)).IsInt()
 }
@@ -373,7 +426,7 @@ func (w *world) record(ws, pool string, number int, approval Approval) (State, e
 			return "", ErrRejected
 		}
 	}
-	if len(w.overlapping(ws, pool, held)) > 0 || !multiple(sums.total, held.spec.Quantum) {
+	if len(w.overlapping(ws, pool, held)) > 0 || w.backed(ws, pool, held) || !multiple(sums.total, held.spec.Quantum) {
 		return "", ErrRejected
 	}
 	held.state, held.recorded, held.approval = ApprovalRecorded, true, approval

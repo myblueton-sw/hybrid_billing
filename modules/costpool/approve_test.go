@@ -16,13 +16,15 @@ import (
 func TestTheCasesOfTheAcceptance(t *testing.T) {
 	h := newHarness(t, nil)
 	h.open(header(1, 10, 0))
-	h.asset(1, Asset{ID: "srv-1", Kind: Server, Method: Depreciation, Acquisition: "20000000"})
-	h.asset(1, Asset{ID: "rack-1", Kind: FacilityRoom, Method: Lease})
+	h.enrol(recordOf("srv-1", Server, Depreciation, "20000000", entryOf(10, "400000"), entryOf(11, "400000")))
+	h.enrol(recordOf("rack-1", FacilityRoom, Lease, "3600000", entryOf(10, "300000")))
+	h.asset(1, Asset{ID: "srv-1"})
+	h.asset(1, Asset{ID: "rack-1"})
 	on := func(made Component, asset, container string) Component {
 		made.Asset, made.IncludedIn = asset, container
 		return made
 	}
-	h.put(1, cost("fee", Facility, "200000"), on(cost("lease", Lease, "300000"), "rack-1", ""), on(power("p1", "100000", Measured, 10), "", "fee"), on(power("p2", "150000", Estimated, 10), "srv-1", ""),
+	h.put(1, cost("fee", Facility, "200000"), scheduled("lease", Lease, "rack-1", 10), on(power("p1", "100000", Measured, 10), "", "fee"), on(power("p2", "150000", Estimated, 10), "srv-1", ""),
 		cost("lic", Licence, "100000"), on(cost("ops", Operations, "50000"), "srv-1", ""), on(cost("ops2", Operations, ""), "", "lease"))
 	h.basis(1, Basis{ID: "basis-1", Measure: ReservedCapacity, Capacity: "100", Targets: []Target{{ID: "org-a", Bearer: Organization, Weight: "60"}, {ID: "org-b", Bearer: Organization, Weight: "20"}, {ID: "spare", Bearer: MSP, Weight: "20", Idle: true}}})
 	if got := h.view(1).Blockers; got.Summed != 5 || got.WithoutAmount != 0 || got.AssetsWithoutComponent != 1 || !got.BasisSet || got.Multiple != MultipleYes || got.NamedSuperseded || got.Overlapping.Total != 0 || got.Overlapping.Items != nil {
@@ -31,24 +33,30 @@ func TestTheCasesOfTheAcceptance(t *testing.T) {
 	before := h.r.dump()
 	wantErr(t, second(h.r.RecordApproval("ws1", "dc-1", 1, approved)), ErrRejected, "an asset without the component of its method")
 	h.unchanged(before, "a refused approval")
-	h.put(1, on(cost("dep", Depreciation, ""), "srv-1", ""))
-	if got := h.view(1).Blockers; got.WithoutAmount != 1 || got.AssetsWithoutComponent != 0 || got.Multiple != MultipleNotDetermined {
+	wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, on(cost("dep", Depreciation, "400000"), "srv-1", ""))), ErrInvalid, "a depreciation with a stated amount")
+	wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, change(scheduled("dep", Depreciation, "srv-1", 10), func(c *Component) { c.Amount = "400000" }))), ErrInvalid, "a cited depreciation with a stated amount")
+	wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, scheduled("dep", Depreciation, "srv-1", 11))), ErrRejected, "the entry of another period")
+	wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, scheduled("dep", Depreciation, "srv-1", 9))), ErrRejected, "an entry that does not exist")
+	h.put(1, scheduled("dep", Depreciation, "srv-1", 10))
+	if got := h.view(1).Blockers; got.WithoutAmount != 0 || got.AssetsWithoutComponent != 0 || got.Multiple != MultipleYes {
 		t.Fatalf("%+v", got)
 	}
-	wantErr(t, second(h.r.RecordApproval("ws1", "dc-1", 1, approved)), ErrRejected, "a depreciation that is not known is not zero")
+	if page, err := h.r.Components("ws1", "dc-1", 1, "", 1); err != nil || page[0].ID != "dep" || page[0].Amount != "400000" {
+		t.Fatalf("the depreciation takes the entry's amount: %+v %v", page, err)
+	}
 	if err := h.r.Withdraw("ws1", "dc-1", 1, EnteredInError); err != nil {
 		t.Fatal(err)
 	}
 	h.open(header(2, 10, 0))
-	h.asset(2, Asset{ID: "srv-1", Kind: Server, Method: Depreciation, Acquisition: "20000000"})
-	h.asset(2, Asset{ID: "rack-1", Kind: FacilityRoom, Method: Lease})
-	h.put(2, cost("fee", Facility, "200000"), on(cost("lease", Lease, "300000"), "rack-1", ""), on(power("p1", "100000", Measured, 10), "", "fee"), on(power("p2", "150000", Estimated, 10), "srv-1", ""),
-		cost("lic", Licence, "100000"), on(cost("ops", Operations, "50000"), "srv-1", ""), on(cost("ops2", Operations, ""), "", "lease"), on(cost("dep", Depreciation, "400000"), "srv-1", ""))
+	h.asset(2, Asset{ID: "srv-1"})
+	h.asset(2, Asset{ID: "rack-1"})
+	h.put(2, cost("fee", Facility, "200000"), scheduled("lease", Lease, "rack-1", 10), on(power("p1", "100000", Measured, 10), "", "fee"), on(power("p2", "150000", Estimated, 10), "srv-1", ""),
+		cost("lic", Licence, "100000"), on(cost("ops", Operations, "50000"), "srv-1", ""), on(cost("ops2", Operations, ""), "", "lease"), scheduled("dep", Depreciation, "srv-1", 10))
 	h.basis(2, Basis{ID: "basis-1", Measure: ReservedCapacity, Capacity: "100", Targets: []Target{{ID: "spare", Bearer: MSP, Weight: "20", Idle: true}, {ID: "org-b", Bearer: Organization, Weight: "20.0"}, {ID: "org-a", Bearer: Organization, Weight: "60"}}})
 	h.clock.advance(time.Hour)
 	h.record(2)
 	view := h.view(2)
-	want := "total=1200000 assets=2 included=1/1 prices=1/1 pool=300000 idle=240000 bearer/msp=240000 bearer/organization=960000 grade/estimated=150000 " +
+	want := "total=1200000 assets=2 included=1/1 prices=2/0 pool=300000 idle=240000 bearer/msp=240000 bearer/organization=960000 grade/estimated=150000 " +
 		"kind/depreciation=400000 kind/facility=200000 kind/lease=300000 kind/licence=100000 kind/operations=50000 kind/power=150000"
 	if got := flat(view.Figures); got != want {
 		t.Fatalf("\n got %s\nwant %s", got, want)
@@ -143,7 +151,7 @@ func TestRecordingAnApproval(t *testing.T) {
 	}
 	for name, write := range map[string]func() error{
 		"an asset": func() error {
-			return second(h.r.PutAsset("ws1", "dc-1", 1, Asset{ID: "a", Kind: Server, Method: Lease}))
+			return second(h.r.PutAsset("ws1", "dc-1", 1, Asset{ID: "a"}))
 		},
 		"a component": func() error { return second(h.r.PutComponent("ws1", "dc-1", 1, cost("more", Licence, "1"))) },
 	} {
@@ -256,11 +264,12 @@ func TestQuantaTotalsAndBounds(t *testing.T) {
 	h.basis(2, shares("1", "1"))
 	wantErr(t, second(h.r.RecordApproval("ws1", "dc-1", 2, approved)), ErrLimit, "a total that the profile cannot hold has no multiple to judge")
 	h.open(header(3, 12, 0))
-	h.asset(3, Asset{ID: "s", Kind: Server, Method: Lease})
-	h.put(3, cost("a", Operations, "499"), cost("b", Licence, "400"), change(cost("l", Lease, "99"), func(c *Component) { c.Asset = "s" }), change(cost("o", Operations, "1"), func(c *Component) { c.Asset = "s" }))
+	h.enrol(recordOf("s", Server, Lease, "999", entryOf(12, "99")))
+	h.asset(3, Asset{ID: "s"})
+	h.put(3, cost("a", Operations, "499"), cost("b", Licence, "400"), scheduled("l", Lease, "s", 12), change(cost("o", Operations, "1"), func(c *Component) { c.Asset = "s" }))
 	h.basis(3, shares("1", "1"))
 	h.record(3)
-	if got := flat(h.view(3).Figures); got != "total=999 assets=1 included=0/0 prices=0/1 pool=899 bearer/organization=999 kind/lease=99 kind/licence=400 kind/operations=500" || h.assetSums(3) != "s=100" {
+	if got := flat(h.view(3).Figures); got != "total=999 assets=1 included=0/0 prices=1/0 pool=899 bearer/organization=999 kind/lease=99 kind/licence=400 kind/operations=500" || h.assetSums(3) != "s=100" {
 		t.Fatal(got)
 	}
 	tight, err := decimal.NewProfile(decimal.ProfileSpec{ID: "tight", Revision: "1", InputIntegerDigits: 3, InputScale: 4, ResultIntegerDigits: 3, ResultScale: 4, IntermediateDigits: 7})
@@ -320,8 +329,9 @@ func TestOverlapStandingAndCounting(t *testing.T) {
 	if _, sequence := h.counting(10); sequence != 3 {
 		t.Fatalf("repeats and refusals do not move the number: %d", sequence)
 	}
-	h.asset(1, Asset{ID: "a", Kind: Server, Method: Lease})
-	h.put(1, change(cost("l", Lease, "0"), func(c *Component) { c.Asset = "a" }))
+	h.enrol(recordOf("a", Server, Lease, "0", entryOf(10, "0")))
+	h.asset(1, Asset{ID: "a"})
+	h.put(1, scheduled("l", Lease, "a", 10))
 	h.record(1)
 	h.record(1)
 	counted, err := h.r.Counting("ws1", "dc-1", from.In(time.FixedZone("kst", 9*3600)), to)
@@ -553,18 +563,19 @@ func TestRefusalsAreFixedValuesAndTheSourceOnlyAdds(t *testing.T) {
 			}
 		}
 	}
-	if scanned != 4 {
+	if scanned != 5 {
 		t.Fatalf("scanned %d source files", scanned)
 	}
 }
 
 func TestAVersionAtItsLimits(t *testing.T) {
-	h := newHarness(t, func(l *Limits) { l.Assets, l.Components, l.Targets, l.Page = 300, 900, 200, 50 })
+	h := newHarness(t, func(l *Limits) { l.Assets, l.Components, l.Targets, l.Page, l.Registered = 300, 900, 200, 50, 300 })
 	h.open(header(1, 10, 0))
 	for index := 0; index < 300; index++ {
 		id := fmt.Sprintf("a%03d", index)
-		h.asset(1, Asset{ID: id, Kind: Server, Method: Depreciation, Acquisition: "5000"})
-		h.put(1, change(cost("d"+id, Depreciation, "100"), func(c *Component) { c.Asset = id }), change(cost("o"+id, Operations, "10.5"), func(c *Component) { c.Asset = id }), change(cost("p"+id, Licence, "1"), func(c *Component) { c.Asset = id }))
+		h.enrol(recordOf(id, Server, Depreciation, "5000", entryOf(10, "100")))
+		h.asset(1, Asset{ID: id})
+		h.put(1, scheduled("d"+id, Depreciation, id, 10), change(cost("o"+id, Operations, "10.5"), func(c *Component) { c.Asset = id }), change(cost("p"+id, Licence, "1"), func(c *Component) { c.Asset = id }))
 	}
 	made := Basis{ID: "b", Measure: ReservedCapacity, Capacity: "200"}
 	for index := 0; index < 200; index++ {

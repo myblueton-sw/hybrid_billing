@@ -12,13 +12,13 @@ func change[T any](base T, apply func(*T)) T {
 }
 
 func TestAssets(t *testing.T) {
-	h := newHarness(t, nil)
+	h := newHarness(t, func(l *Limits) { l.Registered = 12 })
 	h.open(header(1, 10, 0))
-	good := Asset{ID: "srv-1", Kind: Server, Method: Depreciation, Acquisition: "20000000"}
+	h.enrol(recordOf("srv-1", Server, Depreciation, "20000000", entryOf(10, "400000")))
+	good := Asset{ID: "srv-1"}
 	for name, apply := range map[string]func(*Asset){
-		"identifier": func(a *Asset) { a.ID = "" }, "kind": func(a *Asset) { a.Kind = "rack" }, "no kind": func(a *Asset) { a.Kind = "" }, "a method that is another kind": func(a *Asset) { a.Method = Facility },
-		"no method": func(a *Asset) { a.Method = "" }, "a negative price": func(a *Asset) { a.Acquisition = "-1" }, "a negative zero": func(a *Asset) { a.Acquisition = "-0" },
-		"a price that is no number": func(a *Asset) { a.Acquisition = "free" }, "a price with an exponent": func(a *Asset) { a.Acquisition = "2e7" }, "a price finer than the profile reads": func(a *Asset) { a.Acquisition = "1.23456" },
+		"identifier": func(a *Asset) { a.ID = "" }, "a stated kind": func(a *Asset) { a.Kind = Server }, "a stated method": func(a *Asset) { a.Method = Depreciation },
+		"a stated acquisition": func(a *Asset) { a.Acquisition = "20000000" },
 	} {
 		before := h.r.dump()
 		wantErr(t, second(h.r.PutAsset("ws1", "dc-1", 1, change(good, apply))), ErrInvalid, name)
@@ -42,28 +42,49 @@ func TestAssets(t *testing.T) {
 		wantErr(t, second(h.r.Shares(c.ws, c.pool, c.number, "", 1)), c.want, "shares")
 		wantErr(t, second(h.r.AssetSums(c.ws, c.pool, c.number, "", 1)), c.want, "asset sums")
 	}
-	wantErr(t, second(h.r.PutAsset("ws1", "dc-1", 9, change(good, func(a *Asset) { a.Kind = "" }))), ErrInvalid, "malformed before the version is looked up")
+	wantErr(t, second(h.r.PutAsset("ws1", "dc-1", 9, change(good, func(a *Asset) { a.Kind = Server }))), ErrInvalid, "malformed before the version is looked up")
+	if _, err := h.r.RegisterAsset("ws1", recordOf("pending", Server, Lease, "10", entryOf(10, "1")), "author-1"); err != nil {
+		t.Fatal(err)
+	}
+	other := recordOf("elsewhere", Server, Lease, "10", entryOf(10, "1"))
+	other.Pool = "dc-2"
+	h.enrol(other)
+	dollars := recordOf("dollars", Server, Lease, "10", entryOf(10, "1"))
+	dollars.Currency = "USD"
+	h.enrol(dollars)
+	if _, err := h.r.RegisterAsset("ws2", recordOf("theirs", Server, Lease, "10", entryOf(10, "1")), "author-1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.r.ApproveAsset("ws2", "theirs", 1, "approver-1"); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		id   string
+		want error
+	}{"an asset that is not registered": {"srv-9", ErrRejected}, "an asset not yet approved": {"pending", ErrRejected}, "an asset of another workspace": {"theirs", ErrRejected},
+		"an asset of another pool": {"elsewhere", ErrOtherPool}, "an asset in another currency": {"dollars", ErrRejected}} {
+		before := h.r.dump()
+		wantErr(t, second(h.r.PutAsset("ws1", "dc-1", 1, Asset{ID: c.id})), c.want, name)
+		h.unchanged(before, name)
+	}
 	h.asset(1, good)
 	h.clock.advance(time.Hour)
 	before := h.r.dump()
 	h.asset(1, good)
-	for name, apply := range map[string]func(*Asset){
-		"kind": func(a *Asset) { a.Kind = GPU }, "method": func(a *Asset) { a.Method = Lease }, "price": func(a *Asset) { a.Acquisition = "1" },
-		"the spelling of the price": func(a *Asset) { a.Acquisition = "20000000.0" }, "no price": func(a *Asset) { a.Acquisition = "" },
-	} {
-		wantErr(t, second(h.r.PutAsset("ws1", "dc-1", 1, change(good, apply))), ErrConflict, name)
-	}
-	h.unchanged(before, "repeats and conflicts")
+	h.unchanged(before, "a repeat")
 	for index, kind := range []AssetKind{GPU, Storage, Network, FacilityRoom, OtherAsset} {
-		h.asset(1, Asset{ID: fmt.Sprintf("a%d", index), Kind: kind, Method: Lease})
+		id := fmt.Sprintf("a%d", index)
+		h.enrol(recordOf(id, kind, Lease, "10", entryOf(10, "1")))
+		h.asset(1, Asset{ID: id})
 	}
+	h.enrol(recordOf("a9", Server, Lease, "10", entryOf(10, "1")))
 	before = h.r.dump()
-	wantErr(t, second(h.r.PutAsset("ws1", "dc-1", 1, Asset{ID: "a9", Kind: Server, Method: Lease})), ErrLimit, "a seventh asset")
-	wantErr(t, second(h.r.PutAsset("ws1", "dc-1", 1, change(good, func(a *Asset) { a.Kind = GPU }))), ErrConflict, "a conflict before no room")
+	wantErr(t, second(h.r.PutAsset("ws1", "dc-1", 1, Asset{ID: "a9"})), ErrLimit, "a seventh asset")
+	wantErr(t, second(h.r.PutAsset("ws1", "dc-1", 1, Asset{ID: "elsewhere"})), ErrOtherPool, "rejected before no room")
 	h.unchanged(before, "the limit of assets")
 	page, err := h.r.Assets("ws1", "dc-1", 1, "a1", 4)
-	if err != nil || len(page) != 4 || page[0].ID != "a2" || page[3] != good {
-		t.Fatalf("%+v %v", page, err)
+	if err != nil || len(page) != 4 || page[0] != (Asset{ID: "a2", Kind: Network, Method: Lease, Acquisition: "10"}) || page[3] != (Asset{ID: "srv-1", Kind: Server, Method: Depreciation, Acquisition: "20000000"}) {
+		t.Fatalf("kind, method and acquisition come from the register: %+v %v", page, err)
 	}
 	if err := h.r.Withdraw("ws1", "dc-1", 1, ByOperator); err != nil {
 		t.Fatal(err)
@@ -73,6 +94,7 @@ func TestAssets(t *testing.T) {
 	}
 	h2 := newHarness(t, nil)
 	h2.open(header(1, 10, 0))
+	h2.enrol(recordOf("srv-1", Server, Depreciation, "20000000", entryOf(10, "400000")))
 	if err := h2.r.Withdraw("ws1", "dc-1", 1, ByOperator); err != nil {
 		t.Fatal(err)
 	}
@@ -86,8 +108,10 @@ func TestComponents(t *testing.T) {
 	h := newHarness(t, nil)
 	h.open(header(1, 10, 0))
 	from, to := month(10)
-	h.asset(1, Asset{ID: "srv-1", Kind: Server, Method: Depreciation})
-	h.asset(1, Asset{ID: "rack-1", Kind: FacilityRoom, Method: Lease})
+	h.enrol(recordOf("srv-1", Server, Depreciation, "20000000", entryOf(10, "400000"), entryOf(11, "400000")))
+	h.enrol(recordOf("rack-1", FacilityRoom, Lease, "3600000", entryOf(10, "300000")))
+	h.asset(1, Asset{ID: "srv-1"})
+	h.asset(1, Asset{ID: "rack-1"})
 	h.put(1, cost("fee", Facility, "200000"))
 	meter := power("p1", "100000", Measured, 10)
 	malformed := map[string]Component{
@@ -102,13 +126,18 @@ func TestComponents(t *testing.T) {
 		"an amount with five places":           cost("x", Facility, "0.00001"),
 		"an amount beyond the profile":         cost("x", Facility, "1000000000000"),
 		"a malformed asset":                    change(cost("x", Facility, "1"), func(c *Component) { c.Asset = "srv 1" }),
-		"a depreciation without an asset":      cost("x", Depreciation, "1"),
-		"a lease without an asset":             cost("x", Lease, "1"),
+		"a depreciation without an asset":      scheduled("x", Depreciation, "", 10),
+		"a lease without an asset":             scheduled("x", Lease, "", 10),
+		"a depreciation with an amount":        change(scheduled("x", Depreciation, "srv-1", 10), func(c *Component) { c.Amount = "400000" }),
+		"a depreciation without an entry":      change(scheduled("x", Depreciation, "srv-1", 10), func(c *Component) { c.Entry = time.Time{} }),
+		"a lease without an entry":             change(scheduled("x", Lease, "rack-1", 10), func(c *Component) { c.Entry = time.Time{} }),
+		"an entry with a fraction":             change(scheduled("x", Depreciation, "srv-1", 10), func(c *Component) { c.Entry = from.Add(time.Millisecond) }),
+		"an entry on another kind":             change(cost("x", Operations, "1"), func(c *Component) { c.Entry = from }),
 		"a malformed container":                change(cost("x", Licence, "1"), func(c *Component) { c.IncludedIn = "a b" }),
 		"included in itself":                   change(cost("x", Licence, "1"), func(c *Component) { c.IncludedIn = "x" }),
 		"a facility fee that is included":      change(cost("x", Facility, "1"), func(c *Component) { c.IncludedIn = "fee" }),
-		"a depreciation that is included":      change(cost("x", Depreciation, "1"), func(c *Component) { c.Asset, c.IncludedIn = "srv-1", "fee" }),
-		"a lease that is included":             change(cost("x", Lease, "1"), func(c *Component) { c.Asset, c.IncludedIn = "rack-1", "fee" }),
+		"a depreciation that is included":      change(scheduled("x", Depreciation, "srv-1", 10), func(c *Component) { c.IncludedIn = "fee" }),
+		"a lease that is included":             change(scheduled("x", Lease, "rack-1", 10), func(c *Component) { c.IncludedIn = "fee" }),
 		"power without a model":                cost("x", PowerCost, "1"),
 		"a model on another kind":              change(cost("x", Operations, "1"), func(c *Component) { c.Power = meter.Power }),
 		"a grade":                              change(meter, func(c *Component) { c.Power = &Power{Grade: "guessed", Source: "m", PUE: "1.2", From: from, To: to} }),
@@ -137,8 +166,11 @@ func TestComponents(t *testing.T) {
 	}
 	rejected := map[string]Component{
 		"an asset that does not exist":      change(cost("x", Operations, "1"), func(c *Component) { c.Asset = "srv-9" }),
-		"a depreciation for a leased asset": change(cost("x", Depreciation, "1"), func(c *Component) { c.Asset = "rack-1" }),
-		"a lease for a depreciated asset":   change(cost("x", Lease, "1"), func(c *Component) { c.Asset = "srv-1" }),
+		"a depreciation for a leased asset": scheduled("x", Depreciation, "rack-1", 10),
+		"a lease for a depreciated asset":   scheduled("x", Lease, "srv-1", 10),
+		"a depreciation of no asset here":   scheduled("x", Depreciation, "srv-9", 10),
+		"an entry of another period":        scheduled("x", Depreciation, "srv-1", 11),
+		"an entry that does not exist":      scheduled("x", Depreciation, "srv-1", 9),
 		"a model that starts before the version": change(meter, func(c *Component) {
 			c.Power = &Power{Grade: Measured, Source: "m", PUE: "1.2", From: from.Add(-time.Second), To: to}
 		}),
@@ -153,8 +185,8 @@ func TestComponents(t *testing.T) {
 		h.unchanged(before, name)
 		wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 9, spec)), ErrNotFound, name+" for a version that does not exist")
 	}
-	dep := change(cost("dep", Depreciation, "400000"), func(c *Component) { c.Asset = "srv-1" })
-	lease := change(cost("lease", Lease, "300000"), func(c *Component) { c.Asset = "rack-1" })
+	dep := scheduled("dep", Depreciation, "srv-1", 10)
+	lease := scheduled("lease", Lease, "rack-1", 10)
 	h.put(1, dep, lease, cost("lic", Licence, "100000"), change(cost("ops", Operations, "50000"), func(c *Component) { c.Asset = "srv-1" }))
 	for name, spec := range map[string]Component{
 		"a second depreciation of an asset": change(dep, func(c *Component) { c.ID = "dep-2" }),
@@ -230,9 +262,8 @@ func TestComponents(t *testing.T) {
 	if _, err := fine.PutComponent("ws1", "dc-1", 1, cost("x", Operations, "0.0001")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fine.PutAsset("ws1", "dc-1", 1, Asset{ID: "a", Kind: Server, Method: Lease, Acquisition: "0.000001"}); err != nil {
-		t.Fatalf("a price is bound by the profile only: %v", err)
-	}
+	wantErr(t, second(fine.RegisterAsset("ws1", recordOf("a", Server, Lease, "0.00001", entryOf(10, "0")), "author-1")), ErrInvalid, "an acquisition of five places under a profile that reads six")
+	wantErr(t, second(fine.RegisterAsset("ws1", recordOf("a", Server, Lease, "1", entryOf(10, "0.00001")), "author-1")), ErrInvalid, "an entry of five places under a profile that reads six")
 	before = h.r.dump()
 	wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, cost("c13", Operations, "1"))), ErrLimit, "a thirteenth component")
 	wantErr(t, second(h.r.PutComponent("ws1", "dc-1", 1, change(cost("c13", Operations, "1"), func(c *Component) { c.Asset = "srv-9" }))), ErrRejected, "rejected before no room")

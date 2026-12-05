@@ -14,6 +14,8 @@ type asset struct {
 	spec      Asset
 	print     string
 	component bool
+	holder    *holding
+	revision  int
 }
 
 type component struct {
@@ -21,6 +23,7 @@ type component struct {
 	print  string
 	amount decimal.Decimal
 	known  bool
+	cited  *entry
 }
 
 type basis struct {
@@ -64,6 +67,7 @@ type Registry struct {
 	zero       decimal.Decimal
 	one        decimal.Decimal
 	workspaces map[string]map[string]*pool
+	register   map[string]*ledger
 }
 
 func NewRegistry(limits Limits, profile decimal.Profile, clock func() time.Time) (*Registry, error) {
@@ -78,7 +82,7 @@ func NewRegistry(limits Limits, profile decimal.Profile, clock func() time.Time)
 	if err != nil {
 		return nil, ErrInvalid
 	}
-	return &Registry{built: true, limits: limits, profile: profile, clock: clock, zero: zero, one: one, workspaces: map[string]map[string]*pool{}}, nil
+	return &Registry{built: true, limits: limits, profile: profile, clock: clock, zero: zero, one: one, workspaces: map[string]map[string]*pool{}, register: map[string]*ledger{}}, nil
 }
 
 func (r *Registry) enter() bool {
@@ -202,30 +206,39 @@ func (r *Registry) Open(spec Spec) (State, error) {
 
 func (r *Registry) PutAsset(workspaceID, name string, number int, spec Asset) (State, error) {
 	defer r.leave()
-	if !r.enter() || !validID(workspaceID) || !validID(name) || number < 1 || !validID(spec.ID) || !spec.Kind.known() || (spec.Method != Depreciation && spec.Method != Lease) {
-		return "", ErrInvalid
-	}
-	if _, parsed := r.number(spec.Acquisition); spec.Acquisition != "" && !parsed {
+	if !r.enter() || !validID(workspaceID) || !validID(name) || number < 1 || !validID(spec.ID) || spec.Kind != "" || spec.Method != "" || spec.Acquisition != "" {
 		return "", ErrInvalid
 	}
 	held := r.find(workspaceID, name, number)
 	if held == nil {
 		return "", ErrNotFound
 	}
-	print := join(string(spec.Kind), string(spec.Method), spec.Acquisition)
 	if earlier := held.assets[spec.ID]; earlier != nil {
-		if earlier.print != print {
-			return "", ErrConflict
+		if held.state == Draft && earlier.holder.approved != nil && earlier.holder.approved.number != earlier.revision {
+			stated := earlier.holder.approved
+			earlier.spec.Kind, earlier.spec.Acquisition, earlier.revision = stated.record.Kind, stated.record.Cap, stated.number
+			held.touch(r)
 		}
 		return held.state, nil
 	}
 	if held.state != Draft {
 		return "", ErrRejected
 	}
+	owner := r.holding(workspaceID, spec.ID)
+	if owner == nil || owner.approved == nil {
+		return "", ErrRejected
+	}
+	if owner.identity.Pool != name {
+		return "", ErrOtherPool
+	}
+	if owner.identity.Currency != held.spec.Currency {
+		return "", ErrRejected
+	}
 	if len(held.assets) >= r.limits.Assets {
 		return "", ErrLimit
 	}
-	held.assets[spec.ID] = &asset{spec: spec, print: print}
+	stated := owner.approved.record
+	held.assets[spec.ID] = &asset{spec: Asset{ID: spec.ID, Kind: stated.Kind, Method: stated.Method, Acquisition: stated.Cap}, print: spec.ID, holder: owner, revision: owner.approved.number}
 	held.touch(r)
 	return held.state, nil
 }
@@ -242,13 +255,20 @@ func (r *Registry) shape(spec Component) (*component, bool) {
 		}
 		made.amount, made.known = amount, true
 	}
-	if (spec.Kind == Depreciation || spec.Kind == Lease) && spec.Asset == "" {
+	scheduled := spec.Kind == Depreciation || spec.Kind == Lease
+	if scheduled && (spec.Asset == "" || spec.Amount != "" || spec.Entry.IsZero() || spec.Entry.Round(0).Nanosecond() != 0) || !scheduled && !spec.Entry.IsZero() {
 		return nil, false
+	}
+	if scheduled {
+		made.spec.Entry = spec.Entry.UTC().Round(0)
 	}
 	if spec.IncludedIn != "" && (!validID(spec.IncludedIn) || spec.IncludedIn == spec.ID || (spec.Kind != PowerCost && spec.Kind != Licence && spec.Kind != Operations)) {
 		return nil, false
 	}
 	prints := []string{string(spec.Kind), "=" + spec.Amount, spec.Asset, spec.Evidence, spec.IncludedIn}
+	if scheduled {
+		prints = append(prints, "entry", made.spec.Entry.Format(time.RFC3339))
+	}
 	if (spec.Kind == PowerCost) != (spec.Power != nil) {
 		return nil, false
 	}
@@ -306,6 +326,11 @@ func (r *Registry) PutComponent(workspaceID, name string, number int, spec Compo
 		if owner.spec.Method != spec.Kind || owner.component {
 			return "", ErrRejected
 		}
+		stated := owner.holder.approved.entries[made.spec.Entry.Unix()]
+		if stated == nil || !stated.spec.From.Equal(held.spec.PeriodStart) || !stated.spec.To.Equal(held.spec.PeriodEnd) {
+			return "", ErrRejected
+		}
+		made.cited, made.amount, made.known, made.spec.Amount = stated, stated.amount, true, stated.spec.Amount
 	}
 	if model := made.spec.Power; model != nil && (model.From.Before(held.spec.PeriodStart) || model.To.After(held.spec.PeriodEnd)) {
 		return "", ErrRejected

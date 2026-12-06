@@ -27,6 +27,7 @@ const (
 	ChargeLabelV2  = "marketplace_charge_v2"
 	versionLabel   = "marketplace_version_v1"
 	feeLabel       = "marketplace_fee_v1"
+	payoutLabel    = "marketplace_payout_v1"
 )
 
 const (
@@ -83,6 +84,13 @@ const (
 
 	DispositionOpen     = "open"
 	DispositionRemitted = "remitted"
+	DispositionOffset   = "offset"
+
+	FindingPayoutDiffers            = "payout_differs"
+	FindingPayoutUnrecorded         = "payout_unrecorded"
+	FindingPayoutMemberMissing      = "payout_member_missing"
+	FindingGrossDiffersFromCharges  = "gross_differs_from_charges"
+	FindingRefundDiffersFromCredits = "refund_differs_from_credits"
 
 	RemitPending  = "pending"
 	RemitApproved = "approved"
@@ -252,6 +260,7 @@ type SettlementView struct {
 	Facts       SettlementFacts
 	Judged      string
 	Reasons     []string
+	Findings    []string
 	Received    bool
 	Disposition string
 	Digest      string

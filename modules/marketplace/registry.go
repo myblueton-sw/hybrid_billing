@@ -44,6 +44,8 @@ type settlementRevision struct {
 type settlement struct {
 	revisions []*settlementRevision
 	remits    map[int]*storedRemit
+	member    *payoutClaim
+	offset    *payoutClaim
 }
 
 type stored struct {
@@ -71,6 +73,7 @@ type space struct {
 	transactions map[string]*stored
 	policies     map[policyKey]*storedPolicy
 	fees         map[feeKey]*storedFee
+	payouts      map[string]*storedPayout
 }
 
 type Registry struct {

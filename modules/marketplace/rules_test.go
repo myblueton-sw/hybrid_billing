@@ -116,7 +116,7 @@ func TestSettlementReasonsAndStates(t *testing.T) {
 	other.Agreement = "agr-2"
 	record(t, r, other)
 	base := SettlementFacts{State: SettlementPaid, Currency: "USD", Gross: "100", Fee: "3", Refund: "1", Tax: "2", Hold: "4", Net: "90", Report: "rep", Payout: "pay-1", Received: "90"}
-	if v, _ := r.RecordSettlement("ws", "tx", "s1", 1, base); v.Judged != JudgedConsistent || !v.Received {
+	if v, _ := r.RecordSettlement("ws", "tx", "s1", 1, base); v.Judged != JudgedConsistent || !unrecorded(v) {
 		t.Fatalf("every deduction: %+v", v)
 	}
 	both := base
@@ -148,7 +148,7 @@ func TestSettlementReasonsAndStates(t *testing.T) {
 	if _, err := r.RecordSettlement("ws", "tx", "s1", 3, base); kind(err) != "rejected" {
 		t.Fatalf("a revision beyond the next: %v", err)
 	}
-	if v, err := r.RecordSettlement("ws", "tx", "s1", 1, base); err != nil || !v.Received || v.Revision != 1 {
+	if v, err := r.RecordSettlement("ws", "tx", "s1", 1, base); err != nil || !unrecorded(v) || v.Revision != 1 {
 		t.Fatalf("a repeat: %v %+v", err, v)
 	}
 	if _, err := r.RecordSettlement("ws", "tx", "s1", 1, both); kind(err) != "conflict" {
@@ -157,7 +157,7 @@ func TestSettlementReasonsAndStates(t *testing.T) {
 	fixed := both
 	fixed.Net = "90"
 	fixed.Received = "90"
-	if v, _ := r.RecordSettlement("ws", "tx", "s2", 2, fixed); v.Judged != JudgedConsistent || !v.Received {
+	if v, _ := r.RecordSettlement("ws", "tx", "s2", 2, fixed); v.Judged != JudgedConsistent || !unrecorded(v) {
 		t.Fatalf("a correction judged again: %+v", v)
 	}
 	if _, err := r.Settlement("ws", "tx", "none"); kind(err) != "not_found" {

@@ -106,7 +106,7 @@ func TestANegativeNetIsNeverPaid(t *testing.T) {
 	}
 	zero := reportedFacts("100", "100", "0")
 	zero.State, zero.Payout, zero.Received = SettlementPaid, "pay-2", "0"
-	if z := recordSettlement(t, r, "s2", 1, zero); !z.Received || z.Disposition != "" {
+	if z := recordSettlement(t, r, "s2", 1, zero); !unrecorded(z) || z.Disposition != "" {
 		t.Fatalf("a zero net can be paid: %+v", z)
 	}
 	held := reportedFacts("100", "110", "-9")
@@ -238,7 +238,7 @@ func TestReversalsNegateTheirOriginal(t *testing.T) {
 	recordSettlement(t, q, "s1", 1, short)
 	back := negated(short, "s1", 1)
 	back.State, back.Payout, back.Received = SettlementPaid, "pay-1", "10"
-	if b := recordSettlement(t, q, "r1", 1, back); !b.Received || b.Disposition != "" || b.Facts.Gross != "-100" || b.Facts.Net != "10" {
+	if b := recordSettlement(t, q, "r1", 1, back); !unrecorded(b) || b.Disposition != "" || b.Facts.Gross != "-100" || b.Facts.Net != "10" {
 		t.Fatalf("a reversal of a negative net can be paid: %+v", b)
 	}
 }

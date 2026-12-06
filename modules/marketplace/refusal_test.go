@@ -456,7 +456,7 @@ func TestSettlementForms(t *testing.T) {
 	padded := good
 	padded.Gross = "10.00"
 	v, err := r.RecordSettlement("ws", "tx", "s", 1, padded)
-	if err != nil || v.Facts.Gross != "10" || !v.Received || !v.WrittenAt.Equal(start) {
+	if err != nil || v.Facts.Gross != "10" || !unrecorded(v) || !v.WrittenAt.Equal(start) {
 		t.Fatalf("canonical: %v %+v", err, v)
 	}
 	expected := SettlementFacts{State: SettlementExpected, Currency: "USD", Gross: "1", Fee: "0", Refund: "0", Tax: "0", Hold: "0", Net: "1"}

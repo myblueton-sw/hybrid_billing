@@ -79,7 +79,7 @@ func TestPayoutsOfAnotherProvider(t *testing.T) {
 	record(t, r, gcp)
 	paid := SettlementFacts{State: SettlementPaid, Currency: "USD", Gross: "10", Fee: "1", Refund: "0", Tax: "0", Hold: "0", Net: "9", Report: "rep", Payout: "pay", Received: "9"}
 	r.RecordSettlement("ws", "tx", "s1", 1, paid)
-	if v, _ := r.RecordSettlement("ws", "tx-g", "s1", 1, paid); !v.Received {
+	if v, _ := r.RecordSettlement("ws", "tx-g", "s1", 1, paid); !unrecorded(v) {
 		t.Fatalf("another provider's payout: %+v", v)
 	}
 	reported := paid

@@ -62,10 +62,10 @@ func TestTheSettlementOfTheExample(t *testing.T) {
 	record(t, r2, deal("tx-r", RoleReseller, ChannelMarketplace, TypeChannelPrivate, CollectorMSP))
 	paid := short
 	paid.Received = "776"
-	if v, err = r2.RecordSettlement("ws", "tx-r", "set-1", 1, paid); err != nil || !v.Received || v.Judged != JudgedConsistent {
+	if v, err = r2.RecordSettlement("ws", "tx-r", "set-1", 1, paid); err != nil || !unrecorded(v) || v.Judged != JudgedConsistent {
 		t.Fatalf("paid: %v %+v", err, v)
 	}
-	if got, _ := r2.Settlement("ws", "tx-r", "set-1"); !got.Received || got.Facts.Net != "776" || got.Facts.Fee != "24" || got.Facts.Gross != "800" {
+	if got, _ := r2.Settlement("ws", "tx-r", "set-1"); !unrecorded(got) || got.Facts.Net != "776" || got.Facts.Fee != "24" || got.Facts.Gross != "800" {
 		t.Fatalf("read back: %+v", got)
 	}
 }

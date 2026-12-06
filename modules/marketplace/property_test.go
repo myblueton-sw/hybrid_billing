@@ -935,7 +935,7 @@ func TestRandomSettlementsAndReversalsAgainstAReference(t *testing.T) {
 		if label == "marketplace_settlement_v2" {
 			fields = append(fields, "", f.Month, "", "0")
 		}
-		if v.Judged != wantJudged || v.Received != (f.State == SettlementPaid && wantJudged == JudgedConsistent) || v.Digest != printed(fields...) ||
+		if v.Judged != wantJudged || v.Received || (len(v.Findings) == 1) != (f.State == SettlementPaid) || v.Digest != printed(fields...) ||
 			(v.Disposition == DispositionOpen) != (net.Sign() < 0) {
 			t.Fatalf("round %d: %+v want %s", round, v, wantJudged)
 		}
@@ -981,3 +981,78 @@ func TestRandomSettlementsAndReversalsAgainstAReference(t *testing.T) {
 }
 
 func pick(rng *rand.Rand, options ...string) string { return options[rng.Intn(len(options))] }
+
+func TestRandomPayoutsAgainstAReference(t *testing.T) {
+	rng := rand.New(rand.NewSource(2136))
+	seen := map[string]int{}
+	text := func(value *big.Rat) string { return value.FloatString(4) }
+	for round := 0; round < 300; round++ {
+		r := settlementRegistry(t)
+		reference := new(big.Rat)
+		members, clawbacks := []PayoutEntry{}, []PayoutEntry{}
+		for index := 0; index < 1+rng.Intn(4); index++ {
+			net := new(big.Rat).Add(rat(randomAmount(rng)), rat("0.0001"))
+			fee := rat(randomAmount(rng))
+			id := fmt.Sprintf("m%d", index)
+			recordSettlement(t, r, id, 1, paidFacts(text(new(big.Rat).Add(net, fee)), text(fee), text(net), "pay"))
+			members = append(members, entry(id, 1, text(net)))
+			reference.Add(reference, net)
+		}
+		for index := 0; index < rng.Intn(4); index++ {
+			owed := new(big.Rat).Add(rat(randomAmount(rng)), rat("0.0001"))
+			gross := rat(randomAmount(rng))
+			id := fmt.Sprintf("c%d", index)
+			recordSettlement(t, r, id, 1, reportedFacts(text(gross), text(new(big.Rat).Add(gross, owed)), text(new(big.Rat).Neg(owed))))
+			clawbacks = append(clawbacks, entry(id, 1, text(owed)))
+			reference.Sub(reference, owed)
+		}
+		amount := new(big.Rat).Set(reference)
+		if rng.Intn(3) == 0 {
+			amount.Add(amount, rat(pick(rng, "0.0001", "-0.0001", "1", "-1")))
+		}
+		if amount.Sign() < 0 {
+			amount.SetInt64(0)
+		}
+		differs := amount.Cmp(reference) != 0
+		if rng.Intn(4) == 0 {
+			bad := append([]PayoutEntry{}, members...)
+			index := rng.Intn(len(bad))
+			bad[index].Amount = text(new(big.Rat).Add(rat(bad[index].Amount), rat(pick(rng, "0.0001", "1"))))
+			if _, err := r.RecordPayout("ws", payout("pay", text(amount), bad, clawbacks)); kind(err) != "invalid" {
+				t.Fatalf("round %d mismatched member: %v", round, err)
+			}
+			seen["mismatch"]++
+		}
+		rng.Shuffle(len(members), func(a, b int) { members[a], members[b] = members[b], members[a] })
+		v, err := r.RecordPayout("ws", payout("pay", text(amount), members, clawbacks))
+		if err != nil || rat(v.Expected).Cmp(reference) != 0 || (v.Judged == JudgedHeld) != differs || (len(v.Findings) == 1) != differs {
+			t.Fatalf("round %d: %v %+v want %s", round, err, v, reference.FloatString(8))
+		}
+		for _, e := range v.Payout.Members {
+			if s := view(t, r, e.Settlement); s.Received == differs {
+				t.Fatalf("round %d member %s: %+v", round, e.Settlement, s)
+			}
+		}
+		for _, e := range v.Payout.Clawbacks {
+			if s := view(t, r, e.Settlement); (s.Disposition == DispositionOffset) == differs {
+				t.Fatalf("round %d clawback %s: %+v", round, e.Settlement, s)
+			}
+		}
+		if differs {
+			seen["differs"]++
+		} else {
+			seen["consistent"]++
+		}
+		if reference.Sign() < 0 {
+			seen["negative"]++
+		}
+		if len(clawbacks) > 0 {
+			seen["clawbacks"]++
+		}
+	}
+	for key, floor := range map[string]int{"differs": 60, "consistent": 120, "mismatch": 40, "clawbacks": 150, "negative": 10} {
+		if seen[key] < floor {
+			t.Errorf("%s reached %d times", key, seen[key])
+		}
+	}
+}

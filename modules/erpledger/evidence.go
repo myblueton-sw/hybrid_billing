@@ -25,3 +25,16 @@ func (r *Registry) SurveyOf(workspace, connection, customer, period string) (Sur
 	}
 	return *s.surveys[surveyKey{connection, customer, period}], nil
 }
+
+func (r *Registry) AnchorOf(workspace, id string) (Anchor, error) {
+	if !validID(workspace) || !validID(id) {
+		return Anchor{}, ErrInvalid
+	}
+	r.enter()
+	defer r.leave()
+	s := r.workspaces[workspace]
+	if s == nil || s.anchors[id] == nil {
+		return Anchor{}, ErrNotFound
+	}
+	return copyAnchor(*s.anchors[id]), nil
+}

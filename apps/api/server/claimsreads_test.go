@@ -2,7 +2,9 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -260,5 +262,51 @@ func TestClaimsReadsArePinnedInTheDocument(t *testing.T) {
 			!strings.Contains(get["x-scope"].(string), "same body") || get["x-detail-bounds"] == "" || len(responses) != 6 || responses["404"] == nil {
 			t.Errorf("%s: %v", path, get)
 		}
+	}
+}
+
+func TestTheListReadsArePaged(t *testing.T) {
+	f := setup(t, SeedSample).ready()
+	reader := f.as(AdminLogin)
+	apps := []claims.Application{}
+	for index := range claimsPage + 50 {
+		id := fmt.Sprintf("u-%03d", index)
+		apps = append(apps, claimsNorthUsage(id, "line-"+id, ""))
+	}
+	claimsReserved(t, f, false, apps...)
+	base := "/claims/coverage?contract=" + claimsNorth + "&component=cloud-usage&instance=" + claimsInstance
+	first := pricingGet(f, reader, base)
+	rows := first.body["applications"].([]any)
+	if first.status != 200 || len(rows) != claimsPage || first.body["next"] != "u-099" || rows[0].(map[string]any)["application"].(map[string]any)["id"] != "u-000" {
+		t.Fatalf("first page %d %v", first.status, first.body["next"])
+	}
+	second := pricingGet(f, reader, base+"&after=u-099")
+	if rows := second.body["applications"].([]any); second.status != 200 || len(rows) != 50 || second.body["next"] != nil ||
+		rows[0].(map[string]any)["application"].(map[string]any)["id"] != "u-100" {
+		t.Fatalf("second page %d %s", second.status, second.raw)
+	}
+	for name, path := range map[string]string{
+		"an unknown row":      base + "&after=u-999",
+		"a repeated after":    base + "&after=u-001&after=u-002",
+		"an empty after":      base + "&after=",
+		"after on a detail":   "/claims/contracts/" + claimsNorth + "?after=x",
+		"an unknown external": "/claims/externals?contract=" + claimsNorth + "&after=x-none",
+	} {
+		f.code(t, name, pricingGet(f, reader, path), 422, string(commands.InvalidRequest))
+	}
+	if got := pricingGet(f, reader, "/claims/holds?contract="+claimsNorth+"&after=h-none"); got.status != 200 || got.body["next"] != nil {
+		t.Fatal(got.raw)
+	}
+	list := []string{"a", "c", "e"}
+	for after, want := range map[string]string{"": "a,c,e", "b": "c,e", "c": "e", "e": "", "z": ""} {
+		r := httptest.NewRequest("GET", "/claims/holds?after="+after, nil)
+		got, _, err := claimsPaged(r, list, func(row string) string { return row }, true)
+		if err != nil || strings.Join(got, ",") != want {
+			t.Errorf("after %q: %v %v", after, got, err)
+		}
+	}
+	r := httptest.NewRequest("GET", "/claims/coverage?after=b", nil)
+	if _, _, err := claimsPaged(r, list, func(row string) string { return row }, false); err == nil {
+		t.Fatal("an unordered list with an unknown cursor")
 	}
 }

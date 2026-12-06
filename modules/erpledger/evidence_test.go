@@ -50,3 +50,18 @@ func TestPreparationEvidenceReadsValidateAndIsolateKeys(t *testing.T) {
 		expect(t, "survey key", second(f.r.SurveyOf(tc.ws, tc.conn, tc.customer, tc.period)), tc.want)
 	}
 }
+
+func TestAnAnchorReadIsACopyWithinItsWorkspace(t *testing.T) {
+	f := newFixture(t)
+	must(f.r.Anchor("w1", Anchor{ID: "c", Connection: "api", Kind: AnchorContract, External: "C", Customer: "acme", Sources: []string{"s3"}}, human("a")))
+	got := must(f.r.AnchorOf("w1", "c"))
+	got.Sources[0] = "tampered"
+	if again := must(f.r.AnchorOf("w1", "c")); again.Customer != "acme" || again.Connection != "api" || again.Sources[0] != "s3" {
+		t.Fatal(again)
+	}
+	for _, tc := range []struct{ ws, id string }{{"w2", "c"}, {"w1", "d"}, {"", "c"}, {"w1", ""}} {
+		if _, err := f.r.AnchorOf(tc.ws, tc.id); err == nil {
+			t.Fatalf("%+v", tc)
+		}
+	}
+}

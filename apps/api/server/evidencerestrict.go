@@ -90,7 +90,7 @@ func (c chargeRater) Rate(result []byte, rows []normalize.OutRow, bound evidence
 	if err := json.Unmarshal(result, &envelope); err != nil {
 		return nil, err
 	}
-	labelled := envelope.Schema == chargeFormulaSchema || len(envelope.Input.Formulas) > 0 || envelope.Schema == chargeFXSchema || envelope.Input.FX != nil
+	labelled := envelope.Schema == chargeFormulaSchema || len(envelope.Input.Formulas) > 0 || envelope.Schema == chargeFXSchema || envelope.Input.FX != nil || envelope.Schema == chargeBillingSchema || candidateSchema(envelope.Input) == chargeBillingSchema
 	if (envelope.Input.FX == nil) != (envelope.FXResult == nil) || labelled && envelope.Schema != candidateSchema(envelope.Input) {
 		return nil, errCandidateInvalid
 	}

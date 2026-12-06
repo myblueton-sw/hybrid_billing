@@ -167,8 +167,8 @@ func TestABillingCaptureDerivesItsBindingFromTheLink(t *testing.T) {
 	w.s.domain.Lock()
 	_, err := w.s.financialEvidenceLocked(SampleWorkspace, "request", "c-dec", candidate.Digest)
 	w.s.domain.Unlock()
-	if !errors.Is(err, errCandidateInvalid) {
-		t.Fatalf("a v10 candidate reached the charge subject before step 8b: %v", err)
+	if errors.Is(err, errCandidateInvalid) || errors.Is(err, errCandidateConflict) {
+		t.Fatalf("the charge subject refuses a current v10 candidate: %v", err)
 	}
 
 	jan := w.run(t, "run-jan", "acct-a", "2027-01", "2027-01-01", "2027-02-01")

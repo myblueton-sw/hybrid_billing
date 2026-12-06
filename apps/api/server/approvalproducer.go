@@ -100,6 +100,7 @@ type chargeCandidates struct {
 	formulas candidateFormulas
 	fx       candidateFX
 	retired  func(workspace, snapshot string) bool
+	billing  func(in chargeInput, envelope []byte) error
 }
 
 func candidateText(v reflect.Value, remaining *int) bool {
@@ -539,4 +540,33 @@ func inclusionOverlap(spec pricingpolicy.Spec) bool {
 	}
 	_, err = rating.Compile(profile, spec.Limits, spec.Policy)
 	return errors.Is(err, rating.ErrInclusionOverlap)
+}
+
+func candidateAmount(profileName decimal.ProfileSpec, value string) (string, bool, error) {
+	profile, err := decimal.NewProfile(profileName)
+	if err != nil {
+		return "", false, err
+	}
+	parsed, err := decimal.Parse(profile, value)
+	if err != nil {
+		return "", false, errCandidateInvalid
+	}
+	return parsed.String(), parsed.Sign() < 0, nil
+}
+
+func candidateAmountAdd(profileName decimal.ProfileSpec, a, b string) (string, error) {
+	profile, err := decimal.NewProfile(profileName)
+	if err != nil {
+		return "", err
+	}
+	x, e1 := decimal.Parse(profile, a)
+	y, e2 := decimal.Parse(profile, b)
+	if e1 != nil || e2 != nil {
+		return "", errCandidateInvalid
+	}
+	out, err := decimal.Add(profile, x, y)
+	if err != nil {
+		return "", err
+	}
+	return out.String(), nil
 }

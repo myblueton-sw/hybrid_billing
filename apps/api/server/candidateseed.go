@@ -46,6 +46,7 @@ func (s *Server) newChargeProducer(settings AccessSettings, scanner, seed string
 	p.candidates.formulas = formulaCandidates{s: s}
 	p.candidates.fx = fxCandidates{s: s}
 	p.candidates.retired = s.fxRetired
+	p.candidates.billing = s.billingEnvelope
 	return p, nil
 }
 

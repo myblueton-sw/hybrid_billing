@@ -160,6 +160,9 @@ func (s *Server) rateUnderImpact(run *formulaRun, profile decimal.Profile, in ch
 	if err != nil {
 		return rating.Result{}, err
 	}
+	if in.Period != nil {
+		return compiled.RateIn(*in.Period, in.Lines)
+	}
 	return compiled.Rate(in.Lines)
 }
 

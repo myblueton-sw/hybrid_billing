@@ -163,6 +163,8 @@ func (s *chargeCandidates) sealable(schema string, in chargeInput, envelope []by
 		return s.formulaEnvelope(in, envelope) == nil
 	case chargeFXSchema:
 		return s.fxEnvelope(in, envelope) == nil
+	case chargeBillingSchema:
+		return s.billing != nil && s.billing(in, envelope) == nil
 	}
 	return false
 }

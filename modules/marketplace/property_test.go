@@ -770,7 +770,7 @@ func TestRandomFeeSchedulesAgainstAReference(t *testing.T) {
 			f := FeeSchedule{ID: pick("a", "b", "c"), Version: fmt.Sprintf("v%d", index), Provider: "aws", Agreement: pick(FeeAny, "agr-1", "agr-2"),
 				Product: pick(FeeAny, "prod-1"), Channel: pick(ChannelMarketplace, ChannelMarketplace, ChannelDirect), Region: pick(FeeAny, FeeAny, "eu", "us"),
 				First: monthAt(first), Last: monthAt(last), Rate: new(big.Rat).SetFrac64(rng.Int63n(100000000), 100000000).FloatString(8),
-				Fixed: randomAmount(rng), Currency: pick("USD", "USD", "USD", "EUR"), Evidence: evidenceA}
+				Fixed: new(big.Rat).SetFrac64(rng.Int63n(100000), 100).FloatString(2), Currency: pick("USD", "USD", "USD", "EUR"), Evidence: evidenceA}
 			if _, err := r.ProposeFee("ws", f, "author-1"); err != nil {
 				t.Fatalf("round %d propose: %v", round, err)
 			}
@@ -782,7 +782,7 @@ func TestRandomFeeSchedulesAgainstAReference(t *testing.T) {
 					o.Currency != f.Currency || o.First > f.Last || f.First > other.last {
 					continue
 				}
-				if o.ID != f.ID || o.First >= f.First {
+				if o.ID != f.ID || o.First >= f.First || f.Last < other.last {
 					want = "rejected"
 				}
 				superseded = append(superseded, other)
@@ -856,14 +856,11 @@ func TestRandomFeeSchedulesAgainstAReference(t *testing.T) {
 					continue
 				}
 				net := new(big.Rat).Sub(grossRat, reported)
-				if net.Sign() < 0 {
-					net = new(big.Rat)
-				}
-				f := SettlementFacts{State: SettlementReported, Currency: "USD", Gross: gross, Fee: reported.FloatString(8), Refund: "0", Tax: "0", Hold: "0", Net: net.FloatString(8), Report: "rep"}
+				f := SettlementFacts{Month: month, State: SettlementReported, Currency: "USD", Gross: gross, Fee: reported.FloatString(8), Refund: "0", Tax: "0", Hold: "0", Net: net.FloatString(8), Report: "rep"}
 				if _, err := r.RecordSettlement("ws", "tx-1", "s1", 1, f); err != nil {
 					t.Fatalf("round %d settlement: %v", round, err)
 				}
-				c, err := r.CheckFee("ws", "tx-1", "s1", month)
+				c, err := r.CheckFee("ws", "tx-1", "s1")
 				if err != nil || (len(c.Findings) == 1 && c.Findings[0] == FindingFeeDiffers) != differs || len(c.Findings) > 1 || c.Expectation.Expected != got.Expected {
 					t.Fatalf("round %d P10: %+v %v differs %t", round, c, err, differs)
 				}
@@ -877,3 +874,110 @@ func TestRandomFeeSchedulesAgainstAReference(t *testing.T) {
 		}
 	}
 }
+
+func TestRandomSettlementsAndReversalsAgainstAReference(t *testing.T) {
+	rng := rand.New(rand.NewSource(2135))
+	seen := map[string]int{}
+	for round := 0; round < 400; round++ {
+		r := settlementRegistry(t)
+		figures := make([]*big.Rat, 5)
+		for index := range figures {
+			figures[index] = rat(randomAmount(rng))
+			if rng.Intn(3) == 0 {
+				figures[index] = new(big.Rat)
+			}
+		}
+		net := new(big.Rat).Set(figures[0])
+		for _, part := range figures[1:] {
+			net.Sub(net, part)
+		}
+		preserved := rng.Intn(4) != 0
+		if !preserved {
+			net.Add(net, rat("0.0001"))
+		}
+		text := func(value *big.Rat) string { return value.FloatString(4) }
+		f := SettlementFacts{State: []string{SettlementExpected, SettlementReported, SettlementPaid}[rng.Intn(3)], Currency: "USD", Gross: text(figures[0]), Fee: text(figures[1]),
+			Refund: text(figures[2]), Tax: text(figures[3]), Hold: text(figures[4]), Net: text(net)}
+		if rng.Intn(2) == 0 {
+			f.Kind = KindSettlement
+		}
+		if rng.Intn(2) == 0 {
+			f.Month = "2026-03"
+		}
+		receivedOK := true
+		if f.State != SettlementExpected {
+			f.Report = "rep"
+		}
+		if f.State == SettlementPaid {
+			f.Payout, f.Received = "pay", text(absRat(net))
+			receivedOK = net.Sign() >= 0
+		}
+		v, err := r.RecordSettlement("ws", "tx-1", "s1", 1, f)
+		if f.State == SettlementPaid && net.Sign() < 0 {
+			if kind(err) != "rejected" {
+				t.Fatalf("round %d negative paid: %v", round, err)
+			}
+			seen["negative paid"]++
+			continue
+		}
+		if err != nil {
+			t.Fatalf("round %d: %v %+v", round, err, f)
+		}
+		wantJudged := JudgedHeld
+		if preserved && receivedOK {
+			wantJudged = JudgedConsistent
+		}
+		label := "marketplace_settlement_v1"
+		if f.Month != "" || net.Sign() < 0 {
+			label = "marketplace_settlement_v2"
+		}
+		fields := []string{label, "ws", "tx-1", "aws", "agr-1", "s1", "1", f.State, "USD", v.Facts.Gross, v.Facts.Fee, v.Facts.Refund, v.Facts.Tax, v.Facts.Hold, v.Facts.Net, f.Report, f.Payout, v.Facts.Received}
+		if label == "marketplace_settlement_v2" {
+			fields = append(fields, "", f.Month, "", "0")
+		}
+		if v.Judged != wantJudged || v.Received != (f.State == SettlementPaid && wantJudged == JudgedConsistent) || v.Digest != printed(fields...) ||
+			(v.Disposition == DispositionOpen) != (net.Sign() < 0) {
+			t.Fatalf("round %d: %+v want %s", round, v, wantJudged)
+		}
+		seen[label+" "+wantJudged]++
+		plain := f
+		plain.Kind = ""
+		if again, err := r.RecordSettlement("ws", "tx-1", "s1", 1, plain); err != nil || again.Digest != v.Digest {
+			t.Fatalf("round %d kind form: %v", round, err)
+		}
+		reversal := negated(v.Facts, "s1", 1)
+		reversal.State, reversal.Report, reversal.Payout, reversal.Received = SettlementReported, "rep-r", "", ""
+		if rng.Intn(3) == 0 {
+			index := rng.Intn(6)
+			targets := []*string{&reversal.Gross, &reversal.Fee, &reversal.Refund, &reversal.Tax, &reversal.Hold, &reversal.Net}
+			*targets[index] = text(new(big.Rat).Add(rat(*targets[index]), rat(pick(rng, "0.0001", "-0.0001", "1"))))
+			if _, err := r.RecordSettlement("ws", "tx-1", "r1", 1, reversal); kind(err) != "invalid" {
+				t.Fatalf("round %d mismatch %d: %v", round, index, err)
+			}
+			seen["mismatch"]++
+			continue
+		}
+		back, err := r.RecordSettlement("ws", "tx-1", "r1", 1, reversal)
+		if err != nil || back.Judged != v.Judged && f.State != SettlementPaid {
+			t.Fatalf("round %d reversal: %v %+v", round, err, back)
+		}
+		for index, pair := range [][2]string{{v.Facts.Gross, back.Facts.Gross}, {v.Facts.Fee, back.Facts.Fee}, {v.Facts.Refund, back.Facts.Refund},
+			{v.Facts.Tax, back.Facts.Tax}, {v.Facts.Hold, back.Facts.Hold}, {v.Facts.Net, back.Facts.Net}} {
+			if new(big.Rat).Add(rat(pair[0]), rat(pair[1])).Sign() != 0 {
+				t.Fatalf("round %d P5 figure %d: %v", round, index, pair)
+			}
+		}
+		if (back.Disposition == DispositionOpen) != (net.Sign() > 0) {
+			t.Fatalf("round %d reversal disposition %+v", round, back)
+		}
+		seen["reversal"]++
+	}
+	for key, floor := range map[string]int{"negative paid": 20, "mismatch": 50, "reversal": 100, "marketplace_settlement_v1 consistent": 10, "marketplace_settlement_v2 consistent": 50,
+		"marketplace_settlement_v2 held": 20} {
+		if seen[key] < floor {
+			t.Errorf("%s reached %d times", key, seen[key])
+		}
+	}
+}
+
+func pick(rng *rand.Rand, options ...string) string { return options[rng.Intn(len(options))] }

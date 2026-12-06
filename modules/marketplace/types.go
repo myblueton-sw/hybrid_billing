@@ -21,6 +21,7 @@ const (
 	statementLblV2 = "marketplace_statement_v2"
 	eventLabel     = "marketplace_event_v1"
 	settlementLbl  = "marketplace_settlement_v1"
+	settlementV2   = "marketplace_settlement_v2"
 	policyLabel    = "marketplace_policy_v1"
 	ChargeLabel    = "marketplace_charge_v1"
 	ChargeLabelV2  = "marketplace_charge_v2"
@@ -76,6 +77,15 @@ const (
 	ReasonNetNotPreserved = "net_not_preserved"
 	ReasonReceivedDiffers = "received_differs"
 	ReasonPayoutReused    = "payout_reused"
+
+	KindSettlement = "settlement"
+	KindReversal   = "reversal"
+
+	DispositionOpen     = "open"
+	DispositionRemitted = "remitted"
+
+	RemitPending  = "pending"
+	RemitApproved = "approved"
 
 	Excluded = "excluded"
 	Included = "included"
@@ -213,7 +223,15 @@ type CurrentView struct {
 	Digest   string
 }
 
+type SettlementRef struct {
+	Settlement string
+	Revision   int
+}
+
 type SettlementFacts struct {
+	Kind     string
+	Month    string
+	Reverses SettlementRef
 	State    string
 	Currency string
 	Gross    string
@@ -235,6 +253,7 @@ type SettlementView struct {
 	Judged      string
 	Reasons     []string
 	Received    bool
+	Disposition string
 	Digest      string
 	WrittenAt   time.Time
 }

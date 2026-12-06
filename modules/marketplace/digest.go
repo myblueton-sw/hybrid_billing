@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"hash"
 	"strconv"
+	"strings"
 )
 
 type printer struct{ sum hash.Hash }
@@ -67,10 +68,19 @@ func statementDigest(workspace string, t Transaction, month string, number int, 
 }
 
 func settlementDigest(workspace string, t Transaction, id string, number int, f SettlementFacts) string {
-	p := newPrinter(settlementLbl)
+	v2 := f.Kind != "" || f.Month != "" || f.Reverses != SettlementRef{} || strings.HasPrefix(f.Net, "-")
+	label := settlementLbl
+	if v2 {
+		label = settlementV2
+	}
+	p := newPrinter(label)
 	p.fields(workspace, t.ID, t.Provider, t.Agreement, id)
 	p.number(number)
 	p.fields(f.State, f.Currency, f.Gross, f.Fee, f.Refund, f.Tax, f.Hold, f.Net, f.Report, f.Payout, f.Received)
+	if v2 {
+		p.fields(f.Kind, f.Month, f.Reverses.Settlement)
+		p.number(f.Reverses.Revision)
+	}
 	return p.hex()
 }
 

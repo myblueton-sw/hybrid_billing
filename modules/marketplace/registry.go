@@ -43,6 +43,7 @@ type settlementRevision struct {
 
 type settlement struct {
 	revisions []*settlementRevision
+	remits    map[int]*storedRemit
 }
 
 type stored struct {

@@ -297,10 +297,9 @@ func TestAVoidIsTwoPersonAndBlocksNewFacts(t *testing.T) {
 		t.Fatalf("read: %v", err)
 	}
 	refused := map[string]func() error{
-		"statement":      func() error { _, err := r.RecordStatement("ws", "tx-1", "2026-04", 1, exampleFacts()); return err },
-		"revision":       func() error { _, err := r.RecordStatement("ws", "tx-1", "2026-03", 2, exampleFacts()); return err },
-		"settlement":     func() error { _, err := r.RecordSettlement("ws", "tx-1", "s2", 1, settlementFacts); return err },
-		"settlement rev": func() error { _, err := r.RecordSettlement("ws", "tx-1", "s1", 2, settlementFacts); return err },
+		"statement":  func() error { _, err := r.RecordStatement("ws", "tx-1", "2026-04", 1, exampleFacts()); return err },
+		"revision":   func() error { _, err := r.RecordStatement("ws", "tx-1", "2026-03", 2, exampleFacts()); return err },
+		"settlement": func() error { _, err := r.RecordSettlement("ws", "tx-1", "s2", 1, settlementFacts); return err },
 		"policy": func() error {
 			_, err := r.RecordPolicy("ws", terms("pol", "2", "tx-1", "0.1", []string{KindInfrastructure}, Excluded), "author-1")
 			return err
@@ -316,6 +315,9 @@ func TestAVoidIsTwoPersonAndBlocksNewFacts(t *testing.T) {
 	}
 	if _, err := r.RecordStatement("ws", "tx-1", "2026-03", 1, exampleFacts()); err != nil {
 		t.Fatalf("a repeat writes nothing: %v", err)
+	}
+	if _, err := r.RecordSettlement("ws", "tx-1", "s1", 2, settlementFacts); err != nil {
+		t.Fatalf("a provider revision of an existing settlement stays recordable: %v", err)
 	}
 	if _, err := r.Seal("ws", "tx-1", "2026-03", 1); err != nil {
 		t.Fatalf("a seal judges recorded facts: %v", err)

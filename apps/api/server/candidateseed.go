@@ -39,6 +39,9 @@ func (s *Server) newChargeProducer(settings AccessSettings, scanner, seed string
 	if err != nil {
 		return nil, err
 	}
+	if p.focus, err = newFocusSource(p.normal, p.intake); err != nil {
+		return nil, err
+	}
 	p.logger = s.log
 	p.candidates.formulas = formulaCandidates{s: s}
 	p.candidates.fx = fxCandidates{s: s}

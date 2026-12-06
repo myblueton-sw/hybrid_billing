@@ -1,0 +1,85 @@
+package server
+
+import (
+	"github.com/myblueton-sw/hybrid_billing/modules/intake"
+	"github.com/myblueton-sw/hybrid_billing/modules/normalize"
+	"github.com/myblueton-sw/hybrid_billing/packages/contracts/focus"
+	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
+)
+
+const focusExport = "focus-1.2-export"
+
+type focusSource struct {
+	target  normalize.Target
+	entries []normalize.Entry
+	profile decimal.Profile
+}
+
+func focusProfile() decimal.ProfileSpec {
+	return decimal.ProfileSpec{ID: "focus-exact", Revision: "1", InputIntegerDigits: 20, InputScale: 18, ResultIntegerDigits: 26, ResultScale: 18, IntermediateDigits: 90}
+}
+
+func newFocusSource(normal *normalize.Registry, inputs *intake.Registry) (focusSource, error) {
+	profile, err := decimal.NewProfile(focusProfile())
+	if err != nil {
+		return focusSource{}, err
+	}
+	target, entries, err := normalize.ContractMapping(focus.Contract12(), focus.Digest12)
+	if err != nil {
+		return focusSource{}, err
+	}
+	target.Profile = profile.ID()
+	if err := normal.AddProfile(profile); err != nil {
+		return focusSource{}, err
+	}
+	if err := inputs.AddProfile(profile); err != nil {
+		return focusSource{}, err
+	}
+	if err := normal.DeclareTarget(target); err != nil {
+		return focusSource{}, err
+	}
+	return focusSource{target: target, entries: entries, profile: profile}, nil
+}
+
+func (p *normalizedCharges) targetFor(sourceVersion string) normalize.Target {
+	if sourceVersion == focusExport {
+		return p.focus.target
+	}
+	return p.target
+}
+
+func (p *normalizedCharges) declarable(key normalize.MappingKey) bool {
+	return syntheticMapping(key) && key.Target != "" && key.Target == p.targetFor(key.SourceVersion).ID
+}
+
+func (p *normalizedCharges) profileFor(sourceVersion string) (decimal.Profile, string) {
+	if sourceVersion == focusExport {
+		return p.focus.profile, p.focus.profile.ID()
+	}
+	return p.sourceProfile, ""
+}
+
+func (p *normalizedCharges) declaredEntries(sourceVersion string) []normalize.Entry {
+	if sourceVersion == focusExport {
+		return append([]normalize.Entry(nil), p.focus.entries...)
+	}
+	return syntheticCloudEntries(p.target)
+}
+
+func billingCost(target normalize.Target) string {
+	for _, field := range target.Fields {
+		if field.Kind == normalize.Cost && field.Billing {
+			return field.Name
+		}
+	}
+	return ""
+}
+
+func (p *normalizedCharges) amountFor(sourceVersion, text string) (string, error) {
+	profile, _ := p.profileFor(sourceVersion)
+	value, err := decimal.Parse(profile, text)
+	if err != nil {
+		return "", err
+	}
+	return value.String(), nil
+}

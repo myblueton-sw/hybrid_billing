@@ -99,6 +99,7 @@ func (r *Registry) confirms(a *artifact, confirmed []Confirmation) bool {
 	if len(confirmed) != len(a.rows) {
 		return false
 	}
+	profile, _ := r.profileOf(a.spec.Profile)
 	seen := make(map[string]bool, len(confirmed))
 	for _, held := range confirmed {
 		staged, found := a.rows[held.Key]
@@ -106,7 +107,7 @@ func (r *Registry) confirms(a *artifact, confirmed []Confirmation) bool {
 			return false
 		}
 		seen[held.Key] = true
-		amount, err := decimal.Parse(r.profile, held.Amount)
+		amount, err := decimal.Parse(profile, held.Amount)
 		if err != nil || !amount.Equal(staged.amount) || held.Currency != staged.currency || held.Digest != staged.digest || held.Locator != staged.locator || held.Entry != staged.entry {
 			return false
 		}

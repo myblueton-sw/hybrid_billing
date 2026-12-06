@@ -6,7 +6,7 @@ func copied(v *Verdict) *Verdict {
 	if v == nil {
 		return nil
 	}
-	return &Verdict{Result: v.Result, Reasons: append([]string(nil), v.Reasons...)}
+	return &Verdict{Result: v.Result, Reasons: append([]string(nil), v.Reasons...), Subset: v.Subset, SubsetDigest: v.SubsetDigest}
 }
 
 func (r *Registry) Run(workspaceID, id string) (RunView, error) {

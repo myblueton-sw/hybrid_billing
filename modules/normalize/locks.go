@@ -27,6 +27,7 @@ type Registry struct {
 	built      bool
 	limits     Limits
 	profile    decimal.Profile
+	profiles   map[string]decimal.Profile
 	clock      func() time.Time
 	last       time.Time
 	targets    map[string]*target

@@ -103,6 +103,7 @@ type normalizedCharges struct {
 	normal          *normalize.Registry
 	orgs            *organizations.Registry
 	target          normalize.Target
+	focus           focusSource
 	page            int
 	candidates      chargeCandidates
 	keeper          sourceKeeper
@@ -310,7 +311,7 @@ func (p *normalizedCharges) prepareEvidenceInputLocked(workspace, runID, candida
 		return chargeInput{}, err
 	}
 	if run.Model != normalize.CostModel || run.State != normalize.Closed || run.Spec.Rows < 1 || run.Spec.Rows > 1000 || run.Checked != run.Spec.Rows || run.Normal != run.Spec.Rows || run.Errors != 0 || run.Quarantined != 0 || run.Contradiction != 0 ||
-		run.Format == nil || run.Format.Result != normalize.Conformant || run.Billing == nil || run.Billing.Result != normalize.Ready ||
+		run.Format == nil || !normalize.FormatAccepted(run.Format.Result) || run.Billing == nil || run.Billing.Result != normalize.Ready ||
 		run.Spec.Mapping.Provider != b.Provider || run.Spec.Mapping.SourceVersion != b.SourceVersion || run.Spec.Mapping.Target != p.target.ID || run.Spec.Revision != b.MappingRevision ||
 		run.Spec.Input.Scope != b.Scope || run.Spec.Input.Period != b.Period || run.Spec.Input.Manifest == 0 || run.Spec.Window == nil {
 		return chargeInput{}, errCandidateInvalid
@@ -365,7 +366,7 @@ func (p *normalizedCharges) prepareEvidenceInputLocked(workspace, runID, candida
 		if err != nil {
 			return chargeInput{}, err
 		}
-		if page.Format.Result != normalize.Conformant || page.Billing.Result != normalize.Ready || len(page.Rows) == 0 || len(page.Rows) > p.page || after+len(page.Rows) > run.Spec.Rows {
+		if !normalize.FormatAccepted(page.Format.Result) || page.Billing.Result != normalize.Ready || len(page.Rows) == 0 || len(page.Rows) > p.page || after+len(page.Rows) > run.Spec.Rows {
 			return chargeInput{}, errCandidateInvalid
 		}
 		for _, row := range page.Rows {

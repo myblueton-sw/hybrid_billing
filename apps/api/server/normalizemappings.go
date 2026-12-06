@@ -19,7 +19,7 @@ var (
 )
 
 func syntheticMapping(key normalize.MappingKey) bool {
-	return key.SourceVersion == syntheticCloud && strings.HasPrefix(key.Provider, "sample-provider-")
+	return (key.SourceVersion == syntheticCloud || key.SourceVersion == focusExport) && strings.HasPrefix(key.Provider, "sample-provider-")
 }
 
 func syntheticCloudEntries(target normalize.Target) []normalize.Entry {
@@ -36,7 +36,7 @@ func (s *Server) declareMapping(user string, key normalize.MappingKey, expected 
 	if !s.holdsRight(user, gate.DeclareMappings, s.clock()) {
 		return 0, errMappingDenied
 	}
-	if !syntheticMapping(key) {
+	if !s.chargeProducer.declarable(key) {
 		return 0, errMappingBlocked
 	}
 	return s.chargeProducer.normal.DeclareMapping(key, expected, entries)

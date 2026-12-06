@@ -71,8 +71,8 @@ func TestOneNormalizeLimitsValueReachesTheProducerAndTheReproducer(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := normalize.Limits{Targets: 10, Fields: 20, Mappings: 20, Revisions: 20, Runs: 7, Chunks: 3, ChunkRows: candidateChunkRows, Rows: 2500, WorkspaceRows: 9000, Workspaces: 11, TotalRows: 50000,
-		Cells: 20, Text: 128, Findings: 1000, Unused: 20, Page: 100}
+	want := normalize.Limits{Targets: 10, Fields: 40, Mappings: 20, Revisions: 20, Runs: 7, Chunks: 3, ChunkRows: candidateChunkRows, Rows: 2500, WorkspaceRows: 9000, Workspaces: 11, TotalRows: 50000,
+		Cells: 40, Text: 128, Findings: 1000, Unused: 20, Page: 100}
 	if s.chargeProducer.limits != want {
 		t.Errorf("limits %+v", s.chargeProducer.limits)
 	}

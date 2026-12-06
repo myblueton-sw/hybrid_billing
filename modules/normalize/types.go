@@ -78,9 +78,11 @@ type Target struct {
 	CostCurrency string
 	PeriodStart  string
 	PeriodEnd    string
-	BillingStart string `json:",omitempty"`
-	BillingEnd   string `json:",omitempty"`
-	Model        Model  `json:",omitempty"`
+	BillingStart string  `json:",omitempty"`
+	BillingEnd   string  `json:",omitempty"`
+	Model        Model   `json:",omitempty"`
+	Profile      string  `json:",omitempty"`
+	Subset       *Subset `json:",omitempty"`
 }
 
 type Transform string
@@ -291,8 +293,10 @@ const (
 )
 
 type Verdict struct {
-	Result  string
-	Reasons []string
+	Result       string
+	Reasons      []string
+	Subset       string `json:",omitempty"`
+	SubsetDigest string `json:",omitempty"`
 }
 
 type CellState string

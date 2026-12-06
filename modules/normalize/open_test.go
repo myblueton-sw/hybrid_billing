@@ -479,7 +479,7 @@ func TestSourceUsesNoFloatingPoint(t *testing.T) {
 			t.Fatalf("%s uses %q", file, found)
 		}
 	}
-	if checked != 12 {
+	if checked != 14 {
 		t.Fatalf("%d source files checked", checked)
 	}
 	if !banned.MatchString("x := float64(1)") || !banned.MatchString(`strconv.ParseFloat(s, 64)`) || !banned.MatchString(`fmt.Sprintf("%.2f", v)`) || !banned.MatchString("new(big.Rat)") {

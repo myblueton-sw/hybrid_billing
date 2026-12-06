@@ -136,6 +136,7 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 		fields = append(fields, field)
 	}
 	sort.Strings(fields)
+	profile := r.profileFor(spec.Mapping)
 	parsed := map[string]map[string]*number{}
 	for _, field := range fields {
 		if !validID(field) {
@@ -149,7 +150,7 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 		sort.Strings(currencies)
 		parsed[field] = map[string]*number{}
 		for _, currency := range currencies {
-			sum, code := parseNumber(r.profile, spec.Expected[field][currency])
+			sum, code := parseNumber(profile, spec.Expected[field][currency])
 			if !validCurrency(currency) || code != "" {
 				return "", ErrInvalid
 			}
@@ -239,7 +240,7 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 		}
 	}
 	ws.runs[spec.ID] = &run{spec: stored, print: print, revision: bound, expected: expected, state: Open, chunks: map[int]string{}, records: map[int][]*record{},
-		keys: map[RowKey][]*record{}, unused: map[string]bool{}, held: spec.Rows, openedInputs: recorded, profileID: r.profile.ID(), profileRevision: r.profile.Revision(), opened: at, changed: at}
+		keys: map[RowKey][]*record{}, unused: map[string]bool{}, held: spec.Rows, openedInputs: recorded, profileID: r.profileOf(bound.target).ID(), profileRevision: r.profileOf(bound.target).Revision(), opened: at, changed: at}
 	ws.rows += spec.Rows
 	kept = true
 	if err := r.note(Op{Kind: OpOpen, At: at, Spec: &spec, Inputs: &recorded}); err != nil {
@@ -377,6 +378,7 @@ func (r *Registry) Check(workspaceID, id string, chunk int, rows []Row) (State, 
 func (r *Registry) judge(held *run, chunk, position int, row Row) *record {
 	bound := held.revision
 	aim := bound.target
+	profile := r.profileOf(aim)
 	made := &record{chunk: chunk, position: position, key: row.Key, cells: make([]OutCell, len(bound.entries)), numbers: make([]*number, len(bound.entries))}
 	for name := range row.Cells {
 		if !bound.sources[name] {
@@ -396,6 +398,9 @@ func (r *Registry) judge(held *run, chunk, position int, row Row) *record {
 			continue
 		}
 		cell, provided := row.Cells[entry.Source]
+		if aim.subset != nil && provided && !cell.Null && cell.Text == "" {
+			cell.Null = true
+		}
 		switch {
 		case !provided:
 			made.cells[index] = OutCell{State: NotProvided}
@@ -410,9 +415,9 @@ func (r *Registry) judge(held *run, chunk, position int, row Row) *record {
 				code = EmptyText
 			case field.Kind.numeric():
 				var parsed *number
-				if parsed, code = parseNumber(r.profile, cell.Text); code == "" {
+				if parsed, code = parseNumber(profile, cell.Text); code == "" {
 					parsed.apply(entry)
-					if parsed.fits(r.profile) {
+					if parsed.fits(profile) {
 						made.numbers[index], text = parsed, parsed.text()
 					} else {
 						code = OutsideProfile
@@ -465,6 +470,9 @@ func (r *Registry) judge(held *run, chunk, position int, row Row) *record {
 	}
 	if bound.billing {
 		billingPair(held, made, texts, times, note)
+	}
+	if aim.subset != nil {
+		checkSubsetRow(aim, made, note)
 	}
 	sort.SliceStable(made.findings, func(i, j int) bool {
 		if made.findings[i].field != made.findings[j].field {
@@ -639,7 +647,7 @@ func (r *Registry) Close(workspaceID, id string) (State, []string, error) {
 				held.sums[field.Name] = map[string]string{}
 			}
 			held.sums[field.Name][currency] = sum.text()
-			if !sum.fits(r.profile) {
+			if !sum.fits(r.profileOf(aim)) {
 				outside = true
 			}
 			if given && (stated[currency] == nil || !stated[currency].equals(sum)) {
@@ -664,6 +672,12 @@ func (r *Registry) Close(workspaceID, id string) (State, []string, error) {
 	}
 	if len(billing.Reasons) > 0 {
 		billing.Result = NotReady
+	}
+	if subset := aim.stated.Subset; subset != nil {
+		if format.Result == Conformant {
+			format.Result = SubsetConformant
+		}
+		format.Subset, format.SubsetDigest = "focus-"+subset.Version+"-"+subset.Dataset+"-"+subset.State, subset.Digest
 	}
 	held.format, held.billing = format, billing
 	held.state, held.changed = Closed, at

@@ -149,7 +149,7 @@ func (h normalizeHandler) Apply(ctx commands.Context) (commands.Outcome, error) 
 }
 
 func (s *Server) mappingKeyOf(ctx commands.Context) normalize.MappingKey {
-	return normalize.MappingKey{Provider: ctx.Fields["provider"], SourceVersion: ctx.Fields["source_version"], Target: s.chargeProducer.target.ID}
+	return normalize.MappingKey{Provider: ctx.Fields["provider"], SourceVersion: ctx.Fields["source_version"], Target: s.chargeProducer.targetFor(ctx.Fields["source_version"]).ID}
 }
 
 func (s *Server) declareMappingCommand(ctx commands.Context) (map[string]string, error) {
@@ -157,7 +157,7 @@ func (s *Server) declareMappingCommand(ctx commands.Context) (map[string]string,
 	if err != nil {
 		return nil, refuse(commands.InvalidRequest, "expected")
 	}
-	number, err := s.declareMapping(ctx.User, s.mappingKeyOf(ctx), expected, syntheticCloudEntries(s.chargeProducer.target))
+	number, err := s.declareMapping(ctx.User, s.mappingKeyOf(ctx), expected, s.chargeProducer.declaredEntries(ctx.Fields["source_version"]))
 	if err != nil {
 		return nil, mapNormalize(err)
 	}
@@ -329,7 +329,8 @@ func (s *Server) runNormalization(ctx commands.Context) (map[string]string, erro
 		}
 	}
 	cost, currency := f["cost_field"], f["currency_field"]
-	expect := sourcefile.Expect{Layout: sourcefile.Cells, Allow: func(name string) bool { return allow[name] }, Required: []string{cost, currency}, Amount: cost, Currency: currency, Profile: p.sourceProfile}
+	profile, _ := p.profileFor(key.SourceVersion)
+	expect := sourcefile.Expect{Layout: sourcefile.Cells, Allow: func(name string) bool { return allow[name] }, Required: []string{cost, currency}, Amount: cost, Currency: currency, Profile: profile}
 	at := intake.Subject{WorkspaceID: ctx.Workspace, Provider: key.Provider, Scope: f["scope"], Period: f["period"]}
 	rows, err := s.manifestRows(ctx.Workspace, at, number, expect)
 	if err != nil {
@@ -340,7 +341,8 @@ func (s *Server) runNormalization(ctx commands.Context) (map[string]string, erro
 	}
 	spec := normalize.RunSpec{WorkspaceID: ctx.Workspace, ID: f["run"], Mapping: key, Revision: adopted.Revision, Input: normalize.Input{Scope: at.Scope, Period: at.Period, Manifest: number},
 		Rows: len(rows), Chunks: (len(rows) + p.limits.ChunkRows - 1) / p.limits.ChunkRows, Opener: ctx.User}
-	if p.target.PeriodStart != "" {
+	target := p.targetFor(key.SourceVersion)
+	if target.PeriodStart != "" {
 		month, err := time.Parse(normalizePeriodShape, at.Period)
 		if err != nil {
 			return nil, refuse(commands.InvalidRequest, "period")
@@ -348,7 +350,7 @@ func (s *Server) runNormalization(ctx commands.Context) (map[string]string, erro
 		spec.Window = &normalize.Window{From: month, To: month.AddDate(0, 1, 0)}
 	}
 	if expected != nil {
-		spec.Expected = map[string]map[string]string{p.costField(): expected}
+		spec.Expected = map[string]map[string]string{billingCost(target): expected}
 	}
 	state, err := p.normal.Open(spec)
 	if err != nil {
@@ -369,15 +371,6 @@ func (s *Server) runNormalization(ctx commands.Context) (map[string]string, erro
 	}
 	s.log.Info("normalize_run", "run", spec.ID, "manifest", number, "rows", len(rows), "state", fields["state"], "user", ctx.User)
 	return fields, nil
-}
-
-func (p *normalizedCharges) costField() string {
-	for _, field := range p.target.Fields {
-		if field.Kind == normalize.Cost && field.Billing {
-			return field.Name
-		}
-	}
-	return ""
 }
 
 func (s *Server) closeRun(workspace, id string) (map[string]string, error) {
@@ -516,7 +509,7 @@ func (s *Server) normalizeDefinitions() []commands.Definition {
 	mapping := []commands.Field{id("provider"), id("source_version"), integer("revision")}
 	roles := []string{string(onboarding.Setup), string(onboarding.ExportWriter), string(onboarding.CollectorReader)}
 	return []commands.Definition{
-		define(mappingDeclareKind, []commands.Code{commands.ApprovalStale}, id("provider"), enum("source_version", syntheticCloud), integer("expected")),
+		define(mappingDeclareKind, []commands.Code{commands.ApprovalStale}, id("provider"), enum("source_version", syntheticCloud, focusExport), integer("expected")),
 		define(mappingAdoptProposeKind, nil, mapping...),
 		define(mappingAdoptApproveKind, approvals, mapping...),
 		define(mappingAdoptWithdrawKind, nil, mapping...),

@@ -106,8 +106,9 @@ func (s *Server) mappingExpect(get func(string) string) (sourcefile.Expect, bool
 	if key != "" {
 		required = append(required, key)
 	}
+	profile, _ := p.profileFor(get("source_version"))
 	return sourcefile.Expect{Layout: sourcefile.Records, Allow: func(name string) bool { return allow[name] }, Required: required, Amount: cost, Currency: currency,
-		Profile: p.sourceProfile}, true
+		Profile: profile}, true
 }
 
 func (s *Server) receiveFile(w http.ResponseWriter, r *http.Request, command, target string, names []string, forward bool) {
@@ -240,7 +241,7 @@ func (s *Server) uploadRecords(f map[string]string, at intake.Subject, revision 
 		if keyField != "" {
 			key = strings.TrimSpace(row.Cells[keyField].Text)
 		}
-		amount, err := p.sourceAmount(strings.TrimSpace(row.Cells[cost].Text))
+		amount, err := p.amountFor(f["source_version"], strings.TrimSpace(row.Cells[cost].Text))
 		if err != nil {
 			return nil, kind, refuse(commands.InvalidRequest, cost)
 		}
@@ -306,6 +307,7 @@ func (s *Server) storeChecked(workspace string, uploader intake.Actor, f map[str
 	spec := intake.Spec{ID: id, Subject: at, Document: f["document"], Kind: kind, Revision: revision, Bytes: result.Digest, Role: intake.Original, Holds: intake.Empty,
 		Size: result.Size, Expanded: result.Expanded, Location: uploadLocation, Collection: f["collection"], Scan: result.Scan, Syntax: result.Syntax, Bodies: result.Bodies,
 		Sender: f["sender"], Recipient: f["recipient"], OriginalNumber: f["original_number"], StatedTotals: totals, Uploader: uploader}
+	_, spec.Profile = p.profileFor(f["source_version"])
 	if len(records) > 0 {
 		chunk := p.inputLimits.ChunkRecords
 		spec.Holds, spec.Rows, spec.Chunks, spec.Sums, spec.Totals = intake.Rows, len(records), (len(records)+chunk-1)/chunk, totals, intake.SourceStated

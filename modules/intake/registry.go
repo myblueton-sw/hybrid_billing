@@ -58,6 +58,7 @@ type subject struct {
 	evicted   int
 	cache     *picture
 	epoch     uint64
+	profile   string
 }
 
 type workspace struct {
@@ -78,6 +79,8 @@ type Registry struct {
 	linker     Linker
 	limits     Limits
 	profile    decimal.Profile
+	profiles   map[string]decimal.Profile
+	pmu        sync.RWMutex
 	clock      func() time.Time
 	last       time.Time
 	workspaces map[string]*workspace
@@ -185,10 +188,17 @@ func fingerprint(s Spec, declared map[string]decimal.Decimal) string {
 	if s.Subject.Purpose == PurposeVMHistory {
 		fields = append(fields, "\x02", s.Subject.Purpose)
 	}
+	if s.Profile != "" {
+		fields = append(fields, "\x03", s.Profile)
+	}
 	return strings.Join(fields, "\x00")
 }
 
 func (r *Registry) shape(s Spec) (map[string]decimal.Decimal, error) {
+	profile, known := r.profileOf(s.Profile)
+	if !known {
+		return nil, ErrInvalid
+	}
 	if !s.Subject.valid() || !validID(s.ID) || !validID(s.Document) || !validDigest(s.Bytes) || !validID(s.Location) {
 		return nil, ErrInvalid
 	}
@@ -236,7 +246,7 @@ func (r *Registry) shape(s Spec) (map[string]decimal.Decimal, error) {
 		if !validCurrency(currency) {
 			return nil, ErrInvalid
 		}
-		sum, err := decimal.Parse(r.profile, text)
+		sum, err := decimal.Parse(profile, text)
 		if err != nil {
 			return nil, ErrInvalid
 		}
@@ -251,7 +261,7 @@ func (r *Registry) shape(s Spec) (map[string]decimal.Decimal, error) {
 	if s.Totals != SourceStated && s.Totals != CallerComputed || s.Totals == SourceStated && s.Subject.Purpose == PurposeDocument {
 		return nil, ErrInvalid
 	}
-	if s.Role == Original && s.Totals == SourceStated && !r.statesSums(s.StatedTotals, declared) {
+	if s.Role == Original && s.Totals == SourceStated && !statesSums(profile, s.StatedTotals, declared) {
 		return nil, ErrInvalid
 	}
 	if s.Chunks == 0 || len(s.Sums) == 0 || s.Rows < s.Chunks || len(s.Sums) > s.Rows {
@@ -279,23 +289,24 @@ func (r *Registry) stated(s Spec) error {
 	if s.Role != Original {
 		return nil
 	}
+	profile, _ := r.profileOf(s.Profile)
 	if !validParty(s.Sender) || !validParty(s.Recipient) || !validParty(s.OriginalNumber) || len(s.StatedTotals) == 0 {
 		return ErrInvalid
 	}
 	for currency, text := range s.StatedTotals {
-		if _, err := decimal.Parse(r.profile, text); err != nil || !validCurrency(currency) {
+		if _, err := decimal.Parse(profile, text); err != nil || !validCurrency(currency) {
 			return ErrInvalid
 		}
 	}
 	return nil
 }
 
-func (r *Registry) statesSums(stated map[string]string, declared map[string]decimal.Decimal) bool {
+func statesSums(profile decimal.Profile, stated map[string]string, declared map[string]decimal.Decimal) bool {
 	if len(stated) != len(declared) {
 		return false
 	}
 	for currency, text := range stated {
-		total, err := decimal.Parse(r.profile, text)
+		total, err := decimal.Parse(profile, text)
 		sum, found := declared[currency]
 		if err != nil || !found || !total.Equal(sum) {
 			return false
@@ -349,7 +360,8 @@ func (r *Registry) Register(s Spec) (State, []string, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	s.StatedTotals = normalized(r.profile, s.StatedTotals)
+	profile, _ := r.profileOf(s.Profile)
+	s.StatedTotals = normalized(profile, s.StatedTotals)
 	print := fingerprint(s, declared)
 	link, linkErr := r.admitLink(s, now)
 	window := s.Subject.Purpose == PurposeVMHistory
@@ -387,6 +399,9 @@ func (r *Registry) Register(s Spec) (State, []string, error) {
 	if doc != nil && doc.withdrawn[s.Revision] {
 		return "", nil, ErrWithdrawn
 	}
+	if sub := ws.subjects[s.Subject]; sub != nil && sub.profile != s.Profile {
+		return "", nil, ErrConflict
+	}
 	var original *artifact
 	if s.Role == Derived {
 		original = ws.artifacts[s.Original]
@@ -408,7 +423,7 @@ func (r *Registry) Register(s Spec) (State, []string, error) {
 		ws.documents[s.Document] = doc
 		sub := ws.subjects[s.Subject]
 		if sub == nil {
-			sub = &subject{}
+			sub = &subject{profile: s.Profile}
 			ws.subjects[s.Subject] = sub
 		}
 		sub.documents = append(sub.documents, doc)
@@ -421,7 +436,7 @@ func (r *Registry) Register(s Spec) (State, []string, error) {
 	for currency, sum := range declared {
 		stored.Sums[currency] = sum.String()
 	}
-	stored.StatedTotals = normalized(r.profile, s.StatedTotals)
+	stored.StatedTotals = normalized(profile, s.StatedTotals)
 	made := &artifact{spec: stored, print: print, declared: declared, state: Staging, reasons: r.faults(s),
 		chunks: map[int]string{}, rows: map[string]row{}, sums: map[string]*exact{}, registered: now, changed: now, original: original, link: link}
 	if len(made.reasons) > 0 {
@@ -460,7 +475,7 @@ func (r *Registry) Stage(workspaceID, id string, number int, records []Record) (
 		if !validID(record.Key) || !validDigest(record.Digest) || !validCurrency(record.Currency) || !validID(record.Locator) || record.Entry != "" && record.Entry != EntryTotal && record.Entry != EntryLine {
 			return "", ErrInvalid
 		}
-		amount, err := decimal.Parse(r.profile, record.Amount)
+		amount, err := r.anyAmount(record.Amount)
 		if err != nil {
 			return "", ErrInvalid
 		}
@@ -487,6 +502,14 @@ func (r *Registry) Stage(workspaceID, id string, number int, records []Record) (
 	}
 	if number > a.spec.Chunks {
 		return "", ErrInvalid
+	}
+	profile, _ := r.profileOf(a.spec.Profile)
+	for index, record := range records {
+		amount, err := decimal.Parse(profile, record.Amount)
+		if err != nil {
+			return "", ErrInvalid
+		}
+		rows[index].amount = amount
 	}
 	for _, held := range rows {
 		if !a.spec.Subject.admits(held.entry) {
@@ -719,7 +742,8 @@ func (r *Registry) Artifact(workspaceID, id string) (ArtifactView, error) {
 	for currency, sum := range a.spec.Sums {
 		view.Spec.Sums[currency] = sum
 	}
-	view.Spec.StatedTotals = normalized(r.profile, a.spec.StatedTotals)
+	profile, _ := r.profileOf(a.spec.Profile)
+	view.Spec.StatedTotals = normalized(profile, a.spec.StatedTotals)
 	if a.verified != nil {
 		copied := *a.verified
 		view.Verification = &copied
@@ -747,4 +771,48 @@ func (r *Registry) References(workspaceID, collection string) bool {
 		}
 	}
 	return false
+}
+
+func (r *Registry) AddProfile(profile decimal.Profile) error {
+	if r == nil || !r.built || !profile.Valid() || profile.ID() == r.profile.ID() || !validID(profile.ID()) {
+		return ErrInvalid
+	}
+	r.pmu.Lock()
+	defer r.pmu.Unlock()
+	if held, known := r.profiles[profile.ID()]; known {
+		if held.Revision() != profile.Revision() {
+			return ErrConflict
+		}
+		return nil
+	}
+	if r.profiles == nil {
+		r.profiles = map[string]decimal.Profile{}
+	}
+	r.profiles[profile.ID()] = profile
+	return nil
+}
+
+func (r *Registry) profileOf(name string) (decimal.Profile, bool) {
+	if name == "" {
+		return r.profile, true
+	}
+	r.pmu.RLock()
+	defer r.pmu.RUnlock()
+	profile, known := r.profiles[name]
+	return profile, known
+}
+
+func (r *Registry) anyAmount(text string) (decimal.Decimal, error) {
+	amount, err := decimal.Parse(r.profile, text)
+	if err == nil {
+		return amount, nil
+	}
+	r.pmu.RLock()
+	defer r.pmu.RUnlock()
+	for _, profile := range r.profiles {
+		if amount, wide := decimal.Parse(profile, text); wide == nil {
+			return amount, nil
+		}
+	}
+	return decimal.Decimal{}, err
 }

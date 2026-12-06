@@ -511,3 +511,123 @@ Both checks were mutated and both mutants were killed.
 ## Step 4b root acceptance
 
 Root verified C1 (a reversed settlement takes no new revision), C2 (one reversal per settlement), C3 option (a) (no figure change after an approved remit) and P3 (explicit `settlement` kind canonicalised) against the reviewer's corrections. The two rules root added beyond the review only add refusals and cannot create or move money: one approved remit per settlement, and no remit or remit approval for a reversed settlement. They are pinned by tests and killed mutants, so no further review round is run for them.
+
+## Step 5
+
+Step 5 adds payouts, clawbacks (`offset`), membership checks and the settlement reconciliation read (design 4.5, R14, P6). It also folds in the clawback disposition deferred from step 4b. No other review condition is addressed to step 5.
+
+**Decisions.**
+
+1. **Payout record** (`modules/marketplace/payout.go:156`). `RecordPayout` is single-person and records a provider fact (design section 5).
+   - Form (`payout.go:62`):
+     - `Amount` and every entry amount are canonical and ≥ 0; a clawback entry carries the owed amount, the negated net;
+     - `Date` is `YYYY-MM-DD`;
+     - at least one member;
+     - no settlement twice in one payout, across members and clawbacks;
+     - entries are sorted, so the order does not change the digest.
+   - A repeat with the same digest is answered; any other change under the same ID is `ErrConflict`.
+   - Limits reuse the existing fields: payouts per workspace ≤ `Limits.Policies`, entries per payout ≤ `Limits.Lines`, otherwise `ErrLimit`.
+2. **Entry checks** (`payout.go:92`). All entries are checked before anything is stored, so a refused payout claims nothing.
+   - `ErrNotFound`: a missing or other-workspace transaction, settlement or revision.
+   - `ErrInvalid` (design 4.5):
+     - another currency;
+     - a member net ≤ 0 or an amount other than its net;
+     - a clawback net ≥ 0 or an amount other than its negated net.
+   - `ErrRejected`:
+     - another provider;
+     - a revision that is not the settlement's highest;
+     - a member whose revision does not name this payout ID. Only `paid` revisions carry a payout ID, so this also requires `paid`; a separate state check was an equivalent mutant and was removed.
+3. **One payout per settlement** (`payout_member_reused`, refused `ErrRejected`). This holds across revisions, not only per revision, so a corrected settlement cannot be paid twice. A corrected amount goes through a reversal and a new settlement, as with C3 in step 4b.
+4. **`payout_differs` is a finding, not a refusal.** The payout is stored `held` with `Expected` = Σ members − Σ clawbacks.
+   - Its members show `payout_differs` and are not received.
+   - Its clawbacks show `payout_differs` and stay `open`, not `offset`.
+   - Its claims still count: the revisions cannot join another payout and cannot be remitted.
+5. **Received** (`settlement.go:172`, `payout.go:242`). `Received` = `paid` and `consistent` and no finding. `SettlementView.Findings` is computed at read time:
+   - `payout_unrecorded`: no payout record with that ID;
+   - `payout_member_missing`: the record omits this revision, or a newer revision was recorded after the payout named an earlier one;
+   - `payout_differs`: the payout is held.
+
+   This changes the result for v1 callers: a paid settlement without a payout record is no longer received. Digests are unchanged. A paid settlement with a zero net can never be a member (net > 0), so it is never received.
+6. **`payout_reused`** stays for settlements without payout records (`settlement.go:232`).
+   - It is not judged when a record with that payout ID already exists. A settlement the record omits then shows `payout_member_missing` instead.
+   - When a record names a revision that was held only for `payout_reused`, that reason is removed and the revision becomes `consistent` (`payout.go:143`). Other reasons stay. This is the only change to a stored judgement.
+7. **Offset is a closing disposition.** It follows the 4b rules:
+   - A clawback needs the highest revision, judged `consistent`, with net < 0.
+   - It is refused for a settlement that has been reversed, has an approved remittance, or already has a clawback, at any revision.
+   - `Remit` and `ApproveRemit` are refused once a clawback exists (`settlement.go:295`, `settlement.go:320`); a pending remittance can no longer be approved.
+   - `closedAt` (`payout.go:261`) extends the 4b figure freeze to an offset (`settlement.go:214`). The disposition stays `offset` for the clawed revision and later ones (`settlement.go:159`). An earlier revision stays `open`.
+   - A reversal of an offset settlement stays allowed. It makes the original final (4b C1), and its positive net can be paid back as a member.
+8. **Reconciliation read** (`settlement.go:342`, R14). `ReconcileSettlement(workspace, transaction, settlement)` reads the highest settlement revision.
+   - `ErrRejected` unless the transaction is a reseller's, the revision is not a reversal, and it carries a month.
+   - The month's statement must exist with a sealed highest revision. Otherwise the result has `Complete: false` and no totals (P7).
+   - `Charges` is the signed sum of charged amounts, with credit lines subtracted; `Difference` = gross − charges.
+   - A non-zero difference gives `gross_differs_from_charges`. The finding is returned only; nothing is stored and no charge is touched.
+9. **Labels.** `marketplace_payout_v1` (`digest.go:87`) prints workspace, ID, provider, currency, date, amount, the counted members and clawbacks (transaction, settlement, revision, amount) and the evidence. Settlement v1 and v2 bytes are unchanged.
+
+**Scope deviation.** Besides the allowed files:
+- `registry.go` gained the `payouts` map on a workspace and the `member` and `offset` claims on a settlement. They have to live with the existing structs.
+- `example_test.go`, `gaps_test.go`, `refusal_test.go`, `rules_test.go` and `settlement_test.go` have nine assertions changed from "received" to "not received with `payout_unrecorded`". This follows decision 5.
+
+**Verification.**
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l`, `go vet`, linux/386 `go vet` (marketplace), `go build ./...` | PASS |
+| `go test -race -p 1 -count=1 ./modules/marketplace/...` | PASS |
+| Acceptance: 776 + 300 − 50 = 1,026 with digest pin; amounts 1,025, 1,027, 1,026.0001, 1,076 and 0 give `payout_differs` (`payout_test.go:54`) | PASS |
+| Acceptance: a revision in a second payout is refused, across revisions too; a paid settlement without a record shows `payout_unrecorded`; a newer revision after membership shows `payout_member_missing` (`payout_test.go:162`) | PASS |
+| Acceptance: the reconciliation read reports `gross_differs_from_charges` on both signs, subtracts credit lines, and leaves the charge digest unchanged after reconciliation and a payout (`payout_test.go:309`) | PASS |
+| Forms and refusals per entry (`payout_test.go:109`); a record explains a shared payout ID (`payout_test.go:235`); offset rules (`payout_test.go:255`); limits (`payout_test.go:384`) | PASS |
+| P6: 300 random payouts against a `big.Rat` reference (`property_test.go:985`). Checked: expected amount, `payout_differs` iff the amount differs, member received and clawback offset iff consistent, and `ErrInvalid` on a perturbed member amount | PASS |
+| Tenant: a payout naming another workspace's settlement, a payout in an unknown workspace and a payout read from another workspace answer `ErrNotFound`; an unknown workspace lists no payouts | PASS |
+| Hand mutation pass (`-timeout 30s -p 1`) | First run: 47 mutants, 45 killed. The `paid` state check on members was equivalent and was removed. The credit sign in the reconciliation survived and was killed by a new sealed-credit test. Final: 46 mutants, 46 killed. The payout list sort mutant is killed by a three-payout order check, which depends on map order |
+| `git diff --check`; files under 1,500 lines (largest `property_test.go`, 1,058); no comments or floating point | PASS |
+
+Review: financial and public contract, pending.
+
+## Step 5 review outcome
+
+The independent financial and public-contract review of `7777f48a` returned **APPROVE WITH CONDITIONS**. Root accepted decisions 1 to 9 of the step 5 section and chose to apply every item now. C1 amends decision 7, C2 extends decision 3, and P3 replaces the basis of decision 8. The implementer applied them in an amended commit.
+
+**C1. A held offset has an exit.** `offsetFinal` (`modules/marketplace/payout.go:270`) is true only for an offset whose payout is not held.
+- `Remit` (`settlement.go:295`) and `ApproveRemit` (`settlement.go:320`) are refused only for such a final offset.
+- When the offset's payout is held (`payout_differs`), a remittance may proceed. Its approval voids the held offset in the same step (`settlement.go:323`), so the disposition becomes `remitted`. After that the figures stay frozen by the remittance.
+- Tests:
+  - held case (`payout_test.go:104`, `payout_test.go:110`): for each differing amount, the remittance proceeds, stays `open` while pending, and becomes `remitted` with no finding once approved; a later figure change is refused;
+  - not-held case: the offset test still refuses `Remit` and `ApproveRemit` after a consistent payout's clawback.
+
+**C2. Membership freezes the figures.** `closedAt` (`payout.go:274`) also returns the member revision (`payout.go:278`). A later revision of a member settlement that changes any of the six figures is refused `ErrRejected`.
+- Tests at `payout_test.go:235`: a changed fee, gross or net is refused.
+- A figure-preserving revision (a new report) is recorded and shows `payout_member_missing`.
+
+**C3. `Payouts` is bounded.** `Payouts(workspace, after)` (`payout.go:220`) returns payouts sorted by ID after the `after` cursor, at most `Limits.Lines` rows (`payout.go:239`). An empty cursor starts at the beginning; a malformed cursor is `ErrInvalid`. Test `payout_test.go:453`:
+- ten payouts are paged 8 + 2 + 0, in ID order;
+- a cursor naming an existing ID and one naming a missing ID both start after it.
+
+**P3. Separate reconciliation bases** (`settlement.go:373`).
+- `Charges` is the sum of non-credit charged amounts, compared with `Gross` (`GrossDifference`, `gross_differs_from_charges`, `settlement.go:390`).
+- `Credits` is the sum of credit amounts as a positive magnitude, compared with `Refund` (`RefundDifference`, `refund_differs_from_credits`, `settlement.go:393`).
+- Each difference is reported separately.
+- Tests:
+  - a month with a refund credit reconciles cleanly (`payout_test.go:405`): charges 100, credits 30, settlement gross 100 and refund 30;
+  - only the refund differs, both differ, and only the gross differs;
+  - a refund difference of −10 (`payout_test.go:423`).
+
+**Condition for later steps.**
+
+| Condition | Step | Requirement |
+| --- | --- | --- |
+| Received meaning | server reads (9b and later) | The read contract states that `Received` is true only when the settlement is `paid` and `consistent` and has no finding (`payout_unrecorded`, `payout_member_missing`, `payout_differs`). A paid settlement without a payout record is not received. |
+
+**Verification.**
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l`, `go vet`, linux/386 `go vet` (marketplace), `go build ./...` | PASS |
+| `go test -race -p 1 -count=1 ./modules/marketplace/...` | PASS |
+| Hand mutation pass on the new checks (`-timeout 30s -p 1`): held offset proceeds or blocks in `Remit` and `ApproveRemit`, the void, `offsetFinal`, the member freeze, cursor bounds and the page bound, credit and charge separation, both finding conditions and their signs, the refund basis | 16 mutants, 16 killed |
+| `git diff --check`; files under 1,500 lines | PASS |
+
+## Step 5 root acceptance
+
+Root verified C1 (a held offset yields to an approved remit, which voids it), C2 (payout membership freezes the figures), C3 (`Payouts` paged after an ID cursor) and P3 (gross against non-credit charges, refund against credits) against the reviewer's corrections; C1 follows the reviewer's third option. Decisions 1 to 9 are accepted as amended by C1, C2 and P3.

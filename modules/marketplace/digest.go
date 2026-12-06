@@ -84,6 +84,21 @@ func settlementDigest(workspace string, t Transaction, id string, number int, f 
 	return p.hex()
 }
 
+func payoutDigest(workspace string, p Payout) string {
+	d := newPrinter(payoutLabel)
+	d.fields(workspace, p.ID, p.Provider, p.Currency, p.Date, p.Amount)
+	for _, list := range [][]PayoutEntry{p.Members, p.Clawbacks} {
+		d.number(len(list))
+		for _, e := range list {
+			d.fields(e.Transaction, e.Settlement)
+			d.number(e.Revision)
+			d.field(e.Amount)
+		}
+	}
+	d.field(p.Evidence)
+	return d.hex()
+}
+
 func policyDigest(workspace string, terms PolicyTerms) string {
 	p := newPrinter(policyLabel)
 	p.fields(workspace, terms.ID, terms.Version, terms.Customer, terms.Transaction, terms.First, terms.Last, terms.Rate)

@@ -1,6 +1,10 @@
 package marketplace
 
-import "time"
+import (
+	"time"
+
+	"github.com/myblueton-sw/hybrid_billing/packages/primitives/exact"
+)
 
 type RemitState struct {
 	Transaction string
@@ -152,20 +156,25 @@ func reversed(st *stored, id string) bool {
 	return false
 }
 
-func disposition(r *Registry, s *settlement, number int) string {
+func disposition(r *Registry, sp *space, s *settlement, number int) string {
 	if r.sum(s.revisions[number-1].facts.Net).Sign() >= 0 {
 		return ""
 	}
 	if at := remittedAt(s); at != 0 && at <= number {
 		return DispositionRemitted
 	}
+	if s.offset != nil && s.offset.revision <= number && !payoutHeld(sp, s.offset) {
+		return DispositionOffset
+	}
 	return DispositionOpen
 }
 
-func (r *Registry) viewSettlement(transaction, id string, s *settlement, number int) SettlementView {
+func (r *Registry) viewSettlement(sp *space, transaction, id string, s *settlement, number int) SettlementView {
 	rev := s.revisions[number-1]
+	findings := settlementFindings(sp, s, number)
 	return SettlementView{Transaction: transaction, Settlement: id, Revision: number, Facts: rev.facts, Judged: rev.judged, Reasons: append([]string{}, rev.reasons...),
-		Received: rev.facts.State == SettlementPaid && rev.judged == JudgedConsistent, Disposition: disposition(r, s, number), Digest: rev.digest, WrittenAt: rev.writtenAt}
+		Findings: findings, Received: rev.facts.State == SettlementPaid && rev.judged == JudgedConsistent && len(findings) == 0, Disposition: disposition(r, sp, s, number),
+		Digest: rev.digest, WrittenAt: rev.writtenAt}
 }
 
 func (r *Registry) RecordSettlement(workspace, id, settlementID string, number int, facts SettlementFacts) (SettlementView, error) {
@@ -188,7 +197,7 @@ func (r *Registry) RecordSettlement(workspace, id, settlementID string, number i
 		if s.revisions[number-1].facts != canonical {
 			return SettlementView{}, ErrConflict
 		}
-		return r.viewSettlement(id, settlementID, s, number), nil
+		return r.viewSettlement(r.space(workspace, false), id, settlementID, s, number), nil
 	}
 	reversal := canonical.Kind == KindReversal
 	if st.t.Role == RoleBuyer || canonical.Currency != st.t.Term.Currency || number > count+1 || st.voided() && s == nil && !reversal {
@@ -202,7 +211,7 @@ func (r *Registry) RecordSettlement(workspace, id, settlementID string, number i
 		if rank[canonical.State] < rank[previous.State] || canonical.Reverses != previous.Reverses || reversed(st, settlementID) {
 			return SettlementView{}, ErrRejected
 		}
-		if at := remittedAt(s); at != 0 && !r.sameFigures(canonical, s.revisions[at-1].facts) {
+		if at := closedAt(s); at != 0 && !r.sameFigures(canonical, s.revisions[at-1].facts) {
 			return SettlementView{}, ErrRejected
 		}
 	}
@@ -219,13 +228,14 @@ func (r *Registry) RecordSettlement(workspace, id, settlementID string, number i
 		st.settlements[settlementID] = s
 	}
 	judged, reasons := r.judgeSettlement(canonical)
-	if canonical.State == SettlementPaid && r.payoutReused(workspace, st, settlementID, canonical.Payout) {
+	sp := r.space(workspace, false)
+	if canonical.State == SettlementPaid && sp.payouts[canonical.Payout] == nil && r.payoutReused(workspace, st, settlementID, canonical.Payout) {
 		judged, reasons = JudgedHeld, append(reasons, ReasonPayoutReused)
 	}
 	rev := &settlementRevision{facts: canonical, judged: judged, reasons: reasons, writtenAt: now}
 	rev.digest = settlementDigest(workspace, st.t, settlementID, number, canonical)
 	s.revisions = append(s.revisions, rev)
-	return r.viewSettlement(id, settlementID, s, number), nil
+	return r.viewSettlement(sp, id, settlementID, s, number), nil
 }
 
 func (r *Registry) Settlement(workspace, id, settlementID string) (SettlementView, error) {
@@ -242,7 +252,7 @@ func (r *Registry) Settlement(workspace, id, settlementID string) (SettlementVie
 	if s == nil {
 		return SettlementView{}, ErrNotFound
 	}
-	return r.viewSettlement(id, settlementID, s, len(s.revisions)), nil
+	return r.viewSettlement(r.space(workspace, false), id, settlementID, s, len(s.revisions)), nil
 }
 
 func viewRemit(id, settlementID string, number int, m *storedRemit) RemitState {
@@ -282,7 +292,7 @@ func (r *Registry) Remit(workspace, id, settlementID string, number int, evidenc
 		return viewRemit(id, settlementID, number, existing), nil
 	}
 	rev := s.revisions[number-1]
-	if number != len(s.revisions) || rev.judged != JudgedConsistent || r.sum(rev.facts.Net).Sign() >= 0 || remittedAt(s) != 0 || reversed(st, settlementID) {
+	if number != len(s.revisions) || rev.judged != JudgedConsistent || r.sum(rev.facts.Net).Sign() >= 0 || remittedAt(s) != 0 || offsetFinal(r.space(workspace, false), s) || reversed(st, settlementID) {
 		return RemitState{}, ErrRejected
 	}
 	if s.remits == nil {
@@ -307,9 +317,80 @@ func (r *Registry) ApproveRemit(workspace, id, settlementID string, number int, 
 		return viewRemit(id, settlementID, number, m), nil
 	case m.state == RemitApproved:
 		return RemitState{}, ErrConflict
-	case approver == m.author || number != len(s.revisions) || reversed(st, settlementID):
+	case approver == m.author || number != len(s.revisions) || offsetFinal(r.space(workspace, false), s) || reversed(st, settlementID):
 		return RemitState{}, ErrRejected
 	}
+	s.offset = nil
 	m.state, m.approver, m.approvedAt = RemitApproved, approver, now
 	return viewRemit(id, settlementID, number, m), nil
+}
+
+type SettlementReconciliation struct {
+	Transaction       string
+	Settlement        string
+	Revision          int
+	Month             string
+	Currency          string
+	Gross             string
+	Refund            string
+	StatementRevision int
+	StatementDigest   string
+	Charges           string
+	Credits           string
+	GrossDifference   string
+	RefundDifference  string
+	Complete          bool
+	Findings          []string
+}
+
+func (r *Registry) ReconcileSettlement(workspace, transaction, settlementID string) (SettlementReconciliation, error) {
+	if !validID(workspace) || !validID(transaction) || !validID(settlementID) {
+		return SettlementReconciliation{}, ErrInvalid
+	}
+	r.enter()
+	defer r.leave()
+	st, err := r.find(workspace, transaction)
+	if err != nil {
+		return SettlementReconciliation{}, err
+	}
+	s := st.settlements[settlementID]
+	if s == nil {
+		return SettlementReconciliation{}, ErrNotFound
+	}
+	facts := s.revisions[len(s.revisions)-1].facts
+	if st.t.Role != RoleReseller || facts.Kind == KindReversal || facts.Month == "" {
+		return SettlementReconciliation{}, ErrRejected
+	}
+	out := SettlementReconciliation{Transaction: transaction, Settlement: settlementID, Revision: len(s.revisions), Month: facts.Month, Currency: facts.Currency, Gross: facts.Gross,
+		Refund: facts.Refund, Findings: []string{}}
+	statement := st.statements[facts.Month]
+	if statement == nil || currentOf(statement).State != CurrentSealed {
+		return out, nil
+	}
+	top := statement.highest()
+	charges, credits := exact.Whole(0), exact.Whole(0)
+	for _, line := range top.facts.Lines {
+		if line.Credit {
+			credits = credits.Plus(r.sum(line.Charged))
+			continue
+		}
+		charges = charges.Plus(r.sum(line.Charged))
+	}
+	gross, refund := r.sum(facts.Gross).Minus(charges), r.sum(facts.Refund).Minus(credits)
+	texts := []*string{&out.Charges, &out.Credits, &out.GrossDifference, &out.RefundDifference}
+	for index, value := range []exact.Fraction{charges, credits, gross, refund} {
+		text, ok := format(value)
+		if !ok {
+			return SettlementReconciliation{}, ErrSelfCheck
+		}
+		*texts[index] = text
+	}
+	out.StatementRevision, out.StatementDigest, out.Complete = top.number, top.digest, true
+	if gross.Sign() != 0 {
+		out.Findings = append(out.Findings, FindingGrossDiffersFromCharges)
+	}
+	if refund.Sign() != 0 {
+		out.Findings = append(out.Findings, FindingRefundDiffersFromCredits)
+	}
+	return out, nil
 }

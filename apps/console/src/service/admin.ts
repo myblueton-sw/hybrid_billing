@@ -663,6 +663,7 @@ export class AdminError extends Error {
 
 export type CommandId =
   | "input.inspect"
+  | "input.prepare"
   | "input.confirm_publish"
   | "input.reject"
   | "licenses.propose_key"

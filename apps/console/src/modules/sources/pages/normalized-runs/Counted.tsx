@@ -5,6 +5,7 @@ import type { Effective, Subject } from "./api";
 import { nc } from "./copy";
 import { describeFor, runTarget, SubjectLine } from "./parts";
 import type { NormalizeContext } from "./Screen";
+import { InputPrepare } from "./InputPrepare";
 
 export function Counted({ ctx }: { ctx: NormalizeContext }) {
   const { l, reads, generation, subject } = ctx;
@@ -34,6 +35,7 @@ function CountedView({ ctx, subject, read }: { ctx: NormalizeContext; subject: S
               <div><dt>{nc.supersededRun(l)}</dt><dd>{e.superseded ? <Mono v={e.superseded} /> : nc.none(l)}</dd></div>
             </dl>
           </section>
+          <InputPrepare ctx={ctx} e={e} />
           <Replacement ctx={ctx} subject={subject} e={e} />
         </>
       )}

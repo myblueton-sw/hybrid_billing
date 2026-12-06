@@ -242,6 +242,15 @@
   min-block-size: 44px;
   box-sizing: border-box;
 }
+.pv-form .service-field .pv-short {
+  max-inline-size: 8rem;
+}
+.pv-form .service-field .pv-amount {
+  max-inline-size: 16rem;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .pv-impact p {
   margin: 0 0 var(--space-8);
 }

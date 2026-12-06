@@ -3,7 +3,7 @@ import { ErrorDiagnostics } from "../../../../service/CommandDiagnostics";
 import { AdminError } from "../../../../service/admin";
 import { useAdminClient, useService } from "../../../../service/context";
 import type { Locale } from "../../../../shared/types";
-import { allowed, freshAttempt, reasonValid, reviewOf, uncertain, type Decision, type Intent, type Review } from "./model";
+import { allowed, confirmsEntered, entered, freshAttempt, reasonValid, reviewOf, uncertain, type Decision, type Intent, type Review } from "./model";
 import { copyFor, type CopyKey } from "./copy";
 import "./style.css";
 import { StatusWord } from "../../../../shared/state-view/StatusWord";
@@ -20,6 +20,7 @@ function ReviewScreen({ locale, objectId, onDirty }: Props) {
   const [intent, setIntent] = useState<Intent | null>(null), [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<"unknown" | "receipt" | "refused" | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
+  const [decidedEntered, setDecidedEntered] = useState(false);
   const [diagnostic, setDiagnostic] = useState<{ request: string; operation: string } | null>(null);
   const epoch = useRef(0), mounted = useRef(false), busy = useRef(false);
   const refresh = useRef<HTMLButtonElement>(null);
@@ -60,7 +61,8 @@ function ReviewScreen({ locale, objectId, onDirty }: Props) {
   async function submit() {
     if (!intent || !objectId || busy.current) return;
     const selected = intent, token = ++epoch.current;
-    busy.current = true; setSending(true); setReview(null); setReadError(null);
+    let accepted = false;
+    busy.current = true; setSending(true); setReview(null); setReadError(null); setDecidedEntered(confirmsEntered(selected.decision, selected.review));
     try {
       const out = await client.command(`input.${selected.decision}`, objectId, selected.review.revision, selected.reason,
         { digest: selected.review.fields.digest, scope_revision: selected.review.fields.scope_revision }, selected.attempt);
@@ -68,7 +70,7 @@ function ReviewScreen({ locale, objectId, onDirty }: Props) {
         out.fields.digest !== selected.review.fields.digest || out.fields.decision_reason !== selected.reason || out.fields.decided_by !== session?.user ||
         out.fields.recorded_scope_revision !== String(Number(selected.review.fields.scope_revision) + (selected.decision === "confirm_publish" ? 1 : 0)) ||
         out.fields.recorded_state !== (selected.decision === "confirm_publish" ? "eligible" : "rejected")) throw new AdminError("unavailable");
-      if (mounted.current && token === epoch.current) { setFailure(null); setNotice("receipt"); setReason(""); setDiagnostic(null); }
+      if (mounted.current && token === epoch.current) { setFailure(null); setNotice("receipt"); setReason(""); setDiagnostic(null); accepted = true; }
     } catch (error) {
       if (mounted.current && token === epoch.current) {
         setFailure(error); setNotice(uncertain(error, notice === "unknown") ? "unknown" : "refused");
@@ -78,6 +80,7 @@ function ReviewScreen({ locale, objectId, onDirty }: Props) {
     } finally {
       busy.current = false;
       if (mounted.current && token === epoch.current) { setSending(false); setIntent(null); requestAnimationFrame(() => refresh.current?.focus()); }
+      if (accepted && mounted.current && token === epoch.current) void read();
     }
   }
   const f = review?.fields;
@@ -85,23 +88,26 @@ function ReviewScreen({ locale, objectId, onDirty }: Props) {
   const section = (id: string, title: CopyKey, content: ReactNode) => <section data-review-item={`S06:input:${id}`}><h3>{t(title)}</h3>{content}</section>;
   const guidance: CopyKey = failure instanceof AdminError ?
     failure.failure === "unauthenticated" ? "signIn" : ["reauth", "reauth_cancelled"].includes(failure.failure) ? "reauth" :
-    failure.failure === "denied" ? "noPermission" : ["conflict", "evidence_stale", "approval_stale"].includes(failure.failure) ? "stale" : "reloadRequired" : "reloadRequired";
+    failure.failure === "denied" ? (decidedEntered ? "preparerCannot" : "noPermission") : ["conflict", "evidence_stale", "approval_stale"].includes(failure.failure) ? "stale" : "reloadRequired" : "reloadRequired";
   const terminal = f && ["eligible", "rejected"].includes(f.recorded_state);
-  const unavailable = f && (f.confirmation_permission !== "allowed" ? "noPermission" : f.current_evidence !== "matched" ? "evidenceNeeded" : f.confirmation_hold === "blocked" ? "hold" : null);
+  const counted = !!review && entered(review);
+  const unavailable = f && (f.confirmation_permission !== "allowed" ? (counted ? "noPermissionEntered" : "noPermission") : f.current_evidence !== "matched" ? "evidenceNeeded" : f.confirmation_hold === "blocked" ? "hold" : null);
   return <div className="input-review" dir={locale === "ar" ? "rtl" : "ltr"}>
-    <header className="ir-heading"><div><h2>{t("title")}</h2><span className="ir-tag">{t("sample")}</span></div><button ref={refresh} type="button" disabled={!objectId || reading || sending || !!intent} onClick={() => void read()}>{t("refresh")}</button></header>
-    <p>{t("limits")}</p>
+    <header className="ir-heading"><div><h2>{t(review && !counted ? "title" : "titleEntered")}</h2>{review && <span className="ir-tag">{t(counted ? "enteredTag" : "sample")}</span>}</div><button ref={refresh} type="button" disabled={!objectId || reading || sending || !!intent} onClick={() => void read()}>{t("refresh")}</button></header>
+    {review && <p>{t(counted ? "limitsEntered" : "limits")}</p>}
     <div data-review-item="S06:input:async" aria-live="polite" aria-atomic="true">
       {!objectId && <p>{t("empty")}</p>}{reading && <p role="status">{t("loading")}</p>}
       {!!readError && <div className="ir-notice" role="alert"><p><StatusWord l={locale} kind={readError instanceof AdminError && readError.failure === "denied" ? "blocked" : "failed"} />{t(readError instanceof AdminError && readError.failure === "denied" ? "denied" : "failed")}</p><ErrorDiagnostics l={locale} error={readError} /></div>}
-      {notice && <div className="ir-notice"><p>{t(notice)}</p>{!!failure && <><p>{t(guidance)}</p><ErrorDiagnostics l={locale} error={failure} /></>}{diagnostic && <div>{notice === "unknown" && <p>{t("earlier")}</p>}<dl>{rows(diagnostic, ["request"])}{diagnostic.operation && rows(diagnostic, ["operation"])}</dl></div>}</div>}
+      {notice && <div className="ir-notice"><p>{t(notice)}</p>{notice === "receipt" && decidedEntered && <p>{t("nextPricing")}</p>}{!!failure && <><p>{t(guidance)}</p><ErrorDiagnostics l={locale} error={failure} /></>}{diagnostic && <div>{notice === "unknown" && <p>{t("earlier")}</p>}<dl>{rows(diagnostic, ["request"])}{diagnostic.operation && rows(diagnostic, ["operation"])}</dl></div>}</div>}
     </div>
     {f && review && <><dl className="ir-status" data-review-item="S06:input:status">
-      {([["eligibility", f.current_eligibility], ["evidence", f.current_evidence], ["state", f.recorded_state]] as [CopyKey, CopyKey][]).map(([label, value]) => <div key={label}><dt>{t(label)}</dt><dd>{t(value)}</dd></div>)}
+      {([[counted ? "eligibilityEntered" : "eligibility", f.current_eligibility], ["evidence", f.current_evidence], ["state", f.recorded_state]] as [CopyKey, CopyKey][]).map(([label, value]) => <div key={label}><dt>{t(label)}</dt><dd>{t(value)}</dd></div>)}
     </dl><div className="ir-grid"><div className="ir-evidence">
       {section("scope", "scope", <dl>{rows(f, ["workspace", "provider", "account", "period"])}<div><dt>{t("scope_revision")}</dt><dd>{f.scope_revision === "0" ? t("none") : <bdi dir="ltr">{f.scope_revision}</bdi>}</dd></div></dl>)}
-      {section("document", "document", <><dl>{rows(f, ["document", "document_revision"])}<div><dt>{t("document_total")}</dt><dd className="ir-money"><bdi dir="ltr">{f.document_currency} {f.document_total}</bdi></dd></div>{rows(f, ["document_digest"])}</dl><p>{t("fixture")}</p></>)}
+      {section("document", "document", <><dl>{rows(f, ["document", "document_revision"])}<div><dt>{t("document_total")}</dt><dd className="ir-money"><bdi dir="ltr">{f.document_currency} {f.document_total}</bdi></dd></div>{rows(f, ["document_digest"])}</dl><p>{t(counted ? "enteredNote" : "fixture")}</p></>)}
       {section("comparison", "comparison", <dl>{rows(f, ["method"])}<div><dt>{t("recorded_verdict")}</dt><dd>{t(f.recorded_verdict === "match" ? "match" : "difference")}</dd></div>{rows(f, ["compared_at", "digest"])}</dl>)}
+      {counted && f.recorded_state === "blocked" && <p>{t("blockedNext")}</p>}
+      {counted && f.current_eligibility === "eligible" && !(notice === "receipt" && decidedEntered) && <p>{t("nextPricing")}</p>}
       {terminal && section("decision", "decision", <><p>{t("historical")}</p><dl>{rows(f, ["decided_by", "decided_at", "decision_reason", "recorded_scope_revision"])}</dl></>)}
     </div><section className="ir-actions" data-review-item="S06:input:actions"><h3>{t("actions")}</h3>
       {terminal ? <p>{t("terminal")}</p> : <>{unavailable && <p>{t(unavailable)}</p>}
@@ -113,7 +119,7 @@ function ReviewScreen({ locale, objectId, onDirty }: Props) {
         </div></>}
     </section></div></>}
     <dialog ref={dialog} className="ir-dialog" aria-labelledby="ir-dialog-title" onCancel={e => { e.preventDefault(); close(); }}>
-      {intent && <><h2 id="ir-dialog-title">{t(intent.decision === "confirm_publish" ? "confirm" : "reject")}</h2><p>{t("readback")}</p><p>{t(intent.decision === "confirm_publish" ? "confirmEffect" : "rejectEffect")}</p>
+      {intent && <><h2 id="ir-dialog-title">{t(intent.decision === "confirm_publish" ? "confirm" : "reject")}</h2><p>{t("readback")}</p><p>{t(intent.decision === "confirm_publish" ? (entered(intent.review) ? "confirmEffectEntered" : "confirmEffect") : "rejectEffect")}</p>
         {notice === "unknown" && <p>{t("unknown")}</p>}
         <dl>{rows(intent.review.fields, ["review", "workspace", "provider", "account", "period", "document", "digest", "scope_revision"])}
           <div><dt>{t("document_total")}</dt><dd><bdi dir="ltr">{intent.review.fields.document_currency} {intent.review.fields.document_total}</bdi></dd></div>

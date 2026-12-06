@@ -217,3 +217,12 @@ const (
 )
 
 func FXRights() []Action { return auth.FXRights() }
+
+const (
+	AuthorClaimRoutes   = auth.AuthorClaimRoutes
+	ApproveClaimChanges = auth.ApproveClaimChanges
+	OperateClaims       = auth.OperateClaims
+	ViewClaims          = auth.ViewClaims
+)
+
+func ClaimRights() []Action { return auth.ClaimRights() }

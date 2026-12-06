@@ -354,3 +354,167 @@ Conditions for step 4:
 8. Settings refuse limits below what the journal holds.
 9. A command writing claims and another journal keeps one order, records before applying and uses one clock.
 10. The decimal profile and canonical forms are part of the journal format; changing either needs a versioned migration.
+
+# Step 4. Server registry
+
+Built on branch `feat/HYB-215-step4` from main `ad34c950`, on a MacBook Pro. No command is registered in this step. Every claims write goes through `claimsWrite`, which step 5 commands will call.
+
+## What was built
+
+- **Rights** (`modules/auth/types.go`, `modules/gate/types.go`). There are four new installation actions, `ClaimRights()`, and gate aliases:
+  - `author_claim_routes`
+  - `approve_claim_changes`
+  - `operate_claims`
+  - `view_claims`
+
+  As installation actions, they are human-only and cannot be delegated. A service subject cannot hold them, and they need the console client grant. The installation-action catalogue grows from 45 to 49.
+- **Settings** (`claimssettings.go`, plus three edits in `settings.go`).
+  - There are 10 settings: `claims_contracts`, `claims_applications`, `claims_sources`, `claims_reversals`, `claims_batch`, `claims_holds`, `claims_dismissals`, `claims_workspaces`, `claims_journal_mib` and `claims_journal_reserve_mib`.
+  - Each has a flag, a range and an operator note.
+  - An all-zero group takes the defaults. A single 0 is out of range.
+  - Start is refused when `claims_workspaces` exceeds the smallest shared limit, or when the journal cannot hold the reserve, one 1 MiB record and 1.25 MiB of settings records.
+  - Revisions (100 per contract) and components (100 per revision) are server constants, not settings.
+- **Journal** (`claimsjournal.go`). The journal is `<data>/claims/journal.jsonl` through `modules/appendjournal` with `DropTorn`.
+  - A `settings` record comes first, and again on any change. It carries the limits, the journal sizes and the decimal profile `synthetic-charge@1`.
+  - Each write is one `command` record `{actor, reason, op}`, where `op` is exactly `json.Marshal(op)`.
+  - The recorder is `claimsHost.Record`, the claims `Recorder`. It refuses with `ErrNotRecorded`, before writing, in these cases:
+    - the record has no attributed actor and workspace;
+    - the record is over `claimsRecordMax`;
+    - an ordinary record would enter the reserve.
+
+    A failed append or the `claims-append` fault fails the host. The module then fails the registry.
+- **Restore** (`openClaimsJournal`, a start step after `pricing-journal`). Restore runs before the host is published, also for an empty journal. Reads and writes see the registry only after it.
+  - The journal is read strictly. Each record is decoded with `DecodeOp` and must re-encode to its stored bytes; the kind and actor are checked.
+  - The stored profile must match.
+  - Then `Registry.Restore(ops, host)` replays and verifies.
+  - Any failure is `ErrConfig`, except a locked journal, which is `ErrStart` as in pricing.
+- **Usable gate.** `claimsUsable()` requires a host, an unfailed host and an unfailed registry. Both consumers check it: `claimsWrite` and every read. Otherwise they answer `ErrJournal` or 503 `dependency_unavailable`.
+- **Write boundary** (`claimsauthority.go`). `claimsWrite(workspace, actor, right, reason, call)` allows a write only when all of these hold:
+  - the actor is a human on the console client;
+  - the right is one of the three write rights;
+  - the write's workspace is the boot workspace;
+  - the actor holds that right at the time of the write, checked through `holdsRight`, the existing installation explanation path.
+
+  It sets the attributed actor and workspace. The recorder refuses any operation in another workspace or by another actor.
+- **Seed grants.** `seedApprovals` gives all four rights to `sample-admin` and `sample-admin-2` through `admin.AddGrant`, with FX-style terms, and adds the console client grant. The call stays at the existing `seedApprovals` grant site, so `TestGrantChangesHaveFixedCallSites` gains no site. `sample-admin-3` gets none.
+- **Reads** (`claimsreads.go`). There are six `GET` reads under `/api/v1/claims`. Each needs a session, CSRF and `view_claims` in the session's workspace, and is pinned in `x-reads`:
+  - `contracts/{id}`: revisions, `effective_to`, and per component `billing`, one of `platform`, `external_order`, `route_unknown`, `not_billable` or `pending_approval`;
+  - `applications/{id}`: with its reversals;
+  - `coverage?contract&component&instance`;
+  - `sources/{id}`;
+  - `holds?contract`;
+  - `externals?contract`.
+
+## Conditions
+
+| Condition | Where |
+| --- | --- |
+| Coordinator 1: step 4 rows and earlier review conditions | This section and the step 3 conditions below |
+| Coordinator 2: judge, record, apply; `ErrNotRecorded` is a clean refusal, any other recorder error fails the registry and answers 503 | `claimsjournal.go:63-93`; the module `note` hook; `TestClaimsWritesNeedARightAndAUsableJournal` (an unattributed write keeps the registry usable; a failed append fails it, and reads answer 503) |
+| Coordinator 2: Restore before serving, any failure `ErrConfig`, settings first, limits below storage refuse start | `claimsjournal.go:154-212`, `seed.go:90`; `TestADamagedClaimsJournalStopsTheStart`, `TestClaimsSettingsAreRecordedAndLimitsBelowTheJournalRefuseStart` |
+| Coordinator 3: usable gate on every consumer | `claimsjournal.go:95-98`, `claimsauthority.go:30`, `claimsreads.go:330`; `TestClaimsReadsRefuseWithoutTheRightAndOnAFailedJournal` |
+| Coordinator 4: missing, wrong-kind and other-workspace records answer the same body | `claimsreads.go:298-346`. All are 404 `unsupported_command`, or the same empty list for `holds` and `externals`. `TestClaimsReadsAreBoundToTheSessionWorkspace` compares eight pairs byte for byte without `request_id` |
+| Coordinator 5: trust-hold rows kept, total recomputed | Decision D1. 388 rows, unchanged |
+| Coordinator 6: seed grants through the real authority path | `approvalseed.go:63-77` through `admin.AddGrant`; the rights loop in `TestClaimsWritesNeedARightAndAUsableJournal` |
+| Step 3, 1: Restore with a non-nil recorder before serving, also for an empty journal | `claimsjournal.go:200` |
+| Step 3, 2: nothing reads or writes before or during Restore | `s.claims` is set only after restore, at `claimsjournal.go:185`; every consumer reads through `s.claims` |
+| Step 3, 3: recorder under the registry lock, synchronous, no callback, stores `json.Marshal(op)`, `DropTorn`, strict decode with a kind check and a canonical re-encoding check | `claimsjournal.go:55-61`, `:105-124`, `:168`; the torn-line case in `TestADamagedClaimsJournalStopsTheStart`. The canonical check is in the server decoder (D6) |
+| Step 3, 4: 503 after `ErrConfig` or while `Failed()` | Start fails on `ErrConfig`, so the server does not serve. `claimsUsable` covers the failed case |
+| Step 3, 5: `ErrJournal` maps to an unknown outcome; `ErrNotRecorded` is a clean refusal | `claimsWrite` returns the module errors unchanged. Step 5 maps `ErrJournal` to `dependency_unavailable` and `ErrNotRecorded` to `prerequisite_failed` (condition below) |
+| Step 3, 6: `Record` never retried | No retry path exists |
+| Step 3, 7: the bound admits the largest op the limits permit, a full journal refuses before writing, reserved room decided | `claimsRecordMax` is 1 MiB − 256 (`claimssettings.go:8-17`). The largest batch, confirmation, conflict, release, reversal, cancellation, external and dismissal records at `claims_batch` 250, with 128-byte identifiers and a 2,000-character rationale, are measured and pinned in `TestTheLargestClaimsRecordsArePinnedAndFit` (batch 488,261 bytes). Revisions: D4. Reserve: D5; `TestClaimsRecordBoundAndReserve` |
+| Step 3, 8: settings refuse limits below the journal | Module replay and `verify` under the configured limits; `claimsjournal.go:200-202`; four lowered limits are refused |
+| Step 3, 9: one order and one clock with another journal | No such command in step 4. The registry uses the server clock. Carried to steps 5 and 6 |
+| Step 3, 10: the decimal profile is part of the format | The profile is in the settings record. Another stored profile refuses start (`claimsjournal.go:195-198`; "another decimal profile") |
+
+## Decisions and deviations
+
+- **D1 Trust hold.** `TestHoldTableIsExplicitAndComplete` requires every hold row to name a registered mutating command. Step 4 registers none, so it adds no row. The total stays 388, recomputed and unchanged. The rows arrive with the step 5 commands.
+- **D2 Files outside the step 4 list.** These are one-line wiring edits in the pricing pattern:
+  - `seed.go`: the start step and the release on start failure;
+  - `ledger.go`: closing the journal in `Close`;
+  - `openapi.go`: the `x-reads` loop;
+  - `boundary.go`: the routes;
+  - `resultauthorityreadsgolden_test.go`: three result-authority goldens are repinned, because the twelve seed grants move the authority read version. HYB-209 5b repinned them for the FX seed grants in the same way.
+
+  The reads need routes and the journal needs a start step, and neither exists in the listed files.
+- **D3 Refusal code.** The command layer has no `not_found` code. Reads answer 404 `unsupported_command`, as the pricing and FX reads do. `holds` and `externals` answer an empty list for both a missing contract and another workspace's contract.
+- **D4 Revision size.** The module allows up to 1,000 instances and 1,000 rule bindings per component, so the limits cannot bound a revision record. A revision over `claimsRecordMax` is refused before append as `ErrNotRecorded`, and the registry stays usable (`TestClaimsRecordBoundAndReserve`, nine components of 1,000 instances). Step 5 must bound the revision shape at the command layer.
+- **D5 Reserve.** Releases and reversal cancellations may use the reserve; every other kind, including confirmations, stops before it (narrowed by the step 4 review, P2). The reserve is a priority band, not a guarantee for every application. The capacity check only ensures the reserve, one maximum record and the settings records fit.
+- **D6 Canonical check.** `modules/claims` is outside the step 4 list. The canonical re-encoding check is therefore in `decodeClaimsCommand`, not in `DecodeOp`. A record with an explicit zero member is refused.
+- **D7 Profile.** Claims use the charge candidate profile `synthetic-charge@1`.
+- **D8 Limit messages.** Stored usage is checked by the module's replay and `verify`. The start error carries the module's reason and "lowering a limit below what is stored refuses start", but not the setting name, unlike pricing.
+- **D9 Defaults.** The design fixed only the journal defaults. Root chose these: contracts 1,000, applications and sources 100,000, reversals 10, batch 250 (also the maximum), holds and dismissals 10,000, workspaces 1, journal maximum 4,096 MiB.
+- **D10 Workspace binding.** Claims writes run only in the boot workspace, as FX commands do. `claimsWrite` binds the recorder to the authorized workspace, so a write closure cannot record into another workspace. `claims_workspaces` stays the module's share and bound.
+
+## Executed checks
+
+- `gofmt -l`: empty.
+- `go vet` and `GOOS=linux GOARCH=386 go vet` on `apps/api/...`, `modules/auth` and `modules/gate`: pass.
+- `go build ./...`: pass.
+- `go test -race -count=1` passes on:
+  - `modules/auth`, `modules/gate` and `modules/claims`;
+  - the claims tests in `apps/api/server`, run together with `TestHoldTableIsExplicitAndComplete`, `TestSourceRules`, `TestResultAuthorityReadSnapshotsAreUnchanged`, `TestExplainInstallationHasOnlyGovernanceCallers`, the pricing settings tests and the FX tests.
+- `go test ./apps/api/cmd/...`: pass.
+- `git diff --check`: clean. Every file is under 1,500 lines.
+- **Whole server suite, without `-race`.** It was run once, before three fixes:
+  - grants moved into `seedApprovals`;
+  - writes allowed through `holdsRight` in the boot workspace only;
+  - the decimal import moved to `approvalseed.go`.
+
+  Three failures came from this change, and the fixes removed them: `TestSourceRules`, `TestExplainInstallationHasOnlyGovernanceCallers` and the golden pins. Five other failures also occur on `origin/main` `ad34c950` without this change, confirmed by running them there:
+  - `TestProposalStoresCoverEveryProposingNamespace`;
+  - `TestOneServerClock`;
+  - `TestIntegrationActorsAndEffectsAreConfined`;
+  - `TestASealedChargeBundleKeepsItsBytesAndReproducesAfterTheTargetChange`, which is HYB-477;
+  - `TestGrantChangesHaveFixedCallSites`, which fails for the formula and FX sites only.
+
+  The whole suite was not run again after the fixes.
+
+## Mutation check
+
+There were 42 hand mutants over the journal, recorder, usable gate, write boundary, seed grants, settings and reads. Each ran with `-timeout 60s -p 1`. Results:
+
+- **Killed: 41.** Two mutants did not build at first and were rewritten to build. Four first-run survivors were killed by added tests:
+  - a failed append fails the host (`TestAFailedClaimsAppendAndAMissingHostRefuseWrites`);
+  - the reserve size (the bound check in `TestClaimsRecordBoundAndReserve`);
+  - a write without a host;
+  - a non-billable component (contracts `c3` and `c4` in the read world).
+- **Survived: 1, equivalent.** Removing `!h.registry.Failed()` from `claimsUsable`. The registry fails only through a recorder error other than `ErrNotRecorded`, and every such return fails the host first. A registry that fails in `Restore` is never published.
+
+## Not verified
+
+- No independent tenant, DBA, public-contract or security review of step 4 yet.
+- No real billing input was used. Every fixture is synthetic.
+
+## Conditions for step 5
+
+- Bound the revision shape (components × instances and rule bindings) so the record fits `claimsRecordMax`; answer `invalid_request` otherwise.
+- Map the claims errors:
+  - `ErrNotRecorded` and `ErrLimit` to `prerequisite_failed`;
+  - `ErrJournal` and an unusable registry to `dependency_unavailable`;
+  - `errClaimsDenied` to `permission_denied`.
+- Add one trust-hold row per command and recompute the total.
+- Pass the call's workspace, client and actor kind to `claimsWrite`.
+- Keep one order and one clock with any other journal a command writes (step 3, condition 9).
+
+## Step 4 review outcome
+
+Independent tenant, DBA, public-contract and security review of the step 4 commit: **APPROVE WITH CONDITIONS**.
+
+- **P2, option (a), root decision (taken).** Only reducing writes may use the journal reserve. `claimsReserveKinds` now holds release and reversal cancellation only; confirmations and pinned confirmations stop before the reserve. `TestClaimsRecordBoundAndReserve` shows a confirmation and a pinned confirmation refused inside the reserve with `ErrNotRecorded`, the registry still usable, a release admitted into the reserve, and both states after restart. The `claims_journal_reserve_mib` note says the same.
+- **P3 residual (accepted).** The room for a changed settings record is not held back: a settings change on a full journal refuses start. The pricing and formula journals behave the same way. Recover by raising `claims_journal_mib`.
+- **Decisions.** D1 and D3 to D10 are accepted.
+- **Seed grants.** The grants stay at the existing `seedApprovals` grant site, so no new grant call site is added. `sample-admin` and `sample-admin-2` both hold every claims right, so rights alone never separate author and approver.
+
+Conditions for step 5:
+
+1. Every claims command writes through `claimsWrite`.
+2. Add one trust-hold row per command. Release and reversal cancellation are allowed during a hold as reductions.
+3. Bound the revision shape at the command layer, with a size test that keeps the largest permitted revision record below `claimsRecordMax`.
+4. Size the reserve from the settings, at least the holds share times the largest release record, or refuse start.
+5. Check that the author or opener is not the approver against the stored author, because both seeded administrators hold every right.
+6. Map `ErrJournal` to an unknown outcome (503 `dependency_unavailable`) and `ErrNotRecorded` to `prerequisite_failed`.
+7. Bound or page the holds, externals and coverage reads before production limits.
+
+Corrections after the review: gofmt, `go vet` (also `GOOS=linux GOARCH=386`), `git diff --check`, the mutants on the changed reserve lines and `go test -race` on the claims and hold tests all pass. Three mutants on the reserve set (confirmation added, pinned confirmation added, release removed) were all killed. `go test -race -count=1 -run 'Claims|Hold' ./apps/api/server` passes.

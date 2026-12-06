@@ -169,3 +169,72 @@ Independent financial and public-contract review of `9a6f3275`: **APPROVE**, wit
 | C5 | 11a | A converted charge records that FX rounded it, so the v2 rounded `Amount` and `Total` are never also issued |
 
 After P3: `gofmt -l`, `go vet` and linux/386 `go vet` on marketplace, `go test -race -p 1 -count=1 ./modules/marketplace`, and `git diff --check` all PASS.
+
+## Step 2
+
+Branch `feat/HYB-213-step2` from main `ffceea53`, on macOS (MacBook Pro). Scope: transaction versions, voids, region, contract link, support and `Terms` (design 4.2).
+
+**Files.**
+- In the step 2 list: `modules/marketplace/{version.go (new), terms.go (new), types.go, registry.go, digest.go}`, tests `version_test.go` (new) and `property_test.go`, and this record.
+- **Scope deviation.** The acceptance requires that a void block new statements, settlements and policies, but the write paths live outside the step 2 list. Each of `statement.go`, `settlement.go` and `policy.go` therefore gains one `st.voided()` condition on its existing `ErrRejected` branch (`RecordStatement`, `RecordSettlement`, `RecordPolicy`, `ApprovePolicy`). Nothing else in those files changed.
+
+**Decisions.**
+
+- Version 1 is derived from the write-once transaction when it is recorded: approved, no author, `First = Term.Start`, `Support = unknown`, no region, contract or evidence. Proposals are numbered from 2 with no gap, and at most one may be pending. A later version may not start before the version in force at the end of the history, nor after that version's term end. Approval is by another person. The version in force for a month is the highest approved version with `First ≤ month`.
+- Identity fields (provider, agreement, role, type, product, offer, currency, accepted and start month) are not version members, so they stay write-once (R9). Every version is checked with the transaction form rules on the merged transaction, for example a buyer must keep collector `msp`.
+- `WithdrawVersion` and `WithdrawVoid` were added, by the author only and single-person, so a pending proposal cannot block a transaction for ever. They move no money.
+- A void is two-person and only an approved void blocks anything. A pending void blocks nothing. After approval, the following are refused `ErrRejected`: new statements and revisions, settlements and their revisions, policies and policy approvals, version proposals and approvals. A repeat of an existing revision writes nothing and is still answered. Sealing a recorded revision is still allowed, because a seal is a judgement and not a new fact. Reads keep working.
+- **Ledger hook (F2a, C1).** Step 2 has no issuance ledger, so no ledger entry can exist and `ApproveVoid` has no ledger guard yet. Step 6c adds the guard inside `ApproveVoid`, with a test:
+  - refuse `ErrRejected` while any entry of the transaction is `reserved`, `approved`, `issued` or `would_differ`;
+  - allow once every entry is `corrected` or `released`;
+  - keep P13 for a replacement transaction.
+- **`outside_term` and `contract_not_active`** are snapshot holds of step 6b (design 4.7), not step 2. `Terms` supplies the data:
+  - the term state: `not_started` before the start, `ended` after the term end of the version in force, `active` otherwise;
+  - the contract link, which reads `contract_unlinked` without a contract and `contract_unchecked` with one. The contracts port arrives in step 6a and the `contract_not_active` hold in 6b.
+- `Terms` returns no amount and no customer view. Private-offer terms appear only in this operator read.
+- Versions per transaction count against `Limits.Revisions`.
+- **Residual.** Statement and policy month bounds still use the write-once term. A renewal version that extends the term end does not yet allow statements after the original end, which is conservative. This is to be revisited with step 6b's `outside_term`.
+- **Step 1 conditions.** C1 to C5 belong to steps 3, 6b, 7 and 11a. No amount path changed in this step, and the v1 and v2 charge pins pass unchanged.
+
+**Verification.**
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l`, `go vet`, linux/386 `go vet` (marketplace) | PASS |
+| `go test -race -p 1 -count=1 ./modules/marketplace` | PASS |
+| v1 pins (`TestDigests`) and v2 pin (`TestTheV2DigestIsPinned`) unchanged; version digest pinned and every field changes it (`TestEveryVersionFieldChangesItsDigest`) | PASS |
+| Version history property: 200 random histories of proposals, approvals, withdrawals and voids against a reference model, `Terms` compared for 60 months (`TestRandomVersionHistoriesAgainstAReference`) | PASS |
+| Tenant: every new call on another workspace or an unknown one answers `ErrNotFound` (`TestAnotherWorkspaceIsAMissingTransaction`) | PASS |
+| Hand mutation pass (`-timeout 30s -p 1`) | First run: 78 mutants, 69 killed, 9 survived. Two checks were redundant and removed (`First < Term.Start`, already implied by the version in force; `validMonth(TermEnd)`, already in the transaction form). `latest` was replaced by `inForce("9999-12")`. The rest were killed by new tests (subscription form, an end before the term, a month `2026-00`, void conflicts by evidence and by author, a repeat withdrawal by another author). Final: 79 mutants listed, 75 applicable, 75 killed, 0 survived |
+| `git diff --check`; files under 1,500 lines; no comments or floating point | PASS |
+
+Review: financial, tenant and public contract, pending.
+
+## Step 2 review outcome
+
+The independent financial, tenant and public-contract review of `3491122b` returned **APPROVE WITH CONDITIONS**. Root applied P1.
+
+**P1.** `duplicate` in `modules/marketplace/statement.go` now skips the statements of another transaction once its void is approved (`st != own && st.voided()`). A replacement transaction with the same provider lines therefore seals without `duplicate_source`. A voided transaction's own months still count against each other. A duplicate of a live transaction is still held. P13 claims remain the guard across captures.
+- The test is `TestAVoidedTransactionDoesNotHoldItsReplacement` in `version_test.go`.
+- Mutants on the new condition (`false`, `st.voided()`, `st != own`): 3 of 3 killed.
+
+**Decisions accepted.**
+
+1. Version 1 is derived from the write-once transaction. Proposals follow the rules recorded in Step 2: numbered without gap, one pending at a time, a `First` no earlier than the version in force, two-person approval.
+2. Identity fields are not version members (R9). Each version is checked with the transaction form rules.
+3. `WithdrawVersion` and `WithdrawVoid` are author-only and single-person.
+4. Only an approved void blocks writes. A repeat of an existing revision is still answered, sealing stays allowed and reads keep working. `Limits.Revisions` now also bounds the versions of each transaction: one limit shared per transaction for statement revisions, settlement revisions and versions.
+
+**Scope deviation accepted.** `statement.go`, `settlement.go` and `policy.go` each gained one `st.voided()` condition, which the void acceptance needs. P1 adds one condition to `statement.go`.
+
+**Conditions for later steps.**
+
+| No. | Step | Condition |
+| --- | --- | --- |
+| C1 | 6b | Charge, statement and policy month bounds and the snapshot use `applyVersion(st.t, inForce(month))`; collector and channel changes reach the `collected_elsewhere` and `seller_transaction` holds; a renewal extends the statement range |
+| C2 | 6b | The snapshot holds `transaction_voided` first; `ComputeCharge` and the v2 rounding on a voided transaction hold or are refused |
+| C3 | 4b | Settlement reversals and new revisions of a voided transaction's existing settlements stay recordable (R5: provider facts); `settlement.go:90` is relaxed in 4b |
+| C4 | 6a, 10 | `contract_unchecked` is resolved through the contracts port, so `contract_not_active` can hold |
+| Void guard | 6c | The ledger guard sits in `ApproveVoid` before the state becomes `approved` and is judged at approval; it works with the credit-only correction |
+
+After P1, these all pass: `gofmt -l`, `go vet`, linux/386 `go vet`, `go test -race -p 1 -count=1 ./modules/marketplace` and `git diff --check`.

@@ -49,6 +49,8 @@ type stored struct {
 	t           Transaction
 	statements  map[string]*statement
 	settlements map[string]*settlement
+	versions    []*storedVersion
+	void        *storedVoid
 }
 
 type policyKey struct{ id, version string }
@@ -174,7 +176,7 @@ func (r *Registry) RecordTransaction(workspace string, t Transaction) (Transacti
 	if !validID(workspace) || !transactionForm(t) {
 		return Transaction{}, ErrInvalid
 	}
-	r.enter()
+	now := r.enter()
 	defer r.leave()
 	s := r.space(workspace, false)
 	if s != nil && s.transactions[t.ID] != nil {
@@ -187,7 +189,7 @@ func (r *Registry) RecordTransaction(workspace string, t Transaction) (Transacti
 		return Transaction{}, ErrLimit
 	}
 	s = r.space(workspace, true)
-	s.transactions[t.ID] = &stored{t: t, statements: map[string]*statement{}, settlements: map[string]*settlement{}}
+	s.transactions[t.ID] = &stored{t: t, statements: map[string]*statement{}, settlements: map[string]*settlement{}, versions: []*storedVersion{firstVersion(t, now)}}
 	return t, nil
 }
 

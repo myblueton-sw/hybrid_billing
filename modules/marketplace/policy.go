@@ -111,7 +111,7 @@ func (r *Registry) RecordPolicy(workspace string, terms PolicyTerms, author stri
 		}
 		return viewPolicy(existing), nil
 	}
-	if t := s.transactions[canonical.Transaction].t; canonical.First < t.Term.Start || canonical.Last > t.Term.End {
+	if st := s.transactions[canonical.Transaction]; canonical.First < st.t.Term.Start || canonical.Last > st.t.Term.End || st.voided() {
 		return PolicyState{}, ErrRejected
 	}
 	if len(s.policies) >= r.limits.Policies {
@@ -139,7 +139,7 @@ func (r *Registry) ApprovePolicy(workspace, id, version, approver string) (Polic
 		}
 		return viewPolicy(p), nil
 	}
-	if approver == p.author {
+	if approver == p.author || s.transactions[p.terms.Transaction].voided() {
 		return PolicyState{}, ErrRejected
 	}
 	superseded := []*storedPolicy{}

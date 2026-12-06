@@ -22,6 +22,7 @@ const (
 	policyLabel    = "marketplace_policy_v1"
 	ChargeLabel    = "marketplace_charge_v1"
 	ChargeLabelV2  = "marketplace_charge_v2"
+	versionLabel   = "marketplace_version_v1"
 )
 
 const (
@@ -80,6 +81,28 @@ const (
 	HoldSourceUnknown      = "source_discount_unknown"
 
 	HoldCurrencyQuantumUnknown = "currency_quantum_unknown"
+
+	SupportIncluded    = "included"
+	SupportNotIncluded = "not_included"
+	SupportUnknown     = "unknown"
+
+	VersionPending   = "pending"
+	VersionApproved  = "approved"
+	VersionWithdrawn = "withdrawn"
+
+	VoidReasonWrongIdentity = "wrong_identity"
+	VoidReasonWithdrawn     = "withdrawn"
+
+	VoidPending   = "pending"
+	VoidApproved  = "approved"
+	VoidWithdrawn = "withdrawn"
+
+	TermNotStarted = "not_started"
+	TermActive     = "active"
+	TermEnded      = "ended"
+
+	ContractUnlinked  = "contract_unlinked"
+	ContractUnchecked = "contract_unchecked"
 )
 
 var (

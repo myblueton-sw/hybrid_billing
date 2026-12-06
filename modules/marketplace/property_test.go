@@ -315,3 +315,145 @@ func TestRandomRoundedChargesAgainstAReference(t *testing.T) {
 		}
 	}
 }
+
+type refVersion struct {
+	first, end, state, author, approver string
+}
+
+func monthAt(index int) string {
+	return fmt.Sprintf("%04d-%02d", 2025+index/12, 1+index%12)
+}
+
+func TestRandomVersionHistoriesAgainstAReference(t *testing.T) {
+	rng := rand.New(rand.NewSource(2132))
+	limits := testLimits()
+	limits.Revisions = 1000
+	tx := deal("tx-1", RoleReseller, ChannelMarketplace, TypePrivate, CollectorMSP)
+	outcomes := map[string]int{}
+	for round := 0; round < 200; round++ {
+		r, err := NewRegistry(testProfile(t), limits, (&testClock{now: start}).read)
+		if err != nil {
+			t.Fatal(err)
+		}
+		record(t, r, tx)
+		ref := []refVersion{{first: "2026-01", end: "2026-12", state: VersionApproved}}
+		latest := func() refVersion {
+			found := ref[0]
+			for _, v := range ref {
+				if v.state == VersionApproved {
+					found = v
+				}
+			}
+			return found
+		}
+		voided := false
+		for step := 0; step < 12; step++ {
+			authors := []string{"author-1", "author-2"}
+			switch op := rng.Intn(6); {
+			case op <= 2:
+				number := len(ref) + 1
+				if rng.Intn(8) == 0 {
+					number++
+				}
+				first := monthAt(6 + rng.Intn(36))
+				end := monthAt(12 + rng.Intn(36))
+				if end < first {
+					first, end = end, first
+				}
+				v := nextVersion(tx, number, first)
+				v.TermEnd = end
+				author := authors[rng.Intn(2)]
+				_, err := r.ProposeVersion("ws", v, author)
+				want := "ok"
+				if voided || number != len(ref)+1 || ref[len(ref)-1].state == VersionPending || first < latest().first || first < "2026-01" || first > latest().end {
+					want = "rejected"
+				}
+				outcomes["propose "+want]++
+				if kind(err) != want {
+					t.Fatalf("round %d step %d propose %+v: %v want %s", round, step, v, err, want)
+				}
+				if want == "ok" {
+					ref = append(ref, refVersion{first: first, end: end, state: VersionPending, author: author})
+				}
+			case op == 3 || op == 4:
+				number := len(ref)
+				approver := authors[rng.Intn(2)]
+				_, err := r.ApproveVersion("ws", "tx-1", number, approver)
+				last := &ref[number-1]
+				want := "ok"
+				switch {
+				case last.state == VersionApproved && last.approver == approver:
+				case last.state == VersionApproved:
+					want = "conflict"
+				case last.state != VersionPending || approver == last.author || voided:
+					want = "rejected"
+				}
+				if number == 1 {
+					want = "invalid"
+				}
+				outcomes["approve "+want]++
+				if kind(err) != want {
+					t.Fatalf("round %d step %d approve %d: %v want %s", round, step, number, err, want)
+				}
+				if want == "ok" {
+					last.state, last.approver = VersionApproved, approver
+				}
+			default:
+				if rng.Intn(4) == 0 {
+					if _, err := r.VoidTransaction("ws", "tx-1", VoidReasonWithdrawn, evidenceA, "author-1"); err != nil {
+						t.Fatal(err)
+					}
+					if _, err := r.ApproveVoid("ws", "tx-1", "approver-1"); err != nil {
+						t.Fatal(err)
+					}
+					voided = true
+					continue
+				}
+				number := len(ref)
+				author := authors[rng.Intn(2)]
+				_, err := r.WithdrawVersion("ws", "tx-1", number, author)
+				last := &ref[number-1]
+				want := "ok"
+				if number == 1 {
+					want = "invalid"
+				} else if !(last.state == VersionWithdrawn && last.author == author) && (last.state != VersionPending || last.author != author) {
+					want = "rejected"
+				}
+				outcomes["withdraw "+want]++
+				if kind(err) != want {
+					t.Fatalf("round %d step %d withdraw: %v want %s", round, step, err, want)
+				}
+				if want == "ok" {
+					last.state = VersionWithdrawn
+				}
+			}
+		}
+		for index := 0; index < 60; index++ {
+			month := monthAt(index)
+			v, err := r.Terms("ws", "tx-1", month)
+			if err != nil {
+				t.Fatal(err)
+			}
+			number, in := 1, ref[0]
+			for at, candidate := range ref {
+				if candidate.state == VersionApproved && candidate.first <= month {
+					number, in = at+1, candidate
+				}
+			}
+			state := TermActive
+			if month < "2026-01" {
+				state = TermNotStarted
+			} else if month > in.end {
+				state = TermEnded
+			}
+			if v.Version != number || v.End != in.end || v.State != state || v.Voided != voided {
+				t.Fatalf("round %d %s: %+v want %d %s %s", round, month, v, number, in.end, state)
+			}
+		}
+	}
+	for _, key := range []string{"propose ok", "propose rejected", "approve ok", "approve rejected", "approve conflict", "withdraw ok", "withdraw rejected"} {
+		if outcomes[key] < 20 {
+			t.Errorf("%s reached %d times", key, outcomes[key])
+		}
+	}
+}

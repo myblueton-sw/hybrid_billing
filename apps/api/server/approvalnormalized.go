@@ -226,9 +226,10 @@ func (p *normalizedCharges) fields(b normalizedBinding) (string, map[string]rati
 	if b.SourceMode != "synthetic" || !validRequestID(b.ID) || !validRequestID(b.Version) || len(b.Classes) == 0 || len(b.Classes) > 1000 {
 		return "", nil, errCandidateInvalid
 	}
+	target := p.targetFor(b.SourceVersion)
 	fields := make(map[string]normalize.Field)
 	cost := ""
-	for _, field := range p.target.Fields {
+	for _, field := range target.Fields {
 		fields[field.Name] = field
 		if field.Kind == normalize.Cost && string(field.Cost) == string(b.Policy.CostBasis) {
 			if cost != "" {
@@ -237,7 +238,7 @@ func (p *normalizedCharges) fields(b normalizedBinding) (string, map[string]rati
 			cost = field.Name
 		}
 	}
-	if cost == "" || b.Class == "" || fields[b.Class].Kind != normalize.Text || fields[p.target.CostCurrency].Kind != normalize.Currency {
+	if cost == "" || b.Class == "" || fields[b.Class].Kind != normalize.Text || fields[target.CostCurrency].Kind != normalize.Currency {
 		return "", nil, errCandidateInvalid
 	}
 	for _, name := range []string{b.SKU, b.Service, b.Group, b.Usage, b.Outcome} {
@@ -306,13 +307,14 @@ func (p *normalizedCharges) prepareEvidenceInputLocked(workspace, runID, candida
 	if err != nil {
 		return chargeInput{}, err
 	}
+	target := p.targetFor(b.SourceVersion)
 	run, err := p.normal.Run(workspace, runID)
 	if err != nil {
 		return chargeInput{}, err
 	}
 	if run.Model != normalize.CostModel || run.State != normalize.Closed || run.Spec.Rows < 1 || run.Spec.Rows > 1000 || run.Checked != run.Spec.Rows || run.Normal != run.Spec.Rows || run.Errors != 0 || run.Quarantined != 0 || run.Contradiction != 0 ||
 		run.Format == nil || !normalize.FormatAccepted(run.Format.Result) || run.Billing == nil || run.Billing.Result != normalize.Ready ||
-		run.Spec.Mapping.Provider != b.Provider || run.Spec.Mapping.SourceVersion != b.SourceVersion || run.Spec.Mapping.Target != p.target.ID || run.Spec.Revision != b.MappingRevision ||
+		run.Spec.Mapping.Provider != b.Provider || run.Spec.Mapping.SourceVersion != b.SourceVersion || run.Spec.Mapping.Target != target.ID || run.Spec.Revision != b.MappingRevision ||
 		run.Spec.Input.Scope != b.Scope || run.Spec.Input.Period != b.Period || run.Spec.Input.Manifest == 0 || run.Spec.Window == nil {
 		return chargeInput{}, errCandidateInvalid
 	}
@@ -333,7 +335,7 @@ func (p *normalizedCharges) prepareEvidenceInputLocked(workspace, runID, candida
 	if err != nil {
 		return chargeInput{}, err
 	}
-	source, err := p.sourceForRun(workspace, runID, run.Spec)
+	source, err := p.runSource(workspace, runID, run, cost)
 	if err != nil {
 		return chargeInput{}, err
 	}
@@ -351,7 +353,7 @@ func (p *normalizedCharges) prepareEvidenceInputLocked(workspace, runID, candida
 	}
 	origin := normalizedOrigin{CaptureAuthor: author, InputEligibility: eligibility, Pricing: pricing, Source: source, Lifecycle: lifecycle, Binding: b, Run: runID, Mapping: run.Spec.Mapping, MappingRevision: run.Spec.Revision, Manifest: run.Spec.Input.Manifest,
 		Profile: run.ProfileID, ProfileRevision: run.ProfileRevision, WindowFrom: run.Spec.Window.From.UTC().Format(time.RFC3339Nano), WindowTo: run.Spec.Window.To.UTC().Format(time.RFC3339Nano), Contract: contract, BillingProfile: profile, Document: document}
-	origin.TargetDigest, err = normalizedDigest(p.target)
+	origin.TargetDigest, err = normalizedDigest(target)
 	if err != nil {
 		return chargeInput{}, err
 	}
@@ -361,6 +363,10 @@ func (p *normalizedCharges) prepareEvidenceInputLocked(workspace, runID, candida
 	}
 	input := chargeInput{SourceMode: b.SourceMode, Workspace: workspace, ID: candidateID, Customer: contract.CustomerID, Entity: document.IssuerLegalEntityID, From: b.From, To: b.To, Profile: b.Profile, Limits: b.Limits, Policy: b.Policy}
 	seen := make(map[normalize.RowKey]bool)
+	sourced := make(map[normalize.RowKey]bool)
+	for _, row := range source.Rows {
+		sourced[normalize.RowKey{Kind: normalize.KeyKind(row.Kind), Document: row.Document, Key: row.Key}] = true
+	}
 	for after := 0; after < run.Spec.Rows; {
 		page, err := p.normal.Rows(workspace, runID, after, p.page)
 		if err != nil {
@@ -370,7 +376,7 @@ func (p *normalizedCharges) prepareEvidenceInputLocked(workspace, runID, candida
 			return chargeInput{}, errCandidateInvalid
 		}
 		for _, row := range page.Rows {
-			if seen[row.Key] || len(row.Lacking) != 0 {
+			if seen[row.Key] || !sourced[row.Key] || len(row.Lacking) != 0 {
 				return chargeInput{}, errCandidateInvalid
 			}
 			seen[row.Key] = true
@@ -387,14 +393,14 @@ func (p *normalizedCharges) prepareEvidenceInputLocked(workspace, runID, candida
 				return cell.Text, ok && cell.State == normalize.Value
 			}
 			values := make([]string, 9)
-			for i, field := range []string{b.Class, cost, p.target.CostCurrency, b.Quantity, b.SKU, b.Service, b.Group, b.Usage, b.Outcome} {
+			for i, field := range []string{b.Class, cost, target.CostCurrency, b.Quantity, b.SKU, b.Service, b.Group, b.Usage, b.Outcome} {
 				text, ok := value(field)
 				if !ok || i >= 7 && field != "" && text == "" {
 					return chargeInput{}, errCandidateInvalid
 				}
 				values[i] = text
 			}
-			if classes[values[0]] == "" || values[2] != b.Policy.Currency {
+			if classes[values[0]] == "" || values[2] != b.Policy.Currency || !focusUnitsFollowCost(b.SourceVersion, values[1], values[3]) {
 				return chargeInput{}, errCandidateInvalid
 			}
 			identity := struct {

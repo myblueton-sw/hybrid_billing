@@ -672,6 +672,8 @@ export type CommandId =
   | "pricing_policy.propose"
   | "pricing_policy.approve"
   | "pricing_policy.inspect"
+  | "pricing_policy.capture"
+  | "financial_charge.request"
   | "charge_binding.prepare"
   | "charge_binding.propose"
   | "charge_binding.approve"

@@ -111,11 +111,16 @@ Amounts are shown as the server's strings inside LTR `bdi`; the console does no 
 - **FOCUS binding.** The binding help says that for a FOCUS export the columns are those of the FOCUS target, that `pricing_quantity` is the safe quantity column, and that the server refuses any row whose quantity sign disagrees with its cost sign, so `consumed_quantity` is refused for a run with credit rows. The structured field picker was **not built**: no read exposes the target's field names and kinds (section 7).
 - **Not built in 5b-2.** A structured policy editor (the specification is edited as JSON text) and revoke panels.
 
-## 5b-3 Capture, candidate and approval request
+## 5b-3 Capture, candidate, request and preview (built)
 
-- **Capture** (`pricing_policy.capture`): policy, policy digest, binding, input review, input digest and scope revision, from the inspected records; target is a new candidate ID.
-- **Candidate view** (`GET /charge-candidates/{id}`): lines with class, SKU, quantity and amount strings; totals per currency; the v10 billing period `[from, to)` and binding (ID, version, digest, run); the claim projection rows (`usage:` and `rule:` rows, `credit` and `unmapped` flags). Without `view_cost` the read is refused and the view says so; amounts are never replaced by zero.
-- **Request** (`financial_charge.request`): candidate and digest, reason. The receipt links to I01 (`#/approval-inbox`), where a second person with approval authority prepares and decides.
+- **Placement.** B08 gains the tab "Charges" (`#/billing-runs?view=charges`) with three sections: capture, charge candidates, pre-issuance preview. Full width; tables use the B05 `Table` with `colgroup` and `cell-num`; the candidate opens in the shared `Detail`.
+- **Capture** (`pricing_policy.capture`). Approved pricing policy and approved charge binding (first page of each list, each option with ID, version and start date; no approved record links to Billing setup; a refused read shows the Denied state with a recheck); input review ID (a link opens Reconciliation; a review that is missing or not visible gets its own sentence), read with `input.inspect`, giving the evidence `digest` (`input_digest`) and `recorded_scope_revision` (`scope_revision`) and whether recorded and current eligibility are both eligible. An unusable review is flagged before sending. Target is a new candidate ID. Facts on the check step show every value sent. The receipt's binding, binding version and run are kept for this session.
+- **Refusal (D4).** For `prerequisite_failed` the console reads `fields` (declared as `x-reasons` on capture, step 5c) and lists each reason with its next-action sentence and its code, using the shared `Reason` row. Without `fields`, or for any other code, the code-level sentence is shown. An unknown reason gets "a reason this console does not know yet".
+- **Candidate view** (`GET /charge-candidates`, `/charge-candidates/{id}`, View cost). Facts: billing period `[from, to)`, rated and converted totals with currency, digest, run and input review, and the binding. Tables: charges (rule, kind, line, amount), input lines (class, SKU, service, quantity, cost, currency), excluded and not-sold lines, and the claim projection (row, rule, mode, start, end, quantity, amount with currency, state, credit). Amounts are exact strings; the parser refuses anything that is not a plain decimal. A refused read shows the shared Denied state, never an empty or zero list.
+- **Binding on the candidate.** The candidate read does not return the binding. The view shows it from the capture receipt in the same session; otherwise it says that the binding appears in the preview after approval (section 7).
+- **Request** (`financial_charge.request`). Candidate and digest fixed, reason required, target a new request ID. The receipt replaces the Request button inside the candidate detail and takes focus. It links to B09 Approvals (`#/approvals?view=pending&approval-q=<request>`), where a second person approves; "Pre-issuance preview" is a button that loads the preview on the same page and moves focus to its heading; a separate link (`#/billing-runs?view=charges&request=<id>`) is kept for sharing, and the screen follows a changed `request` parameter.
+- **Pre-issuance preview** (`GET /financial-charges/{id}/preview`, View cost and approval View). A notice with the bold label "Not issued." and the explanation in regular weight comes first; parties (issuer, buyer, customer, contract and revision, billing profile and revision); net with currency; tax "Not computed — set by the ERP at issuance"; lines with kind, rule, SKU, service, quantity and unit, amount, and, for converted charges, rated, converted and fee amounts in three number columns with their currencies; FX facts from the `fx` header and its `rate` member, labelled with the terms reviewed for the B09 conversion block (unknown members keep the raw key); for v10 charges the billing period, run, account, binding with version and digest, and claim rows. Preview reasons in `fields` map to their own sentences; `charge_not_current` also links to the request in Approvals.
+- **Not built.** The `correction` member of `financial_charge.request` (corrections only), a list of input reviews (the review ID is typed), a list of previewable requests (the request ID is typed or comes from the link).
 
 # 6. Refusal to next action (D4)
 
@@ -158,10 +163,9 @@ The console maps the server `code` (and, for `invalid_request`, its `fields`) to
 
 `invalid_request` for these commands names no form field (the specification is one text field), so the sentence cannot point at a member of the JSON; the server does not say which member failed.
 
-## For 5b-3
+## Built in 5b-3
 
-| Command | Code or reason | Next action |
-| --- | --- | --- |
+Capture reasons: all 33 pinned reasons of `captureReasons` have their own sentence in EN, KO and AR (`charge-capture/reasons.ts`, pinned by test against the server pin list). `input_review_not_eligible` says the review is "not usable" (5c R4). Code-level rows for `pricing_policy.capture` and `financial_charge.request` (`invalid_request`, `evidence_stale`, `permission_denied`, `prerequisite_failed` without fields, `revision_conflict`, `dependency_unavailable`, `unsupported_capability`) and the five preview reasons (`charge_not_current`, `charge_evidence_changed`, `candidate_not_sealable`, `seal_missing`, `document_shape`) are in `charge-capture/copy.ts`. The table below is the planning reference the sentences follow.
 
 | Command | Code or reason | Next action |
 | --- | --- | --- |
@@ -184,14 +188,11 @@ The console maps the server `code` (and, for `invalid_request`, its `fields`) to
 | `financial_charge.request` | `evidence_stale` | Candidate changed, request exists with other values, or approval policy changed: open the candidate again. |
 | | `prerequisite_failed` | No confirmed charge approval policy with one approver, or the approval store is full: ask an administrator. |
 
-# 7. Missing server piece (D4)
+# 7. Missing server pieces
 
-`pricing_policy.capture` refusals carry their reasons only in the handler and the log (`billing_capture_refused`). The command layer sends `prerequisite_failed` without fields (`modules/commands/execute.go`, `finish`: only `invalid_request` keeps declared field names). So the reason rows for capture in section 6 cannot reach a screen today. D4 (`../HYB-205/review.md`, conditions table) needs one of:
-
-- a `pricing_policy.capture` dry-run (prepare) that returns `reasons`, or
-- `prerequisite_failed` bodies for capture that carry the reason codes.
-
-This is an `apps/api` change and a public-contract change, so it is outside 5b and needs its own ticketed step with a public-contract review before 5b-3. Until then 5b-3 can show only the code-level row.
+- **Capture reasons (resolved in step 5c).** `pricing_policy.capture` now declares its reasons and sends them in `fields` with `prerequisite_failed`; 5b-3 maps all of them. FX reasons sent with `evidence_stale` are still dropped by the server (step 5c, Not covered); the `evidence_stale` sentence covers them.
+- **Binding on the candidate read (5b-3).** `GET /charge-candidates/{id}` has no binding ID, version or digest (`candidateread.go`). The capture receipt and the preview carry them. Showing the binding on any candidate would need it in the candidate detail read (an `apps/api` and public-contract change).
+- **Lists for the typed IDs (5b-3).** No list read of input reviews, and no list of previewable requests (step 6 left it to the screens).
 
 ## Target field read for the FOCUS binding (5b-2)
 
@@ -209,6 +210,7 @@ The binding form cannot offer fields "from the FOCUS target": the target fields 
 
 - `normalized-runs/prepare.test.ts`: cost column and currency preselection; review ID grammar and uniqueness; exact decimal and revision rules (no separators, exponents or Arabic-Indic digits); every `input.prepare` code to its next action in EN, KO and AR; field placement for each form field and none for `run` or other codes; receipt acceptance only for this review with a known state and verdict; the S06 link.
 - `normalized-runs/prepare.test.ts` also pins the bulleted checks for `entry` and `stale` and the hand-off wording.
+- `charge-capture/model.test.ts`: the reason copy equals the server pin list of 33 and every reason has three distinct sentences; R4 wording; reasons read from `fields` and code fallback; code rows for capture and request; preview reasons equal the server's five; review usability and the capture values; Approvals and preview links; exact decimal parsing of candidate and preview reads and refusal of `1e3`.
 - `billing-setup/model.test.ts` (5b-2 corrections): JSON line and column from both message styles; policy `From` refusal (lower case, date only, offset, impossible date); examples equal the fixture values, carry the workspace and pass the local checks; required members in every locale; linkable runs by provider, source version, counted and evicted; period prefill; Source and UTC headings; per-kind approve labels.
 - `billing-setup/model.test.ts`: every pricing refusal code to a distinct next action in EN, KO and AR, link-specific sentences; specification checks (empty, non-object, malformed, over 4,096 UTF-8 bytes); command IDs per kind; prepare read-back accepted only for this record with the digest and, for policies, all target fields; propose values per kind with lineage, template and `from`; approval offered only to a second person while pending; record ID and date rules; list paths with `limit` and `after`, detail ID encoding, mapping and link parsing, malformed rows refused.
 - `input-review/model.test.ts`: only confirming an entered review leads to the pricing next step; an entered review is read and gated like a synthetic one and keeps an 18-digit total exactly; unknown modes are refused; the entered copy exists in every locale.
@@ -220,7 +222,8 @@ The binding form cannot offer fields "from the FOCUS target": the target fields 
 - **Not verified:** rendering in a browser at desktop and mobile widths in EN, KO and AR; the step 3 server end to end from the screen.
 - **Open technical-writing item:** Korean "확인 대상 ID" (review ID) next to the screen title "입력 데이터 확인" reads as two different objects; one Korean term for the review and its ID must be chosen in the product glossary.
 - **Open technical-writing items (5b-2):** Arabic "إعداد" is used both for Prepare (إعداد) and for the tab Billing setup (إعداد الفوترة); Korean "연결" is used for both Charge binding (청구 연결 규칙) and Link (실행 연결); English "binding" and "link" are close and both appear on the binding detail. One term per concept must be chosen in the product glossary.
-- **Residuals:** part 5b-3; the D4 server piece (section 7); no list read for input reviews; no read of target field kinds (section 7); a structured policy editor; revoke panels; ui-designer review of the 5b-2 tab; rendered checks of the JSON field in RTL.
+- **Needs (5b-3):** ui-designer review of the B08 Charges tab; owner screen acceptance.
+- **Residuals:** binding missing from the candidate read (section 7); FX reasons dropped with `evidence_stale`; no list read for input reviews or previewable requests; no read of target field kinds (section 7); a structured policy editor; revoke panels; ui-designer review of the 5b-2 tab; rendered checks of the JSON field in RTL.
 
 # 11. Verification
 
@@ -237,6 +240,13 @@ Run on macOS (`macbook_pro`) in `apps/console` on `feat/HYB-481-step5b`, rebased
 - `npm test` (after the ui-designer corrections, rebased onto `3873bd2b`): 1,974 tests, 1,969 pass, 0 fail, 5 skipped (existing skips).
 - `npm run build`: passes.
 - Not run: browser rendering, the server end to end, and preparing the examples against a running server (the examples are taken from server test fixtures, not re-run).
+
+5b-3, on `feat/HYB-481-step5b3` from `99c3d763`, same machine:
+
+- `npm run typecheck`: passes.
+- `npm test` (after the ui-designer corrections): 1,984 tests, 1,979 pass, 0 fail, 5 skipped (existing skips).
+- `npm run build`: passes.
+- Not run: browser rendering; capture, request and preview against a running server.
 
 # 12. ui-designer review outcome
 
@@ -304,5 +314,39 @@ Still open: rendered checks (RTL `pre`, member list, focus moves), native-langua
   - rendered checks of the read-only specification and the member list in RTL and at 390 px;
   - focus moves;
   - prefill and "Insert example" against a live server;
+  - native-language review;
+  - owner screen acceptance.
+
+## 5b-3 ui-designer review outcome
+
+The ui-designer review of `434f1581` returned **CHANGES REQUIRED**. Fixed in the amended commit:
+
+| Finding | Severity | Outcome |
+| --- | --- | --- |
+| Preview hand-off on the same page | blocking | Fixed. Receipt inside the candidate detail with focus; preview button sets the preview and focuses its heading; share link kept; `request` parameter followed (`requestParam`, tested). |
+| Refused policy and binding read | blocking | Fixed. `ReadFailure` with the retry: Denied with recheck. |
+| Typed review ID | blocking | Fixed. Review-specific missing sentence in EN, KO and AR; Reconciliation link beside the hint. |
+| `invalid_request` sentence | blocking | Fixed with the given wording in EN, KO and AR. |
+| Panel title | non-blocking | Fixed. "Check and capture". |
+| Contract or customer in options, binding filtered by contract | non-blocking | Deviated. The list summaries (`GET /pricing-policies`, `/charge-bindings`) carry no scope; the contract is only in the detail read. Options show ID, version and start date; filtering would need one detail read per record or scope in the summary. |
+| Korean copy | non-blocking | Fixed. |
+| "Not issued" notice | non-blocking | Fixed. |
+| Tax wording | non-blocking | Fixed. |
+| Per-line FX columns | non-blocking | Fixed. Three number columns with currencies and the amount column class, shown only when a line has FX facts. |
+| FX header labels | non-blocking | Fixed. Known members mapped; nested `rate` members flattened; unknown members keep the raw key in mono. |
+| `charge_not_current` link | non-blocking | Fixed. |
+| Input lines empty state; preview claim date columns | non-blocking | Fixed. |
+| Duplicate empty table headers in section 6 | non-blocking | Fixed. |
+
+Still open: rendered checks in EN, KO and AR, native-language review, owner screen acceptance.
+
+## 5b-3 re-review outcome
+
+- **Scope:** bounded ui-designer re-review of commit 0dcfe3a0.
+- **Outcome:** PASS. All four blocking findings and the non-blocking findings are fixed.
+- **Accepted deviation:** the policy and binding options show ID, version and start date only. The server gap is contract scope in the `GET /pricing-policies` and `/charge-bindings` list summaries.
+- **Follow-up:** the request receipt is lost if the candidate detail is closed. Only the URL link survives.
+- **Still open:**
+  - rendered checks: focus on the receipt and the preview heading, the 10-column preview table on mobile, and borders on the new notices;
   - native-language review;
   - owner screen acceptance.

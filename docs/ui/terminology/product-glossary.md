@@ -484,6 +484,10 @@ An input review prepared from a counted normalize run with a total a person ente
 
 The B04 tab **Billing setup / 청구 설정 / إعداد الفوترة** holds, in order, **Pricing template / 가격 템플릿 / قالب التسعير** (shared rules with no customer or contract), **Pricing policy / 가격 정책 / سياسة التسعير** (prices for one contract and billing profile over a period) and **Charge binding / 청구 연결 규칙 / ربط الرسوم** (which source rows and columns feed the contract). **Counted run / 집계 대상 실행 / التشغيل المحتسب** is the normalize run that counts for its provider, account and period. Each record is proposed by one person and approved by another; proposing approves no amount. AI drafts; technical-writing and native-language review pending ([design](../../features/HYB-481/step5b-design.md)).
 
+## Charges tab (HYB-481)
+
+B08 **Charges / 청구 후보 / الرسوم** holds **Capture a charge candidate / 청구 후보 계산 / احتساب مرشّح رسوم**, **Charge candidate / 청구 후보 / مرشّح الرسوم**, **Request approval / 승인 요청 / طلب الاعتماد** and **Pre-issuance preview / 발행 전 미리보기 / معاينة ما قبل الإصدار**. The preview is stated as **Not issued / 발행되지 않음 / غير مُصدر** with tax **Not computed / 계산하지 않음 / غير محسوبة**. Capturing and requesting approve no amount. AI drafts; technical-writing and native-language review pending ([design](../../features/HYB-481/step5b-design.md)).
+
 ## Synthetic pricing permission provisioning
 
 HYB-225 uses the following domain-reviewed display candidates in M01 impact and M03/P02 grants. They identify permissions for synthetic sample calculations; this increment does not expose pricing-policy execution or approve calculated amounts. Independent AI domain/TW review and scoped actual Claude render review passed. Human native-language acceptance remains pending.

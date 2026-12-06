@@ -1,0 +1,176 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { Locale } from "../../../../shared/types";
+import { AdminError, type AdminClient } from "../../../../service/admin";
+import { CommandPanel } from "../../../../shared/preservation/CommandPanel";
+import { Mono } from "../../../../shared/preservation/parts";
+import { Denied } from "../../../../shared/state-view/SignedOut";
+import { Detail, Facts, Table, useDetail, type Col, type Loaded } from "../../../pricing/pages/fx-records/parts";
+import type { Candidate, CandidateDetail, Preview as PreviewData } from "./api";
+import { chargeReads } from "./api";
+import { c, fxLabel } from "./copy";
+import { fxFacts, inboxHref, newId, previewHref, previewRefusal, readProblem } from "./model";
+
+type Got<T> = { ok: true; value: T } | { ok: false; error: unknown };
+const settle = <T,>(load: () => Promise<T>) => async (): Promise<Got<T>> => { try { return { ok: true, value: await load() }; } catch (error) { return { ok: false, error }; } };
+const num = (label: string, v: string) => <td className="cell-num" data-label={label}><bdi dir="ltr" className="cell-id">{v || "—"}</bdi></td>;
+const txt = (label: string, v: string) => <td data-label={label}><Mono v={v || "—"} /></td>;
+
+export type Receipt = { candidate: string; binding: string; version: string; run: string };
+type Ctx = { l: Locale; api: AdminClient; revision: () => Promise<string>; onSignedOut: () => void };
+
+export function ReadFailure({ l, id, error, onRetry, target, request }: { l: Locale; id: string; error: unknown; onRetry?: () => void; target: string; request?: string }) {
+  const p = readProblem(error);
+  if (p === "denied") return <Denied l={l} id={id} target={target} error={error} onRecheck={onRetry} headingLevel={3} />;
+  const reason = previewRefusal(error);
+  const text = (reason && c.previewReason(l, reason)) || c.read(l, p === "signed_out" ? "failed" : p);
+  return (
+    <div className="live-error" role="alert">
+      <p>{text}</p>
+      {reason === "charge_not_current" && request && <p><a href={inboxHref(request, l)}>{c.openInbox(l)}</a></p>}
+      {onRetry && <button type="button" className="live-secondary" onClick={onRetry}>{c.tryAgain(l)}</button>}
+    </div>
+  );
+}
+
+function Lines({ l, d }: { l: Locale; d: CandidateDetail }) {
+  const ic = c.inputCols(l), cc = c.chargeCols(l), nc = c.noteCols(l), kc = c.claimCols(l);
+  const cols = (labels: string[], nums: number[], dates: number[] = []): Col[] => labels.map((label, i) => ({ label, num: nums.includes(i), col: nums.includes(i) ? "amount" : dates.includes(i) ? "date" : undefined }));
+  return (
+    <>
+      <h4>{c.charges(l)}</h4>
+      {d.charges.length === 0 ? <p className="live-empty">{c.none2(l)}</p> : (
+        <Table cols={cols(cc, [3])}>{d.charges.map((x, i) => <tr key={i}><th scope="row"><Mono v={x.rule} /></th>{txt(cc[1], x.kind)}{txt(cc[2], x.line)}{num(cc[3], x.amount)}</tr>)}</Table>
+      )}
+      <h4>{c.inputs(l)}</h4>
+      {d.inputs.length === 0 ? <p className="live-empty">{c.noInputs(l)}</p> : (
+        <Table cols={cols(ic, [4, 5])}>{d.inputs.map((x) => <tr key={x.id}><th scope="row"><Mono v={x.id} /></th>{txt(ic[1], x.cls)}{txt(ic[2], x.sku)}{txt(ic[3], x.service)}{num(ic[4], x.quantity)}{num(ic[5], x.cost)}{txt(ic[6], x.currency)}</tr>)}</Table>
+      )}
+      {d.exclusions.length > 0 && <><h4>{c.exclusions(l)}</h4><Table cols={cols(nc, [])}>{d.exclusions.map((x, i) => <tr key={i}><th scope="row"><Mono v={x.line} /></th>{txt(nc[1], x.reason)}</tr>)}</Table></>}
+      {d.notSold.length > 0 && <><h4>{c.notSold(l)}</h4><Table cols={cols(nc, [])}>{d.notSold.map((x, i) => <tr key={i}><th scope="row"><Mono v={x.line} /></th>{txt(nc[1], x.outcome)}</tr>)}</Table></>}
+      <h4>{c.claims(l)}</h4>
+      {d.claims.length === 0 ? <p className="live-empty">{c.none2(l)}</p> : (
+        <Table cols={cols(kc, [5, 6], [3, 4])}>{d.claims.map((x) => (
+          <tr key={x.row}><th scope="row"><Mono v={x.row} /></th>{txt(kc[1], x.rule)}{txt(kc[2], x.mode)}{txt(kc[3], x.start)}{txt(kc[4], x.end)}{num(kc[5], x.quantity)}{num(kc[6], x.amount && `${x.amount} ${x.currency}`)}
+            <td data-label={kc[7]}><Mono v={x.state} />{x.credit && <> · {c.credit(l)}</>}</td></tr>
+        ))}</Table>
+      )}
+    </>
+  );
+}
+
+function Request({ ctx, d, onPreview }: { ctx: Ctx; d: CandidateDetail; onPreview: (id: string) => void }) {
+  const { l, api, revision, onSignedOut } = ctx;
+  const [open, setOpen] = useState(false);
+  const [target, setTarget] = useState(() => newId("charge", new Date()));
+  const [done, setDone] = useState("");
+  if (done) return <Requested l={l} id={done} onPreview={onPreview} />;
+  if (!open) return <div className="live-buttons"><button type="button" className="live-secondary" onClick={() => setOpen(true)}>{c.request(l)}</button></div>;
+  return (
+    <CommandPanel l={l} api={api} command="financial_charge.request" target={target} expected={revision} proposal={false} action={c.request(l)} refusalTitle={c.refused(l)}
+      fixed={{ candidate: d.id, digest: d.digest }} note={<p>{c.requestNote(l)}</p>}
+      facts={[[c.requestId(l), <Mono v={target} />], [c.candidate(l), <Mono v={d.id} />], [c.digest(l), <Mono v={d.digest} />], [c.totals(l), <bdi dir="ltr">{`${d.total} ${d.currency}`}</bdi>]]}
+      describe={(err) => (err instanceof AdminError ? c.requestCode(l, err.code) : "")} final={(err) => err instanceof AdminError && err.code === "evidence_stale"} onSignedOut={onSignedOut}
+      onClose={() => { setOpen(false); setTarget(newId("charge", new Date())); }} onDone={() => { setOpen(false); setDone(target); }} />
+  );
+}
+
+function CandidateBody({ ctx, d, receipt, onPreview }: { ctx: Ctx; d: CandidateDetail; receipt: Receipt | null; onPreview: (id: string) => void }) {
+  const { l } = ctx;
+  const rows: [string, ReactNode][] = [[c.period(l), <Mono v={`${d.from} → ${d.to}`} />], [c.totals(l), <bdi dir="ltr">{`${d.total} ${d.currency}${d.converted ? ` · ${d.converted} ${d.target}` : ""}`}</bdi>],
+    [c.digest(l), <Mono v={d.digest} />], [c.source(l), <Mono v={`${d.run || "—"} · ${d.review || "—"}`} />]];
+  rows.push([c.bindingFact(l), receipt && receipt.candidate === d.id ? <Mono v={`${receipt.binding} · v${receipt.version} · ${receipt.run}`} /> : c.bindingLater(l)]);
+  return (
+    <>
+      <Facts rows={rows} />
+      {d.held && <p className="live-note-rule">{c.heldRule(l)}</p>}
+      <Lines l={l} d={d} />
+      <Request ctx={ctx} d={d} onPreview={onPreview} />
+    </>
+  );
+}
+
+export function Candidates({ ctx, turn, focus, receipt, onPreview }: { ctx: Ctx; turn: number; focus: string; receipt: Receipt | null; onPreview: (id: string) => void }) {
+  const { l, api } = ctx;
+  const reads = chargeReads(api);
+  const [list, retry] = useDetail(`list|${turn}`, settle(reads.candidates));
+  const [open, setPicked] = useState(focus);
+  useEffect(() => { if (focus) setPicked(focus); }, [focus]);
+  const [detail, retryDetail] = useDetail(open ? `${open}|${turn}` : null, settle(reads.candidate(open)));
+  if (list.status !== "ready") return <p className="live-meta" role="status">{c.loading(l)}</p>;
+  if (!list.value.ok) return <ReadFailure l={l} id="cc-denied" error={list.value.error} onRetry={retry} target={c.candidates(l)} />;
+  const rows: Candidate[] = list.value.value;
+  const cols = c.cols(l);
+  return (
+    <>
+      {rows.length === 0 ? <p className="live-empty">{c.empty(l)}</p> : (
+        <Table cols={cols.map((label, i) => ({ label, num: i === 4 || i === 6, col: i === 4 ? "amount" : i === 2 || i === 3 ? "date" : i === 6 ? "count" : undefined }))}>
+          {rows.map((r) => (
+            <tr key={r.id} aria-current={open === r.id ? "true" : undefined}>
+              <th scope="row"><Mono v={r.id} /></th>{txt(cols[1], r.customer)}{txt(cols[2], r.from)}{txt(cols[3], r.to)}{num(cols[4], r.total)}{txt(cols[5], r.currency)}{num(cols[6], String(r.lines))}
+              <td data-label={cols[7]}><button type="button" className="live-secondary" onClick={() => setPicked(r.id)}>{c.open(l)}<span className="sr-only"> {r.id}</span></button></td>
+            </tr>
+          ))}
+        </Table>
+      )}
+      {open && (
+        <Detail l={l} id={`cc-detail-${open}`} title={<>{c.candidate(l)} <Mono v={open} /></>} state={detail as Loaded<Got<CandidateDetail>>} onRetry={retryDetail} onClose={() => setPicked("")}>
+          {(got) => (got.ok ? <CandidateBody ctx={ctx} d={got.value} receipt={receipt} onPreview={onPreview} /> : <ReadFailure l={l} id="cc-detail-denied" error={got.error} onRetry={retryDetail} target={c.candidate(l)} />)}
+        </Detail>
+      )}
+    </>
+  );
+}
+
+export function Requested({ l, id, onPreview }: { l: Locale; id: string; onPreview: (id: string) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { ref.current?.focus(); }, [id]);
+  return (
+    <div className="live-note-rule cc-requested" role="status" ref={ref} tabIndex={-1}>
+      <p>{c.requested(l)} <Mono v={id} /></p>
+      <div className="live-buttons">
+        <a href={inboxHref(id, l)}>{c.openInbox(l)}</a>
+        <button type="button" className="live-secondary" onClick={() => onPreview(id)}>{c.openPreview(l)}</button>
+        <a href={previewHref(id, l)}>{c.shareLink(l)}</a>
+      </div>
+    </div>
+  );
+}
+
+export function Preview({ l, api, request }: { l: Locale; api: AdminClient; request: string }) {
+  const [state, retry] = useDetail(request ? `preview|${request}` : null, settle(chargeReads(api).preview(request)));
+  if (!request) return null;
+  if (state.status !== "ready") return <p className="live-meta" role="status">{c.loading(l)}</p>;
+  if (!state.value.ok) return <ReadFailure l={l} id="cc-preview-denied" error={state.value.error} onRetry={retry} target={c.previewTitle(l)} request={request} />;
+  const p: PreviewData = state.value.value;
+  const pc = c.parties(l), lc = c.lineCols(l), kc = c.claimCols(l);
+  const fx = fxFacts(p.fx);
+  const fxLines = p.lines.some((x) => x.source || x.converted || x.fee);
+  return (
+    <div className="cc-preview">
+      <div className="live-note-rule cc-not-issued" role="status"><p><strong>{c.notIssuedLabel(l)}</strong> {c.notIssued(l)}</p></div>
+      <Facts rows={[
+        [c.seal(l), <Mono v={`${p.seal} · ${p.request} · ${p.candidate}`} />], [c.period(l), <Mono v={`${p.period} · ${p.from} → ${p.to}`} />],
+        ...(["issuer", "buyer", "customer", "contract", "profile"] as const).map((k, i): [string, ReactNode] => [pc[i], <Mono v={p.parties[k]} />]),
+        [c.net(l), <bdi dir="ltr">{`${p.net} ${p.currency}`}</bdi>], [c.tax(l), p.tax === "not_computed" ? c.taxNot(l) : <Mono v={p.tax} />],
+      ]} />
+      <h4>{c.charges(l)}</h4>
+      <Table cols={(fxLines ? lc : lc.slice(0, 7)).map((label, i) => ({ label, num: i >= 5, col: i >= 6 ? "amount" : undefined }))}>{p.lines.map((x, i) => (
+        <tr key={x.line || `rule-${i}`}><th scope="row"><Mono v={x.line || "—"} /></th>{txt(lc[1], x.kind)}{txt(lc[2], x.rule)}{txt(lc[3], x.sku)}{txt(lc[4], x.service)}
+          {num(lc[5], x.quantity && `${x.quantity} ${x.unit}`)}{num(lc[6], `${x.amount} ${p.currency}`)}
+          {fxLines && <>{num(lc[7], x.source && `${x.source} ${p.sourceCurrency}`)}{num(lc[8], x.converted && `${x.converted} ${p.currency}`)}{num(lc[9], x.fee && `${x.fee} ${p.currency}`)}</>}</tr>
+      ))}</Table>
+      {fx.length > 0 && <><h4>{c.fx(l)}</h4><Facts rows={fx.map(([k, v]): [string, ReactNode] => [fxLabel(l, k) || k, <Mono v={v} />])} /></>}
+      {p.billing && (
+        <>
+          <h4>{c.billing(l)}</h4>
+          <Facts rows={[[c.period(l), <Mono v={`${p.billing.from} → ${p.billing.to}`} />], [c.source(l), <Mono v={`${p.billing.run} · ${p.billing.account}`} />], [c.bindingFact(l), <Mono v={`${p.billing.binding} · v${p.billing.version} · ${p.billing.digest}`} />]]} />
+          {p.billing.claims.length > 0 && (
+            <Table cols={kc.filter((_, i) => i !== 5 && i !== 6).map((label, i) => ({ label, col: i === 3 || i === 4 ? "date" : undefined }))}>{p.billing.claims.map((x) => (
+              <tr key={x.row}><th scope="row"><Mono v={x.row} /></th>{txt(kc[1], x.rule)}{txt(kc[2], x.mode)}{txt(kc[3], x.start)}{txt(kc[4], x.end)}<td data-label={kc[7]}><Mono v={x.state} />{x.credit && <> · {c.credit(l)}</>}</td></tr>
+            ))}</Table>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

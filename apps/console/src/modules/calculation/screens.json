@@ -37,6 +37,10 @@
       {
         "key": "recognition",
         "labelKo": "인식 주기·대사"
+      },
+      {
+        "key": "charges",
+        "labelKo": "청구 후보"
       }
     ],
     "scopeKeys": [

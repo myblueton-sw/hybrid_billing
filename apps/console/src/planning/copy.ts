@@ -174,6 +174,7 @@ const arabicTabs: Record<string, string> = {
   tree: "شجرة المؤسسة",
   accounts: "الحسابات",
   groups: "المجموعات",
+  "customer-setup": "إعداد العملاء",
   targets: "الأهداف",
   impact: "الأثر",
   approval: "الموافقة",

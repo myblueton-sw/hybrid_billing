@@ -13,6 +13,7 @@ import "../../shared/domain-screen-ui/work/screen.css";
 import LiveOrganizations from "../../modules/organizations/pages/organizations/Live";
 import LiveChanges from "../../modules/organizations/pages/changes/Live";
 import LiveContracts from "../../modules/organizations/pages/contracts/Live";
+import LiveCustomers from "../../modules/organizations/pages/customers/Live";
 import { useService, type ServiceSession } from "../../service/context";
 
 function toView(view: string, extra: Record<string, string> = {}) {
@@ -42,6 +43,12 @@ export function changeProps(p: Props, service: Pick<ServiceSession, "session" | 
 
 export default function WorkRemaining(p: Props) {
   const service = useService();
+  if (service && p.screenId === "O01" && p.view === "customer-setup")
+    return (
+      <div className="work-domain remaining-security" data-screen-id="O01" data-source-state="live" dir={p.locale === "ar" ? "rtl" : "ltr"} lang={p.locale} key={`O01:customers:${p.locale}`}>
+        <LiveCustomers locale={p.locale} params={p.params} onSignOut={service.signOut} />
+      </div>
+    );
   if (service && p.screenId === "O01")
     return (
       <div className="work-domain remaining-security" data-screen-id="O01" data-source-state="live" dir={p.locale === "ar" ? "rtl" : "ltr"} lang={p.locale} key={`O01:${p.locale}`}>

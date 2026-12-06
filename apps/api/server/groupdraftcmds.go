@@ -328,7 +328,7 @@ func (h draftCommand) propose(ctx commands.Context) (string, map[string]string, 
 	}
 	change := planChange{Kind: string(relationships.ViewGroup), Action: "join", Target: g.group, From: ctx.Fields["from"]}
 	snapshot := &planDraftRow{ID: g.id, Name: g.name, Group: g.group, NewGroup: g.newGroup, MemberCount: g.count}
-	s.plans.put(&planMeta{workspace: ws, id: id, proposer: ctx.User, created: now, reason: ctx.Rationale, change: change, draft: g.id, snapshot: snapshot, editors: slices.Clone(g.editors)})
+	s.plans.put(&planMeta{workspace: ws, id: id, proposer: ctx.User, created: now, reason: ctx.Rationale, change: change, draft: g.id, snapshot: snapshot, sealed: built, editors: slices.Clone(g.editors)})
 	g.plans, g.updated = append(g.plans, id), now
 	return string(s.planState(s.plans.get(ws, id)).State), map[string]string{"plan": id}, nil
 }

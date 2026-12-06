@@ -73,10 +73,17 @@ func (d *draftStore) close(g *groupDraft) {
 }
 
 func (s *Server) label(ws, id string) string {
-	if name := orgName(id); name != "" {
+	if name := s.orgLabel(ws, id); name != "" {
 		return name
 	}
 	return s.drafts.labels[planKey(ws, id)].name
+}
+
+func (s *Server) orgLabel(ws, id string) string {
+	if name := s.orgLabels[planKey(ws, id)]; name != "" {
+		return name
+	}
+	return orgName(id)
 }
 
 func (s *Server) labelMatches(ws, id, term string) bool {

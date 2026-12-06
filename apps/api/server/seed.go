@@ -105,6 +105,7 @@ func (s *Server) Start() error {
 			step{"sample-member", func() (bool, error) { return true, s.seedMember(now) }},
 			step{"reader-grants", func() (bool, error) { return true, s.seedReaderGrants(now) }},
 			step{"organizations", func() (bool, error) { return true, s.seedOrganizations() }},
+			step{"organizations-journal", s.openOrgJournal},
 			step{"contracts", func() (bool, error) { return true, s.openContractJournal(true) }},
 			step{"charge-candidates", func() (bool, error) {
 				return true, run(func() error { return s.seedChargeCandidates(now) }, func() error { return s.seedIntakeExtraction(now) })
@@ -132,7 +133,7 @@ func (s *Server) Start() error {
 			}})
 		steps = append(steps, s.seed...)
 	} else {
-		steps = append(steps, step{"contracts", func() (bool, error) { return false, s.openContractJournal(false) }})
+		steps = append(steps, step{"organizations-journal", s.openOrgJournal}, step{"contracts", func() (bool, error) { return false, s.openContractJournal(false) }})
 	}
 	s.startedAt = now
 	steps = append(steps, step{"evidence-restrictions", func() (bool, error) {
@@ -149,6 +150,7 @@ func (s *Server) Start() error {
 			s.releaseVMHistoryJournal()
 			s.releaseRoleJournal()
 			s.releaseContractJournal()
+			s.releaseOrgJournal()
 			s.releaseFormulaJournal()
 			s.releasePricingJournal()
 			s.releaseClaimsJournal()

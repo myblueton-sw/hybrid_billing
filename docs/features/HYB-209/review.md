@@ -1316,6 +1316,109 @@ Four of these (the unconverted total, the converted total, the conversion within
 - gofmt, `go vet`, `linux/386` vet and `git diff --check`: clean.
 - **Targeted `-race`** (`Document|Issuance|FX|Fx|Seal|Charge|Capture|Correction|Final|Result|ERP|Erp|Formula|Preserv|Reproduc`, 706 s): no data race. The only failure is HYB-477, `TestASealedChargeBundleKeepsItsBytesAndReproducesAfterTheTargetChange`, which also fails on main. It is not counted as passing.
 - **Guard set:** passes.
+## Step 9c: accounting snapshots and posting intents (design 4.7)
+
+### Design
+
+- **`fx_books_currency`** (`settings.go`, flag `-fx-books-currency` in `cmd/hb-api/main.go`). Empty, the default, means off. Otherwise it must be a currency in `fx_currency_quanta`, or start is refused (`fxError`, `fxsettings.go`). It is journaled in the FX settings record as `books_currency` with `omitzero`, so every existing settings record keeps its bytes (the pinned record in `fxjournal_test.go:183` is unchanged).
+- **Accounting snapshots** need no new code. `fx.snapshot_prepare` already accepts an explicit `accounting` need, and accounting policy versions already require spread 0 and fee 0 (`modules/fx/registry.go:398`). The snapshot is prepared, approved and released through the same two-person flow and the R26 release gate.
+- **`fx.posting_record (document, snapshot)`** (`fxposting.go:106`). Right `activate_fx`, mutating, rationale and step-up as every FX command, trust hold `refuse` with `reasonChange`, declared refusal `evidence_stale`. Under the domain lock, it refuses in this order:
+  1. `fx_books_currency` empty: `prerequisite_failed` (`fx_books_currency`).
+  2. A recorded intent for the document: the same snapshot answers the recorded intent unchanged (idempotent); another snapshot is `revision_conflict`.
+  3. The workspace's intents at `fx_snapshots`: `prerequisite_failed` (`postings`).
+  4. The document is the ERP final request id. An unknown id, or one of another workspace, is `invalid_stage` through `fx.ErrNotFound`, byte-identical (tenant rule).
+  5. The ERP final gate: `financialIssuanceSourceLocked` with the final's recorded digest. This is the gate the issuance source uses, so the final approval must be approved and current, its decision single, the ERP result applied and the charge and candidate unchanged (`evidence_stale` otherwise).
+  6. The snapshot read through the workspace's registry: an unknown or foreign id is `invalid_stage`.
+  7. `fxPostingOf` (`fxposting.go:151`): books currency equal to the document currency (`books_currency_is_document_currency`); books quantum scale (1 → 0, 0.1 → 1, …) different from the ERP connection scale `Basis.Scale` (`books_quantum_differs_from_erp_scale`); snapshot not `released` (`snapshot_not_released`); an unapproved feed rate outside a trusted feed (`unapproved_feed_rate`, as at capture); the candidate no longer read back with its digest (`evidence_stale`); the snapshot not holding the document's accounting need (`snapshot_lacks_document_need`); a conversion error, a different digest, more than one group, another currency or a source total other than the document net (`fx_not_converted`); a held line (`accounting_line_held`).
+- **The accounting need** is `accounting, <document currency>, <books currency>, <customer>, <contract>, <date>` with the installation offset. The date is the ERP final decision date in `fx_offset_minutes` (`fxPostingDate`, `fxposting.go:228`). See decision 2.
+- **Conversion.** One `ConvertCharges(accounting)` call for the whole document. Each ERP row's net, in the document currency, is one line. The intent records per line the ERP line, the source amount (the rated charge before any billing conversion, matched by the ERP economic source line id), the billing net and the accounting `Total`. The header carries the accounting group total, the once-rounded total and their difference (COM08), so the rounding difference is explained and not a line.
+- **The intent** `fx_posting_intent_v1` (`fxposting.go:39`): document, final digest, issuance source digest, candidate and digest, snapshot with digest, content digest and need id, source, billing and books currencies, ERP scale, billing and accounting totals, accounting once and difference, state `recorded_not_sent`, and lines `{line, source, billing, accounting}`. Nothing else sends, queues or schedules anything.
+- **Journal.** A new FX journal record kind `posting` holds `{actor, reason, posting}` (encoding pinned in `TestThePostingIntentRecordFormatIsPinned`). It is written plain after any owed header, with the FX size, full and reserve bounds and the `fx-append` fault. Its bound is 2 KiB plus 640 bytes per line, as design 4.10 sets for the header and the per-line part. An append failure marks `s.fx.failed`, which `fxUnavailable`, `fxIntact` and the status read honour: every FX command answers `dependency_unavailable` and every FX read `503` until restart. `readFXJournal` admits `posting` only after the settings record, decodes strictly, and `restoreFXPostings` refuses start (`ErrConfig`) on a malformed, unattributed or repeated intent, or one whose snapshot is unknown or has other digests.
+- **Read** `GET /api/v1/fx/postings` (`fx.postings`): the session workspace's intents ordered by document, paged with `after` and `limit` (`fx_page`), `next` the last document of a full page, documented in `fxReadPaths` and the OpenAPI `x-reads`. Another workspace's intents never appear; a `workspace` parameter is refused as for every FX read.
+- **No call leaves the process.** `fxposting.go` imports no `net` package and names no adapter, connector, egress, send, submit or fetch. `TestThePostingPathImportsNoNetwork` walks its module imports with the fetch-path scan (now `fxNoNetworkWalk`). The positive test replaces `http.DefaultTransport` and the rate provider with doubles that fail the test on any call.
+
+**Pins.** The fx command count is now 24, matching the design 4.12 table with `fx.posting_record` (step 9). The hold rows move from 399 to 400.
+
+### The 9b condition: the correction label
+
+Done here, because the snapshot read is an FX read file of this step. `bound_candidates` labels a correction candidate (its binding names `Corrects`) that is bound with the snapshot's recorded digests `correction_at_recorded_rate`, in any snapshot state (`fxrecheck.go`, documented in `fxReadPaths`). Other candidates keep `current`, `awaiting_reapproval` or `would_differ`. This is an additive value of a read-contract enum.
+
+### Decisions taken by the author (for review)
+
+1. **"ERP final approval executed."** The server never executes the ERP final request with `approvals.Execute`. The issuance source is the only consumer of an approved final, and it checks that the final is approved and current. `fx.posting_record` uses that same gate. Condition: when execution of the ERP final is wired, the posting requires the execution record.
+2. **The accounting date** is the ERP final decision date, read from the recorded decision, not from the request. R19 places the accounting rate "at ERP preparation", and the final is the latest recorded point of it. The billing need's period end (`In.To`) was considered: it can lie after the final approval's validity window, so it would not resolve while the final is current.
+3. **One intent per document.** The document key is the ERP final request id. A repeat with the same snapshot is idempotent; another snapshot is a conflict. A new accounting rate for an already recorded document waits for the posting change work under HB-24.
+4. **One atomic record instead of header plus parts.** A document has at most `financialDocumentLimit` (100) lines, so one intent is at most 66 KiB, far under the journal line limit. One record keeps the intent atomic on restart. The design's 2 KiB header and 640 B per line remain the size bound.
+5. **Bound.** The number of intents per workspace reuses `fx_snapshots`, so no new setting is added.
+6. **Refusal reasons are log and test only**, as for the FX capture refusals; the HTTP body carries the code.
+7. **The ERP source line id** (`fxPostingSources`) repeats the `hb_erp_economic_source_v1` derivation of `financialdocument.go:190`, which this step must not edit while 9d is in review. Condition: consolidate after 9d merges.
+
+### Files outside the 9c list
+
+- `fxrecheck.go`: the correction label (the 9b condition), one case.
+- `settings.go` and `cmd/hb-api/main.go`: the setting field, its defaults merge and its flag.
+- `trusthold.go` and `trust_hold_test.go`: the hold row and the pinned list and count (399 → 400).
+- `fxfetch_test.go`: the import walk extracted into `fxNoNetworkWalk` for reuse; the fetch scan is unchanged.
+
+### Residuals
+
+- Tax is not converted. The intent carries net amounts only; the accounting of tax waits for HB-24.
+- A converted (v9) document reaches the posting only after 9d merges. The tests use the unconverted v8 document; the v9 path (source currency different from the billing currency) is covered by the code path but not by a test here. Condition: 9d or step 10 adds a v9 posting test.
+- An idempotent repeat answers the recorded intent even after its snapshot was withdrawn. The read shows the intent and its snapshot; whether a withdrawn snapshot voids a recorded intent is left to HB-24.
+- Fault-injected append failure is tested; a real disk failure is not.
+
+### Tests
+
+`apps/api/server/fxposting_test.go`:
+- **`TestAPostingIntentIsRecordedAfterTheFinalApprovalWithAReleasedAccountingSnapshot`**: failing transport and provider doubles; an unknown snapshot and unknown document `invalid_stage`; a prepared snapshot refused `snapshot_not_released`; a member `permission_denied`; the intent recorded with two lines, USD source and billing, EUR books, scale 2, the final and issuance digests, each line's source equal to the rated charge and the accounting amount converted; an idempotent repeat; another snapshot `revision_conflict`; the read with another workspace's intent hidden (exactly one intent listed), a full page's `next` and an empty page after the last document; the intent restored after restart.
+- **`TestAPostingIsRefusedWithoutBooksCurrencyOrWithAQuantumOtherThanTheERPScale`**: books off, books equal to the document currency, and an EUR quantum of 1 against ERP scale 2, each with its reason; nothing kept.
+- **`TestAPostingIsRefusedWithoutTheDocumentNeedOrAfterTheSnapshotIsWithdrawn`**: a released accounting snapshot for another date `snapshot_lacks_document_need`; a withdrawn snapshot `snapshot_not_released`.
+- **`TestAPostingIsRefusedBeforeTheFinalApproval`**: no final binding, and a final binding of another workspace, both `invalid_stage`.
+- **`TestAPostingAppendFailureFailsTheFXJournal`**: an `fx-append` fault answers 503 `dependency_unavailable`, fails the FX journal and keeps nothing; an intent without actor or reason is refused before the append; the read then answers 503.
+- **`TestThePostingIntentRecordFormatIsPinned`**: exact bytes, kind and bound; seven malformed intents not restored.
+- **`TestAPostingRecordThatIsRepeatedOrNamesAnotherSnapshotIsNotRestored`**: a repeated intent, another snapshot, digest, content digest or workspace not restored.
+- **`TestThePostingPathImportsNoNetwork`**, **`TestTheSnapshotReadLabelsACorrectionCandidateByItsRecordedRate`**, **`TestTheBooksCurrencySettingIsOffByDefaultAndJournaledWhenSet`**.
+- Pins: `TestFXCommandsCarryTheirRightsHoldRowsAndSeedGrants` (24 commands, `posting_record` `activate_fx` with refusal `evidence_stale`), `TestFXReadsAdmitInstallationAdministratorsOfTheirWorkspaceOnly` (10 routes, `postings` member-refused and `workspace` refused), `TestFXSettingsAtTheirBounds` (unknown and lower-case books currency refused), the trust hold list and count.
+
+### Hand mutants
+
+The mutants ran with `-timeout 60s -p 1` against `TestFXSettingsAtTheirBounds|TestAPosting|TestThePosting|TestTheSnapshotReadLabels|TestTheBooksCurrency|TestFXReadsAdmit`, each after `pgrep -x server.test` was empty. Files were restored by the script, no `.bak` files remained, and `git status` showed only the intended paths.
+
+**Killed (23):**
+- books currency off accepted;
+- books equal to the document currency accepted;
+- the scale comparison ignored;
+- an unreleased snapshot accepted;
+- the need check removed;
+- a conflicting snapshot accepted;
+- an idempotent repeat recomputed;
+- the read without the workspace filter (killed after the one-intent assertion was added);
+- the read ignoring `after`;
+- `fxUnavailable` ignoring the posting failure;
+- an append failure not failing the journal;
+- restore without the digest check;
+- restore admitting repeats;
+- restore without the validity check;
+- the validity check without the line check;
+- restore keeping nothing;
+- an intent not kept after recording;
+- the correction label removed;
+- the books setting not validated;
+- the books setting not journaled;
+- the accounting amount taken from the billing net;
+- the final digest dropped;
+- an unattributed intent recorded (killed after the unattributed case was added).
+
+Five mutants did not build at first (unused variables). They were rewritten with `&& false` and then killed; they are counted above, and no build failure is counted as killed.
+
+**Equivalent under the test fixture (1):**
+- **The line source amount taken from the billing net.** For an unconverted v7 or v8 document, the rated charge and the ERP net of a line are the same amount, so the mutant cannot be told apart. It differs only for a v9 document, which reaches the posting after 9d merges (see the residual on a v9 posting test).
+
+### Validation
+
+- gofmt, `go vet`, `linux/386` vet (server and `cmd`) and `git diff --check`: clean.
+- **Targeted `-race`** (`Posting|FX|Fx|Correction|Trust|Snapshot|BooksCurrency` with the guard set, 186 s): passes, no data race. HYB-477 is not in this set.
+- **Broad set without `-race`** (`FX|Fx|Trust|Hold|Command|Setting|Posting|OpenAPI|Read|Right|Grant|SourceRules|Correction|Issuance` with the guard set, 864 s): every failure was a 9c pin or reason assertion; those were corrected and their tests re-run passing. The whole set was not re-run after the corrections.
 
 ### Not verified
 
@@ -1335,3 +1438,16 @@ Independent financial and public-contract review of 0e9a20d6: APPROVE, no pre-me
 | I2 | owner or tax review | Whether the FX fee is taxable inside the line net or a separate line |
 | I3 | issuance wiring | A non-zero fee through the full HTTP chain |
 | I4 | before multiple need dates | Design the multi-group document; refused today |
+- A v9 (converted) document through the posting (after 9d).
+- The size of an intent at 100 lines (the bound is computed, not exercised).
+
+## Step 9c review outcome
+
+Independent financial, tenant and public-contract review of 9441530a: APPROVE WITH CONDITIONS, nothing blocking. Decision 1 (the issuance-source gate, ERP final approved and its result applied, stands for "ERP final executed"), the per-line conversion and rounding difference, tenant scoping of the command and the paged read, and replay safety are sound. Decisions 2 to 7 are accepted with the conditions below.
+
+| Condition | Step | Requirement |
+| --- | --- | --- |
+| P1 | owner-visible | The accounting rate date is the ERP final decision date plus offset, not the issue date; move it to the issue date if the owner wants transaction-date semantics tied to issuance |
+| P2 | before any send step | A repeat after the snapshot is withdrawn or the final superseded rechecks the snapshot or records why; the postings read labels the snapshot's current state |
+| P3 | next change to either file | One shared helper for the ERP line-id derivation (`fxposting.go:91-104`, `financialdocument.go:183-192`) |
+| P4 | step 10 | A dedicated bound for postings or the documented reuse of `fx_snapshots`; the postings read labels each line amount's currency for v9 documents |

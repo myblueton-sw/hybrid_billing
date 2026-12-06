@@ -117,7 +117,43 @@ type claimsReadBody struct {
 	Applications *[]claimsApplicationRead `json:"applications,omitempty"`
 	Source       *claimsSourceRead        `json:"source,omitempty"`
 	Holds        *[]claimsHoldRead        `json:"holds,omitempty"`
+	Next         string                   `json:"next,omitzero"`
 }
+
+const (
+	claimsPage  = 100
+	claimsAfter = "after"
+)
+
+func claimsPaged[T any](r *http.Request, rows []T, key func(T) string, ordered bool) ([]T, string, error) {
+	start := 0
+	if after := r.URL.Query().Get(claimsAfter); after != "" {
+		start = -1
+		for index, row := range rows {
+			if key(row) == after {
+				start = index + 1
+				break
+			}
+			if ordered && key(row) > after {
+				start = index
+				break
+			}
+		}
+		if ordered && start < 0 {
+			start = len(rows)
+		}
+		if start < 0 {
+			return nil, "", claims.ErrInvalid
+		}
+	}
+	rows = rows[start:]
+	if len(rows) <= claimsPage {
+		return rows, "", nil
+	}
+	return rows[:claimsPage], key(rows[claimsPage-1]), nil
+}
+
+func claimsApplicationKey(row claimsApplicationRead) string { return row.Application.ID }
 
 type claimsReader func(registry *claims.Registry, workspace string, r *http.Request) (claimsReadBody, error)
 
@@ -217,7 +253,11 @@ func claimsCoverageRead(registry *claims.Registry, workspace string, r *http.Req
 	for _, v := range views {
 		rows = append(rows, claimsApplicationOf(v))
 	}
-	return claimsReadBody{Schema: 1, ReadOnly: true, Scope: &scope, Applications: &rows}, nil
+	rows, next, err := claimsPaged(r, rows, claimsApplicationKey, false)
+	if err != nil {
+		return claimsReadBody{}, err
+	}
+	return claimsReadBody{Schema: 1, ReadOnly: true, Scope: &scope, Applications: &rows, Next: next}, nil
 }
 
 func claimsSourceDetail(registry *claims.Registry, workspace string, r *http.Request) (claimsReadBody, error) {
@@ -249,7 +289,11 @@ func claimsHoldsRead(registry *claims.Registry, workspace string, r *http.Reques
 			Applications: applications, Reason: v.Reason, Count: v.Count, FirstSeen: v.FirstSeen, LastSeen: v.LastSeen, RecordedBy: v.RecordedBy, ResolvedBy: v.ResolvedBy,
 			ApprovedBy: v.ApprovedBy, ApprovedAt: v.ApprovedAt})
 	}
-	return claimsReadBody{Schema: 1, ReadOnly: true, Contract: contract, Holds: &rows}, nil
+	rows, next, err := claimsPaged(r, rows, func(row claimsHoldRead) string { return row.ID }, true)
+	if err != nil {
+		return claimsReadBody{}, err
+	}
+	return claimsReadBody{Schema: 1, ReadOnly: true, Contract: contract, Holds: &rows, Next: next}, nil
 }
 
 func claimsExternalsRead(registry *claims.Registry, workspace string, r *http.Request) (claimsReadBody, error) {
@@ -286,12 +330,17 @@ func claimsExternalsRead(registry *claims.Registry, workspace string, r *http.Re
 			}
 		}
 	}
-	return claimsReadBody{Schema: 1, ReadOnly: true, Contract: contract, Applications: &rows}, nil
+	rows, next, err := claimsPaged(r, rows, claimsApplicationKey, false)
+	if err != nil {
+		return claimsReadBody{}, err
+	}
+	return claimsReadBody{Schema: 1, ReadOnly: true, Contract: contract, Applications: &rows, Next: next}, nil
 }
 
 func claimsQueryAllowed(r *http.Request, names ...string) bool {
 	query := r.URL.Query()
-	if len(query) != len(names) {
+	paged := len(query[claimsAfter])
+	if paged > 1 || paged == 1 && (len(names) == 0 || query.Get(claimsAfter) == "") || len(query) != len(names)+paged {
 		return false
 	}
 	for _, name := range names {
@@ -381,6 +430,8 @@ func claimsReadPaths() map[string]any {
 			"responses": responses}}
 	}
 	none := "all query parameters refused"
+	paged := "pages of at most 100 rows; next names the last row of a page that has more, and after=next returns the following page; an after that names no row of the list is 422 invalid_request"
+	after := map[string]any{"name": claimsAfter, "in": "query", "required": false, "schema": text}
 	return map[string]any{
 		"/claims/contracts/{id}": entry("claims.contracts.detail", "every revision of the contract's eligibility in number order: number, from, to, effective_to, path, state (pending or approved), author, approver, digest, "+
 			"times and each component with its kind, billable flag, route, reference, instances, rule bindings and billing (platform, external_order, route_unknown, not_billable or pending_approval); 404 when the contract has no revision",
@@ -388,13 +439,13 @@ func claimsReadPaths() map[string]any {
 		"/claims/applications/{id}": entry("claims.applications.detail", "the application, its state, expiry, reversed quantity and amount, who reserved, confirmed, released or replaced it and when, its digest and every reversal with its state",
 			none, "reversals are bounded by the claims_reversals setting", id),
 		"/claims/coverage": entry("claims.coverage", "the active applications of one contract, component and instance ordered by start and identifier; 404 when the scope has none",
-			"contract, component and instance, each exactly once; any other parameter is 422 invalid_request", "bounded by the applications of one scope",
-			[]any{param("contract", "query"), param("component", "query"), param("instance", "query")}),
+			"contract, component and instance, each exactly once, and after at most once; any other parameter is 422 invalid_request", paged,
+			[]any{param("contract", "query"), param("component", "query"), param("instance", "query"), after}),
 		"/claims/sources/{id}": entry("claims.sources.detail", "the source capacity, the used quantity and amount and the remaining claim of each active application on it",
 			none, "bounded by the applications on one source", id),
 		"/claims/holds": entry("claims.holds", "the route and conflict holds that touch the contract, ordered by identifier; an empty list when there are none, also for a contract of another workspace",
-			"contract exactly once; any other parameter is 422 invalid_request", "bounded by the workspace share of the claims_holds setting and not paged", []any{param("contract", "query")}),
+			"contract exactly once and after at most once; any other parameter is 422 invalid_request", "pages of at most 100 rows in identifier order; next names the last row of a page that has more, and after=next returns the holds whose identifier sorts after it, so a hold that has left the list does not break the cursor", []any{param("contract", "query"), after}),
 		"/claims/externals": entry("claims.externals", "the active external applications on every external-route component instance of the contract's revisions; an empty list when there are none, also for a contract of another workspace",
-			"contract exactly once; any other parameter is 422 invalid_request", "bounded by the external-route instances of the contract and not paged", []any{param("contract", "query")}),
+			"contract exactly once and after at most once; any other parameter is 422 invalid_request", paged, []any{param("contract", "query"), after}),
 	}
 }

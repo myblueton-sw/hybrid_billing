@@ -616,3 +616,94 @@ Conditions:
 ## Step 5a root acceptance
 
 Root verified P2-1 (`pricingUsable` gate in `claimsKnownRules`) and P2-2 (rule-map recheck at approval) against the reviewer's exact corrections and accepted P3. The reviewer's checked items: staleness by re-derivation is conservative (an added component is unclaimable, a removed component or a seller, customer, issuer or payment-responsibility change re-derives); trust-hold rows; identical not-found for unknown and foreign contracts; the two-person rule against the stored author with the `author_revoked` recheck; author-only, pending-only, idempotent withdrawal verified and replayed; the shape bound and error map; the pending-revision proposal store; the reserve as a priority band.
+
+# Step 5b. Claims operating commands and bounded reads
+
+## What was built
+
+- `apps/api/server/claimsoperate.go`: the commands `claim.external_record`, `claim.external_approve`, `claim.reversal_record`, `claim.reversal_approve`, `claim.reversal_cancel`, `claim.release`, `claim.restatement_dismiss` and `claim.dismiss_approve`. One definition table gives each command its right, target kind (contract, application or source), fields and declared refusals (`claimsoperate.go:32`). Resolution answers the framework's not-found for another workspace or a missing target (`claimsoperate.go:75`).
+- `apps/api/server/claimsexternal.go`: the application shape bound (2,048 bytes, strict decoding, the application's contract equals the target) and the anchor check (`claimsexternal.go:19`): the `erpledger` anchor must exist in the session workspace, name the contract's customer, and belong to a connection whose legal entity is the issuer of the contract's billing profile.
+- `modules/erpledger/evidence.go:29`: `AnchorOf`, a copying read of one anchor, added to `financialERPLedger` (`financialerpprepare.go:22`). This is a scoped module exception: the ledger had no anchor read.
+- `claimsreads.go:128`: coverage, holds and externals are paged at 100 rows with an optional `after` cursor and a `next` field; the OpenAPI `x-reads` say so.
+- Trust-hold rows (`trusthold.go:397`): release and reversal cancellation are allowed as pending reductions; the other six are refused as changes. The total is 399 (`trust_hold_test.go:133`).
+
+## Acceptance (design §7.5, 5b part)
+
+- An anchor of another customer, of another connection, of another workspace, or no anchor at all answers the same body as an unknown contract (`claimsexternal.go:43`; `TestAnExternalApplicationNamesAnAnchorOfTheContractCustomerAndConnection`). Approval rechecks the anchor (`claimsexternal.go:64`).
+- Two-person reversal (`claimsoperate.go:187`) and dismissal (`claimsoperate.go:216`) against the stored author, with the author's right rechecked at approval (`author_revoked`); the same for external applications against the stored recorder (`claimsexternal.go:59`, `claimsexternal.go:66`). Tests: `TestReversalsAreTwoPersonAndCancelledByTheAuthorOrAnApprover`, `TestARestatementDismissalIsTwoPerson`.
+- Cancellation (R9) by the author with `operate_claims`, or by a non-author with `approve_claim_changes` (`claimsoperate.go:178`); a non-author without it is refused, and an approval after cancellation is `invalid_stage`.
+- Release is `operate_claims` only and two-person-free; it releases reservations only and is admitted inside the journal reserve while a reversal is refused there (`TestReleaseIsSingleOperatorAndOnlyForReservations`).
+- `-race`: `TestConcurrentReleasesReleaseEachReservationOnce` runs nine concurrent releases over three reservations; exactly three release records are written.
+- The release guard for a live `erpledger` submission is deferred to 6b (step 5 split, decision 2).
+
+## Conditions applied
+
+- Step 4 outcome 1: every command writes through `claimsWrite` with the call's workspace, client and actor kind (`claimsoperate.go:118`).
+- Step 4 outcome 2: one trust-hold row per command; release and reversal cancellation allowed.
+- Step 4 outcome 5: author or recorder is compared with the stored record, not the right.
+- Step 4 outcome 6: the 5a error map is reused (`claimscommands.go:76`). A scope refusal from the module (`Decision.Reason`) answers `invalid_stage` with the reason as its field (`claimsexternal.go:79`).
+- Step 4 outcome 7: the holds, externals and coverage reads are paged.
+- Step 5a multi-workspace condition: unchanged here; the commands, like the reads, serve the boot workspace only.
+
+## Decisions and deviations
+
+- **Targets.** Reversal commands target the application and name the reversal in a field, because the module reads reversals by application. Dismissals target one source and name the other in a field.
+- **Not found.** The command framework answers a missing or foreign target with `permission_denied`; a misfitting anchor answers the same refusal, so the bodies are identical.
+- **Cancellation permission.** `claim.reversal_cancel` is declared with `view_claims`; the handler then requires `operate_claims` for the author and `approve_claim_changes` for anyone else through `claimsWrite`.
+- **Trust hold.** External, reversal and dismissal writes are refused during a hold: each changes what can be billed. This keeps step 4 condition 2 and is narrower than design §4.4.
+- **Interval-mode external orders.** Superseded by the review outcome below: external orders are source mode only.
+- **Paging cursor.** `after` names the last row of the previous page in the read's order. For holds, which are in identifier order, the next page starts after that identifier even when the row has left the list. For coverage and externals, a cursor row that has left the list is `invalid_request`, and the client restarts from the first page.
+- **Scoped exceptions.** `modules/erpledger/evidence.go` and its test (`AnchorOf`); `financialerpprepare.go` (one interface line); `admin.go` (registration); `claimsreads_test.go` (the paging test); `openapi.go` (the cancellation rule, added after the review).
+
+## Conditions for later steps
+
+- **6a.** A reversal approver must not be the charge approver of the application's candidate (design §5, R1 extension). No candidate linkage exists before 6a, so 6a adds this check at `claim.reversal_approve`.
+- **6b.** The live-submission guard on `claim.release` (decision 2).
+
+## Executed checks
+
+- gofmt, `go vet` and `GOOS=linux GOARCH=386 go vet` on `apps/api/server` and `modules/erpledger`: clean.
+- `go test -race ./modules/erpledger/... ./modules/claims/...`: pass.
+- `go test -race -count=1 -timeout 60m -run 'Claims|Hold|Seed|Explain|Golden|…'` with every new test, the 5a tests and the guard set (`ProposalStores`, `TestSourceRules`, `TestOneServerClock`, `TestIntegrationActorsAndEffectsAreConfined`, `TestGrantChangesHaveFixedCallSites`, `TestExplainInstallation`, `Document`): pass. The new tests were run again under `-race` after the last test changes: pass.
+- Full `go test ./apps/api/server`: only `TestASealedChargeBundleKeepsItsBytesAndReproducesAfterTheTargetChange` fails, as it does on `origin/main` before this change (recorded in step 5a).
+- `git diff --check`: clean. No touched file exceeds 1,500 lines.
+
+## Mutation check
+
+23 mutants, run with `-timeout 60s -p 1`; all killed.
+
+- Commands: the cancellation right for non-authors; the self-approval, digest and author-revoked checks of reversal approval; the self-approval and author-revoked checks of dismissal approval; target resolution for applications, sources and the session workspace.
+- External: the anchor customer and connection checks; the anchor check at record time; the recorder self-approval, digest, recorder-revoked and origin checks of approval; the application's contract check; the scope-reason refusal.
+- Reads: the unknown cursor, the empty cursor and the page cut.
+- The trust-hold row for release; the copying anchor read.
+- Three were killed only after test changes: the session-workspace check needed `TestClaimsOperationsNeverResolveAnotherWorkspace`, the scope-reason refusal needed an over-capacity second order, and two mutants were rewritten after they did not compile.
+
+## Not verified
+
+- No independent financial, tenant or public-contract review of 5b yet.
+- Paging of more than 100 holds or externals is covered by the shared helper's coverage test only.
+- Every fixture is synthetic, including the anchors and the second connection.
+
+## Step 5b review outcome
+
+Independent financial, tenant and public-contract review of 3e7bde2a: **APPROVE WITH CONDITIONS**. Root decided to apply P2 and every P3 item before the step closes.
+
+- **P2 (fixed). No free term input.** `term_start` and `term_end` are removed from `claim.external_record`, and the command records external applications in source mode only, with an empty term. An interval-mode application is refused `invalid_request` with field `application` (`claimsexternal.go:16`), because the anchor carries no ordered period that could bound the term. Test: the interval case in `TestAnExternalApplicationNamesAnAnchorOfTheContractCustomerAndConnection`.
+- **P3-1 (fixed). Cancellation rule documented.** The command document of `claim.reversal_cancel` carries `x-authorization` (`openapi.go:46`, text at `claimsoperate.go:24`): the author cancels with `operate_claims`; anyone else needs `approve_claim_changes` and must not be the author; the declared `view_claims` only admits the call. Test: `TestTheCancellationRuleIsDocumented`.
+- **P3-2 (fixed). Anchor kind.** Only `sales_order`, `contract` and `prepaid` anchors fit (`claimsexternal.go:12`, `claimsexternal.go:29`). An `ap_document` anchor gets the same not-found body as an unknown contract; the three allowed kinds fit.
+- **P3-3 (recorded). Anchor connection.** `BillingProfile` has no connection field. The check takes the anchor's connection and requires its legal entity to equal the billing profile's issuer; this stands in for "the same connection as the billing profile" until a profile names its connection.
+- **P3-4 (fixed). Pinned reservations.** `claim.release` refuses a pinned reservation with `invalid_stage`, field `pinned` (`claimsoperate.go:140`), and leaves it reserved. This holds until 6b adds the live-submission guard, so 6a can link candidates without a release path open. Test: the pinned case in `TestReleaseIsSingleOperatorAndOnlyForReservations`.
+- **P3-5 (fixed). Holds cursor.** The holds read pages by `identifier > after` (`claimsreads.go:137`, `claimsreads.go:142`), so a cursor hold that has left the list no longer answers 422. Coverage and externals keep the exact-row cursor, as documented. Tests: the holds and helper cases in `TestTheListReadsArePaged`.
+- **Checked items.** The review result handed to root named the findings above; the reviewer's full list of checked items was not passed to this record and is not restated here.
+
+Corrections after the review: gofmt, `go vet` (also `GOOS=linux GOARCH=386`) and `git diff --check` are clean, and the targeted `-race` set with the guard set passes. Eight mutants on the new checks were all killed: the source-mode bound, the anchor kind check, an `ap_document` anchor admitted, a `sales_order` anchor dropped, the pinned refusal, both parts of the holds cursor, and the documented cancellation rule. The last was rewritten once because it did not compile.
+
+Conditions:
+
+1. **6a.** A reversal approver must not be the charge approver of the application's candidate (design §5, R1 extension), checked at `claim.reversal_approve`.
+2. **6b.** Add the live-submission guard on `claim.release`, then lift the pinned-reservation refusal.
+3. **Interval-mode external orders.** Allow them only after the `erpledger` anchor carries an ordered period that bounds the term.
+
+## Step 5b root acceptance
+
+Root verified P2 and P3 1-5 against the reviewer's corrections. The reviewer's checked items: `reversal_cancel` is enforced in the handler through `claimsWrite` (author with `operate_claims`, non-author with `approve_claim_changes`, human console actor) and the module cancels only pending reversals; the external anchor fit is workspace-scoped, customer- and issuer-checked, rechecked at approval, and every miss is indistinguishable from an unknown contract; release frees only reserved applications and is idempotent; paging order is deterministic and session-workspace only; two-person checks use the stored author or recorder with `author_revoked` rechecks; trust-hold rows admit only release and cancel; `AnchorOf` is a copying read.

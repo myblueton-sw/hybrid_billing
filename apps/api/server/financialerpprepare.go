@@ -19,6 +19,7 @@ type financialERPLedger interface {
 	Document(string, erpledger.Document, erpledger.Actor) (erpledger.DocumentView, error)
 	Link(string, erpledger.Link, erpledger.Actor) (erpledger.DocumentView, error)
 	ConnectionOf(string, string) (erpledger.ConnectionView, error)
+	AnchorOf(string, string) (erpledger.Anchor, error)
 	MappingOf(string, string, string, string) (erpledger.MappingView, error)
 	SurveyOf(string, string, string, string) (erpledger.SurveyView, error)
 	SubmissionOf(string, string) (erpledger.SubmissionView, error)

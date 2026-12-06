@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
 )
 
 type target struct {
@@ -15,6 +17,8 @@ type target struct {
 	end      int
 	bstart   int
 	bend     int
+	profile  decimal.Profile
+	subset   *subsetIndex
 }
 
 type revision struct {
@@ -102,9 +106,25 @@ func (r *Registry) DeclareTarget(stated Target) error {
 		}
 		prints = append(prints, "billing", stated.BillingStart, stated.BillingEnd)
 	}
+	if stated.Subset != nil {
+		subset, encoded, err := compileSubset(stated, made.index)
+		if err != nil {
+			return err
+		}
+		made.subset = subset
+		prints = append(prints, "subset", encoded)
+	}
 	made.print = join(prints...)
 	r.defs.Lock()
 	defer r.defs.Unlock()
+	if stated.Profile != "" {
+		profile, known := r.profiles[stated.Profile]
+		if !known {
+			return ErrInvalid
+		}
+		made.profile = profile
+		made.print = join(made.print, "profile", stated.Profile)
+	}
 	if held := r.targets[stated.ID]; held != nil {
 		if held.print != made.print {
 			return ErrConflict
@@ -116,9 +136,11 @@ func (r *Registry) DeclareTarget(stated Target) error {
 	}
 	made.stated = stated
 	made.stated.Fields = append([]Field(nil), stated.Fields...)
+	made.stated.Subset = copySubset(stated.Subset)
 	r.targets[stated.ID] = made
 	recorded := made.stated
 	recorded.Fields = append([]Field(nil), made.stated.Fields...)
+	recorded.Subset = copySubset(made.stated.Subset)
 	return r.note(Op{Kind: OpTarget, At: at, Target: &recorded})
 }
 
@@ -298,4 +320,46 @@ func (r *Registry) Latest(key MappingKey) (RevisionView, error) {
 		return RevisionView{}, ErrNotFound
 	}
 	return held[len(held)-1].view(), nil
+}
+
+func copySubset(s *Subset) *Subset {
+	if s == nil {
+		return nil
+	}
+	copied := *s
+	copied.Rules = append([]Rule(nil), s.Rules...)
+	copied.Products = append([]Product(nil), s.Products...)
+	return &copied
+}
+
+func (r *Registry) AddProfile(profile decimal.Profile) error {
+	if r == nil || !r.built || !profile.Valid() || profile.ID() == r.profile.ID() || !validID(profile.ID()) {
+		return ErrInvalid
+	}
+	r.defs.Lock()
+	defer r.defs.Unlock()
+	if held, known := r.profiles[profile.ID()]; known {
+		if held.Revision() != profile.Revision() {
+			return ErrConflict
+		}
+		return nil
+	}
+	if r.profiles == nil {
+		r.profiles = map[string]decimal.Profile{}
+	}
+	r.profiles[profile.ID()] = profile
+	return nil
+}
+
+func (r *Registry) profileOf(aim *target) decimal.Profile {
+	if aim == nil || aim.stated.Profile == "" {
+		return r.profile
+	}
+	return aim.profile
+}
+
+func (r *Registry) profileFor(key MappingKey) decimal.Profile {
+	r.defs.RLock()
+	defer r.defs.RUnlock()
+	return r.profileOf(r.targets[key.Target])
 }

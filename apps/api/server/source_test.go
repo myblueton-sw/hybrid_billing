@@ -39,7 +39,10 @@ func TestSourceRules(t *testing.T) {
 		}
 		for _, spec := range file.Imports {
 			path := strings.Trim(spec.Path.Value, `"`)
-			if path == "github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal" && (name == "approvalproducer.go" || name == "approvalnormalized.go" || name == "candidateseed.go" || name == "approvalseed.go" || name == "financialdocument.go" || name == "financialerpresultpacket.go" || name == "financialerpseed.go" || name == "preservation.go" || name == "connectorsettings.go" || name == "formulajournal.go" || name == "formulasettings.go" || name == "formulaimpactrun.go" || name == "formulapricing.go" || name == "formulacandidate.go") {
+			if path == "github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal" && (name == "approvalproducer.go" || name == "approvalnormalized.go" || name == "candidateseed.go" || name == "approvalseed.go" || name == "financialdocument.go" || name == "financialerpresultpacket.go" || name == "financialerpseed.go" || name == "preservation.go" || name == "connectorsettings.go" || name == "formulajournal.go" || name == "formulasettings.go" || name == "formulaimpactrun.go" || name == "formulapricing.go" || name == "formulacandidate.go" || name == "normalizefocus.go") {
+				continue
+			}
+			if path == "github.com/myblueton-sw/hybrid_billing/packages/contracts/focus" && name == "normalizefocus.go" {
 				continue
 			}
 			if strings.Contains(path, ".") && !strings.HasPrefix(path, "github.com/myblueton-sw/hybrid_billing/modules/") && !strings.HasPrefix(path, "github.com/myblueton-sw/hybrid_billing/apps/api/") {

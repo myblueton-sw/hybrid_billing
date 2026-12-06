@@ -58,7 +58,7 @@ type EffectiveView struct {
 }
 
 func (held *run) eligible() bool {
-	return held.state == Closed && held.format != nil && held.format.Result == Conformant && held.billing != nil && held.billing.Result == Ready &&
+	return held.state == Closed && held.format != nil && FormatAccepted(held.format.Result) && held.billing != nil && held.billing.Result == Ready &&
 		held.counts[inError] == 0 && held.counts[quarantined] == 0 && held.closedInputs != nil
 }
 

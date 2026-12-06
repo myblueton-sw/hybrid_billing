@@ -19,7 +19,11 @@ func verdictBody(v *normalize.Verdict) any {
 	if reasons == nil {
 		reasons = []string{}
 	}
-	return map[string]any{"result": v.Result, "reasons": reasons}
+	body := map[string]any{"result": v.Result, "reasons": reasons}
+	if v.Subset != "" {
+		body["subset"], body["subset_digest"] = v.Subset, v.SubsetDigest
+	}
+	return body
 }
 
 func (s *Server) readNormalizationRun(w http.ResponseWriter, r *http.Request) {

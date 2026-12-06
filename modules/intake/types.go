@@ -167,6 +167,7 @@ type Spec struct {
 
 	Uploader  Actor
 	Extractor Actor
+	Profile   string `json:",omitempty"`
 }
 
 func (s Spec) carriesRows() bool { return s.Role == Derived || s.Holds == Rows }

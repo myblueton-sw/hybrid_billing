@@ -32,7 +32,7 @@ func (s AccessSettings) normalizeError() string {
 }
 
 func (s AccessSettings) normalizeLimits() normalize.Limits {
-	return normalize.Limits{Targets: 10, Fields: 20, Mappings: 20, Revisions: 20, Runs: s.NormalizeRuns, Chunks: (s.NormalizeRunRows + candidateChunkRows - 1) / candidateChunkRows,
+	return normalize.Limits{Targets: 10, Fields: 40, Mappings: 20, Revisions: 20, Runs: s.NormalizeRuns, Chunks: (s.NormalizeRunRows + candidateChunkRows - 1) / candidateChunkRows,
 		ChunkRows: candidateChunkRows, Rows: s.NormalizeRunRows, WorkspaceRows: s.NormalizeWorkspaceRows, Workspaces: s.NormalizeWorkspaces, TotalRows: s.NormalizeRowsTotal,
-		Cells: 20, Text: 128, Findings: 1000, Unused: 20, Page: 100}
+		Cells: 40, Text: 128, Findings: 1000, Unused: 20, Page: 100}
 }

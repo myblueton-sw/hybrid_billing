@@ -3,6 +3,8 @@ package intake
 import (
 	"sort"
 	"time"
+
+	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
 )
 
 type Link struct {
@@ -133,7 +135,7 @@ func (r *Registry) checked(at Subject) (*workspace, *subject, picture, error) {
 			return nil, nil, picture{}, ErrNotFound
 		}
 		items, epoch := sub.linkedLive(), sub.epoch
-		pic := sub.current(r.profile, r.limits.policy())
+		pic := sub.current(r.subjectProfile(sub), r.limits.policy())
 		if len(items) == 0 {
 			return ws, sub, pic, nil
 		}
@@ -147,10 +149,15 @@ func (r *Registry) checked(at Subject) (*workspace, *subject, picture, error) {
 			ws.mu.Unlock()
 			continue
 		}
-		pic = sub.current(r.profile, r.limits.policy())
+		pic = sub.current(r.subjectProfile(sub), r.limits.policy())
 		pic.blockers = append(append([]Blocker(nil), pic.blockers...), found...)
 		sortBlockers(pic.blockers)
 		return ws, sub, pic, nil
 	}
 	return nil, nil, picture{}, ErrConflict
+}
+
+func (r *Registry) subjectProfile(sub *subject) decimal.Profile {
+	profile, _ := r.profileOf(sub.profile)
+	return profile
 }

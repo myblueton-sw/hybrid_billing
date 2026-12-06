@@ -112,6 +112,10 @@ func RoundCharge(c Charge, q Quanta) (Charge, error) {
 	if exactTotal.Minus(c.total).Sign() != 0 {
 		return Charge{}, ErrSelfCheck
 	}
+	if total.Sign() < 0 {
+		view.Quantum = ""
+		return negative(view, c.currency, chargeDigestV2), nil
+	}
 	totalText, okT := format(total)
 	residueText, okR := format(residueTotal)
 	marginText, okM := format(total.Minus(c.cost))

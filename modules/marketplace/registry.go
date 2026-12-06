@@ -51,6 +51,7 @@ type stored struct {
 	settlements map[string]*settlement
 	versions    []*storedVersion
 	void        *storedVoid
+	events      map[string]*storedEvent
 }
 
 type policyKey struct{ id, version string }

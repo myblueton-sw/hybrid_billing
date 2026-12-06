@@ -238,3 +238,120 @@ The independent financial, tenant and public-contract review of `3491122b` retur
 | Void guard | 6c | The ledger guard sits in `ApproveVoid` before the state becomes `approved` and is judged at approval; it works with the credit-only correction |
 
 After P1, these all pass: `gofmt -l`, `go vet`, linux/386 `go vet`, `go test -race -p 1 -count=1 ./modules/marketplace` and `git diff --check`.
+
+## Step 3
+
+Branch `feat/HYB-213-step3` from main `57939490`, on macOS (MacBook Pro). Scope: events, credit lines, statement v2 and `Tasks` (design 4.3), P3 and P7.
+
+**Files.**
+- In the step 3 list: `modules/marketplace/{types.go, statement.go, charge.go, digest.go}`, new `event.go` and `tasks.go`, new test `event_test.go`, `property_test.go`, and this record. `helpers_test.go` needed no change.
+- **Scope exceptions.**
+  - `quanta.go` (4 lines): `RoundCharge` holds `negative_total` when the rounded total is below zero (`quanta.go:115`). Toward-zero rounding can turn a non-negative exact total negative (charges 0.009 + 0.009, credit 0.01: exact 0.008, rounded −0.01), so C3 cannot be met in `charge.go` alone.
+  - `registry.go` (1 line): `stored` gains `events`.
+  - `agreement.go` (8 lines): credit lines reduce kind sums (`agreement.go:79`), and P7 omits the total of a (role, currency) group that has a missing or unsealed member (`agreement.go:92`).
+
+**Decisions.**
+
+- **Credit lines.** `Line.Credit` marks a credit. `Charged` stays a positive magnitude, and a zero credit is refused `ErrInvalid` (`statement.go:29`). `Seal` judges recognitions against the signed charged total (`statement.go:174`).
+- **Statement v2.** The `marketplace_statement_v2` label and a per-line `charge`/`credit` marker are printed only when a line is a credit (`digest.go:45-61`). Without credits the bytes are the v1 bytes, and the `TestDigests` pin is unchanged. The v2 digest is pinned, and flipping the marker on any line changes it (`event_test.go:84`).
+- **Credit charge (P3).** A credit line is computed exactly as a charge line, with the same discountability and the same policy rate and quantum, and then negated (`charge.go:137-140`). The view shows signed `Charged`, `Discount` and `Amount`, so `Exact = Charged − Discount` holds on both signs. No new `ChargeLine` member is needed: the sign carries the credit, and the statement hash in the charge digest carries the marker. The v1 charge label is kept. The `cost.Less(total)` self-check applies only when no line is a credit (review P3.1).
+- **`negative_total` (C3).** A v1 charge whose exact total is below zero holds `negative_total` with no lines, recognitions or totals (`charge.go:152`, `charge.go:167`). `RoundCharge` keeps that hold, and it also holds when only the rounded total is negative (`quanta.go:115`). `ViewForCustomer` and `ConversionLines` therefore refuse both cases `ErrRejected`. A zero total is not held. Because a v1 hold comes first, a negative month in a currency without a quantum shows `negative_total`, not `currency_quantum_unknown`. The 6b snapshot lists every hold.
+- **Events** (`event.go:111`). An event is written once per ID within its transaction. A repeat returns the stored event and a different fact is `ErrConflict`.
+  - Form: `Amount`, `Currency` and `Due` are allowed only on the kinds that use them. A refund and an instalment need `Amount > 0` in the transaction currency, otherwise `ErrInvalid`.
+  - Bounds: the month must lie in the term of the latest version, and `Due` must not be after its end. An instalment's `Due` must not be before the start.
+  - After an approved void, new events are refused `ErrRejected`; repeats are still answered.
+  - Events per transaction are bounded by `Limits.Lines`, so `Limits` gains no member.
+- **Refunds** (`event.go:80`).
+  - The original is the (month, source) line of a named revision. A missing statement, revision or line, or another workspace, is `ErrNotFound`. A revision that is not sealed, or a credit line as original, is `ErrRejected`.
+  - Σ refunds per (`Original.Month`, `Original.Source`) across revisions must be ≤ the named line's `Charged`, otherwise `ErrRejected` (`refund_exceeds_charge`).
+  - The refund `Source` must differ from the original source and from every other refund of the transaction, so one credit line can resolve only one refund.
+- **Resolution** (`tasks.go:38-78`).
+  - `refund`: the highest revision of `Original.Month` is sealed and has a credit line with the event source, equal amount, and the original's kind and discount state. A credit in the event month does not count. A newer unsealed or credit-less revision reopens the task.
+  - `renewal`: an approved version newer than the one in force at recording, with a later term end.
+  - `end`: `inForce(Month).TermEnd ≤ Month`. A later renewal reopens it.
+  - `excess`: the highest sealed revision of the month has a non-credit line of kind `other` with the source (R10).
+  - `instalment`: the due month's highest revision is sealed.
+  - Resolving records read `statement:<month>:<revision>` or `version:<n>`.
+- **`Tasks`** (`tasks.go:90`). Tasks are derived reads, sorted by transaction and event, with a filter on transaction, kind and state. The due month is `Original.Month` for a refund, `Due` for a renewal or instalment, and the month otherwise. A filter on another workspace's or a missing transaction is `ErrNotFound`. An unknown workspace and an empty one both answer an empty list. Tasks carry no amounts. The `rebill` kind comes with the ledger in step 6c.
+- **`EventHolds`** (`event.go:178`) returns `refund_unapplied` for `Original.Month` while any refund naming that month is unresolved. It is for the step 6b snapshot.
+- **P7.** Held charges, including `negative_total`, carry no lines or totals. `AgreementCharges` omits the total of any group with a missing or unsealed member and keeps `Complete: false`. Per-entry sums of sealed members stay. `refund_unapplied` is a snapshot hold (6b) and does not taint the provider-statement aggregate.
+- **Step 1 C3.** Credit lines pass through `RoundCharge`. Negative P2 (`|Amount| ≤ |Exact|`, `|Exact − Amount| < q`, residue sign) is asserted on real credit charges. `negative_total` is held before any customer use or conversion.
+- **Step 2 conditions.** None is addressed to step 3. The version and void pins and tests pass unchanged.
+
+**Verification.**
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l`, `go vet`, linux/386 `go vet` (marketplace) | PASS |
+| `go build ./...` | PASS |
+| `go test -race -p 1 -count=1 ./modules/marketplace/...` | PASS |
+| v1 pins (`TestDigests`), v2 charge pin (`TestTheV2DigestIsPinned`), version pin unchanged | PASS |
+| Statement v2 and event digests pinned; every new member changes its digest (`event_test.go:84`, `event_test.go:580`) | PASS |
+| Acceptance: a refund without a credit stays open, a sealed credit resolves it (`event_test.go:348`); P3 nets to 0 (`event_test.go:124`, property) | PASS |
+| Acceptance: renewal, end, excess and instalment resolve by their record (`event_test.go:406`, `event_test.go:607`) | PASS |
+| Acceptance: `statement_v1` digests unchanged without credits (`TestDigests`, `event_test.go:84`) | PASS |
+| 1,500 random charges with credit lines and full-refund twins in five currencies against a `big.Rat` reference: P1 by sign, P3 twin nets to 0, exact totals, `negative_total` on exact and rounded totals, P2 by sign, combined bound, customer total (`property_test.go:480`) | PASS |
+| 200 random refund histories against a reference cap model, with task and `refund_unapplied` states after random credit application (`property_test.go:628`) | PASS |
+| Tenant: every new call on another or an unknown workspace answers `ErrNotFound`, and `Tasks` without a transaction answers an empty list (`event_test.go:480`) | PASS |
+| Hand mutation pass (`-timeout 30s -p 1`) | First run: 117 mutants, 107 killed, 10 survived. Two were redundant code and were removed: the kind check in `EventHolds` and the clearing of `ExactTotal` and `Residue` in `negative`. Seven were killed by new tests: an unknown kind with no amount, an instalment without a currency, a non-refund event sharing a source, the same source in two months, excess on a software line, an instalment due after its month, and a negative month with a recognition. Final: 116 mutants, 115 killed. One survivor, `inForce(Month)` changed to `inForce("9999-12")` in the `end` rule, is equivalent: a version starting after the event month must start no later than the previous term end, so both choices give the same answer |
+| `git diff --check`; files under 1,500 lines; no comments or floating point | PASS |
+
+Review: financial and public contract, pending.
+
+## Step 3 review outcome
+
+The independent financial and public-contract review of `692ca3d8` returned **CHANGES REQUIRED**. Root applied C1, C2 and P3 in an amended commit.
+
+**C1. A credit line must match a refund.** `Seal` adds the hold `credit_unmatched` (`modules/marketplace/statement.go:182`, `statement.go:192`) unless a refund event of the transaction matches every credit line. The predicate is `creditMatches` (`tasks.go:40`), which `refundApplied` also uses. It requires all of these:
+- the same source;
+- `Original.Month` equal to the statement month;
+- an equal amount;
+- the original line's kind and discount state.
+
+The check `Kind == refund` was left out because only a refund carries `Original.Month`. Tests in `event_test.go:673` each give `credit_unmatched`:
+- a credit with no refund;
+- a credit sharing its source with an `excess` event only;
+- a credit larger and one smaller than its refund;
+- another kind;
+- another discount state;
+- a credit in another month than the refund's original.
+
+A matching credit seals.
+
+**C2. The refund cap uses the current revision.** `Original.Revision` must be the highest revision of `Original.Month`, and sealed (`event.go:90`); otherwise the refund is refused `ErrRejected`. Test `event_test.go:710`, with revision 1 at 100 and revision 2 at 50:
+- citing revision 1 is rejected, before and after revision 2 is sealed;
+- citing revision 2 while it is unsealed is rejected;
+- 60 citing revision 2 is rejected;
+- 50 citing revision 2 is accepted.
+
+Consequence: a refund must be recorded before the revision that carries its credit is written. A revision that is held `credit_unmatched` blocks new refunds for its month until a sealed revision follows it.
+
+**P3.**
+1. **Self-check kept.** `cost.Less(total)` stays when no line is a credit (`charge.go:159`). It cannot be reached, and its mutant survives as expected.
+2. **Discount per pair.** C1 matches kind and discount state, so under one policy a credit gets the same discountability and rate as its original: a full refund has the same discount, and a partial refund a proportional one (P3, property test). Seal has no policy. **Residual for 6b:** the snapshot checks that the policy version which charges the credit month is the one that charged the original line's issued month.
+3. **`Tasks` is paged.** At most `Limits.Lines` rows are returned, after the cursor `AfterTransaction`/`AfterEvent` (`tasks.go:122-130`). `AfterEvent` needs `AfterTransaction`. One transaction's tasks always fit one page, because events per transaction are bounded by `Limits.Lines`. Test `event_test.go:739`.
+
+**Decisions 1 to 8 accepted** (Step 3 decision list): credit representation and the v1 charge label; the self-check (now kept for charge-only statements); `negative_total` on exact and rounded totals ahead of `currency_quantum_unknown`; event storage and bounds; refund strictness (now with C2); resolution rules; `EventHolds` and `Events`; P7 per group.
+
+**Rounding note.** Toward-zero rounding can make a non-negative exact total negative, so `RoundCharge` holds `negative_total` on its own. A partial credit is under-credited by less than `q` (Q6 open).
+
+**Tenant note.** Every new call, including the paged `Tasks`, answers another workspace's record exactly as a missing one.
+
+**Test changes.** Credit fixtures now seal revision 1 with the original lines, record the refunds, then seal revision 2 with the credits (`refundedStatement`, `event_test.go:24`). The credit property test generates three cases with a reference model, and its floors are all met:
+- an original kept with no credit;
+- an original kept with a full or partial credit;
+- an original dropped and fully credited, which gives negative and rounded-negative months.
+
+**Verification after the corrections.**
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l`, `go vet`, linux/386 `go vet` (marketplace) | PASS |
+| `go test -race -p 1 -count=1 ./modules/marketplace/...` | PASS |
+| Mutants on the new checks (`-timeout 30s -p 1`) | 25 mutants, 24 killed. Each part of the C1 predicate, the hold, the loop, C2, the cap and the `Tasks` paging guards was mutated. The survivor is the unreachable `cost.Less(total)` self-check kept under P3.1 |
+| Re-run of the step 3 credit, rounding, `negative_total`, P7 and resolution mutants against the rewritten tests | 26 mutants, 26 killed |
+| `git diff --check`; files under 1,500 lines; no comments or floating point | PASS |
+
+## Step 3 root acceptance
+
+Root verified C1 (`credit_unmatched` at `Seal` through `creditMatches`) and C2 (a refund cites the highest sealed revision of its original month) against the reviewer's exact corrections, and accepted P3. Root accepts the ordering consequence of C2: a refund is recorded before the revision carrying its credit, and a month whose latest revision is held `credit_unmatched` takes no new refund until a later sealed revision follows; this is conservative and is listed for the step 11b operator copy.

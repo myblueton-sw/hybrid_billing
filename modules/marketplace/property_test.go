@@ -457,3 +457,268 @@ func TestRandomVersionHistoriesAgainstAReference(t *testing.T) {
 		}
 	}
 }
+
+func signedReference(tx Transaction, facts Facts, p PolicyTerms) (map[string]*big.Rat, *big.Rat, *big.Rat) {
+	plain := Facts{Lines: append([]Line{}, facts.Lines...)}
+	for index := range plain.Lines {
+		plain.Lines[index].Credit = false
+	}
+	_, magnitude, _, _ := referenceCharge(tx, plain, p)
+	out, total, charged := map[string]*big.Rat{}, new(big.Rat), new(big.Rat)
+	for _, l := range facts.Lines {
+		value, ex := rat(l.Charged), new(big.Rat).Set(magnitude[l.Source])
+		if l.Credit {
+			value, ex = value.Neg(value), ex.Neg(ex)
+		}
+		out[l.Source] = ex
+		total.Add(total, ex)
+		charged.Add(charged, value)
+	}
+	return out, total, charged
+}
+
+func TestRandomCreditChargesAgainstAReference(t *testing.T) {
+	rng := rand.New(rand.NewSource(2133))
+	table := map[string]string{"USD": "0.01", "JPY": "1", "EUR": "0.1", "BHD": "0.001", "XAU": "0.0001"}
+	q, err := NewQuanta("q3", table)
+	if err != nil {
+		t.Fatal(err)
+	}
+	currencies := []string{"USD", "JPY", "EUR", "BHD", "XAU"}
+	kinds := []string{KindSoftware, KindInfrastructure, KindOther}
+	seen := map[string]int{}
+	for round := 0; round < 1500; round++ {
+		currency := currencies[rng.Intn(len(currencies))]
+		if round%4 == 0 {
+			currency = "USD"
+		}
+		tx := buyerPrivate("tx")
+		tx.Type = []string{TypePublic, TypePrivate}[rng.Intn(2)]
+		tx.Term.Currency = currency
+		first, facts, twins, of := Facts{}, Facts{}, map[string]string{}, map[string]string{}
+		count := 1 + rng.Intn(4)
+		if round%4 == 0 {
+			count = 4
+		}
+		for index := 0; index < count; index++ {
+			benefit := notApplied()
+			if rng.Intn(3) == 0 {
+				benefit = applied(randomAmount(rng))
+			}
+			mode, amount := rng.Intn(3), randomAmount(rng)
+			switch {
+			case round%4 == 0 && mode == 2:
+				amount = fmt.Sprintf("0.0%d0", 1+rng.Intn(3))
+			case round%4 == 0:
+				amount, mode = fmt.Sprintf("0.0%d%d", 1+rng.Intn(2), 5+rng.Intn(5)), 0
+			case rng.Intn(4) == 0:
+				amount = fmt.Sprintf("0.0%d%d", rng.Intn(3), 1+rng.Intn(9))
+			}
+			l := line(fmt.Sprintf("l%d", index), kinds[rng.Intn(3)], amount, benefit)
+			first.Lines = append(first.Lines, l)
+			if mode != 2 || rat(amount).Sign() == 0 {
+				facts.Lines = append(facts.Lines, l)
+			}
+			if mode == 0 || rat(amount).Sign() == 0 {
+				continue
+			}
+			c := l
+			c.Source, c.Credit, c.List = l.Source+"-r", true, ""
+			if round%4 != 0 && rng.Intn(2) == 0 {
+				c.Charged = new(big.Rat).Mul(rat(amount), big.NewRat(int64(1+rng.Intn(9)), 10)).FloatString(6)
+			} else if mode == 1 {
+				twins[l.Source] = c.Source
+			}
+			facts.Lines = append(facts.Lines, c)
+			of[c.Source] = l.Source
+		}
+		rate := []string{"0", "0.1", "0.2", "0.333", "0.99999999", "0.05"}[rng.Intn(6)]
+		if round%4 == 0 {
+			rate = "0"
+		}
+		source := Excluded
+		if rate != "0" && rng.Intn(2) == 0 {
+			source = Included
+		}
+		p := terms("pol", "1", "tx", rate, kinds[:1+rng.Intn(3)], source)
+		p.Quantum = []string{"1", "0.1", "0.01", "0.001", "0.0001"}[rng.Intn(5)]
+		r := open(t)
+		record(t, r, tx)
+		statement := refundedStatement(t, r, "tx", "2026-03", first, facts, of)
+		approve(t, r, p)
+		c, err := ComputeCharge(statement, policyFor(t, r, "tx", "2026-03"))
+		if err != nil {
+			t.Fatalf("round %d: %v", round, err)
+		}
+		want, exactTotal, charged := signedReference(tx, facts, p)
+		v := c.View()
+		if exactTotal.Sign() < 0 {
+			seen["negative"]++
+			if v.Hold != HoldNegativeTotal || len(v.Lines) != 0 || v.Total != "" {
+				t.Fatalf("round %d negative %+v", round, v)
+			}
+			if _, err := ViewForCustomer(c); kind(err) != "rejected" {
+				t.Fatalf("round %d customer use", round)
+			}
+			continue
+		}
+		qp, rateRat := rat(p.Quantum), rat(rate)
+		for _, l := range v.Lines {
+			ex, value, discount := want[l.Source], rat(l.Charged), rat(l.Discount)
+			if rat(l.Amount).Cmp(ex) != 0 || new(big.Rat).Sub(value, discount).Cmp(ex) != 0 || ex.Sign()*value.Sign() < 0 || discount.Sign()*value.Sign() < 0 ||
+				absRat(discount).Cmp(new(big.Rat).Mul(absRat(value), rateRat)) > 0 {
+				t.Fatalf("round %d P1 by sign %+v want %s", round, l, ex.RatString())
+			}
+			if twin, ok := twins[l.Source]; ok {
+				seen["twin"]++
+				if new(big.Rat).Add(ex, want[twin]).Sign() != 0 {
+					t.Fatalf("round %d P3 %s", round, l.Source)
+				}
+			}
+		}
+		if rat(v.Total).Cmp(exactTotal) != 0 || rat(v.ChargedTotal).Cmp(charged) != 0 || rat(v.Margin).Cmp(new(big.Rat).Sub(exactTotal, charged)) != 0 {
+			t.Fatalf("round %d totals %+v", round, v)
+		}
+		out, err := RoundCharge(c, q)
+		if err != nil {
+			t.Fatalf("round %d: %v", round, err)
+		}
+		rv, qc := out.View(), rat(table[currency])
+		roundedTotal := new(big.Rat)
+		for _, l := range facts.Lines {
+			roundedTotal.Add(roundedTotal, truncated(want[l.Source], qc))
+		}
+		if roundedTotal.Sign() < 0 {
+			seen["rounded negative"]++
+			if rv.Hold != HoldNegativeTotal || len(rv.Lines) != 0 || rv.Total != "" {
+				t.Fatalf("round %d rounded negative %+v", round, rv)
+			}
+			if _, err := ConversionLines(out); kind(err) != "rejected" {
+				t.Fatalf("round %d conversion", round)
+			}
+			continue
+		}
+		total, residues := new(big.Rat), new(big.Rat)
+		for _, l := range rv.Lines {
+			ex, amount, residue := want[l.Source], rat(l.Amount), rat(l.Residue)
+			if rat(l.Exact).Cmp(ex) != 0 || amount.Cmp(truncated(ex, qc)) != 0 || new(big.Rat).Add(amount, residue).Cmp(ex) != 0 ||
+				absRat(amount).Cmp(absRat(ex)) > 0 || absRat(residue).Cmp(qc) >= 0 || residue.Sign()*ex.Sign() < 0 {
+				t.Fatalf("round %d P2 by sign %+v want %s", round, l, ex.RatString())
+			}
+			value := rat(l.Charged)
+			ideal := new(big.Rat).Sub(value, new(big.Rat).Mul(value, rateRat))
+			if absRat(new(big.Rat).Sub(amount, ideal)).Cmp(new(big.Rat).Add(qc, qp)) >= 0 && absRat(new(big.Rat).Sub(amount, value)).Cmp(qc) >= 0 {
+				t.Fatalf("round %d combined bound %+v", round, l)
+			}
+			if ex.Sign() < 0 && residue.Sign() != 0 {
+				seen["credit residue"]++
+			}
+			total.Add(total, amount)
+			residues.Add(residues, residue)
+		}
+		if rat(rv.Total).Cmp(total) != 0 || total.Cmp(roundedTotal) != 0 || rat(rv.Residue).Cmp(residues) != 0 || rat(rv.ExactTotal).Cmp(exactTotal) != 0 ||
+			new(big.Rat).Add(total, residues).Cmp(exactTotal) != 0 || rat(rv.Margin).Cmp(new(big.Rat).Sub(total, charged)) != 0 {
+			t.Fatalf("round %d rounded totals %+v", round, rv)
+		}
+		cv, err := ViewForCustomer(out)
+		if err != nil || rat(cv.Total).Cmp(total) != 0 {
+			t.Fatalf("round %d customer %v", round, err)
+		}
+		seen["kept"]++
+	}
+	for key, floor := range map[string]int{"negative": 150, "rounded negative": 20, "twin": 300, "credit residue": 100, "kept": 500} {
+		if seen[key] < floor {
+			t.Errorf("%s reached %d times", key, seen[key])
+		}
+	}
+}
+
+func TestRandomRefundsAgainstAReference(t *testing.T) {
+	rng := rand.New(rand.NewSource(2134))
+	seen := map[string]int{}
+	for round := 0; round < 200; round++ {
+		r := refundSetup(t)
+		charged := map[string]*big.Rat{"sw-1": rat("800"), "infra-1": rat("200")}
+		refunded := map[string]*big.Rat{"sw-1": new(big.Rat), "infra-1": new(big.Rat)}
+		type accepted struct{ source, original, amount string }
+		kept := []accepted{}
+		for step := 0; step < 6; step++ {
+			original := []string{"sw-1", "infra-1"}[rng.Intn(2)]
+			amount := randomAmount(rng)
+			if rng.Intn(2) == 0 {
+				amount = new(big.Rat).Sub(charged[original], refunded[original]).FloatString(8)
+			}
+			source := fmt.Sprintf("refund-%d", rng.Intn(5))
+			_, err := r.RecordEvent("ws", refundOf(fmt.Sprintf("e%d", step), source, original, amount))
+			sum := new(big.Rat).Add(refunded[original], rat(amount))
+			reused := false
+			for _, a := range kept {
+				reused = reused || a.source == source
+			}
+			want := "ok"
+			switch {
+			case rat(amount).Sign() == 0:
+				want = "invalid"
+			case reused:
+				want = "rejected"
+			case sum.Cmp(charged[original]) > 0:
+				want = "rejected"
+			}
+			if kind(err) != want {
+				t.Fatalf("round %d step %d %s %s: %v want %s", round, step, original, amount, err, want)
+			}
+			seen[want]++
+			if want == "ok" {
+				refunded[original] = sum
+				kept = append(kept, accepted{source, original, amount})
+			}
+		}
+		for original, total := range refunded {
+			if total.Cmp(charged[original]) > 0 {
+				t.Fatalf("round %d refunds exceed %s", round, original)
+			}
+		}
+		facts := exampleFacts()
+		facts.Recognitions = nil
+		applied := map[string]bool{}
+		for _, a := range kept {
+			if rng.Intn(2) == 0 {
+				continue
+			}
+			base, _ := lineOf(exampleFacts(), a.original)
+			l := base
+			l.Source, l.Charged, l.Credit, l.List = a.source, a.amount, true, ""
+			facts.Lines = append(facts.Lines, l)
+			applied[a.source] = true
+		}
+		write(t, r, "tx-1", "2026-03", 2, facts)
+		sealed(t, r, "tx-1", "2026-03", 2)
+		tasks, err := r.Tasks("ws", TaskFilter{Kind: EventRefund})
+		if err != nil || len(tasks) != len(kept) {
+			t.Fatalf("round %d tasks %v", round, err)
+		}
+		open := 0
+		for _, task := range tasks {
+			want := TaskOpen
+			if applied[task.Source] {
+				want = TaskResolved
+			}
+			if task.State != want {
+				t.Fatalf("round %d task %+v", round, task)
+			}
+			if want == TaskOpen {
+				open++
+			}
+		}
+		holds, _ := r.EventHolds("ws", "tx-1", "2026-03")
+		if (open > 0) != (len(holds) == 1) {
+			t.Fatalf("round %d holds %v with %d open", round, holds, open)
+		}
+		seen[fmt.Sprintf("open %t", open > 0)]++
+	}
+	for _, key := range []string{"ok", "rejected", "open true", "open false"} {
+		if seen[key] < 20 {
+			t.Errorf("%s reached %d times", key, seen[key])
+		}
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"sort"
 
 	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
+	"github.com/myblueton-sw/hybrid_billing/packages/primitives/exact"
 )
 
 func (r *Registry) benefitForm(state, amount, evidence string) (string, bool) {
@@ -25,7 +26,7 @@ func (r *Registry) factsForm(f Facts) (Facts, bool) {
 	for _, line := range f.Lines {
 		charged, okC := r.amount(line.Charged)
 		discount, okD := r.benefitForm(line.Discount.State, line.Discount.Amount, line.Discount.Evidence)
-		if !validID(line.Source) || seen[line.Source] || !lineKinds[line.Kind] || !validID(line.Account) || !okC || !okD {
+		if !validID(line.Source) || seen[line.Source] || !lineKinds[line.Kind] || !validID(line.Account) || !okC || !okD || line.Credit && r.sum(charged).Sign() == 0 {
 			return Facts{}, false
 		}
 		if line.List != "" {
@@ -52,6 +53,23 @@ func (r *Registry) factsForm(f Facts) (Facts, bool) {
 	sort.Slice(out.Lines, func(a, b int) bool { return out.Lines[a].Source < out.Lines[b].Source })
 	sort.Slice(out.Recognitions, func(a, b int) bool { return out.Recognitions[a].Program < out.Recognitions[b].Program })
 	return out, true
+}
+
+func (r *Registry) signed(line Line) exact.Fraction {
+	value := r.sum(line.Charged)
+	if line.Credit {
+		return exact.Whole(0).Minus(value)
+	}
+	return value
+}
+
+func hasCredit(f Facts) bool {
+	for _, line := range f.Lines {
+		if line.Credit {
+			return true
+		}
+	}
+	return false
 }
 
 func sameFacts(a, b Facts) bool {
@@ -151,22 +169,40 @@ func (r *Registry) Seal(workspace, id, month string, number int) (RevisionState,
 	if r.duplicate(workspace, st, month, rev) {
 		reasons = append(reasons, ReasonDuplicateSource)
 	}
-	charged := []string{}
+	total := exact.Whole(0)
 	for _, line := range rev.facts.Lines {
-		charged = append(charged, line.Charged)
+		total = total.Plus(r.signed(line))
 	}
-	total := r.sum(charged...)
 	for _, rec := range rev.facts.Recognitions {
 		if rec.State == Applied && total.Less(r.sum(rec.Amount)) {
 			reasons = append(reasons, ReasonRecognitionExceedsCharge)
 			break
 		}
 	}
+	if r.creditsUnmatched(st, month, rev) {
+		reasons = append(reasons, ReasonCreditUnmatched)
+	}
 	rev.reasons, rev.judgedAt, rev.state = reasons, now, StateSealed
 	if len(reasons) > 0 {
 		rev.state = StateHeld
 	}
 	return viewRevision(rev), nil
+}
+
+func (r *Registry) creditsUnmatched(st *stored, month string, rev *revision) bool {
+	for _, line := range rev.facts.Lines {
+		if !line.Credit {
+			continue
+		}
+		matched := false
+		for _, e := range st.events {
+			matched = matched || r.creditMatches(st, e.e, month, line)
+		}
+		if !matched {
+			return true
+		}
+	}
+	return false
 }
 
 func (r *Registry) duplicate(workspace string, own *stored, month string, rev *revision) bool {

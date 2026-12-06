@@ -299,6 +299,7 @@ func TestAConvertedDocumentItemizesTheConvertedLinesAndRefusesAnyOtherShape(t *t
 		}
 		group := &c.Envelope.FXResult.Charges.Groups[0]
 		group.Total, c.Envelope.FXResult.Total, s.Amount = strconv.Itoa(total), strconv.Itoa(total), strconv.Itoa(total)
+		group.Fees = strconv.Itoa(5 * len(c.Envelope.FXResult.Charges.Lines))
 		feeCharges, _, _ = documentCandidateShape(*c, *s, *n)
 	})
 	if !feeAccepted {

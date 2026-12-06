@@ -65,3 +65,29 @@ sources:
   - **R5 (residual):** `comparisonSnapshotLocked` and the seed basis path stay synthetic-only and fail closed for FOCUS runs.
 - **Note:** a binding whose usage field is `sku_price_id` merges a credit with its usage before rating, so a markup also applies to the credit. That is a pricing decision governed by four-eyes binding approval.
 - **Not run:** the full server suite and `-race`.
+
+## Step 6: pre-issuance invoice preview
+
+- **Scope:**
+  - Review of commit c4815029 on base 9186ddef.
+  - Bounded re-review of the corrections, commit bf5cd78c on base 9d2e1c64.
+- **Class:** independent financial, tenant/permission and public-contract review.
+- **Outcome:** FAIL on the first review with two blocking findings, then PASS after the corrections.
+- **Blocking findings (fixed):**
+  - **B1:** the preview showed line amounts, some of them provider cost, without `view_cost`. The preview now needs both the approval view right and `view_cost`, checked before the request lookup. Its 403 is byte-identical for existing and missing requests.
+  - **B2:** per-line FX facts collided across rule-level charges. They are now keyed by charge order. The ERP document context keeps its bytes.
+- **Other conditions:**
+  - **R3 (fixed):** a second charge on the same line is refused.
+  - **R4 (fixed):** the reason is renamed `charge_not_current`.
+  - **R5 (fixed):** the buyer legal entity is listed in the design.
+  - **N1 (fixed by root):** `self_approval_denied` is restored to the preview's 403 codes, because the current-charge check can still return it.
+  - **R1 (residual):** every preview read takes the domain write lock.
+  - **R2 (residual):** like `financial_charge.review`, the preview skips the hold table and step-up.
+  - **R6 (residual):** the gate resource carries only the workspace, the same as `financial_charge.review`.
+- **Verified:**
+  - The preview writes nothing.
+  - Issuance still requires the ERP final and an applied ERP result.
+  - v7, v8, v9 and v10 previews work.
+  - H1 and H2 from HYB-209 9d are applied through the shared document code.
+- **Not run:** the full server suite.
+

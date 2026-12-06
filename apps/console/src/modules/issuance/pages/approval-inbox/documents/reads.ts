@@ -1,5 +1,5 @@
 import { sum } from "./packet";
-import { bytes, decimal, digest, exact, fail, freeze, id, json, object, permission, timestamp, type ChargeLine, type ContextHeader, type FXHeader, type DocumentRow, type FormContext, type HistoryKind, type HistoryRow, type Permission, type PreparationRow, type ReadEnvelope, type RequestIdentity } from "./contract";
+import { bytes, decimal, digest, exact, fail, freeze, id, json, object, permission, timestamp, type ChargeLine, type ContextHeader, type FXHeader, type FXRate, type DocumentRow, type FormContext, type HistoryKind, type HistoryRow, type Permission, type PreparationRow, type ReadEnvelope, type RequestIdentity } from "./contract";
 
 export function headerOf(raw: unknown, workspace: string): ContextHeader {
   const v = json(raw);
@@ -16,8 +16,17 @@ export function headerOf(raw: unknown, workspace: string): ContextHeader {
 const headerKeys = ["candidate", "candidate_digest", "profile", "currency", "total", "customer", "period", "organization", "erp"];
 const fxKeys = ["snapshot", "snapshot_digest", "content_digest", "use", "source_currency", "source_total", "amounts", "amount_once", "amount_difference", "fees", "fee_once", "fee_difference", "total"];
 export const exactAmount = (v: unknown): v is string => typeof v === "string" && v.length <= 64 && /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(v) && v !== "-0";
+const rateKeys = ["level", "policy", "version", "method", "date", "date_used", "month", "quoted_rate", "unit", "sales_rate", "fee", "quantum", "amount_mode"];
+const text = (v: unknown) => typeof v === "string" && v.length <= 128;
+export function rateOf(v: unknown): FXRate {
+  exact(v, rateKeys);
+  if (!id(v.policy) || !Number.isInteger(v.version) || Number(v.version) < 1 || !Number.isInteger(v.unit) || Number(v.unit) < 1 || !exactAmount(v.quoted_rate) || !exactAmount(v.sales_rate)) return fail();
+  if (!["level", "method", "date", "date_used", "month", "fee", "quantum", "amount_mode"].every(k => text(v[k]))) return fail();
+  return v as FXRate;
+}
 export function fxOf(v: unknown, currency: string, total: string): FXHeader {
-  exact(v, fxKeys);
+  exact(v, object(v) && Object.hasOwn(v, "rate") ? [...fxKeys, "rate"] : fxKeys);
+  if (Object.hasOwn(v, "rate")) rateOf(v.rate);
   if (!id(v.snapshot) || !digest(v.snapshot_digest) || !digest(v.content_digest) || !["billing", "correction"].includes(String(v.use)) || typeof v.source_currency !== "string" || !/^[A-Z]{3}$/.test(v.source_currency) || v.source_currency === currency || v.total !== total) return fail();
   if (!["source_total", "amounts", "amount_once", "amount_difference", "fees", "fee_once", "fee_difference"].every(k => exactAmount(v[k]))) return fail();
   return v as FXHeader;

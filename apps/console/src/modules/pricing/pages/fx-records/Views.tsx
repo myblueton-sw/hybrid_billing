@@ -5,6 +5,8 @@ import type { Compared, FetchRow, FxReads, Key, ObservationRow, Policy, PolicyRo
 import { f } from "./copy";
 import { keyText, money, pair, postingAmounts, rateText } from "./model";
 import { Detail, Facts, Ltr, Paged, Table, useDetail, type Col } from "./parts";
+import { c } from "./command-copy";
+import { NewRate, NewSnapshot, PolicyRecord, RateActions, SnapshotActions, VersionActions } from "./Actions";
 
 type Props = { l: Locale; reads: FxReads; turn: number; onError: (e: unknown) => boolean };
 
@@ -42,13 +44,15 @@ function RevisionTable({ l, k, rows }: { l: Locale; k: Key; rows: Revision[] }) 
 }
 
 export function RatesView({ l, reads, turn, onError }: Props) {
-  const pager = usePages<ObservationRow>(`o|${turn}`, reads.observations, onError);
+  const [n, setN] = useState(0);
+  const pager = usePages<ObservationRow>(`o|${turn}|${n}`, reads.observations, onError);
   const [open, setOpen] = useState<Key | null>(null);
   const openKey = open ? JSON.stringify(open) : null;
   const [state, retry] = useDetail(openKey, () => reads.observation(open!));
   const cols: Col[] = [{ label: f.colPair(l) }, { label: f.colDate(l), col: "date" }, { label: f.colSource(l) }, { label: f.colRate(l), num: true, col: "amount" }, { label: f.colState(l), col: "state" }, { label: f.colRevisions(l), num: true, col: "count" }, { label: f.details(l) }];
   return (
     <>
+      <NewRate onDone={() => setN((x) => x + 1)} />
       <Paged l={l} pager={pager} cols={cols} empty={f.emptyView(l, "rates")} row={(r) => (
         <tr key={r.cursor} aria-current={openRow(openKey === JSON.stringify(r.key))}>
           <th scope="row"><Ltr>{pair(r.key.base, r.key.quote)}</Ltr></th>
@@ -66,6 +70,7 @@ export function RatesView({ l, reads, turn, onError }: Props) {
             <>
               <h4>{f.revisionsTitle(l)}</h4>
               {v.revisions.length ? <RevisionTable l={l} k={open} rows={v.revisions} /> : <p className="live-empty">{f.notRecorded(l)}</p>}
+              <RateActions k={open} revisions={v.revisions} onDone={() => { setN((x) => x + 1); retry(); }} />
               <h4>{f.attemptsTitle(l)}</h4>
               {v.attempts.length ? (
                 <ul className="fx-plain">{v.attempts.map((a) => <li key={a.attempt}><Ltr>{`#${a.attempt}`}</Ltr> {f.state(l, a.outcome)}{a.failure && <> · <Ltr>{a.failure}</Ltr></>} · <Ltr>{a.recordedAt}</Ltr></li>)}</ul>
@@ -122,12 +127,14 @@ function VersionRows({ l, rows }: { l: Locale; rows: Version[] }) {
 }
 
 export function PoliciesView({ l, reads, turn, onError }: Props) {
-  const pager = usePages<PolicyRow>(`p|${turn}`, reads.policies, onError);
+  const [n, setN] = useState(0);
+  const pager = usePages<PolicyRow>(`p|${turn}|${n}`, reads.policies, onError);
   const [open, setOpen] = useState<string | null>(null);
   const [state, retry] = useDetail<Policy>(open, () => reads.policy(open!));
   const cols: Col[] = [{ label: f.colPolicy(l) }, { label: f.colScope(l) }, { label: f.colPurpose(l), col: "state" }, { label: f.colPair(l), col: "state" }, { label: f.colVersions(l), num: true, col: "count" }, { label: f.colLatest(l) }, { label: f.details(l) }];
   return (
     <>
+      <PolicyRecord scope="policy-new" onDone={() => setN((x) => x + 1)} />
       <Paged l={l} pager={pager} cols={cols} empty={f.emptyView(l, "policies")} row={(p) => (
         <tr key={p.id} aria-current={openRow(open === p.id)}>
           <th scope="row"><Ltr>{p.id}</Ltr></th>
@@ -141,7 +148,18 @@ export function PoliciesView({ l, reads, turn, onError }: Props) {
       )} />
       {open && (
         <Detail l={l} id="fx-policy-detail" title={<Ltr>{open}</Ltr>} state={state} onRetry={retry} onClose={() => setOpen(null)}>
-          {(p) => <VersionRows l={l} rows={p.versions} />}
+          {(p) => {
+            const last = p.versions[p.versions.length - 1];
+            const done = () => { setN((x) => x + 1); retry(); };
+            return (
+              <>
+                <VersionRows l={l} rows={p.versions} />
+                {last && <><h4>{f.latestVersion(l, last.version)}</h4><VersionActions id={p.id} attributes={p.attributes} v={last} onDone={done} /></>}
+                <h4>{c.nextVersion(l)}</h4>
+                <PolicyRecord key={last ? `${p.id}-${last.version}` : p.id} scope={`policy-next-${p.id}`} attributes={{ ...p.attributes, policy: p.id }} last={last} onDone={done} />
+              </>
+            );
+          }}
         </Detail>
       )}
     </>
@@ -185,12 +203,14 @@ function SnapshotBody({ l, s }: { l: Locale; s: Snapshot }) {
 }
 
 export function SnapshotsView({ l, reads, turn, onError }: Props) {
-  const pager = usePages<SnapshotRow>(`s|${turn}`, reads.snapshots, onError);
+  const [n, setN] = useState(0);
+  const pager = usePages<SnapshotRow>(`s|${turn}|${n}`, reads.snapshots, onError);
   const [open, setOpen] = useState<string | null>(null);
   const [state, retry] = useDetail<Snapshot>(open, () => reads.snapshot(open!));
   const cols: Col[] = [{ label: f.colSnapshot(l) }, { label: f.colState(l), col: "state" }, { label: f.colDigest(l), col: "state" }, { label: f.details(l) }];
   return (
     <>
+      <NewSnapshot onDone={() => setN((x) => x + 1)} />
       <Paged l={l} pager={pager} cols={cols} empty={f.emptyView(l, "snapshots")} row={(s) => (
         <tr key={s.id} aria-current={openRow(open === s.id)}>
           <th scope="row"><Ltr>{s.id}</Ltr></th>
@@ -201,7 +221,7 @@ export function SnapshotsView({ l, reads, turn, onError }: Props) {
       )} />
       {open && (
         <Detail l={l} id="fx-snapshot-detail" title={<Ltr>{open}</Ltr>} state={state} onRetry={retry} onClose={() => setOpen(null)}>
-          {(s) => <SnapshotBody l={l} s={s} />}
+          {(s) => <><SnapshotBody l={l} s={s} /><SnapshotActions s={s} onDone={() => { setN((x) => x + 1); retry(); }} /></>}
         </Detail>
       )}
     </>

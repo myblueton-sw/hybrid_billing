@@ -661,7 +661,10 @@ export class AdminError extends Error {
   }
 }
 
+export type FxCommandId = `fx.${"observation_record" | "observation_approve" | "observation_void" | "void_approve" | "calendar_record" | "calendar_approve" | "policy_record" | "policy_withdraw" | "quanta_set" | "offset_set" | "feed_configure" | "feed_run" | "policy_request_approval" | "policy_approve" | "policy_reject" | "policy_activate" | "snapshot_prepare" | "snapshot_check" | "snapshot_request_approval" | "snapshot_approve" | "snapshot_reject" | "snapshot_release" | "snapshot_withdraw" | "posting_record"}`;
+
 export type CommandId =
+  | FxCommandId
   | "input.inspect"
   | "input.prepare"
   | "pricing_template.prepare"

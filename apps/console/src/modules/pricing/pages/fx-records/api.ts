@@ -23,7 +23,7 @@ export type Version = {
   version: number; effective: string; method: string; unit: number; value: string; rateSource: string; series: string; construction: string; pivot: string;
   rule: string; maxDays: number; month: string; averaging: string; leastDays: number; spread: string; fee: string; quoteScale: number; quoteMode: string;
   tolerance: string; quantum: string; amountMode: string; order: string; calendar: string; digest: string; state: string;
-  approval: Approval | null; withdrawal: { withdrawer: string; reason: string; at: string } | null; requested: boolean;
+  approval: Approval | null; withdrawal: { withdrawer: string; reason: string; at: string } | null; requested: boolean; author: string; requester: string; evidence: string;
 };
 export type Attributes = { level: string; key: string; purpose: string; source: string; target: string };
 export type PolicyRow = { id: string; attributes: Attributes; versions: number; latest: Version };
@@ -37,8 +37,10 @@ export type SnapshotRow = { id: string; state: string; digest: string };
 export type Snapshot = {
   id: string; state: string; preparer: string; preparedAt: string; held: number; digest: string; contentDigest: string; mark: number; changed: string[];
   release: { releaser: string; at: string } | null; withdrawal: { withdrawer: string; reason: string; at: string } | null;
-  entries: Entry[]; candidates: { id: string; state: string }[]; recheck: { job: string; task: string; hold: string } | null;
+  entries: Entry[]; candidates: { id: string; state: string }[]; recheck: { job: string; task: string; hold: string } | null; requester: string;
 };
+export type CalendarRevision = { revision: number; from: string; to: string; weekend: number[]; holidays: string[]; evidence: string; author: string; state: string; recordedAt: string; approval: Approval | null };
+export type Calendar = { id: string; revisions: CalendarRevision[] };
 export type PostingLine = { line: string; source: string; billing: string; accounting: string };
 export type Posting = {
   document: string; candidate: string; snapshot: string; need: string; sourceCurrency: string; billingCurrency: string; booksCurrency: string; scale: number;
@@ -80,7 +82,7 @@ export function versionOf(v: unknown): Version {
     construction: str(x.construction), pivot: str(x.pivot), rule: str(x.rule), maxDays: num(x.max_days), month: str(x.month), averaging: str(x.averaging), leastDays: num(x.least_days),
     spread: str(x.spread), fee: str(x.fee), quoteScale: num(x.quote_scale), quoteMode: str(x.quote_mode), tolerance: str(x.tolerance), quantum: str(x.quantum),
     amountMode: str(x.amount_mode), order: str(x.order), calendar: str(x.calendar), digest: str(x.digest), state: str(x.state), approval: approvalOf(x.approval),
-    withdrawal: w ? { withdrawer: str(w.withdrawer), reason: str(w.reason), at: str(w.at) } : null, requested: !!x.request,
+    withdrawal: w ? { withdrawer: str(w.withdrawer), reason: str(w.reason), at: str(w.at) } : null, requested: !!x.request, author: str(x.author), evidence: str(x.evidence), requester: str(obj(x.request).requester),
   };
 }
 const needOf = (v: unknown): Need => { const n = obj(v); return { id: str(n.id), purpose: str(n.purpose), source: str(n.source), target: str(n.target), customer: str(n.customer), contract: str(n.contract), date: str(n.date) }; };
@@ -98,7 +100,17 @@ export function snapshotOf(v: unknown): Snapshot {
     id: str(s.id), state: str(s.state), preparer: str(s.preparer), preparedAt: str(s.prepared_at), held: num(s.held), digest: str(s.digest), contentDigest: str(s.content_digest),
     mark: num(s.mark), changed: strings(s.changed), release: rel ? { releaser: str(rel.releaser), at: str(rel.at) } : null,
     withdrawal: w ? { withdrawer: str(w.withdrawer), reason: str(w.reason), at: str(w.at) } : null, entries: list(s.entries).map(entryOf),
-    candidates: list(s.bound_candidates).map((c) => ({ id: str(obj(c).id), state: str(obj(c).state) })), recheck: rc ? { job: str(rc.job), task: str(rc.task_state), hold: str(rc.hold) } : null,
+    candidates: list(s.bound_candidates).map((c) => ({ id: str(obj(c).id), state: str(obj(c).state) })), recheck: rc ? { job: str(rc.job), task: str(rc.task_state), hold: str(rc.hold) } : null, requester: str(obj(s.request).requester),
+  };
+}
+export function calendarOf(v: unknown): Calendar {
+  const c = obj(v);
+  return {
+    id: str(c.id), revisions: list(c.revisions).map((x) => {
+      const r = obj(x);
+      return { revision: num(r.revision), from: str(r.from), to: str(r.to), weekend: list(r.weekend).map(num), holidays: strings(r.holidays), evidence: str(r.evidence), author: str(r.author),
+        state: str(r.state), recordedAt: str(r.recorded_at), approval: approvalOf(r.approval) };
+    }),
   };
 }
 export function postingOf(v: unknown): Posting {
@@ -144,6 +156,7 @@ export function fxReads(api: Reader) {
       const o = obj(v); return { id: str(o.id), state: str(o.state), digest: str(o.digest) };
     }),
     snapshot: async (id: string) => snapshotOf(await api.read("/fx/snapshots/" + seg(id))),
+    calendar: async (id: string) => calendarOf(await api.read("/fx/calendars/" + seg(id))),
     postings: async (after: string) => paged(await api.read("/fx/postings" + pageQuery(after)), "postings", postingOf),
   };
 }

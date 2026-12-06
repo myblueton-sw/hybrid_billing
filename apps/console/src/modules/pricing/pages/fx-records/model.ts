@@ -15,7 +15,7 @@ export function problemOf(e: unknown): Problem {
   return "unavailable";
 }
 
-export const views = ["overview", "rates", "fetches", "policies", "snapshots", "postings"] as const;
+export const views = ["overview", "rates", "fetches", "policies", "snapshots", "calendars", "postings"] as const;
 export type View = (typeof views)[number];
 export const viewOf = (raw: string | null): View => ((views as readonly string[]).includes(raw ?? "") ? (raw as View) : "overview");
 

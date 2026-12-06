@@ -40,9 +40,9 @@ test("the rights sentence and every view link come before any record content", (
 test("status shows the pending owner decision, the time zone and exact quanta", () => {
   for (const l of locales) {
     const text = plain(renderToStaticMarkup(<Overview l={l} status={status} onView={() => undefined} />));
-    assert.ok(text.includes(f.decisionsPending(l)) && text.includes("UTC+09:00") && text.includes("USD 0.01") && text.includes(f.settingsLater(l)), l);
+    assert.ok(text.includes(f.decisionsPending(l)) && text.includes("UTC+09:00") && text.includes("USD 0.01"), l);
     assert.ok(!text.includes(f.stoppedNote(l)) && text.includes(f.usage(l, "0.0", 1024, 16)), l);
-    assert.equal((renderToStaticMarkup(<Overview l={l} status={status} onView={() => undefined} />).match(/class="fx-link"/g) ?? []).length, 5, l);
+    assert.equal((renderToStaticMarkup(<Overview l={l} status={status} onView={() => undefined} />).match(/class="fx-link"/g) ?? []).length, 6, l);
     assert.ok(plain(renderToStaticMarkup(<Overview l={l} status={{ ...status, state: "failed_outcome_unknown" }} onView={() => undefined} />)).includes(f.stoppedLead(l)), l);
   }
   assert.deepEqual([mib(0), mib(4096), mib(1048576), mib(1572864)], ["0.0", "0.0", "1.0", "1.5"]);

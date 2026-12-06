@@ -127,3 +127,41 @@
   cursor: pointer;
   min-block-size: 24px;
 }
+
+.fx-screen .fx-actions {
+  margin-block: var(--space-16);
+}
+
+.fx-screen .fx-actions .live-buttons button[aria-disabled="true"] {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.fx-screen .fx-action-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12);
+  margin-block-end: var(--space-12);
+}
+
+.fx-screen .fx-action-group > span {
+  color: var(--text-muted);
+}
+
+.fx-screen .fx-command {
+  margin-block-start: var(--space-12);
+}
+
+.fx-screen .fx-shape {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0 var(--space-24);
+}
+
+.fx-screen .fx-lookup-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-16);
+}

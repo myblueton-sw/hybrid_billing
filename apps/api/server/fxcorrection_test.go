@@ -130,7 +130,9 @@ func TestACorrectionConvertsWithTheOriginalSnapshotAfterItWentStale(t *testing.T
 			t.Fatalf("%s was sealable", name)
 		}
 	}
-	fxRefused(t, "a correction capture requested without a reason", fxCorrectionRequest(w, "charge-krw-unrequested", "krw-fix", digest, ""), commands.PrerequisiteFailed)
+	unrequested := fxCorrectionRequest(w, "charge-krw-unrequested", "krw-fix", digest, "")
+	fxRefused(t, "a correction capture requested without a reason", unrequested, commands.PrerequisiteFailed)
+	wantReasons(t, "a request command keeps its reasons out of the body", unrequested)
 	fxRefused(t, "a reversal", fxCorrectionRequest(w, "charge-krw-reversal", "krw-fix", digest, string(evidence.ConfirmedInError)), commands.PrerequisiteFailed)
 	fxRefused(t, "a subject move", fxCorrectionRequest(w, "charge-krw-moved", "krw-fix", digest, string(evidence.WrongSubject)), commands.PrerequisiteFailed)
 	for correction, want := range map[string]string{
@@ -193,7 +195,9 @@ func TestACorrectionWithoutAKnownSnapshotIsRefused(t *testing.T) {
 	}
 	w.ok(t, "the plain capture as a new charge of the same target", fxCorrectionRequest(w, "charge-krw-new", "krw-plain", field(plain, "digest"), ""), approvals.StatePending, "")
 	for name, corrects := range map[string]string{"an unknown request": "charge-none", "a candidate id": "krw-candidate"} {
-		fxRefused(t, name, fxCorrectionCapture(w, fields, "krw-unknown", corrects), commands.PrerequisiteFailed)
+		unknown := fxCorrectionCapture(w, fields, "krw-unknown", corrects)
+		fxRefused(t, name, unknown, commands.PrerequisiteFailed)
+		wantReasons(t, name, unknown, fxCorrectionUnknown)
 		if got := fxOriginalReason(w, "krw-plain", corrects); got != "prerequisite_failed[fx_correction_unknown]" {
 			t.Fatalf("%s: %s", name, got)
 		}
@@ -230,7 +234,9 @@ func TestACorrectionWithoutAKnownSnapshotIsRefused(t *testing.T) {
 	b.Workspace = "other-workspace"
 	w.s.financialCharges["charge-krw"] = b
 	w.s.domain.Unlock()
-	fxRefused(t, "a request of another workspace", fxCorrectionCapture(w, fields, "krw-unknown", "charge-krw"), commands.PrerequisiteFailed)
+	foreign := fxCorrectionCapture(w, fields, "krw-unknown", "charge-krw")
+	fxRefused(t, "a request of another workspace", foreign, commands.PrerequisiteFailed)
+	wantReasons(t, "a request of another workspace", foreign, fxCorrectionUnknown)
 	if got := fxOriginalReason(w, "krw-plain", "charge-krw"); got != "prerequisite_failed[fx_correction_unknown]" {
 		t.Fatalf("another workspace: %s", got)
 	}
@@ -303,7 +309,9 @@ func TestACorrectionOfASnapshotWithAVoidedObservationIsRefused(t *testing.T) {
 		_, err := r.RecordVoidApproval(ws, fxCaptureKey, 1, "boss", "ok")
 		return err
 	})
-	fxRefused(t, "a correction of a voided rate", fxCorrectionCapture(w, fields, "krw-voided", "charge-krw"), commands.PrerequisiteFailed)
+	voided := fxCorrectionCapture(w, fields, "krw-voided", "charge-krw")
+	fxRefused(t, "a correction of a voided rate", voided, commands.PrerequisiteFailed)
+	wantReasons(t, "a correction of a voided rate", voided, fxCorrectionVoided)
 	if got := fxOriginalReason(w, "krw-intact", "charge-krw"); got != "prerequisite_failed[fx_correction_voided]" {
 		t.Fatalf("a voided observation: %s", got)
 	}

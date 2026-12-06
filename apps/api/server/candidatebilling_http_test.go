@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -123,9 +124,15 @@ func (w billingWorld) refusal(id string, call func() reply) string {
 	w.s.log = slog.New(slog.NewTextHandler(&buf, nil))
 	defer func() { w.s.log = prior }()
 	got := call()
-	reasons := ""
+	reasons, logged := "", ""
 	if found := regexp.MustCompile(`msg=billing_capture_refused code=\S+ reasons=(\S*) candidate=` + id + ` `).FindStringSubmatch(buf.String()); found != nil && strings.Trim(found[1], `"`) != "" {
 		reasons = " " + found[1]
+		listed := strings.Split(strings.Trim(found[1], `"`), ",")
+		slices.Sort(listed)
+		logged = strings.Join(slices.Compact(listed), ",")
+	}
+	if sent := strings.Join(bodyReasons(got), ","); (got.body["code"] == string(commands.PrerequisiteFailed) || sent != "") && sent != logged {
+		return fmt.Sprint(got.status, " ", got.body["code"], " body reasons [", sent, "] differ from the log [", logged, "]")
 	}
 	return fmt.Sprint(got.status, " ", got.body["code"], reasons)
 }

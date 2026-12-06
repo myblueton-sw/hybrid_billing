@@ -19,6 +19,18 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/rating"
 )
 
+const (
+	captureInputNotEligible    = "input_review_not_eligible"
+	captureInputMismatch       = "input_review_mismatch"
+	formulaCaptureUnavailable  = "formula_unavailable"
+	formulaCaptureNotEffective = "formula_not_effective"
+)
+
+var captureReasons = []string{captureInputNotEligible, captureInputMismatch, formulaCaptureUnavailable, formulaCaptureNotEffective,
+	billingLink, billingInForce, billingPeriod, billingQuarterly, billingRuns, billingSellable, billingQuanta, billingTemplate, billingFields, billingFX, billingFormula, billingCredit, billingFlat,
+	rating.ClassNotEligible, rating.NoRule, rating.CostNotKnown, rating.QuantityNotKnown, rating.AliasNotEffective, rating.PriceNotEffective, rating.RuleHeld,
+	fxCaptureUnavailable, fxCaptureFormula, fxCaptureAmbiguous, fxCaptureHeld, fxCaptureUnconverted, fxUnapproved, fxCorrectionUnknown, fxCorrectionUnconverted, fxCorrectionVoided}
+
 type candidateCaptureBinding struct {
 	Scope     pricingpolicy.Scope
 	SourceRun string
@@ -125,7 +137,7 @@ func (s *Server) currentCaptureInputLocked(workspace, review, digest string, rev
 	b := owned.Binding
 	scope := inputreview.Scope{Workspace: workspace, Provider: b.Provider, Account: b.Scope, Period: b.Period}
 	if record.State != inputreview.Eligible || record.Decision == nil || record.Evidence.Verdict != inputreview.Match {
-		return nil, commands.Fail(commands.PrerequisiteFailed)
+		return nil, refuse(commands.PrerequisiteFailed, captureInputNotEligible)
 	}
 	if record.Evidence.Scope != scope || record.Evidence.Digest != digest || record.Decision.Digest != record.Evidence.Digest || record.Decision.ScopeRevision != revision {
 		return nil, commands.Fail(commands.EvidenceStale)
@@ -146,12 +158,12 @@ func (s *Server) currentCaptureInputLocked(workspace, review, digest string, rev
 	}
 	held := r.bindings[[2]string{workspace, record.Evidence.Run}]
 	if held == nil || held.SourceRun != owned.SourceRun || held.Document.Scope != scope || held.Document.Basis != normalize.Billed || policy.Proposal.Spec.Policy.CostBasis != rating.Billed || held.Document.Currency != policy.Proposal.Spec.Policy.Currency {
-		return nil, commands.Fail(commands.PrerequisiteFailed)
+		return nil, refuse(commands.PrerequisiteFailed, captureInputMismatch)
 	}
 	b.Policy = policy.Proposal.Spec.Policy
 	cost, err := r.costField(held, b)
 	if err != nil || held.Document.Field != cost {
-		return nil, commands.Fail(commands.PrerequisiteFailed)
+		return nil, refuse(commands.PrerequisiteFailed, captureInputMismatch)
 	}
 	return &candidateInputProvenance{Review: record, Publication: publication, SourceRun: owned.SourceRun, Document: held.Document.ID, DocumentRevision: held.Document.Revision, DocumentDigest: held.Digest, ComparisonDigest: held.Comparison, BindingDigest: held.Print}, nil
 }
@@ -180,9 +192,9 @@ func (h pricingPolicyCommand) capture(ctx commands.Context) (commands.Outcome, e
 	reason := ""
 	switch {
 	case errors.Is(err, errFormulaUnavailable):
-		reason = "formula_unavailable"
+		reason = formulaCaptureUnavailable
 	case errors.Is(err, errFormulaNotEffective):
-		reason = "formula_not_effective"
+		reason = formulaCaptureNotEffective
 	}
 	var refused *fxCaptureError
 	switch {
@@ -251,7 +263,7 @@ func (h pricingPolicyCommand) captureVersioned(ctx commands.Context, policy pric
 	}
 	held := reviews.bindings[[2]string{ctx.Workspace, review.Evidence.Run}]
 	if held == nil {
-		return commands.Outcome{}, commands.Fail(commands.PrerequisiteFailed)
+		return commands.Outcome{}, refuse(commands.PrerequisiteFailed, captureInputNotEligible)
 	}
 	owned, use, err := s.billingCapture(ctx.Workspace, ctx.Target, policy, mapping, held.SourceRun)
 	var candidate chargeCandidate

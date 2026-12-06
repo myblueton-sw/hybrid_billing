@@ -79,7 +79,9 @@ func TestCandidateCaptureHTTPVerifiedInputAndPolicy(t *testing.T) {
 
 func TestCandidateCaptureHTTPPrerequisitesAndFailedIDReuse(t *testing.T) {
 	f, maker, _, fields := captureHTTPWorld(t, false)
-	f.code(t, "awaiting input", policyMutate(f, maker, "capture", "reusable", fields), 422, string(commands.PrerequisiteFailed))
+	awaiting := policyMutate(f, maker, "capture", "reusable", fields)
+	f.code(t, "awaiting input", awaiting, 422, string(commands.PrerequisiteFailed))
+	wantReasons(t, "awaiting input", awaiting, captureInputNotEligible)
 	if _, err := f.s.chargeProducer.candidates.read(SampleWorkspace, "reusable"); !errors.Is(err, errCandidateMissing) {
 		t.Fatal("failed capture reserved ID", err)
 	}

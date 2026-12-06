@@ -280,7 +280,11 @@ func (s *Server) pricingPolicyDefinitions() []commands.Definition {
 		if kind == "approve" {
 			refusals = append(refusals, commands.SelfApprovalDenied)
 		}
-		out = append(out, commands.Definition{ID: "pricing_policy." + kind, Permission: permission, Mutating: mutation, Rationale: mutation, Fields: fields, Refusals: refusals, Handler: pricingPolicyCommand{s: s, kind: kind}})
+		var reasons []string
+		if kind == "capture" {
+			reasons = captureReasons
+		}
+		out = append(out, commands.Definition{ID: "pricing_policy." + kind, Permission: permission, Mutating: mutation, Rationale: mutation, Fields: fields, Refusals: refusals, Reasons: reasons, Handler: pricingPolicyCommand{s: s, kind: kind}})
 	}
 	return append(append(out, s.pricingTemplateDefinitions()...), s.chargeBindingDefinitions()...)
 }

@@ -631,3 +631,109 @@ The independent financial and public-contract review of `7777f48a` returned **AP
 ## Step 5 root acceptance
 
 Root verified C1 (a held offset yields to an approved remit, which voids it), C2 (payout membership freezes the figures), C3 (`Payouts` paged after an ID cursor) and P3 (gross against non-credit charges, refund against credits) against the reviewer's corrections; C1 follows the reviewer's third option. Decisions 1 to 9 are accepted as amended by C1, C2 and P3.
+
+## Step 6a
+
+Step 6a adds the port interfaces, the port answers and the two-person dismissal (design 4.6). It also folds in step 2 C4: a linked contract is resolved through the contracts port, so step 6b can hold `contract_not_active`. No other review condition is addressed to step 6a.
+
+**Decisions.**
+
+1. **Port shapes** (`modules/marketplace/ports.go:14`).
+   - `Accounts.Customer` keeps the commitment shape `(customer, ok, err)` so the server adapter can be shared with HYB-211.
+   - `Reconciliation.Ready` returns the commitment `ReconcileAnswer` shape: ready, runs and purchase lines.
+   - `Usage.Counted` returns `(counted, run, manifest, err)`.
+   - `Contracts.StateOn(workspace, contract, day)` returns `(state, found, err)`, with the states of `modules/contracts` (`not_started`, `active`, `suspended`, `lapsed`, `ended`).
+2. **`Ask`** (`ports.go:201`) reads the scope under the lock, then asks the ports outside it with the session workspace.
+   - The scope (`ports.go:84`) is: provider, currency, the contract of the version in force for the month, and the distinct accounts of the month's sealed highest statement revision, sorted. A month without a sealed highest revision asks no account.
+   - Per account, it asks the customer on the first and last day of the month. `Mapped` is true only when both days name the same customer; an unmapped account carries no customer. It then asks reconcile readiness and counted usage.
+   - The contract is asked on the first and last day (`ports.go:175`). The result is `active` only when both days are active. Otherwise it is the first day's non-active state, or `contract_missing` when the contract is not found. An unlinked version reads `contract_unlinked` and asks no port.
+   - The result `Answers` is stamped with workspace, transaction and month.
+3. **Error kinds.** The six kinds stay. Two new sentinels wrap existing kinds, so the server can tell a port failure apart without a seventh kind:
+   - `ErrPortUnavailable` wraps `ErrRejected`: a missing port or a port error;
+   - `ErrPortAnswer` wraps `ErrInvalid`: a malformed answer, or answers that do not fit.
+   - Malformed answers (`ports.go:110`, `ports.go:132`, `ports.go:175`) are:
+     - a ready reconcile answer without runs;
+     - a duplicate or malformed run or verdict;
+     - a malformed purchase line;
+     - a mapped customer that is not an identifier, or a customer without a mapping;
+     - counted usage without a run and manifest, or a run or manifest without counting;
+     - an unknown contract state, or a state for a contract that was not found.
+4. **Answers that do not fit are refused** (`ports.go:229`). Answers used for another workspace, transaction or month are refused with `ErrPortAnswer`, and so are answers that no longer match the current scope. That covers another provider, currency or contract; a contract state inconsistent with the link; a changed account set, for example after a newer sealed revision; a ready reconcile answer without runs; and a mapping flag inconsistent with the customer. This is the acceptance "port answers with another workspace's identifiers are refused". It is also the recheck that step 6b runs when it prepares and releases snapshots.
+5. **C4 (step 2).** `TermsAnswered(workspace, transaction, month, answers)` (`ports.go:248`) returns the terms read with `ContractState` taken from fitting answers. The plain `Terms` read keeps `contract_unchecked`, because it cannot ask a port under the lock. `terms.go` was split into `Terms` and `termsFor` (`terms.go:33`) for this. Step 6b holds `contract_not_active` when the answered state is neither `active` nor `contract_unlinked`.
+6. **Dismissals** (`dismissal.go:58`).
+   - Key: transaction, month and hold. Only `usage_overlap_unverified` is accepted (`ErrInvalid` otherwise), with an evidence digest.
+   - `ApproveDismissal` is by another person; self-approval is `ErrRejected`. A repeat answers; another approver of an approved dismissal is `ErrConflict`.
+   - `WithdrawDismissal` (`dismissal.go:111`) is by the author, for a pending dismissal only. A withdrawn dismissal can be replaced by a new one, numbered from 1 per key. Records per key are bounded by `Limits.Revisions`.
+   - A voided transaction takes no new dismissal and no approval; a repeat is still answered.
+   - Rights are rechecked at approval by the server (design 5).
+   - Label `marketplace_dismissal_v1` (`dismissal.go:146`): workspace, transaction, month, hold, number, evidence and author.
+7. **Not stored.** Answers are a value. Step 6b records them in the snapshot op and rechecks them at use. Step 6a stores only dismissals.
+
+**Scope deviation.** Besides the allowed files:
+- `registry.go` gained the `dismissals` map on a transaction;
+- `terms.go` was split into `Terms` and `termsFor` (decision 5).
+
+`dismissalDigest` lives in `dismissal.go`, so `digest.go` is unchanged.
+
+**Verification.**
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l`, `go vet`, linux/386 `go vet` (marketplace), `go build ./...` | PASS |
+| `go test -race -p 1 -count=1 ./modules/marketplace/...` | PASS |
+| `Ask` gathers every answer with the session workspace, provider, currency and both month days; sorted runs and canonical amounts; no account without a sealed highest revision; no port for an unlinked contract (`ports_test.go:94`) | PASS |
+| Contract states through the port, including mid-month ends and a missing contract (`ports_test.go:144`) | PASS |
+| Acceptance: malformed answers, including a ready reconcile answer without runs, give `ErrPortAnswer`; a missing or failing port gives `ErrPortUnavailable` (`ports_test.go:168`) | PASS |
+| Acceptance: answers of another workspace, transaction, month, provider, currency, contract or account set are refused, also after a newer sealed revision or a contract change (`ports_test.go:279`) | PASS |
+| Acceptance: only `usage_overlap_unverified` is dismissible; self-approval refused; digest pinned; tenant reads and writes answer `ErrNotFound` (`ports_test.go:339`); withdrawal, limit and void (`ports_test.go:428`) | PASS |
+| 1,200 random contract-day states and customer pairs against a reference resolution (`ports_test.go:467`) | PASS |
+| Hand mutation pass (`-timeout 30s -p 1`) | First run: 56 mutants, 53 killed. The survivors were the sealed-scope check, an unknown state of a contract that was not found, and a state without a linked contract; each was killed by a new test. Final: 56 mutants, 56 killed |
+| `git diff --check`; files under 1,500 lines; no comments or floating point | PASS |
+
+Review: financial, tenant and public contract, pending.
+
+## Step 6a review outcome
+
+The independent financial, tenant and public-contract review of `458505ff` returned **CHANGES REQUIRED**. The implementer applied D1 and D2 in an amended commit.
+
+**D1. An approval names what it approves** (blocking).
+- `ApproveDismissal(workspace, transaction, month, hold, digest, approver)` (`modules/marketplace/dismissal.go:100`) takes the digest of the dismissal being approved. A malformed digest is `ErrInvalid`. A digest other than the latest record's is `ErrConflict` (`dismissal.go:114`), checked before the idempotent repeat. A repeat with the same digest and approver is still answered.
+- Test `ports_test.go:526`: E1 is proposed and withdrawn, then E2 is proposed. Approving with E1's digest is refused `ErrConflict` and nothing is approved. Approving with E2's digest succeeds, and a later call naming E1 is refused.
+
+**D2. A dismissal is bound to the statement revision it judged** (root decision).
+- The dismissal stores the sealed highest statement revision of the month (`sealedHighest`, `dismissal.go:52`; stored at `dismissal.go:94`). It is printed after the number in `marketplace_dismissal_v1` (`dismissal.go:166`). `DismissalState.Statement` shows it.
+- A month without a sealed highest revision takes no dismissal (`ErrRejected`, `dismissal.go:85`).
+- A dismissal of an older revision is not answered as a repeat; a new proposal for the current revision gets the next number (`dismissal.go:79`).
+- Approving a dismissal of an older revision is refused `ErrRejected` (`dismissal.go:120`).
+- `DismissalApplies(workspace, transaction, month, hold)` (`dismissal.go:171`) is true only while the latest dismissal is approved and its revision is still the sealed highest one.
+- Test `ports_test.go:557`:
+  - a pending dismissal does not apply, and an approved one does;
+  - a newer unsealed revision and a newer sealed revision (`ports_test.go:586`) both end it;
+  - a proposal while the highest revision is unsealed is refused, and a new proposal binds revision 2;
+  - approving a pending dismissal after a newer sealed revision is refused;
+  - invalid and other-workspace reads are covered.
+
+**Conditions for step 6b.**
+
+| No. | Condition |
+| --- | --- |
+| C1 | The server calls `Ask` fresh inside the command. It never accepts `Answers` from request input or a cache |
+| C2 | A snapshot binds the digest of the answers it used |
+| C3 | `ErrPortUnavailable` and `ErrPortAnswer` are checked before the generic error kinds and map to `dependency_unavailable`, pinned by a test |
+| C4 | Authority is rechecked at approval, for dismissals and every other two-person act |
+| C5 | `contract_not_active` is based only on a fresh `TermsAnswered`, never on the plain `Terms` read |
+
+**Residual P3.** Customer mapping and contract state are sampled only on the first and last day of the month (`ports.go:105`). A change that starts and ends between those days is not seen. This matches the commitment module's sampling.
+
+**Verification.**
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l`, `go vet`, linux/386 `go vet` (marketplace) | PASS |
+| `go test -race -p 1 -count=1 ./modules/marketplace/...` | PASS |
+| Hand mutation pass on the new checks (`-timeout 30s -p 1`): digest comparison and form, the repeat bound to the revision, the unsealed month, the stored and printed revision, the stale approval, the two `DismissalApplies` conditions, the sealed-only revision and the hold form | First run: 11 mutants, 10 killed. The sealed-only check in `sealedHighest` survived and was killed by a new test that refuses a proposal while the highest revision is unsealed. Final: 11 mutants, 11 killed |
+| `git diff --check`; files under 1,500 lines | PASS |
+
+## Step 6a root acceptance
+
+Root verified D1 (approval names the digest it approves, `ErrConflict` otherwise) as the reviewer specified, and D2 as root decided (a dismissal binds the sealed highest statement revision; `DismissalApplies` holds only while it is still that revision). The author's D2 additions only refuse (no sealed revision, stale approval) or reopen the month for a fresh proposal bound to the newer revision, so they keep the two-person rule; no re-review. Conditions C1 to C5 bind step 6b. Per the owner's first goal of 2026-12-06, HYB-213 pauses after this step.

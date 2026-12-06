@@ -27,6 +27,10 @@ func (r *Registry) Terms(workspace, id, month string) (TermsView, error) {
 	if err != nil {
 		return TermsView{}, err
 	}
+	return termsFor(st, id, month), nil
+}
+
+func termsFor(st *stored, id, month string) TermsView {
 	v := st.inForce(month)
 	if v == nil {
 		v = st.versions[0]
@@ -44,5 +48,5 @@ func (r *Registry) Terms(workspace, id, month string) (TermsView, error) {
 	if v.v.Contract != "" {
 		out.ContractState = ContractUnchecked
 	}
-	return out, nil
+	return out
 }

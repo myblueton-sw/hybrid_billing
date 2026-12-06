@@ -27,6 +27,7 @@ const (
 	ChargeLabelV2  = "marketplace_charge_v2"
 	versionLabel   = "marketplace_version_v1"
 	feeLabel       = "marketplace_fee_v1"
+	dismissalLabel = "marketplace_dismissal_v1"
 	payoutLabel    = "marketplace_payout_v1"
 )
 
@@ -140,6 +141,14 @@ const (
 
 	ContractUnlinked  = "contract_unlinked"
 	ContractUnchecked = "contract_unchecked"
+	ContractMissing   = "contract_missing"
+	ContractActive    = "active"
+
+	HoldUsageOverlapUnverified = "usage_overlap_unverified"
+
+	DismissalPending   = "pending"
+	DismissalApproved  = "approved"
+	DismissalWithdrawn = "withdrawn"
 )
 
 var (

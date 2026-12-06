@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { AdminError, type Outcome } from "../../../../service/admin";
-import { allowed, reasonValid, reviewOf, uncertain } from "./model";
+import { allowed, confirmsEntered, entered, reasonValid, reviewOf, uncertain } from "./model";
+import { copyFor } from "./copy";
 
 const sample = (): Outcome => ({ status: "completed", state: "", job_id: "", revision: "42", fields: {
   mode: "synthetic", review: "review", digest: "a".repeat(64), workspace: "ws", provider: "provider", account: "account", period: "opaque",
@@ -52,4 +53,34 @@ test("inspection is bound to the session workspace and exact producer grammar", 
     const input = sample(); input.fields[key] = value;
     assert.throws(() => reviewOf(input, "review", "ws"), AdminError, key + value);
   }
+});
+
+test("a counted review with an entered provider total is read like a synthetic one and gated the same way", () => {
+  const input = sample(); input.fields.mode = "entered"; input.fields.method = "counted-run-entered-document-v1"; input.fields.document_total = "0.200000000000000001";
+  const review = reviewOf(input, "review", "ws");
+  assert.ok(entered(review));
+  assert.equal(review.fields.document_total, "0.200000000000000001");
+  assert.ok(allowed(review, "confirm_publish"));
+  assert.equal(entered(reviewOf(sample(), "review", "ws")), false);
+  for (const mode of ["", "future", "Entered"]) {
+    const other = sample(); other.fields.mode = mode;
+    assert.throws(() => reviewOf(other, "review", "ws"), AdminError, mode);
+  }
+});
+
+test("entered-review copy states the second-person rule and the next step in every locale", () => {
+  for (const l of ["en", "ko", "ar"] as const) {
+    const t = copyFor(l);
+    for (const key of ["titleEntered", "enteredTag", "limitsEntered", "eligibilityEntered", "confirmEffectEntered", "enteredNote", "preparerCannot", "nextPricing", "blockedNext", "noPermissionEntered"] as const) assert.ok(t(key).length > 0, key + l);
+    assert.notEqual(t("titleEntered"), t("title"));
+  }
+});
+
+test("only confirming an entered review leads to the pricing next step", () => {
+  const counted = sample(); counted.fields.mode = "entered";
+  const review = reviewOf(counted, "review", "ws");
+  assert.ok(confirmsEntered("confirm_publish", review));
+  assert.equal(confirmsEntered("reject", review), false);
+  assert.equal(confirmsEntered("confirm_publish", reviewOf(sample(), "review", "ws")), false);
+  assert.equal(copyFor("en")("nextPricing"), "Next: pricing setup for this contract.");
 });

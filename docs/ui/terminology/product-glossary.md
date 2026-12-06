@@ -476,6 +476,10 @@ The authenticated S06 screen uses **Synthetic input review / 합성 입력 데�
 
 Use the existing **Workspace / 업무 공간 / مساحة العمل** label. Arabic revision labels use نسخة to distinguish document/scope versions from review activity. Period ID remains an opaque identifier; UTC timestamps, currency codes and exact amounts are directionally isolated, while free-text decision reasons retain automatic natural-language direction. Current evidence and eligibility are separate from recorded decisions. Unknown request outcomes and later refusals remain distinct; a fresh read neither cancels nor proves failure of an earlier request. Independent AI domain/TW review passed these candidates. Human native-language acceptance remains pending.
 
+## Counted input review (HYB-481)
+
+An input review prepared from a counted normalize run with a total a person entered from the provider's document uses **Input review / 입력 데이터 확인 / مراجعة بيانات الإدخال** with the tag **Entered provider total / 입력한 공급사 합계 / إجمالي المزوّد المُدخل**. The synthetic qualifier is kept only for synthetic reviews. **Cost column compared / 비교할 비용 열 / عمود التكلفة المقارَن** is the billed cost column of the run (FOCUS `billed_cost`), not effective cost. Confirming makes the input eligible for pricing; it approves no price or billing amount, and the preparer cannot confirm. AI drafts; technical-writing and native-language review pending ([design](../../features/HYB-481/step5b-design.md)).
+
 ## Synthetic pricing permission provisioning
 
 HYB-225 uses the following domain-reviewed display candidates in M01 impact and M03/P02 grants. They identify permissions for synthetic sample calculations; this increment does not expose pricing-policy execution or approve calculated amounts. Independent AI domain/TW review and scoped actual Claude render review passed. Human native-language acceptance remains pending.

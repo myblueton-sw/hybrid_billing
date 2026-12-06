@@ -13,6 +13,8 @@ export type FieldSpec = {
   required?: boolean;
   options?: { value: string; label: string }[];
   hint?: string;
+  width?: "short";
+  format?: "amount";
 };
 
 export type Fact = [string, ReactNode];
@@ -39,6 +41,7 @@ type Props = {
   onSignedOut?: () => void;
   initial?: Record<string, string>;
   fieldError?: (err: unknown) => [string, string] | null;
+  check?: (name: string, value: string) => string;
 };
 
 type Draft = Record<string, string>;
@@ -70,7 +73,7 @@ function valuesOf(fields: FieldSpec[], draft: Draft): Record<string, string> {
   return out;
 }
 
-export function CommandPanel({ l, api, command, target, expected: revisionOf, fixed, proposal: twoPersonCommand, describe, refusalTitle, final, action, fields = [], facts = [], note, approving = false, rationaleLabel, onDone, onClose, onSignedOut, initial, fieldError }: Props) {
+export function CommandPanel({ l, api, command, target, expected: revisionOf, fixed, proposal: twoPersonCommand, describe, refusalTitle, final, action, fields = [], facts = [], note, approving = false, rationaleLabel, onDone, onClose, onSignedOut, initial, fieldError, check }: Props) {
   const id = "pv-" + command.replace(/^[a-z_]+\./, "") + "-" + target.replace(/[^A-Za-z0-9-]/g, "");
   const [draft, setDraft] = useState<Draft>({ ...initial, rationale: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -102,7 +105,7 @@ export function CommandPanel({ l, api, command, target, expected: revisionOf, fi
     e.preventDefault();
     const found: Record<string, string> = {};
     for (const f of fields) {
-      const p = fieldProblem(l, f, draft[f.name] ?? "");
+      const p = fieldProblem(l, f, draft[f.name] ?? "") || check?.(f.name, draft[f.name] ?? "") || "";
       if (p) found[f.name] = p;
     }
     const r = rationaleProblem(draft.rationale ?? "");
@@ -226,17 +229,19 @@ export function CommandPanel({ l, api, command, target, expected: revisionOf, fi
 function Field({ l, id, f, value, error, set }: { l: Locale; id: string; f: FieldSpec; value: string; error: string; set: (v: string) => void }) {
   const described = [f.hint || f.kind === "id" ? id + "-hint" : "", error ? id + "-error" : ""].filter(Boolean).join(" ") || undefined;
   const hint = f.hint ?? (f.kind === "id" ? pc.field.idHint(l) : "");
+  const shape = [f.width === "short" ? "pv-short" : "", f.format === "amount" ? "live-mono pv-amount" : ""].filter(Boolean).join(" ") || undefined;
+  const ltr = f.kind === "id" || f.width === "short" || f.format === "amount";
   return (
     <div className="service-field">
       <label htmlFor={id}>{f.label}</label>
       {error && <p className="service-field-error" id={id + "-error"}>{error}</p>}
       {f.kind === "select" ? (
-        <select id={id} className="live-select" value={value} aria-invalid={!!error || undefined} aria-describedby={described} onChange={(e) => set(e.target.value)}>
+        <select id={id} className={shape ? "live-select " + shape : "live-select"} dir={f.width === "short" ? "ltr" : undefined} value={value} aria-invalid={!!error || undefined} aria-describedby={described} onChange={(e) => set(e.target.value)}>
           <option value="">{pc.field.choose(l)}</option>
           {f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       ) : (
-        <input id={id} type={f.kind === "datetime" ? "datetime-local" : "text"} dir={f.kind === "id" ? "ltr" : undefined} value={value} aria-invalid={!!error || undefined}
+        <input id={id} type={f.kind === "datetime" ? "datetime-local" : "text"} dir={ltr ? "ltr" : undefined} className={shape} inputMode={f.format === "amount" ? "decimal" : undefined} value={value} aria-invalid={!!error || undefined}
           aria-describedby={described} autoComplete="off" spellCheck={false} onChange={(e) => set(e.target.value)} />
       )}
       {hint && <p className="service-hint" id={id + "-hint"}>{hint}</p>}

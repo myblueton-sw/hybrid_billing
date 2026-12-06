@@ -10,7 +10,7 @@ const required = ["review", "digest", "workspace", "provider", "account", "perio
 
 export function reviewOf(out: Outcome, target: string, workspace: string): Review {
   const f = out.fields;
-  if (out.status !== "completed" || !out.revision || f.mode !== "synthetic" || f.review !== target || f.workspace !== workspace ||
+  if (out.status !== "completed" || !out.revision || !["synthetic", "entered"].includes(f.mode) || f.review !== target || f.workspace !== workspace ||
     required.some(k => !f[k]) || !states.includes(f.recorded_state) || !["match", "difference"].includes(f.recorded_verdict) ||
     !["matched", "changed", "unavailable"].includes(f.current_evidence) ||
     !["eligible", "not_eligible", "unverified"].includes(f.current_eligibility) ||
@@ -29,6 +29,14 @@ export function reviewOf(out: Outcome, target: string, workspace: string): Revie
   if (!["eligible", "rejected"].includes(f.recorded_state) &&
     ["decided_by", "decision_reason", "decided_at", "recorded_scope_revision"].some(k => Object.hasOwn(f, k))) throw new AdminError("unavailable");
   return { revision: out.revision, fields: { ...f } };
+}
+
+export function entered(review: Review): boolean {
+  return review.fields.mode === "entered";
+}
+
+export function confirmsEntered(decision: Decision, review: Review): boolean {
+  return decision === "confirm_publish" && entered(review);
 }
 
 export function reasonValid(reason: string): boolean {

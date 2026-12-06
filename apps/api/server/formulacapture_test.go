@@ -40,6 +40,7 @@ func formulaCaptureWorld(t *testing.T, effective string) (formulaWorld, map[stri
 	w := pricingWorld(t)
 	provisionPricingCapability(t, w.world, "use", SampleMember)
 	provisionInputCapability(t, w.world, inputauthority.Confirm)
+	retireCandidate(w.world, "sample-charge-01")
 	subject := w.approvedAt(t, 1, 0)
 	ok(t, "activate", w.activate(w.b, 1, subject, 0, effective))
 	policy := w.bindPolicy(t, "capture-policy", 1)

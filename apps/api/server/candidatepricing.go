@@ -122,6 +122,10 @@ func (p *normalizedCharges) captureGovernedLocked(policies *pricingpolicy.Regist
 }
 
 func (p *normalizedCharges) captureGovernedInputLocked(policies *pricingpolicy.Registry, scope pricingpolicy.Scope, policyID, digest, actor, runID, candidateID string, b normalizedBinding, eligibility *candidateInputProvenance, author, corrects string) (chargeCandidate, error) {
+	return p.captureBillingLocked(policies, scope, policyID, digest, actor, runID, candidateID, b, eligibility, author, corrects, nil)
+}
+
+func (p *normalizedCharges) captureBillingLocked(policies *pricingpolicy.Registry, scope pricingpolicy.Scope, policyID, digest, actor, runID, candidateID string, b normalizedBinding, eligibility *candidateInputProvenance, author, corrects string, use *chargeBindingUse) (chargeCandidate, error) {
 	if policies == nil || policies != p.pricingPolicies || !reflect.ValueOf(b.Policy).IsZero() || !reflect.ValueOf(b.Profile).IsZero() || !reflect.ValueOf(b.Limits).IsZero() || b.Contract != scope.Contract || b.BillingProfile != scope.BillingProfile {
 		return chargeCandidate{}, errCandidateInvalid
 	}
@@ -147,6 +151,21 @@ func (p *normalizedCharges) captureGovernedInputLocked(policies *pricingpolicy.R
 	if err != nil {
 		return chargeCandidate{}, err
 	}
+	if use != nil {
+		period := rating.Period{From: b.From, To: last.AddDate(0, 0, 1).Format(time.DateOnly)}
+		input.Period, input.Binding = &period, use
+		if template := approved.Proposal.Template; template != nil {
+			copied := *template
+			input.Template = &copied
+		}
+		switch {
+		case len(policyFormulaRefs(input.Policy)) > 0:
+			return chargeCandidate{}, billingRefused(billingFormula)
+		case fxConverts(input):
+			return chargeCandidate{}, billingRefused(billingFX)
+		}
+		return p.candidates.capture(input)
+	}
 	if input.Formulas, err = p.candidates.bindFormulas(scope.Workspace, input.Policy, from); err != nil {
 		return chargeCandidate{}, err
 	}
@@ -155,6 +174,20 @@ func (p *normalizedCharges) captureGovernedInputLocked(policies *pricingpolicy.R
 	}
 	if input.FX, err = p.candidates.bindFX(input); err != nil {
 		return chargeCandidate{}, err
+	}
+	if eligibility != nil {
+		except := []string{candidateID}
+		if input.FX != nil && input.FX.Corrects != "" && p.candidates.fx != nil {
+			except = append(except, p.candidates.fx.corrected(scope.Workspace, input.FX.Corrects))
+			except = append(except, p.candidates.correcting(scope.Workspace, input.FX.Corrects)...)
+		}
+		live, err := p.candidates.live(scope.Workspace, b.Contract, "", b.From, b.To, except, nil, policies)
+		if err != nil {
+			return chargeCandidate{}, err
+		}
+		if live {
+			return chargeCandidate{}, errCandidateLive
+		}
 	}
 	return p.candidates.capture(input)
 }

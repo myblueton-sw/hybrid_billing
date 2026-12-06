@@ -14,7 +14,7 @@ import (
 func largestBindingRequest() chargeBindingRequest {
 	long := func(c string, n int) string { return strings.Repeat(c, n) }
 	in := chargeBindingRequest{Customer: long("c", 128), Entity: long("e", 128), Contract: long("k", 128), BillingProfile: long("b", 128), From: "2026-12-01", To: "2027-12-01",
-		Provider: long("p", 128), SourceVersion: long("s", 128), MappingRevision: long("9", 128), Fields: map[string]string{}, Classes: map[string]string{long("x", 128): "csp_usage"},
+		Provider: long("p", 128), SourceVersion: long("s", 128), MappingRevision: long("9", 128), Fields: map[string]string{"class": long("f", 128), "quantity": long("q", 128), "sku": long("k", 128), "service": long("v", 128), "group": long("g", 128)}, Classes: map[string]string{long("x", 128): "csp_usage"},
 		Usage: long("u", 128), Outcome: long("o", 128)}
 	for width := 1; ; width++ {
 		next := in

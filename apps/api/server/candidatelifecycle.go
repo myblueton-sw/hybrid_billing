@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/contracts"
+	"github.com/myblueton-sw/hybrid_billing/modules/pricingpolicy"
 )
 
 type candidateLifecycleSegment struct {
@@ -74,4 +75,31 @@ func (p *normalizedCharges) lifecycleCoverage(workspace string, b normalizedBind
 		return candidateLifecycle{}, errCandidateInvalid
 	}
 	return out, nil
+}
+
+func billingPeriodOf(cycleAt func(time.Time) (contracts.Day, contracts.Cycle, error), from, to time.Time) error {
+	if !from.Before(to) || to.After(from.AddDate(0, 3, 0)) {
+		return billingRefused(billingPeriod)
+	}
+	for day := from; day.Before(to); day = day.AddDate(0, 0, 1) {
+		start, cycle, err := cycleAt(day)
+		if err != nil {
+			return err
+		}
+		if cycle != contracts.Monthly {
+			return billingRefused(billingQuarterly)
+		}
+		if day.Equal(from) && !start.PeriodStart(cycle) {
+			return billingRefused(billingPeriod)
+		}
+	}
+	if !to.Equal(from.AddDate(0, 1, 0)) {
+		return billingRefused(billingPeriod)
+	}
+	return nil
+}
+
+func (s *Server) billingPeriod(scope pricingpolicy.Scope, from, to time.Time) error {
+	cycles := pricingCycles{s: s}
+	return billingPeriodOf(func(day time.Time) (contracts.Day, contracts.Cycle, error) { return cycles.cycle(scope, day) }, from.UTC(), to.UTC())
 }

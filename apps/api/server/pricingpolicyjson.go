@@ -2,8 +2,10 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -14,6 +16,8 @@ import (
 )
 
 const pricingPolicyFieldBytes = 4096
+
+var errInclusionOverlap = errors.New("pricing policy inclusion_overlap")
 
 func pricingJSONUnicode(raw string) bool {
 	if !utf8.ValidString(raw) {
@@ -141,11 +145,8 @@ func decodePricingSpec(raw string) (pricingpolicy.Spec, error) {
 	if err := json.Unmarshal([]byte(raw), &spec); err != nil {
 		return spec, pricingpolicy.ErrInvalid
 	}
-	if len(spec.Policy.Aliases) > 0 || len(spec.Policy.Sellable) > 0 {
-		return spec, pricingpolicy.ErrInvalid
-	}
 	for _, rule := range spec.Policy.Rules {
-		if rule.Source != "" || rule.Type == rating.BasisFee || len(rule.BasisClasses) > 0 || len(rule.Includes) > 0 || rule.From != "" || rule.To != "" {
+		if rule.Source != "" || slices.Contains(rule.BasisClasses, rating.PoolShare) {
 			return spec, pricingpolicy.ErrInvalid
 		}
 	}
@@ -153,6 +154,9 @@ func decodePricingSpec(raw string) (pricingpolicy.Spec, error) {
 }
 
 func checkPricingSpec(spec, validated pricingpolicy.Spec, workspace string, formulas pricingpolicy.Formulas) (pricingpolicy.Spec, error) {
+	if inclusionOverlap(validated) {
+		return spec, errInclusionOverlap
+	}
 	if err := pricingpolicy.ValidateSpecWith(validated, formulas); err != nil {
 		return spec, err
 	}
@@ -182,8 +186,11 @@ func parseTemplateSpec(raw, workspace string, formulas pricingpolicy.Formulas) (
 	if scope.Customer != "" || scope.Entity != "" || scope.Contract != "" || scope.BillingProfile != "" {
 		return spec, pricingpolicy.ErrInvalid
 	}
+	if len(spec.Policy.Aliases) > 0 || len(spec.Policy.Sellable) > 0 {
+		return spec, pricingpolicy.ErrInvalid
+	}
 	for _, rule := range spec.Policy.Rules {
-		if rule.Level != rating.Group && rule.Level != rating.Default {
+		if rule.Level != rating.Group && rule.Level != rating.Default || len(rule.Includes) > 0 {
 			return spec, pricingpolicy.ErrInvalid
 		}
 	}

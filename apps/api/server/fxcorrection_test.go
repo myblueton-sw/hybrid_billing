@@ -178,7 +178,11 @@ func TestACorrectionConvertsWithTheOriginalSnapshotAfterItWentStale(t *testing.T
 
 func TestACorrectionWithoutAKnownSnapshotIsRefused(t *testing.T) {
 	w, fields, _ := fxApprovedCharge(t)
+	w.code(t, "a plain capture beside the approved charge", fxCorrectionCapture(w, fields, "krw-plain", ""), http.StatusConflict, string(commands.RevisionConflict))
+	original := w.s.chargeProducer.candidates.records[[2]string{SampleWorkspace, "krw-candidate"}]
+	retireCandidate(w.world, "krw-candidate")
 	plain := fxCorrectionCapture(w, fields, "krw-plain", "")
+	w.s.chargeProducer.candidates.records[[2]string{SampleWorkspace, "krw-candidate"}] = original
 	w.ok(t, "a plain capture", plain, "captured", "")
 	fxRefused(t, "a correction that names no snapshot", fxCorrectionRequest(w, "charge-krw-plain", "krw-plain", field(plain, "digest"), string(evidence.Recalculated)), commands.PrerequisiteFailed)
 	if got := fxCorrectionReason(w, "krw-plain", string(evidence.Recalculated)); got != fmt.Sprint(commands.PrerequisiteFailed, []string{fxCorrectionUnknown}) {

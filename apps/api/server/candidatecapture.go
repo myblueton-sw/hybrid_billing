@@ -5,9 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
+	"sort"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/fx"
 	"github.com/myblueton-sw/hybrid_billing/modules/inputreview"
 	"github.com/myblueton-sw/hybrid_billing/modules/normalize"
 	"github.com/myblueton-sw/hybrid_billing/modules/pricingpolicy"
@@ -153,6 +158,9 @@ func (s *Server) currentCaptureInputLocked(workspace, review, digest string, rev
 
 func (h pricingPolicyCommand) capture(ctx commands.Context) (commands.Outcome, error) {
 	p := h.s.chargeProducer
+	if record, err := p.pricingPolicies.Record(ctx.Workspace, ctx.Fields["policy"]); err == nil && record.Proposal.Kind != "" {
+		return h.captureVersioned(ctx, record)
+	}
 	owned, err := p.captureBinding(ctx.Workspace, ctx.Fields["binding"])
 	if err != nil {
 		return commands.Outcome{}, commands.Fail(commands.PermissionDenied)
@@ -181,6 +189,8 @@ func (h pricingPolicyCommand) capture(ctx commands.Context) (commands.Outcome, e
 	case reason != "":
 		h.s.log.Info("formula_capture_refused", "reason", reason, "candidate", ctx.Target, "user", ctx.User)
 		return commands.Outcome{}, refuse(commands.PrerequisiteFailed, reason)
+	case errors.Is(err, errCandidateLive):
+		return commands.Outcome{}, commands.Fail(commands.RevisionConflict)
 	case errors.As(err, &refused):
 		h.s.log.Info("fx_capture_refused", "reason", refused.reason, "candidate", ctx.Target, "user", ctx.User)
 		return commands.Outcome{}, refuse(refused.code, refused.reason)
@@ -188,4 +198,191 @@ func (h pricingPolicyCommand) capture(ctx commands.Context) (commands.Outcome, e
 		return commands.Outcome{}, pricingPolicyError(err)
 	}
 	return commands.Outcome{ResultRevision: h.s.Next(), BusinessState: "captured", Fields: map[string]string{"mode": "synthetic", "candidate": ctx.Target, "digest": candidate.Digest, "receipt": "historical_capture"}}, nil
+}
+
+func (f fxCandidates) corrected(workspace, request string) string {
+	if b, known := f.s.financialCharges[request]; known && b.Workspace == workspace {
+		return b.Candidate
+	}
+	return ""
+}
+
+func (s *Server) fxRetired(workspace, snapshot string) bool {
+	if s.fxUnavailable() || workspace != s.bootWorkspace {
+		return false
+	}
+	snap, err := s.fx.registry.Snapshot(workspace, snapshot)
+	return err == nil && (snap.State == fx.SnapshotWithdrawn || snap.State == fx.SnapshotStale || snap.State == fx.SnapshotRecheckPending)
+}
+
+var billingFieldNames = map[string]bool{"class": true, "quantity": true, "sku": true, "service": true, "group": true}
+
+func billingError(err error) error {
+	var refused *billingRefusal
+	if errors.As(err, &refused) {
+		return refuse(refused.code, refused.reasons...)
+	}
+	return pricingPolicyError(err)
+}
+
+func (h pricingPolicyCommand) captureVersioned(ctx commands.Context, policy pricingpolicy.Record) (commands.Outcome, error) {
+	s, p := h.s, h.s.chargeProducer
+	r := p.pricingPolicies
+	if policy.Proposal.Kind != pricingpolicy.KindPolicy {
+		return commands.Outcome{}, commands.Fail(commands.PermissionDenied)
+	}
+	mapping, err := r.Record(ctx.Workspace, ctx.Fields["binding"])
+	if err == nil && mapping.Proposal.Kind != pricingpolicy.KindBinding {
+		err = pricingpolicy.ErrNotFound
+	}
+	if err != nil {
+		return commands.Outcome{}, pricingPolicyError(err)
+	}
+	if mapping.Proposal.Spec.Scope != policy.Proposal.Spec.Scope {
+		return commands.Outcome{}, commands.Fail(commands.EvidenceStale)
+	}
+	reviews := s.inputReviews
+	if reviews == nil || reviews.producer != p {
+		return commands.Outcome{}, commands.Fail(commands.UnsupportedCapability)
+	}
+	review, err := reviews.registry.Record(ctx.Workspace, ctx.Fields["input_review"])
+	if err != nil {
+		return commands.Outcome{}, inputReviewError(err)
+	}
+	held := reviews.bindings[[2]string{ctx.Workspace, review.Evidence.Run}]
+	if held == nil {
+		return commands.Outcome{}, commands.Fail(commands.PrerequisiteFailed)
+	}
+	owned, use, err := s.billingCapture(ctx.Workspace, ctx.Target, policy, mapping, held.SourceRun)
+	var candidate chargeCandidate
+	if err == nil {
+		input, failure := s.eligibleCaptureInput(ctx, owned, policy)
+		if failure != nil {
+			return commands.Outcome{}, failure
+		}
+		candidate, err = p.captureBillingLocked(r, owned.Scope, ctx.Fields["policy"], ctx.Fields["policy_digest"], ctx.User, owned.SourceRun, ctx.Target, owned.Binding, input, ctx.User, "", use)
+	}
+	if err != nil {
+		var refused *billingRefusal
+		if errors.As(err, &refused) {
+			s.log.Info("billing_capture_refused", "code", string(refused.code), "reasons", strings.Join(refused.reasons, ","), "candidate", ctx.Target, "user", ctx.User)
+		}
+		return commands.Outcome{}, billingError(err)
+	}
+	fields := map[string]string{"mode": "synthetic", "candidate": ctx.Target, "digest": candidate.Digest, "receipt": "historical_capture", "schema": candidate.Envelope.Schema,
+		"binding": use.Binding.ID, "binding_version": strconv.Itoa(use.Binding.Number), "binding_digest": use.Binding.Digest, "run": use.Run}
+	if err := notSoldFields(candidate.Envelope.Input, candidate.Envelope.Result, fields); err != nil {
+		return commands.Outcome{}, commands.Fail(commands.DependencyUnavailable)
+	}
+	return commands.Outcome{ResultRevision: s.Next(), BusinessState: "captured", Fields: fields}, nil
+}
+
+func (s *Server) billingCapture(workspace, candidate string, policy, mapping pricingpolicy.Record, run string) (candidateCaptureBinding, *chargeBindingUse, error) {
+	p := s.chargeProducer
+	r := p.pricingPolicies
+	scope := policy.Proposal.Spec.Scope
+	links, err := r.Links(workspace)
+	if err != nil {
+		return candidateCaptureBinding{}, nil, err
+	}
+	var found []pricingpolicy.BindingLink
+	for _, link := range links {
+		if link.Scope == scope && link.Run == run {
+			found = append(found, link)
+		}
+	}
+	if len(found) != 1 {
+		return candidateCaptureBinding{}, nil, billingRefused(billingLink)
+	}
+	link := found[0]
+	if link.Binding.ID != mapping.Proposal.ID {
+		return candidateCaptureBinding{}, nil, pricingpolicy.ErrConflict
+	}
+	inForce, err := r.Binding(scope, link.From, link.To)
+	if errors.Is(err, pricingpolicy.ErrNotFound) || err == nil && (inForce.Proposal.ID != link.Binding.ID || inForce.Digest != link.Binding.Digest || inForce.Proposal.Binding == nil) {
+		return candidateCaptureBinding{}, nil, billingRefused(billingInForce)
+	}
+	if err != nil {
+		return candidateCaptureBinding{}, nil, err
+	}
+	if err := s.billingPeriod(scope, link.From, link.To); err != nil {
+		return candidateCaptureBinding{}, nil, err
+	}
+	m := *inForce.Proposal.Binding
+	if err := p.singleRun(workspace, m, link); err != nil {
+		return candidateCaptureBinding{}, nil, err
+	}
+	from, last := link.From.UTC().Format(time.DateOnly), link.To.UTC().AddDate(0, 0, -1).Format(time.DateOnly)
+	live, err := p.candidates.live(workspace, scope.Contract, "", from, last, []string{candidate}, nil, r)
+	if err != nil {
+		return candidateCaptureBinding{}, nil, err
+	}
+	if live {
+		return candidateCaptureBinding{}, nil, &billingRefusal{code: commands.RevisionConflict}
+	}
+	terms := policy.Proposal.Spec.Policy
+	if m.Outcome != "" && len(terms.Sellable) == 0 {
+		return candidateCaptureBinding{}, nil, billingRefused(billingSellable)
+	}
+	if quantum, ok := s.pricingGuards().Quanta[terms.Currency]; !ok || quantum != terms.Quantum {
+		return candidateCaptureBinding{}, nil, billingRefused(billingQuanta)
+	}
+	if t := policy.Proposal.Template; t != nil {
+		template, err := r.Record(workspace, t.ID)
+		if err != nil || template.State == pricingpolicy.Revoked || template.Digest != t.Digest {
+			return candidateCaptureBinding{}, nil, billingRefused(billingTemplate)
+		}
+	}
+	view, err := p.normal.Run(workspace, run)
+	if err != nil {
+		return candidateCaptureBinding{}, nil, err
+	}
+	revision, err := strconv.ParseUint(m.MappingRevision, 10, 64)
+	if err != nil || strconv.FormatUint(revision, 10) != m.MappingRevision || m.Fields["class"] == "" {
+		return candidateCaptureBinding{}, nil, billingRefused(billingFields)
+	}
+	var classes []normalizedClass
+	for value, class := range m.Classes {
+		classes = append(classes, normalizedClass{Source: value, Class: class})
+	}
+	sort.Slice(classes, func(i, j int) bool { return classes[i].Source < classes[j].Source })
+	for name := range m.Fields {
+		if !billingFieldNames[name] {
+			return candidateCaptureBinding{}, nil, billingRefused(billingFields)
+		}
+	}
+	target := policy.Proposal.Target
+	b := normalizedBinding{SourceMode: "synthetic", SourceVersion: m.SourceVersion, ID: inForce.Proposal.ID, Version: strconv.Itoa(inForce.Proposal.Number), Provider: m.Provider, Scope: link.Account,
+		Period: view.Spec.Input.Period, MappingRevision: revision, Contract: scope.Contract, ContractRevision: target.ContractRevision, BillingProfile: scope.BillingProfile, BillingRevision: target.BillingRevision,
+		From: from, To: last, Class: m.Fields["class"], Classes: classes, Quantity: m.Fields["quantity"], SKU: m.Fields["sku"], Service: m.Fields["service"], Group: m.Fields["group"], Usage: m.Usage, Outcome: m.Outcome}
+	use := &chargeBindingUse{Binding: link.Binding, Run: run, Account: link.Account, From: from, To: link.To.UTC().Format(time.DateOnly)}
+	return candidateCaptureBinding{Scope: scope, SourceRun: run, Binding: b}, use, nil
+}
+
+func (p *normalizedCharges) singleRun(workspace string, m pricingpolicy.BindingMapping, link pricingpolicy.BindingLink) error {
+	ids, _, err := p.normal.RunIDs(workspace)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if id == link.Run {
+			continue
+		}
+		view, err := p.normal.Run(workspace, id)
+		if err != nil {
+			return err
+		}
+		spec := view.Spec
+		if spec.Window == nil || spec.Mapping.Provider != m.Provider || spec.Mapping.Target != p.target.ID || !slices.Contains(m.Accounts, spec.Input.Scope) || !spec.Window.From.Before(link.To) || !link.From.Before(spec.Window.To) {
+			continue
+		}
+		standing, err := p.normal.Standing(workspace, id)
+		if err != nil {
+			return err
+		}
+		if standing == normalize.Counted {
+			return billingRefused(billingRuns)
+		}
+	}
+	return nil
 }

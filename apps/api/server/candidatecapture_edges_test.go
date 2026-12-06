@@ -33,13 +33,16 @@ func TestCandidateCaptureHTTPPublicationSupersession(t *testing.T) {
 	f.code(t, "old publication", policyMutate(f, maker, "capture", "old-publication", fields), 409, string(commands.EvidenceStale))
 	fields["input_review"], fields["input_digest"], fields["scope_revision"] = "next-input", next.Evidence.Digest, "2"
 	f.code(t, "same ID new evidence", policyMutate(f, maker, "capture", "old-publication", fields), 409, string(commands.EvidenceStale))
+	f.code(t, "new evidence beside the live candidate", policyMutate(f, maker, "capture", "new-publication", fields), 409, string(commands.RevisionConflict))
+	if !bytes.Equal(old.envelope, f.s.chargeProducer.candidates.records[[2]string{SampleWorkspace, "old-publication"}].envelope) {
+		t.Fatal("supersession rewrote history")
+	}
+	retireCandidate(f, "old-publication")
 	f.ok(t, "new evidence new ID", policyMutate(f, maker, "capture", "new-publication", fields), "captured", "")
+	f.s.chargeProducer.candidates.records[[2]string{SampleWorkspace, "old-publication"}] = old
 	current, err := f.s.chargeProducer.candidates.read(SampleWorkspace, "new-publication")
 	if err != nil || current.Envelope.Result.Total != "15" || current.Envelope.Input.Normalized.InputEligibility.Publication.Revision != 2 || current.Digest == old.digest {
 		t.Fatal("new publication not bound", current, err)
-	}
-	if !bytes.Equal(old.envelope, f.s.chargeProducer.candidates.records[[2]string{SampleWorkspace, "old-publication"}].envelope) {
-		t.Fatal("supersession rewrote history")
 	}
 	in := current.Envelope.Input
 	original, err := normalizedDigest(in)

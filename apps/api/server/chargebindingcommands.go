@@ -101,8 +101,14 @@ func parseChargeBinding(raw, workspace string) (pricingpolicy.Spec, pricingpolic
 	ids := []string{in.Customer, in.Entity, in.Contract, in.BillingProfile, in.Provider, in.SourceVersion, in.MappingRevision}
 	ids = append(ids, m.Accounts...)
 	for field, source := range in.Fields {
+		if !billingFieldNames[field] {
+			return spec, m, pricingpolicy.ErrInvalid
+		}
 		m.Fields[field] = source
 		ids = append(ids, field, source)
+	}
+	if m.Fields["class"] == "" {
+		return spec, m, pricingpolicy.ErrInvalid
 	}
 	for value, class := range in.Classes {
 		m.Classes[value] = rating.Class(class)
@@ -245,58 +251,6 @@ func (p *normalizedCharges) linkRun(workspace, id string) (pricingpolicy.Run, er
 		From: spec.Window.From.UTC(), To: spec.Window.To.UTC()}, nil
 }
 
-func (s *chargeCandidates) live(workspace string, scope pricingpolicy.Scope, from, to time.Time, policies *pricingpolicy.Registry) (bool, error) {
-	var priced []string
-	s.mu.Lock()
-	for key, record := range s.records {
-		if key[0] != workspace {
-			continue
-		}
-		var envelope struct {
-			Input struct {
-				From, To   string
-				Normalized struct {
-					Binding struct{ Contract, BillingProfile string }
-					Pricing *struct{ Proposal struct{ ID string } }
-				}
-			}
-		}
-		if err := json.Unmarshal(record.envelope, &envelope); err != nil {
-			s.mu.Unlock()
-			return false, err
-		}
-		in := envelope.Input
-		start, okStart := bindingDay(in.From)
-		end, okEnd := bindingDay(in.To)
-		if in.Normalized.Binding.Contract != scope.Contract || in.Normalized.Binding.BillingProfile != scope.BillingProfile {
-			continue
-		}
-		if !okStart || !okEnd {
-			s.mu.Unlock()
-			return false, errCandidateInvalid
-		}
-		if !start.Before(to) || !from.Before(end.AddDate(0, 0, 1)) {
-			continue
-		}
-		if in.Normalized.Pricing == nil {
-			s.mu.Unlock()
-			return true, nil
-		}
-		priced = append(priced, in.Normalized.Pricing.Proposal.ID)
-	}
-	s.mu.Unlock()
-	for _, id := range priced {
-		record, err := policies.Record(workspace, id)
-		if err != nil && !errors.Is(err, pricingpolicy.ErrNotFound) {
-			return false, err
-		}
-		if err != nil || record.State != pricingpolicy.Revoked {
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
 func chargeLinkError(err error) error {
 	switch {
 	case errors.Is(err, pricingpolicy.ErrConflict):
@@ -327,7 +281,17 @@ func (h pricingPolicyCommand) recordLink(ctx commands.Context, r *pricingpolicy.
 		return commands.Outcome{}, commands.Fail(commands.EvidenceStale)
 	}
 	scope := record.Proposal.Spec.Scope
-	live, err := p.candidates.live(ctx.Workspace, scope, run.From, run.To, r)
+	links, err := r.Links(ctx.Workspace)
+	if err != nil {
+		return commands.Outcome{}, pricingPolicyError(err)
+	}
+	runs := map[string]bool{}
+	for _, link := range links {
+		if link.Scope == scope && link.From.Before(run.To) && run.From.Before(link.To) {
+			runs[link.Run] = true
+		}
+	}
+	live, err := p.candidates.live(ctx.Workspace, scope.Contract, scope.BillingProfile, run.From.Format(time.DateOnly), run.To.AddDate(0, 0, -1).Format(time.DateOnly), nil, runs, r)
 	if err != nil {
 		return commands.Outcome{}, commands.Fail(commands.DependencyUnavailable)
 	}

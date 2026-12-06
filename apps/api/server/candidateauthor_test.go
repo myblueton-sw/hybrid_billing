@@ -115,7 +115,11 @@ func TestCandidateAuthorHTTPIdentityAndReplay(t *testing.T) {
 	}
 	f.code(t, "another user replay", f.call("pricing_policy.capture", string(body), checker.cookie, checker.csrf), 409, string(commands.IdempotencyConflict))
 	f.code(t, "another author same candidate", policyMutate(f, checker, "capture", "authored", fields), 409, string(commands.EvidenceStale))
+	f.code(t, "other author beside a live candidate", policyMutate(f, checker, "capture", "other-authored", fields), 409, string(commands.RevisionConflict))
+	authored := f.s.chargeProducer.candidates.records[[2]string{SampleWorkspace, "authored"}]
+	retireCandidate(f, "authored")
 	f.ok(t, "other author own candidate", policyMutate(f, checker, "capture", "other-authored", fields), "captured", "")
+	f.s.chargeProducer.candidates.records[[2]string{SampleWorkspace, "authored"}] = authored
 	for id, author := range map[string]string{"authored": SampleMember, "other-authored": SampleAdmin3} {
 		value, err := f.s.chargeProducer.candidates.read(SampleWorkspace, id)
 		if err != nil || value.Envelope.Input.Normalized.CaptureAuthor != author {

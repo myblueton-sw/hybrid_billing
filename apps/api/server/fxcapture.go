@@ -54,6 +54,7 @@ type candidateFX interface {
 	convert(in chargeInput, result rating.Result) (*fxCaptureResult, error)
 	recorded(in chargeInput, result rating.Result) (*fxCaptureResult, error)
 	current(in chargeInput) error
+	corrected(workspace, request string) string
 }
 
 type fxCandidates struct{ s *Server }

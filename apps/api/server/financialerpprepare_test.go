@@ -42,7 +42,10 @@ func explicitDocumentWorldWithRequired(t *testing.T, required string, beforeFina
 	f.must(err)
 	origin := original.Envelope.Input.Normalized
 	fields := map[string]string{"binding": origin.Binding.ID, "input_review": origin.InputEligibility.Review.ID, "input_digest": origin.InputEligibility.Review.Evidence.Digest, "scope_revision": "1", "policy": origin.Pricing.Proposal.ID, "policy_digest": origin.Pricing.Digest}
+	subject := f.s.chargeProducer.candidates.records[[2]string{SampleWorkspace, "subject-candidate"}]
+	retireCandidate(f, "subject-candidate")
 	captured := policyMutate(f, f.as(MemberLogin), "capture", "document-candidate", fields)
+	f.s.chargeProducer.candidates.records[[2]string{SampleWorkspace, "subject-candidate"}] = subject
 	f.ok(t, "explicit document candidate", captured, "captured", "")
 	requested := f.run(requester, "financial_charge.request", "document-charge", map[string]string{"candidate": "document-candidate", "digest": field(captured, "digest")})
 	f.ok(t, "document charge", requested, approvals.StatePending, "")

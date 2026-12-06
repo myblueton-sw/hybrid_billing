@@ -110,7 +110,7 @@ export default function ScreenBody({ live, screen, l, params, tab, audience, mod
       canDiscard={canLeave}
     />
   ) : liveFx && tab === "records" ? (
-    <FxRecords key={`${serviceSession?.session.workspace}:${serviceSession?.session.user}`} locale={l} params={params} onState={onState} />
+    <FxRecords key={`${serviceSession?.session.workspace}:${serviceSession?.session.user}`} locale={l} params={params} onState={onState} onSignOut={serviceSession?.signOut ?? (() => undefined)} />
   ) : liveFx ? (
     <FxRounding
       locale={l}

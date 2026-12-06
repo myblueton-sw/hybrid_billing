@@ -41,22 +41,24 @@ export const x = {
 
 const pair = (c: string, a: string) => `${c} ${a}`;
 
+function RateFacts({ rows }: { rows: [string, string][] }) {
+  return <dl className="b09-doc-facts">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd><Identifier>{v}</Identifier></dd></div>)}</dl>;
+}
+
 export function AppliedRate({ l, header, fx, state }: { l: Locale; header: ContextHeader; fx: FXHeader; state: Loaded<Snapshot> }) {
+  const r = fx.rate, from = fx.source_currency, to = header.currency;
+  if (r) {
+    return <RateFacts rows={[[x.sales(l), rateText(r.unit, from, r.sales_rate, to)], [x.quoted(l), rateText(r.unit, from, r.quoted_rate, to)], [x.dateUsed(l), r.date_used || r.month || r.date],
+      [x.policy(l), `${r.policy} v${r.version}`], [x.mode(l), r.quantum ? `${r.amount_mode} / ${r.quantum}` : r.amount_mode]]} />;
+  }
   if (state.status === "idle" || state.status === "loading") return <p role="status">{x.loading(l)}</p>;
   if (state.status === "error") return <p>{problemOf(state.error) === "denied" ? x.denied(l) : x.failed(l)}</p>;
   const found = appliedEntry(state.value, fx.source_currency, header.currency, header.customer);
   if (found.state === "several") return <p role="status">{x.several(l, found.count)}</p>;
   if (found.state === "none") return <p role="alert">{x.none(l)}</p>;
   const e = found.entry;
-  return (
-    <dl className="b09-doc-facts">
-      <div><dt>{x.sales(l)}</dt><dd><Identifier>{rateText(e.unit, e.need.source, e.salesRate, e.need.target)}</Identifier></dd></div>
-      <div><dt>{x.quoted(l)}</dt><dd><Identifier>{rateText(e.unit, e.need.source, e.quotedRate, e.need.target)}</Identifier></dd></div>
-      <div><dt>{x.dateUsed(l)}</dt><dd><Identifier>{e.dateUsed}</Identifier></dd></div>
-      <div><dt>{x.policy(l)}</dt><dd><Identifier>{`${e.policy} v${e.version}`}</Identifier></dd></div>
-      <div><dt>{x.mode(l)}</dt><dd><Identifier>{e.quantum ? `${e.amountMode} / ${e.quantum}` : e.amountMode}</Identifier></dd></div>
-    </dl>
-  );
+  return <RateFacts rows={[[x.sales(l), rateText(e.unit, e.need.source, e.salesRate, e.need.target)], [x.quoted(l), rateText(e.unit, e.need.source, e.quotedRate, e.need.target)],
+    [x.dateUsed(l), e.dateUsed], [x.policy(l), `${e.policy} v${e.version}`], [x.mode(l), e.quantum ? `${e.amountMode} / ${e.quantum}` : e.amountMode]]} />;
 }
 
 export function ConversionFacts({ l, header, fx, applied }: { l: Locale; header: ContextHeader; fx: FXHeader; applied: Loaded<Snapshot> }) {
@@ -110,6 +112,6 @@ export default function FXFacts({ l, header }: { l: Locale; header: ContextHeade
   const api = useAdminClient();
   const reads = useMemo(() => fxReads(api), [api]);
   const fx = header.fx;
-  const [applied] = useDetail<Snapshot>(fx ? fx.snapshot : null, () => reads.snapshot(fx!.snapshot));
+  const [applied] = useDetail<Snapshot>(fx && !fx.rate ? fx.snapshot : null, () => reads.snapshot(fx!.snapshot));
   return fx ? <ConversionFacts l={l} header={header} fx={fx} applied={applied} /> : null;
 }

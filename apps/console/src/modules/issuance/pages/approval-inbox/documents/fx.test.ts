@@ -46,3 +46,20 @@ test("a converted context loads its lines with source, converted and fee amounts
   assert.equal(c.header.fx?.source_currency, "USD");
   assert.deepEqual([c.lines[0].source_amount, c.lines[0].converted_amount, c.lines[0].fee], ["900.00", "1215000", "45"]);
 });
+
+const rate = () => ({ level: "customer", policy: "usd-krw", version: 4, method: "dated", date: "2026-11-30", date_used: "2026-11-28", month: "", quoted_rate: "1350.50", unit: 1,
+  sales_rate: "1364.0050", fee: "0.001", quantum: "1", amount_mode: "half_up" });
+
+test("a converted header may carry the applied rate exactly as the server states it", () => {
+  const h = headerOf(JSON.stringify({ ...base(), fx: { ...fx(), rate: rate() } }), "workspace");
+  assert.equal(h.fx?.rate?.sales_rate, "1364.0050");
+  assert.equal(h.fx?.rate?.version, 4);
+});
+
+for (const [name, change] of [
+  ["float rate", { sales_rate: 1364.005 }], ["text version", { version: "4" }], ["zero unit", { unit: 0 }], ["extra member", { spread: "0.01" }], ["exponent rate", { quoted_rate: "1.35e3" }],
+] as const) {
+  test(`an applied rate with ${name} is refused`, () => {
+    assert.throws(() => headerOf(JSON.stringify({ ...base(), fx: { ...fx(), rate: { ...rate(), ...change } } }), "workspace"));
+  });
+}

@@ -19,7 +19,7 @@ export type PreservationCommand =
 
 export const twoPerson: ReadonlySet<string> = new Set<PreservationCommand>(["preservation.propose_release", "preservation.purge", "preservation.delete_artifact", "preservation.propose_shorten"]);
 
-export const destructive: ReadonlySet<string> = new Set(["preservation.purge", "preservation.delete_artifact", "intake.source_abandon", "normalization.normalization_abandon", "normalization.normalization_discard"]);
+export const destructive: ReadonlySet<string> = new Set(["fx.policy_withdraw", "fx.snapshot_withdraw", "preservation.purge", "preservation.delete_artifact", "intake.source_abandon", "normalization.normalization_abandon", "normalization.normalization_discard"]);
 
 export function mutating(command: string): boolean {
   return command !== "preservation.reproduce";

@@ -1,7 +1,7 @@
 ---
 type: Design
-title: HYB-209 step 10a, the FX read screens and the converted document facts
-description: Designs and records the first part of step 10, read-only FX records under B05 (status and settings, rates, fetches, policies, snapshots and accounting postings) and the conversion facts with the applied rate in the B09 document context; carries the 9d H2 and 9c P4 conditions and leaves the command screens to step 10b.
+title: HYB-209 step 10, the FX read and command screens and the converted document facts
+description: Designs and records the first part of step 10, read-only FX records under B05 (status and settings, rates, fetches, policies, snapshots and accounting postings) and the conversion facts with the applied rate in the B09 document context; carries the 9d H2 and 9c P4 conditions; step 10b adds the FX command forms, the calendar view and settings changes, and B09 reads the server-stated applied rate first.
 status: draft
 ticket: HYB-209
 updated: 2026-12-06
@@ -10,6 +10,10 @@ sources:
   - resource: design.md
   - resource: review.md
   - resource: ../../../apps/api/server/fxreads.go
+  - resource: ../../../apps/api/server/fxcommands.go
+  - resource: ../../../apps/api/server/fxapproval.go
+  - resource: ../../../apps/api/server/fxsnapshot.go
+  - resource: ../../../apps/api/server/fxsettings.go
   - resource: ../../../apps/api/server/fxrecheck.go
   - resource: ../../../apps/api/server/fxposting.go
   - resource: ../../../apps/api/server/fxdocument.go
@@ -19,7 +23,7 @@ sources:
   - resource: ../../ui/terminology/product-glossary.md
 ---
 
-# HYB-209 step 10a design
+# HYB-209 step 10 design
 
 ## 1. Scope and split
 
@@ -28,7 +32,7 @@ Design 7.6 asks step 10 for screens of observations with fetch outcomes, calenda
 | Part | Content | State |
 | --- | --- | --- |
 | 10a (this change) | Read-only FX records under B05; the conversion facts and applied rate in the B09 document context | Implemented |
-| 10b | Command forms: observation record, approve and void; calendar record and approve; feed configure and run; policy record, request, approve, reject, activate and withdraw; snapshot prepare, request, approve, reject, release, check and withdraw; posting record; quanta and offset settings; the calendar read view | Not started |
+| 10b | Command forms: observation record, approve and void; calendar record and approve; feed configure and run; policy record, request, approve, reject, activate and withdraw; snapshot prepare, request, approve, reject, release, check and withdraw; posting record; quanta and offset settings; the calendar read view | Implemented except posting record (section 11) |
 | 10c | The B05, B08 and O03 specifications (U3) after the `ui-designer` composition | Not started |
 
 No server file changes. Every read used here exists at `main` `b034800a`.
@@ -122,8 +126,14 @@ Sources were found by web search on 2026-12-06; page layouts were not inspected 
 
 | No. | Item | Owner of the next step |
 | --- | --- | --- |
-| S1 | H2 is met by a client join; the server header does not name the conversion request. HYB-481 step 6 (not merged) adds an `fx.rate` header member when every line shares one rate. Once it merges, B09 reads `fx.rate` first, which also serves view_cost readers, and keeps the snapshot pick only as a fallback. 10a does not depend on it. | HYB-481 step 6, then a B09 follow-up |
-| S2 | Command screens, the calendar view and settings changes | 10b |
+| S1 | Closed in 10b: B09 reads `fx.rate` first and keeps the snapshot pick as a fallback. Original note: H2 is met by a client join; the server header does not name the conversion request. HYB-481 step 6 (not merged) adds an `fx.rate` header member when every line shares one rate. Once it merges, B09 reads `fx.rate` first, which also serves view_cost readers, and keeps the snapshot pick only as a fallback. 10a does not depend on it. | HYB-481 step 6, then a B09 follow-up |
+| S2 | Command screens, the calendar view and settings changes | Done in 10b, except `fx.posting_record` (S6) |
+| S6 | `fx.posting_record` has no form; postings are recorded by the issuance flow and the brief did not list it | A later step if the owner wants a manual form |
+| S7 | The policy and snapshot reads expose `request.requester` but not the approval request state, so the approver and activator both see their buttons until the server answers; the server refuses activation or release before approval with `prerequisite_failed` and the screen says to obtain approval first | Server read follow-up |
+| S8 | FX commands declare no `x-reasons`, so `prerequisite_failed` carries no reason (for example `requester_revoked`); the screen gives one next action per command group that names the possible causes | Server follow-up if finer reasons are wanted |
+| S9 | The calendar view opens one calendar by ID; there is no calendar list read | Server read follow-up |
+| S10 | Weekend days, holidays, conversion requests, currency pairs and amount rounding increments are typed as comma-separated text with format hints; structured editors (weekday checkboxes, date and row pickers) would remove format errors | A later console step |
+| S11 | No read returns the current rate feed setting, so the feed form says it replaces the current setting but cannot show it | Server read follow-up |
 | S3 | `ui-designer` composition, rendered review in en, ko and ar at desktop and mobile, and owner screen acceptance | 10c and the owner |
 | S4 | Technical-writing and native-language review of the new copy | TW |
 | S5 | Screen-review items for `B05:records:*` and `B09:documents:fx` are not yet in a screen specification | 10c |
@@ -157,4 +167,78 @@ The glossary entries are AI-drafted; the Korean and Arabic terms were not resear
   - technical-writing review of the Korean term family: 행 반올림 차이 versus 행별 금액 처리 차이;
   - native-language review of the KO and AR copy;
   - rendered checks;
+  - owner screen acceptance.
+
+## 11. Step 10b, the FX command screens
+
+**Scope.** 23 of the 24 `fx.*` commands from `fxcommands.go`, each sent through the shared `CommandPanel` with target `fx`, a rationale and step-up handled by the client. The expected revision is read from `GET /installation`, which every signed-in session may read; the FX reads do not return a revision.
+
+| Place | Commands |
+| --- | --- |
+| Exchange rates | Record a rate (new key, with Insert example); in a rate detail, record the next revision, approve, void, approve the void |
+| Rate policies | New policy or version; in a policy detail, the latest version's request approval, approve, reject, activate and withdraw, then record the next version with the attributes prefilled |
+| Rate snapshots | Prepare (conversion requests with Insert example); in a snapshot detail, check, request approval, approve, reject, release and withdraw |
+| Business-day calendars (new view) | Open by ID; revision table; record the next revision; approve the latest |
+| Status and settings | Amount rounding increments, rate day offset, rate feed configure and fetch now |
+
+**Decisions.**
+
+- Every action block states the rights it needs before its buttons. An action that the current user may not take because they authored, recorded, prepared or requested the record stays visible with `aria-disabled` and `aria-describedby` naming the second-person rule.
+- The proposer's request note says a second person with Approve FX changes approves and someone other than the proposer activates or releases. The approver sees the full version or snapshot values, the author and requester and the full fingerprint above the panel, read-only, before and during confirmation; approval is bound to that digest.
+- The rate method and purpose are chosen before the policy form because they decide its fields. Fields follow `validVersion`: fixed asks unit, value, evidence and direct or inverse construction; dated and monthly average ask source, series, construction, pivot, rule or month and averaging, and calendar; ended and default allowed ask nothing more. An accounting purpose fixes spread and fee at 0 instead of asking.
+- Insert example values come from accepted server test fixtures: `fxManual`, `fxCalendarFields`, `fxPolicyFields`, `fxBillingNeed`, the feed plan in `fxfetch_test.go`, and the quanta and offset tests. They replace the draft and are labelled as examples.
+- Client checks mirror the server where it is cheap (dates, currency codes, positive decimals, unit and quantum sets, weekend, holidays, needs, pairs, quanta and offset ranges); the server remains authoritative.
+- B09 reads `fx.rate` from the document context first. The header parser accepts an optional `rate` member with its exact 13 keys, integer version and unit and exact decimal rates; without it, B09 keeps the 10a snapshot pick.
+- The calendars count on the status view is now a link to the calendar view.
+
+**Refusal mapping.** Every code maps to a next action in en, ko and ar; `prerequisite_failed` and `self_approval_denied` are worded per group (rate, calendar, policy, snapshot, feed, settings).
+
+| Code | Next action |
+| --- | --- |
+| self_approval_denied | A second person with the named right approves; someone else activates or releases |
+| evidence_stale | Reopen the record; the requester asks again; the form closes for resend |
+| revision_conflict | Reopen and use the next revision or version number |
+| prerequisite_failed | Per group: deviation or limit for rates; approval missing, requester lost the right or no approval rule for policies; mixed or unapproved feed, journal room or approval missing for snapshots; no provider for the feed |
+| invalid_stage | Reopen to see the state |
+| invalid_request | Check values; fields the server names are marked |
+| permission_denied | Names the right to ask for |
+| unsupported_capability | Release is off while the provider is off or owner decisions are pending (R26) |
+| limit_exceeded, not_found, dependency_unavailable, rate_limited | Fewer items; reopen the list; check Status and settings; wait and resend |
+
+**Tests.** `command-model.test.ts` checks the rights of all 24 commands against the server map, every refusal code in every group and language, the second-person gates for policies, snapshots, rates and calendars, and the field rules against the server fixtures. `actions.test.tsx` checks the proposer's explained, not removed, buttons, the approver's read-only values, the release note, the accounting policy shape, settings with rights first, the calendars link, and B09 reading `fx.rate`. `fx.test.ts` adds the `rate` member and five malformed variants.
+
+**Open.** `ui-designer` review of 10b, rendered checks, technical-writing and native-language review of the new copy, and owner screen acceptance.
+
+## 12. 10b ui-designer review outcome
+
+The `ui-designer` reviewed `48cccefb` (source, no render) and returned CHANGES REQUIRED. All findings were corrected in one pass and amended into the step 10b commit.
+
+| Finding | Class | Resolution |
+| --- | --- | --- |
+| Raw spacing values in `fx-records.css`; Open button aligned to the hint | Blocking | Fixed: `--space-12`, `--space-16` and `--space-24`; the lookup puts input and Open in one row and the hint below |
+| Withdrawals not marked destructive; void had the generic draft note | Blocking | Fixed: `fx.policy_withdraw` and `fx.snapshot_withdraw` added to the shared `destructive` set; a void note in en, ko and ar |
+| Accounting hint | Blocking | Fixed: "Accounting rates use no spread and no fee; both are recorded as 0." in three languages |
+| Terminology | Blocking | Fixed: "Rate date time zone" for the overview and the command, the field labelled "(minutes from UTC)"; Arabic وحدة تقريب المبلغ; Korean 환율 제공기관; Arabic نوع المصدر |
+| Buttons grouped by right | Non-blocking | Fixed: each group starts with its right; withdrawal is the last group |
+| Next-version block | Non-blocking | Fixed: own heading "Record the next version"; method and values start from the latest version; policy, scope, pair and purpose are fixed and shown as facts |
+| Approver notes | Non-blocking | Fixed: rate, void and calendar approval notes; void approval shows who voided, the reason and when |
+| Disabled buttons | Non-blocking | Fixed: `--text-muted` at full opacity |
+| Activate gated on `Version.approval` | Non-blocking | Deviation: the server fills `approval` only when activation executes, so it cannot gate activation; S7 stays |
+| Current rate feed | Non-blocking | Partial: no read returns the feed setting (S11); the form says setting it replaces the current feed. "Wakes" removed from the fetch note |
+| Calendar view | Non-blocking | Fixed: "Evidence reference" column, weekday names, Close on the not-found section; structured editors recorded as S10 |
+| "check column" wording | Non-blocking | Fixed: "Deviation check column" / 편차 확인 열 / عمود فحص الانحراف |
+| Korean first person in the self reason | Non-blocking | Fixed: the reasons name the author, requester or preparer instead of 내가 |
+
+Open: rendered checks, technical-writing and native-language review of the new copy, and owner screen acceptance.
+
+## 13. 10b re-review outcome
+
+- **Scope:** bounded ui-designer re-review of commit fd02813c.
+- **Outcome:** PASS. All four blocking findings and the non-blocking items are fixed.
+- **Accepted deviations:** S7 and S11. Both need a server read follow-up.
+- **Root follow-up fix:** the next-version form now remounts when the latest version changes, so its method is prefilled from the current version.
+- **Still open:**
+  - S10 structured editors;
+  - rendered checks;
+  - native-language and technical-writing review;
   - owner screen acceptance.

@@ -12,6 +12,7 @@ const viewWords: Record<View, W> = {
   policies: ["Rate policies", "환율 정책", "سياسات الأسعار"],
   snapshots: ["Rate snapshots", "환율 스냅샷", "لقطات الأسعار"],
   postings: ["Accounting posting intents", "회계 전기 의도", "قصود القيود المحاسبية"],
+  calendars: ["Business-day calendars", "영업일 달력", "تقاويم أيام العمل"],
 };
 
 const stateWords: Record<string, W> = {
@@ -48,6 +49,29 @@ const stateWords: Record<string, W> = {
   customer: ["Customer", "고객", "العميل"],
   contract: ["Contract", "계약", "العقد"],
   msp: ["Installation default", "설치 기본값", "الافتراضي للتثبيت"],
+  approval_requested: ["Approval requested", "승인 요청됨", "طُلب الاعتماد"],
+  approved: ["Approved", "승인됨", "معتمد"],
+  rejected: ["Rejected", "반려됨", "مرفوض"],
+  woken: ["Fetch started", "수집 시작됨", "بدأ الجلب"],
+  manual: ["Entered by hand", "직접 입력", "مُدخل يدويًا"],
+  file: ["From a file", "파일에서", "من ملف"],
+  mistake: ["Mistake", "오류", "خطأ"],
+  duplicate: ["Duplicate", "중복", "مكرر"],
+  source_withdrew: ["Source withdrew it", "출처가 철회함", "سحبه المصدر"],
+  replaced: ["Replaced", "대체됨", "مستبدل"],
+  stopped: ["Stopped", "중단", "متوقف"],
+  incorrect_amount: ["Incorrect amount", "금액 오류", "مبلغ غير صحيح"],
+  missing_evidence: ["Missing evidence", "근거 누락", "دليل مفقود"],
+  policy_violation: ["Policy violation", "정책 위반", "مخالفة السياسة"],
+  other: ["Other", "기타", "أخرى"],
+  direct: ["Direct", "직접", "مباشر"],
+  inverse: ["Inverse", "역수", "معكوس"],
+  cross: ["Cross via a pivot", "교차(기준 통화 경유)", "متقاطع عبر وسيط"],
+  hold: ["Hold until recorded", "기록될 때까지 보류", "التعليق حتى التسجيل"],
+  previous_business_day: ["Previous business day", "직전 영업일", "يوم العمل السابق"],
+  same_month: ["Same month", "같은 달", "الشهر نفسه"],
+  previous_month: ["Previous month", "전월", "الشهر السابق"],
+  arithmetic_mean_of_business_days: ["Mean of business days", "영업일 평균", "متوسط أيام العمل"],
 };
 
 const problemWords: Record<Problem, W> = {
@@ -67,6 +91,7 @@ const emptyWords: Record<View, W> = {
   fetches: ["No fetches are recorded. With the rate provider off nothing is fetched; check Status and settings.", "기록된 수집이 없습니다. 환율 제공기관이 꺼져 있으면 수집하지 않습니다. 상태·설정을 확인하세요.", "لا توجد عمليات جلب مسجّلة. لا يُجلب شيء عندما يكون مزوّد الأسعار متوقفًا؛ افحص الحالة والإعدادات."],
   policies: ["No rate policies are recorded. Charges in another currency hold until a policy is recorded and approved by a second person.", "기록된 환율 정책이 없습니다. 정책이 기록되고 다른 한 사람이 승인할 때까지 다른 통화의 청구는 보류됩니다.", "لا توجد سياسات أسعار مسجّلة. تبقى الرسوم بعملة أخرى معلّقة حتى تُسجّل سياسة ويعتمدها شخص ثانٍ."],
   snapshots: ["No rate snapshots are prepared. Charges in another currency need a released snapshot; check Rate policies first.", "준비된 환율 스냅샷이 없습니다. 다른 통화의 청구에는 배포된 스냅샷이 필요합니다. 먼저 환율 정책을 확인하세요.", "لا توجد لقطات أسعار مُعدّة. تحتاج الرسوم بعملة أخرى إلى لقطة مُصدرة؛ افحص سياسات الأسعار أولًا."],
+  calendars: ["Open a calendar by its ID to see its revisions.", "ID로 달력을 열면 개정 이력을 볼 수 있습니다.", "افتح تقويمًا بمعرّفه لرؤية مراجعاته."],
   postings: ["No posting intents are recorded. An intent is recorded after the ERP final approval with a released accounting snapshot and a books currency.", "기록된 전기 의도가 없습니다. 전기 의도는 ERP 최종 승인 뒤 배포된 회계 스냅샷과 장부 통화가 있을 때 기록됩니다.", "لا توجد قصود قيود مسجّلة. يُسجّل القصد بعد الاعتماد النهائي في ERP مع لقطة محاسبية مُصدرة وعملة دفاتر."],
 };
 
@@ -79,7 +104,7 @@ export const f = {
   openView: (l: Locale, label: string) => t(l, `Open ${label}`, `${label} 열기`, `فتح ${label}`),
   title: (l: Locale) => t(l, "FX records", "환율 운영 기록", "سجلات الصرف"),
   lead: (l: Locale) => t(l, "Read the exchange rates, policies and snapshots the server uses to convert charges, and the accounting postings it recorded. Amounts are shown exactly as recorded.", "서버가 청구 금액 환산에 쓰는 환율·정책·스냅샷과 기록한 회계 전기 의도를 조회합니다. 금액은 기록된 그대로 표시합니다.", "اقرأ أسعار الصرف والسياسات واللقطات التي يستخدمها الخادم لتحويل الرسوم، وقيود المحاسبة التي سجّلها. تُعرض المبالغ كما سُجّلت تمامًا."),
-  rights: (l: Locale) => t(l, "You can read these records as an installation administrator. Recording, approving and releasing rates, policies and snapshots is not available on this screen yet; each change needs a second person.", "설치 관리자로서 이 기록을 조회할 수 있습니다. 환율·정책·스냅샷의 기록·승인·배포는 아직 이 화면에서 할 수 없으며, 모든 변경에는 다른 한 사람의 승인이 필요합니다.", "يمكنك قراءة هذه السجلات بصفتك مسؤول تثبيت. تسجيل الأسعار والسياسات واللقطات واعتمادها وإصدارها غير متاح في هذه الشاشة بعد؛ ويحتاج كل تغيير إلى شخص ثانٍ."),
+  rights: (l: Locale) => t(l, "You can read these records as an installation administrator. Each action names the FX right it needs. A rate, calendar, policy or snapshot change takes effect only after a second person approves it.", "설치 관리자로서 이 기록을 조회할 수 있습니다. 각 작업에 필요한 환율 권한이 함께 표시됩니다. 환율·달력·정책·스냅샷 변경은 다른 한 사람이 승인해야 효력이 생깁니다.", "يمكنك قراءة هذه السجلات بصفتك مسؤول تثبيت. يذكر كل إجراء صلاحية الصرف التي يحتاجها. لا يسري أي تغيير على سعر أو تقويم أو سياسة أو لقطة إلا بعد اعتماد شخص ثانٍ."),
   sections: (l: Locale) => t(l, "FX record views", "환율 기록 보기", "عروض سجلات الصرف"),
   loading: (l: Locale) => t(l, "Loading…", "불러오는 중…", "جارٍ التحميل…"),
   open: (l: Locale) => t(l, "Open", "열기", "فتح"),
@@ -120,6 +145,7 @@ export const f = {
   colQuoteMode: (l: Locale) => t(l, "Rate rounding", "환율 반올림", "تقريب السعر"),
   withdrawnBy: (l: Locale, who: string) => t(l, `Withdrawn by ${who}`, `${who} 철회`, `سحبه ${who}`),
   approvedBy: (l: Locale, who: string) => t(l, `Approved by ${who}`, `${who} 승인`, `اعتمده ${who}`),
+  latestVersion: (l: Locale, v: number) => t(l, `Latest version v${v}`, `최신 버전 v${v}`, `أحدث إصدار v${v}`),
   requested: (l: Locale) => t(l, "Approval requested", "승인 요청됨", "طُلب الاعتماد"),
   colSnapshot: (l: Locale) => t(l, "Snapshot", "스냅샷", "اللقطة"),
   colDigest: (l: Locale) => t(l, "Digest", "다이제스트", "البصمة"),
@@ -160,7 +186,6 @@ export const f = {
   countSnapshots: (l: Locale) => t(l, "Snapshots", "스냅샷", "اللقطات"),
   countReleased: (l: Locale) => t(l, "Released", "배포됨", "المُصدرة"),
   countPending: (l: Locale) => t(l, "Recheck pending", "재확인 대기", "بانتظار إعادة الفحص"),
-  settingsLater: (l: Locale) => t(l, "Changing these settings is not available on this screen yet. An installation administrator changes them through the server settings.", "이 설정은 아직 이 화면에서 바꿀 수 없습니다. 설치 관리자가 서버 설정으로 변경합니다.", "تغيير هذه الإعدادات غير متاح في هذه الشاشة بعد. يغيّرها مسؤول التثبيت عبر إعدادات الخادم."),
   booksElsewhere: (l: Locale) => t(l, "The books currency is shown on each accounting posting.", "장부 통화는 각 회계 전기 의도에 표시됩니다.", "تظهر عملة الدفاتر في كل قيد محاسبي."),
   stoppedLead: (l: Locale) => t(l, "FX journal stopped", "환율 저널 중지됨", "توقف سجل الصرف"),
   stoppedNote: (l: Locale) => t(l, "The FX journal stopped after a failed write. Every FX change and read is refused until an operator checks storage and restarts the server.", "환율 저널 쓰기가 실패해 중지되었습니다. 운영자가 저장소를 확인하고 서버를 다시 시작할 때까지 모든 환율 변경과 조회가 거절됩니다.", "توقف سجل الصرف بعد فشل كتابة. تُرفض كل تغييرات الصرف وقراءاته حتى يفحص المشغّل التخزين ويعيد تشغيل الخادم."),

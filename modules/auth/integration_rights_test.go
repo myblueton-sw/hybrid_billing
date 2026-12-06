@@ -12,7 +12,7 @@ func TestIntegrationRightsAreSeparateFromEveryOtherRight(t *testing.T) {
 		t.Fatal(err)
 	}
 	all := append(append(append(append(append(append(append(append(append([]Action{AdministerInstallation, RevokeAccessInBulk}, trustRights...), IntegrationRights()...), JobRights()...), ConnectorRights()...), IntakeRights()...), NormalizeRights()...), ReconcileRights()...), ContractRights()...), VMHistoryRights()...)
-	all = append(append(all, FormulaRights()...), FXRights()...)
+	all = append(append(append(all, FormulaRights()...), FXRights()...), ClaimRights()...)
 	for _, right := range all {
 		f.clientGrant(string(right)+"-app", termsFor(right, "w1"))
 	}
@@ -32,7 +32,7 @@ func TestIntegrationRightsAreSeparateFromEveryOtherRight(t *testing.T) {
 			}
 		}
 	}
-	for _, right := range append(append(append(append(append(append(append(append(append(IntegrationRights(), JobRights()...), ConnectorRights()...), IntakeRights()...), NormalizeRights()...), ReconcileRights()...), ContractRights()...), VMHistoryRights()...), FormulaRights()...), FXRights()...) {
+	for _, right := range append(append(append(append(append(append(append(append(append(append(IntegrationRights(), JobRights()...), ConnectorRights()...), IntakeRights()...), NormalizeRights()...), ReconcileRights()...), ContractRights()...), VMHistoryRights()...), FormulaRights()...), FXRights()...), ClaimRights()...) {
 		if err := f.AddGrant(Grant{ID: "robot-" + string(right), SubjectID: "robot", Terms: termsFor(right, "w1"), Validity: always}); err == nil {
 			t.Errorf("a service subject received %s", right)
 		}

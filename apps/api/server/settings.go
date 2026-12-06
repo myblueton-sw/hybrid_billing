@@ -248,6 +248,17 @@ type AccessSettings struct {
 	RatingDiscounts          int
 	PricingJournalMiB        int
 	PricingJournalReserveMiB int
+
+	ClaimsContracts         int
+	ClaimsApplications      int
+	ClaimsSources           int
+	ClaimsReversals         int
+	ClaimsBatch             int
+	ClaimsHolds             int
+	ClaimsDismissals        int
+	ClaimsWorkspaces        int
+	ClaimsJournalMiB        int
+	ClaimsJournalReserveMiB int
 }
 
 type AccessSetting struct {
@@ -355,7 +366,7 @@ func CredentialSettingList() []AccessSetting {
 }
 
 func settingGroups() [][]AccessSetting {
-	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings, erpSettings, evidenceSettings, connectorSettings, intakeSettings, normalizeSettings, sourceRoleSettings, reconcileSettings, vmhistorySettings, energyUseSettings, contractSettings, fxSettings, formulaSettings, pricingSettings}
+	return [][]AccessSetting{accessSettings, identitySettings, targetListSettings, userSettings, historySettings, sessionQuerySettings, sessionSelectionSettings, serviceDeclarationSettings, serviceQuerySettings, credentialSettings, jobSettings, eventSettings, erpSettings, evidenceSettings, connectorSettings, intakeSettings, normalizeSettings, sourceRoleSettings, reconcileSettings, vmhistorySettings, energyUseSettings, contractSettings, fxSettings, formulaSettings, pricingSettings, claimsSettings}
 }
 
 func allSettings() []AccessSetting {
@@ -453,6 +464,9 @@ func (s AccessSettings) validate() error {
 	if name := s.pricingError(); name != "" {
 		return settingError(name)
 	}
+	if name := s.claimsError(); name != "" {
+		return settingError(name)
+	}
 	switch {
 	case s.SessionRecordBudget < 1+3*s.SessionSelectionTargets:
 		return settingError("session_record_references")
@@ -530,7 +544,12 @@ var settingNotes = map[string]string{
 	"org_hierarchy_depth":                 "; ancestors on a dated hierarchy chain; 2 allows account → unit → legal entity and refuses account → unit → unit → legal entity",
 }
 
-func SettingNote(name string) string { return settingNotes[name] }
+func SettingNote(name string) string {
+	if note, ok := claimsNotes[name]; ok {
+		return note
+	}
+	return settingNotes[name]
+}
 
 func (s AccessSettings) limits() accesschange.Limits {
 	return accesschange.Limits{Lifetime: time.Duration(s.RequestHours) * time.Hour, PerProposer: s.PendingPerProposer, PerWorkspace: s.PendingPerWorkspace,

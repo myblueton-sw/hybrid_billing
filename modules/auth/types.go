@@ -150,6 +150,17 @@ func FXRights() []Action {
 	return []Action{MaintainFXRates, ApproveFXRates, AuthorFXPolicies, ApproveFXChanges, ActivateFX}
 }
 
+const (
+	AuthorClaimRoutes   Action = "author_claim_routes"
+	ApproveClaimChanges Action = "approve_claim_changes"
+	OperateClaims       Action = "operate_claims"
+	ViewClaims          Action = "view_claims"
+)
+
+func ClaimRights() []Action {
+	return []Action{AuthorClaimRoutes, ApproveClaimChanges, OperateClaims, ViewClaims}
+}
+
 const InstallationKind = "installation"
 
 var actions = map[Action]struct{}{
@@ -181,6 +192,7 @@ var actions = map[Action]struct{}{
 	ProposePricingPolicy: {}, ApprovePricingPolicy: {}, RevokePricingPolicy: {}, UsePricingPolicy: {},
 	AuthorFormulas: {}, RunFormulaImpact: {}, ApproveFormulaChanges: {}, ActivateFormulas: {},
 	MaintainFXRates: {}, ApproveFXRates: {}, AuthorFXPolicies: {}, ApproveFXChanges: {}, ActivateFX: {},
+	AuthorClaimRoutes: {}, ApproveClaimChanges: {}, OperateClaims: {}, ViewClaims: {},
 }
 
 func fieldAction(action Action) bool {
@@ -207,7 +219,8 @@ func InstallationAction(action Action) bool {
 		RunReconciliation, ExplainDifferences, ApproveReconciliation,
 		OperateContractLifecycle, RecordContractEvidence, ApproveContractChanges, ApproveVMHistoryChanges, RecordVMBilling,
 		AuthorFormulas, RunFormulaImpact, ApproveFormulaChanges, ActivateFormulas,
-		MaintainFXRates, ApproveFXRates, AuthorFXPolicies, ApproveFXChanges, ActivateFX:
+		MaintainFXRates, ApproveFXRates, AuthorFXPolicies, ApproveFXChanges, ActivateFX,
+		AuthorClaimRoutes, ApproveClaimChanges, OperateClaims, ViewClaims:
 		return true
 	}
 	return false

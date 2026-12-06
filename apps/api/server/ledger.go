@@ -108,6 +108,9 @@ func (s *Server) Close() error {
 	if s.pricing != nil {
 		errs = append(errs, s.pricing.journal.Close())
 	}
+	if s.claims != nil {
+		errs = append(errs, s.claims.journal.Close())
+	}
 	if s.energyUse != nil {
 		errs = append(errs, s.energyUse.journal.Close())
 	}

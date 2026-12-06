@@ -52,6 +52,8 @@ func (s *Server) initApprovals() error {
 	return err
 }
 
+func claimsDecimalProfile() (decimal.Profile, error) { return decimal.NewProfile(candidateProfile()) }
+
 func approvalHash(v string) string {
 	sum := sha256.Sum256([]byte(v))
 	return hex.EncodeToString(sum[:])
@@ -59,6 +61,20 @@ func approvalHash(v string) string {
 
 func (s *Server) seedApprovals(now time.Time) error {
 	ws := s.Workspace()
+	claimsScope := gate.Scope{WorkspaceID: ws, Customer: gate.All(), LegalEntity: gate.All(), Contract: gate.All()}
+	claimsValidity := gate.Validity{NotBefore: now, NotAfter: now.Add(installationGrants)}
+	for _, right := range gate.ClaimRights() {
+		terms := gate.Terms{Action: right, Kind: gate.InstallationKind, Period: gate.AnyPeriod(), Scope: claimsScope}
+		grants := []gate.Grant{{ID: "claims-" + string(right) + "-console", ClientID: ConsoleClient, Terms: terms, Validity: claimsValidity}}
+		for _, user := range []string{SampleAdmin, SampleAdmin2} {
+			grants = append(grants, gate.Grant{ID: "claims-" + string(right) + "-" + user, SubjectID: user, Terms: terms, Validity: claimsValidity})
+		}
+		for _, grant := range grants {
+			if err := s.admin.AddGrant(grant); err != nil {
+				return err
+			}
+		}
+	}
 	terms := gate.Terms{Action: gate.View, Kind: approvalKind, Fields: []string{approvalField}, Period: gate.AnyPeriod(), Scope: gate.Scope{WorkspaceID: ws, Customer: gate.All(), LegalEntity: gate.All(), Contract: gate.All()}}
 	validity := gate.Validity{NotBefore: now, NotAfter: now.Add(readerValidity)}
 	if err := s.admin.AddGrant(gate.Grant{ID: "approval-console", ClientID: ConsoleClient, Terms: terms, Validity: validity}); err != nil {

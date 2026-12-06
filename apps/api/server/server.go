@@ -157,6 +157,7 @@ type Server struct {
 	contractLog      *contractJournal
 	formula          *formulaHost
 	pricing          *pricingHost
+	claims           *claimsHost
 	contracts        *contractStore
 	lifecycleLimits  contracts.Limits
 	installer        *installer.Registry

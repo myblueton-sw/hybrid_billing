@@ -168,7 +168,7 @@ func (h pricingPolicyCommand) capture(ctx commands.Context) (commands.Outcome, e
 	if err != nil {
 		return commands.Outcome{}, err
 	}
-	candidate, err := p.captureGovernedInputLocked(p.pricingPolicies, owned.Scope, ctx.Fields["policy"], ctx.Fields["policy_digest"], ctx.User, owned.SourceRun, ctx.Target, owned.Binding, input, ctx.User)
+	candidate, err := p.captureGovernedInputLocked(p.pricingPolicies, owned.Scope, ctx.Fields["policy"], ctx.Fields["policy_digest"], ctx.User, owned.SourceRun, ctx.Target, owned.Binding, input, ctx.User, ctx.Fields["corrects"])
 	reason := ""
 	switch {
 	case errors.Is(err, errFormulaUnavailable):

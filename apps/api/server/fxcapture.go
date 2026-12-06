@@ -40,6 +40,7 @@ type fxBinding struct {
 	Snapshot      string
 	Digest        string
 	ContentDigest string
+	Corrects      string `json:",omitempty"`
 }
 
 type fxCaptureResult struct {
@@ -64,6 +65,9 @@ func fxConverts(in chargeInput) bool {
 
 func (s *chargeCandidates) bindFX(in chargeInput) (*fxBinding, error) {
 	if !fxConverts(in) {
+		if in.FX != nil {
+			return nil, fxRefusal(commands.PrerequisiteFailed, fxCorrectionUnconverted)
+		}
 		return nil, nil
 	}
 	if s.fx == nil {
@@ -106,6 +110,9 @@ func (f fxCandidates) bind(in chargeInput) (*fxBinding, error) {
 	}
 	if len(in.Formulas) > 0 {
 		return nil, fxRefusal(commands.PrerequisiteFailed, fxCaptureFormula)
+	}
+	if in.FX != nil && in.FX.Corrects != "" {
+		return f.original(in)
 	}
 	need := fxCaptureNeed(in, registry.Offset())
 	var found *fx.Snapshot
@@ -151,7 +158,7 @@ func sameAmount(a, b string) bool {
 }
 
 func (f fxCandidates) convert(in chargeInput, result rating.Result) (*fxCaptureResult, error) {
-	return f.conversion(in, result, fx.UseBilling)
+	return f.conversion(in, result, fxUse(in.FX))
 }
 
 func (f fxCandidates) recorded(in chargeInput, result rating.Result) (*fxCaptureResult, error) {
@@ -159,7 +166,7 @@ func (f fxCandidates) recorded(in chargeInput, result rating.Result) (*fxCapture
 	if err != nil {
 		return nil, err
 	}
-	out.Charges.Use = fx.UseBilling
+	out.Charges.Use = fxUse(in.FX)
 	return out, nil
 }
 
@@ -208,7 +215,7 @@ func (f fxCandidates) conversion(in chargeInput, result rating.Result, use strin
 }
 
 func validFXBinding(b *fxBinding) bool {
-	return b == nil || validRequestID(b.Snapshot) && len(b.Digest) == 64 && len(b.ContentDigest) == 64
+	return b == nil || validRequestID(b.Snapshot) && len(b.Digest) == 64 && len(b.ContentDigest) == 64 && (b.Corrects == "" || validRequestID(b.Corrects))
 }
 
 func fxPeriodOverlaps(b normalizedBinding, from, to time.Time) bool {

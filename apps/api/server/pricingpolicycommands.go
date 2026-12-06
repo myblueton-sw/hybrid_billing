@@ -275,6 +275,7 @@ func (s *Server) pricingPolicyDefinitions() []commands.Definition {
 			for _, name := range []string{"input_digest", "scope_revision", "policy_digest"} {
 				fields = append(fields, commands.Field{Name: name, Type: commands.Text, Required: true})
 			}
+			fields = append(fields, commands.Field{Name: "corrects", Type: commands.ID})
 		}
 		refusals := []commands.Code{commands.EvidenceStale}
 		if kind == "approve" {

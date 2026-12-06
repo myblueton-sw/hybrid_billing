@@ -72,10 +72,14 @@ func (s *Server) requestFinancialCharge(ctx commands.Context) (approvals.Request
 			return approvals.RequestView{}, commands.Fail(commands.EvidenceStale)
 		}
 	}
-	subject, err := s.financialSubjectLocked(ctx.Workspace, ctx.Target, ctx.Fields["candidate"], ctx.Fields["digest"])
+	e, err := s.financialEvidenceLocked(ctx.Workspace, ctx.Target, ctx.Fields["candidate"], ctx.Fields["digest"])
 	if err != nil {
 		return approvals.RequestView{}, financialChargeEvidenceError(err)
 	}
+	if err := s.fxCorrection(ctx.Workspace, e.Input, ctx.Fields["correction"]); err != nil {
+		return approvals.RequestView{}, err
+	}
+	subject := e.Subject
 	policy, err := s.currentOwnedFinancialPolicyLocked(ctx.Workspace)
 	if err != nil {
 		return approvals.RequestView{}, financialChargeEvidenceError(err)
@@ -115,6 +119,9 @@ func (s *Server) decideFinancialCharge(ctx commands.Context, kind string) (appro
 	if kind == approvals.VerdictApprove {
 		if s.preserve == nil {
 			return approvals.RequestView{}, commands.Fail(commands.DependencyUnavailable)
+		}
+		if err := s.fxCorrection(ctx.Workspace, e.Input, b.Correction); err != nil {
+			return approvals.RequestView{}, err
 		}
 		reconciled, runs, err := s.reconciledItemsLocked(ctx.Workspace, e.Input.Customer, e.Input.Normalized.Binding.Period)
 		if err != nil {

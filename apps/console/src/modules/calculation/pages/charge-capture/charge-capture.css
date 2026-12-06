@@ -1,0 +1,12 @@
+.cc-screen .cc-capture {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.cc-screen .cc-not-issued {
+  margin: var(--space-16) 0;
+  max-inline-size: 72ch;
+}
+.cc-screen .cc-preview h4 {
+  margin: var(--space-24) 0 var(--space-12);
+}

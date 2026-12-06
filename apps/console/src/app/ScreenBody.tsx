@@ -20,6 +20,7 @@ import CandidateWorkbench from "../planning/CandidateWorkbench";
 import CreditsCases from "../modules/history/pages/credits-cases/Screen";
 import ClaimHistory from "../modules/calculation/pages/claim-history/Screen";
 import ApprovalInbox from "../modules/issuance/pages/approval-inbox/Screen";
+import ChargeCapture from "../modules/calculation/pages/charge-capture/Screen";
 import BillingRuns from "../modules/calculation/pages/billing-runs/Screen";
 import Marketplace from "../modules/pricing/pages/marketplace/Screen";
 import CommitmentBenefits from "../modules/pricing/pages/commitment-benefits/Screen";
@@ -81,6 +82,8 @@ export default function ScreenBody({ live, screen, l, params, tab, audience, mod
       onState={onState}
       onDirty={setDirty}
     />
+  ) : liveBilling && tab === "charges" && serviceSession ? (
+    <ChargeCapture key={`${serviceSession.session.workspace}:${serviceSession.session.user}`} locale={l} params={params} onState={onState} onSignOut={serviceSession.signOut} />
   ) : liveBilling ? (
     <BillingRuns
       locale={l}

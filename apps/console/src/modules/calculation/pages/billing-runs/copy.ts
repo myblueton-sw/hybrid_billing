@@ -29,9 +29,10 @@ export const tabLabel = (l: Locale, k: string) =>
       "인식 주기·대사",
       "دورية الإثبات والمطابقة",
     ),
+    charges: t(l, "Charges", "청구 후보", "الرسوم"),
   })[
     k as
-      "runs" | "inputs" | "trace" | "comparison" | "validation" | "recognition"
+      "runs" | "inputs" | "trace" | "comparison" | "validation" | "recognition" | "charges"
   ];
 export const basisLabel = (l: Locale, b: "billed_cost" | "effective_cost") =>
   b === "billed_cost"

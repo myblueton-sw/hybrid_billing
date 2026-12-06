@@ -43,7 +43,11 @@ func (p printer) transaction(t Transaction) {
 }
 
 func statementDigest(workspace string, t Transaction, month string, number int, facts Facts) string {
-	p := newPrinter(statementLabel)
+	credit, label := hasCredit(facts), statementLabel
+	if credit {
+		label = statementLblV2
+	}
+	p := newPrinter(label)
 	p.field(workspace)
 	p.transaction(t)
 	p.field(month)
@@ -51,6 +55,9 @@ func statementDigest(workspace string, t Transaction, month string, number int, 
 	p.number(len(facts.Lines))
 	for _, line := range facts.Lines {
 		p.fields(line.Source, line.Kind, line.Account, line.Charged, line.List, line.Discount.State, line.Discount.Amount, line.Discount.Evidence)
+		if credit {
+			p.field(lineMarker(line))
+		}
 	}
 	p.number(len(facts.Recognitions))
 	for _, rec := range facts.Recognitions {
@@ -119,5 +126,21 @@ func versionDigest(workspace string, v TransactionVersion, author string) string
 	q := v.Participants
 	p.fields(q.SoftwareProvider, q.Seller, q.Reseller, q.Issuer, q.Payee)
 	p.fields(v.Subscription, v.Order, v.TermEnd, v.Region, v.Contract, v.Support, v.Evidence, author)
+	return p.hex()
+}
+
+func lineMarker(line Line) string {
+	if line.Credit {
+		return "credit"
+	}
+	return "charge"
+}
+
+func eventDigest(workspace string, e Event) string {
+	p := newPrinter(eventLabel)
+	p.fields(workspace, e.Transaction, e.ID, e.Kind, e.Month, e.Source, e.Amount, e.Currency)
+	p.fields(e.Original.Month)
+	p.number(e.Original.Revision)
+	p.fields(e.Original.Source, e.Due, e.Evidence)
 	return p.hex()
 }

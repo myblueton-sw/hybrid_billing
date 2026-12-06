@@ -133,27 +133,42 @@ func ComputeCharge(s Statement, policy Policy) (Charge, error) {
 		if discount.Sign() < 0 || amount.Sign() < 0 {
 			return Charge{}, ErrSelfCheck
 		}
+		chargedText := line.Charged
+		if line.Credit {
+			zero := exact.Whole(0)
+			charged, discount, amount, chargedText = zero.Minus(charged), zero.Minus(discount), zero.Minus(amount), "-"+line.Charged
+		}
 		total, cost, exacts = total.Plus(amount), cost.Plus(charged), append(exacts, amount)
 		discountText, okD := format(discount)
 		amountText, okA := format(amount)
 		if !okD || !okA {
 			return Charge{}, ErrSelfCheck
 		}
-		view.Lines = append(view.Lines, ChargeLine{Source: line.Source, Kind: line.Kind, Charged: line.Charged, Discount: discountText, Amount: amountText})
+		view.Lines = append(view.Lines, ChargeLine{Source: line.Source, Kind: line.Kind, Charged: chargedText, Discount: discountText, Amount: amountText})
 	}
 	if total.Digits() > s.limits.Digits || cost.Digits() > s.limits.Digits {
 		return Charge{}, ErrLimit
+	}
+	if total.Sign() < 0 {
+		return negative(view, t.Term.Currency, chargeDigest), nil
 	}
 	margin := total.Minus(cost)
 	totalText, okT := format(total)
 	costText, okC := format(cost)
 	marginText, okM := format(margin)
-	if !okT || !okC || !okM || cost.Less(total) {
+	if !okT || !okC || !okM || !hasCredit(s.facts) && cost.Less(total) {
 		return Charge{}, ErrSelfCheck
 	}
 	view.Total, view.ChargedTotal, view.Margin = totalText, costText, marginText
 	view.Digest = chargeDigest(view)
 	return Charge{made: true, view: view, currency: t.Term.Currency, exact: exacts, total: total, cost: cost}, nil
+}
+
+func negative(view ChargeView, currency string, digest func(ChargeView) string) Charge {
+	view.Hold, view.Lines, view.Recognitions = HoldNegativeTotal, []ChargeLine{}, []Recognition{}
+	view.Total, view.ChargedTotal, view.Margin = "", "", ""
+	view.Digest = digest(view)
+	return Charge{made: true, view: view, currency: currency}
 }
 
 func ViewForCustomer(c Charge) (CustomerView, error) {

@@ -18,6 +18,8 @@ const (
 	maxIDBytes     = 128
 	maxNumberBytes = 64
 	statementLabel = "marketplace_statement_v1"
+	statementLblV2 = "marketplace_statement_v2"
+	eventLabel     = "marketplace_event_v1"
 	settlementLbl  = "marketplace_settlement_v1"
 	policyLabel    = "marketplace_policy_v1"
 	ChargeLabel    = "marketplace_charge_v1"
@@ -61,6 +63,7 @@ const (
 
 	ReasonDuplicateSource          = "duplicate_source"
 	ReasonRecognitionExceedsCharge = "recognition_exceeds_charge"
+	ReasonCreditUnmatched          = "credit_unmatched"
 
 	SettlementExpected = "expected"
 	SettlementReported = "reported"
@@ -81,6 +84,17 @@ const (
 	HoldSourceUnknown      = "source_discount_unknown"
 
 	HoldCurrencyQuantumUnknown = "currency_quantum_unknown"
+	HoldNegativeTotal          = "negative_total"
+	HoldRefundUnapplied        = "refund_unapplied"
+
+	EventRefund     = "refund"
+	EventRenewal    = "renewal"
+	EventEnd        = "end"
+	EventExcess     = "excess"
+	EventInstalment = "instalment"
+
+	TaskOpen     = "open"
+	TaskResolved = "resolved"
 
 	SupportIncluded    = "included"
 	SupportNotIncluded = "not_included"
@@ -164,6 +178,7 @@ type Line struct {
 	Charged  string
 	List     string
 	Discount Benefit
+	Credit   bool
 }
 
 type Recognition struct {

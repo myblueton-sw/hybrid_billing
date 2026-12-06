@@ -53,30 +53,30 @@ func (r *Registry) AgreementCharges(workspace, provider, agreement, month string
 	}
 	sort.Slice(members, func(a, b int) bool { return members[a].t.ID < members[b].t.ID })
 	out := AgreementView{Provider: provider, Agreement: agreement, Month: month, Entries: []AgreementEntry{}, Groups: []GroupSums{}, Complete: true}
-	groups := map[[2]string]kindTotals{}
+	groups, tainted := map[[2]string]kindTotals{}, map[[2]string]bool{}
 	for _, st := range members {
 		entry := AgreementEntry{Transaction: st.t.ID, Role: st.t.Role, Currency: st.t.Term.Currency}
+		key := [2]string{st.t.Role, st.t.Term.Currency}
 		s := st.statements[month]
 		if s == nil {
-			out.Complete = false
+			out.Complete, tainted[key] = false, true
 			out.Entries = append(out.Entries, entry)
 			continue
 		}
 		current := currentOf(s)
 		entry.State, entry.Revision, entry.Digest = current.State, current.Revision, current.Digest
 		if current.State != CurrentSealed {
-			out.Complete = false
+			out.Complete, tainted[key] = false, true
 			out.Entries = append(out.Entries, entry)
 			continue
 		}
-		key := [2]string{st.t.Role, st.t.Term.Currency}
 		if groups[key] == nil {
 			groups[key] = kindTotals{}
 		}
 		all := groups[key]
 		own := kindTotals{}
 		for _, line := range s.highest().facts.Lines {
-			value := r.sum(line.Charged)
+			value := r.signed(line)
 			own.add(line.Kind, value)
 			all.add(line.Kind, value)
 		}
@@ -89,7 +89,9 @@ func (r *Registry) AgreementCharges(workspace, provider, agreement, month string
 	}
 	keys := make([][2]string, 0, len(groups))
 	for key := range groups {
-		keys = append(keys, key)
+		if !tainted[key] {
+			keys = append(keys, key)
+		}
 	}
 	sort.Slice(keys, func(a, b int) bool {
 		return keys[a][0] < keys[b][0] || keys[a][0] == keys[b][0] && keys[a][1] < keys[b][1]

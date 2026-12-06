@@ -119,6 +119,7 @@ func TestCandidateCaptureHTTPRejectedInputAndChangedMapping(t *testing.T) {
 			got := policyMutate(f, maker, "capture", "refused-input", fields)
 			if cause == "rejected" {
 				f.code(t, cause, got, 422, string(commands.PrerequisiteFailed))
+				wantReasons(t, cause, got, captureInputNotEligible)
 			} else {
 				f.code(t, cause, got, 409, string(commands.EvidenceStale))
 			}
@@ -154,7 +155,9 @@ func TestCandidateCaptureHTTPEqualTotalWrongSourceRun(t *testing.T) {
 		t.Fatal("invalid equal-total fixture", fresh, err)
 	}
 	fields["input_review"], fields["input_digest"], fields["scope_revision"] = review.ID, review.Evidence.Digest, "2"
-	f.code(t, "equal total does not bind source", policyMutate(f, maker, "capture", "wrong-run-candidate", fields), 422, string(commands.PrerequisiteFailed))
+	unbound := policyMutate(f, maker, "capture", "wrong-run-candidate", fields)
+	f.code(t, "equal total does not bind source", unbound, 422, string(commands.PrerequisiteFailed))
+	wantReasons(t, "equal total does not bind source", unbound, captureInputMismatch)
 	if _, err := p.candidates.read(SampleWorkspace, "wrong-run-candidate"); !errors.Is(err, errCandidateMissing) {
 		t.Fatal(err)
 	}
@@ -175,7 +178,9 @@ func TestCandidateCaptureHTTPRefusesDifferentCostBasis(t *testing.T) {
 	f.ok(t, "effective proposal", proposed, pricingpolicy.Pending, "")
 	f.ok(t, "effective approval", policyMutate(f, checker, "approve", "effective-policy", map[string]string{"digest": field(proposed, "digest")}), pricingpolicy.Approved, "")
 	fields["policy"], fields["policy_digest"] = "effective-policy", field(proposed, "digest")
-	f.code(t, "billed review cannot justify effective basis", policyMutate(f, maker, "capture", "wrong-basis", fields), 422, string(commands.PrerequisiteFailed))
+	basis := policyMutate(f, maker, "capture", "wrong-basis", fields)
+	f.code(t, "billed review cannot justify effective basis", basis, 422, string(commands.PrerequisiteFailed))
+	wantReasons(t, "billed review cannot justify effective basis", basis, captureInputMismatch)
 }
 
 func TestCandidateCaptureHTTPHoldStepUpAndConcurrentPolicyRevoke(t *testing.T) {

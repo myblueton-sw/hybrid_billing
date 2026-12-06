@@ -417,6 +417,9 @@ func (r *Registry) finish(definition Definition, call Call, request, operationID
 			}
 			sort.Strings(fields)
 		}
+		if named.Code == PrerequisiteFailed {
+			fields = declaredReasons(definition.Reasons, named.Fields)
+		}
 		failed := failure(named.Code, request, fields...)
 		if named.Code == RevisionConflict && !definition.Mutating {
 			failed.Err.Retry = true

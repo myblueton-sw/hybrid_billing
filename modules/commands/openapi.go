@@ -101,12 +101,18 @@ func (r *Registry) OpenAPI(title, version string) ([]byte, error) {
 		if entry.Author {
 			permission["author_only"], permission["right_not_required"] = true, true
 		}
-		paths["/commands/"+entry.ID] = object{"post": object{
+		post := object{
 			"operationId": entry.ID, "x-permission": permission, "x-supported": entry.Supported, "x-mutating": entry.Mutating,
 			"requestBody": object{"required": true, "content": object{"application/json": object{"schema": object{
 				"type": "object", "additionalProperties": false, "properties": request, "required": needed}}}},
 			"responses": responses,
-		}}
+		}
+		if len(entry.Reasons) > 0 {
+			reasons := append([]string(nil), entry.Reasons...)
+			sort.Strings(reasons)
+			post["x-reasons"] = object{string(PrerequisiteFailed): reasons}
+		}
+		paths["/commands/"+entry.ID] = object{"post": post}
 	}
 	catalogue := []object{}
 	for _, code := range codes {

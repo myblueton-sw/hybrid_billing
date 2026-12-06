@@ -91,3 +91,23 @@ sources:
   - H1 and H2 from HYB-209 9d are applied through the shared document code.
 - **Not run:** the full server suite.
 
+## Step 5c: capture refusal reasons
+
+- **Scope:** review of commit 7db4190c on base 842165a5: declared `prerequisite_failed` reasons for `pricing_policy.capture` ([design](step5c-design.md)).
+- **Class:** independent public-contract, permission and tenant review.
+- **Outcome:** PASS, with no blocking findings.
+- **Verified:**
+  - Commands that declare no reasons send the same bytes as before, and the module golden OpenAPI document is unchanged.
+  - Reasons are fixed codes and carry no values.
+  - Reasons are produced only after the console, human and `Use pricing policy` checks.
+  - Missing and foreign records stay `permission_denied` with no fields.
+  - The guard withholds the whole list if any reason is undeclared.
+  - The declared list is pinned in the catalogue and the OpenAPI document.
+- **Conditions:**
+  - **R1 (recorded):** the convention is an operation-level `x-reasons` member keyed by code. The step 6 preview's `x-fields` moves to it in a pin-only follow-up (open).
+  - **R2 (recorded):** the remaining reasonless `prerequisite_failed` paths are listed in the design. `errFormulaUnbound` and `pricingpolicy.ErrNotRecorded` are candidates for reasons later (open).
+  - **R3 (recorded):** `cost_not_known` and `input_review_mismatch` disclose cost-data structure, not values, to a holder without `view_cost`. This is accepted as an explicit decision.
+  - **R4 (recorded):** console copy for `input_review_not_eligible` must say "not usable". The copy is open for 5b-3.
+  - **R5 (fixed):** rebased onto 78f2d004, and the targeted tests were re-run.
+  - **R6 (fixed):** `TestEveryRatingExclusionIsADeclaredCaptureReason` requires every rating exclusion reason to be declared.
+- **Not run:** the full server suite and `-race`.

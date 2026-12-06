@@ -72,6 +72,9 @@ func (w formulaWorld) captureRefusal(id string, fields map[string]string) string
 	}
 	for _, reason := range []string{"formula_unavailable", "formula_not_effective"} {
 		if strings.Contains(buf.String(), "msg=formula_capture_refused reason="+reason+" candidate="+id) {
+			if sent := bodyReasons(got); len(sent) != 1 || sent[0] != reason {
+				return fmt.Sprint("prerequisite_failed[", reason, "] with body reasons ", sent)
+			}
 			return "prerequisite_failed[" + reason + "]"
 		}
 	}

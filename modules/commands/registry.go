@@ -93,6 +93,9 @@ func (r *Registry) validDefinition(definition Definition) bool {
 		}
 		refusals[code] = true
 	}
+	if !validReasons(definition.Reasons) {
+		return false
+	}
 	names := map[string]bool{}
 	for _, field := range definition.Fields {
 		if !validID(field.Name) || names[field.Name] || !knownType(field.Type) || (field.Type == Enum) != (len(field.Values) > 0) {
@@ -119,6 +122,7 @@ func copyDefinition(definition Definition) Definition {
 	}
 	definition.Fields = fields
 	definition.Refusals = append([]Code(nil), definition.Refusals...)
+	definition.Reasons = append([]string(nil), definition.Reasons...)
 	return definition
 }
 
@@ -152,7 +156,7 @@ func (r *Registry) Catalogue() []Entry {
 	for _, stored := range r.definitions {
 		definition := copyDefinition(stored)
 		entries = append(entries, Entry{ID: definition.ID, Permission: definition.Permission, Approval: definition.Approval, Author: definition.Author, Mutating: definition.Mutating,
-			Rationale: definition.Rationale, Fields: definition.Fields, Refusals: definition.Refusals, Supported: definition.Handler != nil})
+			Rationale: definition.Rationale, Fields: definition.Fields, Refusals: definition.Refusals, Reasons: definition.Reasons, Supported: definition.Handler != nil})
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].ID < entries[j].ID })
 	return entries

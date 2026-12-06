@@ -204,6 +204,7 @@ type Definition struct {
 	Rationale  bool
 	Fields     []Field
 	Refusals   []Code
+	Reasons    []string
 	Handler    Handler
 }
 
@@ -323,6 +324,7 @@ type Entry struct {
 	Rationale  bool
 	Fields     []Field
 	Refusals   []Code
+	Reasons    []string
 	Supported  bool
 }
 

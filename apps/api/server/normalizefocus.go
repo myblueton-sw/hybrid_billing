@@ -83,3 +83,29 @@ func (p *normalizedCharges) amountFor(sourceVersion, text string) (string, error
 	}
 	return value.String(), nil
 }
+
+func (p *normalizedCharges) profileNamed(id string) (decimal.Profile, bool) {
+	switch id {
+	case "", p.sourceProfile.ID():
+		return p.sourceProfile, true
+	case p.focus.profile.ID():
+		return p.focus.profile, true
+	}
+	return decimal.Profile{}, false
+}
+
+func (p *normalizedCharges) artifactProfile(workspace string, records []intake.ManifestRecord) (decimal.Profile, error) {
+	named := ""
+	for i, record := range records {
+		held, err := p.intake.Artifact(workspace, record.Artifact)
+		if err != nil || i > 0 && held.Spec.Profile != named {
+			return decimal.Profile{}, errCandidateInvalid
+		}
+		named = held.Spec.Profile
+	}
+	profile, known := p.profileNamed(named)
+	if !known {
+		return decimal.Profile{}, errCandidateInvalid
+	}
+	return profile, nil
+}

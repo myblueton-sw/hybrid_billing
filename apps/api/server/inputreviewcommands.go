@@ -71,7 +71,7 @@ func inputReviewError(err error) error {
 
 func inputReviewFields(record inputreview.Record) map[string]string {
 	e := record.Evidence
-	fields := map[string]string{"mode": "synthetic", "review": record.ID, "recorded_state": record.State, "digest": e.Digest, "workspace": e.Scope.Workspace, "provider": e.Scope.Provider, "account": e.Scope.Account, "period": e.Scope.Period, "method": e.Method, "recorded_verdict": e.Verdict, "compared_at": record.Compared.Format(time.RFC3339Nano)}
+	fields := map[string]string{"mode": inputReviewMode(e.Method), "review": record.ID, "recorded_state": record.State, "digest": e.Digest, "workspace": e.Scope.Workspace, "provider": e.Scope.Provider, "account": e.Scope.Account, "period": e.Scope.Period, "method": e.Method, "recorded_verdict": e.Verdict, "compared_at": record.Compared.Format(time.RFC3339Nano)}
 	if d := record.Decision; d != nil {
 		fields["decided_by"] = d.Actor
 		fields["decision_reason"] = d.Rationale
@@ -132,6 +132,9 @@ func (h inputReviewCommand) Apply(ctx commands.Context) (commands.Outcome, error
 	if r == nil {
 		return commands.Outcome{}, commands.Fail(commands.UnsupportedCapability)
 	}
+	if h.kind == "prepare" {
+		return h.prepare(ctx)
+	}
 	record, err := r.registry.Record(ctx.Workspace, ctx.Target)
 	if err != nil {
 		return commands.Outcome{}, inputReviewError(err)
@@ -158,6 +161,9 @@ func (h inputReviewCommand) Apply(ctx commands.Context) (commands.Outcome, error
 }
 
 func (h inputReviewCommand) confirmInput(intent inputreview.Intent) (inputreview.Record, error) {
+	if preparer := h.preparer(intent.Workspace, intent.ID); preparer != "" && preparer == intent.Actor {
+		return inputreview.Record{}, inputreview.ErrRejected
+	}
 	return h.s.inputReviews.registry.Confirm(intent)
 }
 
@@ -178,5 +184,9 @@ func (s *Server) inputReviewDefinitions() []commands.Definition {
 		}
 		out = append(out, commands.Definition{ID: "input." + kind, Permission: permission, Mutating: mutation, Rationale: mutation, Fields: fields, Refusals: refusals, Handler: inputReviewCommand{s: s, kind: kind}})
 	}
+	id := func(name string) commands.Field { return commands.Field{Name: name, Type: commands.ID, Required: true} }
+	out = append(out, commands.Definition{ID: "input.prepare", Permission: commands.Permission{Action: gate.RunReconciliation, Kind: gate.InstallationKind}, Mutating: true, Rationale: true,
+		Fields:   []commands.Field{id("run"), id("document"), {Name: "document_revision", Type: commands.Integer, Required: true}, id("currency"), id("field"), {Name: "total", Type: commands.Decimal, Required: true}},
+		Refusals: []commands.Code{commands.EvidenceStale}, Handler: inputReviewCommand{s: s, kind: "prepare"}})
 	return out
 }

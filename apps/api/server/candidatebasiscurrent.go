@@ -30,21 +30,19 @@ func (r *candidateInputReviews) currentEvidenceLocked(workspace, id string) (inp
 	if current.Revision != held.Document.Revision || current.Digest != held.Digest || hex.EncodeToString(sum[:]) != held.Digest {
 		return inputreview.Evidence{}, nil, errCandidateConflict
 	}
-	prepared, err := r.prepareBindingLocked(workspace, held.SourceRun, id, held.Bytes, held.Units)
+	prepared, err := r.rebindLocked(workspace, id, held)
 	if err != nil {
 		return inputreview.Evidence{}, nil, err
 	}
 	if prepared.Print != held.Print || prepared.Comparison != held.Comparison {
 		return inputreview.Evidence{}, nil, errCandidateConflict
 	}
-	comparison, err := r.producer.compareSourceLocked(workspace, held.SourceRun, held.Units)
+	comparison, err := r.comparisonLocked(workspace, held, prepared)
 	if err != nil {
 		return inputreview.Evidence{}, nil, err
 	}
-	if comparison.Evidence.Digest != held.Comparison || comparison.Evidence.Verdict != inputreview.Match {
-		return inputreview.Evidence{}, nil, errCandidateConflict
-	}
-	run, err := r.basis.Run(workspace, held.Spec.ID)
+	basis := r.basisOf(held)
+	run, err := basis.Run(workspace, held.Spec.ID)
 	if err != nil {
 		return inputreview.Evidence{}, nil, err
 	}
@@ -53,7 +51,7 @@ func (r *candidateInputReviews) currentEvidenceLocked(workspace, id string) (inp
 	}
 	parts := []reconcile.Part{}
 	for after := 0; after < run.Posted; {
-		page, err := r.basis.Parts(workspace, held.Spec.ID, after, 100)
+		page, err := basis.Parts(workspace, held.Spec.ID, after, 100)
 		if err != nil {
 			return inputreview.Evidence{}, nil, err
 		}
@@ -66,11 +64,15 @@ func (r *candidateInputReviews) currentEvidenceLocked(workspace, id string) (inp
 	if !reflect.DeepEqual(parts, prepared.Parts) {
 		return inputreview.Evidence{}, nil, errCandidateConflict
 	}
-	readiness, err := r.basis.Readiness(workspace, held.Spec.ID)
+	readiness, err := basis.Readiness(workspace, held.Spec.ID)
 	if err != nil {
 		return inputreview.Evidence{}, nil, err
 	}
-	envelope, err := json.Marshal(candidateBasisEnvelope{Mode: "synthetic", Comparison: comparison.Envelope, Document: held.Bytes, DocumentDigest: held.Digest, Run: run, Parts: parts, Readiness: readiness})
+	method := "synthetic-source-document-v1"
+	if held.Counted {
+		method = countedInputMethod
+	}
+	envelope, err := json.Marshal(candidateBasisEnvelope{Mode: inputReviewMode(method), Comparison: comparison, Document: held.Bytes, DocumentDigest: held.Digest, Run: run, Parts: parts, Readiness: readiness})
 	if err != nil {
 		return inputreview.Evidence{}, nil, err
 	}
@@ -78,7 +80,7 @@ func (r *candidateInputReviews) currentEvidenceLocked(workspace, id string) (inp
 		return inputreview.Evidence{}, nil, errCandidateLimit
 	}
 	sum = sha256.Sum256(envelope)
-	evidence := inputreview.Evidence{Scope: held.Document.Scope, Run: id, Digest: hex.EncodeToString(sum[:]), Method: "synthetic-source-document-v1", Verdict: inputreview.Match}
+	evidence := inputreview.Evidence{Scope: held.Document.Scope, Run: id, Digest: hex.EncodeToString(sum[:]), Method: method, Verdict: inputreview.Match}
 	if run.Verdict != reconcile.Explained || run.Residual != "0" || run.Explained != "0" || readiness.Verdict != reconcile.Ready || readiness.Cost != reconcile.Determined || len(readiness.Reasons) != 0 {
 		evidence.Verdict = inputreview.Difference
 		evidence.Findings = []string{"basis_not_ready"}

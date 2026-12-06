@@ -149,7 +149,7 @@ func (s *Server) currentCaptureInputLocked(workspace, review, digest string, rev
 		return nil, commands.Fail(commands.PrerequisiteFailed)
 	}
 	b.Policy = policy.Proposal.Spec.Policy
-	cost, _, err := s.chargeProducer.fields(b)
+	cost, err := r.costField(held, b)
 	if err != nil || held.Document.Field != cost {
 		return nil, commands.Fail(commands.PrerequisiteFailed)
 	}

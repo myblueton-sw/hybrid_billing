@@ -225,33 +225,42 @@ func (s *Server) pricingDetailRead(kind, workspace, id string) (pricingReadBody,
 	return pricingReadBody{Schema: 1, ReadOnly: true, Mode: "synthetic", Count: 1, Record: &out}, nil
 }
 
+func (s *Server) pricingEvidenceReader(w http.ResponseWriter, r *http.Request) (string, bool) {
+	request := r.Header.Get("X-Request-Id")
+	found, ok := s.lookup(r)
+	if !ok {
+		failCode(w, commands.Unauthenticated, request)
+		return "", false
+	}
+	if !sameToken(r.Header.Get(csrfHeader), found.csrf) {
+		fail(w, http.StatusForbidden, CodeCSRF, request)
+		return "", false
+	}
+	answer, code := s.access(found)
+	if code != "" {
+		failCode(w, code, request)
+		return "", false
+	}
+	decision := s.gate.Decide(answer, ConsoleClient, gate.Request{Action: gate.ViewCost, Kind: pricingauthority.ResourceKind, Fields: []string{pricingauthority.EvidenceField},
+		Resource: gate.Resource{WorkspaceID: answer.Workspace()}})
+	if !decision.Allowed {
+		code := commands.PermissionDenied
+		if decision.Code == gate.AuthorityUnavailable {
+			code = commands.AuthorityUnavailable
+		}
+		failCode(w, code, request)
+		return "", false
+	}
+	return answer.Workspace(), true
+}
+
 func (s *Server) pricingRecordsRead(kind string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		request := r.Header.Get("X-Request-Id")
 		s.domain.RLock()
 		defer s.domain.RUnlock()
-		found, ok := s.lookup(r)
+		workspace, ok := s.pricingEvidenceReader(w, r)
 		if !ok {
-			failCode(w, commands.Unauthenticated, request)
-			return
-		}
-		if !sameToken(r.Header.Get(csrfHeader), found.csrf) {
-			fail(w, http.StatusForbidden, CodeCSRF, request)
-			return
-		}
-		answer, code := s.access(found)
-		if code != "" {
-			failCode(w, code, request)
-			return
-		}
-		decision := s.gate.Decide(answer, ConsoleClient, gate.Request{Action: gate.ViewCost, Kind: pricingauthority.ResourceKind, Fields: []string{pricingauthority.EvidenceField},
-			Resource: gate.Resource{WorkspaceID: answer.Workspace()}})
-		if !decision.Allowed {
-			code := commands.PermissionDenied
-			if decision.Code == gate.AuthorityUnavailable {
-				code = commands.AuthorityUnavailable
-			}
-			failCode(w, code, request)
 			return
 		}
 		query := r.URL.Query()
@@ -269,9 +278,9 @@ func (s *Server) pricingRecordsRead(kind string) http.HandlerFunc {
 		var body pricingReadBody
 		var err error
 		if id == "" {
-			body, err = s.pricingListRead(kind, answer.Workspace(), r)
+			body, err = s.pricingListRead(kind, workspace, r)
 		} else {
-			body, err = s.pricingDetailRead(kind, answer.Workspace(), id)
+			body, err = s.pricingDetailRead(kind, workspace, id)
 		}
 		switch {
 		case errors.Is(err, pricingpolicy.ErrNotFound):

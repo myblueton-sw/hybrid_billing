@@ -29,6 +29,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/normalization/effective", s.readNormalizationEffective)
 	mux.HandleFunc("GET /api/v1/normalization/adoptions", s.readNormalizationAdoption)
 	mux.HandleFunc("GET /api/v1/normalization/source-roles", s.readSourceRoles)
+	mux.HandleFunc("GET /api/v1/normalization/targets/{target}/fields", s.readTargetFields)
 	mux.HandleFunc("GET /api/v1/reconciliation/runs", s.readReconciliationRuns)
 	mux.HandleFunc("GET /api/v1/reconciliation/runs/{id}", s.readReconciliationRun)
 	mux.HandleFunc("GET /api/v1/reconciliation/runs/{id}/parts", s.readReconciliationParts)

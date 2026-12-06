@@ -89,6 +89,7 @@ func (s *Server) Document() ([]byte, error) {
 		reads[path] = entry
 	}
 	reads["/financial-charges/{id}/preview"] = chargePreviewReadPath()
+	reads["/normalization/targets/{target}/fields"] = targetFieldsReadPath()
 	for path, entry := range fxReadPaths() {
 		reads[path] = entry
 	}

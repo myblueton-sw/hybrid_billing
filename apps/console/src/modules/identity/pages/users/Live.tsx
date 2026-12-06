@@ -65,21 +65,21 @@ export function useWide(): boolean {
 
 const commandOf = (a: Action): CommandId => ("identity." + a) as CommandId;
 
-export function Reason({ l, value, onChange, error }: { l: Locale; value: string; onChange: (v: string) => void; error: string }) {
+export function Reason({ l, value, onChange, error, id = "live-reason" }: { l: Locale; value: string; onChange: (v: string) => void; error: string; id?: string }) {
   const n = utf8Length(value);
   return (
     <div className="service-field live-reason">
-      <label htmlFor="live-reason">{w.reason(l)}</label>
-      <p className="service-hint" id="live-reason-hint">{w.reasonHint(l)}</p>
+      <label htmlFor={id}>{w.reason(l)}</label>
+      <p className="service-hint" id={id + "-hint"}>{w.reasonHint(l)}</p>
       {error && (
-        <p className="service-field-error" id="live-reason-error">
+        <p className="service-field-error" id={id + "-error"}>
           <span className="visually-hidden">{c.errorPrefix(l)} </span>
           {error}
         </p>
       )}
       <textarea
-        id="live-reason" rows={3} value={value} aria-invalid={error ? true : undefined}
-        aria-describedby={["live-reason-hint", error ? "live-reason-error" : ""].filter(Boolean).join(" ")}
+        id={id} rows={3} value={value} aria-invalid={error ? true : undefined}
+        aria-describedby={[id + "-hint", error ? id + "-error" : ""].filter(Boolean).join(" ")}
         onChange={(e) => onChange(e.target.value)}
       />
       <p className="live-counter" aria-live={n > 230 ? "polite" : "off"}>{w.bytes(l, n)}</p>

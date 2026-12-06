@@ -30,6 +30,10 @@
       {
         "key": "history",
         "labelKo": "귀속 이력"
+      },
+      {
+        "key": "customer-setup",
+        "labelKo": "고객 등록"
       }
     ],
     "scopeKeys": [

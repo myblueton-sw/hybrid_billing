@@ -1,0 +1,95 @@
+.cust-live {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-section);
+  inline-size: 100%;
+}
+.cust-live > .section-rule {
+  margin-block-start: 0;
+}
+.cust-intro p {
+  margin: 0 0 var(--space-8);
+  max-inline-size: 72ch;
+}
+.cust-said:empty {
+  padding: 0;
+  margin: 0;
+}
+.cust-said p {
+  margin: 0;
+}
+.cust-section h2 {
+  margin: 0 0 var(--space-12);
+}
+.cust-lead {
+  max-inline-size: 72ch;
+  margin: 0 0 var(--space-16);
+  color: var(--text-muted);
+}
+.cust-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-24);
+  align-items: start;
+}
+.cust-list,
+.cust-aside {
+  min-inline-size: 0;
+}
+.cust-form h3 {
+  margin: 0 0 var(--space-16);
+  font-size: var(--text-18);
+  line-height: var(--text-18-lh);
+  font-weight: var(--weight-strong);
+}
+.cust-form .service-field,
+.cust-form .live-roles {
+  margin-block: 0 var(--space-16);
+}
+.remaining-security .cust-form :is(input:not([type="radio"]), select, textarea) {
+  inline-size: 100%;
+  max-inline-size: 32rem;
+  box-sizing: border-box;
+}
+.remaining-security .cust-form input.cust-short {
+  max-inline-size: 8rem;
+}
+.remaining-security .cust-form input[type="date"] {
+  inline-size: auto;
+}
+.cust-choices label {
+  align-items: flex-start;
+}
+.cust-said {
+  margin-block-end: var(--space-16);
+}
+.cust-choice {
+  display: inline-flex;
+  flex-direction: column;
+}
+.cust-choice-hint {
+  color: var(--text-muted);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+}
+.cust-notice {
+  margin-block-end: var(--space-16);
+}
+.cust-steps {
+  margin: 0;
+  padding-inline-start: var(--space-24);
+}
+.cust-steps li {
+  margin-block-end: var(--space-8);
+}
+.cust-needs {
+  margin: 0;
+}
+@media (min-width: 1024px) {
+  .cust-split {
+    grid-template-columns: minmax(0, 1fr) minmax(22rem, 30rem);
+  }
+}
+.cust-form .cust-id {
+  font-family: var(--hb-font-mono);
+}

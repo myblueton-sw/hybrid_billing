@@ -11,7 +11,6 @@ import (
 
 	"github.com/myblueton-sw/hybrid_billing/modules/approvals"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
-	"github.com/myblueton-sw/hybrid_billing/modules/erpledger"
 	"github.com/myblueton-sw/hybrid_billing/modules/evidence"
 	"github.com/myblueton-sw/hybrid_billing/modules/evidencelink"
 	"github.com/myblueton-sw/hybrid_billing/modules/fx"
@@ -139,21 +138,6 @@ func TestTheSealAcceptsAV9EnvelopeOnlyWhenTheCurrentSnapshotReproducesItsBytes(t
 	w.code(t, "withdrawn snapshot", w.run(w.as(AdminLogin), "financial_charge.approve", "charge-krw", map[string]string{"digest": field(p, "digest")}), http.StatusConflict, string(commands.EvidenceStale))
 	if _, err := w.s.preserve.registry.Bundle(SampleWorkspace, bundleID(SampleWorkspace, "charge-krw")); !errors.Is(err, evidence.ErrNotFound) {
 		t.Fatal("a bundle was sealed", err)
-	}
-}
-
-func TestAV9ChargeStopsAtTheDocumentBeforeIssuance(t *testing.T) {
-	w, _, _ := fxApprovedCharge(t)
-	candidate, err := w.s.chargeProducer.candidates.financialCandidate(SampleWorkspace, "krw-candidate")
-	w.must(err)
-	v, err := w.s.approvals.RequestOf(SampleWorkspace, "charge-krw")
-	w.must(err)
-	conn := erpledger.ConnectionView{Connection: erpledger.Connection{ID: "synthetic-document-erp", Entity: candidate.Envelope.Input.Normalized.Document.IssuerLegalEntityID, Currency: v.Subject.Currency, Scale: 0}, At: w.s.clock()}
-	if v.Subject.Currency != "KRW" || candidate.Envelope.Result.Currency != "USD" {
-		t.Fatalf("the fixture is not a USD to KRW charge: %s %s", v.Subject.Currency, candidate.Envelope.Result.Currency)
-	}
-	if _, _, err := documentCandidateShape(candidate, v.Subject, conn); !errors.Is(err, errCandidateInvalid) {
-		t.Fatal("a converted candidate was itemized from its source-currency result", err)
 	}
 }
 

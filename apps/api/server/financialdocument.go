@@ -164,8 +164,9 @@ func documentCandidateShape(c chargeCandidate, subject approvals.Subject, connec
 	if e1 != nil || e2 != nil || from.Day() != 1 || !to.AddDate(0, 0, 1).Equal(from.AddDate(0, 1, 0)) || origin.Binding.Period != from.Format("2006-01") {
 		return bad()
 	}
+	source, billed, ok := documentBilled(c, subject)
 	n := len(in.Lines)
-	if n < 1 || n > financialDocumentLimit || n != len(result.Charges) || n != len(origin.Rows) || len(result.Excluded) != 0 || result.Total != subject.Amount || result.Currency != subject.Currency {
+	if !ok || n < 1 || n > financialDocumentLimit || n != len(result.Charges) || n != len(origin.Rows) || len(result.Excluded) != 0 || result.Currency != source {
 		return bad()
 	}
 	input := map[string]bool{}
@@ -174,7 +175,7 @@ func documentCandidateShape(c chargeCandidate, subject approvals.Subject, connec
 	sources := map[string]string{}
 	seen := map[string]bool{}
 	for _, line := range in.Lines {
-		if !validRequestID(line.ID) || input[line.ID] || line.Currency != subject.Currency {
+		if !validRequestID(line.ID) || input[line.ID] || line.Currency != source {
 			return bad()
 		}
 		input[line.ID] = true
@@ -198,7 +199,7 @@ func documentCandidateShape(c chargeCandidate, subject approvals.Subject, connec
 		return bad()
 	}
 	total, _ := decimal.Parse(profile, "0")
-	for _, charge := range result.Charges {
+	for _, charge := range billed {
 		if charge.Kind != rating.Rated || !input[charge.Line] || charges[charge.Line].Line != "" {
 			return bad()
 		}

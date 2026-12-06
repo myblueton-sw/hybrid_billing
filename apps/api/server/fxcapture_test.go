@@ -389,6 +389,7 @@ func fxCommandWorldAt(t *testing.T, days, offset int) (fxWorld, map[string]strin
 	t.Cleanup(func() { start = old })
 	f, maker, checker, _, _ := policyHTTPWorld(t, fxKRWScope(t))
 	provisionInputCapability(t, f, inputauthority.Confirm)
+	retireCandidate(f, "sample-charge-01")
 	spec := policyHTTPSpec()
 	spec.Scope.BillingProfile = fxKRWProfile
 	text := policySpecText(t, spec)

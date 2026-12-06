@@ -27,11 +27,19 @@ func captureHTTPWorld(t *testing.T, confirm bool, beforeFinance ...func(world)) 
 	proposal := policyMutate(f, maker, "propose", "capture-policy", policyProposalFields(p, spec))
 	f.ok(t, "capture proposal", proposal, pricingpolicy.Pending, "")
 	f.ok(t, "capture policy approval", policyMutate(f, checker, "approve", "capture-policy", map[string]string{"digest": field(proposal, "digest")}), pricingpolicy.Approved, "")
+	retireCandidate(f, "sample-charge-01")
 	review := inputRecord(t, f)
 	if confirm {
 		f.ok(t, "confirm input", decideInput(f, maker, "confirm_publish", review.Evidence.Digest, "0"), inputreview.Eligible, "")
 	}
 	return f, maker, checker, map[string]string{"binding": "sample-charge-binding", "input_review": sampleInputReview, "input_digest": review.Evidence.Digest, "scope_revision": "1", "policy": "capture-policy", "policy_digest": field(proposal, "digest")}
+}
+
+func retireCandidate(f world, id string) {
+	store := &f.s.chargeProducer.candidates
+	store.mu.Lock()
+	delete(store.records, [2]string{SampleWorkspace, id})
+	store.mu.Unlock()
 }
 
 func TestCandidateCaptureHTTPVerifiedInputAndPolicy(t *testing.T) {

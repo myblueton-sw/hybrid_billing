@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/approvals"
+	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 )
 
 func subjectPolicy(t *testing.T, f world, id, revision, required string) {
@@ -53,8 +54,12 @@ func TestFinancialSubjectExactCurrentEvidenceAndImmutableAuthor(t *testing.T) {
 	if err != nil || b.Digests["input"] == "changed" {
 		t.Fatal("aliased digest", b, err)
 	}
+	f.code(t, "a replacement beside the live candidate", policyMutate(f, maker, "capture", "replacement-candidate", fields), 409, string(commands.RevisionConflict))
+	subject := f.s.chargeProducer.candidates.records[[2]string{SampleWorkspace, "subject-candidate"}]
+	retireCandidate(f, "subject-candidate")
 	got := policyMutate(f, maker, "capture", "replacement-candidate", fields)
 	f.ok(t, "replacement capture", got, "captured", "")
+	f.s.chargeProducer.candidates.records[[2]string{SampleWorkspace, "subject-candidate"}] = subject
 	c, err := readSubject(f, "financial-two", "replacement-candidate", field(got, "digest"))
 	if err != nil || c.Target != b.Target || c.Digests["result"] == b.Digests["result"] || c.Author != b.Author {
 		t.Fatal("unstable economic target", c, err)

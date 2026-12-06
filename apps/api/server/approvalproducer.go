@@ -8,18 +8,26 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"sort"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/pricingpolicy"
 	"github.com/myblueton-sw/hybrid_billing/modules/rating"
 	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
 )
 
-const candidateBytes = 1 << 20
+const (
+	candidateBytes      = 1 << 20
+	chargeBillingSchema = "hb_charge_candidate_v10"
+)
 
 var (
+	errCandidateLive     = errors.New("charge candidate period has a live candidate")
 	errCandidateInvalid  = errors.New("invalid charge candidate")
 	errCandidateConflict = errors.New("charge candidate identity conflict")
 	errCandidateLimit    = errors.New("charge candidate limit exceeded")
@@ -46,8 +54,25 @@ type chargeInput struct {
 	Limits     rating.Limits
 	Policy     rating.Policy
 	Lines      []rating.Line
-	Formulas   []chargeFormula `json:",omitempty"`
-	FX         *fxBinding      `json:",omitempty"`
+	Formulas   []chargeFormula    `json:",omitempty"`
+	FX         *fxBinding         `json:",omitempty"`
+	Period     *rating.Period     `json:",omitempty"`
+	Template   *pricingpolicy.Ref `json:",omitempty"`
+	Binding    *chargeBindingUse  `json:",omitempty"`
+}
+
+type chargeBindingUse struct {
+	Binding  pricingpolicy.Ref
+	Run      string
+	Account  string
+	From, To string
+}
+
+type candidateUse struct {
+	contract, profile, from, to, run, policy string
+	priced                                   bool
+	snapshot                                 string
+	corrects                                 string
 }
 
 type chargeEnvelope struct {
@@ -66,6 +91,7 @@ type chargeRecord struct {
 	input    []byte
 	envelope []byte
 	digest   string
+	use      candidateUse
 }
 
 type chargeCandidates struct {
@@ -73,6 +99,7 @@ type chargeCandidates struct {
 	records  map[[2]string]chargeRecord
 	formulas candidateFormulas
 	fx       candidateFX
+	retired  func(workspace, snapshot string) bool
 }
 
 func candidateText(v reflect.Value, remaining *int) bool {
@@ -192,7 +219,7 @@ func (s *chargeCandidates) capture(in chargeInput) (chargeCandidate, error) {
 		return chargeCandidate{}, errCandidateLimit
 	}
 	schema := candidateSchema(copied)
-	if ratingMembers(copied) && schema != "hb_charge_candidate_v10" {
+	if ratingMembers(copied) && schema != chargeBillingSchema || schema == chargeBillingSchema && !billingUse(copied) {
 		return chargeCandidate{}, errCandidateInvalid
 	}
 	if poolShares(copied) {
@@ -202,10 +229,15 @@ func (s *chargeCandidates) capture(in chargeInput) (chargeCandidate, error) {
 	if err != nil {
 		return chargeCandidate{}, err
 	}
+	if schema == chargeBillingSchema {
+		if err := billingResult(copied, result); err != nil {
+			return chargeCandidate{}, err
+		}
+	}
 	if copied.Normalized.Pricing != nil && (!result.NoRuleHeld || len(result.Excluded) != 0) {
 		return chargeCandidate{}, errCandidateInvalid
 	}
-	if len(result.Basis) > 0 && schema != "hb_charge_candidate_v10" {
+	if len(result.Basis) > 0 && schema != chargeBillingSchema {
 		return chargeCandidate{}, errCandidateInvalid
 	}
 	var converted *fxCaptureResult
@@ -225,7 +257,14 @@ func (s *chargeCandidates) capture(in chargeInput) (chargeCandidate, error) {
 		return chargeCandidate{}, errCandidateLimit
 	}
 	hash := sha256.Sum256(envelope)
-	record := chargeRecord{input: encoded, envelope: envelope, digest: hex.EncodeToString(hash[:])}
+	record := chargeRecord{input: encoded, envelope: envelope, digest: hex.EncodeToString(hash[:]), use: candidateUse{contract: copied.Normalized.Binding.Contract, profile: copied.Normalized.Binding.BillingProfile,
+		from: copied.From, to: copied.To, run: copied.Normalized.Run}}
+	if copied.FX != nil {
+		record.use.snapshot, record.use.corrects = copied.FX.Snapshot, copied.FX.Corrects
+	}
+	if copied.Normalized.Pricing != nil {
+		record.use.policy, record.use.priced = copied.Normalized.Pricing.Proposal.ID, true
+	}
 	out, err := decodeCandidate(record)
 	if err != nil {
 		return chargeCandidate{}, err
@@ -258,6 +297,9 @@ func rateCandidateInput(in chargeInput, formulas candidateFormulas) (rating.Resu
 	if err != nil {
 		return rating.Result{}, err
 	}
+	if in.Period != nil {
+		return compiled.RateIn(*in.Period, in.Lines)
+	}
 	return compiled.Rate(in.Lines)
 }
 
@@ -275,6 +317,9 @@ func (s *chargeCandidates) read(workspace, id string) (chargeCandidate, error) {
 }
 
 func candidateSchema(in chargeInput) string {
+	if in.Period != nil || in.Template != nil || in.Binding != nil {
+		return chargeBillingSchema
+	}
 	if in.FX != nil {
 		return chargeFXSchema
 	}
@@ -307,19 +352,191 @@ func poolShares(in chargeInput) bool {
 	return false
 }
 
-func ratingMembers(in chargeInput) bool {
-	if len(in.Policy.Aliases) > 0 || len(in.Policy.Sellable) > 0 {
+func billingPolicyMembers(policy rating.Policy) bool {
+	if len(policy.Aliases) > 0 || len(policy.Sellable) > 0 {
 		return true
 	}
-	for _, rule := range in.Policy.Rules {
-		if len(rule.Includes) > 0 || rule.From != "" || rule.To != "" {
-			return true
-		}
-	}
-	for _, line := range in.Lines {
-		if line.Outcome != "" {
+	for _, rule := range policy.Rules {
+		if len(rule.Includes) > 0 || rule.From != "" || rule.To != "" || rule.Type == rating.BasisFee || len(rule.BasisClasses) > 0 {
 			return true
 		}
 	}
 	return false
+}
+
+func ratingMembers(in chargeInput) bool {
+	if billingPolicyMembers(in.Policy) {
+		return true
+	}
+	for _, line := range in.Lines {
+		if line.Outcome != "" || line.Usage != "" {
+			return true
+		}
+	}
+	return false
+}
+
+const (
+	billingCredit    = "credit_without_usage"
+	billingFlat      = "flat_without_lines"
+	billingPeriod    = "billing_period"
+	billingQuarterly = "quarterly_cycle"
+	billingRuns      = "several_runs"
+	billingSellable  = "sellable_missing"
+	billingQuanta    = "fx_currency_quanta"
+	billingTemplate  = "template_revoked"
+	billingInForce   = "binding_not_in_force"
+	billingLink      = "link_missing"
+	billingFields    = "binding_fields"
+	billingFX        = "fx_with_v10"
+	billingFormula   = "formula_with_v10"
+)
+
+type billingRefusal struct {
+	code    commands.Code
+	reasons []string
+}
+
+func (e *billingRefusal) Error() string {
+	return "charge capture refused: " + string(e.code) + " " + strings.Join(e.reasons, ",")
+}
+
+func billingRefused(reasons ...string) error {
+	return &billingRefusal{code: commands.PrerequisiteFailed, reasons: reasons}
+}
+
+func billingUse(in chargeInput) bool {
+	b, use, pricing := in.Normalized.Binding, in.Binding, in.Normalized.Pricing
+	if in.Period == nil || use == nil || pricing == nil || in.FX != nil || len(in.Formulas) > 0 || !validRequestID(use.Binding.ID) || use.Binding.Number < 1 || len(use.Binding.Digest) != 64 {
+		return false
+	}
+	last, err := time.Parse(time.DateOnly, in.To)
+	if err != nil || in.Period.From != in.From || in.Period.To != last.AddDate(0, 0, 1).Format(time.DateOnly) || use.From != in.Period.From || use.To != in.Period.To {
+		return false
+	}
+	if use.Run != in.Normalized.Run || use.Account != b.Scope || use.Binding.ID != b.ID || pricing.Proposal.Kind != pricingpolicy.KindPolicy {
+		return false
+	}
+	return reflect.DeepEqual(in.Template, pricing.Proposal.Template)
+}
+
+func billingResult(in chargeInput, result rating.Result) error {
+	if !result.NoRuleHeld || len(result.Excluded) != 0 {
+		var reasons []string
+		for _, count := range result.Exclusions {
+			reasons = append(reasons, count.Reason)
+		}
+		return billingRefused(reasons...)
+	}
+	if in.Normalized.Binding.Usage == "" {
+		for _, charge := range result.Charges {
+			if charge.Kind == rating.PassedAtCost {
+				return billingRefused(billingCredit)
+			}
+		}
+	}
+	traced := map[string]bool{}
+	for _, trace := range result.Traces {
+		traced[trace.Rule] = true
+	}
+	for _, rule := range in.Policy.Rules {
+		if rule.Type == rating.Flat && !traced[rule.ID] && (rule.From == "" || rule.From < in.Period.To) && (rule.To == "" || in.Period.From < rule.To) {
+			return billingRefused(billingFlat)
+		}
+	}
+	return nil
+}
+
+func (s *chargeCandidates) correcting(workspace, request string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var ids []string
+	for key, record := range s.records {
+		if key[0] == workspace && record.use.corrects == request {
+			ids = append(ids, key[1])
+		}
+	}
+	return ids
+}
+
+func (s *chargeCandidates) live(workspace, contract, profile, from, to string, except []string, runs map[string]bool, policies *pricingpolicy.Registry) (bool, error) {
+	var matched []candidateUse
+	s.mu.Lock()
+	retired := s.retired
+	for key, record := range s.records {
+		use := record.use
+		if key[0] != workspace || slices.Contains(except, key[1]) || use.contract != contract || profile != "" && use.profile != profile || runs != nil && !runs[use.run] || use.from > to || from > use.to {
+			continue
+		}
+		matched = append(matched, use)
+	}
+	s.mu.Unlock()
+	for _, use := range matched {
+		if use.snapshot != "" && retired != nil && retired(workspace, use.snapshot) {
+			continue
+		}
+		if !use.priced {
+			return true, nil
+		}
+		record, err := policies.Record(workspace, use.policy)
+		if err != nil && !errors.Is(err, pricingpolicy.ErrNotFound) {
+			return false, err
+		}
+		if err != nil || record.State != pricingpolicy.Revoked && (record.Until.IsZero() || use.to < record.Until.UTC().Format(time.DateOnly)) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func notSoldFields(in chargeInput, result rating.Result, fields map[string]string) error {
+	fields["not_sold_lines"] = strconv.Itoa(len(result.NotSold))
+	if len(result.NotSold) == 0 {
+		return nil
+	}
+	profile, err := decimal.NewProfile(in.Profile)
+	if err != nil {
+		return err
+	}
+	unsold := map[string]bool{}
+	for _, line := range result.NotSold {
+		unsold[line.Line] = true
+	}
+	for _, netted := range result.Netted {
+		if unsold[netted.Into] {
+			unsold[netted.Line] = true
+		}
+	}
+	totals := map[string]decimal.Decimal{}
+	for _, line := range in.Lines {
+		if !unsold[line.ID] {
+			continue
+		}
+		cost, err := decimal.Parse(profile, line.Cost)
+		if err != nil {
+			return err
+		}
+		if prior, ok := totals[line.Currency]; ok {
+			if cost, err = decimal.Add(profile, prior, cost); err != nil {
+				return err
+			}
+		}
+		totals[line.Currency] = cost
+	}
+	var parts []string
+	for currency, total := range totals {
+		parts = append(parts, currency+":"+total.String())
+	}
+	sort.Strings(parts)
+	fields["not_sold_cost"] = strings.Join(parts, ",")
+	return nil
+}
+
+func inclusionOverlap(spec pricingpolicy.Spec) bool {
+	profile, err := decimal.NewProfile(spec.Profile)
+	if err != nil {
+		return false
+	}
+	_, err = rating.Compile(profile, spec.Limits, spec.Policy)
+	return errors.Is(err, rating.ErrInclusionOverlap)
 }

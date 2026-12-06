@@ -30,6 +30,8 @@ func (h pricingPolicyCommand) Resolve(workspace, target string) (commands.Target
 
 func pricingPolicyError(err error) error {
 	switch {
+	case errors.Is(err, errInclusionOverlap):
+		return refuse(commands.InvalidRequest, "inclusion_overlap")
 	case errors.Is(err, pricingpolicy.ErrInvalid), errors.Is(err, errCandidateInvalid), errors.Is(err, organizations.ErrInvalid), errors.Is(err, contracts.ErrInvalid):
 		return commands.Fail(commands.InvalidRequest)
 	case errors.Is(err, pricingpolicy.ErrNotFound), errors.Is(err, pricingpolicy.ErrRejected), errors.Is(err, organizations.ErrNotFound), errors.Is(err, contracts.ErrNotFound):
@@ -171,9 +173,6 @@ func (h pricingPolicyCommand) Apply(ctx commands.Context) (commands.Outcome, err
 		return h.applyBinding(ctx, r)
 	}
 	if h.kind == "capture" {
-		if record, err := r.Record(ctx.Workspace, ctx.Fields["policy"]); err == nil && record.Proposal.Kind != "" {
-			return commands.Outcome{}, commands.Fail(commands.PrerequisiteFailed)
-		}
 		return h.capture(ctx)
 	}
 	if h.kind == "prepare" || h.kind == "propose" {

@@ -136,93 +136,49 @@ func TestPricingPolicyRefusesASubmittedSourceAndTakesTheContractLevel(t *testing
 	f.ok(t, "a contract-level rule proposed", f.runWith(maker, prepared.body["result_revision"].(string), "pricing_policy.propose", "contract-policy", policyProposalFields(prepared, text)), pricingpolicy.Pending, "")
 }
 
-func TestPricingPolicyRefusesABasisFeeUntilCapture(t *testing.T) {
+func TestPricingPolicyTakesTheStep8aMembersOnlyInVersions(t *testing.T) {
 	fee := policyHTTPSpec()
 	fee.Policy.Path, fee.Policy.Eligible = rating.Direct, nil
 	fee.Policy.Rules = []rating.Rule{{ID: "fee", Level: rating.Default, Type: rating.BasisFee, Rate: "0.1", BasisClasses: []rating.Class{rating.CSPUsage}}}
-	classes := policyHTTPSpec()
-	classes.Policy.Rules[0].BasisClasses = []rating.Class{rating.CSPUsage}
-	for name, spec := range map[string]pricingpolicy.Spec{"a basis fee": fee, "basis classes": classes} {
-		if _, err := parsePricingSpec(policySpecText(t, spec), SampleWorkspace, nil); !errors.Is(err, pricingpolicy.ErrInvalid) {
-			t.Fatalf("%s: %v", name, err)
-		}
+	members := map[string]func(*pricingpolicy.Spec){
+		"inclusions": func(s *pricingpolicy.Spec) {
+			s.Policy.Rules = append(s.Policy.Rules, rating.Rule{ID: "rack", Level: rating.Contract, Type: rating.Flat, Amount: "500", Includes: []rating.Inclusion{{Level: rating.Service, Key: "power"}}})
+		},
+		"aliases":           func(s *pricingpolicy.Spec) { s.Policy.Aliases = []rating.Alias{{Alias: "gpt-latest", Key: "gpt-4o"}} },
+		"sellable outcomes": func(s *pricingpolicy.Spec) { s.Policy.Sellable = []string{"succeeded"} },
+		"a window start":    func(s *pricingpolicy.Spec) { s.Policy.Rules[0].From = "2026-10-01" },
+		"a window end":      func(s *pricingpolicy.Spec) { s.Policy.Rules[0].To = "2026-11-01" },
+	}
+	if _, err := parsePricingSpec(policySpecText(t, fee), SampleWorkspace, nil); err != nil {
+		t.Fatalf("a basis fee: %v", err)
 	}
 	f, maker, _, spec, _ := policyHTTPWorld(t)
-	text := policySpecText(t, fee)
-	f.code(t, "prepare with a basis fee", policyRead(f, maker, "prepare", "fee-policy", map[string]string{"spec": text}), 422, string(commands.InvalidRequest))
-	prepared := policyRead(f, maker, "prepare", "fee-policy", map[string]string{"spec": spec})
-	if prepared.status != 200 {
-		t.Fatal(prepared.raw)
-	}
-	f.code(t, "propose with a basis fee", f.runWith(maker, prepared.body["result_revision"].(string), "pricing_policy.propose", "fee-policy", policyProposalFields(prepared, text)), 422, string(commands.InvalidRequest))
-	if _, err := f.s.chargeProducer.pricingPolicies.Record(SampleWorkspace, "fee-policy"); !errors.Is(err, pricingpolicy.ErrNotFound) {
-		t.Fatal("a basis fee proposal stored", err)
-	}
-}
-
-func TestPricingPolicyRefusesInclusionsUntilCapture(t *testing.T) {
-	included := policyHTTPSpec()
-	included.Policy.Rules = append(included.Policy.Rules, rating.Rule{ID: "rack", Level: rating.Contract, Type: rating.Flat, Amount: "500", Includes: []rating.Inclusion{{Level: rating.Service, Key: "power"}}})
-	if _, err := parsePricingSpec(policySpecText(t, included), SampleWorkspace, nil); !errors.Is(err, pricingpolicy.ErrInvalid) {
-		t.Fatalf("inclusions: %v", err)
-	}
-	f, maker, _, spec, _ := policyHTTPWorld(t)
-	text := policySpecText(t, included)
-	f.code(t, "prepare with inclusions", policyRead(f, maker, "prepare", "rack-policy", map[string]string{"spec": text}), 422, string(commands.InvalidRequest))
-	prepared := policyRead(f, maker, "prepare", "rack-policy", map[string]string{"spec": spec})
-	if prepared.status != 200 {
-		t.Fatal(prepared.raw)
-	}
-	f.code(t, "propose with inclusions", f.runWith(maker, prepared.body["result_revision"].(string), "pricing_policy.propose", "rack-policy", policyProposalFields(prepared, text)), 422, string(commands.InvalidRequest))
-	if _, err := f.s.chargeProducer.pricingPolicies.Record(SampleWorkspace, "rack-policy"); !errors.Is(err, pricingpolicy.ErrNotFound) {
-		t.Fatal("a proposal with inclusions stored", err)
-	}
-}
-
-func TestPricingPolicyRefusesAliasesAndOutcomesUntilCapture(t *testing.T) {
-	aliases := policyHTTPSpec()
-	aliases.Policy.Aliases = []rating.Alias{{Alias: "gpt-latest", Key: "gpt-4o"}}
-	sellable := policyHTTPSpec()
-	sellable.Policy.Sellable = []string{"succeeded"}
-	for name, spec := range map[string]pricingpolicy.Spec{"aliases": aliases, "sellable outcomes": sellable} {
-		if _, err := parsePricingSpec(policySpecText(t, spec), SampleWorkspace, nil); !errors.Is(err, pricingpolicy.ErrInvalid) {
-			t.Fatalf("%s: %v", name, err)
-		}
-	}
-	f, maker, _, spec, _ := policyHTTPWorld(t)
-	prepared := policyRead(f, maker, "prepare", "alias-policy", map[string]string{"spec": spec})
-	if prepared.status != 200 {
-		t.Fatal(prepared.raw)
-	}
-	for name, value := range map[string]pricingpolicy.Spec{"aliases": aliases, "sellable outcomes": sellable} {
+	for name, change := range members {
+		value := policyHTTPSpec()
+		change(&value)
 		text := policySpecText(t, value)
-		f.code(t, "prepare with "+name, policyRead(f, maker, "prepare", "alias-policy", map[string]string{"spec": text}), 422, string(commands.InvalidRequest))
-		f.code(t, "propose with "+name, f.runWith(maker, prepared.body["result_revision"].(string), "pricing_policy.propose", "alias-policy", policyProposalFields(prepared, text)), 422, string(commands.InvalidRequest))
-	}
-	if _, err := f.s.chargeProducer.pricingPolicies.Record(SampleWorkspace, "alias-policy"); !errors.Is(err, pricingpolicy.ErrNotFound) {
-		t.Fatal("a proposal with aliases or outcomes stored", err)
-	}
-}
-
-func TestPricingPolicyRefusesPriceWindowsUntilCapture(t *testing.T) {
-	from, to := policyHTTPSpec(), policyHTTPSpec()
-	from.Policy.Rules[0].From = "2026-10-01"
-	to.Policy.Rules[0].To = "2026-11-01"
-	f, maker, _, spec, _ := policyHTTPWorld(t)
-	prepared := policyRead(f, maker, "prepare", "window-policy", map[string]string{"spec": spec})
-	if prepared.status != 200 {
-		t.Fatal(prepared.raw)
-	}
-	for name, value := range map[string]pricingpolicy.Spec{"a window start": from, "a window end": to} {
-		text := policySpecText(t, value)
-		if _, err := parsePricingSpec(text, SampleWorkspace, nil); !errors.Is(err, pricingpolicy.ErrInvalid) {
+		if _, err := parsePricingSpec(text, SampleWorkspace, nil); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		f.code(t, "prepare with "+name, policyRead(f, maker, "prepare", "window-policy", map[string]string{"spec": text}), 422, string(commands.InvalidRequest))
-		f.code(t, "propose with "+name, f.runWith(maker, prepared.body["result_revision"].(string), "pricing_policy.propose", "window-policy", policyProposalFields(prepared, text)), 422, string(commands.InvalidRequest))
+		prepared := policyRead(f, maker, "prepare", "member-policy", map[string]string{"spec": text})
+		if prepared.status != 200 {
+			t.Fatalf("prepare with %s: %s", name, prepared.raw)
+		}
+		f.code(t, "a version 1 proposal with "+name, f.runWith(maker, prepared.body["result_revision"].(string), "pricing_policy.propose", "member-policy", policyProposalFields(prepared, text)), 422, string(commands.InvalidRequest))
 	}
-	if _, err := f.s.chargeProducer.pricingPolicies.Record(SampleWorkspace, "window-policy"); !errors.Is(err, pricingpolicy.ErrNotFound) {
-		t.Fatal("a proposal with windows stored", err)
+	if _, err := f.s.chargeProducer.pricingPolicies.Record(SampleWorkspace, "member-policy"); !errors.Is(err, pricingpolicy.ErrNotFound) {
+		t.Fatal("a version 1 proposal with a step 8a member stored", err)
+	}
+	overlap := policyHTTPSpec()
+	overlap.Policy.Rules = append(overlap.Policy.Rules, rating.Rule{ID: "rack", Level: rating.Contract, Type: rating.Flat, Amount: "500", Includes: []rating.Inclusion{{Level: rating.Service, Key: "power"}}},
+		rating.Rule{ID: "power", Level: rating.Service, Key: "power", Type: rating.PassThrough})
+	f.code(t, "an inclusion overlap", policyRead(f, maker, "prepare", "overlap-policy", map[string]string{"spec": policySpecText(t, overlap)}), 422, string(commands.InvalidRequest))
+	_, err := parsePricingSpec(policySpecText(t, overlap), SampleWorkspace, nil)
+	if failure, ok := pricingPolicyError(err).(*commands.Failure); !ok || failure.Code != commands.InvalidRequest || fmt.Sprint(failure.Fields) != "[inclusion_overlap]" {
+		t.Fatalf("the inclusion overlap finding: %v", err)
+	}
+	if got := policyRead(f, maker, "prepare", "plain-policy", map[string]string{"spec": spec}); got.status != 200 || got.body["fields"] == nil {
+		t.Fatalf("a plain policy: %s", got.raw)
 	}
 }
 

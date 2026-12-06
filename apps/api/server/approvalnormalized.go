@@ -50,6 +50,8 @@ type normalizedBinding struct {
 	Profile          decimal.ProfileSpec
 	Limits           rating.Limits
 	Policy           rating.Policy
+	Usage            string `json:",omitempty"`
+	Outcome          string `json:",omitempty"`
 }
 
 type normalizedRowOrigin struct {
@@ -237,7 +239,7 @@ func (p *normalizedCharges) fields(b normalizedBinding) (string, map[string]rati
 	if cost == "" || b.Class == "" || fields[b.Class].Kind != normalize.Text || fields[p.target.CostCurrency].Kind != normalize.Currency {
 		return "", nil, errCandidateInvalid
 	}
-	for _, name := range []string{b.SKU, b.Service, b.Group} {
+	for _, name := range []string{b.SKU, b.Service, b.Group, b.Usage, b.Outcome} {
 		if name != "" && fields[name].Kind != normalize.Text {
 			return "", nil, errCandidateInvalid
 		}
@@ -252,6 +254,14 @@ func (p *normalizedCharges) fields(b normalizedBinding) (string, map[string]rati
 		if (rule.Type == rating.UnitPrice || rule.Type == rating.Graduated || rule.Type == rating.Volume) && b.Quantity == "" {
 			return "", nil, errCandidateInvalid
 		}
+		for _, inclusion := range rule.Includes {
+			if inclusion.Level == rating.SKU && b.SKU == "" || inclusion.Level == rating.Service && b.Service == "" {
+				return "", nil, errCandidateInvalid
+			}
+		}
+	}
+	if len(b.Policy.Aliases) > 0 && b.SKU == "" {
+		return "", nil, errCandidateInvalid
 	}
 	classes := make(map[string]rating.Class)
 	for _, entry := range b.Classes {
@@ -375,10 +385,10 @@ func (p *normalizedCharges) prepareEvidenceInputLocked(workspace, runID, candida
 				cell, ok := row.Cells[name]
 				return cell.Text, ok && cell.State == normalize.Value
 			}
-			values := make([]string, 7)
-			for i, field := range []string{b.Class, cost, p.target.CostCurrency, b.Quantity, b.SKU, b.Service, b.Group} {
+			values := make([]string, 9)
+			for i, field := range []string{b.Class, cost, p.target.CostCurrency, b.Quantity, b.SKU, b.Service, b.Group, b.Usage, b.Outcome} {
 				text, ok := value(field)
-				if !ok {
+				if !ok || i >= 7 && field != "" && text == "" {
 					return chargeInput{}, errCandidateInvalid
 				}
 				values[i] = text
@@ -398,7 +408,7 @@ func (p *normalizedCharges) prepareEvidenceInputLocked(workspace, runID, candida
 			if err != nil {
 				return chargeInput{}, err
 			}
-			input.Lines = append(input.Lines, rating.Line{ID: id, Class: classes[values[0]], Cost: values[1], Currency: values[2], Quantity: values[3], SKU: values[4], Service: values[5], Group: values[6]})
+			input.Lines = append(input.Lines, rating.Line{ID: id, Class: classes[values[0]], Cost: values[1], Currency: values[2], Quantity: values[3], SKU: values[4], Service: values[5], Group: values[6], Usage: values[7], Outcome: values[8]})
 			origin.Rows = append(origin.Rows, normalizedRowOrigin{Key: row.Key, Chunk: row.Chunk, Position: row.Position, Digest: rowDigest, Line: id})
 		}
 		after += len(page.Rows)

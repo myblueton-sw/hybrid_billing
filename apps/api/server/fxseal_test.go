@@ -231,6 +231,7 @@ func TestBoundCandidatesAndACaptureAtTheTwoHundredFiftySubjectSet(t *testing.T) 
 	if len(bound) != 250 {
 		t.Fatalf("%d bound candidates", len(bound))
 	}
+	retireCandidate(w.world, "krw-candidate")
 	begin = time.Now()
 	got := policyMutate(w.world, w.m, "capture", "krw-251", fields)
 	captured := time.Since(begin)

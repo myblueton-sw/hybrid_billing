@@ -61,6 +61,9 @@ func (h pricingPolicyCommand) proposePolicy(ctx commands.Context, r *pricingpoli
 		return record, pricingpolicy.ErrInvalid
 	}
 	if template == "" && from == "" && ctx.Fields["supersedes"] == "" && ctx.Fields["supersedes_digest"] == "" {
+		if billingPolicyMembers(spec.Policy) {
+			return record, pricingpolicy.ErrInvalid
+		}
 		err = h.s.pricingWrite(ctx.User, func(r *pricingpolicy.Registry) (e error) {
 			record, e = r.Propose(ctx.Target, ctx.User, ctx.Rationale, spec)
 			return e

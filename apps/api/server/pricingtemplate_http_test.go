@@ -198,8 +198,12 @@ func TestPricingTemplateHTTPRefusals(t *testing.T) {
 		},
 		"a pool share class": func(s *pricingpolicy.Spec) { s.Policy.Eligible = append(s.Policy.Eligible, rating.PoolShare) },
 		"a rule source":      func(s *pricingpolicy.Spec) { s.Policy.Rules[0].Source = "template" },
-		"a rule window":      func(s *pricingpolicy.Spec) { s.Policy.Rules[0].From = "2026-12-01" },
-		"a contract rule":    func(s *pricingpolicy.Spec) { s.Policy.Rules[0].Level = rating.Contract },
+		"an inclusion": func(s *pricingpolicy.Spec) {
+			s.Policy.Rules[0].Type, s.Policy.Rules[0].Amount = rating.Flat, "5"
+			s.Policy.Rules[0].Includes = []rating.Inclusion{{Level: rating.Service, Key: "power"}}
+		},
+		"an alias":        func(s *pricingpolicy.Spec) { s.Policy.Aliases = []rating.Alias{{Alias: "gpt-latest", Key: "gpt-4o"}} },
+		"a contract rule": func(s *pricingpolicy.Spec) { s.Policy.Rules[0].Level = rating.Contract },
 		"a contract scope": func(s *pricingpolicy.Spec) {
 			s.Scope = pricingpolicy.Scope{Workspace: SampleWorkspace, Customer: "sample-le-north", Entity: "sample-le-seller", Contract: "sample-contract-01", BillingProfile: "sample-profile-north"}
 		},
@@ -210,6 +214,11 @@ func TestPricingTemplateHTTPRefusals(t *testing.T) {
 		spec.Policy.Eligible = append([]rating.Class{}, base.Policy.Eligible...)
 		change(&spec)
 		f.code(t, name, templateRead(f, maker, "prepare", "refused-template", map[string]string{"spec": policySpecText(t, spec)}), 422, string(commands.InvalidRequest))
+	}
+	windowed := base
+	windowed.Policy.Rules = []rating.Rule{{ID: "template-default", Level: rating.Default, Type: rating.PassThrough, From: "2026-12-01"}}
+	if got := templateRead(f, maker, "prepare", "windowed-template", map[string]string{"spec": policySpecText(t, windowed)}); got.status != 200 {
+		t.Fatalf("a rule window after step 8a: %s", got.raw)
 	}
 	spec := policySpecText(t, base)
 	f.code(t, "the approver cannot propose", proposeTemplate(f, checker, "admin3-template", spec, nil), 403, string(commands.PermissionDenied))
@@ -237,7 +246,7 @@ func TestPricingTemplateHTTPRefusals(t *testing.T) {
 	f.code(t, "a version from today", proposeVersion(f, maker, "composed-y", policySpecText(t, composedHTTPSpec("2026-11-01", "2026-12-01", "9")), map[string]string{"from": "2026-11-01"}), 403, string(commands.PermissionDenied))
 	f.code(t, "a version not on a period start", proposeVersion(f, maker, "composed-z", policySpecText(t, composedHTTPSpec("2027-02-02", "2027-03-01", "9")), map[string]string{"from": "2027-02-02"}), 422, string(commands.InvalidRequest))
 	capture := map[string]string{"binding": "sample-charge-binding", "input_review": "review-x", "policy": h.second, "input_digest": strings.Repeat("0", 64), "scope_revision": "1", "policy_digest": h.digests[h.second]}
-	f.code(t, "a versioned policy is not captured before v10", policyMutate(f, maker, "capture", "versioned-candidate", capture), 422, string(commands.PrerequisiteFailed))
+	f.code(t, "a versioned policy names no binding record", policyMutate(f, maker, "capture", "versioned-candidate", capture), 403, string(commands.PermissionDenied))
 	host := f.s.pricing
 	f.s.pricing = nil
 	f.code(t, "no open journal", templateRead(f, maker, "inspect", h.template, nil), 503, string(commands.DependencyUnavailable))

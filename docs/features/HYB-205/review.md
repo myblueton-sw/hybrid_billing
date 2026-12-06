@@ -48,6 +48,22 @@ Every existing pin (`result_pin_test.go`, the server candidate pins) is unchange
 | `go test -count=1 -timeout 40m ./apps/api/server/ -run 'Rating\|Candidate\|Formula\|ResultAuthority\|SourceRules'` | PASS (90 s) |
 | `git diff --check origin/main` | PASS |
 
+## Validation
+
+This covers the final revision, rebased on main `57939490` (HYB-209 9b) and including the review corrections.
+- `gofmt -l`, `go vet ./apps/api/...` and `GOOS=linux GOARCH=386 go vet ./apps/api/server`: clean.
+- `go test ./modules/rating/... ./modules/pricingpolicy/...`: pass.
+- `go test -race -timeout 60m` on the server tests matching billing, capture, candidate, pricing, policy, charge, template, binding, link, financial, seal, issuance, formula, FX, normalized, recheck, rate, snapshot, subject, document, author, approval and correction: one failure, `TestASealedChargeBundleKeepsItsBytesAndReproducesAfterTheTargetChange`, which also fails on main (HYB-477).
+- The guard set (`TestProposalStoresCoverEveryProposingNamespace`, `TestOneServerClock`, `TestIntegrationActorsAndEffectsAreConfined`, `TestGrantChangesHaveFixedCallSites`, `TestSourceRules`) with `-race`: pass.
+- Before the 9b rebase, the whole server package without `-race` failed only HYB-477 and the HYB-479 guards. It was not run in full again after the rebase.
+- The review corrections were checked with 17 more hand mutants (`-timeout 60s -p 1`), all killed:
+  - the legacy live refusal, its exception and its period end;
+  - each snapshot state, the unusable-FX fail-closed path and the nil check;
+  - the snapshot and `corrects` index;
+  - the refusal mapping;
+  - the proposal field-name and class checks;
+  - the correction exception, the sibling corrections and the workspace check.
+
 ## Hand mutants
 
 Applied one at a time with `go test -overlay`, so the worktree was never changed; results appended to a scratch file outside the repository.
@@ -1040,3 +1056,159 @@ Conditions for step 8a:
 5. Measure `live()` at `pricing_records` scale, or index it.
 
 Residuals for step 8b: page the detail `versions` and `links` arrays.
+
+# Step 8a. Capture and billing use, candidate v10
+
+Author's verification on 2026-12-05, macOS (MacBook Pro), `go1.26.4 darwin/arm64`, worktree `/private/tmp/hyb2058a`, branch `feat/HYB-205-step8a` from main `5b89d5cb`. Design: [design.md](design.md) 4.7, 7.5 (8a), R3, R5, R8 to R14, R22, R23, B1, B2, B5 and OQ10a; every condition addressed to step 8a in this record; the HYB-207 and HYB-209 conditions for v10. Review class: financial, tenant, public contract and DBA. The independent review has not run yet.
+
+## Change
+
+- **Candidate v10** (`approvalproducer.go`). `chargeInput` gains `Period`, `Template` and `Binding` (the link reference: mapping identifier, version and digest, run, account, period), all `omitempty`. `candidateSchema` answers `hb_charge_candidate_v10` when any of them is present, before every other label (`:24`, `candidateSchema`). `capture` refuses a v10 label whose input fails `billingUse` (`:216`, `:399`): a period other than `[From, To+1 day)`, a link reference that disagrees with the run, account, mapping or period, no pricing record or a version 1 record, a template reference that differs from the record's, FX or formulas. `rateCandidateInput` rates with `RateIn` over the period when one is recorded (`:292`). After rating, `billingResult` (`:414`) refuses an exclusion or hold with its reasons, a `passed_at_cost` charge when the binding names no usage field (R10, `:425`) and an approved flat rule whose window meets the period but which has no trace (R11, `:435`). The rating-members backstop now also covers `basis_fee`, basis classes and a line `Usage` (`ratingMembers`, `:358`).
+- **Capture** (`candidatecapture.go`). `pricing_policy.capture` of a versioned record goes to `captureVersioned` (`:161`, `:210`); the step 7a refusal in `pricingpolicycommands.go` is removed. Fields are unchanged: `binding` names the charge binding record, `input_review` gives the source run through its document binding. `billingCapture` (`:262`): exactly one link of the policy scope for that run (`link_missing`, `:277`); the named binding must be the link's (`evidence_stale`, `:281`); the mapping version in force for the link window must be the one the link names (`binding_not_in_force`, `:285`); R12 (`:290`); R23 single run (`:294`); R23 one live candidate (`revision_conflict`, `:303`); R8 `Sellable` (`:307`); R3 quantum against the live `fx_currency_quanta` table (`:310`); R5 revoked template (`:315`); mapping field names limited to `class`, `quantity`, `sku`, `service` and `group` (`binding_fields`, `:324`, `:333`). The capture binding is built from the in-force mapping, the link and the policy target; `eligibleCaptureInput` then applies the existing input-review checks. The receipt adds `schema`, `binding`, `binding_version`, `binding_digest`, `run`, `not_sold_lines` and `not_sold_cost`.
+- **Period** (`candidatelifecycle.go:80`, `:102`). Every day of the period must have a monthly cycle in force (else `quarterly_cycle`); the first day must start a period and the period must be exactly one month (else `billing_period`).
+- **Single run** (`candidatecapture.go:344`). Every live normalize run of the mapping's provider and target whose account is one of the mapping's accounts and whose window overlaps the period, other than the linked run, refuses the capture (`several_runs`) when its standing is `counted`. Runs are read from normalize, never from links.
+- **Usage and outcome** (`approvalnormalized.go`). `normalizedBinding` gains `Usage` and `Outcome` (`omitempty`, `:53`); both must name text fields (`:242`); a row without a value, or with an empty value, for either named field refuses the capture (`:391`). Inclusions and aliases need their SKU or service field (`:258`, `:263`).
+- **Proposal path.** `decodePricingSpec` no longer refuses `basis_fee`, basis classes, inclusions, windows, aliases or sellable outcomes; it still refuses a submitted `Source` and a pool-share basis class (`pricingpolicyjson.go:149`). A version 1 proposal with any of these members is refused `invalid_request` (`pricingtemplatecommands.go:64`), so they reach capture only as v10. Templates still refuse aliases, sellable outcomes and inclusions and may carry windows (`pricingpolicyjson.go:193`). An inclusion overlap is refused `invalid_request` with the finding `inclusion_overlap` (`pricingpolicyjson.go:157` through `inclusionOverlap` in `approvalproducer.go:513`, and `pricingpolicycommands.go:34`).
+- **Live candidates** (`approvalproducer.go:441`). Each record carries an index (contract, billing profile, period, run, policy) written at capture (`:254`). `live` reads only the index. A priced candidate is live unless its policy version is revoked, or is superseded and the period ends at or after the shortened end. An unpriced candidate is always live. `charge_link.record` passes the runs of the links already recorded for the scope and period (`chargebindingcommands.go:282`, `:288`).
+
+## Conditions
+
+| Condition | Where |
+| --- | --- |
+| R10: credit without a usage key refused `prerequisite_failed` (:27) | `approvalproducer.go:425`; `TestABillingCandidateRatesInItsPeriodUnderV10`, HTTP case "a credit without a usage field" |
+| Lift the `basis_fee` and `BasisClasses` refusals and the `Basis` backstop together with R10, R12, R23 and v10 (:221, :292) | Lifted only for versioned policies; `Basis` before v10 still refused; `TestADirectContractCapturesCSPUsageUnderAFee` (600,000 and 400,000 at rate 0.1 gives 100,000; both lines are basis lines) |
+| Inclusions and the `inclusion_overlap` finding (:318) | See the proposal path above; `TestPricingPolicyTakesTheStep8aMembersOnlyInVersions` |
+| Whether inclusions need a limit (:341) | Decision: no new limit. A specification is at most 4,096 bytes (`pricingPolicyFieldBytes`), and rules are bounded by `rating.Limits` |
+| R11 flat rule with no matched line (:338, OQ10a) | Root decision: refused `prerequisite_failed` (`flat_without_lines`). A windowed flat rule whose window does not meet the period is exempt |
+| 5a-1 alias boundaries aligned at propose and approve | Module 6a `boundaries` through `Cycles`; `TestBillingPolicyBoundariesAreAlignedAtProposeAndApprove` |
+| 5a-2 a line missing the outcome field is never sold | `approvalnormalized.go:391`; `TestTheBindingUsageAndOutcomeFieldsFillEveryLine` |
+| 5a-3 `NotSold` with a line count and cost per currency | Capture receipt `not_sold_lines`, `not_sold_cost` (`notSoldFields`, `approvalproducer.go:470`); `TestABillingCaptureShowsWhatIsNotSold` (2 lines, `USD:8`). The candidate read belongs to 8b |
+| 5a-4, 5b-3 refusal reasons `alias_not_effective` and `price_not_effective` pinned | `prerequisite_failed` with the counted exclusion reasons; HTTP cases "an expired alias" and "a price window that misses the period", unit cases including a straddled window |
+| 5b-1, 5b-2 alignment and future-only at propose and approve | Module 6a; HTTP test above (window and alias off a period start refused `invalid_request`; a cycle change between propose and approve refused, see decision 9) |
+| 5b-4 windows captured only as v10 | `TestV10IsOnlyUsedWithItsMembersAndNeverMistaken` |
+| 6a: guards and run facts from server state | Quantum from the live FX table; runs, standing and windows from normalize |
+| 7a-2, 7b-3: `pricingUsable` and `fxCandidateUsable` before v10 | `pricingUsable` gates `capture` in `Apply`, and the producer checks `Failed()`: HTTP case "a failed pricing journal" (503). FX is met by refusal: v10 refuses FX (`candidatepricing.go:165` and the `billingUse` backstop), so no v10 candidate carries a snapshot, as for 7a T5 |
+| 7b-1 derive the binding from the link; deterministic choice; ambiguity refused; link in the candidate | `billingCapture`; `chargeInput.Binding`; `prepareEvidenceInputLocked` still requires the run to be counted, usable and effective |
+| 7b-2 binding version and digest in the evidence; revoked or superseded binding refused | `chargeInput.Binding.Binding`; HTTP cases "a revoked mapping" and "a link to a mapping version no longer in force" |
+| 7b-4, P1 source run in the candidate; narrowed `live` | `Normalized.Run` and the index; `TestChargeBindingCommandsLinksAndRestart` (a candidate of an unlinked run does not block) |
+| 7b-5 `live` at scale | Indexed: no envelope decoding; one registry read per matching priced candidate; at most 1,000 records |
+| HYB-209 T4, HYB-207 9b-5 and step-9 condition 5: v10 with v8 and v9 | v10 carries neither `Formulas` nor `FX`; both combinations are refused (`formula_with_v10`, `fx_with_v10`), so no formula or FX binding is ever dropped |
+| HYB-207 conditions for HYB-205 (seal, issuance) | 8b. In 8a, `sealable` refuses v10 under every label and the charge subject refuses v10 (`TestV10IsOnlyUsedWithItsMembersAndNeverMistaken`, `TestABillingCaptureDerivesItsBindingFromTheLink`) |
+
+Acceptance (8a), covered by `candidatebilling_test.go` and `candidatebilling_http_test.go`:
+- a direct contract with a fee on CSP usage;
+- netting a reversal under a usage field;
+- a credit without a usage field;
+- a period that is not one billing period, a straddled cycle change and a quarterly contract (unit cases, and HTTP for a contract that became quarterly);
+- a second effective run that was never linked;
+- one live candidate per period, accepted again after revocation, and after supersession for a later period;
+- an outcome field without `Sellable`;
+- a link to a mapping version no longer in force;
+- a changed currency quantum (`fx_currency_quanta`);
+- a revoked template;
+- a price window that misses the period, a straddled window and an expired alias;
+- v10 only with its members, never sealable, and never reaching the charge subject;
+- a composed policy's template digest in the candidate;
+- a flat rule with no line.
+
+## Decisions for the reviewer
+
+1. v10 is produced only for versioned policy records. Version 1 records keep the existing path through retained capture bindings (the sample seed), and their v5 to v7 envelopes are unchanged. That path is not subject to R10 to R23. A v10 capture counts any candidate of that path for the contract and period as live.
+2. R23 "one live candidate" is per workspace, contract and overlapping period, across billing profiles.
+3. In v10, exclusions and holds answer `prerequisite_failed` (in v7 they answer `invalid_request`).
+4. Reasons are carried in the handler failure and logged as `billing_capture_refused` with the code and reasons. The command layer sends `prerequisite_failed` bodies without fields and filters `invalid_request` fields to declared field names, so on the wire the codes are bare and `inclusion_overlap` is not visible. Both are pinned at handler level.
+5. Mapping field names are checked at capture, not at `charge_binding.propose` (a 7b file).
+6. The cycle check is made day by day over at most three months.
+7. A missing, foreign or wrong-kind binding or policy answers the same `permission_denied` body; a binding of the scope other than the link's answers `evidence_stale`.
+8. The repeat of the same candidate identifier is excluded from the live check, so an identical repeat returns the stored candidate.
+9. A contract cycle change between propose and approve is refused `evidence_stale`, because the target fingerprint changes and is checked before the alignment check (the record stays pending).
+
+## Files outside the 8a list
+
+All are minimal edits, needed to lift the refusals and to satisfy the conditions:
+- `pricingpolicyjson.go`: lift the refusals; keep the pool-share and `Source` refusals; template-only refusals; the overlap finding.
+- `pricingpolicycommands.go`: remove the versioned-capture refusal; map the overlap finding.
+- `pricingtemplatecommands.go`: refuse version 1 proposals with the new members.
+- `chargebindingcommands.go`: move `live` to the index and narrow it (P1).
+- `chargebindingcommands.go` (review P2): refuse mapping field names that no capture can use.
+- `candidateseed.go` (review P1): wire the FX snapshot check into the candidate store, next to the existing FX wiring.
+- `fxcapture.go` (9b): `candidateFX` gains `corrected`, which names the candidate of a corrected request.
+- `fxseal_test.go`, `fxcorrection_test.go`: retire the earlier candidate in the test world before a second capture.
+
+Tests: `chargebinding_http_test.go` (index injection), `pricingpolicyjson_test.go` (four refusal tests replaced by one), `pricingtemplate_http_test.go` (template members, capture of a versioned policy without a binding record).
+
+## Hand mutants
+
+45 mutants, applied one at a time and restored (`-timeout 60s -p 1`; the script lived in the author's scratchpad and was deleted). 43 were killed. They covered:
+- every new refusal and each `billingUse` term;
+- the v10 label and `RateIn`;
+- the usage member and the live index (narrowing, supersession, except);
+- the period checks (cycle, start, one month, wiring);
+- the single-run check (standing, account filter);
+- the live wiring, `Sellable`, quanta, template, in force, link and binding identity, field names;
+- the not-sold netting;
+- the empty outcome, usage kind, inclusion and alias fields;
+- the overlap finding and mapping, the pool-share basis, template aliases and version 1 members.
+
+Two survived, each masked:
+- the `fxConverts` refusal in `captureBillingLocked`: a v10 scope's target currency is the billing-profile currency, so the case is not reachable through the command, and the `billingUse` FX term refuses the same input (killed);
+- the template inclusion term in `parseTemplateSpec`: the specification check refuses the same template later, and prepare still answers 422.
+
+## Not verified
+
+- the full server suite;
+- operating systems other than macOS (linux/386 is vetted, not tested);
+- 8b: charge approval, ERP and issuance of v10, the candidate read, `claimable[]`, and the formula impact;
+- independent review.
+
+## Residuals
+
+- The version 1 capture path stays outside R10 to R23 (decision 1).
+- Refusal reasons are not visible in HTTP bodies (decision 4).
+- `fields` keys are not validated at mapping proposal (decision 5).
+
+## Step 8a review outcome
+
+The independent review returned CHANGES REQUIRED with two blocking findings. Both are corrected in the amended step 8a commit.
+
+- **P1, R23 on the legacy path.** The version 1 capture bypassed the one-live-candidate rule.
+  - Root decided that R23 applies to the legacy path in full, version 1 against version 1 included, because two live candidates for one contract and period are a double charge whatever the schema.
+  - The legacy `pricing_policy.capture` now asks `live` for the contract and the binding window, excluding the same candidate identifier. A live candidate is refused `revision_conflict`.
+  - The check runs after the formula and FX bindings, so their refusals keep priority (`candidatepricing.go`, `captureBillingLocked`; `errCandidateLive` mapped in `candidatecapture.go`, `capture`). It applies to every command capture; seeds and fixtures without input eligibility do not reach it.
+  - Seeded records are not exempt: the sample candidate `sample-charge-01` blocks a second capture of its period.
+  - Tests that captured a second candidate for the same period now show the refusal. They retire the first candidate in the test world (`retireCandidate`) before the second capture. `captureHTTPWorld` retires the seeded candidate.
+  - `TestR23HoldsAcrossTheLegacyAndBillingPaths` covers four cases: two legacy captures, the seeded candidate, billing then legacy, and legacy then billing.
+  - A versioned policy starts after today, while the legacy binding covers a past period, so the two paths cannot capture the same period through commands. The cross-path cases therefore place the other path's candidate in the index directly.
+- **P2, field names at proposal.** `parseChargeBinding` refuses a mapping field other than `class`, `quantity`, `sku`, `service` or `group`, and refuses a mapping without a `class` field (`chargebindingcommands.go`).
+  - `TestTheChargeBindingProposalRefusesFieldsNoCaptureCanUse` covers the proposal check.
+  - The capture check is kept for mappings recorded before step 8a. `TestACaptureRefusesARecordedMappingWithAFieldItDoesNotKnow` covers it.
+  - `TestChargeBindingAndLinkRecordSizes` now sizes the largest mapping with all five fields.
+- **Accepted decisions.**
+  - Decisions 2, 7 and 9 are accepted.
+  - The exemption of a windowed flat rule whose window does not meet the period is accepted.
+  - Decision 4 is accepted on one condition for the step 10 screens: a read or prepare must return the `billingRefusal.reasons` codes, so that the operator can see why a capture was refused.
+- **7b P1.** The narrowed `live` (index only, linked runs on relink) resolves the step 7b P1 condition.
+- **Masked mutant survivors.**
+  - The `fxConverts` refusal in `captureBillingLocked` is masked by the `billingUse` FX term. `TestV10IsOnlyUsedWithItsMembersAndNeverMistaken` (a real FX binding with a KRW profile) pins that term.
+  - The template inclusion term in `parseTemplateSpec` is masked by the later specification check. The "an inclusion" case of `TestPricingTemplateHTTPRefusals` pins it.
+- **FX snapshots in R23 (root decision, option 1).**
+  - The index records the candidate's FX snapshot.
+  - A candidate does not count as live while its snapshot is withdrawn, stale or awaiting its recheck, because it cannot be approved then. `live` reads the state through the usable FX registry (`fxRetired` in `candidatecapture.go`). If FX is unusable, or the snapshot cannot be read, the candidate counts as live.
+  - So the HYB-209 8b recapture after a rate change passes R23.
+- **R23 backstop.** A stale or recheck-pending snapshot can clear back to released after an unchanged recheck, and then both candidates exist.
+  - Two released snapshots then cover the same FX need, so binding FX is ambiguous. Both candidates are refused as charge subjects, a request for either is refused `evidence_stale`, and a further capture is refused `prerequisite_failed`.
+  - Once one snapshot is withdrawn, its candidate stops being live, and a new request for the target supersedes the earlier one, so at most one request is current.
+  - `TestR23LetsARecaptureOutOfAnUnapprovableSnapshotAndOneRequestStaysCurrent` proves this, and also that a store without the FX check counts the candidate live.
+- **HYB-209 9b corrections.** 9b merged first (`57939490`), and step 8a is rebased on it.
+  - A candidate whose snapshot is still released stays live whatever the state of its charge request. A correction's original normally keeps a released snapshot, so the correction is exempted through the `except` argument of `live`.
+  - A capture whose `corrects` names a request passes that request's candidate (`fxCandidates.corrected`, workspace-checked) and every candidate that corrects the same request (the index records `corrects`; `chargeCandidates.correcting`).
+  - 9b's checks still decide whether the correction is allowed: the request must be the target's current sealed charge, the snapshot unvoided and the target the same.
+  - Two corrections of one request may both be captured. Request supersession, already proved by `TestASecondCorrectionRequestSupersedesTheFirstAndOnlyOneSeals`, keeps only one of them current, which is the same backstop as for snapshots.
+  - A capture without `corrects` is still refused `revision_conflict` beside the original and beside the corrections.
+  - `TestR23LetsACorrectionOfTheCurrentRequestThroughAndRefusesAPlainSecondCapture` covers this. `TestACorrectionWithoutAKnownSnapshotIsRefused` now shows the plain capture refused before it retires the original in the test world.
+- **Residual.**
+  - No command retires a candidate. After a legacy capture, a new capture of the same contract and period, for example on newly published input, needs the policy version to be revoked or superseded first.
+
+## Step 8a re-review outcome
+
+Bounded independent re-review of aa1d4d47: APPROVE. P1 (R23 on the legacy command path after the formula and FX bindings, seeds not exempt), the root option (1) rule with its backstop (a cleared stale snapshot makes the FX binding ambiguous; overlapping live links are refused, so two live candidates share one financial target and request supersession keeps one current), the 9b correction exemption (workspace-scoped, limited to the corrected request's candidate and sibling corrections) and P2 are sound, and the test edits weaken no assertion. Conditions: a future retire or revoke command brings its own R23 tests; if snapshot or link rules ever allow overlapping windows with different targets for one contract, `financial_charge.request` adds an R23 `live` recheck.

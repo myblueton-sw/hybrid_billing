@@ -193,10 +193,17 @@ func TestChargeBindingCommandsLinksAndRestart(t *testing.T) {
 
 	plain := proposeVersion(f, maker, "live-policy", policySpecText(t, policyHTTPSpec()), nil)
 	f.ok(t, "policy approved", policyMutate(f, checker, "approve", "live-policy", map[string]string{"digest": field(plain, "digest")}), pricingpolicy.Approved, "")
-	envelope := `{"Input":{"From":"2026-12-01","To":"2026-12-31","Normalized":{"Binding":{"Contract":"sample-contract-01","BillingProfile":"sample-profile-north"},"Pricing":{"Proposal":{"ID":"live-policy"}}}}}`
 	f.s.domain.Lock()
 	f.s.chargeProducer.candidates.mu.Lock()
-	f.s.chargeProducer.candidates.records[[2]string{SampleWorkspace, "live-candidate"}] = chargeRecord{envelope: []byte(envelope)}
+	f.s.chargeProducer.candidates.records[[2]string{SampleWorkspace, "other-run-candidate"}] = chargeRecord{use: candidateUse{contract: "sample-contract-01", profile: "sample-profile-north", from: "2026-12-01", to: "2026-12-31", run: "run-dec-z"}}
+	f.s.chargeProducer.candidates.mu.Unlock()
+	f.s.domain.Unlock()
+	if live, err := f.s.chargeProducer.candidates.live(SampleWorkspace, "sample-contract-01", "sample-profile-north", "2026-12-01", "2026-12-31", nil, map[string]bool{"run-dec-a": true}, f.s.chargeProducer.pricingPolicies); live || err != nil {
+		t.Fatalf("a candidate of a run that is not linked is live: %v", err)
+	}
+	f.s.domain.Lock()
+	f.s.chargeProducer.candidates.mu.Lock()
+	f.s.chargeProducer.candidates.records[[2]string{SampleWorkspace, "live-candidate"}] = chargeRecord{use: candidateUse{contract: "sample-contract-01", profile: "sample-profile-north", from: "2026-12-01", to: "2026-12-31", run: "run-dec-a", policy: "live-policy", priced: true}}
 	f.s.chargeProducer.candidates.mu.Unlock()
 	f.s.domain.Unlock()
 	bindingRun(t, f, "run-relink", "acct-a", "2026-12-r", "2026-12-01", "2027-01-01")
@@ -336,10 +343,9 @@ func TestChargeLinkQuarterlyBoundary(t *testing.T) {
 	if got := linkRecord(f, maker, "mq", "run-q1", "2027-01-01"); got.status != 200 || field(got, "to") != "2027-04-01" {
 		t.Fatalf("a quarter %s", got.raw)
 	}
-	envelope := `{"Input":{"From":"2026-12-01","To":"2026-12-31","Normalized":{"Binding":{"Contract":"sample-contract-01","BillingProfile":"sample-profile-north"}}}}`
 	f.s.domain.Lock()
 	f.s.chargeProducer.candidates.mu.Lock()
-	f.s.chargeProducer.candidates.records[[2]string{SampleWorkspace, "unpriced-candidate"}] = chargeRecord{envelope: []byte(envelope)}
+	f.s.chargeProducer.candidates.records[[2]string{SampleWorkspace, "unpriced-candidate"}] = chargeRecord{use: candidateUse{contract: "sample-contract-01", profile: "sample-profile-north", from: "2026-12-01", to: "2026-12-31", run: "run-q-dec"}}
 	f.s.chargeProducer.candidates.mu.Unlock()
 	f.s.domain.Unlock()
 	bindingRun(t, f, "run-q-dec-2", "acct-q", "2026-12-x", "2026-12-01", "2027-01-01")

@@ -326,7 +326,10 @@ func (p *preservation) decodeSource(view evidence.ArtifactView, data []byte, rec
 		}
 		byKey[record.Key] = record
 	}
-	profile := p.charges.sourceProfile
+	profile, err := p.charges.artifactProfile(view.Spec.WorkspaceID, records)
+	if err != nil {
+		return evidencelink.Source{}, err
+	}
 	sums := map[string]decimal.Decimal{}
 	out := evidencelink.Source{}
 	for _, row := range raw {

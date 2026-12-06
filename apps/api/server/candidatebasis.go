@@ -50,11 +50,17 @@ type candidateBasisBinding struct {
 	Spec       reconcile.RunSpec
 	Parts      []reconcile.Part
 	Opened     bool
+	Counted    bool
+	Exact      bool
+	Version    string
+	Preparer   string
+	Attested   []byte
 }
 
 type candidateInputReviews struct {
 	producer  *normalizedCharges
 	basis     *reconcile.Registry
+	exact     *reconcile.Registry
 	registry  *inputreview.Registry
 	bindings  map[[2]string]*candidateBasisBinding
 	documents map[candidateDocumentKey]candidateDocumentRevision
@@ -72,7 +78,14 @@ func newCandidateInputReviews(p *normalizedCharges, authority inputreview.Author
 	if _, err := basis.InstallProfile(reconcile.DefaultProfile()); err != nil {
 		return nil, err
 	}
-	r := &candidateInputReviews{producer: p, basis: basis, bindings: make(map[[2]string]*candidateBasisBinding), documents: make(map[candidateDocumentKey]candidateDocumentRevision), envelopes: make(map[string][]byte)}
+	exact, err := reconcile.NewRegistry(limits, nil, p.focus.profile, clock)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := exact.InstallProfile(reconcile.DefaultProfile()); err != nil {
+		return nil, err
+	}
+	r := &candidateInputReviews{producer: p, basis: basis, exact: exact, bindings: make(map[[2]string]*candidateBasisBinding), documents: make(map[candidateDocumentKey]candidateDocumentRevision), envelopes: make(map[string][]byte)}
 	r.registry, err = inputreview.NewRegistry(1000, authority, r, clock)
 	if err != nil {
 		return nil, err
@@ -80,27 +93,45 @@ func newCandidateInputReviews(p *normalizedCharges, authority inputreview.Author
 	return r, nil
 }
 
-func (r *candidateInputReviews) prepareBindingLocked(workspace, sourceRun, id string, body []byte, units []inputreview.UnitBinding) (*candidateBasisBinding, error) {
-	if !validRequestID(workspace) || !validRequestID(sourceRun) || !validRequestID(id) || len(body) == 0 || len(body) > candidateBytes {
-		return nil, errCandidateInvalid
+func (r *candidateInputReviews) basisOf(held *candidateBasisBinding) *reconcile.Registry {
+	if held.Exact {
+		return r.exact
 	}
+	return r.basis
+}
+
+func decodeCandidateDocument(body []byte) (candidateDocument, error) {
 	shape := json.NewDecoder(bytes.NewReader(body))
 	shape.UseNumber()
 	if !candidateDocumentShape(shape, 0) {
-		return nil, errCandidateInvalid
+		return candidateDocument{}, errCandidateInvalid
 	}
 	var document candidateDocument
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&document); err != nil {
-		return nil, errCandidateInvalid
+		return candidateDocument{}, errCandidateInvalid
 	}
 	var extra any
 	if err := decoder.Decode(&extra); err != io.EOF {
-		return nil, errCandidateInvalid
+		return candidateDocument{}, errCandidateInvalid
 	}
 	remaining := candidateBytes
-	if !candidateText(reflect.ValueOf(document), &remaining) || document.Mode != "synthetic" || !validRequestID(document.ID) || document.Revision < 1 || document.Revision > 999999 || document.Basis != normalize.Billed || !validRequestID(document.Field) {
+	if !candidateText(reflect.ValueOf(document), &remaining) {
+		return candidateDocument{}, errCandidateInvalid
+	}
+	return document, nil
+}
+
+func (r *candidateInputReviews) prepareBindingLocked(workspace, sourceRun, id string, body []byte, units []inputreview.UnitBinding) (*candidateBasisBinding, error) {
+	if !validRequestID(workspace) || !validRequestID(sourceRun) || !validRequestID(id) || len(body) == 0 || len(body) > candidateBytes {
+		return nil, errCandidateInvalid
+	}
+	document, err := decodeCandidateDocument(body)
+	if err != nil {
+		return nil, err
+	}
+	if document.Mode != "synthetic" || !validRequestID(document.ID) || document.Revision < 1 || document.Revision > 999999 || document.Basis != normalize.Billed || !validRequestID(document.Field) {
 		return nil, errCandidateInvalid
 	}
 	snapshot, err := r.producer.comparisonSnapshotLocked(workspace, sourceRun, units)
@@ -178,6 +209,10 @@ func (r *candidateInputReviews) prepareLocked(workspace, sourceRun, id string, b
 	if err != nil {
 		return inputreview.Record{}, err
 	}
+	return r.openLocked(workspace, id, prepared)
+}
+
+func (r *candidateInputReviews) openLocked(workspace, id string, prepared *candidateBasisBinding) (inputreview.Record, error) {
 	key := [2]string{workspace, id}
 	held := r.bindings[key]
 	if held != nil && held.Print != prepared.Print {
@@ -192,7 +227,7 @@ func (r *candidateInputReviews) prepareLocked(workspace, sourceRun, id string, b
 		if len(r.bindings) >= 1000 {
 			return inputreview.Record{}, errCandidateLimit
 		}
-		if _, err := r.basis.Run(workspace, prepared.Spec.ID); err == nil {
+		if _, err := r.basisOf(prepared).Run(workspace, prepared.Spec.ID); err == nil {
 			return inputreview.Record{}, errCandidateConflict
 		} else if !errors.Is(err, reconcile.ErrNotFound) {
 			return inputreview.Record{}, err
@@ -201,14 +236,15 @@ func (r *candidateInputReviews) prepareLocked(workspace, sourceRun, id string, b
 		r.bindings[key] = held
 		r.documents[docKey] = candidateDocumentRevision{prepared.Document.Revision, prepared.Digest}
 	}
+	basis := r.basisOf(held)
 	if !held.Opened {
-		if _, err := r.basis.Run(workspace, held.Spec.ID); err == nil {
+		if _, err := basis.Run(workspace, held.Spec.ID); err == nil {
 			return inputreview.Record{}, errCandidateConflict
 		} else if !errors.Is(err, reconcile.ErrNotFound) {
 			return inputreview.Record{}, err
 		}
 	}
-	state, err := r.basis.Open(held.Spec)
+	state, err := basis.Open(held.Spec)
 	if err != nil {
 		return inputreview.Record{}, err
 	}
@@ -217,7 +253,7 @@ func (r *candidateInputReviews) prepareLocked(workspace, sourceRun, id string, b
 	}
 	held.Opened = true
 	for _, part := range held.Parts {
-		state, err = r.basis.Post(workspace, held.Spec.ID, part)
+		state, err = basis.Post(workspace, held.Spec.ID, part)
 		if err != nil {
 			return inputreview.Record{}, err
 		}
@@ -225,7 +261,7 @@ func (r *candidateInputReviews) prepareLocked(workspace, sourceRun, id string, b
 			return inputreview.Record{}, errCandidateInvalid
 		}
 	}
-	state, _, err = r.basis.Close(workspace, held.Spec.ID)
+	state, _, err = basis.Close(workspace, held.Spec.ID)
 	if err != nil {
 		return inputreview.Record{}, err
 	}

@@ -146,14 +146,15 @@ func (d reconcileDocuments) Total(workspace string, ref reconcile.DocumentRef) (
 	if len(totals) != 1 {
 		return reconcile.DocumentTotal{}, reconcile.ErrTotalNotEligible
 	}
-	total, parsed := reconcile.SumAmounts(p.sourceProfile, totals)
-	sum, summed := reconcile.SumAmounts(p.sourceProfile, lines)
-	if !parsed || !summed {
-		return reconcile.DocumentTotal{}, reconcile.ErrTotalNotEligible
-	}
 	held, err := p.intake.Artifact(workspace, artifact)
 	if err != nil || held.Unavailable {
 		return reconcile.DocumentTotal{}, reconcile.ErrInputsUnavailable
+	}
+	profile, known := p.profileNamed(held.Spec.Profile)
+	total, parsed := reconcile.SumAmounts(profile, totals)
+	sum, summed := reconcile.SumAmounts(profile, lines)
+	if !known || !parsed || !summed {
+		return reconcile.DocumentTotal{}, reconcile.ErrTotalNotEligible
 	}
 	if held.Spec.Revision > uint64(ref.Revision) {
 		return reconcile.DocumentTotal{}, reconcile.ErrRevisionNewer
@@ -180,7 +181,7 @@ func (d reconcileDocuments) Total(workspace string, ref reconcile.DocumentRef) (
 		return reconcile.DocumentTotal{}, reconcile.ErrTotalNotEligible
 	}
 	if !extracted {
-		claimed, known := reconcile.SumAmounts(p.sourceProfile, []string{stated.StatedTotals[ref.Currency]})
+		claimed, known := reconcile.SumAmounts(profile, []string{stated.StatedTotals[ref.Currency]})
 		if stated.StatedTotals[ref.Currency] == "" || !known || claimed != total || sum != total {
 			return reconcile.DocumentTotal{}, reconcile.ErrTotalNotEligible
 		}

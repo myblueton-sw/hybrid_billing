@@ -33,6 +33,7 @@ External `outcome_unknown` is an explicit business/operation status with last co
 
 | ID | Required body / permission | Outcome |
 | --- | --- | --- |
+| `input.prepare` | Counted normalize run, entered provider document ID and revision, currency, billed cost field and document total, rationale; installation `run_reconciliation`; the preparer cannot later confirm | Server-built candidate bound to the run's counted state and an attested comparison of the run total with the entered total; a replaced or changed run makes the candidate stale |
 | `input.inspect` | Candidate ID and optional permitted fixed revision; scoped collection/evidence read | Server-built candidate, validation findings, independent comparison and current eligibility; customer-safe projection |
 | `input.confirm_publish` | Candidate and scope expected revisions, server-issued evidence digest, explicit confirmation intent/rationale; scoped `input.confirm` and publication authority under one approved role mapping | Atomic immutable decision record plus eligible manifest publication |
 | `input.reject` | Candidate expected revision, digest and rationale; scoped `input.confirm` | Rejected candidate with retained evidence; no deletion or alteration of prior eligible/issued history |

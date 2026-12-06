@@ -166,7 +166,7 @@ func sourcePacketText(packet sourcePacket) bool {
 
 func (p *normalizedCharges) prepareSource(packet sourcePacket) (sourcePrepared, error) {
 	out := sourcePrepared{}
-	if packet.Mode != "synthetic" || !validRequestID(packet.CostField) || !validRequestID(packet.CurrencyField) || packet.Run.Input.Manifest != 0 || packet.Run.Rows != 0 || packet.Run.Chunks != 0 || !sourcePacketText(packet) {
+	if packet.Mode != "synthetic" || packet.Run.Mapping.Target != p.target.ID || packet.Run.Mapping.SourceVersion == focusExport || !validRequestID(packet.CostField) || !validRequestID(packet.CurrencyField) || packet.Run.Input.Manifest != 0 || packet.Run.Rows != 0 || packet.Run.Chunks != 0 || !sourcePacketText(packet) {
 		return out, errCandidateInvalid
 	}
 	data, err := json.Marshal(packet)

@@ -87,7 +87,7 @@ func (r *Registry) RecordSettlement(workspace, id, settlementID string, number i
 		}
 		return viewSettlement(id, settlementID, number, existing), nil
 	}
-	if st.t.Role == RoleBuyer || canonical.Currency != st.t.Term.Currency || number > count+1 {
+	if st.t.Role == RoleBuyer || canonical.Currency != st.t.Term.Currency || number > count+1 || st.voided() {
 		return SettlementView{}, ErrRejected
 	}
 	if count > 0 && rank[canonical.State] < rank[s.revisions[count-1].facts.State] {

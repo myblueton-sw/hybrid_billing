@@ -105,7 +105,7 @@ func (r *Registry) RecordStatement(workspace, id, month string, number int, fact
 		}
 		return viewRevision(existing), nil
 	}
-	if number > count+1 || month < st.t.Term.Start || month > st.t.Term.End {
+	if number > count+1 || month < st.t.Term.Start || month > st.t.Term.End || st.voided() {
 		return RevisionState{}, ErrRejected
 	}
 	if count >= r.limits.Revisions {
@@ -175,7 +175,7 @@ func (r *Registry) duplicate(workspace string, own *stored, month string, rev *r
 		sources[line.Source] = true
 	}
 	for _, st := range r.workspaces[workspace].transactions {
-		if st.t.Provider != own.t.Provider {
+		if st.t.Provider != own.t.Provider || st != own && st.voided() {
 			continue
 		}
 		for other, s := range st.statements {

@@ -110,3 +110,14 @@ func chargeDigestV2(view ChargeView) string {
 	p.fields(view.Total, view.ChargedTotal, view.Margin, view.ExactTotal, view.Residue)
 	return p.hex()
 }
+
+func versionDigest(workspace string, v TransactionVersion, author string) string {
+	p := newPrinter(versionLabel)
+	p.fields(workspace, v.Transaction)
+	p.number(v.Number)
+	p.fields(v.First, v.Channel, v.Collector)
+	q := v.Participants
+	p.fields(q.SoftwareProvider, q.Seller, q.Reseller, q.Issuer, q.Payee)
+	p.fields(v.Subscription, v.Order, v.TermEnd, v.Region, v.Contract, v.Support, v.Evidence, author)
+	return p.hex()
+}

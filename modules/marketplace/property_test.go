@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/big"
 	"math/rand"
+	"reflect"
 	"testing"
 
 	"github.com/myblueton-sw/hybrid_billing/packages/primitives/exact"
@@ -718,6 +719,160 @@ func TestRandomRefundsAgainstAReference(t *testing.T) {
 	}
 	for _, key := range []string{"ok", "rejected", "open true", "open false"} {
 		if seen[key] < 20 {
+			t.Errorf("%s reached %d times", key, seen[key])
+		}
+	}
+}
+
+type refFee struct {
+	f    FeeSchedule
+	last string
+}
+
+func refSpecificity(f FeeSchedule) int {
+	score := 0
+	if f.Agreement != FeeAny {
+		score += 4
+	}
+	if f.Product != FeeAny {
+		score += 2
+	}
+	if f.Region != FeeAny {
+		score++
+	}
+	return score
+}
+
+func TestRandomFeeSchedulesAgainstAReference(t *testing.T) {
+	rng := rand.New(rand.NewSource(2134))
+	pick := func(options ...string) string { return options[rng.Intn(len(options))] }
+	seen := map[string]int{}
+	for round := 0; round < 1000; round++ {
+		r := feeRegistry(t)
+		tx := deal("tx-1", RoleReseller, ChannelMarketplace, TypePrivate, CollectorMSP)
+		region := map[string]string{}
+		if rng.Intn(2) == 0 {
+			v := nextVersion(tx, 2, monthAt(12+rng.Intn(12)))
+			v.Region = pick("eu", "us")
+			approveVersion(t, r, v)
+			for index := 0; index < 12; index++ {
+				if month := monthAt(12 + index); month >= v.First {
+					region[month] = v.Region
+				}
+			}
+		}
+		approved := []*refFee{}
+		for index := 0; index < 6+rng.Intn(8); index++ {
+			first, last := 12+rng.Intn(12), 12+rng.Intn(12)
+			if first > last {
+				first, last = last, first
+			}
+			f := FeeSchedule{ID: pick("a", "b", "c"), Version: fmt.Sprintf("v%d", index), Provider: "aws", Agreement: pick(FeeAny, "agr-1", "agr-2"),
+				Product: pick(FeeAny, "prod-1"), Channel: pick(ChannelMarketplace, ChannelMarketplace, ChannelDirect), Region: pick(FeeAny, FeeAny, "eu", "us"),
+				First: monthAt(first), Last: monthAt(last), Rate: new(big.Rat).SetFrac64(rng.Int63n(100000000), 100000000).FloatString(8),
+				Fixed: randomAmount(rng), Currency: pick("USD", "USD", "USD", "EUR"), Evidence: evidenceA}
+			if _, err := r.ProposeFee("ws", f, "author-1"); err != nil {
+				t.Fatalf("round %d propose: %v", round, err)
+			}
+			_, err := r.ApproveFee("ws", f.ID, f.Version, "approver-1")
+			want, superseded := "ok", []*refFee{}
+			for _, other := range approved {
+				o := other.f
+				if o.Provider != f.Provider || o.Agreement != f.Agreement || o.Product != f.Product || o.Channel != f.Channel || o.Region != f.Region ||
+					o.Currency != f.Currency || o.First > f.Last || f.First > other.last {
+					continue
+				}
+				if o.ID != f.ID || o.First >= f.First {
+					want = "rejected"
+				}
+				superseded = append(superseded, other)
+			}
+			if kind(err) != want {
+				t.Fatalf("round %d approve %+v: %v want %s", round, f, err, want)
+			}
+			seen[want]++
+			if want == "ok" {
+				for _, other := range superseded {
+					other.last = monthBefore(f.First)
+					seen["superseded"]++
+				}
+				approved = append(approved, &refFee{f: f, last: f.Last})
+			}
+		}
+		for index := 0; index < 12; index++ {
+			month := monthAt(12 + index)
+			grossRat := rat(randomAmount(rng))
+			if rng.Intn(2) == 0 {
+				grossRat.Neg(grossRat)
+			}
+			gross := grossRat.FloatString(4)
+			got, err := r.ExpectedFee("ws", "tx-1", month, "USD", gross)
+			if err != nil {
+				t.Fatalf("round %d expected: %v", round, err)
+			}
+			var best *refFee
+			ties := 0
+			for _, c := range approved {
+				f, reg := c.f, region[month]
+				if f.Channel != ChannelMarketplace || f.Currency != "USD" || month < f.First || month > c.last ||
+					f.Agreement != FeeAny && f.Agreement != "agr-1" || f.Product != FeeAny && f.Product != "prod-1" || f.Region != FeeAny && f.Region != reg {
+					continue
+				}
+				switch {
+				case best == nil || refSpecificity(f) > refSpecificity(best.f):
+					best, ties = c, 0
+				case refSpecificity(f) == refSpecificity(best.f):
+					ties++
+				}
+			}
+			if ties != 0 {
+				t.Fatalf("round %d: equally specific schedules both apply in %s", round, month)
+			}
+			if best == nil {
+				seen["missing"]++
+				if !reflect.DeepEqual(got.Findings, []string{FindingFeeScheduleMissing}) || got.Expected != "" {
+					t.Fatalf("round %d %s missing: %+v", round, month, got)
+				}
+				continue
+			}
+			share := truncated(new(big.Rat).Mul(grossRat, rat(best.f.Rate)), rat("0.01"))
+			want := new(big.Rat).Add(share, rat(best.f.Fixed))
+			if grossRat.Sign() < 0 {
+				want = new(big.Rat).Sub(share, rat(best.f.Fixed))
+				seen["negative"]++
+			}
+			if got.Schedule != best.f.ID || got.Version != best.f.Version || rat(got.Expected).Cmp(want) != 0 || len(got.Findings) != 0 ||
+				absRat(new(big.Rat).Sub(want, new(big.Rat).Add(new(big.Rat).Mul(grossRat, rat(best.f.Rate)), new(big.Rat).Mul(big.NewRat(int64(grossRat.Sign()), 1), rat(best.f.Fixed))))).Cmp(rat("0.01")) >= 0 {
+				t.Fatalf("round %d %s: %+v want %s/%s %s", round, month, got, best.f.ID, best.f.Version, want.RatString())
+			}
+			seen[fmt.Sprintf("specificity %d", refSpecificity(best.f))]++
+			if index == 0 && grossRat.Sign() > 0 {
+				reported := new(big.Rat).Set(want)
+				differs := rng.Intn(2) == 0
+				if differs {
+					reported.Add(reported, rat(pick("0.01", "-0.01", "0.00000001")))
+				}
+				if reported.Sign() < 0 {
+					continue
+				}
+				net := new(big.Rat).Sub(grossRat, reported)
+				if net.Sign() < 0 {
+					net = new(big.Rat)
+				}
+				f := SettlementFacts{State: SettlementReported, Currency: "USD", Gross: gross, Fee: reported.FloatString(8), Refund: "0", Tax: "0", Hold: "0", Net: net.FloatString(8), Report: "rep"}
+				if _, err := r.RecordSettlement("ws", "tx-1", "s1", 1, f); err != nil {
+					t.Fatalf("round %d settlement: %v", round, err)
+				}
+				c, err := r.CheckFee("ws", "tx-1", "s1", month)
+				if err != nil || (len(c.Findings) == 1 && c.Findings[0] == FindingFeeDiffers) != differs || len(c.Findings) > 1 || c.Expectation.Expected != got.Expected {
+					t.Fatalf("round %d P10: %+v %v differs %t", round, c, err, differs)
+				}
+				seen[fmt.Sprintf("differs %t", differs)]++
+			}
+		}
+	}
+	for key, floor := range map[string]int{"ok": 500, "rejected": 100, "superseded": 30, "missing": 200, "negative": 300, "specificity 0": 50, "specificity 4": 50, "specificity 7": 20, "differs true": 20, "differs false": 20} {
+		if seen[key] < floor {
 			t.Errorf("%s reached %d times", key, seen[key])
 		}
 	}

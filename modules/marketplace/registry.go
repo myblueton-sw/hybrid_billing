@@ -69,6 +69,7 @@ type storedPolicy struct {
 type space struct {
 	transactions map[string]*stored
 	policies     map[policyKey]*storedPolicy
+	fees         map[feeKey]*storedFee
 }
 
 type Registry struct {

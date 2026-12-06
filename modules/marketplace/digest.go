@@ -144,3 +144,9 @@ func eventDigest(workspace string, e Event) string {
 	p.fields(e.Original.Source, e.Due, e.Evidence)
 	return p.hex()
 }
+
+func feeDigest(workspace string, f FeeSchedule, author string) string {
+	p := newPrinter(feeLabel)
+	p.fields(workspace, f.ID, f.Version, f.Provider, f.Agreement, f.Product, f.Channel, f.Region, f.First, f.Last, f.Rate, f.Fixed, f.Currency, f.Evidence, author)
+	return p.hex()
+}

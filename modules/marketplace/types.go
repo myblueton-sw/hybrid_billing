@@ -25,6 +25,7 @@ const (
 	ChargeLabel    = "marketplace_charge_v1"
 	ChargeLabelV2  = "marketplace_charge_v2"
 	versionLabel   = "marketplace_version_v1"
+	feeLabel       = "marketplace_fee_v1"
 )
 
 const (
@@ -92,6 +93,10 @@ const (
 	EventEnd        = "end"
 	EventExcess     = "excess"
 	EventInstalment = "instalment"
+
+	FeeAny                    = "*"
+	FindingFeeScheduleMissing = "fee_schedule_missing"
+	FindingFeeDiffers         = "fee_differs"
 
 	TaskOpen     = "open"
 	TaskResolved = "resolved"

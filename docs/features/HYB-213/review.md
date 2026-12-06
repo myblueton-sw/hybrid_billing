@@ -355,3 +355,63 @@ Consequence: a refund must be recorded before the revision that carries its cred
 ## Step 3 root acceptance
 
 Root verified C1 (`credit_unmatched` at `Seal` through `creditMatches`) and C2 (a refund cites the highest sealed revision of its original month) against the reviewer's exact corrections, and accepted P3. Root accepts the ordering consequence of C2: a refund is recorded before the revision carrying its credit, and a month whose latest revision is held `credit_unmatched` takes no new refund until a later sealed revision follows; this is conservative and is listed for the step 11b operator copy.
+
+## Step 4a
+
+Branch `feat/HYB-213-step4a` from main `81276454`, on macOS (MacBook Pro). Scope: fee schedules and expected fees (design 4.4), P10. No earlier review condition is addressed to 4a.
+
+**Files.**
+- In the step 4a list: `modules/marketplace/{types.go, digest.go}`, new `fee.go`, new test `fee_test.go`, `property_test.go`, and this record.
+- **Scope exception.** `registry.go` (1 line): `space` gains `fees`. Fee schedules are per workspace and not per transaction, as policies are.
+
+**Decisions.**
+
+- **Schedules.** `ProposeFee` and `ApproveFee` are two-person, with self-approval refused `ErrRejected` (`fee.go:140`). A schedule is identified by ID and version within the workspace. A repeat returns the stored state; another fact or another author is `ErrConflict`.
+  - Form (`fee.go:71`): `Agreement`, `Product` and `Region` are `*` or an identifier. `Provider` and `Channel` are concrete. `0 ≤ Rate < 1` with at most 8 decimals. `Fixed ≥ 0` is kept as given, and is not checked against the currency quantum.
+  - The schedule count per workspace is bounded by `Limits.Policies`, so `Limits` gains no member.
+- **Overlap at approval** (`fee.go:144-157`), as policy overlap:
+  - an approved schedule with the same selector (provider, agreement, product, channel, region, currency) and overlapping months is refused `ErrRejected`;
+  - the same ID with a later `First` supersedes the earlier version instead, whose `EffectiveLast` becomes the month before.
+  - Two schedules of equal specificity but different selectors can never both match one transaction, so the identical selector is the exact conflict.
+- **Match** (`fee.go:185`). The transaction version in force for the month supplies channel and region; provider, agreement and product come from the transaction.
+  - An empty region matches only `*`.
+  - A month before the term start matches nothing.
+  - Among the approved schedules that match on currency and month (within `EffectiveLast`), specificity ranks agreement 4, product 2, region 1 (`fee.go:173`). The order is therefore agreement, then product, then region.
+  - **Currency is part of the match.** A settlement in another currency than the schedule gets `fee_schedule_missing` rather than an error.
+- **Expected fee (P10)** (`fee.go:204`). `towardZero(Gross × Rate, q) + Fixed`, where `q` is the registry's currency quantum. The sign is symmetric: a negative gross (the 4b reversal) gives `towardZero(Gross × Rate, q) − Fixed`, the exact negation. A currency without a quantum gives the finding `currency_quantum_unknown` and no expected amount.
+- **Reads.**
+  - `ExpectedFee(workspace, transaction, month, currency, gross)` (`fee.go:253`) takes a signed gross.
+  - `CheckFee(workspace, transaction, settlement, month)` (`fee.go:267`) judges the highest settlement revision. It gives `fee_schedule_missing`, or `fee_differs` with the expected and reported amounts (`fee.go:288`).
+  - The findings are on this read only: the settlement judgement, its digest and every charge are unchanged (`fee_test.go:67`, `fee_test.go:419`).
+  - **The month is an argument**, because a v1 settlement records none. **Condition for 4b:** settlement v2 binds its month, and `CheckFee` takes it from the revision.
+- **Label.** `marketplace_fee_v1` prints the workspace, every schedule field and the author (`digest.go:148`). No existing print changed.
+
+**Verification.**
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l`, `go vet`, linux/386 `go vet` (marketplace) | PASS |
+| `go build ./...` | PASS |
+| `go test -race -p 1 -count=1 ./modules/marketplace/...` | PASS |
+| v1, v2, version and event pins unchanged; fee digest pinned and every field, the workspace and the author change it (`fee_test.go:386`) | PASS |
+| Acceptance: gross 800 at 3% gives 24; a reported 25 gives `fee_differs` (`fee_test.go:67`) | PASS |
+| Acceptance: the most specific schedule wins, with region from the version in force and channel changes (`fee_test.go:201`); equal-specificity overlap refused at approval, with supersession (`fee_test.go:295`); self-approval refused (`fee_test.go:111`) | PASS |
+| Both signs: 800, −800, 10.009, −10.009, 0 and 0.3 at 3.3% + 0.5 (`fee_test.go:87`) | PASS |
+| 1,000 random schedule histories against a reference model of approval, supersession and specificity. In each, 12 months with a signed random gross are compared with a `big.Rat` expected fee, with bound `|expected − (G·r ± Fixed)| < q`, and P10 `fee_differs` iff reported ≠ expected on a recorded settlement (`property_test.go:746`) | PASS |
+| Tenant: another or an unknown workspace answers `ErrNotFound` exactly as a missing record; another workspace's schedule never matches (`fee_test.go:342`) | PASS |
+| Hand mutation pass (`-timeout 30s -p 1`) | First run: 75 mutants, 69 killed, 6 survived. Four were killed by new or corrected tests: month forms that the order check had masked, an effective-last gap after supersession, and a month before the term (the fallback to version 1 was replaced by no match). Final: 75 mutants, 73 killed. Two survivors are equivalent. (1) `>` changed to `>=` in the specificity choice: two matching schedules never tie. (2) The byte-length guard in `signedAmount`: the profile refuses a longer number in any case, and a 65-byte input is tested |
+| `git diff --check`; files under 1,500 lines; no comments or floating point | PASS |
+
+Review: financial and public contract, pending.
+
+## Step 4a review outcome
+
+Independent financial and public-contract review of bfc17882: APPROVE WITH CONDITIONS, no blocking finding. Decisions 1 to 8 accepted; equal specificity implies identical concrete fields, so overlap refusal on identical selectors is complete and `feeFor` has no tie; a zero gross yields `Fixed`, as intended. Tenant scoping, two-person approval and idempotency verified. Root folds the two optional items into step 4b.
+
+| Condition | Step | Requirement |
+| --- | --- | --- |
+| F1 | 4b | `CheckFee` takes the month from settlement v2 and judges the highest sealed settlement revision, not the last revision in any state (`fee.go:281`) |
+| F2 | 4b | `ProposeFee` refuses a `Fixed` finer than the currency quantum when the quantum is known |
+| F3 | 4b | A superseding fee version whose `Last` is earlier than the superseded version's is refused, so supersession leaves no gap |
+| F4 | when findings are recorded or exposed | Pin the schedule digest and its effective window (`EffectiveLast` is outside `feeDigest`); a later version must not silently change findings already recorded |
+| F5 | server reads | `marketplace_fee_v1`, `fee_schedule_missing` and `fee_differs` appear in the read contract |

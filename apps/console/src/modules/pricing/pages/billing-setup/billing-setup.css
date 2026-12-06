@@ -63,3 +63,18 @@
 .bs-example {
   margin-block-start: var(--space-8);
 }
+.bs-columns {
+  margin: 0 0 var(--space-16);
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--border-section);
+  min-inline-size: 0;
+}
+.bs-columns legend {
+  font-weight: var(--weight-strong);
+  padding: 0 var(--space-4);
+}
+.bs-column-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--space-8) var(--space-16);
+}

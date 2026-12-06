@@ -114,9 +114,9 @@ export const b = {
   recordIdHint: (l: Locale) => t(l, "Permanent. Letters, digits and . _ : - only. A refused prepare does not use it up.", "고정 값입니다. 영문자, 숫자와 . _ : - 만 쓸 수 있습니다. 준비가 거부되어도 소모되지 않습니다.", "معرّف دائم. أحرف لاتينية وأرقام و . _ : - فقط. لا يُستهلك إذا رُفض الإعداد."),
   spec: (l: Locale) => t(l, "Specification (JSON)", "명세(JSON)", "المواصفة (JSON)"),
   specHint: (l: Locale, k: Kind) => k === "binding"
-    ? t(l, "Fields: customer, entity, contract, billing_profile, from, to (YYYY-MM-DD), provider, source_version, mapping_revision, accounts, fields (class, sku, service, quantity, group), classes, usage. For a FOCUS export the columns are on the FOCUS target. pricing_quantity is the safe quantity column: the server refuses any row whose quantity sign disagrees with its cost sign, so consumed_quantity is refused for a run with credit rows.",
-      "항목: customer, entity, contract, billing_profile, from, to(YYYY-MM-DD), provider, source_version, mapping_revision, accounts, fields(class, sku, service, quantity, group), classes, usage. FOCUS 내보내기의 열은 FOCUS 대상의 열입니다. 안전한 수량 열은 pricing_quantity입니다. 서버는 수량 부호가 비용 부호와 다른 행을 거부하므로, 크레딧 행이 있는 실행에서는 consumed_quantity가 거부됩니다.",
-      "الحقول: customer وentity وcontract وbilling_profile وfrom وto (YYYY-MM-DD) وprovider وsource_version وmapping_revision وaccounts وfields (class وsku وservice وquantity وgroup) وclasses وusage. لتصدير FOCUS تكون الأعمدة على هدف FOCUS. pricing_quantity هو عمود الكمية الآمن: يرفض الخادم أي صف تخالف إشارةُ كميته إشارةَ تكلفته، لذا يُرفض consumed_quantity لتشغيل فيه صفوف رصيد دائن.")
+    ? t(l, "Members: customer, entity, contract, billing_profile, from, to (YYYY-MM-DD), provider, mapping_revision, accounts, classes. The source version and columns come from the pickers above.",
+      "항목: customer, entity, contract, billing_profile, from, to(YYYY-MM-DD), provider, mapping_revision, accounts, classes. 원천 버전과 열은 위의 선택값으로 정해집니다.",
+      "العناصر: customer وentity وcontract وbilling_profile وfrom وto (YYYY-MM-DD) وprovider وmapping_revision وaccounts وclasses. يأتي إصدار المصدر والأعمدة من المنتقيات أعلاه.")
     : t(l, "Up to 4,096 bytes. Amounts are decimal strings such as \"0.20\" and are never rounded. Starting from an existing record's specification keeps every member the server expects.",
       "최대 4,096바이트입니다. 금액은 \"0.20\" 같은 십진 문자열이며 반올림하지 않습니다. 기존 기록의 명세에서 시작하면 서버가 요구하는 항목이 모두 유지됩니다.",
       "حتى 4,096 بايت. المبالغ سلاسل عشرية مثل \"0.20\" ولا تُقرَّب أبدًا. البدء من مواصفة سجل موجود يحتفظ بكل العناصر التي يتوقعها الخادم."),
@@ -180,9 +180,9 @@ const memberWords: Record<Kind, Member[]> = {
   binding: [
     ["customer, entity, contract, billing_profile", ["Lower case. The contract the rows feed.", "소문자입니다. 행이 들어갈 계약입니다.", "بأحرف صغيرة. العقد الذي تُغذّيه الصفوف."]],
     ["from, to", ["Dates as YYYY-MM-DD; to is exclusive.", "YYYY-MM-DD 날짜이며 to는 미포함입니다.", "تواريخ بصيغة YYYY-MM-DD؛ وto غير مشمول."]],
-    ["provider, source_version, mapping_revision", ["The source the rows come from.", "행이 오는 원천입니다.", "المصدر الذي تأتي منه الصفوف."]],
+    ["provider, mapping_revision", ["The source the rows come from; the source version is chosen above.", "행이 오는 원천입니다. 원천 버전은 위에서 고릅니다.", "المصدر الذي تأتي منه الصفوف؛ ويُختار إصدار المصدر أعلاه."]],
     ["accounts", ["The provider accounts to include.", "포함할 공급사 계정입니다.", "حسابات المزوّد المشمولة."]],
-    ["fields, classes", ["fields.class is required; classes maps each class value to csp_usage, service_fee, licence or other.", "fields.class는 필수이며 classes는 각 분류 값을 csp_usage, service_fee, licence, other 중 하나로 매핑합니다.", "fields.class مطلوب؛ وclasses تعيّن كل قيمة فئة إلى csp_usage أو service_fee أو licence أو other."]],
+    ["classes", ["Maps each value of the chosen class column to csp_usage, service_fee, licence or other.", "선택한 분류 열의 각 값을 csp_usage, service_fee, licence, other 중 하나로 매핑합니다.", "تعيّن كل قيمة في عمود الفئة المختار إلى csp_usage أو service_fee أو licence أو other."]],
   ],
 };
 memberWords.policy = memberWords.template.map(([n, w]) => (n === "Scope" ? [n, scope] : n === "From, To" ? [n, [w[0].replace("Capitalised.", "Capitalised: \"From\", not \"from\"."), w[1].replace("대문자로 시작합니다.", "\"from\"이 아닌 대문자 \"From\"입니다."), w[2].replace("بحرف كبير.", "بحرف كبير: \"From\" وليس \"from\".")]] : [n, w]) as Member);
@@ -198,3 +198,37 @@ export function problemText(l: Locale, p: SpecProblem): string | undefined {
     default: return undefined;
   }
 }
+
+const roleWords: Record<string, W> = {
+  class: ["Class column", "분류 열", "عمود الفئة"],
+  quantity: ["Quantity column", "수량 열", "عمود الكمية"],
+  sku: ["SKU column", "SKU 열", "عمود SKU"],
+  service: ["Service column", "서비스 열", "عمود الخدمة"],
+  group: ["Group column", "그룹 열", "عمود المجموعة"],
+  usage: ["Usage column", "사용량 키 열", "عمود الاستخدام"],
+  outcome: ["Outcome column", "결과 열", "عمود النتيجة"],
+};
+
+export const k = {
+  title: (l: Locale) => t(l, "Source columns", "원천 열", "أعمدة المصدر"),
+  lead: (l: Locale) => t(l, "Choose the source version before the columns.", "열보다 먼저 원천 버전을 고르세요.", "اختر إصدار المصدر قبل الأعمدة."),
+  version: (l: Locale) => t(l, "Source version", "원천 버전", "إصدار المصدر"),
+  versionHint: (l: Locale) => t(l, "Changing it clears the column choices.", "바꾸면 열 선택이 모두 지워집니다.", "تغييره يمسح اختيارات الأعمدة."),
+  role: (l: Locale, r: string) => pick(l, roleWords[r], r),
+  none: (l: Locale) => t(l, "None", "없음", "لا يوجد"),
+  choose: (l: Locale) => t(l, "Choose…", "선택…", "اختر…"),
+  quantityHint: (l: Locale) => t(l, "On FOCUS, choose pricing_quantity. consumed_quantity is refused for runs with credit rows, because each row's quantity sign must match its cost sign.", "FOCUS에서는 pricing_quantity를 고르세요. 각 행의 수량 부호가 비용 부호와 같아야 하므로, 크레딧 행이 있는 실행에서는 consumed_quantity가 거부됩니다.", "في FOCUS اختر pricing_quantity. يُرفض consumed_quantity للتشغيلات التي فيها صفوف رصيد دائن، لأن إشارة كمية كل صف يجب أن تطابق إشارة تكلفته."),
+  consumedFact: (l: Locale) => t(l, "consumed_quantity: capture refuses runs with credit rows. Propose a new version with pricing_quantity.", "consumed_quantity: 크레딧 행이 있는 실행은 계산에서 거부됩니다. pricing_quantity로 새 버전을 제안하세요.", "consumed_quantity: يرفض الاحتساب التشغيلات التي فيها صفوف رصيد دائن. اقترح إصدارًا جديدًا باستخدام pricing_quantity."),
+  classHint: (l: Locale) => t(l, "The column whose values the class map uses.", "분류 매핑이 값을 읽는 열입니다.", "العمود الذي تستخدم خريطةُ الفئات قيمَه."),
+  costs: (l: Locale) => t(l, "Cost columns (chosen by the policy's cost basis)", "비용 열(정책 원가 기준으로 선택)", "أعمدة التكلفة (يختارها أساس تكلفة السياسة)"),
+  currency: (l: Locale) => t(l, "Currency column", "통화 열", "عمود العملة"),
+  loading: (l: Locale) => t(l, "Reading the source columns…", "원천 열을 읽는 중…", "جارٍ قراءة أعمدة المصدر…"),
+  failed: (l: Locale) => t(l, "The source columns could not be read, so a charge binding cannot be prepared. Try again; if it keeps failing, check Status and settings.", "원천 열을 읽지 못해 청구 연결 규칙을 준비할 수 없습니다. 다시 시도하고, 계속 실패하면 상태·설정을 확인하세요.", "تعذّرت قراءة أعمدة المصدر، لذا لا يمكن إعداد ربط الرسوم. أعد المحاولة؛ وإن استمر الفشل فافحص الحالة والإعدادات."),
+  blockedLoading: (l: Locale) => t(l, "Wait until the source columns are read.", "원천 열을 다 읽을 때까지 기다리세요.", "انتظر حتى تُقرأ أعمدة المصدر."),
+  blockedFailed: (l: Locale) => t(l, "Prepare is unavailable until the source columns can be read; see above.", "원천 열을 읽을 수 있을 때까지 준비할 수 없습니다. 위를 확인하세요.", "الإعداد غير متاح حتى يمكن قراءة أعمدة المصدر؛ انظر أعلاه."),
+  basis: (l: Locale, c: string) => (c === "billed" ? t(l, "Billed cost", "청구 비용", "التكلفة المفوترة") : c === "effective" ? t(l, "Effective cost", "실효 비용", "التكلفة الفعلية") : c),
+  missingVersion: (l: Locale) => t(l, "Choose the source version.", "원천 버전을 고르세요.", "اختر إصدار المصدر."),
+  missingClass: (l: Locale) => t(l, "Choose the class column.", "분류 열을 고르세요.", "اختر عمود الفئة."),
+  notOffered: (l: Locale) => t(l, "This column is not offered for this role any more. Choose another.", "이 열은 더 이상 이 역할에 제공되지 않습니다. 다른 열을 고르세요.", "لم يعد هذا العمود معروضًا لهذا الدور. اختر عمودًا آخر."),
+  mergeNote: (l: Locale) => t(l, "source_version, fields, usage and outcome come from the pickers above and are written into the text.", "source_version, fields, usage, outcome은 위의 선택값으로 정해지며 텍스트에 반영됩니다.", "تأتي source_version وfields وusage وoutcome من المنتقيات أعلاه وتُكتب في النص."),
+};

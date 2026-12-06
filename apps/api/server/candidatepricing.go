@@ -118,10 +118,10 @@ func (p *normalizedCharges) captureGoverned(policies *pricingpolicy.Registry, sc
 	return p.captureGovernedLocked(policies, scope, policyID, digest, actor, runID, candidateID, b)
 }
 func (p *normalizedCharges) captureGovernedLocked(policies *pricingpolicy.Registry, scope pricingpolicy.Scope, policyID, digest, actor, runID, candidateID string, b normalizedBinding) (chargeCandidate, error) {
-	return p.captureGovernedInputLocked(policies, scope, policyID, digest, actor, runID, candidateID, b, nil, "")
+	return p.captureGovernedInputLocked(policies, scope, policyID, digest, actor, runID, candidateID, b, nil, "", "")
 }
 
-func (p *normalizedCharges) captureGovernedInputLocked(policies *pricingpolicy.Registry, scope pricingpolicy.Scope, policyID, digest, actor, runID, candidateID string, b normalizedBinding, eligibility *candidateInputProvenance, author string) (chargeCandidate, error) {
+func (p *normalizedCharges) captureGovernedInputLocked(policies *pricingpolicy.Registry, scope pricingpolicy.Scope, policyID, digest, actor, runID, candidateID string, b normalizedBinding, eligibility *candidateInputProvenance, author, corrects string) (chargeCandidate, error) {
 	if policies == nil || policies != p.pricingPolicies || !reflect.ValueOf(b.Policy).IsZero() || !reflect.ValueOf(b.Profile).IsZero() || !reflect.ValueOf(b.Limits).IsZero() || b.Contract != scope.Contract || b.BillingProfile != scope.BillingProfile {
 		return chargeCandidate{}, errCandidateInvalid
 	}
@@ -149,6 +149,9 @@ func (p *normalizedCharges) captureGovernedInputLocked(policies *pricingpolicy.R
 	}
 	if input.Formulas, err = p.candidates.bindFormulas(scope.Workspace, input.Policy, from); err != nil {
 		return chargeCandidate{}, err
+	}
+	if corrects != "" {
+		input.FX = &fxBinding{Corrects: corrects}
 	}
 	if input.FX, err = p.candidates.bindFX(input); err != nil {
 		return chargeCandidate{}, err

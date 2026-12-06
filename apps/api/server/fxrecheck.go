@@ -66,7 +66,7 @@ func (s *Server) fxCandidateUsable(in chargeInput) error {
 		return refuse(commands.EvidenceStale, fxCaptureSnapshot)
 	}
 	snap, err := s.fx.registry.Snapshot(in.Workspace, in.FX.Snapshot)
-	if err != nil || snap.State != fx.SnapshotReleased || snap.Digest != in.FX.Digest || snap.ContentDigest != in.FX.ContentDigest {
+	if err != nil || snap.State != fx.SnapshotReleased && in.FX.Corrects == "" || snap.Digest != in.FX.Digest || snap.ContentDigest != in.FX.ContentDigest {
 		return refuse(commands.EvidenceStale, fxCaptureSnapshot)
 	}
 	return nil

@@ -1067,3 +1067,164 @@ Financial and public-contract review of 5f97ee0e: APPROVE WITH CONDITIONS.
 ## Step 9a root acceptance
 
 Root verified the author's correction of P1: `fxCandidates.registry` (`fxcapture.go:80-86`) refuses when `s.fxUnavailable()` or the workspace is not the boot workspace, and both `bind` and `conversion` obtain the registry through it, so the removed `current` check is equivalent on every `fxEnvelope` path. The reviewer's intent, a test that an FX journal failure refuses the v9 seal and the issuance gate, is met by `TestAnFXJournalFailureRefusesTheV9SealAndTheIssuanceGate`; `current` stays as defence in depth.
+
+## Step 9b: the correction rate (design 4.6)
+
+### Design
+
+- **The capture names the superseded request.** `pricing_policy.capture` gains an optional `corrects` member (type ID, `pricingpolicycommands.go:278`). When it is present, `captureGovernedInputLocked` seeds the binding with it (`candidatepricing.go:153`), and `fxCandidates.bind` rebinds to that request's recorded snapshot through `original` instead of searching the released snapshots (`fxcapture.go:114`, `fxcorrection.go:31`).
+- **`original`** (`fxcorrection.go:31`) refuses `prerequisite_failed` `fx_correction_unknown` unless all of these hold:
+  - the request exists in the same workspace;
+  - its candidate reads back with the request's recorded candidate digest;
+  - that candidate carries an FX binding;
+  - its financial target (`financialSubjectTarget`: workspace, customer, entity, contract, billing profile, provider, account, period, from, to) equals the capture's.
+  It returns the original snapshot id, digest and content digest, plus `Corrects`. A chained correction keeps the first snapshot, because each correction copies the binding of the request it corrects.
+- **Where FX state lives.** `fxBinding` gains `Corrects` (`fxcapture.go:43`, `omitempty`, so every existing v9 byte is unchanged). The candidate stays v9. The binding, and so the snapshot id, digest and content digest, sit in the envelope, which the subject's `result` digest covers. No digest kind is added (design 6).
+- **Conversion use.** `fxUse` (`fxcorrection.go:17`) selects `correction` for a binding with `Corrects` and `billing` otherwise.
+  - `convert` uses it at capture, at the request and at the seal, so a correction records `FXResult.Charges.Use` `correction`.
+  - `recorded` (re-render) sets `Use` from the same rule, so a sealed correction reproduces its own bytes.
+- **Stale or withdrawn snapshots.** `fxCandidateUsable` skips the `released` requirement for a correction binding only (`fxrecheck.go:69`). The digest and content digest checks remain. The module's `admits` still requires a snapshot that was once released.
+- **Rebuild check.** `financialEvidenceLocked` seeds the rebuilt input with the recorded `Corrects` (`financialsubject.go:144`), so the rebind through `original` must equal the recorded binding. A changed snapshot id or content digest is refused, as the step 4 condition requires. `fxEnvelope` gets the same result through `bind`.
+- **Request and decision gate.** `fxCorrection` (`fxcorrection.go:75`) runs at `financial_charge.request` (`financialcharge.go:79`) and again before the seal at approval (`:123`). It finds the request whose bundle is the current one for the target (`supersededCharge`, `fxcorrection.go:51`). It then refuses in these cases:
+  - a `corrects` candidate without a `correction` reason: `prerequisite_failed` `fx_correction_unrequested`;
+  - an FX correction with reason `confirmed_in_error` or `wrong_subject`: `prerequisite_failed` `fx_reversal_unwired`;
+  - a correction of a converted document whose candidate names no snapshot, or a `corrects` candidate when the current document is not converted: `prerequisite_failed` `fx_correction_unknown`;
+  - a `corrects` request that is no longer the current document: `evidence_stale` `fx_correction_not_current`.
+  A correction of an unconverted document without `corrects` is unchanged.
+- **An unconverted capture naming `corrects`** is refused `prerequisite_failed` `fx_correction_unconverted` (`fxcapture.go:69`).
+
+### Decisions taken by the author (for review)
+
+1. **Reversal reasons.** The server has no credit-note or reversal construct. `confirmed_in_error` and `wrong_subject` withdraw or move the original amounts, so for a converted document they are refused `fx_reversal_unwired` until credit notes are wired. `recalculated` and `wrong_items` produce a replacement document and are admitted.
+2. **Whole-document reconversion.** The step 4 condition "only lines with new or changed amounts go through `ConvertCharges(correction)`" assumes a delta document. Here a correction is a full replacement candidate, so all of its lines convert under `correction` at the original snapshot, in one call per document (the step 8 condition). Delta conversion belongs with credit notes.
+3. **Refusal reasons are log and test only.** As for the existing FX capture refusals, the HTTP body carries the code without the reason.
+
+### Files outside the 9b list
+
+The 9b list is "correction capture and FX binding files". These files are on those paths:
+- `pricingpolicycommands.go`: the capture command definition (one optional field).
+- `candidatepricing.go` and `candidatecapture.go`: the capture path.
+- `financialcharge.go`: the correction request and decision.
+- `financialsubject.go`: the evidence rebuild (one line).
+- `fxrecheck.go`: `fxCandidateUsable` (one condition).
+- `candidateauthor_test.go`: the changed `captureGovernedInputLocked` signature.
+
+**Public contract.** The optional `corrects` capture member is an additive command-contract change. The 9b review class lists only financial and tenant, so the reviewer should confirm whether a public-contract review is also wanted.
+
+### Residuals
+
+- Reversal and negation, the floor and ceiling net-zero tests, and delta-only conversion wait for credit notes (decisions 1 and 2, root decision 2).
+- The snapshot read's `bound_candidates` labels a correction candidate by its snapshot's state (`awaiting_reapproval` or `would_differ`), although the correction deliberately uses that snapshot. A distinct label is a read-contract change and is left to 9c or step 10.
+- A converted correction still stops at the document until 9d.
+
+### Tests
+
+`apps/api/server/fxcorrection_test.go`:
+- **`TestACorrectionConvertsWithTheOriginalSnapshotAfterItWentStale`** covers the following, in order:
+  1. A v9 charge is approved and sealed. Its snapshot then goes stale through a corrected observation and the recheck job.
+  2. A plain capture is refused `evidence_stale`.
+  3. A capture with `corrects` binds `krw-snap` with the original digests and records `Use` `correction` with the original converted total. Its envelope is sealable, but not with another corrected request, without one, or with another content digest. A malformed `Corrects` id is refused at the candidate store (`errCandidateInvalid`).
+  4. Each refusal reason is asserted at `fxCorrection`: unrequested, `confirmed_in_error`, `wrong_subject`. `wrong_items` and `recalculated` pass.
+  5. `recalculated` is requested and approved. The bundle supersedes the original with reason `recalculated`, its sealed result is labelled v9, and it still reproduces after the snapshot is withdrawn.
+  6. A second correction of the superseded original is refused `evidence_stale` (`fx_correction_not_current`).
+  7. A correction of the correction keeps `krw-snap`.
+- **`TestACorrectionWithoutAKnownSnapshotIsRefused`** covers:
+  - a converted correction whose capture names no snapshot is refused `prerequisite_failed` (`fx_correction_unknown`), while the same candidate is accepted as a plain charge;
+  - `corrects` naming an unknown request, a candidate id, or a request of another workspace is refused `fx_correction_unknown`;
+  - an unconverted capture naming `corrects` is refused `fx_correction_unconverted`;
+  - a correction whose financial target differs from the original's (another customer) is refused `fx_correction_unknown` at `bind`;
+  - when the current document's candidate cannot be read, the correction gate refuses `fx_correction_unknown`.
+
+### Hand mutants
+
+The mutants ran with `-timeout 60s -p 1` against `TestACorrection`. Files were restored from memory, no `.bak` files remained, and `git diff --stat` showed only the intended change.
+
+**Killed (14):**
+- correction requiring `released`;
+- `bind` ignoring `corrects`;
+- `fxUse` always `billing`;
+- `recorded` resetting to `billing`;
+- the rebuild dropping `Corrects`;
+- unrequested accepted;
+- reversal accepted;
+- unknown accepted;
+- `original` without the workspace check;
+- unconverted correction accepted;
+- not-current accepted;
+- `original` without the target check;
+- `validFXBinding` without the `Corrects` check;
+- the superseded read error ignored.
+
+The last four were first blocked by a full disk. After the coordinator freed space, they were re-run: not-current was killed by the existing test, and the other three were killed after the three test cases above were added.
+
+**Equivalent (2):**
+- **`original` without the candidate digest check.** `financialRecord` already verifies the envelope hash against the stored digest. A candidate id cannot be recaptured with other bytes (`capture` refuses with `errCandidateConflict`). The request stored `CandidateDigest` only after `financialEvidenceLocked` matched it. The check stays as defence in depth.
+- **The decision-time `fxCorrection` removed.** The request-time call refuses the same cases first. A current-document change between request and decision would need a seal on the same target, and that seal's request supersedes the pending one (`modules/approvals/requests.go:114-118`). The pending-state check then refuses before the call. `TestASecondCorrectionRequestSupersedesTheFirstAndOnlyOneSeals` pins this, and the mutant survives it (see the review outcome, P2).
+
+### Validation
+
+- gofmt, `go vet`, `linux/386` vet and `git diff --check`: clean.
+- **Targeted `-race`** (`FX|Fx|Seal|Issuance|Evidence|Recheck|Job|Formula|Charge|Capture|Preserv|Reproduc|Correction|Author|Pricing`, 829 s): no data race. The only failure is HYB-477, `TestASealedChargeBundleKeepsItsBytesAndReproducesAfterTheTargetChange`, which also fails on main. It is not counted as passing.
+- **Guard set:** passes.
+
+### Not verified
+
+- The full server suite.
+- A correction through issuance (blocked until 9d).
+
+## Step 9b review outcome
+
+Financial, tenant and public-contract review of 6986fb7d: APPROVE WITH CONDITIONS.
+
+**P2: the decision-time `fxCorrection` mutant (author response: the scenario cannot be reached; the mutant stays equivalent, pending the reviewer's confirmation).**
+- **The requested test cannot be built as specified.** `approvals.Request` ends every pending or approved request on the same stage and subject target as `superseded` (`modules/approvals/requests.go:114-118`). C1 and C2 share the financial target, so requesting C2 supersedes C1. C1 and C2 can therefore never be pending together.
+- **Observed.** The first version of the test failed at C1's approval with `evidence_stale`, because the state check in `decideFinancialCharge` refuses a request that is no longer pending before `fxCorrection` runs. The same failure made the mutant look killed, so that result was discarded.
+- **Added test.** `TestASecondCorrectionRequestSupersedesTheFirstAndOnlyOneSeals` (`apps/api/server/fxcorrection_test.go`) pins the reachable interleaving:
+  1. C1 and C2 both capture with `corrects` set to the original.
+  2. C1 is requested, then C2. C1 becomes `superseded`.
+  3. C1's approval answers `evidence_stale`, and no C1 bundle is written.
+  4. C2 is approved and supersedes the original's bundle.
+  5. C1 then fails the correction gate with `fx_correction_not_current`.
+- **Mutant.** With the decision-time call removed, the mutant survives this test and both earlier tests. The current document for a target can change only through a seal on that target, and that seal needs a newer request on the same target, which supersedes the pending one. The call stays as defence in depth.
+- **Effect on the mutant tally.** The decision-time mutant was already listed as equivalent, so the tally is unchanged: 14 killed, 2 equivalent.
+
+**Accepted decisions:** 1 (reversal reasons), 2 (whole-document reconversion) and 3 (refusal reasons in logs and tests only).
+
+**Public contract.** The `corrects` capture member is additive and optional. It is documented the next time the capture fields are documented.
+
+**Voided observations (root decision, built).** The FX module has no void state for a snapshot (`modules/fx/types.go:99-103`). Void is a state of an observation revision (`ObservationVoid`, `types.go:48`), and a void stales snapshots in the same way a corrected observation does.
+- **The rule.** `original` refuses `prerequisite_failed` `fx_correction_voided` when any observation revision listed in the original snapshot's `Entry.Observations` is now void (`fxCandidates.unvoided`, `apps/api/server/fxcorrection.go`).
+- **The read.** Observation states are read through the usable FX registry (`fxCandidates.registry`). A failed journal or another workspace keeps the existing refusal. A snapshot or observation that cannot be read is refused `fx_correction_unknown`.
+- **Approval required.** Only an approved void (`void`) refuses. A void still awaiting its second-person approval (`void_awaiting_approval`) does not refuse, because the two-person rule has not yet made it effective.
+- **Corrected observations, by design.** A corrected (non-void) observation still lets a correction carry the original rate forward. That is the purpose of the correction rate (R8): the document is corrected at the rate it was issued with.
+- **Test.** `TestACorrectionOfASnapshotWithAVoidedObservationIsRefused`:
+  1. A capture with intact observations passes (`krw-intact`).
+  2. An approved void of revision 2, which `krw-snap` does not use, does not refuse.
+  3. Revision 1, which `krw-snap` uses, is voided. Before the void is approved, a correction still binds.
+  4. Once the void is approved, a correction capture is refused `prerequisite_failed` (`fx_correction_voided`).
+- **Mutants** (`-timeout 60s -p 1`): 4 killed:
+  - the check removed;
+  - the void state ignored;
+  - any revision of the key treated as used (killed after case 2 was added);
+  - an awaiting void refusing.
+
+**Conditions.**
+- **R23 with HYB-205 8a.** Either the original's candidate stops counting as live once its request is sealed or superseded, or a `corrects` capture of the current request is exempt. Whichever of 8a and 9b merges second adds two tests:
+  - the correction passes the live check;
+  - a second capture that is not a correction is still refused.
+- **9d.** Decide whether a correction requires an issued original.
+- **9c or step 10.** The snapshot read's label for correction candidates.
+
+**Re-validation after the review, rebased on `origin/main` 45b247df (HYB-215 5a):**
+- gofmt, `go vet`, `linux/386` vet and `git diff --check`: clean.
+- **Targeted `-race`** (`Correction|FX|Seal|Charge|Capture`, 185 s): no data race. The only failure is HYB-477, which also fails on main and is not counted as passing.
+- **Guard set:** passes.
+
+**Re-validation after the voided-observation refusal:**
+- gofmt, `go vet`, `linux/386` vet and `git diff --check`: clean.
+- **Targeted `-race`** (`Correction|FX|Seal|Charge|Capture`, 341 s): no data race. The only failure is HYB-477, which also fails on main and is not counted as passing.
+- **Guard set:** passes.
+
+## Step 9b re-review outcome
+
+Bounded independent re-review of 74569d85: APPROVE, no correction. The P2 finding is withdrawn: `approvals.Request` supersedes every pending or approved request on the same financial target and only a charge approval seals an `ft-` target, so at most one request per target is pending and the decision-time `fxCorrection` mutant is equivalent while that invariant holds; the check stays as defence in depth and `TestASecondCorrectionRequestSupersedesTheFirstAndOnlyOneSeals` pins the invariant. The voided-observation refusal is sound and tenant-safe: it runs inside `original` at capture, rebuild and seal, through the boot-workspace FX registry, and sealed corrections re-render through `recorded` without a rebind. Owner-visible residual: a correction sealed before an observation void is approved keeps that rate. HYB-205 step 8a merges after this step and adds the R23 tests (a correction capture passes the live check; a non-correction second capture is refused).

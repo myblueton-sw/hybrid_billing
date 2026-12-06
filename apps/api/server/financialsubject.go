@@ -141,6 +141,7 @@ func (s *Server) financialEvidenceLocked(workspace, request, candidateID, digest
 	if rebuilt.Formulas, err = p.candidates.bindFormulas(workspace, rebuilt.Policy, from); err != nil {
 		return financialEvidence{}, errCandidateConflict
 	}
+	rebuilt.FX = fxCorrecting(in.FX)
 	if rebuilt.FX, err = p.candidates.bindFX(rebuilt); err != nil {
 		return financialEvidence{}, errCandidateConflict
 	}

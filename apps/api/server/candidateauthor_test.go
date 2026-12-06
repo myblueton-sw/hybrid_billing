@@ -29,7 +29,7 @@ func TestCandidateAuthorPreservesV6Bytes(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		old, err = p.captureGovernedInputLocked(p.pricingPolicies, owned.Scope, fields["policy"], fields["policy_digest"], SampleMember, owned.SourceRun, "author-baseline", owned.Binding, input, "")
+		old, err = p.captureGovernedInputLocked(p.pricingPolicies, owned.Scope, fields["policy"], fields["policy_digest"], SampleMember, owned.SourceRun, "author-baseline", owned.Binding, input, "", "")
 		return err
 	})
 	if err != nil || old.Envelope.Schema != "hb_charge_candidate_v6" {

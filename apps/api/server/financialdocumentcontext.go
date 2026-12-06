@@ -68,13 +68,22 @@ func (a *financialERP) documentContextLocked(ctx commands.Context) (map[string]s
 		return nil, financialChargeEvidenceError(err)
 	}
 	in := candidate.Envelope.Input
-	header, err := json.Marshal(map[string]any{"candidate": binding.Candidate, "candidate_digest": binding.CandidateDigest, "profile": "synthetic_individual_net_v1", "currency": subject.Currency, "total": subject.Amount, "customer": in.Customer, "period": in.Normalized.Binding.Period, "organization": in.Normalized.Document, "erp": map[string]any{"connection": connection.Connection.ID, "product": syntheticDocumentProduct, "tax_code": syntheticDocumentTax, "scale": connection.Connection.Scale}})
+	facts := map[string]any{"candidate": binding.Candidate, "candidate_digest": binding.CandidateDigest, "profile": "synthetic_individual_net_v1", "currency": subject.Currency, "total": subject.Amount, "customer": in.Customer, "period": in.Normalized.Binding.Period, "organization": in.Normalized.Document, "erp": map[string]any{"connection": connection.Connection.ID, "product": syntheticDocumentProduct, "tax_code": syntheticDocumentTax, "scale": connection.Connection.Scale}}
+	conversion, lines := documentFXFacts(candidate)
+	if conversion != nil {
+		facts["fx"] = conversion
+	}
+	header, err := json.Marshal(facts)
 	if err != nil {
 		return nil, commands.Fail(commands.DependencyUnavailable)
 	}
 	var rows []documentHistoryRow
 	for _, charge := range charges {
-		rows = append(rows, documentHistoryRow{id: charge.Line, value: map[string]string{"line": charge.Line, "rule": charge.Rule, "kind": charge.Kind, "amount": charge.Amount}})
+		value := map[string]string{"line": charge.Line, "rule": charge.Rule, "kind": charge.Kind, "amount": charge.Amount}
+		for name, text := range lines[charge.Line] {
+			value[name] = text
+		}
+		rows = append(rows, documentHistoryRow{id: charge.Line, value: value})
 	}
 	permission, err := json.Marshal(documentPermissionAdvice(a.documentPermission(ctx.Workspace, ctx.User, gate.ProposeDocumentEvidence)))
 	if err != nil {

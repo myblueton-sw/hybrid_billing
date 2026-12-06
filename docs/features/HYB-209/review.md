@@ -1228,3 +1228,110 @@ Financial, tenant and public-contract review of 6986fb7d: APPROVE WITH CONDITION
 ## Step 9b re-review outcome
 
 Bounded independent re-review of 74569d85: APPROVE, no correction. The P2 finding is withdrawn: `approvals.Request` supersedes every pending or approved request on the same financial target and only a charge approval seals an `ft-` target, so at most one request per target is pending and the decision-time `fxCorrection` mutant is equivalent while that invariant holds; the check stays as defence in depth and `TestASecondCorrectionRequestSupersedesTheFirstAndOnlyOneSeals` pins the invariant. The voided-observation refusal is sound and tenant-safe: it runs inside `original` at capture, rebuild and seal, through the boot-workspace FX registry, and sealed corrections re-render through `recorded` without a rebind. Owner-visible residual: a correction sealed before an observation void is approved keeps that rate. HYB-205 step 8a merges after this step and adds the R23 tests (a correction capture passes the live check; a non-correction second capture is refused).
+
+## Step 9d: the converted-currency document
+
+### Document shape
+
+- **`documentBilled`** (`apps/api/server/fxdocument.go`) gives `documentCandidateShape` (`financialdocument.go`) the lines to itemize and the source currency.
+  - **Unconverted candidates (v5 to v8).** Unchanged: the rating charges, and the result total must equal the subject amount.
+  - **Converted candidates (v9).** Refused unless all of the following hold:
+    - the FX binding and `FXResult` are paired, and the label is v9;
+    - `FXResult` is in the subject currency, and its total equals the subject amount;
+    - the source currency differs from the subject currency;
+    - `Use` is `billing` or `correction`, the snapshot is the bound one, and nothing is held;
+    - there is exactly one group, in the subject currency, whose `Total` is `FXResult.Total`, whose `Lines` is the line count, and whose `Source` equals the rated total;
+    - every converted line is named `charge-N` in rating order, belongs to the group's need, is `converted`, and is in the subject currency.
+- **Currency checks are kept.** The organization document, the ERP connection and the subject stay in one currency, which for v9 is the converted currency. The input lines and the rated result must be in the source currency.
+- **The sum check is kept.** The itemized lines must still sum exactly to the subject amount.
+
+### Decisions (author, for review)
+
+1. **What a line itemizes.** Each document line's net is the converted line total, `Converted.Total`: the converted amount plus its fee.
+   - The group `Total` is authoritative and is the sum of those line totals by construction. `ConvertCharges` sets `Total = Amounts + Fees`, where `Amounts` and `Fees` are the sums of the per-line rounded values (`modules/fx/convert.go`, `group`).
+   - The document refuses any candidate whose lines do not sum to the subject amount, which equals `FXResult.Total` and the group `Total`.
+2. **The COM08 rounding difference.** `AmountDifference` and `FeeDifference` measure per-line rounding against rounding the total once. They are not an unbilled residual: the billed and approved total is already the per-line sum.
+   - **No extra line.** A rounding-difference line would charge the difference twice, so none is added, and nothing is absorbed.
+   - **The difference is disclosed:**
+     - in the sealed candidate (`FXResult.Charges.Groups`);
+     - in the document context header member `fx`: snapshot, digests, use, source currency and total, amounts, `amount_once`, `amount_difference`, fees, `fee_once`, `fee_difference` and total;
+     - on each converted row: `source_amount`, `converted_amount` and `fee`.
+   - This matches the step 8 condition that differences are explained components, not billed lines.
+3. **Document format.** `financialDocumentBasis`, the ERP submission and `hb_issuance_source_v1` are unchanged, so no new document label is needed.
+   - The issuance source names the candidate and its digest, and the FX facts are in that sealed candidate.
+   - Candidate bytes v5 to v10 are unchanged.
+   - **Public-contract change.** The only change is additive: the document context read gains the header member `fx` and the three row members, for converted candidates only. `TestDocumentContextActualMemberProjection` still pins the unconverted header key set.
+4. **Does a correction require an issued original? Not enforced: issuance is not wired.** `issuance.Registry.Issue` and `RecordExternal` have no server callers. No document is ever issued, so this rule would refuse every correction, including the 9b tests and the existing preservation correction tests.
+   - **Condition for the issuance wiring step.** A correction whose original has no issued document is refused `prerequisite_failed`. Its tests are added in that step.
+
+### Issuance chain
+
+- **`TestAV9ChargeReachesTheIssuanceSourceInTheConvertedCurrency`** (`apps/api/server/fxissuance_test.go`) follows the `formulaIssuanceWorld` pattern:
+  1. a USD to KRW v9 charge is approved and sealed;
+  2. a KRW document at ERP scale 0 is proposed and confirmed;
+  3. the ERP result rows carry the converted line totals;
+  4. the result is applied, and the final policy, rights and KRW authority are set;
+  5. the final is approved.
+  - **Issuance source.** It carries KRW, the converted total as subject amount and net, tax 0, scale 0, and one row per converted line with its converted total.
+  - **Document context.** It shows the `fx` header and the per-row source, converted and fee amounts.
+- **`TestAV9SnapshotWithdrawnAfterTheFinalApprovalRefusesTheIssuanceSource`:** after the snapshot is withdrawn, `sealable` (through `fxEnvelope`) is false, and the issuance source answers `evidence_stale`.
+- **`TestAConvertedDocumentItemizesTheConvertedLinesAndRefusesAnyOtherShape`:** the converted lines are itemized, and each of the following is refused:
+  - a subject or connection in the source currency;
+  - a missing binding or result, or another label;
+  - another converted currency or total;
+  - another group total, source, currency or line count, or two groups;
+  - another snapshot, held entries, or an unknown use;
+  - a missing, extra or renamed line;
+  - a line of another need, not converted, or in another currency;
+  - lines that miss the total;
+  - source lines or a result in the target currency, or a conversion within one currency;
+  - a converted total beside the lines.
+  A correction conversion is accepted. A consistent per-line fee is itemized inside the line net.
+- **`TestAV9ChargeStopsAtTheDocumentBeforeIssuance` is removed,** as condition 4 requires; the positive chain replaces it.
+
+### Hand mutants
+
+The mutants ran with `-timeout 60s -p 1` against the new tests, the document context projection test and the existing document shape tests. Files were restored, no `.bak` files remained, and `git diff --stat` showed only the intended change.
+
+**Killed (25):**
+- the unconverted total;
+- the unpaired binding and the unpaired result;
+- the label;
+- the converted currency and the converted total;
+- a conversion within one currency;
+- the use, snapshot and held checks;
+- the line count and the group count;
+- the group currency, total, line count and source;
+- the line name, need, kind and currency;
+- itemizing without the fee;
+- the source currency taken from the subject;
+- the `fx` header omitted, the row facts omitted, and the header added for unconverted candidates.
+
+Four of these (the unconverted total, the converted total, the conversion within one currency, and the line count) survived the first run. They were killed after the existing document shape tests joined the run and three tamper cases were added.
+
+**Equivalent (1): the issuance source's `sealable` check removed.** The withdrawal is still refused `evidence_stale`. The issuance source first runs `currentFinancialFinalLocked`, which rechecks the charge through `financialFinalSubjectLocked` → `currentFinancialChargeLocked`, and so through `fxCandidateUsable`. This matches HYB-207's "accept any" mutant. The test asserts directly that `fxEnvelope` refuses the withdrawn snapshot, and the check stays as defence in depth.
+
+### Validation
+
+- gofmt, `go vet`, `linux/386` vet and `git diff --check`: clean.
+- **Targeted `-race`** (`Document|Issuance|FX|Fx|Seal|Charge|Capture|Correction|Final|Result|ERP|Erp|Formula|Preserv|Reproduc`, 706 s): no data race. The only failure is HYB-477, `TestASealedChargeBundleKeepsItsBytesAndReproducesAfterTheTargetChange`, which also fails on main. It is not counted as passing.
+- **Guard set:** passes.
+
+### Not verified
+
+- The full server suite.
+- A converted correction through issuance.
+- A real fee or a non-zero rounding difference through the HTTP chain. The fixture policy has fee 0 and a single need. The fee case is covered at `documentCandidateShape` with a consistent tampered candidate.
+
+## Step 9d review outcome
+
+Independent financial and public-contract review of 0e9a20d6: APPROVE, no pre-merge correction. Decisions 1 to 4 accepted: the group total is the per-line sum, so the COM08 differences are disclosure only and a difference line would charge twice; the line mapping by rating order is guarded upstream by rebind, re-rate and `fxEnvelope`; the context members are additive and appear only for converted candidates; the issuance source's own `sealable` mutant is equivalent. The requested run passed in full on this base.
+
+| Condition | Step | Requirement |
+| --- | --- | --- |
+| H1 | 10 or the issuance step | `documentBilled` checks each line `Total = Amount + Fee` and `Amounts + Fees = group Total` locally |
+| H2 | 10 | The document context `fx` header shows the applied rate (sales or quoted rate, date used, policy and version, amount mode) |
+| I1 | issuance wiring | A correction requires an issued original in the same currency and snapshot lineage |
+| I2 | owner or tax review | Whether the FX fee is taxable inside the line net or a separate line |
+| I3 | issuance wiring | A non-zero fee through the full HTTP chain |
+| I4 | before multiple need dates | Design the multi-group document; refused today |

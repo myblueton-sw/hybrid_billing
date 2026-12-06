@@ -48,7 +48,7 @@ func (s *Server) targetsPage(ws string, number uint64, q orgQuery, budget int) (
 			}
 			examined++
 			cursor = id
-			if !matchesSearch(id, q.filter.q) && !s.labelMatches(ws, id, q.filter.q) {
+			if !matchesSearch(id, s.orgLabel(ws, id), q.filter.q) && !s.labelMatches(ws, id, q.filter.q) {
 				continue
 			}
 			if len(rows) == q.limit {

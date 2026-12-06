@@ -94,9 +94,9 @@ func legalEntity(parties []organizations.Party, id string) bool {
 	return false
 }
 
-func matchesSearch(id, term string) bool {
+func matchesSearch(id, name, term string) bool {
 	term = strings.ToLower(term)
-	return strings.Contains(strings.ToLower(id), term) || strings.Contains(strings.ToLower(orgName(id)), term)
+	return strings.Contains(strings.ToLower(id), term) || strings.Contains(strings.ToLower(name), term)
 }
 
 func coveringIDs(entries []relationships.Entry, day relationships.Day) []string {
@@ -118,7 +118,7 @@ type orgScan struct {
 
 func (c *orgScan) match(line relationships.Timeline) (bool, error) {
 	f := c.q.filter
-	if (f.subject == SubjectParty && !c.parties[line.Member]) || (f.subject == SubjectAccount && c.parties[line.Member]) || !matchesSearch(line.Member, f.q) {
+	if (f.subject == SubjectParty && !c.parties[line.Member]) || (f.subject == SubjectAccount && c.parties[line.Member]) || !matchesSearch(line.Member, c.s.orgLabel(c.ws, line.Member), f.q) {
 		return false, nil
 	}
 	on := coveringIDs(line.Entries, c.q.on)

@@ -80,14 +80,14 @@ var holdRefused = []string{
 	"jobs.resolution_propose", "licenses.activate", "licenses.approve_key_change", "licenses.initialize", "licenses.propose_compromise",
 	"licenses.propose_key", "licenses.propose_retirement", "licenses.register", "licenses.select_mode", "normalization.mapping_adopt_approve",
 	"normalization.mapping_adopt_propose", "normalization.mapping_declare", "normalization.normalization_close", "normalization.normalization_run",
-	"normalization.normalized_run_replace_approve", "normalization.normalized_run_replace_propose", "normalization.source_role_grant",
+	"normalization.normalized_run_replace_approve", "normalization.normalized_run_replace_propose", "normalization.source_role_grant", "organization.billing_profile_create", "organization.party_create",
 	"preservation.approve", "preservation.close_gap", "preservation.delete_artifact", "preservation.propose_release", "preservation.propose_shorten",
 	"preservation.purge", "pricing_authority.approve", "pricing_authority.propose_console", "pricing_authority.propose_human", "pricing_policy.approve",
 	"pricing_policy.capture", "pricing_policy.propose", "pricing_template.approve", "pricing_template.propose", "reconciliation.document_revision_correct_approve",
 	"reconciliation.document_revision_correct_propose", "reconciliation.reconcile_profile_approve", "reconciliation.reconcile_profile_propose",
 	"reconciliation.reconciliation_close", "reconciliation.reconciliation_complete", "reconciliation.reconciliation_line_add",
 	"reconciliation.reconciliation_line_check", "reconciliation.reconciliation_open", "reconciliation.reconciliation_void_approve",
-	"reconciliation.reconciliation_void_propose", "recovery.approve", "recovery.propose_unlock", "relationship.activate", "relationship.propose",
+	"reconciliation.reconciliation_void_propose", "recovery.approve", "recovery.propose_unlock", "relationship.activate", "relationship.attribute_account", "relationship.propose",
 	"release_evidence.approve", "release_evidence.retire_profile", "release_evidence.retire_requirement", "result_authority.approve",
 	"result_authority.propose_console", "result_authority.propose_human", "result_evidence.confirm", "result_evidence.propose", "retention.approve",
 	"retention.propose_policy", "retention.propose_release", "service.create", "service.declare", "service.issue_credential", "service.reinstate",
@@ -130,7 +130,7 @@ func TestHoldTableIsExplicitAndComplete(t *testing.T) {
 			t.Errorf("%s rows\n%v\nwant\n%v", key, got, want)
 		}
 	}
-	if len(registered) != 401 || len(holdTable) != 401 {
+	if len(registered) != 404 || len(holdTable) != 404 {
 		t.Errorf("registered %d rows %d", len(registered), len(holdTable))
 	}
 	data, err := os.ReadFile("boundary.go")

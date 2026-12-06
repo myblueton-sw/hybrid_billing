@@ -129,7 +129,7 @@ func (s *Server) contractRow(m *contractMeta, on contracts.Day) (contractRow, co
 	if err != nil {
 		return contractRow{}, v, err
 	}
-	row := contractRow{ID: m.id, Name: m.name, Profile: m.profile, ProfileName: orgName(m.profile), Timezone: m.timezone, Cycle: m.cycle,
+	row := contractRow{ID: m.id, Name: m.name, Profile: m.profile, ProfileName: s.orgLabel(m.workspace, m.profile), Timezone: m.timezone, Cycle: m.cycle,
 		Settlement: string(v.settlement.State), Sequence: v.seq, OpenGaps: openGaps(v.settlement), State: string(v.position.State), Revision: v.position.Revision,
 		Voided: len(v.events) == 0}
 	p, _, err := s.orgs.BillingProfile(m.workspace, m.profile)

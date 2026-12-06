@@ -450,6 +450,7 @@ func roleField() commands.Field {
 
 func (s *Server) registerUsers() error {
 	definitions := append(append(append(append(s.userDefinitions(), s.trustDefinitions()...), s.accessDefinitions()...), s.serviceDefinitions()...), s.relationshipDefinitions()...)
+	definitions = append(definitions, s.organizationDefinitions()...)
 	definitions = append(append(append(append(definitions, s.contractDefinitions()...), s.installationDefinitions()...), s.integrationDefinitions()...), s.egressDefinitions()...)
 	definitions = append(append(append(definitions, s.jobDefinitions()...), s.eventTypeDefinitions()...), s.sourceDefinitions()...)
 	definitions = append(append(definitions, s.recoveryDefinitions()...), s.retentionDefinitions()...)

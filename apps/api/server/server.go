@@ -151,6 +151,8 @@ type Server struct {
 	documentERP      *financialERP
 	rels             *relationships.Registry
 	plans            *planStore
+	orgBook          *orgJournal
+	orgLabels        map[string]string
 	drafts           *draftStore
 	relLimits        relationships.Limits
 	lifecycles       *contracts.Registry

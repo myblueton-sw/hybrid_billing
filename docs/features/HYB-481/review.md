@@ -12,6 +12,23 @@ sources:
 
 # HYB-481 reviews
 
+## Step 2a: customer, billing-profile and attribution commands
+
+- **Scope:** the first review covered the step 2a commit. The bounded re-review covered commit d48f577d (C1 and the P3 corrections) on base 99a3e791, before the rebase onto 9186ddef.
+- **Class:** independent tenant and data-integrity review.
+- **Outcome:** PASS. C1 (journal-first writes with a clean oversize refusal) is fixed, and all four P3 items are fixed. The first review's findings table is in `design.md` section 6.
+- **Verified:**
+  - Every write path appends before it applies.
+  - `Admissible` and `Activate` run under the same domain lock.
+  - The oversize and full-journal paths do not mark the journal failed.
+  - Replay is keyed to the boot workspace.
+  - The test changes only add tests. The single exception is the expected hold-table count.
+- **Notes:**
+  - **N1 (fixed):** `Admissible` updates diagnostic violations, and the design wording now says so.
+  - **N2 (residual):** replay does not re-check name and currency form.
+  - **N3 (residual):** replay depends on the same start mode.
+  - **N4 (residual):** view-group draft labels are not journaled.
+
 ## Step 3: input review over counted normalize runs
 
 - **Scope:** commit 36a9a8cd on base 99a3e791, plus the R1 documentation fix.

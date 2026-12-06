@@ -102,6 +102,9 @@ func (s *Server) Close() error {
 	if s.contractLog != nil {
 		errs = append(errs, s.contractLog.journal.Close())
 	}
+	if s.orgBook != nil {
+		errs = append(errs, s.orgBook.journal.Close())
+	}
 	if s.formula != nil {
 		errs = append(errs, s.formula.journal.Close())
 	}

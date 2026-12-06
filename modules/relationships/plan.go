@@ -254,35 +254,50 @@ func copyKinds(kinds map[Kind]KindSummary) map[Kind]KindSummary {
 	return result
 }
 
-func (r *Registry) Activate(workspaceID, planID string, digest [32]byte, expected uint64) (uint64, error) {
+func (r *Registry) Admissible(workspaceID, planID string, digest [32]byte, expected uint64) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	_, _, _, err := r.admit(workspaceID, planID, digest, expected)
+	return err
+}
+
+func (r *Registry) admit(workspaceID, planID string, digest [32]byte, expected uint64) (*workspace, *plan, *revision, error) {
 	space, found, err := r.find(workspaceID, planID)
 	if err != nil {
-		return 0, err
+		return nil, nil, nil, err
 	}
 	if found.state != PlanSealed {
-		return 0, ErrState
+		return nil, nil, nil, ErrState
 	}
 	if digest != found.digest || expected != found.base || found.base != space.active {
-		return 0, ErrConflict
+		return nil, nil, nil, ErrConflict
 	}
 	next := apply(space.revisions[space.active], found.changed)
 	dir, err := r.directory(workspaceID)
 	if unavailable(err) {
 		found.violations, found.truncated = []Violation{{Rule: RuleWorkspace}}, false
-		return 0, ErrConflict
+		return nil, nil, nil, ErrConflict
 	}
 	if err != nil {
-		return 0, err
+		return nil, nil, nil, err
 	}
 	set := map[Violation]struct{}{}
 	next.bind(dir, set)
 	if len(set) > 0 {
 		found.violations, found.truncated = bounded(set, r.limits)
-		return 0, ErrConflict
+		return nil, nil, nil, ErrConflict
 	}
 	found.violations, found.truncated = nil, false
+	return space, found, next, nil
+}
+
+func (r *Registry) Activate(workspaceID, planID string, digest [32]byte, expected uint64) (uint64, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	space, found, next, err := r.admit(workspaceID, planID, digest, expected)
+	if err != nil {
+		return 0, err
+	}
 	next.info = RevisionInfo{Number: space.active + 1, Recorded: r.clock(), Plan: planID, Digest: found.digest}
 	space.revisions = append(space.revisions, next)
 	space.active = next.info.Number

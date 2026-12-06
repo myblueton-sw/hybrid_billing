@@ -227,10 +227,10 @@ func (s *Server) readOrganizations(ws string, q orgQuery) (orgPage, error) {
 		Filters: q.filter.echo(), Provider: providerFilter, ScanBudget: s.cfg.Org.FilterScan}
 	for _, p := range parties {
 		scan.parties[p.ID] = true
-		page.Parties = append(page.Parties, partyRow{ID: p.ID, Name: orgName(p.ID), Kind: string(p.Kind), Parent: p.ParentID, State: string(p.State)})
+		page.Parties = append(page.Parties, partyRow{ID: p.ID, Name: s.orgLabel(ws, p.ID), Kind: string(p.Kind), Parent: p.ParentID, State: string(p.State)})
 	}
 	for _, p := range profiles {
-		page.Profiles = append(page.Profiles, profileRow{ID: p.ID, Name: orgName(p.ID), Issuer: p.IssuerID, Buyer: p.BuyerID, Payer: p.PayerID,
+		page.Profiles = append(page.Profiles, profileRow{ID: p.ID, Name: s.orgLabel(ws, p.ID), Issuer: p.IssuerID, Buyer: p.BuyerID, Payer: p.PayerID,
 			Recipient: p.RecipientID, Path: string(p.Path), Currency: p.Currency, State: string(p.State)})
 	}
 	found, err := scan.page(s.cfg.Org.FilterScan)
@@ -243,7 +243,7 @@ func (s *Server) readOrganizations(ws string, q orgQuery) (orgPage, error) {
 		if err != nil {
 			return orgPage{}, err
 		}
-		page.Members = append(page.Members, timelineRow{Member: line.Member, Name: orgName(line.Member), Targets: s.labelled(ws, covering(line.Entries, q.on)), History: s.labelledHistory(ws, historyOf(line.Entries)),
+		page.Members = append(page.Members, timelineRow{Member: line.Member, Name: s.orgLabel(ws, line.Member), Targets: s.labelled(ws, covering(line.Entries, q.on)), History: s.labelledHistory(ws, historyOf(line.Entries)),
 			LegalEntity: entity, Attribution: attribution(line.Entries, q.on)})
 	}
 	return page, nil

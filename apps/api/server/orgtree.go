@@ -173,7 +173,7 @@ func (c *treeScan) place(parties []organizations.Party) error {
 }
 
 func (c *treeScan) partyNode(at placement) treeNode {
-	return treeNode{ID: at.party.ID, Name: orgName(at.party.ID), Kind: string(at.party.Kind), State: string(at.party.State), Source: at.source}
+	return treeNode{ID: at.party.ID, Name: c.s.orgLabel(c.ws, at.party.ID), Kind: string(at.party.Kind), State: string(at.party.State), Source: at.source}
 }
 
 func (c *treeScan) under(parent string) []placement {

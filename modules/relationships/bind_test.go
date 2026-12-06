@@ -276,3 +276,40 @@ func TestUnboundRegistryKeepsUncheckedIdentifiers(t *testing.T) {
 		t.Errorf("unbound draft %v", err)
 	}
 }
+
+func TestAdmissibleAnswersAsActivateWithoutActivating(t *testing.T) {
+	f, binder := boundFixture(t)
+	preview, err := f.seal("p1", line(Hierarchy, "unit-a1", open(t, "le-a")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Admissible("w1", "p1", [32]byte{1}, 0); !errors.Is(err, ErrConflict) {
+		t.Errorf("another digest %v", err)
+	}
+	if err := f.Admissible("w1", "p1", preview.Digest, 1); !errors.Is(err, ErrConflict) {
+		t.Errorf("another base %v", err)
+	}
+	if err := f.Admissible("w1", "missing", preview.Digest, 0); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a missing plan %v", err)
+	}
+	binder.suspend("w1", true)
+	if err := f.Admissible("w1", "p1", preview.Digest, 0); !errors.Is(err, ErrConflict) {
+		t.Errorf("a suspended workspace %v", err)
+	}
+	binder.suspend("w1", false)
+	if err := f.Admissible("w1", "p1", preview.Digest, 0); err != nil {
+		t.Fatalf("admissible %v", err)
+	}
+	if active, _ := f.Active("w1"); active != 0 {
+		t.Errorf("admissible activated revision %d", active)
+	}
+	if info, _ := f.Plan("w1", "p1"); info.State != PlanSealed || len(info.Violations) != 0 {
+		t.Errorf("plan %+v", info)
+	}
+	if number, err := f.Activate("w1", "p1", preview.Digest, 0); err != nil || number != 1 {
+		t.Fatalf("activate %d %v", number, err)
+	}
+	if err := f.Admissible("w1", "p1", preview.Digest, 0); !errors.Is(err, ErrState) {
+		t.Errorf("an activated plan %v", err)
+	}
+}

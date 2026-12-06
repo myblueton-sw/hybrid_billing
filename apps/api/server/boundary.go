@@ -96,6 +96,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/organizations/plans/members", s.listPlanMembers)
 	mux.HandleFunc("GET /api/v1/organizations/targets", s.listTargets)
 	mux.HandleFunc("GET /api/v1/organizations/tree", s.listTree)
+	mux.HandleFunc("GET /api/v1/organizations/parties", s.listParties)
+	mux.HandleFunc("GET /api/v1/organizations/billing-profiles", s.listProfiles)
 	mux.HandleFunc("GET /api/v1/organizations/view-group-drafts", s.listDrafts)
 	mux.HandleFunc("GET /api/v1/organizations/view-group-drafts/{id}/members", s.listDraftMembers)
 	mux.HandleFunc("GET /api/v1/contracts", s.listContracts)

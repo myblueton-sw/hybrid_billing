@@ -43,6 +43,7 @@ type planMeta struct {
 	activated uint64
 	draft     string
 	snapshot  *planDraftRow
+	sealed    []relationships.Timeline
 	editors   []string
 	seq       uint64
 }
@@ -315,7 +316,7 @@ func (h relationshipCommand) Resolve(workspace, target string) (commands.Target,
 	if workspace != s.bootWorkspace {
 		return commands.Target{}, commands.NotFound
 	}
-	if h.kind == "propose" {
+	if h.kind == "propose" || h.kind == attributeKind {
 		if target != relationshipsTarget {
 			return commands.Target{}, commands.NotFound
 		}
@@ -336,7 +337,7 @@ func (h relationshipCommand) Apply(ctx commands.Context) (commands.Outcome, erro
 	var fields map[string]string
 	var err error
 	switch h.kind {
-	case "propose":
+	case "propose", attributeKind:
 		state, fields, err = h.propose(ctx)
 	case "activate":
 		state, fields, err = h.activate(ctx)
@@ -355,6 +356,9 @@ func (h relationshipCommand) propose(ctx commands.Context) (string, map[string]s
 	ws := s.bootWorkspace
 	now := s.clock()
 	c := planChange{Kind: ctx.Fields["kind"], Member: ctx.Fields["member"], Action: ctx.Fields["action"], Target: ctx.Fields["target"], From: ctx.Fields["from"]}
+	if h.kind == attributeKind {
+		c.Kind, c.Action = string(relationships.Payer), "set"
+	}
 	kind, from, bad := validChange(c)
 	if bad != "" {
 		return "", nil, refuse(commands.InvalidRequest, bad)
@@ -374,7 +378,11 @@ func (h relationshipCommand) propose(ctx commands.Context) (string, map[string]s
 	if pinned && base != active {
 		return "", nil, refuse(commands.RevisionConflict)
 	}
-	if err := s.checkIDs(ws, active, kind, c); err != nil {
+	check := s.checkIDs
+	if h.kind == attributeKind {
+		check = s.checkAttribution
+	}
+	if err := check(ws, active, kind, c); err != nil {
 		if errors.As(err, new(*commands.Failure)) {
 			return "", nil, err
 		}
@@ -389,11 +397,12 @@ func (h relationshipCommand) propose(ctx commands.Context) (string, map[string]s
 		return "", nil, refuse(commands.InvalidRequest, "action")
 	}
 	s.discardStale(ws, active, now)
-	id, err := s.sealPlan(ws, active, []relationships.Timeline{{Kind: kind, Member: c.Member, Entries: built}})
+	sealed := []relationships.Timeline{{Kind: kind, Member: c.Member, Entries: built}}
+	id, err := s.sealPlan(ws, active, sealed)
 	if err != nil {
 		return "", nil, err
 	}
-	s.plans.put(&planMeta{workspace: ws, id: id, proposer: ctx.User, created: now, reason: ctx.Rationale, change: c})
+	s.plans.put(&planMeta{workspace: ws, id: id, proposer: ctx.User, created: now, reason: ctx.Rationale, change: c, sealed: sealed})
 	return string(s.planState(s.plans.get(ws, id)).State), map[string]string{"plan": id}, nil
 }
 
@@ -454,17 +463,27 @@ func (h relationshipCommand) activate(ctx commands.Context) (string, map[string]
 	case m.authoredBy(ctx.User):
 		return "", nil, refuse(commands.PrerequisiteFailed)
 	}
-	var number uint64
+	if err := s.orgWritable(); err != nil {
+		return "", nil, err
+	}
 	if s.faulty("plan-activate") {
 		err = relationships.ErrConflict
 	} else {
-		number, err = s.rels.Activate(ws, m.id, info.Digest, active)
+		err = s.rels.Admissible(ws, m.id, info.Digest, active)
 	}
 	if err != nil {
 		if errors.Is(err, relationships.ErrConflict) && len(s.planState(m).Violations) > 0 {
 			return "", nil, refuse(commands.PrerequisiteFailed)
 		}
 		return "", nil, refuse(commands.InvalidStage)
+	}
+	plan := &orgPlanRecord{Base: active, Digest: hex.EncodeToString(info.Digest[:]), Timelines: timelineRecords(m.sealed)}
+	if err := s.recordOrg(orgEntry{Workspace: ws, Actor: ctx.User, Reason: ctx.Rationale, Plan: plan}, commands.PrerequisiteFailed); err != nil {
+		return "", nil, err
+	}
+	number, err := s.rels.Activate(ws, m.id, info.Digest, active)
+	if err != nil {
+		return "", nil, s.orgApplyFailed(ws)
 	}
 	m.activated = number
 	s.plans.closing(m)
@@ -506,6 +525,7 @@ func (s *Server) relationshipDefinitions() []commands.Definition {
 		define("relationship.propose", "propose", fields),
 		define("relationship.activate", "activate", nil),
 		define("relationship.discard", "discard", nil),
+		define("relationship."+attributeKind, attributeKind, []commands.Field{fields[1], {Name: "target", Type: commands.ID, Required: true}, fields[4], fields[5]}),
 	}
 }
 

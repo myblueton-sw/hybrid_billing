@@ -227,27 +227,17 @@ func (p *normalizedCharges) fields(b normalizedBinding) (string, map[string]rati
 		return "", nil, errCandidateInvalid
 	}
 	target := p.targetFor(b.SourceVersion)
-	fields := make(map[string]normalize.Field)
-	cost := ""
-	for _, field := range target.Fields {
-		fields[field.Name] = field
-		if field.Kind == normalize.Cost && string(field.Cost) == string(b.Policy.CostBasis) {
-			if cost != "" {
-				return "", nil, errCandidateInvalid
-			}
-			cost = field.Name
-		}
-	}
-	if cost == "" || b.Class == "" || fields[b.Class].Kind != normalize.Text || fields[target.CostCurrency].Kind != normalize.Currency {
+	cost := bindingCostField(target, string(b.Policy.CostBasis))
+	if cost == "" || !fillsRole(target, roleClass, b.Class) || !fillsRole(target, roleCurrency, target.CostCurrency) {
 		return "", nil, errCandidateInvalid
 	}
-	for _, name := range []string{b.SKU, b.Service, b.Group, b.Usage, b.Outcome} {
-		if name != "" && fields[name].Kind != normalize.Text {
+	for _, named := range []struct {
+		role bindingRole
+		name string
+	}{{roleSKU, b.SKU}, {roleService, b.Service}, {roleGroup, b.Group}, {roleUsage, b.Usage}, {roleOutcome, b.Outcome}, {roleQuantity, b.Quantity}} {
+		if named.name != "" && !fillsRole(target, named.role, named.name) {
 			return "", nil, errCandidateInvalid
 		}
-	}
-	if b.Quantity != "" && fields[b.Quantity].Kind != normalize.Quantity {
-		return "", nil, errCandidateInvalid
 	}
 	for _, rule := range b.Policy.Rules {
 		if rule.Level == rating.SKU && b.SKU == "" || rule.Level == rating.Service && b.Service == "" || rule.Level == rating.Group && b.Group == "" {

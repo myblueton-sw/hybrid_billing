@@ -111,3 +111,21 @@ sources:
   - **R5 (fixed):** rebased onto 78f2d004, and the targeted tests were re-run.
   - **R6 (fixed):** `TestEveryRatingExclusionIsADeclaredCaptureReason` requires every rating exclusion reason to be declared.
 - **Not run:** the full server suite and `-race`.
+
+## Step 5d: target field read
+
+- **Scope:** review of commit 4cacb1bf on base 78f2d004: `GET /normalization/targets/{target}/fields` and the shared binding role check ([design](step5d-design.md)).
+- **Class:** independent public-contract, permission and financial-input review.
+- **Outcome:** PASS, with R1 fixed in the same step.
+- **Verified:**
+  - Capture's field check and the read call the same `fillsRole`, and there is no second list of kinds per role.
+  - Capture's decisions were unchanged by the refactor, including refusing two cost fields of one cost kind.
+  - The read uses the binding inspect permission (`view_cost` on the pricing evidence field) with session and CSRF, refuses query parameters, answers one 404 body for unknown targets, returns deterministic bytes and has no effects.
+  - The `x-reads` entry pins its codes.
+- **Conditions:**
+  - **R1 (fixed):** the FOCUS quantity role is limited to `consumed_quantity` and `pricing_quantity` by a declared allow-list, so `list_unit_price` and `contracted_unit_price` are refused by capture and not offered by the read. The synthetic target has no quantity field.
+  - **R2 (fixed):** a test pins `bindingSourceVersions` to the `mapping_declare` enum plus `synthetic-source-v1`, sorted.
+  - **R3 (recorded):** `targetFor` falls back to the synthetic target for any unknown source version. This is existing behaviour, bounded by the run match.
+  - **R4 (recorded):** design and implementation were done in one pass; root accepts this for a small read.
+  - **R5 (fixed):** the tests use `p.focus.target.ID`.
+- **Not run:** the full server suite and `-race`.

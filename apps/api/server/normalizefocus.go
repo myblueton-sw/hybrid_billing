@@ -28,6 +28,9 @@ func newFocusSource(normal *normalize.Registry, inputs *intake.Registry) (focusS
 	if err != nil {
 		return focusSource{}, err
 	}
+	if target.ID != focusTarget {
+		return focusSource{}, normalize.ErrInvalid
+	}
 	target.Profile = profile.ID()
 	if err := normal.AddProfile(profile); err != nil {
 		return focusSource{}, err

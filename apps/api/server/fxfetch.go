@@ -143,6 +143,15 @@ func (s *Server) recordFXFetch(c fxFetchCall, outcome fx.FetchOutcome) {
 }
 
 func (s *Server) drainFXFetch(pace time.Duration) int {
+	stopped, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		select {
+		case <-s.stop:
+			cancel()
+		case <-stopped.Done():
+		}
+	}()
 	done := 0
 	for {
 		call, ok := s.leaseFXFetch()
@@ -151,12 +160,8 @@ func (s *Server) drainFXFetch(pace time.Duration) int {
 		}
 		s.recordFXFetch(call, call.fetch())
 		done++
-		if pace > 0 {
-			select {
-			case <-s.stop:
-				return done
-			case <-time.After(pace):
-			}
+		if pace > 0 && sleepFor(stopped, pace) != nil {
+			return done
 		}
 	}
 }

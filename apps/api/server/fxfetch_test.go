@@ -509,3 +509,16 @@ func TestTheFXFetchPathImportsNoNetwork(t *testing.T) {
 	}
 	walk([]string{filepath.Join("..", "..", "..", "modules", "fxsim", "sim.go"), filepath.Join("..", "..", "..", "modules", "fxsim", "fixture.go")}, "fxsim")
 }
+
+func TestFXFetchDrainPacesBetweenCalls(t *testing.T) {
+	w := fxFeedWorld(t, func(c *Config) { c.Access.FXLookbackDays = 0 })
+	w.schedule()
+	pace := 40 * time.Millisecond
+	started := time.Now()
+	if done := w.s.drainFXFetch(pace); done != 2 {
+		t.Fatalf("drained %d", done)
+	}
+	if elapsed := time.Since(started); elapsed < 2*pace {
+		t.Fatalf("no pacing: %v", elapsed)
+	}
+}

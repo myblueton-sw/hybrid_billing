@@ -51,8 +51,8 @@ func (r *Registry) verifyCounts(s *space) error {
 			return fmt.Errorf("contract %s has %d revisions", contract, len(revisions))
 		}
 		for index, rev := range revisions {
-			if rev.number != index+1 || len(rev.r.Components) > r.limits.Components {
-				return fmt.Errorf("revision %d of contract %s is out of order or too large", rev.number, contract)
+			if rev.number != index+1 || len(rev.r.Components) > r.limits.Components || rev.withdrawnBy != "" && rev.approver != "" {
+				return fmt.Errorf("revision %d of contract %s is out of order, too large, or both withdrawn and approved", rev.number, contract)
 			}
 		}
 	}

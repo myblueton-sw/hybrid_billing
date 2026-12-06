@@ -200,6 +200,13 @@ func claimsEveryKind(t testing.TB, f world) {
 		_, err := r.ApproveDismissal(ws, "line-1", "line-2", SampleAdmin2)
 		return err
 	})
+	claimsDo(t, f, claimsAuthor, gate.AuthorClaimRoutes, func(r *claims.Registry) error {
+		if _, err := r.RecordEligibility(ws, "c1-withdrawn", 1, claimsRevision(), SampleAdmin); err != nil {
+			return err
+		}
+		_, err := r.WithdrawEligibility(ws, "c1-withdrawn", 1, SampleAdmin)
+		return err
+	})
 }
 
 var claimsReadPathsUsed = []string{"/claims/contracts/c1", "/claims/applications/u-1", "/claims/applications/a-jun", "/claims/coverage?contract=c1&component=fee&instance=fee-2",
@@ -241,7 +248,7 @@ func TestClaimsJournalRestoresEveryRecordKind(t *testing.T) {
 			t.Fatalf("%s %v", entry.Body, err)
 		}
 		var stored claimsStoredEntry
-		if err := json.Unmarshal(entry.Body, &stored); err != nil || stored.Reason != "sample reason" {
+		if err := json.Unmarshal(entry.Body, &stored); err != nil || stored.Reason != "sample reason" && stored.Reason != claimsSeedReason {
 			t.Fatalf("%s", entry.Body)
 		}
 		if again, _ := json.Marshal(op); !bytes.Equal(again, stored.Op) {
@@ -285,7 +292,7 @@ func forgeClaims(t *testing.T, entries []appendjournal.Entry, index int, from, t
 func claimsIndex(t *testing.T, entries []appendjournal.Entry, kind string) int {
 	t.Helper()
 	for index, entry := range entries {
-		if entry.Kind == recordClaimsCommand && bytes.Contains(entry.Body, []byte(`"kind":"`+kind+`"`)) {
+		if entry.Kind == recordClaimsCommand && bytes.Contains(entry.Body, []byte(`"kind":"`+kind+`"`)) && !bytes.Contains(entry.Body, []byte(claimsSeedReason)) {
 			return index
 		}
 	}
@@ -409,7 +416,7 @@ func TestClaimsSettingsAreRecordedAndLimitsBelowTheJournalRefuseStart(t *testing
 }
 
 func TestClaimsWritesNeedARightAndAUsableJournal(t *testing.T) {
-	f := setup(t, SeedSample).ready()
+	f := setup(t, SeedSample).ready().restart(func(c *Config) { c.Access.ClaimsWorkspaces = 2 })
 	ws := SampleWorkspace
 	record := func(r *claims.Registry) error {
 		_, err := r.RecordEligibility(ws, "c1", 1, claimsRevision(), SampleAdmin)
@@ -463,8 +470,15 @@ func TestClaimsWritesNeedARightAndAUsableJournal(t *testing.T) {
 		h.workspace = "other-workspace"
 		_, err := r.RecordEligibility("other-workspace", "c1", 1, claimsRevision(), SampleAdmin)
 		return err
+	}); err != nil {
+		t.Fatalf("a second workspace within claims_workspaces: %v", err)
+	}
+	if err := f.s.claimsWrite(ws, claimsAuthor, gate.AuthorClaimRoutes, "", func(r *claims.Registry) error {
+		h.workspace = "third-workspace"
+		_, err := r.RecordEligibility("third-workspace", "c1", 1, claimsRevision(), SampleAdmin)
+		return err
 	}); !errors.Is(err, claims.ErrLimit) {
-		t.Fatalf("a second workspace beyond claims_workspaces: %v", err)
+		t.Fatalf("a third workspace beyond claims_workspaces: %v", err)
 	}
 	second := func(r *claims.Registry) error {
 		_, err := r.RecordEligibility(ws, "c2", 1, claimsRevision(), SampleAdmin)
@@ -524,7 +538,7 @@ func claimsWide(contract string, components int) claims.Revision {
 
 func TestClaimsRecordBoundAndReserve(t *testing.T) {
 	f := setup(t, SeedSample)
-	f.s.cfg.Access.ClaimsJournalMiB, f.s.cfg.Access.ClaimsJournalReserveMiB = 4, 1
+	f.s.cfg.Access.ClaimsJournalMiB, f.s.cfg.Access.ClaimsJournalReserveMiB, f.s.cfg.Access.ClaimsHolds = 4, 1, 50
 	f = f.ready()
 	ws := SampleWorkspace
 	h := f.s.claims
@@ -645,13 +659,17 @@ func TestTheLargestClaimsRecordsArePinnedAndFit(t *testing.T) {
 		sizes[kind] = len(data)
 	}
 	want := map[string]int{claims.OpBatch: 488261, claims.OpConfirm: 45254, claims.OpConflict: 45538, claims.OpDismissal: 12777, claims.OpExternal: 14606,
-		claims.OpRelease: 12632, claims.OpReversal: 12945, claims.OpReversalCancel: 12640}
+		claims.OpRelease: 12632, claims.OpReversal: 12945, claims.OpReversalCancel: claimsReserveRecord}
 	for kind, size := range want {
 		if sizes[kind] != size || size+claimsLineOverhead > appendjournal.MaxLine || size > claimsRecordMax {
 			t.Errorf("%s: %d bytes, pinned %d", kind, sizes[kind], size)
 		}
 	}
-	if len(sizes) != len(want) || claimsRecordMax+claimsLineOverhead != appendjournal.MaxLine {
+	reserved := 0
+	for kind := range claimsReserveKinds {
+		reserved = max(reserved, sizes[kind])
+	}
+	if len(sizes) != len(want) || claimsRecordMax+claimsLineOverhead != appendjournal.MaxLine || reserved != claimsReserveRecord {
 		t.Fatalf("sizes %v", sizes)
 	}
 }

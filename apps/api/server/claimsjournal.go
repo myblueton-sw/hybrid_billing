@@ -27,7 +27,7 @@ var (
 	errClaimsJournalFailed = errors.New("the claims journal failed")
 )
 
-var claimsOpKinds = map[string]bool{claims.OpEligibility: true, claims.OpEligibilityApproval: true, claims.OpBatch: true, claims.OpHold: true, claims.OpConfirm: true,
+var claimsOpKinds = map[string]bool{claims.OpEligibility: true, claims.OpEligibilityApproval: true, claims.OpEligibilityWithdrawal: true, claims.OpBatch: true, claims.OpHold: true, claims.OpConfirm: true,
 	claims.OpConfirmPinned: true, claims.OpRelease: true, claims.OpReversal: true, claims.OpReversalApproval: true, claims.OpReversalCancel: true, claims.OpExternal: true,
 	claims.OpExternalApproval: true, claims.OpConflict: true, claims.OpConflictResolve: true, claims.OpConflictApproval: true, claims.OpDismissal: true, claims.OpDismissalApproval: true}
 
@@ -174,7 +174,7 @@ func (s *Server) openClaimsJournal() (bool, error) {
 	case err != nil:
 		return false, fmt.Errorf("%w: claims journal: %w", ErrConfig, err)
 	}
-	host := &claimsHost{registry: registry, journal: journal, bound: int64(access.ClaimsJournalMiB) * mib, reserve: int64(access.ClaimsJournalReserveMiB) * mib, fault: s.faulty}
+	host := &claimsHost{registry: registry, journal: journal, bound: int64(access.ClaimsJournalMiB) * mib, reserve: access.claimsReserveBytes(), fault: s.faulty}
 	if torn := journal.Dropped(); torn > 0 {
 		s.log.Warn("claims journal: an unconfirmed torn final line was dropped", "bytes", torn)
 	}

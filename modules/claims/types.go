@@ -119,6 +119,8 @@ type EligibilityView struct {
 	Digest      string
 	WrittenAt   time.Time
 	ApprovedAt  time.Time
+	WithdrawnBy string
+	WithdrawnAt time.Time
 }
 
 type Scope struct {

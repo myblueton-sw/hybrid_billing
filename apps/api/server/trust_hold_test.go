@@ -17,7 +17,7 @@ import (
 var holdAllowed = []string{
 	"access.reject_request", "access.request_revoke", "access.revoke_delegation", "access.withdraw_request", "bulk_revocation.add_target_list",
 	"bulk_revocation.add_targets", "bulk_revocation.discard", "bulk_revocation.execute", "bulk_revocation.prepare", "bulk_revocation.remove_targets",
-	"charge_binding.revoke", "connectors.binding_retire", "connectors.collection_abandon", "connectors.collection_hold", "connectors.source_connection_revoke",
+	"charge_binding.revoke", "claim.revision_withdraw", "connectors.binding_retire", "connectors.collection_abandon", "connectors.collection_hold", "connectors.source_connection_revoke",
 	"connectors.source_key_retire", "contract.change_withdraw", "contract.policy_withdraw", "contract.settle_withdraw", "contract.start_withdraw", "contract.terms_withdraw", "document_authority.reject", "document_authority.withdraw", "document_evidence.revoke", "erp_final.reject",
 	"erp_final_authority.revoke", "erp_final_permission.reject", "erp_final_permission.withdraw", "erp_final_request_permission.reject",
 	"erp_final_request_permission.withdraw", "financial_authority.revoke", "financial_charge.reject", "financial_permission.reject",
@@ -44,7 +44,7 @@ var holdAllowed = []string{
 var holdConditional = []string{"access.approve_request", "identity.change_role", "identity.set_role_period"}
 
 var holdRefused = []string{
-	"access.request_grant", "charge_binding.approve", "charge_binding.propose", "charge_link.record", "connectors.binding_approve", "connectors.binding_propose", "connectors.capability_declare",
+	"access.request_grant", "charge_binding.approve", "charge_binding.propose", "charge_link.record", "claim.revision_approve", "claim.revision_record", "connectors.binding_approve", "connectors.binding_propose", "connectors.capability_declare",
 	"connectors.collection_adopt_approve", "connectors.collection_adopt_propose", "connectors.collection_release", "connectors.collection_resume",
 	"connectors.collection_retire_approve", "connectors.collection_retire_propose", "connectors.collection_run", "connectors.source_connection_approve",
 	"connectors.source_connection_propose", "connectors.source_key_add", "connectors.source_key_approve", "connectors.source_revision_correct_approve",
@@ -130,7 +130,7 @@ func TestHoldTableIsExplicitAndComplete(t *testing.T) {
 			t.Errorf("%s rows\n%v\nwant\n%v", key, got, want)
 		}
 	}
-	if len(registered) != 388 || len(holdTable) != 388 {
+	if len(registered) != 391 || len(holdTable) != 391 {
 		t.Errorf("registered %d rows %d", len(registered), len(holdTable))
 	}
 	data, err := os.ReadFile("boundary.go")

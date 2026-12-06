@@ -202,6 +202,7 @@ func everyKind(t testing.TB, r *Registry, clock *testClock) {
 	ok(r.ApproveEligibility("ws", "c1", 2, "approver-1"))
 	step()
 	ok(r.RecordEligibility("ws2", "c9", 1, resale(), "author-2"))
+	ok(r.WithdrawEligibility("ws2", "c9", 1, "author-2"))
 }
 
 func TestEveryOpKindRestoresToEqualReads(t *testing.T) {
@@ -211,7 +212,7 @@ func TestEveryOpKindRestoresToEqualReads(t *testing.T) {
 	for _, op := range recorder.ops {
 		kinds[op.Kind] = true
 	}
-	for _, k := range []string{OpEligibility, OpEligibilityApproval, OpBatch, OpHold, OpConfirm, OpConfirmPinned, OpRelease, OpReversal, OpReversalApproval,
+	for _, k := range []string{OpEligibility, OpEligibilityApproval, OpEligibilityWithdrawal, OpBatch, OpHold, OpConfirm, OpConfirmPinned, OpRelease, OpReversal, OpReversalApproval,
 		OpReversalCancel, OpExternal, OpExternalApproval, OpConflict, OpConflictResolve, OpConflictApproval, OpDismissal, OpDismissalApproval} {
 		if !kinds[k] {
 			t.Errorf("no %s record", k)
@@ -257,6 +258,7 @@ func repeats(t testing.TB, r *Registry) {
 	ok(r.ApproveResolution("ws", "cand-1", "lead-1"))
 	ok(r.DismissRestatement("ws", "line-1", "line-2", "clerk-1"))
 	ok(r.ApproveDismissal("ws", "line-1", "line-2", "lead-1"))
+	ok(r.WithdrawEligibility("ws2", "c9", 1, "author-2"))
 	if d, _ := r.Reserve("ws", monthly("z", "c1", "fee-2", "2026-05-01", "2026-06-01", "1"), "runner-1"); d.Reason != ReasonAlreadyClaimed {
 		t.Fatalf("a refusal: %+v", d)
 	}
@@ -425,6 +427,7 @@ func TestVerifyFindsBrokenState(t *testing.T) {
 		"source member": func(s *space) {
 			s.sources["line-2"] = &source{quantity: "100", amount: "50", currency: "USD", apps: s.sources["line-1"].apps}
 		},
+		"withdrawn approval": func(s *space) { s.contracts["c1"][0].withdrawnBy = "author-1" },
 		"unconfirmed reversal": func(s *space) {
 			s.applications["u-1"].state = StateReserved
 		},

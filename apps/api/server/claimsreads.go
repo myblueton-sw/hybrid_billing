@@ -35,6 +35,8 @@ type claimsRevisionRead struct {
 	Digest      string                `json:"digest"`
 	WrittenAt   time.Time             `json:"written_at"`
 	ApprovedAt  time.Time             `json:"approved_at,omitzero"`
+	WithdrawnBy string                `json:"withdrawn_by,omitzero"`
+	WithdrawnAt time.Time             `json:"withdrawn_at,omitzero"`
 	Components  []claimsComponentRead `json:"components"`
 }
 
@@ -119,9 +121,11 @@ type claimsReadBody struct {
 
 type claimsReader func(registry *claims.Registry, workspace string, r *http.Request) (claimsReadBody, error)
 
-func claimsBilling(approved bool, c claims.Component) string {
+func claimsBilling(state string, c claims.Component) string {
 	switch {
-	case !approved:
+	case state == claimsWithdrawn:
+		return claimsWithdrawn
+	case state != claimsApproved:
 		return claimsPending
 	case !c.Billable:
 		return claimsNotBillable
@@ -166,15 +170,18 @@ func claimsContractRead(registry *claims.Registry, workspace string, r *http.Req
 	revisions := []claimsRevisionRead{}
 	for _, v := range views {
 		state := claims.StatePending
-		if v.Approver != "" {
-			state = "approved"
+		switch {
+		case v.WithdrawnBy != "":
+			state = claimsWithdrawn
+		case v.Approver != "":
+			state = claimsApproved
 		}
 		components := []claimsComponentRead{}
 		for _, c := range v.Revision.Components {
-			components = append(components, claimsComponentRead{Component: c, Billing: claimsBilling(v.Approver != "", c)})
+			components = append(components, claimsComponentRead{Component: c, Billing: claimsBilling(state, c)})
 		}
 		revisions = append(revisions, claimsRevisionRead{Number: v.Number, From: v.Revision.From, To: v.Revision.To, EffectiveTo: v.EffectiveTo, Path: v.Revision.Path, State: state,
-			Author: v.Author, Approver: v.Approver, Digest: v.Digest, WrittenAt: v.WrittenAt, ApprovedAt: v.ApprovedAt, Components: components})
+			Author: v.Author, Approver: v.Approver, Digest: v.Digest, WrittenAt: v.WrittenAt, ApprovedAt: v.ApprovedAt, WithdrawnBy: v.WithdrawnBy, WithdrawnAt: v.WithdrawnAt, Components: components})
 	}
 	return claimsReadBody{Schema: 1, ReadOnly: true, Contract: contract, Revisions: &revisions}, nil
 }

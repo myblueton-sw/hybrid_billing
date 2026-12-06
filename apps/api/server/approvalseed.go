@@ -118,7 +118,7 @@ func (s *Server) seedApprovals(now time.Time) error {
 		}
 		s.approvalIndex = append(s.approvalIndex, approvalIndex{Workspace: ws, ID: id, Target: subject.Target, Basis: "gross"})
 	}
-	return nil
+	return s.seedClaimsRevisions(ws)
 }
 
 func newFinancialIssuance(s *Server) (*financialIssuance, error) {

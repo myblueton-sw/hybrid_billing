@@ -373,7 +373,7 @@ func (p *normalizedCharges) singleRun(workspace string, m pricingpolicy.BindingM
 			return err
 		}
 		spec := view.Spec
-		if spec.Window == nil || spec.Mapping.Provider != m.Provider || spec.Mapping.Target != p.target.ID || !slices.Contains(m.Accounts, spec.Input.Scope) || !spec.Window.From.Before(link.To) || !link.From.Before(spec.Window.To) {
+		if spec.Window == nil || spec.Mapping.Provider != m.Provider || spec.Mapping.Target != p.targetFor(m.SourceVersion).ID || !slices.Contains(m.Accounts, spec.Input.Scope) || !spec.Window.From.Before(link.To) || !link.From.Before(spec.Window.To) {
 			continue
 		}
 		standing, err := p.normal.Standing(workspace, id)

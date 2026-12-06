@@ -43,3 +43,25 @@ sources:
 - **R2 (residual):** a mistyped entered total locks that provider document revision. A correction path for entered documents is still open.
 - **R3 (residual):** unexpected reconcile errors on prepare map to the retryable `dependency_unavailable`.
 - **R4 (carried to steps 4 and 5):** `costField` relies on capture re-running `fields(b)` and the target check. Allowing FOCUS targets in capture must apply class, SKU and quantity validation to the FOCUS target, and that change needs a re-review. A preparer confirming their own review is refused with `permission_denied`.
+
+## Step 5a: FOCUS capture and rating
+
+- **Scope:**
+  - Review of commit f69ac8bd on base 9186ddef.
+  - Bounded re-review of the corrections in commit 688a6b0d on base 9d2e1c64.
+- **Class:** independent financial and tenant review.
+- **Outcome:** PASS after the corrections.
+- **Verified:**
+  - Full binding field validation runs against the FOCUS target. This closes the open item step 3 R4.
+  - The run target and the binding target must match.
+  - The FOCUS source comes from the published intake manifest and is rechecked under the domain lock.
+  - HYB-189 C2, C3 and C4 hold. C4 is proven by the rating test that uses 18-digit amounts and by an 18-digit row in the end-to-end capture.
+  - The synthetic path is unchanged.
+- **Conditions:**
+  - **R1 (fixed):** a refund row with positive units could add billable units through usage netting. `focusUnitsFollowCost` now refuses any row whose quantity sign disagrees with its cost sign. The reference binding uses `pricing_quantity`.
+  - **R2 (fixed):** an 18-digit row reaches the candidate exactly. The design states that rounding happens once per rule and per sign.
+  - **R3 (fixed):** the rebuild assertion is exact.
+  - **R4 (fixed):** the change was rebased, and the Hold test passes.
+  - **R5 (residual):** `comparisonSnapshotLocked` and the seed basis path stay synthetic-only and fail closed for FOCUS runs.
+- **Note:** a binding whose usage field is `sku_price_id` merges a credit with its usage before rating, so a markup also applies to the credit. That is a pricing decision governed by four-eyes binding approval.
+- **Not run:** the full server suite and `-race`.

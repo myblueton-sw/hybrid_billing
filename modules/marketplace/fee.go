@@ -81,6 +81,12 @@ func (r *Registry) feeForm(f FeeSchedule) (FeeSchedule, bool) {
 	if value.Scale() > maxRateScale || !r.sum(rate).Less(exact.Whole(1)) {
 		return FeeSchedule{}, false
 	}
+	if quantum, known := r.quanta.Quantum(f.Currency); known {
+		fixedValue, _ := decimal.Parse(r.profile, fixed)
+		if fixedValue.Scale() > quanta[quantum] {
+			return FeeSchedule{}, false
+		}
+	}
 	f.Rate, f.Fixed = rate, fixed
 	return f, true
 }
@@ -145,7 +151,7 @@ func (r *Registry) ApproveFee(workspace, id, version, approver string) (FeeState
 		if other.approver == "" || !sameSelector(other.s, f.s) || other.s.First > f.s.Last || f.s.First > other.last {
 			continue
 		}
-		if other.s.ID != f.s.ID || other.s.First >= f.s.First {
+		if other.s.ID != f.s.ID || other.s.First >= f.s.First || f.s.Last < other.last {
 			return FeeState{}, ErrRejected
 		}
 		superseded = append(superseded, other)
@@ -264,8 +270,8 @@ func (r *Registry) ExpectedFee(workspace, transaction, month, currency, gross st
 	return r.expectation(r.space(workspace, false), st, month, currency, value, grossText)
 }
 
-func (r *Registry) CheckFee(workspace, transaction, settlementID, month string) (FeeCheck, error) {
-	if !validID(workspace) || !validID(transaction) || !validID(settlementID) || !validMonth(month) {
+func (r *Registry) CheckFee(workspace, transaction, settlementID string) (FeeCheck, error) {
+	if !validID(workspace) || !validID(transaction) || !validID(settlementID) {
 		return FeeCheck{}, ErrInvalid
 	}
 	r.enter()
@@ -278,8 +284,12 @@ func (r *Registry) CheckFee(workspace, transaction, settlementID, month string) 
 	if s == nil {
 		return FeeCheck{}, ErrNotFound
 	}
-	facts := s.revisions[len(s.revisions)-1].facts
-	expectation, err := r.expectation(r.space(workspace, false), st, month, facts.Currency, r.sum(facts.Gross), facts.Gross)
+	top := s.revisions[len(s.revisions)-1]
+	facts := top.facts
+	if top.judged != JudgedConsistent || facts.Month == "" {
+		return FeeCheck{}, ErrRejected
+	}
+	expectation, err := r.expectation(r.space(workspace, false), st, facts.Month, facts.Currency, r.sum(facts.Gross), facts.Gross)
 	if err != nil {
 		return FeeCheck{}, err
 	}

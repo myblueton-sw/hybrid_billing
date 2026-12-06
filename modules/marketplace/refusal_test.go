@@ -420,7 +420,7 @@ func TestSettlementForms(t *testing.T) {
 		"refund":              func(f *SettlementFacts) { f.Refund = "x" },
 		"tax":                 func(f *SettlementFacts) { f.Tax = "1e1" },
 		"hold":                func(f *SettlementFacts) { f.Hold = "0.123456789" },
-		"net":                 func(f *SettlementFacts) { f.Net = "-9" },
+		"net":                 func(f *SettlementFacts) { f.Net = "-x" },
 		"paid without report": func(f *SettlementFacts) { f.Report = "" },
 		"report form":         func(f *SettlementFacts) { f.Report = "a b" },
 		"paid without payout": func(f *SettlementFacts) { f.Payout = "" },

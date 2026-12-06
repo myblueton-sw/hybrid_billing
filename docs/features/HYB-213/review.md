@@ -415,3 +415,99 @@ Independent financial and public-contract review of bfc17882: APPROVE WITH CONDI
 | F3 | 4b | A superseding fee version whose `Last` is earlier than the superseded version's is refused, so supersession leaves no gap |
 | F4 | when findings are recorded or exposed | Pin the schedule digest and its effective window (`EffectiveLast` is outside `feeDigest`); a later version must not silently change findings already recorded |
 | F5 | server reads | `marketplace_fee_v1`, `fee_schedule_missing` and `fee_differs` appear in the read contract |
+
+## Step 4b
+
+Branch `feat/HYB-213-step4b` from main `4e168b8a`, on macOS (MacBook Pro). Scope: settlement v2 with signed net, reversals and negative-net states (design 4.5, first part), P4 and P5. Folded conditions: step 2 C3 and step 4a F1 to F3.
+
+**Files.**
+- In the step 4b list: `modules/marketplace/{types.go, settlement.go, digest.go}`, new test `settlement_test.go`, `property_test.go`, and this record.
+- **Scope exceptions.**
+  - `registry.go` (1 line): `settlement` gains `remits`.
+  - `fee.go` and `fee_test.go`: the 4a conditions F1 to F3.
+  - Two test lines that encoded behaviour this step changes:
+    - `refusal_test.go`: the "net" form variant is now a malformed number, because a negative net is a valid form;
+    - `version_test.go`: a new revision of an existing settlement after a void is now expected to succeed (C3).
+
+**Decisions.**
+
+- **Forms** (`settlement.go:26`).
+  - `Kind` is empty (v1), `settlement` or `reversal`. `Month` is empty or a month. `Reverses` is set if and only if the kind is `reversal`.
+  - For a settlement, gross, fee, refund, tax and hold are ≥ 0 and the net is signed. For a reversal, every figure is signed. `Received` stays ≥ 0.
+- **Signed net (P5).** `net_not_preserved` is unchanged and checked with the signed net. A paid revision with net < 0 is refused `ErrRejected` (`settlement.go:160`). `Received` still needs `paid` and `consistent`, so a negative net is never received. A zero net may be paid.
+- **Reversals** (`settlement.go:93`).
+  - A reversal is its own settlement ID within the transaction. Missing target → `ErrNotFound`.
+  - The target must be the highest revision of a non-reversal settlement, otherwise `ErrRejected`. At most one settlement may reverse a given (settlement, revision), also `ErrRejected`.
+  - Every figure must be the exact negation of the target's, otherwise `ErrInvalid` (`reversal_mismatch`).
+  - Later revisions of a settlement keep its `Reverses` (`settlement.go:165`), so a settlement never turns into a reversal or back.
+  - A reversal of a negative-net settlement has a positive net and may be paid.
+- **Negative-net states.** `SettlementView.Disposition` is empty for net ≥ 0. For net < 0 it is `open`, or `remitted` once a remittance of that revision is approved.
+  - `Remit` and `ApproveRemit` (`settlement.go:228`, `:255`) are two-person, with an evidence digest. They need the highest revision, judged `consistent`, with net < 0. One remittance per revision.
+  - A newer revision reopens the disposition, and the approval of a superseded revision is refused.
+  - `offset` (clawback) belongs to step 5.
+- **Label** (`digest.go:71`). `marketplace_settlement_v2` applies when `Kind`, `Month` or `Reverses` is set or the net is negative. It appends kind, month and target. Otherwise the v1 bytes are unchanged and the `TestDigests` pin passes.
+- **C3 (step 2).** After an approved void, a new non-reversal settlement ID is refused. New revisions of existing settlements, and reversals, stay recordable (`settlement.go:157`).
+- **F1 (4a).** `CheckFee(workspace, transaction, settlement)` takes the month from the revision. It refuses `ErrRejected` unless the highest revision is judged `consistent` and carries a month (`fee.go:289`). Settlements have no sealed state, so `consistent` stands in for "sealed": an earlier consistent revision under a held highest one is not used, as for statements. A reversal gets a negative expected fee.
+- **F2 (4a).** `Fixed` with more decimals than the known currency quantum is `ErrInvalid` (`fee.go:86`). A currency without a quantum keeps any `Fixed`.
+- **F3 (4a).** A superseding version whose `Last` is earlier than the superseded version's effective last is refused (`fee.go:154`).
+- **P4.** No settlement path reads or writes a charge. A charge computed before and after settlements, a reversal, a paid revision and a remittance is identical (`settlement_test.go:354`).
+
+**Verification.**
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l`, `go vet`, linux/386 `go vet` (marketplace) | PASS |
+| `go build ./...` | PASS |
+| `go test -race -p 1 -count=1 ./modules/marketplace/...` | PASS |
+| v1 settlement pin (`TestDigests`) unchanged; v2 pinned; kind, month, target, target revision and a negative net each change it (`settlement_test.go:49`) | PASS |
+| Acceptance: a negative net cannot be paid (`settlement_test.go:86`); reversal figures must negate the original, each figure tested (`settlement_test.go:148`); P4 (`settlement_test.go:354`) | PASS |
+| C3 (`settlement_test.go:230`, `version_test.go`), F1 and F2 (`settlement_test.go:379`), F3 (`fee_test.go` overlap test) | PASS |
+| 400 random settlements and reversals against a reference (`property_test.go:878`). Checked: judgement, received, label and full v1 or v2 print, disposition, a refused negative paid net, `reversal_mismatch` on each perturbed figure, and P5 zero sums of reversal plus original. The fee property now also models F3 | PASS |
+| Tenant: another or an unknown workspace answers `ErrNotFound` for `Remit` and `ApproveRemit`, as a missing record | PASS |
+| Hand mutation pass (`-timeout 30s -p 1`) | First run: 55 mutants, 50 killed, 5 survived. Three were redundant checks, now removed: the kind comparison across revisions and `kindOf` (the `Reverses` equality implies it), and the `Kind == reversal` test in the uniqueness scan (only reversals carry `Reverses`). Two were killed by new tests: a reversal of a superseded revision, and a remittance of a superseded revision. Final: 53 mutants, 53 killed |
+| `git diff --check`; files under 1,500 lines; no comments or floating point | PASS |
+
+Review: financial and public contract, pending.
+
+## Step 4b review outcome
+
+The independent financial and public-contract review of `ab2aee3d` returned **CHANGES REQUIRED**. Root accepted decisions 1 (F1 interpretation), 4 (error kinds) and 5 (sign rules). Decision 2 (remittance in 4b with `Disposition`) was accepted together with C3. The implementer applied C1–C3 and P3 in an amended commit.
+
+**C1. A reversed settlement is final.** A new revision of a settlement is refused `ErrRejected` once any settlement's facts carry `Reverses.Settlement` equal to its ID (`modules/marketplace/settlement.go:144`, `settlement.go:202`). Test `settlement_test.go:201`: after `r1` reverses `s1` revision 1, revising `s1` is refused. The same holds for a settlement reversed at its second revision (`settlement_test.go:231`).
+
+**C2. One reversal per settlement.** The uniqueness scan compares `Reverses.Settlement`, not the whole reference (`settlement.go:107`). Test `settlement_test.go:207`: a second reversal of `s1` is refused. A reversal of `s1` at another revision answers `ErrNotFound`, because C1 keeps `s1` at one revision. With C1 in place, every other reversal of one settlement cites the same revision, so a mutant restoring the whole-reference comparison survives as equivalent. The check is kept as a guard.
+
+**C3. A remitted settlement keeps its figures** (root decision, option a). After an approved remittance, a revision that changes any of gross, fee, refund, tax, hold or net is refused `ErrRejected` (`settlement.go:125`, `settlement.go:205`). Corrections go through a reversal and a new settlement.
+- `disposition` stays `remitted` for the approved revision and every later revision (`settlement.go:155`). An earlier revision than the remitted one stays `open`.
+- `Remit` is refused once a remittance of the settlement is approved (`settlement.go:285`), so one settlement is remitted at most once.
+- A remittance of a superseded revision stays refused.
+
+Tests in `settlement_test.go:265`:
+- revision 2 with net −12 after an approved remittance at net −10 is refused (`settlement_test.go:346`), and so is each single changed figure;
+- a figure-preserving revision (a new report) is recorded and stays `remitted` (`settlement_test.go:363`);
+- a second remittance at that revision is refused (`settlement_test.go:366`).
+
+Void note: the C1 freeze also stops the reversed settlements of a voided transaction from drifting, because the reversed original can no longer be revised.
+
+**P3. One form for the settlement kind.** `settlementForm` turns an explicit `Kind: "settlement"` into `""` (`settlement.go:47`), so the same facts never have two digests. Tests:
+- `settlement_test.go:67`: an explicit kind repeats the empty-kind revision with the same digest, and a non-negative net keeps the v1 label;
+- the random property repeats each recorded revision with an empty kind and expects the same digest (`property_test.go:946`).
+
+**Verification.**
+
+| Check | Result |
+| --- | --- |
+| `gofmt -l`, `go vet`, linux/386 `go vet` (marketplace) | PASS |
+| `go test -race -p 1 -count=1 ./modules/marketplace/...` | PASS |
+| Hand mutation pass on the new checks (`-timeout 30s -p 1`) | First run: 12 mutants, 10 killed, 2 survived. Survivor 1 was the net-only figure comparison; it was killed by a new net-only test. Survivor 2 was the C2 whole-reference comparison, which is equivalent under C1. Two redundant conditions were removed: the earliest-number choice in `remittedAt` (only one approval can exist) and the `other != id` test in `reversed` (a settlement cannot reverse itself). Final: 12 mutants, 11 killed, 1 equivalent |
+| `git diff --check`; files under 1,500 lines | PASS |
+
+**A reversed settlement is not remitted** (root decision). A reversed settlement owes nothing, so a remittance would pay twice. `Remit` (`settlement.go:285`) and `ApproveRemit` (`settlement.go:310`) refuse `ErrRejected` once the settlement has been reversed. Root also accepted the rule that a settlement has at most one approved remittance. Tests in `settlement_test.go:398` and `settlement_test.go:404`:
+- revision 1 has net −100 and is reversed, then a remittance is refused;
+- a reversal recorded between `Remit` and `ApproveRemit` makes the approval refused, and the pending remittance still repeats.
+
+Both checks were mutated and both mutants were killed.
+
+## Step 4b root acceptance
+
+Root verified C1 (a reversed settlement takes no new revision), C2 (one reversal per settlement), C3 option (a) (no figure change after an approved remit) and P3 (explicit `settlement` kind canonicalised) against the reviewer's corrections. The two rules root added beyond the review only add refusals and cannot create or move money: one approved remit per settlement, and no remit or remit approval for a reversed settlement. They are pinned by tests and killed mutants, so no further review round is run for them.

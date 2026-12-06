@@ -38,17 +38,27 @@ func approveFee(t testing.TB, r *Registry, f FeeSchedule) {
 	}
 }
 
+func settleIn(t testing.TB, r *Registry, id string, number int, month, gross, fee, net string) {
+	t.Helper()
+	f := SettlementFacts{Month: month, State: SettlementReported, Currency: "USD", Gross: gross, Fee: fee, Refund: "0", Tax: "0", Hold: "0", Net: net, Report: "rep"}
+	if _, err := r.RecordSettlement("ws", "tx-1", id, number, f); err != nil {
+		t.Fatalf("settlement %s %d: %v", id, number, err)
+	}
+}
+
 func settle(t testing.TB, r *Registry, number int, gross, fee, net string) {
 	t.Helper()
-	f := SettlementFacts{State: SettlementReported, Currency: "USD", Gross: gross, Fee: fee, Refund: "0", Tax: "0", Hold: "0", Net: net, Report: "rep"}
-	if _, err := r.RecordSettlement("ws", "tx-1", "s1", number, f); err != nil {
-		t.Fatalf("settlement %d: %v", number, err)
-	}
+	settleIn(t, r, "s1", number, "2026-03", gross, fee, net)
 }
 
 func check(t testing.TB, r *Registry, month string) FeeCheck {
 	t.Helper()
-	c, err := r.CheckFee("ws", "tx-1", "s1", month)
+	id := "s1"
+	if month != "2026-03" {
+		id = "s" + month
+		settleIn(t, r, id, 1, month, "800", "24", "776")
+	}
+	c, err := r.CheckFee("ws", "tx-1", id)
 	if err != nil {
 		t.Fatalf("check: %v", err)
 	}
@@ -172,10 +182,9 @@ func TestFeeForms(t *testing.T) {
 		func() error { _, err := r.ExpectedFee("ws", "", "2026-03", "USD", "1"); return err },
 		func() error { _, err := r.ExpectedFee("ws", "tx-1", "2026-3", "USD", "1"); return err },
 		func() error { _, err := r.ExpectedFee("ws", "tx-1", "2026-03", "us", "1"); return err },
-		func() error { _, err := r.CheckFee("", "tx-1", "s1", "2026-03"); return err },
-		func() error { _, err := r.CheckFee("ws", "", "s1", "2026-03"); return err },
-		func() error { _, err := r.CheckFee("ws", "tx-1", "", "2026-03"); return err },
-		func() error { _, err := r.CheckFee("ws", "tx-1", "s1", "2026"); return err },
+		func() error { _, err := r.CheckFee("", "tx-1", "s1"); return err },
+		func() error { _, err := r.CheckFee("ws", "", "s1"); return err },
+		func() error { _, err := r.CheckFee("ws", "tx-1", ""); return err },
 	} {
 		if err := call(); kind(err) != "invalid" {
 			t.Errorf("invalid: %v", err)
@@ -320,22 +329,24 @@ func TestEqualSpecificityOverlapIsRefusedAtApproval(t *testing.T) {
 		t.Fatalf("a new version must start later: %v", err)
 	}
 	later := schedule("a", "3", "agr-1", FeeAny, FeeAny, "0.04", "0")
-	later.First, later.Last = "2026-06", "2026-08"
+	later.First, later.Last = "2026-06", "2026-11"
+	r.ProposeFee("ws", later, "author-1")
+	if _, err := r.ApproveFee("ws", "a", "3", "approver-1"); kind(err) != "rejected" {
+		t.Fatalf("a superseding version may not end earlier: %v", err)
+	}
+	later.Version, later.Last = "4", "2026-12"
 	approveFee(t, r, later)
-	gap := schedule("z", "1", "agr-1", FeeAny, FeeAny, "0.05", "0")
-	gap.First = "2026-09"
-	approveFee(t, r, gap)
 	if state, _ := r.FeeState("ws", "a", "1"); state.EffectiveLast != "2026-05" || state.Schedule.Last != "2026-12" {
 		t.Fatalf("superseded: %+v", state)
 	}
 	if got := expected(t, r, "2026-05", "100"); got.Version != "1" || got.Expected != "3" {
 		t.Fatalf("before: %+v", got)
 	}
-	if got := expected(t, r, "2026-06", "100"); got.Version != "3" || got.Expected != "4" {
+	if got := expected(t, r, "2026-06", "100"); got.Version != "4" || got.Expected != "4" {
 		t.Fatalf("after: %+v", got)
 	}
-	if got := expected(t, r, "2026-09", "100"); got.Schedule != "z" || got.Expected != "5" {
-		t.Fatalf("after the superseding version ends: %+v", got)
+	if got := expected(t, r, "2026-12", "100"); got.Version != "4" {
+		t.Fatalf("after the superseded version's end: %+v", got)
 	}
 }
 
@@ -353,7 +364,7 @@ func TestFeesKeepTheTenantBoundary(t *testing.T) {
 		calls := map[string]func() error{
 			"approve": func() error { _, err := r.ApproveFee(ws, "fee-1", "1", "approver-2"); return err },
 			"state":   func() error { _, err := r.FeeState(ws, "fee-1", "1"); return err },
-			"check":   func() error { _, err := r.CheckFee(ws, "tx-1", "s1", "2026-03"); return err },
+			"check":   func() error { _, err := r.CheckFee(ws, "tx-1", "s1"); return err },
 		}
 		if ws == "ws3" {
 			calls["expected"] = func() error { _, err := r.ExpectedFee(ws, "tx-1", "2026-03", "USD", "1"); return err }
@@ -365,8 +376,8 @@ func TestFeesKeepTheTenantBoundary(t *testing.T) {
 		}
 	}
 	for _, call := range []func() error{
-		func() error { _, err := r.CheckFee("ws", "tx-1", "s2", "2026-03"); return err },
-		func() error { _, err := r.CheckFee("ws", "tx-9", "s1", "2026-03"); return err },
+		func() error { _, err := r.CheckFee("ws", "tx-1", "s2"); return err },
+		func() error { _, err := r.CheckFee("ws", "tx-9", "s1"); return err },
 		func() error { _, err := r.ExpectedFee("ws", "tx-9", "2026-03", "USD", "1"); return err },
 		func() error { _, err := r.ApproveFee("ws", "fee-1", "2", "approver-1"); return err },
 		func() error { _, err := r.FeeState("ws", "fee-2", "1"); return err },

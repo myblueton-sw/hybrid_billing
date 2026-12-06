@@ -4,7 +4,10 @@ import { attempt, type AdminClient } from "../../../../service/admin";
 import { CommandPanel } from "../../../../shared/preservation/CommandPanel";
 import { Mono } from "../../../../shared/preservation/parts";
 import type { Kind, Summary } from "./api";
-import { b, members, problemText } from "./copy";
+import { b, k, members, problemText } from "./copy";
+import { useDetail } from "../fx-records/parts";
+import { defaultPicks, emptyPicks, focusVersion, mergeSpec, parses, picksFromSpec, picksProblem, readTargets, type Picks } from "./target-fields";
+import { Columns, pickError } from "./ColumnPicker";
 import { example } from "./examples";
 import { commandOf, preparedOf, pretty, proposeValues, refusalOf, specField, specProblem, suggestedId, type Prepared } from "./model";
 
@@ -45,18 +48,34 @@ export function ProposeForm({ l, api, draft, templates, approved, workspace, rev
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<ReactNode>(null);
   const [prepared, setPrepared] = useState<Prepared | null>(null);
+  const binding = kind === "binding";
+  const [targets, retryTargets] = useDetail(binding ? "binding-targets" : null, () => readTargets(api));
+  const ready = targets.status === "ready" ? targets.value : null;
+  const [picks, setPicks] = useState<Picks>(emptyPicks());
+  const [pickErr, setPickErr] = useState<{ name: string; text: string } | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (!ready || seeded.current) return;
+    seeded.current = true;
+    if (draft.spec) setPicks(picksFromSpec(draft.spec, ready));
+  }, [ready, draft.spec]);
   useEffect(() => { title.current?.focus(); }, [prepared]);
   const chosen = templates.find((x) => x.id === template) ?? null;
   const prepare = async () => {
     if (busy) return;
     const found = { id: idValid(id) ? undefined : b.idInvalid(l), spec: problemText(l, specProblem(spec, kind)) };
+    const pickProblem = binding ? picksProblem(ready, picks) : "";
     setErrors(found);
+    setPickErr(pickError(l, pickProblem));
+    setWaiting(pickProblem === "loading");
     setRefused(null);
-    if (found.id || found.spec) return;
+    if (found.id || found.spec || pickProblem) return;
+    const text = binding ? mergeSpec(spec.trim(), picks) : spec.trim();
     setBusy(true);
     try {
-      const out = await api.command(commandOf(kind, "prepare"), id, "", "", { [specField[kind]]: spec.trim() }, { request: attempt().request, key: "" });
-      const got = preparedOf(kind, id, spec.trim(), out.fields);
+      const out = await api.command(commandOf(kind, "prepare"), id, "", "", { [specField[kind]]: text }, { request: attempt().request, key: "" });
+      const got = preparedOf(kind, id, text, out.fields);
       if (got) setPrepared(got); else setRefused(b.unexpected(l));
     } catch (err) {
       setRefused(describe(l)(err) || b.readFailed(l));
@@ -69,7 +88,9 @@ export function ProposeForm({ l, api, draft, templates, approved, workspace, rev
     setBusy(true);
     setRefused(null);
     try {
-      setSpec(await inspectText(api, kind, source));
+      const text = await inspectText(api, kind, source);
+      setSpec(text);
+      if (binding && ready) setPicks(picksFromSpec(text, ready));
       setErrors((x) => ({ ...x, spec: undefined }));
     } catch (err) {
       setRefused(describe(l)(err) || b.readFailed(l));
@@ -128,22 +149,30 @@ export function ProposeForm({ l, api, draft, templates, approved, workspace, rev
           <p className="service-hint" id={`${base}-source-hint`}>{b.startHint(l)}</p>
         </div>
       )}
+      {binding && <Columns l={l} base={base} state={targets} onRetry={retryTargets} picks={picks} onPicks={(p) => { setPicks(p); setPickErr(null); if (parses(spec)) setSpec(mergeSpec(spec, p)); }} error={pickErr} />}
       <div className="service-field bs-spec">
         <label htmlFor={`${base}-spec`}>{b.spec(l)}</label>
         {errors.spec && <p className="service-field-error" id={`${base}-spec-error`}>{errors.spec}</p>}
         <textarea id={`${base}-spec`} dir="ltr" rows={16} className="live-mono" value={spec} spellCheck={false} aria-invalid={!!errors.spec || undefined} aria-describedby={described("spec", errors.spec)} onChange={(e) => { setSpec(e.target.value); setErrors((x) => ({ ...x, spec: undefined })); }} />
         <div className="service-hint">
           <p id={`${base}-spec-hint`}>{b.specHint(l, kind)}</p>
+          {binding && <p>{k.mergeNote(l)}</p>}
           <p className="bs-members-title">{b.required(l)}</p>
           <dl className="bs-members">{members(l, kind).map(([n, d]) => <div key={n}><dt><bdi dir="ltr" className="live-mono">{n}</bdi></dt><dd>{d}</dd></div>)}</dl>
         </div>
         {!spec.trim() && (
           <div className="bs-example">
-            <button type="button" className="live-secondary" onClick={() => setSpec(example(kind, workspace))}>{b.insertExample(l)}</button>
+            <button type="button" className="live-secondary" onClick={() => {
+              if (!binding || !ready) { setSpec(example(kind, workspace)); return; }
+              const p = picks.version ? picks : defaultPicks(ready);
+              setPicks(p);
+              setSpec(mergeSpec(example(kind, workspace, p.version === focusVersion), p));
+            }}>{b.insertExample(l)}</button>
             <p className="service-hint">{b.exampleNote(l)}</p>
           </div>
         )}
       </div>
+      {binding && waiting && targets.status !== "ready" && <p className="live-note-rule" role="status">{targets.status === "error" ? k.blockedFailed(l) : k.blockedLoading(l)}</p>}
       <div className="live-buttons">
         <button type="submit" className="live-secondary" aria-disabled={busy || undefined}>{busy ? b.preparing(l) : b.prepare(l)}</button>
         <button type="button" className="service-button-link" onClick={onClose}>{b.close(l)}</button>

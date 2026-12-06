@@ -5,11 +5,11 @@ const profile = { ID: "synthetic-charge", Revision: "1", InputIntegerDigits: 12,
 const limits = { Rules: 20, Tiers: 20, Discounts: 20, Lines: 1000, Intermediate: 60 };
 const policy = (id: string, r: ReturnType<typeof rule>) => ({ ID: id, Version: "1", Currency: "USD", CostBasis: "billed", Quantum: "0.01", Mode: "half_even", Path: "resale", Eligible: ["csp_usage"], Rules: [r] });
 
-export function example(kind: Kind, workspace: string): string {
+export function example(kind: Kind, workspace: string, focus = false): string {
   if (kind === "binding") {
     return JSON.stringify({
       customer: "sample-le-north", entity: "sample-le-seller", contract: "sample-contract-01", billing_profile: "sample-profile-north", from: "2026-12-01", to: "2027-03-01",
-      provider: "sample-provider-01", source_version: "synthetic-source-v1", mapping_revision: "1", accounts: ["acct-a"], fields: { class: "class" }, classes: { compute: "csp_usage" },
+      provider: "sample-provider-01", source_version: "synthetic-source-v1", mapping_revision: "1", accounts: ["acct-a"], fields: { class: "class" }, classes: focus ? { Usage: "csp_usage" } : { compute: "csp_usage" },
     }, null, 2);
   }
   const template = kind === "template";

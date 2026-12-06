@@ -1,0 +1,108 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { AdminError } from "../../../../service/admin";
+import { b, k } from "./copy";
+import { example } from "./examples";
+import { choose, consumedOnFocus, costColumns, defaultPicks, emptyPicks, mergeSpec, optionsFor, picksFromSpec, parses, picksProblem, readTargets, targetFor, targetOf, versionLabel, versionsOf, type Target } from "./target-fields";
+
+const text = ["class"];
+const focusBody = {
+  schema: 1, read_only: true, target: "focus-1.2-subset", source_versions: ["focus-1.2-export"], currency: "billing_currency",
+  fields: [
+    { name: "billed_cost", kind: "cost", cost: "billed", roles: ["cost_basis"] },
+    { name: "effective_cost", kind: "cost", cost: "effective", roles: ["cost_basis"] },
+    { name: "billing_currency", kind: "currency", roles: ["currency"] },
+    { name: "charge_category", kind: "text", roles: ["class", "sku", "service", "group", "usage", "outcome"] },
+    { name: "sku_price_id", kind: "text", roles: ["class", "sku", "service", "group", "usage", "outcome"] },
+    { name: "service_name", kind: "text", roles: ["class", "sku", "service", "group", "usage", "outcome"] },
+    { name: "consumed_quantity", kind: "quantity", roles: ["quantity"] },
+    { name: "pricing_quantity", kind: "quantity", roles: ["quantity"] },
+    { name: "list_unit_price", kind: "quantity", roles: [] },
+    { name: "contracted_unit_price", kind: "quantity", roles: [] },
+    { name: "charge_period_start", kind: "time", roles: [] },
+  ],
+};
+const syntheticBody = {
+  schema: 1, read_only: true, target: "synthetic-charge-target", source_versions: ["synthetic-cloud", "synthetic-source-v1"], currency: "currency",
+  fields: [{ name: "billed", kind: "cost", cost: "billed", roles: ["cost_basis"] }, { name: "currency", kind: "currency", roles: ["currency"] }, { name: "class", kind: "text", roles: [...text, "sku", "service", "group", "usage", "outcome"] }, { name: "service", kind: "text", roles: ["class", "sku", "service", "group", "usage", "outcome"] }],
+};
+const targets: Target[] = [targetOf(focusBody, "focus-1.2-subset"), targetOf(syntheticBody, "synthetic-charge-target")];
+const focus = targets[0];
+
+test("each role offers only the fields whose roles include it", () => {
+  assert.deepEqual(optionsFor(focus, "class"), ["charge_category", "sku_price_id", "service_name"]);
+  assert.deepEqual(optionsFor(focus, "cost_basis"), ["billed_cost", "effective_cost"]);
+  assert.deepEqual(optionsFor(focus, "currency"), ["billing_currency"]);
+  assert.deepEqual(costColumns(focus), [["billed_cost", "billed"], ["effective_cost", "effective"]]);
+  assert.deepEqual(optionsFor(targets[1], "quantity"), []);
+  assert.deepEqual(optionsFor(null, "class"), []);
+});
+
+test("the FOCUS quantity offers only the usage columns, never the price columns", () => {
+  assert.deepEqual(optionsFor(focus, "quantity"), ["consumed_quantity", "pricing_quantity"]);
+  for (const price of ["list_unit_price", "contracted_unit_price"]) assert.ok(!optionsFor(focus, "quantity").includes(price));
+  const picks = { ...emptyPicks("focus-1.2-export"), class: "charge_category", quantity: "list_unit_price" };
+  assert.equal(picksProblem(targets, picks), "quantity");
+  assert.equal(picksProblem(targets, { ...picks, quantity: "pricing_quantity" }), "");
+  for (const l of ["en", "ko", "ar"] as const) assert.ok(k.quantityHint(l).length > 10);
+  assert.equal(k.quantityHint("en"), "On FOCUS, choose pricing_quantity. consumed_quantity is refused for runs with credit rows, because each row's quantity sign must match its cost sign.");
+  assert.equal(new Set((["en", "ko", "ar"] as const).map((l) => k.quantityHint(l))).size, 3);
+});
+
+test("the source version selects the target, and swapping it resets every pick", () => {
+  assert.deepEqual(versionsOf(targets), ["focus-1.2-export", "synthetic-cloud", "synthetic-source-v1"]);
+  assert.equal(targetFor(targets, "synthetic-cloud")?.id, "synthetic-charge-target");
+  assert.equal(targetFor(targets, "other"), null);
+  const picked = { ...emptyPicks("focus-1.2-export"), class: "charge_category", quantity: "pricing_quantity", usage: "sku_price_id" };
+  assert.deepEqual(choose(picked, "version", "synthetic-source-v1"), emptyPicks("synthetic-source-v1"));
+  assert.equal(choose(picked, "version", "focus-1.2-export"), picked);
+  assert.deepEqual(choose(picked, "sku", "sku_price_id").sku, "sku_price_id");
+  assert.equal(picksProblem(targets, emptyPicks()), "missing_version");
+  assert.equal(picksProblem(targets, emptyPicks("synthetic-source-v1")), "missing_class");
+});
+
+test("a failed or denied read blocks the picks instead of falling back to free text", async () => {
+  assert.equal(picksProblem(null, { ...emptyPicks("synthetic-source-v1"), class: "class" }), "loading");
+  await assert.rejects(readTargets({ read: async () => { throw new AdminError("denied", [], 0, "", "permission_denied", "r"); } }), (e: unknown) => e instanceof AdminError && e.code === "permission_denied");
+  await assert.rejects(readTargets({ read: async (p) => (p.includes("focus") ? focusBody : { ...syntheticBody, target: "other" }) }));
+  await assert.rejects(readTargets({ read: async () => ({ ...focusBody, fields: [{ name: "x" }] }) }));
+  const seen: string[] = [];
+  const got = await readTargets({ read: async (p) => { seen.push(p); return p.includes("focus") ? focusBody : syntheticBody; } });
+  assert.deepEqual(seen, ["/normalization/targets/focus-1.2-subset/fields", "/normalization/targets/synthetic-charge-target/fields"]);
+  assert.equal(got.length, 2);
+});
+
+test("picks replace the binding members in the JSON and are read back from a mapping", () => {
+  const spec = JSON.stringify({ customer: "c", source_version: "typed", fields: { class: "typed", quantity: "list_unit_price" }, usage: "old", classes: { a: "csp_usage" } });
+  const picks = { ...emptyPicks("focus-1.2-export"), class: "charge_category", quantity: "pricing_quantity" };
+  const merged = JSON.parse(mergeSpec(spec, picks));
+  assert.deepEqual(merged, { customer: "c", source_version: "focus-1.2-export", fields: { class: "charge_category", quantity: "pricing_quantity" }, classes: { a: "csp_usage" } });
+  assert.deepEqual(picksFromSpec(JSON.stringify(merged), targets), picks);
+  assert.deepEqual(picksFromSpec(spec, targets), emptyPicks());
+  assert.deepEqual(picksFromSpec(JSON.stringify({ ...merged, fields: { class: "charge_category", quantity: "list_unit_price" } }), targets), { ...picks, quantity: "" });
+  assert.equal(mergeSpec("{bad", picks), "{bad");
+  assert.deepEqual(defaultPicks(targets), { ...emptyPicks("focus-1.2-export"), class: "charge_category", quantity: "pricing_quantity", sku: "sku_price_id", service: "service_name" });
+  assert.deepEqual(defaultPicks([targets[1]]), { ...emptyPicks("synthetic-source-v1"), class: "class" });
+  assert.deepEqual(JSON.parse(example("binding", "w", true)).classes, { Usage: "csp_usage" });
+  assert.deepEqual(JSON.parse(example("binding", "w")).classes, { compute: "csp_usage" });
+  assert.ok(parses(mergeSpec(example("binding", "w"), picks)) && !parses("{bad") && !parses("[]"));
+});
+
+test("the record view warns only for a FOCUS binding that uses consumed_quantity, and versions name their target", () => {
+  assert.equal(consumedOnFocus("focus-1.2-export", { class: "charge_category", quantity: "consumed_quantity" }), true);
+  assert.equal(consumedOnFocus("focus-1.2-export", { class: "charge_category", quantity: "pricing_quantity" }), false);
+  assert.equal(consumedOnFocus("focus-1.2-export", { class: "charge_category" }), false);
+  assert.equal(consumedOnFocus("synthetic-cloud", { quantity: "consumed_quantity" }), false);
+  for (const l of ["en", "ko", "ar"] as const) {
+    assert.ok(k.consumedFact(l).includes("pricing_quantity") && k.quantityHint(l).includes("pricing_quantity"));
+    assert.notEqual(k.blockedLoading(l), k.blockedFailed(l));
+  }
+  assert.equal(new Set((["en", "ko", "ar"] as const).map((l) => k.blockedFailed(l))).size, 3);
+  assert.equal(versionLabel(targets, "focus-1.2-export"), "focus-1.2-export · FOCUS 1.2");
+  assert.equal(versionLabel(targets, "synthetic-cloud"), "synthetic-cloud · synthetic-charge-target");
+  assert.equal(k.basis("ko", "billed"), "청구 비용");
+  assert.equal(k.basis("ar", "effective"), "التكلفة الفعلية");
+  assert.equal(k.basis("en", "list"), "list");
+  assert.ok(!b.specHint("en", "binding").includes("pricing_quantity"));
+  assert.equal(b.specHint("ar", "binding").includes("consumed_quantity"), false);
+});

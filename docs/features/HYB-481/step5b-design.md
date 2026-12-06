@@ -108,7 +108,7 @@ Amounts are shown as the server's strings inside LTR `bdi`; the console does no 
 - **Link.** The button appears only on an approved binding. The run select offers counted, not evicted runs whose provider and source version equal the binding's (from `GET /normalization/runs`, newest 100), labelled period · account · run. Choosing a run opens `charge_link.record` with the run fixed and the period start prefilled and editable. The run list gives `period` as the run input's free text (`RunSpec.Input.Period`, `normalizelist.go`; seeded runs use `YYYY-MM`) and does not expose the billing window, while the server compares `period` with the window start (`chargebindingcommands.go`, `recordLink`). So the prefill is `YYYY-MM-01` when the period is `YYYY-MM`, empty otherwise, and the hint says to change it when the window starts on another day.
 - **New version.** Rendered inside the detail after the actions, starting from the inspected specification; focus moves to its title.
 - **Cost protection.** All three lists, the details and `*.inspect` need View cost on the pricing evidence field; a denied list read shows the whole-page Denied state with a recheck, not an empty list.
-- **FOCUS binding.** The binding help says that for a FOCUS export the columns are those of the FOCUS target, that `pricing_quantity` is the safe quantity column, and that the server refuses any row whose quantity sign disagrees with its cost sign, so `consumed_quantity` is refused for a run with credit rows. The structured field picker was **not built**: no read exposes the target's field names and kinds (section 7).
+- **FOCUS binding.** The binding help says that for a FOCUS export the columns are those of the FOCUS target, that `pricing_quantity` is the safe quantity column, and that the server refuses any row whose quantity sign disagrees with its cost sign, so `consumed_quantity` is refused for a run with credit rows. The column pickers were added in 5b-4 from the step 5d read.
 - **Not built in 5b-2.** A structured policy editor (the specification is edited as JSON text) and revoke panels.
 
 ## 5b-3 Capture, candidate, request and preview (built)
@@ -121,6 +121,48 @@ Amounts are shown as the server's strings inside LTR `bdi`; the console does no 
 - **Request** (`financial_charge.request`). Candidate and digest fixed, reason required, target a new request ID. The receipt replaces the Request button inside the candidate detail and takes focus. It links to B09 Approvals (`#/approvals?view=pending&approval-q=<request>`), where a second person approves; "Pre-issuance preview" is a button that loads the preview on the same page and moves focus to its heading; a separate link (`#/billing-runs?view=charges&request=<id>`) is kept for sharing, and the screen follows a changed `request` parameter.
 - **Pre-issuance preview** (`GET /financial-charges/{id}/preview`, View cost and approval View). A notice with the bold label "Not issued." and the explanation in regular weight comes first; parties (issuer, buyer, customer, contract and revision, billing profile and revision); net with currency; tax "Not computed — set by the ERP at issuance"; lines with kind, rule, SKU, service, quantity and unit, amount, and, for converted charges, rated, converted and fee amounts in three number columns with their currencies; FX facts from the `fx` header and its `rate` member, labelled with the terms reviewed for the B09 conversion block (unknown members keep the raw key); for v10 charges the billing period, run, account, binding with version and digest, and claim rows. Preview reasons in `fields` map to their own sentences; `charge_not_current` also links to the request in Approvals.
 - **Not built.** The `correction` member of `financial_charge.request` (corrections only), a list of input reviews (the review ID is typed), a list of previewable requests (the request ID is typed or comes from the link).
+
+## 5b-4 FOCUS field picker (built)
+
+**Facts** (read on main `aafea717`):
+
+- The read is `GET /api/v1/normalization/targets/{target}/fields` (`apps/api/server/boundary.go:32`), gated like the binding inspect read by `pricingEvidenceReader` (`pricingreads.go:228`): View cost on the pricing evidence field, session and CSRF.
+- The body (`normalizetargetfields.go:14-28`) has `target`, `source_versions`, `currency` and `fields` with `name`, `kind`, `cost` (cost fields only) and `roles`. Roles come from `rolesOf`, the same `fillsRole` predicate capture uses (`chargebindingroles.go:29-52`, `:60-68`).
+- The source version picks the target: `targetFor` (`normalizefocus.go:47-52`) gives `focus-1.2-subset` for `focus-1.2-export` and `synthetic-charge-target` (`candidateseed.go:31`) for the other known versions in `bindingSourceVersions` (`normalizetargetfields.go:12`).
+- On the FOCUS target only `consumed_quantity` and `pricing_quantity` fill `quantity` (`usageQuantities`, `chargebindingroles.go:25`); the price columns `list_unit_price` and `contracted_unit_price` fill no role.
+- The binding request carries `source_version`, `fields` (`class`, `quantity`, `sku`, `service`, `group`), `usage` and `outcome` (`chargebindingcommands.go:21-36`). `cost_basis` and `currency` are not binding members: capture chooses the cost column from the policy cost basis (`bindingCostField`, `chargebindingroles.go:54-58`).
+- **Gap:** no read lists the targets. The console reads the two target IDs above (static contract data named in step 5d) and builds the source-version list from their `source_versions`; a third target would need a console change.
+
+**Field to role**
+
+| Binding member | Read role | Offered fields | Required |
+| --- | --- | --- | --- |
+| `fields.class` | `class` | text fields | yes |
+| `fields.quantity` | `quantity` | quantity fields; on FOCUS only `consumed_quantity`, `pricing_quantity` | no |
+| `fields.sku`, `fields.service`, `fields.group` | `sku`, `service`, `group` | text fields | no |
+| `usage`, `outcome` | `usage`, `outcome` | text fields | no |
+| (shown, not sent) | `cost_basis`, `currency` | the cost column for each basis, and the cost currency | n/a |
+
+**Design**
+
+- In the charge binding proposal the source version is chosen first; it selects the target. Each role is a select of the fields whose `roles` include it. Changing the source version clears every column pick.
+- On the FOCUS target only, the quantity select says, in EN, KO and AR: "On FOCUS, choose pricing_quantity. consumed_quantity is refused for runs with credit rows, because each row's quantity sign must match its cost sign." The binding JSON help no longer repeats it.
+- Each source version option names its target, for example `focus-1.2-export · FOCUS 1.2`. Cost columns show their basis with the glossary terms Billed cost and Effective cost; other bases stay raw.
+- A record's mapping shows a quantity fact only when a FOCUS binding uses `consumed_quantity`: "consumed_quantity: capture refuses runs with credit rows. Propose a new version with pricing_quantity." Otherwise nothing is shown.
+- A column pick also rewrites the JSON text at once when the text parses.
+- The cost columns and their basis, and the currency column, are listed read-only under the pickers.
+- The JSON text keeps the other members (customer, entity, contract, billing profile, dates, provider, mapping revision, accounts, classes). On Prepare the picks replace `source_version`, `fields`, `usage` and `outcome` in the text, and the propose step shows the merged JSON. Starting from a record or a new version reads the picks back from its mapping when the read offers them.
+- "Insert example" inserts the fixture members and the picks; with no picks yet it prefers `focus-1.2-export` with `charge_category`, `pricing_quantity`, `sku_price_id`, `service_name` and the class map `Usage → csp_usage` (the server's FOCUS test binding), then `synthetic-source-v1` with `class`, keeping only picks the read offers.
+
+**States**
+
+| State | Shown |
+| --- | --- |
+| Loading | "Reading the source columns…"; Prepare is blocked with the neutral note "Wait until the source columns are read." |
+| Denied (View cost) | The shared Denied state with a recheck; Prepare is blocked with the neutral note "Prepare is unavailable until the source columns can be read; see above." |
+| Failed (any other refusal or a malformed body) | A sentence and Try again; Prepare is blocked with the same neutral note as Denied. There is no free-text fallback: root decided the pickers are required. |
+| Ready, no class chosen | Prepare is refused with "Choose the class column." on the class select. |
+| Ready, a pick the read no longer offers | Prepare is refused on that select. |
 
 # 6. Refusal to next action (D4)
 
@@ -194,9 +236,9 @@ Capture reasons: all 33 pinned reasons of `captureReasons` have their own senten
 - **Binding on the candidate read (5b-3).** `GET /charge-candidates/{id}` has no binding ID, version or digest (`candidateread.go`). The capture receipt and the preview carry them. Showing the binding on any candidate would need it in the candidate detail read (an `apps/api` and public-contract change).
 - **Lists for the typed IDs (5b-3).** No list read of input reviews, and no list of previewable requests (step 6 left it to the screens).
 
-## Target field read for the FOCUS binding (5b-2)
+## Target field read for the FOCUS binding (resolved)
 
-The binding form cannot offer fields "from the FOCUS target": the target fields and their kinds exist only in the server (`normalizemappings.go`, `normalizefocus.go`). `GET /normalization/adoptions` returns only adoption revisions, and no other read returns field names or kinds. A structured binding picker needs a read such as `GET /normalization/targets/{target}/fields` returning, per target (for example `focus-1.2-subset`) and source version, each field's name and kind (text, decimal, quantity, date) and whether it may serve as class, SKU, service, group, quantity or usage. This is an `apps/api` and public-contract change. Until it exists the binding is entered as JSON with the column rules in the help, and the server's `fields(b)` check stays authoritative.
+Step 5d added `GET /normalization/targets/{target}/fields`; 5b-4 uses it. Remaining gap: no read lists the targets, so the console names the two target IDs (section 5, 5b-4).
 
 # 8. References
 
@@ -223,7 +265,7 @@ The binding form cannot offer fields "from the FOCUS target": the target fields 
 - **Open technical-writing item:** Korean "확인 대상 ID" (review ID) next to the screen title "입력 데이터 확인" reads as two different objects; one Korean term for the review and its ID must be chosen in the product glossary.
 - **Open technical-writing items (5b-2):** Arabic "إعداد" is used both for Prepare (إعداد) and for the tab Billing setup (إعداد الفوترة); Korean "연결" is used for both Charge binding (청구 연결 규칙) and Link (실행 연결); English "binding" and "link" are close and both appear on the binding detail. One term per concept must be chosen in the product glossary.
 - **Needs (5b-3):** ui-designer review of the B08 Charges tab; owner screen acceptance.
-- **Residuals:** binding missing from the candidate read (section 7); FX reasons dropped with `evidence_stale`; no list read for input reviews or previewable requests; no read of target field kinds (section 7); a structured policy editor; revoke panels; ui-designer review of the 5b-2 tab; rendered checks of the JSON field in RTL.
+- **Residuals:** binding missing from the candidate read (section 7); FX reasons dropped with `evidence_stale`; no list read for input reviews or previewable requests; no list read of normalization targets (5b-4); a structured policy editor; revoke panels; ui-designer review of the 5b-2 tab; rendered checks of the JSON field in RTL.
 
 # 11. Verification
 
@@ -247,6 +289,14 @@ Run on macOS (`macbook_pro`) in `apps/console` on `feat/HYB-481-step5b`, rebased
 - `npm test` (after the ui-designer corrections): 1,984 tests, 1,979 pass, 0 fail, 5 skipped (existing skips).
 - `npm run build`: passes.
 - Not run: browser rendering; capture, request and preview against a running server.
+
+5b-4, on `feat/HYB-481-step5b4` from `aafea717`, same machine:
+
+- `npm run typecheck`: passes.
+- `npm test`: 2,012 tests, 2,007 pass, 0 fail, 5 skipped (existing skips), after the ui-designer corrections.
+- `npm run build`: passes.
+- Tests: `billing-setup/target-fields.test.ts` (role filtering, FOCUS quantity choices, source version swap resetting the picks, denied, mismatched and malformed reads blocking, merge and read-back of the picks, default picks, the FOCUS-only quantity help, the consumed_quantity record fact, version labels and cost basis terms).
+- Not run: browser rendering; prepare against a running server.
 
 # 12. ui-designer review outcome
 
@@ -350,3 +400,26 @@ Still open: rendered checks in EN, KO and AR, native-language review, owner scre
   - rendered checks: focus on the receipt and the preview heading, the 10-column preview table on mobile, and borders on the new notices;
   - native-language review;
   - owner screen acceptance.
+
+## 5b-4 ui-designer review outcome
+
+Review of `de765e5c`: CHANGES REQUIRED. All items were fixed in one pass, amended into the 5b-4 commit.
+
+- **Blocking 1 (fixed).** The quantity help now recommends `pricing_quantity` and explains why `consumed_quantity` is refused for runs with credit rows. It is shown only for `focus-1.2-subset`, and its sentence was removed from the binding JSON help.
+- **Blocking 2 (fixed).** The record view no longer shows a general help line. It shows the `consumed_quantity` fact only for a FOCUS binding that uses it.
+- **Blocking 3 (fixed).** A Prepare attempt while the read is loading, denied or failed shows a neutral `live-note-rule` status, not a refusal. The wording differs for loading and for denied or failed, and the note disappears once the read succeeds.
+- **Non-blocking (fixed):**
+  - A pick also rewrites the JSON when it parses.
+  - Version options name their target.
+  - "Insert example" prefers FOCUS.
+  - The lead sentence and the class hint were reworded.
+  - Cost bases use the glossary terms Billed cost and Effective cost, and other bases stay raw.
+  - Arabic "None" is لا يوجد throughout.
+
+
+## 5b-4 re-review outcome
+
+- **Scope:** a bounded ui-designer re-review of commit 608c31ae.
+- **Outcome:** PASS. All blocking and non-blocking findings are fixed.
+- **Root follow-up:** the consumed_quantity warning now uses the B08 term for capture (계산, الاحتساب), and the merge note says that picks are written into the text.
+- **Still open:** rendered checks, native-language review, and owner screen acceptance.

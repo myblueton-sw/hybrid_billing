@@ -9,7 +9,8 @@ import { countText, MoreBar } from "../../../organizations/pages/organizations/f
 import { Detail as DetailView, Facts, Table, useDetail, type Col } from "../fx-records/parts";
 import { normalizeReads } from "../../../sources/pages/normalized-runs/api";
 import type { Detail, Kind, PricingReads, Summary } from "./api";
-import { b } from "./copy";
+import { b, k } from "./copy";
+import { consumedOnFocus } from "./target-fields";
 import { canApprove, commandOf, dayProblem, linkableRuns, periodStartOf, refusalOf } from "./model";
 import { describe, inspectText, ProposeForm, SpecView, type Draft } from "./Propose";
 
@@ -81,11 +82,10 @@ function Mapping({ l, d }: { l: Locale; d: Detail }) {
     <>
       <h4>{b.mapping(l)}</h4>
       <Facts rows={[[b.provider(l), <Mono v={`${m.provider} · ${m.sourceVersion} · ${m.mappingRevision}`} />], [b.accounts(l), <Mono v={m.accounts.join(", ")} />],
-        [b.classes(l), <Mono v={Object.entries(m.classes).map(([k, v]) => `${k} → ${v}`).join(", ")} />], [b.usage(l), m.usage ? <Mono v={m.usage} /> : b.none(l)]]} />
+        [b.classes(l), <Mono v={Object.entries(m.classes).map(([k, v]) => `${k} → ${v}`).join(", ")} />], [b.usage(l), m.usage ? <Mono v={m.usage} /> : b.none(l)], ...(consumedOnFocus(m.sourceVersion, m.fields) ? [[k.role(l, "quantity"), k.consumedFact(l)] as [string, string]] : [])]} />
       <Table cols={b.fieldCols(l).map((label) => ({ label }))}>
         {Object.entries(m.fields).sort().map(([k, v]) => <tr key={k}><th scope="row"><Mono v={k} /></th><td data-label={b.fieldCols(l)[1]}><Mono v={v} /></td></tr>)}
       </Table>
-      <p className="service-hint">{b.specHint(l, "binding")}</p>
     </>
   );
 }

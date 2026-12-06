@@ -426,6 +426,7 @@ var holdTable = map[string]holdRule{
 	"fx.snapshot_reject":           {holdAllow, reasonPending},
 	"fx.snapshot_release":          {holdRefuse, reasonChange},
 	"fx.snapshot_withdraw":         {holdAllow, reasonStop},
+	"fx.posting_record":            {holdRefuse, reasonChange},
 
 	"fx_policy_approval_policy.propose":      {holdRefuse, reasonChange},
 	"fx_policy_approval_policy.confirm":      {holdRefuse, reasonChange},

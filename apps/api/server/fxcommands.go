@@ -38,11 +38,12 @@ var fxCommandRights = map[string]gate.Action{
 	fxPolicyRequestApproval: gate.AuthorFXPolicies, fxPolicyApprove: gate.ApproveFXChanges, fxPolicyReject: gate.ApproveFXChanges, fxPolicyActivate: gate.ActivateFX,
 	fxSnapshotPrepare: gate.AuthorFXPolicies, fxSnapshotCheck: gate.AuthorFXPolicies, fxSnapshotRequestApproval: gate.AuthorFXPolicies,
 	fxSnapshotApprove: gate.ApproveFXChanges, fxSnapshotReject: gate.ApproveFXChanges, fxSnapshotRelease: gate.ActivateFX, fxSnapshotWithdraw: gate.ActivateFX,
+	fxPostingRecord: gate.ActivateFX,
 }
 
 var fxCommandOrder = []string{fxObservationRecord, fxObservationApprove, fxObservationVoid, fxVoidApprove, fxCalendarRecord, fxCalendarApprove, fxPolicyRecord,
 	fxPolicyWithdraw, fxQuantaSet, fxOffsetSet, fxFeedConfigure, fxFeedRun, fxPolicyRequestApproval, fxPolicyApprove, fxPolicyReject, fxPolicyActivate,
-	fxSnapshotPrepare, fxSnapshotCheck, fxSnapshotRequestApproval, fxSnapshotApprove, fxSnapshotReject, fxSnapshotRelease, fxSnapshotWithdraw}
+	fxSnapshotPrepare, fxSnapshotCheck, fxSnapshotRequestApproval, fxSnapshotApprove, fxSnapshotReject, fxSnapshotRelease, fxSnapshotWithdraw, fxPostingRecord}
 
 type fxHandler struct {
 	s    *Server
@@ -104,6 +105,8 @@ func fxFields(kind string) []commands.Field {
 		return []commands.Field{id("snapshot", true), id("digest", true), enum("reason", true, fxRejections...)}
 	case fxSnapshotWithdraw:
 		return []commands.Field{id("snapshot", true), enum("reason", true, "mistake", "replaced", "stopped")}
+	case fxPostingRecord:
+		return []commands.Field{id("document", true), id("snapshot", true)}
 	}
 	return []commands.Field{integer("offset_minutes", true)}
 }
@@ -117,6 +120,8 @@ func (s *Server) fxDefinitions() []commands.Definition {
 			refusals = []commands.Code{commands.SelfApprovalDenied}
 		case fxPolicyRequestApproval, fxPolicyApprove, fxPolicyReject, fxPolicyActivate, fxSnapshotRequestApproval, fxSnapshotApprove, fxSnapshotReject, fxSnapshotRelease:
 			refusals = []commands.Code{commands.SelfApprovalDenied, commands.EvidenceStale}
+		case fxPostingRecord:
+			refusals = []commands.Code{commands.EvidenceStale}
 		}
 		out = append(out, commands.Definition{ID: fxCommand + kind, Permission: commands.Permission{Action: fxCommandRights[kind], Kind: gate.InstallationKind},
 			Mutating: true, Rationale: true, Fields: fxFields(kind), Refusals: refusals, Handler: fxHandler{s: s, kind: kind}})
@@ -225,6 +230,8 @@ func (h fxHandler) write(ctx commands.Context) (map[string]string, error) {
 		return h.policyApproval(ctx)
 	case fxSnapshotPrepare, fxSnapshotCheck, fxSnapshotRequestApproval, fxSnapshotApprove, fxSnapshotReject, fxSnapshotRelease, fxSnapshotWithdraw:
 		return h.snapshot(ctx)
+	case fxPostingRecord:
+		return h.posting(ctx)
 	case fxPolicyWithdraw:
 		version, err := fxNumber(f, "version")
 		if err != nil {

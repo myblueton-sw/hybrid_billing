@@ -27,6 +27,7 @@ const (
 	fxAwaitReapproval  = "awaiting_reapproval"
 	fxWouldDiffer      = "would_differ"
 	fxCandidateCurrent = "current"
+	fxCorrectionRate   = "correction_at_recorded_rate"
 	fxRecheckHold      = "recheck_not_running"
 )
 
@@ -228,7 +229,10 @@ func (s *Server) fxBoundCandidates(workspace string, snap fx.Snapshot) []fxBound
 			continue
 		}
 		state := fxCandidateCurrent
-		if snap.State != fx.SnapshotReleased || bound.Digest != snap.Digest || bound.ContentDigest != snap.ContentDigest {
+		switch {
+		case bound.Corrects != "" && bound.Digest == snap.Digest && bound.ContentDigest == snap.ContentDigest:
+			state = fxCorrectionRate
+		case snap.State != fx.SnapshotReleased || bound.Digest != snap.Digest || bound.ContentDigest != snap.ContentDigest:
 			state = fxAwaitReapproval
 			if approved[key[1]] {
 				state = fxWouldDiffer

@@ -84,6 +84,8 @@ type fxBook struct {
 	fetch    *fxFetchState
 	recheck  chan struct{}
 	rechecks *fxRecheckState
+	postings map[[2]string]fxPosting
+	failed   bool
 }
 
 func fxMaximum(op fx.Op) int64 {
@@ -174,7 +176,8 @@ func (s *Server) openFXJournal() (bool, error) {
 		return false, fmt.Errorf("%w: fx journal: %w", ErrConfig, err)
 	}
 	recorder := &fxRecorder{journal: journal, bound: bound, reserve: int64(access.FXJournalReserveMiB) * mib, fault: func() bool { return s.faulty("fx-append") }}
-	if err := s.restoreFX(registry, recorder, entries); err != nil {
+	postings, err := s.restoreFX(registry, recorder, entries)
+	if err != nil {
 		journal.Close()
 		return false, err
 	}
@@ -184,7 +187,7 @@ func (s *Server) openFXJournal() (bool, error) {
 			return false, fmt.Errorf("%w: fx_fetch_pairs: a stored fetch plan holds %d pairs", ErrConfig, len(plan.Pairs))
 		}
 	}
-	s.fx = &fxBook{registry: registry, recorder: recorder, journal: journal, dropped: journal.Dropped(), fetch: newFXFetchState(), rechecks: newFXRecheckState()}
+	s.fx = &fxBook{registry: registry, recorder: recorder, journal: journal, dropped: journal.Dropped(), fetch: newFXFetchState(), rechecks: newFXRecheckState(), postings: postings}
 	if access.FXProvider == FXProviderSynthetic {
 		s.fx.provider, _ = fxsim.New(fxsim.FaultPlan{})
 	}
@@ -194,8 +197,9 @@ func (s *Server) openFXJournal() (bool, error) {
 	return false, nil
 }
 
-func readFXJournal(entries []appendjournal.Entry, initial fxFormat) ([]fx.Op, *fxJournalSettings, fxOwed, error) {
+func readFXJournal(entries []appendjournal.Entry, initial fxFormat) ([]fx.Op, []fxPostingEntry, *fxJournalSettings, fxOwed, error) {
 	ops := []fx.Op{}
+	postings := []fxPostingEntry{}
 	var settings *fxJournalSettings
 	var owed fxOwed
 	for index, entry := range entries {
@@ -215,10 +219,14 @@ func readFXJournal(entries []appendjournal.Entry, initial fxFormat) ([]fx.Op, *f
 			owed.quanta = owed.quanta || settings == nil || settings.Quanta != read.Quanta
 			owed.offset = owed.offset || settings == nil || settings.Offset != read.Offset
 			settings = &read
+		case settings == nil && (entry.Kind == recordFXCommand || entry.Kind == recordFXPosting):
+			err = errors.New("a command before the settings record")
+		case entry.Kind == recordFXPosting:
+			var posting fxPostingEntry
+			err = strictDecode(entry.Body, &posting)
+			postings = append(postings, posting)
 		case entry.Kind != recordFXCommand:
 			err = errors.New("an unknown or repeated record kind")
-		case settings == nil:
-			err = errors.New("a command before the settings record")
 		default:
 			var command fxEntry
 			err = strictDecode(entry.Body, &command)
@@ -233,20 +241,24 @@ func readFXJournal(entries []appendjournal.Entry, initial fxFormat) ([]fx.Op, *f
 			owed.offset = owed.offset && command.Op.Kind != fx.OpOffset
 		}
 		if err != nil {
-			return nil, nil, fxOwed{}, fmt.Errorf("%w: fx journal record %d: %v", ErrConfig, entry.Seq, err)
+			return nil, nil, nil, fxOwed{}, fmt.Errorf("%w: fx journal record %d: %v", ErrConfig, entry.Seq, err)
 		}
 	}
-	return ops, settings, owed, nil
+	return ops, postings, settings, owed, nil
 }
 
-func (s *Server) restoreFX(registry *fx.Registry, recorder *fxRecorder, entries []appendjournal.Entry) error {
+func (s *Server) restoreFX(registry *fx.Registry, recorder *fxRecorder, entries []appendjournal.Entry) (map[[2]string]fxPosting, error) {
 	initial := fxFormat{Format: FXJournalFormat, Quanta: registry.Quanta(), Offset: registry.Offset()}
-	ops, settings, owed, err := readFXJournal(entries, initial)
+	ops, intents, settings, owed, err := readFXJournal(entries, initial)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := registry.Restore(ops, recorder); err != nil {
-		return fmt.Errorf("%w: fx journal: %v; a limit lowered below what is stored, or a resolver change that alters a stored snapshot, refuses start", ErrConfig, err)
+		return nil, fmt.Errorf("%w: fx journal: %v; a limit lowered below what is stored, or a resolver change that alters a stored snapshot, refuses start", ErrConfig, err)
+	}
+	postings, err := restoreFXPostings(registry, intents)
+	if err != nil {
+		return nil, fmt.Errorf("%w: fx journal: %v", ErrConfig, err)
 	}
 	access := s.cfg.Access
 	current := access.fxJournalSettings()
@@ -254,24 +266,24 @@ func (s *Server) restoreFX(registry *fx.Registry, recorder *fxRecorder, entries 
 		recorder.header = []fxHeader{{recordFXFormat, initial}, {recordFXSettings, current}}
 	} else if settings == nil || *settings != current {
 		if err := recorder.journal.Append(recordFXSettings, current); err != nil {
-			return fmt.Errorf("%w: fx journal: %w", ErrConfig, err)
+			return nil, fmt.Errorf("%w: fx journal: %w", ErrConfig, err)
 		}
 	}
 	table, _ := parseFXQuanta(access.FXCurrencyQuanta)
 	if (settings == nil || settings.Quanta != current.Quanta || owed.quanta) && fxQuantaText(registry.Quanta()) != current.Quanta {
 		if err := recorder.as(fxInstallation, "fx_currency_quanta", func() error { return registry.SetQuanta(table) }); err != nil {
-			return fmt.Errorf("%w: fx_currency_quanta: %w", ErrConfig, err)
+			return nil, fmt.Errorf("%w: fx_currency_quanta: %w", ErrConfig, err)
 		}
 	}
 	if (settings == nil || settings.Offset != current.Offset || owed.offset) && registry.Offset() != access.FXOffsetMinutes {
 		if err := recorder.as(fxInstallation, "fx_offset_minutes", func() error { return registry.SetOffset(access.FXOffsetMinutes) }); err != nil {
-			return fmt.Errorf("%w: fx_offset_minutes: %w", ErrConfig, err)
+			return nil, fmt.Errorf("%w: fx_offset_minutes: %w", ErrConfig, err)
 		}
 	}
-	return nil
+	return postings, nil
 }
 
-func (s *Server) fxUnavailable() bool { return s.fx == nil || s.fx.registry.Failed() }
+func (s *Server) fxUnavailable() bool { return s.fx == nil || s.fx.registry.Failed() || s.fx.failed }
 
 func (s *Server) releaseFXJournal() {
 	if s.fx != nil {

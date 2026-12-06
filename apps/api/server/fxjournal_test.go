@@ -286,6 +286,8 @@ func TestFXSettingsAtTheirBounds(t *testing.T) {
 		"fx_offset_minutes high": func(s *AccessSettings) { s.FXOffsetMinutes = 841 },
 		"fx_journal_reserve_mib": func(s *AccessSettings) { s.FXJournalReserveMiB = s.FXJournalMiB },
 		"fx_currency_quanta":     func(s *AccessSettings) { s.FXCurrencyQuanta = "KRW" },
+		"fx_books_currency":      func(s *AccessSettings) { s.FXBooksCurrency = "GBP" },
+		"fx_books_currency case": func(s *AccessSettings) { s.FXBooksCurrency = "eur" },
 		"fx_needs capacity":      func(s *AccessSettings) { s.FXNeeds = 1020 },
 		"fx_snapshots capacity":  func(s *AccessSettings) { s.FXSnapshots = 3300 },
 	} {
@@ -536,7 +538,7 @@ func TestFXReadsAdmitInstallationAdministratorsOfTheirWorkspaceOnly(t *testing.T
 	f.must(err)
 	var listed map[string]any
 	f.must(json.Unmarshal(doc, &listed))
-	if len(routes) != 9 || len(documented) != len(routes) {
+	if len(routes) != 10 || len(documented) != len(routes) {
 		t.Fatalf("routes %v", routes)
 	}
 	for _, route := range routes {
@@ -544,7 +546,7 @@ func TestFXReadsAdmitInstallationAdministratorsOfTheirWorkspaceOnly(t *testing.T
 			t.Errorf("%s is not documented", route)
 		}
 	}
-	for _, path := range []string{"status", "snapshots", "snapshots/s", "policies/usd", "calendars/kr", "observations/bank/deal/USD/KRW/2026-11-17"} {
+	for _, path := range []string{"status", "snapshots", "snapshots/s", "policies/usd", "calendars/kr", "observations/bank/deal/USD/KRW/2026-11-17", "postings"} {
 		if got := f.fxGet(a, path); got.status != http.StatusOK {
 			t.Errorf("%s: %d %s", path, got.status, got.raw)
 		}

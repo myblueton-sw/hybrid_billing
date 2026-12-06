@@ -3,6 +3,7 @@ package server
 import (
 	"errors"
 	"net/http"
+	"sort"
 	"strconv"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
@@ -80,9 +81,9 @@ func (s *Server) fxRead(read func(registry *fx.Registry, workspace string, r *ht
 	}
 }
 
-func fxIntact(read func(registry *fx.Registry, workspace string, r *http.Request) (any, error)) func(*fx.Registry, string, *http.Request) (any, error) {
+func (s *Server) fxIntact(read func(registry *fx.Registry, workspace string, r *http.Request) (any, error)) func(*fx.Registry, string, *http.Request) (any, error) {
 	return func(registry *fx.Registry, workspace string, r *http.Request) (any, error) {
-		if registry.Failed() {
+		if registry.Failed() || s.fx.failed {
 			return nil, fx.ErrJournal
 		}
 		return read(registry, workspace, r)
@@ -91,7 +92,7 @@ func fxIntact(read func(registry *fx.Registry, workspace string, r *http.Request
 
 func (s *Server) fxReadStatus(registry *fx.Registry, workspace string, _ *http.Request) (any, error) {
 	state := "ok"
-	if registry.Failed() {
+	if registry.Failed() || s.fx.failed {
 		state = "failed_outcome_unknown"
 	}
 	return fxStatus{Format: FXJournalFormat, State: state, Bytes: s.fx.journal.Size(), JournalMiB: s.cfg.Access.FXJournalMiB, ReserveMiB: s.cfg.Access.FXJournalReserveMiB,
@@ -198,14 +199,15 @@ func fxReadObservation(registry *fx.Registry, workspace string, r *http.Request)
 
 func (s *Server) fxRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/fx/status", s.fxRead(s.fxReadStatus))
-	mux.HandleFunc("GET /api/v1/fx/snapshots", s.fxRead(fxIntact(s.fxReadSnapshots)))
-	mux.HandleFunc("GET /api/v1/fx/snapshots/{id}", s.fxRead(fxIntact(s.fxReadSnapshot)))
-	mux.HandleFunc("GET /api/v1/fx/policies", s.fxRead(fxIntact(s.fxReadPolicies)))
-	mux.HandleFunc("GET /api/v1/fx/policies/{id}", s.fxRead(fxIntact(fxReadPolicy)))
-	mux.HandleFunc("GET /api/v1/fx/calendars/{id}", s.fxRead(fxIntact(fxReadCalendar)))
-	mux.HandleFunc("GET /api/v1/fx/observations", s.fxRead(fxIntact(s.fxReadObservations)))
-	mux.HandleFunc("GET /api/v1/fx/observations/{source}/{series}/{base}/{quote}/{date}", s.fxRead(fxIntact(fxReadObservation)))
-	mux.HandleFunc("GET /api/v1/fx/fetches", s.fxRead(fxIntact(s.fxReadFetches)))
+	mux.HandleFunc("GET /api/v1/fx/snapshots", s.fxRead(s.fxIntact(s.fxReadSnapshots)))
+	mux.HandleFunc("GET /api/v1/fx/snapshots/{id}", s.fxRead(s.fxIntact(s.fxReadSnapshot)))
+	mux.HandleFunc("GET /api/v1/fx/policies", s.fxRead(s.fxIntact(s.fxReadPolicies)))
+	mux.HandleFunc("GET /api/v1/fx/policies/{id}", s.fxRead(s.fxIntact(fxReadPolicy)))
+	mux.HandleFunc("GET /api/v1/fx/calendars/{id}", s.fxRead(s.fxIntact(fxReadCalendar)))
+	mux.HandleFunc("GET /api/v1/fx/observations", s.fxRead(s.fxIntact(s.fxReadObservations)))
+	mux.HandleFunc("GET /api/v1/fx/observations/{source}/{series}/{base}/{quote}/{date}", s.fxRead(s.fxIntact(fxReadObservation)))
+	mux.HandleFunc("GET /api/v1/fx/fetches", s.fxRead(s.fxIntact(s.fxReadFetches)))
+	mux.HandleFunc("GET /api/v1/fx/postings", s.fxRead(s.fxIntact(s.fxReadPostings)))
 }
 
 func fxReadPaths() map[string]any {
@@ -235,12 +237,36 @@ func fxReadPaths() map[string]any {
 	return map[string]any{
 		"/fx/status":         entry("fx.status", "journal format, state (ok or failed_outcome_unknown), bytes, torn bytes dropped at start, currency quanta, offset and the workspace's counts and index links", nil, false),
 		"/fx/snapshots":      entry("fx.snapshots", "one page of snapshots ordered by id; next is the last id when the page is full", page, false),
-		"/fx/snapshots/{id}": entry("fx.snapshot", "the snapshot with its entries, state, release, withdrawal, mark and changed needs; bound_candidates with id, digest and a state label current, awaiting_reapproval or would_differ; would_differ only labels an approved candidate whose snapshot is no longer released with the recorded digests, and no amount difference is computed; recheck, for a recheck_pending snapshot, with its job, task state and the hold recheck_not_running when no live task covers it", inPath, true),
+		"/fx/snapshots/{id}": entry("fx.snapshot", "the snapshot with its entries, state, release, withdrawal, mark and changed needs; bound_candidates with id, digest and a state label current, awaiting_reapproval, would_differ or correction_at_recorded_rate; correction_at_recorded_rate labels a correction candidate (one that names the request it corrects) bound to this snapshot with its recorded digests, in any snapshot state, because a correction converts at the recorded rate by design; would_differ only labels an approved candidate whose snapshot is no longer released with the recorded digests, and no amount difference is computed; recheck, for a recheck_pending snapshot, with its job, task state and the hold recheck_not_running when no live task covers it", inPath, true),
 		"/fx/policies":       entry("fx.policies", "one page of policies ordered by id, each with its attributes, version count and latest version; next is the last id when the page is full", page, false),
 		"/fx/policies/{id}":  entry("fx.policy", "the policy with its versions, digests, approvals and withdrawals", inPath, true),
 		"/fx/calendars/{id}": entry("fx.calendar", "the calendar with its revisions and approvals", inPath, true),
 		"/fx/observations":   entry("fx.observations", "one page of observation keys ordered by source, series, base, quote and date, each with its cursor, revision count and latest revision; after and next are a cursor source/series/base/quote/date", page, false),
 		"/fx/observations/{source}/{series}/{base}/{quote}/{date}": entry("fx.observation", "the revisions of one key, each with the R22 reference it was recorded and approved against (recorded_against, approved_against: source feed_same_key, approved_earlier_date or none, the reference key, revision, unit and value, bps and lookback_days; null when no bound applied), and the key's fetch attempts", key, true),
-		"/fx/fetches": entry("fx.fetches", "one page of fetched keys ordered like observations, each with its cursor, attempt count and latest outcome; after and next are a cursor source/series/base/quote/date", page, false),
+		"/fx/fetches":  entry("fx.fetches", "one page of fetched keys ordered like observations, each with its cursor, attempt count and latest outcome; after and next are a cursor source/series/base/quote/date", page, false),
+		"/fx/postings": entry("fx.postings", "one page of posting intents of the session's workspace ordered by document (the ERP final request), each fx_posting_intent_v1 with the final and issuance source digests, the candidate, the accounting snapshot and its digests and need, the source, billing and books currencies, the ERP scale, the billing and accounting totals, the accounting rounding difference, the state recorded_not_sent and per line the ERP line with its source, billing and accounting net amounts; nothing is sent; after and next are a document id", page, false),
 	}
+}
+
+func (s *Server) fxReadPostings(registry *fx.Registry, workspace string, r *http.Request) (any, error) {
+	after, limit, err := s.fxLimit(r)
+	if err != nil {
+		return nil, err
+	}
+	if after != "" && !validRequestID(after) {
+		return nil, fx.ErrInvalid
+	}
+	ids := []string{}
+	for key := range s.fx.postings {
+		if key[0] == workspace && key[1] > after {
+			ids = append(ids, key[1])
+		}
+	}
+	sort.Strings(ids)
+	page := fxPostingPage{Postings: []fxPosting{}}
+	for _, id := range ids[:min(limit, len(ids))] {
+		page.Postings = append(page.Postings, s.fx.postings[[2]string{workspace, id}])
+	}
+	page.Next = fxNext(page.Postings, limit, func(p fxPosting) string { return p.Document })
+	return page, nil
 }

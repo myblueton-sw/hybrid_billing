@@ -217,6 +217,7 @@ type AccessSettings struct {
 	FXLookbackDays      int
 	FXOffsetMinutes     int
 	FXCurrencyQuanta    string
+	FXBooksCurrency     string
 	FXProvider          string
 	FXOwnerDecisions    string
 	FXFetchInterval     int
@@ -418,7 +419,7 @@ func (s AccessSettings) withDefaults() AccessSettings {
 	if s.FXCurrencyQuanta != "" {
 		out.FXCurrencyQuanta = s.FXCurrencyQuanta
 	}
-	for _, text := range []struct{ from, to *string }{{&s.EvidenceRequiredRoles, &out.EvidenceRequiredRoles}, {&s.EvidenceOpenGaps, &out.EvidenceOpenGaps}, {&s.EvidenceHoldCopy, &out.EvidenceHoldCopy}, {&s.ConnectorSubjectKey, &out.ConnectorSubjectKey}, {&s.FXProvider, &out.FXProvider}, {&s.FXOwnerDecisions, &out.FXOwnerDecisions}, {&s.RatingTypes, &out.RatingTypes}} {
+	for _, text := range []struct{ from, to *string }{{&s.EvidenceRequiredRoles, &out.EvidenceRequiredRoles}, {&s.EvidenceOpenGaps, &out.EvidenceOpenGaps}, {&s.EvidenceHoldCopy, &out.EvidenceHoldCopy}, {&s.ConnectorSubjectKey, &out.ConnectorSubjectKey}, {&s.FXProvider, &out.FXProvider}, {&s.FXOwnerDecisions, &out.FXOwnerDecisions}, {&s.FXBooksCurrency, &out.FXBooksCurrency}, {&s.RatingTypes, &out.RatingTypes}} {
 		if *text.from != "" {
 			*text.to = *text.from
 		}

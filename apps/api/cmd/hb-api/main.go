@@ -163,6 +163,11 @@ func accessFlags(fs *flag.FlagSet) (*server.AccessSettings, func()) {
 		access.Given["fx_currency_quanta"] = true
 		return nil
 	})
+	fs.Func("fx-books-currency", "fx_books_currency: the books currency of ERP posting intents, empty (default) for off or a currency in fx_currency_quanta; fx.posting_record is refused while it is empty", func(raw string) error {
+		access.FXBooksCurrency = raw
+		access.Given["fx_books_currency"] = true
+		return nil
+	})
 	fs.Func("rating-types", "rating_types: comma-separated rating rule types a new pricing proposal may use (default "+server.PricingDefaultTypes()+"); recorded in the pricing journal settings", func(raw string) error {
 		access.RatingTypes = raw
 		access.Given["rating_types"] = true

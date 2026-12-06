@@ -92,8 +92,12 @@ func (s AccessSettings) fxError() string {
 	case s.FXOwnerDecisions != FXOwnerDecisionsPending && s.FXOwnerDecisions != FXOwnerDecisionsNamed:
 		return "fx_owner_decisions"
 	}
-	if _, ok := parseFXQuanta(s.FXCurrencyQuanta); !ok {
+	table, ok := parseFXQuanta(s.FXCurrencyQuanta)
+	if !ok {
 		return "fx_currency_quanta"
+	}
+	if s.FXBooksCurrency != "" && table[s.FXBooksCurrency] == "" {
+		return "fx_books_currency"
 	}
 	return ""
 }
@@ -130,6 +134,7 @@ type fxJournalSettings struct {
 	Quanta     string `json:"currency_quanta"`
 	Provider   string `json:"provider"`
 	Decisions  string `json:"owner_decisions"`
+	Books      string `json:"books_currency,omitzero"`
 }
 
 func (s AccessSettings) fxJournalSettings() fxJournalSettings {
@@ -141,5 +146,5 @@ func (s AccessSettings) fxJournalSettings() fxJournalSettings {
 	return fxJournalSettings{Keys: s.FXKeys, Revisions: s.FXRevisions, Attempts: s.FXAttempts, Policies: s.FXPolicies, Versions: s.FXVersions,
 		Calendars: s.FXCalendars, Holidays: s.FXHolidays, Needs: s.FXNeeds, Snapshots: s.FXSnapshots, Lines: s.FXLines, Digits: s.FXDigits,
 		Page: s.FXPage, JournalMiB: s.FXJournalMiB, ReserveMiB: s.FXJournalReserveMiB, Workspaces: s.FXWorkspaces, Deviation: s.FXDeviationBPS,
-		Lookback: s.FXLookbackDays, Offset: s.FXOffsetMinutes, Quanta: fxQuantaText(list), Provider: s.FXProvider, Decisions: s.FXOwnerDecisions}
+		Lookback: s.FXLookbackDays, Offset: s.FXOffsetMinutes, Quanta: fxQuantaText(list), Provider: s.FXProvider, Decisions: s.FXOwnerDecisions, Books: s.FXBooksCurrency}
 }

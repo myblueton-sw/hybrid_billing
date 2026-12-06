@@ -459,8 +459,11 @@ func TestTheFXFetchJobKindIsOneTaskAtATimePerWorkspace(t *testing.T) {
 	}
 }
 
-func TestTheFXFetchPathImportsNoNetwork(t *testing.T) {
-	const module = "github.com/myblueton-sw/hybrid_billing/"
+const fxModule = "github.com/myblueton-sw/hybrid_billing/"
+
+func fxNoNetworkWalk(t *testing.T) (func(files []string, from string), map[string]bool) {
+	t.Helper()
+	const module = fxModule
 	forbidden := map[string]bool{"net": true, "net/http": true, "os/exec": true, "net/rpc": true, "net/smtp": true, "crypto/tls": true}
 	seen := map[string]bool{}
 	var walk func(files []string, from string)
@@ -494,6 +497,12 @@ func TestTheFXFetchPathImportsNoNetwork(t *testing.T) {
 			}
 		}
 	}
+	return walk, seen
+}
+
+func TestTheFXFetchPathImportsNoNetwork(t *testing.T) {
+	const module = fxModule
+	walk, seen := fxNoNetworkWalk(t)
 	walk([]string{"fxfetch.go"}, "fxfetch.go")
 	list := []string{}
 	for path := range seen {

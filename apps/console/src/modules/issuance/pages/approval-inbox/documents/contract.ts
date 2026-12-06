@@ -31,8 +31,9 @@ export function permission(v: unknown): Permission {
   return freeze({ state: v.state, code: v.code }) as Permission;
 }
 export type Organization = Readonly<{ WorkspaceID: string; IssuerLegalEntityID: string; BuyerLegalEntityID: string; PayerID: string; Currency: string; Path: "external_invoice" }>;
-export type ContextHeader = Readonly<{ candidate: string; candidate_digest: string; profile: "synthetic_individual_net_v1"; currency: string; total: string; customer: string; period: string; organization: Organization; erp: Readonly<{ connection: string; product: string; tax_code: string; scale: number }> }>;
-export type ChargeLine = Readonly<{ line: string; rule: string; kind: "rated"; amount: string }>;
+export type FXHeader = Readonly<{ snapshot: string; snapshot_digest: string; content_digest: string; use: "billing" | "correction"; source_currency: string; source_total: string; amounts: string; amount_once: string; amount_difference: string; fees: string; fee_once: string; fee_difference: string; total: string }>;
+export type ContextHeader = Readonly<{ candidate: string; candidate_digest: string; profile: "synthetic_individual_net_v1"; currency: string; total: string; customer: string; period: string; organization: Organization; erp: Readonly<{ connection: string; product: string; tax_code: string; scale: number }>; fx?: FXHeader }>;
+export type ChargeLine = Readonly<{ line: string; rule: string; kind: "rated"; amount: string; source_amount?: string; converted_amount?: string; fee?: string }>;
 export type FormContext = Readonly<{ request: string; digest: string; revision: string; header: ContextHeader; permission: Permission; lines: readonly ChargeLine[] }>;
 export type DocumentRow = Readonly<{ document: string; digest: string; recorded_state: "pending" | "confirmed" | "revoked"; proposed_by: string; proposed_at: string }>;
 export type PreparationRow = Readonly<{ preparation: string; document: string; document_digest: string; actor: string; recorded_receipt: string }>;

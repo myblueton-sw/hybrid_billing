@@ -1,20 +1,32 @@
 import { sum } from "./packet";
-import { bytes, decimal, digest, exact, fail, freeze, id, json, permission, timestamp, type ChargeLine, type ContextHeader, type DocumentRow, type FormContext, type HistoryKind, type HistoryRow, type Permission, type PreparationRow, type ReadEnvelope, type RequestIdentity } from "./contract";
+import { bytes, decimal, digest, exact, fail, freeze, id, json, object, permission, timestamp, type ChargeLine, type ContextHeader, type FXHeader, type DocumentRow, type FormContext, type HistoryKind, type HistoryRow, type Permission, type PreparationRow, type ReadEnvelope, type RequestIdentity } from "./contract";
 
 export function headerOf(raw: unknown, workspace: string): ContextHeader {
   const v = json(raw);
-  exact(v, ["candidate", "candidate_digest", "profile", "currency", "total", "customer", "period", "organization", "erp"]);
+  exact(v, [...headerKeys, ...(object(v) && Object.hasOwn(v, "fx") ? ["fx"] : [])]);
   if (!id(v.candidate) || !digest(v.candidate_digest) || v.profile !== "synthetic_individual_net_v1" || typeof v.currency !== "string" || !/^[A-Z]{3}$/.test(v.currency) || !decimal(v.total, 4, true) || !id(v.customer) || typeof v.period !== "string" || !/^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/.test(v.period)) return fail();
   exact(v.organization, ["WorkspaceID", "IssuerLegalEntityID", "BuyerLegalEntityID", "PayerID", "Currency", "Path"]);
   const o = v.organization;
   if (o.WorkspaceID !== workspace || ![o.WorkspaceID, o.IssuerLegalEntityID, o.BuyerLegalEntityID, o.PayerID].every(id) || o.Currency !== v.currency || o.Path !== "external_invoice") return fail();
   exact(v.erp, ["connection", "product", "tax_code", "scale"]);
   if (![v.erp.connection, v.erp.product, v.erp.tax_code].every(id) || !Number.isInteger(v.erp.scale) || Number(v.erp.scale) < 0 || Number(v.erp.scale) > 4 || !decimal(v.total, Number(v.erp.scale), true)) return fail();
+  if (Object.hasOwn(v, "fx")) fxOf(v.fx, String(v.currency), String(v.total));
   return freeze(v) as ContextHeader;
 }
-export function lineOf(raw: unknown, scale: number): ChargeLine {
-  const v = json(raw); exact(v, ["line", "rule", "kind", "amount"]);
+const headerKeys = ["candidate", "candidate_digest", "profile", "currency", "total", "customer", "period", "organization", "erp"];
+const fxKeys = ["snapshot", "snapshot_digest", "content_digest", "use", "source_currency", "source_total", "amounts", "amount_once", "amount_difference", "fees", "fee_once", "fee_difference", "total"];
+export const exactAmount = (v: unknown): v is string => typeof v === "string" && v.length <= 64 && /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(v) && v !== "-0";
+export function fxOf(v: unknown, currency: string, total: string): FXHeader {
+  exact(v, fxKeys);
+  if (!id(v.snapshot) || !digest(v.snapshot_digest) || !digest(v.content_digest) || !["billing", "correction"].includes(String(v.use)) || typeof v.source_currency !== "string" || !/^[A-Z]{3}$/.test(v.source_currency) || v.source_currency === currency || v.total !== total) return fail();
+  if (!["source_total", "amounts", "amount_once", "amount_difference", "fees", "fee_once", "fee_difference"].every(k => exactAmount(v[k]))) return fail();
+  return v as FXHeader;
+}
+const lineKeys = ["line", "rule", "kind", "amount"], convertedKeys = ["source_amount", "converted_amount", "fee"];
+export function lineOf(raw: unknown, scale: number, converted = false): ChargeLine {
+  const v = json(raw); exact(v, converted ? [...lineKeys, ...convertedKeys] : lineKeys);
   if (!id(v.line) || !id(v.rule) || v.kind !== "rated" || !decimal(v.amount, scale, true)) return fail();
+  if (converted && !convertedKeys.every(k => exactAmount(v[k]))) return fail();
   return freeze(v) as ChargeLine;
 }
 export function historyRowOf(raw: unknown, kind: HistoryKind): HistoryRow {
@@ -50,7 +62,7 @@ export async function loadContext(read: ReadCommand, scope: RequestIdentity): Pr
     if (snapshot && (headerText !== f.header || permissionText !== f.proposal_permission)) return fail();
     snapshot = p.revision; headerText = f.header; permissionText = f.proposal_permission;
     header = headerOf(f.header, scope.workspace); proposal = permission(json(f.proposal_permission));
-    const rows = pageRows(f, ["mode", "request", "request_digest", "snapshot", "next", "header", "proposal_permission"]).map(raw => lineOf(raw, header!.erp.scale));
+    const rows = pageRows(f, ["mode", "request", "request_digest", "snapshot", "next", "header", "proposal_permission"]).map(raw => lineOf(raw, header!.erp.scale, !!header!.fx));
     for (const row of rows) { if (lines.length && row.line <= lines[lines.length - 1].line) return fail(); lines.push(row); }
     if (!f.next) {
       if (!lines.length || lines.length > 100 || sum(lines.map(l => l.amount)) !== header.total) return fail();

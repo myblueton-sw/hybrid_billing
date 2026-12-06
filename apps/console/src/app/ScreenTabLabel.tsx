@@ -81,6 +81,11 @@ export function screenTabText(id: string, l: Locale, t: Tab): string {
                           "Approval history",
                           "سجل الاعتماد",
                         ],
+                        records: [
+                          "환율 운영 기록",
+                          "FX records",
+                          "سجلات الصرف",
+                        ],
                       } as Record<string, [string, string, string]>
                     )[t.key],
                   )

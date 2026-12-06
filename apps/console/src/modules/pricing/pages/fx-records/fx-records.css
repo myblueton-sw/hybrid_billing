@@ -1,0 +1,129 @@
+.fx-records {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.fx-intro p,
+.fx-note {
+  margin: 0 0 var(--space-8);
+  max-inline-size: 72ch;
+}
+.fx-nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-24);
+  list-style: none;
+  margin: 0;
+  padding: 0 0 var(--space-8);
+  border-block-end: 1px solid var(--border-section);
+}
+.fx-screen .fx-nav button {
+  min-block-size: 44px;
+  background: none;
+  border: 0;
+  padding: var(--space-8) 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.fx-screen .fx-nav button[aria-current="page"] {
+  font-weight: var(--weight-strong);
+  text-decoration: underline;
+  text-underline-offset: var(--space-4);
+}
+.fx-section h2 {
+  margin: 0 0 var(--space-16);
+}
+.fx-section h3,
+.fx-detail h4 {
+  margin: var(--space-24) 0 var(--space-12);
+}
+.fx-detail {
+  border-block-start: 1px solid var(--border-section);
+  margin-block-start: var(--space-24);
+  padding-block-start: var(--space-16);
+  min-inline-size: 0;
+}
+.fx-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+.fx-detail-head h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.fx-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--space-12) var(--space-24);
+  margin: 0 0 var(--space-16);
+}
+.fx-facts dt {
+  font-weight: var(--weight-strong);
+  margin-block-end: var(--space-4);
+}
+.fx-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.fx-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-12);
+}
+.fx-plain {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.fx-plain li {
+  padding-block: var(--space-8);
+  border-block-end: 1px solid var(--border-section);
+}
+.fx-table td,
+.fx-table th {
+  vertical-align: top;
+}
+.fx-applied {
+  border-block-start: 1px solid var(--border-section);
+  margin-block-start: var(--space-16);
+  padding-block-start: var(--space-12);
+}
+.fx-table col.col-amount {
+  inline-size: 20ch;
+}
+.fx-table col.col-date {
+  inline-size: 14ch;
+}
+.fx-table col.col-state {
+  inline-size: 18ch;
+}
+.fx-table col.col-count {
+  inline-size: 9ch;
+}
+.fx-table .cell-num {
+  text-align: end;
+}
+.fx-table .cell-num .cell-id {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.fx-table tr[aria-current="true"] > th {
+  font-weight: var(--weight-strong);
+  text-decoration: underline;
+}
+.fx-screen .fx-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  min-block-size: 24px;
+}

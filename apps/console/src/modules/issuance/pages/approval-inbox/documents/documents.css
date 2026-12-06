@@ -46,3 +46,12 @@
 .b09-screen .b09-doc-references, .b09-screen .b09-doc-replay { margin-block-start:var(--space-16); }
 .b09-doc-references dd > .b09-doc-id { padding-inline:var(--space-4); box-sizing:border-box; }
 .b09-doc-diagnostic { display:block; margin-block-start:var(--space-4); font-family:var(--hb-font-mono); font-size:var(--text-mono-14); }
+.b09-doc-fx { border-block-start:1px solid var(--border-section); padding-block:var(--space-16); margin-block-start:var(--space-16); }
+.b09-doc-fx h5 { margin-block:var(--space-16) var(--space-8); }
+.b09-doc-calc { display:grid; gap:var(--space-8); margin-block:var(--space-16); }
+.b09-doc-calc > div { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-12); align-items:baseline; min-inline-size:0; }
+.b09-doc-calc dt { margin:0; }
+.b09-doc-calc dd { margin:0; text-align:end; white-space:nowrap; }
+.b09-doc-op { display:inline-block; inline-size:1.5ch; font-family:var(--hb-font-mono); }
+.b09-doc-calc-total { border-block-start:1px solid var(--border-section); padding-block-start:var(--space-8); font-weight:var(--weight-strong); }
+.b09-doc-fx-run { margin-block-start:var(--space-16); }

@@ -119,6 +119,11 @@ export function screenTabText(id: string, l: Locale, t: Tab): string {
                             "Amount comparison",
                             "مقارنة المبالغ",
                           ],
+                          setup: [
+                            "청구 설정",
+                            "Billing setup",
+                            "إعداد الفوترة",
+                          ],
                           policies: [
                             "배분 정책",
                             "Allocation policy",

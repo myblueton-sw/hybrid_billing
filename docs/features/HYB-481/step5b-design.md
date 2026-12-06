@@ -98,12 +98,18 @@ Amounts are shown as the server's strings inside LTR `bdi`; the console does no 
 
 # 5. Later parts
 
-## 5b-2 Pricing template, policy and binding
+## 5b-2 Pricing template, policy and binding (built)
 
-- **Placement.** One "Billing setup for a contract" view in the B-pricing area with three numbered sections (template, policy, charge binding) and a fourth for the link, each with its list (`GET /pricing-templates`, `/pricing-policies`, `/charge-bindings`, paged with `after` and `limit`, O01 paging wording) and its panel.
-- **Prepare, inspect, propose, approve.** `*.prepare` returns the preparation digest and the contract, billing and target fingerprints; `*.propose` sends them back; `*.approve` sends the digest and is refused for the proposer (`self_approval_denied`). `*.inspect` is cost-protected (`view_cost` on the pricing evidence field); without it the panel shows that the person cannot view terms, not an empty policy.
-- **FOCUS binding.** For source version `focus-1.2-export` the field choices come from the FOCUS target: class `charge_category` with the class map, sku `sku_price_id`, service `service_name`, quantity `pricing_quantity`, currency `billing_currency`. The quantity help says: "`pricing_quantity` is the safe quantity column. `consumed_quantity` is refused when a credit row carries positive units." No read exposes target field kinds, so the choices are the documented target columns and the server check (`fields(b)`) is authoritative.
-- **Link.** `charge_link.record` with the counted run and the billing period.
+- **Placement.** B04 gains the tab "Billing setup" (`#/rates?tab=setup`), mounted beside the B05 FX records pattern. Its numbered navigation has three steps: Pricing templates, Pricing policies, Charge bindings (`record` query parameter). Each step has its list (`GET /pricing-templates`, `/pricing-policies`, `/charge-bindings`, `limit=50` with `after`, O01 paging wording), a detail read and its panels. Full viewport width; tables use `colgroup` and number cells as in B05.
+- **Detail.** The shared B05 `Detail` (focus moves to its heading when a record opens). State, record digest, family, scope, the contract and billing profile check (`target.current`: matched, changed, unavailable), currency and path, replaces and replaced by, template, approval and revocation, rules (ID, level, type, source), and for bindings the source rows and columns and the linked runs (From in UTC, Until in UTC and exclusive). Below them, "Specification as recorded": `*.inspect` read when the record opens and shown read-only in `<pre dir="ltr">` (at most 72rem wide, scrolls both ways). A missing version shows "—".
+- **Prepare and propose.** One form per kind: record ID (suggested, permanent), for policies the approved template to build from, for new records "Start from an approved record" (an approved record of the same kind, read with `*.inspect`, replaces the text), and the specification as JSON text. Under the field: the help, then "Required members" as a `dl` (templates and policies: `Mode`, `Scope`, `From, To`, `Policy`, `Profile, Limits`, with the capitalised policy `From` called out; bindings: the lower-case request members). An empty field offers "Insert example". Before sending, the text must be one JSON object of at most 4,096 bytes; a parse failure names the line and column ("Not valid JSON near line N, column M") when the browser reports a position; a policy needs `From` as a UTC date-time ending in `Z`, otherwise the form says so instead of dropping it.
+- **Examples.** Taken from specifications the server's own tests accept, with no invented members: the policy is `policyHTTPSpec` (`apps/api/server/pricingpolicy_http_test.go`) as encoded by `pricingSpecJSON`, with `Scope.Workspace` set to the signed-in workspace; the template is `templateHTTPSpec` (`pricingtemplate_http_test.go`); the binding is `bindingRequest(t, f, "sample-contract-01", "2026-12-01", "2027-03-01", "acct-a")` (`chargebinding_http_test.go`) with the sample provider `sample-provider-01` (`contractseed.go`) and `synthetic-source-v1` (`normalizemappings.go`). The note says to replace the sample IDs, dates and rules. Prepare (`*.prepare`, no rationale) returns the preparation digest and, for policies, the contract revision, billing revision and target fingerprint; the receipt is accepted only for this record ID. Propose goes through the shared `CommandPanel` with these values fixed, plus `supersedes`/`supersedes_digest` for a new version, `template`/`template_digest` and the policy's `from` date (so the versioned policy path is used). "Propose a new version" starts from `*.inspect` of the record (`spec`, or `mapping` for bindings).
+- **Approve.** "Approve this pricing template / policy / charge binding". The server gates all three with the same action, Approve pricing policy (`pricingPolicyAction("pricing_policy.approve")` in `pricingtemplatecommands.go` and `chargebindingcommands.go`), so the panel note names that permission for every kind and shows the inspected specification again. Offered only while pending, only when the specification was read, and only when the signed-in user is not the proposer; the proposer sees "You proposed this record. A second person approves it." The digest is fixed from the read.
+- **Link.** The button appears only on an approved binding. The run select offers counted, not evicted runs whose provider and source version equal the binding's (from `GET /normalization/runs`, newest 100), labelled period · account · run. Choosing a run opens `charge_link.record` with the run fixed and the period start prefilled and editable. The run list gives `period` as the run input's free text (`RunSpec.Input.Period`, `normalizelist.go`; seeded runs use `YYYY-MM`) and does not expose the billing window, while the server compares `period` with the window start (`chargebindingcommands.go`, `recordLink`). So the prefill is `YYYY-MM-01` when the period is `YYYY-MM`, empty otherwise, and the hint says to change it when the window starts on another day.
+- **New version.** Rendered inside the detail after the actions, starting from the inspected specification; focus moves to its title.
+- **Cost protection.** All three lists, the details and `*.inspect` need View cost on the pricing evidence field; a denied list read shows the whole-page Denied state with a recheck, not an empty list.
+- **FOCUS binding.** The binding help says that for a FOCUS export the columns are those of the FOCUS target, that `pricing_quantity` is the safe quantity column, and that the server refuses any row whose quantity sign disagrees with its cost sign, so `consumed_quantity` is refused for a run with credit rows. The structured field picker was **not built**: no read exposes the target's field names and kinds (section 7).
+- **Not built in 5b-2.** A structured policy editor (the specification is edited as JSON text) and revoke panels.
 
 ## 5b-3 Capture, candidate and approval request
 
@@ -130,15 +136,35 @@ The console maps the server `code` (and, for `invalid_request`, its `fields`) to
 | `input.confirm_publish` (entered review) | `permission_denied` | The preparer cannot confirm, and confirming needs Confirm input data: ask a second person who holds it. |
 | `input.confirm_publish`, `input.reject` | `evidence_stale`, `revision_conflict` | Existing S06 sentence: read current status and review the new evidence. |
 
-## For 5b-2 and 5b-3
+## Built in 5b-2
+
+`*` is `pricing_template`, `pricing_policy` or `charge_binding`. The mapping is `refusalOf` in `billing-setup/model.ts`; the sentences are in `billing-setup/copy.ts` in EN, KO and AR.
+
+| Command | Code | Next action shown |
+| --- | --- | --- |
+| `*.prepare`, `*.propose` | `invalid_request` | Check the specification is complete and every name, ID, date and amount follows the help, then prepare again. |
+| | `invalid_request` with `inclusion_overlap` | Two rules include the same rows: narrow one, then prepare again. |
+| `*.prepare`, `*.propose`, `*.approve` | `evidence_stale` | Contract, billing profile or record changed since prepare or read: read the list again and prepare again (panel closed). |
+| all | `permission_denied` | Record, contract or run not in the workspace, or the needed pricing permission is missing: ask an installation administrator. |
+| `*.approve` | `self_approval_denied` | Ask a second person who holds Approve pricing policy (panel closed). |
+| all | `prerequisite_failed` | Pricing store at its limit, a referenced record missing, or contract or organization suspended: check them. |
+| all | `dependency_unavailable` | Nothing saved; try again later or ask the operator. |
+| all | `revision_conflict` | Another change was first: read the list again and repeat. |
+| all | `unsupported_capability` | Ask the installation operator. |
+| `charge_link.record` | `evidence_stale` | The period is not the run's billing window start: use that date. |
+| | `prerequisite_failed` | Run has no billing window, is not the counted usable run, or the binding is not in force: check the run and the binding dates; a link opens Normalized runs. |
+| | `revision_conflict` | Another run is linked for this contract and period, or a live candidate exists: see Linked runs above. |
+| `*.inspect` | any of the above | Shown in place of the specification, with Try again; approval and new versions are not offered until it is read. |
+
+`invalid_request` for these commands names no form field (the specification is one text field), so the sentence cannot point at a member of the JSON; the server does not say which member failed.
+
+## For 5b-3
 
 | Command | Code or reason | Next action |
 | --- | --- | --- |
-| `*.propose` | `invalid_request` with a field; `inclusion_overlap` | Field rule; two inclusions overlap: narrow one. |
-| `*.propose` | `evidence_stale` | Contract, billing profile or target changed since prepare: prepare again. |
-| `*.approve` | `self_approval_denied` | Ask a second person. |
-| `charge_binding.propose` | `invalid_request` | A field name other than class, quantity, sku, service, group, or no class field: fix the mapping. |
-| `charge_link.record` | `evidence_stale`, `prerequisite_failed` | Run not counted or binding not in force for the period: check S04 and the binding window. |
+
+| Command | Code or reason | Next action |
+| --- | --- | --- |
 | `pricing_policy.capture` | `permission_denied` | Policy or binding missing, foreign or of the wrong kind, or no Use pricing policy permission. |
 | | `evidence_stale` | Binding scope differs from the policy, or the input review changed: inspect again. |
 | | `revision_conflict` | A live candidate exists for the contract and period (R23): open it, or retire it first. |
@@ -167,6 +193,10 @@ The console maps the server `code` (and, for `invalid_request`, its `fields`) to
 
 This is an `apps/api` change and a public-contract change, so it is outside 5b and needs its own ticketed step with a public-contract review before 5b-3. Until then 5b-3 can show only the code-level row.
 
+## Target field read for the FOCUS binding (5b-2)
+
+The binding form cannot offer fields "from the FOCUS target": the target fields and their kinds exist only in the server (`normalizemappings.go`, `normalizefocus.go`). `GET /normalization/adoptions` returns only adoption revisions, and no other read returns field names or kinds. A structured binding picker needs a read such as `GET /normalization/targets/{target}/fields` returning, per target (for example `focus-1.2-subset`) and source version, each field's name and kind (text, decimal, quantity, date) and whether it may serve as class, SKU, service, group, quantity or usage. This is an `apps/api` and public-contract change. Until it exists the binding is entered as JSON with the column rules in the help, and the server's `fields(b)` check stays authoritative.
+
 # 8. References
 
 | Source | Observed | Adopted | Rejected |
@@ -179,6 +209,8 @@ This is an `apps/api` change and a public-contract change, so it is outside 5b a
 
 - `normalized-runs/prepare.test.ts`: cost column and currency preselection; review ID grammar and uniqueness; exact decimal and revision rules (no separators, exponents or Arabic-Indic digits); every `input.prepare` code to its next action in EN, KO and AR; field placement for each form field and none for `run` or other codes; receipt acceptance only for this review with a known state and verdict; the S06 link.
 - `normalized-runs/prepare.test.ts` also pins the bulleted checks for `entry` and `stale` and the hand-off wording.
+- `billing-setup/model.test.ts` (5b-2 corrections): JSON line and column from both message styles; policy `From` refusal (lower case, date only, offset, impossible date); examples equal the fixture values, carry the workspace and pass the local checks; required members in every locale; linkable runs by provider, source version, counted and evicted; period prefill; Source and UTC headings; per-kind approve labels.
+- `billing-setup/model.test.ts`: every pricing refusal code to a distinct next action in EN, KO and AR, link-specific sentences; specification checks (empty, non-object, malformed, over 4,096 UTF-8 bytes); command IDs per kind; prepare read-back accepted only for this record with the digest and, for policies, all target fields; propose values per kind with lineage, template and `from`; approval offered only to a second person while pending; record ID and date rules; list paths with `limit` and `after`, detail ID encoding, mapping and link parsing, malformed rows refused.
 - `input-review/model.test.ts`: only confirming an entered review leads to the pricing next step; an entered review is read and gated like a synthetic one and keeps an 18-digit total exactly; unknown modes are refused; the entered copy exists in every locale.
 - A static render test of `InputPrepare` was dropped: the shared panel imports SVG assets that the test runner does not load.
 
@@ -187,7 +219,8 @@ This is an `apps/api` change and a public-contract change, so it is outside 5b a
 - **Needs:** ui-designer review of the S04 section and the S06 entered variant; technical-writing review of the new terms (Input review, Entered provider total, Cost column compared); owner screen acceptance. None is claimed.
 - **Not verified:** rendering in a browser at desktop and mobile widths in EN, KO and AR; the step 3 server end to end from the screen.
 - **Open technical-writing item:** Korean "확인 대상 ID" (review ID) next to the screen title "입력 데이터 확인" reads as two different objects; one Korean term for the review and its ID must be chosen in the product glossary.
-- **Residuals:** parts 5b-2 and 5b-3; the D4 server piece (section 7); no list read for input reviews; no read of target field kinds.
+- **Open technical-writing items (5b-2):** Arabic "إعداد" is used both for Prepare (إعداد) and for the tab Billing setup (إعداد الفوترة); Korean "연결" is used for both Charge binding (청구 연결 규칙) and Link (실행 연결); English "binding" and "link" are close and both appear on the binding detail. One term per concept must be chosen in the product glossary.
+- **Residuals:** part 5b-3; the D4 server piece (section 7); no list read for input reviews; no read of target field kinds (section 7); a structured policy editor; revoke panels; ui-designer review of the 5b-2 tab; rendered checks of the JSON field in RTL.
 
 # 11. Verification
 
@@ -197,6 +230,13 @@ Run on macOS (`macbook_pro`) in `apps/console` on `feat/HYB-481-step5b`, rebased
 - `npm test` (after the ui-designer corrections, on `453fbb0c`): 1,960 tests, 1,955 pass, 0 fail, 5 skipped (existing skips).
 - `npm run build`: passes.
 - `tests/docs_format`: this document passes; the check fails only on existing HYB-341 documents, as on main.
+
+5b-2, on `feat/HYB-481-step5b2` from `842165a5`, same machine:
+
+- `npm run typecheck`: passes.
+- `npm test` (after the ui-designer corrections, rebased onto `3873bd2b`): 1,974 tests, 1,969 pass, 0 fail, 5 skipped (existing skips).
+- `npm run build`: passes.
+- Not run: browser rendering, the server end to end, and preparing the examples against a running server (the examples are taken from server test fixtures, not re-run).
 
 # 12. ui-designer review outcome
 
@@ -223,5 +263,46 @@ Not covered by tests: the `width` and `format` rendering of the shared panel (it
 - **Root follow-up:** the evidence column hides its own "Next: pricing" line while the receipt notice shows that line, so it no longer appears twice.
 - **Still open:**
   - rendered checks of the Arabic total field, the 8rem currency select, and the automatic re-read after the second person confirms;
+  - native-language review;
+  - owner screen acceptance.
+
+## 5b-2 ui-designer review outcome
+
+The ui-designer review of `cedcc6ee` returned **CHANGES REQUIRED**. Fixed in the amended commit, rebased onto `3873bd2b`:
+
+| Finding | Severity | Outcome |
+| --- | --- | --- |
+| JSON help: example per kind | blocking | Fixed. "Insert example" on an empty field, from server test fixtures (section 5, Examples). |
+| JSON help: required members | blocking | Fixed. `dl` per kind; capitalised policy `From` called out. |
+| JSON help: parse position | blocking | Fixed. "Not valid JSON near line N, column M" when the engine reports a position or line and column; otherwise the plain sentence (some engines report neither). |
+| JSON help: start from an approved record | blocking (if cheap) | Fixed. Select and "Use its specification" via `*.inspect`. |
+| Approver sees what they approve | blocking | Fixed. Inspected specification in the detail and in the approve panel; approval not offered until it is read. |
+| Orientation | blocking | Fixed. Shared `Detail` with focus; new-version form inside the detail after the actions, focus to its title. |
+| Rules table | blocking | Fixed. `data-label` on every cell; "From" renamed "Source". |
+| Run select filtered, period first, period prefilled | non-blocking | Fixed. The run list has no window, so the prefill is the period's first day (section 5, Link). |
+| Link button only on approved bindings | non-blocking | Fixed. |
+| Conflict sentence | non-blocking | Fixed. "See Linked runs above." |
+| Prerequisite sentence links Normalized runs | non-blocking | Fixed. Also on the no-runs state. |
+| Version "—" | non-blocking | Fixed, also in Linked runs. |
+| Linked runs headings | non-blocking | Deviated in part: Until reads "(UTC, exclusive)"; From reads "(UTC)", because the start date is inclusive and "exclusive" would be wrong. |
+| Policy `From` dropped silently | non-blocking | Fixed. Refused before sending with its own sentence; `preparedOf` no longer accepts a policy without it. |
+| Approve permission per kind | non-blocking | Checked: one server action for all three; per-kind action names, one permission sentence. |
+| Terminology clashes | non-blocking | Recorded as open technical-writing items (section 10). |
+
+Still open: rendered checks (RTL `pre`, member list, focus moves), native-language review, owner screen acceptance.
+
+## 5b-2 re-review outcome
+
+- **Scope:** bounded ui-designer re-review of commit 94b90791.
+- **Outcome:** PASS.
+  - All four blocking findings and the non-blocking findings are fixed.
+  - The "From (UTC)" heading without "exclusive" is accepted, because the start date is inclusive.
+- **Root follow-up:**
+  - The specification field now describes itself with the short hint only, not the whole member list.
+  - `.bs-pre` aligns to `start`.
+- **Still open:**
+  - rendered checks of the read-only specification and the member list in RTL and at 390 px;
+  - focus moves;
+  - prefill and "Insert example" against a live server;
   - native-language review;
   - owner screen acceptance.

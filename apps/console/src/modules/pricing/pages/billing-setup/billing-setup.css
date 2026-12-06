@@ -1,0 +1,65 @@
+.bs-screen .bs-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-24);
+  list-style: decimal inside;
+  margin: 0;
+  padding: 0 0 var(--space-8);
+  border-block-end: 1px solid var(--border-section);
+}
+.bs-lead {
+  margin: 0 0 var(--space-16);
+  max-inline-size: 72ch;
+}
+.bs-propose {
+  margin-block-start: var(--space-16);
+}
+.bs-spec textarea {
+  inline-size: 100%;
+  max-inline-size: 72rem;
+  box-sizing: border-box;
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+}
+.bs-actions {
+  margin-block-start: var(--space-16);
+}
+.bs-pre {
+  inline-size: 100%;
+  max-inline-size: 72rem;
+  box-sizing: border-box;
+  max-block-size: 32rem;
+  overflow: auto;
+  margin: 0 0 var(--space-16);
+  padding: var(--space-12);
+  border: 1px solid var(--border-section);
+  white-space: pre;
+  text-align: start;
+}
+.bs-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  align-items: center;
+}
+.bs-members-title {
+  margin: var(--space-8) 0 var(--space-4);
+  font-weight: var(--weight-strong);
+}
+.bs-members {
+  display: grid;
+  grid-template-columns: minmax(10rem, max-content) minmax(0, 1fr);
+  gap: var(--space-4) var(--space-16);
+  margin: 0;
+  max-inline-size: 72rem;
+}
+.bs-members div {
+  display: contents;
+}
+.bs-members dd {
+  margin: 0;
+}
+.bs-example {
+  margin-block-start: var(--space-8);
+}

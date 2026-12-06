@@ -25,6 +25,7 @@ import Marketplace from "../modules/pricing/pages/marketplace/Screen";
 import CommitmentBenefits from "../modules/pricing/pages/commitment-benefits/Screen";
 import FxRounding from "../modules/pricing/pages/fx-rounding/Screen";
 import FxRecords from "../modules/pricing/pages/fx-records/Screen";
+import BillingSetup from "../modules/pricing/pages/billing-setup/Screen";
 import SalesPricing from "../modules/pricing/pages/sales-pricing/Screen";
 import AllocationPolicies from "../modules/pricing/pages/allocation-policies/Screen";
 import InfrastructureCost from "../modules/pricing/pages/infrastructure-cost/Screen";
@@ -116,6 +117,8 @@ export default function ScreenBody({ live, screen, l, params, tab, audience, mod
       onDirty={setDirty}
       canDiscard={canLeave}
     />
+  ) : liveRates && tab === "setup" && serviceSession ? (
+    <BillingSetup key={`${serviceSession.session.workspace}:${serviceSession.session.user}`} locale={l} params={params} onState={onState} onSignOut={serviceSession.signOut} />
   ) : liveRates ? (
     <SalesPricing
       locale={l}

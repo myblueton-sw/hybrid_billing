@@ -9,6 +9,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/approvals"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/fx"
+	"github.com/myblueton-sw/hybrid_billing/modules/gate"
 )
 
 const (
@@ -210,6 +211,8 @@ func (h fxHandler) fxDecide(ctx commands.Context, subject *fxSubject, reject boo
 	decision := approvals.Decision{Verdict: approvals.VerdictApprove}
 	if reject {
 		decision = approvals.Decision{Verdict: approvals.VerdictReject, Reason: ctx.Fields["reason"]}
+	} else if !h.s.holdsRight(subject.request.Requester, gate.AuthorFXPolicies, h.s.clock()) {
+		return refuse(commands.PrerequisiteFailed, requesterRevoked)
 	}
 	decided, err := h.s.approvals.Decide(ctx.Workspace, subject.request.Subject.ID, decision, fxHuman(ctx.User))
 	if err != nil {
@@ -230,6 +233,8 @@ func (h fxHandler) fxExecute(ctx commands.Context, subject *fxSubject, field str
 		return "", refuse(commands.SelfApprovalDenied)
 	case subject.request.State != approvals.StateApproved:
 		return "", refuse(commands.PrerequisiteFailed, field)
+	case !s.holdsRight(subject.request.Requester, gate.AuthorFXPolicies, s.clock()):
+		return "", refuse(commands.PrerequisiteFailed, requesterRevoked)
 	}
 	approvers := []string{}
 	for _, decided := range subject.request.Decisions {

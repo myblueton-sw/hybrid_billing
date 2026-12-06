@@ -8,6 +8,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/approvals"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/formula"
+	"github.com/myblueton-sw/hybrid_billing/modules/gate"
 )
 
 const (
@@ -66,6 +67,9 @@ func (h formulaHandler) activate(ctx commands.Context) (map[string]string, error
 	request, err := s.approvals.RequestOf(ws, impact.Approval.Request)
 	if err != nil {
 		return nil, formulaApprovalError(err)
+	}
+	if !s.holdsRight(request.Requester, gate.RunFormulaImpact, s.clock()) {
+		return nil, refuse(commands.PrerequisiteFailed, requesterRevoked)
 	}
 	evidence := formulaEvidence(view)
 	execution := approvals.Execution{ID: formulaExecutionID(impact.Subject), Request: request.Subject.ID, Stage: approvals.StageFormula, Target: formulaApprovalTarget(view.Set, view.Number),

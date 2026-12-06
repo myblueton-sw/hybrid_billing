@@ -20,6 +20,7 @@ const (
 	formulaRequested       = "approval_requested"
 	formulaRequestPrefix   = "formula-"
 	formulaTargetPrefix    = "frev-"
+	requesterRevoked       = "requester_revoked"
 )
 
 var (
@@ -221,6 +222,8 @@ func (h formulaHandler) decide(ctx commands.Context) (map[string]string, error) 
 	decision := approvals.Decision{Verdict: approvals.VerdictApprove}
 	if h.kind == formulaReject {
 		decision = approvals.Decision{Verdict: approvals.VerdictReject, Reason: ctx.Fields["reason"]}
+	} else if !s.holdsRight(request.Requester, gate.RunFormulaImpact, s.clock()) {
+		return nil, refuse(commands.PrerequisiteFailed, requesterRevoked)
 	}
 	request, err = s.approvals.Decide(ws, id, decision, approvals.Actor{ID: ctx.User, Kind: approvals.KindHuman})
 	if err != nil {

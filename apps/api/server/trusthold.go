@@ -142,6 +142,7 @@ var holdTable = map[string]holdRule{
 	"pricing_authority.withdraw":                    {holdAllow, reasonPending},
 	"input.confirm_publish":                         {holdRefuse, reasonIncrease},
 	"input.reject":                                  {holdAllow, reasonPending},
+	"input.prepare":                                 {holdRefuse, reasonChange},
 	"input_authority.propose_console":               {holdRefuse, reasonIncrease},
 	"input_authority.propose_human":                 {holdRefuse, reasonIncrease},
 	"input_authority.approve":                       {holdRefuse, reasonIncrease},

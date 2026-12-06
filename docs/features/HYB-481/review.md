@@ -2,7 +2,7 @@
 type: Review
 title: HYB-481 reviews
 description: Records the independent reviews of HYB-481 first-goal steps, with scope, outcome and remaining conditions.
-status: current
+status: stable
 ticket: HYB-481
 updated: 2026-12-06
 tags: [HYB-481, review]

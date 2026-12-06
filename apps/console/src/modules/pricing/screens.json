@@ -175,6 +175,10 @@
       {
         "key": "approvals",
         "labelKo": "승인 이력"
+      },
+      {
+        "key": "records",
+        "labelKo": "환율 운영 기록"
       }
     ],
     "scopeKeys": [

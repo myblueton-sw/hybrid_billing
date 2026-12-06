@@ -15,23 +15,24 @@ var (
 )
 
 const (
-	OpEligibility         = "eligibility"
-	OpEligibilityApproval = "eligibility_approval"
-	OpBatch               = "batch"
-	OpHold                = "hold"
-	OpConfirm             = "confirm"
-	OpConfirmPinned       = "confirm_pinned"
-	OpRelease             = "release"
-	OpReversal            = "reversal"
-	OpReversalApproval    = "reversal_approval"
-	OpReversalCancel      = "reversal_cancel"
-	OpExternal            = "external"
-	OpExternalApproval    = "external_approval"
-	OpConflict            = "conflict"
-	OpConflictResolve     = "conflict_resolve"
-	OpConflictApproval    = "conflict_approval"
-	OpDismissal           = "dismissal"
-	OpDismissalApproval   = "dismissal_approval"
+	OpEligibility           = "eligibility"
+	OpEligibilityApproval   = "eligibility_approval"
+	OpEligibilityWithdrawal = "eligibility_withdrawal"
+	OpBatch                 = "batch"
+	OpHold                  = "hold"
+	OpConfirm               = "confirm"
+	OpConfirmPinned         = "confirm_pinned"
+	OpRelease               = "release"
+	OpReversal              = "reversal"
+	OpReversalApproval      = "reversal_approval"
+	OpReversalCancel        = "reversal_cancel"
+	OpExternal              = "external"
+	OpExternalApproval      = "external_approval"
+	OpConflict              = "conflict"
+	OpConflictResolve       = "conflict_resolve"
+	OpConflictApproval      = "conflict_approval"
+	OpDismissal             = "dismissal"
+	OpDismissalApproval     = "dismissal_approval"
 )
 
 type Op struct {
@@ -179,6 +180,8 @@ func (r *Registry) dispatch(op Op) error {
 		_, err = r.RecordEligibility(op.Workspace, op.Contract, op.Number, *op.Revision, op.Actor)
 	case OpEligibilityApproval:
 		_, err = r.ApproveEligibility(op.Workspace, op.Contract, op.Number, op.Actor)
+	case OpEligibilityWithdrawal:
+		_, err = r.WithdrawEligibility(op.Workspace, op.Contract, op.Number, op.Actor)
 	case OpBatch:
 		_, _, err = r.ReserveBatch(op.Workspace, op.Applications, op.Actor)
 	case OpHold:

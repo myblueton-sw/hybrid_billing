@@ -24,6 +24,8 @@ type revision struct {
 	digest      string
 	writtenAt   time.Time
 	approvedAt  time.Time
+	withdrawnBy string
+	withdrawnAt time.Time
 }
 
 type reversal struct {
@@ -226,7 +228,7 @@ func copyRevision(rev Revision) Revision {
 
 func viewEligibility(contract string, rev *revision) EligibilityView {
 	return EligibilityView{Contract: contract, Number: rev.number, Revision: copyRevision(rev.r), EffectiveTo: rev.effectiveTo, Author: rev.author, Approver: rev.approver,
-		Digest: rev.digest, WrittenAt: rev.writtenAt, ApprovedAt: rev.approvedAt}
+		Digest: rev.digest, WrittenAt: rev.writtenAt, ApprovedAt: rev.approvedAt, WithdrawnBy: rev.withdrawnBy, WithdrawnAt: rev.withdrawnAt}
 }
 
 func (r *Registry) RecordEligibility(workspace, contract string, number int, rev Revision, author string) (EligibilityView, error) {
@@ -297,7 +299,7 @@ func (r *Registry) ApproveEligibility(workspace, contract string, number int, ap
 		}
 		return viewEligibility(contract, rev), nil
 	}
-	if approver == rev.author || !rev.ruleScopesUnique() {
+	if approver == rev.author || rev.withdrawnBy != "" || !rev.ruleScopesUnique() {
 		return EligibilityView{}, ErrRejected
 	}
 	ended := []*revision{}

@@ -518,3 +518,101 @@ Conditions for step 5:
 7. Bound or page the holds, externals and coverage reads before production limits.
 
 Corrections after the review: gofmt, `go vet` (also `GOOS=linux GOARCH=386`), `git diff --check`, the mutants on the changed reserve lines and `go test -race` on the claims and hold tests all pass. Three mutants on the reserve set (confirmation added, pinned confirmation added, release removed) were all killed. `go test -race -count=1 -run 'Claims|Hold' ./apps/api/server` passes.
+
+# Step 5. Claims revision commands (5a)
+
+## Step 5 split
+
+Step 5 exceeded the 1,500-line gate, so root approved a split into 5a and 5b. 5a holds the revision commands, the terms derivation, the seed and the reserve sizing. 5b holds the remaining operating commands and the bounded holds, externals and coverage reads (step 4 outcome condition 7).
+
+Root decisions:
+
+1. **Option (a), withdrawal in the module.** `WithdrawEligibility` is added to `modules/claims` with the op kind `eligibility_withdrawal` and a format pin, as a scoped exception. It is author-only, pending-only and single-person. A withdrawn revision keeps its number and can never be approved. Journal replay handles it. Existing pins are unchanged.
+2. **The live erpledger submission guard moves to 6b.** In step 5, `claim.release` is `operate_claims` only, two-person-free and reserve-eligible. No candidate linkage exists before 6a, so no submission can be live. Step 6b must add the guard before release becomes reachable from any billing path.
+3. **`claim.conflict_resolve` and `claim.resolve_approve` move to 6c.**
+4. **The `claimssettings.go` exception is accepted** for step 4 outcome condition 4.
+
+## What was built
+
+- `modules/claims/withdraw.go`: `WithdrawEligibility`. `registry.go:302` refuses approval of a withdrawn revision; `verify.go:54` rejects a revision both withdrawn and approved; `journal.go:183` replays the withdrawal.
+- `apps/api/server/claimscommands.go`: `claim.revision_record`, `claim.revision_approve` and `claim.revision_withdraw`, the error map, the pending-revision proposal store and the seed.
+- `apps/api/server/claimsterms.go`: the derivation from the contract terms through `organizations.SellingEligibility`, the agreement check, the current-terms check for 6a (`claimsTermsCurrent`), the rule map check and the revision shape bound.
+- `claimsreads.go`: a `withdrawn` state with `withdrawn_by` and `withdrawn_at`.
+- `approvalseed.go:121`: the seed records and approves one derived revision per sample contract through `claimsWrite`, author `sample-admin`, approver `sample-admin-2`.
+
+## Acceptance (design §7.5, 5a part)
+
+- A revision whose path, kind or billability disagrees with `SellingEligibility`, or that names a component the terms lack, is refused `evidence_stale` (`claimsterms.go:77`, `claimsterms.go:101`). Test: `TestARevisionMustAgreeWithTheContractTerms`.
+- A terms revision appended after the claims revision makes `claimsTermsCurrent` refuse `evidence_stale` until a new claims revision is approved; a pending revision does not help, and the old interval stays stale (`claimsterms.go:112`). Tests: `TestMovedTermsMakeTheCoveringRevisionStaleUntilANewOneIsApproved` and the approval half of `TestRevisionApprovalIsTwoPersonCurrentAndRecheckedAgainstTheAuthor`.
+- Under a direct contract, a billable CSP usage component is refused (`evidence_stale` at the command layer; the module also refuses it as invalid).
+- Rule map: a rule of no approved policy for the contract, or of a pending policy, is refused `invalid_request`; a rule mapped twice is refused `invalid_request` (`claimsterms.go:163`). Test: `TestTheRuleMapNamesKnownRulesOnce`.
+- The seed creates its revisions through the two-person path and a second boot leaves the claims journal byte-identical with identical reads. Test: `TestTheSeedApprovesOneDerivedRevisionPerSampleContractAndBootsIdentically`.
+- Concurrency: `TestConcurrentRevisionApprovalsKeepOneApproval` runs nine concurrent approvals over three revisions under `-race`; exactly three approval records are written.
+
+## Step 4 outcome conditions
+
+1. Every command writes through `claimsWrite` with the call's workspace, client and actor kind (`claimscommands.go:128`). The seed uses `claimsWrite` too.
+2. Trust-hold rows (`trusthold.go:394`): record and approve are refused as changes; withdraw is allowed as a pending reduction. The total is 391 (`trust_hold_test.go:133`).
+3. The revision text is bounded at 4,096 bytes, 100 components and 512 instance and rule entries (`claimsterms.go:148`). `TestTheRevisionShapeIsBoundedBelowTheRecordMaximum` encodes the widest accepted revision with 128-byte identifiers and a 2,000-byte rationale and shows it below 32 KiB, well under `claimsRecordMax`.
+4. The reserve is the larger of `claims_journal_reserve_mib` and the holds share (`claims_holds / claims_workspaces`) times the largest reserve-eligible record (release or reversal cancellation, 12,640 bytes) plus line overhead (`claimssettings.go:81`); start is refused when it does not fit (`claimssettings.go:89`). At the defaults the reserve is about 129 MB within the 256 MiB journal. `claimsjournal.go:177` uses it. Test: `TestTheReserveIsSizedFromTheHoldsShare`.
+5. Approval compares the approver with the stored author and answers `self_approval_denied` (`claimscommands.go:163`); the module refuses it again. The approval also rechecks that the author still holds `author_claim_routes` (`prerequisite_failed`, field `author_revoked`, `claimscommands.go:170`). Withdrawal compares with the stored author (`claimscommands.go:153`).
+6. Error map (`claimscommands.go:76`): `ErrJournal`, an unusable registry and any unknown error give 503 `dependency_unavailable`; `ErrNotRecorded` and `ErrLimit` give `prerequisite_failed`; `errClaimsDenied` gives `permission_denied`; stored state gives `invalid_stage`. Tests: `TestClaimsErrorsMapToTheirRefusals`, `TestAFullJournalRefusesARevisionAsAPrerequisite`.
+7. Deferred to 5b.
+
+Step 4 "Conditions for step 5": the commands write only the claims journal and read the contract terms under the domain lock, so no second journal order or clock is involved.
+
+## Decisions and deviations
+
+- **Staleness by re-derivation.** The claims revision record does not carry the terms revision number, so staleness compares path, kind and billability per component with the latest terms. A terms change that alters nothing relevant to claims does not make a revision stale.
+- **Trust hold.** Revision approval is refused during a hold because it adds billing capability, following step 4 outcome condition 2. This is narrower than design §4.4, which allows approvals.
+- **Approval digest.** Approval requires the `digest` field; a mismatch is `evidence_stale`.
+- **Not found.** The command framework answers an unknown contract and a contract outside the session workspace with the same `permission_denied` body.
+- **Seed once.** The seed records and approves revision 1 only when the contract has none, and approves a recorded but unapproved one. A later boot after a terms change therefore leaves the journal unchanged instead of failing on a different derivation (`TestRestartKeepsPendingAndDecidedTermsProposals` found this).
+- **Seed interval.** Seeded revisions cover 2026-01-01 to 2028-01-01, one instance `main` per component, all on the platform route.
+- **Scoped exceptions.** `modules/claims` (decision 1); `claimssettings.go` (decision 4); `claimsjournal.go` (the op kind and the reserve line); `admin.go` (the registration line); `inputauthorityimpact.go` (the pending-revision proposal store, required by `TestProposalStoresCoverEveryProposingNamespace`; `stageProposalStores` is unchanged); `claimsjournal_test.go` (the seed adds records, so the every-kind world adds a withdrawal, damage cases skip seed records, and the workspace-limit case uses two workspaces).
+
+## Executed checks
+
+- gofmt, `go vet` and `GOOS=linux GOARCH=386 go vet` on `apps/api/server` and `modules/claims`: clean.
+- `go test -race -count=1 ./modules/claims/...`: pass.
+- `go test -race -count=1 -timeout 60m -run 'Claims|Hold|Seed|Explain|Golden|…'` with the new tests and the guard set (`ProposalStores`, `TestSourceRules`, `TestOneServerClock`, `TestIntegrationActorsAndEffectsAreConfined`, `TestGrantChangesHaveFixedCallSites`, `TestExplainInstallation`): pass. The new tests, the claims journal tests and the contract terms restart tests were run again under `-race` after the last corrections: pass.
+- Full `go test ./apps/api/server` (no `-race`): only `TestASealedChargeBundleKeepsItsBytesAndReproducesAfterTheTargetChange` fails, and it fails the same way on `origin/main` a252f1a2 without this change. The two contract terms restart tests failed before the seed-once correction and pass after it.
+- `git diff --check`: clean. No source file exceeds 1,500 lines; the largest touched is `claimsjournal_test.go` at 671.
+
+## Mutation check
+
+25 mutants, run with `-timeout 60s -p 1`.
+
+- **Killed: 24.** The author, digest, revoked-author and terms checks of approval; the withdrawal author check; the record-time agreement check; the seed approval; the error map for `ErrNotRecorded`; the pending tally; the path, kind-presence and billability parts of agreement; the rule-twice, approved-policy and entry-count bounds; the approved-only and latest-terms parts of the current-terms check; both parts of the reserve sizing; the trust-hold row for approval; the withdrawn read state; the module author check, the withdrawn-approval refusal and the withdrawn-and-approved verification.
+- Three were killed only after the tests were strengthened: path disagreement alone (the "another path" case no longer also changes billability), a pending revision covering an otherwise uncovered interval, and a corrupted state both withdrawn and approved (new `restore_test.go` case).
+- **Survived: 1, equivalent.** Removing the seed's skip of an approved revision 1: the seed then approves it again, which returns the stored view and writes nothing.
+
+## Not verified
+
+- No independent financial, tenant or public-contract review of 5a yet.
+- Billing use of `claimsTermsCurrent` is step 6a; only its unit behaviour is tested here.
+- No real billing input was used. Every fixture is synthetic.
+
+## Step 5a review outcome
+
+Independent financial, tenant and public-contract review of 08b673b4: **APPROVE WITH CONDITIONS**. Root decided to apply every finding before the step closes.
+
+- **P2-1 (fixed).** The rule lookup read the pricing registry without its usable gate. `claimsKnownRules` now refuses when `!s.pricingUsable()` (`claimsterms.go:130`), so the command answers 503 `dependency_unavailable`. `TestTheRuleMapNamesKnownRulesOnce` fails the pricing journal and records a revision with a rule.
+- **P2-2 (fixed).** Approval did not recheck the rule map. Approval of a pending revision now runs `claimsRulesKnown` against the stored revision (`claimscommands.go:176`). The same test revokes the policy after recording and shows approval refused `invalid_request` with field `rules`.
+- **P3-1 (fixed).** The reserve is sized from the largest reserve-eligible record, `claimsReserveRecord` = 12,640 bytes (the reversal cancellation; `claimssettings.go:17`, `claimssettings.go:82`). `TestTheLargestClaimsRecordsArePinnedAndFit` asserts the constant equals the largest of the release and reversal cancellation records.
+- **P3-2 (fixed).** Approval checks `WithdrawnBy` before the terms check, so a withdrawn revision under moved terms answers `invalid_stage` (`claimscommands.go:167`). Test: `TestOnlyTheAuthorWithdrawsAPendingRevision`.
+- **P3-3 (fixed).** The seed leaves an approved or withdrawn revision 1 alone (`claimscommands.go:218`). It approves a pending revision 1 only when it still agrees with the terms; otherwise it leaves it pending (`claimscommands.go:220`). The boot succeeds in each case. `TestTheSeedLeavesAWithdrawnOrStaleFirstRevisionAlone` boots from forged journals with a withdrawn, a stale pending and a pending revision 1. In live operation both states need a boot that recorded revision 1 but did not approve it, then a terms change or a withdrawal by the author.
+- **Checked items.** The review result handed to root named the findings above and no other blocking items; the reviewer's full list of checked items was not passed to this record and is not restated here.
+
+Corrections after the review: gofmt, `go vet` (also `GOOS=linux GOARCH=386`) and `git diff --check` are clean. Six mutants on the new checks were all killed: the pricing gate, the approval rule recheck, the withdrawn-first order, the seed's withdrawn skip, the seed's stale skip, and the reserve record size. The targeted `-race` run with the guard set passes.
+
+Conditions:
+
+1. **6a.** `claimsTermsCurrent` does not recheck the rule map. A policy revoked after approval is not caught by the P2-2 approval check, so 6a must recheck the rule map on the billing path (in `claimsTermsCurrent` or beside it) before a mapped rule prices a claim.
+2. **6b.** The erpledger live-submission guard is in place before release is reachable from any billing path.
+3. **Multi-workspace.** Before `claims_workspaces > 1` is served, size the reserve across all workspaces rather than per workspace share.
+4. **5b.** Bound or page the holds, externals and coverage reads.
+
+## Step 5a root acceptance
+
+Root verified P2-1 (`pricingUsable` gate in `claimsKnownRules`) and P2-2 (rule-map recheck at approval) against the reviewer's exact corrections and accepted P3. The reviewer's checked items: staleness by re-derivation is conservative (an added component is unclaimable, a removed component or a seller, customer, issuer or payment-responsibility change re-derives); trust-hold rows; identical not-found for unknown and foreign contracts; the two-person rule against the stored author with the `author_revoked` recheck; author-only, pending-only, idempotent withdrawal verified and replayed; the shape bound and error map; the pending-revision proposal store; the reserve as a priority band.

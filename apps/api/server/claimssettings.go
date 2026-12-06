@@ -14,6 +14,7 @@ const (
 	claimsRevisions     = 100
 	claimsComponents    = 100
 	claimsBatchMax      = 250
+	claimsReserveRecord = 12640
 )
 
 var claimsSettings = []AccessSetting{
@@ -38,8 +39,8 @@ var claimsNotes = map[string]string{
 	"claims_holds":               "; divided equally among claims_workspaces; start is refused when lowered below what the claims journal holds",
 	"claims_dismissals":          "; divided equally among claims_workspaces; start is refused when lowered below what the claims journal holds",
 	"claims_workspaces":          "; each workspace receives an equal share of applications, sources, holds and dismissals, so start is refused above the smallest of them; start is refused when lowered below what the claims journal holds",
-	"claims_journal_mib":         "; start is refused unless claims_journal_reserve_mib, one record of 1 MiB and 1.25 MiB for settings records fit within it; the whole claims journal is replayed at start, so this bounds restart time",
-	"claims_journal_reserve_mib": "; ordinary claims records stop this many MiB before claims_journal_mib; releases and reversal cancellations may use it",
+	"claims_journal_mib":         "; start is refused unless the reserve, one record of 1 MiB and 1.25 MiB for settings records fit within it; the whole claims journal is replayed at start, so this bounds restart time",
+	"claims_journal_reserve_mib": "; ordinary claims records stop this many MiB before claims_journal_mib, or more when the holds share of claims_holds times the largest release or reversal cancellation record is larger; releases and reversal cancellations may use it",
 }
 
 type claimsJournalSettings struct {
@@ -77,11 +78,15 @@ func (s AccessSettings) claimsJournalSettings() claimsJournalSettings {
 		JournalMiB: s.ClaimsJournalMiB, ReserveMiB: s.ClaimsJournalReserveMiB}
 }
 
+func (s AccessSettings) claimsReserveBytes() int64 {
+	return max(int64(s.ClaimsJournalReserveMiB)*mib, int64(s.ClaimsHolds/max(s.ClaimsWorkspaces, 1))*(claimsReserveRecord+claimsLineOverhead))
+}
+
 func (s AccessSettings) claimsError() string {
 	switch {
 	case s.ClaimsWorkspaces > min(s.ClaimsApplications, s.ClaimsSources, s.ClaimsHolds, s.ClaimsDismissals):
 		return "claims_workspaces"
-	case int64(s.ClaimsJournalReserveMiB)*mib+claimsRecordMax+claimsLineOverhead+claimsFixedBytes > int64(s.ClaimsJournalMiB)*mib:
+	case s.claimsReserveBytes()+claimsRecordMax+claimsLineOverhead+claimsFixedBytes > int64(s.ClaimsJournalMiB)*mib:
 		return "claims_journal_mib"
 	}
 	return ""

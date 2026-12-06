@@ -19,6 +19,7 @@ type jobTaskRow struct {
 	Repeatable bool   `json:"repeatable"`
 	Open       bool   `json:"open"`
 	Code       string `json:"code,omitempty"`
+	Outcome    string `json:"outcome,omitempty"`
 	NotBefore  string `json:"not_before,omitempty"`
 	Expiry     string `json:"lease_expiry,omitempty"`
 }
@@ -69,8 +70,12 @@ func (s *Server) jobBody(v jobs.JobView, k jobKind, log []jobs.Transition, reten
 		body.Counts[string(state)] = v.Counts[state]
 	}
 	for _, t := range v.Tasks {
-		body.Tasks = append(body.Tasks, jobTaskRow{ID: t.ID, State: string(t.State), Attempts: t.Attempts, Repeatable: t.Repeatable, Open: t.Open, Code: t.Code,
-			NotBefore: stampIf(t.NotBefore), Expiry: stampIf(t.Expiry)})
+		row := jobTaskRow{ID: t.ID, State: string(t.State), Attempts: t.Attempts, Repeatable: t.Repeatable, Open: t.Open, Code: t.Code,
+			NotBefore: stampIf(t.NotBefore), Expiry: stampIf(t.Expiry)}
+		if k.outcomes {
+			row.Outcome = t.Checkpoint
+		}
+		body.Tasks = append(body.Tasks, row)
 	}
 	for _, t := range log {
 		body.Transitions = append(body.Transitions, jobTransitionRow{Revision: t.Revision, At: stamp(t.At), Task: t.Task, Event: string(t.Event), State: string(t.State)})
@@ -128,7 +133,7 @@ func (s *Server) jobReadPath() map[string]any {
 	return map[string]any{"get": map[string]any{"operationId": "jobs.read", "parameters": []any{map[string]any{"name": "id", "in": "path", "required": true, "schema": map[string]any{"type": "string"}}},
 		"x-admission": []string{string(gate.AdministerInstallation)}, "x-kind-actions": actions, "x-kinds": kinds,
 		"x-never": []string{"token", "worker", "input", "checkpoint"}, "x-scope": "the caller's workspace only; another workspace's job or a missing job is 404",
-		"responses": map[string]any{"200": map[string]any{"description": "state, reason, counts, unknown tasks, overdue leases, age against the queue delay target, retention, tasks and transitions"},
+		"responses": map[string]any{"200": map[string]any{"description": "state, reason, counts, unknown tasks, overdue leases, age against the queue delay target, retention, tasks and transitions; fx_recheck tasks are named by their snapshot and carry the outcome cleared, stale or skipped"},
 			"401": readCodes(readError(commands.Unauthenticated), string(commands.Unauthenticated)),
 			"403": readCodes(readError(commands.PermissionDenied), CodeCSRF, string(commands.PermissionDenied)),
 			"404": readCodes(readError(commands.UnsupportedCommand), string(commands.UnsupportedCommand)),

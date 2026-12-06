@@ -90,7 +90,8 @@ func (c chargeRater) Rate(result []byte, rows []normalize.OutRow, bound evidence
 	if err := json.Unmarshal(result, &envelope); err != nil {
 		return nil, err
 	}
-	if envelope.Input.FX != nil || envelope.FXResult != nil || (envelope.Schema == chargeFormulaSchema || len(envelope.Input.Formulas) > 0) && envelope.Schema != candidateSchema(envelope.Input) {
+	labelled := envelope.Schema == chargeFormulaSchema || len(envelope.Input.Formulas) > 0 || envelope.Schema == chargeFXSchema || envelope.Input.FX != nil
+	if (envelope.Input.FX == nil) != (envelope.FXResult == nil) || labelled && envelope.Schema != candidateSchema(envelope.Input) {
 		return nil, errCandidateInvalid
 	}
 	profile, err := evidencelink.EncodeProfile(envelope.Input.Profile)
@@ -127,7 +128,16 @@ func (c chargeRater) Rate(result []byte, rows []normalize.OutRow, bound evidence
 	if err != nil {
 		return nil, err
 	}
-	return json.Marshal(chargeEnvelope{Schema: envelope.Schema, Input: envelope.Input, Result: rated})
+	var converted *fxCaptureResult
+	if envelope.Input.FX != nil {
+		if c.candidates == nil || c.candidates.fx == nil {
+			return nil, errCandidateInvalid
+		}
+		if converted, err = c.candidates.fx.recorded(envelope.Input, rated); err != nil {
+			return nil, err
+		}
+	}
+	return json.Marshal(chargeEnvelope{Schema: envelope.Schema, Input: envelope.Input, Result: rated, FXResult: converted})
 }
 
 type evidenceRestrictions interface {

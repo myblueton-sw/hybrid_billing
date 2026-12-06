@@ -34,6 +34,7 @@ type jobKind struct {
 	startedBy  string
 	keyedInput bool
 	scheduled  bool
+	outcomes   bool
 }
 
 func jobKindTable() map[string]jobKind {

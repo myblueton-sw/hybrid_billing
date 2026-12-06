@@ -152,12 +152,7 @@ func (p *normalizedCharges) captureBillingLocked(policies *pricingpolicy.Registr
 		return chargeCandidate{}, err
 	}
 	if use != nil {
-		period := rating.Period{From: b.From, To: last.AddDate(0, 0, 1).Format(time.DateOnly)}
-		input.Period, input.Binding = &period, use
-		if template := approved.Proposal.Template; template != nil {
-			copied := *template
-			input.Template = &copied
-		}
+		billingMembers(&input, use, approved, last)
 		switch {
 		case len(policyFormulaRefs(input.Policy)) > 0:
 			return chargeCandidate{}, billingRefused(billingFormula)

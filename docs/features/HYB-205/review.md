@@ -4,7 +4,7 @@ title: HYB-205 review and verification record
 description: Records the verification of HYB-205 step 1, netting of the lines of one usage in modules/rating before rating, with literal tests, property tests, server runs and hand mutants; later steps append their own sections.
 status: draft
 ticket: HYB-205
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [HYB-205, W-16, rating]
 sources:
   - resource: design.md
@@ -1212,3 +1212,119 @@ The independent review returned CHANGES REQUIRED with two blocking findings. Bot
 ## Step 8a re-review outcome
 
 Bounded independent re-review of aa1d4d47: APPROVE. P1 (R23 on the legacy command path after the formula and FX bindings, seeds not exempt), the root option (1) rule with its backstop (a cleared stale snapshot makes the FX binding ambiguous; overlapping live links are refused, so two live candidates share one financial target and request supersession keeps one current), the 9b correction exemption (workspace-scoped, limited to the corrected request's candidate and sibling corrections) and P2 are sound, and the test edits weaken no assertion. Conditions: a future retire or revoke command brings its own R23 tests; if snapshot or link rules ever allow overlapping windows with different targets for one contract, `financial_charge.request` adds an R23 `live` recheck.
+
+# Step 8b. Billing use of candidate v10 and the claim projection
+
+## Change
+
+- **Seal** (`formulacandidate.go:166`). `sealable` accepts v10 under its own label, only through `chargeCandidates.billing` (`approvalproducer.go:103`, wired in `candidateseed.go:46`). The check is `billingEnvelope` (`financialsubject.go:88`):
+  - it rebinds by the recorded policy version: `CheckEvidence` over the candidate period, the same digest, proposal and approval (`sameVersion`, `:84`), and the same template;
+  - the mapping in force for the period must be the recorded link reference;
+  - it re-rates the recorded input with `RateIn` and compares the v10 envelope byte for byte.
+
+  Like `formulaEnvelope` and `fxEnvelope`, a v10 candidate enters `sealable` only after rebind, re-rate and byte comparison. Issuance goes through `sealedResult` unchanged (`financialissuancesource.go:72` compares the sealed label with the envelope schema). `preservationseal.go` and `financialissuancesource.go` needed no edit.
+- **Charge subject** (`financialsubject.go:161`, `:189`, `:210`).
+  - `financialEvidenceLocked` admits `hb_charge_candidate_v10`.
+  - A v10 candidate's evidence is rebuilt by `billingEvidenceLocked` (`:64`). It checks the recorded version (`sameVersion`) and reads the recorded mapping record. `billingCapture` then rederives the binding use: the link, the mapping in force, R12, R23, `Sellable`, the quanta and the template.
+  - The v10 members are restored on the rebuilt input by `billingMembers` (`:55`), which capture now shares (`candidatepricing.go:155`).
+  - A superseded version re-rates only while the period lies inside its shortened window. A revoked version always answers `errCandidateConflict`.
+- **Rate** (`evidencerestrict.go:93`). `chargeRater.Rate` treats a v10 envelope or v10 input as labelled. It refuses it like the v8 and v9 labels, so a v10 candidate is never re-rendered as v7.
+- **Formula impact** (`formulaimpactrun.go:163`). `rateUnderImpact` rates with `RateIn` and the recorded period when the input carries one, as capture does.
+- **Claim projection** (`candidateread.go`).
+  - The candidate detail gains `not_sold` and `claimable` (`:115`, `:116`), filled by `candidateClaimable` (`:195`, called at `:457`).
+  - Its rows carry the HYB-215 4.2 members.
+  - Component and instance come from the first approved claims revision covering the period (`claimRuleScopes`, `:161`). A rule bound by none or by two components is `unmapped`.
+  - The OpenAPI description of the candidate read names both arrays (`:476`).
+
+## Conditions
+
+| Condition | Where |
+| --- | --- |
+| Design 7.5 and step row 8b: re-rating paths including `formulaimpactrun.go` | `formulaimpactrun.go:163`; `TestTheFormulaImpactRatesAV10InputLikeCapture` |
+| Charge subject, issuance source and seal accept v10 | `financialsubject.go:161`, `:189`, `:210`; `formulacandidate.go:166`; `TestAV10ChargeSealsUnderItsLabelAndReRatesByTheRecordedVersion`, `TestAV10ChargeReachesTheIssuanceSourceInItsSourceCurrency` |
+| Re-rating by the recorded version inside the shortened window; outside, `errCandidateConflict`; revoked, always `errCandidateConflict` | `financialsubject.go:64`, `:84`, `:88`; first test above (successor from 2027-01-01: December re-rates and seals, January answers `errCandidateConflict`; revocation answers `errCandidateConflict` and is not sealable) |
+| HYB-207 step 10: v10 enters `sealable` only through rebind, re-rate and byte comparison, under its own label; `Rate` refuses other labels | `financialsubject.go:88`; `evidencerestrict.go:93`; `TestTheV10SealAndRateRefuseEveryOtherShape` (a v10 input under the v7, v8 and v9 labels, a re-rating that differs from the bytes, a mapping version not in force, no wiring, an unusable pricing journal; `Rate` refuses a v10 input under a v7 or empty label and a v7 input under the v10 label) |
+| HYB-207 step 10: issuance through `sealedResult`, positive case and stale after the final approval | `financialissuancesource.go:72` (unchanged); `TestAV10ChargeReachesTheIssuanceSourceInItsSourceCurrency`, `TestAPolicyChangeAfterTheFinalApprovalRefusesTheV10IssuanceSource` (`evidence_stale`) |
+| 8a D4: the step 10 screens can show `billingRefusal.reasons` | Not added in 8b; see decision 1 |
+| HYB-209 9d: converted document path | v10 is unconverted: capture refuses FX with v10 (`fx_with_v10`), so a v10 candidate keeps the source-currency document path. The issuance test reads net `15.00` USD |
+| HYB-215 4.2 `claimable[]` members and row rules | `candidateread.go:195`; `TestTheClaimProjectionFollowsTheRowRules`, `TestTheCandidateDetailCarriesTheClaimProjection` |
+| Another workspace's candidate is not found | `TestTheCandidateDetailCarriesTheClaimProjection`: the same 404 as a missing candidate; another workspace's rule map is never applied |
+
+Row rules, with references in `candidateread.go`:
+
+- Usage rows (`:242`) are one per `csp_usage` or `licence` line with a `rated` or `passed_at_cost` charge. They use `source` mode, the row identifier `usage:<line>`, and the line's currency. Quantity and amount are the net values including netted members. `cap_quantity` and `cap_amount` equal them.
+- The fingerprint (`:256`) is a normalized digest of provider, account scope, period, class, SKU, service and usage.
+- Covered, basis and not-sold lines (`:213` to `:219`) and netted absorbed lines produce no row.
+- A negative net cost marks the row as `credit` and `unmapped` (`:262`, `:263`).
+- Rule-level rows have the identifier `rule:<rule>`, use `interval` mode, the instance `<instance>.rule`, quantity 1, and the result currency.
+  - A row appears for every rule with rule-level terms (flat, basis fee, minimum, maximum, discounts; `claimRuleLevel`, `:191`) or with a charge outside usage rows. Fee lines (`service_fee`, `other`) count toward their rule (`:268`).
+  - The amount is signed, and `credit` is set when it is negative.
+  - Rows follow policy order, then extra rules in sorted order. A rule with no charge in the period carries `0`.
+
+HYB-215 step 6a depends on 8b for `candidateread.go` (`claimable[]`) and the `financialsubject.go` read (HYB-215 design, section 8). 8b emits the 4.2 members and leaves judgment, reservation and deterministic identifiers across restart to 6a.
+
+## Decisions for the reviewer
+
+1. D4: no read or prepare belongs naturally in 8b. A refused capture creates no candidate, so there is nothing for the candidate read to carry. A capture prepare (dry run) returning the reasons, or a `reasons` field in the `prerequisite_failed` body, belongs to step 10 or a follow-up ticket. The condition stays open for the step 10 screens.
+2. The v10 evidence rebuild for the charge subject rederives the binding use through `billingCapture`. The seal and issuance check (`billingEnvelope`) does not repeat R23 and the link checks. It rebinds by the recorded version, checks the mapping reference in force and the template, and compares the re-rated bytes. R23 and the link are capture-time and approval-time facts that the subject check repeats.
+3. `sameVersion` compares the digest, proposal and approval, not `State` and `Until`. Inside its shortened window, a superseded record differs from the recorded record only in those two fields.
+4. The claim projection is emitted for every candidate schema, not only v10, because the 4.2 rows follow from the rating result. The period of a pre-v10 candidate is `From` to `To` plus one day.
+5. Charge approval and ERP final preparation are reached through the existing paths once the subject and seal accept v10, with no changes to their files.
+
+## Files outside the 8b list
+
+These are minimal edits, needed to wire the v10 check:
+- `approvalproducer.go`: the `billing` field of `chargeCandidates` (`:103`);
+- `formulacandidate.go`: the v10 case of `sealable` (`:166`);
+- `candidateseed.go`: wiring `billingEnvelope` (`:46`);
+- `candidatepricing.go`: capture uses the shared `billingMembers` (`:155`), with no change in behavior;
+- `approvalproducer.go`: `candidateAmount` and `candidateAmountAdd` (`:545`, `:557`). The source rules allow the `decimal` import only in listed files, so the claim projection's exact sums live here rather than widening the allowlist to `candidateread.go`.
+
+Tests:
+- `candidatebilling_http_test.go`: the 8a assertion that the subject refuses v10 is reversed;
+- new `candidatebillinguse_test.go`.
+
+## Validation
+
+On macOS, at the 8b revision rebased on `f106819e`:
+- `gofmt -l` is clean; `go vet ./apps/api/...` and `GOOS=linux GOARCH=386 go vet ./apps/api/server` pass.
+- First `-race -count=1 -timeout 60m` run, over the billing, capture, candidate, pricing, seal, issuance, formula, FX, subject, document, approval, correction, claim, OpenAPI, impact, evidence, ERP and final tests:
+  - the only failure was the known `TestASealedChargeBundleKeepsItsBytesAndReproducesAfterTheTargetChange` (HYB-477);
+  - the guard set failed `TestSourceRules` on the `decimal` import in `candidateread.go`. The fix moves the arithmetic into `approvalproducer.go`, which is in the allowlist (see files outside the list).
+- Second `-race -count=1` run, after that fix and the added rule-level and foreign-map assertions: the candidate, billing, v10, claim, impact and OpenAPI tests, together with the guard set (`TestProposalStoresCoverEveryProposingNamespace`, `TestOneServerClock`, `TestIntegrationActorsAndEffectsAreConfined`, `TestGrantChangesHaveFixedCallSites`, `SourceRules`), pass.
+
+## Hand mutants
+
+28 mutants were applied one at a time and restored (`-timeout 60s -p 1`; the script lived in the author's scratchpad and was deleted). All 28 were killed. They covered:
+- the v10 case of `sealable` (forced true, forced false);
+- each `billingEnvelope` term: version, template, mapping reference in force, byte comparison;
+- `sameVersion` in the evidence rebuild, and its digest and approval terms;
+- the subject's v10 schema admission and the member restore;
+- both `Rate` label terms and the impact `RateIn`;
+- the claim projection: the covered, basis and not-sold skips; the credit `unmapped` state; the usage and rule-level sign; the `.rule` suffix; fee-line routing; the flat term of `claimRuleLevel`; the exactly-once mapping count; the approver requirement; netted members; duplicate usage lines; rule-level rows without charges.
+
+## Not verified
+
+- the full server suite;
+- operating systems other than macOS (linux/386 is vetted, not tested);
+- step 9 examples and step 10 QA;
+- independent review.
+
+## Residuals
+
+- D4 refusal reasons remain invisible to the screens (decision 1).
+- 7a and 7b residuals that the 8b row did not cover (the settings reservation hardening, paging of detail versions and links) remain open.
+- Claimable rows are provisional until HYB-215 step 6a judges and reserves them; identifiers across restart are 6a's.
+
+## Step 8b review outcome
+
+Independent financial, tenant and public-contract review of 463ad402: APPROVE WITH CONDITIONS. Decisions 2 (no R23 or link recheck at seal and issuance, because approval rebuilds through `billingCapture` and issuance calls `sealable` again) and 3 (`sameVersion` ignores State and Until, because `CheckEvidence` refuses revoked versions and periods past a superseded version's end) are sound; the claim projection is tenant-safe and its signs and netting are correct; `claimable` for older schemas is additive.
+
+P2 applied by root: `claimRuleScopes` maps nothing while the claims journal is not usable, so every row reads `unmapped`, tested with a failed journal and a mutant removing the gate (killed).
+
+| Condition | Step | Requirement |
+| --- | --- | --- |
+| R1 | HYB-215 6a | Capture uses `claimsTermsCurrent` and the R1 approver rule; the projection is never reservation input without that check |
+| R2 | before corrections are wired | A non-FX correction recapture of a sealed v10 month is refused by R23; exempt `corrects` captures for v10 as in HYB-209 9b, or record the residual |
+| R3 | when templates gain windows | A v10 impact rerun crossing a template window gets its own test |
+| D4 | HYB-481 step 5 | Capture refusal reasons reach the screens through a prepare or the `prerequisite_failed` body |

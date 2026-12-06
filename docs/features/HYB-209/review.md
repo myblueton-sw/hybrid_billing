@@ -899,3 +899,171 @@ Independent financial, tenant, public-contract and DBA review of the 8b wip comm
 ## Step 8b seal re-review outcome
 
 Bounded independent re-review of the seal change (781d19c8): APPROVE, no correction. The schema check is the first statement of `prepareSeal`, before the reconciliation mark, the bundle and the decision, so a refused v8 or v9 envelope writes nothing and leaves the request pending with `evidence_stale`. Refusing v8 is the fail-closed fix: no approval or decision test uses a formula envelope and issuance accepts only v7. The v8 seal label belongs to HYB-207 step 10 and the v9 label to HYB-209 step 9 S1. The `-race` set on Preservation, Seal, Issuance, Financial, FX, Recheck, Evidence, Formula and Charge had zero data races and one failure, `TestASealedChargeBundleKeepsItsBytesAndReproducesAfterTheTargetChange`, which fails identically on main because its `engine=` digest depends on the build toolchain; it is tracked as HYB-477 and is not counted as passing. After the rebase onto HYB-205 step 7a, root ran the FX, recheck, seal, pricing, policy, capture and candidate tests without `-race`: every test passed except that same HYB-477 test.
+
+## Step 9 split
+
+The coordinator and root approved this split on 2026-12-05. Each part is one branch and one PR from `origin/main`. Step 9 as one change was estimated at 2,300 to 2,900 lines, well above the design's 900 and the 1,500-line threshold. Design 7.5 gives no step 9 file list, so the lists below are the allowed files. Anything else must be a minimal change, justified in this file.
+
+| Part | Content | Allowed files (all under `apps/api/server` unless noted) | Review class |
+| --- | --- | --- | --- |
+| 9a | v9 downstream: `fxEnvelope` and v9 in `sealable` with its own label, issuance through `sealedResult`, `Rate` guarded by label and re-rendering by the recorded snapshot, 8b S1 to S4 | `fxcapture.go`, `fxrecheck.go`, `fxreads.go`, `formulacandidate.go` (`sealable`) or a new `fxseal.go`, `preservationseal.go`, `evidencerestrict.go`, `financialissuancesource.go`, their tests, this file | financial, public contract |
+| 9b | Correction rate (design 4.6) | correction capture and FX binding files, their tests, this file | financial, tenant |
+| 9c | Accounting snapshots and posting intents (design 4.7): `fx_books_currency`, `fx.posting_record`, the posting intent journal record and its pins, `/fx/postings`, command, hold and right pins, and the no-network scan | FX settings, commands, journal and reads files, their tests, this file | financial, tenant, public contract |
+
+**Root decisions for 9b, recorded 2026-12-05.**
+
+1. **Where FX state lives.** A correction capture names the superseded charge request. It rebinds to that request's recorded snapshot under `use=correction`, even when the snapshot is stale or withdrawn. There is no new document type.
+2. **Reversal negation** belongs to the issuance-change work, not to step 9, because the server has no credit-note construct. 9b implements the correction rate only. Every reversal or net-zero condition from the step 4 outcome stays refused with `prerequisite_failed` until credit notes are wired, and is listed as a residual. This matches HYB-213's `issuance_unwired`.
+
+## Step 9a: v9 downstream, seal label, re-render and the 8b conditions
+
+### One verified path for v9
+
+- **`fxEnvelope`** (`apps/api/server/fxseal.go:9`) mirrors HYB-207's `formulaEnvelope`:
+  - it requires a recorded FX binding and `candidateSchema(in)` v9;
+  - it requires `fxCandidateUsable` (`:13`, through the new `candidateFX.current`, `fxcapture.go:100`);
+  - it rebinds with `bind`, and the binding must equal the recorded one (`:16`);
+  - it re-rates and reconverts with `use=billing`;
+  - the re-encoded `chargeEnvelope{v9, in, result, FXResult}` must equal the stored bytes (`:29`).
+- **`sealable`** gains the v9 case (`formulacandidate.go:164`). The seal stores the result item under the envelope's own label, `hb_charge_candidate_v9`, through the existing `labelled.Schema` path. v7 and v8 are unchanged.
+- **Issuance** shares `sealable` and HYB-207's `sealedResult` without change. A v9 charge passes the issuance gate only through `fxEnvelope` and a sealed result item labelled v9.
+
+### Re-render by the recorded snapshot (decision)
+
+- **`Rate`** (`evidencerestrict.go:93`) refuses in two cases:
+  - an FX binding without an FX result, or an FX result without a binding;
+  - a formula or FX input under any label other than its own schema (v8 or v9).
+- **Recorded conversion.** For v9 it re-rates and then converts through `candidateFX.recorded` (`evidencerestrict.go:136`, `fxcapture.go:157`), never through a rebind.
+  - `recorded` converts the recorded snapshot under `use=correction` (`fxcapture.go:179`).
+  - It checks the recorded digest and content digest, the snapshot holding the need, and the unapproved-feed rule. The module admits any snapshot that was once released (`admits`, `modules/fx/convert.go`).
+  - The `Use` member is then reset to `billing` (`:162`). `ConvertCharges` maps both uses to the `billing` purpose, so the converted figures are identical, and the reset makes the bytes reproduce the stored billing envelope.
+- **Why no rebind.** A sealed bundle is historical evidence. After its snapshot is withdrawn or stale it must still reproduce, as with HYB-207 v8 re-render by the recorded revision.
+- **Still refused:** a failed FX journal, a missing FX registry or another workspace.
+
+### Issuance chain test: not built; a v9 document is refused before issuance
+
+The v9 issuance chain test (positive case, and withdrawal after final approval) cannot be built on the current code. The document and ERP layer itemizes a candidate from its source-currency rating result:
+
+- `documentCandidateShape` (`financialdocument.go:159`, `:168`, `:177`) requires `result.Currency`, `result.Total` and each line currency to equal the charge subject, which for v9 is the converted target currency and total.
+- A v9 charge is therefore refused at the document (`errCandidateInvalid`) and never reaches the final approval or issuance.
+- `TestAV9ChargeStopsAtTheDocumentBeforeIssuance` pins this fail-closed behaviour.
+
+Making the document converted-aware is a financial design decision, not a minimal change: choose which line amounts are itemized (converted amounts, fees, or the per-group `Total`) and how the COM08 amount and fee differences appear when the rounded lines do not sum to the group total. Proposed owner: a follow-up step before HYB-209 step 10 screens, with the two issuance chain cases as its acceptance. Until then the issuance gate's v9 path is verified at the seal and by `sealable`.
+
+### S2 to S4
+
+- **S2.** The `/fx/snapshots/{id}` read contract (`fxreads.go:238`) states:
+  - `bound_candidates` carry a state label `current`, `awaiting_reapproval` or `would_differ`;
+  - `would_differ` only labels an approved candidate whose snapshot is no longer released with the recorded digests;
+  - no amount difference is computed.
+- **S3, job read.**
+  - Recheck tasks are named by their snapshot (`fxrecheck.go:105`).
+  - The job read shows a task `outcome` (`cleared`, `stale` or `skipped`) for kinds that opt in (`jobKind.outcomes`, `jobcmds.go:37`; `jobread.go:75`). Only `fx_recheck` opts in, so the checkpoints of other kinds stay unpublished.
+  - `jobread.go` and `jobcmds.go` are outside the 9a list. This is the minimal change that puts the outcome into the job read.
+- **S3, hold.** The snapshot read gains `recheck` for a `recheck_pending` snapshot (`fxRecheckOf`, `fxrecheck.go:251`). It shows the job and the task state, and the hold `recheck_not_running` when no live pending or leased task covers the snapshot.
+- **S4.** `TestBoundCandidatesAndACaptureAtTheTwoHundredFiftySubjectSet` uses one command-captured v9 candidate and 249 copies of its real input and result. On this Mac:
+  - `fxBoundCandidates` over 250 took 32 ms;
+  - one further capture with the 250 present took 1.4 ms.
+
+  Neither is a concern under the domain lock.
+
+### Tests
+
+All in `apps/api/server/fxseal_test.go` unless noted.
+
+- **`TestAV9ChargeSealsUnderItsLabelAndReproducesByTheRecordedSnapshot`:**
+  - the real request and approval seal one result item labelled v9, with bytes equal to the candidate envelope;
+  - `sealedResult` answers v9;
+  - the bundle reproduces, and still reproduces after the snapshot is withdrawn;
+  - without the FX registry it does not reproduce;
+  - `Rate` refuses the v7 and v8 labels, a result without a binding, and a binding without a result.
+- **`TestTheSealAcceptsAV9EnvelopeOnlyWhenTheCurrentSnapshotReproducesItsBytes`:**
+  - the recorded envelope is accepted;
+  - refused: the v7, v8, v10 and empty labels, a changed converted total, a trailing byte, another recorded digest, no binding, no FX registry, and a withdrawn snapshot;
+  - a decision after withdrawal is `evidence_stale` and writes no bundle.
+- **`TestAV9ChargeStopsAtTheDocumentBeforeIssuance`:** see above.
+- **`TestARecheckShowsItsSnapshotAndOutcomeAndAHoldWhileNoTaskRuns`:**
+  - with no job, the read shows the hold;
+  - once scheduled, it shows a pending task and no hold;
+  - after the clear, there is no `recheck` member;
+  - the job read shows task `krw-snap` with outcome `cleared`.
+- **`TestBoundCandidatesAndACaptureAtTheTwoHundredFiftySubjectSet`:** S4.
+- **Updated tests:**
+  - `TestAnUnchangedRecheckClearsTheMarkAndTheDecisionIsSealed` (`fxrecheck_test.go`, renamed): the decision is now approved and sealed;
+  - `TestACrossCurrencyCaptureIsRatedInTheSourceAndConvertedUnderV9` (`fxcapture_test.go`): re-render refuses v9 under the v7 label.
+- **v9 bytes** stay pinned by `TestTheV7V8AndV9RecordsKeepTheirPinnedBytes` (HYB-207 step 10).
+
+### Hand mutants
+
+The mutants ran with `-timeout 60s -p 1`. No `.bak` files remained, and the diff showed only the intended change.
+
+**Killed (12):**
+- v9 sealable without the check;
+- the byte comparison;
+- v9 not sealable;
+- the `Rate` label guard;
+- the FX binding and result pairing;
+- `Rate` converting as billing;
+- `recorded` keeping the correction `Use`;
+- correction requiring `released`;
+- the job read hiding the outcome;
+- the recheck kind without outcomes;
+- the hold never cleared;
+- the recheck view for every state.
+
+**Equivalent (4):**
+- **The `current` check removed, or `current` always nil.** The billing reconversion requires `released` and the same digest and content digest (`usable` and the digest check in `conversion`).
+- **The rebind equality.** `bind` returns the single released snapshot holding the need, and it can differ from the recorded binding only when the recorded snapshot is not released or has other digests, which the reconversion refuses.
+- **`fxHolds` in the correction path.** A missing need is `ErrNotFound` in `ConvertCharges`, and a mixed snapshot is never bound at capture.
+
+These checks stay as defence in depth.
+
+### Validation
+
+- gofmt, `go vet`, `linux/386` vet and `git diff --check`: clean.
+- **Targeted `-race`** (`FX|Fx|Seal|Issuance|Evidence|Recheck|Job|Formula|Charge|Capture|Preserv|Reproduc`, 623 s): zero data races. The only failure is HYB-477, `TestASealedChargeBundleKeepsItsBytesAndReproducesAfterTheTargetChange`, which also fails on main. It is not counted as passing.
+- **Guard set** (`TestProposalStoresCoverEveryProposingNamespace|TestOneServerClock|TestIntegrationActorsAndEffectsAreConfined|TestGrantChangesHaveFixedCallSites|SourceRules`): every failure also occurs on main (HYB-479), and 9a adds none.
+  - Compared against the then-current `origin/main` (7af37a57). The only differing line is a `seedApprovals` call-site count in `TestGrantChangesHaveFixedCallSites`.
+  - That count comes from HYB-215 step 4 merging after this branch's base (ffceea53), not from 9a.
+
+### Not verified
+
+- The v9 issuance chain end to end, blocked at the document as described above.
+- The full server suite.
+- Memory at 250 subjects; only time was measured.
+
+## Step 9a review outcome
+
+Financial and public-contract review of 5f97ee0e: APPROVE WITH CONDITIONS.
+
+**P1: the equivalence claim for the `current` mutant.** The review held that `fxCandidateUsable` also refuses on `s.fxUnavailable()` and outside the boot workspace, and that `conversion` checks neither. The added test is in place, but the mutant is not killed, and the claim stands on the code:
+
+- **Added test.** `TestAnFXJournalFailureRefusesTheV9SealAndTheIssuanceGate` (`apps/api/server/fxseal_test.go:241`) fails the FX journal through the `fx-append` fault.
+  - `sealable` is then false for the v9 envelope.
+  - The decision answers `evidence_stale` or 503, and no bundle is written.
+- **Why the mutant survives.** `conversion` and `bind` both obtain the registry through `fxCandidates.registry` (`fxcapture.go:80-86`). It refuses on `s.fxUnavailable()` and on any workspace other than the boot workspace, so every `fxEnvelope` path checks both conditions without `current`.
+- **Mutant results against the new test:**
+  - `current` removed: survives;
+  - `current` returning nil: survives;
+  - `current` removed together with the `registry` guard: survives, so a further layer also refuses after the journal failure.
+- **Classification.** The `current` mutant stays equivalent, now with this test as evidence, and is not moved to killed. `current` remains as defence in depth, matching the S1 wording.
+
+**Residual: `Rate` does not check `fxUnavailable()` itself.** `Rate` is a read. Its v9 path reaches the registry only through `recorded` → `conversion` → `fxCandidates.registry`, which does refuse on a failed journal. `Rate` has no separate check of its own.
+
+**S3 note.**
+- Recheck task IDs are now snapshot IDs (`fxrecheck.go:105`). Holders of the job-read right for `fx_recheck` (`maintain_fx_rates`) see them even without an FX read right. They are identifiers, not amounts.
+- The `fx_recheck` checkpoint is only ever `cleared`, `stale` or `skipped`:
+  - `recheckFXSnapshot` returns only those three values (`fxrecheck.go:123`, `:127`, `:133`, `:139`);
+  - the drain completes a task with that value only (`:179`);
+  - every other path fails the task with a code and sets no checkpoint (`:168`, `:175`).
+
+**Root decision: step 9d, the converted-currency document.**
+- **Order.** 9d comes before the step 10 screens. Its acceptance is the two v9 issuance chain cases: the positive case, and the snapshot withdrawn after the final approval.
+- **Until 9d.** v9 stays refused at the document (`TestAV9ChargeStopsAtTheDocumentBeforeIssuance`).
+- **9d conditions:**
+  1. In `documentCandidateShape`, replace the currency equality with the rule that the itemized lines and the total equal the converted `FXResult`. Never drop the check.
+  2. The withdrawn-after-final-approval case refuses `evidence_stale` at the issuance source through `fxEnvelope`.
+
+## Step 9a root acceptance
+
+Root verified the author's correction of P1: `fxCandidates.registry` (`fxcapture.go:80-86`) refuses when `s.fxUnavailable()` or the workspace is not the boot workspace, and both `bind` and `conversion` obtain the registry through it, so the removed `current` check is equivalent on every `fxEnvelope` path. The reviewer's intent, a test that an FX journal failure refuses the v9 seal and the issuance gate, is met by `TestAnFXJournalFailureRefusesTheV9SealAndTheIssuanceGate`; `current` stays as defence in depth.

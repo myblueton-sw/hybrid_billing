@@ -27,6 +27,7 @@ const (
 	fxAwaitReapproval  = "awaiting_reapproval"
 	fxWouldDiffer      = "would_differ"
 	fxCandidateCurrent = "current"
+	fxRecheckHold      = "recheck_not_running"
 )
 
 type fxRecheckState struct {
@@ -48,6 +49,13 @@ type fxBoundCandidate struct {
 type fxSnapshotView struct {
 	fx.Snapshot
 	Candidates []fxBoundCandidate `json:"bound_candidates"`
+	Recheck    *fxRecheckView     `json:"recheck,omitempty"`
+}
+
+type fxRecheckView struct {
+	Job  string `json:"job,omitempty"`
+	Task string `json:"task_state,omitempty"`
+	Hold string `json:"hold,omitempty"`
 }
 
 func (s *Server) fxCandidateUsable(in chargeInput) error {
@@ -66,7 +74,7 @@ func (s *Server) fxCandidateUsable(in chargeInput) error {
 
 func fxRecheckKindEntry() jobKind {
 	return jobKind{limits: jobs.KindLimits{PerType: 1, PerWorkspace: 1, Batch: 1, Workers: []string{fxRecheckWorker}, Repeatable: true, Cancellable: false},
-		action: gate.MaintainFXRates, startedBy: fxRecheckWorker, scheduled: true}
+		action: gate.MaintainFXRates, startedBy: fxRecheckWorker, scheduled: true, outcomes: true}
 }
 
 func (s *Server) scheduleFXRecheck() bool {
@@ -93,9 +101,8 @@ func (s *Server) scheduleFXRecheck() bool {
 	state.sequence++
 	id := fxRecheckPrefix + workspace + ":" + strconv.Itoa(mark) + "-" + strconv.FormatUint(state.sequence, 10)
 	tasks := make([]jobs.TaskSpec, 0, len(pending))
-	for n := range pending {
-		task := "t-" + strconv.Itoa(n+1)
-		tasks = append(tasks, jobs.TaskSpec{ID: task, Input: task, Repeatable: true})
+	for _, item := range pending {
+		tasks = append(tasks, jobs.TaskSpec{ID: item.Snapshot, Input: item.Snapshot, Repeatable: true})
 	}
 	if _, err := s.jobs.Create(workspace, id, fxRecheckKind, s.cfg.Access.jobPolicy(), tasks); err != nil {
 		s.log.Warn("fx_recheck_not_started", "workspace", workspace, "error", err.Error())
@@ -238,5 +245,30 @@ func (s *Server) fxReadSnapshot(registry *fx.Registry, workspace string, r *http
 	if err != nil {
 		return nil, err
 	}
-	return fxSnapshotView{Snapshot: snap, Candidates: s.fxBoundCandidates(workspace, snap)}, nil
+	return fxSnapshotView{Snapshot: snap, Candidates: s.fxBoundCandidates(workspace, snap), Recheck: s.fxRecheckOf(workspace, snap)}, nil
+}
+
+func (s *Server) fxRecheckOf(workspace string, snap fx.Snapshot) *fxRecheckView {
+	if snap.State != fx.SnapshotRecheckPending {
+		return nil
+	}
+	out := &fxRecheckView{Hold: fxRecheckHold}
+	id := s.fx.rechecks.open[workspace]
+	if id == "" {
+		return out
+	}
+	v, err := s.jobs.Job(workspace, id)
+	if err != nil {
+		return out
+	}
+	for _, task := range v.Tasks {
+		if task.ID != snap.ID {
+			continue
+		}
+		out.Job, out.Task = id, string(task.State)
+		if !v.State.Terminal() && (task.State == jobs.Pending || task.State == jobs.Leased) {
+			out.Hold = ""
+		}
+	}
+	return out
 }

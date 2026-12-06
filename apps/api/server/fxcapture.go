@@ -51,6 +51,8 @@ type fxCaptureResult struct {
 type candidateFX interface {
 	bind(in chargeInput) (*fxBinding, error)
 	convert(in chargeInput, result rating.Result) (*fxCaptureResult, error)
+	recorded(in chargeInput, result rating.Result) (*fxCaptureResult, error)
+	current(in chargeInput) error
 }
 
 type fxCandidates struct{ s *Server }
@@ -83,13 +85,19 @@ func (f fxCandidates) registry(workspace string) (*fx.Registry, error) {
 	return s.fx.registry, nil
 }
 
-func (f fxCandidates) usable(snap fx.Snapshot, need fx.Need) bool {
+func fxHolds(snap fx.Snapshot, need fx.Need) bool {
 	held := false
 	for _, entry := range snap.Entries {
 		held = held || entry.Need == need
 	}
-	return held && snap.State == fx.SnapshotReleased && !fxMixed(snap)
+	return held && !fxMixed(snap)
 }
+
+func (f fxCandidates) usable(snap fx.Snapshot, need fx.Need) bool {
+	return fxHolds(snap, need) && snap.State == fx.SnapshotReleased
+}
+
+func (f fxCandidates) current(in chargeInput) error { return f.s.fxCandidateUsable(in) }
 
 func (f fxCandidates) bind(in chargeInput) (*fxBinding, error) {
 	registry, err := f.registry(in.Workspace)
@@ -143,6 +151,19 @@ func sameAmount(a, b string) bool {
 }
 
 func (f fxCandidates) convert(in chargeInput, result rating.Result) (*fxCaptureResult, error) {
+	return f.conversion(in, result, fx.UseBilling)
+}
+
+func (f fxCandidates) recorded(in chargeInput, result rating.Result) (*fxCaptureResult, error) {
+	out, err := f.conversion(in, result, fx.UseCorrection)
+	if err != nil {
+		return nil, err
+	}
+	out.Charges.Use = fx.UseBilling
+	return out, nil
+}
+
+func (f fxCandidates) conversion(in chargeInput, result rating.Result, use string) (*fxCaptureResult, error) {
 	registry, err := f.registry(in.Workspace)
 	if err != nil {
 		return nil, err
@@ -155,7 +176,7 @@ func (f fxCandidates) convert(in chargeInput, result rating.Result) (*fxCaptureR
 		return nil, fxRefusal(commands.EvidenceStale, fxCaptureNoSnapshot)
 	}
 	need := fxCaptureNeed(in, registry.Offset())
-	if !f.usable(snap, need) {
+	if !fxHolds(snap, need) || use == fx.UseBilling && !f.usable(snap, need) {
 		return nil, fxRefusal(commands.EvidenceStale, fxCaptureNoSnapshot)
 	}
 	if !f.s.fxFeedTrusted() && fxUsesUnapprovedFeed(snap) {
@@ -165,7 +186,7 @@ func (f fxCandidates) convert(in chargeInput, result rating.Result) (*fxCaptureR
 	for index, charge := range result.Charges {
 		lines = append(lines, fx.Line{ID: "charge-" + strconv.Itoa(index+1), Need: need.ID, Amount: charge.Amount, Currency: result.Currency, State: fx.StateSource})
 	}
-	charges, err := registry.ConvertCharges(in.Workspace, snap.ID, fx.UseBilling, lines)
+	charges, err := registry.ConvertCharges(in.Workspace, snap.ID, use, lines)
 	switch {
 	case errors.Is(err, fx.ErrRejected), errors.Is(err, fx.ErrNotFound):
 		return nil, fxRefusal(commands.EvidenceStale, fxCaptureNoSnapshot)

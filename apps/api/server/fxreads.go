@@ -235,7 +235,7 @@ func fxReadPaths() map[string]any {
 	return map[string]any{
 		"/fx/status":         entry("fx.status", "journal format, state (ok or failed_outcome_unknown), bytes, torn bytes dropped at start, currency quanta, offset and the workspace's counts and index links", nil, false),
 		"/fx/snapshots":      entry("fx.snapshots", "one page of snapshots ordered by id; next is the last id when the page is full", page, false),
-		"/fx/snapshots/{id}": entry("fx.snapshot", "the snapshot with its entries, state, release, withdrawal, mark and changed needs", inPath, true),
+		"/fx/snapshots/{id}": entry("fx.snapshot", "the snapshot with its entries, state, release, withdrawal, mark and changed needs; bound_candidates with id, digest and a state label current, awaiting_reapproval or would_differ; would_differ only labels an approved candidate whose snapshot is no longer released with the recorded digests, and no amount difference is computed; recheck, for a recheck_pending snapshot, with its job, task state and the hold recheck_not_running when no live task covers it", inPath, true),
 		"/fx/policies":       entry("fx.policies", "one page of policies ordered by id, each with its attributes, version count and latest version; next is the last id when the page is full", page, false),
 		"/fx/policies/{id}":  entry("fx.policy", "the policy with its versions, digests, approvals and withdrawals", inPath, true),
 		"/fx/calendars/{id}": entry("fx.calendar", "the calendar with its revisions and approvals", inPath, true),

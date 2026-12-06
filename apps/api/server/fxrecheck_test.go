@@ -313,7 +313,7 @@ func TestTheRecheckJobKindRunsOneSystemTaskAtATime(t *testing.T) {
 	}
 }
 
-func TestAnUnchangedRecheckClearsTheMarkAndTheDecisionReachesTheSeal(t *testing.T) {
+func TestAnUnchangedRecheckClearsTheMarkAndTheDecisionIsSealed(t *testing.T) {
 	w, _, digest := fxChargeWorldAt(t, 12, -720)
 	p := fxChargeRequest(w, "charge-krw", "krw-candidate", digest)
 	w.ok(t, "request", p, approvals.StatePending, "")
@@ -348,12 +348,9 @@ func TestAnUnchangedRecheckClearsTheMarkAndTheDecisionReachesTheSeal(t *testing.
 	if got := fxBound(t, w, "krw-snap"); len(got) != 1 || got[0].ID != "krw-candidate" || got[0].State != fxCandidateCurrent {
 		t.Fatalf("bound after the clear %+v", got)
 	}
-	w.code(t, "the v9 seal", w.run(w.as(AdminLogin), "financial_charge.approve", "charge-krw", map[string]string{"digest": field(p, "digest")}), http.StatusConflict, string(commands.EvidenceStale))
-	if v, err := w.s.approvals.RequestOf(SampleWorkspace, "charge-krw"); err != nil || v.State != approvals.StatePending || len(v.Decisions) != 0 {
-		t.Fatal("a refused seal recorded a decision", v.State, err)
-	}
-	if _, err := w.s.preserve.registry.Bundle(SampleWorkspace, bundleID(SampleWorkspace, "charge-krw")); err != evidence.ErrNotFound {
-		t.Fatalf("a refused seal wrote a bundle: %v", err)
+	w.ok(t, "the v9 seal", w.run(w.as(AdminLogin), "financial_charge.approve", "charge-krw", map[string]string{"digest": field(p, "digest")}), approvals.StateApproved, "")
+	if _, err := w.s.preserve.registry.Bundle(SampleWorkspace, bundleID(SampleWorkspace, "charge-krw")); err != nil {
+		t.Fatalf("the v9 decision wrote no bundle: %v", err)
 	}
 	if got := fxBound(t, w, "krw-snap"); len(got) != 1 || got[0].State != fxCandidateCurrent {
 		t.Fatalf("bound after the decision %+v", got)

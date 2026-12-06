@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -153,8 +154,9 @@ func TestACrossCurrencyCaptureIsRatedInTheSourceAndConvertedUnderV9(t *testing.T
 		t.Fatal("an identical repeat", err)
 	}
 	stored := w.s.chargeProducer.candidates.records[[2]string{SampleWorkspace, "converted-candidate"}].envelope
-	if _, err := (chargeRater{}).Rate(stored, nil, evidencelink.Bound{}); !errors.Is(err, errCandidateInvalid) {
-		t.Fatal("evidence re-render accepted v9", err)
+	relabelled := bytes.Replace(stored, []byte(`"Schema":"`+chargeFXSchema+`"`), []byte(`"Schema":"hb_charge_candidate_v7"`), 1)
+	if _, err := (chargeRater{}).Rate(relabelled, nil, evidencelink.Bound{}); bytes.Equal(relabelled, stored) || !errors.Is(err, errCandidateInvalid) {
+		t.Fatal("evidence re-render accepted v9 under the v7 label", err)
 	}
 	tampered := env.Input
 	tampered.FX = &fxBinding{Snapshot: "snap-1", Digest: strings.Repeat("a", 64), ContentDigest: snap.ContentDigest}

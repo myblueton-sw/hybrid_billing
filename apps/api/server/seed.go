@@ -127,7 +127,7 @@ func (s *Server) Start() error {
 			step{"approval-requests", func() (bool, error) { return true, s.seedApprovals(now) }},
 			step{"release-evidence", func() (bool, error) { return true, s.seedEvidence(now) }},
 			step{"demo-grants", func() (bool, error) { return false, s.seedDemoGrants(now) }},
-			step{"demo-passwords", func() (bool, error) { return true, s.seedDemoPasswords() }},
+			step{"demo-passwords", func() (bool, error) { return false, s.seedDemoPasswords() }},
 			step{"password-links", func() (bool, error) {
 				var err error
 				lines, err = s.seedLinks(now)

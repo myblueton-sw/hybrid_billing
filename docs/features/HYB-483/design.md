@@ -39,3 +39,10 @@ Only when the seed is `sample` and demo grants are on (`demoSignIn`, `demosignin
 
 - Anyone who can reach the loopback API of a demo start can sign in as the demo administrators. This is accepted for a local synthetic demo: the data is synthetic and the rights are the step 8 demo grants. Do not run a demo start on a shared or exposed host.
 - The step-up prompt still asks; the button removes the typing, not the check.
+
+# 5. Review
+
+- **Change review (2026-12-07).** The independent security, tenant and public-contract review of `157b4eaa`, plus the seed step-count fix, passed with conditions. Nothing blocks the change.
+  - **C1:** the owner accepts that every default sample start serves the demo passwords to local processes over loopback. The owner chose this approach on 2026-12-07. Putting it behind an explicit demo flag is a residual for a later ticket.
+  - **C2 (fixed):** the screen-binding register and the L01 field map list the read and both actions.
+  - **Residuals:** the step-up prompt reads the demo answer each time it opens (a 404 on other starts); no rendered test covers the step-up fill.

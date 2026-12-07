@@ -54,14 +54,12 @@ func newSetupHost() (*setupHost, error) {
 }
 
 func (h *setupHost) commit(op setupstore.Op) error {
-	if h.failed.Load() {
+	if h.failed.Load() || h.record == nil {
 		return errSetupsStopped
 	}
-	if h.record != nil {
-		if err := h.record(op); err != nil {
-			h.failed.Store(true)
-			return errSetupsStopped
-		}
+	if err := h.record(op); err != nil {
+		h.failed.Store(true)
+		return errSetupsStopped
 	}
 	if err := h.store.Apply(op); err != nil {
 		h.failed.Store(true)

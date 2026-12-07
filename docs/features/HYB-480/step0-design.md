@@ -1,7 +1,7 @@
 ---
 type: Design
 title: HYB-480 step 0, path rights on a non-sample installation
-description: Records what the FOCUS path needs from rights on a --seed none installation, gives the first administrator the intake and normalize path rights at activation, and records with evidence why a second person cannot yet receive intake, normalize or input review rights through four-eyes flows, with the options for the owner and root.
+description: Designs option (a) for HYB-480 step 0, so that the FOCUS owner path is reachable on a --seed none installation through four-eyes flows. It covers a one-time second-governor bootstrap, a two-person path-rights grant authority, input authority on non-sample installations, Hold rows, faults, tests and acceptance criteria.
 status: draft
 ticket: HYB-480
 updated: 2026-12-06
@@ -12,7 +12,7 @@ sources:
 
 # HYB-480 step 0: path rights on a non-sample installation
 
-Parent design: [design.md](design.md), section 6 step 0. Read on `b6e89016`. Line numbers for changed files refer to branch `feat/HYB-480-step0`.
+Parent design: [design.md](design.md), section 6 step 0. Read on `b6e89016`. Line numbers for changed files refer to branch `feat/HYB-480-step0` at `3dab0704`. Root chose option (a) on 2026-12-06 ([design.md](design.md) section 7.2). Sections 2 onward are the design for independent security and tenant review; no code beyond `3dab0704` is written before that review passes.
 
 # 1. Facts
 
@@ -42,37 +42,216 @@ Parent design: [design.md](design.md), section 6 step 0. Read on `b6e89016`. Lin
 
 - With no scanner, a non-sample installation refuses every file `scan_not_run` (`intakesettings.go:77-84`). The parent design leaves this to step 1 (Q2, section 5.8). An upload on `SeedNone` is therefore not reachable in step 0 even with rights.
 
-# 2. Decision for this branch
+- A test can replace the checker's scanner through `s.chargeProducer.files` (`approvalnormalized.go:97`, built in `candidateseed.go:22-30`), without any production setting. Production admission of unscanned files stays in step 1.
 
-Built (allowed files only):
+## 1.5 Mechanisms this design reuses
 
-- **Activation path rights.** `activate` also calls `grantIntake` with `import_sources`, `verify_extractions`, `publish_inputs` and `grantNormalize` with `declare_mappings`, `adopt_mappings`, `run_normalization` for `s.bootUser`, logging and continuing on failure exactly like the existing installation grants (`signin.go:530-535`). Least privilege: `retire_sources`, `replace_normalized_runs` and `administer_source_roles` are not granted (`intakecmds.go:445`, `normalizecmds.go:529`).
-- **Rights as a parameter.** `grantIntake` and `grantNormalize` take the right list; the sample seed passes the full lists it used before, so sample grant IDs, terms and validity are unchanged (`intakecmds.go:447`, `:469`, `normalizecmds.go:531`, `:553`).
-- **Fault point.** `grantNormalize` gains the `normalize-grant` fault, matching `intake-grant`, so a failed activation grant is testable (`normalizecmds.go:532-534`).
+- **Grant authority framework.** `serverGrantAuthority` wraps the generic two-person registry (`modules/internal/grantauthority/registry.go`). A domain declares a version, a grant prefix and a fixed capability list (`modules/pricingauthority/registry.go:8-9`). The registry refuses a recipient who proposes their own human grant (`registry.go:92`), and refuses an approver who is the proposer or the recipient (`registry.go:192`, `:291`). The validity limit is `MaxGrantValidity` (`shape.go:61`). Both governors must hold `administer_installation` (`grantauthority.go:77-90`, `grantauthorityfacts.go:16-40`). A human grant must sit inside an applied console ceiling of the same capability (`grantauthorityfacts.go:43-97`). The grant is written at the already allowed site `grantauthorityfacts.go Apply AddGrant` (`grantauthorityfacts.go:121-140`, `revocations_test.go:136`), with faults `<prefix>before-grant`, `after-grant` and `lookup`.
+- **Sample-only construction.** `newServerGrantAuthority` refuses every domain unless `Seed == SeedSample` (`grantauthority.go:31-33`), and `server.go:469-500` constructs all domains only under the sample seed.
+- **Commands.** `grantAuthorityDefinitions` maps a domain to a namespace with `propose_console`, `propose_human`, `approve`, `reject`, `withdraw` and `inspect`, all under `administer_installation` (`inputauthoritycommands.go:131-177`).
+- **One-person reduction.** `access.revoke_delegation` lets one administrator end access directly through `s.changes.Revoke`. Accesschange then numbers, ledgers and replays the revocation (`revocations.go:136-151`, `access.go:279`). Grants are ended at the allowed site `revocations.go grantEffects RevokeGrant` (`revocations.go:118-119`).
+- **Increase ledger pattern.** An identity increase commits `increase_intent`, applies the change, then commits `increase_confirmed` or `increase_aborted` (`increases.go:58`, `modules/decisionledger/identity.go:13-29`, `:86-93`). Replay ignores an intent that was not confirmed (`identityledger.go:78-81`). The accepted `Increase` values are a closed list (`identity.go:86-90`).
+- **Hold table.** Each mutating command has a row: an increase is refused during a trust hold, and a reduction or a withdrawal is allowed (`trusthold.go:35`, `:146-150`, `:174-179`). Reads are allowed by name (`trusthold.go:473-489`).
+- **Proposal stores.** Every namespace with propose, request or withdraw verbs must be listed in a proposal store (`bulk_cover_test.go:177-196`, `inputauthorityimpact.go:18`).
+- **Gate.** An installation action needs an active human subject with a direct grant plus a console-client grant of the same action (`modules/auth/decide.go:258-266`). The member's role is not checked.
+- **Process memory.** Grants, identities and authority registries live in process memory. After a restart a non-sample installation re-arms activation (`iam01_test.go:257-273`). This applies to every existing grant and is not changed here.
 
-Not built, stopped for a decision (each needs files outside the allowed list or a change to a guard):
+# 2. Overview of option (a)
 
-| Need | Blocker | Options |
+The design has four parts. Each part uses existing mechanisms where they exist:
+
+1. **Activation (kept from `3dab0704`, extended).** The first administrator A keeps the intake and normalize path rights and also receives `run_reconciliation`, so that A can prepare the input review (2.1).
+2. **Second governor (section 3).** A one-time, in-band nomination by the sole governor and acceptance by an invited administrator gives exactly one more person `administer_installation`.
+3. **Path rights authority (section 4).** A new grant-authority domain `path_authority` grants a fixed list of seven path rights to a named person. It needs two governors who differ from each other and from the recipient. Grants last at most 30 days and can be revoked by one governor.
+4. **Input authority on non-sample installations (section 5).** Only `input_authority` and `path_authority` are constructed on non-sample installations. Every other grant authority stays sample-only.
+
+## 2.1 Activation set
+
+| Set | Rights | Where |
 | --- | --- | --- |
-| Second person receives intake and normalize rights | 1.2: installation actions are excluded from requests in `access.go` and `ledger.go`, and a request needs two `administer_installation` holders plus the subject | (a) a ticketed command that grants path rights to a named administrator, proposed by one holder and approved by another, with its own Hold row; (b) admit a fixed list of path rights into access requests, changing `access.go`, `ledger.go` revocation protection and the request basis; (c) give invited administrators `administer_installation` through a two-person command, then reuse (a) or (b) |
-| Second `administer_installation` holder | 1.2: none exists on `--seed none` | needed by every option above and by 1.3 |
-| Input review prepare | 1.3: `run_reconciliation` is sample-only | add to the activation set (reconcile files) or to option (a) |
-| Input review confirm | 1.3: input authority absent on non-sample; three people needed | construct the authority on non-sample (`server.go`) and replace the guard test with a non-sample test; owner path needs at least three people |
-| Upload on non-sample | 1.4 | parent design step 1, Q2 |
+| Intake (kept) | `import_sources`, `verify_extractions`, `publish_inputs` | `intakecmds.go:445` |
+| Normalize (kept) | `declare_mappings`, `adopt_mappings`, `run_normalization` | `normalizecmds.go:529` |
+| Reconcile (new) | `run_reconciliation` | `reconcilecmds.go`: `grantReconcile(user, rights, now)`, with the sample seed passing `gate.ReconcileRights()` unchanged; fault `reconcile-grant` |
 
-The owner path in the parent design (two people: A uploads, B publishes; A declares, B adopts; A prepares, B confirms) cannot be reached with two people under the current four-eyes rules: granting B anything needs an approver other than A and B.
+Reason for the extension: A can receive a path right later only from two governors other than A. A minimal installation has one other governor (section 6), so A must hold the preparing right from activation. `explain_differences` and `approve_reconciliation_changes` are not granted.
 
-# 3. Tests
+# 3. Second governor (bootstrap gap)
 
-`apps/api/server/bootstraprights_test.go`:
+## 3.1 Candidates
 
-- `TestSeedNoneActivationGrantsTheFOCUSPathRightsToTheFirstAdministrator`: exactly 12 path grants, console and person, installation kind, `EmptyWorkspace`, full scope, 30 days; no `retire_sources`, `replace_normalized_runs` or `administer_source_roles`; the ungranted second administrator is refused declare, upload and adoption approval; the first declares and proposes adoption, and approving the own proposal is `self_approval_denied`.
-- `TestSeedNonePathRightsAreNotRequestable`: for each path right, requests by the first administrator for the second or for itself are `invalid_request`, the second's own request is `permission_denied`, and no grant changes.
-- `TestSeedNonePathGrantFaultsAreLoggedAndIndependent`: a failed intake or normalize grant is logged, activation still completes, and the other set is still granted.
-- `TestSampleSeedIntakeAndNormalizeGrantsAreUnchanged`: the sample seed still writes every intake and normalize right for console, `sample-admin` and `sample-admin-2`, and no activation grant.
+| | C1: in-band nomination and acceptance | C2: operator co-governor link |
+| --- | --- | --- |
+| Route | The sole governor A nominates an invited, active, human administrator-role member G with `governor_bootstrap.nominate`. G accepts from G's own signed-in session with `governor_bootstrap.accept`. | At start, the operator asks for a second one-time link in the `--data` activation file (`seed.go:82-95`). G redeems it like the first activation. |
+| Trust root | Two different signed-in humans in the boundary: A's session plus G's own session, password and step-up (`stepup.go:44`) | Filesystem access to `--data`, the same root as the first activation |
+| Visibility | Console, command log, decision ledger | Start log only. The file is outside the console. |
+| New surface | 3 commands, 1 proposal store, 3 Hold rows, 1 ledger `Increase` value | A start flag, file lifecycle, link purpose and platform-specific file handling (`.agents/rules/platform-independence.md`) |
+| Bound over time | Closed after one use in the process, and only while exactly one governor exists | Can be minted at any start while one governor exists; nothing in band records who decided |
 
-Not tested, because unreachable on `SeedNone` (section 2): the end-to-end owner path, a self-approved access request, and an uploader publishing an own upload. The last two remain covered under the sample seed (`TestMappingCommandsNeedTheirRightsAndTwoPeople`, intake publish tests).
+**Recommendation: C1.** Two distinct people act in band, the step is audited in the ledger, and no new file-based trust channel is added.
 
-# 4. Review
+## 3.2 C1 rules
 
-Permission change. The independent design review required by `.agents/rules/design-first.md` was not held before this code; root delegated design and implementation together. This is a departure and is recorded as such; the security and tenant review of this branch and of section 2's options is still required.
+- **Nominate** (`governor_bootstrap.nominate`, target: the nominee's user ID, rationale required):
+  - The actor holds `administer_installation` (permission) and is the only effective holder in the workspace. Holders are counted with `InstallationGrants(AdministerInstallation)` (`boundedfacts.go:111`).
+  - The nominee is a human, active user with an effective administrator-role membership of the session's workspace, is not the actor, and holds no `administer_installation`.
+  - The window is open: no accepted nomination exists in this process, and no pending nomination exists. A second nomination answers `invalid_stage`.
+  - The nomination expires 1 hour after it is made. It records the nominator, the nominee, a digest over (workspace, nominator, nominee, membership version, user epoch, grant generation), and the time.
+- **Accept** (`governor_bootstrap.accept`, target: the nomination, field `digest`, by the nominee only):
+  - Rechecks every nomination condition at use: the nominator still holds and is still the only holder, the nominee is still eligible, and the digest and expiry still match. Any other actor answers `permission_denied`. A changed fact answers `approval_stale` and ends the nomination.
+  - Refused with `dependency_unavailable` when `ledgerBlocksIncrease()` is true (`accessrequests.go:262`).
+  - Effect:
+    1. Commit `increase_intent` with the new `Increase` value `co_governor`, target the nominee, `RequestedBy` the nominator and `ApprovedBy` the nominee.
+    2. Call `grantInstallation(nominee, now)`. This writes `installation-<nominee>` with 30 days' validity through the existing site `seed.go grantInstallation AddGrant` and updates the holder directory (`seed.go:309-328`).
+    3. Commit `increase_confirmed`, then close the window for the process.
+  - The nominee gets no trust, bulk, integration or path rights.
+- **Withdraw** (`governor_bootstrap.withdraw`, by the nominator) and **decline** (`governor_bootstrap.decline`, by the nominee) end a pending nomination.
+- **Logs:** `governor_nominated`, `governor_accepted` and `governor_nomination_ended`, carrying user IDs and the nomination ID only. Logins and emails are never logged.
+- **Revocation:** the same as for the first administrator's installation grant. It expires after 30 days. It also ends when the user is suspended, departs or loses membership, because the gate needs an active human (`decide.go:258-262`). Installation grants stay protected from access requests (`ledger.go:138-139`), unchanged.
+
+## 3.3 What C1 relaxes and how it is bounded
+
+- **Relaxed rule.** Today `administer_installation` reaches a person only through the seed or activation (`seed.go:252`, `signin.go:516`). C1 adds one more way: one governor's decision plus the recipient's own consent, instead of two independent governors. No two-governor route can exist while only one governor exists, so the relaxation is the bootstrap itself.
+- **Bounds:**
+  1. Open only while exactly one effective holder exists, rechecked at acceptance.
+  2. Used at most once per process. The first acceptance closes the window, even if a holder later leaves.
+  3. One pending nomination at a time, expiring after 1 hour.
+  4. The nominee must already have been invited as an administrator and have set their own password. Acceptance needs the nominee's own session and step-up.
+  5. Refused during a trust hold and when the ledger blocks increases.
+  6. Every step is logged, and the grant is ledgered as an increase intent and its confirmation.
+- **Guard test changes.** No existing guard is weakened. `TestGrantChangesHaveFixedCallSites` stays unedited because `grantInstallation` is reused. The new guard `TestInstallationGrantCallersAreFixed` pins the callers of `grantInstallation` to `seedInstallationGrants`, `activate` and the accept handler. This is stricter than today, where any function may call it.
+- **Residual.** On a fresh installation, four eyes are only as strong as the identity of the invited person. A could invite a second account of their own. This is recorded, not solved.
+
+# 4. Path rights authority
+
+- **Domain:**
+  - New package `modules/pathauthority`, a thin wrapper like `pricingauthority`.
+  - `Domain{Version: "path-authority-v1", GrantPrefix: "path-grant-", Capabilities: [import_sources, verify_extractions, publish_inputs, declare_mappings, adopt_mappings, run_normalization, run_reconciliation]}`.
+  - Server domain `pathGrantAuthority = 12`, fault prefix `path-authority-`, namespace `path_authority`.
+- **Terms.** `pathAuthorityTerms(workspace, capability)` maps each capability to the action of the same name, `Kind: InstallationKind`, the full scope of the session's workspace and any period. Any other capability answers `invalid`. `retire_sources`, `replace_normalized_runs`, `administer_source_roles`, `explain_differences` and `approve_reconciliation_changes` are not capabilities.
+- **Flow (two-person, per capability):**
+  1. Governor P proposes a console ceiling, and governor Q (Q ≠ P) approves. The approval writes `path-grant-<digest>` for the console client.
+  2. P proposes the human grant for recipient R inside that ceiling. Q approves, with P, Q and R all different (`registry.go:92`, `:192`). The approval writes `path-grant-<digest>` for subject R.
+  - The recipient must be an active human member of the workspace (`grantauthorityfacts.go:74-77`). The member's role is not required.
+- **Limits.** `Lifetime` 1 hour, `MaxGrantValidity` 30 days (`installationGrants`, `directory.go:12`), `Capacity` 1000. The human grant's window must lie inside the ceiling's window (`grantauthorityfacts.go:87`).
+- **Ledger.** Proposals and decisions stay in the authority registry and can be read with `path_authority.inspect`, as for `input_authority`. Revocations are ledgered (below).
+- **Revocation.**
+  - `path_authority.revoke`, target `path-grant-<digest>`, rationale required. One governor may run it, or the grant's own recipient.
+  - The target must be a grant known to this domain's bindings.
+  - It calls `s.changes.Revoke` with `grantEffects`, exactly like `access.revoke_delegation` (`revocations.go:145`). The grant ends at the existing site `revocations.go grantEffects RevokeGrant`, and accesschange numbers and ledgers the revocation.
+  - Revoking a console ceiling ends every human grant of that capability, because the gate needs both grants (`decide.go:263-265`).
+  - Expiry after 30 days and the user's suspension or departure also end the effect.
+- **Tenant.** Workspace from the session only (`governorCaller`, `grantauthority.go:77-80`). A grant or proposal of another workspace answers `not_found`, the same as a missing one. No client-supplied workspace is read.
+- **Proposal store.** `path_authority_proposals`, rechecked, tallied like `inputAuthorityTally` (`inputauthorityimpact.go:18`).
+
+# 5. Input authority on non-sample installations
+
+- **Construction.** `server.go` constructs `s.inputAuthority` (limits unchanged: 1 hour lifetime, 24 hours maximum validity) and `s.pathAuthority` on every seed. Every other grant authority stays inside the `SeedSample` branch. `newServerGrantAuthority` admits a non-sample seed only for `inputGrantAuthority` and `pathGrantAuthority` (`grantauthority.go:31-33`).
+- **Grant of `confirm_input`.** As today: a console ceiling for capability `confirm`, then a human grant for recipient R. Proposer and approver are two different governors, and neither is R. Demo grants stay sample-only (`demogrants.go:46`).
+- **Replaced guard.** `TestInputAuthorityHTTPUnseededUnsupported` (`inputauthority_http_edges_test.go:116`) is replaced by `TestGrantAuthoritiesOnANonSampleInstallation`, which is stricter:
+  - every one of the nine other grant-authority namespaces answers `501 unsupported_capability` for all six verbs, with no change to the counter or grants, and each of their server fields is nil;
+  - with one governor, `input_authority` and `path_authority` approvals by the proposer, by a non-governor and by the recipient are refused, and no grant changes;
+  - no `confirm_input` grant exists after activation;
+  - demo grants never apply on `SeedNone`.
+
+# 6. Owner path and minimum people
+
+The owner path needs **three people** on a non-sample installation. A grant to B needs two governors other than B, and the first administrator A can receive nothing from fewer than two other governors.
+
+| Person | Gets | Through |
+| --- | --- | --- |
+| A, first administrator | governor, path intake, normalize and `run_reconciliation` | activation (2.1) |
+| G, second governor | governor only | nominated by A, accepted by G (3.2) |
+| B, operator | `publish_inputs`, `adopt_mappings`, optionally `run_normalization`; `confirm_input` | `path_authority` and `input_authority`, proposed by A and approved by G |
+
+Path: activate A → invite G and B as administrators → A nominates G, G accepts → A proposes and G approves the console ceilings and B's human grants → A uploads, B publishes → A declares a mapping, A proposes adoption, B approves → a run is opened → A prepares the input review, B confirms. B's rights need 6 two-person approvals by G (three ceilings and three human grants), plus 2 more if B also runs normalization.
+
+On `SeedNone` an upload is refused `scan_not_run` until step 1 (1.4). The step 0 end-to-end test installs the synthetic scanner through the test seam in 1.4 and says so. No production setting changes.
+
+# 7. Hold rows
+
+| Command | Rule | Reason |
+| --- | --- | --- |
+| `governor_bootstrap.nominate` | refuse | adds or restores access |
+| `governor_bootstrap.accept` | refuse | adds or restores access |
+| `governor_bootstrap.withdraw`, `decline` | allow | withdraws or ends a pending proposal |
+| `path_authority.propose_console`, `propose_human`, `approve` | refuse | adds or restores access |
+| `path_authority.reject`, `withdraw` | allow | withdraws or ends a pending proposal |
+| `path_authority.revoke` | allow | reduces access |
+| `path_authority.inspect` | allowed read | listed with `input_authority.inspect` (`trusthold.go:489`) |
+
+A Hold-table test asserts each row during a trust hold.
+
+# 8. Faults and rollback
+
+- **Activation:** each set is granted independently. A failure is logged (`intake`, `normalize` or `reconcile grants failed at activation`) and activation completes. Tested per set (`bootstraprights_test.go`).
+- **Accept:**
+  - If the `increase_intent` commit fails, the command answers `dependency_unavailable` and nothing is granted.
+  - If `grantInstallation` fails (fault `grant`, `seed.go:310`), `increase_aborted` is committed, the command answers `dependency_unavailable`, and the nomination stays pending and the window open until expiry.
+  - If the grant is written but `increase_confirmed` fails, the grant stays, the window closes, and the command answers `dependency_unavailable` with the error logged. Replay already ignores an unconfirmed intent (`identityledger.go:78-81`). The new `co_governor` value gets an explicit replay case that changes no identity state.
+- **Path and input authority:** the existing registry faults `path-authority-before-grant`, `after-grant` and `lookup` behave like the input authority ones. An unknown effect stays visible as `unknown` in `inspect`, and a lookup reconciles it.
+- **Revoke:** follows accesschange (`revocations.go:145`). A failed ledger commit refuses the reduction visibly.
+
+# 9. Acceptance criteria
+
+- [ ] On `--seed none`, activation gives A the seven activation rights in 2.1 and nothing else new. The sample seed's grants keep their IDs, terms and validity.
+- [ ] A can nominate exactly one administrator-role member while A is the only governor. Only the nominee can accept, from their own session. A second nomination, a second acceptance, nominating a member-role user, and accepting after expiry, after a fact change or during a trust hold are all refused. After acceptance G holds only `administer_installation`.
+- [ ] `path_authority` grants each of the seven capabilities only with two governors different from each other and from the recipient. Any other capability is refused. Validity is at most 30 days. Revocation by one governor or by the recipient ends the right at once.
+- [ ] `input_authority` works on `--seed none` with two governors. Every other grant authority answers `501` there.
+- [ ] The three-person owner path in section 6 completes end to end on `SeedNone`. The uploader cannot publish their own upload, and the proposer cannot approve their own adoption, path grant or input authority grant.
+- [ ] `TestGrantChangesHaveFixedCallSites` and `TestIntegrationActorsAndEffectsAreConfined` pass unedited. The proposal-store, Hold-table and source-rule tests pass.
+
+# 10. Allowed files for implementation
+
+- **Server, existing:** `apps/api/server/{signin,intakecmds,normalizecmds,reconcilecmds,grantauthority,grantauthoritydomain,grantauthorityfacts,inputauthoritycommands,inputauthorityimpact,server,admin,trusthold,increases,identityledger}.go`.
+- **Server, new:** `apps/api/server/governorbootstrap.go`, `apps/api/server/pathauthority.go`.
+- **Modules:** `modules/pathauthority/` (new), `modules/decisionledger/identity.go` (the `co_governor` `Increase` value only, additive, existing line bytes unchanged).
+- **OpenAPI:** the generated command list where the new commands appear.
+- **Tests:** `bootstraprights_test.go` and new `*_test.go` files. `inputauthority_http_edges_test.go`, only to replace the test named in section 5.
+- **Docs:** `docs/features/HYB-480/`.
+
+# 11. Tests
+
+All on `SeedNone` unless named. Synthetic logins only.
+
+- **Activation:** extend `TestSeedNoneActivationGrantsTheFOCUSPathRightsToTheFirstAdministrator` with `run_reconciliation`. A reconcile-grant fault test. The sample-seed grant test also covers `reconcile-*`.
+- **Governor bootstrap.** Positive: nominate, then accept, then G passes `governor()`. Negative:
+  - a non-governor nominates;
+  - two governors already exist;
+  - the nominee is the nominator, a member-role user, a suspended user, or already a governor;
+  - a second pending nomination;
+  - an acceptance by A or by a third person;
+  - a stale digest, expiry, or the nominator suspended before acceptance;
+  - a second use after G departs;
+  - a trust hold or blocked ledger;
+  - faults at the intent, the grant and the confirmation.
+- **Path authority, per capability (7).** Positive: console ceiling, then human grant, then the right works for the recipient through its real command. Negative:
+  - proposer = approver, approver = recipient, recipient proposes;
+  - a non-governor proposes or approves;
+  - an unknown capability, and each excluded right;
+  - validity over 30 days, or outside the ceiling;
+  - another workspace's target is `not_found` and matches a missing one;
+  - after revocation by a governor and by the recipient, the right is refused;
+  - revoking a ceiling ends the human grant.
+- **Input authority:** `TestGrantAuthoritiesOnANonSampleInstallation` (section 5), plus a two-governor `confirm_input` grant on `SeedNone`.
+- **End to end:** `TestSeedNoneOwnerPathThreePeople` runs section 6 with the synthetic scanner seam. It covers the negatives: an ungranted person; uploader publishes; proposer adopts; preparer confirms.
+- **Guards:** `TestInstallationGrantCallersAreFixed` (new), Hold rows for every new command, the proposal-store test, `TestSourceRules`.
+- **Mutants:** at least 6. Drop the sole-holder check; drop the nominee-role check; let the window reopen; drop the recipient-distinct check (one approval site at a time); widen the capability list; drop the non-sample construction guard for one other domain.
+
+# 12. Residuals
+
+- Grants and registries are process memory. After a restart, activation and every step in section 6 are needed again (1.5). This is an existing residual and is not changed here.
+- Four eyes on a fresh installation is limited by the identity of invited people (3.3).
+- On `SeedNone`, upload depends on step 1's `intake_admit_unscanned` (Q2 b).
+- B needs 6 to 8 two-person approvals. Bundling capabilities is deferred until a user needs it.
+
+# 13. Open questions for the reviewer
+
+1. Is extending activation with `run_reconciliation` (2.1) acceptable? The alternative is a four-person minimum.
+2. Should acceptance require a fresh step-up, as now, or also MFA where the policy has it (`stepup.go:62-80`)?
+3. Should the ledger `co_governor` value be added to `modules/decisionledger`, or should acceptance be log-only? The design prefers the ledger.
+4. Should the recipient also be allowed to revoke their own path grant? The design allows it as a reduction.
+
+# 14. Review
+
+- The code in `3dab0704` was written before an independent design review. This departure is recorded.
+- This revision (sections 2 to 13) needs an independent security and tenant design review before any further code. That review also covers `3dab0704`.

@@ -338,17 +338,20 @@ Finding (read on `453a8a8f`): a `--seed none` install has only the bootstrap adm
 | Input review prepare and confirm (`inputauthority.Confirm`) | demo two-person grants, sample seed with `DemoGrants` only (`demogrants.go:35-46`); the input authority grant flow (`grantauthorityfacts.go:121-140`) is not checked for a non-sample install | UNVERIFIED |
 | Person grants after activation | access request apply adds a person grant only, with no console-client grant (`accessrequests.go:308-321`) | not enough alone |
 
-Goal: activation on a non-sample install also creates the intake and normalize console-client grants and the bootstrap administrator's own intake and normalize grants, as `grantInstallation` already does; a second invited person then receives intake, normalize and input review rights only through the existing two-person access request. Input review authority is checked and, if missing, given the same treatment.
-Acceptance criteria:
-- [ ] On `--seed none`, after activation, the bootstrap administrator can upload, declare and adopt a mapping proposal and run normalization; nothing changes under the sample seed.
-- [ ] A second person gets the rights only through an approved access request, cannot approve their own, and the uploader still cannot publish their own upload (`intakecmds.go:325-329`).
-- [ ] Input review prepare and confirm work for two different people on a non-sample install, or the missing route is recorded and built here.
-Verification: server tests on a `SeedNone` server for each right, with negative tests for an ungranted person; server suite alone.
-Review class: security, tenant (permission change)
-Allowed files: `apps/api/server/{signin,intakecmds,normalizecmds,accessrequests,grantauthorityfacts}.go` and their tests, `docs/features/HYB-480/`
-Size: M
+Goal (option (a), detailed in [step0-design.md](step0-design.md)):
+- activation gives the first administrator the intake, normalize and `run_reconciliation` path rights;
+- a one-time nomination and acceptance adds exactly one second governor;
+- a new two-person `path_authority` grants a fixed list of seven path rights to a named person, for at most 30 days, and one governor can revoke it;
+- `input_authority` is constructed on non-sample installs, while every other grant authority stays sample-only.
 
-Owner path after step 0, on screens that exist: activate the first administrator from the activation link; invite the second person; the second person requests intake, normalize and input review rights and the first approves; person A uploads in S03, person B publishes; A declares the mapping and B adopts it in S04; a run is opened in S04; the input review is prepared by one and confirmed by the other.
+The owner path needs three people: the first administrator, a second governor and an operator.
+Acceptance criteria: [step0-design.md](step0-design.md) section 9.
+Verification: server tests on `SeedNone` for each right and refusal, a three-person end-to-end test using the synthetic scanner test seam, and the server suite run alone.
+Review class: security, tenant (permission change). An independent design review is required before code beyond `3dab0704`.
+Allowed files: [step0-design.md](step0-design.md) section 10.
+Size: L
+
+Owner path after step 0: activate A; invite G and B; A nominates G and G accepts; A proposes and G approves B's path and input authority grants; A uploads (from step 1 on real files) and B publishes; A declares the mapping and B adopts it; a run is opened; A prepares the input review and B confirms it.
 
 ## Step 1: AWS real-account read to the counted input review
 
@@ -403,9 +406,9 @@ One step per CSP the owner lists, each with docs read, a guide, a reader and an 
 - **Q8, standard library, not CSP SDKs.** No new dependency tree or per-CSP licence review. Revisit if a CSP signing scheme cannot be done safely with the standard library.
 - **Q10, gzip CSV for now, no Parquet.** The checker has no Parquet decoder; the guides ask for gzip CSV. Revisit when an export cannot be produced as CSV.
 
-## 7.2 For the owner
+## 7.2 Owner questions, decided by root under delegation
 
-Each question stands alone; the recommendation is root's, not a decision.
+The owner asked root to continue without answering these (2026-12-06). Under the owner's standing delegation for build-out decisions, root applied each recommendation below as the conservative choice; the owner may override any of them before the step that uses it. No real-account run happens without the owner's go per run (Q3). Step 0 follows option (a) of [step0-design.md](step0-design.md) section 2.
 
 - **Q1 (D07). May the real provider names `aws`, `azure` and `gcp` be used for mappings and bindings?** Today only `sample-provider-*` may declare a mapping and every real binding is refused. Options: (a) keep refusing, so no real data enters; (b) admit them as `limited`, never `verified`, with every artifact marked `provider_limited` and refused at issuance; (c) admit them as `verified`. **Recommendation: (b)**; it matches HYB-185, and issuance is out of scope.
 - **Q2 (D07 antivirus). How do real files pass the virus-scan check?** Today a file is refused `scan_not_run` without a scanner. Options: (a) build a scanner adapter first, for example clamd over TCP; (b) an installation setting `intake_admit_unscanned`, off by default, admits unscanned files marked `unscanned` and refused at issuance; (c) a sample install with the synthetic scanner. **Recommendation: (b) for steps 1–3, (a) before any customer onboarding.** (c) would record a scan that never happened.
@@ -435,7 +438,7 @@ Each question stands alone; the recommendation is root's, not a decision.
 # 9. Review record
 
 - **Round 1** (independent design review of `9ebdb101`): FAIL with blocking B1 (preview needs a sample seed), B2 (no enforcement for "not scanned" and "never issuable"), B3 (write-shaped test), conditions C1–C5 and recommendations R1–R6. Folded in: B1 → step 1 rescoped, step 6 added, 1.4; B2 → 5.8; B3 → 5.3; C1 → 5.2; C2 → 5.6; C3, C4 → 5.7; C5 → 5.5; R1, R2 → 5.2; R3 → step 4; R4 → guide 3.2 and step 2; R5 → 5.1; R6 → Q11; G4 marked UNKNOWN; dba review class added; Q8 and Q10 decided by root. Bounded re-review of these corrections is required before step 1.
-- **Round 2** (bounded re-review of `b31905d8`): PASS WITH CONDITIONS. (1) Non-sample bootstrap and rights: checked in the code; intake and normalize rights exist only under the sample seed, so step 0 is added with its scope and the owner path, and step 1 depends on it. (2) `open_period` close-out: recorded in 5.8 as an open item for the step 2 design. Status stays `draft` until the owner answers 7.2; step 0 itself needs a security and tenant design review.
+- **Round 2** (bounded re-review of `b31905d8`): PASS WITH CONDITIONS. (1) Non-sample bootstrap and rights: checked in the code; intake and normalize rights exist only under the sample seed, so step 0 is added with its scope and the owner path, and step 1 depends on it. (2) `open_period` close-out: recorded in 5.8 as an open item for the step 2 design. Status stays `draft` until the owner confirms 7.2; step 0 itself needs a security and tenant design review.
 
 # 10. Verification of this document
 

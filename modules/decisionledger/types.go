@@ -12,6 +12,7 @@ const (
 	LineLimit     = 4096
 	FormatV1      = 1
 	FormatV2      = 2
+	FormatV3      = 3
 	BatchLimit    = 256
 	DirName       = "decisions"
 	FileName      = "ledger.jsonl"
@@ -88,6 +89,14 @@ type Decision struct {
 	ApprovedBy       string
 	DenyGeneration   uint64
 	EndedDelegations []string
+	EndedGrants      []string
+	Bundle           string
+	Recipient        string
+	Grants           []string
+	NotBefore        time.Time
+	NotAfter         time.Time
+	Origin           string
+	Renews           string
 	Trust            *Trust
 	Role             string
 	Until            string

@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/accesschange"
 	"github.com/myblueton-sw/hybrid_billing/modules/decisionledger"
@@ -68,6 +69,7 @@ func (s *Server) openLedger() (bool, error) {
 		return changed, err
 	}
 	replayed, err := s.replayIdentity()
+	s.replayBundles()
 	return changed || replayed, err
 }
 
@@ -136,8 +138,10 @@ func (s *Server) Close() error {
 }
 
 func protectedGrant(g gate.GrantView) bool {
-	return g.ClientID != "" || gate.InstallationAction(g.Terms.Action)
+	return g.ClientID != "" || gate.InstallationAction(g.Terms.Action) || bundleGrant(g)
 }
+
+func bundleGrant(g gate.GrantView) bool { return strings.HasPrefix(g.ID, bundleGrantPrefix) }
 
 func (s *Server) replayRevoke(revoke func() error) error {
 	if s.faulty("replay") {
@@ -197,7 +201,7 @@ func (s *Server) replayLedger() (bool, error) {
 	restored := []accesschange.Restored{}
 	for _, rec := range records {
 		d := rec.Decision
-		if d.Trust != nil || decisionledger.IdentityKind(d.Decision) {
+		if d.Trust != nil || decisionledger.IdentityKind(d.Decision) || decisionledger.BundleKind(d.Decision) {
 			continue
 		}
 		if n, ok := accesschange.Number(d.Request, accesschange.RequestPrefix); ok {
@@ -249,7 +253,7 @@ func (a ledgerAdapter) Commit(e accesschange.Entry) (accesschange.Receipt, error
 	}
 	receipt, err := s.ledger.Commit(decisionledger.Decision{Workspace: e.Workspace, Decision: decision, Target: e.Target.ID, TargetVersion: e.Target.Version,
 		Revocation: e.Revocation, Request: e.Request, RequestDigest: e.RequestDigest, RequestedBy: e.RequestedBy, ApprovedBy: e.ApprovedBy,
-		DenyGeneration: e.DenyGeneration, EndedDelegations: e.Ended})
+		DenyGeneration: e.DenyGeneration, EndedDelegations: e.Ended, EndedGrants: e.EndedGrants})
 	if err != nil {
 		st := s.ledger.Status()
 		s.log.Error("decision_ledger_failed", "state", string(st.State), "sequence", st.Records, "revocation", e.Revocation)

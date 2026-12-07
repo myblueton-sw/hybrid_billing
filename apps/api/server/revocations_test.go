@@ -136,6 +136,7 @@ func TestGrantChangesHaveFixedCallSites(t *testing.T) {
 		"grantauthorityfacts.go Apply AddGrant":             true,
 		"candidateseed.go seedChargeCandidates AddGrant":    true,
 		"accessrequests.go applyAdd AddGrant":               true,
+		"bundles.go issueBundle AddGrant":                   true,
 		"revocations.go grantEffects RevokeGrant":           true,
 		"revocations.go delegationEffects RevokeDelegation": true,
 		"ledger.go replayOne RevokeGrant":                   true,

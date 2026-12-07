@@ -161,7 +161,7 @@ func (h inputReviewCommand) Apply(ctx commands.Context) (commands.Outcome, error
 }
 
 func (h inputReviewCommand) confirmInput(intent inputreview.Intent) (inputreview.Record, error) {
-	if preparer := h.preparer(intent.Workspace, intent.ID); preparer != "" && preparer == intent.Actor {
+	if preparer := h.preparer(intent.Workspace, intent.ID); preparer == intent.Actor || preparer == "" && h.s.cfg.Seed != SeedSample {
 		return inputreview.Record{}, inputreview.ErrRejected
 	}
 	return h.s.inputReviews.registry.Confirm(intent)

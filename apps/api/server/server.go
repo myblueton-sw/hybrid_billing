@@ -204,6 +204,7 @@ type Server struct {
 	progress         map[string]trustProgress
 	random           io.Reader
 	memberLedger     map[string]string
+	bundles          *bundleBook
 	roleEnds         uint64
 	bulk             *bulkrevoke.Registry
 	targets          *targetlists.Registry
@@ -341,7 +342,7 @@ func New(cfg Config) (*Server, error) {
 	s := &Server{cfg: cfg, log: cfg.Log, mutating: map[string]bool{}, sessions: newSessions(), sessionCursorKey: random(32), sessionRecords: map[string]*sessionRecord{}, sessionOperations: map[string]*sessionRecord{}, sessionOperationRecords: map[sessionOwner][]*sessionRecord{}, sessionOperationVersions: map[sessionOwner]uint64{}, sessionOtherOperations: map[sessionOwner]*sessionRecord{}, origins: map[string]bool{}, hosts: map[string]bool{},
 		limit: &limiter{}, slots: make(chan struct{}, derivations), dir: newDirectory(), failures: map[identity.Verifier]int{}, selfEnds: map[string][]*selfEnd{}, retries: map[identity.Verifier]*selfRetry{}, plans: newPlanStore(), drafts: newDraftStore(), relLimits: RelationshipLimits(),
 		contracts: newContractStore(), install: newInstallStore(), integ: newIntegrationStore(), signer: newSeedSigner(), sender: newWebhookSender(), rec: newRecoveryStore(),
-		ret: newRetentionStore(), ev: newEvidenceStore(), progress: map[string]trustProgress{}, random: rand.Reader, memberLedger: map[string]string{},
+		ret: newRetentionStore(), ev: newEvidenceStore(), progress: map[string]trustProgress{}, random: rand.Reader, memberLedger: map[string]string{}, bundles: newBundleBook(),
 		replayNotes: map[string]string{}, awaiting: map[string]awaitingReplay{}, stop: make(chan struct{}), wake: make(chan struct{}, 1)}
 	s.serviceDeclarations = map[serviceDeclarationKey][]serviceDeclaration{}
 	s.serviceQueryKey = random(32)

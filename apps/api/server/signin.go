@@ -527,6 +527,7 @@ func (s *Server) activate(ctx context.Context, body map[string]string) string {
 	} else if err != nil {
 		s.log.Error("integration grants failed at activation")
 	}
+	s.activationBundles(s.bootUser, s.clock())
 	s.boot.live = false
 	_ = os.Remove(s.boot.file)
 	s.counter++

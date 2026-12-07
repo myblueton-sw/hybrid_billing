@@ -436,6 +436,8 @@ func (l *Ledger) commit(d Decision) (Receipt, error) {
 		return Receipt{}, &CommitError{Reason: reason}
 	}
 	d.EndedDelegations = rec.EndedDelegations
+	d.EndedGrants = rec.EndedGrants
+	d.Grants = rec.Grants
 	if rec.Trust != nil {
 		d.Trust = rec.Trust.trust()
 		l.epochs[d.Workspace] = rec.Trust.NewEpoch
@@ -461,6 +463,8 @@ func copyRecords(in []Record) []Record {
 	out := make([]Record, len(in))
 	for i, r := range in {
 		r.Decision.EndedDelegations = append([]string(nil), r.Decision.EndedDelegations...)
+		r.Decision.EndedGrants = append([]string(nil), r.Decision.EndedGrants...)
+		r.Decision.Grants = append([]string(nil), r.Decision.Grants...)
 		if r.Decision.Trust != nil {
 			t := *r.Decision.Trust
 			t.Config.Methods = append([]string{}, t.Config.Methods...)

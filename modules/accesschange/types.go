@@ -147,8 +147,9 @@ type Target struct {
 }
 
 type Denied struct {
-	Generation uint64
-	Ended      []string
+	Generation  uint64
+	Ended       []string
+	EndedGrants []string
 }
 
 type Item struct {
@@ -173,6 +174,7 @@ type Entry struct {
 	ApprovedBy     string
 	DenyGeneration uint64
 	Ended          []string
+	EndedGrants    []string
 }
 
 type Ledger interface {
@@ -217,6 +219,7 @@ type RevocationView struct {
 	DenyAt         time.Time
 	DenyGeneration uint64
 	Ended          []string
+	EndedGrants    []string
 	Receipt        Receipt
 	Reason         string
 	Cleanup        []Item

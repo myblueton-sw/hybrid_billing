@@ -71,3 +71,19 @@ export function requestParam(params: URLSearchParams): string {
   const v = params.get("request") ?? "";
   return /^[A-Za-z0-9._:-]{1,128}$/.test(v) ? v : "";
 }
+
+export type PickerState = "loading" | "denied" | "failed" | "empty" | "list";
+
+export function pickerState(status: "idle" | "loading" | "ready" | "error", error: unknown, rows: number): PickerState {
+  if (status === "idle" || status === "loading") return "loading";
+  if (status === "error") return readProblem(error) === "denied" ? "denied" : "failed";
+  return rows === 0 ? "empty" : "list";
+}
+
+export function reviewOption(row: { review: string; run: string; account: string; period: string; decidedBy: string; decidedAt: string }): string {
+  return [row.period || "—", row.account || "—", row.run || "—", row.decidedBy || "—", row.decidedAt || "—", row.review].join(" · ");
+}
+
+export function bindingFacts(b: { binding: string; version: number; run: string; account: string; from: string; to: string } | null): { ref: string; period: string } | null {
+  return b && { ref: `${b.binding} · v${b.version} · ${b.run || "—"} · ${b.account || "—"}`, period: `${b.from || "—"} → ${b.to || "—"}` };
+}

@@ -110,7 +110,7 @@ test("every FX header member of the preview has a reviewed label in en, ko and a
 test("review findings: capture, review and tax wording", () => {
   assert.match(c.captureCode("en", "invalid_request"), /^The binding's columns or the policy's amount profile do not fit this run \(for FOCUS, use pricing_quantity\)\./);
   for (const l of langs) assert.match(c.captureCode(l, "invalid_request"), /pricing_quantity/);
-  assert.match(c.reviewMissing("en"), /Reconciliation \(S06\)/);
+  assert.match(c.reviewsEmpty("en"), /Reconciliation \(S06\)/);
   assert.equal(new Set(langs.map((l) => c.reviewMissing(l))).size, 3);
   assert.equal(c.taxNot("en"), "Not computed — set by the ERP at issuance");
   assert.equal(c.readReview("ko"), "입력 데이터 확인 조회");

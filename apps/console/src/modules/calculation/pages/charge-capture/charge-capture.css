@@ -10,3 +10,9 @@
 .cc-screen .cc-preview h4 {
   margin: var(--space-24) 0 var(--space-12);
 }
+.cc-older {
+  margin-block: var(--space-8) var(--space-16);
+}
+.cc-older summary {
+  cursor: pointer;
+}

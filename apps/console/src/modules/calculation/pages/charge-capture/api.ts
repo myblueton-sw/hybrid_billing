@@ -16,7 +16,40 @@ export type Candidate = { id: string; digest: string; customer: string; entity: 
 export type InputLine = { id: string; cls: string; sku: string; service: string; cost: string; quantity: string; currency: string };
 export type Charge = { rule: string; kind: string; line: string; amount: string };
 export type Claim = { row: string; rule: string; mode: string; start: string; end: string; quantity: string; amount: string; currency: string; credit: boolean; state: string };
-export type CandidateDetail = Candidate & { inputs: InputLine[]; charges: Charge[]; exclusions: { line: string; reason: string }[]; notSold: { line: string; outcome: string }[]; claims: Claim[]; run: string; review: string };
+export type RecordedBinding = { binding: string; version: number; digest: string; run: string; account: string; from: string; to: string };
+export type CandidateDetail = Candidate & { inputs: InputLine[]; charges: Charge[]; exclusions: { line: string; reason: string }[]; notSold: { line: string; outcome: string }[]; claims: Claim[]; run: string; review: string; binding: RecordedBinding | null };
+
+export const reviewListBound = 100;
+export const reviewStates = ["awaiting_confirmation", "blocked", "eligible", "rejected"] as const;
+export type ReviewState = (typeof reviewStates)[number];
+export type ReviewRow = { review: string; state: string; run: string; provider: string; account: string; period: string; preparedBy: string; decidedBy: string; decidedAt: string; comparedAt: string };
+export type ReviewList = { state: string; limit: number; total: number; truncated: boolean; rows: ReviewRow[] };
+
+const count = (v: unknown): number => {
+  if (typeof v !== "number" || !Number.isSafeInteger(v) || v < 0) throw bad();
+  return v;
+};
+
+export function reviewListOf(body: Raw, state: ReviewState | ""): ReviewList {
+  if (body.schema !== 1 || body.read_only !== true || str(body.state) !== state || !Array.isArray(body.records) || typeof body.truncated !== "boolean") throw bad();
+  const limit = count(body.limit), total = count(body.total), n = count(body.count);
+  const rows = body.records.map((v) => {
+    const x = obj(v);
+    const row = { review: str(x.review), state: str(x.recorded_state), run: str(x.run), provider: str(x.provider), account: str(x.account), period: str(x.period),
+      preparedBy: str(x.prepared_by), decidedBy: str(x.decided_by), decidedAt: str(x.decided_at), comparedAt: str(x.compared_at) };
+    if (!row.review || !(reviewStates as readonly string[]).includes(row.state) || (state && row.state !== state) || !row.comparedAt) throw bad();
+    return row;
+  });
+  if (limit < 1 || limit > reviewListBound || n !== rows.length || n > limit || total < n || body.truncated !== total > n || new Set(rows.map((r) => r.review)).size !== n) throw bad();
+  return { state, limit, total, truncated: body.truncated, rows };
+}
+
+function recordedBindingOf(v: unknown): RecordedBinding | null {
+  if (v === undefined || v === null) return null;
+  const b = obj(v);
+  if (!str(b.binding) || !str(b.binding_digest) || num(b.binding_version) < 1) throw bad();
+  return { binding: str(b.binding), version: num(b.binding_version), digest: str(b.binding_digest), run: str(b.run), account: str(b.account), from: str(b.from), to: str(b.to_exclusive) };
+}
 
 export function candidateOf(v: unknown): Candidate {
   const r = obj(v);
@@ -37,7 +70,7 @@ export function candidateDetailOf(body: Raw): CandidateDetail {
     exclusions: list(r.exclusions).map((x) => ({ line: str(x.line), reason: str(x.reason) })),
     notSold: list(r.not_sold).map((x) => ({ line: str(x.line), outcome: str(x.outcome) })),
     claims: list(r.claimable).map((x) => ({ row: str(x.row), rule: str(x.rule), mode: str(x.mode), start: str(x.start), end: str(x.end), quantity: amount(x.quantity), amount: amount(x.amount), currency: str(x.currency), credit: x.credit === true, state: str(x.state) })),
-    run: str(p.normalization_run), review: str(obj(p.recorded_input).review),
+    run: str(p.normalization_run), review: str(obj(p.recorded_input).review), binding: recordedBindingOf(p.recorded_binding),
   };
 }
 
@@ -75,6 +108,7 @@ export function chargeReads(api: Reader) {
       return body.records.map(candidateOf);
     },
     candidate: (c: string) => async (): Promise<CandidateDetail> => candidateDetailOf(await api.read(`/charge-candidates/${id(c)}`)),
+    reviews: (state: ReviewState | "") => async (): Promise<ReviewList> => reviewListOf(await api.read(`/input-reviews${state ? `?state=${state}` : ""}`), state),
     preview: (r: string) => async (): Promise<Preview> => previewOf(await api.read(`/financial-charges/${id(r)}/preview`)),
   };
 }

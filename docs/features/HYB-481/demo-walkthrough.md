@@ -125,7 +125,7 @@ The values below are the ones the server tests use, moved from December 2026 to 
 | 3c | B04 Billing setup, Pricing policies: `#/rates?view=setup` | admin2 | Prepare and propose a policy without a template. Keep "Example for" on "FOCUS 1.2 demo file, January 2027" and choose "Insert example". It gives From `2027-01-01T00:00:00Z`, To `2027-04-01T00:00:00Z`, the rating profile `focus-rating` revision 1 (input 20 integer and 18 fractional digits, result 26 and 18, 80 intermediate digits) and intermediate limit 80, as the tested FOCUS policy uses. | Pending. A policy without a UTC `From` ending in `Z` is refused before sending. |
 | 3d | same | admin3 | Approve the policy. | Approved. admin2 is refused, as in 3b. |
 | 3e | B04, the approved binding's detail | admin2 | Link the run: choose `focus-jan`; the period start fills in as `2027-01-01`. | Linked; the run is listed under Linked runs. |
-| 3f | B08 Billing runs, Charges: `#/billing-runs?view=charges` | admin2 | Check and capture: the approved policy and binding, the input review ID **typed in**, and a new candidate ID. | Captured. The candidate shows period, totals, lines and the binding from this session's receipt. A refusal lists each reason with its next action. |
+| 3f | B08 Billing runs, Charges: `#/billing-runs?view=charges` | admin2 | Check and capture: the approved policy and binding, the review from "Confirmed input review" (the newest confirmed reviews with run, account, period and who confirmed), and a new candidate ID. | Captured. The candidate shows period, totals, lines and the binding recorded at capture. A refusal lists each reason with its next action. |
 | 3g | B05 FX and rounding, FX records: `#/exchange-rates?view=records` | admin or admin2 | Optional: read status, rates, policies and snapshots. | Read-only. FX conversion is not part of this path: the FOCUS charge stays in USD, and FX capture with FOCUS (v10) charges is refused. |
 
 ## 4.4 Review and approval
@@ -144,8 +144,8 @@ The values below are the ones the server tests use, moved from December 2026 to 
 # 5. Known limitations
 
 - **Approval and preview of a FOCUS charge need step 5e.** Step 5e is under review on `feat/HYB-481-step5e` and is not yet on main. Steps 4b and 5a are available only after 5e merges.
-- **The input review ID is typed by hand.** No read lists input reviews, so in 3f you copy the ID from the 1f receipt. Root plans steps 5f and 5b-5 to remove this; no design document for them exists yet.
-- **The candidate binding appears only after capture.** The candidate read does not return the binding. B08 shows it from the capture receipt in the same session; otherwise it says that the binding appears in the preview after approval.
+- **Older input reviews are typed by ID.** The B08 list holds at most the newest 100 confirmed reviews and has no further pages; an older review is entered under "Use an older review by its ID".
+- **Legacy candidates have no recorded binding.** A candidate captured without a linked binding shows "Not recorded for this candidate."
 - **The request receipt is lost when you close the candidate detail.** Only the `request` URL link survives.
 - **FOCUS bundles are not reproducible.** With 5e, a FOCUS bundle is sealed without a `Linked` proof, and `preservation.reproduce` answers `not_reproducible` with reason `not_linked`.
 - **Nothing is issued, and tax is not computed.** The preview is labelled `preview_not_issued`. Tax comes from the ERP result at issuance. The ERP document also still needs one rated charge per input line.
@@ -179,6 +179,8 @@ Repeat each check in **en**, **ko** and **ar**. Use desktop widths of 1920, 1440
   - [ ] The field picker's loading, denied and failed notes show.
 - **B08 Charges**
   - [ ] Focus moves to the request receipt and to the preview heading.
+  - [ ] The confirmed review picker shows its loading, denied, failed and empty states, and the older-review section opens.
+  - [ ] The candidate shows the recorded binding, or "Not recorded for this candidate."
   - [ ] The 10-column preview table works on mobile.
   - [ ] Notices have neutral borders.
   - [ ] The "Not issued." label comes first.

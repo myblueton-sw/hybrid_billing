@@ -69,8 +69,11 @@ func (s *Server) openLedger() (bool, error) {
 		return changed, err
 	}
 	replayed, err := s.replayIdentity()
+	if err != nil {
+		return changed || replayed, err
+	}
 	s.replayBundles()
-	return changed || replayed, err
+	return changed || replayed, nil
 }
 
 func (s *Server) Close() error {

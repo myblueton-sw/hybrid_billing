@@ -279,3 +279,17 @@ func TestRenewalKeepsRightsPastThirtyDays(t *testing.T) {
 	}
 	n.code(t, "renewing for a demoted member", n.renewBundle(n.a, next, "5"), 422, string(commands.InvalidRequest))
 }
+
+func TestRenewalRefusesAnIssueThatAnotherActiveIssueReplaced(t *testing.T) {
+	n := newBundleWorld(t)
+	first := field(n.grantBundle(n.a, n.bUser, decisionledger.BundleApprover, "5"), "issue")
+	n.advance(6 * 24 * time.Hour)
+	n = n.refresh()
+	second := n.grantBundle(n.a, n.bUser, decisionledger.BundleApprover, "5")
+	if second.status != 200 {
+		t.Fatalf("a fresh grant after expiry %s", second.raw)
+	}
+	n.code(t, "renewing an expired issue beside an active one", n.renewBundle(n.a, first, "5"), 422, string(commands.InvalidStage))
+	n.s.bundles.issues[first].RenewedBy = "bundle-0"
+	n.code(t, "renewing an issue already renewed", n.renewBundle(n.a, first, "5"), 422, string(commands.InvalidStage))
+}

@@ -88,7 +88,7 @@ func (h bundleCommand) grant(ctx commands.Context, members map[string]identity.M
 		return commands.Outcome{}, commands.Fail(commands.PrerequisiteFailed)
 	case !s.holdsBundle(ctx.User, bundle, now):
 		return commands.Outcome{}, commands.Fail(commands.PrerequisiteFailed)
-	case s.bundles.open(recipient, bundle, now):
+	case s.bundles.open(recipient, bundle, "", now):
 		return commands.Outcome{}, commands.Fail(commands.InvalidStage)
 	case s.ledgerBlocksIncrease():
 		return commands.Outcome{}, commands.Fail(commands.DependencyUnavailable)
@@ -132,6 +132,8 @@ func (h bundleCommand) renew(ctx commands.Context, members map[string]identity.M
 		return commands.Outcome{}, err
 	}
 	switch {
+	case old.RenewedBy != "" || s.bundles.open(old.Recipient, old.Bundle, old.ID, now):
+		return commands.Outcome{}, commands.Fail(commands.InvalidStage)
 	case !s.holdsBundle(ctx.User, old.Bundle, now):
 		return commands.Outcome{}, commands.Fail(commands.PrerequisiteFailed)
 	case s.ledgerBlocksIncrease():

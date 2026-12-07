@@ -82,9 +82,9 @@ func (i *bundleIssue) state(now time.Time) string {
 	return i.State
 }
 
-func (b *bundleBook) open(recipient, bundle string, now time.Time) bool {
-	for _, found := range b.issues {
-		if found.Recipient == recipient && found.Bundle == bundle && found.state(now) == issueActive {
+func (b *bundleBook) open(recipient, bundle, except string, now time.Time) bool {
+	for id, found := range b.issues {
+		if id != except && found.Recipient == recipient && found.Bundle == bundle && found.state(now) == issueActive {
 			return true
 		}
 	}

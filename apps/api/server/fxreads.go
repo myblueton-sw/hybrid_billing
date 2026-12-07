@@ -12,17 +12,18 @@ import (
 )
 
 type fxStatus struct {
-	Format       string   `json:"format"`
-	State        string   `json:"state"`
-	Bytes        int64    `json:"bytes"`
-	JournalMiB   int      `json:"journal_mib"`
-	ReserveMiB   int      `json:"journal_reserve_mib"`
-	DroppedBytes int64    `json:"torn_bytes_dropped"`
-	Quanta       []string `json:"currency_quanta"`
-	Offset       int      `json:"offset_minutes"`
-	Provider     string   `json:"provider"`
-	Decisions    string   `json:"owner_decisions"`
-	Workspace    fx.Stats `json:"workspace"`
+	Format       string       `json:"format"`
+	State        string       `json:"state"`
+	Bytes        int64        `json:"bytes"`
+	JournalMiB   int          `json:"journal_mib"`
+	ReserveMiB   int          `json:"journal_reserve_mib"`
+	DroppedBytes int64        `json:"torn_bytes_dropped"`
+	Quanta       []string     `json:"currency_quanta"`
+	Offset       int          `json:"offset_minutes"`
+	Provider     string       `json:"provider"`
+	Decisions    string       `json:"owner_decisions"`
+	Workspace    fx.Stats     `json:"workspace"`
+	Feed         *fx.FeedPlan `json:"feed"`
 }
 
 type fxObservationRead struct {
@@ -96,7 +97,7 @@ func (s *Server) fxReadStatus(registry *fx.Registry, workspace string, _ *http.R
 		state = "failed_outcome_unknown"
 	}
 	return fxStatus{Format: FXJournalFormat, State: state, Bytes: s.fx.journal.Size(), JournalMiB: s.cfg.Access.FXJournalMiB, ReserveMiB: s.cfg.Access.FXJournalReserveMiB,
-		DroppedBytes: s.fx.dropped, Quanta: registry.Quanta(), Offset: registry.Offset(), Provider: s.cfg.Access.FXProvider, Decisions: s.cfg.Access.FXOwnerDecisions, Workspace: registry.Stats(workspace)}, nil
+		DroppedBytes: s.fx.dropped, Quanta: registry.Quanta(), Offset: registry.Offset(), Provider: s.cfg.Access.FXProvider, Decisions: s.cfg.Access.FXOwnerDecisions, Workspace: registry.Stats(workspace), Feed: s.fxFeedOf(registry, workspace)}, nil
 }
 
 func (s *Server) fxLimit(r *http.Request) (string, int, error) {
@@ -167,10 +168,6 @@ func (s *Server) fxReadPolicies(registry *fx.Registry, workspace string, r *http
 	return fxPolicyPage{Policies: list, Next: fxNext(list, limit, func(item fx.PolicyListed) string { return item.ID })}, nil
 }
 
-func fxReadPolicy(registry *fx.Registry, workspace string, r *http.Request) (any, error) {
-	return registry.Policy(workspace, r.PathValue("id"))
-}
-
 func fxReadCalendar(registry *fx.Registry, workspace string, r *http.Request) (any, error) {
 	return registry.Calendar(workspace, r.PathValue("id"))
 }
@@ -202,7 +199,7 @@ func (s *Server) fxRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/fx/snapshots", s.fxRead(s.fxIntact(s.fxReadSnapshots)))
 	mux.HandleFunc("GET /api/v1/fx/snapshots/{id}", s.fxRead(s.fxIntact(s.fxReadSnapshot)))
 	mux.HandleFunc("GET /api/v1/fx/policies", s.fxRead(s.fxIntact(s.fxReadPolicies)))
-	mux.HandleFunc("GET /api/v1/fx/policies/{id}", s.fxRead(s.fxIntact(fxReadPolicy)))
+	mux.HandleFunc("GET /api/v1/fx/policies/{id}", s.fxRead(s.fxIntact(s.fxReadPolicy)))
 	mux.HandleFunc("GET /api/v1/fx/calendars/{id}", s.fxRead(s.fxIntact(fxReadCalendar)))
 	mux.HandleFunc("GET /api/v1/fx/observations", s.fxRead(s.fxIntact(s.fxReadObservations)))
 	mux.HandleFunc("GET /api/v1/fx/observations/{source}/{series}/{base}/{quote}/{date}", s.fxRead(s.fxIntact(fxReadObservation)))
@@ -235,11 +232,11 @@ func fxReadPaths() map[string]any {
 		return map[string]any{"get": get}
 	}
 	return map[string]any{
-		"/fx/status":         entry("fx.status", "journal format, state (ok or failed_outcome_unknown), bytes, torn bytes dropped at start, currency quanta, offset and the workspace's counts and index links", nil, false),
+		"/fx/status":         entry("fx.status", "journal format, state (ok or failed_outcome_unknown), bytes, torn bytes dropped at start, currency quanta, offset and the workspace's counts and index links; feed is the workspace's rate feed setting (source, series, calendar, pairs) or null when none is set", nil, false),
 		"/fx/snapshots":      entry("fx.snapshots", "one page of snapshots ordered by id; next is the last id when the page is full", page, false),
-		"/fx/snapshots/{id}": entry("fx.snapshot", "the snapshot with its entries, state, release, withdrawal, mark and changed needs; bound_candidates with id, digest and a state label current, awaiting_reapproval, would_differ or correction_at_recorded_rate; correction_at_recorded_rate labels a correction candidate (one that names the request it corrects) bound to this snapshot with its recorded digests, in any snapshot state, because a correction converts at the recorded rate by design; would_differ only labels an approved candidate whose snapshot is no longer released with the recorded digests, and no amount difference is computed; recheck, for a recheck_pending snapshot, with its job, task state and the hold recheck_not_running when no live task covers it", inPath, true),
+		"/fx/snapshots/{id}": entry("fx.snapshot", "the snapshot with its entries, state, release, withdrawal, mark and changed needs; bound_candidates with id, digest and a state label current, awaiting_reapproval, would_differ or correction_at_recorded_rate; correction_at_recorded_rate labels a correction candidate (one that names the request it corrects) bound to this snapshot with its recorded digests, in any snapshot state, because a correction converts at the recorded rate by design; would_differ only labels an approved candidate whose snapshot is no longer released with the recorded digests, and no amount difference is computed; recheck, for a recheck_pending snapshot, with its job, task state and the hold recheck_not_running when no live task covers it; approval_request as for fx.policy versions, bound to the snapshot's content digest, preparer and target currency", inPath, true),
 		"/fx/policies":       entry("fx.policies", "one page of policies ordered by id, each with its attributes, version count and latest version; next is the last id when the page is full", page, false),
-		"/fx/policies/{id}":  entry("fx.policy", "the policy with its versions, digests, approvals and withdrawals", inPath, true),
+		"/fx/policies/{id}":  entry("fx.policy", "the policy with its versions, digests, approvals and withdrawals; each version's approval_request is null when no approval was requested, else the request id, its approvals state (pending, approved, rejected, withdrawn, superseded or confirmed, not_found when the approvals store no longer holds it, as after a restart, or unavailable when this server runs without an approvals store), current (whether it still binds this version's stage, target, author, digest and currency, as activation requires), requester, requested_at and the decisions in order with actor, verdict, reason and at", inPath, true),
 		"/fx/calendars/{id}": entry("fx.calendar", "the calendar with its revisions and approvals", inPath, true),
 		"/fx/observations":   entry("fx.observations", "one page of observation keys ordered by source, series, base, quote and date, each with its cursor, revision count and latest revision; after and next are a cursor source/series/base/quote/date", page, false),
 		"/fx/observations/{source}/{series}/{base}/{quote}/{date}": entry("fx.observation", "the revisions of one key, each with the R22 reference it was recorded and approved against (recorded_against, approved_against: source feed_same_key, approved_earlier_date or none, the reference key, revision, unit and value, bps and lookback_days; null when no bound applied), and the key's fetch attempts", key, true),

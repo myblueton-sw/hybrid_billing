@@ -10,6 +10,7 @@ import { NewRate, NewSnapshot, PolicyRecord, RateActions, SnapshotActions, Versi
 
 type Props = { l: Locale; reads: FxReads; turn: number; onError: (e: unknown) => boolean };
 
+const approversOf = (a: { decisions: { actor: string; verdict: string }[] }) => a.decisions.filter((d) => d.verdict === "approve").map((d) => d.actor);
 const approvalText = (l: Locale, r: { approval: { approvers: string[] } | null }) => (r.approval ? f.approvedBy(l, r.approval.approvers.join(", ")) : "");
 const openRow = (open: boolean) => (open ? "true" : undefined);
 const numL = (label: string, text: string) => <td className="cell-num" data-label={label}><Ltr>{text}</Ltr></td>;
@@ -104,7 +105,7 @@ export function FetchesView({ l, reads, turn, onError }: Props) {
 
 const scopeText = (l: Locale, a: PolicyRow["attributes"]) => `${f.state(l, a.level)}${a.key ? " " + a.key : ""}`;
 
-function VersionRows({ l, rows }: { l: Locale; rows: Version[] }) {
+export function VersionRows({ l, rows }: { l: Locale; rows: Version[] }) {
   const cols: Col[] = [{ label: f.colVersion(l), col: "count" }, { label: f.colEffective(l), col: "date" }, { label: f.colMethod(l) }, { label: f.colSpread(l), num: true, col: "count" }, { label: f.colFee(l), num: true, col: "count" }, { label: f.colQuoteMode(l), col: "state" }, { label: f.colQuantum(l), num: true, col: "count" }, { label: f.colAmountMode(l), col: "state" }, { label: f.colState(l) }, { label: f.colDigest(l), col: "state" }];
   return (
     <Table cols={cols}>
@@ -118,7 +119,7 @@ function VersionRows({ l, rows }: { l: Locale; rows: Version[] }) {
           <td data-label={f.colQuoteMode(l)}><Ltr>{`${v.quoteMode} / ${v.quoteScale}`}</Ltr></td>
           {numL(f.colQuantum(l), v.quantum)}
           <td data-label={f.colAmountMode(l)}><Ltr>{v.amountMode}</Ltr></td>
-          <td data-label={f.colState(l)}>{f.state(l, v.state)}{v.requested && <> · {f.requested(l)}</>}{v.approval && <> · {approvalText(l, v)}</>}{v.withdrawal && <> · {f.withdrawnBy(l, v.withdrawal.withdrawer)}</>}</td>
+          <td data-label={f.colState(l)}>{f.state(l, v.state)}{v.approvalRequest ? <> · {c.requestShort(l, v.approvalRequest.state, approversOf(v.approvalRequest))}</> : v.requested && <> · {f.requested(l)}</>}{v.approval && <> · {approvalText(l, v)}</>}{v.withdrawal && <> · {f.withdrawnBy(l, v.withdrawal.withdrawer)}</>}</td>
           <td data-label={f.colDigest(l)}><Ltr>{v.digest.slice(0, 12)}</Ltr></td>
         </tr>
       ))}

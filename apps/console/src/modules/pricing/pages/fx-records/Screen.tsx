@@ -38,7 +38,7 @@ export function Overview({ l, status, onView, onChanged }: { l: Locale; status: 
         [f.countKeys(l), link(c.keys, "rates")], [f.countPolicies(l), link(c.policies, "policies")], [f.countCalendars(l), link(c.calendars, "calendars")],
         [f.countSnapshots(l), link(c.snapshots, "snapshots")], [f.countReleased(l), link(c.released, "snapshots")], [f.countPending(l), link(c.pending, "snapshots")],
       ]} />
-      <SettingsActions quantaText={status.quanta.join(",")} offset={status.offset} onDone={() => onChanged?.()} />
+      <SettingsActions quantaText={status.quanta.join(",")} offset={status.offset} feed={status.feed} onDone={() => onChanged?.()} />
     </>
   );
 }

@@ -19,6 +19,7 @@ const codes: [string, Refusal][] = [
   ["permission_denied", "denied"], ["unsupported_capability", "capability"], ["limit_exceeded", "limit"], ["not_found", "missing"], ["dependency_unavailable", "busy"], ["rate_limited", "limited"],
 ];
 const locales: Locale[] = ["en", "ko", "ar"];
+const request = (state: string, requester: string, current = true) => ({ request: "q", state, current, requester, requested_at: "2026-12-01T00:00:00Z", decisions: [] });
 const groups: Group[] = ["rate", "calendar", "policy", "snapshot", "feed", "settings"];
 
 test("each FX command names the same right as the server and has a label in every language", () => {
@@ -42,18 +43,19 @@ test("every refusal code maps to a next action for every command group and langu
 });
 
 test("the author and requester of a policy version see approval blocked and the second person does not", () => {
-  const v = versionOf({ version: 2, state: "awaiting_approval", author: "alice", digest: "d", request: { request: "q", requester: "alice" } });
+  const v = versionOf({ version: 2, state: "awaiting_approval", author: "alice", digest: "d", request: { request: "q", requester: "alice" }, approval_request: request("pending", "alice") });
   const mine = versionGates(v, "alice");
   assert.deepEqual(mine.map((g) => [g.command, g.blocked]), [["fx.policy_approve", "self"], ["fx.policy_reject", "self"], ["fx.policy_activate", "self"], ["fx.policy_withdraw", ""]]);
-  assert.ok(versionGates(v, "bob").every((g) => g.blocked === ""));
+  assert.deepEqual(versionGates(v, "bob").map((g) => [g.command, g.blocked]), [["fx.policy_approve", ""], ["fx.policy_reject", ""], ["fx.policy_activate", "unapproved"], ["fx.policy_withdraw", ""]]);
   const draft = versionOf({ version: 1, state: "awaiting_approval", author: "alice" });
   assert.deepEqual(versionGates(draft, "alice").map((g) => g.command), ["fx.policy_request_approval", "fx.policy_withdraw"]);
   assert.deepEqual(versionGates(versionOf({ version: 1, state: "approval_recorded", withdrawal: { withdrawer: "a", reason: "mistake", at: "" } }), "bob"), []);
 });
 
 test("a snapshot is released only by someone other than its preparer and requester", () => {
-  const s = snapshotOf({ ...rawSnapshot(), state: "prepared", preparer: "alice", request: { request: "q", requester: "carol" } });
-  assert.ok(snapshotGates(s, "carol").filter((g) => g.command !== "fx.snapshot_check" && g.command !== "fx.snapshot_withdraw").every((g) => g.blocked === "self"));
+  const s = snapshotOf({ ...rawSnapshot(), state: "prepared", preparer: "alice", request: { request: "q", requester: "carol" }, approval_request: request("approved", "carol") });
+  assert.deepEqual(snapshotGates(s, "carol").map((g) => [g.command, g.blocked]), [["fx.snapshot_check", ""], ["fx.snapshot_release", "self"], ["fx.snapshot_withdraw", ""]]);
+  assert.deepEqual(snapshotGates(s, "alice").map((g) => [g.command, g.blocked]), [["fx.snapshot_check", ""], ["fx.snapshot_release", "self"], ["fx.snapshot_withdraw", ""]]);
   assert.ok(snapshotGates(s, "bob").every((g) => g.blocked === ""));
   assert.deepEqual(snapshotGates(snapshotOf({ ...rawSnapshot(), state: "prepared" }), "alice").map((g) => g.command), ["fx.snapshot_check", "fx.snapshot_request_approval", "fx.snapshot_withdraw"]);
   assert.deepEqual(snapshotGates(snapshotOf({ ...rawSnapshot(), state: "withdrawn" }), "bob"), []);
@@ -93,4 +95,28 @@ test("field rules accept the server fixtures and refuse malformed input", () => 
   assert.equal(ruleProblem("currency", "KRW", "KRW"), "same");
   assert.equal(ruleProblem("scale", "9"), "scale");
   assert.equal(ruleProblem("date", "2026-13-01"), "date");
+});
+
+test("a request that is rejected, withdrawn, lost or no longer current is asked for again, and only an approved current one opens Activate and Release", () => {
+  const v = (a: unknown) => versionOf({ version: 1, state: "awaiting_approval", author: "alice", digest: "d", request: { request: "q", requester: "bob" }, approval_request: a });
+  for (const a of [request("rejected", "bob"), request("withdrawn", "bob"), request("superseded", "bob"), request("not_found", "bob", false), request("unavailable", "bob", false)]) {
+    assert.deepEqual(versionGates(v(a), "carol").map((g) => [g.command, g.blocked]), [["fx.policy_request_approval", ""], ["fx.policy_withdraw", ""]], `${a.state} ${a.current}`);
+  }
+  for (const a of [request("approved", "bob", false), request("pending", "bob", false)]) {
+    assert.deepEqual(versionGates(v(a), "bob").map((g) => [g.command, g.blocked]), [["fx.policy_request_approval", ""], ["fx.policy_withdraw", ""]], `${a.state} requester`);
+    assert.deepEqual(versionGates(v(a), "carol").map((g) => [g.command, g.blocked]), [["fx.policy_request_approval", "requested"], ["fx.policy_withdraw", ""]], `${a.state} another person`);
+  }
+  assert.deepEqual(versionGates(v(request("approved", "bob")), "carol").map((g) => [g.command, g.blocked]), [["fx.policy_activate", ""], ["fx.policy_withdraw", ""]]);
+  assert.deepEqual(versionGates(v(request("approved", "bob")), "bob").map((g) => [g.command, g.blocked]), [["fx.policy_activate", "self"], ["fx.policy_withdraw", ""]]);
+  const s = (a: unknown) => snapshotOf({ ...rawSnapshot(), state: "prepared", preparer: "alice", approval_request: a });
+  assert.deepEqual(snapshotGates(s(request("pending", "bob")), "carol").map((g) => [g.command, g.blocked]), [["fx.snapshot_check", ""], ["fx.snapshot_approve", ""], ["fx.snapshot_reject", ""], ["fx.snapshot_release", "unapproved"], ["fx.snapshot_withdraw", ""]]);
+  assert.deepEqual(snapshotGates(snapshotOf({ ...rawSnapshot(), state: "released", approval_request: request("approved", "bob") }), "carol").map((g) => g.command), ["fx.snapshot_check", "fx.snapshot_withdraw"]);
+  for (const l of locales) assert.ok(c.unapproved(l, "policy").length > 10 && c.unapproved(l, "snapshot") !== c.unapproved(l, "policy") && c.requestedByOther(l).length > 10, l);
+});
+
+test("the approval request is read exactly, and its absence is null", () => {
+  const read = versionOf({ approval_request: { request: "q", state: "approved", current: true, requester: "bob", requested_at: "t", decisions: [{ actor: "c", verdict: "approve", reason: "", at: "u" }] } }).approvalRequest;
+  assert.deepEqual(read, { request: "q", state: "approved", current: true, requester: "bob", requestedAt: "t", decisions: [{ actor: "c", verdict: "approve", reason: "", at: "u" }] });
+  assert.equal(versionOf({ approval_request: null }).approvalRequest, null);
+  assert.equal(versionOf({ approval_request: { current: "true" } }).approvalRequest?.current, false);
 });

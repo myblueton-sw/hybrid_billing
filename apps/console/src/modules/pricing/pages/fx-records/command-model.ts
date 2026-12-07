@@ -1,10 +1,10 @@
 import { AdminError, type FxCommandId } from "../../../../service/admin";
-import type { Calendar, Key, Revision, Snapshot, Version } from "./api";
+import type { ApprovalRequest, Calendar, Key, Revision, Snapshot, Version } from "./api";
 
 export type Group = "rate" | "calendar" | "policy" | "snapshot" | "feed" | "settings";
 export type Right = "maintain_fx_rates" | "approve_fx_rates" | "author_fx_policies" | "approve_fx_changes" | "activate_fx" | "administer_installation";
 export type Refusal = "self" | "stale" | "conflict" | "prerequisite" | "stage" | "invalid" | "denied" | "capability" | "limit" | "missing" | "busy" | "limited" | "unknown";
-export type Blocked = "" | "self" | "closed";
+export type Blocked = "" | "self" | "unapproved" | "requested";
 export type Gate = { command: FxCommandId; blocked: Blocked };
 
 const short = (c: FxCommandId) => c.slice(3);
@@ -44,28 +44,27 @@ export function refusalOf(err: unknown): Refusal {
 const open = (state: string) => state === "awaiting_approval";
 const by = (me: string, ...who: (string | undefined)[]): Blocked => (me && who.includes(me) ? "self" : "");
 
+type Steps = { request: FxCommandId; approve: FxCommandId; reject: FxCommandId; act: FxCommandId };
+
+export function approvalGates(a: ApprovalRequest | null, author: string, me: string, steps: Steps): Gate[] {
+  const open = !!a && (a.state === "pending" || a.state === "approved");
+  if (!open) return [{ command: steps.request, blocked: "" }];
+  if (!a.current) return [{ command: steps.request, blocked: me && me === a.requester ? "" : "requested" }];
+  const self = by(me, author, a.requester);
+  if (a.state === "approved") return [{ command: steps.act, blocked: self }];
+  return [{ command: steps.approve, blocked: self }, { command: steps.reject, blocked: self }, { command: steps.act, blocked: self || "unapproved" }];
+}
+
 export function versionGates(v: Version, me: string): Gate[] {
   if (v.withdrawal) return [];
-  const out: Gate[] = [];
-  if (open(v.state) && !v.requested) out.push({ command: "fx.policy_request_approval", blocked: "" });
-  if (open(v.state) && v.requested) {
-    const self = by(me, v.author, v.requester);
-    out.push({ command: "fx.policy_approve", blocked: self }, { command: "fx.policy_reject", blocked: self }, { command: "fx.policy_activate", blocked: self });
-  }
-  out.push({ command: "fx.policy_withdraw", blocked: "" });
-  return out;
+  const steps = { request: "fx.policy_request_approval", approve: "fx.policy_approve", reject: "fx.policy_reject", act: "fx.policy_activate" } as const;
+  return [...(open(v.state) ? approvalGates(v.approvalRequest, v.author, me, steps) : []), { command: "fx.policy_withdraw", blocked: "" }];
 }
 
 export function snapshotGates(s: Snapshot, me: string): Gate[] {
   if (s.state === "withdrawn") return [];
-  const out: Gate[] = [{ command: "fx.snapshot_check", blocked: "" }];
-  if (s.state === "prepared" && !s.requester) out.push({ command: "fx.snapshot_request_approval", blocked: "" });
-  if (s.state === "prepared" && s.requester) {
-    const self = by(me, s.preparer, s.requester);
-    out.push({ command: "fx.snapshot_approve", blocked: self }, { command: "fx.snapshot_reject", blocked: self }, { command: "fx.snapshot_release", blocked: self });
-  }
-  out.push({ command: "fx.snapshot_withdraw", blocked: "" });
-  return out;
+  const steps = { request: "fx.snapshot_request_approval", approve: "fx.snapshot_approve", reject: "fx.snapshot_reject", act: "fx.snapshot_release" } as const;
+  return [{ command: "fx.snapshot_check", blocked: "" }, ...(s.state === "prepared" ? approvalGates(s.approvalRequest, s.preparer, me, steps) : []), { command: "fx.snapshot_withdraw", blocked: "" }];
 }
 
 export function revisionGates(r: Revision | undefined, me: string): Gate[] {

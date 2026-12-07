@@ -14,6 +14,7 @@ sources:
   - resource: ../../../apps/api/server/fxapproval.go
   - resource: ../../../apps/api/server/fxsnapshot.go
   - resource: ../../../apps/api/server/fxsettings.go
+  - resource: ../../../apps/api/server/fxapprovalread.go
   - resource: ../../../apps/api/server/fxrecheck.go
   - resource: ../../../apps/api/server/fxposting.go
   - resource: ../../../apps/api/server/fxdocument.go
@@ -129,11 +130,11 @@ Sources were found by web search on 2026-12-06; page layouts were not inspected 
 | S1 | Closed in 10b: B09 reads `fx.rate` first and keeps the snapshot pick as a fallback. Original note: H2 is met by a client join; the server header does not name the conversion request. HYB-481 step 6 (not merged) adds an `fx.rate` header member when every line shares one rate. Once it merges, B09 reads `fx.rate` first, which also serves view_cost readers, and keeps the snapshot pick only as a fallback. 10a does not depend on it. | HYB-481 step 6, then a B09 follow-up |
 | S2 | Command screens, the calendar view and settings changes | Done in 10b, except `fx.posting_record` (S6) |
 | S6 | `fx.posting_record` has no form; postings are recorded by the issuance flow and the brief did not list it | A later step if the owner wants a manual form |
-| S7 | The policy and snapshot reads expose `request.requester` but not the approval request state, so the approver and activator both see their buttons until the server answers; the server refuses activation or release before approval with `prerequisite_failed` and the screen says to obtain approval first | Server read follow-up |
+| S7 | Closed in 10c (section 13). Original note: the policy and snapshot reads expose `request.requester` but not the approval request state, so the approver and activator both see their buttons until the server answers; the server refuses activation or release before approval with `prerequisite_failed` and the screen says to obtain approval first | Server read follow-up |
 | S8 | FX commands declare no `x-reasons`, so `prerequisite_failed` carries no reason (for example `requester_revoked`); the screen gives one next action per command group that names the possible causes | Server follow-up if finer reasons are wanted |
 | S9 | The calendar view opens one calendar by ID; there is no calendar list read | Server read follow-up |
 | S10 | Weekend days, holidays, conversion requests, currency pairs and amount rounding increments are typed as comma-separated text with format hints; structured editors (weekday checkboxes, date and row pickers) would remove format errors | A later console step |
-| S11 | No read returns the current rate feed setting, so the feed form says it replaces the current setting but cannot show it | Server read follow-up |
+| S11 | Closed in 10c (section 13). Original note: no read returns the current rate feed setting, so the feed form says it replaces the current setting but cannot show it | Server read follow-up |
 | S3 | `ui-designer` composition, rendered review in en, ko and ar at desktop and mobile, and owner screen acceptance | 10c and the owner |
 | S4 | Technical-writing and native-language review of the new copy | TW |
 | S5 | Screen-review items for `B05:records:*` and `B09:documents:fx` are not yet in a screen specification | 10c |
@@ -242,3 +243,65 @@ Open: rendered checks, technical-writing and native-language review of the new c
   - rendered checks;
   - native-language and technical-writing review;
   - owner screen acceptance.
+
+## 14. Step 10c, approval state and feed reads
+
+**Facts.**
+
+- The approval request state lives in the approvals store, read by `RequestOf` (`modules/approvals/requests.go:127`, `RequestView` at `modules/approvals/types.go:184`: state, requester, written time, decisions with actor, verdict, reason and time). The FX record keeps only the request reference (`fx.Requested`, `modules/fx/types.go:218`).
+- The commands load that request with `fxLoad` (`apps/api/server/fxapproval.go:138`) and require `current()` (`fxapproval.go:155`): the request's stage, target, author, single digest and currency must match the record. Activation and release (`fxExecute`, `fxapproval.go:225`) also need the state `approved`.
+- `Version.approval` is written only when activation executes (`fxapproval.go:301`), so it cannot gate Activate.
+- The approvals store does not survive a restart (`TestAPendingFXRequestLostAtRestartIsResetByTheNextRequest`); the FX record still names the request.
+- The feed setting is held per workspace and read by `Registry.Plan` (`modules/fx/feed.go:61`).
+
+**Contract.** Reads only; no command, field or code changes. The routes and the `administer_installation` admission of the sibling FX reads are unchanged, and the scope stays the session workspace.
+
+| Read | Added member |
+| --- | --- |
+| `GET /fx/policies/{id}` | Each version has `approval_request`: `null` when none was requested, else `request`, `state`, `current`, `requester`, `requested_at` and `decisions` (`actor`, `verdict`, `reason`, `at`, in decision order). `state` is the approvals store's state; it is `not_found` with `current` false when the store no longer holds the request, and `unavailable` with `current` false when the server runs without an approvals store. `current` is the same check the commands use |
+| `GET /fx/snapshots/{id}` | `approval_request` with the same shape, bound to the content digest, preparer and target currency |
+| `GET /fx/status` | `feed`: `source`, `series`, `calendar`, `pairs` of the session workspace, or `null` |
+
+The three descriptions in `fxReadPaths` state these members; `openapi.go` is unchanged.
+
+**Console.**
+
+- Approve and Reject show only for a pending, current request.
+- Activate and Release are enabled only for an approved, current request. While the request is pending they stay visible, disabled, with "Activation (Release) opens after a second person approves this request".
+- A rejected, withdrawn, superseded, lost or unavailable request offers Request approval again. The server accepts a new request for the same unchanged version or snapshot after a rejection (`fxRequest`, `fxapproval.go:175-186`; `TestARejectedFXRequestIsResetByTheNextRequest`), so the rejected state says so: "Rejected. You can request approval again for this same version, or record a corrected version and request approval for it" (snapshot: "same snapshot", "prepare a corrected snapshot").
+- A pending or approved request that is no longer current offers Request approval only to its requester. Anyone else sees the button disabled with "Another person's approval request is still open for this record, so only that person can request approval again", matching the server's `invalid_stage` refusal for a non-requester.
+- The action facts give the full approval state, split by group ("Approved; ready to activate" for a policy, "Approved; ready to release" for a snapshot), and a Decisions fact with one line per decision: actor, verdict, reason label and the time, with actor and time LTR-isolated.
+- The version table shows only a short state, such as "Rejected" or "Approved by bob"; instructions stay in the action facts.
+- `unavailable` reads "Approval state unavailable: this server runs without an approvals store. Check Status and settings."
+- The status view shows a "Current feed" heading with "Rate source and series", calendar and pairs, or says that none is set.
+- The feed form starts from the current feed and says that setting it replaces the feed shown.
+- The S7 and S11 workaround sentences are removed.
+
+**Tests.** `fxapprovalread_test.go`:
+
+- policy read: none, pending, approved and activated;
+- rejection, and a request lost at restart;
+- `unavailable` without an approvals store;
+- `current` false for each of six changed subject parts;
+- snapshot read before release;
+- status feed: none, another workspace's feed not shown, the own feed, member refused;
+- byte-identical repeated reads;
+- the OpenAPI descriptions, admission and codes pinned.
+
+Console tests cover the gates for every request state including the requester-only re-request, the parser, the decision lines, the group-split and rejected copy, the short table state, the feed heading and label, and Activate for the approved and the self cases.
+
+## 15. Step 10c review outcome
+
+- **Scope:** commit 32b71ff7, server reads for the approval request state and the current feed, and the console gating that uses them.
+- **Server independent review:** PASS. Non-blocking items:
+  - R1, a pending or approved request that is no longer current offered Request approval to anyone: fixed in the console; only the requester is offered it, others see the reason.
+  - R2 (accepted residual): a requester whose pending request was made under an older FX limit amount cannot re-request from the console, although the server would accept it. Only an existing request is refreshed, so no valid action is hidden.
+  - R3, a missing approvals store read as `not_found`: fixed; the read reports `unavailable`, stated in the OpenAPI description and the console copy, and tested.
+  - R4 (documented): in the snapshot view `recheck` is omitted when empty, while `approval_request` is always present and `null` when nothing was requested. The difference is documented and intended.
+  - R5, console typecheck, test and build: run for this pass.
+- **ui-designer review:** changes requested.
+  - Blocking, the rejection reason was not shown: fixed; each decision shows actor, verdict, reason label and an isolated time. The rejected copy says that the same version can be requested again, since the server allows it.
+  - Non-blocking, all fixed: approved split by group; short state in the version table with instructions kept in the action facts; "Current feed" heading with "Rate source and series"; the duplicate section 13 heading renumbered.
+- **Still open:** rendered checks, native-language and technical-writing review of the new copy, and owner screen acceptance.
+
+**Step 10c bounded re-review.** The ui-designer re-review of 1b35aa32 passed. Root followed up on one minor point: the stale-request note now says that the requester asks for approval again, because other people see that button disabled. One residual stays open: when the approvals store is unavailable, Request approval stays enabled. The server refuses it, so no wrong action can succeed.

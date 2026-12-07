@@ -332,3 +332,11 @@ B09 details expose the separate actor facts and recorded policy revision in exis
 ## HYB-304 shared authentication boundary
 
 The [L01 field-map follow-up](./screen-binding-fields/sign-in.md#hyb-304-authenticated-boundary-follow-up) records the root-owned authenticated client, actual/semantic authentication-loss retirement and scoped password-confirmation responses. This shared behavior removes sensitive M05 content after authority loss and prevents a stale prompt from changing a successor session. L01 now uses the neutral sign-in-again sentence; L02/L03 are unchanged. The [advanced evidence](../features/HYB-304/advanced-evidence.json) separates actual API journeys, synthetic failure responses and mounted callback injections. It is not native-language, assistive-technology, Claude or owner acceptance.
+
+## S01 cloud connection setup store (HYB-480 R2b)
+
+Not yet bound to a screen; R2c binds it. The [R2b design](../features/HYB-480/r2b-design.md) defines the store; the console still runs its in-memory S01 draft store until R2c.
+
+- **Reads.** `GET /api/v1/onboarding/setups?after=&limit=` lists the open and retired setups of the session workspace ordered by ID, with the current question or outcome (`boundary.go:33`, `setupcmds.go` `readSetups`). `GET /api/v1/onboarding/setups/{id}` returns one setup with its answers, values and an evaluation computed with the current embedded rules, plus `rules_changed`, `invalidated`, `stale_facts` and `cloud_removed` (`boundary.go:34`, `readSetup`). Admission: the Administrator membership role and one of eight named installation rights; `aws_account_id` is full only for `administer_installation` holders and masked to the last four digits otherwise. A foreign or unknown ID answers 404.
+- **Commands.** `onboarding.setup_start`, `onboarding.setup_answer`, `onboarding.setup_exit`, `onboarding.setup_retire` (`setupcmds.go` `setupDefinitions`). Each needs `administer_installation`, step-up and the console client with a human session; the hold refuses all four.
+- **Residuals.** No console client method or page reads these yet; members without the Administrator role cannot read a setup until Q-R4 is decided; no fact is detected until step 1. Owner acceptance is pending.

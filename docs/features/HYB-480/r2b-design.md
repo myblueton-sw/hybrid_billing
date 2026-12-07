@@ -199,3 +199,21 @@ Root's reasons for `AdministerInstallation`:
   - 11: the clock → section 3.
 
   These folds stay within the reviewed structure. The R2b change review checks them.
+
+# 11. Implementation notes
+
+Recorded by the R2b implementer. Each item is a choice the design left open or a correction where the code base differs from the design text.
+
+- **Refusals.** The design declares `Refusals: {ApprovalStale, InvalidStage}`. The command registry accepts only declarable codes in `Refusals` (`modules/commands/types.go:92`), and `invalid_stage` is not one; declaring it makes registration fail. The three non-start commands therefore declare only `approval_stale`. `invalid_stage` is still returned, because it is a handler code (`types.go:85`).
+- **Rules import.** The server source guard forbids importing `packages/contracts/*` outside named files (`apps/api/server/source_test.go:45-52`). `setupstore.Embedded()` loads the embedded rules with `RulesSchema` and `RulesDigest`, so the import sits in the store package, whose own guard allows it.
+- **Registration.** The definitions are registered by a `registerSetups` step in `New` (`server.go`) after `registerUsers`, so `admin.go` is unchanged.
+- **Setup limit.** The 1,001st start answers `prerequisite_failed` with the declared reason `setup_limit`.
+- **An empty answer.** `setup_answer` with no question, option or values is accepted as a save. It re-walks the stored answers, keeps those still on the path, drops stale facts and stores the current digest (section 6, "Next save").
+- **Mask.** A masked account ID keeps its length and shows the last four digits, for example `********1098`. The detail read adds `values_masked`.
+- **Admission.** The reader checks the Administrator role explicitly and then asks the gate for each of the eight rights; the gate's installation-scope rule (`gate.go:113`) gives the same result. A stopped store answers 503 only after admission, so an unadmitted caller learns nothing about it.
+- **Refusal fields.** `invalid_request` names one field: `cloud`, `label`, `question`, `option`, `values`, `exit` or `expected`. No value is echoed.
+- **Apply failure.** If an append succeeds but the in-memory apply fails, the store also stops, because memory and journal would otherwise differ.
+- **Replay.** A start record is not checked against the current clouds, so a later rules change cannot make history fail. The known-workspace check is in the server's restore (`op.Workspace` must equal the boot workspace).
+- **Concurrency.** The store has no lock of its own. Commands run under the server's domain write lock and reads under its read lock.
+- **OpenAPI.** The two `x-reads` entries also carry `x-role` (`administrator`) and `x-masking`.
+- **Hold count.** The count is 408 on this base (`d93a05a4`), where R0a has not merged.

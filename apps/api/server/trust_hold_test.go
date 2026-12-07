@@ -80,7 +80,7 @@ var holdRefused = []string{
 	"jobs.resolution_propose", "licenses.activate", "licenses.approve_key_change", "licenses.initialize", "licenses.propose_compromise",
 	"licenses.propose_key", "licenses.propose_retirement", "licenses.register", "licenses.select_mode", "normalization.mapping_adopt_approve",
 	"normalization.mapping_adopt_propose", "normalization.mapping_declare", "normalization.normalization_close", "normalization.normalization_run",
-	"normalization.normalized_run_replace_approve", "normalization.normalized_run_replace_propose", "normalization.source_role_grant", "organization.billing_profile_create", "organization.party_create",
+	"normalization.normalized_run_replace_approve", "normalization.normalized_run_replace_propose", "normalization.source_role_grant", "onboarding.setup_answer", "onboarding.setup_exit", "onboarding.setup_retire", "onboarding.setup_start", "organization.billing_profile_create", "organization.party_create",
 	"preservation.approve", "preservation.close_gap", "preservation.delete_artifact", "preservation.propose_release", "preservation.propose_shorten",
 	"preservation.purge", "pricing_authority.approve", "pricing_authority.propose_console", "pricing_authority.propose_human", "pricing_policy.approve",
 	"pricing_policy.capture", "pricing_policy.propose", "pricing_template.approve", "pricing_template.propose", "reconciliation.document_revision_correct_approve",
@@ -130,7 +130,7 @@ func TestHoldTableIsExplicitAndComplete(t *testing.T) {
 			t.Errorf("%s rows\n%v\nwant\n%v", key, got, want)
 		}
 	}
-	if len(registered) != 407 || len(holdTable) != 407 {
+	if len(registered) != 411 || len(holdTable) != 411 {
 		t.Errorf("registered %d rows %d", len(registered), len(holdTable))
 	}
 	data, err := os.ReadFile("boundary.go")

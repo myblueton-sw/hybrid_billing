@@ -233,7 +233,7 @@ func TestRetiredSetupsRefuseChangesAndStayReadable(t *testing.T) {
 func TestStartLimitsAndNumbering(t *testing.T) {
 	st := embedded(t)
 	for name, c := range map[string][2]string{"an unknown cloud": {"azure", "x"}, "an empty label": {"aws", ""}, "a long label": {"aws", strings.Repeat("가", 81)},
-		"a control character": {"aws", "a\nb"}, "padding": {"aws", " a"}, "bad bytes": {"aws", "a\xffb"}, "a bidi override": {"aws", "a\u202eb"}, "a zero-width joiner": {"aws", "a\u200db"}} {
+		"a control character": {"aws", "a\nb"}, "padding": {"aws", " a"}, "bad bytes": {"aws", "a\xffb"}, "a bidi override": {"aws", "a\u202eb"}, "a zero-width joiner": {"aws", "a\u200db"}, "an account-length digit run": {"aws", "p 1234-5678 9012"}} {
 		if _, err := st.Start("w1", "alice", c[0], c[1], at); !errors.Is(err, ErrInvalid) {
 			t.Errorf("%s: %v", name, err)
 		}

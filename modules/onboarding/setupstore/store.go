@@ -26,11 +26,12 @@ const (
 	ExitUseDetected = "use_detected"
 	ExitGoBack      = "go_back"
 
-	MaxSetups  = 1000
-	MaxAnswers = 64
-	MaxFacts   = 16
-	MaxValues  = 8
-	MaxLabel   = 80
+	MaxSetups     = 1000
+	MaxAnswers    = 64
+	labelDigitRun = 12
+	MaxFacts      = 16
+	MaxValues     = 8
+	MaxLabel      = 80
 
 	AccountID = "aws_account_id"
 
@@ -136,9 +137,20 @@ func validLabel(label string) bool {
 	if n < 1 || n > MaxLabel || !utf8.ValidString(label) || strings.TrimSpace(label) != label {
 		return false
 	}
+	digits := 0
 	for _, r := range label {
 		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
 			return false
+		}
+		switch {
+		case unicode.Is(unicode.Nd, r):
+			digits++
+			if digits >= labelDigitRun {
+				return false
+			}
+		case unicode.IsSpace(r) || r == '-':
+		default:
+			digits = 0
 		}
 	}
 	return true

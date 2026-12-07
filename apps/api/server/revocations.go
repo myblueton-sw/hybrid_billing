@@ -115,8 +115,29 @@ func (s *Server) effects(deny func() error, self string) accesschange.Effects {
 	}
 }
 
-func (s *Server) grantEffects(g gate.GrantView) accesschange.Effects {
-	return s.effects(func() error { return s.admin.RevokeGrant(g.ID, g.Version) }, "")
+func (s *Server) grantEffects(g gate.GrantView, cascade ...gate.GrantView) accesschange.Effects {
+	ended := []string{}
+	e := s.effects(func() error {
+		for _, c := range cascade {
+			if s.faulty("path-cascade") {
+				return gate.ErrUnavailable
+			}
+			if err := s.admin.RevokeGrant(c.ID, c.Version); err != nil {
+				return err
+			}
+			ended = append(ended, c.ID)
+		}
+		return s.admin.RevokeGrant(g.ID, g.Version)
+	}, "")
+	deny := e.Deny
+	e.Deny = func() (accesschange.Denied, error) {
+		d, err := deny()
+		if len(ended) > 0 {
+			d.EndedGrants = append([]string(nil), ended...)
+		}
+		return d, err
+	}
+	return e
 }
 
 func (s *Server) delegationEffects(d gate.DelegationView) accesschange.Effects {

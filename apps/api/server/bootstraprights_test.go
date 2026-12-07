@@ -15,10 +15,12 @@ var pathIntakeRights = []gate.Action{gate.ImportSources, gate.VerifyExtractions,
 
 var pathNormalizeRights = []gate.Action{gate.DeclareMappings, gate.AdoptMappings, gate.RunNormalization}
 
+var pathReconcileRights = []gate.Action{gate.RunReconciliation}
+
 func pathGrants(f world) map[string]gate.GrantView {
 	out := map[string]gate.GrantView{}
 	for _, g := range f.s.admin.Grants() {
-		if strings.HasPrefix(g.ID, "intake-") || strings.HasPrefix(g.ID, "normalize-") {
+		if strings.HasPrefix(g.ID, "intake-") || strings.HasPrefix(g.ID, "normalize-") || strings.HasPrefix(g.ID, "reconcile-") {
 			out[g.ID] = g
 		}
 	}
@@ -50,7 +52,7 @@ func TestSeedNoneActivationGrantsTheFOCUSPathRightsToTheFirstAdministrator(t *te
 	w, _ := noneIntakeWorld(t)
 	f := w.world
 	grants := pathGrants(f)
-	if len(grants) != 2*(len(pathIntakeRights)+len(pathNormalizeRights)) {
+	if len(grants) != 2*(len(pathIntakeRights)+len(pathNormalizeRights)+len(pathReconcileRights)) {
 		t.Errorf("path grants %d", len(grants))
 	}
 	check := func(id string, client, subject string, right gate.Action) {
@@ -66,14 +68,14 @@ func TestSeedNoneActivationGrantsTheFOCUSPathRightsToTheFirstAdministrator(t *te
 			t.Errorf("%s validity %+v", id, g.Validity)
 		}
 	}
-	for prefix, rights := range map[string][]gate.Action{"intake-": pathIntakeRights, "normalize-": pathNormalizeRights} {
+	for prefix, rights := range map[string][]gate.Action{"intake-": pathIntakeRights, "normalize-": pathNormalizeRights, "reconcile-": pathReconcileRights} {
 		for _, right := range rights {
 			check(prefix+string(right)+"-console", ConsoleClient, "", right)
 			check(prefix+string(right)+"-"+EmptyAdmin, "", EmptyAdmin, right)
 		}
 	}
 	for _, g := range f.s.admin.Grants() {
-		if g.Terms.Action == gate.RetireSources || g.Terms.Action == gate.ReplaceNormalizedRuns || g.Terms.Action == gate.AdministerSourceRoles {
+		if g.Terms.Action == gate.RetireSources || g.Terms.Action == gate.ReplaceNormalizedRuns || g.Terms.Action == gate.AdministerSourceRoles || g.Terms.Action == gate.ConfirmInput || strings.HasPrefix(g.ID, "reconcile-") && g.Terms.Action != gate.RunReconciliation {
 			t.Errorf("a right outside the path %s", g.ID)
 		}
 	}
@@ -91,7 +93,7 @@ func TestSeedNonePathRightsAreNotRequestable(t *testing.T) {
 	w, second := noneIntakeWorld(t)
 	f := w.world
 	before := len(f.s.admin.Grants())
-	for _, right := range append(append([]gate.Action{}, pathIntakeRights...), pathNormalizeRights...) {
+	for _, right := range append(append(append([]gate.Action{}, pathIntakeRights...), pathNormalizeRights...), pathReconcileRights...) {
 		ask := map[string]string{"action": string(right), "kind": gate.InstallationKind, "fields": ""}
 		f.code(t, "the first administrator asking for the second "+string(right), f.requestGrant(w.a, second, ask), 422, string(commands.InvalidRequest))
 		f.code(t, "the first administrator asking for itself "+string(right), f.requestGrant(w.a, EmptyAdmin, ask), 422, string(commands.InvalidRequest))
@@ -109,9 +111,13 @@ func TestSeedNonePathRightsAreNotRequestable(t *testing.T) {
 }
 
 func TestSeedNonePathGrantFaultsAreLoggedAndIndependent(t *testing.T) {
-	for _, c := range []struct{ fault, line, lost, kept string }{
-		{"intake-grant", "intake grants failed at activation", "intake-", "normalize-"},
-		{"normalize-grant", "normalize grants failed at activation", "normalize-", "intake-"},
+	for _, c := range []struct {
+		fault, line, lost string
+		kept              int
+	}{
+		{"intake-grant", "intake grants failed at activation", "intake-", 2 * (len(pathNormalizeRights) + len(pathReconcileRights))},
+		{"normalize-grant", "normalize grants failed at activation", "normalize-", 2 * (len(pathIntakeRights) + len(pathReconcileRights))},
+		{"reconcile-grant", "reconcile grants failed at activation", "reconcile-", 2 * (len(pathIntakeRights) + len(pathNormalizeRights))},
 	} {
 		t.Run(c.fault, func(t *testing.T) {
 			var logs bytes.Buffer
@@ -128,11 +134,11 @@ func TestSeedNonePathGrantFaultsAreLoggedAndIndependent(t *testing.T) {
 				if strings.HasPrefix(id, c.lost) {
 					t.Errorf("granted %s", id)
 				}
-				if strings.HasPrefix(id, c.kept) {
+				if !strings.HasPrefix(id, c.lost) {
 					kept++
 				}
 			}
-			if kept != 2*len(pathIntakeRights) {
+			if kept != c.kept {
 				t.Errorf("kept %d", kept)
 			}
 		})
@@ -142,8 +148,14 @@ func TestSeedNonePathGrantFaultsAreLoggedAndIndependent(t *testing.T) {
 func TestSampleSeedIntakeAndNormalizeGrantsAreUnchanged(t *testing.T) {
 	f := setup(t, SeedSample).ready()
 	grants := pathGrants(f)
-	if len(grants) != 3*(len(gate.IntakeRights())+len(gate.NormalizeRights())) {
-		t.Errorf("sample path grants %d", len(grants))
+	reconcile := 0
+	for id := range grants {
+		if strings.HasPrefix(id, "reconcile-") {
+			reconcile++
+		}
+	}
+	if len(grants)-reconcile != 3*(len(gate.IntakeRights())+len(gate.NormalizeRights())) || reconcile != 3*len(gate.ReconcileRights()) {
+		t.Errorf("sample path grants %d reconcile %d", len(grants), reconcile)
 	}
 	for prefix, rights := range map[string][]gate.Action{"intake-": gate.IntakeRights(), "normalize-": gate.NormalizeRights()} {
 		for _, right := range rights {

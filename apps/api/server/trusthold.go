@@ -15,6 +15,7 @@ const (
 	holdNoInvitations  = "allow_without_invitations"
 	holdResetLinkOnly  = "reset_link_only"
 	holdPeriodDecrease = "period_decrease"
+	holdDeclineOnly    = "decline_only"
 )
 
 type holdRule struct {
@@ -148,6 +149,21 @@ var holdTable = map[string]holdRule{
 	"input_authority.approve":                       {holdRefuse, reasonIncrease},
 	"input_authority.reject":                        {holdAllow, reasonPending},
 	"input_authority.withdraw":                      {holdAllow, reasonPending},
+	"path_authority.propose_console":                {holdRefuse, reasonIncrease},
+	"path_authority.propose_human":                  {holdRefuse, reasonIncrease},
+	"path_authority.approve":                        {holdRefuse, reasonIncrease},
+	"path_authority.reject":                         {holdAllow, reasonPending},
+	"path_authority.withdraw":                       {holdAllow, reasonPending},
+	"path_authority.revoke":                         {holdAllow, reasonReduce},
+	"path_authority.release_import_sources":         {holdAllow, reasonReduce},
+	"path_authority.release_verify_extractions":     {holdAllow, reasonReduce},
+	"path_authority.release_publish_inputs":         {holdAllow, reasonReduce},
+	"path_authority.release_declare_mappings":       {holdAllow, reasonReduce},
+	"path_authority.release_adopt_mappings":         {holdAllow, reasonReduce},
+	"path_authority.release_run_normalization":      {holdAllow, reasonReduce},
+	"path_authority.release_run_reconciliation":     {holdAllow, reasonReduce},
+	"governor_bootstrap.nominate":                   {holdRefuse, reasonIncrease},
+	"governor_bootstrap.withdraw":                   {holdAllow, reasonPending},
 	"identity.suspend_user":                         {holdAllow, reasonReduce},
 	"identity.suspend_membership":                   {holdAllow, reasonReduce},
 	"identity.depart_user":                          {holdAllow, reasonReduce},
@@ -453,6 +469,7 @@ var holdRoutes = map[string]holdRule{
 	"/api/v1/intake/uploads":                 {holdPerCommand, "runs intake.source_upload through the command table"},
 	"/api/v1/intake/artifacts/{id}/reattach": {holdPerCommand, "runs intake.source_reattach through the command table"},
 	"/api/v1/me/sessions/end":                {holdAllow, "ends sessions"},
+	"/api/v1/me/governor/respond":            {holdDeclineOnly, "accepting adds a governor and is refused; declining ends a nomination"},
 	"/api/v1/me/password":                    {holdAllow, "changes the caller's own password"},
 	"/api/v1/me/reauthenticate":              {holdAllow, "password confirmation for the allowed step-up commands"},
 	"/api/v1/auth/login":                     {holdNoInvitations, "signs in to existing memberships only, so administrators can read and reduce"},
@@ -487,6 +504,9 @@ func (s *Server) holdAllows(command string, call commands.Call, caller identity.
 		return true
 	}
 	if command == "erp_final_permission.inspect" || command == "erp_final_request_permission.inspect" || command == "erp_final_authority.inspect" || command == "erp_final_policy.inspect" || command == "erp_final_policy.current" || command == "financial_permission.inspect" || command == "financial_authority.inspect" || command == "financial_policy.current" || command == "financial_policy.inspect" || command == "pricing_policy.prepare" || command == "pricing_policy.inspect" || command == "pricing_template.prepare" || command == "pricing_template.inspect" || command == "charge_binding.prepare" || command == "charge_binding.inspect" || command == "pricing_authority.inspect" || command == "input_authority.inspect" || command == "input.inspect" || command == "preservation.reproduce" || command == "formula.parse" || command == "formula_policy.inspect" || command == "formula_policy.current" || command == "formula_authority.inspect" {
+		return true
+	}
+	if command == "path_authority.inspect" {
 		return true
 	}
 	if fxStageReads[command] {

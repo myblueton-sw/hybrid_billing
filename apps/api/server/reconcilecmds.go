@@ -212,11 +212,19 @@ func (s *Server) reconcileDefinitions() []commands.Definition {
 	}, s.reconcileApprovalDefinitions(declare)...)
 }
 
-func (s *Server) grantReconcile(user string, now time.Time) error {
+var activationReconcileRights = []gate.Action{gate.RunReconciliation}
+
+func (s *Server) grantReconcile(user string, now time.Time, rights ...gate.Action) error {
+	if len(rights) == 0 {
+		rights = gate.ReconcileRights()
+	}
+	if s.faulty("reconcile-grant") {
+		return errPartial
+	}
 	scope := gate.Scope{WorkspaceID: s.Workspace(), Customer: gate.All(), LegalEntity: gate.All(), Contract: gate.All()}
 	validity := gate.Validity{NotBefore: now, NotAfter: now.Add(installationGrants)}
 	steps := []func() error{}
-	for _, right := range gate.ReconcileRights() {
+	for _, right := range rights {
 		terms := gate.Terms{Action: right, Kind: gate.InstallationKind, Period: gate.AnyPeriod(), Scope: scope}
 		steps = append(steps, func() error {
 			if err := s.admin.AddGrant(gate.Grant{ID: "reconcile-" + string(right) + "-console", ClientID: ConsoleClient, Terms: terms, Validity: validity}); !errors.Is(err, gate.ErrConflict) {

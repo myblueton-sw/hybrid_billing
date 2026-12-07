@@ -18,6 +18,7 @@ const (
 	IncreaseReinstateUser       = "reinstate_user"
 	IncreaseReinstateMembership = "reinstate_membership"
 	IncreaseRolePeriod          = "role_period_set"
+	IncreaseCoGovernor          = "co_governor"
 
 	ChoiceLedger = "ledger"
 	ChoiceWall   = "wall"
@@ -63,7 +64,7 @@ func (l line) noCounts() bool {
 func (l line) noSweep() bool { return l.VMClosed == 0 && l.VMUnclosed == 0 }
 
 func (l line) identityShaped() bool {
-	if !identityKinds[l.Decision] || l.Trust != nil || len(l.EndedDelegations) != 0 {
+	if !identityKinds[l.Decision] || l.Trust != nil || len(l.EndedDelegations) != 0 || len(l.EndedGrants) != 0 {
 		return false
 	}
 	if l.Decision != ClockBaseChoice && !l.clockEmpty() {
@@ -86,7 +87,7 @@ func (l line) identityShaped() bool {
 	case IncreaseIntent:
 		period := l.Increase == IncreaseRolePeriod
 		return l.Target != "" && l.TargetVersion > 0 && l.Revocation == "" && l.RequestedBy != "" && l.noRequest() && l.noCounts() && l.IntentSequence == 0 &&
-			(period && validRole(l.Role) && validUntil(l.Until, true) || !period && (l.Increase == IncreaseReinstateUser || l.Increase == IncreaseReinstateMembership) &&
+			(period && validRole(l.Role) && validUntil(l.Until, true) || !period && (l.Increase == IncreaseReinstateUser || l.Increase == IncreaseReinstateMembership || l.Increase == IncreaseCoGovernor) &&
 				l.Role == "" && l.Until == "")
 	case IncreaseConfirmed, IncreaseAborted:
 		return l.Target != "" && l.TargetVersion == 0 && l.Revocation == "" && l.RequestedBy == "" && l.noRequest() && l.noCounts() && l.Role == "" && l.Until == "" &&
@@ -99,7 +100,7 @@ func (l line) identityShaped() bool {
 
 func (l line) decision() Decision {
 	d := Decision{Workspace: l.Workspace, Decision: l.Decision, Target: l.Target, TargetVersion: l.TargetVersion, Revocation: l.Revocation, Request: l.Request,
-		RequestDigest: l.RequestDigest, RequestedBy: l.RequestedBy, ApprovedBy: l.ApprovedBy, DenyGeneration: l.DenyGeneration, EndedDelegations: l.EndedDelegations,
+		RequestDigest: l.RequestDigest, RequestedBy: l.RequestedBy, ApprovedBy: l.ApprovedBy, DenyGeneration: l.DenyGeneration, EndedDelegations: l.EndedDelegations, EndedGrants: l.EndedGrants,
 		Role: l.Role, Until: l.Until, Increase: l.Increase, IntentSequence: l.IntentSequence, Effect: l.Effect, Targets: l.Targets, Held: l.Held, Excluded: l.Excluded,
 		VMClosed: l.VMClosed, VMUnclosed: l.VMUnclosed}
 	if l.Decision == ClockBaseChoice {
@@ -113,7 +114,7 @@ func (l line) decision() Decision {
 func lineFor(d Decision) line {
 	rec := line{Kind: KindDecision, Workspace: d.Workspace, Decision: d.Decision, Target: d.Target, TargetVersion: d.TargetVersion, Revocation: d.Revocation,
 		Request: d.Request, RequestDigest: d.RequestDigest, RequestedBy: d.RequestedBy, ApprovedBy: d.ApprovedBy, DenyGeneration: d.DenyGeneration,
-		EndedDelegations: append([]string(nil), d.EndedDelegations...), Trust: lineOf(d.Trust), Role: d.Role, Until: d.Until, Increase: d.Increase,
+		EndedDelegations: append([]string(nil), d.EndedDelegations...), EndedGrants: append([]string(nil), d.EndedGrants...), Trust: lineOf(d.Trust), Role: d.Role, Until: d.Until, Increase: d.Increase,
 		IntentSequence: d.IntentSequence, Effect: d.Effect, Targets: d.Targets, Held: d.Held, Excluded: d.Excluded, VMClosed: d.VMClosed,
 		VMUnclosed: d.VMUnclosed}
 	if d.Clock != nil {

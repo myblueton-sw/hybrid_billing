@@ -13,6 +13,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/financialrequestauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
 	"github.com/myblueton-sw/hybrid_billing/modules/inputauthority"
+	"github.com/myblueton-sw/hybrid_billing/modules/pathauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/pricingauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/protectedauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/resultauthority"
@@ -29,12 +30,14 @@ type serverGrantAuthority struct {
 }
 
 func newServerGrantAuthority(s *Server, limits inputauthority.Limits, domain grantAuthorityDomain) (*serverGrantAuthority, error) {
-	if s == nil || s.cfg.Seed != SeedSample || (domain != draftGrantAuthority && domain != protectedGrantAuthority && domain != termGrantAuthority && domain != erpFinalPermissionDomain && domain != erpFinalRequestDomain && domain != inputGrantAuthority && domain != pricingGrantAuthority && domain != financialPermissionDomain && domain != financialRequestDomain && domain != documentGrantAuthority && domain != resultGrantAuthority) {
+	if s == nil || s.cfg.Seed != SeedSample && domain != inputGrantAuthority && domain != pathGrantAuthority || (domain != pathGrantAuthority && domain != draftGrantAuthority && domain != protectedGrantAuthority && domain != termGrantAuthority && domain != erpFinalPermissionDomain && domain != erpFinalRequestDomain && domain != inputGrantAuthority && domain != pricingGrantAuthority && domain != financialPermissionDomain && domain != financialRequestDomain && domain != documentGrantAuthority && domain != resultGrantAuthority) {
 		return nil, inputauthority.ErrInvalid
 	}
 	a := &serverGrantAuthority{s: s, domain: domain, limits: limits, bindings: make(map[string]inputauthority.Spec), ceilings: make(map[string]inputauthority.Spec)}
 	var err error
 	switch domain {
+	case pathGrantAuthority:
+		a.registry, err = pathauthority.NewRegistry(limits, a, a, a, s.clock)
 	case draftGrantAuthority:
 		a.registry, err = draftauthority.NewRegistry(limits, a, a, a, s.clock)
 	case protectedGrantAuthority:

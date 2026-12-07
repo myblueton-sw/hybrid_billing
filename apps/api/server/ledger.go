@@ -249,7 +249,7 @@ func (a ledgerAdapter) Commit(e accesschange.Entry) (accesschange.Receipt, error
 	}
 	receipt, err := s.ledger.Commit(decisionledger.Decision{Workspace: e.Workspace, Decision: decision, Target: e.Target.ID, TargetVersion: e.Target.Version,
 		Revocation: e.Revocation, Request: e.Request, RequestDigest: e.RequestDigest, RequestedBy: e.RequestedBy, ApprovedBy: e.ApprovedBy,
-		DenyGeneration: e.DenyGeneration, EndedDelegations: e.Ended})
+		DenyGeneration: e.DenyGeneration, EndedDelegations: e.Ended, EndedGrants: e.EndedGrants})
 	if err != nil {
 		st := s.ledger.Status()
 		s.log.Error("decision_ledger_failed", "state", string(st.State), "sequence", st.Records, "revocation", e.Revocation)

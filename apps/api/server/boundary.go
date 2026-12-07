@@ -173,6 +173,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/vmhistory/capacity", s.readVMCapacity)
 	mux.HandleFunc("POST /api/v1/me/password", s.changePassword)
 	mux.HandleFunc("POST /api/v1/me/sessions/end", s.endSelfSessions)
+	mux.HandleFunc("POST /api/v1/me/governor/respond", s.respondGovernor)
 	mux.HandleFunc("POST /api/v1/me/sessions/selections", s.prepareSessionSelection)
 	mux.HandleFunc("GET /api/v1/me/sessions/selections/{reference}", s.previewSessionSelection)
 	mux.HandleFunc("POST /api/v1/me/reauthenticate", s.reauthenticate)

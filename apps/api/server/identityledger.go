@@ -81,6 +81,8 @@ func (s *Server) replayInputs(records []decisionledger.Record, degraded bool) re
 				continue
 			}
 			switch d.Increase {
+			case decisionledger.IncreaseCoGovernor:
+				continue
 			case decisionledger.IncreaseReinstateUser:
 				st.user[d.Target] = aspect{set: true, state: string(identity.Active), seq: rec.Sequence}
 			case decisionledger.IncreaseReinstateMembership:

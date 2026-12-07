@@ -33,6 +33,7 @@ func (l *Ledger) CommitBatch(batch []Decision) ([]Receipt, error) {
 	}
 	for i, d := range batch {
 		d.EndedDelegations = recs[i].EndedDelegations
+		d.EndedGrants = recs[i].EndedGrants
 		d.Clock = recs[i].decision().Clock
 		l.decisions = append(l.decisions, Record{Sequence: out[i].Sequence, Watermark: out[i].Watermark, At: at, Decision: d})
 	}

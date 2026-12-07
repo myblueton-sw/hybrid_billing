@@ -113,41 +113,6 @@ func TestInputAuthorityHTTPCatalogAndReadEnvelope(t *testing.T) {
 	f.code(t, "unauthenticated inspect", authorityInspect(f, actor{}, "missing"), 401, string(commands.Unauthenticated))
 }
 
-func TestInputAuthorityHTTPUnseededUnsupported(t *testing.T) {
-	f := setup(t, SeedNone).ready()
-	defer f.s.Close()
-	login := "first@example.invalid"
-	if got := f.auth("redeem", activationBody(f.links()[""], login), f.pre()); got.status != 204 {
-		t.Fatal("bootstrap", got.status)
-	}
-	cookie, csrf, err := f.s.openFor(LoginTriple(login), EmptyWorkspace, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	root := actor{cookie, csrf}
-	before, grants := f.s.counter, len(f.s.admin.Grants())
-	for _, verb := range []string{"propose_console", "propose_human", "approve", "reject", "withdraw"} {
-		fields := map[string]string{"digest": strings.Repeat("a", 64)}
-		if verb == "propose_console" || verb == "propose_human" {
-			fields = authorityTimes(f)
-		}
-		if verb == "propose_human" {
-			fields["recipient"] = EmptyAdmin
-			fields["ceiling"] = "synthetic-ceiling"
-		}
-		f.code(t, verb, f.run(root, "input_authority."+verb, "unseeded", fields), 501, string(commands.UnsupportedCapability))
-	}
-	f.code(t, "inspect", authorityInspect(f, root, "unseeded"), 501, string(commands.UnsupportedCapability))
-	if f.s.inputAuthority != nil || f.s.counter != before || len(f.s.admin.Grants()) != grants {
-		t.Fatal("unseeded authority changed")
-	}
-	for _, g := range f.s.admin.Grants() {
-		if g.Terms.Action == gate.ConfirmInput {
-			t.Fatal("unseeded confirmation grant")
-		}
-	}
-}
-
 func TestInputAuthorityHTTPUnknownRechecksRevokedApprover(t *testing.T) {
 	f := setup(t, SeedSample).ready()
 	root, second := f.as(AdminLogin), f.as(Admin2Login)

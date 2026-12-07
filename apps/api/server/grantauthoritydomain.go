@@ -7,6 +7,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/financialrequestauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
 	"github.com/myblueton-sw/hybrid_billing/modules/inputauthority"
+	"github.com/myblueton-sw/hybrid_billing/modules/pathauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/pricingauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/protectedauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/resultauthority"
@@ -27,6 +28,7 @@ const (
 	pricingGrantAuthority     grantAuthorityDomain = 2
 	financialPermissionDomain grantAuthorityDomain = 3
 	financialRequestDomain    grantAuthorityDomain = 4
+	pathGrantAuthority        grantAuthorityDomain = 12
 )
 
 func (d grantAuthorityDomain) governed() bool {
@@ -34,6 +36,9 @@ func (d grantAuthorityDomain) governed() bool {
 }
 
 func (d grantAuthorityDomain) grantPrefix() string {
+	if d == pathGrantAuthority {
+		return pathauthority.GrantPrefix
+	}
 	if d == draftGrantAuthority {
 		return "issuance-draft-grant-"
 	}
@@ -70,6 +75,9 @@ func (d grantAuthorityDomain) grantPrefix() string {
 	return ""
 }
 func (d grantAuthorityDomain) faultPrefix() string {
+	if d == pathGrantAuthority {
+		return "path-authority-"
+	}
 	if d == draftGrantAuthority {
 		return "issuance-draft-authority-"
 	}
@@ -106,6 +114,9 @@ func (d grantAuthorityDomain) faultPrefix() string {
 	return ""
 }
 func (d grantAuthorityDomain) terms(workspace, capability string) (gate.Terms, error) {
+	if d == pathGrantAuthority {
+		return pathAuthorityTerms(workspace, capability)
+	}
 	if d == draftGrantAuthority {
 		return draftAuthorityTerms(workspace, capability)
 	}
@@ -183,6 +194,8 @@ func pricingAuthorityTerms(workspace, capability string) (gate.Terms, error) {
 }
 func (s *Server) grantAuthority(domain grantAuthorityDomain) *serverGrantAuthority {
 	switch domain {
+	case pathGrantAuthority:
+		return s.pathAuthority
 	case draftGrantAuthority:
 		return s.draftAuthority
 	case protectedGrantAuthority:

@@ -115,6 +115,11 @@ func (h inputAuthorityCommand) Apply(ctx commands.Context) (commands.Outcome, er
 	if h.domain.governed() {
 		out.Fields["receipt"] = "historical_decision"
 	}
+	if d := record.Decision; d != nil && h.domain == pathGrantAuthority {
+		if g, found := h.s.grantView(d.GrantID); found {
+			out.Fields["grant_status"] = inputGrantStatus(g, h.s.clock())
+		}
+	}
 	if h.kind != "inspect" {
 		out.ResultRevision = h.s.Next()
 		out.BusinessState = record.State
@@ -143,6 +148,8 @@ func (s *Server) grantAuthorityDefinitions(domain grantAuthorityDomain) []comman
 		prefix = "document_authority"
 	case inputGrantAuthority:
 		prefix = "input_authority"
+	case pathGrantAuthority:
+		prefix = "path_authority"
 	case pricingGrantAuthority:
 		prefix = "pricing_authority"
 	case erpFinalRequestDomain:

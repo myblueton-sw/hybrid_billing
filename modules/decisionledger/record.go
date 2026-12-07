@@ -43,6 +43,7 @@ type line struct {
 	ApprovedBy       string     `json:"approved_by,omitempty"`
 	DenyGeneration   uint64     `json:"deny_generation,omitempty"`
 	EndedDelegations []string   `json:"ended_delegations,omitempty"`
+	EndedGrants      []string   `json:"ended_grants,omitempty"`
 	Trust            *trustLine `json:"trust,omitempty"`
 	Role             string     `json:"role,omitempty"`
 	Until            string     `json:"until,omitempty"`
@@ -108,12 +109,12 @@ func (l line) annotated() bool {
 
 func (l line) revocationShaped() bool {
 	return (l.Decision == RevokeGrant || l.Decision == RevokeDelegation) && l.Target != "" && l.Revocation != "" && l.RequestedBy != "" && l.Trust == nil &&
-		l.identityEmpty()
+		l.identityEmpty() && (len(l.EndedGrants) == 0 || l.Decision == RevokeGrant && distinctIDs(l.EndedGrants, l.Target))
 }
 
 func (l line) trustShaped() bool {
 	return l.Decision == TrustActivation && l.Target == "" && l.TargetVersion == 0 && l.Revocation == "" && l.Request == "" && l.RequestDigest == "" &&
-		l.RequestedBy == "" && l.ApprovedBy == "" && l.DenyGeneration == 0 && len(l.EndedDelegations) == 0 && l.Trust != nil && l.Trust.shaped() && l.identityEmpty()
+		l.RequestedBy == "" && l.ApprovedBy == "" && l.DenyGeneration == 0 && len(l.EndedDelegations) == 0 && len(l.EndedGrants) == 0 && l.Trust != nil && l.Trust.shaped() && l.identityEmpty()
 }
 
 func (l line) genesisEmpty() bool {
@@ -122,7 +123,18 @@ func (l line) genesisEmpty() bool {
 
 func (l line) decisionEmpty() bool {
 	return l.Workspace == "" && l.Decision == "" && l.Target == "" && l.TargetVersion == 0 && l.Revocation == "" && l.Request == "" && l.RequestDigest == "" &&
-		l.RequestedBy == "" && l.ApprovedBy == "" && l.DenyGeneration == 0 && len(l.EndedDelegations) == 0 && l.Trust == nil && l.identityEmpty()
+		l.RequestedBy == "" && l.ApprovedBy == "" && l.DenyGeneration == 0 && len(l.EndedDelegations) == 0 && len(l.EndedGrants) == 0 && l.Trust == nil && l.identityEmpty()
+}
+
+func distinctIDs(ids []string, target string) bool {
+	seen := map[string]bool{target: true}
+	for _, id := range ids {
+		if id == "" || seen[id] {
+			return false
+		}
+		seen[id] = true
+	}
+	return true
 }
 
 func decodeLine(data []byte) (line, bool) {

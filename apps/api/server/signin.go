@@ -533,6 +533,9 @@ func (s *Server) activate(ctx context.Context, body map[string]string) string {
 	if err := s.grantNormalize(s.bootUser, activationNormalizeRights, s.clock()); err != nil {
 		s.log.Error("normalize grants failed at activation")
 	}
+	if err := s.grantReconcile(s.bootUser, s.clock(), activationReconcileRights...); err != nil {
+		s.log.Error("reconcile grants failed at activation")
+	}
 	s.boot.live = false
 	_ = os.Remove(s.boot.file)
 	s.counter++

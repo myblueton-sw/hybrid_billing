@@ -21,7 +21,7 @@ var holdAllowed = []string{
 	"connectors.source_key_retire", "contract.change_withdraw", "contract.policy_withdraw", "contract.settle_withdraw", "contract.start_withdraw", "contract.terms_withdraw", "document_authority.reject", "document_authority.withdraw", "document_evidence.revoke", "erp_final.reject",
 	"erp_final_authority.revoke", "erp_final_permission.reject", "erp_final_permission.withdraw", "erp_final_request_permission.reject",
 	"erp_final_request_permission.withdraw", "financial_authority.revoke", "financial_charge.reject", "financial_permission.reject",
-	"financial_permission.withdraw", "financial_request_permission.reject", "financial_request_permission.withdraw", "formula.reject", "formula.withdraw", "formula_authority.revoke", "fx.observation_void", "fx.policy_reject", "fx.policy_withdraw", "fx.snapshot_reject", "fx.snapshot_withdraw", "fx.void_approve", "fx_policy_approval_authority.revoke", "fx_snapshot_approval_authority.revoke", "identity.depart_user",
+	"financial_permission.withdraw", "financial_request_permission.reject", "financial_request_permission.withdraw", "formula.reject", "formula.withdraw", "formula_authority.revoke", "fx.observation_void", "fx.policy_reject", "fx.policy_withdraw", "fx.snapshot_reject", "fx.snapshot_withdraw", "fx.void_approve", "fx_policy_approval_authority.revoke", "fx_snapshot_approval_authority.revoke", "governor_bootstrap.withdraw", "identity.depart_user",
 	"identity.remove_membership", "identity.revoke_invitation", "identity.suspend_membership", "identity.suspend_user", "input.reject",
 	"input_authority.reject", "input_authority.withdraw", "installation.withdraw", "intake.source_abandon", "integrations.destination_revoke",
 	"integrations.destination_stop", "integrations.event_source_unbind", "integrations.event_type_revoke", "integrations.letter_withdraw_dismiss",
@@ -31,7 +31,7 @@ var holdAllowed = []string{
 	"issuance_protected_authority.reject", "issuance_protected_authority.withdraw", "issuance_term_authority.reject",
 	"issuance_term_authority.withdraw", "jobs.cancel", "licenses.withdraw_key_change", "normalization.mapping_adopt_withdraw",
 	"normalization.normalization_abandon", "normalization.normalization_discard", "normalization.normalized_run_replace_withdraw",
-	"normalization.source_role_withdraw", "preservation.extend", "preservation.place_hold", "preservation.record_gap", "preservation.restrict",
+	"normalization.source_role_withdraw", "path_authority.reject", "path_authority.release_adopt_mappings", "path_authority.release_declare_mappings", "path_authority.release_import_sources", "path_authority.release_publish_inputs", "path_authority.release_run_normalization", "path_authority.release_run_reconciliation", "path_authority.release_verify_extractions", "path_authority.revoke", "path_authority.withdraw", "preservation.extend", "preservation.place_hold", "preservation.record_gap", "preservation.restrict",
 	"preservation.withdraw", "pricing_authority.reject", "pricing_authority.withdraw", "pricing_policy.revoke", "pricing_template.revoke",
 	"reconciliation.document_revision_correct_withdraw", "reconciliation.reconcile_profile_withdraw", "reconciliation.reconciliation_void_withdraw",
 	"recovery.lock", "recovery.withdraw",
@@ -58,7 +58,7 @@ var holdRefused = []string{
 	"financial_permission.propose", "financial_policy.confirm", "financial_policy.propose", "financial_request_permission.approve",
 	"financial_request_permission.propose_console", "financial_request_permission.propose_human", "formula.activate", "formula.approve", "formula.check", "formula.draft", "formula.impact_start", "formula.request_approval",
 	"formula_authority.confirm", "formula_authority.propose", "formula_policy.confirm", "formula_policy.propose",
-	"fx.calendar_approve", "fx.calendar_record", "fx.feed_configure", "fx.feed_run", "fx.observation_approve", "fx.observation_record", "fx.offset_set", "fx.policy_activate", "fx.policy_approve", "fx.policy_record", "fx.policy_request_approval", "fx.posting_record", "fx.quanta_set", "fx.snapshot_approve", "fx.snapshot_check", "fx.snapshot_prepare", "fx.snapshot_release", "fx.snapshot_request_approval", "fx_policy_approval_authority.confirm", "fx_policy_approval_authority.propose", "fx_policy_approval_policy.confirm", "fx_policy_approval_policy.propose", "fx_snapshot_approval_authority.confirm", "fx_snapshot_approval_authority.propose", "fx_snapshot_approval_policy.confirm", "fx_snapshot_approval_policy.propose", "identity.create_user", "identity.invite",
+	"fx.calendar_approve", "fx.calendar_record", "fx.feed_configure", "fx.feed_run", "fx.observation_approve", "fx.observation_record", "fx.offset_set", "fx.policy_activate", "fx.policy_approve", "fx.policy_record", "fx.policy_request_approval", "fx.posting_record", "fx.quanta_set", "fx.snapshot_approve", "fx.snapshot_check", "fx.snapshot_prepare", "fx.snapshot_release", "fx.snapshot_request_approval", "fx_policy_approval_authority.confirm", "fx_policy_approval_authority.propose", "fx_policy_approval_policy.confirm", "fx_policy_approval_policy.propose", "fx_snapshot_approval_authority.confirm", "fx_snapshot_approval_authority.propose", "fx_snapshot_approval_policy.confirm", "fx_snapshot_approval_policy.propose", "governor_bootstrap.nominate", "identity.create_user", "identity.invite",
 	"identity.issue_reset_link", "identity.issue_set_link", "identity.reinstate_membership", "identity.reinstate_user", "input.confirm_publish", "input.prepare",
 	"input_authority.approve", "input_authority.propose_console", "input_authority.propose_human", "installation.approve", "installation.propose_plan",
 	"intake.extraction_verify", "intake.source_publish", "intake.source_reattach", "intake.source_retire_approve", "intake.source_retire_propose",
@@ -80,7 +80,7 @@ var holdRefused = []string{
 	"jobs.resolution_propose", "licenses.activate", "licenses.approve_key_change", "licenses.initialize", "licenses.propose_compromise",
 	"licenses.propose_key", "licenses.propose_retirement", "licenses.register", "licenses.select_mode", "normalization.mapping_adopt_approve",
 	"normalization.mapping_adopt_propose", "normalization.mapping_declare", "normalization.normalization_close", "normalization.normalization_run",
-	"normalization.normalized_run_replace_approve", "normalization.normalized_run_replace_propose", "normalization.source_role_grant", "organization.billing_profile_create", "organization.party_create",
+	"normalization.normalized_run_replace_approve", "normalization.normalized_run_replace_propose", "normalization.source_role_grant", "organization.billing_profile_create", "organization.party_create", "path_authority.approve", "path_authority.propose_console", "path_authority.propose_human",
 	"preservation.approve", "preservation.close_gap", "preservation.delete_artifact", "preservation.propose_release", "preservation.propose_shorten",
 	"preservation.purge", "pricing_authority.approve", "pricing_authority.propose_console", "pricing_authority.propose_human", "pricing_policy.approve",
 	"pricing_policy.capture", "pricing_policy.propose", "pricing_template.approve", "pricing_template.propose", "reconciliation.document_revision_correct_approve",
@@ -130,7 +130,7 @@ func TestHoldTableIsExplicitAndComplete(t *testing.T) {
 			t.Errorf("%s rows\n%v\nwant\n%v", key, got, want)
 		}
 	}
-	if len(registered) != 404 || len(holdTable) != 404 {
+	if len(registered) != 419 || len(holdTable) != 419 {
 		t.Errorf("registered %d rows %d", len(registered), len(holdTable))
 	}
 	data, err := os.ReadFile("boundary.go")
@@ -146,7 +146,7 @@ func TestHoldTableIsExplicitAndComplete(t *testing.T) {
 			t.Errorf("post route %s has no hold row", r.path)
 		}
 	}
-	if len(routes) != len(holdRoutes) || len(holdRoutes) != 11 {
+	if len(routes) != len(holdRoutes) || len(holdRoutes) != 12 {
 		t.Errorf("routes %d rows %d", len(routes), len(holdRoutes))
 	}
 	if f.s.holdAllows("synthetic.unknown", commands.Call{}, identity.Verifier{}) {

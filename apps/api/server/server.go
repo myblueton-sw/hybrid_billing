@@ -125,6 +125,8 @@ type Server struct {
 	approvalIndex    []approvalIndex
 	approvalKey      []byte
 	inputAuthority   *serverInputAuthority
+	pathAuthority    *serverGrantAuthority
+	governors        governorWindow
 	pricingAuthority *serverGrantAuthority
 	inputReviews     *candidateInputReviews
 	cfg              Config
@@ -466,8 +468,14 @@ func New(cfg Config) (*Server, error) {
 		},
 
 		func() (err error) {
-			if cfg.Seed == SeedSample {
-				s.inputAuthority, err = newServerInputAuthority(s, inputauthority.Limits{Lifetime: time.Hour, MaxGrantValidity: 24 * time.Hour, Capacity: 1000})
+			s.inputAuthority, err = newServerInputAuthority(s, inputauthority.Limits{Lifetime: time.Hour, MaxGrantValidity: 24 * time.Hour, Capacity: 1000})
+			if err == nil {
+				s.pathAuthority, err = newServerGrantAuthority(s, inputauthority.Limits{Lifetime: time.Hour, MaxGrantValidity: installationGrants, Capacity: 1000}, pathGrantAuthority)
+			}
+			if err == nil {
+				s.inputReviews, err = newCandidateInputReviews(s.chargeProducer, serverInputReviewAuthority{s: s}, cfg.Access.reconcileLimits(), s.clock)
+			}
+			if err == nil && cfg.Seed == SeedSample {
 				if err == nil {
 					s.pricingAuthority, err = newServerGrantAuthority(s, inputauthority.Limits{Lifetime: time.Hour, MaxGrantValidity: 24 * time.Hour, Capacity: 1000}, pricingGrantAuthority)
 				}
@@ -497,9 +505,6 @@ func New(cfg Config) (*Server, error) {
 				}
 				if err == nil {
 					s.draftAuthority, err = newServerGrantAuthority(s, inputauthority.Limits{Lifetime: time.Hour, MaxGrantValidity: 24 * time.Hour, Capacity: 1000}, draftGrantAuthority)
-				}
-				if err == nil {
-					s.inputReviews, err = newCandidateInputReviews(s.chargeProducer, serverInputReviewAuthority{s: s}, cfg.Access.reconcileLimits(), s.clock)
 				}
 				if err == nil {
 					policies, perr := s.chargeProducer.newPricingPolicies(cfg.Access.pricingRecordLimit(), serverPricingPolicyAuthority{s: s}, s.clock)

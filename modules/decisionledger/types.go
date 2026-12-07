@@ -88,6 +88,7 @@ type Decision struct {
 	ApprovedBy       string
 	DenyGeneration   uint64
 	EndedDelegations []string
+	EndedGrants      []string
 	Trust            *Trust
 	Role             string
 	Until            string

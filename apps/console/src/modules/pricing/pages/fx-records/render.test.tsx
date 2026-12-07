@@ -20,7 +20,7 @@ const locales: Locale[] = ["en", "ko", "ar"];
 const plain = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&gt;/g, ">").replace(/\s+/g, " ");
 const hash = "c".repeat(64);
 const status = { state: "ok", provider: "synthetic", decisions: "pending", quanta: ["KRW:1", "USD:0.01"], offset: 540, bytes: 4096, journalMiB: 1024, reserveMiB: 16,
-  counts: { keys: 4, policies: 2, calendars: 1, snapshots: 3, released: 1, pending: 0 } };
+  counts: { keys: 4, policies: 2, calendars: 1, snapshots: 3, released: 1, pending: 0 }, feed: null };
 const header = { candidate: "cand-1", candidate_digest: hash, profile: "synthetic_individual_net_v1" as const, currency: "KRW", total: "1215045", customer: "acme", period: "2026-11",
   organization: { WorkspaceID: "ws", IssuerLegalEntityID: "us", BuyerLegalEntityID: "acme", PayerID: "acme", Currency: "KRW", Path: "external_invoice" as const },
   erp: { connection: "erp", product: "p", tax_code: "t", scale: 0 },

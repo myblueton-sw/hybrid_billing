@@ -3,9 +3,9 @@ import type { Locale } from "../../../../shared/types";
 import type { AdminClient, FxCommandId, Outcome } from "../../../../service/admin";
 import { CommandPanel, type Fact, type FieldSpec } from "../../../../shared/preservation/CommandPanel";
 import { destructive } from "../../../../shared/preservation/model";
-import type { Attributes, Calendar, Key, Revision, Snapshot, Version } from "./api";
+import type { ApprovalRequest, Attributes, Calendar, Feed, Key, Revision, Snapshot, Version } from "./api";
 import { c, field } from "./command-copy";
-import { calendarGates, examples, groupOf, keyFields, methods, modes, nextNumber, policyFieldsOf, quanta, refusalOf, revisionGates, rightOf, ruleProblem, snapshotGates, units, versionGates, type Gate, type Method, type Rule } from "./command-model";
+import { calendarGates, examples, groupOf, keyFields, methods, modes, nextNumber, policyFieldsOf, quanta, refusalOf, revisionGates, rightOf, ruleProblem, snapshotGates, units, versionGates, type Gate, type Group, type Method, type Rule } from "./command-model";
 import { f } from "./copy";
 import { keyText, pair, rateText } from "./model";
 import { Ltr } from "./parts";
@@ -106,7 +106,18 @@ export function Actions({ scope, plans, onDone }: { scope: string; plans: Plan[]
   );
 }
 
-const blockedText = (l: Locale, g: Gate) => (g.blocked === "self" ? c.blockedSelf(l, groupOf(g.command)) : "");
+const blockedText = (l: Locale, g: Gate) => (g.blocked === "self" ? c.blockedSelf(l, groupOf(g.command)) : g.blocked === "unapproved" ? c.unapproved(l, groupOf(g.command))
+  : g.blocked === "requested" ? c.requestedByOther(l) : "");
+
+export function approvalFact(l: Locale, a: ApprovalRequest | null, g: Group): Fact[] {
+  if (!a) return [];
+  const stale = !a.current && a.state !== "not_found" && a.state !== "unavailable";
+  const out: Fact[] = [[c.approvalTitle(l), <>{c.requestState(l, a.state, g)}{stale && <> {c.notCurrent(l)}</>}</>]];
+  if (a.decisions.length > 0) out.push([c.decisionsTitle(l), <>{a.decisions.map((d, i) => (
+    <div key={i}><Ltr>{d.actor}</Ltr> · {c.verdict(l, d.verdict)}{d.reason && <> · {f.state(l, d.reason)}</>} · <Ltr>{d.at}</Ltr></div>
+  ))}</>]);
+  return out;
+}
 
 export function rateFields(l: Locale, withKey: boolean): FieldSpec[] {
   return [...(withKey ? ["source", "series", "base", "quote", "date"] : []), "revision", "unit", "value", "origin", "evidence"].map((n) => spec(l, n));
@@ -196,7 +207,7 @@ export function versionFacts(l: Locale, id: string, a: Attributes, v: Version): 
     [f.colPair(l), <Ltr>{pair(a.source, a.target)}</Ltr>], [f.colEffective(l), <Ltr>{v.effective}</Ltr>], [f.colMethod(l), <><span>{c.methods(l, v.method)}</span>{method && <> <Ltr>{method}</Ltr></>}</>],
     [f.colSpread(l), <Ltr>{v.spread || "-"}</Ltr>], [f.colFee(l), <Ltr>{v.fee || "-"}</Ltr>], [f.colQuoteMode(l), <Ltr>{v.quoteMode ? `${v.quoteMode} / ${v.quoteScale}` : "-"}</Ltr>],
     [field.label(l, "tolerance"), <Ltr>{v.tolerance || "-"}</Ltr>], [f.colQuantum(l), <Ltr>{v.quantum || "-"}</Ltr>], [f.colAmountMode(l), <Ltr>{v.amountMode || "-"}</Ltr>],
-    [f.colBy(l), <Ltr>{[v.author, v.requester].filter(Boolean).join(" → ")}</Ltr>], [f.colDigest(l), <Ltr>{v.digest}</Ltr>],
+    [f.colBy(l), <Ltr>{[v.author, v.requester].filter(Boolean).join(" → ")}</Ltr>], [f.colDigest(l), <Ltr>{v.digest}</Ltr>], ...approvalFact(l, v.approvalRequest, "policy"),
   ];
 }
 
@@ -209,10 +220,10 @@ export function VersionActions({ id, attributes, v, onDone }: { id: string; attr
   const plans = versionGates(v, cx.me).map((g): Plan => {
     const blocked = blockedText(l, g);
     switch (g.command) {
-      case "fx.policy_request_approval": return { command: g.command, fixed, facts, note: <p>{c.proposerNote(l, "policy")}</p> };
+      case "fx.policy_request_approval": return { command: g.command, blocked, fixed, facts, note: <p>{c.proposerNote(l, "policy")}</p> };
       case "fx.policy_approve": return { command: g.command, blocked, fixed, facts, note: <p>{c.approverNote(l, v.digest.slice(0, 12))}</p> };
       case "fx.policy_reject": return { command: g.command, blocked, fixed, facts, fields: [spec(l, "reason", { options: ["incorrect_amount", "missing_evidence", "policy_violation", "other"] })], note: <p>{c.rejectNote(l)}</p> };
-      case "fx.policy_activate": return { command: g.command, blocked, fixed, facts, note: <><p>{c.activateNote(l)}</p><p>{c.unseenDecision(l)}</p></> };
+      case "fx.policy_activate": return { command: g.command, blocked, fixed, facts, note: <p>{c.activateNote(l)}</p> };
       default: return { command: g.command, fixed: { policy: id, version: String(v.version) }, facts, fields: [spec(l, "reason", { options: ["mistake", "replaced"] })], note: <p>{c.withdrawNote(l)}</p> };
     }
   });
@@ -231,17 +242,17 @@ export function SnapshotActions({ s, onDone }: { s: Snapshot; onDone: () => void
   if (!cx) return null;
   const { l } = cx;
   const facts: Fact[] = [[f.colSnapshot(l), <Ltr>{s.id}</Ltr>], [f.colState(l), f.state(l, s.state)], [f.entriesTitle(l), <Ltr>{String(s.entries.length)}</Ltr>],
-    [f.colBy(l), <Ltr>{[s.preparer, s.requester].filter(Boolean).join(" → ")}</Ltr>], [f.colDigest(l), <Ltr>{s.digest}</Ltr>]];
+    [f.colBy(l), <Ltr>{[s.preparer, s.requester].filter(Boolean).join(" → ")}</Ltr>], [f.colDigest(l), <Ltr>{s.digest}</Ltr>], ...approvalFact(l, s.approvalRequest, "snapshot")];
   const fixed = { snapshot: s.id, digest: s.digest };
   const plans = snapshotGates(s, cx.me).map((g): Plan => {
     const blocked = blockedText(l, g);
     switch (g.command) {
       case "fx.snapshot_check":
         return { command: g.command, fixed: { snapshot: s.id }, note: <p>{c.checkNote(l)}</p>, said: (out) => c.done(l, c.action(l, g.command), out.fields.changed ? `${f.changedNeeds(l)}: ${out.fields.changed}` : f.state(l, "current")) };
-      case "fx.snapshot_request_approval": return { command: g.command, fixed, facts, note: <p>{c.proposerNote(l, "snapshot")}</p> };
+      case "fx.snapshot_request_approval": return { command: g.command, blocked, fixed, facts, note: <p>{c.proposerNote(l, "snapshot")}</p> };
       case "fx.snapshot_approve": return { command: g.command, blocked, fixed, facts, note: <p>{c.approverNote(l, s.digest.slice(0, 12))}</p> };
       case "fx.snapshot_reject": return { command: g.command, blocked, fixed, facts, fields: [spec(l, "reason", { options: ["incorrect_amount", "missing_evidence", "policy_violation", "other"] })], note: <p>{c.rejectNote(l)}</p> };
-      case "fx.snapshot_release": return { command: g.command, blocked, fixed, facts, note: <><p>{c.releaseNote(l)}</p><p>{c.unseenDecision(l)}</p></> };
+      case "fx.snapshot_release": return { command: g.command, blocked, fixed, facts, note: <p>{c.releaseNote(l)}</p> };
       default: return { command: g.command, fixed: { snapshot: s.id }, facts, fields: [spec(l, "reason", { options: ["mistake", "replaced", "stopped"] })], note: <p>{c.withdrawNote(l)}</p> };
     }
   });
@@ -265,7 +276,7 @@ export function CalendarActions({ id, calendar, onDone }: { id: string; calendar
   return <Actions scope={`calendar-${id}`} plans={plans} onDone={onDone} />;
 }
 
-export function SettingsActions({ quantaText, offset, onDone }: { quantaText: string; offset: number; onDone: () => void }) {
+export function SettingsActions({ quantaText, offset, feed, onDone }: { quantaText: string; offset: number; feed: Feed | null; onDone: () => void }) {
   const cx = useContext(CommandCx);
   if (!cx) return null;
   const { l } = cx;
@@ -278,8 +289,16 @@ export function SettingsActions({ quantaText, offset, onDone }: { quantaText: st
         { command: "fx.offset_set", fields: [spec(l, "offset_minutes")], initial: { offset_minutes: String(offset) }, example: examples.offset, note },
       ]} />
       <h3>{c.feedTitle(l)}</h3>
+      <h4>{c.feedCurrent(l)}</h4>
+      {feed ? (
+        <dl className="pv-facts fx-subject">
+          <div><dt>{c.feedSourceSeries(l)}</dt><dd><Ltr>{`${feed.source} · ${feed.series}`}</Ltr></dd></div>
+          <div><dt>{field.label(l, "calendar")}</dt><dd><Ltr>{feed.calendar}</Ltr></dd></div>
+          <div><dt>{field.label(l, "pairs")}</dt><dd><Ltr>{feed.pairs.join(", ")}</Ltr></dd></div>
+        </dl>
+      ) : <p className="live-meta">{c.feedNone(l)}</p>}
       <Actions scope="feed" onDone={onDone} plans={[
-        { command: "fx.feed_configure", fields: ["source", "series", "calendar", "pairs"].map((n) => spec(l, n, { required: true })), example: examples.feed, note: <><p>{c.feedReplaces(l)}</p>{note}</> },
+        { command: "fx.feed_configure", fields: ["source", "series", "calendar", "pairs"].map((n) => spec(l, n, { required: true })), initial: feed ? { source: feed.source, series: feed.series, calendar: feed.calendar, pairs: feed.pairs.join(",") } : undefined, example: examples.feed, note: <>{feed && <p>{c.feedReplaces(l)}</p>}{note}</> },
         { command: "fx.feed_run", note: <p>{c.feedRunNote(l)}</p> },
       ]} />
     </>

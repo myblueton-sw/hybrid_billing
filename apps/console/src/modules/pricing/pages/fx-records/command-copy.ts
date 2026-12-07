@@ -91,6 +91,36 @@ const problems: Record<Exclude<Problem, "">, W> = {
   offset: ["Use minutes from -720 to 840, such as 540 for UTC+9.", "-720~840 사이의 분을 입력하세요. UTC+9는 540입니다.", "استخدم دقائق من ‎-720 إلى 840، مثل 540 لـ UTC+9."],
 };
 
+const requestStates: Record<string, W> = {
+  pending: ["Waiting for a second person", "다른 사람의 승인 대기", "بانتظار شخص ثانٍ"],
+  withdrawn: ["Withdrawn; request approval again", "철회됨, 다시 승인 요청", "مسحوب؛ اطلب الاعتماد مجددًا"],
+  superseded: ["Replaced by a newer request", "새 요청으로 대체됨", "استُبدل بطلب أحدث"],
+  confirmed: ["Approved and carried out", "승인 후 실행됨", "اعتُمد ونُفّذ"],
+  not_found: ["No longer held after a restart; request approval again", "재시작 뒤 더 이상 보관되지 않음, 다시 승인 요청", "لم يعد محفوظًا بعد إعادة التشغيل؛ اطلب الاعتماد مجددًا"],
+  unavailable: ["Approval state unavailable: this server runs without an approvals store. Check Status and settings.", "승인 상태를 알 수 없음: 이 서버는 승인 저장소 없이 실행 중입니다. 상태·설정을 확인하세요.", "حالة الاعتماد غير متاحة: يعمل هذا الخادم دون مخزن للاعتمادات. راجع الحالة والإعدادات."],
+};
+
+const policyRequestStates: Record<string, W> = {
+  approved: ["Approved; ready to activate", "승인됨, 활성화 가능", "معتمد؛ جاهز للتفعيل"],
+  rejected: ["Rejected. You can request approval again for this same version, or record a corrected version and request approval for it.", "반려됨. 같은 버전으로 다시 승인을 요청하거나, 수정한 버전을 기록한 뒤 그 버전의 승인을 요청할 수 있습니다.", "مرفوض. يمكنك طلب الاعتماد مجددًا لهذا الإصدار نفسه، أو تسجيل إصدار مصحّح وطلب اعتماده."],
+};
+
+const snapshotRequestStates: Record<string, W> = {
+  approved: ["Approved; ready to release", "승인됨, 배포 가능", "معتمد؛ جاهز للإصدار"],
+  rejected: ["Rejected. You can request approval again for this same snapshot, or prepare a corrected snapshot and request approval for it.", "반려됨. 같은 스냅샷으로 다시 승인을 요청하거나, 수정한 스냅샷을 준비한 뒤 그 스냅샷의 승인을 요청할 수 있습니다.", "مرفوض. يمكنك طلب الاعتماد مجددًا لهذه اللقطة نفسها، أو إعداد لقطة مصحّحة وطلب اعتمادها."],
+};
+
+const shortRequestStates: Record<string, W> = {
+  pending: ["Approval requested", "승인 요청됨", "طُلب الاعتماد"],
+  approved: ["Approved", "승인됨", "معتمد"],
+  rejected: ["Rejected", "반려됨", "مرفوض"],
+  withdrawn: ["Request withdrawn", "요청 철회됨", "سُحب الطلب"],
+  superseded: ["Request replaced", "요청 대체됨", "استُبدل الطلب"],
+  confirmed: ["Approved and carried out", "승인 후 실행됨", "اعتُمد ونُفّذ"],
+  not_found: ["Request lost at restart", "재시작으로 요청 유실", "فُقد الطلب عند إعادة التشغيل"],
+  unavailable: ["Approval state unavailable", "승인 상태 알 수 없음", "حالة الاعتماد غير متاحة"],
+};
+
 export const c = {
   action: (l: Locale, cmd: FxCommandId) => say(l, actions[cmd.slice(3)] ?? [cmd, cmd, cmd]),
   right: (l: Locale, r: Right) => say(l, rights[r]),
@@ -113,11 +143,25 @@ export const c = {
   rejectNote: (l: Locale) => t(l, "Rejecting closes this request. The author can record a corrected version and request approval again.", "반려하면 이 요청이 닫힙니다. 작성자는 수정한 버전을 기록하고 승인을 다시 요청할 수 있습니다.", "يغلق الرفض هذا الطلب. يمكن للمؤلف تسجيل إصدار مصحّح وطلب الاعتماد مجددًا."),
   activateNote: (l: Locale) => t(l, "Activation works only after a second person approved. It applies the approved values; billing then uses this version from its effective date.", "다른 사람이 승인한 뒤에만 활성화할 수 있습니다. 승인된 값이 적용되고 청구는 효력일부터 이 버전을 사용합니다.", "يعمل التفعيل فقط بعد اعتماد شخص ثانٍ. يطبّق القيم المعتمدة؛ ثم تستخدم الفوترة هذا الإصدار من تاريخ سريانه."),
   releaseNote: (l: Locale) => t(l, "Release works only after a second person approved. Released rates are used for billing and recorded for audit.", "다른 사람이 승인한 뒤에만 배포할 수 있습니다. 배포된 환율은 청구에 쓰이고 감사용으로 기록됩니다.", "يعمل الإصدار فقط بعد اعتماد شخص ثانٍ. تُستخدم الأسعار المُصدرة في الفوترة وتُسجَّل للتدقيق."),
-  unseenDecision: (l: Locale) => t(l, "This screen cannot see whether the second person already decided; if not, the server refuses and says so.", "이 화면은 다른 사람이 이미 결정했는지 볼 수 없습니다. 아직이면 서버가 거부하고 이유를 알려 줍니다.", "لا تستطيع هذه الشاشة معرفة ما إذا كان الشخص الثاني قد قرّر؛ وإن لم يقرّر يرفض الخادم ويبيّن ذلك."),
   withdrawNote: (l: Locale) => t(l, "Withdrawing stops this record from being used. It stays in the history and cannot be undone.", "철회하면 이 기록은 더 이상 쓰이지 않습니다. 이력에는 남으며 되돌릴 수 없습니다.", "يوقف السحب استخدام هذا السجل. يبقى في السجل التاريخي ولا يمكن التراجع عنه."),
   checkNote: (l: Locale) => t(l, "Checking compares the snapshot with current rates and changes nothing.", "현재 환율과 비교만 하며 아무것도 바꾸지 않습니다.", "يقارن الفحص اللقطة بالأسعار الحالية ولا يغيّر شيئًا."),
   feedRunNote: (l: Locale) => t(l, "This starts a fetch for the set pairs now. Fetched rates still need approval before use.", "설정한 통화쌍의 환율을 지금 수집합니다. 수집한 환율도 쓰기 전에 승인이 필요합니다.", "يجلب هذا أسعار الأزواج المضبوطة الآن. تحتاج الأسعار المجلوبة إلى اعتماد قبل استخدامها."),
-  feedReplaces: (l: Locale) => t(l, "This screen cannot read the current feed setting. Setting the feed replaces the current source, series, calendar and pairs for this workspace.", "이 화면에서는 현재 수집 설정을 조회할 수 없습니다. 설정하면 이 작업 공간의 현재 출처·시리즈·달력·통화쌍을 대체합니다.", "لا تستطيع هذه الشاشة قراءة إعداد الجلب الحالي. ضبط الجلب يستبدل المصدر والسلسلة والتقويم والأزواج الحالية لمساحة العمل هذه."),
+  feedReplaces: (l: Locale) => t(l, "Setting the feed replaces the current feed shown above for this workspace.", "설정하면 위에 표시된 이 작업 공간의 현재 수집 설정을 대체합니다.", "يستبدل ضبط الجلب الإعداد الحالي المعروض أعلاه لمساحة العمل هذه."),
+  feedCurrent: (l: Locale) => t(l, "Current feed", "현재 수집 설정", "الجلب الحالي"),
+  feedSourceSeries: (l: Locale) => t(l, "Rate source and series", "환율 출처와 시리즈", "مصدر السعر والسلسلة"),
+  feedNone: (l: Locale) => t(l, "No feed is set for this workspace; rates are recorded by hand until one is set.", "이 작업 공간에는 수집 설정이 없습니다. 설정하기 전까지 환율은 직접 기록합니다.", "لا يوجد جلب مضبوط لمساحة العمل هذه؛ تُسجَّل الأسعار يدويًا حتى يُضبط."),
+  unapproved: (l: Locale, g: Group) => g === "snapshot"
+    ? t(l, "Release opens after a second person approves this request.", "다른 사람이 이 요청을 승인하면 배포할 수 있습니다.", "يُتاح الإصدار بعد أن يعتمد شخص ثانٍ هذا الطلب.")
+    : t(l, "Activation opens after a second person approves this request.", "다른 사람이 이 요청을 승인하면 활성화할 수 있습니다.", "يُتاح التفعيل بعد أن يعتمد شخص ثانٍ هذا الطلب."),
+  approvalTitle: (l: Locale) => t(l, "Approval request", "승인 요청", "طلب الاعتماد"),
+  requestState: (l: Locale, s: string, g: Group) => say(l, (g === "snapshot" ? snapshotRequestStates : policyRequestStates)[s] ?? requestStates[s] ?? [s, s, s]),
+  requestShort: (l: Locale, s: string, approvers: string[]) => s === "approved" && approvers.length > 0
+    ? t(l, `Approved by ${approvers.join(", ")}`, `${approvers.join(", ")} 승인`, `اعتمده ${approvers.join("، ")}`)
+    : say(l, shortRequestStates[s] ?? [s, s, s]),
+  notCurrent: (l: Locale) => t(l, "The record changed after this request; the requester asks for approval again.", "요청 뒤 기록이 바뀌었습니다. 요청자가 다시 승인을 요청합니다.", "تغيّر السجل بعد هذا الطلب؛ يطلب مقدّم الطلب الاعتماد مجددًا."),
+  requestedByOther: (l: Locale) => t(l, "Another person's approval request is still open for this record, so only that person can request approval again.", "이 기록에는 다른 사람의 승인 요청이 아직 열려 있어 그 사람만 다시 승인을 요청할 수 있습니다.", "لا يزال طلب اعتماد شخص آخر مفتوحًا لهذا السجل، لذا لا يطلب الاعتماد مجددًا إلا ذلك الشخص."),
+  decisionsTitle: (l: Locale) => t(l, "Decisions", "결정", "القرارات"),
+  verdict: (l: Locale, v: string) => say(l, v === "reject" ? ["Rejected", "반려", "رُفض"] : v === "approve" ? ["Approved", "승인", "اعتُمد"] : [v, v, v]),
   voidNote: (l: Locale) => t(l, "Voiding stops this revision from being used once a second person approves the void. It stays in the history.", "다른 사람이 무효화를 승인하면 이 개정은 더 이상 쓰이지 않습니다. 이력에는 남습니다.", "يتوقف استخدام هذه المراجعة بعد أن يعتمد شخص ثانٍ الإلغاء. وتبقى في السجل التاريخي."),
   accountingFixed: (l: Locale) => t(l, "Accounting rates use no spread and no fee; both are recorded as 0.", "회계 환율에는 스프레드와 수수료가 없으며 둘 다 0으로 기록됩니다.", "لا تستخدم أسعار المحاسبة هامشًا ولا رسومًا؛ ويُسجَّل كلاهما 0."),
   approveRateNote: (l: Locale) => t(l, "You approve exactly the revision below. Once approved it can be used for conversions; to change it later, record a new revision.", "아래 개정 그대로를 승인합니다. 승인하면 환산에 쓰일 수 있으며, 나중에 바꾸려면 새 개정을 기록하세요.", "أنت تعتمد المراجعة أدناه تمامًا. بعد الاعتماد يمكن استخدامها في التحويل؛ ولتغييرها لاحقًا سجّل مراجعة جديدة."),

@@ -11,8 +11,10 @@ if (typeof nodeModule.registerHooks === "function") nodeModule.registerHooks({ l
 else nodeModule.register("data:text/javascript," + encodeURIComponent(`export async function load(url, context, next) { return ${assetStub}.test(url) ? { format: "module", source: "export default ''", shortCircuit: true } : next(url, context); }`));
 const { CommandCx, VersionActions, SnapshotActions, SettingsActions, PolicyRecord, RateActions, CalendarActions } = await import("./Actions");
 const { Overview } = await import("./Screen");
+const { VersionRows } = await import("./Views");
 const { versionOf, snapshotOf, revisionOf, calendarOf } = await import("./api");
 const { c } = await import("./command-copy");
+const { f } = await import("./copy");
 const { AppliedRate } = await import("../../../issuance/pages/approval-inbox/documents/FXFacts");
 
 const locales: Locale[] = ["en", "ko", "ar"];
@@ -22,7 +24,9 @@ const cx = (l: Locale, me: string, active = "") => ({ l, api: {} as never, me, r
 const wrap = (l: Locale, me: string, node: React.ReactNode, active = "") => renderToStaticMarkup(<CommandCx.Provider value={cx(l, me, active)}>{node}</CommandCx.Provider>);
 const attributes = { level: "contract", key: "con-1", purpose: "billing", source: "USD", target: "KRW" };
 const requested = versionOf({ version: 2, effective: "2026-11-20", method: "dated", rate_source: "bank", series: "deal", construction: "direct", rule: "hold", spread: "0", fee: "0", quote_scale: 2,
-  quote_mode: "half_even", tolerance: "0.0001", quantum: "1", amount_mode: "half_even", digest: hash, state: "awaiting_approval", author: "alice", request: { request: "q", requester: "alice" } });
+  quote_mode: "half_even", tolerance: "0.0001", quantum: "1", amount_mode: "half_even", digest: hash, state: "awaiting_approval", author: "alice", request: { request: "q", requester: "alice" },
+  approval_request: { request: "q", state: "pending", current: true, requester: "alice", requested_at: "2026-12-01T00:00:00Z", decisions: [] } });
+const approved = (raw: Record<string, unknown>) => ({ ...raw, approval_request: { request: "q", state: "approved", current: true, requester: "alice", requested_at: "2026-12-01T00:00:00Z", decisions: [{ actor: "bob", verdict: "approve", reason: "", at: "2026-12-01T01:00:00Z" }] } });
 
 test("the proposer sees that a second person must approve, with the buttons explained rather than removed", () => {
   for (const l of locales) {
@@ -36,16 +40,19 @@ test("the proposer sees that a second person must approve, with the buttons expl
 
 test("the approver sees exactly the version values, read-only, before approving", () => {
   const html = wrap("en", "bob", <VersionActions id="usd" attributes={attributes} v={requested} onDone={() => undefined} />, "policy-usd-2|fx.policy_approve");
-  assert.ok(!html.includes('aria-disabled="true"'));
+  assert.equal((html.match(/aria-disabled="true"/g) ?? []).length, 1);
   const text = plain(html);
+  assert.ok(text.includes(c.unapproved("en", "policy")) && text.includes(c.requestState("en", "pending", "policy")));
   for (const want of ["usd v2", "USD/KRW", "2026-11-20", "bank/deal", "half_even / 2", "0.0001", "alice → alice", hash, c.approverNote("en", hash.slice(0, 12))]) assert.ok(text.includes(want), want);
   assert.equal((html.match(/<input/g) ?? []).length, 0);
 });
 
 test("release is explained as needing a prior approval and turned off when the owner has not decided", () => {
-  const s = snapshotOf({ ...rawSnapshot(), state: "prepared", preparer: "alice", request: { request: "q", requester: "alice" } });
-  const html = wrap("en", "bob", <SnapshotActions s={s} onDone={() => undefined} />, "snapshot-snap-1|fx.snapshot_release");
-  assert.ok(plain(html).includes(c.releaseNote("en")) && plain(html).includes(c.unseenDecision("en")));
+  const s = snapshotOf(approved({ ...rawSnapshot(), state: "prepared", preparer: "alice", request: { request: "q", requester: "alice" } }));
+  const html = wrap("en", "carol", <SnapshotActions s={s} onDone={() => undefined} />, "snapshot-snap-1|fx.snapshot_release");
+  const text = plain(html);
+  assert.ok(text.includes(c.releaseNote("en")) && text.includes(c.requestState("en", "approved", "snapshot")) && text.includes("bob · Approved") && !html.includes('aria-disabled="true"'));
+  assert.ok(!text.includes("Approve this snapshot") && !text.includes("cannot see whether"));
   assert.ok(c.refusal("en", "capability", "snapshot", "").includes("owner"));
 });
 
@@ -57,12 +64,12 @@ test("an accounting policy fixes spread and fee at zero instead of asking for th
 
 test("settings and the feed are changed from the status view, with rights stated before the buttons", () => {
   for (const l of locales) {
-    const html = wrap(l, "bob", <SettingsActions quantaText="KRW:1,USD:0.01" offset={540} onDone={() => undefined} />);
+    const html = wrap(l, "bob", <SettingsActions quantaText="KRW:1,USD:0.01" offset={540} feed={null} onDone={() => undefined} />);
     const text = plain(html);
     assert.ok(text.indexOf(c.right(l, "administer_installation")) < text.indexOf(c.action(l, "fx.quanta_set")), l);
     for (const cmd of ["fx.quanta_set", "fx.offset_set", "fx.feed_configure", "fx.feed_run"] as const) assert.ok(text.includes(c.action(l, cmd)), `${l} ${cmd}`);
   }
-  const status = { state: "ok", provider: "off", decisions: "pending", quanta: ["KRW:1"], offset: 0, bytes: 0, journalMiB: 1, reserveMiB: 1, counts: { keys: 0, policies: 0, calendars: 2, snapshots: 0, released: 0, pending: 0 } };
+  const status = { state: "ok", provider: "off", decisions: "pending", quanta: ["KRW:1"], offset: 0, bytes: 0, journalMiB: 1, reserveMiB: 1, counts: { keys: 0, policies: 0, calendars: 2, snapshots: 0, released: 0, pending: 0 }, feed: null };
   const overview = wrap("en", "bob", <Overview l="en" status={status} onView={() => undefined} />);
   assert.ok(/class="fx-link">2<span class="sr-only"> Open Business-day calendars/.test(overview), overview.slice(0, 200));
   assert.ok(plain(overview).includes(c.action("en", "fx.offset_set")));
@@ -105,4 +112,70 @@ test("the void approver sees who voided and why, and the calendar approver sees 
   const cal = calendarOf({ id: "kr", revisions: [{ revision: 1, from: "2026-01-01", to: "2026-12-31", weekend: [0, 6], holidays: [], author: "alice", state: "awaiting_approval" }] });
   const ko = plain(wrap("ko", "bob", <CalendarActions id="kr" calendar={cal} onDone={() => undefined} />, "calendar-kr|fx.calendar_approve"));
   assert.ok(ko.includes("일, 토") && ko.includes(c.approveCalendarNote("ko")), ko);
+});
+
+test("the current feed is shown before it is replaced, and the form starts from it", () => {
+  const feed = { source: "fxsim", series: "close", calendar: "kr", pairs: ["USD/KRW", "JPY/KRW"] };
+  for (const l of locales) {
+    const text = plain(wrap(l, "bob", <SettingsActions quantaText="" offset={0} feed={feed} onDone={() => undefined} />));
+    assert.ok(text.includes(c.feedCurrent(l)) && text.includes(c.feedSourceSeries(l)) && text.includes("fxsim · close") && text.includes("USD/KRW, JPY/KRW"), l);
+    assert.ok(new RegExp(`<h4>${c.feedCurrent(l)}</h4>`).test(wrap(l, "bob", <SettingsActions quantaText="" offset={0} feed={null} onDone={() => undefined} />)), l);
+    assert.ok(plain(wrap(l, "bob", <SettingsActions quantaText="" offset={0} feed={null} onDone={() => undefined} />)).includes(c.feedNone(l)), l);
+  }
+  const open = wrap("en", "bob", <SettingsActions quantaText="" offset={0} feed={feed} onDone={() => undefined} />, "feed|fx.feed_configure");
+  assert.ok(open.includes('value="USD/KRW,JPY/KRW"') && plain(open).includes(c.feedReplaces("en")));
+});
+
+test("Activate opens only for an approved, current request and never for its author or requester", () => {
+  const v = versionOf(approved({ version: 2, state: "awaiting_approval", author: "alice", digest: hash, request: { request: "q", requester: "alice" } }));
+  const html = wrap("en", "carol", <VersionActions id="usd" attributes={attributes} v={v} onDone={() => undefined} />);
+  assert.ok(plain(html).includes("Activate this version") && !html.includes('aria-disabled="true"') && !plain(html).includes("Approve this version"));
+  assert.equal((wrap("en", "alice", <VersionActions id="usd" attributes={attributes} v={v} onDone={() => undefined} />).match(/aria-disabled="true"/g) ?? []).length, 1);
+});
+
+const decided = (state: string, current: boolean, decisions: unknown[]) => versionOf({ version: 2, state: "awaiting_approval", author: "alice", digest: hash, request: { request: "q", requester: "alice" },
+  approval_request: { request: "q", state, current, requester: "alice", requested_at: "2026-12-01T00:00:00Z", decisions } });
+const rejection = { actor: "bob", verdict: "reject", reason: "missing_evidence", at: "2026-12-01T02:00:00Z" };
+
+test("each decision shows its actor, verdict, reason and an isolated time, and a rejection says the same version can be requested again", () => {
+  for (const l of locales) {
+    const html = wrap(l, "alice", <VersionActions id="usd" attributes={attributes} v={decided("rejected", true, [rejection])} onDone={() => undefined} />, "policy-usd-2|fx.policy_request_approval");
+    const text = plain(html);
+    assert.ok(text.includes(c.decisionsTitle(l)) && text.includes(c.verdict(l, "reject")) && text.includes(f.state(l, "missing_evidence")), l);
+    assert.ok(/<bdi[^>]*>bob<\/bdi>/.test(html) && /<bdi[^>]*>2026-12-01T02:00:00Z<\/bdi>/.test(html), l);
+    assert.ok(text.includes(c.requestState(l, "rejected", "policy")) && c.requestState(l, "rejected", "policy") !== c.requestState(l, "rejected", "snapshot"), l);
+    assert.ok(text.includes(c.action(l, "fx.policy_request_approval")) && !html.includes('aria-disabled="true"'), l);
+  }
+  assert.ok(c.requestState("en", "rejected", "policy").includes("request approval again for this same version"));
+  assert.ok(c.requestState("en", "rejected", "snapshot").includes("request approval again for this same snapshot"));
+});
+
+test("approved is split by what comes next, and an unavailable approvals store is named", () => {
+  for (const l of locales) {
+    assert.notEqual(c.requestState(l, "approved", "policy"), c.requestState(l, "approved", "snapshot"), l);
+    assert.notEqual(c.requestState(l, "unavailable", "policy"), "unavailable", l);
+    assert.notEqual(c.requestShort(l, "unavailable", []), "unavailable", l);
+  }
+  assert.ok(c.requestState("en", "approved", "policy").includes("activate") && c.requestState("en", "approved", "snapshot").includes("release"));
+  const text = plain(wrap("en", "carol", <VersionActions id="usd" attributes={attributes} v={decided("unavailable", false, [])} onDone={() => undefined} />, "policy-usd-2|fx.policy_request_approval"));
+  assert.ok(text.includes(c.requestState("en", "unavailable", "policy")) && !text.includes(c.notCurrent("en")));
+});
+
+test("only the requester can ask again while their request is open but no longer current", () => {
+  const v = decided("pending", false, []);
+  for (const l of locales) {
+    const other = wrap(l, "carol", <VersionActions id="usd" attributes={attributes} v={v} onDone={() => undefined} />);
+    assert.ok(plain(other).includes(c.requestedByOther(l)) && (other.match(/aria-disabled="true"/g) ?? []).length === 1, l);
+    assert.ok(!wrap(l, "alice", <VersionActions id="usd" attributes={attributes} v={v} onDone={() => undefined} />).includes('aria-disabled="true"'), l);
+  }
+});
+
+test("the version table states the request briefly and leaves instructions to the actions", () => {
+  for (const l of locales) {
+    const rows = [decided("rejected", true, [rejection]), { ...decided("approved", true, [{ actor: "bob", verdict: "approve", reason: "", at: "2026-12-01T01:00:00Z" }]), version: 3 }];
+    const text = plain(renderToStaticMarkup(<VersionRows l={l} rows={rows} />));
+    assert.ok(text.includes(c.requestShort(l, "rejected", [])) && text.includes(c.requestShort(l, "approved", ["bob"])), l);
+    assert.ok(!text.includes(c.requestState(l, "rejected", "policy")) && !text.includes(c.requestState(l, "approved", "policy")), l);
+  }
+  assert.equal(c.requestShort("en", "approved", ["bob"]), "Approved by bob");
 });

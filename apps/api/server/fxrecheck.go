@@ -51,6 +51,7 @@ type fxSnapshotView struct {
 	fx.Snapshot
 	Candidates []fxBoundCandidate `json:"bound_candidates"`
 	Recheck    *fxRecheckView     `json:"recheck,omitempty"`
+	Approval   *fxApprovalRead    `json:"approval_request"`
 }
 
 type fxRecheckView struct {
@@ -249,7 +250,7 @@ func (s *Server) fxReadSnapshot(registry *fx.Registry, workspace string, r *http
 	if err != nil {
 		return nil, err
 	}
-	return fxSnapshotView{Snapshot: snap, Candidates: s.fxBoundCandidates(workspace, snap), Recheck: s.fxRecheckOf(workspace, snap)}, nil
+	return fxSnapshotView{Snapshot: snap, Candidates: s.fxBoundCandidates(workspace, snap), Recheck: s.fxRecheckOf(workspace, snap), Approval: s.fxSnapshotApproval(workspace, snap)}, nil
 }
 
 func (s *Server) fxRecheckOf(workspace string, snap fx.Snapshot) *fxRecheckView {

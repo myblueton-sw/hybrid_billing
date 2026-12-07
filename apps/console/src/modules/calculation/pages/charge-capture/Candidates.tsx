@@ -8,14 +8,14 @@ import { Detail, Facts, Table, useDetail, type Col, type Loaded } from "../../..
 import type { Candidate, CandidateDetail, Preview as PreviewData } from "./api";
 import { chargeReads } from "./api";
 import { c, fxLabel } from "./copy";
-import { fxFacts, inboxHref, newId, previewHref, previewRefusal, readProblem } from "./model";
+import { bindingFacts, fxFacts, inboxHref, newId, previewHref, previewRefusal, readProblem } from "./model";
 
 type Got<T> = { ok: true; value: T } | { ok: false; error: unknown };
 const settle = <T,>(load: () => Promise<T>) => async (): Promise<Got<T>> => { try { return { ok: true, value: await load() }; } catch (error) { return { ok: false, error }; } };
 const num = (label: string, v: string) => <td className="cell-num" data-label={label}><bdi dir="ltr" className="cell-id">{v || "—"}</bdi></td>;
 const txt = (label: string, v: string) => <td data-label={label}><Mono v={v || "—"} /></td>;
 
-export type Receipt = { candidate: string; binding: string; version: string; run: string };
+export type Receipt = { candidate: string };
 type Ctx = { l: Locale; api: AdminClient; revision: () => Promise<string>; onSignedOut: () => void };
 
 export function ReadFailure({ l, id, error, onRetry, target, request }: { l: Locale; id: string; error: unknown; onRetry?: () => void; target: string; request?: string }) {
@@ -74,11 +74,13 @@ function Request({ ctx, d, onPreview }: { ctx: Ctx; d: CandidateDetail; onPrevie
   );
 }
 
-function CandidateBody({ ctx, d, receipt, onPreview }: { ctx: Ctx; d: CandidateDetail; receipt: Receipt | null; onPreview: (id: string) => void }) {
+function CandidateBody({ ctx, d, onPreview }: { ctx: Ctx; d: CandidateDetail; onPreview: (id: string) => void }) {
   const { l } = ctx;
   const rows: [string, ReactNode][] = [[c.period(l), <Mono v={`${d.from} → ${d.to}`} />], [c.totals(l), <bdi dir="ltr">{`${d.total} ${d.currency}${d.converted ? ` · ${d.converted} ${d.target}` : ""}`}</bdi>],
     [c.digest(l), <Mono v={d.digest} />], [c.source(l), <Mono v={`${d.run || "—"} · ${d.review || "—"}`} />]];
-  rows.push([c.bindingFact(l), receipt && receipt.candidate === d.id ? <Mono v={`${receipt.binding} · v${receipt.version} · ${receipt.run}`} /> : c.bindingLater(l)]);
+  const bound = bindingFacts(d.binding);
+  rows.push([c.bindingFact(l), bound ? <Mono v={bound.ref} /> : c.bindingNone(l)]);
+  if (bound) rows.push([c.bindingPeriod(l), <Mono v={bound.period} />]);
   return (
     <>
       <Facts rows={rows} />
@@ -89,7 +91,7 @@ function CandidateBody({ ctx, d, receipt, onPreview }: { ctx: Ctx; d: CandidateD
   );
 }
 
-export function Candidates({ ctx, turn, focus, receipt, onPreview }: { ctx: Ctx; turn: number; focus: string; receipt: Receipt | null; onPreview: (id: string) => void }) {
+export function Candidates({ ctx, turn, focus, onPreview }: { ctx: Ctx; turn: number; focus: string; onPreview: (id: string) => void }) {
   const { l, api } = ctx;
   const reads = chargeReads(api);
   const [list, retry] = useDetail(`list|${turn}`, settle(reads.candidates));
@@ -114,7 +116,7 @@ export function Candidates({ ctx, turn, focus, receipt, onPreview }: { ctx: Ctx;
       )}
       {open && (
         <Detail l={l} id={`cc-detail-${open}`} title={<>{c.candidate(l)} <Mono v={open} /></>} state={detail as Loaded<Got<CandidateDetail>>} onRetry={retryDetail} onClose={() => setPicked("")}>
-          {(got) => (got.ok ? <CandidateBody ctx={ctx} d={got.value} receipt={receipt} onPreview={onPreview} /> : <ReadFailure l={l} id="cc-detail-denied" error={got.error} onRetry={retryDetail} target={c.candidate(l)} />)}
+          {(got) => (got.ok ? <CandidateBody ctx={ctx} d={got.value} onPreview={onPreview} /> : <ReadFailure l={l} id="cc-detail-denied" error={got.error} onRetry={retryDetail} target={c.candidate(l)} />)}
         </Detail>
       )}
     </>
@@ -163,7 +165,7 @@ export function Preview({ l, api, request }: { l: Locale; api: AdminClient; requ
       {p.billing && (
         <>
           <h4>{c.billing(l)}</h4>
-          <Facts rows={[[c.period(l), <Mono v={`${p.billing.from} → ${p.billing.to}`} />], [c.source(l), <Mono v={`${p.billing.run} · ${p.billing.account}`} />], [c.bindingFact(l), <Mono v={`${p.billing.binding} · v${p.billing.version} · ${p.billing.digest}`} />]]} />
+          <Facts rows={[[c.period(l), <Mono v={`${p.billing.from} → ${p.billing.to}`} />], [c.source(l), <Mono v={`${p.billing.run} · ${p.billing.account}`} />], [c.previewBinding(l), <Mono v={`${p.billing.binding} · v${p.billing.version} · ${p.billing.digest}`} />]]} />
           {p.billing.claims.length > 0 && (
             <Table cols={kc.filter((_, i) => i !== 5 && i !== 6).map((label, i) => ({ label, col: i === 3 || i === 4 ? "date" : undefined }))}>{p.billing.claims.map((x) => (
               <tr key={x.row}><th scope="row"><Mono v={x.row} /></th>{txt(kc[1], x.rule)}{txt(kc[2], x.mode)}{txt(kc[3], x.start)}{txt(kc[4], x.end)}<td data-label={kc[7]}><Mono v={x.state} />{x.credit && <> · {c.credit(l)}</>}</td></tr>

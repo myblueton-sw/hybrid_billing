@@ -4,12 +4,13 @@ import { attempt, type AdminClient, type Outcome } from "../../../../service/adm
 import { CommandPanel } from "../../../../shared/preservation/CommandPanel";
 import { Mono } from "../../../../shared/preservation/parts";
 import { Reason } from "../../../sources/pages/reconciliation-service/parts";
-import { useDetail } from "../../../pricing/pages/fx-records/parts";
+import { useDetail, type Loaded } from "../../../pricing/pages/fx-records/parts";
 import { pricingReads, type Summary } from "../../../pricing/pages/billing-setup/api";
 import { c } from "./copy";
 import { ReadFailure } from "./Candidates";
 import { reasonText } from "./reasons";
-import { captureRefusal, captureValues, newId, readProblem, reviewFacts, type ReviewFacts } from "./model";
+import { captureRefusal, captureValues, newId, pickerState, readProblem, reviewFacts, reviewOption, type ReviewFacts } from "./model";
+import { chargeReads, reviewListBound, type ReviewList } from "./api";
 
 export function describeCapture(l: Locale) {
   return (err: unknown): ReactNode => {
@@ -32,6 +33,9 @@ export function Capture({ l, api, revision, onSignedOut, onCaptured }: { l: Loca
     const [p, b] = await Promise.all([reads.list("policy")(""), reads.list("binding")("")]);
     return { policies: approvedOf(p.rows), bindings: approvedOf(b.rows) };
   });
+  const [reviews, retryReviews] = useDetail("capture-reviews", chargeReads(api).reviews("eligible"));
+  const [typed, setTyped] = useState("");
+  const [older, setOlder] = useState(false);
   const [policy, setPolicy] = useState("");
   const [binding, setBinding] = useState("");
   const [review, setReview] = useState("");
@@ -44,9 +48,13 @@ export function Capture({ l, api, revision, onSignedOut, onCaptured }: { l: Loca
   const { policies, bindings } = records.value;
   if (policies.length === 0 || bindings.length === 0) return <p className="live-empty">{c.noRecords(l)} <a href={`#/rates?view=setup&lang=${l}`}>{c.openSetup(l)}</a></p>;
   const chosen = policies.find((p) => p.id === policy) ?? null;
-  const readReview = async () => {
-    const id = review.trim();
-    if (!id || busy) return;
+  const typedError = !!reviewError && !!typed.trim() && review === typed.trim();
+  const readReview = async (given: string) => {
+    const id = given.trim();
+    if (busy) return;
+    setReview(id);
+    setFacts(null);
+    if (!id) return;
     setBusy(true);
     setReviewError("");
     setFacts(null);
@@ -74,24 +82,50 @@ export function Capture({ l, api, revision, onSignedOut, onCaptured }: { l: Loca
     <div className="cc-capture">
       {select("cc-policy", c.policy(l), policy, setPolicy, policies)}
       {select("cc-binding", c.binding(l), binding, setBinding, bindings)}
-      <div className="service-field">
-        <label htmlFor="cc-review">{c.review(l)}</label>
-        {reviewError && <p className="service-field-error" id="cc-review-error">{reviewError}</p>}
-        <div className="bs-inline">
-          <input id="cc-review" dir="ltr" value={review} autoComplete="off" spellCheck={false} aria-describedby={`cc-review-hint${reviewError ? " cc-review-error" : ""}`} onChange={(e) => { setReview(e.target.value); setFacts(null); }} />
-          <button type="button" className="live-secondary" aria-disabled={busy || !review.trim() || undefined} onClick={() => void readReview()}>{c.readReview(l)}</button>
+      <ReviewPicker l={l} state={reviews} onRetry={retryReviews} value={review} error={typedError ? "" : reviewError} busy={busy} onPick={(id) => void readReview(id)} onOlder={() => { setOlder(true); requestAnimationFrame(() => document.getElementById("cc-review")?.focus()); }} />
+      {busy && <p className="live-meta" role="status">{c.reviewReading(l)}</p>}
+      <details className="cc-older" open={older} onToggle={(e) => setOlder(e.currentTarget.open)}>
+        <summary>{c.reviewById(l)}</summary>
+        <div className="service-field">
+          <label htmlFor="cc-review">{c.review(l)}</label>
+          {typedError && <p className="service-field-error" id="cc-review-typed-error">{reviewError}</p>}
+          <div className="bs-inline">
+            <input id="cc-review" dir="ltr" value={typed} autoComplete="off" spellCheck={false} aria-describedby={`cc-review-hint${typedError ? " cc-review-typed-error" : ""}`} aria-invalid={typedError || undefined} onChange={(e) => setTyped(e.target.value)} />
+            <button type="button" className="live-secondary" aria-disabled={busy || !typed.trim() || undefined} onClick={() => void readReview(typed)}>{c.readReview(l)}</button>
+          </div>
+          <p className="service-hint" id="cc-review-hint">{c.reviewByIdHint(l, reviewListBound)}</p>
         </div>
-        <p className="service-hint" id="cc-review-hint">{c.reviewHint(l)} <a href={`#/reconciliation?lang=${l}`}>{c.openReconciliation(l)}</a></p>
-      </div>
+      </details>
       {facts && !facts.usable && <p className="live-note-rule" role="status">{c.reviewUnusable(l)}</p>}
       {chosen && binding && facts && (
         <CommandPanel key={`${chosen.id}|${binding}|${review}|${target}`} l={l} api={api} command="pricing_policy.capture" target={target} expected={revision} proposal={false} action={c.captureAction(l)} refusalTitle={c.refused(l)}
-          fixed={captureValues(chosen, binding, review.trim(), facts)}
+          fixed={captureValues(chosen, binding, review, facts)}
           facts={[[c.candidateId(l), <Mono v={target} />], [c.policy(l), <Mono v={`${chosen.id} · ${chosen.digest}`} />], [c.binding(l), <Mono v={binding} />],
-            [c.review(l), <Mono v={review.trim()} />], [c.reviewState(l), <><Mono v={facts.state} /> · {facts.usable ? c.yes(l) : c.no(l)}</>], [c.inputDigest(l), <Mono v={`${facts.digest} · ${facts.scopeRevision}`} />]]}
+            [c.review(l), <Mono v={review} />], [c.reviewState(l), <><Mono v={facts.state} /> · {facts.usable ? c.yes(l) : c.no(l)}</>], [c.inputDigest(l), <Mono v={`${facts.digest} · ${facts.scopeRevision}`} />]]}
           describe={describeCapture(l)} final={() => true} onSignedOut={onSignedOut}
           onClose={() => setTarget(newId("candidate", new Date()))} onDone={(out) => { setTarget(newId("candidate", new Date())); onCaptured(out); }} />
       )}
+    </div>
+  );
+}
+
+function ReviewPicker({ l, state, onRetry, value, error, busy, onPick, onOlder }: { l: Locale; state: Loaded<ReviewList>; onRetry: () => void; value: string; error: string; busy: boolean; onPick: (id: string) => void; onOlder: () => void }) {
+  const rows = state.status === "ready" ? state.value.rows : [];
+  const kind = pickerState(state.status, state.status === "error" ? state.error : null, rows.length);
+  if (kind === "loading") return <p className="live-meta" role="status">{c.reviewsLoading(l)}</p>;
+  if (kind === "denied" || kind === "failed") return <ReadFailure l={l} id="cc-reviews-denied" error={state.status === "error" ? state.error : null} onRetry={onRetry} target={c.reviewsList(l)} />;
+  if (kind === "empty") return <p className="live-empty">{c.reviewsEmpty(l)} <a href={`#/reconciliation?lang=${l}`}>{c.openReconciliation(l)}</a></p>;
+  const list = state.status === "ready" ? state.value : null;
+  const picked = rows.some((r) => r.review === value) ? value : "";
+  return (
+    <div className="service-field">
+      <label htmlFor="cc-review-pick">{c.reviewPick(l)}</label>
+      {error && <p className="service-field-error" id="cc-review-error">{error}</p>}
+      <select id="cc-review-pick" className="live-select" dir="ltr" value={picked} aria-busy={busy} aria-describedby={`cc-review-pick-hint${error ? " cc-review-error" : ""}`} onChange={(e) => onPick(e.target.value)}>
+        <option value="">{c.none(l)}</option>
+        {rows.map((r) => <option key={r.review} value={r.review}>{reviewOption(r)}</option>)}
+      </select>
+      <p className="service-hint" id="cc-review-pick-hint">{c.reviewPickHint(l)}{list?.truncated && <> {c.reviewsTruncated(l, list.rows.length, list.total)} <button type="button" className="service-button-link" onClick={onOlder}>{c.reviewById(l)}</button></>}</p>
     </div>
   );
 }

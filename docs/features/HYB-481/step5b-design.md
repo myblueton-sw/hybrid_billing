@@ -117,7 +117,7 @@ Amounts are shown as the server's strings inside LTR `bdi`; the console does no 
 - **Capture** (`pricing_policy.capture`). Approved pricing policy and approved charge binding (first page of each list, each option with ID, version and start date; no approved record links to Billing setup; a refused read shows the Denied state with a recheck); input review ID (a link opens Reconciliation; a review that is missing or not visible gets its own sentence), read with `input.inspect`, giving the evidence `digest` (`input_digest`) and `recorded_scope_revision` (`scope_revision`) and whether recorded and current eligibility are both eligible. An unusable review is flagged before sending. Target is a new candidate ID. Facts on the check step show every value sent. The receipt's binding, binding version and run are kept for this session.
 - **Refusal (D4).** For `prerequisite_failed` the console reads `fields` (declared as `x-reasons` on capture, step 5c) and lists each reason with its next-action sentence and its code, using the shared `Reason` row. Without `fields`, or for any other code, the code-level sentence is shown. An unknown reason gets "a reason this console does not know yet".
 - **Candidate view** (`GET /charge-candidates`, `/charge-candidates/{id}`, View cost). Facts: billing period `[from, to)`, rated and converted totals with currency, digest, run and input review, and the binding. Tables: charges (rule, kind, line, amount), input lines (class, SKU, service, quantity, cost, currency), excluded and not-sold lines, and the claim projection (row, rule, mode, start, end, quantity, amount with currency, state, credit). Amounts are exact strings; the parser refuses anything that is not a plain decimal. A refused read shows the shared Denied state, never an empty or zero list.
-- **Binding on the candidate.** The candidate read does not return the binding. The view shows it from the capture receipt in the same session; otherwise it says that the binding appears in the preview after approval (section 7).
+- **Binding on the candidate.** Since 5b-5 the view shows `provenance.recorded_binding` from the candidate read (step 5f); a legacy candidate shows "Not recorded for this candidate."
 - **Request** (`financial_charge.request`). Candidate and digest fixed, reason required, target a new request ID. The receipt replaces the Request button inside the candidate detail and takes focus. It links to B09 Approvals (`#/approvals?view=pending&approval-q=<request>`), where a second person approves; "Pre-issuance preview" is a button that loads the preview on the same page and moves focus to its heading; a separate link (`#/billing-runs?view=charges&request=<id>`) is kept for sharing, and the screen follows a changed `request` parameter.
 - **Pre-issuance preview** (`GET /financial-charges/{id}/preview`, View cost and approval View). A notice with the bold label "Not issued." and the explanation in regular weight comes first; parties (issuer, buyer, customer, contract and revision, billing profile and revision); net with currency; tax "Not computed — set by the ERP at issuance"; lines with kind, rule, SKU, service, quantity and unit, amount, and, for converted charges, rated, converted and fee amounts in three number columns with their currencies; FX facts from the `fx` header and its `rate` member, labelled with the terms reviewed for the B09 conversion block (unknown members keep the raw key); for v10 charges the billing period, run, account, binding with version and digest, and claim rows. Preview reasons in `fields` map to their own sentences; `charge_not_current` also links to the request in Approvals.
 - **Not built.** The `correction` member of `financial_charge.request` (corrections only), a list of input reviews (the review ID is typed), a list of previewable requests (the request ID is typed or comes from the link).
@@ -197,6 +197,58 @@ Amounts are shown as the server's strings inside LTR `bdi`; the console does no 
 
 **Residuals:** the FOCUS example dates are fixed to January 2027, matching the file; a later demo must shift both. Charging an onboarded customer needs a contract start path on the server.
 
+## 5b-5 Input review picker and recorded binding (built)
+
+**Facts** (read on main `54b2e301`):
+
+- `GET /api/v1/input-reviews` (`apps/api/server/inputreviewlist.go`, route in `boundary.go`).
+  - Optional `state` (one of the four recorded states) and `limit` (1 to 100).
+  - Rows come newest first by `compared_at`; ties are ordered by review.
+  - The body carries `schema`, `read_only`, `state`, `limit`, `total`, `count`, `truncated` and `records`.
+  - The bound is `x-list-bound: 100` (`inputReviewListMax`, `inputreviewlist.go:17`, `:180-181`): no cursor, and older reviews are reachable by ID through `input.inspect`.
+  - The gate is the same as `input.inspect`.
+- Capture accepts only `eligible` (`candidatecapture.go:139-141`); a confirmed review is recorded as `eligible` (`step5f-design.md` section 1).
+- The candidate detail carries `provenance.recorded_binding`: `binding`, `binding_version` (a number), `binding_digest`, `run`, `account`, `from` and `to_exclusive` (`candidateread.go:82`, `:110-118`). It is absent on legacy candidates.
+- S06 takes the review ID from the route (`#/reconciliation/<review>`, `input-review/Screen.tsx`), and S04 prepare returns it with a link. No S04 or S06 step types a review ID, so goal item 3 needs no change.
+
+**Design (B08 Charges, Capture)**
+
+- **"Confirmed input review" select.**
+  - It reads `GET /input-reviews?state=eligible` with no limit, so the server default of 100 applies.
+  - Each option shows period · account · run · confirmed by · when (UTC) · review ID, with "—" for an empty value.
+  - Choosing one runs `input.inspect` at once, which stays the current check of usability, digest and scope revision. While it runs, the select is disabled and "Reading the review…" shows, so no pick is dropped silently.
+- **States:**
+  - loading: "Reading the confirmed input reviews…";
+  - denied: the shared Denied with a recheck;
+  - failed, or a body that fails validation: the read sentence with Try again;
+  - empty: "No confirmed input review yet. Confirm one in Reconciliation (S06)." with a link;
+  - truncated: "Showing the newest N of T confirmed reviews."
+- **Fallback.** A collapsed section, "Use an older review by its ID", keeps the typed ID and Read the review. Its open state is its own; the truncated note has a control that opens it and focuses the ID field. Its hint states the bound: "The list holds at most the newest 100 confirmed reviews and has no further pages, so an older review can only be read by its ID."
+- **Validation.** The console refuses a list body unless all of these hold:
+  - `schema` is 1, `read_only` is true, and `state` equals the requested filter;
+  - every row has a review ID, a known state equal to the filter, and `compared_at`;
+  - review IDs are unique;
+  - `limit` is from 1 to 100, `count` equals the number of rows and is at most `limit`, `total` is at least `count`, and `truncated` equals `total > count`.
+- **Removed hints.** The S06 copy-the-ID hint ("From the receipt of the confirmed input review.") is gone, and the not-found sentence no longer says to copy the ID from S06.
+
+**Design (candidate detail)**
+
+- "Binding · version · run · account (recorded at capture)" and "Binding period applied" come from `recorded_binding`.
+- Without it, the view says, neutrally, "Not recorded for this candidate." The receipt-only fact and the "appears in the preview after approval" sentence are removed. The capture receipt is still used to focus the new candidate.
+
+**Verification** (macbook_pro, macOS): `npm run typecheck`, `npm test` (2,019 tests, 2,014 pass, 0 fail, 5 existing skips, after the ui-designer corrections) and `npm run build` pass. New tests are in `charge-capture/review-picker.test.ts`. Not run: a browser, or the reads against a running server.
+
+**ui-designer review of `e251e7c0`:** CHANGES REQUIRED. All items were fixed in one pass:
+- the fallback keeps its own open state, with a source-guard test;
+- the option order is period · account · run · confirmed by · when · review ID, with "—" for an empty value, and the hint matches;
+- a status line shows while the inspect read runs, and the select is disabled meanwhile;
+- Arabic uses المطابقة;
+- each affected Korean sentence spells out 확정된 입력 데이터 확인;
+- the preview binding row has its own label, "Binding · version · digest";
+- the truncated note opens the fallback.
+
+**Residuals:** no list of previewable requests; the list shows recorded facts, not current eligibility, which the picked review's inspect shows.
+
 # 6. Refusal to next action (D4)
 
 The console maps the server `code` (and, for `invalid_request`, its `fields`) to a sentence that names the next action. Network failures, `rate_limited`, `unauthenticated`, `csrf_refused` and reauthentication use the shared sentences of `CommandPanel`.
@@ -266,8 +318,8 @@ Capture reasons: all 33 pinned reasons of `captureReasons` have their own senten
 # 7. Missing server pieces
 
 - **Capture reasons (resolved in step 5c).** `pricing_policy.capture` now declares its reasons and sends them in `fields` with `prerequisite_failed`; 5b-3 maps all of them. FX reasons sent with `evidence_stale` are still dropped by the server (step 5c, Not covered); the `evidence_stale` sentence covers them.
-- **Binding on the candidate read (5b-3).** `GET /charge-candidates/{id}` has no binding ID, version or digest (`candidateread.go`). The capture receipt and the preview carry them. Showing the binding on any candidate would need it in the candidate detail read (an `apps/api` and public-contract change).
-- **Lists for the typed IDs (5b-3).** No list read of input reviews, and no list of previewable requests (step 6 left it to the screens).
+- **Binding on the candidate read (resolved in step 5f).** `provenance.recorded_binding` is used by 5b-5.
+- **Lists for the typed IDs (input reviews resolved in step 5f).** `GET /input-reviews` is used by 5b-5. There is still no list of previewable requests.
 
 ## Target field read for the FOCUS binding (resolved)
 
@@ -298,7 +350,7 @@ Step 5d added `GET /normalization/targets/{target}/fields`; 5b-4 uses it. Remain
 - **Open technical-writing item:** Korean "확인 대상 ID" (review ID) next to the screen title "입력 데이터 확인" reads as two different objects; one Korean term for the review and its ID must be chosen in the product glossary.
 - **Open technical-writing items (5b-2):** Arabic "إعداد" is used both for Prepare (إعداد) and for the tab Billing setup (إعداد الفوترة); Korean "연결" is used for both Charge binding (청구 연결 규칙) and Link (실행 연결); English "binding" and "link" are close and both appear on the binding detail. One term per concept must be chosen in the product glossary.
 - **Needs (5b-3):** ui-designer review of the B08 Charges tab; owner screen acceptance.
-- **Residuals:** binding missing from the candidate read (section 7); FX reasons dropped with `evidence_stale`; no list read for input reviews or previewable requests; no list read of normalization targets (5b-4); a structured policy editor; revoke panels; ui-designer review of the 5b-2 tab; rendered checks of the JSON field in RTL.
+- **Residuals:** FX reasons dropped with `evidence_stale`; no list read of previewable requests; no list read of normalization targets (5b-4); a structured policy editor; revoke panels; ui-designer review of the 5b-2 tab; rendered checks of the JSON field in RTL.
 
 # 11. Verification
 
@@ -458,3 +510,5 @@ Review of `de765e5c`: CHANGES REQUIRED. All items were fixed in one pass, amende
 - **Still open:** rendered checks, native-language review, and owner screen acceptance.
 
 **5b-6 re-review.** A bounded ui-designer re-review of ae52ca47 passed. Root followed up on the one non-blocking finding: the synthetic example now uses the same window shape as FOCUS, so the policy (to 2027-04-01) covers the binding (to 2027-02-01).
+
+**5b-5 re-review.** A bounded ui-designer re-review of 73affd69 found that disabling the review select while a read runs drops keyboard focus. Root's follow-up keeps the select enabled with `aria-busy`. A pick made during a read is ignored, and the controlled value snaps back. The Arabic digest label now uses البصمة.

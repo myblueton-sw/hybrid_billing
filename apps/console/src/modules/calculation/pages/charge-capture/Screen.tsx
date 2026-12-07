@@ -38,14 +38,14 @@ export default function ChargeCapture({ locale: l, params, onState, onSignOut }:
           <h2 id="cc-capture-title">{c.capture(l)}</h2>
           <Capture l={l} api={api} revision={revision} onSignedOut={onSignOut} onCaptured={(out) => {
             const f = out.fields;
-            setReceipt({ candidate: f.candidate ?? "", binding: f.binding ?? "", version: f.binding_version ?? "", run: f.run ?? "" });
+            setReceipt({ candidate: f.candidate ?? "" });
             setTurn((n) => n + 1);
           }} />
           {receipt && <p className="live-note-rule" role="status">{c.captured(l)}</p>}
         </section>
         <section className="section-rule" aria-labelledby="cc-list-title">
           <h2 id="cc-list-title">{c.candidates(l)}</h2>
-          <Candidates ctx={ctx} turn={turn} focus={receipt?.candidate ?? ""} receipt={receipt} onPreview={showPreview} />
+          <Candidates ctx={ctx} turn={turn} focus={receipt?.candidate ?? ""} onPreview={showPreview} />
         </section>
         <section className="section-rule" aria-labelledby="cc-preview-title">
           <h2 id="cc-preview-title" tabIndex={-1}>{c.previewTitle(l)}</h2>

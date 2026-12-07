@@ -188,3 +188,34 @@ func TestReceiptScopeFollowsTheGateAnswer(t *testing.T) {
 		t.Fatalf("a year end %s %s", start, end)
 	}
 }
+
+func TestReceiptsNeedAnIntakeRightBesidesTheReaderGrant(t *testing.T) {
+	f := setup(t, SeedSample).ready()
+	f.setPassword(MemberLogin, pw)
+	root, second := f.as(AdminLogin), f.as(Admin2Login)
+	read := func(login, path string) reply {
+		return f.do(http.MethodGet, path, "", func(r *http.Request) { r.AddCookie(f.as(login).cookie) })
+	}
+	done := f.approveRequest(second, f.requestGrant(root, SampleMember, nil))
+	if done.status != http.StatusOK || done.body["business_state"] != "granted" {
+		t.Fatalf("grant %s", done.raw)
+	}
+	if r := read(MemberLogin, focusOverviewPath); r.status != http.StatusOK {
+		t.Fatalf("the reader grant opens the overview %d %s", r.status, r.raw)
+	}
+	for _, path := range []string{focusReceiptsPath, focusStatusPath} {
+		r := read(MemberLogin, path)
+		request, _ := r.body["request_id"].(string)
+		if r.status != http.StatusForbidden || r.body["error"] != string(commands.PermissionDenied) || len(request) != 32 || strings.Contains(r.raw, "auth_scope") {
+			t.Errorf("a reader without an intake right reads %s: %d %s", path, r.status, r.raw)
+		}
+		if r := read(AdminLogin, path); r.status != http.StatusOK {
+			t.Errorf("an administrator with intake rights %s: %d %s", path, r.status, r.raw)
+		}
+	}
+	for _, path := range []string{focusCommitmentsPath, focusMarketplacePath} {
+		if r := read(MemberLogin, path); r.status != http.StatusOK {
+			t.Errorf("the reader grant opens %s: %d %s", path, r.status, r.raw)
+		}
+	}
+}

@@ -167,6 +167,17 @@ test("valid complete evidence does not infer savings or equal cost meanings", ()
   );
   assert.equal(Object.hasOwn(d, "savings"), false);
 });
+test("the empty provider default round-trips through the parser and a named provider does not", () => {
+  const q = query(new URLSearchParams("lang=ko&view=benefits"));
+  assert.equal(q.toString(), "provider=&period=all");
+  const all = fixture();
+  all.selection.provider = "";
+  assert.equal(valid(all, q), true);
+  assert.equal(valid(fixture(), q), false);
+  const named = query(new URLSearchParams("focus-provider=AWS"));
+  assert.equal(valid(fixture(), named), true);
+  assert.equal(valid(all, named), false);
+});
 test("source selection, currency totals and enclosing versions reject inconsistent pages", () => {
   for (const mutate of [
     (d: Data) => {

@@ -13,6 +13,7 @@ import (
 
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
+	"github.com/myblueton-sw/hybrid_billing/modules/identity"
 )
 
 const (
@@ -102,6 +103,7 @@ func (s *Server) reader(target *url.URL) http.HandlerFunc {
 type readerScope struct {
 	workspace, user, role string
 	epoch, membership     uint64
+	answer                identity.Answer
 }
 
 func (s *Server) readerGate(w http.ResponseWriter, r *http.Request) (readerScope, bool) {
@@ -126,5 +128,5 @@ func (s *Server) readerGate(w http.ResponseWriter, r *http.Request) (readerScope
 		failCode(w, commands.PermissionDenied, request)
 		return readerScope{}, false
 	}
-	return readerScope{workspace: answer.Workspace(), user: answer.User(), role: string(answer.Role()), epoch: answer.Epoch(), membership: answer.MembershipVersion()}, true
+	return readerScope{workspace: answer.Workspace(), user: answer.User(), role: string(answer.Role()), epoch: answer.Epoch(), membership: answer.MembershipVersion(), answer: answer}, true
 }

@@ -23,6 +23,7 @@ func copyItems(items []Item) []Item {
 func copyRevocation(v RevocationView) RevocationView {
 	v.History = append([]Transition(nil), v.History...)
 	v.Ended = append([]string(nil), v.Ended...)
+	v.EndedGrants = append([]string(nil), v.EndedGrants...)
 	v.Cleanup = copyItems(v.Cleanup)
 	return v
 }
@@ -55,12 +56,14 @@ func (r *Registry) revoke(in Revocation, e Effects) (RevocationView, error) {
 	r.nextRevocation++
 	rec := &revocation{view: RevocationView{ID: RevocationPrefix + strconv.FormatUint(r.nextRevocation, 10), Origin: OriginProcess, RecordedAt: denyAt,
 		Workspace: in.Workspace, Target: in.Target, TargetPresent: true, RequestedBy: in.RequestedBy, ApprovedBy: in.ApprovedBy, Request: in.Request,
-		RequestDigest: in.RequestDigest, DenyAt: denyAt, DenyGeneration: denied.Generation, Ended: append([]string(nil), denied.Ended...)}}
+		RequestDigest: in.RequestDigest, DenyAt: denyAt, DenyGeneration: denied.Generation, Ended: append([]string(nil), denied.Ended...),
+		EndedGrants: append([]string(nil), denied.EndedGrants...)}}
 	v := &rec.view
 	v.move(RevocationReceived, r.now())
 	r.revocations = append(r.revocations, rec)
 	receipt, err := e.Ledger.Commit(Entry{Workspace: in.Workspace, Target: in.Target, Revocation: v.ID, Request: in.Request, RequestDigest: in.RequestDigest,
-		RequestedBy: in.RequestedBy, ApprovedBy: in.ApprovedBy, DenyGeneration: denied.Generation, Ended: append([]string(nil), denied.Ended...)})
+		RequestedBy: in.RequestedBy, ApprovedBy: in.ApprovedBy, DenyGeneration: denied.Generation, Ended: append([]string(nil), denied.Ended...),
+		EndedGrants: append([]string(nil), denied.EndedGrants...)})
 	switch {
 	case err != nil:
 		v.Reason = CommitFailed

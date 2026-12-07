@@ -3,6 +3,8 @@ package server
 import (
 	"os"
 	"testing"
+
+	"github.com/myblueton-sw/hybrid_billing/modules/decisionledger"
 )
 
 func openFiles(t *testing.T) int {
@@ -23,6 +25,9 @@ func TestTestWorldsCloseTheirFiles(t *testing.T) {
 			if _, err := f.restartWith(nil); err != nil {
 				t.Fatal(err)
 			}
+			n := newBundleWorld(t)
+			n.granted(t, n.a, n.bUser, decisionledger.BundlePreparer)
+			n.restart(nil)
 		})
 	}
 	if after := openFiles(t); after > before {

@@ -18,6 +18,7 @@ const (
 	KindSignedOut         = "signed_out"
 	KindSessionEnded      = "session_ended"
 	KindPasswordChanged   = "password_changed"
+	KindAccessChanged     = "access_changed"
 
 	sysRunStarted      = "run_started"
 	sysRunStopped      = "run_stopped"
@@ -69,6 +70,9 @@ const (
 	CauseAccessChanged   = "access_changed"
 	CauseTrustChange     = "trust_change"
 	CauseBulkRevocation  = "bulk_revocation"
+	ReasonBundleIssued   = "bundle_issued"
+	ReasonBundleRevoked  = "bundle_revoked"
+	ReasonBundleRenewed  = "bundle_renewed"
 )
 
 var (
@@ -83,16 +87,19 @@ var (
 )
 
 var (
-	personalKinds = []string{KindSignedIn, KindSignInRefused, KindSignInRefusedMore, KindPasswordConfirmed, KindPasswordFailed, KindSignedOut, KindSessionEnded, KindPasswordChanged}
+	personalKinds = []string{KindSignedIn, KindSignInRefused, KindSignInRefusedMore, KindPasswordConfirmed, KindPasswordFailed, KindSignedOut, KindSessionEnded, KindPasswordChanged,
+		KindAccessChanged}
 	systemKinds   = []string{sysRunStarted, sysRunStopped, sysDropped, sysRecordingStop, sysRecoveredTail, sysEarlyDeletion, sysPurged, sysPeriodChanged, sysIncarnation, sysHeld, sysHoldReleased, sysPurgeDeferred}
 	reasonsByKind = map[string][]string{
 		KindSignInRefused:  {ReasonWrongPass, ReasonLocked, ReasonCredentials, ReasonAccess, ReasonSessionFail},
 		KindPasswordFailed: {ReasonWrongPass, ReasonAttemptLimit},
 		KindSessionEnded: {CauseByYou, CausePasswordChanged, CausePasswordReset, CauseAttemptLimit, CauseAdministrator, CauseRolePeriod, CauseSessionLimit,
 			CauseAccessChanged, CauseTrustChange, CauseBulkRevocation},
+		KindAccessChanged: {ReasonBundleIssued, ReasonBundleRevoked, ReasonBundleRenewed},
 	}
-	withSession = map[string]bool{KindSignedIn: true, KindPasswordConfirmed: true, KindPasswordFailed: true, KindSignedOut: true, KindSessionEnded: true, KindPasswordChanged: true}
-	crcTable    = crc32.MakeTable(crc32.Castagnoli)
+	workspaceOnly = map[string]bool{KindAccessChanged: true}
+	withSession   = map[string]bool{KindSignedIn: true, KindPasswordConfirmed: true, KindPasswordFailed: true, KindSignedOut: true, KindSessionEnded: true, KindPasswordChanged: true}
+	crcTable      = crc32.MakeTable(crc32.Castagnoli)
 )
 
 type Record struct {
@@ -163,7 +170,7 @@ func (r Record) valid() bool {
 	if withSession[r.Kind] && (!validHandle(r.Handle) || r.Workspace == "") {
 		return false
 	}
-	if !withSession[r.Kind] && (r.Handle != "" || r.Workspace != "") {
+	if !withSession[r.Kind] && (r.Handle != "" || (r.Workspace != "") != workspaceOnly[r.Kind]) {
 		return false
 	}
 	if r.Kind == KindSignInRefusedMore && r.Count <= 0 {

@@ -111,7 +111,7 @@ func (s *Server) ceiling() ([]ceilingRow, bool) {
 	out := []ceilingRow{}
 	grants, more := s.admin.GrantsOfClient(ConsoleClient, s.cfg.Access.ServiceQueryScan, s.clock())
 	for _, g := range grants {
-		if g.ClientID == ConsoleClient && g.Active && !gate.InstallationAction(g.Terms.Action) && !governedGrantTerms(g.Terms.Action, g.Terms.Kind, g.Terms.Fields) && g.Terms.Scope.WorkspaceID == s.bootWorkspace && fullScope(g.Terms) {
+		if g.ClientID == ConsoleClient && g.Active && !bundleGrant(g) && !gate.InstallationAction(g.Terms.Action) && !governedGrantTerms(g.Terms.Action, g.Terms.Kind, g.Terms.Fields) && g.Terms.Scope.WorkspaceID == s.bootWorkspace && fullScope(g.Terms) {
 			out = append(out, ceilingRow{Action: string(g.Terms.Action), Kind: g.Terms.Kind, Fields: append([]string{}, g.Terms.Fields...), Until: stamp(g.Validity.NotAfter)})
 		}
 	}
@@ -275,6 +275,6 @@ func covers(have, want []string) bool {
 
 func (s *Server) accessDefinitions() []commands.Definition {
 	permission := commands.Permission{Action: gate.AdministerInstallation, Kind: gate.InstallationKind}
-	return append(s.requestDefinitions(permission),
-		commands.Definition{ID: "access.revoke_delegation", Permission: permission, Mutating: true, Rationale: true, Handler: delegationCommand{s: s}})
+	return append(append(s.requestDefinitions(permission),
+		commands.Definition{ID: "access.revoke_delegation", Permission: permission, Mutating: true, Rationale: true, Handler: delegationCommand{s: s}}), s.bundleDefinitions(permission)...)
 }

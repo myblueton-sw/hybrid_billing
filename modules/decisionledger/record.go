@@ -43,6 +43,7 @@ type line struct {
 	ApprovedBy       string     `json:"approved_by,omitempty"`
 	DenyGeneration   uint64     `json:"deny_generation,omitempty"`
 	EndedDelegations []string   `json:"ended_delegations,omitempty"`
+	EndedGrants      []string   `json:"ended_grants,omitempty"`
 	Trust            *trustLine `json:"trust,omitempty"`
 	Role             string     `json:"role,omitempty"`
 	Until            string     `json:"until,omitempty"`
@@ -58,6 +59,13 @@ type line struct {
 	WallTime         string     `json:"wall_time,omitempty"`
 	Choice           string     `json:"choice,omitempty"`
 	OffsetNanos      int64      `json:"offset_ns,omitempty"`
+	Bundle           string     `json:"bundle,omitempty"`
+	Recipient        string     `json:"recipient,omitempty"`
+	Grants           []string   `json:"grants,omitempty"`
+	NotBefore        string     `json:"not_before,omitempty"`
+	NotAfter         string     `json:"not_after,omitempty"`
+	Origin           string     `json:"origin,omitempty"`
+	Renews           string     `json:"renews,omitempty"`
 	Sum              string     `json:"sum"`
 }
 
@@ -97,7 +105,7 @@ func (l line) shaped() bool {
 	case KindRecovery:
 		return l.TruncatedBytes > 0 && validTime(l.RecoveredAt) && l.genesisEmpty() && l.decisionEmpty()
 	case KindDecision:
-		return l.Workspace != "" && l.genesisEmpty() && l.TruncatedBytes == 0 && l.RecoveredAt == "" && (l.revocationShaped() || l.trustShaped() || l.identityShaped())
+		return l.Workspace != "" && l.genesisEmpty() && l.TruncatedBytes == 0 && l.RecoveredAt == "" && (l.revocationShaped() || l.trustShaped() || l.identityShaped() || l.bundleShaped())
 	}
 	return false
 }
@@ -108,12 +116,13 @@ func (l line) annotated() bool {
 
 func (l line) revocationShaped() bool {
 	return (l.Decision == RevokeGrant || l.Decision == RevokeDelegation) && l.Target != "" && l.Revocation != "" && l.RequestedBy != "" && l.Trust == nil &&
-		l.identityEmpty()
+		l.identityEmpty() && l.bundleEmpty() && (len(l.EndedGrants) == 0 || l.Decision == RevokeGrant && distinctIDs(l.EndedGrants, l.Target))
 }
 
 func (l line) trustShaped() bool {
 	return l.Decision == TrustActivation && l.Target == "" && l.TargetVersion == 0 && l.Revocation == "" && l.Request == "" && l.RequestDigest == "" &&
-		l.RequestedBy == "" && l.ApprovedBy == "" && l.DenyGeneration == 0 && len(l.EndedDelegations) == 0 && l.Trust != nil && l.Trust.shaped() && l.identityEmpty()
+		l.RequestedBy == "" && l.ApprovedBy == "" && l.DenyGeneration == 0 && len(l.EndedDelegations) == 0 && len(l.EndedGrants) == 0 && l.Trust != nil && l.Trust.shaped() &&
+		l.identityEmpty() && l.bundleEmpty()
 }
 
 func (l line) genesisEmpty() bool {
@@ -122,7 +131,19 @@ func (l line) genesisEmpty() bool {
 
 func (l line) decisionEmpty() bool {
 	return l.Workspace == "" && l.Decision == "" && l.Target == "" && l.TargetVersion == 0 && l.Revocation == "" && l.Request == "" && l.RequestDigest == "" &&
-		l.RequestedBy == "" && l.ApprovedBy == "" && l.DenyGeneration == 0 && len(l.EndedDelegations) == 0 && l.Trust == nil && l.identityEmpty()
+		l.RequestedBy == "" && l.ApprovedBy == "" && l.DenyGeneration == 0 && len(l.EndedDelegations) == 0 && len(l.EndedGrants) == 0 && l.Trust == nil && l.identityEmpty() &&
+		l.bundleEmpty()
+}
+
+func distinctIDs(ids []string, target string) bool {
+	seen := map[string]bool{target: true}
+	for _, id := range ids {
+		if id == "" || seen[id] {
+			return false
+		}
+		seen[id] = true
+	}
+	return true
 }
 
 func decodeLine(data []byte) (line, bool) {
@@ -204,7 +225,7 @@ func newer(data []byte) bool {
 	var head struct {
 		V int `json:"v"`
 	}
-	return json.Unmarshal(bytes.TrimSuffix(data, []byte("\n")), &head) == nil && head.V > FormatV2
+	return json.Unmarshal(bytes.TrimSuffix(data, []byte("\n")), &head) == nil && head.V > FormatV3
 }
 
 func verify(r io.ReaderAt, size int64) scan {

@@ -120,8 +120,11 @@ func TestInputReviewHTTPUnseededNeverPreparesOrGrants(t *testing.T) {
 		t.Fatal("unseeded reviews initialized")
 	}
 	for _, g := range f.s.admin.Grants() {
-		if g.Terms.Kind == inputauthority.ResourceKind {
+		if g.Terms.Kind == inputauthority.ResourceKind && !strings.HasPrefix(g.ID, "bundle-3-") {
 			t.Fatal("unseeded review grant")
+		}
+		if g.Terms.Kind == inputauthority.ResourceKind {
+			f.must(f.s.admin.RevokeGrant(g.ID, g.Version))
 		}
 	}
 	f.code(t, "no default inspection", inspectInput(f, root, sampleInputReview), 403, string(commands.PermissionDenied))

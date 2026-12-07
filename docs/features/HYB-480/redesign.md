@@ -382,7 +382,35 @@ Each question stands alone. The recommendations are root's.
 
   The reviewer stated these can close in R0 without another design round. The R0 change review checks them.
 
-# 9. Verification of this document
+# 9. Implementation notes and deviations (R0a)
+
+R0 is split as allowed in section 5. R0a implements 1.2, 1.3, 1.4 (fail closed) and the bundle part of 1.6. R0b carries 1.5, the `access_policy` and `bundle_request` kinds, the policy reset at fresh activation, the reduction enumeration test and the banner. Each deviation below is recorded for the R0 change review.
+
+- **Activation issues are numbered.** Activation records three issues `bundle-<n>` with origin `activation`, not one literal issue `activation`:
+  - administration, which adopts the existing `installation-<user>` and `installation-console` grants;
+  - billing data preparer;
+  - billing data approver.
+
+  Reason: issue IDs must stay unique across restarts, because earlier-epoch issues are restored from the ledger. One bundle per issue lets revoke and renew act per bundle. Recording the administration issue is what lets a sole administrator renew on day 30 (1.3).
+- **Activation path grants.** The data bundles at activation go through the bundle issuer, the one new grant site `bundles.go issueBundle AddGrant`. The step-0 `grantIntake`, `grantNormalize` and `grantReconcile` rights parameters are not ported, and those helpers and the sample seed are unchanged. Fault points are `bundle-issue` and `bundle-cascade`. Reason: `confirm_input` and evidence `view_cost` belong to the approver bundle and need the same issue, protection and revocation path.
+- **No reason in the ledger.** `bundle_issue_intent` lines carry issue, bundle, recipient, grant IDs, validity, origin, renewed issue and granter, but not the reason. Reason: the existing guard `TestLedgerHoldsNoRationaleOrLogin` forbids rationale in the decision ledger. The reason stays in the in-memory issue index.
+- **Kind names and format.** The kinds are `bundle_issue_intent`, `bundle_issue_confirmed` and `bundle_issue_aborted`. These lines, and `revoke_grant` lines with `ended_grants`, are written as format v3. An older binary therefore refuses to start with "written by a newer version" instead of isolating the ledger. The newer-version probe in `modules/decisionledger/identity_test.go` moved from v3 to v4.
+- **Issue as target.** `revoke_bundle` and `renew_bundle` take the issue as `target_id`, not as an `issue` body field. This is the pattern of `access.request_revoke`.
+- **Duplicate issues.** `grant_bundle` refuses with `invalid_stage` when the recipient already holds an active issue of that bundle; renewal extends an issue. As a result, self-grant of a data bundle (Q-R2 (a)) succeeds only when the granter holds the rights through grants outside an active issue of that bundle.
+- **Renewal and partial states.** An expired issue can be renewed. A partially revoked issue can only be revoked again. A recipient who is no longer eligible at renewal is refused with `invalid_request [member]`, as at grant.
+- **Self-target.** `revoke_bundle` refuses any issue whose recipient is the caller, data bundles included.
+- **Failed issue.** If a grant fails after the intent line, the grants already added are revoked through `grantEffects`, which writes a `revoke_grant` line, and `bundle_issue_aborted` is written.
+- **Replay.** A restored issue is `revoked` when any of its grants appears in a `revoke_grant` line, and `ended_by_restart` otherwise.
+- **Access history.** Issue, revoke and renew add the kind `access_changed`, with reason `bundle_issued`, `bundle_revoked` or `bundle_renewed`, to the recipient's own access history. A workspace-wide view for administrators and the banner are not in R0a.
+- **Changed existing test.** `TestInputReviewHTTPUnseededNeverPreparesOrGrants` now finds approver-bundle grants on the input-authority kind after activation. It accepts only those and closes them before its original checks.
+- **Bundle ceilings in other reads.** The integrations read lists console-client grants and already hid installation actions. It now also hides `bundle-` grants, because the approver ceilings `confirm_input` and evidence `view_cost` are managed by the bundle commands (`integrations.go`). `TestInputAuthorityHTTPUnseededUnsupported` now accepts `confirm_input` grants on an unseeded server only when they are bundle grants.
+- **Installation-right comparisons.** Holder records and the last-anchor check match administration grants against the administration bundle's own terms (`administers`, `bundles.go`), so `administer_installation` is still compared directly only in `accessrequests.go holdsAdmin` (`TestM03UsesTheInstallationKindPredicate`).
+- **Test worlds close their servers.** The shared `setup` and `restartWith` helpers did not close their servers, so each test world kept about 17 descriptors open until the process ended. With the R0a tests the full suite reached the 61,440 per-process limit ("too many open files"). Both helpers now register `Close` as a cleanup, and `TestTestWorldsCloseTheirFiles` checks that repeated worlds, a bundle world and a restart do not grow the open descriptors. No descriptor leak was found in the server itself: a baseline probe on `3063bb77` grew by the same 17 descriptors per unclosed world.
+- **Failures not caused by R0a.** On a clean export of `origin/main` `3063bb77` on this machine (go1.26.4), `TestASealedChargeBundleKeepsItsBytesAndReproducesAfterTheTargetChange` (engine digest from build info), `TestOnlySignInOpensSessions` (`demogrants.go`) and `TestAFocusChargeKeepsFourEyesAndRefusesARepublishedManifest` also fail. The last passes when run alone on this branch.
+
+- **Change review (2026-12-07).** The independent security, tenant and public-contract change review of `9ba4a833` passed with no blocking finding. Two non-blocking findings were fixed: renewal now refuses with `invalid_stage` when the issue was already renewed or another active issue of the same bundle exists for the recipient (`TestRenewalRefusesAnIssueThatAnotherActiveIssueReplaced`), and bundle replay no longer runs after an identity replay error (`ledger.go`). Two are carried to R0b: a revocation that fails partway leaves the grants it already ended only in the `bundle_revoke_partial` log line, not in a `revoke_grant` ledger line; and expired issues whose grants are closed stay in the in-memory index (capped at 1,024) until restart.
+
+# 10. Verification of this document
 
 - `python3 -m unittest discover -s tests/docs_format`: to be run before review.
 - No credential, real account ID or customer data appears in this document.

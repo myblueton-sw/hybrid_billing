@@ -89,7 +89,7 @@ func (f accessFacts) ceilingFor(c accesschange.Change) (gate.GrantView, bool) {
 	}
 	var found gate.GrantView
 	for _, g := range f.src.clientGrants() {
-		if g.ClientID == ConsoleClient && g.Active && !gate.InstallationAction(g.Terms.Action) && g.Terms.Scope.WorkspaceID == f.s.bootWorkspace && fullScope(g.Terms) &&
+		if g.ClientID == ConsoleClient && g.Active && !bundleGrant(g) && !gate.InstallationAction(g.Terms.Action) && g.Terms.Scope.WorkspaceID == f.s.bootWorkspace && fullScope(g.Terms) &&
 			string(g.Terms.Action) == c.Action && g.Terms.Kind == c.ResourceKind && len(c.Fields) > 0 == (len(g.Terms.Fields) > 0) && covers(g.Terms.Fields, c.Fields) &&
 			g.Validity.NotAfter.After(found.Validity.NotAfter) {
 			found = g

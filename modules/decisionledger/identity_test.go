@@ -218,7 +218,7 @@ func TestAWrongVersionIsolatesAndANewerVersionRefusesToStart(t *testing.T) {
 	l.Close()
 	parts = lines(t, o)
 	json.Unmarshal(bytes.TrimSuffix(parts[1], []byte("\n")), &rec)
-	rec.V = 3
+	rec.V = FormatV3 + 1
 	rewrite(t, o, [][]byte{parts[0], append(encode(rec), '\n')})
 	data, _ := os.ReadFile(ledgerPath(o))
 	marker, _ := os.ReadFile(filepath.Join(o.Dir, MarkerName))

@@ -123,9 +123,6 @@ func TestReaderPermissionAndUpstream(t *testing.T) {
 }
 
 func TestReaderConfig(t *testing.T) {
-	if len(DefaultReaders()) != 6 || DefaultReaders()["/api/focus-receipts"] != "http://127.0.0.1:8810" || DefaultReaders()["/api/focus-overview"] != "http://127.0.0.1:8806" {
-		t.Error("defaults")
-	}
 	for name, readers := range map[string]map[string]string{
 		"path": {"/api/other": "http://127.0.0.1:1"}, "scheme": {"/api/focus-overview": "https://127.0.0.1:1"},
 		"remote": {"/api/focus-overview": "http://10.0.0.1:1"}, "path in target": {"/api/focus-overview": "http://127.0.0.1:1/x"},
@@ -148,19 +145,33 @@ func TestReaderConfig(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(none.cfg.Data, ReaderSecretFile)); !os.IsNotExist(err) {
 		t.Error("no readers, no secret")
 	}
+	unconfigured := setup(t, SeedSample).ready()
+	if len(unconfigured.s.cfg.Readers) != 0 {
+		t.Errorf("readers without -reader %v", unconfigured.s.cfg.Readers)
+	}
+	if _, err := os.Stat(filepath.Join(unconfigured.s.cfg.Data, ReaderSecretFile)); !os.IsNotExist(err) {
+		t.Error("a sample start without readers wrote a secret")
+	}
+	routes := map[string]string{"/api/focus-receipts": "http://127.0.0.1:1"}
 	dir := t.TempDir() + "/blocked"
 	os.Mkdir(dir, 0o700)
 	os.MkdirAll(filepath.Join(dir, ReaderSecretFile, "inner"), 0o700)
-	blocked, _ := New(Config{Data: dir, Seed: SeedNone})
+	blocked, _ := New(Config{Data: dir, Seed: SeedNone, Readers: routes})
 	if blocked.Start() == nil {
 		t.Error("cannot replace the secret")
 	}
-	first := setup(t, SeedSample)
-	dataDir := first.s.cfg.Data
-	first.ready()
+	first, err := New(Config{Data: t.TempDir() + "/first", Seed: SeedSample, Passwords: fastPasswords(), Readers: routes})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dataDir := first.cfg.Data
+	first.Bind(&net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 1})
+	if err := first.Start(); err != nil {
+		t.Fatal(err)
+	}
 	old, _ := os.ReadFile(filepath.Join(dataDir, ReaderSecretFile))
-	first.s.Close()
-	again, _ := New(Config{Data: dataDir, Seed: SeedSample, Passwords: fastPasswords()})
+	first.Close()
+	again, _ := New(Config{Data: dataDir, Seed: SeedSample, Passwords: fastPasswords(), Readers: routes})
 	if err := again.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +179,7 @@ func TestReaderConfig(t *testing.T) {
 	if string(old) == string(fresh) || strings.TrimSpace(string(fresh)) != again.readerSecret {
 		t.Error("restart replaces the secret")
 	}
-	if p, _ := first.s.policy.Policy(SampleWorkspace); p.Number == 0 {
+	if p, _ := first.policy.Policy(SampleWorkspace); p.Number == 0 {
 		t.Error("policy")
 	}
 	_ = gate.View

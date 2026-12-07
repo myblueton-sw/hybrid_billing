@@ -45,7 +45,7 @@ func (s *Server) Document() ([]byte, error) {
 	if item, ok := doc["paths"].(map[string]any)["/commands/"+claimsCommand+claimsReversalCancel].(map[string]any); ok {
 		item["post"].(map[string]any)["x-authorization"] = claimsCancelRule
 	}
-	reads := map[string]any{"/identity/users": usersReadPath(), "/identity/users/count": usersCountPath(), "/identity/bulk-revocations": bulkReadsPath(), "/integrations": integrationsReadPath(), "/charge-candidates": candidateReadPath(false), "/charge-candidates/{id}": candidateReadPath(true),
+	reads := map[string]any{"/identity/users": usersReadPath(), "/identity/users/count": usersCountPath(), "/identity/bulk-revocations": bulkReadsPath(), "/integrations": integrationsReadPath(), "/charge-candidates": candidateReadPath(false), "/charge-candidates/{id}": candidateReadPath(true), "/input-reviews": inputReviewListPath(),
 		"/collections/{id}": connectorReadPath(false), "/collection-subjects": connectorReadPath(true)}
 	for path, entry := range intakeReadPaths(false) {
 		reads[path] = entry

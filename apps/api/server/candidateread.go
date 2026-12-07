@@ -79,6 +79,7 @@ type candidateOriginRow struct {
 
 type candidateProvenance struct {
 	InputEligibility *candidateRecordedInput `json:"recorded_input,omitempty"`
+	Binding          *candidateRecordedBind  `json:"recorded_binding,omitempty"`
 	Source           candidateSource         `json:"source_manifest"`
 	Lifecycle        candidateLifecycle      `json:"recorded_lifecycle"`
 	Run              string                  `json:"normalization_run"`
@@ -104,6 +105,16 @@ type candidateRecordedInput struct {
 	DocumentDigest   string `json:"document_digest"`
 	ConfirmedBy      string `json:"confirmed_by"`
 	ConfirmedAt      string `json:"confirmed_at"`
+}
+
+type candidateRecordedBind struct {
+	Binding     string `json:"binding"`
+	Version     int    `json:"binding_version"`
+	Digest      string `json:"binding_digest"`
+	Run         string `json:"run"`
+	Account     string `json:"account"`
+	From        string `json:"from"`
+	ToExclusive string `json:"to_exclusive"`
 }
 
 type candidateDetail struct {
@@ -388,6 +399,9 @@ func detailCandidate(v chargeCandidate, summary candidateSummary) candidateDetai
 	if input := origin.InputEligibility; input != nil {
 		out.Provenance.InputEligibility = &candidateRecordedInput{Review: input.Review.ID, Digest: input.Review.Evidence.Digest, ScopeRevision: input.Publication.Revision, SourceRun: input.SourceRun, Document: input.Document, DocumentRevision: input.DocumentRevision, DocumentDigest: input.DocumentDigest, ConfirmedBy: input.Review.Decision.Actor, ConfirmedAt: stamp(input.Review.Decision.At)}
 	}
+	if use := v.Envelope.Input.Binding; use != nil {
+		out.Provenance.Binding = &candidateRecordedBind{Binding: use.Binding.ID, Version: use.Binding.Number, Digest: use.Binding.Digest, Run: use.Run, Account: use.Account, From: use.From, ToExclusive: use.To}
+	}
 	for _, row := range origin.Rows {
 		out.Provenance.Rows = append(out.Provenance.Rows, candidateOriginRow{string(row.Key.Kind), row.Key.Document, row.Key.Key, row.Chunk, row.Position, row.Digest, row.Line})
 	}
@@ -473,7 +487,7 @@ func candidateReadPath(detail bool) map[string]any {
 	return map[string]any{"get": map[string]any{"operationId": operation, "x-action": string(gate.ViewCost), "x-field": candidateField, "parameters": parameters, "x-session": true, "x-csrf": true,
 		"x-scope": "whole authenticated workspace", "x-query": "all query parameters refused", "x-complete-list-bound": 1000,
 		"responses": map[string]any{
-			"200": map[string]any{"description": "Complete sorted candidate summaries, or one allowlisted detail. Exact decimal strings; synthetic rating totals, unverified approval readiness. The commands=unconnected marker describes downstream financial actions, not the separate pricing_policy.capture command. Optional provenance.recorded_input contains historical review/digest/scope_revision, source_run, document identity/revision/digest and confirmation actor/time; it does not assert current input eligibility. Detail provenance.recorded_lifecycle contains contract, journal_sequence, from, to_exclusive and active segments with contract_revision. Detail provenance.source_manifest contains the recorded source subject, manifest, content and attribution digests, source amount/currency fields, admission observations and per-row identity/artifact/digest/amount/currency. Both describe evidence recorded at capture, not current source or lifecycle validity, settlement, ownership or financial eligibility. No raw source cells or complete internal envelope. Detail not_sold lists lines whose outcome the policy does not sell (line, outcome). Detail claimable is a read-only claim projection that reserves nothing: one source row per usage line (csp_usage or licence) with a line-level charge, carrying the net quantity and net cost of the line and its netted members in the cost currency and a fingerprint, and one interval row per rule with rule-level terms or fee-line charges, carrying the signed rule-level amount in the rating currency; netted members, covered, basis and not-sold lines have no row; a credit usage row and a rule without exactly one mapping in the claims revision covering the period are unmapped."},
+			"200": map[string]any{"description": "Complete sorted candidate summaries, or one allowlisted detail. Exact decimal strings; synthetic rating totals, unverified approval readiness. The commands=unconnected marker describes downstream financial actions, not the separate pricing_policy.capture command. Optional provenance.recorded_input contains historical review/digest/scope_revision, source_run, document identity/revision/digest and confirmation actor/time; it does not assert current input eligibility. Optional provenance.recorded_binding is present for a candidate captured from a linked charge binding and contains the binding ID, binding_version, binding_digest, run, account, from and to_exclusive recorded at capture, equal to the capture receipt; it does not assert that the binding is still in force. Detail provenance.recorded_lifecycle contains contract, journal_sequence, from, to_exclusive and active segments with contract_revision. Detail provenance.source_manifest contains the recorded source subject, manifest, content and attribution digests, source amount/currency fields, admission observations and per-row identity/artifact/digest/amount/currency. Both describe evidence recorded at capture, not current source or lifecycle validity, settlement, ownership or financial eligibility. No raw source cells or complete internal envelope. Detail not_sold lists lines whose outcome the policy does not sell (line, outcome). Detail claimable is a read-only claim projection that reserves nothing: one source row per usage line (csp_usage or licence) with a line-level charge, carrying the net quantity and net cost of the line and its netted members in the cost currency and a fingerprint, and one interval row per rule with rule-level terms or fee-line charges, carrying the signed rule-level amount in the rating currency; netted members, covered, basis and not-sold lines have no row; a credit usage row and a rule without exactly one mapping in the claims revision covering the period are unmapped."},
 			"401": readCodes(readError(commands.Unauthenticated), string(commands.Unauthenticated)),
 			"403": readCodes(readError(commands.PermissionDenied), CodeCSRF, string(commands.PermissionDenied)),
 			"404": readCodes(readError(commands.UnsupportedCommand), string(commands.UnsupportedCommand)),

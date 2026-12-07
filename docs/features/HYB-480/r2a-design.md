@@ -1,7 +1,7 @@
 ---
 type: Design
 title: HYB-480 R2a, the CSP connection rule contract and evaluators
-description: Designs the first slice of the connection wizard. It is a pinned rule file with AWS rules, a closed condition language, Go and TypeScript evaluators with shared golden vectors, a completeness test and a label-date check. It has no screens and no stored answers.
+description: Designs the first slice of the connection wizard. It is a pinned AWS rule file with a closed condition language, plus an unpinned guide-label file with check dates. Go and TypeScript evaluators share golden vectors, with a completeness test and a label-date check. It has no screens and no stored answers.
 status: draft
 ticket: HYB-480
 updated: 2026-12-07
@@ -26,14 +26,14 @@ Parent: [redesign.md](redesign.md), sections 2 to 4 and the R2 row in section 5.
 
 The scope is:
 
-- `packages/contracts/onboarding/csp-rules.json`, with AWS only;
-- `embed.go` and `embed_test.go` beside it;
-- a Go evaluator and a completeness test in the new package `modules/onboarding/cloudsetup`;
-- golden vectors at `packages/contracts/onboarding/vectors.json`;
-- a TypeScript evaluator at `apps/console/src/modules/onboarding/setup/rules.ts`, with tests for parity and copy keys;
-- copy for questions and options at `apps/console/src/modules/onboarding/setup/copy.ts`;
-- `tests/docs_format/test_csp_rule_dates.py`;
-- the Vite revision input.
+- **Rule file.** `packages/contracts/onboarding/csp-rules.json`, with AWS only. It is digest-pinned.
+- **Guide file.** `packages/contracts/onboarding/csp-guides.json` holds the CSP console labels with their check dates. It is schema-checked but not digest-pinned (3.3).
+- **Embedding.** `embed.go` and `embed_test.go` beside them. They only embed the files, as `focus` does.
+- **Go package `modules/onboarding/cloudsetup`.** It holds the parser, the evaluator, the completeness test and the vector generator (behind `go test -update`).
+- **Vectors.** Golden vectors at `packages/contracts/onboarding/vectors.json`.
+- **TypeScript.** The evaluator at `apps/console/src/modules/onboarding/setup/rules.ts`, with tests for parity, parsing and copy keys. Copy goes in `setup/copy.ts`.
+- **Date check.** `tests/docs_format/test_csp_rule_dates.py`.
+- **Build inputs.** The Vite revision inputs gain `../../packages/contracts/onboarding/csp-rules.json`, `csp-guides.json` and `vectors.json`.
 
 Not in R2a:
 
@@ -41,103 +41,158 @@ Not in R2a:
 - R2c: the screens;
 - Azure, GCP and the hub state projection.
 
-# 3. Schema (version 1)
+# 3. Contract
+
+## 3.1 Rule file (schema version 1)
 
 ```json
 {
-  "version": 1,
-  "facts": [{"id": "aws_account_kind", "values": ["standalone", "management", "member", "unknown"], "evidence": "D"}],
-  "clouds": {"aws": {"start": "A2", "questions": [
-    {"id": "A2", "mode": "ask", "copy": "aws.payer",
-     "options": [{"id": "direct", "copy": "aws.payer.direct", "when": null, "next": "A3"},
-                 {"id": "resold", "copy": "aws.payer.resold", "when": null, "next": "A2r"}]}
+  "schema": 1,
+  "facts": [{"id": "aws.account_kind", "values": ["standalone", "management", "member"], "evidence": "I"}],
+  "clouds": {"aws": {"start": "aws.payer", "questions": [
+    {"id": "aws.payer", "mode": "ask", "copy": "aws.payer",
+     "options": [
+       {"id": "direct", "copy": "aws.payer.direct", "next": {"question": "aws.kind"}},
+       {"id": "resell", "copy": "aws.payer.resell", "next": {"question": "aws.resale"}},
+       {"id": "partner_bills_us", "copy": "aws.payer.partner", "next": {"outcome": "aws.bill_source"}}]},
+    {"id": "aws.kind", "mode": "confirm", "fact": "aws.account_kind", "copy": "aws.kind",
+     "options": [{"id": "standalone", "copy": "aws.kind.standalone", "next": {"question": "aws.scope"}}],
+     "conflict": "aws.kind_conflict"}
   ]}},
-  "outcomes": {"aws.recipe.billed_org": {"recipe": "aws.billed_org"},
-               "aws.member_org_wide": {"not_supported": {"reason": "aws.reason.member_scope", "alternative": "aws.alt.connect_management"}},
-               "aws.kind_conflict": {"conflict": {"fact": "aws_account_kind", "answer": "A3"}}},
-  "guides": {"aws.data_export": {"steps": [{"labels": {"en": ["Billing and Cost Management", "Data Exports", "Create"], "ko": null, "ar": null},
-               "checked": "2026-12-07", "source": "https://docs.aws.amazon.com/cur/latest/userguide/dataexports-create.html", "alternative": "aws.alt.console_path"}]}}
+  "outcomes": {
+    "aws.bill_source": {"not_supported": {"reason": "aws.reason.bill_source", "alternative": "aws.alt.partner_connects"}},
+    "aws.kind_conflict": {"conflict": {"fact": "aws.account_kind", "question": "aws.kind"}},
+    "aws.billed": {"recipe": {"id": "aws.billed", "guides": ["aws.stack", "aws.data_export"]}}
+  }
 }
 ```
 
-- **`mode`.**
-  - `ask` means the user answers.
-  - `detect` means a fact fills it after access works.
-  - `confirm` means a detected fact is shown for the user to correct.
-- **Option fields.**
-  - Each option has exactly one of `next` (a question ID) or `outcome` (an outcome ID).
-  - The optional `evidence` is `D`, `I` or `U`. A `U` option must carry `fallback`, a guide ID with console steps.
-- **Conditions.** `when` is either `null` or a closed expression over enumerated IDs only:
+- **IDs.** IDs are semantic (`aws.payer`, `aws.scope`) and live in one namespace. They are never reused with a different meaning.
+- **`next`.** A tagged union, `{"question": id}` or `{"outcome": id}`.
+- **`when` and `disabled`.** An option may carry `when`. Every option with a `when` must also carry `disabled: {"reason": key, "alternative": key}`.
+  - A **disabled** option is visible and cites its reason. It can never lead anywhere.
+  - A **not-supported outcome** is a terminal leaf, reached through an enabled option.
+  - Each case in 6 names which of the two it uses.
+- **Conditions.** `when` is a closed expression over enumerated IDs:
   - `{"answer": Q, "in": [...]}`
   - `{"fact": F, "in": [...]}`
   - `{"all": [...]}`, `{"any": [...]}`, `{"not": X}`
 
-  There are no strings to evaluate, no arithmetic and no regular expressions. Every domain is finite.
-- **Copy keys.** The file holds keys, never product copy. CSP console labels are evidence, kept inline with the date they were checked.
-  - `ko: null` means the label is not yet verified, and the screen shows the English label with a note.
-  - `ar: null` means the screen shows English, LTR-isolated (redesign 3.5).
-- **Parsing.** Unknown keys, unknown IDs, a duplicate ID, or an option with both `next` and `outcome` or neither, make the parse fail. Go fails closed at boot. TypeScript throws at import, and a test covers this.
+  An `answer` condition on a question with no answer on the current path is false. A `fact` condition on an absent fact is false.
+- **Evidence.** The optional `evidence` is `D`, `I` or `U`. A `U` option must have a `fallback` guide ID.
+- **Facts and modes.** A fact value is one of its listed values, or **absent**, meaning not yet detected.
+  - A `confirm` question names a fact. Its option IDs equal the fact's values one to one.
+  - When the fact is present, the matching option is preselected. When the fact is absent, the question behaves as `ask`.
+  - `detect` mode is not used in R2a.
+- **Parsing.** It fails on:
+  - an unknown key, an unknown or duplicate ID, or an unresolved copy, guide, fallback, outcome or fact reference;
+  - a `next` that is not a tagged union;
+  - an option with `when` but no `disabled`;
+  - a `schema` other than 1.
 
-# 4. Evaluator contract (Go and TypeScript)
+  Go fails closed at boot. In TypeScript, a vitest test parses the shipped file at build time, so a broken file fails CI before it can break the bundle.
 
-The input is (rules, cloud, answers, facts). Answers map question IDs to option IDs, and facts map fact IDs to values. The output is:
+## 3.2 Versioning
 
-- `visible`: for the current question, every option with `enabled` and, when disabled, the reason key. An option is disabled when its `when` is false. It is never hidden (redesign 2.1).
-- `single`: true when exactly one option is enabled. The screen then shows it as a fact.
-- `next`: a question ID or an outcome ID.
-- `conflict`: set when a `confirm` question's detected fact contradicts the earlier `ask` answer that the outcome names.
-- `invalidated`: the answers made invalid by a change to an earlier answer. They are returned, never silently kept.
+- **`schema`** is the version of the format. A new key, operator or mode bumps it.
+- **The content revision** is the file's SHA-256, pinned in `embed.go` like `focus`. Unlike the FOCUS spec pin, this pin is a **change detector**: it is updated in the same reviewed PR as the content.
+- R2b stores the schema and the digest with every saved answer set. An answer set from another digest is re-walked, and any answer that has become invalid is returned as invalidated.
 
-Both evaluators are pure, with no I/O, clock or randomness.
+## 3.3 Guide file (labels and check dates)
+
+- `csp-guides.json` maps guide IDs to steps. Each step has:
+  - `labels` with `en`, `ko` and `ar` (each `null` or a path);
+  - `checked`, a `YYYY-MM-DD` date;
+  - `source`, a URL;
+  - `alternative`, a copy key.
+- The labels are evidence about the CSP console, not our copy.
+  - `ko: null` means the label has not been verified. The screen shows the English label with a note.
+  - `ar: null` means the screen shows English, LTR-isolated.
+- **Pinning.** The file is schema-checked and its references are resolved, but it is not digest-pinned. Refreshing a date therefore leaves the rule pin unchanged (quality.md pin policy).
+- **Date check.** `test_csp_rule_dates.py` fails when any `checked` date is more than 90 days before an injectable "today". It has fixed-date tests and runs with the docs tests.
+  - Root decided (under the owner's standing delegation) that a stale date fails the docs suite, so stale labels are fixed before other work.
+  - The owner may move it to a separate job.
+
+# 4. Evaluator contract (Go and TypeScript, identical output)
+
+**Input:** rules, cloud, answers (question ID → option ID) and facts (fact ID → value; absent if missing).
+
+1. **Walk.** Start at `start`. At each question, compute every option's `enabled` value, in file order.
+   - When a question has **zero enabled options**, the evaluator returns error `no_enabled_option`. The completeness test asserts this never happens.
+   - When **exactly one** option is enabled and the question has no answer, that option is treated as the answer (`implicit: true`) and the walk continues.
+   - For a `confirm` question with a present fact and no answer, the matching option is the answer (`implicit: true`), and the walk continues.
+   - When an answer names a **disabled** option or an unknown ID, it is **invalidated**.
+   - When the answer of a `confirm` question **differs from its present fact**, the walk stops at the question's `conflict` outcome.
+   - Otherwise the walk follows the answer's `next`.
+2. **Stop.** The walk stops at the first question with no valid answer, or at an outcome.
+3. **Output.** Object keys are sorted, and arrays keep file order or path order:
+   - `path`: the visited questions in order, each with its answer and `implicit`.
+   - `current`: the question ID or null, with its options in file order. Each option carries `enabled`, its `disabled` keys when disabled, and `preselected`.
+   - `next`: a tagged union, or null.
+   - `invalidated`: answers that are not on the path or were rejected in step 1, as question IDs in input order sorted by question ID.
+   - `error`: null or a code.
+4. **Conflict exits** (the screen calls the evaluator again):
+   - "Use the detected value" replaces the answer with the fact value.
+   - "Go back" removes the answer.
+
+   Each exit's output lists what it invalidates.
+5. **Purity.** No I/O, clock or randomness. The output is serialized as canonical JSON (sorted keys, no extra whitespace), so parity compares bytes.
 
 # 5. Tests
 
-- **Go completeness (`cloudsetup`).** A breadth-first walk over answers and fact values, with depth bounded by the question count, asserts:
-  - every leaf is a recipe, a not-supported outcome or a conflict outcome;
-  - no question is unreachable;
-  - no option's `when` is always false;
-  - no `when` refers to an answer that comes later;
-  - every `U` option has a `fallback`;
-  - every not-supported outcome in references.md 3.1 is reachable (a fixed ID list: member account with organization scope, bill-source account with billed data, custom billing view, split cost allocation with pro forma);
-  - every `detect` fact has a conflict case.
-- **Pinning.** `embed_test.go` checks the file on disk, the embedded bytes and the digest, and that the bytes cannot be changed.
-- **Parity.** A Go test writes `vectors.json` from a seeded, exhaustive walk. The TS test replays every vector and asserts identical output. A test compares the vector file's digest with the rule digest it was made from.
-- **Copy keys.** Every `copy`, `reason` and `alternative` key has `en`, `ko` and `ar` in `setup/copy.ts`.
-- **Dates.** `test_csp_rule_dates.py` fails on a `checked` date more than 90 days before an injectable "today", and has tests with fixed dates. It runs with the docs tests. It goes stale by design, which is its purpose.
+- **Go completeness (`cloudsetup`).**
+  - The `next` graph is acyclic. The walk's depth is bounded by the question count.
+  - It enumerates every reachable state: each answer choice, and each fact as absent or each of its values.
+  - It asserts:
+    - every terminal state is an outcome;
+    - no reachable question has zero enabled options;
+    - every question and every outcome is reachable;
+    - no option is disabled in every reachable state;
+    - no `when` refers to a question that is not an ancestor on every path to the option's question;
+    - every `U` option has a resolving `fallback`;
+    - every reference resolves.
+  - It asserts that every case in 6 is reached through its named mechanism: a disabled option, a not-supported leaf or a conflict outcome.
+- **Pinning.** `embed_test.go` checks the file on disk, the embedded bytes and the digest, and that the bytes cannot be changed. The guide file is checked against its schema.
+- **Vectors.**
+  - `go test ./modules/onboarding/cloudsetup -update` regenerates `vectors.json`, an exhaustive enumeration with no seed. It records the rule digest.
+  - The normal test only verifies that the file matches the generator and the current digest.
+  - The vectors include changed earlier answers, answers off the path, unknown IDs and both conflict exits.
+- **TypeScript.** Tests replay every vector and compare canonical bytes, parse the shipped files, and check that every copy key has `en`, `ko` and `ar`.
+- **Dates.** Covered in 3.3.
 
 # 6. AWS rule content (from references.md 3.1)
 
-| ID | Mode | Question or fact | Options and conditions |
+| Question | Mode | Options → next | Mechanism and evidence |
 | --- | --- | --- | --- |
-| A2 | ask | Who pays AWS for this account | We pay AWS directly; our customer pays us and we pay AWS (→ A2r) |
-| A2r | ask | How you resell | Billing transfer (bill-transfer account), Billing Conductor billing groups |
-| A3 | confirm | Account kind (fact `aws_account_kind`) | standalone, management, member. A mismatch with the answer gives a conflict |
-| A4 | ask | Scope | Whole organization (only when the kind is management or the account is bill-transfer); this account; a billing group (only for Billing Conductor or bill-transfer) |
-| A5 | ask or single | Price basis | Billed (not for a bill-source account [D]); pro forma (only with a billing view; with FOCUS [U] → fallback to CUR 2.0 console steps) |
-| A6 | ask | Destination | New bucket (default, made by the stack); existing bucket (with a warning that its policy is overwritten [D]) |
+| `aws.payer` | ask | We pay AWS directly → `aws.kind`. Our customer pays us; we pay AWS → `aws.resale`. A partner bills us for AWS → **`aws.bill_source`** | Not-supported leaf. A bill-source account loses billed cost data, and the partner's transfer account connects instead [D] |
+| `aws.resale` | ask | Billing transfer (we are the bill-transfer account) → `aws.kind`. Billing Conductor billing groups → `aws.kind` | — |
+| `aws.kind` | confirm, fact `aws.account_kind` [I: detection needs organization read access, which is [U] for the read role; when absent, the user answers] | standalone, management, member → `aws.scope`. If the answer differs from the fact → **`aws.kind_conflict`** | Conflict outcome |
+| `aws.scope` | ask | Whole organization → `aws.basis` (disabled unless kind = management or resale = transfer; reason: a member account covers itself only [D]). This account → `aws.basis`. A billing group → `aws.basis` (disabled unless resale is Billing Conductor or transfer; when kind is not management, [U] with fallback) | **Disabled option** for a member account with organization scope |
+| `aws.basis` | ask, or single when only one option is enabled | Billed → `aws.destination` (disabled when the scope is a billing group). Pro forma → `aws.view` (disabled unless the scope is a billing group or resale = transfer) | — |
+| `aws.view` | ask | Billing-group view → `aws.split`. Billing-transfer view → `aws.split`. Custom billing view → **`aws.custom_view`** | Not-supported leaf: custom views are not supported for pro forma [D] |
+| `aws.split` | ask | Split cost allocation is off → **`aws.proforma_focus`**. It is on → **`aws.split_on`** | Not-supported leaf: split cost allocation must be off [D]. `aws.proforma_focus` is not supported for now: FOCUS with a billing view is [U] and our intake reads FOCUS only. This is owner question Q-2a-1 |
+| `aws.destination` | ask | New bucket, made by the stack (default) → `aws.billed`. Existing bucket → `aws.kms` (with a warning that its policy is overwritten [D]) | — |
+| `aws.kms` | ask | SSE-S3 or none → `aws.billed`. A KMS customer-managed key → `aws.billed_kms` ([U] delivery, [I] `kms:Decrypt`; fallback to the key policy steps) | — |
 
-Outcomes:
+Recipes:
 
-- recipes for billed and pro forma, each with the stack and the export guide;
-- not-supported outcomes for:
-  - a member account with organization scope;
-  - a bill-source account with billed data;
-  - a custom billing view;
-  - split cost allocation with pro forma;
-- a conflict outcome for the account kind.
+- **`aws.billed`:** the stack guide, then the export guide. The table is FOCUS 1.2, the format gzip CSV (design.md Q10) and the versioning "Create new data export file". The guide states the quota of 2 exports per table per billing view [D]. FOCUS 1.0 and CUR 2.0 are deferred, because intake reads FOCUS 1.2.
+- **`aws.billed_kms`:** the same as `aws.billed`, plus the key policy step, marked [U].
+- **Member accounts:** the guide notes that a member account's data starts from the date it joined the organization [D].
 
-Who does the cloud steps (redesign 2.2 step 3) and the account ID entry are screen state in R2c, not rules.
+Account ID entry and "who does the cloud steps" are screen state in R2c.
 
 # 7. Alternatives considered
 
 - **Rule file under `apps/console/src`:** rejected, because Go cannot embed it.
 - **The server serves the rules over the API:** rejected. It adds an endpoint and a loading state for static data.
-- **One evaluator in Go, compiled to WASM or called for each change:** rejected as heavier. Parity vectors give the same guarantee.
-- **One file per CSP:** deferred. It would multiply the pins now.
+- **One evaluator, through WASM or a server call:** rejected as heavier. Vectors give parity.
+- **One file per CSP:** deferred, because it multiplies the pins.
+- **Labels and dates inside the pinned file:** rejected. Every date refresh would change the pin (B5).
 
-# 8. Review class and owned files
+# 8. Review class, owned files and owner question
 
-- **Review:** architect and public contract (the rule schema), before code. ui-designer review comes at R2c.
+- **Review:** architect and public contract, before code. ui-designer review comes at R2c.
 - **Owned files:**
   - `packages/contracts/onboarding/*`
   - `modules/onboarding/cloudsetup/*`
@@ -145,7 +200,22 @@ Who does the cloud steps (redesign 2.2 step 3) and the account ID entry are scre
   - `apps/console/vite.config.ts` (the inputs list only)
   - `tests/docs_format/test_csp_rule_dates.py`
   - this document
+- **Q-2a-1, for the owner:** for AWS pro forma (reseller rates), should we later accept CUR 2.0 through a billing view? FOCUS with a billing view is unverified [U] and intake reads FOCUS only. Recommendation: keep it not supported until a real reseller account verifies FOCUS with a billing view.
 
 # 9. Review record
 
-Not yet reviewed.
+- **Round 1** (architect and public contract, of `45d7a54c`): FAIL. Folded as follows:
+  - B1 (unreachable cases) → `aws.payer` bill-source, `aws.view` and `aws.split` in 6;
+  - B2 (disabled vs not-supported) → 3.1 `disabled`, and the mechanism column in 6;
+  - B3 (conflict) → `confirm` semantics in 3.1, and 4 step 1 and step 4;
+  - B4 (evaluator) → 4;
+  - B5 (pin vs dates) → the guide file in 3.3, and 3.2;
+  - N1 (evidence) → 6;
+  - N2 (missing cases) → 6, the recipes;
+  - N3 (completeness) → 5;
+  - N4 (vector writing) → 5;
+  - N5 (versioning and IDs) → 3.1 and 3.2;
+  - N6 (Vite and TS) → 2 and 3.1;
+  - N7 (files and the date job) → 2, 3.3 and 8.
+
+  A bounded re-review is required.

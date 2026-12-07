@@ -28,17 +28,6 @@ type requestKey struct{}
 var ReaderPaths = []string{"/api/focus-overview", "/api/focus-commitments", "/api/focus-marketplace", "/api/focus-receipts", "/api/focus-connections",
 	"/api/focus-collection-status"}
 
-func DefaultReaders() map[string]string {
-	out := map[string]string{}
-	for _, p := range ReaderPaths[:3] {
-		out[p] = "http://127.0.0.1:8806"
-	}
-	for _, p := range ReaderPaths[3:] {
-		out[p] = "http://127.0.0.1:8810"
-	}
-	return out
-}
-
 func readerTarget(raw string) (*url.URL, bool) {
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "http" || u.Path != "" || u.RawQuery != "" || u.User != nil || u.Hostname() != "127.0.0.1" || u.Port() == "" {
@@ -104,27 +93,33 @@ func (s *Server) reader(target *url.URL) http.HandlerFunc {
 		},
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
-		request := r.Header.Get("X-Request-Id")
-		if r.Method != http.MethodGet {
-			failCode(w, commands.UnsupportedCommand, request)
-			return
+		if _, ok := s.readerGate(w, r); ok {
+			proxy.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), requestKey{}, r.Header.Get("X-Request-Id"))))
 		}
-		found, ok := s.lookup(r)
-		if !ok {
-			failCode(w, commands.Unauthenticated, request)
-			return
-		}
-		answer, code := s.access(found)
-		if code != "" {
-			failCode(w, code, request)
-			return
-		}
-		decision := s.gate.Decide(answer, ConsoleClient, gate.Request{Action: gate.View, Kind: ReaderKind, Fields: []string{ReaderField},
-			Resource: gate.Resource{WorkspaceID: answer.Workspace()}})
-		if !decision.Allowed {
-			failCode(w, commands.PermissionDenied, request)
-			return
-		}
-		proxy.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), requestKey{}, request)))
 	}
+}
+
+func (s *Server) readerGate(w http.ResponseWriter, r *http.Request) (string, bool) {
+	request := r.Header.Get("X-Request-Id")
+	if r.Method != http.MethodGet {
+		failCode(w, commands.UnsupportedCommand, request)
+		return "", false
+	}
+	found, ok := s.lookup(r)
+	if !ok {
+		failCode(w, commands.Unauthenticated, request)
+		return "", false
+	}
+	answer, code := s.access(found)
+	if code != "" {
+		failCode(w, code, request)
+		return "", false
+	}
+	decision := s.gate.Decide(answer, ConsoleClient, gate.Request{Action: gate.View, Kind: ReaderKind, Fields: []string{ReaderField},
+		Resource: gate.Resource{WorkspaceID: answer.Workspace()}})
+	if !decision.Allowed {
+		failCode(w, commands.PermissionDenied, request)
+		return "", false
+	}
+	return answer.Workspace(), true
 }

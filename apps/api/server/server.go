@@ -367,9 +367,6 @@ func New(cfg Config) (*Server, error) {
 	if cfg.Commands == (commands.Limits{}) {
 		cfg.Commands = CommandLimits()
 	}
-	if cfg.Readers == nil {
-		cfg.Readers = DefaultReaders()
-	}
 	if !validReaders(cfg.Readers) {
 		return nil, ErrConfig
 	}

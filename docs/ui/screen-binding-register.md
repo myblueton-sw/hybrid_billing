@@ -345,3 +345,11 @@ The [R2c design](../features/HYB-480/r2c-design.md) binds the R2b setup reads an
 - **Boundaries.** Setup IDs (`setup-<n>`) are never sent to `/api/local-connections`, and UUIDs or account IDs are never sent to the setup read or as a command target. The account ID is shown from the server value only: in full with a Copy button when `values_masked` is false, otherwise as `••` and its last four digits with no Copy button. The hand-off link is built from the page origin and path, `?service=api`, the setup ID and `step` only. No setup value is written to Web Storage.
 - **Copy.** English is the source. The Korean and Arabic entries in `setup/screen-copy.ts` are drafts (`screenCopyReview`) that need technical-writing and native review.
 - **Residuals.** The server list does not yet return `scope` or `account_last4` (D2b), and the server does not yet refuse a label with a 12-digit run (D5); both belong to the R2c server change. No fact is detected and no cloud is contacted before step 1. Owner screen verification is pending.
+
+## U01 collected FOCUS overview (HYB-485)
+
+The [HYB-485 design](../features/HYB-485/design.md) moves the U01 overview read into `hb-api` for sample starts.
+
+- **Read.** `GET /api/focus-overview` (`apps/console/src/modules/sources/collected-focus/api.ts` `loadOverview`). Without `-reader` for the path, a sample start answers it natively from the session workspace's counted FOCUS normalization runs (`focusoverview.go`, `focusoverviewbody.go`), behind the reader gate: session, `access`, and View on `focus_data` field `rows` in the session workspace (`readers.go` `readerGate`). Other starts answer 404. Charge months are UTC.
+- **Reader paths.** A reader path is proxied only when `-reader` names it; there are no default Python reader targets. Without `-reader`, `/api/focus-receipts`, `/api/focus-connections` and `/api/focus-collection-status` answer 404 (S03 and S01 show unconnected), and `/api/focus-commitments` and `/api/focus-marketplace` answer 404 pending an owner decision.
+- **Residuals.** Provenance is always `unclassified`, coverage maps counted runs to slices, and more than 10000 counted rows fail the read with 503. Owner screen verification is pending.

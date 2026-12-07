@@ -40,7 +40,7 @@ func run(args []string, stop <-chan os.Signal) error {
 	fs.Var(&catalogFile, "service-catalog", "optional nonsecret service audience/scope catalog file; at most 1 MiB; supplied once")
 	var list, readers origins
 	fs.Var(&list, "console-origin", "allowed console origin")
-	fs.Var(&readers, "reader", "reader path=http://127.0.0.1:port, repeatable; replaces the defaults")
+	fs.Var(&readers, "reader", "reader path=http://127.0.0.1:port, repeatable; an unlisted reader path is answered natively or not at all")
 	inbound := inboundFlags(fs)
 	access, given := accessFlags(fs)
 	org, orgGiven := orgFlags(fs)

@@ -143,11 +143,11 @@ func TestRestartIntoOperatorRecovery(t *testing.T) {
 	}
 	v := verifierOf(random(tokenBytes))
 	g.s.sessions.put(v, SampleWorkspace, AdminLogin, g.s.clock(), g.s.currentEpoch(SampleWorkspace))
-	result := g.s.execute("identity.suspend_user", commands.Call{Command: "identity.suspend_user", Request: "r1"}, v)
+	result := g.s.lockedExecute("identity.suspend_user", commands.Call{Command: "identity.suspend_user", Request: "r1"}, v)
 	if result.Err == nil || result.Err.Code != commands.DependencyUnavailable {
 		t.Errorf("a command in operator recovery %+v", result)
 	}
-	if got := g.s.execute("bulk_revocation.discard", commands.Call{Command: "bulk_revocation.discard", Request: "r2"}, v); got.Err == nil || got.Err.Code != commands.DependencyUnavailable {
+	if got := g.s.lockedExecute("bulk_revocation.discard", commands.Call{Command: "bulk_revocation.discard", Request: "r2"}, v); got.Err == nil || got.Err.Code != commands.DependencyUnavailable {
 		t.Errorf("a bulk command in operator recovery %+v", got)
 	}
 }

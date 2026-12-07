@@ -89,6 +89,14 @@ func (s *Server) seedApprovals(now time.Time) error {
 	if _, err := s.approvals.Open(ws, []string{SampleAdmin, SampleAdmin2}, human(SampleAdmin)); err != nil {
 		return err
 	}
+	if s.cfg.DemoGrants {
+		if _, err := s.approvals.Propose(ws, approvals.Proposal{ID: "demo-approval-admin", Kind: approvals.ProposeAddAdmin, Admin: SampleAdmin3}, human(SampleAdmin)); err != nil {
+			return err
+		}
+		if _, err := s.approvals.Confirm(ws, "demo-approval-admin", human(SampleAdmin2)); err != nil {
+			return err
+		}
+	}
 	for _, stage := range []string{approvals.StageCharge, approvals.StageERPFinal, approvals.StageFormula} {
 		p := approvals.Proposal{ID: "sample-" + stage, Kind: approvals.ProposePolicy, Policy: approvals.Policy{Stage: stage, Revision: 1, Approvals: 1, Required: []string{"input", "result"}, Validity: 24 * time.Hour}}
 		if stage == approvals.StageFormula {

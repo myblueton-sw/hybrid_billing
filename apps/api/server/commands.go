@@ -212,7 +212,7 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 	command := r.PathValue("command")
 	call := commands.Call{Answer: gate.Answer(answer), Client: ConsoleClient, Request: body.RequestID, Command: command, Target: body.TargetID,
 		Key: body.Key, Expected: body.Expected, Rationale: body.Rationale, Fields: body.Fields}
-	writeResult(w, s.execute(command, call, found.verifier))
+	writeResult(w, s.lockedExecute(command, call, found.verifier))
 }
 
 func boundaryResult(code commands.Code, request string) commands.Result {
@@ -221,9 +221,13 @@ func boundaryResult(code commands.Code, request string) commands.Result {
 	return commands.Result{Request: request, Err: &commands.Error{Code: code, Status: rule.status, Retry: rule.retry, Next: rule.next, Request: request}}
 }
 
-func (s *Server) execute(command string, call commands.Call, caller identity.Verifier) commands.Result {
+func (s *Server) lockedExecute(command string, call commands.Call, caller identity.Verifier) commands.Result {
 	s.domain.Lock()
 	defer s.domain.Unlock()
+	return s.execute(command, call, caller)
+}
+
+func (s *Server) execute(command string, call commands.Call, caller identity.Verifier) commands.Result {
 	if s.sweepRoles() {
 		s.counter++
 	}

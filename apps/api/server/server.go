@@ -94,6 +94,7 @@ type Config struct {
 	License         LicenseSettings
 	IntakeScanner   string
 	ReconcileSample bool
+	DemoGrants      bool
 }
 
 type Server struct {
@@ -334,7 +335,7 @@ func New(cfg Config) (*Server, error) {
 	if len(cfg.Origins) == 0 {
 		cfg.Origins = DefaultOrigins
 	}
-	if len(cfg.Origins) > maxOrigins || cfg.Data == "" || (cfg.Seed != SeedSample && cfg.Seed != SeedNone) {
+	if len(cfg.Origins) > maxOrigins || cfg.Data == "" || (cfg.Seed != SeedSample && cfg.Seed != SeedNone) || (cfg.DemoGrants && cfg.Seed != SeedSample) {
 		return nil, ErrConfig
 	}
 	s := &Server{cfg: cfg, log: cfg.Log, mutating: map[string]bool{}, sessions: newSessions(), sessionCursorKey: random(32), sessionRecords: map[string]*sessionRecord{}, sessionOperations: map[string]*sessionRecord{}, sessionOperationRecords: map[sessionOwner][]*sessionRecord{}, sessionOperationVersions: map[sessionOwner]uint64{}, sessionOtherOperations: map[sessionOwner]*sessionRecord{}, origins: map[string]bool{}, hosts: map[string]bool{},

@@ -129,3 +129,21 @@ sources:
   - **R4 (recorded):** design and implementation were done in one pass; root accepts this for a small read.
   - **R5 (fixed):** the tests use `p.focus.target.ID`.
 - **Not run:** the full server suite and `-race`.
+
+## Step 8: demo user grants
+
+- **Scope:** review of commit 8b4ff6ba on base d39846f8: sample-only provisioning of demo capabilities through the existing two-person commands ([design](step8-design.md)).
+- **Class:** independent permission and tenant review.
+- **Outcome:** PASS. The `-race` run of the broad test set was clean.
+- **Verified:**
+  - Demo grants are provisioned only on a sample start with `DemoGrants`, and `New` refuses the flag on any other seed.
+  - Every capability goes through the real commands and `execute`, with a different proposer and approver for each proposal.
+  - No guard list changed. `commands.Execute` stays in `execute`, and `approvals.Confirm` stays in `seedApprovals`.
+  - No new users or secrets. Passwords still come from the single-use set links.
+- **Conditions:**
+  - **R1 (fixed):** the seven direct `s.execute` calls in tests use `lockedExecute`. None of them held the domain lock.
+  - **R2 (fixed):** the design states that the approver is not the recipient per grant.
+  - **R3 (fixed):** a successful provisioning logs `demo grants active for sample users` with `hours=24`, with no login or secret.
+  - **R4 (fixed):** `TestARestartWithDemoGrantsProvisionsTheSameRightsAgain` restarts after the validity has passed and finds the same rights.
+  - **R5 (fixed):** the design is `stable`, records root's 10000 USD sample-only limit, and defines the surviving mutants M6 and M7.
+- **Open:** approving and previewing a FOCUS charge stop at sealing, a product gap outside step 8.

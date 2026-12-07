@@ -87,7 +87,7 @@ export function mergeSpec(text: string, picks: Picks): string {
 }
 
 const preferred: Record<string, Partial<Record<PickRole, string>>> = {
-  [focusVersion]: { class: "charge_category", quantity: "pricing_quantity", sku: "sku_price_id", service: "service_name" },
+  [focusVersion]: { class: "charge_category", quantity: "pricing_quantity", sku: "sku_price_id", service: "service_name", usage: "sku_price_id" },
   "synthetic-source-v1": { class: "class" },
 };
 

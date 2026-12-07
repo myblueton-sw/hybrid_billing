@@ -67,7 +67,7 @@ test("examples follow the server test fixtures and pass the local checks", () =>
   const policy = JSON.parse(example("policy", "ws-1"));
   assert.equal(policy.Scope.Workspace, "ws-1");
   assert.equal(policy.Scope.Contract, "sample-contract-01");
-  assert.deepEqual([policy.From, policy.To, policy.Policy.ID, policy.Policy.Quantum, policy.Profile.ID, policy.Limits.Lines], ["2026-10-01T00:00:00Z", "2026-11-01T00:00:00Z", "http-policy", "0.01", "synthetic-charge", 1000]);
+  assert.deepEqual([policy.From, policy.To, policy.Policy.ID, policy.Policy.Quantum, policy.Profile.ID, policy.Limits.Lines], ["2027-01-01T00:00:00Z", "2027-04-01T00:00:00Z", "http-policy", "0.01", "synthetic-charge", 1000]);
   const template = JSON.parse(example("template", "ws-1"));
   assert.deepEqual([template.Scope.Customer, template.To, template.Policy.Rules[0].ID], ["", "2027-10-01T00:00:00Z", "template-default"]);
   const binding = JSON.parse(example("binding", "ws-1"));

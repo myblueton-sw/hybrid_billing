@@ -164,6 +164,39 @@ Amounts are shown as the server's strings inside LTR `bdi`; the console does no 
 | Ready, no class chosen | Prepare is refused with "Choose the class column." on the class select. |
 | Ready, a pick the read no longer offers | Prepare is refused on that select. |
 
+## 5b-6 Demo data alignment (built)
+
+**Facts** (read on main `0d6b5e0c`):
+
+- **Cause of the date shift.** A policy or binding must start after the current UTC day (`modules/pricingpolicy/version.go:149-151`). The server tests run with a November 2026 clock, so `focusBillingWorld` moves the October fixture to December 2026 in memory and appends `focusFineRow` (`apps/api/server/candidatefocus_test.go:19-22`, `:37`). A live start uses the wall clock; from 2026-12-01 a December start is refused. The walkthrough's December values would therefore fail on the owner's start.
+- **FOCUS test values.** The FOCUS binding is `focusMapping` (`candidatefocus_test.go:57-65`): class `charge_category`, SKU `sku_price_id`, service `service_name`, quantity `pricing_quantity`, usage `sku_price_id`, classes `{Usage: csp_usage}`, account `synthetic-account-a`, one month. The FOCUS policy is `focusPolicy` (`:71-76`): `billingSpec` (three months, `candidatebilling_http_test.go:52-58`) with the profile `focus-rating` revision 1, 20/18 input digits, 26/18 result digits, 80 intermediate digits, and intermediate limit 80.
+- **Fixture readers.** `synthetic-1.2.csv` is read by name only (`normalizefocus_test.go:18`, `modules/normalize/focus_test.go:57`). The Python readers use `synthetic-{version}.csv` or fixed names. A new file that does not start with `synthetic-` is read by none of them.
+- **Charged customer.** Capture requires contract customer = profile buyer and contract seller = profile issuer (`apps/api/server/approvalnormalized.go:210-211`). A customer onboarded in O01 has no contract, and `contract.start_propose` is held (`trusthold.go:253`). Charging it needs server work.
+
+**Decision**
+
+- **New fixture** `tests/fixtures/focus/demo-1.2-2027-01.csv`. It is byte-for-byte the tested December upload (the CRLF rows of the fixture plus the LF `focusFineRow`) with each date one month later. Billed total `0.200000000000000001` USD. It is synthetic only. The existing fixture and its tests are unchanged.
+  - January 2027 is the first month that a live start on 2026-12-06 may price. The file is valid until 2026-12-31 UTC; after that the walkthrough says to shift the dates.
+- **B04 examples per version** (`examples.ts`):
+  - The binding example for `focus-1.2-export` uses the `focusMapping` values over 2027-01-01 to 2027-02-01. The FOCUS picks add usage `sku_price_id`.
+  - The policy form has "Example data": "FOCUS 1.2 demo file (demo-1.2-2027-01.csv)" (the default, hint "Its rows cover January 2027.") or "Synthetic source rows (change the dates)". The FOCUS policy is the synthetic example with From 2027-01-01, To 2027-04-01, the `focus-rating` profile and intermediate limit 80.
+  - **Synthetic examples.** The seeded synthetic rows cover only October 2026 (`apps/api/server/candidateseed.go:71-85`, `reconcileseed.go:16`) and cannot move, and October can no longer be priced. The synthetic policy and binding examples therefore keep the test durations but start on 2027-01-01 (policy to 2027-02-01, binding to 2027-04-01), so the server accepts them. The option label and hint tell the operator to set the dates to the rows they upload. The template example is unchanged.
+  - The always-visible spec help for policies and bindings says, in EN, KO and AR, that a policy or binding must start after today (UTC). The binding example says it follows the source version above.
+- **Customer.** No console change. The walkthrough explains that the charge goes to `sample-le-north` and why the onboarded customer cannot be charged without server work.
+- **Walkthrough.** It now uses the new file, `focus-jan` and period `2027-01`. The manual date and profile edits are removed.
+
+**Verification** (macbook_pro, macOS): `npm run typecheck`, `npm test` (2,013 tests, 2,008 pass, 0 fail, 5 existing skips) and `npm run build` pass; `go test ./apps/api/server -run Focus` passes with the new file present. Not run: an upload of the new file to a running server, and the console against a live start.
+
+**ui-designer review of `b56fd7c0`:** CHANGES REQUIRED. All six items were fixed in one pass:
+- the synthetic policy and binding dates now start after today, and the option is labelled "(change the dates)" because the seeded rows are fixed in October 2026;
+- the FOCUS option label and its hint;
+- the date note in the always-visible help;
+- "Example data" in EN, KO and AR;
+- ملف تجريبي in Arabic;
+- the binding example hint.
+
+**Residuals:** the FOCUS example dates are fixed to January 2027, matching the file; a later demo must shift both. Charging an onboarded customer needs a contract start path on the server.
+
 # 6. Refusal to next action (D4)
 
 The console maps the server `code` (and, for `invalid_request`, its `fields`) to a sentence that names the next action. Network failures, `rate_limited`, `unauthenticated`, `csrf_refused` and reauthentication use the shared sentences of `CommandPanel`.
@@ -423,3 +456,5 @@ Review of `de765e5c`: CHANGES REQUIRED. All items were fixed in one pass, amende
 - **Outcome:** PASS. All blocking and non-blocking findings are fixed.
 - **Root follow-up:** the consumed_quantity warning now uses the B08 term for capture (계산, الاحتساب), and the merge note says that picks are written into the text.
 - **Still open:** rendered checks, native-language review, and owner screen acceptance.
+
+**5b-6 re-review.** A bounded ui-designer re-review of ae52ca47 passed. Root followed up on the one non-blocking finding: the synthetic example now uses the same window shape as FOCUS, so the policy (to 2027-04-01) covers the binding (to 2027-02-01).

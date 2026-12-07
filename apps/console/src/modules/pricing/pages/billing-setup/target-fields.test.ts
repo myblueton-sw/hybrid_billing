@@ -81,7 +81,7 @@ test("picks replace the binding members in the JSON and are read back from a map
   assert.deepEqual(picksFromSpec(spec, targets), emptyPicks());
   assert.deepEqual(picksFromSpec(JSON.stringify({ ...merged, fields: { class: "charge_category", quantity: "list_unit_price" } }), targets), { ...picks, quantity: "" });
   assert.equal(mergeSpec("{bad", picks), "{bad");
-  assert.deepEqual(defaultPicks(targets), { ...emptyPicks("focus-1.2-export"), class: "charge_category", quantity: "pricing_quantity", sku: "sku_price_id", service: "service_name" });
+  assert.deepEqual(defaultPicks(targets), { ...emptyPicks("focus-1.2-export"), class: "charge_category", quantity: "pricing_quantity", sku: "sku_price_id", service: "service_name", usage: "sku_price_id" });
   assert.deepEqual(defaultPicks([targets[1]]), { ...emptyPicks("synthetic-source-v1"), class: "class" });
   assert.deepEqual(JSON.parse(example("binding", "w", true)).classes, { Usage: "csp_usage" });
   assert.deepEqual(JSON.parse(example("binding", "w")).classes, { compute: "csp_usage" });
@@ -105,4 +105,40 @@ test("the record view warns only for a FOCUS binding that uses consumed_quantity
   assert.equal(k.basis("en", "list"), "list");
   assert.ok(!b.specHint("en", "binding").includes("pricing_quantity"));
   assert.equal(b.specHint("ar", "binding").includes("consumed_quantity"), false);
+});
+
+test("the FOCUS examples match the demo file period and the server's FOCUS rating profile; the synthetic examples are unchanged", () => {
+  const policy = JSON.parse(example("policy", "ws", true));
+  assert.equal(policy.From, "2027-01-01T00:00:00Z");
+  assert.equal(policy.To, "2027-04-01T00:00:00Z");
+  assert.deepEqual(policy.Profile, { ID: "focus-rating", Revision: "1", InputIntegerDigits: 20, InputScale: 18, ResultIntegerDigits: 26, ResultScale: 18, IntermediateDigits: 80 });
+  assert.equal(policy.Limits.Intermediate, 80);
+  assert.equal(policy.Scope.Workspace, "ws");
+  const synthetic = JSON.parse(example("policy", "ws"));
+  assert.equal(synthetic.From, "2027-01-01T00:00:00Z");
+  assert.equal(synthetic.To, "2027-04-01T00:00:00Z");
+  assert.equal(synthetic.Profile.ID, "synthetic-charge");
+  assert.equal(synthetic.Limits.Intermediate, 60);
+  assert.deepEqual({ ...policy, From: synthetic.From, To: synthetic.To, Profile: synthetic.Profile, Limits: synthetic.Limits }, synthetic);
+  const template = JSON.parse(example("template", "ws", true));
+  assert.deepEqual(template, JSON.parse(example("template", "ws")));
+  const binding = JSON.parse(mergeSpec(example("binding", "ws", true), defaultPicks(targets)));
+  assert.deepEqual([binding.from, binding.to, binding.accounts, binding.source_version, binding.classes], ["2027-01-01", "2027-02-01", ["synthetic-account-a"], "focus-1.2-export", { Usage: "csp_usage" }]);
+  assert.deepEqual(binding.fields, { class: "charge_category", quantity: "pricing_quantity", sku: "sku_price_id", service: "service_name" });
+  assert.equal(binding.usage, "sku_price_id");
+  const plain = JSON.parse(example("binding", "ws"));
+  assert.deepEqual([plain.from, plain.to, plain.accounts, plain.source_version], ["2027-01-01", "2027-02-01", ["acct-a"], "synthetic-source-v1"]);
+  assert.equal(JSON.parse(example("template", "ws")).From, "2026-10-01T00:00:00Z");
+  for (const text of [example("policy", "ws"), example("policy", "ws", true), example("binding", "ws"), example("binding", "ws", true)]) {
+    const o = JSON.parse(text);
+    assert.ok(String(o.From ?? o.from) > "2026-12-31", "every policy and binding example starts after the demo day");
+  }
+  for (const l of ["en", "ko", "ar"] as const) {
+    assert.ok(b.afterToday(l).includes("UTC") && b.exampleFocus(l).includes("demo-1.2-2027-01.csv") && b.exampleFocusHint(l).includes("2027"));
+    assert.ok(b.exampleData(l).length > 3 && b.exampleFollows(l).length > 10 && b.exampleSyntheticHint(l).includes("2026"));
+  }
+  assert.equal(b.exampleData("ko"), "예시 데이터");
+  assert.equal(b.exampleData("ar"), "بيانات المثال");
+  assert.ok(b.exampleFocus("ar").includes("ملف تجريبي"));
+  assert.equal(b.exampleSynthetic("en"), "Synthetic source rows (change the dates)");
 });

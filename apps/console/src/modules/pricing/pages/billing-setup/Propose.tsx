@@ -54,6 +54,7 @@ export function ProposeForm({ l, api, draft, templates, approved, workspace, rev
   const [picks, setPicks] = useState<Picks>(emptyPicks());
   const [pickErr, setPickErr] = useState<{ name: string; text: string } | null>(null);
   const [waiting, setWaiting] = useState(false);
+  const [exampleSource, setExampleSource] = useState<string>(focusVersion);
   const seeded = useRef(false);
   useEffect(() => {
     if (!ready || seeded.current) return;
@@ -156,19 +157,31 @@ export function ProposeForm({ l, api, draft, templates, approved, workspace, rev
         <textarea id={`${base}-spec`} dir="ltr" rows={16} className="live-mono" value={spec} spellCheck={false} aria-invalid={!!errors.spec || undefined} aria-describedby={described("spec", errors.spec)} onChange={(e) => { setSpec(e.target.value); setErrors((x) => ({ ...x, spec: undefined })); }} />
         <div className="service-hint">
           <p id={`${base}-spec-hint`}>{b.specHint(l, kind)}</p>
+          {kind !== "template" && <p>{b.afterToday(l)}</p>}
           {binding && <p>{k.mergeNote(l)}</p>}
           <p className="bs-members-title">{b.required(l)}</p>
           <dl className="bs-members">{members(l, kind).map(([n, d]) => <div key={n}><dt><bdi dir="ltr" className="live-mono">{n}</bdi></dt><dd>{d}</dd></div>)}</dl>
         </div>
         {!spec.trim() && (
           <div className="bs-example">
+            {kind === "policy" && (
+              <div className="service-field">
+                <label htmlFor={`${base}-example-for`}>{b.exampleData(l)}</label>
+                <select id={`${base}-example-for`} className="live-select" aria-describedby={`${base}-example-for-hint`} value={exampleSource} onChange={(e) => setExampleSource(e.target.value)}>
+                  <option value={focusVersion}>{b.exampleFocus(l)}</option>
+                  <option value="synthetic-source-v1">{b.exampleSynthetic(l)}</option>
+                </select>
+                <p className="service-hint" id={`${base}-example-for-hint`}>{exampleSource === focusVersion ? b.exampleFocusHint(l) : b.exampleSyntheticHint(l)}</p>
+              </div>
+            )}
             <button type="button" className="live-secondary" onClick={() => {
-              if (!binding || !ready) { setSpec(example(kind, workspace)); return; }
+              if (!binding || !ready) { setSpec(example(kind, workspace, kind === "policy" && exampleSource === focusVersion)); return; }
               const p = picks.version ? picks : defaultPicks(ready);
               setPicks(p);
               setSpec(mergeSpec(example(kind, workspace, p.version === focusVersion), p));
             }}>{b.insertExample(l)}</button>
             <p className="service-hint">{b.exampleNote(l)}</p>
+            {binding && <p className="service-hint">{b.exampleFollows(l)}</p>}
           </div>
         )}
       </div>

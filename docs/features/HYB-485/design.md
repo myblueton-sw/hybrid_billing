@@ -103,8 +103,9 @@ Refusal bodies are `{"error": <code>, "request_id": <id>}`, the Python reader's 
 | `period_basis` | `charge-start-in-tenant-timezone-no-proration` | with the tenant timezone `UTC` this is "charge start in UTC" |
 | `versions` | `["1.2"]` when a counted run exists, else `[]` | the FOCUS target's subset version |
 | `delivery_count` | number of counted FOCUS runs | one run is one delivery |
-| `coverage.slices`, `finalized_slices` | number of counted runs (both) | assumption A2 |
-| `coverage.complete_through` | earliest counted run period (`YYYY-MM`), else `null` | assumption A2 |
+| `coverage.slices` | number of counted runs | assumption A2 |
+| `coverage.finalized_slices` | `0`: a counted run is not a finalized billing window | assumption A2 |
+| `coverage.complete_through` | always `null`: no completeness is verified | assumption A2 |
 | `coverage.expectations` | `operator-asserted-unverified` | no completeness expectation is verified |
 | `provenance` | `{"unclassified": row_count}`, or `{}` for no rows | normalized rows carry no evidence-class column |
 | `options` | providers, periods and currencies of all authorized rows | as Python |
@@ -132,7 +133,8 @@ Pages hold 25 accounts and 25 rows. `next_after` and `next_account_after` are th
 # 3. Assumptions and differences
 
 - **A1 UTC months.** `hb-api` has no tenant timezone for FOCUS rows, so charge months are bucketed in UTC and the single tenant entry declares `UTC`. A charge that starts near midnight UTC may fall in a different month than in a local timezone.
-- **A2 Coverage.** Each counted run is one slice. Counted runs are closed and counted, so all slices are reported as finalized, and `complete_through` is the earliest counted run period. This is a mapping, not a verified completeness statement; `expectations` stays `operator-asserted-unverified`.
+- **A2 Coverage.** Each counted run is one slice. A counted run is not a finalized billing window, so `finalized_slices` is `0` and `complete_through` is `null` (change review finding 1). `expectations` stays `operator-asserted-unverified`.
+- **Reader secret.** A start without `-reader` removes a `reader-secret` file left by an earlier start (change review finding 2).
 - **D1 Row identity.** Python identifies a row by collection window, batch and ordinal. `hb-api` has no collection window, so the run takes the role of window and batch.
 - **D2 Source snapshot.** Python's source snapshot comes from its collection query. `hb-api` hashes what it read. Any change to the counted runs or their rows changes the snapshot, so a pinned page refuses with 409 rather than mixing two states.
 
@@ -161,3 +163,7 @@ Recorded by the implementer on 2026-12-07, MacBook Pro, branch `feat/HYB-485-nat
 | End to end | `hb-api` on a free loopback port with a fresh data directory, `hb-demo-load`, sign-in, `GET /api/focus-overview` | PASS: 200, 3 rows, USD billed coefficient `200000000000000001`, period 2027-01, provider `sample-provider-01`; the console's `validOverview` accepted the body; receipts and commitments answered 404 |
 
 Tests: `focusoverview_test.go` (exact sums with a 10^-18 row, paging against the snapshot, every refusal, the gate, another workspace, sample-only start, proxy precedence, the five 404 paths, coefficient bounds, Python digest pins, and a property test over 300 seeded random selections that provider totals equal overall totals and that the response passes a Go port of the console parser). `native-overview.test.ts` feeds a captured Go response (`native-overview.fixture.json`, kept equal to the Go output by a golden check) through the console's real `validOverview`.
+
+# Review
+
+- **Change review (2026-12-07)** of `b0bfecdf`: PASS WITH CONDITIONS, no blocking finding. Amount exactness, tenant isolation and the console contract passed. Finding 1 (coverage overstated) and finding 2 (stale reader secret) are fixed. Carried: search uses `strings.ToLower` rather than Python `casefold`; the 4,096 query limit counts bytes; the console fixture is a static capture; `TestAFocusChargeKeepsFourEyesAndRefusesARepublishedManifest` failed once under load with 401 and passed alone four times.

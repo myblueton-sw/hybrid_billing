@@ -54,9 +54,9 @@
         "company": null,
         "company_mapping": "synthetic-sample-authorization",
         "coverage": {
-          "complete_through": "2026-10",
+          "complete_through": null,
           "expectations": "operator-asserted-unverified",
-          "finalized_slices": 1,
+          "finalized_slices": 0,
           "slices": 1
         },
         "delivery_count": 1,
@@ -876,9 +876,9 @@
         "company": null,
         "company_mapping": "synthetic-sample-authorization",
         "coverage": {
-          "complete_through": "2026-10",
+          "complete_through": null,
           "expectations": "operator-asserted-unverified",
-          "finalized_slices": 1,
+          "finalized_slices": 0,
           "slices": 1
         },
         "delivery_count": 1,

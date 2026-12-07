@@ -182,17 +182,11 @@ func focusProject(workspace string, q focusSelection, source focusCollected, now
 	if len(selected) > 0 {
 		provenance[focusUnclassified] = len(selected)
 	}
-	var through any
-	for _, run := range source.runs {
-		if through == nil || run.period < through.(string) {
-			through = run.period
-		}
-	}
 	return map[string]any{"schema": 1, "scale": focusScale, "snapshot": snapshot, "source_snapshot": source.snapshot, "selection": identity,
 		"classification": focusClassified, "financial_authority": false, "observed_at": now.UTC().Format(time.RFC3339Nano), "period_basis": focusPeriodBasis,
 		"company": nil, "company_mapping": focusCompanyMap, "tenants": []map[string]any{{"key": workspace, "timezone": focusTimezone}},
 		"versions": source.versions, "delivery_count": len(source.runs),
-		"coverage":   map[string]any{"slices": len(source.runs), "finalized_slices": len(source.runs), "complete_through": through, "expectations": focusExpectations},
+		"coverage":   map[string]any{"slices": len(source.runs), "finalized_slices": 0, "complete_through": nil, "expectations": focusExpectations},
 		"provenance": provenance, "options": map[string]any{"providers": sortedKeys(providers), "periods": sortedKeys(periods), "currencies": sortedKeys(currencies)},
 		"authorized_rows": len(source.facts), "row_count": len(selected), "amounts": total, "providers": byProvider, "months": byMonth,
 		"account_count": len(accounts), "account_matches": len(found), "accounts": accountPage, "next_account_after": focusNext(q.accountAfter, len(found)),

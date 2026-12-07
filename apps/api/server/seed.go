@@ -171,6 +171,8 @@ func (s *Server) Start() error {
 		if err := s.writeReaderSecret(); err != nil {
 			return err
 		}
+	} else if err := os.Remove(filepath.Join(s.cfg.Data, ReaderSecretFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
 	}
 	s.log.Info("activation links written", "file", link)
 	if err := s.openLicense(); err != nil {

@@ -86,7 +86,7 @@ func TestFocusOverviewSumsCountedRowsExactly(t *testing.T) {
 	if jsonList(options["providers"])[0] != w.provider || jsonList(options["periods"])[0] != "2026-10" || jsonList(body["versions"])[0] != "1.2" {
 		t.Fatalf("options %v %v", options, body["versions"])
 	}
-	if jsonObject(body["provenance"])[focusUnclassified] != json.Number("3") || jsonObject(body["coverage"])["complete_through"] != "2026-10" {
+	if jsonObject(body["provenance"])[focusUnclassified] != json.Number("3") || jsonObject(body["coverage"])["complete_through"] != nil || jsonObject(body["coverage"])["finalized_slices"] != json.Number("0") {
 		t.Fatalf("provenance %v coverage %v", body["provenance"], body["coverage"])
 	}
 	tenant := jsonObject(jsonList(body["tenants"])[0])

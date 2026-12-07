@@ -150,7 +150,7 @@ test("bounded query preserves account search and explicit canonical group contex
         "&commitment-row-after=25",
     ),
   );
-  assert.equal(q.get("provider"), "AWS");
+  assert.equal(q.get("provider"), "");
   assert.equal(q.get("period"), "all");
   assert.equal(q.get("q"), "test");
   assert.equal(q.get("group"), id(1));

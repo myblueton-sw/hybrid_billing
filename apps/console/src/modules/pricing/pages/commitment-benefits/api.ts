@@ -219,7 +219,7 @@ export function query(params: URLSearchParams) {
           ? params.get("focus-" + k)!.trim()
           : params.get("focus-" + k)!,
       );
-  if (!q.has("provider")) q.set("provider", "AWS");
+  if (!q.has("provider")) q.set("provider", "");
   if (!q.has("period")) q.set("period", "all");
   if (params.has("commitment-group"))
     q.set("group", params.get("commitment-group")!);

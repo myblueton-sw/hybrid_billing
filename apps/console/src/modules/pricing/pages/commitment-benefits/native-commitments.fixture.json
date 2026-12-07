@@ -1,0 +1,173 @@
+{
+  "cases": [
+    {
+      "body": {
+        "account_after": 0,
+        "account_count": 1,
+        "account_matches": 1,
+        "accounts": [
+          {
+            "billing_account": "synthetic-account-a",
+            "id": "84d6a52c907efcea1b669cef99d1917d3aa21244d84f0f4e48a2ff78b7f93346",
+            "provider": "sample-provider-01",
+            "rows": 3,
+            "sub_account": "synthetic-sub-a",
+            "tenant": "sample-workspace"
+          }
+        ],
+        "after": 0,
+        "authorized_rows": 3,
+        "classification": "collected-commitment-evidence-only",
+        "company": null,
+        "coverage": {
+          "complete_through": null,
+          "expectations": "operator-asserted-unverified",
+          "finalized_slices": 0,
+          "slices": 1
+        },
+        "financial_authority": false,
+        "group_count": 0,
+        "groups": [],
+        "identified_amounts": [],
+        "identified_rows": 0,
+        "mapping_digest": "f2e181192d76bc34ec8f1f07f95229014c8f5170617169b7ca445111dbcfdb7d",
+        "next_account_after": null,
+        "next_after": null,
+        "observed_at": "2026-11-16T09:00:00Z",
+        "options": {
+          "currencies": [
+            "USD"
+          ],
+          "periods": [
+            "2026-10"
+          ],
+          "providers": [
+            "sample-provider-01"
+          ]
+        },
+        "period_basis": "charge-start-in-tenant-timezone-no-proration",
+        "profile": "commitment-source-evidence-sums-v1",
+        "row_count": 3,
+        "scale": 18,
+        "schema": 1,
+        "selected": null,
+        "selection": {
+          "account": "",
+          "period": "all",
+          "provider": "",
+          "q": ""
+        },
+        "snapshot": "ea7c5fefab108d6326a06aa578e8db038a3889b744cf61a0a1fcc0b012591da6",
+        "source_snapshot": "3d22951e12c407fe5e67f2a677f3d13986a2d9688f4cfc516904d8b1831dfd7d",
+        "unidentified_amounts": [
+          {
+            "billed_cost": {
+              "coefficient": "200000000000000001",
+              "missing": 0,
+              "present": 3
+            },
+            "currency": "USD",
+            "effective_cost": {
+              "coefficient": "200000000000000001",
+              "missing": 0,
+              "present": 3
+            },
+            "rows": 3
+          }
+        ],
+        "unidentified_reasons": {
+          "absent": 0,
+          "blank": 0,
+          "invalid_type": 0,
+          "source_null": 0,
+          "unmapped_version": 3
+        },
+        "unidentified_rows": 3,
+        "versions": [
+          "1.2"
+        ]
+      },
+      "query": "provider=\u0026period=all"
+    },
+    {
+      "body": {
+        "account_after": 1,
+        "account_count": 1,
+        "account_matches": 1,
+        "accounts": [],
+        "after": 0,
+        "authorized_rows": 3,
+        "classification": "collected-commitment-evidence-only",
+        "company": null,
+        "coverage": {
+          "complete_through": null,
+          "expectations": "operator-asserted-unverified",
+          "finalized_slices": 0,
+          "slices": 1
+        },
+        "financial_authority": false,
+        "group_count": 0,
+        "groups": [],
+        "identified_amounts": [],
+        "identified_rows": 0,
+        "mapping_digest": "f2e181192d76bc34ec8f1f07f95229014c8f5170617169b7ca445111dbcfdb7d",
+        "next_account_after": null,
+        "next_after": null,
+        "observed_at": "2026-11-16T09:00:00Z",
+        "options": {
+          "currencies": [
+            "USD"
+          ],
+          "periods": [
+            "2026-10"
+          ],
+          "providers": [
+            "sample-provider-01"
+          ]
+        },
+        "period_basis": "charge-start-in-tenant-timezone-no-proration",
+        "profile": "commitment-source-evidence-sums-v1",
+        "row_count": 3,
+        "scale": 18,
+        "schema": 1,
+        "selected": null,
+        "selection": {
+          "account": "",
+          "period": "all",
+          "provider": "",
+          "q": ""
+        },
+        "snapshot": "ea7c5fefab108d6326a06aa578e8db038a3889b744cf61a0a1fcc0b012591da6",
+        "source_snapshot": "3d22951e12c407fe5e67f2a677f3d13986a2d9688f4cfc516904d8b1831dfd7d",
+        "unidentified_amounts": [
+          {
+            "billed_cost": {
+              "coefficient": "200000000000000001",
+              "missing": 0,
+              "present": 3
+            },
+            "currency": "USD",
+            "effective_cost": {
+              "coefficient": "200000000000000001",
+              "missing": 0,
+              "present": 3
+            },
+            "rows": 3
+          }
+        ],
+        "unidentified_reasons": {
+          "absent": 0,
+          "blank": 0,
+          "invalid_type": 0,
+          "source_null": 0,
+          "unmapped_version": 3
+        },
+        "unidentified_rows": 3,
+        "versions": [
+          "1.2"
+        ]
+      },
+      "query": "provider=\u0026period=all\u0026account_after=1\u0026snapshot=ea7c5fefab108d6326a06aa578e8db038a3889b744cf61a0a1fcc0b012591da6"
+    }
+  ]
+}

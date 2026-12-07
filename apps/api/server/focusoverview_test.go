@@ -176,17 +176,22 @@ func rawJSON(t *testing.T, raw string) json.RawMessage {
 
 func golden(t *testing.T, v any) {
 	t.Helper()
+	goldenAt(t, focusGoldenPath, v)
+}
+
+func goldenAt(t *testing.T, path string, v any) {
+	t.Helper()
 	made, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}
 	made = append(made, '\n')
 	if os.Getenv("HB_UPDATE_GOLDEN") == "1" {
-		if err := os.WriteFile(focusGoldenPath, made, 0o644); err != nil {
+		if err := os.WriteFile(path, made, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	kept, err := os.ReadFile(focusGoldenPath)
+	kept, err := os.ReadFile(path)
 	if err != nil || string(kept) != string(made) {
 		t.Fatalf("the console fixture differs from the Go response; rerun with HB_UPDATE_GOLDEN=1 and the console test (%v)", err)
 	}
@@ -215,23 +220,33 @@ func TestFocusOverviewIsGatedAndBoundToTheSessionWorkspace(t *testing.T) {
 	}
 }
 
-func TestOnlyASampleStartAnswersTheOverviewNatively(t *testing.T) {
+func TestOnlyASampleStartAnswersTheReadersNatively(t *testing.T) {
+	native := []string{focusOverviewPath, focusCommitmentsPath, focusMarketplacePath, focusReceiptsPath, focusStatusPath}
 	none := setup(t, SeedNone).ready()
-	none.code(t, "a non-sample start", none.do(http.MethodGet, focusOverviewPath, "", nil), http.StatusNotFound, string(commands.UnsupportedCommand))
+	for _, path := range ReaderPaths {
+		none.code(t, "a non-sample start "+path, none.do(http.MethodGet, path, "", nil), http.StatusNotFound, string(commands.UnsupportedCommand))
+	}
 	var got seen
 	up := upstream(t, &got)
-	proxied := readerWorld(t, up.URL)
+	routes := map[string]string{}
+	for _, path := range ReaderPaths {
+		routes[path] = up.URL
+	}
+	proxied := readerWorldWith(t, routes)
 	cookie, _ := proxied.login()
-	if r := proxied.do(http.MethodGet, focusOverviewPath, "", func(r *http.Request) { r.AddCookie(cookie) }); r.status != 200 || r.raw != `{"ok":true}` || got.url != focusOverviewPath {
-		t.Fatalf("a configured reader is still proxied %d %s", r.status, r.raw)
+	for _, path := range ReaderPaths {
+		if r := proxied.do(http.MethodGet, path, "", func(r *http.Request) { r.AddCookie(cookie) }); r.status != 200 || r.raw != `{"ok":true}` || got.url != path {
+			t.Fatalf("a configured reader %s is still proxied %d %s", path, r.status, r.raw)
+		}
 	}
 	sample := setup(t, SeedSample).ready()
 	cookie, _ = sample.login()
-	for _, path := range ReaderPaths[1:] {
-		sample.code(t, path, sample.do(http.MethodGet, path, "", func(r *http.Request) { r.AddCookie(cookie) }), http.StatusNotFound, string(commands.UnsupportedCommand))
-	}
-	if r := sample.do(http.MethodGet, focusOverviewPath, "", func(r *http.Request) { r.AddCookie(cookie) }); r.status != http.StatusOK || !strings.Contains(r.raw, `"row_count":0,`) {
-		t.Fatalf("an empty sample overview %d %s", r.status, r.raw)
+	sample.code(t, "connections", sample.do(http.MethodGet, "/api/focus-connections", "", func(r *http.Request) { r.AddCookie(cookie) }), http.StatusNotFound,
+		string(commands.UnsupportedCommand))
+	for _, path := range native {
+		if r := sample.do(http.MethodGet, path, "", func(r *http.Request) { r.AddCookie(cookie) }); r.status != http.StatusOK || !strings.Contains(r.raw, `"row_count":0,`) && !strings.Contains(r.raw, `"total":0,`) {
+			t.Fatalf("an empty sample %s %d %s", path, r.status, r.raw)
+		}
 	}
 }
 

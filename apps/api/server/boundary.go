@@ -182,8 +182,10 @@ func (s *Server) Handler() http.Handler {
 		target, _ := readerTarget(raw)
 		mux.HandleFunc("GET "+path, s.reader(target))
 	}
-	if _, proxied := s.cfg.Readers[focusOverviewPath]; !proxied && s.cfg.Seed == SeedSample {
-		mux.HandleFunc("GET "+focusOverviewPath, s.readFocusOverview)
+	for path, answer := range s.nativeReaders() {
+		if _, proxied := s.cfg.Readers[path]; !proxied && s.cfg.Seed == SeedSample {
+			mux.HandleFunc("GET "+path, s.nativeRead(answer))
+		}
 	}
 	mux.HandleFunc("GET /api/v1/auth/csrf", s.presession)
 	mux.HandleFunc("GET /api/v1/auth/demo", s.readDemoSignIn)

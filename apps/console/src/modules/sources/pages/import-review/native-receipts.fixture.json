@@ -1,0 +1,213 @@
+{
+  "cases": [
+    {
+      "body": {
+        "audience": "tenant",
+        "auth_scope": "6c34466c536555ebe8423e83151138f453388c07da5d39fa098b68bc28f44465",
+        "capabilities": {
+          "completeness": "unavailable",
+          "extraction": "unconnected",
+          "receipts": "fully-authorized-metadata-only"
+        },
+        "commands": "unconnected",
+        "financial_authority": false,
+        "member_count": 1,
+        "next_after": null,
+        "observed_at": "2026-11-16T09:00:00Z",
+        "permission_revision": "6732d03cdd784146daeedee49d1f09ef0088f2f2325ab07bc9ce33e6e3a59586",
+        "profile": "retained-focus-receipts-v1",
+        "read_only": true,
+        "records": [
+          {
+            "attempts": null,
+            "complete_through": null,
+            "connection": null,
+            "declared_rows": "3",
+            "file_bytes": "1349",
+            "file_digest": "7d4afbb57aa3396eccffa795c4f7efbdfdd07ac991d7c1974497ead320a49fff",
+            "finalized": null,
+            "focus_version": "1.2",
+            "format": null,
+            "id": "d536401326cb0e6455a3444e9ae3df7ef06287824cba9b21b3024eea1db16453",
+            "kind": "delivery",
+            "known_zero": null,
+            "mapping_digest": "6d1b5091f5982de4a9a7fcfff90b19d1648fad02b70f915e22dda572f19e95d4",
+            "published": null,
+            "reason": null,
+            "received_at": "2026-11-16T09:00:00Z",
+            "replaced_by": null,
+            "root_receipt": null,
+            "source_revision": "1",
+            "stage": "sealed",
+            "window_end": "2026-11-01T00:00:00Z",
+            "window_start": "2026-10-01T00:00:00Z"
+          }
+        ],
+        "schema": 1,
+        "selection": {
+          "after": 0,
+          "q": ""
+        },
+        "snapshot": "311e67c98326178d56ff75bfd59fd5ab6e1b8a5900ee4a5df02628bc7d6b25e9",
+        "total": 1,
+        "view": "imports"
+      },
+      "query": "",
+      "view": "imports"
+    },
+    {
+      "body": {
+        "audience": "tenant",
+        "auth_scope": "6c34466c536555ebe8423e83151138f453388c07da5d39fa098b68bc28f44465",
+        "capabilities": {
+          "completeness": "unavailable",
+          "extraction": "unconnected",
+          "receipts": "fully-authorized-metadata-only"
+        },
+        "commands": "unconnected",
+        "financial_authority": false,
+        "member_count": 1,
+        "next_after": null,
+        "observed_at": "2026-11-16T09:00:00Z",
+        "permission_revision": "6732d03cdd784146daeedee49d1f09ef0088f2f2325ab07bc9ce33e6e3a59586",
+        "profile": "retained-focus-receipts-v1",
+        "read_only": true,
+        "records": [],
+        "schema": 1,
+        "selection": {
+          "after": 0,
+          "q": ""
+        },
+        "snapshot": "485d97a13ad92f2e5bc2e1f7de63ba79f5fb97265c48bdf6fbf4f4d8f1f0d2e3",
+        "total": 0,
+        "view": "quarantine"
+      },
+      "query": "view=quarantine",
+      "view": "quarantine"
+    },
+    {
+      "body": {
+        "audience": "tenant",
+        "auth_scope": "6c34466c536555ebe8423e83151138f453388c07da5d39fa098b68bc28f44465",
+        "capabilities": {
+          "completeness": "unavailable",
+          "extraction": "unconnected",
+          "receipts": "fully-authorized-metadata-only"
+        },
+        "commands": "unconnected",
+        "financial_authority": false,
+        "member_count": 1,
+        "next_after": null,
+        "observed_at": "2026-11-16T09:00:00Z",
+        "permission_revision": "6732d03cdd784146daeedee49d1f09ef0088f2f2325ab07bc9ce33e6e3a59586",
+        "profile": "retained-focus-receipts-v1",
+        "read_only": true,
+        "records": [],
+        "schema": 1,
+        "selection": {
+          "after": 0,
+          "q": ""
+        },
+        "snapshot": "296e125c2ef10d2dbf01bf06e573599644682c4ab268bda3ed7adb1673ff0912",
+        "total": null,
+        "view": "completeness"
+      },
+      "query": "view=completeness",
+      "view": "completeness"
+    },
+    {
+      "body": {
+        "audience": "tenant",
+        "auth_scope": "6c34466c536555ebe8423e83151138f453388c07da5d39fa098b68bc28f44465",
+        "capabilities": {
+          "completeness": "unavailable",
+          "extraction": "unconnected",
+          "receipts": "fully-authorized-metadata-only"
+        },
+        "commands": "unconnected",
+        "financial_authority": false,
+        "member_count": 1,
+        "next_after": null,
+        "observed_at": "2026-11-16T09:00:00Z",
+        "permission_revision": "6732d03cdd784146daeedee49d1f09ef0088f2f2325ab07bc9ce33e6e3a59586",
+        "profile": "retained-focus-receipts-v1",
+        "read_only": true,
+        "records": [
+          {
+            "attempts": null,
+            "complete_through": null,
+            "connection": null,
+            "declared_rows": "3",
+            "file_bytes": "1349",
+            "file_digest": "7d4afbb57aa3396eccffa795c4f7efbdfdd07ac991d7c1974497ead320a49fff",
+            "finalized": null,
+            "focus_version": "1.2",
+            "format": null,
+            "id": "d536401326cb0e6455a3444e9ae3df7ef06287824cba9b21b3024eea1db16453",
+            "kind": "delivery",
+            "known_zero": null,
+            "mapping_digest": "6d1b5091f5982de4a9a7fcfff90b19d1648fad02b70f915e22dda572f19e95d4",
+            "published": null,
+            "reason": null,
+            "received_at": "2026-11-16T09:00:00Z",
+            "replaced_by": null,
+            "root_receipt": null,
+            "source_revision": "1",
+            "stage": "sealed",
+            "window_end": "2026-11-01T00:00:00Z",
+            "window_start": "2026-10-01T00:00:00Z"
+          }
+        ],
+        "schema": 1,
+        "selection": {
+          "after": 0,
+          "q": ""
+        },
+        "snapshot": "311e67c98326178d56ff75bfd59fd5ab6e1b8a5900ee4a5df02628bc7d6b25e9",
+        "total": 1,
+        "view": "imports"
+      },
+      "query": "view=imports\u0026q=\u0026after=0\u0026snapshot=311e67c98326178d56ff75bfd59fd5ab6e1b8a5900ee4a5df02628bc7d6b25e9\u0026permission_revision=6732d03cdd784146daeedee49d1f09ef0088f2f2325ab07bc9ce33e6e3a59586",
+      "view": "imports"
+    }
+  ],
+  "status": {
+    "audience": "tenant",
+    "auth_scope": "6c34466c536555ebe8423e83151138f453388c07da5d39fa098b68bc28f44465",
+    "delivery_count": 1,
+    "financial_authority": false,
+    "member_count": 1,
+    "observed_at": "2026-11-16T09:00:00Z",
+    "original_availability": "not-checked",
+    "periods": [
+      {
+        "row_count": 3,
+        "window_end": "2026-11-01T00:00:00Z",
+        "window_start": "2026-10-01T00:00:00Z"
+      }
+    ],
+    "permission_revision": "6732d03cdd784146daeedee49d1f09ef0088f2f2325ab07bc9ce33e6e3a59586",
+    "profile": "retained-focus-collection-status-v1",
+    "provenance": {
+      "official-public": 0,
+      "official-public-subset": 0,
+      "synthetic-contract-fixture": 0,
+      "unclassified": 3
+    },
+    "providers": [
+      {
+        "provider": "sample-provider-01",
+        "row_count": 3
+      }
+    ],
+    "read_only": true,
+    "row_count": 3,
+    "schema": 1,
+    "snapshot": "b3cabb143afffcedac16c3b4b493a6e5141a586fc7db92a4302ada622b642a08",
+    "source_classification": "exploratory-query-only",
+    "upstream_completeness": "unverified",
+    "versions": [
+      "1.2"
+    ]
+  }
+}

@@ -184,6 +184,8 @@ func (s *Server) Handler() http.Handler {
 	}
 	mux.HandleFunc("GET /api/v1/auth/csrf", s.presession)
 	mux.HandleFunc("GET /api/v1/auth/demo", s.readDemoSignIn)
+	mux.HandleFunc("GET /api/v1/demo/load", s.readDemoLoad)
+	mux.HandleFunc("POST /api/v1/demo/load", s.startDemoLoad)
 	mux.HandleFunc("POST /api/v1/auth/login", s.login)
 	mux.HandleFunc("POST /api/v1/auth/logout", s.logout)
 	mux.HandleFunc("POST /api/v1/auth/link", s.peek)

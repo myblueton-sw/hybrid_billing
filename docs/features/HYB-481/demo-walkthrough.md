@@ -14,6 +14,7 @@ sources:
   - resource: ../HYB-209/step10-design.md
   - resource: ../../../apps/api/cmd/hb-api/main.go
   - resource: ../../../apps/console/proxy-config.ts
+  - resource: ../HYB-484/design.md
 ---
 
 # HYB-481 demo walkthrough
@@ -40,7 +41,7 @@ Facts come from main `6c488b98`; step 5b-6 updated the sample file, the B04 exam
 - **Sample FOCUS file.** Upload `tests/fixtures/focus/demo-1.2-2027-01.csv` as it is. It is synthetic only: three rows for account `synthetic-account-a`, billing period January 2027, billed total `USD 0.200000000000000001`.
   - **Why January 2027.** A pricing policy or charge binding must start after the current UTC day (`modules/pricingpolicy/version.go:150`), and the started API uses the wall clock. The server tests run with a clock in November 2026, so they move the October fixture to December 2026 in memory (`candidatefocus_test.go:37`, `step5a-design.md` section 1). On a live start on or after 2026-12-01, December can no longer be priced.
   - **Content.** The demo file has the same bytes as the tested December upload, including the extra 18-digit row `focusFineRow`, with every date one month later. The October fixture `synthetic-1.2.csv` and its tests are unchanged.
-  - **Valid until 2026-12-31 (UTC).** From 2027-01-01, a January start is refused. Then shift every date in a copy of the file, and the dates in sections 4.1 and 4.3, to the next month that starts after today.
+  - **Valid until 2026-12-31 (UTC).** From 2027-01-01, a January start is refused. Then shift every date in a copy of the file, and the dates in sections 4.1 and 4.3, to the next month that starts after today. The demo data loader (HYB-484) does this by itself: it moves its built-in copy to the first month after today.
 
 # 2. Start the servers (from code, not run on the owner ports)
 
@@ -81,6 +82,25 @@ The member login is not used. Its invitation is not accepted during the start, s
 | admin | `admin@example.invalid` | uploads, runs, prepares, sets up the customer, approves the charge |
 | admin2 | `admin2@example.invalid` | approves the mapping, publishes, confirms the input, activates the attribution, proposes billing setup, links the run, captures |
 | admin3 | `admin3@example.invalid` | approves billing setup, requests charge approval |
+
+## Optional: preload the path (HYB-484)
+
+To review screens with records already present, load the demo data instead of walking section 4 by hand. There are two ways:
+
+- **In the console.** Sign in as admin, admin2 or admin3. In the header, choose **Generate demo data** (데모 데이터 생성). The status line shows progress. When it says the data is ready, choose **Reload screen**.
+- **From the command line.** From the repository root, after the API is ready:
+
+```sh
+go run ./apps/api/cmd/hb-demo-load -api http://127.0.0.1:8820
+```
+
+- **What it does.** It signs in as the three demo users and runs real commands through the public API: two AWS cloud setups (one finished, one in progress), sections 4.1 to 4.3, and the request in 4.4a. Each step gives one line. Passwords are never shown.
+- **Month.** The loader moves its copy of the demo file to the first month after today, so it works on any date. Its IDs carry that month; in December 2026 they are `focus-2027-01-…`.
+- **Result.** `focus-2027-01-charge` (in December 2026) waits for admin in B09 Approvals, so you can do 4.4b yourself. With the command line only, `-approve` has admin approve it as well, so the 4.5 preview opens.
+- **Skipped.** Activating the attribution in 4.2 (2b) is skipped, because the started API computes no plan impact, so the plan stays proposed.
+- **Runs once per start.** A second run prints `stop already loaded` and changes nothing. For a fresh load, restart the API with a new data directory.
+
+Details and known gaps: [HYB-484 design](../HYB-484/design.md).
 
 # 4. The path (from code, not run)
 

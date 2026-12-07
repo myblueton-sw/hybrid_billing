@@ -191,6 +191,7 @@ type Server struct {
 	slots            chan struct{}
 	boot             activation
 	demo             []demoLogin
+	demoLoad         demoLoadJob
 	bootWorkspace    string
 	bootUser         string
 	pause            func()

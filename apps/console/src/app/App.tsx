@@ -18,7 +18,9 @@ import "../shared/review-panel.css";
 import "../shared/tabs/tabs.css";
 import { useSelectedTabInView } from "../shared/tabs/selected-tab";
 import SessionCluster, { SessionIdentity } from "./SessionCluster";
+import DemoData from "./DemoData";
 import "./session-cluster.css";
+import "./demo-data.css";
 import "./service-shell.css";
 import { useLocation, setNavigationGuard } from "../shared/navigation";
 import {
@@ -481,6 +483,7 @@ export default function App() {
       </details>
     </div>
   );
+  const demoData = serviceSession && <DemoData l={l} session={serviceSession.session} />;
   const sessionCluster = serviceSession && (
     <SessionCluster l={l} session={serviceSession.session} onSignOut={serviceSession.signOut} compact={mobile} />
   );
@@ -713,9 +716,11 @@ export default function App() {
         {!mobile && (
           <div className="planning-header-end">
             {headerActions}
+            {demoData}
             {sessionCluster || <PreviewLabel l={l} />}
           </div>
         )}
+        {mobile && demoData}
         {mobile && sessionCluster}
       </header>
       {developer && reviewTools}

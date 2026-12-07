@@ -1,0 +1,311 @@
+---
+type: Design
+title: HYB-480 R2c, the AWS connection hub, detail and wizard screens
+description: Specifies the S01 cloud connection hub, the connection detail and the AWS setup wizard, built on the R2a rules and the R2b store. Before step 1, states that need a cloud call are shown honestly as not yet available.
+status: draft
+ticket: HYB-480
+updated: 2026-12-07
+tags: [HYB-480, onboarding, screens, aws, usability]
+sources:
+  - resource: redesign.md
+  - resource: references.md
+  - resource: r2a-design.md
+---
+
+# HYB-480 R2c: AWS connection hub, detail and wizard
+
+Parents:
+
+- [redesign.md](redesign.md) sections 2 to 4, as folded;
+- [r2a-design.md](r2a-design.md), the rules and evaluators;
+- `r2b-design.md` on branch `feat/HYB-480-r2b-store`, the store, commands and reads, which merge before R2c code.
+
+The visual design lead (ui-designer role) drafted this specification on 2026-12-07. It is based on source code and rules only: **no current S01 render exists**, so a comparison against the render follows the build. Owner screen acceptance is not claimed.
+
+# 0. Root decisions on points raised by the designer
+
+- **D1, step-up.** Step-up is a 15-minute window since the last sign-in, not a check on every command (`apps/api/server/stepup.go:18`, `:89-91`). A wizard session therefore needs at most one re-authentication, and only after 15 minutes. The wizard keeps the user's place through the re-authentication.
+- **D2, scope in the hub list.** R2c adds `scope` to the R2b list projection: the `aws.scope` answer, explicit or implicit. This is a one-field change to the R2b read, owned by R2c and covered by the R2c change review.
+- **D3, the hand-off record.** Not stored in R2c. The hand-off is a copied URL with no record, and "who copied the link and when" (redesign 3.7) is deferred. This is a residual (section 9).
+- **D4, membership note.** The R2b read needs the Administrator membership role plus an installation right. The hand-off note therefore says "a member of this workspace with the Administrator role".
+- **Mask format.** The display mask is `••9012`, as in redesign 3.7. design.md 5.6 keeps the log rule (no ID in logs).
+
+# 1. Screen inventory and layout
+
+S01 keeps its ID, route `/connections`, tabs and the Python local-connection content. R2c adds a "Cloud connections" section at the top of the connections tab, above the existing content and separated from it by a section rule. The routes below are proposals, and the build confirms them against the router.
+
+| Screen | ID prefix | Route |
+| --- | --- | --- |
+| Hub | `s01:hub:` | `/connections` |
+| Detail | `s01:detail:` | `/connections/setups/{id}` |
+| Wizard | `s01:wizard:` | `/connections/setups/{id}/setup?step={key}` |
+| New setup | `s01:wizard:start` | `/connections/setups/new` |
+
+**Page frame.**
+
+- Full viewport, with gutters of 32 px (≥1280), 24 px (768–1279) and 16 px (<768). There is no centred container.
+- Prose is at most 72ch (60ch in Arabic), and so is the option list.
+- Buttons size to their label, at least 120 px wide. They stretch only in the sticky bar below 768 px.
+
+**At 1280 px and wider.**
+
+- **Hub:** a full-width `.data-table`. Selecting a row opens the detail in a 400 px panel at the inline end. The panel has a 1 px neutral border on its start side only.
+- **Wizard:** three columns, 32 px apart:
+  - a 240 px step list;
+  - the question area (`minmax(0,1fr)`);
+  - a 360 px context column, "In AWS", holding the instructions and the values to copy.
+
+**1024–1279 px.**
+
+- **Hub:** the detail is its own view, with "Back to connections".
+- **Wizard:** a header with "Step n of N" and the title (18/24, 600), then two columns: the question and a 320 px context column. The step list moves into an "All steps" disclosure.
+
+**768–1023 px.**
+
+- **Hub:** the table scrolls horizontally inside `.table-wrap`, with Name and Cloud kept first.
+- **Wizard:** one column. The context column becomes an "In AWS" disclosure under the options.
+
+**Below 768 px, verified at 640 × 800 and 720 × 900 including the header.**
+
+- **Hub:** `.row-list` at 640 px and narrower. At 720 px the table keeps horizontal scrolling.
+- **Wizard** (redesign 3.6):
+  1. "Step n of N" and the title (20/28);
+  2. the copy-value block (mono 14/20, never truncated);
+  3. the prose;
+  4. a sticky 44 px bar: Previous, status text, Continue.
+
+**Detail.**
+
+- The title is the setup label (24/32).
+- A definition list shows Cloud, AWS account (mono), State and Next step.
+- An answer summary follows, one row per path step. Implicit steps begin with "Fact:", and asked steps have a "Change" link.
+- Actions: "Continue setup" (primary), "Copy setup link for a colleague" and "Retire".
+- **Viewers without `administer_installation`:** the line "You can view this setup. Changing it needs Workspace administration task access." appears under the title. No edit control is shown, and the account ID is masked.
+
+# 2. Wizard steps (AWS)
+
+The order follows the rules, with screen steps W3 and W4 after the payer branch (redesign 2.2 steps 3–4).
+
+Every option is a radio row:
+
+- at least 44 px high, with a 16/24 label and a neutral 1 px divider;
+- the selection is shown by the radio and weight 600, never by a coloured outline;
+- **nothing is preselected unless it was answered or detected.**
+
+**W0, start.**
+
+- AWS is the only cloud, so it is shown as the fact "Cloud: AWS".
+- The Name field takes 1–80 characters and is prefilled with "AWS".
+- "Start" sends `setup_start`.
+
+**W1, `aws.payer`.**
+
+- Options: `direct`, `resell` and `partner_bills_us`.
+- `partner_bills_us` leads to W12.
+
+**W2, `aws.resale`** (shown on the resell branch only). Options: `transfer` and `conductor`.
+
+**W3, who does the AWS steps** (screen step, not stored).
+
+- "I'll do them" is the primary action. "Copy setup link for a colleague" sits beside it.
+- The note reads: "They must be a member of this workspace with the Administrator role." It includes an "Invite a member" link to M01.
+- Copying announces "Link copied". The link carries only the setup route: no account ID and no secret.
+- When the setup is resumed, W3 counts as done once the account ID or any later answer exists.
+
+**W4, the account ID** (value `aws_account_id`).
+
+- **Field.** Label: "AWS account ID". Help: "12 digits. Find it in the account menu at the top right of the AWS console." Where the ID sits in the console is an inference, checked against AWS documentation during the build.
+- **Input.** `inputmode="numeric"`, mono, 14ch wide, `dir="ltr"`.
+- **Paste and blur.**
+  - Spaces and hyphens are stripped.
+  - If the text contains `arn:aws:…::NNNNNNNNNNNN:`, the 12 digits are taken from it.
+  - Otherwise a single run of 12 digits is taken.
+  - Taking the ID from pasted text is said inline: "Account ID taken from the pasted text."
+- **Error.** "Enter the 12-digit account ID, for example 123456789012." It is shown inline, with `aria-invalid` and `aria-describedby`.
+- **Saving and masking.** The value is saved through `setup_answer` `values`. It is shown in full only to holders of `administer_installation`, and as `••9012` to everyone else.
+
+**W5, `aws.kind`** (confirm mode).
+
+- With no fact, the question is asked with all three options: standalone, management and member.
+- From step 1, a detected value is preselected with the line "Detected in AWS: {value}. Change it if this is wrong."
+
+**W6, `aws.scope`.**
+
+- `organization` is enabled only for a management account or a billing transfer. `account` is always enabled. `billing_group` is enabled only for Billing Conductor or a billing transfer.
+- **Disabled options** stay visible: `aria-disabled="true"`, focusable and muted. The reason and the alternative copy appear under the label and are referenced by `aria-describedby`.
+- **A single enabled option** is answered implicitly, with no screen. The summary shows "Fact: This account only". For a member account it adds: "A member account's data starts from the date it joined the organization."
+- **`billing_group`** carries the text tag "Not verified in AWS documentation" and leads to W12.
+
+**W7, `aws.basis`.**
+
+- Always implicit "Billed", with no screen.
+- The summary shows "Fact: Billed: the prices AWS charges". A "Why only this?" disclosure holds the pro-forma reason and alternative.
+
+**W8, `aws.destination`.** Options: `new_bucket` (recommended) and `existing_bucket`, with the warning that the bucket policy is overwritten. Nothing is preselected.
+
+**W9, `aws.kms`** (shown after `existing_bucket` only). Options: `sse_s3` and `kms_cmk`. `kms_cmk` carries "Not verified" and leads to `aws.billed_kms`.
+
+**W10, recipe.**
+
+1. "Sign in to the AWS account ending ••9012 before you start." The full ID, in mono, has a Copy button.
+2. **Setup stack (R2c).** There is no template or quick-create URL until step 1. The section reads: "The setup stack becomes available in a later release. Nothing has been created in your AWS account." No button is shown.
+3. **Data export.** The path "Billing and Cost Management → Data Exports → Create" is LTR-isolated, followed by the settings:
+   - FOCUS 1.2 with AWS columns;
+   - gzip – text/csv;
+   - Create new data export file;
+   - us-east-1;
+   - at most 2 exports per table.
+
+   With a new bucket this section is headed "What you will do in AWS" until step 1, because the bucket comes from the stack.
+4. **Key policy** (`billed_kms` only). The section shows the alternative copy, because the guide has no console label.
+
+Every guide step has a "Not seeing this?" disclosure, holding the check date ("Labels checked 2026-12-07"), the alternative and the source link. When `ko` or `ar` is null, the English label is shown with "AWS console label in English."
+
+**W11, checking access.**
+
+- **R2c.** It reads: "Checking access is not available yet. We have not contacted AWS." There is no polling, no "Last checked", no "Check now" and no Continue.
+- **Step 1 (specified now).**
+  - The step reads "Waiting for you to finish in AWS".
+  - It checks every 15 s for 30 min, then every hour, and always shows "Last checked HH:MM" and "Check now".
+  - On success, a live region announces it, the title becomes "Access confirmed · Cloud billing data" and Continue appears. Focus and scroll do not move.
+
+**W12, not supported** (`aws.bill_source`, `aws.group_pro_forma`).
+
+- The heading is "This setup can't be connected", followed by the reason and the alternative.
+- Actions: "Change answer", which returns to the question that led here, and "Retire this setup".
+
+**W13, conflict** (`aws.kind_conflict`; reachable from step 1 and tested by seeding the store).
+
+- "You chose: …" and "AWS reports: …" are shown side by side.
+- Actions: "Use the AWS value" (primary, `use_detected`) and "Go back and choose again" (`go_back`), with the impact line from `invalidated`.
+
+**Changing an earlier answer.**
+
+- `rules.ts` evaluates the candidate answer locally and shows "Changes 2 later answers: …" before the user continues.
+- A change to N in "Step n of N" is announced.
+
+**Resume.**
+
+- The wizard opens at `evaluation.current`, or at the outcome screen.
+- If the payer question is answered but there is no account ID, it opens at W4.
+- `rules_changed` shows "The setup questions changed; {n} answers need choosing again."
+
+# 3. Hub table
+
+- **Columns:** Name (the row header, a link), Cloud, Scope, State, Next step, Created.
+- **States that are real in R2c:**
+  - Choosing setup options (open, with a current question);
+  - Ready for AWS steps (a recipe was reached);
+  - Not supported;
+  - Retired.
+- **Possible but not reachable in R2c:** Needs your choice (a conflict).
+- **States from step 1 on:** Waiting for access, Access confirmed, Waiting for first export, Importing, Receiving data and Needs attention. They are not shown and are not offered as filters.
+- **Before step 1:** Last delivery and the period selector are left out. One notice sits above the table: "Cloud data is not read yet. Setups save your choices only; no cloud is contacted."
+- **Next step** names the action only. The person is added when hand-off records exist (D3).
+- **Empty state:** "No cloud connections yet.", one sentence of purpose, and "Connect a cloud".
+- **Errors:**
+  - access denied: the shared denied state;
+  - 503: "Setups can't be loaded or saved right now." with "Try again". The last saved answers stay, and a failed save stays visible;
+  - `approval_stale`: "This setup changed in another window." with "Load latest";
+  - 404: "This setup doesn't exist or isn't in this workspace."
+- **Paging:** 50 at a time, ordered by ID. The line reads "50 shown; more may exist" with "Show more", or "{n} shown; end of list".
+
+# 4. Interaction details
+
+- **Focus.**
+  - A step change moves focus to the step `h2` (`tabindex="-1"`).
+  - A validation error moves it to the first invalid field.
+  - A save sets `aria-busy` on Continue without moving focus.
+- **Radio groups and the step list.**
+  - Radio groups use the arrow keys, and disabled radios stay reachable.
+  - In the step list, the current step is shown by weight and `aria-current="step"`. Answered steps are links; future steps are text.
+- **Live regions.**
+  - One polite live region per screen, for "Copied", the step count, "Saved" and failed saves.
+  - Errors use `role="alert"`.
+- **Copy buttons.** At least 44 px, or 36 px in a row with a fine pointer. The accessible name is "Copy AWS account ID". The full value always sits beside the button.
+- **Arabic.**
+  - These are LTR-isolated with `<bdi dir="ltr">`: account IDs, ARNs, AWS labels and paths, product names and dates.
+  - These are mono 14/20: account IDs, the setup ID, export settings and the region.
+- **External links.** They open in a new window with `rel="noopener"` and the visible suffix "(opens in a new window)".
+
+# 5. External references
+
+- **Hub states:** Vantage Importing → Stable with "Run Checks"; DoiT "Healthy"; AWS Data Exports Healthy/Unhealthy. All [D], from references.md section 1.
+- **Wizard flow:** CloudZero automated setup; Vantage connecting_aws; DoiT link-account; the AWS quick-create URL. All [D].
+- **Not researched:**
+  - GOV.UK question pages and check-answers;
+  - side-panel detail patterns;
+  - copy-button and hand-off-link conventions;
+  - where the account ID sits in the AWS console.
+
+  The build researches these before the visual review.
+
+# 6. Copy and terminology for technical-writing review
+
+- **New copy.**
+  - Wizard chrome: "Step n of N", step names, Continue and Previous.
+  - W3: the hand-off and the Administrator-role note.
+  - W4: the label, help, error and extraction text.
+  - The wrong-account warning.
+  - Not-supported, conflict, impact and rules-changed text.
+  - Hub states, the empty state, the error states and the "not available yet" lines.
+  - The member-account start date, the export quota, us-east-1, and the notes on FOCUS 1.2, gzip and "Create new".
+- **Glossary terms (KO and AR):**
+  - billing transfer, billing group, pro forma, billing view, "Receiving data";
+  - "setup" against "connection";
+  - "Workspace administration" against the membership role Administrator;
+  - whether S01's Korean title changes.
+- **Existing copy.** The `setup/copy.ts` copy is an AI draft that still needs native KO and AR review.
+
+# 7. Interaction count (R2c only)
+
+The case: AWS, paid directly, a standalone account, "I'll do them", and a new bucket.
+
+| Step | Interactions |
+| --- | --- |
+| Connect a cloud | 1 |
+| Start | 1 |
+| Payer | 2 |
+| I'll do them | 1 |
+| Account ID (paste and Continue) | 2 |
+| Kind | 2 |
+| Scope and basis | 0 (implicit) |
+| Destination | 2 |
+| **Total** | **11, with 1 typed field** |
+
+Variations:
+
+- A management account adds 2, because scope is asked.
+- Resale through a billing transfer adds 4.
+- Once step 1 detects the kind, the total drops to 9 (redesign 4.2).
+
+# 8. What R2c must not do
+
+- No cloud, STS, S3 or console call, no polling and no template URL.
+- No access, detection, "Last checked" or "Receiving data" state shown as real, and no simulated success.
+- No preselection unless the answer was given or detected.
+- No account ID or label in logs, errors, URLs, `localStorage` or the hand-off link.
+- No external ID, because none exists before step 1.
+- No coloured borders, no accent strips, and no stretched controls on desktop.
+
+# 9. Residuals
+
+- The hand-off record (who copied the link and when) is deferred (D3).
+- Members without the Administrator role cannot open a setup (Q-R4).
+- There is no render comparison until the build. The owner performs screen verification.
+
+# 10. Review class and owned files
+
+- **Review:**
+  - ui-designer design review of this document, before code;
+  - security and tenant review of the masking, the hand-off link and the D2 read change;
+  - technical-writing review of the copy.
+- **Owned files:**
+  - `apps/console/src/modules/onboarding/` (the S01 connections tab section, new `setup/` screens, routes, `screens.json` entries and copy), retiring `store.ts` and `profiles.ts` AWS fields where the wizard replaces them;
+  - in `apps/api/server/setupcmds.go`, the `scope` list field only;
+  - `docs/ui/screen-binding-register.md` (the S01 block);
+  - this document.
+
+# 11. Review record
+
+Not yet reviewed.

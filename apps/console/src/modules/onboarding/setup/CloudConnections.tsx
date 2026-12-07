@@ -41,7 +41,7 @@ export const wizardItems = [
   "S01:wizard:review",
 ];
 
-const origin = () => (typeof location === "undefined" ? "http://localhost" : location.origin);
+const origin = () => (typeof location === "undefined" ? "http://localhost/" : location.origin + location.pathname);
 const go = (params: URLSearchParams, path: string, extra: Record<string, string> = {}) => {
   if (typeof location !== "undefined") location.hash = cloudHref(params, path, extra);
 };
@@ -101,11 +101,22 @@ function Pending({ l, problem, onRetry, back }: { l: Locale; problem: ReturnType
 function DetailPanel({ l, id, params, client, say, onClose, onChanged }: { l: Locale; id: string; params: URLSearchParams; client: SetupClient; say: Say; onClose: () => void; onChanged: () => void }) {
   const { loaded, reload, refresh } = useSetup(client, id);
   const { saving, run, clear } = useSave(client);
+  const last = useRef<{ change: Change; revision: string } | null>(null);
   useEffect(() => {
     if (loaded.status === "ready") focusLater("cloud-detail-title");
   }, [id, loaded.status]);
   if (loaded.status !== "ready") return <Pending l={l} problem={loaded.status === "error" ? loaded.problem : null} onRetry={reload} back={cloudHref(params, hubPath)} />;
   const detail = loaded.detail;
+  const retire = (change: Change, revision: string) => {
+    last.current = { change, revision };
+    void run(change, revision).then(async (done) => {
+      if (!done) return;
+      last.current = null;
+      await refresh();
+      onChanged();
+      say(t(l, "retire.done"));
+    });
+  };
   return (
     <DetailView
       l={l}
@@ -120,14 +131,8 @@ function DetailPanel({ l, id, params, client, say, onClose, onChanged }: { l: Lo
         clear();
         reload();
       }}
-      onRetire={() =>
-        void run({ kind: "retire", id, seq: detail.seq }, detail.revision).then(async (done) => {
-          if (!done) return;
-          await refresh();
-          onChanged();
-          say(t(l, "retire.done"));
-        })
-      }
+      onRetire={() => retire({ kind: "retire", id, seq: detail.seq }, detail.revision)}
+      onRetry={() => last.current && retire(last.current.change, last.current.revision)}
     />
   );
 }
@@ -136,6 +141,7 @@ function WizardRoute({ l, id, params, client, live, say }: { l: Locale; id: stri
   const { loaded, reload, refresh } = useSetup(client, id);
   const { saving, run, clear } = useSave(client);
   const [whoDone, setWhoDone] = useState(false);
+  const last = useRef<{ change: Change; revision: string; after: () => void } | null>(null);
   if (loaded.status !== "ready") return <Pending l={l} problem={loaded.status === "error" ? loaded.problem : null} onRetry={reload} back={cloudHref(params, hubPath)} />;
   const detail = loaded.detail;
   if (detail.valuesMasked)
@@ -145,16 +151,16 @@ function WizardRoute({ l, id, params, client, live, say }: { l: Locale; id: stri
         <LiveRegion message={live} />
       </div>
     );
-  const save = (change: Change, after: () => void) =>
-    void run(change, detail.revision).then(async (done) => {
-      if (!done) {
-        say(t(l, "err.notSaved"));
-        return;
-      }
+  const save = (change: Change, after: () => void, revision = detail.revision) => {
+    last.current = { change, revision, after };
+    void run(change, revision).then(async (done) => {
+      if (!done) return;
+      last.current = null;
       await refresh();
       say(t(l, "wiz.saved"));
       after();
     });
+  };
   return (
     <WizardView
       l={l}
@@ -182,12 +188,15 @@ function WizardRoute({ l, id, params, client, live, say }: { l: Locale; id: stri
           clear();
           reload();
         },
+        onRetry: () => {
+          if (last.current) save(last.current.change, last.current.after, last.current.revision);
+        },
       }}
     />
   );
 }
 
-function StartRoute({ l, params, client, live, say }: { l: Locale; params: URLSearchParams; client: SetupClient; live: string; say: Say }) {
+function StartRoute({ l, params, client, live }: { l: Locale; params: URLSearchParams; client: SetupClient; live: string }) {
   const { saving, run } = useSave(client);
   const [revisionProblem, setRevisionProblem] = useState<ReturnType<typeof problemOf> | null>(null);
   const start = async (label: string) => {
@@ -200,10 +209,7 @@ function StartRoute({ l, params, client, live, say }: { l: Locale; params: URLSe
       return;
     }
     const fields = await run({ kind: "start", cloud: "aws", label }, revision);
-    if (!fields) {
-      say(t(l, "err.notSaved"));
-      return;
-    }
+    if (!fields) return;
     if (fields.setup) go(params, wizardRoute(fields.setup));
   };
   return <StartView l={l} params={params} saving={revisionProblem ? { busy: false, problem: revisionProblem } : saving} live={live} onStart={(label) => void start(label)} />;
@@ -230,7 +236,7 @@ export default function CloudConnections({ l, route, params, onState, existing }
     }
   }, [selected]);
   if (route?.kind === "wizard") return <WizardRoute l={l} id={route.id} params={params} client={client} live={live} say={say} />;
-  if (route?.kind === "new") return <StartRoute l={l} params={params} client={client} live={live} say={say} />;
+  if (route?.kind === "new") return <StartRoute l={l} params={params} client={client} live={live} />;
   const close = () => go(params, hubPath);
   return (
     <div className="cloud-area">

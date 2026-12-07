@@ -48,7 +48,7 @@ const copy = {
   "next.conflict": ["Choose which account kind to use", "사용할 계정 유형을 선택하세요", "اختر نوع الحساب الذي تستخدمه"],
   "next.unknown": ["Open the setup", "설정 열기", "افتح الإعداد"],
   "scope.none": ["Not chosen yet", "아직 선택 안 함", "لم يُختر بعد"],
-  "scope.unavailable": ["Not shown in this list", "이 목록에 표시되지 않음", "غير معروض في هذه القائمة"],
+  "scope.unavailable": ["Open the setup to see its scope", "범위는 설정을 열어 확인하세요", "افتح الإعداد لترى نطاقه"],
   "cloud.aws": ["AWS", "AWS", "AWS"],
   "paging.more": ["{n} shown; more may exist", "{n}개 표시, 더 있을 수 있음", "عُرض {n}؛ قد يوجد المزيد"],
   "paging.end": ["{n} shown; end of list", "{n}개 표시, 목록 끝", "عُرض {n}؛ نهاية القائمة"],
@@ -161,9 +161,9 @@ const copy = {
   "start.cloud": ["Cloud", "클라우드", "السحابة"],
   "start.name": ["Name", "이름", "الاسم"],
   "start.nameHelp": [
-    "1 to 80 characters. Shown in the connections list",
-    "1~80자. 연결 목록에 표시됩니다",
-    "من 1 إلى 80 حرفًا. يظهر في قائمة الاتصالات",
+    "1 to 80 characters. Shown in the connections list.",
+    "1~80자. 연결 목록에 표시됩니다.",
+    "من 1 إلى 80 حرفًا. يظهر في قائمة الاتصالات.",
   ],
   "start.start": ["Start", "시작", "ابدأ"],
   "start.nameLength": ["Enter a name of 1 to 80 characters.", "1~80자로 이름을 입력하세요.", "أدخل اسمًا من 1 إلى 80 حرفًا."],
@@ -175,7 +175,7 @@ const copy = {
   "who.title": ["Who will do the steps in AWS?", "AWS 단계는 누가 진행하나요?", "من سينفذ الخطوات في AWS؟"],
   "who.me": ["I'll do them", "제가 진행합니다", "سأنفذها بنفسي"],
   "who.note": [
-    "They need the Administrator role and Workspace administration task access to continue; with the Administrator role and a data task access they can read the AWS steps.",
+    "They need the Administrator role and Workspace administration task access to continue; with the Administrator role and access to a data task they can read the AWS steps.",
     "이어서 진행하려면 관리자 역할과 업무 공간 관리 작업 권한이 필요합니다. 관리자 역할과 데이터 작업 권한이 있으면 AWS 단계를 읽을 수 있습니다.",
     "يحتاج الزميل إلى دور المسؤول وصلاحية مهمة إدارة مساحة العمل للمتابعة؛ ومع دور المسؤول وصلاحية مهمة بيانات يمكنه قراءة خطوات AWS.",
   ],
@@ -183,9 +183,9 @@ const copy = {
   "who.access": ["Give task access", "작업 권한 부여", "منح صلاحية مهمة"],
   "who.link": ["Setup link", "설정 링크", "رابط الإعداد"],
   "account.help": [
-    "12 digits. Open the account menu at the top right of the AWS console; the number is next to Account",
-    "12자리 숫자. AWS 콘솔 오른쪽 위의 계정 메뉴를 열면 Account 옆에 번호가 있습니다",
-    "12 رقمًا. افتح قائمة الحساب أعلى يمين وحدة تحكم AWS؛ يظهر الرقم بجانب Account",
+    "12 digits. Open the account menu at the top right of the AWS console; the number is next to Account.",
+    "12자리 숫자. AWS 콘솔 오른쪽 위의 계정 메뉴를 열면 Account 옆에 번호가 있습니다.",
+    "12 رقمًا. افتح قائمة الحساب أعلى يمين وحدة تحكم AWS؛ يظهر الرقم بجانب Account.",
   ],
   "account.taken": ["Account ID taken from the pasted text.", "붙여 넣은 텍스트에서 계정 ID를 가져왔습니다.", "أُخذ معرّف الحساب من النص الملصق."],
   "account.error": [

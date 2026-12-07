@@ -35,6 +35,7 @@ export type WizardActions = {
   onExit: (exit: "use_detected" | "go_back") => void;
   onRetire: () => void;
   onReload: () => void;
+  onRetry: () => void;
 };
 
 export type WizardProps = {
@@ -121,7 +122,12 @@ function QuestionBody({ l, detail, entry, saving, onAnswer, bar }: { l: Locale; 
     onAnswer(question, selected);
   };
   return (
-    <>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
       <DetectedLine l={l} cloud={detail.cloud} question={question} facts={detail.facts} />
       <OptionList
         l={l}
@@ -142,11 +148,11 @@ function QuestionBody({ l, detail, entry, saving, onAnswer, bar }: { l: Locale; 
       )}
       <ChangeLine l={l} cloud={detail.cloud} changes={changes} />
       {bar(
-        <button type="button" className="primary" aria-busy={saving.busy || undefined} aria-disabled={saving.busy || undefined} onClick={submit}>
+        <button type="submit" className="primary" aria-busy={saving.busy || undefined}>
           {t(l, "wiz.continue")}
         </button>,
       )}
-    </>
+    </form>
   );
 }
 
@@ -158,22 +164,19 @@ function AccountBody({ l, detail, saving, onAccount, bar }: { l: Locale; detail:
     return () => clearTimeout(timer);
   }, []);
   return (
-    <>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!saving.busy && draft.check()) onAccount(draft.value);
+      }}
+    >
       <AccountField l={l} value={draft.value} onValue={draft.set} invalid={draft.invalid} taken={draft.taken} inputRef={draft.ref} />
       {bar(
-        <button
-          type="button"
-          className="primary"
-          aria-busy={saving.busy || undefined}
-          aria-disabled={saving.busy || undefined}
-          onClick={() => {
-            if (!saving.busy && draft.check()) onAccount(draft.value);
-          }}
-        >
+        <button type="submit" className="primary" aria-busy={saving.busy || undefined}>
           {t(l, "wiz.continue")}
         </button>,
       )}
-    </>
+    </form>
   );
 }
 
@@ -181,6 +184,7 @@ function UnsupportedBody({ l, detail, params, onRetire }: { l: Locale; detail: S
   const outcome = outcomeOf(detail.evaluation?.next && "outcome" in detail.evaluation.next ? detail.evaluation.next.outcome : null);
   const source = unsupportedSource(detail.evaluation);
   const [asking, setAsking] = useState(false);
+  const retire = useRef<HTMLButtonElement>(null);
   if (!outcome || !("not_supported" in outcome)) return null;
   return (
     <>
@@ -190,11 +194,20 @@ function UnsupportedBody({ l, detail, params, onRetire }: { l: Locale; detail: S
       </p>
       <div className="cloud-actions">
         {source && <a href={cloudHref(params, wizardRoute(detail.id), { step: source.split(".").slice(1).join("_") })}>{t(l, "unsupported.change")}</a>}
-        <button type="button" onClick={() => setAsking(true)}>
+        <button type="button" ref={retire} onClick={() => setAsking(true)}>
           {t(l, "unsupported.retire")}
         </button>
       </div>
-      {asking && <RetireConfirm l={l} onConfirm={onRetire} onCancel={() => setAsking(false)} />}
+      {asking && (
+        <RetireConfirm
+          l={l}
+          onConfirm={onRetire}
+          onCancel={() => {
+            setAsking(false);
+            retire.current?.focus();
+          }}
+        />
+      )}
     </>
   );
 }
@@ -329,7 +342,6 @@ export function WizardView({ l, detail, params, requested, whoDone, origin, savi
         <a href={hub}>{t(l, "hub.back")}</a>
       </p>
       <header className="cloud-wiz-head">
-        <p className="cloud-step-of">{t(l, "wiz.stepOf", { n, total })}</p>
         <p className="cloud-wiz-label">
           <bdi>{detail.label}</bdi>
         </p>
@@ -339,15 +351,16 @@ export function WizardView({ l, detail, params, requested, whoDone, origin, savi
         <nav className="cloud-steps" aria-label={t(l, "wiz.steps")}>
           <StepList l={l} detail={detail} entries={entries} params={params} />
         </nav>
-        <details className="cloud-steps-more">
-          <summary>{t(l, "wiz.allSteps")}</summary>
-          <StepList l={l} detail={detail} entries={entries} params={params} />
-        </details>
         <section className="cloud-wiz-main" aria-labelledby="cloud-step-title" aria-busy={saving.busy || undefined}>
+          <p className="cloud-step-of">{t(l, "wiz.stepOf", { n, total })}</p>
           <h2 id="cloud-step-title" tabIndex={-1}>
             {titleOf(l, detail.cloud, entry)}
           </h2>
-          {saving.problem && <ProblemNote l={l} problem={saving.problem} saving onReload={actions.onReload} onRetry={actions.onReload} />}
+          <details className="cloud-steps-more">
+            <summary>{t(l, "wiz.allSteps")}</summary>
+            <StepList l={l} detail={detail} entries={entries} params={params} />
+          </details>
+          {saving.problem && <ProblemNote l={l} problem={saving.problem} saving onReload={actions.onReload} onRetry={actions.onRetry} />}
           {body}
         </section>
         <aside className="cloud-context" aria-labelledby="cloud-context-title">

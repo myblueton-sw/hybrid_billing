@@ -29,7 +29,7 @@ The visual design lead (ui-designer role) drafted this specification on 2026-12-
 - **D2b, masked account in the list.** The list read also gains `account_last4`, always masked (`••9012`) whatever the caller's rights, marked `x-additive` and `x-masking`. `scope` comes from the same evaluation as the detail read, so it follows `rules_changed` and is null when the cloud was removed or the scope is not yet determined.
 - **D5, labels.** A label containing a run of 12 or more digits is refused, inline at W0 and on the server (`validLabel`), so a name like "Prod 123456789012" cannot defeat masking.
 - **D3, the hand-off record.** Not stored; no precedent records the recipient (references R4). The hand-off is a copied URL with no record, and "who copied the link and when" (redesign 3.7) is deferred. This is a residual (section 9).
-- **D4, membership note.** The R2b read needs the Administrator membership role plus an installation right; changing a setup also needs `administer_installation`. The hand-off note says: "They need the Administrator role and Workspace administration task access to continue; with the Administrator role and a data task access they can read the AWS steps."
+- **D4, membership note.** The R2b read needs the Administrator membership role plus an installation right; changing a setup also needs `administer_installation`. The hand-off note says: "They need the Administrator role and Workspace administration task access to continue; with the Administrator role and access to a data task they can read the AWS steps."
 - **Mask format.** The display mask is `••9012`, as in redesign 3.7. design.md 5.6 keeps the log rule (no ID in logs).
 
 # 1. Screen inventory and layout
@@ -54,17 +54,17 @@ S01 keeps its ID, route `/connections`, tabs and the Python local-connection con
 - Prose is at most 72ch (60ch in Arabic), and so is the option list.
 - Buttons size to their label, at least 120 px wide. They stretch only in the sticky bar in the one-column layout.
 
-**Pane ≥ 1200 px** (a viewport of about 1450 px or wider).
+**Pane ≥ 1200 px** (a viewport of about 1510 px or wider; three wizard columns start there).
 
 - **Hub:** a full-width `.data-table`. Selecting a row opens the detail in a 400 px panel at the inline end, with a 1 px neutral border on its start side only. Opening moves focus to the panel heading; Escape and the close control return focus to the row link; the panel state is in the URL (`/connections/cloud/{id}`).
 - **Wizard:** three columns, 32 px apart: a 240 px step list, the question area (`minmax(0,1fr)`, at least 560 px), and a 320 px "In AWS" context column.
 
-**Pane 880–1199 px** (about 1090–1450 px viewports, and 1280 px).
+**Pane 880–1199 px** (about 1150–1510 px viewports, and 1280 px).
 
 - **Hub:** no side panel; the detail is its own view, with "Back to connections".
 - **Wizard:** a header with "Step n of N" and the title (18/24, 600), then two columns: the question and a 320 px context column. The step list moves into an "All steps" disclosure.
 
-**Pane < 880 px** (1024 px viewports and narrower).
+**Pane < 880 px** (about 1150 px viewports and narrower, including 1024 px).
 
 - **Hub:** the table scrolls horizontally inside `.table-wrap`, with Name and Cloud first; `.row-list` at a pane of 640 px or narrower.
 - **Wizard** (redesign 3.6), one column, verified at 640 × 800 and 720 × 900 viewports including the header:
@@ -111,7 +111,7 @@ Every option is a radio row:
 
 - "I'll do them" is the primary action. "Copy setup link for a colleague" sits beside it.
 - The note is the D4 text, with an "Invite a member" link to M01 and a "Give task access" link to M03.
-- Copying announces "Link copied". The link is **built**, not copied from `location.href`: origin plus `#/connections/cloud/{id}/setup?step={key}` only. A test asserts it has no other parameter and no run of 12 digits. The hub uses no `scope` query parameter, because `App.tsx:125` already reads `scope`.
+- Copying announces "Link copied". The link is **built**, not copied from `location.href`: the page origin and path (kept for sub-path hosting), the search `?service=api` that opens service mode, and `#/connections/cloud/{id}/setup?step={key}`. No other parameter is added. A test asserts that the search is exactly `service=api`, that the hash carries only `step`, and that the link has no run of 12 digits. The hub uses no `scope` query parameter, because `App.tsx:125` already reads `scope`.
 - When the setup is resumed, W3 counts as done once the account ID or any later answer exists.
 
 **W4, the account ID** (value `aws_account_id`).
@@ -153,7 +153,7 @@ Every option is a radio row:
 
 1. "Sign in to the AWS account ending ••9012 before you start." For `administer_installation` holders the full ID, in mono, has a Copy button. When the server returns the value masked, only `••9012` is shown, with no Copy button. The display always comes from the server's value; the client never masks or unmasks.
 2. **Setup stack (R2c).** There is no template or quick-create URL until step 1. The section reads: "The setup stack is not available yet. We have not created anything in your AWS account." No button is shown.
-3. **Data export.** The path "Billing and Cost Management → Data Exports → Create export" is LTR-isolated, followed by the settings [D, references R6]:
+3. **Data export.** The path label comes from the dated guide file (`csp-guides.json`, "Billing and Cost Management → Data Exports → Create") and is LTR-isolated, followed by the settings [D, references R6]:
    - Export type: Standard data export;
    - FOCUS 1.2 with AWS columns;
    - gzip – text/csv;
@@ -233,7 +233,7 @@ Every guide step has a "Not seeing this?" disclosure, holding the check date ("L
   - One polite live region per screen, for "Copied", the step count, "Saved" and failed saves.
   - Errors use `role="alert"`.
 - **Copy buttons** (references R3). Success and failure are announced only after the clipboard write resolves, and the live region is cleared after about 2 s. At least 44 px, or 36 px in a row with a fine pointer. The accessible name is "Copy AWS account ID". The full value always sits beside the button.
-- **Disabled contrast.** Muted `aria-disabled` labels and their reasons use `--text-secondary` and must meet 4.5:1; rows grow rather than clip in Arabic.
+- **Disabled contrast.** Muted `aria-disabled` labels and their reasons use `--text-muted` (6.3:1) and must meet 4.5:1; rows grow rather than clip in Arabic.
 - **Arabic.**
   - "Step n of N" uses Western Arabic numerals, as elsewhere in the console.
   - These are LTR-isolated with `<bdi dir="ltr">`: masked and full account IDs, ARNs, AWS labels and paths, product names and dates.
@@ -306,6 +306,7 @@ Variations:
 - The hand-off record (who copied the link and when) is deferred (D3).
 - Members without the Administrator role cannot open a setup (Q-R4).
 - There is no render comparison until the build. The owner performs screen verification.
+- LOW: at a content pane of 1200 px or wider, the lower S01 section (manual CSV or retained connections) unmounts while the detail panel is open and remounts when it closes, so it reads again.
 
 # 10. Review class and owned files
 
@@ -335,3 +336,11 @@ The build lists, before code, every item ID in `screens.json` and the screen-bin
 - **Round 1, security and tenant** (of `1fccf651` against R2b `32f48ed8`): PASS WITH CONDITIONS. Folded: M1 label digit runs (D5), M2 masked list field (D2b), L1 built hand-off link, L2 no Copy for masked IDs, L3 paste stays on the client, L4 no Web Storage, L5 `noreferrer`. The build adds tests that "Last checked" and "Detected in AWS" never render with an empty fact set, and that setup IDs and UUIDs are never sent to each other's reads.
 
   Not folded from the UI review: sending `setup_start` with the first answer (N5) — W0 stays, because the R2b contract starts a setup separately. Renaming waits for a rename command.
+
+- **Round 1 change review** (ui-designer, independent, of `d277fd0e`): PASS WITH CONDITIONS. Folded in one correction pass:
+  - the side panel is its own inline-size container; facts, answers and settings rows stack at 480 px or narrower, and export values wrap instead of truncating;
+  - "Step n of N" sits directly above the step `h2` (14/20, muted, weight 400); the `h2` is 20/28 below 880 px and 18/24/600 from 880 px; "All steps" sits below the title;
+  - Start, question steps and W4 are forms, so Enter submits; Previous in the sticky bar is 44 px high; busy buttons keep `aria-busy` without `aria-disabled`;
+  - the panel close control sits at the inline end; implicit steps in the step list show only the name and "Only option:", and "Why only this?" stays in the detail summary; the empty hub drops the repeated purpose line; Cancel on the retire confirmation returns focus to Retire; a failed save is announced once by its alert; "Try again" resends the same save with the same idempotency key; the option fieldset has `role="radiogroup"`;
+  - the hand-off link keeps the page path and `?service=api` (section 2, W3); W10 uses the dated guide label (section 2); the disabled-text token is `--text-muted` (section 4); viewport estimates gain about 64 px (section 1); the D4 note and the W4 and name help texts are corrected; the hub's missing-scope cell reads "Open the setup to see its scope";
+  - residual LOW recorded in section 9.

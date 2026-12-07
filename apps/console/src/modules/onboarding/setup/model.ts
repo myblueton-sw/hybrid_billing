@@ -129,10 +129,10 @@ export function labelProblem(label: string): LabelProblem {
   return "";
 }
 
-export function handoffLink(origin: string, id: string, step: string): string {
+export function handoffLink(page: string, id: string, step: string): string {
   if (!setupIdPattern.test(id) || !/^[a-z][a-z_]*$/.test(step)) return "";
-  const base = new URL(origin);
-  return `${base.origin}/?service=api#/connections/cloud/${id}/setup?${new URLSearchParams({ step })}`;
+  const base = new URL(page);
+  return `${base.origin}${base.pathname}?service=api#/connections/cloud/${id}/setup?${new URLSearchParams({ step })}`;
 }
 
 export function cloudHref(params: URLSearchParams, path: string, extra: Record<string, string> = {}): string {

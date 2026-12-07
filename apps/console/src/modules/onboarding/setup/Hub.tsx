@@ -28,7 +28,7 @@ export function HubView({ l, data, params, selected, onMore, onRetry }: { l: Loc
         <h2 id="cloud-hub-title">{t(l, "hub.title")}</h2>
         {data.status === "ready" && data.rows.length > 0 && connect}
       </header>
-      <p className="cloud-prose">{t(l, "hub.purpose")}</p>
+      {!(data.status === "ready" && data.rows.length === 0) && <p className="cloud-prose">{t(l, "hub.purpose")}</p>}
       <p className="cloud-notice">{t(l, "hub.notice")}</p>
       {loading && <p role="status">{t(l, "hub.loading")}</p>}
       {data.status === "error" && data.problem === "signedOut" && <SignedOut l={l} headingLevel={3} />}

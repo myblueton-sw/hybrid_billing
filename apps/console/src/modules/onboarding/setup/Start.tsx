@@ -32,7 +32,15 @@ export function StartView({ l, params, saving, live, onStart, initial = defaultL
       <p className="cloud-back">
         <a href={cloudHref(params, hubPath)}>{t(l, "hub.back")}</a>
       </p>
-      <section className="cloud-wiz-main" aria-labelledby="cloud-step-title" aria-busy={saving.busy || undefined}>
+      <form
+        className="cloud-wiz-main"
+        aria-labelledby="cloud-step-title"
+        aria-busy={saving.busy || undefined}
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
         <h2 id="cloud-step-title" ref={heading} tabIndex={-1}>
           {t(l, "start.title")}
         </h2>
@@ -71,11 +79,11 @@ export function StartView({ l, params, saving, live, onStart, initial = defaultL
         <div className="cloud-bar">
           <span />
           <span className="cloud-bar-status">{saving.busy ? t(l, "wiz.saving") : ""}</span>
-          <button type="button" className="primary" aria-busy={saving.busy || undefined} aria-disabled={saving.busy || undefined} onClick={submit}>
+          <button type="submit" className="primary" aria-busy={saving.busy || undefined}>
             {t(l, "start.start")}
           </button>
         </div>
-      </section>
+      </form>
       <LiveRegion message={live} />
     </div>
   );

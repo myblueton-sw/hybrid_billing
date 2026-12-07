@@ -93,10 +93,16 @@
   gap: var(--space-32);
 }
 .cloud-panel {
+  container-type: inline-size;
   min-inline-size: 0;
 }
 .cloud-panel-close {
   min-block-size: 44px;
+  margin-inline-start: auto;
+}
+.cloud-settings .cloud-mono {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .cloud-detail-title {
   font-size: var(--text-24);
@@ -150,17 +156,21 @@
 .cloud-wizard {
   padding-block-end: var(--space-16);
 }
-.cloud-wiz-head .cloud-step-of {
+.cloud-step-of {
   margin: 0;
   color: var(--text-muted);
+  font-size: var(--text-14);
+  line-height: 20px;
+  font-weight: var(--weight-regular);
 }
 .cloud-wiz-label {
   margin: 0;
   font-size: var(--text-14);
 }
 .cloud-wiz-main > h2 {
+  margin-block: var(--space-4) var(--space-12);
   font-size: var(--text-20);
-  line-height: var(--text-20-lh);
+  line-height: 28px;
   font-weight: var(--weight-strong);
 }
 .cloud-wiz-grid {
@@ -251,6 +261,12 @@
   background: var(--surface-base);
   border-block-start: 1px solid var(--border-divider);
 }
+.cloud-bar > a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 44px;
+}
 .cloud-bar-status {
   color: var(--text-muted);
 }
@@ -276,20 +292,16 @@
     grid-template-columns: minmax(0, 1fr) 320px;
     gap: var(--space-32);
   }
-  .cloud-steps-more {
-    grid-column: 1 / -1;
+  .cloud-wiz-main > h2 {
+    font-size: var(--text-18);
+    line-height: 24px;
+    font-weight: var(--weight-strong);
   }
   .cloud-context {
     display: block;
   }
   .cloud-context-more {
     display: none;
-  }
-  .cloud-wiz-head .cloud-step-of {
-    font-size: var(--text-18);
-    line-height: var(--text-24-lh);
-    font-weight: var(--weight-strong);
-    color: var(--text-body);
   }
 }
 @container (min-width: 1200px) {
@@ -335,6 +347,14 @@
   .cloud-answers > div,
   .cloud-settings > div,
   .cloud-compare > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+}
+@container (max-width: 480px) {
+  .cloud-facts > div,
+  .cloud-answers > div,
+  .cloud-settings > div {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
   }

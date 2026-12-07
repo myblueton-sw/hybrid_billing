@@ -23,12 +23,15 @@ const ev = (answers: Record<string, string>, facts: Record<string, string> = {})
 const keys = (answers: Record<string, string>, hasAccount = false, whoDone = false) =>
   wizardEntries({ cloud: "aws", evaluation: ev(answers), hasAccount, whoDone }).map((e) => `${e.key}:${e.status}${e.implicit ? ":implicit" : ""}`);
 
-test("the hand-off link is built from the origin, the setup ID and the step only", () => {
-  const link = handoffLink("https://billing.example.test:8443/some/path?scope=sample-b&lang=ko#/x", "setup-7", "account");
-  assert.equal(link, "https://billing.example.test:8443/?service=api#/connections/cloud/setup-7/setup?step=account");
-  const hash = link.slice(link.indexOf("#") + 1);
+test("the hand-off link keeps the origin and path, adds service=api and carries only the step in the hash", () => {
+  const link = handoffLink("https://billing.example.test:8443/console/?scope=sample-b&lang=ko#/x", "setup-7", "account");
+  assert.equal(link, "https://billing.example.test:8443/console/?service=api#/connections/cloud/setup-7/setup?step=account");
+  const url = new URL(link);
+  assert.equal(url.pathname, "/console/");
+  assert.deepEqual([...url.searchParams.entries()], [["service", "api"]]);
+  const hash = url.hash.slice(1);
   const query = new URLSearchParams(hash.slice(hash.indexOf("?") + 1));
-  assert.deepEqual([...query.keys()], ["step"]);
+  assert.deepEqual([...query.entries()], [["step", "account"]]);
   assert.ok(!/\d{12}/.test(link));
   assert.ok(!link.includes("scope="));
   assert.equal(handoffLink("https://billing.example.test", "123456789012", "account"), "");

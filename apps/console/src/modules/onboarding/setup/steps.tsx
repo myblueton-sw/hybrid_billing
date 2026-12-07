@@ -21,7 +21,7 @@ export function OptionList({ l, cloud, question, options, selected, onSelect, in
 }) {
   const base = `cloud-opt-${question.replace(/\./g, "-")}`;
   return (
-    <fieldset className="cloud-options" aria-invalid={invalid || undefined} aria-describedby={invalid ? "cloud-choose-error" : undefined}>
+    <fieldset className="cloud-options" role="radiogroup" aria-invalid={invalid || undefined} aria-describedby={invalid ? "cloud-choose-error" : undefined}>
       <legend className="sr-only">{questionLabel(l, cloud, question)}</legend>
       {options.map((o) => {
         const id = `${base}-${o.id}`;
@@ -190,7 +190,7 @@ export function StepListItem({ l, cloud, entry, href, facts, kindAnswer, options
     return (
       <li data-status="implicit">
         <span className="cloud-step-name">{name}</span>
-        <ImplicitText l={l} cloud={cloud} question={entry.question} answer={entry.answer} facts={facts} kindAnswer={kindAnswer} options={options} />
+        <ImplicitText l={l} cloud={cloud} question={entry.question} answer={entry.answer} facts={facts} kindAnswer={kindAnswer} options={options} compact />
       </li>
     );
   if (entry.status === "current")
@@ -219,8 +219,8 @@ export function stepName(l: Locale, cloud: string, entry: Entry): string {
   return known.includes(key) ? t(l, key as "step.payer") : entry.question ? questionLabel(l, cloud, entry.question) : entry.key;
 }
 
-export function ImplicitText({ l, cloud, question, answer, facts, kindAnswer, options }: {
-  l: Locale; cloud: string; question: string; answer: string; facts: Record<string, string>; kindAnswer: string | undefined; options: OptionState[] | null;
+export function ImplicitText({ l, cloud, question, answer, facts, kindAnswer, options, compact = false }: {
+  l: Locale; cloud: string; question: string; answer: string; facts: Record<string, string>; kindAnswer: string | undefined; options: OptionState[] | null; compact?: boolean;
 }) {
   const detected = detectedValue(cloud, question, facts);
   const blocked = (options ?? []).filter((o) => !o.enabled && o.disabled);
@@ -229,8 +229,8 @@ export function ImplicitText({ l, cloud, question, answer, facts, kindAnswer, op
       <span>
         {t(l, detected ? "detail.detected" : "detail.onlyOption")} {optionLabel(l, cloud, question, answer)}
       </span>
-      {question.endsWith(".scope") && kindAnswer === "member" && <span className="cloud-note">{t(l, "scope.member")}</span>}
-      {!detected && blocked.length > 0 && (
+      {!compact && question.endsWith(".scope") && kindAnswer === "member" && <span className="cloud-note">{t(l, "scope.member")}</span>}
+      {!compact && !detected && blocked.length > 0 && (
         <details className="cloud-why">
           <summary>{t(l, "opt.why")}</summary>
           {blocked.map((o) => (

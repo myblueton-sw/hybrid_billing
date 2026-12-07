@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Locale } from "../../../shared/types";
 import type { SetupDetail } from "./api";
 import { accountDisplay, accountValue, cloudHref, handoffLink, hubPath, hubStateOf, optionsAt, outcomeOf, stepKeyOf, wizardEntries, wizardRoute } from "./model";
@@ -23,10 +23,12 @@ export type DetailProps = {
   onClose: () => void;
   onRetire: () => void;
   onReload: () => void;
+  onRetry?: () => void;
 };
 
-export function DetailView({ l, detail, params, origin, panel, saving, say, write, onClose, onRetire, onReload }: DetailProps) {
+export function DetailView({ l, detail, params, origin, panel, saving, say, write, onClose, onRetire, onReload, onRetry = onReload }: DetailProps) {
   const [asking, setAsking] = useState(false);
+  const retire = useRef<HTMLButtonElement>(null);
   const state = hubStateOf(detail);
   const editable = !detail.valuesMasked && detail.state === "open" && !detail.cloudRemoved;
   const account = accountDisplay(detail.values[accountValue] ?? "", detail.valuesMasked);
@@ -86,14 +88,14 @@ export function DetailView({ l, detail, params, origin, panel, saving, say, writ
           </dd>
         </div>
       </dl>
-      {saving.problem && <ProblemNote l={l} problem={saving.problem} saving onReload={onReload} onRetry={onReload} />}
+      {saving.problem && <ProblemNote l={l} problem={saving.problem} saving onReload={onReload} onRetry={onRetry} />}
       {editable && (
         <div className="cloud-actions">
           <a className="cloud-primary-link" href={cloudHref(params, wizardRoute(detail.id))}>
             {t(l, "detail.continue")}
           </a>
           {link && <CopyButton l={l} value={link} name={t(l, "who.link")} text={t(l, "detail.copyLink")} say={say} success="copy.linkCopied" write={write} />}
-          <button type="button" aria-busy={saving.busy || undefined} onClick={() => setAsking(true)}>
+          <button type="button" ref={retire} aria-busy={saving.busy || undefined} onClick={() => setAsking(true)}>
             {t(l, "detail.retire")}
           </button>
         </div>
@@ -105,7 +107,10 @@ export function DetailView({ l, detail, params, origin, panel, saving, say, writ
             setAsking(false);
             onRetire();
           }}
-          onCancel={() => setAsking(false)}
+          onCancel={() => {
+            setAsking(false);
+            retire.current?.focus();
+          }}
         />
       )}
       <section className="cloud-summary" aria-labelledby="cloud-answers-title">

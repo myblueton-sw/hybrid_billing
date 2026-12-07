@@ -25,7 +25,7 @@ const params = new URLSearchParams({ lang: "en" });
 const idle = { busy: false, problem: null };
 const noop = () => undefined;
 const plain = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ");
-const actions = { onAnswer: noop, onAccount: noop, onMine: noop, onExit: noop, onRetire: noop, onReload: noop };
+const actions = { onAnswer: noop, onAccount: noop, onMine: noop, onExit: noop, onRetire: noop, onReload: noop, onRetry: noop };
 
 function detail(answers: Record<string, string>, extra: Partial<SetupDetail> = {}): SetupDetail {
   const facts = extra.facts ?? {};
@@ -86,7 +86,7 @@ test("hub rows show states, the D2b scope and masked account when present and de
   const html = renderToStaticMarkup(<HubView l="en" data={{ status: "ready", rows, next: null, more: "idle" }} params={params} selected="setup-2" onMore={noop} onRetry={noop} />);
   const text = plain(html);
   for (const s of ["Choosing setup options", "AWS steps listed", "Not supported", "Retired", "Nothing to do yet: access checks are not available"]) assert.ok(text.includes(s), s);
-  assert.ok(text.includes("Not shown in this list") && text.includes("This account only") && text.includes("Not chosen yet"));
+  assert.ok(text.includes("Open the setup to see its scope") && text.includes("This account only") && text.includes("Not chosen yet"));
   assert.ok(html.includes("••9012") && !/\d{12}/.test(html));
   assert.ok(html.includes('aria-current="true"') && html.includes('id="cloud-row-setup-2"') && html.includes('href="#/connections/cloud/setup-2?lang=en"'));
   for (const s of ["Waiting for access", "Access confirmed", "Receiving data", "Last checked", "Last delivery"]) assert.ok(!text.includes(s), s);
@@ -143,13 +143,15 @@ test("implicit steps show Only option and the step count leaves them out", () =>
     const text = plain(html);
     assert.ok(text.includes(t(l, "detail.onlyOption")), l);
     assert.equal((html.match(/data-status="implicit"/g) ?? []).length, 4, l);
-    assert.ok(text.includes(t(l, "opt.why")), l);
+    assert.ok(!text.includes(t(l, "opt.why")), l);
   }
   const en = plain(wizard(detail(direct, { values: { aws_account_id: "123456789012" } })));
   assert.ok(en.includes("Only option: This account only") && en.includes("Only option: Billed: the prices AWS charges"));
   assert.ok(en.includes("Step 5 of 7"));
-  const member = plain(wizard(detail({ ...direct, "aws.kind": "member" }, { values: { aws_account_id: "123456789012" } })));
-  assert.ok(member.includes("A member account's data starts from the date it joined the organization."));
+  const member = { ...direct, "aws.kind": "member" };
+  assert.ok(!plain(wizard(detail(member, { values: { aws_account_id: "123456789012" } }))).includes("A member account's data starts"));
+  const summary = plain(detailView(detail(member, { values: { aws_account_id: "123456789012" } })));
+  assert.ok(summary.includes("A member account's data starts from the date it joined the organization.") && summary.includes("Why only this?"));
 });
 
 test("the step list marks the current step and links only answered steps", () => {
@@ -230,4 +232,25 @@ test("screens.json lists every S01 item ID the cloud screens report", async () =
   const s01 = screens.find((s) => s.id === "S01");
   assert.deepEqual(s01?.items, [...hubItems, ...detailItems, ...wizardItems]);
   assert.equal(new Set(s01?.items).size, s01?.items?.length);
+});
+
+test("Enter submits: Start, question and account steps are forms with submit buttons and no aria-disabled", () => {
+  const start = renderToStaticMarkup(<StartView l="en" params={params} saving={{ busy: true, problem: null }} live="" onStart={noop} />);
+  assert.ok(/<form class="cloud-wiz-main"/.test(start) && /<button type="submit" class="primary" aria-busy="true">Start<\/button>/.test(start));
+  for (const [answers, step] of [[{}, null], [{ "aws.payer": "direct" }, "account"]] as const) {
+    const html = wizard(detail(answers as Record<string, string>), step, "en", true);
+    assert.ok(html.includes("<form>") && /<button type="submit" class="primary">Continue<\/button>/.test(html), String(step));
+    assert.ok(!/<button[^>]*aria-disabled/.test(html), String(step));
+  }
+  const question = wizard(detail({}));
+  assert.ok(question.includes('role="radiogroup"'));
+  const counter = question.indexOf('class="cloud-step-of"');
+  const title = question.indexOf('id="cloud-step-title"');
+  const all = question.indexOf('class="cloud-steps-more"');
+  assert.ok(question.indexOf('class="cloud-wiz-main"') < counter && counter < title && title < all);
+});
+
+test("the empty hub drops the purpose line that repeats the empty state", () => {
+  const empty = plain(renderToStaticMarkup(<HubView l="en" data={{ status: "ready", rows: [], next: null, more: "idle" }} params={params} selected={null} onMore={noop} onRetry={noop} />));
+  assert.ok(!empty.includes(t("en", "hub.purpose")) && empty.includes(t("en", "hub.emptyPurpose")));
 });

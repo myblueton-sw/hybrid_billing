@@ -235,6 +235,9 @@ func TestACloudRemovedFromTheRulesOnlyRetires(t *testing.T) {
 	if read.status != 200 || read.body["cloud_removed"] != true || read.body["evaluation"] != nil || read.body["rules_changed"] != true {
 		t.Fatalf("%s", read.raw)
 	}
+	if row := setupRow(t, f, a); row["scope"] != nil || row["cloud_removed"] != true {
+		t.Fatalf("a removed cloud's row %v", row)
+	}
 	expect(t, "answer", f.setupCommand(a, setupAnswerKind, id, map[string]string{"expected": "1", "question": "aws.payer", "option": "direct"}), 422, string(commands.InvalidStage))
 	expect(t, "exit", f.setupCommand(a, setupExitKind, id, map[string]string{"expected": "1", "exit": "go_back"}), 422, string(commands.InvalidStage))
 	expect(t, "retire", f.setupCommand(a, setupRetireKind, id, map[string]string{"expected": "1"}), 200, "")

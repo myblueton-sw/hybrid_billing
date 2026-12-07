@@ -104,6 +104,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/contracts", s.listContracts)
 	s.fxRoutes(mux)
 	s.formulaRoutes(mux)
+	mux.HandleFunc("GET /api/v1/input-reviews", s.readInputReviews)
 	mux.HandleFunc("GET /api/v1/charge-candidates", s.readChargeCandidates)
 	mux.HandleFunc("GET /api/v1/charge-candidates/{id}", s.readChargeCandidates)
 	mux.HandleFunc("GET /api/v1/financial-charges/{id}/preview", s.readChargePreview)

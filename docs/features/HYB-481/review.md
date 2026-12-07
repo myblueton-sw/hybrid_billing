@@ -147,3 +147,21 @@ sources:
   - **R4 (fixed):** `TestARestartWithDemoGrantsProvisionsTheSameRightsAgain` restarts after the validity has passed and finds the same rights.
   - **R5 (fixed):** the design is `stable`, records root's 10000 USD sample-only limit, and defines the surviving mutants M6 and M7.
 - **Open:** approving and previewing a FOCUS charge stop at sealing, a product gap outside step 8.
+
+## Step 5f: input review list and candidate binding read
+
+- **Scope:** review of commit e63da7ad on base 6c488b98: `GET /api/v1/input-reviews` and `provenance.recorded_binding` on the charge candidate detail read ([design](step5f-design.md)).
+- **Class:** independent tenant, permission and public-contract review.
+- **Outcome:** PASS (independent review).
+- **Verified:**
+  - The list uses the `input.inspect` terms (`view_cost` on the input evidence field) with the candidate read's lock and its session, CSRF, access, gate and query order. Pinned codes are 401, 403, 422 and 503.
+  - Only the session workspace's bindings are read, and a binding without a registry record is skipped.
+  - The order is newest first with ties broken by review ID. The state filter and the limit are checked, and repeated reads are byte-identical.
+  - `recorded_binding` is copied from the binding stored at capture, equals the capture receipt, and leaves the stored candidate bytes unchanged.
+  - No console, command, money, sealing or preservation file changed.
+- **Conditions:**
+  - **R1 (recorded):** root keeps `prepared_by` and `run`. Inspect already shows `decided_by` under the same right, and the console needs `run` to pick a review.
+  - **R2 (recorded):** an HTTP test from a second workspace is not possible in this harness, because a session opened for another workspace answers 401 at access. Isolation stays covered by the unit-level injection test, and the design's test list says so.
+  - **R3 (fixed):** the bound is declared as the newest 100 per filter with no cursor, and an older review stays readable by ID through inspect. OpenAPI carries `x-list-bound` and `x-list-bound-rule`.
+  - **R4 (fixed):** `compared_at`, `decided_at` and the other shared members come from `inputReviewFields`, and a test checks them against inspect.
+  - **R5 (fixed):** the OpenAPI body lists all top-level members as required.

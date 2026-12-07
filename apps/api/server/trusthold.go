@@ -465,6 +465,7 @@ var holdRoutes = map[string]holdRule{
 	"/api/v1/auth/login":                     {holdNoInvitations, "signs in to existing memberships only, so administrators can read and reduce"},
 	"/api/v1/auth/logout":                    {holdAllow, "ends a session"},
 	"/api/v1/auth/link":                      {holdAllow, "reads a link without using it"},
+	"/api/v1/demo/load":                      {holdPerCommand, "starts the demo loader, which signs in and runs every change through the command table and the upload route"},
 	"/api/v1/auth/redeem":                    {holdResetLinkOnly, "a reset link only rotates an existing credential; a set link or activation adds an account"},
 }
 

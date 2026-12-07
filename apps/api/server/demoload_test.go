@@ -1,0 +1,125 @@
+package server
+
+import (
+	"bytes"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+)
+
+func (f world) demoLoadCall(method string, a actor) reply {
+	f.t.Helper()
+	return f.do(method, demoLoadPath, "", func(r *http.Request) {
+		r.Header.Set(clientHeader, ConsoleClient)
+		if a.cookie != nil {
+			r.AddCookie(a.cookie)
+		}
+		r.Header.Set(csrfHeader, a.csrf)
+	})
+}
+
+func (f world) demoLoadSettled() demoLoadView {
+	f.t.Helper()
+	deadline := time.Now().Add(2 * time.Minute)
+	for time.Now().Before(deadline) {
+		if v := f.s.demoLoad.view(); v.State != demoLoadRunning {
+			return v
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	f.t.Fatal("the demo load did not finish")
+	return demoLoadView{}
+}
+
+func TestDemoLoadIsAbsentWithoutDemoSignIn(t *testing.T) {
+	for _, c := range []struct {
+		seed string
+		demo bool
+	}{{SeedSample, false}, {SeedNone, false}} {
+		f := setupDemo(t, c.seed, c.demo).ready()
+		var a actor
+		if c.seed == SeedSample {
+			a = f.as(AdminLogin)
+		}
+		for _, method := range []string{"GET", "POST"} {
+			f.code(t, c.seed+" "+method, f.demoLoadCall(method, a), http.StatusNotFound, string(commands.UnsupportedCommand))
+		}
+		if v := f.s.demoLoad.view(); v.State != demoLoadIdle {
+			t.Fatalf("%s started a load: %+v", c.seed, v)
+		}
+	}
+}
+
+func TestDemoLoadNeedsASignedInAdministratorWithCSRF(t *testing.T) {
+	f := setupDemo(t, SeedSample, true).demoReady()
+	f.code(t, "no session", f.demoLoadCall("POST", actor{}), http.StatusUnauthorized, string(commands.Unauthenticated))
+	admin := f.as(AdminLogin)
+	f.code(t, "wrong csrf", f.demoLoadCall("POST", actor{admin.cookie, "wrong"}), http.StatusForbidden, CodeCSRF)
+	f.code(t, "no console header", f.do("POST", demoLoadPath, "", func(r *http.Request) {
+		r.AddCookie(admin.cookie)
+		r.Header.Set(csrfHeader, admin.csrf)
+	}), http.StatusForbidden, CodeOrigin)
+	f.setPassword(MemberLogin, pw)
+	f.code(t, "a member", f.demoLoadCall("POST", f.as(MemberLogin)), http.StatusForbidden, string(commands.PermissionDenied))
+	if v := f.s.demoLoad.view(); v.State != demoLoadIdle || len(v.Steps) != 0 {
+		t.Fatalf("a refused call started a load: %+v", v)
+	}
+	if got := f.demoLoadCall("GET", admin); got.status != 200 || got.body["state"] != demoLoadIdle || got.header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("idle read %d %s", got.status, got.raw)
+	}
+}
+
+func TestDemoLoadRunsOnceThroughThePublicCommands(t *testing.T) {
+	var logs bytes.Buffer
+	f := setupDemo(t, SeedSample, true)
+	f.s.cfg.Log = slog.New(slog.NewJSONHandler(&logs, nil))
+	f.s.log = f.s.cfg.Log
+	f = f.demoReady()
+	admin := f.as(AdminLogin)
+	started := f.demoLoadCall("POST", admin)
+	if started.status != http.StatusAccepted || started.body["state"] != demoLoadRunning {
+		t.Fatalf("start %d %s", started.status, started.raw)
+	}
+	v := f.demoLoadSettled()
+	text, _ := json.Marshal(v)
+	if v.State != demoLoadDone {
+		t.Fatalf("the load ended %s", text)
+	}
+	for _, want := range []string{`"text":"cloud setup: setup-1 \"Demo billed export\", outcome aws.billed"`, `"status":"skip","text":"attribution activation`,
+		`focus-2027-01-charge requested by admin3, pending`, `"status":"done","text":"demo data: loaded for 2027-01"`} {
+		if !strings.Contains(string(text), want) {
+			t.Errorf("the steps lack %s: %s", want, text)
+		}
+	}
+	read := f.demoLoadCall("GET", f.as(Admin3Login))
+	if read.status != 200 || read.body["state"] != demoLoadDone {
+		t.Fatalf("read %d %s", read.status, read.raw)
+	}
+	again := f.demoLoadCall("POST", admin)
+	if again.status != http.StatusAccepted || again.body["state"] != demoLoadDone || again.raw != read.raw {
+		t.Fatalf("a second start %d %s", again.status, again.raw)
+	}
+	setups := f.setupRead(admin, "")
+	if !strings.Contains(setups.raw, `"total":2`) || strings.Count(logs.String(), `"msg":"demo_load_started"`) != 1 {
+		t.Fatalf("setups %s", setups.raw)
+	}
+	if _, err := f.s.chargeProducer.candidates.read(SampleWorkspace, "focus-2027-01-candidate"); err != nil {
+		t.Fatalf("the candidate: %v", err)
+	}
+	all := read.raw + logs.String()
+	for _, d := range f.demoAccounts().body["accounts"].([]any) {
+		if password := d.(map[string]any)["password"].(string); strings.Contains(all, password) {
+			t.Fatal("a demo password reached the job output or the log")
+		}
+	}
+	for _, secret := range []string{admin.csrf, admin.cookie.Value, "csrf_token", "hb_"} {
+		if strings.Contains(all, secret) {
+			t.Fatalf("the job output or the log holds %q", secret)
+		}
+	}
+}

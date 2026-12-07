@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { Locale } from "../../../shared/types";
 import { useAdminClient } from "../../../service/context";
 import { Denied, SignedOut } from "../../../shared/state-view/SignedOut";
-import { problemOf, setupClient, type Change, type SetupClient } from "./api";
+import { problemOf, setupClient, setupIdPattern, startRevision, type Change, type SetupClient, type StartMemo } from "./api";
 import { cloudHref, detailRoute, hubPath, wizardRoute } from "./model";
 import type { CloudRoute } from "./route";
 import { t } from "./screen-copy";
@@ -199,10 +199,11 @@ function WizardRoute({ l, id, params, client, live, say }: { l: Locale; id: stri
 function StartRoute({ l, params, client, live }: { l: Locale; params: URLSearchParams; client: SetupClient; live: string }) {
   const { saving, run } = useSave(client);
   const [revisionProblem, setRevisionProblem] = useState<ReturnType<typeof problemOf> | null>(null);
+  const memo = useRef<StartMemo["current"]>(null);
   const start = async (label: string) => {
     let revision: string;
     try {
-      revision = (await client.list(0)).revision;
+      revision = await startRevision(client, label, memo);
       setRevisionProblem(null);
     } catch (e) {
       setRevisionProblem(problemOf(e));
@@ -210,7 +211,8 @@ function StartRoute({ l, params, client, live }: { l: Locale; params: URLSearchP
     }
     const fields = await run({ kind: "start", cloud: "aws", label }, revision);
     if (!fields) return;
-    if (fields.setup) go(params, wizardRoute(fields.setup));
+    memo.current = null;
+    if (setupIdPattern.test(fields.setup ?? "")) go(params, wizardRoute(fields.setup));
   };
   return <StartView l={l} params={params} saving={revisionProblem ? { busy: false, problem: revisionProblem } : saving} live={live} onStart={(label) => void start(label)} />;
 }

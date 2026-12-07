@@ -208,3 +208,12 @@ export function problemOf(e: unknown): Problem {
   if (e.failure === "busy" || e.failure === "unavailable" || e.failure === "limited" || e.failure === "trust_unavailable") return "busy";
   return "other";
 }
+
+export type StartMemo = { current: { label: string; revision: string } | null };
+
+export async function startRevision(client: Pick<SetupClient, "list">, label: string, memo: StartMemo): Promise<string> {
+  if (memo.current && memo.current.label === label) return memo.current.revision;
+  const revision = (await client.list(0)).revision;
+  memo.current = { label, revision };
+  return revision;
+}

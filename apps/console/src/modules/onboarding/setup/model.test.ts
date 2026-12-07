@@ -54,6 +54,11 @@ test("a label refuses a run of 12 digits and is 1 to 80 characters", () => {
   assert.equal(labelProblem("AWS"), "");
   assert.equal(labelProblem("Prod 123456789012"), "digits");
   assert.equal(labelProblem("Prod 12345678901"), "");
+  assert.equal(labelProblem("Prod 1234 5678 9012"), "digits");
+  assert.equal(labelProblem("Prod 1234-5678-9012"), "digits");
+  assert.equal(labelProblem("Prod ١٢٣٤٥٦٧٨٩٠١٢"), "digits");
+  assert.equal(labelProblem("Prod １２３４５６７８９０１２"), "digits");
+  assert.equal(labelProblem("Prod 2024 v2"), "");
   assert.equal(labelProblem("   "), "length");
   assert.equal(labelProblem("x".repeat(80)), "");
   assert.equal(labelProblem("x".repeat(81)), "length");

@@ -125,7 +125,7 @@ export type LabelProblem = "" | "length" | "digits";
 export function labelProblem(label: string): LabelProblem {
   const trimmed = label.trim();
   if (trimmed.length < 1 || [...label].length > 80) return "length";
-  if (/\d{12}/.test(label)) return "digits";
+  if (/(?:\p{Nd}[\s-]*){11}\p{Nd}/u.test(label)) return "digits";
   return "";
 }
 

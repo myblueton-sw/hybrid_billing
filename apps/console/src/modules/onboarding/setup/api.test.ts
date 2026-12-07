@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AdminError, type Attempt, type CommandId } from "../../../service/admin";
-import { commandOf, detailOf, listPath, pageOf, problemOf, rowOf, setupClient, type Commander } from "./api";
+import { commandOf, detailOf, listPath, pageOf, problemOf, rowOf, setupClient, startRevision, type Commander, type StartMemo } from "./api";
 import { connection } from "../pages/connections/api";
 
 const uuid = "11111111-2222-3333-4444-555555555555";
@@ -125,4 +125,36 @@ test("refusals map to the screen's problems", () => {
   assert.equal(problemOf(new AdminError("stage", [], 0, "", "invalid_stage")), "stage");
   assert.equal(problemOf(new AdminError("unauthenticated")), "signedOut");
   assert.equal(problemOf(new Error("x")), "other");
+});
+
+test("a retried start reuses the first attempt's revision and idempotency key, so a lost reply cannot create a second setup", async () => {
+  const sent: { key: string; expected: string; target: string }[] = [];
+  let reads = 0;
+  let lost = true;
+  const api: Commander = {
+    async read() {
+      reads++;
+      return { revision: `r${reads}`, page: {}, setups: [] };
+    },
+    async command(_id, target, expected, _r, _values, tried) {
+      sent.push({ key: tried.key, expected, target });
+      if (lost) {
+        lost = false;
+        throw new AdminError("unavailable");
+      }
+      return { status: "ok", state: "open", job_id: "", fields: { setup: "setup-1" } };
+    },
+  };
+  const client = setupClient(api);
+  const memo: StartMemo = { current: null };
+  const change = { kind: "start" as const, cloud: "aws", label: "AWS" };
+  await assert.rejects(client.send(change, await startRevision(client, "AWS", memo)));
+  await client.send(change, await startRevision(client, "AWS", memo));
+  assert.equal(reads, 1);
+  assert.equal(sent.length, 2);
+  assert.equal(sent[0].key, sent[1].key);
+  assert.equal(sent[0].expected, "r1");
+  assert.equal(sent[1].expected, "r1");
+  assert.equal(sent[1].target, "setups");
+  assert.equal(await startRevision(client, "Other", memo), "r2");
 });

@@ -1085,7 +1085,7 @@ export default function App() {
               >
                 <PageChrome.Provider value={holdChrome}>
                   <ScreenBody live={live} screen={screen} l={l} params={params} tab={tab} audience={audience} mode={mode} scenario={scenario} scope={scope} portal={portal}
-                    objectId={route.objectId} serviceSession={serviceSession} onState={onState} setDirty={setDirty} canLeave={canLeave} />
+                    objectId={route.objectId} cloud={route.cloud} serviceSession={serviceSession} onState={onState} setDirty={setDirty} canLeave={canLeave} />
                 </PageChrome.Provider>
               </div>
               <p className="planning-legacy-map" hidden={!developer}>

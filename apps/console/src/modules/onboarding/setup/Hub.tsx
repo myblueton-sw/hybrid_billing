@@ -1,0 +1,107 @@
+import type { Locale } from "../../../shared/types";
+import { Denied, SignedOut } from "../../../shared/state-view/SignedOut";
+import type { Problem, SetupRow } from "./api";
+import { cloudHref, detailRoute, hubStateOf, lastFour, newRoute } from "./model";
+import { t } from "./screen-copy";
+import { displayDate, Ltr, ProblemNote } from "./parts";
+import { optionLabel } from "./steps";
+import { nextKey, stateKey } from "./states";
+
+export type HubData = { status: "loading" } | { status: "error"; problem: Problem } | { status: "ready"; rows: SetupRow[]; next: number | null; more: "idle" | "loading" | Problem };
+
+export function scopeText(l: Locale, row: SetupRow): string {
+  if (row.scope === undefined) return t(l, "scope.unavailable");
+  if (row.scope === null) return t(l, "scope.none");
+  return optionLabel(l, row.cloud, `${row.cloud}.scope`, row.scope);
+}
+
+export function HubView({ l, data, params, selected, onMore, onRetry }: { l: Locale; data: HubData; params: URLSearchParams; selected: string | null; onMore: () => void; onRetry: () => void }) {
+  const connect = (
+    <a className="cloud-primary-link" href={cloudHref(params, newRoute)}>
+      {t(l, "hub.connect")}
+    </a>
+  );
+  const loading = data.status === "loading";
+  return (
+    <section className="cloud-hub" aria-labelledby="cloud-hub-title" aria-busy={loading || undefined}>
+      <header className="cloud-hub-head">
+        <h2 id="cloud-hub-title">{t(l, "hub.title")}</h2>
+        {data.status === "ready" && data.rows.length > 0 && connect}
+      </header>
+      <p className="cloud-prose">{t(l, "hub.purpose")}</p>
+      <p className="cloud-notice">{t(l, "hub.notice")}</p>
+      {loading && <p role="status">{t(l, "hub.loading")}</p>}
+      {data.status === "error" && data.problem === "signedOut" && <SignedOut l={l} headingLevel={3} />}
+      {data.status === "error" && data.problem === "denied" && <Denied l={l} headingLevel={3} id="cloud-denied" target={t(l, "hub.title")} onRecheck={onRetry} />}
+      {data.status === "error" && data.problem !== "signedOut" && data.problem !== "denied" && <ProblemNote l={l} problem={data.problem} onRetry={onRetry} onReload={onRetry} />}
+      {data.status === "ready" && data.rows.length === 0 && (
+        <div className="cloud-empty">
+          <p>
+            <strong>{t(l, "hub.empty")}</strong>
+          </p>
+          <p className="cloud-prose">{t(l, "hub.emptyPurpose")}</p>
+          {connect}
+        </div>
+      )}
+      {data.status === "ready" && data.rows.length > 0 && (
+        <>
+          <div className="table-wrap cloud-table-wrap">
+            <table className="data-table row-list cloud-table">
+              <caption className="sr-only">{t(l, "hub.rows")}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t(l, "col.name")}</th>
+                  <th scope="col">{t(l, "col.cloud")}</th>
+                  <th scope="col">{t(l, "col.scope")}</th>
+                  <th scope="col">{t(l, "col.state")}</th>
+                  <th scope="col">{t(l, "col.next")}</th>
+                  <th scope="col" className="cloud-col-created">
+                    {t(l, "col.created")}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.rows.map((row) => {
+                  const state = hubStateOf(row);
+                  const four = row.accountLast4 ? lastFour(row.accountLast4) : "";
+                  return (
+                    <tr key={row.id} aria-current={selected === row.id ? "true" : undefined}>
+                      <th scope="row">
+                        <a id={`cloud-row-${row.id}`} href={cloudHref(params, detailRoute(row.id))}>
+                          <bdi>{row.label}</bdi>
+                        </a>
+                        {four && (
+                          <span className="cell-secondary">
+                            {" "}
+                            <Ltr mono>{"••" + four}</Ltr>
+                          </span>
+                        )}
+                      </th>
+                      <td data-label={t(l, "col.cloud")}>{row.cloud === "aws" ? t(l, "cloud.aws") : <Ltr>{row.cloud}</Ltr>}</td>
+                      <td data-label={t(l, "col.scope")}>{scopeText(l, row)}</td>
+                      <td data-label={t(l, "col.state")}>{t(l, stateKey(state))}</td>
+                      <td data-label={t(l, "col.next")}>{t(l, nextKey(state))}</td>
+                      <td data-label={t(l, "col.created")} className="cloud-col-created">
+                        <Ltr>{displayDate(row.createdAt) || "—"}</Ltr>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="cloud-paging">
+            <p>{t(l, data.next !== null ? "paging.more" : "paging.end", { n: data.rows.length })}</p>
+            {data.next !== null && data.more !== "loading" && (
+              <button type="button" onClick={onMore}>
+                {t(l, "paging.showMore")}
+              </button>
+            )}
+            {data.more === "loading" && <p role="status">{t(l, "paging.loading")}</p>}
+            {data.more !== "idle" && data.more !== "loading" && <ProblemNote l={l} problem={data.more} onRetry={onMore} />}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

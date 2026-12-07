@@ -1,0 +1,258 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { Locale } from "../../../shared/types";
+import { useAdminClient } from "../../../service/context";
+import { Denied, SignedOut } from "../../../shared/state-view/SignedOut";
+import { problemOf, setupClient, type Change, type SetupClient } from "./api";
+import { cloudHref, detailRoute, hubPath, wizardRoute } from "./model";
+import type { CloudRoute } from "./route";
+import { t } from "./screen-copy";
+import { focusLater, LiveRegion, ProblemNote, useLive, type Say } from "./parts";
+import { HubView, type HubData } from "./Hub";
+import { DetailView } from "./Detail";
+import { WizardView } from "./Wizard";
+import { StartView } from "./Start";
+import { useSave, useSetup } from "./use-setup";
+import "./cloud.css";
+
+export type OnState = (state: string, items: string[]) => void;
+
+export const hubItems = ["S01:hub:table", "S01:hub:notice", "S01:hub:empty", "S01:hub:loading", "S01:hub:error", "S01:hub:denied", "S01:hub:paging", "S01:hub:panel", "S01:hub:review"];
+export const detailItems = ["S01:detail:summary", "S01:detail:actions", "S01:detail:retire-confirm", "S01:detail:read-only", "S01:detail:recipe", "S01:detail:review"];
+export const wizardItems = [
+  "S01:wizard:w0-start",
+  "S01:wizard:w1-payer",
+  "S01:wizard:w2-resale",
+  "S01:wizard:w3-who",
+  "S01:wizard:w4-account",
+  "S01:wizard:w5-kind",
+  "S01:wizard:w6-scope",
+  "S01:wizard:w7-basis",
+  "S01:wizard:w8-destination",
+  "S01:wizard:w9-kms",
+  "S01:wizard:w10-recipe",
+  "S01:wizard:w11-access",
+  "S01:wizard:w12-not-supported",
+  "S01:wizard:w13-conflict",
+  "S01:wizard:w14-cannot-show",
+  "S01:wizard:step-list",
+  "S01:wizard:sticky-bar",
+  "S01:wizard:live-region",
+  "S01:wizard:errors",
+  "S01:wizard:review",
+];
+
+const origin = () => (typeof location === "undefined" ? "http://localhost" : location.origin);
+const go = (params: URLSearchParams, path: string, extra: Record<string, string> = {}) => {
+  if (typeof location !== "undefined") location.hash = cloudHref(params, path, extra);
+};
+
+function useHub(client: SetupClient) {
+  const [data, setData] = useState<HubData>({ status: "loading" });
+  const [turn, setTurn] = useState(0);
+  const seq = useRef(0);
+  useEffect(() => {
+    const mine = ++seq.current;
+    setData({ status: "loading" });
+    client
+      .list(0)
+      .then((page) => {
+        if (seq.current === mine) setData({ status: "ready", rows: page.rows, next: page.next, more: "idle" });
+      })
+      .catch((e: unknown) => {
+        if (seq.current === mine) setData({ status: "error", problem: problemOf(e) });
+      });
+  }, [client, turn]);
+  const more = useCallback(() => {
+    if (data.status !== "ready" || data.next === null) return;
+    const mine = seq.current;
+    const at = data.next;
+    setData({ ...data, more: "loading" });
+    client
+      .list(at)
+      .then((page) => {
+        if (seq.current === mine) setData((old) => (old.status === "ready" ? { status: "ready", rows: [...old.rows, ...page.rows.filter((r) => !old.rows.some((o) => o.id === r.id))], next: page.next, more: "idle" } : old));
+      })
+      .catch((e: unknown) => {
+        if (seq.current === mine) setData((old) => (old.status === "ready" ? { ...old, more: problemOf(e) } : old));
+      });
+  }, [client, data]);
+  return { data, more, retry: () => setTurn((n) => n + 1) };
+}
+
+function Pending({ l, problem, onRetry, back }: { l: Locale; problem: ReturnType<typeof problemOf> | null; onRetry: () => void; back: string }) {
+  if (!problem)
+    return (
+      <p role="status" aria-busy="true">
+        {t(l, "detail.loading")}
+      </p>
+    );
+  if (problem === "signedOut") return <SignedOut l={l} />;
+  if (problem === "denied") return <Denied l={l} id="cloud-denied" target={t(l, "hub.title")} onRecheck={onRetry} />;
+  return (
+    <>
+      <ProblemNote l={l} problem={problem} onRetry={onRetry} onReload={onRetry} />
+      <p className="cloud-back">
+        <a href={back}>{t(l, "hub.back")}</a>
+      </p>
+    </>
+  );
+}
+
+function DetailPanel({ l, id, params, client, say, onClose, onChanged }: { l: Locale; id: string; params: URLSearchParams; client: SetupClient; say: Say; onClose: () => void; onChanged: () => void }) {
+  const { loaded, reload, refresh } = useSetup(client, id);
+  const { saving, run, clear } = useSave(client);
+  useEffect(() => {
+    if (loaded.status === "ready") focusLater("cloud-detail-title");
+  }, [id, loaded.status]);
+  if (loaded.status !== "ready") return <Pending l={l} problem={loaded.status === "error" ? loaded.problem : null} onRetry={reload} back={cloudHref(params, hubPath)} />;
+  const detail = loaded.detail;
+  return (
+    <DetailView
+      l={l}
+      detail={detail}
+      params={params}
+      origin={origin()}
+      panel
+      saving={saving}
+      say={say}
+      onClose={onClose}
+      onReload={() => {
+        clear();
+        reload();
+      }}
+      onRetire={() =>
+        void run({ kind: "retire", id, seq: detail.seq }, detail.revision).then(async (done) => {
+          if (!done) return;
+          await refresh();
+          onChanged();
+          say(t(l, "retire.done"));
+        })
+      }
+    />
+  );
+}
+
+function WizardRoute({ l, id, params, client, live, say }: { l: Locale; id: string; params: URLSearchParams; client: SetupClient; live: string; say: Say }) {
+  const { loaded, reload, refresh } = useSetup(client, id);
+  const { saving, run, clear } = useSave(client);
+  const [whoDone, setWhoDone] = useState(false);
+  if (loaded.status !== "ready") return <Pending l={l} problem={loaded.status === "error" ? loaded.problem : null} onRetry={reload} back={cloudHref(params, hubPath)} />;
+  const detail = loaded.detail;
+  if (detail.valuesMasked)
+    return (
+      <div className="cloud-wizard">
+        <DetailView l={l} detail={detail} params={params} origin={origin()} panel={false} saving={saving} say={say} onClose={() => go(params, hubPath)} onRetire={() => undefined} onReload={reload} />
+        <LiveRegion message={live} />
+      </div>
+    );
+  const save = (change: Change, after: () => void) =>
+    void run(change, detail.revision).then(async (done) => {
+      if (!done) {
+        say(t(l, "err.notSaved"));
+        return;
+      }
+      await refresh();
+      say(t(l, "wiz.saved"));
+      after();
+    });
+  return (
+    <WizardView
+      l={l}
+      detail={detail}
+      params={params}
+      requested={params.get("step")}
+      whoDone={whoDone}
+      origin={origin()}
+      saving={saving}
+      live={live}
+      say={say}
+      actions={{
+        onAnswer: (question, option) =>
+          detail.evaluation?.path.some((step) => step.question === question && step.answer === option && !step.implicit)
+            ? go(params, wizardRoute(id))
+            : save({ kind: "answer", id, seq: detail.seq, answer: { question, option } }, () => go(params, wizardRoute(id))),
+        onAccount: (digits) => save({ kind: "answer", id, seq: detail.seq, answer: { values: { aws_account_id: digits } } }, () => go(params, wizardRoute(id))),
+        onMine: () => {
+          setWhoDone(true);
+          go(params, wizardRoute(id), { step: "account" });
+        },
+        onExit: (exit) => save({ kind: "exit", id, seq: detail.seq, exit }, () => go(params, wizardRoute(id))),
+        onRetire: () => save({ kind: "retire", id, seq: detail.seq }, () => go(params, detailRoute(id))),
+        onReload: () => {
+          clear();
+          reload();
+        },
+      }}
+    />
+  );
+}
+
+function StartRoute({ l, params, client, live, say }: { l: Locale; params: URLSearchParams; client: SetupClient; live: string; say: Say }) {
+  const { saving, run } = useSave(client);
+  const [revisionProblem, setRevisionProblem] = useState<ReturnType<typeof problemOf> | null>(null);
+  const start = async (label: string) => {
+    let revision: string;
+    try {
+      revision = (await client.list(0)).revision;
+      setRevisionProblem(null);
+    } catch (e) {
+      setRevisionProblem(problemOf(e));
+      return;
+    }
+    const fields = await run({ kind: "start", cloud: "aws", label }, revision);
+    if (!fields) {
+      say(t(l, "err.notSaved"));
+      return;
+    }
+    if (fields.setup) go(params, wizardRoute(fields.setup));
+  };
+  return <StartView l={l} params={params} saving={revisionProblem ? { busy: false, problem: revisionProblem } : saving} live={live} onStart={(label) => void start(label)} />;
+}
+
+export default function CloudConnections({ l, route, params, onState, existing }: { l: Locale; route: CloudRoute | undefined; params: URLSearchParams; onState: OnState; existing: (onState: OnState) => ReactNode }) {
+  const api = useAdminClient();
+  const client = useMemo(() => setupClient(api), [api]);
+  const [live, say] = useLive();
+  const merged = useCallback<OnState>((state, items) => onState(state, [...hubItems, ...items]), [onState]);
+  const kind = route?.kind ?? "hub";
+  useEffect(() => {
+    if (kind === "wizard" || kind === "new") onState(JSON.stringify({ cloud: kind }), wizardItems);
+    if (kind === "detail") onState(JSON.stringify({ cloud: kind }), [...hubItems, ...detailItems]);
+  }, [kind, onState]);
+  const hub = useHub(client);
+  const selected = route?.kind === "detail" ? route.id : null;
+  const lastSelected = useRef<string | null>(null);
+  useEffect(() => {
+    if (selected) lastSelected.current = selected;
+    else if (lastSelected.current) {
+      focusLater(`cloud-row-${lastSelected.current}`);
+      lastSelected.current = null;
+    }
+  }, [selected]);
+  if (route?.kind === "wizard") return <WizardRoute l={l} id={route.id} params={params} client={client} live={live} say={say} />;
+  if (route?.kind === "new") return <StartRoute l={l} params={params} client={client} live={live} say={say} />;
+  const close = () => go(params, hubPath);
+  return (
+    <div className="cloud-area">
+      <div className="cloud-split" data-panel={selected ? "open" : undefined}>
+        <HubView l={l} data={hub.data} params={params} selected={selected} onMore={hub.more} onRetry={hub.retry} />
+        {selected && (
+          <aside
+            className="cloud-panel"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                close();
+              }
+            }}
+          >
+            <DetailPanel key={selected} l={l} id={selected} params={params} client={client} say={say} onClose={close} onChanged={hub.retry} />
+          </aside>
+        )}
+      </div>
+      <LiveRegion message={live} />
+      {!selected && <div className="section-rule cloud-rest">{existing(merged)}</div>}
+    </div>
+  );
+}

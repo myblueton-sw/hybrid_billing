@@ -8,6 +8,8 @@ import RemainingScreens from "./RemainingScreens";
 import Onboarding from "../modules/onboarding/pages/onboarding/Screen";
 import Connections from "../modules/onboarding/pages/connections/Screen";
 import RetainedConnections from "../modules/onboarding/pages/retained-connections/Screen";
+import CloudConnections from "../modules/onboarding/setup/CloudConnections";
+import type { CloudRoute } from "../modules/onboarding/setup/route";
 import EvidenceScreen from "../modules/sources/pages/evidence/Screen";
 import EvidencePreservation from "../modules/sources/pages/evidence/Preservation";
 import SourceData from "../modules/sources/pages/source-data/Screen";
@@ -38,11 +40,11 @@ import Closing from "../modules/operations/pages/core-index-close/Screen";
 
 type Props = {
   live: LiveScreens; screen: PlanningScreen; l: Locale; params: URLSearchParams; tab: string; audience: Audience; mode: Mode; scenario: string; scope: string;
-  portal: boolean; objectId?: string; serviceSession: ServiceSession | null; onState: (state: string, items: string[]) => void; setDirty: (dirty: boolean) => void;
+  portal: boolean; objectId?: string; cloud?: CloudRoute; serviceSession: ServiceSession | null; onState: (state: string, items: string[]) => void; setDirty: (dirty: boolean) => void;
   canLeave: () => boolean;
 };
 
-export default function ScreenBody({ live, screen, l, params, tab, audience, mode, scenario, scope, portal, objectId, serviceSession, onState, setDirty, canLeave }: Props): ReactNode {
+export default function ScreenBody({ live, screen, l, params, tab, audience, mode, scenario, scope, portal, objectId, cloud, serviceSession, onState, setDirty, canLeave }: Props): ReactNode {
   const { remaining, liveCredits, liveClaims, liveInbox, liveBilling, liveMarketplace, liveCommitments, liveFx, liveRates, liveAllocation, livePricing, liveNormalized, liveRoles,
     liveCollectedSource, liveOnboarding, connectionInspection, liveConnections, livePreservation, liveEvidence, liveSourceData, liveReconcile, liveInputReview, liveReconciliation,
     liveImports, liveMeters } = live;
@@ -183,6 +185,20 @@ export default function ScreenBody({ live, screen, l, params, tab, audience, mod
       stage={tab}
       expected={params.get("connection") ?? undefined}
       onState={onState}
+    />
+  ) : screen.id === "S01" && serviceSession && (connectionInspection || liveConnections) && (cloud || tab === "connections") ? (
+    <CloudConnections
+      l={l}
+      route={cloud}
+      params={params}
+      onState={onState}
+      existing={(merged) =>
+        connectionInspection ? (
+          <RetainedConnections locale={l} params={params} view={tab} onState={merged} />
+        ) : (
+          <Connections locale={l} objectId={objectId} onState={merged} />
+        )
+      }
     />
   ) : connectionInspection ? (
     <RetainedConnections

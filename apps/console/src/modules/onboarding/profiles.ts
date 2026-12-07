@@ -15,36 +15,6 @@ const f = (
   sample: string,
 ): Field => ({ key, label: { en, ko, ar }, sample });
 export const profiles: Record<string, ProviderProfile> = {
-  aws: {
-    name: "AWS",
-    sample: "123456789012",
-    pattern: "[0-9]{12}",
-    fields: [
-      f(
-        "role",
-        "Reader role ARN",
-        "읽기 Role ARN",
-        "ARN لدور القراءة",
-        "arn:aws:iam::123456789012:role/ExampleReader",
-      ),
-      f(
-        "export",
-        "Data Export reference",
-        "Data Export 참조",
-        "مرجع تصدير البيانات",
-        "EXAMPLE-EXPORT",
-      ),
-      f("bucket", "S3 bucket", "S3 버킷", "حاوية S3", "example-billing-export"),
-      f("prefix", "Object prefix", "객체 Prefix", "بادئة الكائن", "focus/"),
-      f(
-        "region",
-        "Storage region",
-        "저장소 리전",
-        "منطقة التخزين",
-        "us-east-1",
-      ),
-    ],
-  },
   azure: {
     name: "Azure",
     sample: "11111111-2222-3333-4444-555555555555",
@@ -264,11 +234,6 @@ export const profiles: Record<string, ProviderProfile> = {
   },
 };
 export const profileNotes: Record<string, Copy> = {
-  aws: {
-    en: "Standard new-stack example: commercial us-east-1, SSE-S3. Advanced/cross-account/KMS profiles require separate review.",
-    ko: "신규 표준 Stack 예시: commercial us-east-1·SSE-S3. 고급·교차 계정·KMS 프로파일은 별도 검토 대상입니다.",
-    ar: "مثال Stack قياسي جديد: commercial us-east-1 وSSE-S3. الإعدادات المتقدمة وعبر الحسابات وKMS تحتاج مراجعة منفصلة.",
-  },
   azure: {
     en: "MCA/EA example only. MOSP, management-group and cross-tenant storage profiles remain blocked.",
     ko: "MCA·EA 예시만 제공합니다. MOSP·관리 그룹·교차 테넌트 저장소 프로파일은 차단됩니다.",

@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "facts": [
+    {"id": "aws.account_kind", "values": ["standalone", "management", "member"], "evidence": "I"}
+  ],
+  "clouds": {
+    "aws": {
+      "start": "aws.payer",
+      "questions": [
+        {"id": "aws.payer", "mode": "ask", "copy": "aws.payer",
+         "options": [
+           {"id": "direct", "copy": "aws.payer.direct", "next": {"question": "aws.kind"}},
+           {"id": "resell", "copy": "aws.payer.resell", "next": {"question": "aws.resale"}},
+           {"id": "partner_bills_us", "copy": "aws.payer.partner", "evidence": "D", "next": {"outcome": "aws.bill_source"}}
+         ]},
+        {"id": "aws.resale", "mode": "ask", "copy": "aws.resale",
+         "options": [
+           {"id": "transfer", "copy": "aws.resale.transfer", "next": {"question": "aws.kind"}},
+           {"id": "conductor", "copy": "aws.resale.conductor", "next": {"question": "aws.kind"}}
+         ]},
+        {"id": "aws.kind", "mode": "confirm", "fact": "aws.account_kind", "copy": "aws.kind", "conflict": "aws.kind_conflict",
+         "options": [
+           {"id": "standalone", "copy": "aws.kind.standalone", "next": {"question": "aws.scope"}},
+           {"id": "management", "copy": "aws.kind.management", "next": {"question": "aws.scope"}},
+           {"id": "member", "copy": "aws.kind.member", "next": {"question": "aws.scope"}}
+         ]},
+        {"id": "aws.scope", "mode": "ask", "copy": "aws.scope",
+         "options": [
+           {"id": "organization", "copy": "aws.scope.organization", "evidence": "D", "next": {"question": "aws.basis"},
+            "when": {"any": [{"answer": "aws.kind", "in": ["management"]}, {"answer": "aws.resale", "in": ["transfer"]}]},
+            "disabled": {"reason": "aws.reason.scope_organization", "alternative": "aws.alt.scope_account"}},
+           {"id": "account", "copy": "aws.scope.account", "next": {"question": "aws.basis"}},
+           {"id": "billing_group", "copy": "aws.scope.billing_group", "evidence": "U", "fallback": "aws.billing_group", "next": {"outcome": "aws.group_pro_forma"},
+            "when": {"answer": "aws.resale", "in": ["conductor", "transfer"]},
+            "disabled": {"reason": "aws.reason.scope_group", "alternative": "aws.alt.scope_account"}}
+         ]},
+        {"id": "aws.basis", "mode": "ask", "copy": "aws.basis",
+         "options": [
+           {"id": "billed", "copy": "aws.basis.billed", "next": {"question": "aws.destination"}},
+           {"id": "pro_forma", "copy": "aws.basis.pro_forma",
+            "disabled": {"reason": "aws.reason.pro_forma", "alternative": "aws.alt.pro_forma"}}
+         ]},
+        {"id": "aws.destination", "mode": "ask", "copy": "aws.destination",
+         "options": [
+           {"id": "new_bucket", "copy": "aws.destination.new_bucket", "next": {"outcome": "aws.billed"}},
+           {"id": "existing_bucket", "copy": "aws.destination.existing_bucket", "evidence": "D", "next": {"question": "aws.kms"}}
+         ]},
+        {"id": "aws.kms", "mode": "ask", "copy": "aws.kms",
+         "options": [
+           {"id": "sse_s3", "copy": "aws.kms.sse_s3", "next": {"outcome": "aws.billed"}},
+           {"id": "kms_cmk", "copy": "aws.kms.kms_cmk", "evidence": "U", "fallback": "aws.key_policy", "next": {"outcome": "aws.billed_kms"}}
+         ]}
+      ]
+    }
+  },
+  "outcomes": {
+    "aws.bill_source": {"not_supported": {"reason": "aws.reason.bill_source", "alternative": "aws.alt.partner_connects"}},
+    "aws.group_pro_forma": {"not_supported": {"reason": "aws.reason.group_pro_forma", "alternative": "aws.alt.group_billed"}},
+    "aws.kind_conflict": {"conflict": {"fact": "aws.account_kind", "question": "aws.kind"}},
+    "aws.billed": {"recipe": {"id": "aws.billed", "guides": ["aws.stack", "aws.data_export"]}},
+    "aws.billed_kms": {"recipe": {"id": "aws.billed_kms", "guides": ["aws.stack", "aws.data_export", "aws.key_policy"]}}
+  }
+}

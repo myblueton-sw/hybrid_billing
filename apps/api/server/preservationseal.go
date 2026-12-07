@@ -102,7 +102,7 @@ func (p *preservation) prepareSeal(r sealRequest) (sealed, error) {
 	if err != nil {
 		return sealed{}, err
 	}
-	items, ordered, err := p.sources(ws, origin.Run)
+	items, ordered, err := p.runSources(ws, origin.Run, run)
 	if err != nil {
 		return sealed{}, err
 	}
@@ -179,7 +179,7 @@ func (p *preservation) prepareSeal(r sealRequest) (sealed, error) {
 	if err != nil {
 		return sealed{}, err
 	}
-	if out.linked.Reproducible && ordered {
+	if out.linked.Reproducible && ordered && run.Spec.Mapping.SourceVersion != focusExport {
 		spec.Linked = out.linked.Proof
 	}
 	out.spec = spec

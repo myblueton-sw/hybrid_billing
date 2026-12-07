@@ -250,12 +250,29 @@ func TestOnlySignInOpensSessions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	callers := map[string]map[string]int{
+		"s.demoRun(":        {"demogrants.go": 2},
+		"s.demoTwoPerson(":  {"demogrants.go": 5},
+		"s.seedDemoGrants(": {"seed.go": 1},
+	}
 	for _, e := range entries {
 		name := e.Name()
 		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
 		data, _ := os.ReadFile(filepath.Join(".", name))
+		for call, files := range callers {
+			if got := strings.Count(string(data), call); got != files[name] {
+				t.Errorf("%s calls %s %d times", name, call, got)
+			}
+		}
+		if name == "demogrants.go" {
+			body := string(data)[strings.Index(string(data), "func (s *Server) demoRun("):]
+			check := strings.Index(body, "s.cfg.Seed != SeedSample || !s.cfg.DemoGrants")
+			if check < 0 || check > strings.Index(body, "s.openSession(") {
+				t.Error("demoRun opens a session before checking the sample demo start")
+			}
+		}
 		calls := strings.Count(string(data), "s.openSession(")
 		want := map[string]int{"signin.go": 1, "session.go": 1, "demogrants.go": 1}[name]
 		if calls != want {

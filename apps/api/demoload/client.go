@@ -1,4 +1,4 @@
-package main
+package demoload
 
 import (
 	"bytes"
@@ -66,8 +66,11 @@ type user struct {
 	jar      http.CookieJar
 }
 
-func newAPI(base *url.URL) *api {
-	return &api{base: base, http: &http.Client{Timeout: 60 * time.Second}}
+func newAPI(base *url.URL, client *http.Client) *api {
+	if client == nil {
+		client = &http.Client{Timeout: 60 * time.Second}
+	}
+	return &api{base: base, http: client}
 }
 
 func newID() string {

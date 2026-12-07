@@ -1,9 +1,8 @@
-package main
+package demoload
 
 import (
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -27,7 +26,7 @@ const (
 )
 
 type loader struct {
-	out                   io.Writer
+	step                  func(status, text string)
 	fx                    fixture
 	today                 time.Time
 	admin, admin2, admin3 *user
@@ -37,7 +36,7 @@ type loader struct {
 
 type answer struct{ question, option, values string }
 
-func connect(a *api, origins []string, fx fixture, today time.Time, approve bool, out io.Writer) (*loader, error) {
+func connect(a *api, origins []string, fx fixture, today time.Time, approve bool, step func(status, text string)) (*loader, error) {
 	workspace, accounts, err := a.demoAccounts()
 	if err != nil {
 		return nil, err
@@ -46,7 +45,7 @@ func connect(a *api, origins []string, fx fixture, today time.Time, approve bool
 	for _, account := range accounts {
 		byLogin[account.login] = account
 	}
-	l := &loader{out: out, fx: fx, today: today, approve: approve}
+	l := &loader{step: step, fx: fx, today: today, approve: approve}
 	for _, slot := range []struct {
 		login string
 		into  **user
@@ -67,7 +66,7 @@ func connect(a *api, origins []string, fx fixture, today time.Time, approve bool
 }
 
 func (l *loader) say(status, step, detail string) {
-	fmt.Fprintf(l.out, "%-4s %s: %s\n", status, step, detail)
+	l.step(status, step+": "+detail)
 }
 
 func (l *loader) id(suffix string) string { return "focus-" + l.fx.label() + suffix }
@@ -130,7 +129,7 @@ func (l *loader) loadedBefore() error {
 		return nil
 	}
 	l.say("stop", "already loaded", strings.Join(found, ", ")+" exist on this start; start hb-api with a new data directory to load again")
-	return errAlreadyLoaded
+	return ErrAlreadyLoaded
 }
 
 func (l *loader) setups() error {

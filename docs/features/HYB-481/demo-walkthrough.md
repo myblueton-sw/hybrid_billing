@@ -133,17 +133,16 @@ The values below are the ones the server tests use, moved from December 2026 to 
 | # | Screen and route | User | Do | Expect |
 | --- | --- | --- | --- | --- |
 | 4a | B08 Charges, candidate detail | admin3 | Open the candidate and choose Request financial approval, with a reason and a new request ID. | Pending. The receipt links to `#/approvals?view=pending&approval-q=<request>` and offers Pre-issuance preview. |
-| 4b | B09 Approvals, Pending: `#/approvals?view=pending&approval-q=<request>` | admin | Approve the request. | **Available after 5e merges.** On main this approval is admitted but answers `evidence_stale`, because sealing reads only synthetic source packets. **Four eyes:** admin2 (the candidate's author) and admin3 (the requester) are refused with `permission_denied`. |
+| 4b | B09 Approvals, Pending: `#/approvals?view=pending&approval-q=<request>` | admin | Approve the request. | The approval seals the charge from the kept upload original (step 5e, PR #875). **Four eyes:** admin2 (the candidate's author) and admin3 (the requester) are refused with `permission_denied`. |
 
 ## 4.5 Pre-issuance preview
 
 | # | Screen and route | User | Do | Expect |
 | --- | --- | --- | --- | --- |
-| 5a | B08 Charges, preview: `#/billing-runs?view=charges&request=<request>` | any of the three | Load the preview. | **Available after 5e merges.** The preview opens with the bold label "Not issued.", then shows parties, net with currency, tax "Not computed — set by the ERP at issuance", the lines, and the v10 billing period, run, account, binding and claim rows. The step 5e test expects net `0.2` USD. On main the preview of the pending request answers `prerequisite_failed` `charge_not_current`, and the screen links to the request in Approvals. |
+| 5a | B08 Charges, preview: `#/billing-runs?view=charges&request=<request>` | any of the three | Load the preview. | The preview opens with the bold label "Not issued.", then shows parties, net with currency, tax "Not computed — set by the ERP at issuance", the lines, and the v10 billing period, run, account, binding and claim rows. The step 5e test expects net `0.2` USD. Before approval the preview answers `prerequisite_failed` `charge_not_current`, and the screen links to the request in Approvals. |
 
 # 5. Known limitations
 
-- **Approval and preview of a FOCUS charge need step 5e.** Step 5e is under review on `feat/HYB-481-step5e` and is not yet on main. Steps 4b and 5a are available only after 5e merges.
 - **Older input reviews are typed by ID.** The B08 list holds at most the newest 100 confirmed reviews and has no further pages; an older review is entered under "Use an older review by its ID".
 - **Legacy candidates have no recorded binding.** A candidate captured without a linked binding shows "Not recorded for this candidate."
 - **The request receipt is lost when you close the candidate detail.** Only the `request` URL link survives.
@@ -259,8 +258,8 @@ Section 4 comes from the console source and from the server tests `TestDemoUsers
 | Attribution two people; past start refused | `design.md` section 3; `apps/api/server/demogrants_test.go:217-221` |
 | The full walk with four-eyes refusals | `apps/api/server/demogrants_test.go:191-256` |
 | Capture, request, inbox and preview links | `apps/console/src/modules/calculation/pages/charge-capture/model.ts:46-56`; `Capture.tsx:45`; `step5b-design.md` section 5 (5b-3) |
-| Approval `evidence_stale` and preview `charge_not_current` before 5e | `step8-design.md` section 5; step 5e design on `feat/HYB-481-step5e` (commit `21afed60`) |
-| 5e preview net 0.2 USD; FOCUS not reproducible | step 5e design sections 2 and 4 (commit `21afed60`) |
+| Approval `evidence_stale` and preview `charge_not_current` before 5e | `step8-design.md` section 5; `step5e-design.md` section 2 |
+| 5e preview net 0.2 USD; FOCUS not reproducible | `step5e-design.md` sections 2 and 4 |
 | Not issued, tax not computed | `step6-design.md` decisions 2 and residuals |
 | FX with v10 refused | `step5a-design.md` residuals |
 | Rendered checks owed | `step2b-design.md` sections 9 and 10; `step5b-design.md` sections 10 and 12; `../HYB-209/step10-design.md` sections 4, 10, 12 and 13 |

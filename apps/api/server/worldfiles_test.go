@@ -1,0 +1,31 @@
+package server
+
+import (
+	"os"
+	"testing"
+)
+
+func openFiles(t *testing.T) int {
+	t.Helper()
+	entries, err := os.ReadDir("/dev/fd")
+	if err != nil {
+		t.Skip("no descriptor directory on this platform")
+	}
+	return len(entries)
+}
+
+func TestTestWorldsCloseTheirFiles(t *testing.T) {
+	before := openFiles(t)
+	for i := 0; i < 3; i++ {
+		t.Run("worlds", func(t *testing.T) {
+			setup(t, SeedNone).ready()
+			f := setup(t, SeedSample).ready()
+			if _, err := f.restartWith(nil); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+	if after := openFiles(t); after > before {
+		t.Errorf("open files grew from %d to %d", before, after)
+	}
+}

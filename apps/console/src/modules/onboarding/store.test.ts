@@ -7,7 +7,9 @@ import {
   resumeTarget,
   blockedProfile,
   configurationReady,
+  requiredFields,
 } from "./store";
+import { profiles, profileNotes } from "./profiles";
 import { getProfile } from "../../profiles";
 
 function fakeTimer() {
@@ -66,29 +68,34 @@ test("input invalidates the current and later steps", () => {
   assert(!d.done.has("setup-profile") && !d.done.has("setup-attribution"));
 });
 
-test("AWS account must be 12 digits and new route skips provider fields", () => {
+test("AWS is no longer a draft-store profile; the cloud setup wizard replaces it", () => {
+  assert.equal(profiles.aws, undefined);
+  assert.equal(profileNotes.aws, undefined);
   const s = createStore(fakeTimer().timer),
     k = "sample-a:synthetic";
+  assert.equal(s.get(k).values.provider, "azure");
   toConnectors(s, k);
   const v = s.get(k).values;
   assert(configurationReady(v));
-  s.setField(k, 3, "account", "12345");
+  s.setField(k, 3, "account", "");
   assert(!configurationReady(v));
-  s.setField(k, 3, "account", "123456789012");
-  s.setField(k, 3, "route", "new");
-  s.setField(k, 3, "role", "");
+  s.setField(k, 3, "account", "11111111-2222-3333-4444-555555555555");
   assert(configurationReady(v));
+  assert.deepEqual(
+    requiredFields(v).map((f) => f.key),
+    profiles.azure.fields.map((f) => f.key),
+  );
 });
 
 test("provider change resets provider-specific values", () => {
   const s = createStore(fakeTimer().timer),
     k = "sample-a:synthetic";
   toConnectors(s, k);
-  s.setField(k, 3, "provider", "azure");
+  s.setField(k, 3, "provider", "gcp");
   const v = s.get(k).values;
   assert.equal(v.account, "");
   assert.equal(v.identity, "");
-  assert.equal(v.role, undefined);
+  assert.equal(v.billingScope, undefined);
   assert.equal(v.route, "existing");
 });
 

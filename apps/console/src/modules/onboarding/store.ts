@@ -43,7 +43,7 @@ const str = (v: Values, key: string) =>
   typeof v[key] === "string" ? (v[key] as string) : "";
 
 export function profileOf(v: Values) {
-  return profiles[str(v, "provider")] ?? profiles.aws;
+  return profiles[str(v, "provider")] ?? profiles.azure;
 }
 export function blockedProfile(v: Values) {
   const provider = str(v, "provider");
@@ -57,15 +57,10 @@ export function blockedProfile(v: Values) {
   );
 }
 export function requiredFields(v: Values) {
-  return str(v, "provider") === "aws" && str(v, "route") === "new"
-    ? []
-    : profileOf(v).fields;
+  return profileOf(v).fields;
 }
 export function accountValid(v: Values) {
-  return (
-    !!str(v, "account") &&
-    (str(v, "provider") !== "aws" || /^\d{12}$/.test(str(v, "account")))
-  );
+  return !!str(v, "account");
 }
 export function configurationReady(v: Values) {
   return (
@@ -123,7 +118,7 @@ export function createStore(
     if (!drafts.has(key))
       drafts.set(key, {
         values: {
-          provider: "aws",
+          provider: "azure",
           route: "existing",
           identity: "",
           agreement: "MCA",

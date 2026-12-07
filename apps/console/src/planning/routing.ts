@@ -3,6 +3,7 @@ import {
   legacyRedirects,
   type PlanningScreen,
 } from "./registry";
+import { cloudRouteOf, type CloudRoute } from "../modules/onboarding/setup/route";
 export type Audience = "admin" | "customer" | "unauthenticated";
 export type RouteContext = {
   audience: Audience;
@@ -20,6 +21,7 @@ export type ResolvedRoute = {
   step?: string;
   tool?: string;
   legacyId?: string;
+  cloud?: CloudRoute;
   denied: boolean;
 };
 export const onboardingStage: Record<string, string> = {
@@ -124,6 +126,10 @@ export function resolveRoute(
     )
       return fallback();
     step = screen.id === "S02" && suffix[0] ? (onboardingStage[suffix[0]] ?? suffix[0]) : suffix[0];
+  } else if (screen.id === "S01" && suffix[0] === "cloud") {
+    const cloud = cloudRouteOf(suffix.slice(1));
+    if (!cloud) return fallback();
+    return { ...base, screen, path, cloud, tab: "connections", legacyId };
   } else {
     if (suffix.length > 2) return fallback();
     objectId = suffix[0];

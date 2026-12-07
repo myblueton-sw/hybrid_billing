@@ -281,6 +281,25 @@ func maskAccount(value string) string {
 	return strings.Repeat("*", len(value)-4) + value[len(value)-4:]
 }
 
+func listAccount(value string) any {
+	if len(value) < 4 {
+		return nil
+	}
+	return "••" + value[len(value)-4:]
+}
+
+func setupScope(cloud string, view setupstore.View) any {
+	if view.CloudRemoved {
+		return nil
+	}
+	for _, step := range view.Result.Path {
+		if step.Question == cloud+".scope" {
+			return step.Answer
+		}
+	}
+	return nil
+}
+
 func setupNext(view setupstore.View) (any, any) {
 	var question, outcome any
 	if view.Result.Current != nil {
@@ -317,7 +336,7 @@ func (s *Server) readSetups(w http.ResponseWriter, r *http.Request) {
 		question, outcome := setupNext(view)
 		rows = append(rows, map[string]any{"id": setup.ID, "cloud": setup.Cloud, "label": setup.Label, "state": setup.State, "seq": setup.Seq,
 			"created_at": intakeTime(setup.CreatedAt), "created_by": setup.CreatedBy, "question": question, "outcome": outcome, "cloud_removed": view.CloudRemoved,
-			"rules_changed": view.RulesChanged})
+			"rules_changed": view.RulesChanged, "scope": setupScope(setup.Cloud, view), "account_last4": listAccount(setup.Values[setupstore.AccountID])})
 	}
 	page := map[string]any{"total": len(all), "after": after, "limit": limit}
 	if after+limit < len(all) {
@@ -367,7 +386,7 @@ func setupReadPaths() map[string]any {
 	read := func(operation, description string, parameters []any) map[string]any {
 		return map[string]any{"get": map[string]any{"operationId": operation, "x-additive": true, "x-admission": rights, "x-role": string(identity.Administrator),
 			"parameters": parameters, "x-tenant": "the workspace comes from the session; another workspace's setup answers 404",
-			"x-masking": "aws_account_id is returned in full only to holders of administer_installation; other admitted readers see its last four digits",
+			"x-masking": "aws_account_id is returned in full only to holders of administer_installation; other admitted readers see its last four digits; the list field account_last4 is always masked to the last four digits, and scope is the evaluated scope answer or null",
 			"responses": map[string]any{"200": map[string]any{"description": description}, "401": readError(commands.Unauthenticated),
 				"403": readCodes(readError(commands.PermissionDenied), CodeCSRF, string(commands.PermissionDenied)), "404": readError(commands.UnsupportedCommand),
 				"422": readError(commands.InvalidRequest),

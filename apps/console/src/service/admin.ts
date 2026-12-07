@@ -665,6 +665,10 @@ export type FxCommandId = `fx.${"observation_record" | "observation_approve" | "
 
 export type CommandId =
   | FxCommandId
+  | "onboarding.setup_start"
+  | "onboarding.setup_answer"
+  | "onboarding.setup_exit"
+  | "onboarding.setup_retire"
   | "input.inspect"
   | "input.prepare"
   | "pricing_template.prepare"

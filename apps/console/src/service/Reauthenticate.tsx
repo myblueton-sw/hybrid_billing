@@ -3,12 +3,13 @@ import type { Locale } from "../shared/types";
 import { reauthenticate } from "./admin";
 import { c } from "./copy";
 import { cancellable, outcomeOf, settleOnce } from "./reauth-model";
+import { demoPasswordFor, loadDemoSignIn } from "./demo-signin";
 
 type Problem = "" | "empty" | "wrong";
 type Message = "" | "changed" | "failed";
 
-export function Reauthenticate({ locale: l, login, csrf, opener, onDone, onSignedOut }: {
-  locale: Locale; login: string; csrf: string; opener: HTMLElement | null;
+export function Reauthenticate({ locale: l, login, workspace, csrf, opener, onDone, onSignedOut }: {
+  locale: Locale; login: string; workspace: string; csrf: string; opener: HTMLElement | null;
   onDone: (ok: boolean) => void; onSignedOut: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -23,6 +24,18 @@ export function Reauthenticate({ locale: l, login, csrf, opener, onDone, onSigne
   const [problem, setProblem] = useState<Problem>("");
   const [message, setMessage] = useState<Message>("");
   const [status, setStatus] = useState("");
+  const [demo, setDemo] = useState("");
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    let live = true;
+    void loadDemoSignIn().then(() => { if (live) setDemo(demoPasswordFor(workspace, login)); });
+    return () => { live = false; };
+  }, [workspace, login]);
+  const fillDemo = () => {
+    if (!demo || busy.current || !field.current) return;
+    field.current.value = demo;
+    form.current?.requestSubmit();
+  };
   const clear = () => { if (field.current) field.current.value = ""; };
   useLayoutEffect(() => {
     scope.active = true;busy.current = false;setPending(false);setProblem("");setMessage("");setStatus("");clear();
@@ -118,7 +131,7 @@ export function Reauthenticate({ locale: l, login, csrf, opener, onDone, onSigne
       <h2 id="reauth-title">{c.reauthTitle(l)}</h2>
       <p id="reauth-body" className="service-reauth-body">{c.reauthBody(l)}</p>
       {messageText && <p className="service-reauth-message" role="alert">{messageText}</p>}
-      <form method="post" noValidate onSubmit={submit} aria-busy={pending || undefined}>
+      <form ref={form} method="post" noValidate onSubmit={submit} aria-busy={pending || undefined}>
         <div className="service-field">
           <label htmlFor="reauth-login">{c.signInEmail(l)}</label>
           <bdi dir="ltr">
@@ -143,6 +156,11 @@ export function Reauthenticate({ locale: l, login, csrf, opener, onDone, onSigne
           <button type="button" className="service-retry" disabled={pending} onClick={() => { if (cancellable(busy.current)) close(false); }}>
             {c.reauthCancel(l)}
           </button>
+          {demo && (
+            <button type="button" className="service-secondary" disabled={pending} onClick={fillDemo}>
+              {c.reauthUseDemo(l)}
+            </button>
+          )}
           <button type="submit" className="primary service-submit" disabled={pending} aria-busy={pending || undefined}>
             {pending ? c.reauthConfirming(l) : c.reauthConfirm(l)}
           </button>

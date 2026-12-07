@@ -12,6 +12,7 @@ import { stepUpGate } from "./reauth-model";
 import { leaveDeliberately, stayAgain, watchRestore } from "../shared/unload-intent";
 import "./service.css";
 import { localPreviewLogin } from "./local-preview";
+import { loadDemoSignIn, type DemoSignIn } from "./demo-signin";
 import { afterSignIn, emailValid, localeOf, loginValid, passwordProblem, serviceUrl, shellLocale } from "./helpers";
 import { clearPlaces, identityChanged } from "../shared/list-place";
 export { serviceMode } from "./helpers";
@@ -177,6 +178,33 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
     setMessage("");
     loginButton.current?.focus();
   };
+  const [demo, setDemo] = useState<DemoSignIn | null>(null);
+  useEffect(() => {
+    let live = true;
+    void loadDemoSignIn().then((d) => { if (live) setDemo(d); });
+    return () => { live = false; };
+  }, []);
+  const signInAs = async (ws: string, login: string, secret: string) => {
+    setBusy(true);
+    try {
+      onSession(await client.login(ws, login, secret));
+    } catch (err) {
+      setPassword("");
+      setMessage(failureMessage(l, err));
+      setTick((n) => n + 1);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const signInDemo = (login: string, secret: string) => {
+    if (!demo || busy) return;
+    setWorkspace(demo.workspace);
+    setEmail(login);
+    setPassword(secret);
+    setProblems([]);
+    setMessage("");
+    void signInAs(demo.workspace, login, secret);
+  };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
@@ -187,16 +215,7 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
     setProblems(found);
     setMessage("");
     if (found.length) { setTick((n) => n + 1); return; }
-    setBusy(true);
-    try {
-      onSession(await client.login(workspace.trim(), email.trim(), password));
-    } catch (err) {
-      setPassword("");
-      setMessage(failureMessage(l, err));
-      setTick((n) => n + 1);
-    } finally {
-      setBusy(false);
-    }
+    await signInAs(workspace.trim(), email.trim(), password);
   };
   const error = (f: string) => problems.find((p) => p.field === f)?.message;
   return (
@@ -211,6 +230,19 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
           <Summary locale={l} title={message || c.check(l)} problems={problems} focusKey={tick} />
         )}
         {preview && <button type="button" className="service-secondary" disabled={busy} onClick={fillPreview}>{c.fillLocalSample(l)}</button>}
+        {demo && (
+          <section className="service-demo" aria-labelledby="signin-demo-title">
+            <h2 id="signin-demo-title">{c.demoAccounts(l)}</h2>
+            <p className="service-hint">{c.demoAccountsHint(l)}</p>
+            <div className="service-demo-accounts">
+              {demo.accounts.map((a) => (
+                <button key={a.login} type="button" className="service-secondary" disabled={busy} onClick={() => signInDemo(a.login, a.password)}>
+                  {c.signInAsDemo(l)} <bdi dir="ltr">{a.login}</bdi>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
         <form noValidate onSubmit={submit} aria-busy={busy}>
           <TextField locale={l} id="signin-workspace" label={c.workspace(l)} value={workspace} onChange={setWorkspace} autoComplete="off" error={error("signin-workspace")} />
           <TextField locale={l} id="signin-email" label={c.email(l)} value={email} onChange={setEmail} type="email" autoComplete="username" error={error("signin-email")} />
@@ -473,7 +505,7 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
         {app}
         {prompt && (
           <Reauthenticate
-            key={prompt.n} locale={shown} login={session.login} csrf={session.csrf} opener={prompt.opener}
+            key={prompt.n} locale={shown} login={session.login} workspace={session.workspace} csrf={session.csrf} opener={prompt.opener}
             onDone={(ok) => { if (!matchesSession(session) || promptRef.current !== prompt) return;setPrompt(null); gate.settle(ok); }}
             onSignedOut={() => { if (!matchesSession(session) || promptRef.current !== prompt) return;retireAuthentication(session); }}
           />

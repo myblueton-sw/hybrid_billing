@@ -317,3 +317,29 @@
     display: none;
   }
 }
+.service-demo {
+  margin-block: var(--space-16) var(--space-24);
+}
+.service-demo h2 {
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
+  margin: 0;
+}
+.service-demo-accounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin-top: var(--space-8);
+}
+.service-demo-accounts .service-secondary {
+  margin-top: 0;
+  min-block-size: 44px;
+  padding: 0 var(--space-16);
+  border: 1px solid var(--border-control);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.service-reauth-actions .service-secondary {
+  margin-top: 0;
+}

@@ -44,6 +44,8 @@ This is part of the [screen binding register](../screen-binding-register.md#sign
 | Gate | Service unavailable, with Try again | `GET /api/v1/session` failed | `api.ts:107-116` | `Service.tsx:449-450` |
 | Busy | "Signing in" | derived | none | `Service.tsx:198` |
 | Link | Can't sign in → L03 | fixed link | none | `Service.tsx:201` |
+| Demo | Demo accounts, one button per login (sample start with demo grants only, HYB-483) | `GET /api/v1/auth/demo` → `workspace`, `accounts[].login`, `accounts[].password` (`demosignin.go`) | `demo-signin.ts` (`parseDemoSignIn`, fails closed) | `Service.tsx` `SignIn`; a button fills the form and signs in |
+| Step-up | Use demo password (same workspace and login only) | the same read | `demo-signin.ts` (`demoPasswordFor`) | `Reauthenticate.tsx`; fills the password and confirms |
 
 ## L02 Set password or activate from a one-time link
 

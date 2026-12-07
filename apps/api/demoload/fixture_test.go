@@ -65,11 +65,45 @@ func TestRunRefusesAStartedPeriodAndMissingOptions(t *testing.T) {
 	base, _ := LoopbackURL("http://127.0.0.1:1")
 	step := func(string, string) {}
 	for _, day := range []time.Time{time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2027, 3, 4, 5, 0, 0, 0, time.UTC)} {
-		if err := Run(Options{Base: base, Origins: ConsoleOrigins, Today: day, Step: step}); err == nil || !strings.Contains(err.Error(), "must start after today") {
+		if err := Run(Options{Base: base, Origins: ConsoleOrigins, Fixture: DemoFixture(), Today: day, Step: step}); err == nil || !strings.Contains(err.Error(), "must start after today") {
 			t.Errorf("%s: %v", day, err)
 		}
 	}
 	if err := Run(Options{Base: base, Today: time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC), Step: step}); err == nil {
 		t.Error("a run without an origin was accepted")
+	}
+}
+
+func TestTheBuiltInFixtureMovesToTheFirstMonthAfterToday(t *testing.T) {
+	for _, c := range []struct {
+		today                      time.Time
+		label, start, end, nextDay string
+	}{
+		{time.Date(2027, 3, 15, 12, 0, 0, 0, time.UTC), "2027-04", "2027-04-01T00:00:00Z", "2027-05-01T00:00:00Z", "2027-04-02T00:00:00Z"},
+		{time.Date(2027, 1, 31, 23, 59, 0, 0, time.UTC), "2027-02", "2027-02-01T00:00:00Z", "2027-03-01T00:00:00Z", "2027-02-02T00:00:00Z"},
+		{time.Date(2027, 12, 10, 0, 0, 0, 0, time.UTC), "2028-01", "2028-01-01T00:00:00Z", "2028-02-01T00:00:00Z", "2028-01-02T00:00:00Z"},
+		{time.Date(2026, 12, 31, 23, 0, 0, 0, time.UTC), "2027-01", "2027-01-01T00:00:00Z", "2027-02-01T00:00:00Z", "2027-01-02T00:00:00Z"},
+		{time.Date(2027, 5, 1, 0, 0, 0, 0, time.UTC), "2027-06", "2027-06-01T00:00:00Z", "2027-07-01T00:00:00Z", "2027-06-02T00:00:00Z"},
+		{time.Date(2026, 11, 16, 9, 0, 0, 0, time.UTC), "2026-12", "2026-12-01T00:00:00Z", "2027-01-01T00:00:00Z", "2026-12-02T00:00:00Z"},
+	} {
+		raw := ShiftedFixture(c.today)
+		fx, err := parseFixture(raw)
+		if err != nil {
+			t.Fatalf("%s: %v", c.today, err)
+		}
+		if fx.label() != c.label || fx.total != "0.200000000000000001" || fx.rows != 3 || fx.account != "synthetic-account-a" || !fx.period.After(c.today.Truncate(24*time.Hour)) {
+			t.Errorf("%s: %+v", c.today, fx)
+		}
+		for _, row := range strings.Split(strings.TrimSpace(string(raw)), "\n")[1:] {
+			if !strings.Contains(row, ","+c.start+","+c.end+","+c.start+","+c.nextDay+",") {
+				t.Errorf("%s: row %s", c.today, row)
+			}
+		}
+		if strings.Count(string(raw), "T00:00:00Z") != strings.Count(string(DemoFixture()), "T00:00:00Z") {
+			t.Errorf("%s: date count changed", c.today)
+		}
+	}
+	if !bytes.Equal(DemoFixture(), demoFixture) {
+		t.Fatal("shifting changed the embedded bytes")
 	}
 }

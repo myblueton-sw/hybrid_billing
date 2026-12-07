@@ -41,3 +41,7 @@ export async function demoLoadCall(method: "GET" | "POST", csrf: string, f: Fetc
 export function countedSteps(view: DemoLoadView): number {
   return view.steps.filter((s) => s.status === "ok" || s.status === "skip").length;
 }
+
+export function demoActionAvailable(demo: { workspace: string } | null, workspace: string, first: DemoLoadAnswer): boolean {
+  return !!demo && demo.workspace === workspace && first.kind === "view";
+}

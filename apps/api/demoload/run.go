@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"regexp"
 	"time"
 )
 
@@ -28,6 +29,29 @@ type Options struct {
 }
 
 func DemoFixture() []byte { return append([]byte(nil), demoFixture...) }
+
+var fixtureInstant = regexp.MustCompile(`\b([0-9]{4})-([0-9]{2})-([0-9]{2})T00:00:00Z\b`)
+
+func FirstMonthAfter(today time.Time) time.Time {
+	d := today.UTC()
+	return time.Date(d.Year(), d.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, 1, 0)
+}
+
+func ShiftedFixture(today time.Time) []byte {
+	fx, err := parseFixture(demoFixture)
+	if err != nil {
+		return DemoFixture()
+	}
+	target := FirstMonthAfter(today)
+	months := (target.Year()-fx.period.Year())*12 + int(target.Month()) - int(fx.period.Month())
+	return fixtureInstant.ReplaceAllFunc(demoFixture, func(m []byte) []byte {
+		at, err := time.Parse(time.RFC3339, string(m))
+		if err != nil {
+			return m
+		}
+		return []byte(at.AddDate(0, months, 0).Format(time.RFC3339))
+	})
+}
 
 func LoopbackURL(raw string) (*url.URL, error) {
 	u, err := url.Parse(raw)
@@ -51,15 +75,15 @@ func Run(o Options) error {
 	if _, err := LoopbackURL(o.Base.String()); err != nil {
 		return err
 	}
+	today := o.Today.UTC().Truncate(24 * time.Hour)
 	raw := o.Fixture
 	if raw == nil {
-		raw = demoFixture
+		raw = ShiftedFixture(today)
 	}
 	fx, err := parseFixture(raw)
 	if err != nil {
 		return err
 	}
-	today := o.Today.UTC().Truncate(24 * time.Hour)
 	if !fx.period.After(today) {
 		return fmt.Errorf("the fixture period %s must start after today (%s UTC), because pricing starts after the current day; shift every date in a copy of the fixture to a later month", fx.label(), today.Format(time.DateOnly))
 	}

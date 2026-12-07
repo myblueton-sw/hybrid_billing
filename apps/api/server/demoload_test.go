@@ -91,7 +91,7 @@ func TestDemoLoadRunsOnceThroughThePublicCommands(t *testing.T) {
 		t.Fatalf("the load ended %s", text)
 	}
 	for _, want := range []string{`"text":"cloud setup: setup-1 \"Demo billed export\", outcome aws.billed"`, `"status":"skip","text":"attribution activation`,
-		`focus-2027-01-charge requested by admin3, pending`, `"status":"done","text":"demo data: loaded for 2027-01"`} {
+		`focus-2026-12-charge requested by admin3, pending`, `"status":"done","text":"demo data: loaded for 2026-12"`} {
 		if !strings.Contains(string(text), want) {
 			t.Errorf("the steps lack %s: %s", want, text)
 		}
@@ -108,7 +108,7 @@ func TestDemoLoadRunsOnceThroughThePublicCommands(t *testing.T) {
 	if !strings.Contains(setups.raw, `"total":2`) || strings.Count(logs.String(), `"msg":"demo_load_started"`) != 1 {
 		t.Fatalf("setups %s", setups.raw)
 	}
-	if _, err := f.s.chargeProducer.candidates.read(SampleWorkspace, "focus-2027-01-candidate"); err != nil {
+	if _, err := f.s.chargeProducer.candidates.read(SampleWorkspace, "focus-2026-12-candidate"); err != nil {
 		t.Fatalf("the candidate: %v", err)
 	}
 	all := read.raw + logs.String()
@@ -121,5 +121,43 @@ func TestDemoLoadRunsOnceThroughThePublicCommands(t *testing.T) {
 		if strings.Contains(all, secret) {
 			t.Fatalf("the job output or the log holds %q", secret)
 		}
+	}
+}
+
+func TestARetryAfterAFailedDemoLoadDoesNotReportReady(t *testing.T) {
+	var logs bytes.Buffer
+	f := setupDemo(t, SeedSample, true)
+	f.s.cfg.Log = slog.New(slog.NewJSONHandler(&logs, nil))
+	f.s.log = f.s.cfg.Log
+	f = f.demoReady()
+	admin := f.as(AdminLogin)
+	f.mustOK(t, "a customer in the way", f.run(admin, "organization.party_create", orgTarget, customerParty("demo-customer", "Existing Customer")))
+	if got := f.demoLoadCall("POST", admin); got.status != http.StatusAccepted {
+		t.Fatalf("start %d %s", got.status, got.raw)
+	}
+	first := f.demoLoadSettled()
+	if text, _ := json.Marshal(first); first.State != demoLoadFailed || !strings.Contains(string(text), `"status":"fail","text":"customer:`) {
+		t.Fatalf("the first run %s", text)
+	}
+	if got := f.demoLoadCall("POST", admin); got.status != http.StatusAccepted || got.body["state"] != demoLoadRunning {
+		t.Fatalf("a retry %d %s", got.status, got.raw)
+	}
+	second := f.demoLoadSettled()
+	text, _ := json.Marshal(second)
+	if second.State != demoLoadFailed || !strings.Contains(string(text), `"status":"stop","text":"already loaded:`) || !strings.Contains(string(text), `"status":"fail","text":"`+demoLoadPartly+`"`) {
+		t.Fatalf("the retry %s", text)
+	}
+	if !strings.Contains(logs.String(), `"msg":"demo_load_started","user":"`+SampleAdmin+`"`) {
+		t.Fatalf("the start log %s", logs.String())
+	}
+}
+
+func TestADemoLoadIsRefusedOnceTheServerIsClosing(t *testing.T) {
+	f := setupDemo(t, SeedSample, true).demoReady()
+	admin := f.as(AdminLogin)
+	f.s.demoLoad.close()
+	f.code(t, "a start while closing", f.demoLoadCall("POST", admin), http.StatusServiceUnavailable, string(commands.DependencyUnavailable))
+	if v := f.s.demoLoad.view(); v.State != demoLoadIdle {
+		t.Fatalf("%+v", v)
 	}
 }

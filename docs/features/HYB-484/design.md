@@ -59,7 +59,10 @@ On a sample start with demo grants, a signed-in administrator of `sample-workspa
 - **Shutdown.** The goroutine is counted in `s.workers`, so `Close` waits for it. A start after `Close` has begun answers `dependency_unavailable`, and the transport refuses requests once `stop` is closed.
 - **Output.** Up to 64 step lines. The logs record only `demo_load_started` and `demo_load_finished` with the state. Passwords, cookies and CSRF tokens never appear in the job output or the logs; a server test checks this.
 - **Guard tables.** `postRoutes` lists the route without step-up. `holdRoutes` gives it `holdPerCommand`: during a trust hold, each change the loader makes is a command or an upload, which the command table already allows or refuses. The route counts in `TestPostRoutesAreClassified` and `TestHoldTableIsExplicitAndComplete` go from 11 to 12.
-- **Date.** "Today" is the server clock (`s.clock()`). From 2027-01-01 the built-in January 2027 file is refused, and the job ends `failed` with the date message.
+- **Date.** "Today" is the server clock (`s.clock()`). The built-in file is moved to the first month after today (section 3), so the action works on any date.
+- **Retry after a failure.** A POST after `failed` starts a new run. If that run finds the records of the earlier run (`already loaded`), the job ends `failed` with "demo data was partly loaded by an earlier run; restart the demo server with a new data directory", never `done`. A first run that finds records loaded from the command line ends `done`, with the `stop already loaded` line.
+- **Closing.** `Close` sets a closing flag under the job mutex before it waits for `s.workers`. A start checks the flag and calls `s.workers.Add` under the same mutex, so no worker is added after `Close` begins waiting; such a start answers `dependency_unavailable`.
+- **Locks for the session check.** The routes read the session under the domain read lock, as the other session reads (`readInputReviews`) do. The start log names the starting user, never a cookie or token.
 
 ## 1.3 Command line
 
@@ -72,7 +75,7 @@ Run it from the repository root against a running `hb-api` sample start (HYB-481
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `-api` | `http://127.0.0.1:8820` | API address. Only `http` with a loopback host is accepted. |
-| `-fixture` | empty | FOCUS 1.2 file with one account, one currency and one billing month. When empty, the loader uses its built-in copy of `tests/fixtures/focus/demo-1.2-2027-01.csv`; a test checks that the bytes are equal. |
+| `-fixture` | empty | FOCUS 1.2 file with one account, one currency and one billing month. When empty, the loader uses its built-in copy of `tests/fixtures/focus/demo-1.2-2027-01.csv`, moved in memory to the first month after today; a test checks that the embedded bytes equal the tested file. A file given here is used as it is. |
 | `-origin` | empty | Console origin the API allows. When empty, the loader tries `127.0.0.1:8831`, then the default Vite origins, until the API accepts one. |
 | `-approve` | off | Approve the charge as admin, so the pre-issuance preview opens. |
 
@@ -89,7 +92,7 @@ Run it from the repository root against a running `hb-api` sample start (HYB-481
 
 # 3. Steps
 
-IDs are derived from the fixture month, for example `focus-2027-01`.
+IDs are derived from the fixture month, for example `focus-2027-01` when the load runs in December 2026. The table uses that month.
 
 | # | Step | User | Commands | Result |
 | --- | --- | --- | --- | --- |
@@ -110,7 +113,7 @@ IDs are derived from the fixture month, for example `focus-2027-01`.
 
 - **Four eyes.** The proposer and the approver of each step are different people, as in `TestDemoUsersWalkTheFocusPathWithFourEyes`.
 - **Synthetic values.** The setup account ID `111122223333` goes in `values`, not in a label. Labels, customer names and account names are synthetic.
-- **Date rule.** The fixture month must start after today (UTC), because pricing starts after the current day. For the January 2027 file, that means 2026-12-31 or earlier. Otherwise the loader stops before any network call and tells you to shift the dates in a copy of the file.
+- **Date rule.** Pricing must start after the current UTC day. The built-in file is therefore moved, in memory only, to the first month that starts after today: every `T00:00:00Z` date in it moves by the same number of months, so the billing period, charge period, binding and policy dates and the IDs follow. Examples: on 2027-03-15 it loads April 2027; on 2027-01-31, February 2027; on 2027-12-10, January 2028. A file given with `-fixture` is not moved: if its month does not start after today, the loader stops before any network call and asks for a later month.
 - **Fixture values.** The loader reads the account, currency and month from the file. It also computes the stated total exactly, by summing `BilledCost` with integers. It refuses a file with more than one account, currency or month.
 
 # 4. Gaps found (server unchanged)
@@ -139,6 +142,7 @@ Run on 2026-12-07 (macbook_pro, macOS, Go toolchain from `go.mod`):
 - `go test -race -count=1 -run 'DemoLoad|DemoSignIn' ./apps/api/server`: pass, after the finish log was moved before the state change.
 - Targeted server run, `go test -count=1 -timeout 25m ./apps/api/server -run 'Demo|Hold|StepUp|SourceRules|Boundary|OpenAPI|TestOnlySignInOpensSessions|TestProposalStoresCoverEveryProposingNamespace|TestOneServerClock|TestIntegrationActorsAndEffectsAreConfined|TestGrantChangesHaveFixedCallSites|TestTestWorldsCloseTheirFiles|PostRoutes'`: pass. The new tests cover the demo-only gate (404 on a sample start without demo grants and on a `none` start), session, CSRF, client header and administrator checks, a load to `done` with the setups and the candidate in place, a second POST that starts nothing, and no password, cookie or CSRF token in the job output or the logs.
 - Console, from `apps/console` after `npm ci --ignore-scripts`: `npx tsc --noEmit` clean; `npm test` 2082 tests, 2077 pass, 0 fail, 5 skipped. The new `demo-load.test.ts` covers the parser and the call; `demo-data-render.test.tsx` covers the idle, running, done, failed and unreachable states in en, ko and ar.
+- **Security review correction (2026-12-07).** The independent review of `28f651cc..8bed5aa1` passed with conditions. The correction does four things. The header hides the action on any non-view first answer, including 401, 403 and 404. A retry that finds a partial earlier load ends `failed`. The built-in file moves to the first month after today. Starting a run is ordered against `Close`, and the start log names the user. Checks run: `go test -race -count=1 -run 'DemoLoad|DemoSignIn|PostRoutesAreClassified|HoldTableIsExplicitAndComplete' ./apps/api/server` passed. `go test ./apps/api/demoload ./apps/api/cmd/hb-demo-load` passed, with month-shift cases for mid-month, the last day of a month and the December-to-January rollover. `npx tsc --noEmit` was clean. `npm test` ran 2083 tests: 2078 passed, 0 failed, 5 skipped.
 - **Not run.** A rendered browser check of the header at desktop and mobile widths, Korean and Arabic native review of the new copy, and owner screen acceptance.
 
 # 7. Removals

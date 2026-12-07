@@ -3,7 +3,7 @@ import type { Locale } from "../shared/types";
 import type { Session } from "../service/api";
 import { c } from "../service/copy";
 import { loadDemoSignIn } from "../service/demo-signin";
-import { countedSteps, demoLoadCall, demoLoadPollMs, type DemoLoadAnswer, type DemoLoadView } from "../service/demo-load";
+import { countedSteps, demoActionAvailable, demoLoadCall, demoLoadPollMs, type DemoLoadAnswer, type DemoLoadView } from "../service/demo-load";
 
 type Fetch = typeof fetch;
 
@@ -52,7 +52,7 @@ export default function DemoData({ l, session, f }: { l: Locale; session: Sessio
     void loadDemoSignIn(f).then(async (demo) => {
       if (!live.current || !demo || demo.workspace !== session.workspace) return;
       const first = await demoLoadCall("GET", session.csrf, f);
-      if (!live.current || first.kind === "absent") return;
+      if (!live.current || !demoActionAvailable(demo, session.workspace, first)) return;
       setAvailable(true);
       apply(first);
     });

@@ -77,6 +77,7 @@ func (s *Server) openLedger() (bool, error) {
 }
 
 func (s *Server) Close() error {
+	s.demoLoad.close()
 	s.stopOnce.Do(func() {
 		if s.stop != nil {
 			close(s.stop)

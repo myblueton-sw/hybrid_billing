@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { countedSteps, demoLoadCall, demoLoadPath, parseDemoLoad } from "./demo-load.ts";
+import { countedSteps, demoActionAvailable, demoLoadCall, demoLoadPath, parseDemoLoad } from "./demo-load.ts";
 
 const running = { state: "running", steps: [{ status: "ok", text: "signed in: workspace sample-workspace as admin, admin2 and admin3" }, { status: "skip", text: "attribution activation: plan p stays proposed" }] };
 
@@ -32,4 +32,19 @@ test("the call sends the console header and the session token and maps the answe
   assert.deepEqual(await demoLoadCall("GET", "t", answer(403, { code: "permission_denied" })), { kind: "failed" });
   assert.deepEqual(await demoLoadCall("GET", "t", answer(200, { state: "odd", steps: [] })), { kind: "failed" });
   assert.deepEqual(await demoLoadCall("GET", "t", (async () => { throw new Error("down"); }) as typeof fetch), { kind: "failed" });
+});
+
+test("the header action shows only when the first read answers with a job view", async () => {
+  const demo = { workspace: "sample-workspace" };
+  const reply = (status: number, value: unknown) => (async () => new Response(JSON.stringify(value), { status })) as typeof fetch;
+  const member = await demoLoadCall("GET", "t", reply(403, { code: "permission_denied" }));
+  assert.equal(demoActionAvailable(demo, "sample-workspace", member), false);
+  for (const [status, value] of [[401, { code: "unauthenticated" }], [404, { code: "unsupported_command" }], [500, { code: "internal_error" }], [200, { state: "odd" }]] as const) {
+    assert.equal(demoActionAvailable(demo, "sample-workspace", await demoLoadCall("GET", "t", reply(status, value))), false, String(status));
+  }
+  assert.equal(demoActionAvailable(demo, "sample-workspace", await demoLoadCall("GET", "t", (async () => { throw new Error("down"); }) as typeof fetch)), false);
+  const idle = await demoLoadCall("GET", "t", reply(200, { state: "idle", steps: [] }));
+  assert.equal(demoActionAvailable(demo, "sample-workspace", idle), true);
+  assert.equal(demoActionAvailable(demo, "other", idle), false);
+  assert.equal(demoActionAvailable(null, "sample-workspace", idle), false);
 });

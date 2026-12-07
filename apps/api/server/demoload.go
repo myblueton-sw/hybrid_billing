@@ -29,9 +29,11 @@ type demoLoadStep struct {
 }
 
 type demoLoadJob struct {
-	mu    sync.Mutex
-	state string
-	steps []demoLoadStep
+	mu      sync.Mutex
+	state   string
+	steps   []demoLoadStep
+	retry   bool
+	closing bool
 }
 
 type demoLoadView struct {
@@ -40,6 +42,14 @@ type demoLoadView struct {
 }
 
 var errDemoLoadStopped = errors.New("the API is stopping")
+
+const demoLoadPartly = "demo data was partly loaded by an earlier run; restart the demo server with a new data directory"
+
+func (j *demoLoadJob) close() {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.closing = true
+}
 
 func (j *demoLoadJob) view() demoLoadView {
 	j.mu.Lock()
@@ -65,31 +75,31 @@ func (j *demoLoadJob) finish(state string) {
 	j.state = state
 }
 
-func (s *Server) demoLoadCaller(w http.ResponseWriter, r *http.Request) bool {
+func (s *Server) demoLoadCaller(w http.ResponseWriter, r *http.Request) (string, bool) {
 	request := r.Header.Get("X-Request-Id")
 	if !s.demoSignIn() {
 		failCode(w, commands.UnsupportedCommand, request)
-		return false
+		return "", false
 	}
 	if r.Header.Get(clientHeader) != ConsoleClient {
 		fail(w, http.StatusForbidden, CodeOrigin, request)
-		return false
+		return "", false
 	}
-	s.domain.Lock()
+	s.domain.RLock()
 	_, answer, ok := s.self(w, r)
-	s.domain.Unlock()
+	s.domain.RUnlock()
 	if !ok {
-		return false
+		return "", false
 	}
 	if answer.Workspace() != SampleWorkspace || answer.Role() != identity.Administrator {
 		failCode(w, commands.PermissionDenied, request)
-		return false
+		return "", false
 	}
-	return true
+	return answer.User(), true
 }
 
 func (s *Server) readDemoLoad(w http.ResponseWriter, r *http.Request) {
-	if !s.demoLoadCaller(w, r) {
+	if _, ok := s.demoLoadCaller(w, r); !ok {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -97,7 +107,8 @@ func (s *Server) readDemoLoad(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) startDemoLoad(w http.ResponseWriter, r *http.Request) {
-	if !s.demoLoadCaller(w, r) {
+	user, ok := s.demoLoadCaller(w, r)
+	if !ok {
 		return
 	}
 	request := r.Header.Get("X-Request-Id")
@@ -105,19 +116,18 @@ func (s *Server) startDemoLoad(w http.ResponseWriter, r *http.Request) {
 	j.mu.Lock()
 	start := j.state == "" || j.state == demoLoadIdle || j.state == demoLoadFailed
 	if start {
-		select {
-		case <-s.stop:
+		if j.closing {
 			j.mu.Unlock()
 			failCode(w, commands.DependencyUnavailable, request)
 			return
-		default:
 		}
+		j.retry = j.state == demoLoadFailed
 		j.state, j.steps = demoLoadRunning, nil
 		s.workers.Add(1)
 	}
 	j.mu.Unlock()
 	if start {
-		s.log.Info("demo_load_started")
+		s.log.Info("demo_load_started", "user", user)
 		go s.runDemoLoad()
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -180,7 +190,14 @@ func (s *Server) runDemoLoad() {
 		client := &http.Client{Transport: handlerTransport{h: s.Handler(), stop: s.stop}, Timeout: 2 * time.Minute}
 		err = demoload.Run(demoload.Options{Base: base, Origins: s.cfg.Origins[:1], Client: client, Today: s.clock(), Step: j.add})
 	}
-	if err != nil && !errors.Is(err, demoload.ErrAlreadyLoaded) {
+	j.mu.Lock()
+	retry := j.retry
+	j.mu.Unlock()
+	switch {
+	case errors.Is(err, demoload.ErrAlreadyLoaded) && retry:
+		j.add("fail", demoLoadPartly)
+		state = demoLoadFailed
+	case err != nil && !errors.Is(err, demoload.ErrAlreadyLoaded):
 		j.add("fail", err.Error())
 		state = demoLoadFailed
 	}

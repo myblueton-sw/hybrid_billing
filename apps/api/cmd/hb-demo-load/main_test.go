@@ -22,7 +22,7 @@ var demoDay = time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
 
 func TestTheCommandRefusesBadArgumentsAndAStartedPeriod(t *testing.T) {
 	var out bytes.Buffer
-	if err := run([]string{"-api", "http://127.0.0.1:1"}, &out, func() time.Time { return time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC) }); err == nil || !strings.Contains(err.Error(), "must start after today") {
+	if err := run([]string{"-api", "http://127.0.0.1:1", "-fixture", testedFixture}, &out, func() time.Time { return time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC) }); err == nil || !strings.Contains(err.Error(), "must start after today") {
 		t.Errorf("a started period: %v", err)
 	}
 	for _, args := range [][]string{{"-api", "http://192.0.2.10:8820"}, {"-origin", "http://192.0.2.10:8831"}, {"extra"}, {"-fixture", "missing.csv"}} {

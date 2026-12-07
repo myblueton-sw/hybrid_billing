@@ -149,6 +149,7 @@ func TestBundleReplayIsNeutralAndEndsEarlierIssues(t *testing.T) {
 	}
 	check("restarted", g)
 	g = g.restart(nil)
+	t.Cleanup(func() { _ = g.s.Close() })
 	check("restarted twice", g)
 	h := bundleWorldOf(g)
 	if !slices.Equal(h.s.bundles.order[5:], []string{"bundle-6", "bundle-7", "bundle-8"}) {

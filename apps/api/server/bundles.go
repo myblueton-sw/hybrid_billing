@@ -246,8 +246,7 @@ func issueOrder(added, people, ceilings []string) []string {
 func (s *Server) keepHolder(user string, now time.Time) {
 	var until time.Time
 	for _, g := range s.admin.Grants() {
-		if g.SubjectID == user && !g.Closed && g.Terms.Action == gate.AdministerInstallation && g.Terms.Kind == gate.InstallationKind &&
-			g.Terms.Scope.WorkspaceID == s.bootWorkspace && now.Before(g.Validity.NotAfter) && g.Validity.NotAfter.After(until) {
+		if s.administers(g, user, now) && g.Validity.NotAfter.After(until) {
 			until = g.Validity.NotAfter
 		}
 	}
@@ -256,6 +255,12 @@ func (s *Server) keepHolder(user string, now time.Time) {
 		return
 	}
 	s.dir.grant(user, until)
+}
+
+func (s *Server) administers(g gate.GrantView, user string, now time.Time) bool {
+	t := s.bundleTerms(decisionledger.BundleAdministration)[0]
+	return g.SubjectID == user && !g.Closed && g.Terms.Action == t.Action && g.Terms.Kind == t.Kind && g.Terms.Scope.WorkspaceID == s.bootWorkspace &&
+		now.Before(g.Validity.NotAfter)
 }
 
 func (s *Server) openGrants(issue *bundleIssue) []gate.GrantView {

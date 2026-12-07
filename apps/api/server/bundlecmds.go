@@ -6,7 +6,6 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/accesshistory"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/decisionledger"
-	"github.com/myblueton-sw/hybrid_billing/modules/gate"
 	"github.com/myblueton-sw/hybrid_billing/modules/identity"
 )
 
@@ -179,8 +178,7 @@ func (s *Server) holdsElsewhere(issue *bundleIssue, now time.Time) bool {
 		mine[id] = true
 	}
 	for _, g := range s.admin.Grants() {
-		if !mine[g.ID] && g.SubjectID == issue.Recipient && !g.Closed && g.Terms.Action == gate.AdministerInstallation && g.Terms.Scope.WorkspaceID == s.bootWorkspace &&
-			now.Before(g.Validity.NotAfter) {
+		if !mine[g.ID] && s.administers(g, issue.Recipient, now) {
 			return true
 		}
 	}

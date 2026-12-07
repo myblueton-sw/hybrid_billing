@@ -31,16 +31,16 @@ The first goal has five parts:
 
 The run is a local sample start with synthetic data only. Real accounts, payments, messages and issuance are out of scope.
 
-Facts come from main `6c488b98`. Each section is marked either **observed** or **from code, not run**. Section 8 says what was actually run. The path:line evidence is in section 9.
+Facts come from main `6c488b98`; step 5b-6 updated the sample file, the B04 examples and the customer note from main `0d6b5e0c`. Each section is marked either **observed** or **from code, not run**. Section 8 says what was actually run. The path:line evidence is in section 9.
 
 # 1. Before you start
 
 - **Tools.** Go, and Node.js 22.12 or later with npm (`apps/console/package.json` `engines`). Install the console once from `apps/console` with `npm ci --ignore-scripts` (`apps/console/README.md`).
 - **Browser profiles.** The console keeps one signed-in session per browser profile. Use three separate browser profiles, one per demo user, or sign out and sign in again each time you switch users.
-- **Sample FOCUS file.** The repository ships `tests/fixtures/focus/synthetic-1.2.csv`. It holds two synthetic rows for account `synthetic-account-a`, with billing period October 2026 and a billed total of `USD 0.2`.
-  - The tested demo walk does not upload this file as-is. The step 8 walk test moves it to December 2026: it replaces `2026-10-` with `2026-12-` and `2026-11-01` with `2027-01-01`, then appends one extra row (`focusFineRow`) that adds `0.000000000000000001`.
-  - **What you supply:** a copy of the fixture with those two date replacements, saved outside the repository. Without the extra row, the stated total stays `USD=0.2`. With it, the total is `USD=0.200000000000000001`.
-  - An upload of the October file as-is was not tried with the December dates below.
+- **Sample FOCUS file.** Upload `tests/fixtures/focus/demo-1.2-2027-01.csv` as it is. It is synthetic only: three rows for account `synthetic-account-a`, billing period January 2027, billed total `USD 0.200000000000000001`.
+  - **Why January 2027.** A pricing policy or charge binding must start after the current UTC day (`modules/pricingpolicy/version.go:150`), and the started API uses the wall clock. The server tests run with a clock in November 2026, so they move the October fixture to December 2026 in memory (`candidatefocus_test.go:37`, `step5a-design.md` section 1). On a live start on or after 2026-12-01, December can no longer be priced.
+  - **Content.** The demo file has the same bytes as the tested December upload, including the extra 18-digit row `focusFineRow`, with every date one month later. The October fixture `synthetic-1.2.csv` and its tests are unchanged.
+  - **Valid until 2026-12-31 (UTC).** From 2027-01-01, a January start is refused. Then shift every date in a copy of the file, and the dates in sections 4.1 and 4.3, to the next month that starts after today.
 
 # 2. Start the servers (from code, not run on the owner ports)
 
@@ -90,7 +90,7 @@ The member login is not used. Its invitation is not accepted during the start, s
 
 Routes are hash URLs after `http://127.0.0.1:8831/?service=api&lang=en`. A tab is chosen with `view=`.
 
-The values below are the ones the server tests use. IDs such as `focus-dec` are only examples; you may choose your own.
+The values below are the ones the server tests use, moved from December 2026 to January 2027 (section 1). IDs such as `focus-jan` are only examples; you may choose your own.
 
 ## 4.1 FOCUS ingestion
 
@@ -98,9 +98,9 @@ The values below are the ones the server tests use. IDs such as `focus-dec` are 
 | --- | --- | --- | --- | --- |
 | 1a | S04 Normalization service, Mappings: `#/source-data?view=fields` | admin | Provider `sample-provider-01`; replace the default source version `synthetic-cloud` with `focus-1.2-export`. Declare the mapping, then propose its adoption. | Mapping revision 1, adoption pending. A real provider name such as `aws` is refused. |
 | 1b | same | admin2 | Approve the adoption. | Adopted. The approve panel tells the proposer that a second person must approve. |
-| 1c | S03 Source file intake, Imports: `#/imports` | admin | Subject: provider `sample-provider-01`, scope `synthetic-account-a`, period `2026-12`. Upload the December file with: document `invoice-2026-12`, revision `1`, sender and recipient (any text), original number `INV-2026-12`, stated totals `USD=0.2`, source version `focus-1.2-export`, mapping target `focus-1.2-subset`, mapping revision `1`, cost field `BilledCost`, currency field `BillingCurrency`. | Accepted under the `focus-exact` profile. An upload made before step 1b is refused (`invalid_request`). |
+| 1c | S03 Source file intake, Imports: `#/imports` | admin | Subject: provider `sample-provider-01`, scope `synthetic-account-a`, period `2027-01`. Upload the demo file with: document `invoice-2027-01`, revision `1`, sender and recipient (any text), original number `INV-2027-01`, stated totals `USD=0.200000000000000001`, source version `focus-1.2-export`, mapping target `focus-1.2-subset`, mapping revision `1`, cost field `BilledCost`, currency field `BillingCurrency`. | Accepted under the `focus-exact` profile. An upload made before step 1b is refused (`invalid_request`). |
 | 1d | S03, Completeness: `#/imports?view=completeness` | admin2 | Publish the subject. | Manifest 1 published. **Four eyes:** admin is refused, because the uploader of a sealed file cannot publish it. |
-| 1e | S04, Runs: `#/source-data?view=rows` | admin | Same subject. Run with run ID `focus-dec`, source version `focus-1.2-export`, manifest `1`, cost field `BilledCost`, currency field `BillingCurrency`, expected `USD=0.2`. | Run closed, subset conformant, billing ready, standing **counted**. |
+| 1e | S04, Runs: `#/source-data?view=rows` | admin | Same subject. Run with run ID `focus-jan`, source version `focus-1.2-export`, manifest `1`, cost field `BilledCost`, currency field `BillingCurrency`, expected `USD=0.200000000000000001`. | Run closed, subset conformant, billing ready, standing **counted**. |
 | 1f | S04, Counted: `#/source-data?view=usage` | admin | Under the counted run, choose Prepare input review: document `provider-invoice-1`, document revision `1`, currency `USD`, cost column `billed_cost`, total equal to the run total. | Review awaiting confirmation. The receipt gives the review ID and the link "Review link for the confirmer" to `#/reconciliation/<review>`. |
 | 1g | S06 Input review: `#/reconciliation/<review>` | admin2 | Confirm and publish, with a reason. | Eligible; "Next: pricing setup for this contract." **Four eyes:** admin sees "You cannot confirm this review…", and the server refuses with `permission_denied`. |
 
@@ -111,17 +111,20 @@ The values below are the ones the server tests use. IDs such as `focus-dec` are 
 | 2a | O01 Organizations, Customer setup: `#/organizations?view=customer-setup` | admin | Add a legal entity, for example `demo-customer`. Add a billing profile (external invoice; issuer your own legal entity, such as `sample-le-seller`; buyer the new customer; a currency). Propose an attribution of a new source account ID to the new customer, starting today (UTC) or later. | Created. The attribution status shows the plan and a link to `#/organization-changes?view=approval&plan=<plan>`. A start date in the past is refused (`invalid_request` `from`). |
 | 2b | O02 Organization changes, Approval: `#/organization-changes?view=approval&plan=<plan>` | admin2 | Activate the plan. | Active. **Four eyes:** admin, the proposer, is refused (`prerequisite_failed`). |
 
-The charge in section 4.3 uses the seeded customer `sample-le-north` under `sample-contract-01`, not the customer created here. The step 8 walk test attributes a separate account (`demo-account`), so it does not show the new customer reaching a charge.
+**Which customer is charged.** The charge in section 4.3 goes to the seeded customer `sample-le-north` (buyer of `sample-profile-north`) under `sample-contract-01`, not to the customer created here.
+- Capture requires the contract's customer to be the billing profile's buyer and the contract seller to be its issuer (`apps/api/server/approvalnormalized.go:210-211`). The new customer has no contract, and the console cannot start one: `contract.start_propose` is held (`apps/api/server/trusthold.go:253`). Charging the onboarded customer therefore needs server work; no console-only change can do it.
+- In 2a, attribute a new account such as `demo-account`, as the step 8 walk test does. Do not attribute `synthetic-account-a`; the charge reads it for `sample-le-north`.
+- Section 4.2 shows onboarding and four-eyes activation on their own; it does not feed the charge.
 
 ## 4.3 Pricing and calculation
 
 | # | Screen and route | User | Do | Expect |
 | --- | --- | --- | --- | --- |
-| 3a | B04 Sales pricing, Billing setup, Charge bindings: `#/rates?view=setup` | admin2 | Prepare and propose a binding. Choose source version `focus-1.2-export · FOCUS 1.2`, then pick class `charge_category`, quantity `pricing_quantity`, SKU `sku_price_id`, service `service_name`, usage `sku_price_id`. In the JSON: contract `sample-contract-01`, customer `sample-le-north`, entity `sample-le-seller`, billing profile `sample-profile-north`, From `2026-12-01`, To `2027-01-01`, accounts `["synthetic-account-a"]`, classes `{"Usage": "csp_usage"}`. "Insert example" fills most of these; replace the dates and accounts. | Pending. The picker lists only fields that capture accepts; on FOCUS it recommends `pricing_quantity`. |
+| 3a | B04 Sales pricing, Billing setup, Charge bindings: `#/rates?view=setup` | admin2 | Prepare and propose a binding. Choose "Insert example" without changing anything. It chooses source version `focus-1.2-export · FOCUS 1.2` and picks class `charge_category`, quantity `pricing_quantity`, SKU `sku_price_id`, service `service_name` and usage `sku_price_id`. The JSON gets contract `sample-contract-01`, customer `sample-le-north`, entity `sample-le-seller`, billing profile `sample-profile-north`, from `2027-01-01`, to `2027-02-01`, accounts `["synthetic-account-a"]` and classes `{"Usage": "csp_usage"}`. | Pending. The picker lists only fields that capture accepts; on FOCUS it recommends `pricing_quantity`. |
 | 3b | same | admin3 | Approve the binding. | Approved. **Four eyes:** admin2 sees "You proposed this record. A second person approves it." and the server refuses with `permission_denied`. |
-| 3c | B04 Billing setup, Pricing policies: `#/rates?view=setup` | admin2 | Prepare and propose a policy without a template. "Insert example" gives a synthetic policy for October; in the JSON, change From to `2026-12-01T00:00:00Z` and To to `2027-03-01T00:00:00Z`. The tested FOCUS policy also uses the rating profile `focus-rating` revision 1 (input 20 integer and 18 fractional digits, result 26 and 18, 80 intermediate digits) and sets the intermediate limit to 80. | Pending. A policy without a UTC `From` ending in `Z` is refused before sending. |
+| 3c | B04 Billing setup, Pricing policies: `#/rates?view=setup` | admin2 | Prepare and propose a policy without a template. Keep "Example for" on "FOCUS 1.2 demo file, January 2027" and choose "Insert example". It gives From `2027-01-01T00:00:00Z`, To `2027-04-01T00:00:00Z`, the rating profile `focus-rating` revision 1 (input 20 integer and 18 fractional digits, result 26 and 18, 80 intermediate digits) and intermediate limit 80, as the tested FOCUS policy uses. | Pending. A policy without a UTC `From` ending in `Z` is refused before sending. |
 | 3d | same | admin3 | Approve the policy. | Approved. admin2 is refused, as in 3b. |
-| 3e | B04, the approved binding's detail | admin2 | Link the run: choose `focus-dec`; the period start fills in as `2026-12-01`. | Linked; the run is listed under Linked runs. |
+| 3e | B04, the approved binding's detail | admin2 | Link the run: choose `focus-jan`; the period start fills in as `2027-01-01`. | Linked; the run is listed under Linked runs. |
 | 3f | B08 Billing runs, Charges: `#/billing-runs?view=charges` | admin2 | Check and capture: the approved policy and binding, the input review ID **typed in**, and a new candidate ID. | Captured. The candidate shows period, totals, lines and the binding from this session's receipt. A refusal lists each reason with its next action. |
 | 3g | B05 FX and rounding, FX records: `#/exchange-rates?view=records` | admin or admin2 | Optional: read status, rates, policies and snapshots. | Read-only. FX conversion is not part of this path: the FOCUS charge stays in USD, and FX capture with FOCUS (v10) charges is refused. |
 
@@ -207,6 +210,7 @@ None. This document supersedes no earlier document.
 **Not run:**
 
 - the console;
+- an upload of `demo-1.2-2027-01.csv` to a running server (its bytes are the tested December upload moved one month; step 5b-6);
 - sign-in;
 - any step of section 4;
 - the 8820 and 8831 ports.
@@ -241,7 +245,10 @@ Section 4 comes from the console source and from the server tests `TestDemoUsers
 | Run fields | `apps/console/src/modules/sources/pages/normalized-runs/Runs.tsx:93-99` |
 | Prepare fields and review link | `apps/console/src/modules/sources/pages/normalized-runs/prepare-model.ts:3`, `:62`; `apps/api/server/inputreviewcounted_test.go:30-32` |
 | Preparer cannot confirm | `apps/console/src/modules/sources/pages/input-review/Screen.tsx:94`; `copy.ts:22`; `apps/api/server/demogrants_test.go:215` |
-| December fixture, extra row, total | `apps/api/server/candidatefocus_test.go:19-22`, `:37-49`; `tests/fixtures/focus/synthetic-1.2.csv` |
+| December fixture, extra row, total; the January demo file | `apps/api/server/candidatefocus_test.go:19-22`, `:37-49`; `tests/fixtures/focus/synthetic-1.2.csv`; `tests/fixtures/focus/demo-1.2-2027-01.csv`; `step5b-design.md` section 5 (5b-6) |
+| Start after today; test clock | `modules/pricingpolicy/version.go:149-151`; `step5a-design.md` section 1 ("Fixture period") |
+| FOCUS examples in B04 | `apps/console/src/modules/pricing/pages/billing-setup/examples.ts`; `target-fields.ts` (`defaultPicks`) |
+| Charged customer | `apps/api/server/approvalnormalized.go:190-223`; `apps/api/server/trusthold.go:253` |
 | Binding values | `apps/api/server/candidatefocus_test.go:57-65`; `apps/api/server/chargebinding_http_test.go:18-24` |
 | Policy values and FOCUS profile | `apps/api/server/candidatebilling_http_test.go:52-58`; `apps/api/server/candidatefocus_test.go:67-76`; `apps/api/server/pricingpolicy_http_test.go:16-21` |
 | Template optional | `apps/console/src/modules/pricing/pages/billing-setup/model.ts:75`; `apps/api/server/demogrants_test.go:229` |

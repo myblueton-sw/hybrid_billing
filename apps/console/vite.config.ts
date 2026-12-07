@@ -34,6 +34,8 @@ const inputs = [
   resolve(root, "proxy-config.ts"),
   resolve(root, "license-notices.ts"),
   resolve(root, "local-preview-config.ts"),
+  resolve(root, "../../packages/contracts/onboarding/csp-rules.json"),
+  resolve(root, "../../packages/contracts/onboarding/csp-guides.json"),
 ].sort();
 const revision = hash(
   inputs

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "guides": {
+    "aws.stack": [
+      {"labels": {"en": "Create stack", "ko": null, "ar": null}, "checked": "2026-12-07", "source": "https://docs.aws.amazon.com/cur/latest/userguide/table-dictionary-focus-1-2-aws.html", "alternative": "aws.guide.stack.alt"}
+    ],
+    "aws.data_export": [
+      {"labels": {"en": "Billing and Cost Management → Data Exports → Create", "ko": null, "ar": null}, "checked": "2026-12-07", "source": "https://docs.aws.amazon.com/cur/latest/userguide/table-dictionary-focus-1-2-aws.html", "alternative": "aws.guide.data_export.alt"}
+    ],
+    "aws.key_policy": [
+      {"labels": {"en": null, "ko": null, "ar": null}, "checked": "2026-12-07", "source": "https://docs.aws.amazon.com/cur/latest/userguide/table-dictionary-focus-1-2-aws.html", "alternative": "aws.guide.key_policy.alt"}
+    ],
+    "aws.billing_group": [
+      {"labels": {"en": null, "ko": null, "ar": null}, "checked": "2026-12-07", "source": "https://docs.aws.amazon.com/cur/latest/userguide/table-dictionary-focus-1-2-aws.html", "alternative": "aws.guide.billing_group.alt"}
+    ]
+  }
+}

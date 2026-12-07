@@ -225,3 +225,32 @@ Account ID entry and "who does the cloud steps" are screen state in R2c.
   - C5 (inference label) → `aws.payer`.
 
   The optional notes on the `mode` set and `vectors.json` are folded too. These are design edits within the reviewed structure, so code may start. The R2a change review checks them.
+
+# 10. Implementation notes
+
+Implemented on `feat/HYB-480-r2a-rules`. The R2a change review checks these points against sections 3 to 6.
+
+- **Billing group scope.** `aws.scope` option `billing_group` leads to a not-supported leaf, `aws.group_pro_forma`, instead of `aws.basis`.
+  - Section 6 disables Billed for a billing group, and pro forma is disabled in schema 1. A billing group would therefore reach `aws.basis` with zero enabled options, which section 5 forbids.
+  - As a result, `aws.basis` option `billed` has no `when`. `aws.basis` is answered implicitly with Billed in every reachable state. The billing group option keeps its `when`, its `disabled` keys and its `U` evidence with the `aws.billing_group` fallback.
+- **Always disabled options.** An option with `disabled` and no `when` is always disabled, and it carries no `next` (pro forma). The parser rejects such an option when it has a `next`. The completeness rule "no option is disabled in every reachable state" applies to options with `when`. For an always disabled option the test asserts that it is never enabled.
+- **Earlier-question rule.** The test asserts that every `answer` in a `when` names a question from which the option's question can be reached. It does not require that question to be on every path.
+  - Section 6 makes `aws.scope` depend on `aws.resale`, which lies only on the resale branch. The strict reading of section 5 would reject that content.
+  - An answer that is absent from the path makes the condition false (3.1), so the outcome stays deterministic.
+- **Error codes.** Besides `no_enabled_option`, the evaluator returns `unknown_cloud`, and `invalid_input` for an answer key or value outside the ID grammar, an unknown fact ID or an unlisted fact value. In those two cases `path` and `invalidated` are empty.
+- **ID grammar.** IDs and copy keys match `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$`. Option IDs, fact values and cloud IDs match `^[a-z][a-z0-9_]*$`. All output strings are therefore ASCII, so Go and TypeScript sort and serialize them the same way.
+- **Output shape.** `current` is `{"question", "options"}`. Each option has `id`, `enabled` and `preselected`, plus `disabled` (`reason`, `alternative`) only when it is disabled. In schema 1 `next` is always `{"outcome": id}` or null.
+- **Conflict.** Any answer on the path that differs from a present fact stops at the conflict outcome, whether the answer is explicit or implicit. In the AWS rules only an explicit answer can differ. The exits are `UseDetected` and `GoBack` in Go and `useDetected` and `goBack` in TypeScript.
+- **Recipe ID.** The `id` of a recipe is a copy key (the recipe title). The TypeScript copy test checks it.
+- **Guide file.** The file is `{"schema": 1, "guides": {id: [step]}}`. All steps were checked on 2026-12-07, and `ko` and `ar` are null.
+  - Only two English labels are recorded in references.md 3.1: `aws.stack` "Create stack", and `aws.data_export` "Billing and Cost Management → Data Exports → Create".
+  - The `aws.key_policy` and `aws.billing_group` steps have `en: null`, because references.md records no label for them.
+  - Every step cites the only AWS URL that references.md records (the FOCUS 1.2 table dictionary). Each step gets a more precise source when references.md records one.
+  - The guide notes on member-account start dates, the quota of 2 exports per table, and the FOCUS 1.2, gzip CSV and versioning settings are not guide labels. They move to the R2c screen copy.
+- **Vectors.** `vectors.json` stores each output as its canonical JSON string, so the TypeScript test compares bytes.
+  - It holds 928 vectors (about 650 KB). Variants that change earlier answers are generated only for the assignment where every fact is absent; every fact assignment is otherwise enumerated.
+  - Regenerate with `go test ./modules/onboarding/cloudsetup -run Vectors -update`.
+- **Console tests.** The console runs `node:test` through `tsx`, not vitest. `setup/rules.test.ts` and `setup/copy.test.ts` pass when run directly. They are not yet listed in the `test` script of `apps/console/package.json`, because that file is outside the owned files. Root must add them, or CI does not run them.
+- **Source guards.** `source_test.go` was added to both Go packages (`no-comments.md`). The `cloudsetup` guard allows only the `packages/contracts/onboarding` import.
+- **Product copy.** EN, KO and AR copy in `setup/copy.ts` is an AI draft. It needs technical-writing review, and native-language review for KO and AR (`product-terminology.md`). The terms for billing transfer, billing group, pro forma and billing view in KO and AR are not yet in the glossary.
+- **Known limits.** Duplicate keys inside one JSON object are not detected, because both JSON parsers keep the last value. Go requires the literal `1` for `schema`; TypeScript compares the parsed number.

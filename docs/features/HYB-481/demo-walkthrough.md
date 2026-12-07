@@ -1,0 +1,257 @@
+---
+type: Runbook
+title: HYB-481 step 9, demo walkthrough for owner acceptance
+description: Guides the owner through the first goal on a local sample start, from FOCUS ingestion to the pre-issuance preview, playing the three demo administrators, and lists the known limitations and the rendered checks owed for owner screen acceptance.
+status: draft
+ticket: HYB-481
+updated: 2026-12-06
+tags: [HYB-481, demo, runbook, owner-acceptance]
+sources:
+  - resource: step8-design.md
+  - resource: step5b-design.md
+  - resource: step2b-design.md
+  - resource: step6-design.md
+  - resource: ../HYB-209/step10-design.md
+  - resource: ../../../apps/api/cmd/hb-api/main.go
+  - resource: ../../../apps/console/proxy-config.ts
+---
+
+# HYB-481 demo walkthrough
+
+**Reader:** the owner.
+**Goal:** walk the first goal on screens and record screen acceptance.
+
+The first goal has five parts:
+
+1. FOCUS ingestion
+2. Customer onboarding
+3. Pricing and calculation
+4. Review and approval
+5. Pre-issuance preview
+
+The run is a local sample start with synthetic data only. Real accounts, payments, messages and issuance are out of scope.
+
+Facts come from main `6c488b98`. Each section is marked either **observed** or **from code, not run**. Section 8 says what was actually run. The path:line evidence is in section 9.
+
+# 1. Before you start
+
+- **Tools.** Go, and Node.js 22.12 or later with npm (`apps/console/package.json` `engines`). Install the console once from `apps/console` with `npm ci --ignore-scripts` (`apps/console/README.md`).
+- **Browser profiles.** The console keeps one signed-in session per browser profile. Use three separate browser profiles, one per demo user, or sign out and sign in again each time you switch users.
+- **Sample FOCUS file.** The repository ships `tests/fixtures/focus/synthetic-1.2.csv`. It holds two synthetic rows for account `synthetic-account-a`, with billing period October 2026 and a billed total of `USD 0.2`.
+  - The tested demo walk does not upload this file as-is. The step 8 walk test moves it to December 2026: it replaces `2026-10-` with `2026-12-` and `2026-11-01` with `2027-01-01`, then appends one extra row (`focusFineRow`) that adds `0.000000000000000001`.
+  - **What you supply:** a copy of the fixture with those two date replacements, saved outside the repository. Without the extra row, the stated total stays `USD=0.2`. With it, the total is `USD=0.200000000000000001`.
+  - An upload of the October file as-is was not tried with the December dates below.
+
+# 2. Start the servers (from code, not run on the owner ports)
+
+Run each command from the repository root in its own terminal.
+
+**API (port 8820).**
+
+```sh
+go run ./apps/api/cmd/hb-api -data <new-empty-directory> -console-origin http://127.0.0.1:8831
+```
+
+- **Defaults.** The API listens on `127.0.0.1:8820` and uses the `sample` seed. It accepts loopback addresses only.
+- **Demo grants.** A sample start turns on the step 8 demo grants. They are valid for 24 hours from the start, and a restart provisions them again.
+- **`-console-origin` is required for 8831.** Without it, only the 5173 and 4173 Vite origins are allowed. The activation links also take their address from the first `-console-origin`.
+- **Data directory.** Give a path that does not exist yet. The API creates it with owner-only permissions. An existing directory must belong to you and be owner-only, and a symlink is refused. Use a new directory for each clean walk.
+- **Ready.** The log shows `demo grants active for sample users` with `hours=24`, then `activation links written` and `listening`.
+
+**Console (port 8831).** From `apps/console`:
+
+```sh
+HB_GATED=1 npm run dev -- --port 8831 --strictPort
+```
+
+- **Proxy.** The console sends `/api/v1` and `/api/approval-review` to `http://127.0.0.1:8820` (`proxy-config.ts`), which matches the API port. `HB_GATED=1` sends the six FOCUS reader paths to the API as well, instead of to Python readers that this walk does not start.
+- **Windows.** The `VAR=value` prefix is POSIX shell syntax. In PowerShell, set `$env:HB_GATED="1"` first, then run the npm command.
+- **Address.** Open `http://127.0.0.1:8831/?service=api&lang=en`. Use `lang=ko` or `lang=ar` for the other languages. `service=api` selects the signed-in service mode.
+
+# 3. Sign in as the demo users (activation file observed; sign-in from code)
+
+1. Open `<data-directory>/activation.txt`. Each start deletes and rewrites it, with owner-only permissions. It has one line per login: the login, a space, then a single-use set-password link on the console origin.
+   - The lines are, in order: `admin@example.invalid`, `admin2@example.invalid`, `admin3@example.invalid` and `member@example.invalid`.
+   - Each link is valid for 7 days.
+   - Treat the file as a secret. Do not paste its links into tickets, chats or documents.
+2. In the browser profile for each administrator, open that login's link and set a password.
+3. Sign in with workspace `sample-workspace`, the login and the new password.
+4. Some commands may ask for the password again (step-up); enter it.
+
+The member login is not used. Its invitation is not accepted during the start, so it holds no demo right.
+
+| Short name | Login | Role in the walk |
+| --- | --- | --- |
+| admin | `admin@example.invalid` | uploads, runs, prepares, sets up the customer, approves the charge |
+| admin2 | `admin2@example.invalid` | approves the mapping, publishes, confirms the input, activates the attribution, proposes billing setup, links the run, captures |
+| admin3 | `admin3@example.invalid` | approves billing setup, requests charge approval |
+
+# 4. The path (from code, not run)
+
+Routes are hash URLs after `http://127.0.0.1:8831/?service=api&lang=en`. A tab is chosen with `view=`.
+
+The values below are the ones the server tests use. IDs such as `focus-dec` are only examples; you may choose your own.
+
+## 4.1 FOCUS ingestion
+
+| # | Screen and route | User | Do | Expect |
+| --- | --- | --- | --- | --- |
+| 1a | S04 Normalization service, Mappings: `#/source-data?view=fields` | admin | Provider `sample-provider-01`; replace the default source version `synthetic-cloud` with `focus-1.2-export`. Declare the mapping, then propose its adoption. | Mapping revision 1, adoption pending. A real provider name such as `aws` is refused. |
+| 1b | same | admin2 | Approve the adoption. | Adopted. The approve panel tells the proposer that a second person must approve. |
+| 1c | S03 Source file intake, Imports: `#/imports` | admin | Subject: provider `sample-provider-01`, scope `synthetic-account-a`, period `2026-12`. Upload the December file with: document `invoice-2026-12`, revision `1`, sender and recipient (any text), original number `INV-2026-12`, stated totals `USD=0.2`, source version `focus-1.2-export`, mapping target `focus-1.2-subset`, mapping revision `1`, cost field `BilledCost`, currency field `BillingCurrency`. | Accepted under the `focus-exact` profile. An upload made before step 1b is refused (`invalid_request`). |
+| 1d | S03, Completeness: `#/imports?view=completeness` | admin2 | Publish the subject. | Manifest 1 published. **Four eyes:** admin is refused, because the uploader of a sealed file cannot publish it. |
+| 1e | S04, Runs: `#/source-data?view=rows` | admin | Same subject. Run with run ID `focus-dec`, source version `focus-1.2-export`, manifest `1`, cost field `BilledCost`, currency field `BillingCurrency`, expected `USD=0.2`. | Run closed, subset conformant, billing ready, standing **counted**. |
+| 1f | S04, Counted: `#/source-data?view=usage` | admin | Under the counted run, choose Prepare input review: document `provider-invoice-1`, document revision `1`, currency `USD`, cost column `billed_cost`, total equal to the run total. | Review awaiting confirmation. The receipt gives the review ID and the link "Review link for the confirmer" to `#/reconciliation/<review>`. |
+| 1g | S06 Input review: `#/reconciliation/<review>` | admin2 | Confirm and publish, with a reason. | Eligible; "Next: pricing setup for this contract." **Four eyes:** admin sees "You cannot confirm this review…", and the server refuses with `permission_denied`. |
+
+## 4.2 Customer onboarding
+
+| # | Screen and route | User | Do | Expect |
+| --- | --- | --- | --- | --- |
+| 2a | O01 Organizations, Customer setup: `#/organizations?view=customer-setup` | admin | Add a legal entity, for example `demo-customer`. Add a billing profile (external invoice; issuer your own legal entity, such as `sample-le-seller`; buyer the new customer; a currency). Propose an attribution of a new source account ID to the new customer, starting today (UTC) or later. | Created. The attribution status shows the plan and a link to `#/organization-changes?view=approval&plan=<plan>`. A start date in the past is refused (`invalid_request` `from`). |
+| 2b | O02 Organization changes, Approval: `#/organization-changes?view=approval&plan=<plan>` | admin2 | Activate the plan. | Active. **Four eyes:** admin, the proposer, is refused (`prerequisite_failed`). |
+
+The charge in section 4.3 uses the seeded customer `sample-le-north` under `sample-contract-01`, not the customer created here. The step 8 walk test attributes a separate account (`demo-account`), so it does not show the new customer reaching a charge.
+
+## 4.3 Pricing and calculation
+
+| # | Screen and route | User | Do | Expect |
+| --- | --- | --- | --- | --- |
+| 3a | B04 Sales pricing, Billing setup, Charge bindings: `#/rates?view=setup` | admin2 | Prepare and propose a binding. Choose source version `focus-1.2-export · FOCUS 1.2`, then pick class `charge_category`, quantity `pricing_quantity`, SKU `sku_price_id`, service `service_name`, usage `sku_price_id`. In the JSON: contract `sample-contract-01`, customer `sample-le-north`, entity `sample-le-seller`, billing profile `sample-profile-north`, From `2026-12-01`, To `2027-01-01`, accounts `["synthetic-account-a"]`, classes `{"Usage": "csp_usage"}`. "Insert example" fills most of these; replace the dates and accounts. | Pending. The picker lists only fields that capture accepts; on FOCUS it recommends `pricing_quantity`. |
+| 3b | same | admin3 | Approve the binding. | Approved. **Four eyes:** admin2 sees "You proposed this record. A second person approves it." and the server refuses with `permission_denied`. |
+| 3c | B04 Billing setup, Pricing policies: `#/rates?view=setup` | admin2 | Prepare and propose a policy without a template. "Insert example" gives a synthetic policy for October; in the JSON, change From to `2026-12-01T00:00:00Z` and To to `2027-03-01T00:00:00Z`. The tested FOCUS policy also uses the rating profile `focus-rating` revision 1 (input 20 integer and 18 fractional digits, result 26 and 18, 80 intermediate digits) and sets the intermediate limit to 80. | Pending. A policy without a UTC `From` ending in `Z` is refused before sending. |
+| 3d | same | admin3 | Approve the policy. | Approved. admin2 is refused, as in 3b. |
+| 3e | B04, the approved binding's detail | admin2 | Link the run: choose `focus-dec`; the period start fills in as `2026-12-01`. | Linked; the run is listed under Linked runs. |
+| 3f | B08 Billing runs, Charges: `#/billing-runs?view=charges` | admin2 | Check and capture: the approved policy and binding, the input review ID **typed in**, and a new candidate ID. | Captured. The candidate shows period, totals, lines and the binding from this session's receipt. A refusal lists each reason with its next action. |
+| 3g | B05 FX and rounding, FX records: `#/exchange-rates?view=records` | admin or admin2 | Optional: read status, rates, policies and snapshots. | Read-only. FX conversion is not part of this path: the FOCUS charge stays in USD, and FX capture with FOCUS (v10) charges is refused. |
+
+## 4.4 Review and approval
+
+| # | Screen and route | User | Do | Expect |
+| --- | --- | --- | --- | --- |
+| 4a | B08 Charges, candidate detail | admin3 | Open the candidate and choose Request financial approval, with a reason and a new request ID. | Pending. The receipt links to `#/approvals?view=pending&approval-q=<request>` and offers Pre-issuance preview. |
+| 4b | B09 Approvals, Pending: `#/approvals?view=pending&approval-q=<request>` | admin | Approve the request. | **Available after 5e merges.** On main this approval is admitted but answers `evidence_stale`, because sealing reads only synthetic source packets. **Four eyes:** admin2 (the candidate's author) and admin3 (the requester) are refused with `permission_denied`. |
+
+## 4.5 Pre-issuance preview
+
+| # | Screen and route | User | Do | Expect |
+| --- | --- | --- | --- | --- |
+| 5a | B08 Charges, preview: `#/billing-runs?view=charges&request=<request>` | any of the three | Load the preview. | **Available after 5e merges.** The preview opens with the bold label "Not issued.", then shows parties, net with currency, tax "Not computed — set by the ERP at issuance", the lines, and the v10 billing period, run, account, binding and claim rows. The step 5e test expects net `0.2` USD. On main the preview of the pending request answers `prerequisite_failed` `charge_not_current`, and the screen links to the request in Approvals. |
+
+# 5. Known limitations
+
+- **Approval and preview of a FOCUS charge need step 5e.** Step 5e is under review on `feat/HYB-481-step5e` and is not yet on main. Steps 4b and 5a are available only after 5e merges.
+- **The input review ID is typed by hand.** No read lists input reviews, so in 3f you copy the ID from the 1f receipt. Root plans steps 5f and 5b-5 to remove this; no design document for them exists yet.
+- **The candidate binding appears only after capture.** The candidate read does not return the binding. B08 shows it from the capture receipt in the same session; otherwise it says that the binding appears in the preview after approval.
+- **The request receipt is lost when you close the candidate detail.** Only the `request` URL link survives.
+- **FOCUS bundles are not reproducible.** With 5e, a FOCUS bundle is sealed without a `Linked` proof, and `preservation.reproduce` answers `not_reproducible` with reason `not_linked`.
+- **Nothing is issued, and tax is not computed.** The preview is labelled `preview_not_issued`. Tax comes from the ERP result at issuance. The ERP document also still needs one rated charge per input line.
+- **Policy and binding options show only ID, version and start date.** The list reads carry no contract scope.
+- **Policies are edited as JSON text.** There is no structured policy editor and no revoke panel.
+- **Restarts.** Each start rewrites `activation.txt`, and the demo grants last 24 hours. Restart, or use a new data directory, after that.
+
+# 6. Acceptance checklist (owed, none claimed)
+
+Repeat each check in **en**, **ko** and **ar**. Use desktop widths of 1920, 1440, 1280 and 1024 px, and mobile at 390 px.
+
+- **All screens on the path**
+  - [ ] The layout uses the full viewport width.
+  - [ ] No decorative colored border or accent edge strip; notices use neutral borders.
+  - [ ] Arabic is RTL, while IDs, codes, dates and amounts stay LTR and isolated.
+  - [ ] Amounts are exact strings, right-aligned and unwrapped.
+  - [ ] Every refusal shows its next action.
+- **O01 Customer setup**
+  - [ ] Each form's status region sits at the top of its form column.
+  - [ ] The form splits from 1024 px, controls are at most 32 rem and the currency field is 8 rem.
+  - [ ] The plan link goes to O02.
+- **S04 Counted section and S06 Input review**
+  - [ ] The prepare form sizes the short fields and formats the total.
+  - [ ] Check the Arabic total field and the 8 rem currency select.
+  - [ ] The confirmer link reads clearly.
+  - [ ] S06 reads again automatically after the second person confirms.
+- **B04 Billing setup**
+  - [ ] The read-only specification `pre` and the required-member list render in RTL and at 390 px.
+  - [ ] Focus moves to the detail heading and to the new-version title.
+  - [ ] Against a live server, the link prefill and "Insert example" behave as described.
+  - [ ] The field picker's loading, denied and failed notes show.
+- **B08 Charges**
+  - [ ] Focus moves to the request receipt and to the preview heading.
+  - [ ] The 10-column preview table works on mobile.
+  - [ ] Notices have neutral borders.
+  - [ ] The "Not issued." label comes first.
+- **B05 FX records and the B09 conversion block**
+  - [ ] The view is written to `?fx=` and focus moves to the view heading.
+  - [ ] Number columns are right-aligned.
+  - [ ] The Arabic arrow direction is correct.
+- **Language review**
+  - [ ] Native-language and technical-writing review is still open.
+  - [ ] Korean terms are still open: the review ID wording (확인 대상 ID versus 입력 데이터 확인), 청구 프로필 versus 발행 프로파일, and 연결 for both binding and link.
+  - [ ] The Arabic term إعداد is still open: it is used for both Prepare and Billing setup.
+- **Owner screen acceptance**
+  - [ ] Recorded per screen by the owner. It is not implied by design review or by this document.
+
+# 7. Removals
+
+None. This document supersedes no earlier document.
+
+# 8. Verification
+
+**Observed on 2026-12-06** (macbook_pro, macOS):
+
+- `hb-api` was built from this branch (main `6c488b98`) into the scratchpad.
+- It was started with `-listen 127.0.0.1:8860 -data <scratch>/demo9/data -console-origin http://127.0.0.1:8861`. Ports 8820 and 8831 were not touched.
+- The log showed `demo grants active for sample users` with `hours=24`, then `activation links written`, `decision_ledger_opened` and `listening` with seed `sample`.
+- `activation.txt` had mode `-rw-------` and four lines, for admin, admin2, admin3 and member in that order, each with a link on `http://127.0.0.1:8861/activate#`. The tokens were redacted when read.
+- The server was stopped by its process ID, and the scratch data was deleted.
+
+**Not run:**
+
+- the console;
+- sign-in;
+- any step of section 4;
+- the 8820 and 8831 ports.
+
+Section 4 comes from the console source and from the server tests `TestDemoUsersWalkTheFocusPathWithFourEyes`, `TestTheFocusFixtureNormalizesAndCountsThroughTheCommands` and `TestAnEligibleFocusRunCapturesAnExactCandidateThatCanBeRequested`. This document did not re-run those tests.
+
+`python3 -m unittest discover -s tests/docs_format` passes for this document; it fails only on the existing HYB-341 documents, as on main.
+
+# 9. Evidence
+
+| Claim | Source |
+| --- | --- |
+| Listen default `127.0.0.1:8820`, data, seed default `sample`, `-console-origin`, loopback only | `apps/api/cmd/hb-api/main.go:34`, `:35`, `:37`, `:42`, `:54-56` |
+| Demo grants on exactly when the seed is `sample` | `apps/api/cmd/hb-api/main.go:76`; `apps/api/server/demogrants.go:46`; `apps/api/server/server.go:338` |
+| Default origins 5173 and 4173 | `apps/api/server/server.go:75` |
+| Data directory checks | `apps/api/server/seed.go:51-64` |
+| `activation.txt` removed at start, written owner-only, one line per login on the first origin | `apps/api/server/seed.go:18`, `:66-73`, `:82-85`, `:130-134`, `:165`, `:223-234` |
+| Logins and workspace | `apps/api/server/seed.go:19-28` |
+| Link validity 7 days | `apps/api/server/signin.go:35`; `apps/api/server/admin.go:190-197` |
+| Demo grants 24 hours; who does what; member unused | `step8-design.md` sections 2 and 5 |
+| Proxy to 8820; gated mode | `apps/console/proxy-config.ts:3`, `:15`, `:21`, `:27-30`; `apps/console/vite.config.ts:46`, `:52-53` |
+| `npm run dev`, Node engine | `apps/console/package.json` (`scripts.dev`, `engines`) |
+| Service mode `?service=api` and `/activate` | `apps/console/src/service/helpers.ts:4-6`, `:18-23`; `apps/console/src/service/Service.tsx:393`, `:496` |
+| Sign-in fields workspace, email, password | `apps/console/src/service/Service.tsx:167`, `:184-192` |
+| Tab chosen by `view` | `apps/console/src/app/App.tsx:147-150`; `apps/console/src/planning/routing.ts:115-131` |
+| Live screens when signed in | `apps/console/src/app/live-screens.ts:12`, `:36-40`, `:53-58`, `:69-73`; `apps/console/src/app/ScreenBody.tsx:85-86`, `:114-115`, `:122-123`, `:152` |
+| S04 sections rows, fields, usage | `apps/console/src/modules/sources/pages/normalized-runs/Screen.tsx:59-62`; `model.ts:3`, `:10` |
+| Mapping declare, propose, approve | `apps/console/src/modules/sources/pages/normalized-runs/Mappings.tsx:99-111` |
+| FOCUS mapping and upload values; refusal before adoption; real provider refused | `apps/api/server/normalizefocus_test.go:14`, `:25-43`, `:45-47`, `:51-53`, `:86` |
+| Upload fields | `apps/console/src/modules/sources/pages/imports-service/Upload.tsx:16-29` |
+| Publish on Completeness; uploader cannot publish | `apps/console/src/modules/sources/pages/imports-service/Completeness.tsx:64`; `copy.ts:114` |
+| Run fields | `apps/console/src/modules/sources/pages/normalized-runs/Runs.tsx:93-99` |
+| Prepare fields and review link | `apps/console/src/modules/sources/pages/normalized-runs/prepare-model.ts:3`, `:62`; `apps/api/server/inputreviewcounted_test.go:30-32` |
+| Preparer cannot confirm | `apps/console/src/modules/sources/pages/input-review/Screen.tsx:94`; `copy.ts:22`; `apps/api/server/demogrants_test.go:215` |
+| December fixture, extra row, total | `apps/api/server/candidatefocus_test.go:19-22`, `:37-49`; `tests/fixtures/focus/synthetic-1.2.csv` |
+| Binding values | `apps/api/server/candidatefocus_test.go:57-65`; `apps/api/server/chargebinding_http_test.go:18-24` |
+| Policy values and FOCUS profile | `apps/api/server/candidatebilling_http_test.go:52-58`; `apps/api/server/candidatefocus_test.go:67-76`; `apps/api/server/pricingpolicy_http_test.go:16-21` |
+| Template optional | `apps/console/src/modules/pricing/pages/billing-setup/model.ts:75`; `apps/api/server/demogrants_test.go:229` |
+| Proposer sentence | `apps/console/src/modules/pricing/pages/billing-setup/copy.ts:109` |
+| Customer setup and O02 link | `apps/console/src/modules/organizations/pages/customers/model.ts:212-222`; `step2b-design.md` section 2 |
+| Attribution two people; past start refused | `design.md` section 3; `apps/api/server/demogrants_test.go:217-221` |
+| The full walk with four-eyes refusals | `apps/api/server/demogrants_test.go:191-256` |
+| Capture, request, inbox and preview links | `apps/console/src/modules/calculation/pages/charge-capture/model.ts:46-56`; `Capture.tsx:45`; `step5b-design.md` section 5 (5b-3) |
+| Approval `evidence_stale` and preview `charge_not_current` before 5e | `step8-design.md` section 5; step 5e design on `feat/HYB-481-step5e` (commit `21afed60`) |
+| 5e preview net 0.2 USD; FOCUS not reproducible | step 5e design sections 2 and 4 (commit `21afed60`) |
+| Not issued, tax not computed | `step6-design.md` decisions 2 and residuals |
+| FX with v10 refused | `step5a-design.md` residuals |
+| Rendered checks owed | `step2b-design.md` sections 9 and 10; `step5b-design.md` sections 10 and 12; `../HYB-209/step10-design.md` sections 4, 10, 12 and 13 |

@@ -526,11 +526,16 @@ func (s *Server) normalizeDefinitions() []commands.Definition {
 	}
 }
 
-func (s *Server) grantNormalize(user string, now time.Time) error {
+var activationNormalizeRights = []gate.Action{gate.DeclareMappings, gate.AdoptMappings, gate.RunNormalization}
+
+func (s *Server) grantNormalize(user string, rights []gate.Action, now time.Time) error {
+	if s.faulty("normalize-grant") {
+		return errPartial
+	}
 	scope := gate.Scope{WorkspaceID: s.Workspace(), Customer: gate.All(), LegalEntity: gate.All(), Contract: gate.All()}
 	validity := gate.Validity{NotBefore: now, NotAfter: now.Add(installationGrants)}
 	steps := []func() error{}
-	for _, right := range gate.NormalizeRights() {
+	for _, right := range rights {
 		terms := gate.Terms{Action: right, Kind: gate.InstallationKind, Period: gate.AnyPeriod(), Scope: scope}
 		steps = append(steps, func() error {
 			if err := s.admin.AddGrant(gate.Grant{ID: "normalize-" + string(right) + "-console", ClientID: ConsoleClient, Terms: terms, Validity: validity}); !errors.Is(err, gate.ErrConflict) {
@@ -545,5 +550,5 @@ func (s *Server) grantNormalize(user string, now time.Time) error {
 }
 
 func (s *Server) seedNormalizeGrants(now time.Time) error {
-	return run(func() error { return s.grantNormalize(SampleAdmin, now) }, func() error { return s.grantNormalize(SampleAdmin2, now) })
+	return run(func() error { return s.grantNormalize(SampleAdmin, gate.NormalizeRights(), now) }, func() error { return s.grantNormalize(SampleAdmin2, gate.NormalizeRights(), now) })
 }

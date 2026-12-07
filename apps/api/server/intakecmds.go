@@ -442,14 +442,16 @@ func (s *Server) intakeDefinitions() []commands.Definition {
 	}
 }
 
-func (s *Server) grantIntake(user string, now time.Time) error {
+var activationIntakeRights = []gate.Action{gate.ImportSources, gate.VerifyExtractions, gate.PublishInputs}
+
+func (s *Server) grantIntake(user string, rights []gate.Action, now time.Time) error {
 	if s.faulty("intake-grant") {
 		return errPartial
 	}
 	scope := gate.Scope{WorkspaceID: s.Workspace(), Customer: gate.All(), LegalEntity: gate.All(), Contract: gate.All()}
 	validity := gate.Validity{NotBefore: now, NotAfter: now.Add(installationGrants)}
 	steps := []func() error{}
-	for _, right := range gate.IntakeRights() {
+	for _, right := range rights {
 		terms := gate.Terms{Action: right, Kind: gate.InstallationKind, Period: gate.AnyPeriod(), Scope: scope}
 		steps = append(steps, func() error {
 			if err := s.admin.AddGrant(gate.Grant{ID: "intake-" + string(right) + "-console", ClientID: ConsoleClient, Terms: terms, Validity: validity}); !errors.Is(err, gate.ErrConflict) {
@@ -464,5 +466,5 @@ func (s *Server) grantIntake(user string, now time.Time) error {
 }
 
 func (s *Server) seedIntakeGrants(now time.Time) error {
-	return run(func() error { return s.grantIntake(SampleAdmin, now) }, func() error { return s.grantIntake(SampleAdmin2, now) })
+	return run(func() error { return s.grantIntake(SampleAdmin, gate.IntakeRights(), now) }, func() error { return s.grantIntake(SampleAdmin2, gate.IntakeRights(), now) })
 }

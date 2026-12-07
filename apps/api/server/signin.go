@@ -527,6 +527,12 @@ func (s *Server) activate(ctx context.Context, body map[string]string) string {
 	} else if err != nil {
 		s.log.Error("integration grants failed at activation")
 	}
+	if err := s.grantIntake(s.bootUser, activationIntakeRights, s.clock()); err != nil {
+		s.log.Error("intake grants failed at activation")
+	}
+	if err := s.grantNormalize(s.bootUser, activationNormalizeRights, s.clock()); err != nil {
+		s.log.Error("normalize grants failed at activation")
+	}
 	s.boot.live = false
 	_ = os.Remove(s.boot.file)
 	s.counter++

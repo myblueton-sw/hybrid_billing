@@ -257,8 +257,12 @@ func TestOnlySignInOpensSessions(t *testing.T) {
 		}
 		data, _ := os.ReadFile(filepath.Join(".", name))
 		calls := strings.Count(string(data), "s.openSession(")
-		if (name == "signin.go" && calls != 1) || (name == "session.go" && calls != 1) || (name != "signin.go" && name != "session.go" && calls != 0) {
+		want := map[string]int{"signin.go": 1, "session.go": 1, "demogrants.go": 1}[name]
+		if calls != want {
 			t.Errorf("%s opens sessions %d times", name, calls)
+		}
+		if name == "demogrants.go" && (strings.Count(string(data), "defer s.rollbackOpened(verifier, true)") != 1 || !strings.Contains(string(data), "s.cfg.Seed != SeedSample || !s.cfg.DemoGrants")) {
+			t.Error("demogrants.go opens a session outside the sample demo start or keeps it open")
 		}
 	}
 }

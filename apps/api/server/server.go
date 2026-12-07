@@ -248,6 +248,7 @@ type Server struct {
 	collector           *collector
 	roles               *sourceRoles
 	roleJournal         *appendjournal.Journal
+	setups              *setupHost
 	connectorJournal    *appendjournal.Journal
 	intakeJournal       *appendjournal.Journal
 	normalizeJournal    *appendjournal.Journal
@@ -459,6 +460,7 @@ func New(cfg Config) (*Server, error) {
 		s.initApprovals,
 		func() error { return s.buildConnectors(cfg.Access) },
 		func() (err error) { s.roles, err = newSourceRoles(cfg.Access, s.clock); return },
+		func() (err error) { s.setups, err = newSetupHost(); return },
 		func() error { return s.linkIntake() },
 		func() (err error) {
 			s.preserve, err = newPreservation(preservationParts{settings: cfg.Access, seed: cfg.Seed, data: cfg.Data, clock: s.clock, retention: s.retention, charges: s.chargeProducer,
@@ -512,6 +514,7 @@ func New(cfg Config) (*Server, error) {
 			return
 		},
 		s.registerUsers,
+		s.registerSetups,
 	}
 	for _, build := range steps {
 		if build() != nil {

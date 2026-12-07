@@ -345,3 +345,7 @@ The build lists, before code, every item ID in `screens.json` and the screen-bin
   - the hand-off link keeps the page path and `?service=api` (section 2, W3); W10 uses the dated guide label (section 2); the disabled-text token is `--text-muted` (section 4); viewport estimates gain about 64 px (section 1); the D4 note and the W4 and name help texts are corrected; the hub's missing-scope cell reads "Open the setup to see its scope";
   - residual LOW recorded in section 9.
 - **Round 1 security change review** (of `bde41298`): PASS WITH CONDITIONS. Folded: C2, a retried start reuses the first attempt's revision and idempotency key; the returned setup ID is checked before it enters the URL; the label rule counts Unicode digits across spaces and hyphens (D5).
+- **Round 2 bounded security change review** (of `07485f0d`, the server part: list `scope` and `account_last4`, label digit-run rule): PASS. No blocking findings. Folded: a removed cloud's list row has no scope (test). Residuals:
+  - Go (Unicode 15.0) and Node (Unicode 17.0) differ for digits added in Unicode 16 and 17, so the server is the less strict side for those scripts.
+  - Replay calls `validLabel`, so any later tightening of the label rule after release needs a migration path.
+  - Both read operations share one `x-masking` text.

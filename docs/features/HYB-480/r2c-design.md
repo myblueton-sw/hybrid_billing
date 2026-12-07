@@ -27,7 +27,7 @@ The visual design lead (ui-designer role) drafted this specification on 2026-12-
 - **D1, step-up.** Step-up is a 15-minute window since the last sign-in, not a check on every command (`apps/api/server/stepup.go:18`, `:89-91`). A wizard session therefore needs at most one re-authentication, and only after 15 minutes. The wizard keeps the user's place through the re-authentication.
 - **D2, scope in the hub list.** R2c adds `scope` to the R2b list projection: the `aws.scope` answer, explicit or implicit. This is a one-field change to the R2b read, owned by R2c and covered by the R2c change review.
 - **D3, the hand-off record.** Not stored in R2c. The hand-off is a copied URL with no record, and "who copied the link and when" (redesign 3.7) is deferred. This is a residual (section 9).
-- **D4, membership note.** The R2b read needs the Administrator membership role plus an installation right. The hand-off note therefore says "a member of this workspace with the Administrator role".
+- **D4, membership note.** The R2b read needs the Administrator membership role plus an installation right; changing a setup also needs `administer_installation`. The hand-off note says: "They need the Administrator role and Workspace administration task access to continue; with the Administrator role and a data task access they can read the AWS steps."
 - **Mask format.** The display mask is `••9012`, as in redesign 3.7. design.md 5.6 keeps the log rule (no ID in logs).
 
 # 1. Screen inventory and layout
@@ -36,43 +36,41 @@ S01 keeps its ID, route `/connections`, tabs and the Python local-connection con
 
 | Screen | ID prefix | Route |
 | --- | --- | --- |
-| Hub | `s01:hub:` | `/connections` |
-| Detail | `s01:detail:` | `/connections/setups/{id}` |
-| Wizard | `s01:wizard:` | `/connections/setups/{id}/setup?step={key}` |
-| New setup | `s01:wizard:start` | `/connections/setups/new` |
+| Hub | `S01:hub:*` | `/connections` |
+| Detail | `S01:detail:*` | `/connections/cloud/{id}` |
+| Wizard | `S01:wizard:*` | `/connections/cloud/{id}/setup?step={key}` |
+| New setup | `S01:wizard:start` | `/connections/cloud/new` |
+
+- **Routes.** The existing S01 links `#/connections/{connectionId}` (`Screen.tsx:173`). The build proves that no local connection ID can equal `cloud`, or adds a router test that `cloud` is matched first and a connection named `cloud` stays reachable through its encoded form.
+- **Tab bar.** The detail keeps the S01 tab bar with the connections tab selected. The wizard hides it and shows "Back to connections".
+- **Implementation IDs** follow the existing `S01:area:item` form (`Screen.tsx:59-65`). Every unit lists its item IDs in section 11 before code.
 
 **Page frame.**
 
-- Full viewport, with gutters of 32 px (≥1280), 24 px (768–1279) and 16 px (<768). There is no centred container.
+- Layouts switch on the **content pane width** (container queries on the main pane), not the viewport, because the console rail takes 246 px, or 210 px below 1280 (`apps/console/src/shared/styles.css:28`, `:1017`).
+- Gutters are 32 px (pane ≥ 1200), 24 px (880–1199) and 16 px (< 880). There is no centred container.
 - Prose is at most 72ch (60ch in Arabic), and so is the option list.
-- Buttons size to their label, at least 120 px wide. They stretch only in the sticky bar below 768 px.
+- Buttons size to their label, at least 120 px wide. They stretch only in the sticky bar in the one-column layout.
 
-**At 1280 px and wider.**
+**Pane ≥ 1200 px** (a viewport of about 1450 px or wider).
 
-- **Hub:** a full-width `.data-table`. Selecting a row opens the detail in a 400 px panel at the inline end. The panel has a 1 px neutral border on its start side only.
-- **Wizard:** three columns, 32 px apart:
-  - a 240 px step list;
-  - the question area (`minmax(0,1fr)`);
-  - a 360 px context column, "In AWS", holding the instructions and the values to copy.
+- **Hub:** a full-width `.data-table`. Selecting a row opens the detail in a 400 px panel at the inline end, with a 1 px neutral border on its start side only. Opening moves focus to the panel heading; Escape and the close control return focus to the row link; the panel state is in the URL (`/connections/cloud/{id}`).
+- **Wizard:** three columns, 32 px apart: a 240 px step list, the question area (`minmax(0,1fr)`, at least 560 px), and a 320 px "In AWS" context column.
 
-**1024–1279 px.**
+**Pane 880–1199 px** (about 1090–1450 px viewports, and 1280 px).
 
-- **Hub:** the detail is its own view, with "Back to connections".
+- **Hub:** no side panel; the detail is its own view, with "Back to connections".
 - **Wizard:** a header with "Step n of N" and the title (18/24, 600), then two columns: the question and a 320 px context column. The step list moves into an "All steps" disclosure.
 
-**768–1023 px.**
+**Pane < 880 px** (1024 px viewports and narrower).
 
-- **Hub:** the table scrolls horizontally inside `.table-wrap`, with Name and Cloud kept first.
-- **Wizard:** one column. The context column becomes an "In AWS" disclosure under the options.
-
-**Below 768 px, verified at 640 × 800 and 720 × 900 including the header.**
-
-- **Hub:** `.row-list` at 640 px and narrower. At 720 px the table keeps horizontal scrolling.
-- **Wizard** (redesign 3.6):
+- **Hub:** the table scrolls horizontally inside `.table-wrap`, with Name and Cloud first; `.row-list` at a pane of 640 px or narrower.
+- **Wizard** (redesign 3.6), one column, verified at 640 × 800 and 720 × 900 viewports including the header:
   1. "Step n of N" and the title (20/28);
   2. the copy-value block (mono 14/20, never truncated);
-  3. the prose;
-  4. a sticky 44 px bar: Previous, status text, Continue.
+  3. the prose and the options;
+  4. an "In AWS" disclosure;
+  5. a sticky 44 px bar: Previous, status text, Continue. On W10 it is "Previous · Steps listed · Back to connections".
 
 **Detail.**
 
@@ -80,7 +78,9 @@ S01 keeps its ID, route `/connections`, tabs and the Python local-connection con
 - A definition list shows Cloud, AWS account (mono), State and Next step.
 - An answer summary follows, one row per path step. Implicit steps begin with "Fact:", and asked steps have a "Change" link.
 - Actions: "Continue setup" (primary), "Copy setup link for a colleague" and "Retire".
-- **Viewers without `administer_installation`:** the line "You can view this setup. Changing it needs Workspace administration task access." appears under the title. No edit control is shown, and the account ID is masked.
+- **Viewers without `administer_installation`:** the line "You can view this setup. Changing it needs Workspace administration task access." appears under the title. No edit control and no "Copy setup link" is shown, and the account ID is masked. They see the recipe read-only ("In AWS" content with copy buttons for the setting values), because that is what a colleague receiving a hand-off came for.
+- **Retire** asks for confirmation: "Retire this setup? Its answers stay readable; it can't be continued." with "Retire" and "Cancel".
+- **Label.** After W4 the default label becomes "AWS ••9012" unless the user changed it; it can be renamed in the detail (R2b `setup_answer` cannot rename, so renaming is deferred until a rename command exists; until then the default is set at start from the prefill only and the hub shows the masked account beside the name).
 
 # 2. Wizard steps (AWS)
 
@@ -108,7 +108,7 @@ Every option is a radio row:
 **W3, who does the AWS steps** (screen step, not stored).
 
 - "I'll do them" is the primary action. "Copy setup link for a colleague" sits beside it.
-- The note reads: "They must be a member of this workspace with the Administrator role." It includes an "Invite a member" link to M01.
+- The note is the D4 text, with an "Invite a member" link to M01 and a "Give task access" link to M03.
 - Copying announces "Link copied". The link carries only the setup route: no account ID and no secret.
 - When the setup is resumed, W3 counts as done once the account ID or any later answer exists.
 
@@ -121,6 +121,7 @@ Every option is a radio row:
   - If the text contains `arn:aws:…::NNNNNNNNNNNN:`, the 12 digits are taken from it.
   - Otherwise a single run of 12 digits is taken.
   - Taking the ID from pasted text is said inline: "Account ID taken from the pasted text."
+- When W4 opens, focus goes to the step heading and the announcement is followed by focus on the field, so paste needs no extra click.
 - **Error.** "Enter the 12-digit account ID, for example 123456789012." It is shown inline, with `aria-invalid` and `aria-describedby`.
 - **Saving and masking.** The value is saved through `setup_answer` `values`. It is shown in full only to holders of `administer_installation`, and as `••9012` to everyone else.
 
@@ -133,13 +134,13 @@ Every option is a radio row:
 
 - `organization` is enabled only for a management account or a billing transfer. `account` is always enabled. `billing_group` is enabled only for Billing Conductor or a billing transfer.
 - **Disabled options** stay visible: `aria-disabled="true"`, focusable and muted. The reason and the alternative copy appear under the label and are referenced by `aria-describedby`.
-- **A single enabled option** is answered implicitly, with no screen. The summary shows "Fact: This account only". For a member account it adds: "A member account's data starts from the date it joined the organization."
-- **`billing_group`** carries the text tag "Not verified in AWS documentation" and leads to W12.
+- **A single enabled option** is answered implicitly, with no screen. The summary shows "Only option: This account only". "Detected in AWS:" is used only for facts from step 1. For a member account it adds: "A member account's data starts from the date it joined the organization."
+- **`billing_group`** carries the text tag "Not verified in AWS documentation" and, on the option itself, "Can't be connected yet; see why". It leads to W12. `partner_bills_us` on W1 carries the same line.
 
 **W7, `aws.basis`.**
 
 - Always implicit "Billed", with no screen.
-- The summary shows "Fact: Billed: the prices AWS charges". A "Why only this?" disclosure holds the pro-forma reason and alternative.
+- The summary shows "Only option: Billed: the prices AWS charges". A "Why only this?" disclosure holds the pro-forma reason and alternative.
 
 **W8, `aws.destination`.** Options: `new_bucket` (recommended) and `existing_bucket`, with the warning that the bucket policy is overwritten. Nothing is preselected.
 
@@ -148,7 +149,7 @@ Every option is a radio row:
 **W10, recipe.**
 
 1. "Sign in to the AWS account ending ••9012 before you start." The full ID, in mono, has a Copy button.
-2. **Setup stack (R2c).** There is no template or quick-create URL until step 1. The section reads: "The setup stack becomes available in a later release. Nothing has been created in your AWS account." No button is shown.
+2. **Setup stack (R2c).** There is no template or quick-create URL until step 1. The section reads: "The setup stack is not available yet. We have not created anything in your AWS account." No button is shown.
 3. **Data export.** The path "Billing and Cost Management → Data Exports → Create" is LTR-isolated, followed by the settings:
    - FOCUS 1.2 with AWS columns;
    - gzip – text/csv;
@@ -156,14 +157,16 @@ Every option is a radio row:
    - us-east-1;
    - at most 2 exports per table.
 
-   With a new bucket this section is headed "What you will do in AWS" until step 1, because the bucket comes from the stack.
+   Every value has a Copy button, and a suggested export name (`hybrid-billing-focus`) is given with a Copy button. An "Open Data Exports in AWS (opens in a new window)" link is shown only once its URL is verified [I until then; omitted if not verified].
+
+   In R2c every recipe section is headed "What you will do in AWS", with the line "We can't read this export yet." This applies to an existing bucket too.
 4. **Key policy** (`billed_kms` only). The section shows the alternative copy, because the guide has no console label.
 
 Every guide step has a "Not seeing this?" disclosure, holding the check date ("Labels checked 2026-12-07"), the alternative and the source link. When `ko` or `ar` is null, the English label is shown with "AWS console label in English."
 
 **W11, checking access.**
 
-- **R2c.** It reads: "Checking access is not available yet. We have not contacted AWS." There is no polling, no "Last checked", no "Check now" and no Continue.
+- **R2c.** W11 counts in N and appears in the step list as future text with its reason. It reads: "Checking access is not available yet. We have not contacted AWS." There is no polling, no "Last checked", no "Check now" and no Continue.
 - **Step 1 (specified now).**
   - The step reads "Waiting for you to finish in AWS".
   - It checks every 15 s for 30 min, then every hour, and always shows "Last checked HH:MM" and "Check now".
@@ -178,6 +181,8 @@ Every guide step has a "Not seeing this?" disclosure, holding the check date ("L
 
 - "You chose: …" and "AWS reports: …" are shown side by side.
 - Actions: "Use the AWS value" (primary, `use_detected`) and "Go back and choose again" (`go_back`), with the impact line from `invalidated`.
+
+**W14, cannot show** (evaluator errors `no_enabled_option`, `invalid_input`, `unknown_cloud`). "This setup can't be shown." with "Back to connections". It fails closed and never guesses a step.
 
 **Changing an earlier answer.**
 
@@ -195,7 +200,7 @@ Every guide step has a "Not seeing this?" disclosure, holding the check date ("L
 - **Columns:** Name (the row header, a link), Cloud, Scope, State, Next step, Created.
 - **States that are real in R2c:**
   - Choosing setup options (open, with a current question);
-  - Ready for AWS steps (a recipe was reached);
+  - AWS steps listed (a recipe was reached; Next step: "Nothing to do yet: access checks are not available");
   - Not supported;
   - Retired.
 - **Possible but not reachable in R2c:** Needs your choice (a conflict).
@@ -208,6 +213,7 @@ Every guide step has a "Not seeing this?" disclosure, holding the check date ("L
   - 503: "Setups can't be loaded or saved right now." with "Try again". The last saved answers stay, and a failed save stays visible;
   - `approval_stale`: "This setup changed in another window." with "Load latest";
   - 404: "This setup doesn't exist or isn't in this workspace."
+- **Loading:** `aria-busy` with text on the hub, detail and wizard; never an empty table.
 - **Paging:** 50 at a time, ordered by ID. The line reads "50 shown; more may exist" with "Show more", or "{n} shown; end of list".
 
 # 4. Interaction details
@@ -223,9 +229,13 @@ Every guide step has a "Not seeing this?" disclosure, holding the check date ("L
   - One polite live region per screen, for "Copied", the step count, "Saved" and failed saves.
   - Errors use `role="alert"`.
 - **Copy buttons.** At least 44 px, or 36 px in a row with a fine pointer. The accessible name is "Copy AWS account ID". The full value always sits beside the button.
+- **Disabled contrast.** Muted `aria-disabled` labels and their reasons use `--text-secondary` and must meet 4.5:1; rows grow rather than clip in Arabic.
 - **Arabic.**
-  - These are LTR-isolated with `<bdi dir="ltr">`: account IDs, ARNs, AWS labels and paths, product names and dates.
+  - "Step n of N" uses Western Arabic numerals, as elsewhere in the console.
+  - These are LTR-isolated with `<bdi dir="ltr">`: masked and full account IDs, ARNs, AWS labels and paths, product names and dates.
   - These are mono 14/20: account IDs, the setup ID, export settings and the region.
+- **Reused components:** `shared/table/table.css` (`.data-table`, `.table-wrap`, `.row-list`), `StatusWord`, `Denied`/`SignedOut`, the focus token and the `--space-*` scale.
+- **Sections.** The connections tab has parallel h2s, "Cloud connections" and the existing manual CSV section, separated by a neutral rule.
 - **External links.** They open in a new window with `rel="noopener"` and the visible suffix "(opens in a new window)".
 
 # 5. External references
@@ -238,7 +248,7 @@ Every guide step has a "Not seeing this?" disclosure, holding the check date ("L
   - copy-button and hand-off-link conventions;
   - where the account ID sits in the AWS console.
 
-  The build researches these before the visual review.
+  These are researched **before code** and recorded in references.md; the side panel is not built until its reference is recorded.
 
 # 6. Copy and terminology for technical-writing review
 
@@ -267,7 +277,7 @@ The case: AWS, paid directly, a standalone account, "I'll do them", and a new bu
 | Start | 1 |
 | Payer | 2 |
 | I'll do them | 1 |
-| Account ID (paste and Continue) | 2 |
+| Account ID (paste and Continue; the field is focused) | 2 |
 | Kind | 2 |
 | Scope and basis | 0 (implicit) |
 | Destination | 2 |
@@ -306,6 +316,17 @@ Variations:
   - `docs/ui/screen-binding-register.md` (the S01 block);
   - this document.
 
-# 11. Review record
+# 11. Item IDs
 
-Not yet reviewed.
+The build lists, before code, every item ID in `screens.json` and the screen-binding register under `S01:hub:*` (table, notice, empty, loading, error, denied, paging, panel, screen-review control), `S01:detail:*` (summary, actions, retire confirm, read-only line, recipe) and `S01:wizard:*` (W0 to W14, step list, sticky bar, live region, errors, screen-review control).
+
+# 12. Review record
+
+- **Round 1** (ui-designer, independent, of `ff96933e`): PASS WITH CONDITIONS. Folded:
+  - C1, HIGH: breakpoints ignored the rail → layouts switch on pane width (section 1);
+  - C2, HIGH: hand-off rights → D4 text, M03 link, read-only recipe for viewers (sections 0, 1, 2);
+  - C3: route collision and tab bar → `/connections/cloud/{id}` with a router test (section 1);
+  - C4: item IDs → `S01:area:item` and section 11;
+  - N1 honesty, N2 "Only option" and W14, N3 two-window recipe, N4 references before code, N5 focus and label, N6 panel focus and retire confirm, N7 sections, N8 Arabic and contrast, N9 reused components.
+
+  Not folded: sending `setup_start` with the first answer (N5) — W0 stays, because the R2b contract starts a setup separately. Renaming waits for a rename command.

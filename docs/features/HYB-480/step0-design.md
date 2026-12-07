@@ -151,8 +151,14 @@ Reason for the extension: A can receive a path right later only from two governo
   - `path_authority.revoke`, target `path-grant-<digest>`, rationale required. The target must be a grant known to this domain's bindings.
   - **Governor revoke.** Any governor may revoke a ceiling or a human grant.
   - **Self-revoke (C2).** A person without `administer_installation` may revoke only a human grant whose subject is the session user, checked by subject match. Self-revoke never applies to a ceiling and gives no administer right. The command's permission check admits either a governor or this exact subject match; nothing else.
-  - **Mechanism.** It calls `s.changes.Revoke` with `grantEffects`, as `access.revoke_delegation` does (`revocations.go:145`). Accesschange numbers and ledgers the revocation against the target.
-  - **Cascade (B1).** Revoking a ceiling also ends every active `path_authority` human grant of that capability in the same revocation. `grantEffects(g, cascade...)` (`revocations.go:118-119`) takes the ceiling plus those human grants and ends each with the single existing `RevokeGrant` call inside `grantEffects`. No new call site is added; `revocations.go` joins the allowed files. The cascaded grant IDs are logged with the revocation ID (`path_ceiling_cascade`), and each cascaded grant shows `revoked` in `path_authority.inspect` through `Lookup`. A failure while ending any grant fails the revocation visibly, as for a single grant.
+  - **Mechanism.** It calls `s.changes.Revoke(accesschange.Revocation{Workspace, Target: {Kind: TargetGrant, ID, Version}, RequestedBy: actor}, grantEffects(...))`. The pattern is the request-approval revoke (`accessrequests.go:342-343`). `Revocation.valid()` needs only the workspace, a target ID, a grant or delegation kind, and `RequestedBy` (`modules/accesschange/revocations.go:30-32`). An empty `ApprovedBy`, `Request` and `RequestDigest` is accepted for `TargetGrant`, and `ledger.go` `revocationShaped` needs only the target, revocation and requester (`modules/decisionledger/record.go:107-110`). Accesschange numbers and ledgers the revocation against the target.
+  - **Cascade (B1, condition 1).** Revoking a ceiling also ends, in the same revocation, the `path_authority` human grants issued under that ceiling. The set comes from the path authority's own bindings: `path-grant-` IDs it issued, with the same workspace, the same capability, `Kind` human and `CeilingID` equal to the revoked ceiling, and still active. Grants are never selected by gate action. The activation grants (`intake-<right>-<A>`, `normalize-<right>-<A>`, `reconcile-run_reconciliation-<A>`) and the activation console grants are therefore never touched. `grantEffects(g, cascade...)` (`revocations.go:118-119`) takes the ceiling plus those human grants and ends each with the single existing `RevokeGrant` call inside `grantEffects`. No new call site is added; `revocations.go` joins the allowed files. The cascaded grant IDs are part of the in-band record:
+    - `accesschange.Denied` gains `EndedGrants` and passes it to `Entry` and `RevocationView`.
+    - The ledger line gains the additive `ended_grants` field (`omitempty`), so existing lines keep their bytes. It is allowed only on `revoke_grant` lines.
+    - The IDs are also logged with the revocation ID (`path_ceiling_cascade`).
+    - Each cascaded grant shows `revoked` in `path_authority.inspect` through `Lookup`.
+  - **Replay (condition 3).** Path grants are installation actions, so they are `protectedGrant` (`ledger.go:138-139`). Replay of their revocation answers `ReplayProtected` and re-applies nothing (`ledger.go:164-165`). This has no effect today, because grants are process memory and are absent after a restart.
+  - **Mid-cascade failure (condition 3).** Grants are ended one by one inside the deny step. If one fails after others have ended, `Deny` returns the error: the command fails and no revocation record is written, so the revocation shows as failed. Access is already reduced for the grants that ended, and `inspect` shows each of them `revoked`. A fault point `path-cascade` between grants proves this in a test.
   - **Other ends.** Expiry after 30 days and the user's suspension or departure also end the effect.
 - **Tenant.** Workspace from the session only (`governorCaller`, `grantauthority.go:77-80`). A grant or proposal of another workspace answers `not_found`, the same as a missing one. No client-supplied workspace is read.
 - **Proposal store.** `path_authority_proposals`, rechecked, tallied like `inputAuthorityTally` (`inputauthorityimpact.go:18`).
@@ -218,7 +224,10 @@ A Hold-table test asserts each row during a trust hold.
 
 - **Server, existing:** `apps/api/server/{signin,intakecmds,normalizecmds,reconcilecmds,grantauthority,grantauthoritydomain,grantauthorityfacts,inputauthoritycommands,inputauthorityimpact,server,admin,trusthold,increases,identityledger,revocations}.go`.
 - **Server, new:** `apps/api/server/governorbootstrap.go`, `apps/api/server/pathauthority.go`.
-- **Modules:** `modules/pathauthority/` (new), `modules/decisionledger/identity.go` (the `co_governor` `Increase` value only, additive, existing line bytes unchanged).
+- **Modules:**
+  - `modules/pathauthority/` (new).
+  - `modules/decisionledger/{identity,record,types,ledger,batch}.go`: the `co_governor` `Increase` value and the additive `ended_grants` field. Existing line bytes are unchanged.
+  - `modules/accesschange/{types,revocations}.go`: the additive `EndedGrants`.
 - **OpenAPI:** the generated command list where the new commands appear.
 - **Tests:** `bootstraprights_test.go` and new `*_test.go` files. `inputauthority_http_edges_test.go`, only to replace the test named in section 5.
 - **Docs:** `docs/features/HYB-480/`.
@@ -251,6 +260,9 @@ All on `SeedNone` unless named. Synthetic logins only.
   - another workspace's target is `not_found` and matches a missing one;
   - after revocation by a governor and by the recipient, the right is refused;
   - **cascade (B1):** after A revokes the ceiling, B's human grant is closed and B's real command is refused, while `intake-<right>-console` from activation is still active;
+  - **cascade scope:** A's activation person grants and all activation console grants survive the cascade, and a human grant under another ceiling of the same capability survives;
+  - **cascade record:** the ledgered revocation line carries `ended_grants` with exactly the cascaded IDs;
+  - **mid-cascade fault:** the command fails, no revocation is recorded, and the grants already ended show `revoked` in `inspect`;
   - self-revoke of the recipient's own human grant works;
   - the recipient revoking a ceiling is refused;
   - the recipient revoking another person's grant is refused.
@@ -293,3 +305,12 @@ All on `SeedNone` unless named. Synthetic logins only.
 | R2: self-revoke Hold row | Section 7 |
 | R4: expiry order | Section 12 |
 | Sole counter-check | Section 12 |
+
+- **Round 2** (re-review of `31763ee9`): PASS WITH CONDITIONS. Folded in:
+
+| Condition | Folded into |
+| --- | --- |
+| 1: cascade set from the authority's bindings, under the revoked ceiling only | Section 4, cascade; section 11, cascade scope test |
+| 2: cascaded IDs in the ledgered record | Section 4, `EndedGrants` and `ended_grants`; section 11, cascade record test |
+| 3: replay and mid-cascade failure | Section 4, replay and mid-cascade failure; section 11, fault test |
+| 4: revoke pattern and `Revocation.valid()` | Section 4, mechanism |

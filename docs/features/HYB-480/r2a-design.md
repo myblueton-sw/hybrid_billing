@@ -33,7 +33,7 @@ The scope is:
 - **Vectors.** Golden vectors at `packages/contracts/onboarding/vectors.json`.
 - **TypeScript.** The evaluator at `apps/console/src/modules/onboarding/setup/rules.ts`, with tests for parity, parsing and copy keys. Copy goes in `setup/copy.ts`.
 - **Date check.** `tests/docs_format/test_csp_rule_dates.py`.
-- **Build inputs.** The Vite revision inputs gain `../../packages/contracts/onboarding/csp-rules.json`, `csp-guides.json` and `vectors.json`.
+- **Build inputs.** The Vite revision inputs gain `../../packages/contracts/onboarding/csp-rules.json` and `csp-guides.json`. The bundle does not import `vectors.json`.
 
 Not in R2a:
 
@@ -83,9 +83,9 @@ Not in R2a:
 - **Facts and modes.** A fact value is one of its listed values, or **absent**, meaning not yet detected.
   - A `confirm` question names a fact. Its option IDs equal the fact's values one to one.
   - When the fact is present, the matching option is preselected. When the fact is absent, the question behaves as `ask`.
-  - `detect` mode is not used in R2a.
+  - Schema 1 allows only the modes `ask` and `confirm`. Adding `detect` later bumps `schema`.
 - **Parsing.** It fails on:
-  - an unknown key, an unknown or duplicate ID, or an unresolved copy, guide, fallback, outcome or fact reference;
+  - an unknown key, an unknown or duplicate ID, or an unresolved question, outcome, fact, guide or fallback reference. `csp-guides.json` is embedded too, and both Go and TS check guide IDs across the two files. Copy keys live in TS `setup/copy.ts`, so only the TS test checks them;
   - a `next` that is not a tagged union;
   - an option with `when` but no `disabled`;
   - a `schema` other than 1.
@@ -129,7 +129,7 @@ Not in R2a:
    - `path`: the visited questions in order, each with its answer and `implicit`.
    - `current`: the question ID or null, with its options in file order. Each option carries `enabled`, its `disabled` keys when disabled, and `preselected`.
    - `next`: a tagged union, or null.
-   - `invalidated`: answers that are not on the path or were rejected in step 1, as question IDs in input order sorted by question ID.
+   - `invalidated`: answers that are not on the path or were rejected in step 1, as question IDs sorted in byte order.
    - `error`: null or a code.
 4. **Conflict exits** (the screen calls the evaluator again):
    - "Use the detected value" replaces the answer with the fact value.
@@ -164,13 +164,11 @@ Not in R2a:
 
 | Question | Mode | Options → next | Mechanism and evidence |
 | --- | --- | --- | --- |
-| `aws.payer` | ask | We pay AWS directly → `aws.kind`. Our customer pays us; we pay AWS → `aws.resale`. A partner bills us for AWS → **`aws.bill_source`** | Not-supported leaf. A bill-source account loses billed cost data, and the partner's transfer account connects instead [D] |
+| `aws.payer` | ask | We pay AWS directly → `aws.kind`. Our customer pays us; we pay AWS → `aws.resale`. A partner bills us for AWS → **`aws.bill_source`** | Not-supported leaf. A bill-source account loses billed cost data [D]. That the partner's transfer account should connect instead is [I] |
 | `aws.resale` | ask | Billing transfer (we are the bill-transfer account) → `aws.kind`. Billing Conductor billing groups → `aws.kind` | — |
 | `aws.kind` | confirm, fact `aws.account_kind` [I: detection needs organization read access, which is [U] for the read role; when absent, the user answers] | standalone, management, member → `aws.scope`. If the answer differs from the fact → **`aws.kind_conflict`** | Conflict outcome |
-| `aws.scope` | ask | Whole organization → `aws.basis` (disabled unless kind = management or resale = transfer; reason: a member account covers itself only [D]). This account → `aws.basis`. A billing group → `aws.basis` (disabled unless resale is Billing Conductor or transfer; when kind is not management, [U] with fallback) | **Disabled option** for a member account with organization scope |
-| `aws.basis` | ask, or single when only one option is enabled | Billed → `aws.destination` (disabled when the scope is a billing group). Pro forma → `aws.view` (disabled unless the scope is a billing group or resale = transfer) | — |
-| `aws.view` | ask | Billing-group view → `aws.split`. Billing-transfer view → `aws.split`. Custom billing view → **`aws.custom_view`** | Not-supported leaf: custom views are not supported for pro forma [D] |
-| `aws.split` | ask | Split cost allocation is off → **`aws.proforma_focus`**. It is on → **`aws.split_on`** | Not-supported leaf: split cost allocation must be off [D]. `aws.proforma_focus` is not supported for now: FOCUS with a billing view is [U] and our intake reads FOCUS only. This is owner question Q-2a-1 |
+| `aws.scope` | ask | Whole organization → `aws.basis` (disabled unless kind = management or resale = transfer; reason: a member account covers itself only [D]). This account → `aws.basis`. A billing group → `aws.basis` (disabled unless resale is Billing Conductor or transfer; always [U] with a fallback, because who may set up Billing Conductor outside a management account is not documented) | **Disabled option** for a member account with organization scope |
+| `aws.basis` | ask, or single when only one option is enabled | Billed → `aws.destination` (disabled when the scope is a billing group; reason: a billing group exports pro forma data [D]). Pro forma → disabled in schema 1 (reason: FOCUS with a billing view is [U] and our intake reads FOCUS only; alternative: connect billed data, or wait for Q-2a-1) | **Disabled option** until Q-2a-1. The questions about billing-view type (custom view not supported [D]) and split cost allocation (must be off [D]) come back when the owner answers Q-2a-1, so the user is never asked questions that can only end in "not supported" |
 | `aws.destination` | ask | New bucket, made by the stack (default) → `aws.billed`. Existing bucket → `aws.kms` (with a warning that its policy is overwritten [D]) | — |
 | `aws.kms` | ask | SSE-S3 or none → `aws.billed`. A KMS customer-managed key → `aws.billed_kms` ([U] delivery, [I] `kms:Decrypt`; fallback to the key policy steps) | — |
 
@@ -219,3 +217,11 @@ Account ID entry and "who does the cloud steps" are screen state in R2c.
   - N7 (files and the date job) → 2, 3.3 and 8.
 
   A bounded re-review is required.
+- **Round 2** (bounded re-review of `1569c5d1`): PASS WITH CONDITIONS, with no blocker. Folded as follows:
+  - C1 (invalidated order) → 4 step 3;
+  - C2 (evidence that depends on a condition) → `aws.scope` billing group is always [U];
+  - C3 (questions that end only in "not supported") → pro forma is a disabled option, and `aws.view` and `aws.split` are deferred to Q-2a-1;
+  - C4 (copy keys in Go) → 3.1 parsing;
+  - C5 (inference label) → `aws.payer`.
+
+  The optional notes on the `mode` set and `vectors.json` are folded too. These are design edits within the reviewed structure, so code may start. The R2a change review checks them.

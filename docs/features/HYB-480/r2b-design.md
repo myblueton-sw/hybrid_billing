@@ -23,7 +23,7 @@ Parents: [redesign.md](redesign.md) sections 2.1, 3.7, 3.8 and 5; [r2a-design.md
 - **Role journal pattern.** It lives at `<--data>/roles/journal.jsonl`, 64 MiB (`onboardingjournal.go:12-27`, `onboardingroles.go:19`).
   - `restore` replays with a strict decoder and pins the clock.
   - `commit` applies the change in memory, then records it. A failed record stops the store, which then answers `dependency_unavailable` (`onboardingroles.go:41-60`, `:119-134`; `normalizecmds.go:103-104`).
-  - It is opened in `Start` for both seeds (`seed.go:90`, `:152`) and closed in `Close` (`ledger.go:127`).
+  - It is opened in `Start` for both seeds (`seed.go:90`). The `Start` failure path releases it (`seed.go:149-163`), and `Close` closes it (`ledger.go:127`).
 - **Commands.** A mutating command needs `idempotency_key` and `expected_revision`, and `Rationale` must match the definition (`modules/commands/execute.go:64-70`).
   - A target that `Resolve` does not find answers `permission_denied` (`execute.go:333`).
   - Every mutating command needs step-up (`stepup.go:44`) and a Hold row (`trusthold.go:35`). The Hold total is exactly 404 (`trust_hold_test.go:133`).
@@ -37,7 +37,9 @@ Parents: [redesign.md](redesign.md) sections 2.1, 3.7, 3.8 and 5; [r2a-design.md
 # 2. Scope
 
 - **New package `modules/onboarding/setupstore`.** It holds the in-memory setups keyed by workspace and setup, and the operations start, answer, exit, values and retire, each producing a deterministic op.
-- **New server file `apps/api/server/setupcmds.go`.** It holds the four commands, the two reads and the journal at `<--data>/setup/journal.jsonl` (64 MiB, `DropTorn` off). The journal is opened in `Start` after the role journal and closed in `Close`.
+- **New server file `apps/api/server/setupcmds.go`.** It holds the four commands, the two reads and the journal at `<--data>/setup/journal.jsonl` (64 MiB, `DropTorn` off).
+  - The journal is opened in `Start` as a step after the role journal, returning `changed=false`.
+  - It is released on the `Start` failure path (`seed.go:149-163`) and closed in `Close`.
 - **Updated files:**
   - the Hold rows and the test lists and count;
   - the OpenAPI read entries;
@@ -55,7 +57,7 @@ Not in R2b:
 ```
 Setup {
   workspace      string
-  id             string      // "setup-<n>", n from the store's sequence
+  id             string      // "setup-<n>", n from a per-workspace sequence; the op carries it and replay verifies it
   cloud          string      // a cloud in the rules, "aws" for now
   label          string      // 1–80 chars, user-given name
   createdBy      string
@@ -70,18 +72,29 @@ Setup {
 }
 ```
 
-- **Values.** The allowed names and formats are fixed. `aws_account_id` must match `^[0-9]{12}$`. Any other name is refused with `invalid_request`.
-  - Values are never logged.
-  - Reads return them in full to callers who may read the setup, because the screen needs the account ID to build the role ARN.
-  - Logs and errors show only the last four digits (design.md 5.6).
+- **Values.**
+  - The allowed names and formats are fixed. `aws_account_id` must match `^[0-9]{12}$`.
+  - An empty string clears a value.
+  - An unknown name, a repeated key or malformed JSON is refused with `invalid_request` naming only the field `values`.
+- **Where values and labels appear.** Account IDs and labels are never logged, never echoed in errors and never put in outcome fields (design.md 5.6). The full account ID is stored only in the owner-only (0600) journal under `--data`.
+- **Who sees the account ID.** Reads return it in full only to holders of `administer_installation`, because the wizard needs it to build the role ARN. Holders of data rights only see the last four digits, which is the display mask of redesign 3.7.
+- **Clock.** The store package never reads the wall clock. Time comes only from the command context or the op's `At`, and its source guard asserts this.
 - **Limits.**
-  - 1,000 open setups per workspace;
+  - 1,000 setups per workspace, open or retired;
   - 64 answers, 16 facts and 8 values per setup;
   - the journal holds 64 MiB, and `ErrFull` answers `dependency_unavailable` and stops the store, as the role journal does.
 
 # 4. Commands
 
-Every command has `Permission{Action: AdministerInstallation, Kind: InstallationKind}`, `Mutating: true`, `Rationale: false` and a field `expected` (the setup `seq`), except `start`. Root's reasons for `AdministerInstallation`:
+Every command has the following:
+
+- `Permission{Action: AdministerInstallation, Kind: InstallationKind}`, `Mutating: true` and `Rationale: false`.
+- The envelope's `expected_revision` is mandatory for all four commands, including `start` (`execute.go:67-69`).
+- Every command except `setup_start` has the field `expected` (the setup `seq`) and declares `Refusals: {ApprovalStale, InvalidStage}`, as normalize does (`normalizecmds.go:512`). `Target.Key` is the setup ID, so the object lock is taken (`execute.go:252-262`).
+- Like normalize (`normalizecmds.go:124-127`), the handler admits only the console client and human sessions.
+- A command on a retired setup answers `invalid_stage`.
+
+Root's reasons for `AdministerInstallation`:
 
 - Connecting a cloud is an administrator task (Vantage "Integration Owner", DoiT "Admin" in references.md section 1).
 - It adds no new right (design-first "no new rights").
@@ -89,22 +102,31 @@ Every command has `Permission{Action: AdministerInstallation, Kind: Installation
 | Command | Target | Fields | Effect | Hold |
 | --- | --- | --- | --- | --- |
 | `onboarding.setup_start` | `setups` | `cloud` (enum of clouds in the rules), `label` (text ≤ 80) | Creates `setup-<n>` with no answers, and records the schema and digest | refuse (`reasonChange`) |
-| `onboarding.setup_answer` | setup ID | `expected`, `question` (id), `option` (id) | Applies the answer, evaluates and keeps only the answers on the path. It returns the canonical evaluation in `fields.evaluation`. An invalid answer or an off-path question answers `invalid_request` and changes nothing | refuse (`reasonChange`) |
+| `onboarding.setup_answer` | setup ID | `expected`; `question` and `option` (both or neither); `values` (optional) | Applies the answer, evaluates and keeps only the answers on the path. It returns the canonical evaluation in `fields.evaluation`. An invalid answer or an off-path question answers `invalid_request` and changes nothing | refuse (`reasonChange`) |
 | `onboarding.setup_exit` | setup ID | `expected`, `exit` (enum `use_detected`, `go_back`) | Applies `UseDetected` or `GoBack` to the current conflict. With no conflict it answers `invalid_stage` | refuse (`reasonChange`) |
-| `onboarding.setup_retire` | setup ID | `expected` | Sets the state to `retired`. Answers stay readable as history | allow (`reasonStop`) |
+| `onboarding.setup_retire` | setup ID | `expected` | Sets the state to `retired`. Answers stay readable as history | refuse (`reasonChange`): retiring stops no harmful effect |
 
 - `setup_values` (the account ID) is the field `values` on `setup_answer`, a JSON object of at most 8 entries. It avoids a fifth command and is validated as in section 3.
 - **Revision.** `Resolve` returns the server revision, as normalize does (`normalizecmds.go:83`). `expected` must equal `seq`, otherwise `approval_stale`. Each success increments `seq`.
-- **Sequence and replay.** The op carries everything replay needs: workspace, setup, kind, the answers after the change, values, digest, actor and `At`. Replay re-applies the op without evaluating, so a future rules change cannot alter history.
+- **Append, then apply.** A command builds the deterministic op, appends it to the journal and only then applies it in memory. If the append fails, nothing changes and the store stops. While the store is stopped, commands and reads answer `dependency_unavailable` (503).
+- **Sequence and replay.** The op carries everything replay needs: workspace, setup ID, kind, the answers after the change, values, digest, actor and `At`.
+  - Replay re-applies the op without re-evaluating, so a future rules change cannot alter history.
+  - Replay still validates: strict decoding, a non-zero `At`, continuity of the per-setup `seq` and of the per-workspace ID sequence, a known workspace, the limits and the value formats.
+  - Any failure makes `Start` fail with `ErrConfig`.
 - **Names.** The command names avoid `propose`, `request`, `withdraw`, `discard`, `supersede` and `mark`. The setup store is not a proposal store.
-- **Step-up.** It applies automatically (`stepup.go:44`). The Hold total becomes 408.
+- **Step-up.** It applies automatically (`stepup.go:44`).
+- **Hold count.** The Hold total becomes the count on main plus 4 at merge time: 408 on today's main, or 411 if R0a (+3) merges first. Whichever of R0a and R2b merges second rebases and updates the count.
 
 # 5. Reads
 
-- `GET /api/v1/onboarding/setups` returns a list of open and retired setups: id, cloud, label, state, createdAt, and the current question or outcome. It is bounded to 1,000 items.
+- `GET /api/v1/onboarding/setups?after=&limit=` returns a list of open and retired setups: id, cloud, label, state, createdAt, and the current question or outcome. It is ordered by ID, with `limit` 1–100 (default 50) and `after` paging, as the normalize lists do.
 - `GET /api/v1/onboarding/setups/{id}` returns the setup, values included, plus `evaluation`, computed with the **current** embedded rules.
-- **Admission.** Session, CSRF and `s.access`, then `AdministerInstallation`, or any right in the two data bundles (redesign 1.2), held for the session workspace. Data-bundle holders can then follow a colleague's hand-off link (redesign 3.7).
-  - Members without the Administrator role cannot read it. This is the Q-R4 (a) limit, recorded in section 8.
+- **Admission.**
+  - Session, CSRF and `s.access` first.
+  - Then the caller must have the membership role Administrator **and** hold, for the session workspace, at least one of the installation rights `administer_installation`, `import_sources`, `declare_mappings`, `run_normalization`, `run_reconciliation`, `verify_extractions`, `publish_inputs` or `adopt_mappings`.
+  - Admission checks rights, not bundle records, so it works on main before R0a.
+  - `confirm_input` and `view_cost` do not admit, because they are not installation actions and the gate does not apply the role check to them (`modules/auth/types.go:212-222`).
+  - Members without the Administrator role cannot read a setup. This is the Q-R4 (a) limit, recorded in section 8.
 - **Tenant.** The workspace comes from the session. A foreign or unknown ID answers 404 (`unsupported_command`).
 - OpenAPI `x-reads` entries carry `x-admission` and `x-tenant`.
 
@@ -112,8 +134,9 @@ Every command has `Permission{Action: AdministerInstallation, Kind: Installation
 
 - **Read after a rules change.** When the embedded `RulesDigest` differs from the setup's `rulesDigest`, the read re-walks the stored answers with the current rules. It returns the result with `rules_changed: true` and the `invalidated` list, and changes nothing stored.
 - **Next save.** The next `setup_answer` or `setup_exit` stores only the answers that are still valid, together with the new digest.
+- **A cloud the rules no longer have.** The read returns `cloud_removed: true` with no evaluation, and every command except retire answers `invalid_stage`.
 - **A schema other than 1** cannot occur in R2b, because the embedded schema is fixed. Parsing the rules fails closed at boot.
-- **Stale detected facts.** A stored fact value that the current rules no longer list counts as **absent**, not as `invalid_input`.
+- **Stale detected facts.** A stored fact value that the current rules no longer list, or a fact ID they no longer have, counts as **absent**, not as `invalid_input`. Facts are filtered before `Evaluate` is called.
   - The read reports it in `stale_facts`, and the next save drops it.
   - This decides the open point in r2a-design.md section 10: detection must never block the wizard.
   - R2b writes no facts, so this is tested by seeding the store directly.
@@ -131,9 +154,14 @@ Every command has `Permission{Action: AdministerInstallation, Kind: Installation
   - Each command through HTTP on a `SeedNone` server and a `SeedSample` server.
   - A wrong `expected` answers `approval_stale`.
   - A foreign workspace and an unknown ID answer `permission_denied` for commands and 404 for reads.
-  - A non-administrator member is refused.
+  - A non-administrator member is refused, including one who holds `view_cost` on the input-review kind.
+  - A data-right holder sees the masked account ID, and an `administer_installation` holder sees the full ID.
+  - IDs are numbered per workspace, so one workspace's IDs reveal nothing about another's.
+  - Commands on a retired setup, and a cloud removed from the rules.
+  - After a failed append, both reads and commands answer 503, and nothing was applied.
+  - Replay validation, with a seq gap and a bad value format.
+  - The label and the account ID never appear in logs or errors.
   - Restart with `--data` restores setups. A byte-flipped journal makes `Start` fail with `ErrConfig`, and a failed write stops the store with `dependency_unavailable`.
-  - The account ID never appears in logs (checked by capturing the log).
   - Hold rows and the 408 count.
   - Step-up on each command.
   - The OpenAPI read entries.
@@ -157,4 +185,17 @@ Every command has `Permission{Action: AdministerInstallation, Kind: Installation
 
 # 10. Review record
 
-Not yet reviewed.
+- **Round 1** (security, tenant and public contract, of `bbc6f928`): PASS WITH CONDITIONS. Folded as follows:
+  - 1, HIGH: admission through non-installation rights → section 5, admission by named installation rights plus the Administrator role, and a negative test;
+  - 2: the log rule and masking → section 3, values;
+  - 3: the per-workspace ID sequence → section 3;
+  - 4: the wiring of `expected`, the refusals and `Target.Key` → section 4;
+  - 5: append, then apply, and 503 when stopped → section 4;
+  - 6: Start release → section 2;
+  - 7: the Hold count against R0a → section 4;
+  - 8: replay validation and stale fact IDs and clouds → sections 4 and 6;
+  - 9: field semantics → sections 3 and 4;
+  - 10: paging, the client restriction and the retire row → sections 3, 4 and 5;
+  - 11: the clock → section 3.
+
+  These folds stay within the reviewed structure. The R2b change review checks them.

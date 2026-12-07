@@ -138,7 +138,7 @@ sources:
 - **Verified:**
   - Demo grants are provisioned only on a sample start with `DemoGrants`, and `New` refuses the flag on any other seed.
   - Every capability goes through the real commands and `execute`, with a different proposer and approver for each proposal.
-  - No guard list changed. `commands.Execute` stays in `execute`, and `approvals.Confirm` stays in `seedApprovals`.
+  - No guard list changed (corrected by HYB-482: the session guard did change, and the step left it failing). `commands.Execute` stays in `execute`, and `approvals.Confirm` stays in `seedApprovals`.
   - No new users or secrets. Passwords still come from the single-use set links.
 - **Conditions:**
   - **R1 (fixed):** the seven direct `s.execute` calls in tests use `lockedExecute`. None of them held the domain lock.

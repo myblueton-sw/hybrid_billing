@@ -190,6 +190,7 @@ type Server struct {
 	limit            *limiter
 	slots            chan struct{}
 	boot             activation
+	demo             []demoLogin
 	bootWorkspace    string
 	bootUser         string
 	pause            func()

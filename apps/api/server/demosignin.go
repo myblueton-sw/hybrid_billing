@@ -1,0 +1,54 @@
+package server
+
+import (
+	"net/http"
+
+	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+)
+
+const demoPasswordBytes = 18
+
+type demoLogin struct {
+	Login    string `json:"login"`
+	Password string `json:"password"`
+}
+
+func (s *Server) demoSignIn() bool { return s.cfg.Seed == SeedSample && s.cfg.DemoGrants }
+
+func demoLogins() []string { return []string{AdminLogin, Admin2Login, Admin3Login} }
+
+func (s *Server) seedDemoPasswords() error {
+	if !s.demoSignIn() {
+		return nil
+	}
+	s.demo = nil
+	for _, login := range demoLogins() {
+		password := encode(random(demoPasswordBytes))
+		record, err := s.passwords.Hash(LoginKey(login), password)
+		if err != nil {
+			return err
+		}
+		if err := s.passwords.Put(LoginKey(login), record); err != nil {
+			return err
+		}
+		s.demo = append(s.demo, demoLogin{Login: login, Password: password})
+	}
+	return nil
+}
+
+func (s *Server) readDemoSignIn(w http.ResponseWriter, r *http.Request) {
+	request := r.Header.Get("X-Request-Id")
+	if r.Header.Get(clientHeader) != ConsoleClient {
+		fail(w, http.StatusForbidden, CodeOrigin, request)
+		return
+	}
+	s.domain.RLock()
+	logins := append([]demoLogin{}, s.demo...)
+	s.domain.RUnlock()
+	if !s.demoSignIn() || len(logins) == 0 {
+		failCode(w, commands.UnsupportedCommand, request)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, request, map[string]any{"workspace": SampleWorkspace, "accounts": logins})
+}

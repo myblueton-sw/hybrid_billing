@@ -74,7 +74,7 @@ test("the admin client is keyed on the token and the step-up function", async ()
 
 test("the dialog markup has no stored password and names the account", () => {
   for (const l of ["en", "ko", "ar"] as const) {
-    const html = renderToStaticMarkup(React.createElement(Reauthenticate, { locale: l, login: "a@example.invalid", csrf: "t", opener: null, onDone: () => undefined, onSignedOut: () => undefined }));
+    const html = renderToStaticMarkup(React.createElement(Reauthenticate, { locale: l, login: "a@example.invalid", workspace: "w", csrf: "t", opener: null, onDone: () => undefined, onSignedOut: () => undefined }));
     assert.match(html, /<dialog[^>]*aria-labelledby="reauth-title"/);
     assert.match(html, /aria-describedby="reauth-body"/);
     assert.match(html, new RegExp(`dir="${l === "ar" ? "rtl" : "ltr"}"`));

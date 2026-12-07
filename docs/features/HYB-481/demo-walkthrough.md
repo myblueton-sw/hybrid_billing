@@ -4,7 +4,7 @@ title: HYB-481 step 9, demo walkthrough for owner acceptance
 description: Guides the owner through the first goal on a local sample start, from FOCUS ingestion to the pre-issuance preview, playing the three demo administrators, and lists the known limitations and the rendered checks owed for owner screen acceptance.
 status: draft
 ticket: HYB-481
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [HYB-481, demo, runbook, owner-acceptance]
 sources:
   - resource: step8-design.md
@@ -68,15 +68,11 @@ HB_GATED=1 npm run dev -- --port 8831 --strictPort
 - **Windows.** The `VAR=value` prefix is POSIX shell syntax. In PowerShell, set `$env:HB_GATED="1"` first, then run the npm command.
 - **Address.** Open `http://127.0.0.1:8831/?service=api&lang=en`. Use `lang=ko` or `lang=ar` for the other languages. `service=api` selects the signed-in service mode.
 
-# 3. Sign in as the demo users (activation file observed; sign-in from code)
+# 3. Sign in as the demo users (HYB-483)
 
-1. Open `<data-directory>/activation.txt`. Each start deletes and rewrites it, with owner-only permissions. It has one line per login: the login, a space, then a single-use set-password link on the console origin.
-   - The lines are, in order: `admin@example.invalid`, `admin2@example.invalid`, `admin3@example.invalid` and `member@example.invalid`.
-   - Each link is valid for 7 days.
-   - Treat the file as a secret. Do not paste its links into tickets, chats or documents.
-2. In the browser profile for each administrator, open that login's link and set a password.
-3. Sign in with workspace `sample-workspace`, the login and the new password.
-4. Some commands may ask for the password again (step-up); enter it.
+1. Open the sign-in page. Under **Demo accounts**, choose the login to play. The button fills workspace `sample-workspace`, the login and the password made at this start, and signs in ([HYB-483 design](../HYB-483/design.md)).
+2. When a command asks for the password again (step-up), choose **Use demo password**.
+3. Each start makes new passwords. The activation file now holds only the member's link.
 
 The member login is not used. Its invitation is not accepted during the start, so it holds no demo right.
 

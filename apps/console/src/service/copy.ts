@@ -2,6 +2,10 @@ import type { Locale } from "../shared/types";
 import { text as t } from "../shared/copy";
 export const c = {
   dataReloaded: (l: Locale) => t(l, "Data reloaded.", "데이터를 다시 불러왔습니다.", "أُعيد تحميل البيانات."),
+  demoAccounts: (l: Locale) => t(l, "Demo accounts", "데모 계정", "حسابات العرض التجريبي"),
+  demoAccountsHint: (l: Locale) => t(l, "This demo server created these accounts when it started. Choose one to sign in.", "이 데모 서버가 시작할 때 만든 계정입니다. 하나를 고르면 바로 로그인합니다.", "أنشأ خادم العرض التجريبي هذه الحسابات عند بدء تشغيله. اختر حسابًا لتسجيل الدخول."),
+  signInAsDemo: (l: Locale) => t(l, "Sign in as", "로그인:", "تسجيل الدخول باسم"),
+  reauthUseDemo: (l: Locale) => t(l, "Use demo password", "데모 비밀번호 사용", "استخدام كلمة مرور العرض التجريبي"),
   fillLocalSample: (l: Locale) => t(l, "Fill local sample sign-in details", "로컬 샘플 로그인 정보 입력", "تعبئة بيانات الدخول التجريبية المحلية"),
   notice: (l: Locale) =>
     t(

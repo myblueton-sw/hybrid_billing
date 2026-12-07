@@ -127,6 +127,7 @@ func (s *Server) Start() error {
 			step{"approval-requests", func() (bool, error) { return true, s.seedApprovals(now) }},
 			step{"release-evidence", func() (bool, error) { return true, s.seedEvidence(now) }},
 			step{"demo-grants", func() (bool, error) { return false, s.seedDemoGrants(now) }},
+			step{"demo-passwords", func() (bool, error) { return true, s.seedDemoPasswords() }},
 			step{"password-links", func() (bool, error) {
 				var err error
 				lines, err = s.seedLinks(now)
@@ -230,8 +231,15 @@ func (s *Server) seedLinks(now time.Time) ([]string, error) {
 			return err
 		}
 	}
-	err := run(issue(AdminLogin), issue(Admin2Login), issue(Admin3Login), issue(MemberLogin))
-	return lines, err
+	logins := []string{MemberLogin}
+	if !s.demoSignIn() {
+		logins = append(demoLogins(), MemberLogin)
+	}
+	steps := []func() error{}
+	for _, login := range logins {
+		steps = append(steps, issue(login))
+	}
+	return lines, run(steps...)
 }
 
 func (s *Server) seedReaderGrants(now time.Time) error {

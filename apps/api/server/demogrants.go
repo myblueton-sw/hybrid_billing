@@ -1,0 +1,141 @@
+package server
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"time"
+
+	"github.com/myblueton-sw/hybrid_billing/modules/approvals"
+	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/financialrequestauthority"
+	"github.com/myblueton-sw/hybrid_billing/modules/gate"
+	"github.com/myblueton-sw/hybrid_billing/modules/inputauthority"
+	"github.com/myblueton-sw/hybrid_billing/modules/pricingauthority"
+)
+
+const (
+	demoReason         = "demo user grants"
+	demoGrantValidity  = 24 * time.Hour
+	demoChargeCurrency = "USD"
+	demoChargeLimit    = "10000"
+)
+
+var errDemoGrant = errors.New("demo grant refused")
+
+type demoCapability struct {
+	domain     string
+	capability string
+	recipient  string
+	proposer   string
+	approver   string
+}
+
+var demoCapabilities = []demoCapability{
+	{"input_authority", inputauthority.Confirm, SampleAdmin2, AdminLogin, Admin3Login},
+	{"pricing_authority", pricingauthority.Inspect, SampleAdmin2, AdminLogin, Admin3Login},
+	{"pricing_authority", pricingauthority.Propose, SampleAdmin2, AdminLogin, Admin3Login},
+	{"pricing_authority", pricingauthority.Use, SampleAdmin2, AdminLogin, Admin3Login},
+	{"pricing_authority", pricingauthority.Inspect, SampleAdmin3, AdminLogin, Admin2Login},
+	{"pricing_authority", pricingauthority.Approve, SampleAdmin3, AdminLogin, Admin2Login},
+	{"financial_request_permission", financialrequestauthority.Request, SampleAdmin3, AdminLogin, Admin2Login},
+}
+
+func (s *Server) seedDemoGrants(now time.Time) error {
+	if s.cfg.Seed != SeedSample || !s.cfg.DemoGrants {
+		return nil
+	}
+	times := map[string]string{"not_before": now.Format(time.RFC3339Nano), "not_after": now.Add(demoGrantValidity).Format(time.RFC3339Nano)}
+	ceilings := map[string]string{}
+	for _, c := range demoCapabilities {
+		key := c.domain + "/" + c.capability
+		if _, ok := ceilings[key]; ok {
+			continue
+		}
+		fields := demoFields(times, c)
+		grant, err := s.demoTwoPerson(AdminLogin, Admin2Login, c.domain, "approve", "demo-console-"+c.capability, fields)
+		if err != nil {
+			return err
+		}
+		ceilings[key] = grant
+	}
+	for _, c := range demoCapabilities {
+		fields := demoFields(times, c)
+		fields["recipient"], fields["ceiling"] = c.recipient, ceilings[c.domain+"/"+c.capability]
+		if _, err := s.demoTwoPerson(c.proposer, c.approver, c.domain, "approve", "demo-"+c.capability+"-"+c.recipient, fields); err != nil {
+			return err
+		}
+	}
+	policy := map[string]string{"policy_revision": "2", "approvals": "1", "validity_hours": "24", "required": "attribution,input,mapping,result,rule"}
+	if _, err := s.demoTwoPerson(AdminLogin, Admin2Login, "financial_policy", "confirm", "demo-charge-policy", policy); err != nil {
+		return err
+	}
+	decision := map[string]string{"recipient": SampleAdmin, "not_before": times["not_before"], "not_after": times["not_after"]}
+	if _, err := s.demoTwoPerson(Admin2Login, Admin3Login, "financial_permission", "approve", "demo-charge-decision", decision); err != nil {
+		return err
+	}
+	limit := map[string]string{"recipient": SampleAdmin, "currency": demoChargeCurrency, "limit": demoChargeLimit, "from": now.UTC().Format(time.DateOnly), "to": now.UTC().Add(demoGrantValidity).Format(time.DateOnly)}
+	if _, err := s.demoTwoPerson(Admin2Login, Admin3Login, "financial_authority", "confirm", "demo-charge-limit", limit); err != nil {
+		return err
+	}
+	s.log.Info("demo grants active for sample users", "hours", int(demoGrantValidity/time.Hour))
+	return nil
+}
+
+func demoFields(times map[string]string, c demoCapability) map[string]string {
+	fields := map[string]string{"not_before": times["not_before"], "not_after": times["not_after"]}
+	if c.domain != "financial_request_permission" {
+		fields["capability"] = c.capability
+	}
+	return fields
+}
+
+func (s *Server) demoTwoPerson(proposer, approver, domain, decide, id string, fields map[string]string) (string, error) {
+	propose := "propose"
+	if _, ok := fields["ceiling"]; ok {
+		propose = "propose_human"
+	} else if _, ok := fields["capability"]; ok || domain == "financial_request_permission" {
+		propose = "propose_console"
+	}
+	proposed, err := s.demoRun(proposer, domain+"."+propose, id, fields)
+	if err != nil {
+		return "", err
+	}
+	decided, err := s.demoRun(approver, domain+"."+decide, id, map[string]string{"digest": proposed["digest"]})
+	if err != nil {
+		return "", err
+	}
+	if decided["state"] != inputauthority.Applied && decided["state"] != approvals.StateConfirmed {
+		return "", fmt.Errorf("%w: %s %s %s", errDemoGrant, domain, id, decided["state"])
+	}
+	return decided["grant"], nil
+}
+
+func (s *Server) demoRun(login, command, target string, fields map[string]string) (map[string]string, error) {
+	_, _, verifier, err := s.openSession(LoginTriple(login), s.Workspace(), true)
+	if err != nil {
+		return nil, err
+	}
+	defer s.rollbackOpened(verifier, true)
+	answer, err := s.identity.Boundary().Access(verifier, s.Workspace())
+	if err != nil {
+		return nil, err
+	}
+	values := []commands.Value{}
+	for _, name := range slices.Sorted(maps.Keys(fields)) {
+		values = append(values, commands.Value{Name: name, Value: fields[name]})
+	}
+	call := commands.Call{Answer: gate.Answer(answer), Client: ConsoleClient, Request: "demo-" + target, Command: command, Target: target, Key: "demo-" + command + "-" + target,
+		Expected: s.Revision(), Rationale: demoReason, Fields: values}
+	result := s.execute(command, call, verifier)
+	if result.Err != nil {
+		return nil, fmt.Errorf("%w: %s %s %s", errDemoGrant, command, target, result.Err.Code)
+	}
+	out := maps.Clone(result.Fields)
+	if out == nil {
+		out = map[string]string{}
+	}
+	out["state"] = result.State
+	return out, nil
+}

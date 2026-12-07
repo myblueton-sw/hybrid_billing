@@ -414,7 +414,7 @@ func TestEndOneSettlesADeniedVerifier(t *testing.T) {
 	if !f.s.sessions.isDenied(vb) || f.s.retries[vb] == nil {
 		t.Fatal("setup: the verifier must be denied with a pending retry")
 	}
-	got := f.s.execute("probe.write", commands.Call{Request: "req-1"}, vb)
+	got := f.s.lockedExecute("probe.write", commands.Call{Request: "req-1"}, vb)
 	if got.Err == nil || got.Err.Code != commands.Unauthenticated {
 		t.Fatalf("execute %+v", got)
 	}
@@ -433,7 +433,7 @@ func TestEndOneKeepsAPendingRetryWhileTheModuleIsDown(t *testing.T) {
 	vb := verifierOfActor(b)
 	f.failModuleEnds("self-end-unavailable")
 	f.selfPost(a, "sessions/end", f.othersBody(a))
-	f.s.execute("probe.write", commands.Call{Request: "req-1"}, vb)
+	f.s.lockedExecute("probe.write", commands.Call{Request: "req-1"}, vb)
 	f.s.fault = nil
 	if !f.s.sessions.isDenied(vb) || f.s.retries[vb] == nil {
 		t.Error("a failed end released the guard or dropped the retry")
@@ -518,7 +518,7 @@ func TestEndOneUnexpectedErrorLeavesTheRetryPending(t *testing.T) {
 	f.failModuleEnds("self-end-unavailable")
 	f.selfPost(a, "sessions/end", f.othersBody(a))
 	f.failModuleEnds("self-end-unexpected")
-	f.s.execute("probe.write", commands.Call{Request: "req-1"}, vb)
+	f.s.lockedExecute("probe.write", commands.Call{Request: "req-1"}, vb)
 	f.s.fault = nil
 	if r := f.s.retries[vb]; r == nil || r.final || !f.s.sessions.isDenied(vb) || c3Of(f.lastEnd(a), hb) != "pending/retrying" {
 		t.Errorf("retry %+v c3 %s", r, c3Of(f.lastEnd(a), hb))
@@ -534,7 +534,7 @@ func TestEndOneSettlesAnAlreadyClosedRecord(t *testing.T) {
 	f.selfPost(a, "sessions/end", f.othersBody(a))
 	f.s.fault = nil
 	_ = f.s.identity.Boundary().EndSession(vb)
-	f.s.execute("probe.write", commands.Call{Request: "req-1"}, vb)
+	f.s.lockedExecute("probe.write", commands.Call{Request: "req-1"}, vb)
 	if f.s.sessions.isDenied(vb) || f.s.retries[vb] != nil || c3Of(f.lastEnd(a), hb) != "already_ended/already_closed" {
 		t.Errorf("c3 %s", c3Of(f.lastEnd(a), hb))
 	}

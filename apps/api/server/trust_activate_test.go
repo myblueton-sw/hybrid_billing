@@ -203,7 +203,7 @@ func TestOldEpochSessionsAreRefusedEverywhere(t *testing.T) {
 		}
 	}
 	a := stale()
-	result := f.s.execute("identity.suspend_user", commands.Call{Answer: gate.Answer(identity.Answer{}), Request: "q"}, a.verifier(f))
+	result := f.s.lockedExecute("identity.suspend_user", commands.Call{Answer: gate.Answer(identity.Answer{}), Request: "q"}, a.verifier(f))
 	if result.Err == nil || result.Err.Code != commands.Unauthenticated || result.Err.Status != 401 {
 		t.Errorf("a command queued during activation %+v", result.Err)
 	}

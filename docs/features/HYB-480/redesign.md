@@ -125,7 +125,15 @@ A bundle is a fixed list of existing rights. There are no new rights.
   - The approver must be eligible and differ from the requester and the recipient. A renewal of one's own issue needs an approver who differs from the requester.
   - With exactly two administrators, each renews their own issue and the other approves.
   - Requests expire after 24 h and are rechecked at approval: recipient state, role, workspace, the granter's rights and the policy (pattern `accessrequests.go:298-306`, `:411-418`).
-  - **Reductions aimed at another administrator also need approval:** `revoke_bundle` of their Administrator issue, and `identity.change_role`, suspension and removal targeting them (`admin.go:519-541`).
+  - **Reductions aimed at another administrator also need approval.** The rule is defined by effect: any command that reduces another eligible administrator's membership, membership role, role period, user state or Administrator issue. The commands known today are:
+    - `revoke_bundle`;
+    - `identity.change_role`;
+    - suspension and removal (`admin.go:519-541`);
+    - `identity.depart_user`;
+    - `identity.set_role_period` when it shortens the period (`trusthold.go:156`);
+    - `bulk_revocation.execute` when the list targets an administrator (`modules/bulkrevoke/registry.go:62`, `apps/api/server/bulk.go:191`).
+
+    A test enumerates every mutating command with an identity or grant effect and asserts that it is either on this list or cannot target another administrator. These requests use a request kind `admin_reduction` in the same bounded store, with its own Hold rows (approve: allow, as a reduction; reject and withdraw: allow).
   - Reductions of non-administrators and of oneself stay single-administrator.
 - **Turning it off:**
   - It needs the approval of a second eligible administrator.
@@ -142,13 +150,15 @@ A bundle is a fixed list of existing rights. There are no new rights.
   - `bundle_issue` follows the intent → confirmed or aborted pattern of `increases.go:52-87`. It carries issue, bundle, recipient, grant IDs, validity, granter and reason.
   - `bundle_revoke` is a `revoke_grant` line with `ended_grants`, using the `EndedGrants` field built in `971c778e`.
   - `access_policy` covers on, off, delayed off and cancel.
-  - `bundle_request` covers request, approve, reject, withdraw and expire.
+  - `bundle_request` covers request, approve, reject, withdraw and expire, for both the `bundle` and the `admin_reduction` kinds.
 
   Every new field is `omitempty`. Lines written before this change keep their bytes. An older binary cannot read the new lines, so **downgrade is unsupported** and this goes into the release notes.
 - **Replay.**
   - The policy setting and the issue index are restored from the ledger, so **the policy survives a restart**.
   - Grants and identities are process memory and are wiped at restart. Activation re-arms (`seed.go:82-95`), and replay re-creates no grant.
-  - A test shows that replay of bundle lines is neutral for identities and grants, and that it restores the policy.
+  - **Earlier activations.** Issues from an earlier activation epoch are restored as "ended by restart". They are history only: revoke and renewal refuse them with `invalid_stage`.
+  - **Fresh activation resets the policy.** A fresh activation after a restart has one administrator, so it resets the policy to off with a ledgered `access_policy` reset line, and the banner states it. The alternative was keeping the policy on, which would force every grant through the 72 h path.
+  - A test shows that replay of bundle lines is neutral for identities and grants, restores the policy, marks earlier-epoch issues as ended, and resets the policy at a fresh activation.
 - **Access history.** It records only session events today (`accesshistory.go:115-132`). A grant event type is added for bundle issue, revoke, renew and the policy, readable by administrators.
 
 # 2. Connection wizard
@@ -176,8 +186,8 @@ This is the vendors' order: Vantage, CloudZero and DoiT connect first and discov
 | # | Step | AWS | Azure | GCP |
 | --- | --- | --- | --- | --- |
 | 1 | Cloud | — | — | — |
-| 2 | Who pays the CSP for this account? | "Us" or "Our customer, through us". The reseller branch then asks for bill-transfer or Billing Conductor | "Us (direct)", "Our customer, through us (partner)", or "A partner bills us" | "Us" or "Our customer, through us" |
-| 3 | Who does the CSP steps? | "Me" or "A colleague". A colleague gets the hand-off link (3.7) | same | same |
+| 2 | Who pays {AWS / Microsoft / Google} for this account? (the cloud's own name, never "CSP") | "We pay AWS directly" or "Our customer pays us; we pay AWS". The second branch then asks for bill-transfer or Billing Conductor | "We pay Microsoft directly (EA or MCA)", "We pay a Microsoft partner", or "Our customer pays us; we are the partner" | "We pay Google directly" or "Our customer pays us; we are the reseller" |
+| 3 | Who does the steps in {AWS / Azure / Google Cloud}? | "Me" or "A colleague". A colleague gets the hand-off link (3.7). The note "They must be a member of this workspace" comes with an "Invite a member" link to M01 | same | same |
 | 4 | Give read access | Enter the 12-digit account ID once. Then one quick-create stack creates the read role **and** the new bucket with its policy. "Use an existing bucket" is a secondary link | Deploy to Azure plus admin consent. The tenant ID is pasted | gcloud script. The script prints one connection code, which is pasted [I, to verify] |
 | 5 | Confirm what we found | Management, member or standalone; the organization; the scope options | Agreement and billing scopes | Billing account and dataset location |
 | 6 | Price basis | asked only on the reseller branch | partner or customer price view | rebilling export on the reseller branch |
@@ -222,14 +232,18 @@ The admin works in our screen and in the CSP console at the same time.
    1. "Step n of N" and the step title (18/24, 600);
    2. the copy-value block (mono 14/20, full value, LTR-isolated in Arabic);
    3. the CSP instructions (prose ≤60ch);
-   4. a sticky bottom bar of 44 px controls: Previous, status text, Next or "Open in AWS".
+   4. a sticky bottom bar of 44 px controls: Previous, status text, and Next or "Open in {AWS / Azure portal / Google Cloud console}".
+
+   When an answer changes N in "Step n of N", the live region announces the new count.
 
    "What this means" becomes a disclosure under the options. This is verified at 640 × 800 and 720 × 900 (half of 1440), with the header included.
 7. **Hand-off: "Copy setup link for a colleague".**
    - The link needs sign-in as a member of this workspace. The design does not use bearer tokens. If a non-member must use it, that is a separate tenant-reviewed step.
    - Account IDs are masked, and no secret is included. The external ID is shown only to a signed-in member.
    - The row shows who copied the link and when.
-   - It is offered at step 3, so users learn early that they lack CSP rights.
+   - It is offered at step 3, so users learn early that they lack the cloud rights. The membership requirement and the "Invite a member" link are repeated beside the copy action.
+   - The guide view of S01 can be read by any active member of the workspace, whatever their membership role. Every action in it still needs its own right. R2 verifies this against `gate.go:110`.
+   - A colleague who opens the link sees who sent it and which step is next.
 8. **Resume.** Answers and state are saved per connection. The wizard reopens at the first unfinished step.
 
 # 4. Screen composition
@@ -239,15 +253,18 @@ All screens follow `service-screen-style.md`: full viewport width, readable text
 | Screen | Composition | References |
 | --- | --- | --- |
 | **S01 Cloud billing data (hub)** | A full-width shared `.data-table` with columns CSP, Scope, State (3.4), Last delivery, **Next: action — person**, and a period selector. Selecting a row opens its detail: a side panel at ≥1280 px, its own view below. The detail holds the six-step checklist; step 1 reads "Received" for connected sources and "Upload" for manual ones. Deep links carry provider, scope and **period** | Vantage connection status (Importing → Stable, "Run Checks"); DoiT "Healthy"; AWS Data Exports Healthy/Unhealthy |
-| **Wizard (in S01)** | ≥1280 px: a 240 px step list (current step by weight and `aria-current`, no coloured edge), a flexible question area (prose ≤72ch) and a ~360 px context column with the CSP steps. 768–1279 px: a "Step n of N" header and two columns. <768 px: 3.6 | CloudZero automated setup; Vantage connecting_aws; DoiT link-account; Azure Exports create steps; GOV.UK question pages and check answers (not yet researched) |
+| **Wizard (in S01)** | ≥1280 px: a 240 px step list (current step by weight and `aria-current`, no coloured edge), a flexible question area (prose ≤72ch) and a ~360 px context column with the CSP steps. 1024–1279 px: a "Step n of N" header and two columns. 768–1023 px: one column, with the context in a disclosure under the options. <768 px: 3.6 | CloudZero automated setup; Vantage connecting_aws; DoiT link-account; Azure Exports create steps; GOV.UK question pages and check answers (not yet researched) |
 | **S03 Upload** | The fallback for manual sources: a file and the invoice total. Provider, scope and period come from the link. Mapping fields are read-only facts | No vendor evidence yet; research before R3 |
 | **S04 Mapping and runs** | Tabs "Mapping" and "Runs and review". One "Adopt AWS FOCUS 1.2 mapping" proposal. One "Normalize this month" button | No vendor evidence yet; research before R3 |
 | **To-do** | Items waiting for each person, linked to the hub. The confirm link stays but is no longer the only route | Vantage MSP "Awaiting Approval → Approve & Send"; Chargebee approvals |
-| **Access (M03)** | Members with their **task access** (term pending technical-writing review; "role" already means membership role in the glossary). Actions "Give task access" and "Remove". The approval policy switch and pending requests. Glossary labels, never raw keys | Vantage RBAC; Microsoft Entra PIM |
+| **Access (M03)** | Separate columns for **membership role** and **task access**, so the two meanings of "Administrator" never share a cell. "Give task access" lists every member. Members without the Administrator role stay visible but blocked (`aria-disabled` plus `aria-describedby`: "Task access needs the Administrator role."), with an inline "Change role" link. The link opens the M01 role change, which first states in one sentence what the Administrator membership role allows on its own, then returns to M03 with that member selected. "Remove", the approval policy switch and pending requests are also here. Glossary labels, never raw keys | Vantage RBAC; Microsoft Entra PIM |
 
 ## 4.1 Terminology
 
 - "Receiving data" replaces "Healthy".
+- Glossary entries pending technical-writing review:
+  - "task access" (KO and AR candidates);
+  - the bundle label "Workspace administration", which replaces "Administrator" for the bundle so it cannot be confused with the membership role.
 - Price-basis words differ by CSP: billed, invoiced, rebilled, pro forma. One product concept is shown with the CSP's own term in brackets, with a glossary entry per CSP.
 - The glossary caution that 공개 (publish) is not public disclosure stays.
 
@@ -257,12 +274,12 @@ The case is AWS, a billed standalone or management account, and two people.
 
 | Phase | Interactions | Typed fields |
 | --- | --- | --- |
-| M03: A gives B task access | about 5 | 1 (reason) |
+| M03: A gives B task access | about 5, or 8–9 if B first needs the Administrator role | 1 (reason) |
 | Wizard in our console | about 9 | 1 (account ID) |
 | AWS console | about 10 (stack 2, export about 8) | 1 (export name) |
 | Monthly path | about 18 | 1 (invoice total) |
 
-- **First month:** about 32 interactions in our console plus about 10 in AWS, and 4 typed fields.
+- **First month:** about 32 to 35 interactions in our console plus about 10 in AWS, and 4 typed fields.
 - **Later months:** about 12 to 14 interactions and 1 typed field.
 - **Today:** about 80 interactions and 27 typed fields, the audit estimate in references.md section 2.
 
@@ -319,6 +336,7 @@ Each question stands alone. The recommendations are root's.
 - **Polling.** The interval is bounded (3.3), and every check is read-only.
 - **Single-administrator grants lower the control** compared with the four-eyes build. The policy, the audit, the banner and the 72 h delayed off are the compensating controls. A malicious sole administrator can still act alone through a second identity (1.4).
 - **Downgrade.** The new ledger kinds make the ledger unreadable to older binaries (1.6).
+- **A lapsed administrator misses the warning.** Under the policy, A can withhold approval of B's own renewal. B then lapses, and the 72 h off-delay applies. The banner goes to eligible administrators, which B no longer is. This is a residual until email notification exists (Q-R3).
 
 # 8. Review
 
@@ -349,7 +367,20 @@ Each question stands alone. The recommendations are root's.
   - C8, wizard layout and IDs → section 4;
   - C9, terminology → 4.1.
 
-  R1 (references per screen) → section 4. R2 (pasted values, "Not seeing this?") → 3.2 and 3.5. A bounded re-review of sections 2 to 4 is required.
+  R1 (references per screen) → section 4. R2 (pasted values, "Not seeing this?") → 3.2 and 3.5.
+- **ui-designer bounded re-review** (of `c18760cc`, sections 2 to 4): PASS WITH CONDITIONS. All round-1 items were resolved. New items were folded as follows:
+  - N1, colleague membership and readability of the guide → 2.2 step 3 and 3.7;
+  - N2, the M03 role-first composition → section 4 M03 and 4.2;
+  - N3, the wording of the payer question → 2.2 step 2;
+  - recommendations R-a → section 4, R-b → 3.6, R-c → 4.1.
+
+  These are wording and composition folds with no change to behaviour, so no further design re-review is needed. The visual review follows at build.
+- **Security and tenant bounded re-review** (of `c18760cc`, section 1): PASS WITH CONDITIONS. Blockers B1, B2, B4 and B5 and conditions C1 to C6 were resolved, and B3 partly. New items were folded as follows:
+  - N1, the list of reductions by effect plus the command list and enumeration test → 1.5 and 1.6;
+  - N2, earlier-epoch issues and policy reset at fresh activation → 1.6;
+  - N3, the lapsed-administrator residual → section 7.
+
+  The reviewer stated these can close in R0 without another design round. The R0 change review checks them.
 
 # 9. Verification of this document
 

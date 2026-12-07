@@ -96,24 +96,8 @@ type focusCollected struct {
 	snapshot string
 }
 
-func (s *Server) readFocusOverview(w http.ResponseWriter, r *http.Request) {
-	request := r.Header.Get("X-Request-Id")
-	s.domain.RLock()
-	defer s.domain.RUnlock()
-	workspace, ok := s.readerGate(w, r)
-	if !ok {
-		return
-	}
-	body, err := s.focusOverview(workspace, r.URL)
-	var refusal focusRefusal
-	switch {
-	case errors.As(err, &refusal):
-		writeJSON(w, refusal.status, request, map[string]string{"error": refusal.code, "request_id": request})
-	case err != nil:
-		writeJSON(w, http.StatusServiceUnavailable, request, map[string]string{"error": focusUnavailable, "request_id": request})
-	default:
-		writeJSON(w, http.StatusOK, request, body)
-	}
+func (s *Server) readFocusOverview(scope readerScope, target *url.URL) (map[string]any, error) {
+	return s.focusOverview(scope.workspace, target)
 }
 
 func (s *Server) focusOverview(workspace string, target *url.URL) (map[string]any, error) {
@@ -132,32 +116,46 @@ func (s *Server) focusOverview(workspace string, target *url.URL) (map[string]an
 }
 
 func focusSelectionOf(raw string) (focusSelection, error) {
+	values, err := focusQueryValues(raw, focusKeys, focusQueryFields)
+	if err != nil {
+		return focusSelection{}, err
+	}
+	return focusSelectionFrom(values)
+}
+
+func focusQueryValues(raw string, keys map[string]bool, limit int) (map[string]string, error) {
 	invalid := focusRefusal{status: http.StatusBadRequest, code: focusRequestBad}
 	values := map[string]string{}
 	if len(raw) > focusQueryBytes {
-		return focusSelection{}, invalid
+		return nil, invalid
 	}
-	if raw != "" {
-		fields := strings.Split(raw, "&")
-		if len(fields) > focusQueryFields {
-			return focusSelection{}, invalid
-		}
-		for _, field := range fields {
-			name, value, found := strings.Cut(field, "=")
-			if !found {
-				return focusSelection{}, invalid
-			}
-			key, kerr := url.QueryUnescape(name)
-			text, verr := url.QueryUnescape(value)
-			if kerr != nil || verr != nil || !focusKeys[key] || len(text) > focusValueBytes || !utf8.ValidString(text) {
-				return focusSelection{}, invalid
-			}
-			if _, twice := values[key]; twice {
-				return focusSelection{}, invalid
-			}
-			values[key] = text
-		}
+	if raw == "" {
+		return values, nil
 	}
+	fields := strings.Split(raw, "&")
+	if len(fields) > limit {
+		return nil, invalid
+	}
+	for _, field := range fields {
+		name, value, found := strings.Cut(field, "=")
+		if !found {
+			return nil, invalid
+		}
+		key, kerr := url.QueryUnescape(name)
+		text, verr := url.QueryUnescape(value)
+		if kerr != nil || verr != nil || !keys[key] || len(text) > focusValueBytes || !utf8.ValidString(text) {
+			return nil, invalid
+		}
+		if _, twice := values[key]; twice {
+			return nil, invalid
+		}
+		values[key] = text
+	}
+	return values, nil
+}
+
+func focusSelectionFrom(values map[string]string) (focusSelection, error) {
+	invalid := focusRefusal{status: http.StatusBadRequest, code: focusRequestBad}
 	or := func(key, fallback string) string {
 		if v, ok := values[key]; ok {
 			return v

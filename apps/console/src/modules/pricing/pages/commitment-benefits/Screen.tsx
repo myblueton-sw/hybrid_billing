@@ -350,6 +350,21 @@ export default function Screen({
     focusStatus.current = true;
     go(next);
   }
+  function allProviders() {
+    const next = new URLSearchParams(params);
+    for (const k of [
+      "focus-provider",
+      "commitment-group",
+      "commitment-row-after",
+      "focus-after",
+      "focus-account_after",
+      "focus-snapshot",
+    ])
+      next.delete(k);
+    returnFocus.current = null;
+    focusStatus.current = true;
+    go(next);
+  }
   function repeat() {
     setState({ key });
     setAttempts((n) => n + 1);
@@ -410,7 +425,9 @@ export default function Screen({
         "revoked",
         "forbidden",
       ].includes(current.error),
-    stale = !!current?.error && /snapshot|stale|cursor/.test(current.error),
+    stale =
+      !!current?.error &&
+      /snapshot|stale|cursor|selection_unavailable/.test(current.error),
     selected = data?.selected
       ? data.groups.find((g) => g.id === data.selected!.group)
       : undefined;
@@ -540,6 +557,17 @@ export default function Screen({
                   )}
             </button>
           )}
+          {current.error === "selection_unavailable" &&
+            params.has("focus-provider") && (
+              <button onClick={allProviders}>
+                {t(
+                  l,
+                  "Show all authorized providers",
+                  "전체 허용 공급사 보기",
+                  "عرض كل المزوّدين المصرّح بهم",
+                )}
+              </button>
+            )}
         </section>
       ) : !data ? (
         <p role="status">

@@ -64,6 +64,13 @@ export function errorLabel(l: Locale, code: string) {
       "현재 이 범위의 권한을 확인할 수 없습니다. 원천 자료·상세를 제거했습니다.",
       "التفويض لهذا النطاق غير متاح. أُزيلت قيم المصدر والتفاصيل.",
     );
+  if (code === "selection_unavailable")
+    return t(
+      l,
+      "The selected provider, account or month is not among the authorized source rows. Show all authorized providers or choose another scope.",
+      "선택한 공급사·계정·월이 허용된 원천 행에 없습니다. 전체 허용 공급사를 보거나 다른 범위를 선택하세요.",
+      "المزوّد أو الحساب أو الشهر المحدد غير موجود في صفوف المصدر المصرّح بها. اعرض كل المزوّدين المصرّح بهم أو اختر نطاقاً آخر.",
+    );
   if (/snapshot|stale|cursor/.test(code))
     return t(
       l,

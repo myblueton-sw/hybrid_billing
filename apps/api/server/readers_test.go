@@ -36,9 +36,13 @@ func upstream(t *testing.T, got *seen) *httptest.Server {
 }
 
 func readerWorld(t *testing.T, target string) world {
+	return readerWorldWith(t, map[string]string{"/api/focus-overview": target})
+}
+
+func readerWorldWith(t *testing.T, readers map[string]string) world {
 	now := start
 	mu := &sync.Mutex{}
-	s, err := New(Config{Data: t.TempDir() + "/data", Seed: SeedSample, Passwords: fastPasswords(), Readers: map[string]string{"/api/focus-overview": target},
+	s, err := New(Config{Data: t.TempDir() + "/data", Seed: SeedSample, Passwords: fastPasswords(), Readers: readers,
 		Clock: func() time.Time { mu.Lock(); defer mu.Unlock(); return now }})
 	if err != nil {
 		t.Fatal(err)

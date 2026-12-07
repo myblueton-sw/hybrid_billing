@@ -27,6 +27,10 @@ func (m focusMeasure) body() map[string]any {
 }
 
 func focusAmounts(facts []*focusFact) ([]map[string]any, error) {
+	return focusAmountsWithin(facts, focusLimit)
+}
+
+func focusAmountsWithin(facts []*focusFact, limit *big.Int) ([]map[string]any, error) {
 	groups := map[string][]*focusFact{}
 	for _, fact := range facts {
 		groups[fact.currency] = append(groups[fact.currency], fact)
@@ -45,7 +49,7 @@ func focusAmounts(facts []*focusFact) ([]map[string]any, error) {
 					m.missing++
 				}
 			}
-			if !focusFits(m.sum) {
+			if new(big.Int).Abs(m.sum).Cmp(limit) >= 0 {
 				return nil, errFocusBound
 			}
 			entry[basis] = m.body()
@@ -84,37 +88,44 @@ type focusAccount struct {
 	facts                              []*focusFact
 }
 
-func focusProject(workspace string, q focusSelection, source focusCollected, now time.Time) (map[string]any, error) {
+type focusScoped struct {
+	providers, periods, currencies map[string]bool
+	narrowed, selected             []*focusFact
+}
+
+func (f focusScoped) options() map[string]any {
+	return map[string]any{"providers": sortedKeys(f.providers), "periods": sortedKeys(f.periods), "currencies": sortedKeys(f.currencies)}
+}
+
+func focusScopeOf(q focusSelection, source focusCollected) (focusScoped, error) {
 	if len(source.facts) > focusCountCap {
-		return nil, errFocusBound
+		return focusScoped{}, errFocusBound
 	}
-	providers, periods, currencies, accountIDs := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
+	out := focusScoped{providers: map[string]bool{}, periods: map[string]bool{}, currencies: map[string]bool{}}
+	accountIDs := map[string]bool{}
 	for _, fact := range source.facts {
-		providers[fact.provider], periods[fact.month], currencies[fact.currency], accountIDs[fact.account] = true, true, true, true
+		out.providers[fact.provider], out.periods[fact.month], out.currencies[fact.currency], accountIDs[fact.account] = true, true, true, true
 	}
-	if len(providers) > focusProviderCap || len(periods) > focusPeriodCap || len(currencies) > focusCurrencyCap {
-		return nil, errFocusBound
+	if len(out.providers) > focusProviderCap || len(out.periods) > focusPeriodCap || len(out.currencies) > focusCurrencyCap {
+		return focusScoped{}, errFocusBound
 	}
-	if q.provider != "" && !providers[q.provider] || q.account != "" && !accountIDs[q.account] || q.period != "all" && !periods[q.period] {
-		return nil, focusRefusal{status: http.StatusBadRequest, code: focusUnselectable}
+	if q.provider != "" && !out.providers[q.provider] || q.account != "" && !accountIDs[q.account] || q.period != "all" && !out.periods[q.period] {
+		return focusScoped{}, focusRefusal{status: http.StatusBadRequest, code: focusUnselectable}
 	}
-	identity := q.identity()
-	snapshot := pyDigest(map[string]any{"projection": 2, "source": source.snapshot, "selection": identity})
-	if q.pinned && q.snapshot != snapshot {
-		return nil, focusRefusal{status: http.StatusConflict, code: focusSnapshotMoved}
-	}
-	var narrowed, selected []*focusFact
 	for _, fact := range source.facts {
 		if (q.provider == "" || fact.provider == q.provider) && (q.account == "" || fact.account == q.account) {
-			narrowed = append(narrowed, fact)
+			out.narrowed = append(out.narrowed, fact)
 			if q.period == "all" || fact.month == q.period {
-				selected = append(selected, fact)
+				out.selected = append(out.selected, fact)
 			}
 		}
 	}
+	return out, nil
+}
+
+func focusAccountsOf(workspace string, facts []*focusFact, search string) (all, found []*focusAccount) {
 	groups := map[string]*focusAccount{}
-	var accounts []*focusAccount
-	for _, fact := range selected {
+	for _, fact := range facts {
 		a := groups[fact.account]
 		if a == nil {
 			a = &focusAccount{id: fact.account, provider: fact.provider, billing: fact.billing, subValue: fact.sub, tenant: workspace}
@@ -122,12 +133,12 @@ func focusProject(workspace string, q focusSelection, source focusCollected, now
 				a.sub = *fact.sub
 			}
 			groups[fact.account] = a
-			accounts = append(accounts, a)
+			all = append(all, a)
 		}
 		a.facts = append(a.facts, fact)
 	}
-	sort.Slice(accounts, func(i, j int) bool {
-		x, y := accounts[i], accounts[j]
+	sort.Slice(all, func(i, j int) bool {
+		x, y := all[i], all[j]
 		for _, pair := range [][2]string{{x.provider, y.provider}, {x.billing, y.billing}, {x.sub, y.sub}, {x.tenant, y.tenant}, {x.id, y.id}} {
 			if pair[0] != pair[1] {
 				return pair[0] < pair[1]
@@ -135,13 +146,27 @@ func focusProject(workspace string, q focusSelection, source focusCollected, now
 		}
 		return false
 	})
-	search := strings.ToLower(q.q)
-	var found []*focusAccount
-	for _, a := range accounts {
+	search = strings.ToLower(search)
+	for _, a := range all {
 		if search == "" || strings.Contains(strings.ToLower(strings.Join([]string{a.provider, a.billing, a.sub, a.tenant}, " ")), search) {
 			found = append(found, a)
 		}
 	}
+	return all, found
+}
+
+func focusProject(workspace string, q focusSelection, source focusCollected, now time.Time) (map[string]any, error) {
+	scoped, err := focusScopeOf(q, source)
+	if err != nil {
+		return nil, err
+	}
+	identity := q.identity()
+	snapshot := pyDigest(map[string]any{"projection": 2, "source": source.snapshot, "selection": identity})
+	if q.pinned && q.snapshot != snapshot {
+		return nil, focusRefusal{status: http.StatusConflict, code: focusSnapshotMoved}
+	}
+	narrowed, selected := scoped.narrowed, scoped.selected
+	accounts, found := focusAccountsOf(workspace, selected, q.q)
 	if q.accountAfter > len(found) || q.after > len(selected) {
 		return nil, focusRefusal{status: http.StatusBadRequest, code: focusPageBad}
 	}
@@ -187,7 +212,7 @@ func focusProject(workspace string, q focusSelection, source focusCollected, now
 		"company": nil, "company_mapping": focusCompanyMap, "tenants": []map[string]any{{"key": workspace, "timezone": focusTimezone}},
 		"versions": source.versions, "delivery_count": len(source.runs),
 		"coverage":   map[string]any{"slices": len(source.runs), "finalized_slices": 0, "complete_through": nil, "expectations": focusExpectations},
-		"provenance": provenance, "options": map[string]any{"providers": sortedKeys(providers), "periods": sortedKeys(periods), "currencies": sortedKeys(currencies)},
+		"provenance": provenance, "options": scoped.options(),
 		"authorized_rows": len(source.facts), "row_count": len(selected), "amounts": total, "providers": byProvider, "months": byMonth,
 		"account_count": len(accounts), "account_matches": len(found), "accounts": accountPage, "next_account_after": focusNext(q.accountAfter, len(found)),
 		"rows": rowPage, "next_after": focusNext(q.after, len(selected)), "after": q.after, "account_after": q.accountAfter}, nil

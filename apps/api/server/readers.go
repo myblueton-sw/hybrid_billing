@@ -13,6 +13,7 @@ import (
 
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
+	"github.com/myblueton-sw/hybrid_billing/modules/identity"
 )
 
 const (
@@ -99,27 +100,33 @@ func (s *Server) reader(target *url.URL) http.HandlerFunc {
 	}
 }
 
-func (s *Server) readerGate(w http.ResponseWriter, r *http.Request) (string, bool) {
+type readerScope struct {
+	workspace, user, role string
+	epoch, membership     uint64
+	answer                identity.Answer
+}
+
+func (s *Server) readerGate(w http.ResponseWriter, r *http.Request) (readerScope, bool) {
 	request := r.Header.Get("X-Request-Id")
 	if r.Method != http.MethodGet {
 		failCode(w, commands.UnsupportedCommand, request)
-		return "", false
+		return readerScope{}, false
 	}
 	found, ok := s.lookup(r)
 	if !ok {
 		failCode(w, commands.Unauthenticated, request)
-		return "", false
+		return readerScope{}, false
 	}
 	answer, code := s.access(found)
 	if code != "" {
 		failCode(w, code, request)
-		return "", false
+		return readerScope{}, false
 	}
 	decision := s.gate.Decide(answer, ConsoleClient, gate.Request{Action: gate.View, Kind: ReaderKind, Fields: []string{ReaderField},
 		Resource: gate.Resource{WorkspaceID: answer.Workspace()}})
 	if !decision.Allowed {
 		failCode(w, commands.PermissionDenied, request)
-		return "", false
+		return readerScope{}, false
 	}
-	return answer.Workspace(), true
+	return readerScope{workspace: answer.Workspace(), user: answer.User(), role: string(answer.Role()), epoch: answer.Epoch(), membership: answer.MembershipVersion(), answer: answer}, true
 }

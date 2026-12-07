@@ -112,3 +112,5 @@ func (p *normalizedCharges) artifactProfile(workspace string, records []intake.M
 	}
 	return profile, nil
 }
+
+func focusContractDigest() string { return focus.Digest12 }

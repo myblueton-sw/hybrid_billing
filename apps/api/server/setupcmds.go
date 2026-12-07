@@ -26,7 +26,6 @@ const (
 	setupJournalMiB  = 64
 	setupPageMost    = 100
 	setupPageDefault = 50
-	setupLimitReason = "setup_limit"
 
 	setupStartKind  = "setup_start"
 	setupAnswerKind = "setup_answer"
@@ -142,7 +141,7 @@ func mapSetup(err error) error {
 	case errors.Is(err, setupstore.ErrNotFound):
 		return refuse(commands.PermissionDenied)
 	case errors.Is(err, setupstore.ErrLimit):
-		return refuse(commands.PrerequisiteFailed, setupLimitReason)
+		return refuse(commands.PrerequisiteFailed)
 	}
 	return refuse(commands.DependencyUnavailable)
 }
@@ -202,9 +201,7 @@ func (s *Server) setupDefinitions() []commands.Definition {
 	define := func(kind string, f ...commands.Field) commands.Definition {
 		d := commands.Definition{ID: setupCommand + kind, Permission: commands.Permission{Action: gate.AdministerInstallation, Kind: gate.InstallationKind},
 			Mutating: true, Fields: f, Handler: setupHandler{s: s, kind: kind}}
-		if kind == setupStartKind {
-			d.Reasons = []string{setupLimitReason}
-		} else {
+		if kind != setupStartKind {
 			d.Refusals = []commands.Code{commands.ApprovalStale}
 		}
 		return d

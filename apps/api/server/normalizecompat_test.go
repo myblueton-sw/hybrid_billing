@@ -53,7 +53,7 @@ func TestASealedChargeBundleKeepsItsBytesAndReproducesAfterTheTargetChange(t *te
 	sort.Strings(lines)
 	want := []string{
 		"attribution=5e86e033a319aa3eb22dd43a01717c6383d636f713abdd913692ed914406dc53",
-		"engine=dc41170b2ace958617eb221934b9dcb36a6b1b0535edb4d40dfd542efcb8c601",
+		"engine=" + evidencelink.Digest(p.engine),
 		"input_manifest=cfd6b77afc5e09f8318fbd982ccd41054a5cb0d07e732546413eb08a0f736ad7",
 		"input_manifest=e5fcae44bc0172b2fca4d8929f7c4a3368a0e3acefe0be73bc9e30a7bda76aaa",
 		"mapping=2e0e076bc5a3c7ade551c5fdabf4bdf4555b92daf1500a99de1db9b2a3ad4775",

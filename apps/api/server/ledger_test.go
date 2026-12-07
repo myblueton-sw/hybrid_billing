@@ -34,6 +34,7 @@ func (f world) restartWith(change func(*Config)) (world, error) {
 		return world{}, err
 	}
 	s.manual = true
+	f.t.Cleanup(func() { _ = s.Close() })
 	if err := s.Bind(&net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 8820}); err != nil {
 		f.t.Fatal(err)
 	}

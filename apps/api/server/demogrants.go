@@ -113,6 +113,9 @@ func (s *Server) demoTwoPerson(proposer, approver, domain, decide, id string, fi
 }
 
 func (s *Server) demoRun(login, command, target string, fields map[string]string) (map[string]string, error) {
+	if s.cfg.Seed != SeedSample || !s.cfg.DemoGrants {
+		return nil, errDemoGrant
+	}
 	_, _, verifier, err := s.openSession(LoginTriple(login), s.Workspace(), true)
 	if err != nil {
 		return nil, err

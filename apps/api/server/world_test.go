@@ -50,6 +50,7 @@ func setupWithFields(t testing.TB, seed string, fields map[string]gate.FieldClas
 		t.Fatal(err)
 	}
 	s.manual = true
+	t.Cleanup(func() { _ = s.Close() })
 	value := 0
 	w := world{t: t, s: s, now: &now, mu: mu, value: &value}
 	return w

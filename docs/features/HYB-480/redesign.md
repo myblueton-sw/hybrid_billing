@@ -403,6 +403,8 @@ R0 is split as allowed in section 5. R0a implements 1.2, 1.3, 1.4 (fail closed) 
 - **Replay.** A restored issue is `revoked` when any of its grants appears in a `revoke_grant` line, and `ended_by_restart` otherwise.
 - **Access history.** Issue, revoke and renew add the kind `access_changed`, with reason `bundle_issued`, `bundle_revoked` or `bundle_renewed`, to the recipient's own access history. A workspace-wide view for administrators and the banner are not in R0a.
 - **Changed existing test.** `TestInputReviewHTTPUnseededNeverPreparesOrGrants` now finds approver-bundle grants on the input-authority kind after activation. It accepts only those and closes them before its original checks.
+- **Bundle ceilings in other reads.** The integrations read lists console-client grants and already hid installation actions. It now also hides `bundle-` grants, because the approver ceilings `confirm_input` and evidence `view_cost` are managed by the bundle commands (`integrations.go`). `TestInputAuthorityHTTPUnseededUnsupported` now accepts `confirm_input` grants on an unseeded server only when they are bundle grants.
+- **Failures not caused by R0a.** On a clean export of `origin/main` `3063bb77` on this machine (go1.26.4), `TestASealedChargeBundleKeepsItsBytesAndReproducesAfterTheTargetChange` (engine digest from build info), `TestOnlySignInOpensSessions` (`demogrants.go`) and `TestAFocusChargeKeepsFourEyesAndRefusesARepublishedManifest` also fail. The last passes when run alone on this branch.
 
 # 10. Verification of this document
 

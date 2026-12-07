@@ -142,7 +142,7 @@ func TestInputAuthorityHTTPUnseededUnsupported(t *testing.T) {
 		t.Fatal("unseeded authority changed")
 	}
 	for _, g := range f.s.admin.Grants() {
-		if g.Terms.Action == gate.ConfirmInput {
+		if g.Terms.Action == gate.ConfirmInput && !bundleGrant(g) {
 			t.Fatal("unseeded confirmation grant")
 		}
 	}

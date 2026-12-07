@@ -13,7 +13,9 @@ def stale_steps(guides, today):
     for guide_id in sorted(guides["guides"]):
         for index, step in enumerate(guides["guides"][guide_id]):
             checked = datetime.date.fromisoformat(step["checked"])
-            if (today - checked).days > MAX_AGE_DAYS:
+            if checked > today:
+                stale.append(f"{guide_id}[{index}] checked {step['checked']} is in the future")
+            elif (today - checked).days > MAX_AGE_DAYS:
                 stale.append(f"{guide_id}[{index}] checked {step['checked']}")
     return stale
 
@@ -44,6 +46,12 @@ class CspRuleDateTests(unittest.TestCase):
 
     def test_a_date_checked_on_the_injected_day_passes(self):
         self.assertEqual(stale_steps(guides_with("2026-12-07"), datetime.date(2026, 12, 7)), [])
+
+    def test_a_date_after_today_fails(self):
+        self.assertEqual(
+            stale_steps(guides_with("2026-12-08"), datetime.date(2026, 12, 7)),
+            ["aws.example[0] checked 2026-12-08 is in the future"],
+        )
 
     def test_a_malformed_date_fails_loudly(self):
         with self.assertRaises(ValueError):

@@ -48,6 +48,7 @@ func ParseGuides(data []byte) (guides map[string][]GuideStep, err error) {
 }
 
 func decode(data []byte) any {
+	uniqueKeys(data)
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
 	var v any
@@ -398,4 +399,48 @@ func readCondition(v any, where string) Condition {
 	}
 	fail("%s: not a condition", where)
 	return Condition{}
+}
+
+func uniqueKeys(data []byte) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	type frame struct {
+		object bool
+		key    bool
+		seen   map[string]bool
+	}
+	stack := []*frame{}
+	for {
+		tok, err := dec.Token()
+		if err == io.EOF {
+			return
+		}
+		if err != nil {
+			fail("invalid JSON: %v", err)
+		}
+		var top *frame
+		if len(stack) > 0 {
+			top = stack[len(stack)-1]
+		}
+		if key, isKey := tok.(string); isKey && top != nil && top.object && top.key {
+			if top.seen[key] {
+				fail("duplicate key %q", key)
+			}
+			top.seen[key] = true
+			top.key = false
+			continue
+		}
+		switch tok {
+		case json.Delim('{'):
+			stack = append(stack, &frame{object: true, key: true, seen: map[string]bool{}})
+			continue
+		case json.Delim('['):
+			stack = append(stack, &frame{})
+			continue
+		case json.Delim('}'), json.Delim(']'):
+			stack = stack[:len(stack)-1]
+		}
+		if len(stack) > 0 && stack[len(stack)-1].object {
+			stack[len(stack)-1].key = true
+		}
+	}
 }

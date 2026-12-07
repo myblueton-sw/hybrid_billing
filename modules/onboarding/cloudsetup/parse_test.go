@@ -196,3 +196,27 @@ func TestTheParserRejectsBrokenDocuments(t *testing.T) {
 		}
 	}
 }
+
+func TestARepeatedKeyIsRefusedAtAnyDepth(t *testing.T) {
+	shipped := string(contracts.Rules())
+	repeated := strings.Replace(shipped, `"outcomes": {`, `"outcomes": {"aws.billed": {"recipe": {"id": "aws.billed", "guides": []}}, `, 1)
+	if repeated == shipped {
+		t.Fatal("the shipped rules changed shape")
+	}
+	for name, doc := range map[string]string{
+		"root":         `{"schema": 1, "schema": 1}`,
+		"nested":       `{"a": {"b": 1, "b": 2}}`,
+		"inside array": `{"a": [{"b": 1, "b": 2}]}`,
+		"outcome":      repeated,
+	} {
+		if _, err := Parse([]byte(doc), contracts.Guides()); err == nil || !strings.Contains(err.Error(), "duplicate key") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := ParseGuides([]byte(`{"schema": 1, "guides": {}, "guides": {}}`)); err == nil || !strings.Contains(err.Error(), "duplicate key") {
+		t.Errorf("guides: %v", err)
+	}
+	if _, err := Parse([]byte(`{"a": [{"b": 1}, {"b": 2}], "c": {"b": 3}}`), contracts.Guides()); err != nil && strings.Contains(err.Error(), "duplicate key") {
+		t.Errorf("keys in sibling objects are not repeats: %v", err)
+	}
+}

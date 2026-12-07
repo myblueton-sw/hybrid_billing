@@ -28,7 +28,7 @@ The visual design lead (ui-designer role) drafted this specification on 2026-12-
 - **D2, scope in the hub list.** R2c adds `scope` to the R2b list projection: the `aws.scope` answer, explicit or implicit. This is a one-field change to the R2b read, owned by R2c and covered by the R2c change review.
 - **D2b, masked account in the list.** The list read also gains `account_last4`, always masked (`••9012`) whatever the caller's rights, marked `x-additive` and `x-masking`. `scope` comes from the same evaluation as the detail read, so it follows `rules_changed` and is null when the cloud was removed or the scope is not yet determined.
 - **D5, labels.** A label containing a run of 12 or more digits is refused, inline at W0 and on the server (`validLabel`), so a name like "Prod 123456789012" cannot defeat masking.
-- **D3, the hand-off record.** Not stored in R2c. The hand-off is a copied URL with no record, and "who copied the link and when" (redesign 3.7) is deferred. This is a residual (section 9).
+- **D3, the hand-off record.** Not stored; no precedent records the recipient (references R4). The hand-off is a copied URL with no record, and "who copied the link and when" (redesign 3.7) is deferred. This is a residual (section 9).
 - **D4, membership note.** The R2b read needs the Administrator membership role plus an installation right; changing a setup also needs `administer_installation`. The hand-off note says: "They need the Administrator role and Workspace administration task access to continue; with the Administrator role and a data task access they can read the AWS steps."
 - **Mask format.** The display mask is `••9012`, as in redesign 3.7. design.md 5.6 keeps the log rule (no ID in logs).
 
@@ -116,7 +116,7 @@ Every option is a radio row:
 
 **W4, the account ID** (value `aws_account_id`).
 
-- **Field.** Label: "AWS account ID". Help: "12 digits. Find it in the account menu at the top right of the AWS console." Where the ID sits in the console is an inference, checked against AWS documentation during the build.
+- **Field.** Label: "AWS account ID". Help: "12 digits. Open the account menu at the top right of the AWS console; the number is next to Account" [D, references R5].
 - **Input.** `inputmode="numeric"`, mono, 14ch wide, `dir="ltr"`.
 - **Paste and blur.**
   - Spaces and hyphens are stripped.
@@ -153,14 +153,15 @@ Every option is a radio row:
 
 1. "Sign in to the AWS account ending ••9012 before you start." For `administer_installation` holders the full ID, in mono, has a Copy button. When the server returns the value masked, only `••9012` is shown, with no Copy button. The display always comes from the server's value; the client never masks or unmasks.
 2. **Setup stack (R2c).** There is no template or quick-create URL until step 1. The section reads: "The setup stack is not available yet. We have not created anything in your AWS account." No button is shown.
-3. **Data export.** The path "Billing and Cost Management → Data Exports → Create" is LTR-isolated, followed by the settings:
+3. **Data export.** The path "Billing and Cost Management → Data Exports → Create export" is LTR-isolated, followed by the settings [D, references R6]:
+   - Export type: Standard data export;
    - FOCUS 1.2 with AWS columns;
    - gzip – text/csv;
    - Create new data export file;
-   - us-east-1;
-   - at most 2 exports per table.
+   - do not choose an Athena or Redshift integration;
+   - notes, without a Copy button: "The export runs in US East (N. Virginia); your S3 bucket can be in any Region." and "At most 2 FOCUS 1.2 exports." Time granularity is left out until the AWS documentation conflict is resolved.
 
-   Every value has a Copy button, and a suggested export name (`hybrid-billing-focus`) is given with a Copy button. An "Open Data Exports in AWS (opens in a new window)" link is shown only once its URL is verified [I until then; omitted if not verified].
+   Every value has a Copy button, and a suggested export name (`hybrid-billing-focus`) is given with a Copy button. The link is "Open Billing and Cost Management in AWS (opens in a new window)", pointing at the documented `https://console.aws.amazon.com/costmanagement/`. No deep link to Data Exports is documented, so none is used.
 
    In R2c every recipe section is headed "What you will do in AWS", with the line "We can't read this export yet." This applies to an existing bucket too.
 4. **Key policy** (`billed_kms` only). The section shows the alternative copy, because the guide has no console label.
@@ -231,7 +232,7 @@ Every guide step has a "Not seeing this?" disclosure, holding the check date ("L
 - **Live regions.**
   - One polite live region per screen, for "Copied", the step count, "Saved" and failed saves.
   - Errors use `role="alert"`.
-- **Copy buttons.** At least 44 px, or 36 px in a row with a fine pointer. The accessible name is "Copy AWS account ID". The full value always sits beside the button.
+- **Copy buttons** (references R3). Success and failure are announced only after the clipboard write resolves, and the live region is cleared after about 2 s. At least 44 px, or 36 px in a row with a fine pointer. The accessible name is "Copy AWS account ID". The full value always sits beside the button.
 - **Disabled contrast.** Muted `aria-disabled` labels and their reasons use `--text-secondary` and must meet 4.5:1; rows grow rather than clip in Arabic.
 - **Arabic.**
   - "Step n of N" uses Western Arabic numerals, as elsewhere in the console.
@@ -245,13 +246,12 @@ Every guide step has a "Not seeing this?" disclosure, holding the check date ("L
 
 - **Hub states:** Vantage Importing → Stable with "Run Checks"; DoiT "Healthy"; AWS Data Exports Healthy/Unhealthy. All [D], from references.md section 1.
 - **Wizard flow:** CloudZero automated setup; Vantage connecting_aws; DoiT link-account; the AWS quick-create URL. All [D].
-- **Not researched:**
-  - GOV.UK question pages and check-answers;
-  - side-panel detail patterns;
-  - copy-button and hand-off-link conventions;
-  - where the account ID sits in the AWS console.
-
-  These are researched **before code** and recorded in references.md; the side panel is not built until its reference is recorded.
+- **References R1–R6 (2026-12-07), researched before code:**
+  - side panel: Cloudscape split view, with Created moved into the panel so the hub keeps 5 key columns;
+  - questions: GOV.UK question pages and check answers. "Previous" in the sticky bar is a recorded divergence;
+  - copy buttons: Primer and Cloudscape;
+  - hand-off: no recipient record;
+  - AWS: the account ID location and the export settings.
 
 # 6. Copy and terminology for technical-writing review
 

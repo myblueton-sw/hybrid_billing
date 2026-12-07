@@ -184,3 +184,76 @@ Facts [D] (Cloud Billing BigQuery export pages):
   - a CMEK organization-policy failure;
   - the system service account removed;
   - backfill pending for up to 5 days.
+
+# R2c references (2026-12-07)
+
+Labels: [D] states it on the cited page, fetched 2026-12-07; [D*] stated in a search excerpt of that page; [I] inference; [U] not found or not verified.
+
+## R1. Side and detail panels
+
+- [D] Cloudscape split view (https://cloudscape.design/patterns/resource-management/view/split-view/):
+  - full details always go on a details page, and the split panel only adds context while someone browses;
+  - the panel goes at the side for 5 or fewer key columns, otherwise at the bottom;
+  - it is closed on load, opens on selection, stays closed once closed, and shows an empty state with nothing selected.
+- [D] Cloudscape AppLayout source (https://github.com/cloudscape-design/components/blob/main/src/app-layout/interfaces.ts): the default position is bottom, and narrow screens force it to the bottom. Drawers are 290 px. The side panel width is [U].
+- [D] Fluent 2 Drawer (https://fluent2.microsoft.design/components/web/react/core/drawer/usage): an inline drawer sits beside the page when both are needed together. An overlay drawer is modal. Avoid full width.
+- [D] Carbon dialog pattern (https://carbondesignsystem.com/patterns/dialog-pattern/) and the WAI-ARIA APG modal dialog (https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/): focus moves in on open; Escape closes; focus returns to the element that opened it.
+- **Adopted:**
+  - the wizard is a full page;
+  - the hub detail is an inline, non-modal side panel with the hub's 6 columns;
+  - focus moves to the panel heading, and Escape returns focus to the row;
+  - there is no focus trap [I].
+- **Hub column count.** The hub has 6 columns against Cloudscape's 5. To stay within that guidance, Created moves into the panel when the panel is open.
+- **Rejected:** overlay or modal drawers, a full-width drawer, and using the panel in place of a detail page.
+
+## R2. GOV.UK question pages and check answers
+
+- [D] Question pages (https://design-system.service.gov.uk/patterns/question-pages/):
+  - one question per page, with the label as the heading;
+  - "Continue", placed on the left;
+  - a back link at the top;
+  - a short hint with no full stop.
+- [D] Check answers (https://design-system.service.gov.uk/patterns/check-answers/):
+  - "Change" links with hidden context;
+  - after a change, the user returns to the check page, with new questions asked first.
+- **Adopted:** one decision per step, the label as the heading, "Continue", "Change …" links with hidden context, and returning to the summary after a change.
+- **Divergence:** "Previous" sits in the sticky bar instead of a top Back link, and browser Back must keep working [I].
+
+## R3. Copy buttons
+
+- [D] Cloudscape copy-to-clipboard API (https://github.com/cloudscape-design/components/blob/main/src/copy-to-clipboard/interfaces.ts): separate success and error texts, and an accessible label that tells similar buttons apart.
+- [D] Primer copy pattern (https://primer.style/product/scenario-patterns/copy):
+  - the label names the content;
+  - success is shown only after the write resolves, as "Copied!" for about 2 s;
+  - a polite live region announces it, and failures are announced too.
+- [D*] Primer Rails ClipboardCopy: repeating the same text may not be re-announced unless the region is reset.
+- **Adopted:** named labels, success and failure texts announced only after the write resolves, a live region cleared after about 2 s, and the value always visible beside its button.
+
+## R4. Setup hand-off links
+
+- [D] Vantage (https://docs.vantage.sh/connecting_aws): no share flow; only owners can connect.
+- [D*] Datadog (https://docs.datadoghq.com/integrations/guide/aws-agent-installation/): "you (or a teammate)"; no send-link feature was found.
+- [D] Adriel (https://docs.adriel.com/data-sources/managing/connecting-via-link-sharing.md): a "Copy link" bearer link that needs no account and records no recipient.
+- [U] CloudZero, DoiT, Wiz and Snyk.
+- **Adopted:** "Copy setup link" with no recipient field. Unlike Adriel, the link still needs sign-in and the right permission. Recording the recipient is not adopted, because no precedent was found (this resolves r2c D3).
+
+## R5. Where the account ID is in the console, and console links
+
+- [D] https://docs.aws.amazon.com/accounts/latest/reference/manage-acct-identifiers.html: the account menu at the top right shows the ID next to "Account" (or opens **Security credentials** → **Account details**). AWS states that account IDs are not secret; masking is a product choice.
+- [D] https://docs.aws.amazon.com/cur/latest/userguide/dataexports-create-standard.html documents `https://console.aws.amazon.com/costmanagement/` → **Data Exports** → **Create export**.
+- [U] No deep link to Data Exports is documented.
+
+## R6. FOCUS 1.2 export settings
+
+- [D] dataexports-create-standard (link above):
+  - formats: "Parquet – Parquet", "gzip – text/csv" and "zip - text/csv";
+  - file versioning: "Create new data export file" or overwrite;
+  - refresh: daily only;
+  - export name: up to 128 characters of `[A-Za-z0-9_-]`;
+  - an Athena integration forces Parquet and overwrite.
+- [D] https://docs.aws.amazon.com/cur/latest/userguide/dataexports-quotas.html: at most 2 FOCUS 1.2 exports.
+- [D] Region:
+  - the FOCUS 1.2 export is available in US East (N. Virginia) (https://aws.amazon.com/about-aws/whats-new/2025/11/aws-data-exports-focus-1-2-available);
+  - the bucket policy's SourceArn is `bcm-data-exports:us-east-1` (https://docs.aws.amazon.com/cur/latest/userguide/dataexports-s3-bucket.html);
+  - the bucket's own Region is the user's choice.
+- [U] The time-granularity configuration conflicts between the table dictionary and the create page, so the recipe leaves it out.

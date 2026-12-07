@@ -28,6 +28,8 @@ This is part of the [screen binding register](../screen-binding-register.md#sign
 | Session strip | User | `GET /api/v1/session` → `user` (`boundary.go:106`) | `api.ts:100` | `Service.tsx:360` |
 | Session strip | Sign out | `POST /api/v1/auth/logout` | `api.ts:121` | `Service.tsx:361` |
 | Session | `role`, `login`, `csrf_token` | `GET /api/v1/session` (`boundary.go:108-110`) | `api.ts:102-104` | not displayed; the CSRF token is sent on later requests |
+| Header | Generate demo data (sample start with demo grants, signed-in administrator of the demo workspace only, HYB-484) | shown when `GET /api/v1/auth/demo` answers for the session's workspace and `GET /api/v1/demo/load` answers; the button posts `POST /api/v1/demo/load` (`demoload.go`) | `demo-load.ts` (`parseDemoLoad`, `demoLoadCall`; fails closed) | `app/DemoData.tsx`, placed before the session cluster in `app/App.tsx`; disabled while running and after done |
+| Header | Demo data progress and result | `GET /api/v1/demo/load` → `state`, `steps[].status`, `steps[].text`, polled every second while `running` | `demo-load.ts` (`countedSteps`) | `DemoData.tsx` status line (`role="status"`), Reload screen after done, Steps list after done or failed; step text is the loader's English log line, shown left to right |
 
 ## L01 Sign in
 

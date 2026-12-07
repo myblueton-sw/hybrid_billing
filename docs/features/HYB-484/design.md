@@ -1,18 +1,26 @@
 ---
 type: Design
 title: HYB-484 demo data preload for screen review
-description: Adds hb-demo-load, a standard-library Go command that signs in the three demo administrators of a running local sample start and drives the public API through cloud setup, FOCUS ingestion, customer setup, pricing and a charge awaiting approval, so every service screen can be reviewed with real records.
+description: Adds a demo loader that signs in the three demo administrators of a local sample start and drives the public API through cloud setup, FOCUS ingestion, customer setup, pricing and a charge awaiting approval, started from the console header ("Generate demo data") or from the hb-demo-load command, so every service screen can be reviewed with real records.
 status: draft
 ticket: HYB-484
 updated: 2026-12-07
 tags: [HYB-484, demo, seed, screen-review]
 sources:
+  - resource: ../../../apps/api/demoload/run.go
+  - resource: ../../../apps/api/demoload/client.go
+  - resource: ../../../apps/api/demoload/steps.go
+  - resource: ../../../apps/api/demoload/flow.go
+  - resource: ../../../apps/api/demoload/charge.go
   - resource: ../../../apps/api/cmd/hb-demo-load/main.go
-  - resource: ../../../apps/api/cmd/hb-demo-load/client.go
-  - resource: ../../../apps/api/cmd/hb-demo-load/steps.go
-  - resource: ../../../apps/api/cmd/hb-demo-load/flow.go
-  - resource: ../../../apps/api/cmd/hb-demo-load/charge.go
   - resource: ../../../apps/api/cmd/hb-demo-load/main_test.go
+  - resource: ../../../apps/api/server/demoload.go
+  - resource: ../../../apps/api/server/demoload_test.go
+  - resource: ../../../apps/api/server/trusthold.go
+  - resource: ../../../apps/api/server/stepup.go
+  - resource: ../../../apps/console/src/app/DemoData.tsx
+  - resource: ../../../apps/console/src/service/demo-load.ts
+  - resource: ../../screen-binding-register.md
   - resource: ../../../apps/api/server/demosignin.go
   - resource: ../../../apps/api/server/relplans.go
   - resource: ../../../apps/api/server/candidatecapture.go
@@ -24,7 +32,36 @@ sources:
 
 **Owner request (2026-12-07).** A running local demo should look as if a cloud were connected and data flowed, so every service screen can be reviewed with records in `sample-workspace`. The records must come from the public API with real sessions and real commands. Hard-coded screen data and server shortcuts are not allowed.
 
-# 1. Command
+**Follow-up (2026-12-07).** The owner asked for a "Generate demo data" action in the console header instead of the command. Both now use the same loader package, `apps/api/demoload` (standard library only, no import of `apps/api/server`).
+
+# 1. Starting the load
+
+## 1.1 From the console header
+
+On a sample start with demo grants, a signed-in administrator of `sample-workspace` sees **Generate demo data** (데모 데이터 생성, إنشاء بيانات العرض التجريبي) before the session cluster in the service header.
+
+- **Shown only when** `GET /api/v1/auth/demo` answers for the session's workspace and `GET /api/v1/demo/load` answers. On every other start both answer 404 and the action is absent.
+- **Click.** The console posts `POST /api/v1/demo/load`, then reads `GET /api/v1/demo/load` every second while the state is `running`.
+- **Status.** A status line with `role="status"` says how many steps are done, then "Demo data is ready" or "Demo data could not be generated". The button is disabled while running and after done.
+- **After done.** A **Reload screen** button reloads the current screen, and a **Steps** disclosure lists every step line. Step lines are the loader's English log text, shown left to right in all languages.
+- **After failure.** The steps are listed, and the button is enabled again to retry.
+
+## 1.2 Server endpoint
+
+| Route | Answer |
+| --- | --- |
+| `POST /api/v1/demo/load` | 202 with `{state, steps}`. Starts the loader once, in a background goroutine. While running or after `done`, it answers the current state and starts nothing. After `failed`, it starts again. |
+| `GET /api/v1/demo/load` | 200 with `{state: idle | running | done | failed, steps: [{status, text}]}` and `Cache-Control: no-store`. |
+
+- **Gate.** Only when `demoSignIn()` is true (sample seed and demo grants). Otherwise 404 `unsupported_command`, the same as an unknown path. Both routes need the console client header, a signed-in session and its CSRF token (`self`). The caller must be an administrator of `sample-workspace`; others get 403 `permission_denied`. There is no step-up, because the route itself changes nothing. Each command the loader sends passes its own step-up, permission and four-eyes checks.
+- **In-process transport.** The loader calls `s.Handler()` through an `http.RoundTripper` that serves each request with `httptest.NewRecorder`, with no network. Requests carry the bound loopback host and `cfg.Origins[0]` as `Origin`. The passwords come from `GET /api/v1/auth/demo`, which reads `s.demo`.
+- **Locks.** The POST handler holds the domain lock only for the session check and releases it before starting the goroutine. The job state has its own mutex and is never held while a request runs. Each loader request takes the domain lock itself through the normal handlers, so there is no nested locking. The sign-in limiter and derivation slots apply as for any sign-in; the loader signs in three times.
+- **Shutdown.** The goroutine is counted in `s.workers`, so `Close` waits for it. A start after `Close` has begun answers `dependency_unavailable`, and the transport refuses requests once `stop` is closed.
+- **Output.** Up to 64 step lines. The logs record only `demo_load_started` and `demo_load_finished` with the state. Passwords, cookies and CSRF tokens never appear in the job output or the logs; a server test checks this.
+- **Guard tables.** `postRoutes` lists the route without step-up. `holdRoutes` gives it `holdPerCommand`: during a trust hold, each change the loader makes is a command or an upload, which the command table already allows or refuses. The route counts in `TestPostRoutesAreClassified` and `TestHoldTableIsExplicitAndComplete` go from 11 to 12.
+- **Date.** "Today" is the server clock (`s.clock()`). From 2027-01-01 the built-in January 2027 file is refused, and the job ends `failed` with the date message.
+
+## 1.3 Command line
 
 ```sh
 go run ./apps/api/cmd/hb-demo-load -api http://127.0.0.1:8820
@@ -35,11 +72,11 @@ Run it from the repository root against a running `hb-api` sample start (HYB-481
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `-api` | `http://127.0.0.1:8820` | API address. Only `http` with a loopback host is accepted. |
-| `-fixture` | `tests/fixtures/focus/demo-1.2-2027-01.csv` | FOCUS 1.2 file with one account, one currency and one billing month. |
+| `-fixture` | empty | FOCUS 1.2 file with one account, one currency and one billing month. When empty, the loader uses its built-in copy of `tests/fixtures/focus/demo-1.2-2027-01.csv`; a test checks that the bytes are equal. |
 | `-origin` | empty | Console origin the API allows. When empty, the loader tries `127.0.0.1:8831`, then the default Vite origins, until the API accepts one. |
 | `-approve` | off | Approve the charge as admin, so the pre-issuance preview opens. |
 
-- **Runtime.** Go only. The command uses the standard library and runs on any OS that runs `hb-api`.
+- **Runtime.** Go only. The loader uses the standard library and runs on any OS that runs `hb-api`.
 - **Output.** One line per step. Each line starts with `ok`, `skip`, `stop` or `done`. It never prints passwords, cookies or CSRF tokens.
 - **Exit status.** 0 when loaded or already loaded; 1 with a message when a step fails.
 
@@ -69,7 +106,7 @@ IDs are derived from the fixture month, for example `focus-2027-01`.
 | 11 | Pricing policy | admin2, admin3 | `pricing_policy.prepare` and `propose` (admin2); `approve` (admin3) | `focus-2027-01-policy`, pass-through, FOCUS rating profile, approved |
 | 12 | Run link | admin2 | `charge_link.record` | Run linked to the binding |
 | 13 | Charge | admin2, admin3 | `pricing_policy.capture` (admin2); `financial_charge.request` (admin3) | `focus-2027-01-candidate` captured; `focus-2027-01-charge` pending in the approval inbox |
-| 14 | Approval, with `-approve` only | admin | `financial_charge.approve`, then the preview read | Approved; the preview reads `preview_not_issued` |
+| 14 | Approval, with `-approve` only (the console never approves) | admin | `financial_charge.approve`, then the preview read | Approved; the preview reads `preview_not_issued` |
 
 - **Four eyes.** The proposer and the approver of each step are different people, as in `TestDemoUsersWalkTheFocusPathWithFourEyes`.
 - **Synthetic values.** The setup account ID `111122223333` goes in `values`, not in a label. Labels, customer names and account names are synthetic.
@@ -84,7 +121,7 @@ IDs are derived from the fixture month, for example `focus-2027-01`.
 
 # 5. Idempotence
 
-Before loading, the loader checks for the run `focus-<month>` and for setups with either demo label. If any exists, it prints `stop already loaded: …` and exits 0. A second run on the same start changes nothing. To load again, start `hb-api` with a new data directory.
+Before loading, the loader checks for the run `focus-<month>` and for setups with either demo label. If any exists, it prints `stop already loaded: …` and exits 0. A second run on the same start changes nothing. To load again, start `hb-api` with a new data directory. The console job adds its own guard: after `done`, a second POST starts nothing.
 
 # 6. Verification
 
@@ -94,6 +131,15 @@ Run on 2026-12-07 (macbook_pro, macOS, Go toolchain from `go.mod`):
 - `go test -count=1 ./apps/api/cmd/hb-demo-load`: pass. The tests start the real server in-process on a loopback port, with a clock fixed to 2026-12-15. They run the loader over HTTP, read back the setups, the artifact, the counted run, the candidate and the pending approval, and check that a second run stops. A second test runs with `-approve` and reads the preview. Other tests cover the loopback check, the fixture parser and the date refusal. `TestSourceRules` checks the comment, line-count and import rules for this package.
 - **End-to-end run.** `hb-api` was built and started on `127.0.0.1:8877`, with a fresh `-data` directory in the worktree and `-console-origin http://127.0.0.1:8831`. The loader ran every step in section 3 except step 9 (skipped) and step 14 (not requested). HTTP reads then showed two setups, the sealed artifact, run `focus-2027-01` counted, the candidate, the pending request, and the preview answering `charge_not_current` before approval. A second loader run printed `stop already loaded` and exited 0. A non-loopback `-api` was refused. The server was stopped and the data directory deleted.
 - **Not run.** The console, and owner screen acceptance.
+
+**Header action follow-up, run on 2026-12-07 (same machine):**
+
+- `go build ./...`, `go vet ./apps/api/...` and `gofmt -l apps/api`: clean.
+- `go test -count=1 ./apps/api/demoload ./apps/api/cmd/hb-demo-load`: pass.
+- `go test -race -count=1 -run 'DemoLoad|DemoSignIn' ./apps/api/server`: pass, after the finish log was moved before the state change.
+- Targeted server run, `go test -count=1 -timeout 25m ./apps/api/server -run 'Demo|Hold|StepUp|SourceRules|Boundary|OpenAPI|TestOnlySignInOpensSessions|TestProposalStoresCoverEveryProposingNamespace|TestOneServerClock|TestIntegrationActorsAndEffectsAreConfined|TestGrantChangesHaveFixedCallSites|TestTestWorldsCloseTheirFiles|PostRoutes'`: pass. The new tests cover the demo-only gate (404 on a sample start without demo grants and on a `none` start), session, CSRF, client header and administrator checks, a load to `done` with the setups and the candidate in place, a second POST that starts nothing, and no password, cookie or CSRF token in the job output or the logs.
+- Console, from `apps/console` after `npm ci --ignore-scripts`: `npx tsc --noEmit` clean; `npm test` 2082 tests, 2077 pass, 0 fail, 5 skipped. The new `demo-load.test.ts` covers the parser and the call; `demo-data-render.test.tsx` covers the idle, running, done, failed and unreachable states in en, ko and ar.
+- **Not run.** A rendered browser check of the header at desktop and mobile widths, Korean and Arabic native review of the new copy, and owner screen acceptance.
 
 # 7. Removals
 

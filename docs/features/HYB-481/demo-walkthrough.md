@@ -85,14 +85,17 @@ The member login is not used. Its invitation is not accepted during the start, s
 
 ## Optional: preload the path (HYB-484)
 
-To review screens with records already present, run the loader from the repository root after the API is ready. Do this instead of walking section 4 by hand:
+To review screens with records already present, load the demo data instead of walking section 4 by hand. There are two ways:
+
+- **In the console.** Sign in as admin, admin2 or admin3. In the header, choose **Generate demo data** (데모 데이터 생성). The status line shows progress. When it says the data is ready, choose **Reload screen**.
+- **From the command line.** From the repository root, after the API is ready:
 
 ```sh
 go run ./apps/api/cmd/hb-demo-load -api http://127.0.0.1:8820
 ```
 
-- **What it does.** It signs in as the three demo users and runs real commands over the public API: two AWS cloud setups (one finished, one in progress), sections 4.1 to 4.3, and the request in 4.4a. Each step prints one line. Passwords are never printed.
-- **Result.** `focus-2027-01-charge` waits for admin in B09 Approvals. Add `-approve` to have admin approve it as well, so the 4.5 preview opens.
+- **What it does.** It signs in as the three demo users and runs real commands through the public API: two AWS cloud setups (one finished, one in progress), sections 4.1 to 4.3, and the request in 4.4a. Each step gives one line. Passwords are never shown.
+- **Result.** `focus-2027-01-charge` waits for admin in B09 Approvals, so you can do 4.4b yourself. With the command line only, `-approve` has admin approve it as well, so the 4.5 preview opens.
 - **Skipped.** Activating the attribution in 4.2 (2b) is skipped, because the started API computes no plan impact, so the plan stays proposed.
 - **Runs once per start.** A second run prints `stop already loaded` and changes nothing. For a fresh load, restart the API with a new data directory.
 

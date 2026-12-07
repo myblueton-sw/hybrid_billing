@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { countedSteps, demoLoadCall, demoLoadPath, parseDemoLoad } from "./demo-load.ts";
+
+const running = { state: "running", steps: [{ status: "ok", text: "signed in: workspace sample-workspace as admin, admin2 and admin3" }, { status: "skip", text: "attribution activation: plan p stays proposed" }] };
+
+test("a demo load answer is read whole and counts finished steps", () => {
+  const view = parseDemoLoad(running);
+  assert.deepEqual(view, running);
+  assert.equal(countedSteps(view!), 2);
+  assert.deepEqual(parseDemoLoad({ state: "idle", steps: [] }), { state: "idle", steps: [] });
+});
+
+test("malformed demo load answers are refused whole", () => {
+  for (const bad of [null, "done", { state: "paused", steps: [] }, { state: "done" }, { state: "done", steps: [{ status: "ok" }] }, { state: "done", steps: [{ status: "ok", text: "" }] },
+    { state: "done", steps: Array.from({ length: 65 }, () => ({ status: "ok", text: "x" })) }]) {
+    assert.equal(parseDemoLoad(bad), null, JSON.stringify(bad));
+  }
+});
+
+test("the call sends the console header and the session token and maps the answer", async () => {
+  const seen: { url: string; init: RequestInit }[] = [];
+  const answer = (status: number, value: unknown) => (async (url: string, init: RequestInit) => {
+    seen.push({ url, init });
+    return new Response(JSON.stringify(value), { status });
+  }) as unknown as typeof fetch;
+  assert.deepEqual(await demoLoadCall("POST", "token-1", answer(202, running)), { kind: "view", view: running });
+  assert.equal(seen[0].url, demoLoadPath);
+  assert.equal(seen[0].init.method, "POST");
+  assert.deepEqual(seen[0].init.headers, { "X-HB-Client": "console", "X-CSRF-Token": "token-1" });
+  assert.deepEqual(await demoLoadCall("GET", "t", answer(404, { code: "unsupported_command" })), { kind: "absent" });
+  assert.deepEqual(await demoLoadCall("GET", "t", answer(403, { code: "permission_denied" })), { kind: "failed" });
+  assert.deepEqual(await demoLoadCall("GET", "t", answer(200, { state: "odd", steps: [] })), { kind: "failed" });
+  assert.deepEqual(await demoLoadCall("GET", "t", (async () => { throw new Error("down"); }) as typeof fetch), { kind: "failed" });
+});

@@ -24,8 +24,10 @@ The visual design lead (ui-designer role) drafted this specification on 2026-12-
 
 # 0. Root decisions on points raised by the designer
 
-- **D1, step-up.** Step-up is a 15-minute window since the last sign-in, not a check on every command (`apps/api/server/stepup.go:18`, `:89-91`). A wizard session therefore needs at most one re-authentication, and only after 15 minutes. The wizard keeps the user's place through the re-authentication.
+- **D1, step-up.** Step-up is a 15-minute window since the last sign-in, not a check on every command (`apps/api/server/stepup.go:18`, `:89-91`). A wizard session therefore needs at most one re-authentication, and only after 15 minutes. The wizard keeps the user's place through the re-authentication by the route (setup ID and step) and in-memory state only; a typed account ID is never written to Web Storage.
 - **D2, scope in the hub list.** R2c adds `scope` to the R2b list projection: the `aws.scope` answer, explicit or implicit. This is a one-field change to the R2b read, owned by R2c and covered by the R2c change review.
+- **D2b, masked account in the list.** The list read also gains `account_last4`, always masked (`••9012`) whatever the caller's rights, marked `x-additive` and `x-masking`. `scope` comes from the same evaluation as the detail read, so it follows `rules_changed` and is null when the cloud was removed or the scope is not yet determined.
+- **D5, labels.** A label containing a run of 12 or more digits is refused, inline at W0 and on the server (`validLabel`), so a name like "Prod 123456789012" cannot defeat masking.
 - **D3, the hand-off record.** Not stored in R2c. The hand-off is a copied URL with no record, and "who copied the link and when" (redesign 3.7) is deferred. This is a residual (section 9).
 - **D4, membership note.** The R2b read needs the Administrator membership role plus an installation right; changing a setup also needs `administer_installation`. The hand-off note says: "They need the Administrator role and Workspace administration task access to continue; with the Administrator role and a data task access they can read the AWS steps."
 - **Mask format.** The display mask is `••9012`, as in redesign 3.7. design.md 5.6 keeps the log rule (no ID in logs).
@@ -109,7 +111,7 @@ Every option is a radio row:
 
 - "I'll do them" is the primary action. "Copy setup link for a colleague" sits beside it.
 - The note is the D4 text, with an "Invite a member" link to M01 and a "Give task access" link to M03.
-- Copying announces "Link copied". The link carries only the setup route: no account ID and no secret.
+- Copying announces "Link copied". The link is **built**, not copied from `location.href`: origin plus `#/connections/cloud/{id}/setup?step={key}` only. A test asserts it has no other parameter and no run of 12 digits. The hub uses no `scope` query parameter, because `App.tsx:125` already reads `scope`.
 - When the setup is resumed, W3 counts as done once the account ID or any later answer exists.
 
 **W4, the account ID** (value `aws_account_id`).
@@ -120,7 +122,8 @@ Every option is a radio row:
   - Spaces and hyphens are stripped.
   - If the text contains `arn:aws:…::NNNNNNNNNNNN:`, the 12 digits are taken from it.
   - Otherwise a single run of 12 digits is taken.
-  - Taking the ID from pasted text is said inline: "Account ID taken from the pasted text."
+  - Only the 12 extracted digits enter state, the request, the live region or error text. The raw paste is never stored or sent.
+- Taking the ID from pasted text is said inline: "Account ID taken from the pasted text."
 - When W4 opens, focus goes to the step heading and the announcement is followed by focus on the field, so paste needs no extra click.
 - **Error.** "Enter the 12-digit account ID, for example 123456789012." It is shown inline, with `aria-invalid` and `aria-describedby`.
 - **Saving and masking.** The value is saved through `setup_answer` `values`. It is shown in full only to holders of `administer_installation`, and as `••9012` to everyone else.
@@ -148,7 +151,7 @@ Every option is a radio row:
 
 **W10, recipe.**
 
-1. "Sign in to the AWS account ending ••9012 before you start." The full ID, in mono, has a Copy button.
+1. "Sign in to the AWS account ending ••9012 before you start." For `administer_installation` holders the full ID, in mono, has a Copy button. When the server returns the value masked, only `••9012` is shown, with no Copy button. The display always comes from the server's value; the client never masks or unmasks.
 2. **Setup stack (R2c).** There is no template or quick-create URL until step 1. The section reads: "The setup stack is not available yet. We have not created anything in your AWS account." No button is shown.
 3. **Data export.** The path "Billing and Cost Management → Data Exports → Create" is LTR-isolated, followed by the settings:
    - FOCUS 1.2 with AWS columns;
@@ -236,7 +239,7 @@ Every guide step has a "Not seeing this?" disclosure, holding the check date ("L
   - These are mono 14/20: account IDs, the setup ID, export settings and the region.
 - **Reused components:** `shared/table/table.css` (`.data-table`, `.table-wrap`, `.row-list`), `StatusWord`, `Denied`/`SignedOut`, the focus token and the `--space-*` scale.
 - **Sections.** The connections tab has parallel h2s, "Cloud connections" and the existing manual CSV section, separated by a neutral rule.
-- **External links.** They open in a new window with `rel="noopener"` and the visible suffix "(opens in a new window)".
+- **External links.** They open in a new window with `rel="noopener noreferrer"` and the visible suffix "(opens in a new window)".
 
 # 5. External references
 
@@ -312,7 +315,7 @@ Variations:
   - technical-writing review of the copy.
 - **Owned files:**
   - `apps/console/src/modules/onboarding/` (the S01 connections tab section, new `setup/` screens, routes, `screens.json` entries and copy), retiring `store.ts` and `profiles.ts` AWS fields where the wizard replaces them;
-  - in `apps/api/server/setupcmds.go`, the `scope` list field only;
+  - in `apps/api/server/setupcmds.go` and `modules/onboarding/setupstore`, the list fields `scope` and `account_last4` and the label digit-run rule only, with admission, masking and label tests;
   - `docs/ui/screen-binding-register.md` (the S01 block);
   - this document.
 
@@ -329,4 +332,6 @@ The build lists, before code, every item ID in `screens.json` and the screen-bin
   - C4: item IDs → `S01:area:item` and section 11;
   - N1 honesty, N2 "Only option" and W14, N3 two-window recipe, N4 references before code, N5 focus and label, N6 panel focus and retire confirm, N7 sections, N8 Arabic and contrast, N9 reused components.
 
-  Not folded: sending `setup_start` with the first answer (N5) — W0 stays, because the R2b contract starts a setup separately. Renaming waits for a rename command.
+- **Round 1, security and tenant** (of `1fccf651` against R2b `32f48ed8`): PASS WITH CONDITIONS. Folded: M1 label digit runs (D5), M2 masked list field (D2b), L1 built hand-off link, L2 no Copy for masked IDs, L3 paste stays on the client, L4 no Web Storage, L5 `noreferrer`. The build adds tests that "Last checked" and "Detected in AWS" never render with an empty fact set, and that setup IDs and UUIDs are never sent to each other's reads.
+
+  Not folded from the UI review: sending `setup_start` with the first answer (N5) — W0 stays, because the R2b contract starts a setup separately. Renaming waits for a rename command.

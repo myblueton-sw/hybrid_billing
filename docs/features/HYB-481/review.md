@@ -165,3 +165,20 @@ sources:
   - **R3 (fixed):** the bound is declared as the newest 100 per filter with no cursor, and an older review stays readable by ID through inspect. OpenAPI carries `x-list-bound` and `x-list-bound-rule`.
   - **R4 (fixed):** `compared_at`, `decided_at` and the other shared members come from `inputReviewFields`, and a test checks them against inspect.
   - **R5 (fixed):** the OpenAPI body lists all top-level members as required.
+
+## Step 5e: FOCUS sealing and preservation
+
+- **Scope:** review of commit 21afed60 on base 6c488b98: sealing an approved FOCUS charge from the preserved uploaded original, and declaring its reproduction ([design](step5e-design.md)).
+- **Class:** independent financial and tenant review.
+- **Outcome:** PASS. `TestASealedChargeBundleKeepsItsBytesAndReproducesAfterTheTargetChange` (HYB-477) fails identically on the base.
+- **Verified:**
+  - Non-FOCUS runs still read source packets through the unchanged `sources`, and the `Linked` condition is unchanged for them, so synthetic seal and bundle bytes are identical.
+  - FOCUS sources come from the published manifest through `focusSource`, scoped to the command's workspace; nothing is re-encoded and no amount is parsed or rounded.
+  - A FOCUS bundle carries no `Linked` proof, so reproduction answers `not_reproducible` with reason `not_linked`.
+- **Conditions:**
+  - **R1 (fixed):** `focusSources` also requires the registry artifact's kind `source_original` and version `r<revision>`, like the other upload-original readers, and fails with `errSealDigest`.
+  - **R2 (fixed):** an upload original missing from the registry maps to `errSealDigest`, so `evidence_stale`, not `dependency_unavailable`; a test covers it.
+  - **R3 (fixed):** tests cover approval by the requester (`permission_denied`) and a manifest republished between request and approval (`evidence_stale`, no bundle).
+  - **R4 (recorded):** the workspace refusal test passes a workspace string with the sample run's view.
+  - **R5 (recorded):** a future `focus_unsupported` reproduction reason or a FOCUS reproducer.
+- **Not run:** the full server suite and `-race`.

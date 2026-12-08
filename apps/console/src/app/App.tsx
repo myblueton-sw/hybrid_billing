@@ -743,7 +743,6 @@ export default function App() {
         account={account}
       />
       {developer && reviewTools}
-      {demoData && <div className="shell-demo">{demoData}</div>}
       {portal && (
         <nav
           className="planning-portal-nav"
@@ -811,6 +810,7 @@ export default function App() {
           />
         )}
         <main id="main" tabIndex={-1} className="planning-main">
+          {demoData}
           {route.tool ? (
             <>
               <PageHeader

@@ -22,6 +22,7 @@
   --topbar-bg: var(--brand-900);
   --topbar-text: #ffffff;
   --topbar-text-secondary: #b6c2cf;
+  --topbar-focus: #ffffff;
   --topbar-hover: rgba(255, 255, 255, 0.1);
   --topbar-badge: rgba(255, 255, 255, 0.14);
   --topbar-search-bg: #1c3149;

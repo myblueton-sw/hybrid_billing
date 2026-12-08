@@ -3,59 +3,69 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4) var(--space-8);
+  gap: var(--space-8);
   min-inline-size: 0;
+  margin-block-end: var(--container-gap);
+  padding: var(--space-8) var(--space-16);
+  border-radius: var(--radius-md);
+  background: var(--status-info-bg);
+  color: var(--text-body);
   font-size: var(--text-14);
   line-height: var(--text-14-lh);
+}
+.header-demo::before {
+  content: "";
+  order: -2;
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  background-color: var(--status-info-fg);
+  mask: url("../../../../packages/design-system/assets/icons/status-info.svg") center / 16px 16px no-repeat;
 }
 .header-demo .header-control {
   min-block-size: var(--control-h);
   padding-inline: var(--space-12);
   border: 1px solid var(--border-input);
+  border-radius: var(--radius-sm);
   background: var(--surface-base);
   color: var(--text-body);
   font-size: var(--text-14);
+  font-weight: var(--weight-strong);
   cursor: pointer;
 }
 .header-demo .header-control:hover:not(:disabled) {
-  background: var(--surface-active);
-}
-.header-demo .header-control:disabled {
-  color: var(--text-muted);
-  cursor: default;
+  background: var(--surface-canvas);
+  border-color: var(--n-border-control-hover);
 }
 .header-demo-status {
+  order: -1;
+  flex: 1 1 24ch;
   margin: 0;
-  max-inline-size: 36ch;
-  color: var(--text-muted);
+  max-inline-size: none;
+  color: var(--text-body);
 }
 .header-demo-status:empty {
   display: none;
 }
 .header-demo-steps > summary {
-  cursor: pointer;
-  color: var(--text-body);
+  min-block-size: var(--control-h);
 }
 .header-demo-steps[open] > ol {
   position: absolute;
   inset-inline-end: 0;
   inset-block-start: 100%;
-  z-index: 10;
+  z-index: var(--z-popover);
   margin: var(--space-4) 0 0;
   padding: var(--space-8) var(--space-12) var(--space-8) var(--space-24);
   inline-size: min(48rem, calc(100vw - 2 * var(--space-16)));
   max-block-size: 60vh;
   overflow: auto;
-  border: 1px solid var(--border-input);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
   background: var(--surface-base);
+  box-shadow: var(--elev-2);
   color: var(--text-body);
 }
 .header-demo-steps li bdi {
   overflow-wrap: anywhere;
-}
-@media (max-width: 767px) {
-  .header-demo {
-    flex: 1 1 100%;
-    justify-content: flex-end;
-  }
 }

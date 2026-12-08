@@ -1,6 +1,6 @@
 .header-select {
   position: relative;
-  min-inline-size: 150px;
+  min-inline-size: 0;
 }
 .header-select > .header-control {
   display: flex;
@@ -19,7 +19,7 @@
   line-height: var(--line-height-mono);
 }
 .language-value {
-  flex: 1;
+  flex: none;
   white-space: nowrap;
 }
 .header-select > .header-control .icon {

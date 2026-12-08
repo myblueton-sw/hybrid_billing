@@ -29,8 +29,7 @@
   margin: 0;
 }
 .cloud-notice {
-  padding: var(--space-12) 0;
-  border-block: 1px solid var(--border-divider);
+  padding: 0;
   color: var(--text-body);
 }
 .cloud-note,
@@ -149,6 +148,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-12);
+  margin-block-start: var(--space-8);
 }
 .cloud-empty {
   padding-block: var(--space-16);

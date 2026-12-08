@@ -58,25 +58,25 @@ html[lang="ar"] .overview-shell {
   min-inline-size: 140px;
 }
 .unified-overview .unified-picker,
-.unified-overview .unified-filters > button {
+.unified-overview .unified-actions > button {
   margin: 0;
 }
 .unified-overview .unified-picker summary {
   min-block-size: var(--control-h);
   padding: var(--space-8) var(--space-12);
 }
-.unified-overview .unified-filters > button {
-  padding: var(--space-8) 0;
-  border: 0;
-  text-decoration: underline;
-  color: var(--c-link);
-  background: transparent;
+.unified-overview .unified-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin-inline-start: auto;
+}
+.unified-overview .unified-actions > button {
   min-inline-size: auto;
 }
-.unified-overview .unified-filters > button[data-blocked="signed-out"][aria-disabled="true"],
-.unified-overview .unified-filters > button[data-blocked="signed-out"][aria-disabled="true"]:hover {
+.unified-overview .unified-actions > button[data-blocked="signed-out"][aria-disabled="true"],
+.unified-overview .unified-actions > button[data-blocked="signed-out"][aria-disabled="true"]:hover {
   cursor: not-allowed;
-  text-decoration: none;
 }
 .overview-basis {
   display: grid;
@@ -428,9 +428,11 @@ html[lang="ar"] .overview-shell {
     display: grid;
     gap: var(--space-4);
   }
-  .unified-overview .unified-filters > button {
-    grid-column: auto;
-    align-self: end;
+  .unified-overview .unified-actions {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-inline-start: 0;
   }
   .unified-overview .unified-picker {
     align-self: end;

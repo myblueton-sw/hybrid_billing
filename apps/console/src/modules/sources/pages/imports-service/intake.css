@@ -1,7 +1,5 @@
 .ik-live .ik-subject {
-  margin-block-end: var(--space-24);
-  padding-block-end: var(--space-16);
-  border-block-end: 1px solid var(--border-row);
+  margin-block-end: 0;
 }
 .ik-live .ik-subject h3 {
   margin-block-end: var(--space-8);

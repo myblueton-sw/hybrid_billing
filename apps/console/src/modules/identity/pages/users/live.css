@@ -1,11 +1,11 @@
 .live-users {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-32);
+  gap: var(--container-gap);
   align-items: start;
 }
 .live-users[data-wide="true"] {
-  grid-template-columns: minmax(0, 1fr) clamp(360px, 34%, 440px);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
 }
 .remaining-security .live-list {
   min-inline-size: 0;
@@ -115,8 +115,8 @@
   min-inline-size: 0;
 }
 .live-users[data-wide="true"] .live-panel {
-  border-inline-start: 1px solid var(--border-row);
-  padding-inline-start: var(--space-32);
+  position: sticky;
+  inset-block-start: calc(var(--topbar-h) + var(--space-16));
 }
 .remaining-security .live-back {
   margin-block-end: var(--space-16);

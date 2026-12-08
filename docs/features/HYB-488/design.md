@@ -545,8 +545,19 @@ No asset, icon, logo or code from either system is used. The status, menu and se
 - Sign-in: `service/Service.tsx` and `service/service.css`.
 - Guards: `style-tokens.test.ts` allows `var(--radius-*)`, `var(--elev-1|2|3)`, weight 700 and the 15 and 28 px text tokens; `contrast.test.ts` reads `visual.css` and checks the top bar, canvas and control-boundary pairs; the debt baseline shrank where references were removed. Playwright QA scripts that asserted zero radius, no shadow, 16 px control text or a 56 px header now assert the token radii, the elevation shadows, 14 px and 48 px; they were not run.
 
+### Design review corrections (2026-12-08)
+
+The ui-designer review of the first visual-system commit found two blocking amount-visibility defects and seven layout findings; all were corrected in one pass.
+
+- Amounts: the home money KPI no longer scrolls inside its card; it is 24/32 700 tabular and wraps between currency and value. Provider names in the provider table are at least 12 ch and wrap; exact amounts never break mid-number. Below 480 px the account and source-detail cards use two equal columns and give each amount a full-width row.
+- Demo data: the control is an info alert at the top of the content area with normal buttons; its steps list is a popover with the medium radius and the second elevation.
+- Containers: users, source data and billing runs show each section as its own container with a 16/24 600 heading; the billing-runs vertical divider and the connections dividers that stopped at the prose measure were removed. With a selection at 1280 px and wider, users is 2fr/1fr with the detail in a sticky side container. The users workspace line is a key-value item and the search input is at most 360 px.
+- Toolbar and navigation: the home "Reset scope" and "Refresh query" actions are normal buttons grouped at the toolbar's inline end; side-navigation group headers are 14/20 600 body text; the language selector no longer reserves empty space before its chevron.
+- Guards: `contrast.test.ts` pins the top-bar values (`#ffffff` and `#b6c2cf` on `#0f2236`, the top-bar focus colour on brand 900), the interactive tint pair and the control border on white, and records disabled text as exempt. The shared override layer no longer uses `!important`; it raises specificity instead, because a cascade layer would lose to the unlayered module styles it must override.
+
 ### Residuals
 
-- Module screens keep their own inner layouts: inner sections still use divider rules inside the one content container, several module headings stay 20 px, and some module-specific controls keep local sizes. Filters are not yet moved into container header toolbars, the home KPI row is not yet 4/2/1 columns, and the users screen has no 2fr/1fr evidence side container.
+- Screens other than home, users, source data, billing runs and connections keep their own inner layouts: inner sections still use divider rules inside the one content container, several module headings stay 20 px, and some module-specific controls keep local sizes. The home KPI row is not yet 4/2/1 columns.
+- Very long exact amounts can still make the narrow home provider table scroll horizontally below about 1300 px; the values never wrap mid-number and are never rounded.
 - The flashbar, drawer (400 px), key-value and status-indicator components are specified but not yet built as shared components.
 - Owner screen acceptance, native-language review and coarse-pointer and screen-reader checks are pending.

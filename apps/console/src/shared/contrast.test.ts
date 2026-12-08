@@ -143,6 +143,32 @@ test("the 2026-12-08 console shell and canvas pairs reach 4.5:1 for text and 3:1
   ], 3), []);
 });
 
+test("the top bar, interactive fill and control edge values reviewed on 2026-12-08 keep their ratios", () => {
+  assert.equal(colour("--topbar-bg"), "#0f2236");
+  assert.equal(colour("--topbar-text"), "#ffffff");
+  assert.equal(colour("--topbar-text-secondary"), "#b6c2cf");
+  assert.equal(colour("--topbar-focus"), "#ffffff");
+  assert.equal(colour("--brand-900"), "#0f2236");
+  assert.ok(contrast("#ffffff", "#0f2236") >= 4.5);
+  assert.ok(contrast("#b6c2cf", "#0f2236") >= 4.5);
+  assert.deepEqual(below([
+    ["--topbar-text", "--topbar-bg"],
+    ["--topbar-text-secondary", "--topbar-bg"],
+    ["--int", "--int-fill"],
+  ], 4.5), []);
+  assert.deepEqual(below([
+    ["--topbar-focus", "--brand-900"],
+    ["--n-border-control", "--surface-base"],
+    ["--focus-ring", "--surface-base"],
+  ], 3), []);
+  assert.equal(colour("--surface-base").toLowerCase(), "#ffffff");
+});
+
+test("disabled text is exempt under WCAG 1.4.3 and stays visibly distinct from enabled text", () => {
+  assert.ok(contrast(colour("--n-text-disabled"), colour("--surface-base")) < 4.5);
+  assert.ok(contrast(colour("--n-text-disabled"), colour("--surface-base")) >= 2);
+});
+
 test("the contrast formula matches the WCAG reference points", () => {
   assert.equal(contrast("#000000", "#ffffff").toFixed(2), "21.00");
   assert.equal(contrast("#ffffff", "#ffffff").toFixed(2), "1.00");

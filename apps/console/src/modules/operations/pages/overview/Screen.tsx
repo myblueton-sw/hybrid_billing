@@ -351,22 +351,24 @@ export default function Overview({
               </label>
             ))}
           </fieldset>
-          <button
-            onClick={() => {
-              const next = new URLSearchParams(params);
-              for (const k of keys) next.delete(`focus-${k}`);
-              location.hash = `${location.hash.split("?")[0]}?${next}`;
-            }}
-          >
-            {t(l, "Reset scope", "전체 통합 보기", "إعادة النطاق")}
-          </button>
-          <button
-            {...requeryBlock(error === "unauthenticated")}
-            onClick={error === "unauthenticated" ? undefined : refresh}
-            disabled={!data && !error}
-          >
-            {t(l, "Refresh query", "새로 조회", "تحديث الاستعلام")}
-          </button>
+          <div className="unified-actions">
+            <button
+              onClick={() => {
+                const next = new URLSearchParams(params);
+                for (const k of keys) next.delete(`focus-${k}`);
+                location.hash = `${location.hash.split("?")[0]}?${next}`;
+              }}
+            >
+              {t(l, "Reset scope", "전체 통합 보기", "إعادة النطاق")}
+            </button>
+            <button
+              {...requeryBlock(error === "unauthenticated")}
+              onClick={error === "unauthenticated" ? undefined : refresh}
+              disabled={!data && !error}
+            >
+              {t(l, "Refresh query", "새로 조회", "تحديث الاستعلام")}
+            </button>
+          </div>
         </div>
       )}
       {!data && !error && (

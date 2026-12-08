@@ -32,9 +32,12 @@ export function chipText(l: Locale, view: string, key: FilterKey, f: UserFilters
 
 export function ScopeLine({ l, workspace }: { l: Locale; workspace: string }) {
   return (
-    <p className="m01-scopeline">
-      <span className="m01-scopelabel">{fc.scopeLabel(l)}</span> <bdi dir="ltr" className="live-mono m01-scopevalue">{workspace}</bdi>
-    </p>
+    <dl className="m01-scopeline">
+      <div>
+        <dt className="m01-scopelabel">{fc.scopeLabel(l)}</dt>
+        <dd className="m01-scopevalue"><bdi dir="ltr">{workspace}</bdi></dd>
+      </div>
+    </dl>
   );
 }
 

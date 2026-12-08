@@ -693,21 +693,22 @@ dialog.m01-confirm .m01-ink strong {
   max-inline-size: 68ch;
 }
 [data-security-screen="M01"] .m01-scopelabel {
-  font-size: var(--text-14);
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+  font-weight: var(--weight-strong);
   color: var(--text-muted);
 }
 [data-security-screen="M01"] .m01-scopevalue {
-  font-weight: var(--weight-strong);
+  margin: 0;
   color: var(--text-body);
 }
 [data-security-screen="M01"] .m01-filters {
-  padding-block-end: var(--space-16);
   margin: 0;
-  border-block-end: 1px solid var(--border-row);
   min-inline-size: 0;
 }
 [data-security-screen="M01"] .m01-filters h2 {
-  font-size: var(--font-size-body);
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
   font-weight: var(--weight-strong);
   margin-block: 0 var(--space-12);
 }
@@ -731,7 +732,7 @@ dialog.m01-confirm .m01-ink strong {
   min-block-size: var(--control-h);
   max-inline-size: 100%;
 }
-[data-security-screen="M01"] .m01-search input[type="search"] { inline-size: 304px; max-inline-size: 100%; }
+[data-security-screen="M01"] .m01-search input[type="search"] { inline-size: 304px; max-inline-size: min(360px, 100%); }
 [data-security-screen="M01"] .m01-field-st select { inline-size: 184px; max-inline-size: 100%; }
 [data-security-screen="M01"] .m01-field-ms select { inline-size: 336px; max-inline-size: 100%; }
 [data-security-screen="M01"] .m01-field-role select { inline-size: 184px; max-inline-size: 100%; }

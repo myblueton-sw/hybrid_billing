@@ -7,13 +7,13 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-section);
+  gap: var(--container-gap);
 }
 .planning-main .b08-screen h2 {
-  font-size: var(--text-20);
+  font-size: var(--text-16);
   font-weight: var(--weight-strong);
-  line-height: var(--text-20-lh);
-  margin: 0 0 var(--space-16);
+  line-height: var(--text-16-lh);
+  margin: 0 0 var(--space-8);
 }
 .planning-main .b08-screen h3 {
   font-size: var(--font-size-body);
@@ -118,7 +118,6 @@
   overflow-wrap: anywhere;
 }
 .b08-account-scope {
-  border-block-end: 1px solid var(--border-row);
   padding-block-end: var(--space-12);
 }
 .b08-screen .b08-account-list {
@@ -302,7 +301,6 @@
   margin-block-end: var(--space-16);
 }
 .b08-provenance {
-  border-block-start: 1px solid var(--border-section);
   padding-block-start: var(--space-8);
 }
 .b08-error {
@@ -422,8 +420,6 @@
   justify-content: space-between;
   align-items: start;
   gap: var(--space-24);
-  border-block: 1px solid var(--border-section);
-  padding-block: var(--space-16);
 }
 .b08-baseline-strip > div {
   min-width: 0;
@@ -458,10 +454,7 @@
   grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
   gap: var(--space-24);
 }
-.b08-run-grid > .b08-empty-state {
-  border-inline-start: 1px solid var(--border-section);
-  padding-inline-start: var(--space-24);
-}
+
 .b08-two-cols,
 .b08-observations {
   display: grid;
@@ -485,9 +478,8 @@
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: var(--space-16);
-  padding-inline-start: var(--space-16);
-  border-block-start: 1px solid var(--border-section);
-  padding-block: var(--space-16);
+  padding-inline-start: 0;
+  padding-block: var(--space-8) 0;
   list-style-position: inside;
 }
 .b08-flow li {
@@ -549,12 +541,6 @@
   .b08-screen .b08-workspace.has-detail,
   .b08-run-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .b08-run-grid > .b08-empty-state {
-    border-inline-start: 0;
-    border-block-start: 1px solid var(--border-section);
-    padding-inline-start: 0;
-    padding-block-start: var(--space-16);
   }
   .b08-flow {
     grid-template-columns: repeat(3, minmax(0, 1fr));

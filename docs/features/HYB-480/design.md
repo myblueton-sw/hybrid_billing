@@ -313,6 +313,8 @@ Refusal sites, each with a negative test:
 5. Normalize run open: a run cannot drop the manifest's `Evaluation`.
 6. Issuance draft, approval request and final preview (later step 6): any candidate with non-empty `Evaluation` is refused `prerequisite_failed`, reason `evaluation_source`.
 
+**Gate G-E1 (tracked precondition).** Issuance must not be enabled on any non-sample seed until site 6 is implemented and its negative tests pass. Today charge, approval and preview are refused without `Seed == SeedSample` (1.4), and a sample seed cannot admit unscanned files (`intake_admit_unscanned` = 1 stops the start). The change that lifts the sample-only refusal must also land site 6 and cite G-E1 in its review record. Any change that opens issuance without both fails review.
+
 **Open item for the step 2 design: closing `open_period`.** As written, `Evaluation` is never cleared, so a month read while open stays marked after it closes. Step 2 must choose and get reviewed either (a) a post-close revision of the same document, read after the restatement window (A8, Z5), that supersedes the open revisions and carries no `open_period`, or (b) a recorded close that clears only `open_period` and never `unscanned` or `provider_limited`. Root's lean is (a), since supersession already exists and nothing is edited.
 
 ## 5.9 OS-independent run model

@@ -58,6 +58,6 @@ func (s *Server) labelsFitSeed(at intake.Subject) bool {
 	return !sampleLabel(at.Provider) && !sampleLabel(at.Scope)
 }
 
-func evaluationBody(values []string) []string {
+func listBody(values []string) []string {
 	return append([]string{}, values...)
 }

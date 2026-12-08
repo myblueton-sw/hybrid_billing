@@ -158,3 +158,23 @@ func TestTheMarkIsNotVisibleAcrossWorkspaces(t *testing.T) {
 		t.Fatal("another workspace read a manifest")
 	}
 }
+
+func TestAnEvictedManifestKeepsItsMark(t *testing.T) {
+	h := newHarness(t, admitting)
+	rows := []Record{rec("k1", "1", "USD")}
+	h.seal(unscanned(t, "a1", "d1", 1, rows), rows)
+	h.publish(october, 0)
+	h.sealRows("a2", "d2", 1, []Record{rec("k2", "2", "USD")})
+	h.publish(october, 1)
+	h.clock.advance(3650 * day)
+	if out := h.evict(30*day, 3650*day, none); out.Manifests != 1 {
+		t.Fatalf("evicted %+v", out)
+	}
+	view, err := h.r.Manifest(october, 1)
+	if err != ErrEvicted || !view.Evicted || !reflect.DeepEqual(view.Evaluation, []string{EvaluationUnscanned}) {
+		t.Fatalf("the evicted manifest lost its mark: %+v %v", view, err)
+	}
+	if latest, err := h.r.Manifest(october, 2); err != nil || !reflect.DeepEqual(latest.Evaluation, []string{EvaluationUnscanned}) {
+		t.Fatalf("the latest manifest %+v %v", latest.Evaluation, err)
+	}
+}

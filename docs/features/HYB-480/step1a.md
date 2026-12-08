@@ -39,6 +39,10 @@ Root made these under the owner's standing delegation to decide pending build-ou
 - **Closed catalog.**
   - `focus-1.2-export`: the 57 FOCUS 1.2 column IDs in `packages/contracts/focus/columns.go` (the catalog is built in `apps/api/server/normalizefocus.go`), read from the pinned specification commit `7296e314` (`specification/columns`), less the 28 subset sources, plus the `FOCUS_1_2_AWS` columns `x_Discounts`, `x_Operation` and `x_ServiceCode`. That makes 32 names. The AWS columns come from the AWS table dictionary (design 2.1 A2; `references.md`).
   - `synthetic-cloud`: empty.
+- **Amount-bearing columns in the catalog.** Five catalog columns carry amounts: `PricingCurrencyEffectiveCost`, `PricingCurrencyContractedUnitPrice`, `PricingCurrencyListUnitPrice` and `x_Discounts`, plus `PricingCurrency`, which names their currency. Ignoring them is acceptable for these reasons:
+  - The subset charges from `BilledCost` in `BillingCurrency`, which is the authoritative billed amount; `EffectiveCost`, `ListCost` and `ContractedCost` are mapped as well.
+  - The pricing-currency columns restate prices in another currency, and `x_Discounts` itemises discounts already reflected in the mapped costs. A FOCUS 1.2 assumption, not verified against a real AWS file.
+  - The stored original keeps every byte, so these values stay available for later mapping or reconciliation.
 - **Checker.** `sourcefile.Expect.Ignore` names admitted columns whose cells are dropped from the parsed rows. A column neither mapped nor ignored is still `unexpected_field`. The checker digests and keeps the whole byte stream, so the stored original's digest equals the file's.
 - **Server.** Upload, reattach and push (`mappingExpect`) and the normalization re-read (`runNormalization`) build `Allow` and `Ignore` from the same revision.
 - **Unchanged.** `packages/contracts/focus/1.2.json` and its pinned digest `Digest12` (`embed.go:10`) are not changed.
@@ -69,6 +73,8 @@ The normalization re-read admits an unscanned original only when that artifact c
 
 Site 6 (issuance draft, approval request, final preview) is step 6. Until then issuance stays sample-only (`financialchargecommands.go:31`), and a sample seed cannot admit unscanned files. So no unscanned row can reach issuance.
 
+**Gate G-E1 (design 5.8).** This is a tracked precondition, not only a residual. Issuance must not be enabled on any non-sample seed until site 6 refuses evaluation-marked runs, with negative tests. The change that lifts the sample-only refusal must land site 6 in the same change and cite G-E1 in its review record.
+
 ## 4. Tenant binding
 
 - The marker lives on the workspace's own artifact, manifest and run, and is read through the existing session-bound reads.
@@ -86,6 +92,8 @@ Site 6 (issuance draft, approval request, final preview) is step 6. Until then i
 
 - Independent change review (data accuracy, public contract, tenant) of this branch is still required. The design review rounds of design.md section 9 cover 5.7 and 5.8; the vocabulary narrowing and the deviations in section 5 are new and need that review.
 - `provider_limited`, `open_period` and the closing of `open_period` are left to steps 1 and 2.
+- **Gate G-E1:** see section 3. Non-sample issuance stays blocked until site 6 lands.
+- **Step 1d (Q7).** `InvoiceId` must be mapped, not ignored, before connection-registered files rely on invoice reconciliation, because Q7 compares the computed amounts with the CSP invoice by that ID. Its presence in the 1a catalog only serves operator uploads; step 1d must move it from ignorable to mapped. The amount-bearing ignored columns above stay unverified until a real file is checked.
 - Admitting ignored columns verifies nothing about their values (design 8).
 - The `x_` lists of Azure and other CSPs are not in the catalog; each needs its own step and source.
 

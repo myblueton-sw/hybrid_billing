@@ -57,7 +57,7 @@ func (s *Server) readNormalizationRun(w http.ResponseWriter, r *http.Request) {
 		"provider": view.Spec.Mapping.Provider, "source_version": view.Spec.Mapping.SourceVersion, "target": view.Spec.Mapping.Target, "revision": view.Spec.Revision,
 		"scope": view.Spec.Input.Scope, "period": view.Spec.Input.Period, "manifest": view.Spec.Input.Manifest, "rows": view.Spec.Rows, "checked": view.Checked,
 		"normal": view.Normal, "errors": view.Errors, "quarantined": view.Quarantined, "sums": view.Sums, "format": verdictBody(view.Format), "billing": verdictBody(view.Billing),
-		"findings_total": view.FindingsTotal, "opened": intakeTime(view.Opened), "changed": intakeTime(view.Changed), "evaluation": evaluationBody(view.Spec.Input.Evaluation)})
+		"findings_total": view.FindingsTotal, "opened": intakeTime(view.Opened), "changed": intakeTime(view.Changed), "evaluation": listBody(view.Spec.Input.Evaluation)})
 }
 
 func readPage(r *http.Request, most int) (int, int, bool) {
@@ -162,7 +162,7 @@ func (s *Server) readNormalizationAdoption(w http.ResponseWriter, r *http.Reques
 		}
 		ignored := []string{}
 		if revision, err := s.chargeProducer.normal.Revision(key, view.Revision); err == nil {
-			ignored = evaluationBody(revision.Ignored)
+			ignored = listBody(revision.Ignored)
 		}
 		return map[string]any{"revision": view.Revision, "state": string(view.State), "proposer": view.Proposer, "approver": view.Approver,
 			"proposed": intakeTime(view.Proposed), "adopted": intakeTime(view.Adopted), "ignored_columns": ignored}

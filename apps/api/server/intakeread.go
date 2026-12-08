@@ -159,7 +159,7 @@ func (s *Server) readIntakeArtifact(w http.ResponseWriter, r *http.Request) {
 		"uploader": view.Spec.Uploader.ID, "uploader_kind": string(view.Spec.Uploader.Kind), "extractor": view.Spec.Extractor.ID,
 		"state": string(view.State), "reasons": append([]string{}, view.Reasons...), "rows": view.Rows, "sums": sums, "digest": view.Digest,
 		"unavailable": view.Unavailable, "verified": view.Verification != nil, "registered": intakeTime(view.Registered), "changed": intakeTime(view.Changed),
-		"evaluation": evaluationBody(view.Spec.Evaluation)}
+		"evaluation": listBody(view.Spec.Evaluation)}
 	if view.Verification != nil {
 		body["verification"] = map[string]any{"verifier": view.Verification.Verifier.ID, "evidence": view.Verification.Evidence, "confirmed": view.Verification.Confirmed,
 			"at": intakeTime(view.Verification.At)}
@@ -209,7 +209,7 @@ func (s *Server) readIntakeManifest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body := map[string]any{"number": view.Number, "records_total": view.Records, "content": view.Content, "attribution": view.Attribution, "evicted": view.Evicted,
-		"originals_unavailable": view.OriginalsUnavailable, "at": intakeTime(view.At), "sums": view.Sums, "records": []any{}, "evaluation": evaluationBody(view.Evaluation)}
+		"originals_unavailable": view.OriginalsUnavailable, "at": intakeTime(view.At), "sums": view.Sums, "records": []any{}, "evaluation": listBody(view.Evaluation)}
 	if !view.Evicted {
 		page, err := s.chargeProducer.intake.Records(at, number, after, min(limit, s.chargeProducer.page))
 		if err != nil {

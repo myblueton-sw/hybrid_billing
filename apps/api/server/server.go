@@ -222,6 +222,7 @@ type Server struct {
 	wake             chan struct{}
 	stopOnce         sync.Once
 	manual           bool
+	demoFocusRefused string
 	awaiting         map[string]awaitingReplay
 	selfEnds         map[string][]*selfEnd
 	selfSeq          uint64

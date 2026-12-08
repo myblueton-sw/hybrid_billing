@@ -26,6 +26,9 @@ sources:
   - resource: ../../../apps/api/server/candidatecapture.go
   - resource: ../HYB-483/design.md
   - resource: ../HYB-481/demo-walkthrough.md
+  - resource: ../../../apps/api/demoload/connection.go
+  - resource: ../../../apps/api/server/demofocus.go
+  - resource: ../HYB-480/step1f.md
 ---
 
 # HYB-484 demo data preload
@@ -57,8 +60,9 @@ On a sample start with demo grants, a signed-in administrator of `sample-workspa
 - **In-process transport.** The loader calls `s.Handler()` through an `http.RoundTripper` that serves each request with `httptest.NewRecorder`, with no network. Requests carry the bound loopback host and `cfg.Origins[0]` as `Origin`. The passwords come from `GET /api/v1/auth/demo`, which reads `s.demo`.
 - **Locks.** The POST handler holds the domain lock only for the session check and releases it before starting the goroutine. The job state has its own mutex and is never held while a request runs. Each loader request takes the domain lock itself through the normal handlers, so there is no nested locking. The sign-in limiter and derivation slots apply as for any sign-in; the loader signs in three times.
 - **Shutdown.** The goroutine is counted in `s.workers`, so `Close` waits for it. A start after `Close` has begun answers `dependency_unavailable`, and the transport refuses requests once `stop` is closed.
-- **Output.** Up to 64 step lines. The logs record only `demo_load_started` and `demo_load_finished` with the state. Passwords, cookies and CSRF tokens never appear in the job output or the logs; a server test checks this.
+- **Output.** Up to 64 step lines. The logs record `demo_load_started` and `demo_load_finished` with the state and, on the connection path, `demo_focus_export_written` (connection, object count, rows) beside the reader job's own lines. Passwords, cookies and CSRF tokens never appear in the job output or the logs; a server test checks this.
 - **Guard tables.** `postRoutes` lists the route without step-up. `holdRoutes` gives it `holdPerCommand`: during a trust hold, each change the loader makes is a command or an upload, which the command table already allows or refuses. The route counts in `TestPostRoutesAreClassified` and `TestHoldTableIsExplicitAndComplete` go from 11 to 12.
+- **Connection path (HYB-480 step 1f).** When the start runs the FOCUS reader job, the console load ingests through a registered connection instead of an upload (section 3, steps 4a to 4d). The server gives the loader a delivery function that writes the synthetic export into the reader's source directory and a pause that waits on the server's stop signal. Without a reader job, the loader reports `skip connection: <reason>; the sample file is uploaded by hand instead` and runs step 4. Directory derivation and refusals: [step1f.md](../HYB-480/step1f.md).
 - **Date.** "Today" is the server clock (`s.clock()`). The built-in file is moved to the first month after today (section 3), so the action works on any date.
 - **Retry after a failure.** A POST after `failed` starts a new run. If that run finds the records of the earlier run (`already loaded`), the job ends `failed` with "demo data was partly loaded by an earlier run; restart the demo server with a new data directory", never `done`. A first run that finds records loaded from the command line ends `done`, with the `stop already loaded` line.
 - **Closing.** `Close` sets a closing flag under the job mutex before it waits for `s.workers`. A start checks the flag and calls `s.workers.Add` under the same mutex, so no worker is added after `Close` begins waiting; such a start answers `dependency_unavailable`.
@@ -99,8 +103,11 @@ IDs are derived from the fixture month, for example `focus-2027-01` when the loa
 | 1 | Cloud setup, full | admin | `onboarding.setup_start`, then seven `onboarding.setup_answer` calls: direct, standalone, account ID, account scope, billed, existing bucket, SSE-S3 | `setup-1` "Demo billed export", outcome `aws.billed` |
 | 2 | Cloud setup, in progress | admin | `onboarding.setup_start`, then answers resell and transfer | `setup-2` "Demo reseller, in progress", waiting at `aws.kind` |
 | 3 | Mapping | admin, admin2 | `normalization.mapping_declare` and `mapping_adopt_propose` (admin); `mapping_adopt_approve` (admin2) | `sample-provider-01` `focus-1.2-export` revision 1 adopted |
-| 4 | Upload | admin | `POST /api/v1/intake/uploads`, with the file as the raw body and the walkthrough table 4.1 row 1c fields in the query | Sealed artifact, `focus-exact` |
-| 5 | Publication | admin2 | `intake.source_publish` | Manifest 1 |
+| 4a | Connection | admin | `onboarding.connection_register` on `setup-1` | `conn-1`, account scope `111122223333`, window from the registration month |
+| 4b | Export | server | Writes `hb-demo/demo-export/metadata/BILLING_PERIOD=<month>/demo-export-Manifest.json` and one `.csv.gz` data file, built in memory from the moved file with `BillingAccountId` set to `111122223333`, and the connection file in the secrets directory | Manifest `rowCount` 3 |
+| 4c | Check now | admin | `onboarding.connection_check`, then `GET /api/v1/onboarding/connections/conn-1` every 200 ms, at most 150 reads | Delivery revision 1 registered by the connection, 3 rows, status `receiving_data` |
+| 4d | Fallback upload, only without a reader job (always for the command line) | admin | `POST /api/v1/intake/uploads`, with the file as the raw body and the walkthrough table 4.1 row 1c fields in the query | Sealed artifact, `focus-exact` |
+| 5 | Publication | admin2 | `intake.source_publish`; on the connection path admin registered the connection, so admin2 is the second person | Manifest 1 |
 | 6 | Normalization run | admin | `normalization.normalization_run` | `focus-2027-01` closed, counted |
 | 7 | Input review | admin, admin2 | `input.prepare` (admin), `input.confirm_publish` (admin2) | `focus-2027-01-review` eligible |
 | 8 | Customer | admin | `organization.party_create`, `organization.billing_profile_create`, `relationship.attribute_account` from today (UTC) | `demo-customer`, `demo-profile`, and an attribution plan for `demo-account` |
@@ -114,6 +121,7 @@ IDs are derived from the fixture month, for example `focus-2027-01` when the loa
 - **Four eyes.** The proposer and the approver of each step are different people, as in `TestDemoUsersWalkTheFocusPathWithFourEyes`.
 - **Synthetic values.** The setup account ID `111122223333` goes in `values`, not in a label. Labels, customer names and account names are synthetic.
 - **Date rule.** Pricing must start after the current UTC day. The built-in file is therefore moved, in memory only, to the first month that starts after today: every `T00:00:00Z` date in it moves by the same number of months, so the billing period, charge period, binding and policy dates and the IDs follow. Examples: on 2027-03-15 it loads April 2027; on 2027-01-31, February 2027; on 2027-12-10, January 2028. A file given with `-fixture` is not moved: if its month does not start after today, the loader stops before any network call and asks for a later month.
+- **Account.** On the connection path every row's `BillingAccountId` becomes the setup account `111122223333`, so the binding, run and charge name that account. The upload path keeps `synthetic-account-a`.
 - **Fixture values.** The loader reads the account, currency and month from the file. It also computes the stated total exactly, by summing `BilledCost` with integers. It refuses a file with more than one account, currency or month.
 
 # 4. Gaps found (server unchanged)
@@ -124,7 +132,7 @@ IDs are derived from the fixture month, for example `focus-2027-01` when the loa
 
 # 5. Idempotence
 
-Before loading, the loader checks for the run `focus-<month>` and for setups with either demo label. If any exists, it prints `stop already loaded: …` and exits 0. A second run on the same start changes nothing. To load again, start `hb-api` with a new data directory. The console job adds its own guard: after `done`, a second POST starts nothing.
+Before loading, the loader checks for the run `focus-<month>` and for setups with either demo label. If any exists, it prints `stop already loaded: …` and exits 0. A second run on the same start changes nothing. To load again, start `hb-api` with a new data directory. The console job adds its own guard: after `done`, a second POST starts nothing. On the connection path the guard runs before registration, so a second run registers no second connection and writes no export; a restart on the same data directory replays the connection journal, and the load stops at `already loaded`.
 
 # 6. Verification
 
@@ -144,6 +152,8 @@ Run on 2026-12-07 (macbook_pro, macOS, Go toolchain from `go.mod`):
 - Console, from `apps/console` after `npm ci --ignore-scripts`: `npx tsc --noEmit` clean; `npm test` 2082 tests, 2077 pass, 0 fail, 5 skipped. The new `demo-load.test.ts` covers the parser and the call; `demo-data-render.test.tsx` covers the idle, running, done, failed and unreachable states in en, ko and ar.
 - **Security review correction (2026-12-07).** The independent review of `28f651cc..8bed5aa1` passed with conditions. The correction does four things. The header hides the action on any non-view first answer, including 401, 403 and 404. A retry that finds a partial earlier load ends `failed`. The built-in file moves to the first month after today. Starting a run is ordered against `Close`, and the start log names the user. Checks run: `go test -race -count=1 -run 'DemoLoad|DemoSignIn|PostRoutesAreClassified|HoldTableIsExplicitAndComplete' ./apps/api/server` passed. `go test ./apps/api/demoload ./apps/api/cmd/hb-demo-load` passed, with month-shift cases for mid-month, the last day of a month and the December-to-January rollover. `npx tsc --noEmit` was clean. `npm test` ran 2083 tests: 2078 passed, 0 failed, 5 skipped.
 - **Not run.** A rendered browser check of the header at desktop and mobile widths, Korean and Arabic native review of the new copy, and owner screen acceptance.
+
+**Connection path, HYB-480 step 1f (2026-12-07, same machine).** Verification is recorded in [step1f.md](../HYB-480/step1f.md) section 6.
 
 # 7. Removals
 

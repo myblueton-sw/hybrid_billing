@@ -30,6 +30,7 @@ func (f world) demoLoadSettled() demoLoadView {
 		if v := f.s.demoLoad.view(); v.State != demoLoadRunning {
 			return v
 		}
+		f.s.drainFocusConns()
 		time.Sleep(20 * time.Millisecond)
 	}
 	f.t.Fatal("the demo load did not finish")

@@ -26,7 +26,12 @@ type Options struct {
 	Today   time.Time
 	Approve bool
 	Step    func(status, text string)
+	Deliver func(Delivery) error
+	Manual  string
+	Pause   func(time.Duration)
 }
+
+const noReader = "this loader reaches no FOCUS reader job"
 
 func DemoFixture() []byte { return append([]byte(nil), demoFixture...) }
 
@@ -80,6 +85,14 @@ func Run(o Options) error {
 	if raw == nil {
 		raw = ShiftedFixture(today)
 	}
+	if o.Deliver != nil {
+		var err error
+		if raw, err = ConnectionFixture(raw); err != nil {
+			return err
+		}
+	} else if o.Manual == "" {
+		o.Manual = noReader
+	}
 	fx, err := parseFixture(raw)
 	if err != nil {
 		return err
@@ -87,7 +100,7 @@ func Run(o Options) error {
 	if !fx.period.After(today) {
 		return fmt.Errorf("the fixture period %s must start after today (%s UTC), because pricing starts after the current day; shift every date in a copy of the fixture to a later month", fx.label(), today.Format(time.DateOnly))
 	}
-	l, err := connect(newAPI(o.Base, o.Client), o.Origins, fx, today, o.Approve, o.Step)
+	l, err := connect(newAPI(o.Base, o.Client), o.Origins, fx, today, o)
 	if err != nil {
 		return err
 	}

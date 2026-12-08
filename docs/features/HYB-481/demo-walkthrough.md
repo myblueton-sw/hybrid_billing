@@ -15,6 +15,7 @@ sources:
   - resource: ../../../apps/api/cmd/hb-api/main.go
   - resource: ../../../apps/console/proxy-config.ts
   - resource: ../HYB-484/design.md
+  - resource: ../HYB-480/step1f.md
 ---
 
 # HYB-481 demo walkthrough
@@ -95,6 +96,7 @@ go run ./apps/api/cmd/hb-demo-load -api http://127.0.0.1:8820
 ```
 
 - **What it does.** It signs in as the three demo users and runs real commands through the public API: two AWS cloud setups (one finished, one in progress), sections 4.1 to 4.3, and the request in 4.4a. Each step gives one line. Passwords are never shown.
+- **Connected source (console only, HYB-480 step 1f).** From the console, the finished setup registers a FOCUS connection, a synthetic AWS export lands in the reader's local source directory, **Check now** runs, and the delivery is registered by the connection instead of a hand upload. Onboarding then shows the connection as Receiving data with its last delivery. With no `--focus-*` flags, the API derives `<data>-focus/` next to the data directory for this; give a data directory outside the repository (for example under your home directory), because directories inside a Git work tree are refused and the loader then uploads by hand and says so in its steps. Delete `<data>-focus/` together with the data directory. The command line loader always uploads by hand.
 - **Month.** The loader moves its copy of the demo file to the first month after today, so it works on any date. Its IDs carry that month; in December 2026 they are `focus-2027-01-…`.
 - **Result.** `focus-2027-01-charge` (in December 2026) waits for admin in B09 Approvals, so you can do 4.4b yourself. With the command line only, `-approve` has admin approve it as well, so the 4.5 preview opens.
 - **Skipped.** Activating the attribution in 4.2 (2b) is skipped, because the started API computes no plan impact, so the plan stays proposed.

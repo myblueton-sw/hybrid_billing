@@ -30,15 +30,15 @@ func (l *loader) ingest() error {
 		return err
 	}
 	l.say("ok", "mapping", fmt.Sprintf("%s %s revision 1 declared by admin, adopted by admin2", provider, sourceVersion))
-	stated := fx.currency + "=" + fx.total
-	fields := url.Values{"provider": {provider}, "scope": {fx.account}, "period": {period}, "document": {"invoice-" + period}, "revision": {"1"},
-		"sender": {"Synthetic provider"}, "recipient": {"Sample workspace"}, "original_number": {"INV-" + period}, "stated_totals": {stated},
-		"source_version": {sourceVersion}, "mapping_target": {mappingTarget}, "mapping_revision": {"1"}, "cost_field": {"BilledCost"}, "currency_field": {"BillingCurrency"}}
-	got, err = l.admin.upload(fields, fx.raw)
-	if got, err = l.expect("upload", got, err); err != nil {
+	if l.deliver == nil {
+		l.say("skip", "connection", l.manual+"; "+manualPath)
+		if err := l.upload(); err != nil {
+			return err
+		}
+	} else if err := l.connected(); err != nil {
 		return err
 	}
-	l.say("ok", "upload", fmt.Sprintf("artifact %s, %s rows, %s, state %s", got.field("artifact"), got.field("rows"), stated, got.State))
+	stated := fx.currency + "=" + fx.total
 	got, err = l.admin2.command("intake.source_publish", "intake", map[string]string{"provider": provider, "scope": fx.account, "period": period, "expected": "0"}, true)
 	if got, err = l.expect("publication", got, err, "published"); err != nil {
 		return err
@@ -55,6 +55,21 @@ func (l *loader) ingest() error {
 	}
 	l.say("ok", "normalization run", fmt.Sprintf("%s closed, %s, billing %s, counted", l.id(""), got.field("format"), got.field("billing")))
 	return l.review()
+}
+
+func (l *loader) upload() error {
+	fx := l.fx
+	period := fx.label()
+	stated := fx.currency + "=" + fx.total
+	fields := url.Values{"provider": {provider}, "scope": {fx.account}, "period": {period}, "document": {"invoice-" + period}, "revision": {"1"},
+		"sender": {"Synthetic provider"}, "recipient": {"Sample workspace"}, "original_number": {"INV-" + period}, "stated_totals": {stated},
+		"source_version": {sourceVersion}, "mapping_target": {mappingTarget}, "mapping_revision": {"1"}, "cost_field": {"BilledCost"}, "currency_field": {"BillingCurrency"}}
+	got, err := l.admin.upload(fields, fx.raw)
+	if got, err = l.expect("upload", got, err); err != nil {
+		return err
+	}
+	l.say("ok", "upload", fmt.Sprintf("artifact %s, %s rows, %s, state %s", got.field("artifact"), got.field("rows"), stated, got.State))
+	return nil
 }
 
 func (l *loader) review() error {

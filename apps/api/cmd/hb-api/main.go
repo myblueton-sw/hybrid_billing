@@ -36,7 +36,7 @@ func run(args []string, stop <-chan os.Signal) error {
 	licenseInstallation := fs.String("license-installation", "", "stable product installation identifier; initialization requires an authenticated administrator; no time authority is configured by this flag")
 	seed := fs.String("seed", server.SeedSample, "sample or none")
 	var focus server.FocusSettings
-	fs.StringVar(&focus.Secrets, "focus-secrets-dir", "", "owner-only directory outside the repository and outside --data holding focus-read connection files; with focus-downloads-dir and focus-source-dir it turns on the FOCUS export reader job")
+	fs.StringVar(&focus.Secrets, "focus-secrets-dir", "", "owner-only directory outside the repository and outside --data holding focus-read connection files; with focus-downloads-dir and focus-source-dir it turns on the FOCUS export reader job; a sample start with none of the three derives owner-only <data>-focus/secrets, downloads and source for the demo loader")
 	fs.StringVar(&focus.Downloads, "focus-downloads-dir", "", "owner-only directory outside the repository and outside --data that receives FOCUS export deliveries")
 	fs.StringVar(&focus.Source, "focus-source-dir", "", "required with the reader job: read exports from this local copy laid out as the bucket; the job has no S3 transport until egress approval exists")
 	scanner := fs.String("intake-scanner", "", "antivirus for source files: none, or synthetic with seed sample only; empty means synthetic for seed sample and none otherwise, and none refuses every source file")

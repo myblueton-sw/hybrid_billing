@@ -54,8 +54,9 @@
   --text-28-lh: calc(36 / 28);
   --weight-bold: 700;
   --topbar-h: 48px;
-  --sidenav-w: 240px;
+  --sidenav-w: 256px;
   --nav-item-h: 32px;
+  --nav-child-h: 28px;
   --row-h: 40px;
   --signin-control-h: 40px;
 
@@ -157,12 +158,14 @@
     --control-h: 32px;
     --control-h-compact: 32px;
     --nav-item-h: 32px;
+    --nav-child-h: 28px;
     --row-h: 40px;
   }
 }
 @media (pointer: coarse) {
   :root {
     --nav-item-h: 44px;
+    --nav-child-h: 44px;
     --row-h: 44px;
     --signin-control-h: 44px;
   }

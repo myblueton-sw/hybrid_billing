@@ -18,13 +18,26 @@ import { clearPlaces, identityChanged } from "../shared/list-place";
 export { serviceMode } from "./helpers";
 
 export function Notice({ locale: l }: { locale: Locale }) {
+  const text = useRef<HTMLParagraphElement>(null);
+  const [open, setOpen] = useState(false);
+  const [clipped, setClipped] = useState(false);
+  useLayoutEffect(() => {
+    const p = text.current;
+    if (!p || typeof ResizeObserver === "undefined") return;
+    const measure = () => setClipped(p.scrollWidth > p.clientWidth + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(p);
+    return () => observer.disconnect();
+  }, [l]);
   return (
-    <div className="prelaunch-notice" role="note">
-      <p className="prelaunch-wide"><strong>{c.noticeLead(l)}</strong> {c.notice(l)}</p>
-      <details className="prelaunch-narrow">
-        <summary><strong>{c.noticeLead(l)}</strong></summary>
-        <p>{c.notice(l)}</p>
-      </details>
+    <div className="prelaunch-notice" role="note" data-open={open || undefined}>
+      <p ref={text} id="prelaunch-text"><strong>{c.noticeLead(l)}</strong> {c.notice(l)}</p>
+      {(clipped || open) && (
+        <button type="button" className="prelaunch-more" aria-expanded={open} aria-controls="prelaunch-text" onClick={() => setOpen((o) => !o)}>
+          {c.noticeMore(l)}
+        </button>
+      )}
     </div>
   );
 }

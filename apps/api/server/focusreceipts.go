@@ -167,6 +167,9 @@ func (s *Server) focusDeliveries(workspace string) ([]map[string]any, error) {
 			"file_digest": spec.Bytes, "mapping_digest": mapping, "received_at": view.Registered.UTC().Format(time.RFC3339Nano)} {
 			record[k] = v
 		}
+		if spec.Uploader.Kind == intake.Connection && s.focusConns != nil && s.focusConns.store.Has(workspace, spec.Uploader.ID) {
+			record["connection"] = spec.Uploader.ID
+		}
 		out = append(out, record)
 	}
 	sort.SliceStable(out, func(i, j int) bool {

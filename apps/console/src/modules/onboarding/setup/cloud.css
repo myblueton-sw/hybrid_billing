@@ -273,6 +273,17 @@
 .cloud-guide {
   margin-block: var(--space-24);
 }
+.cloud-conn-why {
+  display: block;
+}
+.cloud-conn-held {
+  margin: 0 0 var(--space-16);
+  padding-inline-start: var(--space-24);
+  max-inline-size: 72ch;
+}
+.cloud-conn-held li + li {
+  margin-block-start: var(--space-8);
+}
 .cloud-notes {
   padding-inline-start: var(--space-24);
 }

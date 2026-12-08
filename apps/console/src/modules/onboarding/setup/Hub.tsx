@@ -6,8 +6,16 @@ import { t } from "./screen-copy";
 import { displayDate, Ltr, ProblemNote } from "./parts";
 import { optionLabel } from "./steps";
 import { nextKey, stateKey } from "./states";
+import type { Connections } from "./connections";
+import { ConnectionState, connNextKey, DeliveryText } from "./Connection";
 
 export type HubData = { status: "loading" } | { status: "error"; problem: Problem } | { status: "ready"; rows: SetupRow[]; next: number | null; more: "idle" | "loading" | Problem };
+export type ConnRead = { status: "loading" } | { status: "error"; problem: Problem } | { status: "ready"; data: Connections };
+
+export function hubNotice(conns: ConnRead): "hub.notice" | "hub.noticeReading" | "hub.noticeNoReader" {
+  if (conns.status !== "ready" || conns.data.bySetup.size === 0) return "hub.notice";
+  return [...conns.data.bySetup.values()].every((c) => c.readerConfigured) ? "hub.noticeReading" : "hub.noticeNoReader";
+}
 
 export function scopeText(l: Locale, row: SetupRow): string {
   if (row.scope === undefined) return t(l, "scope.unavailable");
@@ -15,13 +23,16 @@ export function scopeText(l: Locale, row: SetupRow): string {
   return optionLabel(l, row.cloud, `${row.cloud}.scope`, row.scope);
 }
 
-export function HubView({ l, data, params, selected, onMore, onRetry }: { l: Locale; data: HubData; params: URLSearchParams; selected: string | null; onMore: () => void; onRetry: () => void }) {
+export function HubView({ l, data, conns = { status: "loading" }, params, selected, onMore, onRetry }: {
+  l: Locale; data: HubData; conns?: ConnRead; params: URLSearchParams; selected: string | null; onMore: () => void; onRetry: () => void;
+}) {
   const connect = (
     <a className="cloud-primary-link" href={cloudHref(params, newRoute)}>
       {t(l, "hub.connect")}
     </a>
   );
   const loading = data.status === "loading";
+  const delivery = conns.status === "error" || (conns.status === "ready" && conns.data.bySetup.size > 0);
   return (
     <section className="cloud-hub" aria-labelledby="cloud-hub-title" aria-busy={loading || undefined}>
       <header className="cloud-hub-head">
@@ -29,7 +40,12 @@ export function HubView({ l, data, params, selected, onMore, onRetry }: { l: Loc
         {data.status === "ready" && data.rows.length > 0 && connect}
       </header>
       {!(data.status === "ready" && data.rows.length === 0) && <p className="cloud-prose">{t(l, "hub.purpose")}</p>}
-      <p className="cloud-notice">{t(l, "hub.notice")}</p>
+      <p className="cloud-notice">{t(l, hubNotice(conns))}</p>
+      {conns.status === "error" && data.status === "ready" && data.rows.length > 0 && (
+        <p role="status" className="cloud-note">
+          {t(l, "conn.readError")}
+        </p>
+      )}
       {loading && <p role="status">{t(l, "hub.loading")}</p>}
       {data.status === "error" && data.problem === "signedOut" && <SignedOut l={l} headingLevel={3} />}
       {data.status === "error" && data.problem === "denied" && <Denied l={l} headingLevel={3} id="cloud-denied" target={t(l, "hub.title")} onRecheck={onRetry} />}
@@ -54,6 +70,7 @@ export function HubView({ l, data, params, selected, onMore, onRetry }: { l: Loc
                   <th scope="col">{t(l, "col.cloud")}</th>
                   <th scope="col">{t(l, "col.scope")}</th>
                   <th scope="col">{t(l, "col.state")}</th>
+                  {delivery && <th scope="col">{t(l, "col.delivery")}</th>}
                   <th scope="col">{t(l, "col.next")}</th>
                   <th scope="col" className="cloud-col-created">
                     {t(l, "col.created")}
@@ -64,6 +81,7 @@ export function HubView({ l, data, params, selected, onMore, onRetry }: { l: Loc
                 {data.rows.map((row) => {
                   const state = hubStateOf(row);
                   const four = row.accountLast4 ? lastFour(row.accountLast4) : "";
+                  const conn = conns.status === "ready" ? conns.data.bySetup.get(row.id) : undefined;
                   return (
                     <tr key={row.id} aria-current={selected === row.id ? "true" : undefined}>
                       <th scope="row">
@@ -79,8 +97,20 @@ export function HubView({ l, data, params, selected, onMore, onRetry }: { l: Loc
                       </th>
                       <td data-label={t(l, "col.cloud")}>{row.cloud === "aws" ? t(l, "cloud.aws") : <Ltr>{row.cloud}</Ltr>}</td>
                       <td data-label={t(l, "col.scope")}>{scopeText(l, row)}</td>
-                      <td data-label={t(l, "col.state")}>{t(l, stateKey(state))}</td>
-                      <td data-label={t(l, "col.next")}>{t(l, nextKey(state))}</td>
+                      <td data-label={t(l, "col.state")}>{conn ? <ConnectionState l={l} connection={conn} /> : t(l, stateKey(state))}</td>
+                      {delivery && (
+                        <td data-label={t(l, "col.delivery")}>
+                          {conn ? (
+                            <>
+                              <DeliveryText l={l} delivery={conn.latest} />
+                              {conn.held.length > 0 && <span className="cell-secondary cloud-conn-why">{t(l, "conn.heldShort")}</span>}
+                            </>
+                          ) : (
+                            t(l, conns.status === "ready" ? "conn.notConnected" : "conn.unknown")
+                          )}
+                        </td>
+                      )}
+                      <td data-label={t(l, "col.next")}>{t(l, conn ? connNextKey(conn) : nextKey(state))}</td>
                       <td data-label={t(l, "col.created")} className="cloud-col-created">
                         <Ltr>{displayDate(row.createdAt) || "—"}</Ltr>
                       </td>

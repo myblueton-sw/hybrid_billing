@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { foundationDebt } from "./style-token-baseline.ts";
 
 type Declaration = { file: string; selector: string; prop: string; value: string };
 
@@ -73,7 +74,7 @@ const consoleCss = walk(src, /\.css$/).sort();
 const all = consoleCss.flatMap((path) => declarations(readFileSync(path, "utf8"), relative(src, path)));
 const values = all.filter((d) => !d.prop.startsWith("--"));
 
-const fontSize = /^(var\(--(text-(12|13|14|16|18|20|24|32)|text-mono-14|ui-size|ui-small|ui-caption|type-(h1|h2|h3|metric|label|small|footer|body|table)-size)\)|inherit)$/;
+const fontSize = /^(var\(--(text-(12|13|14|16|18|20|24|32)|text-mono-14|ui-size|ui-small|ui-caption|type-(h1|h2|h3|metric|label|small|footer|body|table)-size|font-size-(page-title|section|subsection|body|label|table-header|meta|badge|kpi-value|mono)|density-font-size)\)|inherit)$/;
 const fontWeight = /^(var\(--weight-(regular|strong)\)|inherit)$/;
 const spacingProp = /^(padding|margin|gap|row-gap|column-gap)(-(top|bottom|left|right|block|inline|block-start|block-end|inline-start|inline-end))?$/;
 const spacingPart = /^(0|auto|inherit|initial|unset|!important|1px|-.+|var\(--[\w-]+\)|(calc|clamp|min|max)\(.+\)|\d*\.?\d+(%|ch|vw|vh|dvh|svh))$/;
@@ -103,7 +104,7 @@ test("spacing uses the spacing tokens, zero, auto, negative offsets, hairlines o
 });
 
 test("every referenced custom property is defined", () => {
-  const foundationText = ["tokens.css", "console.css"].map((name) => readFileSync(join(foundations, name), "utf8")).join("\n");
+  const foundationText = ["tokens.css", "console.css", "semantic.css"].map((name) => readFileSync(join(foundations, name), "utf8")).join("\n");
   const inline = walk(src, /\.tsx?$/).flatMap((path) => [...readFileSync(path, "utf8").matchAll(/["'`](--[\w-]+)["'`]/g)].map((m) => m[1]));
   const defined = new Set([
     ...[...foundationText.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]),
@@ -112,6 +113,71 @@ test("every referenced custom property is defined", () => {
   ]);
   const missing = all.flatMap((d) => [...d.value.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1]).filter((name) => !defined.has(name)).map((name) => `${d.file} ${d.selector} ${d.prop}: ${name}`));
   assert.deepEqual(missing, []);
+});
+
+type Category = (typeof categories)[number];
+
+const categories = ["archive", "legacy", "duplicate", "colour", "shadow", "radius", "zIndex"] as const;
+const archiveToken = /var\(\s*--hb-[\w-]+/g;
+const legacyAlias = /var\(\s*--(navy|teal|line|muted|c-[\w-]+|ui-[\w-]+|type-(h1|h2|h3|metric|label|small|footer|body|table)-size)\s*[,)]/g;
+const duplicateRole = /var\(\s*--(surface-(page|table-head|flow|disabled|hover|primary|brand)|border-(control|row|nav|section|header)|indicator-active)\s*[,)]/g;
+const colourLiteral = /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?)\(/gi;
+const inlineColour = /\b(color|background\w*|fill|stroke|border\w*Color|outline\w*|boxShadow)\s*[:=]\s*\{?\s*["'`](#[0-9a-f]{3,8}\b|(rgba?|hsla?)\()/gi;
+
+function count(counts: Map<string, Map<Category, number>>, file: string, category: Category, n: number) {
+  if (n === 0) return;
+  const row = counts.get(file) ?? new Map<Category, number>();
+  row.set(category, (row.get(category) ?? 0) + n);
+  counts.set(file, row);
+}
+
+function debt(list: Declaration[], scripts: { file: string; text: string }[] = []): Map<string, Map<Category, number>> {
+  const counts = new Map<string, Map<Category, number>>();
+  for (const d of list) {
+    count(counts, d.file, "archive", d.value.match(archiveToken)?.length ?? 0);
+    count(counts, d.file, "legacy", d.value.match(legacyAlias)?.length ?? 0);
+    count(counts, d.file, "duplicate", d.value.match(duplicateRole)?.length ?? 0);
+    count(counts, d.file, "colour", d.value.match(colourLiteral)?.length ?? 0);
+    if (d.prop === "box-shadow" && !/^(none|inherit|initial|unset)$/.test(d.value)) count(counts, d.file, "shadow", 1);
+    if (/^border(-[\w-]+)?-radius$/.test(d.prop) && !/^(0|0px|var\(--radius\)|var\(--hb-radius\)|inherit)$/.test(d.value)) count(counts, d.file, "radius", 1);
+    if (d.prop === "z-index" && /^-?\d+$/.test(d.value) && d.value !== "0") count(counts, d.file, "zIndex", 1);
+  }
+  for (const s of scripts) count(counts, s.file, "colour", s.text.match(inlineColour)?.length ?? 0);
+  return counts;
+}
+
+const scripts = walk(src, /\.tsx?$/).filter((path) => !/\.test\.tsx?$/.test(path)).map((path) => ({ file: relative(src, path), text: readFileSync(path, "utf8") }));
+
+function flat(counts: Map<string, Map<Category, number>>): Map<string, number> {
+  return new Map([...counts].flatMap(([file, row]) => [...row].map(([category, n]) => [`${file} ${category}`, n] as [string, number])));
+}
+
+const allowed = new Map(Object.entries(foundationDebt).flatMap(([file, row]) => Object.entries(row).map(([category, n]) => [`${file} ${category}`, n] as [string, number])));
+
+test("console CSS and inline styles add no foundation debt beyond the baseline, per category", () => {
+  const over = [...flat(debt(all, scripts))].filter(([key, n]) => n > (allowed.get(key) ?? 0)).map(([key, n]) => `${key}: ${n} > ${allowed.get(key) ?? 0}`);
+  assert.deepEqual(over, []);
+});
+
+test("the foundation debt baseline only shrinks and names known categories", () => {
+  const current = flat(debt(all, scripts));
+  const stale = [...allowed].filter(([key, n]) => (current.get(key) ?? 0) < n || !categories.includes(key.split(" ")[1] as Category)).map(([key, n]) => `${key}: ${current.get(key) ?? 0} < ${n}`);
+  assert.deepEqual(stale, []);
+});
+
+test("the debt counter separates its categories", () => {
+  const parsed = declarations(".x { color: var(--hb-ink); background: var(--c-subtle); border-color: #fff; outline-color: rgb(0 0 0); padding: var(--line-height-body) var(--lines); --navy: var(--fill-primary); border-block-end: 1px solid var(--border-row); box-shadow: 0 1px var(--border-divider); border-radius: 4px; z-index: 5; } .y { box-shadow: none; border-radius: 0; z-index: var(--z-raised); }", "fixture.css");
+  const inline = [{ file: "fixture.tsx", text: '<b style={{ color: "#fff", backgroundColor: "var(--surface-base)" }} /><a href="#add" />' }];
+  assert.deepEqual(Object.fromEntries([...flat(debt(parsed, inline))]), {
+    "fixture.css archive": 1,
+    "fixture.css legacy": 1,
+    "fixture.css colour": 2,
+    "fixture.css duplicate": 1,
+    "fixture.css shadow": 1,
+    "fixture.css radius": 1,
+    "fixture.css zIndex": 1,
+    "fixture.tsx colour": 1,
+  });
 });
 
 test("the guard reads declaration values, not selectors", () => {

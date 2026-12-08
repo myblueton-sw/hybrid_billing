@@ -1,6 +1,6 @@
 :root {
-  --font-family-mono: var(--hb-font-mono);
-  --font-family-arabic: var(--hb-font-arabic);
+  --font-mono: var(--hb-font-mono);
+  --font-arabic: var(--hb-font-arabic);
   --line-height-arabic: var(--hb-lh-arabic);
   --font-size-page-title: var(--text-24);
   --line-height-page-title: var(--text-24-lh);
@@ -26,13 +26,12 @@
   --surface-overlay: var(--surface-base);
   --surface-backdrop: var(--surface-muted);
   --border-width: var(--hb-border-w);
-  --border-strong: var(--hb-line-strong);
   --radius: var(--hb-radius);
   --status-neutral-fg: var(--text-body);
   --status-neutral-bg: var(--surface-muted);
   --status-info-fg: var(--hb-info);
   --status-info-bg: var(--hb-info-bg);
-  --status-success-fg: var(--hb-success);
+  --status-success-fg: #276b44;
   --status-success-bg: var(--hb-success-bg);
   --status-warning-fg: var(--hb-warning);
   --status-warning-bg: var(--hb-warning-bg);

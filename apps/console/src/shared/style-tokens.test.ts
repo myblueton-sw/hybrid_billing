@@ -115,34 +115,69 @@ test("every referenced custom property is defined", () => {
   assert.deepEqual(missing, []);
 });
 
+type Category = (typeof categories)[number];
+
+const categories = ["archive", "legacy", "duplicate", "colour", "shadow", "radius", "zIndex"] as const;
 const archiveToken = /var\(\s*--hb-[\w-]+/g;
 const legacyAlias = /var\(\s*--(navy|teal|line|muted|c-[\w-]+|ui-[\w-]+|type-(h1|h2|h3|metric|label|small|footer|body|table)-size)\s*[,)]/g;
+const duplicateRole = /var\(\s*--(surface-(page|table-head|flow|disabled|hover|primary|brand)|border-(control|row|nav|section|header)|indicator-active)\s*[,)]/g;
 const colourLiteral = /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?)\(/gi;
+const inlineColour = /\b(color|background\w*|fill|stroke|border\w*Color|outline\w*|boxShadow)\s*[:=]\s*\{?\s*["'`](#[0-9a-f]{3,8}\b|(rgba?|hsla?)\()/gi;
 
-function debt(list: Declaration[]): Map<string, number> {
-  const counts = new Map<string, number>();
+function count(counts: Map<string, Map<Category, number>>, file: string, category: Category, n: number) {
+  if (n === 0) return;
+  const row = counts.get(file) ?? new Map<Category, number>();
+  row.set(category, (row.get(category) ?? 0) + n);
+  counts.set(file, row);
+}
+
+function debt(list: Declaration[], scripts: { file: string; text: string }[] = []): Map<string, Map<Category, number>> {
+  const counts = new Map<string, Map<Category, number>>();
   for (const d of list) {
-    const n = [archiveToken, legacyAlias, colourLiteral].reduce((sum, re) => sum + (d.value.match(re)?.length ?? 0), 0);
-    if (n > 0) counts.set(d.file, (counts.get(d.file) ?? 0) + n);
+    count(counts, d.file, "archive", d.value.match(archiveToken)?.length ?? 0);
+    count(counts, d.file, "legacy", d.value.match(legacyAlias)?.length ?? 0);
+    count(counts, d.file, "duplicate", d.value.match(duplicateRole)?.length ?? 0);
+    count(counts, d.file, "colour", d.value.match(colourLiteral)?.length ?? 0);
+    if (d.prop === "box-shadow" && !/^(none|inherit|initial|unset)$/.test(d.value)) count(counts, d.file, "shadow", 1);
+    if (/^border(-[\w-]+)?-radius$/.test(d.prop) && !/^(0|0px|var\(--radius\)|var\(--hb-radius\)|inherit)$/.test(d.value)) count(counts, d.file, "radius", 1);
+    if (d.prop === "z-index" && /^-?\d+$/.test(d.value) && d.value !== "0") count(counts, d.file, "zIndex", 1);
   }
+  for (const s of scripts) count(counts, s.file, "colour", s.text.match(inlineColour)?.length ?? 0);
   return counts;
 }
 
-test("console CSS adds no archive tokens, legacy aliases or colour literals beyond the baseline", () => {
-  const current = debt(all);
-  const over = [...current].filter(([file, n]) => n > (foundationDebt[file] ?? 0)).map(([file, n]) => `${file}: ${n} > ${foundationDebt[file] ?? 0}`);
+const scripts = walk(src, /\.tsx?$/).filter((path) => !/\.test\.tsx?$/.test(path)).map((path) => ({ file: relative(src, path), text: readFileSync(path, "utf8") }));
+
+function flat(counts: Map<string, Map<Category, number>>): Map<string, number> {
+  return new Map([...counts].flatMap(([file, row]) => [...row].map(([category, n]) => [`${file} ${category}`, n] as [string, number])));
+}
+
+const allowed = new Map(Object.entries(foundationDebt).flatMap(([file, row]) => Object.entries(row).map(([category, n]) => [`${file} ${category}`, n] as [string, number])));
+
+test("console CSS and inline styles add no foundation debt beyond the baseline, per category", () => {
+  const over = [...flat(debt(all, scripts))].filter(([key, n]) => n > (allowed.get(key) ?? 0)).map(([key, n]) => `${key}: ${n} > ${allowed.get(key) ?? 0}`);
   assert.deepEqual(over, []);
 });
 
-test("the foundation debt baseline only shrinks and names existing files", () => {
-  const current = debt(all);
-  const stale = Object.entries(foundationDebt).filter(([file, n]) => (current.get(file) ?? 0) < n).map(([file, n]) => `${file}: ${current.get(file) ?? 0} < ${n}`);
+test("the foundation debt baseline only shrinks and names known categories", () => {
+  const current = flat(debt(all, scripts));
+  const stale = [...allowed].filter(([key, n]) => (current.get(key) ?? 0) < n || !categories.includes(key.split(" ")[1] as Category)).map(([key, n]) => `${key}: ${current.get(key) ?? 0} < ${n}`);
   assert.deepEqual(stale, []);
 });
 
-test("the debt counter sees archive tokens, legacy aliases and colour literals", () => {
-  const parsed = declarations(".x { color: var(--hb-ink); background: var(--c-subtle); border-color: #fff; outline-color: rgb(0 0 0); padding: var(--line-height-body) var(--lines); --navy: var(--fill-primary); }", "fixture.css");
-  assert.deepEqual([...debt(parsed)], [["fixture.css", 4]]);
+test("the debt counter separates its categories", () => {
+  const parsed = declarations(".x { color: var(--hb-ink); background: var(--c-subtle); border-color: #fff; outline-color: rgb(0 0 0); padding: var(--line-height-body) var(--lines); --navy: var(--fill-primary); border-block-end: 1px solid var(--border-row); box-shadow: 0 1px var(--border-divider); border-radius: 4px; z-index: 5; } .y { box-shadow: none; border-radius: 0; z-index: var(--z-raised); }", "fixture.css");
+  const inline = [{ file: "fixture.tsx", text: '<b style={{ color: "#fff", backgroundColor: "var(--surface-base)" }} /><a href="#add" />' }];
+  assert.deepEqual(Object.fromEntries([...flat(debt(parsed, inline))]), {
+    "fixture.css archive": 1,
+    "fixture.css legacy": 1,
+    "fixture.css colour": 2,
+    "fixture.css duplicate": 1,
+    "fixture.css shadow": 1,
+    "fixture.css radius": 1,
+    "fixture.css zIndex": 1,
+    "fixture.tsx colour": 1,
+  });
 });
 
 test("the guard reads declaration values, not selectors", () => {

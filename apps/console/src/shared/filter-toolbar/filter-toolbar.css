@@ -1,0 +1,79 @@
+#content form.filter-toolbar {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: minmax(140px, 220px) minmax(140px, 220px) minmax(200px, 360px) max-content max-content;
+  grid-template-rows: auto auto auto;
+  justify-content: start;
+  align-items: end;
+  column-gap: var(--space-12);
+  row-gap: var(--space-4);
+  margin: 0;
+}
+#content form.filter-toolbar:has(> :is(label, div):nth-child(4)) {
+  grid-template-columns: repeat(3, minmax(140px, 200px)) minmax(200px, 360px) max-content max-content;
+}
+#content form.filter-toolbar:not(:has(> :is(label, div):nth-child(3))) {
+  grid-template-columns: minmax(140px, 220px) minmax(200px, 360px) max-content max-content;
+}
+#content form.filter-toolbar > :is(label, div) {
+  display: grid;
+  grid-row: 1 / span 3;
+  grid-template-rows: subgrid;
+  align-items: end;
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--text-body);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  font-weight: var(--weight-regular);
+}
+#content form.filter-toolbar > :is(label, div) > :is(select, input, p) {
+  grid-row: 2;
+  inline-size: 100%;
+  max-inline-size: 360px;
+  margin: 0;
+}
+#content form.filter-toolbar > :is(label, div) > small {
+  grid-row: 3;
+  align-self: start;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+}
+#content form.filter-toolbar > button {
+  grid-row: 2;
+  margin: 0;
+  font-weight: var(--weight-strong);
+}
+@media (max-width: 1023px) {
+  #content form.filter-toolbar,
+  #content form.filter-toolbar:has(> :is(label, div):nth-child(4)),
+  #content form.filter-toolbar:not(:has(> :is(label, div):nth-child(3))) {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+    row-gap: var(--space-12);
+  }
+  #content form.filter-toolbar > :is(label, div) {
+    grid-row: auto;
+    grid-template-rows: auto auto auto;
+    row-gap: var(--space-4);
+    align-items: start;
+  }
+  #content form.filter-toolbar > :is(label, div) > :is(select, input, p),
+  #content form.filter-toolbar > :is(label, div) > small,
+  #content form.filter-toolbar > button {
+    grid-row: auto;
+  }
+}
+@media (max-width: 767px) {
+  #content form.filter-toolbar,
+  #content form.filter-toolbar:has(> :is(label, div):nth-child(4)),
+  #content form.filter-toolbar:not(:has(> :is(label, div):nth-child(3))) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #content form.filter-toolbar > :is(label, div) > :is(select, input, p) {
+    max-inline-size: none;
+  }
+}

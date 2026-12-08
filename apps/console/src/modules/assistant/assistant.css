@@ -1,0 +1,55 @@
+.planning-main .work-domain[data-screen-id="A01"] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--container-gap);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+}
+.work-domain[data-screen-id="A01"] > :is(.work-boundary, .work-panel),
+.work-domain[data-screen-id="A01"] > .work-columns > .work-panel {
+  margin: 0;
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+.work-domain[data-screen-id="A01"] > .work-columns {
+  gap: var(--container-gap);
+}
+.work-domain[data-screen-id="A01"] > .work-boundary > strong {
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+}
+.work-domain[data-screen-id="A01"] > .work-boundary dt,
+.work-domain[data-screen-id="A01"] .work-facts dt {
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+  font-weight: var(--weight-strong);
+  color: var(--text-muted);
+}
+#content .work-domain[data-screen-id="A01"] h2 {
+  margin: 0 0 var(--space-12);
+}
+.work-domain[data-screen-id="A01"] :is(input, select) {
+  block-size: var(--control-h);
+  padding-block: 0;
+  padding-inline: var(--space-8);
+}
+.work-domain[data-screen-id="A01"] textarea {
+  padding: var(--space-8);
+}
+.work-domain[data-screen-id="A01"] button {
+  min-block-size: var(--control-h);
+  padding: 0 var(--space-16);
+  font-weight: var(--weight-strong);
+}
+.work-domain[data-screen-id="A01"] .work-form-grid {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+@media (max-width: 767px) {
+  .work-domain[data-screen-id="A01"] > :is(.work-boundary, .work-panel),
+  .work-domain[data-screen-id="A01"] > .work-columns > .work-panel {
+    padding-inline: var(--space-16);
+  }
+}

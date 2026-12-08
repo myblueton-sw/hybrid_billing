@@ -49,12 +49,14 @@ export default function NormalizationService({ locale: l, view, params, session,
   const section = normalizeSectionOf(view);
   return (
     <NoticeReset.Provider value={clearNotice}>
-      <div className="remaining-security pv-live ik-live nz-live" data-section={section} dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
+      <div className="remaining-security pv-live ik-live nz-live" data-layout="containers" data-section={section} dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
         <PageDenialFrame l={l} target={screenLocal(l, screenTitles.S04)} wholePage>
-        <div className="live-toolbar"><h2 id="nz-title" tabIndex={-1}>{nc.title(l)}</h2></div>
-        <p className="pv-note">{nc.separate(l)} <a className="ik-link" href={collectedHref()} onClick={(e) => { e.preventDefault(); onCollected(); }}>{nc.collected(l)}</a></p>
-        <DataNote className="pv-note">{nc.memory(l)}</DataNote>
-        <SubjectForm l={l} subject={subject} onChange={setSubject} />
+        <section className="ik-subject nz-intro" aria-labelledby="nz-title">
+          <div className="live-toolbar"><h2 id="nz-title" tabIndex={-1}>{nc.title(l)}</h2></div>
+          <p className="pv-note">{nc.separate(l)} <a className="ik-link" href={collectedHref()} onClick={(e) => { e.preventDefault(); onCollected(); }}>{nc.collected(l)}</a></p>
+          <DataNote className="pv-note">{nc.memory(l)}</DataNote>
+          <SubjectForm l={l} subject={subject} onChange={setSubject} />
+        </section>
         {notice && <div id="nz-notice" className="service-status" tabIndex={-1} role="status"><p>{notice}</p></div>}
         {section === "rows" && <Runs ctx={ctx} />}
         {section === "fields" && <Mappings ctx={ctx} />}
@@ -85,7 +87,7 @@ function SubjectForm({ l, subject, onChange }: { l: Locale; subject: Subject | n
   };
   const labels: Record<keyof Subject, string> = { provider: nc.provider(l), scope: nc.scope(l), period: nc.period(l) };
   return (
-    <form className="list-filters ik-subject" noValidate onSubmit={submit} aria-labelledby="nz-subject-title">
+    <form className="list-filters nz-subject-form" noValidate onSubmit={submit} aria-labelledby="nz-subject-title">
       <h3 id="nz-subject-title">{nc.subject(l)}</h3>
       {error && <p className="service-field-error" role="alert">{pc.field.invalid(l)}</p>}
       <div className="list-filter-grid">

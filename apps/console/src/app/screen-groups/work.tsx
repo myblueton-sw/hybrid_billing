@@ -93,6 +93,7 @@ export default function WorkRemaining(p: Props) {
     <div
       className="work-domain"
       data-screen-id={p.screenId}
+      data-layout={p.screenId === "A01" ? "containers" : undefined}
       data-source-state={
         p.screenId === "S03" ? "receipt-reader" : "unconnected"
       }

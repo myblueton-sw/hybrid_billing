@@ -1,3 +1,4 @@
+import "./portal.css";
 import { useEffect, useState } from "react";
 import { Draft, Evidence, Ledger, Panel } from "../../../../shared/domain-screen-ui/operations/controls";
 import { t, unknown, type Props, type Words } from "../../../../shared/domain-screen-ui/operations/types";
@@ -51,6 +52,7 @@ function MonthScope({
         ])}
         <input
           type="month"
+          data-empty={period ? undefined : ""}
           value={period}
           onChange={(e) => setPeriod(e.target.value)}
         />

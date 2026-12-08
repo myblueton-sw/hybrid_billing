@@ -1,3 +1,4 @@
+import "../../console-stack.css";
 import Notices from "./Notices";
 import { Draft, Evidence, Panel } from "../../../../shared/domain-screen-ui/operations/controls";
 import { t, type Props, type Words } from "../../../../shared/domain-screen-ui/operations/types";
@@ -9,7 +10,7 @@ const reason: Words = [
 export default function Licenses(p: Props) {
   const l = p.locale;
   return (
-    <div className="ops-grid ops-fluid">
+    <div className="ops-grid ops-fluid p07-grid" data-layout="containers">
       <div>
         {p.view === "offline" ? (
           <Draft

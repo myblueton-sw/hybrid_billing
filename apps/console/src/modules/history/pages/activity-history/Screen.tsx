@@ -75,7 +75,7 @@ export default function Audit(props: Props) {
     [, onReview] = useScreenState(props, "R02");
   return (
     <div
-      className="fin-screen fin-audit"
+      className="fin-screen fin-audit" data-layout="containers"
       dir={l === "ar" ? "rtl" : "ltr"}
       data-finance-screen="R02"
       data-view={view}

@@ -346,13 +346,6 @@ progress {
 .nz-live .pv-split {
   gap: var(--container-gap);
 }
-#content .nz-live .pv-section :is(h2, h3),
-#content .m01-live :is(.live-heading, .m01-filters) h2,
-#content .b08-screen h2 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
-  font-weight: var(--weight-strong);
-}
 .cloud-area > .cloud-split > .cloud-hub,
 .cloud-area > .cloud-rest {
   margin: 0;
@@ -365,8 +358,12 @@ progress {
 .cloud-area > .cloud-rest {
   margin-block-start: var(--container-gap);
 }
-#content .cloud-area > .cloud-rest h2 {
+#content .nz-live .pv-section h3 {
   font-size: var(--text-16);
   line-height: var(--text-16-lh);
   font-weight: var(--weight-strong);
+}
+
+input[type="month"][data-empty]:not(:focus)::-webkit-datetime-edit {
+  color: transparent;
 }

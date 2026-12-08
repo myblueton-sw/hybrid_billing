@@ -1,6 +1,6 @@
 .infrastructure-cost {
   display: grid;
-  gap: var(--space-24);
+  gap: var(--container-gap);
   min-inline-size: 0;
   font-size: var(--font-size-body);
   line-height: var(--line-height-body);
@@ -11,8 +11,8 @@
 }
 .infrastructure-cost h2 {
   margin: 0;
-  font-size: var(--text-20);
-  line-height: var(--text-20-lh);
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
   font-weight: var(--weight-strong);
 }
 .infrastructure-cost p {
@@ -29,19 +29,7 @@
 .infrastructure-cost :is(bdi, dd, p) {
   overflow-wrap: anywhere;
 }
-.infrastructure-cost :is(button, input, select) {
-  font-size: var(--font-size-body);
-  border-radius: var(--radius-sm);
-  box-shadow: none;
-}
-.infrastructure-cost button {
-  padding-inline: var(--space-16);
-}
 .infrastructure-cost :is(input:not([type="checkbox"]), select) {
-  border: 1px solid var(--border-input);
-  background: var(--surface-base);
-  color: var(--text-body);
-  padding: var(--space-8) var(--space-12);
   max-inline-size: 100%;
 }
 .infrastructure-cost input[type="checkbox"] {
@@ -49,10 +37,6 @@
   block-size: 24px;
   min-block-size: 24px;
   margin: var(--space-4);
-}
-.infrastructure-cost :focus-visible {
-  outline: var(--hb-focus-w) solid var(--focus-ring);
-  outline-offset: var(--focus-offset);
 }
 .infra-toolbar {
   display: flex;
@@ -70,7 +54,7 @@
 }
 .infra-toolbar a {
   align-content: center;
-  min-block-size: 40px;
+  min-block-size: var(--control-h);
 }
 .infra-source-notice h2 {
   font-size: var(--font-size-body);
@@ -96,9 +80,8 @@
 .infra-summary {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 360px;
-  gap: var(--space-32);
-  padding-block-end: var(--space-24);
-  border-block-end: 1px solid var(--border-divider);
+  gap: var(--container-gap);
+  align-items: start;
 }
 .infra-draft {
   display: grid;
@@ -353,8 +336,6 @@
 }
 .infra-evidence,
 .infra-unconnected {
-  border-block-start: 1px solid var(--border-divider);
-  padding-block-start: var(--space-24);
 }
 .infra-relations {
   display: grid;
@@ -385,16 +366,11 @@
 @media (max-width: 1199px) {
   .infra-summary {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .infra-draft {
-    border-block-start: 1px solid var(--border-divider);
-    padding-block-start: var(--space-24);
+    gap: var(--container-gap);
+    align-items: start;
   }
 }
 @media (max-width: 767px) {
-  .infrastructure-cost {
-    gap: var(--space-16);
-  }
   .infra-toolbar {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -549,4 +525,26 @@
     font-weight: var(--weight-strong);
     color: var(--text-body);
   }
+}
+.infrastructure-cost > :is(.infra-toolbar, .infra-source-notice, section),
+.infrastructure-cost > .infra-summary > * {
+  margin: 0;
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+@media (max-width: 767px) {
+  .infrastructure-cost > :is(.infra-toolbar, .infra-source-notice, section),
+  .infrastructure-cost > .infra-summary > * {
+    padding: var(--space-16);
+  }
+}
+.infrastructure-cost td:has(.source-value),
+.infrastructure-cost td .source-value {
+  white-space: normal;
+}
+.infrastructure-cost td .source-value > bdi {
+  overflow-wrap: normal;
 }

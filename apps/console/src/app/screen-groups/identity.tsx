@@ -72,6 +72,7 @@ export default function RemainingSecurity(props: Props) {
         data-security-screen="M01"
         data-security-view={props.view}
         data-security-phase="live"
+        data-layout="containers"
         dir={props.locale === "ar" ? "rtl" : "ltr"}
         lang={props.locale}
       >
@@ -98,6 +99,7 @@ export default function RemainingSecurity(props: Props) {
         data-security-screen="M04"
         data-security-view={props.view}
         data-security-phase="live"
+        data-layout="containers"
         dir={props.locale === "ar" ? "rtl" : "ltr"}
         lang={props.locale}
       >
@@ -124,6 +126,7 @@ export default function RemainingSecurity(props: Props) {
         data-security-screen="M05"
         data-security-view={props.view}
         data-security-phase="live"
+        data-layout="containers"
         dir={props.locale === "ar" ? "rtl" : "ltr"}
         lang={props.locale}
       >
@@ -150,6 +153,7 @@ export default function RemainingSecurity(props: Props) {
         data-security-screen="M03"
         data-security-view={props.view}
         data-security-phase="live"
+        data-layout="containers"
         dir={props.locale === "ar" ? "rtl" : "ltr"}
         lang={props.locale}
       >
@@ -178,6 +182,7 @@ export default function RemainingSecurity(props: Props) {
         data-security-screen="M02"
         data-security-view={props.view}
         data-security-phase="live"
+        data-layout="containers"
         dir={props.locale === "ar" ? "rtl" : "ltr"}
         lang={props.locale}
       >

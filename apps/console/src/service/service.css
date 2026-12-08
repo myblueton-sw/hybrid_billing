@@ -108,7 +108,7 @@
   font-size: var(--text-14);
   line-height: var(--text-14-lh);
 }
-.service-field input {
+:is(.service-entry, .service-reauth) .service-field input {
   inline-size: 100%;
   min-block-size: var(--signin-control-h);
   padding: 0 var(--space-12);
@@ -141,8 +141,10 @@
   border-start-end-radius: 0;
   border-end-end-radius: 0;
 }
-.service-toggle {
+:is(.service-entry, .service-reauth) .service-toggle {
   min-block-size: var(--signin-control-h);
+}
+.service-toggle {
   min-inline-size: 72px;
   margin-inline-start: -1px;
   border-start-start-radius: 0;
@@ -150,8 +152,10 @@
 }
 .service-submit {
   min-inline-size: 160px;
-  min-block-size: var(--signin-control-h);
   font-weight: var(--weight-strong);
+}
+:is(.service-entry, .service-reauth) .service-submit {
+  min-block-size: var(--signin-control-h);
 }
 .service-signin .service-submit {
   inline-size: 100%;
@@ -356,4 +360,3 @@
 .service-reauth-actions .service-submit {
   margin-top: 0;
 }
-

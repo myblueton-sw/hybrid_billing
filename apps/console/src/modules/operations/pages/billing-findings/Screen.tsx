@@ -10,6 +10,7 @@ import {
   refInput,
   useReview,
 } from "../../../../shared/domain-screen-ui/work/ui";
+import "../../work.css";
 export default function Findings(p: Props) {
   const l = p.locale;
   const [kind, setKind] = useState("");
@@ -22,7 +23,7 @@ export default function Findings(p: Props) {
   return (
     <>
       <Boundary l={l} />
-      <div className="work-columns finding-columns">
+      <div className="work-columns finding-columns" data-layout="containers">
         <Panel
           title={text(
             l,

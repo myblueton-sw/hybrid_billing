@@ -943,12 +943,12 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
   const heading = <div className="live-toolbar"><div className="live-heading"><h2 id="o02-view-title" tabIndex={-1}>{titles[view] ?? titles.targets}</h2></div></div>;
 
   if (status === "loading" && !page) {
-    return <div className="o02-live">{scope}<p role="status" className="live-meta">{c.loading(l)}</p></div>;
+    return <div className="o02-live" data-layout="containers">{scope}<p role="status" className="live-meta">{c.loading(l)}</p></div>;
   }
   if (status === "error" && !page) {
     const signin = loadError instanceof AdminError && loadError.failure === "unauthenticated";
     return (
-      <div className="o02-live">
+      <div className="o02-live" data-layout="containers">
         <section className="live-error" role="alert">
           <p>{c.loadFailed(l)}</p>
           {signin ? <button type="button" className="live-secondary" onClick={onSignOut}>{w.signInAgain(l)}</button> : <button type="button" className="live-secondary" onClick={() => void load()}>{o.tryAgain(l)}</button>}
@@ -1240,7 +1240,7 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
 
   const showPanel = !single && (split ? panel !== null : stepped);
   return (
-    <div className={"o02-live" + (single ? " o02-single" : "")} data-live={view}>
+    <div className={"o02-live" + (single ? " o02-single" : "")} data-layout="containers" data-live={view}>
       <p className="visually-hidden" id="o02-announce" role="status" aria-live="polite">{announce}</p>
       {scope}
       {status === "error" && page && <div className="live-error o02-kept" role="alert"><p>{c.loadFailed(l)} {diagnosticCopy.kept(l)}</p><button type="button" className="live-secondary" onClick={() => void reload()}>{o.tryAgain(l)}</button></div>}

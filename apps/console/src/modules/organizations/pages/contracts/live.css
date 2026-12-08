@@ -1,14 +1,13 @@
 .o03-live {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  gap: var(--container-gap);
 }
 .o03-scope {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-16) var(--space-24);
   align-items: flex-end;
-  padding-block-end: var(--space-16);
-  margin-block-end: var(--space-24);
-  border-block-end: 1px solid var(--border-row);
 }
 .o03-scope .service-field {
   margin: 0;
@@ -135,12 +134,13 @@
 }
 .o03-tag {
   display: inline-block;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--border-control);
-  font-size: var(--text-14);
-  line-height: var(--text-14-lh);
+  padding: var(--space-2) calc(var(--space-4) + var(--space-2));
+  border-radius: var(--radius-sm);
+  background: var(--status-neutral-bg);
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
   font-weight: var(--weight-strong);
-  color: var(--text-body);
+  color: var(--status-neutral-fg);
   white-space: nowrap;
 }
 .o03-live .live-table td {
@@ -455,4 +455,22 @@
 }
 .o03-live .live-table th {
   position: static;
+}
+.o03-live > :is(.o03-scope, section),
+.o03-live > .live-users > :is(.live-list, .live-panel) {
+  margin: 0;
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+@media (max-width: 767px) {
+  .o03-live > :is(.o03-scope, section),
+  .o03-live > .live-users > :is(.live-list, .live-panel) {
+    padding: var(--space-16);
+  }
+}
+.o03-live > .live-toolbar {
+  margin: 0;
 }

@@ -183,7 +183,7 @@ export default function Screen({
       /snapshot|stale|cursor|selection_unavailable/.test(current.error);
   return (
     <div
-      className="b07-screen"
+      className="b07-screen" data-layout="containers"
       data-b07-state={phase}
       data-b07-view={view}
       data-b07-selected={data?.selected?.id ?? ""}
@@ -202,7 +202,7 @@ export default function Screen({
       }}
     >
       <form
-        className="b07-toolbar"
+        className="b07-toolbar filter-toolbar"
         onSubmit={(e) => {
           e.preventDefault();
           scope("q", search);
@@ -274,7 +274,7 @@ export default function Screen({
       ) : isDenied(current?.error) ? (
         <Denied l={l} target={screenLocal(l, screenTitles.B07)} />
       ) : current?.error ? (
-        <section className="b07-error" role="alert">
+        <section className="b07-error state-error" role="alert">
           <h2>
             {denied
               ? t(
@@ -347,7 +347,7 @@ export default function Screen({
             select={(id) => scope("account", id)}
             page={(n) => page(n, true)}
           />
-          <p role="status" tabIndex={-1} ref={status} className="b07-meta">
+          <p role="status" tabIndex={-1} ref={status} className="b07-meta attach-row">
             <span>
               {t(
                 l,
@@ -373,7 +373,7 @@ export default function Screen({
             <Seller locale={l} count={data.counts.candidate} />
           ) : (
             <>
-              <p className="b07-lead">
+              <p className="b07-lead attach-row">
                 {view === "buyer"
                   ? t(
                       l,
@@ -411,7 +411,7 @@ export default function Screen({
               />
             </>
           )}
-          <details className="b07-provenance">
+          <details className="b07-provenance attach-row">
             <summary>
               {t(
                 l,

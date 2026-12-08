@@ -25,7 +25,7 @@ export default function AccountScope({
       detail.current.open = true;
   }, [data.selection.q, data.account_after]);
   return (
-    <details className="b08-account-scope" ref={detail}>
+    <details className="b08-account-scope attach-row" ref={detail}>
       <summary>
         {t(l, "Account scope", "계정 범위", "نطاق الحساب")} ·{" "}
         {data.selection.account

@@ -191,6 +191,7 @@ export default function WorkQueue({
             <input
               id="period"
               type="month"
+              data-empty={period ? undefined : ""}
               value={period}
               onChange={(e) => change({ period: e.target.value })}
             />

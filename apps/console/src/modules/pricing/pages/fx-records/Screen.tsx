@@ -51,10 +51,11 @@ export function Records({ l, reads, view, onView, turn, onDenied, notice = "" }:
   const props = { l, reads, turn, onError };
   return (
     <div className="fx-records">
-      <div className="fx-intro"><p>{f.lead(l)}</p><p>{f.rights(l)}</p></div>
-      <nav aria-label={f.sections(l)} className="fx-nav">
-        <ul>{views.map((v) => <li key={v}><button type="button" aria-current={v === view ? "page" : undefined} onClick={() => onView(v)}>{f.view(l, v)}</button></li>)}</ul>
-      </nav>
+      <div className="fx-intro"><p>{f.lead(l)}</p><p>{f.rights(l)}</p>
+        <nav aria-label={f.sections(l)} className="fx-nav">
+          <ul>{views.map((v) => <li key={v}><button type="button" aria-current={v === view ? "page" : undefined} onClick={() => onView(v)}>{f.view(l, v)}</button></li>)}</ul>
+        </nav>
+      </div>
       <div className="service-status" role="status" aria-live="polite">{notice && <p>{notice}</p>}</div>
       <section className="section-rule fx-section" aria-labelledby="fx-view-title">
         <h2 id="fx-view-title" tabIndex={-1}>{f.view(l, view)}</h2>
@@ -95,7 +96,7 @@ export default function FxRecords({ locale: l, params, onState, onSignOut = () =
   useEffect(() => onState(JSON.stringify({ phase: "fx-records", view, denied }), items), [view, denied, onState]);
   return (
     <NoticeReset.Provider value={clearNotice}><CommandCx.Provider value={cx}>
-    <div className="remaining-security fx-screen" data-screen-id="B05" data-source-state="live" dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
+    <div className="remaining-security fx-screen" data-layout="containers" data-screen-id="B05" data-source-state="live" dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
       {denied
         ? <Denied l={l} id="fx-denied" target={f.title(l)} onRecheck={() => { setDenied(false); setTurn((n) => n + 1); }} />
         : <Records l={l} reads={reads} view={view} onView={go} turn={turn} onDenied={() => setDenied(true)} notice={notice} />}

@@ -128,8 +128,7 @@
   cursor: pointer;
 }
 .rs-run-id {
-  padding-block: var(--space-12);
-  color: var(--text-body);
+  padding-block: var(--space-4);
   font-family: var(--hb-font-mono);
   font-size: var(--text-mono-14);
   text-align: start;
@@ -613,7 +612,7 @@
   font-weight: var(--weight-strong);
 }
 .rs-table .rs-run-id {
-  margin-block: -12px;
+  margin-block: calc(-1 * var(--space-4));
 }
 .rs-service .rs-table td {
   vertical-align: top;
@@ -621,4 +620,46 @@
 .rs-outcome {
   max-inline-size: 68ch;
   font-weight: var(--weight-strong);
+}
+.rs-service > :is(.rs-intro, .rs-rights, .rs-block) {
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+.rs-service .rs-tag {
+  padding: 0 var(--space-8);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-fg);
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+  font-weight: var(--weight-strong);
+}
+.rs-service .rs-doc-fields input {
+  block-size: var(--control-h);
+  min-block-size: var(--control-h);
+  padding-block: 0;
+}
+@media (max-width: 767px) {
+  .rs-service > :is(.rs-intro, .rs-rights, .rs-block) {
+    padding-inline: var(--space-16);
+  }
+}
+.rs-service > .rs-intro > p {
+  margin-block: var(--space-8) 0;
+}
+.rs-service > .rs-intro > .rs-title + p {
+  margin-block-start: var(--space-4);
+}
+.rs-service > .rs-intro > :last-child {
+  margin-block-end: 0;
+}
+.rs-service > .rs-intro > .rs-contents {
+  margin-block: var(--space-12) calc(-1 * var(--space-8));
+  margin-inline: calc(-1 * var(--space-20));
+  padding: var(--space-12) var(--space-20) 0;
+  border-block-start: 1px solid var(--border-divider);
 }

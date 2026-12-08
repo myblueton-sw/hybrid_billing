@@ -1,6 +1,9 @@
 .closing-screen {
   font-size: var(--font-size-body);
   min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--container-gap);
 }
 .closing-scope,
 .closing-filters {
@@ -11,7 +14,6 @@
 }
 .closing-scope {
   padding-block: var(--space-12);
-  border-block-end: 1px solid var(--border-divider);
 }
 .closing-scope label,
 .closing-filters label {
@@ -35,10 +37,10 @@
 }
 .closing-note {
   color: var(--text-muted);
-  margin-block: var(--space-16);
+  margin-block: 0;
 }
 .closing-filter-panel {
-  margin-block: var(--space-16);
+  margin-block: 0;
 }
 .closing-filters {
   padding-block: var(--space-12);
@@ -57,7 +59,7 @@
 }
 .kpi-strip.closing-counts {
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  margin-block: var(--space-16);
+  margin-block: 0;
 }
 @media (max-width: 1023px) {
   .kpi-strip.closing-counts {
@@ -99,7 +101,7 @@
   color: var(--c-link);
   text-decoration: underline;
   padding: 0;
-  min-block-size: 36px;
+  min-block-size: var(--control-h);
 }
 .closing-days {
   display: grid;
@@ -115,6 +117,7 @@
   padding: var(--space-8);
   border: 1px solid var(--border-divider);
   white-space: normal;
+  border-radius: var(--radius-sm);
 }
 .closing-days strong {
   font-size: var(--text-16);
@@ -130,6 +133,9 @@
   border: 1px solid var(--border-container);
   background: var(--surface-base);
   overflow: auto;
+  box-shadow: var(--elev-3);
+  border-start-start-radius: var(--radius-lg);
+  border-end-start-radius: var(--radius-lg);
 }
 .closing-detail p,
 .closing-detail dd {
@@ -170,12 +176,16 @@
     min-block-size: 60px;
     flex-direction: row;
     justify-content: space-between;
+    border-radius: var(--radius-sm);
   }
   .closing-calendar-offset {
     display: none !important;
   }
   .closing-detail {
-    padding: var(--space-16);
+    padding: var(--space-24);
+    box-shadow: var(--elev-3);
+    border-start-start-radius: var(--radius-lg);
+    border-end-start-radius: var(--radius-lg);
   }
   .closing-detail dl {
     grid-template-columns: 1fr;
@@ -260,5 +270,18 @@
   .closing-list table.closing-rows [data-cell] > small + small::before,
   .closing-list table.closing-rows [data-cell="blocker"] > small::before {
     content: " · ";
+  }
+}
+.closing-screen > :is(.closing-scope, .closing-filter-panel, section.closing-list, .closing-scenarios, section.section-rule) {
+  margin: 0;
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+@media (max-width: 767px) {
+  .closing-screen > :is(.closing-scope, .closing-filter-panel, section.closing-list, .closing-scenarios, section.section-rule) {
+    padding: var(--space-16);
   }
 }

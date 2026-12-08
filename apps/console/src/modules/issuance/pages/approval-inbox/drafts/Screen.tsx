@@ -24,7 +24,7 @@ export default function DraftScreen({locale:l,onState,onDirty}:{locale:Locale;on
  function refresh(){if(!discard())return;setPages([""]);setLines([""]);void store?.list();}
  function move(after:string,back=false){if(!page||!discard())return;setPages(back?pages.slice(0,-1):[...pages,after]);setLines([""]);void store?.list(after,after?page.snapshot:"");}
  function linePage(after:string,back=false){if(!draft||!discard())return;setLines(back?lines.slice(0,-1):[...lines,after]);void store?.open(draft.draft,after,after?draft.snapshot:"");}
- return <section className="b09-drafts" aria-label={t(l,"Issuance drafts","발행 초안","مسودات الإصدار")}>
+ return <section className="b09-drafts" data-layout="containers" aria-label={t(l,"Issuance drafts","발행 초안","مسودات الإصدار")}>
   <header><h2>{t(l,"Issuance drafts","발행 초안","مسودات الإصدار")}</h2><p>{t(l,"Retained drafts and their latest review. This is not a complete decision history. Draft approval does not issue or deliver a document.","보관된 초안과 마지막 검토를 표시합니다. 전체 결정 이력은 아닙니다. 초안 승인은 문서 발행이나 전달을 수행하지 않습니다.","المسودات المحفوظة وآخر مراجعة لها. هذا ليس سجلًا كاملًا للقرارات. اعتماد المسودة لا يُصدر المستند ولا يسلّمه.")}</p><p>{t(l,"These are synthetic records. Historical approval does not establish current issuance eligibility.","합성 기록입니다. 과거 승인은 현재 발행 요건 충족을 보장하지 않습니다.","هذه سجلات اصطناعية. الاعتماد السابق لا يثبت أهلية الإصدار الحالية.")}</p><button onClick={refresh} disabled={!store||state.list.loading}>{t(l,"Refresh","새로 조회","تحديث")}</button></header>
   <DraftOutcomes locale={l} binding={binding} onInspect={inspect}/>
   <DraftFeedback locale={l} error={binding.error??state.list.error} loading={state.list.loading}/>

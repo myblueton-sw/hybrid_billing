@@ -50,7 +50,7 @@ function Row({ c, node, depth, path, first }: { c: TreeContext; node: OrgTreeNod
       <div className={"o01-row" + (c.selected === node.id ? " live-selected" : "")} style={{ ["--o01-indent" as string]: `${Math.min(depth, 4) * 24}px` }}>
         {openable ? (
           <button type="button" className="o01-toggle" aria-expanded={open} aria-controls={open ? under : undefined} aria-label={open ? o.collapse(l, name) : o.expand(l, name)} onClick={() => setOpen((v) => !v)}>
-            <span aria-hidden="true">{open ? "▼" : "▶"}</span>
+            <span className="o01-chevron" aria-hidden="true" />
           </button>
         ) : <span className="o01-toggle-space" aria-hidden="true" />}
         <button type="button" className={"live-open o01-name" + (node.kind === "legal_entity" ? " o01-strong" : "")} data-id={node.id} aria-current={c.selected === node.id ? "true" : undefined} onClick={() => c.onSelect(node)}>

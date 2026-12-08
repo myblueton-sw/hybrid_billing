@@ -38,8 +38,8 @@
 .vm-service h2,
 .planning-main .vm-service h2 {
   margin: 0;
-  font-size: var(--text-24);
-  line-height: var(--text-24-lh);
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
   font-weight: var(--weight-strong);
 }
 .vm-service .vm-panel > h2,
@@ -394,4 +394,30 @@
 .vm-server-text {
   max-inline-size: 72ch;
   overflow-wrap: anywhere;
+}
+.vm-service:has(> .vm-tabs) .vm-panel:not(.vm-panel .vm-panel) {
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+.vm-service .vm-tag {
+  padding: 0 var(--space-8);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-fg);
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+  font-weight: var(--weight-strong);
+}
+.vm-service .vm-facts dt {
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+}
+@media (max-width: 767px) {
+  .vm-service:has(> .vm-tabs) .vm-panel:not(.vm-panel .vm-panel) {
+    padding-inline: var(--space-16);
+  }
 }

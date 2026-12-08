@@ -45,7 +45,7 @@ export default function Handoffs(props: Props) {
   const [, onReview] = useScreenState(props, "I03", { purpose });
   return (
     <div
-      className="fin-screen fin-handoffs"
+      className="fin-screen fin-handoffs" data-layout="containers"
       dir={l === "ar" ? "rtl" : "ltr"}
       data-finance-screen="I03"
       data-view={view}

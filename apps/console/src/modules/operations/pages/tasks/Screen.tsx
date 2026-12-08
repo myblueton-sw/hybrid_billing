@@ -10,6 +10,7 @@ import {
   refInput,
   useReview,
 } from "../../../../shared/domain-screen-ui/work/ui";
+import "../../work.css";
 const publicFields = {
   document: ["공개 문서", "Public document", "المستند العام"],
   inquiry: ["내 문의", "My inquiry", "استفساري"],
@@ -53,7 +54,7 @@ export default function Inbox(p: Props) {
   return (
     <>
       <Boundary l={l} />
-      <div className="work-columns inbox-columns">
+      <div className="work-columns inbox-columns" data-layout="containers">
         <Panel
           title={text(
             l,
@@ -104,6 +105,7 @@ export default function Inbox(p: Props) {
               >
                 <input
                   type="month"
+                  data-empty={period ? undefined : ""}
                   value={period}
                   onChange={(e) => setPeriod(e.target.value)}
                 />

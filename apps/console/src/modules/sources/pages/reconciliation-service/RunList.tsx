@@ -3,6 +3,10 @@ import type { Locale } from "../../../../shared/types";
 import type { RunList as Runs, RunRow } from "./api";
 import { rc, stateText, verdictText } from "./copy";
 import { Code, CodeLine, Stamp } from "./parts";
+import { StatusBadge, type BadgeTone } from "../../../../shared/controls/StatusBadge";
+
+const stateTone: Record<string, BadgeTone> = { open: "info", closed: "neutral", voided: "warning" };
+const verdictTone: Record<string, BadgeTone> = { explained: "success", unexplained: "warning" };
 
 export function RunTable({ l, list, selected, onSelect, hint }: { l: Locale; list: Runs; selected: string; onSelect: (run: string) => void; hint?: ReactNode }) {
   if (list.rows.length === 0) return <p className="rs-empty" data-review-item="S06:recon:state:list-empty">{list.after === 0 ? rc(l, "empty") : rc(l, "noRows")}</p>;
@@ -38,8 +42,8 @@ function Row({ l, r, current, onSelect }: { l: Locale; r: RunRow; current: boole
       <td data-label={rc(l, "colDocument")}>
         <span className="rs-doc"><CodeLine v={r.issuer} /><CodeLine v={r.account} /><CodeLine v={r.document} /><span className="rs-code-line"><Code v={"r" + r.revision} /> · <Code v={r.currency} /></span></span>
       </td>
-      <td data-label={rc(l, "colState")} className="rs-full-only">{state}</td>
-      <td data-label={rc(l, "colVerdict")} className="rs-full-only">{verdict}</td>
+      <td data-label={rc(l, "colState")} className="rs-full-only"><StatusBadge tone={r.evicted ? "warning" : stateTone[r.state] ?? "neutral"}>{state}</StatusBadge></td>
+      <td data-label={rc(l, "colVerdict")} className="rs-full-only">{r.verdict ? <><StatusBadge tone={verdictTone[r.verdict] ?? "neutral"}>{verdictText(l, r.verdict)}</StatusBadge> <Code v={r.verdict} /></> : verdict}</td>
       <td data-label={rc(l, "colSuperseded")} className="rs-full-only">{r.superseded ? rc(l, "yes") : rc(l, "no")}</td>
       <td data-label={rc(l, "colChanged")} className="rs-full-only rs-nowrap"><Stamp l={l} at={r.changed} /></td>
     </tr>

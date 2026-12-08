@@ -1,0 +1,19 @@
+#content [data-security-phase="live"]:is([data-security-screen="M02"], [data-security-screen="M03"], [data-security-screen="M04"], [data-security-screen="M05"]) .live-users > :is(section.live-list, section.live-unavailable, aside.live-panel, .live-error),
+#content [data-security-phase="live"]:is([data-security-screen="M02"], [data-security-screen="M03"], [data-security-screen="M04"], [data-security-screen="M05"]) .live-users > .live-list.live-sections > :is(section, details, .live-error),
+#content [data-security-phase="live"]:is([data-security-screen="M02"], [data-security-screen="M03"], [data-security-screen="M04"], [data-security-screen="M05"]) .live-users > .live-list.live-sections > div.live-sections > section,
+#content [data-security-phase="live"][data-security-screen="M03"] > nav.authority-areas {
+  margin: 0;
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+  min-inline-size: 0;
+}
+#content [data-security-phase="live"][data-security-screen="M03"] > nav.authority-areas {
+  margin-block-end: var(--container-gap);
+}
+#content [data-security-phase="live"]:is([data-security-screen="M02"], [data-security-screen="M03"], [data-security-screen="M04"], [data-security-screen="M05"]) .live-users > .live-list.live-sections,
+#content [data-security-phase="live"]:is([data-security-screen="M02"], [data-security-screen="M03"], [data-security-screen="M04"], [data-security-screen="M05"]) .live-users > .live-list.live-sections > div.live-sections {
+  gap: var(--container-gap);
+}

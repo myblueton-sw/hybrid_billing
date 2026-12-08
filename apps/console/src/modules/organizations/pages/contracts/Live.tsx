@@ -183,14 +183,14 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
 
   if (denied) {
     return (
-      <div className="o03-live live-users">
+      <div className="o03-live live-users" data-layout="containers">
         <Denied l={l} id="o03-denied" target={screenLocal(l, screenTitles.O03)} wholePage error={loadError} onRecheck={() => void reloadAll()} />
       </div>
     );
   }
   if (signedOut) {
     return (
-      <div className="o03-live">
+      <div className="o03-live" data-layout="containers">
         <div className="live-error" role="alert">
           <h2>{k.sessionEnded(l)}</h2>
           <button type="button" className="live-secondary" onClick={() => { forget(); onSignOut(); }}>{k.signInAgain(l)}</button>
@@ -242,7 +242,7 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
   );
 
   return (
-    <div className="o03-live" data-live={view}>
+    <div className="o03-live" data-layout="containers" data-live={view}>
       <div className="o03-scope">
         <OnField l={l} value={on || page?.today || ""} valid={onValid} onChange={(v) => onParams({ on: v || null })} />
         <dl className="o03-scope-facts">

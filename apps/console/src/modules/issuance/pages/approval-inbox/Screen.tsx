@@ -240,7 +240,7 @@ function ApprovalScreen({
             );
   return (
     <div
-      className="b09-screen"
+      className="b09-screen" data-layout="containers"
       data-b09-state={phase}
       data-b09-view={view}
       data-b09-selected={selected?.id ?? ""}
@@ -267,7 +267,7 @@ function ApprovalScreen({
       </DataNote>
       {phase !== "unconnected" && view !== "delegation" && !denied && (
         <form
-          className="b09-toolbar"
+          className="b09-toolbar filter-toolbar"
           onSubmit={(e) => {
             e.preventDefault();
             scope("q", search);
@@ -327,7 +327,7 @@ function ApprovalScreen({
         </form>
       )}
       {!denied && (
-      <p ref={status} tabIndex={-1} role="status" className="b09-meta">
+      <p ref={status} tabIndex={-1} role="status" className="b09-meta attach-row">
         {phase === "loading"
           ? t(
               l,

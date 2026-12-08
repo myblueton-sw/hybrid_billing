@@ -487,13 +487,17 @@
   border-radius: var(--radius-md);
   box-shadow: var(--elev-1);
 }
-.planning-main > #content:has(> .overview-dashboard),
-.planning-main > #content:has(.b08-screen, .m01-live, .nz-live, .cloud-area > .cloud-rest),
+.planning-main > #content:has([data-layout="containers"]),
 .planning-main > #content:empty {
   padding: 0;
   background: none;
   border: 0;
   box-shadow: none;
+}
+#content [data-layout="containers"] h2:not(dialog *) {
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+  font-weight: var(--weight-strong);
 }
 .shell-grid {
   --span: 12;

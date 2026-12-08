@@ -368,7 +368,7 @@ export default function CloudConnections({ l, route, params, onState, existing }
         )}
       </div>
       <LiveRegion message={live} />
-      {!selected && <div className="section-rule cloud-rest">{existing(merged)}</div>}
+      {!selected && <div className="section-rule cloud-rest" data-layout="containers">{existing(merged)}</div>}
     </div>
   );
 }

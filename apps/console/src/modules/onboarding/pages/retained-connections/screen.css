@@ -17,7 +17,6 @@
   margin-block: 0;
 }
 #content .retained-connections-screen h2 {
-  font-size: var(--text-20);
   overflow-wrap: anywhere;
 }
 .retained-connections-screen h3 {
@@ -456,5 +455,33 @@
     .retained-connection-table
     :is(th, td):nth-child(7) {
     inline-size: 8%;
+  }
+}
+#content > .retained-connections-screen,
+#content > .retained-connections-screen .retained-connection-workspace {
+  gap: var(--container-gap);
+}
+#content > .retained-connections-screen > .retained-connection-context,
+#content > .retained-connections-screen .retained-connection-list-area,
+#content > .retained-connections-screen .retained-connection-detail {
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+.retained-connections-screen .retained-connection-filter label {
+  max-inline-size: 360px;
+}
+.retained-connections-screen .retained-connection-filter input {
+  block-size: var(--control-h);
+  padding-block: 0;
+  border-radius: var(--radius-sm);
+}
+@media (max-width: 767px) {
+  #content > .retained-connections-screen > .retained-connection-context,
+  #content > .retained-connections-screen .retained-connection-list-area,
+  #content > .retained-connections-screen .retained-connection-detail {
+    padding-inline: var(--space-16);
   }
 }

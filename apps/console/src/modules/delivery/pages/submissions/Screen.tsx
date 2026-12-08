@@ -61,7 +61,7 @@ export default function Submissions(props: Props) {
   const [, onReview] = useScreenState(props, "I02", { basis, measure });
   return (
     <div
-      className="fin-screen fin-submissions"
+      className="fin-screen fin-submissions" data-layout="containers"
       dir={l === "ar" ? "rtl" : "ltr"}
       data-finance-screen="I02"
       data-view={view}

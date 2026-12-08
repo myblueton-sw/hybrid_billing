@@ -533,3 +533,96 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.planning-main .b11-screen {
+  gap: var(--container-gap);
+}
+#content .b11-screen h2 {
+  margin-block-end: var(--space-12);
+}
+.b11-screen > :is(.b11-toolbar, .b11-unconnected, .b11-error, .b11-empty, section),
+.b11-screen .b11-workspace > :is(.b11-inbox, .b11-desktop-detail),
+.b11-screen .b11-full-table {
+  margin: 0;
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+.b11-screen > .b11-toolbar {
+  grid-template-columns: minmax(240px, 360px) auto auto;
+  justify-content: start;
+  align-items: start;
+}
+.b11-screen > .b11-toolbar > label {
+  gap: var(--space-4);
+}
+.b11-screen > .b11-toolbar > button {
+  margin-block-start: calc(var(--text-14) * var(--text-14-lh) + var(--space-4));
+}
+.b11-screen :is(input, select) {
+  block-size: var(--control-h);
+  padding-block: 0;
+}
+.b11-screen button,
+.b11-screen .b11-actions > a {
+  padding-block: 0;
+  padding-inline: var(--space-16);
+  font-weight: var(--weight-strong);
+}
+.b11-screen .b11-actions > a {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.b11-screen .b11-request-list > li > button {
+  padding-block: var(--space-12);
+  font-weight: var(--weight-regular);
+}
+.b11-screen > .b11-meta {
+  margin: 0;
+}
+.b11-screen .b11-workspace {
+  gap: var(--container-gap);
+}
+.b11-screen .b11-desktop-detail {
+  position: sticky;
+  inset-block-start: calc(var(--topbar-h) + var(--space-16));
+}
+.b11-screen > :is(.b11-unconnected, .b11-empty) {
+  display: grid;
+  justify-items: start;
+  min-block-size: 0;
+  padding: var(--space-16) var(--space-20);
+  text-align: start;
+}
+.b11-screen > :is(.b11-unconnected, .b11-empty) > p {
+  max-inline-size: 72ch;
+  color: var(--text-muted);
+}
+.b11-screen > :is(.b11-unconnected, .b11-empty) .b11-actions {
+  justify-content: start;
+}
+.b11-screen .b11-pager {
+  margin-block: var(--space-12) 0;
+}
+.b11-screen .b11-pager + .b11-full-table,
+.b11-screen .b11-workspace + .b11-full-table {
+  margin-block-start: var(--space-12);
+}
+@media (max-width: 767px) {
+  .b11-screen > .b11-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .b11-screen > .b11-toolbar > button {
+    margin-block-start: 0;
+  }
+  .b11-screen > :is(.b11-toolbar, .b11-unconnected, .b11-error, .b11-empty, section),
+  .b11-screen .b11-workspace > .b11-inbox,
+  .b11-screen .b11-full-table {
+    padding-inline: var(--space-16);
+  }
+  .b11-screen > :is(.b11-unconnected, .b11-empty) {
+    padding: var(--space-24) var(--space-16);
+  }
+}

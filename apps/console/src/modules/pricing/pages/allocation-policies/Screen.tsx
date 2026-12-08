@@ -337,7 +337,7 @@ export default function Screen({
     )?.[source.data.selection.basis];
   return (
     <div
-      className="allocation-screen"
+      className="allocation-screen" data-layout="containers"
       onKeyDown={(event) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;
         const target = event.target;

@@ -1,0 +1,180 @@
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--container-gap);
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > * {
+  margin-block: 0;
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > :is(.p01-scope, .p02-scope, .p03-scope, .p04-scope, .p05-scope),
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > :is(section, .live-table, .table-wrap, .p05-frame, .live-error, .p01-status, .p04-tenant, .pv-live),
+#content .p05-live > :is(.p05-split, .p05-gate-row) > :is(div, section) {
+  margin: 0;
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+  min-inline-size: 0;
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > :is(.p01-scope, .p02-scope, .p03-scope, .p04-scope, .p05-scope) {
+  align-items: center;
+  padding-block: var(--space-12);
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > * > :is(.p01-scope-facts, .p02-scope-facts, .p03-scope-facts, .p04-scope-facts, .p05-scope-facts) {
+  margin-inline: 0 auto;
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > * > :is(.p01-scope-facts, .p02-scope-facts, .p03-scope-facts, .p04-scope-facts, .p05-scope-facts) dt {
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+  font-weight: var(--weight-strong);
+  color: var(--text-muted);
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > * > :is(.p01-scope-facts, .p02-scope-facts, .p03-scope-facts, .p04-scope-facts, .p05-scope-facts) dd {
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > :is(.live-table, .table-wrap) {
+  padding: 0;
+  overflow-x: auto;
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > :is(.live-table, .table-wrap) table {
+  margin: 0;
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > :is(.live-table, .table-wrap) tbody tr:last-child > :is(td, th) {
+  border-block-end: 0;
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > :is(.live-note-rule, .service-status, .p05-notice) {
+  max-inline-size: none;
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > :is(.live-toolbar, h2) {
+  margin-block-start: var(--space-8);
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > :is(.live-toolbar, h2),
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > .live-toolbar h2 {
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+  font-weight: var(--weight-strong);
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > section > h3:first-child,
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > .p01-status > section > h3:first-child,
+#content .p05-live > .p05-split > * > h3:first-child {
+  margin: 0 0 var(--space-12);
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+  font-weight: var(--weight-strong);
+}
+#content .p01-live > .p01-status {
+  gap: var(--container-gap);
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+#content .p01-live > .p01-status > section {
+  margin: 0;
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) :is(.p01-tag, .p02-tag, .p03-tag, .p04-tag, .p05-tag) {
+  padding-inline: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-fg);
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+  font-weight: var(--weight-strong);
+}
+#content .p05-live > :is(.p05-split, .p05-gate-row) {
+  gap: var(--container-gap);
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > section > h4:first-child,
+#content .p04-live > .pv-live :is(h2, h3) {
+  margin: 0 0 var(--space-12);
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+  font-weight: var(--weight-strong);
+}
+#content .p04-live > .pv-live > * {
+  border-block-start: 0;
+  margin-block-start: 0;
+  padding-block-start: 0;
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > :is(.live-note-rule, .service-status) {
+  padding: var(--space-12) var(--space-16);
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) .live-table tbody :is(td, th) {
+  border-block-end: 1px solid var(--border-divider);
+}
+#content .ops-screen > .p06-band {
+  margin-block: 0 var(--container-gap);
+  padding: var(--space-12) var(--space-16);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--int-fill);
+}
+#content .ops-screen > .p06-band p {
+  margin: var(--space-4) 0 0;
+}
+#content :is(.p06-grid, .p07-grid, .p07-live) {
+  gap: var(--container-gap);
+}
+#content :is(.p06-grid, .p07-grid, .p07-live) > * > .ops-panel,
+#content .p07-live > div:first-child {
+  margin: 0 0 var(--container-gap);
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+#content .p07-live > div:first-child .ops-panel {
+  margin: var(--space-16) 0 0;
+  padding: var(--space-16) 0 0;
+  border: 0;
+  border-block-start: 1px solid var(--border-divider);
+  border-radius: 0;
+  box-shadow: none;
+}
+#content :is(.p06-grid, .p07-grid, .p07-live) h2 {
+  margin-block-end: var(--space-12);
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > section > :is(.table-wrap, .live-table),
+#content .p05-live > .p05-split > .p05-list > :is(.table-wrap, .live-table) {
+  margin-inline: calc(-1 * var(--space-20));
+  border: 0;
+  border-block-start: 1px solid var(--border-divider);
+  border-radius: 0;
+  box-shadow: none;
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > section > :is(.table-wrap, .live-table):last-child,
+#content .p05-live > .p05-split > .p05-list > :is(.table-wrap, .live-table):last-child {
+  margin-block-end: calc(-1 * var(--space-16));
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > section > :is(.table-wrap, .live-table) :is(td, th):first-child,
+#content .p05-live > .p05-split > .p05-list > :is(.table-wrap, .live-table) :is(td, th):first-child {
+  padding-inline-start: var(--space-20);
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > section > :is(.table-wrap, .live-table) :is(td, th):last-child,
+#content .p05-live > .p05-split > .p05-list > :is(.table-wrap, .live-table) :is(td, th):last-child {
+  padding-inline-end: var(--space-20);
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > section > :is(.table-wrap, .live-table) tbody tr:last-child > :is(td, th) {
+  border-block-end: 0;
+}
+#content .p01-live > .p01-scope > .p01-scope-title {
+  flex: 1 0 100%;
+  margin: 0 calc(-1 * var(--space-20));
+  padding: 0 var(--space-20) var(--space-12);
+  border-block-end: 1px solid var(--border-divider);
+}
+@media (max-width: 767px) {
+  #content .p01-live > .p01-scope > .p01-scope-title {
+    margin-inline: calc(-1 * var(--space-16));
+    padding-inline: var(--space-16);
+  }
+}

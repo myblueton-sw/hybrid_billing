@@ -1,7 +1,7 @@
 .cust-live {
   display: flex;
   flex-direction: column;
-  gap: var(--space-section);
+  gap: var(--container-gap);
   inline-size: 100%;
 }
 .cust-live > .section-rule {
@@ -92,4 +92,20 @@
 }
 .cust-form .cust-id {
   font-family: var(--hb-font-mono);
+}
+.cust-live > :is(section, .section-rule) {
+  margin: 0;
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+@media (max-width: 767px) {
+  .cust-live > :is(section, .section-rule) {
+    padding: var(--space-16);
+  }
+}
+.cust-intro > :last-child {
+  margin-block-end: 0;
 }

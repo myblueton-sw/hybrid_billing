@@ -628,3 +628,63 @@
     margin-inline-start: 0;
   }
 }
+.collected-source {
+  gap: var(--container-gap);
+}
+.collected-source > :is(.collected-toolbar, .collected-scope, .collected-account, .collected-list, .collected-detail, .collected-unavailable, section) {
+  margin: 0;
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+.collected-source > .collected-list {
+  display: grid;
+  gap: var(--space-12);
+  min-inline-size: 0;
+}
+.collected-source > .collected-list > p {
+  margin: 0;
+}
+.collected-source .collected-toolbar label {
+  font-weight: var(--weight-strong);
+}
+.collected-source .collected-toolbar a {
+  min-block-size: var(--control-h);
+  padding: 0 var(--space-16);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-sm);
+  background: var(--surface-base);
+  color: var(--text-body);
+  font-weight: var(--weight-strong);
+  text-decoration: none;
+}
+.collected-source .collected-toolbar a:hover {
+  background: var(--n-page);
+  border-color: var(--n-border-control-hover);
+}
+.collected-source > .collected-list .collected-table {
+  margin-inline: calc(var(--space-20) * -1);
+  border-block-start: 1px solid var(--border-divider);
+}
+.collected-source > .collected-list .collected-table :is(th, td):first-child {
+  padding-inline-start: var(--space-20);
+}
+.collected-source > .collected-list .collected-table :is(th, td):last-child {
+  padding-inline-end: var(--space-20);
+}
+.collected-source .collected-provenance {
+  padding-inline: var(--space-4);
+}
+@media (max-width: 767px) {
+  .collected-source > :is(.collected-toolbar, .collected-scope, .collected-account, .collected-list, .collected-detail, .collected-unavailable, section) {
+    padding-inline: var(--space-16);
+  }
+  .collected-source > .collected-list .collected-table {
+    margin-inline: calc(var(--space-16) * -1);
+  }
+  .collected-source > .collected-list .collected-table :is(th, td):first-child {
+    padding-inline-start: var(--space-16);
+  }
+}

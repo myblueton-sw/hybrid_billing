@@ -190,7 +190,7 @@ export default function Screen({
             );
   return (
     <section
-      className="b10-screen"
+      className="b10-screen" data-layout="containers"
       data-b10-state={phase}
       data-b10-view={view}
       data-b10-selected={selected?.id ?? ""}

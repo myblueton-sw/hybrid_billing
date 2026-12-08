@@ -42,6 +42,7 @@ import { RotateControl } from "./RotateControl";
 import { issueExec } from "./issue-send";
 import { r } from "./rotate-copy";
 import "../users/live.css";
+import "../../screen-ui/console-stack.css";
 import "../../../../shared/list/list-pattern.css";
 import "./service-accounts.css";
 export { Reveal } from "./Reveal";

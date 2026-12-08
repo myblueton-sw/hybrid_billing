@@ -124,7 +124,7 @@ export default function Disclosure(props: Props) {
   );
   return (
     <div
-      className="fin-screen fin-disclosure"
+      className="fin-screen fin-disclosure" data-layout="containers"
       dir={l === "ar" ? "rtl" : "ltr"}
       data-finance-screen="I04"
       data-view={view}

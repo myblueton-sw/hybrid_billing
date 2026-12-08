@@ -1,4 +1,5 @@
 import { useState } from "react";
+import "../../assistant.css";
 import { text, type Props } from "../../../../shared/domain-screen-ui/work/contracts";
 import {
   Boundary,
@@ -88,6 +89,7 @@ export default function Assistant(p: Props) {
                   <input
                     type="month"
                     required
+                    data-empty={period ? undefined : ""}
                     value={period}
                     onChange={(e) => {
                       setPeriod(e.target.value);

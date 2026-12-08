@@ -48,7 +48,7 @@ function requestKey(params: URLSearchParams) {
 }
 function Unidentified({ locale: l, data: d }: { locale: Locale; data: Data }) {
   return (
-    <details className="b06-unidentified">
+    <details className="b06-unidentified attach-row">
       <summary>
         {t(
           l,
@@ -433,7 +433,7 @@ export default function Screen({
       : undefined;
   return (
     <div
-      className="b06-screen"
+      className="b06-screen" data-layout="containers"
       data-b06-state={statusName}
       data-b06-view={view}
       data-b06-query={current?.queryHash ?? data?.snapshot ?? ""}
@@ -454,7 +454,7 @@ export default function Screen({
       }}
     >
       <form
-        className="b06-toolbar"
+        className="b06-toolbar filter-toolbar"
         onSubmit={(e) => {
           e.preventDefault();
           scope("q", search);
@@ -523,7 +523,7 @@ export default function Screen({
       ) : isDenied(current?.error) ? (
         <Denied l={l} target={screenLocal(l, screenTitles.B06)} />
       ) : current?.error ? (
-        <section role="alert" className="b06-error">
+        <section role="alert" className="b06-error state-error">
           <h2>
             {denied
               ? t(
@@ -761,7 +761,7 @@ export default function Screen({
           <p
             role="status"
             aria-live="polite"
-            className="b06-meta"
+            className="b06-meta attach-row"
             ref={status}
             tabIndex={-1}
           >

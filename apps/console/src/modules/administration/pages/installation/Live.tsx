@@ -19,6 +19,7 @@ import { Code, Known, ltr } from "./live-format";
 import { PlanView, now } from "./LivePlan";
 import "../../../../shared/domain-screen-ui/work/screen.css";
 import "../../../identity/pages/users/live.css";
+import "../../console-stack.css";
 import "./live.css";
 
 type Props = {
@@ -110,14 +111,14 @@ export default function LiveInstallation({ locale: l, view: rawView, params, ses
 
   if (denied) {
     return (
-      <div className="p01-live">
+      <div className="p01-live" data-layout="containers">
         <Denied l={l} id="p01-denied" target={screenLocal(l, screenTitles.P01)} wholePage error={loadError} onRecheck={() => load(true).then((ok) => { if (!ok) return; loadDenied.current = false; setDenied(false); })} />
       </div>
     );
   }
   if (signedOut) {
     return (
-      <div className="p01-live">
+      <div className="p01-live" data-layout="containers">
         <div className="live-error" role="alert">
           <h2>{k.sessionEnded(l)}</h2>
           {loadError != null && <ErrorDiagnostics l={l} error={loadError} />}
@@ -141,10 +142,11 @@ export default function LiveInstallation({ locale: l, view: rawView, params, ses
     : null;
 
   return (
-    <div className="p01-live" data-live={view} aria-busy={busy || undefined}>
+    <div className="p01-live" data-layout="containers" data-live={view} aria-busy={busy || undefined}>
       <p className="visually-hidden p01-read-status" role="status" aria-live="polite">{readComplete ? sc.dataReloaded(l) : ""}</p>
         <CommandDiagnostics l={l} detail={terminalDetail ?? detail} />
       <div className="p01-scope">
+        <h2 id="p01-view-title" className="p01-scope-title" tabIndex={-1}>{k.viewTitle(l, view)}</h2>
         <dl className="p01-scope-facts">
           <div>
             <dt>{k.site(l)}</dt>
@@ -166,7 +168,6 @@ export default function LiveInstallation({ locale: l, view: rawView, params, ses
         </div>
       )}
       {status === "error" && page && <p id="p01-stale" className="live-note-rule" role="status">{diagnosticCopy.stale(l)}</p>}
-      <div className="live-toolbar"><h2 id="p01-view-title" tabIndex={-1}>{k.viewTitle(l, view)}</h2></div>
       {status === "loading" && !page && <p className="live-meta" role="status">{k.loading(l)}</p>}
       {page && page.state === "not_configured" && (
         <section className="live-note-rule p01-empty-site"><h2>{k.notConfigured(l)}</h2></section>

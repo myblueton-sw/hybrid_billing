@@ -27,6 +27,7 @@ import { LoadView } from "./LiveLoad";
 import { DecisionsView } from "./LiveDecisions";
 import "../../../../shared/domain-screen-ui/work/screen.css";
 import "../../../identity/pages/users/live.css";
+import "../../console-stack.css";
 import "./live.css";
 
 type Props = {
@@ -388,7 +389,7 @@ export default function LiveReleaseEvidence({ locale: l, view: rawView, params, 
 
   if (access === "revoked" || (access === "denied" && revokedNow())) {
     return (
-      <div className="p05-live" ref={root} aria-busy={busy || undefined}>
+      <div className="p05-live" data-layout="containers" ref={root} aria-busy={busy || undefined}>
         <Denied l={l} id="p05-revoked" target={screenLocal(l, screenTitles.P05)} error={failure?.error} onRecheck={() => void load(true)} />
         <p className="p05-revoked" role="status">{k.revoked(l)}</p>
       </div>
@@ -396,14 +397,14 @@ export default function LiveReleaseEvidence({ locale: l, view: rawView, params, 
   }
   if (access === "denied") {
     return (
-      <div className="p05-live" ref={root} aria-busy={busy || undefined}>
+      <div className="p05-live" data-layout="containers" ref={root} aria-busy={busy || undefined}>
         <Denied l={l} id="p05-denied" target={screenLocal(l, screenTitles.P05)} error={failure?.error} onRecheck={() => void load(true)} />
       </div>
     );
   }
   if (signedOut) {
     return (
-      <div className="p05-live" ref={root}>
+      <div className="p05-live" data-layout="containers" ref={root}>
         <div className="live-error" role="alert">
           <h2>{k.sessionEnded(l)}</h2>
           {failure && <ErrorDiagnostics l={l} error={failure.error} />}
@@ -431,7 +432,7 @@ export default function LiveReleaseEvidence({ locale: l, view: rawView, params, 
   const step = mode === "step" && !!detailKey;
 
   return (
-    <div className="p05-live" data-live={view} data-mode={mode} ref={root} aria-busy={busy || undefined}>
+    <div className="p05-live" data-layout="containers" data-live={view} data-mode={mode} ref={root} aria-busy={busy || undefined}>
       <p className="visually-hidden p05-read-status" role="status" aria-live="polite">{readComplete ? sc.dataReloaded(l) : ""}</p>
         <CommandDiagnostics l={l} detail={terminalDetail ?? detail} />
       {scopeBar}
@@ -470,7 +471,7 @@ export default function LiveReleaseEvidence({ locale: l, view: rawView, params, 
           ))}
         </div>
       )}
-      <h2 id="p05-view-title" className="p05-view-title" tabIndex={-1}>{k.viewTitle(l, view)}</h2>
+      {!(shared && view === "matrix" && !(mode === "step" && (shared.page.matrix.paths.rows ?? []).some((p) => p.id === selection.path))) && <h2 id="p05-view-title" className="p05-view-title" tabIndex={-1}>{k.viewTitle(l, view)}</h2>}
       {status === "loading" && !page && <p className="p05-loading" role="status">{k.loading(l)}</p>}
       {page && page.state === "not_configured" && <p className="p05-site">{k.notConfigured(l)}</p>}
       {page && !configured && page.state !== "not_configured" && (

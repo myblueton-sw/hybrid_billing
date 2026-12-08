@@ -234,7 +234,7 @@ export default function CollectedSource({
   );
   return (
     <div
-      className="collected-source"
+      className="collected-source" data-layout="containers"
       data-source-state={error ? "error" : data ? "loaded" : "loading"}
       data-source-query={key}
       data-source-view={view}
@@ -583,273 +583,275 @@ export default function CollectedSource({
             </section>
           ) : (
             <>
-              <header className="collected-list-header">
-                <div>
-                  <h2>
-                    {view === "usage"
-                      ? t(
-                          l,
-                          "Native quantities and prices",
-                          "원천 수량·단가",
-                          "الكميات والأسعار الأصلية",
-                        )
-                      : view === "fields"
+              <section className="collected-list">
+                <header className="collected-list-header">
+                  <div>
+                    <h2>
+                      {view === "usage"
                         ? t(
                             l,
-                            "Mapped source fields",
-                            "매핑된 원천 필드",
-                            "حقول المصدر المربوطة",
+                            "Native quantities and prices",
+                            "원천 수량·단가",
+                            "الكميات والأسعار الأصلية",
+                          )
+                        : view === "fields"
+                          ? t(
+                              l,
+                              "Mapped source fields",
+                              "매핑된 원천 필드",
+                              "حقول المصدر المربوطة",
+                            )
+                          : t(
+                              l,
+                              "Normalized cost details",
+                              "정규화 비용 명세",
+                              "تفاصيل التكلفة المطبّعة",
+                            )}
+                    </h2>
+                    <p>
+                      {view === "fields"
+                        ? t(
+                            l,
+                            "Columns are grouped by where each value comes from. The Missing values column counts, per row, how many of the 12 nullable source fields have no value. Select a row to see every field.",
+                            "열은 값의 출처별로 묶여 있습니다. 누락 값 열은 값이 없을 수 있는 원천 필드 12개 중 행마다 누락된 개수를 표시합니다. 행을 선택하면 모든 필드를 확인할 수 있습니다.",
+                            "الأعمدة مجمّعة حسب مصدر كل قيمة. يعرض عمود القيم المفقودة لكل صف عدد الحقول المفقودة من بين 12 حقلاً مصدرياً يمكن أن تخلو من قيمة. اختر صفاً لعرض كل الحقول.",
                           )
                         : t(
                             l,
-                            "Normalized cost details",
-                            "정규화 비용 명세",
-                            "تفاصيل التكلفة المطبّعة",
+                            "Complete selected-scope totals above · 25 rows per page.",
+                            "상단 합계는 전체 선택 범위 기준 · 페이지당 25행입니다.",
+                            "الإجماليات أعلاه للنطاق الكامل · 25 صفاً لكل صفحة.",
                           )}
-                  </h2>
-                  <p>
-                    {view === "fields"
-                      ? t(
-                          l,
-                          "Columns are grouped by where each value comes from. The Missing values column counts, per row, how many of the 12 nullable source fields have no value. Select a row to see every field.",
-                          "열은 값의 출처별로 묶여 있습니다. 누락 값 열은 값이 없을 수 있는 원천 필드 12개 중 행마다 누락된 개수를 표시합니다. 행을 선택하면 모든 필드를 확인할 수 있습니다.",
-                          "الأعمدة مجمّعة حسب مصدر كل قيمة. يعرض عمود القيم المفقودة لكل صف عدد الحقول المفقودة من بين 12 حقلاً مصدرياً يمكن أن تخلو من قيمة. اختر صفاً لعرض كل الحقول.",
-                        )
-                      : t(
-                          l,
-                          "Complete selected-scope totals above · 25 rows per page.",
-                          "상단 합계는 전체 선택 범위 기준 · 페이지당 25행입니다.",
-                          "الإجماليات أعلاه للنطاق الكامل · 25 صفاً لكل صفحة.",
-                        )}
-                  </p>
-                </div>
-                {pager}
-              </header>
-              {view === "fields" && (
-                <FieldReference l={l} versions={data.versions} />
-              )}
-              <p className="collected-scroll-hint">
-                {t(
-                  l,
-                  "Scroll the table horizontally to see all columns.",
-                  "표를 가로로 스크롤하면 모든 열을 확인할 수 있습니다.",
-                  "مرّر الجدول أفقياً لعرض كل الأعمدة.",
+                    </p>
+                  </div>
+                  {pager}
+                </header>
+                {view === "fields" && (
+                  <FieldReference l={l} versions={data.versions} />
                 )}
-              </p>
-              <div
-                className="collected-table"
-                role="region"
-                tabIndex={0}
-                aria-label={t(
-                  l,
-                  "Collected source table, horizontally scrollable",
-                  "수집 명세 표, 가로 스크롤",
-                  "جدول المصدر المجمع، قابل للتمرير أفقياً",
-                )}
-              >
-                {view === "fields" ? (
-                  <FieldsTable
-                    l={l}
-                    rows={data.rows}
-                    versions={data.versions}
-                    selectedId={row?.id}
-                    rowLabel={rowLabel}
-                    onInspect={inspect}
-                  />
-                ) : (
-                  <table>
-                    <thead>
-                      <tr>
-                        <th scope="col">
-                          {t(
-                            l,
-                            "Account / detail",
-                            "계정 / 상세",
-                            "الحساب / التفاصيل",
-                          )}
-                        </th>
-                        <th scope="col">
-                          {t(
-                            l,
-                            "Provider / service",
-                            "공급사 / 서비스",
-                            "المزود / الخدمة",
-                          )}
-                        </th>
-                        <th scope="col">
-                          {t(
-                            l,
-                            "Charge-start month",
-                            "과금 시작 월",
-                            "شهر بدء الرسوم",
-                          )}
-                        </th>
-                        {view === "usage" ? (
-                          <>
-                            <th scope="col">
-                              {t(
-                                l,
-                                "Consumed quantity / unit",
-                                "사용 수량 / 단위",
-                                "كمية الاستهلاك / الوحدة",
-                              )}
-                            </th>
-                            <th scope="col">
-                              {t(
-                                l,
-                                "Pricing quantity / unit",
-                                "요금 산정 수량 / 단위",
-                                "كمية التسعير / الوحدة",
-                              )}
-                            </th>
-                            <th scope="col">
-                              {t(
-                                l,
-                                "List unit price / pricing unit",
-                                "정가 단가 / 요금 산정 단위",
-                                "سعر القائمة / وحدة التسعير",
-                              )}
-                            </th>
-                            <th scope="col">
-                              {t(
-                                l,
-                                "Contracted unit price / pricing unit",
-                                "계약 단가 / 요금 산정 단위",
-                                "سعر العقد / وحدة التسعير",
-                              )}
-                            </th>
-                          </>
-                        ) : (
-                          <>
-                            <th scope="col">
-                              {t(
-                                l,
-                                "Billed cost",
-                                "청구 비용",
-                                "التكلفة المفوترة",
-                              )}
-                            </th>
-                            <th scope="col">
-                              {t(
-                                l,
-                                "Effective cost",
-                                "실효 비용",
-                                "التكلفة الفعلية",
-                              )}
-                            </th>
-                            <th scope="col">
-                              {t(
-                                l,
-                                "Consumed quantity / unit",
-                                "사용 수량 / 단위",
-                                "كمية الاستهلاك / الوحدة",
-                              )}
-                            </th>
-                          </>
-                        )}
-                        <th scope="col">
-                          {t(
-                            l,
-                            "Sample provenance / row ID",
-                            "샘플 출처 / 행 ID",
-                            "منشأ العينة / معرّف الصف",
-                          )}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.rows.map((r) => (
-                        <tr
-                          key={r.id}
-                          data-row-id={r.id}
-                          data-selected={row?.id === r.id || undefined}
-                        >
-                          <th scope="row">
-                            <button
-                              aria-label={rowLabel(r)}
-                              aria-expanded={row?.id === r.id}
-                              onClick={(event) =>
-                                inspect(r, event.currentTarget)
-                              }
-                            >
-                              <bdi>{r.billing_account}</bdi>
-                            </button>
-                            <small>
-                              {r.sub_account === null ? (
-                                none
-                              ) : (
-                                <bdi>{r.sub_account}</bdi>
-                              )}
-                            </small>
-                            {row?.id === r.id && (
-                              <small className="collected-selected">
-                                {selectedLabel(l)}
-                              </small>
+                <p className="collected-scroll-hint">
+                  {t(
+                    l,
+                    "Scroll the table horizontally to see all columns.",
+                    "표를 가로로 스크롤하면 모든 열을 확인할 수 있습니다.",
+                    "مرّر الجدول أفقياً لعرض كل الأعمدة.",
+                  )}
+                </p>
+                <div
+                  className="collected-table"
+                  role="region"
+                  tabIndex={0}
+                  aria-label={t(
+                    l,
+                    "Collected source table, horizontally scrollable",
+                    "수집 명세 표, 가로 스크롤",
+                    "جدول المصدر المجمع، قابل للتمرير أفقياً",
+                  )}
+                >
+                  {view === "fields" ? (
+                    <FieldsTable
+                      l={l}
+                      rows={data.rows}
+                      versions={data.versions}
+                      selectedId={row?.id}
+                      rowLabel={rowLabel}
+                      onInspect={inspect}
+                    />
+                  ) : (
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col">
+                            {t(
+                              l,
+                              "Account / detail",
+                              "계정 / 상세",
+                              "الحساب / التفاصيل",
                             )}
                           </th>
-                          <td>
-                            {r.provider}
-                            <small>{r.service ?? none}</small>
-                          </td>
-                          <td>
-                            <bdi>{r.charge_month}</bdi>
-                          </td>
+                          <th scope="col">
+                            {t(
+                              l,
+                              "Provider / service",
+                              "공급사 / 서비스",
+                              "المزود / الخدمة",
+                            )}
+                          </th>
+                          <th scope="col">
+                            {t(
+                              l,
+                              "Charge-start month",
+                              "과금 시작 월",
+                              "شهر بدء الرسوم",
+                            )}
+                          </th>
                           {view === "usage" ? (
                             <>
-                              <td className="number">
-                                {quantity(r.consumed_quantity, r.consumed_unit)}
-                              </td>
-                              <td className="number">
-                                {quantity(r.pricing_quantity, r.pricing_unit)}
-                              </td>
-                              <td className="number">
-                                {value(r.list_unit_price, r.currency)}
-                                <small>{r.pricing_unit ?? unitNone}</small>
-                              </td>
-                              <td className="number">
-                                {value(r.contracted_unit_price, r.currency)}
-                                <small>{r.pricing_unit ?? unitNone}</small>
-                              </td>
+                              <th scope="col">
+                                {t(
+                                  l,
+                                  "Consumed quantity / unit",
+                                  "사용 수량 / 단위",
+                                  "كمية الاستهلاك / الوحدة",
+                                )}
+                              </th>
+                              <th scope="col">
+                                {t(
+                                  l,
+                                  "Pricing quantity / unit",
+                                  "요금 산정 수량 / 단위",
+                                  "كمية التسعير / الوحدة",
+                                )}
+                              </th>
+                              <th scope="col">
+                                {t(
+                                  l,
+                                  "List unit price / pricing unit",
+                                  "정가 단가 / 요금 산정 단위",
+                                  "سعر القائمة / وحدة التسعير",
+                                )}
+                              </th>
+                              <th scope="col">
+                                {t(
+                                  l,
+                                  "Contracted unit price / pricing unit",
+                                  "계약 단가 / 요금 산정 단위",
+                                  "سعر العقد / وحدة التسعير",
+                                )}
+                              </th>
                             </>
                           ) : (
                             <>
-                              <td className="number">
-                                {value(r.billed_cost, r.currency)}
-                              </td>
-                              <td className="number">
-                                {value(r.effective_cost, r.currency)}
-                              </td>
-                              <td className="number">
-                                {quantity(r.consumed_quantity, r.consumed_unit)}
-                              </td>
+                              <th scope="col">
+                                {t(
+                                  l,
+                                  "Billed cost",
+                                  "청구 비용",
+                                  "التكلفة المفوترة",
+                                )}
+                              </th>
+                              <th scope="col">
+                                {t(
+                                  l,
+                                  "Effective cost",
+                                  "실효 비용",
+                                  "التكلفة الفعلية",
+                                )}
+                              </th>
+                              <th scope="col">
+                                {t(
+                                  l,
+                                  "Consumed quantity / unit",
+                                  "사용 수량 / 단위",
+                                  "كمية الاستهلاك / الوحدة",
+                                )}
+                              </th>
                             </>
                           )}
-                          <td>
-                            {provenanceLabel(
+                          <th scope="col">
+                            {t(
                               l,
-                              provenanceClass(r.evidence_class),
+                              "Sample provenance / row ID",
+                              "샘플 출처 / 행 ID",
+                              "منشأ العينة / معرّف الصف",
                             )}
-                            <small>
-                              <bdi>{r.id.slice(0, 12)}</bdi>
-                            </small>
-                          </td>
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-              {!data.rows.length && (
-                <p role="status">
-                  {t(
-                    l,
-                    "No rows match the selected scope. Change period, provider or account.",
-                    "선택 범위에 해당하는 행이 없습니다. 기간·공급사·계정을 변경하세요.",
-                    "لا صفوف مطابقة؛ غيّر الفترة أو المزود أو الحساب.",
+                      </thead>
+                      <tbody>
+                        {data.rows.map((r) => (
+                          <tr
+                            key={r.id}
+                            data-row-id={r.id}
+                            data-selected={row?.id === r.id || undefined}
+                          >
+                            <th scope="row">
+                              <button
+                                aria-label={rowLabel(r)}
+                                aria-expanded={row?.id === r.id}
+                                onClick={(event) =>
+                                  inspect(r, event.currentTarget)
+                                }
+                              >
+                                <bdi>{r.billing_account}</bdi>
+                              </button>
+                              <small>
+                                {r.sub_account === null ? (
+                                  none
+                                ) : (
+                                  <bdi>{r.sub_account}</bdi>
+                                )}
+                              </small>
+                              {row?.id === r.id && (
+                                <small className="collected-selected">
+                                  {selectedLabel(l)}
+                                </small>
+                              )}
+                            </th>
+                            <td>
+                              {r.provider}
+                              <small>{r.service ?? none}</small>
+                            </td>
+                            <td>
+                              <bdi>{r.charge_month}</bdi>
+                            </td>
+                            {view === "usage" ? (
+                              <>
+                                <td className="number">
+                                  {quantity(r.consumed_quantity, r.consumed_unit)}
+                                </td>
+                                <td className="number">
+                                  {quantity(r.pricing_quantity, r.pricing_unit)}
+                                </td>
+                                <td className="number">
+                                  {value(r.list_unit_price, r.currency)}
+                                  <small>{r.pricing_unit ?? unitNone}</small>
+                                </td>
+                                <td className="number">
+                                  {value(r.contracted_unit_price, r.currency)}
+                                  <small>{r.pricing_unit ?? unitNone}</small>
+                                </td>
+                              </>
+                            ) : (
+                              <>
+                                <td className="number">
+                                  {value(r.billed_cost, r.currency)}
+                                </td>
+                                <td className="number">
+                                  {value(r.effective_cost, r.currency)}
+                                </td>
+                                <td className="number">
+                                  {quantity(r.consumed_quantity, r.consumed_unit)}
+                                </td>
+                              </>
+                            )}
+                            <td>
+                              {provenanceLabel(
+                                l,
+                                provenanceClass(r.evidence_class),
+                              )}
+                              <small>
+                                <bdi>{r.id.slice(0, 12)}</bdi>
+                              </small>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   )}
-                </p>
-              )}
-              {pager}
+                </div>
+                {!data.rows.length && (
+                  <p role="status">
+                    {t(
+                      l,
+                      "No rows match the selected scope. Change period, provider or account.",
+                      "선택 범위에 해당하는 행이 없습니다. 기간·공급사·계정을 변경하세요.",
+                      "لا صفوف مطابقة؛ غيّر الفترة أو المزود أو الحساب.",
+                    )}
+                  </p>
+                )}
+                {pager}
+              </section>
               {row && (
                 <RowDetail
                   l={l}

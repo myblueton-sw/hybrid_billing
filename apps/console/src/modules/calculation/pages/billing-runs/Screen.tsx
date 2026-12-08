@@ -194,7 +194,7 @@ export default function Screen({
       /snapshot|selection_unavailable|stale|cursor/.test(current.error);
   return (
     <div
-      className="b08-screen"
+      className="b08-screen" data-layout="containers"
       data-b08-state={phase}
       data-b08-view={view}
       data-b08-baseline={baseline ? "kept" : "none"}
@@ -220,7 +220,7 @@ export default function Screen({
       }}
     >
       <form
-        className="b08-toolbar"
+        className="b08-toolbar filter-toolbar"
         onSubmit={(e) => {
           e.preventDefault();
           scope("q", search);
@@ -292,7 +292,7 @@ export default function Screen({
       ) : isDenied(current?.error) ? (
         <Denied l={l} target={screenLocal(l, screenTitles.B08)} />
       ) : current?.error ? (
-        <section role="alert" className="b08-error">
+        <section role="alert" className="b08-error state-error">
           <h2>
             {denied
               ? t(
@@ -358,7 +358,7 @@ export default function Screen({
             select={(id) => scope("account", id)}
             page={(n) => page(n, true)}
           />
-          <p className="b08-meta" role="status" tabIndex={-1} ref={status}>
+          <p className="b08-meta attach-row" role="status" tabIndex={-1} ref={status}>
             {t(
               l,
               "Observed source rows",
@@ -488,7 +488,7 @@ export default function Screen({
           ) : (
             <Recognition locale={l} />
           )}
-          <details className="b08-provenance">
+          <details className="b08-provenance attach-row">
             <summary>
               {t(
                 l,

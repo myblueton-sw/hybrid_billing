@@ -15,9 +15,9 @@
   line-height: var(--hb-lh-arabic);
 }
 .remaining-security h2 {
-  font-size: var(--text-20);
+  font-size: var(--text-16);
   font-weight: var(--weight-strong);
-  line-height: var(--text-20-lh);
+  line-height: var(--text-16-lh);
   margin: 0 0 var(--space-16);
 }
 .remaining-security p,
@@ -40,9 +40,10 @@
   display: block;
   inline-size: 100%;
   min-inline-size: 0;
-  padding: var(--space-8) var(--space-12);
+  min-block-size: var(--control-h);
+  padding: 0 var(--space-8);
   border: 1px solid var(--border-control);
-  background: var(--surface-page);
+  background-color: var(--surface-base);
   color: var(--text-body);
 }
 .remaining-security input[type="date"],
@@ -51,14 +52,17 @@
   text-align: start;
 }
 .remaining-security button {
-  padding: var(--space-8) var(--space-16);
+  min-block-size: var(--control-h);
+  padding: 0 var(--space-16);
   cursor: pointer;
-  background: var(--surface-page);
+  background: var(--surface-base);
   color: var(--text-body);
   border: 1px solid var(--border-control);
+  font-weight: var(--weight-strong);
 }
 .remaining-security button:hover {
-  background: var(--surface-hover);
+  background: var(--surface-canvas);
+  border-color: var(--n-border-control-hover);
 }
 .remaining-security :is(input, select, button, a):focus-visible {
   outline: var(--hb-focus-w) solid var(--focus-ring);

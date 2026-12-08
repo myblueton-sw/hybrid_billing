@@ -17,6 +17,7 @@ import "../../../../shared/domain-screen-ui/work/screen.css";
 import "../../../identity/pages/users/live.css";
 import "../../../../shared/list/list-pattern.css";
 import "../../../../shared/preservation/preservation.css";
+import "../../containers.css";
 
 type Props = { locale: Locale; view: string; params: URLSearchParams; session: Session; onSignOut: () => void };
 
@@ -37,7 +38,7 @@ export default function Preservation({ locale: l, view, params, session, onSignO
   const section = sectionOf(view);
   return (
     <NoticeReset.Provider value={clearNotice}>
-      <div className="remaining-security pv-live" data-section={section} dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
+      <div className="remaining-security pv-live src-containers" data-section={section} dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
       <PageDenialFrame l={l} target={screenLocal(l, screenTitles.S05)} wholePage>
       <div className="live-toolbar"><h2 id="pv-title" tabIndex={-1}>{pc.title(l)}</h2></div>
       <p className="pv-lead">{pc.lead(l)}</p>

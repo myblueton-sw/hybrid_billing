@@ -1,4 +1,5 @@
 import { useState } from "react";
+import "../../assistant.css";
 import { text, type Props } from "../../../../shared/domain-screen-ui/work/contracts";
 import {
   Boundary,

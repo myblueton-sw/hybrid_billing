@@ -1,4 +1,5 @@
 import { useState } from "react";
+import "../../delivery.css";
 import { t, viewFields, type Props, type Text } from "../../../../shared/domain-screen-ui/finance/contracts";
 import {
   Criteria,

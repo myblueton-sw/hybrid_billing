@@ -1,0 +1,49 @@
+.planning-main > #content:has(.src-containers) {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+:is(.src-containers, .src-containers > *) > :is(.ik-subject, .pv-section, .src-box),
+.src-containers .pv-split > :is(section, .pv-detail) {
+  margin: 0;
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+:is(.src-containers, .src-containers > *) > :is(.ik-subject, .pv-section, .pv-split, .src-box) {
+  margin-block: 0 var(--container-gap);
+}
+.src-containers .pv-split > :is(section, .pv-detail) {
+  margin-block-end: 0;
+}
+.src-containers .pv-split {
+  gap: var(--container-gap);
+}
+#content .src-containers > * > .live-toolbar h2,
+#content .src-containers > .live-toolbar h2,
+#content .src-containers :is(.pv-section, .ik-subject, .src-box) > :is(h2, h3, .pv-head h3, .pv-head h2) {
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+  font-weight: var(--weight-strong);
+}
+.src-containers .ik-subject .list-filter-grid {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 320px));
+}
+.src-containers .ik-subject input:not([type="checkbox"], [type="radio"]) {
+  block-size: var(--control-h);
+  min-block-size: var(--control-h);
+  padding-block: 0;
+}
+.src-containers .pv-table-wrap a {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 767px) {
+  :is(.src-containers, .src-containers > *) > :is(.ik-subject, .pv-section, .src-box),
+  .src-containers .pv-split > :is(section, .pv-detail) {
+    padding-inline: var(--space-16);
+  }
+}

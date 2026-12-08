@@ -1,4 +1,5 @@
 import { t, viewFields, type Props } from "../../../../shared/domain-screen-ui/finance/contracts";
+import "./audit.css";
 import {
   Criteria,
   EmptyTable,

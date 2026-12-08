@@ -272,6 +272,9 @@ func settingNumber(raw string) (int, bool) {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "focus-read" {
+		os.Exit(focusReadMain(os.Args[2:], os.Stdout, os.Stderr))
+	}
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 	if err := run(os.Args[1:], stop); err != nil && !errors.Is(err, http.ErrServerClosed) {

@@ -93,7 +93,7 @@
       "asof"
     ],
     "titleKo": "관계 변경·영향 검토",
-    "scopeLabelKo": "적용일·고정 대상 manifest·기대 revision",
+    "scopeLabelKo": "적용일·고정 대상 매니페스트·기대 revision",
     "purposeKo": "연결/해제/이동/묶음 종류, 적용일·대상 snapshot, 금액·계약 풀·ERP·권한·파일 영향, 승인·예약/실행",
     "commandReferences": [],
     "actionEvidence": "영향 계산 (async); 승인 요청 (→B09, server approval); 예약·적용 요청 (approval hash, atomic per pool); 실패 단위 재개."

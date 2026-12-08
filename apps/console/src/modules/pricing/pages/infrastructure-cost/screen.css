@@ -548,3 +548,19 @@
 .infrastructure-cost td .source-value > bdi {
   overflow-wrap: normal;
 }
+@media (max-width: 767px) {
+  .infra-table tbody td.infra-row-identity {
+    grid-column: 1 / -1;
+  }
+  .infrastructure-cost .infra-identity dd.infra-identity-wide .infra-code {
+    display: block;
+    inline-size: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+  }
+  .infrastructure-cost .infra-identity dd.infra-identity-wide :is(.infra-token, .infra-token bdi) {
+    display: inline;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

@@ -58,6 +58,14 @@ details:where(:not(.shell-disclosure, .data-source, .prelaunch-narrow)) > summar
   border-radius: var(--radius-md);
   background: var(--surface-base);
 }
+@media (max-width: 640px) {
+  .table-wrap:has(> table.row-list) {
+    border: 0;
+    border-block-start: 1px solid var(--border-divider);
+    border-radius: 0;
+    background: transparent;
+  }
+}
 th {
   height: var(--row-h);
   padding: var(--space-8) var(--space-12);
@@ -202,7 +210,8 @@ nav.tab-list > [aria-selected="true"] {
   justify-content: center;
 }
 .state-view:is([data-kind="signed-out"], [data-kind="session-ended"], [data-kind="empty"], [data-kind="denied"]) .state-view-note {
-  max-inline-size: 60ch;
+  max-inline-size: 56ch;
+  text-wrap: balance;
   margin-inline: auto;
   color: var(--text-muted);
 }
@@ -366,4 +375,13 @@ progress {
 
 input[type="month"][data-empty]:not(:focus)::-webkit-datetime-edit {
   color: transparent;
+}
+
+#content :is(.state, .state-view, .remaining-table-state, [class$="-empty"], [class*="-empty "], [data-kind="empty"]) > p,
+#content p:is(.remaining-table-state, [class$="-empty"], [class*="-empty "], [class$="-state-note"]) {
+  max-inline-size: 56ch;
+  text-wrap: balance;
+}
+#content :is(table, dl, .kpi-strip, .stats, .kpi-value, [class*="money"], [class*="amount"]) {
+  font-variant-numeric: tabular-nums;
 }

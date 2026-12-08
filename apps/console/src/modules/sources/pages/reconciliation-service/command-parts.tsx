@@ -25,7 +25,7 @@ export function FreshRun({ l, reads, run }: { l: Locale; reads: ReconcileReads; 
   return (
     <div className="rs-fresh" data-fresh={d.run}>
       <h5>{cc(l, "freshTitle")}</h5>
-      <p>{cc(l, "freshState")}: {stateText(l, d.state)} <Code v={d.state} /></p>
+      <p>{cc(l, "freshState")}: {stateText(l, d.state)}</p>
       <p>{cc(l, "freshReasons")}:</p>
       {d.readiness.reasons.length === 0 ? <p>{cc(l, "freshNone")}</p> : <ul className="rs-reasons">{d.readiness.reasons.map((c) => <Reason key={c} text={reasonText(l, c)} code={c} />)}</ul>}
       {d.lineStanding && <p>{cc(l, "freshLines")}: {reasonText(l, d.lineStanding)} <Code v={d.lineStanding} /></p>}

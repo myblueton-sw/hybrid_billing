@@ -452,7 +452,7 @@ export default function Reports(props: Props) {
           <Notice
             l={l}
             text={[
-              "현재 페이지와 필터 전체는 다릅니다. 허용 필드·목적·통화별 합계·snapshot·대상 manifest를 서버에서 고정해야 하며 내보내기 작업은 아직 연결되지 않았습니다.",
+              "현재 페이지와 필터 전체는 다릅니다. 허용 필드·목적·통화별 합계·스냅샷·대상 매니페스트를 서버에서 고정해야 하며 내보내기 작업은 아직 연결되지 않았습니다.",
               "The current page differs from all matching results. Permitted fields, purpose, currency totals, snapshot and target manifest must be fixed by the server. Export jobs are not connected.",
               "الصفحة الحالية تختلف عن جميع النتائج المطابقة. يجب أن يثبت الخادم الحقول والغرض وإجماليات العملات واللقطة وبيان الأهداف. مهام التصدير غير متصلة.",
             ]}

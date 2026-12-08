@@ -108,6 +108,23 @@
   margin-block-start: var(--space-4);
   overflow-wrap: anywhere;
 }
+.remaining-security .live-table td > .live-sub {
+  display: inline;
+  margin: 0;
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+}
+.remaining-security .live-table td > .live-sub::before {
+  content: "\A";
+  white-space: pre;
+}
+.remaining-security .live-table td > .live-sub + .live-sub::before {
+  content: " · ";
+  white-space: normal;
+}
+.remaining-security .live-table td > .live-sub:first-child::before {
+  content: none;
+}
 .remaining-security .live-strong {
   font-weight: var(--weight-strong);
 }

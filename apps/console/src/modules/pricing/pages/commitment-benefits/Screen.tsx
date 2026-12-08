@@ -513,10 +513,12 @@ export default function Screen({
             )}
           </small>
         </label>
-        <button type="submit">{t(l, "Search", "검색", "بحث")}</button>
-        <button {...requeryBlock(current?.error === "unauthenticated")} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
-          {t(l, "New query", "새 조회", "استعلام جديد")}
-        </button>
+        <div className="filter-bar-actions">
+          <button type="submit">{t(l, "Search", "검색", "بحث")}</button>
+          <button {...requeryBlock(current?.error === "unauthenticated")} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
+            {t(l, "New query", "새 조회", "استعلام جديد")}
+          </button>
+        </div>
       </form>
       {current?.error === "unauthenticated" ? (
         <SignedOut l={l} />

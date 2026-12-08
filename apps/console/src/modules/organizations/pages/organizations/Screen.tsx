@@ -341,7 +341,7 @@ export function OrganizationChange(p: Props) {
                 </Label>
                 <Label
                   label={text(l, [
-                    "대상 manifest 참조",
+                    "대상 매니페스트 참조",
                     "Target manifest reference",
                     "مرجع بيان الأهداف",
                   ])}

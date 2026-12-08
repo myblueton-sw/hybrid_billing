@@ -32,6 +32,14 @@
 }
 .b07-screen small {
   display: block;
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+}
+.b07-screen .b07-context > p {
+  margin: 0;
+}
+.b07-screen .b07-context > p + p {
+  margin-block-start: var(--space-4);
 }
 .b07-screen bdi {
   overflow-wrap: anywhere;
@@ -286,11 +294,12 @@
   border-radius: var(--radius-md);
   background: var(--status-danger-bg);
 }
-.b07-empty,
-.b07-select-prompt {
-  max-inline-size: none;
-  padding-block: var(--space-12);
-  border-block: 1px solid var(--border-divider);
+.b07-empty {
+  padding-block: var(--space-4) var(--space-12);
+}
+.b07-screen .b07-select-prompt {
+  margin: var(--space-12) 0 0;
+  color: var(--text-muted);
 }
 @media (max-width: 1250px) {
   .b07-screen .b07-toolbar {

@@ -32,6 +32,11 @@
 }
 .b08-screen small {
   display: block;
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+}
+.b08-screen .b08-baseline-strip p {
+  margin: 0 0 var(--space-4);
 }
 .b08-screen bdi {
   overflow-wrap: anywhere;
@@ -430,7 +435,8 @@
   gap: var(--space-12);
 }
 .b08-baseline-strip .b08-actions {
-  flex: 0 0 270px;
+  flex: none;
+  justify-content: flex-end;
 }
 .b08-screen .b08-count {
   white-space: nowrap;

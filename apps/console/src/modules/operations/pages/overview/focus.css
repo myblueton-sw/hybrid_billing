@@ -21,8 +21,33 @@
   inline-size: auto;
 }
 .kpi-strip.focus-amounts {
-  grid-template-columns: repeat(var(--kpi-columns), minmax(0, 1fr));
-  margin-block: var(--space-16);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  margin-block: 0;
+}
+.focus-scope-facts {
+  margin: 0;
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+.focus-scope-facts dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: var(--space-16) var(--space-24);
+  margin: 0;
+}
+.focus-scope-facts dt {
+  color: var(--text-muted);
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+  font-weight: var(--weight-strong);
+}
+.focus-scope-facts dd {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
 }
 .overview-dashboard.unified-overview .kpi-strip.focus-amounts .kpi-label {
   margin: 0;
@@ -31,16 +56,6 @@
 }
 .kpi-strip.focus-amounts .kpi-value {
   white-space: normal;
-}
-@media (max-width: 1199px) {
-  .kpi-strip.focus-amounts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 639px) {
-  .kpi-strip.focus-amounts {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 .focus-money {
   display: block;
@@ -424,20 +439,6 @@
 .focus-money .focus-exact {
   white-space: normal;
   overflow-wrap: anywhere;
-}
-.focus-basis legend {
-  float: inline-start;
-  padding-inline-end: var(--space-12);
-  line-height: 40px;
-  margin: 0;
-}
-.focus-basis {
-  display: block;
-}
-.overview-dashboard.unified-overview .focus-basis label {
-  display: inline-flex;
-  min-block-size: 40px;
-  margin-inline-end: var(--space-12);
 }
 @media (max-width: 767px) {
   .overview-dashboard.unified-overview .focus-providers .focus-table button {

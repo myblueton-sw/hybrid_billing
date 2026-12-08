@@ -145,10 +145,13 @@
 .b09-inbox > .b09-meta {
   margin-block: 0 var(--space-12);
 }
-.b09-request-table {
+.b09-request-scroll {
   inline-size: calc(100% + 2 * var(--space-20));
   margin-inline: calc(-1 * var(--space-20));
   margin-block-end: calc(-1 * var(--space-16));
+}
+.b09-request-table {
+  inline-size: 100%;
   border-collapse: collapse;
 }
 .b09-request-table :is(th, td) {
@@ -159,7 +162,7 @@
   font-size: var(--text-14);
   line-height: var(--text-14-lh);
   font-weight: var(--weight-regular);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 .b09-request-table :is(th, td):first-child {
   padding-inline-start: var(--space-20);
@@ -188,8 +191,7 @@
   text-align: start;
   text-decoration: underline;
   text-underline-offset: 2px;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 .b09-screen .b09-request-table tbody th button:hover {
   background: none;
@@ -326,7 +328,7 @@
   .b09-request-table tr {
     display: block;
   }
-  .b09-request-table {
+  .b09-request-scroll {
     inline-size: calc(100% + 2 * var(--space-16));
     margin-inline: calc(-1 * var(--space-16));
   }
@@ -351,8 +353,12 @@
   }
   .b09-screen .b09-request-table tbody tr > th button {
     padding-inline: 0;
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
     text-align: start;
+  }
+  .b09-request-table tbody tr > :is(th, td) {
+    white-space: normal;
   }
   .b09-request-table tbody tr > td:nth-child(2) {
     grid-area: type;

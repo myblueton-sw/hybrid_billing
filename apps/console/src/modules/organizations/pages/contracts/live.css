@@ -145,7 +145,7 @@
 }
 .o03-live .live-table td {
   vertical-align: top;
-  padding-block: var(--space-12);
+  padding-block: var(--space-8);
   overflow-wrap: break-word;
 }
 .o03-live td .o03-tag {
@@ -193,6 +193,14 @@
 .o03-events {
   table-layout: fixed;
   inline-size: 100%;
+}
+@media (min-width: 768px) {
+  .o03-table {
+    min-inline-size: 1040px;
+  }
+  .o03-events {
+    min-inline-size: 960px;
+  }
 }
 .o03-c8 { inline-size: 8%; }
 .o03-c18 { inline-size: 18%; }

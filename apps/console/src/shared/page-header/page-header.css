@@ -1,7 +1,7 @@
 .page-header {
   display: grid;
   row-gap: var(--space-8);
-  margin-block-end: var(--space-24);
+  margin-block-end: var(--space-16);
   min-inline-size: 0;
 }
 .page-header-crumbs {
@@ -23,7 +23,7 @@
 .page-header-crumbs ol {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   row-gap: var(--space-4);
   margin: 0;
   padding: 0;
@@ -106,6 +106,7 @@ header.page-header h1 {
 }
 .page-header > .page-header-description {
   margin: 0;
+  margin-block-start: calc(-1 * var(--space-4));
   max-inline-size: 72ch;
   font-size: var(--font-size-body);
   line-height: var(--line-height-body);
@@ -122,9 +123,10 @@ header.page-header h1 {
 }
 @media (max-width: 767px) {
   .page-header-title {
-    grid-template-columns: minmax(0, 1fr);
+    display: contents;
   }
   .page-header-actions {
+    order: 1;
     justify-content: flex-start;
     justify-self: stretch;
   }

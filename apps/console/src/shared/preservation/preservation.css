@@ -111,8 +111,8 @@
 }
 .pv-live .pv-table td,
 .pv-live .pv-table th {
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow-wrap: normal;
   min-inline-size: 0;
 }
 .pv-live .pv-table .pv-id {
@@ -120,7 +120,7 @@
 }
 .pv-live .pv-table th,
 .pv-live .pv-table td {
-  padding: var(--space-12) var(--space-16);
+  padding: var(--space-8) var(--space-12);
   text-align: start;
   vertical-align: top;
   border-block-end: 1px solid var(--border-row);
@@ -285,6 +285,7 @@
   .pv-live .pv-table td {
     border: 0;
     padding: var(--space-4) 0;
+    white-space: normal;
     overflow-wrap: anywhere;
   }
   .pv-live .pv-table .pv-num {
@@ -324,4 +325,21 @@
 }
 .page-denial-content:not([hidden]) {
   display: contents;
+}
+.pv-table td > .pv-sub {
+  display: inline;
+  margin: 0;
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+}
+.pv-table td > .pv-sub::before {
+  content: "\A";
+  white-space: pre;
+}
+.pv-table td > .pv-sub + .pv-sub::before {
+  content: " · ";
+  white-space: normal;
+}
+.pv-table td > .pv-sub:first-child::before {
+  content: none;
 }

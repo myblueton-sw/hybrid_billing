@@ -128,7 +128,7 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
   const ready = mode === "synthetic" && scenario === "normal";
   return (
     <div className="closing-screen" data-layout="containers">
-      <div className="closing-scope">
+      <div className="closing-scope filter-bar">
         <label>
           {t(l, "Settlement cycle", "정산 주기", "دورة التسوية")}
           <select
@@ -145,7 +145,7 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
           </select>
         </label>
         <div
-          className="closing-views"
+          className="closing-views filter-bar-actions"
           role="group"
           aria-label={t(l, "Presentation", "보기 방식", "طريقة العرض")}
         >
@@ -189,7 +189,7 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
         <>
           <details className="closing-filter-panel" open={filtersOpen}>
             <summary>{t(l, "Filters", "조회 조건", "عوامل التصفية")}</summary>
-            <div className="closing-filters">
+            <div className="closing-filters filter-bar">
               <label>
                 {t(
                   l,
@@ -388,12 +388,13 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
                             <small>
                               <bdi>
                                 {r.organization} · {r.period}
-                              </bdi>
-                            </small>
-                            <small className="closing-path">
-                              {r.internal
-                                ? t(l, "Internal", "내부 정산", "داخلي")
-                                : t(l, "External", "외부 청구", "خارجي")}
+                              </bdi>{" "}
+                              ·{" "}
+                              <span className="closing-path">
+                                {r.internal
+                                  ? t(l, "Internal", "내부 정산", "داخلي")
+                                  : t(l, "External", "외부 청구", "خارجي")}
+                              </span>
                             </small>
                           </th>
                           <td role="cell" data-cell="stage" data-label={heads[1]}>

@@ -291,7 +291,7 @@ export default function Overview({
       data-focus-query={key}
     >
       {!isDenied(error) && (
-        <div className="unified-filters">
+        <div className="unified-filters filter-bar">
           <label>
             {t(l, "Charge-start month", "과금 시작 월", "شهر بدء الرسوم")}
             <select
@@ -351,7 +351,7 @@ export default function Overview({
               </label>
             ))}
           </fieldset>
-          <div className="unified-actions">
+          <div className="unified-actions filter-bar-actions">
             <button
               onClick={() => {
                 const next = new URLSearchParams(params);
@@ -530,7 +530,7 @@ export default function Overview({
                 className="focus-amounts kpi-strip"
                 style={
                   {
-                    "--kpi-columns": Math.max(data.amounts.length, 1) + 2,
+                    "--kpi-columns": Math.max(data.amounts.length, 1),
                   } as CSSProperties
                 }
                 aria-label={t(l, "Cost summary", "비용 요약", "ملخص التكلفة")}
@@ -575,41 +575,44 @@ export default function Overview({
                     </strong>
                   </div>
                 )}
-                <div>
-                  <h2 className="kpi-label">
-                    {t(l, "Selected scope", "선택 범위", "النطاق المحدد")}
-                  </h2>
-                  <p>
-                    <strong data-focus-rows>{data.row_count}</strong> /{" "}
-                    {data.authorized_rows}{" "}
-                    {t(l, "authorized rows", "권한 범위 행", "صفوف مصرح بها")}
-                  </p>
-                  <small>
-                    {data.account_count}{" "}
-                    {t(l, "account scopes", "계정 범위 수", "نطاقات حسابات")} ·{" "}
-                    {data.providers.length}{" "}
-                    {t(l, "providers", "공급사", "مزودين")}
-                  </small>
-                </div>
-                <div>
-                  <h2 className="kpi-label">
-                    {t(
-                      l,
-                      "Operational connection",
-                      "업무 연결",
-                      "الاتصال التشغيلي",
-                    )}
-                  </h2>
-                  <p>
-                    {t(
-                      l,
-                      "Sales · allocation · AR · closing",
-                      "판매·배분·미수·마감",
-                      "المبيعات · التخصيص · المستحقات · الإقفال",
-                    )}
-                  </p>
-                  <small>{t(l, "Not connected", "미연결", "غير متصل")}</small>
-                </div>
+              </section>
+              <section
+                className="focus-scope-facts"
+                aria-label={t(l, "Selected scope", "선택 범위", "النطاق المحدد")}
+              >
+                <dl>
+                  <div>
+                    <dt>{t(l, "Selected scope", "선택 범위", "النطاق المحدد")}</dt>
+                    <dd>
+                      <strong data-focus-rows>{data.row_count}</strong> /{" "}
+                      {data.authorized_rows}{" "}
+                      {t(l, "authorized rows", "권한 범위 행", "صفوف مصرح بها")}{" "}
+                      · {data.account_count}{" "}
+                      {t(l, "account scopes", "계정 범위 수", "نطاقات حسابات")} ·{" "}
+                      {data.providers.length}{" "}
+                      {t(l, "providers", "공급사", "مزودين")}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>
+                      {t(
+                        l,
+                        "Operational connection",
+                        "업무 연결",
+                        "الاتصال التشغيلي",
+                      )}
+                    </dt>
+                    <dd>
+                      {t(
+                        l,
+                        "Sales · allocation · AR · closing",
+                        "판매·배분·미수·마감",
+                        "المبيعات · التخصيص · المستحقات · الإقفال",
+                      )}{" "}
+                      · {t(l, "Not connected", "미연결", "غير متصل")}
+                    </dd>
+                  </div>
+                </dl>
               </section>
               <div className="focus-analysis">
                 <FocusChart

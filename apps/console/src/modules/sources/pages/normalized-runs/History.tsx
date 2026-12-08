@@ -38,7 +38,7 @@ export function History({ ctx }: { ctx: NormalizeContext }) {
                       {gone.map((r) => (
                         <tr key={r.run}>
                           <td className="pv-first"><Mono v={r.run} /><span className="pv-sub ik-digest"><Mono v={r.print} /></span>{r.counted && <span className="pv-sub live-strong">{nc.wasCounted(l)}</span>}</td>
-                          <td data-label={nc.colState(l)}>{nc.state(l, r.state)}<span className="pv-sub">{nc.verdict(l, r.format)}</span><span className="pv-sub">{nc.verdict(l, r.billing)}</span></td>
+                          <td data-label={nc.colState(l)}><span>{nc.state(l, r.state)}</span><span className="pv-sub">{nc.verdict(l, r.format)}</span><span className="pv-sub">{nc.verdict(l, r.billing)}</span></td>
                           <td data-label={nc.colCounts(l)} className="pv-num">{nc.counts(l, r.checked, r.normal, r.errors, r.quarantined)}</td>
                           <td data-label={nc.removedAt(l)}><Stamp l={l} at={r.evicted_at} /></td>
                         </tr>

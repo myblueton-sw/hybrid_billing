@@ -35,8 +35,8 @@ html[lang="ar"] .overview-shell {
   margin: 0;
 }
 .unified-overview small {
-  font-size: var(--text-14);
-  line-height: var(--text-14-lh);
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
 }
 .unified-overview .unified-filters {
   gap: var(--space-12) var(--space-24);

@@ -1,6 +1,6 @@
 .table-wrap {
-  max-height: 640px;
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: hidden;
   background: var(--surface-base);
   border: 1px solid var(--border-container);
   scrollbar-gutter: stable;
@@ -82,12 +82,12 @@ td a:hover {
 .cell-secondary {
   display: block;
   color: var(--text-muted);
-  font-size: var(--text-14);
+  font-size: var(--text-12);
   font-weight: var(--weight-regular);
-  line-height: var(--text-14-lh);
+  line-height: var(--text-12-lh);
   white-space: normal;
 }
-html[dir="rtl"] :is(td, th) :is(.cell-secondary, small, .live-sub, .pv-sub, .muted) {
+html[dir="rtl"] :is(td, th) :is(small, .live-sub, .pv-sub, .muted) {
   line-height: calc(var(--text-14) * var(--text-14-lh));
 }
 .cell-id {
@@ -162,16 +162,6 @@ html[dir="rtl"] :is(td, th) :is(.cell-secondary, small, .live-sub, .pv-sub, .mut
 .data-table col.col-amount {
   inline-size: 20ch;
 }
-@media (max-width: 1023px) {
-  .table-wrap {
-    max-height: 520px;
-  }
-}
-@media (max-width: 639px) {
-  .table-wrap {
-    max-height: 440px;
-  }
-}
 @media (max-width: 640px) {
   .table-wrap:has(> table.row-list) {
     position: relative;
@@ -219,7 +209,7 @@ html[dir="rtl"] :is(td, th) :is(.cell-secondary, small, .live-sub, .pv-sub, .mut
     min-inline-size: 0;
     max-inline-size: none;
     height: auto;
-    padding: 0 var(--space-12);
+    padding: 0;
     border: 0;
     background: none;
     text-align: start;
@@ -256,5 +246,39 @@ html[dir="rtl"] :is(td, th) :is(.cell-secondary, small, .live-sub, .pv-sub, .mut
   .record-card > input[type="checkbox"] {
     width: 24px;
     height: 24px;
+  }
+}
+#content :is(div, figure):has(> table) {
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+#content :is(div, figure):has(> table)::-webkit-scrollbar {
+  height: 10px;
+  width: 10px;
+}
+#content :is(div, figure):has(> table)::-webkit-scrollbar-track {
+  background: var(--surface-muted);
+}
+#content :is(div, figure):has(> table)::-webkit-scrollbar-thumb {
+  border: 2px solid var(--surface-muted);
+  border-radius: var(--radius-full);
+  background: var(--n-border-control);
+}
+@media (min-width: 641px) {
+  :is(.data-table, .row-list) tbody :is(th, td) > small {
+    display: inline;
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-12);
+    font-weight: var(--weight-regular);
+    line-height: var(--text-12-lh);
+  }
+  :is(.data-table, .row-list) tbody :is(th, td) > small::before {
+    content: "\A";
+    white-space: pre;
+  }
+  :is(.data-table, .row-list) tbody :is(th, td) > small + small::before {
+    content: " · ";
+    white-space: normal;
   }
 }

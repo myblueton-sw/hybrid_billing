@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { foundationDebt } from "./style-token-baseline.ts";
 
 type Declaration = { file: string; selector: string; prop: string; value: string };
 
@@ -73,7 +74,7 @@ const consoleCss = walk(src, /\.css$/).sort();
 const all = consoleCss.flatMap((path) => declarations(readFileSync(path, "utf8"), relative(src, path)));
 const values = all.filter((d) => !d.prop.startsWith("--"));
 
-const fontSize = /^(var\(--(text-(12|13|14|16|18|20|24|32)|text-mono-14|ui-size|ui-small|ui-caption|type-(h1|h2|h3|metric|label|small|footer|body|table)-size)\)|inherit)$/;
+const fontSize = /^(var\(--(text-(12|13|14|16|18|20|24|32)|text-mono-14|ui-size|ui-small|ui-caption|type-(h1|h2|h3|metric|label|small|footer|body|table)-size|font-size-(page-title|section|subsection|body|label|table-header|meta|badge|kpi-value|mono)|density-font-size)\)|inherit)$/;
 const fontWeight = /^(var\(--weight-(regular|strong)\)|inherit)$/;
 const spacingProp = /^(padding|margin|gap|row-gap|column-gap)(-(top|bottom|left|right|block|inline|block-start|block-end|inline-start|inline-end))?$/;
 const spacingPart = /^(0|auto|inherit|initial|unset|!important|1px|-.+|var\(--[\w-]+\)|(calc|clamp|min|max)\(.+\)|\d*\.?\d+(%|ch|vw|vh|dvh|svh))$/;
@@ -103,7 +104,7 @@ test("spacing uses the spacing tokens, zero, auto, negative offsets, hairlines o
 });
 
 test("every referenced custom property is defined", () => {
-  const foundationText = ["tokens.css", "console.css"].map((name) => readFileSync(join(foundations, name), "utf8")).join("\n");
+  const foundationText = ["tokens.css", "console.css", "semantic.css"].map((name) => readFileSync(join(foundations, name), "utf8")).join("\n");
   const inline = walk(src, /\.tsx?$/).flatMap((path) => [...readFileSync(path, "utf8").matchAll(/["'`](--[\w-]+)["'`]/g)].map((m) => m[1]));
   const defined = new Set([
     ...[...foundationText.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]),
@@ -112,6 +113,36 @@ test("every referenced custom property is defined", () => {
   ]);
   const missing = all.flatMap((d) => [...d.value.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1]).filter((name) => !defined.has(name)).map((name) => `${d.file} ${d.selector} ${d.prop}: ${name}`));
   assert.deepEqual(missing, []);
+});
+
+const archiveToken = /var\(\s*--hb-[\w-]+/g;
+const legacyAlias = /var\(\s*--(navy|teal|line|muted|c-[\w-]+|ui-[\w-]+|type-(h1|h2|h3|metric|label|small|footer|body|table)-size)\s*[,)]/g;
+const colourLiteral = /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?)\(/gi;
+
+function debt(list: Declaration[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const d of list) {
+    const n = [archiveToken, legacyAlias, colourLiteral].reduce((sum, re) => sum + (d.value.match(re)?.length ?? 0), 0);
+    if (n > 0) counts.set(d.file, (counts.get(d.file) ?? 0) + n);
+  }
+  return counts;
+}
+
+test("console CSS adds no archive tokens, legacy aliases or colour literals beyond the baseline", () => {
+  const current = debt(all);
+  const over = [...current].filter(([file, n]) => n > (foundationDebt[file] ?? 0)).map(([file, n]) => `${file}: ${n} > ${foundationDebt[file] ?? 0}`);
+  assert.deepEqual(over, []);
+});
+
+test("the foundation debt baseline only shrinks and names existing files", () => {
+  const current = debt(all);
+  const stale = Object.entries(foundationDebt).filter(([file, n]) => (current.get(file) ?? 0) < n).map(([file, n]) => `${file}: ${current.get(file) ?? 0} < ${n}`);
+  assert.deepEqual(stale, []);
+});
+
+test("the debt counter sees archive tokens, legacy aliases and colour literals", () => {
+  const parsed = declarations(".x { color: var(--hb-ink); background: var(--c-subtle); border-color: #fff; outline-color: rgb(0 0 0); padding: var(--line-height-body) var(--lines); --navy: var(--fill-primary); }", "fixture.css");
+  assert.deepEqual([...debt(parsed)], [["fixture.css", 4]]);
 });
 
 test("the guard reads declaration values, not selectors", () => {

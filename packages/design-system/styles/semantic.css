@@ -1,0 +1,63 @@
+:root {
+  --font-family-mono: var(--hb-font-mono);
+  --font-family-arabic: var(--hb-font-arabic);
+  --line-height-arabic: var(--hb-lh-arabic);
+  --font-size-page-title: var(--text-24);
+  --line-height-page-title: var(--text-24-lh);
+  --font-size-section: var(--text-18);
+  --line-height-section: var(--text-18-lh);
+  --font-size-subsection: var(--text-16);
+  --line-height-subsection: var(--text-16-lh);
+  --font-size-body: var(--text-16);
+  --line-height-body: var(--text-16-lh);
+  --font-size-label: var(--text-14);
+  --line-height-label: var(--text-14-lh);
+  --font-size-table-header: var(--text-14);
+  --line-height-table-header: var(--text-14-lh);
+  --font-size-meta: var(--text-14);
+  --line-height-meta: var(--text-14-lh);
+  --font-size-badge: var(--text-12);
+  --line-height-badge: var(--text-12-lh);
+  --font-size-kpi-value: var(--text-24);
+  --line-height-kpi-value: var(--text-24-lh);
+  --font-size-mono: var(--text-mono-14);
+  --line-height-mono: var(--text-mono-14-lh);
+  --space-64: calc(var(--space-32) * 2);
+  --surface-overlay: var(--surface-base);
+  --surface-backdrop: var(--surface-muted);
+  --border-width: var(--hb-border-w);
+  --border-strong: var(--hb-line-strong);
+  --radius: var(--hb-radius);
+  --status-neutral-fg: var(--text-body);
+  --status-neutral-bg: var(--surface-muted);
+  --status-info-fg: var(--hb-info);
+  --status-info-bg: var(--hb-info-bg);
+  --status-success-fg: var(--hb-success);
+  --status-success-bg: var(--hb-success-bg);
+  --status-warning-fg: var(--hb-warning);
+  --status-warning-bg: var(--hb-warning-bg);
+  --status-danger-fg: var(--hb-danger);
+  --status-danger-bg: var(--hb-danger-bg);
+  --focus-ring-width: var(--hb-focus-w);
+  --z-raised: 1;
+  --z-sticky: 2;
+  --z-popover: 20;
+  --z-toast: 100;
+  --z-skip-link: 1000;
+  --density-font-size: var(--font-size-body);
+  --density-line-height: var(--line-height-body);
+  --density-row-h: var(--control-h);
+}
+@media (max-width: 767px) {
+  :root {
+    --font-size-page-title: var(--text-20);
+    --line-height-page-title: var(--text-20-lh);
+  }
+}
+@media (pointer: fine) and (not (any-pointer: coarse)) {
+  [data-density="compact"] {
+    --density-font-size: var(--font-size-label);
+    --density-line-height: var(--line-height-label);
+    --density-row-h: var(--control-h-compact);
+  }
+}

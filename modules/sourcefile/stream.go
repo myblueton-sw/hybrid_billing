@@ -120,10 +120,21 @@ type Expect struct {
 	WorkspaceID string
 	Layout      Layout
 	Allow       func(field string) bool
+	Ignore      func(field string) bool
 	Required    []string
 	Amount      string
 	Currency    string
 	Profile     decimal.Profile
+
+	AdmitUnscanned bool
+}
+
+func (e Expect) admits(field string) bool {
+	return e.Allow(field) || e.Ignore != nil && e.Ignore(field)
+}
+
+func (e Expect) ignores(field string) bool {
+	return e.Ignore != nil && e.Ignore(field) && !e.Allow(field)
 }
 
 type Result struct {
@@ -136,10 +147,16 @@ type Result struct {
 	Bodies   intake.Check
 	Reasons  []string
 	Fields   []string
+
+	Unscanned bool
 }
 
 func (r Result) Passed() bool {
 	return r.Scan == intake.Passed && r.Syntax == intake.Passed && r.Bodies == intake.Passed && len(r.Reasons) == 0
+}
+
+func (r Result) Admitted() bool {
+	return r.Passed() || r.Unscanned && r.Scan == intake.NotRun && r.Syntax == intake.Passed && r.Bodies == intake.Passed && len(r.Reasons) == 0
 }
 
 type Refusal struct {
@@ -372,6 +389,8 @@ func (c *check) archive(stored []byte) (Format, bool) {
 func (c *check) result(digest string, size int64, format Format) Result {
 	out := Result{Digest: digest, Size: size, Expanded: max(size, c.spent), Format: format, Scan: intake.Passed, Syntax: intake.Passed, Bodies: intake.Passed}
 	switch {
+	case c.scanner == nil && c.expect.AdmitUnscanned:
+		out.Scan, out.Unscanned = intake.NotRun, true
 	case c.scanner == nil:
 		out.Scan = intake.NotRun
 		c.reason(ScanNotRun)

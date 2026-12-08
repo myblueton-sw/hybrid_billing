@@ -381,6 +381,9 @@ func New(cfg Config) (*Server, error) {
 	if _, err := intakeScanner(cfg.IntakeScanner, cfg.Seed); err != nil {
 		return nil, err
 	}
+	if err := intakeAdmission(cfg.Access, cfg.Seed); err != nil {
+		return nil, err
+	}
 	cfg.Org = cfg.Org.withDefaults()
 	if err := cfg.Org.validate(); err != nil {
 		return nil, err

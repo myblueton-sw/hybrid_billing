@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"errors"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -157,7 +158,11 @@ func (s *Server) declareMappingCommand(ctx commands.Context) (map[string]string,
 	if err != nil {
 		return nil, refuse(commands.InvalidRequest, "expected")
 	}
-	number, err := s.declareMapping(ctx.User, s.mappingKeyOf(ctx), expected, s.chargeProducer.declaredEntries(ctx.Fields["source_version"]))
+	ignored, ok := s.chargeProducer.ignorable(ctx.Fields["source_version"], ctx.Fields["ignored_columns"])
+	if !ok {
+		return nil, refuse(commands.InvalidRequest, "ignored_columns")
+	}
+	number, err := s.declareMapping(ctx.User, s.mappingKeyOf(ctx), expected, s.chargeProducer.declaredEntries(ctx.Fields["source_version"]), ignored)
 	if err != nil {
 		return nil, mapNormalize(err)
 	}
@@ -275,6 +280,7 @@ func (s *Server) manifestRows(workspace string, at intake.Subject, number uint64
 		if err != nil || evidencelink.Digest(data) != stored.Spec.Bytes {
 			return nil, refuse(commands.InvalidStage, normalize.OriginalsUnavailable)
 		}
+		expect.AdmitUnscanned = slices.Contains(stored.Spec.Evaluation, intake.EvaluationUnscanned)
 		checked, err := p.checkFile(workspace, id, bytes.NewReader(data), expect)
 		if err != nil {
 			return nil, refuse(commands.InvalidStage, "original_refused")
@@ -322,15 +328,11 @@ func (s *Server) runNormalization(ctx commands.Context) (map[string]string, erro
 	if err != nil {
 		return nil, mapNormalize(err)
 	}
-	allow := map[string]bool{}
-	for _, entry := range revision.Entries {
-		if entry.Source != "" {
-			allow[entry.Source] = true
-		}
-	}
+	allow, ignore := mappedColumns(revision), ignoredColumns(revision)
 	cost, currency := f["cost_field"], f["currency_field"]
 	profile, _ := p.profileFor(key.SourceVersion)
-	expect := sourcefile.Expect{Layout: sourcefile.Cells, Allow: func(name string) bool { return allow[name] }, Required: []string{cost, currency}, Amount: cost, Currency: currency, Profile: profile}
+	expect := sourcefile.Expect{Layout: sourcefile.Cells, Allow: func(name string) bool { return allow[name] }, Ignore: func(name string) bool { return ignore[name] },
+		Required: []string{cost, currency}, Amount: cost, Currency: currency, Profile: profile}
 	at := intake.Subject{WorkspaceID: ctx.Workspace, Provider: key.Provider, Scope: f["scope"], Period: f["period"]}
 	rows, err := s.manifestRows(ctx.Workspace, at, number, expect)
 	if err != nil {
@@ -509,7 +511,8 @@ func (s *Server) normalizeDefinitions() []commands.Definition {
 	mapping := []commands.Field{id("provider"), id("source_version"), integer("revision")}
 	roles := []string{string(onboarding.Setup), string(onboarding.ExportWriter), string(onboarding.CollectorReader)}
 	return []commands.Definition{
-		define(mappingDeclareKind, []commands.Code{commands.ApprovalStale}, id("provider"), enum("source_version", syntheticCloud, focusExport), integer("expected")),
+		define(mappingDeclareKind, []commands.Code{commands.ApprovalStale}, id("provider"), enum("source_version", syntheticCloud, focusExport), integer("expected"),
+			text("ignored_columns")),
 		define(mappingAdoptProposeKind, nil, mapping...),
 		define(mappingAdoptApproveKind, approvals, mapping...),
 		define(mappingAdoptWithdrawKind, nil, mapping...),

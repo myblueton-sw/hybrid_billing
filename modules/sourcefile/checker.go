@@ -119,7 +119,7 @@ func (c *Checker) Check(r io.Reader, expect Expect) (*Held, error) {
 	}
 	out.result = run.result(digest, size, format)
 	out.rows, run.rows = run.rows, nil
-	if out.result.Passed() {
+	if out.result.Admitted() {
 		kept = true
 		return out, nil
 	}

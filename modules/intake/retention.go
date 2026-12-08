@@ -68,7 +68,7 @@ func (r *Registry) sweep(ws *workspace, id string, now time.Time, unsealed, rete
 			}
 			if index < len(sub.manifests)-1 && expired(held.superseded, now, retention) && !keep(Held{WorkspaceID: id, Subject: at, Manifest: held.view.Number}) {
 				sub.manifests[index] = &manifest{view: ManifestView{Subject: at, Number: held.view.Number, Evicted: true, Records: held.view.Records,
-					Content: held.view.Content, Attribution: held.view.Attribution, At: held.view.At}, gone: true}
+					Content: held.view.Content, Attribution: held.view.Attribution, At: held.view.At, Evaluation: held.view.Evaluation}, gone: true}
 				sub.evicted++
 				out.Manifests++
 				gone = append(gone, Held{WorkspaceID: id, Subject: at, Manifest: held.view.Number})

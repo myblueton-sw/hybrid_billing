@@ -157,6 +157,7 @@ type RevisionView struct {
 	BillingGaps     []string
 	NoRequiredCost  bool
 	At              time.Time
+	Ignored         []string `json:",omitempty"`
 }
 
 type KeyKind string
@@ -194,10 +195,11 @@ type Row struct {
 }
 
 type Input struct {
-	Scope    string
-	Period   string
-	Manifest uint64
-	Purpose  string `json:",omitempty"`
+	Scope      string
+	Period     string
+	Manifest   uint64
+	Purpose    string   `json:",omitempty"`
+	Evaluation []string `json:",omitempty"`
 }
 
 type Window struct {

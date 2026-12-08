@@ -32,14 +32,14 @@ func syntheticCloudEntries(target normalize.Target) []normalize.Entry {
 	return entries
 }
 
-func (s *Server) declareMapping(user string, key normalize.MappingKey, expected uint64, entries []normalize.Entry) (uint64, error) {
+func (s *Server) declareMapping(user string, key normalize.MappingKey, expected uint64, entries []normalize.Entry, ignored []string) (uint64, error) {
 	if !s.holdsRight(user, gate.DeclareMappings, s.clock()) {
 		return 0, errMappingDenied
 	}
 	if !s.chargeProducer.declarable(key) {
 		return 0, errMappingBlocked
 	}
-	return s.chargeProducer.normal.DeclareMapping(key, expected, entries)
+	return s.chargeProducer.normal.DeclareMappingIgnoring(key, expected, entries, ignored)
 }
 
 func (s *Server) mayAdoptMappings(user, workspace string) bool {

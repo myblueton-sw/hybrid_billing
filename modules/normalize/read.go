@@ -29,6 +29,7 @@ func (r *Registry) Run(workspaceID, id string) (RunView, error) {
 		window := *held.spec.Window
 		view.Spec.Window = &window
 	}
+	view.Spec.Input.Evaluation = append([]string(nil), held.spec.Input.Evaluation...)
 	view.Spec.Expected = map[string]map[string]string{}
 	for field, sums := range held.spec.Expected {
 		view.Spec.Expected[field] = map[string]string{}

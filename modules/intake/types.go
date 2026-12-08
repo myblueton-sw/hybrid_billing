@@ -168,6 +168,8 @@ type Spec struct {
 	Uploader  Actor
 	Extractor Actor
 	Profile   string `json:",omitempty"`
+
+	Evaluation []string `json:",omitempty"`
 }
 
 func (s Spec) carriesRows() bool { return s.Role == Derived || s.Holds == Rows }
@@ -323,6 +325,7 @@ type ManifestView struct {
 	SameBytes   Listed
 	BlockingOff []string `json:",omitempty"`
 	At          time.Time
+	Evaluation  []string `json:",omitempty"`
 
 	OriginalsUnavailable bool `json:"-"`
 }
@@ -384,7 +387,8 @@ type Limits struct {
 	AllowBehind    bool
 	AllowSameBytes bool
 
-	VMHistoryArtifacts int `json:",omitempty"`
+	VMHistoryArtifacts int  `json:",omitempty"`
+	AdmitUnscanned     bool `json:",omitempty"`
 }
 
 const (

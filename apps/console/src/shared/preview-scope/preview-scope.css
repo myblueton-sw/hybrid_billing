@@ -5,7 +5,7 @@
   box-sizing: border-box;
   padding: var(--space-12) var(--space-16);
   border: 1px solid var(--border-control);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   background: var(--surface-page);
 }
 .preview-scope p {

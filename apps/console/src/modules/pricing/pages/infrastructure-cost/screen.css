@@ -2,8 +2,8 @@
   display: grid;
   gap: var(--space-24);
   min-inline-size: 0;
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   font-variant-numeric: tabular-nums;
 }
 .infrastructure-cost :is(section, div, aside) {
@@ -30,8 +30,8 @@
   overflow-wrap: anywhere;
 }
 .infrastructure-cost :is(button, input, select) {
-  font-size: var(--text-16);
-  border-radius: 0;
+  font-size: var(--font-size-body);
+  border-radius: var(--radius-sm);
   box-shadow: none;
 }
 .infrastructure-cost button {
@@ -73,8 +73,8 @@
   min-block-size: 40px;
 }
 .infra-source-notice h2 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
 }
 .infra-source-facts {
   display: flex;
@@ -184,7 +184,7 @@
   text-align: start;
   vertical-align: top;
   border-block-end: 1px solid var(--border-divider);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -404,7 +404,7 @@
     min-inline-size: 0;
   }
   .infrastructure-cost :is(button, input:not([type="checkbox"]), select) {
-    min-block-size: 44px;
+    min-block-size: var(--control-h);
   }
   .infra-source-facts {
     display: grid;
@@ -460,7 +460,7 @@
   .infrastructure-cost
     .infra-table
     :is(button, input:not([type="checkbox"]), select) {
-    min-block-size: 44px;
+    min-block-size: var(--control-h);
   }
   .infra-table table,
   .infra-table[data-edit="true"] table {
@@ -509,7 +509,7 @@
   }
   .infra-select label {
     inline-size: 44px;
-    block-size: 44px;
+    block-size: var(--control-h);
   }
   .infra-table tbody td[data-label]::before {
     content: attr(data-label);

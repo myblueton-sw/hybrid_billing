@@ -29,7 +29,7 @@
   align-items: center;
   justify-content: center;
   min-inline-size: 44px;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   margin-block: -10px;
   cursor: pointer;
 }
@@ -239,7 +239,7 @@ html[dir="rtl"] dialog.m01-confirm bdi.m01-part:not([dir="ltr"]) {
   grid-template-columns: 32px minmax(0, 1fr);
   gap: 0;
   align-items: start;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 [data-security-screen="M01"] .m01-effects input {
   inline-size: 20px;
@@ -329,7 +329,7 @@ dialog.m01-confirm {
   padding: var(--space-24);
   overflow: auto;
   border: 1px solid var(--border-container);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   background: var(--surface-page);
   color: var(--text-body);
   container-type: inline-size;
@@ -507,7 +507,7 @@ dialog.m01-confirm .m01-scope {
   font-variant-numeric: tabular-nums;
 }
 [data-security-screen="M01"] .m01-end label {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   display: flex;
   align-items: center;
   gap: var(--space-12);
@@ -554,7 +554,7 @@ dialog.m01-confirm .m01-ink strong {
   margin-inline-start: var(--space-8);
 }
 [data-security-screen="M01"] .m01-link {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   text-decoration: underline;
 }
 [data-security-screen="M01"] h2[tabindex="-1"]:focus:not(:focus-visible),
@@ -583,7 +583,7 @@ dialog.m01-confirm .m01-ink strong {
   }
   [data-security-screen="M01"] .m01-selbar label.m01-select-loaded {
     display: flex;
-    min-block-size: 44px;
+    min-block-size: var(--control-h);
     order: -1;
   }
   [data-security-screen="M01"] .live-table th.m01-l,
@@ -707,7 +707,7 @@ dialog.m01-confirm .m01-ink strong {
   min-inline-size: 0;
 }
 [data-security-screen="M01"] .m01-filters h2 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
   margin-block: 0 var(--space-12);
 }
@@ -751,7 +751,7 @@ dialog.m01-confirm .m01-ink strong {
   inline-size: auto;
 }
 [data-security-screen="M01"] .m01-field-adm {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   display: inline-flex;
   align-items: center;
   gap: var(--space-8);
@@ -804,7 +804,7 @@ dialog.m01-confirm .m01-ink strong {
 }
 [data-security-screen="M01"] .m01-applied-lead {
   flex: none;
-  line-height: 44px;
+  line-height: var(--control-h);
 }
 [data-security-screen="M01"] .m01-applied .m01-chips {
   flex: 0 1 auto;
@@ -835,11 +835,11 @@ dialog.m01-confirm .m01-ink strong {
   display: inline-flex;
   align-items: center;
   gap: var(--space-8);
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   padding-block: 0;
   padding-inline: var(--space-12) var(--space-8);
   border: 1px solid var(--border-control);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   background: var(--surface-table-head);
   color: var(--text-body);
   font: inherit;
@@ -866,13 +866,13 @@ dialog.m01-confirm .m01-ink strong {
   flex: none;
 }
 [data-security-screen="M01"] .m01-clear-all {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 [data-security-screen="M01"] .m01-filters .m01-filters-toggle {
   display: inline-flex;
   align-items: center;
   gap: var(--space-8);
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   padding: 0;
   border: 0;
   background: none;
@@ -913,7 +913,7 @@ dialog.m01-confirm .m01-ink strong {
 [data-security-screen="M01"] .m01-more .m01-more-button,
 [data-security-screen="M01"] .m01-listnote .m01-more-button {
   inline-size: auto;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 [data-security-screen="M01"] .m01-empty p {
   margin-block: 0 var(--space-8);

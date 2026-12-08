@@ -146,10 +146,14 @@ test("shell CSS takes z-index from the scale and uses SVG icons instead of Unico
     assert.equal(/border-(top|right|bottom|left)\s*:\s*1px solid currentColor/.test(css), false, file);
   }
   const shell = shellCss[0][1];
-  assert.match(shell, /\.shell-header \{[^}]*block-size: 56px;/);
-  assert.match(shell, /\.planning-layout \{[^}]*grid-template-columns: 240px minmax\(0, 1fr\);/);
-  assert.match(shell, /min-block-size: 40px;/);
-  assert.match(shell, /@media \(any-pointer: coarse\) \{\s*\.service-navigation a,\s*\.service-navigation summary \{\s*min-block-size: 44px;/);
-  assert.match(shell, /\.service-navigation a\[aria-current\],\s*\.service-navigation a\[aria-current\]:hover \{\s*background: var\(--surface-active\);\s*font-weight: var\(--weight-strong\);/);
+  const visual = readFileSync(new URL("../../../../packages/design-system/styles/visual.css", import.meta.url), "utf8");
+  assert.match(shell, /\.shell-header \{[^}]*block-size: var\(--topbar-h\);[^}]*background: var\(--topbar-bg\);/);
+  assert.match(visual, /--topbar-h: 48px;/);
+  assert.match(shell, /\.planning-layout \{[^}]*grid-template-columns: var\(--sidenav-w\) minmax\(0, 1fr\);/);
+  assert.match(visual, /--sidenav-w: 240px;/);
+  assert.match(shell, /\.service-navigation a \{[^}]*min-block-size: var\(--nav-item-h\);/);
+  assert.match(visual, /@media \(pointer: coarse\) \{\s*:root \{\s*--nav-item-h: 44px;/);
+  assert.match(shell, /\.service-navigation a\[aria-current\],\s*\.service-navigation a\[aria-current\]:hover \{\s*background: var\(--int-fill\);\s*color: var\(--int\);\s*font-weight: var\(--weight-strong\);/);
   assert.equal(/\[aria-current\][^{]*\{[^}]*border-inline-start/.test(shell), false);
+  assert.equal(/\[aria-current\][^{]*\{[^}]*box-shadow/.test(shell), false);
 });

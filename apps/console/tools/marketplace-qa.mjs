@@ -277,7 +277,7 @@ try {
               .filter(visible)
               .some(
                 (x) =>
-                  getComputedStyle(x).borderRadius !== "0px" ||
+                  !["0px", "2px", "4px", "8px", "12px"].includes(getComputedStyle(x).borderRadius) ||
                   getComputedStyle(x).boxShadow !== "none",
               ),
             headings: [...el.querySelectorAll("h2")]

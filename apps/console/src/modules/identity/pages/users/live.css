@@ -43,7 +43,7 @@
   margin: 0;
 }
 .remaining-security .live-empty {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   padding-block: var(--space-16);
 }
 .remaining-security .live-tools,
@@ -56,9 +56,9 @@
   margin-block: var(--space-24) 0;
 }
 .remaining-security .live-secondary {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   padding: 0 var(--space-16);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   border: 1px solid var(--border-control);
   cursor: pointer;
   background: var(--surface-page);
@@ -120,7 +120,7 @@
 }
 .remaining-security .live-back {
   margin-block-end: var(--space-16);
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   display: inline-flex;
   align-items: center;
   background: none;
@@ -129,7 +129,7 @@
   text-decoration: underline;
   cursor: pointer;
   color: var(--text-body);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .remaining-security .live-who {
   font-weight: var(--weight-strong);
@@ -165,7 +165,7 @@
   margin-block-start: var(--space-8);
 }
 .remaining-security .live-group h3 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
   margin: 0 0 var(--space-12);
 }
@@ -195,7 +195,7 @@
   color: var(--text-body);
 }
 .remaining-security .live-reason textarea[aria-invalid="true"] {
-  border: 2px solid var(--hb-ink);
+  border: 2px solid var(--border-input);
 }
 .remaining-security .live-link {
   font-family: var(--hb-font-mono);
@@ -217,7 +217,7 @@
   justify-content: flex-start;
   align-items: center;
   gap: var(--space-12);
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .remaining-security .live-roles input {
   display: inline-block;
@@ -294,7 +294,7 @@
     font-size: var(--text-14);
   }
   .remaining-security .live-table td.live-user {
-    font-size: var(--text-16);
+    font-size: var(--font-size-body);
     margin-block-end: var(--space-4);
   }
   .remaining-security .live-table td[data-label]::before {
@@ -329,7 +329,7 @@
   padding-block: var(--space-16);
 }
 .remaining-security .live-proposal h3 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
   margin: 0 0 var(--space-4);
 }
@@ -398,7 +398,7 @@
 }
 .remaining-security .live-revoke,
 .remaining-security .live-rotate {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   padding: 0 var(--space-12);
 }
 [data-security-screen="M04"] .live-creds .live-row-buttons {
@@ -432,15 +432,15 @@
 .remaining-security .live-effects-form .service-field > label,
 .remaining-security .live-fact-label {
   display: block;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
-  line-height: var(--text-16-lh);
+  line-height: var(--line-height-body);
   margin-block-end: var(--space-8);
 }
 .remaining-security .live-fact-box {
   display: flex;
   align-items: center;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .remaining-security .live-hint-below {
   margin-block: var(--space-8) 0;
@@ -550,7 +550,7 @@
   text-align: start;
   align-items: center;
   gap: var(--space-12);
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   margin-block: var(--space-8) var(--space-16);
 }
 .remaining-security .live-check input {
@@ -579,7 +579,7 @@
   gap: var(--space-8);
 }
 [data-security-screen="M04"] .live-unstored h3 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   margin: 0 0 var(--space-8);
 }
 [data-security-screen="M04"] .live-unstored-list {
@@ -647,8 +647,8 @@
 [data-security-screen="M04"] .live-attempts h3,
 [data-security-screen="M04"] .live-never h3,
 [data-security-screen="M04"] .live-held h3 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   font-weight: var(--weight-strong);
   color: var(--text-body);
   margin: 0 0 var(--space-8);
@@ -773,7 +773,7 @@
 .remaining-security .live-id-link {
   display: inline-flex;
   align-items: center;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   padding: 0;
   border: 0;
   background: none;

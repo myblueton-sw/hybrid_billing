@@ -44,15 +44,15 @@
 }
 .vm-service .vm-panel > h2,
 .planning-main .vm-service .vm-panel > h2 {
-  font-size: var(--text-18);
-  line-height: var(--text-18-lh);
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
 }
 .vm-service h3,
 .vm-service h4,
 .planning-main .vm-service h3,
 .planning-main .vm-service h4 {
   margin: 0;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .vm-title {
@@ -297,7 +297,7 @@
   margin: 0;
 }
 .vm-fingerprint summary {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   padding-block: var(--space-12);
   box-sizing: border-box;
   cursor: pointer;
@@ -333,7 +333,7 @@
   line-height: var(--text-14-lh);
 }
 .vm-shares summary {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   padding-block: var(--space-12);
   box-sizing: border-box;
   cursor: pointer;
@@ -359,7 +359,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-8);
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .vm-draft {
   display: flex;
@@ -371,7 +371,7 @@
   margin: var(--space-12) 0 0;
 }
 .vm-evidence summary {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   padding-block: var(--space-12);
   box-sizing: border-box;
   cursor: pointer;

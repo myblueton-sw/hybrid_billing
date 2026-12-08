@@ -12,7 +12,7 @@ dialog.mysec-end h2 {
 }
 
 dialog.mysec-end h3 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
   margin: 0;
 }
@@ -55,7 +55,7 @@ dialog.mysec-end .mysec-nw {
 }
 
 dialog.mysec-end .mysec-manifest .live-mono {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 
 dialog.mysec-end .live-buttons {
@@ -97,7 +97,7 @@ dialog.mysec-end h2:focus:not(:focus-visible) {
 }
 
 [data-security-screen="M05"] .mysec-ends h3 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
   margin: 0;
 }
@@ -125,7 +125,7 @@ dialog.mysec-end h2:focus:not(:focus-visible) {
 }
 
 [data-security-screen="M05"] .mysec-op-summary {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   display: list-item;
   padding-block: var(--space-8);
   cursor: pointer;
@@ -133,7 +133,7 @@ dialog.mysec-end h2:focus:not(:focus-visible) {
 
 [data-security-screen="M05"] .mysec-op-summary h4 {
   display: inline;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
   margin: 0;
   word-break: keep-all;
@@ -223,13 +223,13 @@ dialog.mysec-end h2:focus:not(:focus-visible) {
 
 [data-security-screen="M05"] .mysec-held h5,
 [data-security-screen="M05"] .mysec-op-sessions h5 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
   margin: 0 0 var(--space-12);
 }
 
 [data-security-screen="M05"] .mysec-go-password {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   margin-block: var(--space-8);
   border: 0;
   background: none;

@@ -15,21 +15,21 @@ export function NavToggle({ l, open, onToggle, toggleRef }: {
     <Button
       ref={toggleRef}
       variant="ghost"
-      icon="chevron-down"
-      iconAt="end"
+      icon="menu"
       className="header-control planning-menu-button"
       aria-expanded={open}
       aria-controls={navPanelId}
       onClick={onToggle}
     >
-      {shellCopy.navigation(l)}
+      <span className="sr-only">{shellCopy.navigation(l)}</span>
     </Button>
   );
 }
 
-export default function ServiceHeader({ logo, toggle, homeHref, onHome, environment, utilities, account }: {
+export default function ServiceHeader({ logo, toggle, homeHref, onHome, environment, search, utilities, account }: {
   logo: string;
   toggle?: ReactNode;
+  search?: ReactNode;
   homeHref: string;
   onHome: () => void;
   environment: ReactNode;
@@ -49,10 +49,11 @@ export default function ServiceHeader({ logo, toggle, homeHref, onHome, environm
             onHome();
           }}
         >
-          <img className="brand-logo" src={logo} width="155" height="32" alt="Hybrid Billing" />
+          <img className="brand-logo" src={logo} width="116" height="24" alt="Hybrid Billing" />
         </a>
         <span className="planning-installation">{environment}</span>
       </div>
+      {search && <div className="shell-header-search">{search}</div>}
       <div className="shell-header-end">
         {utilities}
         {account}

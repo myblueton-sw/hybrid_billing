@@ -77,7 +77,7 @@
   box-sizing: border-box;
   display: inline-flex;
   align-items: stretch;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   max-inline-size: 100%;
   border: 1px solid var(--border-control);
   background: var(--surface-page);
@@ -106,7 +106,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: var(--text-18);
+  font-size: var(--text-16);
   cursor: pointer;
 }
 .remaining-security .list-chip .list-chip-remove {

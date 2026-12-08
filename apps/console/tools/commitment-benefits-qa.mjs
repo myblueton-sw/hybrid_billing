@@ -575,7 +575,7 @@ try {
         assert.ok(
           c.inputs.every(
             (i) =>
-              i.font === "16px" && i.radius === "0px" && i.shadow === "none",
+              i.font === "14px" && ["0px", "2px", "4px", "8px", "12px"].includes(i.radius) && /^(none|rgba\(16, 24, 40)/.test(i.shadow),
           ),
           JSON.stringify(c.inputs),
         );

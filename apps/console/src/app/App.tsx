@@ -22,8 +22,10 @@ import AccountMenu from "./AccountMenu";
 import ServiceHeader, { NavToggle, navPanelId } from "./ServiceHeader";
 import { accountActionKeys, navHidden, navMode, persistentNavQuery, utilityPlace, type AccountActionKey } from "./shell-keys";
 import { shellCopy } from "./shell-copy";
+import { Button } from "../shared/controls/Button";
 import "./demo-data.css";
-import logo from "../../../../packages/design-system/assets/logo/hb-lockup-color.svg";
+import logo from "../../../../packages/design-system/assets/logo/hb-lockup-reverse.svg";
+import searchIcon from "../../../../packages/design-system/assets/icons/search.svg";
 import "./service-shell.css";
 import { useLocation, setNavigationGuard } from "../shared/navigation";
 import {
@@ -290,17 +292,21 @@ export default function App() {
     }
     previousDeveloper.current = developer;
   }, [developer]);
+  const menuSearch = (
+    <label className="planning-search">
+      <span className="sr-only">{shellCopy.searchMenu(l)}</span>
+      <img className="planning-search-icon" src={searchIcon} alt="" />
+      <input
+        id="screen-search"
+        type="search"
+        placeholder={shellCopy.searchMenu(l)}
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+      />
+    </label>
+  );
   const sidebar = (
     <>
-      <label className="planning-search">
-        {shellCopy.searchMenu(l)}
-        <input
-          id="screen-search"
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </label>
       <ServiceNavigation
         locale={l}
         entries={filtered}
@@ -395,20 +401,26 @@ export default function App() {
         liveService ||
         mode === "synthetic"));
   const nav = navMode(wide, !portal);
+  const drawerOpen = nav === "toggle" && navOpen;
+  useEffect(() => {
+    if (!drawerOpen) return;
+    document.getElementById("screen-search")?.focus();
+    const close = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setNavOpen(false);
+      menuTrigger.current?.focus();
+    };
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [drawerOpen]);
   const place = utilityPlace(nav, wide, mobile);
   const hasTasks = allowed.some((s) => s.id === "U03");
   const hasAssistant = context.assistant && allowed.some((s) => s.id === "A01");
   const openJobs = () => jobs.current?.showModal();
   const returnFromJobs = () =>
     (jobTrigger.current ?? document.querySelector<HTMLButtonElement>(".account-menu-button"))?.focus();
-  const searchMenu = () => document.getElementById("screen-search")?.focus();
   const tools = (
     <>
-      {nav === "persistent" && (
-        <button type="button" className="header-control shell-find" onClick={searchMenu}>
-          {shellCopy.searchMenu(l)}
-        </button>
-      )}
       <details className="planning-work shell-disclosure">
         <summary className="header-control">
           {local(l, ["내 작업", "My work", "أعمالي"])}
@@ -726,6 +738,7 @@ export default function App() {
         homeHref={planningUrl(portal ? "/portal/overview" : "/home", params)}
         onHome={() => navigate(portal ? "/portal/overview" : "/home")}
         environment={<DataSource l={l} connected={sampleData} detail={environment} />}
+        search={nav === "persistent" ? menuSearch : undefined}
         utilities={<div className="shell-utilities">{headerUtilities}</div>}
         account={account}
       />
@@ -767,9 +780,35 @@ export default function App() {
               menuTrigger.current?.focus();
             }}
           >
+            {nav === "toggle" && (
+              <div className="shell-drawer-head">
+                <Button
+                  variant="ghost"
+                  icon="close"
+                  className="shell-drawer-close"
+                  onClick={() => {
+                    setNavOpen(false);
+                    menuTrigger.current?.focus();
+                  }}
+                >
+                  <span className="sr-only">{local(l, ["메뉴 닫기", "Close navigation", "إغلاق التنقل"])}</span>
+                </Button>
+              </div>
+            )}
+            {nav === "toggle" && menuSearch}
             {navUtilities}
             {sidebar}
           </div>
+        )}
+        {drawerOpen && (
+          <div
+            className="shell-scrim"
+            aria-hidden="true"
+            onClick={() => {
+              setNavOpen(false);
+              menuTrigger.current?.focus();
+            }}
+          />
         )}
         <main id="main" tabIndex={-1} className="planning-main">
           {route.tool ? (

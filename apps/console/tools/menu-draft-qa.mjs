@@ -13,7 +13,7 @@ try{
   assert.equal(await page.locator('.planning-sidebar .service-business [data-section]').count(),6);
   assert.equal(await page.locator('.planning-sidebar .service-administration [data-section]').count(),2);
   assert.equal(await page.locator('.planning-sidebar [data-section=overview] > a').count(),1);
-  assert.equal(await page.locator('.planning-search #screen-search').count(),1);await page.waitForFunction(w=>document.querySelector('.planning-sidebar')?.dataset.nav===(w>=1024?'persistent':'toggle'),width);assert.equal(await page.locator('.planning-sidebar:visible').count(),width>=1024?1:0);if(width>=768)assert.equal(Math.round((await page.locator('.shell-header').boundingBox()).height),56);
+  assert.equal(await page.locator('.planning-search #screen-search').count(),1);await page.waitForFunction(w=>document.querySelector('.planning-sidebar')?.dataset.nav===(w>=1024?'persistent':'toggle'),width);assert.equal(await page.locator('.planning-sidebar:visible').count(),width>=1024?1:0);if(width>=768)assert.equal(Math.round((await page.locator('.shell-header').boundingBox()).height),48);
   assert.equal(await page.locator('.planning-sidebar a[href*="/onboarding?"]').count(),0);
   assert.equal(await page.locator('.planning-sidebar a[href*="/handoffs?"]').count(),0);
   const metrics=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,dir:document.documentElement.dir,logo:!!document.querySelector('.brand-logo')?.naturalWidth}));assert.ok(metrics.scroll<=width);assert.equal(metrics.dir,lang==='ar'?'rtl':'ltr');assert.ok(metrics.logo);

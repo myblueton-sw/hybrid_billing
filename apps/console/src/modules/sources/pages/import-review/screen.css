@@ -2,8 +2,8 @@
   container-type: inline-size;
   inline-size: 100%;
   min-inline-size: 0;
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
 }
 .receipt-screen * {
   box-sizing: border-box;
@@ -33,7 +33,7 @@
 }
 .receipt-screen dd {
   margin: var(--space-4) 0 0;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
@@ -73,7 +73,7 @@
   display: grid;
   gap: var(--space-8);
   flex: 1 1 320px;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   color: var(--text-body);
   font-weight: var(--weight-regular);
 }
@@ -85,11 +85,11 @@
 .receipt-screen input,
 .receipt-screen button {
   font: inherit;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   color: var(--text-body);
   background: var(--surface-base);
   border: 1px solid var(--border-input);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   box-shadow: none;
   padding: var(--space-8) var(--space-12);
 }
@@ -116,7 +116,7 @@
   margin: 0;
 }
 .receipt-result-status {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   min-block-size: 32px;
   padding-block: var(--space-8);
 }
@@ -147,11 +147,11 @@
   min-inline-size: 860px;
   border-collapse: collapse;
   white-space: normal;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .receipt-list-note,
 .receipt-table .receipt-meta {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   color: var(--text-muted);
 }
 .receipt-table time {
@@ -244,7 +244,7 @@
   margin-block-start: var(--space-16);
 }
 .receipt-detail h3 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   margin: 0 0 var(--space-16);
 }
 .receipt-detail dl {
@@ -315,8 +315,8 @@
   line-height: var(--text-20-lh);
 }
 .receipt-screen.receipt-screen h3 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
 }
 .receipt-context {
   padding-block: var(--space-8) var(--space-16);
@@ -328,7 +328,7 @@
   gap: var(--space-16) var(--space-24);
 }
 .receipt-screen .receipt-scope-strip h2 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   margin: 0;
 }
 .receipt-scope-strip p {
@@ -358,7 +358,7 @@
   margin: 0;
 }
 .collection-status a {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   padding-block: var(--space-8);
   text-decoration: underline;
   display: inline-block;
@@ -398,7 +398,7 @@
 .collection-breakdowns table {
   inline-size: 100%;
   border-collapse: collapse;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .collection-breakdowns th,
 .collection-breakdowns td {
@@ -549,7 +549,7 @@
     margin: 0;
   }
   .receipt-card .receipt-meta {
-    font-size: var(--text-16);
+    font-size: var(--font-size-body);
   }
   .receipt-card[aria-current="true"] {
     background: var(--surface-active);
@@ -568,7 +568,7 @@
   white-space: normal;
   background: transparent;
   position: static;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-regular);
 }
 .receipt-screen .collection-breakdowns thead th {

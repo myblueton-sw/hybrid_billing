@@ -19,7 +19,7 @@
   font-size: var(--text-mono-14);
 }
 .amount-value {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   color: var(--text-body);
   white-space: nowrap;
 }
@@ -36,7 +36,7 @@
 .amount-note[data-kind="mismatch"],
 .amount-note[data-kind="zero-unverified"] {
   padding: 0 var(--space-4);
-  border: 2px solid var(--hb-ink);
+  border: 2px solid var(--border-input);
   font-weight: var(--weight-strong);
   text-decoration: none;
 }

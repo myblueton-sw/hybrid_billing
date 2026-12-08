@@ -10,8 +10,8 @@
   --button-fg: var(--text-body);
   --button-bg: var(--surface-base);
   --button-border: var(--border-input);
-  --button-hover-bg: var(--surface-active);
-  --button-hover-border: var(--border-input);
+  --button-hover-bg: var(--surface-canvas);
+  --button-hover-border: var(--n-border-control-hover);
   --button-hover-fg: var(--text-body);
   display: inline-flex;
   align-items: center;
@@ -20,13 +20,13 @@
   min-block-size: var(--density-row-h);
   padding: 0 var(--space-16);
   border: var(--border-width) solid var(--button-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   background: var(--button-bg);
   color: var(--button-fg);
   font: inherit;
   font-size: var(--density-font-size);
   line-height: var(--density-line-height);
-  font-weight: var(--weight-regular);
+  font-weight: var(--weight-strong);
   white-space: nowrap;
   cursor: pointer;
   box-shadow: none;
@@ -42,11 +42,20 @@
 .button[data-variant="ghost"] {
   --button-bg: transparent;
   --button-border: transparent;
+  --button-hover-bg: var(--surface-active);
   --button-hover-border: transparent;
+}
+.button[data-variant="link"] {
+  --button-fg: var(--text-link);
+  --button-bg: transparent;
+  --button-border: transparent;
+  --button-hover-bg: var(--int-fill);
+  --button-hover-border: transparent;
+  --button-hover-fg: var(--int-hover);
 }
 .button[data-variant="destructive"] {
   --button-fg: var(--status-danger-fg);
-  --button-border: var(--status-danger-fg);
+  --button-border: var(--border-input);
   --button-hover-bg: var(--status-danger-bg);
   --button-hover-border: var(--status-danger-fg);
   --button-hover-fg: var(--status-danger-fg);
@@ -71,9 +80,9 @@
 }
 .button[data-variant][aria-disabled="true"] {
   cursor: not-allowed;
-  background: transparent;
-  border-color: var(--border-divider);
-  color: var(--text-muted);
+  background: var(--n-fill-disabled);
+  border-color: var(--n-fill-disabled);
+  color: var(--n-text-disabled);
 }
 @media (pointer: fine) and (not (any-pointer: coarse)) {
   .button[data-size="compact"] {
@@ -91,8 +100,8 @@
 }
 .field > .field-label {
   display: block;
-  font-size: var(--font-size-label);
-  line-height: var(--line-height-label);
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
   font-weight: var(--weight-strong);
   color: var(--text-body);
 }
@@ -117,9 +126,11 @@
 }
 .field-error-mark {
   flex: none;
-  inline-size: 8px;
-  block-size: 8px;
+  align-self: center;
+  inline-size: 16px;
+  block-size: 16px;
   background: currentColor;
+  mask: url("../../../../../packages/design-system/assets/icons/status-error.svg") center / 16px 16px no-repeat;
 }
 .field-error-lead {
   font-weight: var(--weight-strong);
@@ -127,7 +138,7 @@
 .field > :is(input, select, textarea) {
   max-inline-size: 100%;
   min-block-size: var(--control-h);
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
 }
 .field > :is(input, select, textarea):focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring);
@@ -141,9 +152,10 @@
   --badge-bg: var(--status-neutral-bg);
   display: inline-flex;
   align-items: center;
-  gap: var(--space-8);
-  padding: var(--space-4) var(--space-8);
-  border-radius: var(--radius);
+  gap: var(--space-4);
+  min-block-size: var(--space-20);
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-sm);
   background: var(--badge-bg);
   color: var(--badge-fg);
   font-size: var(--font-size-badge);
@@ -175,5 +187,6 @@
   flex: none;
   inline-size: 8px;
   block-size: 8px;
+  border-radius: var(--radius-full);
   background: currentColor;
 }

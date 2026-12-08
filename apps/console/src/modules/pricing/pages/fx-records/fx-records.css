@@ -20,7 +20,7 @@
   border-block-end: 1px solid var(--border-section);
 }
 .fx-screen .fx-nav button {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   background: none;
   border: 0;
   padding: var(--space-8) 0;

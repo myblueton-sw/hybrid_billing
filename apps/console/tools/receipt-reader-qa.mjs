@@ -122,8 +122,8 @@ try {
           measures.type.every(
             (m) =>
               m.font >= (m.tag === "H2" ? 20 : 16) &&
-              m.radius === "0px" &&
-              m.shadow === "none",
+              ["0px", "2px", "4px", "8px", "12px"].includes(m.radius) &&
+              /^(none|rgba\(16, 24, 40)/.test(m.shadow),
           ),
         );
         const borders = await page.locator(".receipt-screen").evaluate((e) => {

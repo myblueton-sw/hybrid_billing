@@ -107,8 +107,8 @@ header.page-header h1 {
 .page-header > .page-header-description {
   margin: 0;
   max-inline-size: 72ch;
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   font-weight: var(--weight-regular);
   color: var(--text-muted);
 }
@@ -135,7 +135,7 @@ header.page-header h1 {
 .object-gone-actions a {
   display: inline-flex;
   align-items: center;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 @media (max-width: 399px) {
   .page-header-crumbs li:last-child:not(:first-child) {

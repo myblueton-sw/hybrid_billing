@@ -47,7 +47,7 @@
 }
 
 [data-security-screen="M05"] .mysec-hist-policy .mysec-hist-lead {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 
 [data-security-screen="M05"] .mysec-hist-strong {
@@ -94,8 +94,8 @@
   min-inline-size: 14rem;
   max-inline-size: 20rem;
   border: 1px solid var(--border-control);
-  border-radius: 0;
-  font-size: var(--text-16);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-body);
 }
 
 [data-security-screen="M05"] .mysec-hist-period .live-meta {
@@ -161,7 +161,7 @@
 
 [data-security-screen="M05"] .mysec-hist-label {
   display: block;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 
 [data-security-screen="M05"] .mysec-hist-reason,
@@ -181,7 +181,7 @@
 }
 
 [data-security-screen="M05"] .mysec-hist-more-btn {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 
 [data-security-screen="M05"] .mysec-hist-failed,

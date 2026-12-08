@@ -16,8 +16,8 @@
 }
 .planning-main .work-domain h3 {
   margin: 0 0 var(--space-16);
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   font-weight: var(--weight-strong);
 }
 .work-domain p {
@@ -25,11 +25,11 @@
 }
 .work-domain :is(button, input, select, textarea) {
   font: inherit;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   color: var(--text-body);
   background: var(--surface-page);
   border: 1px solid var(--border-control);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   box-shadow: none;
   min-height: var(--control-h);
   padding: var(--space-8) var(--space-12);
@@ -115,7 +115,7 @@
   flex-direction: column;
   gap: var(--space-8);
   min-width: 0;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .work-field > small {
   display: block;
@@ -133,7 +133,7 @@
 }
 .work-facts dd {
   margin: var(--space-8) 0 0;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .work-actions {
   display: flex;
@@ -161,7 +161,7 @@
   width: 100%;
   min-width: 580px;
   border-collapse: collapse;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .work-table-scroll :is(th, td) {
   text-align: start;

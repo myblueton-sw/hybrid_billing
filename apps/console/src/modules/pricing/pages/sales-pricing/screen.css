@@ -1,7 +1,7 @@
 .planning-main .sales-pricing {
   width: 100%;
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   min-width: 0;
   color: var(--text-body);
 }
@@ -12,7 +12,7 @@
   font-weight: var(--weight-strong);
 }
 .sales-pricing h3 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   margin: 0 0 var(--space-12);
 }
 .sales-pricing button,
@@ -21,9 +21,9 @@
 .sales-pricing textarea {
   font: inherit;
   border: 1px solid var(--border-input);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   box-shadow: none;
-  min-height: 44px;
+  min-height: var(--control-h);
   background: var(--surface-base);
   color: inherit;
 }
@@ -297,7 +297,7 @@
 
 .planning-main .sales-pricing textarea {
   font: inherit;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .sales-pricing .source-state {
   font-weight: var(--weight-strong);

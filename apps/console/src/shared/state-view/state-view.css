@@ -5,7 +5,7 @@
   margin-block: var(--space-16) 0;
   padding: var(--space-16) var(--space-16);
   border: 1px solid var(--border-container);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   background: none;
   box-shadow: none;
 }
@@ -50,9 +50,9 @@
 }
 .state-view-title {
   margin: 0;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
-  line-height: var(--text-16-lh);
+  line-height: var(--line-height-body);
   color: var(--text-body);
 }
 .state-view .state-view-head > .state-view-title {
@@ -76,7 +76,7 @@
   border: 1px solid var(--border-control);
 }
 .state-view-tag[data-tag="confirm"] {
-  border: 2px solid var(--hb-ink);
+  border: 2px solid var(--border-input);
 }
 .state-view-tag[data-tag="stale"] {
   border-style: dashed;
@@ -86,7 +86,7 @@
 }
 .state-view-value {
   margin: 0 0 var(--space-12);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
   font-variant-numeric: tabular-nums;
 }
@@ -106,7 +106,7 @@
 }
 .state-view-fact dd {
   margin: 0;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -129,13 +129,13 @@
 }
 .state-view.state-view[data-kind="denied"] .state-view-note {
   max-inline-size: 72ch;
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
 }
 .state-view.state-view[data-kind="denied"] .state-view-title {
-  font-size: var(--text-18);
+  font-size: var(--text-16);
   font-weight: var(--weight-strong);
-  line-height: var(--text-18-lh);
+  line-height: var(--text-16-lh);
 }
 .state-view-unbalanced {
   color: var(--text-body);
@@ -149,9 +149,9 @@
 }
 .state-view-actions > button,
 .state-view-actions > a {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   padding: 0 var(--space-16);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .state-view-actions > button:not(.primary) {
   border: 1px solid var(--border-control);
@@ -181,7 +181,7 @@
 }
 .value-mark[data-mark="verified-zero"] {
   padding: 0;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
 }
 .value-mark-qual {
@@ -200,7 +200,7 @@
   color: var(--text-muted);
 }
 .value-mark[data-mark="outcome-unknown"] {
-  border: 2px solid var(--hb-ink);
+  border: 2px solid var(--border-input);
   font-weight: var(--weight-strong);
 }
 .state-view:is([data-kind="signed-out"], [data-kind="session-ended"]) .state-view-actions > :is(a, button) {
@@ -210,11 +210,11 @@
   padding-block: 0;
   padding-inline: var(--space-16);
   border: 1px solid var(--border-control);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   background: var(--surface-page);
   color: var(--text-body);
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   font-weight: var(--weight-strong);
   text-decoration: none;
 }

@@ -2,8 +2,8 @@
   font-family: var(--font-body);
   width: 100%;
   min-width: 0;
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   color: var(--text-body);
   display: flex;
   flex-direction: column;
@@ -17,9 +17,9 @@
 }
 .planning-main .b06-screen h3,
 .planning-main .b06-screen h4 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
-  line-height: var(--text-16-lh);
+  line-height: var(--line-height-body);
   margin: var(--space-16) 0 var(--space-12);
 }
 .b06-screen p {
@@ -47,9 +47,9 @@
 }
 .b06-screen button {
   font: inherit;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   border: 1px solid var(--border-control);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   box-shadow: none;
   background: var(--surface-page);
   color: var(--text-body);
@@ -79,13 +79,13 @@
 }
 .b06-screen :is(input, select) {
   font-family: inherit;
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   padding: var(--space-8) var(--space-8);
   width: 100%;
   min-width: 0;
   border: 1px solid var(--border-control);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   box-shadow: none;
   color: var(--text-body);
   background: var(--surface-page);
@@ -210,7 +210,7 @@
 }
 .b06-screen .b06-source-id {
   font-family: var(--font-body);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   display: block;
   overflow-wrap: anywhere;
   white-space: normal;
@@ -265,7 +265,7 @@
   margin-block: var(--space-16);
 }
 .b06-screen .b06-pager button {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   padding-inline: var(--space-8);
 }
 .b06-screen .b06-detail-heading {

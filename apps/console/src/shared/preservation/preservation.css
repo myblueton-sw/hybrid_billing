@@ -10,12 +10,12 @@
 }
 .pv-live h3 {
   margin: 0;
-  font-size: var(--text-18);
+  font-size: var(--text-16);
   font-weight: var(--weight-strong);
 }
 .pv-live h4 {
   margin: 0 0 var(--space-8);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .pv-live h3:focus:not(:focus-visible),
@@ -36,7 +36,7 @@
   font-size: var(--text-14);
 }
 .pv-empty {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   margin: 0;
   padding-block: var(--space-12);
 }
@@ -148,7 +148,7 @@
   display: inline-flex;
   align-items: center;
   padding: 0;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   border: 0;
   background: none;
   color: var(--text-link);
@@ -239,7 +239,7 @@
 .pv-panel .service-field input {
   inline-size: 100%;
   max-inline-size: 32rem;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   box-sizing: border-box;
 }
 .pv-form .service-field .pv-short {
@@ -312,7 +312,7 @@
 }
 .pv-live .pv-refusal-title {
   margin: 0 0 var(--space-8);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .pv-live .pv-refusal p {

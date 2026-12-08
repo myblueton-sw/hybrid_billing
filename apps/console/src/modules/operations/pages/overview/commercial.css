@@ -1,5 +1,5 @@
 .overview-shell {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-synthesis: none;
 }
 html[lang="ko"] .overview-shell {
@@ -9,7 +9,7 @@ html[lang="ar"] .overview-shell {
   font-family: "IBM Plex Sans Arabic", "IBM Plex Sans", sans-serif;
 }
 .overview-shell :is(button, input, select) {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .overview-shell .service-related {
   margin: var(--space-4) 0 var(--space-12);
@@ -26,11 +26,11 @@ html[lang="ar"] .overview-shell {
   font-variant-numeric: tabular-nums;
 }
 .overview-dashboard.unified-overview :is(button, input, select) {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .overview-dashboard.unified-overview h2 {
-  font-size: var(--text-20);
-  line-height: var(--text-20-lh);
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
   font-weight: var(--weight-strong);
   margin: 0;
 }
@@ -41,6 +41,11 @@ html[lang="ar"] .overview-shell {
 .unified-overview .unified-filters {
   gap: var(--space-12) var(--space-24);
   align-items: center;
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  background: var(--surface-base);
+  box-shadow: var(--elev-1);
 }
 .unified-overview .unified-filters > label {
   display: flex;
@@ -108,8 +113,8 @@ html[lang="ar"] .overview-shell {
   border: 0;
 }
 .unified-overview .overview-amounts h2 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
 }
 .overview-cost-heading {
   display: flex;
@@ -164,9 +169,11 @@ html[lang="ar"] .overview-shell {
 .overview-workboard,
 .unified-overview .unified-panel {
   min-inline-size: 0;
-  border: 0;
-  border-block-start: 1px solid var(--border-divider);
-  padding: var(--space-16) 0 0;
+  padding: var(--space-12) var(--space-16) var(--space-16);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  background: var(--surface-base);
+  box-shadow: var(--elev-1);
 }
 .overview-workboard > header,
 .unified-overview .unified-panel header {
@@ -189,7 +196,7 @@ html[lang="ar"] .overview-shell {
   margin-block-end: var(--space-16);
 }
 .overview-work-counts strong {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .overview-work-head,
 .unified-overview .overview-work-list > li {
@@ -277,8 +284,8 @@ html[lang="ar"] .overview-shell {
   inline-size: 88px;
 }
 .unified-overview .unified-trend-value {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   font-weight: var(--weight-strong);
   margin-block: var(--space-8) 0;
 }
@@ -329,7 +336,7 @@ html[lang="ar"] .overview-shell {
 }
 .unified-overview tbody th,
 .unified-overview tbody td {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   background: var(--surface-base);
   border-block-end: 1px solid var(--border-divider);
 }
@@ -595,7 +602,7 @@ html[lang="ar"] .overview-shell {
   border: 0;
 }
 .unified-overview .unified-month[aria-pressed="true"] > bdi {
-  border-block-end: 2px solid var(--hb-ink);
+  border-block-end: 2px solid var(--border-input);
 }
 .overview-work-head > :last-child {
   text-align: end;
@@ -638,5 +645,5 @@ html[lang="ar"] .overview-shell {
 }
 .overview-shell .unified-picker fieldset label,
 .overview-shell .overview-org-row label {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }

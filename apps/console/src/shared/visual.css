@@ -1,0 +1,324 @@
+:is(.primary, .live-primary):active:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--fill-primary-active) !important;
+  border-color: var(--fill-primary-active) !important;
+}
+:is(.primary, .live-primary):is(:disabled, [aria-disabled="true"]) {
+  background: var(--n-fill-disabled) !important;
+  border-color: var(--n-fill-disabled) !important;
+  color: var(--n-text-disabled) !important;
+}
+p a,
+li a,
+dd a {
+  text-decoration-color: currentColor;
+}
+details > summary {
+  cursor: pointer;
+}
+details:where(:not(.shell-disclosure, .data-source, .prelaunch-narrow)) > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  inline-size: max-content;
+  max-inline-size: 100%;
+  min-block-size: var(--space-24);
+  color: var(--text-link);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  font-weight: var(--weight-strong);
+  list-style: none;
+}
+details:where(:not(.shell-disclosure, .data-source, .prelaunch-narrow)) > summary::-webkit-details-marker {
+  display: none;
+}
+details:where(:not(.shell-disclosure, .data-source, .prelaunch-narrow)) > summary::before {
+  content: "";
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  background-color: currentColor;
+  mask: url("../../../../packages/design-system/assets/icons/chevron-down.svg") center / 16px 16px no-repeat;
+  transform: rotate(-90deg);
+}
+[dir="rtl"] details:where(:not(.shell-disclosure, .data-source, .prelaunch-narrow)) > summary::before {
+  transform: rotate(90deg);
+}
+details[open]:where(:not(.shell-disclosure, .data-source, .prelaunch-narrow)) > summary::before {
+  transform: none;
+}
+details:where(:not(.shell-disclosure, .data-source, .prelaunch-narrow)) > summary:hover {
+  color: var(--int-hover);
+}
+.service-navigation details > summary::before {
+  content: none;
+}
+
+.table-wrap {
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  background: var(--surface-base);
+}
+th {
+  height: var(--row-h);
+  padding: var(--space-8) var(--space-12);
+  background: var(--surface-muted);
+  border-bottom: 1px solid var(--border-divider);
+  color: var(--text-muted);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  font-weight: var(--weight-strong);
+}
+td {
+  height: var(--row-h);
+  padding: var(--space-8) var(--space-12);
+  border-bottom: 1px solid var(--border-divider);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+}
+:is(.data-table, .row-list) tbody th {
+  color: var(--text-body);
+  font-size: var(--text-14);
+}
+tbody tr:hover > :is(td, th),
+tbody tr:hover > :is(td, th):first-child {
+  background: var(--surface-muted);
+}
+tbody tr:is([aria-selected="true"], [aria-current="true"], [aria-current="page"]) > :is(td, th),
+tbody tr:is([aria-selected="true"], [aria-current="true"], [aria-current="page"]) > :is(td, th):first-child,
+tbody tr:has(> td > input[type="checkbox"]:checked) > :is(td, th) {
+  background: var(--int-fill);
+}
+td a {
+  color: var(--text-link);
+}
+
+nav.tab-list > :is(a, button) {
+  min-block-size: var(--space-40);
+  padding-inline: var(--space-16);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  font-weight: var(--weight-regular);
+}
+nav.tab-list > :is(a, button):hover {
+  background: transparent;
+  color: var(--text-body);
+}
+nav.tab-list > [aria-current],
+nav.tab-list > [aria-selected="true"] {
+  color: var(--text-body);
+  font-weight: var(--weight-strong);
+  border-block-end-color: var(--n-text);
+}
+[role="tablist"] > [role="tab"] {
+  min-block-size: var(--space-40);
+  padding-inline: var(--space-16);
+  border-radius: 0;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+}
+.tab-list {
+  margin-block-end: var(--space-16);
+}
+
+.status-badge,
+.tag,
+.status {
+  min-block-size: var(--space-20);
+  padding: 0 var(--space-4);
+  padding-inline: calc(var(--space-4) + var(--space-2));
+  border-radius: var(--radius-sm);
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+  font-weight: var(--weight-strong);
+}
+.tag {
+  border-color: transparent;
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-fg);
+}
+.status-badge-dot,
+.dot {
+  border-radius: var(--radius-full);
+}
+
+.notice,
+.box-notice,
+:is(.connection-notice, .evidence-notice, .ir-notice, .rs-state, .ops-status, .p07-state, .fin-note, .b11-note, .p05-notice, .live-note-rule, .infra-feedback, .live-preview-note, .p05-quiet-note, .work-policy-note, .o03-impact-note, .b11-historical) {
+  padding: var(--space-12) var(--space-16);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--int-fill);
+  color: var(--text-body);
+}
+[role="alert"]:is(.notice, .box-notice),
+.state.error {
+  background: var(--status-danger-bg);
+}
+
+.box-panel,
+.panel,
+:is(.ops-panel, .ir-actions, .approval-card, .infra-source-notice, .b11-hold-record),
+.record-card,
+.job,
+.card-list > *,
+.workflow,
+.sd-document,
+.sd-compare-grid article,
+.picker-list {
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  background: var(--surface-base);
+}
+:is(.box-panel, .panel, .ops-panel, .ir-actions, .approval-card) :is(.box-panel, .panel, .ops-panel, .ir-actions, .approval-card) {
+  border: 0;
+}
+
+.state,
+.state-view {
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  background: var(--surface-base);
+  box-shadow: var(--elev-1);
+}
+.state {
+  padding: var(--space-32);
+}
+.state h2,
+.state-view-title {
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+  font-weight: var(--weight-strong);
+}
+.state-view:is([data-kind="signed-out"], [data-kind="session-ended"], [data-kind="empty"], [data-kind="denied"]) {
+  display: grid;
+  justify-items: center;
+  padding: var(--space-32);
+  text-align: center;
+}
+.state-view:is([data-kind="signed-out"], [data-kind="session-ended"], [data-kind="empty"], [data-kind="denied"]) :is(.state-view-head, .state-view-actions) {
+  justify-content: center;
+}
+.state-view:is([data-kind="signed-out"], [data-kind="session-ended"], [data-kind="empty"], [data-kind="denied"]) .state-view-note {
+  max-inline-size: 60ch;
+  margin-inline: auto;
+  color: var(--text-muted);
+}
+.state-view-tag,
+.value-mark {
+  border-radius: var(--radius-sm);
+}
+.state-view-tag[data-tag="confirm"],
+.value-mark[data-mark="outcome-unknown"],
+.page-header-tag[data-cue="confirm"] {
+  border: 1px solid var(--border-input);
+  background: var(--status-warning-bg);
+  color: var(--status-warning-fg);
+}
+.state-view-actions > :is(a, button):not(.primary),
+.state-view:is([data-kind="signed-out"], [data-kind="session-ended"]) .state-view-actions > :is(a, button) {
+  border-radius: var(--radius-sm);
+}
+
+.kpi-strip,
+.stats {
+  gap: var(--container-gap);
+  overflow: visible;
+  border-block: 0;
+}
+.kpi-strip > *,
+.stat {
+  margin: 0;
+  padding: var(--space-16) var(--space-20);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  background: var(--surface-base);
+  box-shadow: var(--elev-1);
+}
+.kpi-value,
+.stat strong {
+  font-size: var(--font-size-kpi-value);
+  line-height: var(--line-height-kpi-value);
+  font-weight: var(--weight-bold);
+}
+
+.section-rule {
+  border-block-start-color: var(--border-divider);
+}
+.section-rule > :is(h2, header > h2):first-child,
+.section-rule > header:first-child h2 {
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+}
+
+dialog {
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--elev-3);
+}
+dialog::backdrop {
+  background: var(--surface-backdrop);
+}
+.header-options,
+.shell-popover,
+.account-menu-popover,
+.data-source-panel {
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-2);
+}
+#toast {
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-2);
+  background: var(--brand-900);
+}
+.file-drop {
+  border-radius: var(--radius-md);
+}
+.step-number {
+  border-radius: var(--radius-full);
+}
+.related a,
+.screen-index a {
+  border-radius: var(--radius-sm);
+}
+.facts dt,
+.state-view-fact dt {
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+  font-weight: var(--weight-strong);
+  color: var(--text-muted);
+}
+progress {
+  accent-color: var(--int);
+}
+
+select:not([multiple]):not([size]:not([size="1"])) {
+  appearance: none !important;
+  padding-inline-end: var(--space-32) !important;
+  background-image: url("../../../../packages/design-system/assets/icons/chevron-down.svg") !important;
+  background-repeat: no-repeat !important;
+  background-size: 16px 16px !important;
+  background-position: right var(--space-8) center !important;
+}
+[dir="rtl"] select:not([multiple]):not([size]:not([size="1"])) {
+  background-position: left var(--space-8) center !important;
+}
+.overview-shell .service-related summary {
+  display: flex;
+}
+.planning-scope {
+  padding-block: var(--space-8);
+  border-block: 0;
+}
+.kpi-strip .kpi-value,
+.kpi-strip .focus-money {
+  overflow-wrap: anywhere;
+}
+.kpi-strip .focus-money {
+  font-size: var(--font-size-kpi-value);
+  line-height: var(--line-height-kpi-value);
+  font-weight: var(--weight-bold);
+}

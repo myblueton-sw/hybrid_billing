@@ -3,8 +3,8 @@
   display: grid;
   gap: var(--space-24);
   min-inline-size: 0;
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
 }
 .retained-connections-screen:lang(ar) {
   line-height: var(--hb-lh-arabic);
@@ -21,11 +21,11 @@
   overflow-wrap: anywhere;
 }
 .retained-connections-screen h3 {
-  font-size: var(--text-18);
+  font-size: var(--text-16);
 }
 #content .retained-connections-screen :is(button, input, th, td) {
-  font-size: var(--text-16);
-  border-radius: 0;
+  font-size: var(--font-size-body);
+  border-radius: var(--radius-sm);
   box-shadow: none;
 }
 .retained-connections-screen button {
@@ -83,7 +83,7 @@
   gap: var(--space-12);
 }
 .retained-connection-counter {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 #content
   .retained-connections-screen
@@ -94,7 +94,7 @@
     .retained-connection-counter bdi,
     .retained-connection-pagination > span bdi
   ) {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .retained-connection-filter {
   display: flex;
@@ -155,7 +155,7 @@
   gap: var(--space-8);
 }
 .retained-connection-pagination > span {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .retained-connection-table {
   inline-size: 100%;
@@ -201,7 +201,7 @@
   gap: var(--space-4);
 }
 .retained-connection-interval-label {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .retained-connection-col-medium,
 .retained-connection-col-wide,
@@ -241,7 +241,7 @@
   color: var(--text-muted);
 }
 .retained-connection-detail dd {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .retained-connection-detail dd p {
   margin-block-start: var(--space-8);

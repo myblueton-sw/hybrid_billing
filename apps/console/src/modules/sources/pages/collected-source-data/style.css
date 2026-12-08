@@ -2,7 +2,7 @@
   display: grid;
   gap: var(--space-24);
   min-inline-size: 0;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
 }
 .collected-source h2 {
@@ -21,7 +21,7 @@
   color: var(--text-muted);
 }
 .collected-source :is(button, input, select) {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .collected-toolbar {
   display: flex;
@@ -155,7 +155,7 @@
   vertical-align: top;
   padding: var(--space-12);
   border-block-end: 1px solid var(--border-divider);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   overflow-wrap: anywhere;
   min-inline-size: 140px;
   max-inline-size: 32ch;
@@ -199,7 +199,7 @@
   color: var(--text-muted);
 }
 .collected-detail dd {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .collected-unavailable {
   padding-block: var(--space-24);
@@ -319,8 +319,8 @@
   block-size: auto;
   background: transparent;
   color: var(--text-body);
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   text-align: start;
   vertical-align: top;
   padding: var(--space-8) var(--space-12);
@@ -340,8 +340,8 @@
 }
 .collected-reference .collected-group th {
   padding-block: var(--space-16) var(--space-4);
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   font-weight: var(--weight-strong);
 }
 .collected-field-table .collected-group th {
@@ -449,8 +449,8 @@
 }
 .collected-detail h3 {
   margin: 0;
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   font-weight: var(--weight-strong);
 }
 .collected-source .collected-row-line {

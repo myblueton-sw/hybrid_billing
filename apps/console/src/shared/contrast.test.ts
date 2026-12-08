@@ -31,7 +31,7 @@ function rootTokens(text: string): Map<string, string> {
   return out;
 }
 
-const tokens = new Map(["tokens.css", "console.css", "semantic.css"].flatMap((name) => [...rootTokens(readFileSync(join(foundations, name), "utf8"))]));
+const tokens = new Map(["tokens.css", "console.css", "semantic.css", "visual.css"].flatMap((name) => [...rootTokens(readFileSync(join(foundations, name), "utf8"))]));
 
 function colour(name: string, seen: string[] = []): string {
   assert.ok(!seen.includes(name), `cycle at ${name}`);
@@ -107,7 +107,7 @@ test("each status badge tone draws its own status pair at 4.5:1 or more", () => 
     return [fg, bg];
   });
   assert.deepEqual(below(pairs, 4.5), []);
-  assert.equal(colour(component('.status-badge[data-tone="success"]', "--badge-fg")), "#276b44");
+  assert.equal(colour(component('.status-badge[data-tone="success"]', "--badge-fg")), "#1d7a3e");
 });
 
 test("the destructive button text reaches 4.5:1 at rest and on hover", () => {
@@ -116,6 +116,31 @@ test("the destructive button text reaches 4.5:1 at rest and on hover", () => {
     [component(selector, "--button-fg"), "--surface-base"],
     [component(selector, "--button-hover-fg"), component(selector, "--button-hover-bg")],
   ], 4.5), []);
+});
+
+test("the 2026-12-08 console shell and canvas pairs reach 4.5:1 for text and 3:1 for control edges", () => {
+  assert.deepEqual(below([
+    ["--topbar-text", "--topbar-bg"],
+    ["--topbar-text-secondary", "--topbar-bg"],
+    ["--topbar-text-secondary", "--topbar-search-bg"],
+    ["--topbar-text", "--topbar-search-bg"],
+    ["--int", "--int-fill"],
+    ["--text-body", "--surface-canvas"],
+    ["--text-muted", "--surface-canvas"],
+    ["--text-link", "--surface-canvas"],
+    ["--n-text-tertiary", "--surface-base"],
+    ["--flash-text", "--flash-info"],
+    ["--flash-text", "--flash-success"],
+    ["--flash-text", "--flash-error"],
+    ["--text-on-primary", "--fill-primary-active"],
+  ], 4.5), []);
+  assert.deepEqual(below([
+    ["--n-border-control", "--surface-base"],
+    ["--n-border-control", "--surface-canvas"],
+    ["--focus-ring", "--surface-canvas"],
+    ["--topbar-search-border", "--topbar-bg"],
+    ["--status-warning-icon", "--surface-base"],
+  ], 3), []);
 });
 
 test("the contrast formula matches the WCAG reference points", () => {

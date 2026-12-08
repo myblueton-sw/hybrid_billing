@@ -110,7 +110,7 @@
 }
 .p04-live h3 {
   margin: 0 0 var(--space-12);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .p04-live h4 {
@@ -133,7 +133,7 @@
   color: var(--text-muted);
 }
 .p04-strong {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .p04-live .p04-strong-cell {
@@ -200,7 +200,7 @@
   margin: 0;
 }
 .p04-live .p04-head h3 .live-mono {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .p04-facts {
@@ -234,7 +234,7 @@
   font-variant-numeric: tabular-nums;
 }
 .p04-strip .p04-word {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .p04-live .p04-usage {
@@ -251,7 +251,7 @@
   text-underline-offset: 4px;
   display: inline-flex;
   align-items: center;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   color: var(--text-body);
 }
 .p04-hold-grid {
@@ -366,7 +366,7 @@
 }
 .p04-live .p04-confirm .p04-confirm-title {
   margin: 0;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .p04-live .p04-form .live-facts,
@@ -639,7 +639,7 @@
   .p04-live .live-table .p04-table td.p04-first,
   .p04-live .live-table .p04-table td.p04-first > .live-mono,
   .p04-live .live-table .p04-table td.p04-first > a {
-    font-size: var(--text-16);
+    font-size: var(--font-size-body);
     font-weight: var(--weight-strong);
   }
   .p04-live .live-table .p04-table td[data-label]::before {
@@ -691,7 +691,7 @@
   }
   .p04-live .live-table .p04-table.p04-wide td.p04-first,
   .p04-live .live-table .p04-table.p04-wide td.p04-first > .live-mono {
-    font-size: var(--text-16);
+    font-size: var(--font-size-body);
     font-weight: var(--weight-strong);
   }
   .p04-live .live-table .p04-table.p04-wide td[data-label]::before {
@@ -748,7 +748,7 @@
 }
 .p04-live .p04-held-more .p04-held-more-button {
   inline-size: auto;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .p04-live .p04-held-group + .p04-held-group {
   margin-block-start: var(--space-32);
@@ -778,7 +778,7 @@
   overflow-wrap: anywhere;
 }
 .p04-form .p04-owner-login {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .p04-form .p04-owner-id {
   font-family: var(--hb-font-mono);
@@ -788,13 +788,13 @@
 .p04-form .p04-owner-toggle {
   display: inline-flex;
   align-items: center;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   inline-size: fit-content;
   min-inline-size: 0;
   padding: 0;
   border: 0;
   background: none;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   text-decoration: underline;
 }
 .p04-form .p04-owner-search {
@@ -809,7 +809,7 @@
   min-inline-size: 0;
 }
 .p04-form .p04-owner-search-button {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .p04-form .p04-owner-status {
   margin-block: var(--space-8) var(--space-4);

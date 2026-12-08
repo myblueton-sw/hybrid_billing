@@ -6,8 +6,8 @@
   min-width: 0;
   color: var(--text-body);
   font-family: var(--font-body);
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
@@ -24,8 +24,8 @@
 }
 .planning-main .screen .fin-screen h3,
 .fin-screen h3 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   font-weight: var(--weight-strong);
   margin: 0 0 var(--space-12);
 }
@@ -77,15 +77,15 @@
 }
 .fin-screen :is(input, select, button) {
   font: inherit;
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
-  border-radius: 0;
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  border-radius: var(--radius-sm);
   box-shadow: none;
 }
 .fin-screen :is(input:not([type="checkbox"]), select) {
   min-width: 0;
   width: 100%;
-  min-height: 44px;
+  min-height: var(--control-h);
   padding: var(--space-8) var(--space-8);
   border: 1px solid var(--border-control);
   color: var(--text-body);
@@ -157,7 +157,7 @@
 }
 .fin-evidence dd {
   margin: 0;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .fin-evidence small {
   margin-block-start: var(--space-4);
@@ -168,7 +168,7 @@
 }
 .fin-note {
   margin-block: var(--space-16) !important;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .fin-table-wrap {
   width: 100%;
@@ -180,7 +180,7 @@
   border-collapse: collapse;
   width: 100%;
   min-width: 840px;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .fin-screen caption {
   text-align: start;
@@ -189,7 +189,7 @@
   color: var(--text-muted);
 }
 .fin-screen th {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
   text-align: start;
   padding: var(--space-12) var(--space-12);
@@ -199,7 +199,7 @@
   min-width: 125px;
 }
 .fin-screen td {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   text-align: start;
   padding: var(--space-24) var(--space-12);
   border-block-end: 1px solid var(--border-row);
@@ -244,8 +244,8 @@
   gap: var(--space-16);
 }
 .fin-screen summary {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   min-height: var(--control-h);
   padding-block: var(--space-8);
   cursor: pointer;
@@ -294,7 +294,7 @@
   min-width: 0;
 }
 .fin-allowlist legend {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   padding-inline: var(--space-8);
 }
 .fin-allowlist label {
@@ -303,7 +303,7 @@
   align-items: start;
   gap: var(--space-12);
   padding-block: var(--space-8);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .fin-allowlist input[type="checkbox"] {
   appearance: auto;

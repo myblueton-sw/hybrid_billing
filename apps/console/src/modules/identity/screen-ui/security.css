@@ -1,7 +1,7 @@
 .remaining-security {
   font-family: var(--font-body);
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   color: var(--text-body);
   min-width: 0;
   width: 100%;
@@ -22,7 +22,7 @@
 }
 .remaining-security p,
 .remaining-security .entry-intro p {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   margin: 0 0 var(--space-16);
   max-inline-size: 78ch;
 }
@@ -30,9 +30,9 @@
 .remaining-security select,
 .remaining-security button {
   font: inherit;
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
-  border-radius: 0;
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  border-radius: var(--radius-sm);
   box-shadow: none;
 }
 .remaining-security input,
@@ -124,7 +124,7 @@
   align-content: start;
   gap: var(--space-8);
   min-width: 0;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .security-field > span {
   font-weight: var(--weight-regular);
@@ -163,13 +163,13 @@
   gap: var(--space-4);
 }
 .security-observations dt {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-regular);
 }
 .security-observations dd {
   margin: 0;
   color: var(--text-muted);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .security-methods {
   display: flex;
@@ -191,7 +191,7 @@
   border-collapse: collapse;
   width: 100%;
   min-inline-size: 430px;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   text-align: start;
 }
 .security-table-scroll th,

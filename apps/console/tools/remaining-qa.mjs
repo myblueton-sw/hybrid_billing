@@ -124,7 +124,7 @@ try {
             problems.push("undersized typography");
           if (
             measured.styles.some(
-              (s) => s.radius !== "0px" || s.shadow !== "none",
+              (s) => !["0px", "2px", "4px", "8px", "12px"].includes(s.radius) || !/^(none|rgba\(16, 24, 40)/.test(s.shadow),
             )
           )
             problems.push("rounded or shadow controls");

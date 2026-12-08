@@ -1,5 +1,5 @@
 .closing-screen {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   min-inline-size: 0;
 }
 .closing-scope,
@@ -117,7 +117,7 @@
   white-space: normal;
 }
 .closing-days strong {
-  font-size: var(--text-18);
+  font-size: var(--text-16);
 }
 .closing-detail {
   inline-size: min(600px, 100%);

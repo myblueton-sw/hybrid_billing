@@ -8,7 +8,7 @@
   gap: var(--space-16);
 }
 .remaining-entry-shell .entry-footer nav a {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   display: flex;
   align-items: center;
 }
@@ -50,13 +50,13 @@
     td,
     label
   ) {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 #content [data-remaining-screen] h2 {
   font-size: var(--text-20);
 }
 #content [data-remaining-screen] h3 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 #content [data-remaining-screen]:lang(ar) {
   line-height: var(--hb-lh-arabic);

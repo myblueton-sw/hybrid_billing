@@ -252,6 +252,43 @@ html[dir="rtl"] :is(td, th) :is(small, .live-sub, .pv-sub, .muted) {
   max-inline-size: 100%;
   overflow-x: auto;
 }
+@property --table-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --table-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes table-edge-fade {
+  0% {
+    --table-fade-start: 0px;
+    --table-fade-end: var(--space-32);
+  }
+  8%,
+  92% {
+    --table-fade-start: var(--space-32);
+    --table-fade-end: var(--space-32);
+  }
+  100% {
+    --table-fade-start: var(--space-32);
+    --table-fade-end: 0px;
+  }
+}
+#content :is(div, figure):has(> table) {
+  --table-fade-start: 0px;
+  --table-fade-end: 0px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--n-border-control) var(--surface-muted);
+  animation: table-edge-fade linear both;
+  animation-timeline: scroll(self inline);
+  mask-image: linear-gradient(to right, transparent, var(--text-body) var(--table-fade-start), var(--text-body) calc(100% - var(--table-fade-end)), transparent);
+}
+[dir="rtl"] #content :is(div, figure):has(> table) {
+  mask-image: linear-gradient(to left, transparent, var(--text-body) var(--table-fade-start), var(--text-body) calc(100% - var(--table-fade-end)), transparent);
+}
 #content :is(div, figure):has(> table)::-webkit-scrollbar {
   height: 10px;
   width: 10px;

@@ -526,6 +526,7 @@ export default function Overview({
             unconnected
           ) : (
             <>
+              <div className="focus-summary">
               <section
                 className="focus-amounts kpi-strip"
                 style={
@@ -614,6 +615,7 @@ export default function Overview({
                   </div>
                 </dl>
               </section>
+              </div>
               <div className="focus-analysis">
                 <FocusChart
                   data={data}

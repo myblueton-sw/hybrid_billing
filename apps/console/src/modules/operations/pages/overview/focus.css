@@ -20,9 +20,25 @@
 .focus-basis input {
   inline-size: auto;
 }
+.focus-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--container-gap);
+}
 .kpi-strip.focus-amounts {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 1 calc(var(--kpi-columns) * 320px);
+  min-inline-size: min(100%, max-content);
   margin-block: 0;
+}
+.kpi-strip.focus-amounts > div {
+  flex: 1 1 320px;
+  min-inline-size: min(100%, max-content);
+}
+.focus-summary > .focus-scope-facts {
+  flex: 1 1 320px;
+  min-inline-size: 0;
 }
 .focus-scope-facts {
   margin: 0;
@@ -62,11 +78,20 @@
   font-size: var(--text-24);
   line-height: var(--text-24-lh);
   margin-block: var(--space-8);
-  overflow-wrap: anywhere;
+}
+.focus-money [data-u01-sum="value"],
+.focus-exact {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+@media (max-width: 480px) {
+  .focus-money [data-u01-sum="value"] {
+    white-space: normal;
+  }
 }
 .focus-analysis {
   display: grid;
-  grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--container-gap);
 }
 .focus-trend header p {
@@ -186,7 +211,7 @@
 .focus-table dd {
   margin-inline: 0;
 }
-@media (max-width: 1199px) {
+@media (max-width: 1599px) {
   .focus-analysis {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -240,15 +265,15 @@
   padding-inline-start: var(--space-8);
 }
 .focus-providers .focus-table :is(th, td):first-child {
-  inline-size: 12ch;
-  min-inline-size: 12ch;
-  overflow-wrap: anywhere;
-  white-space: normal;
+  min-inline-size: 16ch;
+  overflow-wrap: normal;
+  white-space: nowrap;
 }
 .focus-providers .focus-table td:not(:last-child) {
   white-space: normal;
 }
 .focus-providers .focus-table td .focus-exact,
+.focus-providers .focus-table td [data-u01-sum="value"],
 .focus-providers .focus-table td:last-child {
   white-space: nowrap;
 }
@@ -435,10 +460,6 @@
 }
 .focus-exact {
   white-space: nowrap;
-}
-.focus-money .focus-exact {
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 @media (max-width: 767px) {
   .overview-dashboard.unified-overview .focus-providers .focus-table button {

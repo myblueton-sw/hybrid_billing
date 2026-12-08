@@ -86,7 +86,7 @@ try{
  assert.equal(bodies.length,2);assert.equal(bodies[0],bodies[1]);assert.equal(await page.locator('#final-request-reference').inputValue(),'');
  await capture('recorded','ar',390,'[data-final-request-outcome]');
  await page.locator('[data-final-request-outcome] a').click();await page.locator('[data-b09-record="qa-browser-final"]:visible').waitFor();
- await page.locator('.service-signout').click();
+ await page.locator('.account-menu-button').click();await page.locator('.service-signout').click();
  await page.locator('input[type="password"]').waitFor();
  assert.equal(await page.locator('[data-final-request-outcome]').count(),0);
  assert.equal(await page.locator('[data-final-request-preview]').count(),0);

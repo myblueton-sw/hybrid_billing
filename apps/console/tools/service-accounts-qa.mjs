@@ -483,6 +483,7 @@ async function scenariosIn(errors) {
     const cell = await credentialRow(p, credential).innerText().catch(() => "");
     check("reload: the row says the secret is not collected yet", cell.includes("Secret not collected yet") && cell.includes("estimated to end"), cell);
     check("reload: Active still shows", cell.includes("Active"), cell);
+    await p.locator(".account-menu-button").click();
     await p.locator(".service-signout").click();
     await p.locator("#signin-workspace").waitFor();
     await signIn(p);
@@ -657,6 +658,7 @@ async function scenariosIn(errors) {
   await run("signoutheld", async (p, st) => {
     const svc = await newService(p, "signoutheld");
     const credential = await lostIssue(p);
+    await p.locator(".account-menu-button").click();
     await p.locator(".service-signout").click();
     await p.locator("#signin-workspace").waitFor();
     check("signoutheld: signing out with an unknown outcome raises no dialog", st.dialogs.length === 0, st.dialogs.join(","));
@@ -666,6 +668,7 @@ async function scenariosIn(errors) {
     const after = await credentialRow(p, credential).innerText().catch(() => "");
     check("signoutheld: after signing in again the secret reads not returned", after.includes("Secret not returned"), after);
     await issued(p, "1", "Shown then sign out");
+    await p.locator(".account-menu-button").click();
     await p.locator(".service-signout").click();
     await p.locator("#signin-workspace").waitFor();
     check("signoutheld: signing out with a secret on screen raises no dialog", st.dialogs.length === 0, st.dialogs.join(","));

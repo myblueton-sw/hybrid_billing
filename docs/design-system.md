@@ -44,6 +44,21 @@ Since [HYB-488](features/HYB-488/design.md) step 1, new console CSS reads the se
 
 - **Foundation debt guard.** The same test counts, per console CSS file and per category, references to `--hb-*` archive tokens, the legacy aliases (`--type-*-size`, `--navy`, `--teal`, `--line`, `--muted`, `--c-*`, `--ui-*`), archive role names that duplicate a semantic name (such as `--surface-page`, `--border-row` and `--surface-hover`), colour literals (also in TS and TSX style values), box shadows, non-zero radii and literal z-index values. A file may not exceed its per-category entry in `apps/console/src/shared/style-token-baseline.ts`; a new file is allowed none, and an entry above the current count fails, so the baseline only shrinks.
 
+Since HYB-488 step 3, one app shell replaces the header rows, the session cluster and the menu dialog described below for HYB-469. Its stylesheet is `apps/console/src/app/service-shell.css`. The full specification, the external references and the affected screens are in the [step 3 record](features/HYB-488/design.md#step-3-record).
+
+- **Header.** One 56 px row from 768 px.
+  - At inline-start: the Navigation toggle (below 1024 px), the canonical lockup with unchanged clear space, and the environment label, truncated at 32ch.
+  - At inline-end: Search menu, My work, Help, the language control and the account menu. In the customer portal below 1024 px, My work and Help are in the account menu.
+  - The account menu holds workspace, user, environment and Sign out, and follows the WAI-ARIA menu button pattern.
+  - Below 1024 px, My work and Help move into the navigation panel. Below 768 px the language control moves there too, and the environment label takes a second row.
+- **Sidebar.** 240 px and persistent from 1024 px.
+  - Navigation text is 14/20. Items are 40 px under a fine pointer and 44 px under any coarse pointer.
+  - The selected item is shown by `--surface-active` and weight 600 only, with `aria-current="page"`.
+  - Below 1024 px a Navigation disclosure toggle shows the panel in the page flow. Escape closes it and returns focus to the toggle.
+- **Page header.** Breadcrumbs 14/20 with the supplied chevron as separator, mirrored in Arabic. Then the title and status badges at inline-start, with up to three actions at inline-end on the same row. Then the description, 16/24 and at most 72ch, then optional tabs. The review cluster has its own row below the title, in review mode only.
+- **Content.** Full width, with 32, 24 and 16 px gutters (from 1024 px, from 768 px, below 768 px). `.shell-grid` offers 12 columns with 24 px gaps.
+- **Rules.** The shell CSS uses logical properties only, reads z-index from `--z-*` and uses the supplied SVG icons instead of Unicode carets or CSS triangles.
+
 Since step 2, every console shell uses one page header and one tab style.
 
 - **Page header** (`shared/page-header`). Breadcrumbs, then a title row with the title and status tags at inline-start and the review cluster at inline-end, then screen actions. The review cluster follows the title in source order and takes its own row below 1024 px. The page title is 24/32, and 20/28 below 768 px.

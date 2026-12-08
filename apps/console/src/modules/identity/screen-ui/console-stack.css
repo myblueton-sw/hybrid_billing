@@ -1,0 +1,33 @@
+.planning-main > #content:has(> * > [data-security-phase="live"]:is([data-security-screen="M02"], [data-security-screen="M03"], [data-security-screen="M04"], [data-security-screen="M05"])),
+.planning-main > #content:has(> * > * > [data-security-phase="live"]:is([data-security-screen="M02"], [data-security-screen="M03"], [data-security-screen="M04"], [data-security-screen="M05"])) {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+#content [data-security-phase="live"]:is([data-security-screen="M02"], [data-security-screen="M03"], [data-security-screen="M04"], [data-security-screen="M05"]) .live-users > :is(section.live-list, section.live-unavailable, aside.live-panel, .live-error),
+#content [data-security-phase="live"]:is([data-security-screen="M02"], [data-security-screen="M03"], [data-security-screen="M04"], [data-security-screen="M05"]) .live-users > .live-list.live-sections > :is(section, details, .live-error),
+#content [data-security-phase="live"]:is([data-security-screen="M02"], [data-security-screen="M03"], [data-security-screen="M04"], [data-security-screen="M05"]) .live-users > .live-list.live-sections > div.live-sections > section,
+#content [data-security-phase="live"][data-security-screen="M03"] > nav.authority-areas {
+  margin: 0;
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+  min-inline-size: 0;
+}
+#content [data-security-phase="live"][data-security-screen="M03"] > nav.authority-areas {
+  margin-block-end: var(--container-gap);
+}
+#content [data-security-phase="live"]:is([data-security-screen="M02"], [data-security-screen="M03"], [data-security-screen="M04"], [data-security-screen="M05"]) .live-users > .live-list.live-sections,
+#content [data-security-phase="live"]:is([data-security-screen="M02"], [data-security-screen="M03"], [data-security-screen="M04"], [data-security-screen="M05"]) .live-users > .live-list.live-sections > div.live-sections {
+  gap: var(--container-gap);
+}
+#content [data-security-phase="live"]:is([data-security-screen="M02"], [data-security-screen="M03"], [data-security-screen="M04"], [data-security-screen="M05"]) .live-users h2,
+#content [data-security-phase="live"]:is([data-security-screen="M02"], [data-security-screen="M03"], [data-security-screen="M04"], [data-security-screen="M05"]) .live-users > :is(section, aside) > h2:first-child,
+#content [data-security-phase="live"]:is([data-security-screen="M02"], [data-security-screen="M03"], [data-security-screen="M04"], [data-security-screen="M05"]) .live-users .live-panel h2 {
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+  font-weight: var(--weight-strong);
+}

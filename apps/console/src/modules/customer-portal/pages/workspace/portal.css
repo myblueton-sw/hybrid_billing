@@ -1,0 +1,66 @@
+.planning-portal .planning-main > #content:has(.ops-screen) {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.planning-portal #content .ops-screen > .ops-scope {
+  margin-block: 0 var(--container-gap);
+  padding: var(--space-12) var(--space-20);
+  align-items: end;
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+.planning-portal #content .ops-screen > .ops-scope > label {
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+  font-weight: var(--weight-strong);
+  color: var(--text-muted);
+}
+.planning-portal #content .ops-screen > .ops-scope > label :is(input, select) {
+  inline-size: auto;
+  min-inline-size: 240px;
+  max-inline-size: 360px;
+  color: var(--text-body);
+  font-size: var(--text-14);
+  font-weight: var(--weight-regular);
+}
+.planning-portal #content .ops-screen > .ops-scope .ops-radio {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-16);
+}
+.planning-portal #content .ops-screen > .ops-scope .ops-radio legend {
+  margin-block-end: var(--space-8);
+  padding: 0;
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+  font-weight: var(--weight-strong);
+  color: var(--text-muted);
+}
+.planning-portal #content .ops-screen > .ops-scope p {
+  color: var(--text-muted);
+}
+.planning-portal #content .ops-screen :is(.ops-grid, .ops-equal-grid) {
+  gap: var(--container-gap);
+}
+.planning-portal #content .ops-screen > .ops-panel,
+.planning-portal #content .ops-screen :is(.ops-grid > * > .ops-panel, .ops-equal-grid > .ops-panel, .ops-grid > .ops-panel) {
+  margin: 0 0 var(--container-gap);
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+.planning-portal #content .ops-screen .ops-equal-grid > .ops-panel {
+  margin-block-end: 0;
+}
+.planning-portal #content .ops-screen .ops-panel h2 {
+  margin-block-end: var(--space-12);
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+  font-weight: var(--weight-strong);
+}

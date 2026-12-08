@@ -26,6 +26,7 @@ import type { AccessSubject, ListedRequest } from "../../../../service/access-li
 import { PersonPicker } from "./PersonPicker";
 import { pc } from "./person-copy";
 import "../users/live.css";
+import "../../screen-ui/console-stack.css";
 import "../../../../shared/list/list-pattern.css";
 import "./access.css";
 import { Denied } from "../../../../shared/state-view/SignedOut";

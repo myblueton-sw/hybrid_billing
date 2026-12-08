@@ -16,6 +16,7 @@ import { canChange, changeOutcome, changeUnsettled, checkChange } from "./live-m
 import LiveSessions from "./LiveSessions";
 import { useScopedRead, type ScopedValue } from "./scoped-read";
 import "../users/live.css";
+import "../../screen-ui/console-stack.css";
 
 type Mode = { kind: "list" } | { kind: "password" };
 

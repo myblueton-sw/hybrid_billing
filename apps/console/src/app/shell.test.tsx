@@ -44,8 +44,9 @@ test("the account menu button follows the menu button pattern and holds workspac
       actions: [{ key: "security", label: "My security", onSelect: () => undefined }, { key: "sign-out", label: signOut, onSelect: () => undefined, className: "service-signout" }],
       onOpen: () => undefined, onClose: () => undefined, onFocus: () => undefined,
     }));
-    const button = html.match(/<button[^>]*class="header-control account-menu-button"[^>]*>/)?.[0] ?? "";
+    const button = html.match(/<button[^>]*class="button header-control account-menu-button"[^>]*>/)?.[0] ?? "";
     assert.match(button, /aria-haspopup="menu"/);
+    assert.match(button, /data-variant="ghost"/);
     assert.match(button, /aria-expanded="false"/);
     const controls = button.match(/aria-controls="([^"]+)"/)?.[1];
     assert.ok(controls && html.includes(`<ul id="${controls}" role="menu"`), html);

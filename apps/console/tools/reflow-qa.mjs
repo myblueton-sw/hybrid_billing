@@ -4,12 +4,12 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {randomBytes} from 'node:crypto';
 const args=Object.fromEntries(process.argv.slice(2).flatMap((v,i,a)=>v.startsWith('--')?[[v.slice(2),a[i+1]]]:[]));
 function verifyRender(r){
-  assert.equal(r.header.length,3,r.file+' expected session elements');
+  assert.equal(r.header.length,2,r.file+' expected header and account menu');
   if(r.id==='P07')assert.equal(r.cards.length,2,r.file+' expected aside cards');
   if(r.id!=='M01')assert.ok(r.headings.length>=2&&r.headings.every(h=>h.text.length>0),r.file+' expected panel headings');
   if(r.id==='P06'||(r.id==='P07'&&r.view==='offline'))assert.ok(r.formColumns,r.file+' expected form grid');
   assert.equal(r.overflow,false,r.file+' document overflow');
-  assert.ok(r.header.every(item=>item.left>=-1&&item.right<=r.width+1),r.file+' session bounds');
+  assert.ok(r.header.every(item=>item.left>=-1&&item.right<=r.width+1),r.file+' header bounds');
   assert.ok(r.headings.every(h=>h.text.every(r=>r.left>=h.box.left-1&&r.right<=h.box.right+1)),r.file+' heading bounds');
   if(r.width/r.zoom<=320&&r.formColumns)assert.equal(r.formColumns.trim().split(/\s+/).length,1,r.file+' narrow form');
   if(r.id==='P06'&&r.width<1200)assert.ok(r.cards.length===1&&Math.abs(r.cards[0].width-r.aside.width)<1,r.file+' full-width outcome');
@@ -35,7 +35,7 @@ try{
   const loaded=id==='M01'?page.waitForResponse(r=>new URL(r.url()).pathname==='/api/v1/identity/users'&&r.status()===200):null;
   await page.goto(`${base}/?service=api&lang=${lang}#${screen.path}?lang=${lang}&view=${view}`);if(loaded)await(await loaded).finished();
   await page.locator(`[data-screen-id="${id}"],[data-security-screen="${id}"]`).first().waitFor();await page.evaluate(z=>document.documentElement.style.zoom=String(z),zoom);await page.evaluate(()=>document.fonts.ready);await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
-  const measured=await page.evaluate(()=>{const rect=e=>{const r=e.getBoundingClientRect();return{left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width}};return{overflow:document.documentElement.scrollWidth>innerWidth,header:[...document.querySelectorAll('.service-session-item bdi,.service-signout')].map(e=>({tag:e.tagName,...rect(e)})),formColumns:document.querySelector('.ops-form')?getComputedStyle(document.querySelector('.ops-form')).gridTemplateColumns:null,aside:document.querySelector('.ops-grid > aside')?rect(document.querySelector('.ops-grid > aside')):null,cards:[...document.querySelectorAll('.ops-grid > aside > .ops-panel')].map(rect),headings:[...document.querySelectorAll('.ops-panel h2')].map(e=>{const range=document.createRange();range.selectNodeContents(e);return{box:rect(e),text:[...range.getClientRects()].map(r=>({left:r.left,right:r.right}))}})}});
+  const measured=await page.evaluate(()=>{const rect=e=>{const r=e.getBoundingClientRect();return{left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width}};return{overflow:document.documentElement.scrollWidth>innerWidth,header:[...document.querySelectorAll('.shell-header,.account-menu-button')].map(e=>({tag:e.tagName,...rect(e)})),formColumns:document.querySelector('.ops-form')?getComputedStyle(document.querySelector('.ops-form')).gridTemplateColumns:null,aside:document.querySelector('.ops-grid > aside')?rect(document.querySelector('.ops-grid > aside')):null,cards:[...document.querySelectorAll('.ops-grid > aside > .ops-panel')].map(rect),headings:[...document.querySelectorAll('.ops-panel h2')].map(e=>{const range=document.createRange();range.selectNodeContents(e);return{box:rect(e),text:[...range.getClientRects()].map(r=>({left:r.left,right:r.right}))}})}});
   const file=`${id}-${view}-${lang}-${width}-z${zoom}.png`;await page.screenshot({path:out+'/'+file,fullPage:true});evidence.renders.push({id,view,lang,width,zoom,file,...measured});
   verifyRender(evidence.renders.at(-1));
   if(id==='P06'&&await page.locator('input[type="datetime-local"]').count()){await page.locator('input[type="datetime-local"]').fill('2026-11-20T12:30');await page.locator('input[type="datetime-local"]').screenshot({path:out+`/date-${lang}-${width}-z${zoom}.png`});}

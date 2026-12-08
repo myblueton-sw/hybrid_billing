@@ -1,6 +1,7 @@
 import type { ReactNode, RefObject } from "react";
 import type { Locale } from "../shared/types";
 import { shellCopy } from "./shell-copy";
+import { Button } from "../shared/controls/Button";
 
 export const navPanelId = "service-nav";
 
@@ -11,17 +12,18 @@ export function NavToggle({ l, open, onToggle, toggleRef }: {
   toggleRef?: RefObject<HTMLButtonElement | null>;
 }) {
   return (
-    <button
+    <Button
       ref={toggleRef}
-      type="button"
+      variant="ghost"
+      icon="chevron-down"
+      iconAt="end"
       className="header-control planning-menu-button"
       aria-expanded={open}
       aria-controls={navPanelId}
       onClick={onToggle}
     >
       {shellCopy.menu(l)}
-      <span className="shell-chevron" aria-hidden="true" />
-    </button>
+    </Button>
   );
 }
 

@@ -424,6 +424,7 @@ These public pages were fetched on 2026-12-08. "Fact" is what the page states, a
 
 - The header, toggle and menu:
   - `app/ServiceHeader.tsx` renders the one-row header and the Menu toggle.
+  - The Menu toggle and the account menu button use the step 2 `Button` (ghost variant, chevron icon at the end). The shell keeps its 14px header text and 16px icon size over the Button defaults. My work and Help stay `<details>` summaries, and the language control keeps its own button; moving them to `Button` is step 7.
   - `app/AccountMenu.tsx` renders the account menu.
   - `app/shell-keys.ts` holds the key and breakpoint logic, and `app/shell-copy.ts` the shell labels.
   - All labels reuse existing strings except "User" ("사용자", "المستخدم"), which needs terminology review.
@@ -470,7 +471,7 @@ Only B03 is FIX'd (`docs/ui/acceptance/index.md`), so only B03 needs a bounded o
 These were run in `apps/console` on `feat/HYB-488-shell`, on macOS with Node 22:
 
 - `npx tsc --noEmit`: PASS.
-- `npm test`: PASS, 2,127 tests, 2,122 pass, 0 fail, 5 skipped.
+- `npm test`: PASS, 2,139 tests, 2,134 pass, 0 fail, 5 skipped, after the rebase onto step 2 (2155ddd7).
 - `npm run build`: PASS.
 - `src/app/shell.test.tsx` is registered in `npm test`. It checks:
   - the account menu's key handling and markup, with workspace, user, environment and sign-out;
@@ -495,5 +496,10 @@ These were run in `apps/console` on `feat/HYB-488-shell`, on macOS with Node 22:
   - the dead `.top`, `.tnb` and `.rail` rules and their `--ui-*` aliases in `shared/styles.css`, which step 2 owns;
   - the unused `app/AccountPicker.tsx` and its `.header-account-picker` rules;
   - the entry shell's separate session cluster (`session-cluster.css`).
-- Some Playwright QA scripts outside `npm test` still expect the removed menu dialog or header session: `tools/menu-draft-qa.mjs` at 390px, the header height and menu dialog in `tools/planning-qa.mjs`, and `tools/reflow-qa.mjs`. The sign-out steps in `admin-read-order-qa.mjs`, `service-accounts-qa.mjs` and `tools/financial-final-request-screen-qa.mjs` now open the account menu first. None of these scripts was run.
+- Playwright QA scripts outside `npm test`:
+  - `tools/menu-draft-qa.mjs`, `tools/planning-qa.mjs` and `tools/reflow-qa.mjs` now expect the one-row header, the Menu panel and the account menu.
+  - The sign-out steps in `admin-read-order-qa.mjs`, `service-accounts-qa.mjs` and `tools/financial-final-request-screen-qa.mjs` now open the account menu first.
+  - `menu-draft-qa.mjs` was run against Vite on port 8847. Its shell checks passed in EN, KO and AR at 1440, 900 and 390px, including the 390px Menu panel. It then stopped at `#/connections?service=local`, which needs the local backend service that was not running.
+  - `planning-qa.mjs` cannot start: its input `docs/features/HB-72/screen-registry.json` is missing from the tree.
+  - `reflow-qa.mjs` and the sign-out scripts need a signed-in local service and were not run.
 - ui-designer review and technical-writing review of "User" and the moved labels are pending.

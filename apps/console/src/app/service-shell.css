@@ -16,7 +16,11 @@
   background-color: currentColor;
   mask: url("../../../../packages/design-system/assets/icons/chevron-down.svg") center / 16px 16px no-repeat;
 }
-:is([aria-expanded="true"], details[open] > summary) > .shell-chevron {
+.shell-header .button-icon {
+  inline-size: 16px;
+  block-size: 16px;
+}
+:is([aria-expanded="true"], details[open] > summary) > :is(.shell-chevron, .button-icon) {
   transform: rotate(180deg);
 }
 .planning-preview {
@@ -516,7 +520,7 @@
   .data-source-about-short {
     display: inline;
   }
-  .shell-header .account-menu-button .shell-chevron {
+  .shell-header .account-menu-button .button-icon {
     display: none;
   }
   .planning-main {

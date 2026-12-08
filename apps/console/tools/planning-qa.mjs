@@ -238,11 +238,13 @@ try {
   await page.goto(url + "#/reconciliation?review=1&lang=ar");
   await page.locator(".planning-scope:not([open])").waitFor();
   assert.equal(await page.locator(".planning-scope[open]").count(), 0);
-  assert((await page.locator(".planning-header").boundingBox()).height < 90);
+  assert((await page.locator(".shell-header").boundingBox()).height <= 104);
   await page.locator(".planning-menu-button").click();
-  await page.locator(".planning-menu-dialog[open]").waitFor();
-  assert.equal(await page.locator("#language").count(), 1);
+  await page.locator("#service-nav:not([hidden])").waitFor();
+  assert.equal(await page.locator("#service-nav #language").count(), 1);
+  await page.locator("#screen-search").focus();
   await page.keyboard.press("Escape");
+  await page.locator("#service-nav[hidden]").waitFor({ state: "attached" });
   assert.deepEqual(errors, []);
   await writeFile(
     "qa-output/planning/result.json",

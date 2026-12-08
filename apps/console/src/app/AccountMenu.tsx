@@ -3,6 +3,7 @@ import type { Locale } from "../shared/types";
 import type { Session } from "../service/api";
 import { c } from "../service/copy";
 import { shellCopy } from "./shell-copy";
+import { Button } from "../shared/controls/Button";
 import { menuKey, openKey } from "./shell-keys";
 
 export type AccountAction = { key: string; label: string; onSelect: () => void; className?: string };
@@ -27,8 +28,10 @@ export function AccountMenuView({ l, session, environment, preview, actions, ope
   const label = session ? shellCopy.accountOf(l, session.user) : shellCopy.account(l);
   return (
     <div className="account-menu" data-open={open ? "true" : undefined}>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        icon="chevron-down"
+        iconAt="end"
         className="header-control account-menu-button"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -45,8 +48,7 @@ export function AccountMenuView({ l, session, environment, preview, actions, ope
         <span className="account-menu-text">
           {session ? <bdi dir="ltr">{session.user}</bdi> : shellCopy.account(l)}
         </span>
-        <span className="shell-chevron" aria-hidden="true" />
-      </button>
+      </Button>
       <div className="account-menu-popover" hidden={!open}>
         <dl className="account-menu-identity">
           {session && (

@@ -104,7 +104,7 @@ func TestDemoLoadUploadsByHandWhenNoReaderCanBeDerived(t *testing.T) {
 	}
 	v := f.demoLoadSettled()
 	text, _ := json.Marshal(v)
-	if v.State != demoLoadDone || !strings.Contains(string(text), `"status":"skip","text":"connection: the derived FOCUS directories next to the data directory cannot be created; the sample file is uploaded by hand instead"`) ||
+	if v.State != demoLoadDone || !strings.Contains(string(text), `"status":"skip","text":"connection: the derived FOCUS directories next to the data directory cannot be created, or one is a symbolic link, not owned by this user or open to other users; the sample file is uploaded by hand instead"`) ||
 		!strings.Contains(string(text), "upload: artifact") || !strings.Contains(string(text), "charge binding: focus-2026-12-binding for synthetic-account-a") {
 		t.Fatalf("the load %s", text)
 	}
@@ -184,5 +184,57 @@ func TestADemoStartInsideAWorkTreeCreatesNoFocusDirectories(t *testing.T) {
 	f = f.demoReady()
 	if _, err := os.Lstat(filepath.Clean(f.s.cfg.Data) + demoFocusSuffix); err == nil || f.s.cfg.Focus != (FocusSettings{}) || !strings.Contains(f.s.demoFocusRefused, "Git work tree") {
 		t.Fatalf("derived %+v, %q", f.s.cfg.Focus, f.s.demoFocusRefused)
+	}
+}
+
+func TestReusedDerivedDirectoriesMustBePrivateRealDirectories(t *testing.T) {
+	for name, prepare := range map[string]func(t *testing.T, root string){
+		"an open root": func(t *testing.T, root string) {
+			if err := os.Mkdir(root, 0o755); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"an open source": func(t *testing.T, root string) {
+			if err := os.Mkdir(root, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Mkdir(filepath.Join(root, "source"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"a linked secrets": func(t *testing.T, root string) {
+			if err := os.Mkdir(root, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(t.TempDir(), filepath.Join(root, "secrets")); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := setupDemo(t, SeedSample, true)
+			prepare(t, filepath.Clean(f.s.cfg.Data)+demoFocusSuffix)
+			f = f.demoReady()
+			if f.s.cfg.Focus != (FocusSettings{}) || !strings.Contains(f.s.demoFocusRefused, "symbolic link") {
+				t.Fatalf("derived %+v, %q", f.s.cfg.Focus, f.s.demoFocusRefused)
+			}
+		})
+	}
+}
+
+func TestDemoExportsRefuseALinkedSourcePath(t *testing.T) {
+	w := newFocusWorld(t, true)
+	expect(t, "register", w.registerFocus(t, w.as(AdminLogin), connAccount, "standalone", "account"), 200, "")
+	elsewhere := t.TempDir()
+	if err := os.Symlink(elsewhere, filepath.Join(w.source, "hb-demo")); err != nil {
+		t.Fatal(err)
+	}
+	d := demoload.Delivery{Connection: "conn-1", Account: connAccount, RoleARN: focusRole, Bucket: focusBucket, Region: "us-east-1", Prefix: "hb-demo", Export: "demo-export",
+		Objects: map[string][]byte{"hb-demo/demo-export/metadata/BILLING_PERIOD=2026-12/demo-export-Manifest.json": []byte("{}")}}
+	if err := w.s.deliverDemoExport(d); err == nil {
+		t.Fatal("an export was written through a symbolic link")
+	}
+	if entries, _ := os.ReadDir(elsewhere); len(entries) != 0 {
+		t.Fatalf("the link target holds %d entries", len(entries))
 	}
 }

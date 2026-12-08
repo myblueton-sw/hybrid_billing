@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -42,8 +43,8 @@ func (s *Server) deriveDemoFocusDirs() {
 	derived := FocusSettings{Secrets: filepath.Join(root, "secrets"), Downloads: filepath.Join(root, "downloads"), Source: filepath.Join(root, "source")}
 	for _, dir := range []string{root, derived.Secrets, derived.Downloads, derived.Source} {
 		if err := privateDir(dir); err != nil {
-			s.demoFocusRefused = "the derived FOCUS directories next to the data directory cannot be created"
-			s.log.Warn("demo_focus_dirs_refused", "reason", "create")
+			s.demoFocusRefused = "the derived FOCUS directories next to the data directory cannot be created, or one is a symbolic link, not owned by this user or open to other users"
+			s.log.Warn("demo_focus_dirs_refused", "reason", "not_private")
 			return
 		}
 	}
@@ -71,14 +72,19 @@ func inWorkTree(dir string) bool {
 }
 
 func privateDir(dir string) error {
+	if _, err := os.Lstat(dir); errors.Is(err, fs.ErrNotExist) {
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			return err
+		}
+	}
 	info, err := os.Lstat(dir)
 	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return os.Mkdir(dir, 0o700)
 	case err != nil:
 		return err
-	case !info.IsDir():
+	case info.Mode()&fs.ModeSymlink != 0 || !info.IsDir():
 		return fs.ErrInvalid
+	case runtime.GOOS != "windows" && (info.Mode().Perm()&0o077 != 0 || !owned(info)):
+		return fs.ErrPermission
 	}
 	return nil
 }
@@ -127,10 +133,27 @@ func (s *Server) deliverDemoExport(d demoload.Delivery) error {
 }
 
 func writeSourceObject(root, key string, data []byte) error {
-	target := filepath.Join(root, filepath.FromSlash(key))
-	dir := filepath.Dir(target)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
+	parts := strings.Split(key, "/")
+	dir := root
+	for _, part := range parts[:len(parts)-1] {
+		dir = filepath.Join(dir, part)
+		info, err := os.Lstat(dir)
+		if errors.Is(err, fs.ErrNotExist) {
+			if err := os.Mkdir(dir, 0o700); err != nil {
+				return err
+			}
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if info.Mode()&fs.ModeSymlink != 0 || !info.IsDir() {
+			return errDemoExport
+		}
+	}
+	target := filepath.Join(dir, parts[len(parts)-1])
+	if info, err := os.Lstat(target); err == nil && !info.Mode().IsRegular() {
+		return errDemoExport
 	}
 	tmp, err := os.CreateTemp(dir, ".tmp-*")
 	if err != nil {

@@ -89,6 +89,30 @@ func (p *normalizedCharges) amountFor(sourceVersion, text string) (string, error
 	return value.String(), nil
 }
 
+func (p *normalizedCharges) sumRecords(sourceVersion string, records []intake.Record) (map[string]string, error) {
+	profile, _ := p.profileFor(sourceVersion)
+	sums := map[string]decimal.Decimal{}
+	for _, record := range records {
+		amount, err := decimal.Parse(profile, record.Amount)
+		if err != nil {
+			return nil, err
+		}
+		total, seen := sums[record.Currency]
+		if !seen {
+			sums[record.Currency] = amount
+			continue
+		}
+		if sums[record.Currency], err = decimal.Add(profile, total, amount); err != nil {
+			return nil, err
+		}
+	}
+	out := make(map[string]string, len(sums))
+	for currency, total := range sums {
+		out[currency] = total.String()
+	}
+	return out, nil
+}
+
 func (p *normalizedCharges) profileNamed(id string) (decimal.Profile, bool) {
 	switch id {
 	case "", p.sourceProfile.ID():

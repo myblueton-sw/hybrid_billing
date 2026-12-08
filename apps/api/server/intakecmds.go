@@ -323,7 +323,7 @@ func (s *Server) publishSource(ctx commands.Context) (map[string]string, error) 
 		return nil, refuse(commands.InvalidRequest, "expected")
 	}
 	for _, view := range s.subjectArtifacts(at) {
-		if view.State == intake.Sealed && view.Spec.Uploader.ID == ctx.User {
+		if view.State == intake.Sealed && (view.Spec.Uploader.ID == ctx.User || s.registeredConnection(ctx.Workspace, view.Spec.Uploader, ctx.User)) {
 			return nil, refuse(commands.SelfApprovalDenied)
 		}
 	}
@@ -334,7 +334,7 @@ func (s *Server) publishSource(ctx commands.Context) (map[string]string, error) 
 		}
 		return nil, mapIntake(err)
 	}
-	s.log.Info("intake_manifest_published", "provider", at.Provider, "scope", at.Scope, "period", at.Period, "number", published.Number, "written", published.Written, "user", ctx.User)
+	s.log.Info("intake_manifest_published", "provider", at.Provider, "scope", s.loggedScope(ctx.Workspace, at.Scope), "period", at.Period, "number", published.Number, "written", published.Written, "user", ctx.User)
 	state := "unchanged"
 	if published.Written {
 		state = "published"

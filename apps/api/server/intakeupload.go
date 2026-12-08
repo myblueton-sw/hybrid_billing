@@ -283,7 +283,13 @@ func (s *Server) storeChecked(workspace string, uploader intake.Actor, f map[str
 		return nil, refuse(commands.InvalidRequest, "provider")
 	}
 	revision, revErr := strconv.ParseUint(f["revision"], 10, 64)
+	statedRows, rowsGiven := int64(0), f["stated_rows"] != ""
 	totals, ok := statedTotals(f["stated_totals"])
+	if rowsGiven {
+		rows, rowsErr := strconv.ParseInt(f["stated_rows"], 10, 64)
+		statedRows, ok = rows, rowsErr == nil && rows > 0 && uploader.Kind == intake.Connection && f["stated_totals"] == ""
+		totals = nil
+	}
 	if revErr != nil || revision == 0 || !ok {
 		return nil, refuse(commands.InvalidRequest, "stated_totals")
 	}
@@ -291,6 +297,14 @@ func (s *Server) storeChecked(workspace string, uploader intake.Actor, f map[str
 	records, kind, err := s.uploadRecords(f, at, revision, held.Rows())
 	if err != nil {
 		return nil, err
+	}
+	sums, origin, evaluation := totals, intake.SourceStated, evaluationOf(result)
+	if rowsGiven {
+		if sums, err = p.sumRecords(f["source_version"], records); err != nil {
+			return nil, refuse(commands.InvalidRequest, f["cost_field"])
+		}
+		origin, evaluation = intake.CallerComputed, append(evaluation, intake.EvaluationComputedTotals)
+		slices.Sort(evaluation)
 	}
 	name, err := normalizedDigest(struct {
 		Subject  intake.Subject
@@ -304,11 +318,12 @@ func (s *Server) storeChecked(workspace string, uploader intake.Actor, f map[str
 	id := "upload-" + name[:32]
 	spec := intake.Spec{ID: id, Subject: at, Document: f["document"], Kind: kind, Revision: revision, Bytes: result.Digest, Role: intake.Original, Holds: intake.Empty,
 		Size: result.Size, Expanded: result.Expanded, Location: uploadLocation, Collection: f["collection"], Scan: result.Scan, Syntax: result.Syntax, Bodies: result.Bodies,
-		Sender: f["sender"], Recipient: f["recipient"], OriginalNumber: f["original_number"], StatedTotals: totals, Uploader: uploader, Evaluation: evaluationOf(result)}
+		Sender: f["sender"], Recipient: f["recipient"], OriginalNumber: f["original_number"], StatedTotals: totals, Uploader: uploader, Evaluation: evaluation,
+		StatedRows: statedRows}
 	_, spec.Profile = p.profileFor(f["source_version"])
 	if len(records) > 0 {
 		chunk := p.inputLimits.ChunkRecords
-		spec.Holds, spec.Rows, spec.Chunks, spec.Sums, spec.Totals = intake.Rows, len(records), (len(records)+chunk-1)/chunk, totals, intake.SourceStated
+		spec.Holds, spec.Rows, spec.Chunks, spec.Sums, spec.Totals = intake.Rows, len(records), (len(records)+chunk-1)/chunk, sums, origin
 	}
 	if existing, err := p.intake.Artifact(workspace, id); err == nil {
 		return map[string]string{"state": string(existing.State), "artifact": id, "digest": result.Digest, "rows": strconv.Itoa(existing.Rows)}, nil

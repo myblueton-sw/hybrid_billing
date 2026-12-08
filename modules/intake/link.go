@@ -53,7 +53,7 @@ func (r *Registry) admitLink(s Spec, now time.Time) (*LinkState, error) {
 		return r.replayLink, nil
 	}
 	if s.Collection == "" {
-		if s.Uploader.Kind == Connection {
+		if s.Uploader.Kind == Connection && s.StatedRows == 0 {
 			return nil, ErrInvalid
 		}
 		return nil, nil

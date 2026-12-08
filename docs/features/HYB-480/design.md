@@ -17,6 +17,7 @@ sources:
   - resource: ../../design-modules/03-onboarding/r2/guides/gcp.md
   - resource: ../../handoff/2026-12-02-build-out-handoff.md
   - resource: step1a.md
+  - resource: step1d.md
 ---
 
 # HYB-480 design: cloud connection, FOCUS read path and per-CSP onboarding
@@ -431,6 +432,14 @@ Made under the owner's standing delegation; conservative and changeable. The imp
 - **Q7: two rules.** An operator upload keeps today's stated-total rule. A connection-registered file (step 1d) uses option (b): the CSP manifest row count is the source-stated fact, amounts are computed, and the CSP invoice is compared in reconciliation. Such files carry the evaluation marker.
 - **Q1: not now.** Real provider names are not admitted yet; the demo uses sample providers. The step 1a marker vocabulary has only `unscanned`; `provider_limited` and `open_period` are added by the steps that set them.
 - **D03: no change.**
+
+Added for step 1d (root, 2026-12-07, same delegation; conservative and changeable; implementation record [step1d.md](step1d.md)):
+
+- **Q7 applied.** A connection-registered file's source-stated fact is the CSP manifest row count (`intake.Spec.StatedRows`); amounts are computed (`Totals = caller_computed`), and no operator-typed total exists. Every such file carries the new evaluation marker `computed_totals`, independent of scanning, because with a scanner configured `unscanned` would not be set and the file would otherwise carry no marker. `unscanned` is still added when the file was not scanned. Gate G-E1 keeps marked files out of issuance.
+- **Q4 / D05: option (c).** One active connection per account scope per workspace. A registration whose scope overlaps an active one is refused with the reason: the same account (`overlap_same_account`), or an organization scope beside an account scope, since organization membership is unknown before data arrives (`overlap_organization_scope`). Option (a), `overlapping`, stays the fallback for overlaps discovered in data (not built in 1d).
+- **Registration fields are derived, not asked.** Grain `month`; one domain from the setup's account ID and scope; window start = the month of registration, end open; lateness 604,800 s (7 days, the contract cap); replacement limit 10 (the maximum), which carries AWS restatements. They are shown read-only.
+- **No S3 transport in the server yet.** The step 1d reader job reads only a local bucket copy (`--focus-source-dir`); egress approval (5.4) and a proxy flag are hard prerequisites before the job reads S3 or any real account. On the sample seed, `computed_totals` runs can reach the sample charge and preview path (synthetic data only); G-E1 governs non-sample seeds.
+- **InvoiceId stays ignorable.** Mapping it needs a field in `packages/contracts/focus/1.2.json`, which would change the pinned digest; it is recorded as a residual instead (step1a.md section 6).
 
 The Q1, Q2 and Q7 entries of 7.2 stay open to the owner; these decisions stand until the owner decides otherwise.
 

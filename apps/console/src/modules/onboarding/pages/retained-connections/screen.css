@@ -458,3 +458,41 @@
     inline-size: 8%;
   }
 }
+.planning-main > #content:has(> .retained-connections-screen) {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+#content > .retained-connections-screen,
+#content > .retained-connections-screen .retained-connection-workspace {
+  gap: var(--container-gap);
+}
+#content > .retained-connections-screen > .retained-connection-context,
+#content > .retained-connections-screen .retained-connection-list-area,
+#content > .retained-connections-screen .retained-connection-detail {
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+#content > .retained-connections-screen h2 {
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+}
+.retained-connections-screen .retained-connection-filter label {
+  max-inline-size: 360px;
+}
+.retained-connections-screen .retained-connection-filter input {
+  block-size: var(--control-h);
+  padding-block: 0;
+  border-radius: var(--radius-sm);
+}
+@media (max-width: 767px) {
+  #content > .retained-connections-screen > .retained-connection-context,
+  #content > .retained-connections-screen .retained-connection-list-area,
+  #content > .retained-connections-screen .retained-connection-detail {
+    padding-inline: var(--space-16);
+  }
+}

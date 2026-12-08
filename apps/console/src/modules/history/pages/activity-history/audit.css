@@ -1,0 +1,121 @@
+.planning-main > #content:has(.fin-audit) {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.fin-screen:is(.fin-audit) {
+  gap: var(--container-gap);
+}
+.fin-screen:is(.fin-audit) > :is(.fin-criteria, .fin-panel, .fin-requirements),
+.fin-screen:is(.fin-audit) > :is(.fin-two, .fin-split, .fin-comparison) > :is(section, .fin-panel) {
+  margin: 0;
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+.fin-screen:is(.fin-audit) > :is(.fin-two, .fin-split, .fin-comparison) {
+  gap: var(--container-gap);
+}
+#content .fin-screen:is(.fin-audit) h2 {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+  font-weight: var(--weight-strong);
+}
+.fin-screen:is(.fin-audit) h2 + .fin-meta {
+  margin-block-end: var(--space-16);
+}
+.fin-screen:is(.fin-audit) .fin-fields {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 320px));
+}
+.fin-screen:is(.fin-audit) label {
+  gap: var(--space-4);
+}
+.fin-screen:is(.fin-audit) label > span:first-child {
+  font-weight: var(--weight-strong);
+}
+.fin-screen:is(.fin-audit) :is(input:not([type="checkbox"]), select) {
+  block-size: var(--control-h);
+  padding-block: 0;
+}
+.fin-screen:is(.fin-audit) button {
+  min-block-size: var(--control-h);
+  padding: 0 var(--space-16);
+  font-weight: var(--weight-strong);
+}
+.fin-screen:is(.fin-audit) .fin-inline-controls {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 320px));
+}
+.fin-screen:is(.fin-audit) .fin-requirements > summary {
+  min-block-size: var(--space-24);
+  padding-block: 0;
+}
+.fin-screen:is(.fin-audit) .fin-table-wrap {
+  inline-size: auto;
+  margin-inline: calc(var(--space-20) * -1);
+  border: 0;
+  border-block-start: 1px solid var(--border-divider);
+  border-radius: 0;
+  box-shadow: none;
+}
+.fin-screen:is(.fin-audit) :is(th, td) {
+  padding: var(--space-8) var(--space-12);
+}
+.fin-screen:is(.fin-audit) :is(th, td):first-child {
+  padding-inline-start: var(--space-20);
+}
+.fin-screen:is(.fin-audit) th {
+  border-block-start: 0;
+  color: var(--text-muted);
+}
+.fin-screen:is(.fin-audit) caption {
+  padding: var(--space-8) var(--space-20);
+}
+.fin-screen:is(.fin-audit) .fin-panel:has(.fin-table-wrap:last-child) {
+  padding-block-end: 0;
+}
+.fin-screen:is(.fin-audit) .fin-table-wrap:last-child {
+  border-end-start-radius: var(--radius-md);
+  border-end-end-radius: var(--radius-md);
+}
+.fin-screen:is(.fin-audit) :is(.fin-document-sheet, .fin-trend-empty, .fin-temporary-view, .fin-allowlist) {
+  border-color: var(--border-container);
+  border-radius: var(--radius-md);
+}
+.fin-screen:is(.fin-audit) :is(.fin-projection li, .fin-aging > div, .fin-lanes li, .fin-manifest li) {
+  border-color: var(--border-divider);
+}
+.fin-screen:is(.fin-audit) .fin-evidence {
+  gap: var(--space-16) var(--space-24);
+}
+.fin-screen:is(.fin-audit) .fin-evidence > div {
+  padding-block: 0;
+  border: 0;
+}
+.fin-screen:is(.fin-audit) .fin-evidence dt {
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+  font-weight: var(--weight-strong);
+}
+.fin-screen:is(.fin-audit) .fin-trend-empty {
+  border-color: var(--border-divider);
+}
+@media (max-width: 767px) {
+  .fin-screen:is(.fin-audit) > :is(.fin-criteria, .fin-panel, .fin-requirements),
+  .fin-screen:is(.fin-audit) > :is(.fin-two, .fin-split, .fin-comparison) > :is(section, .fin-panel) {
+    padding-inline: var(--space-16);
+  }
+  .fin-screen:is(.fin-audit) .fin-table-wrap {
+    margin-inline: calc(var(--space-16) * -1);
+  }
+  .fin-screen:is(.fin-audit) :is(th, td),
+  .fin-screen:is(.fin-audit) caption {
+    padding-inline: var(--space-16);
+  }
+  .fin-screen:is(.fin-audit) :is(.fin-fields, .fin-inline-controls) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

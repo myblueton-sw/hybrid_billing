@@ -622,3 +622,40 @@
   max-inline-size: 68ch;
   font-weight: var(--weight-strong);
 }
+.planning-main > #content:has(> .rs-service, > * > .rs-service) {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.rs-service > :is(.rs-rights, .rs-block) {
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+#content .rs-service > .rs-title h2 {
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+}
+.rs-service .rs-tag {
+  padding: 0 var(--space-8);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-fg);
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+  font-weight: var(--weight-strong);
+}
+.rs-service .rs-doc-fields input {
+  block-size: var(--control-h);
+  min-block-size: var(--control-h);
+  padding-block: 0;
+}
+@media (max-width: 767px) {
+  .rs-service > :is(.rs-rights, .rs-block) {
+    padding-inline: var(--space-16);
+  }
+}

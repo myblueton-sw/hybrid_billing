@@ -1,14 +1,13 @@
 .o01-live {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  gap: var(--container-gap);
 }
 .o01-scope {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-16) var(--space-24);
   align-items: flex-end;
-  padding-block-end: var(--space-16);
-  margin-block-end: var(--space-24);
-  border-block-end: 1px solid var(--border-row);
 }
 .o01-scope .service-field {
   margin: 0;
@@ -233,9 +232,6 @@
   min-block-size: 0;
 }
 .o01-filters {
-  padding-block-end: var(--space-16);
-  margin-block-end: var(--space-24);
-  border-block-end: 1px solid var(--border-row);
 }
 .o01-filters h2 {
   font-size: var(--font-size-body);
@@ -497,6 +493,7 @@
   box-sizing: border-box;
   block-size: var(--control-h);
   min-block-size: var(--control-h);
+  padding-block: 0;
 }
 .o01-live .o01-filter-fields .service-field > label,
 .o01-live .o01-search > label {
@@ -810,4 +807,33 @@
 }
 .o01-branch-note {
   margin-block: var(--space-4) var(--space-8);
+}
+.planning-app .planning-main > #content:has(.o01-live) {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.o01-live > :is(.o01-scope, .o01-filters, section, .o01-newer),
+.o01-live > .live-users > :is(.live-list, .live-panel) {
+  margin: 0;
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+@media (max-width: 767px) {
+  .o01-live > :is(.o01-scope, .o01-filters, section, .o01-newer),
+  .o01-live > .live-users > :is(.live-list, .live-panel) {
+    padding: var(--space-16);
+  }
+}
+#content .o01-live h2 {
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+  font-weight: var(--weight-strong);
+}
+.o01-live > .o01-newer {
+  border-block-start: 0;
 }

@@ -10,6 +10,7 @@ import {
   refInput,
   useReview,
 } from "../../../../shared/domain-screen-ui/work/ui";
+import "../../work.css";
 export default function Findings(p: Props) {
   const l = p.locale;
   const [kind, setKind] = useState("");

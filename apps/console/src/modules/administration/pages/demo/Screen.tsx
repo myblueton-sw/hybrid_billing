@@ -1,3 +1,4 @@
+import "../../console-stack.css";
 import { useEffect, useState } from "react";
 import { Draft, Panel } from "../../../../shared/domain-screen-ui/operations/controls";
 import { t, type Props, type Words } from "../../../../shared/domain-screen-ui/operations/types";
@@ -42,7 +43,7 @@ export default function Demo(p: Props) {
   );
   return (
     <>
-      <div className="ops-band">
+      <div className="ops-band p06-band">
         <strong>
           {t(l, [
             "격리 학습 화면",
@@ -58,7 +59,7 @@ export default function Demo(p: Props) {
           ])}
         </p>
       </div>
-      <div className="ops-grid ops-fluid">
+      <div className="ops-grid ops-fluid p06-grid">
         <div>
           <Panel
             title={t(l, [

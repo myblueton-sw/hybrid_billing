@@ -19,6 +19,7 @@ import { Code, Known, ltr } from "./live-format";
 import { PlanView, now } from "./LivePlan";
 import "../../../../shared/domain-screen-ui/work/screen.css";
 import "../../../identity/pages/users/live.css";
+import "../../console-stack.css";
 import "./live.css";
 
 type Props = {

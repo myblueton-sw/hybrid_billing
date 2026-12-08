@@ -61,6 +61,11 @@ func (st *Store) Evaluate(s Setup) View {
 	return View{Result: res, RulesChanged: s.RulesDigest != st.digest, StaleFacts: stale, Invalidated: invalidated}
 }
 
+func (st *Store) Recipe(outcome string) bool {
+	found, ok := st.rules.Outcomes[outcome]
+	return ok && found.Recipe != nil
+}
+
 func (st *Store) Start(workspace, actor, cloud, label string, at time.Time) (Op, error) {
 	if _, ok := st.rules.Clouds[cloud]; !ok {
 		return Op{}, invalid("cloud")

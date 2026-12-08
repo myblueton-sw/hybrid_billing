@@ -62,6 +62,9 @@ func (s *Server) Document() ([]byte, error) {
 	for path, entry := range setupReadPaths() {
 		reads[path] = entry
 	}
+	for path, entry := range focusConnReadPaths() {
+		reads[path] = entry
+	}
 	for path, entry := range reconcileReadPaths() {
 		reads[path] = entry
 	}

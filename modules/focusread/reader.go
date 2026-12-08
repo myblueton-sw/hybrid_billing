@@ -91,6 +91,8 @@ type Result struct {
 	Rows         int64     `json:"rows"`
 	ExpectedRows int64     `json:"expected_rows"`
 	Problems     []Problem `json:"problems,omitempty"`
+	ExecutionID  string    `json:"execution_id,omitempty"`
+	Manifest     string    `json:"manifest_sha256,omitempty"`
 }
 
 type delivery struct {
@@ -228,6 +230,7 @@ func readLocked(ctx context.Context, store Store, req Request, document, connDir
 		res.Account = LogID(req.LogKey, account)
 	}
 	manifestDigest := digest(raw)
+	res.ExecutionID, res.Manifest = m.ExecutionID, manifestDigest
 	docDir := filepath.Join(connDir, documentDir(req.Export, req.Period))
 	if err := ensurePrivateDir("downloads-dir", docDir); err != nil {
 		return res, err

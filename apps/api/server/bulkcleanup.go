@@ -235,6 +235,7 @@ func (s *Server) runWorker() {
 		})
 	}()
 	s.runFXFetch()
+	s.runFocusConns()
 	go func() {
 		defer s.workers.Done()
 		every(outboxRelayEvery, s.stop, nil, s.relayRound)

@@ -303,6 +303,8 @@ var holdTable = map[string]holdRule{
 	"onboarding.setup_answer":                       {holdRefuse, reasonChange},
 	"onboarding.setup_exit":                         {holdRefuse, reasonChange},
 	"onboarding.setup_retire":                       {holdRefuse, reasonChange},
+	"onboarding.connection_register":                {holdRefuse, reasonChange},
+	"onboarding.connection_check":                   {holdRefuse, reasonChange},
 	"reconciliation.reconciliation_open":            {holdRefuse, reasonChange},
 	"reconciliation.reconciliation_line_add":        {holdRefuse, reasonChange},
 	"reconciliation.reconciliation_line_check":      {holdRefuse, reasonChange},

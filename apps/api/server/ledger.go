@@ -135,6 +135,9 @@ func (s *Server) Close() error {
 	if s.setups != nil && s.setups.journal != nil {
 		errs = append(errs, s.setups.journal.Close())
 	}
+	if s.focusConns != nil && s.focusConns.journal != nil {
+		errs = append(errs, s.focusConns.journal.Close())
+	}
 	if s.connectorJournal != nil {
 		errs = append(errs, s.connectorJournal.Close())
 	}

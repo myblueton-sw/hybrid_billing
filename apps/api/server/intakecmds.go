@@ -323,7 +323,7 @@ func (s *Server) publishSource(ctx commands.Context) (map[string]string, error) 
 		return nil, refuse(commands.InvalidRequest, "expected")
 	}
 	for _, view := range s.subjectArtifacts(at) {
-		if view.State == intake.Sealed && view.Spec.Uploader.ID == ctx.User {
+		if view.State == intake.Sealed && (view.Spec.Uploader.ID == ctx.User || s.registeredConnection(ctx.Workspace, view.Spec.Uploader, ctx.User)) {
 			return nil, refuse(commands.SelfApprovalDenied)
 		}
 	}

@@ -192,6 +192,7 @@ func fingerprint(s Spec, declared map[string]decimal.Decimal) string {
 		fields = append(fields, "\x03", s.Profile)
 	}
 	fields = append(fields, evaluationPrint(s.Evaluation)...)
+	fields = append(fields, statedRowsPrint(s.StatedRows)...)
 	return strings.Join(fields, "\x00")
 }
 
@@ -287,6 +288,12 @@ func windowShape(s Spec) error {
 }
 
 func (r *Registry) stated(s Spec) error {
+	if s.StatedRows != 0 {
+		if s.StatedRows < 0 {
+			return ErrInvalid
+		}
+		return r.statedRows(s)
+	}
 	if s.Role != Original {
 		return nil
 	}

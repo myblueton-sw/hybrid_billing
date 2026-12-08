@@ -93,6 +93,7 @@ type Config struct {
 	ServiceCatalog  []byte
 	License         LicenseSettings
 	IntakeScanner   string
+	Focus           FocusSettings
 	ReconcileSample bool
 	DemoGrants      bool
 }
@@ -203,6 +204,7 @@ type Server struct {
 	trust            *trustchange.Registry
 	trustOrigin      trustOrigin
 	hold             *trustHold
+	focusConns       *focusConnHost
 	progress         map[string]trustProgress
 	random           io.Reader
 	memberLedger     map[string]string
@@ -463,6 +465,7 @@ func New(cfg Config) (*Server, error) {
 		func() error { return s.buildConnectors(cfg.Access) },
 		func() (err error) { s.roles, err = newSourceRoles(cfg.Access, s.clock); return },
 		func() (err error) { s.setups, err = newSetupHost(); return },
+		func() error { s.focusConns = newFocusConnHost(); return nil },
 		func() error { return s.linkIntake() },
 		func() (err error) {
 			s.preserve, err = newPreservation(preservationParts{settings: cfg.Access, seed: cfg.Seed, data: cfg.Data, clock: s.clock, retention: s.retention, charges: s.chargeProducer,
@@ -517,6 +520,7 @@ func New(cfg Config) (*Server, error) {
 		},
 		s.registerUsers,
 		s.registerSetups,
+		s.registerFocusConns,
 	}
 	for _, build := range steps {
 		if build() != nil {

@@ -170,6 +170,7 @@ type Spec struct {
 	Profile   string `json:",omitempty"`
 
 	Evaluation []string `json:",omitempty"`
+	StatedRows int64    `json:",omitempty"`
 }
 
 func (s Spec) carriesRows() bool { return s.Role == Derived || s.Holds == Rows }

@@ -406,7 +406,7 @@ export default function Screen({
       {current?.error === "unauthenticated" && <SignedOut l={l} />}
       {isDenied(current?.error) && <Denied l={l} target={screenLocal(l, screenTitles.B01)} onRecheck={refresh} />}
       {current?.error && current.error !== "unauthenticated" && !isDenied(current.error) && (
-        <div className="infra-feedback" role="alert">
+        <div className="infra-feedback state-error" role="alert">
           <h2>
             <StatusWord l={l} kind="failed" />
             {t(l, "Source unavailable", "원천 조회 불가", "المصدر غير متاح")}

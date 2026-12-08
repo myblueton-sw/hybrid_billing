@@ -273,3 +273,6 @@
     grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
   }
 }
+.work-domain :is(.work-feedback, .work-context-message, .work-empty, .work-conversation) {
+  max-inline-size: none;
+}

@@ -288,8 +288,9 @@
 }
 .b07-empty,
 .b07-select-prompt {
-  padding-block: var(--space-16);
-  border-block: 1px solid var(--border-row);
+  max-inline-size: none;
+  padding-block: var(--space-12);
+  border-block: 1px solid var(--border-divider);
 }
 @media (max-width: 1250px) {
   .b07-screen .b07-toolbar {

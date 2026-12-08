@@ -486,7 +486,8 @@
   min-width: 0;
 }
 .b08-flow li > span {
-  display: block;
+  display: inline;
+  font-weight: var(--weight-strong);
 }
 .b08-flow small {
   margin-block-start: var(--space-8);
@@ -574,7 +575,7 @@
     padding-block-end: var(--space-16);
   }
   .b08-flow {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .b08-mobile-list > article > .b08-detail {
     border-block-start: 1px solid var(--border-section);

@@ -32,6 +32,28 @@
   flex: 1 0 var(--space-16);
   border-block-end: 1px solid var(--border-divider);
 }
+.tab-list[data-more-end] {
+  mask-image: linear-gradient(to right, black calc(100% - var(--space-48)), transparent);
+}
+.tab-list[data-more-start] {
+  mask-image: linear-gradient(to left, black calc(100% - var(--space-48)), transparent);
+}
+.tab-list[data-more-start][data-more-end] {
+  mask-image: linear-gradient(to right, transparent, black var(--space-48), black calc(100% - var(--space-48)), transparent);
+}
+[dir="rtl"] .tab-list[data-more-end] {
+  mask-image: linear-gradient(to left, black calc(100% - var(--space-48)), transparent);
+}
+[dir="rtl"] .tab-list[data-more-start] {
+  mask-image: linear-gradient(to right, black calc(100% - var(--space-48)), transparent);
+}
+.tab-list[data-more-start],
+.tab-list[data-more-end] {
+  scrollbar-color: var(--border-input) transparent;
+}
+.tab-list:is([data-more-start], [data-more-end])::-webkit-scrollbar-thumb {
+  background: var(--border-input);
+}
 nav.tab-list > :is(a, button) {
   flex: none;
   display: inline-flex;

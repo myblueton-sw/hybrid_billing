@@ -52,6 +52,7 @@ function MonthScope({
         ])}
         <input
           type="month"
+          data-empty={period ? undefined : ""}
           value={period}
           onChange={(e) => setPeriod(e.target.value)}
         />

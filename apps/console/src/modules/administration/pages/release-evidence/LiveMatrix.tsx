@@ -250,12 +250,13 @@ export function MatrixView(shared: Shared & { pathsList?: ProfilesList }) {
   const blocked = (list.rows ?? []).some((p) => p.blockers === null || p.blockers.length > 0 || pathState(p).kind === "unexpected" || p.state !== "active");
   return (
     <>
-      <p className="p05-lead">{k.matrixLead(l)}</p>
-      {blocked && <p className="p05-lead"><strong>{k.blockedLead(l)}</strong> {k.blockedRest(l)}</p>}
-      <p className="p05-note p05-intake">{(list.rows ?? []).every((p) => p.customer_proof_intake === "not_connected") ? k.intakeFull(l) : <Unexpected l={l} code="intake" />}</p>
-      {!open && <p className="p05-hint">{k.hintMatrix(l)}</p>}
       <div className="p05-split" data-open={reduced ? "true" : "false"}>
         <div className="p05-list">
+          <h2 id="p05-view-title" className="p05-view-title" tabIndex={-1}>{k.viewTitle(l, "matrix")}</h2>
+          <p className="p05-lead">{k.matrixLead(l)}</p>
+          {blocked && <p className="p05-lead"><strong>{k.blockedLead(l)}</strong> {k.blockedRest(l)}</p>}
+          <p className="p05-note p05-intake">{(list.rows ?? []).every((p) => p.customer_proof_intake === "not_connected") ? k.intakeFull(l) : <Unexpected l={l} code="intake" />}</p>
+          {!open && <p className="p05-hint">{k.hintMatrix(l)}</p>}
           <ListOr l={l} items={list.rows} empty={k.noPaths(l)}>
             {(rows) => (
               <div className="live-table">

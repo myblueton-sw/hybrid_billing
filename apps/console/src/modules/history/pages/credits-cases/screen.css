@@ -591,18 +591,17 @@
 }
 .b11-screen > :is(.b11-unconnected, .b11-empty) {
   display: grid;
-  justify-items: center;
-  align-content: center;
+  justify-items: start;
   min-block-size: 0;
-  padding: var(--space-32);
-  text-align: center;
+  padding: var(--space-16) var(--space-20);
+  text-align: start;
 }
 .b11-screen > :is(.b11-unconnected, .b11-empty) > p {
-  max-inline-size: 60ch;
+  max-inline-size: 72ch;
   color: var(--text-muted);
 }
 .b11-screen > :is(.b11-unconnected, .b11-empty) .b11-actions {
-  justify-content: center;
+  justify-content: start;
 }
 .b11-screen .b11-pager {
   margin-block: var(--space-12) 0;

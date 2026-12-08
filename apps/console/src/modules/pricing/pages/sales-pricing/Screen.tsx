@@ -395,7 +395,7 @@ export default function Screen({
       }}
     >
       <form
-        className="pricing-toolbar"
+        className="pricing-toolbar filter-toolbar"
         onSubmit={(e) => {
           e.preventDefault();
           change("q", search);
@@ -465,7 +465,7 @@ export default function Screen({
       ) : isDenied(current?.error) ? (
         <Denied l={l} target={screenLocal(l, screenTitles.B04)} />
       ) : current?.error ? (
-        <section role="alert">
+        <section role="alert" className="state-error">
           <h2>
             {t(l, "Source unavailable", "원천 조회 불가", "المصدر غير متاح")}
           </h2>

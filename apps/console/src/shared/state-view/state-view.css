@@ -265,3 +265,39 @@ button[data-blocked="signed-out"][aria-disabled="true"]:hover {
   line-height: var(--text-mono-14-lh);
   overflow-wrap: anywhere;
 }
+.state-error > :is(h2, h3):first-child,
+.state-view[data-kind="failure"] .state-view-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  color: var(--text-body);
+}
+.state-error > :is(h2, h3):first-child::before,
+.state-view[data-kind="failure"] .state-view-title::before {
+  content: "";
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  background: var(--status-danger-fg);
+  mask: url("../../../../../packages/design-system/assets/icons/status-error.svg") center / 16px 16px no-repeat;
+}
+.state-error :is(.b05-meta, .b06-meta, .b07-meta, .b08-meta, .pricing-meta, .infra-meta) {
+  color: var(--text-muted);
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+}
+#content .state-error {
+  margin: 0;
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+  color: var(--text-body);
+}
+#content .state-error > :is(h2, h3):first-child {
+  margin-block: 0 var(--space-8);
+}
+#content .state-error > :last-child {
+  margin-block-end: 0;
+}

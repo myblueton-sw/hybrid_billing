@@ -1,0 +1,32 @@
+#content :is(.attach-row, .fin-screen > :is(section, .fin-panel, .fin-criteria) + details.fin-requirements, .fin-screen > p.fin-meta:last-child) {
+  margin-block: calc(-1 * var(--container-gap) - 1px) 0;
+  padding: var(--space-12) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-block-start-color: var(--border-divider);
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  border-end-start-radius: var(--radius-md);
+  border-end-end-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+  max-inline-size: none;
+  align-self: stretch;
+  color: var(--text-muted);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+}
+#content details:is(.attach-row, .fin-requirements) {
+  padding-block: var(--space-4);
+}
+#content details:is(.attach-row, .fin-requirements) > summary {
+  min-block-size: var(--control-h);
+  padding-block: var(--space-4);
+}
+#content details:is(.attach-row, .fin-requirements)[open] {
+  padding-block-end: var(--space-16);
+  color: var(--text-body);
+}
+#content :has(+ :is(.attach-row, .fin-screen > :is(section, .fin-panel, .fin-criteria) + details.fin-requirements, .fin-screen > p.fin-meta:last-child)) {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}

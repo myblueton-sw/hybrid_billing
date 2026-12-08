@@ -267,7 +267,7 @@ function ApprovalScreen({
       </DataNote>
       {phase !== "unconnected" && view !== "delegation" && !denied && (
         <form
-          className="b09-toolbar"
+          className="b09-toolbar filter-toolbar"
           onSubmit={(e) => {
             e.preventDefault();
             scope("q", search);

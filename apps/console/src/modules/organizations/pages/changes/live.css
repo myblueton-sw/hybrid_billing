@@ -314,9 +314,14 @@
   padding: 0;
   inline-size: auto;
   min-inline-size: 0;
-  color: var(--text-body);
+  color: var(--int);
   font-size: var(--font-size-body);
+  font-weight: var(--weight-regular);
   margin-block-start: var(--space-4);
+}
+.o02-live .o02-id-toggle:hover {
+  background: none;
+  color: var(--int-hover);
 }
 .o02-live .o02-id-toggle {
   align-self: flex-start;
@@ -487,10 +492,11 @@
 }
 .o02-results button.o02-result {
   display: flex;
+  align-items: center;
   justify-content: flex-start;
   inline-size: 100%;
   min-block-size: var(--control-h);
-  padding: var(--space-8) var(--space-12);
+  padding: var(--space-4) var(--space-12);
   background: none;
   border: 0;
   border-radius: var(--radius-sm);

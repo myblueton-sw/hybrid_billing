@@ -143,3 +143,26 @@
 #content :is(.p06-grid, .p07-grid, .p07-live) h2 {
   margin-block-end: var(--space-12);
 }
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > section > :is(.table-wrap, .live-table),
+#content .p05-live > .p05-split > .p05-list > :is(.table-wrap, .live-table) {
+  margin-inline: calc(-1 * var(--space-20));
+  border: 0;
+  border-block-start: 1px solid var(--border-divider);
+  border-radius: 0;
+  box-shadow: none;
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > section > :is(.table-wrap, .live-table):last-child,
+#content .p05-live > .p05-split > .p05-list > :is(.table-wrap, .live-table):last-child {
+  margin-block-end: calc(-1 * var(--space-16));
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > section > :is(.table-wrap, .live-table) :is(td, th):first-child,
+#content .p05-live > .p05-split > .p05-list > :is(.table-wrap, .live-table) :is(td, th):first-child {
+  padding-inline-start: var(--space-20);
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > section > :is(.table-wrap, .live-table) :is(td, th):last-child,
+#content .p05-live > .p05-split > .p05-list > :is(.table-wrap, .live-table) :is(td, th):last-child {
+  padding-inline-end: var(--space-20);
+}
+#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > section > :is(.table-wrap, .live-table) tbody tr:last-child > :is(td, th) {
+  border-block-end: 0;
+}

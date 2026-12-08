@@ -471,7 +471,7 @@ export default function LiveReleaseEvidence({ locale: l, view: rawView, params, 
           ))}
         </div>
       )}
-      <h2 id="p05-view-title" className="p05-view-title" tabIndex={-1}>{k.viewTitle(l, view)}</h2>
+      {!(shared && view === "matrix" && !(mode === "step" && (shared.page.matrix.paths.rows ?? []).some((p) => p.id === selection.path))) && <h2 id="p05-view-title" className="p05-view-title" tabIndex={-1}>{k.viewTitle(l, view)}</h2>}
       {status === "loading" && !page && <p className="p05-loading" role="status">{k.loading(l)}</p>}
       {page && page.state === "not_configured" && <p className="p05-site">{k.notConfigured(l)}</p>}
       {page && !configured && page.state !== "not_configured" && (

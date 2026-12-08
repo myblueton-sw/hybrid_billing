@@ -360,7 +360,7 @@ export default function Screen({
   }
   const toolbar = (
     <form
-      className="b05-toolbar"
+      className="b05-toolbar filter-toolbar"
       onSubmit={(e) => {
         e.preventDefault();
         change("q", search);
@@ -471,7 +471,7 @@ export default function Screen({
       ) : current?.error ? (
         <>
           <div className="b05-source-context">{toolbar}</div>
-          <section role="alert">
+          <section role="alert" className="state-error">
             <h2>
               {t(l, "Source unavailable", "원천 조회 불가", "المصدر غير متاح")}
             </h2>

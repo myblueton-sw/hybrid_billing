@@ -22,7 +22,7 @@
   min-block-size: var(--control-h);
   background: none;
   border: 0;
-  padding: var(--space-8) 0;
+  padding: 0;
   font: inherit;
   color: inherit;
   cursor: pointer;
@@ -168,7 +168,7 @@
   gap: var(--space-16);
 }
 
-.fx-records > :is(section, .section-rule) {
+.fx-records > :is(section, .section-rule, .fx-intro) {
   margin: 0;
   padding: var(--space-16) var(--space-20);
   background: var(--surface-base);
@@ -183,7 +183,47 @@
   margin: 0;
 }
 @media (max-width: 767px) {
-  .fx-records > :is(section, .section-rule) {
+  .fx-records > :is(section, .section-rule, .fx-intro) {
     padding: var(--space-16);
+  }
+}
+.fx-records > .fx-intro > .fx-nav {
+  margin: var(--space-12) calc(-1 * var(--space-20)) calc(-1 * var(--space-8));
+  padding: var(--space-4) var(--space-20) 0;
+  border-block-start: 1px solid var(--border-divider);
+}
+.fx-records > .fx-intro > p:last-of-type {
+  margin-block-end: 0;
+}
+.fx-records > section .state-view {
+  margin-block: var(--space-8) 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+.fx-records > section .table-wrap {
+  margin-inline: calc(-1 * var(--space-20));
+  border: 0;
+  border-block: 1px solid var(--border-divider);
+  border-radius: 0;
+}
+.fx-records > section .table-wrap :is(td, th):first-child {
+  padding-inline-start: var(--space-20);
+}
+.fx-records > section .table-wrap :is(td, th):last-child {
+  padding-inline-end: var(--space-20);
+}
+.fx-records > section > .table-wrap:last-child,
+.fx-records > section > :last-child > .table-wrap:last-child {
+  margin-block-end: calc(-1 * var(--space-16));
+  border-block-end: 0;
+}
+@media (max-width: 767px) {
+  .fx-records > section .table-wrap {
+    margin-inline: calc(-1 * var(--space-16));
+  }
+  .fx-records > .fx-intro > .fx-nav {
+    margin-inline: calc(-1 * var(--space-16));
+    padding-inline: var(--space-16);
   }
 }

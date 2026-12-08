@@ -1,6 +1,6 @@
 import type { DocumentBinding } from "./documents/use-documents";
 import type { DecisionBinding } from "./use-decision";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import type { ApprovalRecord, Data } from "./contract";
 import { t, kindLabel, statusLabel, unknown } from "./copy";
@@ -109,36 +109,35 @@ export default function Inbox({
         <div className={`b09-workspace ${selected ? "has-detail" : ""}`}>
           <section className="b09-inbox">
             <h2>{t(l, "Approval requests", "승인 요청", "طلبات الاعتماد")}</h2>
-            <ul className="b09-request-list">
-              {d.records.map((r) => (
-                <li key={r.id}>
-                  <button
-                    className={selected?.id === r.id ? "selected" : ""}
-                    data-b09-record={r.id}
-                    aria-expanded={selected?.id === r.id}
-                    onClick={() => select(selected?.id === r.id ? null : r.id)}
-                    aria-label={t(
-                      l,
-                      `Inspect request ${r.id} ${r.target.label}`,
-                      `요청 ${r.id} ${r.target.label} 근거 보기`,
-                      `فحص الطلب ${r.id} ${r.target.label}`,
-                    )}
-                  >
-                    <span className="b09-row-title">
-                      <bdi dir="auto">{r.target.label}</bdi>
-                    </span>
-                    <span>{kindLabel(l, r.kind)}</span>
-                    <span>{t(l, "Period", "기간", "الفترة")}: {r.target.period ?? unknown(l)}</span>
-                    <span className="b09-meta">
-                      <bdi dir="ltr">{r.id}</bdi>
-                    </span>
-                    <span className="b09-meta">{statusLabel(l, r.status)}</span>
-                    {selected?.id === r.id && (
-                      <span className="b09-meta">{t(l, "Selected", "선택됨", "محدد")}</span>
-                    )}
-                  </button>
-                  {selected?.id === r.id && (
-                    <div className="b09-mobile-detail">
+            {!selected && (
+              <p className="b09-meta">
+                {t(
+                  l,
+                  "Select a request to inspect its target, source amounts and evidence.",
+                  "요청을 선택하면 대상·원천 금액·근거를 확인할 수 있습니다.",
+                  "اختر طلباً لفحص هدفه ومبالغ المصدر وأدلته.",
+                )}
+              </p>
+            )}
+            <table className="b09-request-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t(l, "Target", "대상", "الهدف")}</th>
+                  <th scope="col">{t(l, "Approval type", "승인 유형", "نوع الاعتماد")}</th>
+                  <th scope="col">{t(l, "Period", "기간", "الفترة")}</th>
+                  <th scope="col">{t(l, "Request reference", "요청 참조", "مرجع الطلب")}</th>
+                  <th scope="col">{t(l, "Source status", "원천 상태", "حالة المصدر")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.records.map((r) => (
+                  <InboxRow
+                    key={r.id}
+                    l={l}
+                    r={r}
+                    selected={selected?.id === r.id}
+                    select={select}
+                    detail={
                       <ResultCard
                         locale={l}
                         decision={decision} documents={documents}
@@ -148,14 +147,14 @@ export default function Inbox({
                         record={r}
                         close={() => select(null)}
                       />
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
+                    }
+                  />
+                ))}
+              </tbody>
+            </table>
           </section>
-          <aside className="b09-desktop-detail">
-            {selected ? (
+          {selected && (
+            <aside className="b09-desktop-detail">
               <ResultCard
                 locale={l}
                 decision={decision} documents={documents}
@@ -165,17 +164,8 @@ export default function Inbox({
                 record={selected}
                 close={() => select(null)}
               />
-            ) : (
-              <p>
-                {t(
-                  l,
-                  "Select a request to inspect its target, source amounts and evidence.",
-                  "요청을 선택하면 대상·원천 금액·근거를 확인할 수 있습니다.",
-                  "اختر طلباً لفحص هدفه ومبالغ المصدر وأدلته.",
-                )}
-              </p>
-            )}
-          </aside>
+            </aside>
+          )}
         </div>
       )}
       <div className="b09-pager">
@@ -313,5 +303,54 @@ export default function Inbox({
         </details>
       )}
     </div>
+  );
+}
+
+function InboxRow({
+  l,
+  r,
+  selected,
+  select,
+  detail,
+}: {
+  l: Locale;
+  r: ApprovalRecord;
+  selected: boolean;
+  select: (id: string | null) => void;
+  detail: ReactNode;
+}) {
+  return (
+    <>
+      <tr aria-current={selected ? "true" : undefined}>
+        <th scope="row">
+          <button
+            type="button"
+            className={selected ? "selected" : ""}
+            data-b09-record={r.id}
+            aria-expanded={selected}
+            onClick={() => select(selected ? null : r.id)}
+            aria-label={t(
+              l,
+              `Inspect request ${r.id} ${r.target.label}`,
+              `요청 ${r.id} ${r.target.label} 근거 보기`,
+              `فحص الطلب ${r.id} ${r.target.label}`,
+            )}
+          >
+            <bdi dir="auto">{r.target.label}</bdi>
+          </button>
+        </th>
+        <td data-label={t(l, "Approval type", "승인 유형", "نوع الاعتماد")}>{kindLabel(l, r.kind)}</td>
+        <td data-label={t(l, "Period", "기간", "الفترة")}>{r.target.period ?? unknown(l)}</td>
+        <td data-label={t(l, "Request reference", "요청 참조", "مرجع الطلب")}>
+          <bdi dir="ltr">{r.id}</bdi>
+        </td>
+        <td data-label={t(l, "Source status", "원천 상태", "حالة المصدر")}>{statusLabel(l, r.status)}</td>
+      </tr>
+      {selected && (
+        <tr className="b09-mobile-detail">
+          <td colSpan={5}>{detail}</td>
+        </tr>
+      )}
+    </>
   );
 }

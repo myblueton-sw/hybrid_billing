@@ -87,8 +87,7 @@ export default function ReconcileService({ locale: l, view, params, onState, onS
   const rights = list.read.state === "ready" ? list.read.data.rights : null;
   return (
     <NoticeReset.Provider value={clearNotice}>
-    <Shell l={l}>
-      {list.read.state === "loading" ? <Loading l={l} /> : <RightsBlock l={l} rights={rights} />}
+    <Shell l={l} intro={<>
       <p className="rs-note">{rc(l, "commandsScope")}</p>
       <p className="rs-note" data-review-item="S06:recon:link:separate">
         {rc(l, "separate")} <a href={hashFor({ service: "local", lang })}>{rc(l, "localCheck")}</a> · <a href={"#/reconciliation/sample-input-review?lang=" + encodeURIComponent(lang)}>{rc(l, "inputReview")}</a>
@@ -97,15 +96,19 @@ export default function ReconcileService({ locale: l, view, params, onState, onS
         {profile.read.state === "ready" ? (profile.read.data.active ? <>{profileLine(l, profile.read.data.active)} <Code v={profile.read.data.active.name} /></> : rc(l, "profileNone"))
           : profile.read.state === "error" && readFailureOf(profile.read.error) === "permission" ? rc(l, "profileOutside") : null}
       </p>
+      {section === "source" && (
+        <nav className="rs-contents" aria-labelledby="rs-contents-title">
+          <span id="rs-contents-title" className="rs-contents-title">{rc(l, "contents")}</span>
+          <ul>{([["rs-runs-title", "runs"], ["rs-records-title", "records"], ["rs-documents-title", "documents"], ["rs-profile-title", "profile"]] as [string, Key][]).map(([target, key]) => (
+            <li key={target}><button type="button" className="rs-link" onClick={() => { const e = document.getElementById(target); e?.scrollIntoView({ block: "start" }); e?.focus(); }}>{rc(l, key)}</button></li>
+          ))}</ul>
+        </nav>
+      )}
+    </>}>
+      {list.read.state === "loading" ? <Loading l={l} /> : <RightsBlock l={l} rights={rights} />}
       <div className="rs-live" aria-live="polite" aria-atomic="true" data-review-item="S06:recon:state:async">{notice && <p>{notice}</p>}</div>
       {section !== "source" ? <p className="rs-not-connected" data-review-item={"S06:recon:region:" + section}>{rc(l, notConnected[section])}</p> : (
         <>
-          <nav className="rs-contents" aria-labelledby="rs-contents-title">
-            <span id="rs-contents-title" className="rs-contents-title">{rc(l, "contents")}</span>
-            <ul>{([["rs-runs-title", "runs"], ["rs-records-title", "records"], ["rs-documents-title", "documents"], ["rs-profile-title", "profile"]] as [string, Key][]).map(([target, key]) => (
-              <li key={target}><button type="button" className="rs-link" onClick={() => { const e = document.getElementById(target); e?.scrollIntoView({ block: "start" }); e?.focus(); }}>{rc(l, key)}</button></li>
-            ))}</ul>
-          </nav>
           <section className="rs-block" aria-labelledby="rs-runs-title">
             <div className="rs-block-head">
               <h3 id="rs-runs-title" ref={runsHeading} tabIndex={-1}>{rc(l, "runs")}</h3>
@@ -157,11 +160,14 @@ export default function ReconcileService({ locale: l, view, params, onState, onS
   );
 }
 
-function Shell({ l, children }: { l: Locale; children: ReactNode }) {
+function Shell({ l, intro, children }: { l: Locale; intro?: ReactNode; children: ReactNode }) {
   return (
     <div className="rs-service" data-layout="containers" dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
-      <div className="rs-title"><h2 id="rs-title">{rc(l, "title")}</h2><span className="rs-tag">{rc(l, "synthetic")}</span></div>
-      <p className="rs-lead" data-review-item="S06:recon:region:header">{rc(l, "lead")}</p>
+      <section className="rs-intro" aria-labelledby="rs-title">
+        <div className="rs-title"><h2 id="rs-title">{rc(l, "title")}</h2><span className="rs-tag">{rc(l, "synthetic")}</span></div>
+        <p className="rs-lead" data-review-item="S06:recon:region:header">{rc(l, "lead")}</p>
+        {intro}
+      </section>
       {children}
     </div>
   );

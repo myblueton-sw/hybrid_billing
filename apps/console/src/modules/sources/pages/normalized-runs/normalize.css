@@ -103,3 +103,14 @@
 .nz-live .nz-count {
   white-space: nowrap;
 }
+.nz-live .nz-intro > .live-toolbar {
+  margin: 0;
+}
+.nz-live .nz-intro > .pv-note {
+  margin-block: var(--space-4) 0;
+}
+.nz-live .nz-intro > .nz-subject-form {
+  margin: var(--space-16) calc(-1 * var(--space-20)) 0;
+  padding: var(--space-16) var(--space-20) 0;
+  border-block-start: 1px solid var(--border-divider);
+}

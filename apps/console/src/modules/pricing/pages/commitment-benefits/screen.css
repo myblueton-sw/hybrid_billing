@@ -429,3 +429,30 @@
 .b06-screen .b06-boundary > :last-child {
   margin-block-end: 0;
 }
+.b06-screen .table-wrap {
+  margin-inline: calc(-1 * var(--space-20));
+  border: 0;
+  border-block: 1px solid var(--border-divider);
+  border-radius: 0;
+}
+.b06-screen .table-wrap:last-child {
+  margin-block-end: calc(-1 * var(--space-16));
+  border-block-end: 0;
+}
+.b06-screen .table-wrap :is(td, th):first-child {
+  padding-inline-start: var(--space-20);
+}
+.b06-screen .table-wrap :is(td, th):last-child {
+  padding-inline-end: var(--space-20);
+}
+@media (max-width: 767px) {
+  .b06-screen .table-wrap {
+    margin-inline: calc(-1 * var(--space-16));
+  }
+  .b06-screen .table-wrap :is(td, th):first-child {
+    padding-inline-start: var(--space-16);
+  }
+  .b06-screen .table-wrap :is(td, th):last-child {
+    padding-inline-end: var(--space-16);
+  }
+}

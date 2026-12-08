@@ -363,3 +363,7 @@ progress {
   line-height: var(--text-16-lh);
   font-weight: var(--weight-strong);
 }
+
+input[type="month"][data-empty]:not(:focus)::-webkit-datetime-edit {
+  color: transparent;
+}

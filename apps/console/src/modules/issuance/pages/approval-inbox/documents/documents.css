@@ -25,7 +25,7 @@
 .b09-documents :focus-visible, .b09-doc-attempts :focus-visible { outline:var(--hb-focus-w) solid var(--focus-ring); outline-offset: var(--focus-offset); }
 @container (min-width:560px) { .b09-doc-field-grid, .b09-doc-facts { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @container (min-width:880px) { .b09-doc-history-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-.b09-screen .b09-request-list .b09-documents button { display:inline-flex; flex-direction:row; align-items:center; justify-content:center; gap:var(--space-8); inline-size:auto; padding:var(--space-8) var(--space-12); border:1px solid var(--border-control); }
+.b09-screen .b09-request-table .b09-documents button { display:inline-flex; flex-direction:row; align-items:center; justify-content:center; gap:var(--space-8); inline-size:auto; padding:var(--space-8) var(--space-12); border:1px solid var(--border-control); }
 .b09-screen .b09-documents fieldset > label { flex-direction:row; align-items:flex-start; }
 .b09-screen .b09-documents input[type=radio] { inline-size:1rem; width:1rem; min-block-size:1rem; min-height:1rem; padding:0; margin-block:var(--space-4) 0; }
 .b09-screen .b09-documents [aria-invalid=true] { border:2px solid var(--text-body); }

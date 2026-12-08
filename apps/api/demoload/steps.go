@@ -32,11 +32,15 @@ type loader struct {
 	admin, admin2, admin3 *user
 	state                 charged
 	approve               bool
+	setup, setupSeq       string
+	deliver               func(Delivery) error
+	manual                string
+	pause                 func(time.Duration)
 }
 
 type answer struct{ question, option, values string }
 
-func connect(a *api, origins []string, fx fixture, today time.Time, approve bool, step func(status, text string)) (*loader, error) {
+func connect(a *api, origins []string, fx fixture, today time.Time, o Options) (*loader, error) {
 	workspace, accounts, err := a.demoAccounts()
 	if err != nil {
 		return nil, err
@@ -45,7 +49,10 @@ func connect(a *api, origins []string, fx fixture, today time.Time, approve bool
 	for _, account := range accounts {
 		byLogin[account.login] = account
 	}
-	l := &loader{step: step, fx: fx, today: today, approve: approve}
+	l := &loader{step: o.Step, fx: fx, today: today, approve: o.Approve, deliver: o.Deliver, manual: o.Manual, pause: o.Pause}
+	if l.pause == nil {
+		l.pause = time.Sleep
+	}
 	for _, slot := range []struct {
 		login string
 		into  **user
@@ -136,17 +143,19 @@ func (l *loader) setups() error {
 	values, _ := json.Marshal(map[string]string{"aws_account_id": syntheticAccount})
 	full := []answer{{"aws.payer", "direct", ""}, {"aws.kind", "standalone", ""}, {"", "", string(values)}, {"aws.scope", "account", ""},
 		{"aws.basis", "billed", ""}, {"aws.destination", "existing_bucket", ""}, {"aws.kms", "sse_s3", ""}}
-	if err := l.walkSetup(billedLabel, full); err != nil {
+	var err error
+	if l.setup, l.setupSeq, err = l.walkSetup(billedLabel, full); err != nil {
 		return err
 	}
-	return l.walkSetup(progressLabel, []answer{{"aws.payer", "resell", ""}, {"aws.resale", "transfer", ""}})
+	_, _, err = l.walkSetup(progressLabel, []answer{{"aws.payer", "resell", ""}, {"aws.resale", "transfer", ""}})
+	return err
 }
 
-func (l *loader) walkSetup(label string, answers []answer) error {
+func (l *loader) walkSetup(label string, answers []answer) (string, string, error) {
 	step := "cloud setup " + label
 	got, err := l.admin.command("onboarding.setup_start", "setups", map[string]string{"cloud": "aws", "label": label}, false)
 	if got, err = l.expect(step+" start", got, err, "open"); err != nil {
-		return err
+		return "", "", err
 	}
 	id, seq := got.field("setup"), got.field("seq")
 	for _, a := range answers {
@@ -159,18 +168,18 @@ func (l *loader) walkSetup(label string, answers []answer) error {
 		}
 		got, err = l.admin.command("onboarding.setup_answer", id, fields, false)
 		if got, err = l.expect(step+" answer "+a.question, got, err); err != nil {
-			return err
+			return "", "", err
 		}
 		seq = got.field("seq")
 	}
 	read, err := l.admin.get("/api/v1/onboarding/setups/" + url.PathEscape(id))
 	if read, err = l.expect(step+" read", read, err); err != nil {
-		return err
+		return "", "", err
 	}
 	where := "outcome " + fmt.Sprint(read.body["outcome"])
 	if q, ok := read.body["question"].(string); ok && q != "" {
 		where = "waiting at " + q
 	}
 	l.say("ok", "cloud setup", fmt.Sprintf("%s %q, %s", id, label, where))
-	return nil
+	return id, seq, nil
 }

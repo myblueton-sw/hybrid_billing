@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -188,7 +189,18 @@ func (s *Server) runDemoLoad() {
 	base, err := url.Parse("http://" + s.boundHost())
 	if err == nil {
 		client := &http.Client{Transport: handlerTransport{h: s.Handler(), stop: s.stop}, Timeout: 2 * time.Minute}
-		err = demoload.Run(demoload.Options{Base: base, Origins: s.cfg.Origins[:1], Client: client, Today: s.clock(), Step: j.add})
+		ctx, cancel := context.WithCancel(context.Background())
+		go func() {
+			select {
+			case <-s.stop:
+				cancel()
+			case <-ctx.Done():
+			}
+		}()
+		o := demoload.Options{Base: base, Origins: s.cfg.Origins[:1], Client: client, Today: s.clock(), Step: j.add}
+		s.demoFocusOptions(ctx, &o)
+		err = demoload.Run(o)
+		cancel()
 	}
 	j.mu.Lock()
 	retry := j.retry

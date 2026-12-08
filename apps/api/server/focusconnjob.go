@@ -67,7 +67,7 @@ func (s *Server) drainFocusConns() int {
 		}
 	}()
 	for _, d := range due {
-		for _, period := range d.Periods {
+		for _, period := range s.focusPeriods(d) {
 			if ctx.Err() != nil {
 				return len(due)
 			}

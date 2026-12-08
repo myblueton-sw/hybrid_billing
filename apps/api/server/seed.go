@@ -76,6 +76,7 @@ func (s *Server) Start() error {
 	if err := checkData(s.cfg.Data); err != nil {
 		return err
 	}
+	s.deriveDemoFocusDirs()
 	if err := s.checkFocusDirs(); err != nil {
 		return err
 	}

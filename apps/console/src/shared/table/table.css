@@ -248,10 +248,6 @@ html[dir="rtl"] :is(td, th) :is(small, .live-sub, .pv-sub, .muted) {
     height: 24px;
   }
 }
-#content :is(div, figure):has(> table) {
-  max-inline-size: 100%;
-  overflow-x: auto;
-}
 @property --table-fade-start {
   syntax: "<length>";
   inherits: false;
@@ -278,6 +274,9 @@ html[dir="rtl"] :is(td, th) :is(small, .live-sub, .pv-sub, .muted) {
   }
 }
 #content :is(div, figure):has(> table) {
+  position: relative;
+  max-inline-size: 100%;
+  overflow-x: auto;
   --table-fade-start: 0px;
   --table-fade-end: 0px;
   scrollbar-width: thin;
@@ -352,5 +351,15 @@ html[dir="rtl"] :is(td, th) :is(small, .live-sub, .pv-sub, .muted) {
   }
   #content .p01-live .table-wrap td > .p01-service > .live-sub::before {
     content: " · ";
+  }
+}
+@media (min-width: 641px) {
+  #content .data-table {
+    table-layout: auto;
+  }
+  #content .data-table tbody :is(th, td) :is(.live-mono, .pv-id, time, bdi[dir="ltr"]),
+  #content .data-table tbody td > button {
+    white-space: nowrap;
+    overflow-wrap: normal;
   }
 }

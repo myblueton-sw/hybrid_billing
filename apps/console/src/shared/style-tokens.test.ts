@@ -188,3 +188,26 @@ test("the guard reads declaration values, not selectors", () => {
   ]);
   assert.ok(consoleCss.length > 0);
 });
+
+test("overflowing table scrollers fade the hidden edge and data tables scroll instead of compressing", () => {
+  const css = readFileSync(join(src, "shared/table/table.css"), "utf8");
+  const rule = (selector: string) => {
+    const at = css.indexOf(selector + " {");
+    assert.ok(at >= 0, selector);
+    return css.slice(at, css.indexOf("}", at));
+  };
+  const scroller = rule("#content :is(div, figure):has(> table)");
+  assert.match(scroller, /animation: table-edge-fade linear both;/);
+  assert.match(scroller, /animation-timeline: scroll\(self inline\);/);
+  assert.match(scroller, /mask-image: linear-gradient\(to right, transparent, var\(--text-body\) var\(--table-fade-start\), var\(--text-body\) calc\(100% - var\(--table-fade-end\)\), transparent\);/);
+  assert.match(scroller, /--table-fade-start: 0px;/);
+  assert.match(scroller, /--table-fade-end: 0px;/);
+  assert.match(rule('[dir="rtl"] #content :is(div, figure):has(> table)'), /linear-gradient\(to left,/);
+  const frames = css.slice(css.indexOf("@keyframes table-edge-fade"), css.indexOf("#content :is(div, figure):has(> table) {"));
+  assert.match(frames, /0% \{\s*--table-fade-start: 0px;\s*--table-fade-end: var\(--space-32\);/);
+  assert.match(frames, /100% \{\s*--table-fade-start: var\(--space-32\);\s*--table-fade-end: 0px;/);
+  assert.match(css, /@property --table-fade-start \{[^}]*initial-value: 0px;/);
+  assert.match(css, /@property --table-fade-end \{[^}]*initial-value: 0px;/);
+  assert.match(rule("  #content .data-table"), /table-layout: auto;/);
+  assert.match(rule("  #content .data-table tbody td > button"), /white-space: nowrap;/);
+});

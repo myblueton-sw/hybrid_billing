@@ -22,7 +22,7 @@ export function NavToggle({ l, open, onToggle, toggleRef }: {
       aria-controls={navPanelId}
       onClick={onToggle}
     >
-      {shellCopy.menu(l)}
+      {shellCopy.navigation(l)}
     </Button>
   );
 }

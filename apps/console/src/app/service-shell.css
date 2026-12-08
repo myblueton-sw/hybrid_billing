@@ -380,6 +380,7 @@
 }
 .planning-portal-nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 0;
   padding-inline: var(--space-24);
   border-block-end: 1px solid var(--border-divider);
@@ -466,12 +467,6 @@
   }
   .shell-header .header-select .language-value {
     display: none;
-  }
-  .planning-portal .shell-header {
-    flex-wrap: wrap;
-    block-size: auto;
-    min-block-size: 56px;
-    padding-block: var(--space-4);
   }
 }
 @media (max-width: 767px) {

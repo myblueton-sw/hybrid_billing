@@ -1,7 +1,7 @@
 ---
 type: Design
 title: Console design foundations
-description: Records the HYB-488 console foundation design. It covers the audit of the current token layers, the owner decisions of 2026-12-08, the primitive, semantic and component token architecture, type roles, spacing, z-index, density, contrast, the shell specification, the component list and the step plan with acceptance criteria. Step 1 adds the semantic token layer, a per-category shrink-only guard and a contrast test, with no intended visual change. Step 2 adds the shared Button, Field and StatusBadge primitives and moves the shared pager to them; the console-wide button sweep and the tag and field replacement are step 7. Step 3 replaces the app shell with a one-row header, an account menu, a 240px sidebar with a Menu toggle below 1024px and a page header with an action row, and records its external references and affected screens.
+description: Records the HYB-488 console foundation design. It covers the audit of the current token layers, the owner decisions of 2026-12-08, the primitive, semantic and component token architecture, type roles, spacing, z-index, density, contrast, the shell specification, the component list and the step plan with acceptance criteria. Step 1 adds the semantic token layer, a per-category shrink-only guard and a contrast test, with no intended visual change. Step 2 adds the shared Button, Field and StatusBadge primitives and moves the shared pager to them; the console-wide button sweep and the tag and field replacement are step 7. Step 3 replaces the app shell with a one-row header, an account menu, a 240px sidebar with a Navigation toggle below 1024px and a page header with an action row, and records its external references and affected screens.
 status: draft
 ticket: HYB-488
 updated: 2026-12-08
@@ -217,8 +217,9 @@ Weights are 400 (`--weight-regular`) and 600 (`--weight-strong`) only.
 The owner refined this specification on 2026-12-08, before step 3 started. The refined form below replaces the step 1 draft, which had a drawer with a backdrop below 1024px.
 
 - Header: one row, 56px high from 768px, on `--surface-base` with a bottom `--border-divider`.
-  - Inline-start: the Menu toggle (below 1024px), the canonical brand lockup with unchanged clear space, and the environment label, truncated at 32ch.
-  - Inline-end: the screen search affordance ("Find a screen"), My work, Help, the language control and the account menu button. Below 1024px, My work and Help move into the opened navigation panel, whose search field replaces Find a screen. Below 768px the language control moves there too, and the environment label takes a second header row.
+  - Inline-start: the Navigation toggle (below 1024px), the canonical brand lockup with unchanged clear space, and the environment label, truncated at 32ch.
+  - Inline-end: the menu search affordance ("Search menu", which moves focus to the sidebar's search field), My work, Help, the language control and the account menu button. Below 1024px, My work and Help move into the opened navigation panel, whose search field replaces the header button. Below 768px the language control moves there too, and the environment label takes a second header row.
+  - The customer portal has no sidebar. Below 1024px its My work and Help items move into the account menu, so the header keeps one row with the language control and the account menu.
   - The account menu holds workspace, user, environment and sign-out. It follows the menu button pattern:
     - Enter, Space and Down Arrow open it on the first item, and Up Arrow opens it on the last.
     - Arrow keys wrap, and Home and End jump to the first and last item.
@@ -226,7 +227,7 @@ The owner refined this specification on 2026-12-08, before step 3 started. The r
     - Items are 44px.
 - Sidebar: from 1024px it is persistent at 240px with an inline-end `--border-divider`. Navigation text is 14/20. Items are 40px under a fine pointer and 44px under any coarse pointer.
   - The selected item uses `--surface-active`, weight 600 and `aria-current="page"`, with no accent strip.
-  - Below 1024px a Menu toggle shows the same panel in the page flow above the content. The toggle is a disclosure button with `aria-expanded` and `aria-controls`.
+  - Below 1024px a Navigation toggle shows the same panel in the page flow above the content. The toggle is a disclosure button with `aria-expanded` and `aria-controls`.
   - Escape inside the panel closes it and returns focus to the toggle. Choosing a screen closes it.
   - It is an in-flow disclosure, not a modal drawer, so there is no backdrop and no focus trap.
 - Page header: breadcrumbs 14/20, then one row with the title and status badges at inline-start and up to three primary actions at inline-end, then the description 16/24 at most 72ch, then optional tabs. The review cluster renders only in review mode (`?review=1`), on its own row below the title row.
@@ -273,7 +274,7 @@ All steps pass `npx tsc --noEmit`, `npm test` (including `style-tokens.test.ts` 
 3. **App shell.**
    - The header is one 56px row at every width from 768px.
    - The account menu holds workspace, user, environment and sign-out.
-   - The sidebar is persistent at 240px from 1024px. Below 1024px it is an in-flow disclosure opened by a Menu toggle, and Escape returns focus to the toggle; this replaces the drawer with a focus trap, per the owner's 2026-12-08 refinement.
+   - The sidebar is persistent at 240px from 1024px. Below 1024px it is an in-flow disclosure opened by a Navigation toggle, and Escape returns focus to the toggle; this replaces the drawer with a focus trap, per the owner's 2026-12-08 refinement.
    - One shell stylesheet remains, and the shell's z-index values come from `--z-*`.
    - The breadcrumb and page header component is used on every screen.
    - RTL mirroring is checked in Arabic.
@@ -416,18 +417,18 @@ These public pages were fetched on 2026-12-08. "Fact" is what the page states, a
 | Atlassian, [navigation system layout](https://atlassian.design/components/navigation-system/layout/examples) | The top navigation is 56px by default, with start, middle and end slots. The side navigation has a 240px minimum. At 1,023px and below it collapses and opens as an overlay from a toggle. | The 56px header, the 240px sidebar and the 1024px toggle breakpoint. | The overlay and the resizable splitter: the owner chose a simple disclosure, and resizing adds state with no stated need. |
 | GitHub Primer, [PageHeader](https://primer.style/product/components/page-header/) | Context, such as breadcrumbs, comes before the title area. Actions are a group after the title, the description follows, and navigation tabs come last. No action limit is given. | The order: breadcrumbs, title with actions, description, tabs. | Actions hidden on narrow widths: ours wrap below the title below 768px. The three-action limit is the owner's. |
 | W3C WAI-ARIA APG, [menu button](https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/) and [menu](https://www.w3.org/WAI/ARIA/apg/patterns/menubar/) | The button has `aria-haspopup="menu"`, `aria-expanded` and an optional `aria-controls`. Enter, Space and Down Arrow open the menu on its first item, and Up Arrow on its last. Escape closes it and returns focus. Tab leaves and closes it. Arrows may wrap. Enter activates an item and closes the menu. | All of these, for the account menu. Workspace, user and environment are plain text outside the `role="menu"` list, because a menu holds only menu items. | Letter typeahead: it is optional, and the menu has at most four items. |
-| W3C WAI-ARIA APG, [disclosure navigation](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/examples/disclosure-navigation/) | Site navigation uses disclosure buttons with `aria-expanded` and `aria-controls`, not the menu role. The current link has `aria-current="page"`. Escape closes and returns focus to the button. | The Menu toggle and `aria-current="page"` in the navigation. | None. |
+| W3C WAI-ARIA APG, [disclosure navigation](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/examples/disclosure-navigation/) | Site navigation uses disclosure buttons with `aria-expanded` and `aria-controls`, not the menu role. The current link has `aria-current="page"`. Escape closes and returns focus to the button. | The Navigation toggle and `aria-current="page"` in the navigation. | None. |
 
 ## Step 3 record
 
 ### Changes
 
 - The header, toggle and menu:
-  - `app/ServiceHeader.tsx` renders the one-row header and the Menu toggle.
-  - The Menu toggle and the account menu button use the step 2 `Button` (ghost variant, chevron icon at the end). The shell keeps its 14px header text and 16px icon size over the Button defaults. My work and Help stay `<details>` summaries, and the language control keeps its own button; moving them to `Button` is step 7.
+  - `app/ServiceHeader.tsx` renders the one-row header and the Navigation toggle.
+  - The Navigation toggle and the account menu button use the step 2 `Button` (ghost variant, chevron icon at the end). The shell keeps its 14px header text and 16px icon size over the Button defaults. My work and Help stay `<details>` summaries, and the language control keeps its own button; moving them to `Button` is step 7.
   - `app/AccountMenu.tsx` renders the account menu.
   - `app/shell-keys.ts` holds the key and breakpoint logic, and `app/shell-copy.ts` the shell labels.
-  - All labels reuse existing strings except "User" ("사용자", "المستخدم"), which needs terminology review.
+  - New labels, with Korean and Arabic drafts that need terminology review: "Navigation" ("내비게이션", "التنقل"), "Search menu" ("메뉴 검색", "البحث في القائمة") and "Signed in as" ("로그인 사용자", "تم تسجيل الدخول باسم").
 - One shell stylesheet: `app/service-shell.css`.
   - The shell rules in `planning/planning.css` are removed: header, layout, sidebar, menu dialog, preview strip, portal navigation and review tools. The session-strip and menu-identity rules are removed too.
   - `app/header.css` keeps only the language control. Its dead `.top-actions` rules are removed.
@@ -439,7 +440,9 @@ These public pages were fetched on 2026-12-08. "Fact" is what the page states, a
 - `PageHeader` places up to three actions at the end of the title row; the type allows no more. The review cluster moves to its own row. No production screen passes actions yet.
 - Moved controls:
   - The developer-only example workspace selector moves from the header to the review tools bar.
-  - Find a screen is shown to every user at the top of the sidebar, not only in review mode.
+  - The sidebar search field, now labelled "Search menu", is shown to every user, not only in review mode. Its header button has no `aria-controls`, because it moves focus rather than showing content.
+  - The sidebar panel is a `div`, so the primary `nav` inside it is not announced as a complementary landmark.
+  - The account menu shows "Exit developer mode" and "Open sign-in preview" only in review mode, the same condition that shows the review tools. Outside review mode the account menu has no developer entry; review mode is entered with `?review=1` (root decision).
   - The AI Assistant button moves into My work.
   - Demo data generation, where available, sits in a strip below the header.
 - The prelogin entry shell (L01 to L03) keeps its own header and session cluster. Only the shared page header and breadcrumb rules reach it.
@@ -449,7 +452,7 @@ These public pages were fetched on 2026-12-08. "Fact" is what the page states, a
 Every console screen changes visually and is marked for renewed owner review under `screen-review.md`:
 
 - Service shell (header, account menu, sidebar, toggle and page header): U01 to U04, O01 to O03, S01 to S06, B01 to B11, I01 to I04, R01, R02, A01, M01 to M05 and P01 to P07.
-- Customer portal shell (header, account menu and page header, with no sidebar): C01 to C03, and U03 and M05 in the portal audience. Below 1024px the portal header may wrap to two rows, because it keeps all utilities.
+- Customer portal shell (header, account menu and page header, with no sidebar): C01 to C03, and U03 and M05 in the portal audience. Below 1024px its My work and Help items are in the account menu, and the header keeps one row from 768px. The portal navigation wraps instead of overflowing at 768px.
 - Entry shell, in review mode only, where the review cluster takes its own row: L01 to L03.
 
 Only B03 is FIX'd (`docs/ui/acceptance/index.md`), so only B03 needs a bounded owner re-check.
@@ -471,7 +474,7 @@ Only B03 is FIX'd (`docs/ui/acceptance/index.md`), so only B03 needs a bounded o
 These were run in `apps/console` on `feat/HYB-488-shell`, on macOS with Node 22:
 
 - `npx tsc --noEmit`: PASS.
-- `npm test`: PASS, 2,139 tests, 2,134 pass, 0 fail, 5 skipped, after the rebase onto step 2 (2155ddd7).
+- `npm test`: PASS, 2,141 tests, 2,136 pass, 0 fail, 5 skipped, after the rebase onto step 2 (2155ddd7) and the design review correction.
 - `npm run build`: PASS.
 - `src/app/shell.test.tsx` is registered in `npm test`. It checks:
   - the account menu's key handling and markup, with workspace, user, environment and sign-out;
@@ -497,9 +500,11 @@ These were run in `apps/console` on `feat/HYB-488-shell`, on macOS with Node 22:
   - the unused `app/AccountPicker.tsx` and its `.header-account-picker` rules;
   - the entry shell's separate session cluster (`session-cluster.css`).
 - Playwright QA scripts outside `npm test`:
-  - `tools/menu-draft-qa.mjs`, `tools/planning-qa.mjs` and `tools/reflow-qa.mjs` now expect the one-row header, the Menu panel and the account menu.
+  - `tools/menu-draft-qa.mjs`, `tools/planning-qa.mjs` and `tools/reflow-qa.mjs` now expect the one-row header, the Navigation panel and the account menu.
   - The sign-out steps in `admin-read-order-qa.mjs`, `service-accounts-qa.mjs` and `tools/financial-final-request-screen-qa.mjs` now open the account menu first.
-  - `menu-draft-qa.mjs` was run against Vite on port 8847. Its shell checks passed in EN, KO and AR at 1440, 900 and 390px, including the 390px Menu panel. It then stopped at `#/connections?service=local`, which needs the local backend service that was not running.
+  - `menu-draft-qa.mjs` was run against Vite on port 8847. Its shell checks passed in EN, KO and AR at 1440, 900 and 390px, including the 390px Navigation panel. It then stopped at `#/connections?service=local`, which needs the local backend service that was not running.
   - `planning-qa.mjs` cannot start: its input `docs/features/HB-72/screen-registry.json` is missing from the tree.
   - `reflow-qa.mjs` and the sign-out scripts need a signed-in local service and were not run.
-- ui-designer review and technical-writing review of "User" and the moved labels are pending.
+- ui-designer review of 2d101540 and 92e1de64: PASS WITH CONDITIONS. The correction commit addresses the portal header below 1024px, the Search menu button, the sidebar landmark, the developer entry and the Navigation and Signed in as labels.
+- Correction check: headless Chromium on Vite port 8847, `#/portal/overview` in EN, KO and AR at 390, 768, 1023 and 1440px. The header was 56px at 768px and wider (101px at 390px, with the environment row). The logo kept 155px (135px below 768px, the existing narrow rule). There was no overlap, no horizontal overflow and no page error. Below 1024px the account menu listed My work and notifications, Background jobs, Contribution and support and My security. `menu-draft-qa.mjs` shell checks passed again.
+- Technical-writing review of the Korean and Arabic drafts is pending.

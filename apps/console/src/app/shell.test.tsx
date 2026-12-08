@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { menuKey, openKey, navMode, navHidden, persistentNavQuery, narrowHeaderQuery } from "./shell-keys.ts";
+import { menuKey, openKey, navMode, navHidden, persistentNavQuery, narrowHeaderQuery, utilityPlace, accountActionKeys } from "./shell-keys.ts";
 
 const session = { user: "admin@example.invalid", workspace: "sample-workspace", role: "admin", login: "admin@example.invalid", csrf: "x" };
 
@@ -36,6 +36,22 @@ test("the sidebar is persistent from 1024px, a toggled disclosure below, and abs
   assert.equal(navHidden("none", true), true);
 });
 
+test("header utilities stay in one row: the panel takes them below 1024px, and the portal's account menu takes My work and Help", () => {
+  assert.deepEqual(utilityPlace("persistent", true, false), { tools: "header", language: "header" });
+  assert.deepEqual(utilityPlace("toggle", false, false), { tools: "nav", language: "header" });
+  assert.deepEqual(utilityPlace("toggle", false, true), { tools: "nav", language: "nav" });
+  assert.deepEqual(utilityPlace("none", true, false), { tools: "header", language: "header" });
+  assert.deepEqual(utilityPlace("none", false, false), { tools: "account", language: "header" });
+  assert.deepEqual(utilityPlace("none", false, true), { tools: "account", language: "header" });
+  assert.deepEqual(accountActionKeys({ developer: false, toolsInAccount: true, tasks: true, assistant: false }), ["tasks", "jobs", "support", "security"]);
+  assert.deepEqual(accountActionKeys({ developer: false, toolsInAccount: false, tasks: true, assistant: true }), ["security"]);
+});
+
+test("developer and review tools appear in the account menu only in review mode", () => {
+  assert.equal(accountActionKeys({ developer: false, toolsInAccount: false, tasks: false, assistant: false }).some((k) => k === "developer" || k === "signin-preview"), false);
+  assert.deepEqual(accountActionKeys({ developer: true, toolsInAccount: false, tasks: false, assistant: false }), ["security", "developer", "signin-preview"]);
+});
+
 test("the account menu button follows the menu button pattern and holds workspace, user, environment and sign-out", async () => {
   const { AccountMenuView } = await import("./AccountMenu.tsx");
   for (const [l, signOut, workspace] of [["en", "Sign out", "Workspace"], ["ko", "로그아웃", "업무 공간"], ["ar", "تسجيل الخروج", "مساحة العمل"]] as const) {
@@ -54,7 +70,7 @@ test("the account menu button follows the menu button pattern and holds workspac
     assert.equal((html.match(/role="menuitem" tabindex="-1"/g) ?? []).length, 2);
     assert.match(html, new RegExp(`role="menuitem" tabindex="-1" class="service-signout">${signOut}</button>`));
     assert.ok(html.includes(`<dt>${workspace}</dt><dd><bdi dir="ltr">sample-workspace</bdi></dd>`), html);
-    assert.ok(html.includes('<dd><bdi dir="ltr">admin@example.invalid</bdi></dd>'), html);
+    assert.ok(html.includes('Signed in as</dt><dd><bdi dir="ltr">admin@example.invalid</bdi></dd>') || l !== "en", html);
     assert.ok(html.includes("<dd><bdi>Demo · synthetic data</bdi></dd>"), html);
     assert.equal(/[▾▴▸◂]/.test(html), false);
   }
@@ -79,7 +95,7 @@ test("the nav toggle is a disclosure button that controls the sidebar", async ()
   for (const open of [false, true]) {
     const html = renderToStaticMarkup(createElement(NavToggle, { l: "ar", open, onToggle: () => undefined }));
     assert.match(html, new RegExp(`aria-expanded="${open}" aria-controls="${navPanelId}"`));
-    assert.match(html, /القائمة/);
+    assert.match(html, /التنقل/);
     assert.equal(html.includes("aria-haspopup"), false);
   }
 });

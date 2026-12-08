@@ -58,7 +58,7 @@ export function AccountMenuView({ l, session, environment, preview, actions, ope
                 <dd><bdi dir="ltr">{session.workspace}</bdi></dd>
               </div>
               <div>
-                <dt>{shellCopy.user(l)}</dt>
+                <dt>{shellCopy.signedInAs(l)}</dt>
                 <dd><bdi dir="ltr">{session.user}</bdi></dd>
               </div>
             </>

@@ -31,3 +31,31 @@ export function navMode(persistent: boolean, hasSidebar: boolean): NavMode {
 export function navHidden(mode: NavMode, open: boolean): boolean {
   return mode === "none" || (mode === "toggle" && !open);
 }
+
+export type UtilityPlace = { tools: "header" | "nav" | "account"; language: "header" | "nav" };
+
+export function utilityPlace(mode: NavMode, persistent: boolean, narrow: boolean): UtilityPlace {
+  if (mode === "toggle") return { tools: "nav", language: narrow ? "nav" : "header" };
+  if (mode === "none" && !persistent) return { tools: "account", language: "header" };
+  return { tools: "header", language: "header" };
+}
+
+export type AccountActionKey = "tasks" | "jobs" | "assistant" | "support" | "security" | "developer" | "signin-preview";
+
+export function accountActionKeys({ developer, toolsInAccount, tasks, assistant }: {
+  developer: boolean;
+  toolsInAccount: boolean;
+  tasks: boolean;
+  assistant: boolean;
+}): AccountActionKey[] {
+  const keys: AccountActionKey[] = [];
+  if (toolsInAccount) {
+    if (tasks) keys.push("tasks");
+    keys.push("jobs");
+    if (assistant) keys.push("assistant");
+    keys.push("support");
+  }
+  keys.push("security");
+  if (developer) keys.push("developer", "signin-preview");
+  return keys;
+}

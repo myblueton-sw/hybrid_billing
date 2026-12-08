@@ -1,0 +1,69 @@
+#content :is(.b06-account-list, .b07-account-list, .b08-account-list) {
+  display: block;
+  list-style: none;
+  margin: var(--space-12) 0;
+  padding: 0;
+  border-block: 1px solid var(--border-divider);
+}
+#content :is(.b06-account-list, .b07-account-list, .b08-account-list) > li {
+  min-inline-size: 0;
+  margin: 0;
+}
+#content :is(.b06-account-list, .b07-account-list, .b08-account-list) > li + li {
+  border-block-start: 1px solid var(--border-divider);
+}
+#content :is(.b06-account-list, .b07-account-list, .b08-account-list) button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  column-gap: var(--space-16);
+  row-gap: 0;
+  inline-size: 100%;
+  min-block-size: 32px;
+  block-size: auto;
+  margin: 0;
+  padding: var(--space-4) var(--space-12);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-body);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  font-weight: var(--weight-regular);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#content :is(.b06-account-list, .b07-account-list, .b08-account-list) button:hover {
+  background: var(--surface-active);
+}
+#content :is(.b06-account-list, .b07-account-list, .b08-account-list) button[aria-pressed="true"] {
+  background: var(--int-fill);
+  font-weight: var(--weight-strong);
+}
+#content :is(.b06-account-list, .b07-account-list, .b08-account-list) button > span {
+  display: inline-flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  min-inline-size: 0;
+  block-size: auto;
+  min-block-size: 0;
+}
+#content :is(.b06-account-list, .b08-account-list) button > span:first-child,
+#content .b07-account-list button > span:first-child .b07-account-value {
+  font-weight: var(--weight-strong);
+}
+#content .b07-account-list .b07-account-label {
+  font-size: var(--text-14);
+  color: var(--text-muted);
+}
+#content .b07-account-list .b07-account-label::after {
+  content: ":";
+}
+@media (pointer: coarse) {
+  #content :is(.b06-account-list, .b07-account-list, .b08-account-list) button {
+    min-block-size: 36px;
+  }
+}

@@ -761,7 +761,7 @@ export default function Screen({
           <p
             role="status"
             aria-live="polite"
-            className="b06-meta"
+            className="b06-meta attach-row"
             ref={status}
             tabIndex={-1}
           >

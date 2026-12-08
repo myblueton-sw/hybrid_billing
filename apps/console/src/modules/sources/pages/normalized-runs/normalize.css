@@ -113,4 +113,9 @@
   margin: var(--space-16) calc(-1 * var(--space-20)) 0;
   padding: var(--space-16) var(--space-20) 0;
   border-block-start: 1px solid var(--border-divider);
+  border-block-end: 0;
+  box-shadow: none;
+}
+.nz-live .nz-intro > .nz-subject-form > .live-buttons {
+  margin-block-end: 0;
 }

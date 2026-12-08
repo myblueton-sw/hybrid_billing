@@ -18,6 +18,7 @@ import "../shared/review-panel.css";
 import "../shared/tabs/tabs.css";
 import "../shared/filter-toolbar/filter-toolbar.css";
 import "../shared/filter-toolbar/attach-row.css";
+import "../shared/filter-toolbar/account-list.css";
 import { useSelectedTabInView } from "../shared/tabs/selected-tab";
 import DemoData from "./DemoData";
 import AccountMenu from "./AccountMenu";

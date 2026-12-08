@@ -166,3 +166,15 @@
 #content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > section > :is(.table-wrap, .live-table) tbody tr:last-child > :is(td, th) {
   border-block-end: 0;
 }
+#content .p01-live > .p01-scope > .p01-scope-title {
+  flex: 1 0 100%;
+  margin: 0 calc(-1 * var(--space-20));
+  padding: 0 var(--space-20) var(--space-12);
+  border-block-end: 1px solid var(--border-divider);
+}
+@media (max-width: 767px) {
+  #content .p01-live > .p01-scope > .p01-scope-title {
+    margin-inline: calc(-1 * var(--space-16));
+    padding-inline: var(--space-16);
+  }
+}

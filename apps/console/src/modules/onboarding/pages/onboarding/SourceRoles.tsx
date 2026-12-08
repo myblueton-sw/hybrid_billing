@@ -38,9 +38,10 @@ export default function SourceRoles({ locale: l, params, session, onSignOut }: P
   return (
     <NoticeReset.Provider value={clearNotice}>
       <div className="remaining-security pv-live ik-live nz-live" data-layout="containers" dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
+        <section className="ik-subject nz-intro" aria-labelledby="sr-title">
         <div className="live-toolbar"><h2 id="sr-title" tabIndex={-1}>{nc.roles(l)}</h2></div>
-        <p className="pv-lead">{nc.rolesLead(l)}</p>
-        <form className="list-filters ik-subject" noValidate onSubmit={submit} aria-labelledby="sr-key">
+        <p className="pv-note">{nc.rolesLead(l)}</p>
+        <form className="list-filters nz-subject-form" noValidate onSubmit={submit} aria-labelledby="sr-key">
           <h3 id="sr-key">{nc.chooseConnection(l)}</h3>
           {error && <p className="service-field-error" role="alert">{pc.field.invalid(l)}</p>}
           <div className="list-filter-grid">
@@ -53,6 +54,7 @@ export default function SourceRoles({ locale: l, params, session, onSignOut }: P
           </div>
           <div className="live-buttons"><button type="submit" className="live-secondary">{nc.show(l)}</button></div>
         </form>
+        </section>
         {notice && <div id="nz-notice" className="service-status" tabIndex={-1} role="status"><p>{notice}</p></div>}
         {key && <RolesView ctx={ctx} k={key} key={key.connection + "|" + key.provider + "|" + ctx.generation} />}
       </div>

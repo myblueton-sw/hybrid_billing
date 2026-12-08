@@ -327,7 +327,7 @@ function ApprovalScreen({
         </form>
       )}
       {!denied && (
-      <p ref={status} tabIndex={-1} role="status" className="b09-meta">
+      <p ref={status} tabIndex={-1} role="status" className="b09-meta attach-row">
         {phase === "loading"
           ? t(
               l,

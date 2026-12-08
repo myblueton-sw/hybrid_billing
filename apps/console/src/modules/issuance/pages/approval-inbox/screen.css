@@ -335,9 +335,46 @@
   }
   .b09-request-table tbody tr:not(.b09-mobile-detail) {
     display: grid;
-    gap: var(--space-4);
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "id status" "type type" "period ref";
+    column-gap: var(--space-12);
+    row-gap: var(--space-4);
     padding: var(--space-12) var(--space-16);
     border-block-end: 1px solid var(--border-divider);
+  }
+  .b09-request-table tbody tr > th {
+    grid-area: id;
+    min-inline-size: 0;
+  }
+  .b09-request-table tbody tr > :is(th, td):is(:first-child, :last-child) {
+    padding-inline: 0;
+  }
+  .b09-screen .b09-request-table tbody tr > th button {
+    padding-inline: 0;
+    white-space: nowrap;
+    text-align: start;
+  }
+  .b09-request-table tbody tr > td:nth-child(2) {
+    grid-area: type;
+  }
+  .b09-request-table tbody tr > td:nth-child(3) {
+    grid-area: period;
+  }
+  .b09-request-table tbody tr > td:nth-child(4) {
+    grid-area: ref;
+    text-align: end;
+  }
+  .b09-request-table tbody tr > td:nth-child(5) {
+    grid-area: status;
+    text-align: end;
+  }
+  .b09-request-table tbody tr > td:is(:nth-child(3), :nth-child(4), :nth-child(5)) {
+    color: var(--text-muted);
+    font-size: var(--text-12);
+    line-height: var(--text-12-lh);
+  }
+  .b09-request-table tbody tr > td:is(:nth-child(2), :nth-child(5))::before {
+    content: none;
   }
   .b09-request-table tbody tr > :is(th, td) {
     display: block;

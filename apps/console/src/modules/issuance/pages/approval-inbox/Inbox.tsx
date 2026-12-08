@@ -49,45 +49,48 @@ export default function Inbox({
     }
     last.current = selected?.id ?? null;
   }, [selected?.id]);
+  const pageStatus = (
+    <p className="b09-meta b09-page-status" role="status">
+      <span>
+        {d.total === null ? (
+          t(
+            l,
+            "Total count unconfirmed",
+            "전체 건수 미확인",
+            "العدد الإجمالي غير مؤكد",
+          )
+        ) : (
+          <>
+            {t(l, "Exact request count", "전체 건수", "العدد الدقيق للطلبات")}{" "}
+            <bdi className="b09-count" dir="ltr">
+              {d.total}
+            </bdi>
+          </>
+        )}
+      </span>
+      <span>
+        {t(l, "This page", "현재 페이지", "هذه الصفحة")}{" "}
+        <bdi className="b09-count" dir="ltr">
+          {d.records.length}
+        </bdi>
+      </span>
+      <span>
+        {t(
+          l,
+          "Read as sample user",
+          "조회 사용자(예제)",
+          "القراءة بصفة مستخدم تجريبي",
+        )}{" "}
+        <bdi dir="ltr">{d.actor.label}</bdi>
+      </span>
+    </p>
+  );
   return (
     <div ref={root}>
       <SyntheticNotice locale={l} />
-      <p className="b09-meta b09-page-status" role="status">
-        <span>
-          {d.total === null ? (
-            t(
-              l,
-              "Total count unconfirmed",
-              "전체 건수 미확인",
-              "العدد الإجمالي غير مؤكد",
-            )
-          ) : (
-            <>
-              {t(l, "Exact request count", "전체 건수", "العدد الدقيق للطلبات")}{" "}
-              <bdi className="b09-count" dir="ltr">
-                {d.total}
-              </bdi>
-            </>
-          )}
-        </span>
-        <span>
-          {t(l, "This page", "현재 페이지", "هذه الصفحة")}{" "}
-          <bdi className="b09-count" dir="ltr">
-            {d.records.length}
-          </bdi>
-        </span>
-        <span>
-          {t(
-            l,
-            "Read as sample user",
-            "조회 사용자(예제)",
-            "القراءة بصفة مستخدم تجريبي",
-          )}{" "}
-          <bdi dir="ltr">{d.actor.label}</bdi>
-        </span>
-      </p>
       {!d.records.length ? (
         <section className="b09-empty">
+          {pageStatus}
           <h2>
             {t(
               l,
@@ -109,6 +112,7 @@ export default function Inbox({
         <div className={`b09-workspace ${selected ? "has-detail" : ""}`}>
           <section className="b09-inbox">
             <h2>{t(l, "Approval requests", "승인 요청", "طلبات الاعتماد")}</h2>
+            {pageStatus}
             {!selected && (
               <p className="b09-meta">
                 {t(

@@ -146,6 +146,7 @@ export default function LiveInstallation({ locale: l, view: rawView, params, ses
       <p className="visually-hidden p01-read-status" role="status" aria-live="polite">{readComplete ? sc.dataReloaded(l) : ""}</p>
         <CommandDiagnostics l={l} detail={terminalDetail ?? detail} />
       <div className="p01-scope">
+        <h2 id="p01-view-title" className="p01-scope-title" tabIndex={-1}>{k.viewTitle(l, view)}</h2>
         <dl className="p01-scope-facts">
           <div>
             <dt>{k.site(l)}</dt>
@@ -167,7 +168,6 @@ export default function LiveInstallation({ locale: l, view: rawView, params, ses
         </div>
       )}
       {status === "error" && page && <p id="p01-stale" className="live-note-rule" role="status">{diagnosticCopy.stale(l)}</p>}
-      <div className="live-toolbar"><h2 id="p01-view-title" tabIndex={-1}>{k.viewTitle(l, view)}</h2></div>
       {status === "loading" && !page && <p className="live-meta" role="status">{k.loading(l)}</p>}
       {page && page.state === "not_configured" && (
         <section className="live-note-rule p01-empty-site"><h2>{k.notConfigured(l)}</h2></section>

@@ -27,7 +27,7 @@ import { LiveRegion, ProblemNote, type Say, type Write } from "./parts";
 import { Recipe } from "./Recipe";
 import { AccountField, ChangeLine, DetectedLine, OptionList, StepListItem, WhoStep, optionLabel, questionLabel, useAccountDraft } from "./steps";
 import type { Saving } from "./use-setup";
-import type { Connection } from "./connections";
+import { connStateOf, type Connection } from "./connections";
 import { ConnectionStatus, type CheckAction } from "./Connection";
 
 export type WizardActions = {
@@ -54,6 +54,7 @@ export type WizardProps = {
   actions: WizardActions;
   connection?: Connection;
   check?: (id: string) => CheckAction;
+  pollNote?: CopyKey | null;
 };
 
 const contextKey: Record<string, CopyKey> = {
@@ -269,7 +270,7 @@ function ConflictBody({ l, detail, saving, onExit }: { l: Locale; detail: SetupD
   );
 }
 
-export function WizardView({ l, detail, params, requested, whoDone, origin, saving, live, say, write, actions, connection, check }: WizardProps) {
+export function WizardView({ l, detail, params, requested, whoDone, origin, saving, live, say, write, actions, connection, check, pollNote = null }: WizardProps) {
   const retired = detail.state === "retired";
   const entries = retired ? [{ key: "error", kind: "error" as const, status: "current" as const, screen: true }] : wizardEntries({ cloud: detail.cloud, evaluation: detail.evaluation, hasAccount: !!detail.values[accountValue], whoDone });
   const entry = shownEntry(entries, requested);
@@ -317,7 +318,7 @@ export function WizardView({ l, detail, params, requested, whoDone, origin, savi
         <>
           <Recipe l={l} outcome={(detail.evaluation?.next as { outcome: string }).outcome} account={detail.values[accountValue] ?? ""} masked={detail.valuesMasked} say={say} write={write} />
           {connection && check ? (
-            <ConnectionStatus l={l} connection={connection} canCheck={!detail.valuesMasked} check={check(connection.id)} title="step.access" />
+            <ConnectionStatus l={l} connection={connection} canCheck={!detail.valuesMasked} check={check(connection.id)} title={connStateOf(connection) === "waitingAccess" ? "step.access" : "conn.title"} note={pollNote} />
           ) : (
             <section className="cloud-guide">
               <h3>{t(l, "step.access")}</h3>

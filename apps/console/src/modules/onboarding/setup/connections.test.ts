@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { AdminError, type Attempt, type CommandId } from "../../../service/admin";
 import {
+  accessConfirmed,
   attentionOf,
   checkProblemOf,
   connectionClient,
@@ -149,4 +150,13 @@ test("check refusals map to what the person can do", () => {
   assert.equal(checkProblemOf(new AdminError("reauth_cancelled")), "reauth");
   assert.equal(checkProblemOf(new AdminError("busy", [], 0, "", "dependency_unavailable")), "busy");
   assert.equal(checkProblemOf(new Error("x")), "other");
+});
+
+test("Access confirmed is announced only when access was reached, never on a refusal", () => {
+  assert.equal(accessConfirmed("waitingAccess", "waitingExport"), true);
+  assert.equal(accessConfirmed("waitingAccess", "receiving"), true);
+  assert.equal(accessConfirmed("waitingAccess", "attention"), false);
+  assert.equal(accessConfirmed("waitingAccess", null), false);
+  assert.equal(accessConfirmed(null, "receiving"), false);
+  assert.equal(accessConfirmed("attention", "receiving"), false);
 });

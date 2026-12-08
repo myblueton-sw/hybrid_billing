@@ -39,7 +39,7 @@ Made under the owner's standing delegation; conservative and changeable.
 - **`GET /api/focus-connections`** (`focusconnnative.go`, registered in `focusnative.go` `nativeReaders`). Sample start only and only when `-reader` does not name the path; other starts answer 404 unchanged (HYB-485 section 7.1). GET only, session, `access`, View on `focus_data` `rows`, then an intake right (403 `permission_denied`; 503 `authority_unavailable`). The workspace comes only from the session; an unknown parameter is 400 `request_invalid`.
 - **Records.** One per registered connection in the session workspace, sorted by connection ID as text: `id` = sha256 of canonical `{profile, source: "hb-api", workspace, connection}`; `connection` = `conn-<n>`; `focus_version` = the FOCUS target subset version (`1.2`); `grain` `month`; `window_start` = the registration month; `window_end` per D1; `registered_domains` = the number of stored domains; `semantic_profile` per D3; `allowed_lateness_seconds` and `replacement_limit` as stored. A stored record outside the contract bounds (another workspace, another target, a limit outside 1 to 10) fails the read with 503 `collected_unavailable` rather than being dropped.
 - **Envelope.** Python's (`connection_projection.py`): views `connections` and `capabilities` list records; `security` and `diagnostics` answer total null and no records; `q` matches an ID or connection prefix; 25 per page; snapshot and permission revision as for receipts (HYB-485 D5), with this profile; `observed_at` has at most six fractional digits, as the console parser requires. Refusals: 400 `request_invalid`, 409 `snapshot_required` and `query_snapshot_changed`, 400 `query_page`, 400 `selection_unavailable` above 10000, 503 `response_bound` above 2 MiB.
-- **Receipts.** A delivery whose uploader is a connection registered in the same workspace's step 1d store carries `connection` = that ID; other deliveries keep null. Human uploads are unchanged, so the existing receipts fixture is unchanged.
+- **Receipts.** A delivery registered by the step 1d reader job (uploader kind connection, `StatedRows` above zero and the `computed_totals` marker) whose connection is registered in the same workspace's store carries `connection` = that ID; other deliveries, including trust pushes from a connector whose ID also reads `conn-<n>`, keep null. Human uploads are unchanged, so the existing receipts fixture is unchanged.
 - **OpenAPI.** Native reader paths are not in the document (as before); no command or field changed.
 
 ## 3. Console
@@ -57,7 +57,22 @@ Made under the owner's standing delegation; conservative and changeable.
 - Records, receipts and the hub read take the workspace from the session. Another workspace's connection is neither listed nor named on a receipt (`TestFocusConnectionsAreBoundToTheSessionWorkspace`, `TestReceiptsNameTheConnectionThatDeliveredThem`); the record ID includes the workspace.
 - No account digits, label, credential reference, bucket or role appears in `/api/focus-connections`. The hub read is unchanged from step 1d (masked account, opaque credential reference, which the console parser does not keep).
 
-## 5. Residuals
+## 5. Review corrections (2026-12-07)
+
+Two independent change reviews of `de25750a` (ui-designer; tenant and public contract) returned PASS WITH CONDITIONS. One correction commit addresses every condition:
+
+- Access confirmed is announced only on a move to Waiting for first export or Receiving data (`accessConfirmed`), never on a refusal.
+- A configured reader without a scheduled check reads "Not scheduled; Check now starts checks."
+- The hub shows no notice while the connection read loads or after it fails; "no cloud is contacted" only when the read succeeded with no connection.
+- Next steps: Needs attention names the fix (stopped: check the export still exists in AWS; unknown cause: check the export, then contact your administrator); viewers without the right read "Ask someone with Workspace administration task access"; the hub row reads "Open the connection to see what to do".
+- Causes are plain actions or "Contact your administrator"; an unknown code follows the sentence as "Code: …".
+- Deliveries read Counted and Counted late, matching the held-revision lines.
+- After 120 rereads W11 says the page stopped refreshing; Check now restarts the rereads.
+- W11 is headed Data delivery once data arrives.
+- Receipts link only the reader job's own uploads (section 2), closing the shared `conn-<n>` namespace with connector trust pushes.
+- The retained-connections screen labels the interval end "End — exclusive (open registrations: months readable so far)" and no longer calls the whole interval a registration fact.
+
+## 6. Residuals
 
 - **Registration has no control.** `onboarding.connection_register` is still reachable only through the API; a person cannot register a connection from S01 yet, so the states appear only for connections registered otherwise.
 - **D1 window** is derived, not registered; the snapshot moves at each month boundary.
@@ -67,15 +82,16 @@ Made under the owner's standing delegation; conservative and changeable.
 - **Copy** KO and AR are drafts; terminology review of the new state words is pending.
 - **Owner screen acceptance** is not claimed; no rendered or browser check was made.
 
-## 6. Verification
+## 7. Verification
 
 Machine `macbook_pro`, darwin/arm64, base `a14dde24`. Synthetic data only.
 
 - `gofmt -l apps modules`: clean. `go vet ./apps/api/...`, `go build ./...`: PASS.
 - `go test -count=1 -timeout 25m ./apps/api/server -run 'FocusConnections|Native|Focus|Reader|Receipt|OpenAPI|Boundary|SourceRules|TestOneServerClock|TestTestWorldsCloseTheirFiles'`: PASS (`ok`, 104 s). The full server suite was not run.
 - Console `npx tsc --noEmit`: exit 0. `npm test`: 2107 tests, 2102 pass, 0 fail, 5 skipped.
+- Correction commit: the same Go pattern (with `Receipt`) PASS (59 s); `npx tsc --noEmit` exit 0; `npm test` 2110 tests, 2105 pass, 0 fail, 5 skipped.
 - New tests: `focusconnnative_test.go` (records, search, views, every refusal, paging at 25, out-of-contract records, workspace binding, gate, receipts link, Go port of `parseData`, golden captures for the console); `connections.test.ts`, `connection-render.test.tsx`, `native-connections.test.ts`; `TestReceiptsNeedAnIntakeRightBesidesTheReaderGrant` and `TestOnlyASampleStartAnswersTheReadersNatively` now cover the path.
 
-## 7. Review needed
+## 8. Review needed
 
 Independent change review: tenant and permission (the new native read and its right, the receipts link), public contract (`/api/focus-connections` now answers on sample starts; receipts `connection` non-null), and ui-designer plus technical-writing review of the hub, detail and W11 states. **Design-first departure:** no design review was held before code; D1 to D5 were decided by root and need the reviews above.

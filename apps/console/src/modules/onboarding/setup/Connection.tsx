@@ -7,11 +7,20 @@ const reasons = ["not_configured", "installation_key", "manifest_changed", "read
   "artifact_conflict", "trust_hold"] as const;
 
 export const connStateKey = (c: Connection): CopyKey => `conn.state.${connStateOf(c)}`;
-export const connNextKey = (c: Connection): CopyKey => `conn.next.${connStateOf(c)}`;
+export function connNextKey(c: Connection, canCheck: boolean | null): CopyKey {
+  const state = connStateOf(c);
+  if (state !== "attention") return `conn.next.${state}`;
+  if (canCheck === null) return "conn.next.open";
+  if (!canCheck) return "conn.next.askAdmin";
+  const why = attentionOf(c);
+  if (why?.kind === "stopped") return "conn.next.stopped";
+  if (why?.kind === "unknown") return "conn.next.unknownCause";
+  return "conn.next.attention";
+}
 
 export function reasonText(l: Locale, reason: string): string {
   if (!reason) return "";
-  return (reasons as readonly string[]).includes(reason) ? t(l, `conn.reason.${reason}` as CopyKey) : t(l, "conn.reason.other", { code: reason });
+  return (reasons as readonly string[]).includes(reason) ? t(l, `conn.reason.${reason}` as CopyKey) : `${t(l, "conn.reason.other")} ${t(l, "conn.reason.code", { code: reason })}`;
 }
 
 export function attentionText(l: Locale, c: Connection): string {
@@ -25,7 +34,7 @@ export function attentionText(l: Locale, c: Connection): string {
 
 export function DeliveryText({ l, delivery }: { l: Locale; delivery: Delivery | null }) {
   if (!delivery) return <>{t(l, "conn.deliveryNone")}</>;
-  const text = t(l, "conn.delivery", { rows: delivery.rows, state: t(l, delivery.late ? "conn.deliveryLate" : "conn.deliveryRegistered") });
+  const text = t(l, "conn.delivery", { rows: delivery.rows, state: t(l, delivery.late ? "conn.deliveryLate" : "conn.deliveryCounted") });
   return <>{slot(text, "time", <Ltr>{utcTime(delivery.at)}</Ltr>)}</>;
 }
 
@@ -41,8 +50,8 @@ export function ConnectionState({ l, connection }: { l: Locale; connection: Conn
 
 export type CheckAction = { busy: boolean; problem: CheckProblem | null; onCheck: () => void; onReload: () => void };
 
-export function ConnectionStatus({ l, connection, canCheck, check, withState = true, title = "conn.title" }: {
-  l: Locale; connection: Connection; canCheck: boolean; check: CheckAction; withState?: boolean; title?: CopyKey;
+export function ConnectionStatus({ l, connection, canCheck, check, withState = true, title = "conn.title", note = null }: {
+  l: Locale; connection: Connection; canCheck: boolean; check: CheckAction; withState?: boolean; title?: CopyKey; note?: CopyKey | null;
 }) {
   const state = connStateOf(connection);
   const next = connection.stopped
@@ -51,11 +60,12 @@ export function ConnectionStatus({ l, connection, canCheck, check, withState = t
       ? t(l, "conn.nextNoReader")
       : connection.nextCheckAt
         ? null
-        : t(l, "conn.nextNoReader");
+        : t(l, "conn.nextUnscheduled");
   return (
     <section className="cloud-summary cloud-conn" aria-labelledby={`cloud-conn-${connection.id}`}>
       <h3 id={`cloud-conn-${connection.id}`}>{t(l, title)}</h3>
       {state === "waitingAccess" && <p>{t(l, "access.waiting")}</p>}
+      {note && <p role="status">{t(l, note)}</p>}
       <dl className="cloud-facts">
         {withState && (
           <>
@@ -67,7 +77,7 @@ export function ConnectionStatus({ l, connection, canCheck, check, withState = t
             </div>
             <div>
               <dt>{t(l, "col.next")}</dt>
-              <dd>{t(l, connNextKey(connection))}</dd>
+              <dd>{t(l, connNextKey(connection, canCheck))}</dd>
             </div>
           </>
         )}

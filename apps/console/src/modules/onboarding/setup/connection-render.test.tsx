@@ -13,6 +13,7 @@ const { HubView } = await import("./Hub");
 const { DetailView } = await import("./Detail");
 const { WizardView } = await import("./Wizard");
 const { ConnectionStatus } = await import("./Connection");
+const connectionModule = await import("./Connection");
 const { connectionOf } = await import("./connections");
 const { evaluate } = await import("./rules");
 const { rules } = await import("./model");
@@ -70,11 +71,12 @@ test("hub rows take their state and last delivery from the connection read", () 
     assert.ok(text.includes(t(l, "hub.noticeReading")) && !text.includes(t(l, "hub.notice")), l);
     assert.ok(html.includes('<bdi dir="ltr">2026-11-16 09:00 UTC</bdi>'), l);
   }
-  assert.ok(plain(hub(read(receiving))).includes("2026-11-16 09:00 UTC · 3 rows · Registered"));
+  assert.ok(plain(hub(read(receiving))).includes("2026-11-16 09:00 UTC · 3 rows · Counted"));
   const waitingText = plain(hub(read(waiting)));
   assert.ok(waitingText.includes("Waiting for access") && waitingText.includes("None yet") && waitingText.includes("Finish the AWS steps"));
   const attentionText = plain(hub(read(attention)));
-  assert.ok(attentionText.includes("Needs attention") && attentionText.includes("only single-file exports are read") && attentionText.includes("A newer revision is held"));
+  assert.ok(attentionText.includes("Needs attention") && attentionText.includes(t("en", "conn.reason.multiple_files")) && attentionText.includes("A newer revision is held"));
+  assert.ok(attentionText.includes(t("en", "conn.next.open")) && !attentionText.includes(t("en", "conn.next.attention")));
   const noReader = plain(hub(read({ ...waiting, readerConfigured: false })));
   assert.ok(noReader.includes(t("en", "hub.noticeNoReader")));
 });
@@ -82,11 +84,11 @@ test("hub rows take their state and last delivery from the connection read", () 
 test("the hub keeps setups visible and says so when the connection read fails, and adds no column before any connection", () => {
   const failed = hub({ status: "error", problem: "busy" });
   assert.ok(plain(failed).includes(t("en", "conn.readError")) && plain(failed).includes("Can't be loaded") && plain(failed).includes("AWS steps listed"));
-  assert.ok(plain(failed).includes(t("en", "hub.notice")));
-  for (const conns of [{ status: "loading" } as ConnRead, read()]) {
-    const html = hub(conns);
-    assert.ok(!plain(html).includes("Last delivery") && plain(html).includes(t("en", "hub.notice")) && !plain(html).includes(t("en", "conn.readError")));
-  }
+  assert.ok(!plain(failed).includes(t("en", "hub.notice")) && !failed.includes("cloud-notice"));
+  const loading = hub({ status: "loading" });
+  assert.ok(!plain(loading).includes("Last delivery") && !loading.includes("cloud-notice") && !plain(loading).includes(t("en", "conn.readError")));
+  const none = hub(read());
+  assert.ok(!plain(none).includes("Last delivery") && plain(none).includes(t("en", "hub.notice")));
 });
 
 test("the detail panel shows delivery, held revisions and Check now only to those who can use it", () => {
@@ -138,4 +140,34 @@ test("W11 shows the connection's access state with Last checked and Check now on
     <WizardView l="en" detail={detail()} params={params} requested={null} whoDone origin="https://billing.example.test" saving={idle} live="" say={noop} actions={actions} />,
   );
   assert.ok(plain(unregistered).includes(t("en", "access.none")) && !unregistered.includes("Check now") && plain(unregistered).includes(t("en", "wiz.future")));
+});
+
+test("next steps and causes name an action the viewer can take", () => {
+  const { connNextKey, reasonText } = connectionModule;
+  const stopped = { ...attention, stopped: true };
+  const unknown = { ...attention, lastCheck: null };
+  assert.equal(connNextKey(attention, true), "conn.next.attention");
+  assert.equal(connNextKey(stopped, true), "conn.next.stopped");
+  assert.equal(connNextKey(unknown, true), "conn.next.unknownCause");
+  assert.equal(connNextKey(attention, false), "conn.next.askAdmin");
+  assert.equal(connNextKey(attention, null), "conn.next.open");
+  assert.equal(connNextKey(receiving, false), "conn.next.receiving");
+  const other = reasonText("en", "row_count_mismatch");
+  assert.ok(other.startsWith(t("en", "conn.reason.other")) && other.endsWith("Code: row_count_mismatch"));
+  for (const l of locales) assert.ok(!/reader|mapping|stored settings|Reason code/i.test(reasonText(l, "mapping_not_adopted") + reasonText(l, "installation_key") + reasonText(l, "not_configured")), l);
+  const masked = renderToStaticMarkup(<ConnectionStatus l="en" connection={attention} canCheck={false} check={ready} />);
+  assert.ok(plain(masked).includes(t("en", "conn.next.askAdmin")));
+});
+
+test("a reader without a scheduled check says Check now starts checks, and the page says when it stopped refreshing", () => {
+  const unscheduled = renderToStaticMarkup(<ConnectionStatus l="en" connection={{ ...waiting, nextCheckAt: null }} canCheck check={ready} />);
+  assert.ok(plain(unscheduled).includes(t("en", "conn.nextUnscheduled")) && !plain(unscheduled).includes(t("en", "conn.nextNoReader")));
+  const stopped = renderToStaticMarkup(
+    <WizardView l="en" detail={detail()} params={params} requested={null} whoDone origin="https://billing.example.test" saving={idle} live="" say={noop} actions={actions} connection={waiting} check={action()} pollNote="conn.pollStopped" />,
+  );
+  assert.ok(plain(stopped).includes(t("en", "conn.pollStopped")));
+  const arrived = renderToStaticMarkup(
+    <WizardView l="en" detail={detail()} params={params} requested={null} whoDone origin="https://billing.example.test" saving={idle} live="" say={noop} actions={actions} connection={receiving} check={action()} />,
+  );
+  assert.ok(arrived.includes(">" + t("en", "conn.title") + "</h3>") && !arrived.includes(">" + t("en", "step.access") + "</h3>"));
 });

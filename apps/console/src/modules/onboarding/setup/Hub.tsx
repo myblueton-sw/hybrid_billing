@@ -12,8 +12,9 @@ import { ConnectionState, connNextKey, DeliveryText } from "./Connection";
 export type HubData = { status: "loading" } | { status: "error"; problem: Problem } | { status: "ready"; rows: SetupRow[]; next: number | null; more: "idle" | "loading" | Problem };
 export type ConnRead = { status: "loading" } | { status: "error"; problem: Problem } | { status: "ready"; data: Connections };
 
-export function hubNotice(conns: ConnRead): "hub.notice" | "hub.noticeReading" | "hub.noticeNoReader" {
-  if (conns.status !== "ready" || conns.data.bySetup.size === 0) return "hub.notice";
+export function hubNotice(conns: ConnRead): "hub.notice" | "hub.noticeReading" | "hub.noticeNoReader" | null {
+  if (conns.status !== "ready") return null;
+  if (conns.data.bySetup.size === 0) return "hub.notice";
   return [...conns.data.bySetup.values()].every((c) => c.readerConfigured) ? "hub.noticeReading" : "hub.noticeNoReader";
 }
 
@@ -32,6 +33,7 @@ export function HubView({ l, data, conns = { status: "loading" }, params, select
     </a>
   );
   const loading = data.status === "loading";
+  const notice = hubNotice(conns);
   const delivery = conns.status === "error" || (conns.status === "ready" && conns.data.bySetup.size > 0);
   return (
     <section className="cloud-hub" aria-labelledby="cloud-hub-title" aria-busy={loading || undefined}>
@@ -40,7 +42,7 @@ export function HubView({ l, data, conns = { status: "loading" }, params, select
         {data.status === "ready" && data.rows.length > 0 && connect}
       </header>
       {!(data.status === "ready" && data.rows.length === 0) && <p className="cloud-prose">{t(l, "hub.purpose")}</p>}
-      <p className="cloud-notice">{t(l, hubNotice(conns))}</p>
+      {notice && <p className="cloud-notice">{t(l, notice)}</p>}
       {conns.status === "error" && data.status === "ready" && data.rows.length > 0 && (
         <p role="status" className="cloud-note">
           {t(l, "conn.readError")}
@@ -110,7 +112,7 @@ export function HubView({ l, data, conns = { status: "loading" }, params, select
                           )}
                         </td>
                       )}
-                      <td data-label={t(l, "col.next")}>{t(l, conn ? connNextKey(conn) : nextKey(state))}</td>
+                      <td data-label={t(l, "col.next")}>{t(l, conn ? connNextKey(conn, null) : nextKey(state))}</td>
                       <td data-label={t(l, "col.created")} className="cloud-col-created">
                         <Ltr>{displayDate(row.createdAt) || "—"}</Ltr>
                       </td>

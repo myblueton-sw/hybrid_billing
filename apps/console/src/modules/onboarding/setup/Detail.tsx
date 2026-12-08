@@ -83,7 +83,7 @@ export function DetailView({ l, detail, params, origin, panel, saving, say, writ
         </div>
         <div>
           <dt>{t(l, "detail.next")}</dt>
-          <dd>{t(l, connection ? connNextKey(connection) : nextKey(state))}</dd>
+          <dd>{t(l, connection ? connNextKey(connection, !detail.valuesMasked) : nextKey(state))}</dd>
         </div>
         <div className="cloud-created">
           <dt>{t(l, "detail.created")}</dt>

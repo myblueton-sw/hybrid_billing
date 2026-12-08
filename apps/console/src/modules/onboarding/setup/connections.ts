@@ -162,6 +162,10 @@ export function connStateOf(c: Connection): ConnState {
   return c.lastCheck && ["complete", "partial", "awaiting"].includes(c.lastCheck.state) ? "waitingExport" : "waitingAccess";
 }
 
+export function accessConfirmed(before: ConnState | null, now: ConnState | null): boolean {
+  return before === "waitingAccess" && (now === "waitingExport" || now === "receiving");
+}
+
 export type Attention = { kind: "stopped" } | { kind: "denied" } | { kind: "reason"; reason: string } | { kind: "unknown" };
 
 export function attentionOf(c: Connection): Attention | null {

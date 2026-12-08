@@ -5,6 +5,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/focusconn"
+	"github.com/myblueton-sw/hybrid_billing/modules/intake"
 )
 
 const (
@@ -292,6 +294,20 @@ func TestReceiptsNameTheConnectionThatDeliveredThem(t *testing.T) {
 		t.Fatalf("receipts %s", read.raw)
 	}
 	goldenAt(t, hubGoldenPath, rawJSON(t, w.focusRead(a, "?limit=100").raw))
+	job := intake.Spec{Uploader: intake.Actor{ID: "conn-1", Kind: intake.Connection}, StatedRows: 3, Evaluation: []string{intake.EvaluationComputedTotals}}
+	pushed := job
+	pushed.StatedRows, pushed.Evaluation = 0, nil
+	marked := job
+	marked.Evaluation = nil
+	human := job
+	human.Uploader.Kind = intake.Human
+	w.s.domain.RLock()
+	linked := []string{w.s.receiptConnection(SampleWorkspace, job), w.s.receiptConnection(SampleWorkspace, pushed), w.s.receiptConnection(SampleWorkspace, marked),
+		w.s.receiptConnection(SampleWorkspace, human), w.s.receiptConnection("elsewhere", job)}
+	w.s.domain.RUnlock()
+	if !slices.Equal(linked, []string{"conn-1", "", "", "", ""}) {
+		t.Errorf("only the connection job's own uploads are linked: %q", linked)
+	}
 	w.s.domain.RLock()
 	theirs, err := w.s.focusDeliveries("elsewhere")
 	w.s.domain.RUnlock()

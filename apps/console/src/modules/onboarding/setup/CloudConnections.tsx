@@ -5,10 +5,10 @@ import { Denied, SignedOut } from "../../../shared/state-view/SignedOut";
 import { problemOf, setupClient, setupIdPattern, startRevision, type Change, type SetupClient, type StartMemo } from "./api";
 import { cloudHref, detailRoute, hubPath, wizardRoute } from "./model";
 import type { CloudRoute } from "./route";
-import { t } from "./screen-copy";
+import { t, type CopyKey } from "./screen-copy";
 import { focusLater, LiveRegion, ProblemNote, useLive, type Say } from "./parts";
 import { HubView, type ConnRead, type HubData } from "./Hub";
-import { checkProblemOf, connectionClient, connStateOf, type CheckProblem, type ConnectionClient } from "./connections";
+import { accessConfirmed, checkProblemOf, connectionClient, connStateOf, type CheckProblem, type ConnectionClient, type ConnState } from "./connections";
 import type { CheckAction } from "./Connection";
 import { DetailView } from "./Detail";
 import { WizardView } from "./Wizard";
@@ -189,7 +189,7 @@ function DetailPanel({ l, id, params, client, say, onClose, onChanged, conns, ch
   );
 }
 
-function WizardRoute({ l, id, params, client, live, say, conns, check }: { l: Locale; id: string; params: URLSearchParams; client: SetupClient; live: string; say: Say } & ConnProps) {
+function WizardRoute({ l, id, params, client, live, say, conns, check, pollNote }: { l: Locale; id: string; params: URLSearchParams; client: SetupClient; live: string; say: Say; pollNote: CopyKey | null } & ConnProps) {
   const { loaded, reload, refresh } = useSetup(client, id);
   const { saving, run, clear } = useSave(client);
   const [whoDone, setWhoDone] = useState(false);
@@ -239,6 +239,7 @@ function WizardRoute({ l, id, params, client, live, say, conns, check }: { l: Lo
       say={say}
       connection={conns.status === "ready" ? conns.data.bySetup.get(id) : undefined}
       check={check}
+      pollNote={pollNote}
       actions={{
         onAnswer: (question, option) =>
           detail.evaluation?.path.some((step) => step.question === question && step.answer === option && !step.implicit)
@@ -297,22 +298,31 @@ export default function CloudConnections({ l, route, params, onState, existing }
   const hub = useHub(client);
   const connClient = useMemo(() => connectionClient(api), [api]);
   const { conns, reload } = useConnections(connClient);
-  const check = useCheck(connClient, conns, reload, say, l);
+  const [pollRound, setPollRound] = useState(0);
+  const [pollStopped, setPollStopped] = useState(false);
+  const recheck = useCallback(() => {
+    setPollStopped(false);
+    setPollRound((n) => n + 1);
+    reload();
+  }, [reload]);
+  const check = useCheck(connClient, conns, recheck, say, l);
   const watched = route?.kind === "wizard" && conns.status === "ready" ? conns.data.bySetup.get(route.id) : undefined;
   const waiting = !!watched && watched.readerConfigured && !watched.stopped && connStateOf(watched) === "waitingAccess";
-  const polls = useRef(0);
   useEffect(() => {
     if (!waiting) return;
+    let polls = 0;
     const timer = setInterval(() => {
-      if (++polls.current > pollTimes) clearInterval(timer);
-      else reload();
+      if (++polls > pollTimes) {
+        clearInterval(timer);
+        setPollStopped(true);
+      } else reload();
     }, pollEvery);
     return () => clearInterval(timer);
-  }, [waiting, reload]);
-  const before = useRef<string | null>(null);
+  }, [waiting, reload, pollRound]);
+  const before = useRef<ConnState | null>(null);
   const now = watched ? connStateOf(watched) : null;
   useEffect(() => {
-    if (before.current === "waitingAccess" && now && now !== "waitingAccess") say(t(l, "access.confirmed"));
+    if (accessConfirmed(before.current, now)) say(t(l, "access.confirmed"));
     before.current = now;
   }, [now, say, l]);
   const selected = route?.kind === "detail" ? route.id : null;
@@ -324,7 +334,7 @@ export default function CloudConnections({ l, route, params, onState, existing }
       lastSelected.current = null;
     }
   }, [selected]);
-  if (route?.kind === "wizard") return <WizardRoute l={l} id={route.id} params={params} client={client} live={live} say={say} conns={conns} check={check} />;
+  if (route?.kind === "wizard") return <WizardRoute l={l} id={route.id} params={params} client={client} live={live} say={say} conns={conns} check={check} pollNote={waiting && pollStopped ? "conn.pollStopped" : null} />;
   if (route?.kind === "new") return <StartRoute l={l} params={params} client={client} live={live} />;
   const close = () => go(params, hubPath);
   return (

@@ -65,6 +65,13 @@ Since step 3, the console canvas is white and shared boxes follow four rules.
 - **Dialogs.** Every dialog backdrop is opaque `--surface-muted` (one shared `dialog::backdrop` rule; page backdrops are removed). Dialogs and side sheets carry `1px solid var(--border-container)`; a dialog that fills the whole small-screen viewport (`mysec-end` below 768 px) has no border.
 - **Button text.** Buttons use the shared 16 px control text; the shell-wide `.planning-app button` 14 px rule is removed (since the step 4a correction pass). Header controls keep their own 14 px rules.
 
+Since [HYB-488](features/HYB-488/design.md) step 2, the console has shared control primitives in `apps/console/src/shared/controls/` (`controls.css`, loaded by `main.tsx`).
+
+- **Button.** Variants primary (navy fill), secondary (outlined, the default), ghost (no border or fill) and destructive (danger outline and text, no fill). Height follows `--density-row-h`; the compact size is 36 px only under a fine pointer. A blocked button uses `aria-disabled="true"`, stays focusable, ignores presses and points `aria-describedby` at its reason; a busy button sets `aria-busy="true"`, ignores presses and, given a busy label, shows a square marker with that label and announces it in a polite live region. Icons come only from the supplied set and take the text colour. Focus uses the 2 px offset so the ring sits on the page surface. Native `disabled` is not used.
+- **Field.** Label, hint, error, then the control, wired by `aria-describedby` (error first) with `aria-invalid` and `aria-required`; it serves input, select and textarea. An error is a square marker, a 600 "Error:" lead and the message in the danger colour; the danger border never appears without that text. The required marker is a word from copy.
+- **StatusBadge.** Five tones (success, warning, danger, info, neutral) on the `--status-*` pairs, 12/16 600 with a square dot and no border. Success text is `#276b44`. The legacy `.status.failed` reads the danger pair.
+- **Pager.** The shared list pager uses Button; a blocked page control keeps focus and names its reason.
+
 ## Locale and data meaning
 
 English US, Arabic UAE and Korean are first-class screen variants. Arabic uses RTL layout and its own IBM Plex family; Korean uses keep-all. Identifiers, ISO dates, codes and financial representations stay directionally isolated. Preserve exact amounts with explicit ISO currency and source precision; currency is never inferred and unconverted currencies are never aggregated. The current prototype shows unavailable values where a financial contract is absent and implements no money calculation.

@@ -77,7 +77,7 @@ export const foundationDebt: Record<string, Record<string, number>> = {
   "shared/screen-layout.css": { legacy: 1 },
   "shared/selection/selection.css": { archive: 1, legacy: 2, radius: 1 },
   "shared/state-view/state-view.css": { archive: 9, duplicate: 10 },
-  "shared/styles.css": { archive: 23, duplicate: 1, legacy: 90, zIndex: 2 },
+  "shared/styles.css": { archive: 15, duplicate: 1, legacy: 86, zIndex: 2 },
   "shared/table/table.css": { archive: 1, legacy: 2, zIndex: 1 },
   "shared/timeline/timeline.css": { duplicate: 1 },
   "shared/totals/totals.css": { duplicate: 2 },

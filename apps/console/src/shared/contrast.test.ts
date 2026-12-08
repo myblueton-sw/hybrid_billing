@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const foundations = fileURLToPath(new URL("../../../../packages/design-system/styles/", import.meta.url));
+const controls = readFileSync(fileURLToPath(new URL("./controls/controls.css", import.meta.url)), "utf8");
 
 function rootTokens(text: string): Map<string, string> {
   const out = new Map<string, string>();
@@ -87,6 +88,34 @@ test("text tokens reach 4.5:1 on the surfaces they are used on", () => {
 
 test("the focus ring reaches 3:1 against the page surfaces it is drawn on", () => {
   assert.deepEqual(below([["--focus-ring", "--surface-base"], ["--focus-ring", "--surface-muted"]], 3), []);
+});
+
+function component(selector: string, name: string): string {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const body = new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`).exec(controls)?.[1] ?? "";
+  const ref = new RegExp(`${name}:\\s*var\\((--[\\w-]+)\\)`).exec(body)?.[1];
+  assert.ok(ref, `${selector} ${name} is not a token reference`);
+  return ref;
+}
+
+test("each status badge tone draws its own status pair at 4.5:1 or more", () => {
+  const pairs = tones.map((tone): [string, string] => {
+    const selector = `.status-badge[data-tone="${tone}"]`;
+    const fg = component(selector, "--badge-fg");
+    const bg = component(selector, "--badge-bg");
+    assert.deepEqual([fg, bg], [`--status-${tone}-fg`, `--status-${tone}-bg`], tone);
+    return [fg, bg];
+  });
+  assert.deepEqual(below(pairs, 4.5), []);
+  assert.equal(colour(component('.status-badge[data-tone="success"]', "--badge-fg")), "#276b44");
+});
+
+test("the destructive button text reaches 4.5:1 at rest and on hover", () => {
+  const selector = '.button[data-variant="destructive"]';
+  assert.deepEqual(below([
+    [component(selector, "--button-fg"), "--surface-base"],
+    [component(selector, "--button-hover-fg"), component(selector, "--button-hover-bg")],
+  ], 4.5), []);
 });
 
 test("the contrast formula matches the WCAG reference points", () => {

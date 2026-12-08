@@ -1,0 +1,179 @@
+.icon-mask {
+  display: inline-block;
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+  background: currentColor;
+  mask: var(--icon-url) center / contain no-repeat;
+}
+.button {
+  --button-fg: var(--text-body);
+  --button-bg: var(--surface-base);
+  --button-border: var(--border-input);
+  --button-hover-bg: var(--surface-active);
+  --button-hover-border: var(--border-input);
+  --button-hover-fg: var(--text-body);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  min-block-size: var(--density-row-h);
+  padding: 0 var(--space-16);
+  border: var(--border-width) solid var(--button-border);
+  border-radius: var(--radius);
+  background: var(--button-bg);
+  color: var(--button-fg);
+  font: inherit;
+  font-size: var(--density-font-size);
+  line-height: var(--density-line-height);
+  font-weight: var(--weight-regular);
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: none;
+}
+.button[data-variant="primary"] {
+  --button-fg: var(--text-on-primary);
+  --button-bg: var(--fill-primary);
+  --button-border: var(--fill-primary);
+  --button-hover-bg: var(--fill-primary-hover);
+  --button-hover-border: var(--fill-primary-hover);
+  --button-hover-fg: var(--text-on-primary);
+}
+.button[data-variant="ghost"] {
+  --button-bg: transparent;
+  --button-border: transparent;
+  --button-hover-border: transparent;
+}
+.button[data-variant="destructive"] {
+  --button-fg: var(--status-danger-fg);
+  --button-border: var(--status-danger-fg);
+  --button-hover-bg: var(--status-danger-bg);
+  --button-hover-border: var(--status-danger-fg);
+  --button-hover-fg: var(--status-danger-fg);
+}
+.button[data-variant]:hover:not([aria-disabled="true"]):not([aria-busy="true"]) {
+  background: var(--button-hover-bg);
+  border-color: var(--button-hover-border);
+  color: var(--button-hover-fg);
+}
+.button[data-variant]:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.button[data-variant][aria-busy="true"] {
+  cursor: progress;
+}
+.button-busy-mark {
+  flex: none;
+  inline-size: 8px;
+  block-size: 8px;
+  border: var(--border-width) solid currentColor;
+}
+.button[data-variant][aria-disabled="true"] {
+  cursor: not-allowed;
+  background: transparent;
+  border-color: var(--border-divider);
+  color: var(--text-muted);
+}
+@media (pointer: fine) and (not (any-pointer: coarse)) {
+  .button[data-size="compact"] {
+    min-block-size: var(--control-h-compact);
+    padding: 0 var(--space-12);
+    font-size: var(--font-size-label);
+    line-height: var(--line-height-label);
+  }
+}
+.field {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+.field > .field-label {
+  display: block;
+  font-size: var(--font-size-label);
+  line-height: var(--line-height-label);
+  font-weight: var(--weight-strong);
+  color: var(--text-body);
+}
+.field-required {
+  font-weight: var(--weight-regular);
+  color: var(--text-muted);
+}
+.field > .field-hint {
+  margin: 0;
+  font-size: var(--font-size-meta);
+  line-height: var(--line-height-meta);
+  color: var(--text-muted);
+}
+.field > .field-error {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+  margin: 0;
+  font-size: var(--font-size-label);
+  line-height: var(--line-height-label);
+  color: var(--status-danger-fg);
+}
+.field-error-mark {
+  flex: none;
+  inline-size: 8px;
+  block-size: 8px;
+  background: currentColor;
+}
+.field-error-lead {
+  font-weight: var(--weight-strong);
+}
+.field > :is(input, select, textarea) {
+  max-inline-size: 100%;
+  min-block-size: var(--control-h);
+  border-radius: var(--radius);
+}
+.field > :is(input, select, textarea):focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.field > :is(input, select, textarea)[aria-invalid="true"] {
+  border-color: var(--status-danger-fg);
+}
+.status-badge {
+  --badge-fg: var(--status-neutral-fg);
+  --badge-bg: var(--status-neutral-bg);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-4) var(--space-8);
+  border-radius: var(--radius);
+  background: var(--badge-bg);
+  color: var(--badge-fg);
+  font-size: var(--font-size-badge);
+  line-height: var(--line-height-badge);
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+}
+.status-badge[data-tone="success"] {
+  --badge-fg: var(--status-success-fg);
+  --badge-bg: var(--status-success-bg);
+}
+.status-badge[data-tone="warning"] {
+  --badge-fg: var(--status-warning-fg);
+  --badge-bg: var(--status-warning-bg);
+}
+.status-badge[data-tone="danger"] {
+  --badge-fg: var(--status-danger-fg);
+  --badge-bg: var(--status-danger-bg);
+}
+.status-badge[data-tone="info"] {
+  --badge-fg: var(--status-info-fg);
+  --badge-bg: var(--status-info-bg);
+}
+.status-badge[data-tone="neutral"] {
+  --badge-fg: var(--status-neutral-fg);
+  --badge-bg: var(--status-neutral-bg);
+}
+.status-badge-dot {
+  flex: none;
+  inline-size: 8px;
+  block-size: 8px;
+  background: currentColor;
+}

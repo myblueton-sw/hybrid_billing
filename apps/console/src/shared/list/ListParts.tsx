@@ -1,7 +1,8 @@
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 import type { Locale } from "../types";
 import type { AccessSetting } from "../../service/admin";
 import { counted } from "../plural";
+import { Button } from "../controls/Button";
 import { lc } from "./list-copy";
 import { lowered, nextFocusAfterRemoval, pageSizeOptions } from "./list-model";
 
@@ -32,7 +33,9 @@ export function ListPager({ l, title, first, hasNext, rows, size, onFirst, onPre
   const select = options.length > 1;
   const note = !!size && lowered(size.requested, size.limit);
   const nav = !(first && !hasNext);
+  const reason = useId();
   if (!nav && !select && !note) return null;
+  const previousBlocked = first || previousUnavailable;
   return (
     <div className="list-pager">
       <div className="list-pager-size">
@@ -49,9 +52,12 @@ export function ListPager({ l, title, first, hasNext, rows, size, onFirst, onPre
       </div>
       {nav && (
         <nav className="list-pager-nav" aria-label={lc.pages(l, title)}>
-          <button type="button" className="live-secondary" disabled={first} onClick={onFirst}>{lc.first(l)}</button>
-          <button type="button" className="live-secondary" disabled={first || previousUnavailable} onClick={onPrevious}>{lc.previous(l)}</button>
-          <button type="button" className="live-secondary" disabled={!hasNext} onClick={onNext}>{lc.next(l)}</button>
+          <Button blocked={first} reasonId={`${reason}-first`} onClick={onFirst}>{lc.first(l)}</Button>
+          <Button blocked={previousBlocked} reasonId={first ? `${reason}-first` : `${reason}-previous`} onClick={onPrevious}>{lc.previous(l)}</Button>
+          <Button blocked={!hasNext} reasonId={`${reason}-next`} onClick={onNext}>{lc.next(l)}</Button>
+          {first && <span id={`${reason}-first`} className="visually-hidden">{lc.atFirst(l)}</span>}
+          {!first && previousUnavailable && <span id={`${reason}-previous`} className="visually-hidden">{lc.noPrevious(l)}</span>}
+          {!hasNext && <span id={`${reason}-next`} className="visually-hidden">{lc.noNext(l)}</span>}
         </nav>
       )}
     </div>

@@ -14,6 +14,7 @@ import "../../../packages/design-system/styles/tokens.css";
 import "../../../packages/design-system/styles/console.css";
 import "../../../packages/design-system/styles/semantic.css";
 import "./shared/styles.css";
+import "./shared/controls/controls.css";
 import "./shared/table/table.css";
 import "./shared/boxes.css";
 import "./shared/screen-layout.css";

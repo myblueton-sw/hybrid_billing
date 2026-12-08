@@ -451,7 +451,7 @@ try {
         assert(
           metrics.controls.every(
             (x) =>
-              x.size === "16px" && x.radius === "0px" && x.shadow === "none",
+              x.size === "14px" && ["0px", "2px", "4px", "8px", "12px"].includes(x.radius) && /^(none|rgba\(16, 24, 40)/.test(x.shadow),
           ),
         );
         await page.screenshot({

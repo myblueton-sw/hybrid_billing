@@ -56,7 +56,7 @@
 }
 .o02-current h3 {
   margin: 0 0 var(--space-12);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .o02-form-actions {
@@ -65,7 +65,7 @@
 .o02-live .o02-id,
 .o02-live .o02-date {
   font-family: var(--hb-font-mono);
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   inline-size: min(100%, 440px);
 }
 .o02-live .o02-date {
@@ -75,7 +75,7 @@
 .o02-id-toggle {
   display: inline-flex;
   align-items: center;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   text-decoration: underline;
 }
 .o02-live .live-users.o02-open[data-wide="true"] {
@@ -94,7 +94,7 @@
   display: grid;
   gap: var(--space-4);
   inline-size: 100%;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   padding: var(--space-12) var(--space-8);
   background: none;
   border: 0;
@@ -137,7 +137,7 @@
   overflow-wrap: anywhere;
 }
 .o02-detail h3 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
   margin: 0 0 var(--space-12);
 }
@@ -258,7 +258,7 @@
   margin-block-start: var(--space-16);
 }
 .o02-confirm h3 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 @media (min-width: 1024px) {
@@ -320,7 +320,7 @@
   inline-size: auto;
   min-inline-size: 0;
   color: var(--text-body);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   margin-block-start: var(--space-4);
 }
 .o02-live .o02-id-toggle {
@@ -337,7 +337,7 @@
   justify-items: start;
   text-align: start;
   inline-size: 100%;
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   box-shadow: none;
 }
 .o02-c24 { inline-size: 24%; }
@@ -498,7 +498,7 @@
   padding: var(--space-8) var(--space-12);
   background: none;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   border-block-end: 1px solid var(--border-row);
   text-align: start;
   font: inherit;

@@ -93,7 +93,7 @@
 }
 .p03-live h3 {
   margin: 0 0 var(--space-12);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .p03-live h4 {
@@ -110,7 +110,7 @@
   color: var(--text-muted);
 }
 .p03-strong {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .p03-live .p03-strong-cell {
@@ -160,7 +160,7 @@
   margin: 0;
 }
 .p03-live .p03-install-head h3 .live-mono {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .p03-facts {
@@ -210,7 +210,7 @@
   text-underline-offset: 4px;
   display: inline-flex;
   align-items: center;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .p03-live .p03-later {
   margin-block: var(--space-4) var(--space-8);
@@ -228,21 +228,6 @@
 }
 .p03-fold summary::-webkit-details-marker {
   display: none;
-}
-.p03-fold summary::before {
-  content: "";
-  inline-size: 0;
-  block-size: 0;
-  border-block: 5px solid transparent;
-  border-inline-start: 6px solid currentColor;
-  margin-inline-end: var(--space-8);
-  flex: none;
-}
-.p03-fold[open] > summary::before {
-  transform: rotate(90deg);
-}
-[dir="rtl"] .p03-fold[open] > summary::before {
-  transform: rotate(-90deg);
 }
 .p03-fold[open] > summary {
   margin-block-end: var(--space-8);
@@ -328,7 +313,7 @@
 }
 .p03-live .p03-confirm .p03-confirm-title {
   margin: 0;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .p03-live .p03-form .live-facts,
@@ -521,7 +506,7 @@
   }
   .p03-live .live-table td.p03-first,
   .p03-live .live-table td.p03-first * {
-    font-size: var(--text-16);
+    font-size: var(--font-size-body);
     font-weight: var(--weight-strong);
   }
   .p03-live .live-table td[data-label]::before {
@@ -559,7 +544,7 @@
 }
 .p03-live .p03-lock-more .p03-lock-more-button {
   inline-size: auto;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .p03-live .p03-rows-foot {
   margin-block: var(--space-16) var(--space-24);

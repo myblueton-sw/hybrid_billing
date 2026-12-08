@@ -224,7 +224,7 @@ html[dir="rtl"] :is(td, th) :is(.cell-secondary, small, .live-sub, .pv-sub, .mut
     background: none;
     text-align: start;
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
   .table-wrap > table.row-list > tbody > tr > :is(th, [data-row-wide]),
   .table-wrap > table.row-list > tbody > tr > :only-child {

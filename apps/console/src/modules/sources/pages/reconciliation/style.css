@@ -12,7 +12,7 @@
   margin-block: 0 var(--space-12);
 }
 .reconciliation h3 {
-  font-size: var(--text-18);
+  font-size: var(--text-16);
   margin-block: 0 var(--space-12);
 }
 .reconciliation p {
@@ -25,7 +25,7 @@
   font-size: var(--text-mono-14);
 }
 .reconciliation .rec-money {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -83,7 +83,7 @@
   margin-block-end: 0;
 }
 .rec-count {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-regular);
 }
 .rec-status:empty {
@@ -113,7 +113,7 @@
   text-align: start;
   text-decoration: underline;
   text-underline-offset: 3px;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .rec-candidates [data-selected="true"] {
   font-weight: var(--weight-strong);
@@ -169,7 +169,7 @@
   .rec-candidates tr,
   .reconciliation .rec-candidates td {
     height: auto;
-    min-block-size: 44px;
+    min-block-size: var(--control-h);
     display: block;
   }
   .rec-candidates tr {
@@ -178,7 +178,7 @@
   }
   .reconciliation .rec-candidates td {
     height: auto;
-    min-block-size: 44px;
+    min-block-size: var(--control-h);
     padding: var(--space-4) 0;
     border: 0;
     white-space: normal;
@@ -204,7 +204,7 @@
 
 .reconciliation .planning-table td,
 .reconciliation .planning-table tbody th {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .reconciliation .rec-comparison thead th {
   background: var(--surface-table-head);

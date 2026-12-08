@@ -57,7 +57,7 @@
   font-weight: var(--weight-strong);
 }
 .p02-live .p02-area-withheld {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   color: var(--text-body);
   max-inline-size: 68ch;
   padding-block: var(--space-16);
@@ -68,7 +68,7 @@
   margin-block-start: var(--space-8);
 }
 .p02-live .p02-lost-access {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   color: var(--text-body);
   max-inline-size: 68ch;
 }
@@ -90,7 +90,7 @@
   padding-block-start: 0;
 }
 .p02-sub .p02-meta > :first-child {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
   color: var(--text-body);
 }
@@ -144,7 +144,7 @@
 }
 .p02-live h3 {
   margin: 0 0 var(--space-12);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .p02-live h4 {
@@ -164,7 +164,7 @@
   color: var(--text-muted);
 }
 .p02-strong {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .p02-tag {
@@ -264,12 +264,12 @@
 }
 .p02-install-name,
 .p02-install-name * {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .p02-install-version,
 .p02-install-version * {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .p02-install-facts,
 .p02-sub-facts {
@@ -306,21 +306,6 @@
 }
 .p02-fold > summary::-webkit-details-marker {
   display: none;
-}
-.p02-fold > summary::before {
-  content: "";
-  inline-size: 0;
-  block-size: 0;
-  border-block: 5px solid transparent;
-  border-inline-start: 6px solid currentColor;
-  margin-inline-end: var(--space-8);
-  flex: none;
-}
-.p02-fold[open] > summary::before {
-  transform: rotate(90deg);
-}
-[dir="rtl"] .p02-fold[open] > summary::before {
-  transform: rotate(-90deg);
 }
 .p02-fold[open] > summary {
   margin-block-end: var(--space-8);
@@ -394,7 +379,7 @@
   min-inline-size: 0;
 }
 .p02-choices legend {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
   padding: 0;
   margin-block-end: var(--space-4);
@@ -408,7 +393,7 @@
   justify-content: flex-start;
   text-align: start;
   gap: var(--space-12);
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   padding-block: var(--space-4);
 }
 .p02-live .p02-choice input {
@@ -638,7 +623,7 @@
   }
   .p02-live .live-table td.p02-first,
   .p02-live .live-table td.p02-first * {
-    font-size: var(--text-16);
+    font-size: var(--font-size-body);
     font-weight: var(--weight-strong);
   }
   .p02-live .live-table td[data-label]::before {
@@ -673,7 +658,7 @@
 }
 .p02-live .p02-history-more .p02-history-more-button {
   inline-size: auto;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .p02-live .p02-form-title,
 .p02-live .p02-confirm h3 {

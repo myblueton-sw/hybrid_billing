@@ -6,7 +6,7 @@
 }
 .approval-card-title {
   margin: 0;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .approval-card-facts {

@@ -7,9 +7,9 @@
 .section-rule > :is(h2, header > h2):first-child,
 .section-rule > header:first-child h2 {
   margin-block: 0 var(--space-12);
-  font-size: var(--text-18);
+  font-size: var(--text-16);
   font-weight: var(--weight-strong);
-  line-height: var(--text-18-lh);
+  line-height: var(--text-16-lh);
 }
 .box-panel,
 .panel,
@@ -18,7 +18,7 @@
   padding: var(--space-16);
   background: none;
   border: 1px solid var(--border-container);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
 }
 :is(.box-panel, .panel, .ops-panel, .ir-actions, .approval-card) :is(.box-panel, .panel, .ops-panel, .ir-actions, .approval-card) {
   padding: 0;

@@ -10,6 +10,8 @@ sources:
   - resource: ../../../packages/design-system/styles/tokens.css
   - resource: ../../../packages/design-system/styles/console.css
   - resource: ../../../packages/design-system/styles/semantic.css
+  - resource: ../../../packages/design-system/styles/visual.css
+  - resource: ../../../apps/console/src/shared/visual.css
   - resource: ../../../apps/console/src/shared/styles.css
   - resource: ../../../apps/console/src/shared/style-tokens.test.ts
   - resource: ../../../apps/console/src/shared/style-token-baseline.ts
@@ -508,3 +510,54 @@ These were run in `apps/console` on `feat/HYB-488-shell`, on macOS with Node 22:
 - ui-designer review of 2d101540 and 92e1de64: PASS WITH CONDITIONS. The correction commit addresses the portal header below 1024px, the Search menu button, the sidebar landmark, the developer entry and the Navigation and Signed in as labels.
 - Correction check: headless Chromium on Vite port 8847, `#/portal/overview` in EN, KO and AR at 390, 768, 1023 and 1440px. The header was 56px at 768px and wider (101px at 390px, with the environment row). The logo kept 155px (135px below 768px, the existing narrow rule). There was no overlap, no horizontal overflow and no page error. Below 1024px the account menu listed My work and notifications, Background jobs, Contribution and support and My security. `menu-draft-qa.mjs` shell checks passed again.
 - Technical-writing review of the Korean and Arabic drafts is pending.
+
+## Visual system (2026-12-08)
+
+The owner rejected the austere archive look on 2026-12-08 and decided that the console must visibly look like an enterprise cloud console. That decision overrides the archive rules of zero radius, no shadows, weights 400/600 only and square chips. The binding rules that remain (logo geometry, local IBM Plex, no source comments, at most 1,500 lines per file, no decorative coloured borders or accent edge strips, full viewport width, WCAG 2.2 AA, EN/KO/AR with RTL) are listed in [design-system.md](../../design-system.md#binding-rules). The ui-designer spec values were applied as given except one contrast correction: the top-bar search border `#50657b` measured 2.68:1 against the bar, so it is `#5a7088` (3.15:1).
+
+### References
+
+- Cloudscape Design System (AWS): foundations for colour, typography and spacing, and the app layout, top navigation, side navigation, container, header, table, key-value pairs, status indicator, flashbar, alert, breadcrumb group, tabs and button components. <https://cloudscape.design/>
+- Fluent 2 (Microsoft): elevation, shapes, colour and typography. <https://fluent2.microsoft.design/>
+
+No asset, icon, logo or code from either system is used. The status, menu and search icons are drawn in-house in the supplied 24-grid, 1.75-stroke line style.
+
+### Adopted
+
+- A dark navy 48 px top bar with the reverse lockup, a centred menu search and ghost utility buttons; a white 240 px side navigation with group labels and a tinted current item; a grey canvas with white containers (8 px radius, hairline border, light elevation).
+- 4 px radius on controls, 14/20 body and control text, 32 px controls under a fine pointer (44 px under a coarse pointer), 600-weight button labels, weight 700 for page titles and KPI values.
+- An interactive blue for primary buttons, links, focus and the current navigation item; neutral 2 px underline for the selected tab; tinted alerts without borders; status badges on tinted pairs; supplied-chevron selects and disclosures.
+- Below 1024 px an overlay navigation drawer with focus moved to the search on open and Escape, scrim or close returning focus to the toggle.
+- A centred sign-in card with full-width primary submit and full-width demo-account buttons.
+
+### Rejected
+
+- A blue selected-tab indicator (the tab underline stays neutral).
+- Coloured alert borders and left edge strips; a left indicator bar on the current navigation item.
+- Pill-shaped buttons.
+- Vendor icons, logos, fonts or component code.
+
+### Implementation
+
+- Tokens: `packages/design-system/styles/visual.css`, loaded after `semantic.css`; it redefines the semantic and the used archive role tokens, so `tokens.css` stays byte-identical.
+- Global restyle: base element rules in `apps/console/src/shared/styles.css`, the Button and Field primitives in `shared/controls/controls.css`, and component overrides in `shared/visual.css`, loaded last. A sweep replaced fixed 44 px control heights with `var(--control-h)`, `border-radius: 0` with `var(--radius-sm)`, 16 px body text with the body token, 18 px section headings with 16 px, ink borders with the control border, and removed CSS-triangle summary markers in four module files.
+- Shell: `app/ServiceHeader.tsx`, `app/App.tsx` and `app/service-shell.css`. The sidebar menu search was removed in favour of the top-bar search (root decision); below 1024 px the same search moves into the drawer.
+- Sign-in: `service/Service.tsx` and `service/service.css`.
+- Guards: `style-tokens.test.ts` allows `var(--radius-*)`, `var(--elev-1|2|3)`, weight 700 and the 15 and 28 px text tokens; `contrast.test.ts` reads `visual.css` and checks the top bar, canvas and control-boundary pairs; the debt baseline shrank where references were removed. Playwright QA scripts that asserted zero radius, no shadow, 16 px control text or a 56 px header now assert the token radii, the elevation shadows, 14 px and 48 px; they were not run.
+
+### Design review corrections (2026-12-08)
+
+The ui-designer review of the first visual-system commit found two blocking amount-visibility defects and seven layout findings; all were corrected in one pass.
+
+- Amounts: the home money KPI no longer scrolls inside its card; it is 24/32 700 tabular and wraps between currency and value. Provider names in the provider table are at least 12 ch and wrap; exact amounts never break mid-number. Below 480 px the account and source-detail cards use two equal columns and give each amount a full-width row.
+- Demo data: the control is an info alert at the top of the content area with normal buttons; its steps list is a popover with the medium radius and the second elevation.
+- Containers: users, source data and billing runs show each section as its own container with a 16/24 600 heading; the billing-runs vertical divider and the connections dividers that stopped at the prose measure were removed. With a selection at 1280 px and wider, users is 2fr/1fr with the detail in a sticky side container. The users workspace line is a key-value item and the search input is at most 360 px.
+- Toolbar and navigation: the home "Reset scope" and "Refresh query" actions are normal buttons grouped at the toolbar's inline end; side-navigation group headers are 14/20 600 body text; the language selector no longer reserves empty space before its chevron.
+- Guards: `contrast.test.ts` pins the top-bar values (`#ffffff` and `#b6c2cf` on `#0f2236`, the top-bar focus colour on brand 900), the interactive tint pair and the control border on white, and records disabled text as exempt. The shared override layer no longer uses `!important`; it raises specificity instead, because a cascade layer would lose to the unlayered module styles it must override.
+
+### Residuals
+
+- Screens other than home, users, source data, billing runs and connections keep their own inner layouts: inner sections still use divider rules inside the one content container, several module headings stay 20 px, and some module-specific controls keep local sizes. The home KPI row is not yet 4/2/1 columns.
+- Very long exact amounts can still make the narrow home provider table scroll horizontally below about 1300 px; the values never wrap mid-number and are never rounded.
+- The flashbar, drawer (400 px), key-value and status-indicator components are specified but not yet built as shared components.
+- Owner screen acceptance, native-language review and coarse-pointer and screen-reader checks are pending.

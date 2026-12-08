@@ -30,8 +30,8 @@
   border: 1px solid var(--border-input);
   background: var(--surface-base);
   color: var(--text-body);
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   font-weight: var(--weight-regular);
   text-decoration: none;
   white-space: nowrap;
@@ -44,8 +44,8 @@
   color: var(--text-body);
 }
 .design-review dialog :is(button, label) {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
 }
 .design-review dialog details {
   margin-block-end: var(--space-12);

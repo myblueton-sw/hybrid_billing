@@ -16,8 +16,8 @@
 @container (max-width: 639px) { .b09-results[data-selected="true"] .b09-results-list, .b09-results[data-selected="false"] .b09-results-detail { display: none; } .b09-results-back { display: inline-block; } .b09-results dl > div { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); } }
 
 .b09-results-detail > section { padding-block-start: var(--space-16); }
-.b09-results-detail h4 { margin-block: 0 var(--space-12); font-size: var(--text-16); }
-.b09-results-detail > h3 { font-size: var(--text-18); font-weight: var(--weight-strong); }
+.b09-results-detail h4 { margin-block: 0 var(--space-12); font-size: var(--font-size-body); }
+.b09-results-detail > h3 { font-size: var(--text-16); font-weight: var(--weight-strong); }
 .b09-results-back { margin-block-end: var(--space-16); }
 .b09-results dd small { display: block; font-size: var(--text-13); }
 
@@ -44,7 +44,7 @@
 .b09-result-attempts article > * { margin-block: var(--space-4); min-inline-size: 0; }
 .b09-result-attempts article > h4 { grid-row: span 2; }
 .b09-result-inspection > h4:not(:first-child) { border-block-start: 1px solid var(--border-section); margin-block-start: var(--space-32); padding-block-start: var(--space-16); }
-.b09-result-inspection h5, .b09-result-review h5 { font-size: var(--text-16); font-weight: var(--weight-strong); margin-block: var(--space-24) var(--space-8); }
+.b09-result-inspection h5, .b09-result-review h5 { font-size: var(--font-size-body); font-weight: var(--weight-strong); margin-block: var(--space-24) var(--space-8); }
 .b09-results bdi.b09-prose { font-family: inherit; }
 .b09-result-entry-toggle { margin-block-end: var(--space-24); }
 .b09-result-form label { font-size: var(--text-14); font-weight: var(--weight-strong); }
@@ -66,4 +66,4 @@
 .b09-result-blocked { margin-block-start: var(--space-12); }
 .b09-result-inspection details { margin-block: var(--space-16) 0; }
 .b09-result-inspection details dl { margin-block-start: var(--space-8); }
-.b09-result-effect { font-weight: var(--weight-strong); font-size: var(--text-18); }
+.b09-result-effect { font-weight: var(--weight-strong); font-size: var(--text-16); }

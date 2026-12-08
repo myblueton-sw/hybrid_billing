@@ -3,11 +3,11 @@
   font-size: var(--text-14);
 }
 .planning-main h2 {
-  font-size: var(--text-18);
-  line-height: var(--text-18-lh);
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
 }
 .planning-main h3 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .planning-scope {
   border-block: 1px solid var(--border-divider);
@@ -102,7 +102,7 @@
 .planning-table th,
 .planning-table td {
   font-size: var(--text-14);
-  height: 44px;
+  height: var(--control-h);
   padding: var(--space-8) var(--space-12);
 }
 .planning-table tbody th {
@@ -292,7 +292,7 @@
   inline-size: 100%;
   min-block-size: 120px;
   margin-block: var(--space-8);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .planning-conversation article {
   padding-block: var(--space-16);
@@ -321,7 +321,7 @@
   white-space: normal;
 }
 .planning-directory strong {
-  font-size: var(--text-18);
+  font-size: var(--text-16);
 }
 .planning-directory small,
 .planning-directory span {
@@ -362,7 +362,7 @@
   .planning-controls select {
     max-inline-size: 100%;
     inline-size: 100%;
-    font-size: var(--text-16);
+    font-size: var(--font-size-body);
   }
   .planning-controls > span {
     margin: 0;
@@ -389,7 +389,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .planning-field-grid input {
-    font-size: var(--text-16);
+    font-size: var(--font-size-body);
   }
   .planning-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -474,7 +474,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .planning-facts strong {
-    font-size: var(--text-18);
+    font-size: var(--text-16);
     overflow-wrap: anywhere;
   }
 }

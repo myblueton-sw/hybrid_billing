@@ -70,7 +70,7 @@
   margin-top: 0;
 }
 .setup-content .panel > h2 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .setup-content > .setup-draft {
   margin: 0 0 var(--space-8);
@@ -91,7 +91,7 @@
   color: var(--text-body);
   font-size: var(--ui-size);
   font-weight: var(--weight-regular);
-  line-height: var(--text-16-lh);
+  line-height: var(--line-height-body);
 }
 .setup-check input {
   width: 18px;
@@ -159,8 +159,8 @@
   white-space: normal;
 }
 .stat .setup-stat-value {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
 }
 .scenario [aria-pressed="true"] {
   background: var(--c-hover);

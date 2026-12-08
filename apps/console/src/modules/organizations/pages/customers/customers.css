@@ -38,8 +38,8 @@
 }
 .cust-form h3 {
   margin: 0 0 var(--space-16);
-  font-size: var(--text-18);
-  line-height: var(--text-18-lh);
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
   font-weight: var(--weight-strong);
 }
 .cust-form .service-field,

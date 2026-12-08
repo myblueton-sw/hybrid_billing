@@ -62,13 +62,13 @@
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 16ch 28ch;
   align-items: center;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   border-block-end: 1px solid var(--border-row);
 }
 .o01-toggle,
 .o01-toggle-space {
   inline-size: 44px;
-  block-size: 44px;
+  block-size: var(--control-h);
 }
 .o01-toggle {
   background: none;
@@ -98,7 +98,7 @@
   margin-block-start: var(--space-24);
 }
 .o01-plain li {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -174,10 +174,10 @@
 .o01-live .o01-row .o01-toggle {
   border: 0;
   background: none;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   padding: 0;
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
 }
 .o01-live .o01-row .o01-name {
   justify-self: start;
@@ -238,7 +238,7 @@
   border-block-end: 1px solid var(--border-row);
 }
 .o01-filters h2 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
   margin-block: 0 var(--space-12);
 }
@@ -278,7 +278,7 @@
   align-items: stretch;
 }
 .o01-field-ua {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   display: inline-flex;
   align-items: center;
   gap: var(--space-8);
@@ -308,7 +308,7 @@
 }
 .o01-member-chosen {
   margin: 0;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -337,11 +337,11 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-8);
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   padding-block: 0;
   padding-inline: var(--space-12) var(--space-8);
   border: 1px solid var(--border-control);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   background: var(--surface-table-head);
   color: var(--text-body);
   font: inherit;
@@ -365,7 +365,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-8);
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   padding: 0;
   border: 0;
   background: none;
@@ -409,7 +409,7 @@
 }
 .o01-live .o01-more .o01-more-button {
   inline-size: auto;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .o01-filtered-empty p {
   margin-block: 0 var(--space-8);
@@ -542,7 +542,7 @@
   align-items: center;
   justify-content: center;
   inline-size: auto;
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   text-decoration: none;
   color: var(--text-body);
   background: transparent;
@@ -580,7 +580,7 @@
   box-sizing: border-box;
 }
 .o01-draft input:not([type="radio"]):not([type="checkbox"]) {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .o01-draft textarea {
   font-family: var(--hb-font-mono);
@@ -589,7 +589,7 @@
 .o01-draft .live-buttons a,
 .o01-live .o01-bar-action {
   inline-size: auto;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .o01-draft-members,
 .o01-draft-results {
@@ -603,7 +603,7 @@
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: var(--space-4) var(--space-12);
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   padding-block: var(--space-4);
   border-block-end: 1px solid var(--border-row);
 }
@@ -654,7 +654,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-8) var(--space-16);
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .o01-selcount,
 .o01-selnote {
@@ -679,7 +679,7 @@
   place-items: center;
   gap: var(--space-8);
   min-inline-size: 44px;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   cursor: pointer;
 }
 .o01-check-box {
@@ -699,7 +699,7 @@
   flex-wrap: nowrap;
 }
 .o01-group-mode label {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .o01-planref {
   white-space: nowrap;
@@ -756,7 +756,7 @@
 .o01-live #o01-return-draft,
 .o01-draft-members .service-button-link,
 .o01-draft .service-button-link {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .o01-draft-rows {
   list-style: none;

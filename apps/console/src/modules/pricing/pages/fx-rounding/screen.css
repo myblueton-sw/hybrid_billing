@@ -2,8 +2,8 @@
   width: 100%;
   min-width: 0;
   font-family: var(--font-body);
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   color: var(--text-body);
   display: flex;
   flex-direction: column;
@@ -16,9 +16,9 @@
   margin: 0 0 var(--space-16);
 }
 .planning-main .b05-screen h3 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
-  line-height: var(--text-16-lh);
+  line-height: var(--line-height-body);
   margin: 0 0 var(--space-12);
 }
 .b05-screen p {
@@ -45,12 +45,12 @@
 }
 .b05-screen button {
   font: inherit;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   padding: var(--space-8) var(--space-12);
   background: var(--surface-page);
   color: var(--text-body);
   border: 1px solid var(--border-control);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   box-shadow: none;
   cursor: pointer;
 }
@@ -81,15 +81,15 @@
   :is(input:not([type="radio"]):not([type="checkbox"]), select, textarea) {
   width: 100%;
   min-width: 0;
-  min-height: 44px;
+  min-height: var(--control-h);
   padding: var(--space-8) var(--space-8);
   font-family: inherit;
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   color: var(--text-body);
   background: var(--surface-page);
   border: 1px solid var(--border-control);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   box-shadow: none;
 }
 .b05-screen
@@ -194,9 +194,9 @@
 }
 .b05-screen legend {
   float: inline-start;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
-  line-height: var(--text-16-lh);
+  line-height: var(--line-height-body);
   padding: 0;
   width: 100%;
   margin-block-end: var(--space-16);
@@ -246,8 +246,8 @@
   display: flex;
   align-items: start;
   gap: var(--space-8);
-  min-height: 44px;
-  font-size: var(--text-16);
+  min-height: var(--control-h);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-regular);
   cursor: pointer;
 }
@@ -296,7 +296,7 @@
 .b05-screen table:not(.row-list) {
   border-collapse: collapse;
   width: 100%;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .b05-screen table:not(.row-list) :is(th, td) {
   padding: var(--space-12) var(--space-8);
@@ -329,7 +329,7 @@
   padding-inline: var(--space-8);
   white-space: normal;
   font-size: var(--text-14);
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .b05-screen .b05-source-table tr[data-evidence-open="true"] > :is(td, th) {
   border-block-end: 0;

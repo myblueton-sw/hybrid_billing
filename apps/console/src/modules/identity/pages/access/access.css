@@ -24,7 +24,7 @@
 .remaining-security .access-record h3,
 .remaining-security .access-impact-list h3,
 .remaining-security .access-cleanup h4 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
   margin: 0;
 }
@@ -235,7 +235,7 @@
     line-height: 20px;
   }
   .remaining-security .access-permissions td.live-user {
-    font-size: var(--text-16);
+    font-size: var(--font-size-body);
     font-weight: var(--weight-strong);
     padding-block-end: var(--space-8);
   }
@@ -323,7 +323,7 @@
   overflow-wrap: anywhere;
 }
 .remaining-security .person-login {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .remaining-security .person-name-chosen .person-login {
   font-weight: var(--weight-strong);
@@ -336,12 +336,12 @@
 .remaining-security .person-toggle {
   display: inline-flex;
   align-items: center;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   inline-size: fit-content;
   padding: 0;
   border: 0;
   background: none;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   text-decoration: underline;
   color: inherit;
 }
@@ -360,7 +360,7 @@
   appearance: none;
 }
 .remaining-security .person-search-button {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .remaining-security .person-status {
   margin-block: var(--space-8) var(--space-4);
@@ -388,7 +388,7 @@
   min-inline-size: 0;
   white-space: normal;
   overflow-wrap: anywhere;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   padding: var(--space-8) var(--space-12);
   border: 0;
   background: none;
@@ -425,7 +425,7 @@
   flex-basis: 100%;
 }
 .remaining-security .person-id:first-child {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   color: inherit;
 }
 .remaining-security [data-catalog-none] {
@@ -441,7 +441,7 @@
 }
 .live-panel[data-closable] > .live-step > h2:first-child {
   padding-inline-end: 112px;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .access-request-section > .live-note {
   margin-block-start: var(--space-8);

@@ -1,7 +1,7 @@
 .authority-areas>p{margin:0 0 var(--space-8);font-size:var(--text-14);line-height:var(--text-14-lh);font-weight:var(--weight-strong);color:var(--text-muted)}
 .authority-refusal p{margin:0;max-inline-size:44rem;color:var(--text-body)}
 .authority-areas ul{display:flex;flex-wrap:wrap;gap:var(--space-4);list-style:none;margin:0 0 var(--space-24);padding:0;border-block-end:1px solid var(--border-divider)}
-.authority-areas a{display:inline-grid;align-items:center;min-height:44px;padding-inline:var(--space-12);font-size:var(--text-16);line-height:var(--text-16-lh);white-space:nowrap}
+.authority-areas a{display:inline-grid;align-items:center;min-height:var(--control-h);padding-inline:var(--space-12);font-size:var(--font-size-body);line-height:var(--line-height-body);white-space:nowrap}
 .authority-areas a>span,.authority-areas a::after{grid-area:1/1}
 .authority-areas a::after{content:attr(data-label);font-weight:var(--weight-strong);visibility:hidden;height:0;overflow:hidden}
 .authority-areas a[aria-current]{background:var(--surface-active);color:var(--text-body);font-weight:var(--weight-strong);text-decoration:none}

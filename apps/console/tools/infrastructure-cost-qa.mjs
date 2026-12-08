@@ -709,8 +709,8 @@ try {
       assert.ok(
         edges.every(
           (edge) =>
-            edge.radius === "0px" &&
-            edge.shadow === "none" &&
+            ["0px", "2px", "4px", "8px", "12px"].includes(edge.radius) &&
+            /^(none|rgba\(16, 24, 40)/.test(edge.shadow) &&
             edge.spread <= 32,
         ),
       );

@@ -166,7 +166,7 @@ async function layout(page, locale) {
     !m.styles.some((x) => x.size < (x.tag === "H2" ? 20 : 16)),
     JSON.stringify(m.styles.filter((x) => x.size < (x.tag === "H2" ? 20 : 16))),
   );
-  assert(!m.styles.some((x) => x.radius !== "0px" || x.shadow !== "none"));
+  assert(!m.styles.some((x) => !["0px", "2px", "4px", "8px", "12px"].includes(x.radius) || !/^(none|rgba\(16, 24, 40)/.test(x.shadow)));
   assert.deepEqual(m.borders, []);
 }
 (async () => {

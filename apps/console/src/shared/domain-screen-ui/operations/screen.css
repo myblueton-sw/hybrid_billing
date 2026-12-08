@@ -1,6 +1,6 @@
 .ops-screen {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   min-inline-size: 0;
   inline-size: 100%;
 }
@@ -14,7 +14,7 @@
   font-weight: var(--weight-strong);
 }
 .planning-main .ops-screen h3 {
-  font-size: var(--text-18);
+  font-size: var(--text-16);
   margin: 0 0 var(--space-12);
 }
 .ops-screen p {
@@ -63,7 +63,7 @@
   color: var(--text-muted);
 }
 .ops-facts dd {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   margin: var(--space-4) 0 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -77,7 +77,7 @@
   display: grid;
   align-content: start;
   gap: var(--space-8);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   min-inline-size: 0;
 }
 .ops-form label:has(textarea) {
@@ -88,10 +88,10 @@
 .ops-screen textarea {
   inline-size: 100%;
   min-inline-size: 0;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   padding: var(--space-8) var(--space-12);
   border: 1px solid var(--border-input);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   background: var(--surface-base);
   font: inherit;
   color: var(--text-body);
@@ -131,7 +131,7 @@
 .ops-table table {
   inline-size: 100%;
   border-collapse: collapse;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .ops-table caption {
   text-align: start;
@@ -216,13 +216,13 @@
 }
 .ops-radio legend {
   margin-block-end: var(--space-12);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .ops-radio label {
   display: flex;
   gap: var(--space-12);
   align-items: center;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .ops-radio input {
   inline-size: 20px;

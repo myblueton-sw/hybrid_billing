@@ -51,8 +51,8 @@
 }
 .focus-analysis {
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  gap: var(--space-24);
+  grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+  gap: var(--container-gap);
 }
 .focus-trend header p {
   max-inline-size: 48ch;
@@ -216,17 +216,26 @@
 }
 .focus-providers .focus-table table {
   min-inline-size: 0;
-  table-layout: fixed;
-}
-.focus-providers .focus-table th:first-child {
-  inline-size: 32%;
-}
-.focus-providers .focus-table th:last-child {
-  inline-size: 13%;
+  table-layout: auto;
 }
 .focus-providers .focus-table :is(th, td) {
-  padding-inline: var(--space-8);
+  padding-inline: var(--space-4);
+}
+.focus-providers .focus-table :is(th, td):first-child {
+  padding-inline-start: var(--space-8);
+}
+.focus-providers .focus-table :is(th, td):first-child {
+  inline-size: 12ch;
+  min-inline-size: 12ch;
   overflow-wrap: anywhere;
+  white-space: normal;
+}
+.focus-providers .focus-table td:not(:last-child) {
+  white-space: normal;
+}
+.focus-providers .focus-table td .focus-exact,
+.focus-providers .focus-table td:last-child {
+  white-space: nowrap;
 }
 @media (max-width: 767px) {
   .focus-month {
@@ -311,6 +320,36 @@
     text-align: start;
   }
 }
+@media (max-width: 480px) {
+  .focus-overview .table-wrap > table.focus-account-rows > tbody > tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "account account"
+      "money money"
+      "provider count"
+      "sub sub"
+      "tenant tenant";
+  }
+  .focus-overview .table-wrap > table.focus-source-rows > tbody > tr:not([data-row-detail]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "month provider"
+      "billed billed"
+      "effective effective"
+      "account account"
+      "evidence evidence";
+  }
+  .focus-overview table.row-list [data-cell] {
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+  .focus-overview table.row-list :is([data-cell="money"], [data-cell="count"], [data-cell="billed"], [data-cell="effective"]) {
+    text-align: start;
+  }
+  .focus-overview table.row-list [data-cell] :is(.focus-exact, .source-value > bdi) {
+    white-space: nowrap;
+  }
+}
 @media (max-width: 359px) {
   .focus-overview .table-wrap > table.focus-account-rows > tbody > tr {
     grid-template-columns: minmax(0, 1fr);
@@ -371,13 +410,20 @@
 }
 .overview-dashboard.unified-overview .focus-providers .focus-table button {
   min-block-size: var(--control-h-compact);
+  min-inline-size: 0;
+  max-inline-size: 100%;
   padding-block: var(--space-4);
+  padding-inline: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
 }
 .focus-exact {
   white-space: nowrap;
 }
-.focus-money {
-  overflow-x: auto;
+.focus-money .focus-exact {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .focus-basis legend {
   float: inline-start;
@@ -419,8 +465,8 @@
   color: var(--text-muted);
 }
 .focus-sum-none {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   font-weight: var(--weight-strong);
   color: var(--text-body);
 }

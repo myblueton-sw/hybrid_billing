@@ -16,7 +16,7 @@
   gap: var(--space-8);
   padding: var(--space-12) var(--space-16);
   border: 1px solid var(--border-control);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   background: var(--surface-page);
 }
 .totals-range :is(h2, h3, h4, h5) {

@@ -29,8 +29,7 @@
   margin: 0;
 }
 .cloud-notice {
-  padding: var(--space-12) 0;
-  border-block: 1px solid var(--border-divider);
+  padding: 0;
   color: var(--text-body);
 }
 .cloud-note,
@@ -51,7 +50,7 @@
 .cloud-actions > a {
   display: inline-flex;
   align-items: center;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .cloud-primary-link {
   min-inline-size: 120px;
@@ -75,10 +74,10 @@
 .cloud-actions > button,
 .cloud-bar > button {
   min-inline-size: 120px;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .cloud-copy {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   min-inline-size: 44px;
 }
 @media (pointer: fine) {
@@ -97,7 +96,7 @@
   min-inline-size: 0;
 }
 .cloud-panel-close {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   margin-inline-start: auto;
 }
 .cloud-settings .cloud-mono {
@@ -149,6 +148,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-12);
+  margin-block-start: var(--space-8);
 }
 .cloud-empty {
   padding-block: var(--space-16);
@@ -208,13 +208,13 @@
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-12);
   align-items: start;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   padding-block: var(--space-12);
   border-block-end: 1px solid var(--border-divider);
 }
 .cloud-option label {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
 }
 .cloud-option[data-selected] label {
   font-weight: var(--weight-strong);
@@ -255,7 +255,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-12);
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   margin-block-start: var(--space-24);
   padding-block: var(--space-8);
   background: var(--surface-base);
@@ -265,7 +265,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .cloud-bar-status {
   color: var(--text-muted);
@@ -304,7 +304,7 @@
     gap: var(--space-32);
   }
   .cloud-wiz-main > h2 {
-    font-size: var(--text-18);
+    font-size: var(--text-16);
     line-height: 24px;
     font-weight: var(--weight-strong);
   }

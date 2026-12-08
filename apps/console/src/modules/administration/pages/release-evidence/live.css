@@ -167,7 +167,7 @@
 }
 .p05-live h3 {
   margin: 0 0 var(--space-12);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .p05-live h4 {
@@ -207,7 +207,7 @@
 .p05-close {
   display: inline-flex;
   align-items: flex-start;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   padding-block-start: var(--space-8);
   box-sizing: border-box;
   text-decoration: underline;
@@ -448,7 +448,7 @@
   font-weight: var(--weight-strong);
 }
 .p05-live .p05-detail-title .live-mono {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .p05-live .p05-detail-sub {
@@ -632,7 +632,7 @@
   margin: 0 0 var(--space-12);
 }
 .p05-strip dd {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .p05-profile {
@@ -650,7 +650,7 @@
   margin: 0;
 }
 .p05-live .p05-head h3 .live-mono {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .p05-profile-grid {
@@ -699,7 +699,7 @@
 }
 .p05-live .p05-proposal-n {
   margin: 0 0 var(--space-4);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .p05-state {
   margin-block-end: var(--space-4);
@@ -749,7 +749,7 @@
 .p05-form .p05-select-field select {
   inline-size: 100%;
   max-inline-size: 440px;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .p05-form .service-hint {
   margin-block: var(--space-4);
@@ -758,7 +758,7 @@
 }
 .p05-live .p05-confirm .p05-confirm-title {
   margin: 0;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .p05-live .p05-confirm .live-facts,
@@ -790,7 +790,7 @@
   flex-wrap: wrap;
 }
 .p05-live .live-secondary {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   padding-inline: var(--space-16);
 }
 .p05-live .p05-detail-title:focus:not(:focus-visible),
@@ -970,7 +970,7 @@
     text-align: start;
   }
   .p05-live .live-table .p05-table:not(.p05-reduced):not(.p05-small-reg) td.p05-first {
-    font-size: var(--text-16);
+    font-size: var(--font-size-body);
   }
   .p05-live .live-table .p05-table:not(.p05-reduced):not(.p05-small-reg) td[data-label]::before {
     content: attr(data-label);
@@ -1023,7 +1023,7 @@
     text-align: start;
   }
   .p05-live .live-table .p05-table.p05-small-reg td.p05-first {
-    font-size: var(--text-16);
+    font-size: var(--font-size-body);
   }
   .p05-live .live-table .p05-table.p05-small-reg td[data-label]::before {
     content: attr(data-label);
@@ -1107,7 +1107,7 @@
 }
 .p05-live .p05-req-more .p05-req-more-button {
   inline-size: auto;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .p05-live .p05-req-count {
   margin-block-start: var(--space-12);
@@ -1143,14 +1143,14 @@
   appearance: none;
 }
 .p05-form .p05-replacement-search-button {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .p05-form .p05-replacement-failed {
   margin-block-start: var(--space-8);
 }
 .p05-form .p05-replacement-failed p {
   margin: 0 0 var(--space-8);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .p05-live .p05-replacement-detail {
   margin-block: var(--space-4) 0;

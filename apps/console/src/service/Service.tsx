@@ -35,10 +35,18 @@ function Frame({ locale: l, children, onLocale }: { locale: Locale; children: Re
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>
         {c.skip(l)}
       </a>
-      <header className="entry-header">
-        <a className="brand" dir="ltr" href={serviceUrl("signin", l)}>
+      <Notice locale={l} />
+      <main id="main" className="service-main" tabIndex={-1}>
+        <a className="brand service-brand" dir="ltr" href={serviceUrl("signin", l)}>
           <img className="brand-logo" src={logo} width="155" height="32" alt="Hybrid Billing" />
         </a>
+        {children}
+      </main>
+      <footer className="entry-footer service-footer">
+        <span className="service-footer-group">
+          <a href={serviceUrl("help", l)}>{c.helpSignIn(l)}</a>
+          <a href={serviceUrl("signin", l)}>{c.signIn(l)}</a>
+        </span>
         <HeaderSelect
           label={c.language(l)}
           value={l}
@@ -49,20 +57,6 @@ function Frame({ locale: l, children, onLocale }: { locale: Locale; children: Re
           ]}
           onChange={(v) => onLocale(v as Locale)}
         />
-      </header>
-      <Notice locale={l} />
-      <main id="main" className="service-main" tabIndex={-1}>
-        {children}
-      </main>
-      <footer className="entry-footer service-footer">
-        <span className="service-footer-group">
-          <span className="entry-footer-brand">Hybrid Billing</span>
-          <span className="entry-environment">{c.prelaunch(l)}</span>
-        </span>
-        <span className="service-footer-group">
-          <a href={serviceUrl("signin", l)}>{c.signIn(l)}</a>
-          <a href={serviceUrl("help", l)}>{c.helpSignIn(l)}</a>
-        </span>
       </footer>
     </div>
   );
@@ -219,8 +213,8 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
   };
   const error = (f: string) => problems.find((p) => p.field === f)?.message;
   return (
-    <div className="service-columns">
-      <section className="service-task">
+    <div className="service-columns service-signin">
+      <section className="service-task service-card">
         {notice}
         {status === "signed-out" && <p className="service-status" role="status">{c.signedOut(l)}</p>}
         {status === "ended" && <p className="service-status" role="status">{c.ended(l)}</p>}
@@ -228,20 +222,6 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
         <p className="service-lead">{c.lead(l)}</p>
         {(problems.length > 0 || message) && (
           <Summary locale={l} title={message || c.check(l)} problems={problems} focusKey={tick} />
-        )}
-        {preview && <button type="button" className="service-secondary" disabled={busy} onClick={fillPreview}>{c.fillLocalSample(l)}</button>}
-        {demo && (
-          <section className="service-demo" aria-labelledby="signin-demo-title">
-            <h2 id="signin-demo-title">{c.demoAccounts(l)}</h2>
-            <p className="service-hint">{c.demoAccountsHint(l)}</p>
-            <div className="service-demo-accounts">
-              {demo.accounts.map((a) => (
-                <button key={a.login} type="button" className="service-secondary" disabled={busy} onClick={() => signInDemo(a.login, a.password)}>
-                  {c.signInAsDemo(l)} <bdi dir="ltr">{a.login}</bdi>
-                </button>
-              ))}
-            </div>
-          </section>
         )}
         <form noValidate onSubmit={submit} aria-busy={busy}>
           <TextField locale={l} id="signin-workspace" label={c.workspace(l)} value={workspace} onChange={setWorkspace} autoComplete="off" error={error("signin-workspace")} />
@@ -251,7 +231,21 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
             {busy ? c.signingIn(l) : c.signIn(l)}
           </button>
         </form>
-        <a className="service-secondary" href={serviceUrl("help", l)}>{c.cantSignIn(l)}</a>
+        <a className="service-secondary service-cant" href={serviceUrl("help", l)}>{c.cantSignIn(l)}</a>
+        {(demo || preview) && (
+          <section className="service-demo" aria-labelledby={demo ? "signin-demo-title" : undefined}>
+            {demo && <h2 id="signin-demo-title">{c.demoAccounts(l)}</h2>}
+            {demo && <p className="service-hint">{c.demoAccountsHint(l)}</p>}
+            <div className="service-demo-accounts">
+              {demo?.accounts.map((a) => (
+                <button key={a.login} type="button" className="service-secondary" disabled={busy} onClick={() => signInDemo(a.login, a.password)}>
+                  {c.signInAsDemo(l)} <bdi dir="ltr">{a.login}</bdi>
+                </button>
+              ))}
+              {preview && <button type="button" className="service-secondary" disabled={busy} onClick={fillPreview}>{c.fillLocalSample(l)}</button>}
+            </div>
+          </section>
+        )}
       </section>
       <aside className="service-help">
         <h2>{c.helpTitle(l)}</h2>

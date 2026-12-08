@@ -74,8 +74,8 @@ const consoleCss = walk(src, /\.css$/).sort();
 const all = consoleCss.flatMap((path) => declarations(readFileSync(path, "utf8"), relative(src, path)));
 const values = all.filter((d) => !d.prop.startsWith("--"));
 
-const fontSize = /^(var\(--(text-(12|13|14|16|18|20|24|32)|text-mono-14|ui-size|ui-small|ui-caption|type-(h1|h2|h3|metric|label|small|footer|body|table)-size|font-size-(page-title|section|subsection|body|label|table-header|meta|badge|kpi-value|mono)|density-font-size)\)|inherit)$/;
-const fontWeight = /^(var\(--weight-(regular|strong)\)|inherit)$/;
+const fontSize = /^(var\(--(text-(12|13|14|15|16|18|20|24|28|32)|text-mono-14|ui-size|ui-small|ui-caption|type-(h1|h2|h3|metric|label|small|footer|body|table)-size|font-size-(page-title|section|subsection|body|label|table-header|meta|badge|kpi-value|mono)|density-font-size)\)|inherit)$/;
+const fontWeight = /^(var\(--weight-(regular|strong|bold)\)|inherit)$/;
 const spacingProp = /^(padding|margin|gap|row-gap|column-gap)(-(top|bottom|left|right|block|inline|block-start|block-end|inline-start|inline-end))?$/;
 const spacingPart = /^(0|auto|inherit|initial|unset|!important|1px|-.+|var\(--[\w-]+\)|(calc|clamp|min|max)\(.+\)|\d*\.?\d+(%|ch|vw|vh|dvh|svh))$/;
 const spacingWhitelist = new Map([
@@ -104,7 +104,7 @@ test("spacing uses the spacing tokens, zero, auto, negative offsets, hairlines o
 });
 
 test("every referenced custom property is defined", () => {
-  const foundationText = ["tokens.css", "console.css", "semantic.css"].map((name) => readFileSync(join(foundations, name), "utf8")).join("\n");
+  const foundationText = ["tokens.css", "console.css", "semantic.css", "visual.css"].map((name) => readFileSync(join(foundations, name), "utf8")).join("\n");
   const inline = walk(src, /\.tsx?$/).flatMap((path) => [...readFileSync(path, "utf8").matchAll(/["'`](--[\w-]+)["'`]/g)].map((m) => m[1]));
   const defined = new Set([
     ...[...foundationText.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]),
@@ -138,8 +138,8 @@ function debt(list: Declaration[], scripts: { file: string; text: string }[] = [
     count(counts, d.file, "legacy", d.value.match(legacyAlias)?.length ?? 0);
     count(counts, d.file, "duplicate", d.value.match(duplicateRole)?.length ?? 0);
     count(counts, d.file, "colour", d.value.match(colourLiteral)?.length ?? 0);
-    if (d.prop === "box-shadow" && !/^(none|inherit|initial|unset)$/.test(d.value)) count(counts, d.file, "shadow", 1);
-    if (/^border(-[\w-]+)?-radius$/.test(d.prop) && !/^(0|0px|var\(--radius\)|var\(--hb-radius\)|inherit)$/.test(d.value)) count(counts, d.file, "radius", 1);
+    if (d.prop === "box-shadow" && !/^(none|inherit|initial|unset|var\(--elev-[123]\))$/.test(d.value)) count(counts, d.file, "shadow", 1);
+    if (/^border(-[\w-]+)?-radius$/.test(d.prop) && !/^(0|0px|var\(--radius(-(xs|sm|md|lg|full))?\)|var\(--hb-radius\)|inherit)$/.test(d.value)) count(counts, d.file, "radius", 1);
     if (d.prop === "z-index" && /^-?\d+$/.test(d.value) && d.value !== "0") count(counts, d.file, "zIndex", 1);
   }
   for (const s of scripts) count(counts, s.file, "colour", s.text.match(inlineColour)?.length ?? 0);
@@ -166,7 +166,7 @@ test("the foundation debt baseline only shrinks and names known categories", () 
 });
 
 test("the debt counter separates its categories", () => {
-  const parsed = declarations(".x { color: var(--hb-ink); background: var(--c-subtle); border-color: #fff; outline-color: rgb(0 0 0); padding: var(--line-height-body) var(--lines); --navy: var(--fill-primary); border-block-end: 1px solid var(--border-row); box-shadow: 0 1px var(--border-divider); border-radius: 4px; z-index: 5; } .y { box-shadow: none; border-radius: 0; z-index: var(--z-raised); }", "fixture.css");
+  const parsed = declarations(".x { color: var(--hb-ink); background: var(--c-subtle); border-color: #fff; outline-color: rgb(0 0 0); padding: var(--line-height-body) var(--lines); --navy: var(--fill-primary); border-block-end: 1px solid var(--border-row); box-shadow: 0 1px var(--border-divider); border-radius: 4px; z-index: 5; } .y { box-shadow: none; border-radius: 0; z-index: var(--z-raised); } .z { box-shadow: var(--elev-2); border-radius: var(--radius-md); }", "fixture.css");
   const inline = [{ file: "fixture.tsx", text: '<b style={{ color: "#fff", backgroundColor: "var(--surface-base)" }} /><a href="#add" />' }];
   assert.deepEqual(Object.fromEntries([...flat(debt(parsed, inline))]), {
     "fixture.css archive": 1,

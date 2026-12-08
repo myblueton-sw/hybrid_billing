@@ -22,7 +22,7 @@ dialog.m02-confirm:lang(ko) :is(h2, h3, p, li, dd) {
   font-weight: var(--weight-strong);
 }
 .remaining-security .m02-live h3 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
   margin-block: var(--space-24) var(--space-8);
 }
@@ -243,7 +243,7 @@ dialog.m02-confirm .m02-wide dd .live-mono {
   text-decoration: underline;
   text-align: start;
   cursor: pointer;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .remaining-security .m02-tag {
   display: inline-block;
@@ -299,7 +299,7 @@ dialog.m02-confirm .m02-wide dd .live-mono {
 }
 .remaining-security .m02-close,
 .remaining-security .m02-back {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
 }
 .remaining-security .m02-state-line {
   display: flex;
@@ -421,7 +421,7 @@ dialog.m02-confirm h2 {
   margin: 0;
 }
 dialog.m02-confirm h3 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
   margin: 0;
 }

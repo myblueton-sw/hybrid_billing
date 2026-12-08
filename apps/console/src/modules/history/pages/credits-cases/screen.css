@@ -5,8 +5,8 @@
   flex-direction: column;
   gap: var(--space-24);
   font-family: var(--font-body);
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   color: var(--text-body);
 }
 .planning-main .b11-screen:dir(rtl) {
@@ -20,8 +20,8 @@
 }
 .planning-main .b11-screen h3,
 .planning-main .b11-screen h4 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   font-weight: var(--weight-strong);
   margin: 0 0 var(--space-16);
 }
@@ -50,11 +50,11 @@
 .b11-screen button,
 .b11-screen .b11-actions > a {
   font: inherit;
-  font-size: var(--text-16);
-  min-height: 44px;
+  font-size: var(--font-size-body);
+  min-height: var(--control-h);
   padding: var(--space-8) var(--space-12);
   border: 1px solid var(--border-control);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   box-shadow: none;
   color: var(--text-body);
   background: var(--surface-page);
@@ -86,13 +86,13 @@
 }
 .b11-screen :is(input, select) {
   font: inherit;
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   padding: var(--space-8) var(--space-8);
   width: 100%;
   min-width: 0;
   border: 1px solid var(--border-control);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   box-shadow: none;
   color: var(--text-body);
   background: var(--surface-page);
@@ -116,8 +116,8 @@
   margin-block-start: var(--space-8);
 }
 .b11-screen summary {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   min-height: var(--control-h);
   padding-block: var(--space-8);
   cursor: pointer;
@@ -164,7 +164,7 @@
 .b11-synthetic {
   padding-block: var(--space-12);
   border-block: 1px solid var(--border-section);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
   color: var(--text-body);
   background: var(--surface-page);
@@ -205,7 +205,7 @@
   text-align: start;
   padding: var(--space-16) var(--space-12);
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   background: var(--surface-page);
   font-weight: var(--weight-regular);
   overflow-wrap: anywhere;
@@ -216,9 +216,9 @@
   color: var(--text-body);
 }
 .b11-screen .b11-request-list .b11-row-title {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
-  line-height: var(--text-16-lh);
+  line-height: var(--line-height-body);
 }
 .b11-result > header {
   display: flex;
@@ -257,7 +257,7 @@
 .b11-screen dd {
   margin: 0;
   min-width: 0;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   overflow-wrap: anywhere;
   font-weight: var(--weight-regular);
 }
@@ -291,7 +291,7 @@
 .b11-result .b11-evidence bdi {
   display: block;
   font-family: var(--font-body);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -322,7 +322,7 @@
   width: 100%;
   min-width: 1500px;
   border-collapse: collapse;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-family: inherit;
   table-layout: fixed;
 }
@@ -333,7 +333,7 @@
   padding-block: var(--space-12);
 }
 .b11-screen :is(th, td) {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   height: auto;
   padding: var(--space-12) var(--space-12);
   text-align: start;

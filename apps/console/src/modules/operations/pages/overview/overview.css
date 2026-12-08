@@ -5,7 +5,7 @@
   font-variant-numeric: tabular-nums;
 }
 .unified-overview h2 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
   margin: 0;
 }
@@ -149,7 +149,7 @@
 .unified-month[aria-pressed="true"] {
   background: var(--surface-active);
   box-shadow: none;
-  border-bottom: 2px solid var(--hb-ink);
+  border-bottom: 2px solid var(--border-input);
   font-weight: var(--weight-strong);
 }
 .unified-plot {
@@ -327,7 +327,7 @@
   background: var(--text-muted);
 }
 .unified-trend-value {
-  font-size: var(--text-18);
+  font-size: var(--text-16);
   font-weight: var(--weight-strong);
 }
 .unified-matrix button.stage-unknown {
@@ -394,7 +394,7 @@
   display: flex;
   gap: var(--space-12);
   align-items: center;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   border-block-end: 1px solid var(--border-divider);
 }
 .overview-org-row label {

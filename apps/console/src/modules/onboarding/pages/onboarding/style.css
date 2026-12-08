@@ -1,5 +1,5 @@
 .onboarding-live {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   min-inline-size: 0;
 }
 .onboarding-live p {
@@ -19,7 +19,7 @@
   flex-wrap: wrap;
 }
 .onboarding-live button {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
 }
 .onboarding-live dl {
   display: grid;
@@ -73,7 +73,7 @@
   margin-block: var(--space-8) var(--space-24);
 }
 .onboarding-stage h3 {
-  font-size: var(--text-18);
+  font-size: var(--text-16);
 }
 .onboarding-eyebrow {
   font-size: var(--text-14);
@@ -89,7 +89,7 @@
 }
 .onboarding-footer a,
 .onboarding-links a {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   display: inline-flex;
   align-items: center;
 }
@@ -121,7 +121,7 @@
 .live-onboarding-screen .live-mode-switch {
   display: inline-flex;
   width: auto;
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   margin-block-end: var(--space-16);
 }
 .live-onboarding-screen .planning-legacy-map {

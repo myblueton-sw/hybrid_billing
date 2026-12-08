@@ -24,13 +24,13 @@
 .rs-service h3,
 .planning-main .rs-service h3 {
   margin: 0;
-  font-size: var(--text-18);
+  font-size: var(--text-16);
   font-weight: var(--weight-strong);
 }
 .rs-service h4,
 .planning-main .rs-service h4 {
   margin: 0;
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .rs-service h5,
@@ -153,7 +153,7 @@
   gap: var(--space-12);
 }
 .rs-button {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   inline-size: auto;
 }
 .rs-split {
@@ -351,7 +351,7 @@
 .rs-service .rs-links h5,
 .planning-main .rs-service .rs-links h5 {
   margin-block-start: var(--space-16);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .rs-indicators {
@@ -437,10 +437,10 @@
 }
 .rs-amounts dd {
   margin: var(--space-4) 0 0;
-  font-size: var(--text-18);
+  font-size: var(--text-16);
 }
 .rs-service .rs-pending {
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-style: normal;
   font-weight: var(--weight-regular);
   color: var(--text-muted);
@@ -599,17 +599,17 @@
   gap: var(--space-12);
 }
 .rs-service .live-secondary {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   padding-inline: var(--space-16);
 }
 .rs-service .rs-pending-title,
 .planning-main .rs-service .rs-pending-title {
   margin-block: var(--space-16) var(--space-8);
-  font-size: var(--text-16);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .rs-service .rs-doc-title .rs-code {
-  font-size: var(--text-18);
+  font-size: var(--text-16);
   font-weight: var(--weight-strong);
 }
 .rs-table .rs-run-id {

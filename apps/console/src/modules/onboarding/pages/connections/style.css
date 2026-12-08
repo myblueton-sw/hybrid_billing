@@ -11,7 +11,7 @@
   margin-block: 0 var(--space-12);
 }
 .connections-screen h3 {
-  font-size: var(--text-18);
+  font-size: var(--text-16);
   margin-block: 0 var(--space-12);
 }
 .connections-screen p {
@@ -82,7 +82,7 @@ html[dir="rtl"] .connection-date {
   gap: var(--space-16) var(--space-24);
 }
 .connection-actions a {
-  min-block-size: 44px;
+  min-block-size: var(--control-h);
   display: inline-flex;
   align-items: center;
 }

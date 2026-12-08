@@ -119,6 +119,9 @@ func (st *Store) Resume(workspace, id, actor string, at time.Time) (Op, error) {
 	if !idPattern.MatchString(actor) || at.IsZero() {
 		return Op{}, ErrInvalid
 	}
+	if rec.requested {
+		return Op{}, ErrPending
+	}
 	return Op{Kind: KindResume, At: at.UTC(), Workspace: workspace, Connection: id, Seq: rec.seq + 1, Actor: actor}, nil
 }
 
@@ -204,7 +207,7 @@ func (rec *record) admits(c Check) bool {
 	if c.Document != "" && !idPattern.MatchString(c.Document) || c.ExecutionID != "" && !idPattern.MatchString(c.ExecutionID) || c.Manifest != "" && !digestPattern.MatchString(c.Manifest) {
 		return false
 	}
-	if c.Rows < 0 || c.ExpectedRows < 0 || c.Revision < 0 || c.FileCount < len(c.Files) {
+	if c.Rows < 0 || c.ExpectedRows < 0 || c.Revision < 0 || c.FileCount < len(c.Files) || c.Started.After(c.At) {
 		return false
 	}
 	switch c.State {
@@ -233,7 +236,18 @@ func (rec *record) admits(c Check) bool {
 	return len(held) == 0 || !c.Late
 }
 
+func (rec *record) answered(c Check) {
+	started := c.Started
+	if started.IsZero() {
+		started = c.At
+	}
+	if !rec.resumedAt.After(started) {
+		rec.requested = false
+	}
+}
+
 func (rec *record) note(c Check) {
+	rec.answered(c)
 	c.Files = slices.Clone(c.Files)
 	rec.checks = append(rec.checks, c)
 	if len(rec.checks) > MaxChecks {
@@ -288,7 +302,8 @@ func (st *Store) Record(workspace, id string, c Check) (Op, bool) {
 	if !ok {
 		return Op{}, false
 	}
-	rec.lastChecked, rec.requested = c.At, false
+	rec.lastChecked = c.At
+	rec.answered(c)
 	if c.Outcome == Duplicate {
 		return Op{}, false
 	}
@@ -297,6 +312,19 @@ func (st *Store) Record(workspace, id string, c Check) (Op, bool) {
 	}
 	check := c
 	return Op{Kind: KindCheck, At: c.At, Workspace: workspace, Connection: id, Seq: rec.seq + 1, Actor: "connection:" + id, Check: &check}, true
+}
+
+func (st *Store) Covers(workspace, account string) bool {
+	sp := st.spaces[workspace]
+	if sp == nil {
+		return false
+	}
+	for _, id := range sp.order {
+		if sp.records[id].conn.Account == account {
+			return true
+		}
+	}
+	return false
 }
 
 func (st *Store) Workspaces() []string {

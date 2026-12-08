@@ -7,12 +7,10 @@ import (
 	"encoding/hex"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -106,6 +104,9 @@ func TestACompleteDeliveryEntersIntakeAsAConnectionWithTheMarker(t *testing.T) {
 	published := w.run(w.as(Admin2Login), "intake.source_publish", "intake", map[string]string{"provider": focusConnSampleSource, "scope": connAccount, "period": focusPeriod, "expected": "0"})
 	if published.status != 200 || published.body["business_state"] != "published" {
 		t.Fatalf("publish %s", published.raw)
+	}
+	if logs := w.logs.String(); !strings.Contains(logs, `"msg":"intake_manifest_published"`) || !strings.Contains(logs, `"scope":"••3333"`) || strings.Contains(logs, connAccount) {
+		t.Errorf("the published scope is not masked: %s", logs)
 	}
 	manifest := w.do("GET", "/api/v1/intake/manifests/1?provider="+focusConnSampleSource+"&scope="+connAccount+"&period="+focusPeriod, "", func(r *http.Request) {
 		r.AddCookie(a.cookie)
@@ -272,72 +273,12 @@ func TestNoSecretReachesJournalsLogsOrReads(t *testing.T) {
 	}
 }
 
-type focusS3Stub struct {
-	mu       sync.Mutex
-	objects  map[string][]byte
-	requests []string
-}
-
-func (s *focusS3Stub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	s.mu.Lock()
-	s.requests = append(s.requests, r.Method+" "+r.URL.Path)
-	s.mu.Unlock()
-	switch {
-	case r.Method == http.MethodPost && r.URL.Path == "/":
-		body, _ := io.ReadAll(r.Body)
-		if !strings.Contains(string(body), "ExternalId=") || r.Header.Get("Authorization") == "" {
-			w.WriteHeader(http.StatusForbidden)
-			return
-		}
-		expires := time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC).Format(time.RFC3339)
-		io.WriteString(w, `<AssumeRoleResponse><AssumeRoleResult><Credentials><AccessKeyId>ASIASYNTHETIC0001</AccessKeyId><SecretAccessKey>synthetic-session-secret</SecretAccessKey><SessionToken>synthetic-session-token</SessionToken><Expiration>`+expires+`</Expiration></Credentials></AssumeRoleResult></AssumeRoleResponse>`)
-	case r.Method == http.MethodGet:
-		data, ok := s.objects[strings.TrimPrefix(r.URL.Path, "/")]
-		if !ok {
-			w.WriteHeader(http.StatusNotFound)
-			return
-		}
-		w.Write(data)
-	default:
-		w.WriteHeader(http.StatusMethodNotAllowed)
-	}
-}
-
-func TestTheS3TransportReadsThroughTheInstallationKey(t *testing.T) {
+func TestTheServerRefusesTheS3TransportUntilEgressApproval(t *testing.T) {
 	w := newFocusWorld(t, false)
-	g := w.restart(func(c *Config) { c.Focus = FocusSettings{Secrets: w.secrets, Downloads: w.downloads} })
-	w.world = g
-	a := w.as(AdminLogin)
-	expect(t, "register", w.registerFocus(t, a, connAccount, "standalone", "account"), 200, "")
-	w.initConnection(t, "conn-1")
-	w.adoptFocusMapping(t)
-	stub := &focusS3Stub{objects: focusObjects(t, focusPeriod, focusExecOne, 3, focusCSV(t, ""))}
-	server := httptest.NewServer(stub)
-	t.Cleanup(server.Close)
-	var built []string
-	w.s.focusConns.storeOf = func(conn focusread.Connection, key focusread.Credentials) (focusread.Store, error) {
-		built = append(built, conn.Bucket+"|"+conn.Region+"|"+conn.RoleARN+"|"+key.AccessKeyID)
-		return &focusread.S3{Client: server.Client(), Bucket: conn.Bucket, Region: conn.Region, Endpoint: server.URL, STSEndpoint: server.URL, Key: key, RoleARN: conn.RoleARN,
-			ExternalID: conn.ExternalID, Now: w.s.clock}, nil
+	if _, err := w.restartWith(func(c *Config) { c.Focus = FocusSettings{Secrets: w.secrets, Downloads: w.downloads} }); err == nil || !strings.Contains(err.Error(), "egress approval") {
+		t.Fatalf("started without a source directory: %v", err)
 	}
-	w.drainAt(15 * time.Second)
-	if c := w.lastCheck(t); c.State != focusconn.Failed || c.Reason != focusconn.ReasonInstallationKey || len(built) != 0 {
-		t.Fatalf("without a key %+v %v", c, built)
-	}
-	key := []byte(`{"access_key_id":"AKIDSYNTHETIC00001","secret_access_key":"synthetic-installation-secret-value","created":"` + w.s.clock().Format(time.DateOnly) + `"}`)
-	if err := os.WriteFile(filepath.Join(w.secrets, "installation", "aws.json"), key, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	w.drainAt(15 * time.Second)
-	if c := w.lastCheck(t); c.Outcome != focusconn.Registered || len(built) != 1 || built[0] != focusBucket+"|us-east-1|"+focusRole+"|AKIDSYNTHETIC00001" {
-		t.Fatalf("over S3 %+v %v", c, built)
-	}
-	for _, request := range stub.requests {
-		if !strings.HasPrefix(request, "GET /"+focusPrefix+"/") && request != "POST /" {
-			t.Errorf("request %s", request)
-		}
-	}
-	if strings.Contains(w.logs.String(), "synthetic-installation-secret-value") || strings.Contains(w.logs.String(), "synthetic-session-token") {
-		t.Error("a key reached the logs")
+	if (FocusSettings{Secrets: w.secrets, Downloads: w.downloads}).configured() {
+		t.Error("the job would run without a source directory")
 	}
 }

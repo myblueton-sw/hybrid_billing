@@ -65,7 +65,7 @@ func (st *Store) Due(now time.Time) []Due {
 			}
 			c := rec.conn
 			c.Domains = slices.Clone(c.Domains)
-			out = append(out, Due{Workspace: ws, Connection: c, Periods: Periods(c.WindowStart, now), Trigger: trigger})
+			out = append(out, Due{Workspace: ws, Connection: c, Periods: Periods(c.WindowStart, now), Trigger: trigger, At: now})
 		}
 	}
 	return out
@@ -108,7 +108,31 @@ func (rec *record) view(now time.Time) View {
 		revisions = append(revisions, rec.revisions[doc]...)
 	}
 	return View{Connection: c, Seq: rec.seq, Status: rec.status(stopped), Stopped: stopped, NextCheck: next, LastChecked: rec.lastChecked, ResumedAt: rec.resumedAt,
-		LastDelivery: rec.lastDelivery, Checks: checks, Revisions: revisions}
+		LastDelivery: rec.lastDelivery, Checks: checks, Revisions: revisions, Held: rec.held()}
+}
+
+func (rec *record) held() []HeldRevision {
+	periods := make([]string, 0, len(rec.last))
+	for period := range rec.last {
+		periods = append(periods, period)
+	}
+	sort.Strings(periods)
+	var out []HeldRevision
+	for _, period := range periods {
+		c := rec.last[period]
+		if c.State != Complete || c.Outcome != Held && c.Outcome != Refused {
+			continue
+		}
+		active := 0
+		if registered := rec.revisions[c.Document]; len(registered) > 0 {
+			active = registered[len(registered)-1].Revision
+		}
+		if c.Revision > active {
+			out = append(out, HeldRevision{Document: c.Document, Period: period, Active: active, Revision: c.Revision, ExecutionID: c.ExecutionID, Outcome: c.Outcome,
+				Reason: c.Reason, At: c.At})
+		}
+	}
+	return out
 }
 
 func (st *Store) Get(workspace, id string, now time.Time) (View, bool) {

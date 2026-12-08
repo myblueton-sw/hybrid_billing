@@ -47,6 +47,15 @@ func (s *Server) focusConnBody(v focusconn.View) map[string]any {
 		latest = map[string]any{"document": r.Document, "period": r.Period, "revision": r.Revision, "execution_id": r.ExecutionID, "sha256": r.SHA256,
 			"rows": r.Rows, "artifact": r.Artifact, "at": intakeTime(r.At), "late": r.Late}
 	}
+	held := []any{}
+	for _, h := range v.Held {
+		var active any
+		if h.Active > 0 {
+			active = h.Active
+		}
+		held = append(held, map[string]any{"document": h.Document, "period": h.Period, "active_revision": active, "held_revision": h.Revision,
+			"execution_id": h.ExecutionID, "outcome": h.Outcome, "reason": h.Reason, "at": intakeTime(h.At)})
+	}
 	var next any
 	if !v.Stopped && s.cfg.Focus.configured() {
 		next = intakeTime(v.NextCheck)
@@ -56,7 +65,7 @@ func (s *Server) focusConnBody(v focusconn.View) map[string]any {
 		"domain_count": len(c.Domains), "lateness_seconds": c.Lateness, "replacement_limit": c.Replacements, "state": c.State, "status": v.Status, "stopped": v.Stopped,
 		"seq": v.Seq, "registered_at": intakeTime(c.RegisteredAt), "registered_by": c.RegisteredBy, "credential": focusread.CredentialRef(c.Workspace, c.ID),
 		"last_checked_at": optionalTime(v.LastChecked), "next_check_at": next, "resumed_at": optionalTime(v.ResumedAt), "last_delivery_at": optionalTime(v.LastDelivery),
-		"last_check": lastCheck, "latest_delivery": latest, "reader_configured": s.cfg.Focus.configured()}
+		"last_check": lastCheck, "latest_delivery": latest, "held_revisions": held, "reader_configured": s.cfg.Focus.configured()}
 }
 
 func (s *Server) focusConnReady(w http.ResponseWriter, r *http.Request, params ...string) (string, bool) {
@@ -145,7 +154,7 @@ func focusConnReadPaths() map[string]any {
 	path := []any{map[string]any{"name": "id", "in": "path", "required": true, "schema": map[string]any{"type": "string"}}}
 	return map[string]any{
 		"/onboarding/connections": read("onboarding_connections.list",
-			"registered FOCUS export connections of this workspace ordered by ID: derived grain, open window, domain count, lateness and replacement limit, status, schedule and the last check and delivery", page),
+			"registered FOCUS export connections of this workspace ordered by ID: derived grain, open window, domain count, lateness and replacement limit, status, schedule, the last check and delivery, and held_revisions: a newer revision that was held or refused while the earlier active_revision stays counted", page),
 		"/onboarding/connections/{id}": read("onboarding_connections.read",
 			"one connection with its recent checks (at most 50) and every registered delivery revision; a revision supersedes the earlier ones of its document and is never added to them", path),
 	}

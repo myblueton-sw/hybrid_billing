@@ -35,7 +35,9 @@ type FocusSettings struct {
 	Source    string
 }
 
-func (f FocusSettings) configured() bool { return f.Secrets != "" && f.Downloads != "" }
+func (f FocusSettings) configured() bool {
+	return f.Secrets != "" && f.Downloads != "" && f.Source != ""
+}
 
 type focusConnHost struct {
 	failed  atomic.Bool
@@ -43,19 +45,10 @@ type focusConnHost struct {
 	record  func(focusconn.Op) error
 	journal *appendjournal.Journal
 	wake    chan struct{}
-	storeOf func(conn focusread.Connection, key focusread.Credentials) (focusread.Store, error)
 }
 
 func newFocusConnHost() *focusConnHost {
-	return &focusConnHost{store: focusconn.New(), wake: make(chan struct{}, 1), storeOf: s3Store}
-}
-
-func s3Store(conn focusread.Connection, key focusread.Credentials) (focusread.Store, error) {
-	client, err := focusread.NewClient("")
-	if err != nil {
-		return nil, err
-	}
-	return &focusread.S3{Client: client, Bucket: conn.Bucket, Region: conn.Region, Key: key, RoleARN: conn.RoleARN, ExternalID: conn.ExternalID}, nil
+	return &focusConnHost{store: focusconn.New(), wake: make(chan struct{}, 1)}
 }
 
 func (h *focusConnHost) commit(op focusconn.Op) error {
@@ -86,7 +79,7 @@ func (s *Server) checkFocusDirs() error {
 		return nil
 	}
 	if !f.configured() {
-		return fmt.Errorf("%w: focus-secrets-dir and focus-downloads-dir are given together", ErrConfig)
+		return fmt.Errorf("%w: focus-secrets-dir, focus-downloads-dir and focus-source-dir are given together; the S3 transport is not available to the server until egress approval exists", ErrConfig)
 	}
 	if err := focusread.CheckDirs(focusread.Dirs{Secrets: f.Secrets, Downloads: f.Downloads, Data: s.cfg.Data, Source: f.Source}); err != nil {
 		return fmt.Errorf("%w: %v", ErrConfig, err)
@@ -139,6 +132,13 @@ func (s *Server) registeredConnection(workspace string, uploader intake.Actor, u
 	}
 	registrant, found := s.focusConns.store.Registrant(workspace, uploader.ID)
 	return found && registrant == user
+}
+
+func (s *Server) loggedScope(workspace, scope string) any {
+	if s.focusConns != nil && s.focusConns.store.Covers(workspace, scope) {
+		return listAccount(scope)
+	}
+	return scope
 }
 
 func (s *Server) focusSourceName() string {
@@ -231,6 +231,12 @@ func (h focusConnHandler) Apply(ctx commands.Context) (commands.Outcome, error) 
 			return commands.Outcome{}, refuse(commands.PrerequisiteFailed, "reader_not_configured")
 		}
 		op, err = store.Resume(ctx.Workspace, ctx.Target, ctx.User, ctx.At)
+		if errors.Is(err, focusconn.ErrPending) {
+			s.focusConns.nudge()
+			view, _ := store.Get(ctx.Workspace, ctx.Target, ctx.At)
+			fields := map[string]string{"connection": ctx.Target, "seq": strconv.FormatUint(view.Seq, 10), "state": "requested", "status": view.Status}
+			return commands.Outcome{ResultRevision: s.Next(), BusinessState: "requested", Fields: fields}, nil
+		}
 	}
 	if err != nil {
 		return commands.Outcome{}, mapFocusConn(err)

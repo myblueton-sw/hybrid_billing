@@ -334,7 +334,7 @@ func (s *Server) publishSource(ctx commands.Context) (map[string]string, error) 
 		}
 		return nil, mapIntake(err)
 	}
-	s.log.Info("intake_manifest_published", "provider", at.Provider, "scope", at.Scope, "period", at.Period, "number", published.Number, "written", published.Written, "user", ctx.User)
+	s.log.Info("intake_manifest_published", "provider", at.Provider, "scope", s.loggedScope(ctx.Workspace, at.Scope), "period", at.Period, "number", published.Number, "written", published.Written, "user", ctx.User)
 	state := "unchanged"
 	if published.Written {
 		state = "published"

@@ -69,6 +69,7 @@ const (
 var (
 	ErrInvalid  = errors.New("the connection request is malformed")
 	ErrNotFound = errors.New("no such connection in this workspace")
+	ErrPending  = errors.New("a check is already requested for this connection")
 	ErrLimit    = errors.New("the workspace holds the most connections allowed")
 	ErrReplay   = errors.New("the operation does not continue the stored connection")
 )
@@ -138,6 +139,7 @@ type File struct {
 
 type Check struct {
 	At           time.Time `json:"at"`
+	Started      time.Time `json:"started,omitempty"`
 	Trigger      string    `json:"trigger"`
 	Period       string    `json:"period"`
 	Document     string    `json:"document,omitempty"`
@@ -188,6 +190,18 @@ type View struct {
 	LastDelivery time.Time
 	Checks       []Check
 	Revisions    []Revision
+	Held         []HeldRevision
+}
+
+type HeldRevision struct {
+	Document    string
+	Period      string
+	Active      int
+	Revision    int
+	ExecutionID string
+	Outcome     string
+	Reason      string
+	At          time.Time
 }
 
 type Due struct {
@@ -195,4 +209,5 @@ type Due struct {
 	Connection Connection
 	Periods    []string
 	Trigger    string
+	At         time.Time
 }

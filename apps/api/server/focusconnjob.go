@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"time"
 
@@ -24,6 +25,7 @@ const (
 	focusTrustHold    = "trust_hold"
 	focusCheckFailed  = "check_failed"
 	focusDigestDiffer = "digest_differs"
+	focusConflict     = "artifact_conflict"
 )
 
 var focusReason = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
@@ -66,6 +68,9 @@ func (s *Server) drainFocusConns() int {
 	}()
 	for _, d := range due {
 		for _, period := range d.Periods {
+			if ctx.Err() != nil {
+				return len(due)
+			}
 			s.checkFocusPeriod(ctx, d, period)
 		}
 	}
@@ -75,7 +80,10 @@ func (s *Server) drainFocusConns() int {
 func (s *Server) checkFocusPeriod(ctx context.Context, d focusconn.Due, period string) {
 	host, c := s.focusConns, d.Connection
 	check, dir := s.readFocusDelivery(ctx, d.Workspace, c, period)
-	check.Trigger, check.Period = d.Trigger, period
+	if ctx.Err() != nil {
+		return
+	}
+	check.Trigger, check.Period, check.Started = d.Trigger, period, d.At
 	s.domain.Lock()
 	check.At = s.clock()
 	planned, register := host.store.Plan(d.Workspace, c.ID, check)
@@ -109,20 +117,7 @@ func (s *Server) readFocusDelivery(ctx context.Context, workspace string, c focu
 	if err != nil {
 		return failed(focusconn.ReasonNotConfigured)
 	}
-	var store focusread.Store = focusread.Dir{Root: f.Source}
-	if f.Source == "" {
-		key, age, err := focusread.LoadInstallationKey(f.Secrets, s.clock())
-		if err != nil {
-			return failed(focusconn.ReasonInstallationKey)
-		}
-		if age.Warn {
-			s.log.Warn("installation_key_rotation_due", "age_days", age.Days)
-		}
-		if store, err = s.focusConns.storeOf(conn, key); err != nil {
-			return failed(focusconn.ReasonReadFailed)
-		}
-	}
-	res, err := focusread.Read(ctx, store, focusread.Request{Workspace: workspace, Connection: c.ID, Bucket: conn.Bucket, Prefix: conn.Prefix, Export: conn.Export,
+	res, err := focusread.Read(ctx, focusread.Dir{Root: f.Source}, focusread.Request{Workspace: workspace, Connection: c.ID, Bucket: conn.Bucket, Prefix: conn.Prefix, Export: conn.Export,
 		Period: period, Downloads: f.Downloads, LogKey: logKey, Log: s.log, Now: s.clock})
 	switch {
 	case errors.Is(err, focusread.ErrManifestChanged):
@@ -148,6 +143,14 @@ func (s *Server) readFocusDelivery(ctx context.Context, workspace string, c focu
 		check.Files = nil
 	}
 	return check, res.Directory
+}
+
+func (s *Server) connectionArtifact(workspace, connection, id string) bool {
+	s.domain.RLock()
+	defer s.domain.RUnlock()
+	view, err := s.chargeProducer.intake.Artifact(workspace, id)
+	return err == nil && view.Spec.Uploader == intake.Actor{ID: connection, Kind: intake.Connection} && view.Spec.StatedRows > 0 &&
+		slices.Contains(view.Spec.Evaluation, intake.EvaluationComputedTotals)
 }
 
 func (s *Server) registerFocusFile(workspace string, c focusconn.Connection, planned focusconn.Check, dir string) focusconn.Check {
@@ -204,6 +207,8 @@ func (s *Server) registerFocusFile(workspace string, c focusconn.Connection, pla
 		return held(focusconn.Refused, reasonCode(string(failure.Code)))
 	case err != nil:
 		return held(focusconn.Refused, focusCheckFailed)
+	case !s.connectionArtifact(workspace, c.ID, stored["artifact"]):
+		return held(focusconn.Held, focusConflict)
 	case stored["state"] != string(intake.Sealed):
 		return held(focusconn.Refused, reasonCode("intake_"+stored["state"]))
 	}

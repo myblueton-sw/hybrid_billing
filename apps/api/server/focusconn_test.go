@@ -294,7 +294,7 @@ func TestStartRefusesFocusDirectoriesInsideTheDataDirectory(t *testing.T) {
 	if err := os.MkdirAll(inside, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.restartWith(func(c *Config) { c.Focus = FocusSettings{Secrets: inside, Downloads: w.downloads} }); err == nil {
+	if _, err := w.restartWith(func(c *Config) { c.Focus = FocusSettings{Secrets: inside, Downloads: w.downloads, Source: w.source} }); err == nil {
 		t.Error("secrets inside the data directory")
 	}
 	if _, err := w.restartWith(func(c *Config) { c.Focus = FocusSettings{Secrets: w.secrets} }); err == nil {

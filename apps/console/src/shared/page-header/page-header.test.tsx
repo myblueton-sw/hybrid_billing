@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { readFileSync } from "node:fs";
 
 test("the breadcrumb is a labelled list whose last item is current and not a link", async () => {
   const { PageHeader } = await import("./PageHeader");
@@ -20,18 +21,23 @@ test("the breadcrumb is a labelled list whose last item is current and not a lin
 
 test("status and secondary tags carry words with a cue, and actions sit after the heading", async () => {
   const { PageHeader } = await import("./PageHeader");
-  const html = renderToStaticMarkup(createElement(PageHeader, { l: "en", crumbs: [{ label: "A" }], title: "T", status: { label: "BLK-1", cue: "code" }, tags: [{ label: "Review candidate", cue: "plain" }], actions: createElement("button", { type: "button" }, "Run") }));
+  const html = renderToStaticMarkup(createElement(PageHeader, { l: "en", crumbs: [{ label: "A" }], title: "T", status: { label: "BLK-1", cue: "code" }, tags: [{ label: "Review candidate", cue: "plain" }], actions: [createElement("button", { type: "button" }, "Run")] }));
   assert.match(html, /data-cue="code"><bdi dir="ltr">BLK-1<\/bdi>/);
   assert.ok(html.indexOf("<h1>") < html.indexOf("page-header-actions"));
 });
 
-test("row 1 keeps the title at inline-start and the review cluster after it; actions follow in row 2", async () => {
+test("the title row holds the heading at inline-start and up to three actions at inline-end; the review bar follows it", async () => {
   const { PageHeader } = await import("./PageHeader");
-  const html = renderToStaticMarkup(createElement(PageHeader, { l: "en", crumbs: [{ label: "A" }, { label: "B" }], title: "T", review: createElement("section", { className: "design-review" }, "R"), actions: createElement("button", { type: "button" }, "Run") }));
-  const crumbs = html.indexOf("page-header-crumbs"), title = html.indexOf('class="page-header-title"'), h1 = html.indexOf("<h1>"), review = html.indexOf("page-header-review"), actions = html.indexOf("page-header-actions");
-  assert.ok(crumbs >= 0 && crumbs < title && title < h1 && h1 < review && review < actions, html);
-  const row = html.slice(title, actions);
-  assert.match(row, /<div class="page-header-heading"><h1>T<\/h1><\/div><div class="page-header-review"><section class="design-review">R<\/section><\/div><\/div>/);
+  const html = renderToStaticMarkup(createElement(PageHeader, { l: "en", crumbs: [{ label: "A" }, { label: "B" }], title: "T", description: "D", review: createElement("section", { className: "design-review" }, "R"), actions: [createElement("button", { type: "button", key: "a" }, "Run"), createElement("button", { type: "button", key: "b" }, "Export"), createElement("button", { type: "button", key: "c" }, "Close")] }));
+  const crumbs = html.indexOf("page-header-crumbs"), title = html.indexOf('class="page-header-title"'), h1 = html.indexOf("<h1>"), actions = html.indexOf("page-header-actions"), review = html.indexOf("page-header-review"), description = html.indexOf("page-header-description");
+  assert.ok(crumbs >= 0 && crumbs < title && title < h1 && h1 < actions && actions < review && review < description, html);
+  assert.match(html, /<div class="page-header-title"><div class="page-header-heading"><h1>T<\/h1><\/div><div class="page-header-actions"><button type="button">Run<\/button><button type="button">Export<\/button><button type="button">Close<\/button><\/div><\/div><div class="page-header-review"><section class="design-review">R<\/section><\/div>/);
+});
+
+test("the breadcrumb separator is the supplied chevron icon, mirrored in Arabic", () => {
+  const css = readFileSync(new URL("./page-header.css", import.meta.url), "utf8");
+  assert.match(css, /\.page-header-crumbs li \+ li::before \{[^}]*mask: url\("[^"]*assets\/icons\/chevron-down\.svg"\)[^}]*transform: rotate\(-90deg\);/);
+  assert.match(css, /\[dir="rtl"\] \.page-header-crumbs li \+ li::before \{\s*transform: rotate\(90deg\);/);
 });
 
 test("a header without crumbs renders no breadcrumb, and a description sits below the title row", async () => {

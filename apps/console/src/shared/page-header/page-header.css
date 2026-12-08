@@ -15,7 +15,7 @@
   color: var(--text-muted);
 }
 [lang="ar"] .page-header-crumbs {
-  line-height: var(--hb-lh-arabic);
+  line-height: var(--line-height-arabic);
 }
 [lang="ko"] .page-header-crumbs {
   word-break: keep-all;
@@ -32,7 +32,7 @@
 .page-header-crumbs li {
   display: inline-flex;
   align-items: center;
-  min-width: 0;
+  min-inline-size: 0;
   overflow-wrap: anywhere;
 }
 .page-header-crumbs li + li::before {
@@ -40,15 +40,15 @@
   display: inline-block;
   vertical-align: middle;
   flex: none;
-  inline-size: 6px;
-  block-size: 6px;
-  margin-inline: var(--space-8);
-  border-top: 1px solid currentColor;
-  border-right: 1px solid currentColor;
-  transform: rotate(45deg);
+  inline-size: 16px;
+  block-size: 16px;
+  margin-inline: var(--space-4);
+  background-color: currentColor;
+  mask: url("../../../../../packages/design-system/assets/icons/chevron-down.svg") center / 16px 16px no-repeat;
+  transform: rotate(-90deg);
 }
 [dir="rtl"] .page-header-crumbs li + li::before {
-  transform: rotate(-135deg);
+  transform: rotate(90deg);
 }
 .page-header-crumbs a {
   display: inline-flex;
@@ -69,7 +69,7 @@
 }
 .crumb-id {
   margin-inline-start: var(--space-12);
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-mono-14);
   line-height: var(--text-mono-14-lh);
   color: var(--text-muted);
@@ -93,17 +93,16 @@ header.page-header h1 {
   overflow-wrap: anywhere;
 }
 .page-header-review {
-  justify-self: end;
   min-inline-size: 0;
 }
 .page-header-tag[data-cue="confirm"] {
-  border: 2px solid var(--hb-ink);
+  border: 2px solid var(--text-body);
 }
 .page-header-tag[data-cue="stale"] {
-  border: 1px dashed var(--border-control);
+  border: 1px dashed var(--border-input);
 }
 .page-header-tag[data-cue="code"] {
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
 }
 .page-header > .page-header-description {
   margin: 0;
@@ -117,13 +116,16 @@ header.page-header h1 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
+  justify-self: end;
   gap: var(--space-8);
 }
-@media (max-width: 1023px) {
+@media (max-width: 767px) {
   .page-header-title {
     grid-template-columns: minmax(0, 1fr);
   }
-  .page-header-review {
+  .page-header-actions {
+    justify-content: flex-start;
     justify-self: stretch;
   }
 }

@@ -17,10 +17,13 @@ import "../shared/page-header/page-header.css";
 import "../shared/review-panel.css";
 import "../shared/tabs/tabs.css";
 import { useSelectedTabInView } from "../shared/tabs/selected-tab";
-import SessionCluster, { SessionIdentity } from "./SessionCluster";
 import DemoData from "./DemoData";
-import "./session-cluster.css";
+import AccountMenu from "./AccountMenu";
+import ServiceHeader, { NavToggle, navPanelId } from "./ServiceHeader";
+import { navHidden, navMode, persistentNavQuery } from "./shell-keys";
+import { shellCopy } from "./shell-copy";
 import "./demo-data.css";
+import logo from "../../../../packages/design-system/assets/logo/hb-lockup-color.svg";
 import "./service-shell.css";
 import { useLocation, setNavigationGuard } from "../shared/navigation";
 import {
@@ -53,7 +56,6 @@ import {
 } from "../modules/issuance/pages/approval-inbox/copy";
 import { tabLabel as billingTab } from "../modules/calculation/pages/billing-runs/copy";
 import { tabLabel as marketplaceTab } from "../modules/pricing/pages/marketplace/copy";
-import logo from "../../../../packages/design-system/assets/logo/hb-lockup-color.svg";
 import "../planning/planning.css";
 import { guardUnload } from "../shared/unload-intent";
 import { clearPlaces, setPlaceFrame } from "../shared/list-place";
@@ -62,14 +64,25 @@ const personas = ["all", "OP", "AM", "PR", "BL", "AP", "CP", "AU", "CU", "IA"];
 export default function App() {
   const serviceSession = useService();
   const [mobile, setMobile] = useState(() => window.innerWidth < 768);
+  const [wide, setWide] = useState(() => window.innerWidth >= 1024);
+  const [navOpen, setNavOpen] = useState(false);
   const [chromeHolds, setChromeHolds] = useState(0);
   const chromeHidden = chromeHolds > 0;
   const holdChrome = useCallback((change: 1 | -1) => setChromeHolds((n) => Math.max(0, n + change)), []);
   useEffect(() => {
     const media = window.matchMedia("(max-width: 767px)");
-    const update = () => setMobile(media.matches);
+    const persistent = window.matchMedia(persistentNavQuery);
+    const update = () => {
+      setMobile(media.matches);
+      setWide(persistent.matches);
+      if (persistent.matches) setNavOpen(false);
+    };
     media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
+    persistent.addEventListener("change", update);
+    return () => {
+      media.removeEventListener("change", update);
+      persistent.removeEventListener("change", update);
+    };
   }, []);
   const hash = useLocation(),
     params = new URLSearchParams(hash.split("?")[1]);
@@ -90,8 +103,7 @@ export default function App() {
     [dirty, setDirty] = useState(false),
     [scenarioPreview, setScenario] = useState("normal"),
     [view, setView] = useState({ key: "", state: "{}", items: [] as string[] });
-  const menuDialog = useRef<HTMLDialogElement>(null),
-    jobs = useRef<HTMLDialogElement>(null),
+  const jobs = useRef<HTMLDialogElement>(null),
     menuTrigger = useRef<HTMLButtonElement>(null),
     jobTrigger = useRef<HTMLButtonElement>(null),
     tabList = useRef<HTMLElement>(null);
@@ -179,7 +191,7 @@ export default function App() {
     if (!canLeave()) return;
     setDirty(false);
     setSearch("");
-    menuDialog.current?.close();
+    setNavOpen(false);
     const q = serviceQuery(params, screen?.id ?? "");
     location.hash = planningUrl(path, q, changes);
   }
@@ -280,19 +292,18 @@ export default function App() {
   }, [developer]);
   const sidebar = (
     <>
-      {developer && (
-        <label className="planning-search">
-          {local(l, ["화면 검색", "Find a screen", "البحث عن شاشة"])}
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </label>
-      )}
+      <label className="planning-search">
+        {shellCopy.findScreen(l)}
+        <input
+          id="screen-search"
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </label>
       <ServiceNavigation
         locale={l}
-        entries={developer ? filtered : allowed}
+        entries={filtered}
         active={screen?.id}
         query={serviceQuery(params, screen?.id ?? "")}
         onNavigate={navigate}
@@ -383,62 +394,59 @@ export default function App() {
         liveBilling ||
         liveService ||
         mode === "synthetic"));
-  const headerActions = (
-    <div className="planning-header-actions">
-      {developer && !portal && !liveService && (
-        <label className="planning-workspace">
-          <span className="sr-only">
-            {local(l, ["예제 업무 공간", "Example workspace", "مساحة تجريبية"])}
-          </span>
-          <select
-            value={scope}
-            onChange={(e) => changeScope({ scope: e.target.value })}
-          >
-            <option value="sample-a">
-              {local(l, [
-                "예제 공간 A",
-                "Example workspace A",
-                "مساحة تجريبية A",
-              ])}
-            </option>
-            <option value="sample-b">
-              {local(l, [
-                "예제 공간 B",
-                "Example workspace B",
-                "مساحة تجريبية B",
-              ])}
-            </option>
-          </select>
-        </label>
+  const nav = navMode(wide, !portal);
+  const findScreen = () => {
+    if (nav === "toggle") setNavOpen(true);
+    requestAnimationFrame(() => document.getElementById("screen-search")?.focus());
+  };
+  const tools = (
+    <>
+      {nav === "persistent" && (
+        <button type="button" className="header-control shell-find" aria-controls="screen-search" onClick={findScreen}>
+          {shellCopy.findScreen(l)}
+        </button>
       )}
-      {context.assistant && allowed.some((s) => s.id === "A01") && (
-        <button onClick={() => navigate("/assistant")}>AI Assistant</button>
-      )}
-      <details className="planning-work">
-        <summary>{local(l, ["내 작업", "My work", "أعمالي"])}</summary>
-        {allowed.some((s) => s.id === "U03") && (
-          <button onClick={() => navigate("/tasks")}>
+      <details className="planning-work shell-disclosure">
+        <summary className="header-control">
+          {local(l, ["내 작업", "My work", "أعمالي"])}
+          <span className="shell-chevron" aria-hidden="true" />
+        </summary>
+        <div className="shell-popover">
+          {allowed.some((s) => s.id === "U03") && (
+            <button type="button" onClick={() => navigate("/tasks")}>
+              {local(l, [
+                "내 작업·알림",
+                "My work and notifications",
+                "أعمالي والإشعارات",
+              ])}
+            </button>
+          )}
+          <button type="button" ref={jobTrigger} onClick={() => jobs.current?.showModal()}>
+            {local(l, ["실행 중 작업", "Background jobs", "المهام الخلفية"])}
+          </button>
+          {context.assistant && allowed.some((s) => s.id === "A01") && (
+            <button type="button" onClick={() => navigate("/assistant")}>AI Assistant</button>
+          )}
+        </div>
+      </details>
+      <details className="planning-help shell-disclosure">
+        <summary className="header-control">
+          {local(l, ["도움말", "Help", "المساعدة"])}
+          <span className="shell-chevron" aria-hidden="true" />
+        </summary>
+        <div className="shell-popover">
+          <button type="button" onClick={() => navigate("/help/contribute")}>
             {local(l, [
-              "내 작업·알림",
-              "My work and notifications",
-              "أعمالي والإشعارات",
+              "기여·지원",
+              "Contribution and support",
+              "المساهمة والدعم",
             ])}
           </button>
-        )}
-        <button ref={jobTrigger} onClick={() => jobs.current?.showModal()}>
-          {local(l, ["실행 중 작업", "Background jobs", "المهام الخلفية"])}
-        </button>
+        </div>
       </details>
-      <details className="planning-help">
-        <summary>{local(l, ["도움말", "Help", "المساعدة"])}</summary>
-        <button onClick={() => navigate("/help/contribute")}>
-          {local(l, [
-            "기여·지원",
-            "Contribution and support",
-            "المساهمة والدعم",
-          ])}
-        </button>
-      </details>
+    </>
+  );
+  const language = (
       <HeaderSelect
         label="Language"
         value={l}
@@ -449,17 +457,27 @@ export default function App() {
         ]}
         onChange={(lang) => changeScope({ lang })}
       />
-      <details className="planning-user">
-        <summary>{local(l, ["내 계정", "My account", "حسابي"])}</summary>
-        <p className="planning-user-environment">
-          <span>{local(l, ["환경", "Environment", "البيئة"])}</span>{" "}
-          <bdi>{environment}</bdi>
-        </p>
-        <button onClick={() => navigate("/my-security")}>
-          {local(l, titles.M05)}
-        </button>
-        <button onClick={() => changeScope({ review: developer ? "" : "1" })}>
-          {local(
+  );
+  const headerUtilities =
+    nav === "toggle" ? (mobile ? null : language) : <>{tools}{language}</>;
+  const navUtilities = nav === "toggle" && (
+    <div className="shell-utilities">
+      {tools}
+      {mobile && language}
+    </div>
+  );
+  const account = (
+    <AccountMenu
+      l={l}
+      session={serviceSession?.session}
+      environment={environment}
+      preview={<PreviewLabel l={l} />}
+      onSignOut={serviceSession?.signOut}
+      actions={[
+        { key: "security", label: local(l, titles.M05), onSelect: () => navigate("/my-security") },
+        {
+          key: "developer",
+          label: local(
             l,
             developer
               ? ["개발 모드 종료", "Exit developer mode", "إنهاء وضع المطور"]
@@ -468,25 +486,26 @@ export default function App() {
                   "Developer and review tools",
                   "أدوات التطوير والمراجعة",
                 ],
-          )}
-        </button>
-        <button
-          hidden={!developer}
-          onClick={() => previewAudience("unauthenticated")}
-        >
-          {local(l, [
-            "로그인 전 시안으로",
-            "Open sign-in preview",
-            "فتح معاينة الدخول",
-          ])}
-        </button>
-      </details>
-    </div>
+          ),
+          onSelect: () => changeScope({ review: developer ? "" : "1" }),
+        },
+        ...(developer
+          ? [
+              {
+                key: "signin-preview",
+                label: local(l, [
+                  "로그인 전 시안으로",
+                  "Open sign-in preview",
+                  "فتح معاينة الدخول",
+                ]),
+                onSelect: () => previewAudience("unauthenticated"),
+              },
+            ]
+          : []),
+      ]}
+    />
   );
   const demoData = serviceSession && <DemoData l={l} session={serviceSession.session} />;
-  const sessionCluster = serviceSession && (
-    <SessionCluster l={l} session={serviceSession.session} onSignOut={serviceSession.signOut} compact={mobile} />
-  );
   const reviewTools = (
     <details className="planning-review-tools">
       <summary>
@@ -497,6 +516,30 @@ export default function App() {
         ])}
       </summary>
       <div className="planning-controls">
+        {!portal && !liveService && (
+          <label className="planning-workspace">
+            {shellCopy.exampleWorkspace(l)}
+            <select
+              value={scope}
+              onChange={(e) => changeScope({ scope: e.target.value })}
+            >
+              <option value="sample-a">
+                {local(l, [
+                  "예제 공간 A",
+                  "Example workspace A",
+                  "مساحة تجريبية A",
+                ])}
+              </option>
+              <option value="sample-b">
+                {local(l, [
+                  "예제 공간 B",
+                  "Example workspace B",
+                  "مساحة تجريبية B",
+                ])}
+              </option>
+            </select>
+          </label>
+        )}
         <label>
           {local(l, [
             "사용자 구분 미리보기",
@@ -684,46 +727,19 @@ export default function App() {
           </button>
         )}
       </div>
-      <header className="planning-header">
-        <button
-          ref={menuTrigger}
-          className="planning-menu-button"
-          onClick={() => menuDialog.current?.showModal()}
-        >
-          {local(l, ["메뉴", "Menu", "القائمة"])}
-        </button>
-        <a
-          className="brand"
-          dir="ltr"
-          href={planningUrl(portal ? "/portal/overview" : "/home", params)}
-          onClick={(e) => {
-            e.preventDefault();
-            navigate(portal ? "/portal/overview" : "/home");
-          }}
-        >
-          <img
-            className="brand-logo"
-            src={logo}
-            width="155"
-            height="32"
-            alt="Hybrid Billing"
-          />
-        </a>
-        <span className="planning-installation">
-          <DataSource l={l} connected={sampleData} detail={environment} />
-        </span>
-        {mobile && !serviceSession && <PreviewLabel l={l} />}
-        {!mobile && (
-          <div className="planning-header-end">
-            {headerActions}
-            {demoData}
-            {sessionCluster || <PreviewLabel l={l} />}
-          </div>
+      <ServiceHeader
+        logo={logo}
+        toggle={nav === "toggle" && (
+          <NavToggle l={l} open={navOpen} toggleRef={menuTrigger} onToggle={() => setNavOpen((o) => !o)} />
         )}
-        {mobile && demoData}
-        {mobile && sessionCluster}
-      </header>
+        homeHref={planningUrl(portal ? "/portal/overview" : "/home", params)}
+        onHome={() => navigate(portal ? "/portal/overview" : "/home")}
+        environment={<DataSource l={l} connected={sampleData} detail={environment} />}
+        utilities={headerUtilities && <div className="shell-utilities">{headerUtilities}</div>}
+        account={account}
+      />
       {developer && reviewTools}
+      {demoData && <div className="shell-demo">{demoData}</div>}
       {portal && (
         <nav
           className="planning-portal-nav"
@@ -747,7 +763,23 @@ export default function App() {
         </nav>
       )}
       <div className="planning-layout">
-        {!portal && <aside className="planning-sidebar">{sidebar}</aside>}
+        {nav !== "none" && (
+          <aside
+            id={navPanelId}
+            className="planning-sidebar"
+            data-nav={nav}
+            hidden={navHidden(nav, navOpen) || undefined}
+            onKeyDown={(e) => {
+              if (nav !== "toggle" || e.key !== "Escape") return;
+              e.preventDefault();
+              setNavOpen(false);
+              menuTrigger.current?.focus();
+            }}
+          >
+            {navUtilities}
+            {sidebar}
+          </aside>
+        )}
         <main id="main" tabIndex={-1} className="planning-main">
           {route.tool ? (
             <>
@@ -1119,37 +1151,6 @@ export default function App() {
           )}
         </main>
       </div>
-      <dialog
-        className="planning-menu-dialog"
-        ref={menuDialog}
-        onCancel={() => menuTrigger.current?.focus()}
-      >
-        <button
-          autoFocus
-          onClick={() => {
-            menuDialog.current?.close();
-            menuTrigger.current?.focus();
-          }}
-        >
-          {local(l, ["메뉴 닫기", "Close menu", "إغلاق القائمة"])}
-        </button>
-        {mobile && (
-          <div className="planning-menu-utility">
-            {headerActions}
-            {serviceSession && <SessionIdentity l={l} session={serviceSession.session} />}
-            <button
-              className="planning-mobile-account"
-              onClick={() => {
-                menuDialog.current?.close();
-                navigate("/my-security");
-              }}
-            >
-              {local(l, ["내 계정", "My account", "حسابي"])}
-            </button>
-          </div>
-        )}
-        {!portal && sidebar}
-      </dialog>
       <dialog
         className="planning-jobs"
         ref={jobs}

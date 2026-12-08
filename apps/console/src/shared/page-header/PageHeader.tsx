@@ -1,7 +1,9 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { Locale } from "../types";
 
 export type Crumb = { label: string; href?: string };
+
+export type PageActions = readonly [ReactNode] | readonly [ReactNode, ReactNode] | readonly [ReactNode, ReactNode, ReactNode];
 
 export type HeaderTag = { label: string; cue: "confirm" | "stale" | "code" | "plain" };
 
@@ -15,7 +17,7 @@ export function PageHeader({ l, crumbs, title, status, tags = [], description, r
   tags?: HeaderTag[];
   description?: ReactNode;
   review?: ReactNode;
-  actions?: ReactNode;
+  actions?: PageActions;
   devId?: string;
 }) {
   const kept = crumbs.filter((c, i) => crumbs[i + 1]?.label !== c.label);
@@ -59,10 +61,10 @@ export function PageHeader({ l, crumbs, title, status, tags = [], description, r
             </span>
           ))}
         </div>
-        {review && <div className="page-header-review">{review}</div>}
+        {actions && <div className="page-header-actions">{actions.map((a, i) => <Fragment key={i}>{a}</Fragment>)}</div>}
       </div>
+      {review && <div className="page-header-review">{review}</div>}
       {description && <p className="page-header-description">{description}</p>}
-      {actions && <div className="page-header-actions">{actions}</div>}
     </header>
   );
 }

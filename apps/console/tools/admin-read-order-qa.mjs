@@ -62,7 +62,7 @@ try{
    let captured=false,release,entered,finished;const hold=new Promise(resolve=>release=resolve),started=new Promise(resolve=>entered=resolve),done=new Promise(resolve=>finished=resolve);
    await page.route(routeMatch,async route=>{if(captured){await route.fallback();return;}captured=true;const u=new URL(route.request().url()),response=await route.fetch({url:api+u.pathname+u.search});assert.equal(response.status(),200);entered();await hold;await route.fulfill({response});finished();});
    await page.locator('.'+prefix+'-reload').click();await started;
-   await page.locator('.service-signout').click();await page.locator('#signin-email').waitFor();second=!second;
+   await page.locator('.account-menu-button').click();await page.locator('.service-signout').click();await page.locator('#signin-email').waitFor();second=!second;
    await page.locator('#signin-workspace').fill('sample-workspace');await page.locator('#signin-email').fill(second?'admin2@example.invalid':'admin@example.invalid');await page.locator('#signin-password').fill(password);await page.locator('form button[type=submit]').click();await page.locator('.service-session').waitFor();
    const next=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/v1'+screen.path&&r.status()===200);await page.evaluate(hash=>location.hash=hash,screen.path+'?lang=en&view='+screen.tabs[0].key);await(await next).finished();await page.waitForFunction(p=>!document.querySelector('.'+p+'-live[aria-busy=true]'),prefix);
    const status='.'+prefix+'-read-status';assert.equal(await page.locator(status).innerText(),'');const facts=await page.locator('.'+prefix+'-scope-facts').innerText();assert.ok(facts.length>0);

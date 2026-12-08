@@ -504,92 +504,94 @@ export default function Screen({
         </p>
       ) : (
         <>
-          <div className="pricing-identity">
-            <dl>
-              <dt>
+          <div className="pricing-context">
+            <div className="pricing-identity">
+              <dl>
+                <dt>
+                  {t(
+                    l,
+                    "Selected source row",
+                    "선택 원천 행",
+                    "صف المصدر المحدد",
+                  )}
+                </dt>
+                <dd data-pricing-selected-service>
+                  {source ? (
+                    <SourceText value={source.row.service} locale={l} />
+                  ) : (
+                    t(l, "No row selected", "선택한 행 없음", "لا يوجد صف محدد")
+                  )}
+                </dd>
+              </dl>
+              <dl>
+                <dt>
+                  {t(
+                    l,
+                    "Pricing quantity / unit",
+                    "요금 산정 수량 / 단위",
+                    "كمية التسعير / الوحدة",
+                  )}
+                </dt>
+                <dd>
+                  {source ? (
+                    <SourceQuantity
+                      value={source.row.pricing_quantity}
+                      unit={source.row.pricing_unit}
+                      note
+                      locale={l}
+                    />
+                  ) : (
+                    "—"
+                  )}
+                </dd>
+              </dl>
+              <dl>
+                <dt>{t(l, "Source currency", "원천 통화", "عملة المصدر")}</dt>
+                <dd>
+                  <bdi dir="ltr">{source?.row.currency ?? "—"}</bdi>
+                </dd>
+              </dl>
+              <dl>
+                <dt>
+                  {t(
+                    l,
+                    "Source charge period",
+                    "원천 과금 기간",
+                    "فترة رسوم المصدر",
+                  )}
+                </dt>
+                <dd>
+                  {source ? (
+                    <SourcePeriod
+                      start={source.row.charge_start}
+                      end={source.row.charge_end}
+                      locale={l}
+                    />
+                  ) : (
+                    "—"
+                  )}
+                </dd>
+              </dl>
+            </div>
+            <button
+              className="pricing-source-jump"
+              onClick={() =>
+                document.getElementById("pricing-source-list")?.focus()
+              }
+            >
+              {t(l, "Choose a source row", "원천 행 선택", "اختر صف مصدر")}
+            </button>
+            <div className="pricing-source-note">
+              <p className="pricing-meta">
                 {t(
                   l,
-                  "Selected source row",
-                  "선택 원천 행",
-                  "صف المصدر المحدد",
+                  "Source rows are evidence, not customer contracts, SKUs or selling prices. The charge period is not a policy effective period.",
+                  "수집 원천 행은 근거이며 고객 계약·SKU·판매 단가가 아닙니다. 과금 기간은 정책 적용 기간이 아닙니다.",
+                  "صفوف المصدر أدلة وليست عقود عملاء أو وحدات مخزون أو أسعار بيع. فترة الرسوم ليست فترة سريان سياسة.",
                 )}
-              </dt>
-              <dd data-pricing-selected-service>
-                {source ? (
-                  <SourceText value={source.row.service} locale={l} />
-                ) : (
-                  t(l, "No row selected", "선택한 행 없음", "لا يوجد صف محدد")
-                )}
-              </dd>
-            </dl>
-            <dl>
-              <dt>
-                {t(
-                  l,
-                  "Pricing quantity / unit",
-                  "요금 산정 수량 / 단위",
-                  "كمية التسعير / الوحدة",
-                )}
-              </dt>
-              <dd>
-                {source ? (
-                  <SourceQuantity
-                    value={source.row.pricing_quantity}
-                    unit={source.row.pricing_unit}
-                    note
-                    locale={l}
-                  />
-                ) : (
-                  "—"
-                )}
-              </dd>
-            </dl>
-            <dl>
-              <dt>{t(l, "Source currency", "원천 통화", "عملة المصدر")}</dt>
-              <dd>
-                <bdi dir="ltr">{source?.row.currency ?? "—"}</bdi>
-              </dd>
-            </dl>
-            <dl>
-              <dt>
-                {t(
-                  l,
-                  "Source charge period",
-                  "원천 과금 기간",
-                  "فترة رسوم المصدر",
-                )}
-              </dt>
-              <dd>
-                {source ? (
-                  <SourcePeriod
-                    start={source.row.charge_start}
-                    end={source.row.charge_end}
-                    locale={l}
-                  />
-                ) : (
-                  "—"
-                )}
-              </dd>
-            </dl>
-          </div>
-          <button
-            className="pricing-source-jump"
-            onClick={() =>
-              document.getElementById("pricing-source-list")?.focus()
-            }
-          >
-            {t(l, "Choose a source row", "원천 행 선택", "اختر صف مصدر")}
-          </button>
-          <div className="pricing-source-note">
-            <p className="pricing-meta">
-              {t(
-                l,
-                "Source rows are evidence, not customer contracts, SKUs or selling prices. The charge period is not a policy effective period.",
-                "수집 원천 행은 근거이며 고객 계약·SKU·판매 단가가 아닙니다. 과금 기간은 정책 적용 기간이 아닙니다.",
-                "صفوف المصدر أدلة وليست عقود عملاء أو وحدات مخزون أو أسعار بيع. فترة الرسوم ليست فترة سريان سياسة.",
-              )}
-            </p>
-            {source && <Evidence row={source.row} locale={l} />}
+              </p>
+              {source && <Evidence row={source.row} locale={l} />}
+            </div>
           </div>
           {validation.length > 0 && (
             <div

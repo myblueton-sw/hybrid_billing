@@ -7,12 +7,12 @@
   color: var(--text-body);
   display: flex;
   flex-direction: column;
-  gap: var(--space-24);
+  gap: var(--container-gap);
 }
 .planning-main .b05-screen h2 {
-  font-size: var(--text-20);
+  font-size: var(--text-16);
   font-weight: var(--weight-strong);
-  line-height: var(--text-20-lh);
+  line-height: var(--text-16-lh);
   margin: 0 0 var(--space-16);
 }
 .planning-main .b05-screen h3 {
@@ -43,31 +43,6 @@
   overflow-wrap: normal;
   word-break: normal;
 }
-.b05-screen button {
-  font: inherit;
-  font-size: var(--font-size-body);
-  padding: var(--space-8) var(--space-12);
-  background: var(--surface-page);
-  color: var(--text-body);
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-sm);
-  box-shadow: none;
-  cursor: pointer;
-}
-.b05-screen button:hover:not(:disabled) {
-  background: var(--surface-hover);
-  color: var(--text-body);
-  border-color: var(--border-control);
-}
-.b05-screen button:disabled {
-  cursor: default;
-}
-.b05-screen
-  :is(button, input, select, textarea, summary, a, [tabindex]):focus-visible {
-  outline: var(--hb-focus-w) solid var(--focus-ring);
-  outline-offset: var(--focus-offset);
-  box-shadow: none;
-}
 .b05-screen .b05-field {
   display: flex;
   flex-direction: column;
@@ -81,38 +56,6 @@
   :is(input:not([type="radio"]):not([type="checkbox"]), select, textarea) {
   width: 100%;
   min-width: 0;
-  min-height: var(--control-h);
-  padding: var(--space-8) var(--space-8);
-  font-family: inherit;
-  font-size: var(--font-size-body);
-  line-height: var(--line-height-body);
-  color: var(--text-body);
-  background: var(--surface-page);
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-sm);
-  box-shadow: none;
-}
-.b05-screen
-  .b05-field
-  :is(
-    input:not([type="radio"]):not([type="checkbox"]),
-    select,
-    textarea
-  ):hover:not(:disabled) {
-  background: var(--surface-page);
-  color: var(--text-body);
-  border-color: var(--border-control);
-}
-.b05-screen
-  .b05-field
-  :is(
-    input:not([type="radio"]):not([type="checkbox"]),
-    select,
-    textarea
-  ):focus-visible {
-  outline: var(--hb-focus-w) solid var(--focus-ring);
-  outline-offset: var(--focus-offset);
-  border-color: var(--border-control);
 }
 .b05-screen .b05-primary {
   width: 100%;
@@ -123,8 +66,6 @@
   gap: var(--space-12);
   align-items: end;
   flex-wrap: wrap;
-  padding-block: 0 var(--space-16);
-  border-block-end: 1px solid var(--border-section);
 }
 .b05-screen .b05-toolbar label {
   flex: 1 1 160px;
@@ -136,8 +77,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr 0.6fr 1.6fr;
   gap: var(--space-16);
-  padding-block: var(--space-16);
-  border-block-end: 1px solid var(--border-section);
+  padding-block: var(--space-16) 0;
 }
 .b05-screen dl {
   margin: 0;
@@ -173,11 +113,10 @@
 .b05-screen .b05-workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
-  gap: var(--space-section);
+  gap: var(--container-gap);
+  align-items: start;
 }
 .b05-screen .b05-rail {
-  border-inline-start: 1px solid var(--border-nav);
-  padding-inline-start: var(--space-24);
   min-width: 0;
 }
 .b05-screen .b05-fields {
@@ -273,7 +212,7 @@
   font-weight: var(--weight-strong);
 }
 .b05-screen .b05-summary > div:first-child dd {
-  font-size: var(--text-20);
+  font-size: var(--text-16);
 }
 .b05-screen .b05-draft {
   border-block-start: 1px solid var(--border-nav);
@@ -284,8 +223,6 @@
   width: 100%;
 }
 .b05-screen .b05-picker {
-  padding-block-start: var(--space-24);
-  border-block-start: 1px solid var(--border-section);
   min-width: 0;
 }
 .b05-screen .b05-scroll {
@@ -428,9 +365,9 @@
   justify-content: space-between;
 }
 .b05-screen .b05-errors {
-  padding: var(--space-16) 0;
-  border-block: 1px solid var(--border-control);
-  margin-block-end: var(--space-24);
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-md);
+  background: var(--status-danger-bg);
 }
 .b05-screen .b05-text-button {
   border: 0;
@@ -438,7 +375,7 @@
   padding: var(--space-4) 0;
   text-decoration: underline;
   min-height: var(--control-h);
-  background: var(--surface-page);
+  background: transparent;
 }
 .b05-screen .b05-trace {
   padding-block-end: var(--space-8);
@@ -458,12 +395,6 @@
 @media (max-width: 1000px) {
   .b05-screen .b05-workspace {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .b05-screen .b05-rail {
-    border-inline-start: 0;
-    border-block-start: 1px solid var(--border-nav);
-    padding-inline-start: 0;
-    padding-block-start: var(--space-24);
   }
   .b05-screen .b05-identity {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -548,4 +479,47 @@
   .b05-screen .b05-source-table .b05-evidence {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.planning-app .planning-main > #content:has(> .b05-screen) {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.b05-screen .b05-active {
+  display: flex;
+  flex-direction: column;
+  gap: var(--container-gap);
+}
+.b05-screen .b05-active:empty {
+  display: none;
+}
+.b05-screen > :is(.b05-source-context, section),
+.b05-screen .b05-active > section,
+.b05-screen .b05-workspace > * {
+  margin: 0;
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+.b05-screen > :is(.b05-source-context, section) > :last-child,
+.b05-screen .b05-active > section > :last-child {
+  margin-block-end: 0;
+}
+@media (max-width: 767px) {
+  .b05-screen > :is(.b05-source-context, section),
+  .b05-screen .b05-active > section,
+  .b05-screen .b05-workspace > * {
+    padding: var(--space-16);
+  }
+}
+.b05-screen td:has(.source-value),
+.b05-screen td .source-value {
+  white-space: normal;
+}
+.b05-screen td .source-value > bdi {
+  overflow-wrap: normal;
 }

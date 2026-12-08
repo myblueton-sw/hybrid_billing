@@ -10,6 +10,7 @@ import {
   refInput,
   useReview,
 } from "../../../../shared/domain-screen-ui/work/ui";
+import "../../work.css";
 const publicFields = {
   document: ["공개 문서", "Public document", "المستند العام"],
   inquiry: ["내 문의", "My inquiry", "استفساري"],

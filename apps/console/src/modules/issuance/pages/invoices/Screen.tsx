@@ -13,6 +13,7 @@ import {
   useScreenState,
   type InputDef,
 } from "../../../../shared/domain-screen-ui/finance/ui";
+import "./invoices.css";
 
 const inputs: readonly InputDef[] = [
   ...scopeInputs,

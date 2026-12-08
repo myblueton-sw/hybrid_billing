@@ -353,3 +353,20 @@ progress {
   line-height: var(--text-16-lh);
   font-weight: var(--weight-strong);
 }
+.cloud-area > .cloud-split > .cloud-hub,
+.cloud-area > .cloud-rest {
+  margin: 0;
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+.cloud-area > .cloud-rest {
+  margin-block-start: var(--container-gap);
+}
+#content .cloud-area > .cloud-rest h2 {
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+  font-weight: var(--weight-strong);
+}

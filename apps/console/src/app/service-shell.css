@@ -367,6 +367,14 @@
   align-items: stretch;
   min-block-size: calc(100dvh - var(--topbar-h));
 }
+.planning-layout:has(> .planning-sidebar[data-nav="persistent"]) {
+  background-image: linear-gradient(to right, var(--surface-base) calc(var(--sidenav-w) - 1px), var(--border-container) calc(var(--sidenav-w) - 1px), var(--border-container) var(--sidenav-w), transparent var(--sidenav-w));
+  background-repeat: no-repeat;
+}
+[dir="rtl"] .planning-layout:has(> .planning-sidebar[data-nav="persistent"]),
+.planning-layout[dir="rtl"]:has(> .planning-sidebar[data-nav="persistent"]) {
+  background-image: linear-gradient(to left, var(--surface-base) calc(var(--sidenav-w) - 1px), var(--border-container) calc(var(--sidenav-w) - 1px), var(--border-container) var(--sidenav-w), transparent var(--sidenav-w));
+}
 .planning-portal .planning-layout {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -480,7 +488,7 @@
   box-shadow: var(--elev-1);
 }
 .planning-main > #content:has(> .overview-dashboard),
-.planning-main > #content:has(.b08-screen, .m01-live, .nz-live),
+.planning-main > #content:has(.b08-screen, .m01-live, .nz-live, .cloud-area > .cloud-rest),
 .planning-main > #content:empty {
   padding: 0;
   background: none;

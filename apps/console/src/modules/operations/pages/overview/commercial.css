@@ -11,15 +11,6 @@ html[lang="ar"] .overview-shell {
 .overview-shell :is(button, input, select) {
   font-size: var(--font-size-body);
 }
-.overview-shell .service-related {
-  margin: var(--space-4) 0 var(--space-12);
-}
-.overview-shell .service-related summary {
-  min-block-size: var(--control-h-compact);
-  display: list-item;
-  align-content: center;
-  font-size: var(--text-14);
-}
 .overview-dashboard.unified-overview {
   container: overview / inline-size;
   gap: var(--space-16);
@@ -395,9 +386,6 @@ html[lang="ar"] .overview-shell {
   gap: var(--space-8);
 }
 @media (max-width: 1199px) {
-  .overview-shell .service-related {
-    margin-block: var(--space-4) var(--space-8);
-  }
   .overview-work-context,
   .overview-compositions {
     grid-template-columns: minmax(0, 1fr);

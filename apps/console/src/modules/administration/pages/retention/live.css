@@ -576,6 +576,16 @@
   }
 }
 @container (min-width: 1080px) {
+  .p04-live .live-table .p04-table.p04-wide {
+    table-layout: auto;
+  }
+  .p04-live .live-table .p04-table.p04-wide td .p04-stamp,
+  .p04-live .live-table .p04-table.p04-wide td > .live-sub {
+    white-space: nowrap;
+  }
+  .p04-live .live-table .p04-table.p04-wide tbody.p04-row > tr:not(.p04-follow) > td {
+    padding-block: var(--space-8);
+  }
   .p04-live td .live-mono:not(.p04-wrap),
   .p04-live td .p04-login {
     white-space: nowrap;

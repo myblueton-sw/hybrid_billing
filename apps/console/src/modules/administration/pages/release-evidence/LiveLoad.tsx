@@ -36,7 +36,6 @@ function StatusLines({ l, list, retired }: { l: Locale; list: ProfileStatus[] | 
                 <>
                   {" · "}{p.status === "not_run" || p.run === 0 ? k.noRunAtBuild(l) : p.run === null ? <Absent>{k.unknown(l)}</Absent> : k.runN(l, String(p.run))}
                   <span className="p05-line p05-small p05-muted">{k.failuresSinceApproval(l)}: <Num l={l} n={p.failures} /></span>
-                  <span className="p05-line p05-small p05-muted">{k.failureCounterScope(l)}</span>
                 </>
               )}
             </li>
@@ -55,6 +54,7 @@ export function Readiness({ l, page }: { l: Locale; page: EvidencePage }) {
     <section className="p05-readiness" aria-labelledby="p05-readiness-title">
       <h3 id="p05-readiness-title">{r.ready !== false || !c ? k.readinessHead(l) : <Template text={k.readinessTitle(l)} slots={{ build: ltr(c.build) }} />}</h3>
       {r.ready === true && <Unexpected l={l} code="readiness.ready" />}
+      {(r.gates ?? []).some((g) => (g.profiles ?? []).length > 0) && <p className="p05-note p05-small p05-muted">{k.failureCounterScope(l)}</p>}
       <ListOr l={l} items={r.gates} empty={k.none(l)}>
         {(gates) => (
           <div className="live-table">

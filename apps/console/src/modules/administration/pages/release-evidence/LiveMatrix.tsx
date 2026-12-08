@@ -2,7 +2,7 @@ import type { Locale } from "../../../../shared/types";
 import type { Candidate, CountOf, EvidencePage, PathRow, Problem } from "../../../../service/release-evidence";
 import { k } from "./live-copy";
 import { categories, categoryWords, counted, pathStateWords, plurals } from "./live-codes";
-import { blockersUnexpected, pathState, proofUnexpected, requirementByTarget, requirementNumber, rowId, timeKnown } from "./live-model";
+import { blockersUnexpected, pathState, problemUnexpected, proofUnexpected, requirementByTarget, requirementNumber, rowId, timeKnown } from "./live-model";
 import { Absent, Code, DetailShell, Fixed, State, EvidenceLink, Gap, Known, Label, ListFoot, ListOr, MoreLine, Num, Stamp, Template, Unexpected, gapOf, href, ltr, type ProfilesList } from "./live-format";
 import type { Shared } from "./LiveCommand";
 import { ProblemWords, StateText, Subject, TestBlocks } from "./LiveRequirements";
@@ -59,7 +59,7 @@ export function BlockerList({ l, list, candidate }: { l: Locale; list: Problem[]
 
 function BlockerCount({ l, list, candidate }: { l: Locale; list: Problem[] | null; candidate: Candidate }) {
   if (list === null) return <Gap l={l} why={gapOf(candidate)} />;
-  if (blockersUnexpected(list)) return <Unexpected l={l} code="path.blockers" />;
+  if (blockersUnexpected(list) || list.some((p) => problemUnexpected(p.problem))) return <Unexpected l={l} code="path.blockers" />;
   return <strong>{counted(l, list.length, plurals.problems)}</strong>;
 }
 
@@ -93,16 +93,18 @@ function RequirementRefs({ l, page, p }: { l: Locale; page: EvidencePage; p: Pat
   );
 }
 
-function ComboFacts({ l, p }: { l: Locale; p: PathRow }) {
+function RequirementLabels({ l, p }: { l: Locale; p: PathRow }) {
   return (
-    <dl className="p05-combo">
-      <div><dt>{k.provider(l)}</dt><dd><Known l={l} value={p.provider} /></dd></div>
-      <div><dt>{k.contract(l)}</dt><dd><Known l={l} value={p.contract} /></dd></div>
-      <div><dt>{k.role(l)}</dt><dd><Known l={l} value={p.role} /></dd></div>
-      <div><dt>{k.version(l)}</dt><dd><Known l={l} value={p.version} /></dd></div>
-      <div><dt>{k.issuance(l)}</dt><dd><Known l={l} value={p.issuance} /></dd></div>
-      <div><dt>{k.template(l)}</dt><dd>{p.template === null ? k.noTemplate(l) : <Known l={l} value={p.template} />}</dd></div>
-    </dl>
+    <ListOr l={l} items={p.requirements.rows} empty={k.none(l)}>
+      {(rows) => (
+        <span className="p05-req-labels">
+          {rows.map((x, i) => {
+            const n = x.target ? requirementNumber(x.target) : "";
+            return <span key={x.label + i} className="p05-req-label">{n ? <a className="p05-link" href={href(l, "requirements", { requirement: n })}><Label value={x.label} /></a> : <Label value={x.label} />}</span>;
+          })}
+        </span>
+      )}
+    </ListOr>
   );
 }
 
@@ -136,27 +138,19 @@ function PathBody({ p, reduced, ...shared }: Shared & { p: PathRow; reduced: boo
     );
   }
   return (
-    <tbody className={"p05-row" + (current ? " live-selected" : "")} id={p.id ? rowId("path", p.id) : undefined} aria-current={current || undefined}>
+    <tbody className={"p05-row p05-compact" + (current ? " live-selected" : "")} id={p.id ? rowId("path", p.id) : undefined} aria-current={current || undefined}>
       <tr>
         <td className="p05-first">
-          {title}
-          <ComboFacts l={l} p={p} />
-          <span className="p05-line"><PathStateText l={l} p={p} /></span>
-          <span className="p05-line">{link}</span>
+          <span className="p05-line p05-head">{title}</span>
+          <span className="p05-line p05-small"><span className="p05-muted"><PathStateText l={l} p={p} /></span>{link && <> · {link}</>}</span>
         </td>
-        <td data-label={k.colRequirementIds(l)}><RequirementRefs l={l} page={page} p={p} /></td>
+        <td data-label={k.colRequirementIds(l)}><RequirementLabels l={l} p={p} /></td>
         <td data-label={k.colDesign(l)}><CountText l={l} c={p.columns.design} /></td>
-        <td data-label={k.colImplementation(l)}>
-          <span className="p05-line"><CountText l={l} c={p.columns.implementation} /></span>
-          <span className="p05-line p05-small p05-muted">{k.withCommit(l)}</span>
-        </td>
-        <td data-label={k.colTest(l)}>
-          <TestCell l={l} p={p} candidate={c} />
-          <span className="p05-fold p05-small"><span className="p05-line p05-weight">{k.colLastObserved(l)}</span><LastObserved l={l} p={p} candidate={c} /></span>
-        </td>
+        <td data-label={k.colImplementation(l)}><CountText l={l} c={p.columns.implementation} /></td>
+        <td className="p05-test-cell" data-label={k.colTest(l)}><TestCell l={l} p={p} candidate={c} /></td>
         <td data-label={k.colCustomerProof(l)}><ProofCell l={l} p={p} candidate={c} /></td>
         <td className="p05-last" data-label={k.colLastObserved(l)}><LastObserved l={l} p={p} candidate={c} /></td>
-        <td data-label={k.colBlockers(l)}><BlockerList l={l} list={p.blockers} candidate={c} /></td>
+        <td data-label={k.colBlockers(l)}><BlockerCount l={l} list={p.blockers} candidate={c} /></td>
       </tr>
     </tbody>
   );

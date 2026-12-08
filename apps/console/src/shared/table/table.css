@@ -282,3 +282,38 @@ html[dir="rtl"] :is(td, th) :is(small, .live-sub, .pv-sub, .muted) {
     white-space: normal;
   }
 }
+@media (min-width: 768px) {
+  #content :is(.p01-live .table-wrap, .p02-live .live-table, .p03-live .live-table, .p04-live .live-table) tbody tr:not(.p02-follow, .p03-follow, .p04-follow) > td > .live-sub {
+    display: inline;
+    margin: 0;
+    font-size: var(--text-12);
+    line-height: var(--text-12-lh);
+  }
+  #content :is(.p01-live .table-wrap, .p02-live .live-table, .p03-live .live-table, .p04-live .live-table) tbody tr:not(.p02-follow, .p03-follow, .p04-follow) > td > .live-sub::before {
+    content: "\A";
+    white-space: pre;
+  }
+  #content :is(.p01-live .table-wrap, .p02-live .live-table, .p03-live .live-table, .p04-live .live-table) tbody tr:not(.p02-follow, .p03-follow, .p04-follow) > td > .live-sub + .live-sub::before {
+    content: " · ";
+    white-space: normal;
+  }
+  #content :is(.p01-live .table-wrap, .p02-live .live-table, .p03-live .live-table, .p04-live .live-table) tbody tr:not(.p02-follow, .p03-follow, .p04-follow) > td > .live-sub:first-child::before {
+    content: none;
+  }
+  #content :is(.p01-live .table-wrap, .p02-live .live-table, .p03-live .live-table, .p04-live .live-table) tbody td > .live-sub .live-sub {
+    display: inline;
+    margin: 0;
+  }
+  #content .p01-live .table-wrap td > .p01-service {
+    display: block;
+  }
+  #content .p01-live .table-wrap td > .p01-service > .live-sub {
+    display: inline;
+    margin: 0;
+    font-size: var(--text-12);
+    line-height: var(--text-12-lh);
+  }
+  #content .p01-live .table-wrap td > .p01-service > .live-sub::before {
+    content: " · ";
+  }
+}

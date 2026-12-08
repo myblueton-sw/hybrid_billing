@@ -794,57 +794,6 @@ button.row-link {
   margin: var(--space-4) 0;
   overflow-wrap: anywhere;
 }
-.related-section h2 {
-  margin-bottom: var(--space-8);
-  color: var(--text-muted);
-  font-size: var(--ui-small);
-}
-.related {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-8);
-}
-.related a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  padding: 0 var(--space-12);
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  color: var(--text-body);
-  font-size: var(--ui-small);
-  text-decoration: none;
-}
-.screen-index {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  border-top: 1px solid var(--c-border);
-  border-inline-start: 1px solid var(--c-border);
-}
-.screen-index a {
-  display: block;
-  padding: var(--space-12) var(--space-12);
-  background: var(--c-surface);
-  border-bottom: 1px solid var(--c-border);
-  border-inline-end: 1px solid var(--c-border);
-  color: var(--text-body);
-  font-weight: var(--weight-strong);
-  text-decoration: none;
-}
-.screen-index small {
-  display: block;
-  margin-top: var(--space-4);
-  color: var(--text-muted);
-  font-size: var(--ui-caption);
-  font-weight: var(--weight-regular);
-}
-.screen-index small.review-status {
-  color: var(--hb-line-strong);
-}
-.screen-index a:hover,
-.related a:hover {
-  background: var(--c-subtle);
-}
 .review-index-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -1176,7 +1125,6 @@ dialog header h2 {
   .bulkbar button,
   .pager select,
   .pager button,
-  .related a,
   button.row-link {
     min-height: var(--control-h);
   }

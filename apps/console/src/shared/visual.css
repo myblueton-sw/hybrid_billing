@@ -289,10 +289,6 @@ dialog::backdrop {
 .step-number {
   border-radius: var(--radius-full);
 }
-.related a,
-.screen-index a {
-  border-radius: var(--radius-sm);
-}
 .facts dt,
 .state-view-fact dt {
   font-size: var(--text-12);
@@ -315,9 +311,6 @@ progress {
 :root[dir="rtl"] body select:not([multiple]):not([size]:not([size="1"])),
 :root body [dir="rtl"] select:not([multiple]):not([size]:not([size="1"])) {
   background-position: left var(--space-8) center;
-}
-.overview-shell .service-related summary {
-  display: flex;
 }
 .planning-scope {
   padding-block: var(--space-8);

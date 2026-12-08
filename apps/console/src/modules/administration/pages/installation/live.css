@@ -333,6 +333,20 @@
   }
 }
 @media (min-width: 1024px) {
+  .p01-live .table-wrap > table {
+    table-layout: auto;
+  }
+  #content .p01-live .table-wrap > table > colgroup > col {
+    inline-size: auto;
+  }
+  .p01-live .table-wrap :is(td .live-mono, th[scope="row"], td > .p01-service) {
+    white-space: nowrap;
+  }
+  .p01-live .table-wrap td > .live-sub .live-mono,
+  .p01-live .table-wrap td > .p01-service > .live-sub .live-mono {
+    font-size: var(--text-12);
+    line-height: var(--text-12-lh);
+  }
   .p01-status {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

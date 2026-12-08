@@ -40,23 +40,23 @@ function ItemBody({ a, group, ...shared }: Shared & { a: ArtifactRow; group: Cla
     <tbody className={"p04-row" + (current ? " live-selected" : "")} id={a.id ? rowId("item", a.id) : undefined}>
       <tr aria-current={current || undefined}>
         <td className="p04-first">
-          {a.id ? ltr(a.id) : k.unknown(l)}
+          <span>{a.id ? ltr(a.id) : k.unknown(l)}</span>
           {a.shared === true && <span className="live-sub p04-small-text">{k.shared(l)}</span>}
           {a.shared === null && <span className="live-sub p04-small-text">{k.shared(l)}: {k.unknown(l)}</span>}
         </td>
         <td data-label={k.colDue(l)}>
-          {a.due_at === null ? k.never(l) : <Stamp l={l} at={a.due_at} />}
+          <span>{a.due_at === null ? k.never(l) : <Stamp l={l} at={a.due_at} />}</span>
           <span className="live-sub live-quiet p04-small-text">{k.start(l)} <Stamp l={l} at={a.anchor} /></span>
         </td>
         <td data-label={k.colStores(l)}>
           <ListOr l={l} items={a.stores} empty={k.none(l)}>{(list) => list.map((s) => <span key={s} className="live-sub">{ltr(s)}</span>)}</ListOr>
         </td>
         <td data-label={k.colAccess(l)}>
-          <Code l={l} value={a.access} say={k.access} />
+          <span><Code l={l} value={a.access} say={k.access} /></span>
           <DecisionSub l={l} decision={a.decision} needed={a.access !== "ok"} />
         </td>
         <td data-label={k.colStanding(l)}>
-          <Code l={l} value={a.standing} say={k.standing} />
+          <span><Code l={l} value={a.standing} say={k.standing} /></span>
           {(a.held === true && a.standing !== "held") || a.damaged === true ? (
             <span className="live-sub p04-tags">
               {a.held === true && a.standing !== "held" && <span className="p04-tag">{k.standing(l, "held")}</span>}

@@ -33,6 +33,11 @@ const (
 	maxManifestBytes    = 16 << 20
 	maxDataFiles        = 10000
 	DefaultMaxFileBytes = 4096 << 20
+	DefaultMaxUnpacked  = 32 << 30
+	DefaultMaxDelivery  = 64 << 30
+	DefaultFileTimeout  = 30 * time.Minute
+	manifestTimeout     = 2 * time.Minute
+	MaxRecordBytes      = 1 << 20
 	deliveryName        = "delivery.json"
 	manifestName        = "manifest.json"
 	ledgerName          = "ledger.json"
@@ -57,6 +62,9 @@ type Request struct {
 	Log          *slog.Logger
 	Now          func() time.Time
 	MaxFileBytes int64
+	MaxUnpacked  int64
+	MaxDelivery  int64
+	FileTimeout  time.Duration
 }
 
 type File struct {
@@ -64,6 +72,7 @@ type File struct {
 	SHA256 string `json:"sha256"`
 	Bytes  int64  `json:"bytes"`
 	Rows   int64  `json:"rows"`
+	Kept   bool   `json:"kept"`
 }
 
 type Problem struct {
@@ -145,6 +154,15 @@ func Read(ctx context.Context, store Store, req Request) (Result, error) {
 	}
 	if req.MaxFileBytes <= 0 {
 		req.MaxFileBytes = DefaultMaxFileBytes
+	}
+	if req.MaxUnpacked <= 0 {
+		req.MaxUnpacked = DefaultMaxUnpacked
+	}
+	if req.MaxDelivery <= 0 {
+		req.MaxDelivery = DefaultMaxDelivery
+	}
+	if req.FileTimeout <= 0 {
+		req.FileTimeout = DefaultFileTimeout
 	}
 	document := Document(req.Export, req.Period)
 	connDir := filepath.Join(req.Downloads, req.Workspace, req.Connection)
@@ -232,8 +250,9 @@ func readLocked(ctx context.Context, store Store, req Request, document, connDir
 		return res, err
 	}
 	denied := false
+	remaining := req.MaxDelivery
 	for _, f := range files {
-		got, problem, err := fetch(ctx, store, f, revDir, req.MaxFileBytes)
+		got, problem, err := fetch(ctx, store, f, revDir, limits{file: min(req.MaxFileBytes, remaining), unpacked: req.MaxUnpacked, timeout: req.FileTimeout})
 		if err != nil {
 			os.RemoveAll(revDir)
 			return res, err
@@ -243,6 +262,7 @@ func readLocked(ctx context.Context, store Store, req Request, document, connDir
 			denied = denied || problem == "denied"
 			continue
 		}
+		remaining -= got.Bytes
 		res.Files = append(res.Files, got)
 		res.Rows += got.Rows
 	}
@@ -263,9 +283,10 @@ func readLocked(ctx context.Context, store Store, req Request, document, connDir
 	default:
 		res.State = Complete
 	}
-	if res.State != Complete {
-		for _, f := range res.Files {
-			os.Remove(filepath.Join(revDir, f.Name))
+	for i := range res.Files {
+		res.Files[i].Kept = res.State == Complete
+		if !res.Files[i].Kept {
+			os.Remove(filepath.Join(revDir, res.Files[i].Name))
 		}
 	}
 	if err := writeBytes(revDir, filepath.Join(revDir, manifestName), raw); err != nil {
@@ -366,7 +387,15 @@ func completeRecord(revDir, manifestDigest string) (delivery, bool) {
 	return d, true
 }
 
-func fetch(ctx context.Context, store Store, f dataFile, revDir string, limit int64) (File, string, error) {
+type limits struct {
+	file, unpacked int64
+	timeout        time.Duration
+}
+
+func fetch(ctx context.Context, store Store, f dataFile, revDir string, lim limits) (File, string, error) {
+	ctx, cancel := context.WithTimeout(ctx, lim.timeout)
+	defer cancel()
+	limit := lim.file
 	body, err := store.Get(ctx, f.key)
 	switch {
 	case errors.Is(err, ErrNotFound):
@@ -387,13 +416,20 @@ func fetch(ctx context.Context, store Store, f dataFile, revDir string, limit in
 	closeErr := out.Close()
 	if copyErr != nil || closeErr != nil {
 		os.Remove(target)
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return File{}, "", fmt.Errorf("download of %s exceeded %s", f.name, lim.timeout)
+		}
 		return File{}, "", fmt.Errorf("download of %s failed", f.name)
 	}
 	if n > limit {
 		os.Remove(target)
 		return File{}, "too_large", nil
 	}
-	rows, err := countRows(target)
+	rows, err := countRows(target, lim.unpacked)
+	if errors.Is(err, errTooLarge) {
+		os.Remove(target)
+		return File{}, "too_large", nil
+	}
 	if err != nil {
 		os.Remove(target)
 		return File{}, "unreadable", nil
@@ -401,7 +437,49 @@ func fetch(ctx context.Context, store Store, f dataFile, revDir string, limit in
 	return File{Name: f.name, SHA256: hex.EncodeToString(h.Sum(nil)), Bytes: n, Rows: rows}, "", nil
 }
 
-func countRows(file string) (int64, error) {
+var errTooLarge = errors.New("too large")
+
+type boundedCSV struct {
+	r       io.Reader
+	left    int64
+	record  int64
+	inQuote bool
+}
+
+func (b *boundedCSV) Read(p []byte) (int, error) {
+	if b.left <= 0 {
+		var one [1]byte
+		n, err := b.r.Read(one[:])
+		if n > 0 {
+			return 0, errTooLarge
+		}
+		if err == nil {
+			err = io.EOF
+		}
+		return 0, err
+	}
+	if int64(len(p)) > b.left {
+		p = p[:b.left]
+	}
+	n, err := b.r.Read(p)
+	b.left -= int64(n)
+	for _, c := range p[:n] {
+		switch {
+		case c == '"':
+			b.inQuote = !b.inQuote
+		case c == '\n' && !b.inQuote:
+			b.record = 0
+			continue
+		}
+		b.record++
+		if b.record > MaxRecordBytes {
+			return 0, errTooLarge
+		}
+	}
+	return n, err
+}
+
+func countRows(file string, maxUnpacked int64) (int64, error) {
 	f, err := os.Open(file)
 	if err != nil {
 		return 0, err
@@ -415,7 +493,7 @@ func countRows(file string) (int64, error) {
 		return 0, err
 	}
 	defer zr.Close()
-	r := csv.NewReader(zr)
+	r := csv.NewReader(&boundedCSV{r: zr, left: maxUnpacked})
 	r.ReuseRecord = true
 	var records int64
 	for {
@@ -435,6 +513,8 @@ func countRows(file string) (int64, error) {
 }
 
 func getAll(ctx context.Context, store Store, key string, limit int64) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, manifestTimeout)
+	defer cancel()
 	body, err := store.Get(ctx, key)
 	if err != nil {
 		return nil, err

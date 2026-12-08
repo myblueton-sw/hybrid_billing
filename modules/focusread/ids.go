@@ -22,12 +22,16 @@ var (
 	rolePattern   = regexp.MustCompile(`^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]{1,512}$`)
 	namePattern   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$`)
 	broadMarkers  = []string{"root", "admin", "owner", "superuser", "full_access", "fullaccess"}
+	reservedIDs   = map[string]bool{installationDir: true}
 	windowsNames  = map[string]bool{"CON": true, "PRN": true, "AUX": true, "NUL": true, "CONIN$": true, "CONOUT$": true}
 )
 
 func CheckID(kind, id string) error {
 	if !idPattern.MatchString(id) {
 		return fmt.Errorf("%s must match [a-z0-9][a-z0-9-]{2,62}", kind)
+	}
+	if reservedIDs[id] {
+		return fmt.Errorf("%s %q is reserved", kind, id)
 	}
 	for _, marker := range broadMarkers {
 		if strings.Contains(id, marker) {

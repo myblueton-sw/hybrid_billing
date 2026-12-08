@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/focusread"
@@ -142,7 +143,7 @@ func focusRead(args []string, stdout, stderr io.Writer, log *slog.Logger) (int, 
 			return exitFailed, err
 		}
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	res, err := focusread.Read(ctx, store, focusread.Request{Workspace: c.workspace, Connection: c.connection, Bucket: conn.Bucket, Prefix: conn.Prefix,
 		Export: conn.Export, Period: *period, Downloads: c.downloads, LogKey: logKey, Log: log})

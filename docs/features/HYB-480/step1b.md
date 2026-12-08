@@ -36,14 +36,14 @@ The reader never lists `data/`: file names come only from `dataFiles[]`. A data 
 | State | Condition | Exit |
 | --- | --- | --- |
 | `complete` | manifest present; every `dataFiles[]` object downloaded, gunzipped and parsed as CSV; total data rows (header excluded) equal `rowCount`; manifest unchanged after the files were read | 0 |
-| `partial` | a file is missing, unreadable (not gzip or not CSV), larger than 4 GiB, or the row total differs from `rowCount` | 2 |
+| `partial` | a file is missing, unreadable (not gzip or not CSV), over a size bound (section 4, reason `too_large`), or the row total differs from `rowCount` | 2 |
 | `awaiting` | the manifest object does not exist (404) | 3 |
 | `denied` | the token service, the manifest or any data file answers 401 or 403; a denial outranks `partial` | 4 |
 | other | invalid flags or files, refused directories, storage status other than 200, 403 or 404, manifest outside scope, or the manifest changed while reading | 1 |
 
 Exit codes match design.md 5.7.
 
-Revisions: document `aws:<export>:<YYYY-MM>`. Each new `executionId` gets the next revision number in `<downloads-dir>/<workspace>/<connection>/aws_<export>_<YYYY-MM>/ledger.json`, in first-seen order. The same `executionId` again is `unchanged` when its recorded complete delivery still matches the manifest digest and each local file's digest and size; otherwise the revision is read again into the same number. A delivery that is not complete keeps only `manifest.json` and `delivery.json` in its revision directory: data files are removed so a held delivery cannot be uploaded by mistake. A changed manifest digest after the files were read removes the revision directory and exits 1.
+Revisions: document `aws:<export>:<YYYY-MM>`. Each new `executionId` gets the next revision number in `<downloads-dir>/<workspace>/<connection>/aws_<export>_<YYYY-MM>/ledger.json`, in first-seen order. The same `executionId` again is `unchanged` when its recorded complete delivery still matches the manifest digest and each local file's digest and size; otherwise the revision is read again into the same number. A delivery that is not complete keeps only `manifest.json` and `delivery.json` in its revision directory: data files are removed so a held delivery cannot be uploaded by mistake. Each listed file carries `kept`: `true` only when the delivery is complete and the file is on disk, `false` when it was downloaded and then removed. A changed manifest digest after the files were read removes the revision directory and exits 1.
 
 Output: `<downloads-dir>/<workspace>/<connection>/aws_<export>_<YYYY-MM>/<revision>/` with the data files, `manifest.json` (the manifest bytes) and `delivery.json` (document, revision, execution ID, manifest SHA-256, state, per-file SHA-256, bytes and rows, totals, problems, read time). Standard output carries the same summary as JSON. No intake registration happens here (step 1d).
 
@@ -67,7 +67,9 @@ Output: `<downloads-dir>/<workspace>/<connection>/aws_<export>_<YYYY-MM>/<revisi
 - **No LIST call.** Design 5.2 R1 (b) grants prefix-conditioned `s3:ListBucket` so that S3 answers a missing manifest with 404 instead of 403. The reader relies on that answer and issues no LIST request; a role without `ListBucket` reports a missing manifest as `denied`.
 - **Logging (5.6).** One JSON line per run: workspace, connection, credential reference, document, state, revision, counts and `account` = `acct:<12 hex>` (HMAC-SHA256 of the `exportArn` account under the installation log key). Role ARN, bucket, external ID, access keys and session tokens are never logged or printed; `Credentials` formats as `redacted`. Standard output uses the same `acct:` form rather than the display mask, so no digits of the account appear.
 - **Portable paths.** Workspace and connection IDs follow 5.5 (`[a-z0-9][a-z0-9-]{2,62}`, no broad markers). The document directory uses `_` instead of `:`. Data file names must match `[A-Za-z0-9][A-Za-z0-9._-]{0,199}`, must not end in `.`, and must not be a Windows device name (`CON`, `PRN`, `AUX`, `NUL`, `COM0-9`, `LPT0-9`, `CONIN$`, `CONOUT$`).
-- **Concurrency.** A `.lock` file created exclusively in the connection directory refuses a second read; a stale lock after a crash must be removed by the operator.
+- **Bounds.** Manifest at most 16 MiB and 10,000 data files; each data file at most 4 GiB stored; all data files of one delivery at most 64 GiB stored together; each file at most 32 GiB after decompression; each CSV record (bytes between unquoted line breaks) at most 1 MiB, so a gzip bomb or an unterminated quoted field cannot grow memory; overruns are `too_large`. The HTTP client never asks for transfer compression (`DisableCompression`), so a stored object's bytes and digest are kept even when S3 labels it `Content-Encoding: gzip`. Each data file download has a 30-minute deadline and each manifest read 2 minutes, covering the body read; a deadline exceeded exits 1.
+- **Reserved IDs.** `installation` is refused as a workspace or connection ID because `<secrets-dir>/installation/` holds the installation key and log key.
+- **Concurrency.** A `.lock` file created exclusively in the connection directory refuses a second read. Interrupt and SIGTERM cancel the read and remove the lock; after SIGKILL, a crash or power loss a stale lock remains and must be removed by the operator.
 
 ## 5. Synthetic versus verified
 
@@ -83,10 +85,11 @@ Machine `macbook_pro`, macOS 27.2.1, Go 1.26.4 darwin/arm64, base `24bec40b`:
 - PASS `go vet ./modules/focusread ./apps/api/cmd/hb-api`; also with `GOOS=windows GOARCH=amd64` and `GOOS=linux GOARCH=arm64` (compile only).
 - PASS `go build ./...`.
 - PASS `go test -count=1 ./modules/focusread ./apps/api/cmd/hb-api`; PASS `go test -count=3 -race ./modules/focusread`.
+- Correction round (review of `d2169f74`, M1 and L1 to L4): PASS `gofmt`, `go vet` (also `GOOS=windows`), `go test -count=1 ./modules/focusread`, `go test -count=1 -run Focus ./apps/api/cmd/hb-api`, `go test -count=3 -race ./modules/focusread`.
 - `TestSourceRules` in `modules/focusread` enforces no comments (only `//go:build` accepted), 1,500 lines and standard-library or in-repository imports.
 - Linux and Windows test runs: UNVERIFIED (Windows refuses to start by design).
 
-Tests cover: complete over local directory and S3 stub (byte-identical downloads, digests), unchanged repeat, next revision, tampered local file re-read, awaiting, denied (manifest, data file, token service), partial (missing, unreadable, too large, row count both ways), manifest outside scope (bucket, period, traversal, Parquet, Windows name, duplicate, empty, no execution, bad count), manifest changed while reading, lock, invalid requests, local symlink escape, method and path allow-list, server error not reported as a state, private-address dial and redirect refusal, start refusals (repository, this repository, `.git` file, permissions, nesting with `--data` including through a symbolic link), external ID index reuse, key age, and no secret, account or bucket in logs or output.
+Tests cover: a 64 MiB no-newline gzip bomb and a 4 MiB quoted field (both `too_large`, under 32 MiB allocated), the decompressed and per-delivery caps, the download deadline, `kept`, the reserved ID, stored bytes kept under `Content-Encoding: gzip`, complete over local directory and S3 stub (byte-identical downloads, digests), unchanged repeat, next revision, tampered local file re-read, awaiting, denied (manifest, data file, token service), partial (missing, unreadable, too large, row count both ways), manifest outside scope (bucket, period, traversal, Parquet, Windows name, duplicate, empty, no execution, bad count), manifest changed while reading, lock, invalid requests, local symlink escape, method and path allow-list, server error not reported as a state, private-address dial and redirect refusal, start refusals (repository, this repository, `.git` file, permissions, nesting with `--data` including through a symbolic link), external ID index reuse, key age, and no secret, account or bucket in logs or output.
 
 ## 7. Residuals
 
@@ -95,5 +98,6 @@ Tests cover: complete over local directory and S3 stub (byte-identical downloads
 - With `--proxy`, the private-address dial guard is off because the proxy is dialed; host names are still fixed by bucket and region.
 - Bucket names with dots, and role ARNs outside the `aws` partition, are refused.
 - Windows ACL check not built; Linux untested.
+- A stale `.lock` remains after SIGKILL, a crash or power loss.
 - Downloads retention (D06) not implemented; files stay until the operator deletes them.
-- Independent security, tenant and public-contract review of this step is pending.
+- Review: independent review of `d2169f74` returned PASS WITH CONDITIONS (M1 unbounded decompression; L1 transfer compression; L2 reserved `installation`; L3 deadline, delivery cap and stale lock; L4 `kept`). All were folded into the correction commit; a bounded re-review of the correction is pending.

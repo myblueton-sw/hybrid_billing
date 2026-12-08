@@ -187,6 +187,7 @@ func NewClient(proxy string) (*http.Client, error) {
 		ResponseHeaderTimeout: 60 * time.Second,
 		IdleConnTimeout:       60 * time.Second,
 		ForceAttemptHTTP2:     true,
+		DisableCompression:    true,
 	}
 	if proxy == "" {
 		dialer.Control = guardAddress

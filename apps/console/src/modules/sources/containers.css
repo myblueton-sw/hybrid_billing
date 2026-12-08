@@ -1,9 +1,3 @@
-.planning-main > #content:has(.src-containers) {
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
 :is(.src-containers, .src-containers > *) > :is(.ik-subject, .pv-section, .src-box),
 .src-containers .pv-split > :is(section, .pv-detail) {
   margin: 0;

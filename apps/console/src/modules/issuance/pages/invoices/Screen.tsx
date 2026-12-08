@@ -13,7 +13,6 @@ import {
   useScreenState,
   type InputDef,
 } from "../../../../shared/domain-screen-ui/finance/ui";
-import "./invoices.css";
 
 const inputs: readonly InputDef[] = [
   ...scopeInputs,
@@ -55,7 +54,7 @@ export default function Invoices(props: Props) {
   const [criteria, onReview] = useScreenState(props, "I01", { expanded });
   return (
     <div
-      className="fin-screen fin-invoices"
+      className="fin-screen fin-invoices" data-layout="containers"
       dir={l === "ar" ? "rtl" : "ltr"}
       data-finance-screen="I01"
       data-view={view}

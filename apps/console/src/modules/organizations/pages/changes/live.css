@@ -554,12 +554,6 @@
 .o02-member-kind {
   font-size: var(--text-14);
 }
-.planning-app .planning-main > #content:has(.o02-live) {
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
 .o02-live > :is(.o02-scope, .o02-target, section),
 .o02-live > .live-users > :is(.live-list, .live-panel) {
   margin: 0;
@@ -574,11 +568,6 @@
   .o02-live > .live-users > :is(.live-list, .live-panel) {
     padding: var(--space-16);
   }
-}
-#content .o02-live h2 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
-  font-weight: var(--weight-strong);
 }
 .o02-live > .live-toolbar {
   margin: 0;

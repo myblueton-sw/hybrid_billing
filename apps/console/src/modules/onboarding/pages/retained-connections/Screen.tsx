@@ -389,6 +389,7 @@ export default function RetainedConnections(props: Props) {
   return (
     <section
       className="retained-connections-screen"
+      data-layout="containers"
       data-read-phase={phase}
       aria-busy={phase === "loading"}
       onKeyDown={(event) => {

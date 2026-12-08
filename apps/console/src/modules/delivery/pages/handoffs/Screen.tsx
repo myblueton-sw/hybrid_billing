@@ -1,5 +1,4 @@
 import { useState } from "react";
-import "../../delivery.css";
 import { t, viewFields, type Props, type Text } from "../../../../shared/domain-screen-ui/finance/contracts";
 import {
   Criteria,
@@ -46,7 +45,7 @@ export default function Handoffs(props: Props) {
   const [, onReview] = useScreenState(props, "I03", { purpose });
   return (
     <div
-      className="fin-screen fin-handoffs"
+      className="fin-screen fin-handoffs" data-layout="containers"
       dir={l === "ar" ? "rtl" : "ltr"}
       data-finance-screen="I03"
       data-view={view}

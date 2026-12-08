@@ -1,9 +1,3 @@
-.planning-main > #content:has(.work-domain[data-screen-id="A01"]) {
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
 .planning-main .work-domain[data-screen-id="A01"] {
   display: flex;
   flex-direction: column;
@@ -36,8 +30,6 @@
 }
 #content .work-domain[data-screen-id="A01"] h2 {
   margin: 0 0 var(--space-12);
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
 }
 .work-domain[data-screen-id="A01"] :is(input, select) {
   block-size: var(--control-h);

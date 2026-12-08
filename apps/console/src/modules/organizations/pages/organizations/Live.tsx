@@ -869,7 +869,7 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
   }
   const showPanel = view !== "history" && (wide || stepped);
   return (
-    <div className={"o01-live" + (view === "history" ? " o01-single" : "")} data-live={view}>
+    <div className={"o01-live" + (view === "history" ? " o01-single" : "")} data-layout="containers" data-live={view}>
       <p className="visually-hidden" role="status" aria-live="polite">{announce}</p>
       {scopeForm}
       {notices}

@@ -272,12 +272,6 @@
     content: " · ";
   }
 }
-.planning-app .planning-main > #content:has(> .closing-screen) {
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
 .closing-screen > :is(.closing-scope, .closing-filter-panel, section.closing-list, .closing-scenarios, section.section-rule) {
   margin: 0;
   padding: var(--space-16) var(--space-20);
@@ -290,8 +284,4 @@
   .closing-screen > :is(.closing-scope, .closing-filter-panel, section.closing-list, .closing-scenarios, section.section-rule) {
     padding: var(--space-16);
   }
-}
-#content .closing-screen > section > header h2 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
 }

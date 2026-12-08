@@ -10,8 +10,8 @@
 }
 .planning-main .work-domain h2 {
   margin: 0 0 var(--space-16);
-  font-size: var(--text-20);
-  line-height: var(--text-20-lh);
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
   font-weight: var(--weight-strong);
 }
 .planning-main .work-domain h3 {
@@ -27,12 +27,12 @@
   font: inherit;
   font-size: var(--font-size-body);
   color: var(--text-body);
-  background: var(--surface-page);
+  background: var(--surface-base);
   border: 1px solid var(--border-control);
   border-radius: var(--radius-sm);
   box-shadow: none;
   min-height: var(--control-h);
-  padding: var(--space-8) var(--space-12);
+  padding: 0 var(--space-8);
   max-width: 100%;
 }
 .work-domain :is(input, select, textarea) {
@@ -40,14 +40,18 @@
   min-width: 0;
 }
 .work-domain textarea {
+  padding-block: var(--space-8);
   resize: vertical;
 }
 .work-domain button {
+  padding: 0 var(--space-16);
+  font-weight: var(--weight-strong);
   cursor: pointer;
   white-space: normal;
 }
 .work-domain button:hover {
-  background: var(--surface-hover);
+  background: var(--surface-canvas);
+  border-color: var(--n-border-control-hover);
 }
 .work-domain :is(button, input, select, textarea, a, [tabindex]):focus-visible {
   outline: var(--hb-focus-w) solid var(--focus-ring);

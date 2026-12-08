@@ -42,7 +42,7 @@ export default function BillingSetup({ locale: l, params, onState, onSignOut }: 
   };
   return (
     <NoticeReset.Provider value={clearNotice}>
-      <div className="remaining-security fx-screen bs-screen" data-screen-id="B04" data-source-state="live" dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
+      <div className="remaining-security fx-screen bs-screen" data-layout="containers" data-screen-id="B04" data-source-state="live" dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
         {denied ? <Denied l={l} id="bs-denied" target={b.title(l)} onRecheck={() => { setDenied(false); setTurn((n) => n + 1); }} /> : (
           <div className="fx-records">
             <div className="fx-intro"><p>{b.lead(l)}</p><p>{b.rights(l)}</p></div>

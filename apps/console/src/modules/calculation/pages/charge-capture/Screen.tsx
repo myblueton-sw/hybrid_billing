@@ -31,7 +31,7 @@ export default function ChargeCapture({ locale: l, params, onState, onSignOut }:
   const revision = async () => String((await api.read("/normalization/runs?limit=1")).revision ?? "");
   const ctx = { l, api, revision, onSignedOut: onSignOut };
   return (
-    <div className="remaining-security fx-screen cc-screen" data-screen-id="B08" data-source-state="live" dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
+    <div className="remaining-security fx-screen cc-screen" data-layout="containers" data-screen-id="B08" data-source-state="live" dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
       <div className="fx-records">
         <div className="fx-intro"><p>{c.lead(l)}</p></div>
         <section className="section-rule" aria-labelledby="cc-capture-title">

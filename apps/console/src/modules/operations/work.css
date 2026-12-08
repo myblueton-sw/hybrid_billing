@@ -1,9 +1,3 @@
-.planning-app .planning-main > #content:has(.work-domain > :is(.inbox-columns, .finding-columns)) {
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
 .planning-main .work-domain:has(> :is(.inbox-columns, .finding-columns)) {
   display: flex;
   flex-direction: column;
@@ -13,8 +7,6 @@
 }
 #content [data-remaining-screen] .work-domain:has(> :is(.inbox-columns, .finding-columns)) h2 {
   margin: 0 0 var(--space-8);
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
 }
 .work-domain > .work-boundary:has(~ :is(.inbox-columns, .finding-columns)),
 .work-domain > :is(.inbox-columns, .finding-columns) > .work-panel {

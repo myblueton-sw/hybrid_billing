@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import "../../delivery.css";
 import { fields, t, viewFields, type Props, type Text } from "../../../../shared/domain-screen-ui/finance/contracts";
 import { EmptyTable, Evidence, Intro, Notice, Panel } from "../../../../shared/domain-screen-ui/finance/ui";
 const categories = [
@@ -125,7 +124,7 @@ export default function Disclosure(props: Props) {
   );
   return (
     <div
-      className="fin-screen fin-disclosure"
+      className="fin-screen fin-disclosure" data-layout="containers"
       dir={l === "ar" ? "rtl" : "ltr"}
       data-finance-screen="I04"
       data-view={view}

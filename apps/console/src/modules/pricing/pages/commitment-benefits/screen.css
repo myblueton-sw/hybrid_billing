@@ -334,7 +334,6 @@
   }
 }
 
-
 .b06-screen .b06-cost-summary th:nth-last-child(-n + 2) {
   text-align: end;
 }
@@ -411,12 +410,6 @@
 }
 .b06-screen .b06-account-list button {
   overflow-wrap: break-word;
-}
-.planning-app .planning-main > #content:has(> .b06-screen) {
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
 }
 .b06-screen > :is(.b06-toolbar, .b06-account-scope, .b06-boundary, .b06-counts, section, .b06-unidentified),
 .b06-screen .b06-workspace > * {

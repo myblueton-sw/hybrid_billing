@@ -45,7 +45,7 @@ export default function IntakeService({ locale: l, view, params, session, onSign
   const section = intakeSectionOf(view);
   return (
     <NoticeReset.Provider value={clearNotice}>
-      <div className="remaining-security pv-live ik-live src-containers" data-section={section} dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
+      <div className="remaining-security pv-live ik-live src-containers" data-layout="containers" data-section={section} dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
         <PageDenialFrame l={l} target={screenLocal(l, screenTitles.S03)} wholePage>
         <div className="live-toolbar"><h2 id="ik-title" tabIndex={-1}>{ic.title(l)}</h2></div>
         <p className="pv-lead">{ic.lead(l)}</p>

@@ -159,7 +159,7 @@ export default function ReconcileService({ locale: l, view, params, onState, onS
 
 function Shell({ l, children }: { l: Locale; children: ReactNode }) {
   return (
-    <div className="rs-service" dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
+    <div className="rs-service" data-layout="containers" dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
       <div className="rs-title"><h2 id="rs-title">{rc(l, "title")}</h2><span className="rs-tag">{rc(l, "synthetic")}</span></div>
       <p className="rs-lead" data-review-item="S06:recon:region:header">{rc(l, "lead")}</p>
       {children}

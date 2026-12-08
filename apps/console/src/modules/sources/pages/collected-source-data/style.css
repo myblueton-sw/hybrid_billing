@@ -628,12 +628,6 @@
     margin-inline-start: 0;
   }
 }
-.planning-main > #content:has(> .collected-source) {
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
 .collected-source {
   gap: var(--container-gap);
 }
@@ -652,10 +646,6 @@
 }
 .collected-source > .collected-list > p {
   margin: 0;
-}
-#content .collected-source h2 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
 }
 .collected-source .collected-toolbar label {
   font-weight: var(--weight-strong);

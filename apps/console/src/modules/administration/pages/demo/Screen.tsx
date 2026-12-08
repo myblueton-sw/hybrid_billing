@@ -59,7 +59,7 @@ export default function Demo(p: Props) {
           ])}
         </p>
       </div>
-      <div className="ops-grid ops-fluid p06-grid">
+      <div className="ops-grid ops-fluid p06-grid" data-layout="containers">
         <div>
           <Panel
             title={t(l, [

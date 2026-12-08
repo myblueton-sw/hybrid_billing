@@ -1,9 +1,3 @@
-.planning-portal .planning-main > #content:has(.ops-screen) {
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
 .planning-portal #content .ops-screen > .ops-scope {
   margin-block: 0 var(--container-gap);
   padding: var(--space-12) var(--space-20);
@@ -60,7 +54,4 @@
 }
 .planning-portal #content .ops-screen .ops-panel h2 {
   margin-block-end: var(--space-12);
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
-  font-weight: var(--weight-strong);
 }

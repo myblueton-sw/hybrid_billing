@@ -437,7 +437,7 @@ export default function Screen({
   );
   return (
     <div
-      className="b05-screen"
+      className="b05-screen" data-layout="containers"
       data-fx-state={
         current?.error ? "error" : current?.data ? "loaded" : "loading"
       }

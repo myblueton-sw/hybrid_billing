@@ -240,7 +240,7 @@ function ApprovalScreen({
             );
   return (
     <div
-      className="b09-screen"
+      className="b09-screen" data-layout="containers"
       data-b09-state={phase}
       data-b09-view={view}
       data-b09-selected={selected?.id ?? ""}

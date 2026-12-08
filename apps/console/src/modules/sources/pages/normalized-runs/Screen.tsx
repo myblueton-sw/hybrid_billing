@@ -49,7 +49,7 @@ export default function NormalizationService({ locale: l, view, params, session,
   const section = normalizeSectionOf(view);
   return (
     <NoticeReset.Provider value={clearNotice}>
-      <div className="remaining-security pv-live ik-live nz-live" data-section={section} dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
+      <div className="remaining-security pv-live ik-live nz-live" data-layout="containers" data-section={section} dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
         <PageDenialFrame l={l} target={screenLocal(l, screenTitles.S04)} wholePage>
         <div className="live-toolbar"><h2 id="nz-title" tabIndex={-1}>{nc.title(l)}</h2></div>
         <p className="pv-note">{nc.separate(l)} <a className="ik-link" href={collectedHref()} onClick={(e) => { e.preventDefault(); onCollected(); }}>{nc.collected(l)}</a></p>

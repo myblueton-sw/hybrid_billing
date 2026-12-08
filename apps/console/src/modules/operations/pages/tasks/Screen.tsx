@@ -54,7 +54,7 @@ export default function Inbox(p: Props) {
   return (
     <>
       <Boundary l={l} />
-      <div className="work-columns inbox-columns">
+      <div className="work-columns inbox-columns" data-layout="containers">
         <Panel
           title={text(
             l,

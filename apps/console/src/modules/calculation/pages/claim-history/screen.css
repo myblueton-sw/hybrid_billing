@@ -435,12 +435,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-.planning-app .planning-main > #content:has(.b10-screen) {
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
 .b10-screen > :is(.b10-toolbar, section),
 .b10-screen .b10-workspace > :is(section, aside) {
   margin: 0;

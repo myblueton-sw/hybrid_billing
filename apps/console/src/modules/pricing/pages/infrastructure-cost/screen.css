@@ -526,12 +526,6 @@
     color: var(--text-body);
   }
 }
-.planning-app .planning-main > #content:has(> .infrastructure-cost) {
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
 .infrastructure-cost > :is(.infra-toolbar, .infra-source-notice, section),
 .infrastructure-cost > .infra-summary > * {
   margin: 0;

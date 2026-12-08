@@ -395,12 +395,6 @@
   max-inline-size: 72ch;
   overflow-wrap: anywhere;
 }
-.planning-main > #content:has(.vm-service .vm-tabs) {
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
 .vm-service:has(> .vm-tabs) .vm-panel:not(.vm-panel .vm-panel) {
   padding: var(--space-16) var(--space-20);
   background: var(--surface-base);

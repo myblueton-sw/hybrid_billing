@@ -194,7 +194,7 @@ export default function Screen({
       /snapshot|selection_unavailable|stale|cursor/.test(current.error);
   return (
     <div
-      className="b08-screen"
+      className="b08-screen" data-layout="containers"
       data-b08-state={phase}
       data-b08-view={view}
       data-b08-baseline={baseline ? "kept" : "none"}

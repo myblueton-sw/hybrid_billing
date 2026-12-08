@@ -433,7 +433,7 @@ export default function Screen({
       : undefined;
   return (
     <div
-      className="b06-screen"
+      className="b06-screen" data-layout="containers"
       data-b06-state={statusName}
       data-b06-view={view}
       data-b06-query={current?.queryHash ?? data?.snapshot ?? ""}

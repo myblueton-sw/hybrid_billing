@@ -128,7 +128,7 @@ export function SummaryStrip({ l, summary }: { l: Locale; summary: Summary }) {
 
 export function TabBar({ l, shown, current }: { l: Locale; shown: readonly Tab[]; current: Tab }) {
   return (
-    <nav className="tab-list vm-tabs" aria-label={vc(l, "tabs")} data-item="B02:vm:views">
+    <nav className="tab-list vm-tabs" data-layout="containers" aria-label={vc(l, "tabs")} data-item="B02:vm:views">
       {shown.map((t) => (
         <button key={t} type="button" data-label={vc(l, t)} data-tab={t} aria-current={t === current ? "page" : undefined}
           onClick={() => { location.hash = hashWith(currentHash(), { view: t, asset: "" }); }}>

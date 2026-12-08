@@ -41,7 +41,7 @@
 .b08-screen button {
   font: inherit;
   font-size: var(--font-size-body);
-  padding: var(--space-8) var(--space-12);
+  padding: 0 var(--space-16);
   border: 1px solid var(--border-control);
   border-radius: var(--radius-sm);
   box-shadow: none;
@@ -75,7 +75,7 @@
   font: inherit;
   font-size: var(--font-size-body);
   line-height: var(--line-height-body);
-  padding: var(--space-8) var(--space-8);
+  padding: 0 var(--space-8);
   width: 100%;
   min-width: 0;
   border: 1px solid var(--border-control);
@@ -247,7 +247,7 @@
   display: block;
 }
 .b08-screen td button {
-  padding: var(--space-8);
+  padding: 0 var(--space-8);
   min-width: 0;
   max-width: 100%;
 }

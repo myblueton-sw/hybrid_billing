@@ -389,7 +389,7 @@ export default function LiveReleaseEvidence({ locale: l, view: rawView, params, 
 
   if (access === "revoked" || (access === "denied" && revokedNow())) {
     return (
-      <div className="p05-live" ref={root} aria-busy={busy || undefined}>
+      <div className="p05-live" data-layout="containers" ref={root} aria-busy={busy || undefined}>
         <Denied l={l} id="p05-revoked" target={screenLocal(l, screenTitles.P05)} error={failure?.error} onRecheck={() => void load(true)} />
         <p className="p05-revoked" role="status">{k.revoked(l)}</p>
       </div>
@@ -397,14 +397,14 @@ export default function LiveReleaseEvidence({ locale: l, view: rawView, params, 
   }
   if (access === "denied") {
     return (
-      <div className="p05-live" ref={root} aria-busy={busy || undefined}>
+      <div className="p05-live" data-layout="containers" ref={root} aria-busy={busy || undefined}>
         <Denied l={l} id="p05-denied" target={screenLocal(l, screenTitles.P05)} error={failure?.error} onRecheck={() => void load(true)} />
       </div>
     );
   }
   if (signedOut) {
     return (
-      <div className="p05-live" ref={root}>
+      <div className="p05-live" data-layout="containers" ref={root}>
         <div className="live-error" role="alert">
           <h2>{k.sessionEnded(l)}</h2>
           {failure && <ErrorDiagnostics l={l} error={failure.error} />}
@@ -432,7 +432,7 @@ export default function LiveReleaseEvidence({ locale: l, view: rawView, params, 
   const step = mode === "step" && !!detailKey;
 
   return (
-    <div className="p05-live" data-live={view} data-mode={mode} ref={root} aria-busy={busy || undefined}>
+    <div className="p05-live" data-layout="containers" data-live={view} data-mode={mode} ref={root} aria-busy={busy || undefined}>
       <p className="visually-hidden p05-read-status" role="status" aria-live="polite">{readComplete ? sc.dataReloaded(l) : ""}</p>
         <CommandDiagnostics l={l} detail={terminalDetail ?? detail} />
       {scopeBar}

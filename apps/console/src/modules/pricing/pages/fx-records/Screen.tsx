@@ -95,7 +95,7 @@ export default function FxRecords({ locale: l, params, onState, onSignOut = () =
   useEffect(() => onState(JSON.stringify({ phase: "fx-records", view, denied }), items), [view, denied, onState]);
   return (
     <NoticeReset.Provider value={clearNotice}><CommandCx.Provider value={cx}>
-    <div className="remaining-security fx-screen" data-screen-id="B05" data-source-state="live" dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
+    <div className="remaining-security fx-screen" data-layout="containers" data-screen-id="B05" data-source-state="live" dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
       {denied
         ? <Denied l={l} id="fx-denied" target={f.title(l)} onRecheck={() => { setDenied(false); setTurn((n) => n + 1); }} />
         : <Records l={l} reads={reads} view={view} onView={go} turn={turn} onDenied={() => setDenied(true)} notice={notice} />}

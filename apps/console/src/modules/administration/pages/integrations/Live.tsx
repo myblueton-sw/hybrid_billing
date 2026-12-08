@@ -131,7 +131,7 @@ export default function LiveIntegrations({ locale: l, view: rawView, params, ses
 
   if (denied) {
     return (
-      <div className="p02-live">
+      <div className="p02-live" data-layout="containers">
         <Denied l={l} id="p02-denied" target={screenLocal(l, screenTitles.P02)} wholePage error={loadError} onRecheck={() => load(true).then((ok) => { if (!ok) return; loadDenied.current = false; setDenied(false); })} />
         {lostAccess && <p className="p02-lost-access" role="status">{r.lastActionLost(l)}</p>}
       </div>
@@ -139,7 +139,7 @@ export default function LiveIntegrations({ locale: l, view: rawView, params, ses
   }
   if (signedOut) {
     return (
-      <div className="p02-live">
+      <div className="p02-live" data-layout="containers">
         <div className="live-error" role="alert">
           <h2>{k.sessionEnded(l)}</h2>
           {loadError != null && <ErrorDiagnostics l={l} error={loadError} />}
@@ -195,7 +195,7 @@ export default function LiveIntegrations({ locale: l, view: rawView, params, ses
   const failure = failureText(l, loadError);
 
   return (
-    <div className="p02-live" data-live={view} aria-busy={busy || undefined}>
+    <div className="p02-live" data-layout="containers" data-live={view} aria-busy={busy || undefined}>
       <p className="visually-hidden p02-read-status" role="status" aria-live="polite">{readComplete ? sc.dataReloaded(l) : ""}</p>
         <CommandDiagnostics l={l} detail={terminalDetail ?? detail} />
       <div className="p02-scope">

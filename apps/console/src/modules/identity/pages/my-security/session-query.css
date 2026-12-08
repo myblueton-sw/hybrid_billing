@@ -1,5 +1,5 @@
 .mysec-query-form { margin-block: var(--space-24) var(--space-16); }
-.mysec-query-form .list-filter-grid input { padding: var(--space-8); border: 1px solid var(--border-control); background: var(--surface-page); color: var(--text-body); font: inherit; }
+.mysec-query-form .list-filter-grid input { padding: 0 var(--space-8); border: 1px solid var(--border-control); background: var(--surface-page); color: var(--text-body); font: inherit; }
 .mysec-query-layout .live-sections > section { container-type: inline-size; }
 .mysec-current { padding-block: var(--space-16); border-block: 1px solid var(--border-control); margin-block: var(--space-16); }
 .remaining-security .mysec-confirm { display: flex; flex-direction: row; gap: var(--space-8); align-items: flex-start; margin-block: var(--space-24); }

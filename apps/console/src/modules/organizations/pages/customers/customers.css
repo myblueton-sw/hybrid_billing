@@ -93,12 +93,6 @@
 .cust-form .cust-id {
   font-family: var(--hb-font-mono);
 }
-.planning-app .planning-main > #content:has(.cust-live) {
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
 .cust-live > :is(section, .section-rule) {
   margin: 0;
   padding: var(--space-16) var(--space-20);
@@ -111,10 +105,6 @@
   .cust-live > :is(section, .section-rule) {
     padding: var(--space-16);
   }
-}
-#content .cust-live > section > h2 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
 }
 .cust-intro > :last-child {
   margin-block-end: 0;

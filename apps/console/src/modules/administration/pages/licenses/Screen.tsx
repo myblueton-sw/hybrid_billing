@@ -10,7 +10,7 @@ const reason: Words = [
 export default function Licenses(p: Props) {
   const l = p.locale;
   return (
-    <div className="ops-grid ops-fluid p07-grid">
+    <div className="ops-grid ops-fluid p07-grid" data-layout="containers">
       <div>
         {p.view === "offline" ? (
           <Draft

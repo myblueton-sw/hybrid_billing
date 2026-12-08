@@ -622,22 +622,12 @@
   max-inline-size: 68ch;
   font-weight: var(--weight-strong);
 }
-.planning-main > #content:has(> .rs-service, > * > .rs-service) {
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
 .rs-service > :is(.rs-rights, .rs-block) {
   padding: var(--space-16) var(--space-20);
   background: var(--surface-base);
   border: 1px solid var(--border-container);
   border-radius: var(--radius-md);
   box-shadow: var(--elev-1);
-}
-#content .rs-service > .rs-title h2 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
 }
 .rs-service .rs-tag {
   padding: 0 var(--space-8);

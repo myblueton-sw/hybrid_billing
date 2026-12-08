@@ -49,7 +49,7 @@ export default function LiveLicenses(p: Props & { onSignOut: () => void }) {
  const configured=page?.state==="configured", status=configured?page.status:null;
  const facts: [string, React.ReactNode][] = page && page.state!=="not_configured" ? [[k(l,"installation"),<bdi dir="ltr">{page.installation}</bdi>],[k(l,"observed"),<bdi dir="ltr">{page.observed_at}</bdi>],[k(l,"authority"),k(l,page.time_authority)]]:[];
  if(status)facts.push([k(l,"mode"),label(l,status.mode)],[k(l,"state"),label(l,status.state)],[k(l,"reason"),label(l,status.reason)],...(["evaluation_active","evaluation_expired"].includes(status.state)?[[k(l,"remaining"),status.remaining_seconds] as [string,React.ReactNode]]:[]),[k(l,"lastVerified"),label(l,status.last_verified)],[k(l,"lastVerifiedAt"),<bdi dir="ltr">{status.last_verified_at||"—"}</bdi>]);
- return <div className="ops-grid p07-live" data-live-state={phase} data-live-view={p.view} aria-busy={busy || phase==="loading" || undefined}>
+ return <div className="ops-grid p07-live" data-layout="containers" data-live-state={phase} data-live-view={p.view} aria-busy={busy || phase==="loading" || undefined}>
   <div>
    {p.view==="notices"?<Notices locale={l}/>:p.view==="support"?<Panel title={k(l,"supportTitle")}><p>{k(l,"support")}</p></Panel>:<>
     <div className="p07-head"><h2>{k(l,p.view==="offline"?"offline":"title")}</h2><button type="button" onClick={()=>void load()} disabled={busy}>{k(l,"reload")}</button></div>

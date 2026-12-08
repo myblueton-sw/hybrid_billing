@@ -533,18 +533,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-.planning-main > #content:has(> .b11-screen) {
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
 .planning-main .b11-screen {
   gap: var(--container-gap);
 }
 #content .b11-screen h2 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
   margin-block-end: var(--space-12);
 }
 .b11-screen > :is(.b11-toolbar, .b11-unconnected, .b11-error, .b11-empty, section),

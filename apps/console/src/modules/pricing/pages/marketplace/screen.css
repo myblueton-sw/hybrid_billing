@@ -429,12 +429,6 @@
 .b07-detail > .b07-facts + h2 {
   margin-block-start: var(--space-24);
 }
-.planning-app .planning-main > #content:has(> .b07-screen) {
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
 .b07-screen > :is(.b07-toolbar, .b07-account-scope, section, .b07-provenance),
 .b07-screen .b07-workspace > * {
   margin: 0;

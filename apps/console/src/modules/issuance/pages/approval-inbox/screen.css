@@ -436,12 +436,6 @@
   border-block-end: 1px solid var(--border-section);
 }
 .b09-screen .b09-confirm-summary > div:last-child { border-block-end: 0; }
-.planning-app .planning-main > #content:has(.b09-screen, > .b09-drafts, > .b09-results) {
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
 .b09-screen > :is(.b09-toolbar, section),
 .b09-screen .b09-workspace > :is(section, aside),
 #content > :is(.b09-drafts, .b09-results) {

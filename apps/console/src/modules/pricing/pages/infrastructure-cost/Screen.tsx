@@ -325,7 +325,7 @@ export default function Screen({
   );
   return (
     <div
-      className="infrastructure-cost"
+      className="infrastructure-cost" data-layout="containers"
       data-infra-state={data ? "loaded" : current?.error ? "error" : "loading"}
       data-infra-query={current?.context?.query ?? ""}
       data-infra-view={view}

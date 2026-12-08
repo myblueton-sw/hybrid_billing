@@ -51,7 +51,7 @@ export default function Metering(props: Props) {
   const [, onReview] = useScreenState(props, "B02");
   return (
     <div
-      className="fin-screen fin-metering"
+      className="fin-screen fin-metering" data-layout="containers"
       dir={l === "ar" ? "rtl" : "ltr"}
       data-finance-screen="B02"
       data-view={view}

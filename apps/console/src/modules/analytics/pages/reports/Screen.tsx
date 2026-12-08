@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import "../../analytics.css";
 import { t, viewFields, type Props, type Text } from "../../../../shared/domain-screen-ui/finance/contracts";
 import {
   Criteria,
@@ -124,7 +123,7 @@ export default function Reports(props: Props) {
   );
   return (
     <div
-      className="fin-screen fin-reports"
+      className="fin-screen fin-reports" data-layout="containers"
       dir={l === "ar" ? "rtl" : "ltr"}
       data-finance-screen="R01"
       data-view={view}

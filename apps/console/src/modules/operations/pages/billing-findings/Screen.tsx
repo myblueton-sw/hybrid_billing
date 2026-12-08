@@ -23,7 +23,7 @@ export default function Findings(p: Props) {
   return (
     <>
       <Boundary l={l} />
-      <div className="work-columns finding-columns">
+      <div className="work-columns finding-columns" data-layout="containers">
         <Panel
           title={text(
             l,

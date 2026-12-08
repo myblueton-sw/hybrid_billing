@@ -372,7 +372,7 @@ export default function Screen({
                 : undefined;
   return (
     <div
-      className="sales-pricing"
+      className="sales-pricing" data-layout="containers"
       data-pricing-state={
         current?.error ? "error" : current?.data ? "loaded" : "loading"
       }

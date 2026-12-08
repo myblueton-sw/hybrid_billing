@@ -97,7 +97,7 @@ export default function Operations(p: Props) {
                   ? Licenses
                   : Portal;
   return (
-    <div className="ops-screen" data-screen-id={p.screenId} key={context}>
+    <div className="ops-screen" data-screen-id={p.screenId} data-layout={p.screenId.startsWith("C") ? "containers" : undefined} key={context}>
       <Screen {...p} />
     </div>
   );

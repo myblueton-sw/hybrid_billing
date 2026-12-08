@@ -481,12 +481,6 @@
   }
 }
 
-.planning-app .planning-main > #content:has(> .b05-screen) {
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
 .b05-screen .b05-active {
   display: flex;
   flex-direction: column;

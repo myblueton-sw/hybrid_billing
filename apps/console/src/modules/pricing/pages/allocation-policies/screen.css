@@ -550,12 +550,6 @@
     justify-content: start;
   }
 }
-.planning-app .planning-main > #content:has(> .allocation-screen) {
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
 .allocation-screen > :is(.allocation-toolbar, .allocation-pool-strip, .allocation-source-note, section, .allocation-blocked),
 .allocation-policy-layout > * {
   margin: 0;

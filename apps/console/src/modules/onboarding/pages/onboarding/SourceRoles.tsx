@@ -37,7 +37,7 @@ export default function SourceRoles({ locale: l, params, session, onSignOut }: P
   };
   return (
     <NoticeReset.Provider value={clearNotice}>
-      <div className="remaining-security pv-live ik-live nz-live" dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
+      <div className="remaining-security pv-live ik-live nz-live" data-layout="containers" dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
         <div className="live-toolbar"><h2 id="sr-title" tabIndex={-1}>{nc.roles(l)}</h2></div>
         <p className="pv-lead">{nc.rolesLead(l)}</p>
         <form className="list-filters ik-subject" noValidate onSubmit={submit} aria-labelledby="sr-key">

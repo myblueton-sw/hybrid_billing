@@ -92,7 +92,7 @@ export function CustomerSetup({ l, choices, parties, profiles, suggestions, shar
     </div>
   );
   return (
-    <div className="cust-live">
+    <div className="cust-live" data-layout="containers">
       <div className="cust-intro">
         <p>{k.lead(l)}</p>
         <p>{k.rights(l)}</p>

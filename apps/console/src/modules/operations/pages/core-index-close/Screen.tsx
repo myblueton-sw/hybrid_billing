@@ -127,7 +127,7 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
     });
   const ready = mode === "synthetic" && scenario === "normal";
   return (
-    <div className="closing-screen">
+    <div className="closing-screen" data-layout="containers">
       <div className="closing-scope">
         <label>
           {t(l, "Settlement cycle", "정산 주기", "دورة التسوية")}

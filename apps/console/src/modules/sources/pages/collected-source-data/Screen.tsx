@@ -234,7 +234,7 @@ export default function CollectedSource({
   );
   return (
     <div
-      className="collected-source"
+      className="collected-source" data-layout="containers"
       data-source-state={error ? "error" : data ? "loaded" : "loading"}
       data-source-query={key}
       data-source-view={view}

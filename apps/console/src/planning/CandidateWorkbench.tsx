@@ -224,6 +224,7 @@ export default function CandidateWorkbench({
   return (
     <div
       className={screen.id === "O01" ? "planning-tree-layout" : "planning-body"}
+      data-layout={screen.id === "O01" ? undefined : "containers"}
     >
       {screen.id === "O01" && (
         <OrganizationTree locale={l} onSelect={setTree} />

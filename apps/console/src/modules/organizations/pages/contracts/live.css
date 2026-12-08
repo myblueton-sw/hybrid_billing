@@ -456,12 +456,6 @@
 .o03-live .live-table th {
   position: static;
 }
-.planning-app .planning-main > #content:has(.o03-live) {
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
 .o03-live > :is(.o03-scope, section),
 .o03-live > .live-users > :is(.live-list, .live-panel) {
   margin: 0;
@@ -476,11 +470,6 @@
   .o03-live > .live-users > :is(.live-list, .live-panel) {
     padding: var(--space-16);
   }
-}
-#content .o03-live h2 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
-  font-weight: var(--weight-strong);
 }
 .o03-live > .live-toolbar {
   margin: 0;

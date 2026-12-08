@@ -129,14 +129,14 @@ export default function LiveRecovery({ locale: l, view: rawView, params, session
 
   if (denied) {
     return (
-      <div className="p03-live">
+      <div className="p03-live" data-layout="containers">
         <Denied l={l} id="p03-denied" target={screenLocal(l, screenTitles.P03)} wholePage error={loadError} onRecheck={() => load(true).then((ok) => { if (!ok) return; loadDenied.current = false; setDenied(false); })} />
       </div>
     );
   }
   if (signedOut) {
     return (
-      <div className="p03-live">
+      <div className="p03-live" data-layout="containers">
         <div className="live-error" role="alert">
           <h2>{k.sessionEnded(l)}</h2>
           {loadError != null && <ErrorDiagnostics l={l} error={loadError} />}
@@ -165,7 +165,7 @@ export default function LiveRecovery({ locale: l, view: rawView, params, session
   const lead = view === "isolation" ? k.isolationLead(l) : view === "reconciliation" ? k.reconciliationLead(l) : view === "resume" ? k.resumeLead(l) : view === "migration" ? k.migrationLead(l) : k.setsLead(l);
 
   return (
-    <div className="p03-live" data-live={view} aria-busy={busy || undefined}>
+    <div className="p03-live" data-layout="containers" data-live={view} aria-busy={busy || undefined}>
       <p className="visually-hidden p03-read-status" role="status" aria-live="polite">{readComplete ? sc.dataReloaded(l) : ""}</p>
         <CommandDiagnostics l={l} detail={terminalDetail ?? detail} />
       <div className="p03-scope">

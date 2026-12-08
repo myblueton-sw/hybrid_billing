@@ -808,12 +808,6 @@
 .o01-branch-note {
   margin-block: var(--space-4) var(--space-8);
 }
-.planning-app .planning-main > #content:has(.o01-live) {
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
 .o01-live > :is(.o01-scope, .o01-filters, section, .o01-newer),
 .o01-live > .live-users > :is(.live-list, .live-panel) {
   margin: 0;
@@ -828,11 +822,6 @@
   .o01-live > .live-users > :is(.live-list, .live-panel) {
     padding: var(--space-16);
   }
-}
-#content .o01-live h2 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
-  font-weight: var(--weight-strong);
 }
 .o01-live > .o01-newer {
   border-block-start: 0;

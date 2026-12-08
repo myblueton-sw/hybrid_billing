@@ -353,12 +353,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-.planning-app .planning-main > #content:has(> .sales-pricing) {
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
 .sales-pricing > :is(.pricing-toolbar, .pricing-context, section),
 .sales-pricing > .pricing-workspace > * {
   margin: 0;

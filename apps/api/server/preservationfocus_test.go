@@ -190,6 +190,7 @@ func TestAFocusChargeKeepsFourEyesAndRefusesARepublishedManifest(t *testing.T) {
 	decision := map[string]string{"digest": field(c.request, "digest")}
 	c.code(t, "the requester approving", c.world.run(c.as(Admin3Login), "financial_charge.approve", "focus-charge", decision), http.StatusForbidden, string(commands.PermissionDenied))
 	in := c.intake
+	in.b = c.as(Admin2Login)
 	december := strings.NewReplacer("2026-10-", "2026-12-", "2026-11-01", "2027-01-01").Replace(focusFixture(t)) + focusFineRow
 	values := in.params("2026-12", 2, "USD="+focusFineTotal)
 	values.Set("scope", focusScope)

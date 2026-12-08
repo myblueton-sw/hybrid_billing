@@ -52,9 +52,9 @@ export function ListPager({ l, title, first, hasNext, rows, size, onFirst, onPre
       </div>
       {nav && (
         <nav className="list-pager-nav" aria-label={lc.pages(l, title)}>
-          <Button className="live-secondary" blocked={first} reasonId={`${reason}-first`} onClick={onFirst}>{lc.first(l)}</Button>
-          <Button className="live-secondary" blocked={previousBlocked} reasonId={first ? `${reason}-first` : `${reason}-previous`} onClick={onPrevious}>{lc.previous(l)}</Button>
-          <Button className="live-secondary" blocked={!hasNext} reasonId={`${reason}-next`} onClick={onNext}>{lc.next(l)}</Button>
+          <Button blocked={first} reasonId={`${reason}-first`} onClick={onFirst}>{lc.first(l)}</Button>
+          <Button blocked={previousBlocked} reasonId={first ? `${reason}-first` : `${reason}-previous`} onClick={onPrevious}>{lc.previous(l)}</Button>
+          <Button blocked={!hasNext} reasonId={`${reason}-next`} onClick={onNext}>{lc.next(l)}</Button>
           {first && <span id={`${reason}-first`} className="visually-hidden">{lc.atFirst(l)}</span>}
           {!first && previousUnavailable && <span id={`${reason}-previous`} className="visually-hidden">{lc.noPrevious(l)}</span>}
           {!hasNext && <span id={`${reason}-next`} className="visually-hidden">{lc.noNext(l)}</span>}

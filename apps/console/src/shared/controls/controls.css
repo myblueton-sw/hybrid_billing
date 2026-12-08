@@ -63,6 +63,12 @@
 .button[data-variant][aria-busy="true"] {
   cursor: progress;
 }
+.button-busy-mark {
+  flex: none;
+  inline-size: 8px;
+  block-size: 8px;
+  border: var(--border-width) solid currentColor;
+}
 .button[data-variant][aria-disabled="true"] {
   cursor: not-allowed;
   background: transparent;

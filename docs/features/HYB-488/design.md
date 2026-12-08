@@ -1,7 +1,7 @@
 ---
 type: Design
 title: Console design foundations
-description: Records the HYB-488 console foundation design. It covers the audit of the current token layers, the owner decisions of 2026-12-08, the primitive, semantic and component token architecture, type roles, spacing, z-index, density, contrast, the shell specification, the component list and the step plan with acceptance criteria. Step 1 adds the semantic token layer, a per-category shrink-only guard and a contrast test, with no intended visual change. Step 2 adds the shared Button, Field and StatusBadge primitives and moves the shared pager to the blocked-control pattern.
+description: Records the HYB-488 console foundation design. It covers the audit of the current token layers, the owner decisions of 2026-12-08, the primitive, semantic and component token architecture, type roles, spacing, z-index, density, contrast, the shell specification, the component list and the step plan with acceptance criteria. Step 1 adds the semantic token layer, a per-category shrink-only guard and a contrast test, with no intended visual change. Step 2 adds the shared Button, Field and StatusBadge primitives and moves the shared pager to them; the console-wide button sweep and the tag and field replacement are step 7.
 status: draft
 ticket: HYB-488
 updated: 2026-12-08
@@ -247,9 +247,9 @@ All steps pass `npx tsc --noEmit`, `npm test` (including `style-tokens.test.ts` 
 
 1. **Foundations (this step).** The design record, `semantic.css`, the per-category guard and the contrast test are in place. No computed style changes.
 2. **Primitives.**
-   - All console buttons render through the shared Button, and per-screen button rules drop from 233 to the remaining layout-only rules, each listed.
+   - Button has primary, secondary, ghost and destructive variants, blocked and busy states and the supplied icons, and the shared pager renders through it.
    - Field covers input, select and textarea with label, hint and error.
-   - StatusBadge has five tones on the status pairs and replaces the five tag variants. `.status.failed` reads danger.
+   - StatusBadge has five tones on the status pairs. `.status.failed` reads danger.
    - Blocked controls use `aria-disabled` with a described reason. A test asserts no native `disabled` on these components.
    - No fill component uses a focus offset of zero or less.
    - The success colour change is listed as a visual change.
@@ -277,6 +277,8 @@ All steps pass `npx tsc --noEmit`, `npm test` (including `style-tokens.test.ts` 
    - Column counts avoid single orphan cells.
 7. **Per-module application.**
    - Module CSS moves to the semantic vocabulary module by module.
+   - All console buttons render through the shared Button, and per-screen button rules drop from 233 to the remaining layout-only rules, each listed.
+   - StatusBadge replaces the five tag variants, and per-screen field markup moves to Field.
    - The baseline reaches zero for archive, legacy, duplicate, colour, shadow, radius and z-index.
    - `h2` uses the section role everywhere.
    - Print styles are added.
@@ -350,10 +352,10 @@ An Atlassian Lozenge page was requested and returned no content, so it is not ci
 
 ### Components
 
-- **Button** (`Button.tsx`): variants `primary` (navy fill), `secondary` (outlined, default), `ghost` (no border or fill) and `destructive` (danger-coloured outline and text on the base surface, danger background on hover, no fill). The default height is `--density-row-h` (44px, 36px inside `data-density="compact"` under a fine pointer); `size="compact"` gives 36px only under a fine pointer with no coarse pointer. `blocked` sets `aria-disabled="true"`, keeps the button focusable, turns presses (including a form submit) into no-ops and adds `reasonId` to `aria-describedby`. `busy` sets `aria-busy="true"` and also ignores presses. `icon` takes only a supplied SVG (`chevron-down`, `close`), drawn as a `currentColor` mask and hidden from assistive technology. Focus uses `--focus-ring-width` and the 2px `--focus-offset`, so the ring sits on the page surface. The props type omits `disabled`.
+- **Button** (`Button.tsx`): variants `primary` (navy fill), `secondary` (outlined, default), `ghost` (no border or fill) and `destructive` (danger-coloured outline and text on the base surface, danger background on hover, no fill). The default height is `--density-row-h` (44px, 36px inside `data-density="compact"` under a fine pointer); `size="compact"` gives 36px only under a fine pointer with no coarse pointer. `blocked` sets `aria-disabled="true"`, keeps the button focusable, turns presses (including a form submit) into no-ops and adds `reasonId` to `aria-describedby`. `busy` sets `aria-busy="true"` and also ignores presses. With `busyLabel`, a busy button shows an 8px outlined square marker and the busy label in place of its content, and a polite live region next to the button (rendered empty while idle, so it exists before the change) announces the label; without `busyLabel` no live region is rendered. `icon` takes only a supplied SVG (`chevron-down`, `close`), drawn as a `currentColor` mask and hidden from assistive technology. Focus uses `--focus-ring-width` and the 2px `--focus-offset`, so the ring sits on the page surface. The props type omits `disabled`.
 - **Field** (`Field.tsx`): label, then hint, then error, then the control, which a render function receives as `id`, `aria-describedby` (error, then hint), `aria-invalid` and `aria-required`. It works for input, select and textarea. The error is a square danger marker, the word "Error:" in 600 and the message in the danger colour, with the danger border added only alongside that text. The required marker is the copy "(required)", "(필수)" or "(مطلوب)"; native `required` is not set, so browser validation bubbles do not replace the field error.
 - **StatusBadge** (`StatusBadge.tsx`): tones `success`, `warning`, `danger`, `info` and `neutral`, each reading its `--status-*-fg` and `--status-*-bg` pair through `--badge-fg` and `--badge-bg`. It is badge type 12/16 600 with an 8px square dot and 4/8px padding, no border and no radius.
-- **Shared pager** (`ListParts.tsx` `ListPager`): First, Previous and Next render through Button. A blocked page control keeps focus and names its reason in a visually hidden sentence ("This is the first page.", "The previous page position was not kept. Use First." or "There is no later page.", with Korean and Arabic candidates in `list-copy.ts`). The dead `.list-pager-nav button:disabled` rule is removed.
+- **Shared pager** (`ListParts.tsx` `ListPager`): First, Previous and Next render through Button. A blocked page control keeps focus and names its reason in a visually hidden sentence ("This is the first page.", "The previous page position was not kept. Use First." or "There is no later page.", with Korean and Arabic candidates in `list-copy.ts`). The pager buttons carry only the primitive classes; the legacy `live-secondary` class is dropped, so module rules on `.live-secondary` no longer reach them. The dead `.list-pager-nav button:disabled` rule is removed.
 
 ### Visual changes
 
@@ -362,7 +364,7 @@ These change rendered output and need renewed owner review under `screen-review.
 - Success status text moves from `#2e7d4f` to `#276b44` (`--status-success-fg`) wherever `.status.ready`, `.status.completed` or a success StatusBadge renders.
 - `.status.failed` moves from the warning pair to the danger pair (`--status-danger-fg` on `--status-danger-bg`).
 - `.status.pending` and `.status.processing` read the info pair, and `.tag` and the `.status` base read semantic tokens of identical value; neither changes a computed colour.
-- Shared pager buttons on screens that use `ListPager` (identity access, service accounts, my-security sessions, preservation lists and the list pattern screens): a blocked page button no longer leaves the tab order. Its blocked appearance is the existing shared blocked style (no fill, divider border, muted text).
+- Shared pager buttons on screens that use `ListPager` (identity access, service accounts, my-security sessions, preservation lists and the list pattern screens): a blocked page button no longer leaves the tab order. Its blocked appearance is the existing shared blocked style (no fill, divider border, muted text). The pager buttons now take the secondary Button style (16px inline padding) instead of any module `.live-secondary` rule; seven module stylesheets define `.live-secondary` rules. Module rules that select `button` by element inside a screen container (for example `.remaining-security` rules) can still reach the pager and are left for step 7. No module rule selects the pager buttons through `.list-pager`; `service-accounts.css:20` targets only the pager container.
 - No current screen renders Button, Field or StatusBadge apart from the pager, so their own styling is visible only where later steps adopt them.
 
 Source scan found no TSX that renders the `.status` class, so the `.status` changes may have no rendered consumer in the current console. This was not checked in a browser.
@@ -373,13 +375,16 @@ Source scan found no TSX that renders the `.status` class, so the `.status` chan
 
 ### Not done in step 2
 
-The step 2 acceptance items that need a module sweep are deferred to step 7 by the root's scope for this step: all console buttons rendering through Button (233 per-screen rules), replacing the five tag variants and the per-screen field markup. `.tag` and the page-header cue tags keep their current look. The supplied icon set has no alert icon, so the field error uses a square marker; an alert icon needs an owner-supplied asset.
+The module sweep belongs to step 7: all console buttons rendering through Button (233 per-screen rules), replacing the five tag variants and the per-screen field markup. `.tag` and the page-header cue tags keep their current look. The supplied icon set has no alert icon, so the field error uses a square marker; an alert icon needs an owner-supplied asset.
 
 ### Verification (step 2)
 
 Run in `apps/console` on `feat/HYB-488-primitives`, macOS, Node 22:
 
 - `npx tsc --noEmit`: PASS.
-- `npm test`: PASS, 2,128 tests, 2,123 pass, 0 fail, 5 skipped.
+- `npm test`: PASS, 2,128 tests, 2,123 pass, 0 fail, 5 skipped (before the review correction).
+- After the ui-designer review correction (busy label, pager classes, copy): `npx tsc --noEmit` PASS; `npm test` PASS, 2,129 tests, 2,124 pass, 0 fail, 5 skipped; `npm run build` PASS.
+- ui-designer review of f97ce318: PASS WITH CONDITIONS; the correction commit addresses the busy announcement, the pager's legacy class, the step 2 and step 7 wording and the Korean pager copy.
 - `npm run build`: PASS; the two icons are emitted as hashed assets.
+- `--radius` resolves to `--hb-radius`, which is `0` in `tokens.css`.
 - Rendered screens, Arabic and Korean layout of the field and badge, and the blocked pager in a browser: UNVERIFIED. Owner screen verification is separate, and the ui-designer review of this step has not run.

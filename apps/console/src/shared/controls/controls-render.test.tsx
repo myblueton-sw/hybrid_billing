@@ -59,6 +59,14 @@ test("button: busy is announced, variants and sizes are stated and the type defa
   assert.match(renderToStaticMarkup(<Button type="submit">Send</Button>), /type="submit"/);
 });
 
+test("button: a busy label is shown in the button and announced in a polite live region", () => {
+  const idle = renderToStaticMarkup(<Button busyLabel="Saving">Save</Button>);
+  assert.equal(idle, '<button type="button" class="button" data-variant="secondary">Save</button><span class="visually-hidden" role="status" aria-live="polite"></span>', "the live region exists before the busy state starts");
+  const busy = renderToStaticMarkup(<Button busy busyLabel="Saving" icon="close">Save</Button>);
+  assert.equal(busy, '<button type="button" class="button" data-variant="secondary" aria-busy="true"><span class="button-busy-mark" aria-hidden="true"></span>Saving</button><span class="visually-hidden" role="status" aria-live="polite">Saving</span>');
+  assert.doesNotMatch(renderToStaticMarkup(<Button busy>Save</Button>), /role="status"/, "no live region without a busy label");
+});
+
 test("button: icons come only from the supplied icon set and are hidden from assistive technology", () => {
   const supplied = readdirSync(here("../../../../../packages/design-system/assets/icons/")).filter((n) => n.endsWith(".svg")).map((n) => n.replace(/\.svg$/, "")).sort();
   assert.deepEqual(Object.keys(iconUrls).sort(), supplied);

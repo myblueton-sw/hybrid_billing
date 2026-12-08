@@ -12,6 +12,7 @@ export type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "disable
   blocked?: boolean;
   reasonId?: string;
   busy?: boolean;
+  busyLabel?: string;
   icon?: IconName;
   iconAt?: "start" | "end";
   ref?: Ref<HTMLButtonElement>;
@@ -23,7 +24,7 @@ export function describedBy(...ids: (string | undefined | false)[]) {
   return list.length > 0 ? list.join(" ") : undefined;
 }
 
-export function Button({ variant = "secondary", size = "default", type = "button", blocked = false, reasonId, busy = false, icon, iconAt = "start", className, onClick, children, ...rest }: ButtonProps) {
+export function Button({ variant = "secondary", size = "default", type = "button", blocked = false, reasonId, busy = false, busyLabel, icon, iconAt = "start", className, onClick, children, ...rest }: ButtonProps) {
   const inert = blocked || busy;
   const click = (e: MouseEvent<HTMLButtonElement>) => {
     if (inert) {
@@ -33,7 +34,8 @@ export function Button({ variant = "secondary", size = "default", type = "button
     onClick?.(e);
   };
   const mark = icon ? <Icon name={icon} className="button-icon" /> : null;
-  return (
+  const showBusy = busy && !!busyLabel;
+  const button = (
     <button
       {...rest}
       type={type}
@@ -45,9 +47,25 @@ export function Button({ variant = "secondary", size = "default", type = "button
       aria-describedby={describedBy(rest["aria-describedby"], blocked && reasonId)}
       onClick={click}
     >
-      {iconAt === "start" && mark}
-      {children}
-      {iconAt === "end" && mark}
+      {showBusy ? (
+        <>
+          <span className="button-busy-mark" aria-hidden="true" />
+          {busyLabel}
+        </>
+      ) : (
+        <>
+          {iconAt === "start" && mark}
+          {children}
+          {iconAt === "end" && mark}
+        </>
+      )}
     </button>
+  );
+  if (busyLabel === undefined) return button;
+  return (
+    <>
+      {button}
+      <span className="visually-hidden" role="status" aria-live="polite">{showBusy ? busyLabel : ""}</span>
+    </>
   );
 }

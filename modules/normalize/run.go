@@ -229,6 +229,10 @@ func (r *Registry) Open(spec RunSpec) (State, error) {
 		return "", ErrLimit
 	}
 	stored := spec
+	stored.Input.Evaluation = nil
+	if len(recorded.Evaluation) > 0 {
+		stored.Input.Evaluation = append([]string(nil), recorded.Evaluation...)
+	}
 	if spec.Window != nil {
 		stored.Window = &Window{From: spec.Window.From.UTC(), To: spec.Window.To.UTC()}
 	}

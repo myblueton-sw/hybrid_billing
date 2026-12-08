@@ -144,6 +144,7 @@ type AccessSettings struct {
 	IntakeBlockBehind      int
 	IntakeBlockSameBytes   int
 	IntakeJournalMiB       int
+	IntakeAdmitUnscanned   int
 
 	NormalizeRuns          int
 	NormalizeRunRows       int

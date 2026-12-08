@@ -46,6 +46,7 @@ type Op struct {
 	Expected  uint64         `json:"expected,omitempty"`
 	Entries   []Entry        `json:"entries,omitempty"`
 	Recorded  bool           `json:"recorded,omitempty"`
+	Ignored   []string       `json:"ignored_columns,omitempty"`
 	Revision  uint64         `json:"revision,omitempty"`
 	Actor     string         `json:"actor,omitempty"`
 	Spec      *RunSpec       `json:"spec,omitempty"`
@@ -124,7 +125,7 @@ func (r *Registry) apply(op Op) error {
 		if op.Key == nil {
 			return ErrInvalid
 		}
-		number, err := r.declare(*op.Key, op.Expected, op.Entries, op.Recorded)
+		number, err := r.declare(*op.Key, op.Expected, op.Entries, op.Ignored, op.Recorded)
 		if err == nil && number != op.Expected+1 {
 			return errors.New("the mapping revision differs from the recorded one")
 		}

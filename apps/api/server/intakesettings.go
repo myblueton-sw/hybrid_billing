@@ -40,6 +40,7 @@ var intakeSettings = []AccessSetting{
 	{"intake_block_behind", "intake-block-behind", "0 or 1", 1, 0, 1, func(s *AccessSettings) *int { return &s.IntakeBlockBehind }},
 	{"intake_block_same_bytes", "intake-block-same-bytes", "0 or 1", 1, 0, 1, func(s *AccessSettings) *int { return &s.IntakeBlockSameBytes }},
 	{"intake_journal_max_mib", "intake-journal-max-mib", "MiB", 256, 1, 4096, func(s *AccessSettings) *int { return &s.IntakeJournalMiB }},
+	{"intake_admit_unscanned", "intake-admit-unscanned", "0 or 1", 0, 0, 1, func(s *AccessSettings) *int { return &s.IntakeAdmitUnscanned }},
 }
 
 func IntakeSettingList() []AccessSetting { return append([]AccessSetting(nil), intakeSettings...) }
@@ -64,7 +65,7 @@ func (s AccessSettings) intakeLimits(page int) intake.Limits {
 	return intake.Limits{MaxSize: int64(s.IntakeMaxFileMiB) * mib, MaxRatio: int64(s.IntakeMaxRatio), Chunks: s.IntakeRecords, ChunkRecords: s.IntakeChunkRows,
 		Artifacts: s.IntakeArtifacts, Records: s.IntakeRecords, Manifests: s.IntakeManifests, Page: page, Listed: intakeListed,
 		TotalArtifacts: s.IntakeArtifactsTotal, TotalRecords: s.IntakeRecordsTotal, AllowBehind: s.IntakeBlockBehind == 0, AllowSameBytes: s.IntakeBlockSameBytes == 0,
-		VMHistoryArtifacts: s.VMHistoryArtifacts}
+		VMHistoryArtifacts: s.VMHistoryArtifacts, AdmitUnscanned: s.IntakeAdmitUnscanned == 1}
 }
 
 func (s AccessSettings) sourceFileLimits() sourcefile.Limits {
@@ -82,4 +83,11 @@ func intakeScanner(choice, seed string) (sourcefile.Scanner, error) {
 		return sourcefile.Synthetic{}, nil
 	}
 	return nil, settingError("intake_scanner")
+}
+
+func intakeAdmission(settings AccessSettings, seed string) error {
+	if settings.IntakeAdmitUnscanned != 0 && seed == SeedSample {
+		return settingError("intake_admit_unscanned")
+	}
+	return nil
 }

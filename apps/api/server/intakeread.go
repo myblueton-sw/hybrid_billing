@@ -158,7 +158,8 @@ func (s *Server) readIntakeArtifact(w http.ResponseWriter, r *http.Request) {
 		"sender": view.Spec.Sender, "recipient": view.Spec.Recipient, "original_number": view.Spec.OriginalNumber, "stated_totals": stated,
 		"uploader": view.Spec.Uploader.ID, "uploader_kind": string(view.Spec.Uploader.Kind), "extractor": view.Spec.Extractor.ID,
 		"state": string(view.State), "reasons": append([]string{}, view.Reasons...), "rows": view.Rows, "sums": sums, "digest": view.Digest,
-		"unavailable": view.Unavailable, "verified": view.Verification != nil, "registered": intakeTime(view.Registered), "changed": intakeTime(view.Changed)}
+		"unavailable": view.Unavailable, "verified": view.Verification != nil, "registered": intakeTime(view.Registered), "changed": intakeTime(view.Changed),
+		"evaluation": evaluationBody(view.Spec.Evaluation)}
 	if view.Verification != nil {
 		body["verification"] = map[string]any{"verifier": view.Verification.Verifier.ID, "evidence": view.Verification.Evidence, "confirmed": view.Verification.Confirmed,
 			"at": intakeTime(view.Verification.At)}
@@ -208,7 +209,7 @@ func (s *Server) readIntakeManifest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body := map[string]any{"number": view.Number, "records_total": view.Records, "content": view.Content, "attribution": view.Attribution, "evicted": view.Evicted,
-		"originals_unavailable": view.OriginalsUnavailable, "at": intakeTime(view.At), "sums": view.Sums, "records": []any{}}
+		"originals_unavailable": view.OriginalsUnavailable, "at": intakeTime(view.At), "sums": view.Sums, "records": []any{}, "evaluation": evaluationBody(view.Evaluation)}
 	if !view.Evicted {
 		page, err := s.chargeProducer.intake.Records(at, number, after, min(limit, s.chargeProducer.page))
 		if err != nil {
@@ -352,8 +353,8 @@ func intakeReadPaths(files bool) map[string]any {
 			query("provider", "scope", "period")),
 		"/intake/refusals": read("intake_refusals.read", "metadata of refused files of the caller's workspace: digest, size, format, reasons and time, never content",
 			[]string{string(gate.ImportSources)}, []any{}),
-		"/intake/artifacts/{id}": read("intake_artifacts.read", "one artifact; an unverified extraction hides its sums and stated totals", rights, artifact),
-		"/intake/manifests/{number}": read("intake_manifests.read", "one manifest and a page of its records with locators", rights,
+		"/intake/artifacts/{id}": read("intake_artifacts.read", "one artifact with its evaluation markers; an unverified extraction hides its sums and stated totals", rights, artifact),
+		"/intake/manifests/{number}": read("intake_manifests.read", "one manifest with the union of its artifacts' evaluation markers and a page of its records with locators", rights,
 			append([]any{path("number")}, query("provider", "scope", "period", "after", "limit")...)),
 		"/intake/artifacts/{id}/safe-view": read("intake_safe_view.read", "staged records with formula prefixes and bidi controls escaped; refused for an unverified extraction", rights,
 			append(artifact, query("after", "limit")...)),

@@ -9,6 +9,8 @@ import (
 
 const focusExport = "focus-1.2-export"
 
+var awsFocusColumns = []string{"x_Discounts", "x_Operation", "x_ServiceCode"}
+
 type focusSource struct {
 	target  normalize.Target
 	entries []normalize.Entry
@@ -114,3 +116,17 @@ func (p *normalizedCharges) artifactProfile(workspace string, records []intake.M
 }
 
 func focusContractDigest() string { return focus.Digest12 }
+
+func (p *normalizedCharges) ignorableColumns(sourceVersion string) map[string]bool {
+	out := map[string]bool{}
+	if sourceVersion != focusExport {
+		return out
+	}
+	for _, name := range append(focus.Columns12(), awsFocusColumns...) {
+		out[name] = true
+	}
+	for _, entry := range p.focus.entries {
+		delete(out, entry.Source)
+	}
+	return out
+}

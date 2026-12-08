@@ -32,7 +32,8 @@ func (s Source) Manifest(at normalize.Subject, number uint64) (normalize.Manifes
 	if err != nil {
 		return normalize.ManifestState{}, ErrUnavailable
 	}
-	state := normalize.ManifestState{Number: view.Number, Latest: status.Latest, Records: view.Records, OriginalsUnavailable: view.OriginalsUnavailable}
+	state := normalize.ManifestState{Number: view.Number, Latest: status.Latest, Records: view.Records, OriginalsUnavailable: view.OriginalsUnavailable,
+		Evaluation: view.Evaluation}
 	artifacts := map[string]bool{}
 	digests := map[normalize.RowKey]string{}
 	for after := 0; ; {

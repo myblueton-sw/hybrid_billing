@@ -4,7 +4,7 @@ title: Cloud connection, FOCUS read path and per-CSP onboarding
 description: Designs HYB-480, a read-only path that takes FOCUS exports the customer configured in AWS, Azure and Google Cloud into the existing FOCUS upload intake under the focus-exact profile, with per-CSP onboarding guide content, a credential and tenant boundary, seven steps whose first reads an owner real AWS account through to the counted input review on a non-sample installation, an evaluation standing that keeps unscanned or limited data from issuance, and the owner decisions it needs.
 status: draft
 ticket: HYB-480
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [HYB-480, onboarding, focus, connectors, security]
 sources:
   - resource: ../HYB-185/design.md
@@ -16,6 +16,7 @@ sources:
   - resource: ../../design-modules/03-onboarding/r2/guides/azure.md
   - resource: ../../design-modules/03-onboarding/r2/guides/gcp.md
   - resource: ../../handoff/2026-12-02-build-out-handoff.md
+  - resource: step1a.md
 ---
 
 # HYB-480 design: cloud connection, FOCUS read path and per-CSP onboarding
@@ -419,6 +420,17 @@ Each question stands alone; the recommendation is root's, not a decision.
 - **D06. How long are local downloads and credentials kept?** Options: (a) delete downloads after intake commits, keep credentials until the binding retires; (b) keep downloads for the intake retention (3,650 days, provisional). **Recommendation: (a).**
 - **Write-shaped verification consent.** This design runs no write against a customer cloud, including expected-to-fail writes (5.3). **Question:** confirm that read-only policy evidence (simulator or policy review) is enough; if you want a live write-denial test, it needs your explicit consent per account.
 - **D03.** No change: `focus-exact` keeps 18 fractional digits; final rounding stays open.
+
+## 7.3 Decided by root (2026-12-07)
+
+Made under the owner's standing delegation; conservative and changeable. The implementation record is [step1a.md](step1a.md).
+
+- **Q2: option (b).** With `intake_admit_unscanned` = 1 (default 0, refused with a sample seed), unscanned files may be admitted. They carry the evaluation marker `unscanned`, which keeps them out of issuance at the refusal sites of 5.8.
+- **Q7: two rules.** An operator upload keeps today's stated-total rule. A connection-registered file (step 1d) uses option (b): the CSP manifest row count is the source-stated fact, amounts are computed, and the CSP invoice is compared in reconciliation. Such files carry the evaluation marker.
+- **Q1: not now.** Real provider names are not admitted yet; the demo uses sample providers. The step 1a marker vocabulary has only `unscanned`; `provider_limited` and `open_period` are added by the steps that set them.
+- **D03: no change.**
+
+The Q1, Q2 and Q7 entries of 7.2 stay open to the owner; these decisions stand until the owner decides otherwise.
 
 # 8. Risks and residuals
 

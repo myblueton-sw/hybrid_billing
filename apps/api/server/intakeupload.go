@@ -92,12 +92,7 @@ func (s *Server) mappingExpect(get func(string) string) (sourcefile.Expect, bool
 	if err != nil {
 		return sourcefile.Expect{}, false
 	}
-	allow := map[string]bool{}
-	for _, entry := range view.Entries {
-		if entry.Source != "" {
-			allow[entry.Source] = true
-		}
-	}
+	allow, ignore := mappedColumns(view), ignoredColumns(view)
 	cost, currency, key := get("cost_field"), get("currency_field"), get("key_field")
 	if !allow[cost] || !allow[currency] || key != "" && !allow[key] {
 		return sourcefile.Expect{}, false
@@ -107,8 +102,8 @@ func (s *Server) mappingExpect(get func(string) string) (sourcefile.Expect, bool
 		required = append(required, key)
 	}
 	profile, _ := p.profileFor(get("source_version"))
-	return sourcefile.Expect{Layout: sourcefile.Records, Allow: func(name string) bool { return allow[name] }, Required: required, Amount: cost, Currency: currency,
-		Profile: profile}, true
+	return sourcefile.Expect{Layout: sourcefile.Records, Allow: func(name string) bool { return allow[name] }, Ignore: func(name string) bool { return ignore[name] },
+		Required: required, Amount: cost, Currency: currency, Profile: profile, AdmitUnscanned: s.cfg.Access.IntakeAdmitUnscanned == 1}, true
 }
 
 func (s *Server) receiveFile(w http.ResponseWriter, r *http.Request, command, target string, names []string, forward bool) {
@@ -284,6 +279,9 @@ func (s *Server) applyUpload(ctx commands.Context) (map[string]string, error) {
 func (s *Server) storeChecked(workspace string, uploader intake.Actor, f map[string]string, held *sourcefile.Held) (map[string]string, error) {
 	p := s.chargeProducer
 	at := intake.Subject{WorkspaceID: workspace, Provider: f["provider"], Scope: f["scope"], Period: f["period"]}
+	if !s.labelsFitSeed(at) {
+		return nil, refuse(commands.InvalidRequest, "provider")
+	}
 	revision, revErr := strconv.ParseUint(f["revision"], 10, 64)
 	totals, ok := statedTotals(f["stated_totals"])
 	if revErr != nil || revision == 0 || !ok {
@@ -306,7 +304,7 @@ func (s *Server) storeChecked(workspace string, uploader intake.Actor, f map[str
 	id := "upload-" + name[:32]
 	spec := intake.Spec{ID: id, Subject: at, Document: f["document"], Kind: kind, Revision: revision, Bytes: result.Digest, Role: intake.Original, Holds: intake.Empty,
 		Size: result.Size, Expanded: result.Expanded, Location: uploadLocation, Collection: f["collection"], Scan: result.Scan, Syntax: result.Syntax, Bodies: result.Bodies,
-		Sender: f["sender"], Recipient: f["recipient"], OriginalNumber: f["original_number"], StatedTotals: totals, Uploader: uploader}
+		Sender: f["sender"], Recipient: f["recipient"], OriginalNumber: f["original_number"], StatedTotals: totals, Uploader: uploader, Evaluation: evaluationOf(result)}
 	_, spec.Profile = p.profileFor(f["source_version"])
 	if len(records) > 0 {
 		chunk := p.inputLimits.ChunkRecords

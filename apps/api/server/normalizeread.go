@@ -57,7 +57,7 @@ func (s *Server) readNormalizationRun(w http.ResponseWriter, r *http.Request) {
 		"provider": view.Spec.Mapping.Provider, "source_version": view.Spec.Mapping.SourceVersion, "target": view.Spec.Mapping.Target, "revision": view.Spec.Revision,
 		"scope": view.Spec.Input.Scope, "period": view.Spec.Input.Period, "manifest": view.Spec.Input.Manifest, "rows": view.Spec.Rows, "checked": view.Checked,
 		"normal": view.Normal, "errors": view.Errors, "quarantined": view.Quarantined, "sums": view.Sums, "format": verdictBody(view.Format), "billing": verdictBody(view.Billing),
-		"findings_total": view.FindingsTotal, "opened": intakeTime(view.Opened), "changed": intakeTime(view.Changed)})
+		"findings_total": view.FindingsTotal, "opened": intakeTime(view.Opened), "changed": intakeTime(view.Changed), "evaluation": evaluationBody(view.Spec.Input.Evaluation)})
 }
 
 func readPage(r *http.Request, most int) (int, int, bool) {
@@ -146,7 +146,7 @@ func (s *Server) readNormalizationAdoption(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	q := r.URL.Query()
-	key := normalize.MappingKey{Provider: q.Get("provider"), SourceVersion: q.Get("source_version"), Target: s.chargeProducer.target.ID}
+	key := normalize.MappingKey{Provider: q.Get("provider"), SourceVersion: q.Get("source_version"), Target: s.chargeProducer.targetFor(q.Get("source_version")).ID}
 	adopted, pending, err := s.chargeProducer.normal.Adoption(workspace, key)
 	if err != nil {
 		failCode(w, commands.InvalidRequest, request)
@@ -160,8 +160,12 @@ func (s *Server) readNormalizationAdoption(w http.ResponseWriter, r *http.Reques
 		if view == nil {
 			return nil
 		}
+		ignored := []string{}
+		if revision, err := s.chargeProducer.normal.Revision(key, view.Revision); err == nil {
+			ignored = evaluationBody(revision.Ignored)
+		}
 		return map[string]any{"revision": view.Revision, "state": string(view.State), "proposer": view.Proposer, "approver": view.Approver,
-			"proposed": intakeTime(view.Proposed), "adopted": intakeTime(view.Adopted)}
+			"proposed": intakeTime(view.Proposed), "adopted": intakeTime(view.Adopted), "ignored_columns": ignored}
 	}
 	writeJSON(w, http.StatusOK, request, map[string]any{"target": key.Target, "declared": latest, "adopted": adoption(adopted), "pending": adoption(pending)})
 }
@@ -215,12 +219,14 @@ func normalizeReadPaths() map[string]any {
 	}
 	paths := normalizeListPath(read, query)
 	for path, entry := range map[string]any{
-		"/normalization/runs/{id}": read("normalization_runs.read", "one run with its state, standing, counts, sums and verdicts; an evicted run answers its tombstone", []any{path}),
+		"/normalization/runs/{id}": read("normalization_runs.read",
+			"one run with its state, standing, counts, sums, verdicts and evaluation markers copied from its manifest; an evicted run answers its tombstone", []any{path}),
 		"/normalization/runs/{id}/rows": read("normalization_rows.read", "a bounded page of the normal rows of a closed run with both verdicts",
 			append([]any{path}, query("after", "limit")...)),
 		"/normalization/effective": read("normalization_effective.read", "the counted run of a subject with usable, standing, counted_conflict and a pending replacement",
 			query("provider", "scope", "period")),
-		"/normalization/adoptions": read("normalization_adoptions.read", "the declared, adopted and pending mapping revisions of this workspace", query("provider", "source_version")),
+		"/normalization/adoptions": read("normalization_adoptions.read", "the declared, adopted and pending mapping revisions of this workspace with their ignored columns",
+			query("provider", "source_version")),
 		"/normalization/source-roles": read("source_roles.read", "QA-07 role holders of one connection and separate storage cost, query cost and expected period guidance",
 			query("connection", "provider")),
 	} {

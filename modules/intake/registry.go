@@ -191,6 +191,7 @@ func fingerprint(s Spec, declared map[string]decimal.Decimal) string {
 	if s.Profile != "" {
 		fields = append(fields, "\x03", s.Profile)
 	}
+	fields = append(fields, evaluationPrint(s.Evaluation)...)
 	return strings.Join(fields, "\x00")
 }
 
@@ -211,7 +212,7 @@ func (r *Registry) shape(s Spec) (map[string]decimal.Decimal, error) {
 	if s.Collection != "" && !validID(s.Collection) {
 		return nil, ErrInvalid
 	}
-	if !s.Scan.known() || !s.Syntax.known() || !s.Bodies.known() {
+	if !s.Scan.known() || !s.Syntax.known() || !s.Bodies.known() || !validEvaluation(s) {
 		return nil, ErrInvalid
 	}
 	if s.Subject.Purpose == PurposeVMHistory {
@@ -345,7 +346,9 @@ func (r *Registry) faults(s Spec) []string {
 		case Failed:
 			reasons = append(reasons, check.failed)
 		case NotRun:
-			reasons = append(reasons, check.missing)
+			if check.missing != ScanNotRun || !r.admitsUnscanned(s) {
+				reasons = append(reasons, check.missing)
+			}
 		}
 	}
 	return reasons

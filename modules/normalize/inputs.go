@@ -44,6 +44,7 @@ type ManifestState struct {
 	OriginalsUnavailable bool
 	Links                []LinkState
 	Holds                func(key RowKey, digest string) bool `json:"-"`
+	Evaluation           []string                             `json:",omitempty"`
 }
 
 type Inputs interface {
@@ -77,6 +78,7 @@ func subjectOf(spec RunSpec) Subject {
 
 func copiedState(state ManifestState) ManifestState {
 	state.Links = append([]LinkState(nil), state.Links...)
+	state.Evaluation = append([]string(nil), state.Evaluation...)
 	return state
 }
 

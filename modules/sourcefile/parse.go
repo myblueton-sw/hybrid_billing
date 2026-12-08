@@ -41,7 +41,7 @@ func validCurrency(code string) bool {
 func (c *check) fields(names []string) {
 	seen := map[string]bool{}
 	for _, name := range names {
-		if c.expect.Allow(name) || seen[name] {
+		if c.expect.admits(name) || seen[name] {
 			continue
 		}
 		seen[name] = true
@@ -104,6 +104,11 @@ func (c *check) keep(rows []Row) { c.keepRows(rows, true) }
 func (c *check) keepRows(rows []Row, allowlisted bool) {
 	for _, row := range rows {
 		c.values(row)
+		for name := range row.Cells {
+			if c.expect.ignores(name) {
+				delete(row.Cells, name)
+			}
+		}
 	}
 	c.rows = append(c.rows, rows...)
 	c.parsed++

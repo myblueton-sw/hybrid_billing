@@ -35,6 +35,7 @@ type revision struct {
 	noCost   bool
 	period   bool
 	billing  bool
+	ignored  []string
 	at       time.Time
 }
 
@@ -144,8 +145,8 @@ func (r *Registry) DeclareTarget(stated Target) error {
 	return r.note(Op{Kind: OpTarget, At: at, Target: &recorded})
 }
 
-func (r *Registry) arrange(key MappingKey, aim *target, entries []Entry, recorded bool) (*revision, error) {
-	if len(entries) != len(aim.stated.Fields) {
+func (r *Registry) arrange(key MappingKey, aim *target, entries []Entry, ignored []string, recorded bool) (*revision, error) {
+	if len(entries) != len(aim.stated.Fields) || !validIgnored(ignored) {
 		return nil, ErrInvalid
 	}
 	made := &revision{key: key, target: aim, entries: make([]Entry, len(entries)), sources: map[string]bool{}}
@@ -245,20 +246,34 @@ func (r *Registry) arrange(key MappingKey, aim *target, entries []Entry, recorde
 	}
 	made.period = maps(aim.start)
 	made.billing = aim.bstart >= 0
+	for _, name := range ignored {
+		if made.sources[name] {
+			return nil, ErrRejected
+		}
+	}
+	if len(ignored) > 0 {
+		made.ignored = append([]string(nil), ignored...)
+		prints = append(prints, "ignored_columns")
+		prints = append(prints, ignored...)
+	}
 	made.complete = len(made.partial) == 0
 	made.print = join(prints...)
 	return made, nil
 }
 
 func (r *Registry) DeclareMapping(key MappingKey, expected uint64, entries []Entry) (uint64, error) {
-	return r.declare(key, expected, entries, false)
+	return r.declare(key, expected, entries, nil, false)
+}
+
+func (r *Registry) DeclareMappingIgnoring(key MappingKey, expected uint64, entries []Entry, ignored []string) (uint64, error) {
+	return r.declare(key, expected, entries, ignored, false)
 }
 
 func (r *Registry) DeclareRecordedMapping(key MappingKey, expected uint64, entries []Entry) (uint64, error) {
-	return r.declare(key, expected, entries, true)
+	return r.declare(key, expected, entries, nil, true)
 }
 
-func (r *Registry) declare(key MappingKey, expected uint64, entries []Entry, recorded bool) (uint64, error) {
+func (r *Registry) declare(key MappingKey, expected uint64, entries []Entry, ignored []string, recorded bool) (uint64, error) {
 	at, ok := r.now()
 	if !ok || !key.valid() {
 		return 0, ErrInvalid
@@ -269,7 +284,7 @@ func (r *Registry) declare(key MappingKey, expected uint64, entries []Entry, rec
 	if aim == nil {
 		return 0, ErrNotFound
 	}
-	made, err := r.arrange(key, aim, entries, recorded)
+	made, err := r.arrange(key, aim, entries, ignored, recorded)
 	if err != nil {
 		return 0, err
 	}
@@ -285,7 +300,8 @@ func (r *Registry) declare(key MappingKey, expected uint64, entries []Entry, rec
 	}
 	made.number, made.at = expected+1, at
 	r.mappings[key] = append(held, made)
-	if err := r.note(Op{Kind: OpMapping, At: at, Key: &key, Expected: expected, Entries: append([]Entry(nil), made.entries...), Recorded: recorded}); err != nil {
+	if err := r.note(Op{Kind: OpMapping, At: at, Key: &key, Expected: expected, Entries: append([]Entry(nil), made.entries...), Recorded: recorded,
+		Ignored: append([]string(nil), made.ignored...)}); err != nil {
 		return 0, err
 	}
 	return made.number, nil
@@ -293,7 +309,8 @@ func (r *Registry) declare(key MappingKey, expected uint64, entries []Entry, rec
 
 func (v *revision) view() RevisionView {
 	return RevisionView{Key: v.key, Number: v.number, Entries: append([]Entry(nil), v.entries...), Complete: v.complete, Partial: append([]string(nil), v.partial...),
-		NotApplicable: append([]string(nil), v.skipped...), BillingPossible: v.possible(), BillingGaps: append([]string(nil), v.gaps...), NoRequiredCost: v.noCost, At: v.at}
+		NotApplicable: append([]string(nil), v.skipped...), BillingPossible: v.possible(), BillingGaps: append([]string(nil), v.gaps...), NoRequiredCost: v.noCost, At: v.at,
+		Ignored: append([]string(nil), v.ignored...)}
 }
 
 func (r *Registry) Revision(key MappingKey, number uint64) (RevisionView, error) {
@@ -362,4 +379,18 @@ func (r *Registry) profileFor(key MappingKey) decimal.Profile {
 	r.defs.RLock()
 	defer r.defs.RUnlock()
 	return r.profileOf(r.targets[key.Target])
+}
+
+const maxIgnored = 256
+
+func validIgnored(names []string) bool {
+	if len(names) > maxIgnored {
+		return false
+	}
+	for index, name := range names {
+		if !validID(name) || index > 0 && names[index-1] >= name {
+			return false
+		}
+	}
+	return true
 }

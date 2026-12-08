@@ -12,7 +12,7 @@ func TestOnlyAnInstallationAdministratorDeclaresSyntheticMappings(t *testing.T) 
 	p := f.s.chargeProducer
 	key := normalize.MappingKey{Provider: "sample-provider-01", SourceVersion: syntheticCloud, Target: p.target.ID}
 	entries := syntheticCloudEntries(p.target)
-	if _, err := f.s.declareMapping(SampleMember, key, 0, entries); !errors.Is(err, errMappingDenied) {
+	if _, err := f.s.declareMapping(SampleMember, key, 0, entries, nil); !errors.Is(err, errMappingDenied) {
 		t.Fatal("a member declared", err)
 	}
 	for _, blocked := range []normalize.MappingKey{
@@ -20,16 +20,16 @@ func TestOnlyAnInstallationAdministratorDeclaresSyntheticMappings(t *testing.T) 
 		{Provider: "sample-provider-01", SourceVersion: "focus-1.2-export", Target: p.target.ID},
 		{Provider: "sample-provider-01", SourceVersion: syntheticSources, Target: p.target.ID},
 	} {
-		if _, err := f.s.declareMapping(SampleAdmin, blocked, 0, entries); !errors.Is(err, errMappingBlocked) {
+		if _, err := f.s.declareMapping(SampleAdmin, blocked, 0, entries, nil); !errors.Is(err, errMappingBlocked) {
 			t.Fatal("a real or legacy mapping declared", blocked, err)
 		}
 	}
 	bare := append([]normalize.Entry(nil), entries...)
 	bare[0].Meaning, bare[0].Unit, bare[0].Sign, bare[0].SourceRef = "", "", "", ""
-	if _, err := f.s.declareMapping(SampleAdmin, key, 0, bare); !errors.Is(err, normalize.ErrRejected) {
+	if _, err := f.s.declareMapping(SampleAdmin, key, 0, bare, nil); !errors.Is(err, normalize.ErrRejected) {
 		t.Fatal("a cost entry without meaning", err)
 	}
-	number, err := f.s.declareMapping(SampleAdmin, key, 0, entries)
+	number, err := f.s.declareMapping(SampleAdmin, key, 0, entries, nil)
 	if err != nil || number != 1 {
 		t.Fatal(number, err)
 	}
@@ -43,7 +43,7 @@ func TestAWorkspaceAdoptsAMappingThroughTwoEntitledPersons(t *testing.T) {
 	f := setup(t, SeedSample).ready()
 	p := f.s.chargeProducer
 	key := normalize.MappingKey{Provider: "sample-provider-01", SourceVersion: syntheticCloud, Target: p.target.ID}
-	if _, err := f.s.declareMapping(SampleAdmin, key, 0, syntheticCloudEntries(p.target)); err != nil {
+	if _, err := f.s.declareMapping(SampleAdmin, key, 0, syntheticCloudEntries(p.target), nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.s.proposeMappingAdoption(SampleMember, SampleWorkspace, key, 1); !errors.Is(err, errMappingDenied) {

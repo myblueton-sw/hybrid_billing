@@ -373,7 +373,8 @@ func (r *Registry) Publish(at Subject, expected uint64) (Published, error) {
 			Currency: record.row.currency, Digest: record.row.digest, Artifact: record.artifact, Locator: record.row.locator, Entry: record.row.entry}
 	}
 	made.view = ManifestView{Subject: at, Number: expected + 1, Records: len(pic.records), Content: pic.content, Attribution: pic.attribution,
-		Staging: pic.staging, Behind: r.listed(pic.behind), SameBytes: r.listed(pic.same), BlockingOff: r.limits.policy().off(), At: now}
+		Staging: pic.staging, Behind: r.listed(pic.behind), SameBytes: r.listed(pic.same), BlockingOff: r.limits.policy().off(), At: now,
+		Evaluation: evaluationOf(ws, pic.records)}
 	if len(sub.manifests) > 0 {
 		sub.manifests[len(sub.manifests)-1].superseded = now
 	}
@@ -487,6 +488,7 @@ func (r *Registry) Manifest(at Subject, number uint64) (ManifestView, error) {
 	view.Behind.Items = append([]string(nil), view.Behind.Items...)
 	view.BlockingOff = append([]string(nil), view.BlockingOff...)
 	view.SameBytes.Items = append([]string(nil), view.SameBytes.Items...)
+	view.Evaluation = append([]string(nil), view.Evaluation...)
 	return view, nil
 }
 

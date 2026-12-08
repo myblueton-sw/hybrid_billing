@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"time"
@@ -167,6 +168,9 @@ func (s *Server) focusDeliveries(workspace string) ([]map[string]any, error) {
 			"file_digest": spec.Bytes, "mapping_digest": mapping, "received_at": view.Registered.UTC().Format(time.RFC3339Nano)} {
 			record[k] = v
 		}
+		if connection := s.receiptConnection(workspace, spec); connection != "" {
+			record["connection"] = connection
+		}
 		out = append(out, record)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
@@ -182,6 +186,14 @@ func (s *Server) focusDeliveries(workspace string) ([]map[string]any, error) {
 		return x["id"].(string) > y["id"].(string)
 	})
 	return out, nil
+}
+
+func (s *Server) receiptConnection(workspace string, spec intake.Spec) string {
+	if spec.Uploader.Kind != intake.Connection || spec.StatedRows <= 0 || !slices.Contains(spec.Evaluation, intake.EvaluationComputedTotals) ||
+		s.focusConns == nil || !s.focusConns.store.Has(workspace, spec.Uploader.ID) {
+		return ""
+	}
+	return spec.Uploader.ID
 }
 
 func focus12Mapping() string {

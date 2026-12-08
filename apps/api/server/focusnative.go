@@ -32,6 +32,7 @@ func (s *Server) nativeReaders() map[string]nativeAnswer {
 		focusMarketplacePath: {s.readFocusMarketplace, focusResponseBound, nil},
 		focusReceiptsPath:    {s.readFocusReceipts, focusMetadataBound, gate.IntakeRights()},
 		focusStatusPath:      {s.readFocusStatus, focusMetadataBound, gate.IntakeRights()},
+		focusConnectionsPath: {s.readFocusConnections, focusMetadataBound, gate.IntakeRights()},
 	}
 }
 

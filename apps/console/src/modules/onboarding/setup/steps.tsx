@@ -182,8 +182,8 @@ export function WhoStep({ l, link, onMine, say, write }: { l: Locale; link: stri
   );
 }
 
-export function StepListItem({ l, cloud, entry, href, facts, kindAnswer, options }: {
-  l: Locale; cloud: string; entry: Entry; href: string; facts: Record<string, string>; kindAnswer: string | undefined; options: OptionState[] | null;
+export function StepListItem({ l, cloud, entry, href, facts, kindAnswer, options, accessLive = false }: {
+  l: Locale; cloud: string; entry: Entry; href: string; facts: Record<string, string>; kindAnswer: string | undefined; options: OptionState[] | null; accessLive?: boolean;
 }) {
   const name = entry.kind === "question" && entry.question ? stepName(l, cloud, entry) : t(l, `step.${entry.kind}` as "step.who");
   if (entry.kind === "question" && entry.implicit && entry.question && entry.answer)
@@ -208,7 +208,7 @@ export function StepListItem({ l, cloud, entry, href, facts, kindAnswer, options
   return (
     <li data-status="future">
       <span>{name}</span>
-      {entry.kind === "access" && <span className="cloud-note"> · {t(l, "wiz.future")}</span>}
+      {entry.kind === "access" && !accessLive && <span className="cloud-note"> · {t(l, "wiz.future")}</span>}
     </li>
   );
 }

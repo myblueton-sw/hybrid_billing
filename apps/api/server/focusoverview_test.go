@@ -221,7 +221,7 @@ func TestFocusOverviewIsGatedAndBoundToTheSessionWorkspace(t *testing.T) {
 }
 
 func TestOnlyASampleStartAnswersTheReadersNatively(t *testing.T) {
-	native := []string{focusOverviewPath, focusCommitmentsPath, focusMarketplacePath, focusReceiptsPath, focusStatusPath}
+	native := []string{focusOverviewPath, focusCommitmentsPath, focusMarketplacePath, focusReceiptsPath, focusStatusPath, focusConnectionsPath}
 	none := setup(t, SeedNone).ready()
 	for _, path := range ReaderPaths {
 		none.code(t, "a non-sample start "+path, none.do(http.MethodGet, path, "", nil), http.StatusNotFound, string(commands.UnsupportedCommand))
@@ -241,8 +241,6 @@ func TestOnlyASampleStartAnswersTheReadersNatively(t *testing.T) {
 	}
 	sample := setup(t, SeedSample).ready()
 	cookie, _ = sample.login()
-	sample.code(t, "connections", sample.do(http.MethodGet, "/api/focus-connections", "", func(r *http.Request) { r.AddCookie(cookie) }), http.StatusNotFound,
-		string(commands.UnsupportedCommand))
 	for _, path := range native {
 		if r := sample.do(http.MethodGet, path, "", func(r *http.Request) { r.AddCookie(cookie) }); r.status != http.StatusOK || !strings.Contains(r.raw, `"row_count":0,`) && !strings.Contains(r.raw, `"total":0,`) {
 			t.Fatalf("an empty sample %s %d %s", path, r.status, r.raw)

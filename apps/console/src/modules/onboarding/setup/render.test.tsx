@@ -61,7 +61,7 @@ test("the hub renders loading, empty, error, denied and paging states", () => {
   for (const l of locales) {
     const loading = renderToStaticMarkup(<HubView l={l} data={{ status: "loading" }} params={params} selected={null} onMore={noop} onRetry={noop} />);
     assert.ok(loading.includes('aria-busy="true"') && plain(loading).includes(t(l, "hub.loading")) && !loading.includes("<table"), l);
-    assert.ok(plain(loading).includes(t(l, "hub.notice")), l);
+    assert.ok(!plain(loading).includes(t(l, "hub.notice")), l);
     const empty = renderToStaticMarkup(<HubView l={l} data={{ status: "ready", rows: [], next: null, more: "idle" }} params={params} selected={null} onMore={noop} onRetry={noop} />);
     assert.ok(plain(empty).includes(t(l, "hub.empty")) && plain(empty).includes(t(l, "hub.connect")) && !empty.includes("<table"), l);
     assert.ok(empty.includes('href="#/connections/cloud/new?lang=en"'), l);

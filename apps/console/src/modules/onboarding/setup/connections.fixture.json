@@ -1,0 +1,78 @@
+{
+  "connections": [
+    {
+      "account_last4": "••3333",
+      "cloud": "aws",
+      "credential": "cred-951cc50ed85bd42e",
+      "domain_count": 1,
+      "grain": "month",
+      "held_revisions": [],
+      "id": "conn-1",
+      "label": "Billed export 3333",
+      "last_check": {
+        "at": "2026-11-16T09:00:15Z",
+        "document": "aws:demo-export:2026-11",
+        "execution_id": "20261116T000000Z-exec-0001",
+        "expected_rows": 3,
+        "file_count": 1,
+        "files": [
+          {
+            "artifact": "upload-2e4f113c13a7da015787445d1b042016",
+            "bytes": 386,
+            "name": "demo-export-00001.csv.gz",
+            "rows": 3,
+            "sha256": "c5d1c9f377d08da3dbb7ef5b80682a8595b488bbac200f86228aa1fa7120b493"
+          }
+        ],
+        "late": false,
+        "manifest_sha256": "2bd182dc90f19d586114bc05f8b6c21fc6476e2440813bd973ca756b2afdf3cd",
+        "outcome": "registered",
+        "period": "2026-11",
+        "reason": "",
+        "revision": 1,
+        "rows": 3,
+        "state": "complete",
+        "trigger": "poll"
+      },
+      "last_checked_at": "2026-11-16T09:00:15Z",
+      "last_delivery_at": "2026-11-16T09:00:15Z",
+      "lateness_seconds": 604800,
+      "latest_delivery": {
+        "artifact": "upload-2e4f113c13a7da015787445d1b042016",
+        "at": "2026-11-16T09:00:15Z",
+        "document": "aws:demo-export:2026-11",
+        "execution_id": "20261116T000000Z-exec-0001",
+        "late": false,
+        "period": "2026-11",
+        "revision": 1,
+        "rows": 3,
+        "sha256": "c5d1c9f377d08da3dbb7ef5b80682a8595b488bbac200f86228aa1fa7120b493"
+      },
+      "next_check_at": "2026-11-16T09:00:30Z",
+      "provider": "sample-provider-01",
+      "reader_configured": true,
+      "registered_at": "2026-11-16T09:00:00Z",
+      "registered_by": "sample-admin",
+      "replacement_limit": 10,
+      "resumed_at": null,
+      "scope": "account",
+      "seq": 2,
+      "setup": "setup-1",
+      "source_version": "focus-1.2-export",
+      "state": "active",
+      "status": "receiving_data",
+      "stopped": false,
+      "target": "focus-1.2-subset",
+      "window": {
+        "end": null,
+        "start": "2026-11"
+      }
+    }
+  ],
+  "page": {
+    "after": 0,
+    "limit": 100,
+    "total": 1
+  },
+  "revision": "r15"
+}

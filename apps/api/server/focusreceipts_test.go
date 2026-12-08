@@ -203,7 +203,7 @@ func TestReceiptsNeedAnIntakeRightBesidesTheReaderGrant(t *testing.T) {
 	if r := read(MemberLogin, focusOverviewPath); r.status != http.StatusOK {
 		t.Fatalf("the reader grant opens the overview %d %s", r.status, r.raw)
 	}
-	for _, path := range []string{focusReceiptsPath, focusStatusPath} {
+	for _, path := range []string{focusReceiptsPath, focusStatusPath, focusConnectionsPath} {
 		r := read(MemberLogin, path)
 		request, _ := r.body["request_id"].(string)
 		if r.status != http.StatusForbidden || r.body["error"] != string(commands.PermissionDenied) || len(request) != 32 || strings.Contains(r.raw, "auth_scope") {

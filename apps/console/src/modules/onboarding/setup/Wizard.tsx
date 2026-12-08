@@ -27,6 +27,8 @@ import { LiveRegion, ProblemNote, type Say, type Write } from "./parts";
 import { Recipe } from "./Recipe";
 import { AccountField, ChangeLine, DetectedLine, OptionList, StepListItem, WhoStep, optionLabel, questionLabel, useAccountDraft } from "./steps";
 import type { Saving } from "./use-setup";
+import { connStateOf, type Connection } from "./connections";
+import { ConnectionStatus, type CheckAction } from "./Connection";
 
 export type WizardActions = {
   onAnswer: (question: string, option: string) => void;
@@ -50,6 +52,9 @@ export type WizardProps = {
   say: Say;
   write?: Write;
   actions: WizardActions;
+  connection?: Connection;
+  check?: (id: string) => CheckAction;
+  pollNote?: CopyKey | null;
 };
 
 const contextKey: Record<string, CopyKey> = {
@@ -83,7 +88,7 @@ function titleOf(l: Locale, cloud: string, entry: Entry): string {
   }
 }
 
-function StepList({ l, detail, entries, params }: { l: Locale; detail: SetupDetail; entries: Entry[]; params: URLSearchParams }) {
+function StepList({ l, detail, entries, params, accessLive }: { l: Locale; detail: SetupDetail; entries: Entry[]; params: URLSearchParams; accessLive: boolean }) {
   const kind = detail.evaluation?.path.find((s) => s.question.endsWith(".kind"))?.answer;
   return (
     <ol className="cloud-step-list">
@@ -97,6 +102,7 @@ function StepList({ l, detail, entries, params }: { l: Locale; detail: SetupDeta
           facts={detail.facts}
           kindAnswer={kind}
           options={e.implicit && e.question && detail.evaluation ? optionsAt(detail.cloud, detail.evaluation, e.question, detail.facts) : null}
+          accessLive={accessLive}
         />
       ))}
     </ol>
@@ -264,7 +270,7 @@ function ConflictBody({ l, detail, saving, onExit }: { l: Locale; detail: SetupD
   );
 }
 
-export function WizardView({ l, detail, params, requested, whoDone, origin, saving, live, say, write, actions }: WizardProps) {
+export function WizardView({ l, detail, params, requested, whoDone, origin, saving, live, say, write, actions, connection, check, pollNote = null }: WizardProps) {
   const retired = detail.state === "retired";
   const entries = retired ? [{ key: "error", kind: "error" as const, status: "current" as const, screen: true }] : wizardEntries({ cloud: detail.cloud, evaluation: detail.evaluation, hasAccount: !!detail.values[accountValue], whoDone });
   const entry = shownEntry(entries, requested);
@@ -311,10 +317,14 @@ export function WizardView({ l, detail, params, requested, whoDone, origin, savi
       body = (
         <>
           <Recipe l={l} outcome={(detail.evaluation?.next as { outcome: string }).outcome} account={detail.values[accountValue] ?? ""} masked={detail.valuesMasked} say={say} write={write} />
-          <section className="cloud-guide">
-            <h3>{t(l, "step.access")}</h3>
-            <p>{t(l, "access.none")}</p>
-          </section>
+          {connection && check ? (
+            <ConnectionStatus l={l} connection={connection} canCheck={!detail.valuesMasked} check={check(connection.id)} title={connStateOf(connection) === "waitingAccess" ? "step.access" : "conn.title"} note={pollNote} />
+          ) : (
+            <section className="cloud-guide">
+              <h3>{t(l, "step.access")}</h3>
+              <p>{t(l, "access.none")}</p>
+            </section>
+          )}
           {bar(<a href={hub}>{t(l, "hub.back")}</a>)}
         </>
       );
@@ -349,7 +359,7 @@ export function WizardView({ l, detail, params, requested, whoDone, origin, savi
       {detail.rulesChanged && detail.invalidated.length > 0 && <p className="cloud-notice">{t(l, "detail.rulesChanged", { n: detail.invalidated.length })}</p>}
       <div className="cloud-wiz-grid">
         <nav className="cloud-steps" aria-label={t(l, "wiz.steps")}>
-          <StepList l={l} detail={detail} entries={entries} params={params} />
+          <StepList l={l} detail={detail} entries={entries} params={params} accessLive={!!connection} />
         </nav>
         <section className="cloud-wiz-main" aria-labelledby="cloud-step-title" aria-busy={saving.busy || undefined}>
           <p className="cloud-step-of">{t(l, "wiz.stepOf", { n, total })}</p>
@@ -358,7 +368,7 @@ export function WizardView({ l, detail, params, requested, whoDone, origin, savi
           </h2>
           <details className="cloud-steps-more">
             <summary>{t(l, "wiz.allSteps")}</summary>
-            <StepList l={l} detail={detail} entries={entries} params={params} />
+            <StepList l={l} detail={detail} entries={entries} params={params} accessLive={!!connection} />
           </details>
           {saving.problem && <ProblemNote l={l} problem={saving.problem} saving onReload={actions.onReload} onRetry={actions.onRetry} />}
           {body}

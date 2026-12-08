@@ -76,9 +76,9 @@ export const words = {
     "نطاق الإمكانات المسجل",
   ],
   capabilityLimit: [
-    "표시된 버전·해석 프로필·기간은 등록 정보입니다. 공급사·상품별 지원이나 적합성 인증을 뜻하지 않습니다.",
-    "The version, interpretation profile and interval are registration facts. They do not establish supplier/product support or conformance certification.",
-    "الإصدار وملف التفسير والفترة هي بيانات تسجيل. لا تثبت دعم المورد أو المنتج أو شهادة المطابقة.",
+    "표시된 버전·해석 프로필·기간 시작은 등록 정보이며, 종료가 없는 등록의 기간 종료는 지금까지 읽을 수 있는 달을 나타냅니다. 공급사·상품별 지원이나 적합성 인증을 뜻하지 않습니다.",
+    "The version, interpretation profile and interval start are registration facts; for an open registration the interval end shows the months readable so far. They do not establish supplier/product support or conformance certification.",
+    "الإصدار وملف التفسير وبداية الفترة هي بيانات تسجيل؛ وفي التسجيل المفتوح تُظهر نهاية الفترة الأشهر القابلة للقراءة حتى الآن. لا تثبت دعم المورد أو المنتج أو شهادة المطابقة.",
   ],
   tableHint: [
     "화면 폭에 따라 핵심 열을 표시합니다. 연결을 선택하면 모든 등록 근거를 확인할 수 있습니다.",
@@ -102,7 +102,7 @@ export const words = {
     "Exploratory query only",
     "للاستعلام الاستكشافي فقط",
   ],
-  interval: ["등록 기간", "Registered interval", "الفترة المسجلة"],
+  interval: ["기간", "Interval", "الفترة"],
   domains: ["등록 도메인 수", "Registered domains", "النطاقات المسجلة"],
   domainLimit: [
     "등록 도메인 수는 원천에서 발견하거나 수집한 계정 수가 아닙니다.",
@@ -110,7 +110,11 @@ export const words = {
     "النطاقات المسجلة ليست عدد الحسابات المكتشفة أو المجمعة من المصدر.",
   ],
   from: ["시작 — 포함", "Start — inclusive", "البداية — مشمولة"],
-  to: ["종료 — 제외", "End — exclusive", "النهاية — غير مشمولة"],
+  to: [
+    "종료 — 제외 (종료가 없는 등록은 지금까지 읽을 수 있는 달까지)",
+    "End — exclusive (open registrations: months readable so far)",
+    "النهاية — غير مشمولة (للتسجيلات المفتوحة: الأشهر القابلة للقراءة حتى الآن)",
+  ],
   detail: [
     "선택한 연결 등록 근거",
     "Selected connection registration evidence",

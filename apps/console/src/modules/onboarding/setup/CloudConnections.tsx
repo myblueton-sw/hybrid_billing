@@ -5,9 +5,11 @@ import { Denied, SignedOut } from "../../../shared/state-view/SignedOut";
 import { problemOf, setupClient, setupIdPattern, startRevision, type Change, type SetupClient, type StartMemo } from "./api";
 import { cloudHref, detailRoute, hubPath, wizardRoute } from "./model";
 import type { CloudRoute } from "./route";
-import { t } from "./screen-copy";
+import { t, type CopyKey } from "./screen-copy";
 import { focusLater, LiveRegion, ProblemNote, useLive, type Say } from "./parts";
-import { HubView, type HubData } from "./Hub";
+import { HubView, type ConnRead, type HubData } from "./Hub";
+import { accessConfirmed, checkProblemOf, connectionClient, connStateOf, type CheckProblem, type ConnectionClient, type ConnState } from "./connections";
+import type { CheckAction } from "./Connection";
 import { DetailView } from "./Detail";
 import { WizardView } from "./Wizard";
 import { StartView } from "./Start";
@@ -16,8 +18,8 @@ import "./cloud.css";
 
 export type OnState = (state: string, items: string[]) => void;
 
-export const hubItems = ["S01:hub:table", "S01:hub:notice", "S01:hub:empty", "S01:hub:loading", "S01:hub:error", "S01:hub:denied", "S01:hub:paging", "S01:hub:panel", "S01:hub:review"];
-export const detailItems = ["S01:detail:summary", "S01:detail:actions", "S01:detail:retire-confirm", "S01:detail:read-only", "S01:detail:recipe", "S01:detail:review"];
+export const hubItems = ["S01:hub:table", "S01:hub:delivery", "S01:hub:notice", "S01:hub:empty", "S01:hub:loading", "S01:hub:error", "S01:hub:denied", "S01:hub:paging", "S01:hub:panel", "S01:hub:review"];
+export const detailItems = ["S01:detail:summary", "S01:detail:connection", "S01:detail:check-now", "S01:detail:actions", "S01:detail:retire-confirm", "S01:detail:read-only", "S01:detail:recipe", "S01:detail:review"];
 export const wizardItems = [
   "S01:wizard:w0-start",
   "S01:wizard:w1-payer",
@@ -31,6 +33,7 @@ export const wizardItems = [
   "S01:wizard:w9-kms",
   "S01:wizard:w10-recipe",
   "S01:wizard:w11-access",
+  "S01:wizard:w11-check-now",
   "S01:wizard:w12-not-supported",
   "S01:wizard:w13-conflict",
   "S01:wizard:w14-cannot-show",
@@ -79,6 +82,51 @@ function useHub(client: SetupClient) {
   return { data, more, retry: () => setTurn((n) => n + 1) };
 }
 
+export const pollEvery = 15000;
+export const pollTimes = 120;
+
+function useConnections(client: ConnectionClient) {
+  const [conns, setConns] = useState<ConnRead>({ status: "loading" });
+  const seq = useRef(0);
+  const load = useCallback(() => {
+    const mine = ++seq.current;
+    client
+      .read()
+      .then((data) => {
+        if (seq.current === mine) setConns({ status: "ready", data });
+      })
+      .catch((e: unknown) => {
+        if (seq.current === mine) setConns({ status: "error", problem: problemOf(e) });
+      });
+  }, [client]);
+  useEffect(load, [load]);
+  return { conns, reload: load };
+}
+
+function useCheck(client: ConnectionClient, conns: ConnRead, reload: () => void, say: Say, l: Locale) {
+  const [state, setState] = useState<{ busy: boolean; problem: CheckProblem | null }>({ busy: false, problem: null });
+  const action = (id: string): CheckAction => ({
+    ...state,
+    onReload: () => {
+      setState({ busy: false, problem: null });
+      reload();
+    },
+    onCheck: () => {
+      if (conns.status !== "ready" || state.busy) return;
+      setState({ busy: true, problem: null });
+      client
+        .check(id, conns.data.revision)
+        .then(() => {
+          setState({ busy: false, problem: null });
+          say(t(l, "conn.requested"));
+          reload();
+        })
+        .catch((e: unknown) => setState({ busy: false, problem: checkProblemOf(e) }));
+    },
+  });
+  return action;
+}
+
 function Pending({ l, problem, onRetry, back }: { l: Locale; problem: ReturnType<typeof problemOf> | null; onRetry: () => void; back: string }) {
   if (!problem)
     return (
@@ -98,7 +146,9 @@ function Pending({ l, problem, onRetry, back }: { l: Locale; problem: ReturnType
   );
 }
 
-function DetailPanel({ l, id, params, client, say, onClose, onChanged }: { l: Locale; id: string; params: URLSearchParams; client: SetupClient; say: Say; onClose: () => void; onChanged: () => void }) {
+type ConnProps = { conns: ConnRead; check: (id: string) => CheckAction };
+
+function DetailPanel({ l, id, params, client, say, onClose, onChanged, conns, check }: { l: Locale; id: string; params: URLSearchParams; client: SetupClient; say: Say; onClose: () => void; onChanged: () => void } & ConnProps) {
   const { loaded, reload, refresh } = useSetup(client, id);
   const { saving, run, clear } = useSave(client);
   const last = useRef<{ change: Change; revision: string } | null>(null);
@@ -126,6 +176,8 @@ function DetailPanel({ l, id, params, client, say, onClose, onChanged }: { l: Lo
       panel
       saving={saving}
       say={say}
+      connection={conns.status === "ready" ? conns.data.bySetup.get(id) : undefined}
+      check={check}
       onClose={onClose}
       onReload={() => {
         clear();
@@ -137,7 +189,7 @@ function DetailPanel({ l, id, params, client, say, onClose, onChanged }: { l: Lo
   );
 }
 
-function WizardRoute({ l, id, params, client, live, say }: { l: Locale; id: string; params: URLSearchParams; client: SetupClient; live: string; say: Say }) {
+function WizardRoute({ l, id, params, client, live, say, conns, check, pollNote }: { l: Locale; id: string; params: URLSearchParams; client: SetupClient; live: string; say: Say; pollNote: CopyKey | null } & ConnProps) {
   const { loaded, reload, refresh } = useSetup(client, id);
   const { saving, run, clear } = useSave(client);
   const [whoDone, setWhoDone] = useState(false);
@@ -147,7 +199,20 @@ function WizardRoute({ l, id, params, client, live, say }: { l: Locale; id: stri
   if (detail.valuesMasked)
     return (
       <div className="cloud-wizard">
-        <DetailView l={l} detail={detail} params={params} origin={origin()} panel={false} saving={saving} say={say} onClose={() => go(params, hubPath)} onRetire={() => undefined} onReload={reload} />
+        <DetailView
+          l={l}
+          detail={detail}
+          params={params}
+          origin={origin()}
+          panel={false}
+          saving={saving}
+          say={say}
+          connection={conns.status === "ready" ? conns.data.bySetup.get(id) : undefined}
+          check={check}
+          onClose={() => go(params, hubPath)}
+          onRetire={() => undefined}
+          onReload={reload}
+        />
         <LiveRegion message={live} />
       </div>
     );
@@ -172,6 +237,9 @@ function WizardRoute({ l, id, params, client, live, say }: { l: Locale; id: stri
       saving={saving}
       live={live}
       say={say}
+      connection={conns.status === "ready" ? conns.data.bySetup.get(id) : undefined}
+      check={check}
+      pollNote={pollNote}
       actions={{
         onAnswer: (question, option) =>
           detail.evaluation?.path.some((step) => step.question === question && step.answer === option && !step.implicit)
@@ -228,6 +296,35 @@ export default function CloudConnections({ l, route, params, onState, existing }
     if (kind === "detail") onState(JSON.stringify({ cloud: kind }), [...hubItems, ...detailItems]);
   }, [kind, onState]);
   const hub = useHub(client);
+  const connClient = useMemo(() => connectionClient(api), [api]);
+  const { conns, reload } = useConnections(connClient);
+  const [pollRound, setPollRound] = useState(0);
+  const [pollStopped, setPollStopped] = useState(false);
+  const recheck = useCallback(() => {
+    setPollStopped(false);
+    setPollRound((n) => n + 1);
+    reload();
+  }, [reload]);
+  const check = useCheck(connClient, conns, recheck, say, l);
+  const watched = route?.kind === "wizard" && conns.status === "ready" ? conns.data.bySetup.get(route.id) : undefined;
+  const waiting = !!watched && watched.readerConfigured && !watched.stopped && connStateOf(watched) === "waitingAccess";
+  useEffect(() => {
+    if (!waiting) return;
+    let polls = 0;
+    const timer = setInterval(() => {
+      if (++polls > pollTimes) {
+        clearInterval(timer);
+        setPollStopped(true);
+      } else reload();
+    }, pollEvery);
+    return () => clearInterval(timer);
+  }, [waiting, reload, pollRound]);
+  const before = useRef<ConnState | null>(null);
+  const now = watched ? connStateOf(watched) : null;
+  useEffect(() => {
+    if (accessConfirmed(before.current, now)) say(t(l, "access.confirmed"));
+    before.current = now;
+  }, [now, say, l]);
   const selected = route?.kind === "detail" ? route.id : null;
   const lastSelected = useRef<string | null>(null);
   useEffect(() => {
@@ -237,13 +334,24 @@ export default function CloudConnections({ l, route, params, onState, existing }
       lastSelected.current = null;
     }
   }, [selected]);
-  if (route?.kind === "wizard") return <WizardRoute l={l} id={route.id} params={params} client={client} live={live} say={say} />;
+  if (route?.kind === "wizard") return <WizardRoute l={l} id={route.id} params={params} client={client} live={live} say={say} conns={conns} check={check} pollNote={waiting && pollStopped ? "conn.pollStopped" : null} />;
   if (route?.kind === "new") return <StartRoute l={l} params={params} client={client} live={live} />;
   const close = () => go(params, hubPath);
   return (
     <div className="cloud-area">
       <div className="cloud-split" data-panel={selected ? "open" : undefined}>
-        <HubView l={l} data={hub.data} params={params} selected={selected} onMore={hub.more} onRetry={hub.retry} />
+        <HubView
+          l={l}
+          data={hub.data}
+          conns={conns}
+          params={params}
+          selected={selected}
+          onMore={hub.more}
+          onRetry={() => {
+            hub.retry();
+            reload();
+          }}
+        />
         {selected && (
           <aside
             className="cloud-panel"
@@ -255,7 +363,7 @@ export default function CloudConnections({ l, route, params, onState, existing }
               }
             }}
           >
-            <DetailPanel key={selected} l={l} id={selected} params={params} client={client} say={say} onClose={close} onChanged={hub.retry} />
+            <DetailPanel key={selected} l={l} id={selected} params={params} client={client} say={say} onClose={close} onChanged={hub.retry} conns={conns} check={check} />
           </aside>
         )}
       </div>

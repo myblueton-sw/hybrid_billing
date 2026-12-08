@@ -669,6 +669,7 @@ export type CommandId =
   | "onboarding.setup_answer"
   | "onboarding.setup_exit"
   | "onboarding.setup_retire"
+  | "onboarding.connection_check"
   | "input.inspect"
   | "input.prepare"
   | "pricing_template.prepare"

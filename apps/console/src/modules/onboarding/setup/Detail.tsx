@@ -9,6 +9,8 @@ import { Recipe } from "./Recipe";
 import { ImplicitText, optionLabel, questionLabel } from "./steps";
 import { RetireConfirm } from "./Wizard";
 import type { Saving } from "./use-setup";
+import type { Connection } from "./connections";
+import { ConnectionState, ConnectionStatus, connNextKey, type CheckAction } from "./Connection";
 
 
 export type DetailProps = {
@@ -24,9 +26,11 @@ export type DetailProps = {
   onRetire: () => void;
   onReload: () => void;
   onRetry?: () => void;
+  connection?: Connection;
+  check?: (id: string) => CheckAction;
 };
 
-export function DetailView({ l, detail, params, origin, panel, saving, say, write, onClose, onRetire, onReload, onRetry = onReload }: DetailProps) {
+export function DetailView({ l, detail, params, origin, panel, saving, say, write, onClose, onRetire, onReload, onRetry = onReload, connection, check }: DetailProps) {
   const [asking, setAsking] = useState(false);
   const retire = useRef<HTMLButtonElement>(null);
   const state = hubStateOf(detail);
@@ -75,11 +79,11 @@ export function DetailView({ l, detail, params, origin, panel, saving, say, writ
         </div>
         <div>
           <dt>{t(l, "detail.state")}</dt>
-          <dd>{t(l, stateKey(state))}</dd>
+          <dd>{connection ? <ConnectionState l={l} connection={connection} /> : t(l, stateKey(state))}</dd>
         </div>
         <div>
           <dt>{t(l, "detail.next")}</dt>
-          <dd>{t(l, nextKey(state))}</dd>
+          <dd>{t(l, connection ? connNextKey(connection, !detail.valuesMasked) : nextKey(state))}</dd>
         </div>
         <div className="cloud-created">
           <dt>{t(l, "detail.created")}</dt>
@@ -88,6 +92,7 @@ export function DetailView({ l, detail, params, origin, panel, saving, say, writ
           </dd>
         </div>
       </dl>
+      {connection && check && <ConnectionStatus l={l} connection={connection} canCheck={!detail.valuesMasked} check={check(connection.id)} withState={false} />}
       {saving.problem && <ProblemNote l={l} problem={saving.problem} saving onReload={onReload} onRetry={onRetry} />}
       {editable && (
         <div className="cloud-actions">

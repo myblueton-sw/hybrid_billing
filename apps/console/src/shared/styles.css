@@ -401,9 +401,9 @@ bdi {
   display: inline-flex;
   align-items: center;
   padding: 1px var(--space-8);
-  border: 1px solid var(--c-divider);
-  background: var(--c-subtle);
-  color: var(--hb-line-strong);
+  border: 1px solid var(--border-divider);
+  background: var(--surface-muted);
+  color: var(--border-total);
   font-size: var(--ui-caption);
   font-weight: var(--weight-regular);
   line-height: var(--text-12-lh);
@@ -624,24 +624,24 @@ button.row-link {
   align-items: center;
   gap: var(--space-4);
   padding: 1px var(--space-8);
-  background: var(--c-hover);
-  color: var(--hb-line-strong);
-  font-size: var(--ui-caption);
-  line-height: var(--text-12-lh);
+  background: var(--surface-active);
+  color: var(--border-total);
+  font-size: var(--font-size-badge);
+  line-height: var(--line-height-badge);
 }
 .status.ready,
 .status.completed {
-  background: var(--hb-success-bg);
-  color: var(--hb-success);
+  background: var(--status-success-bg);
+  color: var(--status-success-fg);
 }
 .status.failed {
-  background: var(--hb-warning-bg);
-  color: var(--hb-warning);
+  background: var(--status-danger-bg);
+  color: var(--status-danger-fg);
 }
 .status.pending,
 .status.processing {
-  background: var(--hb-info-bg);
-  color: var(--hb-info);
+  background: var(--status-info-bg);
+  color: var(--status-info-fg);
 }
 .dot {
   width: 6px;

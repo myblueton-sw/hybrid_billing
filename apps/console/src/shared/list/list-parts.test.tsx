@@ -43,6 +43,14 @@ test("list parts: the pager shows paging only beyond one page and the size choic
   assert.equal(one, "", "a single page with no size choice shows no pager");
   const paged = renderToStaticMarkup(<ListPager l="en" title="Grants" first hasNext rows={25} onFirst={noop} onPrevious={noop} onNext={noop} />);
   assert.ok(paged.includes('aria-label="Grants, pages"') && paged.split("disabled").length === 3 && paged.includes(lc.onPage("en", 25)) && !paged.includes("<select"));
+  assert.equal((paged.match(/aria-disabled="true"/g) ?? []).length, 2, "first and previous are blocked, not removed");
+  assert.doesNotMatch(paged, /\sdisabled(="")?[\s>]/);
+  const firstReason = /aria-describedby="([^"]+)"[^>]*>First</.exec(paged)?.[1];
+  assert.ok(firstReason && paged.includes(`id="${firstReason}" class="visually-hidden">${lc.atFirst("en")}</span>`));
+  assert.ok(!paged.includes(lc.noNext("en")));
+  const last = renderToStaticMarkup(<ListPager l="en" title="Grants" first={false} hasNext={false} rows={2} previousUnavailable onFirst={noop} onPrevious={noop} onNext={noop} />);
+  assert.equal((last.match(/aria-disabled="true"/g) ?? []).length, 2);
+  assert.ok(last.includes(lc.noPrevious("en")) && last.includes(lc.noNext("en")) && !last.includes(lc.atFirst("en")));
   const size = { id: "s", requested: 50, current: 50, limit: 100, onChange: noop };
   const chosen = renderToStaticMarkup(<ListPager l="ko" title="권한" first hasNext={false} rows={3} size={size} onFirst={noop} onPrevious={noop} onNext={noop} />);
   assert.ok(chosen.includes('<select id="s"') && chosen.includes(`>${qcopy("ko", "size")}</label>`) && !chosen.includes("<nav") && (chosen.match(/<option /g) ?? []).length === 4);

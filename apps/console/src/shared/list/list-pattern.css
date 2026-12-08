@@ -55,9 +55,6 @@
   display: flex;
   gap: var(--space-8);
 }
-.list-pager-nav button:disabled {
-  cursor: not-allowed;
-}
 .list-applied {
   display: grid;
   gap: var(--space-8);

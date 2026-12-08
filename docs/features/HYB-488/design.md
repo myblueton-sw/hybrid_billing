@@ -1,7 +1,7 @@
 ---
 type: Design
 title: Console design foundations
-description: Records the HYB-488 console foundation design. It covers the audit of the current token layers, the owner decisions of 2026-12-08, the primitive, semantic and component token architecture, type roles, spacing, z-index, density, contrast, the shell specification, the component list and the step plan with acceptance criteria. Step 1 adds the semantic token layer, a per-category shrink-only guard and a contrast test, with no intended visual change.
+description: Records the HYB-488 console foundation design. It covers the audit of the current token layers, the owner decisions of 2026-12-08, the primitive, semantic and component token architecture, type roles, spacing, z-index, density, contrast, the shell specification, the component list and the step plan with acceptance criteria. Step 1 adds the semantic token layer, a per-category shrink-only guard and a contrast test, with no intended visual change. Step 2 adds the shared Button, Field and StatusBadge primitives and moves the shared pager to the blocked-control pattern.
 status: draft
 ticket: HYB-488
 updated: 2026-12-08
@@ -14,6 +14,9 @@ sources:
   - resource: ../../../apps/console/src/shared/style-tokens.test.ts
   - resource: ../../../apps/console/src/shared/style-token-baseline.ts
   - resource: ../../../apps/console/src/shared/contrast.test.ts
+  - resource: ../../../apps/console/src/shared/controls/controls.css
+  - resource: ../../../apps/console/src/shared/controls/controls-render.test.tsx
+  - resource: ../../../apps/console/src/shared/list/ListParts.tsx
   - resource: ../../../apps/console/src/main.tsx
   - resource: ../../../apps/console/THIRD_PARTY_NOTICES.md
   - resource: ../../design-system.md
@@ -329,3 +332,54 @@ These were run in `apps/console` on the branch `feat/HYB-488-foundation-tokens`,
 - `tokens.css` SHA-256 unchanged: PASS.
 - No name defined in `semantic.css` was previously defined or read by console CSS, and no element sets `data-density`: PASS by source scan, so no computed style changes.
 - Rendered screen comparison: UNVERIFIED. Owner screen verification is separate.
+
+## Step 2: shared control primitives
+
+Step 2 adds three shared components under `apps/console/src/shared/controls/` and moves the shared pager to them. It does not sweep module button, tag or field rules; that is step 7.
+
+### External reference evidence
+
+These pages were read on 2026-12-08 for this step:
+
+- GOV.UK Design System, Error message (`design-system.service.gov.uk/components/error-message/`). Observed: the message sits after the label and hint and before the input, it is linked through `aria-describedby` with the hint, and it carries an "Error:" prefix. Adopted: the order, the linking and the prefix, here visible in weight 600 rather than visually hidden. Rejected: marking the field by a red border alone; the border changes only together with the worded message.
+- GOV.UK Design System, Button (`design-system.service.gov.uk/components/button/`). Observed: disabled buttons have poor contrast and confuse users; warning buttons are rare and never rely on red alone; double submission is prevented. Adopted: blocked buttons stay focusable with a described reason, the destructive variant is outlined and its label states the action, and a busy button ignores presses. Rejected: native `disabled`.
+- GOV.UK Design System, Tag (`design-system.service.gov.uk/components/tag/`). Observed: the text states the status, colour never carries it alone, colours stay consistent and tags are not interactive. Adopted: StatusBadge is a non-interactive word with a square dot on one fixed pair per tone.
+- Carbon Design System, Button usage (`carbondesignsystem.com/components/button/usage/`). Observed: primary, secondary, tertiary, ghost and danger variants; 16 or 20px icons in the label colour; danger is not used icon-only. Adopted: four variants, a 20px icon in `currentColor`. Rejected: a danger fill (the console keeps navy as the only fill) and Carbon's rounded or elevated treatments.
+
+An Atlassian Lozenge page was requested and returned no content, so it is not cited.
+
+### Components
+
+- **Button** (`Button.tsx`): variants `primary` (navy fill), `secondary` (outlined, default), `ghost` (no border or fill) and `destructive` (danger-coloured outline and text on the base surface, danger background on hover, no fill). The default height is `--density-row-h` (44px, 36px inside `data-density="compact"` under a fine pointer); `size="compact"` gives 36px only under a fine pointer with no coarse pointer. `blocked` sets `aria-disabled="true"`, keeps the button focusable, turns presses (including a form submit) into no-ops and adds `reasonId` to `aria-describedby`. `busy` sets `aria-busy="true"` and also ignores presses. `icon` takes only a supplied SVG (`chevron-down`, `close`), drawn as a `currentColor` mask and hidden from assistive technology. Focus uses `--focus-ring-width` and the 2px `--focus-offset`, so the ring sits on the page surface. The props type omits `disabled`.
+- **Field** (`Field.tsx`): label, then hint, then error, then the control, which a render function receives as `id`, `aria-describedby` (error, then hint), `aria-invalid` and `aria-required`. It works for input, select and textarea. The error is a square danger marker, the word "Error:" in 600 and the message in the danger colour, with the danger border added only alongside that text. The required marker is the copy "(required)", "(필수)" or "(مطلوب)"; native `required` is not set, so browser validation bubbles do not replace the field error.
+- **StatusBadge** (`StatusBadge.tsx`): tones `success`, `warning`, `danger`, `info` and `neutral`, each reading its `--status-*-fg` and `--status-*-bg` pair through `--badge-fg` and `--badge-bg`. It is badge type 12/16 600 with an 8px square dot and 4/8px padding, no border and no radius.
+- **Shared pager** (`ListParts.tsx` `ListPager`): First, Previous and Next render through Button. A blocked page control keeps focus and names its reason in a visually hidden sentence ("This is the first page.", "The previous page position was not kept. Use First." or "There is no later page.", with Korean and Arabic candidates in `list-copy.ts`). The dead `.list-pager-nav button:disabled` rule is removed.
+
+### Visual changes
+
+These change rendered output and need renewed owner review under `screen-review.md` where the affected screens are fixed:
+
+- Success status text moves from `#2e7d4f` to `#276b44` (`--status-success-fg`) wherever `.status.ready`, `.status.completed` or a success StatusBadge renders.
+- `.status.failed` moves from the warning pair to the danger pair (`--status-danger-fg` on `--status-danger-bg`).
+- `.status.pending` and `.status.processing` read the info pair, and `.tag` and the `.status` base read semantic tokens of identical value; neither changes a computed colour.
+- Shared pager buttons on screens that use `ListPager` (identity access, service accounts, my-security sessions, preservation lists and the list pattern screens): a blocked page button no longer leaves the tab order. Its blocked appearance is the existing shared blocked style (no fill, divider border, muted text).
+- No current screen renders Button, Field or StatusBadge apart from the pager, so their own styling is visible only where later steps adopt them.
+
+Source scan found no TSX that renders the `.status` class, so the `.status` changes may have no rendered consumer in the current console. This was not checked in a browser.
+
+### Debt
+
+`shared/styles.css` falls from 23 to 15 archive references and from 90 to 86 legacy references; the baseline is lowered to match. `controls.css` adds no debt.
+
+### Not done in step 2
+
+The step 2 acceptance items that need a module sweep are deferred to step 7 by the root's scope for this step: all console buttons rendering through Button (233 per-screen rules), replacing the five tag variants and the per-screen field markup. `.tag` and the page-header cue tags keep their current look. The supplied icon set has no alert icon, so the field error uses a square marker; an alert icon needs an owner-supplied asset.
+
+### Verification (step 2)
+
+Run in `apps/console` on `feat/HYB-488-primitives`, macOS, Node 22:
+
+- `npx tsc --noEmit`: PASS.
+- `npm test`: PASS, 2,128 tests, 2,123 pass, 0 fail, 5 skipped.
+- `npm run build`: PASS; the two icons are emitted as hashed assets.
+- Rendered screens, Arabic and Korean layout of the field and badge, and the blocked pager in a browser: UNVERIFIED. Owner screen verification is separate, and the ui-designer review of this step has not run.

@@ -13,6 +13,7 @@ import { serviceQuery } from "./service-navigation";
 import ServiceNavigation from "./ServiceNavigation";
 import { sectionFor, relatedScreens, navigationLabels } from "./service-ia";
 import { PageHeader } from "../shared/page-header/PageHeader";
+import { RelatedWork, type RelatedLink } from "./RelatedWork";
 import "../shared/page-header/page-header.css";
 import "../shared/review-panel.css";
 import "../shared/tabs/tabs.css";
@@ -512,6 +513,17 @@ export default function App() {
     />
   );
   const demoData = serviceSession && <DemoData l={l} session={serviceSession.session} />;
+  const relatedLinks: RelatedLink[] =
+    screen && !chromeHidden && relatedScreens(screen.id).some((id) => allowed.some((s) => s.id === id))
+      ? [...relatedScreens(screen.id), ...(screen.id === "I01" ? ["I03"] : [])]
+          .filter((id, index, all) => all.indexOf(id) === index)
+          .flatMap((id) => {
+            const target = allowed.find((s) => s.id === id);
+            return target
+              ? [{ id, label: local(l, navigationLabels[id] ?? titles[id]), href: planningUrl(target.path, serviceQuery(params, screen.id)), onGo: () => navigate(target.path) }]
+              : [];
+          })
+      : [];
   const reviewTools = (
     <details className="planning-review-tools">
       <summary>
@@ -885,6 +897,7 @@ export default function App() {
                 tags={developer ? [{ label: local(l, ["검토 시안", "Review candidate", "معاينة للمراجعة"]), cue: "plain" }] : []}
                 title={pageTitle}
                 description={purposeOf(l, screen.id)}
+                actions={relatedLinks.length ? [<RelatedWork key="related" l={l} links={relatedLinks} />] : undefined}
                 review={developer && (
                   <ReviewPanel
                     screen={screen.id}
@@ -945,52 +958,6 @@ export default function App() {
                   />
                 )}
               />
-              {!chromeHidden && relatedScreens(screen.id).some((id) =>
-                allowed.some((s) => s.id === id),
-              ) && (
-                <details className="service-related">
-                  <summary>
-                    {local(l, [
-                      "관련 업무",
-                      "Related work",
-                      "الأعمال ذات الصلة",
-                    ])}
-                  </summary>
-                  <nav
-                    aria-label={local(l, [
-                      "관련 업무",
-                      "Related work",
-                      "الأعمال ذات الصلة",
-                    ])}
-                  >
-                    {[
-                      ...relatedScreens(screen.id),
-                      ...(screen.id === "I01" ? ["I03"] : []),
-                    ]
-                      .filter((id, index, all) => all.indexOf(id) === index)
-                      .flatMap((id) => {
-                        const target = allowed.find((s) => s.id === id);
-                        return target
-                          ? [
-                              <a
-                                key={id}
-                                href={planningUrl(
-                                  target.path,
-                                  serviceQuery(params, screen.id),
-                                )}
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  navigate(target.path);
-                                }}
-                              >
-                                {local(l, navigationLabels[id] ?? titles[id])}
-                              </a>,
-                            ]
-                          : [];
-                      })}
-                  </nav>
-                </details>
-              )}
               {!["U01", "U02"].includes(screen.id) && !liveCollectedSource && (
                 <details
                   className="planning-scope"

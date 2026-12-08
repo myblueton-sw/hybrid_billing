@@ -101,3 +101,16 @@
 .ik-live .pv-open .pv-id {
   font-size: var(--text-14);
 }
+@media (min-width: 768px) {
+  .ik-table td > .ik-checks > li {
+    display: inline;
+  }
+  .ik-table td > .pv-sub .live-mono {
+    font-size: var(--text-12);
+    line-height: var(--text-12-lh);
+  }
+  .ik-table td > .ik-checks > li + li::before {
+    content: " · ";
+    color: var(--text-muted);
+  }
+}

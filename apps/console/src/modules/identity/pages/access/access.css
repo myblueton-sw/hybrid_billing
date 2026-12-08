@@ -154,14 +154,14 @@
 .remaining-security .access-permissions td.live-strong > .acc-state {
   font-weight: var(--weight-strong);
 }
-.acc-col-holder { inline-size: 13%; }
-.acc-col-access { inline-size: 14%; }
-.acc-col-scope { inline-size: 11%; }
-.acc-col-source { inline-size: 9%; }
-.acc-col-parent { inline-size: 10%; }
-.acc-col-validity { inline-size: 16%; }
-.acc-col-effective { inline-size: 12%; }
-.acc-col-action { inline-size: 15%; }
+.acc-col-holder { inline-size: 15%; }
+.acc-col-access { inline-size: 16%; }
+.acc-col-scope { inline-size: 10%; }
+.acc-col-source { inline-size: 8%; }
+.acc-col-parent { inline-size: 7%; }
+.acc-col-validity { inline-size: 21%; }
+.acc-col-effective { inline-size: 9%; }
+.acc-col-action { inline-size: 14%; }
 .remaining-security .access-permissions td > .acc-folded {
   display: none;
 }
@@ -453,5 +453,21 @@
   .remaining-security .access-permissions tbody tr:hover,
   .remaining-security .access-permissions tbody tr:hover td {
     background: none;
+  }
+}
+@media (min-width: 768px) {
+  .remaining-security .live-table.access-permissions td > .live-sub:first-child::before,
+  .remaining-security .live-table.access-permissions td > .live-sub::before {
+    content: "\A";
+    white-space: pre;
+  }
+  .remaining-security .live-table.access-permissions td > span:not(.live-sub) {
+    margin: 0;
+  }
+  .remaining-security .live-table.access-permissions td > span:not(.live-sub) + .live-sub::before {
+    content: none;
+  }
+  .remaining-security .live-table.access-permissions td.acc-validity > * {
+    white-space: nowrap;
   }
 }

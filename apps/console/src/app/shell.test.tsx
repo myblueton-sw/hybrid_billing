@@ -150,9 +150,11 @@ test("shell CSS takes z-index from the scale and uses SVG icons instead of Unico
   assert.match(shell, /\.shell-header \{[^}]*block-size: var\(--topbar-h\);[^}]*background: var\(--topbar-bg\);/);
   assert.match(visual, /--topbar-h: 48px;/);
   assert.match(shell, /\.planning-layout \{[^}]*grid-template-columns: var\(--sidenav-w\) minmax\(0, 1fr\);/);
-  assert.match(visual, /--sidenav-w: 240px;/);
-  assert.match(shell, /\.service-navigation a \{[^}]*min-block-size: var\(--nav-item-h\);/);
-  assert.match(visual, /@media \(pointer: coarse\) \{\s*:root \{\s*--nav-item-h: 44px;/);
+  assert.match(visual, /--sidenav-w: 256px;/);
+  assert.match(shell, /\.service-navigation summary,\s*\.service-navigation \.service-direct > a \{[^}]*min-block-size: var\(--nav-item-h\);/);
+  assert.match(shell, /\.service-navigation details > a \{[^}]*min-block-size: var\(--nav-child-h\);/);
+  assert.match(visual, /@media \(pointer: coarse\) \{\s*:root \{\s*--nav-item-h: 44px;\s*--nav-child-h: 44px;/);
+  assert.match(shell, /\.service-navigation :is\(summary, a\):focus-visible \{[^}]*outline-offset: -2px;/);
   assert.match(shell, /\.service-navigation a\[aria-current\],\s*\.service-navigation a\[aria-current\]:hover \{\s*background: var\(--int-fill\);\s*color: var\(--int\);\s*font-weight: var\(--weight-strong\);/);
   assert.equal(/\[aria-current\][^{]*\{[^}]*border-inline-start/.test(shell), false);
   assert.equal(/\[aria-current\][^{]*\{[^}]*box-shadow/.test(shell), false);

@@ -561,3 +561,11 @@ The ui-designer review of the first visual-system commit found two blocking amou
 - Very long exact amounts can still make the narrow home provider table scroll horizontally below about 1300 px; the values never wrap mid-number and are never rounded.
 - The flashbar, drawer (400 px), key-value and status-indicator components are specified but not yet built as shared components.
 - Owner screen acceptance, native-language review and coarse-pointer and screen-reader checks are pending.
+
+### Shell polish (2026-12-08 re-review)
+
+- Side navigation: 256 px column, 16 px top and 24 px bottom padding, sticky with its own scroll and `scrollbar-gutter: stable`. Top-level items and group headers 32 px, 14/20 600, text at 16 px; children 28 px (`--nav-child-h`, 44 coarse), 14/20 400, text at 32 px. Fills run from 8 px (top level) or 16 px (children) to 8 px before the border. Rhythm 2 px between children, 4 px between closed headers and top-level items, 12 px after an open group; the data/administration block follows a 1 px divider inset 16 px with 16 px above and below. Group hover keeps the body text colour; focus is a 2 px outline at -2 px offset; the chevron is a 16 px box with a 12 px muted glyph.
+- The literal re-review figure "fills start at x=16" was applied to children only: top-level rows keep the fill at 8 px so their 16 px text is not flush with the fill edge.
+- Drawer: utility rows (My work, Help, language) use the group-header anatomy with the chevron at inline-end; their menu entries use the child anatomy.
+- Pre-launch notice: one 32 px line with an ellipsis and a "Details" disclosure when clipped. Demo alert: 40 px. "Related work" moved into the page-header action area as a disclosure menu (`app/RelatedWork.tsx`) that closes on Escape or an outside pointer.
+- Residuals: the breadcrumb baseline, title-to-description (4 px) and description-to-tabs (16 px) spacing live in `shared/page-header/page-header.css` and are handed to the shared-files owner. Below 768 px the related-work button sits between the title and the description because the page header stacks its action row there.

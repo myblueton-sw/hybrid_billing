@@ -31,7 +31,7 @@ export function RunTable({ l, list, selected, onSelect, hint }: { l: Locale; lis
 
 function Row({ l, r, current, onSelect }: { l: Locale; r: RunRow; current: boolean; onSelect: (run: string) => void }) {
   const state = r.evicted ? rc(l, "removed") : stateText(l, r.state);
-  const verdict = <>{verdictText(l, r.verdict)}{r.verdict && <> <Code v={r.verdict} /></>}</>;
+  const verdict = verdictText(l, r.verdict);
   return (
     <tr aria-current={current ? "true" : undefined} data-open={current ? "" : undefined}>
       <td data-label={rc(l, "colRun")}>
@@ -40,10 +40,10 @@ function Row({ l, r, current, onSelect }: { l: Locale; r: RunRow; current: boole
         <span className="rs-compact-only rs-row-sub">{rc(l, "verdictLine")} {verdict}</span>
       </td>
       <td data-label={rc(l, "colDocument")}>
-        <span className="rs-doc"><CodeLine v={r.issuer} /><CodeLine v={r.account} /><CodeLine v={r.document} /><span className="rs-code-line"><Code v={"r" + r.revision} /> · <Code v={r.currency} /></span></span>
+        <span className="rs-doc"><CodeLine v={r.document} /><span className="rs-doc-sub"><Code v={r.issuer} /> · <Code v={r.account} /> · <Code v={"r" + r.revision} /> · <Code v={r.currency} /></span></span>
       </td>
       <td data-label={rc(l, "colState")} className="rs-full-only"><StatusBadge tone={r.evicted ? "warning" : stateTone[r.state] ?? "neutral"}>{state}</StatusBadge></td>
-      <td data-label={rc(l, "colVerdict")} className="rs-full-only">{r.verdict ? <><StatusBadge tone={verdictTone[r.verdict] ?? "neutral"}>{verdictText(l, r.verdict)}</StatusBadge> <Code v={r.verdict} /></> : verdict}</td>
+      <td data-label={rc(l, "colVerdict")} className="rs-full-only">{r.verdict ? <StatusBadge tone={verdictTone[r.verdict] ?? "neutral"}>{verdict}</StatusBadge> : verdict}</td>
       <td data-label={rc(l, "colSuperseded")} className="rs-full-only">{r.superseded ? rc(l, "yes") : rc(l, "no")}</td>
       <td data-label={rc(l, "colChanged")} className="rs-full-only rs-nowrap"><Stamp l={l} at={r.changed} /></td>
     </tr>

@@ -14,7 +14,7 @@ function Version({ l, p }: { l: Locale; p: ProfileVersion }) {
       [rc(l, "profile"), profileLine(l, p)],
       [rc(l, "profileName"), <Code v={p.name} />],
       [rc(l, "scopeRule"), <Code v={p.scopeRule} />],
-      [rc(l, "bases"), <>{p.bases.map((b) => <span key={b} className="rs-basis">{basisText(l, b)} <Code v={b} /></span>)}</>],
+      [rc(l, "bases"), <>{p.bases.map((b) => <span key={b} className="rs-basis">{basisText(l, b) === b ? <Code v={b} /> : basisText(l, b)}</span>)}</>],
       [rc(l, "priceEvidence"), <Code v={p.priceEvidence} />],
       [rc(l, "splitDocuments"), p.splitDocuments ? rc(l, "yes") : rc(l, "no")],
       ...(p.proposer ? [[rc(l, "proposer"), <Code key="p" v={p.proposer} />] as [string, React.ReactNode]] : []),

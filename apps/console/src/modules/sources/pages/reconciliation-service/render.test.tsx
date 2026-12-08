@@ -80,7 +80,8 @@ test("the run list shows the verdict as recorded, removed rows and a count that 
   const html = text(renderToStaticMarkup(<RunTable l="en" list={runListOf(listBody)} selected="sample-recon-ready" onSelect={noop} />));
   assert.match(html, /2 shown of 2/);
   assert.match(html, /Removed by retention/);
-  assert.match(html, /Explained explained/);
+  assert.match(html, /Explained/);
+  assert.doesNotMatch(html, /Explained explained/);
   assert.doesNotMatch(html, /Ready to bill|Undetermined/);
   assert.match(text(renderToStaticMarkup(<RunTable l="en" list={runListOf({ ...listBody, runs: [], total: 0 })} selected="" onSelect={noop} />)), /No reconciliation runs in this workspace yet\./);
 });

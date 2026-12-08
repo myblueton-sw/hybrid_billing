@@ -64,7 +64,7 @@ export function ClosesTable({ l, records, currency }: { l: Locale; records: Reco
         <tbody>{records.page.rows.map((x, n) => (
           <tr key={n}>
             <td data-label={rc(l, "colClosed")} className="rs-nowrap"><Stamp l={l} at={x.at} /></td>
-            <td data-label={rc(l, "colVerdict")}>{verdictText(l, x.verdict)} <Code v={x.verdict} /></td>
+            <td data-label={rc(l, "colVerdict")}>{verdictText(l, x.verdict)}</td>
             <td data-label={rc(l, "colLines")} className="rs-num"><bdi dir="ltr">{x.lines}</bdi></td>
             <td data-label={rc(l, "explained")} className="rs-num"><Money amount={x.explained} currency={currency} /></td>
             <td data-label={rc(l, "residual")} className="rs-num"><Money amount={x.residual} currency={currency} /></td>

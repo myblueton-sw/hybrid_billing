@@ -128,7 +128,7 @@ export function ProfileActions({ ctx, profile, rights }: { ctx: CommandContext; 
     const proposed = pending?.bases ?? [];
     return {
       ...base, fixed: profileDecisionFields(pending),
-      facts: [[ac(l, "pendingVersion"), <Code v={"v" + version} />], [ac(l, "bases"), <>{proposed.map((b) => <span key={b} className="rs-basis">{basisText(l, b)} <Code v={b} /></span>)}</>],
+      facts: [[ac(l, "pendingVersion"), <Code v={"v" + version} />], [ac(l, "bases"), <>{proposed.map((b) => <span key={b} className="rs-basis">{basisText(l, b) === b ? <Code v={b} /> : basisText(l, b)}</span>)}</>],
         [ac(l, "proposer"), <Code v={pending?.proposer ?? ""} />]],
       note: note(l, kind === "profileApprove" ? "profileApproveNote" : "profileWithdrawNote", { version }),
     };

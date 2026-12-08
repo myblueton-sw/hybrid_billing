@@ -20,9 +20,50 @@
 .focus-basis input {
   inline-size: auto;
 }
+.focus-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--container-gap);
+}
 .kpi-strip.focus-amounts {
-  grid-template-columns: repeat(var(--kpi-columns), minmax(0, 1fr));
-  margin-block: var(--space-16);
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 1 calc(var(--kpi-columns) * 320px);
+  min-inline-size: min(100%, max-content);
+  margin-block: 0;
+}
+.kpi-strip.focus-amounts > div {
+  flex: 1 1 320px;
+  min-inline-size: min(100%, max-content);
+}
+.focus-summary > .focus-scope-facts {
+  flex: 1 1 320px;
+  min-inline-size: 0;
+}
+.focus-scope-facts {
+  margin: 0;
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+.focus-scope-facts dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: var(--space-16) var(--space-24);
+  margin: 0;
+}
+.focus-scope-facts dt {
+  color: var(--text-muted);
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+  font-weight: var(--weight-strong);
+}
+.focus-scope-facts dd {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
 }
 .overview-dashboard.unified-overview .kpi-strip.focus-amounts .kpi-label {
   margin: 0;
@@ -32,26 +73,25 @@
 .kpi-strip.focus-amounts .kpi-value {
   white-space: normal;
 }
-@media (max-width: 1199px) {
-  .kpi-strip.focus-amounts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 639px) {
-  .kpi-strip.focus-amounts {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 .focus-money {
   display: block;
   font-size: var(--text-24);
   line-height: var(--text-24-lh);
   margin-block: var(--space-8);
-  overflow-wrap: anywhere;
+}
+.focus-money [data-u01-sum="value"],
+.focus-exact {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+@media (max-width: 480px) {
+  .focus-money [data-u01-sum="value"] {
+    white-space: normal;
+  }
 }
 .focus-analysis {
   display: grid;
-  grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--container-gap);
 }
 .focus-trend header p {
@@ -171,7 +211,7 @@
 .focus-table dd {
   margin-inline: 0;
 }
-@media (max-width: 1199px) {
+@media (max-width: 1599px) {
   .focus-analysis {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -225,15 +265,15 @@
   padding-inline-start: var(--space-8);
 }
 .focus-providers .focus-table :is(th, td):first-child {
-  inline-size: 12ch;
-  min-inline-size: 12ch;
-  overflow-wrap: anywhere;
-  white-space: normal;
+  min-inline-size: 16ch;
+  overflow-wrap: normal;
+  white-space: nowrap;
 }
 .focus-providers .focus-table td:not(:last-child) {
   white-space: normal;
 }
 .focus-providers .focus-table td .focus-exact,
+.focus-providers .focus-table td [data-u01-sum="value"],
 .focus-providers .focus-table td:last-child {
   white-space: nowrap;
 }
@@ -420,24 +460,6 @@
 }
 .focus-exact {
   white-space: nowrap;
-}
-.focus-money .focus-exact {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.focus-basis legend {
-  float: inline-start;
-  padding-inline-end: var(--space-12);
-  line-height: 40px;
-  margin: 0;
-}
-.focus-basis {
-  display: block;
-}
-.overview-dashboard.unified-overview .focus-basis label {
-  display: inline-flex;
-  min-block-size: 40px;
-  margin-inline-end: var(--space-12);
 }
 @media (max-width: 767px) {
   .overview-dashboard.unified-overview .focus-providers .focus-table button {

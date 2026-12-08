@@ -123,39 +123,41 @@ export default function Inbox({
                 )}
               </p>
             )}
-            <table className="b09-request-table">
-              <thead>
-                <tr>
-                  <th scope="col">{t(l, "Target", "대상", "الهدف")}</th>
-                  <th scope="col">{t(l, "Approval type", "승인 유형", "نوع الاعتماد")}</th>
-                  <th scope="col">{t(l, "Period", "기간", "الفترة")}</th>
-                  <th scope="col">{t(l, "Request reference", "요청 참조", "مرجع الطلب")}</th>
-                  <th scope="col">{t(l, "Source status", "원천 상태", "حالة المصدر")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {d.records.map((r) => (
-                  <InboxRow
-                    key={r.id}
-                    l={l}
-                    r={r}
-                    selected={selected?.id === r.id}
-                    select={select}
-                    detail={
-                      <ResultCard
-                        locale={l}
-                        decision={decision} documents={documents}
-                        refresh={refresh}
-                        surface="mobile"
-                        data={d}
-                        record={r}
-                        close={() => select(null)}
-                      />
-                    }
-                  />
-                ))}
-              </tbody>
-            </table>
+            <div className="b09-request-scroll">
+              <table className="b09-request-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{t(l, "Target", "대상", "الهدف")}</th>
+                    <th scope="col">{t(l, "Approval type", "승인 유형", "نوع الاعتماد")}</th>
+                    <th scope="col">{t(l, "Period", "기간", "الفترة")}</th>
+                    <th scope="col">{t(l, "Request reference", "요청 참조", "مرجع الطلب")}</th>
+                    <th scope="col">{t(l, "Source status", "원천 상태", "حالة المصدر")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.records.map((r) => (
+                    <InboxRow
+                      key={r.id}
+                      l={l}
+                      r={r}
+                      selected={selected?.id === r.id}
+                      select={select}
+                      detail={
+                        <ResultCard
+                          locale={l}
+                          decision={decision} documents={documents}
+                          refresh={refresh}
+                          surface="mobile"
+                          data={d}
+                          record={r}
+                          close={() => select(null)}
+                        />
+                      }
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
           {selected && (
             <aside className="b09-desktop-detail">

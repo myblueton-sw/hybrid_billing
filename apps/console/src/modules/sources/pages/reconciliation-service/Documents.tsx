@@ -123,7 +123,7 @@ export function DocumentView({ l, doc, onSelectRun, actions, outcome }: { l: Loc
                   <td data-label={dc(l, "colRun")}><button type="button" className="rs-run-id" onClick={() => onSelectRun(r.run)}><bdi dir="ltr">{r.run}</bdi></button></td>
                   <td data-label={dc(l, "colCurrency")}><Code v={r.currency} /></td>
                   <td data-label={dc(l, "colState")}>{stateText(l, r.state)}</td>
-                  <td data-label={dc(l, "colVerdict")}>{verdictText(l, r.verdict)}{r.verdict && <> <Code v={r.verdict} /></>}</td>
+                  <td data-label={dc(l, "colVerdict")}>{verdictText(l, r.verdict)}</td>
                 </tr>
               ))}</tbody>
             </table>

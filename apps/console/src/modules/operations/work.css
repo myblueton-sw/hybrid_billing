@@ -36,8 +36,7 @@
   padding: var(--space-8);
   background: var(--surface-base);
 }
-.work-domain:has(> :is(.inbox-columns, .finding-columns)) .work-boundary dt,
-.work-domain:has(> :is(.inbox-columns, .finding-columns)) .work-facts dt {
+.work-domain:has(> :is(.inbox-columns, .finding-columns)) .work-boundary dt {
   font-size: var(--text-12);
   line-height: var(--text-12-lh);
   font-weight: var(--weight-strong);

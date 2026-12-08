@@ -261,13 +261,15 @@ export default function Screen({
             )}
           </small>
         </label>
-        <button type="submit">{t(l, "Search", "검색", "بحث")}</button>
-        <button {...requeryBlock(current?.error === "unauthenticated")}
-          type="button"
-          onClick={current?.error === "unauthenticated" ? undefined : () => fresh(new URLSearchParams(params))}
-        >
-          {t(l, "New query", "새 조회", "استعلام جديد")}
-        </button>
+        <div className="filter-bar-actions">
+          <button type="submit">{t(l, "Search", "검색", "بحث")}</button>
+          <button {...requeryBlock(current?.error === "unauthenticated")}
+            type="button"
+            onClick={current?.error === "unauthenticated" ? undefined : () => fresh(new URLSearchParams(params))}
+          >
+            {t(l, "New query", "새 조회", "استعلام جديد")}
+          </button>
+        </div>
       </form>
       {current?.error === "unauthenticated" ? (
         <SignedOut l={l} />
@@ -347,33 +349,31 @@ export default function Screen({
             select={(id) => scope("account", id)}
             page={(n) => page(n, true)}
           />
-          <p role="status" tabIndex={-1} ref={status} className="b07-meta attach-row">
-            <span>
-              {t(
-                l,
-                "Observed source rows",
-                "관측 원천 행",
-                "صفوف المصدر المرصودة",
-              )}{" "}
-              <bdi dir="ltr">{data.row_count}</bdi>
-            </span>{" "}
-            ·{" "}
-            <span>
-              {t(
-                l,
-                "Candidate source rows",
-                "후보 원천 행",
-                "صفوف المصدر المرشّحة",
-              )}{" "}
-              <bdi dir="ltr">{data.counts.candidate}</bdi>
-            </span>{" "}
-            · <bdi dir="ltr">FOCUS {data.versions.join(", ")}</bdi>
-          </p>
-          {view === "seller" ? (
-            <Seller locale={l} count={data.counts.candidate} />
-          ) : (
-            <>
-              <p className="b07-lead attach-row">
+          <div className="b07-context attach-row">
+            <p role="status" tabIndex={-1} ref={status} className="b07-meta">
+              <span>
+                {t(
+                  l,
+                  "Observed source rows",
+                  "관측 원천 행",
+                  "صفوف المصدر المرصودة",
+                )}{" "}
+                <bdi dir="ltr">{data.row_count}</bdi>
+              </span>{" "}
+              ·{" "}
+              <span>
+                {t(
+                  l,
+                  "Candidate source rows",
+                  "후보 원천 행",
+                  "صفوف المصدر المرشّحة",
+                )}{" "}
+                <bdi dir="ltr">{data.counts.candidate}</bdi>
+              </span>{" "}
+              · <bdi dir="ltr">FOCUS {data.versions.join(", ")}</bdi>
+            </p>
+            {view !== "seller" && (
+              <p className="b07-lead">
                 {view === "buyer"
                   ? t(
                       l,
@@ -395,6 +395,12 @@ export default function Screen({
                         "افحص مراجع المصدر المرصودة بجانب الروابط التعاقدية غير المتصلة.",
                       )}
               </p>
+            )}
+          </div>
+          {view === "seller" ? (
+            <Seller locale={l} count={data.counts.candidate} />
+          ) : (
+            <>
               {view === "buyer" && (
                 <>
                   <Summary locale={l} data={data} />

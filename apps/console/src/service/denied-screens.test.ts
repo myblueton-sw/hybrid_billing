@@ -74,7 +74,7 @@ test("a whole-page denial hides the tab bar and Related work only where every ta
     assert.equal(/wholePage/.test(readFileSync(new URL("../" + file, import.meta.url), "utf8")), false, file);
   }
   const app = readFileSync(new URL("../app/App.tsx", import.meta.url), "utf8");
-  assert.match(app, /\{!chromeHidden && relatedScreens\(screen\.id\)/);
+  assert.match(app, /screen && !chromeHidden && relatedScreens\(screen\.id\)/);
   assert.match(app, /tabs\.length === 0 \|\|\s+chromeHidden \|\|/);
   assert.match(app, /<PageChrome\.Provider value=\{holdChrome\}>/);
   assert.match(app, /const chromeHidden = chromeHolds > 0;/);

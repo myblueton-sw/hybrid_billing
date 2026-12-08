@@ -244,6 +244,15 @@
 .rs-doc {
   display: block;
 }
+.rs-doc-sub {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+}
+.rs-doc-sub .rs-code {
+  font-size: var(--text-12);
+}
 .rs-code-line {
   display: block;
   text-align: start;
@@ -662,4 +671,8 @@
   margin-inline: calc(-1 * var(--space-20));
   padding: var(--space-12) var(--space-20) 0;
   border-block-start: 1px solid var(--border-divider);
+}
+.rs-service > .rs-intro > .rs-rights {
+  gap: var(--space-4);
+  margin-block-start: var(--space-16);
 }

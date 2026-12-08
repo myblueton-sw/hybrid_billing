@@ -84,7 +84,7 @@ export default function ScopeFilters({
 }) {
   return (
     <section
-      className="unified-filters"
+      className="unified-filters filter-bar"
       aria-label={t(
         l,
         "Integrated scope",

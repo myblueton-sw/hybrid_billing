@@ -94,14 +94,19 @@
 .closing-list small {
   display: block;
   color: var(--text-muted);
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
 }
 .closing-open {
-  background: none;
-  border: 0;
-  color: var(--c-link);
-  text-decoration: underline;
+  min-block-size: 0;
+  block-size: auto;
   padding: 0;
-  min-block-size: var(--control-h);
+  border: 0;
+  background: none;
+  color: var(--c-link);
+  font-weight: var(--weight-regular);
+  line-height: var(--text-14-lh);
+  text-decoration: underline;
 }
 .closing-days {
   display: grid;
@@ -267,7 +272,6 @@
   .closing-list table.closing-rows [data-cell] > small {
     display: inline;
   }
-  .closing-list table.closing-rows [data-cell] > small + small::before,
   .closing-list table.closing-rows [data-cell="blocker"] > small::before {
     content: " · ";
   }

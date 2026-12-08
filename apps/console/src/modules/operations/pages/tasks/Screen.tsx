@@ -273,7 +273,7 @@ export default function Inbox(p: Props) {
                 labels={[
                   ["작업 상태", "Job state", "حالة المهمة"],
                   ["대기 사유", "Waiting reason", "سبب الانتظار"],
-                  ["대상 manifest", "Target manifest", "بيان الأهداف"],
+                  ["대상 매니페스트", "Target manifest", "بيان الأهداف"],
                   [
                     "성공·보류·실패·미처리",
                     "Succeeded, held, failed, unprocessed",

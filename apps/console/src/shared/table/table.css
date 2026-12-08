@@ -1,6 +1,6 @@
 .table-wrap {
-  max-height: 640px;
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: hidden;
   background: var(--surface-base);
   border: 1px solid var(--border-container);
   scrollbar-gutter: stable;
@@ -82,12 +82,12 @@ td a:hover {
 .cell-secondary {
   display: block;
   color: var(--text-muted);
-  font-size: var(--text-14);
+  font-size: var(--text-12);
   font-weight: var(--weight-regular);
-  line-height: var(--text-14-lh);
+  line-height: var(--text-12-lh);
   white-space: normal;
 }
-html[dir="rtl"] :is(td, th) :is(.cell-secondary, small, .live-sub, .pv-sub, .muted) {
+html[dir="rtl"] :is(td, th) :is(small, .live-sub, .pv-sub, .muted) {
   line-height: calc(var(--text-14) * var(--text-14-lh));
 }
 .cell-id {
@@ -162,16 +162,6 @@ html[dir="rtl"] :is(td, th) :is(.cell-secondary, small, .live-sub, .pv-sub, .mut
 .data-table col.col-amount {
   inline-size: 20ch;
 }
-@media (max-width: 1023px) {
-  .table-wrap {
-    max-height: 520px;
-  }
-}
-@media (max-width: 639px) {
-  .table-wrap {
-    max-height: 440px;
-  }
-}
 @media (max-width: 640px) {
   .table-wrap:has(> table.row-list) {
     position: relative;
@@ -219,7 +209,7 @@ html[dir="rtl"] :is(td, th) :is(.cell-secondary, small, .live-sub, .pv-sub, .mut
     min-inline-size: 0;
     max-inline-size: none;
     height: auto;
-    padding: 0 var(--space-12);
+    padding: 0;
     border: 0;
     background: none;
     text-align: start;
@@ -256,5 +246,120 @@ html[dir="rtl"] :is(td, th) :is(.cell-secondary, small, .live-sub, .pv-sub, .mut
   .record-card > input[type="checkbox"] {
     width: 24px;
     height: 24px;
+  }
+}
+@property --table-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --table-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes table-edge-fade {
+  0% {
+    --table-fade-start: 0px;
+    --table-fade-end: var(--space-32);
+  }
+  8%,
+  92% {
+    --table-fade-start: var(--space-32);
+    --table-fade-end: var(--space-32);
+  }
+  100% {
+    --table-fade-start: var(--space-32);
+    --table-fade-end: 0px;
+  }
+}
+#content :is(div, figure):has(> table) {
+  position: relative;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  --table-fade-start: 0px;
+  --table-fade-end: 0px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--n-border-control) var(--surface-muted);
+  animation: table-edge-fade linear both;
+  animation-timeline: scroll(self inline);
+  mask-image: linear-gradient(to right, transparent, var(--text-body) var(--table-fade-start), var(--text-body) calc(100% - var(--table-fade-end)), transparent);
+}
+[dir="rtl"] #content :is(div, figure):has(> table) {
+  mask-image: linear-gradient(to left, transparent, var(--text-body) var(--table-fade-start), var(--text-body) calc(100% - var(--table-fade-end)), transparent);
+}
+#content :is(div, figure):has(> table)::-webkit-scrollbar {
+  height: 10px;
+  width: 10px;
+}
+#content :is(div, figure):has(> table)::-webkit-scrollbar-track {
+  background: var(--surface-muted);
+}
+#content :is(div, figure):has(> table)::-webkit-scrollbar-thumb {
+  border: 2px solid var(--surface-muted);
+  border-radius: var(--radius-full);
+  background: var(--n-border-control);
+}
+@media (min-width: 641px) {
+  :is(.data-table, .row-list) tbody :is(th, td) > small {
+    display: inline;
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-12);
+    font-weight: var(--weight-regular);
+    line-height: var(--text-12-lh);
+  }
+  :is(.data-table, .row-list) tbody :is(th, td) > small::before {
+    content: "\A";
+    white-space: pre;
+  }
+  :is(.data-table, .row-list) tbody :is(th, td) > small + small::before {
+    content: " · ";
+    white-space: normal;
+  }
+}
+@media (min-width: 768px) {
+  #content :is(.p01-live .table-wrap, .p02-live .live-table, .p03-live .live-table, .p04-live .live-table) tbody tr:not(.p02-follow, .p03-follow, .p04-follow) > td > .live-sub {
+    display: inline;
+    margin: 0;
+    font-size: var(--text-12);
+    line-height: var(--text-12-lh);
+  }
+  #content :is(.p01-live .table-wrap, .p02-live .live-table, .p03-live .live-table, .p04-live .live-table) tbody tr:not(.p02-follow, .p03-follow, .p04-follow) > td > .live-sub::before {
+    content: "\A";
+    white-space: pre;
+  }
+  #content :is(.p01-live .table-wrap, .p02-live .live-table, .p03-live .live-table, .p04-live .live-table) tbody tr:not(.p02-follow, .p03-follow, .p04-follow) > td > .live-sub + .live-sub::before {
+    content: " · ";
+    white-space: normal;
+  }
+  #content :is(.p01-live .table-wrap, .p02-live .live-table, .p03-live .live-table, .p04-live .live-table) tbody tr:not(.p02-follow, .p03-follow, .p04-follow) > td > .live-sub:first-child::before {
+    content: none;
+  }
+  #content :is(.p01-live .table-wrap, .p02-live .live-table, .p03-live .live-table, .p04-live .live-table) tbody td > .live-sub .live-sub {
+    display: inline;
+    margin: 0;
+  }
+  #content .p01-live .table-wrap td > .p01-service {
+    display: block;
+  }
+  #content .p01-live .table-wrap td > .p01-service > .live-sub {
+    display: inline;
+    margin: 0;
+    font-size: var(--text-12);
+    line-height: var(--text-12-lh);
+  }
+  #content .p01-live .table-wrap td > .p01-service > .live-sub::before {
+    content: " · ";
+  }
+}
+@media (min-width: 641px) {
+  #content .data-table {
+    table-layout: auto;
+  }
+  #content .data-table tbody :is(th, td) :is(.live-mono, .pv-id, time, bdi[dir="ltr"]),
+  #content .data-table tbody td > button {
+    white-space: nowrap;
+    overflow-wrap: normal;
   }
 }

@@ -32,6 +32,11 @@
 }
 .b08-screen small {
   display: block;
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+}
+.b08-screen .b08-baseline-strip p {
+  margin: 0 0 var(--space-4);
 }
 .b08-screen bdi {
   overflow-wrap: anywhere;
@@ -430,24 +435,32 @@
   gap: var(--space-12);
 }
 .b08-baseline-strip .b08-actions {
-  flex: 0 0 270px;
+  flex: none;
+  justify-content: flex-end;
 }
 .b08-screen .b08-count {
   white-space: nowrap;
 }
 .b08-screen .b08-total-list > dl {
-  display: grid;
-  grid-template-columns: minmax(100px, 1fr) repeat(2, minmax(0, 1.5fr));
-  gap: var(--space-16);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-16) var(--space-32);
   padding-block: var(--space-16);
   border-block-end: 1px solid var(--border-row);
 }
 .b08-screen .b08-total-list > dl > div:not(:first-child) {
   text-align: end;
 }
+.b08-screen .b08-total-list > dl > div {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
 .b08-total-list dd {
   font-size: var(--text-20);
   font-weight: var(--weight-strong);
+}
+.b08-total-list dd > bdi {
+  white-space: nowrap;
 }
 .b08-run-grid {
   display: grid;

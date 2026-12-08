@@ -279,13 +279,15 @@ export default function Screen({
             )}
           </small>
         </label>
-        <button type="submit">{t(l, "Search", "검색", "بحث")}</button>
-        <button {...requeryBlock(current?.error === "unauthenticated")}
-          type="button"
-          onClick={current?.error === "unauthenticated" ? undefined : () => fresh(new URLSearchParams(params))}
-        >
-          {t(l, "New query", "새 조회", "استعلام جديد")}
-        </button>
+        <div className="filter-bar-actions">
+          <button type="submit">{t(l, "Search", "검색", "بحث")}</button>
+          <button {...requeryBlock(current?.error === "unauthenticated")}
+            type="button"
+            onClick={current?.error === "unauthenticated" ? undefined : () => fresh(new URLSearchParams(params))}
+          >
+            {t(l, "New query", "새 조회", "استعلام جديد")}
+          </button>
+        </div>
       </form>
       {current?.error === "unauthenticated" ? (
         <SignedOut l={l} />
@@ -358,20 +360,20 @@ export default function Screen({
             select={(id) => scope("account", id)}
             page={(n) => page(n, true)}
           />
-          <p className="b08-meta attach-row" role="status" tabIndex={-1} ref={status}>
-            {t(
-              l,
-              "Observed source rows",
-              "관측 원천 행",
-              "صفوف المصدر المرصودة",
-            )}{" "}
-            <bdi className="b08-count" dir="ltr">
-              {data.row_count}
-            </bdi>{" "}
-            <bdi dir="ltr">FOCUS {data.versions.join(", ")}</bdi>
-          </p>
-          <section className="b08-baseline-strip">
+          <section className="b08-baseline-strip attach-row">
             <div>
+              <p className="b08-meta" role="status" tabIndex={-1} ref={status}>
+                {t(
+                  l,
+                  "Observed source rows",
+                  "관측 원천 행",
+                  "صفوف المصدر المرصودة",
+                )}{" "}
+                <bdi className="b08-count" dir="ltr">
+                  {data.row_count}
+                </bdi>{" "}
+                <bdi dir="ltr">FOCUS {data.versions.join(", ")}</bdi>
+              </p>
               <p role="status">
                 {baseline
                   ? t(

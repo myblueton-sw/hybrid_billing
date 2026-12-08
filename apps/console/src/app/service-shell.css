@@ -388,35 +388,59 @@
   inset-block-start: var(--topbar-h);
   align-self: start;
   block-size: calc(100dvh - var(--topbar-h));
-  padding-block: var(--space-8) var(--space-24);
+  padding-block: var(--space-16) var(--space-24);
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .planning-sidebar > .planning-search {
-  margin: var(--space-8) var(--space-16) var(--space-12);
+  margin: var(--space-8) var(--space-16) var(--space-16);
 }
-.service-navigation summary {
+.service-navigation,
+.service-navigation :is(.service-business, .service-administration, .service-direct) {
   display: flex;
-  inline-size: auto;
-  max-inline-size: none;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.service-navigation {
+  gap: 0;
+}
+.service-navigation details[open]:not(:last-child) {
+  margin-block-end: var(--space-8);
+}
+.service-navigation :is(summary, a) {
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-8);
-  min-block-size: var(--nav-item-h);
-  margin-block-start: var(--space-8);
-  padding-block: var(--space-4);
   margin-inline: var(--space-8);
+  padding-block: var(--space-4);
   padding-inline: var(--space-8);
   border-radius: var(--radius-sm);
   color: var(--text-body);
   font-size: var(--text-14);
   line-height: var(--text-14-lh);
-  font-weight: var(--weight-strong);
+  text-align: start;
   text-decoration: none;
+}
+.service-navigation summary,
+.service-navigation .service-direct > a {
+  min-block-size: var(--nav-item-h);
+  font-weight: var(--weight-strong);
+}
+[dir="rtl"] .service-navigation details > summary {
+  line-height: var(--text-14-lh);
+}
+.service-navigation summary {
+  inline-size: auto;
+  max-inline-size: none;
   cursor: pointer;
   list-style: none;
 }
-.service-navigation summary:hover {
-  background: var(--surface-active);
+.service-navigation details > a {
+  min-block-size: var(--nav-child-h);
+  margin-block-start: var(--space-2);
+  padding-inline-start: var(--space-24);
+  font-weight: var(--weight-regular);
 }
 .service-navigation summary::-webkit-details-marker {
   display: none;
@@ -426,40 +450,18 @@
   flex: none;
   inline-size: 16px;
   block-size: 16px;
-  background-color: currentColor;
-  mask: url("../../../../packages/design-system/assets/icons/chevron-down.svg") center / 16px 16px no-repeat;
+  background-color: var(--text-muted);
+  mask: url("../../../../packages/design-system/assets/icons/chevron-down.svg") center / 12px 12px no-repeat;
 }
 .service-navigation details[open] > summary::after {
   transform: rotate(180deg);
-}
-.service-navigation a {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-8);
-  min-block-size: var(--nav-item-h);
-  margin-inline: var(--space-8);
-  padding-block: var(--space-4);
-  padding-inline: var(--space-8);
-  border-radius: var(--radius-sm);
-  color: var(--text-body);
-  font-size: var(--text-14);
-  line-height: var(--text-14-lh);
-  font-weight: var(--weight-regular);
-  text-decoration: none;
-}
-.service-navigation details > a {
-  padding-inline-start: var(--space-16);
-}
-.service-navigation .service-direct {
-  margin-block-start: var(--space-8);
 }
 .service-navigation small {
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: var(--font-size-badge);
 }
-.service-navigation a:hover {
+.service-navigation :is(summary, a):hover {
   background: var(--surface-active);
   color: var(--text-body);
 }
@@ -469,10 +471,18 @@
   color: var(--int);
   font-weight: var(--weight-strong);
 }
-.service-administration {
+.service-navigation :is(summary, a):focus-visible {
+  outline: var(--focus-ring-width) solid var(--int);
+  outline-offset: -2px;
+}
+.service-business:not(:empty) + .service-administration:not(:empty) {
   margin-block-start: var(--space-16);
-  padding-block-start: var(--space-8);
-  border-block-start: 1px solid var(--border-divider);
+}
+.service-business:not(:empty) + .service-administration:not(:empty)::before {
+  content: "";
+  block-size: 1px;
+  margin: 0 var(--space-16) var(--space-12);
+  background: var(--border-divider);
 }
 .planning-main {
   min-inline-size: 0;
@@ -546,23 +556,62 @@
   text-decoration: underline 2px;
   text-underline-offset: 10px;
 }
-.service-shell .service-related {
-  margin-block: 0 var(--space-16);
-  font-size: var(--font-size-meta);
+.service-related {
+  position: relative;
 }
-.service-shell .service-related summary {
-  cursor: pointer;
+.page-header .page-header-actions > .service-related {
+  margin: 0;
 }
-.service-shell .service-related nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-8) var(--space-24);
-  padding-block: var(--space-8);
-}
-.service-shell .service-related a {
+.page-header-actions > .service-related > .service-related-toggle {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-8);
   min-block-size: var(--control-h);
+  padding-inline: var(--space-12);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-sm);
+  background: var(--surface-base);
+  color: var(--text-body);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.page-header-actions > .service-related > .service-related-toggle:hover {
+  background: var(--surface-active);
+}
+.service-related > .service-related-menu {
+  position: absolute;
+  inset-block-start: calc(100% + var(--space-4));
+  inset-inline-end: 0;
+  z-index: var(--z-popover);
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 240px;
+  max-inline-size: min(360px, calc(100vw - 2 * var(--space-16)));
+  padding: var(--space-4);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  background: var(--surface-overlay);
+  box-shadow: var(--elev-2);
+}
+.service-related-menu a {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--control-h);
+  padding-inline: var(--space-12);
+  border-radius: var(--radius-sm);
+  color: var(--text-body);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  text-decoration: none;
+}
+.service-related-menu a:hover {
+  background: var(--surface-active);
+}
+.service-related-menu a:focus-visible {
+  outline-offset: -2px;
 }
 .service-shell .planning-unavailable > h1 {
   margin-block: var(--space-8) var(--space-16);
@@ -599,28 +648,68 @@
     box-shadow: var(--elev-3);
   }
   .planning-sidebar .shell-utilities {
-    display: grid;
-    gap: 0;
-    margin: 0 var(--space-8) var(--space-8);
-    padding-block-end: var(--space-8);
-    border-block-end: 1px solid var(--border-divider);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-4);
+    margin-block-end: var(--space-16);
+  }
+  .planning-sidebar .shell-utilities::after {
+    content: "";
+    block-size: 1px;
+    margin: var(--space-12) var(--space-16) 0;
+    background: var(--border-divider);
   }
   .planning-sidebar .shell-utilities .header-control {
+    display: flex;
     justify-content: space-between;
-    inline-size: 100%;
-    font-size: var(--font-size-body);
-    line-height: var(--line-height-body);
+    inline-size: auto;
+    min-block-size: var(--nav-item-h);
+    margin-inline: var(--space-8);
+    padding-block: var(--space-4);
+    padding-inline: var(--space-8);
+    font-size: var(--text-14);
+    line-height: var(--text-14-lh);
+    font-weight: var(--weight-strong);
+    text-align: start;
+  }
+  .planning-sidebar .shell-utilities .shell-chevron {
+    background-color: var(--text-muted);
+    mask-size: 12px 12px;
+  }
+  .planning-sidebar .shell-utilities .header-select {
+    display: flex;
+    flex-direction: column;
+  }
+  .planning-sidebar .shell-utilities .header-select .icon {
+    box-sizing: border-box;
+    padding: var(--space-2);
+  }
+  .planning-sidebar .shell-utilities .language-value {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    text-align: start;
   }
   .planning-sidebar .shell-popover {
     position: static;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
     min-inline-size: 0;
     max-inline-size: none;
+    margin-block-start: var(--space-2);
     padding: 0;
     border: 0;
     box-shadow: none;
   }
   .planning-sidebar .shell-popover > button {
-    padding-inline-start: var(--space-24);
+    inline-size: auto;
+    min-block-size: var(--nav-child-h);
+    margin-inline: var(--space-16) var(--space-8);
+    padding-block: var(--space-4);
+    padding-inline: var(--space-16) var(--space-8);
+    font-size: var(--text-14);
+    line-height: var(--text-14-lh);
   }
   .shell-header .planning-menu-button {
     flex: none;
@@ -668,6 +757,9 @@
   }
   .planning-main > #content {
     padding: var(--space-16);
+  }
+  .service-related > .service-related-menu {
+    inset-inline: 0 auto;
   }
   .shell-grid > * {
     grid-column: 1 / -1;

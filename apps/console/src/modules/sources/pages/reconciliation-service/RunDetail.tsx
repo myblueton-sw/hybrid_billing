@@ -88,7 +88,7 @@ export function AsRecorded({ l, d }: { l: Locale; d: LiveRun }) {
         <>
           <p className="rs-note">{rc(l, "asRecordedNote")}</p>
           <Facts rows={[
-            [rc(l, "recordedVerdict"), <>{verdictText(l, d.recorded.verdict)} <Code v={d.recorded.verdict} /></>],
+            [rc(l, "recordedVerdict"), verdictText(l, d.recorded.verdict)],
             [rc(l, "recordedReconciled"), d.recorded.reconciled ? rc(l, "yes") : rc(l, "no")],
             [rc(l, "recordedUnchecked"), <bdi dir="ltr">{d.recorded.unchecked}</bdi>],
           ]} />
@@ -173,7 +173,7 @@ export function TombstoneDetail({ l, d, heading }: { l: Locale; d: EvictedRun; h
         <Facts rows={[
           [rc(l, "basis"), basisText(l, s.basis)],
           [rc(l, "colState"), stateText(l, s.state)],
-          [rc(l, "recordedVerdict"), <>{verdictText(l, s.verdict)} <Code v={s.verdict} /></>],
+          [rc(l, "recordedVerdict"), verdictText(l, s.verdict)],
           [rc(l, "recordedReconciled"), s.reconciled ? rc(l, "yes") : rc(l, "no")],
           [rc(l, "recordedUnchecked"), <bdi dir="ltr">{s.unchecked}</bdi>],
           [rc(l, "documentSide"), s.total ? <Money amount={s.total} currency={s.currency} /> : "—"],

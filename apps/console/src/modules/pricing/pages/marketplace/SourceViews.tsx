@@ -801,6 +801,16 @@ export function CandidateList({
             {t(l, "Next rows", "다음 행", "الصفوف التالية")}
           </button>
         </div>
+        {!d.selected && view !== "credits" && (
+          <p className="b07-select-prompt">
+            {t(
+              l,
+              "Select a candidate row to inspect its source evidence.",
+              "후보 행을 선택하면 원천 근거를 확인할 수 있습니다.",
+              "اختر صفاً مرشّحاً لفحص أدلة مصدره.",
+            )}
+          </p>
+        )}
       </section>
       {d.selected ? (
         <aside className="b07-desktop-detail">
@@ -808,16 +818,7 @@ export function CandidateList({
         </aside>
       ) : view === "credits" ? (
         <ContractBoundary locale={l} />
-      ) : (
-        <p className="b07-select-prompt">
-          {t(
-            l,
-            "Select a candidate row to inspect its source evidence.",
-            "후보 행을 선택하면 원천 근거를 확인할 수 있습니다.",
-            "اختر صفاً مرشّحاً لفحص أدلة مصدره.",
-          )}
-        </p>
-      )}
+      ) : null}
     </div>
   );
 }

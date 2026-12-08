@@ -96,6 +96,7 @@ export default function ReconcileService({ locale: l, view, params, onState, onS
         {profile.read.state === "ready" ? (profile.read.data.active ? <>{profileLine(l, profile.read.data.active)} <Code v={profile.read.data.active.name} /></> : rc(l, "profileNone"))
           : profile.read.state === "error" && readFailureOf(profile.read.error) === "permission" ? rc(l, "profileOutside") : null}
       </p>
+      {list.read.state === "loading" ? <Loading l={l} /> : <RightsBlock l={l} rights={rights} />}
       {section === "source" && (
         <nav className="rs-contents" aria-labelledby="rs-contents-title">
           <span id="rs-contents-title" className="rs-contents-title">{rc(l, "contents")}</span>
@@ -105,7 +106,6 @@ export default function ReconcileService({ locale: l, view, params, onState, onS
         </nav>
       )}
     </>}>
-      {list.read.state === "loading" ? <Loading l={l} /> : <RightsBlock l={l} rights={rights} />}
       <div className="rs-live" aria-live="polite" aria-atomic="true" data-review-item="S06:recon:state:async">{notice && <p>{notice}</p>}</div>
       {section !== "source" ? <p className="rs-not-connected" data-review-item={"S06:recon:region:" + section}>{rc(l, notConnected[section])}</p> : (
         <>

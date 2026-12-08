@@ -1,79 +1,92 @@
-#content form.filter-toolbar {
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-columns: minmax(140px, 220px) minmax(140px, 220px) minmax(200px, 360px) max-content max-content;
-  grid-template-rows: auto auto auto;
-  justify-content: start;
-  align-items: end;
-  column-gap: var(--space-12);
-  row-gap: var(--space-4);
+:is(#content form.filter-toolbar, #content .filter-bar) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-12) var(--space-16);
   margin: 0;
 }
-#content form.filter-toolbar:has(> :is(label, div):nth-child(4)) {
-  grid-template-columns: repeat(3, minmax(140px, 200px)) minmax(200px, 360px) max-content max-content;
-}
-#content form.filter-toolbar:not(:has(> :is(label, div):nth-child(3))) {
-  grid-template-columns: minmax(140px, 220px) minmax(200px, 360px) max-content max-content;
-}
-#content form.filter-toolbar > :is(label, div) {
-  display: grid;
-  grid-row: 1 / span 3;
-  grid-template-rows: subgrid;
-  align-items: end;
+:is(#content form.filter-toolbar, #content .filter-bar) > :is(label, div:not(.filter-bar-actions), fieldset) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
   min-inline-size: 0;
+  max-inline-size: 100%;
   margin: 0;
+  padding: 0;
+  border: 0;
   color: var(--text-body);
   font-size: var(--text-14);
   line-height: var(--text-14-lh);
+  font-weight: var(--weight-strong);
+}
+:is(#content form.filter-toolbar, #content .filter-bar) > fieldset:not(.filter-bar-actions) {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-16);
+}
+:is(#content form.filter-toolbar, #content .filter-bar) > fieldset > label {
+  min-block-size: var(--control-h);
   font-weight: var(--weight-regular);
 }
-#content form.filter-toolbar > :is(label, div) > :is(select, input, p) {
-  grid-row: 2;
-  inline-size: 100%;
-  max-inline-size: 360px;
-  margin: 0;
+:is(#content form.filter-toolbar, #content .filter-bar) > fieldset > legend {
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  font-weight: var(--weight-strong);
 }
-#content form.filter-toolbar > :is(label, div) > small {
-  grid-row: 3;
-  align-self: start;
+:is(#content form.filter-toolbar, #content .filter-bar) > :is(label, div, fieldset) > select {
+  inline-size: 200px;
+  max-inline-size: 100%;
+  margin: 0;
+  font-weight: var(--weight-regular);
+}
+:is(#content form.filter-toolbar, #content .filter-bar) > :is(label, div, fieldset) > :is(input:not([type]), input[type="search"], input[type="text"]) {
+  inline-size: 320px;
+  max-inline-size: 100%;
+  margin: 0;
+  font-weight: var(--weight-regular);
+}
+:is(#content form.filter-toolbar, #content .filter-bar) > :is(label, div, fieldset) > :is(small, p) {
   margin: 0;
   color: var(--text-muted);
   font-size: var(--text-12);
   line-height: var(--text-12-lh);
+  font-weight: var(--weight-regular);
 }
-#content form.filter-toolbar > button {
-  grid-row: 2;
+:is(#content form.filter-toolbar, #content .filter-bar) > :is(label, fieldset):has(> input:is([type="checkbox"], [type="radio"])) {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-8);
+  min-block-size: var(--control-h);
+  margin-block-start: calc(var(--space-20) + var(--space-4));
+  font-weight: var(--weight-regular);
+}
+:is(#content form.filter-toolbar, #content .filter-bar) > :is(button, .filter-bar-actions) {
   margin: 0;
-  font-weight: var(--weight-strong);
+  margin-block-start: calc(var(--space-20) + var(--space-4));
 }
-@media (max-width: 1023px) {
-  #content form.filter-toolbar,
-  #content form.filter-toolbar:has(> :is(label, div):nth-child(4)),
-  #content form.filter-toolbar:not(:has(> :is(label, div):nth-child(3))) {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: none;
-    row-gap: var(--space-12);
-  }
-  #content form.filter-toolbar > :is(label, div) {
-    grid-row: auto;
-    grid-template-rows: auto auto auto;
-    row-gap: var(--space-4);
-    align-items: start;
-  }
-  #content form.filter-toolbar > :is(label, div) > :is(select, input, p),
-  #content form.filter-toolbar > :is(label, div) > small,
-  #content form.filter-toolbar > button {
-    grid-row: auto;
-  }
+:is(#content form.filter-toolbar, #content .filter-bar) > :is(button:first-of-type, .filter-bar-actions) {
+  margin-inline-start: auto;
+}
+:is(#content form.filter-toolbar, #content .filter-bar) > .filter-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
 }
 @media (max-width: 767px) {
-  #content form.filter-toolbar,
-  #content form.filter-toolbar:has(> :is(label, div):nth-child(4)),
-  #content form.filter-toolbar:not(:has(> :is(label, div):nth-child(3))) {
-    grid-template-columns: minmax(0, 1fr);
+  :is(#content form.filter-toolbar, #content .filter-bar) > :is(label, div:not(.filter-bar-actions), fieldset) {
+    inline-size: 100%;
   }
-  #content form.filter-toolbar > :is(label, div) > :is(select, input, p) {
-    max-inline-size: none;
+  :is(#content form.filter-toolbar, #content .filter-bar) > :is(label, div, fieldset) > :is(select, input:not([type]), input[type="search"], input[type="text"]) {
+    inline-size: 100%;
+  }
+  :is(#content form.filter-toolbar, #content .filter-bar) > :is(button:first-of-type, .filter-bar-actions) {
+    margin-inline-start: 0;
+  }
+  :is(#content form.filter-toolbar, #content .filter-bar) > :is(button, .filter-bar-actions) {
+    margin-block-start: 0;
   }
 }

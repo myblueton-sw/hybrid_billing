@@ -24,6 +24,7 @@ export const c = {
   noticeLead: (l: Locale) =>
     t(l, "Pre-launch service.", "출시 전 서비스입니다.", "خدمة ما قبل الإطلاق."),
   prelaunch: (l: Locale) => t(l, "Pre-launch", "출시 전", "ما قبل الإطلاق"),
+  noticeMore: (l: Locale) => t(l, "Details", "자세히", "التفاصيل"),
   workspace: (l: Locale) => t(l, "Workspace", "업무 공간", "مساحة العمل"),
   email: (l: Locale) => t(l, "Email address", "이메일 주소", "البريد الإلكتروني"),
   password: (l: Locale) => t(l, "Password", "비밀번호", "كلمة المرور"),

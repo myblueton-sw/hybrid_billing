@@ -6,6 +6,10 @@ import {
   missingLabel,
 } from "../../../sources/collected-focus/labels";
 import { t } from "./copy";
+import {
+  ProviderLabel,
+  providerNames,
+} from "../../../sources/collected-focus/provider-label";
 import { Button } from "../../../../shared/controls/Button";
 import { lc } from "../../../../shared/list/list-copy";
 const range = (after: number, length: number, total: number) =>
@@ -101,7 +105,8 @@ export default function AccountScope({
                   <bdi dir="ltr">{a.billing_account}</bdi>
                 </span>
                 <span>
-                  {fieldLabel(l, "provider")}: <bdi dir="ltr">{a.provider}</bdi>
+                  {fieldLabel(l, "provider")}:{" "}
+                  <ProviderLabel id={a.provider} names={providerNames(data)} isolate />
                 </span>
                 <span>
                   {fieldLabel(l, "sub_account")}:{" "}

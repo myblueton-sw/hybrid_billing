@@ -1,8 +1,6 @@
 package demoload
 
 import (
-	"bytes"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -21,25 +19,7 @@ func TestTheLoaderAcceptsOnlyLoopbackAddresses(t *testing.T) {
 	}
 }
 
-func TestTheBuiltInFixtureIsTheTestedDemoFile(t *testing.T) {
-	tested, err := os.ReadFile("../../../tests/fixtures/focus/demo-1.2-2027-01.csv")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(DemoFixture(), tested) {
-		t.Fatal("the built-in fixture differs from tests/fixtures/focus/demo-1.2-2027-01.csv")
-	}
-}
-
-func TestTheDemoFixtureGivesItsScopeAndExactTotal(t *testing.T) {
-	raw := DemoFixture()
-	fx, err := parseFixture(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if fx.account != "synthetic-account-a" || fx.currency != "USD" || fx.label() != "2027-01" || fx.nextMonth() != "2027-02-01" || fx.total != "0.200000000000000001" || fx.rows != 3 {
-		t.Fatalf("%+v", fx)
-	}
+func TestExactSumKeepsEveryDigit(t *testing.T) {
 	for in, want := range map[string]string{"0.300001,-0.100001": "0.2", "-1,0.5": "-0.5", "1.10,2": "3.1", "0.5,-0.5": "0", "-0.000000000000000001": "-0.000000000000000001"} {
 		if got, err := exactSum(strings.Split(in, ",")); err != nil || got != want {
 			t.Errorf("%s: %s %v, want %s", in, got, err, want)
@@ -50,60 +30,61 @@ func TestTheDemoFixtureGivesItsScopeAndExactTotal(t *testing.T) {
 			t.Errorf("%q was summed", bad)
 		}
 	}
-	two := strings.Replace(string(raw), "synthetic-account-a,synthetic-sub-a,USD,2027-01-01T00:00:00Z,2027-02-01T00:00:00Z,2027-01-01T00:00:00Z,2027-01-02T00:00:00Z,Usage,,SyntheticCompute,Compute,,synthetic-sku-fine",
-		"synthetic-account-b,synthetic-sub-a,USD,2027-01-01T00:00:00Z,2027-02-01T00:00:00Z,2027-01-01T00:00:00Z,2027-01-02T00:00:00Z,Usage,,SyntheticCompute,Compute,,synthetic-sku-fine", 1)
+}
+
+func TestParseFixtureRefusesMixedScopesAndMidMonthPeriods(t *testing.T) {
+	d, err := BuildDataset(time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := string(d.Files[0].Raw)
+	lines := strings.Split(strings.TrimSpace(raw), "\n")
+	two := strings.Join(append(lines[:2:2], strings.Replace(lines[2], syntheticAccount+",", "999999999999,", 1)), "\n") + "\n"
 	if _, err := parseFixture([]byte(two)); err == nil || !strings.Contains(err.Error(), "BillingAccountId") {
 		t.Fatalf("two accounts: %v", err)
 	}
-	mid := strings.ReplaceAll(string(raw), ",2027-01-01T00:00:00Z,2027-02-01T00:00:00Z,", ",2027-01-02T00:00:00Z,2027-02-01T00:00:00Z,")
+	mid := strings.ReplaceAll(raw, ",2026-10-01T00:00:00Z,2026-11-01T00:00:00Z,", ",2026-10-02T00:00:00Z,2026-11-01T00:00:00Z,")
 	if _, err := parseFixture([]byte(mid)); err == nil {
 		t.Fatal("a period that does not start on the first day was accepted")
 	}
 }
 
-func TestRunRefusesAStartedPeriodAndMissingOptions(t *testing.T) {
+func TestRunRefusesMissingOptions(t *testing.T) {
 	base, _ := LoopbackURL("http://127.0.0.1:1")
 	step := func(string, string) {}
-	for _, day := range []time.Time{time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2027, 3, 4, 5, 0, 0, 0, time.UTC)} {
-		if err := Run(Options{Base: base, Origins: ConsoleOrigins, Fixture: DemoFixture(), Today: day, Step: step}); err == nil || !strings.Contains(err.Error(), "must start after today") {
-			t.Errorf("%s: %v", day, err)
-		}
-	}
 	if err := Run(Options{Base: base, Today: time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC), Step: step}); err == nil {
 		t.Error("a run without an origin was accepted")
 	}
+	if err := Run(Options{Origins: ConsoleOrigins, Step: step}); err == nil {
+		t.Error("a run without an address was accepted")
+	}
+	if err := Remote(RemoteOptions{Base: base, Origins: ConsoleOrigins}); err == nil {
+		t.Error("a remote run without a step reporter was accepted")
+	}
+	other, _ := LoopbackURL("http://127.0.0.1:1")
+	other.Host = "192.0.2.10:8820"
+	if err := Remote(RemoteOptions{Base: other, Origins: ConsoleOrigins, Step: step}); err == nil {
+		t.Error("a remote run on a non-loopback address was accepted")
+	}
 }
 
-func TestTheBuiltInFixtureMovesToTheFirstMonthAfterToday(t *testing.T) {
+func TestTheChargeableMonthIsTheFirstMonthAfterToday(t *testing.T) {
 	for _, c := range []struct {
-		today                      time.Time
-		label, start, end, nextDay string
+		today time.Time
+		want  string
 	}{
-		{time.Date(2027, 3, 15, 12, 0, 0, 0, time.UTC), "2027-04", "2027-04-01T00:00:00Z", "2027-05-01T00:00:00Z", "2027-04-02T00:00:00Z"},
-		{time.Date(2027, 1, 31, 23, 59, 0, 0, time.UTC), "2027-02", "2027-02-01T00:00:00Z", "2027-03-01T00:00:00Z", "2027-02-02T00:00:00Z"},
-		{time.Date(2027, 12, 10, 0, 0, 0, 0, time.UTC), "2028-01", "2028-01-01T00:00:00Z", "2028-02-01T00:00:00Z", "2028-01-02T00:00:00Z"},
-		{time.Date(2026, 12, 31, 23, 0, 0, 0, time.UTC), "2027-01", "2027-01-01T00:00:00Z", "2027-02-01T00:00:00Z", "2027-01-02T00:00:00Z"},
-		{time.Date(2027, 5, 1, 0, 0, 0, 0, time.UTC), "2027-06", "2027-06-01T00:00:00Z", "2027-07-01T00:00:00Z", "2027-06-02T00:00:00Z"},
-		{time.Date(2026, 11, 16, 9, 0, 0, 0, time.UTC), "2026-12", "2026-12-01T00:00:00Z", "2027-01-01T00:00:00Z", "2026-12-02T00:00:00Z"},
+		{time.Date(2027, 3, 15, 12, 0, 0, 0, time.UTC), "2027-04"},
+		{time.Date(2027, 1, 31, 23, 59, 0, 0, time.UTC), "2027-02"},
+		{time.Date(2027, 12, 10, 0, 0, 0, 0, time.UTC), "2028-01"},
+		{time.Date(2026, 12, 31, 23, 0, 0, 0, time.UTC), "2027-01"},
+		{time.Date(2027, 5, 1, 0, 0, 0, 0, time.UTC), "2027-06"},
 	} {
-		raw := ShiftedFixture(c.today)
-		fx, err := parseFixture(raw)
+		d, err := BuildDataset(c.today)
 		if err != nil {
-			t.Fatalf("%s: %v", c.today, err)
+			t.Fatal(err)
 		}
-		if fx.label() != c.label || fx.total != "0.200000000000000001" || fx.rows != 3 || fx.account != "synthetic-account-a" || !fx.period.After(c.today.Truncate(24*time.Hour)) {
-			t.Errorf("%s: %+v", c.today, fx)
+		if got := d.Chargeable().Format("2006-01"); got != c.want || !d.Chargeable().After(c.today) {
+			t.Errorf("%s: %s, want %s", c.today, got, c.want)
 		}
-		for _, row := range strings.Split(strings.TrimSpace(string(raw)), "\n")[1:] {
-			if !strings.Contains(row, ","+c.start+","+c.end+","+c.start+","+c.nextDay+",") {
-				t.Errorf("%s: row %s", c.today, row)
-			}
-		}
-		if strings.Count(string(raw), "T00:00:00Z") != strings.Count(string(DemoFixture()), "T00:00:00Z") {
-			t.Errorf("%s: date count changed", c.today)
-		}
-	}
-	if !bytes.Equal(DemoFixture(), demoFixture) {
-		t.Fatal("shifting changed the embedded bytes")
 	}
 }

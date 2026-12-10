@@ -16,17 +16,12 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/passwords"
 )
 
-const testedFixture = "../../../../tests/fixtures/focus/demo-1.2-2027-01.csv"
-
 var demoDay = time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
 
-func TestTheCommandRefusesBadArgumentsAndAStartedPeriod(t *testing.T) {
+func TestTheCommandRefusesBadArguments(t *testing.T) {
 	var out bytes.Buffer
-	if err := run([]string{"-api", "http://127.0.0.1:1", "-fixture", testedFixture}, &out, func() time.Time { return time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC) }); err == nil || !strings.Contains(err.Error(), "must start after today") {
-		t.Errorf("a started period: %v", err)
-	}
-	for _, args := range [][]string{{"-api", "http://192.0.2.10:8820"}, {"-origin", "http://192.0.2.10:8831"}, {"extra"}, {"-fixture", "missing.csv"}} {
-		if err := run(args, &out, func() time.Time { return demoDay }); err == nil {
+	for _, args := range [][]string{{"-api", "http://192.0.2.10:8820"}, {"-origin", "http://192.0.2.10:8831"}, {"extra"}, {"-fixture", "demo.csv"}, {"-api", "https://127.0.0.1:8820"}} {
+		if err := run(args, &out, func(time.Duration) {}); err == nil {
 			t.Errorf("%v was accepted", args)
 		}
 	}
@@ -106,16 +101,20 @@ func readAs(t *testing.T, base, login string, paths ...string) map[string]string
 	return out
 }
 
-func TestTheLoaderFillsADemoStartThroughThePublicAPI(t *testing.T) {
-	base, clock := demoServer(t)
+func TestTheCommandRunsTheServerDemoLoadAndCanApproveOneCharge(t *testing.T) {
+	base, _ := demoServer(t)
 	var out bytes.Buffer
-	if err := run([]string{"-api", base}, &out, clock); err != nil {
+	started := time.Now()
+	if err := run([]string{"-api", base}, &out, time.Sleep); err != nil {
 		t.Fatalf("%v\n%s", err, out.String())
 	}
+	t.Logf("the load took %s", time.Since(started).Round(time.Millisecond))
 	log := out.String()
-	for _, line := range []string{"ok   cloud setup: setup-1 \"Demo billed export\", outcome aws.billed", "ok   cloud setup: setup-2 \"Demo reseller, in progress\", waiting at aws.kind",
-		"ok   normalization run: focus-2027-01 closed", "ok   input review: focus-2027-01-review", "skip attribution activation", "ok   charge: focus-2027-01-candidate captured by admin2, focus-2027-01-charge requested by admin3, pending",
-		"done demo data: loaded for 2027-01"} {
+	for _, line := range []string{"ok   signed in: workspace sample-workspace as admin; the API runs the same demo load as the console button",
+		"ok   cloud setup: setup-1 \"Demo billed export\" by admin3, outcome aws.billed", "ok   data: north-aws 111122223333 (AWS) 2027-01 via connection: 62 rows",
+		"ok   data: media-vsphere vsphere-synthetic-media-dc2 (VMware vSphere (on-premises)) 2026-10 via upload", "ok   input review: focus-2027-01-review",
+		"skip attribution activation", "ok   charge: focus-2027-01-candidate for sample-le-north captured by admin2, focus-2027-01-charge requested by admin3, pending",
+		"ok   charge: demo-2027-01-media-vsphere-candidate for demo-media", "done demo data: hb-demo-multicloud-1 loaded for 2026-10 to 2027-01: 4 providers, 4 customers, 9 accounts, 3169 rows"} {
 		if !strings.Contains(log, line) {
 			t.Errorf("the output lacks %q:\n%s", line, log)
 		}
@@ -123,27 +122,21 @@ func TestTheLoaderFillsADemoStartThroughThePublicAPI(t *testing.T) {
 	if strings.Contains(log, "csrf") || strings.Contains(log, "password\"") || strings.Contains(log, "hb_") {
 		t.Errorf("the output shows a credential:\n%s", log)
 	}
-	reads := readAs(t, base, "admin@example.invalid", "/api/v1/onboarding/setups", "/api/v1/intake/artifacts", "/api/v1/normalization/runs/focus-2027-01", "/api/v1/charge-candidates", "/api/approval-review?view=pending")
-	for path, want := range map[string]string{"/api/v1/onboarding/setups": `"total":2`, "/api/v1/intake/artifacts": `"period":"2027-01"`, "/api/v1/normalization/runs/focus-2027-01": `"standing":"counted"`,
-		"/api/v1/charge-candidates": `"focus-2027-01-candidate"`, "/api/approval-review?view=pending": `focus-2027-01-charge`} {
-		if !strings.Contains(reads[path], want) {
-			t.Errorf("%s lacks %s: %.600s", path, want, reads[path])
+	reads := readAs(t, base, "admin@example.invalid", "/api/v1/onboarding/setups", "/api/v1/intake/artifacts", "/api/v1/normalization/runs/focus-2027-01", "/api/v1/charge-candidates",
+		"/api/approval-review?view=pending", "/api/focus-overview")
+	for path, want := range map[string][]string{"/api/v1/onboarding/setups": {`"total":2`}, "/api/v1/intake/artifacts": {`"period":"2027-01"`}, "/api/v1/normalization/runs/focus-2027-01": {`"standing":"counted"`},
+		"/api/v1/charge-candidates":         {`"focus-2027-01-candidate"`, `"demo-2027-01-retail-gcp-candidate"`},
+		"/api/approval-review?view=pending": {`focus-2027-01-charge`, `demo-2027-01-retail-gcp-charge`, `demo-2027-01-fintech-azure-charge`, `demo-2027-01-media-vsphere-charge`},
+		"/api/focus-overview":               {`"authorized_rows":3169`, `"delivery_count":36`, `"name":"Microsoft Azure"`, `"periods":["2026-10","2026-11","2026-12","2027-01"]`}} {
+		for _, w := range want {
+			if !strings.Contains(reads[path], w) {
+				t.Errorf("%s lacks %s: %.600s", path, w, reads[path])
+			}
 		}
 	}
 	out.Reset()
-	if err := run([]string{"-api", base, "-approve"}, &out, clock); err != nil || !strings.Contains(out.String(), "stop already loaded: run focus-2027-01, setup Demo billed export, setup Demo reseller, in progress exist") {
-		t.Fatalf("a second run: %v\n%s", err, out.String())
-	}
-}
-
-func TestTheLoaderCanApproveTheChargeSoThePreviewOpens(t *testing.T) {
-	base, clock := demoServer(t)
-	var out bytes.Buffer
-	if err := run([]string{"-api", base, "-fixture", testedFixture, "-approve"}, &out, clock); err != nil {
-		t.Fatalf("%v\n%s", err, out.String())
-	}
-	if !strings.Contains(out.String(), "ok   approval: focus-2027-01-charge approved by admin; the preview reads as preview_not_issued") {
-		t.Fatalf("%s", out.String())
+	if err := run([]string{"-api", base, "-approve"}, &out, time.Sleep); err != nil || !strings.Contains(out.String(), "ok   approval: focus-2027-01-charge approved by admin; the preview reads as preview_not_issued") {
+		t.Fatalf("the approval run: %v\n%s", err, out.String())
 	}
 	preview := readAs(t, base, "admin3@example.invalid", "/api/v1/financial-charges/focus-2027-01-charge/preview")
 	if got := preview["/api/v1/financial-charges/focus-2027-01-charge/preview"]; !strings.Contains(got, `"state":"preview_not_issued"`) {

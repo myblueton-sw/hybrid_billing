@@ -11,11 +11,11 @@ export function permittedChoice(current: string, listed: readonly string[] | und
   return listed?.includes(current) ? "listed" : "unavailable";
 }
 
-export function PermittedOptions({ l, current, listed, skip = [] }: { l: Locale; current: string; listed: readonly string[] | undefined; skip?: readonly string[] }) {
+export function PermittedOptions({ l, current, listed, skip = [], label }: { l: Locale; current: string; listed: readonly string[] | undefined; skip?: readonly string[]; label?: (v: string) => string }) {
   const choice = permittedChoice(current, listed, skip);
   return (
     <>
-      {(listed ?? []).filter((v) => v && !skip.includes(v)).map((v) => <option key={v} value={v}>{v}</option>)}
+      {(listed ?? []).filter((v) => v && !skip.includes(v)).map((v) => <option key={v} value={v}>{label ? label(v) : v}</option>)}
       {choice === "unavailable" && (
         <option key={"held:" + current} value={current} disabled>
           {say(l, words.unavailable)}

@@ -1,6 +1,7 @@
 import type { Locale } from "../../../../shared/types";
 import { text as t } from "../../../../shared/copy";
 import type { FocusRow } from "../../collected-focus/api";
+import { ProviderLabel, type ProviderNames } from "../../collected-focus/provider-label";
 import {
   mappingVersions,
   missingFields,
@@ -59,6 +60,7 @@ export default function FieldsTable({
   l,
   rows,
   versions,
+  names,
   selectedId,
   rowLabel,
   onInspect,
@@ -66,6 +68,7 @@ export default function FieldsTable({
   l: Locale;
   rows: FocusRow[];
   versions: string[];
+  names?: ProviderNames;
   selectedId?: string;
   rowLabel: (row: FocusRow) => string;
   onInspect: (row: FocusRow, trigger: HTMLElement) => void;
@@ -165,7 +168,7 @@ export default function FieldsTable({
               )}
             </th>
             <td>
-              {r.provider}
+              <ProviderLabel id={r.provider} names={names} />
               <small>{r.service ?? missingLabel(l)}</small>
             </td>
             <td data-missing-count={missingFields(r).length}>

@@ -555,3 +555,13 @@
 .unified-overview .focus-trend .table-wrap {
   max-block-size: none;
 }
+.focus-overview table.row-list td[data-cell="provider"] {
+  white-space: normal;
+}
+.focus-overview .provider-label .muted {
+  display: inline-block;
+  white-space: nowrap;
+}
+.focus-providers .focus-table table.focus-provider-rows > tbody > tr > th {
+  min-block-size: min-content;
+}

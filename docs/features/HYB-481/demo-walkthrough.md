@@ -4,7 +4,7 @@ title: HYB-481 step 9, demo walkthrough for owner acceptance
 description: Guides the owner through the first goal on a local sample start, from FOCUS ingestion to the pre-issuance preview, playing the three demo administrators, and lists the known limitations and the rendered checks owed for owner screen acceptance.
 status: draft
 ticket: HYB-481
-updated: 2026-12-07
+updated: 2026-12-10
 tags: [HYB-481, demo, runbook, owner-acceptance]
 sources:
   - resource: step8-design.md
@@ -16,6 +16,7 @@ sources:
   - resource: ../../../apps/console/proxy-config.ts
   - resource: ../HYB-484/design.md
   - resource: ../HYB-480/step1f.md
+  - resource: ../HYB-489/design.md
 ---
 
 # HYB-481 demo walkthrough
@@ -95,14 +96,18 @@ To review screens with records already present, load the demo data instead of wa
 go run ./apps/api/cmd/hb-demo-load -api http://127.0.0.1:8820
 ```
 
-- **What it does.** It signs in as the three demo users and runs real commands through the public API: two AWS cloud setups (one finished, one in progress), sections 4.1 to 4.3, and the request in 4.4a. Each step gives one line. Passwords are never shown.
-- **Connected source (console only, HYB-480 step 1f).** From the console, the finished setup registers a FOCUS connection, a synthetic AWS export lands in the reader's local source directory, **Check now** runs, and the delivery is registered by the connection instead of a hand upload. Onboarding then shows the connection as Receiving data with its last delivery. With no `--focus-*` flags, the API derives `<data>-focus/` next to the data directory for this; give a data directory outside the repository (for example under your home directory), because directories inside a Git work tree are refused and the loader then uploads by hand and says so in its steps. Delete `<data>-focus/` together with the data directory. The command line loader always uploads by hand.
-- **Month.** The loader moves its copy of the demo file to the first month after today, so it works on any date. Its IDs carry that month; in December 2026 they are `focus-2027-01-…`.
-- **Result.** `focus-2027-01-charge` (in December 2026) waits for admin in B09 Approvals, so you can do 4.4b yourself. With the command line only, `-approve` has admin approve it as well, so the 4.5 preview opens.
+- **Same path for both.** The command line loader asks the API to run the same load as the button and prints its steps (HYB-489). Flags: `-api`, `-origin` and `-approve`.
+- **What it loads (HYB-489).** A synthetic multi-cloud data set: four providers shown as AWS, Microsoft Azure, Google Cloud and VMware vSphere (on-premises), four customers (`sample-le-north` and the new `demo-retail`, `demo-fintech` and `demo-media`, each with a billing profile and a resale contract), nine billing accounts and four months: two months before the current one, the current month, and the next month, which is the chargeable one. About 3,200 FOCUS 1.2 rows in USD with compute, storage, database, network and support charges, some credits, and tax in the first three months. All names say "(synthetic)"; the data is generated, not copied from a provider.
+- **How.** It signs in as the three demo users and runs real commands through the public API: two AWS cloud setups (one finished, one in progress), four FOCUS mappings, the three new customers and contracts, one upload, publication and normalization run per account and month, the input review and charge path of sections 4.1 to 4.4a for one account per customer, and the demo customer of 4.2. Each step gives one line. Passwords are never shown.
+- **Connected source (HYB-480 step 1f).** The finished setup registers a FOCUS connection for the north AWS account (`111122223333`). Synthetic AWS exports for the current and the next month land in the reader's local source directory, **Check now** runs, and the connection registers both deliveries instead of a hand upload. Onboarding then shows the connection as Receiving data with its last delivery. The other months and accounts are uploaded by hand. With no `--focus-*` flags, the API derives `<data>-focus/` next to the data directory for this; give a data directory outside the repository (for example under your home directory), because directories inside a Git work tree are refused and the loader then uploads every file by hand and says so in its steps. Delete `<data>-focus/` together with the data directory.
+- **Month.** The chargeable month is the first month after today, so the load works on any date. In December 2026 the months are 2026-10 to 2027-01 and the north IDs are `focus-2027-01-…`; the other runs are `demo-<month>-<account>`.
+- **Result.** Four charge requests wait for admin in B09 Approvals, one per customer: `focus-2027-01-charge` (north, pass-through) and `demo-2027-01-retail-gcp-charge`, `demo-2027-01-fintech-azure-charge` and `demo-2027-01-media-vsphere-charge` (markup) in December 2026. You can do 4.4b yourself. With the command line, `-approve` has admin approve the north request, so its 4.5 preview opens.
+- **Screens.** U01, S04 collected data, B01 and B08 show the provider display name next to each provider ID, for example "AWS sample-provider-01".
 - **Skipped.** Activating the attribution in 4.2 (2b) is skipped, because the started API computes no plan impact, so the plan stays proposed.
-- **Runs once per start.** A second run prints `stop already loaded` and changes nothing. For a fresh load, restart the API with a new data directory.
+- **Time.** About 35 to 50 seconds: commands are limited to 60 at once and one per second per user, and the loader waits when it reaches the limit.
+- **Runs once per start.** A second run reports the finished load again and changes nothing. A data directory that already holds an earlier demo load (for example the three-row one) is reported as earlier data and the load fails without changing it. For a fresh load, restart the API with a new data directory.
 
-Details and known gaps: [HYB-484 design](../HYB-484/design.md).
+Details and known gaps: [HYB-484 design](../HYB-484/design.md) and [HYB-489 design](../HYB-489/design.md).
 
 # 4. The path (from code, not run)
 

@@ -1,61 +1,43 @@
 package demoload
 
 import (
-	_ "embed"
+	"context"
 	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"net/url"
-	"regexp"
 	"time"
 )
 
-//go:embed demo-1.2-2027-01.csv
-var demoFixture []byte
-
 var ConsoleOrigins = []string{"http://127.0.0.1:8831", "http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173", "http://localhost:8831"}
 
-var ErrAlreadyLoaded = errors.New("already loaded")
+var (
+	ErrAlreadyLoaded = errors.New("already loaded")
+	ErrEarlierLoad   = errors.New("earlier demo data")
+	ErrPartlyLoaded  = errors.New("partly loaded demo data")
+	ErrOverBudget    = fmt.Errorf("the demo load did not finish within %s", LoadBudget)
+)
+
+const LoadBudget = 2 * time.Minute
 
 type Options struct {
 	Base    *url.URL
 	Origins []string
 	Client  *http.Client
-	Fixture []byte
 	Today   time.Time
-	Approve bool
 	Step    func(status, text string)
 	Deliver func(Delivery) error
 	Manual  string
 	Pause   func(time.Duration)
+	Context context.Context
 }
 
 const noReader = "this loader reaches no FOCUS reader job"
 
-func DemoFixture() []byte { return append([]byte(nil), demoFixture...) }
-
-var fixtureInstant = regexp.MustCompile(`\b([0-9]{4})-([0-9]{2})-([0-9]{2})T00:00:00Z\b`)
-
 func FirstMonthAfter(today time.Time) time.Time {
 	d := today.UTC()
 	return time.Date(d.Year(), d.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, 1, 0)
-}
-
-func ShiftedFixture(today time.Time) []byte {
-	fx, err := parseFixture(demoFixture)
-	if err != nil {
-		return DemoFixture()
-	}
-	target := FirstMonthAfter(today)
-	months := (target.Year()-fx.period.Year())*12 + int(target.Month()) - int(fx.period.Month())
-	return fixtureInstant.ReplaceAllFunc(demoFixture, func(m []byte) []byte {
-		at, err := time.Parse(time.RFC3339, string(m))
-		if err != nil {
-			return m
-		}
-		return []byte(at.AddDate(0, months, 0).Format(time.RFC3339))
-	})
 }
 
 func LoopbackURL(raw string) (*url.URL, error) {
@@ -81,28 +63,40 @@ func Run(o Options) error {
 		return err
 	}
 	today := o.Today.UTC().Truncate(24 * time.Hour)
-	raw := o.Fixture
-	if raw == nil {
-		raw = ShiftedFixture(today)
+	data, err := BuildDataset(today)
+	if err != nil {
+		return err
 	}
-	if o.Deliver != nil {
-		var err error
-		if raw, err = ConnectionFixture(raw); err != nil {
-			return err
+	files := map[string]fixture{}
+	for _, f := range data.Files {
+		fx, err := parseFixture(f.Raw)
+		if err != nil {
+			return fmt.Errorf("%s %s: %w", f.Account.Key, f.Label(), err)
 		}
-	} else if o.Manual == "" {
+		if fx.account != f.Account.ID || !fx.period.Equal(f.Period) || fx.total != f.Total || fx.rows != f.Rows {
+			return fmt.Errorf("%s %s: the generated file does not match its declaration", f.Account.Key, f.Label())
+		}
+		files[fileKey(f)] = fx
+	}
+	if !data.Chargeable().After(today) {
+		return fmt.Errorf("the chargeable month %s must start after today (%s UTC)", data.Chargeable().Format("2006-01"), today.Format(time.DateOnly))
+	}
+	if o.Deliver == nil && o.Manual == "" {
 		o.Manual = noReader
 	}
-	fx, err := parseFixture(raw)
+	a := newAPI(o.Base, o.Client)
+	if o.Pause != nil {
+		a.pause = o.Pause
+	}
+	if o.Context != nil {
+		a.ctx = o.Context
+	}
+	l, err := connect(a, o.Origins, today, o)
 	if err != nil {
 		return err
 	}
-	if !fx.period.After(today) {
-		return fmt.Errorf("the fixture period %s must start after today (%s UTC), because pricing starts after the current day; shift every date in a copy of the fixture to a later month", fx.label(), today.Format(time.DateOnly))
-	}
-	l, err := connect(newAPI(o.Base, o.Client), o.Origins, fx, today, o)
-	if err != nil {
-		return err
-	}
+	l.data, l.files = data, files
 	return l.load()
 }
+
+func fileKey(f DatasetFile) string { return f.Account.Key + "/" + f.Label() }

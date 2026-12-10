@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"regexp"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 )
 
 var (
@@ -139,6 +141,24 @@ func (c *overviewCheck) providers(d map[string]any, rowCount int) {
 	}
 }
 
+func (c *overviewCheck) providerNames(v any, options map[string]any) {
+	if v == nil {
+		return
+	}
+	names, ok := v.([]any)
+	c.need(ok && len(names) <= 128, "provider_names")
+	known, seen := map[any]bool{}, map[any]bool{}
+	for _, p := range jsonList(options["providers"]) {
+		known[p] = true
+	}
+	for _, item := range names {
+		entry := jsonObject(item)
+		name, _ := entry["name"].(string)
+		c.need(entry != nil && known[entry["provider"]] && !seen[entry["provider"]] && utf8.RuneCountInString(name) <= 128 && strings.TrimFunc(name, focusNameSpace) == name && name != "", "provider name %v", item)
+		seen[entry["provider"]] = true
+	}
+}
+
 func validOverviewBody(d map[string]any, query url.Values) []string {
 	c := &overviewCheck{}
 	schema, _ := jsonInt(d["schema"])
@@ -185,6 +205,7 @@ func validOverviewBody(d map[string]any, query url.Values) []string {
 			c.need(rule.ok(v), "option %s %v", name, v)
 		}
 	}
+	c.providerNames(d["provider_names"], options)
 	c.need(jsonCount(d["authorized_rows"]) && jsonCount(d["row_count"]) && rowCount <= authorized, "counts")
 	c.amounts("total", d["amounts"], rowCount)
 	selection := jsonObject(d["selection"])

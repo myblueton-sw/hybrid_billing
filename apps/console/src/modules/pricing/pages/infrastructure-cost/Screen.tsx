@@ -11,6 +11,7 @@ import {
   type OverviewData,
 } from "../../../sources/collected-focus/api";
 import { focusHref } from "../../../sources/collected-focus/query";
+import { providerNames, providerOptionText } from "../../../sources/collected-focus/provider-label";
 import {
   emptyDraft,
   issues,
@@ -355,7 +356,7 @@ export default function Screen({
             <option value="">
               {t(l, "All authorized providers", "전체 허용 공급사", "كل المزوّدين المصرّح بهم")}
             </option>
-            <PermittedOptions l={l} current={query.get("provider") ?? ""} listed={data?.options.providers} />
+            <PermittedOptions l={l} current={query.get("provider") ?? ""} listed={data?.options.providers} label={(v) => providerOptionText(providerNames(data), v)} />
           </select>
         </label>
         <label htmlFor="infra-period">

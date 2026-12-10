@@ -321,3 +321,29 @@ func TestProviderTotalsEqualOverallTotals(t *testing.T) {
 		}
 	}
 }
+
+func TestFocusOverviewNamesAProviderOnlyFromOneDistinctProviderName(t *testing.T) {
+	w := focusOverviewWorld(t, 0)
+	body := w.validOverview(t, w.a, "")
+	names := jsonList(body["provider_names"])
+	if len(names) != 1 || jsonObject(names[0])["provider"] != w.provider || jsonObject(names[0])["name"] != "SyntheticProvider" {
+		t.Fatalf("provider_names %v", body["provider_names"])
+	}
+	text := func(v string) *string { return &v }
+	facts := []*focusFact{{provider: "p-1", providerName: text("AWS")}, {provider: "p-1", providerName: text(" AWS ")}, {provider: "p-2", providerName: text("Microsoft Azure")},
+		{provider: "p-2", providerName: text("Google Cloud")}, {provider: "p-3"}, {provider: "p-4", providerName: text(strings.Repeat("n", 129))}, {provider: "p-5", providerName: text("  ")},
+		{provider: "p-6", providerName: text(strings.Repeat("名", 128))}, {provider: "p-7", providerName: text(strings.Repeat("\U0001F600", 128))},
+		{provider: "p-8", providerName: text(strings.Repeat("\U0001F600", 129))}, {provider: "p-9", providerName: text("\uFEFF")}, {provider: "p-a", providerName: text("\uFEFF\u3000VMware\uFEFF")}}
+	got, _ := json.Marshal(focusProviderNames(facts))
+	if want := `[{"name":"AWS","provider":"p-1"},{"name":"` + strings.Repeat("名", 128) + `","provider":"p-6"},{"name":"` + strings.Repeat("\U0001F600", 128) + `","provider":"p-7"},{"name":"VMware","provider":"p-a"}]`; string(got) != want {
+		t.Fatalf("names %s", got)
+	}
+	if got, _ := json.Marshal(focusProviderNames(nil)); string(got) != "[]" {
+		t.Fatalf("no rows %s", got)
+	}
+	c := &overviewCheck{}
+	c.providerNames([]any{map[string]any{"provider": "unknown", "name": "X"}}, map[string]any{"providers": []any{}})
+	if len(c.problems) != 1 {
+		t.Fatalf("an unknown provider passed the mirror check: %v", c.problems)
+	}
+}

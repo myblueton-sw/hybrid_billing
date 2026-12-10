@@ -49,30 +49,36 @@ func TestDemoLoadDrivesAFocusConnectionEndToEnd(t *testing.T) {
 	if v.State != demoLoadDone {
 		t.Fatalf("the load ended %s", text)
 	}
-	for _, step := range []string{"connection: conn-1 registered from setup-1 by admin", "export: AWS Data Exports layout for 2026-12", "manifest rowCount 3",
-		"check now: conn-1 requested by admin", "delivery: conn-1 revision 1 of aws:demo-export:2026-12 registered, 3 rows", "status receiving_data",
-		"publication: manifest 1 published by admin2", "normalization run: focus-2026-12 closed", "charge binding: focus-2026-12-binding for 111122223333"} {
+	for _, step := range []string{"connection: conn-1 registered from setup-1 by admin", "export: AWS Data Exports layout for 2026-11 and 2026-12", "163 rows",
+		"check now: conn-1 requested by admin", "delivery: conn-1 revision 1 of aws:demo-export:2026-11 registered, 101 rows", "delivery: conn-1 revision 1 of aws:demo-export:2026-12 registered, 62 rows",
+		"status receiving_data", "north-aws 111122223333 (AWS) 2026-12 via connection: 62 rows", "north-aws 111122223333 (AWS) 2026-10 via upload",
+		"run focus-2026-12 closed by admin, counted", "charge binding: focus-2026-12-binding for sample-le-north 111122223333 (AWS)"} {
 		if !strings.Contains(string(text), step) {
 			t.Errorf("the steps lack %q: %s", step, text)
 		}
 	}
-	if strings.Contains(string(text), "upload: artifact") || strings.Contains(string(text), `"status":"skip","text":"connection`) {
+	if strings.Contains(string(text), "north-aws 111122223333 (AWS) 2026-12 via upload") || strings.Contains(string(text), `"status":"skip","text":"connection`) {
 		t.Errorf("the load uploaded by hand: %s", text)
 	}
 	read := f.focusRead(admin, "/conn-1")
 	latest, _ := read.body["latest_delivery"].(map[string]any)
 	if read.status != 200 || read.body["status"] != focusconn.StatusReceiving || read.body["last_delivery_at"] == nil || latest == nil ||
-		latest["period"] != "2026-12" || fmt.Sprint(latest["rows"]) != "3" || fmt.Sprint(latest["revision"]) != "1" {
+		latest["period"] != "2026-12" || fmt.Sprint(latest["rows"]) != "62" || fmt.Sprint(latest["revision"]) != "1" {
 		t.Fatalf("connection %s", read.raw)
 	}
 	manifest, err := os.ReadFile(filepath.Join(want.Source, "hb-demo", "demo-export", "metadata", "BILLING_PERIOD=2026-12", "demo-export-Manifest.json"))
-	if err != nil || !strings.Contains(string(manifest), `"rowCount":3`) {
+	if err != nil || !strings.Contains(string(manifest), `"rowCount":62`) {
 		t.Fatalf("manifest %s %v", manifest, err)
 	}
 	artifacts := f.demoConnectionArtifacts()
-	if len(artifacts) != 1 || artifacts[0].Spec.Subject.WorkspaceID != SampleWorkspace || artifacts[0].Spec.StatedRows != 3 ||
-		!slices.Contains(artifacts[0].Spec.Evaluation, intake.EvaluationComputedTotals) || artifacts[0].Spec.ID != latest["artifact"] {
+	if len(artifacts) != 2 {
 		t.Fatalf("artifacts %+v", artifacts)
+	}
+	for _, a := range artifacts {
+		if a.Spec.Subject.WorkspaceID != SampleWorkspace || (a.Spec.StatedRows != 62 && a.Spec.StatedRows != 101) || !slices.Contains(a.Spec.Evaluation, intake.EvaluationComputedTotals) ||
+			a.Spec.StatedRows == 62 && a.Spec.ID != latest["artifact"] {
+			t.Fatalf("artifact %+v", a.Spec)
+		}
 	}
 	if standing, err := f.s.chargeProducer.normal.Standing(SampleWorkspace, "focus-2026-12"); err != nil || standing != normalize.Counted {
 		t.Fatalf("standing %v %v", standing, err)
@@ -85,7 +91,7 @@ func TestDemoLoadDrivesAFocusConnectionEndToEnd(t *testing.T) {
 	if again.status != http.StatusAccepted || again.body["state"] != demoLoadDone {
 		t.Fatalf("a second start %d %s", again.status, again.raw)
 	}
-	if view := f.focusView(t, "conn-1"); view.Seq != seq || len(f.demoConnectionArtifacts()) != 1 || len(f.s.focusConns.store.List(SampleWorkspace, f.s.clock())) != 1 {
+	if view := f.focusView(t, "conn-1"); view.Seq != seq || len(f.demoConnectionArtifacts()) != 2 || len(f.s.focusConns.store.List(SampleWorkspace, f.s.clock())) != 1 {
 		t.Fatalf("a second start changed the connection: %d", view.Seq)
 	}
 }
@@ -104,8 +110,8 @@ func TestDemoLoadUploadsByHandWhenNoReaderCanBeDerived(t *testing.T) {
 	}
 	v := f.demoLoadSettled()
 	text, _ := json.Marshal(v)
-	if v.State != demoLoadDone || !strings.Contains(string(text), `"status":"skip","text":"connection: the derived FOCUS directories next to the data directory cannot be created, or one is a symbolic link, not owned by this user or open to other users; the sample file is uploaded by hand instead"`) ||
-		!strings.Contains(string(text), "upload: artifact") || !strings.Contains(string(text), "charge binding: focus-2026-12-binding for synthetic-account-a") {
+	if v.State != demoLoadDone || !strings.Contains(string(text), `"status":"skip","text":"connection: the derived FOCUS directories next to the data directory cannot be created, or one is a symbolic link, not owned by this user or open to other users; every file is uploaded by hand instead"`) ||
+		!strings.Contains(string(text), "north-aws 111122223333 (AWS) 2026-12 via upload: 62 rows") || !strings.Contains(string(text), "charge binding: focus-2026-12-binding for sample-le-north 111122223333 (AWS)") {
 		t.Fatalf("the load %s", text)
 	}
 	if len(f.demoConnectionArtifacts()) != 0 || len(f.s.focusConns.store.Workspaces()) != 0 {

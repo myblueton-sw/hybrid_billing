@@ -14,6 +14,7 @@ import {
   zeroLabel,
 } from "../../../sources/collected-focus/labels";
 import { money } from "../../../sources/collected-focus/values";
+import { ProviderLabel } from "../../../sources/collected-focus/provider-label";
 import { basisLabel } from "./copy";
 export function SplitId({ id }: { id: string }) {
   const middle = Math.ceil(id.length / 2);
@@ -43,7 +44,7 @@ export function RowIdentity({
           t(l, "Unspecified service", "서비스 미지정", "خدمة غير محدّدة")}
       </strong>
       <small>
-        <bdi dir="ltr">{row.provider}</bdi>
+        <ProviderLabel id={row.provider} isolate />
       </small>
       <dl className="infra-identity">
         <dt className={wide(row.billing_account)}>

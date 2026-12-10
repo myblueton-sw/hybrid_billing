@@ -82,6 +82,7 @@ export type OverviewData = {
   row_count: number;
   amounts: Amount[];
   providers: { provider: string; amounts: Amount[] }[];
+  provider_names?: unknown;
   months: { period: string; amounts: Amount[] }[];
   account_count: number;
   account_matches: number;

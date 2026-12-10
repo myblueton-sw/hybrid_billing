@@ -2,6 +2,7 @@ package demoload
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -11,6 +12,8 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -21,6 +24,9 @@ const (
 	originRefused    = "origin_refused"
 	stepUpRequired   = "reauthentication_required"
 	revisionConflict = "revision_conflict"
+	rateLimited      = "rate_limited"
+	limitedTries     = 30
+	limitedPause     = 100 * time.Millisecond
 	rationale        = "demo data load"
 	maxReply         = 4 << 20
 )
@@ -41,6 +47,14 @@ func (r reply) field(name string) string {
 	return ""
 }
 
+func (r reply) retryAfter() time.Duration {
+	ms, err := strconv.Atoi(fmt.Sprint(r.body["retry_after_ms"]))
+	if err != nil {
+		return limitedPause
+	}
+	return min(max(time.Duration(ms)*time.Millisecond, limitedPause), time.Second)
+}
+
 func (r reply) failure() string {
 	detail := fmt.Sprint(r.Status)
 	if r.Code != "" {
@@ -56,6 +70,8 @@ type api struct {
 	base   *url.URL
 	origin string
 	http   *http.Client
+	pause  func(time.Duration)
+	ctx    context.Context
 }
 
 type user struct {
@@ -70,7 +86,7 @@ func newAPI(base *url.URL, client *http.Client) *api {
 	if client == nil {
 		client = &http.Client{Timeout: 60 * time.Second}
 	}
-	return &api{base: base, http: client}
+	return &api{base: base, http: client, pause: time.Sleep, ctx: context.Background()}
 }
 
 func newID() string {
@@ -82,7 +98,10 @@ func newID() string {
 }
 
 func (a *api) send(jar http.CookieJar, csrf, method, path string, body io.Reader, contentType string) (reply, error) {
-	req, err := http.NewRequest(method, a.base.Scheme+"://"+a.base.Host+path, body)
+	if a.ctx.Err() != nil {
+		return reply{}, context.Cause(a.ctx)
+	}
+	req, err := http.NewRequestWithContext(a.ctx, method, a.base.Scheme+"://"+a.base.Host+path, body)
 	if err != nil {
 		return reply{}, err
 	}
@@ -175,6 +194,8 @@ func (a *api) signIn(workspace string, account demoAccount, origins []string) (*
 	return nil, errors.New("the API refused every loopback console origin; pass -origin with the API's -console-origin value")
 }
 
+func (u *user) short() string { return strings.TrimSuffix(u.login, "@example.invalid") }
+
 func (u *user) get(path string) (reply, error) {
 	return u.api.send(u.jar, u.csrf, http.MethodGet, path, nil, "")
 }
@@ -203,8 +224,14 @@ func (u *user) reauthenticate() error {
 }
 
 func (u *user) read(command, target string, fields map[string]string) (reply, error) {
-	body, _ := json.Marshal(map[string]any{"request_id": newID(), "target_id": target, "body": fields})
-	return u.api.send(u.jar, u.csrf, http.MethodPost, "/api/v1/commands/"+command, bytes.NewReader(body), "application/json")
+	for attempt := 0; ; attempt++ {
+		body, _ := json.Marshal(map[string]any{"request_id": newID(), "target_id": target, "body": fields})
+		got, err := u.api.send(u.jar, u.csrf, http.MethodPost, "/api/v1/commands/"+command, bytes.NewReader(body), "application/json")
+		if err != nil || got.Code != rateLimited || attempt >= limitedTries {
+			return got, err
+		}
+		u.api.pause(got.retryAfter())
+	}
 }
 
 func (u *user) command(command, target string, fields map[string]string, withRationale bool) (reply, error) {
@@ -233,7 +260,7 @@ func (u *user) upload(fields url.Values, file []byte) (reply, error) {
 }
 
 func (u *user) retrying(call func(revision string) (reply, error)) (reply, error) {
-	steppedUp := false
+	steppedUp, limited := false, 0
 	for attempt := 0; ; attempt++ {
 		revision, err := u.revision()
 		if err != nil {
@@ -249,7 +276,10 @@ func (u *user) retrying(call func(revision string) (reply, error)) (reply, error
 				return reply{}, err
 			}
 			steppedUp = true
-		case got.Code == revisionConflict && attempt < 2:
+		case got.Code == revisionConflict && attempt-limited < 2:
+		case got.Code == rateLimited && limited < limitedTries:
+			limited++
+			u.api.pause(got.retryAfter())
 		default:
 			return got, nil
 		}

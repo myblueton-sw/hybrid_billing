@@ -30,6 +30,7 @@ const (
 	focusProviderCap   = 128
 	focusPeriodCap     = 120
 	focusCurrencyCap   = 64
+	focusNameRunes     = 128
 	focusTimezone      = "UTC"
 	focusUnclassified  = "unclassified"
 	focusClassified    = "collected-focus-sample-query-only"
@@ -80,6 +81,7 @@ type focusFact struct {
 	ordinal                                          int
 	month, account, provider, billing, currency      string
 	sub, service, consumedUnit, pricingUnit          *string
+	providerName                                     *string
 	billingStart, billingEnd, chargeStart, chargeEnd string
 	numbers                                          map[string]*big.Int
 }
@@ -286,6 +288,7 @@ func focusFactOf(workspace string, run focusRun, ordinal int, row normalize.OutR
 	}
 	fact := &focusFact{run: run.id, batch: focusBatch(run.id), ordinal: ordinal, month: charged.Format("2006-01"), provider: run.provider, billing: billing, currency: currency,
 		sub: optional("sub_account_id"), service: optional("service_name"), consumedUnit: optional("consumed_unit"), pricingUnit: optional("pricing_unit"),
+		providerName: optional("service_provider_name"),
 		billingStart: billingStart, billingEnd: billingEnd, chargeStart: chargeStart, chargeEnd: chargeEnd, numbers: map[string]*big.Int{}}
 	for _, name := range focusNumbers {
 		text, ok := value(name)

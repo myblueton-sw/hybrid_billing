@@ -7,6 +7,10 @@ import { load, query, ServiceError, type OverviewData } from "./api";
 import { makeBaseline, compatible, type Baseline } from "./model";
 import { t } from "./copy";
 import AccountScope from "./AccountScope";
+import {
+  providerNames,
+  providerOptionText,
+} from "../../../sources/collected-focus/provider-label";
 import SourceInputs, { Totals } from "./SourceInputs";
 import {
   Runs,
@@ -242,7 +246,7 @@ export default function Screen({
                 "كل المزوّدين المصرّح بهم",
               )}
             </option>
-            {<PermittedOptions l={l} current={q.get("provider") ?? ""} listed={data?.options.providers} skip={[]} />}
+            {<PermittedOptions l={l} current={q.get("provider") ?? ""} listed={data?.options.providers} skip={[]} label={(v) => providerOptionText(providerNames(data), v)} />}
           </select>
         </label>
         <label htmlFor="b08-period">

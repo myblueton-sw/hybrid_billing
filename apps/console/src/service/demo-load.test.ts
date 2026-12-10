@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { countedSteps, demoActionAvailable, demoLoadCall, demoLoadPath, parseDemoLoad } from "./demo-load.ts";
+import { countedSteps, demoActionAvailable, demoLoadCall, demoLoadMaxSteps, demoLoadPath, parseDemoLoad } from "./demo-load.ts";
 
 const running = { state: "running", steps: [{ status: "ok", text: "signed in: workspace sample-workspace as admin, admin2 and admin3" }, { status: "skip", text: "attribution activation: plan p stays proposed" }] };
 
@@ -11,9 +11,19 @@ test("a demo load answer is read whole and counts finished steps", () => {
   assert.deepEqual(parseDemoLoad({ state: "idle", steps: [] }), { state: "idle", steps: [] });
 });
 
+test("a full multi-cloud load of 72 steps and a load at the shared limit are read whole", () => {
+  assert.equal(demoLoadMaxSteps, 160);
+  for (const length of [72, demoLoadMaxSteps]) {
+    const steps = Array.from({ length }, (_, i) => ({ status: i === length - 1 ? "done" : "ok", text: `step ${i}` }));
+    const view = parseDemoLoad({ state: "done", steps });
+    assert.equal(view?.steps.length, length);
+    assert.equal(countedSteps(view!), length - 1);
+  }
+});
+
 test("malformed demo load answers are refused whole", () => {
   for (const bad of [null, "done", { state: "paused", steps: [] }, { state: "done" }, { state: "done", steps: [{ status: "ok" }] }, { state: "done", steps: [{ status: "ok", text: "" }] },
-    { state: "done", steps: Array.from({ length: 65 }, () => ({ status: "ok", text: "x" })) }]) {
+    { state: "done", steps: Array.from({ length: 161 }, () => ({ status: "ok", text: "x" })) }]) {
     assert.equal(parseDemoLoad(bad), null, JSON.stringify(bad));
   }
 });

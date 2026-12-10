@@ -613,7 +613,7 @@ These public pages were read on 2026-12-08 for the first version of this step an
   - Selected rows use the blue selection tint, which no longer turns grey on hover.
   - A skeleton follows the loading sentence while the first page loads.
   - Notes under a value in the status and role cells ("Installation administrator") now start on their own line. Before, they ran into the value ("AdministratorInstallation administrator").
-  - The select column is 48px with 8px inline padding.
+  - The select column is 48px. The checkbox hit area fills it, and "You" is centred in it.
 - S04 received cost and usage rows (`sources/pages/source-data/Screen.tsx`, `style.css`), full row table:
   - The module's own header and cell overrides (16px padding, 1,100px minimum width, position-based end alignment) are removed. The table uses the shared header, 40px rows and 8/12 padding.
   - Quantity, Billed and Effective are end-aligned by kind. Amounts are isolated left to right.
@@ -647,7 +647,20 @@ These were run in `apps/console` on `feat/HYB-488-datatable-v2`, on macOS with N
 ### Residuals
 
 - Other tables still use `.table-wrap` markup directly. They move to DataTable module by module in step 7.
-- On M01 narrow cards, a second note in the merged role column still starts with " · " on its own line. This comes from the `live.css` separator rule, which is outside this step's files.
 - S04 module rules keep mono sizes on values, so compact density only removes padding there.
 - No pilot exposes sorting. Sorting is covered by unit and render tests only.
 - ui-designer review of this rebuild and technical-writing review of the Korean and Arabic labels are pending.
+- ui-designer findings 6 and 9 on 290357d7 were deferred by root and are not addressed in this step.
+- The users skeleton assumes the select column on the Users and Membership tabs, because bulk-revoke permission is known only after the first page loads. A user without that permission sees the column disappear once. The select and User columns keep their width on load (48 and 284px at 1440px). The content-sized middle columns still shift by up to 29px.
+
+### Design review corrections (step 4)
+
+The ui-designer review of 290357d7 passed with non-blocking findings. Findings 1 to 5, 7 and 10 were handled in one pass:
+
+1. The pressed density button keeps the interactive tint on hover. Its selector carries `[data-variant]` and covers the Button hover state. Measured hovered: `rgb(232, 241, 251)` background with `rgb(11, 92, 173)` text, for both Standard and Compact.
+2. Users list: notes in non-user cells are block lines with no generated separator, in `bulk.css`. This removes the " · " before a second role note and the blank line that a line break would add after a block period line. It applies at every width. Rendered: "Administrator / No end date / Installation administrator" on three lines, both in the narrowed desktop table and on 390px cards.
+3. The users loading table renders the select column and the same column classes as the loaded table.
+4. Source data below 640px: the loading state shows three card-shaped skeletons inside `.source-mobile`, and the table skeleton is hidden. Measured in EN, KO and AR at 390px: cards `display: grid`, table `display: none`.
+5. Arabic source data at 1440px: the Quantity header and value are both `text-align: end`, and their text runs share the end edge (left edge 457px for both). No change was needed.
+7. Source data hierarchy: the service-name line (`small.source-secondary`) is IBM Plex Sans in `--text-muted`, under the mono account ID. Column headers take only the numeric classes from their kind (`headerKind`), so the Row header no longer takes `cell-id` mono.
+10. The header select-all checkbox is vertically centred, with both centres measured at 859px. In the card layout below 768px, the users `.table-wrap` drops its border, radius and fill and keeps a top divider, as `.row-list` does.

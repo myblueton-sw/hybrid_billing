@@ -4,7 +4,7 @@ import { Button } from "../controls/Button";
 import { Icon } from "../controls/Icon";
 import { lc } from "../list/list-copy";
 import {
-  ariaSort, cellClass, colClass, nextSort, readDensity, sortAllowed, sortRows, writeDensity,
+  ariaSort, cellClass, colClass, headerKind, nextSort, readDensity, sortAllowed, sortRows, writeDensity,
   type CellKind, type Density, type Show, type SortState,
 } from "./data-table-model";
 import "../state-view/state-view.css";
@@ -135,7 +135,7 @@ export function DataTable<R>({
             <tr role="row">
               {select?.header}
               {columns.map((c) => (
-                <th key={c.key} scope="col" role="columnheader" className={cellClass(c.kind, [c.headerClass, (c.sticky ?? c.rowHeader) ? "dt-sticky" : ""].filter(Boolean).join(" "))}
+                <th key={c.key} scope="col" role="columnheader" className={cellClass(headerKind(c.kind), [c.headerClass, (c.sticky ?? c.rowHeader) ? "dt-sticky" : ""].filter(Boolean).join(" "))}
                   data-show={showAttr(c)} aria-sort={sortable(c) ? ariaSort(active, c.key) : undefined}>
                   {sortable(c) ? <SortHeader label={c.header} state={active} column={c.key} onSort={(key) => setSort((s) => nextSort(s, key))} /> : c.header}
                 </th>

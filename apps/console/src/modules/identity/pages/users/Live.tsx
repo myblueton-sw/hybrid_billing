@@ -949,7 +949,7 @@ export default function LiveUsers({ locale: l, view, session, onSignOut, onView,
           {status === "loading" && users.length === 0 && (
             <>
               <p role="status" className="live-meta">{w.loading(l)}</p>
-              <Table l={l} view={view} users={[]} selected="" onOpen={open} sel={sel} serverTime={ctx.clock.server_time} loading />
+              <Table l={l} view={view} users={[]} selected="" onOpen={open} sel={{ ...sel, on: true }} serverTime={ctx.clock.server_time} loading />
             </>
           )}
           {status === "error" && failure && (

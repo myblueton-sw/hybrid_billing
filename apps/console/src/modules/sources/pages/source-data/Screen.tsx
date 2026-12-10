@@ -232,7 +232,7 @@ export default function SourceData({
       cell: (r) => (
         <>
           {value(r, "billing_account_id")}
-          <small>{value(r, "service_name")}</small>
+          <small className="source-secondary">{value(r, "service_name")}</small>
         </>
       ),
     },
@@ -311,15 +311,27 @@ export default function SourceData({
           : ""}
       </div>
       {loading && objectId && (
-        <DataTable<Row>
-          id="source-data-rows"
-          l={l}
-          label={c("Source rows", "명세 행", "صفوف المصدر")}
-          columns={columns}
-          rows={[]}
-          rowKey={(r) => r.ordinal}
-          loading
-        />
+        <>
+          <div className="source-mobile source-mobile-skeleton" aria-hidden="true">
+            {[0, 1, 2].map((i) => (
+              <article key={i}>
+                <span className="skeleton-bar" data-shape="id" />
+                <span className="skeleton-bar" />
+                <span className="skeleton-bar" />
+              </article>
+            ))}
+          </div>
+          <DataTable<Row>
+            id="source-data-rows"
+            l={l}
+            label={c("Source rows", "명세 행", "صفوف المصدر")}
+            className="source-table-skeleton"
+            columns={columns}
+            rows={[]}
+            rowKey={(r) => r.ordinal}
+            loading
+          />
+        </>
       )}
       {isSignedOut(error) && <SignedOut l={l} />}
       {isDenied(error) && <Denied l={l} target={screenLocal(l, screenTitles.S04)} error={error} onRecheck={() => setRetry((v) => v + 1)} />}

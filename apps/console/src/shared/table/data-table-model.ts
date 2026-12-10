@@ -29,6 +29,10 @@ export function cellClass(kind: CellKind = "text", extra?: string): string | und
   return out || undefined;
 }
 
+export function headerKind(kind: CellKind = "text"): CellKind {
+  return kind === "num" || kind === "amount" ? kind : "text";
+}
+
 export function colClass(kind: CellKind = "text", override?: string): string {
   return override ?? kindCol[kind];
 }

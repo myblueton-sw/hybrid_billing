@@ -78,6 +78,7 @@ test("numeric and amount columns are end-aligned with tabular figures, and IDs a
   assert.match(html, /<td role="cell" data-label="Amount" class="cell-num cell-amount" data-show="wide"><bdi dir="ltr" class="dt-ltr">10.50<\/bdi><\/td>/);
   assert.match(html, /<th scope="row" role="rowheader" data-label="ID" class="cell-id dt-sticky">r1<\/th>/);
   assert.match(html, /<col class="col-amount" data-show="wide"\/>/);
+  assert.match(html, /<th scope="col" role="columnheader" class="dt-sticky">ID<\/th>/);
 });
 
 test("density is standard by default, persists per table and falls back when storage fails", () => {

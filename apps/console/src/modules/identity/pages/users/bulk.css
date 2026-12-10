@@ -18,7 +18,7 @@
 }
 [data-security-screen="M01"] th.m01-check,
 [data-security-screen="M01"] td.m01-check {
-  padding-inline: var(--space-8);
+  padding-inline: 0;
   vertical-align: top;
 }
 [data-security-screen="M01"] .m01-hit {
@@ -43,7 +43,8 @@
   }
 }
 [data-security-screen="M01"] .m01-self {
-  display: inline-block;
+  display: block;
+  text-align: center;
   font-size: var(--text-14);
   color: var(--text-muted);
   padding-block-start: var(--space-4);
@@ -950,7 +951,20 @@ dialog.m01-confirm .m01-ink strong {
   flex-basis: 100%;
   margin: 0;
 }
-[data-security-screen="M01"] .live-table td:not(.live-user) > .live-sub:first-child::before {
-  content: "\A";
-  white-space: pre;
+[data-security-screen="M01"] .dt.live-table td:not(.live-user) > .live-sub {
+  display: block;
+}
+[data-security-screen="M01"] .dt.live-table td:not(.live-user) > .live-sub::before {
+  content: none;
+}
+[data-security-screen="M01"] .live-table thead th.m01-check {
+  vertical-align: middle;
+}
+@media (max-width: 767px) {
+  [data-security-screen="M01"] .live-table > .table-wrap {
+    border: 0;
+    border-block-start: 1px solid var(--border-divider);
+    border-radius: 0;
+    background: transparent;
+  }
 }

@@ -150,8 +150,10 @@
   font-size: var(--font-size-meta);
   line-height: var(--line-height-meta);
 }
-.dt-density .button[aria-pressed="true"] {
+.dt-density .button[data-variant][aria-pressed="true"],
+.dt-density .button[data-variant][aria-pressed="true"]:hover:not([aria-disabled="true"]):not([aria-busy="true"]) {
   background: var(--int-fill);
+  border-color: var(--button-border);
   color: var(--int);
 }
 @media (any-pointer: coarse) {

@@ -126,7 +126,7 @@ function ReviewPicker({ l, state, onRetry, value, error, busy, onPick, onOlder }
         <option value="">{c.none(l)}</option>
         {rows.map((r) => <option key={r.review} value={r.review}>{reviewOption(r)}</option>)}
       </select>
-      <p className="service-hint" id="cc-review-pick-hint">{c.reviewPickHint(l)}{list?.truncated && <> {c.reviewsTruncated(l, list.rows.length, list.total)} <Button type="button" onClick={onOlder}>{c.reviewById(l)}</Button></>}</p>
+      <p className="service-hint" id="cc-review-pick-hint">{c.reviewPickHint(l)}{list?.truncated && <> {c.reviewsTruncated(l, list.rows.length, list.total)} <Button type="button" variant="ghost" onClick={onOlder}>{c.reviewById(l)}</Button></>}</p>
     </div>
   );
 }

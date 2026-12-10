@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const foundations = fileURLToPath(new URL("../../../../packages/design-system/styles/", import.meta.url));
 const controls = readFileSync(fileURLToPath(new URL("./controls/controls.css", import.meta.url)), "utf8");
+const tableCss = ["./table/table.css", "./table/data-table.css", "./list/list-pattern.css"].map((path) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8")).join("\n");
 
 function rootTokens(text: string): Map<string, string> {
   const out = new Map<string, string>();
@@ -167,6 +168,14 @@ test("the top bar, interactive fill and control edge values reviewed on 2026-12-
 test("disabled text is exempt under WCAG 1.4.3 and stays visibly distinct from enabled text", () => {
   assert.ok(contrast(colour("--n-text-disabled"), colour("--surface-base")) < 4.5);
   assert.ok(contrast(colour("--n-text-disabled"), colour("--surface-base")) >= 2);
+});
+
+test("selected and hovered table rows draw no label-coloured text, and every table text colour reaches 4.5:1 on the row surfaces", () => {
+  assert.equal(/var\(\s*--text-label\b/.test(tableCss), false);
+  const used = [...new Set([...tableCss.matchAll(/(?:^|[;{\s])color:\s*var\((--[\w-]+)\)/g)].map((m) => m[1]))];
+  assert.ok(used.includes("--text-muted") && used.includes("--text-body"), used.join(","));
+  const rows = ["--surface-active", "--surface-muted", "--int-fill"];
+  assert.deepEqual(below(used.flatMap((fg) => rows.map((bg): [string, string] => [fg, bg])), 4.5), []);
 });
 
 test("the contrast formula matches the WCAG reference points", () => {

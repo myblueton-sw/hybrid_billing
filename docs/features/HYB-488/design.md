@@ -1,10 +1,10 @@
 ---
 type: Design
 title: Console design foundations
-description: Records the HYB-488 console foundation design. It covers the audit of the current token layers, the owner decisions of 2026-12-08, the primitive, semantic and component token architecture, type roles, spacing, z-index, density, contrast, the shell specification, the component list and the step plan with acceptance criteria. Step 1 adds the semantic token layer, a per-category shrink-only guard and a contrast test, with no intended visual change. Step 2 adds the shared Button, Field and StatusBadge primitives and moves the shared pager to them; the console-wide button sweep and the tag and field replacement are step 7. Step 3 replaces the app shell with a one-row header, an account menu, a 240px sidebar with a Navigation toggle below 1024px and a page header with an action row, and records its external references and affected screens.
+description: Records the HYB-488 console foundation design. It covers the audit of the current token layers, the owner decisions of 2026-12-08, the primitive, semantic and component token architecture, type roles, spacing, z-index, density, contrast, the shell specification, the component list and the step plan with acceptance criteria. Step 1 adds the semantic token layer, a per-category shrink-only guard and a contrast test, with no intended visual change. Step 2 adds the shared Button, Field and StatusBadge primitives and moves the shared pager to them; the console-wide button sweep and the tag and field replacement are step 7. Step 3 replaces the app shell with a one-row header, an account menu, a 240px sidebar with a Navigation toggle below 1024px and a page header with an action row, and records its external references and affected screens. Step 4 adds the shared DataTable on the console visual system, with priority columns, a fine-pointer-only compact density and a static skeleton, adopted on the users list and the received cost and usage rows.
 status: draft
 ticket: HYB-488
-updated: 2026-12-08
+updated: 2026-12-10
 tags: [HYB-488, design-system, console]
 sources:
   - resource: ../../../packages/design-system/styles/tokens.css
@@ -26,6 +26,10 @@ sources:
   - resource: ../../../apps/console/src/app/shell.test.tsx
   - resource: ../../../apps/console/src/shared/page-header/PageHeader.tsx
   - resource: ../../../apps/console/THIRD_PARTY_NOTICES.md
+  - resource: ../../../apps/console/src/shared/table/DataTable.tsx
+  - resource: ../../../apps/console/src/shared/table/data-table-model.ts
+  - resource: ../../../apps/console/src/shared/table/data-table.css
+  - resource: ../../../apps/console/src/shared/table/data-table.test.tsx
   - resource: ../../design-system.md
   - resource: ../../../.agents/rules/service-screen-style.md
 ---
@@ -180,7 +184,7 @@ Status pairs always carry text next to the colour; colour never carries state al
 The following contrast decisions and changes apply:
 
 - Success foreground: the archive pair is 4.44:1, which fails for 12px/600 badge text. `--status-success-fg` is therefore `#276b44`, which gives 5.64:1 on the success background and 6.42:1 on white. No current rule reads the token. The rendered change arrives with StatusBadge in step 2 and is listed there.
-- Label on the active surface is 4.35:1. Labels do not sit on selected rows today. Step 4 keeps label-coloured text off `--surface-active` or switches it to `--text-muted`.
+- Label on the active surface was 4.35:1 under the archive values. Under the 2026-12-08 visual system `--text-label` and `--text-muted` are both `#4b5560` and `--surface-active` is `#eef2f5` (6.74:1), but table rules still never read `--text-label`. Since step 4, `contrast.test.ts` asserts that `table.css`, `data-table.css` and `list-pattern.css` never read `--text-label`, and that every text colour those files draw reaches 4.5:1 on `--surface-active`, `--surface-muted` (hover) and `--int-fill` (selected).
 - Focus on fill: the ring on the navy fill is 1.66:1. Buttons keep the 2px `--focus-offset`, so the ring is drawn on the page surface outside the button, where it reaches 7.01:1 on white. Step 2 asserts that no fill component uses a zero or negative offset. A `--focus-ring-on-fill` token is planned for focus drawn inside a fill and for dark mode. It is added with dark mode, or earlier if a component needs an inset ring.
 
 ## Type roles
@@ -569,3 +573,94 @@ The ui-designer review of the first visual-system commit found two blocking amou
 - Drawer: utility rows (My work, Help, language) use the group-header anatomy with the chevron at inline-end; their menu entries use the child anatomy.
 - Pre-launch notice: one 32 px line with an ellipsis and a "Details" disclosure when clipped. Demo alert: 40 px. "Related work" moved into the page-header action area as a disclosure menu (`app/RelatedWork.tsx`) that closes on Escape or an outside pointer.
 - Residuals: the breadcrumb baseline, title-to-description (4 px) and description-to-tabs (16 px) spacing live in `shared/page-header/page-header.css` and are handed to the shared-files owner. Below 768 px the related-work button sits between the title and the description because the page header stacks its action row there.
+
+## Step 4: DataTable, list and skeleton
+
+Step 4 was first written on `feat/HYB-488-datatable` against the archive look. That branch was not merged. It is rebuilt here on the 2026-12-08 visual system and the table polish of PR #901. The component structure is unchanged, and the styles now reuse the shared table rules.
+
+### External reference evidence
+
+These public pages were read on 2026-12-08 for the first version of this step and were not fetched again for the rebuild. "Fact" is what the page states. "Adopted" and "rejected" are our reading. None was tested with our users, and no third-party asset, code or dependency is taken.
+
+| Source | Fact | Adopted | Rejected, and why |
+| --- | --- | --- | --- |
+| W3C WAI-ARIA APG, [sortable table example](https://www.w3.org/WAI/ARIA/apg/patterns/table/examples/sortable-table/) | A `button` in the header cell sorts the column. `aria-sort` is set only on the sorted column. The direction mark is `aria-hidden`. | The header button, `aria-sort` on the sorted column only, and an `aria-hidden` icon. | Unicode arrows: the supplied `chevron-down.svg` is used instead, turned for ascending. |
+| IBM Carbon, [data table usage](https://carbondesignsystem.com/components/data-table/usage/) | Several row heights, with 40px the default. Sorting has unsorted, ascending and descending states. A batch action bar appears when rows are selected. Skeletons are preferred to spinners. | Three sort states, the third returning to the source order. The bulk bar only with a selection. A static skeleton. | More than two row heights: no stated need. |
+| GOV.UK Design System, [table](https://design-system.service.gov.uk/components/table/) | Numbers being compared are right-aligned, with numeric header and cell classes. | End-aligned numeric headers and cells, which mirror in Arabic. | Smaller text on small screens: priority columns and horizontal scroll are used instead. |
+| GitHub Primer, [DataTable](https://primer.style/product/components/data-table/) | Condensed and normal densities. Numeric columns are end-aligned. The identifying column is marked as the row header. | A declared row header (`rowHeader`), which is also the sticky column. | Always having a sorted column: the paged pilots keep the server order. |
+| Cloudscape Design System (the visual-system reference above), table component | Tables sit in a container with a distinct header row and scroll sideways for wide content. | The container shape, header fill and horizontal scroll that the visual system already gives `.table-wrap`. | Vendor code, icons and preference panels. |
+
+### Components
+
+- `shared/table/DataTable.tsx`, with pure logic in `data-table-model.ts` and styles in `data-table.css`.
+  - It renders `.table-wrap` around a `.data-table`. The 8px container, hairline border, horizontal scroll, thin scrollbar and edge fade from PR #901 (`table.css`, `visual.css`) therefore apply unchanged. `data-table.css` holds only what is specific to the component: priority columns, compact density, the selected-row and sticky-column surfaces, the sort button, the bulk bar, the density switch, the scroll hint and the count line. It does not redeclare the header, cell, border or radius rules.
+  - Typed columns declare a key, header, row-list label, kind (`text`, `num`, `amount`, `id`, `date`), optional width class, priority (`show`: `always`, `wide` or `narrow`), row-header or sticky flag and an optional compare function.
+  - Kinds map to the shared cell classes. `num` and `amount` are end-aligned with tabular figures and do not wrap. `date` is tabular and does not wrap. `id` is mono. Amount cells are wrapped in a left-to-right isolate (`.dt-ltr`), so money reads left to right in Arabic and stays end-aligned. Amounts stay the exact strings the service returned, with the ISO currency beside each value. `compareDecimal` compares decimal strings without floating point.
+  - Sorting is offered only when the caller sets `complete` and the column has a compare function. The cycle is ascending, descending, then the source order. The sort is stable.
+  - Priority columns: below an 880px container, `wide` cells are hidden, and from 880px `narrow` cells are hidden. The rules only hide cells and never set a display value, so module layouts that turn cells into blocks keep working.
+  - When the table is wider than its region, the region becomes a focusable named `region` with the visible hint "Scroll sideways to see every column.", and the row header (and the select column) stick at inline-start with a divider.
+  - Selected rows (`isSelected`) take `--int-fill`, the visual-system selection tint, and keep it while hovered. Sticky cells repeat the base, hover and selection surfaces.
+  - Compact density: the switch is a pair of pressed-state buttons, "Standard" and "Compact". The pressed one has the interactive tint. The compact rule (`--density-row-h`, 4px block padding, `--density-font-size`) is inside `@media (pointer: fine) and (not (any-pointer: coarse))`, and the switch is hidden under any coarse pointer. The rule has `:where()` specificity, so module rules that restyle cells for narrow screens still win. The choice is stored per table under `hb.table-density.<table id>` in `localStorage`.
+  - Skeleton: with `loading` and no rows, the body is a static `aria-hidden` set of bars shaped by kind, with `aria-busy` on the table. The bars (`.skeleton-bar`) share the existing StateView skeleton rule in `state-view.css`, which now uses `--status-neutral-bg` and the small radius. There is no animation or transition.
+- Labels (Korean and Arabic drafts need terminology review): "Row spacing", "Standard", "Compact", "Scroll sideways to see every column.", "{n} selected", "Actions for selected rows", "{n} shown; more may exist", "{n} shown; end of list", "No items shown."
+- Contrast: no table stylesheet reads `--text-label`. `contrast.test.ts` asserts this and that every text colour drawn by `table.css`, `data-table.css` and `list-pattern.css` reaches 4.5:1 on `--surface-active`, `--surface-muted` and `--int-fill`.
+
+### Visual changes
+
+- M01 users list (`identity/pages/users/Live.tsx`, `bulk.css`), all tabs:
+  - The table renders through DataTable. Priority columns replace the `m01-l` and `m01-m` container rules. The merged "Role and period" column is `narrow`, and the columns it replaces are `wide`.
+  - The density switch appears above the table.
+  - Selected rows use the blue selection tint, which no longer turns grey on hover.
+  - A skeleton follows the loading sentence while the first page loads.
+  - Notes under a value in the status and role cells ("Installation administrator") now start on their own line. Before, they ran into the value ("AdministratorInstallation administrator").
+  - The select column is 48px. The checkbox hit area fills it, and "You" is centred in it.
+- S04 received cost and usage rows (`sources/pages/source-data/Screen.tsx`, `style.css`), full row table:
+  - The module's own header and cell overrides (16px padding, 1,100px minimum width, position-based end alignment) are removed. The table uses the shared header, 40px rows and 8/12 padding.
+  - Quantity, Billed and Effective are end-aligned by kind. Amounts are isolated left to right.
+  - All six columns are declared `always`. The narrow view of this data is the existing mobile row cards. The table keeps every column and scrolls sideways with a sticky row number, a scroll hint and the edge fade.
+  - The density switch and a loading skeleton are added.
+- `table.css`: the sticky header reads `--z-raised` and `.cell-id` reads `--font-mono`. These resolve to the previous values.
+
+### Affected screens
+
+These are marked for renewed owner review under `screen-review.md`: M01 users list (Users, Invitations and Membership tabs) and S04 local inspection (full row table and loading state). Neither is FIX'd. Other tables are not migrated in this step.
+
+### Verification (step 4)
+
+These were run in `apps/console` on `feat/HYB-488-datatable-v2`, on macOS with Node 25:
+
+- `npx tsc --noEmit`: PASS.
+- `npm test`: PASS, 0 failures. It includes `shared/table/data-table.test.tsx`, which covers the sort cycle, stability, exact decimals, sort only for complete data, numeric classes and the money isolate, density persistence and fallback, the fine-pointer media guard, the static skeleton, the absence of `--surface-active` in the component styles, the shared wrapper classes, count wording, the bulk bar and the users priority columns.
+- `npm run build`: PASS.
+- Rendered check: Vite with headless Chromium (Playwright 1.59), EN, KO and AR at 1440 and 390px.
+  - S04 used Playwright route stubs for the local source service (60 synthetic rows).
+  - M01 used a local `hb-api` with `--seed sample`, signed in with a synthetic sample account.
+  - S04 at 1440px: the table fit its region (1,084px) with no sideways scroll. The 8px radius and container border came from `.table-wrap`. Amount cells were `text-align: end`, tabular and `direction: ltr`. Compact made the two-line rows 57 to 49px (Arabic 63 to 51px).
+  - S04 at 390px: the table (907px, Arabic 972px) scrolled inside its region with the hint, a sticky row column and the edge fade, mirrored in Arabic. The page did not scroll sideways.
+  - S04 loading: the skeleton showed six cells per row with no animation.
+  - Emulated touch pointer with a stored compact choice: the rows kept standard height and the switch was hidden.
+  - M01 at 1440px: only the wide columns showed above 880px. The selected row was `rgb(232, 241, 251)` both hovered and not hovered. Muted notes on it were `#4b5560` (6.65:1).
+  - M01 at 390px: the card layout showed only the narrow "Role and period" column.
+  - No page errors were seen.
+- Not verified: real coarse-pointer devices, screen readers, keyboard sorting in a browser (no pilot exposes sort), other screens, ui-designer review of this rebuild, and owner screen acceptance.
+
+### Residuals
+
+- Other tables still use `.table-wrap` markup directly. They move to DataTable module by module in step 7.
+- S04 module rules keep mono sizes on values, so compact density only removes padding there.
+- No pilot exposes sorting. Sorting is covered by unit and render tests only.
+- ui-designer review of this rebuild and technical-writing review of the Korean and Arabic labels are pending.
+- ui-designer findings 6 and 9 on 290357d7 were deferred by root and are not addressed in this step.
+- The users skeleton assumes the select column on the Users and Membership tabs, because bulk-revoke permission is known only after the first page loads. A user without that permission sees the column disappear once. The select and User columns keep their width on load (48 and 284px at 1440px). The content-sized middle columns still shift by up to 29px.
+
+### Design review corrections (step 4)
+
+The ui-designer review of 290357d7 passed with non-blocking findings. Findings 1 to 5, 7 and 10 were handled in one pass:
+
+1. The pressed density button keeps the interactive tint on hover. Its selector carries `[data-variant]` and covers the Button hover state. Measured hovered: `rgb(232, 241, 251)` background with `rgb(11, 92, 173)` text, for both Standard and Compact.
+2. Users list: notes in non-user cells are block lines with no generated separator, in `bulk.css`. This removes the " · " before a second role note and the blank line that a line break would add after a block period line. It applies at every width. Rendered: "Administrator / No end date / Installation administrator" on three lines, both in the narrowed desktop table and on 390px cards.
+3. The users loading table renders the select column and the same column classes as the loaded table.
+4. Source data below 640px: the loading state shows three card-shaped skeletons inside `.source-mobile`, and the table skeleton is hidden. Measured in EN, KO and AR at 390px: cards `display: grid`, table `display: none`.
+5. Arabic source data at 1440px: the Quantity header and value are both `text-align: end`, and their text runs share the end edge (left edge 457px for both). No change was needed.
+7. Source data hierarchy: the service-name line (`small.source-secondary`) is IBM Plex Sans in `--text-muted`, under the mono account ID. Column headers take only the numeric classes from their kind (`headerKind`), so the Row header no longer takes `cell-id` mono.
+10. The header select-all checkbox is vertically centred, with both centres measured at 859px. In the card layout below 768px, the users `.table-wrap` drops its border, radius and fill and keeps a top divider, as `.row-list` does.

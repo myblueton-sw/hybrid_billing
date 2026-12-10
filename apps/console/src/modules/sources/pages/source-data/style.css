@@ -59,27 +59,24 @@
 .source-release-list span {
   color: var(--text-body);
 }
-.source-data .planning-table {
-  overflow: auto;
-}
-.source-data table {
-  min-inline-size: 1100px;
-}
-.source-data .planning-table td,
-.source-data .planning-table tbody th {
-  font-size: var(--font-size-body);
-  padding: var(--space-16);
-  vertical-align: top;
-}
 .source-data td small {
   display: block;
   margin-block-start: var(--space-8);
 }
-.source-data .planning-table thead th {
-  font-size: var(--text-13);
-  background: var(--surface-table-head);
-  color: var(--text-body);
-  padding: var(--space-12) var(--space-16);
+.source-data col.source-col-row {
+  inline-size: 8ch;
+}
+.source-data col.source-col-account {
+  inline-size: 26ch;
+}
+.source-data col.source-col-interval {
+  inline-size: 22ch;
+}
+.source-data col.source-col-quantity {
+  inline-size: 16ch;
+}
+.source-data col.source-col-amount {
+  inline-size: 18ch;
 }
 .source-data summary {
   margin-block-end: var(--space-12);
@@ -147,18 +144,22 @@
   font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
 }
-.source-data .planning-table thead th {
-  font-weight: var(--weight-regular);
-}
-.source-data .planning-table th:nth-child(n + 4),
-.source-data .planning-table td:nth-child(n + 4) {
-  text-align: end;
-}
-.source-data .planning-table tbody tr:hover th {
-  background: var(--surface-table-head);
-}
 .source-pagination {
   justify-content: end;
   gap: var(--space-24);
 }
 html[dir="rtl"] .source-data .source-date { text-align: right; }
+.source-data td small.source-secondary,
+.source-data td small.source-secondary bdi {
+  font-family: var(--font-body);
+  color: var(--text-muted);
+}
+.source-mobile-skeleton article {
+  display: grid;
+  gap: var(--space-8);
+}
+@media (max-width: 639px) {
+  .source-data .source-table-skeleton {
+    display: none;
+  }
+}

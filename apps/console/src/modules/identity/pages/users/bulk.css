@@ -8,9 +8,6 @@
   container-name: m01list;
   min-inline-size: 0;
 }
-[data-security-screen="M01"] .live-table .m01-col-check {
-  inline-size: 56px;
-}
 [data-security-screen="M01"] .live-table[data-check="true"] .live-col-user {
   inline-size: 26%;
 }
@@ -21,7 +18,7 @@
 }
 [data-security-screen="M01"] th.m01-check,
 [data-security-screen="M01"] td.m01-check {
-  padding-inline: var(--space-4);
+  padding-inline: 0;
   vertical-align: top;
 }
 [data-security-screen="M01"] .m01-hit {
@@ -46,7 +43,8 @@
   }
 }
 [data-security-screen="M01"] .m01-self {
-  display: inline-block;
+  display: block;
+  text-align: center;
   font-size: var(--text-14);
   color: var(--text-muted);
   padding-block-start: var(--space-4);
@@ -84,25 +82,10 @@ html[dir="rtl"] dialog.m01-confirm bdi.m01-part:not([dir="ltr"]) {
   color: var(--text-body);
   white-space: nowrap;
 }
-[data-security-screen="M01"] col.m01-m,
-[data-security-screen="M01"] .live-table th.m01-m,
-[data-security-screen="M01"] .live-table td.m01-m,
 [data-security-screen="M01"] .live-table td .live-sub.m01-fold {
   display: none;
 }
 @container m01list (max-width: 879px) {
-  [data-security-screen="M01"] col.m01-l,
-  [data-security-screen="M01"] .live-table th.m01-l,
-  [data-security-screen="M01"] .live-table td.m01-l {
-    display: none;
-  }
-  [data-security-screen="M01"] .live-table th.m01-m,
-  [data-security-screen="M01"] .live-table td.m01-m {
-    display: table-cell;
-  }
-  [data-security-screen="M01"] col.m01-m {
-    display: table-column;
-  }
   [data-security-screen="M01"] .live-table td .live-sub.m01-fold {
     display: block;
   }
@@ -967,4 +950,21 @@ dialog.m01-confirm .m01-ink strong {
 [data-security-screen="M01"] .live-heading .m01-listmeta {
   flex-basis: 100%;
   margin: 0;
+}
+[data-security-screen="M01"] .dt.live-table td:not(.live-user) > .live-sub {
+  display: block;
+}
+[data-security-screen="M01"] .dt.live-table td:not(.live-user) > .live-sub::before {
+  content: none;
+}
+[data-security-screen="M01"] .live-table thead th.m01-check {
+  vertical-align: middle;
+}
+@media (max-width: 767px) {
+  [data-security-screen="M01"] .live-table > .table-wrap {
+    border: 0;
+    border-block-start: 1px solid var(--border-divider);
+    border-radius: 0;
+    background: transparent;
+  }
 }

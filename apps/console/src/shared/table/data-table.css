@@ -1,0 +1,178 @@
+.dt {
+  --dt-select-w: 48px;
+  container-type: inline-size;
+  container-name: dt;
+  min-inline-size: 0;
+}
+.dt-scroll:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.dt-table {
+  inline-size: 100%;
+}
+.dt-table thead th.cell-num {
+  text-align: end;
+}
+.dt-table col.dt-col-select {
+  inline-size: var(--dt-select-w);
+}
+.dt-table :is(.cell-date, .cell-amount) {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dt-ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+@container dt (min-width: 880px) {
+  .dt .dt-table [data-show="narrow"] {
+    display: none;
+  }
+}
+@container dt (max-width: 879px) {
+  .dt .dt-table [data-show="wide"] {
+    display: none;
+  }
+}
+@media (pointer: fine) and (not (any-pointer: coarse)) {
+  :where(.dt[data-density="compact"]) .dt-table :is(td, tbody th) {
+    height: var(--density-row-h);
+    padding-block: var(--space-4);
+    font-size: var(--density-font-size);
+    line-height: var(--density-line-height);
+  }
+}
+.dt .dt-table tbody tr.dt-selected > :is(td, th) {
+  background: var(--int-fill);
+}
+.dt[data-overflow="true"] .dt-table .dt-sticky,
+.dt[data-overflow="true"] .dt-table[data-select] > :is(thead, tbody) > tr > :first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: var(--z-raised);
+}
+.dt[data-overflow="true"] .dt-table .dt-sticky {
+  border-inline-end: 1px solid var(--border-divider);
+}
+.dt[data-overflow="true"] .dt-table[data-select] .dt-sticky {
+  inset-inline-start: var(--dt-select-w);
+}
+.dt[data-overflow="true"] .dt-table thead :is(.dt-sticky, :first-child) {
+  z-index: var(--z-sticky);
+}
+.dt[data-overflow="true"] .dt-table tbody .dt-sticky,
+.dt[data-overflow="true"] .dt-table[data-select] tbody > tr > :first-child {
+  background: var(--surface-base);
+}
+.dt[data-overflow="true"] .dt-table tbody tr:hover > .dt-sticky,
+.dt[data-overflow="true"] .dt-table[data-select] tbody > tr:hover > :first-child {
+  background: var(--surface-muted);
+}
+.dt[data-overflow="true"] .dt-table tbody tr.dt-selected > .dt-sticky,
+.dt[data-overflow="true"] .dt-table[data-select] tbody > tr.dt-selected > :first-child {
+  background: var(--int-fill);
+}
+.dt-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  inline-size: 100%;
+  min-block-size: var(--space-24);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--weight-strong);
+  text-align: start;
+  cursor: pointer;
+}
+.cell-num > .dt-sort {
+  justify-content: end;
+  text-align: end;
+}
+.dt-sort:hover {
+  color: var(--text-body);
+}
+.dt-sort:hover .dt-sort-label {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.dt-sort:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.dt-sort-icon {
+  inline-size: 16px;
+  block-size: 16px;
+}
+.dt-sort[data-sorted="ascending"] .dt-sort-icon {
+  transform: rotate(180deg);
+}
+.dt-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12) var(--space-24);
+  margin-block: 0 var(--space-12);
+}
+.dt-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12) var(--space-16);
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-md);
+  background: var(--int-fill);
+  color: var(--text-body);
+}
+.dt-bulk-count {
+  margin: 0;
+  font-weight: var(--weight-strong);
+}
+.dt-bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+.dt-density {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-inline-start: auto;
+}
+.dt-density-label {
+  margin-inline-end: var(--space-8);
+  color: var(--text-muted);
+  font-size: var(--font-size-meta);
+  line-height: var(--line-height-meta);
+}
+.dt-density .button[data-variant][aria-pressed="true"],
+.dt-density .button[data-variant][aria-pressed="true"]:hover:not([aria-disabled="true"]):not([aria-busy="true"]) {
+  background: var(--int-fill);
+  border-color: var(--button-border);
+  color: var(--int);
+}
+@media (any-pointer: coarse) {
+  .dt {
+    --dt-select-w: 56px;
+  }
+  .dt-density {
+    display: none;
+  }
+}
+.dt-scroll-hint,
+.dt-count {
+  color: var(--text-muted);
+  font-size: var(--font-size-meta);
+  line-height: var(--line-height-meta);
+}
+.dt-scroll-hint {
+  margin-block: 0 var(--space-8);
+}
+.dt-count {
+  margin-block: var(--space-12) 0;
+}

@@ -23,7 +23,7 @@
 .work-domain p {
   margin: 0 0 var(--space-16);
 }
-.work-domain :is(button, input, select, textarea) {
+.work-domain :is(button:where(:not(.button)), input, select, textarea) {
   font: inherit;
   font-size: var(--font-size-body);
   color: var(--text-body);

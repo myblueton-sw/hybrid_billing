@@ -1,7 +1,7 @@
 ---
 type: Design
 title: Console design foundations
-description: Records the HYB-488 console foundation design. It covers the audit of the current token layers, the owner decisions of 2026-12-08, the primitive, semantic and component token architecture, type roles, spacing, z-index, density, contrast, the shell specification, the component list and the step plan with acceptance criteria. Step 1 adds the semantic token layer, a per-category shrink-only guard and a contrast test, with no intended visual change. Step 2 adds the shared Button, Field and StatusBadge primitives and moves the shared pager to them; the console-wide button sweep and the tag and field replacement are step 7. Step 3 replaces the app shell with a one-row header, an account menu, a 240px sidebar with a Navigation toggle below 1024px and a page header with an action row, and records its external references and affected screens. Step 4 adds the shared DataTable on the console visual system, with priority columns, a fine-pointer-only compact density and a static skeleton, adopted on the users list and the received cost and usage rows. Step 5 adds one shared Dialog and one shared Toast, moves nine dialogs to the Dialog, and adds one-sentence empty, loading and error patterns to StateView. Step 6 replaces the KPI strip, the unused stats block and the unused money-summary layout with one KpiTile and KpiGroup on the console visual system and moves the operations overview, closing management and VM history summaries to it.
+description: Records the HYB-488 console foundation design. It covers the audit of the current token layers, the owner decisions of 2026-12-08, the primitive, semantic and component token architecture, type roles, spacing, z-index, density, contrast, the shell specification, the component list and the step plan with acceptance criteria. Step 1 adds the semantic token layer, a per-category shrink-only guard and a contrast test, with no intended visual change. Step 2 adds the shared Button, Field and StatusBadge primitives and moves the shared pager to them; the console-wide button sweep and the tag and field replacement are step 7. Step 3 replaces the app shell with a one-row header, an account menu, a 240px sidebar with a Navigation toggle below 1024px and a page header with an action row, and records its external references and affected screens. Step 4 adds the shared DataTable on the console visual system, with priority columns, a fine-pointer-only compact density and a static skeleton, adopted on the users list and the received cost and usage rows. Step 5 adds one shared Dialog and one shared Toast, moves nine dialogs to the Dialog, and adds one-sentence empty, loading and error patterns to StateView. Step 6 replaces the KPI strip, the unused stats block and the unused money-summary layout with one KpiTile and KpiGroup on the console visual system and moves the operations overview, closing management and VM history summaries to it. Step 7 moves every module onto the semantic tokens and the shared Button and StatusBadge in three reviewed groups, empties the style-token debt baseline and adds print styles.
 status: draft
 ticket: HYB-488
 updated: 2026-12-10
@@ -886,3 +886,46 @@ Second correction pass, after the re-review of a1abee83 found the scroll cut at 
 - Threshold: shrinking tiles, the scrolling figure and the 20/28 overview money now apply below a 768px viewport instead of below a 480px container. A container query could not be used for this: at 1440px the single money tile shares its row with the scope facts in a 560px group, so a container threshold of 640px also shrank and scrolled desktop amounts. Currency and amount still wrap apart only below a 480px group.
 - Check, after rebasing onto the step 5 merge (e7cfa03a): `npx tsc --noEmit` PASS; `npm test` PASS, 2,188 tests, 2,183 pass, 0 fail, 5 skipped; `npm run build` PASS. Stress in EN, KO and AR at 1440, 1024, 768, 640, 560, 390 and 320px: no horizontal page overflow at any width; at 1440, 1024 and 768px the amount is 24/32 on one line in its tile with no scrolling; at 640 and 560px it is 20/28 and fits; at 390 and 320px the long figure scrolls, is a focusable region with the hint line, starts with the 32px fade (`--kpi-fade-end`) and ends with none when scrolled to the end, and focus draws a 2px solid ring on the tile. U01 and U02 at 1440 and 390px are unchanged from the first pass.
 - Not verified: the scrollbar itself. Headless Chromium hides scrollbars (measured scrollbar height 0), and with macOS overlay scrollbars it may show only while scrolling; the fade and the hint line are the cues that were verified.
+
+## Step 7: per-module application
+
+Step 7 moved every console module onto the semantic vocabulary and the shared controls in three presentation-only groups, each reviewed independently and merged separately. The style-token debt baseline (`apps/console/src/shared/style-token-baseline.ts`) is now empty.
+
+| Group | Pull request | Debt removed | Buttons on the shared Button |
+|---|---|---|---|
+| sources, onboarding, operations, planning, service, app, shared stylesheets | #905 | about 266 (`shared/styles.css` 84, `app/entry.css` 46, sources 36, onboarding 38, operations 12, small shared files about 50) | about 183 |
+| calculation, history, issuance, pricing | #906 | 188 | 203 |
+| identity, organizations, administration | #907 | 196 | about 517 |
+
+### Rules applied
+
+- Token swaps use names that resolve to the same value under `visual.css`; the only intended computed change is every module `h2` moving to the section role (16/24).
+- Native `disabled` became `blocked` (or `busy` where it meant in progress) with the same expression. Buttons that had only `aria-disabled` moved to `blocked` only where their handler already returned on the same condition. Untyped buttons inside forms received an explicit `type="submit"`. Reviews paired every button tag before and after per file and found no handler, payload, command, permission or enablement change.
+- Charge capture "Read review" (`Capture.tsx`), two `requeryBlock` buttons in sources and operations, the sign-in submits, and two onboarding buttons with unguarded clicks stay native, because the shared Button would change what they do.
+- Generic element rules that overrode the shared Button (`.work-domain` controls, identity `security.css`, result-authority) now select `button:where(:not(.button))`.
+- The shared Button now announces a passed `aria-busy` without blocking the click (`controls-render.test.tsx`).
+- Status tags in sources, organizations and administration render as neutral StatusBadges; the billing group had none.
+- `shared/print.css` adds one print block: shell chrome, toolbars and pagers hidden, content full width, table scrollers unclipped with repeated headers, amounts and LTR-marked `bdi` printed left to right, external planning links printed with their URL.
+
+### Visual changes for renewed owner review
+
+- Module section headings are 16/24 everywhere (previously 14, 18, 20 or 24 depending on the screen).
+- Secondary button labels are weight 600; busy buttons are no longer greyed out; blocked buttons stay focusable with the shared blocked style; link-style row buttons take the ghost hover.
+- Approval inbox, claim history and credits request-table rows are about 2px taller.
+- State tags on O02, O03, P01 to P05 and the sources tags are filled neutral badges with a dot.
+- Fields moved to Field (vm-history forms, imports upload) show the hint above the control and errors start with "Error:".
+- The home and closing title-to-description gap is 4px tighter; M01 "Open jobs" loses its underline.
+
+### Verification (step 7)
+
+- Per group: `npx tsc --noEmit`, `npm test` and `npm run build` passed on the merged revision. After #907 on main (9c78064a): 2,189 tests, 2,184 pass, 0 fail, 5 skipped; build passes.
+- Before and after renders in EN, KO and AR at 1440 and 390px: 10 screens for sources-shared, 18 screens or tabs for billing, 14 screens for identity-org-admin. There were no page errors and no horizontal page overflow. The billing renders were pixel-identical on 11 screens, apart from the label weight elsewhere.
+- Not verified: dialogs, wizard steps and command flows beyond the default tabs; the work-group primary buttons after the `.work-domain` fix (checked by selector specificity only); screen readers and coarse pointers; owner screen acceptance.
+
+### Residuals
+
+- Field markup is not migrated in most modules (about 125 identity, organization and administration blocks and about 71 billing labels), because it reorders label, hint, error and control and needs per-field review.
+- `ButtonVariant` lacks the `link` variant that `controls.css` already styles; about 60 identity/organization and many sources link-style, row, tab and chip buttons stay native until it exists.
+- Blocked approval and four-eyes actions still have no stated reason; the copy needs a terminology decision.
+- Hash-route evidence links do not print a URL.
+- Korean and Arabic copy added in steps 4 to 7 needs technical-writing review.

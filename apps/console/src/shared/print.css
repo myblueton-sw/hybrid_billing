@@ -63,7 +63,7 @@
   :is(th, td) {
     position: static !important;
   }
-  :is(.amount, .amount-value, .amount-figure, bdi, .dt-ltr) {
+  :is(.amount, .amount-value, .amount-figure, bdi[dir="ltr"], .dt-ltr) {
     direction: ltr;
     unicode-bidi: isolate;
     white-space: nowrap;

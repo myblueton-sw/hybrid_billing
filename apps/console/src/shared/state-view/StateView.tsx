@@ -39,6 +39,7 @@ export function StateView({ l, evidence, actions = [], axis, fromAction = false,
         {axis && <span className="state-view-axis">{axis}</span>}
         {text.tag && <span className="state-view-tag" data-tag={text.tagKind}>{text.tagKind === "code" ? <bdi dir="ltr">{text.tag}</bdi> : text.tag}</span>}
       </div>
+      {text.sentence && <p className="state-view-sentence">{text.sentence}</p>}
       {evidence.kind === "loading" && (
         <div className="state-view-skeleton" aria-hidden="true">
           <span />

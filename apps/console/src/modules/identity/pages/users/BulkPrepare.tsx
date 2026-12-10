@@ -13,6 +13,8 @@ import { Emph, PeriodCell } from "./RolePeriod";
 import { At, Stamp } from "./Stamp";
 import { m } from "./match-copy";
 import { emptyFilter, type Fixed } from "./match-model";
+import { Dialog } from "../../../../shared/dialog/Dialog";
+import { closeDialog } from "../../../../shared/dialog/dialog-focus";
 import { FixedChips, FixedFacts, fillAll } from "./Matching";
 
 export type Prepared = { detail: BulkDetail; targets: Paged<BulkTarget> | null };
@@ -136,8 +138,6 @@ export function ConfirmDialog({ l, api, prepared, revision, defaultReason, onClo
   const tried = useRef<Attempt>(attempt());
   const job = prepared.detail.job;
   useEffect(() => {
-    const d = dialog.current;
-    if (d && !d.open && typeof d.showModal === "function") d.showModal();
     heading.current?.focus();
   }, []);
   const submit = async (e: FormEvent) => {
@@ -152,7 +152,7 @@ export function ConfirmDialog({ l, api, prepared, revision, defaultReason, onClo
     setBusy(true);
     try {
       const out = await api.command("bulk_revocation.execute", job.id, revision, reason, { digest: job.digest }, tried.current);
-      dialog.current?.close();
+      closeDialog(dialog.current);
       onAccepted(out.job_id || job.id);
     } catch (err) {
       setError(err);
@@ -163,11 +163,15 @@ export function ConfirmDialog({ l, api, prepared, revision, defaultReason, onClo
   };
   const final = error instanceof AdminError && ["stage", "invalid", "refused", "conflict", "stale", "denied"].includes(error.failure);
   const describe = (lc: Locale, e: unknown) => (e instanceof AdminError && e.failure === "refused" ? { title: b.refused(lc), body: b.blocked(lc) } : commandFailure(lc, e));
-  const close = () => { if (busy) return; dialog.current?.close(); if (final) onReload(); onClose(); };
+  const close = () => { if (busy) return; closeDialog(dialog.current); if (final) onReload(); onClose(); };
   return (
-    <dialog className="m01-confirm" ref={dialog} aria-labelledby="m01-confirm-title" onCancel={(e) => { e.preventDefault(); close(); }}>
-      <form onSubmit={submit} noValidate>
-        <h2 id="m01-confirm-title" tabIndex={-1} ref={heading}>{b.confirmTitle(l)}</h2>
+    <Dialog l={l} dialogRef={dialog} className="m01-confirm" size="large" titleId="m01-confirm-title" titleRef={heading} title={b.confirmTitle(l)} onClose={close} closeBlocked={busy} onSubmit={submit}
+      footer={
+        <>
+          <button type="button" className="live-secondary" onClick={close} disabled={busy}>{final ? b.reloadClose(l) : b.goBack(l)}</button>
+          {!final && <button type="submit" className="live-primary" aria-busy={busy || undefined} disabled={busy}>{b.revokeFor(l, job.counts.targets)}</button>}
+        </>
+      }>
         {problems.length > 0 && <Summary locale={l} title={c.check(l)} problems={problems} focusKey={focusKey} />}
         {error !== null && <FailureBox l={l} error={error} focusKey={focusKey} describe={describe} />}
         <dl className="m01-confirm-facts">
@@ -189,12 +193,7 @@ export function ConfirmDialog({ l, api, prepared, revision, defaultReason, onClo
           <input id="m01-checked" type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
           {b.checked(l)}
         </label>
-        <div className="live-buttons m01-confirm-actions">
-          {!final && <button type="submit" className="live-primary" aria-busy={busy || undefined} disabled={busy}>{b.revokeFor(l, job.counts.targets)}</button>}
-          <button type="button" className="live-secondary" onClick={close} disabled={busy}>{final ? b.reloadClose(l) : b.goBack(l)}</button>
-        </div>
-      </form>
-    </dialog>
+    </Dialog>
   );
 }
 

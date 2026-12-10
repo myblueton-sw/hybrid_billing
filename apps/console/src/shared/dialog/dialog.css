@@ -1,0 +1,128 @@
+:root {
+  scrollbar-gutter: stable;
+}
+:root:has(dialog.modal-dialog[open]) {
+  overflow: hidden;
+}
+dialog.modal-dialog {
+  --modal-dialog-w: 640px;
+  box-sizing: border-box;
+  inline-size: min(var(--modal-dialog-w), calc(100vw - var(--space-32)));
+  max-inline-size: none;
+  max-block-size: calc(100dvh - var(--space-48));
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: var(--border-width) solid var(--border-container);
+  border-radius: var(--radius-lg);
+  background: var(--surface-overlay);
+  color: var(--text-body);
+  box-shadow: var(--elev-3);
+}
+dialog.modal-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog.modal-dialog::backdrop {
+  background: var(--surface-backdrop);
+}
+dialog.modal-dialog[data-size="small"] {
+  --modal-dialog-w: 480px;
+}
+dialog.modal-dialog[data-size="large"] {
+  --modal-dialog-w: 720px;
+}
+dialog.modal-dialog[data-size="side"] {
+  --modal-dialog-w: 600px;
+  block-size: 100dvh;
+  max-block-size: 100dvh;
+  margin-block: 0;
+  margin-inline: auto 0;
+  border-block: 0;
+  border-inline-end: 0;
+  border-radius: 0;
+  border-start-start-radius: var(--radius-lg);
+  border-end-start-radius: var(--radius-lg);
+}
+.modal-dialog-form {
+  display: contents;
+}
+dialog.modal-dialog .modal-dialog-header {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-16);
+  margin: 0;
+  padding: var(--space-16) var(--space-24);
+  border-block-end: var(--border-width) solid var(--border-divider);
+}
+dialog.modal-dialog .modal-dialog-title {
+  min-inline-size: 0;
+  margin: 0;
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
+  font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
+}
+dialog.modal-dialog .modal-dialog-title:focus {
+  outline: none;
+}
+dialog.modal-dialog .modal-dialog-title:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+dialog.modal-dialog .modal-dialog-body {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow: auto;
+  padding: var(--space-16) var(--space-24);
+}
+dialog.modal-dialog .modal-dialog-body > :first-child {
+  margin-block-start: 0;
+}
+dialog.modal-dialog .modal-dialog-body > :last-child {
+  margin-block-end: 0;
+}
+dialog.modal-dialog .modal-dialog-held {
+  flex: none;
+  margin: 0;
+  padding: var(--space-8) var(--space-24);
+  background: var(--status-warning-bg);
+  color: var(--status-warning-fg);
+}
+dialog.modal-dialog .modal-dialog-held:empty {
+  padding: 0;
+}
+dialog.modal-dialog .modal-dialog-footer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-8);
+  margin: 0;
+  padding: var(--space-16) var(--space-24);
+  border-block-start: var(--border-width) solid var(--border-divider);
+}
+dialog.modal-dialog .modal-dialog-footer > * {
+  margin: 0;
+}
+@media (max-width: 767px) {
+  dialog.modal-dialog {
+    inline-size: calc(100vw - var(--space-16));
+    max-block-size: calc(100dvh - var(--space-16));
+  }
+  dialog.modal-dialog[data-size="side"] {
+    inline-size: 100vw;
+    max-block-size: 100dvh;
+    border-radius: 0;
+  }
+  dialog.modal-dialog .modal-dialog-header,
+  dialog.modal-dialog .modal-dialog-body,
+  dialog.modal-dialog .modal-dialog-footer {
+    padding-inline: var(--space-16);
+  }
+  dialog.modal-dialog .modal-dialog-footer > :is(button, a) {
+    flex: 1 1 auto;
+  }
+}

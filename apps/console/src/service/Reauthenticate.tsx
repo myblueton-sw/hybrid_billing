@@ -4,6 +4,8 @@ import { reauthenticate } from "./admin";
 import { c } from "./copy";
 import { cancellable, outcomeOf, settleOnce } from "./reauth-model";
 import { demoPasswordFor, loadDemoSignIn } from "./demo-signin";
+import { Dialog } from "../shared/dialog/Dialog";
+import { closeDialog } from "../shared/dialog/dialog-focus";
 
 type Problem = "" | "empty" | "wrong";
 type Message = "" | "changed" | "failed";
@@ -56,17 +58,14 @@ export function Reauthenticate({ locale: l, login, workspace, csrf, opener, onDo
   const close = (ok: boolean) => {
     if (!valid()) return;
     clear();
-    dialog.current?.close();
+    closeDialog(dialog.current);
     restore();
     finish(ok);
   };
   useEffect(() => {
-    const d = dialog.current;
-    if (d && !d.open) d.showModal();
     field.current?.focus();
     return () => {
       clear();
-      if (d?.open) d.close();
     };
   }, []);
   useEffect(() => clear, [l]);
@@ -98,7 +97,7 @@ export function Reauthenticate({ locale: l, login, workspace, csrf, opener, onDo
         if (typing && document.activeElement === field.current) setStatus(c.reauthWrong(l));
       } else if (outcome.kind === "signed-out") {
         clear();
-        dialog.current?.close();
+        closeDialog(dialog.current);
         onSignedOut();
         finish(false);
       } else {
@@ -116,19 +115,20 @@ export function Reauthenticate({ locale: l, login, workspace, csrf, opener, onDo
   const messageText = message === "changed" ? c.reauthChanged(l) : message === "failed" ? c.reauthFailed(l) : "";
   const described = ["reauth-hint", errorText ? "reauth-error" : ""].filter(Boolean).join(" ");
   return (
-    <dialog
-      ref={dialog}
+    <Dialog
+      l={l}
+      dialogRef={dialog}
       className="service-reauth"
       lang={l}
       dir={l === "ar" ? "rtl" : "ltr"}
-      aria-labelledby="reauth-title"
-      aria-describedby="reauth-body"
-      onCancel={(e) => {
-        e.preventDefault();
+      titleId="reauth-title"
+      title={c.reauthTitle(l)}
+      describedBy="reauth-body"
+      closeBlocked={pending}
+      onClose={() => {
         if (cancellable(busy.current)) close(false);
       }}
     >
-      <h2 id="reauth-title">{c.reauthTitle(l)}</h2>
       <p id="reauth-body" className="service-reauth-body">{c.reauthBody(l)}</p>
       {messageText && <p className="service-reauth-message" role="alert">{messageText}</p>}
       <form ref={form} method="post" noValidate onSubmit={submit} aria-busy={pending || undefined}>
@@ -167,6 +167,6 @@ export function Reauthenticate({ locale: l, login, workspace, csrf, opener, onDo
         </div>
       </form>
       <p className="visually-hidden" role="status" aria-live="polite">{status}</p>
-    </dialog>
+    </Dialog>
   );
 }

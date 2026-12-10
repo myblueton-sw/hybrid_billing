@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { partialBalanced, stateKinds, stateText, type Evidence, type JobState } from "./vocabulary";
-import { guidance, marks, misc, titles } from "./copy";
+import { partialBalanced, stateKinds, stateSentence, stateText, type Evidence, type JobState } from "./vocabulary";
+import { guidance, marks, misc, particle, sentences, titles } from "./copy";
 
 const full: Evidence[] = [
   { kind: "loading", scope: "LE-1 2026-10", stage: "allocation", checkedAt: "2026-11-28T10:00Z", cancellable: true },
@@ -46,7 +46,7 @@ test("a missing piece of evidence is named as not available and never filled in"
 });
 
 test("every digit run in the output comes from the evidence or the fixed copy, for varied evidence", () => {
-  const fixed = [titles, guidance, misc, marks].flatMap((g) => Object.values(g).flat()).join(" ");
+  const fixed = [titles, guidance, misc, marks, sentences].flatMap((g) => Object.values(g).flat()).join(" ");
   let seed = 20261128;
   const rand = (n: number) => ((seed = (seed * 1103515245 + 12345) % 2147483648), seed % n);
   const text = () => (rand(4) === 0 ? undefined : `V${rand(100000)}-${rand(9999)}`);
@@ -63,7 +63,7 @@ test("every digit run in the output comes from the evidence or the fixed copy, f
       const given = JSON.stringify(e);
       for (const l of ["en", "ko", "ar"] as const) {
         const t = stateText(e, l);
-        const out = [t.title, t.tag, t.value, t.guidance, ...t.facts.map((f) => f.text)].join(" ");
+        const out = [t.title, t.sentence, t.tag, t.value, t.guidance, ...t.facts.map((f) => f.text)].join(" ");
         for (const run of out.match(/\d+/g) ?? []) assert.ok(given.includes(run) || fixed.includes(run), `${kind} ${l} invented ${run}`);
       }
     }
@@ -72,7 +72,7 @@ test("every digit run in the output comes from the evidence or the fixed copy, f
 
 test("the digit check catches an invented number", () => {
   const given = JSON.stringify({ kind: "partial", counts: { targets: 3, succeeded: 1, held: 1, failed: 1, unprocessed: 0 } });
-  const fixed = [titles, guidance, misc, marks].flatMap((g) => Object.values(g).flat()).join(" ");
+  const fixed = [titles, guidance, misc, marks, sentences].flatMap((g) => Object.values(g).flat()).join(" ");
   const invented = "4711";
   assert.equal(given.includes(invented) || fixed.includes(invented), false);
 });
@@ -109,4 +109,45 @@ test("the six inline value marks have six different words", () => {
     const words = [misc.verified[l], ...Object.values(marks).map((w) => w[l])];
     assert.equal(new Set(words).size, 6);
   }
+});
+
+test("empty, loading and error each have one sentence, and unknown stays distinct from empty and zero", () => {
+  const kinds: Evidence[] = [{ kind: "none" }, { kind: "verified-zero", value: "0 KRW", basis: "b" }, { kind: "not-received" }, { kind: "failure" }, { kind: "loading" }];
+  for (const l of ["en", "ko", "ar"] as const) {
+    const said = kinds.map((e) => stateSentence(e, l));
+    assert.ok(said.every((x) => x.length > 10), l);
+    assert.equal(new Set(said).size, kinds.length, l);
+    assert.equal(stateText({ kind: "failure" }, l).sentence, said[3]);
+    assert.equal(stateSentence({ kind: "not-received" }, l).split(/[.。]/)[1], stateSentence({ kind: "failure" }, l).split(/[.。]/)[1], l);
+    for (const kind of ["denied", "stale", "blocked", "partial", "unsupported", "outcome-unknown", "signed-out", "session-ended"] as const) assert.equal(stateSentence({ kind } as Evidence, l), "");
+  }
+  assert.match(stateSentence({ kind: "none" }, "en"), /not a zero value/);
+  assert.match(stateSentence({ kind: "not-received" }, "en"), /unknown, not zero or empty/);
+  assert.match(stateSentence({ kind: "failure" }, "en"), /unknown, not zero or empty/);
+  assert.match(stateSentence({ kind: "verified-zero", value: "0", basis: "b" }, "en"), /this zero has been checked/);
+});
+
+test("the sentence names the given scope or object verbatim and never invents one", () => {
+  assert.equal(stateSentence({ kind: "loading", scope: "LE-1 2026-10" }, "en"), "Loading LE-1 2026-10. Values appear when loading finishes.");
+  assert.equal(stateSentence({ kind: "none", object: "registered contracts" }, "en"), "No registered contracts recorded yet. This is not a zero value.");
+  assert.equal(stateSentence({ kind: "none", object: "a $& b" }, "en"), "No a $& b recorded yet. This is not a zero value.");
+  assert.equal(stateSentence({ kind: "loading", scope: "" }, "en"), sentences.loading[0]);
+  for (const l of ["en", "ko", "ar"] as const) {
+    assert.ok(stateSentence({ kind: "loading", scope: "S-9" }, l).includes("S-9"));
+    assert.ok(stateSentence({ kind: "none", object: "O-9" }, l).includes("O-9"));
+    assert.doesNotMatch(stateSentence({ kind: "none" }, l), /\{x\}/);
+  }
+});
+
+test("Korean sentences pick the particle from the final syllable and fall back to the paired form", () => {
+  assert.equal(particle("계약", "이가"), "이");
+  assert.equal(particle("청구서", "이가"), "가");
+  assert.equal(particle("계약", "을를"), "을");
+  assert.equal(particle("청구서", "을를"), "를");
+  assert.equal(particle("RUN-7", "이가"), "이(가)");
+  assert.equal(particle("2026-10", "을를"), "을(를)");
+  assert.equal(stateSentence({ kind: "none", object: "등록된 계약" }, "ko"), "아직 기록된 등록된 계약이 없습니다. 0 값이 아닙니다.");
+  assert.equal(stateSentence({ kind: "none", object: "청구서" }, "ko"), "아직 기록된 청구서가 없습니다. 0 값이 아닙니다.");
+  assert.equal(stateSentence({ kind: "loading", scope: "LE-1" }, "ko"), "LE-1을(를) 불러오는 중입니다. 불러오기가 끝나면 값이 표시됩니다.");
+  assert.equal(stateSentence({ kind: "loading", scope: "$& 계약" }, "ko"), "$& 계약을 불러오는 중입니다. 불러오기가 끝나면 값이 표시됩니다.");
 });

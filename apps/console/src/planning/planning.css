@@ -172,23 +172,6 @@
 .planning-field-grid input {
   inline-size: 100%;
 }
-.planning-detail {
-  inline-size: min(600px, 100%);
-  max-inline-size: 100%;
-  block-size: 100dvh;
-  max-block-size: 100dvh;
-  margin: 0;
-  margin-inline-start: auto;
-  border: 1px solid var(--border-container);
-  padding: var(--space-24);
-  background: var(--surface-base);
-  overflow: auto;
-}
-.planning-detail header {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-12);
-}
 .planning-detail dl > div,
 .planning-document dl > div {
   display: grid;
@@ -205,10 +188,6 @@
 .planning-detail dt,
 .planning-document dt {
   color: var(--text-muted);
-}
-.planning-detail h2 {
-  font-size: var(--text-16);
-  overflow-wrap: anywhere;
 }
 .planning-detail section {
   margin-block-start: var(--space-24);
@@ -336,10 +315,6 @@
   font-size: var(--text-12);
   color: var(--text-muted);
 }
-.planning-jobs {
-  inline-size: min(520px, calc(100% - 32px));
-  padding: var(--space-24);
-}
 .planning-entry-tools {
   padding: var(--space-16) var(--space-24);
 }
@@ -402,9 +377,6 @@
   }
   .planning-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .planning-detail {
-    padding: var(--space-16);
   }
   .planning-detail dl > div,
   .planning-document dl > div {

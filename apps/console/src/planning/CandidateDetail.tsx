@@ -1,8 +1,9 @@
-import { useEffect, useRef } from "react";
 import { local } from "./copy";
 import { field, valueText } from "./fields";
 import type { Locale } from "../shared/types";
 import type { CandidateRow } from "./CandidateTable";
+import { Dialog } from "../shared/dialog/Dialog";
+import { Button } from "../shared/controls/Button";
 export default function CandidateDetail({
   row,
   keys,
@@ -14,33 +15,20 @@ export default function CandidateDetail({
   locale: Locale;
   onClose: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null),
-    previous = useRef(document.activeElement as HTMLElement);
-  useEffect(() => {
-    dialog.current?.showModal();
-    return () => {
-      dialog.current?.close();
-      if (previous.current?.isConnected) previous.current.focus();
-    };
-  }, []);
   return (
-    <dialog
+    <Dialog
+      l={l}
       className="planning-detail"
-      ref={dialog}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      aria-labelledby="planning-detail-title"
-    >
-      <header>
-        <h2 id="planning-detail-title">
-          <bdi>{row.id}</bdi>
-        </h2>
-        <button autoFocus onClick={onClose}>
+      size="side"
+      titleId="planning-detail-title"
+      title={<bdi>{row.id}</bdi>}
+      onClose={onClose}
+      headerEnd={
+        <Button autoFocus onClick={onClose}>
           {local(l, ["닫기", "Close", "إغلاق"])}
-        </button>
-      </header>
+        </Button>
+      }
+    >
       <p>
         {local(l, [
           "합성 데이터 상세 · 실제 서비스 미연결",
@@ -81,6 +69,6 @@ export default function CandidateDetail({
           ])}
         </p>
       </section>
-    </dialog>
+    </Dialog>
   );
 }

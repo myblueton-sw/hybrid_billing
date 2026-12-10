@@ -10,7 +10,7 @@
   box-shadow: none;
 }
 [lang="ar"] .state-view {
-  line-height: var(--hb-lh-arabic);
+  line-height: var(--line-height-arabic);
 }
 [lang="ko"] .state-view {
   word-break: keep-all;
@@ -19,7 +19,7 @@
   outline: none;
 }
 .state-view:focus-visible {
-  outline: var(--hb-focus-w) solid var(--focus-ring);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
 .state-view-skeleton {
@@ -76,7 +76,7 @@
   margin: 0;
 }
 .state-view[data-kind="failure"] .state-view-title {
-  color: var(--hb-danger);
+  color: var(--status-danger-fg);
 }
 .state-view-axis {
   font-size: var(--text-14);
@@ -90,7 +90,7 @@
   font-weight: var(--weight-strong);
   color: var(--text-body);
   white-space: nowrap;
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-input);
 }
 .state-view-tag[data-tag="confirm"] {
   border: 2px solid var(--border-input);
@@ -99,7 +99,14 @@
   border-style: dashed;
 }
 .state-view-tag[data-tag="code"] {
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
+}
+.state-view-sentence {
+  margin: 0 0 var(--space-12);
+  max-inline-size: 68ch;
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  color: var(--text-body);
 }
 .state-view-value {
   margin: 0 0 var(--space-12);
@@ -131,7 +138,7 @@
   color: var(--text-muted);
 }
 .state-view-mono {
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-mono-14);
   overflow-wrap: anywhere;
 }
@@ -172,8 +179,8 @@
   font-size: var(--font-size-body);
 }
 .state-view-actions > button:not(.primary) {
-  border: 1px solid var(--border-control);
-  background: var(--surface-page);
+  border: 1px solid var(--border-input);
+  background: var(--surface-base);
   color: var(--text-body);
 }
 @container (max-width: 600px) {
@@ -207,13 +214,13 @@
   color: var(--text-muted);
 }
 .value-mark[data-mark="not-aggregated"] {
-  border: 1px dashed var(--border-control);
+  border: 1px dashed var(--border-input);
 }
 .value-mark[data-mark="unmeasurable"] {
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-input);
 }
 .value-mark[data-mark="unsupported"] {
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-input);
   background: var(--surface-disabled);
   color: var(--text-muted);
 }
@@ -227,9 +234,9 @@
   min-block-size: var(--control-h);
   padding-block: 0;
   padding-inline: var(--space-16);
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-input);
   border-radius: var(--radius-sm);
-  background: var(--surface-page);
+  background: var(--surface-base);
   color: var(--text-body);
   font-size: var(--font-size-body);
   line-height: var(--line-height-body);
@@ -237,10 +244,10 @@
   text-decoration: none;
 }
 .state-view:is([data-kind="signed-out"], [data-kind="session-ended"]) .state-view-actions > :is(a, button):hover {
-  background: var(--surface-hover);
+  background: var(--surface-active);
 }
 .state-view:is([data-kind="signed-out"], [data-kind="session-ended"]) .state-view-actions > :is(a, button):focus-visible {
-  outline: var(--hb-focus-w) solid var(--focus-ring);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
 @container (max-width: 600px) {
@@ -278,7 +285,7 @@ button[data-blocked="signed-out"][aria-disabled="true"]:hover {
 }
 .tech-ref-code {
   display: block;
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-mono-14);
   line-height: var(--text-mono-14-lh);
   overflow-wrap: anywhere;

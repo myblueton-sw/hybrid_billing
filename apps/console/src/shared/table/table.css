@@ -35,13 +35,13 @@ td {
   height: var(--control-h);
   padding: var(--space-8) var(--space-12);
   border-bottom: 1px solid var(--border-divider);
-  font-size: var(--ui-size);
+  font-size: var(--font-size-body);
   font-variant-numeric: tabular-nums;
 }
 :is(.data-table, .row-list) tbody th {
   background: var(--surface-base);
   border-bottom-color: var(--border-divider);
-  font-size: var(--ui-size);
+  font-size: var(--font-size-body);
   vertical-align: top;
 }
 :is(.data-table, .row-list) tbody td {

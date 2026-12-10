@@ -10,6 +10,7 @@ import { Code, Count, Facts, ReadBody, Stamp, Worded } from "./parts";
 import {
   basisWords, boundaryWords, capacityUnitWords, chargeWords, kindWords, measuredWords, quantityWords, roleWords, roundingWords, streamWords, versionStateWords, type Words,
 } from "./words";
+import { Button } from "../../../../shared/controls/Button";
 
 const n = (v: number) => v.toLocaleString("en-US");
 
@@ -219,9 +220,9 @@ export function CapacityTab({ l, reads }: { l: Locale; reads: VMReads }) {
       <ReadBody l={l} read={capacity.read} list="listCapacity" thing="thingJournal" onRetry={capacity.reload}>{(c) => <CapacityPanel l={l} capacity={c} />}</ReadBody>
       {capacity.read.state !== "error" && (
         <div className="vm-pager">
-          <button type="button" className="live-secondary vm-button" aria-disabled={busy ? "true" : undefined} onClick={() => { if (!busy) { again.current = true; capacity.reload(); } }}>
+          <Button className="vm-button" blocked={busy} onClick={() => { if (!busy) { again.current = true; capacity.reload(); } }}>
             {pc(l, "readAgain")}
-          </button>
+          </Button>
         </div>
       )}
     </section>

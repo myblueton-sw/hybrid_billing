@@ -256,11 +256,6 @@ dialog::backdrop {
   border-radius: var(--radius-md);
   box-shadow: var(--elev-2);
 }
-#toast {
-  border-radius: var(--radius-md);
-  box-shadow: var(--elev-2);
-  background: var(--brand-900);
-}
 .file-drop {
   border-radius: var(--radius-md);
 }

@@ -29,6 +29,7 @@ import { AccountField, ChangeLine, DetectedLine, OptionList, StepListItem, WhoSt
 import type { Saving } from "./use-setup";
 import { connStateOf, type Connection } from "./connections";
 import { ConnectionStatus, type CheckAction } from "./Connection";
+import { Button } from "../../../shared/controls/Button";
 
 export type WizardActions = {
   onAnswer: (question: string, option: string) => void;
@@ -154,9 +155,9 @@ function QuestionBody({ l, detail, entry, saving, onAnswer, bar }: { l: Locale; 
       )}
       <ChangeLine l={l} cloud={detail.cloud} changes={changes} />
       {bar(
-        <button type="submit" className="primary" aria-busy={saving.busy || undefined}>
+        <Button variant="primary" type="submit" busy={saving.busy}>
           {t(l, "wiz.continue")}
-        </button>,
+        </Button>,
       )}
     </form>
   );
@@ -178,9 +179,9 @@ function AccountBody({ l, detail, saving, onAccount, bar }: { l: Locale; detail:
     >
       <AccountField l={l} value={draft.value} onValue={draft.set} invalid={draft.invalid} taken={draft.taken} inputRef={draft.ref} />
       {bar(
-        <button type="submit" className="primary" aria-busy={saving.busy || undefined}>
+        <Button variant="primary" type="submit" busy={saving.busy}>
           {t(l, "wiz.continue")}
-        </button>,
+        </Button>,
       )}
     </form>
   );
@@ -200,9 +201,9 @@ function UnsupportedBody({ l, detail, params, onRetire }: { l: Locale; detail: S
       </p>
       <div className="cloud-actions">
         {source && <a href={cloudHref(params, wizardRoute(detail.id), { step: source.split(".").slice(1).join("_") })}>{t(l, "unsupported.change")}</a>}
-        <button type="button" ref={retire} onClick={() => setAsking(true)}>
+        <Button ref={retire} onClick={() => setAsking(true)}>
           {t(l, "unsupported.retire")}
-        </button>
+        </Button>
       </div>
       {asking && (
         <RetireConfirm
@@ -227,12 +228,12 @@ export function RetireConfirm({ l, onConfirm, onCancel }: { l: Locale; onConfirm
         {t(l, "retire.ask")}
       </p>
       <div className="cloud-actions">
-        <button type="button" className="primary" onClick={onConfirm}>
+        <Button variant="primary" onClick={onConfirm}>
           {t(l, "retire.confirm")}
-        </button>
-        <button type="button" onClick={onCancel}>
+        </Button>
+        <Button onClick={onCancel}>
           {t(l, "retire.cancel")}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -258,12 +259,12 @@ function ConflictBody({ l, detail, saving, onExit }: { l: Locale; detail: SetupD
         </div>
       </dl>
       <div className="cloud-actions">
-        <button type="button" className="primary" aria-busy={saving.busy || undefined} onClick={() => !saving.busy && onExit("use_detected")}>
+        <Button variant="primary" busy={saving.busy} onClick={() => !saving.busy && onExit("use_detected")}>
           {t(l, "conflict.use")}
-        </button>
-        <button type="button" aria-busy={saving.busy || undefined} onClick={() => !saving.busy && onExit("go_back")}>
+        </Button>
+        <Button busy={saving.busy} onClick={() => !saving.busy && onExit("go_back")}>
           {t(l, "conflict.back")}
-        </button>
+        </Button>
       </div>
       <ChangeLine l={l} cloud={detail.cloud} changes={impact("use_detected")} />
     </>

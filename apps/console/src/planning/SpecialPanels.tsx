@@ -3,6 +3,7 @@ import type { Locale } from "../shared/types";
 import { local } from "./copy";
 import { field, valueText } from "./fields";
 import CandidateTable, { type CandidateRow } from "./CandidateTable";
+import { Button } from "../shared/controls/Button";
 export function OrganizationTree({
   locale: l,
   onSelect,
@@ -96,15 +97,14 @@ export function OrganizationTree({
           "عرض الملكية · منفصل عن منح الوصول",
         ])}
       </p>
-      <button
-        className="planning-tree-reset"
+      <Button className="planning-tree-reset"
         onClick={() => {
           setSelected("");
           onSelect("");
         }}
       >
         {local(l, ["전체 예제", "All examples", "كل الأمثلة"])}
-      </button>
+      </Button>
     </aside>
   );
 }
@@ -455,13 +455,13 @@ export function Conversation({
               }}
             />
           </label>
-          <button>
+          <Button type="submit">
             {local(l, [
               "예제 대화에 추가",
               "Add to example conversation",
               "إضافة إلى المحادثة التجريبية",
             ])}
-          </button>
+          </Button>
         </form>
       </div>
       <aside className="planning-panel">

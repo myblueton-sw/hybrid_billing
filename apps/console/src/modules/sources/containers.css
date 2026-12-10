@@ -18,7 +18,12 @@
 }
 #content .src-containers > * > .live-toolbar h2,
 #content .src-containers > .live-toolbar h2,
-#content .src-containers :is(.pv-section, .ik-subject, .src-box) > :is(h2, h3, .pv-head h3, .pv-head h2) {
+#content .src-containers :is(.pv-section, .ik-subject, .src-box) > :is(h2, .pv-head h2) {
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
+  font-weight: var(--weight-strong);
+}
+#content .src-containers :is(.pv-section, .ik-subject, .src-box) > :is(h3, .pv-head h3) {
   font-size: var(--text-16);
   line-height: var(--text-16-lh);
   font-weight: var(--weight-strong);

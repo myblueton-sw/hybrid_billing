@@ -9,6 +9,9 @@ import { sha256Hex, type Refused } from "./api";
 import { ic } from "./copy";
 import { mib, outcomeCode, refusalFor, totalsProblem } from "./model";
 import type { IntakeContext } from "./Screen";
+import { Button } from "../../../../shared/controls/Button";
+import { Field } from "../../../../shared/controls/Field";
+import type { Locale } from "../../../../shared/types";
 
 type Mode = { kind: "upload" } | { kind: "reattach"; artifact: string };
 type Spec = { name: string; label: string; required: boolean; check: "id" | "text" | "integer" | "totals"; hint?: string; upload: boolean };
@@ -165,12 +168,12 @@ export function UploadPanel({ ctx, mode, onClose }: { ctx: IntakeContext; mode: 
             <p className="service-hint" id={id + "-file-hint"}>{ic.fileHint(l, mib(maxBytes || 64 * 1024 * 1024))}</p>
           </div>
           <div className="ik-field-grid">
-            {fields.filter((s) => s.upload).map((s) => <Input key={s.name} id={id + "-" + s.name} s={s} value={draft[s.name] ?? ""} error={errors[s.name] ?? ""} set={(v) => set(s.name, v)} />)}
+            {fields.filter((s) => s.upload).map((s) => <Input key={s.name} l={l} id={id + "-" + s.name} s={s} value={draft[s.name] ?? ""} error={errors[s.name] ?? ""} set={(v) => set(s.name, v)} />)}
           </div>
           <h5 className="ik-group">{ic.mapping(l)}</h5>
           <p className="pv-note">{ic.mappingLead(l)}</p>
           <div className="ik-field-grid">
-            {fields.filter((s) => !s.upload).map((s) => <Input key={s.name} id={id + "-" + s.name} s={s} value={draft[s.name] ?? ""} error={errors[s.name] ?? ""} set={(v) => set(s.name, v)} />)}
+            {fields.filter((s) => !s.upload).map((s) => <Input key={s.name} l={l} id={id + "-" + s.name} s={s} value={draft[s.name] ?? ""} error={errors[s.name] ?? ""} set={(v) => set(s.name, v)} />)}
           </div>
           <div className="service-field">
             <label htmlFor={id + "-rationale"}>{pc.field.rationale(l)}</label>
@@ -180,14 +183,14 @@ export function UploadPanel({ ctx, mode, onClose }: { ctx: IntakeContext; mode: 
             <p className="service-hint" id={id + "-rationale-hint"}>{pc.field.rationaleHint(l, utf8Bytes(draft.rationale.trim()))}</p>
           </div>
           <div className="live-buttons">
-            <button type="submit" className="live-secondary">{pc.review(l)}</button>
-            <button type="button" className="service-button-link" onClick={onClose}>{pc.cancel(l)}</button>
+            <Button type="submit">{pc.review(l)}</Button>
+            <Button onClick={onClose}>{pc.cancel(l)}</Button>
           </div>
         </form>
       ) : message?.alert ? (
         <div className="live-buttons pv-refused-actions">
-          <button type="button" className="live-secondary" onClick={() => setStep("edit")}>{pc.back(l)}</button>
-          <button type="button" className="service-button-link" onClick={onClose}>{pc.cancel(l)}</button>
+          <Button onClick={() => setStep("edit")}>{pc.back(l)}</Button>
+          <Button onClick={onClose}>{pc.cancel(l)}</Button>
         </div>
       ) : (
         <div className="pv-confirm" aria-busy={busy || undefined}>
@@ -202,9 +205,9 @@ export function UploadPanel({ ctx, mode, onClose }: { ctx: IntakeContext; mode: 
             <div className="pv-span"><dt>{pc.field.rationale(l)}</dt><dd className="pv-free">{draft.rationale.trim()}</dd></div>
           </dl>
           <div className="live-buttons">
-            <button type="button" className="live-primary" disabled={busy} onClick={() => void send()}>{busy ? pc.sending(l) : action}</button>
-            <button type="button" className="live-secondary" disabled={busy} onClick={() => setStep("edit")}>{pc.back(l)}</button>
-            <button type="button" className="service-button-link" disabled={busy} onClick={onClose}>{pc.cancel(l)}</button>
+            <Button variant="primary" busy={busy} onClick={() => void send()}>{busy ? pc.sending(l) : action}</Button>
+            <Button blocked={busy} onClick={() => setStep("edit")}>{pc.back(l)}</Button>
+            <Button blocked={busy} onClick={onClose}>{pc.cancel(l)}</Button>
           </div>
         </div>
       )}
@@ -212,16 +215,14 @@ export function UploadPanel({ ctx, mode, onClose }: { ctx: IntakeContext; mode: 
   );
 }
 
-function Input({ id, s, value, error, set }: { id: string; s: Spec; value: string; error: string; set: (v: string) => void }) {
-  const described = [s.hint ? id + "-hint" : "", error ? id + "-error" : ""].filter(Boolean).join(" ") || undefined;
+function Input({ l, id, s, value, error, set }: { l: Locale; id: string; s: Spec; value: string; error: string; set: (v: string) => void }) {
   return (
-    <div className="service-field">
-      <label htmlFor={id}>{s.label}</label>
-      {error && <p className="service-field-error" id={id + "-error"}>{error}</p>}
-      <input id={id} type="text" dir={s.check === "text" ? undefined : "ltr"} inputMode={s.check === "integer" ? "numeric" : undefined} value={value} autoComplete="off" spellCheck={false}
-        aria-invalid={!!error || undefined} aria-describedby={described} onChange={(e) => set(e.target.value)} />
-      {s.hint && <p className="service-hint" id={id + "-hint"}>{s.hint}</p>}
-    </div>
+    <Field l={l} id={id} label={s.label} hint={s.hint || undefined} error={error || undefined}>
+      {(control) => (
+        <input {...control} type="text" dir={s.check === "text" ? undefined : "ltr"} inputMode={s.check === "integer" ? "numeric" : undefined} value={value} autoComplete="off" spellCheck={false}
+          onChange={(e) => set(e.target.value)} />
+      )}
+    </Field>
   );
 }
 

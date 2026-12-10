@@ -9,6 +9,7 @@ import {
   type CollectionStatus,
   type Scope,
 } from "./status-api";
+import { Button } from "../../../../shared/controls/Button";
 const text = {
   title: [
     "조회 가능한 수집 자료",
@@ -290,15 +291,14 @@ export default function CollectionSummary({
               </>
             )}
           </p>
-          <button
-            type="button"
+          <Button
             onClick={() => {
               focus.current = true;
               setRetry((n) => n + 1);
             }}
           >
             {t(l, text.retry)}
-          </button>
+          </Button>
         </div>
       )}
       {data && (

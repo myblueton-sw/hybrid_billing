@@ -7,7 +7,7 @@
   line-height: var(--line-height-body);
 }
 .retained-connections-screen:lang(ar) {
-  line-height: var(--hb-lh-arabic);
+  line-height: var(--line-height-arabic);
 }
 .retained-connections-screen
   :is(section, header, div, dl, dt, dd, form, label, table, tr, th, td) {
@@ -31,7 +31,7 @@
   white-space: normal;
 }
 .retained-connections-screen :is(button, a, input):focus-visible {
-  outline: var(--hb-focus-w) solid var(--focus-ring);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
 .retained-connections-screen :is(p, dt, dd, bdi, a) {
@@ -109,8 +109,8 @@
 .retained-connection-filter input {
   inline-size: 100%;
   padding: var(--space-8) var(--space-12);
-  border: 1px solid var(--border-control);
-  background: var(--surface-page);
+  border: 1px solid var(--border-input);
+  background: var(--surface-base);
   color: inherit;
 }
 .retained-connection-filter > p {
@@ -136,7 +136,7 @@
   justify-items: start;
 }
 .retained-connection-error bdi {
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
 }
 .retained-connection-note {
   color: var(--text-muted);
@@ -163,7 +163,7 @@
 }
 .retained-connection-table :is(th, td) {
   padding: var(--space-12) var(--space-8);
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
   text-align: start;
   vertical-align: top;
   white-space: normal;
@@ -177,7 +177,7 @@
   inline-size: 62%;
 }
 .retained-connection-table tr[aria-selected="true"] {
-  background: var(--surface-hover);
+  background: var(--surface-active);
   font-weight: var(--weight-strong);
 }
 .retained-connection-row-button {
@@ -246,13 +246,13 @@
   margin-block-start: var(--space-8);
 }
 .retained-connection-id {
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
   display: block;
   direction: ltr;
   text-align: left;
 }
 .retained-connection-error bdi {
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
 }
 .retained-connection-capabilities {
   display: grid;

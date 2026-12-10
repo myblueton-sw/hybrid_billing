@@ -5,6 +5,8 @@ import { ic, type IKey } from "./interval-copy";
 import { offerFor, shortDigest, validAsset, validDay } from "./interval-model";
 import { Code, Stamp, Worded } from "./parts";
 import { recordStateWords, resultWords, standingWords } from "./words";
+import { Button } from "../../../../shared/controls/Button";
+import { Field } from "../../../../shared/controls/Field";
 
 export const cols = (widths: number[]) => <colgroup>{widths.map((w, n) => <col key={n} className={"vm-w" + w} />)}</colgroup>;
 
@@ -34,8 +36,8 @@ export function Pager({ l, after, count, total, busy, onTurn }: { l: Locale; aft
   const act = (to: number) => () => { if (!busy) onTurn(to); };
   return (
     <div className="vm-pager">
-      {after > 0 && <button type="button" className="live-secondary vm-button" aria-disabled={busy ? "true" : undefined} onClick={act(0)}>{ic(l, "firstPage")}</button>}
-      {more && <button type="button" className="live-secondary vm-button" aria-disabled={busy ? "true" : undefined} onClick={act(after + count)}>{ic(l, "nextPage")}</button>}
+      {after > 0 && <Button className="vm-button" blocked={busy} onClick={act(0)}>{ic(l, "firstPage")}</Button>}
+      {more && <Button className="vm-button" blocked={busy} onClick={act(after + count)}>{ic(l, "nextPage")}</Button>}
     </div>
   );
 }
@@ -49,9 +51,9 @@ function ActionCell({ l, p, me, rights, opened, onToggle, button }: {
     <>
       {offer.own && <p className="vm-secondary" data-own="">{ic(l, "own")}</p>}
       {offer.step ? (
-        <button ref={button} type="button" className="live-secondary vm-button" data-step={offer.step} aria-label={label} aria-expanded={opened} aria-controls={opened ? "vm-decision" : undefined} onClick={onToggle}>
+        <Button ref={button} className="vm-button" data-step={offer.step} aria-label={label} aria-expanded={opened} aria-controls={opened ? "vm-decision" : undefined} onClick={onToggle}>
           {ic(l, offer.step === "withdraw" ? "withdraw" : "review")}
-        </button>
+        </Button>
       ) : offer.why && <p className="vm-secondary" data-why="">{ic(l, offer.why)}</p>}
     </>
   );
@@ -90,16 +92,12 @@ export function Awaiting({ l, zone, data, me, rights, opened, onToggle, button, 
   );
 }
 
-export function Field({ label, value, hint, error, set }: { label: string; value: string; hint: string; error: string; set: (v: string) => void }) {
+export function TextField({ l, label, value, hint, error, set }: { l: Locale; label: string; value: string; hint: string; error: string; set: (v: string) => void }) {
   const id = useId();
   return (
-    <div className="service-field vm-command-field">
-      <label htmlFor={id}>{label}</label>
-      {error && <p className="service-field-error" id={id + "-error"}>{error}</p>}
-      <input id={id} dir="ltr" value={value} spellCheck={false} autoComplete="off" aria-invalid={error ? "true" : undefined}
-        aria-describedby={[id + "-hint", error ? id + "-error" : ""].filter(Boolean).join(" ")} onChange={(e) => set(e.target.value)} />
-      <p className="service-hint" id={id + "-hint"}>{hint}</p>
-    </div>
+    <Field l={l} id={id} label={label} hint={hint} error={error || undefined} className="vm-command-field">
+      {(control) => <input {...control} dir="ltr" value={value} spellCheck={false} autoComplete="off" onChange={(e) => set(e.target.value)} />}
+    </Field>
   );
 }
 
@@ -114,9 +112,9 @@ export function ProposeForm({ l, zone, asset, day, onReview }: { l: Locale; zone
   };
   return (
     <form className="vm-command-form" noValidate onSubmit={submit} data-form="propose">
-      <Field label={ic(l, "asset")} value={a} hint={ic(l, "assetHint")} error={errors.asset ? ic(l, errors.asset) : ""} set={(v) => { setA(v); setErrors((x) => ({ ...x, asset: undefined })); }} />
-      <Field label={ic(l, "day")} value={d} hint={ic(l, "dayHint", { zone })} error={errors.day ? ic(l, errors.day) : ""} set={(v) => { setD(v); setErrors((x) => ({ ...x, day: undefined })); }} />
-      <div className="live-buttons"><button type="submit" className="live-primary vm-button">{ic(l, "reviewProposal")}</button></div>
+      <TextField l={l} label={ic(l, "asset")} value={a} hint={ic(l, "assetHint")} error={errors.asset ? ic(l, errors.asset) : ""} set={(v) => { setA(v); setErrors((x) => ({ ...x, asset: undefined })); }} />
+      <TextField l={l} label={ic(l, "day")} value={d} hint={ic(l, "dayHint", { zone })} error={errors.day ? ic(l, errors.day) : ""} set={(v) => { setD(v); setErrors((x) => ({ ...x, day: undefined })); }} />
+      <div className="live-buttons"><Button variant="primary" type="submit" className="vm-button">{ic(l, "reviewProposal")}</Button></div>
     </form>
   );
 }
@@ -132,8 +130,8 @@ export function RecordsForm({ l, asset, onShow }: { l: Locale; asset: string; on
   };
   return (
     <form className="vm-command-form" noValidate onSubmit={submit} data-form="records">
-      <Field label={ic(l, "asset")} value={a} hint={ic(l, "assetHint")} error={wrong ? ic(l, "assetError") : ""} set={(v) => { setA(v); setWrong(false); }} />
-      <div className="live-buttons"><button type="submit" className="live-secondary vm-button">{ic(l, "showRecords")}</button></div>
+      <TextField l={l} label={ic(l, "asset")} value={a} hint={ic(l, "assetHint")} error={wrong ? ic(l, "assetError") : ""} set={(v) => { setA(v); setWrong(false); }} />
+      <div className="live-buttons"><Button type="submit" className="vm-button">{ic(l, "showRecords")}</Button></div>
     </form>
   );
 }

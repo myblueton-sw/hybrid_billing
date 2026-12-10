@@ -7,6 +7,7 @@ import { grouped, megajoulesOfJoules, seconds, stampText, validPeriod } from "./
 import { currentHash, hashWith } from "./model";
 import { Code, End, Facts, Num, Stamp, Worded } from "./parts";
 import { basisWords, kindWords, quantityWords, reasonWords, roleWords } from "./words";
+import { Button } from "../../../../shared/controls/Button";
 
 const kindText = (l: Locale, kind: string) => (kind === "vm" ? vc(l, "kindVM") : kind === "host" ? vc(l, "kindHost") : <Code l={l} v={kind} />);
 const billable = (o: Outcome) => o.result === "complete" || o.result === "settled";
@@ -46,8 +47,8 @@ export function AssetPager({ l, after, more, busy, onFirst, onNext }: { l: Local
   const act = (f: () => void) => () => { if (!busy) f(); };
   return (
     <div className="vm-pager">
-      {after && <button type="button" className="live-secondary vm-button" aria-disabled={busy ? "true" : undefined} onClick={act(onFirst)}>{vc(l, "firstPage")}</button>}
-      {more && <button type="button" className="live-secondary vm-button" aria-disabled={busy ? "true" : undefined} onClick={act(onNext)}>{vc(l, "nextPage")}</button>}
+      {after && <Button className="vm-button" blocked={busy} onClick={act(onFirst)}>{vc(l, "firstPage")}</Button>}
+      {more && <Button className="vm-button" blocked={busy} onClick={act(onNext)}>{vc(l, "nextPage")}</Button>}
     </div>
   );
 }
@@ -71,7 +72,7 @@ function Table({ l, title, heads, widths, rows, lead, more, onMore }: {
           </table>
         </div>
       )}
-      {more && onMore && <button type="button" className="live-secondary vm-button" onClick={onMore}>{vc(l, "showMore", { what: vc(l, title) })}</button>}
+      {more && onMore && <Button className="vm-button" onClick={onMore}>{vc(l, "showMore", { what: vc(l, title) })}</Button>}
     </section>
   );
 }
@@ -149,7 +150,7 @@ export function UsageForm({ l, from, to, onShow }: { l: Locale; from: string; to
     <form className="vm-form" onSubmit={submit} noValidate>
       <label className="vm-field"><span>{vc(l, "from")}</span><input dir="ltr" value={a} onChange={(e) => setA(e.target.value)} spellCheck={false} aria-describedby={described} aria-invalid={wrong ? "true" : undefined} /></label>
       <label className="vm-field"><span>{vc(l, "to")}</span><input dir="ltr" value={b} onChange={(e) => setB(e.target.value)} spellCheck={false} aria-describedby={described} aria-invalid={wrong ? "true" : undefined} /></label>
-      <button type="submit" className="live-secondary vm-button">{vc(l, "showUsage")}</button>
+      <Button type="submit" className="vm-button">{vc(l, "showUsage")}</Button>
       <p id={hint} className="vm-secondary vm-form-note">{vc(l, "periodHint")} {vc(l, "usageWindow")}</p>
       {wrong && <p id={error} className="vm-form-note service-field-error" role="alert">{vc(l, "periodError")}</p>}
     </form>

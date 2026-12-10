@@ -11,6 +11,7 @@ import { entriesOf, entryProblems, fileActions, outcomeCode, verifyAttemptLimit,
 import { Checks, intakeTarget, SubjectCell } from "./Files";
 import { RefusalBox } from "./Upload";
 import type { IntakeContext } from "./Screen";
+import { Button } from "../../../../shared/controls/Button";
 
 const failedHere = new Map<string, number>();
 
@@ -53,7 +54,7 @@ function ExtractionLine({ ctx, a, open, onOpen, onClose }: { ctx: IntakeContext;
         <td data-label={ic.original(l)}><Mono v={a.original} /></td>
         <td data-label={ic.colState(l)}><span className="live-strong">{a.verified ? ic.verified(l) : ic.notVerified(l)}</span><span className="pv-sub">{ic.state(l, a.state)} · <Stamp l={l} at={a.registered} /></span></td>
         <td data-label={ic.colChecks(l)}><Checks l={l} a={a} /></td>
-        <td data-label={ic.colAction(l)}>{can.verify ? <button type="button" className="live-secondary" aria-expanded={open} onClick={onOpen}>{ic.verify(l)}</button> : "—"}</td>
+        <td data-label={ic.colAction(l)}>{can.verify ? <Button aria-expanded={open} onClick={onOpen}>{ic.verify(l)}</Button> : "—"}</td>
       </tr>
       {open && <tr className="pv-follow"><td colSpan={5}><BlindSheet ctx={ctx} artifact={a.id} onClose={onClose} /></td></tr>}
     </>
@@ -210,14 +211,14 @@ function SheetForm({ ctx, sheet, onClose }: { ctx: IntakeContext; sheet: Sheet; 
             <p className="service-hint" id={id + "-rationale-hint"}>{pc.field.rationaleHint(l, utf8Bytes(rationale.trim()))}</p>
           </div>
           <div className="live-buttons">
-            <button type="submit" className="live-secondary">{pc.review(l)}</button>
-            <button type="button" className="service-button-link" onClick={onClose}>{pc.cancel(l)}</button>
+            <Button type="submit">{pc.review(l)}</Button>
+            <Button onClick={onClose}>{pc.cancel(l)}</Button>
           </div>
         </form>
       ) : message ? (
         <div className="live-buttons pv-refused-actions">
-          <button type="button" className="live-secondary" onClick={() => setStep("edit")}>{pc.back(l)}</button>
-          <button type="button" className="service-button-link" onClick={onClose}>{pc.cancel(l)}</button>
+          <Button onClick={() => setStep("edit")}>{pc.back(l)}</Button>
+          <Button onClick={onClose}>{pc.cancel(l)}</Button>
         </div>
       ) : (
         <div className="pv-confirm" aria-busy={busy || undefined}>
@@ -242,9 +243,9 @@ function SheetForm({ ctx, sheet, onClose }: { ctx: IntakeContext; sheet: Sheet; 
             <div className="pv-span"><dt>{pc.field.rationale(l)}</dt><dd className="pv-free">{rationale.trim()}</dd></div>
           </dl>
           <div className="live-buttons">
-            <button type="button" className="live-primary" disabled={busy} onClick={() => void send()}>{busy ? pc.sending(l) : ic.verify(l)}</button>
-            <button type="button" className="live-secondary" disabled={busy} onClick={() => setStep("edit")}>{pc.back(l)}</button>
-            <button type="button" className="service-button-link" disabled={busy} onClick={onClose}>{pc.cancel(l)}</button>
+            <Button variant="primary" busy={busy} onClick={() => void send()}>{busy ? pc.sending(l) : ic.verify(l)}</Button>
+            <Button blocked={busy} onClick={() => setStep("edit")}>{pc.back(l)}</Button>
+            <Button blocked={busy} onClick={onClose}>{pc.cancel(l)}</Button>
           </div>
         </div>
       )}

@@ -14,6 +14,7 @@ import { sc, type SKey } from "./statement-copy";
 import { idTaken, periodOf, sealFixed, readinessOf, sealCommandOf, sealedText, sealFinal, sealRefusalKey, statementIdFor, type Kind } from "./statement-model";
 import { DraftPanel, PrepareForm, SealedList, type Org } from "./Statements";
 import { lineWords, word } from "./words";
+import { Button } from "../../../../shared/controls/Button";
 
 type Props = { l: Locale; reads: VMReads; source: string; zone: string; rights: Rights; onChooseSource: () => void; onChanged?: () => void };
 type Prepared = { kind: Kind; organization: string; first: string; last: string; from: string; to: string };
@@ -38,7 +39,7 @@ function SealPanel({ l, reads, source, zone, p, d, id, onAgain, onDone, onClose 
   const describe = (err: unknown): ReactNode => {
     const key = sealRefusalKey(err);
     if (!key) return "";
-    return key === "stale" ? <><p>{sc(l, "stale")}</p><button type="button" className="live-secondary vm-button" onClick={onAgain}>{sc(l, "prepareAgain")}</button></> : sc(l, key);
+    return key === "stale" ? <><p>{sc(l, "stale")}</p><Button className="vm-button" onClick={onAgain}>{sc(l, "prepareAgain")}</Button></> : sc(l, key);
   };
   const facts: [string, ReactNode][] = [
     [sc(l, "kind"), sc(l, p.kind === "energy" ? "kindEnergy" : "kindQuantity")], [sc(l, "organisation"), <Code key="o" l={l} v={p.organization} />],
@@ -81,7 +82,7 @@ function SealedSection({ l, reads, source, orgs, generation, onChooseSource }: {
             </select>
           ) : <input dir="ltr" value={org} spellCheck={false} aria-describedby="vm-sealed-org-hint" onChange={(e) => setOrg(e.target.value)} />}</label>
         {!orgs && <p id="vm-sealed-org-hint" className="service-hint vm-form-note">{sc(l, "orgIdHint")}</p>}
-        <div className="live-buttons"><button type="submit" className="live-secondary vm-button">{sc(l, "showSealed")}</button></div>
+        <div className="live-buttons"><Button type="submit" className="vm-button">{sc(l, "showSealed")}</Button></div>
       </form>
       {needsOrg ? <p className="vm-secondary" data-needs-org="">{sc(l, "sealedNeedsOrg")}</p>
         : sealed.read.state === "loading" ? <Busy l={l} text="loadingSealed" />

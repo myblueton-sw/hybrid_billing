@@ -7,7 +7,8 @@
   min-inline-size: 0;
 }
 .reconciliation h2 {
-  font-size: var(--text-20);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   font-weight: var(--weight-strong);
   margin-block: 0 var(--space-12);
 }
@@ -104,7 +105,7 @@
 .rec-candidates thead {
   position: sticky;
   inset-block-start: 0;
-  background: var(--surface-page);
+  background: var(--surface-base);
 }
 .rec-select {
   border: 0;
@@ -137,7 +138,7 @@
 .rec-comparison th:first-child {
   position: sticky;
   inset-inline-start: 0;
-  background: var(--surface-page);
+  background: var(--surface-base);
   min-inline-size: 170px;
 }
 .rec-comparison caption {
@@ -192,7 +193,7 @@
 }
 
 .rec-comparison thead th:first-child {
-  background: var(--surface-table-head);
+  background: var(--surface-muted);
 }
 .rec-comparison thead th:not(:first-child) {
   text-align: end;
@@ -207,7 +208,7 @@
   font-size: var(--font-size-body);
 }
 .reconciliation .rec-comparison thead th {
-  background: var(--surface-table-head);
+  background: var(--surface-muted);
   color: var(--text-body);
   font-size: var(--text-13);
 }

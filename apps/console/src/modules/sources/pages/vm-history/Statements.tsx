@@ -4,30 +4,30 @@ import { StatusWord } from "../../../../shared/state-view/StatusWord";
 import type { Drafted, Excluded, SealedPage } from "./api";
 import { shiftDecimal } from "./format";
 import { shortDigest } from "./interval-model";
-import { cols, Field, PageLine } from "./Intervals";
+import { cols, PageLine, TextField } from "./Intervals";
 import { Code, Count, Facts, Num, Stamp, Worded } from "./parts";
 import { vc } from "./copy";
 import { sc, type SKey } from "./statement-copy";
 import { blocks, prepareProblems, remainderText, type Kind, type PrepareProblem, type Readiness } from "./statement-model";
 import { exclusionWords, lineWords } from "./words";
+import { Button } from "../../../../shared/controls/Button";
+import { Field } from "../../../../shared/controls/Field";
 
 export type Org = { id: string; name: string };
 type Prepared = { kind: Kind; organization: string; first: string; last: string };
 
 function OrgField({ l, orgs, value, error, set }: { l: Locale; orgs: Org[] | null; value: string; error: string; set: (v: string) => void }) {
   const id = useId();
-  if (!orgs) return <Field label={sc(l, "organisation")} value={value} hint={sc(l, "orgIdHint")} error={error} set={set} />;
+  if (!orgs) return <TextField l={l} label={sc(l, "organisation")} value={value} hint={sc(l, "orgIdHint")} error={error} set={set} />;
   return (
-    <div className="service-field vm-command-field">
-      <label htmlFor={id}>{sc(l, "organisation")}</label>
-      {error && <p className="service-field-error" id={id + "-error"}>{error}</p>}
-      <select id={id} className="live-select" value={value} aria-invalid={error ? "true" : undefined} aria-describedby={[id + "-hint", error ? id + "-error" : ""].filter(Boolean).join(" ")}
-        onChange={(e) => set(e.target.value)}>
-        <option value="">{sc(l, "choose")}</option>
-        {orgs.map((o) => <option key={o.id} value={o.id}>{o.name && o.name !== o.id ? `${o.name} (${o.id})` : o.id}</option>)}
-      </select>
-      <p className="service-hint" id={id + "-hint"}>{sc(l, "orgHint")}</p>
-    </div>
+    <Field l={l} id={id} label={sc(l, "organisation")} hint={sc(l, "orgHint")} error={error || undefined} className="vm-command-field">
+      {(control) => (
+        <select {...control} className="live-select" value={value} onChange={(e) => set(e.target.value)}>
+          <option value="">{sc(l, "choose")}</option>
+          {orgs.map((o) => <option key={o.id} value={o.id}>{o.name && o.name !== o.id ? `${o.name} (${o.id})` : o.id}</option>)}
+        </select>
+      )}
+    </Field>
   );
 }
 
@@ -53,9 +53,9 @@ export function PrepareForm({ l, zone, orgs, onPrepare }: { l: Locale; zone: str
         ))}
       </fieldset>
       <OrgField l={l} orgs={orgs} value={org} error={err("organization")} set={clear("organization", setOrg)} />
-      <Field label={sc(l, "first")} value={first} hint={sc(l, "dayHint", { zone })} error={err("first")} set={clear("first", setFirst)} />
-      <Field label={sc(l, "last")} value={last} hint={sc(l, "dayHint", { zone })} error={err("last")} set={clear("last", setLast)} />
-      <div className="live-buttons"><button type="submit" className="live-primary vm-button">{sc(l, "prepareDraft")}</button></div>
+      <TextField l={l} label={sc(l, "first")} value={first} hint={sc(l, "dayHint", { zone })} error={err("first")} set={clear("first", setFirst)} />
+      <TextField l={l} label={sc(l, "last")} value={last} hint={sc(l, "dayHint", { zone })} error={err("last")} set={clear("last", setLast)} />
+      <div className="live-buttons"><Button variant="primary" type="submit" className="vm-button">{sc(l, "prepareDraft")}</Button></div>
     </form>
   );
 }
@@ -172,10 +172,10 @@ export function DraftPanel({ l, zone, d, org, readiness, attributionHref, opened
       <div className="vm-readiness" data-ready={readiness.ready ? "yes" : "no"}>
         {readiness.ready ? <p>{sc(l, "ready")}</p> : <p id={reason}><StatusWord l={l} kind="blocked" />{sc(l, readiness.why!)}</p>}
         {readiness.usePending && <p><a href={attributionHref}>{sc(l, "toAttribution")}</a></p>}
-        <button ref={button} type="button" className="live-primary vm-button" data-seal="" aria-disabled={readiness.ready ? undefined : "true"} aria-describedby={readiness.ready ? undefined : reason}
+        <Button variant="primary" ref={button} className="vm-button" data-seal="" blocked={!readiness.ready} aria-describedby={readiness.ready ? undefined : reason}
           aria-expanded={readiness.ready ? opened : undefined} aria-controls={opened ? "vm-seal-command" : undefined} onClick={() => { if (readiness.ready) onSeal(); }}>
           {sc(l, "seal")}
-        </button>
+        </Button>
       </div>
       {opened && <div id="vm-seal-command" className="vm-command">{panel}</div>}
     </section>

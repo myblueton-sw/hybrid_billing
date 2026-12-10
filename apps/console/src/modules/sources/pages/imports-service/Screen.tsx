@@ -21,6 +21,7 @@ import "../../../../shared/list/list-pattern.css";
 import "../../../../shared/preservation/preservation.css";
 import "./intake.css";
 import "../../containers.css";
+import { Button } from "../../../../shared/controls/Button";
 
 type Props = { locale: Locale; view: string; params: URLSearchParams; session: Session; onSignOut: () => void; onReceipts: () => void };
 
@@ -103,8 +104,8 @@ function SubjectForm({ l, subject, onChange }: { l: Locale; subject: Subject | n
         {field("period", ic.period(l), ic.periodHint(l))}
       </div>
       <div className="live-buttons">
-        <button type="submit" className="live-secondary">{ic.show(l)}</button>
-        {subject && <button type="button" className="service-button-link" onClick={() => { setError(false); setDraft({ provider: "", scope: "", period: "" }); onChange(null); }}>{ic.allSubjects(l)}</button>}
+        <Button type="submit">{ic.show(l)}</Button>
+        {subject && <Button onClick={() => { setError(false); setDraft({ provider: "", scope: "", period: "" }); onChange(null); }}>{ic.allSubjects(l)}</Button>}
       </div>
     </form>
   );

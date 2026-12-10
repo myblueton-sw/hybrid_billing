@@ -1,6 +1,7 @@
 import type { Locale } from "../../../../shared/types";
 import type { Receipt } from "./contract";
 import { t, words, labels, stage, kind, timestamp, type Words } from "./copy";
+import { Button } from "../../../../shared/controls/Button";
 export function Value({
   locale: l,
   record: r,
@@ -133,7 +134,7 @@ export default function ReceiptDetail({
           </h2>
           <p>{kind(l, r.kind)}</p>
         </div>
-        <button onClick={onClose}>{t(l, words.close)}</button>
+        <Button onClick={onClose}>{t(l, words.close)}</Button>
       </header>
       <p className="receipt-meta">{t(l, words.metadata)}</p>
       {groups.map((g) => {

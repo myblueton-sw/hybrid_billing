@@ -8,6 +8,8 @@ import type { Rights, SourceRow, Sources } from "./api";
 import { copyStatus, vc, type Key } from "./copy";
 import { currentHash, failureOf, hashWith, type Cell, type Failure, type Summary, type Tab } from "./model";
 import { word, type Words } from "./words";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 export { Stamp };
 
@@ -59,8 +61,8 @@ export function Problem({ l, error, kind: given, thing, onRetry, onChooseSource 
     <div className="vm-state" role="alert" data-state={kind}>
       <p>{text}</p>
       {facts.length > 0 && <Facts rows={facts} />}
-      {kind === "notFound" && onChooseSource && <button type="button" className="live-secondary vm-button" onClick={onChooseSource}>{vc(l, "chooseSource")}</button>}
-      {kind === "unavailable" && onRetry && <button type="button" className="live-secondary vm-button" onClick={onRetry}>{vc(l, "retry")}</button>}
+      {kind === "notFound" && onChooseSource && <Button className="vm-button" onClick={onChooseSource}>{vc(l, "chooseSource")}</Button>}
+      {kind === "unavailable" && onRetry && <Button className="vm-button" onClick={onRetry}>{vc(l, "retry")}</Button>}
     </div>
   );
 }
@@ -78,7 +80,7 @@ export function Header({ l, sources, source, onSource }: { l: Locale; sources: S
     <div className="vm-header" data-item="B02:vm:source">
       <div className="vm-title">
         <h2 id="vm-title">{vc(l, "title")}</h2>
-        {source.synthetic && <span className="vm-tag" data-synthetic="">{vc(l, "syntheticTag")}</span>}
+        {source.synthetic && <StatusBadge>{vc(l, "syntheticTag")}</StatusBadge>}
       </div>
       <div className="vm-source-bar">
         {sources.sources.length > 1 ? (

@@ -6,6 +6,7 @@ import { refusalText, stateText, verdictText } from "./copy";
 import { dc, evictedBlockerText } from "./approval-copy";
 import { readFailureOf } from "./model";
 import { Code, CodeLine, Facts, Joined, ReadProblem, Reason, Stamp } from "./parts";
+import { Button } from "../../../../shared/controls/Button";
 
 const idPattern = /^[A-Za-z0-9._:-]{1,128}$/;
 const fields = ["issuer", "account", "document"] as const;
@@ -32,7 +33,7 @@ export function DocumentQuery({ l, value, onRead }: { l: Locale; value: Document
           </div>
         ))}
       </div>
-      <button type="submit" className="live-secondary rs-button">{dc(l, "read")}</button>
+      <Button type="submit" className="rs-button">{dc(l, "read")}</Button>
     </form>
   );
 }

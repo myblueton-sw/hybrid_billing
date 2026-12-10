@@ -8,8 +8,8 @@
   box-sizing: border-box;
 }
 .planning-main .ops-screen h2 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   margin: 0 0 var(--space-16);
   font-weight: var(--weight-strong);
 }
@@ -138,7 +138,7 @@
   background: var(--surface-active);
 }
 .ops-screen :focus-visible {
-  outline: var(--hb-focus-w) solid var(--focus-ring);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
 .ops-review {
@@ -249,7 +249,7 @@
   inline-size: 20px;
   block-size: 20px;
   flex: none;
-  accent-color: var(--hb-ink);
+  accent-color: var(--text-body);
 }
 .ops-billing-summary {
   display: grid;
@@ -270,7 +270,7 @@
   word-break: keep-all;
 }
 :lang(ar) .ops-screen {
-  line-height: var(--hb-lh-arabic);
+  line-height: var(--line-height-arabic);
 }
 @media (max-width: 1199px) {
   .ops-grid {

@@ -13,6 +13,7 @@ import {
 } from "./api";
 import "./style.css";
 import { StatusWord } from "../../../../shared/state-view/StatusWord";
+import { Button } from "../../../../shared/controls/Button";
 export default function EvidenceScreen({
   locale: l,
   objectId,
@@ -216,9 +217,9 @@ export default function EvidenceScreen({
               </>
             )}
           </p>
-          <button onClick={() => setRetry((v) => v + 1)}>
+          <Button onClick={() => setRetry((v) => v + 1)}>
             {c("Retry", "다시 조회", "إعادة المحاولة")}
-          </button>
+          </Button>
         </section>
       )}
       {data && (

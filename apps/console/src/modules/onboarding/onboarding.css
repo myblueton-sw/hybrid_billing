@@ -7,8 +7,8 @@
 .setup-steps-nav {
   position: sticky;
   top: var(--space-16);
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
+  background: var(--surface-base);
+  border: 1px solid var(--border-divider);
 }
 .setup-steps-nav ol {
   margin: 0;
@@ -16,7 +16,7 @@
   list-style: none;
 }
 .setup-steps-nav li + li {
-  border-top: 1px solid var(--c-divider);
+  border-top: 1px solid var(--border-divider);
 }
 .setup-steps-nav button {
   display: flex;
@@ -31,7 +31,7 @@
   white-space: normal;
 }
 .setup-steps-nav li.current button {
-  background: var(--c-hover);
+  background: var(--surface-active);
   font-weight: var(--weight-strong);
 }
 .setup-step-index {
@@ -40,18 +40,18 @@
   width: 24px;
   height: 24px;
   flex: none;
-  background: var(--c-hover);
+  background: var(--surface-active);
   color: var(--text-body);
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-mono-14);
 }
 .setup-steps-nav li.current .setup-step-index {
-  background: var(--hb-ink);
+  background: var(--text-body);
   color: var(--text-on-primary);
 }
 .setup-steps-nav li.done .setup-step-index {
-  background: var(--hb-success-bg);
-  color: var(--hb-success);
+  background: var(--status-success-bg);
+  color: var(--status-success-fg);
 }
 .setup-step-text {
   display: grid;
@@ -60,7 +60,7 @@
 }
 .setup-step-text small {
   color: var(--text-muted);
-  font-size: var(--ui-caption);
+  font-size: var(--font-size-badge);
   font-weight: var(--weight-regular);
 }
 .setup-content {
@@ -70,7 +70,8 @@
   margin-top: 0;
 }
 .setup-content .panel > h2 {
-  font-size: var(--font-size-body);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
 }
 .setup-content > .setup-draft {
   margin: 0 0 var(--space-8);
@@ -78,10 +79,10 @@
   background: transparent;
   border: 0;
   color: var(--text-muted);
-  font-size: var(--ui-small);
+  font-size: var(--font-size-meta);
 }
 .setup-required {
-  color: var(--hb-danger);
+  color: var(--status-danger-fg);
 }
 .setup-span {
   grid-column: 1 / -1;
@@ -89,7 +90,7 @@
 .setup-check {
   align-items: flex-start;
   color: var(--text-body);
-  font-size: var(--ui-size);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-regular);
   line-height: var(--line-height-body);
 }
@@ -107,23 +108,23 @@
 .setup-blocked {
   margin: var(--space-16) 0 0;
   padding: var(--space-8) var(--space-12);
-  background: var(--hb-danger-bg);
-  color: var(--hb-danger);
+  background: var(--status-danger-bg);
+  color: var(--status-danger-fg);
 }
 .setup-blocked {
-  background: var(--hb-warning-bg);
-  color: var(--hb-warning);
+  background: var(--status-warning-bg);
+  color: var(--status-warning-fg);
 }
 .setup-plan {
   margin-top: var(--space-16);
   padding-top: var(--space-4);
-  border-top: 1px solid var(--c-divider);
+  border-top: 1px solid var(--border-divider);
 }
 .setup-subsection {
   margin-top: var(--space-16);
   padding: var(--space-16) var(--space-16);
   background: transparent;
-  border: 1px solid var(--c-divider);
+  border: 1px solid var(--border-divider);
 }
 .setup-subsection p {
   margin-bottom: var(--space-8);
@@ -131,10 +132,10 @@
 .setup-handoff {
   margin-top: var(--space-16);
   padding-top: var(--space-16);
-  border-top: 1px solid var(--c-divider);
+  border-top: 1px solid var(--border-divider);
 }
 .setup-ref {
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-mono-14);
 }
 .setup-checks {
@@ -142,24 +143,24 @@
   margin: 0 0 var(--space-16);
   padding: 0;
   list-style: none;
-  border: 1px solid var(--c-border);
+  border: 1px solid var(--border-divider);
 }
 .setup-check-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-4) var(--space-16);
-  min-height: var(--ui-row-h);
+  min-height: var(--control-h);
   padding: var(--space-8) var(--space-12);
 }
 .setup-check-row + .setup-check-row {
-  border-top: 1px solid var(--c-divider);
+  border-top: 1px solid var(--border-divider);
 }
 .setup-check-row .status {
   white-space: normal;
 }
 .scenario [aria-pressed="true"] {
-  background: var(--c-hover);
+  background: var(--surface-active);
   font-weight: var(--weight-strong);
 }
 @media (max-width: 1279px) {
@@ -180,7 +181,7 @@
   }
   .setup-steps-nav li + li {
     border-top: 0;
-    border-inline-start: 1px solid var(--c-divider);
+    border-inline-start: 1px solid var(--border-divider);
   }
   .setup-steps-nav button {
     width: auto;

@@ -7,6 +7,7 @@ import { CommandPanel, type Fact } from "../../../../shared/preservation/Command
 import { Copies, Mono, Pair, PagedNav, PagedSummary, ReadState, Stamp, Yes, usePaged, useRead } from "../../../../shared/preservation/parts";
 import { bundleActions, downloadable, lossReasonOf, purgeReasons, target } from "../../../../shared/preservation/model";
 import type { Context } from "./Preservation";
+import { Button } from "../../../../shared/controls/Button";
 
 type Action = "hold" | "extend" | "purge" | "shorten" | "reproduce";
 
@@ -19,7 +20,7 @@ export function BundlePanel({ ctx, id, onClose }: { ctx: Context; id: string; on
     <section className="pv-section pv-detail" aria-labelledby="pv-detail-title">
       <div className="pv-head">
         <h3 id="pv-detail-title" ref={heading} tabIndex={-1}>{pc.bundle(l)} <Mono v={id} /></h3>
-        <button type="button" className="live-secondary" onClick={onClose}>{pc.close(l)}</button>
+        <Button onClick={onClose}>{pc.close(l)}</Button>
       </div>
       <ReadState l={l} title={pc.bundle(l)} read={got.read} onRetry={got.reload}>
         {(b) => <Detail ctx={ctx} b={b} />}
@@ -104,7 +105,7 @@ function Actions({ ctx, b }: { ctx: Context; b: BundleDetail }) {
     else onDone(pc.done(l, what));
   };
   const button = (what: Action, label: string, enabled: boolean) => enabled && (
-    <button type="button" className="live-secondary" aria-expanded={open === what} onClick={() => { setResult(null); setOpen(open === what ? null : what); }}>{label}</button>
+    <Button aria-expanded={open === what} onClick={() => { setResult(null); setOpen(open === what ? null : what); }}>{label}</Button>
   );
   if (b.state !== "confirmed") return null;
   return (
@@ -216,7 +217,7 @@ function ItemLine({ ctx, bundle, item }: { ctx: Context; bundle: string; item: I
       <td data-label={pc.colSize(l)} className="pv-num"><bdi dir="ltr">{item.size}</bdi></td>
       <td data-label={pc.colCopies(l)}><Copies l={l} instances={item.instances} /></td>
       <td data-label={pc.colAction(l)}>
-        {can ? <button type="button" className="live-secondary" disabled={state.kind === "busy"} aria-label={pc.downloadItem(l, item.artifact)} onClick={() => void save()}>{state.kind === "busy" ? pc.downloading(l) : pc.download(l)}</button>
+        {can ? <Button busy={state.kind === "busy"} aria-label={pc.downloadItem(l, item.artifact)} onClick={() => void save()}>{state.kind === "busy" ? pc.downloading(l) : pc.download(l)}</Button>
           : <span className="pv-sub">{pc.notHeld(l)}</span>}
         {state.kind === "done" && <span className="pv-sub" role="status">{pc.downloaded(l, "")}<Mono v={state.digest ?? ""} /></span>}
         {state.kind === "failed" && <span className="pv-sub live-strong" role="alert">{pc.downloadFailed(l)}</span>}

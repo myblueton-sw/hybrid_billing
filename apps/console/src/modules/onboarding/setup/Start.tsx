@@ -5,6 +5,7 @@ import { cloudHref, hubPath, labelProblem, type LabelProblem } from "./model";
 import { t } from "./screen-copy";
 import { LiveRegion, ProblemNote } from "./parts";
 import type { Saving } from "./use-setup";
+import { Button } from "../../../shared/controls/Button";
 
 export const defaultLabel = "AWS";
 
@@ -79,9 +80,9 @@ export function StartView({ l, params, saving, live, onStart, initial = defaultL
         <div className="cloud-bar">
           <span />
           <span className="cloud-bar-status">{saving.busy ? t(l, "wiz.saving") : ""}</span>
-          <button type="submit" className="primary" aria-busy={saving.busy || undefined}>
+          <Button variant="primary" type="submit" busy={saving.busy}>
             {t(l, "start.start")}
-          </button>
+          </Button>
         </div>
       </form>
       <LiveRegion message={live} />

@@ -20,8 +20,8 @@ html[lang="ar"] .overview-shell {
   font-size: var(--font-size-body);
 }
 .overview-dashboard.unified-overview h2 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   font-weight: var(--weight-strong);
   margin: 0;
 }
@@ -162,7 +162,7 @@ html[lang="ar"] .overview-shell {
   color: var(--text-body);
 }
 .overview-work-state.is-blocked {
-  background: var(--hb-ink);
+  background: var(--text-body);
   color: var(--text-on-primary);
 }
 .overview-work-target {
@@ -176,7 +176,7 @@ html[lang="ar"] .overview-shell {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--c-link);
+  color: var(--text-link);
   text-decoration: underline;
   text-align: start;
   white-space: normal;
@@ -296,7 +296,7 @@ html[lang="ar"] .overview-shell {
   text-underline-offset: 4px;
 }
 .unified-overview .unified-matrix button.stage-blocked {
-  background: var(--hb-ink);
+  background: var(--text-body);
   color: var(--text-on-primary);
 }
 .unified-overview .unified-matrix button.stage-unknown {

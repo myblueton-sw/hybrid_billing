@@ -91,7 +91,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--c-link);
+  color: var(--text-link);
   font-weight: var(--weight-regular);
   line-height: var(--text-14-lh);
   text-decoration: underline;

@@ -13,6 +13,7 @@ import { failureOf } from "./model";
 import { shortDigest, sourceTarget } from "./interval-model";
 import { Pager } from "./Intervals";
 import { Code, Num, Problem } from "./parts";
+import { Button } from "../../../../shared/controls/Button";
 
 type Props = { l: Locale; reads: VMReads; source: string; zone: string; rights: Rights; host: string; onChooseSource: () => void; onChanged?: () => void };
 type Range = { host: string; first: string; last: string };
@@ -113,7 +114,7 @@ export function AttributionTab({ l, reads, source, zone, rights, host, onChooseS
         <section className="vm-block" aria-labelledby="vm-uses-title">
           <h3 id="vm-uses-title">{ac(l, "uses")}</h3>
           {uses.read.state === "loading" && !page ? <Busy l={l} text="loadingUses" />
-            : uses.read.state === "error" ? <div role="alert" className="vm-state"><p>{ac(l, "usesUnavailable")}</p><button type="button" className="live-secondary vm-button" onClick={uses.reload}>{vc(l, "retry")}</button></div>
+            : uses.read.state === "error" ? <div role="alert" className="vm-state"><p>{ac(l, "usesUnavailable")}</p><Button className="vm-button" onClick={uses.reload}>{vc(l, "retry")}</Button></div>
             : page && (
               <>
                 <UsesTable l={l} data={page} rights={rights} opened={opened?.key ?? ""} onOpen={open} button={button} panel={panel} />

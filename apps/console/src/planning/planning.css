@@ -3,8 +3,8 @@
   font-size: var(--text-14);
 }
 .planning-main h2 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
 }
 .planning-main h3 {
   font-size: var(--font-size-body);
@@ -130,7 +130,7 @@
   border: 0;
   background: none;
   text-decoration: underline;
-  color: var(--c-link);
+  color: var(--text-link);
 }
 .planning-facts {
   display: grid;

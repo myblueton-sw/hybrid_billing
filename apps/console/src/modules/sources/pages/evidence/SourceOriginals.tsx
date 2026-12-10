@@ -8,6 +8,8 @@ import { Checks, DownloadButton, SubjectCell } from "../imports-service/Files";
 import type { IntakeContext } from "../imports-service/Screen";
 import type { Context } from "./Preservation";
 import "../imports-service/intake.css";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 export function SourceOriginals({ ctx }: { ctx: Context }) {
   const { l, api, session, onSignOut, onDone, generation } = ctx;
@@ -46,8 +48,8 @@ function Line({ l, a, current, onSelect }: { l: Context["l"]; a: ArtifactRow; cu
   return (
     <tr aria-current={current || undefined} className={current ? "live-selected" : undefined}>
       <td className="pv-first">
-        <button type="button" className="service-button-link pv-open" aria-label={ic.open(l, a.id)} onClick={() => onSelect(a.id)}><Mono v={a.id} /></button>
-        {current && <span className="list-tag">{pc.selected(l)}</span>}
+        <Button className="pv-open" aria-label={ic.open(l, a.id)} onClick={() => onSelect(a.id)}><Mono v={a.id} /></Button>
+        {current && <StatusBadge className="list-tag-badge">{pc.selected(l)}</StatusBadge>}
         <span className="pv-sub">{a.role === "derived" ? ic.extraction(l) : ic.original(l)}</span>
         <span className="pv-sub"><SubjectCell a={a} /></span>
       </td>
@@ -65,7 +67,7 @@ function Detail({ ctx, id, onClose }: { ctx: IntakeContext; id: string; onClose:
     <section className="pv-section pv-detail" aria-labelledby="so-detail">
       <div className="pv-head">
         <h3 id="so-detail" tabIndex={-1}><Mono v={id} /></h3>
-        <button type="button" className="live-secondary" onClick={onClose}>{ic.close(l)}</button>
+        <Button onClick={onClose}>{ic.close(l)}</Button>
       </div>
       <ReadState l={l} title={ic.details(l)} read={got.read} onRetry={got.reload}>
         {(a) => <Items ctx={ctx} a={a} />}

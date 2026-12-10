@@ -23,7 +23,7 @@
   gap: var(--space-8) var(--space-16);
   min-block-size: 56px;
   padding-block: var(--space-4);
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .list-pager-size {
   display: flex;
@@ -79,8 +79,8 @@
   align-items: stretch;
   min-block-size: var(--control-h);
   max-inline-size: 100%;
-  border: 1px solid var(--border-control);
-  background: var(--surface-page);
+  border: 1px solid var(--border-input);
+  background: var(--surface-base);
   font-size: var(--text-14);
 }
 .list-chip-text {
@@ -102,7 +102,7 @@
   inline-size: 42px;
   min-block-size: var(--control-h);
   border: 0;
-  border-inline-start: 1px solid var(--border-control);
+  border-inline-start: 1px solid var(--border-input);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -116,13 +116,13 @@
   padding: 0;
 }
 .list-chip-remove:hover {
-  background: var(--c-subtle);
+  background: var(--surface-muted);
 }
 .list-tag {
   display: inline-block;
   margin-inline-start: var(--space-8);
   padding: 0 var(--space-4);
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-input);
   font-size: var(--text-14);
   line-height: var(--text-14-lh);
   font-weight: var(--weight-regular);
@@ -140,7 +140,7 @@
 }
 .list-filters {
   padding-block-end: var(--space-16);
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .remaining-security .list-filters-title {
   margin: 0 0 var(--space-12);
@@ -202,4 +202,7 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+}
+.list-tag-badge {
+  margin-inline-start: var(--space-8);
 }

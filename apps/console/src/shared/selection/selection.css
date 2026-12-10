@@ -3,6 +3,6 @@
 .selection-bar p { margin: 0; }
 .selection-actions, .selection-confirm, .selection-filters { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: center; }
 .selection-filters ul { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
-.selection-filters li { padding: 0 var(--space-8); border: 1px solid var(--line); border-radius: 999px; background: var(--c-subtle); }
+.selection-filters li { padding: 0 var(--space-8); border: 1px solid var(--border-divider); border-radius: var(--radius-full); background: var(--surface-muted); }
 .selection-muted { color: var(--text-muted); }
-.selection-problem { color: var(--hb-danger); }
+.selection-problem { color: var(--status-danger-fg); }

@@ -18,6 +18,8 @@ import "../../../identity/pages/users/live.css";
 import "../../../../shared/list/list-pattern.css";
 import "../../../../shared/preservation/preservation.css";
 import "../../containers.css";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 type Props = { locale: Locale; view: string; params: URLSearchParams; session: Session; onSignOut: () => void };
 
@@ -91,8 +93,8 @@ function BundleLine({ l, b, current, onSelect }: { l: Locale; b: BundleRow; curr
   return (
     <tr aria-current={current || undefined} className={current ? "live-selected" : undefined}>
       <td className="pv-first">
-        <button type="button" className="service-button-link pv-open" aria-label={pc.openBundle(l, b.bundle_id)} onClick={() => onSelect(b.bundle_id)}><Mono v={b.bundle_id} /></button>
-        {current && <span className="list-tag">{pc.selected(l)}</span>}
+        <Button className="pv-open" aria-label={pc.openBundle(l, b.bundle_id)} onClick={() => onSelect(b.bundle_id)}><Mono v={b.bundle_id} /></Button>
+        {current && <StatusBadge className="list-tag-badge">{pc.selected(l)}</StatusBadge>}
         <span className="pv-sub">{pc.bundleState(l, b.state)}{b.current ? " · " + pc.factCurrent(l) : ""}</span>
       </td>
       <td data-label={pc.colCustomer(l)}><Mono v={b.customer} /></td>
@@ -114,7 +116,7 @@ function Gaps({ ctx }: { ctx: Context }) {
     <section className="pv-section" aria-labelledby="pv-gaps">
       <div className="pv-head">
         <h3 id="pv-gaps">{pc.gaps(l)}</h3>
-        <button type="button" className="live-secondary" aria-expanded={open === "record"} onClick={() => setOpen(open === "record" ? "" : "record")}>{pc.recordGap(l)}</button>
+        <Button aria-expanded={open === "record"} onClick={() => setOpen(open === "record" ? "" : "record")}>{pc.recordGap(l)}</Button>
       </div>
       <p className="pv-note">{pc.gapNote(l)}</p>
       {open === "record" && (
@@ -163,7 +165,7 @@ function GapLine({ ctx, g, open, onOpen, onDone, onClose }: { ctx: Context; g: G
         <td data-label={pc.colReason(l)}>{pc.gapReason(l, g.reason)}{g.closed_with && <span className="pv-sub"><Mono v={g.closed_with} /></span>}</td>
         <td data-label={pc.colOwner(l)}><Mono v={g.owner} /><span className="pv-sub"><Mono v={g.path} /></span></td>
         <td data-label={pc.colAction(l)}>
-          {g.state === "open" ? <button type="button" className="live-secondary" aria-expanded={open} onClick={onOpen}>{pc.closeGap(l)}</button> : "—"}
+          {g.state === "open" ? <Button aria-expanded={open} onClick={onOpen}>{pc.closeGap(l)}</Button> : "—"}
         </td>
       </tr>
       {open && (
@@ -184,7 +186,7 @@ function Restrict({ ctx }: { ctx: Context }) {
     <section className="pv-section" aria-labelledby="pv-restrict">
       <div className="pv-head">
         <h3 id="pv-restrict">{pc.restrict(l)}</h3>
-        <button type="button" className="live-secondary" aria-expanded={open} onClick={() => setOpen(!open)}>{pc.restrict(l)}</button>
+        <Button aria-expanded={open} onClick={() => setOpen(!open)}>{pc.restrict(l)}</Button>
       </div>
       <p className="pv-note">{pc.restrictNote(l)}</p>
       {open && (

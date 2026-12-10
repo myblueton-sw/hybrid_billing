@@ -15,7 +15,7 @@
   overflow-wrap: anywhere;
 }
 .amount-currency {
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-mono-14);
 }
 .amount-value {

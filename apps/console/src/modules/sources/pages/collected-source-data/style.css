@@ -7,8 +7,8 @@
 }
 .collected-source h2 {
   margin: 0;
-  font-size: var(--text-20);
-  line-height: var(--text-20-lh);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   font-weight: var(--weight-strong);
 }
 .collected-source p {
@@ -121,7 +121,7 @@
 .collected-account li button {
   border: 0;
   background: transparent;
-  color: var(--c-link);
+  color: var(--text-link);
   text-align: start;
   text-decoration: underline;
   padding: var(--space-8) 0;
@@ -164,14 +164,14 @@
   position: sticky;
   inset-block-start: 0;
   background: var(--surface-active);
-  z-index: 2;
+  z-index: var(--z-sticky);
   font-size: var(--text-14);
 }
 .collected-table tbody th {
   position: sticky;
   inset-inline-start: 0;
   background: var(--surface-base);
-  z-index: 1;
+  z-index: var(--z-raised);
   min-inline-size: 200px;
   max-inline-size: 240px;
 }
@@ -179,7 +179,7 @@
   border: 0;
   background: transparent;
   padding: 0;
-  color: var(--c-link);
+  color: var(--text-link);
   text-decoration: underline;
   text-align: start;
 }
@@ -282,7 +282,7 @@
   color: var(--text-muted);
 }
 .collected-code {
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-mono-14);
 }
 .collected-source .collected-token {

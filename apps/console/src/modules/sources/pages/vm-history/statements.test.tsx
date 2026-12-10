@@ -73,10 +73,10 @@ test("a temporary exclusion blocks sealing: Seal is aria-disabled with its reaso
   assert.match(h, /<details class="vm-evidence" data-exclusions="2" open="">/);
   assert.match(t, /Blocked: Not ready: some cited days wait for an energy use\. .* Open Host energy attribution Seal statement$/);
   assert.match(h, /<a href="#\/meters\?view=attribution">/);
-  assert.match(h, /data-seal="" aria-disabled="true" aria-describedby="[^"]+"/);
+  assert.match(h, /data-seal="" aria-describedby="[^"]+" type="button" class="button vm-button" data-variant="primary" aria-disabled="true"/);
   const ready = panel(clean);
   assert.match(ready, /data-ready="yes"/);
-  assert.match(ready, /data-seal="" aria-expanded="false">Seal statement/);
+  assert.match(ready, /data-seal="" aria-expanded="false" type="button" class="button vm-button" data-variant="primary">Seal statement/);
   assert.match(text(panel(clean, readinessOf(clean, false))), /Sealing needs Record VM billing\. Seal statement$/);
   assert.deepEqual(readinessOf(energy, false), { ready: false, why: "needsRight", usePending: false });
   assert.match(text(panel(energy)), /some cited days wait for an energy use\. Uses are taken on Host energy attribution; in this release every take is refused, so these days cannot be sealed yet\./);
@@ -118,8 +118,8 @@ test("sealed lists show server lines, the withheld and superseded notes, and Non
 test("the prepare form starts empty with energy chosen, names the zone, and falls back to an ID field without the organisation list", () => {
   const h = html(<PrepareForm l="en" zone="UTC" orgs={[{ id: "cust-a", name: "Customer A" }]} onPrepare={noop} />);
   assert.match(h, /checked="" value="energy"/);
-  assert.match(text(h), /^Kind Energy \(kWh\) Capacity \(vCPU, memory and disk hours\) Organisation Choose an organisation Customer A \(cust-a\) The organisation the statement is for\. First day YYYY-MM-DD\. Whole days in the billing zone UTC\./);
-  assert.equal([...h.matchAll(/<input id="[^"]+" dir="ltr"[^>]* value="([^"]*)"/g)].map((m) => m[1]).join("|"), "|");
+  assert.match(text(h), /^Kind Energy \(kWh\) Capacity \(vCPU, memory and disk hours\) Organisation The organisation the statement is for\. Choose an organisation Customer A \(cust-a\) First day YYYY-MM-DD\. Whole days in the billing zone UTC\./);
+  assert.equal([...h.matchAll(/<input id="[^"]+"[^>]* dir="ltr"[^>]* value="([^"]*)"/g)].map((m) => m[1]).join("|"), "|");
   assert.match(text(html(<PrepareForm l="en" zone="UTC" orgs={null} onPrepare={noop} />)), /The organisation ID\. The organisation list could not be read, so type the ID\./);
 });
 

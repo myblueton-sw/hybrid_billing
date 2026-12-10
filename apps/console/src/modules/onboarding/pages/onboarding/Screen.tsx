@@ -12,6 +12,7 @@ import {
   validContext,
 } from "./model";
 import "./style.css";
+import { Button } from "../../../../shared/controls/Button";
 
 export default function Onboarding({
   locale,
@@ -136,13 +137,13 @@ export default function Onboarding({
             "افحص مسار الإدخال المحلي وانتقل إلى أدلته. عرض المرحلة لا يعني إكمالها أو اعتمادها.",
           )}
         </p>
-        <button
+        <Button
           id="onboarding-refresh"
-          disabled={loading}
+          busy={loading}
           onClick={() => setRefresh((v) => v + 1)}
         >
           {c("Refresh evidence", "근거 새로고침", "تحديث الأدلة")}
-        </button>
+        </Button>
       </div>
       <p role="status">
         {loading

@@ -4,9 +4,9 @@
   inline-size: 100%;
   box-sizing: border-box;
   padding: var(--space-12) var(--space-16);
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-input);
   border-radius: var(--radius-sm);
-  background: var(--surface-page);
+  background: var(--surface-base);
 }
 .job-progress-facts,
 .job-progress-counts {

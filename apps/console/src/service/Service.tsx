@@ -15,6 +15,7 @@ import { localPreviewLogin } from "./local-preview";
 import { loadDemoSignIn, type DemoSignIn } from "./demo-signin";
 import { afterSignIn, emailValid, localeOf, loginValid, passwordProblem, serviceUrl, shellLocale } from "./helpers";
 import { clearPlaces, identityChanged } from "../shared/list-place";
+import { Button } from "../shared/controls/Button";
 export { serviceMode } from "./helpers";
 
 export function Notice({ locale: l }: { locale: Locale }) {
@@ -251,11 +252,11 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
             {demo && <p className="service-hint">{c.demoAccountsHint(l)}</p>}
             <div className="service-demo-accounts">
               {demo?.accounts.map((a) => (
-                <button key={a.login} type="button" className="service-secondary" disabled={busy} onClick={() => signInDemo(a.login, a.password)}>
+                <Button key={a.login} blocked={busy} onClick={() => signInDemo(a.login, a.password)}>
                   {c.signInAsDemo(l)} <bdi dir="ltr">{a.login}</bdi>
-                </button>
+                </Button>
               ))}
-              {preview && <button type="button" className="service-secondary" disabled={busy} onClick={fillPreview}>{c.fillLocalSample(l)}</button>}
+              {preview && <Button blocked={busy} onClick={fillPreview}>{c.fillLocalSample(l)}</Button>}
             </div>
           </section>
         )}
@@ -319,9 +320,9 @@ export function Activate({ locale: l, client, token }: { locale: Locale; client:
         <section className="service-task">
           <h1>{c.checkFailed(l)}</h1>
           <p className="service-lead" role="alert">{failureMessage(l, state.error)}</p>
-          <button type="button" className="primary service-submit" onClick={() => { setState({ kind: "checking" }); setAttempt((n) => n + 1); }}>
+          <Button variant="primary" className="service-submit" onClick={() => { setState({ kind: "checking" }); setAttempt((n) => n + 1); }}>
             {c.tryAgain(l)}
-          </button>
+          </Button>
         </section>
       </div>
     );
@@ -530,7 +531,7 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
         notice={failed ? (
           <div className="service-status service-unavailable" role="alert" key={check}>
             <p>{c.unavailable(locale)}</p>
-            <button type="button" className="service-retry" onClick={() => setCheck((n) => n + 1)}>{c.tryAgain(locale)}</button>
+            <Button onClick={() => setCheck((n) => n + 1)}>{c.tryAgain(locale)}</Button>
           </div>
         ) : undefined} onSession={(s) => { history.replaceState(null, "", "/?service=api&lang=" + locale + afterSignIn(location.hash, locale)); setHash(location.hash); setSession(s); }} />
     </Frame>

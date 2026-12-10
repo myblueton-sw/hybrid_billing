@@ -16,6 +16,7 @@ import ReceiptList from "./ReceiptList";
 import CollectionSummary from "./CollectionSummary";
 import ReceiptDetail from "./ReceiptDetail";
 import "./screen.css";
+import { Button } from "../../../../shared/controls/Button";
 type State = {
   key: string;
   result?: ReadResult;
@@ -368,10 +369,9 @@ export default function Imports(p: Props) {
             />
           </label>
           <div className="receipt-actions">
-            <button type="submit">{t(l, words.apply)}</button>
+            <Button type="submit">{t(l, words.apply)}</Button>
             {q.q && (
-              <button
-                type="button"
+              <Button
                 onClick={() => {
                   setSearch("");
                   focusStatus.current = true;
@@ -379,7 +379,7 @@ export default function Imports(p: Props) {
                 }}
               >
                 {t(l, words.clear)}
-              </button>
+              </Button>
             )}
           </div>
           <p className="receipt-filter-note">
@@ -459,7 +459,7 @@ export default function Imports(p: Props) {
               <bdi dir="ltr">{current.requestId}</bdi>
             </p>
           )}
-          <button onClick={reload}>{t(l, words.retry)}</button>
+          <Button onClick={reload}>{t(l, words.retry)}</Button>
         </div>
       )}
       {phase === "loaded" && data && !unsupported && (
@@ -525,8 +525,8 @@ export default function Imports(p: Props) {
                     "صفحات الإيصالات",
                   ])}
                 >
-                  <button
-                    disabled={q.after === 0}
+                  <Button
+                    blocked={q.after === 0}
                     onClick={() => {
                       focusStatus.current = true;
                       location.hash = href(p.params, q, {
@@ -537,9 +537,9 @@ export default function Imports(p: Props) {
                     }}
                   >
                     {t(l, words.back)}
-                  </button>
-                  <button
-                    disabled={data.next_after === null}
+                  </Button>
+                  <Button
+                    blocked={data.next_after === null}
                     onClick={() => {
                       if (data.next_after === null) return;
                       focusStatus.current = true;
@@ -551,7 +551,7 @@ export default function Imports(p: Props) {
                     }}
                   >
                     {t(l, words.next)}
-                  </button>
+                  </Button>
                   {data.total !== null && data.total > 0 && (
                     <span>
                       {t(l, [

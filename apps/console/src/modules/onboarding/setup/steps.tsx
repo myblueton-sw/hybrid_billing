@@ -5,6 +5,7 @@ import { accountProblem, detectedValue, extractAccountId, optionNotes, optionOf,
 import type { OptionState } from "./rules";
 import { t } from "./screen-copy";
 import { CopyButton, Ltr, type Say, type Write } from "./parts";
+import { Button } from "../../../shared/controls/Button";
 
 export const optionLabel = (l: Locale, cloud: string, question: string, option: string) => {
   const o = optionOf(cloud, question, option);
@@ -164,9 +165,9 @@ export function WhoStep({ l, link, onMine, say, write }: { l: Locale; link: stri
   return (
     <div className="cloud-who">
       <div className="cloud-actions">
-        <button type="button" className="primary" onClick={onMine}>
+        <Button variant="primary" onClick={onMine}>
           {t(l, "who.me")}
-        </button>
+        </Button>
         {link && <CopyButton l={l} value={link} name={t(l, "who.link")} text={t(l, "detail.copyLink")} say={say} success="copy.linkCopied" write={write} />}
       </div>
       {link && (

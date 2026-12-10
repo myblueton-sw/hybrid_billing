@@ -1,10 +1,21 @@
 .entry-shell {
   --entry-gutter: clamp(24px, 7vw, 120px);
   --entry-column: 440px;
+  --entry-edge: var(--space-32);
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background: var(--c-surface);
+  background: var(--surface-base);
+}
+@media (max-width: 1279px) {
+  .entry-shell {
+    --entry-edge: var(--space-24);
+  }
+}
+@media (max-width: 767px) {
+  .entry-shell {
+    --entry-edge: var(--space-16);
+  }
 }
 .entry-header {
   display: flex;
@@ -12,9 +23,9 @@
   justify-content: space-between;
   align-items: center;
   gap: var(--space-8) var(--space-24);
-  min-height: var(--ui-header-h);
-  padding: var(--space-8) var(--ui-gutter);
-  border-bottom: 1px solid var(--c-divider);
+  min-height: var(--space-64);
+  padding: var(--space-8) var(--entry-edge);
+  border-bottom: 1px solid var(--border-divider);
 }
 .entry-header .header-select {
   margin-inline-start: auto;
@@ -36,19 +47,19 @@
 }
 .entry-main h2 {
   margin: 0 0 var(--space-8);
-  font-size: var(--text-16);
+  font-size: var(--font-size-section);
   font-weight: var(--weight-strong);
 }
 .entry-main h3 {
   margin: 0;
-  font-size: var(--ui-size);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
 .entry-main p {
   max-width: 62ch;
 }
 .entry-main label {
-  font-size: var(--ui-small);
+  font-size: var(--font-size-meta);
   color: var(--text-body);
 }
 .entry-main input:not([type="radio"]):not([type="checkbox"]) {
@@ -63,11 +74,11 @@
 .entry-back {
   display: inline-block;
   margin-bottom: var(--space-24);
-  font-size: var(--ui-small);
+  font-size: var(--font-size-meta);
 }
 .entry-main dt {
   color: var(--text-muted);
-  font-size: var(--ui-caption);
+  font-size: var(--font-size-badge);
 }
 .entry-main dd {
   margin: var(--space-4) 0 0;
@@ -95,13 +106,13 @@
 .entry-designed .entry-access {
   grid-column: 1;
   justify-self: center;
-  width: min(100%, calc(var(--entry-column) + 2 * var(--ui-gutter)));
-  padding-inline: var(--ui-gutter);
+  width: min(100%, calc(var(--entry-column) + 2 * var(--entry-edge)));
+  padding-inline: var(--entry-edge);
 }
 .entry-designed .entry-intro > a {
   grid-row: 1;
   margin-top: var(--space-48);
-  font-size: var(--ui-small);
+  font-size: var(--font-size-meta);
 }
 .entry-designed .entry-intro > a,
 .entry-designed .entry-intro > a + h1 {
@@ -118,7 +129,7 @@
 .entry-designed .entry-intro > p {
   grid-row: 3;
   margin: var(--space-8) 0 0;
-  font-size: var(--ui-size);
+  font-size: var(--font-size-body);
   line-height: var(--line-height-body);
 }
 .entry-designed .entry-access {
@@ -135,18 +146,18 @@
   width: auto;
   margin: 0;
   padding: var(--space-48) var(--space-32) var(--space-48);
-  background: var(--c-subtle);
-  border-inline-start: 1px solid var(--c-divider);
+  background: var(--surface-muted);
+  border-inline-start: 1px solid var(--border-divider);
 }
 .entry-installation > div {
   margin-bottom: var(--space-16);
 }
 .entry-intro-help h2 {
-  font-size: var(--ui-size);
+  font-size: var(--font-size-body);
 }
 .entry-intro-help p {
   margin: 0;
-  font-size: var(--ui-small);
+  font-size: var(--font-size-meta);
   line-height: var(--text-14-lh);
 }
 .entry-primary h2 {
@@ -155,7 +166,7 @@
 }
 .entry-primary p {
   margin-bottom: 0;
-  font-size: var(--ui-small);
+  font-size: var(--font-size-meta);
 }
 .entry-main-action {
   display: flex;
@@ -167,7 +178,7 @@
 }
 .entry-alternatives {
   margin-top: var(--space-32);
-  border-top: 1px solid var(--c-divider);
+  border-top: 1px solid var(--border-divider);
 }
 .entry-alternatives .entry-secondary {
   display: flex;
@@ -177,7 +188,7 @@
   gap: var(--space-4) var(--space-16);
   min-height: 56px;
   padding: var(--space-12) 0;
-  border-bottom: 1px solid var(--c-divider);
+  border-bottom: 1px solid var(--border-divider);
 }
 .entry-alternatives h3 {
   color: var(--text-muted);
@@ -189,7 +200,7 @@
 }
 .entry-recovery {
   margin-top: var(--space-16);
-  font-size: var(--ui-small);
+  font-size: var(--font-size-meta);
 }
 .entry-login-fields form {
   display: grid;
@@ -204,7 +215,7 @@
   margin: 0;
   padding: 0;
   color: var(--text-muted);
-  font-size: var(--ui-small);
+  font-size: var(--font-size-meta);
 }
 .entry-login-fields form button {
   margin-top: var(--space-4);
@@ -217,7 +228,7 @@
 .entry-login-fields form ~ a {
   display: inline-block;
   margin-top: var(--space-16);
-  font-size: var(--ui-small);
+  font-size: var(--font-size-meta);
 }
 
 .entry-card {
@@ -241,24 +252,24 @@
 }
 .entry-card small {
   color: var(--text-muted);
-  font-size: var(--ui-small);
+  font-size: var(--font-size-meta);
 }
 .entry-help {
   padding: var(--space-24);
-  background: var(--c-subtle);
-  border: 1px solid var(--c-divider);
+  background: var(--surface-muted);
+  border: 1px solid var(--border-divider);
 }
 .entry-help h2 {
-  font-size: var(--ui-size);
+  font-size: var(--font-size-body);
 }
 .entry-help p {
-  font-size: var(--ui-small);
+  font-size: var(--font-size-meta);
   line-height: var(--text-14-lh);
 }
 .entry-help dl {
   margin: var(--space-16) 0 0;
   padding-top: var(--space-16);
-  border-top: 1px solid var(--c-divider);
+  border-top: 1px solid var(--border-divider);
 }
 .entry-note,
 .entry-feedback {
@@ -274,12 +285,12 @@
   gap: var(--space-4);
   margin-top: var(--space-32);
   padding-top: var(--space-16);
-  border-top: 1px solid var(--c-divider);
-  font-size: var(--ui-small);
+  border-top: 1px solid var(--border-divider);
+  font-size: var(--font-size-meta);
 }
 .entry-preview-next span {
   color: var(--text-muted);
-  font-size: var(--ui-caption);
+  font-size: var(--font-size-badge);
 }
 .entry-scope {
   max-width: 720px;
@@ -290,7 +301,7 @@
 .entry-workspaces {
   display: grid;
   margin-block: var(--space-16) var(--space-24);
-  border: 1px solid var(--c-border);
+  border: 1px solid var(--border-divider);
 }
 .entry-card .entry-workspace {
   display: flex;
@@ -299,9 +310,9 @@
   gap: var(--space-16);
   min-height: 64px;
   padding: var(--space-12) var(--space-16);
-  border-bottom: 1px solid var(--c-divider);
+  border-bottom: 1px solid var(--border-divider);
   color: var(--text-body);
-  font-size: var(--ui-size);
+  font-size: var(--font-size-body);
   font-weight: var(--weight-regular);
   cursor: pointer;
 }
@@ -309,11 +320,11 @@
   border-bottom: 0;
 }
 .entry-card .entry-workspace:hover {
-  background: var(--c-subtle);
+  background: var(--surface-muted);
 }
 .entry-workspace.selected,
 .entry-card .entry-workspace.selected {
-  background: var(--c-hover);
+  background: var(--surface-active);
 }
 .entry-workspace input {
   flex-shrink: 0;
@@ -328,11 +339,11 @@
 }
 .entry-workspace span span {
   color: var(--text-muted);
-  font-size: var(--ui-small);
+  font-size: var(--font-size-meta);
 }
 .entry-selection {
   padding-top: var(--space-16);
-  border-top: 1px solid var(--c-divider);
+  border-top: 1px solid var(--border-divider);
 }
 .entry-selection > a {
   display: block;
@@ -344,10 +355,10 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-12) var(--space-24);
-  padding: var(--space-12) var(--ui-gutter);
-  border-top: 1px solid var(--c-divider);
+  padding: var(--space-12) var(--entry-edge);
+  border-top: 1px solid var(--border-divider);
   color: var(--text-muted);
-  font-size: var(--ui-caption);
+  font-size: var(--font-size-badge);
 }
 .entry-footer-brand {
   white-space: nowrap;
@@ -357,7 +368,7 @@
 }
 .entry-review-tools {
   color: var(--text-muted);
-  font-size: var(--ui-caption);
+  font-size: var(--font-size-badge);
 }
 .entry-review-tools > summary {
   cursor: pointer;
@@ -378,7 +389,7 @@
   }
   .entry-designed .entry-intro {
     display: block;
-    padding: var(--space-32) var(--ui-gutter) var(--space-24);
+    padding: var(--space-32) var(--entry-edge) var(--space-24);
   }
   .entry-main.entry-designed {
     padding: 0;
@@ -400,8 +411,8 @@
     padding-top: 0;
   }
   .entry-designed .entry-access {
-    padding: 0 var(--ui-gutter) var(--space-32);
-    max-width: calc(var(--entry-column) + 2 * var(--ui-gutter));
+    padding: 0 var(--entry-edge) var(--space-32);
+    max-width: calc(var(--entry-column) + 2 * var(--entry-edge));
   }
   .entry-designed .entry-installation,
   .entry-designed .entry-intro-help {
@@ -412,7 +423,7 @@
     gap: var(--space-24);
   }
   .entry-main {
-    padding: var(--space-32) var(--ui-gutter);
+    padding: var(--space-32) var(--entry-edge);
   }
 }
 @media (max-width: 767px) {

@@ -1,0 +1,77 @@
+@media print {
+  :root {
+    --surface-canvas: var(--surface-base);
+  }
+  html,
+  body,
+  .planning-app,
+  .planning-main {
+    background: var(--surface-base);
+    color: var(--text-body);
+  }
+  .skip,
+  .planning-preview,
+  .header-demo,
+  .planning-header,
+  .shell-header,
+  .planning-sidebar,
+  .shell-scrim,
+  .planning-portal-nav,
+  .planning-review-tools,
+  .page-header-actions,
+  .page-header-review,
+  .prelaunch-notice,
+  .entry-header,
+  .entry-footer,
+  .toast-region,
+  .dt-tools,
+  .dt-bulk,
+  .dt-scroll-hint,
+  .list-filters,
+  .list-filters-toggle,
+  .list-settings,
+  .list-pager-nav,
+  .list-pager-size {
+    display: none !important;
+  }
+  .planning-layout {
+    display: block;
+    min-height: 0;
+  }
+  .planning-main {
+    inline-size: auto;
+    max-inline-size: none;
+    margin: 0;
+    padding: 0;
+  }
+  #content :is(div, figure):has(> table),
+  .table-wrap {
+    overflow: visible !important;
+    max-block-size: none;
+    mask-image: none;
+    animation: none;
+  }
+  table {
+    inline-size: 100%;
+  }
+  thead {
+    display: table-header-group;
+  }
+  tr {
+    break-inside: avoid;
+  }
+  :is(th, td) {
+    position: static !important;
+  }
+  :is(.amount, .amount-value, .amount-figure, bdi, .dt-ltr) {
+    direction: ltr;
+    unicode-bidi: isolate;
+    white-space: nowrap;
+    overflow: visible;
+  }
+  .planning-main a[href^="http"]::after {
+    content: " <" attr(href) ">";
+    overflow-wrap: anywhere;
+    font-size: var(--font-size-meta);
+  }
+}

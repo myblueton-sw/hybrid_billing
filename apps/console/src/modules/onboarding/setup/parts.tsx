@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import type { Locale } from "../../../shared/types";
 import { t, type CopyKey } from "./screen-copy";
 import type { Problem } from "./api";
+import { Button } from "../../../shared/controls/Button";
 
 export type Say = (message: string, clearAfter?: number) => void;
 
@@ -48,14 +49,12 @@ export function CopyButton({ l, value, name, text, say, success = "copy.copied",
   l: Locale; value: string; name: string; text?: string; say: Say; success?: CopyKey; write?: Write;
 }) {
   return (
-    <button
-      type="button"
-      className="cloud-copy"
+    <Button className="cloud-copy"
       aria-label={text ? undefined : t(l, "copy.label", { name })}
       onClick={() => void copyValue(write, value, (ok) => say(t(l, ok ? success : "copy.failed"), 2000))}
     >
       {text ?? t(l, "copy.copy")}
-    </button>
+    </Button>
   );
 }
 
@@ -108,14 +107,14 @@ export function ProblemNote({ l, problem, saving = false, onRetry, onReload }: {
         {t(l, problemKey[problem])}
       </p>
       {problem === "stale" && onReload && (
-        <button type="button" onClick={onReload}>
+        <Button onClick={onReload}>
           {t(l, "err.staleAction")}
-        </button>
+        </Button>
       )}
       {problem === "busy" && onRetry && (
-        <button type="button" onClick={onRetry}>
+        <Button onClick={onRetry}>
           {t(l, "err.busyAction")}
-        </button>
+        </Button>
       )}
     </div>
   );

@@ -9,6 +9,7 @@ import {
   emptyClosingFilter,
   type ClosingFilter,
 } from "./closing-filter";
+import { Button } from "../../../../shared/controls/Button";
 export default function Lifecycle({
   rows,
   scope,
@@ -132,14 +133,14 @@ export default function Lifecycle({
             )}
           </select>
         </label>
-        <button type="button" onClick={() => change(emptyClosingFilter)}>
+        <Button onClick={() => change(emptyClosingFilter)}>
           {t(
             l,
             "Reset list filters",
             "목록 필터 초기화",
             "إعادة تعيين عوامل التصفية",
           )}
-        </button>
+        </Button>
       </form>
       <p className="unified-note">
         {t(

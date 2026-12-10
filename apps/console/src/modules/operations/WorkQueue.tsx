@@ -4,6 +4,7 @@ import { text as t } from "../../shared/copy";
 import { screens } from "../../shared/catalog";
 import { useLocation, routeUrl } from "../../shared/navigation";
 import { workRecords, type WorkRecord } from "./index";
+import { Button } from "../../shared/controls/Button";
 export default function WorkQueue({
   screenId,
   locale: l,
@@ -243,7 +244,7 @@ export default function WorkQueue({
               </option>
             </select>
           </label>
-          <button
+          <Button
             id="refresh"
             onClick={() => {
               setScenario("normal");
@@ -252,15 +253,15 @@ export default function WorkQueue({
             }}
           >
             {t(l, "Refresh", "새로고침", "تحديث")}
-          </button>
+          </Button>
         </div>
         <div className="bulkbar">
           <span>
             {t(l, "Selected", "선택", "المحدد")}: {ready ? selected.length : 0}
           </span>
           <div>
-            <button
-              disabled={!ready || selected.length !== 1}
+            <Button
+              blocked={!ready || selected.length !== 1}
               id="review-selection"
               onClick={() => {
                 location.hash = routeUrl("review-issue", {
@@ -275,10 +276,10 @@ export default function WorkQueue({
                 "발행 선행 조건 검토",
                 "مراجعة المتطلبات",
               )}
-            </button>
-            <button disabled={!selected.length} onClick={() => setSelected([])}>
+            </Button>
+            <Button blocked={!selected.length} onClick={() => setSelected([])}>
               {t(l, "Clear selection", "선택 해제", "إلغاء التحديد")}
-            </button>
+            </Button>
           </div>
         </div>
         {mode === "unconnected" ? (
@@ -302,9 +303,9 @@ export default function WorkQueue({
                 "تعذر تحميل أعمال الفوترة",
               )}
             </h2>
-            <button id="retry-load" onClick={() => setScenario("normal")}>
+            <Button id="retry-load" onClick={() => setScenario("normal")}>
               {t(l, "Retry", "다시 시도", "إعادة المحاولة")}
-            </button>
+            </Button>
           </div>
         ) : !ready ? (
           <div className="state" role="status">
@@ -404,24 +405,24 @@ export default function WorkQueue({
             </span>
           </div>
           <div>
-            <button
+            <Button
               id="prev"
-              disabled={!ready || page === 1}
+              blocked={!ready || page === 1}
               onClick={() => change({ page: String(page - 1) })}
             >
               {t(l, "Previous", "이전", "السابق")}
-            </button>
+            </Button>
             <span>
               {page} /{" "}
               {ready ? Math.max(1, Math.ceil(matches.length / size)) : "—"}
             </span>
-            <button
+            <Button
               id="next"
-              disabled={!ready || page * size >= matches.length}
+              blocked={!ready || page * size >= matches.length}
               onClick={() => change({ page: String(page + 1) })}
             >
               {t(l, "Next", "다음", "التالي")}
-            </button>
+            </Button>
           </div>
         </div>
         <details className="scenario">
@@ -430,7 +431,7 @@ export default function WorkQueue({
           </summary>
           <div>
             {["normal", "empty", "error"].map((s) => (
-              <button
+              <Button
                 key={s}
                 id={"scenario-" + s}
                 onClick={() => setScenario(s)}
@@ -440,7 +441,7 @@ export default function WorkQueue({
                   : s === "empty"
                     ? t(l, "Empty", "빈 결과", "فارغ")
                     : t(l, "Load error", "조회 실패", "خطأ تحميل")}
-              </button>
+              </Button>
             ))}
           </div>
         </details>

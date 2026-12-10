@@ -26,6 +26,7 @@ import "./app/header.css";
 import "./app/entry.css";
 import "./modules/operations/pages/overview/commercial.css";
 import "./shared/visual.css";
+import "./shared/print.css";
 installFocusKeeper(document);
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

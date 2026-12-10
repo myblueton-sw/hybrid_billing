@@ -8,6 +8,7 @@ import { optionLabel } from "./steps";
 import { nextKey, stateKey } from "./states";
 import type { Connections } from "./connections";
 import { ConnectionState, connNextKey, DeliveryText } from "./Connection";
+import { Button } from "../../../shared/controls/Button";
 
 export type HubData = { status: "loading" } | { status: "error"; problem: Problem } | { status: "ready"; rows: SetupRow[]; next: number | null; more: "idle" | "loading" | Problem };
 export type ConnRead = { status: "loading" } | { status: "error"; problem: Problem } | { status: "ready"; data: Connections };
@@ -125,9 +126,9 @@ export function HubView({ l, data, conns = { status: "loading" }, params, select
           <div className="cloud-paging">
             <p>{t(l, data.next !== null ? "paging.more" : "paging.end", { n: data.rows.length })}</p>
             {data.next !== null && data.more !== "loading" && (
-              <button type="button" onClick={onMore}>
+              <Button onClick={onMore}>
                 {t(l, "paging.showMore")}
-              </button>
+              </Button>
             )}
             {data.more === "loading" && <p role="status">{t(l, "paging.loading")}</p>}
             {data.more !== "idle" && data.more !== "loading" && <ProblemNote l={l} problem={data.more} onRetry={onMore} />}

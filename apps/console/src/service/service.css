@@ -14,9 +14,10 @@
   align-items: flex-start;
   gap: var(--space-12);
   min-block-size: var(--space-32);
-  padding: var(--space-2) var(--ui-gutter) calc(var(--space-2) - 1px);
-  background: var(--surface-hover);
-  border-bottom: 1px solid var(--border-row);
+  --prelaunch-edge: var(--space-32);
+  padding: var(--space-2) var(--prelaunch-edge) calc(var(--space-2) - 1px);
+  background: var(--surface-active);
+  border-bottom: 1px solid var(--border-divider);
   font-size: var(--text-14);
   line-height: var(--text-14-lh);
   color: var(--text-body);
@@ -242,7 +243,7 @@
 }
 .service-sections h2 {
   margin: 0 0 var(--space-8);
-  font-size: var(--text-16);
+  font-size: var(--font-size-section);
   font-weight: var(--weight-strong);
 }
 .service-sections p {
@@ -266,9 +267,6 @@
 }
 .service-loading {
   font-size: var(--text-14);
-}
-.service-retry {
-  min-block-size: var(--control-h);
 }
 .entry-footer.service-footer {
   justify-content: space-between;
@@ -311,18 +309,14 @@
   gap: var(--space-8);
   margin-block-start: var(--space-12);
 }
-.service-demo-accounts .service-secondary {
+.service-demo-accounts .button {
   inline-size: 100%;
   min-block-size: 36px;
-  margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.service-reauth-actions .service-secondary {
-  margin-block-start: 0;
-}
 @media (pointer: coarse) {
-  .service-demo-accounts .service-secondary {
+  .service-demo-accounts .button {
     min-block-size: var(--control-h);
   }
 }
@@ -354,7 +348,7 @@
   max-inline-size: none;
 }
 .service-reauth .service-field input[readonly] {
-  background: var(--surface-hover);
+  background: var(--surface-active);
   color: var(--text-muted);
 }
 .service-reauth .service-field bdi {
@@ -362,4 +356,14 @@
 }
 .service-reauth-actions .service-submit {
   margin-top: 0;
+}
+@media (max-width: 1279px) {
+  .prelaunch-notice {
+    --prelaunch-edge: var(--space-24);
+  }
+}
+@media (max-width: 767px) {
+  .prelaunch-notice {
+    --prelaunch-edge: var(--space-16);
+  }
 }

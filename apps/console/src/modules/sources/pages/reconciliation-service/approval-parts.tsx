@@ -8,6 +8,7 @@ import { cc } from "./command-copy";
 import { ac, approvalCauses, conflictKey, doneWord, whyKey } from "./approval-copy";
 import { approvalItem, approvalRefusalOf, approvalResultOf, flowOf, stepOf, type ApprovalKind, type ApprovalOffer } from "./approval-model";
 import { CodeLine, Marked } from "./parts";
+import { Button } from "../../../../shared/controls/Button";
 
 export type Subject = { run?: string; document?: string; from?: number; to?: number; version?: number };
 
@@ -113,10 +114,10 @@ export const ApprovalRow = forwardRef(function ApprovalRow({ l, offer, open, onT
   return (
     <li className="rs-action" data-review-item={approvalItem[kind]} data-offer={offer.state === "offer" ? "yes" : offer.state === "blocked" ? "blocked" : "no"} data-step={stepOf(kind)}>
       {offer.state === "offer" ? (
-        <button ref={ref} type="button" className="live-secondary rs-button" aria-expanded={open} aria-controls={open ? panelId(kind) : undefined} onClick={onToggle}>{label}</button>
+        <Button ref={ref} className="rs-button" aria-expanded={open} aria-controls={open ? panelId(kind) : undefined} onClick={onToggle}>{label}</Button>
       ) : offer.state === "blocked" ? (
         <>
-          <button type="button" className="live-secondary rs-button" aria-disabled="true" aria-describedby={reasonId}>{label}</button>
+          <Button className="rs-button" blocked aria-describedby={reasonId}>{label}</Button>
           <p id={reasonId} className="rs-blocked">{blockedText(l, offer)}</p>
         </>
       ) : (

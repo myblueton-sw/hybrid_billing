@@ -56,7 +56,6 @@ export const foundationDebt: Record<string, Record<string, number>> = {
   "modules/sources/pages/normalized-runs/normalize.css": { duplicate: 3 },
   "modules/sources/pages/reconciliation-service/reconcile.css": { archive: 3, duplicate: 8 },
   "modules/sources/pages/reconciliation/style.css": { duplicate: 4 },
-  "modules/sources/pages/source-data/style.css": { duplicate: 2 },
   "modules/sources/pages/vm-history/vm.css": { archive: 2, duplicate: 1 },
   "planning/planning.css": { legacy: 1 },
   "service/service.css": { duplicate: 3, legacy: 1 },
@@ -74,7 +73,7 @@ export const foundationDebt: Record<string, Record<string, number>> = {
   "shared/selection/selection.css": { archive: 1, legacy: 2, radius: 1 },
   "shared/state-view/state-view.css": { archive: 7, duplicate: 10 },
   "shared/styles.css": { archive: 11, duplicate: 1, legacy: 71, zIndex: 2 },
-  "shared/table/table.css": { archive: 1, legacy: 2, zIndex: 1 },
+  "shared/table/table.css": { legacy: 2 },
   "shared/timeline/timeline.css": { duplicate: 1 },
   "shared/totals/totals.css": { duplicate: 2 },
 };

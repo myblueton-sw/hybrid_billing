@@ -18,6 +18,7 @@ import {
   type Page,
   type Row,
 } from "./api";
+import { DataTable, type Column } from "../../../../shared/table/DataTable";
 import "./style.css";
 export default function SourceData({
   locale: l,
@@ -203,6 +204,85 @@ export default function SourceData({
     "Billed",
     "Effective",
   ];
+  const columns: Column<Row>[] = [
+    {
+      key: "row",
+      col: "source-col-row",
+      header: cols[0],
+      label: cols[0],
+      show: "always",
+      kind: "id",
+      rowHeader: true,
+      cell: (r) => (
+        <a
+          id={`source-row-${r.ordinal}`}
+          href={detailHref(r)}
+          onClick={() => rememberRow(r)}
+        >
+          {r.ordinal}
+        </a>
+      ),
+    },
+    {
+      key: "account",
+      col: "source-col-account",
+      header: cols[1],
+      label: cols[1],
+      show: "always",
+      cell: (r) => (
+        <>
+          {value(r, "billing_account_id")}
+          <small>{value(r, "service_name")}</small>
+        </>
+      ),
+    },
+    {
+      key: "interval",
+      col: "source-col-interval",
+      header: cols[2],
+      label: cols[2],
+      show: "always",
+      kind: "date",
+      cell: (r) => (
+        <>
+          {value(r, "charge_period_start")}
+          <small>{value(r, "charge_period_end")}</small>
+        </>
+      ),
+    },
+    {
+      key: "quantity",
+      col: "source-col-quantity",
+      header: cols[3],
+      label: cols[3],
+      show: "always",
+      kind: "num",
+      cell: (r) => (
+        <>
+          {value(r, "consumed_quantity")}
+          <small>{value(r, "consumed_unit")}</small>
+        </>
+      ),
+    },
+    {
+      key: "billed",
+      col: "source-col-amount",
+      header: cols[4],
+      label: cols[4],
+      show: "always",
+      kind: "amount",
+      cell: (r) => amount(r, "billed_cost"),
+    },
+    {
+      key: "effective",
+      col: "source-col-amount",
+      header: cols[5],
+      label: cols[5],
+      show: "always",
+      kind: "amount",
+      cell: (r) => amount(r, "effective_cost"),
+    },
+  ];
   return (
     <div className="source-data">
       <section className="source-intro">
@@ -230,6 +310,17 @@ export default function SourceData({
             )
           : ""}
       </div>
+      {loading && objectId && (
+        <DataTable<Row>
+          id="source-data-rows"
+          l={l}
+          label={c("Source rows", "명세 행", "صفوف المصدر")}
+          columns={columns}
+          rows={[]}
+          rowKey={(r) => r.ordinal}
+          loading
+        />
+      )}
       {isSignedOut(error) && <SignedOut l={l} />}
       {isDenied(error) && <Denied l={l} target={screenLocal(l, screenTitles.S04)} error={error} onRecheck={() => setRetry((v) => v + 1)} />}
       {error && !isSignedOut(error) && !isDenied(error) && (
@@ -449,57 +540,15 @@ export default function SourceData({
             <summary>
               {c("Full row table", "전체 명세 표", "جدول الصفوف الكامل")}
             </summary>
-            <div
-              className="planning-table"
-              tabIndex={0}
-              role="region"
-              aria-label={c(
-                "Source rows, horizontally scrollable",
-                "명세 표, 가로 스크롤 가능",
-                "صفوف المصدر، قابلة للتمرير أفقياً",
-              )}
-            >
-              <table>
-                <thead>
-                  <tr>
-                    {cols.map((h) => (
-                      <th key={h} scope="col">
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.rows.map((r) => (
-                    <tr key={r.ordinal}>
-                      <th scope="row">
-                        <a
-                          id={`source-row-${r.ordinal}`}
-                          href={detailHref(r)}
-                          onClick={() => rememberRow(r)}
-                        >
-                          {r.ordinal}
-                        </a>
-                      </th>
-                      <td>
-                        {value(r, "billing_account_id")}
-                        <small>{value(r, "service_name")}</small>
-                      </td>
-                      <td>
-                        {value(r, "charge_period_start")}
-                        <small>{value(r, "charge_period_end")}</small>
-                      </td>
-                      <td>
-                        {value(r, "consumed_quantity")}
-                        <small>{value(r, "consumed_unit")}</small>
-                      </td>
-                      <td>{amount(r, "billed_cost")}</td>
-                      <td>{amount(r, "effective_cost")}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable<Row>
+              id="source-data-rows"
+              l={l}
+              label={c("Source rows", "명세 행", "صفوف المصدر")}
+              columns={columns}
+              rows={data.rows}
+              rowKey={(r) => r.ordinal}
+              densitySwitch
+            />
           </details>
           <nav
             className="source-pagination"

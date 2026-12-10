@@ -31,6 +31,16 @@ export const lc = {
   lowered: (l: Locale, n: number) =>
     t(l, `The installation limits rows per page to ${n}.`, `설치 설정에 따라 페이지당 항목 수가 ${n}개로 제한됩니다.`, `يحدّ إعداد التثبيت عدد الصفوف في الصفحة بـ ${n}.`),
   selected: (l: Locale) => t(l, "Selected", "선택됨", "محدد"),
+  shown: (l: Locale, n: number, more: boolean) => more
+    ? t(l, `${n} shown; more may exist`, `${n}개 표시, 더 있을 수 있음`, `المعروض: ${n}؛ قد يوجد المزيد`)
+    : t(l, `${n} shown; end of list`, `${n}개 표시, 목록 끝`, `المعروض: ${n}؛ نهاية القائمة`),
+  noneShown: (l: Locale) => t(l, "No items shown.", "표시된 항목이 없습니다.", "لا توجد عناصر معروضة."),
+  density: (l: Locale) => t(l, "Row spacing", "행 간격", "تباعد الصفوف"),
+  standard: (l: Locale) => t(l, "Standard", "기본", "عادي"),
+  compact: (l: Locale) => t(l, "Compact", "좁게", "مضغوط"),
+  scrollHint: (l: Locale) => t(l, "Scroll sideways to see every column.", "모든 열을 보려면 가로로 스크롤하세요.", "مرّر أفقيًا لرؤية جميع الأعمدة."),
+  selectedCount: (l: Locale, n: number) => t(l, `${n} selected`, `${n}개 선택됨`, `المحدد: ${n}`),
+  bulk: (l: Locale) => t(l, "Actions for selected rows", "선택한 행 작업", "إجراءات الصفوف المحددة"),
   settingsTitle: (l: Locale) => t(l, "List settings", "목록 설정", "إعدادات القوائم"),
   settingsLead: (l: Locale) =>
     t(l, "Set by the installation; they apply to every list on this screen.", "설치 시 정해지며 이 화면의 모든 목록에 적용됩니다.", "يحدّدها التثبيت وتنطبق على جميع القوائم في هذه الشاشة."),

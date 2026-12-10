@@ -24,6 +24,7 @@ import { endError, endFields, initialEnd, PeriodCell, PeriodFact, PeriodForm, Ro
 import { CheckCell, HeaderCheck, SelectionBar } from "./Selection";
 import { p } from "./period-copy";
 import { setting } from "./period-model";
+import { DataTable, type Column } from "../../../../shared/table/DataTable";
 import "./live.css";
 import "./bulk.css";
 import { At, fill, serverStamp, Stamp } from "./Stamp";
@@ -388,10 +389,6 @@ function RoleBeside({ l, u }: { l: Locale; u: UserRow }) {
   return <>{roleName(l, u.membership.role)}</>;
 }
 
-function Cell({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
-  return <td role="cell" data-label={label} className={className}>{children}</td>;
-}
-
 type Select = { on: boolean; keeping: boolean; selected: Selection; self: string; atLimit: boolean; loaded: string[]; onToggle: (id: string) => void; onAll: () => void };
 
 function Effect({ l, u }: { l: Locale; u: UserRow }) {
@@ -404,82 +401,99 @@ function Effect({ l, u }: { l: Locale; u: UserRow }) {
   );
 }
 
-export function Table({ l, view, users, selected, onOpen, sel, serverTime }: {
-  l: Locale; view: string; users: UserRow[]; selected: string; onOpen: (id: string) => void; sel: Select; serverTime: string;
+function UserCell({ l, u, view, selected, onOpen }: { l: Locale; u: UserRow; view: string; selected: string; onOpen: (id: string) => void }) {
+  return (
+    <>
+      <button type="button" className="live-open" data-user-id={u.user_id} aria-current={u.user_id === selected ? "true" : undefined} onClick={() => onOpen(u.user_id)}>
+        <bdi dir="ltr" className={u.login ? undefined : "live-mono"}>{u.login ? <Breakable text={u.login} /> : u.user_id}</bdi>
+        <span className="visually-hidden">, {w.openDetails(l)}{u.user_id === selected ? " " + w.selected(l) : ""}</span>
+      </button>
+      {u.user_id === selected && <span className="m01-tag" aria-hidden="true">{b.open(l)}</span>}
+      {u.email && u.email !== u.login && <span className="live-sub"><bdi dir="ltr">{u.email}</bdi></span>}
+      {u.state === "departed" && <span className="live-sub m01-departed">{fc.departedRow(l)}</span>}
+      {view === "users" && <span className="live-sub m01-fold live-quiet"><SetupText l={l} u={u} /></span>}
+    </>
+  );
+}
+
+function NoMark({ text }: { text: string }) {
+  return <><span aria-hidden="true">—</span><span className="visually-hidden">{text}</span></>;
+}
+
+function RoleNotes({ l, u, ended }: { l: Locale; u: UserRow; ended: boolean }) {
+  return (
+    <>
+      {u.membership?.state === "suspended" && <span className="live-sub">{ended && u.membership.suspended_for === "role_period_ended" ? p.ended(l) : w.membershipSuspended(l)}</span>}
+      {u.membership?.state === "unknown" && <span className="live-sub">{w.unknownState(l)}</span>}
+      {u.membership?.suspended_for === "bulk_revocation" && <Effect l={l} u={u} />}
+      {u.installation_administrator && <span className="live-sub">{w.installationAdmin(l)}</span>}
+    </>
+  );
+}
+
+export function userColumns(l: Locale, view: string, selected: string, onOpen: (id: string) => void, serverTime: string): Column<UserRow>[] {
+  const user: Column<UserRow> = { key: "user", header: w.user(l), col: "live-col-user", sticky: true, cellClass: () => "live-user", cell: (u) => <UserCell l={l} u={u} view={view} selected={selected} onOpen={onOpen} /> };
+  const auto = "dt-col-auto";
+  if (view === "invitations") {
+    return [
+      user,
+      { key: "role", header: w.role(l), label: w.role(l), col: auto, cell: (u) => roleName(l, u.membership?.role ?? "") },
+      { key: "expires", header: w.invitationExpires(l), label: w.invitationExpires(l), col: auto, cell: (u) => <Stamp l={l} iso={u.invitation_expires} zone={false} /> },
+      { key: "link", header: w.setLink(l), label: w.setLink(l), col: auto, cellClass: () => "live-quiet", cell: (u) => (u.link_purpose !== "set" ? w.notIssued(l) : sameInstant(u.link_expires, u.invitation_expires) ? fc.linkWithInvitation(l)
+        : <At l={l} template={fc.linkIssued(l)} iso={u.link_expires} zone={false} />) },
+    ];
+  }
+  if (view === "membership") {
+    return [
+      user,
+      { key: "role", header: w.workspaceRole(l), label: w.workspaceRole(l), show: "wide", col: auto, cell: (u) => <RoleBeside l={l} u={u} /> },
+      { key: "period", header: p.rolePeriod(l), label: p.rolePeriod(l), show: "wide", col: auto, cell: (u) => <PeriodCell l={l} u={u} serverTime={serverTime} /> },
+      { key: "membership", header: w.membershipStatus(l), label: w.membershipStatus(l), col: auto, cell: (u) => <>{membershipWord(l, u)}<Effect l={l} u={u} /></> },
+      { key: "admin", header: w.installationAdmin(l), label: w.installationAdmin(l), show: "wide", col: auto, cell: (u) => (u.installation_administrator ? w.yes(l) : <NoMark text={w.no(l)} />) },
+      { key: "combined", header: p.roleAndPeriod(l), label: p.roleAndPeriod(l), show: "narrow", col: auto, cell: (u) => (
+        <>
+          <RoleBeside l={l} u={u} />{u.membership && <span className="live-sub"><PeriodCell l={l} u={u} serverTime={serverTime} /></span>}
+          {u.installation_administrator && <span className="live-sub">{w.installationAdmin(l)}</span>}
+        </>
+      ) },
+    ];
+  }
+  return [
+    user,
+    { key: "account", header: w.accountStatus(l), label: w.accountStatus(l), col: auto, cellClass: (u) => (u.state === "active" ? undefined : "live-strong"),
+      cell: (u) => <>{accountName(l, u.state)}{u.state === "suspended" && u.membership?.suspended_for !== "bulk_revocation" && <Effect l={l} u={u} />}</> },
+    { key: "role", header: w.workspaceRole(l), label: w.workspaceRole(l), show: "wide", col: auto, cell: (u) => <>{roleName(l, u.membership?.role ?? "")}<RoleNotes l={l} u={u} ended /></> },
+    { key: "period", header: p.rolePeriod(l), label: p.rolePeriod(l), show: "wide", col: auto, cell: (u) => <PeriodCell l={l} u={u} serverTime={serverTime} /> },
+    { key: "setup", header: w.signInSetup(l), label: w.signInSetup(l), show: "wide", col: auto, cellClass: () => "live-quiet", cell: (u) => <SetupText l={l} u={u} /> },
+    { key: "combined", header: p.roleAndPeriod(l), label: p.roleAndPeriod(l), show: "narrow", col: auto, cell: (u) => (
+      <>{roleName(l, u.membership?.role ?? "")}{u.membership && <span className="live-sub"><PeriodCell l={l} u={u} serverTime={serverTime} /></span>}<RoleNotes l={l} u={u} ended={false} /></>
+    ) },
+  ];
+}
+
+export function Table({ l, view, users, selected, onOpen, sel, serverTime, loading = false }: {
+  l: Locale; view: string; users: UserRow[]; selected: string; onOpen: (id: string) => void; sel: Select; serverTime: string; loading?: boolean;
 }) {
   const check = sel.on && view !== "invitations";
-  const head = view === "invitations"
-    ? [w.user(l), w.role(l), w.invitationExpires(l), w.setLink(l)]
-    : view === "membership"
-      ? [w.user(l), w.workspaceRole(l), p.rolePeriod(l), w.membershipStatus(l), w.installationAdmin(l), p.roleAndPeriod(l)]
-      : [w.user(l), w.accountStatus(l), w.workspaceRole(l), p.rolePeriod(l), w.signInSetup(l), p.roleAndPeriod(l)];
-  const folded = (i: number) => (view !== "invitations" && (view === "membership" ? i === 1 || i === 2 || i === 4 : i === 2 || i === 3 || i === 4) ? "m01-l" : view !== "invitations" && i === 5 ? "m01-m" : "");
   return (
-    <div className="security-table-scroll live-table" data-view={view} data-check={check ? "true" : "false"}>
-      <table role="table">
-        <colgroup>{check && <col className="m01-col-check" />}<col className="live-col-user" />{head.slice(1).map((h, i) => <col key={h} className={folded(i + 1)} />)}</colgroup>
-        <thead role="rowgroup"><tr role="row">
-          {check && <HeaderCheck l={l} selected={sel.selected} loaded={sel.loaded} onAll={sel.onAll} cell keeping={sel.keeping} />}
-          {head.map((h, i) => <th key={h} scope="col" role="columnheader" className={folded(i)}>{h}</th>)}
-        </tr></thead>
-        <tbody role="rowgroup">
-          {users.map((u) => (
-            <tr key={u.user_id} role="row" className={u.user_id === selected ? "live-selected" : undefined}>
-              {check && <CheckCell l={l} u={u} self={sel.self} selected={sel.selected} atLimit={sel.atLimit} onToggle={sel.onToggle} keeping={sel.keeping} />}
-              <td role="cell" className="live-user">
-                <button type="button" className="live-open" data-user-id={u.user_id} aria-current={u.user_id === selected ? "true" : undefined} onClick={() => onOpen(u.user_id)}>
-                  <bdi dir="ltr" className={u.login ? undefined : "live-mono"}>{u.login ? <Breakable text={u.login} /> : u.user_id}</bdi>
-                  <span className="visually-hidden">, {w.openDetails(l)}{u.user_id === selected ? " " + w.selected(l) : ""}</span>
-                </button>
-                {u.user_id === selected && <span className="m01-tag" aria-hidden="true">{b.open(l)}</span>}
-                {u.email && u.email !== u.login && <span className="live-sub"><bdi dir="ltr">{u.email}</bdi></span>}
-                {u.state === "departed" && <span className="live-sub m01-departed">{fc.departedRow(l)}</span>}
-                {view === "users" && <span className="live-sub m01-fold live-quiet"><SetupText l={l} u={u} /></span>}
-              </td>
-              {view === "invitations" ? (
-                <>
-                  <Cell label={head[1]}>{roleName(l, u.membership?.role ?? "")}</Cell>
-                  <Cell label={head[2]}><Stamp l={l} iso={u.invitation_expires} zone={false} /></Cell>
-                  <Cell label={head[3]} className="live-quiet">{u.link_purpose !== "set" ? w.notIssued(l) : sameInstant(u.link_expires, u.invitation_expires) ? fc.linkWithInvitation(l)
-                    : <At l={l} template={fc.linkIssued(l)} iso={u.link_expires} zone={false} />}</Cell>
-                </>
-              ) : view === "membership" ? (
-                <>
-                  <Cell label={head[1]} className="m01-l"><RoleBeside l={l} u={u} /></Cell>
-                  <Cell label={head[2]} className="m01-l"><PeriodCell l={l} u={u} serverTime={serverTime} /></Cell>
-                  <Cell label={head[3]}>{membershipWord(l, u)}<Effect l={l} u={u} /></Cell>
-                  <Cell label={head[4]} className="m01-l">{u.installation_administrator ? w.yes(l) : <><span aria-hidden="true">—</span><span className="visually-hidden">{w.no(l)}</span></>}</Cell>
-                  <Cell label={head[5]} className="m01-m">
-                    <RoleBeside l={l} u={u} />{u.membership && <span className="live-sub"><PeriodCell l={l} u={u} serverTime={serverTime} /></span>}
-                    {u.installation_administrator && <span className="live-sub">{w.installationAdmin(l)}</span>}
-                  </Cell>
-                </>
-              ) : (
-                <>
-                  <Cell label={head[1]} className={u.state === "active" ? "" : "live-strong"}>{accountName(l, u.state)}{u.state === "suspended" && u.membership?.suspended_for !== "bulk_revocation" && <Effect l={l} u={u} />}</Cell>
-                  <Cell label={head[2]} className="m01-l">
-                    {roleName(l, u.membership?.role ?? "")}
-                    {u.membership?.state === "suspended" && <span className="live-sub">{u.membership.suspended_for === "role_period_ended" ? p.ended(l) : w.membershipSuspended(l)}</span>}
-                    {u.membership?.state === "unknown" && <span className="live-sub">{w.unknownState(l)}</span>}
-                    {u.membership?.suspended_for === "bulk_revocation" && <Effect l={l} u={u} />}
-                    {u.installation_administrator && <span className="live-sub">{w.installationAdmin(l)}</span>}
-                  </Cell>
-                  <Cell label={head[3]} className="m01-l"><PeriodCell l={l} u={u} serverTime={serverTime} /></Cell>
-                  <Cell label={head[4]} className="live-quiet m01-l"><SetupText l={l} u={u} /></Cell>
-                  <Cell label={head[5]} className="m01-m">
-                    {roleName(l, u.membership?.role ?? "")}{u.membership && <span className="live-sub"><PeriodCell l={l} u={u} serverTime={serverTime} /></span>}
-                    {u.membership?.state === "suspended" && <span className="live-sub">{w.membershipSuspended(l)}</span>}
-                    {u.membership?.state === "unknown" && <span className="live-sub">{w.unknownState(l)}</span>}
-                    {u.membership?.suspended_for === "bulk_revocation" && <Effect l={l} u={u} />}
-                    {u.installation_administrator && <span className="live-sub">{w.installationAdmin(l)}</span>}
-                  </Cell>
-                </>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable<UserRow>
+      id={`identity-users-${view}`}
+      l={l}
+      label={w.user(l)}
+      className="live-table"
+      data={{ "data-view": view, "data-check": check ? "true" : "false" }}
+      columns={userColumns(l, view, selected, onOpen, serverTime)}
+      rows={users}
+      rowKey={(u) => u.user_id}
+      rowClass={(u) => (u.user_id === selected ? "live-selected" : undefined)}
+      isSelected={(u) => u.user_id === selected}
+      loading={loading}
+      densitySwitch
+      select={check ? {
+        header: <HeaderCheck l={l} selected={sel.selected} loaded={sel.loaded} onAll={sel.onAll} cell keeping={sel.keeping} />,
+        cell: (u) => <CheckCell l={l} u={u} self={sel.self} selected={sel.selected} atLimit={sel.atLimit} onToggle={sel.onToggle} keeping={sel.keeping} />,
+      } : undefined}
+    />
   );
 }
 
@@ -932,7 +946,12 @@ export default function LiveUsers({ locale: l, view, session, onSignOut, onView,
               onPrepare={() => setBulk(true)} onClear={() => { setPicked(new Set()); setFocusTo(".m01-selcount"); }} onRemove={(id) => setPicked(without(picked, [id]))} onAll={sel.onAll} />
           )}
           {selectable && view === "invitations" && picked.size > 0 && <p className="m01-selline">{b.elsewhere(l, picked.size)}</p>}
-          {status === "loading" && users.length === 0 && <p role="status" className="live-meta">{w.loading(l)}</p>}
+          {status === "loading" && users.length === 0 && (
+            <>
+              <p role="status" className="live-meta">{w.loading(l)}</p>
+              <Table l={l} view={view} users={[]} selected="" onOpen={open} sel={sel} serverTime={ctx.clock.server_time} loading />
+            </>
+          )}
           {status === "error" && failure && (
             <section className="live-error" role="alert">
               <h2>{w.loadFailed(l)}</h2>

@@ -26,7 +26,7 @@ th {
 thead th {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: var(--z-raised);
   white-space: normal;
   overflow-wrap: normal;
   word-break: keep-all;
@@ -91,7 +91,7 @@ html[dir="rtl"] :is(td, th) :is(small, .live-sub, .pv-sub, .muted) {
   line-height: calc(var(--text-14) * var(--text-14-lh));
 }
 .cell-id {
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-mono-14);
   line-height: var(--text-mono-14-lh);
   white-space: nowrap;

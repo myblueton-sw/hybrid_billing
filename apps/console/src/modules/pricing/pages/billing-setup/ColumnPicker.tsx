@@ -4,6 +4,7 @@ import { Denied } from "../../../../shared/state-view/SignedOut";
 import { Facts, type Loaded } from "../fx-records/parts";
 import { b, k } from "./copy";
 import { choose, costColumns, focusTarget, optionsFor, pickRoles, targetFor, versionLabel, versionsOf, type PickProblem, type Picks, type Target } from "./target-fields";
+import { Button } from "../../../../shared/controls/Button";
 
 const denied = (e: unknown) => !!e && typeof e === "object" && (("code" in e && (e as { code: unknown }).code === "permission_denied") || ("failure" in e && (e as { failure: unknown }).failure === "denied"));
 
@@ -22,7 +23,7 @@ export function Columns({ l, base, state, onRetry, picks, onPicks, error }: {
   if (state.status === "idle" || state.status === "loading") return <p className="live-meta" role="status">{k.loading(l)}</p>;
   if (state.status === "error") {
     if (denied(state.error)) return <Denied l={l} id={`${base}-columns-denied`} target={k.title(l)} error={state.error} onRecheck={onRetry} headingLevel={4} />;
-    return <div className="live-error" role="alert"><p>{k.failed(l)}</p><button type="button" className="live-secondary" onClick={onRetry}>{b.tryAgain(l)}</button></div>;
+    return <div className="live-error" role="alert"><p>{k.failed(l)}</p><Button type="button" onClick={onRetry}>{b.tryAgain(l)}</Button></div>;
   }
   const targets = state.value;
   const target = targetFor(targets, picks.version);

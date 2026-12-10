@@ -16,6 +16,8 @@ import {
   SourceText,
 } from "../../../sources/collected-focus/SourceValues";
 import { t } from "./copy";
+import { Button } from "../../../../shared/controls/Button";
+import { lc } from "../../../../shared/list/list-copy";
 function Evidence({ locale: l, row: r }: { locale: Locale; row: FocusRow }) {
   return (
     <dl className="b05-evidence">
@@ -156,7 +158,7 @@ export default function SourcePicker({
                     aria-current={selected === r.id ? "true" : undefined}
                   >
                     <td data-row-wide>
-                      <button
+                      <Button
                         data-fx-row={r.id}
                         aria-pressed={selected === r.id}
                         onClick={() => select(r.id)}
@@ -164,7 +166,7 @@ export default function SourcePicker({
                         {selected === r.id
                           ? t(l, "Selected", "선택됨", "محدد")
                           : t(l, "Select row", "이 행 선택", "اختر الصف")}
-                      </button>
+                      </Button>
                     </td>
                     <th scope="row">
                       <span className="b05-service" data-fx-service>
@@ -199,7 +201,7 @@ export default function SourcePicker({
                             "원천 비용 확인 가능",
                             "تكلفة المصدر متاحة",
                           )}
-                      <button
+                      <Button
                         className="b05-evidence-toggle"
                         data-fx-evidence-toggle={r.id}
                         aria-expanded={openId === r.id}
@@ -224,7 +226,7 @@ export default function SourcePicker({
                               "원천 근거 보기",
                               "عرض أدلة المصدر",
                             )}
-                      </button>
+                      </Button>
                     </td>
                   </tr>
                   {openId === r.id && (
@@ -246,24 +248,28 @@ export default function SourcePicker({
         </div>
       )}
       <div className="b05-pager">
-        <button
+        <Button
           id="fx-prev"
-          disabled={data.after === 0}
+          blocked={data.after === 0}
           onClick={() => page(Math.max(0, data.after - 25))}
+          reasonId="fx-prev-reason"
         >
           {t(l, "Previous", "이전", "السابق")}
-        </button>
+        </Button>
+        {(data.after === 0) && <span id="fx-prev-reason" className="visually-hidden">{lc.atFirst(l)}</span>}
         <bdi dir="ltr">
           {data.rows.length ? data.after + 1 : 0}–
           {data.after + data.rows.length} / {data.row_count}
         </bdi>
-        <button
+        <Button
           id="fx-next"
-          disabled={data.next_after === null}
+          blocked={data.next_after === null}
           onClick={() => data.next_after !== null && page(data.next_after)}
+          reasonId="fx-next-reason"
         >
           {t(l, "Next", "다음", "التالي")}
-        </button>
+        </Button>
+        {(data.next_after === null) && <span id="fx-next-reason" className="visually-hidden">{lc.noNext(l)}</span>}
       </div>
     </section>
   );

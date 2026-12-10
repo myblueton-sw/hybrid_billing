@@ -2,6 +2,7 @@ import type { Locale } from "../../../../shared/types";
 import type { Draft, Prepared, Result, Adjustment } from "./model";
 import { t, notCalculated } from "./copy";
 import { money } from "./values";
+import { Button } from "../../../../shared/controls/Button";
 export default function Adjustments({
   locale: l,
   draft,
@@ -61,9 +62,9 @@ export default function Adjustments({
             </label>
           ))}
         </div>
-        <button id="pricing-adjust" className="primary pricing-primary" onClick={run}>
+        <Button id="pricing-adjust" variant="primary" className="pricing-primary" onClick={run}>
           {t(l, "Preview difference", "차액 미리보기", "معاينة الفرق")}
-        </button>
+        </Button>
         {!result && (
           <p>
             {t(
@@ -72,14 +73,14 @@ export default function Adjustments({
               "후보 금액이 없어 차액을 계산할 수 없습니다.",
               "تلزم معاينة مبلغ مرشح.",
             )}{" "}
-            <button onClick={back}>
+            <Button onClick={back}>
               {t(
                 l,
                 "Open pricing rules",
                 "요금 규칙으로 이동",
                 "فتح قواعد التسعير",
               )}
-            </button>
+            </Button>
           </p>
         )}
       </section>

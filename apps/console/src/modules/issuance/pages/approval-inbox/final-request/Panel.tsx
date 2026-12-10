@@ -9,6 +9,7 @@ import type { Binding } from "./use-final-request";
 import type { Entry } from "./store";
 import { copy } from "./copy";
 import "./screen.css";
+import { Button } from "../../../../../shared/controls/Button";
 function Summary({preview:p,rationale,locale:l}:{preview:Preview;rationale:string;locale:Locale}){
  const rows=[
   [t(l,"Reported net","보고된 순액","الصافي المبلّغ عنه"),`${p.currency} ${p.net}`],
@@ -37,14 +38,14 @@ export default function FinalRequestPanel({scope,locale:l,binding:b,blocked,onEd
   <h4 id="final-request-title">{copy(l,"title")}</h4><p>{copy(l,"boundary")}</p>
   {(blocked||b.unresolved)&&<p role="status">{copy(l,b.unresolved?"locked":"blocked")}</p>}
   {error&&<p ref={alert} tabIndex={-1} role="alert" data-final-request-error>{copy(l,error==="invalid_final_request"?"invalid":"failure")} <bdi dir="ltr">{error}</bdi></p>}
-  {p?<section data-final-request-preview><h4 ref={heading} tabIndex={-1}>{copy(l,"review")}</h4><p>{copy(l,"advisory")}</p><Summary preview={p} rationale={rationale} locale={l}/><p data-final-request-status>{copy(l,p.status)}</p><div className="b09-final-actions"><button type="button" className="primary" data-final-request-send disabled={disabled||p.status!=="evidence_ready"} onClick={()=>{void b.store?.submit();requestAnimationFrame(()=>document.querySelector<HTMLElement>('[data-final-request-outcome="pending"] h4')?.focus());}}>{copy(l,"send")}</button><button type="button" disabled={disabled} onClick={()=>{b.store?.edit(target,rationale);requestAnimationFrame(()=>checkButton.current?.focus());}}>{copy(l,"edit")}</button></div></section>:<>
+  {p?<section data-final-request-preview><h4 ref={heading} tabIndex={-1}>{copy(l,"review")}</h4><p>{copy(l,"advisory")}</p><Summary preview={p} rationale={rationale} locale={l}/><p data-final-request-status>{copy(l,p.status)}</p><div className="b09-final-actions"><Button type="button" variant="primary" data-final-request-send blocked={disabled||p.status!=="evidence_ready"} onClick={()=>{void b.store?.submit();requestAnimationFrame(()=>document.querySelector<HTMLElement>('[data-final-request-outcome="pending"] h4')?.focus());}}>{copy(l,"send")}</Button><Button type="button" blocked={disabled} onClick={()=>{b.store?.edit(target,rationale);requestAnimationFrame(()=>checkButton.current?.focus());}}>{copy(l,"edit")}</Button></div></section>:<>
    <label htmlFor="final-request-reference">{copy(l,"target")}<input id="final-request-reference" required maxLength={128} value={target} disabled={disabled} aria-invalid={referenceInvalid} aria-describedby="final-reference-hint" onChange={e=>b.store?.edit(e.target.value,rationale)}/></label>
    <p id="final-reference-hint">{t(l,"1–128 letters, digits, periods, underscores, colons or hyphens.","영문·숫자·마침표·밑줄·콜론·하이픈으로 1~128자.","من 1 إلى 128 حرفًا لاتينيًا أو رقمًا أو نقطة أو شرطة سفلية أو نقطتين رأسيتين أو شرطة.")}</p>
    <label htmlFor="final-request-rationale">{copy(l,"rationale")}<textarea id="final-request-rationale" required rows={5} value={rationale} disabled={disabled} aria-invalid={reasonInvalid} onChange={e=>b.store?.edit(target,e.target.value)}/></label>
    {checking&&<p role="status">{copy(l,"checking")}</p>}
-   <div className="b09-final-actions"><button type="button" ref={checkButton} data-final-request-check disabled={disabled} onClick={()=>{void b.store?.check();if(!id(target)||!rationaleValid(rationale))requestAnimationFrame(()=>alert.current?.focus());}}>{copy(l,"check")}</button><button type="button" disabled={disabled||(!target&&!rationale)} onClick={()=>b.store?.clear()}>{copy(l,"clear")}</button></div>
+   <div className="b09-final-actions"><Button type="button" ref={checkButton} data-final-request-check blocked={disabled} onClick={()=>{void b.store?.check();if(!id(target)||!rationaleValid(rationale))requestAnimationFrame(()=>alert.current?.focus());}}>{copy(l,"check")}</Button><Button type="button" blocked={disabled||(!target&&!rationale)} onClick={()=>b.store?.clear()}>{copy(l,"clear")}</Button></div>
   </>}
-  {error==="reauthentication_required"&&b.reauthenticate&&<button type="button" onClick={()=>void b.reauthenticate?.()}>{copy(l,"reauth")}</button>}
+  {error==="reauthentication_required"&&b.reauthenticate&&<Button type="button" onClick={()=>void b.reauthenticate?.()}>{copy(l,"reauth")}</Button>}
  </section>;
 }
 function Outcome({entry:e,locale:l,binding:b}:{entry:Entry;locale:Locale;binding:Binding}){
@@ -54,7 +55,7 @@ function Outcome({entry:e,locale:l,binding:b}:{entry:Entry;locale:Locale;binding
   {e.phase==="unknown"&&<><p>{copy(l,"unknownHelp")}</p><p>{copy(l,"sessionOnly")}</p></>}
   {e.phase==="recorded"&&<><p>{copy(l,"recordedHelp")}</p><a href={`#/approvals?lang=${l}&view=history&approval-kind=final_erp_amount&approval-q=${encodeURIComponent(e.intent.preview.target)}`}>{copy(l,"open")}</a></>}
   {e.error&&<p role="alert"><bdi dir="ltr">{e.error}</bdi></p>}
-  <div className="b09-final-actions">{e.error==="reauthentication_required"&&b.reauthenticate&&<button type="button" onClick={()=>void b.reauthenticate?.()}>{copy(l,"reauth")}</button>}{e.phase==="unknown"&&<button type="button" data-final-request-retry disabled={b.state.entries.some(other=>other.phase==="pending")} onClick={()=>void b.store?.retry(e.intent.attempt.key)}>{copy(l,"retry")}</button>}</div>
+  <div className="b09-final-actions">{e.error==="reauthentication_required"&&b.reauthenticate&&<Button type="button" onClick={()=>void b.reauthenticate?.()}>{copy(l,"reauth")}</Button>}{e.phase==="unknown"&&<Button type="button" data-final-request-retry blocked={b.state.entries.some(other=>other.phase==="pending")} onClick={()=>void b.store?.retry(e.intent.attempt.key)}>{copy(l,"retry")}</Button>}</div>
  </section>;
 }
 export function FinalRequestOutcomes({binding:b,locale:l}:{binding:Binding;locale:Locale}){return b.state.entries.length?<section className="b09-final-attempts"><h3>{copy(l,"attempts")}</h3>{b.state.entries.map(entry=><Outcome key={entry.intent.attempt.key} entry={entry} locale={l} binding={b}/>)}</section>:null;}

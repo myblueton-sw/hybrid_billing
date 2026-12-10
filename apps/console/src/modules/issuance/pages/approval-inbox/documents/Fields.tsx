@@ -3,6 +3,7 @@ import type { Locale } from "../../../../../shared/types";
 import type { DocumentBinding } from "./use-documents";
 import { copy, type CopyKey } from "./copy";
 import FXFacts, { ConvertedLine } from "./FXFacts";
+import { Button } from "../../../../../shared/controls/Button";
 export function Identifier({ children }: { children: string }) { return <bdi dir="ltr" className="b09-doc-id">{children}</bdi>; }
 export function Failure({ locale, code }: { locale: Locale; code?: string }) { return code ? <div role="alert" className="b09-doc-feedback"><strong>{copy(locale,"failed")}</strong><p>{copy(locale,"errorHelp")}</p><Identifier>{code}</Identifier></div> : null; }
 export function PacketFields({ locale: l, binding: b, prefix }: { locale: Locale; binding: DocumentBinding; prefix: string }) {
@@ -43,6 +44,6 @@ export function PacketFields({ locale: l, binding: b, prefix }: { locale: Locale
   <div className="b09-doc-field-grid">{field("unit")}{field("evidence")}</div>
   <div id={fieldId("lines")} tabIndex={-1} className="b09-doc-lines">{c.lines.map((line,i) => <fieldset key={line.line}><legend>{copy(l,"line")} {i+1}</legend><p className="b09-doc-line-id"><Identifier>{line.line}</Identifier></p><p>{copy(l,"amount")}: <Identifier>{`${c.header.currency} ${line.amount}`}</Identifier></p><ConvertedLine l={l} header={c.header} line={line} /><div className="b09-doc-field-grid">{(["quantity","tax","evidence"] as const).map(key => { const name = `${key}:${line.line}`; return <label className="b09-doc-field" key={key} htmlFor={fieldId(name)}><span id={fieldId(name)+"-label"}>{copy(l,key === "tax" ? "lineTax" : key)}</span><input aria-labelledby={fieldId(name)+"-label"} id={fieldId(name)} dir="ltr" inputMode={key === "evidence" ? "text" : "decimal"} maxLength={key === "evidence" ? 128 : 64} value={d.lines[line.line]?.[key] ?? ""} required aria-invalid={invalid(name) || undefined} aria-describedby={invalid(name) ? fieldId(name)+"-error" : undefined} onChange={e => b.store?.edit({ ...d, lines: { ...d.lines, [line.line]: { ...d.lines[line.line], [key]: e.target.value } } })} />{inlineError(name)}</label>; })}</div></fieldset>)}</div>
   <div className="b09-doc-field-grid">{field("net")}{field("tax")}</div>{field("rationale")}
-  <div id={fieldId("packet_size")} tabIndex={-1}><button type="submit" disabled={c.permission.state !== "allowed"}>{copy(l,"review")}</button></div>
+  <div id={fieldId("packet_size")} tabIndex={-1}><Button type="submit" blocked={c.permission.state !== "allowed"}>{copy(l,"review")}</Button></div>
  </form>;
 }

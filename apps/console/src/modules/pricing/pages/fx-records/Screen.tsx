@@ -14,6 +14,7 @@ import { Facts, Ltr, ProblemText, useDetail } from "./parts";
 import { FetchesView, PoliciesView, PostingsView, RatesView, SnapshotsView } from "./Views";
 import { CalendarsView } from "./Calendars";
 import { CommandCx, SettingsActions } from "./Actions";
+import { Button } from "../../../../shared/controls/Button";
 
 const items = views.map((v) => `B05:records:view:${v}`);
 
@@ -21,7 +22,7 @@ export const mib = (bytes: number) => (Math.round((bytes * 10) / 1048576) / 10).
 
 export function Overview({ l, status, onView, onChanged }: { l: Locale; status: Status; onView: (v: View) => void; onChanged?: () => void }) {
   const c = status.counts;
-  const link = (n: number, v: View) => <button type="button" className="fx-link" onClick={() => onView(v)}>{String(n)}<span className="sr-only"> {f.openView(l, f.view(l, v))}</span></button>;
+  const link = (n: number, v: View) => <Button type="button" variant="ghost" className="fx-link" onClick={() => onView(v)}>{String(n)}<span className="sr-only"> {f.openView(l, f.view(l, v))}</span></Button>;
   return (
     <>
       {status.state !== "ok" && <div role="alert" className="live-error"><p><strong>{f.stoppedLead(l)}</strong></p><p>{f.stoppedNote(l)}</p></div>}
@@ -53,7 +54,7 @@ export function Records({ l, reads, view, onView, turn, onDenied, notice = "" }:
     <div className="fx-records">
       <div className="fx-intro"><p>{f.lead(l)}</p><p>{f.rights(l)}</p>
         <nav aria-label={f.sections(l)} className="fx-nav">
-          <ul>{views.map((v) => <li key={v}><button type="button" aria-current={v === view ? "page" : undefined} onClick={() => onView(v)}>{f.view(l, v)}</button></li>)}</ul>
+          <ul>{views.map((v) => <li key={v}><Button type="button" variant="ghost" aria-current={v === view ? "page" : undefined} onClick={() => onView(v)}>{f.view(l, v)}</Button></li>)}</ul>
         </nav>
       </div>
       <div className="service-status" role="status" aria-live="polite">{notice && <p>{notice}</p>}</div>

@@ -9,20 +9,14 @@
   gap: var(--container-gap);
 }
 .planning-main .sales-pricing h2 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   margin: 0 0 var(--space-8);
   font-weight: var(--weight-strong);
 }
 .sales-pricing h3 {
   font-size: var(--font-size-body);
   margin: 0 0 var(--space-12);
-}
-.sales-pricing button {
-  cursor: pointer;
-}
-.sales-pricing button:disabled {
-  cursor: default;
 }
 .sales-pricing input,
 .sales-pricing select,
@@ -224,7 +218,7 @@
   word-break: keep-all;
 }
 .sales-pricing:lang(ar) {
-  line-height: var(--hb-lh-arabic);
+  line-height: var(--line-height-arabic);
 }
 @media (max-width: 900px) {
   .pricing-workspace {
@@ -289,7 +283,7 @@
   display: block;
 }
 .sales-pricing .pricing-code {
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-mono-14);
 }
 .sales-pricing .source-instant {

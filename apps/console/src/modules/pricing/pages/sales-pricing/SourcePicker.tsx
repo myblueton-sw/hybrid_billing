@@ -17,6 +17,8 @@ import {
   SourceQuantity,
   SourceText,
 } from "../../../sources/collected-focus/SourceValues";
+import { Button } from "../../../../shared/controls/Button";
+import { lc } from "../../../../shared/list/list-copy";
 function EvidenceList({
   row: r,
   locale: l,
@@ -349,7 +351,7 @@ export default function SourcePicker({
                                 "المراجعة متاحة",
                               )}
                       </span>
-                      <button
+                      <Button
                         className="pricing-evidence-toggle"
                         data-pricing-evidence-toggle={r.id}
                         aria-expanded={openId === r.id}
@@ -374,7 +376,7 @@ export default function SourcePicker({
                               "원천 근거 보기",
                               "عرض أدلة المصدر",
                             )}
-                      </button>
+                      </Button>
                     </td>
                   </tr>
                   {openId === r.id && (
@@ -396,24 +398,28 @@ export default function SourcePicker({
         </div>
       )}
       <div className="pricing-pager">
-        <button
+        <Button
           id="pricing-prev"
-          disabled={data.after === 0}
+          blocked={data.after === 0}
           onClick={() => page(Math.max(0, data.after - 25))}
+          reasonId="pricing-prev-reason"
         >
           {t(l, "Previous", "이전", "السابق")}
-        </button>
+        </Button>
+        {(data.after === 0) && <span id="pricing-prev-reason" className="visually-hidden">{lc.atFirst(l)}</span>}
         <bdi dir="ltr">
           {data.rows.length ? data.after + 1 : 0}–
           {data.after + data.rows.length} / {data.row_count}
         </bdi>
-        <button
+        <Button
           id="pricing-next"
-          disabled={data.next_after === null}
+          blocked={data.next_after === null}
           onClick={() => data.next_after !== null && page(data.next_after)}
+          reasonId="pricing-next-reason"
         >
           {t(l, "Next", "다음", "التالي")}
-        </button>
+        </Button>
+        {(data.next_after === null) && <span id="pricing-next-reason" className="visually-hidden">{lc.noNext(l)}</span>}
       </div>
     </section>
   );

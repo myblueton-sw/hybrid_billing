@@ -11,6 +11,7 @@ import {
   externalKind,
   outcomeLabel,
 } from "./copy";
+import { Button } from "../../../../shared/controls/Button";
 export function SourceValue({
   locale: l,
   value,
@@ -117,9 +118,9 @@ export default function ClaimCard({
             <SourceValue locale={l} value={r.revision} />
           </p>
         </div>
-        <button onClick={close}>
+        <Button onClick={close}>
           {t(l, "Close details", "상세 닫기", "إغلاق التفاصيل")}
-        </button>
+        </Button>
       </header>
       <section>
         <h3>

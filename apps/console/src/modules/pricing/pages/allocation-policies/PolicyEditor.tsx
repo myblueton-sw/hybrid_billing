@@ -11,6 +11,8 @@ import {
 } from "./model";
 import { percent, totalLabels } from "./copy";
 import PercentText from "./PercentText";
+import { Button } from "../../../../shared/controls/Button";
+import { lc } from "../../../../shared/list/list-copy";
 export default function PolicyEditor({
   locale: l,
   source,
@@ -227,14 +229,14 @@ export default function PolicyEditor({
           <dd>{missing}</dd>
         </dl>
         {missing > 0 && (
-          <button className="allocation-text-button" onClick={missingTarget}>
+          <Button variant="ghost" className="allocation-text-button" onClick={missingTarget}>
             {t(
               l,
               "Show recipients needing input",
               "입력 필요한 대상 보기",
               "عرض المستلمين المحتاجين إلى إدخال",
             )}
-          </button>
+          </Button>
         )}
         <p className="allocation-meta">
           <PercentText>
@@ -246,11 +248,11 @@ export default function PolicyEditor({
             )}
           </PercentText>
         </p>
-        <button
+        <Button
           id="allocation-preview"
-          className="primary"
+          variant="primary"
           onClick={run}
-          disabled={sourceBlocked}
+          blocked={sourceBlocked}
           aria-describedby={
             sourceBlocked ? "allocation-source-block" : undefined
           }
@@ -261,7 +263,7 @@ export default function PolicyEditor({
             "배분 미리보기 실행",
             "تشغيل معاينة التوزيع",
           )}
-        </button>
+        </Button>
         {sourceBlocked && (
           <p className="allocation-meta" id="allocation-source-block">
             {t(
@@ -286,7 +288,8 @@ export default function PolicyEditor({
                 </div>
               ))}
             </dl>
-            <button
+            <Button
+              variant="ghost"
               className="allocation-text-button"
               onClick={() => switchView("simulation")}
             >
@@ -296,7 +299,7 @@ export default function PolicyEditor({
                 "전체 배분 미리보기 보기",
                 "عرض معاينة التوزيع الكاملة",
               )}
-            </button>
+            </Button>
           </div>
         )}
         <div className="allocation-browser-save">
@@ -308,14 +311,14 @@ export default function PolicyEditor({
               "مسودة مراجعة المتصفح",
             )}
           </h3>
-          <button id="allocation-save" onClick={persist}>
+          <Button id="allocation-save" onClick={persist}>
             {t(
               l,
               "Save browser review draft",
               "브라우저 검토 초안 저장",
               "حفظ مسودة المراجعة في المتصفح",
             )}
-          </button>
+          </Button>
           <p
             className="allocation-meta"
             role={noticeError ? "alert" : "status"}
@@ -582,21 +585,24 @@ export default function PolicyEditor({
           className="allocation-pages"
           aria-label={t(l, "Recipient pages", "대상 페이지", "صفحات المستلمين")}
         >
-          <button disabled={page === 0} onClick={() => pageTo(page - 1)}>
+          <Button blocked={page === 0} onClick={() => pageTo(page - 1)} reasonId="allocation-matches-1-reason">
             {t(l, "Previous", "이전", "السابق")}
-          </button>
+          </Button>
+          {(page === 0) && <span id="allocation-matches-1-reason" className="visually-hidden">{lc.atFirst(l)}</span>}
           <span>
             <bdi dir="ltr">
               {matches.length ? page * 25 + 1 : 0}–
               {Math.min((page + 1) * 25, matches.length)} / {matches.length}
             </bdi>
           </span>
-          <button
-            disabled={(page + 1) * 25 >= matches.length}
+          <Button
+            blocked={(page + 1) * 25 >= matches.length}
             onClick={() => pageTo(page + 1)}
+            reasonId="allocation-matches-2-reason"
           >
             {t(l, "Next", "다음", "التالي")}
-          </button>
+          </Button>
+          {((page + 1) * 25 >= matches.length) && <span id="allocation-matches-2-reason" className="visually-hidden">{lc.noNext(l)}</span>}
         </nav>
       </section>
     </div>

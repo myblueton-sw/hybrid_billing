@@ -10,6 +10,7 @@ import "./billing-setup.css";
 import { kinds, pricingReads, type Kind } from "./api";
 import { b } from "./copy";
 import { KindView, type Ctx } from "./Records";
+import { Button } from "../../../../shared/controls/Button";
 
 const items = kinds.map((k) => `B04:billing-setup:kind:${k}`);
 const deniedRead = (e: unknown) => !!e && typeof e === "object" && "failure" in e && (e as { failure: unknown }).failure === "denied";
@@ -47,7 +48,7 @@ export default function BillingSetup({ locale: l, params, onState, onSignOut }: 
           <div className="fx-records">
             <div className="fx-intro"><p>{b.lead(l)}</p><p>{b.rights(l)}</p></div>
             <nav aria-label={b.sections(l)} className="fx-nav">
-              <ol className="bs-steps">{kinds.map((k) => <li key={k}><button type="button" aria-current={k === kind ? "page" : undefined} onClick={() => go(k)}>{b.kinds(l, k)}</button></li>)}</ol>
+              <ol className="bs-steps">{kinds.map((k) => <li key={k}><Button type="button" aria-current={k === kind ? "page" : undefined} onClick={() => go(k)}>{b.kinds(l, k)}</Button></li>)}</ol>
             </nav>
             <div className="service-status" role="status" aria-live="polite">{notice && <p>{notice}</p>}</div>
             <KindView key={kind} ctx={ctx} kind={kind} turn={turn} onChanged={() => setTurn((n) => n + 1)} onSaid={setNotice} />

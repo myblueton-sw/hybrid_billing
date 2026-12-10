@@ -12,6 +12,8 @@ import {
   fieldLabel,
 } from "./copy";
 import { money, range } from "./values";
+import { Button } from "../../../../shared/controls/Button";
+import { lc } from "../../../../shared/list/list-copy";
 export function MeasureValue({
   locale: l,
   value,
@@ -280,7 +282,7 @@ export default function GroupTable({
               i === 0 ? (
                 <th key={h} scope="row">
                   <span id={`b06-group-${row}`} className="b06-group-id">{render(g)}</span>
-                  <button
+                  <Button
                     className="b06-inspect"
                     aria-describedby={`b06-group-${row}`}
                     data-b06-group={g.id}
@@ -290,7 +292,7 @@ export default function GroupTable({
                     {data.selected?.group === g.id
                       ? t(l, "Selected", "선택됨", "محدد")
                       : t(l, "Inspect group", "그룹 상세 보기", "فحص المجموعة")}
-                  </button>
+                  </Button>
                 </th>
               ) : (
                 <td
@@ -360,23 +362,27 @@ export default function GroupTable({
         </>
       )}
       <div className="b06-pager">
-        <button
+        <Button
           id="b06-prev"
-          disabled={data.after === 0}
+          blocked={data.after === 0}
           onClick={() => page(Math.max(0, data.after - 25))}
+          reasonId="b06-prev-reason"
         >
           {t(l, "Previous", "이전", "السابق")}
-        </button>
+        </Button>
+        {(data.after === 0) && <span id="b06-prev-reason" className="visually-hidden">{lc.atFirst(l)}</span>}
         <bdi dir="ltr">
           {range(data.after, data.groups.length, data.group_count)}
         </bdi>
-        <button
+        <Button
           id="b06-next"
-          disabled={data.next_after === null}
+          blocked={data.next_after === null}
           onClick={() => data.next_after !== null && page(data.next_after)}
+          reasonId="b06-next-reason"
         >
           {t(l, "Next", "다음", "التالي")}
-        </button>
+        </Button>
+        {(data.next_after === null) && <span id="b06-next-reason" className="visually-hidden">{lc.noNext(l)}</span>}
       </div>
     </section>
   );

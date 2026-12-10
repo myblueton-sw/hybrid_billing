@@ -27,6 +27,8 @@ import {
   unavailable,
   unknown,
 } from "./copy";
+import { Button } from "../../../../shared/controls/Button";
+import { lc } from "../../../../shared/list/list-copy";
 function SumValue({
   value,
   currency,
@@ -175,14 +177,14 @@ function SourcePanel({
             "أدلة المصدر المحدد",
           )}
         </h2>
-        <button type="button" onClick={close}>
+        <Button type="button" onClick={close}>
           {t(
             l,
             "Close source details",
             "원천 상세 닫기",
             "إغلاق تفاصيل المصدر",
           )}
-        </button>
+        </Button>
       </header>
       {view === "credits" && <ContractBoundary locale={l} />}
       <dl className="b07-facts">
@@ -610,7 +612,7 @@ export function CandidateList({
     [
       t(l, "Evidence", "근거", "الأدلة"),
       (r) => (
-        <button
+        <Button
           type="button"
           data-b07-row={r.id}
           aria-pressed={d.selected?.id === r.id}
@@ -625,7 +627,7 @@ export function CandidateList({
           {d.selected?.id === r.id
             ? t(l, "Selected", "선택됨", "محدد")
             : t(l, "Inspect source", "원천 근거 보기", "فحص المصدر")}
-        </button>
+        </Button>
       ),
     ],
   ];
@@ -786,20 +788,24 @@ export function CandidateList({
           </>
         )}
         <div className="b07-pager">
-          <button
+          <Button
             id="b07-prev"
-            disabled={d.after === 0}
+            blocked={d.after === 0}
             onClick={() => page(Math.max(0, d.after - 25))}
+            reasonId="b07-prev-reason"
           >
             {t(l, "Previous rows", "이전 행", "الصفوف السابقة")}
-          </button>
-          <button
+          </Button>
+          {(d.after === 0) && <span id="b07-prev-reason" className="visually-hidden">{lc.atFirst(l)}</span>}
+          <Button
             id="b07-next"
-            disabled={d.next_after === null}
+            blocked={d.next_after === null}
             onClick={() => d.next_after !== null && page(d.next_after)}
+            reasonId="b07-next-reason"
           >
             {t(l, "Next rows", "다음 행", "الصفوف التالية")}
-          </button>
+          </Button>
+          {(d.next_after === null) && <span id="b07-next-reason" className="visually-hidden">{lc.noNext(l)}</span>}
         </div>
         {!d.selected && view !== "credits" && (
           <p className="b07-select-prompt">

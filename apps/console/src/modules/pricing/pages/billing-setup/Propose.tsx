@@ -10,6 +10,7 @@ import { defaultPicks, emptyPicks, focusVersion, mergeSpec, parses, picksFromSpe
 import { Columns, pickError } from "./ColumnPicker";
 import { example } from "./examples";
 import { commandOf, preparedOf, pretty, proposeValues, refusalOf, specField, specProblem, suggestedId, type Prepared } from "./model";
+import { Button } from "../../../../shared/controls/Button";
 
 export type Draft = { kind: Kind; spec: string; supersedes: Summary | null };
 
@@ -113,7 +114,7 @@ export function ProposeForm({ l, api, draft, templates, approved, workspace, rev
         <CommandPanel l={l} api={api} command={commandOf(kind, "propose")} target={prepared.id} expected={revision} proposal action={b.propose(l, kind)} refusalTitle={b.refusedTitle(l)}
           fixed={proposeValues(prepared, { supersedes: draft.supersedes, template: chosen })} facts={facts} note={<><p>{b.proposeNote(l)}</p><SpecView l={l} text={pretty(prepared.spec)} /></>} describe={describe(l)}
           final={(err) => refusalOf(err) === "stale"} onSignedOut={onSignedOut} onClose={() => setPrepared(null)} onDone={() => onDone(prepared.id)} />
-        <div className="live-buttons"><button type="button" className="service-button-link" onClick={() => setPrepared(null)}>{b.edit(l)}</button></div>
+        <div className="live-buttons"><Button type="button" onClick={() => setPrepared(null)}>{b.edit(l)}</Button></div>
       </div>
     );
   }
@@ -145,7 +146,7 @@ export function ProposeForm({ l, api, draft, templates, approved, workspace, rev
               <option value="">{b.none(l)}</option>
               {approved.map((x) => <option key={x.id} value={x.id}>{`⁨${x.id}⁩ v${x.version || 1}`}</option>)}
             </select>
-            <button type="button" className="live-secondary" aria-disabled={!source || busy || undefined} onClick={() => void startFrom()}>{b.useRecord(l)}</button>
+            <Button type="button" blocked={!source || busy} onClick={() => void startFrom()}>{b.useRecord(l)}</Button>
           </div>
           <p className="service-hint" id={`${base}-source-hint`}>{b.startHint(l)}</p>
         </div>
@@ -174,12 +175,12 @@ export function ProposeForm({ l, api, draft, templates, approved, workspace, rev
                 <p className="service-hint" id={`${base}-example-for-hint`}>{exampleSource === focusVersion ? b.exampleFocusHint(l) : b.exampleSyntheticHint(l)}</p>
               </div>
             )}
-            <button type="button" className="live-secondary" onClick={() => {
+            <Button type="button" onClick={() => {
               if (!binding || !ready) { setSpec(example(kind, workspace, kind === "policy" && exampleSource === focusVersion)); return; }
               const p = picks.version ? picks : defaultPicks(ready);
               setPicks(p);
               setSpec(mergeSpec(example(kind, workspace, p.version === focusVersion), p));
-            }}>{b.insertExample(l)}</button>
+            }}>{b.insertExample(l)}</Button>
             <p className="service-hint">{b.exampleNote(l)}</p>
             {binding && <p className="service-hint">{b.exampleFollows(l)}</p>}
           </div>
@@ -187,8 +188,8 @@ export function ProposeForm({ l, api, draft, templates, approved, workspace, rev
       </div>
       {binding && waiting && targets.status !== "ready" && <p className="live-note-rule" role="status">{targets.status === "error" ? k.blockedFailed(l) : k.blockedLoading(l)}</p>}
       <div className="live-buttons">
-        <button type="submit" className="live-secondary" aria-disabled={busy || undefined}>{busy ? b.preparing(l) : b.prepare(l)}</button>
-        <button type="button" className="service-button-link" onClick={onClose}>{b.close(l)}</button>
+        <Button type="submit" blocked={busy}>{busy ? b.preparing(l) : b.prepare(l)}</Button>
+        <Button type="button" onClick={onClose}>{b.close(l)}</Button>
       </div>
     </form>
   );

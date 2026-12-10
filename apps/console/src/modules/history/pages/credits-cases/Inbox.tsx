@@ -10,6 +10,8 @@ import {
   ReferenceSummary,
   TableValues,
 } from "./RecordSummary";
+import { Button } from "../../../../shared/controls/Button";
+import { lc } from "../../../../shared/list/list-copy";
 export default function Inbox({
   locale: l,
   data: d,
@@ -106,7 +108,8 @@ export default function Inbox({
             <ul className="b11-request-list">
               {d.records.map((r) => (
                 <li key={r.id}>
-                  <button
+                  <Button
+                    variant="ghost"
                     data-b11-record={r.id}
                     aria-expanded={selected?.id === r.id}
                     className={selected?.id === r.id ? "selected" : ""}
@@ -135,7 +138,7 @@ export default function Inbox({
                       {selected?.id === r.id &&
                         t(l, "Selected", "선택됨", "محدد")}
                     </span>
-                  </button>
+                  </Button>
                   {selected?.id === r.id && (
                     <div className="b11-mobile-detail">
                       <RecordCard
@@ -170,20 +173,24 @@ export default function Inbox({
         </div>
       )}
       <div className="b11-pager">
-        <button
+        <Button
           id="b11-first"
-          disabled={d.cursor === null}
+          blocked={d.cursor === null}
           onClick={() => page(null)}
+          reasonId="b11-first-reason"
         >
           {t(l, "First page", "처음으로", "الصفحة الأولى")}
-        </button>
-        <button
+        </Button>
+        {(d.cursor === null) && <span id="b11-first-reason" className="visually-hidden">{lc.atFirst(l)}</span>}
+        <Button
           id="b11-next"
-          disabled={d.next_cursor === null}
+          blocked={d.next_cursor === null}
           onClick={() => d.next_cursor !== null && page(d.next_cursor)}
+          reasonId="b11-next-reason"
         >
           {t(l, "Next page", "다음 페이지", "الصفحة التالية")}
-        </button>
+        </Button>
+        {(d.next_cursor === null) && <span id="b11-next-reason" className="visually-hidden">{lc.noNext(l)}</span>}
       </div>
       {d.records.length > 0 && (
         <details className="b11-full-table">
@@ -286,12 +293,12 @@ export default function Inbox({
                       <ReferenceSummary locale={l} record={r} />
                     </td>
                     <td>
-                      <button
+                      <Button
                         data-b11-record={r.id}
                         onClick={() => select(r.id)}
                       >
                         {t(l, "Inspect record", "기록 근거 보기", "فحص السجل")}
-                      </button>
+                      </Button>
                     </td>
                   </tr>
                 ))}

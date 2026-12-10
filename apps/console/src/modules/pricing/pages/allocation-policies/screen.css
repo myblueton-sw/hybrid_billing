@@ -10,9 +10,9 @@
   min-inline-size: 0;
 }
 .planning-main .allocation-screen h2 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-section);
   font-weight: var(--weight-strong);
-  line-height: var(--text-16-lh);
+  line-height: var(--line-height-section);
   margin: 0;
 }
 .allocation-screen h3 {
@@ -37,9 +37,6 @@
 .allocation-screen button {
   justify-self: start;
 }
-.allocation-screen button:disabled {
-  cursor: not-allowed;
-}
 .allocation-screen :is(input:not([type="radio"]), select) {
   max-inline-size: 100%;
   min-inline-size: 0;
@@ -48,14 +45,13 @@
   border-width: 2px;
 }
 .allocation-screen :focus-visible {
-  outline: var(--hb-focus-w) solid var(--focus-ring);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
 .allocation-screen .allocation-text-button {
   border: 0;
   padding: var(--space-4) 0;
-  background: transparent;
-  color: var(--c-link);
+  color: var(--text-link);
   text-decoration: underline;
   text-underline-offset: 3px;
   min-block-size: var(--control-h-compact);
@@ -109,7 +105,7 @@
   margin: 0;
 }
 .allocation-evidence summary {
-  color: var(--c-link);
+  color: var(--text-link);
   cursor: pointer;
   font-size: var(--text-14);
   min-block-size: var(--control-h-compact);
@@ -191,7 +187,7 @@
   min-block-size: 20px;
 }
 .allocation-policy-fields summary {
-  color: var(--c-link);
+  color: var(--text-link);
   min-block-size: var(--control-h-compact);
   align-content: center;
   cursor: pointer;
@@ -249,19 +245,19 @@
   font-weight: var(--weight-strong);
   position: sticky;
   inset-block-start: 0;
-  z-index: 1;
+  z-index: var(--z-raised);
 }
 .allocation-table :is(th, td):first-child {
   position: sticky;
   inset-inline-start: 0;
   background: var(--surface-base);
-  z-index: 1;
+  z-index: var(--z-raised);
   min-inline-size: 190px;
   max-inline-size: 240px;
 }
 .allocation-table thead th:first-child {
   background: var(--surface-active);
-  z-index: 2;
+  z-index: var(--z-sticky);
 }
 .allocation-table tr[data-selected="true"] :is(th, td) {
   background: var(--surface-active);
@@ -276,7 +272,7 @@
   margin-block-start: var(--space-4);
 }
 .allocation-table summary {
-  color: var(--c-link);
+  color: var(--text-link);
   cursor: pointer;
   font-size: var(--text-14);
   min-block-size: var(--control-h-compact);
@@ -385,7 +381,7 @@
   gap: var(--space-12) var(--space-16);
 }
 [dir="rtl"] .allocation-screen {
-  line-height: var(--hb-lh-arabic);
+  line-height: var(--line-height-arabic);
 }
 @media (max-width: 1279px) {
   .allocation-policy-layout {

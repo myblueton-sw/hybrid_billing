@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Denied, SignedOut, isDenied, requeryBlock } from "../../../../shared/state-view/SignedOut";
+import { Denied, SignedOut, isDenied, signedOutTitleId } from "../../../../shared/state-view/SignedOut";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
 import SlowReadHint from "../../../../shared/SlowReadHint";
 import type { Locale } from "../../../../shared/types";
@@ -35,6 +35,7 @@ import Results, { Summary } from "./Results";
 import Adjustments from "./Adjustments";
 import "./screen.css";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
+import { Button } from "../../../../shared/controls/Button";
 type State = {
   key: string;
   data?: OverviewData;
@@ -456,10 +457,10 @@ export default function Screen({
           />
         </label>
         <div className="filter-bar-actions">
-          <button type="submit">{t(l, "Search", "검색", "بحث")}</button>
-          <button {...requeryBlock(current?.error === "unauthenticated")} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
+          <Button type="submit">{t(l, "Search", "검색", "بحث")}</Button>
+          <Button blocked={current?.error === "unauthenticated"} reasonId={signedOutTitleId} data-blocked={current?.error === "unauthenticated" ? "signed-out" : undefined} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
             {t(l, "New query", "새 조회", "استعلام جديد")}
-          </button>
+          </Button>
         </div>
       </form>
       {current?.error === "unauthenticated" ? (
@@ -485,14 +486,14 @@ export default function Screen({
               "أُزيل المصدر والمسودة والأساس والنتائج السابقة.",
             )}
           </p>
-          <button onClick={refresh}>
+          <Button onClick={refresh}>
             {t(
               l,
               "Reset row and retry",
               "행 초기화 후 다시 조회",
               "إعادة تعيين الصف وإعادة الاستعلام",
             )}
-          </button>
+          </Button>
         </section>
       ) : !current?.data ? (
         <p role="status">
@@ -575,14 +576,14 @@ export default function Screen({
                 </dd>
               </dl>
             </div>
-            <button
+            <Button
               className="pricing-source-jump"
               onClick={() =>
                 document.getElementById("pricing-source-list")?.focus()
               }
             >
               {t(l, "Choose a source row", "원천 행 선택", "اختر صف مصدر")}
-            </button>
+            </Button>
             <div className="pricing-source-note">
               <p className="pricing-meta">
                 {t(
@@ -628,9 +629,9 @@ export default function Screen({
               />
               <aside className="pricing-rail">
                 <Summary locale={l} result={current.result} />
-                <button
+                <Button
                   id="pricing-preview"
-                  className="primary pricing-primary"
+                  variant="primary" className="pricing-primary"
                   onClick={run}
                 >
                   {t(
@@ -639,7 +640,7 @@ export default function Screen({
                     "후보 미리보기 실행",
                     "معاينة المرشح",
                   )}
-                </button>
+                </Button>
                 {!source && (
                   <p className="pricing-meta">
                     {t(
@@ -671,14 +672,14 @@ export default function Screen({
                         ? t(l, "Saved", "저장됨", "محفوظ")
                         : t(l, "Not saved", "저장 전", "غير محفوظ")}
                   </p>
-                  <button id="pricing-save" onClick={persist}>
+                  <Button id="pricing-save" onClick={persist}>
                     {t(
                       l,
                       "Save browser review draft",
                       "브라우저 검토 초안 저장",
                       "حفظ مسودة المراجعة في المتصفح",
                     )}
-                  </button>
+                  </Button>
                   <p className="pricing-meta">
                     {t(
                       l,

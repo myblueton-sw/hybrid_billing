@@ -9,6 +9,8 @@ import type { OverviewData, FocusRow } from "./api";
 import { t, basisLabel } from "./copy";
 import { AmountValue, RowAmount } from "./Amounts";
 import SourceDetail from "./SourceDetail";
+import { Button } from "../../../../shared/controls/Button";
+import { lc } from "../../../../shared/list/list-copy";
 export function Totals({
   locale: l,
   data: d,
@@ -110,7 +112,7 @@ export default function SourceInputs({
     last.current = selected?.id ?? null;
   }, [selected?.id]);
   const button = (r: FocusRow) => (
-    <button
+    <Button
       data-b08-row={r.id}
       aria-expanded={selected?.id === r.id}
       onClick={() => select(selected?.id === r.id ? null : r.id)}
@@ -118,7 +120,7 @@ export default function SourceInputs({
       {selected?.id === r.id
         ? t(l, "Close details", "상세 닫기", "إغلاق التفاصيل")
         : t(l, "Inspect source", "원천 근거 보기", "فحص المصدر")}
-    </button>
+    </Button>
   );
   return (
     <div className={`b08-workspace ${selected ? "has-detail" : ""}`} ref={root}>
@@ -283,20 +285,24 @@ export default function SourceInputs({
           </>
         )}
         <div className="b08-pager">
-          <button
+          <Button
             id="b08-prev"
-            disabled={d.after === 0}
+            blocked={d.after === 0}
             onClick={() => page(Math.max(0, d.after - 25))}
+            reasonId="b08-prev-reason"
           >
             {t(l, "Previous rows", "이전 행", "الصفوف السابقة")}
-          </button>
-          <button
+          </Button>
+          {(d.after === 0) && <span id="b08-prev-reason" className="visually-hidden">{lc.atFirst(l)}</span>}
+          <Button
             id="b08-next"
-            disabled={d.next_after === null}
+            blocked={d.next_after === null}
             onClick={() => d.next_after !== null && page(d.next_after)}
+            reasonId="b08-next-reason"
           >
             {t(l, "Next rows", "다음 행", "الصفوف التالية")}
-          </button>
+          </Button>
+          {(d.next_after === null) && <span id="b08-next-reason" className="visually-hidden">{lc.noNext(l)}</span>}
         </div>
       </section>
       {selected && (

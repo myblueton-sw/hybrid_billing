@@ -17,6 +17,7 @@ import {
   synthetic,
   sourceUnknown,
 } from "./copy";
+import { Button } from "../../../../shared/controls/Button";
 export function SourceValue({
   locale: l,
   value,
@@ -249,9 +250,9 @@ export default function ResultCard({
           <p>{kindLabel(l, r.kind)}</p>
           <p className="b09-meta">{statusLabel(l, r.status)}</p>
         </div>
-        <button disabled={decision.state.entries[r.id]?.phase === "pending"} onClick={close}>
+        <Button blocked={decision.state.entries[r.id]?.phase === "pending"} onClick={close}>
           {t(l, "Close details", "상세 닫기", "إغلاق التفاصيل")}
-        </button>
+        </Button>
       </header>
       <KindBoundary locale={l} kind={r.kind} />
       {r.evidence.blockers.some((b) => b.code === "current_checks_unverified") && <p data-b09-current-check>{blockerText(l, "current_checks_unverified", "")}</p>}

@@ -7,6 +7,7 @@ import { keyText, money, pair, postingAmounts, rateText } from "./model";
 import { Detail, Facts, Ltr, Paged, Table, useDetail, type Col } from "./parts";
 import { c } from "./command-copy";
 import { NewRate, NewSnapshot, PolicyRecord, RateActions, SnapshotActions, VersionActions } from "./Actions";
+import { Button } from "../../../../shared/controls/Button";
 
 type Props = { l: Locale; reads: FxReads; turn: number; onError: (e: unknown) => boolean };
 
@@ -22,7 +23,7 @@ function check(l: Locale, c: Compared | null) {
 }
 
 function OpenButton({ l, label, onOpen }: { l: Locale; label: string; onOpen: () => void }) {
-  return <button type="button" className="live-secondary" onClick={onOpen}>{f.open(l)}<span className="sr-only"> {label}</span></button>;
+  return <Button type="button" onClick={onOpen}>{f.open(l)}<span className="sr-only"> {label}</span></Button>;
 }
 
 function RevisionTable({ l, k, rows }: { l: Locale; k: Key; rows: Revision[] }) {

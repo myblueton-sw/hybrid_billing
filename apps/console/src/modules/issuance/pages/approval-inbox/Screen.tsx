@@ -1,6 +1,6 @@
 import { CreateDraft } from "./drafts/Create";
 import { DataNote } from "../../../../shared/DataNote";
-import { Denied, SignedOut, requeryBlock } from "../../../../shared/state-view/SignedOut";
+import { Denied, SignedOut, signedOutTitleId } from "../../../../shared/state-view/SignedOut";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 import { DraftOutcomes } from "./drafts/Outcomes";
 import { useDrafts } from "./drafts/use-drafts";
@@ -26,6 +26,7 @@ import {
 import { t, kinds, kindLabel, tabLabel } from "./copy";
 import Inbox from "./Inbox";
 import "./screen.css";
+import { Button } from "../../../../shared/controls/Button";
 type State = {
   key: string;
   result?: ReadResult;
@@ -321,10 +322,10 @@ function ApprovalScreen({
             </small>
           </label>
           <div className="filter-bar-actions">
-            <button type="submit">{t(l, "Search", "검색", "بحث")}</button>
-            <button {...requeryBlock(current?.error === "unauthenticated")} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
+            <Button type="submit">{t(l, "Search", "검색", "بحث")}</Button>
+            <Button blocked={current?.error === "unauthenticated"} reasonId={signedOutTitleId} data-blocked={current?.error === "unauthenticated" ? "signed-out" : undefined} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
               {t(l, "New query", "새 조회", "استعلام جديد")}
-            </button>
+            </Button>
           </div>
         </form>
       )}
@@ -390,11 +391,11 @@ function ApprovalScreen({
           </h2>
           <p>{errorCopy}</p>
           <div className="b09-actions">
-            <button id="b09-new-query" onClick={refresh}>
+            <Button id="b09-new-query" onClick={refresh}>
               {t(l, "New query", "새 조회", "استعلام جديد")}
-            </button>
+            </Button>
             {!stale && current.error !== "producer_unbound" && (
-              <button
+              <Button
                 id="b09-retry"
                 onClick={() => {
                   setState({ key });
@@ -404,7 +405,7 @@ function ApprovalScreen({
                 }}
               >
                 {t(l, "Retry", "다시 시도", "إعادة المحاولة")}
-              </button>
+              </Button>
             )}
           </div>
           <details>
@@ -467,9 +468,9 @@ function ApprovalScreen({
           )}
           <div className="b09-actions">
             {view !== "delegation" && (
-              <button id="b09-connect-retry" onClick={refresh}>
+              <Button id="b09-connect-retry" onClick={refresh}>
                 {t(l, "Try again", "다시 조회", "المحاولة مجدداً")}
-              </button>
+              </Button>
             )}
             <a href={`#/billing-runs?lang=${l}`}>
               {t(

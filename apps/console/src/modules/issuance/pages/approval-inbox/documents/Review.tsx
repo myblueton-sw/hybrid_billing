@@ -5,6 +5,7 @@ import type { DocumentBinding } from "./use-documents";
 import type { Packet } from "./packet";
 import { copy } from "./copy";
 import { Identifier } from "./Fields";
+import { Button } from "../../../../../shared/controls/Button";
 export function Review({ locale: l, binding: b }: { locale: Locale; binding: DocumentBinding }) {
  const heading = useRef<HTMLHeadingElement>(null);
  const i = b.state.review;
@@ -16,7 +17,7 @@ export function Review({ locale: l, binding: b }: { locale: Locale; binding: Doc
   <dl className="b09-doc-facts"><div><dt>{copy(l,"id")}</dt><dd><Identifier>{i.target}</Identifier></dd></div><div><dt>{copy(l,"rationale")}</dt><dd className="b09-doc-reason">{i.rationale}</dd></div></dl>
   {p ? <><dl className="b09-doc-facts"><div><dt>{copy(l,"net")}</dt><dd><Identifier>{`${b.state.context.value?.header.currency ?? ""} ${p.ExpectedNet}`}</Identifier></dd></div><div><dt>{copy(l,"tax")}</dt><dd><Identifier>{`${b.state.context.value?.header.currency ?? ""} ${p.ExpectedTax}`}</Identifier></dd></div><div><dt>{copy(l,"erp")}</dt><dd><Identifier>{p.Connection}</Identifier></dd></div><div><dt>{copy(l,"evidence")}</dt><dd><Identifier>{p.Evidence}</Identifier></dd></div></dl><ul className="b09-doc-list">{p.Lines.map((line,index) => <li key={line.Line}><h5>{copy(l,"line")} {index+1}</h5><p className="b09-doc-line-id"><Identifier>{line.Line}</Identifier></p><p>{copy(l,"amount")}: <Identifier>{`${b.state.context.value?.header.currency ?? ""} ${b.state.context.value?.lines.find(l => l.line === line.Line)?.amount ?? ""}`}</Identifier></p><dl className="b09-doc-facts">{([["product",line.Product],["taxCode",line.TaxCode],["quantity",line.Quantity],["unit",line.Unit],["lineTax",line.Tax],["evidence",line.Evidence]] as const).map(([key,value]) => <div key={key}><dt>{copy(l,key)}</dt><dd><Identifier>{key === "lineTax" ? `${b.state.context.value?.header.currency ?? ""} ${value}` : value}</Identifier></dd></div>)}</dl></li>)}</ul></> : <dl className="b09-doc-facts">{Object.entries(i.fields).map(([key,value]) => <div key={key}><dt>{copy(l,key === "document" ? "documentRef" : "digest")}</dt><dd><Identifier>{value}</Identifier></dd></div>)}</dl>}
   <details><summary>{copy(l,"packet")}</summary><pre dir="ltr">{p ? JSON.stringify(p,null,2) : JSON.stringify(i.fields,null,2)}</pre></details>
-  <div className="b09-doc-actions"><button onClick={() => b.store?.cancelReview()}>{copy(l,"edit")}</button><button onClick={() => void b.store?.submit()} disabled={b.state.entries.some(e => e.phase === "pending" && e.scope.request === b.state.scope?.request)}>{copy(l,"submit")}</button></div>
+  <div className="b09-doc-actions"><Button onClick={() => b.store?.cancelReview()}>{copy(l,"edit")}</Button><Button onClick={() => void b.store?.submit()} blocked={b.state.entries.some(e => e.phase === "pending" && e.scope.request === b.state.scope?.request)}>{copy(l,"submit")}</Button></div>
  </section>;
 }
 export function Attempts({ locale: l, binding: b }: { locale: Locale; binding: DocumentBinding }) {
@@ -36,7 +37,7 @@ export function Attempts({ locale: l, binding: b }: { locale: Locale; binding: D
   <dl className="b09-doc-facts b09-doc-references"><div><dt>{copy(l,"request")}</dt><dd><Identifier>{e.intent.attempt.request}</Identifier></dd></div>{e.receipt && <div><dt>{copy(l,"receipt")}</dt><dd><Identifier>{e.receipt.digest}</Identifier></dd></div>}</dl>{e.receipt?.replay && <p className="b09-doc-replay">{copy(l,"replay")}</p>}
   {e.error && <p>{copy(l,e.phase === "refused" ? e.error === "invalid_request" ? "invalidRefusal" : "refusedHelp" : "failed")}<span className="b09-doc-diagnostic"><Identifier>{e.error}</Identifier></span></p>}{e.operation && <p><Identifier>{e.operation}</Identifier></p>}
   {e.phase === "unknown" && resolved(e.intent.attempt.key) && <p>{copy(l,"recoveredOriginal")}</p>}
-  {e.phase === "unknown" && !resolved(e.intent.attempt.key) && <><p>{copy(l,"unknownHelp")}</p><button disabled={b.state.entries.some(other => other.phase === "pending" && other.scope.request === e.scope.request)} onClick={() => void b.store?.retry(e.intent.attempt.key)}>{copy(l,"retry")}</button></>}
-  {e.error === "reauthentication_required" && b.reauthenticate && <button onClick={() => void b.reauthenticate?.()}>{copy(l,"reauth")}</button>}
+  {e.phase === "unknown" && !resolved(e.intent.attempt.key) && <><p>{copy(l,"unknownHelp")}</p><Button blocked={b.state.entries.some(other => other.phase === "pending" && other.scope.request === e.scope.request)} onClick={() => void b.store?.retry(e.intent.attempt.key)}>{copy(l,"retry")}</Button></>}
+  {e.error === "reauthentication_required" && b.reauthenticate && <Button onClick={() => void b.reauthenticate?.()}>{copy(l,"reauth")}</Button>}
  </li>)}</ul></section>;
 }

@@ -12,6 +12,7 @@ import {
 } from "./model";
 import { t, label, modeLabel, missing, pending } from "./copy";
 import { exact, money, subtract, asRational } from "./values";
+import { Button } from "../../../../shared/controls/Button";
 export function ExactValue({
   locale: l,
   value,
@@ -281,14 +282,14 @@ export function ManualEvidence({
           </dd>
         </div>
       </dl>
-      <button onClick={edit}>
+      <Button onClick={edit}>
         {t(
           l,
           "Edit manual evidence in conversion rules",
           "환산 규칙에서 수동 근거 입력",
           "تعديل الأدلة اليدوية في قواعد التحويل",
         )}
-      </button>
+      </Button>
       <h2>
         {t(
           l,
@@ -435,17 +436,17 @@ export default function Results({
     >
       <h2>{t(l, "Conversion comparison", "환산 비교", "مقارنة التحويل")}</h2>
       <div className="b05-actions">
-        <button id="fx-baseline" onClick={keep} disabled={!result}>
+        <Button id="fx-baseline" onClick={keep} blocked={!result}>
           {t(
             l,
             "Keep current candidate as session baseline",
             "현재 후보를 세션 기준으로 유지",
             "حفظ المرشح الحالي أساساً للجلسة",
           )}
-        </button>
-        <button id="fx-clear-baseline" onClick={clear} disabled={!baseline}>
+        </Button>
+        <Button id="fx-clear-baseline" onClick={clear} blocked={!baseline}>
           {t(l, "Clear baseline", "기준 지우기", "مسح الأساس")}
-        </button>
+        </Button>
       </div>
       <p className="b05-meta">
         {t(

@@ -20,6 +20,7 @@ import { decimal } from "../../../sources/collected-focus/values";
 import type { FocusRow } from "./api";
 import { t, basisLabel } from "./copy";
 import { RowAmount } from "./Amounts";
+import { Button } from "../../../../shared/controls/Button";
 function Text({ value, locale: l }: { value: string | null; locale: Locale }) {
   return value === null ? (
     <strong className="b08-state" data-b08-value="missing">
@@ -125,9 +126,9 @@ export default function SourceDetail({
             "أدلة مدخلات المصدر",
           )}
         </h2>
-        <button onClick={close}>
+        <Button onClick={close}>
           {t(l, "Close details", "상세 닫기", "إغلاق التفاصيل")}
-        </button>
+        </Button>
       </header>
       <p className="b08-meta">
         {t(

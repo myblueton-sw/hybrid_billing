@@ -5,6 +5,8 @@ import type { Locale } from "../../../../shared/types";
 import type { ApprovalRecord, Data } from "./contract";
 import { t, kindLabel, statusLabel, unknown } from "./copy";
 import ResultCard, { SyntheticNotice, SourceValue } from "./ResultCard";
+import { Button } from "../../../../shared/controls/Button";
+import { lc } from "../../../../shared/list/list-copy";
 export default function Inbox({
   locale: l,
   data: d,
@@ -175,20 +177,24 @@ export default function Inbox({
         </div>
       )}
       <div className="b09-pager">
-        <button
+        <Button
           id="b09-first"
-          disabled={d.cursor === null}
+          blocked={d.cursor === null}
           onClick={() => page(null)}
+          reasonId="b09-first-reason"
         >
           {t(l, "First page", "처음으로", "الصفحة الأولى")}
-        </button>
-        <button
+        </Button>
+        {(d.cursor === null) && <span id="b09-first-reason" className="visually-hidden">{lc.atFirst(l)}</span>}
+        <Button
           id="b09-next"
-          disabled={d.next_cursor === null}
+          blocked={d.next_cursor === null}
           onClick={() => d.next_cursor !== null && page(d.next_cursor)}
+          reasonId="b09-next-reason"
         >
           {t(l, "Next page", "다음 페이지", "الصفحة التالية")}
-        </button>
+        </Button>
+        {(d.next_cursor === null) && <span id="b09-next-reason" className="visually-hidden">{lc.noNext(l)}</span>}
       </div>
       {d.records.length > 0 && (
         <details className="b09-full-table">
@@ -293,13 +299,13 @@ export default function Inbox({
                       <SourceValue locale={l} value={r.deadline} />
                     </td>
                     <td>
-                      <button
+                      <Button
                         data-b09-record={r.id}
                         onClick={() => select(r.id)}
                         aria-expanded={selected?.id === r.id}
                       >
                         {t(l, "Inspect request", "요청 근거 보기", "فحص الطلب")}
-                      </button>
+                      </Button>
                     </td>
                   </tr>
                 ))}
@@ -329,7 +335,8 @@ function InboxRow({
     <>
       <tr aria-current={selected ? "true" : undefined}>
         <th scope="row">
-          <button
+          <Button
+            variant="ghost"
             type="button"
             className={selected ? "selected" : ""}
             data-b09-record={r.id}
@@ -343,7 +350,7 @@ function InboxRow({
             )}
           >
             <bdi dir="auto">{r.target.label}</bdi>
-          </button>
+          </Button>
         </th>
         <td data-label={t(l, "Approval type", "승인 유형", "نوع الاعتماد")}>{kindLabel(l, r.kind)}</td>
         <td data-label={t(l, "Period", "기간", "الفترة")}>{r.target.period ?? unknown(l)}</td>

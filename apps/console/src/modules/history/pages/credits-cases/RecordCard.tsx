@@ -3,6 +3,7 @@ import type { EvidenceRecord } from "./contract";
 import { t, reported, recordLabel } from "./copy";
 import { Facts, SourceValue } from "./Shared";
 import EvidencePanels from "./EvidencePanels";
+import { Button } from "../../../../shared/controls/Button";
 export default function RecordCard({
   locale: l,
   record: r,
@@ -46,9 +47,9 @@ export default function RecordCard({
             <SourceValue locale={l} value={r.revision} />
           </p>
         </div>
-        <button onClick={close}>
+        <Button onClick={close}>
           {t(l, "Close details", "상세 닫기", "إغلاق التفاصيل")}
-        </button>
+        </Button>
       </header>
       <section className="b11-authority">
         <h3>

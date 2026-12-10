@@ -9,7 +9,7 @@
   align-items: flex-end;
   padding-block-end: var(--space-16);
   margin-block-end: var(--space-24);
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .p02-scope-facts,
 .p02-outbox {
@@ -39,7 +39,7 @@
 .p02-outbox {
   gap: var(--space-8) var(--space-32);
   padding-block: var(--space-12);
-  border-block: 1px solid var(--border-row);
+  border-block: 1px solid var(--border-divider);
 }
 .p02-live .p02-statement {
   border-block-start: 0;
@@ -61,7 +61,7 @@
   color: var(--text-body);
   max-inline-size: 68ch;
   padding-block: var(--space-16);
-  border-block: 1px solid var(--border-row);
+  border-block: 1px solid var(--border-divider);
   margin-block: 0 var(--space-32);
 }
 .p02-live .p02-own {
@@ -167,40 +167,25 @@
   font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
 }
-.p02-tag {
-  display: inline-block;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--border-control);
-  font-size: var(--text-14);
-  line-height: var(--text-14-lh);
-  font-weight: var(--weight-strong);
-  color: var(--text-body);
-  white-space: nowrap;
-  vertical-align: baseline;
-}
 .p02-live td .p02-tag {
-  display: inline;
   white-space: normal;
   max-inline-size: 100%;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
 }
 .p02-live .p02-grants td .p02-tag {
-  display: inline-block;
   white-space: nowrap;
   overflow-wrap: normal;
 }
 .p02-status {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  border-block: 1px solid var(--border-row);
+  border-block: 1px solid var(--border-divider);
 }
 .p02-status > section {
   padding-block: var(--space-16);
   min-inline-size: 0;
 }
 .p02-status > section + section {
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 .p02-status p {
   margin: 0 0 var(--space-8);
@@ -209,7 +194,7 @@
   padding-block: var(--space-8);
 }
 .p02-publisher + .p02-publisher {
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 .p02-publisher-name {
   font-weight: var(--weight-strong);
@@ -223,7 +208,7 @@
 .p02-section {
   margin-block-start: var(--space-32);
   padding-block-start: var(--space-24);
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 .p02-licenses {
   margin-block-start: var(--space-8);
@@ -253,7 +238,7 @@
   padding-block: var(--space-16);
 }
 .p02-install + .p02-install {
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 .p02-install-head {
   display: flex;
@@ -289,7 +274,7 @@
 }
 .p02-effect-list li {
   padding-block: var(--space-4);
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
   overflow-wrap: anywhere;
 }
 .p02-effect-list .live-sub {
@@ -333,7 +318,7 @@
   padding: 0;
 }
 .p02-blocked li {
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
   padding-block: var(--space-8);
 }
 .p02-form,
@@ -428,7 +413,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-8);
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
   padding-block: var(--space-16);
 }
 .p02-meta p {
@@ -517,7 +502,7 @@
 .p02-c50 { inline-size: 50%; }
 .p02-c58 { inline-size: 58%; }
 .p02-live .live-table tbody.p02-group {
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 .p02-live .live-table tbody.p02-group tr,
 .p02-live .live-table tbody.p02-group td {
@@ -528,7 +513,7 @@
 }
 .p02-live .live-table tbody.live-selected,
 .p02-live .p02-list > .live-selected {
-  background: var(--surface-hover);
+  background: var(--surface-active);
 }
 .p02-unconnected .live-facts {
   margin: 0;
@@ -560,7 +545,6 @@
     overflow-wrap: anywhere;
   }
   .p02-live .p02-fold td .p02-tag {
-    display: inline-block;
     overflow-wrap: normal;
     word-break: normal;
   }
@@ -587,7 +571,7 @@
   }
   .p02-status > section + section {
     border-block-start: 0;
-    border-inline-start: 1px solid var(--border-row);
+    border-inline-start: 1px solid var(--border-divider);
     padding-inline-start: var(--space-24);
   }
   .p02-install-facts {
@@ -658,7 +642,6 @@
 }
 .p02-live .p02-history-more .p02-history-more-button {
   inline-size: auto;
-  min-block-size: var(--control-h);
 }
 .p02-live .p02-form-title,
 .p02-live .p02-confirm h3 {

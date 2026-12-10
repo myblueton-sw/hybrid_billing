@@ -8,6 +8,8 @@ import { commitPattern, requirementByTest, requirementNumber, rowId } from "./li
 import { Absent, Code, Digest, Fixed, State, Known, ListOr, MoreLine, Num, Stamp, href, ltr } from "./live-format";
 import type { Shared } from "./LiveCommand";
 import { CountedText } from "./LiveRequirements";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 function CommitText({ l, value }: { l: Locale; value: string }) {
   return commitPattern.test(value) ? ltr(value, true) : <Absent>{k.malformed(l)}</Absent>;
@@ -87,7 +89,7 @@ export function ArtifactsView(shared: Shared) {
                     return (
                       <tbody key={b.order ?? b.build + i} className={"p05-row" + (current ? " live-selected" : "")} id={b.build ? rowId("build", b.build) : undefined} aria-current={current || undefined}>
                         <tr>
-                          <td className="p05-first"><Known l={l} value={b.build} />{current && <span className="p05-tag p05-selected-tag" aria-hidden="true">{k.selected(l)}</span>}</td>
+                          <td className="p05-first"><Known l={l} value={b.build} />{current && <span aria-hidden="true"><StatusBadge className="p05-tag p05-selected-tag">{k.selected(l)}</StatusBadge></span>}</td>
                           <td data-label={k.colCommit(l)}><CommitText l={l} value={b.commit} /></td>
                           <td className="p05-num p05-nobr" data-label={k.colOrder(l)}>{b.order === null ? <Absent>{k.unknown(l)}</Absent> : k.registered(l, String(b.order))}</td>
                         </tr>
@@ -102,9 +104,9 @@ export function ArtifactsView(shared: Shared) {
           {builds.more && (
             <div className="p05-req-more p05-builds-more">
               {buildsFailed && <p role="alert">{k.buildsFailed(l)}</p>}
-              <button type="button" className="live-secondary p05-req-more-button p05-builds-more-button" aria-disabled={builds.status === "loading" || undefined} onClick={builds.load}>
+              <Button type="button" className="p05-req-more-button p05-builds-more-button" blocked={builds.status === "loading"} onClick={builds.load}>
                 {buildsFailed ? k.resultsTryAgain(l) : builds.status === "loading" ? k.resultsLoading(l) : k.buildsMore(l)}
-              </button>
+              </Button>
             </div>
           )}
         </section>
@@ -163,9 +165,9 @@ export function ArtifactsView(shared: Shared) {
         {older.more && (
           <div className="p05-req-more p05-results-more">
             {failed && <p role="alert">{k.resultsFailed(l)}</p>}
-            <button type="button" className="live-secondary p05-req-more-button p05-results-more-button" aria-disabled={older.status === "loading" || undefined} onClick={older.load}>
+            <Button type="button" className="p05-req-more-button p05-results-more-button" blocked={older.status === "loading"} onClick={older.load}>
               {failed ? k.resultsTryAgain(l) : older.status === "loading" ? k.resultsLoading(l) : k.resultsMore(l)}
-            </button>
+            </Button>
           </div>
         )}
       </section>

@@ -16,6 +16,7 @@ import { emptyFilter, type Fixed } from "./match-model";
 import { Dialog } from "../../../../shared/dialog/Dialog";
 import { closeDialog } from "../../../../shared/dialog/dialog-focus";
 import { FixedChips, FixedFacts, fillAll } from "./Matching";
+import { Button } from "../../../../shared/controls/Button";
 
 export type Prepared = { detail: BulkDetail; targets: Paged<BulkTarget> | null };
 type Stage =
@@ -45,13 +46,13 @@ function Excluded({ l, api, id, total }: { l: Locale; api: AdminClient; id: stri
   const [unread, setUnread] = useState(false);
   const first = () => { setRows(null); setUnread(false); setFailed(false); if (total > 0) void bulkClient(api).excluded(id).then(setRows, () => { setRows(null); setUnread(true); }); };
   useEffect(first, [id, total]);
-  if (unread) return <div className="live-meta" role="alert"><p>{b.excludedFailed(l)}</p><button type="button" className="live-secondary" onClick={first}>{c.tryAgain(l)}</button></div>;
+  if (unread) return <div className="live-meta" role="alert"><p>{b.excludedFailed(l)}</p><Button type="button" onClick={first}>{c.tryAgain(l)}</Button></div>;
   if (!rows || rows.rows.length === 0) return null;
   return (
     <>
       <ul className="m01-people">{rows.rows.map((x) => <li key={x.user_id}><bdi dir="ltr">{x.login || x.user_id}</bdi> · {b.reason(l, x.reason)}</li>)}</ul>
       <p className="live-meta">{b.showing(l, rows.rows.length, rows.total)}</p>
-      {rows.next && <button type="button" className="live-secondary" onClick={() => void more()}>{b.moreExcluded(l)}</button>}
+      {rows.next && <Button type="button" onClick={() => void more()}>{b.moreExcluded(l)}</Button>}
       {failed && <p className="live-meta" role="alert">{b.moreFailed(l)}</p>}
     </>
   );
@@ -112,7 +113,7 @@ export function PreviewBody({ l, api, prepared, onMore, moreFailed = false, days
             ))}
           </ul>
           <p className="live-meta">{b.showing(l, targets.rows.length, targets.total)}</p>
-          {targets.next && <button type="button" className="live-secondary" onClick={onMore}>{b.showMore(l)}</button>}
+          {targets.next && <Button type="button" onClick={onMore}>{b.showMore(l)}</Button>}
           {moreFailed && <p className="live-meta" role="alert">{b.moreFailed(l)}</p>}
         </section>
       ) : <p className="m01-owner-only">{b.ownerOnlyPeople(l)}</p>}
@@ -168,8 +169,8 @@ export function ConfirmDialog({ l, api, prepared, revision, defaultReason, onClo
     <Dialog l={l} dialogRef={dialog} className="m01-confirm" size="large" titleId="m01-confirm-title" titleRef={heading} title={b.confirmTitle(l)} onClose={close} closeBlocked={busy} onSubmit={submit}
       footer={
         <>
-          <button type="button" className="live-secondary" onClick={close} disabled={busy}>{final ? b.reloadClose(l) : b.goBack(l)}</button>
-          {!final && <button type="submit" className="live-primary" aria-busy={busy || undefined} disabled={busy}>{b.revokeFor(l, job.counts.targets)}</button>}
+          <Button type="button" onClick={close} blocked={busy}>{final ? b.reloadClose(l) : b.goBack(l)}</Button>
+          {!final && <Button type="submit" variant="primary" aria-busy={busy || undefined} blocked={busy}>{b.revokeFor(l, job.counts.targets)}</Button>}
         </>
       }>
         {problems.length > 0 && <Summary locale={l} title={c.check(l)} problems={problems} focusKey={focusKey} />}
@@ -323,7 +324,7 @@ export function BulkFlow({ l, api, ids, names, admins, rows, serverTime, revisio
               {state.cause ? (
                 <>
                   <p>{state.cause === "draft" ? b.openDraft(l) : b.pendingLimit(l)}</p>
-                  <p><button type="button" className="service-button-link m01-link" onClick={onJobs}>{b.openJobs(l)}</button></p>
+                  <p><Button type="button" className="m01-link" onClick={onJobs}>{b.openJobs(l)}</Button></p>
                 </>
               ) : (
                 <>
@@ -333,8 +334,8 @@ export function BulkFlow({ l, api, ids, names, admins, rows, serverTime, revisio
               )}
               <p><strong>{b.nothingRevoked(l)}</strong></p>
               <div className="live-buttons">
-                {state.draft && <button type="button" className="live-secondary" onClick={() => void send(state.draft, stagedBatches(ids, state.staged), state.revision)}>{b.resume(l)}</button>}
-                {state.draft && <button type="button" className="live-secondary" onClick={() => void discard(state.draft)}>{b.discardDraft(l)}</button>}
+                {state.draft && <Button type="button" onClick={() => void send(state.draft, stagedBatches(ids, state.staged), state.revision)}>{b.resume(l)}</Button>}
+                {state.draft && <Button type="button" onClick={() => void discard(state.draft)}>{b.discardDraft(l)}</Button>}
               </div>
               {trouble === "discard" && <p className="live-meta" role="alert">{b.discardFailed(l)}</p>}
             </div>
@@ -346,8 +347,8 @@ export function BulkFlow({ l, api, ids, names, admins, rows, serverTime, revisio
               {state.kind === "blocked" && <p className="m01-ink">{m.blockedRemove(l)}</p>}
               <p><strong>{b.nothingRevoked(l)}</strong></p>
               <div className="live-buttons">
-                {state.kind === "blocked" && <button type="button" className="live-secondary m01-back-list" onClick={onBack}>{m.backToList(l)}</button>}
-                <button type="button" className="live-secondary m01-discard-list" onClick={() => void discardFixed(state.draft)}>{m.discardList(l)}</button>
+                {state.kind === "blocked" && <Button type="button" className="m01-back-list" onClick={onBack}>{m.backToList(l)}</Button>}
+                <Button type="button" className="m01-discard-list" onClick={() => void discardFixed(state.draft)}>{m.discardList(l)}</Button>
               </div>
               {trouble === "discard" && <p className="live-meta" role="alert">{b.discardFailed(l)}</p>}
             </div>
@@ -364,13 +365,13 @@ export function BulkFlow({ l, api, ids, names, admins, rows, serverTime, revisio
                     <li key={id}>
                       <span className="m01-admin-who"><bdi dir="ltr">{names[id] || id}</bdi> · {roleName(l, row?.membership?.role ?? "administrator")}</span>
                       {row && <span className="m01-admin-period"><PeriodCell l={l} u={row} serverTime={serverTime} /></span>}
-                      <button type="button" className="live-secondary" onClick={() => onDeselect(id)}>{b.removeFromSelection(l)}</button>
+                      <Button type="button" onClick={() => onDeselect(id)}>{b.removeFromSelection(l)}</Button>
                     </li>
                   );
                 })}
               </ul>
               <p>{b.previewAgain(l)}</p>
-              <button type="button" className="live-secondary" onClick={() => void discard(state.draft)}>{b.discardDraft(l)}</button>
+              <Button type="button" onClick={() => void discard(state.draft)}>{b.discardDraft(l)}</Button>
               {trouble === "discard" && <p className="live-meta" role="alert">{b.discardFailed(l)}</p>}
             </div>
           )}
@@ -393,7 +394,7 @@ export function BulkFlow({ l, api, ids, names, admins, rows, serverTime, revisio
                   {state.resent && !state.waiting && <> {b.resent(l)}</>}
                 </p>
               )}
-              {!sending && state.kind !== "blocked" && state.kind !== "closed" && !(state.kind === "failed" && state.draft) && <div className="live-buttons"><button type="submit" className="live-primary">{b.previewImpact(l)}</button></div>}
+              {!sending && state.kind !== "blocked" && state.kind !== "closed" && !(state.kind === "failed" && state.draft) && <div className="live-buttons"><Button type="submit" variant="primary">{b.previewImpact(l)}</Button></div>}
             </form>
             {fixed ? (
               <section className="m01-selsum" aria-labelledby="m01-selsum-h">
@@ -423,9 +424,9 @@ export function BulkFlow({ l, api, ids, names, admins, rows, serverTime, revisio
           <PreviewBody l={l} api={api} prepared={state.prepared} days={days} moreFailed={trouble === "more"} onMore={async () => { try { const prepared = await load(state.prepared.detail.job.id, state.prepared.targets?.rows.length ?? 0, state.prepared.targets ?? undefined); setTrouble(""); setState({ kind: "preview", prepared }); } catch { setTrouble("more"); } }} />
           <div className="live-buttons">
             {expired(state.prepared.detail.job, state.prepared.detail.server_time)
-              ? <button type="button" className="live-primary" onClick={() => { setTrouble(""); setState({ kind: "effect" }); }}>{b.prepareAgain(l)}</button>
-              : <button type="button" className="live-primary m01-continue" onClick={() => void proceed()}>{b.continue(l)}</button>}
-            <button type="button" className="live-secondary" onClick={() => void discard(state.prepared.detail.job.id)}>{b.discard(l)}</button>
+              ? <Button type="button" variant="primary" onClick={() => { setTrouble(""); setState({ kind: "effect" }); }}>{b.prepareAgain(l)}</Button>
+              : <Button type="button" variant="primary" className="m01-continue" onClick={() => void proceed()}>{b.continue(l)}</Button>}
+            <Button type="button" onClick={() => void discard(state.prepared.detail.job.id)}>{b.discard(l)}</Button>
           </div>
           {trouble === "discard" && <p className="live-meta" role="alert">{b.discardFailed(l)}</p>}
           {confirming && (

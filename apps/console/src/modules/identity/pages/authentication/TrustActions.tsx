@@ -8,6 +8,7 @@ import { p } from "./live-copy";
 import { policyStep, stepMinutes, wholeMinutes } from "./live-model";
 import { ty } from "./trust-copy";
 import type { Proposed } from "./trust-model";
+import { Button } from "../../../../shared/controls/Button";
 
 export type { Proposed };
 
@@ -68,8 +69,8 @@ export function ProposeForm({ l, page, revise, initial, onReview, onCancel }: {
       {stepOn && minutesField("m02-step", p.stepMinutes(l), step, setStep, p.stepHint(l))}
       {same && touched && <p className="live-note">{ty.fail.unchanged(l)}</p>}
       <div className="live-buttons">
-        <button type="submit" className="live-primary">{ty.review(l)}</button>
-        <button type="button" className="live-secondary" onClick={onCancel}>{w.cancel(l)}</button>
+        <Button type="submit" variant="primary">{ty.review(l)}</Button>
+        <Button type="button" onClick={onCancel}>{w.cancel(l)}</Button>
       </div>
     </form>
   );

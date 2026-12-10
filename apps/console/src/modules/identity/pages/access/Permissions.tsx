@@ -14,6 +14,7 @@ import { accessText, revocable, stateLine } from "./live-model";
 import { p } from "./permission-copy";
 import { q, v } from "./request-copy";
 import { breakable } from "./who";
+import { Button } from "../../../../shared/controls/Button";
 
 type Change = (extra: Record<string, string | null>, push?: boolean) => void;
 const prefix = "acc_";
@@ -171,7 +172,7 @@ function Filters({ l, filters, actions, onParams, onSent }: { l: Locale; filters
   return (
     <section className="access-filters list-filters" data-open={open ? "true" : "false"} aria-labelledby="acc-filters-title">
       <h3 id="acc-filters-title" className="list-filters-title">{lc.filters(l)}</h3>
-      <button type="button" className="live-secondary access-filters-toggle" aria-expanded={open} aria-controls="access-filter-form" onClick={() => setOpen(!open)}>{lc.toggle(l, filters.applied)}</button>
+      <Button type="button" className="access-filters-toggle" aria-expanded={open} aria-controls="access-filter-form" onClick={() => setOpen(!open)}>{lc.toggle(l, filters.applied)}</Button>
       <form id="access-filter-form" className="access-filter-form" onSubmit={submit} noValidate>
       <div className="list-filter-grid">
         {text("q", qcopy(l, "search"), p.searchHint(l), false)}
@@ -188,8 +189,8 @@ function Filters({ l, filters, actions, onParams, onSent }: { l: Locale; filters
         </div>
       </div>
       <div className="live-buttons">
-        <button type="submit" className="live-secondary access-apply">{qcopy(l, "apply")}</button>
-        <button type="button" className="live-secondary access-reset" onClick={reset}>{qcopy(l, "reset")}</button>
+        <Button type="submit" className="access-apply">{qcopy(l, "apply")}</Button>
+        <Button type="button" className="access-reset" onClick={reset}>{qcopy(l, "reset")}</Button>
       </div>
       </form>
     </section>
@@ -252,8 +253,8 @@ function Rows({ l, rows, self, selected, onRevokeGrant, onRevokeDelegation }: {
                   {client ? <span className="live-quiet">{p.setByInstallation(l)}</span>
                     : grant ? (row.subject === self ? <span className="live-quiet">{a.yourGrant(l)}</span>
                       : row.revocation_requested || !revocable(row.state) ? null
-                        : <button type="button" className="live-secondary live-revoke" data-grant={row.id} onClick={() => onRevokeGrant(row)}>{q.requestRevocation(l)}<span className="visually-hidden"> {who}</span></button>)
-                      : revocable(row.state) ? <button type="button" className="live-secondary live-revoke" data-delegation={row.id} onClick={() => onRevokeDelegation(row)}>{a.revoke(l)}<span className="visually-hidden"> {who}</span></button> : null}
+                        : <Button type="button" size="compact" className="live-revoke" data-grant={row.id} onClick={() => onRevokeGrant(row)}>{q.requestRevocation(l)}<span className="visually-hidden"> {who}</span></Button>)
+                      : revocable(row.state) ? <Button type="button" size="compact" className="live-revoke" data-delegation={row.id} onClick={() => onRevokeDelegation(row)}>{a.revoke(l)}<span className="visually-hidden"> {who}</span></Button> : null}
                 </td>
               </tr>
             );
@@ -292,7 +293,7 @@ export function PermissionList({ l, api, self, params, onParams, generation, pag
   }, [read]);
   const clear = () => onParams(Object.fromEntries([...fields, "after"].map((f) => [prefix + f, null])), true);
   if (!filters.valid)
-    return <section className="access-list-body"><p role="alert">{p.invalidFilters(l)}</p><button type="button" className="live-secondary" onClick={() => onParams({ ...Object.fromEntries([...fields, "after"].map((f) => [prefix + f, null])), [prefix + "limit"]: null }, true)}>{qcopy(l, "reset")}</button></section>;
+    return <section className="access-list-body"><p role="alert">{p.invalidFilters(l)}</p><Button type="button" onClick={() => onParams({ ...Object.fromEntries([...fields, "after"].map((f) => [prefix + f, null])), [prefix + "limit"]: null }, true)}>{qcopy(l, "reset")}</Button></section>;
   const go = (after: string | null) => { wantFocus.current = true; issued.current = after ? { after, size: sent } : null; onParams({ [prefix + "after"]: after }, true); };
   const first = !filters.query.after;
   return (
@@ -308,9 +309,9 @@ export function PermissionList({ l, api, self, params, onParams, generation, pag
           <p>{readFailure(l, read.error)}</p>
           <div className="live-buttons">
             {read.error instanceof AdminError && read.error.failure === "unauthenticated"
-              ? <button type="button" className="live-secondary" onClick={onSignOut}>{w.signInAgain(l)}</button>
-              : <button type="button" className="live-secondary" onClick={sizeRefused(read.error) ? onRefresh : reload}>{w.reload(l)}</button>}
-            {!sizeRefused(read.error) && <button type="button" className="live-secondary" onClick={() => { trail.clear(); go(null); }}>{qcopy(l, "first")}</button>}
+              ? <Button type="button" onClick={onSignOut}>{w.signInAgain(l)}</Button>
+              : <Button type="button" onClick={sizeRefused(read.error) ? onRefresh : reload}>{w.reload(l)}</Button>}
+            {!sizeRefused(read.error) && <Button type="button" onClick={() => { trail.clear(); go(null); }}>{qcopy(l, "first")}</Button>}
           </div>
         </section>
       )}
@@ -319,7 +320,7 @@ export function PermissionList({ l, api, self, params, onParams, generation, pag
           <ListSummary l={l} count={read.page.count.value} exact={read.page.count.certainty === "exact"} reference={<Time l={l} iso={read.page.reference_at} />} summaryRef={count} />
           {read.page.rows.length === 0
             ? (filters.applied > 0 && first && !read.page.next
-              ? <div className="live-empty list-no-match"><p>{lc.noMatch(l)}</p><button type="button" className="live-secondary" onClick={() => { trail.clear(); wantFocus.current = true; clear(); }}>{lc.clear(l)}</button></div>
+              ? <div className="live-empty list-no-match"><p>{lc.noMatch(l)}</p><Button type="button" onClick={() => { trail.clear(); wantFocus.current = true; clear(); }}>{lc.clear(l)}</Button></div>
               : <p className="live-empty">{qcopy(l, read.page.next ? "incomplete" : "empty")}</p>)
             : <Rows l={l} rows={read.page.rows} self={self} selected={selected} onRevokeGrant={onRevokeGrant} onRevokeDelegation={onRevokeDelegation} />}
           <ListPager l={l} title={p.title(l)} first={first} hasNext={!!read.page.next} rows={read.page.rows.length}

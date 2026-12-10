@@ -6,6 +6,7 @@ import { w } from "../users/live-copy";
 import { readFailure } from "../access/Permissions";
 import { ty } from "./trust-copy";
 import { tl } from "./trust-list-copy";
+import { Button } from "../../../../shared/controls/Button";
 
 export type DetailRead = { state: "loading" } | { state: "ready"; change: TrustChange } | { state: "gone" } | { state: "error"; error: unknown };
 export type Opened = { id: string; number: number | null };
@@ -46,13 +47,13 @@ export function DetailPending({ l, opened, read, split, onClose, onRetry, onSign
         <h2 className="m02-detail-title" tabIndex={-1}>
           {opened.number === null ? <bdi dir="ltr" className="live-mono">{opened.id}</bdi> : ty.change(l, opened.number)}
         </h2>
-        {split && read.state === "loading" && <button type="button" className="service-button-link m02-close" onClick={onClose}>{ty.close(l)}</button>}
+        {split && read.state === "loading" && <Button type="button" className="m02-close" onClick={onClose}>{ty.close(l)}</Button>}
       </div>
       {read.state === "loading" && <p role="status" className="live-meta">{tl.detailLoading(l)}</p>}
       {read.state === "gone" && (
         <div className="m02-detail-gone" role="status">
           <p>{tl.noLongerKept(l)}</p>
-          <div className="live-buttons"><button type="button" className="live-secondary" onClick={onClose}>{ty.close(l)}</button></div>
+          <div className="live-buttons"><Button type="button" onClick={onClose}>{ty.close(l)}</Button></div>
         </div>
       )}
       {read.state === "error" && (
@@ -61,9 +62,9 @@ export function DetailPending({ l, opened, read, split, onClose, onRetry, onSign
           <p>{readFailure(l, read.error)}</p>
           <div className="live-buttons">
             {signedOut
-              ? <button type="button" className="live-secondary" onClick={onSignOut}>{w.signInAgain(l)}</button>
-              : <button type="button" className="live-secondary" onClick={onRetry}>{c.tryAgain(l)}</button>}
-            <button type="button" className="live-secondary" onClick={onClose}>{ty.close(l)}</button>
+              ? <Button type="button" onClick={onSignOut}>{w.signInAgain(l)}</Button>
+              : <Button type="button" onClick={onRetry}>{c.tryAgain(l)}</Button>}
+            <Button type="button" onClick={onClose}>{ty.close(l)}</Button>
           </div>
         </section>
       )}

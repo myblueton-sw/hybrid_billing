@@ -10,6 +10,8 @@ import { Code, Free, ItemsFoot, MoreLine, Num, Rich, Who, href, ltr } from "./li
 import { CommandForm, RowNote, line, useOpen, type Blocker, type Shared } from "./LiveCommand";
 import { Strip } from "./LiveExpiry";
 import { Proposals } from "./LiveProposals";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 function RunFacts({ l, ctx }: { l: Locale; ctx: Record<string, string> }) {
   return (
@@ -144,7 +146,7 @@ function Run({ r, ...shared }: Shared & { r: RunRow }) {
     <article className={"p04-run" + (current ? " live-selected" : "")} id={n ? rowId("run", n) : undefined} aria-labelledby={head} aria-current={current || undefined}>
       <div className="p04-head">
         <h3 id={head}>{label ? ltr(label) : k.unknown(l)}</h3>
-        <span className="p04-tag"><Code l={l} value={r.state} say={k.runState} /></span>
+        <StatusBadge className="p04-tag"><Code l={l} value={r.state} say={k.runState} /></StatusBadge>
       </div>
       <StateWords l={l} state={r.state} />
       <dl className="p04-facts p04-facts-4">
@@ -167,7 +169,7 @@ function Run({ r, ...shared }: Shared & { r: RunRow }) {
         <RowNote l={l} diagnostics={diagnostics(target)} kept={kept} blockers={blockers} focus={focusNote} state={state} />
         {usable && !open && (
           <div className="live-buttons">
-            <button type="button" className="live-secondary p04-opener" aria-expanded={false} data-opener={mark("stop")} onClick={() => toggle("stop")}>{k.stopRun(l)}</button>
+            <Button type="button" className="p04-opener" aria-expanded={false} data-opener={mark("stop")} onClick={() => toggle("stop")}>{k.stopRun(l)}</Button>
           </div>
         )}
         {open && usable && (
@@ -242,9 +244,9 @@ export function DeletionView(shared: Shared) {
             {older.more && (
               <div className="p04-held-more p04-runs-more">
                 {failed && <p role="alert">{k.runsFailed(l)}</p>}
-                <button type="button" className="live-secondary p04-held-more-button p04-runs-more-button" aria-disabled={older.status === "loading" || undefined} onClick={older.load}>
+                <Button type="button" className="p04-held-more-button p04-runs-more-button" blocked={older.status === "loading"} onClick={older.load}>
                   {failed ? k.heldTryAgain(l) : older.status === "loading" ? k.heldLoading(l) : k.runsMore(l)}
-                </button>
+                </Button>
               </div>
             )}
           </section>

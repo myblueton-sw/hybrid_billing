@@ -10,6 +10,7 @@ import { ty } from "./trust-copy";
 import { Dialog } from "../../../../shared/dialog/Dialog";
 import { closeDialog } from "../../../../shared/dialog/dialog-focus";
 import { asTrustFailure, candidateOf, configDigest, fatal, trustFailure, valuesFor, type Confirming } from "./trust-model";
+import { Button } from "../../../../shared/controls/Button";
 
 export type { Confirming };
 
@@ -91,8 +92,8 @@ export function ConfirmDialog({ l, page, api, k, opener, workspace, onDone, onCl
       onClose={() => { if (!busyRef.current) finish(dead); }} closeBlocked={busy} onSubmit={submit}
       footer={
         <>
-          <button type="button" className="live-secondary" disabled={busy} onClick={() => finish(dead)}>{dead ? ty.reloadClose(l) : ty.goBack(l)}</button>
-          {!dead && <button type="submit" className="live-primary" aria-busy={busy || undefined} disabled={busy}>{busy ? w.saving(l) : label}</button>}
+          <Button type="button" blocked={busy} onClick={() => finish(dead)}>{dead ? ty.reloadClose(l) : ty.goBack(l)}</Button>
+          {!dead && <Button type="submit" variant="primary" aria-busy={busy || undefined} blocked={busy}>{busy ? w.saving(l) : label}</Button>}
         </>
       }>
         {problem && (

@@ -5,6 +5,7 @@ import { b } from "./bulk-copy";
 import { headerState, notLoaded, type Selection } from "./bulk-model";
 import { m } from "./match-copy";
 import { fill } from "./Stamp";
+import { Button } from "../../../../shared/controls/Button";
 
 export function CheckCell({ l, u, self, selected, atLimit, onToggle, keeping = false }: {
   l: Locale; u: UserRow; self: string; selected: Selection; atLimit: boolean; onToggle: (id: string) => void; keeping?: boolean;
@@ -57,8 +58,8 @@ export function SelectionBar({ l, selected, loaded, limit, atLimit, names, match
       </p>
       {selected.size > 0 && (
         <div className="m01-selactions">
-          <button type="button" className="live-secondary m01-prepare" onClick={onPrepare}>{b.prepare(l)}</button>
-          <button type="button" className="live-secondary" onClick={onClear}>{b.clear(l)}</button>
+          <Button type="button" className="m01-prepare" onClick={onPrepare}>{b.prepare(l)}</Button>
+          <Button type="button" onClick={onClear}>{b.clear(l)}</Button>
         </div>
       )}
       {match}
@@ -70,7 +71,7 @@ export function SelectionBar({ l, selected, loaded, limit, atLimit, names, match
             {missing.map((id) => (
               <li key={id}>
                 <bdi dir="ltr" className={names[id] ? undefined : "live-mono"}>{names[id] || id}</bdi>{" "}
-                <button type="button" className="service-button-link" onClick={() => onRemove(id)}>{b.remove(l)}<span className="visually-hidden"> {names[id] || id}</span></button>
+                <Button type="button" onClick={() => onRemove(id)}>{b.remove(l)}<span className="visually-hidden"> {names[id] || id}</span></Button>
               </li>
             ))}
           </ul>

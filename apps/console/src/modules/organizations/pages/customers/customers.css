@@ -91,7 +91,7 @@
   }
 }
 .cust-form .cust-id {
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
 }
 .cust-live > :is(section, .section-rule) {
   margin: 0;

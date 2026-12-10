@@ -9,6 +9,8 @@ import {
 import { Absent, Code, Digest, Fixed, State, Gap, Known, ListFoot, ListOr, MoreLine, Num, Stamp, Template, Unexpected, Who, gapOf, ltr, type ProfilesList } from "./live-format";
 import { CommandForm, RowNote, line, useOpen, type Blocker, type Shared } from "./LiveCommand";
 import { PendingLink } from "./LiveRequirements";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 const command = "release_evidence.retire_profile";
 
@@ -282,10 +284,10 @@ function Profile({ p, ...shared }: Shared & { p: ProfileRow }) {
     <article className={"p05-profile" + (current ? " live-selected" : "")} id={p.id ? rowId("profile", p.id) : undefined} data-note={target || undefined} aria-current={current || undefined} aria-labelledby={titleId}>
       <div className="p05-head">
         <h3 id={titleId}><Known l={l} value={p.id} /></h3>
-        {current && <span className="p05-tag p05-selected-tag" aria-hidden="true">{k.selected(l)}</span>}
+        {current && <span aria-hidden="true"><StatusBadge className="p05-tag p05-selected-tag">{k.selected(l)}</StatusBadge></span>}
         <span><Code l={l} value={p.gate} table={gateWords} say={k.gate} /></span>
         <span><StatusText l={l} status={p.status} candidate={page.candidate} /></span>
-        {p.retired === true && <span className="p05-tag">{k.retiredTag(l)}</span>}
+        {p.retired === true && <StatusBadge className="p05-tag">{k.retiredTag(l)}</StatusBadge>}
       </div>
       <div className="p05-profile-grid">
         <div>
@@ -311,7 +313,7 @@ function Profile({ p, ...shared }: Shared & { p: ProfileRow }) {
         <RowNote l={l} diagnostics={diagnostics(target)} kept={kept} blockers={blockers} focus={focusNote} state={state} pending={pending && !open ? f.pendingAttempt(l) : ""} />
         {already && !open && <p className="p05-act-line"><PendingLink l={l} already={already} /></p>}
         {gate.usable && !open && !already && (
-          <button type="button" className="live-secondary p05-opener" aria-expanded={false} data-opener={mark("retire")} onClick={() => toggle("retire")}>{k.proposeRetirement(l)}</button>
+          <Button type="button" className="p05-opener" aria-expanded={false} data-opener={mark("retire")} onClick={() => toggle("retire")}>{k.proposeRetirement(l)}</Button>
         )}
         {gate.usable && open === "retire" && (
           <CommandForm

@@ -6,6 +6,7 @@ import { blockersUnexpected, pathState, problemUnexpected, proofUnexpected, requ
 import { Absent, Code, DetailShell, Fixed, State, EvidenceLink, Gap, Known, Label, ListFoot, ListOr, MoreLine, Num, Stamp, Template, Unexpected, gapOf, href, ltr, type ProfilesList } from "./live-format";
 import type { Shared } from "./LiveCommand";
 import { ProblemWords, StateText, Subject, TestBlocks } from "./LiveRequirements";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 function CountText({ l, c, template }: { l: Locale; c: CountOf; template?: string }) {
   if (!c) return <Absent>{k.unknown(l)}</Absent>;
@@ -117,7 +118,7 @@ function PathBody({ p, reduced, ...shared }: Shared & { p: PathRow; reduced: boo
   const title = (
     <>
       <span className="p05-row-title">{p.id ? ltr(p.id) : <Absent>{k.unknown(l)}</Absent>}</span>
-      {current && <span className="p05-tag p05-selected-tag" aria-hidden="true">{k.selected(l)}</span>}
+      {current && <span aria-hidden="true"><StatusBadge className="p05-tag p05-selected-tag">{k.selected(l)}</StatusBadge></span>}
     </>
   );
   if (reduced) {

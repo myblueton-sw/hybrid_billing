@@ -14,6 +14,8 @@ import {
   proposeState, react, reasonTooLong, refusedNow, settle, summaryParts, utf8Bytes, withdrawSentence, type CommandKey, type Reaction,
 } from "./live-model";
 import { Code, Known, ltr, stamp } from "./live-format";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 export type Shared = {
   l: Locale;
@@ -156,8 +158,8 @@ export function CommandForm(props: FormProps) {
             <p className="service-hint" id={id + "-reason-hint"}>{k.form.rationaleHint(l, utf8Bytes(rationale))}</p>
           </div>
           <div className="live-buttons">
-            <button type="submit" className="live-secondary" disabled={stale} aria-describedby={held}>{k.form.review(l)}</button>
-            <button type="button" className="service-button-link" onClick={() => onClose()}>{k.form.cancel(l)}</button>
+            <Button type="submit" blocked={stale} aria-describedby={held}>{k.form.review(l)}</Button>
+            <Button type="button" onClick={() => onClose()}>{k.form.cancel(l)}</Button>
           </div>
         </form>
       ) : (
@@ -169,8 +171,8 @@ export function CommandForm(props: FormProps) {
           </dl>
           <p className="live-impact">{impact}</p>
           <div className="live-buttons">
-            <button type="button" className="live-primary" disabled={busy || stale} aria-describedby={held} onClick={() => void send()}>{busy ? k.form.sending(l) : verb}</button>
-            <button type="button" className="live-secondary" disabled={busy} onClick={() => setStep("edit")}>{k.form.backToEdit(l)}</button>
+            <Button type="button" variant="primary" blocked={busy || stale} aria-describedby={held} onClick={() => void send()}>{busy ? k.form.sending(l) : verb}</Button>
+            <Button type="button" blocked={busy} onClick={() => setStep("edit")}>{k.form.backToEdit(l)}</Button>
           </div>
         </div>
       )}
@@ -248,7 +250,7 @@ function Row({ p, ...shared }: Shared & { p: InstallProposal }) {
       <div className="p01-meta">
         <p className="p01-num">{k.proposalN(l, n)}</p>
         <p className="p01-kind"><Code l={l} value={p.kind} say={k.kind} /></p>
-        <p><span className="p01-tag"><Code l={l} value={p.state} say={k.state} /></span></p>
+        <p><StatusBadge className="p01-tag"><Code l={l} value={p.state} say={k.state} /></StatusBadge></p>
         <p className="p01-small">{k.proposedBy(l, actor(p.proposer_login, p.proposer) || k.unknown(l))}</p>
         <p className="p01-small live-quiet">{k.created(l, stamp(l, p.created_at))}</p>
       </div>
@@ -283,14 +285,14 @@ function Row({ p, ...shared }: Shared & { p: InstallProposal }) {
             {(approveUsable || withdrawUsable) && (
               <div className="live-buttons">
                 {approveUsable && (
-                  <button type="button" className="live-primary" disabled={shared.stale} aria-describedby={shared.stale ? "p01-stale" : undefined} aria-expanded={open === "installation.approve"} onClick={(e) => { opener.current = e.currentTarget; setOpen(open === "installation.approve" ? null : "installation.approve"); }}>
+                  <Button type="button" variant="primary" blocked={shared.stale} aria-describedby={shared.stale ? "p01-stale" : undefined} aria-expanded={open === "installation.approve"} onClick={(e) => { opener.current = e.currentTarget; setOpen(open === "installation.approve" ? null : "installation.approve"); }}>
                     {k.approve(l)}
-                  </button>
+                  </Button>
                 )}
                 {withdrawUsable && (
-                  <button type="button" className="live-secondary" disabled={shared.stale} aria-describedby={shared.stale ? "p01-stale" : undefined} aria-expanded={open === "installation.withdraw"} onClick={(e) => { opener.current = e.currentTarget; setOpen(open === "installation.withdraw" ? null : "installation.withdraw"); }}>
+                  <Button type="button" blocked={shared.stale} aria-describedby={shared.stale ? "p01-stale" : undefined} aria-expanded={open === "installation.withdraw"} onClick={(e) => { opener.current = e.currentTarget; setOpen(open === "installation.withdraw" ? null : "installation.withdraw"); }}>
                     {k.withdraw(l)}
-                  </button>
+                  </Button>
                 )}
               </div>
             )}
@@ -380,9 +382,9 @@ export function Propose(shared: Shared) {
       )}
       {usable && (
         <div className="live-buttons">
-          <button type="button" className="live-secondary" disabled={shared.stale} aria-describedby={shared.stale ? "p01-stale" : undefined} aria-expanded={open} onClick={(e) => { opener.current = e.currentTarget; setOpen(!open); }}>
+          <Button type="button" blocked={shared.stale} aria-describedby={shared.stale ? "p01-stale" : undefined} aria-expanded={open} onClick={(e) => { opener.current = e.currentTarget; setOpen(!open); }}>
             {k.propose(l)}
-          </button>
+          </Button>
         </div>
       )}
       {open && usable && (

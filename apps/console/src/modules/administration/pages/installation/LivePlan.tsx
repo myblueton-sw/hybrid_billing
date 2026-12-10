@@ -5,6 +5,7 @@ import { k } from "./live-copy";
 import { actor, latestAcceptance, listCount, notApplicableOf, observationBlocks, previewBasis, showsEffects } from "./live-model";
 import { Code, Known, fsi, ltr, stamp } from "./live-format";
 import { Proposals, Propose, type Shared } from "./LiveProposals";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 function List<T>({ l, items, render }: { l: Locale; items: T[] | null; render: (x: T) => ReactNode }) {
   if (items === null) return <p className="p01-value">{k.unknown(l)}</p>;
@@ -106,7 +107,7 @@ function Observation({ l, page }: { l: Locale; page: InstallationPage }) {
   const o = page.observation;
   return (
     <section className="p01-observation" aria-labelledby="p01-observation-title">
-      <h3 id="p01-observation-title">{k.observation(l)} <span className="p01-tag"><Code l={l} value={o.state} say={k.obsTag} /></span></h3>
+      <h3 id="p01-observation-title">{k.observation(l)} <StatusBadge className="p01-tag"><Code l={l} value={o.state} say={k.obsTag} /></StatusBadge></h3>
       {o.state === "missing" ? (
         <p>{k.obsMissing(l)}</p>
       ) : o.state === "fresh" || o.state === "stale" ? (
@@ -135,7 +136,7 @@ function Installed({ l, page }: { l: Locale; page: InstallationPage }) {
         <p>{k.notInstalled(l)}</p>
       ) : (
         <>
-          <p><Known l={l} value={i.version} /> <span className="p01-tag"><Code l={l} value={i.state} say={k.installedTag} /></span></p>
+          <p><Known l={l} value={i.version} /> <StatusBadge className="p01-tag"><Code l={l} value={i.state} say={k.installedTag} /></StatusBadge></p>
           <dl className="live-facts">
             <div>
               <dt>{k.ownedServices(l)}</dt>

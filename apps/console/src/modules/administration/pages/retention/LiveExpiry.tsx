@@ -6,6 +6,8 @@ import { artifactTarget, blockerPolicy, keptKey, pendingNow, refusedNow, rowId, 
 import { Code, DecisionSub, ItemsFoot, ListOr, MoreLine, PopulationNote, Rich, Stamp, href, ltr } from "./live-format";
 import { RowNote, useOpen, type Shared } from "./LiveCommand";
 import { HoldCommand, itemContext } from "./LiveHoldForm";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 export function Strip({ l, counts, keys, label, cls }: { l: Locale; counts: Counts | null; keys: string[]; label: (l: Locale, key: string) => string; cls: string }) {
   return (
@@ -59,8 +61,8 @@ function ItemBody({ a, group, ...shared }: Shared & { a: ArtifactRow; group: Cla
           <span><Code l={l} value={a.standing} say={k.standing} /></span>
           {(a.held === true && a.standing !== "held") || a.damaged === true ? (
             <span className="live-sub p04-tags">
-              {a.held === true && a.standing !== "held" && <span className="p04-tag">{k.standing(l, "held")}</span>}
-              {a.damaged === true && <span className="p04-tag">{k.tagDamaged(l)}</span>}
+              {a.held === true && a.standing !== "held" && <StatusBadge className="p04-tag">{k.standing(l, "held")}</StatusBadge>}
+              {a.damaged === true && <StatusBadge className="p04-tag">{k.tagDamaged(l)}</StatusBadge>}
             </span>
           ) : null}
         </td>
@@ -79,7 +81,7 @@ function ItemBody({ a, group, ...shared }: Shared & { a: ArtifactRow; group: Cla
         </td>
         <td className="p04-action">
           {usable && !open ? (
-            <button type="button" className="live-secondary p04-opener" aria-expanded={false} data-opener={mark("hold")} onClick={() => toggle("hold")}>{k.placeHold(l)}</button>
+            <Button type="button" className="p04-opener" aria-expanded={false} data-opener={mark("hold")} onClick={() => toggle("hold")}>{k.placeHold(l)}</Button>
           ) : blocked && !open ? (
             <span className="p04-small-text"><Rich text={blocked} /></span>
           ) : null}

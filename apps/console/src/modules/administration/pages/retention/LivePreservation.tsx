@@ -12,6 +12,7 @@ import "../../../../shared/list/list-pattern.css";
 import "../../../../shared/preservation/preservation.css";
 import { PageDenialFrame } from "../../../../shared/preservation/page-denial";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
+import { Button } from "../../../../shared/controls/Button";
 
 type Ctx = { l: Locale; api: AdminClient; reads: PreservationReads; me: string; onSignOut: () => void; onDone: (text: string) => void; generation: number };
 
@@ -56,7 +57,7 @@ function Holds({ ctx }: { ctx: Ctx }) {
     <section className="pv-section" aria-labelledby="pv-holds">
       <div className="pv-head">
         <h3 id="pv-holds">{pc.holds(l)}</h3>
-        <button type="button" className="live-secondary" aria-expanded={open === "place"} onClick={() => setOpen(open === "place" ? "" : "place")}>{pc.placeScopeHold(l)}</button>
+        <Button type="button" aria-expanded={open === "place"} onClick={() => setOpen(open === "place" ? "" : "place")}>{pc.placeScopeHold(l)}</Button>
       </div>
       <p className="pv-note">{pc.holdsLead(l)}</p>
       {open === "place" && (
@@ -110,7 +111,7 @@ function HoldLine({ ctx, h, open, onOpen, onClose }: { ctx: Ctx; h: HoldRow; ope
           {h.release_proposal && <span className="pv-sub">{pc.releasePending(l, h.release_proposal)}</span>}
         </td>
         <td data-label={pc.colAction(l)}>
-          {h.state === "active" && !h.release_proposal ? <button type="button" className="live-secondary" aria-expanded={open} onClick={onOpen}>{pc.proposeRelease(l)}</button> : "—"}
+          {h.state === "active" && !h.release_proposal ? <Button type="button" aria-expanded={open} onClick={onOpen}>{pc.proposeRelease(l)}</Button> : "—"}
         </td>
       </tr>
       {open && (
@@ -175,8 +176,8 @@ function ProposalLine({ ctx, p, open, setOpen }: { ctx: Ctx; p: ProposalRow; ope
         <td data-label={pc.colState(l)}><span className="live-strong">{pc.proposalState(l, p.state)}</span>{p.approver && <span className="pv-sub"><Mono v={p.approver} /></span>}</td>
         <td data-label={pc.colAction(l)}>
           <div className="pv-row-actions">
-            {may.approve && <button type="button" className="live-secondary" aria-expanded={open === key("approve")} onClick={() => setOpen(open === key("approve") ? "" : key("approve"))}>{pc.approve(l)}</button>}
-            {may.withdraw && <button type="button" className="live-secondary" aria-expanded={open === key("withdraw")} onClick={() => setOpen(open === key("withdraw") ? "" : key("withdraw"))}>{pc.withdraw(l)}</button>}
+            {may.approve && <Button type="button" aria-expanded={open === key("approve")} onClick={() => setOpen(open === key("approve") ? "" : key("approve"))}>{pc.approve(l)}</Button>}
+            {may.withdraw && <Button type="button" aria-expanded={open === key("withdraw")} onClick={() => setOpen(open === key("withdraw") ? "" : key("withdraw"))}>{pc.withdraw(l)}</Button>}
             {!may.approve && !may.withdraw && "—"}
           </div>
           {may.withdraw && <span className="pv-sub">{pc.ownProposal(l)}</span>}
@@ -273,7 +274,7 @@ function Deletion({ ctx }: { ctx: Ctx }) {
     <section className="pv-section" aria-labelledby="pv-deletion">
       <div className="pv-head">
         <h3 id="pv-deletion">{pc.deletion(l)}</h3>
-        <button type="button" className="live-secondary" aria-expanded={open} onClick={() => (open ? close() : setOpen(true))}>{pc.deleteArtifact(l)}</button>
+        <Button type="button" aria-expanded={open} onClick={() => (open ? close() : setOpen(true))}>{pc.deleteArtifact(l)}</Button>
       </div>
       <p className="pv-note">{pc.deletionLead(l)}</p>
       {open && (

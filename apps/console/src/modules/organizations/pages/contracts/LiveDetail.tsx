@@ -15,6 +15,8 @@ import { day, ltr, nameOf, stamp } from "./live-format";
 import { Documents } from "./setup/Documents";
 import { partOf } from "./setup/scope";
 import { PaymentTerms } from "./setup/PaymentTerms";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 type Props = {
   l: Locale;
@@ -49,7 +51,7 @@ export function Detail(p: Props) {
       <dl className="o03-pair" aria-label={kp.summaryLabel(l)}>
         <div>
           <dt>{k.stateToday(l)}</dt>
-          <dd><span className="o03-tag">{k.state(l, c.state)}</span></dd>
+          <dd><StatusBadge className="o03-tag">{k.state(l, c.state)}</StatusBadge></dd>
           <dd className="live-sub">{c.end ? (endPassed(c.end, detail.today) ? k.endedFrom(l, day(l, c.end)) : k.endsFrom(l, day(l, c.end))) : c.start ? k.since(l, day(l, c.start)) : k.notRecorded(l)}</dd>
         </div>
         <div>
@@ -86,7 +88,7 @@ export function Detail(p: Props) {
 }
 
 export function Settlement({ l, value }: { l: Locale; value: string }) {
-  return value === "none" ? <span className="live-quiet">{k.settlement(l, value)}</span> : <span className="o03-tag">{k.settlement(l, value)}</span>;
+  return value === "none" ? <span className="live-quiet">{k.settlement(l, value)}</span> : <StatusBadge className="o03-tag">{k.settlement(l, value)}</StatusBadge>;
 }
 
 function Party({ l, id, parties }: { l: Locale; id: string; parties: OrgParty[] }) {
@@ -207,15 +209,15 @@ function EventRow({ l, e, detail, open, shared, onOpen, onClose }: {
         <td data-label={k.colRate(l)} className="o03-num">{rateText(l, e.revision)}</td>
         <td data-label={k.colAction(l)}>
           {can ? (
-            <button type="button" className="live-secondary o03-row-action" aria-expanded={open} {...staleGuard(shared.stale)} onClick={(ev) => onOpen(ev.currentTarget)}>
+            <Button type="button" size="compact" className="o03-row-action" aria-expanded={open} {...staleGuard(shared.stale)} onClick={(ev) => onOpen(ev.currentTarget)}>
               {k.withdraw(l)}<span className="visually-hidden">{k.withdrawWhat(l, k.event(l, e.kind), day(l, e.from))}</span>
-            </button>
+            </Button>
           ) : voidable ? (
             <>
               <span className="live-sub">{kp.useVoid(l)}</span>
-              <button type="button" className="live-secondary o03-row-action" aria-expanded={open} {...staleGuard(shared.stale)} onClick={(ev) => onOpen(ev.currentTarget)}>
+              <Button type="button" size="compact" className="o03-row-action" aria-expanded={open} {...staleGuard(shared.stale)} onClick={(ev) => onOpen(ev.currentTarget)}>
                 {kp.useVoidAction(l)}
-              </button>
+              </Button>
             </>
           ) : (
             <span className="live-sub">{k.eventBlocked(l, e.withdraw_blocked)}</span>
@@ -259,7 +261,7 @@ function Segments({ l, detail, period, onParams }: Props) {
             aria-invalid={problem === "until" || undefined} onChange={(e) => setUntil(e.target.value)} />
           <p className="service-hint" id="o03-p-until-hint">{k.periodUntilHint(l)}</p>
         </div>
-        <button type="submit" className="live-secondary">{k.showPeriod(l)}</button>
+        <Button type="submit">{k.showPeriod(l)}</Button>
       </form>
       <p className="live-note-rule">{k.prorationNote(l)}</p>
       {detail.segments.length === 0 ? <p className="live-empty">{k.noSegments(l)}</p> : (
@@ -272,7 +274,7 @@ function Segments({ l, detail, period, onParams }: Props) {
                   <td>{day(l, g.from)}</td>
                   <td data-label={k.colUntil(l)}>{day(l, g.until)}</td>
                   <td data-label={k.colDays(l)} className="o03-num">{g.days === null ? k.unknown(l) : g.days}</td>
-                  <td data-label={k.colState(l)}><span className="o03-tag">{k.state(l, g.state)}</span>{g.revision ? <span className="live-sub">{k.colRate(l)} {g.revision}</span> : null}</td>
+                  <td data-label={k.colState(l)}><StatusBadge className="o03-tag">{k.state(l, g.state)}</StatusBadge>{g.revision ? <span className="live-sub">{k.colRate(l)} {g.revision}</span> : null}</td>
                 </tr>
               ))}
             </tbody>
@@ -355,7 +357,7 @@ function Termination({ l, detail, shared }: { l: Locale; detail: ContractDetail;
                 {detail.evidence.map((e) => (
                   <tr key={e.write}>
                     <td>
-                      <span className="o03-tag">{e.kind === "secured" ? k.secured(l) : e.kind === "missing" ? k.missing(l) : k.unknown(l)}</span>{" "}
+                      <StatusBadge className="o03-tag">{e.kind === "secured" ? k.secured(l) : e.kind === "missing" ? k.missing(l) : k.unknown(l)}</StatusBadge>{" "}
                       {e.kind === "secured" ? ltr(e.reference) : k.gap(l, e.reason)}
                       {e.resolves.length > 0 && <span className="live-sub">{k.resolves(l, e.resolves.length)}</span>}
                       {e.kind === "secured" && <span className="live-sub">{e.reference_standing === "held" ? kp.reference(l, e.reference_standing) : <strong>{kp.reference(l, e.reference_standing)}</strong>}</span>}

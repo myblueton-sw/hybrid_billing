@@ -22,6 +22,7 @@ import "../../../identity/pages/users/live.css";
 import "./live.css";
 import { Denied } from "../../../../shared/state-view/SignedOut";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
+import { Button } from "../../../../shared/controls/Button";
 
 const listPage = 50;
 const searchPage = 10;
@@ -459,8 +460,8 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
         <input id="o01-on" type="date" value={draft} aria-invalid={dateError ? true : undefined} aria-describedby={dateError ? "o01-on-error" : undefined} onChange={(e) => setDraft(e.target.value)} />
       </div>
       <div className="live-buttons o01-scope-buttons">
-        <button type="submit" className="live-primary" aria-disabled={status === "loading" || undefined}>{o.show(l)}</button>
-        <button type="button" className="live-secondary" aria-disabled={status === "loading" || undefined} onClick={() => { if (status === "loading") return; const d = todayUTC(new Date()); setDraft(d); setDateError(""); if (d !== on) { onParams({ on: d, revision: null }); setOn(d); } }}>{o.today(l)}</button>
+        <Button type="submit" variant="primary" blocked={status === "loading"}>{o.show(l)}</Button>
+        <Button type="button" blocked={status === "loading"} onClick={() => { if (status === "loading") return; const d = todayUTC(new Date()); setDraft(d); setDateError(""); if (d !== on) { onParams({ on: d, revision: null }); setOn(d); } }}>{o.today(l)}</Button>
       </div>
       {base && (
         <dl className="o01-scope-facts">
@@ -468,7 +469,7 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
           <div><dt>{o.workspace(l)}</dt><dd><span className="live-mono">{ltr(base.workspace.id)}</span> · {base.workspace.profile}</dd></div>
         </dl>
       )}
-      <button type="button" className="live-secondary o01-reload" onClick={() => { store.setNotice(""); store.reset(); }}>{o.reload(l)}</button>
+      <Button type="button" className="o01-reload" onClick={() => { store.setNotice(""); store.reset(); }}>{o.reload(l)}</Button>
     </form>
   );
   const notices = (
@@ -478,13 +479,13 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
       {store.inconsistent && (
         <div className="o01-newer" role="status">
           <p>{o.inconsistent(l)}</p>
-          <button type="button" className="live-secondary" onClick={() => { store.reset(); }}>{o.reload(l)}</button>
+          <Button type="button" onClick={() => { store.reset(); }}>{o.reload(l)}</Button>
         </div>
       )}
       {base && newest > base.revision && (
         <div className="o01-newer" role="status">
           <p>{o.newer(l, newest, base.revision)}</p>
-          <button type="button" className="live-secondary" onClick={() => { store.reset(); setFocusTo("#o01-view-title"); }}>{o.showRevision(l, newest)}</button>
+          <Button type="button" onClick={() => { store.reset(); setFocusTo("#o01-view-title"); }}>{o.showRevision(l, newest)}</Button>
         </div>
       )}
     </>
@@ -494,8 +495,8 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
       <h2>{o.failedTitle(l)}</h2>
       <p>{error instanceof AdminError && error.failure === "unauthenticated" ? w.signInAgain(l) : o.failed(l)}</p>
       {error instanceof AdminError && error.failure === "unauthenticated"
-        ? <button type="button" className="live-secondary" onClick={onSignOut}>{w.signInAgain(l)}</button>
-        : <button type="button" className="live-secondary" onClick={() => store.reset()}>{o.tryAgain(l)}</button>}
+        ? <Button type="button" onClick={onSignOut}>{w.signInAgain(l)}</Button>
+        : <Button type="button" onClick={() => store.reset()}>{o.tryAgain(l)}</Button>}
     </section>
   ) : null;
   const pagerState = (p: Pager<unknown>, loading: string): ReactNode => {
@@ -505,7 +506,7 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
       <section className="live-error" role="alert">
         <h2>{o.failedTitle(l)}</h2>
         <p>{o.failed(l)}</p>
-        <button type="button" className="live-secondary" onClick={p.retry}>{o.tryAgain(l)}</button>
+        <Button type="button" onClick={p.retry}>{o.tryAgain(l)}</Button>
       </section>
     );
   };
@@ -567,7 +568,7 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
       limit={draftList.limit} editing={editing} cleared={selCleared} wide={wide} onClear={() => setChecked(new Set())} onStart={startDraft} onAdd={addToDraft} onSelectAll={toggleAll} />
   ) : null;
   const returnLink = editor.target && !wide && !stepped ? (
-    <button type="button" id="o01-return-draft" className="service-button-link" onClick={() => { setStepped(true); setFocusTo("#o01-draft-title"); }}>{o.returnToDraft(l)}</button>
+    <Button type="button" id="o01-return-draft" onClick={() => { setStepped(true); setFocusTo("#o01-draft-title"); }}>{o.returnToDraft(l)}</Button>
   ) : null;
   const headEnd = bar || returnLink ? <div className="o01-head-end">{returnLink}{bar}</div> : null;
   const checkCell = (id: string, name: string) => (
@@ -580,7 +581,7 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
       ? [o.parentOn(l, day(l, on)), hier.targets.length > 1 ? <strong>{conflictLabel(l, hier.targets.length)}</strong>
         : hier.targets[0] ? <bdi>{label(hier.targets[0].name, hier.targets[0].id)}</bdi> : <strong>{o.unattributed(l)}</strong>]
       : !hierLoaded ? [o.parentOn(l, day(l, on)), factsFailed && pending
-        ? <><span className="live-quiet" role="alert">{o.factsFailed(l)}</span> <button type="button" className="service-button-link" onClick={retryFacts}>{o.tryAgain(l)}</button></>
+        ? <><span className="live-quiet" role="alert">{o.factsFailed(l)}</span> <Button type="button" onClick={retryFacts}>{o.tryAgain(l)}</Button></>
         : <span className="live-quiet">{pending ? o.loadingMore(l) : o.notLoaded(l)}</span>]
         : p?.parent ? [o.registryParent(l), <bdi>{label(party(p.parent)?.name ?? "", p.parent)}</bdi>]
           : [o.parentOn(l, day(l, on)), <span className="live-quiet">{o.noHierarchy(l)}</span>];
@@ -610,7 +611,7 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
           </>
         )}
         <PlanActions l={l} plan={plan} on={on} today={today} lang={lang}>
-          <button type="button" className="service-button-link" onClick={() => toHistory(selected)}>{o.viewHistory(l)}</button>
+          <Button type="button" onClick={() => toHistory(selected)}>{o.viewHistory(l)}</Button>
         </PlanActions>
       </section>
     );
@@ -637,7 +638,7 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
           </div>
           {base && status !== "error" && (
             <div className="live-tools o01-tree-tools">
-              <button type="button" className="live-secondary" onClick={() => setCollapse((n) => n + 1)}>{o.collapseAll(l)}</button>
+              <Button type="button" onClick={() => setCollapse((n) => n + 1)}>{o.collapseAll(l)}</Button>
             </div>
           )}
         </div>
@@ -847,7 +848,7 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
     <p className="o01-member-chosen">
       <span className="o01-provider-label">{o.memberLabel(l)}</span>{" "}
       <bdi>{label(timeline.rows[0]?.name ?? "", historyMember)}</bdi> <span className="live-mono live-quiet">{ltr(historyMember)}</span>{" "}
-      <button type="button" className="service-button-link" onClick={() => { setPicking(true); setFocusTo("#o01-history-q"); }}>{o.change(l)}</button>
+      <Button type="button" onClick={() => { setPicking(true); setFocusTo("#o01-history-q"); }}>{o.change(l)}</Button>
     </p>
   );
   const entities = (base?.parties ?? []).filter((p) => p.kind === "legal_entity");

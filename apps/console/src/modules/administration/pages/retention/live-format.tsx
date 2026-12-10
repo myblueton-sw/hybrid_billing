@@ -5,6 +5,7 @@ import type { HoldRow, Person } from "../../../../service/retention";
 import { actor, decisionLine, textProblem, timeKnown } from "./live-model";
 import { k, mono } from "./live-copy";
 import { counted, type Plural } from "./live-codes";
+import { Button } from "../../../../shared/controls/Button";
 
 const tags: Record<Locale, string> = { en: "en-US", ko: "ko-KR", ar: "ar" };
 
@@ -177,9 +178,9 @@ export function ItemsFoot({ l, kind, list, shown, total, of }: { l: Locale; kind
       {(list.more || failed) && (
         <div className={"p04-held-more " + c + "-more"}>
           {failed && <p role="alert">{k.itemsFailed(l)}</p>}
-          <button type="button" className={"live-secondary p04-held-more-button " + c + "-more-button"} aria-describedby={of} aria-disabled={list.status === "loading" || undefined} onClick={() => { if (list.status !== "loading") list.onMore(); }}>
+          <Button type="button" className={"p04-held-more-button " + c + "-more-button"} aria-describedby={of} blocked={list.status === "loading"} onClick={() => { if (list.status !== "loading") list.onMore(); }}>
             {failed ? k.heldTryAgain(l) : list.status === "loading" ? k.heldLoading(l) : k.itemsMore(l)}
-          </button>
+          </Button>
         </div>
       )}
     </div>

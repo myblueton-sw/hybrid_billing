@@ -5,6 +5,7 @@ import { o } from "./live-copy";
 import { label, type Paged } from "./live-model";
 import { fill } from "../changes/live-model";
 import { usePages, type Fetched } from "./use-pages";
+import { Button } from "../../../../shared/controls/Button";
 
 export const parentList = "parent:";
 
@@ -79,7 +80,7 @@ export function BranchView({ c, depth, path, name, labelled, empty, state, onMor
   if (state.status === "error") {
     return (
       <p role="alert" className="o01-branch-note">
-        {name ? named(o.underFailed(l, "{n}")) : o.listFailed(l)} <button type="button" className="service-button-link" onClick={onRetry}>{o.tryAgain(l)}</button>
+        {name ? named(o.underFailed(l, "{n}")) : o.listFailed(l)} <Button type="button" onClick={onRetry}>{o.tryAgain(l)}</Button>
       </p>
     );
   }
@@ -97,14 +98,14 @@ export function BranchView({ c, depth, path, name, labelled, empty, state, onMor
       {state.status === "moreFailed" ? (
         <div className="o01-more o01-branch-note" role="alert">
           <p>{o.nextFailed(l)}</p>
-          <button type="button" className="live-secondary o01-more-button" onClick={onMore}>{o.tryAgain(l)}</button>
+          <Button type="button" className="o01-more-button" onClick={onMore}>{o.tryAgain(l)}</Button>
         </div>
       ) : state.next ? (
         <div className="o01-more o01-branch-note">
           {state.stopped && <p role="status">{o.treeStopped(l)}</p>}
-          <button type="button" className="live-secondary o01-more-button" aria-disabled={busy || undefined} aria-label={name && !busy && !state.stopped ? o.moreUnder(l, name) : undefined} onClick={press}>
+          <Button type="button" className="o01-more-button" blocked={busy} aria-label={name && !busy && !state.stopped ? o.moreUnder(l, name) : undefined} onClick={press}>
             {busy ? o.loadingMore(l) : state.stopped ? o.continueSearching(l) : o.loadMore(l)}
-          </button>
+          </Button>
         </div>
       ) : null}
     </>

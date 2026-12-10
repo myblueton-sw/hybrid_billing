@@ -24,6 +24,7 @@ import "../../../../shared/list/list-pattern.css";
 import "./trust.css";
 import { Denied } from "../../../../shared/state-view/SignedOut";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
+import { Button } from "../../../../shared/controls/Button";
 
 type Form = { revise: TrustChange | null; initial: Proposed | null };
 
@@ -33,7 +34,7 @@ function Unavailable({ l, title, body, action }: { l: Locale; title: string; bod
       <section className="live-unavailable" aria-labelledby="policy-unavailable">
         <h2 id="policy-unavailable">{title}</h2>
         <p>{body}</p>
-        {action && <button type="button" className="live-secondary" onClick={action.go}>{action.label}</button>}
+        {action && <Button type="button" onClick={action.go}>{action.label}</Button>}
       </section>
     </div>
   );
@@ -65,7 +66,7 @@ function Providers({ l, onView }: { l: Locale; onView: (view: string) => void })
             </tbody>
           </table>
         </div>
-        <div className="live-buttons"><button type="button" className="live-secondary" onClick={() => onView("policies")}>{p.goPolicy(l)}</button></div>
+        <div className="live-buttons"><Button type="button" onClick={() => onView("policies")}>{p.goPolicy(l)}</Button></div>
       </section>
     </div>
   );
@@ -190,8 +191,8 @@ export default function LivePolicy({ locale: l, view, session, onSignOut, onView
       <p>{error instanceof AdminError && error.failure === "unauthenticated" ? policyFailure(l, error).body : ty.loadFailedBody(l)}</p>
       {page && <p>{diagnosticCopy.kept(l)}</p>}
       {error instanceof AdminError && error.failure === "unauthenticated"
-        ? <button type="button" className="live-secondary" onClick={onSignOut}>{w.signInAgain(l)}</button>
-        : <button type="button" className="live-secondary" onClick={() => void load()}>{c.tryAgain(l)}</button>}
+        ? <Button type="button" onClick={onSignOut}>{w.signInAgain(l)}</Button>
+        : <Button type="button" onClick={() => void load()}>{c.tryAgain(l)}</Button>}
     </section>
   );
   return (

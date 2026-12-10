@@ -8,6 +8,7 @@ import { w } from "../../../identity/pages/users/live-copy";
 import { errorText, type Errors, type FormKind, type Notice } from "./model";
 import type { Sent } from "./send";
 import { Submit } from "./fields";
+import { Button } from "../../../../shared/controls/Button";
 
 export type SendFn = (form: FormKind, id: CommandId, target: string, reason: string, values: Record<string, string>) => Promise<Sent | null>;
 export type Shared = { l: Locale; busy: FormKind | null; send: SendFn; onReload: () => void; onSignOut: () => void; onSaid: (form: FormKind, text: string, plan?: string) => void };
@@ -57,7 +58,7 @@ export function FormFrame({ l, id, title, order, fieldId, state, busy, idle, wor
       {state.notice && (
         <div className="live-error cust-notice" role="alert" id={id + "-notice"}>
           <p>{state.notice.text}</p>
-          {state.notice.signin && <button type="button" className="live-secondary" onClick={onSignOut}>{w.signInAgain(l)}</button>}
+          {state.notice.signin && <Button type="button" onClick={onSignOut}>{w.signInAgain(l)}</Button>}
         </div>
       )}
       {children}

@@ -12,6 +12,7 @@ import Trust from "./Trust";
 import { tk } from "./trust-copy";
 import { trustCommands, trustOutcome, type TrustCommand } from "../../../../service/license-trust";
 import "./live.css";
+import { Button } from "../../../../shared/controls/Button";
 
 export default function LiveLicenses(p: Props & { onSignOut: () => void }) {
  const l=p.locale, api=useAdminClient(), service=useService()!;
@@ -52,8 +53,8 @@ export default function LiveLicenses(p: Props & { onSignOut: () => void }) {
  return <div className="ops-grid p07-live" data-layout="containers" data-live-state={phase} data-live-view={p.view} aria-busy={busy || phase==="loading" || undefined}>
   <div>
    {p.view==="notices"?<Notices locale={l}/>:p.view==="support"?<Panel title={k(l,"supportTitle")}><p>{k(l,"support")}</p></Panel>:<>
-    <div className="p07-head"><h2>{k(l,p.view==="offline"?"offline":"title")}</h2><button type="button" onClick={()=>void load()} disabled={busy}>{k(l,"reload")}</button></div>
-    {phase!=="ready" && <div className="p07-state" role={phase==="loading"?"status":"alert"}><p>{k(l,phase==="loading"?"loading":phase==="denied"?"denied":phase==="signedOut"?"signedOut":"failed")}</p>{phase==="signedOut"&&<button type="button" onClick={p.onSignOut}>{k(l,"signIn")}</button>}</div>}
+    <div className="p07-head"><h2>{k(l,p.view==="offline"?"offline":"title")}</h2><Button type="button" onClick={()=>void load()} blocked={busy}>{k(l,"reload")}</Button></div>
+    {phase!=="ready" && <div className="p07-state" role={phase==="loading"?"status":"alert"}><p>{k(l,phase==="loading"?"loading":phase==="denied"?"denied":phase==="signedOut"?"signedOut":"failed")}</p>{phase==="signedOut"&&<Button type="button" onClick={p.onSignOut}>{k(l,"signIn")}</Button>}</div>}
     {result && <div className="p07-state" ref={resultNode} tabIndex={-1} role={result.unknown?"alert":"status"}><strong>{k(l,result.unknown?"unknown":result.refusal?"refused":"outcome")}</strong>{!result.unknown&&!result.refusal&&<><p>{label(l,result.outcome)}</p><p>{k(l,"resultNote")}</p></>}<p>{k(l,"request")}: <bdi dir="ltr">{result.request}</bdi></p>{result.proposal&&<p>{tk(l,"proposalResult")}: <bdi dir="ltr">{result.proposal}</bdi></p>}{result.operation&&<p>{k(l,"operation")}: <bdi dir="ltr">{result.operation}</bdi></p>}</div>}
     {page?.state==="not_configured"&&<p className="p07-state">{k(l,"notConfigured")}</p>}
     {page?.state==="uninitialized"&&<p className="p07-state">{k(l,"uninitialized")}</p>}

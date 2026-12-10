@@ -3,6 +3,7 @@ import type { Locale } from "../../../shared/types";
 import { say, type Props, type Words } from "./types";
 import { labels, common } from "./copy";
 import { fieldsFor, reviewState, validateDraft, type Rule } from "./model";
+import { Button } from "../../../shared/controls/Button";
 export function Field({
   name,
   l,
@@ -205,10 +206,10 @@ export function LocalForm({
       >
         <div className="security-fields">{children}</div>
         <div className="security-actions">
-          <button type="submit" className="primary">{say(l, common.check)}</button>
-          <button type="button" onClick={clear}>
+          <Button type="submit" variant="primary">{say(l, common.check)}</Button>
+          <Button type="button" onClick={clear}>
             {say(l, common.clear)}
-          </button>
+          </Button>
         </div>
         <div
           className="security-feedback"

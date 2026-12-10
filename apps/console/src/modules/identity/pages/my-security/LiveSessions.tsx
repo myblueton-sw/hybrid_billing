@@ -20,6 +20,7 @@ import { lc } from "../../../../shared/list/list-copy";
 import { qcopy } from "../service-accounts/query-copy";
 import "./session-query.css";
 import "../../../../shared/list/list-pattern.css";
+import { Button } from "../../../../shared/controls/Button";
 
 export function SessionTimeHint({ l }: { l: Locale }) {
   return <p id="mysec-time-hint" className="live-meta">{sq.timeHint(l)} {sq.example(l)} <bdi dir="ltr">2026-11-20T09:00:00+09:00</bdi></p>;
@@ -29,11 +30,11 @@ export function SessionRows({ l,rows,locked,onEnd,onOperation }: { l: Locale; ro
   return <div className="security-table-scroll live-table"><table><thead><tr><th scope="col">{m.colSession(l)}</th><th scope="col">{m.colSignedIn(l)}</th><th scope="col">{m.colEnds(l)}</th><th scope="col">{sq.state(l)}</th><th scope="col">{m.colActions(l)}</th></tr></thead>
     <tbody>{rows.map(row => <tr key={row.handle}><td><strong>{row.current ? m.thisSession(l) : m.otherSession(l)}</strong><span className="live-mono live-sub"><bdi dir="ltr">{row.handle}</bdi></span></td>
       <td data-label={m.colSignedIn(l)}><time dateTime={row.signed_in}>{whenSeconds(l,row.signed_in)}</time></td><td data-label={m.colEnds(l)}><time dateTime={row.ends}>{whenSeconds(l,row.ends)}</time></td><td data-label={sq.state(l)}>{sessionStateLabel(l,row.state)}<ExclusionTag l={l} reference={row.not_included_operation} onOperation={onOperation} /></td>
-      <td data-label={m.colActions(l)}>{row.current ? m.thisSession(l) : <button type="button" className="live-secondary" disabled={locked || !row.can_end} onClick={() => onEnd(row.handle)}>{m.end(l)}</button>}</td></tr>)}</tbody></table></div>;
+      <td data-label={m.colActions(l)}>{row.current ? m.thisSession(l) : <Button type="button" blocked={locked || !row.can_end} onClick={() => onEnd(row.handle)}>{m.end(l)}</Button>}</td></tr>)}</tbody></table></div>;
 }
 
 export function ExclusionTag({ l, reference, onOperation }: { l: Locale; reference: string; onOperation: (reference: string) => void }) {
-  return reference ? <span className="live-sub mysec-exclusion-tag">{sq.notIncluded(l)} <button type="button" className="live-secondary" onClick={() => onOperation(reference)}>{sq.viewOperation(l)}</button></span> : null;
+  return reference ? <span className="live-sub mysec-exclusion-tag">{sq.notIncluded(l)} <Button type="button" onClick={() => onOperation(reference)}>{sq.viewOperation(l)}</Button></span> : null;
 }
 
 export default function LiveSessions({ l,api,self,params,onParams,onRefresh,onSignOut,onSignedOut }: {
@@ -41,7 +42,7 @@ export default function LiveSessions({ l,api,self,params,onParams,onRefresh,onSi
 }) {
   const scope = JSON.stringify([self.user_id,self.workspace,self.current_session.handle]);
   const store = useMemo(() => intentStore(api,scope),[api,scope]);
-  if (!store) return <section className="live-error" role="alert"><p>{sq.scopeChanged(l)}</p><button type="button" className="live-secondary" onClick={onSignOut}>{m.signOut(l)}</button></section>;
+  if (!store) return <section className="live-error" role="alert"><p>{sq.scopeChanged(l)}</p><Button type="button" onClick={onSignOut}>{m.signOut(l)}</Button></section>;
   return <ScopedSessions l={l} api={api} self={self} params={params} onParams={onParams} onRefresh={onRefresh} onSignOut={onSignOut} onSignedOut={onSignedOut} store={store} />;
 }
 
@@ -130,13 +131,13 @@ function ScopedSessions({ l,api,self,params,onParams,onRefresh,onSignOut,onSigne
     <div className="live-list live-sections">
       <section aria-labelledby="mysec-sessions-title">
         <div className="live-toolbar"><div><h2 id="mysec-sessions-title" ref={title} tabIndex={-1}>{m.sessionsTitle(l)}</h2><p className="live-meta">{m.workspace(l)}: <bdi dir="ltr">{self.workspace}</bdi></p></div>
-          <div className="live-tools"><button type="button" className="live-secondary mysec-end-others" disabled={locked} onClick={() => open()}>{e.entry(l)}</button><button type="button" className="live-secondary" onClick={() => { setRefresh(value => value+1);onRefresh(); }}>{w.reload(l)}</button></div></div>
+          <div className="live-tools"><Button type="button" className="mysec-end-others" blocked={locked} onClick={() => open()}>{e.entry(l)}</Button><Button type="button" onClick={() => { setRefresh(value => value+1);onRefresh(); }}>{w.reload(l)}</Button></div></div>
         <p>{sq.fullScope(l)}</p><IntentRecovery l={l} api={api} store={store} />
         {notice && <p role="status">{notice}</p>}
-        <div className="mysec-current"><h3>{m.thisSession(l)}</h3><bdi dir="ltr" className="live-mono">{current.handle}</bdi><p><time dateTime={current.signed_in}>{whenSeconds(l,current.signed_in)}</time>{" · "+sessionStateLabel(l,current.state)}</p><ExclusionTag l={l} reference={current.not_included_operation} onOperation={viewOperation} /><button type="button" className="live-secondary" onClick={onSignOut}>{m.signOut(l)}</button></div>
+        <div className="mysec-current"><h3>{m.thisSession(l)}</h3><bdi dir="ltr" className="live-mono">{current.handle}</bdi><p><time dateTime={current.signed_in}>{whenSeconds(l,current.signed_in)}</time>{" · "+sessionStateLabel(l,current.state)}</p><ExclusionTag l={l} reference={current.not_included_operation} onOperation={viewOperation} /><Button type="button" onClick={onSignOut}>{m.signOut(l)}</Button></div>
         <section className="mysec-query-form list-filters" data-open={filtersOpen ? "true" : "false"} aria-labelledby="mysec-filters-title">
           <h3 id="mysec-filters-title" className="list-filters-title" tabIndex={-1}>{sq.filters(l)}</h3>
-          <button type="button" className="live-secondary list-filters-toggle" aria-expanded={filtersOpen} aria-controls="mysec-filter-form" onClick={() => setFiltersOpen(!filtersOpen)}>{lc.toggle(l,chips.length)}</button>
+          <Button type="button" className="list-filters-toggle" aria-expanded={filtersOpen} aria-controls="mysec-filter-form" onClick={() => setFiltersOpen(!filtersOpen)}>{lc.toggle(l,chips.length)}</Button>
           {(formError || navigation.bad) && <p id="mysec-filter-error" className="live-error" role="alert">{sq.invalid(l)}</p>}
           <form id="mysec-filter-form" className="list-filter-form" onSubmit={apply} noValidate>
             <div className="list-filter-grid">
@@ -145,12 +146,12 @@ function ScopedSessions({ l,api,self,params,onParams,onRefresh,onSignOut,onSigne
               <div className="service-field"><label htmlFor="mysec-f-since">{sq.since(l)}</label><input id="mysec-f-since" type="text" dir="ltr" value={draft.since} aria-describedby={formError || navigation.bad ? "mysec-time-hint mysec-filter-error" : "mysec-time-hint"} aria-invalid={formError || navigation.bad || undefined} onChange={event => setDraft(value => ({ ...value,since:event.target.value }))} /></div>
               <div className="service-field"><label htmlFor="mysec-f-until">{sq.until(l)}</label><input id="mysec-f-until" type="text" dir="ltr" value={draft.until} aria-describedby={formError || navigation.bad ? "mysec-time-hint mysec-filter-error" : "mysec-time-hint"} aria-invalid={formError || navigation.bad || undefined} onChange={event => setDraft(value => ({ ...value,until:event.target.value }))} /></div>
             </div><SessionTimeHint l={l} />
-            <div className="live-buttons"><button type="submit" className="live-primary" disabled={busy}>{sq.apply(l)}</button><button type="button" className="live-secondary" onClick={reset}>{qcopy(l,"reset")}</button></div>
+            <div className="live-buttons"><Button type="submit" variant="primary" blocked={busy}>{sq.apply(l)}</Button><Button type="button" onClick={reset}>{qcopy(l,"reset")}</Button></div>
           </form>
         </section>
         <AppliedFilters l={l} id="mysec-applied" chips={chips} onRemove={key => navigate({ ...activeFilters,[key]:key === "session" ? "all" : "" })} onClear={reset} fallback={filterFocus} />
         {busy && <p role="status">{m.loading(l)}</p>}
-        {failure !== null && <section className="live-error" role="alert"><h3>{m.loadFailed(l)}</h3><p>{failure instanceof AdminError && failure.code === "revision_conflict" ? sq.expired(l) : failure instanceof AdminError && failure.code === "invalid_request" ? sq.invalid(l) : m.loadRetry(l)}</p><button type="button" className="live-secondary" onClick={() => { navigate(navigation.filters);setRefresh(value => value+1); }}>{sq.first(l)}</button></section>}
+        {failure !== null && <section className="live-error" role="alert"><h3>{m.loadFailed(l)}</h3><p>{failure instanceof AdminError && failure.code === "revision_conflict" ? sq.expired(l) : failure instanceof AdminError && failure.code === "invalid_request" ? sq.invalid(l) : m.loadRetry(l)}</p><Button type="button" onClick={() => { navigate(navigation.filters);setRefresh(value => value+1); }}>{sq.first(l)}</Button></section>}
         {page && <><ListSummary l={l} count={String(page.count.value)} exact={page.count.certainty === "exact"} reference={<time dateTime={page.reference_at}>{whenSeconds(l,page.reference_at)}</time>} summaryRef={summary} />
           {page.scan_stopped && <ScanRange l={l} checked={Number(page.settings.find((setting) => setting.name === "session_query_scan")?.value ?? 0)} />}
           <SessionSettings l={l} settings={page.settings} />

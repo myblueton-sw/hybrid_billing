@@ -11,6 +11,7 @@ import {
   cancelled, refusalDiagnostics, clearDraft, safeId, deniedOutcome, discard, draftOf, fieldReaction, frozenValues, goneKind, hadEarlier, keepDraft, pendingFor, pendingNow, react, reasonProblem, renew, settle, snapshotOf,
   stillAllowed, utf8Bytes, type CommandKey, type FieldReaction, type Mode, type Reaction, type Selection,
 } from "./live-model";
+import { Button } from "../../../../shared/controls/Button";
 
 type Problems = Array<{ field: string; message: string }>;
 
@@ -267,7 +268,7 @@ export function CommandForm(props: FormProps) {
         <div ref={messageRef} tabIndex={-1} className={message.alert ? "live-error p05-message" : "p05-message p05-quiet-note"} role={message.alert ? "alert" : "status"}>
           <p>{message.text}</p>
           {message.next && <p>{message.next}</p>}
-          {renewing && <div className="live-buttons"><button type="button" className="live-secondary" onClick={startAgain}>{f.startAgain(l)}</button></div>}
+          {renewing && <div className="live-buttons"><Button type="button" onClick={startAgain}>{f.startAgain(l)}</Button></div>}
         </div>
       )}
       {step === "edit" ? (
@@ -284,8 +285,8 @@ export function CommandForm(props: FormProps) {
             <p className="service-hint p05-counter" id={id + "-rationale-hint"}>{f.rationaleHint(l, n)}</p>
           </div>
           <div className="live-buttons">
-            <button type="submit" className="live-primary">{f.review(l)}</button>
-            <button type="button" className="live-secondary" onClick={cancel}>{f.cancel(l)}</button>
+            <Button type="submit" variant="primary">{f.review(l)}</Button>
+            <Button type="button" onClick={cancel}>{f.cancel(l)}</Button>
           </div>
         </form>
       ) : (
@@ -298,8 +299,8 @@ export function CommandForm(props: FormProps) {
           </dl>
           <div className="p05-impact">{impact(ctx, draft)}</div>
           <div className="live-buttons">
-            <button type="button" className="live-primary" disabled={busy} onClick={() => void send()}>{busy ? f.sending(l) : f.confirm(l)}</button>
-            <button type="button" className="live-secondary" disabled={busy} onClick={cancel}>{f.cancel(l)}</button>
+            <Button type="button" variant="primary" blocked={busy} onClick={() => void send()}>{busy ? f.sending(l) : f.confirm(l)}</Button>
+            <Button type="button" blocked={busy} onClick={cancel}>{f.cancel(l)}</Button>
           </div>
         </section>
       )}

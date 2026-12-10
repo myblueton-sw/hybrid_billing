@@ -30,8 +30,8 @@
 .o03-setup-form legend { font-weight: var(--weight-strong); margin-block-end: var(--space-12); }
 .o03-setup-form label { display: grid; gap: var(--space-8); }
 .o03-setup-form .o03-setup-choice { display: flex; align-items: center; gap: var(--space-12); min-block-size: var(--control-h); }
-.o03-setup-form select, .o03-setup-form textarea { font: inherit; color: inherit; background: var(--surface-base); border: 1px solid var(--border-control); border-radius: var(--radius-sm); padding: var(--space-12); inline-size: 100%; min-block-size: var(--control-h); }
+.o03-setup-form select, .o03-setup-form textarea { font: inherit; color: inherit; background: var(--surface-base); border: 1px solid var(--border-input); border-radius: var(--radius-sm); padding: var(--space-12); inline-size: 100%; min-block-size: var(--control-h); }
 .o03-setup-form textarea { min-block-size: 100px; resize: vertical; }
 .o03-setup-form button { justify-self: start; }
 .o03-setup-review { margin-block-start: var(--space-24); }
-.o03-setup-outcome { padding-block: var(--space-16); border-block-start: 1px solid var(--border-row); }
+.o03-setup-outcome { padding-block: var(--space-16); border-block-start: 1px solid var(--border-divider); }

@@ -13,6 +13,8 @@ import { CommandForm, RowNote, blockerLines, plain, useOpen, type Blocker, type 
 import { LicenseLine, Marked, Proposals, keptLicenseText } from "./LiveProposals";
 import { installApplies, lostAny, lostRight } from "./live-rights";
 import { r } from "./rights-copy";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 function Registry({ l, page }: Shared) {
   const w = page.modules.workspace;
@@ -110,8 +112,8 @@ function RuntimeActions({ i, ...shared }: Shared & { i: PluginInstall }) {
       <RowNote l={l} diagnostics={diagnostics(target)} kept={kept} blockers={blockers} focus={focusNote} />
       {(stopUsable || disableUsable) && !open && (
         <div className="live-buttons">
-          {stopUsable && (!open || open === "integrations.plugin_stop") && <button type="button" className="live-secondary" aria-expanded={open === "integrations.plugin_stop"} data-opener={mark("integrations.plugin_stop")} onClick={() => toggle("integrations.plugin_stop")}>{k.stop(l)}</button>}
-          {disableUsable && (!open || open === "integrations.plugin_disable") && <button type="button" className="live-secondary" aria-expanded={open === "integrations.plugin_disable"} data-opener={mark("integrations.plugin_disable")} onClick={() => toggle("integrations.plugin_disable")}>{k.disable(l)}</button>}
+          {stopUsable && (!open || open === "integrations.plugin_stop") && <Button type="button" aria-expanded={open === "integrations.plugin_stop"} data-opener={mark("integrations.plugin_stop")} onClick={() => toggle("integrations.plugin_stop")}>{k.stop(l)}</Button>}
+          {disableUsable && (!open || open === "integrations.plugin_disable") && <Button type="button" aria-expanded={open === "integrations.plugin_disable"} data-opener={mark("integrations.plugin_disable")} onClick={() => toggle("integrations.plugin_disable")}>{k.disable(l)}</Button>}
         </div>
       )}
       {open && target && (
@@ -218,7 +220,7 @@ function Propose({ plugin, ...shared }: Shared & { plugin: string }) {
       {!(open && usable) && notes}
       {usable && !open && (
         <div className="live-buttons">
-          <button type="button" className="live-secondary" aria-expanded={open === "propose"} data-opener={mark("propose")} onClick={() => toggle("propose")}>{k.proposeChange(l, plugin)}</button>
+          <Button type="button" aria-expanded={open === "propose"} data-opener={mark("propose")} onClick={() => toggle("propose")}>{k.proposeChange(l, plugin)}</Button>
         </div>
       )}
       {open && usable && (
@@ -278,7 +280,7 @@ function Installations(shared: Shared) {
             <div className="p02-install-head">
               <span className="p02-install-name">{ltr(plugin)}</span>
               {i ? <span className="p02-install-version"><Known l={l} value={i.version} /></span> : null}
-              {i ? <span className="p02-tag"><Code l={l} value={i.state} say={k.installState} /></span> : page.modules.installations === null ? <span>{k.unknown(l)}</span> : <span>{k.notInstalledPlugin(l)}</span>}
+              {i ? <StatusBadge className="p02-tag"><Code l={l} value={i.state} say={k.installState} /></StatusBadge> : page.modules.installations === null ? <span>{k.unknown(l)}</span> : <span>{k.notInstalledPlugin(l)}</span>}
             </div>
             {i && (
               <>

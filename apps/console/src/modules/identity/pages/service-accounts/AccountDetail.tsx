@@ -19,6 +19,7 @@ import { filterValue } from "./QueryFilters";
 import { Reauthenticate } from "./command-ui";
 import type { AccountAction } from "./AccountActions";
 import { cursorTrail } from "./query-model";
+import { Button } from "../../../../shared/controls/Button";
 
 export function DeclarationHistory({
   l,
@@ -63,8 +64,7 @@ export function DeclarationHistory({
           }}
         />
       </label>
-      <button
-        className="live-secondary"
+      <Button
         type="button"
         onClick={() => {
           setApplied(version);
@@ -73,7 +73,7 @@ export function DeclarationHistory({
         }}
       >
         {t(l, "search")}
-      </button>
+      </Button>
       <ReadBoundary
         l={l}
         read={read.result}
@@ -222,22 +222,20 @@ export function AccountDetailView({
       <p>{t(l, "noGrant")}</p>
       <Reauthenticate l={l} state={eligible.step_up_state} refresh={refresh} />
       <div className="live-buttons">
-        <button type="button" className="live-secondary" onClick={onEdit}>
+        <Button type="button" onClick={onEdit}>
           {t(l, "edit")}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="live-secondary"
           onClick={onCredentials}
         >
           {v.manageCreds(l)}
-        </button>
+        </Button>
         {(["suspend", "reinstate", "retire"] as const).map((action) => (
-          <button
+          <Button
             key={action}
             type="button"
-            className="live-secondary"
-            disabled={
+            blocked={
               !eligible[
                 action === "suspend"
                   ? "can_suspend"
@@ -253,7 +251,7 @@ export function AccountDetailView({
               : action === "reinstate"
                 ? v.reinstateTitle(l)
                 : v.retireTitle(l)}
-          </button>
+          </Button>
         ))}
       </div>
       <DeclarationHistory

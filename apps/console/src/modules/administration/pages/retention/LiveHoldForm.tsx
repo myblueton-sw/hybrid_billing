@@ -7,6 +7,7 @@ import { k } from "./live-copy";
 import { holdMatch, holdValues, partialCounts, runNumber, utf8Bytes, type FieldReaction } from "./live-model";
 import { Code, Rich, holdTextError, href, ltr } from "./live-format";
 import { CommandForm, type Draft, type FieldErrors, type Fields, type Shared } from "./LiveCommand";
+import { Button } from "../../../../shared/controls/Button";
 
 export type OwnerSearch = {
   term: string;
@@ -117,7 +118,7 @@ function OwnerField({ l, id, value, error, set, owners }: { l: Locale; id: strin
       {state === "failed" && (
         <div className="p04-owner-unread" role="alert">
           <p>{k.form.ownerLoginFailed(l)}</p>
-          <button type="button" className="live-secondary" onClick={() => confirm(value)}>{k.form.tryAgain(l)}</button>
+          <Button type="button" onClick={() => confirm(value)}>{k.form.tryAgain(l)}</Button>
         </div>
       )}
       {open && none && <p className="live-empty" role="status">{k.form.ownersEmpty(l)}</p>}
@@ -126,14 +127,14 @@ function OwnerField({ l, id, value, error, set, owners }: { l: Locale; id: strin
         <div className="p04-owner-search">
           <input id={field} type="search" dir="auto" autoComplete="off" value={draft} maxLength={64} aria-invalid={!!shownError || undefined} aria-describedby={described} onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); run(); } }} />
-          <button type="button" className="live-secondary p04-owner-search-button" onClick={run}>{k.form.ownerSearch(l)}</button>
+          <Button type="button" className="p04-owner-search-button" onClick={run}>{k.form.ownerSearch(l)}</Button>
         </div>
       )}
       {open && <p className="p04-small live-quiet p04-owner-status" role="status">{status}</p>}
       {open && owners.status === "failed" && (
         <div className="live-error p04-owners-failed" role="alert">
           <p>{k.form.ownersFailed(l)}{value ? " " + k.form.ownerKept(l) : ""}</p>
-          <button type="button" className="live-secondary" onClick={() => { owners.search(owners.term); go(field); }}>{k.form.tryAgain(l)}</button>
+          <Button type="button" onClick={() => { owners.search(owners.term); go(field); }}>{k.form.tryAgain(l)}</Button>
         </div>
       )}
       {open && owners.status !== "failed" && owners.rows.length > 0 && (

@@ -34,7 +34,7 @@
   margin: 0;
 }
 .o01-newer {
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
   padding-block: var(--space-12);
   margin-block-end: var(--space-16);
   display: flex;
@@ -62,7 +62,7 @@
   grid-template-columns: 44px minmax(0, 1fr) 16ch 28ch;
   align-items: center;
   min-block-size: var(--control-h);
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .o01-toggle,
 .o01-toggle-space {
@@ -198,7 +198,7 @@
 .o01-live .live-table td {
   vertical-align: top;
   padding-block: var(--space-12);
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .o01-live .live-table td .live-open {
   min-block-size: 0;
@@ -245,7 +245,8 @@
 .o01-filters {
 }
 .o01-filters h2 {
-  font-size: var(--font-size-body);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   font-weight: var(--weight-strong);
   margin-block: 0 var(--space-12);
 }
@@ -347,9 +348,9 @@
   min-block-size: var(--control-h);
   padding-block: 0;
   padding-inline: var(--space-12) var(--space-8);
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-input);
   border-radius: var(--radius-sm);
-  background: var(--surface-table-head);
+  background: var(--surface-muted);
   color: var(--text-body);
   font: inherit;
   font-size: var(--text-14);
@@ -360,7 +361,7 @@
 }
 .o01-live .o01-chip:hover,
 .o01-live .o01-chip:active {
-  background: var(--surface-hover);
+  background: var(--surface-active);
 }
 .o01-chip .icon,
 .o01-filters-toggle .icon {
@@ -416,7 +417,6 @@
 }
 .o01-live .o01-more .o01-more-button {
   inline-size: auto;
-  min-block-size: var(--control-h);
 }
 .o01-filtered-empty p {
   margin-block: 0 var(--space-8);
@@ -556,7 +556,7 @@
   background: transparent;
 }
 .o01-live .o01-plan-link:hover {
-  background: var(--surface-hover);
+  background: var(--surface-active);
   color: var(--text-body);
 }
 .o01-live .o01-plan-hint {
@@ -591,7 +591,7 @@
   min-block-size: var(--control-h);
 }
 .o01-draft textarea {
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
 }
 .o01-draft .live-buttons button,
 .o01-draft .live-buttons a,
@@ -613,7 +613,7 @@
   gap: var(--space-4) var(--space-12);
   min-block-size: var(--control-h);
   padding-block: var(--space-4);
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .o01-draft-members li > :first-child,
 .o01-draft-results li > :first-child {
@@ -773,7 +773,7 @@
 }
 .o01-draft-rows li {
   padding-block: var(--space-8);
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .o01-draft-rows li:last-child {
   border-block-end: 0;

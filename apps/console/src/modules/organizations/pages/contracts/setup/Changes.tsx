@@ -16,6 +16,8 @@ import { decideOffer, verifyOffer } from "./change-flow";
 import { ChangeSteps, type ChangeChoice } from "./ChangeWrites";
 import type { StatementStore } from "./ChannelWrites";
 import type { ProtectedStore } from "./RuleWrites";
+import { Button } from "../../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../../shared/controls/StatusBadge";
 
 type Props = { l: Locale; session: Session; contract: string; scope: SetupScope; writes: ProtectedStore | undefined; statements: StatementStore | undefined; settled: number; onSignedOut: () => void };
 const idle = () => () => undefined;
@@ -43,7 +45,7 @@ export function Changes({ l, session, contract, scope, writes, statements, settl
  const turn = (next = false) => { table.current?.focus(); void rows.load(next); };
  const page = state.value;
  return <section className="o03-part" aria-labelledby="o03-part-title" aria-busy={cards.loading || state.loading || undefined}>
-  <div className="o03-docs-heading"><h3 id="o03-part-title" ref={heading} tabIndex={-1}>{partText(l, "changes")}</h3><button type="button" className="live-secondary" disabled={cards.loading || state.loading || sending} onClick={reload}>{text(l, "reload")}</button></div>
+  <div className="o03-docs-heading"><h3 id="o03-part-title" ref={heading} tabIndex={-1}>{partText(l, "changes")}</h3><Button type="button" blocked={cards.loading || state.loading || sending} onClick={reload}>{text(l, "reload")}</Button></div>
   <p>{c(l, "purpose")}</p>
   <PartFeedback l={l} state={cards} />
   {cards.value && <>
@@ -61,7 +63,7 @@ export function Changes({ l, session, contract, scope, writes, statements, settl
      </dl>
      {f.latestScheduled && <p className="live-sub">{c(l, "latestNote")}</p>}
      {f.unownedModule > 0 && <p>{c(l, "blockingUnowned")}</p>}
-     {key === field ? <p className="o03-docs-selected">{c(l, "shown")}</p> : <button type="button" className="live-secondary" aria-label={c(l, "show") + ": " + c(l, key)} onClick={() => { shown.current = true; setField(key); }}>{c(l, "show")}</button>}
+     {key === field ? <p className="o03-docs-selected">{c(l, "shown")}</p> : <Button type="button" aria-label={c(l, "show") + ": " + c(l, key)} onClick={() => { shown.current = true; setField(key); }}>{c(l, "show")}</Button>}
     </li>;
    })}</ul>
   </>}
@@ -75,7 +77,7 @@ export function Changes({ l, session, contract, scope, writes, statements, settl
      <div><dt>{c(l, "showing")}</dt><dd>{page.rows.length}</dd></div>
     </dl>
     {page.rows.length === 0 ? <p className="live-empty">{c(l, "empty")}</p> : <div className="live-table"><table className="o03-part-table o03-changes-table" aria-labelledby="o03-changes-title"><thead><tr>{(["change", "state", "effective", "channel", "action"] as const).map(key => <th key={key} scope="col">{c(l, key)}</th>)}</tr></thead><tbody>{page.rows.map(row => <ChangeRow key={row.change} l={l} row={row} user={writes && statements ? session.user : ""} blocked={blocked} onChoose={mode => choose(row, mode)} />)}</tbody></table></div>}
-    <div className="o03-docs-pages">{state.after && <button type="button" className="live-secondary" disabled={sending} onClick={() => turn()}>{text(l, "first")}</button>}{page.next && <button type="button" className="live-secondary" disabled={sending} onClick={() => turn(true)}>{text(l, "next")}</button>}</div>
+    <div className="o03-docs-pages">{state.after && <Button type="button" blocked={sending} onClick={() => turn()}>{text(l, "first")}</Button>}{page.next && <Button type="button" blocked={sending} onClick={() => turn(true)}>{text(l, "next")}</Button>}</div>
     {writes && statements && <ChangeSteps l={l} session={session} store={writes} statements={statements} field={field} page={page} choice={choice} onChoiceDone={() => setChoice(undefined)} onSettled={reload} />}
    </>}
   </div>
@@ -95,8 +97,8 @@ function ChangeRow({ l, row: r, user, blocked, onChoose }: { l: Locale; row: Pro
  return <tr>
   <td data-label={c(l, "change")}>{c(l, r.provenance as ChangeWord)}<span className="live-sub">{c(l, "instruction")}: {c(l, r.instruction_kind as ChangeWord)}</span><details><summary>{text(l, "details")}</summary><p className="live-mono">{ltr(r.change)}</p><p className="live-mono">{ltr(r.digest)}</p></details></td>
   <td data-label={c(l, "state")}>
-   {r.phase !== "recorded" && layer("phase", <span className="o03-tag">{c(l, r.phase as ChangeWord)}</span>)}
-   {r.state && layer("recordedState", <span className="o03-tag">{c(l, r.state as ChangeWord)}</span>)}
+   {r.phase !== "recorded" && layer("phase", <StatusBadge className="o03-tag">{c(l, r.phase as ChangeWord)}</StatusBadge>)}
+   {r.state && layer("recordedState", <StatusBadge className="o03-tag">{c(l, r.state as ChangeWord)}</StatusBadge>)}
    {layer("observed", c(l, r.observation as ChangeWord))}
    {r.pending_verifier && layer("pinnedVerifier", ltr(r.pending_verifier))}
    {r.pending_decision_actor && layer("pinnedDecider", ltr(r.pending_decision_actor))}
@@ -108,8 +110,8 @@ function ChangeRow({ l, row: r, user, blocked, onChoose }: { l: Locale; row: Pro
   </td>
   <td data-label={c(l, "effective")}>{stamp(l, r.effective)}</td>
   <td data-label={c(l, "channel")}>{ltr(r.channel)}</td>
-  <td data-label={c(l, "action")}>{verify === "offer" ? <button type="button" className="live-secondary" disabled={blocked} aria-describedby={described} aria-label={c(l, "actVerify") + ": " + r.change} onClick={() => onChoose("verify")}>{c(l, "actVerifyShort")}</button>
-   : decide === "offer" ? <button type="button" className="live-secondary" disabled={blocked} aria-describedby={described} aria-label={c(l, "actDecide") + ": " + r.change} onClick={() => onChoose("decide")}>{c(l, "actDecideShort")}</button>
+  <td data-label={c(l, "action")}>{verify === "offer" ? <Button type="button" blocked={blocked} aria-describedby={described} aria-label={c(l, "actVerify") + ": " + r.change} onClick={() => onChoose("verify")}>{c(l, "actVerifyShort")}</Button>
+   : decide === "offer" ? <Button type="button" blocked={blocked} aria-describedby={described} aria-label={c(l, "actDecide") + ": " + r.change} onClick={() => onChoose("decide")}>{c(l, "actDecideShort")}</Button>
    : verify === "own" || decide === "requester" ? c(l, "ownRequest") : decide === "verifier" ? c(l, "ownVerify") : decide === "decided" ? c(l, "ownDecision") : null}</td>
  </tr>;
 }

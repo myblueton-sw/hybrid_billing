@@ -14,6 +14,7 @@ import { Facts, bdi, usePanelHeading } from "./query-ui";
 import { BoundedReason, Reauthenticate, usePresent } from "./command-ui";
 import type { Recovery } from "./recovery-context";
 import { rotationEnd, utcTime, wholeDays, wholeMinutes } from "./live-model";
+import { Button } from "../../../../shared/controls/Button";
 
 function Marked({ text }: { text: string }) {
   return <>{text.split(/(\u2068[^\u2069]*\u2069)/).map((part, i) => part.startsWith("\u2068") ? <bdi key={i} dir="ltr" className="live-mono live-nowrap">{part.slice(1, -1)}</bdi> : part)}</>;
@@ -84,8 +85,8 @@ export function RotateControl({ l, api, recovery, detail, user, refresh, show, c
         ]} />
         <p className="live-note">{r.once(l, lim.secret_pickup_minutes)}</p>
         <div className="live-buttons">
-          <button className="live-primary" type="button" onClick={() => show(service)}>{v.showSecret(l)}</button>
-          <button className="live-secondary" type="button" onClick={cancel}>{v.close(l)}</button>
+          <Button variant="primary" type="button" onClick={() => show(service)}>{v.showSecret(l)}</Button>
+          <Button type="button" onClick={cancel}>{v.close(l)}</Button>
         </div>
       </section>
     );
@@ -94,7 +95,7 @@ export function RotateControl({ l, api, recovery, detail, user, refresh, show, c
       <section className="live-step" aria-labelledby="svc-rotate-title">
         <h2 id="svc-rotate-title" tabIndex={-1} ref={heading}>{r.title(l)}</h2>
         <p className="live-impact">{v.attemptsDiscardNote(l)}</p>
-        <div className="live-buttons"><button type="button" className="live-secondary" onClick={cancel}>{r.cancel(l)}</button></div>
+        <div className="live-buttons"><Button type="button" onClick={cancel}>{r.cancel(l)}</Button></div>
       </section>
     );
   return (
@@ -154,14 +155,14 @@ export function RotateControl({ l, api, recovery, detail, user, refresh, show, c
           outcome={entry?.phase === "unknown" || entry?.phase === "lapsed" || refusal?.retry ? "unknown" : "refused"} />
       )}
       <div className="live-buttons">
-        <button className="live-primary" type="submit" disabled={entry ? entry.phase !== "unknown" : !allowed}>
+        <Button variant="primary" type="submit" blocked={entry ? entry.phase !== "unknown" : !allowed}>
           {entry?.phase === "unknown" ? c.tryAgain(l) : reviewing ? r.title(l) : r.review(l)}
-        </button>
-        {reviewing && !entry && <button className="live-secondary" type="button" onClick={() => setReviewing(false)}>{r.edit(l)}</button>}
+        </Button>
+        {reviewing && !entry && <Button type="button" onClick={() => setReviewing(false)}>{r.edit(l)}</Button>}
         {entry && entry.phase !== "sending" && entry.phase !== "issued" && (
-          <button className="live-secondary" type="button" onClick={() => issues.discard(user, service)}>{v.discardAttempt(l)}</button>
+          <Button type="button" onClick={() => issues.discard(user, service)}>{v.discardAttempt(l)}</Button>
         )}
-        {!entry && <button className="service-button-link" type="button" onClick={cancel}>{r.cancel(l)}</button>}
+        {!entry && <Button type="button" onClick={cancel}>{r.cancel(l)}</Button>}
       </div>
     </form>
   );

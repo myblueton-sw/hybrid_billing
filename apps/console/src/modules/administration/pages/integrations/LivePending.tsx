@@ -5,6 +5,8 @@ import { CommandForm, RowNote, useOpen, type Shared } from "./LiveCommand";
 import { lostRight, ownPendingFor, pendingCommand } from "./live-rights";
 import { pendingNow, refusedNow } from "./live-model";
 import { r } from "./rights-copy";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 function Item({ p, ...shared }: Shared & { p: OwnPending }) {
   const { l } = shared;
@@ -17,19 +19,19 @@ function Item({ p, ...shared }: Shared & { p: OwnPending }) {
   return (
     <li className="p02-proposal" id={"p02-own-" + p.id}>
       <div className="p02-meta">
-        <p>{kind} · <bdi className="live-mono">{p.id}</bdi> <span className="p02-tag">{r.pendingTag(l)}</span></p>
+        <p>{kind} · <bdi className="live-mono">{p.id}</bdi> <StatusBadge className="p02-tag">{r.pendingTag(l)}</StatusBadge></p>
       </div>
       <div className="p02-body">
         <p>{r.forTarget(l)} {ltr(p.object || p.target)}</p>
         <RowNote l={l} diagnostics={diagnostics(p.target)} kept={kept} blockers={[]} focus={focusNote} />
         {usable && !open && (
           <div className="live-buttons">
-            <button
-              type="button" className="live-secondary" aria-expanded={false} aria-label={r.withdrawName(l, kind, p.id)}
+            <Button
+              type="button" aria-expanded={false} aria-label={r.withdrawName(l, kind, p.id)}
               data-opener={mark("withdraw")} onClick={() => toggle("withdraw")}
             >
               {k.withdraw(l)}
-            </button>
+            </Button>
           </div>
         )}
         {open && (

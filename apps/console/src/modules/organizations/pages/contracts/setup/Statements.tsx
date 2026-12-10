@@ -18,6 +18,8 @@ import type { StatementStore } from "./ChannelWrites";
 import type { ProtectedStore } from "./RuleWrites";
 import { codeOf } from "./StepResults";
 import { stepText as t } from "./step-copy";
+import { Button } from "../../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../../shared/controls/StatusBadge";
 
 type Props = { l: Locale; session: Session; contract: string; scope: SetupScope; writes: ProtectedStore | undefined; statements: StatementStore | undefined; settled: number; onSignedOut: () => void };
 const idle = () => () => undefined;
@@ -48,7 +50,7 @@ export function Statements({ l, session, contract, scope, writes, statements, se
  };
  const page = state.value;
  return <section className="o03-part" aria-labelledby="o03-part-title" aria-busy={state.loading || undefined}>
-  <div className="o03-docs-heading"><h3 id="o03-part-title" ref={heading} tabIndex={-1}>{partText(l, "statements")}</h3><button type="button" className="live-secondary" disabled={state.loading || samples.loading || sending} onClick={() => load()}>{text(l, "reload")}</button></div>
+  <div className="o03-docs-heading"><h3 id="o03-part-title" ref={heading} tabIndex={-1}>{partText(l, "statements")}</h3><Button type="button" blocked={state.loading || samples.loading || sending} onClick={() => load()}>{text(l, "reload")}</Button></div>
   <p>{c(l, "purpose")}</p>
   <p className="live-sub">{c(l, "assurance")}</p>
   <PartFeedback l={l} state={state} />
@@ -60,7 +62,7 @@ export function Statements({ l, session, contract, scope, writes, statements, se
     <div><dt>{c(l, "showing")}</dt><dd>{page.rows.length}</dd></div>
    </dl>
    {page.rows.length === 0 ? <p className="live-empty">{c(l, "empty")}</p> : <div className="live-table"><table className="o03-part-table o03-statements-table"><thead><tr>{(["step", "state", "names", "author", "recorded", "action"] as const).map(key => <th key={key} scope="col">{c(l, key)}</th>)}</tr></thead><tbody>{page.rows.map(row => <StatementRow key={row.attestation} l={l} row={row} own={!!statements && row.actor === session.user && row.state === "unconsumed"} blocked={blocked} onWithdraw={() => { setError(""); setChosen(row); }} />)}</tbody></table></div>}
-   <div className="o03-docs-pages">{state.after && <button type="button" className="live-secondary" disabled={sending} onClick={() => load()}>{text(l, "first")}</button>}{page.next && <button type="button" className="live-secondary" disabled={sending} onClick={() => load(true)}>{text(l, "next")}</button>}</div>
+   <div className="o03-docs-pages">{state.after && <Button type="button" blocked={sending} onClick={() => load()}>{text(l, "first")}</Button>}{page.next && <Button type="button" blocked={sending} onClick={() => load(true)}>{text(l, "next")}</Button>}</div>
    {statements && <div className="o03-part-sub o03-steps">
     <h4 id="o03-statement-steps" ref={steps} tabIndex={-1}>{t(l, "actions")}</h4>
     <p className="live-sub">{c(l, "ownOnly")} {t(l, "permissionNote")}</p>
@@ -71,7 +73,7 @@ export function Statements({ l, session, contract, scope, writes, statements, se
      <p className="o03-statement" dir="auto">{chosen.statement}</p>
      <p><strong>{c(l, "noticeWithdraw")}</strong></p>
      <p className="live-sub">{t(l, "reviewNote")}</p>
-     <div className="o03-docs-pages"><button type="button" className="live-primary" disabled={blocked} aria-describedby={blocked ? "o03-statement-blocked" : undefined} onClick={() => void withdraw()}>{c(l, "actWithdraw")}</button><button type="button" className="live-secondary" onClick={() => { setChosen(undefined); heading.current?.focus(); }}>{t(l, "cancel")}</button></div>
+     <div className="o03-docs-pages"><Button type="button" variant="primary" blocked={blocked} aria-describedby={blocked ? "o03-statement-blocked" : undefined} onClick={() => void withdraw()}>{c(l, "actWithdraw")}</Button><Button type="button" onClick={() => { setChosen(undefined); heading.current?.focus(); }}>{t(l, "cancel")}</Button></div>
     </div>}
    </div>}
   </>}
@@ -88,10 +90,10 @@ function StatementRow({ l, row: r, own, blocked, onWithdraw }: { l: Locale; row:
  const kind = r.purpose.startsWith("channel_") ? "channel" : "change";
  return <tr>
   <td data-label={c(l, "step")}>{c(l, r.purpose as StatementWord)}<details><summary>{c(l, "text")}</summary><p className="o03-statement" dir="auto">{r.statement}</p><p className="live-sub">{c(l, "locator")}: {r.locator ? <bdi>{r.locator}</bdi> : c(l, "noLocator")}</p><p className="live-mono">{ltr(r.attestation)}</p></details></td>
-  <td data-label={c(l, "state")}>{r.state === "consumed" ? <span className="o03-tag">{c(l, "consumed")}</span> : c(l, r.state as StatementWord)}</td>
+  <td data-label={c(l, "state")}>{r.state === "consumed" ? <StatusBadge className="o03-tag">{c(l, "consumed")}</StatusBadge> : c(l, r.state as StatementWord)}</td>
   <td data-label={c(l, "names")}>{c(l, kind)}<span className="live-sub">{ltr(r.target)}</span></td>
   <td data-label={c(l, "author")}>{ltr(r.actor)}</td>
   <td data-label={c(l, "recorded")}>{stamp(l, r.recorded_at)}</td>
-  <td data-label={c(l, "action")}>{own ? <button type="button" className="live-secondary" disabled={blocked} aria-describedby={blocked ? "o03-statement-blocked" : undefined} aria-label={c(l, "actWithdraw") + ": " + r.attestation} onClick={onWithdraw}>{c(l, "actWithdraw")}</button> : null}</td>
+  <td data-label={c(l, "action")}>{own ? <Button type="button" blocked={blocked} aria-describedby={blocked ? "o03-statement-blocked" : undefined} aria-label={c(l, "actWithdraw") + ": " + r.attestation} onClick={onWithdraw}>{c(l, "actWithdraw")}</Button> : null}</td>
  </tr>;
 }

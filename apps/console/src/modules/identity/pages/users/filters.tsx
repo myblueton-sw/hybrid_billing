@@ -10,6 +10,7 @@ import { p } from "./period-copy";
 import { fc, type AuthMethods } from "./filter-copy";
 import { appliedKeys, choices, cursorUser, validSearch, type FilterKey, type UserFilters } from "./filter-model";
 import { fill } from "./Stamp";
+import { Button } from "../../../../shared/controls/Button";
 
 export function optionName(l: Locale, key: FilterKey, value: string, days: number): string {
   if (key === "st") return accountName(l, value);
@@ -59,7 +60,7 @@ function SearchForm({ l, value, onSearch }: { l: Locale; value: string; onSearch
       <div className="m01-search-row">
         <input id="m01-q" type="search" dir="auto" autoComplete="off" value={draft} aria-invalid={error || undefined} aria-describedby={error ? "m01-q-error" : undefined}
           onChange={(e) => setDraft(e.target.value)} />
-        <button type="submit" className="live-secondary">{fc.searchButton(l)}</button>
+        <Button type="submit">{fc.searchButton(l)}</Button>
       </div>
     </form>
   );
@@ -99,7 +100,7 @@ export function Chips({ l, view, filters, days, onRemove, onClearAll }: {
             </li>
           );
         })}
-        {keys.length > 0 && <li className="m01-clear-li"><button type="button" id="m01-clear-all" className="service-button-link m01-clear-all" onClick={onClearAll}>{fc.clearAll(l)}</button></li>}
+        {keys.length > 0 && <li className="m01-clear-li"><Button type="button" id="m01-clear-all" className="m01-clear-all" onClick={onClearAll}>{fc.clearAll(l)}</Button></li>}
       </ul>
     </div>
   );
@@ -156,7 +157,7 @@ export function PagingArea({ l, next, nextLogin, stopped, checked = 0, paging, c
       {changed && (
         <div className="m01-listnote" role="status">
           <p>{fc.changed(l).map((s, i) => <span key={i} className={i === 0 ? "live-strong" : undefined}>{i ? " " : ""}{s}</span>)}</p>
-          <button type="button" className="live-secondary m01-more-button" onClick={onReload}>{w.reload(l)}</button>
+          <Button type="button" className="m01-more-button" onClick={onReload}>{w.reload(l)}</Button>
         </div>
       )}
       {paging === "restart" ? (
@@ -164,15 +165,15 @@ export function PagingArea({ l, next, nextLogin, stopped, checked = 0, paging, c
       ) : paging === "failed" ? (
         <div className="m01-more" role="alert">
           <p>{fc.nextFailed(l)}</p>
-          <button type="button" className="live-secondary m01-more-button" onClick={onMore}>{c.tryAgain(l)}</button>
+          <Button type="button" className="m01-more-button" onClick={onMore}>{c.tryAgain(l)}</Button>
         </div>
       ) : next ? (
         <div className="m01-more">
           {stopped && <p role="status"><SearchedUpTo l={l} next={next} login={nextLogin} /></p>}
           {stopped && <ScanRange l={l} checked={checked} />}
-          <button type="button" className="live-secondary m01-more-button live-more" aria-disabled={busy || undefined} onClick={press}>
+          <Button type="button" className="m01-more-button live-more" blocked={busy} onClick={press}>
             {busy ? fc.loadingMore(l) : stopped ? fc.continueSearching(l) : w.more(l)}
-          </button>
+          </Button>
           {compact && <span className="live-meta m01-more-count">{count}</span>}
         </div>
       ) : null}

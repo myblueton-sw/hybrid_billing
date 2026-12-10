@@ -45,6 +45,7 @@ import "../users/live.css";
 import "../../screen-ui/console-stack.css";
 import "../../../../shared/list/list-pattern.css";
 import "./service-accounts.css";
+import { Button } from "../../../../shared/controls/Button";
 export { Reveal } from "./Reveal";
 
 export type LiveProps = {
@@ -117,13 +118,12 @@ function RecoveredServices({
       <section className="live-unavailable">
         <h2>{view === "usage" ? v.usageTitle(l) : v.transferTitle(l)}</h2>
         <p>{view === "usage" ? v.usageBody(l) : v.transferBody(l)}</p>
-        <button
+        <Button
           type="button"
-          className="live-secondary"
           onClick={() => onView("accounts")}
         >
           {v.goAccounts(l)}
-        </button>
+        </Button>
       </section>
     );
   const remember = () => {
@@ -347,9 +347,9 @@ function AccountWorkspace({
     return (
       <section>
         <p role="alert">{t(l, "invalidQuery")}</p>
-        <button className="live-secondary" type="button" onClick={reset}>
+        <Button type="button" onClick={reset}>
           {t(l, "reset")}
-        </button>
+        </Button>
       </section>
     );
   let panel: ReactNode = null;
@@ -437,17 +437,17 @@ function AccountWorkspace({
           {v.listTitle(l)}
         </h2>
         <div className="live-tools">
-          <button
-            className="live-primary"
+          <Button
+            variant="primary"
             type="button"
             data-svc-create
             onClick={() => setCreate(true)}
           >
             {v.createTitle(l)}
-          </button>
-          <button className="live-secondary" type="button" onClick={refresh}>
+          </Button>
+          <Button type="button" onClick={refresh}>
             {w.reload(l)}
-          </button>
+          </Button>
         </div>
       </div>
       {read.result.state === "ready" && (
@@ -521,8 +521,7 @@ function AccountWorkspace({
         </div>
         {panel && (
           <aside className="live-panel">
-            <button
-              className="live-secondary"
+            <Button
               type="button"
               onClick={() => {
                 setRestore({ id: selected, query: key, create });
@@ -531,7 +530,7 @@ function AccountWorkspace({
               }}
             >
               {v.close(l)}
-            </button>
+            </Button>
             {panel}
           </aside>
         )}
@@ -582,16 +581,15 @@ function AccountTable({
               <td>{bdi(row.owner_login || row.owner)}</td>
               <td>{filterValue(l, row.state)}</td>
               <td>
-                <button
+                <Button
                   type="button"
-                  className="live-secondary"
                   data-service={row.id}
                   aria-pressed={selected === row.id}
                   onClick={() => select(row.id)}
                 >
                   {t(l, "select")}
                   <span className="visually-hidden"> {row.id}</span>
-                </button>
+                </Button>
               </td>
             </tr>
           ))}
@@ -648,13 +646,12 @@ function CredentialWorkspace({
     return (
       <section>
         <p role="alert">{t(l, "invalidQuery")}</p>
-        <button
-          className="live-secondary"
+        <Button
           type="button"
           onClick={() => onParams(clearOwned(params, "credentials"), true)}
         >
           {t(l, "reset")}
-        </button>
+        </Button>
       </section>
     );
   return (
@@ -664,9 +661,9 @@ function CredentialWorkspace({
           {v.credTitle(l)}
         </h2>
         <div className="live-tools">
-          <button type="button" className="live-secondary" onClick={refresh}>
+          <Button type="button" onClick={refresh}>
             {w.reload(l)}
-          </button>
+          </Button>
         </div>
       </div>
       <p className="live-meta">{t(l, "noGrant")}</p>
@@ -754,22 +751,21 @@ function CredentialWorkspace({
                 refresh={known.reload}
               />
               <div className="live-buttons">
-                <button
+                <Button
                   type="button"
-                  className="live-secondary live-rotate"
-                  disabled={!detail.eligibility.can_rotate}
+                  className="live-rotate"
+                  blocked={!detail.eligibility.can_rotate}
                   onClick={() => onParams({ svc_c_rotate: detail.row.id }, true)}
                 >
                   {r.rotate(l)}
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
-                  className="live-secondary"
-                  disabled={!detail.eligibility.can_revoke}
+                  blocked={!detail.eligibility.can_revoke}
                   onClick={() => revoke(detail.row.id, detail.row.service)}
                 >
                   {v.revoke(l)}
-                </button>
+                </Button>
               </div>
               {rotate === detail.row.id && (
                 <RotateControl
@@ -892,15 +888,14 @@ function CredentialTable({
                 <CredentialPeriod l={l} row={row} />
               </td>
               <td>
-                <button
+                <Button
                   type="button"
-                  className="live-secondary"
                   aria-pressed={selected === row.id}
                   onClick={() => select(row.id)}
                 >
                   {t(l, "select")}
                   <span className="visually-hidden"> {row.id}</span>
-                </button>
+                </Button>
               </td>
             </tr>
           ))}
@@ -972,13 +967,12 @@ function PendingCollection({
                       t(l, "unavailable")
                     )}
                   </span>{" "}
-                  <button
-                    className="live-secondary"
+                  <Button
                     type="button"
                     onClick={() => select(row)}
                   >
                     {v.revoke(l)}
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>}
@@ -1123,16 +1117,14 @@ function RecoveryRegion({
             <div className="live-buttons">
               {entry.phase === "unknown" && (
                 <>
-                  <button
+                  <Button
                     type="button"
-                    className="live-secondary"
                     onClick={() => (entry.rotate ? rotation(entry.rotate.credential) : issue(entry.service))}
                   >
                     {entry.rotate ? r.open(l) : v.openIssue(l)}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className="live-secondary"
                     onClick={() =>
                       issues.submit(
                         user,
@@ -1145,21 +1137,20 @@ function RecoveryRegion({
                     }
                   >
                     {t(l, "retryOriginal")}
-                  </button>
+                  </Button>
                 </>
               )}
               {entry.phase === "issued" && (
                 <>
-                  <button
+                  <Button
                     type="button"
-                    className="live-primary"
+                    variant="primary"
                     onClick={() => show(entry.service)}
                   >
                     {v.showSecret(l)}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className="live-secondary"
                     onClick={() =>
                       revoke(
                         entry.issued!.credential,
@@ -1169,17 +1160,16 @@ function RecoveryRegion({
                     }
                   >
                     {v.revoke(l)}
-                  </button>
+                  </Button>
                 </>
               )}
               {(entry.phase === "unknown" || entry.phase === "lapsed") && (
-                <button
+                <Button
                   type="button"
-                  className="live-secondary"
                   onClick={() => issues.discard(user, entry.service)}
                 >
                   {v.discardAttempt(l)}
-                </button>
+                </Button>
               )}
             </div>
           </li>
@@ -1193,9 +1183,8 @@ function RecoveryRegion({
             {marks.map((mark) => (
               <li key={mark.credential}>
                 {bdi(mark.credential)} · {bdi(mark.service)}{" "}
-                <button
+                <Button
                   type="button"
-                  className="live-secondary"
                   onClick={() =>
                     revoke(
                       mark.credential,
@@ -1205,14 +1194,13 @@ function RecoveryRegion({
                   }
                 >
                   {v.revoke(l)}
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
-                  className="live-secondary"
                   onClick={() => issues.unmark(user, mark.credential)}
                 >
                   {v.dismiss(l)}
-                </button>
+                </Button>
               </li>
             ))}
           </ul>

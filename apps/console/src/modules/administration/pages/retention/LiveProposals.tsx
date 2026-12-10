@@ -12,6 +12,8 @@ import {
 } from "./live-model";
 import { Code, Free, HoldFacts, Rich, Stamp, Template, Who, fsi, holdContext, href, ltr, stamp } from "./live-format";
 import { CommandForm, RowNote, line, useOpen, type Blocker, type Shared } from "./LiveCommand";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 const num = (l: Locale, n: number | null): ReactNode => (n === null ? k.unknown(l) : <bdi dir="ltr">{n}</bdi>);
 
@@ -168,7 +170,7 @@ function Row({ p, ...shared }: Shared & { p: Proposal }) {
     <li className={"p04-proposal" + (current ? " live-selected" : "")} data-note={target || undefined} id={p.number === null ? undefined : "p04-proposal-" + p.number} aria-current={current || undefined}>
       <div className="p04-meta">
         <p className="p04-num p04-strong">{k.proposalN(l, n)}</p>
-        <p><span className="p04-tag"><Code l={l} value={p.state} say={k.proposalState} /></span></p>
+        <p><StatusBadge className="p04-tag"><Code l={l} value={p.state} say={k.proposalState} /></StatusBadge></p>
         <p className="p04-small"><Rich text={k.proposedBy(l, actor(p.proposer) || k.unknown(l))} /></p>
         <p className="p04-small live-quiet">{k.created(l, stamp(l, p.created_at))}</p>
       </div>
@@ -208,10 +210,10 @@ function Row({ p, ...shared }: Shared & { p: Proposal }) {
             {(approveUsable || withdrawUsable) && !open && (
               <div className="live-buttons">
                 {approveUsable && (
-                  <button type="button" className="live-primary" aria-expanded={false} data-opener={mark("retention.approve")} onClick={() => toggle("retention.approve")}>{k.approve(l)}</button>
+                  <Button type="button" variant="primary" aria-expanded={false} data-opener={mark("retention.approve")} onClick={() => toggle("retention.approve")}>{k.approve(l)}</Button>
                 )}
                 {withdrawUsable && (
-                  <button type="button" className="live-secondary" aria-expanded={false} data-opener={mark("retention.withdraw")} onClick={() => toggle("retention.withdraw")}>{k.withdraw(l)}</button>
+                  <Button type="button" aria-expanded={false} data-opener={mark("retention.withdraw")} onClick={() => toggle("retention.withdraw")}>{k.withdraw(l)}</Button>
                 )}
               </div>
             )}

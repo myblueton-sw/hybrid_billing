@@ -8,6 +8,7 @@ import type {
   AccountQuery,
   CredentialQuery,
 } from "../../../../service/service-query-types";
+import { Button } from "../../../../shared/controls/Button";
 
 type Change = (extra: Record<string, string | null>, push?: boolean) => void;
 const labels: Record<string, QueryTerm> = {
@@ -116,15 +117,15 @@ export function QueryFilters({
         <h3 id={id + "-title"} className="list-filters-title" tabIndex={-1}>
           {lc.filters(l)}
         </h3>
-        <button
+        <Button
           type="button"
-          className="live-secondary list-filters-toggle"
+          className="list-filters-toggle"
           aria-expanded={open}
           aria-controls={id + "-form"}
           onClick={() => setOpen(!open)}
         >
           {lc.toggle(l, chips.length)}
-        </button>
+        </Button>
         <form id={id + "-form"} className="list-filter-form" onSubmit={submit} noValidate>
           <div className="list-filter-grid">
             {fields.map((key) => (
@@ -159,12 +160,12 @@ export function QueryFilters({
             ))}
           </div>
           <div className="live-buttons">
-            <button className="live-secondary" type="submit">
+            <Button type="submit">
               {t(l, "apply")}
-            </button>
-            <button className="live-secondary" type="button" onClick={clear}>
+            </Button>
+            <Button type="button" onClick={clear}>
               {t(l, "reset")}
-            </button>
+            </Button>
           </div>
         </form>
       </section>

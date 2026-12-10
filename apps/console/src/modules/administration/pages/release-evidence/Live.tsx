@@ -29,6 +29,7 @@ import "../../../../shared/domain-screen-ui/work/screen.css";
 import "../../../identity/pages/users/live.css";
 import "../../console-stack.css";
 import "./live.css";
+import { Button } from "../../../../shared/controls/Button";
 
 type Props = {
   locale: Locale;
@@ -383,7 +384,7 @@ export default function LiveReleaseEvidence({ locale: l, view: rawView, params, 
           </>
         )}
       </dl>
-      <button type="button" className="live-secondary p05-reload" onClick={() => refresh()}>{k.reload(l)}</button>
+      <Button type="button" className="p05-reload" onClick={() => refresh()}>{k.reload(l)}</Button>
     </div>
   );
 
@@ -409,7 +410,7 @@ export default function LiveReleaseEvidence({ locale: l, view: rawView, params, 
           <h2>{k.sessionEnded(l)}</h2>
           {failure && <ErrorDiagnostics l={l} error={failure.error} />}
           <CommandDiagnostics l={l} detail={terminalDetail ?? detail} />
-          <button type="button" className="live-secondary" onClick={() => { forget(); onSignOut(); }}>{k.signInAgain(l)}</button>
+          <Button type="button" onClick={() => { forget(); onSignOut(); }}>{k.signInAgain(l)}</Button>
         </div>
       </div>
     );
@@ -457,7 +458,7 @@ export default function LiveReleaseEvidence({ locale: l, view: rawView, params, 
           {lines.text && <p>{lines.text}</p>}
           <p>{k.failedSpec(l)}</p>
           <ErrorDetail l={l} code={lines.code} request={failure.error instanceof AdminError ? failure.error.request : ""} client={failure.request} next={lines.next} />
-          <button type="button" className="live-secondary" onClick={() => refresh(true)}>{sc.tryAgain(l)}</button>
+          <Button type="button" onClick={() => refresh(true)}>{sc.tryAgain(l)}</Button>
         </div>
       )}
       {status === "error" && page && <p id="p05-stale" className="live-note-rule" role="status">{diagnosticCopy.stale(l)}</p>}
@@ -466,7 +467,7 @@ export default function LiveReleaseEvidence({ locale: l, view: rawView, params, 
           {gone.map((g) => (
             <div key={g.command + g.target} className="p05-vanished-item">
               <p>{k.vanished(l)} {ltr(isProposalCommand(g.command) && g.context.proposal ? "#" + g.context.proposal : g.target)}</p>
-              <button type="button" className="live-secondary" onClick={() => { drop(g.command, g.target); setTick((x) => x + 1); }}>{k.dismiss(l)}</button>
+              <Button type="button" onClick={() => { drop(g.command, g.target); setTick((x) => x + 1); }}>{k.dismiss(l)}</Button>
             </div>
           ))}
         </div>

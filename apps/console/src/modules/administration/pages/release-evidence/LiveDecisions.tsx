@@ -13,6 +13,8 @@ import { Absent, Code, Fixed, Free, State, Label, MoreLine, Stamp, Template, Une
 import { CommandForm, RowNote, line, useOpen, type Blocker, type Shared } from "./LiveCommand";
 import { RetireImpact, StateText, blockingUntested } from "./LiveRequirements";
 import { ProfileFacts, ProfileImpact, profileContext } from "./LiveLoad";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 type Decision = "release_evidence.approve" | "release_evidence.withdraw";
 
@@ -84,7 +86,7 @@ function ApproveFacts({ l, page, p, ctx }: { l: Locale; page: EvidencePage; p: P
               <dt>{f.factRequirement(l)}</dt>
               <dd>
                 <Label value={ctx.label} />{" "}
-                {ctx.common === "1" && <span className="p05-tag">{k.common(l)}</span>} {ctx.blocking === "1" && <span className="p05-tag">{k.blocking(l)}</span>}
+                {ctx.common === "1" && <StatusBadge className="p05-tag">{k.common(l)}</StatusBadge>} {ctx.blocking === "1" && <StatusBadge className="p05-tag">{k.blocking(l)}</StatusBadge>}
                 <span className="p05-line"><StateText l={l} state={ctx.state || null} candidate={page.candidate} sample={sample} /></span>
               </dd>
             </div>
@@ -111,7 +113,7 @@ function ApproveImpact({ l, page, ctx }: { l: Locale; page: EvidencePage; ctx: R
 
 function StateTag({ l, p }: { l: Locale; p: Proposal }) {
   if (proposalUnexpected(p)) return <Unexpected l={l} code="proposal.state" />;
-  if (p.state === "pending") return <span className="p05-tag">{k.proposalState(l, "pending")}</span>;
+  if (p.state === "pending") return <StatusBadge className="p05-tag">{k.proposalState(l, "pending")}</StatusBadge>;
   return <State l={l} value={p.state} table={proposalStateWords} say={k.proposalState} locator="proposal.state" />;
 }
 
@@ -156,7 +158,7 @@ function Row({ p, ...shared }: Shared & { p: Proposal }) {
     <li className={"p05-proposal" + (current ? " live-selected" : "")} data-note={target || undefined} id={key ? rowId("proposal", key) : undefined} aria-current={current || undefined}>
       <div className="p05-meta">
         <p className="p05-small p05-muted"><Code l={l} value={p.module} table={moduleWords} say={k.module} /></p>
-        <h4 className="p05-proposal-n">{ltr(k.proposalN(l, n))}{current && <span className="p05-tag p05-selected-tag" aria-hidden="true">{k.selected(l)}</span>}</h4>
+        <h4 className="p05-proposal-n">{ltr(k.proposalN(l, n))}{current && <span aria-hidden="true"><StatusBadge className="p05-tag p05-selected-tag">{k.selected(l)}</StatusBadge></span>}</h4>
         <p className="p05-small"><Code l={l} value={p.module + ":" + p.kind} table={kindWords} say={k.kind} /></p>
         <div className="p05-state"><StateTag l={l} p={p} /></div>
         <p className="p05-small"><Template text={k.proposedBy(l)} slots={{ who: <Who l={l} p={p.proposer} /> }} /></p>
@@ -182,8 +184,8 @@ function Row({ p, ...shared }: Shared & { p: Proposal }) {
             <RowNote l={l} diagnostics={diagnostics(target)} kept={kept} blockers={blockers} focus={focusNote} state={state} pending={(approvePending || withdrawPending) && !open ? f.pendingAttempt(l) : ""} />
             {(canApprove || canWithdraw) && !open && (
               <div className="live-buttons">
-                {canApprove && <button type="button" className="live-secondary" aria-expanded={false} data-opener={mark("release_evidence.approve")} onClick={() => toggle("release_evidence.approve")}>{k.approve(l)}</button>}
-                {canWithdraw && <button type="button" className="live-secondary" aria-expanded={false} data-opener={mark("release_evidence.withdraw")} onClick={() => toggle("release_evidence.withdraw")}>{k.withdraw(l)}</button>}
+                {canApprove && <Button type="button" aria-expanded={false} data-opener={mark("release_evidence.approve")} onClick={() => toggle("release_evidence.approve")}>{k.approve(l)}</Button>}
+                {canWithdraw && <Button type="button" aria-expanded={false} data-opener={mark("release_evidence.withdraw")} onClick={() => toggle("release_evidence.withdraw")}>{k.withdraw(l)}</Button>}
               </div>
             )}
             {open === "release_evidence.approve" && canApprove && (

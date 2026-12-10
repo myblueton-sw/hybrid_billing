@@ -6,6 +6,7 @@ import { c as sc } from "../../../../service/copy";
 import { f, k } from "./live-copy";
 import { noReplacement, replacementOptions, replacementProblem, replacementChoices, requirementByTarget, retireValues, textProblem, utf8Bytes } from "./live-model";
 import type { FieldErrors, Fields } from "./LiveCommand";
+import { Button } from "../../../../shared/controls/Button";
 
 export function retireTextError(l: Locale, v: string): string {
   const p = textProblem(v);
@@ -105,12 +106,12 @@ function ReplacementFinder({ l, id, r, find }: { l: Locale; id: string; r: Requi
       <div className="p05-replacement-search">
         <input id={input} type="search" dir="auto" autoComplete="off" maxLength={64} value={draft} aria-describedby={id + "-replacement-status"} onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); run(); } }} />
-        <button type="button" className="live-secondary p05-replacement-search-button" onClick={run}>{f.replacementSearchButton(l)}</button>
+        <Button type="button" className="p05-replacement-search-button" onClick={run}>{f.replacementSearchButton(l)}</Button>
       </div>
       {find.status === "failed" && (
         <div className="p05-replacement-failed" role="alert">
           <p>{f.replacementSearchFailed(l)}</p>
-          <button type="button" className="live-secondary" onClick={() => find.search(tried)}>{k.reqTryAgain(l)}</button>
+          <Button type="button" onClick={() => find.search(tried)}>{k.reqTryAgain(l)}</Button>
         </div>
       )}
     </>

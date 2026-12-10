@@ -11,6 +11,8 @@ import type { ReadState } from "./read-store";
 import { duration, rulesText as r } from "./rules-copy";
 import type { SetupScope } from "./scope";
 import { RuleSteps, type ProtectedStore } from "./RuleWrites";
+import { Button } from "../../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../../shared/controls/StatusBadge";
 
 type Props = { l: Locale; session: Session; contract: string; scope: SetupScope; writes: ProtectedStore | undefined; settled: number; onSignedOut: () => void };
 const retained: Record<string, SetupWord> = { registration_unknown: "proposal_unknown", proposed: "proposed", confirmation_unknown: "confirmation_unknown", confirmed: "confirmed" };
@@ -26,7 +28,7 @@ export function Rules({ l, session, contract, scope, writes, settled, onSignedOu
  useEffect(() => { if (state.error === "session_changed" || state.error === "unauthenticated") signOut.current(); }, [state.error]);
  const summary = state.value, rules = summary?.rules;
  return <section className="o03-part" aria-labelledby="o03-part-title" aria-busy={state.loading || undefined}>
-  <div className="o03-docs-heading"><h3 id="o03-part-title" ref={heading} tabIndex={-1}>{partText(l, "rules")}</h3><button type="button" className="live-secondary" disabled={state.loading || sending} onClick={reload}>{text(l, "reload")}</button></div>
+  <div className="o03-docs-heading"><h3 id="o03-part-title" ref={heading} tabIndex={-1}>{partText(l, "rules")}</h3><Button type="button" blocked={state.loading || sending} onClick={reload}>{text(l, "reload")}</Button></div>
   <p>{r(l, "purpose")}</p>
   <p className="live-sub">{r(l, "installation")}</p>
   <PartFeedback l={l} state={state} />
@@ -55,7 +57,7 @@ function Owned({ l, rules }: { l: Locale; rules: ProtectedRules }) {
   <Fact label={r(l, "channelAge")}>{duration(l, rules.channelAgeSeconds)}</Fact>
  </dl></div>;
  const record = <div key="record"><h4>{r(l, "record")}</h4><dl className="live-facts">
-  <Fact label={r(l, "recordedState")}><span className="o03-tag">{text(l, retained[rules.state])}</span></Fact>
+  <Fact label={r(l, "recordedState")}><StatusBadge className="o03-tag">{text(l, retained[rules.state])}</StatusBadge></Fact>
   <Fact label={r(l, "observed")}>{r(l, rules.observation as "absent" | "pending" | "active")}</Fact>
   {rules.pendingConfirmer && <Fact label={r(l, "pinned")}>{ltr(rules.pendingConfirmer)}</Fact>}
   <Fact label={r(l, "proposedBy")}>{ltr(rules.proposer)}</Fact>

@@ -43,6 +43,7 @@ import { Facts, Picker, ReadBoundary, bdi, usePanelHeading } from "./query-ui";
 import { useScopedRead } from "./scoped-read";
 import type { Recovery } from "./recovery-context";
 import { validName } from "./live-model";
+import { Button } from "../../../../shared/controls/Button";
 
 function Restrictions({ l, value }: { l: Locale; value: ServiceRestriction }) {
   const selector = (s: ServiceSelector) =>
@@ -366,23 +367,21 @@ export function DeclarationForm({
           {t(l, "otherDraft")} {bdi(saved.target)}
         </p>
         <div className="live-buttons">
-          <button
+          <Button
             type="button"
-            className="live-secondary"
             onClick={() => onKeep(saved.target)}
           >
             {t(l, "keepDraft")}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="live-secondary"
             onClick={() => {
               recovery.commands.discardDraft(kind);
               validation.reset();
             }}
           >
             {t(l, "discardDraft")}
-          </button>
+          </Button>
         </div>
       </section>
     );
@@ -515,10 +514,9 @@ export function DeclarationForm({
               onChange={setScope}
             />
           )}
-          <button
+          <Button
             type="button"
-            className="live-secondary"
-            disabled={!audience || !scope}
+            blocked={!audience || !scope}
             onClick={() => {
               if (
                 !draft.scopes.some(
@@ -529,7 +527,7 @@ export function DeclarationForm({
             }}
           >
             {t(l, "add")}
-          </button>
+          </Button>
           <ul>
             {draft.scopes.map((ref) => (
               <li key={JSON.stringify([ref.audience, ref.scope])}>
@@ -541,15 +539,14 @@ export function DeclarationForm({
                   refId={ref}
                   catalog={draft.catalog}
                 />
-                <button
+                <Button
                   type="button"
-                  className="live-secondary"
                   onClick={() =>
                     edit({ scopes: draft.scopes.filter((s) => s !== ref) })
                   }
                 >
                   {t(l, "remove")} {bdi(ref.scope)}
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -561,13 +558,12 @@ export function DeclarationForm({
           ]}
         />
         {draft.catalog !== metadata.catalog_version && (
-          <button
+          <Button
             type="button"
-            className="live-secondary"
             onClick={() => edit({ catalog: metadata.catalog_version })}
           >
             {t(l, "useCatalog")}
-          </button>
+          </Button>
         )}
         <BoundedReason
           l={l}
@@ -578,10 +574,10 @@ export function DeclarationForm({
         />
       </fieldset>
       <div className="live-buttons">
-        <button
+        <Button
           type="submit"
-          className="live-primary"
-          disabled={
+          variant="primary"
+          blocked={
             busy ||
             (!!entry && entry.phase !== "unknown") ||
             (!entry && !!detail && !detail.eligibility.can_declare)
@@ -594,18 +590,17 @@ export function DeclarationForm({
               : detail
                 ? t(l, "edit")
                 : v.createTitle(l)}
-        </button>
+        </Button>
         {saved && !locked && (
-          <button
+          <Button
             type="button"
-            className="live-secondary"
             onClick={() => {
               recovery.commands.discardDraft(kind);
               validation.reset();
             }}
           >
             {t(l, "discardDraft")}
-          </button>
+          </Button>
         )}
       </div>
     </form>

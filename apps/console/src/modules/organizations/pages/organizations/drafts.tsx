@@ -16,6 +16,7 @@ import {
   addPending, allowed, block, chunks, dirty, draftHref, draftsPage, editCalls, lastPlanNote, parseIds, planHref, refusalOf, settingValue, shownStep, stateKey, validName,
   type Snapshot,
 } from "./drafts-model";
+import { Button } from "../../../../shared/controls/Button";
 
 const tags: Record<Locale, string> = { en: "en-US", ko: "ko-KR", ar: "ar" };
 const stampText = (l: Locale, iso: string) => {
@@ -113,17 +114,17 @@ export function SelectionBar({ l, n, k, cap, atCap, limitReached, limit, editing
     return (
       <div className="o01-selbar">
         <p className="o01-selcount">{cleared ? o.selCleared(l) : o.selNone(l)}</p>
-        {!wide && k > 0 && <button type="button" className="service-button-link" onClick={onSelectAll}>{o.selectAllShown(l)}</button>}
+        {!wide && k > 0 && <Button type="button" onClick={onSelectAll}>{o.selectAllShown(l)}</Button>}
       </div>
     );
   }
   return (
     <div className="o01-selbar">
       <p className="o01-selcount o01-selcount-on" data-n={n}>{fill(o.selCount(l), { n: <strong>{n}</strong>, k: <span>{k}</span> })}</p>
-      <button type="button" className="service-button-link" onClick={onClear}>{o.clearSel(l)}</button>
-      {editing ? <button type="button" className="live-secondary o01-bar-action" onClick={onAdd}>{o.addToDraft(l, n)}</button>
+      <Button type="button" onClick={onClear}>{o.clearSel(l)}</Button>
+      {editing ? <Button type="button" className="o01-bar-action" onClick={onAdd}>{o.addToDraft(l, n)}</Button>
         : limitReached ? <p className="o01-selnote">{o.openLimit(l, limit)}</p>
-          : <button type="button" className="live-secondary o01-bar-action" onClick={onStart}>{o.startDraft(l)}</button>}
+          : <Button type="button" className="o01-bar-action" onClick={onStart}>{o.startDraft(l)}</Button>}
       {atCap && <p className="o01-selnote">{editing ? o.selCapDraft(l, cap) : o.selCap(l, cap)}</p>}
     </div>
   );
@@ -177,11 +178,11 @@ export function DraftsSection({ l, list, lang, current, onOpen, onNew }: {
           <h3 id="o01-drafts-title">{o.drafts(l)}</h3>
           {list.status === "ready" && <p className="live-meta">{o.openDrafts(l, list.open, list.limit)}{full && <> · {o.openLimit(l, list.limit)}</>}</p>}
         </div>
-        {list.status === "ready" && !full && <button type="button" id="o01-new-draft" className="live-secondary o01-bar-action" onClick={onNew}>{o.newDraft(l)}</button>}
+        {list.status === "ready" && !full && <Button type="button" id="o01-new-draft" className="o01-bar-action" onClick={onNew}>{o.newDraft(l)}</Button>}
       </div>
       {list.status === "loading" || list.status === "idle" ? <p role="status" className="live-meta">{o.loadingDrafts(l)}</p>
         : list.status === "error" ? (
-          <div className="live-error" role="alert"><p>{o.draftsFailed(l)}</p><button type="button" className="live-secondary" onClick={() => void list.reload()}>{o.tryAgain(l)}</button></div>
+          <div className="live-error" role="alert"><p>{o.draftsFailed(l)}</p><Button type="button" onClick={() => void list.reload()}>{o.tryAgain(l)}</Button></div>
         ) : list.drafts.length === 0 ? <p className="live-empty">{o.noDrafts(l)}</p> : narrow ? <DraftRows l={l} drafts={list.drafts} lang={lang} current={current} onOpen={onOpen} /> : (
           <div className="security-table-scroll live-table o01-drafts-table">
             <table role="table">
@@ -212,9 +213,9 @@ export function DraftsSection({ l, list, lang, current, onOpen, onNew }: {
             </table>
           </div>
         )}
-      {list.status === "ready" && list.more === "failed" && <div className="o01-more" role="alert"><p>{o.nextFailed(l)}</p><button type="button" className="live-secondary o01-more-button" onClick={list.loadMore}>{o.tryAgain(l)}</button></div>}
+      {list.status === "ready" && list.more === "failed" && <div className="o01-more" role="alert"><p>{o.nextFailed(l)}</p><Button type="button" className="o01-more-button" onClick={list.loadMore}>{o.tryAgain(l)}</Button></div>}
       {list.status === "ready" && list.next && list.more !== "failed" && (
-        <div className="o01-more"><button type="button" className="live-secondary o01-more-button" aria-disabled={list.more === "more" || undefined} onClick={list.loadMore}>{list.more === "more" ? o.loadingMore(l) : o.loadMore(l)}</button></div>
+        <div className="o01-more"><Button type="button" className="o01-more-button" blocked={list.more === "more"} onClick={list.loadMore}>{list.more === "more" ? o.loadingMore(l) : o.loadMore(l)}</Button></div>
       )}
     </section>
   );
@@ -622,8 +623,8 @@ function MemberRows({ l, rows, removing, onRemove, onUndo, editable }: {
           <p className="o01-member-text">{m.name ? <><bdi>{m.name}</bdi> {mono(m.id)}</> : mono(m.id)}</p>
           {removing.has(m.id) && <span className="o01-will-remove">{o.willRemove(l)}</span>}
           {editable && (removing.has(m.id)
-            ? <button type="button" className="service-button-link" data-undo={m.id} onClick={() => onUndo(m.id)}>{o.undo(l)}</button>
-            : <button type="button" className="service-button-link" data-remove={m.id} onClick={() => onRemove(m.id)}>{o.removeFromDraft(l)}</button>)}
+            ? <Button type="button" data-undo={m.id} onClick={() => onUndo(m.id)}>{o.undo(l)}</Button>
+            : <Button type="button" data-remove={m.id} onClick={() => onRemove(m.id)}>{o.removeFromDraft(l)}</Button>)}
         </li>
       ))}
     </ul>
@@ -663,12 +664,12 @@ function AddMembers({ l, e, searchAccounts, max, inDraft }: { l: Locale; e: Edit
                 <li key={m.member}>
                   <p className="o01-member-text">{m.name ? <><bdi>{m.name}</bdi> {mono(m.member)}</> : mono(m.member)}</p>
                   {pending.has(m.member) || inDraft.has(m.member) ? <span className="live-quiet">{o.added(l)}</span>
-                    : <button type="button" className="live-secondary o01-bar-action" data-add={m.member} onClick={() => { e.addRows([{ id: m.member, name: m.name }]); e.touch(`[data-add]`); }}>{o.add(l)}</button>}
+                    : <Button type="button" className="o01-bar-action" data-add={m.member} onClick={() => { e.addRows([{ id: m.member, name: m.name }]); e.touch(`[data-add]`); }}>{o.add(l)}</Button>}
                 </li>
               ))}
             </ul>
           )}
-          {results.next && <div className="o01-more"><button type="button" className="live-secondary o01-more-button" onClick={results.more}>{o.loadMore(l)}</button></div>}
+          {results.next && <div className="o01-more"><Button type="button" className="o01-more-button" onClick={results.more}>{o.loadMore(l)}</Button></div>}
           {!entering ? <button type="button" className="service-button-link o01-enter-ids" onClick={() => setEntering(true)}>{o.enterIds(l)}</button> : (
             <div className="service-field o01-ids">
               <label htmlFor="o01-draft-ids">{o.idsLabel(l)}</label>
@@ -676,7 +677,7 @@ function AddMembers({ l, e, searchAccounts, max, inDraft }: { l: Locale; e: Edit
               {e.errors.ids && <p className="service-field-error" id="o01-draft-ids-error">{e.errors.ids}</p>}
               <textarea id="o01-draft-ids" dir="ltr" rows={6} value={ids} aria-invalid={e.errors.ids ? true : undefined}
                 aria-describedby={["o01-draft-ids-hint", e.errors.ids ? "o01-draft-ids-error" : ""].filter(Boolean).join(" ")} onChange={(ev) => setIds(ev.target.value)} />
-              <div className="live-buttons"><button type="button" className="live-secondary o01-bar-action" onClick={addIds}>{o.addIds(l)}</button></div>
+              <div className="live-buttons"><Button type="button" className="o01-bar-action" onClick={addIds}>{o.addIds(l)}</Button></div>
               {said && <p className="live-meta" role="status">{said}</p>}
             </div>
           )}
@@ -685,7 +686,7 @@ function AddMembers({ l, e, searchAccounts, max, inDraft }: { l: Locale; e: Edit
       {e.adds.length > 0 && (
         <>
           <MemberRows l={l} rows={e.adds.slice(0, shown)} removing={new Set()} editable onRemove={(id) => { e.setAdds(e.adds.filter((a) => a.id !== id)); e.touch(""); }} onUndo={() => undefined} />
-          {e.adds.length > shown && <button type="button" className="service-button-link" onClick={() => setShown((s) => s + shownStep)}>{o.showMore(l)}</button>}
+          {e.adds.length > shown && <Button type="button" onClick={() => setShown((s) => s + shownStep)}>{o.showMore(l)}</Button>}
         </>
       )}
     </section>
@@ -722,7 +723,7 @@ export function DraftPanel({ l, e, list, lang, on, today, base, searchAccounts, 
       <section className="o01-draft" aria-labelledby="o01-draft-title">
         <h2 id="o01-draft-title" tabIndex={-1}>{o.drafts(l)}</h2>
         <p className="live-note-rule" role="alert">{o.draftUnread(l)}</p>
-        <div className="live-buttons"><button type="button" className="live-secondary" onClick={() => e.close()}>{o.back(l)}</button></div>
+        <div className="live-buttons"><Button type="button" onClick={() => e.close()}>{o.back(l)}</Button></div>
       </section>
     );
   }
@@ -731,7 +732,7 @@ export function DraftPanel({ l, e, list, lang, on, today, base, searchAccounts, 
       <section className="o01-draft" aria-labelledby="o01-draft-title">
         <h2 id="o01-draft-title" tabIndex={-1}>{o.drafts(l)}</h2>
         <p className="live-note-rule">{o.draftGone(l)}</p>
-        <div className="live-buttons"><button type="button" className="live-secondary" onClick={() => e.close()}>{o.back(l)}</button></div>
+        <div className="live-buttons"><Button type="button" onClick={() => e.close()}>{o.back(l)}</Button></div>
       </section>
     );
   }
@@ -749,8 +750,8 @@ export function DraftPanel({ l, e, list, lang, on, today, base, searchAccounts, 
     <div className="live-note-rule o01-leave" id="o01-leave" tabIndex={-1}>
       <p><strong>{o.discardInput(l)}</strong></p>
       <div className="live-buttons">
-        <button type="button" className="live-secondary" onClick={e.discardInput}>{o.discardWord(l)}</button>
-        <button type="button" className="live-secondary" onClick={e.keepEditing}>{o.keepEditing(l)}</button>
+        <Button type="button" onClick={e.discardInput}>{o.discardWord(l)}</Button>
+        <Button type="button" onClick={e.keepEditing}>{o.keepEditing(l)}</Button>
       </div>
     </div>
   );
@@ -777,7 +778,7 @@ export function DraftPanel({ l, e, list, lang, on, today, base, searchAccounts, 
         <div className="live-error o01-partial" id="o01-draft-partial" tabIndex={-1} role="alert">
           <p>{e.partial.kind === "edit" ? o.partialSaveChanges(l, e.partial.done, e.partial.total, e.partial.rest) : o.partialSave(l, e.partial.done, e.partial.total, e.partial.rest)}</p>
           <p>{e.partial.reason}</p>
-          <button type="button" className="live-secondary" onClick={() => void e.retryRest()}>{o.retryRest(l, e.partial.rest)}</button>
+          <Button type="button" onClick={() => void e.retryRest()}>{o.retryRest(l, e.partial.rest)}</Button>
         </div>
       )}
       {d && <StateBlock l={l} d={d} lang={lang} />}
@@ -804,7 +805,7 @@ export function DraftPanel({ l, e, list, lang, on, today, base, searchAccounts, 
       {isNew && e.mode === "new" && nameField}
       {isNew && e.mode === "existing" && (e.group ? (
         <p className="o01-member-chosen"><span className="o01-provider-label">{o.groupChosen(l)}</span> <bdi>{label(e.group.label, e.group.id)}</bdi> {mono(e.group.id)}{" "}
-          <button type="button" className="service-button-link" onClick={() => e.setGroup(null)}>{o.change(l)}</button></p>
+          <Button type="button" onClick={() => e.setGroup(null)}>{o.change(l)}</Button></p>
       ) : (
         <div className="o01-group-pick">
           <SearchForm l={l} id="o01-group-q" labelText={o.searchGroups(l)} value={groups.q} onSearch={groups.search} />
@@ -822,10 +823,10 @@ export function DraftPanel({ l, e, list, lang, on, today, base, searchAccounts, 
           <h3 id="o01-members-title">{o.groupMembers(l)}</h3>
           <p className="live-meta">{o.inDraft(l, d.member_count)}</p>
           {e.members.status === "loading" && e.members.rows.length === 0 && <p role="status" className="live-meta">{o.loadingMembers(l, dayText(l, today))}</p>}
-          {e.members.status === "error" && <div className="live-error" role="alert"><p>{o.failed(l)}</p><button type="button" className="live-secondary" onClick={() => void e.loadMembers(d.id)}>{o.tryAgain(l)}</button></div>}
+          {e.members.status === "error" && <div className="live-error" role="alert"><p>{o.failed(l)}</p><Button type="button" onClick={() => void e.loadMembers(d.id)}>{o.tryAgain(l)}</Button></div>}
           <MemberRows l={l} rows={e.members.rows} removing={removing} editable={can.edit} onRemove={(id) => { e.setRemoves([...e.removes, id]); e.touch(`[data-undo="${id}"]`); }}
             onUndo={(id) => { e.setRemoves(e.removes.filter((x) => x !== id)); e.touch(`[data-remove="${id}"]`); }} />
-          {e.members.next && <button type="button" className="service-button-link" onClick={() => void e.loadMembers(d.id, e.members.next)}>{o.showMore(l)}</button>}
+          {e.members.next && <Button type="button" onClick={() => void e.loadMembers(d.id, e.members.next)}>{o.showMore(l)}</Button>}
         </section>
       )}
       {(isNew || can.edit) && (
@@ -838,23 +839,23 @@ export function DraftPanel({ l, e, list, lang, on, today, base, searchAccounts, 
       {e.progress && <p className="o01-draft-progress" role="status">{e.progress.changes ? o.savingChanges(l, e.progress.done, e.progress.total) : o.saving(l, e.progress.done, e.progress.total)}</p>}
       {isNew && (
         <div className="live-buttons">
-          <button type="button" className="live-primary" aria-disabled={saving || undefined} onClick={() => void e.save()}>{saving ? o.savingButton(l) : o.saveDraft(l)}</button>
-          {!saving && <button type="button" className="live-secondary" onClick={() => e.close()}>{o.cancel(l)}</button>}
+          <Button type="button" variant="primary" blocked={saving} onClick={() => void e.save()}>{saving ? o.savingButton(l) : o.saveDraft(l)}</Button>
+          {!saving && <Button type="button" onClick={() => e.close()}>{o.cancel(l)}</Button>}
         </div>
       )}
       {d && can.edit && e.isDirty && (
         <div className="o01-unsaved">
           <p><strong>{o.pendingLead(l)}</strong> {o.pendingSummary(l, e.adds.length, e.removes.length, renamed)}</p>
           <div className="live-buttons">
-            <button type="button" className="live-primary" aria-disabled={saving || undefined} onClick={() => void e.save()}>{saving ? o.savingButton(l) : o.saveChanges(l)}</button>
-            {!saving && <button type="button" className="live-secondary" onClick={e.discardChanges}>{o.discardChanges(l)}</button>}
+            <Button type="button" variant="primary" blocked={saving} onClick={() => void e.save()}>{saving ? o.savingButton(l) : o.saveChanges(l)}</Button>
+            {!saving && <Button type="button" onClick={e.discardChanges}>{o.discardChanges(l)}</Button>}
           </div>
         </div>
       )}
       {d && can.plan && !e.isDirty && !e.confirm && (
         <div className="live-buttons o01-draft-actions">
           <a id="o01-draft-plan" className="live-secondary o01-plan-link" href={draftHref(d.id, on, today, base, lang)}>{o.createPlan(l)}</a>
-          <button type="button" id="o01-discard-draft" className="live-secondary" onClick={e.askDiscard}>{o.discardDraft(l)}</button>
+          <Button type="button" id="o01-discard-draft" onClick={e.askDiscard}>{o.discardDraft(l)}</Button>
         </div>
       )}
       {d && can.edit && e.isDirty && <p className="live-meta">{o.saveFirst(l)}</p>}
@@ -862,8 +863,8 @@ export function DraftPanel({ l, e, list, lang, on, today, base, searchAccounts, 
         <div className="live-note-rule o01-confirm" id="o01-confirm" tabIndex={-1}>
           <p><strong>{o.discardQ(l)}</strong> {o.discardEffect(l)}</p>
           <div className="live-buttons">
-            <button type="button" className="live-secondary" aria-disabled={e.discarding || undefined} onClick={() => void e.discardDraft()}>{e.discarding ? o.savingButton(l) : o.discardDraft(l)}</button>
-            <button type="button" className="live-secondary" onClick={e.keepDraft}>{o.keepDraft(l)}</button>
+            <Button type="button" blocked={e.discarding} onClick={() => void e.discardDraft()}>{e.discarding ? o.savingButton(l) : o.discardDraft(l)}</Button>
+            <Button type="button" onClick={e.keepDraft}>{o.keepDraft(l)}</Button>
           </div>
         </div>
       )}

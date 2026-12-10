@@ -6,6 +6,7 @@ import { k } from "./live-copy";
 import { tk } from "./trust-copy";
 import TrustError, { type TrustProblem } from "./TrustError";
 import { utc } from "./TrustFacts";
+import { Button } from "../../../../shared/controls/Button";
 export default function TrustPropose({l,create,keyId='',disabled,submit}:{l:Locale;create:boolean;keyId?:string;disabled:boolean;submit:SubmitLicense}) {
  const [fields,setFields]=useState<Record<string,string>|null>(null),[reading,setReading]=useState(false),[fingerprint,setFingerprint]=useState(''),[kind,setKind]=useState<'retire_key'|'compromise_key'|''>(''),[id]=useState(keyId),[at,setAt]=useState(''),[reason,setReason]=useState(''),[confirmed,setConfirmed]=useState(false),[problem,setProblem]=useState<TrustProblem|null>(null);
  const seq=useRef(0),alive=useRef(true);useEffect(()=>{alive.current=true;return()=>{alive.current=false;seq.current++;};},[]);
@@ -30,6 +31,6 @@ export default function TrustPropose({l,create,keyId='',disabled,submit}:{l:Loca
   </>}
   <p>{tk(l,'dual')}</p><label className="p07-check"><input id="p07-key-confirm" type="checkbox" checked={confirmed} disabled={disabled||reading||create&&!fields} onChange={e=>setConfirmed(e.target.checked)}/><span>{tk(l,'confirm')}</span></label>
   <div className="service-field"><label htmlFor="p07-key-reason">{k(l,'rationale')}</label><textarea id="p07-key-reason" value={reason} maxLength={256} disabled={disabled} onChange={e=>setReason(e.target.value)}/><p>{k(l,'rationaleHelp')}</p></div>
-  <div className="ops-actions"><button type="submit" disabled={disabled||reading}>{tk(l,create?'newKey':kind||'kind')}</button></div>
+  <div className="ops-actions"><Button type="submit" blocked={disabled||reading}>{tk(l,create?'newKey':kind||'kind')}</Button></div>
  </form>;
 }

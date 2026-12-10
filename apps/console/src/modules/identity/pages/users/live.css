@@ -29,7 +29,8 @@
 .remaining-security .live-detail-body h2,
 .remaining-security .live-unavailable h2,
 .remaining-security .live-error h2 {
-  font-size: var(--text-20);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   font-weight: var(--weight-strong);
   margin: 0;
 }
@@ -55,15 +56,6 @@
 .remaining-security .live-buttons {
   margin-block: var(--space-24) 0;
 }
-.remaining-security .live-secondary {
-  min-block-size: var(--control-h);
-  padding: 0 var(--space-16);
-  font-size: var(--font-size-body);
-  border: 1px solid var(--border-control);
-  cursor: pointer;
-  background: var(--surface-page);
-  color: var(--text-body);
-}
 .remaining-security .live-more {
   margin-block-start: var(--space-16);
 }
@@ -84,7 +76,7 @@
   font-weight: var(--weight-strong);
 }
 .remaining-security .live-selected {
-  background: var(--surface-hover);
+  background: var(--surface-active);
 }
 .remaining-security .live-open {
   background: none;
@@ -161,7 +153,7 @@
   margin: var(--space-16) 0 0;
 }
 .remaining-security .live-facts > div {
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
   padding-block: var(--space-12);
 }
 .remaining-security .live-facts dt {
@@ -173,11 +165,11 @@
   overflow-wrap: anywhere;
 }
 .remaining-security .live-mono {
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-mono-14);
 }
 .remaining-security .live-group {
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
   padding-block: var(--space-24) 0;
   margin-block-start: var(--space-8);
 }
@@ -193,7 +185,7 @@
   gap: var(--space-8);
 }
 .remaining-security .live-blocked {
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
   padding-block-start: var(--space-16);
   margin-block-start: var(--space-8);
 }
@@ -207,15 +199,15 @@
 .remaining-security .live-reason textarea {
   font: inherit;
   padding: var(--space-8) var(--space-12);
-  border: 1px solid var(--border-control);
-  background: var(--surface-page);
+  border: 1px solid var(--border-input);
+  background: var(--surface-base);
   color: var(--text-body);
 }
 .remaining-security .live-reason textarea[aria-invalid="true"] {
   border: 2px solid var(--border-input);
 }
 .remaining-security .live-link {
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-mono-14);
 }
 .remaining-security .live-roles {
@@ -258,10 +250,10 @@
 }
 .remaining-security .live-error {
   padding-block: var(--space-16);
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 .remaining-security .live-error h2 {
-  color: var(--hb-danger);
+  color: var(--status-danger-fg);
 }
 .remaining-security .live-error p {
   margin-block: var(--space-8) var(--space-16);
@@ -269,7 +261,7 @@
 .remaining-security .live-step .service-summary p {
   margin-block: var(--space-8) 0;
 }
-.remaining-security .live-step .service-summary .live-secondary {
+.remaining-security .live-step .service-summary .button {
   margin-block-start: var(--space-12);
 }
 @media (max-width: 767px) {
@@ -301,7 +293,7 @@
   }
   .remaining-security .live-table tr {
     padding-block: var(--space-16);
-    border-block-end: 1px solid var(--border-row);
+    border-block-end: 1px solid var(--border-divider);
   }
   .remaining-security .live-table td {
     border: 0;
@@ -342,7 +334,7 @@
   margin-block-start: var(--space-12);
 }
 .remaining-security .live-proposal {
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
   padding-block: var(--space-16);
 }
 .remaining-security .live-proposal h3 {
@@ -370,7 +362,8 @@
   inline-size: calc(10ch + 26px);
 }
 .remaining-security .live-title {
-  font-size: var(--text-20);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   font-weight: var(--weight-strong);
   margin: 0 0 var(--space-12);
 }
@@ -412,11 +405,6 @@
 }
 .remaining-security .live-access .live-col-d {
   inline-size: 16%;
-}
-.remaining-security .live-revoke,
-.remaining-security .live-rotate {
-  min-block-size: var(--control-h);
-  padding: 0 var(--space-12);
 }
 [data-security-screen="M04"] .live-creds .live-row-buttons {
   display: inline-grid;
@@ -558,7 +546,7 @@
   resize: none;
   word-break: break-all;
   overflow-wrap: normal;
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
 }
 .remaining-security label.live-check {
   display: flex;
@@ -649,7 +637,7 @@
 [data-security-screen="M04"] .live-attempts,
 [data-security-screen="M04"] .live-never,
 [data-security-screen="M04"] .live-held {
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-input);
   padding: var(--space-16);
   box-shadow: none;
 }
@@ -700,7 +688,7 @@
 }
 [data-security-screen="M04"] .live-attempts li + li,
 [data-security-screen="M04"] .live-never li + li {
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 [data-security-screen="M04"] .live-row-text {
   flex: 1 1 32ch;
@@ -713,10 +701,6 @@
   margin-block-start: var(--space-4);
   font-size: var(--text-14);
   color: var(--text-muted);
-}
-[data-security-screen="M04"] .live-attempts .live-row-buttons > button,
-[data-security-screen="M04"] .live-never .live-row-buttons > button {
-  padding: 0 var(--space-16);
 }
 [data-security-screen="M04"] .live-never .live-ended {
   margin-block-start: var(--space-8);
@@ -743,12 +727,9 @@
 }
 [data-security-screen="M04"] .live-step input[readonly],
 [data-security-screen="M04"] .live-step textarea[readonly] {
-  background: var(--surface-hover);
+  background: var(--surface-active);
   color: var(--text-body);
   cursor: default;
-}
-[data-security-screen="M04"] .live-secondary:disabled {
-  cursor: not-allowed;
 }
 @media (min-width: 768px) {
   [data-security-screen="M04"] .live-access.live-creds .live-col-a {
@@ -795,7 +776,7 @@
   border: 0;
   background: none;
   color: inherit;
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-mono-14);
   text-decoration: underline;
   white-space: nowrap;

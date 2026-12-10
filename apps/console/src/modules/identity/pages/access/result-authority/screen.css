@@ -12,12 +12,12 @@
 .authority-facts{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,2fr);gap:var(--space-12) var(--space-16)}
 .authority-facts dt{font-weight:var(--weight-strong)}.authority-facts dd{margin:0}
 .authority-actions{display:flex;flex-wrap:wrap;gap:var(--space-12);margin-block:var(--space-16)}
-.result-authority button{padding:var(--space-12) var(--space-16);font:inherit;cursor:pointer}
-.result-authority button:disabled{cursor:default;}
-.result-authority :is(button,input,a):focus-visible{outline:var(--hb-focus-w) solid var(--focus-ring);outline-offset: var(--focus-offset)}
+.result-authority button:where(:not(.button)){padding:var(--space-12) var(--space-16);font:inherit;cursor:pointer}
+.result-authority button:where(:not(.button)):disabled{cursor:default;}
+.result-authority :is(button,input,a):focus-visible{outline:var(--focus-ring-width) solid var(--focus-ring);outline-offset: var(--focus-offset)}
 .result-authority input{display:block;width:100%;box-sizing:border-box;font:inherit;margin-block:var(--space-8);padding:var(--space-8)}
-.result-authority h4{margin-block:var(--space-24) var(--space-12)}.result-authority details{margin-block:var(--space-12)}.authority-back{display:none}
-@media(max-width:1023px){.authority-layout{display:block}.authority-detail{padding:0;border:0}.authority-back{display:inline-block;margin-block-end:var(--space-16)}.result-authority[data-authority-pane=list] .authority-detail{display:none}.result-authority[data-authority-pane=detail] .authority-list{display:none}.authority-facts{grid-template-columns:1fr;gap:var(--space-4)}.authority-facts dd{margin-block-end:var(--space-12)}}
+.result-authority h4{margin-block:var(--space-24) var(--space-12)}.result-authority details{margin-block:var(--space-12)}.result-authority .authority-back{display:none}
+@media(max-width:1023px){.authority-layout{display:block}.authority-detail{padding:0;border:0}.result-authority .authority-back{display:inline-flex;margin-block-end:var(--space-16)}.result-authority[data-authority-pane=list] .authority-detail{display:none}.result-authority[data-authority-pane=detail] .authority-list{display:none}.authority-facts{grid-template-columns:1fr;gap:var(--space-4)}.authority-facts dd{margin-block-end:var(--space-12)}}
 
 .result-authority .authority-choice{display:flex;align-items:flex-start;gap:var(--space-12);min-width:0;line-height:1.6;margin-block:var(--space-12)}
 .result-authority .authority-choice input{width:1.15rem;min-height:1.15rem;height:1.15rem;flex:0 0 auto;margin-block:var(--space-4) 0}

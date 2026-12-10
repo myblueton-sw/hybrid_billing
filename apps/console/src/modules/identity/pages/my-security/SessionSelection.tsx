@@ -11,6 +11,7 @@ import { useScopedRead, type ScopedValue } from "./scoped-read";
 import { PreparationExpiry, SessionSettings } from "./SessionSettings";
 import "./end.css";
 import { Dialog } from "../../../../shared/dialog/Dialog";
+import { Button } from "../../../../shared/controls/Button";
 
 export const sessionStateLabel = (l: Locale,state: SessionRow["state"]) => ({ active:sq.active,blocked:sq.blocked,expired:sq.ended,revoked:sq.revoked,unavailable:sq.unavailable })[state](l);
 
@@ -28,8 +29,8 @@ export function IntentRecovery({ l, api, store }: { l: Locale; api: AdminClient;
   return <section className="service-summary mysec-intent" aria-labelledby={titleId} aria-busy={busy}>
     <h3 id={titleId}>{e.titleUnknown(l)}</h3><p role="status">{intent.state === "unavailable" ? sq.resultUnavailable(l) : sq.unknown(l)}</p>
     <p className="live-meta">{sq.retention(l)}</p>
-    <div className="live-buttons"><button type="button" className="live-secondary" disabled={busy} onClick={() => void recoverSelected(store,api)}>{sq.check(l)}</button>
-      <button type="button" className="live-secondary" disabled={busy} onClick={() => void replaySelected(store,api)}>{sq.replay(l)}</button></div>
+    <div className="live-buttons"><Button type="button" blocked={busy} onClick={() => void recoverSelected(store,api)}>{sq.check(l)}</Button>
+      <Button type="button" blocked={busy} onClick={() => void replaySelected(store,api)}>{sq.replay(l)}</Button></div>
   </section>;
 }
 
@@ -120,21 +121,21 @@ export default function SessionSelection({ l, api, handle, store, onClose, onSig
     void submitSelected(store,api,{ selection:prepared.selection,digest:prepared.digest,count:prepared.count },prepared.kind);
   };
   return <Dialog l={l} dialogRef={dialog} className="mysec-end" titleId="mysec-selection-title" titleRef={heading} title={handle ? m.endOneTitle(l) : e.othersTitle(l)} onClose={onClose}
-    footer={<><button type="button" className="live-secondary" onClick={onClose}>{e.close(l)}</button>
-      {prepared && prepared.count !== null && <button type="button" className="live-primary" disabled={!ready || !confirmed} onClick={submit}>{handle ? m.endOneButton(l) : e.button(l,prepared.count)}</button>}</>}>
+    footer={<><Button type="button" onClick={onClose}>{e.close(l)}</Button>
+      {prepared && prepared.count !== null && <Button type="button" variant="primary" blocked={!ready || !confirmed} onClick={submit}>{handle ? m.endOneButton(l) : e.button(l,prepared.count)}</Button>}</>}>
     <p className="mysec-end-scope">{e.scope(l)}</p><p className="mysec-end-note">{handle ? m.endOneImpact(l) : sq.fullScope(l)}</p>
     {busy && <p role="status">{e.reading(l)}</p>}
-    {failed && <div className="service-summary" role="alert"><p>{failure instanceof AdminError && failure.code === "revision_conflict" ? sq.expired(l) : failure instanceof AdminError && failure.failure === "limited" ? sq.capacity(l) : sq.readFailed(l)}</p><button type="button" className="live-secondary" disabled={busy} onClick={() => prepared?.state === "sealed" ? void readPreview(prepared,after,trail) : void prepare(prepared ?? undefined)}>{!prepared && failure instanceof AdminError && ["revision_conflict","unsupported_command"].includes(failure.code) ? sq.fresh(l) : c.tryAgain(l)}</button></div>}
+    {failed && <div className="service-summary" role="alert"><p>{failure instanceof AdminError && failure.code === "revision_conflict" ? sq.expired(l) : failure instanceof AdminError && failure.failure === "limited" ? sq.capacity(l) : sq.readFailed(l)}</p><Button type="button" blocked={busy} onClick={() => prepared?.state === "sealed" ? void readPreview(prepared,after,trail) : void prepare(prepared ?? undefined)}>{!prepared && failure instanceof AdminError && ["revision_conflict","unsupported_command"].includes(failure.code) ? sq.fresh(l) : c.tryAgain(l)}</Button></div>}
     {prepared && <><PreparationExpiry l={l} at={prepared.expires_at} /><SessionSettings l={l} settings={prepared.settings} scope="preparation" /></>}
-    {prepared?.state === "building" && <div role="status"><p>{sq.preparing(l,prepared.observed)}</p><button type="button" className="live-secondary" disabled={busy} onClick={() => void prepare(prepared)}>{sq.continue(l)}</button></div>}
+    {prepared?.state === "building" && <div role="status"><p>{sq.preparing(l,prepared.observed)}</p><Button type="button" blocked={busy} onClick={() => void prepare(prepared)}>{sq.continue(l)}</Button></div>}
     {prepared && prepared.count !== null && <><h3>{sq.recorded(l,prepared.count)}</h3><p className="live-meta">{e.listTime(l,whenSeconds(l,prepared.reference_at))}</p><p>{sq.frozen(l)}</p>
       {preview && <><SelectionRows l={l} rows={preview.rows} /><p className="live-meta">{sq.shown(l,preview.rows.length)}</p>
-        <div className="live-buttons"><button type="button" className="live-secondary" disabled={busy || trail.length === 0} onClick={() => void readPreview(prepared,trail[trail.length-1],trail.slice(0,-1))}>{sq.previous(l)}</button>
-          <button type="button" className="live-secondary" disabled={busy || !preview.next} onClick={() => void readPreview(prepared,preview.next,[...trail,after].slice(-32))}>{sq.next(l)}</button></div></>}
+        <div className="live-buttons"><Button type="button" blocked={busy || trail.length === 0} onClick={() => void readPreview(prepared,trail[trail.length-1],trail.slice(0,-1))}>{sq.previous(l)}</Button>
+          <Button type="button" blocked={busy || !preview.next} onClick={() => void readPreview(prepared,preview.next,[...trail,after].slice(-32))}>{sq.next(l)}</Button></div></>}
       {kind === "others" && <p className="mysec-end-note">{e.note(l)}</p>}
       <label className="mysec-confirm"><input type="checkbox" checked={confirmed} disabled={!ready} onChange={event => setConfirmed(event.target.checked)} />{handle ? m.endOneButton(l) : e.button(l,prepared.count)}</label>
 </>}
     <IntentRecovery l={l} api={api} store={store} />
-    {!snapshot.intent && snapshot.error !== null && <div role="alert"><p>{snapshot.error instanceof AdminError && snapshot.error.code === "revision_conflict" ? sq.expired(l) : snapshot.error instanceof AdminError && snapshot.error.failure === "limited" ? sq.capacity(l) : sq.refused(l)}</p><button type="button" className="live-secondary" disabled={busy} onClick={() => void prepare()}>{sq.fresh(l)}</button></div>}
+    {!snapshot.intent && snapshot.error !== null && <div role="alert"><p>{snapshot.error instanceof AdminError && snapshot.error.code === "revision_conflict" ? sq.expired(l) : snapshot.error instanceof AdminError && snapshot.error.failure === "limited" ? sq.capacity(l) : sq.refused(l)}</p><Button type="button" blocked={busy} onClick={() => void prepare()}>{sq.fresh(l)}</Button></div>}
   </Dialog>;
 }

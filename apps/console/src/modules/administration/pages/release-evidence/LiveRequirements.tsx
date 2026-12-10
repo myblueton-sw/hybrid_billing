@@ -11,6 +11,8 @@ import { Absent, Code, Commit, DetailShell, Fixed, Known, State, Digest, Evidenc
 import { CommandForm, RowNote, line, useOpen, type Blocker, type Shared } from "./LiveCommand";
 import type { AdminClient } from "../../../../service/admin";
 import { retireFields, useReplacementDetail, useReplacementSearch } from "./LiveRetireForm";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 const command = "release_evidence.retire_requirement";
 const searchBytes = 64;
@@ -29,7 +31,7 @@ export function Tags({ l, r }: { l: Locale; r: RequirementRow }) {
   if (r.blocking === true) tags.push(k.blocking(l));
   if (r.retired === true) tags.push(k.retiredTag(l));
   if (tags.length === 0) return null;
-  return <span className="p05-tags">{tags.map((x) => <span key={x} className="p05-tag">{x}</span>)}</span>;
+  return <span className="p05-tags">{tags.map((x) => <StatusBadge key={x} className="p05-tag">{x}</StatusBadge>)}</span>;
 }
 
 export function RetiredLine({ l, r }: { l: Locale; r: RequirementRow }) {
@@ -231,7 +233,7 @@ function RetireFacts({ l, page, api, ctx, draft }: { l: Locale; page: EvidencePa
         <dd>
           <Label value={ctx.label ?? ""} />
           {(ctx.common === "1" || ctx.blocking === "1") && (
-            <span className="p05-tags"> {ctx.common === "1" && <span className="p05-tag">{k.common(l)}</span>} {ctx.blocking === "1" && <span className="p05-tag">{k.blocking(l)}</span>}</span>
+            <span className="p05-tags"> {ctx.common === "1" && <StatusBadge className="p05-tag">{k.common(l)}</StatusBadge>} {ctx.blocking === "1" && <StatusBadge className="p05-tag">{k.blocking(l)}</StatusBadge>}</span>
           )}
         </dd>
       </div>
@@ -301,7 +303,7 @@ function RequirementBody({ r, reduced, ...shared }: Shared & { r: RequirementRow
   const head = (
     <>
       <span className="p05-row-title"><Label value={r.label} /></span>
-      {current && <span className="p05-tag p05-selected-tag" aria-hidden="true">{k.selected(l)}</span>}
+      {current && <span aria-hidden="true"><StatusBadge className="p05-tag p05-selected-tag">{k.selected(l)}</StatusBadge></span>}
       <Tags l={l} r={r} />
       {r.retired === true && <span className="p05-line p05-small"><RetiredLine l={l} r={r} /></span>}
       {n && <span className="p05-line"><EvidenceLink l={l} label={r.label} id={evidenceId} to={href(l, "requirements", { requirement: n })} controls={mode === "split" && selection.requirement ? "p05-detail" : undefined} /></span>}
@@ -329,7 +331,7 @@ function RequirementBody({ r, reduced, ...shared }: Shared & { r: RequirementRow
           <RowNote l={l} diagnostics={diagnostics(target)} kept={kept} blockers={blockers} focus={focusNote} state={state} pending={pending && !open ? f.pendingAttempt(l) : ""} />
           {already && !open && <p className="p05-act-line"><PendingLink l={l} already={already} /></p>}
           {gate.usable && !open && !already && (
-            <button type="button" className="live-secondary p05-opener" aria-expanded={false} data-opener={mark("retire")} onClick={() => toggle("retire")}>{k.proposeRetirement(l)}</button>
+            <Button type="button" className="p05-opener" aria-expanded={false} data-opener={mark("retire")} onClick={() => toggle("retire")}>{k.proposeRetirement(l)}</Button>
           )}
           {gate.usable && open === "retire" && (
             <CommandForm
@@ -446,8 +448,8 @@ function TableControls({ l, table }: { l: Locale; table: RequirementsTable }) {
             <option value="yes">{k.reqRetiredYes(l)}</option>
           </select>
         </div>
-        <button type="submit" className="live-secondary p05-req-apply">{k.reqApply(l)}</button>
-        {active && <button type="button" className="live-secondary p05-req-clear" onClick={() => table.onFilter(noFilter)}>{k.reqClear(l)}</button>}
+        <Button type="submit" className="p05-req-apply">{k.reqApply(l)}</Button>
+        {active && <Button type="button" className="p05-req-clear" onClick={() => table.onFilter(noFilter)}>{k.reqClear(l)}</Button>}
       </form>
       {active && table.matching !== null && table.status !== "failed" && <p className="p05-small p05-muted p05-req-count">{k.reqMatching(l, table.rows?.length ?? 0, table.matching)}</p>}
       {table.reset && <p className="p05-small p05-req-reset" role="status">{k.reqReset(l)}</p>}
@@ -466,9 +468,9 @@ function TableFoot({ l, table }: { l: Locale; table: RequirementsTable }) {
       {(table.more || failed) && (
         <div className="p05-req-more">
           {failed && <p role="alert">{k.reqFailed(l)}</p>}
-          <button type="button" className="live-secondary p05-req-more-button" aria-disabled={table.status === "loading" || undefined} onClick={() => { if (table.status !== "loading") table.onMore(); }}>
+          <Button type="button" className="p05-req-more-button" blocked={table.status === "loading"} onClick={() => { if (table.status !== "loading") table.onMore(); }}>
             {failed ? k.reqTryAgain(l) : table.status === "loading" ? k.reqLoading(l) : k.reqMore(l)}
-          </button>
+          </Button>
         </div>
       )}
     </>

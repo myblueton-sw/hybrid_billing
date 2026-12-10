@@ -10,6 +10,7 @@ import { type PaymentTerms, type TermBinding, type TermWriteIntent, type TermWri
 import { netDays, termError, termText as c, type TermWord } from "./terms-copy";
 import { codeOf } from "./StepResults";
 import { stepText as t } from "./step-copy";
+import { Button } from "../../../../../shared/controls/Button";
 
 type Form = "record" | "apply";
 type Prepared = Readonly<{ intent: TermWriteIntent; subject: string; action: TermWord; facts: readonly (readonly [string, ReactNode])[]; notices: readonly TermWord[]; form?: Form }>;
@@ -51,14 +52,14 @@ export function TermSteps({ l, session, store, scope, page, row, onRowDone, onSe
    <dl className="live-facts live-facts-grid"><div><dt>{t(l, "step")}</dt><dd>{c(l, prepared.action)}</dd></div>{prepared.facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
    {prepared.notices.map(key => <p key={key}><strong>{c(l, key)}</strong></p>)}
    <p className="live-sub">{t(l, "reviewNote")}</p>
-   <div className="o03-docs-pages"><button type="button" className="live-primary" disabled={blocked} aria-describedby={blocked ? "o03-term-blocked" : undefined} onClick={() => void send()}>{c(l, prepared.action)}</button><button type="button" className="live-secondary" onClick={() => { if (prepared.form) { setPrepared(undefined); heading.current?.focus(); } else close(); }}>{t(l, prepared.form ? "back" : "cancel")}</button></div>
+   <div className="o03-docs-pages"><Button type="button" variant="primary" blocked={blocked} aria-describedby={blocked ? "o03-term-blocked" : undefined} onClick={() => void send()}>{c(l, prepared.action)}</Button><Button type="button" onClick={() => { if (prepared.form) { setPrepared(undefined); heading.current?.focus(); } else close(); }}>{t(l, prepared.form ? "back" : "cancel")}</Button></div>
   </div> : form === "record" ? <form className="o03-setup-form" noValidate onSubmit={e => { e.preventDefault(); prepare(recordStep); }}>
    <h5>{c(l, "actRecord")}</h5>
    <label htmlFor="o03-term-days">{c(l, "fieldDays")}</label><p className="live-sub" id="o03-term-days-hint">{c(l, "hintDays")}</p>
    <input id="o03-term-days" className="o03-short" inputMode="numeric" autoComplete="off" aria-describedby="o03-term-days-hint" aria-invalid={error === "invalid_setup_request" || undefined} value={record.days ?? ""} onChange={e => edit("record", { days: e.target.value })} />
    <label htmlFor="o03-term-reason">{c(l, "fieldReason")}</label><textarea id="o03-term-reason" maxLength={2000} aria-invalid={error === "invalid_setup_request" || undefined} value={record.reason ?? ""} onChange={e => edit("record", { reason: e.target.value })} />
    <p><strong>{c(l, "noticeDays")}</strong></p>
-   <div className="o03-docs-pages"><button type="submit" className="live-primary" disabled={blocked} aria-describedby={blocked ? "o03-term-blocked" : undefined}>{t(l, "review")}</button><button type="button" className="live-secondary" onClick={() => close("record")}>{t(l, "cancel")}</button></div>
+   <div className="o03-docs-pages"><Button type="submit" variant="primary" blocked={blocked} aria-describedby={blocked ? "o03-term-blocked" : undefined}>{t(l, "review")}</Button><Button type="button" onClick={() => close("record")}>{t(l, "cancel")}</Button></div>
   </form> : form === "apply" ? <form className="o03-setup-form" noValidate onSubmit={e => { e.preventDefault(); prepare(applyStep, "invalid_apply"); }}>
    <h5>{c(l, "actApply")}</h5>
    <label htmlFor="o03-bind-from">{c(l, "fieldFrom")}</label><input id="o03-bind-from" className="o03-short" type="date" aria-invalid={error === "invalid_apply" || undefined} value={apply.from ?? ""} onChange={e => edit("apply", { from: e.target.value })} />
@@ -71,12 +72,12 @@ export function TermSteps({ l, session, store, scope, page, row, onRowDone, onSe
    <fieldset><legend>{c(l, "reasonLegend")}</legend>{(["initial", "renegotiation", "correction"] as const).map(key => <label className="live-check" key={key}><input type="radio" name="o03-bind-reason" checked={apply.reason === key} onChange={() => edit("apply", { reason: key })} />{c(l, key)}</label>)}</fieldset>
    <p>{c(l, "timeZone")}: {ltr(page.zone)}</p>
    <p><strong>{c(l, "noticeBind")}</strong></p>
-   <div className="o03-docs-pages"><button type="submit" className="live-primary" disabled={blocked} aria-describedby={blocked ? "o03-term-blocked" : undefined}>{t(l, "review")}</button><button type="button" className="live-secondary" onClick={() => close("apply")}>{t(l, "cancel")}</button></div>
+   <div className="o03-docs-pages"><Button type="submit" variant="primary" blocked={blocked} aria-describedby={blocked ? "o03-term-blocked" : undefined}>{t(l, "review")}</Button><Button type="button" onClick={() => close("apply")}>{t(l, "cancel")}</Button></div>
   </form> : <div className="o03-docs-pages">
-   {offers.record && <button type="button" className="live-secondary" disabled={blocked} aria-describedby={blocked ? "o03-term-blocked" : undefined} onClick={() => setForm("record")}>{c(l, "actRecord")}</button>}
-   {offers.approveTerm === "offer" && <button type="button" className="live-secondary" disabled={blocked} aria-describedby={blocked ? "o03-term-blocked" : undefined} onClick={() => prepare(approveStep)}>{c(l, "actApprove")}</button>}
+   {offers.record && <Button type="button" blocked={blocked} aria-describedby={blocked ? "o03-term-blocked" : undefined} onClick={() => setForm("record")}>{c(l, "actRecord")}</Button>}
+   {offers.approveTerm === "offer" && <Button type="button" blocked={blocked} aria-describedby={blocked ? "o03-term-blocked" : undefined} onClick={() => prepare(approveStep)}>{c(l, "actApprove")}</Button>}
    {offers.approveTerm === "own" && <p>{c(l, "ownTerm")}</p>}
-   {offers.apply && <button type="button" className="live-secondary" disabled={blocked} aria-describedby={blocked ? "o03-term-blocked" : undefined} onClick={() => setForm("apply")}>{c(l, "actApply")}</button>}
+   {offers.apply && <Button type="button" blocked={blocked} aria-describedby={blocked ? "o03-term-blocked" : undefined} onClick={() => setForm("apply")}>{c(l, "actApply")}</Button>}
   </div>}
  </div>;
 }

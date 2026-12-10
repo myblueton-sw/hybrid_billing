@@ -27,6 +27,8 @@ import "../../../identity/pages/users/live.css";
 import "./live.css";
 import { Denied } from "../../../../shared/state-view/SignedOut";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 const tags: Record<Locale, string> = { en: "en-US", ko: "ko-KR", ar: "ar" };
 
@@ -178,7 +180,7 @@ export function Detail({ l, p, page, parties, members, full, titleRef, readMembe
         <div><dt>{c.facts.change(l)}</dt><dd>{c.actionShort(l, p.change.action)}</dd></div>
         <div><dt>{c.facts.target(l)}</dt><dd>{p.change.target ? <Named id={p.change.target} name={targetName} /> : c.none(l)}</dd></div>
         <div><dt>{c.facts.from(l)}</dt><dd><time dateTime={p.change.from}>{day(l, p.change.from)}</time></dd></div>
-        <div><dt>{c.facts.state(l)}</dt><dd><span className="o02-tag">{c.stateWord(l, p.state)}</span></dd></div>
+        <div><dt>{c.facts.state(l)}</dt><dd><StatusBadge className="o02-tag">{c.stateWord(l, p.state)}</StatusBadge></dd></div>
         <div><dt>{c.facts.base(l)}</dt><dd>{p.base}</dd></div>
         <div><dt>{c.facts.proposer(l)}</dt><dd><bdi>{p.proposer_login || p.proposer}</bdi></dd></div>
         <div><dt>{c.facts.at(l)}</dt><dd>{stamp(l, p.created)}</dd></div>
@@ -254,9 +256,9 @@ export function Detail({ l, p, page, parties, members, full, titleRef, readMembe
                       return (
                         <div key={k.kind} className="o02-members-more">
                           {status === "failed" && <p role="alert">{c.membersFailed(l)}</p>}
-                          {status === "changed" ? <p className="live-note-rule o02-members-changed" role="status">{c.membersChanged(l)}</p> : <button type="button" className="live-secondary o02-members-more-button" aria-disabled={status === "loading" || undefined} onClick={() => { if (status !== "loading") moreMembers(k.kind); }}>
+                          {status === "changed" ? <p className="live-note-rule o02-members-changed" role="status">{c.membersChanged(l)}</p> : <Button type="button" className="o02-members-more-button" blocked={status === "loading"} onClick={() => { if (status !== "loading") moreMembers(k.kind); }}>
                             {status === "failed" ? c.membersTryAgain(l, o.kind(l, k.kind)) : status === "loading" ? c.membersLoading(l) : c.membersMore(l, o.kind(l, k.kind))}
-                          </button>}
+                          </Button>}
                         </div>
                       );
                     })}
@@ -297,7 +299,7 @@ export function Detail({ l, p, page, parties, members, full, titleRef, readMembe
               {c.impactRows(l).map((row, i) => (
                 <div key={row}>
                   <dt>{row}</dt>
-                  <dd><span className="o02-tag">{impactWord(l, impact[i])}</span>{impactOf(impact[i]) !== "computed" && <> <span className="live-sub">{c.notZero(l)}</span></>}</dd>
+                  <dd><StatusBadge className="o02-tag">{impactWord(l, impact[i])}</StatusBadge>{impactOf(impact[i]) !== "computed" && <> <span className="live-sub">{c.notZero(l)}</span></>}</dd>
                 </div>
               ))}
             </dl>
@@ -329,7 +331,7 @@ export function Approval({ l, p, sentence, kindName, confirm, busy, reason, onOp
             {(b === "stale" || b === "passed") && <p className="live-note">{c.next(l)}</p>}
           </div>
         ) : confirm !== "activate" ? (
-          <button type="button" id="o02-open-activate" className="live-secondary" disabled={confirm !== null} onClick={() => onOpen("activate")}>{c.reviewActivate(l)}</button>
+          <Button type="button" id="o02-open-activate" blocked={confirm !== null} onClick={() => onOpen("activate")}>{c.reviewActivate(l)}</Button>
         ) : (
           <div className="o02-confirm">
             <h3 id="o02-confirm-title" tabIndex={-1}>{c.confirmActivate(l)}</h3>
@@ -339,8 +341,8 @@ export function Approval({ l, p, sentence, kindName, confirm, busy, reason, onOp
             </dl>
             {reason}
             <div className="live-buttons">
-              <button type="button" className="live-primary" disabled={busy !== null} aria-busy={busy === "activate" || undefined} onClick={() => onDecide("activate")}>{busy === "activate" ? c.activating(l) : c.activateBtn(l, day(l, p.change.from))}</button>
-              <button type="button" className="live-secondary" disabled={busy !== null} onClick={onCancel}>{c.cancel(l)}</button>
+              <Button type="button" variant="primary" blocked={busy !== null} aria-busy={busy === "activate" || undefined} onClick={() => onDecide("activate")}>{busy === "activate" ? c.activating(l) : c.activateBtn(l, day(l, p.change.from))}</Button>
+              <Button type="button" blocked={busy !== null} onClick={onCancel}>{c.cancel(l)}</Button>
             </div>
           </div>
         )}
@@ -348,15 +350,15 @@ export function Approval({ l, p, sentence, kindName, confirm, busy, reason, onOp
       <section className="live-group" aria-labelledby="o02-discard-title">
         <h3 id="o02-discard-title">{c.discard(l)}</h3>
         {confirm !== "discard" ? (
-          <button type="button" id="o02-open-discard" className="live-secondary" disabled={confirm !== null} onClick={() => onOpen("discard")}>{c.reviewDiscard(l)}</button>
+          <Button type="button" id="o02-open-discard" blocked={confirm !== null} onClick={() => onOpen("discard")}>{c.reviewDiscard(l)}</Button>
         ) : (
           <div className="o02-confirm">
             <h3 id="o02-confirm-title" tabIndex={-1}>{c.confirmDiscard(l)}</h3>
             <p className="live-impact"><strong>{c.permanent(l)}</strong></p>
             {reason}
             <div className="live-buttons">
-              <button type="button" className="live-primary" disabled={busy !== null} aria-busy={busy === "discard" || undefined} onClick={() => onDecide("discard")}>{busy === "discard" ? c.discarding(l) : c.discardBtn(l)}</button>
-              <button type="button" className="live-secondary" disabled={busy !== null} onClick={onCancel}>{c.keep(l)}</button>
+              <Button type="button" variant="primary" blocked={busy !== null} aria-busy={busy === "discard" || undefined} onClick={() => onDecide("discard")}>{busy === "discard" ? c.discarding(l) : c.discardBtn(l)}</Button>
+              <Button type="button" blocked={busy !== null} onClick={onCancel}>{c.keep(l)}</Button>
             </div>
           </div>
         )}
@@ -370,8 +372,8 @@ export const decisionLabel = (l: Locale, p: PlanRow) => (held(blocked(p)) ? c.to
 export function ImpactActions({ l, p, onDecision, onAnother }: { l: Locale; p: PlanRow; onDecision: () => void; onAnother: () => void }) {
   return (
     <div className="live-buttons">
-      {p.state === "sealed" && <button type="button" className="live-primary" onClick={onDecision}>{decisionLabel(l, p)}</button>}
-      <button type="button" className="service-button-link" onClick={onAnother}>{c.another(l)}</button>
+      {p.state === "sealed" && <Button type="button" variant="primary" onClick={onDecision}>{decisionLabel(l, p)}</Button>}
+      <Button type="button" onClick={onAnother}>{c.another(l)}</Button>
     </div>
   );
 }
@@ -392,7 +394,7 @@ export function HandoffNote({ l, h, active, onUseBase }: { l: Locale; h: Carried
       {stale && h.base !== null && (
         <>
           <p><strong>{c.staleTag(l)}.</strong> {fill((h.refused ? c.baseRefused : c.baseChanged)(l, "{r}", "{a}"), { r: rev(h.base), a: rev(active) })}</p>
-          <button type="button" id="o02-use-base" className="live-secondary o02-use-base" onClick={onUseBase}><span>{fill(c.useBase(l, "{a}"), { a: rev(active) })}</span></button>
+          <Button type="button" id="o02-use-base" className="o02-use-base" onClick={onUseBase}><span>{fill(c.useBase(l, "{a}"), { a: rev(active) })}</span></Button>
         </>
       )}
     </div>
@@ -419,7 +421,7 @@ export function GroupHandoff({ l, h, group, active, onUseBase, onRetry }: { l: L
       {group.status === "loading" && <p className="live-meta">{c.draftLoading(l)}</p>}
       {group.status === "missing" && <p>{c.draftMissing(l)}</p>}
       {group.status === "closed" && <p>{c.draftNotOpen(l)}</p>}
-      {group.status === "error" && <><p>{c.draftFailed(l)}</p><button type="button" className="live-secondary" onClick={onRetry}>{o.tryAgain(l)}</button></>}
+      {group.status === "error" && <><p>{c.draftFailed(l)}</p><Button type="button" onClick={onRetry}>{o.tryAgain(l)}</Button></>}
       {d && (
         <>
           <dl className="live-facts">
@@ -438,7 +440,7 @@ export function GroupHandoff({ l, h, group, active, onUseBase, onRetry }: { l: L
       {stale && h.base !== null && (
         <>
           <p><strong>{c.staleTag(l)}.</strong> {fill((h.refused ? c.baseRefused : c.baseChanged)(l, "{r}", "{a}"), { r: rev(h.base), a: rev(active) })}</p>
-          <button type="button" id="o02-use-base" className="live-secondary o02-use-base" onClick={onUseBase}><span>{fill(c.useBase(l, "{a}"), { a: rev(active) })}</span></button>
+          <Button type="button" id="o02-use-base" className="o02-use-base" onClick={onUseBase}><span>{fill(c.useBase(l, "{a}"), { a: rev(active) })}</span></Button>
         </>
       )}
     </div>
@@ -919,7 +921,7 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
   const failureBox = failure && (
     <div className="o02-failure">
       <FailureBox l={l} error={failure.error} focusKey={failure.key} describe={(ll) => failureFor(ll, failure.reaction, failure.error)} />
-      {failure.reaction === "signin" && <button type="button" className="live-secondary" onClick={onSignOut}>{w.signInAgain(l)}</button>}
+      {failure.reaction === "signin" && <Button type="button" onClick={onSignOut}>{w.signInAgain(l)}</Button>}
     </div>
   );
   const noticeBox = notice && (
@@ -935,7 +937,7 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
           {showOpenCount(page.open_limit) && <div><dt>{c.openPlans(l)}</dt><dd>{c.openCount(l, page.open_plans, page.open_limit)}</dd></div>}
         </dl>
       )}
-      <button type="button" className="live-secondary o02-reload" onClick={() => void reload()}>{c.reload(l)}</button>
+      <Button type="button" className="o02-reload" onClick={() => void reload()}>{c.reload(l)}</Button>
     </div>
   );
 
@@ -951,7 +953,7 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
       <div className="o02-live" data-layout="containers">
         <section className="live-error" role="alert">
           <p>{c.loadFailed(l)}</p>
-          {signin ? <button type="button" className="live-secondary" onClick={onSignOut}>{w.signInAgain(l)}</button> : <button type="button" className="live-secondary" onClick={() => void load()}>{o.tryAgain(l)}</button>}
+          {signin ? <Button type="button" onClick={onSignOut}>{w.signInAgain(l)}</Button> : <Button type="button" onClick={() => void load()}>{o.tryAgain(l)}</Button>}
         </section>
       </div>
     );
@@ -977,7 +979,7 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
   const currentTargets = (on: string): ReactNode => {
     if (!form.kind || !form.member) return null;
     if (!present.valid) return null;
-    if (present.status === "failed") return <><span className="live-quiet" role="alert">{o.factsFailed(l)}</span> <button type="button" className="service-button-link" onClick={present.retry}>{o.tryAgain(l)}</button></>;
+    if (present.status === "failed") return <><span className="live-quiet" role="alert">{o.factsFailed(l)}</span> <Button type="button" onClick={present.retry}>{o.tryAgain(l)}</Button></>;
     const got = present.history === null ? null : currentOn(form.member.trim(), [{ member: form.member.trim(), name: "", targets: [], history: present.history }], on);
     const shown = currentView(present.status === "ready", got);
     if (shown === "loading") return <span className="live-quiet">{c.loadingCurrent(l)}</span>;
@@ -1001,7 +1003,7 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
       </div>
       {group.status === "ready" && (
         <div className="live-buttons o02-form-actions">
-          <button type="submit" className="live-primary" disabled={busy === "propose"} aria-busy={busy === "propose" || undefined}>{busy === "propose" ? c.proposing(l) : c.propose(l)}</button>
+          <Button type="submit" variant="primary" blocked={busy === "propose"} aria-busy={busy === "propose" || undefined}>{busy === "propose" ? c.proposing(l) : c.propose(l)}</Button>
         </div>
       )}
     </form>
@@ -1012,7 +1014,7 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
       <div className="o02-fields">
         {handoff && handoff.base !== null && <BaseFact l={l} base={handoff.base} active={page.active_revision} />}
         {problems.length > 0 && <Summary locale={l} title={sc.check(l)} problems={problems} focusKey={summaryKey} />}
-        {choicesFailed && <p className="live-note" role="alert">{c.choicesFailed(l)} <button type="button" className="service-button-link" onClick={() => void loadChoices()}>{o.tryAgain(l)}</button></p>}
+        {choicesFailed && <p className="live-note" role="alert">{c.choicesFailed(l)} <Button type="button" onClick={() => void loadChoices()}>{o.tryAgain(l)}</Button></p>}
         <fieldset className="live-roles" aria-describedby={errors.kind ? "o02-kind-error" : undefined}>
           <legend>{c.relationship(l)}</legend>
           {errorText("kind", "o02-kind")}
@@ -1104,7 +1106,7 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
         )}
       </aside>
       <div className="live-buttons o02-form-actions">
-        <button type="submit" className="live-primary" disabled={busy === "propose"} aria-busy={busy === "propose" || undefined}>{busy === "propose" ? c.proposing(l) : c.propose(l)}</button>
+        <Button type="submit" variant="primary" blocked={busy === "propose"} aria-busy={busy === "propose" || undefined}>{busy === "propose" ? c.proposing(l) : c.propose(l)}</Button>
       </div>
     </form>
   );
@@ -1118,7 +1120,7 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
       {showOpenCount(page.open_limit) && page.open_plans >= page.open_limit && <div className="live-note-rule"><p>{c.limit(l, page.open_limit)}</p></div>}
       {selected && !open.some((x) => x.id === selected.id) && <p className="live-note">{c.closedHere(l)} <button type="button" className="o02-inline-link" onClick={() => onView("result", { plan: selected.id })}>{c.resultTitle(l)}</button></p>}
       {rows.length === 0 ? (
-        <p className="live-empty">{c.noOpen(l)} <button type="button" className="service-button-link" onClick={() => onView("targets")}>{c.proposeLink(l)}</button></p>
+        <p className="live-empty">{c.noOpen(l)} <Button type="button" onClick={() => onView("targets")}>{c.proposeLink(l)}</Button></p>
       ) : (
         <ul className="o02-plans">
           {rows.map((p) => {
@@ -1130,7 +1132,7 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
                 <button type="button" className="o02-plan" data-plan={p.id} aria-current={current ? "true" : undefined} onClick={() => select(p.id)}>
                   <span className="o02-plan-name"><bdi>{memberName}</bdi></span>
                   <span className="o02-plan-line">{c.actionShort(l, p.change.action)} · {o.kind(l, p.change.kind)}{targetName && <> · <bdi>{targetName}</bdi></>}</span>
-                  <span className="o02-plan-line">{c.from(l, day(l, p.change.from))}{p.stale && <> <span className="o02-tag">{c.staleTag(l)}</span></>}{current && <> <span className="o02-tag">{c.selectedTag(l)}</span></>}</span>
+                  <span className="o02-plan-line">{c.from(l, day(l, p.change.from))}{p.stale && <> <StatusBadge className="o02-tag">{c.staleTag(l)}</StatusBadge></>}{current && <> <StatusBadge className="o02-tag">{c.selectedTag(l)}</StatusBadge></>}</span>
                 </button>
               </li>
             );
@@ -1141,7 +1143,7 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
   );
 
   const notFound = selectedId && !selected && (
-    <div className="live-note-rule" role="status"><p>{c.notFound(l)}</p><button type="button" className="service-button-link" onClick={() => { setStepped(false); onParams({ plan: null }); onView(view === "result" ? "result" : "impact"); }}>{c.showOpen(l)}</button></div>
+    <div className="live-note-rule" role="status"><p>{c.notFound(l)}</p><Button type="button" onClick={() => { setStepped(false); onParams({ plan: null }); onView(view === "result" ? "result" : "impact"); }}>{c.showOpen(l)}</Button></div>
   );
 
   const lang = params.get("lang");
@@ -1184,11 +1186,11 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
         </div>
         {page && (page.closed.total > 0 || searching) && <div className="o02-closed-search"><SearchForm l={l} id="o02-closed-q" labelText={c.closedSearch(l)} value={historyQ} onSearch={setHistoryQ} /></div>}
         {searching && (
-          <p className="live-meta o02-closed-applied"><bdi>{c.closedApplied(l, historyQ)}</bdi> <button type="button" className="service-button-link o02-closed-clear" onClick={() => { setHistoryQ(""); setFocusTo("#o02-closed-q"); }}>{c.closedClear(l)}</button></p>
+          <p className="live-meta o02-closed-applied"><bdi>{c.closedApplied(l, historyQ)}</bdi> <Button type="button" className="o02-closed-clear" onClick={() => { setHistoryQ(""); setFocusTo("#o02-closed-q"); }}>{c.closedClear(l)}</Button></p>
         )}
         {historyReset && !searching && <p className="live-note o02-closed-reset" role="status">{c.closedReset(l)}</p>}
         {searching && history.status === "loading" ? <p role="status" className="live-meta">{c.searching(l)}</p>
-          : searching && history.status === "error" ? <p role="alert">{c.closedFailed(l)} <button type="button" className="service-button-link" onClick={history.retry}>{o.tryAgain(l)}</button></p>
+          : searching && history.status === "error" ? <p role="alert">{c.closedFailed(l)} <Button type="button" onClick={history.retry}>{o.tryAgain(l)}</Button></p>
           : closed.length === 0 ? <p className="live-empty">{searching ? c.closedNoMatch(l) : c.noClosed(l)}</p> : (
           <div className="security-table-scroll live-table o02-results">
             <table>
@@ -1204,7 +1206,7 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
                       <td data-label={cols[0]} className="live-user"><button type="button" className="live-open" data-plan={p.id} aria-current={current ? "true" : undefined} onClick={() => select(p.id)}><bdi>{memberName}</bdi></button><span className="live-sub live-mono">{ltr(p.change.member || p.change.target)}</span></td>
                       <td data-label={cols[1]}>{c.actionShort(l, p.change.action)} · {o.kind(l, p.change.kind)}{targetName && <span className="live-sub"><bdi>{targetName}</bdi></span>}</td>
                       <td data-label={cols[2]}><time dateTime={p.change.from}>{day(l, p.change.from)}</time></td>
-                      <td data-label={cols[3]}><span className="o02-tag">{c.stateWord(l, p.state)}</span><span className="live-sub">{c.closing(l, closing(p), p.activated_revision)}</span></td>
+                      <td data-label={cols[3]}><StatusBadge className="o02-tag">{c.stateWord(l, p.state)}</StatusBadge><span className="live-sub">{c.closing(l, closing(p), p.activated_revision)}</span></td>
                       <td data-label={cols[4]}><bdi>{p.proposer_login || p.proposer}</bdi><span className="live-sub">{stamp(l, p.created)}</span></td>
                     </tr>
                   );
@@ -1214,10 +1216,10 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
           </div>
         )}
         {page && !searching && !history.current && page.closed.next && (
-          <div className="o01-more"><button type="button" className="live-secondary o01-more-button o02-closed-more" onClick={() => { setHistoryReset(false); setHistoryMore(true); }}>{o.loadMore(l)}</button></div>
+          <div className="o01-more"><Button type="button" className="o01-more-button o02-closed-more" onClick={() => { setHistoryReset(false); setHistoryMore(true); }}>{o.loadMore(l)}</Button></div>
         )}
         {history.current && history.status === "loading" && !searching && <p role="status" className="live-meta">{o.loadingMore(l)}</p>}
-        {history.current && history.status === "error" && !searching && <p role="alert">{o.nextFailed(l)} <button type="button" className="service-button-link" onClick={history.retry}>{o.tryAgain(l)}</button></p>}
+        {history.current && history.status === "error" && !searching && <p role="alert">{o.nextFailed(l)} <Button type="button" onClick={history.retry}>{o.tryAgain(l)}</Button></p>}
         {history.current && history.status !== "loading" && history.status !== "error" && <MoreBar l={l} next={history.next} stopped={false} status={history.status} count="" compact={false} onMore={history.more} />}
         {page && page.closed.dropped > 0 && closed.length > 0 && (searching ? history.current && !history.next && history.status === "ready" : history.current ? !history.next && history.status === "ready" : !page.closed.next) && (
           <p className="live-note o02-closed-end">{c.closedEnd(l, page.closed.kept)}</p>
@@ -1230,7 +1232,7 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
         <Detail l={l} p={selected} page={page} parties={parties} members={allMembers} full readMembers={api.planMembers} onRefused={membersRefused} />
         <p className="live-note">{c.readOnly(l)}</p>
         {selected.state === "activated" && selected.activated_revision > 0 && <p className="o02-link"><a href={o01Href(selected)}>{c.o01Link(l, day(l, selected.change.from), selected.activated_revision)}</a></p>}
-        {selected.state === "sealed" && <button type="button" className="service-button-link" onClick={() => onView("approval", { plan: selected.id })}>{decisionLabel(l, selected)}</button>}
+        {selected.state === "sealed" && <Button type="button" onClick={() => onView("approval", { plan: selected.id })}>{decisionLabel(l, selected)}</Button>}
       </section>
     ) : notFound || (closed.length > 0 ? <p className="live-empty">{c.choose(l)}</p> : null);
   } else {
@@ -1243,7 +1245,7 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
     <div className={"o02-live" + (single ? " o02-single" : "")} data-layout="containers" data-live={view}>
       <p className="visually-hidden" id="o02-announce" role="status" aria-live="polite">{announce}</p>
       {scope}
-      {status === "error" && page && <div className="live-error o02-kept" role="alert"><p>{c.loadFailed(l)} {diagnosticCopy.kept(l)}</p><button type="button" className="live-secondary" onClick={() => void reload()}>{o.tryAgain(l)}</button></div>}
+      {status === "error" && page && <div className="live-error o02-kept" role="alert"><p>{c.loadFailed(l)} {diagnosticCopy.kept(l)}</p><Button type="button" onClick={() => void reload()}>{o.tryAgain(l)}</Button></div>}
       {noticeBox}
       {failureBox}
       {heading}

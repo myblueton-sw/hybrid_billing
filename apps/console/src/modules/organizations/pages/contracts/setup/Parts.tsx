@@ -5,6 +5,7 @@ import { text } from "./copy";
 import { partText } from "./part-copy";
 import { setupParts, type SetupPart, type SetupScope } from "./scope";
 import "./parts.css";
+import { StatusBadge } from "../../../../../shared/controls/StatusBadge";
 
 export function partHref(part: SetupPart): string {
  if (typeof location === "undefined") return "#";
@@ -28,7 +29,7 @@ export function ScopeBar({ l, scope }: { l: Locale; scope: SetupScope }) {
    <Fact label={partText(l, "setupDate")}>{day(l, scope.setupOn)}</Fact>
    <Fact label={text(l, "recordedContractRevision")}>{ltr(scope.contractRevision)}</Fact>
    <Fact label={text(l, "recordedProfileVersion")}>{ltr(scope.billingRevision)}</Fact>
-   <Fact label={text(l, "state")}><span className="o03-tag">{text(l, "confirmed")}</span></Fact>
+   <Fact label={text(l, "state")}><StatusBadge className="o03-tag">{text(l, "confirmed")}</StatusBadge></Fact>
   </dl>
   <p className="live-sub">{partText(l, "scopeNote")}</p>
   <details><summary>{text(l, "details")}</summary><p className="live-mono">{ltr(scope.configuration)}</p><p className="live-mono">{ltr(scope.digest)}</p></details>

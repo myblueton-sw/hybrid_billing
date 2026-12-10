@@ -52,8 +52,8 @@
 }
 #content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > :is(.live-toolbar, h2),
 #content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > .live-toolbar h2 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   font-weight: var(--weight-strong);
 }
 #content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > section > h3:first-child,
@@ -79,25 +79,21 @@
   border-radius: var(--radius-md);
   box-shadow: var(--elev-1);
 }
-#content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) :is(.p01-tag, .p02-tag, .p03-tag, .p04-tag, .p05-tag) {
-  padding-inline: var(--space-4);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--status-neutral-bg);
-  color: var(--status-neutral-fg);
-  font-size: var(--text-12);
-  line-height: var(--text-12-lh);
-  font-weight: var(--weight-strong);
-}
 #content .p05-live > :is(.p05-split, .p05-gate-row) {
   gap: var(--container-gap);
 }
 #content :is(.p01-live, .p02-live, .p03-live, .p04-live, .p05-live) > section > h4:first-child,
 #content .p04-live > .pv-live :is(h2, h3) {
   margin: 0 0 var(--space-12);
+  font-weight: var(--weight-strong);
+}
+#content .p04-live > .pv-live h2 {
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
+}
+#content .p04-live > .pv-live h3 {
   font-size: var(--text-16);
   line-height: var(--text-16-lh);
-  font-weight: var(--weight-strong);
 }
 #content .p04-live > .pv-live > * {
   border-block-start: 0;

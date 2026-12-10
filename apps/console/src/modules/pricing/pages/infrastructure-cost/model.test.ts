@@ -14,6 +14,7 @@ import {
   type Draft,
 } from "./model";
 import { context, save, restore, clear, storageKey } from "./store";
+import { issueLabel } from "./copy";
 const id = (n: number) => n.toString(16).padStart(64, "0");
 function row(n: number, value: string | null): FocusRow {
   return {
@@ -274,6 +275,13 @@ test("source query defaults to all providers and an unknown provider recovers", 
       "selection_unavailable",
       new URLSearchParams("focus-provider=&focus-period=2024-09"),
     ),
+    true,
+  );
+  assert.equal(
+    canShowAllProviders(
+      "selection_unavailable",
+      new URLSearchParams("focus-period=1999-01"),
+    ),
     false,
   );
   const next = allProviders(stale);
@@ -283,4 +291,19 @@ test("source query defaults to all providers and an unknown provider recovers", 
   );
   assert.equal(stale.get("focus-provider"), "VMware");
   assert.equal(sourceQuery(next).get("provider"), null);
+});
+test("the unknown-selection hint offers all providers only with the action", () => {
+  for (const l of ["en", "ko", "ar"] as const) {
+    const plain = issueLabel(l, "selection_unavailable"),
+      offered = issueLabel(l, "selection_unavailable", true);
+    assert.notEqual(plain, offered);
+    assert.ok(offered.length > plain.length);
+  }
+  assert.match(issueLabel("en", "selection_unavailable"), /Choose another scope\.$/);
+  assert.doesNotMatch(issueLabel("en", "selection_unavailable"), /Show all/);
+  assert.match(
+    issueLabel("en", "selection_unavailable", true),
+    /Show all authorized providers or choose another scope\.$/,
+  );
+  assert.equal(issueLabel("en", "name_required", true), issueLabel("en", "name_required"));
 });

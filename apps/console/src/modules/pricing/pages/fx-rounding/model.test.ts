@@ -24,6 +24,7 @@ import {
   type Draft,
 } from "./model";
 import { save, restore, storageKey } from "./store";
+import { issueLabel } from "./copy";
 const id = (n: number) => n.toString(16).padStart(64, "0");
 function data(amount: string | null = "1000000000000000000"): OverviewData {
   return {
@@ -370,6 +371,24 @@ test("source query defaults to all providers and an unknown provider recovers", 
   assert.equal(sourceQuery(stale).get("provider"), "VMware");
   assert.equal(canShowAllProviders("selection_unavailable", stale), true);
   assert.equal(canShowAllProviders("unauthenticated", stale), false);
+  assert.equal(
+    canShowAllProviders("selection_unavailable", new URLSearchParams("focus-provider=")),
+    true,
+  );
+  assert.equal(
+    canShowAllProviders("selection_unavailable", new URLSearchParams("focus-account=x")),
+    false,
+  );
+  assert.match(issueLabel("en", "selection_unavailable"), /Choose another scope\.$/);
+  assert.match(
+    issueLabel("en", "selection_unavailable", true),
+    /Show all authorized providers or choose another scope\.$/,
+  );
+  for (const l of ["ko", "ar"] as const)
+    assert.notEqual(
+      issueLabel(l, "selection_unavailable"),
+      issueLabel(l, "selection_unavailable", true),
+    );
   const next = allProviders(stale);
   assert.equal(next.toString(), "view=rule&lang=ar&tenant=t1&focus-account=acct");
   assert.equal(

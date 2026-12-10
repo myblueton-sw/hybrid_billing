@@ -375,6 +375,11 @@
 .pricing-picker td .source-value > bdi {
   overflow-wrap: normal;
 }
+@media (max-width: 640px) {
+  .pricing-picker td .source-value > bdi {
+    overflow-wrap: anywhere;
+  }
+}
 .pricing-input:has(input:disabled) {
   background: var(--n-fill-disabled);
 }

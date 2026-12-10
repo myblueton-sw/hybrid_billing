@@ -19,7 +19,7 @@ export const basisLabel = (l: Locale, basis: string) =>
   basis === "effective_cost"
     ? t(l, "Effective cost", "실효 비용", "التكلفة الفعلية")
     : t(l, "Billed cost", "청구 비용", "التكلفة المفوترة");
-export function issueLabel(l: Locale, code: string) {
+export function issueLabel(l: Locale, code: string, showAll = false) {
   const names: Record<string, [string, string, string]> = {
     name_required: [
       "Enter a composition name.",
@@ -92,13 +92,22 @@ export function issueLabel(l: Locale, code: string) {
       "أزل علاقة التضمين الدائرية.",
     ],
     selection_unavailable: [
-      "The selected provider, account or charge-start month is not among the authorized source rows. Show all providers or choose another scope.",
-      "선택한 공급사·계정·과금 시작 월이 허용된 원천 행에 없습니다. 전체 공급사를 보거나 다른 범위를 선택하세요.",
-      "المزوّد أو الحساب أو شهر بدء الرسوم المحدد غير موجود في صفوف المصدر المصرّح بها. اعرض كل المزوّدين أو اختر نطاقاً آخر.",
+      "The selected provider, account or charge-start month is not among the authorized source rows. Choose another scope.",
+      "선택한 공급사·계정·과금 시작 월이 허용된 원천 행에 없습니다. 다른 범위를 선택하세요.",
+      "المزوّد أو الحساب أو شهر بدء الرسوم المحدد غير موجود في صفوف المصدر المصرّح بها. اختر نطاقاً آخر.",
+    ],
+    selection_unavailable_all: [
+      "The selected provider, account or charge-start month is not among the authorized source rows. Show all authorized providers or choose another scope.",
+      "선택한 공급사·계정·과금 시작 월이 허용된 원천 행에 없습니다. 전체 허용 공급사를 보거나 다른 범위를 선택하세요.",
+      "المزوّد أو الحساب أو شهر بدء الرسوم المحدد غير موجود في صفوف المصدر المصرّح بها. اعرض كل المزوّدين المصرّح بهم أو اختر نطاقاً آخر.",
     ],
   };
-  return names[code]
-    ? t(l, ...names[code])
+  const key =
+    showAll && code === "selection_unavailable"
+      ? "selection_unavailable_all"
+      : code;
+  return names[key]
+    ? t(l, ...names[key])
     : t(
         l,
         "The source query could not be completed. Retry the query.",

@@ -140,7 +140,7 @@ export function canShowAllProviders(
   error: string | undefined,
   params: URLSearchParams,
 ) {
-  return error === "selection_unavailable" && !!params.get("focus-provider");
+  return error === "selection_unavailable" && params.has("focus-provider");
 }
 export function allProviders(params: URLSearchParams) {
   const next = new URLSearchParams(params);

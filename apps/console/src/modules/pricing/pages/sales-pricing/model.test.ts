@@ -21,6 +21,7 @@ import {
   type Draft,
 } from "./model";
 import { save, restore, storageKey } from "./store";
+import { issueLabel } from "./copy";
 const id = (n: number) => n.toString(16).padStart(64, "0");
 function data(q: string | null = "3000000000000000000"): OverviewData {
   return {
@@ -331,10 +332,27 @@ test("source query defaults to all providers and an unknown provider recovers", 
     ),
     false,
   );
+  assert.equal(
+    canShowAllProviders(
+      "selection_unavailable",
+      new URLSearchParams("focus-provider=&focus-period=1999-01"),
+    ),
+    true,
+  );
   const next = allProviders(stale);
   assert.equal(
     next.toString(),
     "view=source&lang=ko&focus-period=2024-09&focus-q=web",
   );
   assert.equal(sourceQuery(next).get("provider"), null);
+  assert.match(issueLabel("en", "selection_unavailable"), /Choose another scope\.$/);
+  assert.match(
+    issueLabel("en", "selection_unavailable", true),
+    /Show all authorized providers or choose another scope\.$/,
+  );
+  for (const l of ["ko", "ar"] as const)
+    assert.notEqual(
+      issueLabel(l, "selection_unavailable"),
+      issueLabel(l, "selection_unavailable", true),
+    );
 });

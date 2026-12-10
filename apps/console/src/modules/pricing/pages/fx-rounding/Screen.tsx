@@ -484,7 +484,7 @@ export default function Screen({
                   )
                 : t(l, "Source unavailable", "원천 조회 불가", "المصدر غير متاح")}
             </h2>
-            <p>{issueLabel(l, current.error)}</p>
+            <p>{issueLabel(l, current.error, canShowAllProviders(current.error, params))}</p>
             <p className="b05-meta">
               <bdi dir="ltr">
                 {current.error} {current.requestId}
@@ -499,7 +499,7 @@ export default function Screen({
               )}
             </p>
             <div className="b05-actions">
-              {canShowAllProviders(current.error, params) && (
+              {canShowAllProviders(current.error, params) ? (
                 <Button variant="primary" onClick={showAllProviders}>
                   {t(
                     l,
@@ -508,15 +508,16 @@ export default function Screen({
                     "عرض كل المزوّدين المصرّح بهم",
                   )}
                 </Button>
+              ) : (
+                <Button onClick={retrySame}>
+                  {t(
+                    l,
+                    "Retry same query",
+                    "같은 조회 다시 시도",
+                    "إعادة الاستعلام نفسه",
+                  )}
+                </Button>
               )}
-              <Button onClick={retrySame}>
-                {t(
-                  l,
-                  "Retry same query",
-                  "같은 조회 다시 시도",
-                  "إعادة الاستعلام نفسه",
-                )}
-              </Button>
               <Button onClick={refresh}>
                 {t(
                   l,

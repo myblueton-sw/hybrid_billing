@@ -480,7 +480,7 @@ export default function Screen({
                 )
               : t(l, "Source unavailable", "원천 조회 불가", "المصدر غير متاح")}
           </h2>
-          <p>{issueLabel(l, current.error)}</p>
+          <p>{issueLabel(l, current.error, canShowAllProviders(current.error, params))}</p>
           <p className="pricing-meta">
             <bdi dir="ltr">
               {current.error} {current.requestId}

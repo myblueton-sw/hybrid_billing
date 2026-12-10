@@ -353,7 +353,7 @@ export default function Screen({
             onChange={(e) => change({ provider: e.target.value })}
           >
             <option value="">
-              {t(l, "All providers", "전체 공급사", "كل المزوّدين")}
+              {t(l, "All authorized providers", "전체 허용 공급사", "كل المزوّدين المصرّح بهم")}
             </option>
             <PermittedOptions l={l} current={query.get("provider") ?? ""} listed={data?.options.providers} />
           </select>
@@ -421,7 +421,7 @@ export default function Screen({
       {current?.error && current.error !== "unauthenticated" && !isDenied(current.error) && (
         <div className="infra-feedback state-error" role="alert">
           <h2>
-            <StatusWord l={l} kind="failed" />
+            <StatusWord l={l} kind={unselectable ? "action" : "failed"} />
             {unselectable
               ? t(
                   l,
@@ -431,7 +431,7 @@ export default function Screen({
                 )
               : t(l, "Source unavailable", "원천 조회 불가", "المصدر غير متاح")}
           </h2>
-          <p>{issueLabel(l, current.error)}</p>
+          <p>{issueLabel(l, current.error, canShowAllProviders(current.error, params))}</p>
           <p className="infra-meta">
             {t(
               l,
@@ -443,7 +443,7 @@ export default function Screen({
           {canShowAllProviders(current.error, params) && (
             <div className="infra-actions">
               <Button variant="primary" onClick={showAllProviders}>
-                {t(l, "Show all providers", "전체 공급사 보기", "عرض كل المزوّدين")}
+                {t(l, "Show all authorized providers", "전체 허용 공급사 보기", "عرض كل المزوّدين المصرّح بهم")}
               </Button>
             </div>
           )}

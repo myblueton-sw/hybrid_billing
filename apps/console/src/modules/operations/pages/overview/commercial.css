@@ -88,69 +88,6 @@ html[lang="ar"] .overview-shell {
   margin-block-start: var(--space-12);
   max-inline-size: 76ch;
 }
-.unified-overview .overview-amounts {
-  grid-template-columns: minmax(0, 3fr) repeat(3, minmax(0, 1fr));
-  border: 0;
-  padding: var(--space-16) var(--space-24);
-  background: var(--surface-active);
-}
-.unified-overview .overview-amounts > div {
-  padding-inline: var(--space-16);
-  border-inline-start: 1px solid var(--border-input);
-  min-inline-size: 0;
-}
-.unified-overview .overview-amounts > div:first-child {
-  padding-inline-start: 0;
-  border: 0;
-}
-.unified-overview .overview-amounts h2 {
-  font-size: var(--font-size-body);
-  line-height: var(--line-height-body);
-}
-.overview-cost-heading {
-  display: flex;
-  gap: var(--space-8) var(--space-16);
-  align-items: center;
-  flex-wrap: wrap;
-}
-.overview-cost-heading > span {
-  font-size: var(--text-14);
-  color: var(--text-muted);
-}
-.unified-overview .unified-money {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-8) var(--space-24);
-  margin-block-start: var(--space-8);
-}
-.unified-overview .unified-money bdi {
-  font-size: var(--text-24);
-  line-height: var(--text-24-lh);
-  font-weight: var(--weight-strong);
-  white-space: nowrap;
-}
-.unified-overview .overview-amounts .overview-cost-coverage {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-8);
-  margin-block: var(--space-8) 0;
-  font-size: var(--text-14);
-  line-height: var(--text-14-lh);
-  color: var(--text-muted);
-}
-.unified-overview .overview-amounts .overview-cost-coverage strong {
-  font-size: var(--text-14);
-  line-height: var(--text-14-lh);
-  color: var(--text-body);
-}
-.unified-overview .overview-unknown {
-  display: block;
-  margin-block: var(--space-8) var(--space-4);
-  font-size: var(--text-20);
-  line-height: var(--text-20-lh);
-  font-weight: var(--weight-regular);
-  color: var(--text-muted);
-}
 .overview-work-context {
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
@@ -391,21 +328,6 @@ html[lang="ar"] .overview-shell {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@container overview (max-width: 1000px) {
-  .unified-overview .overview-amounts {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-16);
-  }
-  .unified-overview .overview-amounts > div:first-child {
-    grid-column: 1 / -1;
-    border-block-end: 1px solid var(--border-divider);
-    padding-block-end: var(--space-16);
-  }
-  .unified-overview .overview-amounts > div:nth-child(2) {
-    padding-inline-start: 0;
-    border: 0;
-  }
-}
 @media (max-width: 767px) {
   .unified-overview .unified-filters {
     display: grid;
@@ -465,22 +387,6 @@ html[lang="ar"] .overview-shell {
   }
 }
 @container overview (max-width: 600px) {
-  .unified-overview .overview-amounts {
-    display: block;
-    padding: var(--space-16);
-  }
-  .unified-overview .overview-amounts > div {
-    border: 0;
-    padding: var(--space-12) 0;
-  }
-  .unified-overview .overview-amounts > div + div {
-    border-block-start: 1px solid var(--border-divider);
-  }
-  .unified-overview .unified-money {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-12);
-  }
   .overview-chart-frame {
     grid-template-columns: 72px minmax(0, 1fr);
   }
@@ -533,27 +439,6 @@ html[lang="ar"] .overview-shell {
   }
   .overview-compositions td bdi {
     white-space: nowrap;
-  }
-}
-
-@container overview (max-width: 600px) {
-  .unified-overview .overview-amounts > div + div {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-4) var(--space-12);
-    align-items: center;
-  }
-  .unified-overview .overview-amounts > div + div h2 {
-    grid-column: 1;
-    grid-row: 1;
-  }
-  .unified-overview .overview-amounts > div + div strong {
-    grid-column: 2;
-    grid-row: 1;
-    margin: 0;
-  }
-  .unified-overview .overview-amounts > div + div small {
-    grid-column: 1 / -1;
   }
 }
 .unified-overview .unified-trend-value {

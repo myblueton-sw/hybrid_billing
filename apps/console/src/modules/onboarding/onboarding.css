@@ -158,10 +158,6 @@
 .setup-check-row .status {
   white-space: normal;
 }
-.stat .setup-stat-value {
-  font-size: var(--font-size-body);
-  line-height: var(--line-height-body);
-}
 .scenario [aria-pressed="true"] {
   background: var(--c-hover);
   font-weight: var(--weight-strong);

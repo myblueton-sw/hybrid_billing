@@ -231,28 +231,6 @@ nav.tab-list > [aria-selected="true"] {
   border-radius: var(--radius-sm);
 }
 
-.kpi-strip,
-.stats {
-  gap: var(--container-gap);
-  overflow: visible;
-  border-block: 0;
-}
-.kpi-strip > *,
-.stat {
-  margin: 0;
-  padding: var(--space-16) var(--space-20);
-  border: 1px solid var(--border-container);
-  border-radius: var(--radius-md);
-  background: var(--surface-base);
-  box-shadow: var(--elev-1);
-}
-.kpi-value,
-.stat strong {
-  font-size: var(--font-size-kpi-value);
-  line-height: var(--line-height-kpi-value);
-  font-weight: var(--weight-bold);
-}
-
 .section-rule {
   border-block-start-color: var(--border-divider);
 }
@@ -316,17 +294,6 @@ progress {
   padding-block: var(--space-8);
   border-block: 0;
 }
-.kpi-strip .kpi-value,
-.kpi-strip .focus-money {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.kpi-strip .focus-money {
-  font-size: var(--text-24);
-  line-height: var(--text-24-lh);
-  font-weight: var(--weight-bold);
-  font-variant-numeric: tabular-nums;
-}
 .b08-screen > :is(.b08-toolbar, .b08-account-scope, .b08-baseline-strip, section, details),
 .b08-run-grid > section,
 .m01-live > :is(.m01-filters, .live-list, .live-panel),
@@ -375,6 +342,6 @@ input[type="month"][data-empty]:not(:focus)::-webkit-datetime-edit {
   max-inline-size: 56ch;
   text-wrap: balance;
 }
-#content :is(table, dl, .kpi-strip, .stats, .kpi-value, [class*="money"], [class*="amount"]) {
+#content :is(table, dl, .kpi-value, [class*="money"], [class*="amount"]) {
   font-variant-numeric: tabular-nums;
 }

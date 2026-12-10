@@ -25,16 +25,8 @@
   flex-wrap: wrap;
   gap: var(--container-gap);
 }
-.kpi-strip.focus-amounts {
-  display: flex;
-  flex-wrap: wrap;
-  flex: 1 1 calc(var(--kpi-columns) * 320px);
-  min-inline-size: min(100%, max-content);
-  margin-block: 0;
-}
-.kpi-strip.focus-amounts > div {
-  flex: 1 1 320px;
-  min-inline-size: min(100%, max-content);
+.focus-summary > .focus-amounts {
+  flex: 1 1 calc(var(--kpi-count) * 320px);
 }
 .focus-summary > .focus-scope-facts {
   flex: 1 1 320px;
@@ -65,29 +57,13 @@
   font-size: var(--text-14);
   line-height: var(--text-14-lh);
 }
-.overview-dashboard.unified-overview .kpi-strip.focus-amounts .kpi-label {
-  margin: 0;
-  font-size: var(--text-14);
-  line-height: var(--text-14-lh);
-}
-.kpi-strip.focus-amounts .kpi-value {
-  white-space: normal;
-}
-.focus-money {
-  display: block;
+.focus-amounts .kpi-value {
   font-size: var(--text-24);
   line-height: var(--text-24-lh);
-  margin-block: var(--space-8);
 }
-.focus-money [data-u01-sum="value"],
 .focus-exact {
   white-space: nowrap;
   overflow-wrap: normal;
-}
-@media (max-width: 480px) {
-  .focus-money [data-u01-sum="value"] {
-    white-space: normal;
-  }
 }
 .focus-analysis {
   display: grid;
@@ -491,12 +467,6 @@
   line-height: var(--line-height-body);
   font-weight: var(--weight-strong);
   color: var(--text-body);
-}
-.focus-money .focus-sum-none {
-  display: block;
-  font-size: var(--text-20);
-  line-height: var(--text-20-lh);
-  padding-block: var(--space-4);
 }
 .focus-source thead th > span {
   display: block;

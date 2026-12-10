@@ -149,6 +149,12 @@
 .kpi-tile > * {
   margin: 0;
 }
+.kpi-grid > .kpi-tile:last-child:nth-child(odd):not(:first-child) {
+  flex-grow: 0;
+}
+.kpi-tile:has(.kpi-link):hover {
+  border-color: var(--border-input);
+}
 .kpi-head {
   display: flex;
   flex-wrap: wrap;
@@ -201,6 +207,20 @@
   .kpi-value {
     white-space: normal;
   }
+  .kpi-tile {
+    min-inline-size: 0;
+  }
+  .kpi-figure {
+    max-inline-size: 100%;
+    overflow-x: auto;
+  }
+}
+[dir="rtl"] .kpi-figure[role="region"] {
+  direction: ltr;
+}
+.kpi-figure:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 .kpi-unit,
 .kpi-note,

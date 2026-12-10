@@ -61,6 +61,12 @@
   font-size: var(--text-24);
   line-height: var(--text-24-lh);
 }
+@container (max-width: 479px) {
+  .focus-amounts .kpi-value {
+    font-size: var(--text-20);
+    line-height: var(--text-20-lh);
+  }
+}
 .focus-exact {
   white-space: nowrap;
   overflow-wrap: normal;

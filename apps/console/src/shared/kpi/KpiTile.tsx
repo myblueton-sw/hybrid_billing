@@ -1,4 +1,4 @@
-import { Children, isValidElement, useId, type CSSProperties, type ReactNode } from "react";
+import { Children, isValidElement, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Locale } from "../types";
 import { StatusBadge, type BadgeTone } from "../controls/StatusBadge";
 import { columnVars } from "./columns";
@@ -25,15 +25,38 @@ export type KpiTileProps = {
   valueData?: DataAttributes;
 };
 
-function Figure({ locale: l, state, value, unit, message, valueData }: Pick<KpiTileProps, "locale" | "value" | "unit" | "message" | "valueData"> & { state: KpiState }) {
-  if (state === "ready") {
-    return (
-      <p className="kpi-figure">
-        <span className="kpi-value" {...valueData}>{value}</span>
-        {unit !== undefined && <span className="kpi-unit">{unit}</span>}
-      </p>
-    );
-  }
+export function figureOverflows(el: { scrollWidth: number; clientWidth: number }): boolean {
+  return el.scrollWidth > el.clientWidth + 1;
+}
+
+function useOverflow() {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [overflowing, setOverflowing] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const check = () => setOverflowing(figureOverflows(el));
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    for (const child of Array.from(el.children)) observer.observe(child);
+    check();
+    return () => observer.disconnect();
+  }, []);
+  return { ref, overflowing };
+}
+
+function ReadyFigure({ labelledBy, value, unit, valueData }: { labelledBy: string; value: ReactNode; unit: ReactNode; valueData?: DataAttributes }) {
+  const { ref, overflowing } = useOverflow();
+  return (
+    <p ref={ref} className="kpi-figure" tabIndex={overflowing ? 0 : undefined} role={overflowing ? "region" : undefined} aria-labelledby={overflowing ? labelledBy : undefined}>
+      <span className="kpi-value" {...valueData}>{value}</span>
+      {unit !== undefined && <span className="kpi-unit">{unit}</span>}
+    </p>
+  );
+}
+
+function Figure({ locale: l, state, value, unit, message, valueData, labelledBy }: Pick<KpiTileProps, "locale" | "value" | "unit" | "message" | "valueData"> & { state: KpiState; labelledBy: string }) {
+  if (state === "ready") return <ReadyFigure labelledBy={labelledBy} value={value} unit={unit} valueData={valueData} />;
   if (state === "loading") {
     return (
       <p className="kpi-figure kpi-loading">
@@ -72,7 +95,7 @@ export function KpiTile({ locale, label, state = "ready", value, unit, message, 
         {href ? <a id={id} className="kpi-label kpi-link" href={href}>{label}</a> : <span id={id} className="kpi-label">{label}</span>}
         {status && <StatusBadge tone={status.tone}>{status.text}</StatusBadge>}
       </div>
-      <Figure locale={locale} state={state} value={value} unit={unit} message={message} valueData={valueData} />
+      <Figure locale={locale} state={state} value={value} unit={unit} message={message} valueData={valueData} labelledBy={id} />
       {delta && state === "ready" && <Delta locale={locale} delta={delta} />}
       {note !== undefined && note !== null && <p className="kpi-note">{note}</p>}
     </div>

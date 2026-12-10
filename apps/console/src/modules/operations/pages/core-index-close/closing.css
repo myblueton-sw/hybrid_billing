@@ -57,6 +57,9 @@
   flex-direction: row;
   align-items: center;
 }
+.closing-counts .kpi-figure {
+  margin-block-start: auto;
+}
 .closing-list header {
   display: flex;
   justify-content: space-between;

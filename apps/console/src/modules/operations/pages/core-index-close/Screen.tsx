@@ -19,6 +19,7 @@ import {
 import { ownerLabel, stateLabel, stageLabel } from "./copy";
 import Calendar from "./Calendar";
 import { DataNote } from "../../../../shared/DataNote";
+import { KpiGroup, KpiTile } from "../../../../shared/kpi/KpiTile";
 import Detail from "./Detail";
 import "./closing.css";
 export default function Screen({ locale: l, mode, onState }: ScreenProps) {
@@ -280,9 +281,9 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
               </button>
             </div>
           </details>
-          <section
-            className="closing-counts kpi-strip"
-            aria-label={t(
+          <KpiGroup
+            className="closing-counts"
+            label={t(
               l,
               "Filtered target states",
               "조회 대상 상태",
@@ -290,27 +291,25 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
             )}
           >
             {states.map((s) => (
-              <div key={s}>
-                <span className="kpi-label">{stateLabel(l, s)}</span>
-                <strong className="kpi-value" data-state-count={s}>
-                  {filtered.filter((r) => r.state === s).length}
-                </strong>
-              </div>
+              <KpiTile
+                key={s}
+                locale={l}
+                label={stateLabel(l, s)}
+                value={filtered.filter((r) => r.state === s).length}
+                valueData={{ "data-state-count": s }}
+              />
             ))}
-            <div>
-              <span className="kpi-label">
-                {t(
-                  l,
-                  "Overdue · unfinished",
-                  "기한 초과 · 미완료 대상",
-                  "متأخر · غير منته",
-                )}
-              </span>
-              <strong className="kpi-value">
-                {filtered.filter(isOverdue).length}
-              </strong>
-            </div>
-          </section>
+            <KpiTile
+              locale={l}
+              label={t(
+                l,
+                "Overdue · unfinished",
+                "기한 초과 · 미완료 대상",
+                "متأخر · غير منته",
+              )}
+              value={filtered.filter(isOverdue).length}
+            />
+          </KpiGroup>
           <p className="closing-note">
             {t(
               l,

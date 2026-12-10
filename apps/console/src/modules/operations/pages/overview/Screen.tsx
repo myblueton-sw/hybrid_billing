@@ -3,7 +3,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type CSSProperties,
 } from "react";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
 import SlowReadHint from "../../../../shared/SlowReadHint";
@@ -38,6 +37,7 @@ import {
 import { focusHref } from "../../../sources/collected-focus/query";
 import FocusChart from "./FocusChart";
 import Sum, { MissingCount } from "./Sum";
+import { KpiGroup, KpiTile } from "../../../../shared/kpi/KpiTile";
 import { RowListMore, useRowListMore } from "../../../../shared/table/RowListMore";
 import "./overview.css";
 import { DataNote } from "../../../../shared/DataNote";
@@ -527,56 +527,59 @@ export default function Overview({
           ) : (
             <>
               <div className="focus-summary">
-              <section
-                className="focus-amounts kpi-strip"
-                style={
-                  {
-                    "--kpi-columns": Math.max(data.amounts.length, 1),
-                  } as CSSProperties
-                }
-                aria-label={t(l, "Cost summary", "비용 요약", "ملخص التكلفة")}
+              <KpiGroup
+                className="focus-amounts"
+                width="wide"
+                label={t(l, "Cost summary", "비용 요약", "ملخص التكلفة")}
               >
-                {data.amounts.map((a) => (
-                  <div key={a.currency}>
-                    <h2 className="kpi-label">
-                      {a.currency} · {label}
-                    </h2>
-                    <strong className="focus-money kpi-value">
-                      <Sum
-                        value={a[basis].coefficient}
-                        currency={a.currency}
-                        locale={l}
-                      />
-                    </strong>
-                    <small>
-                      {a.rows} {t(l, "rows", "행", "صفوف")} ·{" "}
-                      {a[basis].missing ? (
-                        <MissingCount count={a[basis].missing} locale={l} />
-                      ) : (
-                        t(
-                          l,
-                          "No values missing",
-                          "값 누락 없음",
-                          "دون قيم مفقودة",
-                        )
-                      )}
-                    </small>
-                  </div>
-                ))}
+                {data.amounts.map((a) => {
+                  const sum = (
+                    <Sum
+                      value={a[basis].coefficient}
+                      currency={a.currency}
+                      locale={l}
+                    />
+                  );
+                  return (
+                    <KpiTile
+                      key={a.currency}
+                      locale={l}
+                      label={`${a.currency} · ${label}`}
+                      state={a[basis].coefficient === null ? "unavailable" : "ready"}
+                      value={sum}
+                      message={sum}
+                      note={
+                        <>
+                          {a.rows} {t(l, "rows", "행", "صفوف")} ·{" "}
+                          {a[basis].missing ? (
+                            <MissingCount count={a[basis].missing} locale={l} />
+                          ) : (
+                            t(
+                              l,
+                              "No values missing",
+                              "값 누락 없음",
+                              "دون قيم مفقودة",
+                            )
+                          )}
+                        </>
+                      }
+                    />
+                  );
+                })}
                 {!data.amounts.length && (
-                  <div>
-                    <h2 className="kpi-label">{label}</h2>
-                    <strong>
-                      {t(
-                        l,
-                        "No matching rows",
-                        "해당 범위 행 없음",
-                        "لا صفوف مطابقة",
-                      )}
-                    </strong>
-                  </div>
+                  <KpiTile
+                    locale={l}
+                    label={label}
+                    state="empty"
+                    message={t(
+                      l,
+                      "No matching rows",
+                      "해당 범위 행 없음",
+                      "لا صفوف مطابقة",
+                    )}
+                  />
                 )}
-              </section>
+              </KpiGroup>
               <section
                 className="focus-scope-facts"
                 aria-label={t(l, "Selected scope", "선택 범위", "النطاق المحدد")}

@@ -12,20 +12,6 @@
 .vm-service > .vm-tabs + * {
   margin-block-start: var(--space-8);
 }
-.vm-summary .kpi-strip {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin-block-end: 0;
-}
-@media (max-width: 1023px) {
-  .vm-summary .kpi-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 639px) {
-  .vm-summary .kpi-strip {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 .vm-service p {
   margin: 0;
 }
@@ -88,18 +74,6 @@
   color: var(--text-muted);
   font-size: var(--text-14);
   line-height: var(--text-14-lh);
-}
-.vm-kpi {
-  display: block;
-  color: inherit;
-  text-decoration: none;
-}
-.vm-kpi:hover .kpi-label {
-  text-decoration: underline;
-}
-.vm-kpi .vm-secondary {
-  display: block;
-  margin-block-start: var(--space-4);
 }
 .vm-code {
   font-family: var(--hb-font-mono);

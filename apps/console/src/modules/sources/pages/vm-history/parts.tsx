@@ -3,6 +3,7 @@ import type { Locale } from "../../../../shared/types";
 import { Stamp, type Read } from "../../../../shared/preservation/parts";
 import { useSelectedTabInView } from "../../../../shared/tabs/selected-tab";
 import { AdminError } from "../../../../service/admin";
+import { KpiGroup, KpiTile } from "../../../../shared/kpi/KpiTile";
 import type { Rights, SourceRow, Sources } from "./api";
 import { copyStatus, vc, type Key } from "./copy";
 import { currentHash, failureOf, hashWith, type Cell, type Failure, type Summary, type Tab } from "./model";
@@ -106,23 +107,21 @@ export function RightsLine({ l, rights }: { l: Locale; rights: Rights }) {
 
 const cells: [keyof Summary, Key, Tab][] = [["windows", "windowsAtRisk", "collection"], ["proposals", "proposals", "intervals"], ["waiting", "waiting", "attribution"], ["stale", "stale", "attribution"]];
 
-function CellValue({ l, cell }: { l: Locale; cell: Cell }) {
-  if (cell.kind === "count") return <span className="kpi-value"><Count l={l} n={cell.n} /></span>;
-  return <><span className="kpi-value">{vc(l, "notAvailable")}</span><span className="vm-secondary">{vc(l, cell.reason, { n: cell.n ?? 0 })}</span></>;
+function CellTile({ l, cell, label, href, name }: { l: Locale; cell: Cell; label: Key; href: string; name: string }) {
+  const shared = { locale: l, label: vc(l, label), href, data: { "data-cell": name } };
+  if (cell.kind === "count") return <KpiTile {...shared} value={<Count l={l} n={cell.n} />} />;
+  return <KpiTile {...shared} state="unavailable" message={vc(l, "notAvailable")} note={vc(l, cell.reason, { n: cell.n ?? 0 })} />;
 }
 
 export function SummaryStrip({ l, summary }: { l: Locale; summary: Summary }) {
   return (
     <section className="vm-summary" aria-labelledby="vm-summary-title" data-item="B02:vm:summary">
       <h3 id="vm-summary-title" className="visually-hidden">{vc(l, "summary")}</h3>
-      <div className="kpi-strip">
+      <KpiGroup as="div">
         {cells.map(([key, label, tab]) => (
-          <a key={key} className="vm-kpi" data-cell={key} href={hashWith(currentHash(), { view: tab })}>
-            <span className="kpi-label">{vc(l, label)}</span>
-            <CellValue l={l} cell={summary[key]} />
-          </a>
+          <CellTile key={key} l={l} cell={summary[key]} label={label} name={key} href={hashWith(currentHash(), { view: tab })} />
         ))}
-      </div>
+      </KpiGroup>
     </section>
   );
 }

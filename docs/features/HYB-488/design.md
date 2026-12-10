@@ -1,7 +1,7 @@
 ---
 type: Design
 title: Console design foundations
-description: Records the HYB-488 console foundation design. It covers the audit of the current token layers, the owner decisions of 2026-12-08, the primitive, semantic and component token architecture, type roles, spacing, z-index, density, contrast, the shell specification, the component list and the step plan with acceptance criteria. Step 1 adds the semantic token layer, a per-category shrink-only guard and a contrast test, with no intended visual change. Step 2 adds the shared Button, Field and StatusBadge primitives and moves the shared pager to them; the console-wide button sweep and the tag and field replacement are step 7. Step 3 replaces the app shell with a one-row header, an account menu, a 240px sidebar with a Navigation toggle below 1024px and a page header with an action row, and records its external references and affected screens. Step 4 adds the shared DataTable on the console visual system, with priority columns, a fine-pointer-only compact density and a static skeleton, adopted on the users list and the received cost and usage rows. Step 5 adds one shared Dialog and one shared Toast, moves nine dialogs to the Dialog, and adds one-sentence empty, loading and error patterns to StateView.
+description: Records the HYB-488 console foundation design. It covers the audit of the current token layers, the owner decisions of 2026-12-08, the primitive, semantic and component token architecture, type roles, spacing, z-index, density, contrast, the shell specification, the component list and the step plan with acceptance criteria. Step 1 adds the semantic token layer, a per-category shrink-only guard and a contrast test, with no intended visual change. Step 2 adds the shared Button, Field and StatusBadge primitives and moves the shared pager to them; the console-wide button sweep and the tag and field replacement are step 7. Step 3 replaces the app shell with a one-row header, an account menu, a 240px sidebar with a Navigation toggle below 1024px and a page header with an action row, and records its external references and affected screens. Step 4 adds the shared DataTable on the console visual system, with priority columns, a fine-pointer-only compact density and a static skeleton, adopted on the users list and the received cost and usage rows. Step 5 adds one shared Dialog and one shared Toast, moves nine dialogs to the Dialog, and adds one-sentence empty, loading and error patterns to StateView. Step 6 replaces the KPI strip, the unused stats block and the unused money-summary layout with one KpiTile and KpiGroup on the console visual system and moves the operations overview, closing management and VM history summaries to it.
 status: draft
 ticket: HYB-488
 updated: 2026-12-10
@@ -28,6 +28,9 @@ sources:
   - resource: ../../../apps/console/src/shared/dialog/Dialog.tsx
   - resource: ../../../apps/console/src/shared/toast/Toast.tsx
   - resource: ../../../apps/console/src/shared/state-view/vocabulary.ts
+  - resource: ../../../apps/console/src/shared/kpi/KpiTile.tsx
+  - resource: ../../../apps/console/src/shared/kpi/kpi-render.test.tsx
+  - resource: ../../../apps/console/src/shared/boxes.css
   - resource: ../../../apps/console/THIRD_PARTY_NOTICES.md
   - resource: ../../../apps/console/src/shared/table/DataTable.tsx
   - resource: ../../../apps/console/src/shared/table/data-table-model.ts
@@ -809,3 +812,77 @@ Verification of the corrections, after rebasing onto `origin/main` with step 4:
   - Closing detail in KO 390: 14 px terms and a stable gutter.
   - End sessions in EN 1440 and AR 390, against a local `hb-api --seed sample` on a scratch port, signed in as the sample member with two sessions: the footer is secondary then primary, the status element is mounted, focus is inside, and Escape closes.
   - The trust and bulk-revocation dialogs were not rendered, because the sample seed's activation file names only the member account.
+
+## Step 6: KPI tile
+
+This revision rebuilds the unmerged step 6 branch (`feat/HYB-488-kpi`, 5287f53d) on the console visual system of 2026-12-08. That branch drew tiles with hairline dividers in the archive look; this one draws them as console containers and keeps the amount behaviour that the visual-system corrections fixed.
+
+### External reference evidence (step 6)
+
+The first four rows were fetched for 5287f53d on 2026-12-08 and were not re-fetched for this revision. The Cloudscape and Fluent references of the visual system above also apply. None was tested with our users, and no third-party asset or dependency is taken.
+
+| Source | Fact | Adopted | Rejected, and why |
+| --- | --- | --- | --- |
+| IBM Carbon, [dashboards](https://carbondesignsystem.com/data-visualization/dashboards/) | Presentation dashboards show the current status of KPIs; the most important data has the highest contrast and the largest area, at the top. | The value as the largest, highest-contrast text in a tile; tiles above the analysis; one shared tile layout. | Colour per data set: tiles carry no series colour. |
+| AWS Cloudscape, [dashboard items](https://cloudscape.design/patterns/general/service-dashboard/dashboard-items/) | A small item suits content scanned quickly; the header carries the title and may link to the full view; items become one column at small breakpoints. | One fact per tile in a white container, an optional link to the detail view, one column in a narrow container. | Fixed 3, 6, 9 or 12 of 12 spans: tile columns follow the container width instead. |
+| GOV.UK Design System, [summary list](https://design-system.service.gov.uk/components/summary-list/) | Each row has a key and a value; missing information is shown in the value place, not hidden. | Label then value; the unknown or missing state worded in the value place. | The `dl` element: a tile is a named group, so the value is announced once with its label. |
+| GitHub Primer, [data visualization](https://primer.style/product/ui-patterns/data-visualization/) | Text needs 4.5:1 against its background; sparklines are not supported for new work. | Existing 4.5:1 text pairs; no sparkline, since no screen supplies a series for a tile. | None. |
+
+### Component
+
+- `shared/kpi/KpiTile.tsx` renders one tile as `role="group"` named by its label. The label is 14/20 600 muted. The value uses the kpi-value role (`--font-size-kpi-value`, 28/36 in the visual system, weight 700, tabular figures) and is rendered exactly as supplied; the tile never formats, rounds or parses it. An optional unit, note, delta and StatusBadge follow.
+- States: `ready`, `loading` (static skeleton, visually hidden "Loading", `aria-busy`), `empty` (the caller's sentence), `unavailable` ("Not available" or the caller's sentence, never 0) and `error` ("Error:" lead). Non-ready states use 16/24 600 text. A delta is shown only when supplied and ready, with the direction in words. No screen supplies a delta yet.
+- A tile is a console container: `--border-container` hairline, `--radius-md`, `--surface-base`, `--elev-1`, 16/20 padding, `--container-gap` between tiles. No accent strip or coloured border.
+- A linked tile makes its label the link and covers the tile with the hit area; focus draws the 2px ring outside the tile.
+- `KpiGroup` is a size container. `shared/kpi/columns.ts` balances the tile count per column step so that no row holds a single orphan tile (six tiles in five possible columns become three plus three). Standard groups step one column per 160px of container width, from one column below 320px to six from 960px. Wide groups (`width="wide"`, used for money) step per 320px, from one column below 640px to six from 1,920px.
+- Amounts are never clipped, split or rounded. Tiles are flex items with their automatic minimum size, so a tile never becomes narrower than its value. The value does not wrap while the group is at least 480px wide; below that it may wrap only at the space between currency and amount, and the amount itself (`.focus-exact`) stays on one line. If an amount is wider than its column share, that tile widens and the next tile moves to a new row; this can leave a single tile on the last row, because an unclipped amount takes precedence over the orphan rule. Below a 768px viewport, tiles may shrink to the group width and an amount wider than the tile scrolls inside the tile instead, with a visible cue (see the corrections below).
+- KO and AR state and delta words are drafts that need technical-writing review: 불러오는 중, 확인 불가, 확인하지 못함, 오류:, 증가, 감소, 변동 없음; جارٍ التحميل, غير متاح, تعذّرت القراءة, خطأ:, زيادة, انخفاض, دون تغيير.
+
+### Migration and removal
+
+- Operations overview (U01, `#/home`, settlement view): one wide tile per currency, using the existing `Sum` amount component as on main, beside the selected-scope facts container as on main. A null sum is the unavailable state with "No values present", not 0. Money tiles keep 24/32 through a local `.focus-amounts .kpi-value` rule, the size the owner reviewed in the visual-system corrections. The `.focus-amounts`, `data-focus-rows`, `data-u01-sum` and `data-u01-missing` hooks are kept.
+- Closing management (U02, `#/closing`): five state counts and the overdue count; `data-state-count` is kept on the value.
+- VM history (B02, `#/meters`): the four work-summary cells keep their counts, "None" at zero, "Not available" with its reason, and the link to their tab.
+- Removed: `.kpi-strip`, `.kpi-label` and `.kpi-value` in `boxes.css`; the KPI and stats overrides in `shared/visual.css`; the unused `.stats` and `.stat` rules in `styles.css` and `.stat .setup-stat-value` in `onboarding.css`; the per-screen strip rules in `focus.css`, `closing.css` and `vm.css`; and the unused `AmountSummary.tsx` with its `.unified-summary`, `.overview-amounts`, `.unified-money`, `.overview-cost-heading` and `.overview-unknown` rules in `overview.css` and `commercial.css`, a money-tile layout that no screen rendered.
+- The `shared/styles.css` legacy baseline drops from 71 to 70. No colour pair is added.
+
+### Visual changes and affected screens
+
+- U01: the tile label is 14/20 instead of the 16px heading, and the rows note is 14/20. The label is no longer an `h2`; each tile is a named group. The money tile stretches to the height of the scope facts beside it. "No values present" and "No matching rows" are 16/24 messages. With several currencies, columns follow the wide steps and avoid orphans unless an amount needs the room.
+- U02: unchanged at 1440px (six in one row) and 390px (two columns). Between, the columns follow the container (three plus three from 480px, six from 960px) instead of viewport breakpoints.
+- B02: the label is the link, in link colour, instead of an unstyled link around the whole tile. "Not available" is a 16/24 message. Columns are one below 320px, two from 320px and four from 640px of container width, where they were one below 640px, two below 1024px and four above.
+- Marked for renewed owner review in EN, KO and AR at 390 and 1440px: U01, U02 and B02.
+
+### Verification (step 6)
+
+Run in `apps/console` on `feat/HYB-488-kpi-v2`, macOS, Node 25:
+
+- `npx tsc --noEmit`: PASS.
+- `npm test`: PASS, 2,154 tests, 2,149 pass, 0 fail, 5 skipped. `src/shared/kpi/kpi-render.test.tsx` checks the exact value and unit, 0 versus Not available, the error lead, the delta wording, the static skeleton, one group per tile with the value announced once, orphan-free column counts, the kpi-value role with weight 700, tabular figures, no wrap above 480px, no `overflow`, `overflow-wrap` or `minmax(0` in the KPI rules, the container border, radius and elevation, and the standard and wide column steps.
+- `npm run build`: PASS.
+- Rendered: headless Chromium against Vite with a local sample `hb-api` and the `hb-demo-load` FOCUS fixture; U01 and U02 in EN, KO and AR at 1440 and 390px, compared with an `origin/main` build of the same data. The values had the same type as on main (U01 24/32 700, U02 28/36 700, tabular), the same rows (U01 one tile; U02 six, and two by three at 390px), no clipped value, the amount on one line and no horizontal page overflow.
+- Stress check: the U01 tile was cloned into three currencies with a 36-digit amount at 1440, 1024, 768 and 390px in EN and AR. On this branch the amount stayed on one line inside its tile at 768px and wider (two plus one at 1440px, one column below). On `origin/main` the same amount overflowed its tile at 1440, 1024 and 768px. At 390px both builds overflowed the page horizontally in b9a4ba1c; the review correction below removes that.
+- `tools/closing-qa.mjs`: the state-count assertions passed; the script then stops at a border-colour assertion (line 193) that fails identically on `origin/main`.
+- Not verified: the linked-tile hover border and B02 in a browser (the sample workspace has no VM history source, so the summary does not render; it is covered by `render.test.tsx`), `tools/overview-qa.mjs`, screen readers, coarse pointers, the ui-designer review of this revision and owner screen acceptance.
+
+### Design review corrections (step 6)
+
+The ui-designer review of b9a4ba1c failed one blocking item (a long amount ran off the page at 390px) and raised three further findings; money logic was confirmed unchanged. All four were corrected in one pass after rebasing onto the step 4 merge (ce523ca4).
+
+- Blocking, narrow amounts: below a 480px group a tile may shrink to the group width (`min-inline-size: 0`) and its figure is limited to the tile and scrolls horizontally (`overflow-x: auto`). The amount is still never clipped, split or rounded. From 480px the tile keeps its automatic minimum width, so wide screens keep the visual-system rule that the home money value does not scroll inside its card. In the same narrow range the overview money value steps down to 20/28. While a figure actually overflows, `KpiTile` makes it a focusable `region` named by the tile label (`tabindex="0"`, `aria-labelledby`), with the focus ring; it is not focusable otherwise. In Arabic an overflowing figure runs left to right, so the scroll starts at the first digit.
+- Lone last tile: a last tile in an odd position, other than the only tile, does not grow, so a tile moved to its own row by a wide amount keeps its column share instead of spanning the row.
+- Closing values: in closing management the figure sits at the bottom of each tile (`margin-block-start: auto`), so values align when a label wraps.
+- Linked tiles: hovering a tile with a link shows the neutral control border (`--border-input`; the suggested `--border-strong` token does not exist). The B02 link copy and selection are unchanged and remain a residual for that screen's review.
+
+Correction check, headless Chromium against Vite with a fresh local sample `hb-api` and `hb-demo-load`:
+
+- `npx tsc --noEmit` PASS; `npm test` PASS, 2,168 tests, 2,163 pass, 0 fail, 5 skipped; `npm run build` PASS.
+- U01 and U02 in EN, KO and AR at 1440 and 390px: no horizontal page overflow and no clipped value. U01 money is 24/32 at 1440px and 20/28 at 390px; U02 is six in a row at 1440px and three rows of two at 390px, with values aligned when "Overdue · unfinished" wraps.
+- Stress (three currencies, one 36-digit amount) in EN, KO and AR at 1440, 1024, 768, 390 and 320px: no horizontal page overflow at any width. At 390 and 320px the long figure scrolls inside its tile and is a focusable region; the other figures are not focusable. At 1440px the third tile keeps its 368px column share on its own row.
+
+Second correction pass, after the re-review of a1abee83 found the scroll cut at 320px could land at the decimal point and make a partial amount read as a whole one, and that 480 to 640px groups could still overflow:
+
+- Visible overflow cue: while a figure overflows (`.kpi-figure[role="region"]`) it shows a thin scrollbar (`overflow-x: scroll`, `scrollbar-width: thin`, the table scroller colours) and a 32px fade at its trailing edge, using the scroll-driven pattern of the table scroller (`kpi-edge-fade` on `scroll(self inline)`); the fade drops when the figure is scrolled to the end. A muted line under the value says "Scroll to see the full amount" (KO 전체 금액을 보려면 스크롤하세요, AR مرّر لرؤية المبلغ كاملاً, drafts for technical-writing review) and describes the region (`aria-describedby`). Because the fade mask would also clip an outline on the figure, the focus ring is drawn on the tile while the figure has keyboard focus.
+- Threshold: shrinking tiles, the scrolling figure and the 20/28 overview money now apply below a 768px viewport instead of below a 480px container. A container query could not be used for this: at 1440px the single money tile shares its row with the scope facts in a 560px group, so a container threshold of 640px also shrank and scrolled desktop amounts. Currency and amount still wrap apart only below a 480px group.
+- Check, after rebasing onto the step 5 merge (e7cfa03a): `npx tsc --noEmit` PASS; `npm test` PASS, 2,188 tests, 2,183 pass, 0 fail, 5 skipped; `npm run build` PASS. Stress in EN, KO and AR at 1440, 1024, 768, 640, 560, 390 and 320px: no horizontal page overflow at any width; at 1440, 1024 and 768px the amount is 24/32 on one line in its tile with no scrolling; at 640 and 560px it is 20/28 and fits; at 390 and 320px the long figure scrolls, is a focusable region with the hint line, starts with the 32px fade (`--kpi-fade-end`) and ends with none when scrolled to the end, and focus draws a 2px solid ring on the tile. U01 and U02 at 1440 and 390px are unchanged from the first pass.
+- Not verified: the scrollbar itself. Headless Chromium hides scrollbars (measured scrollbar height 0), and with macOS overlay scrollbars it may show only while scrolling; the fade and the hint line are the cues that were verified.

@@ -37,8 +37,8 @@ test("the work summary shows counts, None at zero and Not available with its rea
   const s = sources.sources[0];
   const full = html(<SummaryStrip l="en" summary={summaryOf(s, checkpointsOf(checkpointsBody), usesOf(usesBody))} />);
   assert.match(text(full), /Windows at risk 4 Proposals awaiting approval 3 Records waiting for an energy use 1 Stale energy uses 1/);
-  assert.match(full, /data-cell="windows" href="#\/meters\?view=collection"/);
-  assert.match(full, /data-cell="proposals" href="#\/meters\?view=intervals"/);
+  assert.match(full, /data-cell="windows"[^<]*>[^]*?<a [^>]*href="#\/meters\?view=collection"/);
+  assert.match(full, /data-cell="proposals"[^<]*>[^]*?<a [^>]*href="#\/meters\?view=intervals"/);
   const quiet = text(html(<SummaryStrip l="en" summary={summaryOf(sources.sources[1], checkpointsOf({ ...checkpointsBody, streams: [] }), usesOf({ unreconciled: [], unreconciled_total: 0 }))} />));
   assert.equal((quiet.match(/None/g) ?? []).length, 4);
   const unknown = text(html(<SummaryStrip l="en" summary={summaryOf(s, null, usesOf({ ...usesBody, unreconciled_total: 900 }))} />));

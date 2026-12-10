@@ -1,3 +1,4 @@
+import { focusQuery } from "../../../sources/collected-focus/query";
 import type {
   FocusRow,
   OverviewData,
@@ -131,4 +132,24 @@ export function removeEntry(draft: Draft, id: string): Draft {
         e.parent === id ? { ...e, parent: null, reference: "" } : e,
       ),
   };
+}
+export function sourceQuery(params: URLSearchParams) {
+  return focusQuery(params);
+}
+export function canShowAllProviders(
+  error: string | undefined,
+  params: URLSearchParams,
+) {
+  return error === "selection_unavailable" && params.has("focus-provider");
+}
+export function allProviders(params: URLSearchParams) {
+  const next = new URLSearchParams(params);
+  for (const k of [
+    "focus-provider",
+    "focus-after",
+    "focus-account_after",
+    "focus-snapshot",
+  ])
+    next.delete(k);
+  return next;
 }

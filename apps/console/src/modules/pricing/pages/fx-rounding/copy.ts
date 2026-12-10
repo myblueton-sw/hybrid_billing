@@ -88,7 +88,7 @@ export const errorFields: Record<string, string> = {
   future_quote: "quote-date",
   stale_quote: "max-age",
 };
-export function issueLabel(l: Locale, c: string) {
+export function issueLabel(l: Locale, c: string, showAll = false) {
   const a: Record<string, [string, string, string]> = {
     name_required: [
       "Enter a policy review name.",
@@ -190,9 +190,21 @@ export function issueLabel(l: Locale, c: string) {
       "선택 행이 현재 허용 페이지에 없습니다. 행 선택을 초기화하세요.",
       "الصف المحدد غير موجود في الصفحة المصرّح بها. أعد تعيين الاختيار.",
     ],
+    selection_unavailable: [
+      "The selected provider, account or month is not among the authorized source rows. Choose another scope.",
+      "선택한 공급사·계정·월이 허용된 원천 행에 없습니다. 다른 범위를 선택하세요.",
+      "المزوّد أو الحساب أو الشهر المحدد غير موجود في صفوف المصدر المصرّح بها. اختر نطاقاً آخر.",
+    ],
+    selection_unavailable_all: [
+      "The selected provider, account or month is not among the authorized source rows. Show all authorized providers or choose another scope.",
+      "선택한 공급사·계정·월이 허용된 원천 행에 없습니다. 전체 허용 공급사를 보거나 다른 범위를 선택하세요.",
+      "المزوّد أو الحساب أو الشهر المحدد غير موجود في صفوف المصدر المصرّح بها. اعرض كل المزوّدين المصرّح بهم أو اختر نطاقاً آخر.",
+    ],
   };
-  return a[c]
-    ? t(l, ...a[c])
+  const key =
+    showAll && c === "selection_unavailable" ? "selection_unavailable_all" : c;
+  return a[key]
+    ? t(l, ...a[key])
     : t(
         l,
         "Source query failed. Retry the same query.",

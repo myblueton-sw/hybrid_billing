@@ -18,9 +18,13 @@ import {
   bound,
   intermediateBound,
   modes,
+  sourceQuery,
+  canShowAllProviders,
+  allProviders,
   type Draft,
 } from "./model";
 import { save, restore, storageKey } from "./store";
+import { issueLabel } from "./copy";
 const id = (n: number) => n.toString(16).padStart(64, "0");
 function data(amount: string | null = "1000000000000000000"): OverviewData {
   return {
@@ -29,7 +33,7 @@ function data(amount: string | null = "1000000000000000000"): OverviewData {
     snapshot: id(11),
     selection: {
       period: "2024-09",
-      provider: "VMware",
+      provider: "sample-provider-01",
       account: "",
       q: "",
       basis: "billed_cost",
@@ -352,5 +356,43 @@ test("inexact nondecimal quantum scaling and signed ties through simulate", asyn
   assert.equal(
     simulate({ ...d, mode: "half_up" }, negative).total,
     "-1050000000000000000",
+  );
+});
+test("source query defaults to all providers and an unknown provider recovers", () => {
+  const plain = sourceQuery(new URLSearchParams("view=rule&lang=en"));
+  assert.equal(plain.get("provider"), null);
+  assert.equal(plain.toString(), "period=all&basis=billed_cost");
+  const stale = new URLSearchParams(
+    "view=rule&lang=ar&tenant=t1&focus-provider=VMware&focus-account=acct&fx-row=" +
+      id(1) +
+      "&focus-account_after=25&focus-snapshot=" +
+      id(4),
+  );
+  assert.equal(sourceQuery(stale).get("provider"), "VMware");
+  assert.equal(canShowAllProviders("selection_unavailable", stale), true);
+  assert.equal(canShowAllProviders("unauthenticated", stale), false);
+  assert.equal(
+    canShowAllProviders("selection_unavailable", new URLSearchParams("focus-provider=")),
+    true,
+  );
+  assert.equal(
+    canShowAllProviders("selection_unavailable", new URLSearchParams("focus-account=x")),
+    false,
+  );
+  assert.match(issueLabel("en", "selection_unavailable"), /Choose another scope\.$/);
+  assert.match(
+    issueLabel("en", "selection_unavailable", true),
+    /Show all authorized providers or choose another scope\.$/,
+  );
+  for (const l of ["ko", "ar"] as const)
+    assert.notEqual(
+      issueLabel(l, "selection_unavailable"),
+      issueLabel(l, "selection_unavailable", true),
+    );
+  const next = allProviders(stale);
+  assert.equal(next.toString(), "view=rule&lang=ar&tenant=t1&focus-account=acct");
+  assert.equal(
+    sourceQuery(next).toString(),
+    "account=acct&period=all&basis=billed_cost",
   );
 });

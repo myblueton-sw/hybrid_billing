@@ -10,13 +10,15 @@ import {
   ServiceError,
   type OverviewData,
 } from "../../../sources/collected-focus/api";
-import { focusQuery } from "../../../sources/collected-focus/query";
 import {
   prepare,
   emptyDraft,
   issues,
   simulate,
   sourceAmount,
+  sourceQuery,
+  canShowAllProviders,
+  allProviders,
   type Prepared,
   type Draft,
   type Result,
@@ -60,16 +62,9 @@ const items = [
   "B05:data:source-row-identity",
   "B05:state:value-missing-zero",
 ];
-function selection(params: URLSearchParams) {
-  const q = focusQuery(params);
-  if (!params.has("focus-provider")) q.set("provider", "VMware");
-  if (!q.has("period")) q.set("period", "all");
-  if (!q.has("basis")) q.set("basis", "billed_cost");
-  return q;
-}
 function requestKey(params: URLSearchParams) {
   return JSON.stringify([
-    selection(params).toString(),
+    sourceQuery(params).toString(),
     params.get("fx-row") ?? "",
     [...params]
       .filter(
@@ -94,7 +89,7 @@ export default function Screen({
   onDirty: (d: boolean) => void;
   canDiscard: () => boolean;
 }) {
-  const query = selection(params),
+  const query = sourceQuery(params),
     row = params.get("fx-row") ?? "",
     key = requestKey(params);
   const [state, setState] = useState<State>({ key: "" }),
@@ -231,6 +226,10 @@ export default function Screen({
     ])
       next.delete(k);
     go(next);
+  }
+  function showAllProviders() {
+    if (!canDiscard()) return;
+    go(allProviders(params));
   }
   function retrySame() {
     if (!canDiscard()) return;
@@ -476,9 +475,16 @@ export default function Screen({
           <div className="b05-source-context">{toolbar}</div>
           <section role="alert" className="state-error">
             <h2>
-              {t(l, "Source unavailable", "원천 조회 불가", "المصدر غير متاح")}
+              {current.error === "selection_unavailable"
+                ? t(
+                    l,
+                    "No source rows for this selection",
+                    "선택한 범위에 원천 행 없음",
+                    "لا توجد صفوف مصدر لهذا التحديد",
+                  )
+                : t(l, "Source unavailable", "원천 조회 불가", "المصدر غير متاح")}
             </h2>
-            <p>{issueLabel(l, current.error)}</p>
+            <p>{issueLabel(l, current.error, canShowAllProviders(current.error, params))}</p>
             <p className="b05-meta">
               <bdi dir="ltr">
                 {current.error} {current.requestId}
@@ -493,14 +499,25 @@ export default function Screen({
               )}
             </p>
             <div className="b05-actions">
-              <Button onClick={retrySame}>
-                {t(
-                  l,
-                  "Retry same query",
-                  "같은 조회 다시 시도",
-                  "إعادة الاستعلام نفسه",
-                )}
-              </Button>
+              {canShowAllProviders(current.error, params) ? (
+                <Button variant="primary" onClick={showAllProviders}>
+                  {t(
+                    l,
+                    "Show all authorized providers",
+                    "전체 허용 공급사 보기",
+                    "عرض كل المزوّدين المصرّح بهم",
+                  )}
+                </Button>
+              ) : (
+                <Button onClick={retrySame}>
+                  {t(
+                    l,
+                    "Retry same query",
+                    "같은 조회 다시 시도",
+                    "إعادة الاستعلام نفسه",
+                  )}
+                </Button>
+              )}
               <Button onClick={refresh}>
                 {t(
                   l,

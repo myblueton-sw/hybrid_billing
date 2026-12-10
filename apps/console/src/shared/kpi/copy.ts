@@ -9,5 +9,6 @@ export const kpiCopy = {
   errorLead: (l: Locale) => t(l, "Error:", "오류:", "خطأ:"),
   increase: (l: Locale) => t(l, "Increase", "증가", "زيادة"),
   decrease: (l: Locale) => t(l, "Decrease", "감소", "انخفاض"),
+  scrollHint: (l: Locale) => t(l, "Scroll to see the full amount", "전체 금액을 보려면 스크롤하세요", "مرّر لرؤية المبلغ كاملاً"),
   unchanged: (l: Locale) => t(l, "No change", "변동 없음", "دون تغيير"),
 };

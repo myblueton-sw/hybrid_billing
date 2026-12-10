@@ -61,7 +61,7 @@
   font-size: var(--text-24);
   line-height: var(--text-24-lh);
 }
-@container (max-width: 479px) {
+@media (max-width: 767px) {
   .focus-amounts .kpi-value {
     font-size: var(--text-20);
     line-height: var(--text-20-lh);

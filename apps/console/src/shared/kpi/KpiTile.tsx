@@ -45,18 +45,22 @@ function useOverflow() {
   return { ref, overflowing };
 }
 
-function ReadyFigure({ labelledBy, value, unit, valueData }: { labelledBy: string; value: ReactNode; unit: ReactNode; valueData?: DataAttributes }) {
+function ReadyFigure({ locale: l, labelledBy, value, unit, valueData }: { locale: Locale; labelledBy: string; value: ReactNode; unit: ReactNode; valueData?: DataAttributes }) {
   const { ref, overflowing } = useOverflow();
+  const hint = useId();
   return (
-    <p ref={ref} className="kpi-figure" tabIndex={overflowing ? 0 : undefined} role={overflowing ? "region" : undefined} aria-labelledby={overflowing ? labelledBy : undefined}>
-      <span className="kpi-value" {...valueData}>{value}</span>
-      {unit !== undefined && <span className="kpi-unit">{unit}</span>}
-    </p>
+    <>
+      <p ref={ref} className="kpi-figure" tabIndex={overflowing ? 0 : undefined} role={overflowing ? "region" : undefined} aria-labelledby={overflowing ? labelledBy : undefined} aria-describedby={overflowing ? hint : undefined}>
+        <span className="kpi-value" {...valueData}>{value}</span>
+        {unit !== undefined && <span className="kpi-unit">{unit}</span>}
+      </p>
+      {overflowing && <p id={hint} className="kpi-note kpi-scroll-hint">{kpiCopy.scrollHint(l)}</p>}
+    </>
   );
 }
 
 function Figure({ locale: l, state, value, unit, message, valueData, labelledBy }: Pick<KpiTileProps, "locale" | "value" | "unit" | "message" | "valueData"> & { state: KpiState; labelledBy: string }) {
-  if (state === "ready") return <ReadyFigure labelledBy={labelledBy} value={value} unit={unit} valueData={valueData} />;
+  if (state === "ready") return <ReadyFigure locale={l} labelledBy={labelledBy} value={value} unit={unit} valueData={valueData} />;
   if (state === "loading") {
     return (
       <p className="kpi-figure kpi-loading">

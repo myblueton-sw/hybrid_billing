@@ -207,6 +207,8 @@
   .kpi-value {
     white-space: normal;
   }
+}
+@media (max-width: 767px) {
   .kpi-tile {
     min-inline-size: 0;
   }
@@ -215,10 +217,34 @@
     overflow-x: auto;
   }
 }
-[dir="rtl"] .kpi-figure[role="region"] {
+@property --kpi-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes kpi-edge-fade {
+  0%,
+  92% {
+    --kpi-fade-end: var(--space-32);
+  }
+  100% {
+    --kpi-fade-end: 0px;
+  }
+}
+.kpi-figure[role="region"] {
+  --kpi-fade-end: 0px;
   direction: ltr;
+  overflow-x: scroll;
+  scrollbar-width: thin;
+  scrollbar-color: var(--n-border-control) var(--surface-muted);
+  animation: kpi-edge-fade linear both;
+  animation-timeline: scroll(self inline);
+  mask-image: linear-gradient(to right, var(--text-body), var(--text-body) calc(100% - var(--kpi-fade-end)), transparent);
 }
 .kpi-figure:focus-visible {
+  outline: none;
+}
+.kpi-tile:has(> .kpi-figure:focus-visible) {
   outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
 }

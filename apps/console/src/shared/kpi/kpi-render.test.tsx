@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
 import { KpiGroup, KpiTile, figureOverflows } from "./KpiTile";
 import { balancedColumns, columnVars } from "./columns";
+import { kpiCopy } from "./copy";
 
 const langs = ["en", "ko", "ar"] as const;
 const text = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
@@ -59,7 +60,8 @@ test("kpi: loading shows a static skeleton with a visually hidden word and a bus
     assert.match(html, /class="sr-only"/);
     assert.doesNotMatch(html, />9</);
   }
-  assert.doesNotMatch(boxes, /@keyframes|animation/);
+  assert.doesNotMatch(rule(".kpi-skeleton"), /animation/);
+  assert.doesNotMatch(boxes, /@keyframes (?!kpi-edge-fade)/);
 });
 
 test("kpi: each tile is a group named by its label, and the value is not repeated in a name", () => {
@@ -85,8 +87,16 @@ test("kpi: a figure is a focusable named region only while its value overflows",
   assert.equal(figureOverflows({ scrollWidth: 301, clientWidth: 300 }), false);
   const html = renderToStaticMarkup(<KpiTile locale="en" label="USD" value="USD 1" />);
   assert.doesNotMatch(html, /tabindex|role="region"/);
-  assert.match(boxes, /\[dir="rtl"\] \.kpi-figure\[role="region"\] {\n  direction: ltr;/);
-  assert.match(boxes, /\.kpi-figure:focus-visible {\n  outline: var\(--focus-ring-width\) solid var\(--focus-ring\);/);
+  const region = rule(".kpi-figure[role=\"region\"]");
+  assert.match(region, /direction: ltr;/);
+  assert.match(region, /overflow-x: scroll;/);
+  assert.match(region, /scrollbar-width: thin;/);
+  assert.match(region, /animation-timeline: scroll\(self inline\);/);
+  assert.match(region, /mask-image: linear-gradient\(to right, var\(--text-body\), var\(--text-body\) calc\(100% - var\(--kpi-fade-end\)\), transparent\);/);
+  assert.match(boxes, /@keyframes kpi-edge-fade {\n  0%,\n  92% {\n    --kpi-fade-end: var\(--space-32\);\n  }\n  100% {\n    --kpi-fade-end: 0px;/);
+  assert.match(rule(".kpi-tile:has(> .kpi-figure:focus-visible)"), /outline: var\(--focus-ring-width\) solid var\(--focus-ring\);/);
+  for (const [l, hint] of [["en", "Scroll to see the full amount"], ["ko", "전체 금액을 보려면 스크롤하세요"], ["ar", "مرّر لرؤية المبلغ كاملاً"]] as const) assert.equal(kpiCopy.scrollHint(l), hint);
+  assert.doesNotMatch(html, /kpi-scroll-hint/);
 });
 
 test("kpi: balanced columns never leave a single orphan cell", () => {
@@ -119,20 +129,20 @@ test("kpi: styles use the kpi-value role, tabular figures and console containers
   assert.match(tile, /box-shadow: var\(--elev-1\)/);
   assert.doesNotMatch(tile, /min-(inline-size|width)|overflow/);
   const kpi = boxes.slice(boxes.indexOf(".kpi-group {"), boxes.indexOf(":where(p)"));
-  const narrowAt = kpi.indexOf("@container (max-width: 479px) {");
+  const narrowAt = kpi.indexOf("@media (max-width: 767px) {");
   const narrow = kpi.slice(narrowAt, kpi.indexOf("\n}\n", narrowAt));
-  const wide = kpi.replace(narrow, "");
+  const wide = kpi.replace(narrow, "").replace(rule(".kpi-figure[role=\"region\"]"), "");
   assert.doesNotMatch(wide, /overflow/);
   assert.doesNotMatch(kpi, /overflow-wrap|word-break|text-overflow|overflow: hidden|overflow-x: hidden|minmax\(0/);
   assert.match(narrow, /\.kpi-tile {\n    min-inline-size: 0;/);
   assert.match(narrow, /\.kpi-figure {\n    max-inline-size: 100%;\n    overflow-x: auto;/);
   assert.match(rule(".kpi-grid > .kpi-tile:last-child:nth-child(odd):not(:first-child)"), /flex-grow: 0/);
   assert.match(rule(".kpi-tile:has(.kpi-link):hover"), /border-color: var\(--border-input\)/);
-  assert.doesNotMatch(kpi, /(?<![-\w])(left|right)\b/);
+  assert.doesNotMatch(kpi.replaceAll("linear-gradient(to right", ""), /(?<![-\w])(left|right)\b/);
   for (const m of kpi.matchAll(/(?<![-\w])border(?!-color)(-[\w-]+)?(?<!-radius): ([^;]+);/g)) assert.match(m[2], /^var\(--border-width\) solid var\(--border-container\)$/);
 });
 
-test("kpi: the value wraps only below a 480px group and standard groups step by 160px and wide groups by 320px per column", () => {
+test("kpi: the value wraps only below a 480px group, tiles shrink only below a 768px viewport, and standard groups step by 160px and wide groups by 320px per column", () => {
   assert.match(boxes, /@container \(max-width: 479px\) {\n  \.kpi-value {\n    white-space: normal;/);
   for (const [width, at] of [["standard", [320, 480, 640, 800, 960]], ["wide", [640, 960, 1280, 1600, 1920]]] as const) {
     at.forEach((px, i) => {

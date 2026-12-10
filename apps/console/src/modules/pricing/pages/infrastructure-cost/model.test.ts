@@ -4,7 +4,15 @@ import type {
   OverviewData,
   FocusRow,
 } from "../../../sources/collected-focus/api";
-import { issues, preview, removeEntry, type Draft } from "./model";
+import {
+  issues,
+  preview,
+  removeEntry,
+  sourceQuery,
+  canShowAllProviders,
+  allProviders,
+  type Draft,
+} from "./model";
 import { context, save, restore, clear, storageKey } from "./store";
 const id = (n: number) => n.toString(16).padStart(64, "0");
 function row(n: number, value: string | null): FocusRow {
@@ -27,7 +35,7 @@ function source(
     source_snapshot: id(11),
     selection: {
       period: "2024-09",
-      provider: "VMware",
+      provider: "sample-provider-01",
       account: "",
       q: "",
       basis: "billed_cost",
@@ -248,4 +256,31 @@ test("save projects only allowed fields and rejects context-data mismatch", asyn
     assert.throws(() => save(m, c, d, changed));
     assert.throws(() => restore(m, c, changed));
   }
+});
+test("source query defaults to all providers and an unknown provider recovers", () => {
+  const plain = sourceQuery(new URLSearchParams("view=summary&lang=ko"));
+  assert.equal(plain.get("provider"), null);
+  assert.equal(plain.toString(), "");
+  const stale = new URLSearchParams(
+    "view=summary&lang=ar&focus-provider=VMware&focus-period=2024-09&focus-basis=effective_cost&focus-after=25&focus-account_after=25&focus-snapshot=" +
+      id(4),
+  );
+  assert.equal(sourceQuery(stale).get("provider"), "VMware");
+  assert.equal(canShowAllProviders("selection_unavailable", stale), true);
+  assert.equal(canShowAllProviders("service_unavailable", stale), false);
+  assert.equal(canShowAllProviders(undefined, stale), false);
+  assert.equal(
+    canShowAllProviders(
+      "selection_unavailable",
+      new URLSearchParams("focus-provider=&focus-period=2024-09"),
+    ),
+    false,
+  );
+  const next = allProviders(stale);
+  assert.equal(
+    next.toString(),
+    "view=summary&lang=ar&focus-period=2024-09&focus-basis=effective_cost",
+  );
+  assert.equal(stale.get("focus-provider"), "VMware");
+  assert.equal(sourceQuery(next).get("provider"), null);
 });

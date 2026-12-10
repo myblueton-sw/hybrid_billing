@@ -15,6 +15,9 @@ import {
   issues,
   scale,
   bound,
+  sourceQuery,
+  canShowAllProviders,
+  allProviders,
   type Draft,
 } from "./model";
 import { save, restore, storageKey } from "./store";
@@ -26,7 +29,7 @@ function data(q: string | null = "3000000000000000000"): OverviewData {
     snapshot: id(11),
     selection: {
       period: "2024-09",
-      provider: "VMware",
+      provider: "sample-provider-01",
       account: "",
       q: "",
       basis: "billed_cost",
@@ -307,4 +310,31 @@ test("malformed/foreign/stale profiles and storage failure do not report a saved
       d,
     ),
   );
+});
+test("source query defaults to all providers and an unknown provider recovers", () => {
+  const plain = sourceQuery(new URLSearchParams("view=source&lang=en"));
+  assert.equal(plain.get("provider"), null);
+  assert.equal(plain.toString(), "");
+  const stale = new URLSearchParams(
+    "view=source&lang=ko&focus-provider=VMware&focus-period=2024-09&focus-q=web&pricing-row=" +
+      id(1) +
+      "&focus-after=25&focus-snapshot=" +
+      id(4),
+  );
+  assert.equal(sourceQuery(stale).get("provider"), "VMware");
+  assert.equal(canShowAllProviders("selection_unavailable", stale), true);
+  assert.equal(canShowAllProviders("source_duplicate", stale), false);
+  assert.equal(
+    canShowAllProviders(
+      "selection_unavailable",
+      new URLSearchParams("focus-period=1999-01"),
+    ),
+    false,
+  );
+  const next = allProviders(stale);
+  assert.equal(
+    next.toString(),
+    "view=source&lang=ko&focus-period=2024-09&focus-q=web",
+  );
+  assert.equal(sourceQuery(next).get("provider"), null);
 });

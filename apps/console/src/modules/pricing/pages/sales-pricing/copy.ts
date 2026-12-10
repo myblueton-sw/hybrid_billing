@@ -88,6 +88,11 @@ export function issueLabel(l: Locale, code: string) {
       "중복된 원천 행을 거부했습니다.",
       "رُفضت صفوف المصدر المكررة.",
     ],
+    selection_unavailable: [
+      "The selected provider, account or month is not among the authorized source rows. Show all authorized providers or choose another scope.",
+      "선택한 공급사·계정·월이 허용된 원천 행에 없습니다. 전체 허용 공급사를 보거나 다른 범위를 선택하세요.",
+      "المزوّد أو الحساب أو الشهر المحدد غير موجود في صفوف المصدر المصرّح بها. اعرض كل المزوّدين المصرّح بهم أو اختر نطاقاً آخر.",
+    ],
   };
   return labels[code]
     ? t(l, ...labels[code])

@@ -10,8 +10,15 @@ import {
   ServiceError,
   type OverviewData,
 } from "../../../sources/collected-focus/api";
-import { focusQuery, focusHref } from "../../../sources/collected-focus/query";
-import { emptyDraft, issues, type Draft } from "./model";
+import { focusHref } from "../../../sources/collected-focus/query";
+import {
+  emptyDraft,
+  issues,
+  sourceQuery,
+  canShowAllProviders,
+  allProviders,
+  type Draft,
+} from "./model";
 import { context, restore, save, clear, type Context } from "./store";
 import { basisLabel, issueLabel } from "./copy";
 import CostItems from "./CostItems";
@@ -63,8 +70,7 @@ export default function Screen({
   onDirty: (dirty: boolean) => void;
   canDiscard: () => boolean;
 }) {
-  const query = focusQuery(params);
-  if (!query.has("provider")) query.set("provider", "VMware");
+  const query = sourceQuery(params);
   const queryKey = query.toString();
   const key = `${params.get("scope") ?? ""}:${params.get("company") ?? ""}:${queryKey}`;
   const [state, setState] = useState<State>({
@@ -160,7 +166,6 @@ export default function Screen({
   function change(values: Record<string, string>, continuation = false) {
     if (!canDiscard()) return;
     const next = new URLSearchParams(params);
-    next.set("focus-provider", query.get("provider") ?? "");
     if (!continuation)
       for (const name of ["after", "account_after", "snapshot"])
         next.delete(`focus-${name}`);
@@ -181,7 +186,6 @@ export default function Screen({
       query.has("account_after")
     ) {
       const next = new URLSearchParams(params);
-      next.set("focus-provider", query.get("provider") ?? "");
       for (const k of ["snapshot", "after", "account_after"])
         next.delete(`focus-${k}`);
       setState({ key: "pending", draft: emptyDraft(), saved: false });
@@ -190,6 +194,13 @@ export default function Screen({
       setState({ key, draft: emptyDraft(), saved: false });
       setRetry((n) => n + 1);
     }
+  }
+  function showAllProviders() {
+    if (!canDiscard()) return;
+    setDirty(false);
+    onDirty(false);
+    setState({ key: "pending", draft: emptyDraft(), saved: false });
+    location.hash = `#/cost-pools?${allProviders(params)}`;
   }
   function persist() {
     if (!data || !current?.context) return;
@@ -228,9 +239,9 @@ export default function Screen({
     setNavigationGuard(null);
     location.hash = `#/cost-pools?${next}`;
   }
-  const p = new URLSearchParams(params);
-  p.set("focus-provider", query.get("provider") ?? "");
-  const sourceHref = focusHref("/source-data", p, data?.snapshot);
+  const sourceHref = focusHref("/source-data", params, data?.snapshot),
+    unselectable = current?.error === "selection_unavailable",
+    locked = !data && !unselectable;
   const notice = current?.notice;
   const noticeText =
     notice === "restored"
@@ -338,7 +349,7 @@ export default function Screen({
           <select
             id="infra-provider"
             value={query.get("provider") ?? ""}
-            disabled={!data}
+            disabled={locked}
             onChange={(e) => change({ provider: e.target.value })}
           >
             <option value="">
@@ -352,7 +363,7 @@ export default function Screen({
           <select
             id="infra-period"
             value={query.get("period") ?? "all"}
-            disabled={!data}
+            disabled={locked}
             onChange={(e) => change({ period: e.target.value })}
           >
             <option value="all">
@@ -371,7 +382,7 @@ export default function Screen({
           <select
             id="infra-basis"
             value={query.get("basis") ?? "billed_cost"}
-            disabled={!data}
+            disabled={locked}
             onChange={(e) => change({ basis: e.target.value })}
           >
             <option value="billed_cost">{basisLabel(l, "billed_cost")}</option>
@@ -411,7 +422,14 @@ export default function Screen({
         <div className="infra-feedback state-error" role="alert">
           <h2>
             <StatusWord l={l} kind="failed" />
-            {t(l, "Source unavailable", "원천 조회 불가", "المصدر غير متاح")}
+            {unselectable
+              ? t(
+                  l,
+                  "No source rows for this selection",
+                  "선택한 범위에 원천 행 없음",
+                  "لا توجد صفوف مصدر لهذا التحديد",
+                )
+              : t(l, "Source unavailable", "원천 조회 불가", "المصدر غير متاح")}
           </h2>
           <p>{issueLabel(l, current.error)}</p>
           <p className="infra-meta">
@@ -422,6 +440,13 @@ export default function Screen({
               "أُخفيت صفوف المصدر والمسودة السابقة. لا تُستخدم مسودة المتصفح بديلاً.",
             )}
           </p>
+          {canShowAllProviders(current.error, params) && (
+            <div className="infra-actions">
+              <Button variant="primary" onClick={showAllProviders}>
+                {t(l, "Show all providers", "전체 공급사 보기", "عرض كل المزوّدين")}
+              </Button>
+            </div>
+          )}
         </div>
       )}
       {data && (

@@ -1,3 +1,4 @@
+import { focusQuery } from "../../../sources/collected-focus/query";
 import type {
   OverviewData,
   FocusRow,
@@ -254,4 +255,28 @@ export function comparable(a: Result, b: Result) {
     a.sourceCurrency === b.sourceCurrency &&
     a.draft.treatment === b.draft.treatment
   );
+}
+export function sourceQuery(params: URLSearchParams) {
+  const q = focusQuery(params);
+  if (!q.has("period")) q.set("period", "all");
+  if (!q.has("basis")) q.set("basis", "billed_cost");
+  return q;
+}
+export function canShowAllProviders(
+  error: string | undefined,
+  params: URLSearchParams,
+) {
+  return error === "selection_unavailable" && !!params.get("focus-provider");
+}
+export function allProviders(params: URLSearchParams) {
+  const next = new URLSearchParams(params);
+  for (const k of [
+    "focus-provider",
+    "focus-after",
+    "focus-account_after",
+    "focus-snapshot",
+    "fx-row",
+  ])
+    next.delete(k);
+  return next;
 }

@@ -91,6 +91,11 @@ export function issueLabel(l: Locale, code: string) {
       "순환하는 포함 관계를 해제하세요.",
       "أزل علاقة التضمين الدائرية.",
     ],
+    selection_unavailable: [
+      "The selected provider, account or charge-start month is not among the authorized source rows. Show all providers or choose another scope.",
+      "선택한 공급사·계정·과금 시작 월이 허용된 원천 행에 없습니다. 전체 공급사를 보거나 다른 범위를 선택하세요.",
+      "المزوّد أو الحساب أو شهر بدء الرسوم المحدد غير موجود في صفوف المصدر المصرّح بها. اعرض كل المزوّدين أو اختر نطاقاً آخر.",
+    ],
   };
   return names[code]
     ? t(l, ...names[code])

@@ -1,4 +1,5 @@
 import { request, ServiceError } from "../pages/live-imports/api";
+import { validProviderNames, type ProviderName } from "./provider-label";
 export { ServiceError };
 export type Basis = "billed_cost" | "effective_cost";
 export type Measure = {
@@ -82,6 +83,7 @@ export type OverviewData = {
   row_count: number;
   amounts: Amount[];
   providers: { provider: string; amounts: Amount[] }[];
+  provider_names?: ProviderName[];
   months: { period: string; amounts: Amount[] }[];
   account_count: number;
   account_matches: number;
@@ -205,6 +207,7 @@ export function validOverview(
       Array.isArray(d.options.currencies) &&
       d.options.currencies.length <= 64 &&
       d.options.currencies.every(currency) &&
+      validProviderNames(d.provider_names, d.options.providers) &&
       count(d.authorized_rows) &&
       count(d.row_count) &&
       d.row_count <= d.authorized_rows &&

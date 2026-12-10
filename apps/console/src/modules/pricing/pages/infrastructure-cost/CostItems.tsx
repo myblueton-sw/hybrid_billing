@@ -13,6 +13,10 @@ import { categoryLabel, basisLabel } from "./copy";
 import { deliveryCount, identityText } from "./identity";
 import { ChargePeriod, CostLines, RowIdentity } from "./RowFacts";
 import Declaration from "./Declaration";
+import {
+  ProviderNamesScope,
+  providerNames,
+} from "../../../sources/collected-focus/provider-label";
 export default function CostItems({
   locale: l,
   data,
@@ -83,7 +87,9 @@ export default function CostItems({
           </label>
         </td>
         <td className="infra-row-identity">
-          <RowIdentity locale={l} row={row} showDelivery={showDelivery} />
+          <ProviderNamesScope names={providerNames(data)}>
+            <RowIdentity locale={l} row={row} showDelivery={showDelivery} />
+          </ProviderNamesScope>
         </td>
         <td data-label={period}>
           <ChargePeriod locale={l} row={row} />

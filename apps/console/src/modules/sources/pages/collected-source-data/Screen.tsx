@@ -12,6 +12,11 @@ import {
   type FocusRow,
 } from "../../collected-focus/api";
 import { decimal, money } from "../../collected-focus/values";
+import {
+  ProviderLabel,
+  providerNames,
+  providerOptionText,
+} from "../../collected-focus/provider-label";
 import { focusHref, focusQuery } from "../../collected-focus/query";
 import { provenanceClass, valueState } from "../../collected-focus/fields";
 import FieldReference from "./FieldReference";
@@ -58,6 +63,7 @@ export default function CollectedSource({
     trigger = useRef<HTMLElement | null>(null);
   const data = state.key === key ? state.data : undefined,
     error = state.key === key ? state.error : undefined;
+  const names = providerNames(data);
   const row =
     selected?.key === key
       ? data?.rows.find((r) => r.id === selected.id)
@@ -192,7 +198,7 @@ export default function CollectedSource({
       <bdi dir="ltr">{money(v, c, l)}</bdi>
     );
   const rowLabel = (r: FocusRow) =>
-    `${t(l, "Inspect row", "행 상세", "تفاصيل الصف")} ${r.provider} ${r.billing_account} ${r.sub_account ?? ""} ${r.charge_month} ${r.id.slice(0, 8)}`;
+    `${t(l, "Inspect row", "행 상세", "تفاصيل الصف")} ${providerOptionText(names, r.provider)} ${r.billing_account} ${r.sub_account ?? ""} ${r.charge_month} ${r.id.slice(0, 8)}`;
   const pager = data && (
     <nav
       className="collected-pages"
@@ -272,7 +278,7 @@ export default function CollectedSource({
             <option value="">
               {t(l, "All providers", "전체 공급사", "كل المزودين")}
             </option>
-            <PermittedOptions l={l} current={query.get("provider") ?? ""} listed={data?.options.providers} />
+            <PermittedOptions l={l} current={query.get("provider") ?? ""} listed={data?.options.providers} label={(v) => providerOptionText(names, v)} />
           </select>
         </label>
         <label>
@@ -517,7 +523,7 @@ export default function CollectedSource({
               {data.accounts.map((a) => (
                 <li key={a.id}>
                   <button onClick={() => change({ account: a.id, q: "" })}>
-                    {a.provider} · <bdi>{a.billing_account}</bdi> /{" "}
+                    <ProviderLabel id={a.provider} names={names} /> · <bdi>{a.billing_account}</bdi> /{" "}
                     <bdi>{a.sub_account ?? none}</bdi> · {a.rows}{" "}
                     {t(l, "rows", "행", "صفوف")}
                   </button>
@@ -654,6 +660,7 @@ export default function CollectedSource({
                       l={l}
                       rows={data.rows}
                       versions={data.versions}
+                      names={names}
                       selectedId={row?.id}
                       rowLabel={rowLabel}
                       onInspect={inspect}
@@ -790,7 +797,7 @@ export default function CollectedSource({
                               )}
                             </th>
                             <td>
-                              {r.provider}
+                              <ProviderLabel id={r.provider} names={names} />
                               <small>{r.service ?? none}</small>
                             </td>
                             <td>

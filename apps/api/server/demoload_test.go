@@ -3,13 +3,19 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"log/slog"
+	"math/big"
 	"net/http"
+	"net/url"
+	"sort"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/myblueton-sw/hybrid_billing/apps/api/demoload"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/normalize"
 )
 
 func (f world) demoLoadCall(method string, a actor) reply {
@@ -31,6 +37,9 @@ func (f world) demoLoadSettled() demoLoadView {
 			return v
 		}
 		f.s.drainFocusConns()
+		f.mu.Lock()
+		*f.now = f.now.Add(time.Second)
+		f.mu.Unlock()
 		time.Sleep(20 * time.Millisecond)
 	}
 	f.t.Fatal("the demo load did not finish")
@@ -91,8 +100,8 @@ func TestDemoLoadRunsOnceThroughThePublicCommands(t *testing.T) {
 	if v.State != demoLoadDone {
 		t.Fatalf("the load ended %s", text)
 	}
-	for _, want := range []string{`"text":"cloud setup: setup-1 \"Demo billed export\", outcome aws.billed"`, `"status":"skip","text":"attribution activation`,
-		`focus-2026-12-charge requested by admin3, pending`, `"status":"done","text":"demo data: loaded for 2026-12"`} {
+	for _, want := range []string{`"text":"cloud setup: setup-1 \"Demo billed export\" by admin3, outcome aws.billed"`, `"status":"skip","text":"attribution activation`,
+		`focus-2026-12-charge requested by admin3, pending`, `"status":"done","text":"demo data: hb-demo-multicloud-1 loaded for 2026-09 to 2026-12: 4 providers, 4 customers, 9 accounts, 3169 rows; charges for 2026-12"`} {
 		if !strings.Contains(string(text), want) {
 			t.Errorf("the steps lack %s: %s", want, text)
 		}
@@ -112,6 +121,7 @@ func TestDemoLoadRunsOnceThroughThePublicCommands(t *testing.T) {
 	if _, err := f.s.chargeProducer.candidates.read(SampleWorkspace, "focus-2026-12-candidate"); err != nil {
 		t.Fatalf("the candidate: %v", err)
 	}
+	f.demoDatasetLoaded(t)
 	all := read.raw + logs.String()
 	for _, d := range f.demoAccounts().body["accounts"].([]any) {
 		if password := d.(map[string]any)["password"].(string); strings.Contains(all, password) {
@@ -160,5 +170,82 @@ func TestADemoLoadIsRefusedOnceTheServerIsClosing(t *testing.T) {
 	f.code(t, "a start while closing", f.demoLoadCall("POST", admin), http.StatusServiceUnavailable, string(commands.DependencyUnavailable))
 	if v := f.s.demoLoad.view(); v.State != demoLoadIdle {
 		t.Fatalf("%+v", v)
+	}
+}
+
+func (f world) demoDatasetLoaded(t *testing.T) {
+	t.Helper()
+	data, err := demoload.BuildDataset(f.s.clock())
+	if err != nil {
+		t.Fatal(err)
+	}
+	overview, err := f.s.focusOverview(SampleWorkspace, &url.URL{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(overview)
+	body, _ := decodeOverview(raw)
+	if problems := validOverviewBody(body, url.Values{}); len(problems) > 0 {
+		t.Fatalf("the console parser would refuse the overview: %v", problems)
+	}
+	options := jsonObject(body["options"])
+	periods := []string{}
+	for _, m := range data.Months {
+		periods = append(periods, m.Format("2006-01"))
+	}
+	names := map[string]string{}
+	for _, item := range jsonList(body["provider_names"]) {
+		names[jsonObject(item)["provider"].(string)] = jsonObject(item)["name"].(string)
+	}
+	if fmt.Sprint(options["providers"]) != "[sample-provider-01 sample-provider-02 sample-provider-03 sample-provider-04]" || fmt.Sprint(options["periods"]) != fmt.Sprint(periods) ||
+		fmt.Sprint(options["currencies"]) != "[USD]" || names["sample-provider-01"] != "AWS" || names["sample-provider-02"] != "Microsoft Azure" ||
+		names["sample-provider-03"] != "Google Cloud" || names["sample-provider-04"] != "VMware vSphere (on-premises)" {
+		t.Fatalf("options %v, names %v", options, names)
+	}
+	total := new(big.Int)
+	for _, file := range data.Files {
+		n, err := focusCoefficient(file.Total)
+		if err != nil {
+			t.Fatal(err)
+		}
+		total.Add(total, n)
+		run := "demo-" + file.Label() + "-" + file.Account.Key
+		if file.Account.Connected && file.Offset == 1 {
+			run = "focus-" + file.Label()
+		}
+		if standing, err := f.s.chargeProducer.normal.Standing(SampleWorkspace, run); err != nil || standing != normalize.Counted {
+			t.Fatalf("%s: %v %v", run, standing, err)
+		}
+	}
+	billed := jsonObject(jsonObject(jsonList(body["amounts"])[0])["billed_cost"])
+	if fmt.Sprint(body["authorized_rows"]) != fmt.Sprint(data.Rows()) || fmt.Sprint(body["delivery_count"]) != "36" || fmt.Sprint(body["account_count"]) != "9" ||
+		billed["coefficient"] != total.String() {
+		t.Fatalf("rows %v, deliveries %v, accounts %v, billed %v want %s", body["authorized_rows"], body["delivery_count"], body["account_count"], billed["coefficient"], total)
+	}
+	other, err := f.s.chargeProducer.focusRows("other-workspace")
+	if err != nil || len(other.facts) != 0 || len(other.runs) != 0 {
+		t.Fatalf("another workspace reads %d rows: %v", len(other.facts), err)
+	}
+	rows, err := f.s.approvalRows(SampleWorkspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending := []string{}
+	for _, row := range rows {
+		if row.Kind == "billing_result" && row.Status == "pending" {
+			pending = append(pending, row.ID)
+		}
+	}
+	sort.Strings(pending)
+	if want := "[demo-2026-12-fintech-azure-charge demo-2026-12-media-vsphere-charge demo-2026-12-retail-gcp-charge focus-2026-12-charge]"; fmt.Sprint(pending) != want {
+		t.Fatalf("pending %v, want %s", pending, want)
+	}
+	for _, c := range demoload.DemoCustomers() {
+		if c.Existing {
+			continue
+		}
+		if f.s.contracts.get(SampleWorkspace, c.Contract) == nil {
+			t.Errorf("contract %s was not started", c.Contract)
+		}
 	}
 }

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -11,25 +10,21 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/apps/api/demoload"
 )
 
-const (
-	defaultAPI = "http://127.0.0.1:8820"
-	maxFixture = 4 << 20
-)
+const defaultAPI = "http://127.0.0.1:8820"
 
 func main() {
-	if err := run(os.Args[1:], os.Stdout, time.Now); err != nil {
+	if err := run(os.Args[1:], os.Stdout, time.Sleep); err != nil {
 		fmt.Fprintln(os.Stderr, "hb-demo-load:", err)
 		os.Exit(1)
 	}
 }
 
-func run(args []string, out io.Writer, now func() time.Time) error {
+func run(args []string, out io.Writer, pause func(time.Duration)) error {
 	fs := flag.NewFlagSet("hb-demo-load", flag.ContinueOnError)
 	fs.SetOutput(out)
-	apiFlag := fs.String("api", defaultAPI, "loopback address of a running hb-api started with the sample seed")
-	fixtureFlag := fs.String("fixture", "", "FOCUS 1.2 CSV for one account, one currency and one billing month; empty uses the built-in January 2027 demo file")
+	apiFlag := fs.String("api", defaultAPI, "loopback address of a running hb-api started with the sample seed; the API itself runs the demo load, as the console button does")
 	originFlag := fs.String("origin", "", "console origin the API allows; empty tries the loopback console origins in turn")
-	approveFlag := fs.Bool("approve", false, "approve the charge as admin, so the pre-issuance preview opens; without it the charge waits in the approval inbox")
+	approveFlag := fs.Bool("approve", false, "after the load, approve the north customer's charge request as admin, so its pre-issuance preview opens; the other requests stay in the approval inbox")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -47,33 +42,7 @@ func run(args []string, out io.Writer, now func() time.Time) error {
 		}
 		origins = []string{*originFlag}
 	}
-	var raw []byte
-	if *fixtureFlag != "" {
-		if raw, err = readFixture(*fixtureFlag); err != nil {
-			return err
-		}
-	}
-	err = demoload.Run(demoload.Options{Base: base, Origins: origins, Fixture: raw, Today: now(), Approve: *approveFlag, Step: func(status, text string) {
+	return demoload.Remote(demoload.RemoteOptions{Base: base, Origins: origins, Approve: *approveFlag, Pause: pause, Step: func(status, text string) {
 		fmt.Fprintf(out, "%-4s %s\n", status, text)
 	}})
-	if errors.Is(err, demoload.ErrAlreadyLoaded) {
-		return nil
-	}
-	return err
-}
-
-func readFixture(path string) ([]byte, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, fmt.Errorf("the fixture: %w", err)
-	}
-	defer f.Close()
-	raw, err := io.ReadAll(io.LimitReader(f, maxFixture+1))
-	if err != nil {
-		return nil, err
-	}
-	if len(raw) > maxFixture {
-		return nil, errors.New("the fixture is larger than 4 MiB")
-	}
-	return raw, nil
 }

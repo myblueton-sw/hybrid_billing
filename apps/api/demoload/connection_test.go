@@ -16,30 +16,15 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/focusread"
 )
 
-func TestTheConnectionFixtureNamesTheSetupAccountAndKeepsItsTotal(t *testing.T) {
-	raw, err := ConnectionFixture(ShiftedFixture(time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	fx, err := parseFixture(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if fx.account != syntheticAccount || fx.label() != "2027-01" || fx.total != "0.200000000000000001" || fx.rows != 3 || strings.Contains(string(raw), "synthetic-account-a") {
-		t.Fatalf("%+v", fx)
-	}
-	if _, err := ConnectionFixture([]byte("a,b\n1,2\n")); err == nil {
-		t.Fatal("a file without BillingAccountId was accepted")
-	}
-}
-
 func TestTheSyntheticExportReadsCompleteWithTheManifestRowCount(t *testing.T) {
-	raw, err := ConnectionFixture(ShiftedFixture(time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)))
+	d, err := BuildDataset(time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
+	f, _ := d.File("north-aws", d.Chargeable())
+	raw := f.Raw
 	fx, _ := parseFixture(raw)
-	objects, err := AWSExport(raw, fx.label(), fx.rows, executionID(fx))
+	objects, err := AWSExport(raw, fx.label(), fx.rows, executionID(fx.period))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +41,7 @@ func TestTheSyntheticExportReadsCompleteWithTheManifestRowCount(t *testing.T) {
 	if err := json.Unmarshal(objects["hb-demo/demo-export/metadata/BILLING_PERIOD=2027-01/demo-export-Manifest.json"], &manifest); err != nil {
 		t.Fatal(err)
 	}
-	if manifest.AdditionalInfo.RowCount != 3 || manifest.ExecutionID != "20270101T000000Z-hb-demo-0001" || len(manifest.DataFiles) != 1 {
+	if manifest.AdditionalInfo.RowCount != f.Rows || fx.account != syntheticAccount || manifest.ExecutionID != "20270101T000000Z-hb-demo-0001" || len(manifest.DataFiles) != 1 {
 		t.Fatalf("%+v", manifest)
 	}
 	key := strings.TrimPrefix(manifest.DataFiles[0], "s3://"+exportBucket+"/")
@@ -84,13 +69,12 @@ func TestTheSyntheticExportReadsCompleteWithTheManifestRowCount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.State != focusread.Complete || res.Rows != 3 || res.ExpectedRows != 3 || len(res.Files) != 1 || res.Document != "aws:demo-export:2027-01" {
+	if res.State != focusread.Complete || res.Rows != int64(f.Rows) || res.ExpectedRows != int64(f.Rows) || len(res.Files) != 1 || res.Document != "aws:demo-export:2027-01" {
 		t.Fatalf("%+v", res)
 	}
 }
 
 func TestTheReaderOutcomeStopsTheWaitOnlyForTheDemoPeriod(t *testing.T) {
-	l := &loader{fx: fixture{period: time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)}}
 	check := func(period, state, outcome, reason string) map[string]any {
 		return map[string]any{"period": period, "state": state, "outcome": outcome, "reason": reason}
 	}
@@ -106,7 +90,7 @@ func TestTheReaderOutcomeStopsTheWaitOnlyForTheDemoPeriod(t *testing.T) {
 		{[]any{check("2027-01", "failed", "", "not_configured"), check("2027-01", "awaiting", "", "")}, ""},
 		{[]any{check("2027-01", "complete", "registered", "")}, ""},
 	} {
-		if got := l.stuck(map[string]any{"checks": c.checks}); got != c.want {
+		if got := stuck(map[string]any{"checks": c.checks}, "2027-01"); got != c.want {
 			t.Errorf("%v: %q, want %q", c.checks, got, c.want)
 		}
 	}

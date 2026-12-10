@@ -21,7 +21,7 @@ const (
 	demoLoadRunning = "running"
 	demoLoadDone    = "done"
 	demoLoadFailed  = "failed"
-	demoLoadSteps   = 64
+	demoLoadSteps   = 160
 )
 
 type demoLoadStep struct {
@@ -44,7 +44,10 @@ type demoLoadView struct {
 
 var errDemoLoadStopped = errors.New("the API is stopping")
 
-const demoLoadPartly = "demo data was partly loaded by an earlier run; restart the demo server with a new data directory"
+const (
+	demoLoadPartly  = "demo data was partly loaded by an earlier run; restart the demo server with a new data directory"
+	demoLoadEarlier = "this start holds earlier demo data, not the multi-cloud demo data set; restart the demo server with a new data directory"
+)
 
 func (j *demoLoadJob) close() {
 	j.mu.Lock()
@@ -206,8 +209,11 @@ func (s *Server) runDemoLoad() {
 	retry := j.retry
 	j.mu.Unlock()
 	switch {
-	case errors.Is(err, demoload.ErrAlreadyLoaded) && retry:
+	case (errors.Is(err, demoload.ErrAlreadyLoaded) || errors.Is(err, demoload.ErrEarlierLoad)) && retry:
 		j.add("fail", demoLoadPartly)
+		state = demoLoadFailed
+	case errors.Is(err, demoload.ErrEarlierLoad):
+		j.add("fail", demoLoadEarlier)
 		state = demoLoadFailed
 	case err != nil && !errors.Is(err, demoload.ErrAlreadyLoaded):
 		j.add("fail", err.Error())

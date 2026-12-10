@@ -15,6 +15,7 @@ import {
   type NumericField,
 } from "../../collected-focus/fields";
 import { decimal, money } from "../../collected-focus/values";
+import { ProviderLabel, providerNames } from "../../collected-focus/provider-label";
 import { SourceColumnNames, VersionScope } from "./FieldReference";
 import {
   fieldLabel,
@@ -37,7 +38,7 @@ export default function RowDetail({
 }: {
   l: Locale;
   row: FocusRow;
-  data: Pick<OverviewData, "versions" | "tenants">;
+  data: Pick<OverviewData, "versions" | "tenants" | "provider_names">;
   detailRef: Ref<HTMLElement>;
   onClose: () => void;
 }) {
@@ -224,7 +225,9 @@ export default function RowDetail({
             {t(l, "Selected row details", "선택 행 상세", "تفاصيل الصف المحدد")}
           </h2>
           <p className="collected-row-line">
-            <span>{row.provider}</span>
+            <span>
+              <ProviderLabel id={row.provider} names={providerNames(data)} />
+            </span>
             <bdi>{row.billing_account}</bdi>
             <bdi dir="ltr">{row.charge_month}</bdi>
             <bdi dir="ltr" className="collected-code">

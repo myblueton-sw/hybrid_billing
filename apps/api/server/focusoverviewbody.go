@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 	"unicode/utf16"
+	"unicode/utf8"
 )
 
 type focusMeasure struct {
@@ -215,7 +216,33 @@ func focusProject(workspace string, q focusSelection, source focusCollected, now
 		"provenance": provenance, "options": scoped.options(),
 		"authorized_rows": len(source.facts), "row_count": len(selected), "amounts": total, "providers": byProvider, "months": byMonth,
 		"account_count": len(accounts), "account_matches": len(found), "accounts": accountPage, "next_account_after": focusNext(q.accountAfter, len(found)),
-		"rows": rowPage, "next_after": focusNext(q.after, len(selected)), "after": q.after, "account_after": q.accountAfter}, nil
+		"rows": rowPage, "next_after": focusNext(q.after, len(selected)), "after": q.after, "account_after": q.accountAfter,
+		"provider_names": focusProviderNames(source.facts)}, nil
+}
+
+func focusProviderNames(facts []*focusFact) []map[string]any {
+	names := map[string]map[string]bool{}
+	for _, f := range facts {
+		if names[f.provider] == nil {
+			names[f.provider] = map[string]bool{}
+		}
+		if f.providerName != nil {
+			names[f.provider][strings.TrimSpace(*f.providerName)] = true
+		}
+	}
+	out := []map[string]any{}
+	for _, provider := range sortedKeys(focusSet(facts, func(f *focusFact) string { return f.provider })) {
+		seen := names[provider]
+		if len(seen) != 1 {
+			continue
+		}
+		for name := range seen {
+			if name != "" && utf8.RuneCountInString(name) <= focusNameRunes {
+				out = append(out, map[string]any{"provider": provider, "name": name})
+			}
+		}
+	}
+	return out
 }
 
 func focusNext(at, total int) any {

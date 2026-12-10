@@ -22,6 +22,11 @@ import {
   type OverviewData,
 } from "../../../sources/collected-focus/api";
 import {
+  ProviderLabel,
+  providerNames,
+  providerOptionText,
+} from "../../../sources/collected-focus/provider-label";
+import {
   provenanceClass,
   provenanceClasses,
 } from "../../../sources/collected-focus/fields";
@@ -80,6 +85,7 @@ export default function Overview({
     });
   const data = state.key === key ? state.data : undefined,
     error = state.key === key ? state.error : undefined;
+  const names = providerNames(data);
   useEffect(() => {
     const controller = new AbortController(),
       current = ++generation.current;
@@ -332,6 +338,7 @@ export default function Overview({
                 l={l}
                 current={query.get("provider") ?? ""}
                 listed={data?.options.providers}
+                label={(v) => providerOptionText(names, v)}
               />
             </select>
           </label>
@@ -686,7 +693,7 @@ export default function Overview({
                                     })
                                   }
                                 >
-                                  {p.provider}
+                                  <ProviderLabel id={p.provider} names={names} />
                                 </button>
                               </th>
                               <td data-label={label}>
@@ -790,7 +797,7 @@ export default function Overview({
                             <bdi>{a.tenant}</bdi>
                           </td>
                           <td role="cell" data-cell="provider" data-label={accountHeads[1]}>
-                            {a.provider}
+                            <ProviderLabel id={a.provider} names={names} />
                           </td>
                           <th role="rowheader" data-cell="account" data-label={accountHeads[2]}>
                             <button
@@ -948,7 +955,7 @@ export default function Overview({
                               <bdi>{r.charge_month}</bdi>
                             </td>
                             <td role="cell" data-cell="provider" data-label={sourceHeads[1]}>
-                              {r.provider}
+                              <ProviderLabel id={r.provider} names={names} />
                               <small data-u01-field="service">
                                 <SourceText value={r.service} locale={l} />
                               </small>

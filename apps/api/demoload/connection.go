@@ -3,9 +3,7 @@ package demoload
 import (
 	"bytes"
 	"compress/gzip"
-	"encoding/csv"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -21,7 +19,7 @@ const (
 	exportRole    = "arn:aws:iam::" + syntheticAccount + ":role/hb-demo-focus-reader"
 	deliveryPolls = 150
 	deliveryPause = 200 * time.Millisecond
-	manualPath    = "the sample file is uploaded by hand instead"
+	manualPath    = "every file is uploaded by hand instead"
 )
 
 type Delivery struct {
@@ -36,33 +34,8 @@ type Delivery struct {
 	Rows       int
 }
 
-func ConnectionFixture(raw []byte) ([]byte, error) {
-	records, err := csv.NewReader(bytes.NewReader(raw)).ReadAll()
-	if err != nil || len(records) < 2 {
-		return nil, errors.New("the fixture is not CSV with rows")
-	}
-	column := -1
-	for i, name := range records[0] {
-		if strings.TrimPrefix(name, "\ufeff") == "BillingAccountId" {
-			column = i
-		}
-	}
-	if column < 0 {
-		return nil, errors.New("the fixture has no BillingAccountId column")
-	}
-	for _, row := range records[1:] {
-		row[column] = syntheticAccount
-	}
-	var out bytes.Buffer
-	w := csv.NewWriter(&out)
-	if err := w.WriteAll(records); err != nil {
-		return nil, err
-	}
-	return out.Bytes(), nil
-}
-
-func executionID(fx fixture) string {
-	return fx.period.Format("20060102T150405Z") + "-hb-demo-0001"
+func executionID(period time.Time) string {
+	return period.Format("20060102T150405Z") + "-hb-demo-0001"
 }
 
 func AWSExport(raw []byte, period string, rows int, execution string) (map[string][]byte, error) {
@@ -84,31 +57,42 @@ func AWSExport(raw []byte, period string, rows int, execution string) (map[strin
 	return map[string][]byte{key: data.Bytes(), base + "/metadata/BILLING_PERIOD=" + period + "/" + exportName + "-Manifest.json": manifest}, nil
 }
 
-func (l *loader) connected() error {
+func (l *loader) connected(files []DatasetFile) error {
 	got, err := l.admin.command("onboarding.connection_register", l.setup, map[string]string{"expected": l.setupSeq}, false)
 	if got, err = l.expect("connection registration", got, err); err != nil {
 		return err
 	}
 	conn := got.field("connection")
 	l.say("ok", "connection", fmt.Sprintf("%s registered from %s by admin: grain %s, window from %s, credential %s", conn, l.setup, got.field("grain"), got.field("window_start"), got.field("credential")))
-	objects, err := AWSExport(l.fx.raw, l.fx.label(), l.fx.rows, executionID(l.fx))
-	if err != nil {
-		return fmt.Errorf("export: %w", err)
+	objects, rows, periods := map[string][]byte{}, 0, []string{}
+	for _, f := range files {
+		if f.Account.ID != syntheticAccount {
+			return fmt.Errorf("export: %s is not the connection's account", f.Account.Key)
+		}
+		made, err := AWSExport(f.Raw, f.Label(), f.Rows, executionID(f.Period))
+		if err != nil {
+			return fmt.Errorf("export: %w", err)
+		}
+		for key, data := range made {
+			objects[key] = data
+		}
+		rows += f.Rows
+		periods = append(periods, f.Label())
 	}
 	if err := l.deliver(Delivery{Connection: conn, Account: syntheticAccount, RoleARN: exportRole, Bucket: exportBucket, Region: exportRegion, Prefix: exportPrefix,
-		Export: exportName, Objects: objects, Rows: l.fx.rows}); err != nil {
+		Export: exportName, Objects: objects, Rows: rows}); err != nil {
 		return fmt.Errorf("export: %w", err)
 	}
-	l.say("ok", "export", fmt.Sprintf("AWS Data Exports layout for %s written to the reader's source directory: one gzip CSV file, manifest rowCount %d", l.fx.label(), l.fx.rows))
+	l.say("ok", "export", fmt.Sprintf("AWS Data Exports layout for %s written to the reader's source directory: one gzip CSV file and one manifest per month, %d rows", strings.Join(periods, " and "), rows))
 	got, err = l.admin.command("onboarding.connection_check", conn, map[string]string{}, false)
 	if _, err = l.expect("check now", got, err, "requested"); err != nil {
 		return err
 	}
 	l.say("ok", "check now", conn+" requested by admin")
-	return l.delivered(conn)
+	return l.delivered(conn, periods)
 }
 
-func (l *loader) delivered(conn string) error {
+func (l *loader) delivered(conn string, periods []string) error {
 	for poll := 0; poll < deliveryPolls; poll++ {
 		got, err := l.admin.get("/api/v1/onboarding/connections/" + url.PathEscape(conn))
 		if err != nil {
@@ -117,23 +101,41 @@ func (l *loader) delivered(conn string) error {
 		if got.Status != http.StatusOK {
 			return fmt.Errorf("connection read: %s", got.failure())
 		}
-		if latest, _ := got.body["latest_delivery"].(map[string]any); latest != nil && latest["period"] == l.fx.label() {
-			l.say("ok", "delivery", fmt.Sprintf("%s revision %v of %v registered, %v rows, artifact %v, status %v", conn, latest["revision"], latest["document"], latest["rows"], latest["artifact"], got.body["status"]))
+		found := map[string]map[string]any{}
+		deliveries, _ := got.body["deliveries"].([]any)
+		for _, item := range deliveries {
+			if d, _ := item.(map[string]any); d != nil {
+				if period, _ := d["period"].(string); period != "" {
+					found[period] = d
+				}
+			}
+		}
+		missing := ""
+		for _, period := range periods {
+			if found[period] == nil && missing == "" {
+				missing = period
+			}
+		}
+		if missing == "" {
+			for _, period := range periods {
+				d := found[period]
+				l.say("ok", "delivery", fmt.Sprintf("%s revision %v of %v registered, %v rows, artifact %v, status %v", conn, d["revision"], d["document"], d["rows"], d["artifact"], got.body["status"]))
+			}
 			return nil
 		}
-		if reason := l.stuck(got.body); reason != "" {
-			return fmt.Errorf("delivery: the reader recorded %s for %s", reason, l.fx.label())
+		if reason := stuck(got.body, missing); reason != "" {
+			return fmt.Errorf("delivery: the reader recorded %s for %s", reason, missing)
 		}
 		l.pause(deliveryPause)
 	}
-	return fmt.Errorf("delivery: no registered delivery for %s after %d reads; the reader job may not be running", l.fx.label(), deliveryPolls)
+	return fmt.Errorf("delivery: no registered delivery for %s after %d reads; the reader job may not be running", strings.Join(periods, " and "), deliveryPolls)
 }
 
-func (l *loader) stuck(body map[string]any) string {
+func stuck(body map[string]any, period string) string {
 	checks, _ := body["checks"].([]any)
 	for i := len(checks) - 1; i >= 0; i-- {
 		check, _ := checks[i].(map[string]any)
-		if check["period"] != l.fx.label() {
+		if check["period"] != period {
 			continue
 		}
 		state, _ := check["state"].(string)

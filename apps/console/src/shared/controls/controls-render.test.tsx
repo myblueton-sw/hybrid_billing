@@ -136,3 +136,14 @@ test("no fill control draws its focus ring with a zero or negative offset", () =
   const fills = walk(here("../..")).flatMap((path) => rules(readFileSync(path, "utf8"))).filter((r) => /primary/.test(r.selector) && /outline-offset/.test(r.body));
   for (const r of fills) assert.doesNotMatch(r.body, /outline-offset:\s*(0|-)/, r.selector);
 });
+
+test("a passed aria-busy is announced without blocking the click", () => {
+  const passed = renderToStaticMarkup(<Button aria-busy blocked>Load</Button>);
+  assert.match(passed, /aria-busy="true"/);
+  assert.match(passed, /aria-disabled="true"/);
+  let clicked = 0;
+  const element = Button({ "aria-busy": true, onClick: () => { clicked += 1; }, children: "Reload" }) as ReactElement<{ onClick: (e: { preventDefault(): void }) => void }>;
+  element.props.onClick({ preventDefault() {} });
+  assert.equal(clicked, 1);
+  assert.doesNotMatch(renderToStaticMarkup(<Button aria-busy={false}>Load</Button>), /aria-busy/);
+});

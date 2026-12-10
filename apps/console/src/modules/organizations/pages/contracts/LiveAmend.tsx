@@ -14,6 +14,7 @@ import {
   changeBody, changeProblems, cycles, policyBody, policyDefaults, policyMerge, policyProblems, proposeBlocker, remainders, restartsPaging, shownText, suspendedRules,
   viewOnly, withCycle, type ChangeValues, type PolicyList, type PolicyValues, type ProposeKind,
 } from "./proposal-model";
+import { Button } from "../../../../shared/controls/Button";
 
 export function PolicyVersions(shared: Shared) {
   const { l, detail, api } = shared;
@@ -45,7 +46,7 @@ export function PolicyVersions(shared: Shared) {
       <h3 id="o03-h-policy">{kp.policyTitle(l)}</h3>
       {restarted && <p className="live-note-rule" role="status">{kp.policyRestarted(l)}</p>}
       {state === "loading" && !list && <p className="live-meta" role="status">{kp.policyLoading(l)}</p>}
-      {state === "failed" && <p className="live-error" role="alert">{kp.policyFailed(l)} <button type="button" className="service-button-link" onClick={() => void load(null, "")}>{k.tryAgain(l)}</button></p>}
+      {state === "failed" && <p className="live-error" role="alert">{kp.policyFailed(l)} <Button type="button" onClick={() => void load(null, "")}>{k.tryAgain(l)}</Button></p>}
       {list && list.versions.length === 0 && <p className="live-empty">{kp.policyNone(l)}</p>}
       {list && list.versions.length > 0 && (
         <div className="live-table">
@@ -74,7 +75,7 @@ export function PolicyVersions(shared: Shared) {
       )}
       {shown && list && list.versions.length > 0 && <p className="live-meta">{kp.policyShown(l, shown.n, shown.end)} {kp.dayBasis(l)}</p>}
       {list && list.next && (
-        <button type="button" className="live-secondary" disabled={state === "more"} onClick={() => void load(list, list.next)}>{state === "more" ? k.loadingMore(l) : kp.policyMore(l)}</button>
+        <Button type="button" blocked={state === "more"} onClick={() => void load(list, list.next)}>{state === "more" ? k.loadingMore(l) : kp.policyMore(l)}</Button>
       )}
       <Propose kind="policy" current={list?.inForce ?? null} {...shared} />
     </section>
@@ -91,9 +92,9 @@ export function Propose({ kind, current = null, ...shared }: Shared & { kind: Pr
   if (blocker) return <p className="o03-blocked-note"><StatusWord l={l} kind="blocked" />{kp.proposeBlocked(l, command, blocker)}</p>;
   return (
     <div className="o03-propose">
-      <button ref={opener} type="button" className="live-secondary" aria-expanded={open} {...staleGuard(shared.stale)} onClick={() => setOpen(!open)}>
+      <Button ref={opener} type="button" aria-expanded={open} {...staleGuard(shared.stale)} onClick={() => setOpen(!open)}>
         {kp.command(l, command)}
-      </button>
+      </Button>
       {open && <ProposeForm kind={kind} current={current} {...shared} onClose={(done) => { setOpen(false); if (!done) requestAnimationFrame(() => opener.current?.focus()); }} />}
     </div>
   );
@@ -229,8 +230,8 @@ export function ProposeForm({ kind, current, onClose, ...shared }: Shared & { ki
           aria-describedby={described("rationale", id("rationale") + "-hint")} onChange={(e) => set("rationale", e.target.value)} />
       </div>
       <div className="live-buttons">
-        <button type="submit" className="live-primary" disabled={busy} {...staleGuard(shared.stale)}>{busy ? k.form.sending(l) : kp.command(l, command)}</button>
-        <button type="button" className="service-button-link" disabled={busy} onClick={() => onClose()}>{k.form.cancel(l)}</button>
+        <Button type="submit" variant="primary" blocked={busy} {...staleGuard(shared.stale)}>{busy ? k.form.sending(l) : kp.command(l, command)}</Button>
+        <Button type="button" blocked={busy} onClick={() => onClose()}>{k.form.cancel(l)}</Button>
       </div>
     </form>
   );

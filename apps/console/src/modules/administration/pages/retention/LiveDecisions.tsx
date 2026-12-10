@@ -6,6 +6,7 @@ import { k } from "./live-copy";
 import { artifactOf, rowId, runNumber } from "./live-model";
 import { Code, Num, Stamp, href, ltr } from "./live-format";
 import type { Shared } from "./LiveCommand";
+import { Button } from "../../../../shared/controls/Button";
 
 export function DecisionsView(shared: Shared) {
   const { l, page } = shared;
@@ -82,9 +83,9 @@ export function DecisionsView(shared: Shared) {
         {facts !== null && older.more && (
           <div className="p04-held-more p04-records-more">
             {failed && <p role="alert">{k.recordsFailed(l)}</p>}
-            <button type="button" className="live-secondary p04-held-more-button p04-records-more-button" aria-disabled={older.status === "loading" || undefined} onClick={older.load}>
+            <Button type="button" className="p04-held-more-button p04-records-more-button" blocked={older.status === "loading"} onClick={older.load}>
               {failed ? k.heldTryAgain(l) : older.status === "loading" ? k.heldLoading(l) : k.recordsMore(l)}
-            </button>
+            </Button>
           </div>
         )}
       </section>

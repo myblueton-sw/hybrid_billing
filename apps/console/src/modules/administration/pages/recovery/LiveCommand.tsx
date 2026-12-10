@@ -13,6 +13,7 @@ import {
   refusalDiagnostics, clearDraft, deniedOutcome, discard, draftOf, fieldReaction, frozenValues, isProposalCommand, keepDraft, pendingFor, pendingNow, react, reasonProblem, settle, snapshotOf, stillAllowed,
   utf8Bytes, type CommandKey, type Reaction, type Selection,
 } from "./live-model";
+import { Button } from "../../../../shared/controls/Button";
 
 export type Announce = string | ((got: RecoveryPage | null) => string);
 
@@ -194,8 +195,8 @@ export function CommandForm(props: FormProps) {
             <p className="service-hint" id={id + "-reason-hint"}>{k.form.rationaleHint(l, utf8Bytes(rationale.trim()))}</p>
           </div>
           <div className="live-buttons">
-            <button type="submit" className="live-secondary">{k.form.review(l)}</button>
-            <button type="button" className="service-button-link" onClick={() => onClose()}>{k.form.cancel(l)}</button>
+            <Button type="submit">{k.form.review(l)}</Button>
+            <Button type="button" onClick={() => onClose()}>{k.form.cancel(l)}</Button>
           </div>
         </form>
       ) : (
@@ -208,8 +209,8 @@ export function CommandForm(props: FormProps) {
           <div className="live-impact">{impact}</div>
           {pending && <p className="p03-small p03-repeat">{k.repeat(l)}</p>}
           <div className="live-buttons">
-            <button type="button" className="live-primary" disabled={busy} onClick={() => void send()}>{busy ? k.form.sending(l) : <Rich text={verb} />}</button>
-            <button type="button" className="live-secondary" disabled={busy} onClick={() => setStep("edit")}>{k.form.backToEdit(l)}</button>
+            <Button type="button" variant="primary" blocked={busy} onClick={() => void send()}>{busy ? k.form.sending(l) : <Rich text={verb} />}</Button>
+            <Button type="button" blocked={busy} onClick={() => setStep("edit")}>{k.form.backToEdit(l)}</Button>
           </div>
         </div>
       )}

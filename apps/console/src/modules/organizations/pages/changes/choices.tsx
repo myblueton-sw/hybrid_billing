@@ -7,6 +7,7 @@ import type { Paged } from "../organizations/live-model";
 import { c } from "./live-copy";
 import { validId } from "../organizations/live-model";
 import type { Choice } from "./live-model";
+import { Button } from "../../../../shared/controls/Button";
 
 export const resultPage = 10;
 
@@ -42,7 +43,7 @@ export function Results({ l, id, value, empty, state, rows, onChoose, onMore, on
 }) {
   const busy = state.status === "more";
   if (state.status === "loading") return <p role="status" className="live-meta">{c.searching(l)}</p>;
-  if (state.status === "error") return <p role="alert">{c.searchFailed(l)} <button type="button" className="service-button-link" onClick={onRetry}>{o.tryAgain(l)}</button></p>;
+  if (state.status === "error") return <p role="alert">{c.searchFailed(l)} <Button type="button" onClick={onRetry}>{o.tryAgain(l)}</Button></p>;
   return (
     <>
       {rows.length === 0 && !state.next && <p role="status" className="live-note">{empty}</p>}
@@ -58,11 +59,11 @@ export function Results({ l, id, value, empty, state, rows, onChoose, onMore, on
         </ul>
       )}
       {state.status === "moreFailed" ? (
-        <p role="alert">{o.nextFailed(l)} <button type="button" className="service-button-link" onClick={onMore}>{o.tryAgain(l)}</button></p>
+        <p role="alert">{o.nextFailed(l)} <Button type="button" onClick={onMore}>{o.tryAgain(l)}</Button></p>
       ) : state.next ? (
         <div className="o02-more">
           {state.stopped && <p role="status">{o.treeStopped(l)}</p>}
-          <button type="button" className="live-secondary" aria-disabled={busy || undefined} onClick={() => { if (!busy) onMore(); }}>{busy ? o.loadingMore(l) : state.stopped ? o.continueSearching(l) : c.showMore(l)}</button>
+          <Button type="button" blocked={busy} onClick={() => { if (!busy) onMore(); }}>{busy ? o.loadingMore(l) : state.stopped ? o.continueSearching(l) : c.showMore(l)}</Button>
         </div>
       ) : null}
     </>
@@ -99,7 +100,7 @@ export function Picker(p: PickerProps) {
           <div className="o02-search">
             <input id={id} type="search" dir="auto" value={draft} maxLength={64} aria-invalid={p.invalid || undefined} aria-describedby={described} onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); run(); } }} />
-            <button type="button" className="live-secondary" onClick={run}>{c.search(l)}</button>
+            <Button type="button" onClick={run}>{c.search(l)}</Button>
           </div>
           <Results l={l} id={id} value={value} empty={p.empty} state={pager} rows={rows} onChoose={(r) => { p.onChoose(r); setChanging(false); p.onFocus("#" + id); }} onMore={pager.more} onRetry={pager.retry} />
         </>

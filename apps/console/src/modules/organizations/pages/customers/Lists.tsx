@@ -6,6 +6,7 @@ import { countOf } from "../organizations/live-model";
 import { countText, MoreBar } from "../organizations/filters";
 import type { Pager } from "../organizations/use-pages";
 import { k } from "./copy";
+import { Button } from "../../../../shared/controls/Button";
 
 const ltr = (s: string) => <bdi dir="ltr">{s}</bdi>;
 
@@ -30,7 +31,7 @@ function pagerState<T>(l: Locale, pager: Pager<T>, loading: string): ReactNode {
     return (
       <div className="live-error" role="alert">
         <p>{k.readFailed(l)}</p>
-        <button type="button" className="live-secondary" onClick={pager.retry}>{o.tryAgain(l)}</button>
+        <Button type="button" onClick={pager.retry}>{o.tryAgain(l)}</Button>
       </div>
     );
   }

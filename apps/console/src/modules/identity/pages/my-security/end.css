@@ -93,7 +93,7 @@ dialog.mysec-end .modal-dialog-body .live-buttons {
 }
 
 [data-security-screen="M05"] .mysec-op {
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
   padding-block: var(--space-16);
 }
 
@@ -145,11 +145,11 @@ dialog.mysec-end .modal-dialog-body .live-buttons {
   grid-template-columns: minmax(10rem, max-content) minmax(0, 1fr);
   column-gap: var(--space-24);
   padding-block: var(--space-12);
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 
 [data-security-screen="M05"] .mysec-op-lines > div:last-child {
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 
 [data-security-screen="M05"] .mysec-op-lines > div > dt {
@@ -225,7 +225,7 @@ dialog.mysec-end .modal-dialog-body .live-buttons {
   align-items: center;
   gap: var(--space-8) var(--space-24);
   padding-block: var(--space-8);
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 
 [data-security-screen="M05"] .mysec-no-longer {
@@ -233,7 +233,7 @@ dialog.mysec-end .modal-dialog-body .live-buttons {
 }
 
 [data-security-screen="M05"] .mysec-op-row {
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
   padding-block: var(--space-12);
   display: grid;
   grid-template-columns: minmax(12rem, 34%) minmax(0, 1fr);
@@ -283,7 +283,7 @@ dialog.mysec-end .modal-dialog-body .live-buttons {
   inline-size: max-content;
   margin: var(--space-4) 0 0;
   padding: 0 var(--space-4);
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-input);
   font-size: var(--text-14);
   line-height: var(--text-14-lh);
   font-weight: var(--weight-strong);
@@ -297,7 +297,4 @@ dialog.mysec-end .modal-dialog-body .live-buttons {
     grid-template-columns: minmax(0, 1fr);
     row-gap: var(--space-4);
   }
-}
-[data-security-screen="M05"] .live-toolbar .live-secondary[aria-disabled="true"] {
-  cursor: not-allowed;
 }

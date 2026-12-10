@@ -7,6 +7,7 @@ import { chunksOf, evidenceOf, historyOf, noRestorePoint, reconciledOf, reconcil
 import { plain } from "./live-copy";
 import { Code, Known, ListOr, Num, Rich, Stamp, Template, href, ltr } from "./live-format";
 import type { Shared } from "./LiveCommand";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 function Evidence({ l, row }: { l: Locale; row: SetRow }) {
   const e = evidenceOf(row);
@@ -131,7 +132,7 @@ function History({ l, row, shared }: { l: Locale; row: SetRow; shared: Shared })
                     <td className="p03-first"><Known l={l} value={h.recovery} /></td>
                     <td data-label={k.manifest(l)} className="p03-wrap"><Known l={l} value={h.manifest_digest} wrap /></td>
                     <td data-label={k.colGeneration(l)} className="p03-num"><Num l={l} n={h.generation} /></td>
-                    <td data-label={k.colOutcome(l)}><span className="p03-tag"><Code l={l} value={h.outcome} say={k.outcome} /></span></td>
+                    <td data-label={k.colOutcome(l)}><StatusBadge className="p03-tag"><Code l={l} value={h.outcome} say={k.outcome} /></StatusBadge></td>
                     <td data-label={k.colLost(l)} className="p03-num"><Num l={l} n={h.lost_count} /></td>
                   </tr>
                 ))}
@@ -178,7 +179,7 @@ export function SetsView(shared: Shared) {
                     <td data-label={k.colEvidence(l)}><Evidence l={l} row={row} /></td>
                     <td data-label={k.colWatermark(l)}><Watermark l={l} page={page} id={id} /></td>
                     <td data-label={k.colExternal(l)}><Reconciled l={l} page={page} row={row} /></td>
-                    <td data-label={k.colLock(l)}><span className="p03-tag"><Code l={l} value={row.state} say={k.publicLock} /></span></td>
+                    <td data-label={k.colLock(l)}><StatusBadge className="p03-tag"><Code l={l} value={row.state} say={k.publicLock} /></StatusBadge></td>
                   </tr>
                   <tr className="p03-follow">
                     <td colSpan={8}>

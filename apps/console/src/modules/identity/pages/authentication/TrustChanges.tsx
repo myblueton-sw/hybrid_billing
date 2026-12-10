@@ -11,6 +11,7 @@ import {
   actions, blocked, canPropose, checkItems, conditions, conditionText, currentVersion, enrolled, epochText, findingReason, firstSentence, nextStep, rightsList, stale,
   stateSentence, unavailable, versionOf, whyNot, type ActionKey, type Condition,
 } from "./trust-model";
+import { Button } from "../../../../shared/controls/Button";
 
 export const ltr = (v: string, mono = true) => <bdi dir="ltr" className={mono ? "live-mono" : undefined}>{v}</bdi>;
 export const actor = (v: string) => <bdi dir="ltr" className="live-mono m02-actor">{v}</bdi>;
@@ -65,7 +66,7 @@ export function CurrentRules({ l, page, onReload, loading }: { l: Locale; page: 
           <h2 id="m02-current" tabIndex={-1}>{ty.currentTitle(l)}</h2>
           <p className="live-meta">{w.loadedAt(l, when(l, page.now))}</p>
         </div>
-        <div className="live-tools"><button type="button" className="live-secondary" onClick={onReload} aria-busy={loading || undefined}>{w.reload(l)}</button></div>
+        <div className="live-tools"><Button type="button" onClick={onReload} aria-busy={loading || undefined}>{w.reload(l)}</Button></div>
       </div>
       <div className="m02-current-grid">
         {cur ? (
@@ -108,7 +109,7 @@ export function ChangesHead({ l, page, onPropose }: { l: Locale; page: PolicyPag
     <div className="m02-changes-head">
       <div className="m02-toolbar">
         <h2 id="m02-changes" tabIndex={-1}>{ty.changesTitle(l)}</h2>
-        {canPropose(page) && <button type="button" className="live-primary m02-propose" onClick={onPropose}>{ty.proposeOpen(l)}</button>}
+        {canPropose(page) && <Button type="button" variant="primary" className="m02-propose" onClick={onPropose}>{ty.proposeOpen(l)}</Button>}
       </div>
       {enrolled(page) ? (
         <p className="m02-holders">{ty.holders(l, page.holders.qualifying_people)}</p>
@@ -323,7 +324,7 @@ export function Detail({ l, page, c, split, onClose, onAction, onOpen, headingRe
   const act = actions(c);
   const strongState = c.state === "activation_unknown" || c.state === "superseded" || (c.state === "draft" && blocked(c)) || stale(c);
   const button = (k: ActionKey, primary: boolean) => (
-    <button key={k} type="button" className={primary ? "live-primary" : "live-secondary"} data-action={k} onClick={(e) => onAction(k, e.currentTarget)}>{actionLabel(l, k)}</button>
+    <Button key={k} type="button" variant={primary ? "primary" : "secondary"} data-action={k} onClick={(e) => onAction(k, e.currentTarget)}>{actionLabel(l, k)}</Button>
   );
   const isolated = page.ledger.state === "isolated" || page.ledger.state === "stopped";
   const fact = (label: string, value: ReactNode) => <div className="m02-wide"><dt>{label}</dt><dd>{value}</dd></div>;
@@ -334,7 +335,7 @@ export function Detail({ l, page, c, split, onClose, onAction, onOpen, headingRe
           {ty.change(l, c.number)}
           {c.earlier_run && <span className="m02-sub"> {ty.earlierRun(l, when(l, c.run_started_at))}</span>}
         </h2>
-        {split && <button type="button" className="service-button-link m02-close" onClick={onClose}>{ty.close(l)}</button>}
+        {split && <Button type="button" className="m02-close" onClick={onClose}>{ty.close(l)}</Button>}
       </div>
       {c.state === "activation_unknown" && split && page.trust.hold ? <p className="m02-state-line live-strong">{ty.holdSeeNotice(l)}</p>
         : c.state === "activation_unknown" ? <div className="m02-state-line"><Lead text={stateSentence(l, c)} /></div>
@@ -391,7 +392,7 @@ export function Revoked({ l, onReload }: { l: Locale; onReload: () => void }) {
       <section className="live-unavailable m02-revoked" aria-labelledby="m02-revoked">
         <h2 id="m02-revoked">{ty.revokedTitle(l)}</h2>
         <p>{ty.revoked(l)}</p>
-        <button type="button" className="live-secondary" onClick={onReload}>{w.reload(l)}</button>
+        <Button type="button" onClick={onReload}>{w.reload(l)}</Button>
       </section>
     </div>
   );

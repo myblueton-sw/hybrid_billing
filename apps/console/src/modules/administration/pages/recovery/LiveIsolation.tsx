@@ -10,6 +10,8 @@ import {
 } from "./live-model";
 import { Code, Known, ListOr, Prose, Rich, Stamp, Who, ltr } from "./live-format";
 import { CommandForm, RowNote, line, useOpen, type Blocker, type Shared } from "./LiveCommand";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 function Calls({ l, r, shared }: { l: Locale; r: IsolationRow; shared: Shared }) {
   const c = callsOf(r);
@@ -122,9 +124,9 @@ function LockLog({ l, r, revision, read, onRefused }: { l: Locale; r: IsolationR
       {next && (
         <div className="p03-lock-more">
           {failed && <p role="alert">{k.lockFailed(l)}</p>}
-          <button type="button" className="live-secondary p03-lock-more-button" aria-disabled={current.status === "loading" || undefined} onClick={load}>
+          <Button type="button" className="p03-lock-more-button" blocked={current.status === "loading"} onClick={load}>
             {failed ? k.lockTryAgain(l) : current.status === "loading" ? k.lockLoading(l) : k.lockMore(l)}
-          </button>
+          </Button>
         </div>
       )}
     </section>
@@ -168,7 +170,7 @@ function Actions({ r, ...shared }: Shared & { r: IsolationRow }) {
       <RowNote l={l} diagnostics={diagnostics(target)} kept={kept} blockers={blockers} focus={focusNote} />
       {usable && !open && (
         <div className="live-buttons">
-          <button type="button" className="live-secondary" aria-expanded={false} data-opener={mark("lock")} onClick={() => toggle("lock")}>{k.lock(l)}</button>
+          <Button type="button" aria-expanded={false} data-opener={mark("lock")} onClick={() => toggle("lock")}>{k.lock(l)}</Button>
         </div>
       )}
       {open && usable && (
@@ -204,7 +206,7 @@ export function IsolationView(shared: Shared) {
               >
                 <div className="p03-install-head">
                   <h3 id={head}><Known l={l} value={r.installation} /></h3>
-                  <span className="p03-tag"><Code l={l} value={r.state} say={k.installState} /></span>
+                  <StatusBadge className="p03-tag"><Code l={l} value={r.state} say={k.installState} /></StatusBadge>
                 </div>
                 <dl className="p03-facts p03-facts-5">
                   <div><dt>{k.colGeneration(l)}</dt><dd>{r.generation === null ? k.unknown(l) : <bdi dir="ltr">{r.generation}</bdi>}</dd></div>

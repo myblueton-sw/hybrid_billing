@@ -8,6 +8,7 @@ import {
 import { Code, Num, Rich, Stamp, Who, href, ltr } from "./live-format";
 import { CommandForm, RowNote, useOpen, type Blocker, type Draft, type FieldErrors, type Fields, type Shared } from "./LiveCommand";
 import { CurrentText, Proposals } from "./LiveProposals";
+import { Button } from "../../../../shared/controls/Button";
 
 function ProposedText({ l, d }: { l: Locale; d: Draft }) {
   if (periodProblem(d.period ?? "") || graceProblem(d.grace ?? "")) return <>{k.unknown(l)}</>;
@@ -121,7 +122,7 @@ function PolicyBody({ r, ...shared }: Shared & { r: PolicyRow }) {
           {already ? (
             <a className="p04-link" href={href(l, "policies", { proposal: already.number })}><span><Rich text={k.alreadyPolicy(l, already.number, already.own)} /></span></a>
           ) : usable && !open ? (
-            <button type="button" className="live-secondary p04-opener" aria-expanded={false} data-opener={mark("propose")} onClick={() => toggle("propose")}>{k.proposeChange(l)}</button>
+            <Button type="button" className="p04-opener" aria-expanded={false} data-opener={mark("propose")} onClick={() => toggle("propose")}>{k.proposeChange(l)}</Button>
           ) : blockedText && !open ? (
             <span className="p04-small-text"><Rich text={blockedText} /></span>
           ) : null}

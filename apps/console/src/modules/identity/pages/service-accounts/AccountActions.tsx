@@ -37,6 +37,7 @@ import {
 } from "./command-ui";
 import type { Recovery } from "./recovery-context";
 import { wholeDays } from "./live-model";
+import { Button } from "../../../../shared/controls/Button";
 
 export type AccountAction = "suspend" | "reinstate" | "retire";
 const actionTitle = (l: Locale, action: DraftAction) =>
@@ -178,18 +179,17 @@ export function ActionForm({
           ]}
         />
         <div className="live-buttons">
-          <button
+          <Button
             type="button"
-            className="live-secondary"
             onClick={() => {
               if (drafts.clear(saved)) validation.reset();
             }}
           >
             {t(l, "discardDraft")}
-          </button>
-          <button type="button" className="live-secondary" onClick={onClose}>
+          </Button>
+          <Button type="button" onClick={onClose}>
             {w.cancel(l)}
-          </button>
+          </Button>
         </div>
       </section>
     );
@@ -240,16 +240,16 @@ export function ActionForm({
         />
       </fieldset>
       <div className="live-buttons">
-        <button
-          className="live-primary"
+        <Button
+          variant="primary"
           type="submit"
-          disabled={entry ? entry.phase !== "unknown" : !allowed}
+          blocked={entry ? entry.phase !== "unknown" : !allowed}
         >
           {entry?.phase === "unknown" ? c.tryAgain(l) : title}
-        </button>
-        <button className="live-secondary" type="button" onClick={onClose}>
+        </Button>
+        <Button type="button" onClick={onClose}>
           {w.cancel(l)}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -357,24 +357,22 @@ export function IssueControl({
         <p>{bdi(saved.target)}</p>
         {issues.get(user, saved.target) && <p>{t(l, "discardNote")}</p>}
         <div className="live-buttons">
-          <button
+          <Button
             type="button"
-            className="live-secondary"
             onClick={() => {
               if (drafts.get() === saved) onIssue(saved.target);
             }}
           >
             {t(l, "keepDraft")}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="live-secondary"
             onClick={() => {
               if (drafts.clear(saved)) validation.reset();
             }}
           >
             {t(l, "discardDraft")}
-          </button>
+          </Button>
         </div>
       </section>
     );
@@ -458,28 +456,27 @@ export function IssueControl({
         />
       )}
       <div className="live-buttons">
-        <button
-          className="live-primary"
+        <Button
+          variant="primary"
           type="submit"
-          disabled={
+          blocked={
             entry ? entry.phase !== "unknown" : !detail.eligibility.can_issue
           }
         >
           {entry?.phase === "unknown" ? c.tryAgain(l) : entry?.rotate ? r.title(l) : v.issueTitle(l)}
-        </button>
+        </Button>
         {entry?.phase === "issued" && (
-          <button className="live-secondary" type="button" onClick={show}>
+          <Button type="button" onClick={show}>
             {v.showSecret(l)}
-          </button>
+          </Button>
         )}
         {entry && entry.phase !== "sending" && entry.phase !== "issued" && (
-          <button
-            className="live-secondary"
+          <Button
             type="button"
             onClick={() => issues.discard(user, detail.row.id)}
           >
             {v.discardAttempt(l)}
-          </button>
+          </Button>
         )}
       </div>
     </form>

@@ -3,6 +3,7 @@ import type { Locale } from "../../../../shared/types";
 import { licenseSignedFields, signedEnvelopeOf, type LicenseMode, type LicensePage, type SignedEnvelope } from "../../../../service/licenses";
 import { k, label } from "./live-copy";
 import type { TrustCommand } from "../../../../service/license-trust";
+import { Button } from "../../../../shared/controls/Button";
 export type LicenseCommand = TrustCommand | "licenses.initialize" | "licenses.select_mode" | "licenses.register" | "licenses.activate";
 export type SubmitLicense = (command: LicenseCommand, fields: Record<string, string>, rationale: string, scope?: {target:string;revision:string}) => Promise<void>;
 export default function LiveForm({ l, page, offline, busy, submit }: { l: Locale; page: LicensePage; offline: boolean; busy: boolean; submit: SubmitLicense }) {
@@ -64,6 +65,6 @@ export default function LiveForm({ l, page, offline, busy, submit }: { l: Locale
    <textarea id="p07-rationale" value={rationale} disabled={busy} maxLength={256} onChange={(e)=>setRationale(e.target.value)} aria-describedby="p07-rationale-help" aria-invalid={problem?.field==="p07-rationale" || undefined}/>
    <p id="p07-rationale-help">{k(l,"rationaleHelp")}</p>{problem?.field==="p07-rationale" && <p className="service-field-error">{problem.text}</p>}
   </div>
-  <div className="ops-actions"><button type="submit" disabled={busy || reading || initialized && offline && !activation && !registration}>{k(l,busy?"busy":!initialized?"initialize":!offline?"choose":activation?"activate":"register")}</button></div>
+  <div className="ops-actions"><Button type="submit" blocked={busy || reading || initialized && offline && !activation && !registration}>{k(l,busy?"busy":!initialized?"initialize":!offline?"choose":activation?"activate":"register")}</Button></div>
  </form>;
 }

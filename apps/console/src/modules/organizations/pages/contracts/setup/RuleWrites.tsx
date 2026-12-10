@@ -11,6 +11,7 @@ import type { SetupScope } from "./scope";
 import { codeOf } from "./StepResults";
 import { stepText as t } from "./step-copy";
 import type { StepWriteStore } from "./step-store";
+import { Button } from "../../../../../shared/controls/Button";
 
 type Form = "propose" | "confirm";
 type Prepared = Readonly<{ intent: ProtectedWriteIntent; subject: string; action: RulesWord; facts: readonly (readonly [string, ReactNode])[]; notices: readonly RulesWord[]; form: Form }>;
@@ -51,7 +52,7 @@ export function RuleSteps({ l, session, store, scope, summary, onSettled }: Prop
    <dl className="live-facts live-facts-grid"><div><dt>{t(l, "step")}</dt><dd>{r(l, prepared.action)}</dd></div>{prepared.facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
    {prepared.notices.map(key => <p key={key}><strong>{r(l, key)}</strong></p>)}
    <p className="live-sub">{t(l, "reviewNote")}</p>
-   <div className="o03-docs-pages"><button type="button" className="live-primary" disabled={blocked} aria-describedby={describe} onClick={() => void send()}>{r(l, prepared.action)}</button><button type="button" className="live-secondary" onClick={() => { setPrepared(undefined); heading.current?.focus(); }}>{t(l, "back")}</button></div>
+   <div className="o03-docs-pages"><Button type="button" variant="primary" blocked={blocked} aria-describedby={describe} onClick={() => void send()}>{r(l, prepared.action)}</Button><Button type="button" onClick={() => { setPrepared(undefined); heading.current?.focus(); }}>{t(l, "back")}</Button></div>
   </div> : form === "propose" ? <form className="o03-setup-form" noValidate onSubmit={e => { e.preventDefault(); prepare(proposeStep, "invalid_setup_request"); }}>
    <h5>{r(l, "actPropose")}</h5>
    <fieldset><legend>{r(l, "approvals")}</legend>{["1", "2", "3"].map(n => <label className="live-check" key={n}><input type="radio" name="o03-rule-approvals" checked={propose.approvals === n} onChange={() => edit("propose", { approvals: n })} />{ltr(n)}</label>)}</fieldset>
@@ -65,15 +66,15 @@ export function RuleSteps({ l, session, store, scope, summary, onSettled }: Prop
    </fieldset>)}
    <label htmlFor="o03-rule-reason">{r(l, "fieldReason")}</label><textarea id="o03-rule-reason" maxLength={2000} aria-invalid={error === "invalid_setup_request" || undefined} value={propose.reason ?? ""} onChange={e => edit("propose", { reason: e.target.value })} />
    <p><strong>{r(l, "noticeFirst")}</strong></p>
-   <div className="o03-docs-pages"><button type="submit" className="live-primary" disabled={blocked} aria-describedby={describe}>{t(l, "review")}</button><button type="button" className="live-secondary" onClick={() => close("propose")}>{t(l, "cancel")}</button></div>
+   <div className="o03-docs-pages"><Button type="submit" variant="primary" blocked={blocked} aria-describedby={describe}>{t(l, "review")}</Button><Button type="button" onClick={() => close("propose")}>{t(l, "cancel")}</Button></div>
   </form> : form === "confirm" ? <form className="o03-setup-form" noValidate onSubmit={e => { e.preventDefault(); prepare(confirmStep, "invalid_confirm"); }}>
    <h5>{r(l, "actConfirm")}</h5>
    <p><strong>{r(l, "noticeConfirm")}</strong></p>
    <label htmlFor="o03-rule-confirm-reason">{r(l, "confirmReason")}</label><textarea id="o03-rule-confirm-reason" maxLength={2000} aria-invalid={error === "invalid_confirm" || undefined} value={confirm.reason ?? ""} onChange={e => edit("confirm", { reason: e.target.value })} />
-   <div className="o03-docs-pages"><button type="submit" className="live-primary" disabled={blocked} aria-describedby={describe}>{t(l, "review")}</button><button type="button" className="live-secondary" onClick={() => close("confirm")}>{t(l, "cancel")}</button></div>
+   <div className="o03-docs-pages"><Button type="submit" variant="primary" blocked={blocked} aria-describedby={describe}>{t(l, "review")}</Button><Button type="button" onClick={() => close("confirm")}>{t(l, "cancel")}</Button></div>
   </form> : <div className="o03-docs-pages">
-   {offers.propose && <button type="button" className="live-secondary" disabled={blocked} aria-describedby={describe} onClick={() => setForm("propose")}>{r(l, "actPropose")}</button>}
-   {offers.confirm === "offer" && <button type="button" className="live-secondary" disabled={blocked} aria-describedby={describe} onClick={() => setForm("confirm")}>{r(l, "actConfirm")}</button>}
+   {offers.propose && <Button type="button" blocked={blocked} aria-describedby={describe} onClick={() => setForm("propose")}>{r(l, "actPropose")}</Button>}
+   {offers.confirm === "offer" && <Button type="button" blocked={blocked} aria-describedby={describe} onClick={() => setForm("confirm")}>{r(l, "actConfirm")}</Button>}
    {offers.confirm === "own" && <p>{r(l, "ownRules")}</p>}
   </div>}
  </div>;

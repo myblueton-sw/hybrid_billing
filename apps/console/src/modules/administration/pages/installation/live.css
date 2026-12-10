@@ -9,7 +9,7 @@
   align-items: flex-end;
   padding-block-end: var(--space-16);
   margin-block-end: var(--space-24);
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .p01-scope-facts {
   display: flex;
@@ -63,23 +63,9 @@
   font-size: var(--text-14);
   margin: 0 0 var(--space-8);
 }
-.p01-tag {
-  display: inline-block;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--border-control);
-  font-size: var(--text-14);
-  line-height: var(--text-14-lh);
-  font-weight: var(--weight-strong);
-  color: var(--text-body);
-  white-space: nowrap;
-  vertical-align: baseline;
-}
 .p01-live td .p01-tag {
-  display: inline;
   white-space: normal;
   max-inline-size: 100%;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
 }
 .p01-live .p01-value {
   font-size: var(--font-size-body);
@@ -89,14 +75,14 @@
 .p01-status {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  border-block: 1px solid var(--border-row);
+  border-block: 1px solid var(--border-divider);
 }
 .p01-status > section {
   padding-block: var(--space-16);
   min-inline-size: 0;
 }
 .p01-status > section + section {
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 .p01-status p {
   margin: 0 0 var(--space-8);
@@ -111,7 +97,7 @@
 .p01-reports {
   margin-block-start: var(--space-32);
   padding-block-start: var(--space-24);
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 .p01-plan-head {
   display: flex;
@@ -141,7 +127,7 @@
   overflow-wrap: anywhere;
 }
 .p01-conflicts {
-  border-block: 1px solid var(--border-row);
+  border-block: 1px solid var(--border-divider);
   padding-block: var(--space-12);
   margin-block-start: var(--space-16);
 }
@@ -164,7 +150,7 @@
 }
 .p01-effect-list li {
   padding-block: var(--space-4);
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
   overflow-wrap: anywhere;
 }
 .p01-effect-list .live-sub {
@@ -175,14 +161,14 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   margin: var(--space-24) 0 0;
-  border-block: 1px solid var(--border-row);
+  border-block: 1px solid var(--border-divider);
 }
 .p01-pair > div {
   padding-block: var(--space-12);
   min-inline-size: 0;
 }
 .p01-pair > div + div {
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 .p01-fold summary {
   min-block-size: var(--control-h);
@@ -210,7 +196,7 @@
   padding: 0;
 }
 .p01-blocked li {
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
   padding-block: var(--space-8);
 }
 .p01-form,
@@ -252,7 +238,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-8);
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
   padding-block: var(--space-16);
 }
 .p01-meta p {
@@ -305,7 +291,7 @@
 }
 .p01-unconnected {
   margin-block-start: var(--space-32);
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
   padding-block: var(--space-16);
 }
 .p01-unconnected > * {
@@ -328,7 +314,7 @@
   }
   .p01-pair > div + div {
     border-block-start: 0;
-    border-inline-start: 1px solid var(--border-row);
+    border-inline-start: 1px solid var(--border-divider);
     padding-inline-start: var(--space-24);
   }
 }
@@ -356,7 +342,7 @@
   }
   .p01-status > section + section {
     border-block-start: 0;
-    border-inline-start: 1px solid var(--border-row);
+    border-inline-start: 1px solid var(--border-divider);
     padding-inline-start: var(--space-24);
   }
   .p01-effects {

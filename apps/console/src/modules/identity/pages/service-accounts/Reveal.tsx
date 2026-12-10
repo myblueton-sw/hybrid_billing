@@ -10,6 +10,7 @@ import { v } from "./live-copy";
 import { qcopy as t } from "./query-copy";
 import type { IssueAttempts } from "./issue-attempts";
 import { Facts, bdi as ltr } from "./query-ui";
+import { Button } from "../../../../shared/controls/Button";
 export function Reveal({
   l,
   api,
@@ -197,16 +198,15 @@ export function Reveal({
       {state === "retry" && (
         <div className="service-summary" role="alert">
           <p>{v.secretRetry(l)}</p>
-          <button
+          <Button
             type="button"
-            className="live-secondary"
             onClick={() => {
               retried.current = true;
               fetchSecret(true);
             }}
           >
             {v.showSecret(l)}
-          </button>
+          </Button>
         </div>
       )}
       {state === "gone" && (
@@ -216,24 +216,24 @@ export function Reveal({
       )}
       <div className="live-buttons">
         {state === "shown" ? (
-          <button type="button" className="live-primary" onClick={finish}>
+          <Button type="button" variant="primary" onClick={finish}>
             {v.done(l)}
-          </button>
+          </Button>
         ) : (
-          <button type="button" className="live-secondary" onClick={onLeave}>
+          <Button type="button" onClick={onLeave}>
             {v.close(l)}
-          </button>
+          </Button>
         )}
-        <button
+        <Button
           type="button"
-          className={state === "gone" ? "live-primary" : "live-secondary"}
+          variant={state === "gone" ? "primary" : "secondary"}
           onClick={() => {
             setSecret("");
             onRevoke(state === "shown");
           }}
         >
           {state === "shown" ? v.notStored(l) : v.revokeTitle(l)}
-        </button>
+        </Button>
       </div>
     </section>
   );

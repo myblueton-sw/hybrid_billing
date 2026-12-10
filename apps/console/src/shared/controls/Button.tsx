@@ -5,7 +5,7 @@ import type { IconName } from "./icons";
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "destructive";
 export type ButtonSize = "default" | "compact";
 
-export type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "disabled" | "type" | "aria-disabled" | "aria-busy"> & {
+export type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "disabled" | "type" | "aria-disabled"> & {
   variant?: ButtonVariant;
   size?: ButtonSize;
   type?: "button" | "submit" | "reset";
@@ -24,7 +24,7 @@ export function describedBy(...ids: (string | undefined | false)[]) {
   return list.length > 0 ? list.join(" ") : undefined;
 }
 
-export function Button({ variant = "secondary", size = "default", type = "button", blocked = false, reasonId, busy = false, busyLabel, icon, iconAt = "start", className, onClick, children, ...rest }: ButtonProps) {
+export function Button({ variant = "secondary", size = "default", type = "button", blocked = false, reasonId, busy = false, busyLabel, icon, iconAt = "start", className, onClick, children, "aria-busy": ariaBusy, ...rest }: ButtonProps) {
   const inert = blocked || busy;
   const click = (e: MouseEvent<HTMLButtonElement>) => {
     if (inert) {
@@ -43,7 +43,7 @@ export function Button({ variant = "secondary", size = "default", type = "button
       data-variant={variant}
       data-size={size === "compact" ? "compact" : undefined}
       aria-disabled={blocked ? "true" : undefined}
-      aria-busy={busy ? "true" : undefined}
+      aria-busy={busy || ariaBusy === true || ariaBusy === "true" ? "true" : undefined}
       aria-describedby={describedBy(rest["aria-describedby"], blocked && reasonId)}
       onClick={click}
     >

@@ -156,7 +156,7 @@ test("a changed base shows the notice and the button that is the only way to mov
     const html = note(l, carried(), 4);
     const text = bare(html);
     assert.ok(text.includes(`${c.staleTag(l)}.`) && text.includes(bare(c.baseChanged(l, "2", "4"))), l);
-    assert.match(html, /<button type="button" id="o02-use-base" class="live-secondary o02-use-base"><span>.*<bdi dir="ltr">4<\/bdi>.*<\/span><\/button>/, l);
+    assert.match(html, /<button id="o02-use-base" type="button" class="button o02-use-base" data-variant="secondary"><span>.*<bdi dir="ltr">4<\/bdi>.*<\/span><\/button>/, l);
     assert.ok(text.includes(bare(c.useBase(l, "4"))), l);
     assert.equal((html.match(/<button/g) ?? []).length, 1, l);
     const refused = bare(note(l, carried({ refused: true }), 4));

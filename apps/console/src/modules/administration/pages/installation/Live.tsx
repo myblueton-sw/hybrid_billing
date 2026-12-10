@@ -21,6 +21,8 @@ import "../../../../shared/domain-screen-ui/work/screen.css";
 import "../../../identity/pages/users/live.css";
 import "../../console-stack.css";
 import "./live.css";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 type Props = {
   locale: Locale;
@@ -123,7 +125,7 @@ export default function LiveInstallation({ locale: l, view: rawView, params, ses
           <h2>{k.sessionEnded(l)}</h2>
           {loadError != null && <ErrorDiagnostics l={l} error={loadError} />}
           <CommandDiagnostics l={l} detail={terminalDetail ?? detail} />
-          <button type="button" className="live-secondary" onClick={() => { forget(); onSignOut(); }}>{k.signInAgain(l)}</button>
+          <Button type="button" onClick={() => { forget(); onSignOut(); }}>{k.signInAgain(l)}</Button>
         </div>
       </div>
     );
@@ -155,7 +157,7 @@ export default function LiveInstallation({ locale: l, view: rawView, params, ses
           <div><dt>{k.revision(l)}</dt><dd>{page ? <Known l={l} value={page.revision} /> : "—"}</dd></div>
           <div><dt>{k.now(l)}</dt><dd>{now(l, page)}</dd></div>
         </dl>
-        <button type="button" className="live-secondary p01-reload" onClick={() => refresh()}>{k.reload(l)}</button>
+        <Button type="button" className="p01-reload" onClick={() => refresh()}>{k.reload(l)}</Button>
       </div>
       <p className="live-note-rule p01-statement"><strong>{k.statementLead(l)}</strong> {k.statement(l)}</p>
       {notice && <div id="p01-notice" className="service-status" tabIndex={-1} role="status"><p>{notice}</p>{noticeDetail && <DiagnosticDetails l={l} detail={noticeDetail} />}</div>}
@@ -164,7 +166,7 @@ export default function LiveInstallation({ locale: l, view: rawView, params, ses
           <h2>{failureText(l, loadError).title}</h2>
           {failureText(l, loadError).body && <p>{failureText(l, loadError).body}</p>}
           {loadError != null && <ErrorDiagnostics l={l} error={loadError} />}
-          <button type="button" className="live-secondary" onClick={() => refresh(true)}>{sc.tryAgain(l)}</button>
+          <Button type="button" onClick={() => refresh(true)}>{sc.tryAgain(l)}</Button>
         </div>
       )}
       {status === "error" && page && <p id="p01-stale" className="live-note-rule" role="status">{diagnosticCopy.stale(l)}</p>}
@@ -248,7 +250,7 @@ function Diagnostics({ l, page }: { l: Locale; page: InstallationPage }) {
                       <Known l={l} value={r.destination} />
                       <span className="live-sub">{r.address ? <bdi dir="ltr">{r.address}</bdi> : k.notResolved(l)}</span>
                     </td>
-                    <td data-label={k.colStatus(l)}><span className="p01-tag"><Code l={l} value={r.failure} say={k.failure} /></span></td>
+                    <td data-label={k.colStatus(l)}><StatusBadge className="p01-tag"><Code l={l} value={r.failure} say={k.failure} /></StatusBadge></td>
                     <td data-label={k.colRequired(l)}>{reportPassed(r.failure) ? k.none(l) : k.required(l)}</td>
                     <td data-label={k.colRoute(l)}>{r.via ? <>{k.via(l)} {ltr(r.via)}</> : k.direct(l)}</td>
                     <td data-label={k.colNext(l)} data-row-wide>

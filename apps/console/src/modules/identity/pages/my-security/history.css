@@ -6,7 +6,7 @@
 [data-security-screen="M05"] .mysec-hist {
   container-type: inline-size;
   container-name: m05hist;
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
   padding-block-start: var(--space-24);
   min-inline-size: 0;
 }
@@ -19,7 +19,8 @@
 }
 
 [data-security-screen="M05"] .mysec-hist-head h2 {
-  font-size: var(--text-20);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   font-weight: var(--weight-strong);
   margin: 0;
 }
@@ -93,7 +94,7 @@
   inline-size: auto;
   min-inline-size: 14rem;
   max-inline-size: 20rem;
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-input);
   border-radius: var(--radius-sm);
   font-size: var(--font-size-body);
 }
@@ -141,7 +142,7 @@
 
 [data-security-screen="M05"] .mysec-hist-table tbody tr {
   min-block-size: var(--control-h);
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
   vertical-align: top;
 }
 
@@ -180,9 +181,6 @@
   margin-block-start: var(--space-16);
 }
 
-[data-security-screen="M05"] .mysec-hist-more-btn {
-  min-block-size: var(--control-h);
-}
 
 [data-security-screen="M05"] .mysec-hist-failed,
 [data-security-screen="M05"] .mysec-hist-more-failed {
@@ -233,7 +231,7 @@
   [data-security-screen="M05"] .mysec-hist-table tr {
     padding-block: var(--space-12);
     padding-inline: var(--space-12);
-    border-block-end: 1px solid var(--border-row);
+    border-block-end: 1px solid var(--border-divider);
   }
   [data-security-screen="M05"] .mysec-hist-table td {
     padding: var(--space-4) 0;

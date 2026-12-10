@@ -19,6 +19,8 @@ import { StepResults, useStepStore } from "./StepResults";
 import { stepError } from "./step-copy";
 import { termWriteClient, type TermWriteIntent, type TermWriteReceipt } from "./terms";
 import "./documents.css";
+import { Button } from "../../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../../shared/controls/StatusBadge";
 
 type Props = { l: Locale; session: Session; contract: string; on: string; onSignedOut: () => void };
 
@@ -40,7 +42,7 @@ export function PaymentTerms({ l, session, contract, on, onSignedOut }: Props) {
  useEffect(() => { if (found.error === "session_changed" || found.error === "unauthenticated") signOut.current(); }, [found.error]);
  const writes = useStepStore<TermWriteIntent, TermWriteReceipt>("terms", session, () => termWriteClient(session)), [settled, setSettled] = useState(0);
  const results = writes ? <StepResults l={l} id="o03-term-results" store={writes} contract={contract} onSettled={() => setSettled(n => n + 1)} explain={code => termError(l, code)} revision={async intent => (await client.terms(intent.scope)).revision}
-  describe={entry => ({ action: c(l, termActionOf[entry.intent.operation]), target: <>{c(l, entry.intent.operation.includes("bind") ? "targetBinding" : "targetTerm")}: {ltr(entry.subject)}</>, state: entry.receipt && <span className="o03-tag">{c(l, entry.receipt.state as TermWord)}</span> })} /> : <p role="alert">{stepError(l, "session_capacity")}</p>;
+  describe={entry => ({ action: c(l, termActionOf[entry.intent.operation]), target: <>{c(l, entry.intent.operation.includes("bind") ? "targetBinding" : "targetTerm")}: {ltr(entry.subject)}</>, state: entry.receipt && <StatusBadge className="o03-tag">{c(l, entry.receipt.state as TermWord)}</StatusBadge> })} /> : <p role="alert">{stepError(l, "session_capacity")}</p>;
  if (scope) return <div className="o03-documents"><ScopeBar l={l} scope={scope} /><Terms key={scope.configuration + scope.digest} l={l} session={session} client={client} contract={contract} scope={scope} writes={writes} settled={settled} onSignedOut={onSignedOut} />{results}</div>;
  return <div className="o03-documents"><section className="o03-part" aria-labelledby="o03-part-title">
   <h3 id="o03-part-title">{c(l, "title")}</h3>
@@ -64,7 +66,7 @@ function Terms({ l, session, client, contract, scope, writes, settled, onSignedO
  const page = state.value, offers = page ? termOffers(page, session.user).bindings : {};
  useEffect(() => { setChosen(undefined); }, [page]);
  return <section className="o03-part" aria-labelledby="o03-part-title" aria-busy={state.loading || undefined}>
-  <div className="o03-docs-heading"><h3 id="o03-part-title" ref={heading} tabIndex={-1}>{c(l, "part")}</h3><button type="button" className="live-secondary" disabled={state.loading || sending} onClick={() => { heading.current?.focus(); void store.load(); }}>{text(l, "reload")}</button></div>
+  <div className="o03-docs-heading"><h3 id="o03-part-title" ref={heading} tabIndex={-1}>{c(l, "part")}</h3><Button type="button" blocked={state.loading || sending} onClick={() => { heading.current?.focus(); void store.load(); }}>{text(l, "reload")}</Button></div>
   <p>{c(l, "purpose")}</p>
   <p className="live-sub">{c(l, "notComputed")}</p>
   <TermsFeedback l={l} state={state} />
@@ -80,7 +82,7 @@ function Terms({ l, session, client, contract, scope, writes, settled, onSignedO
      <div><dt>{c(l, "showing")}</dt><dd>{page.rows.length}</dd></div>
     </dl>
     {page.rows.length === 0 ? <p className="live-empty">{c(l, "empty")}</p> : <div className="live-table"><table className="o03-part-table o03-bindings-table" aria-labelledby="o03-bindings-title"><thead><tr>{(["period", "terms", "state", "people", "basis", "action"] as const).map(key => <th key={key} scope="col">{c(l, key)}</th>)}</tr></thead><tbody>{page.rows.map(row => <BindingRow key={row.binding} l={l} row={row} scope={scope} offer={offers[row.binding] ?? "none"} blocked={blocked} onApprove={() => { setChosen(row); document.getElementById("o03-term-steps")?.focus(); }} />)}</tbody></table></div>}
-    <div className="o03-docs-pages">{state.after && <button type="button" className="live-secondary" disabled={sending} onClick={() => { heading.current?.focus(); void store.load(); }}>{text(l, "first")}</button>}{page.next && <button type="button" className="live-secondary" disabled={sending} onClick={() => { heading.current?.focus(); void store.load(true); }}>{text(l, "next")}</button>}</div>
+    <div className="o03-docs-pages">{state.after && <Button type="button" blocked={sending} onClick={() => { heading.current?.focus(); void store.load(); }}>{text(l, "first")}</Button>}{page.next && <Button type="button" blocked={sending} onClick={() => { heading.current?.focus(); void store.load(true); }}>{text(l, "next")}</Button>}</div>
    </div>
    {writes && <TermSteps l={l} session={session} store={writes} scope={scope} page={page} row={chosen} onRowDone={() => setChosen(undefined)} onSettled={() => { heading.current?.focus(); void store.load(); }} />}
   </>}
@@ -106,7 +108,7 @@ function TermFacts({ l, term: t }: { l: Locale; term: PaymentTerm }) {
    <Fact label={c(l, "revision")}>{ltr(t.revision)}</Fact>
   </dl></div>
   <div><h4>{c(l, "record")}</h4><dl className="live-facts">
-   <Fact label={c(l, "recordedState")}><span className="o03-tag">{c(l, t.state as TermWord)}</span></Fact>
+   <Fact label={c(l, "recordedState")}><StatusBadge className="o03-tag">{c(l, t.state as TermWord)}</StatusBadge></Fact>
    <Fact label={c(l, "observed")}>{c(l, ("observed_" + t.observation) as TermWord)}</Fact>
    {t.pendingApprover && <Fact label={c(l, "pinned")}>{ltr(t.pendingApprover)}</Fact>}
    <Fact label={c(l, "author")}>{ltr(t.author)}</Fact>
@@ -124,13 +126,13 @@ function BindingRow({ l, row: r, scope, offer, blocked, onApprove }: { l: Locale
   <td data-label={c(l, "period")}><span className="o03-part-line">{c(l, "from")}: {day(l, r.from)}</span><span className="o03-part-line">{r.to ? <>{c(l, "to")}: {day(l, r.to)}</> : c(l, "noEnd")}</span><details><summary>{text(l, "details")}</summary><p className="live-mono">{ltr(r.binding)}</p><p className="live-mono">{ltr(r.digest)}</p></details></td>
   <td data-label={c(l, "terms")}>{netDays(l, r.net_days)}<span className="live-sub">{c(l, "days")}</span><span className="live-sub">{c(l, "revision")}: {ltr(r.term_revision)}</span><span className="live-sub">{c(l, "timeZone")}: {ltr(r.zone)}</span></td>
   <td data-label={c(l, "state")}>
-   {layer(l, "recordedState", <span className="o03-tag">{c(l, r.state as TermWord)}</span>)}
+   {layer(l, "recordedState", <StatusBadge className="o03-tag">{c(l, r.state as TermWord)}</StatusBadge>)}
    {layer(l, "observed", c(l, ("observed_" + r.observation) as TermWord))}
    {r.pending_approver && layer(l, "pinned", ltr(r.pending_approver))}
   </td>
   <td data-label={c(l, "people")}>{person(l, "appliedBy", r.author, "appliedAt", r.written_at)}{person(l, "approvedRow", r.approver, "approvedAt", r.approved_at)}</td>
   <td data-label={c(l, "basis")}><span className="o03-part-line">{c(l, "reason")}: {c(l, r.reason as TermWord)}</span><span className="o03-part-line">{c(l, "origin")}: {origin}{r.origin === "configuration" && r.configuration !== scope.configuration && <span className="live-sub">{ltr(r.configuration)}</span>}</span></td>
-  <td data-label={c(l, "action")}>{offer === "offer" ? <button type="button" className="live-secondary" disabled={blocked} aria-describedby={blocked ? "o03-term-blocked" : undefined} aria-label={c(l, "actApproveApply") + ": " + r.binding} onClick={onApprove}>{c(l, "actApproveShort")}</button> : offer === "own" ? c(l, "ownBinding") : null}</td>
+  <td data-label={c(l, "action")}>{offer === "offer" ? <Button type="button" blocked={blocked} aria-describedby={blocked ? "o03-term-blocked" : undefined} aria-label={c(l, "actApproveApply") + ": " + r.binding} onClick={onApprove}>{c(l, "actApproveShort")}</Button> : offer === "own" ? c(l, "ownBinding") : null}</td>
  </tr>;
 }
 function Fact({ label, children }: { label: string; children: ReactNode }) { return <div><dt>{label}</dt><dd>{children}</dd></div>; }

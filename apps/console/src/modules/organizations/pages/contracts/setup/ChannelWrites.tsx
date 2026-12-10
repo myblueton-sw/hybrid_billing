@@ -17,6 +17,7 @@ import { sendChained, type ChainOutcome } from "./statement-chain";
 import { codeOf } from "./StepResults";
 import { stepText as t } from "./step-copy";
 import type { StepWriteStore } from "./step-store";
+import { Button } from "../../../../../shared/controls/Button";
 
 export type StatementStore = StepWriteStore<StatementStep, AttestationReceipt>;
 type Prepared = Readonly<{
@@ -99,13 +100,13 @@ export function ChannelSteps({ l, session, store, statements, page, row, onRowDo
    <p><strong>{st(l, prepared.reuse ? "oneRequest" : "twoRequests")}</strong></p>
    <p><strong>{st(l, "noticeUsed")}</strong></p>
    <p className="live-sub">{t(l, "reviewNote")}</p>
-   <div className="o03-docs-pages"><button type="button" className="live-primary" disabled={blocked} aria-describedby={describe} onClick={() => void send()}>{c(l, prepared.action)}</button><button type="button" className="live-secondary" onClick={() => { setPrepared(undefined); heading.current?.focus(); }}>{t(l, "back")}</button></div>
+   <div className="o03-docs-pages"><Button type="button" variant="primary" blocked={blocked} aria-describedby={describe} onClick={() => void send()}>{c(l, prepared.action)}</Button><Button type="button" onClick={() => { setPrepared(undefined); heading.current?.focus(); }}>{t(l, "back")}</Button></div>
   </div> : row ? <form className="o03-setup-form" noValidate onSubmit={e => { e.preventDefault(); prepare(() => acceptStep(row), "invalid_accept"); }}>
    <h5>{c(l, "actAccept")}</h5>
    <dl className="live-facts live-facts-grid"><div><dt>{c(l, "channel")}</dt><dd>{c(l, row.subject_kind as ChannelWord)} · {c(l, row.kind as ChannelWord)}</dd></div><div><dt>{c(l, "registeredBy")}</dt><dd>{ltr(row.registrar)}</dd></div></dl>
    {keptAccept ? kept(keptAccept) : <StatementFields l={l} id="o03-accept" draft={accept} invalid={error === "invalid_accept"} onEdit={patch => edit(acceptName(row.channel), patch)} />}
    <p><strong>{st(l, "noticeUsed")}</strong></p>
-   <div className="o03-docs-pages"><button type="submit" className="live-primary" disabled={blocked} aria-describedby={describe}>{t(l, "review")}</button><button type="button" className="live-secondary" onClick={close}>{t(l, "cancel")}</button></div>
+   <div className="o03-docs-pages"><Button type="submit" variant="primary" blocked={blocked} aria-describedby={describe}>{t(l, "review")}</Button><Button type="button" onClick={close}>{t(l, "cancel")}</Button></div>
   </form> : form === "register" ? <form className="o03-setup-form" noValidate onSubmit={e => { e.preventDefault(); prepare(registerStep, "invalid_setup_request"); }}>
    <h5>{c(l, "actRegister")}</h5>
    <fieldset><legend>{c(l, "fieldSubject")}</legend>{(["customer", "entity", "document_kind"] as const).map(key => <label className="live-check" key={key}><input type="radio" name="o03-channel-subject" checked={register.subject === key} onChange={() => edit(registerName, { subject: key, reference: "" })} />{c(l, key)}</label>)}</fieldset>
@@ -116,8 +117,8 @@ export function ChannelSteps({ l, session, store, statements, page, row, onRowDo
    <label htmlFor="o03-register-reason">{c(l, "fieldReason")}</label><textarea id="o03-register-reason" maxLength={2000} aria-invalid={error === "invalid_setup_request" || undefined} value={register.reason ?? ""} onChange={e => edit(registerName, { reason: e.target.value })} />
    {keptRegister ? kept(keptRegister) : <StatementFields l={l} id="o03-register" draft={register} invalid={error === "invalid_setup_request"} onEdit={patch => edit(registerName, patch)} />}
    <p><strong>{st(l, "noticeUsed")}</strong></p>
-   <div className="o03-docs-pages"><button type="submit" className="live-primary" disabled={blocked || !samples.value} aria-describedby={describe}>{t(l, "review")}</button><button type="button" className="live-secondary" onClick={close}>{t(l, "cancel")}</button></div>
-  </form> : <div className="o03-docs-pages"><button type="button" className="live-secondary" disabled={blocked} aria-describedby={describe} onClick={() => setForm("register")}>{c(l, "actRegister")}</button></div>}
+   <div className="o03-docs-pages"><Button type="submit" variant="primary" blocked={blocked || !samples.value} aria-describedby={describe}>{t(l, "review")}</Button><Button type="button" onClick={close}>{t(l, "cancel")}</Button></div>
+  </form> : <div className="o03-docs-pages"><Button type="button" blocked={blocked} aria-describedby={describe} onClick={() => setForm("register")}>{c(l, "actRegister")}</Button></div>}
  </div>;
 }
 

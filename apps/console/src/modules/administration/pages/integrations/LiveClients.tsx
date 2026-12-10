@@ -6,6 +6,7 @@ import { k } from "./live-copy";
 import { Code, Known, ListOr, Num, Who, fsi, ltr, stamp } from "./live-format";
 import type { Shared } from "./LiveCommand";
 import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 function Selector({ l, value, period = false }: { l: Locale; value: string; period?: boolean }) {
   const word = k.scopeWord(l, value);
@@ -45,7 +46,7 @@ function Grants({ l, grants }: { l: Locale; grants: ClientGrant[] }) {
               <td data-label={k.colScope(l)}><Scope l={l} s={g.scope} /></td>
               <td data-label={k.colFrom(l)}>{fsi(stamp(l, g.not_before))}</td>
               <td data-label={k.colUntil(l)}>{fsi(stamp(l, g.not_after))}</td>
-              <td data-label={k.colState(l)}><span className="p02-tag"><Code l={l} value={g.state} say={k.grantState} /></span></td>
+              <td data-label={k.colState(l)}><StatusBadge className="p02-tag"><Code l={l} value={g.state} say={k.grantState} /></StatusBadge></td>
             </tr>
           ))}
         </tbody>
@@ -80,7 +81,7 @@ export function ClientsView({ l, page }: Pick<Shared, "l" | "page">) {
                   <tr key={x.id || i}>
                     <td className="p02-first"><Known l={l} value={x.id} /></td>
                     <td data-label={k.colKind(l)}><Code l={l} value={x.kind} say={k.clientKind} /></td>
-                    <td data-label={k.colState(l)}><span className="p02-tag"><Code l={l} value={x.state} say={k.clientState} /></span></td>
+                    <td data-label={k.colState(l)}><StatusBadge className="p02-tag"><Code l={l} value={x.state} say={k.clientState} /></StatusBadge></td>
                     <td data-label={k.colGrants(l)} className="p02-num"><Num l={l} n={x.grants === null ? null : x.grants.length} /></td>
                   </tr>
                 ))}
@@ -118,7 +119,7 @@ export function ClientsView({ l, page }: Pick<Shared, "l" | "page">) {
                 {c.service_users.map((u, i) => (
                   <tr key={u.id || i}>
                     <td className="p02-first"><Known l={l} value={u.id} /></td>
-                    <td data-label={k.colState(l)}><span className="p02-tag"><Code l={l} value={u.state} say={k.serviceUserState} /></span></td>
+                    <td data-label={k.colState(l)}><StatusBadge className="p02-tag"><Code l={l} value={u.state} say={k.serviceUserState} /></StatusBadge></td>
                     <td data-label={k.colOwner(l)}><Who l={l} login={u.owner_login} id={u.owner} /></td>
                     <td data-label={k.colUsable(l)} className="p02-num">{u.usable_credentials === 0 ? k.noneUsable(l) : <Num l={l} n={u.usable_credentials} />}</td>
                   </tr>

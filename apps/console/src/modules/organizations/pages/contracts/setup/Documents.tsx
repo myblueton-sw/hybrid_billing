@@ -25,6 +25,8 @@ import type { StepEntry } from "./step-store";
 import { partText } from "./part-copy";
 import { scopeEligible, sessionScopeStore, type SetupPart, type SetupScope } from "./scope";
 import "./documents.css";
+import { Button } from "../../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../../shared/controls/StatusBadge";
 
 type Props = { l: Locale; session: Session; contract: string; on: string; parties: OrgParty[]; part: SetupPart; onPart: (part: SetupPart) => void; onSignedOut: () => void };
 export function Documents({ l, session, contract, on, parties, part, onPart, onSignedOut }: Props) {
@@ -61,7 +63,7 @@ export function Documents({ l, session, contract, on, parties, part, onPart, onS
   <PartNav l={l} part={part} onPart={onPart} />
   <p className="live-note-rule">{text(l, "sampleNote")}</p>
   <section aria-labelledby="o03-docs-scope" aria-busy={state.context.loading || undefined}>
-   <div className="o03-docs-heading"><h3 id="o03-docs-scope" ref={scopeHeading} tabIndex={-1}>{text(l, "scope")}</h3><button type="button" className="live-secondary" disabled={state.context.loading || state.options.loading} onClick={reloadSource}>{text(l, "reload")}</button></div>
+   <div className="o03-docs-heading"><h3 id="o03-docs-scope" ref={scopeHeading} tabIndex={-1}>{text(l, "scope")}</h3><Button type="button" blocked={state.context.loading || state.options.loading} onClick={reloadSource}>{text(l, "reload")}</Button></div>
    <p>{text(l, "selectedDate")}: {on ? day(l, on) : text(l, "unknown")}</p>
    <ReadFeedback l={l} state={state.context} />
    {context && <p className="live-meta">{text(l, "readAt")}: {stamp(l, context.at)}</p>}
@@ -74,11 +76,11 @@ export function Documents({ l, session, contract, on, parties, part, onPart, onS
    </div>}
   </section>
   <section aria-labelledby="o03-docs-history" aria-busy={state.history.loading || undefined}>
-   <div className="o03-docs-heading"><h3 id="o03-docs-history" ref={historyHeading} tabIndex={-1}>{text(l, "history")}</h3><button type="button" className="live-secondary" disabled={state.history.loading} onClick={() => reloadHistory()}>{text(l, "reload")}</button></div>
+   <div className="o03-docs-heading"><h3 id="o03-docs-history" ref={historyHeading} tabIndex={-1}>{text(l, "history")}</h3><Button type="button" blocked={state.history.loading} onClick={() => reloadHistory()}>{text(l, "reload")}</Button></div>
    <ReadFeedback l={l} state={state.history} />
    {page && <><p className="live-meta">{text(l, "readAt")}: {stamp(l, page.at)} · {text(l, "total")}: {page.count} · {text(l, "showing")}: {page.rows.length}</p>
     {page.rows.length === 0 ? <p className="live-empty">{text(l, "empty")}</p> : <div className="live-table"><table className="o03-docs-table"><thead><tr>{(["state", "settings", "scope", "people", "recorded"] as const).map(key => <th key={key} scope="col">{text(l, key)}</th>)}<th scope="col">{partText(l, "action")}</th></tr></thead><tbody>{page.rows.map(row => <HistoryRow key={row.configuration} l={l} row={row} scope={scope} onUse={() => scopes.choose(row)} />)}</tbody></table></div>}
-    <div className="o03-docs-pages">{state.historyAfter && <button type="button" className="live-secondary" onClick={() => reloadHistory()}>{text(l, "first")}</button>}{page.next && <button type="button" className="live-secondary" onClick={() => reloadHistory(true)}>{text(l, "next")}</button>}</div>
+    <div className="o03-docs-pages">{state.historyAfter && <Button type="button" onClick={() => reloadHistory()}>{text(l, "first")}</Button>}{page.next && <Button type="button" onClick={() => reloadHistory(true)}>{text(l, "next")}</Button>}</div>
    </>}
   </section>
   <section aria-labelledby="o03-docs-options" aria-busy={state.options.loading || undefined}><h3 id="o03-docs-options">{text(l, "sample")}</h3>{state.context.error && <p className="live-sub">{writeText(l, "scopeMissing")}</p>}<ReadFeedback l={l} state={state.options} />{state.options.value && <><dl className="live-facts live-facts-grid">
@@ -102,11 +104,11 @@ function HistoryRow({ l, row: r, scope, onUse }: { l: Locale; row: Configuration
  const selected = scope?.configuration === r.configuration && scope.digest === r.digest, mark = useRef<HTMLSpanElement>(null), [used, setUsed] = useState(false);
  useEffect(() => { if (selected && used) { setUsed(false); mark.current?.focus(); } }, [selected, used]);
  return <tr>
-  <td data-label={text(l, "state")}><span className="o03-tag">{text(l, r.state as SetupWord)}</span><span className="live-sub live-mono">{ltr(r.configuration)}</span>{!r.setup_on && <span className="live-sub">{text(l, "legacy")}</span>}</td>
+  <td data-label={text(l, "state")}><StatusBadge className="o03-tag">{text(l, r.state as SetupWord)}</StatusBadge><span className="live-sub live-mono">{ltr(r.configuration)}</span>{!r.setup_on && <span className="live-sub">{text(l, "legacy")}</span>}</td>
   <td data-label={text(l, "settings")}>{ltr(r.region)} · {ltr(r.tax)}<span className="live-sub">{ltr(r.zone)} · {ltr(r.languages)}</span><span className="live-sub">{ltr(r.mode)} · {ltr(r.profile)}</span></td>
   <td data-label={text(l, "scope")}>{r.setup_on ? day(l, r.setup_on) : text(l, "unknown")}<span className="live-sub">{text(l, "recordedContractRevision")}: {ltr(r.contract_revision)}</span><span className="live-sub">{text(l, "recordedProfileVersion")}: {ltr(r.billing_revision)}</span><details><summary>{text(l, "details")}</summary><p className="live-mono">{ltr(r.billing_profile)}</p><p className="live-mono">{ltr(r.digest)}</p></details></td>
   <td data-label={text(l, "people")}>{text(l, "proposer")}: {ltr(r.proposer)}{r.confirmer && <span className="live-sub">{text(l, r.state === "confirmed" ? "confirmer" : "confirmerAttempt")}: {ltr(r.confirmer)}</span>}</td>
   <td data-label={text(l, "recorded")}>{r.proposed_at ? <span>{text(l, "proposedAt")}: {stamp(l, r.proposed_at)}</span> : text(l, "unknown")}{r.activated_at ? <span className="live-sub">{text(l, "confirmedAt")}: {stamp(l, r.activated_at)}</span> : r.approval_observed_at && <span className="live-sub">{text(l, "approvalObserved")}: {stamp(l, r.approval_observed_at)}</span>}</td>
-  <td data-label={partText(l, "action")}>{!scopeEligible(r) ? null : selected ? <span className="o03-docs-selected" ref={mark} tabIndex={-1}>{partText(l, "selected")}</span> : <button type="button" className="live-secondary o03-docs-use" aria-label={partText(l, "use") + ": " + r.configuration} onClick={() => { setUsed(true); onUse(); }}>{partText(l, "use")}</button>}</td>
+  <td data-label={partText(l, "action")}>{!scopeEligible(r) ? null : selected ? <span className="o03-docs-selected" ref={mark} tabIndex={-1}>{partText(l, "selected")}</span> : <Button type="button" className="o03-docs-use" aria-label={partText(l, "use") + ": " + r.configuration} onClick={() => { setUsed(true); onUse(); }}>{partText(l, "use")}</Button>}</td>
  </tr>;
 }

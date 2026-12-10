@@ -15,6 +15,8 @@ import { resumeRequestTarget } from "./live-model";
 import { lostFor, lostRight, subscriptionApplies } from "./live-rights";
 import { r } from "./rights-copy";
 import { Marked } from "./LiveProposals";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 const commandOf = (a: SubscriptionAction) => ("integrations.subscription_" + a) as CommandKey;
 const order: SubscriptionAction[] = ["approve", "approve_resume", "pause", "request_resume", "revoke", "withdraw", "withdraw_resume"];
@@ -43,7 +45,7 @@ function Destinations({ l, page }: Shared) {
                 {list.map((d, i) => (
                   <tr key={d.id || i}>
                     <td className="p02-first"><Known l={l} value={d.id} /></td>
-                    <td data-label={k.colState(l)}><span className="p02-tag"><Code l={l} value={d.state} say={k.destinationState} /></span></td>
+                    <td data-label={k.colState(l)}><StatusBadge className="p02-tag"><Code l={l} value={d.state} say={k.destinationState} /></StatusBadge></td>
                     <td data-label={k.colSource(l)}><Code l={l} value={d.source} say={k.source} /></td>
                   </tr>
                 ))}
@@ -90,9 +92,9 @@ function Fold({ l, s, revision, read, onRefused }: { l: Locale; s: Subscription;
       {older.more && (
         <div className="p02-history-more">
           {failed && <p role="alert">{k.historyFailed(l)}</p>}
-          <button type="button" className="live-secondary p02-history-more-button" aria-disabled={older.status === "loading" || undefined} onClick={older.load}>
+          <Button type="button" className="p02-history-more-button" blocked={older.status === "loading"} onClick={older.load}>
             {failed ? k.historyTryAgain(l) : older.status === "loading" ? k.historyLoading(l) : k.historyMore(l)}
-          </button>
+          </Button>
         </div>
       )}
       <h4>{k.keysTitle(l)}</h4>
@@ -113,7 +115,7 @@ function Fold({ l, s, revision, read, onRefused }: { l: Locale; s: Subscription;
                     <td className="p02-first"><Known l={l} value={key.version} /></td>
                     <td data-label={k.colFrom(l)}>{fsi(stamp(l, key.not_before))}</td>
                     <td data-label={k.colUntil(l)}>{fsi(stamp(l, key.not_after))}</td>
-                    <td data-label={k.colState(l)}><span className="p02-tag"><Code l={l} value={key.state} say={k.keyState} /></span></td>
+                    <td data-label={k.colState(l)}><StatusBadge className="p02-tag"><Code l={l} value={key.state} say={k.keyState} /></StatusBadge></td>
                     <td data-label={k.colProposedBy(l)}><Who l={l} login={key.proposer_login} id={key.proposer} /></td>
                     <td data-label={k.colApprovedBy(l)}><Who l={l} login={key.approver_login} id={key.approver} /></td>
                   </tr>
@@ -178,7 +180,7 @@ function SubRow({ s, ...shared }: Shared & { s: Subscription }) {
       <div className="p02-meta">
         <p className="p02-strong"><Known l={l} value={s.id} /></p>
         <p>
-          <span className="p02-tag"><SubState l={l} s={s} /></span>
+          <StatusBadge className="p02-tag"><SubState l={l} s={s} /></StatusBadge>
           {s.reason && <span className="live-sub p02-small"><Code l={l} value={s.reason} say={k.subscriptionReason} /></span>}
         </p>
         <p className="p02-small">{k.subscriberIs(l)} <Known l={l} value={s.subscriber} /></p>
@@ -215,12 +217,12 @@ function SubRow({ s, ...shared }: Shared & { s: Subscription }) {
         {shown.length > 0 && (
           <div className="live-buttons">
             {shown.map((a) => (
-              <button
-                key={a} type="button" className={a === "approve" || a === "approve_resume" ? "live-primary" : "live-secondary"} aria-expanded={open === a}
+              <Button
+                key={a} type="button" variant={a === "approve" || a === "approve_resume" ? "primary" : "secondary"} aria-expanded={open === a}
                 data-opener={mark(a)} onClick={() => toggle(a)}
               >
                 {actionLabel(l, a)}
-              </button>
+              </Button>
             ))}
           </div>
         )}
@@ -282,7 +284,7 @@ function ProposeSub(shared: Shared) {
       />
       {usable && !open && (
         <div className="live-buttons">
-          <button type="button" className="live-secondary" aria-expanded={open === "propose"} data-opener={mark("propose")} onClick={() => toggle("propose")}>{k.proposeSubTitle(l)}</button>
+          <Button type="button" aria-expanded={open === "propose"} data-opener={mark("propose")} onClick={() => toggle("propose")}>{k.proposeSubTitle(l)}</Button>
         </div>
       )}
       {open && usable && (

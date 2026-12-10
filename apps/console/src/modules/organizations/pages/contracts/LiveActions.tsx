@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import { AdminError, attempt, type AdminClient, type CommandId } from "../../../../service/admin";
 import type { ContractActionKey, ContractDetail, ContractEvent } from "../../../../service/contracts";
@@ -13,6 +13,7 @@ import {
 import { day, ltr } from "./live-format";
 import { kp } from "./proposal-copy";
 import { actionView, viewOnly } from "./proposal-model";
+import { Button } from "../../../../shared/controls/Button";
 
 export type Shared = {
   l: Locale;
@@ -30,7 +31,7 @@ export const staleNote = "o03-detail-stale";
 
 export function staleGuard(stale?: boolean) {
   if (!stale) return {};
-  return { "aria-disabled": true as const, "aria-describedby": staleNote, onClickCapture: (e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); } };
+  return { blocked: true, reasonId: staleNote };
 }
 
 const fieldIds: Record<string, string> = {
@@ -71,18 +72,18 @@ export function ActionBar({ keys, title, extra, ...shared }: Shared & { keys: Co
       <h3 id={"o03-actions-" + keys[0]}>{title}</h3>
       <div className="live-buttons">
         {keys.filter(usable).map((key) => (
-          <button
-            key={key} type="button" className="live-secondary" aria-expanded={open === key} {...staleGuard(shared.stale)}
+          <Button
+            key={key} type="button" aria-expanded={open === key} {...staleGuard(shared.stale)}
             onClick={(e) => { opener.current = e.currentTarget; setOpen(open === key ? null : key); }}
           >
             {k.command(l, key)}
-          </button>
+          </Button>
         ))}
         {extra && !extra.blocked && !readOnly && (
-          <button type="button" className="live-secondary" aria-expanded={open === "extra"} {...staleGuard(shared.stale)}
+          <Button type="button" aria-expanded={open === "extra"} {...staleGuard(shared.stale)}
             onClick={(e) => { opener.current = e.currentTarget; setOpen(open === "extra" ? null : "extra"); }}>
             {extra.label}
-          </button>
+          </Button>
         )}
       </div>
       {lapsed && <p className="live-note">{kp.endOrExtend(l)}</p>}
@@ -356,8 +357,8 @@ export function CommandForm({ commandKey: key, event, onClose, ...shared }: Shar
               aria-describedby={described("rationale", "o03-f-rationale-hint")} onChange={(e) => set("rationale", e.target.value)} />
           </div>
           <div className="live-buttons">
-            <button type="submit" className="live-secondary" {...staleGuard(shared.stale)}>{k.form.review(l)}</button>
-            <button type="button" className="service-button-link" onClick={() => onClose()}>{k.form.cancel(l)}</button>
+            <Button type="submit" {...staleGuard(shared.stale)}>{k.form.review(l)}</Button>
+            <Button type="button" onClick={() => onClose()}>{k.form.cancel(l)}</Button>
           </div>
         </form>
       ) : (
@@ -380,8 +381,8 @@ export function CommandForm({ commandKey: key, event, onClose, ...shared }: Shar
           {key === "contract.settle" && <p className="live-impact">{k.form.settleImpact(l)}</p>}
           {key === "contract.void" && <p className="live-impact">{kp.voidImpact(l)}</p>}
           <div className="live-buttons">
-            <button type="button" className="live-primary" disabled={busy} {...staleGuard(shared.stale)} onClick={() => void send()}>{busy ? k.form.sending(l) : k.confirmVerb(l, k.command(l, key))}</button>
-            <button type="button" className="live-secondary" disabled={busy} onClick={() => setStep("edit")}>{k.form.backToEdit(l)}</button>
+            <Button type="button" variant="primary" blocked={busy} {...staleGuard(shared.stale)} onClick={() => void send()}>{busy ? k.form.sending(l) : k.confirmVerb(l, k.command(l, key))}</Button>
+            <Button type="button" blocked={busy} onClick={() => setStep("edit")}>{k.form.backToEdit(l)}</Button>
           </div>
         </div>
       )}

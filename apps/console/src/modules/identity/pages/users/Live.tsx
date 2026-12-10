@@ -34,6 +34,8 @@ import { appliedKeys, filterViews, linkOf, selectableIds, loginParts, lostPerson
 import { FilterBand, PagingArea, ScopeLine, type Paging } from "./filters";
 import { Denied } from "../../../../shared/state-view/SignedOut";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 type Mode =
   | { kind: "none" }
@@ -183,8 +185,8 @@ function Confirm({ l, user, action, api, revision, ctx, onDone, onCancel, onRelo
       )}
       <Reason l={l} value={reason} onChange={edit(setReason)} error={problem} />
       <div className="live-buttons">
-        <button type="submit" className="live-primary" aria-busy={busy || undefined} disabled={busy}>{busy ? w.saving(l) : actionLabel[action](l)}</button>
-        <button type="button" className="live-secondary" onClick={onCancel}>{w.cancel(l)}</button>
+        <Button type="submit" variant="primary" aria-busy={busy || undefined} blocked={busy}>{busy ? w.saving(l) : actionLabel[action](l)}</Button>
+        <Button type="button" onClick={onCancel}>{w.cancel(l)}</Button>
       </div>
     </form>
   );
@@ -252,8 +254,8 @@ function Create({ l, api, revision, ctx, onDone, onCancel, onReload }: {
       <RoleEnds l={l} id="m01-create-end" value={end} onChange={(v) => { tried.current = attempt(); setEnd(v); }} own={ctx.own} clock={ctx.clock} settings={ctx.settings} error={field("m01-create-end") ?? ""} />
       <Reason l={l} value={reason} onChange={edit(setReason)} error={field("live-reason") ?? ""} />
       <div className="live-buttons">
-        <button type="submit" className="live-primary" aria-busy={busy || undefined} disabled={busy}>{busy ? w.creating(l) : w.create(l)}</button>
-        <button type="button" className="live-secondary" onClick={onCancel}>{w.cancel(l)}</button>
+        <Button type="submit" variant="primary" aria-busy={busy || undefined} blocked={busy}>{busy ? w.creating(l) : w.create(l)}</Button>
+        <Button type="button" onClick={onCancel}>{w.cancel(l)}</Button>
       </div>
     </form>
   );
@@ -302,7 +304,7 @@ function Pickup({ l, api, login, purpose, refId, expires, notice, onDone }: {
             <input id="live-link" className="live-link" readOnly dir="ltr" value={url} onFocus={(e) => e.currentTarget.select()} />
           </div>
           <div className="live-buttons">
-            <button type="button" className="live-primary" onClick={doCopy}>{w.copy(l)}</button>
+            <Button type="button" variant="primary" onClick={doCopy}>{w.copy(l)}</Button>
           </div>
           <p role="status" className="live-copy-state">{copy === "done" ? w.copied(l) : copy === "failed" ? w.copyFailed(l) : ""}</p>
           {expires && <p><At l={l} template={w.linkExpires(l, "{at}")} iso={expires} zone={false} /></p>}
@@ -313,12 +315,12 @@ function Pickup({ l, api, login, purpose, refId, expires, notice, onDone }: {
       {state === "retry" && (
         <div className="service-summary" role="alert">
           <p>{w.unavailable(l)}</p>
-          <button type="button" className="live-secondary" onClick={fetchLink}>{w.showLink(l)}</button>
+          <Button type="button" onClick={fetchLink}>{w.showLink(l)}</Button>
         </div>
       )}
       {state === "gone" && <p className="live-impact">{w.linkGone(l)}</p>}
       <div className="live-buttons">
-        <button type="button" className="live-secondary" onClick={() => { setUrl(""); onDone(); }}>{w.done(l)}</button>
+        <Button type="button" onClick={() => { setUrl(""); onDone(); }}>{w.done(l)}</Button>
       </div>
     </section>
   );
@@ -334,7 +336,7 @@ function Detail({ l, user, self, notice, onAction, serverTime, onJob }: {
         <h3>{title}</h3>
         <div className="live-group-actions">
           {actions.map((a) => (
-            <button key={a} type="button" className="live-secondary" data-action={a} onClick={() => onAction(a)}>{actionLabel[a](l)}</button>
+            <Button key={a} type="button" data-action={a} onClick={() => onAction(a)}>{actionLabel[a](l)}</Button>
           ))}
         </div>
         {notes.map((n) => <p key={n} className="live-note">{n}</p>)}
@@ -408,7 +410,7 @@ function UserCell({ l, u, view, selected, onOpen }: { l: Locale; u: UserRow; vie
         <bdi dir="ltr" className={u.login ? undefined : "live-mono"}>{u.login ? <Breakable text={u.login} /> : u.user_id}</bdi>
         <span className="visually-hidden">, {w.openDetails(l)}{u.user_id === selected ? " " + w.selected(l) : ""}</span>
       </button>
-      {u.user_id === selected && <span className="m01-tag" aria-hidden="true">{b.open(l)}</span>}
+      {u.user_id === selected && <span aria-hidden="true"><StatusBadge className="m01-tag">{b.open(l)}</StatusBadge></span>}
       {u.email && u.email !== u.login && <span className="live-sub"><bdi dir="ltr">{u.email}</bdi></span>}
       {u.state === "departed" && <span className="live-sub m01-departed">{fc.departedRow(l)}</span>}
       {view === "users" && <span className="live-sub m01-fold live-quiet"><SetupText l={l} u={u} /></span>}
@@ -917,9 +919,9 @@ export default function LiveUsers({ locale: l, view, session, onSignOut, onView,
               {wide && !panel && <p className="live-meta">{w.pick(l)}</p>}
             </div>
             <div className="live-tools">
-              <button id="m01-reload" type="button" className="live-secondary" onClick={() => refresh()}>{w.reload(l)}</button>
+              <Button id="m01-reload" type="button" onClick={() => refresh()}>{w.reload(l)}</Button>
               {view !== "membership" && !stranded && (
-                <button type="button" className="live-primary live-create" onClick={() => { setNotice(""); setMode({ kind: "create" }); }}>{w.create(l)}</button>
+                <Button type="button" variant="primary" className="live-create" onClick={() => { setNotice(""); setMode({ kind: "create" }); }}>{w.create(l)}</Button>
               )}
             </div>
           </div>
@@ -957,16 +959,16 @@ export default function LiveUsers({ locale: l, view, session, onSignOut, onView,
               <h2>{w.loadFailed(l)}</h2>
               <p>{failure.body}</p>
               {error instanceof AdminError && error.failure === "unauthenticated" ? (
-                <button type="button" className="live-secondary" onClick={onSignOut}>{w.signInAgain(l)}</button>
+                <Button type="button" onClick={onSignOut}>{w.signInAgain(l)}</Button>
               ) : (
-                <button type="button" className="live-secondary" onClick={() => refresh(true)}>{c.tryAgain(l)}</button>
+                <Button type="button" onClick={() => refresh(true)}>{c.tryAgain(l)}</Button>
               )}
             </section>
           )}
           {data && status === "ready" && users.length === 0 ? (
             <div className={"live-empty m01-empty" + (data.scan_stopped ? " m01-stop-empty" : "")}>
               <p>{empty}</p>
-              {filtered && !data.scan_stopped && <button type="button" className="service-button-link" onClick={clearAll}>{fc.clearAll(l)}</button>}
+              {filtered && !data.scan_stopped && <Button type="button" onClick={clearAll}>{fc.clearAll(l)}</Button>}
               {data.scan_stopped && paging_}
             </div>
           ) : users.length > 0 && status !== "error" && (
@@ -988,9 +990,9 @@ export default function LiveUsers({ locale: l, view, session, onSignOut, onView,
               <h2>{w.loadFailed(l)}</h2>
               <p>{diagnosticCopy.kept(l)}</p>
               {error instanceof AdminError && error.failure === "unauthenticated" ? (
-                <button type="button" className="live-secondary" onClick={onSignOut}>{w.signInAgain(l)}</button>
+                <Button type="button" onClick={onSignOut}>{w.signInAgain(l)}</Button>
               ) : (
-                <button type="button" className="live-secondary" onClick={() => void load()}>{c.tryAgain(l)}</button>
+                <Button type="button" onClick={() => void load()}>{c.tryAgain(l)}</Button>
               )}
             </section>
           )}

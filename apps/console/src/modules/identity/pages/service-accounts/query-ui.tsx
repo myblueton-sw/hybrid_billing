@@ -18,6 +18,7 @@ import type { FormField } from "./form-validation";
 import { cursorTrail, emptyLine, queryKey } from "./query-model";
 import { readIdentity, useScopedRead, type ReadState } from "./scoped-read";
 import type { Recovery } from "./recovery-context";
+import { Button } from "../../../../shared/controls/Button";
 
 export function usePanelHeading(target: string) {
   return useCallback(
@@ -80,13 +81,13 @@ export function ReadBoundary<T>({
           describe={describeRead}
         />
         <ErrorDiagnostics l={l} error={read.error} />
-        <button type="button" className="live-secondary" onClick={reload}>
+        <Button type="button" onClick={reload}>
           {w.reload(l)}
-        </button>
+        </Button>
         {restart && (
-          <button type="button" className="live-secondary" onClick={restart}>
+          <Button type="button" onClick={restart}>
             {t(l, "first")}
-          </button>
+          </Button>
         )}
       </>
     );
@@ -248,9 +249,8 @@ export function Picker<T extends { id: string }>({
             if (e.target.value.length <= 256) setQ(e.target.value);
           }}
         />
-        <button
+        <Button
           type="button"
-          className="live-secondary"
           onClick={() => {
             setApplied(q);
             setAfter("");
@@ -258,7 +258,7 @@ export function Picker<T extends { id: string }>({
           }}
         >
           {t(l, "search")}
-        </button>
+        </Button>
       </div>
       {value && <p className="live-note">{bdi(selected)}</p>}
       <ReadBoundary

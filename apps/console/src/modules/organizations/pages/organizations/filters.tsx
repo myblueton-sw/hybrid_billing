@@ -7,6 +7,7 @@ import chevron from "../../../../../../../packages/design-system/assets/icons/ch
 import { o } from "./live-copy";
 import { appliedKeys, label, relationKinds, validSearch, type Count, type FilterKey, type Filters } from "./live-model";
 import { ScanRange } from "../../../../shared/list/ListParts";
+import { Button } from "../../../../shared/controls/Button";
 
 export function entityName(entities: OrgParty[], id: string, l: Locale): string {
   const p = entities.find((e) => e.id === id);
@@ -45,7 +46,7 @@ export function SearchForm({ l, id, labelText, value, onSearch }: { l: Locale; i
       {error && <p className="service-field-error" id={id + "-error"}>{o.searchTooLong(l)}</p>}
       <div className="o01-search-row">
         <input id={id} type="search" dir="auto" maxLength={64} autoComplete="off" value={draft} aria-invalid={error || undefined} aria-describedby={error ? id + "-error" : undefined} onChange={(e) => setDraft(e.target.value)} />
-        <button type="submit" className="live-secondary">{o.searchButton(l)}</button>
+        <Button type="submit">{o.searchButton(l)}</Button>
       </div>
     </form>
   );
@@ -104,7 +105,7 @@ export function Chips({ l, view, filters, entities, onRemove, onClearAll }: {
           );
         })}
       </ul>
-      <button type="button" id="o01-clear-all" className="service-button-link" onClick={onClearAll}>{o.clearAll(l)}</button>
+      <Button type="button" id="o01-clear-all" onClick={onClearAll}>{o.clearAll(l)}</Button>
     </div>
   );
 }
@@ -182,7 +183,7 @@ export function MoreBar({ l, next, stopped, checked = 0, status, count, compact,
     return (
       <div className="o01-more" role="alert">
         <p>{o.nextFailed(l)}</p>
-        <button type="button" className="live-secondary o01-more-button" onClick={onMore}>{o.tryAgain(l)}</button>
+        <Button type="button" className="o01-more-button" onClick={onMore}>{o.tryAgain(l)}</Button>
       </div>
     );
   }
@@ -194,10 +195,10 @@ export function MoreBar({ l, next, stopped, checked = 0, status, count, compact,
         <>
           <p role="status"><SearchedThrough l={l} id={next} /></p>
           <ScanRange l={l} checked={checked} />
-          <button type="button" className="live-secondary o01-more-button" aria-disabled={busy || undefined} onClick={press}>{busy ? o.loadingMore(l) : o.continueSearching(l)}</button>
+          <Button type="button" className="o01-more-button" blocked={busy} onClick={press}>{busy ? o.loadingMore(l) : o.continueSearching(l)}</Button>
         </>
       ) : (
-        <button type="button" className="live-secondary o01-more-button" aria-disabled={busy || undefined} onClick={press}>{busy ? o.loadingMore(l) : o.loadMore(l)}</button>
+        <Button type="button" className="o01-more-button" blocked={busy} onClick={press}>{busy ? o.loadingMore(l) : o.loadMore(l)}</Button>
       )}
       {compact && <span className="live-meta o01-more-count">{count}</span>}
     </div>
@@ -208,7 +209,7 @@ export function FilteredEmpty({ l, date, onClear }: { l: Locale; date: string; o
   return (
     <div className="live-empty o01-filtered-empty">
       <p>{o.filteredEmpty(l, date)}</p>
-      <button type="button" className="service-button-link" onClick={onClear}>{o.clearAll(l)}</button>
+      <Button type="button" onClick={onClear}>{o.clearAll(l)}</Button>
     </div>
   );
 }

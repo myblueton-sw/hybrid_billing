@@ -14,6 +14,8 @@ import type { SetupScope } from "./scope";
 import { ChannelSteps, channelOffer, type StatementStore } from "./ChannelWrites";
 import type { Offer } from "./channel-flow";
 import type { ProtectedStore } from "./RuleWrites";
+import { Button } from "../../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../../shared/controls/StatusBadge";
 
 type Props = { l: Locale; session: Session; contract: string; scope: SetupScope; writes: ProtectedStore | undefined; statements: StatementStore | undefined; settled: number; onSignedOut: () => void };
 const idle = () => () => undefined;
@@ -33,7 +35,7 @@ export function Channels({ l, session, contract, scope, writes, statements, sett
  useEffect(() => { setChosen(undefined); }, [state.value]);
  const page = state.value;
  return <section className="o03-part" aria-labelledby="o03-part-title" aria-busy={state.loading || undefined}>
-  <div className="o03-docs-heading"><h3 id="o03-part-title" ref={heading} tabIndex={-1}>{partText(l, "channels")}</h3><button type="button" className="live-secondary" disabled={state.loading || sending} onClick={() => load()}>{text(l, "reload")}</button></div>
+  <div className="o03-docs-heading"><h3 id="o03-part-title" ref={heading} tabIndex={-1}>{partText(l, "channels")}</h3><Button type="button" blocked={state.loading || sending} onClick={() => load()}>{text(l, "reload")}</Button></div>
   <p>{c(l, "purpose")}</p>
   <PartFeedback l={l} state={state} />
   {page && <>
@@ -46,7 +48,7 @@ export function Channels({ l, session, contract, scope, writes, statements, sett
    </dl>
    {page.rows.length > 0 && <p className="live-sub">{c(l, "earliestNote")}</p>}
    {page.rows.length === 0 ? <p className="live-empty">{c(l, "empty")}</p> : <div className="live-table"><table className="o03-part-table"><thead><tr>{(["channel", "state", "people", "earliest", "action"] as const).map(key => <th key={key} scope="col">{c(l, key)}</th>)}</tr></thead><tbody>{page.rows.map(row => <ChannelRow key={row.channel} l={l} row={row} offer={writes && statements ? channelOffer(row, session.user) : "none"} blocked={blocked} onAccept={() => { setChosen(row); document.getElementById("o03-channel-steps")?.focus(); }} />)}</tbody></table></div>}
-   <div className="o03-docs-pages">{state.after && <button type="button" className="live-secondary" disabled={sending} onClick={() => load()}>{text(l, "first")}</button>}{page.next && <button type="button" className="live-secondary" disabled={sending} onClick={() => load(true)}>{text(l, "next")}</button>}</div>
+   <div className="o03-docs-pages">{state.after && <Button type="button" blocked={sending} onClick={() => load()}>{text(l, "first")}</Button>}{page.next && <Button type="button" blocked={sending} onClick={() => load(true)}>{text(l, "next")}</Button>}</div>
    {writes && statements && <ChannelSteps l={l} session={session} store={writes} statements={statements} page={page} row={chosen} onRowDone={() => setChosen(undefined)} onSettled={() => load()} />}
   </>}
  </section>;
@@ -57,13 +59,13 @@ function ChannelRow({ l, row: r, offer, blocked, onAccept }: { l: Locale; row: P
  return <tr>
   <td data-label={c(l, "channel")}>{c(l, r.subject_kind as ChannelWord)} · {c(l, r.kind as ChannelWord)}<details><summary>{text(l, "details")}</summary><p className="live-mono">{ltr(r.channel)}</p><p className="live-mono">{ltr(r.digest)}</p></details></td>
   <td data-label={c(l, "state")}>
-   <span className="o03-part-line"><span className="live-sub">{c(l, "recordedState")}</span><span className="o03-tag">{c(l, r.state as ChannelWord)}</span></span>
+   <span className="o03-part-line"><span className="live-sub">{c(l, "recordedState")}</span><StatusBadge className="o03-tag">{c(l, r.state as ChannelWord)}</StatusBadge></span>
    <span className="o03-part-line"><span className="live-sub">{c(l, "observed")}</span>{c(l, ("observed_" + r.observation) as ChannelWord)}</span>
    {r.pending_admitter && <span className="o03-part-line"><span className="live-sub">{c(l, "pinned")}</span>{ltr(r.pending_admitter)}</span>}
    {r.rules === "other" && <span className="live-sub">{c(l, "otherRules")}</span>}
   </td>
   <td data-label={c(l, "people")}>{line("registeredBy", r.registrar, "registeredAt", r.registered_at)}{line("acceptedBy", r.admitter, "acceptedAt", r.admitted_at)}{line("retiredBy", r.retired_by, "retiredAt", r.retired_at)}</td>
   <td data-label={c(l, "earliest")}>{r.request_not_before ? stamp(l, r.request_not_before) : c(l, "notStated")}</td>
-  <td data-label={c(l, "action")}>{offer === "offer" ? <button type="button" className="live-secondary" disabled={blocked} aria-describedby={blocked ? "o03-channel-blocked" : undefined} aria-label={c(l, "actAccept") + ": " + r.channel} onClick={onAccept}>{c(l, "actAcceptShort")}</button> : offer === "own" ? c(l, "ownChannel") : null}</td>
+  <td data-label={c(l, "action")}>{offer === "offer" ? <Button type="button" blocked={blocked} aria-describedby={blocked ? "o03-channel-blocked" : undefined} aria-label={c(l, "actAccept") + ": " + r.channel} onClick={onAccept}>{c(l, "actAcceptShort")}</Button> : offer === "own" ? c(l, "ownChannel") : null}</td>
  </tr>;
 }

@@ -13,6 +13,8 @@ import { CommandForm, RowNote, line, useOpen, type Blocker, type FieldErrors, ty
 import { HoldCommand, TextField } from "./LiveHoldForm";
 import { Strip } from "./LiveExpiry";
 import { Proposals } from "./LiveProposals";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 function releaseFields(l: Locale): Fields {
   return {
@@ -105,7 +107,7 @@ function Hold({ h, ...shared }: Shared & { h: HoldRow }) {
     <article className={"p04-hold" + (current ? " live-selected" : "")} id={h.id ? rowId("hold", h.id) : undefined} aria-labelledby={head} aria-current={current || undefined}>
       <div className="p04-head">
         <h3 id={head}>{h.id ? ltr(h.id) : k.unknown(l)}</h3>
-        <span className="p04-tag">{h.released === null ? k.unknown(l) : k.holdState(l, h.released ? "released" : "in_force")}</span>
+        <StatusBadge className="p04-tag">{h.released === null ? k.unknown(l) : k.holdState(l, h.released ? "released" : "in_force")}</StatusBadge>
       </div>
       <div className="p04-hold-grid">
         <dl className="p04-facts p04-hold-facts">
@@ -136,7 +138,7 @@ function Hold({ h, ...shared }: Shared & { h: HoldRow }) {
         />
         {usable && !open && !already && (
           <div className="live-buttons">
-            <button type="button" className="live-secondary p04-opener" aria-expanded={false} data-opener={mark("release")} onClick={() => toggle("release")}>{k.proposeRelease(l)}</button>
+            <Button type="button" className="p04-opener" aria-expanded={false} data-opener={mark("release")} onClick={() => toggle("release")}>{k.proposeRelease(l)}</Button>
           </div>
         )}
         {open && usable && (
@@ -177,7 +179,7 @@ function Tenant(shared: Shared) {
       <RowNote l={l} diagnostics={diagnostics(target)} kept={kept} blockers={target ? [] : [line("", k.narrow(l, "no_command"))]} focus={focusNote} />
       {usable && !open && (
         <>
-          <button type="button" className="live-secondary p04-opener" aria-expanded={false} data-opener={mark("tenant")} onClick={() => toggle("tenant")}>{k.placeWorkspaceHold(l)}</button>
+          <Button type="button" className="p04-opener" aria-expanded={false} data-opener={mark("tenant")} onClick={() => toggle("tenant")}>{k.placeWorkspaceHold(l)}</Button>
           <p className="p04-small live-quiet">{k.tenantNote(l)}</p>
           {pending && <p className="p04-small">{k.pendingAttempt(l)}</p>}
         </>
@@ -228,9 +230,9 @@ export function HoldsView(shared: Shared) {
             {older.more && (
               <div className="p04-held-more">
                 {failed && <p role="alert">{k.heldFailed(l)}</p>}
-                <button type="button" className="live-secondary p04-held-more-button" aria-disabled={older.status === "loading" || undefined} onClick={older.load}>
+                <Button type="button" className="p04-held-more-button" blocked={older.status === "loading"} onClick={older.load}>
                   {failed ? k.heldTryAgain(l) : older.status === "loading" ? k.heldLoading(l) : k.heldMore(l)}
-                </button>
+                </Button>
               </div>
             )}
           </section>

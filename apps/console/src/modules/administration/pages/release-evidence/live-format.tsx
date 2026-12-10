@@ -5,6 +5,7 @@ import type { Candidate, Person } from "../../../../service/release-evidence";
 import { commitPattern, digestPattern, timeKnown, type Absent, type Locator } from "./live-model";
 import { k } from "./live-copy";
 import { counted, fill, has, type Plural, type Words } from "./live-codes";
+import { Button } from "../../../../shared/controls/Button";
 
 const tags: Record<Locale, string> = { en: "en-US", ko: "ko-KR", ar: "ar" };
 
@@ -224,9 +225,9 @@ export function ListFoot({ l, kind, list, shown, total, copy }: { l: Locale; kin
       {(list.more || failed) && (
         <div className={"p05-req-more " + c + "-more"}>
           {failed && <p role="alert">{copy.failed(l)}</p>}
-          <button type="button" className={"live-secondary p05-req-more-button " + c + "-more-button"} aria-disabled={list.status === "loading" || undefined} onClick={() => { if (list.status !== "loading") list.onMore(); }}>
+          <Button type="button" className={"p05-req-more-button " + c + "-more-button"} blocked={list.status === "loading"} onClick={() => { if (list.status !== "loading") list.onMore(); }}>
             {failed ? k.reqTryAgain(l) : list.status === "loading" ? k.reqLoading(l) : copy.more(l)}
-          </button>
+          </Button>
         </div>
       )}
     </div>

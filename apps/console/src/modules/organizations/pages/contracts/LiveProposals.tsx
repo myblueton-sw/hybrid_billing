@@ -12,6 +12,7 @@ import { kp } from "./proposal-copy";
 import {
   decisionCommand, decisionsFor, eligibilityDiff, outOfDate, pendingProposals, proposalSequence, shortDigest, unreadableProposals, waitingOnViewer, type Decision, type ProposalKind,
 } from "./proposal-model";
+import { Button } from "../../../../shared/controls/Button";
 
 export function Proposals(shared: Shared & { parties: OrgParty[] }) {
   const { l, detail } = shared;
@@ -139,10 +140,10 @@ function ProposalItem({ p, ...shared }: Shared & { p: ContractProposal; parties:
           {choices.map((choice) => {
             const command = decisionCommand(p.kind as ProposalKind, choice);
             return (
-              <button key={choice} ref={(el) => { toggles.current[choice] = el; }} type="button" className={choice === "approve" ? "live-primary" : "live-secondary"} aria-expanded={open === choice} {...staleGuard(shared.stale)}
+              <Button key={choice} ref={(el) => { toggles.current[choice] = el; }} type="button" variant={choice === "approve" ? "primary" : "secondary"} aria-expanded={open === choice} {...staleGuard(shared.stale)}
                 onClick={() => setOpen(open === choice ? null : choice)}>
                 {kp.command(l, command)}
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -214,10 +215,10 @@ function DecisionForm({ p, decision, onClose, ...shared }: Shared & { p: Contrac
           aria-describedby={[field + "-hint", problem ? field + "-error" : ""].filter(Boolean).join(" ")} onChange={(e) => { setRationale(e.target.value); setProblem(""); }} />
       </div>
       <div className="live-buttons">
-        <button type="submit" className="live-primary" disabled={busy} {...staleGuard(shared.stale)}>
+        <Button type="submit" variant="primary" blocked={busy} {...staleGuard(shared.stale)}>
           {busy ? k.form.sending(l) : k.confirmVerb(l, kp.command(l, command))}
-        </button>
-        <button type="button" className="service-button-link" disabled={busy} onClick={() => onClose(false)}>{k.form.cancel(l)}</button>
+        </Button>
+        <Button type="button" blocked={busy} onClick={() => onClose(false)}>{k.form.cancel(l)}</Button>
       </div>
     </form>
   );

@@ -19,6 +19,7 @@ import { sendChained, type ChainedStep } from "./statement-chain";
 import { sampleLabel, statementError, statementText as st } from "./statements-copy";
 import { codeOf } from "./StepResults";
 import { stepText as t } from "./step-copy";
+import { Button } from "../../../../../shared/controls/Button";
 
 export type ChangeChoice = Readonly<{ row: ProtectedChange; mode: "verify" | "decide" }>;
 type Facts = readonly (readonly [string, ReactNode])[];
@@ -84,7 +85,7 @@ export function ChangeSteps({ l, session, store, statements, field, page, choice
  const keptRequest = reuseOf("change_instruction"), keptVerify = choice?.mode === "verify" ? reuseOf("change_verification", choice.row.change, choice.row.digest) : undefined;
  const kept = (entry: NonNullable<typeof keptRequest>) => <div className="o03-kept"><p>{st(l, "groupReuse")}</p><p className="o03-statement" dir="auto">{entry.intent.statement}</p><p className="live-sub">{st(l, "keptHint")}</p></div>;
  const radios = (name: string, key: string, values: readonly string[], label: (value: string) => string, extra: Readonly<Record<string, string>> = {}) => values.map(value => <label className="live-check" key={value}><input type="radio" name={name} checked={draft[key] === value} onChange={() => edit({ [key]: value, ...extra })} />{label(value)}</label>);
- const buttons = (invalid: boolean) => <div className="o03-docs-pages"><button type="submit" className="live-primary" disabled={blocked || invalid} aria-describedby={describe}>{t(l, "review")}</button><button type="button" className="live-secondary" onClick={close}>{t(l, "cancel")}</button></div>;
+ const buttons = (invalid: boolean) => <div className="o03-docs-pages"><Button type="submit" variant="primary" blocked={blocked || invalid} aria-describedby={describe}>{t(l, "review")}</Button><Button type="button" onClick={close}>{t(l, "cancel")}</Button></div>;
  const target = choice && <dl className="live-facts live-facts-grid">{rowFacts(choice.row).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
  return <div className="o03-part-sub o03-steps" aria-busy={busy || undefined}>
   <h4 id="o03-change-steps" ref={heading} tabIndex={-1}>{t(l, "actions")}</h4>
@@ -98,7 +99,7 @@ export function ChangeSteps({ l, session, store, statements, field, page, choice
    {prepared.chained && <><p><strong>{st(l, prepared.chained.reuse ? "oneRequest" : "twoRequests")}</strong></p><p><strong>{st(l, "noticeUsed")}</strong></p></>}
    {prepared.notices.map(key => <p key={key}><strong>{c(l, key)}</strong></p>)}
    <p className="live-sub">{t(l, "reviewNote")}</p>
-   <div className="o03-docs-pages"><button type="button" className="live-primary" disabled={blocked} aria-describedby={describe} onClick={() => void send()}>{c(l, prepared.action)}</button><button type="button" className="live-secondary" onClick={() => { setPrepared(undefined); heading.current?.focus(); }}>{t(l, "back")}</button></div>
+   <div className="o03-docs-pages"><Button type="button" variant="primary" blocked={blocked} aria-describedby={describe} onClick={() => void send()}>{c(l, prepared.action)}</Button><Button type="button" onClick={() => { setPrepared(undefined); heading.current?.focus(); }}>{t(l, "back")}</Button></div>
   </div> : choice?.mode === "verify" ? <form className="o03-setup-form" noValidate onSubmit={e => { e.preventDefault(); prepare(() => verifyStep(choice.row), "invalid_verify"); }}>
    <h5>{c(l, "actVerify")}</h5>{target}
    <fieldset><legend>{c(l, "fieldOutcome")}</legend>{radios("o03-change-outcome", "outcome", ["confirmed", "denied"], v => c(l, ("outcome_" + v) as ChangeWord))}</fieldset>
@@ -132,6 +133,6 @@ export function ChangeSteps({ l, session, store, statements, field, page, choice
     <p><strong>{st(l, "noticeUsed")}</strong></p>
    </>}
    {buttons(!loaded.value)}
-  </form> : <div className="o03-docs-pages"><button type="button" className="live-secondary" disabled={blocked} aria-describedby={describe} onClick={() => setForm("request")}>{c(l, "actRequest")}: {c(l, field)}</button></div>}
+  </form> : <div className="o03-docs-pages"><Button type="button" blocked={blocked} aria-describedby={describe} onClick={() => setForm("request")}>{c(l, "actRequest")}: {c(l, field)}</Button></div>}
  </div>;
 }

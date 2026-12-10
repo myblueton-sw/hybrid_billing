@@ -18,7 +18,8 @@ dialog.m02-confirm:lang(ko) :is(h2, h3, p, li, dd) {
   word-break: keep-all;
 }
 .remaining-security .m02-live h2 {
-  font-size: var(--text-20);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   font-weight: var(--weight-strong);
 }
 .remaining-security .m02-live h3 {
@@ -31,13 +32,13 @@ dialog.m02-confirm:lang(ko) :is(h2, h3, p, li, dd) {
 }
 .remaining-security .m02-conditions .m02-condition {
   padding-block: var(--space-16);
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
 }
 .remaining-security .m02-conditions .m02-condition:first-of-type {
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 .remaining-security .m02-toolbar {
   display: flex;
@@ -75,7 +76,7 @@ dialog.m02-confirm .m02-sum > div {
   grid-template-columns: minmax(140px, 40%) minmax(0, 1fr);
   gap: var(--space-4) var(--space-16);
   padding-block: var(--space-8);
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 @container (max-width: 420px) {
   .remaining-security .m02-facts > div,
@@ -163,7 +164,7 @@ dialog.m02-confirm .m02-wide dd .live-mono {
 .remaining-security aside.m02-detail {
   min-inline-size: 0;
   container-type: inline-size;
-  border-inline-start: 1px solid var(--border-row);
+  border-inline-start: 1px solid var(--border-divider);
   padding-inline-start: var(--space-32);
   position: sticky;
   inset-block-start: 16px;
@@ -211,13 +212,13 @@ dialog.m02-confirm .m02-wide dd .live-mono {
   block-size: auto;
   height: auto;
   color: var(--text-body);
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .remaining-security .m02-live table td,
 .remaining-security dialog.m02-confirm table td {
   padding: var(--space-12) var(--space-12) var(--space-12) 0;
   vertical-align: top;
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
   overflow-wrap: break-word;
   block-size: auto;
   height: auto;
@@ -230,7 +231,7 @@ dialog.m02-confirm .m02-wide dd .live-mono {
   word-break: keep-all;
 }
 .remaining-security .m02-table tr[aria-current="true"] td {
-  background: var(--surface-hover);
+  background: var(--surface-active);
 }
 .remaining-security .m02-open {
   background: none;
@@ -246,14 +247,7 @@ dialog.m02-confirm .m02-wide dd .live-mono {
   min-block-size: var(--control-h);
 }
 .remaining-security .m02-tag {
-  display: inline-block;
   margin-inline-start: var(--space-8);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--border-control);
-  font-size: var(--text-14);
-  line-height: var(--text-14-lh);
-  font-weight: var(--weight-strong);
-  color: var(--text-body);
 }
 @container (max-width: 719px) {
   .remaining-security .m02-table:not(.m02-reduced),
@@ -268,7 +262,7 @@ dialog.m02-confirm .m02-wide dd .live-mono {
     display: none;
   }
   .remaining-security .m02-table:not(.m02-reduced) tr {
-    border-block-start: 1px solid var(--border-row);
+    border-block-start: 1px solid var(--border-divider);
     padding-block: var(--space-8);
   }
   .remaining-security .m02-table:not(.m02-reduced) td {
@@ -296,10 +290,6 @@ dialog.m02-confirm .m02-wide dd .live-mono {
   justify-content: space-between;
   align-items: baseline;
   gap: var(--space-8) var(--space-16);
-}
-.remaining-security .m02-close,
-.remaining-security .m02-back {
-  min-block-size: var(--control-h);
 }
 .remaining-security .m02-state-line {
   display: flex;
@@ -331,7 +321,7 @@ dialog.m02-confirm .m02-wide dd .live-mono {
     display: none;
   }
   .remaining-security :is(.m02-findings, .m02-invalidation, .m02-compare-table table) tr {
-    border-block-start: 1px solid var(--border-row);
+    border-block-start: 1px solid var(--border-divider);
     padding-block: var(--space-8);
   }
   .remaining-security :is(.m02-findings, .m02-invalidation, .m02-compare-table table) td {
@@ -384,7 +374,7 @@ dialog.m02-confirm .m02-ids {
   margin: 0;
 }
 .remaining-security .m02-history li {
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
   padding-block: var(--space-12);
 }
 .remaining-security .m02-free {
@@ -459,14 +449,14 @@ dialog.m02-confirm .live-reason textarea {
 @container (min-width: 720px) {
   #content [data-remaining-screen] .remaining-security .m02-live .m02-table th,
   .remaining-security .m02-live .m02-table th {
-    background: var(--c-subtle);
+    background: var(--surface-muted);
     padding: var(--space-12) var(--space-16);
   }
   .remaining-security .m02-live .m02-table td {
     padding: var(--space-12) var(--space-16);
   }
   .remaining-security .m02-live .m02-table tbody tr:hover td {
-    background: var(--c-subtle);
+    background: var(--surface-muted);
   }
 }
 .remaining-security .m02-live .m02-filters .list-filters-title {
@@ -475,6 +465,6 @@ dialog.m02-confirm .live-reason textarea {
 }
 @container (min-width: 720px) {
   .remaining-security .m02-live .m02-table tbody tr[aria-current="true"]:hover td {
-    background: var(--surface-hover);
+    background: var(--surface-active);
   }
 }

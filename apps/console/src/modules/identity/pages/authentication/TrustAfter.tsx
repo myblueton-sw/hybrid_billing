@@ -5,6 +5,7 @@ import { ltr } from "./TrustChanges";
 import { Row } from "./TrustConfirmBody";
 import { ty } from "./trust-copy";
 import { rawEpochText as epochText } from "./trust-model";
+import { Button } from "../../../../shared/controls/Button";
 
 export function afterKind(out: Outcome): "activated" | "activation_unknown" | "unclear" {
   if (out.status === "completed" && out.state === "activated") return "activated";
@@ -43,7 +44,7 @@ export function AfterActivation({ l, out, onSignIn }: { l: Locale; out: Outcome;
           )}
         </dl>
       )}
-      <div className="live-buttons"><button type="button" className="live-primary" onClick={onSignIn}>{ty.signInAgain(l)}</button></div>
+      <div className="live-buttons"><Button type="button" variant="primary" onClick={onSignIn}>{ty.signInAgain(l)}</Button></div>
     </section>
   );
 }

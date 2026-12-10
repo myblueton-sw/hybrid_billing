@@ -12,6 +12,7 @@ import { ListPager } from "../../../../shared/list/ListParts";
 import { addressCursor } from "../access/address-model";
 import "./end.css";
 import "../../../../shared/list/list-pattern.css";
+import { Button } from "../../../../shared/controls/Button";
 
 export function operationFailure(error: unknown): "unavailable" | "unread" {
   return error instanceof AdminError && (error.code === "unsupported_command" || error.code === "operation_mismatch") ? "unavailable" : "unread";
@@ -67,9 +68,9 @@ function OperationRows({ l,api,op,generation,view,onEnd,locked,onSignedOut }: {
   useEffect(() => { load(); return () => { serial.current++; }; },[guard]);
   return <div className="mysec-operation-items" aria-busy={busy}>
     {busy && <p role="status">{e.reading(l)}</p>}
-    {failure !== null && <div role="alert"><p>{failure instanceof AdminError && failure.code === "revision_conflict" ? sq.expired(l) : m.loadFailed(l)}</p><button type="button" className="live-secondary" onClick={() => load()}>{sq.first(l)}</button></div>}
+    {failure !== null && <div role="alert"><p>{failure instanceof AdminError && failure.code === "revision_conflict" ? sq.expired(l) : m.loadFailed(l)}</p><Button type="button" onClick={() => load()}>{sq.first(l)}</Button></div>}
     {page && <><p className="live-meta">{sq.shown(l,page.rows.length)} · {sq.viewCount(l,page.count)}</p>
-      <ul className="mysec-result-rows">{page.rows.map(row => view === "results" ? <ResultRow key={row.handle} l={l} row={row as SelfEndRow} /> : <li key={row.handle}><bdi dir="ltr" className="live-mono">{row.handle}</bdi> · <time dateTime={row.signed_in}>{whenSeconds(l,row.signed_in)}</time>{" "}<button type="button" className="live-secondary" disabled={locked} onClick={() => onEnd(row.handle)}>{m.end(l)}</button></li>)}</ul>
+      <ul className="mysec-result-rows">{page.rows.map(row => view === "results" ? <ResultRow key={row.handle} l={l} row={row as SelfEndRow} /> : <li key={row.handle}><bdi dir="ltr" className="live-mono">{row.handle}</bdi> · <time dateTime={row.signed_in}>{whenSeconds(l,row.signed_in)}</time>{" "}<Button type="button" blocked={locked} onClick={() => onEnd(row.handle)}>{m.end(l)}</Button></li>)}</ul>
       <ListPager l={l} title={view === "results" ? sq.results(l) : sq.notIncluded(l)} first={!after} hasNext={!!page.next} rows={page.rows.length} previousUnavailable={trail.length === 0}
         onFirst={() => load()} onPrevious={() => load(trail[trail.length-1],trail.slice(0,-1))} onNext={() => load(page.next,[...trail,after].slice(-32))} /></>}
   </div>;
@@ -87,8 +88,8 @@ function OperationCard({ l,api,op,generation,onEnd,locked,onSignedOut,idPrefix =
     {op.cleanup && <p>{e.equation(l,op.ended_count!,op.cleanup.done,op.cleanup.already_ended,op.cleanup.pending,op.cleanup.failed)}</p>}
     {op.generation_changed === true && <p>{e.changedOnly(l)}</p>}
     {op.not_included_count !== null && op.not_included_count > 0 && <p>{sq.excluded(l,op.not_included_count)}</p>}
-    <div className="live-buttons"><button type="button" className="live-secondary" aria-expanded={open && view === "results"} onClick={() => { setView("results");setOpen(current => view !== "results" || !current); }}>{sq.results(l)}</button>
-      {op.kind === "others" && op.not_included_count !== null && op.not_included_count > 0 && <button type="button" className="live-secondary" aria-expanded={open && view === "not_included"} onClick={() => { setView("not_included");setOpen(current => view !== "not_included" || !current); }}>{sq.notIncluded(l)}</button>}</div>
+    <div className="live-buttons"><Button type="button" aria-expanded={open && view === "results"} onClick={() => { setView("results");setOpen(current => view !== "results" || !current); }}>{sq.results(l)}</Button>
+      {op.kind === "others" && op.not_included_count !== null && op.not_included_count > 0 && <Button type="button" aria-expanded={open && view === "not_included"} onClick={() => { setView("not_included");setOpen(current => view !== "not_included" || !current); }}>{sq.notIncluded(l)}</Button>}</div>
     {open && op.state !== "unconfirmed" && <OperationRows l={l} api={api} op={op} generation={generation} view={view} onEnd={onEnd} locked={locked} onSignedOut={onSignedOut} />}
     {open && op.state === "unconfirmed" && <p role="status">{sq.resultsUnconfirmed(l)}</p>}
   </section></li>;
@@ -153,8 +154,8 @@ export default function SessionOperations({ l,api,refreshKey,onEnd,locked,onSign
     return () => clearTimeout(timer);
   },[page,busy,after,failure]);
   return <section className="mysec-ends" aria-labelledby="mysec-ends-title" aria-busy={busy}>
-    <div className="live-toolbar"><div><h3 id="mysec-ends-title" tabIndex={-1} ref={title}>{e.endsTitle(l)}</h3>{page && <><p className="live-meta">{sq.totalOps(l,page.accepted_count)}</p><p className="mysec-checked">{e.checkedAt(l,whenSeconds(l,page.reference_at))}</p></>}</div><button type="button" className="live-secondary" aria-disabled={busy || undefined} onClick={() => { if (!busy) goTo("",[],false); }}>{e.checkAgain(l)}</button></div>
-    {busy && <p role="status">{e.reading(l)}</p>}{failure !== null && <div role="alert"><p>{failure instanceof AdminError && failure.code === "revision_conflict" ? sq.expired(l) : m.loadFailed(l)}</p><button type="button" className="live-secondary" onClick={() => goTo("",[])}>{sq.first(l)}</button></div>}
+    <div className="live-toolbar"><div><h3 id="mysec-ends-title" tabIndex={-1} ref={title}>{e.endsTitle(l)}</h3>{page && <><p className="live-meta">{sq.totalOps(l,page.accepted_count)}</p><p className="mysec-checked">{e.checkedAt(l,whenSeconds(l,page.reference_at))}</p></>}</div><Button type="button" blocked={busy} onClick={() => { if (!busy) goTo("",[],false); }}>{e.checkAgain(l)}</Button></div>
+    {busy && <p role="status">{e.reading(l)}</p>}{failure !== null && <div role="alert"><p>{failure instanceof AdminError && failure.code === "revision_conflict" ? sq.expired(l) : m.loadFailed(l)}</p><Button type="button" onClick={() => goTo("",[])}>{sq.first(l)}</Button></div>}
     {stopped && page && <p role="status">{e.stillRunning(l,whenSeconds(l,page.reference_at))}</p>}
     {page && <><ol className="mysec-ops">{page.rows.map(op => <OperationCard key={op.operation} l={l} api={api} op={op} generation={page.generation} onEnd={onEnd} locked={locked} onSignedOut={onSignedOut} />)}</ol>
       <ListPager l={l} title={e.endsTitle(l)} first={!after} hasNext={!!page.next} rows={page.rows.length} 
@@ -182,7 +183,7 @@ export function ReferencedOperation({ l,api,reference,onEnd,locked,onSignedOut }
   useEffect(() => { if (value) title.current?.focus(); },[value]);
   return <section className="mysec-referenced-operation" aria-labelledby="mysec-referenced-title"><h3 id="mysec-referenced-title" tabIndex={-1} ref={title}>{sq.viewOperation(l)}</h3>
     {!value && <p role="status">{e.reading(l)}</p>}{value?.failed && <p role={value.failed === "unconfirmed" ? "status" : "alert"}>{value.failed === "unconfirmed" ? sq.operationUnconfirmed(l) : value.failed === "unread" ? sq.operationUnread(l) : sq.operationUnavailable(l)}</p>}
-    <button type="button" className="live-secondary" disabled={!value} onClick={() => setReload(n => n+1)}>{e.checkAgain(l)}</button>
+    <Button type="button" blocked={!value} onClick={() => setReload(n => n+1)}>{e.checkAgain(l)}</Button>
     {value?.op && <ol className="mysec-ops"><OperationCard idPrefix="mysec-referenced-op" l={l} api={api} op={value.op} generation={JSON.stringify([value.op.state,value.op.cleanup])} onEnd={onEnd} locked={locked} onSignedOut={onSignedOut} /></ol>}
   </section>;
 }

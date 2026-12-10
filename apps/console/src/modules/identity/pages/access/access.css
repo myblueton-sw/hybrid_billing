@@ -2,7 +2,7 @@
   display: grid;
   gap: var(--space-8);
   padding-block: var(--space-12);
-  border-block: 1px solid var(--border-row);
+  border-block: 1px solid var(--border-divider);
   margin-block: 0 var(--space-16);
 }
 .remaining-security .access-records {
@@ -16,7 +16,7 @@
   display: grid;
   gap: var(--space-4);
   padding-block: var(--space-16);
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .remaining-security .access-record h3 {
   overflow-wrap: anywhere;
@@ -80,7 +80,7 @@
 .remaining-security .live-access td {
   overflow-wrap: anywhere;
 }
-.remaining-security .access-actions .live-secondary {
+.remaining-security .access-actions .button {
   white-space: normal;
   max-inline-size: 100%;
   text-align: start;
@@ -94,9 +94,6 @@
 .remaining-security .access-id {
   overflow-wrap: normal;
   word-break: normal;
-}
-.remaining-security .live-primary.access-paused:disabled {
-  cursor: not-allowed;
 }
 @media (min-width: 768px) {
   .remaining-security .live-access .live-revoke {
@@ -249,7 +246,7 @@
   .remaining-security .access-permissions td.acc-validity > .live-sub {
     display: none;
   }
-  .remaining-security .access-permissions .acc-action .live-secondary {
+  .remaining-security .access-permissions .acc-action .button {
     inline-size: auto;
   }
 }
@@ -329,7 +326,7 @@
   font-weight: var(--weight-strong);
 }
 .remaining-security .person-id {
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-mono-14);
   color: var(--text-muted);
 }
@@ -358,9 +355,6 @@
 }
 .remaining-security .person-search input::-webkit-search-cancel-button {
   appearance: none;
-}
-.remaining-security .person-search-button {
-  min-block-size: var(--control-h);
 }
 .remaining-security .person-status {
   margin-block: var(--space-8) var(--space-4);
@@ -397,7 +391,7 @@
   color: inherit;
 }
 .remaining-security .person-result:hover {
-  background: var(--c-subtle);
+  background: var(--surface-muted);
 }
 .remaining-security .person-result[aria-current="true"] .person-login {
   font-weight: var(--weight-strong);

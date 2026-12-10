@@ -18,6 +18,8 @@ import "../../../identity/pages/users/live.css";
 import "./live.css";
 import { Denied } from "../../../../shared/state-view/SignedOut";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 type Props = {
   locale: Locale;
@@ -193,7 +195,7 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
       <div className="o03-live" data-layout="containers">
         <div className="live-error" role="alert">
           <h2>{k.sessionEnded(l)}</h2>
-          <button type="button" className="live-secondary" onClick={() => { forget(); onSignOut(); }}>{k.signInAgain(l)}</button>
+          <Button type="button" onClick={() => { forget(); onSignOut(); }}>{k.signInAgain(l)}</Button>
         </div>
       </div>
     );
@@ -224,7 +226,7 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
       {page && rows.length === 0 && !page.next && activeFilters(filters) > 0 && (
         <p className="live-empty">
           {k.emptyFiltered(l)}{" "}
-          <button type="button" className="service-button-link" onClick={() => onParams({ state: null, settlement: null, path: null, buyer: null })}>{k.clearFilters(l)}</button>
+          <Button type="button" onClick={() => onParams({ state: null, settlement: null, path: null, buyer: null })}>{k.clearFilters(l)}</Button>
         </p>
       )}
       {shown.length > 0 && (split ? <Rail l={l} rows={shown} parties={parties} selected={selectedId} onSelect={select} /> : <Table l={l} rows={shown} parties={parties} on={page?.on ?? ""} selected={selectedId} onSelect={select} />)}
@@ -232,12 +234,12 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
         <div className="o03-more">
           {page.scan_stopped && <ScanRange l={l} checked={page.scan_budget} />}
           {paging === "failed" && <p role="alert">{k.moreFailed(l)}</p>}
-          <button type="button" className="live-secondary o03-more-button" aria-disabled={paging === "more" || busy || undefined} onClick={() => void loadMore()}>
+          <Button type="button" className="o03-more-button" blocked={paging === "more" || busy} onClick={() => void loadMore()}>
             {paging === "more" ? k.loadingMore(l) : paging === "failed" ? k.tryAgain(l) : page.scan_stopped ? k.continueSearching(l) : k.showMore(l)}
-          </button>
+          </Button>
         </div>
       )}
-      {split && <button type="button" className="service-button-link o03-show-all" onClick={close}>{k.showAll(l)}</button>}
+      {split && <Button type="button" className="o03-show-all" onClick={close}>{k.showAll(l)}</Button>}
     </div>
   );
 
@@ -250,7 +252,7 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
           <div><dt>{k.revision(l)}</dt><dd>{page ? ltr(page.revision) : "—"}</dd></div>
           <div><dt>{k.contractsCount(l)}</dt><dd>{page && total ? (total.exact ? total.n : k.atLeast(l, total.n)) : "—"}</dd></div>
         </dl>
-        <button type="button" className="live-secondary o03-reload" onClick={() => void reloadAll()}>{k.reload(l)}</button>
+        <Button type="button" className="o03-reload" onClick={() => void reloadAll()}>{k.reload(l)}</Button>
       </div>
       <p className="live-note-rule o03-impact-note"><strong>{k.impactLead(l)}</strong> {impactKnown ? k.impactBody(l) : k.impactUnknown(l)}</p>
       {notice && <div id="o03-notice" className="service-status" tabIndex={-1} role="status"><p>{notice}</p></div>}
@@ -259,7 +261,7 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
           <h2>{failureText(l, loadError).title}</h2>
           {failureText(l, loadError).body && <p>{failureText(l, loadError).body}</p>}
           {page && <p>{diagnosticCopy.kept(l)}</p>}
-          <button type="button" className="live-secondary" onClick={() => void load()}>{sc.tryAgain(l)}</button>
+          <Button type="button" onClick={() => void load()}>{sc.tryAgain(l)}</Button>
         </div>
       )}
       <p className="visually-hidden" role="status">{placeNote}</p>
@@ -272,16 +274,16 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
             {detail === "missing" || (page && !selected && !detail && !detailError && !detailPending) ? (
               <div className="live-note-rule" role="status">
                 <p>{k.notFound(l)}</p>
-                <button type="button" className="service-button-link" onClick={close}>{k.showAll(l)}</button>
+                <Button type="button" onClick={close}>{k.showAll(l)}</Button>
               </div>
             ) : detailError && !detail ? (
               <div className="live-error" role="alert">
                 <h2>{failureText(l, detailError).title}</h2>
-                <button type="button" className="live-secondary" onClick={() => void loadDetail()}>{sc.tryAgain(l)}</button>
+                <Button type="button" onClick={() => void loadDetail()}>{sc.tryAgain(l)}</Button>
               </div>
             ) : detail && detail.contract.id === selectedId ? (
               <>
-              {detailError != null && <div className="live-error o03-detail-kept" role="alert" id="o03-detail-stale"><h2>{failureText(l, detailError).title}</h2><p>{diagnosticCopy.kept(l)}</p><button type="button" className="live-secondary" onClick={() => void loadDetail()}>{sc.tryAgain(l)}</button></div>}
+              {detailError != null && <div className="live-error o03-detail-kept" role="alert" id="o03-detail-stale"><h2>{failureText(l, detailError).title}</h2><p>{diagnosticCopy.kept(l)}</p><Button type="button" onClick={() => void loadDetail()}>{sc.tryAgain(l)}</Button></div>}
               <Detail
                 key={selectedId}
                 l={l} view={view} detail={detail} stale={detailError != null} parties={parties} api={api} session={session} params={params} period={period}
@@ -340,7 +342,7 @@ function FilterPanel({ l, filters, rows, buyers: listed, parties, wide, rail, on
         {select("o03-f-settlement", k.finalSettlement(l), filters.settlement, settlements.map((s) => [s, k.settlement(l, s)]), "settlement")}
         {select("o03-f-path", k.colPath(l), filters.path, paths.map((s) => [s, k.path(l, s)]), "path")}
         {select("o03-f-buyer", k.colBuyer(l), filters.buyer, buyers.map((b) => [b, nameOf(b, parties)]), "buyer")}
-        {n > 0 && <button type="button" className="service-button-link" onClick={() => onParams({ state: null, settlement: null, path: null, buyer: null })}>{k.clearFilters(l)}</button>}
+        {n > 0 && <Button type="button" onClick={() => onParams({ state: null, settlement: null, path: null, buyer: null })}>{k.clearFilters(l)}</Button>}
       </div>
     </details>
   );
@@ -354,7 +356,7 @@ function Rail({ l, rows, parties, selected, onSelect }: { l: Locale; rows: Contr
           <button type="button" className="o03-item" aria-current={r.id === selected || undefined} onClick={() => onSelect(r.id)}>
             <span className="o03-item-name"><bdi>{r.name || r.id}</bdi></span>
             <span className="o03-item-line">
-              <span className="visually-hidden">{k.contractState(l)}: </span><span className="o03-tag">{k.state(l, r.state)}</span>{" "}
+              <span className="visually-hidden">{k.contractState(l)}: </span><StatusBadge className="o03-tag">{k.state(l, r.state)}</StatusBadge>{" "}
               <span className="visually-hidden">{k.finalSettlement(l)}: </span><Settlement l={l} value={r.settlement} />
             </span>
             <span className="o03-item-line live-quiet"><bdi>{nameOf(r.buyer, parties)}</bdi>{r.open_gaps === null ? " · " + k.colGaps(l) + ": " + k.unknown(l) : r.open_gaps > 0 ? " · " + k.colGaps(l) + ": " + r.open_gaps : ""}</span>
@@ -395,7 +397,7 @@ function Table({ l, rows, parties, on, selected, onSelect }: {
                 {r.start ? <Dated text={k.since(l, "\u0000")} at={day(l, r.start)} /> : k.notRecorded(l)}
                 <span className="live-sub">{r.end ? <Dated text={k.until(l, "\u0000")} at={day(l, r.end)} /> : k.noEnd(l)}</span>
               </td>
-              <td data-label={k.colStateOn(l, day(l, on))}><span className="o03-tag">{k.state(l, r.state)}</span></td>
+              <td data-label={k.colStateOn(l, day(l, on))}><StatusBadge className="o03-tag">{k.state(l, r.state)}</StatusBadge></td>
               <td data-label={k.colSettlement(l)}><Settlement l={l} value={r.settlement} /></td>
               <td data-label={k.colGaps(l)} className="o03-num">{r.open_gaps === null ? k.unknown(l) : r.open_gaps === 0 ? k.none(l) : r.open_gaps}</td>
             </tr>

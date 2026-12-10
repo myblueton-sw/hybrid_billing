@@ -17,6 +17,7 @@ import { Facts, bdi } from "./query-ui";
 import type { Recovery } from "./recovery-context";
 import type { IntentKind } from "./command-intents";
 import type { StepUpState } from "../../../../service/service-query-types";
+import { Button } from "../../../../shared/controls/Button";
 
 export function usePresent() {
   const active = useRef(false);
@@ -86,13 +87,12 @@ export function IntentNotice({
       {entry.phase !== "sending" && (
         <>
           <p>{t(l, "discardNote")}</p>
-          <button
+          <Button
             type="button"
-            className="live-secondary"
             onClick={() => recovery.commands.discard(kind)}
           >
             {t(l, "discard")}
-          </button>
+          </Button>
         </>
       )}
     </section>
@@ -146,19 +146,18 @@ export function Reauthenticate({
         <CommandFailure l={l} error={error} outcome="confirmation" />
       )}
       {state === "reauthentication_required" && (
-        <button
+        <Button
           type="button"
-          className="live-secondary"
-          disabled={busy || !service?.stepUp}
+          blocked={busy || !service?.stepUp}
           onClick={run}
         >
           {t(l, "reauth")}
-        </button>
+        </Button>
       )}
       {state !== "reauthentication_required" && (
-        <button type="button" className="live-secondary" onClick={refresh}>
+        <Button type="button" onClick={refresh}>
           {w.reload(l)}
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -183,9 +182,8 @@ export function RetainedCommands({
           <div key={kind}>
             <IntentNotice l={l} recovery={recovery} kind={kind} />
             {entry.phase === "unknown" && (
-              <button
+              <Button
                 type="button"
-                className="live-secondary"
                 onClick={() =>
                   recovery.commands.submit(
                     kind,
@@ -204,7 +202,7 @@ export function RetainedCommands({
                 }
               >
                 {c.tryAgain(l)}
-              </button>
+              </Button>
             )}
           </div>
         ) : null;

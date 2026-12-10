@@ -10,6 +10,7 @@ import { coverageGap, fromFor, historyState, noteLines, showSizeLimit } from "./
 import { sq } from "./query-copy";
 import { useScopedRead } from "./scoped-read";
 import "./history.css";
+import { Button } from "../../../../shared/controls/Button";
 
 const tags: Record<Locale, string> = { en: "en-US", ko: "ko-KR", ar: "ar" };
 const ltr = (s: string) => <bdi dir="ltr">{s}</bdi>;
@@ -188,7 +189,7 @@ function HistoryContent({ l, api, self, reloadKey, say, onSignedOut }: HistoryPr
         {heading}
         <div className="service-summary mysec-hist-failed" tabIndex={-1}>
           <p>{hc.loadError(l)} {hc.requestRef(l)} <span className="live-mono">{ltr(failed)}</span></p>
-          <button type="button" className="live-secondary" onClick={() => loadFirst(period, "retry")}>{c.tryAgain(l)}</button>
+          <Button type="button" onClick={() => loadFirst(period, "retry")}>{c.tryAgain(l)}</Button>
         </div>
       </section>
     );
@@ -248,18 +249,18 @@ function HistoryContent({ l, api, self, reloadKey, say, onSignedOut }: HistoryPr
       )}
       {!tableLoading && (
         <div className="mysec-hist-more">
-          <button type="button" className="live-secondary" disabled={more === "busy" || before === undefined} onClick={() => loadPage(undefined, [])}>{sq.first(l)}</button>
-          <button type="button" className="live-secondary" disabled={more === "busy" || trail.length === 0} onClick={previous}>{sq.previous(l)}</button>
+          <Button type="button" blocked={more === "busy" || before === undefined} onClick={() => loadPage(undefined, [])}>{sq.first(l)}</Button>
+          <Button type="button" blocked={more === "busy" || trail.length === 0} onClick={previous}>{sq.previous(l)}</Button>
           {more === "failed" && (
             <div className="service-summary mysec-hist-more-failed" tabIndex={-1}>
               <p>{hc.loadError(l)} {hc.requestRef(l)} <span className="live-mono">{ltr(moreRef)}</span></p>
-              <button type="button" className="live-secondary" onClick={() => { const pending = retryPage.current; if (pending) loadPage(pending.target, pending.parents); }}>{c.tryAgain(l)}</button>
+              <Button type="button" onClick={() => { const pending = retryPage.current; if (pending) loadPage(pending.target, pending.parents); }}>{c.tryAgain(l)}</Button>
             </div>
           )}
           {next !== null && more !== "failed" && (
-            <button type="button" className="live-secondary mysec-hist-more-btn" aria-busy={more === "busy" || undefined} disabled={more === "busy"} onClick={showMore}>
+            <Button type="button" className="mysec-hist-more-btn" aria-busy={more === "busy" || undefined} blocked={more === "busy"} onClick={showMore}>
               {more === "busy" ? hc.loadingMore(l) : sq.next(l)}
-            </button>
+            </Button>
           )}
           {ended && <p className="mysec-hist-end mysec-hist-muted" tabIndex={-1}>{hc.endLine(l)}</p>}
         </div>

@@ -17,6 +17,7 @@ import LiveSessions from "./LiveSessions";
 import { useScopedRead, type ScopedValue } from "./scoped-read";
 import "../users/live.css";
 import "../../screen-ui/console-stack.css";
+import { Button } from "../../../../shared/controls/Button";
 
 type Mode = { kind: "list" } | { kind: "password" };
 
@@ -126,7 +127,7 @@ function PasswordForm({ l, api, page, stepping, hadWrong, pending, onWrong, onDo
           <h3 id="mysec-changed" tabIndex={-1} ref={result}>{m.changedTitle(l)}</h3>
           <p>{m.changedBody(l)}</p>
         </div>
-        <div className="live-buttons"><button type="button" className="live-secondary" onClick={() => { setChanged(false); if (stepping) onCancel(); }}>{m.done(l)}</button></div>
+        <div className="live-buttons"><Button type="button" onClick={() => { setChanged(false); if (stepping) onCancel(); }}>{m.done(l)}</Button></div>
       </section>
     );
   }
@@ -143,8 +144,8 @@ function PasswordForm({ l, api, page, stepping, hadWrong, pending, onWrong, onDo
       <SecretField l={l} id="mysec-confirm" label={c.confirmPassword(l)} autoComplete="new-password" error={field("mysec-confirm")} field={confirm} />
       <p className="live-note">{m.attemptsNote(l)}</p>
       <div className="live-buttons">
-        <button type="submit" className="live-primary" aria-busy={busy || undefined} disabled={busy}>{busy ? w.saving(l) : m.changeTitle(l)}</button>
-        <button type="button" className="live-secondary" onClick={() => { clear(); setProblems([]); setServer([]); setFailure(""); onCancel(); }}>{w.cancel(l)}</button>
+        <Button type="submit" variant="primary" aria-busy={busy || undefined} blocked={busy}>{busy ? w.saving(l) : m.changeTitle(l)}</Button>
+        <Button type="button" onClick={() => { clear(); setProblems([]); setServer([]); setFailure(""); onCancel(); }}>{w.cancel(l)}</Button>
       </div>
     </form>
   );
@@ -168,7 +169,7 @@ function Unavailable({ title, body, extra, action }: { title: string; body: stri
         <h2 id="mysec-unavailable">{title}</h2>
         <p>{body}</p>
         {extra && <p>{extra}</p>}
-        <button type="button" className="live-secondary" onClick={action.go}>{action.label}</button>
+        <Button type="button" onClick={action.go}>{action.label}</Button>
       </section>
     </div>
   );
@@ -205,13 +206,13 @@ export default function LiveMySecurity({ locale: l, view, session, onSignOut, on
   },[api,guard,identityScope]);
   useEffect(() => { setPage(null);setStatus("loading");if (view !== "recovery" && view !== "notifications") load();},[guard,view]);
   useEffect(() => { setMode({ kind:"list" });setNotice("");if (!pending.current) setFormKey(key => key+1); },[view,l]);
-  if (signedOut) return <div className="live-users"><section className="live-unavailable"><h2>{m.signedOutTitle(l)}</h2><p>{signedOut === "locked" ? m.lockedOutBody(l) : m.signedOutBody(l)}</p><button type="button" className="live-primary" autoFocus onClick={onSignOut}>{w.signInAgain(l)}</button></section></div>;
+  if (signedOut) return <div className="live-users"><section className="live-unavailable"><h2>{m.signedOutTitle(l)}</h2><p>{signedOut === "locked" ? m.lockedOutBody(l) : m.signedOutBody(l)}</p><Button type="button" variant="primary" autoFocus onClick={onSignOut}>{w.signInAgain(l)}</Button></section></div>;
   if (view === "recovery") return <Unavailable title={m.recoveryTitle(l)} body={m.recoveryBody(l)} extra={m.recoveryForgot(l)} action={{ label:m.goAccount(l),go:() => onView("account") }} />;
   if (view === "notifications") return <Unavailable title={m.notifTitle(l)} body={m.notifBody(l)} action={{ label:m.goSessions(l),go:() => onView("sessions") }} />;
   const say = (text: string) => { if (guard.token.active) setNotice(text); };
   const announcer = <p role="status" aria-live="polite" className="visually-hidden">{notice}</p>;
-  const toolbar = (id: string,title: string,meta: ReactNode,tools?: ReactNode) => <div className="live-toolbar"><div className="live-heading"><h2 id={id} tabIndex={-1}>{title}</h2>{meta}{page && <p className="live-meta">{w.loadedAt(l,when(l,page.now))}</p>}</div><div className="live-tools">{tools}<button type="button" className="live-secondary" onClick={load}>{w.reload(l)}</button></div></div>;
-  const loadState = <>{status === "loading" && !page && <p role="status">{m.loading(l)}</p>}{status === "error" && <section className="live-error" role="alert"><h2>{m.loadFailed(l)}</h2><p>{m.loadRetry(l)}</p>{page && <p className="m05-kept">{diagnosticCopy.kept(l)}</p>}<button type="button" className="live-secondary" onClick={load}>{c.tryAgain(l)}</button></section>}</>;
+  const toolbar = (id: string,title: string,meta: ReactNode,tools?: ReactNode) => <div className="live-toolbar"><div className="live-heading"><h2 id={id} tabIndex={-1}>{title}</h2>{meta}{page && <p className="live-meta">{w.loadedAt(l,when(l,page.now))}</p>}</div><div className="live-tools">{tools}<Button type="button" onClick={load}>{w.reload(l)}</Button></div></div>;
+  const loadState = <>{status === "loading" && !page && <p role="status">{m.loading(l)}</p>}{status === "error" && <section className="live-error" role="alert"><h2>{m.loadFailed(l)}</h2><p>{m.loadRetry(l)}</p>{page && <p className="m05-kept">{diagnosticCopy.kept(l)}</p>}<Button type="button" onClick={load}>{c.tryAgain(l)}</Button></section>}</>;
   const prelaunch = (text: string) => <div className="live-note-rule"><p><strong>{m.prelaunch(l)}</strong> {text}</p></div>;
   if (view === "account") {
     return (
@@ -253,7 +254,7 @@ export default function LiveMySecurity({ locale: l, view, session, onSignOut, on
           <div className="live-list live-sections">
             <section aria-labelledby="mysec-methods-title">
               {toolbar("mysec-methods-title", m.methodsTitle(l), null,
-                !wide && page && <button type="button" className="live-primary mysec-password-open" onClick={() => setMode({ kind: "password" })}>{m.changeTitle(l)}</button>)}
+                !wide && page && <Button type="button" variant="primary" className="mysec-password-open" onClick={() => setMode({ kind: "password" })}>{m.changeTitle(l)}</Button>)}
               {loadState}
               {page && (
                 <>

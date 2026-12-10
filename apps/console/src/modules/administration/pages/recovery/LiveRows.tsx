@@ -4,6 +4,7 @@ import { useMoreRows, type MoreRows } from "../../../../shared/more-rows";
 import type { Locale } from "../../../../shared/types";
 import { k } from "./live-copy";
 import type { Shared } from "./LiveCommand";
+import { Button } from "../../../../shared/controls/Button";
 
 export function useRows<T>(shared: Shared, installation: string, list: RecoveryList, first: T[] | null, next: string | null, of: (r: Record<string, unknown>) => T, idOf: (row: T) => string): MoreRows<T> {
   return useMoreRows<T>(shared.page.revision + "\u0000" + installation + "\u0000" + list, first, installation ? next : null, (after) => shared.api.recoveryRows(installation, list, after, of), idOf, (e) => {
@@ -27,9 +28,9 @@ export function RowsFoot<T>({ l, kind, rows, total, moves, more }: { l: Locale; 
       {(rows.more || failed) && (
         <div className={"p03-lock-more " + c + "-more"}>
           {failed && <p role="alert">{k.rowsFailed(l)}</p>}
-          <button type="button" className={"live-secondary p03-lock-more-button " + c + "-more-button"} aria-disabled={rows.status === "loading" || undefined} onClick={() => { if (rows.status !== "loading") rows.load(); }}>
+          <Button type="button" className={"p03-lock-more-button " + c + "-more-button"} blocked={rows.status === "loading"} onClick={() => { if (rows.status !== "loading") rows.load(); }}>
             {failed ? k.lockTryAgain(l) : rows.status === "loading" ? k.lockLoading(l) : more}
-          </button>
+          </Button>
         </div>
       )}
     </div>

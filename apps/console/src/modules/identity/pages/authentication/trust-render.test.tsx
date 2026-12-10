@@ -72,7 +72,7 @@ test("a blocked validation names the blocked checks in plain words", () => {
   assert.match(out, /1 check blocked/);
   assert.match(out, /No administrator who can sign in under the proposed rules holds: activate/);
   assert.match(out, /recovery_unverified/);
-  assert.equal((out.match(/class="live-primary"/g) ?? []).length, 1);
+  assert.equal((out.match(/data-variant="primary"/g) ?? []).length, 1);
   assert.match(out, /data-action="validate"/);
 });
 
@@ -170,7 +170,7 @@ test("the after-activation view trusts only a completed activated answer", () =>
     const out = view({ ...odd, job_id: "", fields: { epoch: "2" } });
     assert.match(out, /data-after="unclear"/, JSON.stringify(odd));
     assert.match(out, /did not confirm whether the change was activated\. Sign in again/);
-    assert.match(out, /<button type="button" class="live-primary">Sign in again<\/button>/);
+    assert.match(out, /<button type="button" class="button" data-variant="primary">Sign in again<\/button>/);
     assert.doesNotMatch(out, /0\.2|Activated</);
   }
   const partial = view({ status: "completed", state: "activated", job_id: "", fields: {} });

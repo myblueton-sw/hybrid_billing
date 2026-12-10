@@ -16,6 +16,8 @@ import { BasisFacts, BasisLine } from "./Matching";
 import { setting } from "./period-model";
 import { Denied } from "../../../../shared/state-view/SignedOut";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 export function ReasonCode({ l, code }: { l: Locale; code: string }) {
   const known = b.reasonCode(l, code);
@@ -118,15 +120,15 @@ function Detail({ l, api, opened, revision, wide, onClose, onReload, onMore, mor
       <div className="m01-detail-head">
         <h2 id="m01-job-title" tabIndex={-1} ref={heading}>{b.bulkN(l, number(job.id))}</h2>
         {job.effect && <p className="live-sub">{job.effect === "suspend_user" ? b.suspendUser(l) : b.suspendMembership(l)}</p>}
-        {wide && <button type="button" className="live-secondary" onClick={onClose}>{b.close(l)}</button>}
+        {wide && <Button type="button" onClick={onClose}>{b.close(l)}</Button>}
       </div>
       {job.state === "prepared" ? (
         <>
           {job.selection !== "filter" && <BasisFacts l={l} job={job} days={days} />}
           <PreviewBody l={l} api={api} prepared={{ detail: opened.detail, targets: opened.targets }} onMore={onMore} moreFailed={moreFailed} days={days} />
           <div className="live-buttons">
-            {owner && <button type="button" className="live-primary m01-continue" onClick={() => setConfirming(true)}>{b.continue(l)}</button>}
-            {owner && <button type="button" className="live-secondary" onClick={() => void discard()}>{b.discard(l)}</button>}
+            {owner && <Button type="button" variant="primary" className="m01-continue" onClick={() => setConfirming(true)}>{b.continue(l)}</Button>}
+            {owner && <Button type="button" onClick={() => void discard()}>{b.discard(l)}</Button>}
           </div>
           {discardFailed && <p className="live-meta" role="alert">{b.discardFailed(l)}</p>}
           {!owner && <p className="live-meta m01-not-owner">{b.notOwner(l)}</p>}
@@ -137,7 +139,7 @@ function Detail({ l, api, opened, revision, wide, onClose, onReload, onMore, mor
         <>
           <BasisFacts l={l} job={job} days={days} />
           <StateLine l={l} job={job} />
-          {owner && <button type="button" className="live-secondary" onClick={() => void discard()}>{b.discardDraft(l)}</button>}
+          {owner && <Button type="button" onClick={() => void discard()}>{b.discardDraft(l)}</Button>}
           {discardFailed && <p className="live-meta" role="alert">{b.discardFailed(l)}</p>}
         </>
       ) : job.state !== "executed" ? (
@@ -173,7 +175,7 @@ function Detail({ l, api, opened, revision, wide, onClose, onReload, onMore, mor
             </div>
             <ol className="m01-items-list">{opened.items.rows.map((item) => <Item key={item.user_id + item.outcome} l={l} item={item} />)}</ol>
             <p className="live-meta">{b.showing(l, opened.items.rows.length, opened.items.total)}</p>
-            {opened.items.next && <button type="button" className="live-secondary" onClick={onMore}>{b.morePeople(l)}</button>}
+            {opened.items.next && <Button type="button" onClick={onMore}>{b.morePeople(l)}</Button>}
             {moreFailed && <p className="live-meta" role="alert">{b.moreFailed(l)}</p>}
           </section>
           <details className="m01-expert">
@@ -207,7 +209,7 @@ export function JobTable({ l, jobs, open, onOpen, days }: { l: Locale; jobs: Bul
               <td role="cell" data-label={b.colJob(l)}>
                 <span className="m01-opener">
                   <button type="button" className="m01-open" data-job={j.id} aria-current={j.id === open ? "true" : undefined} onClick={() => onOpen(j.id)}>{b.bulkN(l, number(j.id))}</button>
-                  {j.id === open && <span className="m01-tag" aria-hidden="true">{b.open(l)}</span>}
+                  {j.id === open && <span aria-hidden="true"><StatusBadge className="m01-tag">{b.open(l)}</StatusBadge></span>}
                 </span>
                 {j.effect && <span className="live-sub m01-line">{j.effect === "suspend_user" ? b.suspendUser(l) : b.suspendMembership(l)}</span>}
                 {j.origin === "ledger_replay" && <span className="live-sub m01-line">{b.fromEarlier(l)}</span>}
@@ -297,7 +299,7 @@ export default function RevocationJobs({ l, api, wide, initial, self, revision, 
     }
   };
   if (error instanceof AdminError && error.failure === "unauthenticated") {
-    return <section className="live-error" role="alert"><p>{w.ended(l)}</p><button type="button" className="live-secondary" onClick={onSignOut}>{w.signInAgain(l)}</button></section>;
+    return <section className="live-error" role="alert"><p>{w.ended(l)}</p><Button type="button" onClick={onSignOut}>{w.signInAgain(l)}</Button></section>;
   }
   if (error instanceof AdminError && error.failure === "denied") {
     return <Denied l={l} target={screenLocal(l, screenTitles.M01)} error={error} onRecheck={() => void load()} />;
@@ -317,10 +319,10 @@ export default function RevocationJobs({ l, api, wide, initial, self, revision, 
           <h2 id="m01-jobs-title">{b.jobs(l)}</h2>
           {at && <p className="live-meta">{fill(w.loadedAt(l, "{at}"), <bdi className="m01-part">{serverStamp(l, at.toISOString())}</bdi>)}</p>}
         </div>
-        <div className="live-tools"><button type="button" className="live-secondary" onClick={load}>{w.reload(l)}</button></div>
+        <div className="live-tools"><Button type="button" onClick={load}>{w.reload(l)}</Button></div>
       </div>
       {page?.started_at && <p className="m01-note">{fill(b.notKept(l), <bdi className="m01-part">{serverStamp(l, page.started_at) ?? page.started_at}</bdi>)}</p>}
-      {error !== null && <section className="live-error" role="alert"><h2>{w.loadFailed(l)}</h2><p>{failureText(l, error).body}</p>{page && <p className="m01-jobs-kept">{diagnosticCopy.kept(l)}</p>}<button type="button" className="live-secondary" onClick={load}>{c.tryAgain(l)}</button></section>}
+      {error !== null && <section className="live-error" role="alert"><h2>{w.loadFailed(l)}</h2><p>{failureText(l, error).body}</p>{page && <p className="m01-jobs-kept">{diagnosticCopy.kept(l)}</p>}<Button type="button" onClick={load}>{c.tryAgain(l)}</Button></section>}
       {!page && error === null && <p role="status" className="live-meta">{w.loading(l)}</p>}
       {page && open && !opened && error === null && <p role="status" className="live-meta m01-job-loading">{w.loading(l)}</p>}
       {page && (
@@ -346,7 +348,7 @@ export default function RevocationJobs({ l, api, wide, initial, self, revision, 
                     <JobTable l={l} jobs={groupsOf.ended} open={open} days={days} onOpen={(id) => void openJob(id)} />
                   </details>
                 )}
-                {page.next && <><p className="live-meta">{b.loadedJobs(l, page.jobs.length)}</p><button type="button" className="live-secondary" onClick={() => void moreJobs()}>{b.moreJobs(l)}</button></>}
+                {page.next && <><p className="live-meta">{b.loadedJobs(l, page.jobs.length)}</p><Button type="button" onClick={() => void moreJobs()}>{b.moreJobs(l)}</Button></>}
               </div>
               {detail && <aside className="m01-job" tabIndex={0} aria-labelledby="m01-job-title">{detail}</aside>}
             </>

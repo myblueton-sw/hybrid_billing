@@ -15,6 +15,7 @@ import type { Shared } from "./form-frame";
 import { PartyList, ProfileList } from "./Lists";
 import { accountSuggestions, approvalsHref, canAddProfile, canAttribute, customerReads, planHref, type FormKind, type Suggestion } from "./model";
 import { useSend } from "./send";
+import { Button } from "../../../../shared/controls/Button";
 
 export type Choices = { status: "loading" | "ready" | "error"; revision: string; parties: OrgParty[] };
 export type Suggestions = { status: "loading" | "ready" | "failed"; rows: Suggestion[] };
@@ -101,7 +102,7 @@ export function CustomerSetup({ l, choices, parties, profiles, suggestions, shar
       {choices.status === "error" && (
         <div className="live-error cust-choices-state" role="alert">
           <p>{k.choicesFailed(l)}</p>
-          <button type="button" className="live-secondary" onClick={onRetryChoices}>{o.tryAgain(l)}</button>
+          <Button type="button" onClick={onRetryChoices}>{o.tryAgain(l)}</Button>
         </div>
       )}
       <Section id="cust-step-1" title={k.partiesTitle(l)} lead={k.partiesLead(l)} list={<PartyList l={l} pager={parties} parties={known} />} status={status("party")}

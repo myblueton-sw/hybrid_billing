@@ -11,6 +11,8 @@ import {
 } from "./live-model";
 import { Code, InstallNow, ModeImpact, Prose, Template, fsi, href, ltr, stamp } from "./live-format";
 import { CommandForm, RowNote, line, useOpen, type Blocker, type Shared } from "./LiveCommand";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 export function SummaryText({ l, p }: { l: Locale; p: RecoveryProposal }) {
   const s = summaryOf(p);
@@ -95,7 +97,7 @@ function Row({ p, ...shared }: Shared & { p: RecoveryProposal }) {
       <div className="p03-meta">
         <p className="p03-num p03-strong">{k.proposalN(l, n)}</p>
         <p className="p03-muted"><Code l={l} value={p.kind} say={k.proposalKind} /></p>
-        <p><span className="p03-tag"><Code l={l} value={p.state} say={k.proposalState} /></span></p>
+        <p><StatusBadge className="p03-tag"><Code l={l} value={p.state} say={k.proposalState} /></StatusBadge></p>
         <p className="p03-small">{k.proposedBy(l, actor(p.proposer_login, p.proposer) || k.unknown(l))}</p>
         <p className="p03-small live-quiet">{k.created(l, stamp(l, p.created_at))}</p>
       </div>
@@ -128,10 +130,10 @@ function Row({ p, ...shared }: Shared & { p: RecoveryProposal }) {
             {(approveUsable || withdrawUsable) && !open && (
               <div className="live-buttons">
                 {approveUsable && (
-                  <button type="button" className="live-primary" aria-expanded={false} data-opener={mark("recovery.approve")} onClick={() => toggle("recovery.approve")}>{k.approve(l)}</button>
+                  <Button type="button" variant="primary" aria-expanded={false} data-opener={mark("recovery.approve")} onClick={() => toggle("recovery.approve")}>{k.approve(l)}</Button>
                 )}
                 {withdrawUsable && (
-                  <button type="button" className="live-secondary" aria-expanded={false} data-opener={mark("recovery.withdraw")} onClick={() => toggle("recovery.withdraw")}>{k.withdraw(l)}</button>
+                  <Button type="button" aria-expanded={false} data-opener={mark("recovery.withdraw")} onClick={() => toggle("recovery.withdraw")}>{k.withdraw(l)}</Button>
                 )}
               </div>
             )}

@@ -15,7 +15,7 @@
 .p07-form input[type=file] { inline-size:100%; max-inline-size:100%; }
 .p07-modes { margin:0; padding:0; border:0; }
 .ops-screen .p07-live .p07-modes label, .ops-screen .p07-live .p07-check { display:flex; flex-direction:row; gap:var(--space-12); align-items:flex-start; min-block-size:var(--control-h); }
-.ops-screen .p07-live .p07-modes input, .ops-screen .p07-live .p07-check input { inline-size:20px; max-inline-size:20px; block-size:20px; min-block-size:20px; padding:0; flex:none; margin-block-start:var(--space-4); accent-color:var(--hb-ink); }
+.ops-screen .p07-live .p07-modes input, .ops-screen .p07-live .p07-check input { inline-size:20px; max-inline-size:20px; block-size:20px; min-block-size:20px; padding:0; flex:none; margin-block-start:var(--space-4); accent-color:var(--text-body); }
 .p07-errors { border:1px solid var(--border-input); padding:var(--space-16) var(--space-16); }
 @media(max-width:639px) { .p07-facts > div { grid-template-columns:minmax(0,1fr); } }
 
@@ -23,7 +23,7 @@
 
 .ops-screen .p07-live .p07-form p { margin:0; }
 .ops-screen .p07-live .p07-form .ops-actions { margin-block-start:0; }
-.p07-errors:focus { outline:var(--hb-focus-w) solid var(--focus-ring); outline-offset: var(--focus-offset); }
+.p07-errors:focus { outline:var(--focus-ring-width) solid var(--focus-ring); outline-offset: var(--focus-offset); }
 .p07-trust { margin-block-start:var(--space-48); padding-block-start:var(--space-32); border-block-start:1px solid var(--border-divider); }
 .p07-trust-panel { margin-block-start:var(--space-24); }
 .p07-lookup { display:flex; flex-wrap:wrap; align-items:flex-end; gap:var(--space-12); margin-block:var(--space-24); }

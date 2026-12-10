@@ -28,6 +28,7 @@ import "../../../../shared/domain-screen-ui/work/screen.css";
 import "../../../identity/pages/users/live.css";
 import "../../console-stack.css";
 import "./live.css";
+import { Button } from "../../../../shared/controls/Button";
 
 type Props = {
   locale: Locale;
@@ -208,7 +209,7 @@ export default function LiveRetention({ locale: l, view: rawView, params, sessio
           <h2>{k.sessionEnded(l)}</h2>
           {loadError != null && <ErrorDiagnostics l={l} error={loadError} />}
           <CommandDiagnostics l={l} detail={terminalDetail ?? detail} />
-          <button type="button" className="live-secondary" onClick={() => { forget(); onSignOut(); }}>{k.signInAgain(l)}</button>
+          <Button type="button" onClick={() => { forget(); onSignOut(); }}>{k.signInAgain(l)}</Button>
         </div>
       </div>
     );
@@ -241,7 +242,7 @@ export default function LiveRetention({ locale: l, view: rawView, params, sessio
           <div><dt>{k.revision(l)}</dt><dd>{page ? <Known l={l} value={page.revision} /> : "—"}</dd></div>
           <div><dt>{k.now(l)}</dt><dd>{page ? <Stamp l={l} at={page.now} /> : "—"}</dd></div>
         </dl>
-        <button type="button" className="live-secondary p04-reload" onClick={() => refresh()}>{k.reload(l)}</button>
+        <Button type="button" className="p04-reload" onClick={() => refresh()}>{k.reload(l)}</Button>
       </div>
       <p className="live-note-rule p04-statement"><strong>{k.statementLead(l)}</strong> {k.statement(l)}</p>
       <p className="p04-note">{k.valuesNote(l)}</p>
@@ -252,7 +253,7 @@ export default function LiveRetention({ locale: l, view: rawView, params, sessio
           <h2>{diagnosticCopy.load(l, "retention")}</h2>
           {failure && <p>{failure}</p>}
           {loadError != null && <ErrorDiagnostics l={l} error={loadError} />}
-          <button type="button" className="live-secondary" onClick={() => refresh(true)}>{sc.tryAgain(l)}</button>
+          <Button type="button" onClick={() => refresh(true)}>{sc.tryAgain(l)}</Button>
         </div>
       )}
       {status === "error" && page && <p id="p04-stale" className="live-note-rule p04-readonly" role="status">{diagnosticCopy.stale(l)}</p>}
@@ -261,7 +262,7 @@ export default function LiveRetention({ locale: l, view: rawView, params, sessio
           {gone.map((g) => (
             <div key={g.command + g.target} className="live-note-rule">
               <p>{k.vanished(l)} {ltr(isProposalCommand(g.command) && g.context.proposal ? "#" + g.context.proposal : g.target)}</p>
-              <button type="button" className="live-secondary" onClick={() => { drop(g.command, g.target); setTick((x) => x + 1); }}>{k.dismissNotice(l)}</button>
+              <Button type="button" onClick={() => { drop(g.command, g.target); setTick((x) => x + 1); }}>{k.dismissNotice(l)}</Button>
             </div>
           ))}
         </div>

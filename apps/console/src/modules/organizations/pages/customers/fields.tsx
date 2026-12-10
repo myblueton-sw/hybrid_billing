@@ -3,6 +3,7 @@ import type { Locale } from "../../../../shared/types";
 import type { OrgParty } from "../../../../service/admin";
 import { c as sc } from "../../../../service/copy";
 import { k } from "./copy";
+import { Button } from "../../../../shared/controls/Button";
 
 export type FieldProps = { l: Locale; id: string; label: string; hint?: string; error?: string };
 
@@ -82,7 +83,7 @@ export function Choices<T extends string>({ l, id, legend, value, options, error
 export function Submit({ busy, idle, working }: { busy: boolean; idle: string; working: string }): ReactNode {
   return (
     <div className="live-buttons">
-      <button type="submit" className="live-primary" aria-disabled={busy || undefined} aria-busy={busy || undefined}>{busy ? working : idle}</button>
+      <Button type="submit" variant="primary" blocked={busy} busy={busy}>{busy ? working : idle}</Button>
     </div>
   );
 }

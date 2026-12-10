@@ -17,6 +17,7 @@ import { qcopy } from "../service-accounts/query-copy";
 import { ListFailure, Paging, Reference, addressCursor, addressSize, useCursorReset, usePagedList, type AddressChange } from "./paged";
 import { SettingsDisclosure } from "./Settings";
 import { breakable, withWho } from "./who";
+import { Button } from "../../../../shared/controls/Button";
 
 export type Decision = "approve" | "reject" | "withdraw";
 
@@ -94,8 +95,8 @@ export function DecidePanel({ l, api, revision, request, action, onDone, onCance
       )}
       <Reason l={l} value={reason} onChange={(x) => { tried.current = attempt(); setReason(x); }} error={problem} />
       <div className="live-buttons">
-        <button type="submit" className="live-primary" aria-busy={busy || undefined} disabled={busy}>{busy ? w.saving(l) : title}</button>
-        <button type="button" className="live-secondary" onClick={onCancel}>{w.cancel(l)}</button>
+        <Button type="submit" variant="primary" aria-busy={busy || undefined} blocked={busy}>{busy ? w.saving(l) : title}</Button>
+        <Button type="button" onClick={onCancel}>{w.cancel(l)}</Button>
       </div>
     </form>
   );
@@ -135,9 +136,9 @@ function Rows({ l, rows, selected, onAct }: { l: Locale; rows: ListedRequest[]; 
                 </td>
                 {onAct && (
                   <td role="cell"><div className="access-actions">
-                    {r.can_approve && <button type="button" className="live-secondary" data-act="approve" onClick={() => onAct("approve", r)}>{q.approve(l)}</button>}
-                    {r.can_reject && <button type="button" className="live-secondary" data-act="reject" onClick={() => onAct("reject", r)}>{q.reject(l)}</button>}
-                    {r.can_withdraw && <button type="button" className="live-secondary" data-act="withdraw" onClick={() => onAct("withdraw", r)}>{q.withdraw(l)}</button>}
+                    {r.can_approve && <Button type="button" data-act="approve" onClick={() => onAct("approve", r)}>{q.approve(l)}</Button>}
+                    {r.can_reject && <Button type="button" data-act="reject" onClick={() => onAct("reject", r)}>{q.reject(l)}</Button>}
+                    {r.can_withdraw && <Button type="button" data-act="withdraw" onClick={() => onAct("withdraw", r)}>{q.withdraw(l)}</Button>}
                   </div></td>
                 )}
               </tr>

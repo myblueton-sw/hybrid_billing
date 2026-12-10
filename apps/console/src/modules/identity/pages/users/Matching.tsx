@@ -14,6 +14,7 @@ import { m } from "./match-copy";
 import { confirmable, countNote, countView, emptyFilter, fixedOfFields, keepsOwn, refusalCause, storedFilters, type Fixed, type RefusalCause } from "./match-model";
 import { At, fill, Stamp } from "./Stamp";
 import "./match.css";
+import { Button } from "../../../../shared/controls/Button";
 
 export function fillAll(template: string, parts: Record<string, ReactNode>): ReactNode {
   const tokens = Object.keys(parts);
@@ -123,16 +124,16 @@ export function FixedBar({ l, f, filters, days, number, error, onPrepare, onDisc
         <>
           <p className="m01-selnote" id="m01-remove-hint">{m.removeHint(l)}</p>
           <div className="m01-selactions">
-            <button type="button" className="live-secondary m01-remove-send" aria-describedby="m01-remove-hint" aria-disabled={removal.selected === 0 || removal.busy || undefined}
-              onClick={() => { if (removal.selected > 0 && !removal.busy) removal.onRemove(); }}>{removal.busy ? m.removing(l) : removal.selected === 0 ? m.removeNone(l) : m.removeSelected(l, removal.selected)}</button>
-            <button type="button" className="live-secondary m01-remove-cancel" aria-disabled={removal.busy || undefined} onClick={() => { if (!removal.busy) removal.onCancel(); }}>{m.removeCancel(l)}</button>
+            <Button type="button" className="m01-remove-send" aria-describedby="m01-remove-hint" blocked={removal.selected === 0 || removal.busy}
+              onClick={() => { if (removal.selected > 0 && !removal.busy) removal.onRemove(); }}>{removal.busy ? m.removing(l) : removal.selected === 0 ? m.removeNone(l) : m.removeSelected(l, removal.selected)}</Button>
+            <Button type="button" className="m01-remove-cancel" blocked={removal.busy} onClick={() => { if (!removal.busy) removal.onCancel(); }}>{m.removeCancel(l)}</Button>
           </div>
         </>
       ) : (
         <div className="m01-selactions">
-          <button type="button" className="live-secondary m01-prepare" onClick={onPrepare}>{b.prepare(l)}</button>
-          {removal && <button type="button" className="live-secondary m01-remove-open" onClick={removal.onStart}>{m.removeMode(l)}</button>}
-          <button type="button" className="live-secondary m01-discard-list" onClick={onDiscard}>{m.discardList(l)}</button>
+          <Button type="button" className="m01-prepare" onClick={onPrepare}>{b.prepare(l)}</Button>
+          {removal && <Button type="button" className="m01-remove-open" onClick={removal.onStart}>{m.removeMode(l)}</Button>}
+          <Button type="button" className="m01-discard-list" onClick={onDiscard}>{m.discardList(l)}</Button>
         </div>
       )}
       {removal?.note && <p className="m01-selnote m01-removal-note">{removal.note}</p>}
@@ -210,8 +211,8 @@ export function MatchAction({ l, api, query, filters, picked, pendingLimit, relo
   };
   const label = appliedKeys(filters).length > 0 ? m.selectMatching(l) : m.selectAll(l);
   const escape = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); close(); } };
-  const cancel = <button type="button" className="live-secondary" onClick={close}>{w.cancel(l)}</button>;
-  const closeButton = <button type="button" className="live-secondary" onClick={close}>{b.close(l)}</button>;
+  const cancel = <Button type="button" onClick={close}>{w.cancel(l)}</Button>;
+  const closeButton = <Button type="button" onClick={close}>{b.close(l)}</Button>;
   let body: ReactNode = null;
   if (region.kind === "counting") {
     body = <><p>{m.counting(l)}</p><div className="m01-match-actions">{cancel}</div></>;
@@ -221,7 +222,7 @@ export function MatchAction({ l, api, query, filters, picked, pendingLimit, relo
       <div role="alert">
         <p className="live-strong">{text.title}</p>
         <p>{text.body}</p>
-        <div className="m01-match-actions"><button type="button" className="live-secondary" onClick={() => void count()}>{copy.tryAgain(l)}</button>{cancel}</div>
+        <div className="m01-match-actions"><Button type="button" onClick={() => void count()}>{copy.tryAgain(l)}</Button>{cancel}</div>
       </div>
     );
   } else if (region.kind === "counted" || region.kind === "fixing") {
@@ -236,8 +237,8 @@ export function MatchAction({ l, api, query, filters, picked, pendingLimit, relo
           <p className="live-meta">{v === "exact" ? <At l={l} template={m.countedAt(l)} iso={c.server_time} date={false} zone={false} /> : m.lowerBound(l, c.scan_budget, c.count, c.limit)}</p>
           {picked > 0 && <p className="live-strong" id="m01-replace">{m.replaceConfirm(l, picked)}</p>}
           <div className="m01-match-actions">
-            <button type="button" className="live-secondary m01-match-confirm" aria-describedby={picked > 0 ? "m01-replace" : undefined} aria-disabled={fixing || undefined}
-              onClick={() => { if (!fixing) void fix(c); }}>{fixing ? m.selecting(l) : v === "exact" ? m.selectCounted(l, c.count) : m.selectAtLeast(l, c.count)}</button>
+            <Button type="button" className="m01-match-confirm" aria-describedby={picked > 0 ? "m01-replace" : undefined} blocked={fixing}
+              onClick={() => { if (!fixing) void fix(c); }}>{fixing ? m.selecting(l) : v === "exact" ? m.selectCounted(l, c.count) : m.selectAtLeast(l, c.count)}</Button>
             {!fixing && cancel}
           </div>
         </>
@@ -251,7 +252,7 @@ export function MatchAction({ l, api, query, filters, picked, pendingLimit, relo
         <p>{text}</p>
         <p className="live-strong">{b.nothingRevoked(l)}</p>
         <div className="m01-match-actions">
-          {(region.cause === "openDraft" || region.cause === "pending") && <button type="button" className="service-button-link m01-link" onClick={onJobs}>{b.openJobs(l)}</button>}
+          {(region.cause === "openDraft" || region.cause === "pending") && <Button type="button" className="m01-link" onClick={onJobs}>{b.openJobs(l)}</Button>}
           {closeButton}
         </div>
       </div>
@@ -259,7 +260,7 @@ export function MatchAction({ l, api, query, filters, picked, pendingLimit, relo
   }
   return (
     <>
-      <button type="button" ref={trigger} className="live-secondary m01-match-open" aria-expanded={region.kind !== "closed"} aria-controls={region.kind !== "closed" ? "m01-match" : undefined} onClick={toggle}>{label}</button>
+      <Button type="button" ref={trigger} className="m01-match-open" aria-expanded={region.kind !== "closed"} aria-controls={region.kind !== "closed" ? "m01-match" : undefined} onClick={toggle}>{label}</Button>
       {region.kind !== "closed" && <div id="m01-match" className="m01-match" data-state={region.kind} onKeyDown={escape}>{body}</div>}
     </>
   );

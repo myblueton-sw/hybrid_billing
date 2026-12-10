@@ -17,7 +17,7 @@
   align-items: flex-end;
   padding-block-end: var(--space-16);
   margin-block-end: var(--space-24);
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .p03-scope-facts {
   display: flex;
@@ -116,34 +116,20 @@
 .p03-live .p03-strong-cell {
   font-weight: var(--weight-strong);
 }
-.p03-tag {
-  display: inline-block;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--border-control);
-  font-size: var(--text-14);
-  line-height: var(--text-14-lh);
-  font-weight: var(--weight-strong);
-  color: var(--text-body);
-  white-space: nowrap;
-  vertical-align: baseline;
-}
 .p03-live td .p03-tag {
-  display: inline;
   white-space: normal;
   max-inline-size: 100%;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
 }
 .p03-section {
   margin-block-start: var(--space-32);
   padding-block-start: var(--space-24);
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 .p03-install {
   padding-block: var(--space-24);
 }
 .p03-install + .p03-install {
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 .p03-live .p03-lead + .p03-install,
 .p03-live .p03-readonly + .p03-install {
@@ -270,7 +256,7 @@
 }
 .p03-effect-list li {
   padding-block: var(--space-4);
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
   overflow-wrap: anywhere;
 }
 .p03-row-note:focus {
@@ -354,7 +340,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-8);
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
   padding-block: var(--space-16);
 }
 .p03-meta p {
@@ -425,7 +411,7 @@
 .p03-c44 { inline-size: 44%; }
 .p03-c46 { inline-size: 46%; }
 .p03-live .live-table tbody.p03-group {
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 .p03-live .live-table tbody.p03-group > tr,
 .p03-live .live-table tbody.p03-group > tr > td {
@@ -437,7 +423,7 @@
 .p03-live .live-table tbody.live-selected,
 .p03-live .p03-list > .live-selected,
 .p03-live .p03-install.live-selected {
-  background: var(--surface-hover);
+  background: var(--surface-active);
 }
 .p03-live .live-table tr,
 .p03-live .live-table td {
@@ -544,7 +530,6 @@
 }
 .p03-live .p03-lock-more .p03-lock-more-button {
   inline-size: auto;
-  min-block-size: var(--control-h);
 }
 .p03-live .p03-rows-foot {
   margin-block: var(--space-16) var(--space-24);

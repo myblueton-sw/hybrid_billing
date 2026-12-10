@@ -13,6 +13,7 @@ import { commandFailure as failure } from "./live-model";
 import { w } from "./live-copy";
 import { FailureBox, Reason, reasonProblem, settles } from "./Live";
 import { At, fill, Stamp } from "./Stamp";
+import { Button } from "../../../../shared/controls/Button";
 
 export function Emph({ l, text, iso = "" }: { l: Locale; text: string; iso?: string }) {
   const [first, ...rest] = text.split(l === "ar" ? /(?<=[.؟])\s/ : /(?<=[.?])\s/);
@@ -64,7 +65,7 @@ export function PeriodFact({ l, u, serverTime, onJob }: { l: Locale; u: UserRow;
         <div>
           <dt>{b.latestRevocation(l)}</dt>
           <dd>
-            <button type="button" className="service-button-link m01-link" onClick={() => onJob(u.revocation!.bulk)}>{b.bulkN(l, u.revocation.bulk.replace("bulk-revocation-", ""))}</button>
+            <Button type="button" className="m01-link" onClick={() => onJob(u.revocation!.bulk)}>{b.bulkN(l, u.revocation.bulk.replace("bulk-revocation-", ""))}</Button>
           </dd>
         </div>
       )}
@@ -202,8 +203,8 @@ export function PeriodForm({ l, user, own, clock, settings, api, revision, onDon
       <Settings l={l} settings={settings} />
       <Reason l={l} value={reason} onChange={setReason} error={problem.reason} />
       <div className="live-buttons">
-        <button type="submit" className="live-primary" aria-busy={busy || undefined} disabled={busy}>{busy ? w.saving(l) : p.change(l)}</button>
-        <button type="button" className="live-secondary" onClick={onCancel}>{w.cancel(l)}</button>
+        <Button type="submit" variant="primary" aria-busy={busy || undefined} blocked={busy}>{busy ? w.saving(l) : p.change(l)}</Button>
+        <Button type="button" onClick={onCancel}>{w.cancel(l)}</Button>
       </div>
     </form>
   );

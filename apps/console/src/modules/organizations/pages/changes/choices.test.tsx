@@ -83,7 +83,7 @@ test("with nothing chosen the search is open; the term field is not a form and t
   for (const l of locales) {
     const html = picker(l, "");
     assert.ok(html.includes(`<label for="o02-member" id="o02-member-label">${c.member(l)}</label>`) && html.includes('<input id="o02-member" type="search"') && html.includes('aria-describedby="o02-member-hint"'), l);
-    assert.ok(!html.includes("<form") && !html.includes('type="submit"') && html.includes(`<button type="button" class="live-secondary">${c.search(l)}</button>`), l);
+    assert.ok(!html.includes("<form") && !html.includes('type="submit"') && html.includes(`<button type="button" class="button" data-variant="secondary">${c.search(l)}</button>`), l);
     assert.ok(!html.includes("o02-chosen") && plain(html).includes(c.searching(l)) && html.includes('id="by-id"'), l);
   }
 });

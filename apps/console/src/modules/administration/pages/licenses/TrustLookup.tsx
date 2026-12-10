@@ -10,6 +10,7 @@ import { tk } from "./trust-copy";
 import TrustError, { type TrustProblem } from "./TrustError";
 import TrustFacts from "./TrustFacts";
 import TrustPropose from "./TrustPropose";
+import { Button } from "../../../../shared/controls/Button";
 export default function TrustLookup({l,kind,manage,parentPhase,disabled,submit}:{l:Locale;kind:"key"|"proposal";manage:boolean;parentPhase:string;disabled:boolean;submit:SubmitLicense}) {
  const api=useAdminClient(),service=useService()!,controller=licenseSession(service.session),snapshot=useSyncExternalStore(controller.subscribe,controller.snapshot);
  const [input,setInput]=useState(''),[readPage,setPage]=useState<TrustPage|null>(null),[readEpoch,setReadEpoch]=useState(-1),[phase,setPhase]=useState('idle'),[confirmed,setConfirmed]=useState(false),[rationale,setRationale]=useState(''),[problem,setProblem]=useState<TrustProblem|null>(null);
@@ -31,7 +32,7 @@ export default function TrustLookup({l,kind,manage,parentPhase,disabled,submit}:
   <h3>{tk(l,manage?'changeTask':kind==='key'?'lookupKey':'lookupProposal')}</h3><p>{tk(l,'lookupHelp')}</p><TrustError l={l} problem={problem}/>
   <form className="p07-lookup" noValidate onSubmit={e=>{e.preventDefault();try{kind==='key'?trustId(input):proposalNumber(input);}catch{setProblem({field:'p07-trust-id',text:tk(l,'invalid')});return;}requested.current=input;void load(input);}}>
    <div className="service-field"><label htmlFor="p07-trust-id">{tk(l,kind==='key'?'keyId':'number')}</label><input id="p07-trust-id" value={input} maxLength={kind==='key'?128:20} dir="ltr" autoComplete="off" spellCheck={false} disabled={snapshot.pending||parentPhase!=='ready'} aria-invalid={problem?.field==='p07-trust-id'||undefined} onChange={e=>{setInput(e.target.value);seq.current++;requested.current='';setPage(null);setConfirmed(false);setRationale('');setPhase('idle');setProblem(null);}}/></div>
-   <button type="submit" disabled={snapshot.pending||parentPhase!=='ready'||phase==='loading'}>{tk(l,'search')}</button>
+   <Button type="submit" blocked={snapshot.pending||parentPhase!=='ready'||phase==='loading'}>{tk(l,'search')}</Button>
   </form>
   {phase!=='idle'&&phase!=='ready'&&<p className="p07-state" role={phase==='loading'?'status':'alert'}>{phase==='signedOut'?k(l,'signedOut'):tk(l,phase==='loading'?'loading':phase==='denied'?'denied':'failed')}</p>}
   {page&&page.state!=='configured'&&<p className="p07-state" role="status">{tk(l,page.state)}</p>}
@@ -40,7 +41,7 @@ export default function TrustLookup({l,kind,manage,parentPhase,disabled,submit}:
   {p&&p.state==='pending'&&!snapshot.result?.unknown&&<div className="p07-form"><p>{tk(l,'dual')}</p>{p.kind==='compromise_key'&&<p>{tk(l,'compromiseNote')}</p>}
    <label className="p07-check"><input id="p07-trust-confirm" type="checkbox" checked={confirmed} disabled={disabled} onChange={e=>setConfirmed(e.target.checked)}/><span>{tk(l,'confirm')}</span></label>
    <div className="service-field"><label htmlFor="p07-trust-reason">{k(l,'rationale')}</label><textarea id="p07-trust-reason" value={rationale} maxLength={256} disabled={disabled} onChange={e=>setRationale(e.target.value)}/><p>{k(l,'rationaleHelp')}</p></div>
-   <div className="ops-actions">{p.proposer!==service.session.user?<button type="button" disabled={disabled} onClick={()=>void change('approve_key_change')}>{tk(l,'approve')}</button>:<button type="button" disabled={disabled} onClick={()=>void change('withdraw_key_change')}>{tk(l,'withdraw')}</button>}</div>
+   <div className="ops-actions">{p.proposer!==service.session.user?<Button type="button" blocked={disabled} onClick={()=>void change('approve_key_change')}>{tk(l,'approve')}</Button>:<Button type="button" blocked={disabled} onClick={()=>void change('withdraw_key_change')}>{tk(l,'withdraw')}</Button>}</div>
   </div>}
  </div>;
 }

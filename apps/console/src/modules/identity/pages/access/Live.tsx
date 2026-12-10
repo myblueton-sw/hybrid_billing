@@ -31,6 +31,7 @@ import "../../../../shared/list/list-pattern.css";
 import "./access.css";
 import { Denied } from "../../../../shared/state-view/SignedOut";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
+import { Button } from "../../../../shared/controls/Button";
 
 type Target = { kind: "grant"; id: string; who: string; access: string; customer: string; status: string } | { kind: "delegation"; id: string; who: string; access: string; until: string };
 type Mode = { kind: "form" } | { kind: "revoke"; target: Target } | { kind: "decide"; action: Decision; row: ListedRequest };
@@ -149,9 +150,9 @@ function GrantForm({ l, api, page, self, onDone, onCancel, onReload, onRefresh, 
       {login && n && <p className="live-impact">{q.requestImpact(l, login, phrase, n)}</p>}
       <Reason l={l} value={reason} onChange={edit(setReason)} error={field("live-reason") ?? ""} />
       <div className="live-buttons">
-        <button type="submit" className={paused ? "live-primary access-paused" : "live-primary"} aria-busy={busy || undefined} aria-describedby={paused ? "access-paused" : undefined}
-          disabled={busy || paused}>{busy ? w.saving(l) : q.requestTitle(l)}</button>
-        {stepping && <button type="button" className="live-secondary" onClick={onCancel}>{w.cancel(l)}</button>}
+        <Button type="submit" variant="primary" busy={busy} aria-describedby={paused ? "access-paused" : undefined}
+          blocked={busy || paused}>{busy ? w.saving(l) : q.requestTitle(l)}</Button>
+        {stepping && <Button type="button" onClick={onCancel}>{w.cancel(l)}</Button>}
       </div>
     </form>
   );
@@ -183,7 +184,7 @@ function WouldStop({ l, api, source, id }: { l: Locale; api: AdminClient; source
       {read.state === "error" && (
         <div role="alert" className="access-stop-failed">
           <p>{q.stopFailed(l)}</p>
-          <button type="button" className="live-secondary" onClick={() => setTries((n) => n + 1)}>{c.tryAgain(l)}</button>
+          <Button type="button" onClick={() => setTries((n) => n + 1)}>{c.tryAgain(l)}</Button>
         </div>
       )}
       {read.state === "ready" && <p className="live-meta">{a.checkedAt(l, when(l, read.at))}</p>}
@@ -247,8 +248,8 @@ function Revoke({ l, api, page, target, onDone, onCancel, onReload }: {
       <WouldStop l={l} api={api} source={grant ? "grant" : "delegation"} id={id} />
       <Reason l={l} value={reason} onChange={(v) => { tried.current = attempt(); setReason(v); }} error={problem} />
       <div className="live-buttons">
-        <button type="submit" className="live-primary" aria-busy={busy || undefined} disabled={busy}>{busy ? w.saving(l) : title}</button>
-        <button type="button" className="live-secondary" onClick={onCancel}>{w.cancel(l)}</button>
+        <Button type="submit" variant="primary" aria-busy={busy || undefined} blocked={busy}>{busy ? w.saving(l) : title}</Button>
+        <Button type="button" onClick={onCancel}>{w.cancel(l)}</Button>
       </div>
     </form>
   );
@@ -310,7 +311,7 @@ function Effects({ l, api, page, onRefresh }: { l: Locale; api: AdminClient; pag
           <p className="service-hint live-hint-below" id="effect-customer-hint">{a.customerOptHint(l)}</p>
         </div>
         <div className="live-effects-run">
-          <button type="submit" className="live-primary" disabled={!subject || !kind || state === "loading"} aria-describedby={kind ? undefined : "effect-no-kind"}>{a.showEffect(l)}</button>
+          <Button type="submit" variant="primary" blocked={!subject || !kind || state === "loading"} aria-describedby={kind ? undefined : "effect-no-kind"}>{a.showEffect(l)}</Button>
           {!kind && <p className="live-error" role="alert" id="effect-no-kind">{page.catalog_incomplete ? a.kindsNone(l) : a.noKind(l)}</p>}
         </div>
       </form>
@@ -369,7 +370,7 @@ function Unavailable({ title, body, action }: { title: string; body: string; act
       <section className="live-unavailable" aria-labelledby="access-unavailable">
         <h2 id="access-unavailable">{title}</h2>
         <p>{body}</p>
-        <button type="button" className="live-secondary" onClick={action.go}>{action.label}</button>
+        <Button type="button" onClick={action.go}>{action.label}</Button>
       </section>
     </div>
   );
@@ -430,8 +431,8 @@ export default function LiveAccess({ locale: l, view, session, onSignOut, onView
       <p>{describeFor("load")(l, error).body}</p>
       {page && <p>{diagnosticCopy.kept(l)}</p>}
       {error instanceof AdminError && error.failure === "unauthenticated"
-        ? <button type="button" className="live-secondary" onClick={onSignOut}>{w.signInAgain(l)}</button>
-        : <button type="button" className="live-secondary" onClick={load}>{c.tryAgain(l)}</button>}
+        ? <Button type="button" onClick={onSignOut}>{w.signInAgain(l)}</Button>
+        : <Button type="button" onClick={load}>{c.tryAgain(l)}</Button>}
     </section>
   );
   if (view === "effects") {
@@ -476,9 +477,9 @@ export default function LiveAccess({ locale: l, view, session, onSignOut, onView
                 <h2 id="access-list" tabIndex={-1}>{p.title(l)}</h2>
               </div>
               <div className="live-tools">
-                {page && grantCapabilities(page).length > 0 && <button type="button" className="live-primary access-grant-open" aria-expanded={mode?.kind === "form"} aria-controls="access-panel"
-                  onClick={() => { setNotice(""); if (mode?.kind === "form") document.querySelector<HTMLElement>("#access-panel h2")?.focus(); else { setMode({ kind: "form" }); setFocusTo("#access-panel h2"); } }}>{q.requestTitle(l)}</button>}
-                <button type="button" className="live-secondary" onClick={() => { setNotice(""); load(); }}>{w.reload(l)}</button>
+                {page && grantCapabilities(page).length > 0 && <Button type="button" variant="primary" className="access-grant-open" aria-expanded={mode?.kind === "form"} aria-controls="access-panel"
+                  onClick={() => { setNotice(""); if (mode?.kind === "form") document.querySelector<HTMLElement>("#access-panel h2")?.focus(); else { setMode({ kind: "form" }); setFocusTo("#access-panel h2"); } }}>{q.requestTitle(l)}</Button>}
+                <Button type="button" onClick={() => { setNotice(""); load(); }}>{w.reload(l)}</Button>
               </div>
             </div>
             {notice && noticeAt === "list" && <p className="service-status">{notice}</p>}
@@ -499,7 +500,7 @@ export default function LiveAccess({ locale: l, view, session, onSignOut, onView
         <aside className="live-panel" id="access-panel" data-closable={wide ? "true" : undefined} aria-label={mode?.kind === "revoke" ? (mode.target.kind === "grant" ? q.requestRevocation(l) : a.revokeDelegTitle(l))
           : mode?.kind === "decide" ? (mode.action === "approve" ? q.approveTitle(l) : mode.action === "reject" ? q.rejectTitle(l) : q.withdrawTitle(l)) : q.requestTitle(l)}>
           {stepping && <button type="button" className="service-button-link live-back" onClick={() => { setMode(null); setFocusTo(backTo); }}>{a.backToGrants(l)}</button>}
-          {wide && <div className="access-panel-close"><button type="button" className="live-secondary" onClick={() => { setMode(null); setFocusTo(backTo); }}>{lc.close(l)}</button></div>}
+          {wide && <div className="access-panel-close"><Button type="button" onClick={() => { setMode(null); setFocusTo(backTo); }}>{lc.close(l)}</Button></div>}
           {panel}
         </aside>
       )}

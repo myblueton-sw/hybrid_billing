@@ -7,6 +7,8 @@ import { CommandForm, RowNote, blockerLines, plain, useOpen, type Blocker, type 
 import { letterRequestTarget, redeliveryTarget } from "./live-model";
 import { letterApplies, lostFor, lostRight } from "./live-rights";
 import { r } from "./rights-copy";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 const commandOf = (a: LetterAction) => ("integrations.letter_" + a) as CommandKey;
 const order: LetterAction[] = ["approve_redeliver", "request_redeliver", "request_dismiss", "approve_dismiss", "withdraw_redeliver", "withdraw_dismiss"];
@@ -47,7 +49,7 @@ function Types({ l, page }: Shared) {
                     <td className="p02-first"><Known l={l} value={t.name} /></td>
                     <td data-label={k.colSchema(l)} className="p02-num"><Known l={l} value={t.schema_version} /></td>
                     <td data-label={k.colFields(l)}><ListOr l={l} items={t.fields}>{(f) => f.map((x) => <span key={x} className="live-sub">{ltr(x)}</span>)}</ListOr></td>
-                    <td data-label={k.colState(l)}><span className="p02-tag"><Code l={l} value={t.state} say={k.eventState} /></span></td>
+                    <td data-label={k.colState(l)}><StatusBadge className="p02-tag"><Code l={l} value={t.state} say={k.eventState} /></StatusBadge></td>
                     <td data-label={k.colProposedBy(l)}><Who l={l} login={t.proposer_login} id={t.proposer} /></td>
                     <td data-label={k.colApprovedBy(l)}><Who l={l} login={t.approver_login} id={t.approver} /></td>
                   </tr>
@@ -112,9 +114,9 @@ function Letter({ d, ...shared }: Shared & { d: Delivery }) {
       {shown.length > 0 && (
         <div className="live-buttons">
           {shown.map((a) => (
-            <button key={a} type="button" className={a === "approve_redeliver" ? "live-primary" : "live-secondary"} aria-expanded={open === a} data-opener={mark(a)} onClick={() => toggle(a)}>
+            <Button key={a} type="button" variant={a === "approve_redeliver" ? "primary" : "secondary"} aria-expanded={open === a} data-opener={mark(a)} onClick={() => toggle(a)}>
               {actionLabel(l, a)}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -168,7 +170,7 @@ function Held({ d, ...shared }: Shared & { d: Delivery }) {
       <RowNote l={l} diagnostics={diagnostics(target)} kept={kept} blockers={blockers} focus={focusNote} />
       {usable && !open && (
         <div className="live-buttons">
-          <button type="button" className="live-primary" aria-expanded={false} data-opener={mark("reapprove")} onClick={() => toggle("reapprove")}>{r.againButton(l)}</button>
+          <Button type="button" variant="primary" aria-expanded={false} data-opener={mark("reapprove")} onClick={() => toggle("reapprove")}>{r.againButton(l)}</Button>
         </div>
       )}
       {open && target && (
@@ -240,7 +242,7 @@ function Deliveries(shared: Shared) {
                       <td data-label={k.colSequence(l)} className="p02-num"><Num l={l} n={d.sequence} /></td>
                       <td data-label={k.colEvent(l)}><EventCell l={l} d={d} /></td>
                       <td data-label={k.colKind(l)}><Code l={l} value={d.kind} say={k.deliveryKind} /></td>
-                      <td data-label={k.colState(l)}><span className="p02-tag"><StateTag l={l} d={d} waits={waitsForResume(page, d)} /></span></td>
+                      <td data-label={k.colState(l)}><StatusBadge className="p02-tag"><StateTag l={l} d={d} waits={waitsForResume(page, d)} /></StatusBadge></td>
                       <td data-label={k.colReason(l)}>{d.hold ? r.heldReason(l) : <Code l={l} value={d.reason} say={k.deliveryReason} />}</td>
                       <td data-label={k.colAttempts(l)} className="p02-num"><Num l={l} n={d.attempts} /></td>
                     </tr>
@@ -271,9 +273,9 @@ function Deliveries(shared: Shared) {
             return (
               <div key={id} className="p02-history-more p02-deliveries-more">
                 {status === "failed" && <p role="alert">{k.deliveriesFailed(l)}</p>}
-                <button type="button" className="live-secondary p02-history-more-button p02-deliveries-more-button" aria-disabled={status === "loading" || undefined} onClick={() => { if (status !== "loading") shared.deliveries?.load(id); }}>
+                <Button type="button" className="p02-history-more-button p02-deliveries-more-button" blocked={status === "loading"} onClick={() => { if (status !== "loading") shared.deliveries?.load(id); }}>
                   {status === "failed" ? <>{k.historyTryAgain(l)} · {ltr(id)}</> : status === "loading" ? k.historyLoading(l) : k.deliveriesMore(l, id)}
-                </button>
+                </Button>
               </div>
             );
           })}

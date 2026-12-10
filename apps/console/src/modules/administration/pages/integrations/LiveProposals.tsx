@@ -10,6 +10,8 @@ import { useEffect, useState } from "react";
 import { CommandForm, RowNote, blockerLines, plain, useOpen, type Blocker, type Shared } from "./LiveCommand";
 import { lostRight } from "./live-rights";
 import { r } from "./rights-copy";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 export function SummaryText({ l, p }: { l: Locale; p: PluginProposal }) {
   const s = summaryOf(p);
@@ -127,7 +129,7 @@ function Row({ p, ...shared }: Shared & { p: PluginProposal }) {
       <div className="p02-meta">
         <p className="p02-num p02-strong">{k.proposalN(l, n)}</p>
         <p className="p02-muted"><Code l={l} value={p.kind} say={k.proposalKind} /></p>
-        <p><span className="p02-tag"><Code l={l} value={p.state} say={k.proposalState} /></span></p>
+        <p><StatusBadge className="p02-tag"><Code l={l} value={p.state} say={k.proposalState} /></StatusBadge></p>
         <p className="p02-small">{k.proposedBy(l, actor(p.proposer_login, p.proposer) || k.unknown(l))}</p>
         <p className="p02-small live-quiet">{k.created(l, stamp(l, p.created_at))}</p>
       </div>
@@ -150,14 +152,14 @@ function Row({ p, ...shared }: Shared & { p: PluginProposal }) {
             {(approveUsable || withdrawUsable) && !open && (
               <div className="live-buttons">
                 {approveUsable && (!open || open === "integrations.plugin_approve") && (
-                  <button type="button" className="live-primary" aria-expanded={open === "integrations.plugin_approve"} data-opener={mark("integrations.plugin_approve")} onClick={() => toggle("integrations.plugin_approve")}>
+                  <Button type="button" variant="primary" aria-expanded={open === "integrations.plugin_approve"} data-opener={mark("integrations.plugin_approve")} onClick={() => toggle("integrations.plugin_approve")}>
                     {k.approve(l)}
-                  </button>
+                  </Button>
                 )}
                 {withdrawUsable && (!open || open === "integrations.plugin_withdraw") && (
-                  <button type="button" className="live-secondary" aria-expanded={open === "integrations.plugin_withdraw"} data-opener={mark("integrations.plugin_withdraw")} onClick={() => toggle("integrations.plugin_withdraw")}>
+                  <Button type="button" aria-expanded={open === "integrations.plugin_withdraw"} data-opener={mark("integrations.plugin_withdraw")} onClick={() => toggle("integrations.plugin_withdraw")}>
                     {k.withdraw(l)}
-                  </button>
+                  </Button>
                 )}
               </div>
             )}

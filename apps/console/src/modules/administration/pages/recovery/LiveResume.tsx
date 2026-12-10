@@ -10,6 +10,8 @@ import {
 import { Code, Known, ListOr, LostText, ModeImpact, Num, Stamp, href } from "./live-format";
 import { CommandForm, RowNote, line, useOpen, type Blocker, type Shared } from "./LiveCommand";
 import { Proposals } from "./LiveProposals";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 function ProposeFacts({ l, b }: { l: Locale; b: Basis }) {
   const g = generationNumber(b);
@@ -54,7 +56,7 @@ function Propose({ r, ...shared }: Shared & { r: ResumeRow }) {
       />
       {usable && !open && (
         <div className="live-buttons">
-          <button type="button" className="live-secondary" aria-expanded={false} data-opener={mark("propose")} onClick={() => toggle("propose")}>{k.proposeUnlock(l)}</button>
+          <Button type="button" aria-expanded={false} data-opener={mark("propose")} onClick={() => toggle("propose")}>{k.proposeUnlock(l)}</Button>
         </div>
       )}
       {open && usable && (
@@ -133,7 +135,7 @@ export function ResumeView(shared: Shared) {
                 >
                   <div className="p03-install-head">
                     <h3 id={head}><Known l={l} value={r.installation} /></h3>
-                    {iso && <span className="p03-tag"><Code l={l} value={iso.state} say={k.installState} /></span>}
+                    {iso && <StatusBadge className="p03-tag"><Code l={l} value={iso.state} say={k.installState} /></StatusBadge>}
                   </div>
                   <dl className="p03-facts p03-facts-4">
                     <div><dt>{k.mode(l)}</dt><dd><Code l={l} value={r.mode} say={k.modeWord} /></dd></div>

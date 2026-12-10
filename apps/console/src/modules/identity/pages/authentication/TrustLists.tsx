@@ -17,6 +17,8 @@ import {
 } from "./trust-list-model";
 import { versionOf } from "./trust-model";
 import { actor, ltr } from "./TrustChanges";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 export function ChangeRows({ l, rows, title, selected, reduced, onOpen }: {
   l: Locale; rows: ListedTrustChange[]; title: string; selected: string; reduced: boolean; onOpen: (id: string, number: number) => void;
@@ -39,7 +41,7 @@ export function ChangeRows({ l, rows, title, selected, reduced, onOpen }: {
             const opener = (
               <>
                 <button type="button" className="m02-open" data-change={c.id} onClick={() => onOpen(c.id, c.number)}>{ty.change(l, c.number)}</button>
-                {selected === c.id && <span className="m02-tag" aria-hidden="true">{ty.selected(l)}</span>}
+                {selected === c.id && <span aria-hidden="true"><StatusBadge className="m02-tag">{ty.selected(l)}</StatusBadge></span>}
                 {c.earlier_run && <><br /><span className="m02-sub">{ty.earlierRun(l, when(l, c.run_started_at))}</span></>}
               </>
             );
@@ -122,9 +124,9 @@ function Filters({ l, applied, onApply }: { l: Locale; applied: ListFilter; onAp
   return (
     <section className="m02-filters list-filters" data-open={open ? "true" : "false"} aria-labelledby="m02-filters-title">
       <h3 id="m02-filters-title" className="list-filters-title" tabIndex={-1}>{tl.filters(l)}</h3>
-      <button type="button" className="live-secondary list-filters-toggle" aria-expanded={open} aria-controls="m02-filter-form" onClick={() => setOpen(!open)}>
+      <Button type="button" className="list-filters-toggle" aria-expanded={open} aria-controls="m02-filter-form" onClick={() => setOpen(!open)}>
         {lc.toggle(l, chipsOf(l, applied).length)}
-      </button>
+      </Button>
       <form id="m02-filter-form" className="list-filter-form" onSubmit={submit} noValidate>
         <div className="list-filter-grid">
           <div className="service-field">
@@ -142,8 +144,8 @@ function Filters({ l, applied, onApply }: { l: Locale; applied: ListFilter; onAp
           </div>
         </div>
         <div className="live-buttons m02-filter-buttons">
-          <button type="submit" className="live-secondary">{qcopy(l, "apply")}</button>
-          <button type="button" className="live-secondary" onClick={reset}>{qcopy(l, "reset")}</button>
+          <Button type="submit">{qcopy(l, "apply")}</Button>
+          <Button type="button" onClick={reset}>{qcopy(l, "reset")}</Button>
         </div>
       </form>
     </section>

@@ -6,6 +6,7 @@ import { k } from "./live-copy";
 import { highWaterOf, more, noRestorePoint, rowId, setOf } from "./live-model";
 import { Code, Known, ListOr, ltr } from "./live-format";
 import type { Shared } from "./LiveCommand";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 function Externals({ l, r, noPoint }: { l: Locale; r: ReconciliationRow; noPoint: boolean }) {
   return (
@@ -22,7 +23,7 @@ function Externals({ l, r, noPoint }: { l: Locale; r: ReconciliationRow; noPoint
                   <tr key={x.id || n}>
                     <td className="p03-first"><Known l={l} value={x.id} /></td>
                     <td data-label={k.colKind(l)}><Code l={l} value={x.kind} say={k.writerKind} /></td>
-                    <td data-label={k.colStatus(l)}><span className="p03-tag"><Code l={l} value={x.status} say={k.externalStatus} /></span></td>
+                    <td data-label={k.colStatus(l)}><StatusBadge className="p03-tag"><Code l={l} value={x.status} say={k.externalStatus} /></StatusBadge></td>
                   </tr>
                 ))}
               </tbody>
@@ -64,7 +65,7 @@ function Targets({ l, r, shared }: { l: Locale; r: ReconciliationRow; shared: Sh
                         <td className="p03-first p03-wrap"><Known l={l} value={x.key} wrap /></td>
                         <td data-label={k.colSeries(l)} className="p03-wrap">{x.series ? ltr(x.series, true) : k.noSeries(l)}</td>
                         <td data-label={k.colNumber(l)} className="p03-num">{x.number === null ? k.unknown(l) : <bdi dir="ltr">{x.number}</bdi>}</td>
-                        <td data-label={k.colFenced(l)}>{x.fenced === null ? k.unknown(l) : <span className="p03-tag">{k.fenced(l, String(x.fenced))}</span>}</td>
+                        <td data-label={k.colFenced(l)}>{x.fenced === null ? k.unknown(l) : <StatusBadge className="p03-tag">{k.fenced(l, String(x.fenced))}</StatusBadge>}</td>
                         <td data-label={k.colHighWater(l)} className="p03-num">{hw.kind === "number" ? <bdi dir="ltr">{hw.n}</bdi> : hw.kind === "no_series" ? k.noSeries(l) : k.unknown(l)}</td>
                       </tr>
                     );

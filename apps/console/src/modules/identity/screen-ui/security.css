@@ -12,12 +12,12 @@
   word-break: keep-all;
 }
 .remaining-security[lang="ar"] {
-  line-height: var(--hb-lh-arabic);
+  line-height: var(--line-height-arabic);
 }
 .remaining-security h2 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-section);
   font-weight: var(--weight-strong);
-  line-height: var(--text-16-lh);
+  line-height: var(--line-height-section);
   margin: 0 0 var(--space-16);
 }
 .remaining-security p,
@@ -28,7 +28,7 @@
 }
 .remaining-security input,
 .remaining-security select,
-.remaining-security button {
+.remaining-security button:where(:not(.button)) {
   font: inherit;
   font-size: var(--font-size-body);
   line-height: var(--line-height-body);
@@ -42,7 +42,7 @@
   min-inline-size: 0;
   min-block-size: var(--control-h);
   padding: 0 var(--space-8);
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-input);
   background-color: var(--surface-base);
   color: var(--text-body);
 }
@@ -51,21 +51,21 @@
   direction: ltr;
   text-align: start;
 }
-.remaining-security button {
+.remaining-security button:where(:not(.button)) {
   min-block-size: var(--control-h);
   padding: 0 var(--space-16);
   cursor: pointer;
   background: var(--surface-base);
   color: var(--text-body);
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-input);
   font-weight: var(--weight-strong);
 }
-.remaining-security button:hover {
+.remaining-security button:where(:not(.button)):hover {
   background: var(--surface-canvas);
   border-color: var(--n-border-control-hover);
 }
-.remaining-security :is(input, select, button, a):focus-visible {
-  outline: var(--hb-focus-w) solid var(--focus-ring);
+.remaining-security :is(input, select, button:where(:not(.button)), a):focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
 .remaining-security a {
@@ -80,7 +80,7 @@
 }
 .security-connection {
   padding-block: 0 var(--space-16);
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .security-connection strong {
   font-weight: var(--weight-strong);
@@ -144,7 +144,7 @@
 }
 .security-feedback {
   padding-block: var(--space-12);
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
   margin-block-end: var(--space-16);
 }
 .security-feedback ul {
@@ -154,7 +154,7 @@
   margin-block-end: var(--space-8);
 }
 .security-observations {
-  border-inline-start: 1px solid var(--border-row);
+  border-inline-start: 1px solid var(--border-divider);
   padding-inline-start: var(--space-24);
 }
 .security-observations dl {
@@ -162,7 +162,7 @@
 }
 .security-observations dl > div {
   padding-block: var(--space-12);
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
   display: grid;
   gap: var(--space-4);
 }
@@ -182,7 +182,7 @@
   margin-block-end: var(--space-24);
 }
 .security-methods button[aria-pressed="true"] {
-  background: var(--surface-hover);
+  background: var(--surface-active);
   font-weight: var(--weight-strong);
   text-decoration: underline;
   text-underline-offset: 5px;
@@ -201,12 +201,12 @@
 .security-table-scroll th,
 .security-table-scroll td {
   padding: var(--space-12) var(--space-12);
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
   text-align: start;
   vertical-align: top;
 }
 .security-table-scroll thead {
-  background: var(--surface-table-head);
+  background: var(--surface-muted);
 }
 .security-links {
   display: flex;
@@ -232,7 +232,7 @@
   min-width: 0;
   max-width: none;
   padding: 0 0 0 0;
-  background: var(--surface-page);
+  background: var(--surface-base);
   border: 0;
 }
 .security-entry .security-fields {
@@ -252,7 +252,7 @@
   .security-observations {
     border-inline-start: 0;
     padding-inline-start: 0;
-    border-block-start: 1px solid var(--border-row);
+    border-block-start: 1px solid var(--border-divider);
     padding-block-start: var(--space-24);
   }
   .security-section-heading {

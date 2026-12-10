@@ -136,13 +136,13 @@ test("the fixed bar offers removal, shows the number removed, and in removal mod
     assert.ok(some.includes(`<p class="m01-selnote m01-ink m01-removed" tabindex="-1">${esc(m.removedSoFar(l, 2))}</p>`), l);
     const empty = bar(l, { ...fixed, chosen: 2 }, { ...off, on: true });
     assert.ok(empty.includes(esc(m.removeHint(l))) && empty.includes(esc(m.removedSoFar(l, 2))) && empty.includes(esc(m.removeNone(l))) && !empty.includes(esc(m.removeSelected(l, 0))) && empty.includes(esc(m.removeCancel(l))), l);
-    assert.ok(/class="live-secondary m01-remove-send" aria-describedby="m01-remove-hint" aria-disabled="true"/.test(empty), l);
+    assert.ok(/<button aria-describedby="m01-remove-hint" type="button" class="button m01-remove-send" data-variant="secondary" aria-disabled="true"/.test(empty), l);
     assert.ok(!empty.includes("m01-prepare") && !empty.includes("m01-discard-list") && !empty.includes("m01-remove-open"), l);
     assert.ok(bar(l, fixed, { ...off, on: true }).includes(esc(m.removedSoFar(l, 0))), l);
     const three = bar(l, fixed, { ...off, on: true, selected: 3 });
     assert.ok(three.includes(esc(m.removeSelected(l, 3))) && !/m01-remove-send"[^>]*aria-disabled/.test(three), l);
     const busy = bar(l, fixed, { ...off, on: true, selected: 3, busy: true });
-    assert.ok(busy.includes(esc(m.removing(l))) && /m01-remove-send"[^>]*aria-disabled="true"/.test(busy) && /m01-remove-cancel" aria-disabled="true"/.test(busy), l);
+    assert.ok(busy.includes(esc(m.removing(l))) && /m01-remove-send"[^>]*aria-disabled="true"/.test(busy) && /m01-remove-cancel" data-variant="secondary" aria-disabled="true"/.test(busy), l);
     const told = bar(l, { ...fixed, chosen: 3 }, { ...off, note: `${m.removedNow(l, 3)} ${m.removedIgnored(l, 2)}` });
     assert.ok(told.includes(`<p class="m01-selnote m01-removal-note">${esc(m.removedNow(l, 3))} ${esc(m.removedIgnored(l, 2))}</p>`) && !told.includes('m01-removal-note" role'), l);
   }

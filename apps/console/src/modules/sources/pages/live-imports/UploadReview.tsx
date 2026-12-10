@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
 import type { Locale } from "../../../../shared/types";
+import { Dialog } from "../../../../shared/dialog/Dialog";
+import { Button } from "../../../../shared/controls/Button";
 import { text } from "../../../../shared/copy";
 import type { UploadIntent } from "./review";
 export default function UploadReview({
@@ -13,31 +14,29 @@ export default function UploadReview({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const copy = (en: string, ko: string, ar: string) => text(locale, en, ko, ar);
-  useEffect(() => {
-    const d = dialog.current;
-    d?.showModal();
-    return () => d?.close();
-  }, []);
   return (
-    <dialog
-      ref={dialog}
+    <Dialog
+      l={locale}
       className="live-upload-review"
-      aria-labelledby="upload-review-title"
-      onCancel={(e) => {
-        e.preventDefault();
-        dialog.current?.close();
-        onCancel();
-      }}
+      titleId="upload-review-title"
+      title={copy(
+        "Review file reception",
+        "파일 수집 내용 확인",
+        "مراجعة استلام الملف",
+      )}
+      onClose={onCancel}
+      footer={
+        <>
+          <Button autoFocus onClick={onCancel}>
+            {copy("Cancel", "취소", "إلغاء")}
+          </Button>
+          <Button variant="primary" onClick={onConfirm}>
+            {copy("Confirm reception", "수집 실행", "تأكيد الاستلام")}
+          </Button>
+        </>
+      }
     >
-      <h2 id="upload-review-title">
-        {copy(
-          "Review file reception",
-          "파일 수집 내용 확인",
-          "مراجعة استلام الملف",
-        )}
-      </h2>
       <p>
         {copy(
           "Confirm the file and destination before validation and storage. This is not billing confirmation or publication.",
@@ -99,26 +98,6 @@ export default function UploadReview({
           "بعد الإرسال، إغلاق الصفحة لا يلغي معالجة الخادم. إذا كانت النتيجة مجهولة، افحص الاستلامات المحفوظة قبل إعادة المحاولة.",
         )}
       </p>
-      <div className="live-review-actions">
-        <button
-          autoFocus
-          onClick={() => {
-            dialog.current?.close();
-            onCancel();
-          }}
-        >
-          {copy("Cancel", "취소", "إلغاء")}
-        </button>
-        <button
-          className="primary"
-          onClick={() => {
-            dialog.current?.close();
-            onConfirm();
-          }}
-        >
-          {copy("Confirm reception", "수집 실행", "تأكيد الاستلام")}
-        </button>
-      </div>
-    </dialog>
+    </Dialog>
   );
 }

@@ -1,0 +1,83 @@
+.toast-region {
+  position: fixed;
+  inset-block-end: var(--space-24);
+  inset-inline-end: var(--space-24);
+  z-index: var(--z-toast);
+  inline-size: min(480px, calc(100vw - var(--space-32)));
+  pointer-events: none;
+}
+.toast-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.toast {
+  --toast-fg: var(--flash-text);
+  --toast-bg: var(--flash-info);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-12);
+  padding-block: var(--space-12);
+  padding-inline: var(--space-16) var(--space-8);
+  border-radius: var(--radius-md);
+  background: var(--toast-bg);
+  color: var(--toast-fg);
+  box-shadow: var(--elev-2);
+  pointer-events: auto;
+}
+.toast[data-tone="success"] {
+  --toast-fg: var(--flash-text);
+  --toast-bg: var(--flash-success);
+}
+.toast[data-tone="info"] {
+  --toast-fg: var(--flash-text);
+  --toast-bg: var(--flash-info);
+}
+.toast[data-tone="error"] {
+  --toast-fg: var(--flash-text);
+  --toast-bg: var(--flash-error);
+}
+.toast[data-tone="warning"] {
+  --toast-fg: var(--status-warning-fg);
+  --toast-bg: var(--status-warning-bg);
+}
+.toast-icon {
+  margin-block-start: var(--space-4);
+  color: var(--toast-fg);
+}
+.toast-text {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  padding-block: var(--space-4);
+}
+.toast-region .toast :is(.toast-message, .toast-detail, .toast-word) {
+  margin: 0;
+  color: var(--toast-fg);
+  font-size: var(--font-size-label);
+  line-height: var(--line-height-label);
+  overflow-wrap: anywhere;
+}
+.toast-detail {
+  margin-block-start: var(--space-4);
+}
+.toast-word {
+  font-weight: var(--weight-bold);
+}
+.toast .button.toast-dismiss {
+  --button-fg: var(--toast-fg);
+  --button-hover-fg: var(--toast-fg);
+  --button-hover-bg: transparent;
+  --button-hover-border: var(--toast-fg);
+  flex: none;
+  padding-inline: var(--space-8);
+}
+.toast .button.toast-dismiss:focus-visible {
+  outline-color: var(--toast-fg);
+}
+@media (max-width: 767px) {
+  .toast-region {
+    inset-inline: var(--space-8);
+    inset-block-end: var(--space-8);
+    inline-size: auto;
+  }
+}

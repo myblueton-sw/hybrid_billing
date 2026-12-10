@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
 import type { Locale } from "../../../../shared/types";
+import { Dialog } from "../../../../shared/dialog/Dialog";
+import { Button } from "../../../../shared/controls/Button";
 import { text as t } from "../../../../shared/copy";
 import { stages, type Target } from "./model";
 import { ownerLabel, stageLabel, stateLabel } from "./copy";
@@ -12,35 +13,24 @@ export default function Detail({
   locale: Locale;
   onClose: () => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-    return () => ref.current?.close();
-  }, []);
   return (
-    <dialog
-      ref={ref}
+    <Dialog
+      l={l}
       className="closing-detail"
-      aria-labelledby="closing-detail-title"
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-    >
-      <header>
-        <div>
-          <h2 id="closing-detail-title">
-            <bdi>{r.contract}</bdi>
-          </h2>
-          <p>
-            <bdi>{r.period}</bdi> · {stateLabel(l, r.state)} ·{" "}
-            {stageLabel(l, r.stage)}
-          </p>
-        </div>
-        <button onClick={onClose} autoFocus>
+      size="side"
+      titleId="closing-detail-title"
+      title={<bdi>{r.contract}</bdi>}
+      onClose={onClose}
+      headerEnd={
+        <Button onClick={onClose} autoFocus>
           {t(l, "Back to results", "목록으로", "العودة للنتائج")}
-        </button>
-      </header>
+        </Button>
+      }
+    >
+      <p className="closing-detail-meta">
+        <bdi>{r.period}</bdi> · {stateLabel(l, r.state)} ·{" "}
+        {stageLabel(l, r.stage)}
+      </p>
       <p>
         {t(
           l,
@@ -267,6 +257,6 @@ export default function Detail({
           "نموذج للقراءة فقط. تغييرات المواعيد والتعيين والإعفاء والموافقة والإشعارات تتطلب تكامل السياسة والصلاحيات والخدمة.",
         )}
       </p>
-    </dialog>
+    </Dialog>
   );
 }

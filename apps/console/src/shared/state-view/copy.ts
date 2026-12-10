@@ -90,7 +90,19 @@ export const marks = {
   "outcome-unknown": ["Outcome unknown", "결과 미확인", "النتيجة غير معروفة"],
 } as const satisfies Record<string, Words>;
 
-const accessScreen: Words = ["Users and access", "사용자·접근", "المستخدمون والوصول"];
+export const sentences = {
+  loading: ["Loading. No value is shown until the read finishes.", "불러오는 중입니다. 조회가 끝날 때까지 값을 표시하지 않습니다.", "جارٍ التحميل. لا تُعرض أي قيمة حتى تنتهي القراءة."],
+  loadingScope: ["Loading {x}. No value is shown until the read finishes.", "불러오는 중: {x}. 조회가 끝날 때까지 값을 표시하지 않습니다.", "جارٍ تحميل {x}. لا تُعرض أي قيمة حتى تنتهي القراءة."],
+  none: ["Nothing is recorded yet. This is not a zero value.", "아직 기록된 항목이 없습니다. 0 값이 아닙니다.", "لم يُسجَّل شيء بعد. هذه ليست قيمة صفرية."],
+  noneObject: ["No {x} recorded yet. This is not a zero value.", "아직 기록되지 않음: {x}. 0 값이 아닙니다.", "لا يوجد {x} مسجَّل بعد. هذه ليست قيمة صفرية."],
+  "verified-zero": ["The value is zero, and the zero is verified.", "값은 0이며 확인된 0입니다.", "القيمة صفر، وهو صفر مُتحقَّق منه."],
+  "not-received": ["Not received yet. The value is unknown, not zero or empty.", "아직 수신되지 않았습니다. 값은 0이나 빈 값이 아니라 알 수 없는 상태입니다.", "لم يُستلم بعد. القيمة غير معروفة، وليست صفرًا أو فارغة."],
+  failure: ["This could not be read. The value is unknown, not zero or empty.", "조회하지 못했습니다. 값은 0이나 빈 값이 아니라 알 수 없는 상태입니다.", "تعذّرت القراءة. القيمة غير معروفة، وليست صفرًا أو فارغة."],
+} as const satisfies Record<string, Words>;
+
+export const fill = (l: Locale, w: Words, x: string) => pick(l, w).replace("{x}", () => x);
+
+const accessScreen: Words =["Users and access", "사용자·접근", "المستخدمون والوصول"];
 
 export function deniedGuidance(l: Locale, target: string): string {
   const where = pick(l, accessScreen);

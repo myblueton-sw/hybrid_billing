@@ -10,6 +10,7 @@ import { intentLocked, submitSelected, recoverSelected, replaySelected, type Int
 import { useScopedRead, type ScopedValue } from "./scoped-read";
 import { PreparationExpiry, SessionSettings } from "./SessionSettings";
 import "./end.css";
+import { Dialog } from "../../../../shared/dialog/Dialog";
 
 export const sessionStateLabel = (l: Locale,state: SessionRow["state"]) => ({ active:sq.active,blocked:sq.blocked,expired:sq.ended,revoked:sq.revoked,unavailable:sq.unavailable })[state](l);
 
@@ -107,7 +108,7 @@ export default function SessionSelection({ l, api, handle, store, onClose, onSig
   };
   useEffect(() => {
     busyRef.current = false;
-    if (dialog.current && !dialog.current.open) dialog.current.showModal(); heading.current?.focus(); void prepare();
+    heading.current?.focus(); void prepare();
     return () => { serial.current++; busyRef.current = false; };
   },[guard]);
   useEffect(() => {
@@ -118,8 +119,8 @@ export default function SessionSelection({ l, api, handle, store, onClose, onSig
     if (!ready || !confirmed || !prepared || prepared.count === null) return;
     void submitSelected(store,api,{ selection:prepared.selection,digest:prepared.digest,count:prepared.count },prepared.kind);
   };
-  return <dialog ref={dialog} className="mysec-end" aria-labelledby="mysec-selection-title" onCancel={event => { event.preventDefault(); onClose(); }}>
-    <h2 id="mysec-selection-title" tabIndex={-1} ref={heading}>{handle ? m.endOneTitle(l) : e.othersTitle(l)}</h2>
+  return <Dialog l={l} dialogRef={dialog} className="mysec-end" titleId="mysec-selection-title" titleRef={heading} title={handle ? m.endOneTitle(l) : e.othersTitle(l)} onClose={onClose}
+    footer={<div className="live-buttons"><button type="button" className="live-secondary" onClick={onClose}>{e.close(l)}</button></div>}>
     <p className="mysec-end-scope">{e.scope(l)}</p><p className="mysec-end-note">{handle ? m.endOneImpact(l) : sq.fullScope(l)}</p>
     {busy && <p role="status">{e.reading(l)}</p>}
     {failed && <div className="service-summary" role="alert"><p>{failure instanceof AdminError && failure.code === "revision_conflict" ? sq.expired(l) : failure instanceof AdminError && failure.failure === "limited" ? sq.capacity(l) : sq.readFailed(l)}</p><button type="button" className="live-secondary" disabled={busy} onClick={() => prepared?.state === "sealed" ? void readPreview(prepared,after,trail) : void prepare(prepared ?? undefined)}>{!prepared && failure instanceof AdminError && ["revision_conflict","unsupported_command"].includes(failure.code) ? sq.fresh(l) : c.tryAgain(l)}</button></div>}
@@ -134,6 +135,5 @@ export default function SessionSelection({ l, api, handle, store, onClose, onSig
       <button type="button" className="live-primary" disabled={!ready || !confirmed} onClick={submit}>{handle ? m.endOneButton(l) : e.button(l,prepared.count)}</button></>}
     <IntentRecovery l={l} api={api} store={store} />
     {!snapshot.intent && snapshot.error !== null && <div role="alert"><p>{snapshot.error instanceof AdminError && snapshot.error.code === "revision_conflict" ? sq.expired(l) : snapshot.error instanceof AdminError && snapshot.error.failure === "limited" ? sq.capacity(l) : sq.refused(l)}</p><button type="button" className="live-secondary" disabled={busy} onClick={() => void prepare()}>{sq.fresh(l)}</button></div>}
-    <div className="live-buttons"><button type="button" className="live-secondary" onClick={onClose}>{e.close(l)}</button></div>
-  </dialog>;
+  </Dialog>;
 }

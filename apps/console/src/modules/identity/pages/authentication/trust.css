@@ -404,21 +404,12 @@ dialog.m02-confirm .m02-ids {
   gap: var(--space-12);
 }
 dialog.m02-confirm {
-  inline-size: min(720px, calc(100vw - 32px));
-  max-block-size: 90dvh;
-  padding: var(--space-24);
-  overflow: auto;
   container-type: inline-size;
 }
-dialog.m02-confirm form {
+dialog.m02-confirm .modal-dialog-body {
   display: flex;
   flex-direction: column;
   gap: var(--space-16);
-}
-dialog.m02-confirm h2 {
-  font-size: var(--text-20);
-  font-weight: var(--weight-strong);
-  margin: 0;
 }
 dialog.m02-confirm h3 {
   font-size: var(--font-size-body);
@@ -455,19 +446,7 @@ dialog.m02-confirm .live-reason textarea {
   inline-size: calc(100% - 6px);
   margin-inline: var(--space-4);
 }
-dialog.m02-confirm .m02-confirm-actions {
-  margin-block: var(--space-8) 0;
-}
 @media (max-width: 767px) {
-  dialog.m02-confirm {
-    inline-size: 100vw;
-    max-inline-size: 100vw;
-    block-size: 100dvh;
-    max-block-size: 100dvh;
-    margin: 0;
-    padding: var(--space-16);
-    border: 0;
-  }
   dialog.m02-confirm .m02-confirm-actions button,
   .remaining-security .m02-live .live-buttons button,
   .remaining-security .m02-live .m02-actions button,

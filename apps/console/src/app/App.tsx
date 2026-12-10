@@ -27,6 +27,10 @@ import ServiceHeader, { NavToggle, navPanelId } from "./ServiceHeader";
 import { accountActionKeys, navHidden, navMode, persistentNavQuery, utilityPlace, type AccountActionKey } from "./shell-keys";
 import { shellCopy } from "./shell-copy";
 import { Button } from "../shared/controls/Button";
+import { Dialog } from "../shared/dialog/Dialog";
+import { ToastProvider } from "../shared/toast/Toast";
+import "../shared/dialog/dialog.css";
+import "../shared/toast/toast.css";
 import "./demo-data.css";
 import logo from "../../../../packages/design-system/assets/logo/hb-lockup-reverse.svg";
 import searchIcon from "../../../../packages/design-system/assets/icons/search.svg";
@@ -109,8 +113,8 @@ export default function App() {
     [dirty, setDirty] = useState(false),
     [scenarioPreview, setScenario] = useState("normal"),
     [view, setView] = useState({ key: "", state: "{}", items: [] as string[] });
-  const jobs = useRef<HTMLDialogElement>(null),
-    menuTrigger = useRef<HTMLButtonElement>(null),
+  const [jobsOpen, setJobsOpen] = useState(false);
+  const menuTrigger = useRef<HTMLButtonElement>(null),
     jobTrigger = useRef<HTMLButtonElement>(null),
     tabList = useRef<HTMLElement>(null);
   const audience: Audience = developer
@@ -420,9 +424,13 @@ export default function App() {
   const place = utilityPlace(nav, wide, mobile);
   const hasTasks = allowed.some((s) => s.id === "U03");
   const hasAssistant = context.assistant && allowed.some((s) => s.id === "A01");
-  const openJobs = () => jobs.current?.showModal();
+  const openJobs = () => setJobsOpen(true);
   const returnFromJobs = () =>
     (jobTrigger.current ?? document.querySelector<HTMLButtonElement>(".account-menu-button"))?.focus();
+  const closeJobs = () => {
+    setJobsOpen(false);
+    returnFromJobs();
+  };
   const tools = (
     <>
       <details className="planning-work shell-disclosure">
@@ -668,6 +676,7 @@ export default function App() {
   }
 
   return (
+    <ToastProvider l={l}>
     <div
       className={`planning-app service-shell ${connectionInspection ? "connection-inspection-shell" : ""} ${remaining ? "remaining-service-shell" : ""} ${screen?.id === "U01" || liveCollectedSource || liveReadWorkbench ? "overview-shell" : ""} ${portal ? "planning-portal" : ""} ${liveSourceData ? "live-source-screen" : ""} ${liveEvidence ? "live-evidence-screen" : ""} ${liveConnections ? "live-connections-screen" : ""} ${liveOnboarding ? "live-onboarding-screen" : ""}`}
     >
@@ -1151,31 +1160,30 @@ export default function App() {
           )}
         </main>
       </div>
-      <dialog
-        className="planning-jobs"
-        ref={jobs}
-        onCancel={returnFromJobs}
-      >
-        <h2>
-          {local(l, ["백그라운드 작업", "Background jobs", "المهام الخلفية"])}
-        </h2>
-        <p>
-          {local(l, [
-            "실제 작업 서비스가 연결되지 않았습니다. 화면에서 수행한 초안 검토는 작업을 생성하지 않습니다.",
-            "Job service is not connected. Reviewing a local draft does not create a job.",
-            "خدمة المهام غير متصلة. مراجعة مسودة محلية لا تنشئ مهمة.",
-          ])}
-        </p>
-        <button
-          autoFocus
-          onClick={() => {
-            jobs.current?.close();
-            returnFromJobs();
-          }}
+      {jobsOpen && (
+        <Dialog
+          l={l}
+          className="planning-jobs"
+          size="small"
+          titleId="planning-jobs-title"
+          title={local(l, ["백그라운드 작업", "Background jobs", "المهام الخلفية"])}
+          onClose={closeJobs}
+          footer={
+            <Button autoFocus onClick={closeJobs}>
+              {local(l, ["닫기", "Close", "إغلاق"])}
+            </Button>
+          }
         >
-          {local(l, ["닫기", "Close", "إغلاق"])}
-        </button>
-      </dialog>
+          <p>
+            {local(l, [
+              "실제 작업 서비스가 연결되지 않았습니다. 화면에서 수행한 초안 검토는 작업을 생성하지 않습니다.",
+              "Job service is not connected. Reviewing a local draft does not create a job.",
+              "خدمة المهام غير متصلة. مراجعة مسودة محلية لا تنشئ مهمة.",
+            ])}
+          </p>
+        </Dialog>
+      )}
     </div>
+    </ToastProvider>
   );
 }

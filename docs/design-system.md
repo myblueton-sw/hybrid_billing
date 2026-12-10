@@ -3,7 +3,7 @@ type: DesignSystem
 title: Hybrid Billing active design foundations
 description: Defines the adopted brand assets, the console visual system the owner chose on 2026-12-08 (enterprise cloud console style), its tokens, shell and component rules, and the boundaries of the supplied design-system reference.
 status: draft
-updated: 2026-12-08
+updated: 2026-12-10
 ---
 
 # Active scope and source
@@ -65,6 +65,9 @@ Controls are 32 px under a fine pointer and 44 px under a coarse pointer (`--con
 - **Alerts and notices.** Tinted status background, 8 px radius, no border or edge strip.
 - **Details.** A supplied chevron in link colour replaces the native marker and rotates when open.
 - **Empty and signed-out states.** Centred in a container with a title, a secondary body of at most 60ch and a normal button, instead of outlined boxes.
+- **Dialog** (`apps/console/src/shared/dialog/`). Native `<dialog>` opened with `showModal`, so it sits in the top layer with no z-index. White overlay surface, container border, 12 px radius and `--elev-3`, on the `--surface-backdrop` scrim. A header holds the 18/24 700 title, which names the dialog through `aria-labelledby`. The body scrolls, and a footer row holds the actions at inline-end. Widths are small 480, medium 640 and large 720 px, and a 600 px side sheet sits at inline-end. Below 768 px the dialog fills the width less 8 px on each side. Focus moves in on open, Tab and Shift+Tab wrap, and focus returns to the opener on close. Escape closes the dialog unless a busy state holds it; the hold reason then appears as a status line. Page scroll is locked while a dialog is open.
+- **Toast** (`apps/console/src/shared/toast/`). `ToastProvider` mounts one polite `role="status"` region at `--z-toast`, bottom inline-end. `useToast().show({ tone, message })` adds a message. Success, info and error use the flash fills with white text, and warning uses the warning status pair. Each message starts with its status word ("Success:", "Error:") and a supplied status icon, and has a named dismiss button. Errors and warnings never dismiss themselves. Success and info messages dismiss after 8 s, and the timer pauses while the region is hovered or focused. At most five messages show at once.
+- **State sentences.** StateView states for loading, empty (`none`), error (`failure`), not received and verified zero each carry one sentence under the title. The sentence keeps unknown apart from empty and zero, for example "Nothing is recorded yet. This is not a zero value." or "This could not be read. The value is unknown, not zero or empty."
 
 ## Sign-in
 

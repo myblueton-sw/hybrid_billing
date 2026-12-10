@@ -165,6 +165,33 @@ test("the top bar, interactive fill and control edge values reviewed on 2026-12-
   assert.equal(colour("--surface-base").toLowerCase(), "#ffffff");
 });
 
+test("dialog text, the held notice and the focus ring reach their ratios on the overlay surface", () => {
+  assert.deepEqual(below([
+    ["--text-body", "--surface-overlay"],
+    ["--text-muted", "--surface-overlay"],
+    ["--text-link", "--surface-overlay"],
+    ["--status-warning-fg", "--status-warning-bg"],
+  ], 4.5), []);
+  assert.deepEqual(below([
+    ["--focus-ring", "--surface-overlay"],
+    ["--border-input", "--surface-overlay"],
+  ], 3), []);
+});
+
+test("each toast tone draws text at 4.5:1 and its dismiss focus outline at 3:1 on its own fill", () => {
+  const toast = readFileSync(fileURLToPath(new URL("./toast/toast.css", import.meta.url)), "utf8");
+  const pairs = ["success", "info", "warning", "error"].map((tone): [string, string] => {
+    const body = new RegExp(`\\.toast\\[data-tone="${tone}"\\]\\s*\\{([^}]*)\\}`).exec(toast)?.[1] ?? "";
+    const fg = /--toast-fg:\s*var\((--[\w-]+)\)/.exec(body)?.[1];
+    const bg = /--toast-bg:\s*var\((--[\w-]+)\)/.exec(body)?.[1];
+    assert.ok(fg && bg, tone);
+    return [fg, bg];
+  });
+  assert.deepEqual(below(pairs, 4.5), []);
+  assert.deepEqual(below(pairs, 3), []);
+  assert.match(toast, /\.toast \.button\.toast-dismiss:focus-visible \{\s*outline-color: var\(--toast-fg\);/);
+});
+
 test("disabled text is exempt under WCAG 1.4.3 and stays visibly distinct from enabled text", () => {
   assert.ok(contrast(colour("--n-text-disabled"), colour("--surface-base")) < 4.5);
   assert.ok(contrast(colour("--n-text-disabled"), colour("--surface-base")) >= 2);

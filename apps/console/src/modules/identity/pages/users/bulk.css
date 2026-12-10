@@ -307,20 +307,8 @@ dialog.m01-confirm p {
   margin-block: var(--space-16);
 }
 dialog.m01-confirm {
-  inline-size: min(720px, calc(100vw - 32px));
-  max-block-size: 90dvh;
-  padding: var(--space-24);
-  overflow: auto;
-  border: 1px solid var(--border-container);
-  border-radius: var(--radius-sm);
-  background: var(--surface-page);
-  color: var(--text-body);
   container-type: inline-size;
   container-name: m01dialog;
-}
-dialog.m01-confirm h2 {
-  font-size: var(--text-20);
-  font-weight: var(--weight-strong);
 }
 dialog.m01-confirm .m01-confirm-facts {
   display: grid;
@@ -354,15 +342,6 @@ dialog.m01-confirm .m01-scope {
   font-weight: var(--weight-strong);
 }
 @media (max-width: 767px) {
-  dialog.m01-confirm {
-    inline-size: 100vw;
-    max-inline-size: 100vw;
-    block-size: 100dvh;
-    max-block-size: 100dvh;
-    margin: 0;
-    padding: var(--space-16);
-    border: 0;
-  }
   dialog.m01-confirm .live-buttons {
     flex-direction: column;
     align-items: stretch;

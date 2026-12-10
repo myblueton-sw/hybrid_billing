@@ -1,7 +1,7 @@
 ---
 type: Design
 title: Console design foundations
-description: Records the HYB-488 console foundation design. It covers the audit of the current token layers, the owner decisions of 2026-12-08, the primitive, semantic and component token architecture, type roles, spacing, z-index, density, contrast, the shell specification, the component list and the step plan with acceptance criteria. Step 1 adds the semantic token layer, a per-category shrink-only guard and a contrast test, with no intended visual change. Step 2 adds the shared Button, Field and StatusBadge primitives and moves the shared pager to them; the console-wide button sweep and the tag and field replacement are step 7. Step 3 replaces the app shell with a one-row header, an account menu, a 240px sidebar with a Navigation toggle below 1024px and a page header with an action row, and records its external references and affected screens. Step 4 adds the shared DataTable on the console visual system, with priority columns, a fine-pointer-only compact density and a static skeleton, adopted on the users list and the received cost and usage rows.
+description: Records the HYB-488 console foundation design. It covers the audit of the current token layers, the owner decisions of 2026-12-08, the primitive, semantic and component token architecture, type roles, spacing, z-index, density, contrast, the shell specification, the component list and the step plan with acceptance criteria. Step 1 adds the semantic token layer, a per-category shrink-only guard and a contrast test, with no intended visual change. Step 2 adds the shared Button, Field and StatusBadge primitives and moves the shared pager to them; the console-wide button sweep and the tag and field replacement are step 7. Step 3 replaces the app shell with a one-row header, an account menu, a 240px sidebar with a Navigation toggle below 1024px and a page header with an action row, and records its external references and affected screens. Step 4 adds the shared DataTable on the console visual system, with priority columns, a fine-pointer-only compact density and a static skeleton, adopted on the users list and the received cost and usage rows. Step 5 adds one shared Dialog and one shared Toast, moves nine dialogs to the Dialog, and adds one-sentence empty, loading and error patterns to StateView.
 status: draft
 ticket: HYB-488
 updated: 2026-12-10
@@ -25,6 +25,9 @@ sources:
   - resource: ../../../apps/console/src/app/ServiceHeader.tsx
   - resource: ../../../apps/console/src/app/shell.test.tsx
   - resource: ../../../apps/console/src/shared/page-header/PageHeader.tsx
+  - resource: ../../../apps/console/src/shared/dialog/Dialog.tsx
+  - resource: ../../../apps/console/src/shared/toast/Toast.tsx
+  - resource: ../../../apps/console/src/shared/state-view/vocabulary.ts
   - resource: ../../../apps/console/THIRD_PARTY_NOTICES.md
   - resource: ../../../apps/console/src/shared/table/DataTable.tsx
   - resource: ../../../apps/console/src/shared/table/data-table-model.ts
@@ -664,3 +667,110 @@ The ui-designer review of 290357d7 passed with non-blocking findings. Findings 1
 5. Arabic source data at 1440px: the Quantity header and value are both `text-align: end`, and their text runs share the end edge (left edge 457px for both). No change was needed.
 7. Source data hierarchy: the service-name line (`small.source-secondary`) is IBM Plex Sans in `--text-muted`, under the mono account ID. Column headers take only the numeric classes from their kind (`headerKind`), so the Row header no longer takes `cell-id` mono.
 10. The header select-all checkbox is vertically centred, with both centres measured at 859px. In the card layout below 768px, the users `.table-wrap` drops its border, radius and fill and keeps a top divider, as `.row-list` does.
+
+## Step 5: Dialog, Toast and StateView
+
+### External reference evidence (2026-12-10)
+
+- WAI-ARIA APG, Dialog (Modal) pattern, <https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/>.
+  - Observed: Tab and Shift+Tab wrap inside the dialog, and Escape closes it. Initial focus goes to the first focusable element, or to a static element at the start (`tabindex="-1"`) for long or structured content. Focus returns to the opener, or to another logical element when the opener is gone. The dialog uses `aria-modal="true"` and a visible title through `aria-labelledby`.
+  - Adopted: all of these.
+- Fluent 2, Dialog usage, <https://fluent2.microsoft.design/components/web/react/core/dialog/usage>.
+  - Observed: the anatomy is a mandatory title, an optional body and a footer with up to three actions. A modal dialog dims the page and traps focus, and focus returns to the trigger on close. An alert-type dialog cannot be closed with Escape.
+  - Adopted: the header, body and footer anatomy and the dimmed page. An Escape hold is allowed only for a busy state, and it states its reason.
+  - Rejected: closing on an outside click, which no existing dialog does.
+- Fluent 2, Toast usage, <https://fluent2.microsoft.design/components/web/react/core/toast/usage>.
+  - Observed: toasts are for non-critical information. A toast without an action times out after 7 s, and hovering pauses the timer. Toasts stay in one consistent corner. A toaster shows at most four. All intents except info use assertive live regions.
+  - Adopted: one corner (bottom inline-end), a pausable timeout for success and info only (8 s), and a bounded stack (five).
+  - Rejected: assertive announcements. The brief requires one polite region, and errors that need action stay on screen until dismissed.
+- Cloudscape Modal and Flashbar, <https://cloudscape.design/components/modal/> and <https://cloudscape.design/components/flashbar/>.
+  - Observed from the fetched text: a modal blocks the page but keeps it visible, and the flashbar types are error, success, in-progress and info. The rest of both pages is rendered by script, and the fetch returned only the introductions, so anatomy, colour and dismissal details were not observed in this step.
+  - Adopted: the flashbar fill colours already in `visual.css` (`--flash-*`), which were taken from the 2026-12-08 visual-system review. No Cloudscape code, icon or asset is used.
+
+### Components
+
+- `shared/dialog/Dialog.tsx` with `dialog-focus.ts` (pure focus helpers), `copy.ts` and `dialog.css`.
+  - Rendering: a native `<dialog>` opened with `showModal()` on mount, with `aria-modal="true"`, `aria-labelledby` set to the title and an optional `aria-describedby`.
+  - Layout: a header with the title and an optional header action, a scrolling body, and an optional footer action row. An optional `onSubmit` wraps the three parts in one form.
+  - Sizes: small, medium, large and side.
+  - Focus: the opener is captured at first render. If focus was lost with the dialog, it returns to the opener on unmount, provided the opener is still connected. Tab and Shift+Tab wrap at both ends. The title is a focus target (`tabindex="-1"`) only when the caller passes `titleRef`.
+  - Escape is handled on keydown. It calls `onClose`, unless `closeBlocked` is set; the dialog then stays open and shows the reason as a status line.
+  - Scroll lock: `:root:has(dialog.modal-dialog[open]) { overflow: hidden }`.
+  - Layer: the top layer, so the dialog needs no z-index (see the z-index scale above).
+- `shared/toast/Toast.tsx` with `toast-model.ts`, `copy.ts` and `toast.css`.
+  - `ToastProvider` is mounted once in `app/App.tsx` and renders a single polite `role="status"` region at `--z-toast`. `useToast()` returns `show`, `dismiss` and `clear`.
+  - Tones are success, info, warning and error. Each states its tone as a word and has a dismiss button.
+  - Errors and warnings never dismiss themselves.
+  - No screen showed a visible transient success message before this step: the only timed message is the screen-reader-only `useLive` region in onboarding setup. The Toast therefore ships with tests and the mounted region only, and no screen calls it yet.
+- StateView (`shared/state-view/`).
+  - Already in place and unchanged: the thirteen state kinds, including verified zero, none, not received and outcome unknown kept apart, with titles, guidance and missing-fact wording.
+  - Gap closed: a one-sentence pattern (`stateSentence`) for loading, empty (`none`), error (`failure`), not received and verified zero. It names the given scope or object verbatim and says whether the value is unknown, not zero or empty.
+  - `state-view.css` now reads semantic tokens instead of archive and duplicate names, with identical computed values. The baseline drops by 7 archive and 9 duplicate items.
+
+### Migrated dialogs
+
+All of these keep their commands, permissions, refusal handling and billing semantics. Only the frame, the focus handling and the Escape-hold notice changed.
+
+| Dialog | File | Size | Notes |
+| --- | --- | --- | --- |
+| Background jobs | `app/App.tsx` | small | now mounted on open instead of always present; actions use the shared Button |
+| Candidate detail | `planning/CandidateDetail.tsx` | side | header action uses the shared Button |
+| Closing detail | `modules/operations/pages/core-index-close/Detail.tsx` | side | the period, state and stage line moves from the header to the first body line |
+| Upload reception review | `modules/sources/pages/live-imports/UploadReview.tsx` | medium | footer uses the shared Button |
+| Input confirmation | `modules/sources/pages/input-review/Screen.tsx` | large | now mounted on intent; Escape held while sending |
+| End sessions | `modules/identity/pages/my-security/SessionSelection.tsx` | medium | Close moves to the footer |
+| Bulk revocation confirmation | `modules/identity/pages/users/BulkPrepare.tsx` | large | form wraps the dialog; Escape held while sending |
+| Trust policy confirmation | `modules/identity/pages/authentication/TrustConfirm.tsx` | large | form wraps the dialog; Escape held while sending |
+| Re-authentication | `service/Reauthenticate.tsx` | medium | actions stay inside the password form in the body; Escape held while confirming |
+
+In the command dialogs (input confirmation, end sessions, bulk revocation, trust policy, re-authentication), the buttons keep their existing native `disabled` busy states and screen classes. Moving them to the shared Button belongs to the step 7 button sweep.
+
+Not migrated: `shared/ReviewPanel.tsx`. It is the developer-mode owner screen-review instrument (`screen-review.md`), not a product screen. It opens imperatively, pins the reviewed scope on open, and is styled by `review-panel.css`. It keeps the native dialog, which already has the shared backdrop and frame from `visual.css`.
+
+### Visual changes
+
+- All migrated dialogs:
+  - The frame has a 12 px radius, a container border and the third elevation, as before from `visual.css`.
+  - New: a divided header, a scrolling body and a divided footer.
+  - The title is 18/24 700 in every dialog. Before, it was 16 to 24 px depending on the screen.
+  - Below 768 px, the trust, bulk-revocation and session dialogs are no longer full-screen; they fill the width less 8 px on each side, and footer buttons stretch.
+- Side sheets (candidate detail, closing detail): the header is pinned and only the body scrolls.
+- Background jobs: 480 px instead of 520 px, with the Close button in a footer row.
+- StateView: the loading, empty, error, not-received and verified-zero states show one more sentence under the title.
+- Backdrop: unchanged at `--surface-backdrop` (navy at 40% opacity, from `visual.css`). The step plan's "opaque backdrop" predates the 2026-12-08 visual-system decision, which redefined this token as translucent. The decision is left to the owner and is not changed here.
+
+### Affected screens marked for renewed owner review
+
+- Planning candidate screens with Inspect (for example S06 reconciliation).
+- U02 closing management.
+- Live imports reception review.
+- Source input review (S06 input).
+- M05 my security, end sessions.
+- M01 users, bulk revocation confirmation.
+- M02 authentication policy, confirmation.
+- Re-authentication.
+- The background jobs dialog in the shell.
+- The candidate workbench state view.
+
+### Verification (step 5)
+
+All commands ran in `apps/console` on the MacBook Pro.
+
+- `npx tsc --noEmit`: passed.
+- `npm test`: 2,163 tests, 2,158 passed, 0 failed and 5 skipped. The test script adds `shared/dialog/dialog-render.test.tsx` and `shared/toast/toast-render.test.tsx`. `contrast.test.ts` adds dialog and toast pairs, `style-tokens.test.ts` passed on the shrunk baseline, and the StateView tests cover the sentences.
+- `npm run build`: passed.
+- Rendered check: a scratch Playwright script against `vite` dev ran on candidate detail, closing detail, background jobs and an injected toast, in EN, KO and AR at 1440 and 390 px. 193 checks passed and 0 failed, with no page error.
+  - Dialog checks: modal state, aria-modal, title label, container border, white surface, scroll lock and release, Tab and Shift+Tab containment, Escape close, focus return to the opener, and no horizontal overflow.
+  - Toast checks: one polite status region at z-index 100, and status words.
+  - This is not owner screen acceptance.
+- Not rendered: the six dialogs that need the signed-in API service (upload reception, input confirmation, end sessions, bulk revocation, trust confirmation and re-authentication). They are checked by type checks and the existing render tests only.
+
+### Residuals
+
+- The backdrop opacity decision is open (see Visual changes).
+- Toast has no adopter yet.
+- The command-dialog buttons move to the shared Button in step 7.
+- `ReviewPanel` is not migrated.
+- The dead `#toast` rules in `shared/styles.css` and `shared/visual.css` remain. They are outside this step's permitted files.
+- The Korean and Arabic sentence and toast wording needs native-language review.
+- Coarse-pointer and screen-reader checks are pending.

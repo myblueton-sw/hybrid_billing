@@ -1,5 +1,5 @@
 import type { Locale } from "../types";
-import { facts, guidance, misc, pick, titles, type Words } from "./copy";
+import { facts, fill, guidance, misc, pick, sentences, titles, type Words } from "./copy";
 
 export type JobState = "queued" | "running" | "waiting" | "succeeded" | "failed" | "cancelled";
 
@@ -26,7 +26,22 @@ export const stateKinds: readonly StateKind[] = ["loading", "verified-zero", "no
 
 export type Fact = { label: string; text: string; missing: boolean; machine: boolean; prose: boolean };
 
-export type StateText = { title: string; tag: string; tagKind: "" | "confirm" | "stale" | "code"; facts: Fact[]; guidance: string; unbalanced: boolean; value: string };
+export type StateText = { title: string; sentence: string; tag: string; tagKind: "" | "confirm" | "stale" | "code"; facts: Fact[]; guidance: string; unbalanced: boolean; value: string };
+
+export function stateSentence(e: Evidence, l: Locale): string {
+  switch (e.kind) {
+    case "loading":
+      return e.scope ? fill(l, sentences.loadingScope, e.scope) : pick(l, sentences.loading);
+    case "none":
+      return e.object ? fill(l, sentences.noneObject, e.object) : pick(l, sentences.none);
+    case "verified-zero":
+    case "not-received":
+    case "failure":
+      return pick(l, sentences[e.kind]);
+    default:
+      return "";
+  }
+}
 
 export function partialBalanced(c: Counts): boolean {
   return c.targets === c.succeeded + c.held + c.failed + c.unprocessed;
@@ -40,7 +55,7 @@ export function stateText(e: Evidence, l: Locale): StateText {
     machine,
     prose,
   });
-  const out: StateText = { title: pick(l, titles[e.kind]), tag: "", tagKind: "", facts: [], guidance: pick(l, guidance[e.kind]), unbalanced: false, value: "" };
+  const out: StateText = { title: pick(l, titles[e.kind]), sentence: stateSentence(e, l), tag: "", tagKind: "", facts: [], guidance: pick(l, guidance[e.kind]), unbalanced: false, value: "" };
   switch (e.kind) {
     case "loading":
       out.facts = [fact(facts.scope, e.scope), fact(facts.stage, e.stage), fact(facts.checkedAt, e.checkedAt, true)];

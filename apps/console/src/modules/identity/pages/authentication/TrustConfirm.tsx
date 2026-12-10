@@ -7,6 +7,7 @@ import { FailureBox, Reason, reasonProblem } from "../users/Live";
 import { w } from "../users/live-copy";
 import { ConfirmBody, primaryLabel } from "./TrustConfirmBody";
 import { ty } from "./trust-copy";
+import { Dialog } from "../../../../shared/dialog/Dialog";
 import { asTrustFailure, candidateOf, configDigest, fatal, trustFailure, valuesFor, type Confirming } from "./trust-model";
 
 export type { Confirming };
@@ -31,10 +32,7 @@ export function ConfirmDialog({ l, page, api, k, opener, workspace, onDone, onCl
   const [focusKey, setFocusKey] = useState(0);
   const [digest, setDigest] = useState("");
   useEffect(() => {
-    const d = dialog.current;
-    if (d && !d.open && typeof d.showModal === "function") d.showModal();
     title.current?.focus();
-    return () => { if (d?.open) d.close(); };
   }, []);
   useEffect(() => {
     if (k.kind !== "propose" || !k.proposed) return;
@@ -88,21 +86,20 @@ export function ConfirmDialog({ l, page, api, k, opener, workspace, onDone, onCl
   };
   const label = primaryLabel(l, k);
   return (
-    <dialog className="m02-confirm" ref={dialog} aria-labelledby="m02-confirm-title"
-      onCancel={(e) => { e.preventDefault(); if (!busyRef.current) finish(dead); }}>
-      <form onSubmit={submit} noValidate>
-        <h2 id="m02-confirm-title" tabIndex={-1} ref={title}>{ty.confirmTitle(l, label, k.change?.number ?? 0)}</h2>
+    <Dialog l={l} dialogRef={dialog} className="m02-confirm" size="large" titleId="m02-confirm-title" titleRef={title} title={ty.confirmTitle(l, label, k.change?.number ?? 0)}
+      onClose={() => { if (!busyRef.current) finish(dead); }} closeBlocked={busy} onSubmit={submit}
+      footer={
+        <div className="live-buttons m02-confirm-actions">
+          {!dead && <button type="submit" className="live-primary" aria-busy={busy || undefined} disabled={busy}>{busy ? w.saving(l) : label}</button>}
+          <button type="button" className="live-secondary" disabled={busy} onClick={() => finish(dead)}>{dead ? ty.reloadClose(l) : ty.goBack(l)}</button>
+        </div>
+      }>
         {problem && (
           <Summary locale={l} title={sc.check(l)} problems={[{ field: "live-reason", message: problem }]} focusKey={focusKey} />
         )}
         {error !== null && <FailureBox l={l} error={error} focusKey={focusKey} describe={(l2, e2) => trustFailure(l2, e2, k.kind)} />}
         <ConfirmBody l={l} page={page} k={k} expectedDigest={digest} workspace={workspace} dead={dead} />
         {!dead && <Reason l={l} value={reason} onChange={(v) => { tried.current = attempt(); setReason(v); }} error={problem} />}
-        <div className="live-buttons m02-confirm-actions">
-          {!dead && <button type="submit" className="live-primary" aria-busy={busy || undefined} disabled={busy}>{busy ? w.saving(l) : label}</button>}
-          <button type="button" className="live-secondary" disabled={busy} onClick={() => finish(dead)}>{dead ? ty.reloadClose(l) : ty.goBack(l)}</button>
-        </div>
-      </form>
-    </dialog>
+    </Dialog>
   );
 }

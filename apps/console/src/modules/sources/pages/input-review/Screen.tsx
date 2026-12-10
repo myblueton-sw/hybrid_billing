@@ -7,6 +7,7 @@ import { allowed, confirmsEntered, entered, freshAttempt, reasonValid, reviewOf,
 import { copyFor, type CopyKey } from "./copy";
 import "./style.css";
 import { StatusWord } from "../../../../shared/state-view/StatusWord";
+import { Dialog } from "../../../../shared/dialog/Dialog";
 
 type Props = { locale: Locale; objectId?: string; onDirty: (dirty: boolean) => void };
 export default function InputReview(props: Props) {
@@ -24,7 +25,7 @@ function ReviewScreen({ locale, objectId, onDirty }: Props) {
   const [diagnostic, setDiagnostic] = useState<{ request: string; operation: string } | null>(null);
   const epoch = useRef(0), mounted = useRef(false), busy = useRef(false);
   const refresh = useRef<HTMLButtonElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null), cancel = useRef<HTMLButtonElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   async function read() {
     if (!objectId || busy.current) return;
@@ -49,8 +50,7 @@ function ReviewScreen({ locale, objectId, onDirty }: Props) {
   }, [objectId]);
   useEffect(() => { onDirty(sending || !!intent || !!reason); return () => onDirty(false); }, [sending, intent, reason, onDirty]);
   useEffect(() => {
-    if (intent && !dialog.current?.open) { dialog.current?.showModal(); cancel.current?.focus(); }
-    if (!intent && dialog.current?.open) dialog.current.close();
+    if (intent) cancel.current?.focus();
   }, [intent]);
   function close() { if (!busy.current) { setIntent(null); trigger.current?.focus(); } }
   function open(decision: Decision, button: HTMLButtonElement) {
@@ -118,14 +118,15 @@ function ReviewScreen({ locale, objectId, onDirty }: Props) {
           <button type="button" disabled={!reasonValid(reason) || !allowed(review, "reject") || !!intent} onClick={e => open("reject", e.currentTarget)}>{t("reject")}</button>
         </div></>}
     </section></div></>}
-    <dialog ref={dialog} className="ir-dialog" aria-labelledby="ir-dialog-title" onCancel={e => { e.preventDefault(); close(); }}>
-      {intent && <><h2 id="ir-dialog-title">{t(intent.decision === "confirm_publish" ? "confirm" : "reject")}</h2><p>{t("readback")}</p><p>{t(intent.decision === "confirm_publish" ? (entered(intent.review) ? "confirmEffectEntered" : "confirmEffect") : "rejectEffect")}</p>
+    {intent && <Dialog l={locale} className="ir-dialog" size="large" titleId="ir-dialog-title" title={t(intent.decision === "confirm_publish" ? "confirm" : "reject")} onClose={close} closeBlocked={sending}
+      footer={<div className="ir-buttons"><button ref={cancel} type="button" disabled={sending} onClick={close}>{t("cancel")}</button>
+          <button type="button" disabled={sending} onClick={() => void submit()}>{t(intent.decision === "confirm_publish" ? "confirm" : "reject")}</button></div>}>
+        <p>{t("readback")}</p><p>{t(intent.decision === "confirm_publish" ? (entered(intent.review) ? "confirmEffectEntered" : "confirmEffect") : "rejectEffect")}</p>
         {notice === "unknown" && <p>{t("unknown")}</p>}
         <dl>{rows(intent.review.fields, ["review", "workspace", "provider", "account", "period", "document", "digest", "scope_revision"])}
           <div><dt>{t("document_total")}</dt><dd><bdi dir="ltr">{intent.review.fields.document_currency} {intent.review.fields.document_total}</bdi></dd></div>
           <div><dt>{t("reason")}</dt><dd dir="auto">{intent.reason}</dd></div></dl>
-        <p role="status">{sending ? t("pending") : ""}</p><div className="ir-buttons"><button ref={cancel} type="button" disabled={sending} onClick={close}>{t("cancel")}</button>
-          <button type="button" disabled={sending} onClick={() => void submit()}>{t(intent.decision === "confirm_publish" ? "confirm" : "reject")}</button></div></>}
-    </dialog>
+        <p role="status">{sending ? t("pending") : ""}</p>
+    </Dialog>}
   </div>;
 }

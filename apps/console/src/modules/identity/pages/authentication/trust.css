@@ -447,7 +447,6 @@ dialog.m02-confirm .live-reason textarea {
   margin-inline: var(--space-4);
 }
 @media (max-width: 767px) {
-  dialog.m02-confirm .m02-confirm-actions button,
   .remaining-security .m02-live .live-buttons button,
   .remaining-security .m02-live .m02-actions button,
   .remaining-security .m02-live .m02-propose {

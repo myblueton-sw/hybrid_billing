@@ -44,7 +44,7 @@ test("loading shows a hidden static skeleton beside its text, and other states h
 test("the state sentence renders once under the title, and states without a pattern render none", async () => {
   const { StateView } = await import("./StateView");
   const loading = renderToStaticMarkup(createElement(StateView, { l: "en", evidence: { kind: "loading", scope: "May" } }));
-  assert.match(loading, /<\/div><p class="state-view-sentence">Loading May\. No value is shown until the read finishes\.<\/p><div class="state-view-skeleton"/);
+  assert.match(loading, /<\/div><p class="state-view-sentence">Loading May\. Values appear when loading finishes\.<\/p><div class="state-view-skeleton"/);
   const empty = renderToStaticMarkup(createElement(StateView, { l: "ko", evidence: { kind: "none" } }));
   assert.equal(empty.match(/state-view-sentence/g)?.length, 1);
   const blocked = renderToStaticMarkup(createElement(StateView, { l: "en", evidence: { kind: "blocked", code: "B-1" } }));

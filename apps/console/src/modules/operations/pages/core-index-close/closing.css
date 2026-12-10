@@ -136,7 +136,11 @@
 .closing-detail dl {
   display: grid;
   grid-template-columns: 140px minmax(0, 1fr);
-  gap: var(--space-8);
+  gap: var(--space-12);
+}
+.closing-detail dt {
+  color: var(--text-muted);
+  font-size: var(--text-14);
 }
 .closing-detail dd {
   margin: 0;
@@ -172,6 +176,10 @@
   }
   .closing-detail dl {
     grid-template-columns: 1fr;
+    gap: var(--space-4);
+  }
+  .closing-detail dd + dt {
+    margin-block-start: var(--space-12);
   }
 }
 

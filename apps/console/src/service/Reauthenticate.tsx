@@ -5,6 +5,7 @@ import { c } from "./copy";
 import { cancellable, outcomeOf, settleOnce } from "./reauth-model";
 import { demoPasswordFor, loadDemoSignIn } from "./demo-signin";
 import { Dialog } from "../shared/dialog/Dialog";
+import { closeDialog } from "../shared/dialog/dialog-focus";
 
 type Problem = "" | "empty" | "wrong";
 type Message = "" | "changed" | "failed";
@@ -57,7 +58,7 @@ export function Reauthenticate({ locale: l, login, workspace, csrf, opener, onDo
   const close = (ok: boolean) => {
     if (!valid()) return;
     clear();
-    dialog.current?.close();
+    closeDialog(dialog.current);
     restore();
     finish(ok);
   };
@@ -96,7 +97,7 @@ export function Reauthenticate({ locale: l, login, workspace, csrf, opener, onDo
         if (typing && document.activeElement === field.current) setStatus(c.reauthWrong(l));
       } else if (outcome.kind === "signed-out") {
         clear();
-        dialog.current?.close();
+        closeDialog(dialog.current);
         onSignedOut();
         finish(false);
       } else {

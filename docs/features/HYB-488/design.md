@@ -723,7 +723,7 @@ All of these keep their commands, permissions, refusal handling and billing sema
 | Trust policy confirmation | `modules/identity/pages/authentication/TrustConfirm.tsx` | large | form wraps the dialog; Escape held while sending |
 | Re-authentication | `service/Reauthenticate.tsx` | medium | actions stay inside the password form in the body; Escape held while confirming |
 
-In the command dialogs (input confirmation, end sessions, bulk revocation, trust policy, re-authentication), the buttons keep their existing native `disabled` busy states and screen classes. Moving them to the shared Button belongs to the step 7 button sweep.
+In the command dialogs (input confirmation, end sessions, bulk revocation, trust policy, re-authentication), the buttons keep their existing native `disabled` busy states and screen classes, and footers list the secondary action before the primary one. Moving them to the shared Button belongs to the step 7 button sweep.
 
 Not migrated: `shared/ReviewPanel.tsx`. It is the developer-mode owner screen-review instrument (`screen-review.md`), not a product screen. It opens imperatively, pins the reviewed scope on open, and is styled by `review-panel.css`. It keeps the native dialog, which already has the shared backdrop and frame from `visual.css`.
 
@@ -737,7 +737,7 @@ Not migrated: `shared/ReviewPanel.tsx`. It is the developer-mode owner screen-re
 - Side sheets (candidate detail, closing detail): the header is pinned and only the body scrolls.
 - Background jobs: 480 px instead of 520 px, with the Close button in a footer row.
 - StateView: the loading, empty, error, not-received and verified-zero states show one more sentence under the title.
-- Backdrop: unchanged at `--surface-backdrop` (navy at 40% opacity, from `visual.css`). The step plan's "opaque backdrop" predates the 2026-12-08 visual-system decision, which redefined this token as translucent. The decision is left to the owner and is not changed here.
+- Backdrop: unchanged at `--surface-backdrop` (navy at 40% opacity, from `visual.css`). The step plan's "opaque backdrop" predates the 2026-12-08 visual-system decision, which redefined this token as translucent. Root decision (2026-12-10, ui-designer concurring): the backdrop stays translucent under the 2026-12-08 visual system.
 
 ### Affected screens marked for renewed owner review
 
@@ -767,10 +767,45 @@ All commands ran in `apps/console` on the MacBook Pro.
 
 ### Residuals
 
-- The backdrop opacity decision is open (see Visual changes).
-- Toast has no adopter yet.
+- Toast has no adopter yet. When one is added, a toast is shown only after any open dialog closes. A modal dialog makes the page inert and sits above the `--z-toast` layer, so a toast raised under it would be neither visible nor operable.
 - The command-dialog buttons move to the shared Button in step 7.
 - `ReviewPanel` is not migrated.
 - The dead `#toast` rules in `shared/styles.css` and `shared/visual.css` remain. They are outside this step's permitted files.
 - The Korean and Arabic sentence and toast wording needs native-language review.
 - Coarse-pointer and screen-reader checks are pending.
+
+### Design review corrections (2026-12-10)
+
+The ui-designer review of `b28a63d1` found one blocking item and nine further findings. All were corrected in one pass.
+
+1. Blocking, background jobs. Opening the dialog now closes the My work disclosure and the navigation drawer first, so nothing renders above the backdrop. Focus returns to the disclosure `summary`, to the Navigation toggle when the drawer was open, or to the account menu button. It is returned by the Dialog's `returnFocusTo`; the manual focus call was removed.
+2. A native `close` event that the dialog did not request reopens the dialog and shows the hold reason while a busy state holds it. Otherwise it calls `onClose`. Examples are an Android back gesture and a repeated close request that skips `cancel`. Intended closes go through `closeDialog`, which marks them; the trust, bulk-revocation and re-authentication dialogs now call it instead of `dialog.close()`.
+3. The hold `role="status"` element is always mounted and stays empty until a hold.
+4. A toast is shown only after a dialog closes (see Residuals).
+5. The warning toast has a 1 px `--border-container` border.
+6. Closing detail terms are muted 14 px, with a 12 px gap between pairs (a 4 px term-to-value gap below 768 px).
+7. Footers list secondary then primary at inline-end, all inside the footer.
+   - The trust and bulk-revocation dialogs are reordered.
+   - End sessions moves its primary action into the footer.
+   - Input confirmation draws Confirm as primary; Reject stays secondary.
+   - Re-authentication keeps its actions in the password form, so Enter still submits.
+   - Below 768 px the footer buttons stretch.
+8. `:root` reserves a stable scrollbar gutter, so locking page scroll does not shift the layout.
+9. The toast region is a plain `div` with no empty named landmark. Its polite status list stays mounted.
+10. StateView copy:
+    - Loading: "Loading. Values appear when loading finishes."
+    - Verified zero: "The value is zero, and this zero has been checked."
+    - Korean empty: "아직 기록된 {x}이(가) 없습니다." The Korean particle is chosen from the last syllable, or written as the paired form for non-Hangul text.
+    - The Arabic sentences were updated to match.
+    - Terminology review is still needed.
+
+Verification of the corrections, after rebasing onto `origin/main` with step 4:
+
+- `npx tsc --noEmit`: passed.
+- `npm test`: 2,178 tests, 2,173 passed, 0 failed and 5 skipped.
+- `npm run build`: passed.
+- Scratch Playwright script: 23 checks passed and 0 failed, with no page error.
+  - Background jobs in EN 1440, AR 390 and KO 1440, each opened with the menu or drawer open first: no element outside the dialog was hit above the backdrop, the menu and drawer were closed, focus went into the dialog, and focus returned to the summary or the Navigation toggle.
+  - Closing detail in KO 390: 14 px terms and a stable gutter.
+  - End sessions in EN 1440 and AR 390, against a local `hb-api --seed sample` on a scratch port, signed in as the sample member with two sessions: the footer is secondary then primary, the status element is mounted, focus is inside, and Escape closes.
+  - The trust and bulk-revocation dialogs were not rendered, because the sample seed's activation file names only the member account.

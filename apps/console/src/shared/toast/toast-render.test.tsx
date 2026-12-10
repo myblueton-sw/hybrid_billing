@@ -10,11 +10,12 @@ import { autoDismissMs, emptyToasts, toastLimit, toastReducer, toastTones, type 
 const langs = ["en", "ko", "ar"] as const;
 const css = readFileSync(fileURLToPath(new URL("./toast.css", import.meta.url)), "utf8");
 
-test("toast: one polite status region is present even when empty, so later messages are announced", () => {
+test("toast: one polite status region is present even when empty, with no empty named landmark", () => {
   for (const l of langs) {
     const html = renderToStaticMarkup(<ToastProvider l={l}><main>page</main></ToastProvider>);
     assert.equal(html.match(/aria-live=/g)?.length, 1);
-    assert.match(html, new RegExp(`<main>page</main><section class="toast-region" aria-label="${toastCopy.region(l)}"><div class="toast-list" role="status" aria-live="polite" aria-relevant="additions text"></div></section>$`));
+    assert.match(html, /<main>page<\/main><div class="toast-region"><div class="toast-list" role="status" aria-live="polite" aria-relevant="additions text"><\/div><\/div>$/);
+    assert.doesNotMatch(html, /<section|aria-label=/);
   }
 });
 
@@ -66,5 +67,6 @@ test("toast: the region sits at the toast layer with logical insets, and each to
     const body = css.slice(at, css.indexOf("}", at));
     assert.match(body, new RegExp(`--toast-fg: var\\(${fg}\\);`), tone);
     assert.match(body, new RegExp(`--toast-bg: var\\(${bg}\\);`), tone);
+    assert.equal(/border:/.test(body), tone === "warning", tone);
   }
 });

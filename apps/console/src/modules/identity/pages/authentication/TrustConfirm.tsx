@@ -8,6 +8,7 @@ import { w } from "../users/live-copy";
 import { ConfirmBody, primaryLabel } from "./TrustConfirmBody";
 import { ty } from "./trust-copy";
 import { Dialog } from "../../../../shared/dialog/Dialog";
+import { closeDialog } from "../../../../shared/dialog/dialog-focus";
 import { asTrustFailure, candidateOf, configDigest, fatal, trustFailure, valuesFor, type Confirming } from "./trust-model";
 
 export type { Confirming };
@@ -41,7 +42,7 @@ export function ConfirmDialog({ l, page, api, k, opener, workspace, onDone, onCl
     return () => { live = false; };
   }, [k]);
   const finish = (reload: boolean) => {
-    dialog.current?.close();
+    closeDialog(dialog.current);
     onClose(reload);
     const kind = k.kind;
     window.setTimeout(() => {
@@ -65,12 +66,12 @@ export function ConfirmDialog({ l, page, api, k, opener, workspace, onDone, onCl
     try {
       const target = k.kind === "propose" && !k.change ? "trust" : k.change?.id ?? "";
       const out = await api.command(commandOf[k.kind], target, page.revision, reason, valuesFor(page, k), tried.current);
-      dialog.current?.close();
+      closeDialog(dialog.current);
       onDone(k, out);
     } catch (err) {
       const shown = asTrustFailure(err, page);
       if (shown instanceof AdminError && shown.failure === "unauthenticated") {
-        dialog.current?.close();
+        closeDialog(dialog.current);
         onSignedOut();
         return;
       }
@@ -89,10 +90,10 @@ export function ConfirmDialog({ l, page, api, k, opener, workspace, onDone, onCl
     <Dialog l={l} dialogRef={dialog} className="m02-confirm" size="large" titleId="m02-confirm-title" titleRef={title} title={ty.confirmTitle(l, label, k.change?.number ?? 0)}
       onClose={() => { if (!busyRef.current) finish(dead); }} closeBlocked={busy} onSubmit={submit}
       footer={
-        <div className="live-buttons m02-confirm-actions">
-          {!dead && <button type="submit" className="live-primary" aria-busy={busy || undefined} disabled={busy}>{busy ? w.saving(l) : label}</button>}
+        <>
           <button type="button" className="live-secondary" disabled={busy} onClick={() => finish(dead)}>{dead ? ty.reloadClose(l) : ty.goBack(l)}</button>
-        </div>
+          {!dead && <button type="submit" className="live-primary" aria-busy={busy || undefined} disabled={busy}>{busy ? w.saving(l) : label}</button>}
+        </>
       }>
         {problem && (
           <Summary locale={l} title={sc.check(l)} problems={[{ field: "live-reason", message: problem }]} focusKey={focusKey} />

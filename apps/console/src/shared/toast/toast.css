@@ -40,6 +40,7 @@
 .toast[data-tone="warning"] {
   --toast-fg: var(--status-warning-fg);
   --toast-bg: var(--status-warning-bg);
+  border: var(--border-width) solid var(--border-container);
 }
 .toast-icon {
   margin-block-start: var(--space-4);

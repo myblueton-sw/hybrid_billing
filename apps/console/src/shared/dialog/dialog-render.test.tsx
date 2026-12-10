@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Dialog, heldReason } from "./Dialog";
-import { escapeOutcome, focusLost, hide, returnFocus, showModal, tabbable, trapStep } from "./dialog-focus";
+import { closeDialog, closedOutcome, escapeOutcome, focusLost, hide, returnFocus, showModal, tabbable, trapStep } from "./dialog-focus";
 import { dialogCopy } from "./copy";
 import { Button } from "../controls/Button";
 
@@ -27,8 +27,7 @@ test("dialog: it is modal and labelled by its own title, with header, body and a
     assert.match(html, /^<dialog class="modal-dialog" data-size="medium" aria-modal="true" aria-labelledby="t1" aria-describedby="d1">/);
     assert.match(html, /<header class="modal-dialog-header"><h2 id="t1" class="modal-dialog-title">Review upload<\/h2><\/header>/);
     assert.match(html, /<div class="modal-dialog-body"><p id="d1">Body<\/p><\/div>/);
-    assert.match(html, /<div class="modal-dialog-footer"><button type="button" class="button" data-variant="primary">Confirm<\/button><\/div><\/dialog>$/);
-    assert.doesNotMatch(html, /modal-dialog-held/);
+    assert.match(html, /<p id="t1-held" class="modal-dialog-held" role="status"><\/p><div class="modal-dialog-footer"><button type="button" class="button" data-variant="primary">Confirm<\/button><\/div><\/dialog>$/);
   }
 });
 
@@ -39,7 +38,7 @@ test("dialog: a submitting dialog wraps title, body and actions in one form, and
     </Dialog>,
   );
   assert.match(html, /^<dialog class="modal-dialog x-detail" data-size="side" aria-modal="true" aria-labelledby="t2" lang="ar" dir="rtl"><form class="modal-dialog-form" noValidate="">/);
-  assert.match(html, /<\/div><div class="modal-dialog-footer"><button type="submit">Go<\/button><\/div><\/form><\/dialog>$/);
+  assert.match(html, /<\/p><div class="modal-dialog-footer"><button type="submit">Go<\/button><\/div><\/form><\/dialog>$/);
 });
 
 test("dialog: the title is a focus target only when the caller moves focus to it", () => {
@@ -126,4 +125,21 @@ test("dialog: the frame uses the overlay surface, a container border, the backdr
   assert.match(rule(":root:has(dialog.modal-dialog[open])"), /overflow: hidden;/);
   assert.match(rule('dialog.modal-dialog[data-size="side"]'), /margin-inline: auto 0;/);
   assert.doesNotMatch(css, /\b(left|right)\s*:|margin-(left|right)|padding-(left|right)|z-index/);
+});
+
+test("dialog: a close the dialog did not ask for reopens it while held and otherwise reports the close", () => {
+  const node = (open: boolean, closing?: string) => ({ open, close: () => undefined, dataset: closing ? { closing } : ({} as Record<string, string | undefined>) });
+  assert.equal(closedOutcome(node(false), false), "close");
+  assert.equal(closedOutcome(node(false), true), "reopen");
+  assert.equal(closedOutcome(node(true), false), "ignore");
+  const intended = node(false, "intended");
+  assert.equal(closedOutcome(intended, true), "ignore");
+  assert.equal(intended.dataset.closing, undefined);
+  assert.equal(closedOutcome(intended, true), "reopen");
+  const live = { open: true, close: () => { live.open = false; }, dataset: {} as Record<string, string | undefined> };
+  closeDialog(live);
+  assert.equal(live.open, false);
+  assert.equal(closedOutcome(live, true), "ignore");
+  closeDialog(null);
+  closeDialog(undefined);
 });

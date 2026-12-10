@@ -1,3 +1,6 @@
+:root {
+  scrollbar-gutter: stable;
+}
 :root:has(dialog.modal-dialog[open]) {
   overflow: hidden;
 }
@@ -88,6 +91,9 @@ dialog.modal-dialog .modal-dialog-held {
   background: var(--status-warning-bg);
   color: var(--status-warning-fg);
 }
+dialog.modal-dialog .modal-dialog-held:empty {
+  padding: 0;
+}
 dialog.modal-dialog .modal-dialog-footer {
   display: flex;
   flex: none;
@@ -116,7 +122,7 @@ dialog.modal-dialog .modal-dialog-footer > * {
   dialog.modal-dialog .modal-dialog-footer {
     padding-inline: var(--space-16);
   }
-  dialog.modal-dialog .modal-dialog-footer > * {
+  dialog.modal-dialog .modal-dialog-footer > :is(button, a) {
     flex: 1 1 auto;
   }
 }

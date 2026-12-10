@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { partialBalanced, stateKinds, stateSentence, stateText, type Evidence, type JobState } from "./vocabulary";
-import { guidance, marks, misc, sentences, titles } from "./copy";
+import { guidance, marks, misc, particle, sentences, titles } from "./copy";
 
 const full: Evidence[] = [
   { kind: "loading", scope: "LE-1 2026-10", stage: "allocation", checkedAt: "2026-11-28T10:00Z", cancellable: true },
@@ -124,11 +124,11 @@ test("empty, loading and error each have one sentence, and unknown stays distinc
   assert.match(stateSentence({ kind: "none" }, "en"), /not a zero value/);
   assert.match(stateSentence({ kind: "not-received" }, "en"), /unknown, not zero or empty/);
   assert.match(stateSentence({ kind: "failure" }, "en"), /unknown, not zero or empty/);
-  assert.match(stateSentence({ kind: "verified-zero", value: "0", basis: "b" }, "en"), /zero is verified/);
+  assert.match(stateSentence({ kind: "verified-zero", value: "0", basis: "b" }, "en"), /this zero has been checked/);
 });
 
 test("the sentence names the given scope or object verbatim and never invents one", () => {
-  assert.equal(stateSentence({ kind: "loading", scope: "LE-1 2026-10" }, "en"), "Loading LE-1 2026-10. No value is shown until the read finishes.");
+  assert.equal(stateSentence({ kind: "loading", scope: "LE-1 2026-10" }, "en"), "Loading LE-1 2026-10. Values appear when loading finishes.");
   assert.equal(stateSentence({ kind: "none", object: "registered contracts" }, "en"), "No registered contracts recorded yet. This is not a zero value.");
   assert.equal(stateSentence({ kind: "none", object: "a $& b" }, "en"), "No a $& b recorded yet. This is not a zero value.");
   assert.equal(stateSentence({ kind: "loading", scope: "" }, "en"), sentences.loading[0]);
@@ -137,4 +137,17 @@ test("the sentence names the given scope or object verbatim and never invents on
     assert.ok(stateSentence({ kind: "none", object: "O-9" }, l).includes("O-9"));
     assert.doesNotMatch(stateSentence({ kind: "none" }, l), /\{x\}/);
   }
+});
+
+test("Korean sentences pick the particle from the final syllable and fall back to the paired form", () => {
+  assert.equal(particle("계약", "이가"), "이");
+  assert.equal(particle("청구서", "이가"), "가");
+  assert.equal(particle("계약", "을를"), "을");
+  assert.equal(particle("청구서", "을를"), "를");
+  assert.equal(particle("RUN-7", "이가"), "이(가)");
+  assert.equal(particle("2026-10", "을를"), "을(를)");
+  assert.equal(stateSentence({ kind: "none", object: "등록된 계약" }, "ko"), "아직 기록된 등록된 계약이 없습니다. 0 값이 아닙니다.");
+  assert.equal(stateSentence({ kind: "none", object: "청구서" }, "ko"), "아직 기록된 청구서가 없습니다. 0 값이 아닙니다.");
+  assert.equal(stateSentence({ kind: "loading", scope: "LE-1" }, "ko"), "LE-1을(를) 불러오는 중입니다. 불러오기가 끝나면 값이 표시됩니다.");
+  assert.equal(stateSentence({ kind: "loading", scope: "$& 계약" }, "ko"), "$& 계약을 불러오는 중입니다. 불러오기가 끝나면 값이 표시됩니다.");
 });

@@ -91,16 +91,25 @@ export const marks = {
 } as const satisfies Record<string, Words>;
 
 export const sentences = {
-  loading: ["Loading. No value is shown until the read finishes.", "불러오는 중입니다. 조회가 끝날 때까지 값을 표시하지 않습니다.", "جارٍ التحميل. لا تُعرض أي قيمة حتى تنتهي القراءة."],
-  loadingScope: ["Loading {x}. No value is shown until the read finishes.", "불러오는 중: {x}. 조회가 끝날 때까지 값을 표시하지 않습니다.", "جارٍ تحميل {x}. لا تُعرض أي قيمة حتى تنتهي القراءة."],
+  loading: ["Loading. Values appear when loading finishes.", "불러오는 중입니다. 불러오기가 끝나면 값이 표시됩니다.", "جارٍ التحميل. تظهر القيم عند انتهاء التحميل."],
+  loadingScope: ["Loading {x}. Values appear when loading finishes.", "{x}{을를} 불러오는 중입니다. 불러오기가 끝나면 값이 표시됩니다.", "جارٍ تحميل {x}. تظهر القيم عند انتهاء التحميل."],
   none: ["Nothing is recorded yet. This is not a zero value.", "아직 기록된 항목이 없습니다. 0 값이 아닙니다.", "لم يُسجَّل شيء بعد. هذه ليست قيمة صفرية."],
-  noneObject: ["No {x} recorded yet. This is not a zero value.", "아직 기록되지 않음: {x}. 0 값이 아닙니다.", "لا يوجد {x} مسجَّل بعد. هذه ليست قيمة صفرية."],
-  "verified-zero": ["The value is zero, and the zero is verified.", "값은 0이며 확인된 0입니다.", "القيمة صفر، وهو صفر مُتحقَّق منه."],
+  noneObject: ["No {x} recorded yet. This is not a zero value.", "아직 기록된 {x}{이가} 없습니다. 0 값이 아닙니다.", "لا يوجد {x} مسجَّل بعد. هذه ليست قيمة صفرية."],
+  "verified-zero": ["The value is zero, and this zero has been checked.", "값은 0이며, 이 0은 확인된 값입니다.", "القيمة صفر، وقد تم التحقق من هذا الصفر."],
   "not-received": ["Not received yet. The value is unknown, not zero or empty.", "아직 수신되지 않았습니다. 값은 0이나 빈 값이 아니라 알 수 없는 상태입니다.", "لم يُستلم بعد. القيمة غير معروفة، وليست صفرًا أو فارغة."],
   failure: ["This could not be read. The value is unknown, not zero or empty.", "조회하지 못했습니다. 값은 0이나 빈 값이 아니라 알 수 없는 상태입니다.", "تعذّرت القراءة. القيمة غير معروفة، وليست صفرًا أو فارغة."],
 } as const satisfies Record<string, Words>;
 
-export const fill = (l: Locale, w: Words, x: string) => pick(l, w).replace("{x}", () => x);
+const particles = { 이가: ["이", "가", "이(가)"], 을를: ["을", "를", "을(를)"] } as const;
+
+export function particle(word: string, pair: keyof typeof particles): string {
+  const code = word.trim().slice(-1).charCodeAt(0);
+  if (!(code >= 0xac00 && code <= 0xd7a3)) return particles[pair][2];
+  return (code - 0xac00) % 28 !== 0 ? particles[pair][0] : particles[pair][1];
+}
+
+export const fill = (l: Locale, w: Words, x: string) =>
+  pick(l, w).replace(/\{x\}(\{(이가|을를)\})?/, (_, __, pair: keyof typeof particles | undefined) => (pair ? x + particle(x, pair) : x));
 
 const accessScreen: Words =["Users and access", "사용자·접근", "المستخدمون والوصول"];
 

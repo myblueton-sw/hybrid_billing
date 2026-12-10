@@ -11,15 +11,28 @@ export const tabbable = [
   "[tabindex]:not([tabindex='-1'])",
 ].join(", ");
 
-export type ModalNode = { open: boolean; showModal?: () => void; close: () => void };
+export type ModalNode = { open: boolean; showModal?: () => void; close: () => void; dataset?: Record<string, string | undefined> };
 export type Focusable = { isConnected: boolean; focus: () => void };
 
 export function showModal(node: ModalNode): void {
   if (!node.open && typeof node.showModal === "function") node.showModal();
 }
 
-export function hide(node: ModalNode): void {
-  if (node.open) node.close();
+export function hide(node: ModalNode | null | undefined): void {
+  if (!node?.open) return;
+  if (node.dataset) node.dataset.closing = "intended";
+  node.close();
+}
+
+export const closeDialog = hide;
+
+export type ClosedOutcome = "ignore" | "reopen" | "close";
+
+export function closedOutcome(node: ModalNode, blocked: boolean): ClosedOutcome {
+  const intended = node.dataset?.closing === "intended";
+  if (node.dataset) delete node.dataset.closing;
+  if (intended || node.open) return "ignore";
+  return blocked ? "reopen" : "close";
 }
 
 export function focusLost<T>(active: T | null, body: T | null, inside: (node: T) => boolean): boolean {

@@ -119,8 +119,8 @@ function ReviewScreen({ locale, objectId, onDirty }: Props) {
         </div></>}
     </section></div></>}
     {intent && <Dialog l={locale} className="ir-dialog" size="large" titleId="ir-dialog-title" title={t(intent.decision === "confirm_publish" ? "confirm" : "reject")} onClose={close} closeBlocked={sending}
-      footer={<div className="ir-buttons"><button ref={cancel} type="button" disabled={sending} onClick={close}>{t("cancel")}</button>
-          <button type="button" disabled={sending} onClick={() => void submit()}>{t(intent.decision === "confirm_publish" ? "confirm" : "reject")}</button></div>}>
+      footer={<><button ref={cancel} type="button" disabled={sending} onClick={close}>{t("cancel")}</button>
+          <button type="button" className={intent.decision === "confirm_publish" ? "primary" : undefined} disabled={sending} onClick={() => void submit()}>{t(intent.decision === "confirm_publish" ? "confirm" : "reject")}</button></>}>
         <p>{t("readback")}</p><p>{t(intent.decision === "confirm_publish" ? (entered(intent.review) ? "confirmEffectEntered" : "confirmEffect") : "rejectEffect")}</p>
         {notice === "unknown" && <p>{t("unknown")}</p>}
         <dl>{rows(intent.review.fields, ["review", "workspace", "provider", "account", "period", "document", "digest", "scope_revision"])}

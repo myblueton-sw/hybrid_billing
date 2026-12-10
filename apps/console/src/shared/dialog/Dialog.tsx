@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref, type RefObject, type SyntheticEvent } from "react";
 import type { Locale } from "../types";
 import { dialogCopy } from "./copy";
-import { escapeOutcome, focusLost, hide, returnFocus, showModal, tabbable, trapStep } from "./dialog-focus";
+import { closedOutcome, escapeOutcome, focusLost, hide, returnFocus, showModal, tabbable, trapStep } from "./dialog-focus";
 
 export type DialogSize = "small" | "medium" | "large" | "side";
 
@@ -19,6 +19,7 @@ export type DialogProps = {
   size?: DialogSize;
   className?: string;
   dialogRef?: RefObject<HTMLDialogElement | null>;
+  returnFocusTo?: RefObject<HTMLElement | null>;
   lang?: string;
   dir?: "ltr" | "rtl";
   children?: ReactNode;
@@ -42,7 +43,7 @@ export function heldReason(l: Locale, closeBlocked: boolean | string | undefined
   return typeof closeBlocked === "string" ? closeBlocked : dialogCopy.held(l);
 }
 
-export function Dialog({ l, titleId, title, titleRef, headerEnd, describedBy, onClose, closeBlocked, footer, onSubmit, size = "medium", className, dialogRef, lang, dir, children }: DialogProps) {
+export function Dialog({ l, titleId, title, titleRef, headerEnd, describedBy, onClose, closeBlocked, footer, onSubmit, size = "medium", className, dialogRef, returnFocusTo, lang, dir, children }: DialogProps) {
   const own = useRef<HTMLDialogElement>(null);
   const node = dialogRef ?? own;
   const opener = useRef<HTMLElement | null>(currentFocus());
@@ -59,7 +60,7 @@ export function Dialog({ l, titleId, title, titleRef, headerEnd, describedBy, on
     return () => {
       hide(d);
       const active = currentFocus();
-      returnFocus(opener.current, focusLost(active, document.body, (el) => d.contains(el)));
+      returnFocus(returnFocusTo?.current ?? opener.current, focusLost(active, document.body, (el) => d.contains(el)));
     };
   }, []);
   const escape = () => {
@@ -93,6 +94,14 @@ export function Dialog({ l, titleId, title, titleRef, headerEnd, describedBy, on
     event.preventDefault();
     escape();
   };
+  const closed = (event: SyntheticEvent<HTMLDialogElement>) => {
+    const d = event.currentTarget;
+    const outcome = closedOutcome(d, !!reason);
+    if (outcome === "reopen") {
+      showModal(d);
+      setHeld(true);
+    } else if (outcome === "close") onClose();
+  };
   const described = [describedBy, held && reason ? heldId : ""].filter(Boolean).join(" ") || undefined;
   const parts = (
     <>
@@ -103,11 +112,9 @@ export function Dialog({ l, titleId, title, titleRef, headerEnd, describedBy, on
         {headerEnd}
       </header>
       <div className="modal-dialog-body">{children}</div>
-      {held && reason && (
-        <p id={heldId} className="modal-dialog-held" role="status">
-          {reason}
-        </p>
-      )}
+      <p id={heldId} className="modal-dialog-held" role="status">
+        {held && reason ? reason : ""}
+      </p>
       {footer && <div className="modal-dialog-footer">{footer}</div>}
     </>
   );
@@ -123,6 +130,7 @@ export function Dialog({ l, titleId, title, titleRef, headerEnd, describedBy, on
       dir={dir}
       onKeyDown={keyDown}
       onCancel={cancel}
+      onClose={closed}
     >
       {onSubmit ? (
         <form className="modal-dialog-form" onSubmit={onSubmit} noValidate>

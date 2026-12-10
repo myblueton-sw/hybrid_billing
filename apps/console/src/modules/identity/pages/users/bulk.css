@@ -341,12 +341,6 @@ dialog.m01-confirm .service-field.live-reason textarea {
 dialog.m01-confirm .m01-scope {
   font-weight: var(--weight-strong);
 }
-@media (max-width: 767px) {
-  dialog.m01-confirm .live-buttons {
-    flex-direction: column;
-    align-items: stretch;
-  }
-}
 [data-security-screen="M01"] .m01-jobs-split[data-mode="split"][data-open="true"] {
   display: grid;
   grid-template-columns: minmax(320px, 2fr) minmax(0, 3fr);

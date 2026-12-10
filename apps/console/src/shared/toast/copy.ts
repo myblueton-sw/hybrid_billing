@@ -13,5 +13,4 @@ const words: Record<ToastTone, readonly [string, string, string]> = {
 export const toastCopy = {
   word: (l: Locale, tone: ToastTone) => t(l, ...words[tone]),
   dismiss: (l: Locale) => t(l, "Dismiss notification", "알림 닫기", "إغلاق الإشعار"),
-  region: (l: Locale) => t(l, "Notifications", "알림", "الإشعارات"),
 };

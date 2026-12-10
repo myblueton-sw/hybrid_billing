@@ -48,9 +48,8 @@ export function ToastRegion({ l, items, onDismiss }: { l: Locale; items: readonl
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   return (
-    <section
+    <div
       className="toast-region"
-      aria-label={toastCopy.region(l)}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)}
@@ -63,7 +62,7 @@ export function ToastRegion({ l, items, onDismiss }: { l: Locale; items: readonl
           <ToastCard key={item.id} l={l} item={item} paused={hovered || focused} onDismiss={onDismiss} />
         ))}
       </div>
-    </section>
+    </div>
   );
 }
 

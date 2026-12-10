@@ -120,7 +120,8 @@ export default function SessionSelection({ l, api, handle, store, onClose, onSig
     void submitSelected(store,api,{ selection:prepared.selection,digest:prepared.digest,count:prepared.count },prepared.kind);
   };
   return <Dialog l={l} dialogRef={dialog} className="mysec-end" titleId="mysec-selection-title" titleRef={heading} title={handle ? m.endOneTitle(l) : e.othersTitle(l)} onClose={onClose}
-    footer={<div className="live-buttons"><button type="button" className="live-secondary" onClick={onClose}>{e.close(l)}</button></div>}>
+    footer={<><button type="button" className="live-secondary" onClick={onClose}>{e.close(l)}</button>
+      {prepared && prepared.count !== null && <button type="button" className="live-primary" disabled={!ready || !confirmed} onClick={submit}>{handle ? m.endOneButton(l) : e.button(l,prepared.count)}</button>}</>}>
     <p className="mysec-end-scope">{e.scope(l)}</p><p className="mysec-end-note">{handle ? m.endOneImpact(l) : sq.fullScope(l)}</p>
     {busy && <p role="status">{e.reading(l)}</p>}
     {failed && <div className="service-summary" role="alert"><p>{failure instanceof AdminError && failure.code === "revision_conflict" ? sq.expired(l) : failure instanceof AdminError && failure.failure === "limited" ? sq.capacity(l) : sq.readFailed(l)}</p><button type="button" className="live-secondary" disabled={busy} onClick={() => prepared?.state === "sealed" ? void readPreview(prepared,after,trail) : void prepare(prepared ?? undefined)}>{!prepared && failure instanceof AdminError && ["revision_conflict","unsupported_command"].includes(failure.code) ? sq.fresh(l) : c.tryAgain(l)}</button></div>}
@@ -132,7 +133,7 @@ export default function SessionSelection({ l, api, handle, store, onClose, onSig
           <button type="button" className="live-secondary" disabled={busy || !preview.next} onClick={() => void readPreview(prepared,preview.next,[...trail,after].slice(-32))}>{sq.next(l)}</button></div></>}
       {kind === "others" && <p className="mysec-end-note">{e.note(l)}</p>}
       <label className="mysec-confirm"><input type="checkbox" checked={confirmed} disabled={!ready} onChange={event => setConfirmed(event.target.checked)} />{handle ? m.endOneButton(l) : e.button(l,prepared.count)}</label>
-      <button type="button" className="live-primary" disabled={!ready || !confirmed} onClick={submit}>{handle ? m.endOneButton(l) : e.button(l,prepared.count)}</button></>}
+</>}
     <IntentRecovery l={l} api={api} store={store} />
     {!snapshot.intent && snapshot.error !== null && <div role="alert"><p>{snapshot.error instanceof AdminError && snapshot.error.code === "revision_conflict" ? sq.expired(l) : snapshot.error instanceof AdminError && snapshot.error.failure === "limited" ? sq.capacity(l) : sq.refused(l)}</p><button type="button" className="live-secondary" disabled={busy} onClick={() => void prepare()}>{sq.fresh(l)}</button></div>}
   </Dialog>;

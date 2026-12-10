@@ -116,6 +116,7 @@ export default function App() {
   const [jobsOpen, setJobsOpen] = useState(false);
   const menuTrigger = useRef<HTMLButtonElement>(null),
     jobTrigger = useRef<HTMLButtonElement>(null),
+    jobsReturn = useRef<HTMLElement | null>(null),
     tabList = useRef<HTMLElement>(null);
   const audience: Audience = developer
     ? audiencePreview
@@ -424,13 +425,22 @@ export default function App() {
   const place = utilityPlace(nav, wide, mobile);
   const hasTasks = allowed.some((s) => s.id === "U03");
   const hasAssistant = context.assistant && allowed.some((s) => s.id === "A01");
-  const openJobs = () => setJobsOpen(true);
-  const returnFromJobs = () =>
-    (jobTrigger.current ?? document.querySelector<HTMLButtonElement>(".account-menu-button"))?.focus();
-  const closeJobs = () => {
-    setJobsOpen(false);
-    returnFromJobs();
+  const openJobs = () => {
+    const menu = jobTrigger.current?.closest("details") ?? null;
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const fromMenu = !!menu && !!active && menu.contains(active);
+    jobsReturn.current = drawerOpen
+      ? menuTrigger.current
+      : fromMenu
+        ? menu.querySelector<HTMLElement>("summary")
+        : active && active !== document.body
+          ? active
+          : document.querySelector<HTMLElement>(".account-menu-button");
+    if (menu) menu.open = false;
+    setNavOpen(false);
+    setJobsOpen(true);
   };
+  const closeJobs = () => setJobsOpen(false);
   const tools = (
     <>
       <details className="planning-work shell-disclosure">
@@ -1168,6 +1178,7 @@ export default function App() {
           titleId="planning-jobs-title"
           title={local(l, ["백그라운드 작업", "Background jobs", "المهام الخلفية"])}
           onClose={closeJobs}
+          returnFocusTo={jobsReturn}
           footer={
             <Button autoFocus onClick={closeJobs}>
               {local(l, ["닫기", "Close", "إغلاق"])}

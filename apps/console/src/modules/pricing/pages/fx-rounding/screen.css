@@ -10,9 +10,9 @@
   gap: var(--container-gap);
 }
 .planning-main .b05-screen h2 {
-  font-size: var(--text-16);
+  font-size: var(--font-size-section);
   font-weight: var(--weight-strong);
-  line-height: var(--text-16-lh);
+  line-height: var(--line-height-section);
   margin: 0 0 var(--space-16);
 }
 .planning-main .b05-screen h3 {
@@ -128,7 +128,7 @@
   padding: var(--space-24) 0 0;
   margin: var(--space-24) 0 0;
   border: 0;
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
   min-width: 0;
 }
 .b05-screen legend {
@@ -202,7 +202,7 @@
 }
 .b05-screen .b05-summary > div {
   padding-block: var(--space-12);
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
   display: flex;
   gap: var(--space-16);
   justify-content: space-between;
@@ -215,7 +215,7 @@
   font-size: var(--text-16);
 }
 .b05-screen .b05-draft {
-  border-block-start: 1px solid var(--border-nav);
+  border-block-start: 1px solid var(--border-container);
   padding-block-start: var(--space-24);
   margin-block-start: var(--space-24);
 }
@@ -239,16 +239,13 @@
   padding: var(--space-12) var(--space-8);
   text-align: start;
   vertical-align: top;
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .b05-screen table:not(.row-list) th {
   font-weight: var(--weight-strong);
 }
 .b05-screen table:not(.row-list) thead {
-  background: var(--surface-table-head);
-}
-.b05-screen .b05-source-table button[aria-pressed="true"] {
-  font-weight: var(--weight-strong);
+  background: var(--surface-muted);
 }
 .b05-screen .b05-service {
   display: block;
@@ -273,7 +270,7 @@
 }
 .b05-screen .b05-evidence-row > td {
   padding: 0 var(--space-8) var(--space-16);
-  border-block-end: 1px solid var(--border-control);
+  border-block-end: 1px solid var(--border-input);
 }
 .b05-screen .b05-source-table .b05-evidence > div {
   border-block-end: 0;
@@ -330,7 +327,7 @@
   display: inline;
 }
 .b05-screen .b05-code {
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-mono-14);
 }
 .b05-screen .b05-code > span {
@@ -342,7 +339,7 @@
 }
 .b05-screen .b05-evidence > div {
   padding-block: var(--space-12);
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .b05-screen .b05-evidence dd {
   overflow-wrap: anywhere;
@@ -375,7 +372,6 @@
   padding: var(--space-4) 0;
   text-decoration: underline;
   min-height: var(--control-h);
-  background: transparent;
 }
 .b05-screen .b05-trace {
   padding-block-end: var(--space-8);
@@ -390,7 +386,7 @@
   word-break: keep-all;
 }
 .b05-screen:lang(ar) {
-  line-height: var(--hb-lh-arabic);
+  line-height: var(--line-height-arabic);
 }
 @media (max-width: 1000px) {
   .b05-screen .b05-workspace {
@@ -448,7 +444,7 @@
 }
 
 .b05-account-scope {
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
   padding-block: var(--space-12);
 }
 .b05-account-list {

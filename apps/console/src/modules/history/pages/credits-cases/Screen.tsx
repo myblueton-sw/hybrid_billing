@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { DataNote } from "../../../../shared/DataNote";
-import { SignedOut, requeryBlock } from "../../../../shared/state-view/SignedOut";
+import { SignedOut, signedOutTitleId } from "../../../../shared/state-view/SignedOut";
 import type { Locale } from "../../../../shared/types";
 import {
   query,
@@ -13,6 +13,7 @@ import {
 import { t, environment } from "./copy";
 import Inbox from "./Inbox";
 import "./screen.css";
+import { Button } from "../../../../shared/controls/Button";
 type State = {
   key: string;
   result?: ReadResult;
@@ -253,10 +254,10 @@ export default function Screen({
               )}
             </small>
           </label>
-          <button type="submit">{t(l, "Search", "검색", "بحث")}</button>
-          <button {...requeryBlock(current?.error === "unauthenticated")} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
+          <Button type="submit">{t(l, "Search", "검색", "بحث")}</Button>
+          <Button blocked={current?.error === "unauthenticated"} reasonId={signedOutTitleId} data-blocked={current?.error === "unauthenticated" ? "signed-out" : undefined} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
             {t(l, "New query", "새 조회", "استعلام جديد")}
-          </button>
+          </Button>
         </form>
       )}
       <p ref={status} tabIndex={-1} role="status" className="b11-meta">
@@ -315,9 +316,9 @@ export default function Screen({
             )}
           </p>
           <div className="b11-actions">
-            <button onClick={refresh}>
+            <Button onClick={refresh}>
               {t(l, "Retry", "다시 조회", "إعادة المحاولة")}
-            </button>
+            </Button>
             <a href={`#/approvals?lang=${l}`}>
               {t(l, "Approval inbox", "승인함으로 이동", "صندوق الاعتمادات")}
             </a>
@@ -346,7 +347,7 @@ export default function Screen({
           <p>{errorCopy}</p>
           <div className="b11-actions">
             {!denied && !stale && (
-              <button
+              <Button
                 onClick={() => {
                   setState({ key });
                   setSelection(null);
@@ -355,11 +356,11 @@ export default function Screen({
                 }}
               >
                 {t(l, "Retry", "다시 시도", "إعادة المحاولة")}
-              </button>
+              </Button>
             )}
-            <button onClick={refresh}>
+            <Button onClick={refresh}>
               {t(l, "New query", "새 조회", "استعلام جديد")}
-            </button>
+            </Button>
           </div>
           <details>
             <summary>

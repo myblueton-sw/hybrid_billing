@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Denied, SignedOut, isDenied, requeryBlock } from "../../../../shared/state-view/SignedOut";
+import { Denied, SignedOut, isDenied, signedOutTitleId } from "../../../../shared/state-view/SignedOut";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
 import SlowReadHint from "../../../../shared/SlowReadHint";
 import type { Locale } from "../../../../shared/types";
@@ -12,6 +12,7 @@ import GroupDetail from "./GroupDetail";
 import AccountScope from "./AccountScope";
 import "./screen.css";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
+import { Button } from "../../../../shared/controls/Button";
 type State = {
   key: string;
   queryHash?: string;
@@ -514,10 +515,10 @@ export default function Screen({
           </small>
         </label>
         <div className="filter-bar-actions">
-          <button type="submit">{t(l, "Search", "검색", "بحث")}</button>
-          <button {...requeryBlock(current?.error === "unauthenticated")} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
+          <Button type="submit">{t(l, "Search", "검색", "بحث")}</Button>
+          <Button blocked={current?.error === "unauthenticated"} reasonId={signedOutTitleId} data-blocked={current?.error === "unauthenticated" ? "signed-out" : undefined} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
             {t(l, "New query", "새 조회", "استعلام جديد")}
-          </button>
+          </Button>
         </div>
       </form>
       {current?.error === "unauthenticated" ? (
@@ -548,7 +549,7 @@ export default function Screen({
             </bdi>
           </p>
           {!denied && (
-            <button onClick={stale ? refresh : repeat}>
+            <Button onClick={stale ? refresh : repeat}>
               {stale
                 ? t(l, "New query", "새 조회", "استعلام جديد")
                 : t(
@@ -557,18 +558,18 @@ export default function Screen({
                     "같은 조회 다시 시도",
                     "إعادة الاستعلام نفسه",
                   )}
-            </button>
+            </Button>
           )}
           {current.error === "selection_unavailable" &&
             params.has("focus-provider") && (
-              <button onClick={allProviders}>
+              <Button onClick={allProviders}>
                 {t(
                   l,
                   "Show all authorized providers",
                   "전체 허용 공급사 보기",
                   "عرض كل المزوّدين المصرّح بهم",
                 )}
-              </button>
+              </Button>
             )}
         </section>
       ) : !data ? (

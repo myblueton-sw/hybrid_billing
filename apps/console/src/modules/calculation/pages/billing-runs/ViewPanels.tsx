@@ -8,6 +8,7 @@ import {
   fieldLabel,
   missingLabel,
 } from "../../../sources/collected-focus/labels";
+import { Button } from "../../../../shared/controls/Button";
 function Authorities({ locale: l }: { locale: Locale }) {
   return (
     <section className="b08-authorities">
@@ -118,22 +119,22 @@ export function Runs({
             )}
           </p>
           <div className="b08-actions">
-            <button onClick={() => go("inputs")}>
+            <Button onClick={() => go("inputs")}>
               {t(
                 l,
                 "Inspect input rows",
                 "입력 명세 확인",
                 "فحص صفوف المدخلات",
               )}
-            </button>
-            <button onClick={() => go("comparison")}>
+            </Button>
+            <Button onClick={() => go("comparison")}>
               {t(
                 l,
                 "Compare source baseline",
                 "원천 비교 기준 보기",
                 "عرض مقارنة مرجع المصدر",
               )}
-            </button>
+            </Button>
           </div>
         </section>
       </div>
@@ -219,9 +220,9 @@ export function Trace({
             )}
           </p>
         )}
-        <button onClick={go}>
+        <Button onClick={go}>
           {t(l, "Open input rows", "입력 명세로 이동", "فتح صفوف المدخلات")}
-        </button>
+        </Button>
       </section>
       <section>
         <h2>

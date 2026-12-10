@@ -11,6 +11,7 @@ import { c } from "./copy";
 import { Capture } from "./Capture";
 import { Candidates, Preview, type Receipt } from "./Candidates";
 import { requestParam } from "./model";
+import { Button } from "../../../../shared/controls/Button";
 
 const items = ["B08:charges:capture", "B08:charges:candidates", "B08:charges:preview"];
 
@@ -52,7 +53,7 @@ export default function ChargeCapture({ locale: l, params, onState, onSignOut }:
           <form className="bs-inline" onSubmit={(e) => { e.preventDefault(); setPreview(draft.trim()); }}>
             <label htmlFor="cc-preview-id">{c.previewRequest(l)}</label>
             <input id="cc-preview-id" dir="ltr" value={draft} autoComplete="off" spellCheck={false} onChange={(e) => setDraft(e.target.value)} />
-            <button type="submit" className="live-secondary">{c.showPreview(l)}</button>
+            <Button type="submit">{c.showPreview(l)}</Button>
           </form>
           <Preview key={preview} l={l} api={api} request={preview} />
         </section>

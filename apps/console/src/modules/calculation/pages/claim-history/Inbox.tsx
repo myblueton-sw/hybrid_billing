@@ -15,6 +15,8 @@ import ClaimCard, {
   SyntheticNotice,
   CoverageValue,
 } from "./ClaimCard";
+import { Button } from "../../../../shared/controls/Button";
+import { lc } from "../../../../shared/list/list-copy";
 export default function Inbox({
   locale: l,
   data: d,
@@ -113,7 +115,8 @@ export default function Inbox({
             <ul className="b10-request-list">
               {d.records.map((r) => (
                 <li key={r.id}>
-                  <button
+                  <Button
+                    variant="ghost"
                     data-b10-record={r.id}
                     aria-expanded={selected?.id === r.id}
                     aria-current={selected?.id === r.id ? "true" : undefined}
@@ -159,7 +162,7 @@ export default function Inbox({
                       {selected?.id === r.id &&
                         t(l, "Selected", "선택됨", "محدد")}
                     </span>
-                  </button>
+                  </Button>
                   {selected?.id === r.id && (
                     <div className="b10-mobile-detail">
                       <ClaimCard
@@ -194,20 +197,24 @@ export default function Inbox({
         </div>
       )}
       <div className="b10-pager">
-        <button
+        <Button
           id="b10-first"
-          disabled={d.cursor === null}
+          blocked={d.cursor === null}
           onClick={() => page(null)}
+          reasonId="b10-first-reason"
         >
           {t(l, "First page", "처음으로", "الصفحة الأولى")}
-        </button>
-        <button
+        </Button>
+        {(d.cursor === null) && <span id="b10-first-reason" className="visually-hidden">{lc.atFirst(l)}</span>}
+        <Button
           id="b10-next"
-          disabled={d.next_cursor === null}
+          blocked={d.next_cursor === null}
           onClick={() => d.next_cursor !== null && page(d.next_cursor)}
+          reasonId="b10-next-reason"
         >
           {t(l, "Next page", "다음 페이지", "الصفحة التالية")}
-        </button>
+        </Button>
+        {(d.next_cursor === null) && <span id="b10-next-reason" className="visually-hidden">{lc.noNext(l)}</span>}
       </div>
       {d.records.length > 0 && (
         <details className="b10-full-table">
@@ -389,7 +396,7 @@ export default function Inbox({
                       ))}
                     </td>
                     <td>
-                      <button
+                      <Button
                         data-b10-record={r.id}
                         onClick={() => select(r.id)}
                       >
@@ -399,7 +406,7 @@ export default function Inbox({
                           "적용 근거 보기",
                           "فحص التطبيق",
                         )}
-                      </button>
+                      </Button>
                     </td>
                   </tr>
                 ))}

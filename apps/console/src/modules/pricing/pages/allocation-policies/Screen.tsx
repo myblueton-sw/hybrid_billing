@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Denied, SignedOut, isDenied, requeryBlock } from "../../../../shared/state-view/SignedOut";
+import { Denied, SignedOut, isDenied, signedOutTitleId } from "../../../../shared/state-view/SignedOut";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
 import SlowReadHint from "../../../../shared/SlowReadHint";
 import type { Locale } from "../../../../shared/types";
@@ -27,6 +27,7 @@ import SourceBasis, { SourceEvidence } from "./SourceBasis";
 import Results from "./Results";
 import "./screen.css";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
+import { Button } from "../../../../shared/controls/Button";
 type State = {
   key: string;
   source?: Prepared;
@@ -433,9 +434,9 @@ export default function Screen({
               ))}
             </select>
           </label>
-          <button {...requeryBlock(current?.error === "unauthenticated")} onClick={current?.error === "unauthenticated" ? undefined : refresh}>
+          <Button blocked={current?.error === "unauthenticated"} reasonId={signedOutTitleId} data-blocked={current?.error === "unauthenticated" ? "signed-out" : undefined} onClick={current?.error === "unauthenticated" ? undefined : refresh}>
             {t(l, "New query", "새 조회", "استعلام جديد")}
-          </button>
+          </Button>
         </div>
       )}
       {blocked ? (
@@ -449,14 +450,14 @@ export default function Screen({
             )}
           </h2>
           <p>{issueLabel(l, "restricted_source")}</p>
-          <button onClick={fullSource}>
+          <Button onClick={fullSource}>
             {t(
               l,
               "Open whole source scope",
               "전체 원천 범위 열기",
               "فتح نطاق المصدر الكامل",
             )}
-          </button>
+          </Button>
         </section>
       ) : current?.error === "unauthenticated" ? (
         <SignedOut l={l} />
@@ -591,12 +592,13 @@ export default function Screen({
               <ul>
                 {shownErrors.map((code) => (
                   <li key={code}>
-                    <button
+                    <Button
+                      variant="ghost"
                       className="allocation-text-button"
                       onClick={() => errorTarget(code)}
                     >
                       {issueLabel(l, code)}
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>

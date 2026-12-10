@@ -11,8 +11,8 @@
 }
 .infrastructure-cost h2 {
   margin: 0;
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   font-weight: var(--weight-strong);
 }
 .infrastructure-cost p {
@@ -55,10 +55,6 @@
 .infra-toolbar a {
   align-content: center;
   min-block-size: var(--control-h);
-}
-.infra-source-notice h2 {
-  font-size: var(--font-size-body);
-  line-height: var(--line-height-body);
 }
 .infra-source-facts {
   display: flex;
@@ -228,7 +224,7 @@
   margin-block-end: var(--space-4);
 }
 .infrastructure-cost .infra-code {
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-mono-14);
   line-height: var(--text-14-lh);
 }
@@ -361,7 +357,7 @@
   display: block;
 }
 [dir="rtl"] .infrastructure-cost {
-  line-height: var(--hb-lh-arabic);
+  line-height: var(--line-height-arabic);
 }
 @media (max-width: 1199px) {
   .infra-summary {
@@ -379,7 +375,7 @@
     inline-size: 100%;
     min-inline-size: 0;
   }
-  .infrastructure-cost :is(button, input:not([type="checkbox"]), select) {
+  .infrastructure-cost :is(input:not([type="checkbox"]), select) {
     min-block-size: var(--control-h);
   }
   .infra-source-facts {
@@ -435,7 +431,7 @@
   }
   .infrastructure-cost
     .infra-table
-    :is(button, input:not([type="checkbox"]), select) {
+    :is(input:not([type="checkbox"]), select) {
     min-block-size: var(--control-h);
   }
   .infra-table table,

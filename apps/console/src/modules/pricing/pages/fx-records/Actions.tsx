@@ -9,6 +9,7 @@ import { calendarGates, examples, groupOf, keyFields, methods, modes, nextNumber
 import { f } from "./copy";
 import { keyText, pair, rateText } from "./model";
 import { Ltr } from "./parts";
+import { Button } from "../../../../shared/controls/Button";
 
 export type Cx = { l: Locale; api: AdminClient; me: string; revision: () => Promise<string>; onSaid: (text: string) => void; onSignedOut: () => void; active: string; setActive: (key: string) => void };
 export const CommandCx = createContext<Cx | null>(null);
@@ -77,8 +78,8 @@ export function Actions({ scope, plans, onDone }: { scope: string; plans: Plan[]
           <div key={g.key} className="fx-action-group" role="group" aria-label={g.right}>
             <span>{g.right}:</span>
             {g.plans.map((p) => (
-              <button key={p.command} type="button" className="live-secondary" aria-disabled={p.blocked ? true : undefined} aria-describedby={why(p)} aria-expanded={!p.blocked ? keyOf(p) === cx.active : undefined}
-                onClick={() => { if (p.blocked) return; setFilled(0); cx.setActive(keyOf(p) === cx.active ? "" : keyOf(p)); }}>{label(p)}</button>
+              <Button key={p.command} type="button" blocked={!!p.blocked} aria-describedby={why(p)} aria-expanded={!p.blocked ? keyOf(p) === cx.active : undefined}
+                onClick={() => { if (p.blocked) return; setFilled(0); cx.setActive(keyOf(p) === cx.active ? "" : keyOf(p)); }}>{label(p)}</Button>
             ))}
           </div>
         ))}
@@ -91,7 +92,7 @@ export function Actions({ scope, plans, onDone }: { scope: string; plans: Plan[]
           {chosen.facts && chosen.facts.length > 0 && <dl className="pv-facts fx-subject">{chosen.facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
           {chosen.example && (
             <div className="bs-example">
-              <button type="button" className="live-secondary" onClick={() => setFilled((n) => n + 1)}>{c.insertExample(l)}</button>
+              <Button type="button" onClick={() => setFilled((n) => n + 1)}>{c.insertExample(l)}</Button>
               <p className="service-hint">{c.exampleNote(l)}</p>
             </div>
           )}

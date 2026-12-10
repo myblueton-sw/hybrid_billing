@@ -11,6 +11,7 @@ import { ReadFailure } from "./Candidates";
 import { reasonText } from "./reasons";
 import { captureRefusal, captureValues, newId, pickerState, readProblem, reviewFacts, reviewOption, type ReviewFacts } from "./model";
 import { chargeReads, reviewListBound, type ReviewList } from "./api";
+import { Button } from "../../../../shared/controls/Button";
 
 export function describeCapture(l: Locale) {
   return (err: unknown): ReactNode => {
@@ -125,7 +126,7 @@ function ReviewPicker({ l, state, onRetry, value, error, busy, onPick, onOlder }
         <option value="">{c.none(l)}</option>
         {rows.map((r) => <option key={r.review} value={r.review}>{reviewOption(r)}</option>)}
       </select>
-      <p className="service-hint" id="cc-review-pick-hint">{c.reviewPickHint(l)}{list?.truncated && <> {c.reviewsTruncated(l, list.rows.length, list.total)} <button type="button" className="service-button-link" onClick={onOlder}>{c.reviewById(l)}</button></>}</p>
+      <p className="service-hint" id="cc-review-pick-hint">{c.reviewPickHint(l)}{list?.truncated && <> {c.reviewsTruncated(l, list.rows.length, list.total)} <Button type="button" onClick={onOlder}>{c.reviewById(l)}</Button></>}</p>
     </div>
   );
 }

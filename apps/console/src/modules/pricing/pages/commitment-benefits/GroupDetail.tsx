@@ -16,6 +16,8 @@ import {
 } from "../../../sources/collected-focus/SourceValues";
 import { MeasureValue, MetadataValue } from "./GroupTable";
 import { range, rowStatus } from "./values";
+import { Button } from "../../../../shared/controls/Button";
+import { lc } from "../../../../shared/list/list-copy";
 function FieldValue({ locale: l, field: f }: { locale: Locale; field: Field }) {
   return f.state === "value" ? (
     <bdi dir="ltr">{f.value}</bdi>
@@ -132,9 +134,9 @@ export default function GroupDetail({
             "أدلة المجموعة المحددة",
           )}
         </h2>
-        <button id="b06-close" onClick={close}>
+        <Button id="b06-close" onClick={close}>
           {t(l, "Close detail", "상세 닫기", "إغلاق التفاصيل")}
-        </button>
+        </Button>
       </div>
       <p className="b06-source-id">
         <bdi dir="ltr">{g.source_id}</bdi>
@@ -558,21 +560,25 @@ export default function GroupDetail({
         ))}
       </div>
       <div className="b06-pager">
-        <button
+        <Button
           id="b06-row-prev"
-          disabled={d.after === 0}
+          blocked={d.after === 0}
           onClick={() => page(Math.max(0, d.after - 25))}
+          reasonId="b06-row-prev-reason"
         >
           {t(l, "Previous records", "이전 원천 행", "السجلات السابقة")}
-        </button>
+        </Button>
+        {(d.after === 0) && <span id="b06-row-prev-reason" className="visually-hidden">{lc.atFirst(l)}</span>}
         <bdi dir="ltr">{range(d.after, d.rows.length, d.total_rows)}</bdi>
-        <button
+        <Button
           id="b06-row-next"
-          disabled={d.next_after === null}
+          blocked={d.next_after === null}
           onClick={() => d.next_after !== null && page(d.next_after)}
+          reasonId="b06-row-next-reason"
         >
           {t(l, "Next records", "다음 원천 행", "السجلات التالية")}
-        </button>
+        </Button>
+        {(d.next_after === null) && <span id="b06-row-next-reason" className="visually-hidden">{lc.noNext(l)}</span>}
       </div>
     </section>
   );

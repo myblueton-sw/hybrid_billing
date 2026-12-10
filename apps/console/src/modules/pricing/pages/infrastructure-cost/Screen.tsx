@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Denied, SignedOut, isDenied, requeryBlock } from "../../../../shared/state-view/SignedOut";
+import { Denied, SignedOut, isDenied, signedOutTitleId } from "../../../../shared/state-view/SignedOut";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
 import SlowReadHint from "../../../../shared/SlowReadHint";
 import { setNavigationGuard } from "../../../../shared/navigation";
@@ -20,6 +20,8 @@ import RelationEnd from "./RelationEnd";
 import "./screen.css";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 import { StatusWord } from "../../../../shared/state-view/StatusWord";
+import { Button } from "../../../../shared/controls/Button";
+import { lc } from "../../../../shared/list/list-copy";
 type State = {
   key: string;
   data?: OverviewData;
@@ -299,17 +301,17 @@ export default function Screen({
         )}
       </p>
       <div className="infra-actions">
-        <button id="infra-save" className="primary" onClick={persist}>
+        <Button id="infra-save" variant="primary" onClick={persist}>
           {t(l, "Save review draft", "검토 초안 저장", "حفظ مسودة المراجعة")}
-        </button>
-        <button onClick={discard}>
+        </Button>
+        <Button onClick={discard}>
           {t(
             l,
             "Remove browser draft",
             "브라우저 초안 삭제",
             "إزالة مسودة المتصفح",
           )}
-        </button>
+        </Button>
       </div>
       <p className="infra-meta">
         {current?.saved
@@ -378,9 +380,9 @@ export default function Screen({
             </option>
           </select>
         </label>
-        <button {...requeryBlock(current?.error === "unauthenticated")} onClick={current?.error === "unauthenticated" ? undefined : refresh}>
+        <Button blocked={current?.error === "unauthenticated"} reasonId={signedOutTitleId} data-blocked={current?.error === "unauthenticated" ? "signed-out" : undefined} onClick={current?.error === "unauthenticated" ? undefined : refresh}>
           {t(l, "New query", "새 조회", "استعلام جديد")}
-        </button>
+        </Button>
         {data && (
           <a href={sourceHref}>
             {t(
@@ -539,31 +541,31 @@ export default function Screen({
                 update={update}
               />
               {view === "summary" && (
-                <button onClick={() => switchTab("costs")}>
+                <Button onClick={() => switchTab("costs")}>
                   {t(
                     l,
                     "Edit cost items",
                     "원가 항목 편집",
                     "تعديل بنود التكلفة",
                   )}
-                </button>
+                </Button>
               )}
               {view === "costs" && (
-                <button onClick={() => switchTab("summary")}>
+                <Button onClick={() => switchTab("summary")}>
                   {t(
                     l,
                     "Select source rows",
                     "원천 행 선택",
                     "تحديد صفوف المصدر",
                   )}
-                </button>
+                </Button>
               )}
               <nav
                 className="infra-pages"
                 aria-label={t(l, "Source pages", "원천 페이지", "صفحات المصدر")}
               >
-                <button
-                  disabled={!data.after}
+                <Button
+                  blocked={!data.after}
                   onClick={() =>
                     change(
                       {
@@ -573,9 +575,11 @@ export default function Screen({
                       true,
                     )
                   }
+                  reasonId="infra-rows-1-reason"
                 >
                   {t(l, "Previous", "이전", "السابق")}
-                </button>
+                </Button>
+                {(!data.after) && <span id="infra-rows-1-reason" className="visually-hidden">{lc.atFirst(l)}</span>}
                 <span>
                   <bdi dir="ltr">
                     {data.row_count ? data.after + 1 : 0}–
@@ -583,8 +587,8 @@ export default function Screen({
                     {data.row_count}
                   </bdi>
                 </span>
-                <button
-                  disabled={data.next_after === null}
+                <Button
+                  blocked={data.next_after === null}
                   onClick={() =>
                     change(
                       {
@@ -594,9 +598,11 @@ export default function Screen({
                       true,
                     )
                   }
+                  reasonId="infra-rows-2-reason"
                 >
                   {t(l, "Next", "다음", "التالي")}
-                </button>
+                </Button>
+                {(data.next_after === null) && <span id="infra-rows-2-reason" className="visually-hidden">{lc.noNext(l)}</span>}
               </nav>
               <section className="infra-evidence">
                 <h2>
@@ -698,14 +704,14 @@ export default function Screen({
                     ))}
                 </div>
               )}
-              <button onClick={() => switchTab("costs")}>
+              <Button onClick={() => switchTab("costs")}>
                 {t(
                   l,
                   "Edit cost items",
                   "원가 항목 편집",
                   "تعديل بنود التكلفة",
                 )}
-              </button>
+              </Button>
             </section>
           )}
           {view === "approvals" && (

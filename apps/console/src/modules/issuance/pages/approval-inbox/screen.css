@@ -10,11 +10,11 @@
   color: var(--text-body);
 }
 .planning-main .b09-screen:dir(rtl) {
-  line-height: var(--hb-lh-arabic);
+  line-height: var(--line-height-arabic);
 }
 .planning-main .b09-screen h2 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   font-weight: var(--weight-strong);
   margin: 0 0 var(--space-8);
 }
@@ -46,9 +46,6 @@
 .b09-screen .b09-count,
 .b09-screen .b09-money {
   white-space: nowrap;
-}
-.b09-screen button:disabled {
-  cursor: default;
 }
 .b09-screen label {
   display: flex;
@@ -84,7 +81,7 @@
   overflow-wrap: anywhere;
 }
 .b09-help {
-  border-block-end: 1px solid var(--border-section);
+  border-block-end: 1px solid var(--border-container);
   padding-block-end: var(--space-8);
 }
 .b09-screen .b09-help > p,
@@ -121,11 +118,11 @@
 }
 .b09-synthetic {
   padding-block: var(--space-12);
-  border-block: 1px solid var(--border-section);
+  border-block: 1px solid var(--border-container);
   font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
   color: var(--text-body);
-  background: var(--surface-page);
+  background: var(--surface-base);
 }
 .b09-workspace {
   display: grid;
@@ -185,17 +182,12 @@
   min-block-size: 0;
   padding: 0;
   border: 0;
-  background: none;
   color: var(--text-link);
   font-weight: var(--weight-strong);
   text-align: start;
   text-decoration: underline;
   text-underline-offset: 2px;
   white-space: nowrap;
-}
-.b09-screen .b09-request-table tbody th button:hover {
-  background: none;
-  color: var(--int-hover, var(--text-link));
 }
 .b09-request-table td:nth-child(4) {
   font-family: var(--font-mono);
@@ -218,7 +210,7 @@
 .b09-result > .b09-evidence {
   margin-block-start: var(--space-24);
   padding-block-start: var(--space-16);
-  border-block-start: 1px solid var(--border-section);
+  border-block-start: 1px solid var(--border-container);
 }
 .b09-screen dl {
   margin: 0;
@@ -226,7 +218,7 @@
 }
 .b09-facts > div {
   padding-block: var(--space-12);
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
   display: grid;
   grid-template-columns: minmax(110px, 0.8fr) minmax(0, 1.4fr);
   gap: var(--space-16);
@@ -244,7 +236,7 @@
 }
 .b09-currency-basis {
   padding-block: var(--space-16);
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .b09-currency-basis > dl {
   display: grid;
@@ -271,7 +263,7 @@
 }
 .b09-result .b09-evidence bdi {
   display: block;
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-mono-14);
   white-space: normal;
   overflow-wrap: anywhere;
@@ -279,7 +271,7 @@
 .b09-result > .b09-readonly {
   padding-block-start: var(--space-16);
   margin-block-start: var(--space-24);
-  border-block-start: 1px solid var(--border-section);
+  border-block-start: 1px solid var(--border-container);
 }
 .b09-request-table .b09-mobile-detail {
   display: none;
@@ -291,7 +283,7 @@
   margin-block: var(--space-16);
 }
 .b09-full-table {
-  border-block-start: 1px solid var(--border-section);
+  border-block-start: 1px solid var(--border-container);
   padding-block-start: var(--space-12);
 }
 .b09-table-region > table {
@@ -303,10 +295,10 @@
 .b09-table-region :is(td, th):first-child {
   position: sticky;
   inset-inline-start: 0;
-  z-index: 1;
+  z-index: var(--z-raised);
 }
 .b09-table-region thead th:first-child {
-  z-index: 2;
+  z-index: var(--z-sticky);
 }
 @media (max-width: 1250px) {
   .b09-screen .b09-toolbar {
@@ -404,11 +396,6 @@
   .b09-desktop-detail {
     display: none;
   }
-  .b09-screen .b09-request-table .b09-result > header button {
-    padding: var(--space-8) var(--space-12);
-    width: auto;
-    border: 1px solid var(--border-control);
-  }
   .b09-result > header {
     flex-wrap: wrap;
   }
@@ -441,17 +428,7 @@
 }
 .b09-screen .b09-decision-result {
   padding: var(--space-16);
-  border: 1px solid var(--border-section);
-}
-.b09-screen .b09-decision button,
-.b09-screen .b09-decision-result button {
-  display: inline-flex;
-  width: auto;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-8) var(--space-12);
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-container);
 }
 .b09-screen .b09-decision .b09-money {
   font-size: var(--text-20);
@@ -468,7 +445,7 @@
   align-items: start;
   gap: var(--space-16);
   padding-block: var(--space-12);
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
 }
 .b09-screen .b09-decision-actions p {
   font-size: var(--text-14);
@@ -490,16 +467,15 @@
   min-width: 0;
   padding: var(--space-8);
   resize: vertical;
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-input);
   border-radius: var(--radius-sm);
   color: var(--text-body);
-  background: var(--surface-page);
+  background: var(--surface-base);
 }
 .b09-screen textarea:focus-visible {
-  outline: var(--hb-focus-w) solid var(--focus-ring);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
-.b09-screen .b09-confirm { font-weight: var(--weight-strong); }
 .b09-screen .b09-recorded-heading { margin-block-start: var(--space-24); }
 .b09-screen .b09-decision-result p,
 .b09-screen .b09-decision > p { max-inline-size: 75ch; }
@@ -514,7 +490,7 @@
 .b09-screen .b09-confirm-summary {
   margin-block-start: var(--space-16);
   padding-block: var(--space-4);
-  border-block: 1px solid var(--border-section);
+  border-block: 1px solid var(--border-container);
   max-inline-size: 72ch;
 }
 .b09-screen .b09-decision-form label + .b09-meta { margin-block-start: var(--space-8); }
@@ -524,13 +500,13 @@
   margin-block-end: var(--space-12);
 }
 .b09-screen .b09-refresh-failure {
-  border: 1px solid var(--border-section);
+  border: 1px solid var(--border-container);
   padding: var(--space-12) var(--space-16);
 }
 .b09-screen .b09-result > .b09-decision {
   margin-block-end: var(--space-24);
   padding-block-end: var(--space-16);
-  border-block-end: 1px solid var(--border-section);
+  border-block-end: 1px solid var(--border-container);
 }
 .b09-screen .b09-confirm-summary > div:last-child { border-block-end: 0; }
 .b09-screen > :is(.b09-toolbar, section),
@@ -559,7 +535,7 @@
     position: static;
   }
 }
-.b09-screen button {
+.b09-screen .button {
   white-space: normal;
 }
 .b09-table-region td button {

@@ -13,6 +13,7 @@ import { b, k } from "./copy";
 import { consumedOnFocus } from "./target-fields";
 import { canApprove, commandOf, dayProblem, linkableRuns, periodStartOf, refusalOf } from "./model";
 import { describe, inspectText, ProposeForm, SpecView, type Draft } from "./Propose";
+import { Button } from "../../../../shared/controls/Button";
 
 export type Ctx = { l: Locale; api: AdminClient; reads: PricingReads; me: string; workspace: string; revision: () => Promise<string>; onSignOut: () => void; onDenied: (e: unknown) => boolean };
 
@@ -22,7 +23,7 @@ const settle = <T,>(load: () => Promise<T>) => async (): Promise<Got<T>> => { tr
 const num = (label: string, text: string) => <td className="cell-num" data-label={label}><bdi dir="ltr" className="cell-id">{text}</bdi></td>;
 
 function Problem({ l, text, onRetry }: { l: Locale; text?: ReactNode; onRetry?: () => void }) {
-  return <div className="live-error" role="alert">{typeof text === "string" || !text ? <p>{text || b.readFailed(l)}</p> : text}{onRetry && <button type="button" className="live-secondary" onClick={onRetry}>{b.tryAgain(l)}</button>}</div>;
+  return <div className="live-error" role="alert">{typeof text === "string" || !text ? <p>{text || b.readFailed(l)}</p> : text}{onRetry && <Button type="button" onClick={onRetry}>{b.tryAgain(l)}</Button>}</div>;
 }
 
 function List({ l, pager, kind, open, onOpen }: { l: Locale; pager: Pager<Summary>; kind: Kind; open: string; onOpen: (id: string) => void }) {
@@ -41,7 +42,7 @@ function List({ l, pager, kind, open, onOpen }: { l: Locale; pager: Pager<Summar
           <td data-label={b.colFrom(l)}><Mono v={r.from} /></td>
           <td data-label={b.colTo(l)}><Mono v={r.to} /></td>
           <td data-label={b.colProposer(l)}><Mono v={r.proposedBy} /></td>
-          <td data-label={b.open(l)}><button type="button" className="live-secondary" onClick={() => onOpen(r.id)}>{b.open(l)}<span className="sr-only"> {r.id}</span></button></td>
+          <td data-label={b.open(l)}><Button type="button" onClick={() => onOpen(r.id)}>{b.open(l)}<span className="sr-only"> {r.id}</span></Button></td>
         </tr>
       ))}</Table>
       <MoreBar l={l} next={pager.next} stopped={false} status={pager.status} count="" compact={false} onMore={pager.more} />
@@ -164,9 +165,9 @@ function RecordBody({ ctx, kind, d, spec, onRetrySpec, approved, templates, onCh
       {spec.status === "error" && <Problem l={l} text={<><p>{describe(l)(spec.error) || b.readFailed(l)}</p>{decision === "offer" && <p>{b.specUnread(l)}</p>}</>} onRetry={onRetrySpec} />}
       {ready && <SpecView l={l} text={spec.text} />}
       <div className="live-buttons bs-actions">
-        {decision === "offer" && ready && <button type="button" className="live-secondary" aria-expanded={action === "approve"} onClick={() => toggle("approve")}>{b.approveKind(l, kind)}</button>}
-        {kind === "binding" && d.state === "approved" && <button type="button" className="live-secondary" aria-expanded={action === "link"} onClick={() => toggle("link")}>{b.link(l)}</button>}
-        {d.state !== "revoked" && ready && <button type="button" className="live-secondary" aria-expanded={action === "version"} onClick={() => toggle("version")}>{b.newVersion(l)}</button>}
+        {decision === "offer" && ready && <Button type="button" aria-expanded={action === "approve"} onClick={() => toggle("approve")}>{b.approveKind(l, kind)}</Button>}
+        {kind === "binding" && d.state === "approved" && <Button type="button" aria-expanded={action === "link"} onClick={() => toggle("link")}>{b.link(l)}</Button>}
+        {d.state !== "revoked" && ready && <Button type="button" aria-expanded={action === "version"} onClick={() => toggle("version")}>{b.newVersion(l)}</Button>}
       </div>
       {decision === "self" && <p className="live-meta">{b.approveSelf(l)}</p>}
       {action === "approve" && decision === "offer" && ready && (
@@ -203,7 +204,7 @@ export function KindView({ ctx, kind, turn, onChanged, onSaid }: { ctx: Ctx; kin
       <h2 id={`bs-${kind}-title`} tabIndex={-1}>{b.kinds(l, kind)}</h2>
       <p className="bs-lead">{b.kindLead(l, kind)}</p>
       <List l={l} pager={pager} kind={kind} open={open} onOpen={(id) => { setOpen(id); setCreating(false); }} />
-      {!creating && <div className="live-buttons"><button type="button" className="live-secondary" onClick={() => { setCreating(true); setOpen(""); }}>{b.propose(l, kind)}</button></div>}
+      {!creating && <div className="live-buttons"><Button type="button" onClick={() => { setCreating(true); setOpen(""); }}>{b.propose(l, kind)}</Button></div>}
       {creating && <ProposeForm l={l} api={api} draft={{ kind, spec: "", supersedes: null }} templates={approvedTemplates} approved={approved} workspace={workspace} revision={revision} onSignedOut={onSignOut}
         onClose={() => setCreating(false)} onDone={proposed} />}
       {open && (

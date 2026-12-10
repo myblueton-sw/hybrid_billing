@@ -6,6 +6,7 @@ import { countText, MoreBar } from "../../../organizations/pages/organizations/f
 import type { Pager } from "../../../organizations/pages/organizations/use-pages";
 import { f } from "./copy";
 import { problemOf } from "./model";
+import { Button } from "../../../../shared/controls/Button";
 
 export const Ltr = ({ children }: { children: string }) => <bdi dir="ltr" className="cell-id">{children}</bdi>;
 
@@ -15,7 +16,7 @@ export function ProblemText({ l, error, onRetry }: { l: Locale; error: unknown; 
     <div className="live-error" role="alert">
       <p>{f.problem(l, problemOf(error))}</p>
       {code && <p className="live-meta"><Ltr>{code}</Ltr></p>}
-      {onRetry && <button type="button" className="live-secondary" onClick={onRetry}>{o.tryAgain(l)}</button>}
+      {onRetry && <Button type="button" onClick={onRetry}>{o.tryAgain(l)}</Button>}
     </div>
   );
 }
@@ -72,7 +73,7 @@ export function Detail<T>({ l, id, title, state, onRetry, onClose, children }: {
     <section className="fx-detail" aria-labelledby={id}>
       <div className="fx-detail-head">
         <h3 id={id} ref={heading} tabIndex={-1}>{title}</h3>
-        <button type="button" className="live-secondary" onClick={onClose}>{f.close(l)}</button>
+        <Button type="button" onClick={onClose}>{f.close(l)}</Button>
       </div>
       {state.status === "loading" && <p className="live-meta" role="status">{f.loading(l)}</p>}
       {state.status === "error" && <ProblemText l={l} error={state.error} onRetry={onRetry} />}

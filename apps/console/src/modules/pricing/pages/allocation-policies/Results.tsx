@@ -4,6 +4,8 @@ import { text as t } from "../../../../shared/copy";
 import { reviewMoney as money } from "./values";
 import { comparable, type Prepared, type Result } from "./model";
 import { totalLabels, basisLabel } from "./copy";
+import { Button } from "../../../../shared/controls/Button";
+import { lc } from "../../../../shared/list/list-copy";
 export default function Results({
   locale: l,
   source,
@@ -68,14 +70,14 @@ export default function Results({
             )}
           </p>
         )}
-        <button onClick={() => switchView("policies")}>
+        <Button onClick={() => switchView("policies")}>
           {t(
             l,
             "Open allocation policy",
             "배분 정책 열기",
             "فتح سياسة التوزيع",
           )}
-        </button>
+        </Button>
       </section>
     );
   if (comparison && !baseline)
@@ -90,14 +92,14 @@ export default function Results({
             "لا يوجد أساس للمقارنة. احتفظ أولاً بمعاينة حالية أساساً للمقارنة.",
           )}
         </p>
-        <button onClick={() => switchView("simulation")}>
+        <Button onClick={() => switchView("simulation")}>
           {t(
             l,
             "Open allocation preview",
             "배분 미리보기 열기",
             "فتح معاينة التوزيع",
           )}
-        </button>
+        </Button>
       </section>
     );
   if (comparison && baseline && !comparable(baseline, result))
@@ -164,14 +166,14 @@ export default function Results({
             )}
           </p>
           <div className="allocation-result-actions">
-            <button id="allocation-baseline" onClick={keepBaseline}>
+            <Button id="allocation-baseline" onClick={keepBaseline}>
               {t(
                 l,
                 "Keep current result as comparison baseline",
                 "현재 결과를 비교 기준으로 유지",
                 "الاحتفاظ بالنتيجة الحالية أساساً للمقارنة",
               )}
-            </button>
+            </Button>
             <span className="allocation-meta">
               {t(
                 l,
@@ -447,21 +449,24 @@ export default function Results({
         className="allocation-pages"
         aria-label={t(l, "Result pages", "결과 페이지", "صفحات النتائج")}
       >
-        <button disabled={page === 0} onClick={() => setPage(page - 1)}>
+        <Button blocked={page === 0} onClick={() => setPage(page - 1)} reasonId="allocation-targets-1-reason">
           {t(l, "Previous", "이전", "السابق")}
-        </button>
+        </Button>
+        {(page === 0) && <span id="allocation-targets-1-reason" className="visually-hidden">{lc.atFirst(l)}</span>}
         <span>
           <bdi dir="ltr">
             {targets.length ? page * 25 + 1 : 0}–
             {Math.min((page + 1) * 25, targets.length)} / {targets.length}
           </bdi>
         </span>
-        <button
-          disabled={(page + 1) * 25 >= targets.length}
+        <Button
+          blocked={(page + 1) * 25 >= targets.length}
           onClick={() => setPage(page + 1)}
+          reasonId="allocation-targets-2-reason"
         >
           {t(l, "Next", "다음", "التالي")}
-        </button>
+        </Button>
+        {((page + 1) * 25 >= targets.length) && <span id="allocation-targets-2-reason" className="visually-hidden">{lc.noNext(l)}</span>}
       </nav>
       <details className="allocation-evidence">
         <summary>{t(l, "Result context", "결과 범위", "نطاق النتيجة")}</summary>

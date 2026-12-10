@@ -3,6 +3,8 @@ import type { OverviewData } from "../../../sources/collected-focus/api";
 import { fieldLabel } from "../../../sources/collected-focus/labels";
 import { SourceText } from "../../../sources/collected-focus/SourceValues";
 import { t } from "./copy";
+import { Button } from "../../../../shared/controls/Button";
+import { lc } from "../../../../shared/list/list-copy";
 export default function AccountScope({
   locale: l,
   data,
@@ -51,14 +53,14 @@ export default function AccountScope({
           "يصفّي البحث قائمة الحسابات فقط. اختر حساباً لتضييق صفوف المصدر؛ البحث وحده لا يغيّر نطاقها.",
         )}
       </p>
-      <button id="fx-all-accounts" onClick={() => select("")}>
+      <Button id="fx-all-accounts" onClick={() => select("")}>
         {t(
           l,
           "All authorized accounts",
           "전체 허용 계정",
           "كل الحسابات المصرّح بها",
         )}
-      </button>
+      </Button>
       <p className="b05-meta">
         <bdi dir="ltr">{data.account_matches}</bdi>{" "}
         {t(
@@ -71,7 +73,7 @@ export default function AccountScope({
       <div className="b05-account-list" data-fx-account-results="true">
         {data.accounts.length ? (
           data.accounts.map((a) => (
-            <button
+            <Button
               key={a.id}
               data-fx-account={a.id}
               aria-pressed={data.selection.account === a.id}
@@ -88,7 +90,7 @@ export default function AccountScope({
               <span>
                 {fieldLabel(l, "provider")}: <bdi dir="ltr">{a.provider}</bdi>
               </span>
-            </button>
+            </Button>
           ))
         ) : (
           <p>
@@ -102,24 +104,28 @@ export default function AccountScope({
         )}
       </div>
       <div className="b05-pager">
-        <button
-          disabled={data.account_after === 0}
+        <Button
+          blocked={data.account_after === 0}
           onClick={() => page(Math.max(0, data.account_after - 25))}
+          reasonId="b05-account-1-reason"
         >
           {t(l, "Previous accounts", "이전 계정", "الحسابات السابقة")}
-        </button>
+        </Button>
+        {(data.account_after === 0) && <span id="b05-account-1-reason" className="visually-hidden">{lc.atFirst(l)}</span>}
         <bdi dir="ltr">
           {data.accounts.length ? data.account_after + 1 : 0}–
           {data.account_after + data.accounts.length} / {data.account_matches}
         </bdi>
-        <button
-          disabled={data.next_account_after === null}
+        <Button
+          blocked={data.next_account_after === null}
           onClick={() =>
             data.next_account_after !== null && page(data.next_account_after)
           }
+          reasonId="b05-account-2-reason"
         >
           {t(l, "Next accounts", "다음 계정", "الحسابات التالية")}
-        </button>
+        </Button>
+        {(data.next_account_after === null) && <span id="b05-account-2-reason" className="visually-hidden">{lc.noNext(l)}</span>}
       </div>
     </details>
   );

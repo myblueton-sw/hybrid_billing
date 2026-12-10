@@ -20,12 +20,10 @@
 }
 .fx-screen .fx-nav button {
   min-block-size: var(--control-h);
-  background: none;
   border: 0;
   padding: 0;
   font: inherit;
   color: inherit;
-  cursor: pointer;
 }
 .fx-screen .fx-nav button[aria-current="page"] {
   font-weight: var(--weight-strong);
@@ -40,7 +38,7 @@
   margin: var(--space-24) 0 var(--space-12);
 }
 .fx-detail {
-  border-block-start: 1px solid var(--border-section);
+  border-block-start: 1px solid var(--border-container);
   margin-block-start: var(--space-24);
   padding-block-start: var(--space-16);
   min-inline-size: 0;
@@ -85,14 +83,14 @@
 }
 .fx-plain li {
   padding-block: var(--space-8);
-  border-block-end: 1px solid var(--border-section);
+  border-block-end: 1px solid var(--border-container);
 }
 .fx-table td,
 .fx-table th {
   vertical-align: top;
 }
 .fx-applied {
-  border-block-start: 1px solid var(--border-section);
+  border-block-start: 1px solid var(--border-container);
   margin-block-start: var(--space-16);
   padding-block-start: var(--space-12);
 }
@@ -120,23 +118,16 @@
   text-decoration: underline;
 }
 .fx-screen .fx-link {
-  background: none;
   border: 0;
   padding: 0;
   font: inherit;
   color: inherit;
   text-decoration: underline;
-  cursor: pointer;
   min-block-size: 24px;
 }
 
 .fx-screen .fx-actions {
   margin-block: var(--space-16);
-}
-
-.fx-screen .fx-actions .live-buttons button[aria-disabled="true"] {
-  color: var(--text-muted);
-  cursor: not-allowed;
 }
 
 .fx-screen .fx-action-group {

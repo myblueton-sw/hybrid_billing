@@ -7,6 +7,7 @@ import { rejectionReasons, serviceDecisionRecord } from "./decision-api";
 import { dc, decisionMessage } from "./decision-copy";
 import { t, basisLabel } from "./copy";
 import { Money } from "./ResultCard";
+import { Button } from "../../../../shared/controls/Button";
 
 export function DecisionResult({ locale: l, entry, retry, refresh, refreshFailed = false, reauthenticate }: { locale: Locale; entry: DecisionEntry; retry: () => void; refresh: () => void; refreshFailed?: boolean; reauthenticate?: () => Promise<void> }) {
  const s=entry.submission;
@@ -23,9 +24,9 @@ export function DecisionResult({ locale: l, entry, retry, refresh, refreshFailed
   <p>{dc(l,"boundary")}</p>
   <details><summary>{dc(l,"technical")}</summary><p><bdi dir="ltr">{s.attempt.request}</bdi></p>{entry.operation && <p><bdi dir="ltr">{entry.operation}</bdi></p>}{entry.error && <p><bdi dir="ltr">{entry.error}</bdi></p>}</details>
   <div className="b09-actions">
-   {entry.error === "reauthentication_required" && reauthenticate && <button type="button" onClick={()=>void reauthenticate()}>{dc(l,"reauth")}</button>}
-   {entry.phase === "unknown" && <button type="button" data-b09-retry-decision onClick={retry}>{dc(l,"retry")}</button>}
-   {entry.phase !== "pending" && <button type="button" onClick={refresh}>{dc(l,"refresh")}</button>}
+   {entry.error === "reauthentication_required" && reauthenticate && <Button type="button" onClick={()=>void reauthenticate()}>{dc(l,"reauth")}</Button>}
+   {entry.phase === "unknown" && <Button type="button" data-b09-retry-decision onClick={retry}>{dc(l,"retry")}</Button>}
+   {entry.phase !== "pending" && <Button type="button" onClick={refresh}>{dc(l,"refresh")}</Button>}
   </div>
  </section>;
 }
@@ -51,14 +52,14 @@ export default function DecisionPanel({locale:l,record:r,binding, surface,refres
  const needsReason=invalid && action==="reject" && !rejectionReasons.includes(state.reason as typeof rejectionReasons[number]);
  const showEntry=!!entry && (entry.phase!=="refused" || (!p && !checking));
  const requiresReauth=[p?.approve,p?.reject,error,entry?.error].includes("reauthentication_required");
- const reauthButton=requiresReauth && !(showEntry && entry?.error === "reauthentication_required") && binding.reauthenticate && <button type="button" onClick={()=>void binding.reauthenticate?.()}>{dc(l,"reauth")}</button>;
+ const reauthButton=requiresReauth && !(showEntry && entry?.error === "reauthentication_required") && binding.reauthenticate && <Button type="button" onClick={()=>void binding.reauthenticate?.()}>{dc(l,"reauth")}</Button>;
  return <section ref={root} className="b09-decision" data-b09-decision={phase} aria-busy={checking||entry?.phase==="pending"}>
   <h3 tabIndex={-1} data-b09-decision-focus>{dc(l,"title")}</h3>
   {entry && showEntry && <DecisionResult locale={l} entry={entry} retry={()=>void store?.retry(r.id)} refresh={refresh} reauthenticate={binding.reauthenticate}/>}
   {entry && entry.phase!=="refused" ? null : <>
    <p role="status" tabIndex={-1} data-b09-check-status className="b09-meta">{checking?dc(l,"checking"):p?dc(l,"checked"):dc(l,"unchecked")}</p>
    {error && !invalid && <p role="alert">{decisionMessage(l,error)}</p>}
-   {!p && <div className="b09-actions">{reauthButton}<button type="button" data-b09-check disabled={!store||checking} onClick={()=>void store?.check()}>{dc(l,"check")}</button></div>}
+   {!p && <div className="b09-actions">{reauthButton}<Button type="button" data-b09-check blocked={!store||checking} onClick={()=>void store?.check()}>{dc(l,"check")}</Button></div>}
    {p && <>
     <Money locale={l} value={p.amount} currency={p.currency} label={basisLabel(l,p.amount_basis)}/>
     <dl className="b09-facts">
@@ -79,10 +80,10 @@ export default function DecisionPanel({locale:l,record:r,binding, surface,refres
       <div><dt>{basisLabel(l,p.amount_basis)}</dt><dd><Money locale={l} value={p.amount} currency={p.currency} label={basisLabel(l,p.amount_basis)}/></dd></div>
       <div><dt>{t(l,"Target reference","대상 참조","مرجع الهدف")}</dt><dd><bdi dir="ltr">{r.target.id}</bdi></dd></div>
      </dl>
-     <div className="b09-actions"><button type="submit" className="b09-confirm" data-b09-confirm>{dc(l,action==="approve"?"confirmApprove":"confirmReject")}</button><button type="button" data-b09-cancel onClick={()=>{store?.cancel();requestAnimationFrame(()=>{if(root.current?.getClientRects().length)root.current.querySelector<HTMLElement>(`[data-b09-choose="${action}"]`)?.focus();});}}>{dc(l,"cancel")}</button></div>
+     <div className="b09-actions"><Button type="submit" className="b09-confirm" data-b09-confirm>{dc(l,action==="approve"?"confirmApprove":"confirmReject")}</Button><Button type="button" data-b09-cancel onClick={()=>{store?.cancel();requestAnimationFrame(()=>{if(root.current?.getClientRects().length)root.current.querySelector<HTMLElement>(`[data-b09-choose="${action}"]`)?.focus();});}}>{dc(l,"cancel")}</Button></div>
     </form> : <>
-     <ul className="b09-decision-actions">{(["approve","reject"] as const).map(kind=><li key={kind}><div><strong>{dc(l,kind)}</strong><p>{decisionMessage(l,p[kind])}</p></div>{p[kind]==="eligible" && <button type="button" data-b09-choose={kind} onClick={()=>store?.choose(kind)}>{dc(l,kind)}</button>}</li>)}</ul>
-     <div className="b09-actions">{reauthButton}<button type="button" data-b09-recheck onClick={()=>void store?.check()}>{dc(l,"check")}</button></div>
+     <ul className="b09-decision-actions">{(["approve","reject"] as const).map(kind=><li key={kind}><div><strong>{dc(l,kind)}</strong><p>{decisionMessage(l,p[kind])}</p></div>{p[kind]==="eligible" && <Button type="button" data-b09-choose={kind} onClick={()=>store?.choose(kind)}>{dc(l,kind)}</Button>}</li>)}</ul>
+     <div className="b09-actions">{reauthButton}<Button type="button" data-b09-recheck onClick={()=>void store?.check()}>{dc(l,"check")}</Button></div>
     </>}
    </>}
   </>}

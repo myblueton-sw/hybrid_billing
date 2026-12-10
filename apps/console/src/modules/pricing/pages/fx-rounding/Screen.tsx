@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Denied, SignedOut, isDenied, requeryBlock } from "../../../../shared/state-view/SignedOut";
+import { Denied, SignedOut, isDenied, signedOutTitleId } from "../../../../shared/state-view/SignedOut";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
 import SlowReadHint from "../../../../shared/SlowReadHint";
 import type { Locale } from "../../../../shared/types";
@@ -34,6 +34,7 @@ import SourcePicker from "./SourcePicker";
 import Results, { Summary, ManualEvidence } from "./Results";
 import "./screen.css";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
+import { Button } from "../../../../shared/controls/Button";
 type State = {
   key: string;
   query?: string;
@@ -430,10 +431,10 @@ export default function Screen({
         </small>
       </label>
       <div className="filter-bar-actions">
-        <button type="submit">{t(l, "Search", "검색", "بحث")}</button>
-        <button {...requeryBlock(current?.error === "unauthenticated")} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
+        <Button type="submit">{t(l, "Search", "검색", "بحث")}</Button>
+        <Button blocked={current?.error === "unauthenticated"} reasonId={signedOutTitleId} data-blocked={current?.error === "unauthenticated" ? "signed-out" : undefined} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
           {t(l, "New query", "새 조회", "استعلام جديد")}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -492,22 +493,22 @@ export default function Screen({
               )}
             </p>
             <div className="b05-actions">
-              <button onClick={retrySame}>
+              <Button onClick={retrySame}>
                 {t(
                   l,
                   "Retry same query",
                   "같은 조회 다시 시도",
                   "إعادة الاستعلام نفسه",
                 )}
-              </button>
-              <button onClick={refresh}>
+              </Button>
+              <Button onClick={refresh}>
                 {t(
                   l,
                   "Reset row and retry",
                   "행 초기화 후 다시 조회",
                   "إعادة تعيين الصف وإعادة المحاولة",
                 )}
-              </button>
+              </Button>
             </div>
           </section>
         </>
@@ -601,13 +602,13 @@ export default function Screen({
                   "تكلفة مصدر وليست مبلغ بيع. فترة رسوم المصدر ليست فترة سريان السياسة.",
                 )}
               </p>
-              <button
+              <Button
                 onClick={() =>
                   document.getElementById("fx-source-list")?.focus()
                 }
               >
                 {t(l, "Choose a source row", "원천 행 선택", "اختر صف مصدر")}
-              </button>
+              </Button>
             </div>
           </div>
           <div className="b05-active">
@@ -629,12 +630,12 @@ export default function Screen({
                 <ul>
                   {Array.from(new Set(errors)).map((c) => (
                     <li key={c}>
-                      <button
-                        className="b05-text-button"
+                      <Button
+                        variant="ghost" className="b05-text-button"
                         onClick={() => focusError(c)}
                       >
                         {issueLabel(l, c)}
-                      </button>
+                      </Button>
                     </li>
                   ))}
                 </ul>
@@ -661,14 +662,14 @@ export default function Screen({
                       )}
                     </p>
                   )}
-                  <button className="primary b05-primary" id="fx-preview" onClick={run}>
+                  <Button variant="primary" className="b05-primary" id="fx-preview" onClick={run}>
                     {t(
                       l,
                       "Preview candidate",
                       "후보 미리보기 실행",
                       "معاينة المرشح",
                     )}
-                  </button>
+                  </Button>
                   <section className="b05-draft">
                     <h3>
                       {t(
@@ -690,14 +691,14 @@ export default function Screen({
                           ? t(l, "Saved", "저장됨", "محفوظ")
                           : t(l, "Not saved", "저장 전", "غير محفوظ")}
                     </p>
-                    <button id="fx-save" onClick={persist}>
+                    <Button id="fx-save" onClick={persist}>
                       {t(
                         l,
                         "Save browser review draft",
                         "브라우저 검토 초안 저장",
                         "حفظ مسودة المراجعة في المتصفح",
                       )}
-                    </button>
+                    </Button>
                     <p className="b05-meta">
                       {t(
                         l,

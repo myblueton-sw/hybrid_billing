@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Denied, SignedOut, isDenied, requeryBlock } from "../../../../shared/state-view/SignedOut";
+import { Denied, SignedOut, isDenied, signedOutTitleId } from "../../../../shared/state-view/SignedOut";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
 import SlowReadHint from "../../../../shared/SlowReadHint";
 import type { Locale } from "../../../../shared/types";
@@ -9,6 +9,7 @@ import AccountScope from "./AccountScope";
 import { Summary, Totals, CandidateList, Seller } from "./SourceViews";
 import "./screen.css";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
+import { Button } from "../../../../shared/controls/Button";
 type State = { key: string; data?: Data; error?: string; requestId?: string };
 const items = [
   "B07:scope:source",
@@ -262,13 +263,13 @@ export default function Screen({
           </small>
         </label>
         <div className="filter-bar-actions">
-          <button type="submit">{t(l, "Search", "검색", "بحث")}</button>
-          <button {...requeryBlock(current?.error === "unauthenticated")}
+          <Button type="submit">{t(l, "Search", "검색", "بحث")}</Button>
+          <Button blocked={current?.error === "unauthenticated"} reasonId={signedOutTitleId} data-blocked={current?.error === "unauthenticated" ? "signed-out" : undefined}
             type="button"
             onClick={current?.error === "unauthenticated" ? undefined : () => fresh(new URLSearchParams(params))}
           >
             {t(l, "New query", "새 조회", "استعلام جديد")}
-          </button>
+          </Button>
         </div>
       </form>
       {current?.error === "unauthenticated" ? (
@@ -320,7 +321,7 @@ export default function Screen({
             </bdi>
           </p>
           {!denied && !stale && (
-            <button
+            <Button
               onClick={() => {
                 setState({ key });
                 setAttempts((n) => n + 1);
@@ -328,7 +329,7 @@ export default function Screen({
               }}
             >
               {t(l, "Retry", "다시 시도", "إعادة المحاولة")}
-            </button>
+            </Button>
           )}
         </section>
       ) : !data ? (

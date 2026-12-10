@@ -5,7 +5,7 @@
   list-style: decimal inside;
   margin: 0;
   padding: 0 0 var(--space-8);
-  border-block-end: 1px solid var(--border-section);
+  border-block-end: 1px solid var(--border-container);
 }
 .bs-lead {
   margin: 0 0 var(--space-16);
@@ -33,7 +33,7 @@
   overflow: auto;
   margin: 0 0 var(--space-16);
   padding: var(--space-12);
-  border: 1px solid var(--border-section);
+  border: 1px solid var(--border-container);
   white-space: pre;
   text-align: start;
 }
@@ -66,7 +66,7 @@
 .bs-columns {
   margin: 0 0 var(--space-16);
   padding: var(--space-12) var(--space-16);
-  border: 1px solid var(--border-section);
+  border: 1px solid var(--border-container);
   min-inline-size: 0;
 }
 .bs-columns legend {

@@ -7,6 +7,7 @@ import { field } from "./command-copy";
 import { f } from "./copy";
 import { problemOf } from "./model";
 import { Detail, Ltr, Table, useDetail, type Col } from "./parts";
+import { Button } from "../../../../shared/controls/Button";
 
 export function CalendarsView({ l, reads, turn }: { l: Locale; reads: FxReads; turn: number }) {
   const [draft, setDraft] = useState("");
@@ -24,7 +25,7 @@ export function CalendarsView({ l, reads, turn }: { l: Locale; reads: FxReads; t
           <label htmlFor="fx-calendar-id">{c.calendarLookup(l)}</label>
           <div className="fx-lookup-row">
             <input id="fx-calendar-id" dir="ltr" className="pv-short" value={draft} autoComplete="off" spellCheck={false} aria-describedby="fx-calendar-hint" onChange={(e) => setDraft(e.target.value)} />
-            <button type="submit" className="live-secondary" aria-disabled={!draft.trim() || undefined}>{c.open(l)}</button>
+            <Button type="submit" blocked={!draft.trim()}>{c.open(l)}</Button>
           </div>
           <p className="service-hint" id="fx-calendar-hint">{c.calendarHint(l)}</p>
         </div>
@@ -33,7 +34,7 @@ export function CalendarsView({ l, reads, turn }: { l: Locale; reads: FxReads; t
         <section className="fx-detail" aria-labelledby="fx-calendar-detail">
           <div className="fx-detail-head">
             <h3 id="fx-calendar-detail"><Ltr>{open}</Ltr></h3>
-            <button type="button" className="live-secondary" onClick={() => setOpen(null)}>{f.close(l)}</button>
+            <Button type="button" onClick={() => setOpen(null)}>{f.close(l)}</Button>
           </div>
           <p className="live-empty">{c.calendarEmpty(l)}</p>
           <CalendarActions id={open} calendar={null} onDone={done} />

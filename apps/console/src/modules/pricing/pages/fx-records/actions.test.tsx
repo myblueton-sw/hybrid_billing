@@ -71,7 +71,7 @@ test("settings and the feed are changed from the status view, with rights stated
   }
   const status = { state: "ok", provider: "off", decisions: "pending", quanta: ["KRW:1"], offset: 0, bytes: 0, journalMiB: 1, reserveMiB: 1, counts: { keys: 0, policies: 0, calendars: 2, snapshots: 0, released: 0, pending: 0 }, feed: null };
   const overview = wrap("en", "bob", <Overview l="en" status={status} onView={() => undefined} />);
-  assert.ok(/class="fx-link">2<span class="sr-only"> Open Business-day calendars/.test(overview), overview.slice(0, 200));
+  assert.ok(/class="button fx-link" data-variant="ghost">2<span class="sr-only"> Open Business-day calendars/.test(overview), overview.slice(0, 200));
   assert.ok(plain(overview).includes(c.action("en", "fx.offset_set")));
 });
 

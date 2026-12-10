@@ -9,6 +9,7 @@ import type { Candidate, CandidateDetail, Preview as PreviewData } from "./api";
 import { chargeReads } from "./api";
 import { c, fxLabel } from "./copy";
 import { bindingFacts, fxFacts, inboxHref, newId, previewHref, previewRefusal, readProblem } from "./model";
+import { Button } from "../../../../shared/controls/Button";
 
 type Got<T> = { ok: true; value: T } | { ok: false; error: unknown };
 const settle = <T,>(load: () => Promise<T>) => async (): Promise<Got<T>> => { try { return { ok: true, value: await load() }; } catch (error) { return { ok: false, error }; } };
@@ -27,7 +28,7 @@ export function ReadFailure({ l, id, error, onRetry, target, request }: { l: Loc
     <div className="live-error" role="alert">
       <p>{text}</p>
       {reason === "charge_not_current" && request && <p><a href={inboxHref(request, l)}>{c.openInbox(l)}</a></p>}
-      {onRetry && <button type="button" className="live-secondary" onClick={onRetry}>{c.tryAgain(l)}</button>}
+      {onRetry && <Button type="button" onClick={onRetry}>{c.tryAgain(l)}</Button>}
     </div>
   );
 }
@@ -64,7 +65,7 @@ function Request({ ctx, d, onPreview }: { ctx: Ctx; d: CandidateDetail; onPrevie
   const [target, setTarget] = useState(() => newId("charge", new Date()));
   const [done, setDone] = useState("");
   if (done) return <Requested l={l} id={done} onPreview={onPreview} />;
-  if (!open) return <div className="live-buttons"><button type="button" className="live-secondary" onClick={() => setOpen(true)}>{c.request(l)}</button></div>;
+  if (!open) return <div className="live-buttons"><Button type="button" onClick={() => setOpen(true)}>{c.request(l)}</Button></div>;
   return (
     <CommandPanel l={l} api={api} command="financial_charge.request" target={target} expected={revision} proposal={false} action={c.request(l)} refusalTitle={c.refused(l)}
       fixed={{ candidate: d.id, digest: d.digest }} note={<p>{c.requestNote(l)}</p>}
@@ -109,7 +110,7 @@ export function Candidates({ ctx, turn, focus, onPreview }: { ctx: Ctx; turn: nu
           {rows.map((r) => (
             <tr key={r.id} aria-current={open === r.id ? "true" : undefined}>
               <th scope="row"><Mono v={r.id} /></th>{txt(cols[1], r.customer)}{txt(cols[2], r.from)}{txt(cols[3], r.to)}{num(cols[4], r.total)}{txt(cols[5], r.currency)}{num(cols[6], String(r.lines))}
-              <td data-label={cols[7]}><button type="button" className="live-secondary" onClick={() => setPicked(r.id)}>{c.open(l)}<span className="sr-only"> {r.id}</span></button></td>
+              <td data-label={cols[7]}><Button type="button" onClick={() => setPicked(r.id)}>{c.open(l)}<span className="sr-only"> {r.id}</span></Button></td>
             </tr>
           ))}
         </Table>
@@ -131,7 +132,7 @@ export function Requested({ l, id, onPreview }: { l: Locale; id: string; onPrevi
       <p>{c.requested(l)} <Mono v={id} /></p>
       <div className="live-buttons">
         <a href={inboxHref(id, l)}>{c.openInbox(l)}</a>
-        <button type="button" className="live-secondary" onClick={() => onPreview(id)}>{c.openPreview(l)}</button>
+        <Button type="button" onClick={() => onPreview(id)}>{c.openPreview(l)}</Button>
         <a href={previewHref(id, l)}>{c.shareLink(l)}</a>
       </div>
     </div>

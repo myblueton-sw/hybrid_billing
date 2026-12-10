@@ -10,6 +10,7 @@ import { t, notCalculated } from "./copy";
 import { money, number } from "./values";
 import { fieldLabel } from "../../../sources/collected-focus/labels";
 import { SourceAmount } from "../../../sources/collected-focus/SourceValues";
+import { Button } from "../../../../shared/controls/Button";
 function traceHeads(l: Locale) {
   return [
     t(l, "Integer numerator", "정수 분자", "البسط الصحيح"),
@@ -200,14 +201,14 @@ export default function Results({
               "후보 미리보기를 실행하면 계산 단계가 표시됩니다.",
               "شغّل معاينة مرشح لعرض خطوات الحساب.",
             )}{" "}
-            <button onClick={back}>
+            <Button onClick={back}>
               {t(
                 l,
                 "Open pricing rules",
                 "요금 규칙으로 이동",
                 "فتح قواعد التسعير",
               )}
-            </button>
+            </Button>
           </p>
         ) : (
           <>
@@ -373,26 +374,26 @@ export default function Results({
             "يختلف سياق المرشح والأساس. امسح الأساس للمتابعة.",
           )}
         </p>
-        <button onClick={clear}>
+        <Button onClick={clear}>
           {t(l, "Clear baseline", "비교 기준 지우기", "مسح الأساس")}
-        </button>
+        </Button>
       </section>
     );
   return (
     <section>
       <h2>{t(l, "Amount comparison", "금액 비교", "مقارنة المبالغ")}</h2>
       <div className="pricing-actions">
-        <button id="pricing-baseline" disabled={!result} onClick={keep}>
+        <Button id="pricing-baseline" blocked={!result} onClick={keep}>
           {t(
             l,
             "Keep current candidate as session baseline",
             "현재 후보를 세션 비교 기준으로 유지",
             "حفظ المرشح الحالي أساساً للجلسة",
           )}
-        </button>
-        <button disabled={!baseline} onClick={clear}>
+        </Button>
+        <Button blocked={!baseline} onClick={clear}>
           {t(l, "Clear baseline", "비교 기준 지우기", "مسح الأساس")}
-        </button>
+        </Button>
       </div>
       <p className="pricing-meta">
         {t(

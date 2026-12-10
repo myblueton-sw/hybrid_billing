@@ -505,8 +505,8 @@
   box-shadow: none;
 }
 #content [data-layout="containers"] h2:not(dialog *) {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   font-weight: var(--weight-strong);
 }
 .shell-grid {

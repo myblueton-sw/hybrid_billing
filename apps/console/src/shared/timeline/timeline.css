@@ -20,7 +20,7 @@
   display: grid;
   gap: var(--space-4);
   padding-block: var(--space-12);
-  border-block-end: 1px solid var(--border-control);
+  border-block-end: 1px solid var(--border-input);
 }
 .timeline-title {
   margin: 0;

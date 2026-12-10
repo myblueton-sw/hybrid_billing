@@ -7,9 +7,10 @@ import { vc } from "./copy";
 import { rangeProblems, releasable, rowOf, type BillStep, type RangeProblem, type RowAction, type UseCell } from "./attribution-model";
 import { megajoulesOfMicro } from "./format";
 import { validAsset } from "./interval-model";
-import { cols, Field, PageLine } from "./Intervals";
+import { cols, PageLine, TextField } from "./Intervals";
 import { Code, Num, Stamp, Worded } from "./parts";
 import { blockerWords, useStateWords } from "./words";
+import { Button } from "../../../../shared/controls/Button";
 
 export type Opened = { key: string; step: BillStep; day?: AttributionDay; held?: HeldRecord | null; use?: string };
 type Open = (o: Opened) => void;
@@ -38,10 +39,10 @@ export function RangeForm({ l, zone, host, first, last, onShow }: { l: Locale; z
   const clear = (k: keyof RangeProblem, set: (v: string) => void) => (v: string) => { set(v); setErrors((x) => ({ ...x, [k]: undefined })); };
   return (
     <form className="vm-command-form" noValidate onSubmit={submit} data-form="attribution">
-      <Field label={ac(l, "host")} value={h} hint={ac(l, "hostHint")} error={errors.host ? ac(l, errors.host) : ""} set={clear("host", setH)} />
-      <Field label={ac(l, "first")} value={a} hint={ac(l, "dayHint", { zone })} error={errors.first ? ac(l, errors.first) : ""} set={clear("first", setA)} />
-      <Field label={ac(l, "last")} value={b} hint={ac(l, "dayHint", { zone })} error={errors.last ? ac(l, errors.last) : ""} set={clear("last", setB)} />
-      <div className="live-buttons"><button type="submit" className="live-secondary vm-button">{ac(l, "showDays")}</button></div>
+      <TextField l={l} label={ac(l, "host")} value={h} hint={ac(l, "hostHint")} error={errors.host ? ac(l, errors.host) : ""} set={clear("host", setH)} />
+      <TextField l={l} label={ac(l, "first")} value={a} hint={ac(l, "dayHint", { zone })} error={errors.first ? ac(l, errors.first) : ""} set={clear("first", setA)} />
+      <TextField l={l} label={ac(l, "last")} value={b} hint={ac(l, "dayHint", { zone })} error={errors.last ? ac(l, errors.last) : ""} set={clear("last", setB)} />
+      <div className="live-buttons"><Button type="submit" className="vm-button">{ac(l, "showDays")}</Button></div>
     </form>
   );
 }
@@ -51,11 +52,11 @@ function ActionButton({ l, label, action, opened, onOpen, button, k }: { l: Loca
   const name = action.step === "record" ? (action.again ? "recordAgain" : "record") : action.step;
   return (
     <>
-      <button ref={button(k)} type="button" className="live-secondary vm-button" data-step={action.step} aria-label={label} aria-disabled={action.why ? "true" : undefined}
+      <Button ref={button(k)} className="vm-button" data-step={action.step} aria-label={label} blocked={!!action.why}
         aria-describedby={action.why ? reason : undefined} aria-expanded={action.why ? undefined : opened} aria-controls={opened ? "vm-bill-command" : undefined}
         onClick={() => { if (!action.why) onOpen(); }}>
         {ac(l, name as AKey)}
-      </button>
+      </Button>
       {action.why && <p id={reason} className="vm-secondary" data-why="">{ac(l, action.why)}</p>}
     </>
   );

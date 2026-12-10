@@ -10,6 +10,8 @@ import { countsAddUp, discardReasons, runActions, sumsByModel } from "./model";
 import { describeFor, normalizeTarget, runTarget, SplitCounts, SubjectLine, VerdictLine } from "./parts";
 import { RowsTable } from "./RowsTable";
 import type { NormalizeContext } from "./Screen";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 export function Runs({ ctx }: { ctx: NormalizeContext }) {
   const { l, reads, generation, subject } = ctx;
@@ -24,7 +26,7 @@ export function Runs({ ctx }: { ctx: NormalizeContext }) {
       <section className="pv-section" aria-labelledby="nz-run-title">
         <div className="pv-head">
           <h3 id="nz-run-title">{nc.runAction(l)}</h3>
-          {subject && <button type="button" className="live-secondary" aria-expanded={opening} onClick={() => setOpening(!opening)}>{nc.runAction(l)}</button>}
+          {subject && <Button aria-expanded={opening} onClick={() => setOpening(!opening)}>{nc.runAction(l)}</Button>}
         </div>
         {caps.read.state === "ready" && (
           <>
@@ -73,8 +75,8 @@ function RunLine({ ctx, r, current, onSelect }: { ctx: NormalizeContext; r: RunR
   return (
     <tr aria-current={current || undefined} className={current ? "live-selected" : undefined} data-standing={r.standing}>
       <td className="pv-first">
-        <button type="button" className="service-button-link pv-open" aria-label={nc.open(l, r.run)} onClick={() => onSelect(r.run)}><Mono v={r.run} /></button>
-        {current && <span className="list-tag">{pc.selected(l)}</span>}
+        <Button className="pv-open" aria-label={nc.open(l, r.run)} onClick={() => onSelect(r.run)}><Mono v={r.run} /></Button>
+        {current && <StatusBadge className="list-tag-badge">{pc.selected(l)}</StatusBadge>}
         <span className="pv-sub live-strong">{nc.standing(l, r.standing)}</span>
         <span className="pv-sub">{nc.model(l, r.model)}</span>
       </td>
@@ -113,7 +115,7 @@ function RunPanelDetail({ ctx, id, onClose }: { ctx: NormalizeContext; id: strin
     <section className="pv-section pv-detail" aria-labelledby="nz-detail">
       <div className="pv-head">
         <h3 id="nz-detail" tabIndex={-1}>{nc.details(l)}</h3>
-        <button type="button" className="live-secondary" onClick={onClose}>{nc.close(l)}</button>
+        <Button onClick={onClose}>{nc.close(l)}</Button>
       </div>
       <ReadState l={l} title={nc.details(l)} read={got.read} onRetry={got.reload}>
         {(r) => <RunFacts ctx={ctx} r={r} />}
@@ -167,10 +169,10 @@ export function RunFacts({ ctx, r }: { ctx: NormalizeContext; r: RunDetail }) {
       <SumTable l={l} title={nc.costSums(l)} rows={sums.cost} />
       <SumTable l={l} title={nc.saleSums(l)} rows={sums.sale} />
       <div className="live-buttons nz-actions">
-        {can.close && <button type="button" className="live-secondary" aria-expanded={open === "close"} onClick={() => toggle("close")}>{nc.closeRun(l)}</button>}
-        {can.abandon && <button type="button" className="live-secondary" aria-expanded={open === "abandon"} onClick={() => toggle("abandon")}>{nc.abandonRun(l)}</button>}
-        {can.discard && <button type="button" className="live-secondary" aria-expanded={open === "discard"} onClick={() => toggle("discard")}>{nc.discardRun(l)}</button>}
-        {can.replace && <button type="button" className="live-secondary" aria-expanded={open === "replace"} onClick={() => toggle("replace")}>{nc.proposeReplace(l)}</button>}
+        {can.close && <Button aria-expanded={open === "close"} onClick={() => toggle("close")}>{nc.closeRun(l)}</Button>}
+        {can.abandon && <Button aria-expanded={open === "abandon"} onClick={() => toggle("abandon")}>{nc.abandonRun(l)}</Button>}
+        {can.discard && <Button aria-expanded={open === "discard"} onClick={() => toggle("discard")}>{nc.discardRun(l)}</Button>}
+        {can.replace && <Button aria-expanded={open === "replace"} onClick={() => toggle("replace")}>{nc.proposeReplace(l)}</Button>}
       </div>
       {open === "close" && panel("normalization.normalization_close", nc.closeRun(l), {})}
       {open === "abandon" && panel("normalization.normalization_abandon", nc.abandonRun(l), {})}

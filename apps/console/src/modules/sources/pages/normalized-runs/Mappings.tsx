@@ -10,6 +10,7 @@ import { nc } from "./copy";
 import { declarableSourceVersion } from "./model";
 import { describeFor, normalizeTarget } from "./parts";
 import type { NormalizeContext } from "./Screen";
+import { Button } from "../../../../shared/controls/Button";
 
 type Key = { provider: string; source_version: string };
 
@@ -39,7 +40,7 @@ export function Mappings({ ctx }: { ctx: NormalizeContext }) {
             </div>
           ))}
         </div>
-        <div className="live-buttons"><button type="submit" className="live-secondary">{nc.show(l)}</button></div>
+        <div className="live-buttons"><Button type="submit">{nc.show(l)}</Button></div>
       </form>
       {key && <AdoptionView ctx={ctx} k={key} key={key.provider + "|" + key.source_version + "|" + ctx.generation} />}
     </section>
@@ -89,10 +90,10 @@ function Actions({ ctx, k, a }: { ctx: NormalizeContext; k: Key; a: Adoptions })
   return (
     <>
       <div className="live-buttons nz-actions">
-        {k.source_version === declarableSourceVersion && <button type="button" className="live-secondary" aria-expanded={open === "declare"} onClick={() => toggle("declare")}>{nc.declare(l)}</button>}
-        {canPropose && <button type="button" className="live-secondary" aria-expanded={open === "propose"} onClick={() => toggle("propose")}>{nc.proposeAdopt(l)}</button>}
-        {pending && !mine && <button type="button" className="live-secondary" aria-expanded={open === "approve"} onClick={() => toggle("approve")}>{nc.approveAdopt(l)}</button>}
-        {pending && mine && <button type="button" className="live-secondary" aria-expanded={open === "withdraw"} onClick={() => toggle("withdraw")}>{nc.withdrawProposal(l)}</button>}
+        {k.source_version === declarableSourceVersion && <Button aria-expanded={open === "declare"} onClick={() => toggle("declare")}>{nc.declare(l)}</Button>}
+        {canPropose && <Button aria-expanded={open === "propose"} onClick={() => toggle("propose")}>{nc.proposeAdopt(l)}</Button>}
+        {pending && !mine && <Button aria-expanded={open === "approve"} onClick={() => toggle("approve")}>{nc.approveAdopt(l)}</Button>}
+        {pending && mine && <Button aria-expanded={open === "withdraw"} onClick={() => toggle("withdraw")}>{nc.withdrawProposal(l)}</Button>}
       </div>
       {pending && mine && <p className="pv-note live-strong">{nc.proposerCannot(l)}</p>}
       {open === "declare" && (

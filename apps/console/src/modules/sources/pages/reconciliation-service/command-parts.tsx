@@ -7,6 +7,7 @@ import { reasonText, stateText, verdictText } from "./copy";
 import { causesOf, cc, unavailableKey } from "./command-copy";
 import { actionItem, commandKind, commandRefusalOf, runActions, type RunAction, type RunActionKind } from "./model";
 import { Code, Reason } from "./parts";
+import { Button } from "../../../../shared/controls/Button";
 
 export type CommandContext = {
   l: Locale; api: AdminClient; reads: ReconcileReads; onDone: (text: string, run: string, codes?: string[]) => void; onClosed: () => void; onSignOut?: () => void; me?: string;
@@ -92,7 +93,7 @@ function ActionRow({ l, a, state, id, open, onToggle, children }: { l: Locale; a
   return (
     <li className="rs-action" data-review-item={actionItem[a.kind]} data-offer={a.offer ? "yes" : "no"}>
       {a.offer ? (
-        <button type="button" className="live-secondary rs-button" aria-expanded={open} aria-controls={open ? id : undefined} onClick={onToggle}>{cc(l, a.kind)}</button>
+        <Button className="rs-button" aria-expanded={open} aria-controls={open ? id : undefined} onClick={onToggle}>{cc(l, a.kind)}</Button>
       ) : (
         <p><span className="rs-action-name">{cc(l, a.kind)}</span>: {cc(l, unavailableKey[a.why], { state: l === "en" ? stateText(l, state).toLowerCase() : stateText(l, state) })}</p>
       )}

@@ -27,6 +27,7 @@ import {
 import { DataNote } from "../../../../shared/DataNote";
 import "./style.css";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
+import { Button } from "../../../../shared/controls/Button";
 export default function CollectedSource({
   locale: l,
   view,
@@ -204,8 +205,8 @@ export default function CollectedSource({
         </bdi>{" "}
         {t(l, "rows", "행", "صفوف")}
       </span>
-      <button
-        disabled={!data.after}
+      <Button
+        blocked={!data.after}
         onClick={() =>
           change(
             {
@@ -217,9 +218,9 @@ export default function CollectedSource({
         }
       >
         {t(l, "Previous", "이전", "السابق")}
-      </button>
-      <button
-        disabled={data.next_after === null}
+      </Button>
+      <Button
+        blocked={data.next_after === null}
         onClick={() =>
           data.next_after !== null &&
           change(
@@ -229,7 +230,7 @@ export default function CollectedSource({
         }
       >
         {t(l, "Next", "다음", "التالي")}
-      </button>
+      </Button>
     </nav>
   );
   return (
@@ -296,9 +297,9 @@ export default function CollectedSource({
           {t(l, "Back to overview", "통합 현황으로", "العودة للنظرة العامة")}
         </a>
         {data?.selection.account && (
-          <button onClick={() => change({ account: "" })}>
+          <Button onClick={() => change({ account: "" })}>
             {t(l, "Clear account scope", "계정 범위 해제", "مسح نطاق الحساب")}
-          </button>
+          </Button>
         )}
       </div>
       {!data && !error && (
@@ -345,9 +346,9 @@ export default function CollectedSource({
           <p>
             <bdi>{error}</bdi>
           </p>
-          <button onClick={refresh}>
+          <Button onClick={refresh}>
             {t(l, "Restart query", "다시 조회", "إعادة الاستعلام")}
-          </button>
+          </Button>
         </section>
       )}
       {data && (
@@ -500,9 +501,9 @@ export default function CollectedSource({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
-              <button>
+              <Button type="submit">
                 {t(l, "Search accounts", "계정 검색", "بحث الحسابات")}
-              </button>
+              </Button>
             </form>
             <p>
               {t(
@@ -529,8 +530,8 @@ export default function CollectedSource({
                 {Math.min(data.account_after + 25, data.account_matches)} /{" "}
                 {data.account_matches}
               </bdi>
-              <button
-                disabled={!data.account_after}
+              <Button
+                blocked={!data.account_after}
                 onClick={() =>
                   change(
                     {
@@ -544,9 +545,9 @@ export default function CollectedSource({
                 }
               >
                 {t(l, "Previous accounts", "이전 계정", "الحسابات السابقة")}
-              </button>
-              <button
-                disabled={data.next_account_after === null}
+              </Button>
+              <Button
+                blocked={data.next_account_after === null}
                 onClick={() =>
                   data.next_account_after !== null &&
                   change(
@@ -559,7 +560,7 @@ export default function CollectedSource({
                 }
               >
                 {t(l, "Next accounts", "다음 계정", "الحسابات التالية")}
-              </button>
+              </Button>
             </div>
           </details>
           {view === "history" ? (

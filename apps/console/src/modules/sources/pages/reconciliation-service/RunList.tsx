@@ -4,6 +4,7 @@ import type { RunList as Runs, RunRow } from "./api";
 import { rc, stateText, verdictText } from "./copy";
 import { Code, CodeLine, Stamp } from "./parts";
 import { StatusBadge, type BadgeTone } from "../../../../shared/controls/StatusBadge";
+import { Button } from "../../../../shared/controls/Button";
 
 const stateTone: Record<string, BadgeTone> = { open: "info", closed: "neutral", voided: "warning" };
 const verdictTone: Record<string, BadgeTone> = { explained: "success", unexplained: "warning" };
@@ -55,8 +56,8 @@ export function RunPager({ l, list, onPage }: { l: Locale; list: Runs; onPage: (
   if (!hasPrevious && !hasNext) return null;
   return (
     <div className="rs-pager">
-      {hasPrevious && <button type="button" className="live-secondary rs-button" onClick={() => onPage(Math.max(0, list.after - list.limit))}>{rc(l, "previous")}</button>}
-      {hasNext && <button type="button" className="live-secondary rs-button" onClick={() => onPage(list.after + list.rows.length)}>{rc(l, "next")}</button>}
+      {hasPrevious && <Button className="rs-button" onClick={() => onPage(Math.max(0, list.after - list.limit))}>{rc(l, "previous")}</Button>}
+      {hasNext && <Button className="rs-button" onClick={() => onPage(list.after + list.rows.length)}>{rc(l, "next")}</Button>}
     </div>
   );
 }

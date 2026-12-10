@@ -15,6 +15,7 @@ import {
 import { load, ReadError, type ReadResult } from "./api";
 import { text, timestamp, words, type Words } from "./copy";
 import "./screen.css";
+import { Button } from "../../../../shared/controls/Button";
 type Props = {
   locale: Locale;
   params: URLSearchParams;
@@ -117,8 +118,7 @@ function RegistrationDetail({
         <h2 ref={heading} tabIndex={-1}>
           <bdi dir="ltr">{record.connection}</bdi>
         </h2>
-        <button
-          type="button"
+        <Button
           onClick={onClose}
           aria-label={text(locale, words.close)}
         >
@@ -128,7 +128,7 @@ function RegistrationDetail({
           <span className="retained-connection-close-mobile">
             {text(locale, words.back)}
           </span>
-        </button>
+        </Button>
       </div>
       <dl>
         {fields.map(([label, value]) => (
@@ -369,20 +369,18 @@ export default function RetainedConnections(props: Props) {
           </bdi>
         </span>
         <div>
-          <button
-            type="button"
-            disabled={requested.after === 0}
+          <Button
+            blocked={requested.after === 0}
             onClick={() => move(Math.max(0, requested.after - 25))}
           >
             {text(locale, words.previous)}
-          </button>
-          <button
-            type="button"
-            disabled={data.next_after === null}
+          </Button>
+          <Button
+            blocked={data.next_after === null}
             onClick={() => data.next_after !== null && move(data.next_after)}
           >
             {text(locale, words.next)}
-          </button>
+          </Button>
         </div>
       </nav>
     ) : null;
@@ -532,9 +530,8 @@ export default function RetainedConnections(props: Props) {
                   />
                 </label>
                 <div className="retained-connection-actions">
-                  <button type="submit">{text(locale, words.apply)}</button>
-                  <button
-                    type="button"
+                  <Button type="submit">{text(locale, words.apply)}</Button>
+                  <Button
                     onClick={() => {
                       setSearch("");
                       setEditRevision((n) => n + 1);
@@ -552,15 +549,14 @@ export default function RetainedConnections(props: Props) {
                     }}
                   >
                     {text(locale, words.clear)}
-                  </button>
+                  </Button>
                   {phase !== "error" && phase !== "unconnected" && (
-                    <button
-                      type="button"
+                    <Button
                       onClick={reload}
-                      disabled={phase === "loading"}
+                      busy={phase === "loading"}
                     >
                       {text(locale, words.refresh)}
-                    </button>
+                    </Button>
                   )}
                 </div>
                 {invalid && (
@@ -621,9 +617,9 @@ export default function RetainedConnections(props: Props) {
                   <bdi dir="ltr">{current.requestId}</bdi>
                 </p>
               )}
-              <button type="button" onClick={reload}>
+              <Button onClick={reload}>
                 {text(locale, words.retry)}
-              </button>
+              </Button>
             </div>
           )}
           {phase === "loaded" && !supported && (
@@ -638,13 +634,12 @@ export default function RetainedConnections(props: Props) {
           )}
           {!supported && phase !== "error" && phase !== "unconnected" && (
             <div className="retained-connection-refresh">
-              <button
-                type="button"
-                disabled={phase === "loading"}
+              <Button
+                busy={phase === "loading"}
                 onClick={reload}
               >
                 {text(locale, words.refresh)}
-              </button>
+              </Button>
             </div>
           )}
           {phase === "loaded" && data && supported && (

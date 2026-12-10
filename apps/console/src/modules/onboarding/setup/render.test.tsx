@@ -236,10 +236,10 @@ test("screens.json lists every S01 item ID the cloud screens report", async () =
 
 test("Enter submits: Start, question and account steps are forms with submit buttons and no aria-disabled", () => {
   const start = renderToStaticMarkup(<StartView l="en" params={params} saving={{ busy: true, problem: null }} live="" onStart={noop} />);
-  assert.ok(/<form class="cloud-wiz-main"/.test(start) && /<button type="submit" class="primary" aria-busy="true">Start<\/button>/.test(start));
+  assert.ok(/<form class="cloud-wiz-main"/.test(start) && /<button type="submit" class="button" data-variant="primary" aria-busy="true">Start<\/button>/.test(start));
   for (const [answers, step] of [[{}, null], [{ "aws.payer": "direct" }, "account"]] as const) {
     const html = wizard(detail(answers as Record<string, string>), step, "en", true);
-    assert.ok(html.includes("<form>") && /<button type="submit" class="primary">Continue<\/button>/.test(html), String(step));
+    assert.ok(html.includes("<form>") && /<button type="submit" class="button" data-variant="primary">Continue<\/button>/.test(html), String(step));
     assert.ok(!/<button[^>]*aria-disabled/.test(html), String(step));
   }
   const question = wizard(detail({}));

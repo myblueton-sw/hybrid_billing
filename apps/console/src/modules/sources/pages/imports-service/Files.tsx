@@ -9,6 +9,8 @@ import { ic } from "./copy";
 import { checksOf, fileActions, outcomeCode } from "./model";
 import { Reasons, UploadPanel } from "./Upload";
 import type { IntakeContext } from "./Screen";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 export const intakeTarget = { artifact: (id: string) => "intake-artifact:" + id, subject: "intake" };
 
@@ -43,7 +45,7 @@ export function Files({ ctx }: { ctx: IntakeContext }) {
       <section className="pv-section" aria-labelledby="ik-upload-title">
         <div className="pv-head">
           <h3 id="ik-upload-title">{ic.upload(l)}</h3>
-          {subject && <button type="button" className="live-secondary" aria-expanded={uploading} onClick={() => setUploading(!uploading)}>{ic.upload(l)}</button>}
+          {subject && <Button aria-expanded={uploading} onClick={() => setUploading(!uploading)}>{ic.upload(l)}</Button>}
         </div>
         {!subject && <p className="pv-note">{ic.chooseSubject(l)}</p>}
         {subject && uploading && <UploadPanel ctx={ctx} mode={{ kind: "upload" }} onClose={() => setUploading(false)} />}
@@ -83,8 +85,8 @@ function FileLine({ ctx, a, current, onSelect }: { ctx: IntakeContext; a: Artifa
   return (
     <tr aria-current={current || undefined} className={current ? "live-selected" : undefined}>
       <td className="pv-first">
-        <button type="button" className="service-button-link pv-open" aria-label={ic.open(l, a.id)} onClick={() => onSelect(a.id)}><Mono v={a.id} /></button>
-        {current && <span className="list-tag">{pc.selected(l)}</span>}
+        <Button className="pv-open" aria-label={ic.open(l, a.id)} onClick={() => onSelect(a.id)}><Mono v={a.id} /></Button>
+        {current && <StatusBadge className="list-tag-badge">{pc.selected(l)}</StatusBadge>}
         <span className="pv-sub">{a.role === "derived" ? ic.extraction(l) : ic.original(l)}{a.unavailable ? " · " : ""}{a.unavailable && <strong>{ic.notHeld(l)}</strong>}</span>
         <span className="pv-sub"><SubjectCell a={a} /></span>
       </td>
@@ -104,7 +106,7 @@ function FileDetail({ ctx, id, onClose }: { ctx: IntakeContext; id: string; onCl
     <section className="pv-section pv-detail" aria-labelledby="ik-detail">
       <div className="pv-head">
         <h3 id="ik-detail" tabIndex={-1}>{ic.details(l)}</h3>
-        <button type="button" className="live-secondary" onClick={onClose}>{ic.close(l)}</button>
+        <Button onClick={onClose}>{ic.close(l)}</Button>
       </div>
       <ReadState l={l} title={ic.details(l)} read={got.read} onRetry={got.reload}>
         {(a) => <FileFacts ctx={ctx} a={a} />}
@@ -150,9 +152,9 @@ function FileFacts({ ctx, a }: { ctx: IntakeContext; a: ArtifactDetail }) {
       {a.unavailable && <div className="live-error" role="status"><p>{ic.notHeld(l)}. {ic.reattachNote(l)}</p></div>}
       <div className="live-buttons ik-actions">
         {can.download && <DownloadButton ctx={ctx} id={a.id} />}
-        {can.reattach && <button type="button" className="live-secondary" aria-expanded={open === "reattach"} onClick={() => toggle("reattach")}>{ic.reattach(l)}</button>}
-        {can.abandon && <button type="button" className="live-secondary" aria-expanded={open === "abandon"} onClick={() => toggle("abandon")}>{ic.abandon(l)}</button>}
-        {can.retire && <button type="button" className="live-secondary" aria-expanded={open === "retire"} onClick={() => toggle("retire")}>{ic.retire(l)}</button>}
+        {can.reattach && <Button aria-expanded={open === "reattach"} onClick={() => toggle("reattach")}>{ic.reattach(l)}</Button>}
+        {can.abandon && <Button aria-expanded={open === "abandon"} onClick={() => toggle("abandon")}>{ic.abandon(l)}</Button>}
+        {can.retire && <Button aria-expanded={open === "retire"} onClick={() => toggle("retire")}>{ic.retire(l)}</Button>}
       </div>
       {open === "reattach" && <UploadPanel ctx={ctx} mode={{ kind: "reattach", artifact: a.id }} onClose={() => setOpen("")} />}
       {open === "abandon" && (
@@ -190,7 +192,7 @@ export function DownloadButton({ ctx, id }: { ctx: IntakeContext; id: string }) 
   };
   return (
     <span className="ik-download">
-      <button type="button" className="live-secondary" disabled={state === "busy"} aria-describedby={"ik-dl-" + id} onClick={() => void save()}>{state === "busy" ? pc.downloading(l) : ic.downloadOriginal(l)}</button>
+      <Button busy={state === "busy"} aria-describedby={"ik-dl-" + id} onClick={() => void save()}>{state === "busy" ? pc.downloading(l) : ic.downloadOriginal(l)}</Button>
       <span className="pv-sub" id={"ik-dl-" + id}>{ic.downloadNote(l)}</span>
       {state === "done" && <span className="pv-sub" role="status">{ic.downloadedFile(l)}</span>}
       {state === "failed" && <span className="pv-sub live-strong" role="alert">{pc.downloadFailed(l)}</span>}
@@ -235,7 +237,7 @@ function ProposalLine({ ctx, p, open, onOpen, onClose }: { ctx: IntakeContext; p
         <td className="pv-first"><Mono v={p.proposal} /><span className="pv-sub">{ic.proposalKind(l, p.kind)} · {ic.proposalState(l, p.state)}</span></td>
         <td data-label={ic.colFile(l)}>{subjectOf}{p.reason && <span className="pv-sub">{ic.retireReason(l, p.reason)}</span>}</td>
         <td data-label={ic.colProposer(l)}><Mono v={p.proposer} /></td>
-        <td data-label={ic.colAction(l)}><button type="button" className="live-secondary" aria-expanded={open} onClick={onOpen}>{action}</button></td>
+        <td data-label={ic.colAction(l)}><Button aria-expanded={open} onClick={onOpen}>{action}</Button></td>
       </tr>
       {open && (
         <tr className="pv-follow"><td colSpan={4}>

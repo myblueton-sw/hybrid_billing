@@ -12,6 +12,7 @@ import {
   type Result,
 } from "./api";
 import "./style.css";
+import { Button } from "../../../../shared/controls/Button";
 export default function Reconciliation({
   locale: l,
   onState,
@@ -266,9 +267,9 @@ export default function Reconciliation({
               )}
             </p>
           </div>
-          <button disabled={busy} onClick={() => void run()}>
+          <Button busy={busy} onClick={() => void run()}>
             {copy("Refresh candidates", "후보 새로 조회", "تحديث المرشحين")}
-          </button>
+          </Button>
         </div>
         {profile && (
           <dl className="rec-scope">
@@ -518,9 +519,8 @@ export default function Reconciliation({
                 <bdi>{selected.release_id}</bdi>
               </p>
             </div>
-            <button
-              className="primary"
-              disabled={busy}
+            <Button variant="primary"
+              busy={busy}
               onClick={() => void run(selected)}
             >
               {busy
@@ -530,7 +530,7 @@ export default function Reconciliation({
                     "원본·저장 다시 대사",
                     "إعادة فحص المصدر والتخزين",
                   )}
-            </button>
+            </Button>
           </div>
           <p>
             {copy("Manifest", "근거 명세", "بيان الأدلة")}:{" "}

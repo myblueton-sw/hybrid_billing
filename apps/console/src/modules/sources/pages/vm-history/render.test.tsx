@@ -161,6 +161,6 @@ test("the usage period form says the format and refuses a period that is not UTC
   const form = html(<UsageForm l="en" from="2026-12-03T00:00:00Z" to="2026-12-04T00:00:00Z" onShow={noop} />);
   assert.match(text(form), /Format: 2026-12-03T00:00:00Z \(UTC\)\./);
   assert.match(form, /aria-describedby="[^"]+"/);
-  assert.match(form, /class="live-secondary vm-button">Show usage/);
+  assert.match(form, /type="submit" class="button vm-button" data-variant="secondary">Show usage/);
   assert.doesNotMatch(form, /aria-invalid/);
 });

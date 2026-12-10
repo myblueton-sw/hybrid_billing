@@ -654,13 +654,13 @@ export default function App() {
           </select>
         </label>
         {audience === "admin" && (
-          <button onClick={() => navigate("/design/screens")}>
+          <Button onClick={() => navigate("/design/screens")}>
             {local(l, [
               "전체 화면 찾아보기",
               "Browse all screens",
               "استعراض الشاشات",
             ])}
-          </button>
+          </Button>
         )}
       </div>
       <p>
@@ -755,13 +755,13 @@ export default function App() {
                           ])}
         </span>
         {audience === "admin" && (
-          <button onClick={() => previewAudience("admin", "/design/screens")}>
+          <Button onClick={() => previewAudience("admin", "/design/screens")}>
             {local(l, [
               "시안 전체 보기",
               "All screen candidates",
               "جميع المعاينات",
             ])}
-          </button>
+          </Button>
         )}
       </div>
       <ServiceHeader
@@ -1107,8 +1107,7 @@ export default function App() {
                 ["S01", "S02", "S03", "S04", "S05", "S06"].includes(
                   screen.id,
                 ) && (
-                  <button
-                    className="live-mode-switch"
+                  <Button className="live-mode-switch"
                     onClick={() =>
                       changeScope({
                         service: liveService ? "preview" : "local",
@@ -1129,7 +1128,7 @@ export default function App() {
                             "الاتصال بالخدمة المحلية",
                           ],
                     )}
-                  </button>
+                  </Button>
                 )}
               <div
                 id="content"

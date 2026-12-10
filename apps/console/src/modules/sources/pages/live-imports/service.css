@@ -65,7 +65,7 @@
   flex-shrink: 0;
 }
 .live-imports .live-file-picker:focus-within {
-  outline: var(--hb-focus-w) solid var(--focus-ring);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
 .live-imports .live-receipt-link {

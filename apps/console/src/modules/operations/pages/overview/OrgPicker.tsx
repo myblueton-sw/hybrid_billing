@@ -9,6 +9,7 @@ import {
   type OrganizationNode,
 } from "./organization-scope";
 import Paging, { usePage } from "./Paging";
+import { Button } from "../../../../shared/controls/Button";
 function OrgRow({
   node,
   selected,
@@ -115,17 +116,17 @@ export default function OrgPicker({
       </summary>
       <div className="overview-org-body">
         <div className="overview-org-actions">
-          <button onClick={() => onChange("all")}>
+          <Button onClick={() => onChange("all")}>
             {t(
               l,
               "Select all organizations",
               "모든 조직 선택",
               "اختيار كل المؤسسات",
             )}
-          </button>
-          <button onClick={() => onChange("")}>
+          </Button>
+          <Button onClick={() => onChange("")}>
             {t(l, "Clear selection", "선택 해제", "مسح الاختيار")}
-          </button>
+          </Button>
         </div>
         <nav
           aria-label={t(l, "Organization path", "조직 경로", "مسار المؤسسة")}

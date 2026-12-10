@@ -5,6 +5,7 @@ import { Denied } from "../../../../shared/state-view/SignedOut";
 import type { Rights } from "./api";
 import { rc, type Key } from "./copy";
 import { failureDetail, readFailureOf, type ReadFailure } from "./model";
+import { Button } from "../../../../shared/controls/Button";
 
 export { Stamp };
 
@@ -62,7 +63,7 @@ export function ReadProblem({ l, error, onRetry, item }: { l: Locale; error: unk
     <div className="rs-state" role="alert" data-state={kind} data-review-item={item ?? "S06:recon:state:" + (kind === "notFound" ? "not-found" : kind)}>
       <p>{rc(l, failureKey[kind])}</p>
       {kind === "failed" && (code || request) && <Facts rows={[...(code ? [[rc(l, "code"), <Code key="c" v={code} />] as [string, ReactNode]] : []), ...(request ? [[rc(l, "request"), <Code key="r" v={request} />] as [string, ReactNode]] : [])]} />}
-      {retry && <button type="button" className="live-secondary rs-button" data-review-item="S06:recon:state:retry" onClick={onRetry}>{rc(l, "retry")}</button>}
+      {retry && <Button className="rs-button" data-review-item="S06:recon:state:retry" onClick={onRetry}>{rc(l, "retry")}</Button>}
     </div>
   );
 }

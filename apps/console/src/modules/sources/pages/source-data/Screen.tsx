@@ -20,6 +20,7 @@ import {
 } from "./api";
 import { DataTable, type Column } from "../../../../shared/table/DataTable";
 import "./style.css";
+import { Button } from "../../../../shared/controls/Button";
 export default function SourceData({
   locale: l,
   objectId,
@@ -353,9 +354,9 @@ export default function SourceData({
           </p>
           <bdi>{error.code}</bdi>
           <p>
-            <button onClick={() => setRetry((v) => v + 1)}>
+            <Button onClick={() => setRetry((v) => v + 1)}>
               {c("Retry", "다시 조회", "إعادة المحاولة")}
-            </button>{" "}
+            </Button>{" "}
             <a href={href()}>
               {c("Release list", "수신 목록", "قائمة المدخلات")}
             </a>

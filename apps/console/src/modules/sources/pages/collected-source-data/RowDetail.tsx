@@ -26,6 +26,7 @@ import {
   unitMissingLabel,
   zeroLabel,
 } from "../../collected-focus/labels";
+import { Button } from "../../../../shared/controls/Button";
 const shownTimezones = 8;
 export default function RowDetail({
   l,
@@ -158,9 +159,9 @@ export default function RowDetail({
     value: row.pricing_unit,
   };
   const close = (
-    <button onClick={onClose}>
+    <Button onClick={onClose}>
       {t(l, "Close details", "상세 닫기", "إغلاق التفاصيل")}
-    </button>
+    </Button>
   );
   const unsupplied = [
     t(

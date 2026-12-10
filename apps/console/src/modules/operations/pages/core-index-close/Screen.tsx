@@ -22,6 +22,7 @@ import { DataNote } from "../../../../shared/DataNote";
 import { KpiGroup, KpiTile } from "../../../../shared/kpi/KpiTile";
 import Detail from "./Detail";
 import "./closing.css";
+import { Button } from "../../../../shared/controls/Button";
 export default function Screen({ locale: l, mode, onState }: ScreenProps) {
   const hash = useLocation(),
     params = new URLSearchParams(hash.split("?")[1]);
@@ -276,9 +277,9 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
                 />
                 {t(l, "Overdue only", "기한 초과만", "المتأخر فقط")}
               </label>
-              <button onClick={reset}>
+              <Button onClick={reset}>
                 {t(l, "Reset filters", "필터 초기화", "إعادة تعيين")}
-              </button>
+              </Button>
             </div>
           </details>
           <KpiGroup
@@ -321,9 +322,9 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
           {date && (
             <p>
               <bdi>{date}</bdi> · UTC{" "}
-              <button onClick={() => change({ "close-date": "" })}>
+              <Button onClick={() => change({ "close-date": "" })}>
                 {t(l, "Clear date", "날짜 선택 해제", "مسح التاريخ")}
-              </button>
+              </Button>
             </p>
           )}
           {view === "calendar" ? (
@@ -492,9 +493,9 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
             )}
           </p>
           {mode === "synthetic" && (
-            <button onClick={() => change({ "close-state": "normal" })}>
+            <Button onClick={() => change({ "close-state": "normal" })}>
               {t(l, "Restore example", "예제 다시 보기", "استعادة المثال")}
-            </button>
+            </Button>
           )}
         </section>
       )}
@@ -511,7 +512,7 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
           )}
         </p>
         {["normal", "empty", "error", "revoked"].map((s) => (
-          <button key={s} onClick={() => change({ "close-state": s })}>
+          <Button key={s} onClick={() => change({ "close-state": s })}>
             {t(
               l,
               ...(
@@ -523,7 +524,7 @@ export default function Screen({ locale: l, mode, onState }: ScreenProps) {
                 } as Record<string, [string, string, string]>
               )[s],
             )}
-          </button>
+          </Button>
         ))}
       </details>
     </div>

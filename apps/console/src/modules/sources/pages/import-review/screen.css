@@ -55,7 +55,7 @@
   min-inline-size: 0;
 }
 .receipt-id {
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
   word-break: break-all;
@@ -83,7 +83,7 @@
   flex-wrap: wrap;
 }
 .receipt-screen input,
-.receipt-screen button {
+.receipt-screen button:not(.button) {
   font: inherit;
   font-size: var(--font-size-body);
   color: var(--text-body);
@@ -98,17 +98,13 @@
   min-inline-size: 0;
 }
 .receipt-screen button {
-  cursor: pointer;
   white-space: normal;
 }
-.receipt-screen button:hover {
+.receipt-screen button:not(.button):hover {
   background: var(--surface-active);
 }
-.receipt-screen button:disabled {
-  cursor: default;
-}
 .receipt-screen :focus-visible {
-  outline: var(--hb-focus-w) solid var(--focus-ring);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
 .receipt-search [role="alert"] {
@@ -182,12 +178,12 @@
 .receipt-table th:first-child {
   position: sticky;
   inset-inline-start: 0;
-  z-index: 1;
+  z-index: var(--z-raised);
   background: var(--surface-base);
   min-inline-size: 170px;
 }
 .receipt-table thead th:first-child {
-  z-index: 2;
+  z-index: var(--z-sticky);
   background: var(--surface-muted);
 }
 .receipt-table td {
@@ -271,7 +267,7 @@
   word-break: keep-all;
 }
 :lang(ar) .receipt-screen {
-  line-height: var(--hb-lh-arabic);
+  line-height: var(--line-height-arabic);
 }
 @container (min-width: 1280px) {
   .receipt-has-detail {
@@ -311,8 +307,8 @@
   }
 }
 .receipt-screen.receipt-screen h2 {
-  font-size: var(--text-20);
-  line-height: var(--text-20-lh);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
 }
 .receipt-screen.receipt-screen h3 {
   font-size: var(--font-size-body);
@@ -328,7 +324,8 @@
   gap: var(--space-16) var(--space-24);
 }
 .receipt-screen .receipt-scope-strip h2 {
-  font-size: var(--font-size-body);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   margin: 0;
 }
 .receipt-scope-strip p {

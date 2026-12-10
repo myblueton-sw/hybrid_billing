@@ -69,7 +69,8 @@
   min-inline-size: 0;
 }
 .onboarding-stage h2 {
-  font-size: var(--text-20);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   margin-block: var(--space-8) var(--space-24);
 }
 .onboarding-stage h3 {
@@ -119,9 +120,7 @@
   }
 }
 .live-onboarding-screen .live-mode-switch {
-  display: inline-flex;
   width: auto;
-  min-block-size: var(--control-h);
   margin-block-end: var(--space-16);
 }
 .live-onboarding-screen .planning-legacy-map {

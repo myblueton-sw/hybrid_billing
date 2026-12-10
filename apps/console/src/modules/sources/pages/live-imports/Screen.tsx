@@ -12,6 +12,7 @@ import {
   type Receipts,
   type Receipt,
 } from "./api";
+import { Button } from "../../../../shared/controls/Button";
 export default function LiveImports({
   locale: l,
   onState,
@@ -255,9 +256,9 @@ export default function LiveImports({
             "تحقق وحفظ فعليان لملفات فوترة تجريبية. لا يوفر هذا الملف المحلي تسجيل دخول إنتاجياً أو نشر المدخلات.",
           )}
         </p>
-        <button disabled={busy} onClick={() => void run()}>
+        <Button busy={busy} onClick={() => void run()}>
           {copy("Refresh from server", "서버에서 다시 조회", "تحديث من الخادم")}
-        </button>
+        </Button>
       </header>
       {objectId && (
         <a href={`#/imports?lang=${l}&service=local`}>
@@ -462,14 +463,14 @@ export default function LiveImports({
                         "جاهز لمراجعة الملف المحدد قبل الاستلام.",
                       )}
           </p>
-          <button
+          <Button
             type="submit"
             ref={submit}
             aria-describedby="live-submit-reason"
-            disabled={busy || !profile || !file}
+            blocked={busy || !profile || !file}
           >
             {copy("Receive and validate", "수집 및 검증", "استلام وتحقق")}
-          </button>
+          </Button>
         </form>
       )}
       {review && (

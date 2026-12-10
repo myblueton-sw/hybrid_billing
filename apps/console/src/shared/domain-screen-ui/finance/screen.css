@@ -12,7 +12,7 @@
   overflow-wrap: anywhere;
 }
 .fin-screen:dir(rtl) {
-  line-height: var(--hb-lh-arabic);
+  line-height: var(--line-height-arabic);
   word-break: normal;
 }
 .fin-screen > :is(.fin-criteria, .fin-panel, .fin-requirements, section),
@@ -27,8 +27,8 @@
 }
 .planning-main .screen .fin-screen h2,
 .fin-screen h2 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   font-weight: var(--weight-strong);
   margin: 0 0 var(--space-4);
 }
@@ -96,14 +96,14 @@
   width: 100%;
   block-size: var(--control-h);
   padding: 0 var(--space-8);
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-input);
   color: var(--text-body);
   background-color: var(--surface-base);
 }
 .fin-screen button {
   min-block-size: var(--control-h);
   padding: 0 var(--space-16);
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-input);
   color: var(--text-body);
   background: var(--surface-base);
   font-weight: var(--weight-strong);
@@ -116,7 +116,7 @@
   border-color: var(--n-border-control-hover);
 }
 .fin-screen :is(button, input, select, a, summary, [tabindex]):focus-visible {
-  outline: var(--hb-focus-w) solid var(--focus-ring);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
   box-shadow: none;
 }

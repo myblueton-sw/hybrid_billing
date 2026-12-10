@@ -13,7 +13,7 @@
   max-inline-size: 60ch;
 }
 .cloud-mono {
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-mono-14);
   line-height: var(--text-mono-14-lh);
   white-space: nowrap;
@@ -43,7 +43,7 @@
   display: block;
 }
 .cloud-error {
-  color: var(--hb-danger);
+  color: var(--status-danger-fg);
   font-weight: var(--weight-strong);
 }
 .cloud-primary-link,
@@ -74,17 +74,9 @@
 .cloud-actions > button,
 .cloud-bar > button {
   min-inline-size: 120px;
-  min-block-size: var(--control-h);
 }
 .cloud-copy {
-  min-block-size: var(--control-h);
   min-inline-size: 44px;
-}
-@media (pointer: fine) {
-  .cloud-settings .cloud-copy,
-  .cloud-facts .cloud-copy {
-    min-block-size: 36px;
-  }
 }
 .cloud-split {
   display: grid;
@@ -96,7 +88,6 @@
   min-inline-size: 0;
 }
 .cloud-panel-close {
-  min-block-size: var(--control-h);
   margin-inline-start: auto;
 }
 .cloud-settings .cloud-mono {
@@ -169,8 +160,8 @@
 }
 .cloud-wiz-main > h2 {
   margin-block: var(--space-4) var(--space-12);
-  font-size: var(--text-20);
-  line-height: 28px;
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   font-weight: var(--weight-strong);
 }
 .cloud-wiz-grid {
@@ -241,7 +232,7 @@
 }
 .cloud-account-input {
   inline-size: calc(14ch + 2 * var(--space-12));
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-mono-14);
 }
 .cloud-label-input {
@@ -304,8 +295,8 @@
     gap: var(--space-32);
   }
   .cloud-wiz-main > h2 {
-    font-size: var(--text-16);
-    line-height: 24px;
+    font-size: var(--font-size-section);
+    line-height: var(--line-height-section);
     font-weight: var(--weight-strong);
   }
   .cloud-context {

@@ -5,6 +5,7 @@ import type { Effective, RunDetail } from "./api";
 import { ip } from "./prepare-copy";
 import { costChoices, documentRevisionProblem, prepareFieldOf, prepareRefusal, receiptOf, reviewHref, reviewIdFor, totalProblem, type PrepareReceipt } from "./prepare-model";
 import type { NormalizeContext } from "./Screen";
+import { Button } from "../../../../shared/controls/Button";
 
 export function InputPrepare({ ctx, e }: { ctx: NormalizeContext; e: Effective }) {
   const { l } = ctx;
@@ -68,7 +69,7 @@ function PrepareForm({ ctx, detail }: { ctx: NormalizeContext; detail: RunDetail
       )}
       {unexpected && <div className="live-error" role="alert"><p>{ip.unexpected(l)}</p></div>}
       {!review ? (
-        <div className="live-buttons nz-actions"><button type="button" className="live-secondary" onClick={open}>{ip.open(l)}</button></div>
+        <div className="live-buttons nz-actions"><Button onClick={open}>{ip.open(l)}</Button></div>
       ) : (
         <CommandPanel l={l} api={api} command="input.prepare" target={review} expected={revision} proposal={false} action={ip.open(l)} refusalTitle={ip.refusedTitle(l)}
           fields={fields} fixed={{ run: detail.run }} initial={{ field: choices.field, currency: choices.currency }} check={check} describe={describe} fieldError={fieldError}

@@ -22,6 +22,7 @@ import "../../../../shared/list/list-pattern.css";
 import "../../../../shared/preservation/preservation.css";
 import "../imports-service/intake.css";
 import "./normalize.css";
+import { Button } from "../../../../shared/controls/Button";
 
 type Props = { locale: Locale; view: string; params: URLSearchParams; session: Session; onSignOut: () => void; onCollected: () => void };
 
@@ -100,8 +101,8 @@ function SubjectForm({ l, subject, onChange }: { l: Locale; subject: Subject | n
         ))}
       </div>
       <div className="live-buttons">
-        <button type="submit" className="live-secondary">{nc.show(l)}</button>
-        {subject && <button type="button" className="service-button-link" onClick={() => { setError(false); setDraft({ provider: "", scope: "", period: "" }); onChange(null); }}>{nc.allSubjects(l)}</button>}
+        <Button type="submit">{nc.show(l)}</Button>
+        {subject && <Button onClick={() => { setError(false); setDraft({ provider: "", scope: "", period: "" }); onChange(null); }}>{nc.allSubjects(l)}</Button>}
       </div>
     </form>
   );

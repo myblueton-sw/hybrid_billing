@@ -17,6 +17,7 @@ import "../../../../shared/list/list-pattern.css";
 import "../../../../shared/preservation/preservation.css";
 import "../../../sources/pages/imports-service/intake.css";
 import "../../../sources/pages/normalized-runs/normalize.css";
+import { Button } from "../../../../shared/controls/Button";
 
 type Props = { locale: Locale; params: URLSearchParams; session: Session; onSignOut: () => void };
 type Key = { connection: string; provider: string };
@@ -52,7 +53,7 @@ export default function SourceRoles({ locale: l, params, session, onSignOut }: P
               </div>
             ))}
           </div>
-          <div className="live-buttons"><button type="submit" className="live-secondary">{nc.show(l)}</button></div>
+          <div className="live-buttons"><Button type="submit">{nc.show(l)}</Button></div>
         </form>
         </section>
         {notice && <div id="nz-notice" className="service-status" tabIndex={-1} role="status"><p>{notice}</p></div>}
@@ -70,7 +71,7 @@ function RolesView({ ctx, k }: { ctx: NormalizeContext; k: Key }) {
       <div className="service-summary pv-refusal" role="alert" data-roles-stopped="true">
         <h5 className="pv-refusal-title">{nc.rolesStopped(l)}</h5>
         <p>{nc.rolesStoppedText(l)}</p>
-        <button type="button" className="live-secondary" onClick={got.reload}>{pc.retry(l)}</button>
+        <Button onClick={got.reload}>{pc.retry(l)}</Button>
       </div>
     );
   }
@@ -91,7 +92,7 @@ function RolesBody({ ctx, k, r }: { ctx: NormalizeContext; k: Key; r: Roles }) {
       <section className="pv-section" aria-labelledby="sr-roles">
         <div className="pv-head">
           <h3 id="sr-roles">{nc.roles(l)}</h3>
-          <button type="button" className="live-secondary" aria-expanded={open === "grant"} onClick={() => setOpen(open === "grant" ? "" : "grant")}>{nc.grant(l)}</button>
+          <Button aria-expanded={open === "grant"} onClick={() => setOpen(open === "grant" ? "" : "grant")}>{nc.grant(l)}</Button>
         </div>
         <div className={r.reading ? "live-note-rule" : "live-error"} role="status" data-reading={r.reading}><p className="live-strong">{nc.reading(l, r.reading)}</p></div>
         <p className="pv-note">{nc.setupNote(l)}</p>
@@ -119,7 +120,7 @@ function RolesBody({ ctx, k, r }: { ctx: NormalizeContext; k: Key; r: Roles }) {
                     <td data-label={nc.colHolder(l)}>{held.length === 0 ? nc.none(l) : held.map((x, i) => <span key={i} className="pv-sub"><Mono v={x.holder} /> · {x.active ? nc.active(l) : nc.ended2(l)}</span>)}</td>
                     <td data-label={nc.colPeriod(l)}>{live ? <><Stamp l={l} at={live.granted} /><span className="pv-sub">{live.expiry ? <Stamp l={l} at={live.expiry} /> : role === "collector_reader" ? nc.readerPeriod(l) : nc.untilWithdrawn(l)}</span></> : "—"}</td>
                     <td data-label={nc.colEffect(l)}>{nc.roleEffect(l, role)}</td>
-                    <td data-label={nc.colAction(l)}>{live ? <button type="button" className="live-secondary" aria-expanded={open === role} aria-label={nc.withdrawRole(l, nc.role(l, role))} onClick={() => setOpen(open === role ? "" : role)}>{nc.withdrawShort(l)}</button> : "—"}</td>
+                    <td data-label={nc.colAction(l)}>{live ? <Button aria-expanded={open === role} aria-label={nc.withdrawRole(l, nc.role(l, role))} onClick={() => setOpen(open === role ? "" : role)}>{nc.withdrawShort(l)}</Button> : "—"}</td>
                   </tr>
                 );
               })}

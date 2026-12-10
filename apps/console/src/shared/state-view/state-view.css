@@ -221,7 +221,7 @@
 }
 .value-mark[data-mark="unsupported"] {
   border: 1px solid var(--border-input);
-  background: var(--surface-disabled);
+  background: var(--status-neutral-bg);
   color: var(--text-muted);
 }
 .value-mark[data-mark="outcome-unknown"] {

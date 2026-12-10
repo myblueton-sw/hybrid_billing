@@ -93,7 +93,7 @@ test("a profile change is offered from the active version, excluding the active 
 test("a blocked step is a focusable aria-disabled button described by its reason; a missing right is a sentence without a button", () => {
   const offers = voidOffers(live({ refusals: { void: ["billing_linked"], correction: [] } }), all, "a");
   const html = renderToStaticMarkup(<ApprovalList l="en" offers={offers} opened={null} onToggle={() => undefined} panel={() => null} />);
-  assert.match(html, /<button type="button" class="live-secondary rs-button" aria-disabled="true" aria-describedby="rs-why-voidPropose">Propose a void<\/button>/);
+  assert.match(html, /<button aria-describedby="rs-why-voidPropose" type="button" class="button rs-button" data-variant="secondary" aria-disabled="true">Propose a void<\/button>/);
   assert.match(html, /<p id="rs-why-voidPropose" class="rs-blocked">A void would be refused now: Linked to billing <bdi dir="ltr" class="rs-code">billing_linked<\/bdi><\/p>/);
   assert.doesNotMatch(html, / disabled[ =>]/);
   const right = renderToStaticMarkup(<ApprovalList l="en" offers={voidOffers(live(), none, "a")} opened={null} onToggle={() => undefined} panel={() => null} />);
@@ -105,7 +105,7 @@ test("a blocked step is a focusable aria-disabled button described by its reason
   assert.match(text(correction), /A correction would be refused now: run sample-recon-open at r2 — Run still open run_open/);
   assert.match(correction, /run <bdi dir="ltr" class="rs-code">sample-recon-open<\/bdi> at <bdi dir="ltr" class="rs-code">r2<\/bdi> — Run still open <bdi dir="ltr" class="rs-code">run_open<\/bdi>/);
   const open = renderToStaticMarkup(<ApprovalList l="en" offers={voidOffers(live(pendingVoid("x")), all, "y")} opened="voidApprove" onToggle={() => undefined} panel={() => <p>panel</p>} />);
-  assert.match(open, /class="live-secondary rs-button" aria-expanded="true" aria-controls="rs-panel-voidApprove"/);
+  assert.match(open, /aria-expanded="true" aria-controls="rs-panel-voidApprove" type="button" class="button rs-button" data-variant="secondary"/);
   assert.match(open, /<div id="rs-panel-voidApprove"><p>panel<\/p><\/div>/);
   for (const l of ["ko", "ar"] as const) assert.match(renderToStaticMarkup(<ApprovalList l={l} offers={offers} opened={null} onToggle={() => undefined} panel={() => null} />), /billing_linked/);
 });

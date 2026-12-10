@@ -6,6 +6,7 @@ import { text } from "../../../../shared/copy";
 import { connection, actionUrl, ServiceError, type Connection } from "./api";
 import "./style.css";
 import { StatusWord } from "../../../../shared/state-view/StatusWord";
+import { Button } from "../../../../shared/controls/Button";
 const displayTime = (value: string) =>
   !Number.isFinite(Date.parse(value)) ? "—" : new Date(value)
     .toISOString()
@@ -106,13 +107,13 @@ export default function Connections({
             )}
           </p>
         </div>
-        <button
+        <Button
           id="connection-refresh"
-          disabled={loading}
+          busy={loading}
           onClick={() => setRefresh((v) => v + 1)}
         >
           {c("Refresh status", "현황 새로고침", "تحديث الحالة")}
-        </button>
+        </Button>
       </section>
       <p role="status">
         {loading

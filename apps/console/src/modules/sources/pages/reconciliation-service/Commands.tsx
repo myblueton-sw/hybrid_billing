@@ -7,6 +7,7 @@ import { cc } from "./command-copy";
 import { suggestedRunId, type RunActionKind } from "./model";
 import { Code, Joined } from "./parts";
 import { ActionsSection, commandId, describeFor, doneText, listRevision, NoOpenRight, reconcileTarget, runRevision, runTarget, type CommandContext } from "./command-parts";
+import { Button } from "../../../../shared/controls/Button";
 
 const lineCategories = ["tax", "support", "credit", "commitment_purchase", "marketplace"];
 
@@ -68,7 +69,7 @@ export function OpenRun({ ctx, rights }: { ctx: CommandContext; rights: Rights |
   ];
   return (
     <div className="rs-open" data-review-item="S06:recon:action:open">
-      <button type="button" className="live-primary rs-button" aria-expanded={open} aria-controls={open ? "rs-panel-open" : undefined} onClick={() => setOpen(!open)}>{cc(l, "open")}</button>
+      <Button variant="primary" className="rs-button" aria-expanded={open} aria-controls={open ? "rs-panel-open" : undefined} onClick={() => setOpen(!open)}>{cc(l, "open")}</Button>
       {open && (
         <div id="rs-panel-open">
           <CommandPanel l={l} api={api} command={commandId("open")} target={reconcileTarget} expected={listRevision(reads)} proposal={false}

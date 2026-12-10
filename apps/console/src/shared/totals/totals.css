@@ -15,14 +15,18 @@
   align-content: start;
   gap: var(--space-8);
   padding: var(--space-12) var(--space-16);
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-input);
   border-radius: var(--radius-sm);
-  background: var(--surface-page);
+  background: var(--surface-base);
 }
 .totals-range :is(h2, h3, h4, h5) {
   margin: 0;
   font-size: var(--text-14);
   font-weight: var(--weight-strong);
+}
+.totals-range h2 {
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
 }
 .totals-facts {
   display: flex;

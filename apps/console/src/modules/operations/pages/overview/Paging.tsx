@@ -1,6 +1,7 @@
 import { useState, useEffect, useId } from "react";
 import type { Locale } from "../../../../shared/types";
 import { text as t } from "../../../../shared/copy";
+import { Button } from "../../../../shared/controls/Button";
 export function usePage<T>(rows: T[], scope: string, size = 20) {
   const [state, setState] = useState({ scope, page: 0 });
   useEffect(() => {
@@ -87,7 +88,7 @@ function PageJump({
         />
       </label>
       <bdi dir="ltr">/ {count}</bdi>
-      <button type="submit">{t(l, "Go", "이동", "انتقال")}</button>
+      <Button type="submit">{t(l, "Go", "이동", "انتقال")}</Button>
       {error && (
         <span id={errorId} role="alert">
           {t(
@@ -127,15 +128,15 @@ export default function Paging({
         </bdi>{" "}
         {t(l, "results", "건", "نتائج")}
       </span>
-      <button disabled={page === 0} onClick={() => setPage(page - 1)}>
+      <Button blocked={page === 0} onClick={() => setPage(page - 1)}>
         {t(l, "Previous", "이전", "السابق")}
-      </button>
-      <button
-        disabled={(page + 1) * size >= total}
+      </Button>
+      <Button
+        blocked={(page + 1) * size >= total}
         onClick={() => setPage(page + 1)}
       >
         {t(l, "Next", "다음", "التالي")}
-      </button>
+      </Button>
       {jump && total > size && (
         <PageJump
           resetKey={value.scope + "|" + total}

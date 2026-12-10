@@ -8,7 +8,8 @@
   min-inline-size: 0;
 }
 .evidence-screen h2 {
-  font-size: var(--text-20);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   margin-block: 0 var(--space-12);
 }
 .evidence-screen h3 {
@@ -75,7 +76,7 @@ html[dir="rtl"] .evidence-date {
 }
 .evidence-screen .planning-table thead th {
   font-size: var(--text-13);
-  background: var(--surface-table-head);
+  background: var(--surface-muted);
   color: var(--text-body);
 }
 .evidence-screen td {

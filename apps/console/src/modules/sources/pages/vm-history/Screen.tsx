@@ -17,6 +17,7 @@ import "../../../../shared/domain-screen-ui/work/screen.css";
 import "../../../identity/pages/users/live.css";
 import "../../../../service/service.css";
 import "./vm.css";
+import { Button } from "../../../../shared/controls/Button";
 
 type Props = { locale: Locale; params: URLSearchParams; onState?: (state: string, items: string[]) => void };
 type Reads = ReturnType<typeof vmReads>;
@@ -131,7 +132,7 @@ function AssetPane({ l, reads, source, synthetic, asset, onBack }: { l: Locale; 
   const refused = usage.read.state === "error" && failureOf(usage.read.error) === "rejected";
   return (
     <div className="vm-pane">
-      <button type="button" className="live-secondary vm-button vm-back" onClick={onBack}>{vc(l, "back")}</button>
+      <Button className="vm-button vm-back" onClick={onBack}>{vc(l, "back")}</Button>
       <h3 id="vm-asset-title" tabIndex={-1}><bdi dir="ltr" className="vm-code">{asset}</bdi></h3>
       <ReadBody l={l} read={detail.read} list="listAsset" thing="thingAsset" onRetry={detail.reload}>
         {(d) => (

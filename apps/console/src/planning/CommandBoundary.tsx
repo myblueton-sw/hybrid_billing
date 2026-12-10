@@ -1,5 +1,6 @@
 import type { Locale } from "../shared/types";
 import { local, type Tr } from "./copy";
+import { Button } from "../shared/controls/Button";
 const labels: Record<string, Tr> = {
   validate: ["검증 재실행", "Recheck validation", "إعادة التحقق"],
   assign: ["담당 지정", "Assign owner", "تعيين مسؤول"],
@@ -102,9 +103,9 @@ export default function CommandBoundary({
     <section className="planning-command-boundary">
       <div>
         {keys.map((k) => (
-          <button key={k} disabled aria-describedby="planning-command-reason">
+          <Button key={k} blocked aria-describedby="planning-command-reason">
             {local(l, labels[k])}
-          </button>
+          </Button>
         ))}
       </div>
       <p id="planning-command-reason">

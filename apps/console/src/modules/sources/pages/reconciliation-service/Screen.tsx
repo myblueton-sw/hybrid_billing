@@ -20,6 +20,8 @@ import "../../../../shared/domain-screen-ui/work/screen.css";
 import "../../../identity/pages/users/live.css";
 import "../../../../shared/preservation/preservation.css";
 import "./reconcile.css";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 type Props = { locale: Locale; view: string; params: URLSearchParams; onState?: (state: string, items: string[]) => void; onSignOut?: () => void };
 
@@ -112,7 +114,7 @@ export default function ReconcileService({ locale: l, view, params, onState, onS
           <section className="rs-block" aria-labelledby="rs-runs-title">
             <div className="rs-block-head">
               <h3 id="rs-runs-title" ref={runsHeading} tabIndex={-1}>{rc(l, "runs")}</h3>
-              <button type="button" className="live-secondary rs-button" onClick={() => setGeneration((n) => n + 1)}>{rc(l, "reload")}</button>
+              <Button className="rs-button" onClick={() => setGeneration((n) => n + 1)}>{rc(l, "reload")}</Button>
             </div>
             {list.read.state !== "loading" && <OpenRun ctx={ctx} rights={rights} />}
             <div className="rs-split" data-open={run ? "" : undefined}>
@@ -122,7 +124,7 @@ export default function ReconcileService({ locale: l, view, params, onState, onS
               {run && (
               <div className="rs-pane">
                   <>
-                    <button type="button" className="live-secondary rs-button rs-back" onClick={() => select("")}>{rc(l, "back")}</button>
+                    <Button className="rs-button rs-back" onClick={() => select("")}>{rc(l, "back")}</Button>
                     <ReadBody l={l} read={detail.read} onRetry={detail.reload}>{(d: RunDetail | null) => {
                       if (!d) return null;
                       const heading = <><h3 id="rs-detail-title" ref={detailHeading} tabIndex={-1}><Code v={d.run} /></h3>{outcome?.codes.includes(d.run) && outcomeAt("rs-detail-title")}</>;
@@ -164,7 +166,7 @@ function Shell({ l, intro, children }: { l: Locale; intro?: ReactNode; children:
   return (
     <div className="rs-service" data-layout="containers" dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
       <section className="rs-intro" aria-labelledby="rs-title">
-        <div className="rs-title"><h2 id="rs-title">{rc(l, "title")}</h2><span className="rs-tag">{rc(l, "synthetic")}</span></div>
+        <div className="rs-title"><h2 id="rs-title">{rc(l, "title")}</h2><StatusBadge>{rc(l, "synthetic")}</StatusBadge></div>
         <p className="rs-lead" data-review-item="S06:recon:region:header">{rc(l, "lead")}</p>
         {intro}
       </section>

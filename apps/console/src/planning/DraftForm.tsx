@@ -2,6 +2,7 @@ import { useState } from "react";
 import { local } from "./copy";
 import { field } from "./fields";
 import type { Locale } from "../shared/types";
+import { Button } from "../shared/controls/Button";
 export default function DraftForm({
   fields,
   locale: l,
@@ -47,9 +48,9 @@ export default function DraftForm({
           </label>
         ))}
       </div>
-      <button type="submit">
+      <Button type="submit">
         {local(l, ["초안 확인", "Review draft", "مراجعة المسودة"])}
-      </button>
+      </Button>
       {saved && (
         <p role="status">
           {local(l, [

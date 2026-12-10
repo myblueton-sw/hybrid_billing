@@ -6,7 +6,7 @@
 .pv-p04 {
   margin-block-start: var(--space-32);
   padding-block-start: var(--space-24);
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 .pv-live h3 {
   margin: 0;
@@ -84,14 +84,14 @@
 }
 .pv-detail {
   padding-block-start: var(--space-16);
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 @container (min-width: 1100px) {
   .pv-split-open .pv-detail {
     padding-block-start: 0;
     padding-inline-start: var(--space-32);
     border-block-start: 0;
-    border-inline-start: 1px solid var(--border-row);
+    border-inline-start: 1px solid var(--border-divider);
   }
 }
 .pv-table-wrap {
@@ -123,19 +123,19 @@
   padding: var(--space-8) var(--space-12);
   text-align: start;
   vertical-align: top;
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
   block-size: auto;
 }
 .pv-live .pv-table th {
   font-size: var(--text-14);
   font-weight: var(--weight-strong);
-  background: var(--surface-table-head);
+  background: var(--surface-muted);
 }
 .pv-live .pv-table tbody tr:hover {
-  background: var(--surface-hover);
+  background: var(--surface-active);
 }
 .pv-live .pv-table tr.live-selected {
-  background: var(--surface-hover);
+  background: var(--surface-active);
 }
 .pv-live .pv-table tr.pv-follow:hover {
   background: none;
@@ -208,18 +208,18 @@
   grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
   gap: var(--space-16) var(--space-32);
   padding-block: var(--space-16);
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 .pv-actions {
   padding-block: var(--space-16);
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 .pv-actions .live-buttons {
   margin-block: var(--space-8);
 }
 .pv-items {
   padding-block-start: var(--space-16);
-  border-block-start: 1px solid var(--border-row);
+  border-block-start: 1px solid var(--border-divider);
 }
 .pv-panel {
   padding-block: var(--space-16);
@@ -280,7 +280,7 @@
   }
   .pv-live .pv-table tr {
     padding-block: var(--space-12);
-    border-block-end: 1px solid var(--border-row);
+    border-block-end: 1px solid var(--border-divider);
   }
   .pv-live .pv-table td {
     border: 0;
@@ -309,7 +309,7 @@
 }
 .pv-live .pv-refusal {
   margin-block: var(--space-8) var(--space-16);
-  background: var(--surface-page);
+  background: var(--surface-base);
 }
 .pv-live .pv-refusal-title {
   margin: 0 0 var(--space-8);

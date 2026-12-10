@@ -127,15 +127,15 @@
   font-size: var(--font-size-body);
 }
 #content [data-remaining-screen] h2 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   font-weight: var(--weight-strong);
 }
 #content [data-remaining-screen] h3 {
   font-size: var(--font-size-body);
 }
 #content [data-remaining-screen]:lang(ar) {
-  line-height: var(--hb-lh-arabic);
+  line-height: var(--line-height-arabic);
 }
 #content [data-remaining-screen] table {
   white-space: normal;

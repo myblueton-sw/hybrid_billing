@@ -36,7 +36,7 @@
 }
 .nz-live .nz-guidance > div {
   padding: var(--space-12) var(--space-16);
-  border: 1px solid var(--border-row);
+  border: 1px solid var(--border-divider);
 }
 .nz-live .nz-guidance dt {
   font-weight: var(--weight-strong);
@@ -62,7 +62,7 @@
 .nz-live .nz-roles th:nth-child(5) {
   inline-size: 18%;
 }
-.nz-live .nz-roles td:last-child .live-secondary {
+.nz-live .nz-roles td:last-child .button {
   max-inline-size: 100%;
 }
 .nz-live .nz-grid {
@@ -75,7 +75,7 @@
   padding: var(--space-12) var(--space-16);
   text-align: start;
   vertical-align: top;
-  border-block-end: 1px solid var(--border-row);
+  border-block-end: 1px solid var(--border-divider);
   white-space: nowrap;
 }
 .nz-live .nz-grid thead th {
@@ -92,7 +92,7 @@
   font-size: var(--text-14);
   font-style: italic;
   color: var(--text-muted);
-  border: 1px solid var(--border-row);
+  border: 1px solid var(--border-divider);
 }
 .nz-live .nz-cell-not_provided {
   border-style: dashed;

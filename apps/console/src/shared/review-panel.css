@@ -12,7 +12,7 @@
 }
 .design-review .review-ref {
   margin: 0;
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-mono-14);
   line-height: var(--text-mono-14-lh);
   color: var(--text-muted);

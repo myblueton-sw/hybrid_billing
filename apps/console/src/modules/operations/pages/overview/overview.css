@@ -5,7 +5,8 @@
   font-variant-numeric: tabular-nums;
 }
 .unified-overview h2 {
-  font-size: var(--font-size-body);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   font-weight: var(--weight-strong);
   margin: 0;
 }
@@ -125,7 +126,7 @@
   display: block;
   width: 40px;
   max-width: 100%;
-  background: var(--hb-ink-primary);
+  background: var(--fill-primary);
 }
 .unified-trend details {
   margin-block-start: var(--space-16);
@@ -138,13 +139,13 @@
 .unified-breakdown td {
   padding: var(--space-8) var(--space-8);
 }
-.unified-breakdown button,
-.unified-exceptions button {
+.unified-breakdown button:not(.button),
+.unified-exceptions button:not(.button) {
   border: 0;
   padding: 0;
   min-height: var(--control-h-compact);
   background: transparent;
-  color: var(--c-link);
+  color: var(--text-link);
   text-decoration: underline;
   text-align: start;
 }
@@ -171,7 +172,7 @@
   inset-inline-start: 0;
   min-width: 200px;
   background: var(--surface-base);
-  z-index: 1;
+  z-index: var(--z-raised);
 }
 .unified-matrix th span {
   display: block;
@@ -195,7 +196,7 @@
   background: var(--surface-active);
 }
 .unified-matrix button[aria-pressed="true"] {
-  border-color: var(--hb-ink);
+  border-color: var(--text-body);
   font-weight: var(--weight-strong);
   text-decoration: underline;
 }
@@ -204,7 +205,7 @@
   overflow-wrap: anywhere;
 }
 .unified-detail:focus {
-  outline: var(--hb-focus-w) solid var(--focus-ring);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
 .unified-exceptions ul {
@@ -395,15 +396,9 @@
   border: 0;
   background: none;
   padding: 0;
-  color: var(--c-link);
+  color: var(--text-link);
   text-decoration: underline;
   text-align: start;
-}
-.unified-exceptions .overview-paging button {
-  border: 1px solid var(--border-input);
-  text-decoration: none;
-  padding: var(--space-8) var(--space-12);
-  color: inherit;
 }
 .overview-org-row label {
   flex-direction: row;

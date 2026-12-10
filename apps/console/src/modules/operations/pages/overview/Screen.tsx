@@ -42,6 +42,7 @@ import { RowListMore, useRowListMore } from "../../../../shared/table/RowListMor
 import "./overview.css";
 import { DataNote } from "../../../../shared/DataNote";
 import "./focus.css";
+import { Button } from "../../../../shared/controls/Button";
 const keys = [
   "period",
   "provider",
@@ -250,18 +251,18 @@ export default function Overview({
           {total ? offset + 1 : 0}–{Math.min(offset + 25, total)} / {total}
         </bdi>
       </span>
-      <button
-        disabled={offset === 0}
+      <Button
+        blocked={offset === 0}
         onClick={() => page(name, Math.max(0, offset - 25))}
       >
         {t(l, "Previous", "이전", "السابق")}
-      </button>
-      <button
-        disabled={next === null}
+      </Button>
+      <Button
+        blocked={next === null}
         onClick={() => next !== null && page(name, next)}
       >
         {t(l, "Next", "다음", "التالي")}
-      </button>
+      </Button>
     </nav>
   );
   const unconnected = (
@@ -352,7 +353,7 @@ export default function Overview({
             ))}
           </fieldset>
           <div className="unified-actions filter-bar-actions">
-            <button
+            <Button
               onClick={() => {
                 const next = new URLSearchParams(params);
                 for (const k of keys) next.delete(`focus-${k}`);
@@ -360,7 +361,7 @@ export default function Overview({
               }}
             >
               {t(l, "Reset scope", "전체 통합 보기", "إعادة النطاق")}
-            </button>
+            </Button>
             <button
               {...requeryBlock(error === "unauthenticated")}
               onClick={error === "unauthenticated" ? undefined : refresh}
@@ -423,9 +424,9 @@ export default function Overview({
           <p>
             <bdi>{error}</bdi>
           </p>
-          <button onClick={refresh}>
+          <Button onClick={refresh}>
             {t(l, "Refresh query", "다시 조회", "إعادة الاستعلام")}
-          </button>
+          </Button>
         </section>
       )}
       {data && (
@@ -733,14 +734,14 @@ export default function Overview({
                     </p>
                   </div>
                   {data.selection.account && (
-                    <button onClick={() => change({ account: "" })}>
+                    <Button onClick={() => change({ account: "" })}>
                       {t(
                         l,
                         "Clear account scope",
                         "계정 범위 해제",
                         "مسح نطاق الحساب",
                       )}
-                    </button>
+                    </Button>
                   )}
                 </header>
                 <form
@@ -765,7 +766,7 @@ export default function Overview({
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                   />
-                  <button>{t(l, "Search", "검색", "بحث")}</button>
+                  <Button type="submit">{t(l, "Search", "검색", "بحث")}</Button>
                   <span>
                     {data.account_matches} / {data.account_count}
                   </span>

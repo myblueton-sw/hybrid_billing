@@ -8,6 +8,8 @@ import { copyFor, type CopyKey } from "./copy";
 import "./style.css";
 import { StatusWord } from "../../../../shared/state-view/StatusWord";
 import { Dialog } from "../../../../shared/dialog/Dialog";
+import { Button } from "../../../../shared/controls/Button";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 type Props = { locale: Locale; objectId?: string; onDirty: (dirty: boolean) => void };
 export default function InputReview(props: Props) {
@@ -93,7 +95,7 @@ function ReviewScreen({ locale, objectId, onDirty }: Props) {
   const counted = !!review && entered(review);
   const unavailable = f && (f.confirmation_permission !== "allowed" ? (counted ? "noPermissionEntered" : "noPermission") : f.current_evidence !== "matched" ? "evidenceNeeded" : f.confirmation_hold === "blocked" ? "hold" : null);
   return <div className="input-review" dir={locale === "ar" ? "rtl" : "ltr"}>
-    <header className="ir-heading"><div><h2>{t(review && !counted ? "title" : "titleEntered")}</h2>{review && <span className="ir-tag">{t(counted ? "enteredTag" : "sample")}</span>}</div><button ref={refresh} type="button" disabled={!objectId || reading || sending || !!intent} onClick={() => void read()}>{t("refresh")}</button></header>
+    <header className="ir-heading"><div><h2>{t(review && !counted ? "title" : "titleEntered")}</h2>{review && <StatusBadge>{t(counted ? "enteredTag" : "sample")}</StatusBadge>}</div><Button ref={refresh} blocked={!objectId || reading || sending || !!intent} onClick={() => void read()}>{t("refresh")}</Button></header>
     {review && <p>{t(counted ? "limitsEntered" : "limits")}</p>}
     <div data-review-item="S06:input:async" aria-live="polite" aria-atomic="true">
       {!objectId && <p>{t("empty")}</p>}{reading && <p role="status">{t("loading")}</p>}
@@ -114,13 +116,13 @@ function ReviewScreen({ locale, objectId, onDirty }: Props) {
         <label htmlFor="ir-reason">{t("reason")}</label><input dir="auto" id="ir-reason" value={reason} onChange={e => setReason(e.target.value)} aria-describedby={`ir-reason-help${reason && !reasonValid(reason) ? " ir-reason-error" : ""}`} aria-invalid={!!reason && !reasonValid(reason)} autoComplete="off" disabled={sending || !!intent || !allowed(review, "confirm_publish") && !allowed(review, "reject")} />
         {!!reason && !reasonValid(reason) && <p id="ir-reason-error" role="alert">{t("reasonInvalid")}</p>}
         <p id="ir-reason-help">{t("reasonHelp")}</p><div className="ir-buttons">
-          <button type="button" disabled={!reasonValid(reason) || !allowed(review, "confirm_publish") || !!intent} onClick={e => open("confirm_publish", e.currentTarget)}>{t("confirm")}</button>
-          <button type="button" disabled={!reasonValid(reason) || !allowed(review, "reject") || !!intent} onClick={e => open("reject", e.currentTarget)}>{t("reject")}</button>
+          <Button blocked={!reasonValid(reason) || !allowed(review, "confirm_publish") || !!intent} onClick={e => open("confirm_publish", e.currentTarget)}>{t("confirm")}</Button>
+          <Button blocked={!reasonValid(reason) || !allowed(review, "reject") || !!intent} onClick={e => open("reject", e.currentTarget)}>{t("reject")}</Button>
         </div></>}
     </section></div></>}
     {intent && <Dialog l={locale} className="ir-dialog" size="large" titleId="ir-dialog-title" title={t(intent.decision === "confirm_publish" ? "confirm" : "reject")} onClose={close} closeBlocked={sending}
-      footer={<><button ref={cancel} type="button" disabled={sending} onClick={close}>{t("cancel")}</button>
-          <button type="button" className={intent.decision === "confirm_publish" ? "primary" : undefined} disabled={sending} onClick={() => void submit()}>{t(intent.decision === "confirm_publish" ? "confirm" : "reject")}</button></>}>
+      footer={<><Button ref={cancel} blocked={sending} onClick={close}>{t("cancel")}</Button>
+          <Button variant={intent.decision === "confirm_publish" ? "primary" : "secondary"} busy={sending} onClick={() => void submit()}>{t(intent.decision === "confirm_publish" ? "confirm" : "reject")}</Button></>}>
         <p>{t("readback")}</p><p>{t(intent.decision === "confirm_publish" ? (entered(intent.review) ? "confirmEffectEntered" : "confirmEffect") : "rejectEffect")}</p>
         {notice === "unknown" && <p>{t("unknown")}</p>}
         <dl>{rows(intent.review.fields, ["review", "workspace", "provider", "account", "period", "document", "digest", "scope_revision"])}

@@ -11,6 +11,7 @@ import { RetireConfirm } from "./Wizard";
 import type { Saving } from "./use-setup";
 import type { Connection } from "./connections";
 import { ConnectionState, ConnectionStatus, connNextKey, type CheckAction } from "./Connection";
+import { Button } from "../../../shared/controls/Button";
 
 
 export type DetailProps = {
@@ -49,9 +50,9 @@ export function DetailView({ l, detail, params, origin, panel, saving, say, writ
           <a href={cloudHref(params, hubPath)}>{t(l, "hub.back")}</a>
         </p>
         {panel && (
-          <button type="button" className="cloud-panel-close" onClick={onClose}>
+          <Button className="cloud-panel-close" onClick={onClose}>
             {t(l, "panel.close")}
-          </button>
+          </Button>
         )}
       </div>
       <h2 id="cloud-detail-title" className="cloud-detail-title" tabIndex={-1}>

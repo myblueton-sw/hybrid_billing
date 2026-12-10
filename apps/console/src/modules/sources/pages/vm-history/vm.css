@@ -19,19 +19,19 @@
   word-break: keep-all;
 }
 .vm-service[lang="ar"] {
-  line-height: var(--hb-lh-arabic);
+  line-height: var(--line-height-arabic);
 }
 .vm-service h2,
 .planning-main .vm-service h2 {
   margin: 0;
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   font-weight: var(--weight-strong);
 }
 .vm-service .vm-panel > h2,
 .planning-main .vm-service .vm-panel > h2 {
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
 }
 .vm-service h3,
 .vm-service h4,
@@ -46,11 +46,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-12);
-}
-.vm-tag {
-  padding: var(--space-4) var(--space-8);
-  border: 1px solid var(--border-row);
-  font-size: var(--text-14);
 }
 .vm-header {
   display: flex;
@@ -76,7 +71,7 @@
   line-height: var(--text-14-lh);
 }
 .vm-code {
-  font-family: var(--hb-font-mono);
+  font-family: var(--font-mono);
   font-size: var(--text-mono-14);
   line-height: var(--text-mono-14-lh);
   overflow-wrap: anywhere;
@@ -203,7 +198,6 @@
   font-weight: var(--weight-strong);
 }
 .vm-button {
-  min-block-size: var(--control-h);
   align-self: start;
 }
 .vm-link {
@@ -236,11 +230,6 @@
   block-size: var(--space-16);
   max-inline-size: 40rem;
   background: var(--surface-muted);
-}
-@media (pointer: fine) and (not (any-pointer: coarse)) {
-  .vm-service td .vm-button {
-    min-block-size: var(--control-h-compact);
-  }
 }
 .vm-command-form {
   display: grid;
@@ -375,16 +364,6 @@
   border: 1px solid var(--border-container);
   border-radius: var(--radius-md);
   box-shadow: var(--elev-1);
-}
-.vm-service .vm-tag {
-  padding: 0 var(--space-8);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--status-neutral-bg);
-  color: var(--status-neutral-fg);
-  font-size: var(--text-12);
-  line-height: var(--text-12-lh);
-  font-weight: var(--weight-strong);
 }
 .vm-service .vm-facts dt {
   font-size: var(--text-12);

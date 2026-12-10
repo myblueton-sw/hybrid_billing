@@ -6,6 +6,7 @@ import { cancellable, outcomeOf, settleOnce } from "./reauth-model";
 import { demoPasswordFor, loadDemoSignIn } from "./demo-signin";
 import { Dialog } from "../shared/dialog/Dialog";
 import { closeDialog } from "../shared/dialog/dialog-focus";
+import { Button } from "../shared/controls/Button";
 
 type Problem = "" | "empty" | "wrong";
 type Message = "" | "changed" | "failed";
@@ -153,17 +154,17 @@ export function Reauthenticate({ locale: l, login, workspace, csrf, opener, onDo
           />
         </div>
         <div className="dialog-actions service-reauth-actions">
-          <button type="button" className="service-retry" disabled={pending} onClick={() => { if (cancellable(busy.current)) close(false); }}>
+          <Button blocked={pending} onClick={() => { if (cancellable(busy.current)) close(false); }}>
             {c.reauthCancel(l)}
-          </button>
+          </Button>
           {demo && (
-            <button type="button" className="service-secondary" disabled={pending} onClick={fillDemo}>
+            <Button blocked={pending} onClick={fillDemo}>
               {c.reauthUseDemo(l)}
-            </button>
+            </Button>
           )}
-          <button type="submit" className="primary service-submit" disabled={pending} aria-busy={pending || undefined}>
+          <Button variant="primary" type="submit" className="service-submit" busy={pending}>
             {pending ? c.reauthConfirming(l) : c.reauthConfirm(l)}
-          </button>
+          </Button>
         </div>
       </form>
       <p className="visually-hidden" role="status" aria-live="polite">{status}</p>

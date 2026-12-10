@@ -6,12 +6,12 @@
   color: var(--text-body);
 }
 .planning-main .work-domain:dir(rtl) {
-  line-height: var(--hb-lh-arabic);
+  line-height: var(--line-height-arabic);
 }
 .planning-main .work-domain h2 {
   margin: 0 0 var(--space-16);
-  font-size: var(--text-16);
-  line-height: var(--text-16-lh);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   font-weight: var(--weight-strong);
 }
 .planning-main .work-domain h3 {
@@ -23,12 +23,12 @@
 .work-domain p {
   margin: 0 0 var(--space-16);
 }
-.work-domain :is(button, input, select, textarea) {
+.work-domain :is(button:where(:not(.button)), input, select, textarea) {
   font: inherit;
   font-size: var(--font-size-body);
   color: var(--text-body);
   background: var(--surface-base);
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-input);
   border-radius: var(--radius-sm);
   box-shadow: none;
   min-height: var(--control-h);
@@ -54,7 +54,7 @@
   border-color: var(--n-border-control-hover);
 }
 .work-domain :is(button, input, select, textarea, a, [tabindex]):focus-visible {
-  outline: var(--hb-focus-w) solid var(--focus-ring);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
 .work-domain :is(bdi, dd, p, tbody th, td) {
@@ -236,7 +236,7 @@
 }
 .work-error-summary {
   padding: var(--space-16);
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-input);
 }
 .work-error-summary a {
   color: var(--text-body);

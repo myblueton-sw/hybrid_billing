@@ -8,6 +8,7 @@ import { safeText } from "./model";
 import { BlockerTable } from "./Quarantine";
 import { describeFor, intakeTarget } from "./Files";
 import type { IntakeContext } from "./Screen";
+import { Button } from "../../../../shared/controls/Button";
 
 export function Completeness({ ctx }: { ctx: IntakeContext }) {
   const { l, generation, subject } = ctx;
@@ -44,7 +45,7 @@ function Status({ ctx, s, subject }: { ctx: IntakeContext; s: SubjectStatus; sub
     <section className="pv-section" aria-labelledby="ik-status">
       <div className="pv-head">
         <h3 id="ik-status">{ic.status(l)}</h3>
-        <button type="button" className="live-secondary" aria-expanded={open} onClick={() => setOpen(!open)}>{ic.publish(l)}</button>
+        <Button aria-expanded={open} onClick={() => setOpen(!open)}>{ic.publish(l)}</Button>
       </div>
       <div className={ready ? "live-note-rule ik-verdict" : "live-error ik-verdict"} role="status" data-would-refuse={s.would_refuse}>
         <p className="live-strong">{ic.wouldRefuse(l, s.would_refuse)}{mustOther && <> · {ic.otherPublisher(l)}</>}</p>
@@ -128,7 +129,7 @@ function Withdraw({ ctx }: { ctx: IntakeContext }) {
     <section className="pv-section" aria-labelledby="ik-withdraw">
       <div className="pv-head">
         <h3 id="ik-withdraw">{ic.withdraw(l)}</h3>
-        <button type="button" className="live-secondary" aria-expanded={open} onClick={() => setOpen(!open)}>{ic.withdraw(l)}</button>
+        <Button aria-expanded={open} onClick={() => setOpen(!open)}>{ic.withdraw(l)}</Button>
       </div>
       <p className="pv-note">{ic.withdrawNote(l)}</p>
       {open && (

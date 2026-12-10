@@ -6,6 +6,7 @@ import { nc } from "./copy";
 import { describeFor, runTarget, SubjectLine } from "./parts";
 import type { NormalizeContext } from "./Screen";
 import { InputPrepare } from "./InputPrepare";
+import { Button } from "../../../../shared/controls/Button";
 
 export function Counted({ ctx }: { ctx: NormalizeContext }) {
   const { l, reads, generation, subject } = ctx;
@@ -63,8 +64,8 @@ function Replacement({ ctx, subject, e }: { ctx: NormalizeContext; subject: Subj
           </dl>
           <div className="live-buttons nz-actions">
             {openedByMe && !mine && <p className="pv-note live-strong">{nc.openerCannot(l)}</p>}
-            {!mine && !openedByMe && <button type="button" className="live-secondary" aria-expanded={open === "approve"} onClick={() => setOpen(open === "approve" ? "" : "approve")}>{nc.approveReplace(l)}</button>}
-            {mine && <button type="button" className="live-secondary" aria-expanded={open === "withdraw"} onClick={() => setOpen(open === "withdraw" ? "" : "withdraw")}>{nc.withdrawProposal(l)}</button>}
+            {!mine && !openedByMe && <Button aria-expanded={open === "approve"} onClick={() => setOpen(open === "approve" ? "" : "approve")}>{nc.approveReplace(l)}</Button>}
+            {mine && <Button aria-expanded={open === "withdraw"} onClick={() => setOpen(open === "withdraw" ? "" : "withdraw")}>{nc.withdrawProposal(l)}</Button>}
           </div>
           {open === "approve" && (
             <CommandPanel l={l} api={api} command="normalization.normalized_run_replace_approve" target={runTarget(rep.run)} expected={revision} proposal={false} approving

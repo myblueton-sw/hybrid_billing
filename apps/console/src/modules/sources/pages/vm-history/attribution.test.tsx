@@ -67,7 +67,7 @@ test("the day table names the zone, shows server MJ values, words with codes, an
   assert.match(t, /use-1 Release use/);
   assert.match(t, /2026-12-03 Billing zone: Asia\/Seoul attr-2026-12-03-cccccc .* Recorded, revision 1; no longer current Needs action: Changed after recording — record the day again\. superseded_pending/);
   assert.match(t, /Recorded, revision 2 0 Not stated Not stated No energy use expected \(energy charge off\) None$/);
-  assert.match(h, /aria-label="Record attribution for host-1, 2026-11-30" aria-disabled="true" aria-describedby="[^"]+"/);
+  assert.match(h, /aria-label="Record attribution for host-1, 2026-11-30" aria-describedby="[^"]+" type="button" class="button vm-button" data-variant="secondary" aria-disabled="true"/);
   assert.match(h, /aria-label="Take energy use for host-1, 2026-12-01" aria-expanded="false"/);
   assert.match(h, /aria-label="Record again for host-1, 2026-12-03"/);
   assert.match(h, /<colgroup><col class="vm-w10"\/><col class="vm-w16"\/>/);

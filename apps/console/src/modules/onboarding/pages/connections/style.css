@@ -7,7 +7,8 @@
   min-inline-size: 0;
 }
 .connections-screen h2 {
-  font-size: var(--text-20);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   margin-block: 0 var(--space-12);
 }
 .connections-screen h3 {

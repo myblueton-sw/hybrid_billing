@@ -4,6 +4,7 @@ import { text as t } from "../../../../shared/copy";
 import { months, sources, organizations } from "./model";
 import { organizationName } from "./copy";
 import OrgPicker from "./OrgPicker";
+import { Button } from "../../../../shared/controls/Button";
 function Choices({
   title,
   options,
@@ -133,7 +134,7 @@ export default function ScopeFilters({
           locale={l}
         />
       )}
-      <button
+      <Button
         id="overview-reset"
         onClick={() =>
           change({
@@ -143,7 +144,7 @@ export default function ScopeFilters({
         }
       >
         {t(l, "Show all", "전체 통합 보기", "عرض الكل")}
-      </button>
+      </Button>
     </section>
   );
 }

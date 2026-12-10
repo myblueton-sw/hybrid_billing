@@ -192,24 +192,26 @@ func (s *Server) runDemoLoad() {
 	base, err := url.Parse("http://" + s.boundHost())
 	if err == nil {
 		client := &http.Client{Transport: handlerTransport{h: s.Handler(), stop: s.stop}, Timeout: 2 * time.Minute}
-		ctx, cancel := context.WithCancel(context.Background())
+		stopped, stop := context.WithCancelCause(context.Background())
+		ctx, cancel := context.WithTimeoutCause(stopped, demoload.LoadBudget, demoload.ErrOverBudget)
 		go func() {
 			select {
 			case <-s.stop:
-				cancel()
+				stop(errDemoLoadStopped)
 			case <-ctx.Done():
 			}
 		}()
-		o := demoload.Options{Base: base, Origins: s.cfg.Origins[:1], Client: client, Today: s.clock(), Step: j.add}
+		o := demoload.Options{Base: base, Origins: s.cfg.Origins[:1], Client: client, Today: s.clock(), Step: j.add, Context: ctx}
 		s.demoFocusOptions(ctx, &o)
 		err = demoload.Run(o)
 		cancel()
+		stop(nil)
 	}
 	j.mu.Lock()
 	retry := j.retry
 	j.mu.Unlock()
 	switch {
-	case (errors.Is(err, demoload.ErrAlreadyLoaded) || errors.Is(err, demoload.ErrEarlierLoad)) && retry:
+	case (errors.Is(err, demoload.ErrAlreadyLoaded) || errors.Is(err, demoload.ErrEarlierLoad)) && retry, errors.Is(err, demoload.ErrPartlyLoaded):
 		j.add("fail", demoLoadPartly)
 		state = demoLoadFailed
 	case errors.Is(err, demoload.ErrEarlierLoad):

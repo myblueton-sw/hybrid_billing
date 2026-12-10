@@ -45,7 +45,7 @@ Branch `feat/HYB-489-demo-dataset` from `origin/main` at `81ffec83`. Machine `ma
 | D5 | FOCUS 1.2 commitment and marketplace mapping is out of scope. | Root |
 | D6 | `.local/datasets/focus/six-provider.csv` is not reused (FOCUS 1.0, mixed licence, no attribution record). The data is generated. | Root |
 
-What D1 permits: the four display names in `ProviderName`, `PublisherName`, `InvoiceIssuerName` and the overview label. It does not permit real accounts, real prices as a claim, or any customer data. Unit prices are plausible round figures, not quotes of any provider's price list.
+What D1 permits: the four display names in `ProviderName`, `PublisherName`, `InvoiceIssuerName` and the overview label. It does not permit real accounts, real prices as a claim, or any customer data. Unit prices are plausible round figures, not quotes of any provider's price list. AWS-style account IDs are only the documented placeholders `111122223333`, `444455556666` and `777788889999`, used as both billing account and subaccount; a test keeps it so.
 
 # 2. Data set (`apps/api/demoload/catalog.go`, `dataset.go`)
 
@@ -97,11 +97,17 @@ Every file is then published (`intake.source_publish`, admin2) and normalized (`
 
 **Who does what.** admin3 runs the two cloud setups and creates the three parties and billing profiles; admin declares mappings, proposes contract terms and starts, uploads, runs and prepares input reviews; admin2 approves mappings and contracts, publishes, confirms reviews and proposes bindings and policies; admin3 approves bindings and policies and requests charge approval. The roles stay four-eyes as before.
 
-**Rate limit.** Commands are limited per user to a burst of 60 and one per second (`server.go` `CommandLimits`). The load needs about 93 admin and 75 admin2 commands, so the client now waits and retries on `rate_limited`, using `retry_after_ms` clamped to 100 ms to 1 s, at most 600 times per command. A load took 34 s against a real `hb-api` and 47 s in the command-line test server (section 8).
+**Rate limit.** Commands are limited per user to a burst of 60 and one per second (`server.go` `CommandLimits`). The load needs about 93 admin and 75 admin2 commands, so the client now waits and retries on `rate_limited`, using `retry_after_ms` clamped to 100 ms to 1 s, at most 30 times per command.
+
+**Time budget.** The server runs the whole load under one context with `demoload.LoadBudget` (2 minutes); every API call checks it first, and a load that runs over ends `failed` with "the demo load did not finish within 2m0s". Stopping the API cancels the same context. `hb-demo-load` reads the job for the budget plus 30 seconds (600 reads, 250 ms apart) before it gives up.
+
+**Timing evidence.** The load time is measured only on real binaries (section 8): 34 s for the console endpoint and 34 s for `hb-demo-load`. The server tests advance a fake clock by one second per poll so that the rate limit refills, so their durations are not timing evidence.
 
 # 4. Charges
 
 For each customer and only its charged account's M+1 run: binding (`Usage` to `csp_usage`, `Purchase` to `service_fee`, `Credit` to `csp_usage`; class, quantity and SKU fields; one provider, one account), policy (pass-through for north, markup for the others; `Eligible` `csp_usage` and `service_fee`; quantum 0.01 half-even, unchanged profile), `charge_link.record`, input review prepare and confirm, `pricing_policy.capture`, `financial_charge.request`. Four requests stay pending in the approval inbox. One charge per customer is the existing rule: one live link per scope and period (`modules/pricingpolicy/binding.go`), so the other eight accounts' M+1 data is collected and shown but not charged.
+
+Credit rows are mapped to `csp_usage`, so under the existing rating behaviour a customer's markup applies to its credits as well as its usage (a credit lowers the marked-up total by the credit plus its markup). This is the current engine's behaviour, not a new rule.
 
 The binding no longer maps `service`: the rating engine accepts only ID-shaped service keys (`modules/rating/rate.go` `read`), and real service names such as "Amazon Elastic Compute Cloud" contain spaces. No calculation, rounding, FX or permission rule changed.
 
@@ -112,7 +118,7 @@ IDs: north keeps the earlier names (`focus-<M+1>`, `-review`, `-binding`, `-poli
 - `hb-demo-load` now signs in as admin, posts `/api/v1/demo/load` and prints the server's steps as they arrive (`demoload.Remote`). The command line and the console button therefore run the same loader inside the server, with the same connection path. Flags: `-api`, `-origin`, and `-approve`, which after the load approves the pending `focus-<month>-charge` request as admin and reads its preview. `-fixture` is removed: the server loader has no file input.
 - The embedded copy of the three-row file (`apps/api/demoload/demo-1.2-2027-01.csv`) and its shift helpers are removed. `tests/fixtures/focus/demo-1.2-2027-01.csv` stays; other tests and the manual walkthrough use it.
 
-**Earlier stores.** `loadedBefore` now looks for the data set's marker run, `demo-<M-2>-north-aws`. If it exists the loader stops with `already loaded` and the job ends `done`, as before. If only earlier artifacts exist (run `focus-<M+1>` or the demo setups), the loader stops with `earlier data: ... exist on this start without the hb-demo-multicloud-1 data set` and the job ends `failed` with "this start holds earlier demo data, not the multi-cloud demo data set; restart the demo server with a new data directory". A retry after a failed run still ends `failed` with the existing "partly loaded" line. The job keeps up to 160 step lines (was 64); a full load writes 72.
+**Earlier stores.** `loadedBefore` now looks for the data set's marker run, `demo-<M-2>-north-aws`. If it exists the loader stops with `already loaded` and the job ends `done`, as before. If only earlier artifacts exist (run `focus-<M+1>` or the demo setups), the loader stops with `earlier data: ... exist on this start without the hb-demo-multicloud-1 data set` and the job ends `failed` with "this start holds earlier demo data, not the multi-cloud demo data set; restart the demo server with a new data directory". If the marker run exists but the last charge request of the load (`demo-<M+1>-media-vsphere-charge`) does not, an earlier load stopped part way: the loader stops with `partly loaded: ...` and the job ends `failed` with the existing "demo data was partly loaded by an earlier run" line, instead of `done`. A retry after a failed run still ends `failed` with that line. The job keeps up to 160 step lines (was 64); a full load writes 72. The console reads the same limit (`demoLoadMaxSteps` in `apps/console/src/service/demo-load.ts`), and a server test fails when the two differ; before this the console refused any answer over 64 steps, so the button never reported a full load as ready.
 
 # 6. Public contract: `provider_names` on the overview
 
@@ -125,14 +131,15 @@ IDs: north keeps the earlier names (`focus-<M+1>`, `-review`, `-binding`, `-poli
 ]
 ```
 
-- One entry per provider in `options.providers` whose authorized counted rows carry exactly one distinct, non-blank FOCUS `ProviderName` (normalized field `service_provider_name`, trimmed) of at most 128 characters; other providers are left out. Sorted by provider. An empty list when there are no rows.
+- One entry per provider in `options.providers` whose authorized counted rows carry exactly one distinct, non-blank FOCUS `ProviderName` (normalized field `service_provider_name`) of at most 128 Unicode code points; other providers are left out. Sorted by provider. An empty list when there are no rows.
+- Trimming and blankness follow JavaScript `String.prototype.trim`: Unicode white space and U+FEFF are removed from both ends, U+0085 is kept. A name of only U+FEFF is blank. The server and the console both count code points, so a name of 128 astral-plane characters (256 UTF-16 units) is kept on both sides.
 - It is computed from all authorized rows of the session workspace, not from the selection, so the label does not change with a filter.
 - It is not part of `source_snapshot` or `snapshot`: those keep their HYB-485 formulas (pinned against Python), so a pinned page stays valid. A changed name with unchanged rows is impossible here, because the name comes from the same counted rows.
 - The Python reader does not send the field. The console treats an absent field as no names (section 7). The console golden `native-overview.fixture.json`, written by the Go test, now carries `[{"name": "SyntheticProvider", "provider": "sample-provider-01"}]`.
 
 # 7. Console
 
-`collected-focus/provider-label.tsx` validates the field (absent, or at most 128 unique entries naming listed providers with a 1-128 character non-blank name) and renders `ProviderLabel`: the display name followed by the provider ID in muted text, both isolated with `bdi` (the ID left-to-right) for Arabic. Without a name the ID shows exactly as before. Filter options read "AWS (sample-provider-01)" with the ID as the value.
+`collected-focus/provider-label.tsx` never refuses an overview because of this field. It keeps only entries that name a listed provider once with a non-blank name of 1 to 128 code points, and drops the rest; a field that is not a list gives no names. It renders `ProviderLabel`: the display name followed by the provider ID in muted text, both isolated with `bdi` (the ID left-to-right) for Arabic. Without a name the ID shows exactly as before. Filter options read "AWS (sample-provider-01)" with the ID as the value.
 
 Where: U01 overview (provider filter, provider amounts, account and row provider cells), S04 collected view (filter, account list, usage table, row detail header), B08 billing runs (filter, account scope line), B01 infrastructure cost (filter, row identity line only). `shared/PermittedOptions.tsx` gains an optional `label` prop for the option text. No new visible copy.
 
@@ -145,10 +152,11 @@ In U01 the account table's provider cell now wraps and the provider ID never bre
 See the change report for the commands and counts; summary on `macbook_pro`, darwin/arm64:
 
 - `go vet ./...` and `go test ./...` in `apps/api`: recorded in the change report.
-- Demo package: golden digest `5897addd…810a8e` for 2026-12-10; every file parses as one account, currency and month; exact per-file sums; 60-120 rows; rows inside their billing period; FOCUS 1.2 headers only; the product checks; tax rows only before M+1; USD 2,000 to 40,000 per account-month.
+- Demo package: golden digest `5be1310d…282c65` for 2026-12-10; every file parses as one account, currency and month; exact per-file sums; 60-120 rows; rows inside their billing period; FOCUS 1.2 headers only; the product checks; tax rows only before M+1; USD 2,000 to 40,000 per account-month.
 - Server: the console endpoint load reaches `done` with 36 counted runs, four providers with their names, four months, nine accounts, 3,169 authorized rows with the exact grand total, no rows in another workspace, three started contracts and four pending charge requests; the connection path registers two deliveries (101 and 62 rows); without a reader every file is uploaded.
-- `hb-demo-load` against a real-clock test server: 47 s, then `-approve` approves `focus-2027-01-charge` and the preview reads `preview_not_issued`.
+- `hb-demo-load` against its in-process test server, then `-approve` approves `focus-2027-01-charge` and the preview reads `preview_not_issued`.
 - Real binaries on a scratch data directory outside the repository: the console endpoint load finished `done` in 34.1 s (server log, start to finish); `hb-demo-load` on a second fresh data directory finished in 34 s with 74 lines, 34 files by upload and 2 by connection; a second run with `-approve` reported the earlier load and approved `focus-2027-01-charge`.
+- Console button path after the step-limit fix, real `hb-api` on a fresh data directory: Generate demo data, then "Demo data is ready" after 35.0 s with no "did not answer" line; Reload screen shows 3,169 rows and four providers, and a fresh page load still shows the ready status. Before the fix the same run never reached the ready text, because the console refused the 72-step answer.
 - Rendered with headless Chromium against Vite: U01, B01 (summary and cost items with a provider chosen), S04 collected, B08, B09 and S01 in English, Korean and Arabic at 1440 and 390 px. Owner screen acceptance is not claimed.
 
 # 9. Facts, assumptions, limits

@@ -133,6 +133,15 @@ func (l *loader) loadedBefore() error {
 		return err
 	}
 	if got.Status == http.StatusOK {
+		last := l.lastRequest()
+		finished, err := l.requested(last)
+		if err != nil {
+			return err
+		}
+		if !finished {
+			l.say("stop", "partly loaded", "run "+l.marker()+" of "+DatasetVersion+" exists on this start but charge request "+last+" does not, so an earlier load stopped part way; start hb-api with a new data directory to load it")
+			return ErrPartlyLoaded
+		}
 		l.say("stop", "already loaded", "run "+l.marker()+" of "+DatasetVersion+" exists on this start; start hb-api with a new data directory to load again")
 		return ErrAlreadyLoaded
 	}
@@ -159,6 +168,27 @@ func (l *loader) loadedBefore() error {
 	}
 	l.say("stop", "earlier data", strings.Join(found, ", ")+" exist on this start without the "+DatasetVersion+" data set (an earlier or partial demo load); start hb-api with a new data directory to load it")
 	return ErrEarlierLoad
+}
+
+func (l *loader) lastRequest() string {
+	return l.runID(l.primary(demoCustomers[len(demoCustomers)-1].ID)) + "-charge"
+}
+
+func (l *loader) requested(id string) (bool, error) {
+	got, err := l.admin.get("/api/approval-review?view=history&q=" + url.QueryEscape(id))
+	if err != nil {
+		return false, err
+	}
+	if got.Status != http.StatusOK {
+		return false, fmt.Errorf("approval inbox: %s", got.failure())
+	}
+	records, _ := got.body["records"].([]any)
+	for _, item := range records {
+		if row, _ := item.(map[string]any); row["id"] == id {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func (l *loader) setups() error {

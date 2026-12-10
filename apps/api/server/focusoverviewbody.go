@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
 )
@@ -227,7 +228,7 @@ func focusProviderNames(facts []*focusFact) []map[string]any {
 			names[f.provider] = map[string]bool{}
 		}
 		if f.providerName != nil {
-			names[f.provider][strings.TrimSpace(*f.providerName)] = true
+			names[f.provider][strings.TrimFunc(*f.providerName, focusNameSpace)] = true
 		}
 	}
 	out := []map[string]any{}
@@ -243,6 +244,10 @@ func focusProviderNames(facts []*focusFact) []map[string]any {
 		}
 	}
 	return out
+}
+
+func focusNameSpace(r rune) bool {
+	return r == '\uFEFF' || (unicode.IsSpace(r) && r != '\u0085')
 }
 
 func focusNext(at, total int) any {

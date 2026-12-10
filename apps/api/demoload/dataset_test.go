@@ -12,7 +12,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/packages/contracts/focus"
 )
 
-const goldenDigest = "5897addd1580f84b098ca8502bbeec1a59b238c49812a71ae168aa6732810a8e"
+const goldenDigest = "5be1310da323f62faf2ed19290ce798c6e496310110355537ed8ed1041282c65"
 
 var goldenDay = time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
 
@@ -44,6 +44,15 @@ func TestTheDatasetIsAPureFunctionOfTheReferenceDay(t *testing.T) {
 	later, _ := BuildDataset(goldenDay.AddDate(0, 1, 0))
 	if later.Digest() == a.Digest() || later.Chargeable().Format("2006-01") != "2027-02" {
 		t.Fatal("a later reference month gave the same months")
+	}
+}
+
+func TestAWSStyleAccountsUseOnlyTheDocumentedPlaceholderIDs(t *testing.T) {
+	documented := map[string]bool{"111122223333": true, "444455556666": true, "777788889999": true}
+	for _, a := range DemoAccounts() {
+		if a.Provider == "sample-provider-01" && (!documented[a.ID] || !documented[a.Sub]) {
+			t.Errorf("%s uses %s / %s", a.Key, a.ID, a.Sub)
+		}
 	}
 }
 

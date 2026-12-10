@@ -5,7 +5,7 @@ export type DemoLoadView = { state: DemoLoadState; steps: DemoLoadStep[] };
 type Fetch = typeof fetch;
 
 const states: readonly string[] = ["idle", "running", "done", "failed"];
-const maxSteps = 64;
+export const demoLoadMaxSteps = 160;
 
 export const demoLoadPath = "/api/v1/demo/load";
 export const demoLoadPollMs = 1000;
@@ -13,7 +13,7 @@ export const demoLoadPollMs = 1000;
 export function parseDemoLoad(value: unknown): DemoLoadView | null {
   if (!value || typeof value !== "object") return null;
   const v = value as { state?: unknown; steps?: unknown };
-  if (typeof v.state !== "string" || !states.includes(v.state) || !Array.isArray(v.steps) || v.steps.length > maxSteps) return null;
+  if (typeof v.state !== "string" || !states.includes(v.state) || !Array.isArray(v.steps) || v.steps.length > demoLoadMaxSteps) return null;
   const steps: DemoLoadStep[] = [];
   for (const s of v.steps) {
     if (!s || typeof s !== "object") return null;

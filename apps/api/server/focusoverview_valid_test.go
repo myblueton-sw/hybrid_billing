@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 var (
@@ -153,7 +154,7 @@ func (c *overviewCheck) providerNames(v any, options map[string]any) {
 	for _, item := range names {
 		entry := jsonObject(item)
 		name, _ := entry["name"].(string)
-		c.need(entry != nil && known[entry["provider"]] && !seen[entry["provider"]] && jsonText(name, 128) && strings.TrimSpace(name) != "", "provider name %v", item)
+		c.need(entry != nil && known[entry["provider"]] && !seen[entry["provider"]] && utf8.RuneCountInString(name) <= 128 && strings.TrimFunc(name, focusNameSpace) == name && name != "", "provider name %v", item)
 		seen[entry["provider"]] = true
 	}
 }

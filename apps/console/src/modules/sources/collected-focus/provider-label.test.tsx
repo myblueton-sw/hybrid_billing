@@ -9,7 +9,6 @@ import {
   providerName,
   providerNames,
   providerOptionText,
-  validProviderNames,
 } from "./provider-label";
 import AccountScope from "../../calculation/pages/billing-runs/AccountScope";
 import FieldsTable from "../pages/collected-source-data/FieldsTable";
@@ -28,23 +27,28 @@ const named = (names: unknown): OverviewData => {
 };
 const aws = [{ provider: "sample-provider-01", name: "AWS" }];
 
-test("the overview parser accepts absent or valid provider names and refuses bad ones", () => {
+test("the overview parser never refuses an overview for its provider names and drops unusable ones", () => {
   const q = new URLSearchParams(query);
-  assert.equal(validOverview(named(undefined), q), true);
-  assert.equal(validOverview(named([]), q), true);
-  assert.equal(validOverview(named(aws), q), true);
+  const astral = "\u{1F600}".repeat(128);
+  for (const names of [undefined, [], aws, "AWS", null, [{ provider: "sample-provider-01" }], Array(129).fill(aws[0])])
+    assert.equal(validOverview(named(names), q), true, JSON.stringify(names));
   for (const bad of [
-    [...aws, ...aws],
+    [...aws, { provider: "sample-provider-01", name: "Amazon" }],
     [{ provider: "sample-provider-09", name: "AWS" }],
     [{ provider: "sample-provider-01", name: "" }],
     [{ provider: "sample-provider-01", name: "   " }],
+    [{ provider: "sample-provider-01", name: "\uFEFF" }],
     [{ provider: "sample-provider-01", name: "x".repeat(129) }],
+    [{ provider: "sample-provider-01", name: "\u{1F600}".repeat(129) }],
     [{ provider: "sample-provider-01" }],
+    [null, 7],
     "AWS",
     null,
   ])
-    assert.equal(validOverview(named(bad), q), false, JSON.stringify(bad));
-  assert.equal(validProviderNames(Array(129).fill(aws[0]), ["sample-provider-01"]), false);
+    assert.deepEqual(providerNames(named(bad)), {}, JSON.stringify(bad));
+  assert.equal(astral.length, 256);
+  assert.deepEqual(providerNames(named([{ provider: "sample-provider-01", name: astral }])), { "sample-provider-01": astral });
+  assert.deepEqual(providerNames(named([{ provider: "sample-provider-09", name: "X" }, ...aws])), { "sample-provider-01": "AWS" });
 });
 
 test("a provider name is looked up by its id and the id stays in option text", () => {

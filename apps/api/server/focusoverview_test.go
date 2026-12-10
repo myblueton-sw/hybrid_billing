@@ -332,9 +332,10 @@ func TestFocusOverviewNamesAProviderOnlyFromOneDistinctProviderName(t *testing.T
 	text := func(v string) *string { return &v }
 	facts := []*focusFact{{provider: "p-1", providerName: text("AWS")}, {provider: "p-1", providerName: text(" AWS ")}, {provider: "p-2", providerName: text("Microsoft Azure")},
 		{provider: "p-2", providerName: text("Google Cloud")}, {provider: "p-3"}, {provider: "p-4", providerName: text(strings.Repeat("n", 129))}, {provider: "p-5", providerName: text("  ")},
-		{provider: "p-6", providerName: text(strings.Repeat("名", 128))}}
+		{provider: "p-6", providerName: text(strings.Repeat("名", 128))}, {provider: "p-7", providerName: text(strings.Repeat("\U0001F600", 128))},
+		{provider: "p-8", providerName: text(strings.Repeat("\U0001F600", 129))}, {provider: "p-9", providerName: text("\uFEFF")}, {provider: "p-a", providerName: text("\uFEFF\u3000VMware\uFEFF")}}
 	got, _ := json.Marshal(focusProviderNames(facts))
-	if want := `[{"name":"AWS","provider":"p-1"},{"name":"` + strings.Repeat("名", 128) + `","provider":"p-6"}]`; string(got) != want {
+	if want := `[{"name":"AWS","provider":"p-1"},{"name":"` + strings.Repeat("名", 128) + `","provider":"p-6"},{"name":"` + strings.Repeat("\U0001F600", 128) + `","provider":"p-7"},{"name":"VMware","provider":"p-a"}]`; string(got) != want {
 		t.Fatalf("names %s", got)
 	}
 	if got, _ := json.Marshal(focusProviderNames(nil)); string(got) != "[]" {

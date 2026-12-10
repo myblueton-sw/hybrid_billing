@@ -100,11 +100,11 @@ var demoCustomers = []DemoCustomer{
 var demoAccounts = []DemoAccount{
 	{Key: "north-aws", Customer: northCustomer, Provider: "sample-provider-01", ID: syntheticAccount, Name: "North production (synthetic)", Sub: syntheticAccount, SubName: "north-prod (synthetic)", Primary: true, Connected: true, base: 6200, growth: 4},
 	{Key: "north-azure", Customer: northCustomer, Provider: "sample-provider-02", ID: "synthetic-ea-north-01", Name: "North enterprise agreement (synthetic)", Sub: "synthetic-sub-north-analytics", SubName: "north-analytics (synthetic)", base: 3400, growth: 2},
-	{Key: "retail-aws", Customer: "demo-retail", Provider: "sample-provider-01", ID: "444455556666", Name: "Demo Retail web (synthetic)", Sub: "444455557777", SubName: "retail-web-prod (synthetic)", base: 17800, growth: 6},
+	{Key: "retail-aws", Customer: "demo-retail", Provider: "sample-provider-01", ID: "444455556666", Name: "Demo Retail web (synthetic)", Sub: "444455556666", SubName: "retail-web-prod (synthetic)", base: 17800, growth: 6},
 	{Key: "retail-gcp", Customer: "demo-retail", Provider: "sample-provider-03", ID: "0SYNTH-RETAIL-000001", Name: "Demo Retail data (synthetic)", Sub: "synthetic-retail-data", SubName: "retail-data (synthetic)", Primary: true, base: 7400, growth: 3},
 	{Key: "fintech-azure", Customer: "demo-fintech", Provider: "sample-provider-02", ID: "synthetic-ea-fintech-01", Name: "Demo Fintech platform (synthetic)", Sub: "synthetic-sub-fintech-core", SubName: "fintech-core (synthetic)", Primary: true, base: 25600, growth: 5},
 	{Key: "fintech-vsphere", Customer: "demo-fintech", Provider: "sample-provider-04", ID: "vsphere-synthetic-fintech-dc1", Name: "Demo Fintech private cloud (synthetic)", Sub: "synthetic-cluster-fintech-a", SubName: "cluster-a (synthetic)", base: 9100, growth: 1},
-	{Key: "fintech-aws", Customer: "demo-fintech", Provider: "sample-provider-01", ID: "777788889999", Name: "Demo Fintech sandbox (synthetic)", Sub: "777788880000", SubName: "fintech-sandbox (synthetic)", base: 3900, growth: 8},
+	{Key: "fintech-aws", Customer: "demo-fintech", Provider: "sample-provider-01", ID: "777788889999", Name: "Demo Fintech sandbox (synthetic)", Sub: "777788889999", SubName: "fintech-sandbox (synthetic)", base: 3900, growth: 8},
 	{Key: "media-gcp", Customer: "demo-media", Provider: "sample-provider-03", ID: "0SYNTH-MEDIA0-000002", Name: "Demo Media streaming (synthetic)", Sub: "synthetic-media-stream", SubName: "media-stream (synthetic)", base: 29800, growth: 7},
 	{Key: "media-vsphere", Customer: "demo-media", Provider: "sample-provider-04", ID: "vsphere-synthetic-media-dc2", Name: "Demo Media render farm (synthetic)", Sub: "synthetic-cluster-media-b", SubName: "cluster-b (synthetic)", Primary: true, base: 11800, growth: 0},
 }

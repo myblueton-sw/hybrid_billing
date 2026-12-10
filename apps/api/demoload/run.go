@@ -1,6 +1,7 @@
 package demoload
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -14,7 +15,11 @@ var ConsoleOrigins = []string{"http://127.0.0.1:8831", "http://127.0.0.1:5173", 
 var (
 	ErrAlreadyLoaded = errors.New("already loaded")
 	ErrEarlierLoad   = errors.New("earlier demo data")
+	ErrPartlyLoaded  = errors.New("partly loaded demo data")
+	ErrOverBudget    = fmt.Errorf("the demo load did not finish within %s", LoadBudget)
 )
+
+const LoadBudget = 2 * time.Minute
 
 type Options struct {
 	Base    *url.URL
@@ -25,6 +30,7 @@ type Options struct {
 	Deliver func(Delivery) error
 	Manual  string
 	Pause   func(time.Duration)
+	Context context.Context
 }
 
 const noReader = "this loader reaches no FOCUS reader job"
@@ -81,6 +87,9 @@ func Run(o Options) error {
 	a := newAPI(o.Base, o.Client)
 	if o.Pause != nil {
 		a.pause = o.Pause
+	}
+	if o.Context != nil {
+		a.ctx = o.Context
 	}
 	l, err := connect(a, o.Origins, today, o)
 	if err != nil {

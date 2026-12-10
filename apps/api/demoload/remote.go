@@ -11,8 +11,8 @@ import (
 
 const (
 	loadPath    = "/api/v1/demo/load"
-	loadPolls   = 600
 	loadPause   = 250 * time.Millisecond
+	loadPolls   = int((LoadBudget + 30*time.Second) / loadPause)
 	loadRunning = "running"
 	loadDone    = "done"
 	loadFailed  = "failed"

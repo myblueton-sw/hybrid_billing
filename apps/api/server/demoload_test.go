@@ -8,7 +8,10 @@ import (
 	"math/big"
 	"net/http"
 	"net/url"
+	"os"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -122,6 +125,16 @@ func TestDemoLoadRunsOnceThroughThePublicCommands(t *testing.T) {
 		t.Fatalf("the candidate: %v", err)
 	}
 	f.demoDatasetLoaded(t)
+	f.s.demoLoad.mu.Lock()
+	f.s.demoLoad.state, f.s.demoLoad.steps, f.s.demoLoad.retry = demoLoadIdle, nil, false
+	f.s.demoLoad.mu.Unlock()
+	if got := f.demoLoadCall("POST", admin); got.status != http.StatusAccepted {
+		t.Fatalf("a load on a restarted job %d %s", got.status, got.raw)
+	}
+	restarted := f.demoLoadSettled()
+	if text, _ := json.Marshal(restarted); restarted.State != demoLoadDone || !strings.Contains(string(text), `"status":"stop","text":"already loaded:`) {
+		t.Fatalf("a load over a finished store %s", text)
+	}
 	all := read.raw + logs.String()
 	for _, d := range f.demoAccounts().body["accounts"].([]any) {
 		if password := d.(map[string]any)["password"].(string); strings.Contains(all, password) {
@@ -155,7 +168,7 @@ func TestARetryAfterAFailedDemoLoadDoesNotReportReady(t *testing.T) {
 	}
 	second := f.demoLoadSettled()
 	text, _ := json.Marshal(second)
-	if second.State != demoLoadFailed || !strings.Contains(string(text), `"status":"stop","text":"already loaded:`) || !strings.Contains(string(text), `"status":"fail","text":"`+demoLoadPartly+`"`) {
+	if second.State != demoLoadFailed || !strings.Contains(string(text), `"status":"stop","text":"partly loaded:`) || !strings.Contains(string(text), `"status":"fail","text":"`+demoLoadPartly+`"`) {
 		t.Fatalf("the retry %s", text)
 	}
 	if !strings.Contains(logs.String(), `"msg":"demo_load_started","user":"`+SampleAdmin+`"`) {
@@ -247,5 +260,16 @@ func (f world) demoDatasetLoaded(t *testing.T) {
 		if f.s.contracts.get(SampleWorkspace, c.Contract) == nil {
 			t.Errorf("contract %s was not started", c.Contract)
 		}
+	}
+}
+
+func TestTheConsoleReadsAsManyDemoLoadStepsAsTheServerKeeps(t *testing.T) {
+	source, err := os.ReadFile("../../console/src/service/demo-load.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := regexp.MustCompile(`export const demoLoadMaxSteps = (\d+);`).FindSubmatch(source)
+	if found == nil || string(found[1]) != strconv.Itoa(demoLoadSteps) {
+		t.Fatalf("the console step limit %q differs from the server's %d", found, demoLoadSteps)
 	}
 }

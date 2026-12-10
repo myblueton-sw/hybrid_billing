@@ -2,6 +2,7 @@ package demoload
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -24,7 +25,7 @@ const (
 	stepUpRequired   = "reauthentication_required"
 	revisionConflict = "revision_conflict"
 	rateLimited      = "rate_limited"
-	limitedTries     = 600
+	limitedTries     = 30
 	limitedPause     = 100 * time.Millisecond
 	rationale        = "demo data load"
 	maxReply         = 4 << 20
@@ -70,6 +71,7 @@ type api struct {
 	origin string
 	http   *http.Client
 	pause  func(time.Duration)
+	ctx    context.Context
 }
 
 type user struct {
@@ -84,7 +86,7 @@ func newAPI(base *url.URL, client *http.Client) *api {
 	if client == nil {
 		client = &http.Client{Timeout: 60 * time.Second}
 	}
-	return &api{base: base, http: client, pause: time.Sleep}
+	return &api{base: base, http: client, pause: time.Sleep, ctx: context.Background()}
 }
 
 func newID() string {
@@ -96,7 +98,10 @@ func newID() string {
 }
 
 func (a *api) send(jar http.CookieJar, csrf, method, path string, body io.Reader, contentType string) (reply, error) {
-	req, err := http.NewRequest(method, a.base.Scheme+"://"+a.base.Host+path, body)
+	if a.ctx.Err() != nil {
+		return reply{}, context.Cause(a.ctx)
+	}
+	req, err := http.NewRequestWithContext(a.ctx, method, a.base.Scheme+"://"+a.base.Host+path, body)
 	if err != nil {
 		return reply{}, err
 	}

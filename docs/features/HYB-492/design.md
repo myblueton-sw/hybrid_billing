@@ -1241,3 +1241,5 @@ No code, tests or rendered screens were changed or run for behavior.
 | N8 TW renames and one term | B10, I02, reconciliation; glossary decisions before S2.5 (section 2.6) |
 | N9 chrome, scope bar, notices | Section 4.0; banner and badge in S2.5 |
 | N10 margin %, invoiced count, B09 split pane | Sections 4.0, 4.1, 4.2, 4.5 |
+
+**S2.1a addendum (2026-12-12).** S2.1a uses one closing journal instead of the "two journals" in its size line. Its commands answer `permission_denied` for a foreign or missing target ID, the command-framework rule, instead of section 5.2's `not_found`; the reads keep `not_found` ([s2-1a.md](s2-1a.md), section 9a). R-4 is carried as a HYB-492 residual: without the HYB-480 R0b policy, one administrator can create a second identity and satisfy four-eyes alone.

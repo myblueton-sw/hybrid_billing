@@ -9,9 +9,9 @@ const context = (audience: RouteContext["audience"]): RouteContext => ({
   assistant: true,
   designTools: true,
 });
-test("49 unique planning screens and all 112 legacy redirects preserve query context", () => {
-  assert.equal(planningScreens.length, 49);
-  assert.equal(new Set(planningScreens.map((s) => s.path)).size, 49);
+test("50 unique planning screens (49 planned plus the O04 customer hub) and all 112 legacy redirects preserve query context", () => {
+  assert.equal(planningScreens.length, 50);
+  assert.equal(new Set(planningScreens.map((s) => s.path)).size, 50);
   assert.equal(Object.keys(legacyRedirects).length, 112);
   for (const [id, target] of Object.entries(legacyRedirects)) {
     const s = planningScreens.find((s) => s.id === target.screen);

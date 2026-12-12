@@ -1,4 +1,4 @@
-import { DataSource } from "./DataSource";
+import { DataSource, dataSourceKind } from "./DataSource";
 import { purposeOf } from "../planning/purposes";
 import { scopeSignature } from "../shared/scope-signature";
 import { previewLabel, previewScenarios } from "../shared/state-view/preview";
@@ -11,7 +11,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale, Mode } from "../shared/types";
 import { serviceQuery } from "./service-navigation";
 import ServiceNavigation from "./ServiceNavigation";
-import { sectionFor, relatedScreens, navigationLabels } from "./service-ia";
+import { sectionFor, relatedScreens, screenLabel } from "./service-ia";
+import { interimScreen, interimTab } from "./interim-panels";
+import { NotYetAvailable } from "./InterimPanel";
+import ScopeBar from "./ScopeBar";
+import { pageTitleOf } from "./page-title";
 import { PageHeader } from "../shared/page-header/PageHeader";
 import { RelatedWork, type RelatedLink } from "./RelatedWork";
 import "../shared/page-header/page-header.css";
@@ -32,6 +36,8 @@ import { ToastProvider } from "../shared/toast/Toast";
 import "../shared/dialog/dialog.css";
 import "../shared/toast/toast.css";
 import "./demo-data.css";
+import "./interim.css";
+import "./scope-bar.css";
 import logo from "../../../../packages/design-system/assets/logo/hb-lockup-reverse.svg";
 import searchIcon from "../../../../packages/design-system/assets/icons/search.svg";
 import "./service-shell.css";
@@ -47,7 +53,7 @@ import {
   visibleTo,
   type Audience,
 } from "../planning/routing";
-import { titles, menuNames, local, tabLabel } from "../planning/copy";
+import { titles, menuNames, local } from "../planning/copy";
 import ScreenBody from "./ScreenBody";
 import { useService } from "../service/context";
 import ReviewPanel from "../shared/ReviewPanel";
@@ -55,17 +61,13 @@ import { PreviewLabel } from "../shared/state-view/SignedOut";
 import HeaderSelect from "./HeaderSelect";
 import * as credits from "../modules/history/pages/credits-cases/copy";
 import {
-  tabLabel as claimTab,
   environment as claimEnvironment,
   reviewContext as claimContext,
 } from "../modules/calculation/pages/claim-history/copy";
 import {
-  tabLabel as inboxTab,
   environment as inboxEnvironment,
   reviewContext as inboxContext,
 } from "../modules/issuance/pages/approval-inbox/copy";
-import { tabLabel as billingTab } from "../modules/calculation/pages/billing-runs/copy";
-import { tabLabel as marketplaceTab } from "../modules/pricing/pages/marketplace/copy";
 import "../planning/planning.css";
 import { guardUnload } from "../shared/unload-intent";
 import { clearPlaces, setPlaceFrame } from "../shared/list-place";
@@ -114,6 +116,7 @@ export default function App() {
     [scenarioPreview, setScenario] = useState("normal"),
     [view, setView] = useState({ key: "", state: "{}", items: [] as string[] });
   const [jobsOpen, setJobsOpen] = useState(false);
+  const [demoServer, setDemoServer] = useState(false);
   const menuTrigger = useRef<HTMLButtonElement>(null),
     jobTrigger = useRef<HTMLButtonElement>(null),
     jobsReturn = useRef<HTMLElement | null>(null),
@@ -153,20 +156,7 @@ export default function App() {
     liveImports, liveReconcile, liveReconciliation, liveSourceData, liveEvidence, liveConnections, liveOnboarding, liveNormalized, liveRoles, liveCollectedSource, liveCredits, liveClaims, liveInbox, liveBilling, livePricing,
     liveOverview, liveIntake, receiptInspection, connectionInspection, remaining, liveReadWorkbench, liveService,
   } = live;
-  const pageTitle = !screen ? "" : screen.id === "U01"
-                      ? local(l, [
-                          "통합 빌링 현황",
-                          "Billing overview",
-                          "نظرة عامة على الفوترة",
-                        ])
-                      : liveClaims
-                          ? claimTab(l, "ledger")
-                          : local(
-                              l,
-                              liveCollectedSource
-                                ? titles.S04
-                                : titles[screen.id],
-                            );
+  const pageTitle = screen ? pageTitleOf(l, screen.id) : "";
   const screenKey = `${liveService}:${screen?.id ?? route.path}:${audience}:${scopeSignature(screen?.id ?? "", screen?.scopeKeys ?? [], params)}:${scope}:${route.objectId ?? ""}:${mode}:${scenario}:${persona}:${liveOverview || liveCollectedSource || liveReadWorkbench || liveSourceData || liveEvidence || liveOnboarding || connectionInspection ? params.toString() : ""}`;
   const tabs = screen?.id === "U02" ? [] : (screen?.tabs ?? []);
   const requestedTab = params.get("view") ?? route.tab ?? route.step;
@@ -241,7 +231,7 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = l;
     document.documentElement.dir = l === "ar" ? "rtl" : "ltr";
-    document.title = `${screen ? local(l, titles[screen.id]) : "Hybrid Billing"} · Hybrid Billing`;
+    document.title = `${screen ? local(l, screenLabel(screen.id)) : "Hybrid Billing"} · Hybrid Billing`;
   }, [l, screen?.id]);
   useEffect(() => {
     if (!livePricing) setDirty(false);
@@ -287,7 +277,7 @@ export default function App() {
   }, [dirty, l, screenKey]);
   const allowed = planningScreens.filter((s) => visibleTo(s, context));
   const filtered = allowed.filter((s) =>
-    `${local(l, titles[s.id])} ${s.id}`
+    `${local(l, screenLabel(s.id))} ${s.id}`
       .toLowerCase()
       .includes(search.toLowerCase()),
   );
@@ -323,7 +313,6 @@ export default function App() {
         query={serviceQuery(params, screen?.id ?? "")}
         onNavigate={navigate}
         developer={developer}
-        activeView={tab}
       />
     </>
   );
@@ -392,23 +381,6 @@ export default function App() {
                               "البيانات غير متصلة",
                             ],
                   );
-  const sampleData =
-    connectionInspection ||
-    liveIntake ||
-    liveNormalized ||
-    liveReconcile ||
-    liveRoles ||
-    receiptInspection ||
-    (!remaining &&
-      !liveCredits &&
-      !liveClaims &&
-      (liveInbox ||
-        liveOverview ||
-        liveCollectedSource ||
-        livePricing ||
-        liveBilling ||
-        liveService ||
-        mode === "synthetic"));
   const nav = navMode(wide, !portal);
   const drawerOpen = nav === "toggle" && navOpen;
   useEffect(() => {
@@ -530,15 +502,14 @@ export default function App() {
       }))}
     />
   );
-  const demoData = serviceSession && <DemoData l={l} session={serviceSession.session} />;
+  const demoData = serviceSession && <DemoData l={l} session={serviceSession.session} onDemoServer={setDemoServer} />;
   const relatedLinks: RelatedLink[] =
     screen && !chromeHidden && relatedScreens(screen.id).some((id) => allowed.some((s) => s.id === id))
-      ? [...relatedScreens(screen.id), ...(screen.id === "I01" ? ["I03"] : [])]
-          .filter((id, index, all) => all.indexOf(id) === index)
+      ? relatedScreens(screen.id)
           .flatMap((id) => {
             const target = allowed.find((s) => s.id === id);
             return target
-              ? [{ id, label: local(l, navigationLabels[id] ?? titles[id]), href: planningUrl(target.path, serviceQuery(params, screen.id)), onGo: () => navigate(target.path) }]
+              ? [{ id, label: local(l, screenLabel(id)), href: planningUrl(target.path, serviceQuery(params, screen.id)), onGo: () => navigate(target.path) }]
               : [];
           })
       : [];
@@ -771,7 +742,7 @@ export default function App() {
         )}
         homeHref={planningUrl(portal ? "/portal/overview" : "/home", params)}
         onHome={() => navigate(portal ? "/portal/overview" : "/home")}
-        environment={<DataSource l={l} connected={sampleData} detail={environment} />}
+        environment={<DataSource l={l} source={dataSourceKind(!!serviceSession, demoServer)} detail={environment} />}
         search={nav === "persistent" ? menuSearch : undefined}
         utilities={<div className="shell-utilities">{headerUtilities}</div>}
         account={account}
@@ -977,67 +948,17 @@ export default function App() {
                   />
                 )}
               />
-              {!["U01", "U02"].includes(screen.id) && !liveCollectedSource && (
-                <details
-                  className="planning-scope"
-                  open={!mobile}
-                  hidden={liveService}
-                >
-                  <summary>
-                    {local(l, ["조회 범위", "Scope", "النطاق"])} ·{" "}
-                    <bdi>{params.get("period") ?? "2026-10"}</bdi> ·{" "}
-                    {portal ? "DEMO Own organization" : scope}
-                  </summary>
-                  <div className="planning-controls">
-                    {screen.id !== "M05" && (
-                      <>
-                        <label>
-                          {local(l, ["조직", "Organization", "المؤسسة"])}
-                          <select
-                            value={params.get("le") ?? "DEMO-ORG-01"}
-                            onChange={(e) =>
-                              changeScope({ le: e.target.value })
-                            }
-                          >
-                            <option>DEMO-ORG-01</option>
-                            {!portal && <option>DEMO-ORG-02</option>}
-                          </select>
-                        </label>
-                        <label>
-                          {local(l, ["기간", "Period", "الفترة"])}
-                          <input
-                            type="month"
-                            value={params.get("period") ?? "2026-10"}
-                            onChange={(e) =>
-                              changeScope({ period: e.target.value })
-                            }
-                          />
-                        </label>
-                        <label>
-                          {local(l, ["통화", "Currency", "العملة"])}
-                          <select
-                            value={params.get("ccy") ?? "USD"}
-                            onChange={(e) =>
-                              changeScope({ ccy: e.target.value })
-                            }
-                          >
-                            {["USD", "KRW", "EUR"].map((c) => (
-                              <option key={c}>{c}</option>
-                            ))}
-                          </select>
-                        </label>
-                      </>
-                    )}
-                    <span>
-                      {local(l, [
-                        "합성 기준시각",
-                        "Synthetic as-of",
-                        "وقت مرجعي تجريبي",
-                      ])}{" "}
-                      <bdi>2026-11-03T12:00Z</bdi>
-                    </span>
-                  </div>
-                </details>
+              {!["U01", "U02"].includes(screen.id) && !liveCollectedSource && !liveService && (
+                <ScopeBar
+                  l={l}
+                  period={params.get("period") ?? "2026-10"}
+                  organization={screen.id === "M05" ? undefined : (params.get("le") ?? "DEMO-ORG-01")}
+                  organizations={portal ? ["DEMO-ORG-01"] : ["DEMO-ORG-01", "DEMO-ORG-02"]}
+                  currency={screen.id === "M05" ? undefined : (params.get("ccy") ?? "USD")}
+                  currencies={["USD", "KRW", "EUR"]}
+                  asOf="2026-11-03T12:00Z"
+                  onChange={changeScope}
+                />
               )}
               <nav
                 ref={tabList}
@@ -1045,6 +966,7 @@ export default function App() {
                 style={
                   tabs.length === 0 ||
                   chromeHidden ||
+                  interimScreen(screen.id) ||
                   (liveService &&
                   !(
                     liveOverview ||
@@ -1098,6 +1020,8 @@ export default function App() {
                     }}
                   >
                     {label}
+                    {interimTab(screen.id, t.key) && " "}
+                    {interimTab(screen.id, t.key) && <NotYetAvailable l={l} />}
                   </button>
                   );
                 })}

@@ -5,6 +5,9 @@ import type { PlanningScreen } from "../planning/registry";
 import type { LiveScreens } from "./live-screens";
 import type { Audience } from "../planning/routing";
 import RemainingScreens from "./RemainingScreens";
+import InterimPanel from "./InterimPanel";
+import { interimFor } from "./interim-panels";
+import { serviceQuery } from "./service-navigation";
 import Onboarding from "../modules/onboarding/pages/onboarding/Screen";
 import Connections from "../modules/onboarding/pages/connections/Screen";
 import RetainedConnections from "../modules/onboarding/pages/retained-connections/Screen";
@@ -48,7 +51,10 @@ export default function ScreenBody({ live, screen, l, params, tab, audience, mod
   const { remaining, liveCredits, liveClaims, liveInbox, liveBilling, liveMarketplace, liveCommitments, liveFx, liveRates, liveAllocation, livePricing, liveNormalized, liveRoles,
     liveCollectedSource, liveOnboarding, connectionInspection, liveConnections, livePreservation, liveEvidence, liveSourceData, liveReconcile, liveInputReview, liveReconciliation,
     liveImports, liveMeters } = live;
-  return liveMeters ? (
+  const interim = audience === "admin" ? interimFor(screen.id, tab) : undefined;
+  return interim ? (
+    <InterimPanel l={l} entry={interim} query={serviceQuery(params, screen.id)} />
+  ) : liveMeters ? (
     <VMHistory key={`${serviceSession?.session.workspace}:${serviceSession?.session.user}`} locale={l} params={params} onState={onState} />
   ) : remaining ? (
     <RemainingScreens

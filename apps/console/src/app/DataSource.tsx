@@ -3,7 +3,21 @@ import type { Locale } from "../shared/types";
 import { text as t } from "../shared/copy";
 import { dataNotesId } from "../shared/DataNote";
 
-export function DataSource({ l, connected, detail }: { l: Locale; connected: boolean; detail: string }) {
+export type DataSourceKind = "demo" | "service" | "preview";
+
+export function dataSourceLabel(l: Locale, source: DataSourceKind): string {
+  return source === "demo"
+    ? t(l, "Demo data", "데모 데이터", "بيانات تجريبية")
+    : source === "service"
+      ? t(l, "Service data", "서비스 데이터", "بيانات الخدمة")
+      : t(l, "Preview data", "시안 데이터", "بيانات المعاينة");
+}
+
+export function dataSourceKind(signedIn: boolean, demoServer: boolean): DataSourceKind {
+  return !signedIn ? "preview" : demoServer ? "demo" : "service";
+}
+
+export function DataSource({ l, source, detail }: { l: Locale; source: DataSourceKind; detail: string }) {
   const root = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const close = (refocus: boolean) => {
@@ -31,8 +45,8 @@ export function DataSource({ l, connected, detail }: { l: Locale; connected: boo
   return (
     <details className="data-source" ref={root}>
       <summary>
-        <span className="data-source-badge">
-          {connected ? t(l, "Sample data", "예제 데이터", "بيانات تجريبية") : t(l, "Not connected", "미연결", "غير متصل")}
+        <span className="data-source-badge" data-source-kind={source}>
+          {dataSourceLabel(l, source)}
         </span>
         <span className="data-source-about">
           <span className="data-source-about-long">{t(l, "About this data", "이 데이터 안내", "حول هذه البيانات")}</span>

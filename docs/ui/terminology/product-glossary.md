@@ -1029,3 +1029,32 @@ Recorded conflicts, not resolved here:
 - "Capacity" in the tab name "Profile and capacity" means journal space and limits, not the billed VM capacity of a Capacity usage statement; whether to rename the tab is open for the terminology review.
 - Arabic "سجل" stands for both history and journal (the VM history journal, the energy use journal and the screen title "سجل القياس والأصول" read alike). It needs native-language review; a draft candidate for journal is "دفتر القيود".
 - 저널 예산 (journal budget) may read as a money budget in Korean; 저널 할당량 and 저널 저장 한도 are candidates for the terminology review.
+
+## Billing-centred navigation (HYB-492 step S2.5)
+
+Decisions of [HYB-492 design section 2.6](../../features/HYB-492/design.md#26-implementation-shape-and-terminology-proposal-for-s25-and-s53), applied to the side navigation and page titles in MSP mode. Screen IDs, routes, tab keys and API identifiers are unchanged. One label source per screen (`apps/console/src/app/service-ia.ts` `screenLabels`) feeds both the menu entry and the page title. American spelling. KO and AR labels are AI drafts pending the separate read-only TW review and native-language review (`../design-system/terminology.md`, rule 7).
+
+| Concept ID / screen | Preferred KO | Preferred EN | AR candidate | Definition and forbidden implications | Current scope |
+| --- | --- | --- | --- | --- | --- |
+| bill-run / B08 | 청구 실행 | Bill runs | عمليات الفوترة | One month's settlement of all customers in the workspace, from calculation to approval and close. Not "billing run"; not an issued invoice, payment or ERP posting. 정산 is not used for the run object. | B08 menu and title; HYB-492 S2.5 |
+| monthly-settlement / U01 heading | 정산 | Settlement for {month} | التسوية لشهر {month} | The monthly settlement concept the home page summarizes (cost, charge, approval, invoice, correction). Not a closed or approved period by itself. The U01 heading is built in S3.2. | U01 (S3.2) |
+| home / U01 | 홈 | Home | الرئيسية | The menu label and page title of U01. Not "Overview"; the cost overview moves to S04 in S3.3. | U01 |
+| reconciliation / S06 | 대사 | Reconciliation | المطابقة | Comparing source, sales and ERP totals and confirming inputs. One term: "input review" and "input publication" are no longer user labels. Not financial approval. | S06 menu and title; actions items and blockers |
+| margin | 마진 | Margin | الهامش | Approved charge minus cost on the same cost basis, as amount and percentage of charge. Resale only; never a relabelled chargeback remainder, never across currencies without a recorded conversion. | U01, B08, O04 (later steps) |
+| billing-coverage-ledger / B10 | 청구 적용 원장 | Billing coverage ledger | سجل تغطية الفوترة | Applied coverage traced through charge lines and submissions. Replaces "Charge application ledger". Not an accounting ledger or ERP book. | B10 (TW rename proposal) |
+| handoff-and-delivery / I02 | 인계·전달 | Handoff and delivery | التسليم والإرسال | Handing approved documents to ERP files and recipients. Replaces "ERP submissions and synchronization" as the user label. Not real ERP posting or message sending. | I02 (TW rename proposal); I03 File handoff, I04 Delivery packages |
+| credits-and-inquiries / B11 | 크레딧·문의 | Credits and inquiries | الأرصدة الدائنة والاستفسارات | Balances, credits and customer inquiry cases on one screen with one menu entry. "Billing inquiries" is no longer a second menu entry; `view=cases` still opens the inquiries tab. | B11 |
+| all-actions-needed / U04 | 처리 필요 항목 전체 | All actions needed | جميع الإجراءات المطلوبة | The full list behind the home page's "Actions needed". Replaces "Billing findings" and "Items requiring attention". | U04 |
+| customers / O04 | 고객 | Customers | العملاء | The customer hub: accounts, contract, pricing, charges, approvals, invoices and inquiries of one customer. MSP-mode label; "Departments" and "Group companies" are S5.3 drafts. | O04 (interim until S5.2) |
+| organization-structure / O01 | 조직 구조 | Organization structure | الهيكل التنظيمي | The organization tree and its accounts and groups. Not the customer list. | O01 |
+| pricing-rules / B04 | 요금 규칙 | Pricing rules | قواعد التسعير | Selling-price rules applied to cost. Same concept as sales-pricing-policy above; the shorter label is the menu and title. | B04 |
+| cost-explorer / S04 | 비용 탐색 | Cost explorer | مستكشف التكاليف | Collected and normalized cost and usage rows. Not customer charges. | S04 |
+| not-yet-available | (아직 사용할 수 없음) | (not yet available) | (غير متاح بعد) | Muted suffix on a menu entry or tab whose data path is built in a later step of HYB-492. Not a permission refusal; never shown instead of one. | Interim panel (design section 4.7) |
+| interim-panel | 이 빌드에서는 아직 사용할 수 없습니다. | Not available in this build yet. | غير متاح في هذا الإصدار بعد. | The shared panel for an unbuilt path: "This page will {purpose}. Meanwhile: {link}." It replaces any 403, 404 or 501 caused by an unbuilt path. Step IDs are never shown to the user. | Every registered interim screen and tab |
+| data-source-badge | 데모 데이터 / 서비스 데이터 / 시안 데이터 | Demo data / Service data / Preview data | بيانات تجريبية / بيانات الخدمة / بيانات المعاينة | One header badge per session, the same on every screen: demo server, signed-in service without demo, or signed-out preview. Per-screen detail sits under "About this data". Replaces the alternating "Sample data" / "Not connected". | Header (all screens) |
+
+Recorded conflicts, not resolved here:
+
+- B01: the design table proposes "Infrastructure cost pools"; the earlier TW decision (infrastructure-composition above, prompted by the owner's question about 원가 풀) keeps "Infrastructure cost composition" / 인프라 원가 구성. S2.5 keeps the reviewed term until TW decides.
+- B03 is shortened to "Allocation" / 배분 per the design; allocation-policy above keeps "Allocation policies" for the policy object.
+- Arabic "عمليات الفوترة" for bill runs may read as "billing operations"; "دورات الفوترة" means billing cycle (a period). Native review must choose.

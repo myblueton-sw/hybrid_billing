@@ -7,27 +7,28 @@ import { countedSteps, demoActionAvailable, demoLoadCall, demoLoadPollMs, type D
 
 type Fetch = typeof fetch;
 
-export function demoStatusText(l: Locale, view: DemoLoadView | null, unreachable: boolean): string {
+export function demoStatusText(l: Locale, view: DemoLoadView | null, unreachable: boolean, loaded = false): string {
   if (unreachable) return c.demoUnreachable(l);
   if (!view) return "";
   if (view.state === "running") return c.demoRunning(l, countedSteps(view));
-  if (view.state === "done") return c.demoDone(l);
+  if (view.state === "done") return loaded ? c.demoLoaded(l) : c.demoDone(l);
   if (view.state === "failed") return c.demoFailed(l);
   return "";
 }
 
-export function DemoDataView({ l, view, unreachable, busy, onStart, onReload }: {
-  l: Locale; view: DemoLoadView | null; unreachable: boolean; busy: boolean; onStart: () => void; onReload: () => void;
+export function DemoDataView({ l, view, unreachable, busy, loaded = false, onStart, onReload }: {
+  l: Locale; view: DemoLoadView | null; unreachable: boolean; busy: boolean; loaded?: boolean; onStart: () => void; onReload: () => void;
 }) {
   const state = view?.state ?? "idle";
   const finished = state === "done" || state === "failed";
+  const collapsed = loaded && state === "done" && !unreachable;
   return (
-    <div className="header-demo">
-      <button type="button" className="header-control header-demo-start" disabled={busy || state === "running" || state === "done"} aria-describedby="header-demo-status" onClick={onStart}>
+    <div className={collapsed ? "header-demo header-demo-loaded" : "header-demo"}>
+      {!collapsed && <button type="button" className="header-control header-demo-start" disabled={busy || state === "running" || state === "done"} aria-describedby="header-demo-status" onClick={onStart}>
         {c.demoGenerate(l)}
-      </button>
-      <p className="header-demo-status" id="header-demo-status" role="status">{demoStatusText(l, view, unreachable)}</p>
-      {state === "done" && <button type="button" className="header-control header-demo-reload" onClick={onReload}>{c.demoReload(l)}</button>}
+      </button>}
+      <p className="header-demo-status" id="header-demo-status" role="status">{demoStatusText(l, view, unreachable, collapsed)}</p>
+      {state === "done" && !collapsed && <button type="button" className="header-control header-demo-reload" onClick={onReload}>{c.demoReload(l)}</button>}
       {finished && view && view.steps.length > 0 && (
         <details className="header-demo-steps">
           <summary>{c.demoSteps(l)}</summary>
@@ -40,8 +41,9 @@ export function DemoDataView({ l, view, unreachable, busy, onStart, onReload }: 
   );
 }
 
-export default function DemoData({ l, session, f }: { l: Locale; session: Session; f?: Fetch }) {
+export default function DemoData({ l, session, f, onDemoServer }: { l: Locale; session: Session; f?: Fetch; onDemoServer?: (demo: boolean) => void }) {
   const [available, setAvailable] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [view, setView] = useState<DemoLoadView | null>(null);
   const [unreachable, setUnreachable] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -50,10 +52,13 @@ export default function DemoData({ l, session, f }: { l: Locale; session: Sessio
   useEffect(() => {
     live.current = true;
     void loadDemoSignIn(f).then(async (demo) => {
-      if (!live.current || !demo || demo.workspace !== session.workspace) return;
+      const matches = !!demo && demo.workspace === session.workspace;
+      if (live.current) onDemoServer?.(matches);
+      if (!live.current || !demo || !matches) return;
       const first = await demoLoadCall("GET", session.csrf, f);
       if (!live.current || !demoActionAvailable(demo, session.workspace, first)) return;
       setAvailable(true);
+      setLoaded(first.kind === "view" && first.view.state === "done");
       apply(first);
     });
     return () => { live.current = false; };
@@ -81,5 +86,5 @@ export default function DemoData({ l, session, f }: { l: Locale; session: Sessio
       apply(a);
     });
   };
-  return <DemoDataView l={l} view={view} unreachable={unreachable} busy={busy} onStart={start} onReload={() => location.reload()} />;
+  return <DemoDataView l={l} view={view} unreachable={unreachable} busy={busy} loaded={loaded} onStart={start} onReload={() => location.reload()} />;
 }

@@ -1,0 +1,32 @@
+.interim-panel {
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: var(--space-24);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  background: var(--surface-base);
+  box-shadow: var(--elev-1);
+  color: var(--text-body);
+}
+.interim-panel h2 {
+  margin: 0 0 var(--space-8);
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
+  font-weight: var(--weight-strong);
+}
+.interim-panel p {
+  max-inline-size: 72ch;
+  margin: 0 0 var(--space-8);
+}
+.interim-panel p:last-child {
+  margin-block-end: 0;
+}
+[lang="ko"] .interim-panel {
+  word-break: keep-all;
+}
+.interim-suffix {
+  flex: none;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-weight: var(--weight-regular);
+}

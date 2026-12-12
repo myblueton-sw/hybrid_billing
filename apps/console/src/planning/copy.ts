@@ -29,6 +29,7 @@ export const titles: Record<string, Tr> = {
     "Contracts and settlement paths",
     "العقود ومسارات التسوية",
   ],
+  O04: ["고객", "Customers", "العملاء"],
   S01: ["원천 연결", "Source connections", "اتصالات المصادر"],
   S02: ["원천 개통", "Source onboarding", "تهيئة المصادر"],
   S03: ["수집·완전성 검증", "Imports and completeness", "الاستيراد والاكتمال"],

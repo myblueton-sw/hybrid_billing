@@ -8,6 +8,7 @@ export const c = {
   demoGenerate: (l: Locale) => t(l, "Generate demo data", "데모 데이터 생성", "إنشاء بيانات العرض التجريبي"),
   demoRunning: (l: Locale, n: number) => t(l, `Generating demo data… ${n} steps done`, `데모 데이터 생성 중… ${n}단계 완료`, `جارٍ إنشاء بيانات العرض التجريبي… اكتملت ${n} من الخطوات`),
   demoDone: (l: Locale) => t(l, "Demo data is ready. Reload the screen to see it.", "데모 데이터가 준비되었습니다. 화면을 다시 불러오면 보입니다.", "بيانات العرض التجريبي جاهزة. أعد تحميل الشاشة لعرضها."),
+  demoLoaded: (l: Locale) => t(l, "Demo data is loaded.", "데모 데이터가 로드되어 있습니다.", "تم تحميل بيانات العرض التجريبي."),
   demoFailed: (l: Locale) => t(l, "Demo data could not be generated. See the steps, then try again.", "데모 데이터를 생성하지 못했습니다. 단계를 확인한 뒤 다시 시도하세요.", "تعذّر إنشاء بيانات العرض التجريبي. راجع الخطوات ثم أعد المحاولة."),
   demoUnreachable: (l: Locale) => t(l, "The demo data service did not answer. Try again.", "데모 데이터 서비스가 응답하지 않았습니다. 다시 시도하세요.", "لم تستجب خدمة بيانات العرض التجريبي. أعد المحاولة."),
   demoSteps: (l: Locale) => t(l, "Steps", "단계", "الخطوات"),

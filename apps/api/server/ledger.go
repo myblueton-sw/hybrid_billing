@@ -120,6 +120,9 @@ func (s *Server) Close() error {
 	if s.claims != nil {
 		errs = append(errs, s.claims.journal.Close())
 	}
+	if s.closing != nil {
+		errs = append(errs, s.closing.journal.Close())
+	}
 	if s.energyUse != nil {
 		errs = append(errs, s.energyUse.journal.Close())
 	}

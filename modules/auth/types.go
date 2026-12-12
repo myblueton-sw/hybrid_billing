@@ -161,6 +161,13 @@ func ClaimRights() []Action {
 	return []Action{AuthorClaimRoutes, ApproveClaimChanges, OperateClaims, ViewClaims}
 }
 
+const (
+	OperateClosing Action = "operate_closing"
+	ApproveClosing Action = "approve_closing"
+)
+
+func ClosingRights() []Action { return []Action{OperateClosing, ApproveClosing} }
+
 const InstallationKind = "installation"
 
 var actions = map[Action]struct{}{
@@ -193,6 +200,7 @@ var actions = map[Action]struct{}{
 	AuthorFormulas: {}, RunFormulaImpact: {}, ApproveFormulaChanges: {}, ActivateFormulas: {},
 	MaintainFXRates: {}, ApproveFXRates: {}, AuthorFXPolicies: {}, ApproveFXChanges: {}, ActivateFX: {},
 	AuthorClaimRoutes: {}, ApproveClaimChanges: {}, OperateClaims: {}, ViewClaims: {},
+	OperateClosing: {}, ApproveClosing: {},
 }
 
 func fieldAction(action Action) bool {
@@ -220,7 +228,7 @@ func InstallationAction(action Action) bool {
 		OperateContractLifecycle, RecordContractEvidence, ApproveContractChanges, ApproveVMHistoryChanges, RecordVMBilling,
 		AuthorFormulas, RunFormulaImpact, ApproveFormulaChanges, ActivateFormulas,
 		MaintainFXRates, ApproveFXRates, AuthorFXPolicies, ApproveFXChanges, ActivateFX,
-		AuthorClaimRoutes, ApproveClaimChanges, OperateClaims, ViewClaims:
+		AuthorClaimRoutes, ApproveClaimChanges, OperateClaims, ViewClaims, OperateClosing, ApproveClosing:
 		return true
 	}
 	return false

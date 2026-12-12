@@ -42,6 +42,11 @@ func (s *Server) Document() ([]byte, error) {
 	if item, ok := doc["paths"].(map[string]any)["/commands/financial_charge.request"].(map[string]any); ok {
 		item["post"].(map[string]any)["x-correction"] = financialCorrectionDocument()
 	}
+	for command, rule := range closingSeparation {
+		if item, ok := doc["paths"].(map[string]any)["/commands/"+command].(map[string]any); ok {
+			item["post"].(map[string]any)["x-separation"] = rule
+		}
+	}
 	if item, ok := doc["paths"].(map[string]any)["/commands/"+claimsCommand+claimsReversalCancel].(map[string]any); ok {
 		item["post"].(map[string]any)["x-authorization"] = claimsCancelRule
 	}

@@ -162,6 +162,7 @@ type Server struct {
 	formula          *formulaHost
 	pricing          *pricingHost
 	claims           *claimsHost
+	closing          *closingHost
 	contracts        *contractStore
 	lifecycleLimits  contracts.Limits
 	installer        *installer.Registry

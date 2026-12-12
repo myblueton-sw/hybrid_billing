@@ -1,6 +1,7 @@
 package closing
 
 import (
+	"sort"
 	"sync"
 	"time"
 )
@@ -269,8 +270,77 @@ func (r *Registry) ApproveCalendar(workspace, id string, revision int, actor Act
 	if actor.ID == c.view.Proposer {
 		return CalendarView{}, refuse(RefusalSelfApproval)
 	}
-	c.view.State, c.view.Approver = StateActive, actor.ID
+	c.view.State, c.view.Approver, c.view.Approval = StateActive, actor.ID, ApprovalSecondPerson
 	return viewCalendar(c), nil
+}
+
+func (r *Registry) SelfApproveCalendar(workspace, id string, revision int, actor Actor) (CalendarView, error) {
+	r.enter()
+	defer r.leave()
+	if !validID(workspace) || !validID(id) || revision < 1 || !actor.valid() {
+		return CalendarView{}, ErrInvalid
+	}
+	if err := actor.human(); err != nil {
+		return CalendarView{}, err
+	}
+	s := r.workspaces[workspace]
+	if s == nil || revision > len(s.calendars[id]) {
+		return CalendarView{}, ErrNotFound
+	}
+	c := s.calendars[id][revision-1]
+	if c.view.State == StateActive {
+		if actor.is(c.view.Approver) && c.view.Approval == ApprovalPolicyOff {
+			return viewCalendar(c), nil
+		}
+		return CalendarView{}, ErrConflict
+	}
+	if actor.ID != c.view.Proposer {
+		return CalendarView{}, refuse(RefusalNotRequester)
+	}
+	c.view.State, c.view.Approver, c.view.Approval = StateActive, actor.ID, ApprovalPolicyOff
+	return viewCalendar(c), nil
+}
+
+func (r *Registry) Calendars(workspace string) ([]CalendarView, error) {
+	r.enter()
+	defer r.leave()
+	if !validID(workspace) {
+		return nil, ErrInvalid
+	}
+	s := r.workspaces[workspace]
+	if s == nil {
+		return nil, nil
+	}
+	ids := make([]string, 0, len(s.calendars))
+	for id := range s.calendars {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	var out []CalendarView
+	for _, id := range ids {
+		for _, c := range s.calendars[id] {
+			out = append(out, viewCalendar(c))
+		}
+	}
+	return out, nil
+}
+
+func (r *Registry) Cycles(workspace string) ([]string, error) {
+	r.enter()
+	defer r.leave()
+	if !validID(workspace) {
+		return nil, ErrInvalid
+	}
+	s := r.workspaces[workspace]
+	if s == nil {
+		return nil, nil
+	}
+	ids := make([]string, 0, len(s.cycles))
+	for id := range s.cycles {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	return ids, nil
 }
 
 var stageOrder = map[string]int{StageCollect: 1, StageValidate: 2, StageApprove: 3, StageIssue: 4, StageDeliver: 5, StageSettle: 6}

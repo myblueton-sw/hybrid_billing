@@ -226,3 +226,10 @@ const (
 )
 
 func ClaimRights() []Action { return auth.ClaimRights() }
+
+const (
+	OperateClosing = auth.OperateClosing
+	ApproveClosing = auth.ApproveClosing
+)
+
+func ClosingRights() []Action { return auth.ClosingRights() }

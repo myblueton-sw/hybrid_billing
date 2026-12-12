@@ -212,13 +212,13 @@ func TestBillRunReadMarksAnApprovalThatIsNoLongerCurrent(t *testing.T) {
 	closingCycle(t, f, period, contract)
 	billRunWant(t, "approved", f, period, billRunApproved, map[string]string{contract: billRunApproved})
 	f.s.pricing.failed = true
-	_, rows := billRunWant(t, "an approval whose evidence check fails", f, period, billRunCalculated, map[string]string{contract: billRunCalculated})
-	f.s.pricing.failed = false
-	if billRunBlockers(rows[contract]) != "["+blockerApprovalStale+"]" {
-		t.Fatalf("failed evidence check %v", rows[contract])
+	for _, path := range []string{"", "/" + period} {
+		f.code(t, "a pricing outage "+path, billRunGet(f, f.as(AdminLogin), path), 503, string(commands.DependencyUnavailable))
 	}
+	f.s.pricing.failed = false
+	billRunWant(t, "after the outage", f, period, billRunApproved, map[string]string{contract: billRunApproved})
 	subjectPolicy(t, f, "subject-policy-3", "3", "attribution,input,mapping,result,rule")
-	_, rows = billRunWant(t, "a new financial policy revision", f, period, billRunCalculated, map[string]string{contract: billRunCalculated})
+	_, rows := billRunWant(t, "a new financial policy revision", f, period, billRunCalculated, map[string]string{contract: billRunCalculated})
 	candidate := readObject(t, rows[contract]["candidates"].([]any)[0])
 	if billRunBlockers(rows[contract]) != "["+blockerApprovalStale+"]" || candidate["approval_state"] != billRunApprovalNone || candidate["approval"] != nil {
 		t.Fatalf("stale approval %v", rows[contract])

@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 )
 
 func billRunRowOf(kind string) billRunFacts {
@@ -340,5 +342,14 @@ func TestBillRunMarginPercentRoundsHalfEvenToTwoDecimals(t *testing.T) {
 	_, margins, err := billRunFigures([]billRunFigure{{currency: "USD", basis: "billed", charge: "0", cost: "1", costable: true}, {currency: "EUR", basis: "billed", charge: "10"}})
 	if err != nil || margins[0].Percent != "" || margins[0].Absent == "" || margins[1].Percent != "" || margins[1].Margin != "-1" {
 		t.Fatalf("absent percentages %+v %v", margins, err)
+	}
+}
+
+func TestBillRunEvidenceFailuresSplitStaleFromUnavailable(t *testing.T) {
+	for code, stale := range map[commands.Code]bool{commands.EvidenceStale: true, commands.PrerequisiteFailed: true, commands.DependencyUnavailable: false, commands.AuthorityUnavailable: false, commands.UnsupportedCapability: false} {
+		got, err := billRunEvidenceStale(commands.Fail(code))
+		if got != stale || (err == nil) != stale {
+			t.Errorf("%s: stale %v, %v", code, got, err)
+		}
 	}
 }

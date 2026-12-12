@@ -38,7 +38,7 @@ func billRunReadPaths() map[string]any {
 			"404": readCodes(readError(commands.UnsupportedCommand), string(commands.UnsupportedCommand)),
 			"422": readCodes(readError(commands.InvalidRequest), string(commands.InvalidRequest)),
 			"503": readCodes(readError(commands.DependencyUnavailable), string(commands.DependencyUnavailable), string(commands.AuthorityUnavailable))}
-		responses["503"].(map[string]any)["description"] = "dependency_unavailable while the closing journal is absent or has failed, or a candidate or approval cannot be read; authority_unavailable"
+		responses["503"].(map[string]any)["description"] = "dependency_unavailable while the closing journal is absent or has failed, or a candidate, an approval or its evidence cannot be read (for example the pricing journal has failed); an outage is never shown as approval_stale; authority_unavailable"
 		return map[string]any{"get": map[string]any{"operationId": operation, "x-admission": rights, "x-admission-rule": "any one of the listed installation rights in the session's workspace", "x-kind": gate.InstallationKind,
 			"parameters": params, "x-session": true, "x-csrf": true, "x-query": "after at most once and not empty; any other parameter is 422 invalid_request", "x-detail-bounds": bounds,
 			"x-scope":       "the session's workspace only; another workspace's period, a missing period and a malformed period answer the same 404 body as the closing cycle read, which differs only in request_id",

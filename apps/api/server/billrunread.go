@@ -106,9 +106,22 @@ func billRunPrior(period string) string {
 	return at.AddDate(0, -1, 0).Format("2006-01")
 }
 
-func (s *Server) candidateApproval(workspace string, ref closingCandidateRef) (billRunApprovalFact, string) {
+var errBillRunUnavailable = errors.New("an approval or its evidence cannot be read")
+
+func billRunEvidenceStale(err error) (bool, error) {
+	var failure *commands.Failure
+	if errors.As(err, &failure) {
+		switch failure.Code {
+		case commands.DependencyUnavailable, commands.AuthorityUnavailable, commands.UnsupportedCapability:
+			return false, errBillRunUnavailable
+		}
+	}
+	return true, nil
+}
+
+func (s *Server) candidateApproval(workspace string, ref closingCandidateRef) (billRunApprovalFact, string, error) {
 	if covered, ok := s.coveringApproval(workspace, ref); ok {
-		return billRunApprovalFact{state: billRunApprovalApproved}, covered.Approval
+		return billRunApprovalFact{state: billRunApprovalApproved}, covered.Approval, nil
 	}
 	ids := []string{}
 	for id, b := range s.financialCharges {
@@ -119,9 +132,9 @@ func (s *Server) candidateApproval(workspace string, ref closingCandidateRef) (b
 	sort.Strings(ids)
 	fact, pending := billRunApprovalFact{state: billRunApprovalNone}, ""
 	for _, id := range ids {
-		v, _, err := s.financialChargeRecord(workspace, id)
+		v, b, err := s.financialChargeRecord(workspace, id)
 		if err != nil {
-			continue
+			return billRunApprovalFact{}, "", errBillRunUnavailable
 		}
 		switch v.State {
 		case approvals.StatePending:
@@ -131,7 +144,12 @@ func (s *Server) candidateApproval(workspace string, ref closingCandidateRef) (b
 		case approvals.StateRejected:
 			fact.rejected = true
 		case approvals.StateApproved:
-			fact.stale = true
+			_, err := s.checkFinancialChargeEvidence(workspace, id, b)
+			stale, err := billRunEvidenceStale(err)
+			if err != nil {
+				return billRunApprovalFact{}, "", err
+			}
+			fact.stale = fact.stale || stale
 		case approvals.StateSuperseded:
 			fact.stale = fact.stale || !v.ApprovedAt.IsZero()
 		}
@@ -139,7 +157,7 @@ func (s *Server) candidateApproval(workspace string, ref closingCandidateRef) (b
 	if pending != "" {
 		fact.state = billRunApprovalPending
 	}
-	return fact, pending
+	return fact, pending, nil
 }
 
 func billRunChangedAfterClose(c *billRunClose, target string, current []closingCandidateRef) bool {
@@ -247,7 +265,10 @@ func (s *Server) billRunRow(workspace string, cycle closing.CycleView, target st
 	row.Profile, facts.stale = profile, len(stale) > 0
 	figures, pending := []billRunFigure{}, 0
 	for _, ref := range current {
-		fact, approval := s.candidateApproval(workspace, ref)
+		fact, approval, err := s.candidateApproval(workspace, ref)
+		if err != nil {
+			return billRunRowRead{}, nil, 0, err
+		}
 		facts.current = append(facts.current, fact)
 		if fact.state == billRunApprovalPending {
 			pending++

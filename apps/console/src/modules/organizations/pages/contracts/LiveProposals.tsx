@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
-import { AdminError, attempt, type CommandId, type OrgParty } from "../../../../service/admin";
+import { AdminError, attempt, type CommandId, type OrgParty, type OrgProfile } from "../../../../service/admin";
 import type { ContractProposal } from "../../../../service/contracts";
 import { c as sc, retryPhrase } from "../../../../service/copy";
 import { StatusWord } from "../../../../shared/state-view/StatusWord";
@@ -13,8 +13,10 @@ import {
   decisionCommand, decisionsFor, eligibilityDiff, outOfDate, pendingProposals, proposalSequence, shortDigest, unreadableProposals, waitingOnViewer, type Decision, type ProposalKind,
 } from "./proposal-model";
 import { Button } from "../../../../shared/controls/Button";
+import { ks } from "./start-copy";
+import { partiesCheck, profileOf } from "./start-model";
 
-export function Proposals(shared: Shared & { parties: OrgParty[] }) {
+export function Proposals(shared: Shared & { parties: OrgParty[]; profiles?: OrgProfile[]; target?: string }) {
   const { l, detail } = shared;
   const list = pendingProposals(detail);
   const unreadable = unreadableProposals(detail);
@@ -80,6 +82,21 @@ function Facts({ l, p, parties }: { l: Locale; p: ContractProposal; parties: Org
   );
 }
 
+function StartParties({ l, p, parties, profiles }: { l: Locale; p: ContractProposal; parties: OrgParty[]; profiles: OrgProfile[] }) {
+  const profile = profileOf(profiles, p.start?.profile ?? "");
+  const check = partiesCheck(profile, p.terms.customer, p.terms.seller);
+  const named = (id: string) => nameOf(id, parties);
+  return (
+    <div className="o03-start-check">
+      <p className="live-meta">{ks.profileFact(l)}: <bdi>{profile?.name || p.start?.profile}</bdi>{profile && <> · {ks.buyerIssuer(l, named(profile.buyer), named(profile.issuer))}</>}</p>
+      <p className={check === "match" ? "live-note" : "live-note-rule"}>
+        {check !== "match" && <StatusWord l={l} kind="blocked" />}
+        {check === "match" ? ks.match(l, named(p.terms.customer), named(p.terms.seller)) : ks.mismatch(l, check, named(profile?.buyer ?? ""), named(profile?.issuer ?? ""))}
+      </p>
+    </div>
+  );
+}
+
 function Eligibility({ l, p }: { l: Locale; p: ContractProposal }) {
   if (p.kind !== "terms" && p.kind !== "change" && p.kind !== "start") return null;
   const diff = eligibilityDiff(p);
@@ -112,7 +129,7 @@ function Eligibility({ l, p }: { l: Locale; p: ContractProposal }) {
   );
 }
 
-function ProposalItem({ p, ...shared }: Shared & { p: ContractProposal; parties: OrgParty[] }) {
+function ProposalItem({ p, profiles, ...shared }: Shared & { p: ContractProposal; parties: OrgParty[]; profiles?: OrgProfile[]; target?: string }) {
   const { l } = shared;
   const [open, setOpen] = useState<Decision | null>(null);
   const toggles = useRef<Partial<Record<Decision, HTMLButtonElement | null>>>({});
@@ -130,6 +147,7 @@ function ProposalItem({ p, ...shared }: Shared & { p: ContractProposal; parties:
       {behind && <p className="live-note-rule"><StatusWord l={l} kind="blocked" />{kp.outOfDate(l, p.viewer_may_withdraw)}</p>}
       <p>{kp.by(l, actorText(p.proposer_login, p.proposer) || k.notRecorded(l))} {role(l, p)}</p>
       <Facts l={l} p={p} parties={shared.parties} />
+      {p.kind === "start" && p.start && profiles && <StartParties l={l} p={p} parties={shared.parties} profiles={profiles} />}
       <Eligibility l={l} p={p} />
       <div className="o03-fingerprint">
         <p>{kp.fingerprint(l)}: {ltr(shortDigest(p.digest))} — {kp.fingerprintHint(l)}</p>
@@ -153,7 +171,7 @@ function ProposalItem({ p, ...shared }: Shared & { p: ContractProposal; parties:
   );
 }
 
-function DecisionForm({ p, decision, onClose, ...shared }: Shared & { p: ContractProposal; decision: Decision; onClose: (done: boolean) => void }) {
+function DecisionForm({ p, decision, onClose, target, ...shared }: Shared & { p: ContractProposal; decision: Decision; target?: string; onClose: (done: boolean) => void }) {
   const { l, detail, api, onDone, onReload, onDenied, onSignedOut } = shared;
   const contract = detail.contract.id;
   const command = decisionCommand(p.kind as ProposalKind, decision);
@@ -176,7 +194,7 @@ function DecisionForm({ p, decision, onClose, ...shared }: Shared & { p: Contrac
     setMessage(null);
     const tried = pendingFor(command, contract, { ...body, rationale }, detail.revision, attempt);
     try {
-      const out = await api.command(command as CommandId, contract, tried.expected, rationale, body, { request: tried.request, key: tried.key });
+      const out = await api.command(command as CommandId, target ?? contract, tried.expected, rationale, body, { request: tried.request, key: tried.key });
       settle(command, contract, "ok");
       const closed = out.fields.proposal === "closed" || out.fields.state === "closed";
       onDone(closed ? kp.closed(l) : decision === "approve" ? kp.approved(l, p.kind) : kp.withdrawn(l));

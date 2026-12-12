@@ -12,8 +12,9 @@ else nodeModule.register("data:text/javascript," + encodeURIComponent(`export as
 const { ActivityBody, CoverageBody, DiffBody, EntryDetail, FilterBar, filtersOf } = await import("./Screen");
 
 const none: Filters = { group: "", actor: "", from: "", to: "" };
+const tok = (n: number) => ("tok" + String(n).padStart(3, "0")).padEnd(22, "A");
 const entry = (over: Record<string, unknown> = {}) => ({
-  sequence: 12,
+  id: tok(12),
   at: "2026-12-12T09:30:05Z",
   actor: "sample-admin",
   actor_name: "admin@example.invalid",
@@ -31,13 +32,12 @@ const body = (over: Record<string, unknown> = {}) => ({
   read_only: true,
   now: "2026-12-12T10:00:00Z",
   retention_hours: 8,
-  retained_from: "2026-12-12T09:00:00Z",
   entries: [
     entry(),
-    entry({ sequence: 11, actor: "gone-user", actor_name: "", command: "fx.policy_record", group: "other", target: "", target_name: "", outcome: "permission_denied" }),
-    entry({ sequence: 10, command: "pricing_policy.capture", group: "pricing", target: "policy-7", target_name: "", outcome: "weird_code", replay: true }),
+    entry({ id: tok(11), actor: "gone-user", actor_name: "", command: "fx.policy_record", group: "other", target: "", target_name: "", outcome: "permission_denied" }),
+    entry({ id: tok(10), command: "pricing_policy.capture", group: "pricing", target: "intake", target_name: "", outcome: "weird_code", replay: true }),
   ],
-  next: "10",
+  next: tok(10),
   scan_stopped: false,
   scan_budget: 5000,
   actors: [{ id: "sample-admin", name: "admin@example.invalid" }, { id: "sample-admin-2", name: "admin2@example.invalid" }],
@@ -62,7 +62,8 @@ test("the read contract is parsed strictly and a malformed body is refused", () 
   assert.equal(page.retentionHours, 8);
   for (const bad of [
     body({ entries: [entry({ group: "billing" })] }),
-    body({ entries: [entry({ sequence: 0 })] }),
+    body({ entries: [entry({ id: "12" })] }),
+    body({ entries: [entry({ sequence: 12, id: undefined })] }),
     body({ entries: [entry({ actor: "bad id" })] }),
     body({ entries: [entry({ at: "yesterday" })] }),
     body({ next: "x" }),
@@ -74,7 +75,8 @@ test("the read contract is parsed strictly and a malformed body is refused", () 
 
 test("filters become a bounded query; local dates become instants and a bad period sends no period", () => {
   assert.equal(historyPath(none), "/history");
-  assert.equal(historyPath({ ...none, group: "pricing", actor: "sample-admin" }, "40", 1), "/history?group=pricing&actor=sample-admin&before=40&limit=1");
+  assert.equal(historyPath({ ...none, group: "pricing", actor: "sample-admin" }, tok(40), 1), `/history?group=pricing&actor=sample-admin&before=${tok(40)}&limit=1`);
+  assert.equal(historyPath(none, "40"), "/history");
   assert.equal(historyPath({ ...none, group: "everything", actor: "bad id" }), "/history");
   const from = localDayStart("2026-12-01"), to = localDayEnd("2026-12-31");
   assert.match(from, /^2026-1[12]-\d\dT\d\d:\d\d:\d\dZ$/);
@@ -88,11 +90,11 @@ test("filters become a bounded query; local dates become instants and a bad peri
 
 test("refusals keep their meaning and a single entry is read with before and limit", async () => {
   const seen: string[] = [];
-  const ok = { read: async (p: string) => (seen.push(p), body({ entries: [entry({ sequence: 12 })], next: "12" })) };
-  const one = await loadEntry(ok, 12);
-  assert.equal(one.entry?.sequence, 12);
-  assert.equal(seen[0], "/history?before=13&limit=1");
-  assert.equal((await loadEntry({ read: async () => body({ entries: [entry({ sequence: 9 })] }) }, 12)).entry, undefined);
+  const ok = { read: async (p: string) => (seen.push(p), body({ entries: [entry()], next: "" })) };
+  const one = await loadEntry(ok, tok(12));
+  assert.equal(one.entry?.id, tok(12));
+  assert.equal(seen[0], `/history?entry=${tok(12)}`);
+  assert.equal((await loadEntry({ read: async () => body({ entries: [] }) }, tok(12))).entry, undefined);
   await assert.rejects(loadPage({ read: async () => Promise.reject({ failure: "denied", code: "permission_denied" }) }, none), (e) => e instanceof ReadRefused && e.failure === "denied");
   await assert.rejects(loadPage({ read: async () => Promise.reject({ failure: "unauthenticated", code: "unauthenticated" }) }, none), (e) => e instanceof ReadRefused && e.failure === "unauthenticated");
   await assert.rejects(loadPage({ read: async () => Promise.reject({ code: "dependency_unavailable" }) }, none), (e) => !(e instanceof ReadRefused) && (e as { code: string }).code === "dependency_unavailable");
@@ -107,7 +109,7 @@ test("rows lead with names, show refusals in words, keep unknown codes visible a
     assert.ok(text.includes(outcomeLabel(l, "permission_denied")), l);
     assert.ok(text.includes("weird_code"), l);
     assert.ok(text.includes("fx.policy_record") && text.includes(groupLabel(l, "other")), l);
-    assert.match(html, /href="#\/history\?view=detail&amp;hist-entry=12"/);
+    assert.ok(html.includes(`href="#/history?view=detail&amp;hist-entry=${tok(12)}"`), l);
     assert.match(html, /<time dateTime="2026-12-12T09:30:05Z"/);
   }
   const en = visible(renderToStaticMarkup(<ActivityBody l="en" data={loaded()} filters={none} utc={true} params={new URLSearchParams()} onChange={() => undefined} onOlder={() => undefined} />));
@@ -117,6 +119,7 @@ test("rows lead with names, show refusals in words, keep unknown codes visible a
   assert.match(en, /Workspace-wide/);
   assert.match(en, /Repeated request/);
   assert.match(en, /Show older/);
+  assert.ok(en.indexOf("Source files") < en.indexOf("intake"));
 });
 
 test("empty, filtered and stopped states are stated, never shown as zero", () => {
@@ -128,9 +131,9 @@ test("empty, filtered and stopped states are stated, never shown as zero", () =>
   const filtered = visible(renderToStaticMarkup(<ActivityBody l="en" data={empty} filters={{ ...none, group: "charge" }} utc={false} params={new URLSearchParams()} onChange={() => undefined} onOlder={() => undefined} />));
   assert.match(filtered, /No kept command matches these filters/);
   assert.match(filtered, /Clear filters/);
-  const stopped = loaded(body({ entries: [], next: "700", scan_stopped: true }));
+  const stopped = loaded(body({ entries: [], next: tok(700), scan_stopped: true }));
   const s = visible(renderToStaticMarkup(<ActivityBody l="en" data={stopped} filters={none} utc={false} params={new URLSearchParams()} onChange={() => undefined} onOlder={() => undefined} />));
-  assert.match(s, /stopped after checking 5,000 kept commands/);
+  assert.match(s, /stopped after checking 5,000 of this workspace/);
   assert.match(s, /Continue searching/);
 });
 
@@ -154,7 +157,7 @@ test("detail, before-and-after and coverage tabs carry real content in every lan
     const cover = visible(renderToStaticMarkup(<CoverageBody l={l} page={page} />));
     assert.ok(cover.includes("8"), l);
   }
-  const en = visible(renderToStaticMarkup(<CoverageBody l="en" page={pageOf(body({ retained_from: "" }))} />));
-  assert.match(en, /None kept yet/);
+  const en = visible(renderToStaticMarkup(<CoverageBody l="en" page={page} />));
+  assert.match(en, /refused before the command ran are not listed/);
   assert.match(en, /cleared on restart/);
 });

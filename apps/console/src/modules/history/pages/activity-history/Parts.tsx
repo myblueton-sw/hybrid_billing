@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import { DataTable, type Column } from "../../../../shared/table/DataTable";
 import { type Entry, type HistoryPage } from "./api";
-import { actionLabel, c, groupLabel, outcomeLabel } from "./copy";
+import { actionLabel, c, collectionLabel, groupLabel, outcomeLabel } from "./copy";
 
 const tags: Record<Locale, string> = { en: "en-US", ko: "ko-KR", ar: "ar-u-nu-latn" };
 
@@ -52,7 +52,7 @@ export function Action({ l, entry, href }: { l: Locale; entry: Entry; href?: str
 
 export function ObjectCell({ l, entry }: { l: Locale; entry: Entry }) {
   if (!entry.target) return <span className="r02-muted">{c.noObject(l)}</span>;
-  return <Named name={entry.targetName} id={entry.target} />;
+  return <Named name={entry.targetName || collectionLabel(l, entry.target)} id={entry.target} />;
 }
 
 export function Result({ l, entry }: { l: Locale; entry: Entry }) {
@@ -89,13 +89,11 @@ export function ActivityTable({ l, entries, utc, more, detailHref }: { l: Locale
     { key: "object", header: c.object(l), label: c.object(l), col: "r02-col-object", cell: (e) => <ObjectCell l={l} entry={e} /> },
     { key: "result", header: c.result(l), label: c.result(l), cell: (e) => <Result l={l} entry={e} /> },
   ];
-  return <DataTable id="r02-activity" l={l} label={c.tableLabel(l)} columns={columns} rows={entries} rowKey={(e) => String(e.sequence)} count={{ shown: entries.length, more }} className="r02-table" />;
+  return <DataTable id="r02-activity" l={l} label={c.tableLabel(l)} columns={columns} rows={entries} rowKey={(e) => e.id} count={{ shown: entries.length, more }} className="r02-table" />;
 }
 
 export function Coverage({ l, page }: { l: Locale; page: HistoryPage }) {
   return (
-    <p className="r02-note" data-r02-coverage={page.retainedFrom ? "kept" : "none"}>
-      {page.retainedFrom ? c.coverage(l, page.retentionHours, formatTime(l, page.retainedFrom, false)) : c.coverageEmpty(l, page.retentionHours)}
-    </p>
+    <p className="r02-note" data-r02-coverage="kept">{c.coverage(l, page.retentionHours)}</p>
   );
 }

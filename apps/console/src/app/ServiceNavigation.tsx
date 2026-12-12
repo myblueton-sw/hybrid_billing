@@ -9,10 +9,16 @@ import {
   parentFor,
   navigationScreenIds,
   screenLabel,
+  contextualGroups,
   type ServiceSection,
 } from "./service-ia";
 import { interimScreen } from "./interim-panels";
 import { NotYetAvailable } from "./InterimPanel";
+
+export function entryUnavailable(id: string): boolean {
+  const children = contextualGroups.find((g) => g.parent === id)?.screens ?? [];
+  return interimScreen(id) && children.every((child) => interimScreen(child));
+}
 export default function ServiceNavigation({
   locale,
   entries,
@@ -54,8 +60,8 @@ export default function ServiceNavigation({
       }}
     >
       <span>{local(locale, screenLabel(s.id))}</span>
-      {interimScreen(s.id) && " "}
-      {interimScreen(s.id) && <NotYetAvailable l={locale} />}
+      {entryUnavailable(s.id) && " "}
+      {entryUnavailable(s.id) && <NotYetAvailable l={locale} />}
       {developer && <small>{s.id}</small>}
     </a>
   );

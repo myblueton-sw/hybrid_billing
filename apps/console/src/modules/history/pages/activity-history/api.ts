@@ -2,7 +2,7 @@ export const groups = ["contract", "pricing", "charge", "closing", "organization
 export type Group = (typeof groups)[number];
 
 export type Entry = {
-  sequence: number;
+  id: string;
   at: string;
   actor: string;
   actorName: string;
@@ -20,7 +20,6 @@ export type Person = { id: string; name: string };
 export type HistoryPage = {
   now: string;
   retentionHours: number;
-  retainedFrom: string;
   entries: Entry[];
   next: string;
   scanStopped: boolean;
@@ -49,6 +48,7 @@ const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.i
 const idPattern = /^[A-Za-z0-9._:-]{1,128}$/;
 const instant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$/;
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
+export const tokenPattern = /^[A-Za-z0-9_-]{22}$/;
 
 function need(ok: boolean, where: string) {
   if (!ok) throw new Malformed(where);
@@ -81,10 +81,10 @@ export function entryOf(raw: unknown, index: number): Entry {
   const group = str(o, "group", where);
   need((groups as readonly string[]).includes(group), `${where}.group`);
   need(typeof o.replay === "boolean", `${where}.replay`);
-  const sequence = count(o, "sequence", where);
-  need(sequence > 0, `${where}.sequence`);
+  const id = str(o, "id", where);
+  need(tokenPattern.test(id), `${where}.id`);
   return {
-    sequence,
+    id,
     at: stamp(o, "at", where, true),
     actor: ident(o, "actor", where),
     actorName: str(o, "actor_name", where),
@@ -104,11 +104,10 @@ export function pageOf(raw: unknown): HistoryPage {
   need(Array.isArray(o.entries) && Array.isArray(o.actors), "page.lists");
   need(typeof o.scan_stopped === "boolean", "page.scan_stopped");
   const next = str(o, "next", "page");
-  need(next === "" || /^[1-9]\d{0,19}$/.test(next), "page.next");
+  need(next === "" || tokenPattern.test(next), "page.next");
   return {
     now: stamp(o, "now", "page", false),
     retentionHours: count(o, "retention_hours", "page"),
-    retainedFrom: stamp(o, "retained_from", "page", true),
     entries: (o.entries as unknown[]).map(entryOf),
     next,
     scanStopped: o.scan_stopped as boolean,
@@ -149,7 +148,7 @@ export function historyPath(f: Filters, before = "", limit = 0): string {
     if (f.from) q.set("from", localDayStart(f.from));
     if (f.to) q.set("to", localDayEnd(f.to));
   }
-  if (before) q.set("before", before);
+  if (tokenPattern.test(before)) q.set("before", before);
   if (limit) q.set("limit", String(limit));
   const s = q.toString();
   return "/history" + (s ? "?" + s : "");
@@ -173,13 +172,13 @@ export async function loadPage(reader: Reader, f: Filters, before = ""): Promise
   return pageOf(raw);
 }
 
-export async function loadEntry(reader: Reader, sequence: number): Promise<{ page: HistoryPage; entry: Entry | undefined }> {
+export async function loadEntry(reader: Reader, id: string): Promise<{ page: HistoryPage; entry: Entry | undefined }> {
   let raw: unknown;
   try {
-    raw = await reader.read(historyPath({ group: "", actor: "", from: "", to: "" }, String(sequence + 1), 1));
+    raw = await reader.read("/history?" + new URLSearchParams({ entry: id }));
   } catch (e) {
     throw refusal(e);
   }
   const page = pageOf(raw);
-  return { page, entry: page.entries.find((x) => x.sequence === sequence) };
+  return { page, entry: page.entries.find((x) => x.id === id) };
 }

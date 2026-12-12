@@ -114,6 +114,20 @@ const actions: Record<string, Tr3> = {
 };
 export const actionLabel = (l: Locale, command: string) => (actions[command] ? pick(l, actions[command]) : "");
 
+export const collectionLabel = known({
+  intake: ["Source files", "원천 파일", "ملفات المصدر"],
+  normalization: ["Normalization runs", "정규화 실행", "عمليات التوحيد"],
+  organizations: ["Organization records", "조직 기록", "سجلات المؤسسات"],
+  relationships: ["Organization relationships", "조직 관계", "علاقات المؤسسات"],
+  "target-lists": ["Target lists", "대상 목록", "قوائم الأهداف"],
+  installation: ["Installation", "설치", "التثبيت"],
+  recovery: ["Recovery settings", "복구 설정", "إعدادات الاسترداد"],
+  trust: ["Sign-in rules", "로그인 규칙", "قواعد تسجيل الدخول"],
+  identity: ["Users", "사용자", "المستخدمون"],
+  access: ["Permissions", "권한", "الصلاحيات"],
+  setups: ["Source setups", "원천 설정", "إعدادات المصادر"],
+});
+
 export const outcomeLabel = known({
   completed: ["Done", "완료", "تم"],
   accepted: ["Accepted, running", "접수됨·처리 중", "مقبول، قيد التنفيذ"],
@@ -122,7 +136,6 @@ export const outcomeLabel = known({
   invalid_request: ["Refused: invalid input", "거부: 입력 오류", "مرفوض: إدخال غير صالح"],
   not_found: ["Refused: not found", "거부: 대상 없음", "مرفوض: غير موجود"],
   prerequisite_failed: ["Refused: a condition was not met", "거부: 조건 미충족", "مرفوض: شرط غير مستوفى"],
-  rate_limited: ["Refused: too many requests", "거부: 요청 과다", "مرفوض: طلبات كثيرة جدًا"],
 });
 
 export const c = {
@@ -131,17 +144,11 @@ export const c = {
     "이 작업 공간에서 누가 언제 청구 기록을 바꿨는지 볼 수 있습니다. 이 화면은 조회만 하며 아무것도 바꾸지 않습니다.",
     "يمكنك أن ترى من غيّر سجلات الفوترة في مساحة العمل هذه ومتى. هذه الصفحة للعرض فقط ولا تغيّر شيئًا.",
   ]),
-  coverage: (l: Locale, hours: number, from: string) =>
+  coverage: (l: Locale, hours: number) =>
     pick(l, [
-      `Covers commands since ${from}. Entries are kept for ${hours} hours and cleared when the service restarts; older changes stay in each record's own history.`,
-      `${from} 이후의 명령을 담습니다. 기록은 ${hours}시간 동안 보관되고 서비스를 다시 시작하면 지워집니다. 이전 변경은 각 기록의 자체 이력에 남아 있습니다.`,
-      `يشمل الأوامر منذ ${from}. تُحفظ السجلات ${hours} ساعة وتُمحى عند إعادة تشغيل الخدمة؛ وتبقى التغييرات الأقدم في سجل كل عنصر.`,
-    ]),
-  coverageEmpty: (l: Locale, hours: number) =>
-    pick(l, [
-      `No commands are kept yet. Entries are kept for ${hours} hours and cleared when the service restarts.`,
-      `아직 보관된 명령이 없습니다. 기록은 ${hours}시간 동안 보관되고 서비스를 다시 시작하면 지워집니다.`,
-      `لا توجد أوامر محفوظة بعد. تُحفظ السجلات ${hours} ساعة وتُمحى عند إعادة تشغيل الخدمة.`,
+      `Entries are kept for ${hours} hours and cleared when the service restarts; older changes stay in each record's own history.`,
+      `기록은 ${hours}시간 동안 보관되고 서비스를 다시 시작하면 지워집니다. 이전 변경은 각 기록의 자체 이력에 남아 있습니다.`,
+      `تُحفظ السجلات ${hours} ساعة وتُمحى عند إعادة تشغيل الخدمة؛ وتبقى التغييرات الأقدم في سجل كل عنصر.`,
     ]),
   filters: fixed(["Filters", "필터", "عوامل التصفية"]),
   group: fixed(["Object", "대상 종류", "نوع العنصر"]),
@@ -174,9 +181,9 @@ export const c = {
   keepSearching: fixed(["Continue searching", "계속 찾기", "متابعة البحث"]),
   scanStopped: (l: Locale, n: number) =>
     pick(l, [
-      `The search stopped after checking ${n.toLocaleString("en")} kept commands. Older matches may exist.`,
-      `보관된 명령 ${n.toLocaleString("ko")}건을 확인한 뒤 검색을 멈췄습니다. 더 이전의 일치 항목이 있을 수 있습니다.`,
-      `توقف البحث بعد فحص ${n.toLocaleString("ar")} من الأوامر المحفوظة. قد توجد نتائج أقدم.`,
+      `The search stopped after checking ${n.toLocaleString("en")} of this workspace's kept commands. Older matches may exist.`,
+      `이 작업 공간의 보관된 명령 ${n.toLocaleString("ko")}건을 확인한 뒤 검색을 멈췄습니다. 더 이전의 일치 항목이 있을 수 있습니다.`,
+      `توقف البحث بعد فحص ${n.toLocaleString("ar")} من الأوامر المحفوظة لمساحة العمل هذه. قد توجد نتائج أقدم.`,
     ]),
   emptyTitle: fixed(["No activity shown", "표시할 활동 없음", "لا يوجد نشاط معروض"]),
   emptyFiltered: fixed([
@@ -215,7 +222,6 @@ export const c = {
   when: fixed(["When", "언제", "متى"]),
   what: fixed(["What", "무엇을", "ماذا"]),
   command: fixed(["Command", "명령", "الأمر"]),
-  sequence: fixed(["Journal entry", "저널 순번", "رقم القيد"]),
   technical: fixed(["Technical references", "기술 참조", "مراجع تقنية"]),
   diffTitle: fixed(["Before and after values are not in this history", "변경 전후 값은 이 기록에 없습니다", "قيم ما قبل التغيير وما بعده ليست في هذا السجل"]),
   diffText: fixed([
@@ -235,9 +241,14 @@ export const c = {
     "تغييرات مساحة العمل هذه فقط. لا يُدرج نشاط مساحة عمل أخرى هنا ولا يُحتسب.",
   ]),
   coversChanges: fixed([
-    "Only commands that change records, including refused attempts. Views and previews are not listed.",
-    "기록을 바꾸는 명령만 담으며 거부된 시도도 포함합니다. 조회와 미리보기는 나열하지 않습니다.",
-    "الأوامر التي تغيّر السجلات فقط، بما فيها المحاولات المرفوضة. لا تُدرج عمليات العرض والمعاينة.",
+    "Only commands that change records, including those refused while the command itself ran. Views and previews are not listed.",
+    "기록을 바꾸는 명령만 담으며, 명령 실행 중에 거부된 경우도 포함합니다. 조회와 미리보기는 나열하지 않습니다.",
+    "الأوامر التي تغيّر السجلات فقط، بما فيها ما رُفض أثناء تنفيذ الأمر نفسه. لا تُدرج عمليات العرض والمعاينة.",
+  ]),
+  coversEarlierRefusals: fixed([
+    "Attempts refused before the command ran are not listed, for example an ended session, a sign-in rules hold, a missing step-up confirmation, too many requests, or a charge, document, result or issuance check.",
+    "명령 실행 전에 거부된 시도는 나열하지 않습니다. 예를 들어 세션 종료, 로그인 규칙 보류, 추가 인증 미완료, 요청 과다, 청구·문서·결과·발행 검사 거부가 해당합니다.",
+    "لا تُدرج المحاولات المرفوضة قبل تنفيذ الأمر، مثل جلسة منتهية، أو تعليق قواعد تسجيل الدخول، أو تأكيد تحقق إضافي ناقص، أو طلبات كثيرة جدًا، أو فحص للرسوم أو المستندات أو النتائج أو الإصدار.",
   ]),
   coversWithheld: fixed([
     "Field values, reasons typed by people, request references and payload fingerprints are not shown.",
@@ -250,7 +261,5 @@ export const c = {
       `서비스 메모리에 ${hours}시간 동안 보관되고 다시 시작하면 지워집니다. 이 빌드에는 영구 감사 저장소가 없습니다.`,
       `تُحفظ في ذاكرة الخدمة ${hours} ساعة وتُمحى عند إعادة التشغيل. لا يتوفر مخزن تدقيق دائم في هذا الإصدار.`,
     ]),
-  oldest: fixed(["Oldest kept command", "가장 오래된 보관 명령", "أقدم أمر محفوظ"]),
-  noneKept: fixed(["None kept yet", "아직 없음", "لا شيء محفوظ بعد"]),
   readAt: fixed(["Read at", "조회 시각", "وقت القراءة"]),
 };

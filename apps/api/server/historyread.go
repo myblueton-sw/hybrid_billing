@@ -1,6 +1,12 @@
 package server
 
 import (
+	"crypto/aes"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/binary"
 	"net/http"
 	"sort"
 	"strconv"
@@ -14,10 +20,20 @@ import (
 const (
 	auditDefaultLimit = 50
 	auditMaxLimit     = 100
-	auditScanBudget   = 5000
-	auditWindow       = 256
+	auditWindow       = 1024
 	auditOther        = "other"
+	auditCursorKind   = "cursor"
+	auditEntryKind    = "entry"
+	auditTokenBytes   = 16
 )
+
+var auditScanBudget = 5000
+
+var auditKey = func() [64]byte {
+	var k [64]byte
+	_, _ = rand.Read(k[:])
+	return k
+}()
 
 var auditGroups = []struct {
 	name     string
@@ -32,10 +48,10 @@ var auditGroups = []struct {
 	{"sources", []string{"onboarding.", "intake.", "input.", "normalization.", "connectors.", "reconciliation."}},
 }
 
-var auditParams = map[string]bool{"group": true, "actor": true, "from": true, "to": true, "before": true, "limit": true}
+var auditParams = map[string]bool{"group": true, "actor": true, "from": true, "to": true, "before": true, "limit": true, "entry": true}
 
 type auditEntry struct {
-	Sequence   uint64 `json:"sequence"`
+	ID         string `json:"id"`
 	At         string `json:"at"`
 	Actor      string `json:"actor"`
 	ActorName  string `json:"actor_name"`
@@ -53,7 +69,6 @@ type auditPage struct {
 	ReadOnly       bool         `json:"read_only"`
 	Now            string       `json:"now"`
 	RetentionHours int          `json:"retention_hours"`
-	RetainedFrom   string       `json:"retained_from"`
 	Entries        []auditEntry `json:"entries"`
 	Next           string       `json:"next"`
 	ScanStopped    bool         `json:"scan_stopped"`
@@ -69,6 +84,8 @@ type auditQuery struct {
 	to     time.Time
 	before uint64
 	limit  int
+	cursor string
+	entry  string
 }
 
 type auditJournal interface {
@@ -138,12 +155,9 @@ func parseAuditQuery(r *http.Request) (auditQuery, bool) {
 	if !out.from.IsZero() && !out.to.IsZero() && !out.from.Before(out.to) {
 		return out, false
 	}
-	if raw := q.Get("before"); raw != "" {
-		n, err := strconv.ParseUint(raw, 10, 64)
-		if err != nil || n < 1 || strconv.FormatUint(n, 10) != raw {
-			return out, false
-		}
-		out.before = n
+	out.cursor, out.entry = q.Get("before"), q.Get("entry")
+	if out.entry != "" && len(q) != 1 {
+		return out, false
 	}
 	if raw := q.Get("limit"); raw != "" {
 		n, err := strconv.Atoi(raw)
@@ -153,6 +167,43 @@ func parseAuditQuery(r *http.Request) (auditQuery, bool) {
 		out.limit = n
 	}
 	return out, true
+}
+
+func auditMAC(kind, workspace string, seq uint64) []byte {
+	m := hmac.New(sha256.New, auditKey[32:])
+	var n [8]byte
+	binary.BigEndian.PutUint64(n[:], seq)
+	m.Write([]byte(kind))
+	m.Write([]byte{0})
+	m.Write([]byte(workspace))
+	m.Write([]byte{0})
+	m.Write(n[:])
+	return m.Sum(nil)[:auditTokenBytes-8]
+}
+
+func auditToken(kind, workspace string, seq uint64) string {
+	plain := make([]byte, 8, auditTokenBytes)
+	binary.BigEndian.PutUint64(plain, seq)
+	plain = append(plain, auditMAC(kind, workspace, seq)...)
+	block, _ := aes.NewCipher(auditKey[:32])
+	sealed := make([]byte, auditTokenBytes)
+	block.Encrypt(sealed, plain)
+	return base64.RawURLEncoding.EncodeToString(sealed)
+}
+
+func auditOpen(kind, workspace, token string) (uint64, bool) {
+	sealed, err := base64.RawURLEncoding.DecodeString(token)
+	if err != nil || len(sealed) != auditTokenBytes || base64.RawURLEncoding.EncodeToString(sealed) != token {
+		return 0, false
+	}
+	block, _ := aes.NewCipher(auditKey[:32])
+	plain := make([]byte, auditTokenBytes)
+	block.Decrypt(plain, sealed)
+	seq := binary.BigEndian.Uint64(plain[:8])
+	if seq == 0 || !hmac.Equal(plain[8:], auditMAC(kind, workspace, seq)) {
+		return 0, false
+	}
+	return seq, true
 }
 
 func auditID(id string) bool {
@@ -225,7 +276,7 @@ func scanAudit(j auditJournal, workspace string, mutating map[string]bool, q aud
 		}
 		hi = min(last, q.before-1)
 	}
-	examined := 0
+	own := 0
 	for hi >= first {
 		lo := first
 		if hi-first+1 > auditWindow {
@@ -237,7 +288,9 @@ func scanAudit(j auditJournal, workspace string, mutating map[string]bool, q aud
 			if rec.Sequence > hi || rec.Sequence < lo {
 				continue
 			}
-			examined++
+			if rec.Workspace == workspace {
+				own++
+			}
 			if auditMatch(rec, workspace, mutating, q) {
 				out.records = append(out.records, rec)
 				if len(out.records) == q.limit {
@@ -247,7 +300,7 @@ func scanAudit(j auditJournal, workspace string, mutating map[string]bool, q aud
 					return out
 				}
 			}
-			if examined >= auditScanBudget {
+			if own >= auditScanBudget {
 				if rec.Sequence > first {
 					out.next, out.stopped = rec.Sequence, true
 				}
@@ -260,17 +313,6 @@ func scanAudit(j auditJournal, workspace string, mutating map[string]bool, q aud
 		hi = lo - 1
 	}
 	return out
-}
-
-func auditRetainedFrom(j auditJournal) string {
-	first := j.JournalStart()
-	if first == 0 {
-		return ""
-	}
-	if head := j.Journal(first-1, 1); len(head) == 1 {
-		return stampIf(head[0].At)
-	}
-	return ""
 }
 
 func (s *Server) auditNames(ws string) (map[string]string, []namedRow) {
@@ -307,16 +349,36 @@ func (s *Server) readCommandHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ws := answer.Workspace()
+	if q.cursor != "" {
+		if q.before, ok = auditOpen(auditCursorKind, ws, q.cursor); !ok {
+			failCode(w, commands.InvalidRequest, request)
+			return
+		}
+	}
+	var want uint64
+	if q.entry != "" {
+		if want, ok = auditOpen(auditEntryKind, ws, q.entry); !ok {
+			failCode(w, commands.InvalidRequest, request)
+			return
+		}
+		q.before, q.limit = want+1, 1
+	}
 	scan := scanAudit(s.commands, ws, s.mutating, q)
+	if want != 0 {
+		if len(scan.records) == 1 && scan.records[0].Sequence != want {
+			scan.records = nil
+		}
+		scan.next, scan.stopped = 0, false
+	}
 	contracts, actors := s.auditNames(ws)
 	people := map[string]string{}
 	for _, a := range actors {
 		people[a.ID] = a.Name
 	}
-	page := auditPage{Schema: 1, ReadOnly: true, Now: stamp(s.clock()), RetentionHours: int(s.cfg.Commands.Retention / time.Hour), RetainedFrom: auditRetainedFrom(s.commands),
+	page := auditPage{Schema: 1, ReadOnly: true, Now: stamp(s.clock()), RetentionHours: int(s.cfg.Commands.Retention / time.Hour),
 		Entries: make([]auditEntry, 0, len(scan.records)), ScanStopped: scan.stopped, ScanBudget: auditScanBudget, Actors: actors, Groups: auditGroupNames()}
 	if scan.next != 0 {
-		page.Next = strconv.FormatUint(scan.next, 10)
+		page.Next = auditToken(auditCursorKind, ws, scan.next)
 	}
 	for _, rec := range scan.records {
 		target, name := rec.Target, ""
@@ -332,7 +394,7 @@ func (s *Server) readCommandHistory(w http.ResponseWriter, r *http.Request) {
 		if path == commands.Marker {
 			path = ""
 		}
-		page.Entries = append(page.Entries, auditEntry{Sequence: rec.Sequence, At: stampIf(rec.At), Actor: rec.User, ActorName: people[rec.User], Path: path,
+		page.Entries = append(page.Entries, auditEntry{ID: auditToken(auditEntryKind, ws, rec.Sequence), At: stampIf(rec.At), Actor: rec.User, ActorName: people[rec.User], Path: path,
 			Command: rec.Command, Group: auditGroup(rec.Command), Target: target, TargetName: name, Outcome: rec.Outcome, Replay: rec.Replay})
 	}
 	writeJSON(w, http.StatusOK, request, page)
@@ -346,18 +408,19 @@ func auditReadPath() map[string]any {
 		map[string]any{"name": "actor", "in": "query", "schema": text},
 		map[string]any{"name": "from", "in": "query", "schema": instant, "description": "inclusive"},
 		map[string]any{"name": "to", "in": "query", "schema": instant, "description": "exclusive; after from"},
-		map[string]any{"name": "before", "in": "query", "schema": map[string]any{"type": "string", "pattern": "^[1-9][0-9]{0,19}$"}},
+		map[string]any{"name": "before", "in": "query", "schema": map[string]any{"type": "string", "pattern": "^[A-Za-z0-9_-]{22}$"}, "description": "an opaque next cursor from this workspace"},
+		map[string]any{"name": "entry", "in": "query", "schema": map[string]any{"type": "string", "pattern": "^[A-Za-z0-9_-]{22}$"}, "description": "an opaque entry id from this workspace; only parameter when present"},
 		map[string]any{"name": "limit", "in": "query", "schema": map[string]any{"type": "integer", "minimum": 1, "maximum": auditMaxLimit, "default": auditDefaultLimit}},
 	}
 	return map[string]any{"get": map[string]any{"operationId": "history.commands", "x-action": string(gate.AdministerInstallation), "x-kind": gate.InstallationKind,
 		"parameters": params, "x-session": true, "x-csrf": true,
-		"x-query":         "each parameter at most once and non-empty; any other parameter, a repeat or a bad value is 422 invalid_request",
-		"x-scope":         "the session's workspace only; registered mutating commands only; no parameter names a workspace",
-		"x-order":         "newest first by journal sequence",
-		"x-detail-bounds": "pages of at most 100 entries; one request examines at most scan_budget journal records; next is the sequence to pass as before; scan_stopped is true when the budget ran out before the page filled",
+		"x-query":         "each parameter at most once and non-empty; entry only alone; any other parameter, a repeat, a bad value, or a cursor or entry id that is tampered with or was issued to another workspace is 422 invalid_request",
+		"x-scope":         "the session's workspace only; registered mutating commands only, including refusals made by the command registry; refusals made earlier at the session, trust hold, step-up or financial, document, result and issuance boundaries are not listed; no parameter names a workspace",
+		"x-order":         "newest first; journal sequence numbers are not returned",
+		"x-detail-bounds": "pages of at most 100 entries; one request examines at most scan_budget records of the session workspace; next is an opaque cursor bound to the workspace, passed as before; scan_stopped is true when that budget ran out before the page filled",
 		"x-redacted":      "payload digest, request id, operation id, field values, rationale and workspace are not returned",
 		"x-retention":     "the command journal is in memory, kept for retention_hours and cleared on restart",
-		"responses": map[string]any{"200": map[string]any{"description": "entries with sequence, at, actor, actor_name, path, command, group, target, target_name, outcome and replay; next, scan_stopped, scan_budget, retained_from, retention_hours, actors and groups"},
+		"responses": map[string]any{"200": map[string]any{"description": "entries with id (opaque), at, actor, actor_name, path, command, group, target, target_name, outcome and replay; next, scan_stopped, scan_budget, retention_hours, actors and groups"},
 			"401": readCodes(readError(commands.Unauthenticated), string(commands.Unauthenticated)),
 			"403": readCodes(readError(commands.PermissionDenied), CodeCSRF, string(commands.PermissionDenied)),
 			"422": readCodes(readError(commands.InvalidRequest), string(commands.InvalidRequest)),

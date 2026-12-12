@@ -7,7 +7,7 @@ import { Denied, SignedOut } from "../../../../shared/state-view/SignedOut";
 import { StateView } from "../../../../shared/state-view/StateView";
 import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
 import type { Locale } from "../../../../shared/types";
-import { groups, loadEntry, loadPage, periodProblem, ReadRefused, type Entry, type Filters, type HistoryPage, type Reader } from "./api";
+import { groups, loadEntry, loadPage, periodProblem, ReadRefused, tokenPattern, type Entry, type Filters, type HistoryPage, type Reader } from "./api";
 import { c, groupLabel, tabLabel, views, type View } from "./copy";
 import { Action, ActivityTable, Coverage, Empty, formatTime, ltr, ObjectCell, PathText, Person, Result, Time } from "./Parts";
 import "./screen.css";
@@ -118,7 +118,6 @@ export function EntryDetail({ l, entry, utc }: { l: Locale; entry: Entry; utc: b
         <summary>{c.technical(l)}</summary>
         <dl className="r02-facts">
           <div><dt>{c.command(l)}</dt><dd>{ltr(entry.command)}</dd></div>
-          <div><dt>{c.sequence(l)}</dt><dd>{ltr(String(entry.sequence))}</dd></div>
         </dl>
       </details>
     </section>
@@ -135,7 +134,7 @@ export function ActivityBody({ l, data, filters, utc, params, onChange, onOlder 
   onOlder: () => void;
 }) {
   const filtered = !!(filters.group || filters.actor || filters.from || filters.to);
-  const detailHref = (e: Entry) => hashWith(params, { view: "detail", "hist-entry": String(e.sequence) });
+  const detailHref = (e: Entry) => hashWith(params, { view: "detail", "hist-entry": e.id });
   return (
     <>
       <FilterBar l={l} filters={filters} actors={data.page.actors} utc={utc} onChange={onChange} />
@@ -179,11 +178,11 @@ export function CoverageBody({ l, page }: { l: Locale; page: HistoryPage }) {
       <ul className="r02-points">
         <li>{c.coversWorkspace(l)}</li>
         <li>{c.coversChanges(l)}</li>
+        <li>{c.coversEarlierRefusals(l)}</li>
         <li>{c.coversWithheld(l)}</li>
         <li>{c.coversKept(l, page.retentionHours)}</li>
       </ul>
       <dl className="r02-facts">
-        <div><dt>{c.oldest(l)}</dt><dd>{page.retainedFrom ? <Time l={l} at={page.retainedFrom} utc={false} /> : c.noneKept(l)}</dd></div>
         <div><dt>{c.readAt(l)}</dt><dd><Time l={l} at={page.now} utc={false} /></dd></div>
       </dl>
     </section>
@@ -204,7 +203,7 @@ export default function Screen({ locale: l, params, view: rawView, onState, onDi
   const utc = params.get("hist-time") === "utc";
   const lang = params.get("lang") ?? "";
   const entryParam = params.get("hist-entry") ?? "";
-  const entrySeq = /^[1-9]\d{0,15}$/.test(entryParam) ? Number(entryParam) : 0;
+  const entryId = tokenPattern.test(entryParam) ? entryParam : "";
   const filterKey = JSON.stringify(filters);
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [turn, setTurn] = useState(0);
@@ -219,8 +218,8 @@ export default function Screen({ locale: l, params, view: rawView, onState, onDi
     }
     setPhase({ kind: "loading" });
     const load =
-      view === "detail" && entrySeq
-        ? loadEntry(reader, entrySeq).then(({ page, entry }) => ({ data: { page, entries: [], next: "", stopped: false, more: "idle" as const }, entry: entry ?? null }))
+      view === "detail" && entryId
+        ? loadEntry(reader, entryId).then(({ page, entry }) => ({ data: { page, entries: [], next: "", stopped: false, more: "idle" as const }, entry: entry ?? null }))
         : loadPage(reader, view === "events" ? filters : { group: "", actor: "", from: "", to: "" }).then((page) => ({
             data: { page, entries: page.entries, next: page.next, stopped: page.scanStopped, more: "idle" as const },
             entry: undefined,
@@ -230,7 +229,7 @@ export default function Screen({ locale: l, params, view: rawView, onState, onDi
       (e) => { if (mine === seq.current) setPhase(failure(e)); },
     );
     return () => { seq.current++; };
-  }, [reader, turn, view, filterKey, entrySeq]);
+  }, [reader, turn, view, filterKey, entryId]);
   const older = () => {
     if (phase.kind !== "loaded" || !phase.data.next || phase.data.more === "loading") return;
     const base = phase;
@@ -259,7 +258,7 @@ export default function Screen({ locale: l, params, view: rawView, onState, onDi
     utc,
     entries: phase.kind === "loaded" ? phase.data.entries.length : 0,
     next: phase.kind === "loaded" ? phase.data.next : "",
-    entry: entrySeq || null,
+    entry: entryId || null,
     error: phase.kind === "failed" || phase.kind === "denied" ? phase.code : null,
   });
   useEffect(() => onState(review, items), [review, onState]);
@@ -273,7 +272,7 @@ export default function Screen({ locale: l, params, view: rawView, onState, onDi
       </div>
       {view === "diff" ? (
         <DiffBody l={l} lang={lang} />
-      ) : view === "detail" && !entrySeq ? (
+      ) : view === "detail" && !entryId ? (
         <Empty id="r02-pick" title={c.pickEntry(l)} text={c.pickEntryText(l)} action={<a href={activity}>{c.openActivity(l)}</a>} />
       ) : phase.kind === "loading" ? (
         <>

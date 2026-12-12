@@ -64,6 +64,9 @@ func (s *Server) Document() ([]byte, error) {
 	for path, entry := range closingReadPaths() {
 		reads[path] = entry
 	}
+	for path, entry := range billRunReadPaths() {
+		reads[path] = entry
+	}
 	for path, entry := range normalizeReadPaths() {
 		reads[path] = entry
 	}

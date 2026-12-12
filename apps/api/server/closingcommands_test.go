@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/closing"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
@@ -275,5 +276,36 @@ func TestClosingNonHumanCallersAndRefusalMapping(t *testing.T) {
 		if got := fmt.Sprint(closingRefusal(err)); got != want {
 			t.Errorf("%v: %s", err, got)
 		}
+	}
+}
+
+func TestClosingRecordTimeNeverStepsBackWithTheClock(t *testing.T) {
+	f := setup(t, SeedSample).ready()
+	a1 := f.as(AdminLogin)
+	closingCalendar(t, f)
+	id := closingCycle(t, f, closingPeriod, "sample-contract-01")
+	f.advance(5 * time.Minute)
+	wantReasons(t, "a refused release reaches the registry", closingRun(f, a1, closingOpItemRelease, id, item("sample-contract-01", closing.StageIssue)), closing.RefusalState)
+	f.advance(-2 * time.Minute)
+	hold := item("sample-contract-01", closing.StageIssue)
+	hold["reason"] = "dispute"
+	f.ok(t, "hold after the clock stepped back", closingRun(f, a1, closingOpItemHold, id, hold), closing.ItemHeld, "")
+	f.s.domain.Lock()
+	held, err := f.s.closing.registry.Item(SampleWorkspace, id, "sample-contract-01", closing.StageIssue, start)
+	before := dumpClosing(t, f.s.closing, SampleWorkspace)
+	f.s.domain.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := held.History[len(held.History)-1].At
+	if !at.Equal(start.Add(5*time.Minute)) || !strings.Contains(closingJournalText(t, f), `"at":"`+at.Format(closingTimeFormat)+`"`) {
+		t.Fatalf("the hold at %s is not its journaled record time", at)
+	}
+	g := f.restart(nil)
+	g.s.domain.Lock()
+	after := dumpClosing(t, g.s.closing, SampleWorkspace)
+	g.s.domain.Unlock()
+	if before != after {
+		t.Fatalf("restored times drift\n%s\n%s", before, after)
 	}
 }

@@ -29,12 +29,18 @@ var closingCycleStages = []string{closing.StageApprove, closing.StageIssue, clos
 type closingCandidateRef struct {
 	id     string
 	digest string
+	view   chargeCandidate
 }
 
 func (s *Server) currentCandidates(workspace, contract, profile, period string) ([]closingCandidateRef, error) {
+	current, _, err := s.periodCandidates(workspace, contract, profile, period)
+	return current, err
+}
+
+func (s *Server) periodCandidates(workspace, contract, profile, period string) ([]closingCandidateRef, []closingCandidateRef, error) {
 	p := s.chargeProducer
 	if p == nil || profile == "" {
-		return nil, nil
+		return nil, nil, nil
 	}
 	type found struct {
 		id     string
@@ -51,25 +57,27 @@ func (s *Server) currentCandidates(workspace, contract, profile, period string) 
 	}
 	store.mu.Unlock()
 	sort.Slice(matched, func(a, b int) bool { return matched[a].id < matched[b].id })
-	out := []closingCandidateRef{}
+	out, stale := []closingCandidateRef{}, []closingCandidateRef{}
 	for _, m := range matched {
 		v, err := decodeCandidate(m.record)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if v.Envelope.Input.Normalized.Binding.Period != period {
 			continue
 		}
 		live, err := candidateLive(workspace, m.record.use, retired, p.pricingPolicies.Record)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
+		ref := closingCandidateRef{id: m.id, digest: m.record.digest, view: v}
 		if !live {
+			stale = append(stale, ref)
 			continue
 		}
-		out = append(out, closingCandidateRef{id: m.id, digest: m.record.digest})
+		out = append(out, ref)
 	}
-	return out, nil
+	return out, stale, nil
 }
 
 func (s *Server) coveringApproval(workspace string, candidate closingCandidateRef) (billRunCandidate, bool) {

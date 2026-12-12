@@ -385,7 +385,7 @@ The section order is the same in every mode: Home, Billing, Customers, Pricing, 
 | Margin | Amount and % per section 4.0 | derived, display only |
 | Change | Charge difference and % against the previous month's approved charge | previous run |
 | Blockers | In words, for example "Azure account has data but no charge", "Reconciliation not confirmed", "Changed after calculation", "Late usage after the close deadline" | derived |
-| Contract, Cost, Approval | In the detail pane at 1280 px and wider; columns at other widths | contracts, candidates, approvals |
+| Contract, Cost, Approval | Detail pane at 1280 px and wider; full-page detail below 1280 px; never table columns | contracts, candidates, approvals |
 
 4. **Detail.** Selecting a row opens the charge explanation (section 4.4) in the detail pane. "Open full page" goes to `#/billing-runs/<YYYY-MM>/<customer>`.
 5. **Month actions,** each with its own right and refusal text:

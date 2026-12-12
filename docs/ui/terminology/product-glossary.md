@@ -1080,4 +1080,8 @@ Terms of the B08 list and month page ([spec](../screens/B08/spec.md)). Row statu
 | row-status waived | 면제됨 | Waived | مُعفى | Left out of this month's charge by an approved waiver; its amount is shown apart, never added to the charge. Not a discount or credit. | B08 |
 | row-status invoiced | 청구서 발행됨 | Invoiced | صدرت الفاتورة | The invoice for the customer is issued. Not paid. | B08 |
 | run-status closed | 마감됨 | Closed | مُقفَل | The month passed the two-person close. | B08 |
+| run-status open | 열림 | Open | مفتوح | The bill run exists and no customer is calculated yet. KO differs from the closing-step state 미완료 so the two are not confused. | B08 |
+| closing-step not done / `open` | 미완료 | Not done | غير مكتملة | A customer's closing step (charge approval, invoice issue, delivery, settlement) that is not done yet. Not the run status Open. | B08 customer details |
+| ready-to-close | 마감 준비 완료 | Ready to close | جاهزون للإقفال | A customer that is Approved with no blocker, Waived or Invoiced. Approved with the approval not yet recorded in closing is not ready. The list column counts Approved or waived customers, because the list read has no per-row blockers. | B08 |
+| approvals-pending (AR) | 대기 중인 승인 | Approvals pending | بانتظار الموافقة | AR avoids the معلّق root here as for held. | B08 |
 | show-exact-amounts | 정확한 금액 표시 | Show exact amounts | عرض المبالغ الدقيقة | Shows the recorded decimal instead of the currency-precision display. Display never changes a recorded amount. | B08 |

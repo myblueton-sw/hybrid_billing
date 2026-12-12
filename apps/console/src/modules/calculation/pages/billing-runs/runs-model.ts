@@ -15,6 +15,25 @@ export function readyCount(run: Run): number {
   return readyStatuses.reduce((n, s) => n + run.counts[s], 0);
 }
 
+export type Standing =
+  | { kind: "ready" }
+  | { kind: "held" }
+  | { kind: "blocker"; code: string; more: number }
+  | { kind: "waiting" }
+  | { kind: "request" }
+  | { kind: "not_calculated" };
+
+export function standingOf(row: Row): Standing {
+  if (row.held || row.status === "held") return { kind: "held" };
+  if (row.blockers.length) return { kind: "blocker", code: row.blockers[0], more: row.blockers.length - 1 };
+  if (row.status === "in_review") return { kind: "waiting" };
+  if (row.status === "calculated") return { kind: "request" };
+  if (row.status === "not_calculated") return { kind: "not_calculated" };
+  return { kind: "ready" };
+}
+
+export const rowReady = (row: Row) => standingOf(row).kind === "ready";
+
 export type Landing =
   | { kind: "list"; section: DetailSection | null }
   | { kind: "month"; period: string; section: DetailSection | null }

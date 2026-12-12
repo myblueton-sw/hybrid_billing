@@ -3,7 +3,7 @@ import test from "node:test";
 import { AdminError } from "../../../../service/admin";
 import { loadRun, loadRuns, Malformed, runDetailOf, runOf, runPageOf, type Row } from "./runs-api";
 import {
-  blockerAction, carriedQuery, closeControls, currencyDigits, grouped, landingOf, mergeRows, monthHref, moneyIsRounded, moneyText, nextAction, percentText, readyCount, roundHalfEven, stepOf,
+  blockerAction, carriedQuery, rowReady, standingOf, closeControls, currencyDigits, grouped, landingOf, mergeRows, monthHref, moneyIsRounded, moneyText, nextAction, percentText, readyCount, roundHalfEven, stepOf,
 } from "./runs-model";
 import { problemOf, refusalCode } from "./runs-read";
 import { closedRun, envelope, fakeReader, rows, run } from "./runs-fixtures";
@@ -152,4 +152,19 @@ test("read failures are classified so that a missing month, a refusal and an out
   assert.equal(refusalCode(new AdminError("refused", ["customer_held"], 0, "", "prerequisite_failed")), "customer_held");
   assert.equal(refusalCode(new AdminError("self", [], 0, "", "self_approval_denied")), "self_approval_denied");
   assert.equal(refusalCode(new Error("x")), "");
+});
+
+test("only rows with nothing left to do are ready to close; every other row names what blocks it", () => {
+  const [retail, north, south] = parsedRows();
+  assert.deepEqual(standingOf(retail), { kind: "waiting" });
+  assert.deepEqual(standingOf(north), { kind: "blocker", code: "closing_approval_not_recorded", more: 0 });
+  assert.deepEqual(standingOf(south), { kind: "held" });
+  assert.deepEqual(standingOf({ ...retail, status: "calculated" }), { kind: "request" });
+  assert.deepEqual(standingOf({ ...retail, status: "not_calculated" }), { kind: "not_calculated" });
+  assert.deepEqual(standingOf({ ...north, blockers: ["a", "b"] }), { kind: "blocker", code: "a", more: 1 });
+  assert.equal(rowReady(north), false, "approved but not recorded in closing is not ready");
+  assert.equal(rowReady({ ...north, blockers: [] }), true);
+  assert.equal(rowReady({ ...south, status: "waived", held: null }), true);
+  assert.equal(rowReady({ ...north, status: "invoiced", blockers: [] }), true);
+  assert.equal(rowReady(retail), false);
 });

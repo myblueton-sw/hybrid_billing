@@ -13,6 +13,7 @@ const { RunList } = await import("./RunList");
 const { CustomerDetail } = await import("./CustomerDetail");
 const { CloseActions } = await import("./CloseActions");
 const { Summary } = await import("./MonthPage");
+const { MarginInline } = await import("./RunParts");
 
 const api = {} as AdminClient;
 const visible = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
@@ -26,8 +27,9 @@ test("the list shows one row per month, newest first, with readiness, money at c
   const html = renderToStaticMarkup(<RunList l="en" runs={page.runs} next="" query={new URLSearchParams("lang=en")} exact={false} more={false} moreFailed={false} onMore={() => undefined} />);
   const text = visible(html);
   assert.ok(html.indexOf('href="#/billing-runs/2027-01?lang=en"') < html.indexOf('href="#/billing-runs/2026-12?lang=en"'));
-  assert.match(text, /1 of 3 ready/);
-  assert.match(text, /3 of 3 ready/);
+  assert.match(text, /Approved or waived/);
+  assert.match(text, /1 of 3/);
+  assert.match(text, /3 of 3/);
   assert.match(text, /8,904\.42 USD/);
   assert.match(text, /659\.59 USD 7\.41%/);
   assert.match(text, /Invoiced 1 of 3/);
@@ -111,4 +113,24 @@ test("the summary shows charge, cost and margin per currency and basis, waived a
   assert.match(a, /12\.50 EUR Waived customers are left out of the charge and margin above\./);
   assert.match(a, /Usage for 2026-12 arrived after that month closed\./);
   for (const l of locales) assert.doesNotMatch(visible(renderToStaticMarkup(<Summary l={l} detail={absent} exact={false} lang={l} />)), /\{\w+\}|undefined/, l);
+});
+
+test("the close refusal names the held customer with a link to its row, and not ready names the customers that are not ready", () => {
+  const blocking = [
+    { contract: "sample-contract-03", title: "South Trading (sample)", href: "#/billing-runs/2027-01?row=sample-contract-03", held: true },
+    { contract: "demo-contract-retail", title: "Demo Retail Co.", href: "#/billing-runs/2027-01?row=demo-contract-retail", held: false },
+  ];
+  const held = renderToStaticMarkup(<CloseActions l="en" api={api} run={detail().run} viewer="sample-admin" lang="en" onChanged={() => undefined} blocking={blocking} />);
+  assert.match(visible(held), /Release or waive before closing: South Trading \(sample\)/);
+  assert.match(held, /<a href="#\/billing-runs\/2027-01\?row=sample-contract-03" dir="auto">South Trading \(sample\)<\/a>/);
+  assert.doesNotMatch(visible(held), /Demo Retail/);
+  const many = Array.from({ length: 7 }, (_, i) => ({ contract: `c${i}`, title: `Customer ${i}`, href: `#/billing-runs/2027-01?row=c${i}`, held: false }));
+  const notReady = visible(renderToStaticMarkup(<CloseActions l="en" api={api} run={runOf(run({ close_refusal: "not_ready" }))} viewer="sample-admin" lang="en" onChanged={() => undefined} blocking={many} partial />));
+  assert.match(notReady, /Not ready yet: Customer 0 ?, Customer 1 ?, Customer 2 ?, Customer 3 ?, Customer 4 and 2 more More customers may be on the next page of the table\./);
+});
+
+test("the margin line in the charge cell is labelled and keeps amount and percent together", () => {
+  const html = renderToStaticMarkup(<MarginInline l="en" margins={detail().rows[0].margin} exact={false} />);
+  assert.match(visible(html), /Margin 659\.57 USD · 7\.41%/);
+  assert.match(html, /class="b08r-margin-line"/);
 });

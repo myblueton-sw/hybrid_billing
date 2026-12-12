@@ -44,6 +44,20 @@ export function MarginShort({ l, margins, exact }: { l: Locale; margins: readonl
   );
 }
 
+export function MarginInline({ l, margins, exact }: { l: Locale; margins: readonly Margin[]; exact: boolean }) {
+  if (margins.length === 0) return null;
+  return (
+    <>
+      {margins.map((m) => (
+        <span key={m.currency + m.basis} className="b08r-margin-line">
+          {c.marginLine(l)}{" "}
+          {m.absent ? c.noMargin(l) : <><Amount amount={m.margin} currency={m.currency} exact={exact} /> · <bdi dir="ltr">{m.percent ? percentText(m.percent) : "—"}</bdi></>}
+        </span>
+      ))}
+    </>
+  );
+}
+
 export function MarginTable({ l, margins, exact }: { l: Locale; margins: readonly Margin[]; exact: boolean }) {
   if (margins.length === 0) return <p className="b08r-muted">{c.noMargin(l)}</p>;
   return (

@@ -7,10 +7,10 @@ import { StateView } from "../../../../shared/state-view/StateView";
 import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
 import { DataTable, type Column } from "../../../../shared/table/DataTable";
 import { loadRun, type Reader, type Row, type RunDetail } from "./runs-api";
-import { detailSections, mergeRows, monthHref, statusCounts, type DetailSection } from "./runs-model";
+import { detailSections, mergeRows, monthHref, rowReady, standingOf, statusCounts, type DetailSection } from "./runs-model";
 import { problemOf, type Problem } from "./runs-read";
 import { blockerText, c, rowStatusLabel, sectionLabel, stageLabel } from "./runs-copy";
-import { Fill, Ltr, MarginShort, MarginTable, MoneyLines, RowBadge, RunBadge, Sentence, Stepper } from "./RunParts";
+import { Fill, Ltr, MarginInline, MarginTable, MoneyLines, RowBadge, RunBadge, Sentence, Stepper } from "./RunParts";
 import { CloseActions } from "./CloseActions";
 import { CustomerDetail } from "./CustomerDetail";
 import SourceEvidence from "./SourceEvidence";
@@ -49,6 +49,7 @@ export function Summary({ l, detail, exact, lang }: { l: Locale; detail: RunDeta
         </div>
       </div>
       <h3>{c.customersHead(l)}</h3>
+      <p className="b08r-ready"><strong>{c.readyToClose(l, detail.rows.filter(rowReady).length, run.customers)}</strong></p>
       <ul className="b08r-counts">
         {statusCounts(run).map((g) => <li key={g.status}><span>{rowStatusLabel(l, g.status)}</span> <bdi dir="ltr">{g.count}</bdi></li>)}
       </ul>
@@ -64,9 +65,21 @@ export function Summary({ l, detail, exact, lang }: { l: Locale; detail: RunDeta
 }
 
 function firstBlocker(l: Locale, row: Row): ReactNode {
-  if (row.held) return <Fill text={c.heldBecause(l)} values={{ stage: stageLabel(l, row.held.stage), reason: <Ltr v={row.held.reason || "—"} /> }} />;
-  if (!row.blockers.length) return null;
-  return <>{blockerText(l, row.blockers[0])}{row.blockers.length > 1 && <> <Ltr v={`(+${row.blockers.length - 1})`} /></>}</>;
+  const s = standingOf(row);
+  switch (s.kind) {
+    case "held":
+      return row.held ? <Fill text={c.heldBecause(l)} values={{ stage: stageLabel(l, row.held.stage), reason: <Ltr v={row.held.reason || "—"} /> }} /> : rowStatusLabel(l, "held");
+    case "blocker":
+      return <>{blockerText(l, s.code)}{s.more > 0 && <> <Ltr v={`(+${s.more})`} /></>}</>;
+    case "waiting":
+      return c.standWaiting(l);
+    case "request":
+      return c.standRequest(l);
+    case "not_calculated":
+      return c.standNotCalculated(l);
+    case "ready":
+      return <span className="b08r-muted">{c.none(l)}</span>;
+  }
 }
 
 export function MonthPage({ l, api, reader, period, params, query, section, viewer, exact, names, onReview }: MonthProps) {
@@ -170,23 +183,25 @@ export function MonthPage({ l, api, reader, period, params, query, section, view
   const columns: Column<Row>[] = [
     { key: "customer", header: c.colCustomer(l), label: c.colCustomer(l), rowHeader: true, col: "b08r-c-customer", cell: (r) => (
       <a id={`b08r-row-${r.contract}`} className="b08r-row-link" href={select(r.contract)} aria-current={r.contract === selected ? "true" : undefined} title={rowTitle(r, names)}>
-        <span className="b08r-name">{rowTitle(r, names)}</span>
-        {r.name && rowTitle(r, names) !== r.name && <span className="b08r-sub">{r.name}</span>}
+        <span className="b08r-name" dir="auto">{rowTitle(r, names)}</span>
+        {r.name && rowTitle(r, names) !== r.name && <span className="b08r-sub" dir="auto">{r.name}</span>}
       </a>
     ) },
     { key: "status", header: c.colStatus(l), label: c.colStatus(l), col: "b08r-c-status", cell: (r) => <RowBadge l={l} status={r.status} /> },
     { key: "charge", header: c.colChargeMargin(l), label: c.colChargeMargin(l), kind: "amount", col: "b08r-c-money", cell: (r) => (
       <span className="b08r-lines">
         <MoneyLines l={l} money={r.charge} exact={exact} />
-        {r.charge.length > 0 && <span className="b08r-muted b08r-cell-margin"><MarginShort l={l} margins={r.margin} exact={exact} /></span>}
+        {r.charge.length > 0 && <span className="b08r-muted b08r-cell-margin"><MarginInline l={l} margins={r.margin} exact={exact} /></span>}
       </span>
     ) },
-    { key: "blockers", header: c.colBlockers(l), label: c.colBlockers(l), col: "b08r-c-blockers", cellClass: () => "b08r-col-blockers", cell: (r) => firstBlocker(l, r) ?? <span className="b08r-muted">{c.none(l)}</span> },
+    { key: "blockers", header: c.colBlockers(l), label: c.colBlockers(l), col: "b08r-c-blockers", cellClass: () => "b08r-col-blockers", cell: (r) => firstBlocker(l, r) },
   ];
+  const monthOnly = monthHref(period, params, { row: null });
   const clear = () => {
     focusRow.current = selected;
-    location.hash = monthHref(period, params, { row: null });
+    location.hash = monthOnly;
   };
+  const blocking = detail.rows.filter((r) => !rowReady(r)).map((r) => ({ contract: r.contract, title: rowTitle(r, names), href: select(r.contract), held: standingOf(r).kind === "held" }));
   return (
     <div className="b08r-month" data-detail={row ? "open" : "closed"}>
       {head}
@@ -206,24 +221,17 @@ export function MonthPage({ l, api, reader, period, params, query, section, view
             </>
           )}
         </section>
-        <aside className="b08r-pane" aria-labelledby={row ? `b08r-detail-${row.contract}` : "b08r-pane-title"}>
-          {row ? (
-            <>
-              <div className="b08r-pane-bar">
-                <Button size="compact" variant="ghost" className="b08r-pane-back" onClick={clear}><Fill text={c.backToMonth(l)} values={{ period: <Ltr v={period} /> }} /></Button>
-                <Button size="compact" variant="ghost" className="b08r-pane-close" onClick={clear}>{c.closeDetail(l)}</Button>
-              </div>
-              <CustomerDetail ctx={ctx} row={row} title={rowTitle(row, names)} />
-            </>
-          ) : (
-            <>
-              <h2 id="b08r-pane-title">{c.detailHead(l)}</h2>
-              <p className="b08r-muted">{c.pickHint(l)}</p>
-            </>
-          )}
-        </aside>
+        {row && (
+          <aside className="b08r-pane" aria-labelledby={`b08r-detail-${row.contract}`}>
+            <div className="b08r-pane-bar">
+              <a className="b08r-pane-back" href={monthOnly} onClick={() => { focusRow.current = selected; }}><Fill text={c.backToMonth(l)} values={{ period: <Ltr v={period} /> }} /></a>
+              <Button size="compact" variant="secondary" className="b08r-pane-close" aria-label={c.closeDetailLabel(l)} onClick={clear}>{c.closeDetail(l)}</Button>
+            </div>
+            <CustomerDetail ctx={ctx} row={row} title={rowTitle(row, names)} />
+          </aside>
+        )}
       </div>
-      <CloseActions l={l} api={api} run={run} viewer={viewer} lang={lang} onChanged={changed} />
+      <CloseActions l={l} api={api} run={run} viewer={viewer} lang={lang} onChanged={changed} blocking={blocking} partial={!!detail.next} />
       {details}
     </div>
   );

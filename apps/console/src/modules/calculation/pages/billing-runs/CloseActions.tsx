@@ -22,12 +22,35 @@ export const describeRefusal = (l: Locale) => (err: unknown) => {
 type Kind = "propose" | "approve" | "withdraw";
 const commandOf: Record<Kind, CommandId> = { propose: "bill_run.close_propose", approve: "bill_run.close_approve", withdraw: "bill_run.close_withdraw" };
 
-function Gated({ id, label, gate, l, onOpen, variant }: { id: string; label: string; gate: Gate; l: Locale; onOpen: () => void; variant: "primary" | "secondary" }) {
-  const reason = gate.allowed ? "" : refusalText(l, gate.reason);
+export type Blocking = { contract: string; title: string; href: string; held: boolean };
+
+const shownNames = 5;
+
+function Who({ l, list, partial }: { l: Locale; list: readonly Blocking[]; partial: boolean }) {
+  const shown = list.slice(0, shownNames);
+  return (
+    <>
+      {shown.map((b, i) => <span key={b.contract}>{i > 0 && ", "}<a href={b.href} dir="auto">{b.title}</a></span>)}
+      {list.length > shownNames && <> {c.moreCustomers(l, list.length - shownNames)}</>}
+      {partial && <> {c.moreUnloaded(l)}</>}
+    </>
+  );
+}
+
+function Gated({ id, label, gate, l, onOpen, variant, blocking = [], partial = false }: { id: string; label: string; gate: Gate; l: Locale; onOpen: () => void; variant: "primary" | "secondary"; blocking?: readonly Blocking[]; partial?: boolean }) {
+  const held = blocking.filter((b) => b.held);
+  const named = !gate.allowed && gate.reason === "customer_held" && held.length ? { head: c.heldCustomers(l), list: held }
+    : !gate.allowed && gate.reason === "not_ready" && blocking.length ? { head: c.notReadyCustomers(l), list: blocking } : null;
+  const reason = gate.allowed ? "" : named && gate.reason === "customer_held" ? c.heldShort(l) : refusalText(l, gate.reason);
   return (
     <div className="b08r-gated">
       <Button id={id} variant={variant} blocked={!gate.allowed} reasonId={`${id}-why`} onClick={onOpen}>{label}</Button>
-      {reason && <p id={`${id}-why`} className="b08r-why">{reason}</p>}
+      {reason && (
+        <div id={`${id}-why`} className="b08r-why">
+          <p>{reason}</p>
+          {named && <p>{named.head} <Who l={l} list={named.list} partial={partial} /></p>}
+        </div>
+      )}
     </div>
   );
 }
@@ -38,7 +61,7 @@ function factsOf(l: Locale, run: Run, kind: Kind): Fact[] {
   return facts;
 }
 
-export function CloseActions({ l, api, run, viewer, lang, onChanged }: { l: Locale; api: AdminClient; run: Run; viewer: string; lang: string; onChanged: (message: string) => void }) {
+export function CloseActions({ l, api, run, viewer, lang, onChanged, blocking = [], partial = false }: { l: Locale; api: AdminClient; run: Run; viewer: string; lang: string; onChanged: (message: string) => void; blocking?: readonly Blocking[]; partial?: boolean }) {
   const [open, setOpen] = useState<Kind | null>(null);
   const gates = closeControls(run, viewer);
   const q = lang ? `?lang=${lang}` : "";
@@ -73,7 +96,7 @@ export function CloseActions({ l, api, run, viewer, lang, onChanged }: { l: Loca
           onClose={() => setOpen(null)} onDone={() => { const k = open; setOpen(null); onChanged(done(k)); }} />
       ) : (
         <div className="b08r-actions">
-          {gates.phase === "none" && <Gated id="b08r-propose" l={l} label={c.propose(l)} gate={gates.propose} variant="primary" onOpen={() => setOpen("propose")} />}
+          {gates.phase === "none" && <Gated id="b08r-propose" l={l} label={c.propose(l)} gate={gates.propose} variant="primary" onOpen={() => setOpen("propose")} blocking={blocking} partial={partial} />}
           {gates.phase === "pending" && (
             <>
               <Gated id="b08r-approve" l={l} label={c.approve(l)} gate={gates.approve} variant="primary" onOpen={() => setOpen("approve")} />

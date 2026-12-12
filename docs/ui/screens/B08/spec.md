@@ -47,16 +47,16 @@ Page title and purpose from the shell, then one rights line and the "Show exact 
 
 ### List view
 
-One row per month, newest first. Columns: Month (link), Status, Customers ready ("n of total ready"), Charge per currency, Margin with percent, Approvals pending, Approval due. "Invoiced n of total" appears only when a listed month is closed. The count line says "N shown; end of list" or "N shown; more may exist", with "Show older months". No month: "No bill runs yet", stating that this is not a zero amount, with a link to Closing, where bill runs are opened.
+One row per month, newest first. Columns: Month (link), Status, Approved or waived ("n of total"; the list read has no per-row blockers, so it cannot count ready-to-close customers), Charge per currency, Margin with percent, Approvals pending, Approval due. "Invoiced n of total" appears only when a listed month is closed. The count line says "N shown; end of list" or "N shown; more may exist", with "Show older months". No month: "No bill runs yet", stating that this is not a zero amount, with a link to Closing, where bill runs are opened.
 
 ### Month page
 
 1. **Header.** "All bill runs" link, "Bill run for <month>", run status badge, read time, and the stepper Open, Calculated, In review, Approved, Closed with the current step in bold and `aria-current="step"`.
-2. **Month summary.** Charge per currency; cost and margin per currency and cost basis, with percent, or "Not available" and the reason; waived amounts kept apart from the charge; approvals pending with a link to Approvals; customers by status with all seven counts always shown; month blockers (changed or late usage after close); the amount-basis note.
-3. **Customers in this bill run.** Columns: Customer (name and contract), Status, Charge and margin, Blockers. Contract, cost and approval details never become table columns.
-4. **Customer details.** The selected customer: next step with one action, charge, contract, billing profile, customer ID, cost and margin table, calculations with approval state, closing steps, evidence disclosure.
+2. **Month summary.** Charge per currency; cost and margin per currency and cost basis, with percent, or "Not available" and the reason; waived amounts kept apart from the charge; approvals pending with a link to Approvals; "Ready to close: n of total" (Approved with no blocker, Waived or Invoiced); customers by status with all seven counts always shown; month blockers (changed or late usage after close); the amount-basis note.
+3. **Customers in this bill run.** Columns: Customer (name and contract), Status, Charge and margin (charge, then one line "Margin amount · percent"), Blockers. Blockers say what still stops the close for every row that is not ready to close (server blocker, hold, "Waiting for a decision", "Calculated: request approval", "Not calculated"); "None" appears only for ready rows. Contract, cost and approval details never become table columns. The table uses the full width until a customer is selected.
+4. **Customer details.** Opens on selection, with "Hide details" (at 1280 px and wider) or the "Back to <month>" link (below). The selected customer: next step with one action, charge, contract, billing profile, customer ID, cost and margin table, calculations with approval state, closing steps, evidence disclosure.
 5. **Close the month.** The four-eyes line, then by phase:
-   - No proposal: "Propose close", blocked with the read's `close_refusal` in words.
+   - No proposal: "Propose close", blocked with the read's `close_refusal` in words. For a hold the held customers are named and linked to their rows; for not ready the customers that are not ready are named (first five, then a count).
    - Proposed: who proposed, when and for how many customers. The proposer sees "Approve close" blocked with the self-approval reason and may withdraw; anyone else may approve and sees "Withdraw" blocked with the not-requester reason.
    - Closed: who proposed and approved and when, then "Closed months cannot be reopened. Correct with a credit or reissue." with links to Invoices and Credits and inquiries. No action buttons.
 6. **Month details.** Collapsed disclosure with the source panels (Inputs, Rule trace, Source comparison, Pre-billing checks, Recognition), mounted only when open.
@@ -81,7 +81,7 @@ Loading (skeleton), signed out, denied (with recheck), missing month ("No bill r
 
 ## Responsive rules
 
-- 1280 px and wider: table and detail pane side by side (3:2), the pane opens on row selection.
+- 1280 px and wider: the table takes the full width; selecting a customer opens the detail pane beside it (3:2).
 - Below 1280 px: one column; a selected customer opens a full-page detail with "Back to <month>", and focus returns to the row link.
 - Below 640 px container width: table rows stack; amounts stay LTR and grouped.
 - The page uses the full content width; containers use the standard surface, border and radius tokens. No coloured edge strips.
@@ -97,6 +97,6 @@ AWS Billing and Cost Management bills page (month list with status, then per-ser
 
 ## Residuals and read-contract gaps
 
-- Not built here: "Open next month's run" (Closing opens runs today), "Calculate missing charges", "Request approval for calculated customers", the full-page `#/billing-runs/<YYYY-MM>/<customer>` route (S4.7) and a resizable pane.
-- The read has no viewer rights (the rights line is generic), no revision for `expected_revision` (borrowed from the normalization read), no accounts-charged count and no previous-month change (those columns are omitted), no customer display name and no as-of time (the client read time is shown).
+- Deferred: the Accounts and Change columns of design section 4.1 (until the read provides accounts charged and the previous month's approved charge); "Open full page" and the `#/billing-runs/<YYYY-MM>/<customer>` route (S4.7); "Open next month's run" (Closing opens runs today); "Calculate missing charges"; "Request approval for calculated customers"; a resizable pane.
+- The read has no viewer rights (the rights line is generic), no revision for `expected_revision` (borrowed from the normalization read), no accounts-charged count and no previous-month change (hence the deferred columns), no per-row blockers in the list read (the list counts Approved or waived, not ready to close), no customer display name and no as-of time (the client read time is shown).
 - KO and AR copy are drafts pending native review.

@@ -222,7 +222,28 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .b08r-wide-table .dt-table :is(td, th) {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+.b08r-wide-table .dt-table .b08r-col-blockers {
+  min-inline-size: 12rem;
+}
+.b08r-split[data-detail="open"] .b08r-wide-table col.b08r-c-customer {
+  inline-size: 20%;
+}
+.b08r-split[data-detail="open"] .b08r-wide-table col.b08r-c-money {
+  inline-size: 9.5rem;
+}
+.b08r-split[data-detail="open"] .b08r-margin-line {
+  white-space: normal;
+}
+.b08r-margin-line :is(.b08r-amount, bdi) {
+  white-space: nowrap;
+}
+.b08r-wide-table .b08r-name {
+  contain: inline-size;
+}
+.b08r-wide-table .cell-amount .b08r-muted {
+  white-space: normal;
 }
 :lang(ko) .b08r-screen {
   word-break: keep-all;

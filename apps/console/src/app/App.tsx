@@ -1,5 +1,4 @@
 import { DataSource, dataSourceKind } from "./DataSource";
-import { purposeOf } from "../planning/purposes";
 import { scopeSignature } from "../shared/scope-signature";
 import { previewLabel, previewScenarios } from "../shared/state-view/preview";
 import RemainingEntryShell from "./RemainingEntryShell";
@@ -15,7 +14,7 @@ import { sectionFor, relatedScreens, screenLabel } from "./service-ia";
 import { interimScreen, interimTab } from "./interim-panels";
 import { NotYetAvailable } from "./InterimPanel";
 import ScopeBar from "./ScopeBar";
-import { pageTitleOf } from "./page-title";
+import { pageTitleOf, pageDescriptionOf, dataSourceDetailOf } from "./page-title";
 import { PageHeader } from "../shared/page-header/PageHeader";
 import { RelatedWork, type RelatedLink } from "./RelatedWork";
 import "../shared/page-header/page-header.css";
@@ -742,7 +741,7 @@ export default function App() {
         )}
         homeHref={planningUrl(portal ? "/portal/overview" : "/home", params)}
         onHome={() => navigate(portal ? "/portal/overview" : "/home")}
-        environment={<DataSource l={l} source={dataSourceKind(!!serviceSession, demoServer)} detail={environment} />}
+        environment={<DataSource l={l} source={dataSourceKind(!!serviceSession, demoServer)} detail={dataSourceDetailOf(l, screen?.id, environment)} />}
         search={nav === "persistent" ? menuSearch : undefined}
         utilities={<div className="shell-utilities">{headerUtilities}</div>}
         account={account}
@@ -886,7 +885,7 @@ export default function App() {
                 devId={developer ? screen.id : undefined}
                 tags={developer ? [{ label: local(l, ["검토 시안", "Review candidate", "معاينة للمراجعة"]), cue: "plain" }] : []}
                 title={pageTitle}
-                description={purposeOf(l, screen.id)}
+                description={pageDescriptionOf(l, screen.id)}
                 actions={relatedLinks.length ? [<RelatedWork key="related" l={l} links={relatedLinks} />] : undefined}
                 review={developer && (
                   <ReviewPanel

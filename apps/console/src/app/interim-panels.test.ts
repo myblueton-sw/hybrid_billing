@@ -13,6 +13,7 @@ import {
   mergedSteps,
 } from "./interim-panels";
 import InterimPanel from "./InterimPanel";
+import { pageDescriptionOf, dataSourceDetailOf } from "./page-title";
 import ServiceNavigation from "./ServiceNavigation";
 
 const screen = (id: string) => planningScreens.find((s) => s.id === id);
@@ -59,23 +60,42 @@ test("the interim panel is checked before any screen body, for internal users on
   for (const e of interimEntries) assert.equal(e.screen === "B04" || e.screen === "B08", false, "403 permission refusals stay visible");
 });
 
-test("the panel uses the plain copy, keeps the step out of the text and links to the nearest live screen", () => {
+test("the panel uses the plain copy, names itself by its heading, keeps the step out of the text and links the nearest live screen in a sentence", () => {
   const entry = interimFor("B11", "cases")!;
-  for (const [l, title, meanwhile, link] of [
-    ["en", "Not available in this build yet.", "Meanwhile:", "Approvals"],
-    ["ko", "이 빌드에서는 아직 사용할 수 없습니다.", "그동안:", "승인함"],
-    ["ar", "غير متاح في هذا الإصدار بعد.", "في الأثناء:", "الموافقات"],
+  for (const [l, title, sentence] of [
+    ["en", "This page isn't available yet.", `Meanwhile, check each customer's payment terms in <a href="#/contracts?lang=en&amp;view=payment-terms">Contracts</a>.`],
+    ["ko", "이 화면은 아직 사용할 수 없습니다.", `그동안 <a href="#/contracts?lang=ko&amp;view=payment-terms">계약</a>에서 고객별 납부 조건을 확인하세요.`],
+    ["ar", "هذه الصفحة غير متاحة بعد.", `في الأثناء، تحقّق من شروط الدفع لكل عميل في <a href="#/contracts?lang=ar&amp;view=payment-terms">العقود</a>.`],
   ] as const) {
-    const html = renderToStaticMarkup(createElement(InterimPanel, { l, entry, query: new URLSearchParams("lang=" + l) }));
-    assert.match(html, /<section class="interim-panel" data-layout="containers" data-step="S7\.3c" data-interim="B11" role="status"><h2>/);
-    assert.ok(html.includes(`<h2>${title}</h2>`), l);
-    assert.ok(html.includes(meanwhile), l);
-    assert.ok(html.includes(`<a href="#/approvals?lang=${l}">${link}</a>.`), l);
+    const html = renderToStaticMarkup(createElement(InterimPanel, { l, entry, query: new URLSearchParams("lang=" + l) })).replaceAll("&#x27;", "'");
+    assert.match(html, /<section class="interim-panel" data-layout="containers" data-step="S7\.3c" data-interim="B11" aria-labelledby="interim-title-B11"><h2 id="interim-title-B11">/);
+    assert.doesNotMatch(html, /role="status"/);
+    assert.ok(html.includes(`>${title}</h2>`), l);
+    assert.ok(html.includes(sentence), l);
     const visible = html.replace(/<[^>]+>/g, " ");
-    assert.doesNotMatch(visible, /S7\.3c|403|404|501/);
+    assert.doesNotMatch(visible, /S7\.3c|403|404|501|\{link\}/);
   }
   const tab = renderToStaticMarkup(createElement(InterimPanel, { l: "en", entry: interimFor("B09", "recognition")!, query: new URLSearchParams() }));
   assert.match(tab, /href="#\/approvals\?view=pending"/);
+  assert.match(tab, /aria-labelledby="interim-title-B09-recognition"/);
+  const invoices = renderToStaticMarkup(createElement(InterimPanel, { l: "en", entry: interimFor("I01", "documents")!, query: new URLSearchParams() }));
+  assert.ok(invoices.includes(`Meanwhile, review charges in <a href="#/billing-runs?view=charges">Bill runs</a>.`));
+  for (const e of interimEntries) for (const text of e.meanwhileText) assert.equal(text.split("{link}").length, 2, e.screen);
+});
+
+test("interim screens drop the purpose subtitle and say in About this data that the page is not built", () => {
+  for (const id of interimEntries.filter((e) => !e.tab).map((e) => e.screen)) {
+    for (const l of ["en", "ko", "ar"] as const) assert.equal(pageDescriptionOf(l, id), undefined, `${l} ${id}`);
+    assert.equal(dataSourceDetailOf("en", id, "Work service not connected"), "This page is not built yet; other pages use demo data.");
+  }
+  assert.equal(dataSourceDetailOf("ko", "I01", "x"), "이 화면은 아직 만들어지지 않았습니다. 다른 화면은 데모 데이터를 사용합니다.");
+  assert.equal(dataSourceDetailOf("ar", "B11", "x"), "هذه الصفحة لم تُبنَ بعد؛ تستخدم الصفحات الأخرى البيانات التجريبية.");
+  assert.ok(pageDescriptionOf("en", "B09"));
+  assert.equal(dataSourceDetailOf("en", "B09", "Approval review"), "Approval review");
+  const app = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");
+  assert.match(app, /description=\{pageDescriptionOf\(l, screen\.id\)\}/);
+  assert.match(app, /detail=\{dataSourceDetailOf\(l, screen\?\.id, environment\)\}/);
+  assert.equal(app.includes("purposeOf("), false);
 });
 
 test("menu entries of interim screens carry the muted suffix, and no other entry does", () => {

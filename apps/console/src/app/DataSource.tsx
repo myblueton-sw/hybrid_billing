@@ -7,10 +7,10 @@ export type DataSourceKind = "demo" | "service" | "preview";
 
 export function dataSourceLabel(l: Locale, source: DataSourceKind): string {
   return source === "demo"
-    ? t(l, "Demo data", "데모 데이터", "بيانات تجريبية")
+    ? t(l, "Demo data", "데모 데이터", "البيانات التجريبية")
     : source === "service"
       ? t(l, "Service data", "서비스 데이터", "بيانات الخدمة")
-      : t(l, "Preview data", "시안 데이터", "بيانات المعاينة");
+      : t(l, "Preview data", "미리보기 데이터", "بيانات المعاينة");
 }
 
 export function dataSourceKind(signedIn: boolean, demoServer: boolean): DataSourceKind {

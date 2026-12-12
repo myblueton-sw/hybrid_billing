@@ -34,7 +34,7 @@ test("business navigation preserves service mode and shared scope without leakin
     assert.equal(q.has(k), false);
 });
 
-test("the billing-centred sections come in one fixed order with the design's entries", () => {
+test("the billing-centered sections come in one fixed order with the design's entries", () => {
   assert.deepEqual(
     serviceSections.map((s) => s.key),
     ["home", "billing", "customers", "pricing", "costs", "data", "reports", "administration"],
@@ -133,12 +133,14 @@ test("the menu label equals the page title for every screen in every language", 
   }
 });
 
-test("menu entries carry the design's billing-centred names", () => {
+test("menu entries carry the design's billing-centered names", () => {
   const html = renderNav("en", "U01");
   for (const name of ["Home", "Bill runs", "Approvals", "Invoices", "Credits and inquiries", "Handoff and delivery", "Customers", "Contracts", "Organization structure", "Pricing rules", "Cost explorer", "Reports"])
     assert.match(html, new RegExp(`<span>${name}</span>`), name);
   assert.equal(pageTitleOf("en", "U04"), "All actions needed");
-  assert.equal(pageTitleOf("en", "B10"), "Billing coverage ledger");
+  assert.equal(pageTitleOf("en", "B10"), "Billing coverage trace");
+  assert.equal(pageTitleOf("ar", "B08"), "تشغيلات الفوترة");
+  assert.equal(pageTitleOf("ko", "S04"), "비용 탐색기");
   assert.equal(pageTitleOf("en", "S06"), "Reconciliation");
   assert.equal(pageTitleOf("ko", "B08"), "청구 실행");
 });

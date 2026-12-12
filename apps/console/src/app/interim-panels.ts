@@ -7,13 +7,17 @@ export type InterimEntry = {
   purpose: Tr;
   meanwhile: string;
   meanwhileView?: string;
+  meanwhileText: Tr;
 };
 
 export const interimCopy = {
-  title: ["이 빌드에서는 아직 사용할 수 없습니다.", "Not available in this build yet.", "غير متاح في هذا الإصدار بعد."] as Tr,
-  meanwhile: ["그동안:", "Meanwhile:", "في الأثناء:"] as Tr,
-  end: [".", ".", "."] as Tr,
-  suffix: ["(아직 사용할 수 없음)", "(not yet available)", "(غير متاح بعد)"] as Tr,
+  title: ["이 화면은 아직 사용할 수 없습니다.", "This page isn't available yet.", "هذه الصفحة غير متاحة بعد."] as Tr,
+  suffix: ["(준비 중)", "(not yet available)", "(غير متاح بعد)"] as Tr,
+  about: [
+    "이 화면은 아직 만들어지지 않았습니다. 다른 화면은 데모 데이터를 사용합니다.",
+    "This page is not built yet; other pages use demo data.",
+    "هذه الصفحة لم تُبنَ بعد؛ تستخدم الصفحات الأخرى البيانات التجريبية.",
+  ] as Tr,
 };
 
 export const hybridBillingSteps = [
@@ -25,7 +29,7 @@ export const hybridBillingSteps = [
   "S10.1", "S10.2", "S10.3", "S10.4", "S10.5", "S10.6", "S10.7",
 ] as const;
 
-export const mergedSteps: readonly string[] = ["S1"];
+export const mergedSteps: readonly string[] = ["S1", "S4.1"];
 
 export const interimEntries: readonly InterimEntry[] = [
   {
@@ -37,6 +41,11 @@ export const interimEntries: readonly InterimEntry[] = [
       "ستعرض هذه الصفحة في مكان واحد حسابات كل عميل وعقده وتسعيره ورسومه الشهرية وموافقاته وفواتيره واستفساراته.",
     ],
     meanwhile: "O03",
+    meanwhileText: [
+      "그동안 {link}에서 고객 계약을 설정하세요.",
+      "Meanwhile, set up customer contracts in {link}.",
+      "في الأثناء، اضبط عقود العملاء في {link}.",
+    ],
   },
   {
     screen: "B10",
@@ -48,6 +57,11 @@ export const interimEntries: readonly InterimEntry[] = [
     ],
     meanwhile: "B08",
     meanwhileView: "charges",
+    meanwhileText: [
+      "그동안 {link}에서 청구 항목을 검토하세요.",
+      "Meanwhile, review charge lines in {link}.",
+      "في الأثناء، راجع بنود الرسوم في {link}.",
+    ],
   },
   {
     screen: "B11",
@@ -57,7 +71,13 @@ export const interimEntries: readonly InterimEntry[] = [
       "This page will show customer balances, credits, reservations and billing inquiries.",
       "ستعرض هذه الصفحة أرصدة العملاء والأرصدة الدائنة والمبالغ المحجوزة واستفسارات الفوترة.",
     ],
-    meanwhile: "B09",
+    meanwhile: "O03",
+    meanwhileView: "payment-terms",
+    meanwhileText: [
+      "그동안 {link}에서 고객별 납부 조건을 확인하세요.",
+      "Meanwhile, check each customer's payment terms in {link}.",
+      "في الأثناء، تحقّق من شروط الدفع لكل عميل في {link}.",
+    ],
   },
   {
     screen: "I01",
@@ -67,7 +87,13 @@ export const interimEntries: readonly InterimEntry[] = [
       "This page will show invoice drafts, issued invoices and corrections per customer and month.",
       "ستعرض هذه الصفحة مسودات الفواتير والفواتير الصادرة والتصحيحات لكل عميل وشهر.",
     ],
-    meanwhile: "B09",
+    meanwhile: "B08",
+    meanwhileView: "charges",
+    meanwhileText: [
+      "그동안 {link}에서 청구 금액을 검토하세요.",
+      "Meanwhile, review charges in {link}.",
+      "في الأثناء، راجع الرسوم في {link}.",
+    ],
   },
   {
     screen: "I02",
@@ -78,6 +104,12 @@ export const interimEntries: readonly InterimEntry[] = [
       "ستعرض هذه الصفحة كيفية تسليم الفواتير المعتمدة إلى نظام ERP وإرسالها إلى المستلمين.",
     ],
     meanwhile: "B09",
+    meanwhileView: "pending",
+    meanwhileText: [
+      "그동안 {link}에서 대기 중인 승인 요청을 결정하세요.",
+      "Meanwhile, decide pending approval requests in {link}.",
+      "في الأثناء، اتخذ القرار في طلبات الموافقة المعلّقة في {link}.",
+    ],
   },
   {
     screen: "I03",
@@ -87,7 +119,13 @@ export const interimEntries: readonly InterimEntry[] = [
       "This page will show generated handoff files and whether each was applied.",
       "ستعرض هذه الصفحة ملفات التسليم المُنشأة وما إذا طُبّق كل منها.",
     ],
-    meanwhile: "B09",
+    meanwhile: "O03",
+    meanwhileView: "documents",
+    meanwhileText: [
+      "그동안 {link}에서 문서 발행 설정을 확인하세요.",
+      "Meanwhile, check document settings in {link}.",
+      "في الأثناء، تحقّق من إعدادات المستندات في {link}.",
+    ],
   },
   {
     screen: "I04",
@@ -97,7 +135,13 @@ export const interimEntries: readonly InterimEntry[] = [
       "This page will show delivery packages per recipient and their delivery history.",
       "ستعرض هذه الصفحة حزم الإرسال لكل مستلم وسجل إرسالها.",
     ],
-    meanwhile: "B09",
+    meanwhile: "O03",
+    meanwhileView: "documents",
+    meanwhileText: [
+      "그동안 {link}에서 문서 수신자를 확인하세요.",
+      "Meanwhile, check document recipients in {link}.",
+      "في الأثناء، تحقّق من مستلمي المستندات في {link}.",
+    ],
   },
   {
     screen: "R01",
@@ -108,6 +152,11 @@ export const interimEntries: readonly InterimEntry[] = [
       "ستعرض هذه الصفحة تقارير التكلفة والرسوم والهامش حسب الفترة.",
     ],
     meanwhile: "S04",
+    meanwhileText: [
+      "그동안 {link}에서 수집된 비용을 살펴보세요.",
+      "Meanwhile, explore collected costs in {link}.",
+      "في الأثناء، استكشف التكاليف المجمّعة في {link}.",
+    ],
   },
   {
     screen: "R02",
@@ -119,6 +168,11 @@ export const interimEntries: readonly InterimEntry[] = [
     ],
     meanwhile: "B09",
     meanwhileView: "history",
+    meanwhileText: [
+      "그동안 {link}에서 결정 이력을 확인하세요.",
+      "Meanwhile, see decision history in {link}.",
+      "في الأثناء، اطّلع على سجل القرارات في {link}.",
+    ],
   },
   {
     screen: "U04",
@@ -129,6 +183,12 @@ export const interimEntries: readonly InterimEntry[] = [
       "ستعرض هذه الصفحة كل الإجراءات المطلوبة ومن يمكنه تنفيذ كل منها.",
     ],
     meanwhile: "B09",
+    meanwhileView: "pending",
+    meanwhileText: [
+      "그동안 {link}에서 결정을 기다리는 요청을 확인하세요.",
+      "Meanwhile, see requests waiting for a decision in {link}.",
+      "في الأثناء، اطّلع على الطلبات التي تنتظر قرارًا في {link}.",
+    ],
   },
   {
     screen: "U03",
@@ -139,6 +199,12 @@ export const interimEntries: readonly InterimEntry[] = [
       "ستعرض هذه الصفحة الأعمال والإشعارات المسندة إليك.",
     ],
     meanwhile: "B09",
+    meanwhileView: "pending",
+    meanwhileText: [
+      "그동안 {link}에서 결정을 기다리는 요청을 확인하세요.",
+      "Meanwhile, see requests waiting for a decision in {link}.",
+      "في الأثناء، اطّلع على الطلبات التي تنتظر قرارًا في {link}.",
+    ],
   },
   {
     screen: "A01",
@@ -149,6 +215,11 @@ export const interimEntries: readonly InterimEntry[] = [
       "ستجيب هذه الصفحة عن الأسئلة المتعلقة ببيانات الفوترة.",
     ],
     meanwhile: "S04",
+    meanwhileText: [
+      "그동안 {link}에서 수집된 비용을 살펴보세요.",
+      "Meanwhile, explore collected costs in {link}.",
+      "في الأثناء، استكشف التكاليف المجمّعة في {link}.",
+    ],
   },
   {
     screen: "P06",
@@ -156,9 +227,14 @@ export const interimEntries: readonly InterimEntry[] = [
     purpose: [
       "이 화면에서는 데모 데이터의 시나리오와 생성 결과를 보여 줄 예정입니다.",
       "This page will show the demo data scenarios and what each load created.",
-      "ستعرض هذه الصفحة سيناريوهات بيانات العرض التجريبي وما أنشأه كل تحميل.",
+      "ستعرض هذه الصفحة سيناريوهات البيانات التجريبية وما أنشأه كل تحميل.",
     ],
     meanwhile: "S03",
+    meanwhileText: [
+      "그동안 {link}에서 불러온 데모 입력을 확인하세요.",
+      "Meanwhile, see the loaded demo inputs in {link}.",
+      "في الأثناء، اطّلع على المدخلات التجريبية المحمّلة في {link}.",
+    ],
   },
   {
     screen: "B09",
@@ -171,6 +247,11 @@ export const interimEntries: readonly InterimEntry[] = [
     ],
     meanwhile: "B09",
     meanwhileView: "history",
+    meanwhileText: [
+      "그동안 {link}에서 결정 이력을 확인하세요.",
+      "Meanwhile, see decision history in {link}.",
+      "في الأثناء، اطّلع على سجل القرارات في {link}.",
+    ],
   },
   {
     screen: "B09",
@@ -183,6 +264,11 @@ export const interimEntries: readonly InterimEntry[] = [
     ],
     meanwhile: "B09",
     meanwhileView: "pending",
+    meanwhileText: [
+      "그동안 {link}에서 대기 중인 요청을 결정하세요.",
+      "Meanwhile, decide pending requests in {link}.",
+      "في الأثناء، اتخذ القرار في الطلبات المعلّقة في {link}.",
+    ],
   },
 ];
 

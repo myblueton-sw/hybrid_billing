@@ -211,6 +211,9 @@ func (h closingHandler) Apply(ctx commands.Context) (commands.Outcome, error) {
 		return commands.Outcome{}, refuse(commands.PermissionDenied)
 	}
 	now := s.clock().UTC().Round(0)
+	if now.Before(s.closing.at) {
+		now = s.closing.at
+	}
 	s.closing.at = now
 	rec := closingRecord{V: closingRecordVersion, Op: h.kind, Workspace: ctx.Workspace, Actor: ctx.User, At: now.Format(closingTimeFormat), Rationale: ctx.Rationale}
 	if _, err := encodeClosingRecord(rec); err != nil {

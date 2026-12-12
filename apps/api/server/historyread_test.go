@@ -374,3 +374,60 @@ func TestHistoryReadRefusesOthers(t *testing.T) {
 		t.Fatalf("other workspace %s", other.raw)
 	}
 }
+
+func TestHistoryAuditWalkStopsAtTheTotalCapAndContinues(t *testing.T) {
+	saved := auditWalkCap
+	auditWalkCap = 1000
+	defer func() { auditWalkCap = saved }()
+	mutating := map[string]bool{"contract.end": true}
+	j := auditRecords(1, 2500, func(i int) commands.Record {
+		ws := "theirs"
+		if i == 0 || i == 1 || i == 1700 {
+			ws = "mine"
+		}
+		return commands.Record{Workspace: ws, Command: "contract.end"}
+	})
+	first := scanAudit(j, "mine", mutating, auditQuery{limit: 50})
+	if !first.stopped || len(first.records) != 1 || first.records[0].Sequence != 1701 || first.next != 1501 {
+		t.Fatalf("first: stopped %v records %d next %d", first.stopped, len(first.records), first.next)
+	}
+	second := scanAudit(j, "mine", mutating, auditQuery{limit: 50, before: first.next})
+	if !second.stopped || len(second.records) != 0 || second.next != 501 {
+		t.Fatalf("second: stopped %v records %d next %d", second.stopped, len(second.records), second.next)
+	}
+	third := scanAudit(j, "mine", mutating, auditQuery{limit: 50, before: second.next})
+	if third.stopped || third.next != 0 || len(third.records) != 2 || third.records[0].Sequence != 2 || third.records[1].Sequence != 1 {
+		t.Fatalf("third: stopped %v records %d next %d", third.stopped, len(third.records), third.next)
+	}
+}
+
+func TestHistoryReadStopsAtTheTotalCapForAQuietWorkspace(t *testing.T) {
+	f, admin := auditAdmin(t)
+	if got := f.auditCall(admin, "contract.audit_probe", "q1", auditContract); got.status != 200 {
+		t.Fatalf("probe %s", got.raw)
+	}
+	for i := 0; i < 5; i++ {
+		if got := f.call("contract.audit_peek", `{"request_id":"p`+strconv.Itoa(i)+`","target_id":"t1","body":{"note":"x"}}`, admin.cookie, admin.csrf); got.status != 200 {
+			t.Fatalf("peek %s", got.raw)
+		}
+	}
+	saved := auditWalkCap
+	auditWalkCap = 2
+	defer func() { auditWalkCap = saved }()
+	seen, stops, query := 0, 0, "group=contract"
+	for pages := 0; pages < 20; pages++ {
+		got := f.historyRead(admin, query)
+		seen += len(historyEntries(t, got))
+		if got.body["scan_stopped"] == true {
+			stops++
+		}
+		next, _ := got.body["next"].(string)
+		if next == "" {
+			break
+		}
+		query = "group=contract&before=" + next
+	}
+	if seen != 1 || stops == 0 {
+		t.Fatalf("seen %d stops %d", seen, stops)
+	}
+}

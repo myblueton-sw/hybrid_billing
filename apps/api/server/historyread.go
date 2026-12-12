@@ -29,6 +29,8 @@ const (
 
 var auditScanBudget = 5000
 
+var auditWalkCap = 20000
+
 var auditKey = func() [64]byte {
 	var k [64]byte
 	_, _ = rand.Read(k[:])
@@ -276,7 +278,7 @@ func scanAudit(j auditJournal, workspace string, mutating map[string]bool, q aud
 		}
 		hi = min(last, q.before-1)
 	}
-	own := 0
+	own, walked := 0, 0
 	for hi >= first {
 		lo := first
 		if hi-first+1 > auditWindow {
@@ -288,6 +290,7 @@ func scanAudit(j auditJournal, workspace string, mutating map[string]bool, q aud
 			if rec.Sequence > hi || rec.Sequence < lo {
 				continue
 			}
+			walked++
 			if rec.Workspace == workspace {
 				own++
 			}
@@ -300,7 +303,7 @@ func scanAudit(j auditJournal, workspace string, mutating map[string]bool, q aud
 					return out
 				}
 			}
-			if own >= auditScanBudget {
+			if own >= auditScanBudget || walked >= auditWalkCap {
 				if rec.Sequence > first {
 					out.next, out.stopped = rec.Sequence, true
 				}
@@ -335,41 +338,55 @@ func (s *Server) auditNames(ws string) (map[string]string, []namedRow) {
 	return contracts, actors
 }
 
-func (s *Server) readCommandHistory(w http.ResponseWriter, r *http.Request) {
-	request := r.Header.Get("X-Request-Id")
+func (s *Server) auditAdmit(w http.ResponseWriter, r *http.Request, request string) (string, auditQuery, uint64, map[string]bool, bool) {
 	s.domain.RLock()
 	defer s.domain.RUnlock()
 	_, answer, ok := s.admitted(w, r)
 	if !ok {
-		return
+		return "", auditQuery{}, 0, nil, false
 	}
 	q, ok := parseAuditQuery(r)
 	if !ok {
 		failCode(w, commands.InvalidRequest, request)
-		return
+		return "", q, 0, nil, false
 	}
 	ws := answer.Workspace()
 	if q.cursor != "" {
 		if q.before, ok = auditOpen(auditCursorKind, ws, q.cursor); !ok {
 			failCode(w, commands.InvalidRequest, request)
-			return
+			return "", q, 0, nil, false
 		}
 	}
 	var want uint64
 	if q.entry != "" {
 		if want, ok = auditOpen(auditEntryKind, ws, q.entry); !ok {
 			failCode(w, commands.InvalidRequest, request)
-			return
+			return "", q, 0, nil, false
 		}
 		q.before, q.limit = want+1, 1
 	}
-	scan := scanAudit(s.commands, ws, s.mutating, q)
+	mutating := make(map[string]bool, len(s.mutating))
+	for id, m := range s.mutating {
+		mutating[id] = m
+	}
+	return ws, q, want, mutating, true
+}
+
+func (s *Server) readCommandHistory(w http.ResponseWriter, r *http.Request) {
+	request := r.Header.Get("X-Request-Id")
+	ws, q, want, mutating, ok := s.auditAdmit(w, r, request)
+	if !ok {
+		return
+	}
+	scan := scanAudit(s.commands, ws, mutating, q)
 	if want != 0 {
 		if len(scan.records) == 1 && scan.records[0].Sequence != want {
 			scan.records = nil
 		}
 		scan.next, scan.stopped = 0, false
 	}
+	s.domain.RLock()
+	defer s.domain.RUnlock()
 	contracts, actors := s.auditNames(ws)
 	people := map[string]string{}
 	for _, a := range actors {
@@ -417,7 +434,7 @@ func auditReadPath() map[string]any {
 		"x-query":         "each parameter at most once and non-empty; entry only alone; any other parameter, a repeat, a bad value, or a cursor or entry id that is tampered with or was issued to another workspace is 422 invalid_request",
 		"x-scope":         "the session's workspace only; registered mutating commands only, including refusals made by the command registry; refusals made earlier at the session, trust hold, step-up or financial, document, result and issuance boundaries are not listed; no parameter names a workspace",
 		"x-order":         "newest first; journal sequence numbers are not returned",
-		"x-detail-bounds": "pages of at most 100 entries; one request examines at most scan_budget records of the session workspace; next is an opaque cursor bound to the workspace, passed as before; scan_stopped is true when that budget ran out before the page filled",
+		"x-detail-bounds": "pages of at most 100 entries; one request examines at most scan_budget records of the session workspace and at most 20000 journal records in all, reading the journal in short windows without holding the domain lock; next is an opaque cursor bound to the workspace, passed as before; scan_stopped is true when either bound was reached before the page filled",
 		"x-redacted":      "payload digest, request id, operation id, field values, rationale and workspace are not returned",
 		"x-retention":     "the command journal is in memory, kept for retention_hours and cleared on restart",
 		"responses": map[string]any{"200": map[string]any{"description": "entries with id (opaque), at, actor, actor_name, path, command, group, target, target_name, outcome and replay; next, scan_stopped, scan_budget, retention_hours, actors and groups"},

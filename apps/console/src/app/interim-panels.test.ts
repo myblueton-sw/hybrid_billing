@@ -14,7 +14,7 @@ import {
 } from "./interim-panels";
 import InterimPanel from "./InterimPanel";
 import { pageDescriptionOf, dataSourceDetailOf } from "./page-title";
-import ServiceNavigation from "./ServiceNavigation";
+import ServiceNavigation, { entryUnavailable } from "./ServiceNavigation";
 
 const screen = (id: string) => planningScreens.find((s) => s.id === id);
 
@@ -98,7 +98,7 @@ test("interim screens drop the purpose subtitle and say in About this data that 
   assert.equal(app.includes("purposeOf("), false);
 });
 
-test("menu entries of interim screens carry the muted suffix, and no other entry does", () => {
+test("a menu entry carries the muted suffix only when it and every screen under it are interim", () => {
   const html = renderToStaticMarkup(
     createElement(ServiceNavigation, {
       locale: "en",
@@ -113,8 +113,10 @@ test("menu entries of interim screens carry the muted suffix, and no other entry
   assert.ok(anchors.length > 20);
   for (const [, path, inner] of anchors) {
     const id = planningScreens.find((s) => s.path === path)!.id;
-    assert.equal(inner.includes('<span class="interim-suffix">(not yet available)</span>'), interimScreen(id), id);
+    assert.equal(inner.includes('<span class="interim-suffix">(not yet available)</span>'), entryUnavailable(id), id);
   }
+  assert.equal(entryUnavailable("R01"), false, "Reports leads to the live R02");
+  assert.ok(interimScreen("R01"));
   const css = readFileSync(new URL("./interim.css", import.meta.url), "utf8");
   assert.match(css, /\.interim-suffix \{[^}]*color: var\(--text-muted\);/);
   assert.doesNotMatch(css.slice(css.indexOf(".interim-suffix")), /border|background/);

@@ -38,7 +38,7 @@ const purposes: Record<string, Tr> = {
   I03: ["청구 파일을 후속 시스템에 인계하고 인계별 반영 결과를 확인합니다.", "Hand over billing files to downstream systems and check the outcome of each handoff.", "سلّم ملفات الفوترة إلى الأنظمة اللاحقة وتحقّق من نتيجة كل تسليم."],
   I04: ["고객에게 공개할 범위를 정하고 전달 패키지를 준비합니다.", "Decide what customers may see and prepare the packages delivered to them.", "حدّد ما يمكن للعملاء رؤيته وجهّز الحزم المرسلة إليهم."],
   R01: ["정형 청구 리포트를 조회하고 기간을 비교해 결과를 내보냅니다.", "Run standard billing reports, compare periods and export the results.", "شغّل تقارير الفوترة القياسية وقارن الفترات وصدّر النتائج."],
-  R02: ["누가 언제 무엇을 바꿨는지와 변경별로 기록된 증빙을 찾습니다.", "Find who changed what and when, and the evidence recorded with each change.", "اعثر على من غيّر ماذا ومتى، والأدلة المسجّلة مع كل تغيير."],
+  R02: ["누가 언제 어떤 청구 기록을 바꿨는지와 그 결과를 찾습니다.", "Find who changed which billing records, when, and with what result.", "اعثر على من غيّر أي سجلات فوترة ومتى وبأي نتيجة."],
   A01: ["Assistant에게 업무 계획을 요청하고 제안된 단계와 결과를 검토합니다.", "Ask the assistant to plan work, then review its proposed steps and results.", "اطلب من المساعد تخطيط العمل، ثم راجع الخطوات المقترحة والنتائج."],
   M02: ["ID 제공자와 사용자가 지켜야 할 로그인 규칙을 설정합니다.", "Configure identity providers and the sign-in rules users must meet.", "اضبط مزوّدي الهوية وقواعد تسجيل الدخول التي يجب أن يستوفيها المستخدمون."],
   M03: ["역할과 위임을 부여하고 사용자별 실제 접근 권한을 확인합니다.", "Assign roles and delegations and see the access each user actually has.", "امنح الأدوار والتفويضات واطّلع على الوصول الفعلي لكل مستخدم."],

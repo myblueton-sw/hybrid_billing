@@ -77,19 +77,19 @@
     "tabs": [
       {
         "key": "events",
-        "labelKo": "사건 목록"
+        "labelKo": "활동 기록"
       },
       {
         "key": "detail",
-        "labelKo": "행위 상세"
+        "labelKo": "기록 상세"
       },
       {
         "key": "diff",
-        "labelKo": "개정 차이"
+        "labelKo": "변경 전후"
       },
       {
         "key": "evidence",
-        "labelKo": "관련 증거"
+        "labelKo": "기록 범위"
       }
     ],
     "scopeKeys": [

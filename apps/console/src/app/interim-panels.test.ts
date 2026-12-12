@@ -41,7 +41,7 @@ test("every registered interim path names a pending HYB-492 step, a real screen 
 });
 
 test("paths that answered 404 or 501 because they are not built resolve to the interim panel on every tab", () => {
-  for (const id of ["B10", "B11", "O04"]) {
+  for (const id of ["B11", "O04"]) {
     assert.ok(interimScreen(id), id);
     for (const t of screen(id)!.tabs) assert.ok(interimFor(id, t.key), `${id}:${t.key}`);
   }

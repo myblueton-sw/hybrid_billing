@@ -1,97 +1,108 @@
 export const views = ["ledger", "partial", "reversals", "references"] as const;
 export type View = (typeof views)[number];
-export const protections = [
-  "available",
-  "reserved",
-  "outcome_unknown",
-  "applied",
-  "release_pending",
-  "released",
-  "replacement_pending",
-  "cancelled",
-  "superseded",
-  "unknown",
-] as const;
-export type Protection = (typeof protections)[number];
-export type ClaimRecord = {
+
+export type Scope = { contract: string; component: string; instance: string };
+
+export type ClaimComponent = {
   id: string;
-  revision: string | null;
-  application_id: string | null;
-  obligation_id: string | null;
-  purpose: string | null;
-  target: {
-    label: string;
-    entity: string | null;
-    customer: string | null;
-    contract: string | null;
-    component: string | null;
-    period: string | null;
-  };
-  protection: Protection;
-  partial: boolean | null;
-  updated_at: string;
-  coverage: {
-    identity: string | null;
-    universe: string | null;
-    unit: string | null;
-    unit_version: string | null;
-    description: string | null;
-    reserved: string | null;
-    applied: string | null;
-    reversed: string | null;
-    available: string | null;
-  };
-  amounts: {
-    currency: string;
-    basis: "net" | "tax" | "gross" | "expense";
-    applied: string | null;
-    remaining: string | null;
-    reversed: string | null;
-  }[];
-  lineage: {
-    source: string | null;
-    allocation: string | null;
-    sales: string | null;
-    charge_line: string | null;
-    submission: string | null;
-  };
-  correction: {
-    original_claim_id: string | null;
-    linked_claim_ids: string[];
-    disposition:
-      | "none"
-      | "money_only"
-      | "quantity_reversal"
-      | "replacement_pending"
-      | "cancelled"
-      | "superseded"
-      | "unknown";
-  };
-  external: {
-    kind: "erp_order" | "prepayment" | "invoice" | "submission" | "other";
-    id: string;
-    revision: string | null;
-    observed_at: string | null;
-    outcome: "pending" | "unknown" | "applied" | "not_applied" | "cancelled";
-  }[];
-  blockers: { code: string; text: string }[];
+  kind: string;
+  billable: boolean;
+  route: string;
+  reference: string;
+  instances: string[];
+  billing: string;
 };
-export type Data = {
-  schema: 1;
-  numeric_format: "decimal-strings-read-v1";
-  read_only: true;
-  commands: "unconnected";
-  source_mode: "synthetic" | "live";
-  auth_scope: string;
-  snapshot: string;
-  permission_revision: string;
-  view: View;
-  selection: { state: Protection | ""; q: string };
-  cursor: string | null;
-  next_cursor: string | null;
-  total: number | null;
-  observed_at: string;
-  records: ClaimRecord[];
+
+export type ClaimRevision = {
+  number: number;
+  from: string;
+  to: string;
+  effective_to: string;
+  path: string;
+  state: string;
+  author: string;
+  approver: string;
+  approved_at: string;
+  components: ClaimComponent[];
 };
-export type ReadResult =
-  { kind: "loaded"; data: Data } | { kind: "unconnected" };
+
+export type ClaimReversal = {
+  id: string;
+  application: string;
+  quantity: string;
+  amount: string;
+  state: string;
+  author: string;
+  approver: string;
+  written_at: string;
+  approved_at: string;
+};
+
+export type ClaimApplication = {
+  id: string;
+  scope: Scope;
+  start: string;
+  end: string;
+  mode: string;
+  source: string;
+  quantity: string;
+  amount: string;
+  currency: string;
+  calculation: string;
+  origin: string;
+  reference: string;
+  state: string;
+  reversed_quantity: string;
+  reversed_amount: string;
+  confirmed_at: string;
+  reversals: ClaimReversal[] | null;
+};
+
+export type ClaimRemaining = { application: string; scope: Scope; quantity: string; amount: string };
+
+export type ClaimSource = {
+  source: string;
+  quantity: string;
+  amount: string;
+  currency: string;
+  used_quantity: string;
+  used_amount: string;
+  remaining: ClaimRemaining[];
+};
+
+export type ClaimHold = {
+  id: string;
+  kind: string;
+  state: string;
+  scope: Scope;
+  start: string;
+  end: string;
+  reason: string;
+  count: number;
+  applications: string[];
+};
+
+export type ContractRef = { id: string; name: string; buyer: string; buyerName: string; currency: string; state: string };
+
+export type Read<T> = { kind: "ok"; value: T } | { kind: "none" } | { kind: "failed"; code: string };
+
+export type CoverageRead = { scope: Scope; read: Read<ClaimApplication[]>; more: boolean };
+
+export type ContractTrace = {
+  contract: ContractRef;
+  revisions: Read<ClaimRevision[]>;
+  coverage: CoverageRead[];
+  externals: Read<ClaimApplication[]>;
+  holds: Read<ClaimHold[]>;
+  externalsMore: boolean;
+  holdsMore: boolean;
+};
+
+export type Trace = {
+  today: string;
+  contracts: ContractTrace[];
+  contractsMore: boolean;
+  sources: { id: string; read: Read<ClaimSource> }[];
+  details: { id: string; read: Read<ClaimApplication> }[];
+  detailsCapped: boolean;
+};

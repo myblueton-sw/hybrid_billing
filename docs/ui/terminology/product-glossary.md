@@ -1085,3 +1085,26 @@ Terms of the B08 list and month page ([spec](../screens/B08/spec.md)). Row statu
 | ready-to-close | 마감 준비 완료 | Ready to close | جاهزون للإقفال | A customer that is Approved with no blocker, Waived or Invoiced. Approved with the approval not yet recorded in closing is not ready. The list column counts Approved or waived customers, because the list read has no per-row blockers. | B08 |
 | approvals-pending (AR) | 대기 중인 승인 | Approvals pending | بانتظار الموافقة | AR avoids the معلّق root here as for held. | B08 |
 | show-exact-amounts | 정확한 금액 표시 | Show exact amounts | عرض المبالغ الدقيقة | Shows the recorded decimal instead of the currency-precision display. Display never changes a recorded amount. | B08 |
+
+## U02 Closing (HYB-492 step S2.4)
+
+Terms of the read-only U02 page, which reads `GET /api/v1/closing/cycles[/{id}]`. They reuse the B08 terms for stage names, item states and close. KO and AR are AI drafts pending TW and native-language review (`../design-system/terminology.md`, rule 7).
+
+| Concept ID / screen | Preferred KO | Preferred EN | AR candidate | Definition and forbidden implications | Current scope |
+| --- | --- | --- | --- | --- | --- |
+| closing / U02 | 마감 관리 | Closing | إدارة الإقفال | Menu label and page title of U02. B08's "in Closing" links still read الإقفال in AR and should follow this label. It is the operations view of each bill-run month's closing steps. Not the two-person close itself, which is "Close" on B08. | U02 menu, title; B08 links |
+| bill-run-month / closing cycle | 청구 실행 월 | Bill-run month | شهر تشغيل الفوترة | One month's closing cycle (`bill-run-YYYY-MM`) with its customers and steps. Not a calendar month without a bill run. | U02 list |
+| closing-calendar-approval / `calendar_approval` | 마감 일정 승인 | Closing calendar approval | اعتماد تقويم الإقفال | The workspace policy for approving a closing calendar: on means a second person approves; off means the proposer may approve alone. Shows who last changed it. Not a charge approval or a close. | U02 policy section |
+| done-or-waived | 완료 또는 면제 | Done or waived | مكتملة أو مُعفاة | Count of a step's customers whose item is done or waived, out of all customers in the month. Not a count of paid or invoiced customers. | U02 steps table |
+| past-due / `open_past_due` + `held_past_due` | 기한 지남 | Past due | متأخرة | Customers whose step is not done or on hold after its current due date, measured at the read. The count links to those customers. Not a late payment. | U02 steps table |
+| closing-step not done / `open` | 미완료 | Not done | غير مكتملة | Same as B08: a customer's closing step that is not done yet. Not the run status Open. | U02, B08 |
+| event added | 추가됨 | Added | أُضيف | The customer was added to the month. U02 does not show it as a last change. | U02 |
+| event completed | 완료 기록 | Completed | سُجّل الإكمال | The step was recorded as done, for charge approval with an existing approved request. | U02 |
+| event reopened | 다시 열림 | Reopened | أُعيد فتحه | The module's reopen event; no console or API command produces it after a close. | U02 |
+| event held / released | 보류됨 / 보류 해제 | Put on hold / Released | احتُجز / رُفع الاحتجاز | A step was held with a reason, or the hold was removed. | U02 |
+| event waiver requested / approved / withdrawn | 면제 요청 / 면제 승인 / 면제 요청 철회 | Waiver requested / Waiver approved / Waiver withdrawn | طُلب الإعفاء / اعتُمد الإعفاء / سُحب طلب الإعفاء | The two-person waiver of a step: one person requests, a different person approves, and only the requester withdraws. Not a discount or credit. | U02 |
+| event postponement requested / approved / withdrawn | 기한 연기 요청 / 기한 연기 승인 / 기한 연기 철회 | Postponement requested / Postponement approved / Postponement withdrawn | طُلب التأجيل / اعتُمد التأجيل / سُحب طلب التأجيل | A change of a step's due date. No command exposes it yet. | U02 |
+| waiver-pending | 면제 승인 대기 | Waiver waiting for approval | إعفاء بانتظار الاعتماد | A waiver is requested and not yet decided. The step is not waived. | U02 customers table |
+| month-close / U02 column | 월 마감 | Month close | إقفال الشهر | Column heading for the state of the month's two-person close (not proposed, waiting for approval, closed). Same close as B08's "Close". Not the U02 screen name. | U02 month list |
+| past-due-since / per customer | {date}부터 기한 지남 | Past due since {date} | متأخرة منذ {date} | Shown on a customer's step that is not done or on hold after the stage's current due date. The date is the stage's due date, because the read has no per-customer due. Not-yet-due steps show plain "Not done". | U02 customers table |
+| past-due filter | 기한 지남 고객만 표시 | Showing only customers past due on {step} | يُعرض فقط العملاء المتأخرون في {step} | The result of following a step's past-due count; "Show all customers" removes it. | U02 customers table |

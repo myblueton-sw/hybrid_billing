@@ -15,7 +15,7 @@ export const titles: Record<string, Tr> = {
     "الاسترداد والوصول الطارئ",
   ],
   U01: ["전체 정산 현황", "Settlement overview", "نظرة عامة على التسوية"],
-  U02: ["마감 관리", "Closing management", "إدارة الإقفال"],
+  U02: ["마감 관리", "Closing", "إدارة الإقفال"],
   U03: ["내 작업·알림함", "My work and notifications", "أعمالي والإشعارات"],
   U04: ["청구 특이사항", "Billing findings", "ملاحظات الفوترة"],
   O01: [

@@ -66,7 +66,7 @@ export const outsideServiceNavigation = [
 export const screenLabels: Record<string, Tr> = {
   U01: ["홈", "Home", "الرئيسية"],
   U04: ["처리 필요 항목 전체", "All actions needed", "جميع الإجراءات المطلوبة"],
-  U02: ["마감 일정", "Closing calendar", "تقويم الإقفال"],
+  U02: ["마감 관리", "Closing", "إدارة الإقفال"],
   B08: ["청구 실행", "Bill runs", "تشغيلات الفوترة"],
   S06: ["대사", "Reconciliation", "المطابقة"],
   B09: ["승인함", "Approvals", "الموافقات"],

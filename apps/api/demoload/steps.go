@@ -116,7 +116,7 @@ func (l *loader) load() error {
 	if err := l.loadedBefore(); err != nil {
 		return err
 	}
-	for _, step := range []func() error{l.setups, l.mappings, l.customers, l.ingest, l.onboard, l.price, l.charge} {
+	for _, step := range []func() error{l.setups, l.mappings, l.customers, l.ingest, l.onboard, l.price, l.charge, l.closing} {
 		if err := step(); err != nil {
 			return err
 		}
@@ -138,8 +138,15 @@ func (l *loader) loadedBefore() error {
 		if err != nil {
 			return err
 		}
+		missing := "charge request " + last
+		if finished {
+			missing = "closing cycle " + l.cycleID()
+			if finished, err = l.cycleExists(); err != nil {
+				return err
+			}
+		}
 		if !finished {
-			l.say("stop", "partly loaded", "run "+l.marker()+" of "+DatasetVersion+" exists on this start but charge request "+last+" does not, so an earlier load stopped part way; start hb-api with a new data directory to load it")
+			l.say("stop", "partly loaded", "run "+l.marker()+" of "+DatasetVersion+" exists on this start but "+missing+" does not, so an earlier load stopped part way; start hb-api with a new data directory to load it")
 			return ErrPartlyLoaded
 		}
 		l.say("stop", "already loaded", "run "+l.marker()+" of "+DatasetVersion+" exists on this start; start hb-api with a new data directory to load again")

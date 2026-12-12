@@ -29,7 +29,7 @@ export const hybridBillingSteps = [
   "S10.1", "S10.2", "S10.3", "S10.4", "S10.5", "S10.6", "S10.7",
 ] as const;
 
-export const mergedSteps: readonly string[] = ["S1", "S2.3", "S4.1", "S7.4", "S9.4"];
+export const mergedSteps: readonly string[] = ["S1", "S2.3", "S2.4", "S4.1", "S7.4", "S9.4"];
 
 export const interimEntries: readonly InterimEntry[] = [
   {

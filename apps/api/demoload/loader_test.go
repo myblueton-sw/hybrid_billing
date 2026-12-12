@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -21,7 +22,7 @@ func fakeAPI(t *testing.T, h http.HandlerFunc) *api {
 	return newAPI(base, srv.Client())
 }
 
-func earlierStart(t *testing.T, requests []string) (*loader, *[]string) {
+func earlierStart(t *testing.T, requests []string, cycles ...string) (*loader, *[]string) {
 	t.Helper()
 	data, err := BuildDataset(goldenDay)
 	if err != nil {
@@ -29,6 +30,13 @@ func earlierStart(t *testing.T, requests []string) (*loader, *[]string) {
 	}
 	a := fakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
+		case strings.HasPrefix(r.URL.Path, "/api/v1/closing/cycles/"):
+			if !slices.Contains(cycles, strings.TrimPrefix(r.URL.Path, "/api/v1/closing/cycles/")) {
+				w.WriteHeader(http.StatusNotFound)
+				w.Write([]byte(`{"code":"not_found"}`))
+				return
+			}
+			w.Write([]byte(`{"id":"x"}`))
 		case strings.HasPrefix(r.URL.Path, "/api/v1/normalization/runs/"):
 			w.Write([]byte(`{"run_id":"x"}`))
 		case r.URL.Path == "/api/approval-review" && r.URL.Query().Get("view") != "history":
@@ -51,7 +59,7 @@ func earlierStart(t *testing.T, requests []string) (*loader, *[]string) {
 	return l, steps
 }
 
-func TestAnEarlierLoadIsFinishedOnlyWhenItsLastChargeRequestExists(t *testing.T) {
+func TestAnEarlierLoadIsFinishedOnlyWhenItsLastChargeRequestAndClosingCycleExist(t *testing.T) {
 	l, steps := earlierStart(t, nil)
 	last := l.lastRequest()
 	if last != "demo-2027-01-media-vsphere-charge" {
@@ -61,6 +69,10 @@ func TestAnEarlierLoadIsFinishedOnlyWhenItsLastChargeRequestExists(t *testing.T)
 		t.Fatalf("%v %v", err, *steps)
 	}
 	l, steps = earlierStart(t, []string{"focus-2027-01-charge", last})
+	if err := l.loadedBefore(); !errors.Is(err, ErrPartlyLoaded) || len(*steps) != 1 || !strings.Contains((*steps)[0], "closing cycle bill-run-2027-01") {
+		t.Fatalf("%v %v", err, *steps)
+	}
+	l, steps = earlierStart(t, []string{"focus-2027-01-charge", last}, "bill-run-2027-01")
 	if err := l.loadedBefore(); !errors.Is(err, ErrAlreadyLoaded) || len(*steps) != 1 || !strings.Contains((*steps)[0], "already loaded") {
 		t.Fatalf("%v %v", err, *steps)
 	}

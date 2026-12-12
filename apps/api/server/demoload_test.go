@@ -125,6 +125,7 @@ func TestDemoLoadRunsOnceThroughThePublicCommands(t *testing.T) {
 		t.Fatalf("the candidate: %v", err)
 	}
 	f.demoDatasetLoaded(t)
+	f.demoBillRunInReview(t, admin)
 	f.s.demoLoad.mu.Lock()
 	f.s.demoLoad.state, f.s.demoLoad.steps, f.s.demoLoad.retry = demoLoadIdle, nil, false
 	f.s.demoLoad.mu.Unlock()
@@ -271,5 +272,33 @@ func TestTheConsoleReadsAsManyDemoLoadStepsAsTheServerKeeps(t *testing.T) {
 	found := regexp.MustCompile(`export const demoLoadMaxSteps = (\d+);`).FindSubmatch(source)
 	if found == nil || string(found[1]) != strconv.Itoa(demoLoadSteps) {
 		t.Fatalf("the console step limit %q differs from the server's %d", found, demoLoadSteps)
+	}
+}
+
+func (f world) demoBillRunInReview(t *testing.T, a actor) {
+	t.Helper()
+	data, err := demoload.BuildDataset(f.s.clock())
+	if err != nil {
+		t.Fatal(err)
+	}
+	period := data.Chargeable().Format("2006-01")
+	list := billRunGet(f, a, "")
+	runs, _ := list.body["runs"].([]any)
+	if list.status != 200 || len(runs) != 1 {
+		t.Fatalf("bill runs %d %s", list.status, list.raw)
+	}
+	run, _ := runs[0].(map[string]any)
+	if run["period"] != period || run["cycle"] != "bill-run-"+period || run["status"] != billRunInReview || fmt.Sprint(run["customers"], run["approvals_pending"]) != "4 4" {
+		t.Fatalf("the demo bill run %v", run)
+	}
+	detail := billRunGet(f, a, "/"+period)
+	rows, _ := detail.body["rows"].([]any)
+	if detail.status != 200 || len(rows) != 4 {
+		t.Fatalf("the demo bill run detail %d %s", detail.status, detail.raw)
+	}
+	for _, item := range rows {
+		if row, _ := item.(map[string]any); row["status"] != billRunInReview {
+			t.Fatalf("a demo row %v", row)
+		}
 	}
 }

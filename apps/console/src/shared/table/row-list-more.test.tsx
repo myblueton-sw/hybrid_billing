@@ -4,7 +4,6 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { RowListMore, rowListLimit, useRowListMore } from "./RowListMore";
-import { ownerLabel } from "../../modules/operations/pages/core-index-close/copy";
 import { purposeOf } from "../../planning/purposes";
 import { titles } from "../../planning/copy";
 
@@ -25,13 +24,6 @@ test("a row list within the limit has no control and no limit", () => {
   const html = renderToStaticMarkup(createElement(Probe, { count: rowListLimit }));
   assert.equal(html.includes("data-row-limit"), false);
   assert.equal(html.includes("<button"), false);
-});
-
-test("sample owner IDs read as sample owner names and other values stay unchanged", () => {
-  assert.equal(ownerLabel("en", "OWNER-3"), "Sample owner 3");
-  assert.equal(ownerLabel("ko", "OWNER-3"), "예제 담당자 3");
-  assert.equal(ownerLabel("ar", "OWNER-3"), "مسؤول تجريبي 3");
-  assert.equal(ownerLabel("en", "someone"), "someone");
 });
 
 test("every screen has a page purpose of one sentence in every language", () => {

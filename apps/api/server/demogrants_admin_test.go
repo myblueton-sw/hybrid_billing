@@ -92,14 +92,14 @@ func TestDemoAdministratorSetsUpPricingAndCapturesWithFourEyes(t *testing.T) {
 	proposed := proposeBinding(f, admin, "admin-bm", bindingText(t, focusMapping(t, f)), nil)
 	f.ok(t, "binding proposed by the administrator", proposed, pricingpolicy.Pending, "")
 	bindingDigest := map[string]string{"digest": field(proposed, "digest")}
-	f.code(t, "the administrator approving its own binding", bindingMutate(f, admin, "approve", "admin-bm", bindingDigest), http.StatusForbidden, string(commands.PermissionDenied))
+	f.code(t, "the administrator without pricing approval approving its binding", bindingMutate(f, admin, "approve", "admin-bm", bindingDigest), http.StatusForbidden, string(commands.PermissionDenied))
 	f.ok(t, "binding approved by a second person", bindingMutate(f, admin3, "approve", "admin-bm", bindingDigest), pricingpolicy.Approved, "")
 	spec := focusPolicy()
 	spec.Policy.ID = "admin-bp"
 	policy := proposeVersion(f, admin, "admin-bp", policySpecText(t, spec), map[string]string{"from": spec.From.Format(time.DateOnly)})
 	f.ok(t, "policy proposed by the administrator", policy, pricingpolicy.Pending, "")
 	policyDigest := map[string]string{"digest": field(policy, "digest")}
-	f.code(t, "the administrator approving its own policy", policyMutate(f, admin, "approve", "admin-bp", policyDigest), http.StatusForbidden, string(commands.PermissionDenied))
+	f.code(t, "the administrator without pricing approval approving its policy", policyMutate(f, admin, "approve", "admin-bp", policyDigest), http.StatusForbidden, string(commands.PermissionDenied))
 	f.ok(t, "policy approved by a second person", policyMutate(f, admin3, "approve", "admin-bp", policyDigest), pricingpolicy.Approved, "")
 	f.ok(t, "linked by the administrator", linkRecord(f, admin, "admin-bm", "admin-dec", "2026-12-01"), "linked", "")
 

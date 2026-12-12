@@ -19,7 +19,7 @@ const (
 	demoReason         = "demo user grants"
 	demoGrantValidity  = 24 * time.Hour
 	demoChargeCurrency = "USD"
-	demoChargeLimit    = "10000"
+	demoChargeLimit    = "50000"
 )
 
 var errDemoGrant = errors.New("demo grant refused")

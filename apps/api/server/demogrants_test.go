@@ -65,6 +65,7 @@ func demoRights() []demoRight {
 	ws := gate.Resource{WorkspaceID: SampleWorkspace}
 	return []demoRight{
 		{"confirm input", gate.Request{Action: gate.ConfirmInput, Kind: inputauthority.ResourceKind, Resource: ws}},
+		{"inspect input", gate.Request{Action: gate.ViewCost, Kind: inputauthority.ResourceKind, Fields: []string{inputauthority.EvidenceField}, Resource: ws}},
 		{"inspect pricing", gate.Request{Action: gate.ViewCost, Kind: pricingauthority.ResourceKind, Fields: []string{pricingauthority.EvidenceField}, Resource: ws}},
 		{"propose pricing", gate.Request{Action: gate.ProposePricingPolicy, Kind: pricingauthority.ResourceKind, Resource: ws}},
 		{"use pricing", gate.Request{Action: gate.UsePricingPolicy, Kind: pricingauthority.ResourceKind, Resource: ws}},
@@ -93,9 +94,9 @@ func demoHeld(t *testing.T, f world, login string) []string {
 }
 
 var demoExpected = map[string][]string{
-	AdminLogin:  {"approve charge"},
-	Admin2Login: {"confirm input", "inspect pricing", "propose pricing", "use pricing"},
-	Admin3Login: {"inspect pricing", "approve pricing", "request charge approval"},
+	AdminLogin:  {"inspect input", "inspect pricing", "propose pricing", "use pricing", "approve charge"},
+	Admin2Login: {"confirm input", "inspect input", "inspect pricing", "propose pricing", "use pricing"},
+	Admin3Login: {"inspect input", "inspect pricing", "approve pricing", "request charge approval"},
 	MemberLogin: {},
 }
 
@@ -247,7 +248,7 @@ func TestDemoUsersWalkTheFocusPathWithFourEyes(t *testing.T) {
 		}
 	}
 	decision := map[string]string{"digest": field(request, "digest")}
-	f.code(t, "7 the author approving", f.run(admin2, "financial_charge.approve", "focus-charge", decision), http.StatusForbidden, string(commands.PermissionDenied))
+	f.code(t, "7 the author approving", f.run(admin2, "financial_charge.approve", "focus-charge", decision), http.StatusForbidden, string(commands.SelfApprovalDenied))
 	f.code(t, "7 the requester approving", f.run(admin3, "financial_charge.approve", "focus-charge", decision), http.StatusForbidden, string(commands.PermissionDenied))
 	if approved := f.run(admin, "financial_charge.approve", "focus-charge", decision); approved.status == http.StatusForbidden || approved.status == http.StatusUnauthorized {
 		t.Fatalf("7 the approver is not admitted: %s", approved.raw)

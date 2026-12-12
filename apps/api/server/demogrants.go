@@ -19,7 +19,7 @@ const (
 	demoReason         = "demo user grants"
 	demoGrantValidity  = 24 * time.Hour
 	demoChargeCurrency = "USD"
-	demoChargeLimit    = "10000"
+	demoChargeLimit    = "50000"
 )
 
 var errDemoGrant = errors.New("demo grant refused")
@@ -34,12 +34,30 @@ type demoCapability struct {
 
 var demoCapabilities = []demoCapability{
 	{"input_authority", inputauthority.Confirm, SampleAdmin2, AdminLogin, Admin3Login},
+	{"input_authority", inputauthority.Inspect, SampleAdmin, Admin2Login, Admin3Login},
+	{"input_authority", inputauthority.Inspect, SampleAdmin2, AdminLogin, Admin3Login},
+	{"input_authority", inputauthority.Inspect, SampleAdmin3, AdminLogin, Admin2Login},
+	{"pricing_authority", pricingauthority.Inspect, SampleAdmin, Admin2Login, Admin3Login},
+	{"pricing_authority", pricingauthority.Propose, SampleAdmin, Admin2Login, Admin3Login},
+	{"pricing_authority", pricingauthority.Use, SampleAdmin, Admin2Login, Admin3Login},
 	{"pricing_authority", pricingauthority.Inspect, SampleAdmin2, AdminLogin, Admin3Login},
 	{"pricing_authority", pricingauthority.Propose, SampleAdmin2, AdminLogin, Admin3Login},
 	{"pricing_authority", pricingauthority.Use, SampleAdmin2, AdminLogin, Admin3Login},
 	{"pricing_authority", pricingauthority.Inspect, SampleAdmin3, AdminLogin, Admin2Login},
 	{"pricing_authority", pricingauthority.Approve, SampleAdmin3, AdminLogin, Admin2Login},
 	{"financial_request_permission", financialrequestauthority.Request, SampleAdmin3, AdminLogin, Admin2Login},
+}
+
+type demoChargeApprover struct {
+	recipient string
+	proposer  string
+	approver  string
+	suffix    string
+}
+
+var demoChargeApprovers = []demoChargeApprover{
+	{SampleAdmin, Admin2Login, Admin3Login, ""},
+	{SampleAdmin2, AdminLogin, Admin3Login, "-2"},
 }
 
 func (s *Server) seedDemoGrants(now time.Time) error {
@@ -71,13 +89,15 @@ func (s *Server) seedDemoGrants(now time.Time) error {
 	if _, err := s.demoTwoPerson(AdminLogin, Admin2Login, "financial_policy", "confirm", "demo-charge-policy", policy); err != nil {
 		return err
 	}
-	decision := map[string]string{"recipient": SampleAdmin, "not_before": times["not_before"], "not_after": times["not_after"]}
-	if _, err := s.demoTwoPerson(Admin2Login, Admin3Login, "financial_permission", "approve", "demo-charge-decision", decision); err != nil {
-		return err
-	}
-	limit := map[string]string{"recipient": SampleAdmin, "currency": demoChargeCurrency, "limit": demoChargeLimit, "from": now.UTC().Format(time.DateOnly), "to": now.UTC().Add(demoGrantValidity).Format(time.DateOnly)}
-	if _, err := s.demoTwoPerson(Admin2Login, Admin3Login, "financial_authority", "confirm", "demo-charge-limit", limit); err != nil {
-		return err
+	for _, a := range demoChargeApprovers {
+		decision := map[string]string{"recipient": a.recipient, "not_before": times["not_before"], "not_after": times["not_after"]}
+		if _, err := s.demoTwoPerson(a.proposer, a.approver, "financial_permission", "approve", "demo-charge-decision"+a.suffix, decision); err != nil {
+			return err
+		}
+		limit := map[string]string{"recipient": a.recipient, "currency": demoChargeCurrency, "limit": demoChargeLimit, "from": now.UTC().Format(time.DateOnly), "to": now.UTC().Add(demoGrantValidity).Format(time.DateOnly)}
+		if _, err := s.demoTwoPerson(a.proposer, a.approver, "financial_authority", "confirm", "demo-charge-limit"+a.suffix, limit); err != nil {
+			return err
+		}
 	}
 	s.log.Info("demo grants active for sample users", "hours", int(demoGrantValidity/time.Hour))
 	return nil

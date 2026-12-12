@@ -158,6 +158,7 @@ func TestGrantChangesHaveFixedCallSites(t *testing.T) {
 		"vmhistorycmds.go grantVMHistory AddGrant":          true,
 		"formulacommands.go grantFormulas AddGrant":         true,
 		"fxcommands.go grantFX AddGrant":                    true,
+		"closingcommands.go grantClosing AddGrant":          true,
 	}
 	entries, _ := os.ReadDir(".")
 	found := []string{}

@@ -33,6 +33,20 @@ const (
 )
 
 var holdTable = map[string]holdRule{
+	"closing.approval_policy_set":                   {holdRefuse, reasonChange},
+	"closing.calendar_propose":                      {holdRefuse, reasonChange},
+	"closing.calendar_approve":                      {holdRefuse, reasonChange},
+	"closing.cycle_open":                            {holdRefuse, reasonChange},
+	"closing.targets_add":                           {holdRefuse, reasonChange},
+	"closing.item_complete":                         {holdRefuse, reasonChange},
+	"closing.item_hold":                             {holdRefuse, reasonChange},
+	"closing.item_release":                          {holdRefuse, reasonChange},
+	"closing.waiver_request":                        {holdRefuse, reasonChange},
+	"closing.waiver_approve":                        {holdRefuse, reasonChange},
+	"closing.waiver_withdraw":                       {holdAllow, reasonPending},
+	"bill_run.close_propose":                        {holdRefuse, reasonChange},
+	"bill_run.close_approve":                        {holdRefuse, reasonChange},
+	"bill_run.close_withdraw":                       {holdAllow, reasonPending},
 	"issuance_setup.propose_configuration":          {holdRefuse, reasonChange},
 	"issuance_setup.confirm_configuration":          {holdRefuse, reasonChange},
 	"issuance_setup.record_term":                    {holdRefuse, reasonChange},

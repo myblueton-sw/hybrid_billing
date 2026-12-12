@@ -91,7 +91,7 @@ func (s *Server) Start() error {
 	verifier := verifierOf(secret)
 	now := s.clock()
 	s.bootWorkspace, s.bootUser = s.Workspace(), EmptyAdmin
-	steps := []step{{"intake-journal", s.openIntakeJournal}, {"normalize-journal", s.openNormalizeJournal}, {"reconcile-journal", s.openReconcileJournal}, {"vmhistory-journal", s.openVMHistoryJournal}, {"energyuse-journal", s.openEnergyUseJournal}, {"fx-journal", s.openFXJournal}, {"formula-journal", s.openFormulaJournal}, {"pricing-journal", s.openPricingJournal}, {"claims-journal", s.openClaimsJournal}, {"role-journal", s.openRoleJournal}, {"setup-journal", s.openSetupJournal}, {"focusconn-journal", s.openFocusConnJournal}, {"installation-workspace", func() (bool, error) {
+	steps := []step{{"intake-journal", s.openIntakeJournal}, {"normalize-journal", s.openNormalizeJournal}, {"reconcile-journal", s.openReconcileJournal}, {"vmhistory-journal", s.openVMHistoryJournal}, {"energyuse-journal", s.openEnergyUseJournal}, {"fx-journal", s.openFXJournal}, {"formula-journal", s.openFormulaJournal}, {"pricing-journal", s.openPricingJournal}, {"claims-journal", s.openClaimsJournal}, {"closing-journal", s.openClosingJournal}, {"role-journal", s.openRoleJournal}, {"setup-journal", s.openSetupJournal}, {"focusconn-journal", s.openFocusConnJournal}, {"installation-workspace", func() (bool, error) {
 		return true, s.admin.SetInstallationWorkspace(s.Workspace())
 	}}, {"organizations-workspace", func() (bool, error) {
 		return true, s.orgWorkspace()
@@ -123,7 +123,7 @@ func (s *Server) Start() error {
 			step{"trust-grants", func() (bool, error) { return true, s.seedTrustGrants(now) }},
 			step{"bulk-grants", func() (bool, error) { return true, s.seedBulkGrants(now) }},
 			step{"integration-grants", func() (bool, error) {
-				return true, run(func() error { return s.seedIntegrationGrants(now) }, func() error { return s.seedConnectorGrants(now) }, func() error { return s.seedIntakeGrants(now) }, func() error { return s.seedNormalizeGrants(now) }, func() error { return s.seedReconcileGrants(now) }, func() error { return s.seedContractGrants(now) }, func() error { return s.seedVMHistoryGrants(now) }, func() error { return s.seedFormulaGrants(now) }, func() error { return s.seedFXGrants(now) }, s.seedSourceRoles)
+				return true, run(func() error { return s.seedIntegrationGrants(now) }, func() error { return s.seedConnectorGrants(now) }, func() error { return s.seedIntakeGrants(now) }, func() error { return s.seedNormalizeGrants(now) }, func() error { return s.seedReconcileGrants(now) }, func() error { return s.seedContractGrants(now) }, func() error { return s.seedVMHistoryGrants(now) }, func() error { return s.seedFormulaGrants(now) }, func() error { return s.seedFXGrants(now) }, func() error { return s.seedClosingGrants(now) }, s.seedSourceRoles)
 			}},
 			step{"integrations", func() (bool, error) { return true, s.seedIntegrations(now) }},
 			step{"recovery", func() (bool, error) { return true, s.seedRecovery(now) }},
@@ -162,6 +162,7 @@ func (s *Server) Start() error {
 			s.releaseFormulaJournal()
 			s.releasePricingJournal()
 			s.releaseClaimsJournal()
+			s.releaseClosingJournal()
 			return err
 		}
 	}

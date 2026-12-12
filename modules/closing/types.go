@@ -52,6 +52,9 @@ const (
 	StateProposed = "proposed"
 	StateActive   = "active"
 
+	ApprovalSecondPerson = "second_person"
+	ApprovalPolicyOff    = "policy_off"
+
 	ItemOpen   = "open"
 	ItemDone   = "done"
 	ItemWaived = "waived"
@@ -139,6 +142,7 @@ type CalendarView struct {
 	State    string
 	Proposer string
 	Approver string
+	Approval string
 }
 
 type Rule struct {

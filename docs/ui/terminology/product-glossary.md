@@ -1060,3 +1060,24 @@ Recorded conflicts, not resolved here:
 - Arabic "تشغيلات الفوترة" is the TW choice for bill runs over "عمليات الفوترة" (reads as billing operations) and "دورات الفوترة" (billing cycle, a period); native review pending.
 - Arabic demo wording is one term, "البيانات التجريبية", in the badge, the demo banner and P06.
 - B07 Arabic keeps the product noun: "سوق Marketplace".
+
+## B08 bill run (HYB-492 step S2.3)
+
+Terms of the B08 list and month page ([spec](../screens/B08/spec.md)). Row status follows HYB-492 design section 4.1.1; close terms follow section 4.1.2. KO and AR are AI drafts pending native-language review (`../design-system/terminology.md`, rule 7).
+
+| Concept ID / screen | Preferred KO | Preferred EN | AR candidate | Definition and forbidden implications | Current scope |
+| --- | --- | --- | --- | --- | --- |
+| bill-run-close | 마감 | Close | الإقفال | The two-person act that fixes a month's approved and waived customers. A closed month cannot be reopened; corrections are credits or reissues. Not invoice issue, payment or ERP posting. | B08 close actions |
+| propose-close / `bill_run.close_propose` | 마감 제안 | Propose close | اقتراح الإقفال | First of the two people; freezes the customer list for approval. Not a close by itself. | B08 |
+| approve-close / `bill_run.close_approve` | 마감 승인 | Approve close | اعتماد الإقفال | Second, different person; closes the month. The proposer can never approve. | B08 |
+| withdraw-close / `bill_run.close_withdraw` | 마감 제안 철회 | Withdraw close proposal | سحب اقتراح الإقفال | Only the proposer removes the proposal; the month stays open. Not a rejection. | B08 |
+| record-approval-in-closing / `closing.item_complete` | 마감에 승인 기록 | Record approval in closing | تسجيل الاعتماد في الإقفال | Marks a customer's charge-approval closing step done with an existing approved request. It approves nothing new. | B08 customer details |
+| row-status not_calculated | 계산되지 않음 | Not calculated | لم يُحتسب | No current calculation for the month. Not a zero charge. | B08 |
+| row-status held | 보류 | On hold | محتجَز | A closing step of the customer is held with a reason; release or waive in Closing. AR avoids معلّق (Suspended on M01). | B08 |
+| row-status calculated | 계산됨 | Calculated | مُحتسب | A current calculation exists without an approval request. | B08 |
+| row-status in_review | 승인 대기 | In review | قيد المراجعة | An approval request is waiting for a decision. Not approved. | B08 |
+| row-status approved | 승인됨 | Approved | معتمد | The current calculation is approved. Not yet invoiced or closed. | B08 |
+| row-status waived | 면제됨 | Waived | مُعفى | Left out of this month's charge by an approved waiver; its amount is shown apart, never added to the charge. Not a discount or credit. | B08 |
+| row-status invoiced | 청구서 발행됨 | Invoiced | صدرت الفاتورة | The invoice for the customer is issued. Not paid. | B08 |
+| run-status closed | 마감됨 | Closed | مُقفَل | The month passed the two-person close. | B08 |
+| show-exact-amounts | 정확한 금액 표시 | Show exact amounts | عرض المبالغ الدقيقة | Shows the recorded decimal instead of the currency-precision display. Display never changes a recorded amount. | B08 |

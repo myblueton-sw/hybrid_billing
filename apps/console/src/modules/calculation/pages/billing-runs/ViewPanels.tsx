@@ -2,7 +2,6 @@ import type { Locale } from "../../../../shared/types";
 import type { OverviewData, FocusRow } from "./api";
 import { compare, type Baseline } from "./model";
 import { t, basisLabel, unavailable, unknown } from "./copy";
-import { Totals } from "./SourceInputs";
 import { Money, RowAmount, AmountValue } from "./Amounts";
 import {
   fieldLabel,
@@ -65,93 +64,6 @@ function Authorities({ locale: l }: { locale: Locale }) {
   );
 }
 export { Authorities };
-export function Runs({
-  locale: l,
-  data,
-  go,
-}: {
-  locale: Locale;
-  data: OverviewData;
-  go: (v: string) => void;
-}) {
-  const stages = [
-    [
-      t(l, "Scope", "대상 범위", "النطاق"),
-      t(
-        l,
-        "Source selection only",
-        "원천 조회 범위만 선택됨",
-        "اختيار مصدر فقط",
-      ),
-    ],
-    [
-      t(l, "Source readiness", "원천 준비", "جاهزية المصدر"),
-      t(
-        l,
-        "Read; completeness unverified",
-        "조회됨 · 완전성 미확인",
-        "مقروء؛ الاكتمال غير متحقق",
-      ),
-    ],
-    [t(l, "Allocation", "배분", "التوزيع"), unavailable(l)],
-    [t(l, "Full calculation", "전체 계산", "الاحتساب الكامل"), unavailable(l)],
-    [t(l, "Approval", "승인", "الاعتماد"), unavailable(l)],
-    [
-      t(l, "Issuance and delivery", "발행·전달", "الإصدار والتسليم"),
-      unavailable(l),
-    ],
-    [t(l, "Closing", "마감", "الإقفال"), unavailable(l)],
-  ];
-  return (
-    <>
-      <div className="b08-run-grid">
-        <Totals locale={l} data={data} />
-        <section className="b08-empty-state">
-          <h2>
-            {t(l, "Billing runs", "청구 계산 실행", "عمليات احتساب الفواتير")}
-          </h2>
-          <p>
-            {t(
-              l,
-              "Run records cannot be shown because the billing execution service is not connected.",
-              "청구 계산 실행 서비스가 연결되지 않아 실행 이력을 표시할 수 없습니다.",
-              "لا يمكن عرض سجلات العمليات لأن خدمة احتساب الفواتير غير متصلة.",
-            )}
-          </p>
-          <div className="b08-actions">
-            <Button onClick={() => go("inputs")}>
-              {t(
-                l,
-                "Inspect input rows",
-                "입력 명세 확인",
-                "فحص صفوف المدخلات",
-              )}
-            </Button>
-            <Button onClick={() => go("comparison")}>
-              {t(
-                l,
-                "Compare source baseline",
-                "원천 비교 기준 보기",
-                "عرض مقارنة مرجع المصدر",
-              )}
-            </Button>
-          </div>
-        </section>
-      </div>
-      <section>
-        <h2>{t(l, "Billing flow", "청구 업무 흐름", "مسار الفوترة")}</h2>
-        <ol className="b08-flow">
-          {stages.map(([label, status]) => (
-            <li key={label}>
-              <span>{label}</span>
-              <small>{status}</small>
-            </li>
-          ))}
-        </ol>
-      </section>
-    </>
-  );
-}
 export function Trace({
   locale: l,
   row,

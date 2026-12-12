@@ -440,11 +440,6 @@
 .b08-total-list dd > bdi {
   white-space: nowrap;
 }
-.b08-run-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
-  gap: var(--space-24);
-}
 
 .b08-two-cols,
 .b08-observations {
@@ -464,24 +459,6 @@
 .b08-check-groups > section:last-child {
   border: 0;
   padding: 0;
-}
-.b08-flow {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: var(--space-16);
-  padding-inline-start: 0;
-  padding-block: var(--space-8) 0;
-  list-style-position: inside;
-}
-.b08-flow li {
-  min-width: 0;
-}
-.b08-flow li > span {
-  display: inline;
-  font-weight: var(--weight-strong);
-}
-.b08-flow small {
-  margin-block-start: var(--space-8);
 }
 .b08-authorities {
   padding-block-start: var(--space-16);
@@ -525,12 +502,8 @@
   background: var(--surface-base);
 }
 @media (max-width: 1250px) {
-  .b08-screen .b08-workspace.has-detail,
-  .b08-run-grid {
+  .b08-screen .b08-workspace.has-detail {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .b08-flow {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 @media (max-width: 767px) {
@@ -559,9 +532,6 @@
     border-inline-end: 0;
     border-block-end: 1px solid var(--border-container);
     padding-block-end: var(--space-16);
-  }
-  .b08-flow {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .b08-mobile-list > article > .b08-detail {
     border-block-start: 1px solid var(--border-container);

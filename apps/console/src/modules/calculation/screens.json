@@ -16,7 +16,7 @@
     "tabs": [
       {
         "key": "runs",
-        "labelKo": "실행 목록"
+        "labelKo": "청구 실행"
       },
       {
         "key": "inputs",
@@ -52,11 +52,16 @@
       "ccy",
       "asof"
     ],
-    "titleKo": "청구 실행·전후 비교",
-    "scopeLabelKo": "기간·계약/법인·통화·정책 revision·대상 매니페스트",
-    "purposeKo": "입력/귀속/정책/FX/엔진 버전·대상·금액·규칙추적·완전성·job, 계산/검증/비교/승인 요청",
-    "commandReferences": [],
-    "actionEvidence": "계산 실행 (async); 이전 실행 비교; 실패 구간 재시도; 승인 요청 (→B09); 월별 인식 배치 검증·고정; 월별 인식 승인 요청 (B09 `monthly_recognition`)."
+    "titleKo": "청구 실행",
+    "scopeLabelKo": "월·고객(계약)·통화",
+    "purposeKo": "월별 청구 실행 목록과 월 화면: 고객별 상태·차단 사유·다음 단계, 청구 금액·비용·마진, 승인 대기, 두 사람 마감(제안·승인·철회), 마감 후 재개 없음",
+    "commandReferences": [
+      "closing.item_complete",
+      "bill_run.close_propose",
+      "bill_run.close_approve",
+      "bill_run.close_withdraw"
+    ],
+    "actionEvidence": "마감에 승인 기록 (closing.item_complete); 마감 제안·승인·철회 (bill_run.close_*); 계산·승인 요청은 청구 후보(view=charges)에서; 승인 결정은 B09."
   },
   {
     "id": "B10",

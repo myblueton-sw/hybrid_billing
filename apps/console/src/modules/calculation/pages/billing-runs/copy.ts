@@ -3,7 +3,7 @@ export const t = (l: Locale, en: string, ko: string, ar: string) =>
   l === "ko" ? ko : l === "ar" ? ar : en;
 export const tabLabel = (l: Locale, k: string) =>
   ({
-    runs: t(l, "Billing runs", "실행 목록", "عمليات احتساب الفواتير"),
+    runs: t(l, "Bill runs", "청구 실행", "تشغيلات الفوترة"),
     inputs: t(l, "Inputs and policies", "입력·정책", "المدخلات والسياسات"),
     trace: t(
       l,

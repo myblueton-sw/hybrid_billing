@@ -665,6 +665,10 @@ export type FxCommandId = `fx.${"observation_record" | "observation_approve" | "
 
 export type CommandId =
   | FxCommandId
+  | "bill_run.close_propose"
+  | "bill_run.close_approve"
+  | "bill_run.close_withdraw"
+  | "closing.item_complete"
   | "onboarding.setup_start"
   | "onboarding.setup_answer"
   | "onboarding.setup_exit"

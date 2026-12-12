@@ -95,6 +95,7 @@ export default function ScreenBody({ live, screen, l, params, tab, audience, mod
   ) : liveBilling ? (
     <BillingRuns
       locale={l}
+      objectId={objectId}
       params={params}
       view={tab}
       onState={onState}

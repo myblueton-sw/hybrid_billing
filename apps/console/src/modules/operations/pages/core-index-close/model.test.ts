@@ -1,63 +1,66 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  fixtureTargets,
-  filterTargets,
-  dateCounts,
-  emptyFilter,
-  isOverdue,
-} from "./model";
-test("closing targets preserve independent states, schedules and scope", () => {
-  const rows = fixtureTargets("sample-a", "2026-10");
-  assert.equal(rows.length, 1200);
-  assert.equal(new Set(rows.map((r) => r.id)).size, 1200);
-  for (const state of ["exempt", "complete", "held", "blocked"])
-    assert.equal(rows.filter((r) => r.state === state).length, 240);
-  assert(
-    rows
-      .filter((r) => r.state === "complete")
-      .every((r) => r.erp !== "unknown"),
-  );
-  assert(
-    rows.some(
-      (r) => r.internal && r.erp === "unknown" && r.state === "blocked",
-    ),
-  );
-  assert(rows.filter((r) => r.state === "exempt").every((r) => !isOverdue(r)));
-  assert.equal(rows[0].original, "2026-11-01T09:00:00Z");
-  assert.equal(rows[0].current, "2026-11-03T09:00:00Z");
-  assert.notEqual(rows[0].id, fixtureTargets("sample-b", "2026-10")[0].id);
-  assert.deepEqual(fixtureTargets("sample-a", "invalid"), []);
-});
-test("calendar totals cover the same complete filtered scope, not one page", () => {
-  const rows = filterTargets(fixtureTargets("sample-a", "2026-10"), {
-    ...emptyFilter,
-    state: "blocked",
-  });
-  assert.equal(rows.length, 240);
-  assert.equal(
-    [...dateCounts(rows).values()].reduce((a, b) => a + b, 0),
-    240,
-  );
-  assert.equal(
-    filterTargets(rows, { ...emptyFilter, query: "missing" }).length,
-    0,
-  );
-  assert.equal(
-    filterTargets(fixtureTargets("sample-a", "2026-10"), {
-      ...emptyFilter,
-      query: "contract-001200",
-    }).length,
-    1,
-  );
+import test from "node:test";
+import { cycleDetailOf, cyclePageOf, loadContractNames, loadCycle, loadCycles, Malformed } from "./api";
+import { closeStanding, cycleHref, itemRows, listHref, mergeItems, monthHref, newestFirst, orderedStages, selectionOf, when } from "./model";
+import { closedCycle, cycle, detailBody, listBody, policyChanged } from "./fixtures";
+
+test("the cycle list parses policy, cycles and the close record, and refuses a malformed body instead of showing it", () => {
+  const page = cyclePageOf(listBody([cycle(), closedCycle], policyChanged, "bill-run-2027-01"));
+  assert.deepEqual(page.policy, { calendarApproval: "off", changedBy: "sample-admin", changedAt: "2027-01-03T09:00:00Z" });
+  assert.equal(page.next, "bill-run-2027-01");
+  assert.equal(page.cycles[1].close?.approver, "sample-admin2");
+  assert.deepEqual(page.cycles.map(closeStanding), ["not_proposed", "closed"]);
+  assert.equal(cyclePageOf(listBody([])).policy.changedBy, "");
+  for (const bad of [
+    { ...listBody([]), read_only: false },
+    listBody([cycle({ period: "2027-13" })]),
+    listBody([cycle(), cycle()]),
+    listBody([cycle({ close: { state: "closed", proposer: "a", proposed_at: "2027-01-05T09:00:00Z", digest: "x", customers: 1 } })]),
+    listBody([], { calendar_approval: "maybe" }),
+    listBody([], { calendar_approval: "off", changed_by: "a" }),
+  ]) assert.throws(() => cyclePageOf(bad as Record<string, unknown>), Malformed);
 });
 
-test("unknown contract path cannot broaden the selected scope", () => {
-  assert.equal(
-    filterTargets(fixtureTargets("sample-a", "2026-10"), {
-      ...emptyFilter,
-      path: "unsupported",
-    }).length,
-    0,
-  );
+test("the cycle detail keeps stage progress and items, and checks that progress adds up", () => {
+  const d = cycleDetailOf(detailBody(), "bill-run-2027-01");
+  assert.deepEqual(orderedStages(d.stages).map((s) => s.stage), ["approve", "issue"]);
+  assert.equal(d.items.find((x) => x.contract === "demo-contract-retail" && x.stage === "approve")?.waiverPending, true);
+  assert.equal(d.items.find((x) => x.contract === "demo-contract-retail" && x.stage === "issue")?.last, null);
+  assert.deepEqual(itemRows(d.items).map((r) => [r.contract, [...r.byStage.keys()].sort()]), [["demo-contract-retail", ["approve", "issue"]], ["sample-contract-01", ["approve", "issue"]]]);
+  assert.throws(() => cycleDetailOf(detailBody(), "bill-run-2027-02"), Malformed);
+  const broken = detailBody();
+  (broken.cycle.stages[0].progress as Record<string, unknown>).done = 5;
+  assert.throws(() => cycleDetailOf(broken, "bill-run-2027-01"), Malformed);
+  const merged = mergeItems(d.items, [d.items[0], { ...d.items[0], contract: "z-contract" }]);
+  assert.equal(merged.length, d.items.length + 1);
+});
+
+test("links carry only the language, and the selection refuses an ID the API would not accept", () => {
+  const q = new URLSearchParams("lang=ko&cycle=bill-run-2027-01&period=x");
+  assert.equal(listHref(q), "#/closing?lang=ko");
+  assert.equal(cycleHref("bill-run-2027-01", q), "#/closing?cycle=bill-run-2027-01&lang=ko");
+  assert.equal(monthHref("2027-01", new URLSearchParams()), "#/billing-runs/2027-01");
+  assert.deepEqual(selectionOf(q), { kind: "cycle", id: "bill-run-2027-01" });
+  assert.deepEqual(selectionOf(new URLSearchParams("cycle=a b")), { kind: "unknown" });
+  assert.deepEqual(selectionOf(new URLSearchParams()), { kind: "list" });
+  assert.equal(when("2027-02-03T18:00:00Z"), "2027-02-03 18:00 UTC");
+  assert.equal(when(""), "—");
+  assert.deepEqual(newestFirst(cyclePageOf(listBody([cycle({ id: "bill-run-2026-11", period: "2026-11" }), cycle()])).cycles).map((x) => x.period), ["2027-01", "2026-11"]);
+});
+
+test("the loaders read the closing paths with the after cursor, and contract names come from the bill-run rows", async () => {
+  const paths: string[] = [];
+  const reader = {
+    read: async (path: string) => {
+      paths.push(path);
+      if (path.startsWith("/bill-runs/")) return { rows: [{ contract: "sample-contract-01", contract_name: "North managed cloud (sample)" }, { contract: "x", contract_name: "" }, null] };
+      return path.startsWith("/closing/cycles/") ? detailBody() : listBody([cycle()]);
+    },
+  };
+  await loadCycles(reader);
+  await loadCycles(reader, "bill-run-2026-12");
+  await loadCycle(reader, "bill-run-2027-01", "sample-contract-01");
+  const names = await loadContractNames(reader, "2027-01");
+  assert.deepEqual(paths, ["/closing/cycles", "/closing/cycles?after=bill-run-2026-12", "/closing/cycles/bill-run-2027-01?after=sample-contract-01", "/bill-runs/2027-01"]);
+  assert.deepEqual([...names], [["sample-contract-01", "North managed cloud (sample)"]]);
 });

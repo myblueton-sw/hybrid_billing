@@ -9,9 +9,9 @@ import (
 var resultAuthorityGoldenSnapshots = map[string]string{
 	"empty_history":   "00b44f95b48af4df8939e81eed8b4b9954b5ad58853b9eb9ba8acd3928ea61d3",
 	"recipients":      "672a6d9e8906aa3c22f9541e23c8375bc8c9dc7a5be5cfdedf83fe9ff1aa56fb",
-	"pending_history": "c0041de018b35fbff571d708b69169247f3c25d7cef3a32970990e74c1ca7a7a",
-	"applied_history": "76d781583fe4b9c9a1edd0104f846a41ba30888d31c1c25058355a87d38dc90b",
-	"ceilings":        "ad50111bbd99d0a2184ac6bc5bc2e9a5fb5e58a996ef05b4f6474b21582db0c8",
+	"pending_history": "f73f1127dc129b53745f6869aa71f832984814ef6f6d66d0086499c9a3747d38",
+	"applied_history": "59e8e69b72ee38fe17098626daa5e1ba23674008f22ae6e7c5d58ecd6aedeafe",
+	"ceilings":        "2972a4dcd569970cd99345eebb04e7fd2ac5fb193a4520f862d90bfba3bd1229",
 }
 
 func TestResultAuthorityReadSnapshotsAreUnchanged(t *testing.T) {

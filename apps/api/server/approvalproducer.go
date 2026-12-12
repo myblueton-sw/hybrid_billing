@@ -473,21 +473,26 @@ func (s *chargeCandidates) live(workspace, contract, profile, from, to string, e
 	}
 	s.mu.Unlock()
 	for _, use := range matched {
-		if use.snapshot != "" && retired != nil && retired(workspace, use.snapshot) {
-			continue
-		}
-		if !use.priced {
-			return true, nil
-		}
-		record, err := policies.Record(workspace, use.policy)
-		if err != nil && !errors.Is(err, pricingpolicy.ErrNotFound) {
-			return false, err
-		}
-		if err != nil || record.State != pricingpolicy.Revoked && (record.Until.IsZero() || use.to < record.Until.UTC().Format(time.DateOnly)) {
-			return true, nil
+		current, err := candidateLive(workspace, use, retired, policies.Record)
+		if err != nil || current {
+			return current, err
 		}
 	}
 	return false, nil
+}
+
+func candidateLive(workspace string, use candidateUse, retired func(workspace, snapshot string) bool, policy func(workspace, id string) (pricingpolicy.Record, error)) (bool, error) {
+	if use.snapshot != "" && retired != nil && retired(workspace, use.snapshot) {
+		return false, nil
+	}
+	if !use.priced {
+		return true, nil
+	}
+	record, err := policy(workspace, use.policy)
+	if err != nil && !errors.Is(err, pricingpolicy.ErrNotFound) {
+		return false, err
+	}
+	return err != nil || record.State != pricingpolicy.Revoked && (record.Until.IsZero() || use.to < record.Until.UTC().Format(time.DateOnly)), nil
 }
 
 func notSoldFields(in chargeInput, result rating.Result, fields map[string]string) error {

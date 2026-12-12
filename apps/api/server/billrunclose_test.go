@@ -6,15 +6,18 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/appendjournal"
 	"github.com/myblueton-sw/hybrid_billing/modules/closing"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/gate"
 )
 
 const closingFormatPin = "58e1037fe4648b53236cde780ffae06b05f34efcb149de41a7841fe83577f18a"
@@ -348,5 +351,89 @@ func TestClosingReplayPropertyRestoresIdenticalViews(t *testing.T) {
 			t.Fatalf("seed %d\n%s\n%s", seed, before, after)
 		}
 		g.journal.Close()
+	}
+}
+
+func advancingWorld(t *testing.T) world {
+	t.Helper()
+	now := start
+	mu := &sync.Mutex{}
+	s, err := New(Config{ServiceCatalog: testServiceCatalog(), Data: t.TempDir() + "/data", Seed: SeedSample, Fields: map[string]gate.FieldClass{"state": gate.General}, Passwords: fastPasswords(),
+		Clock: func() time.Time {
+			mu.Lock()
+			defer mu.Unlock()
+			now = now.Add(time.Millisecond)
+			return now
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Bind(&net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 8820}); err != nil {
+		t.Fatal(err)
+	}
+	s.manual = true
+	t.Cleanup(func() { _ = s.Close() })
+	value := 0
+	return world{t: t, s: s, now: &now, mu: mu, value: &value}.ready()
+}
+
+func TestClosingCommandsUseOneInstantSoReplayMatchesAnAdvancingClock(t *testing.T) {
+	f := advancingWorld(t)
+	a1, a2 := f.as(AdminLogin), f.as(Admin2Login)
+	closingCalendar(t, f)
+	id := closingCycle(t, f, closingPeriod, "sample-contract-01", "sample-contract-03")
+	hold := item("sample-contract-03", closing.StageIssue)
+	hold["reason"] = "dispute"
+	f.ok(t, "hold", closingRun(f, a1, closingOpItemHold, id, hold), closing.ItemHeld, "")
+	f.ok(t, "release", closingRun(f, a2, closingOpItemRelease, id, item("sample-contract-03", closing.StageIssue)), closing.ItemOpen, "")
+	closingWaive(t, f, id, "sample-contract-01")
+	closingWaive(t, f, id, "sample-contract-03")
+	p := closingRun(f, a1, billRunOpPropose, id, nil)
+	f.ok(t, "propose", p, closingClosePending, "")
+	if got := closingGet(f, a1, "/cycles/"+id); got.status != 200 {
+		t.Fatal(got.raw)
+	}
+	f.ok(t, "approve", closingRun(f, a2, billRunOpApprove, id, map[string]string{"digest": field(p, "digest")}), closingCloseClosed, "")
+	f.s.domain.Lock()
+	cycle, err := f.s.closing.registry.CycleOf(SampleWorkspace, id)
+	waived, _ := f.s.closing.registry.Item(SampleWorkspace, id, "sample-contract-01", closing.StageApprove, start)
+	before := dumpClosing(t, f.s.closing, SampleWorkspace)
+	f.s.domain.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := closingJournalText(t, f)
+	for _, at := range []time.Time{cycle.Opened, waived.History[len(waived.History)-1].At} {
+		if !strings.Contains(text, at.Format(closingTimeFormat)) {
+			t.Fatalf("an event time %s is not a journaled record time", at.Format(closingTimeFormat))
+		}
+	}
+	g := f.restart(nil)
+	g.s.domain.Lock()
+	after := dumpClosing(t, g.s.closing, SampleWorkspace)
+	g.s.domain.Unlock()
+	if before != after {
+		t.Fatalf("restored times differ\n%s\n%s", before, after)
+	}
+}
+
+func TestClosingIdenticalRepeatsAdvanceTheRevisionLikeClaimsAndJournalNothing(t *testing.T) {
+	f := setup(t, SeedSample).ready()
+	a1 := f.as(AdminLogin)
+	off := map[string]string{"calendar_approval": "off"}
+	f.ok(t, "policy off", closingRun(f, a1, closingOpPolicy, closingPolicyTarget, off), "off", "")
+	journal := closingJournalText(t, f)
+	counter := f.s.counter
+	repeat := closingRun(f, a1, closingOpPolicy, closingPolicyTarget, off)
+	f.ok(t, "unchanged policy", repeat, "off", "")
+	if f.s.counter != counter+1 || repeat.body["result_revision"] != fmt.Sprintf("r%d", counter+1) || closingJournalText(t, f) != journal {
+		t.Fatalf("a repeat: counter %d to %d, journal changed %v, %s", counter, f.s.counter, closingJournalText(t, f) != journal, repeat.raw)
+	}
+	closingCalendar(t, f)
+	id := closingCycle(t, f, closingPeriod)
+	journal, counter = closingJournalText(t, f), f.s.counter
+	f.ok(t, "open repeat", closingRun(f, a1, closingOpCycleOpen, id, cycleFields(closingPeriod, "cal-1")), "open", "")
+	if f.s.counter != counter+1 || closingJournalText(t, f) != journal {
+		t.Fatalf("an open repeat: counter %d to %d", counter, f.s.counter)
 	}
 }

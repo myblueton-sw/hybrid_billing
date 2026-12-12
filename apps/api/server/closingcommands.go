@@ -151,7 +151,6 @@ func closingID(id string) bool {
 }
 
 func (s *Server) calendarRevisions(workspace, id string) []closing.CalendarView {
-	s.closing.at = s.clock()
 	list, err := s.closing.registry.Calendars(workspace)
 	if err != nil {
 		return nil
@@ -166,7 +165,6 @@ func (s *Server) calendarRevisions(workspace, id string) []closing.CalendarView 
 }
 
 func (s *Server) closingCycleSeq(workspace, id string) int {
-	s.closing.at = s.clock()
 	v, err := s.closing.registry.CycleOf(workspace, id)
 	if err != nil {
 		return 0
@@ -212,7 +210,9 @@ func (h closingHandler) Apply(ctx commands.Context) (commands.Outcome, error) {
 	if s.answer.Kind() != identity.Human {
 		return commands.Outcome{}, refuse(commands.PermissionDenied)
 	}
-	rec := closingRecord{V: closingRecordVersion, Op: h.kind, Workspace: ctx.Workspace, Actor: ctx.User, At: s.clock().UTC().Format(closingTimeFormat), Rationale: ctx.Rationale}
+	now := s.clock().UTC().Round(0)
+	s.closing.at = now
+	rec := closingRecord{V: closingRecordVersion, Op: h.kind, Workspace: ctx.Workspace, Actor: ctx.User, At: now.Format(closingTimeFormat), Rationale: ctx.Rationale}
 	if _, err := encodeClosingRecord(rec); err != nil {
 		return commands.Outcome{}, refuse(commands.InvalidRequest)
 	}
@@ -297,7 +297,6 @@ func (h closingHandler) calendar(ctx commands.Context, rec closingRecord) (comma
 	current := before[revision-1]
 	actor := closing.Actor{ID: ctx.User, Kind: closing.KindHuman}
 	if current.State == closing.StateActive {
-		c.at = s.clock()
 		v, err := c.registry.ApproveCalendar(ws, id, revision, actor)
 		if err != nil {
 			return commands.Outcome{}, closingRefusal(err)
@@ -474,7 +473,6 @@ func closingTally(s *Server) (map[string]int, error) {
 		return nil, gate.ErrUnavailable
 	}
 	c, ws := s.closing, s.bootWorkspace
-	c.at = s.clock()
 	calendars, err := c.registry.Calendars(ws)
 	if err != nil {
 		return nil, err

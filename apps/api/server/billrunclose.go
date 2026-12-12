@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"sort"
 	"strconv"
 	"time"
@@ -12,7 +11,6 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/approvals"
 	"github.com/myblueton-sw/hybrid_billing/modules/closing"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
-	"github.com/myblueton-sw/hybrid_billing/modules/pricingpolicy"
 )
 
 const (
@@ -62,18 +60,12 @@ func (s *Server) currentCandidates(workspace, contract, profile, period string) 
 		if v.Envelope.Input.Normalized.Binding.Period != period {
 			continue
 		}
-		use := m.record.use
-		if use.snapshot != "" && retired != nil && retired(workspace, use.snapshot) {
-			continue
+		live, err := candidateLive(workspace, m.record.use, retired, p.pricingPolicies.Record)
+		if err != nil {
+			return nil, err
 		}
-		if use.priced {
-			record, err := p.pricingPolicies.Record(workspace, use.policy)
-			if err != nil && !errors.Is(err, pricingpolicy.ErrNotFound) {
-				return nil, err
-			}
-			if err == nil && (record.State == pricingpolicy.Revoked || !record.Until.IsZero() && use.to >= record.Until.UTC().Format(time.DateOnly)) {
-				continue
-			}
+		if !live {
+			continue
 		}
 		out = append(out, closingCandidateRef{id: m.id, digest: m.record.digest})
 	}
@@ -129,7 +121,6 @@ func billRunDigest(customers []billRunCustomer) string {
 
 func (s *Server) billRunSnapshot(workspace string, cycle closing.CycleView) ([]billRunCustomer, error) {
 	h := s.closing
-	h.at = s.clock()
 	targets := append([]string(nil), cycle.Targets...)
 	sort.Strings(targets)
 	if len(targets) == 0 {
@@ -189,7 +180,6 @@ func (h closingHandler) billRun(ctx commands.Context, rec closingRecord) (comman
 		}
 		return commands.Outcome{}, refuse(commands.PrerequisiteFailed, reasonRunClosed)
 	}
-	c.at = s.clock()
 	cycle, err := c.registry.CycleOf(ws, id)
 	if err != nil {
 		return commands.Outcome{}, closingRefusal(err)

@@ -1,0 +1,4 @@
+.scope-bar {
+  margin-block: 0 var(--space-16);
+  padding-block: var(--space-8) 0;
+}

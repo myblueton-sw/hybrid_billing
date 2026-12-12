@@ -1,6 +1,23 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { serviceQuery } from "./service-navigation";
+import {
+  serviceSections,
+  contextualGroups,
+  navigationScreenIds,
+  relatedScreens,
+  outsideServiceNavigation,
+  sectionFor,
+  parentFor,
+  screenLabel,
+} from "./service-ia";
+import { planningScreens } from "../planning/registry";
+import { pageTitleOf } from "./page-title";
+import ServiceNavigation from "./ServiceNavigation";
+
 test("business navigation preserves service mode and shared scope without leaking object context", () => {
   const q = serviceQuery(
     new URLSearchParams(
@@ -17,39 +34,122 @@ test("business navigation preserves service mode and shared scope without leakin
     assert.equal(q.has(k), false);
 });
 
-import {
-  businessSections,
-  administrationSection,
-  dataSection,
-  contextualGroups,
-  navigationScreenIds,
-  relatedScreens,
-  outsideBusinessNavigation,
-  sectionFor,
-} from "./service-ia";
-import { planningScreens } from "../planning/registry";
-test("draft keeps all canonical identities while nesting contextual work", () => {
-  const ids = [
-    ...businessSections.flatMap((s) => s.screens),
-    ...dataSection.screens,
-    ...administrationSection.screens,
-    ...contextualGroups.flatMap((g) => g.screens),
-    ...outsideBusinessNavigation,
-  ];
-  assert.equal(new Set(ids).size, 49);
-  assert.equal(ids.length, 49);
-  assert.deepEqual([...ids].sort(), planningScreens.map((s) => s.id).sort());
-  assert.equal(sectionFor("I02")?.key, "settlement");
-  assert.equal(sectionFor("I03")?.key, "settlement");
-  assert.equal(sectionFor("S02")?.key, "data");
-  assert.equal(sectionFor("B03")?.key, "costs");
-  assert.equal(sectionFor("B04")?.key, "organizations");
-  assert.ok(relatedScreens("I01").includes("I03"));
+test("the billing-centered sections come in one fixed order with the design's entries", () => {
+  assert.deepEqual(
+    serviceSections.map((s) => s.key),
+    ["home", "billing", "customers", "pricing", "costs", "data", "reports", "administration"],
+  );
+  assert.deepEqual(
+    Object.fromEntries(serviceSections.map((s) => [s.key, s.screens])),
+    {
+      home: ["U01"],
+      billing: ["B08", "B09", "I01", "B11", "I02"],
+      customers: ["O04", "O03", "O01"],
+      pricing: ["B04", "B05"],
+      costs: ["S04", "B01", "B03", "B06", "B07"],
+      data: ["S01", "S03"],
+      reports: ["R01"],
+      administration: ["M01", "P02", "P01"],
+    },
+  );
 });
-test("allowed contextual children retain entry without a permitted parent", () => {
-  for (const child of ["B02", "I03", "O02", "R02", "M03"]) {
+
+test("every registered screen has exactly one place: a section entry, a contextual child or outside the side navigation", () => {
+  const ids = [
+    ...serviceSections.flatMap((s) => s.screens),
+    ...contextualGroups.flatMap((g) => g.screens),
+    ...outsideServiceNavigation,
+  ];
+  assert.equal(ids.length, 50);
+  assert.equal(new Set(ids).size, 50);
+  assert.deepEqual([...ids].sort(), planningScreens.map((s) => s.id).sort());
+});
+
+test("contextual children follow the job that starts them", () => {
+  const parents: Record<string, string> = {
+    B10: "I01",
+    I04: "I02",
+    I03: "I02",
+    B02: "B01",
+    S05: "S03",
+    U02: "B08",
+    S06: "B08",
+    U04: "U01",
+    O02: "O01",
+  };
+  for (const [child, parent] of Object.entries(parents)) assert.equal(parentFor(child), parent, child);
+  for (const top of ["B06", "B07", "I02"]) assert.equal(parentFor(top), top, top);
+  assert.equal(sectionFor("I03")?.key, "billing");
+  assert.equal(sectionFor("S05")?.key, "data");
+  assert.equal(sectionFor("B02")?.key, "costs");
+  assert.equal(relatedScreens("I01").includes("I03"), false);
+  assert.deepEqual(relatedScreens("I02"), ["I03", "I04"]);
+  assert.deepEqual(relatedScreens("S03"), ["S05"]);
+});
+
+test("allowed contextual children retain an entry without a permitted parent", () => {
+  for (const child of ["B02", "I03", "O02", "R02", "M03", "S05"]) {
     const section = sectionFor(child)!;
     assert.deepEqual(navigationScreenIds(section, new Set([child])), [child]);
   }
-  assert.deepEqual(navigationScreenIds(dataSection, new Set()), []);
+  assert.deepEqual(navigationScreenIds(serviceSections[5], new Set()), []);
+});
+
+function renderNav(l: "en" | "ko" | "ar", active: string, query = "") {
+  return renderToStaticMarkup(
+    createElement(ServiceNavigation, {
+      locale: l,
+      entries: planningScreens,
+      active,
+      query: new URLSearchParams(query),
+      onNavigate: () => undefined,
+      developer: false,
+    }),
+  );
+}
+
+test("every route appears at most once in the rendered navigation", () => {
+  for (const l of ["en", "ko", "ar"] as const) {
+    const html = renderNav(l, "B11", "view=cases");
+    const routes = [...html.matchAll(/href="#([^"?]+)/g)].map((m) => m[1]);
+    assert.equal(routes.length, new Set(routes).size, l);
+    assert.equal(routes.filter((r) => r === "/credits-cases").length, 1, l);
+    assert.equal([...html.matchAll(/aria-current="page"/g)].length, 1, l);
+    assert.doesNotMatch(html, /Billing inquiries|청구 문의|استفسارات الفوترة/);
+  }
+});
+
+test("the menu label equals the page title for every screen in every language", () => {
+  for (const l of ["en", "ko", "ar"] as const) {
+    const html = renderNav(l, "U01");
+    for (const s of planningScreens) {
+      const title = pageTitleOf(l, s.id);
+      assert.equal(title, screenLabel(s.id)[l === "ko" ? 0 : l === "en" ? 1 : 2], s.id);
+      if (!html.includes(`href="#${s.path}"`)) continue;
+      const entry = html.slice(html.indexOf(`href="#${s.path}"`));
+      const label = /<span>([^<]*)<\/span>/.exec(entry)![1];
+      assert.equal(label.replaceAll("&amp;", "&"), title, `${l} ${s.id}`);
+    }
+  }
+});
+
+test("menu entries carry the design's billing-centered names", () => {
+  const html = renderNav("en", "U01");
+  for (const name of ["Home", "Bill runs", "Approvals", "Invoices", "Credits and inquiries", "Handoff and delivery", "Customers", "Contracts", "Organization structure", "Pricing rules", "Cost explorer", "Reports"])
+    assert.match(html, new RegExp(`<span>${name}</span>`), name);
+  assert.equal(pageTitleOf("en", "U04"), "All actions needed");
+  assert.equal(pageTitleOf("en", "B10"), "Billing coverage trace");
+  assert.equal(pageTitleOf("ar", "B08"), "تشغيلات الفوترة");
+  assert.equal(pageTitleOf("ko", "S04"), "비용 탐색기");
+  assert.equal(pageTitleOf("en", "S06"), "Reconciliation");
+  assert.equal(pageTitleOf("ko", "B08"), "청구 실행");
+});
+
+test("the page header, the document title and the menu search read the same label source as the menu", () => {
+  const app = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");
+  assert.match(app, /const pageTitle = screen \? pageTitleOf\(l, screen\.id\) : "";/);
+  assert.match(app, /document\.title = `\$\{screen \? local\(l, screenLabel\(screen\.id\)\) : "Hybrid Billing"\} · Hybrid Billing`;/);
+  assert.match(app, /`\$\{local\(l, screenLabel\(s\.id\)\)\} \$\{s\.id\}`/);
+  assert.match(app, /title=\{pageTitle\}/);
+  assert.equal(app.includes("navigationLabels"), false);
 });

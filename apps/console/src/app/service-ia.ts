@@ -1,67 +1,58 @@
-import type { Tr } from "../planning/copy";
+import { titles, type Tr } from "../planning/copy";
 export type ServiceSection = {
   key: string;
   label: Tr;
   screens: readonly string[];
   direct?: boolean;
 };
-export const businessSections: readonly ServiceSection[] = [
-  {
-    key: "overview",
-    label: ["현황", "Overview", "النظرة العامة"],
-    screens: ["U01"],
-    direct: true,
-  },
-  {
-    key: "costs",
-    label: ["비용·배분", "Costs and allocation", "التكاليف والتوزيع"],
-    screens: ["S04", "B01", "B03"],
-  },
-  {
-    key: "settlement",
-    label: ["정산", "Settlement", "التسوية"],
-    screens: ["B08", "U02", "B09", "S06", "I02"],
-  },
+export const serviceSections: readonly ServiceSection[] = [
+  { key: "home", label: ["홈", "Home", "الرئيسية"], screens: ["U01"], direct: true },
   {
     key: "billing",
     label: ["청구", "Billing", "الفوترة"],
-    screens: ["I01", "B11"],
+    screens: ["B08", "B09", "I01", "B11", "I02"],
   },
   {
-    key: "organizations",
-    label: ["조직·계약", "Organizations and contracts", "المؤسسات والعقود"],
-    screens: ["O01", "O03", "B04", "B05"],
+    key: "customers",
+    label: ["고객", "Customers", "العملاء"],
+    screens: ["O04", "O03", "O01"],
   },
   {
-    key: "reports",
-    label: ["리포트", "Reports", "التقارير"],
-    screens: ["R01"],
-    direct: true,
+    key: "pricing",
+    label: ["요금", "Pricing", "التسعير"],
+    screens: ["B04", "B05"],
+  },
+  {
+    key: "costs",
+    label: ["비용", "Costs", "التكاليف"],
+    screens: ["S04", "B01", "B03", "B06", "B07"],
+  },
+  {
+    key: "data",
+    label: ["데이터 수집", "Data collection", "جمع البيانات"],
+    screens: ["S01", "S03"],
+  },
+  { key: "reports", label: ["리포트", "Reports", "التقارير"], screens: ["R01"], direct: true },
+  {
+    key: "administration",
+    label: ["관리 설정", "Administration", "الإدارة"],
+    screens: ["M01", "P02", "P01"],
   },
 ];
-export const dataSection: ServiceSection = {
-  key: "data",
-  label: ["데이터 수집", "Data collection", "جمع البيانات"],
-  screens: ["S03", "S01"],
-};
-export const administrationSection: ServiceSection = {
-  key: "administration",
-  label: ["관리 설정", "Administration", "الإدارة"],
-  screens: ["M01", "P02", "P01"],
-};
 export const contextualGroups = [
   { parent: "U01", screens: ["U04"] },
-  { parent: "S01", screens: ["S02"] },
-  { parent: "S04", screens: ["B02", "B06", "B07", "S05"] },
-  { parent: "B08", screens: ["B10"] },
-  { parent: "I01", screens: ["I04"] },
-  { parent: "I02", screens: ["I03"] },
+  { parent: "B08", screens: ["U02", "S06"] },
+  { parent: "I01", screens: ["B10"] },
+  { parent: "I02", screens: ["I03", "I04"] },
   { parent: "O01", screens: ["O02"] },
+  { parent: "B01", screens: ["B02"] },
+  { parent: "S01", screens: ["S02"] },
+  { parent: "S03", screens: ["S05"] },
   { parent: "R01", screens: ["R02"] },
   { parent: "M01", screens: ["M02", "M03", "M04"] },
   { parent: "P01", screens: ["P03", "P04", "P05", "P06", "P07"] },
 ] as const;
-export const outsideBusinessNavigation = [
+export const outsideServiceNavigation = [
   "A01",
   "U03",
   "M05",
@@ -72,6 +63,56 @@ export const outsideBusinessNavigation = [
   "L02",
   "L03",
 ] as const;
+export const screenLabels: Record<string, Tr> = {
+  U01: ["홈", "Home", "الرئيسية"],
+  U04: ["처리 필요 항목 전체", "All actions needed", "جميع الإجراءات المطلوبة"],
+  U02: ["마감 일정", "Closing calendar", "تقويم الإقفال"],
+  B08: ["청구 실행", "Bill runs", "تشغيلات الفوترة"],
+  S06: ["대사", "Reconciliation", "المطابقة"],
+  B09: ["승인함", "Approvals", "الموافقات"],
+  I01: ["청구서", "Invoices", "الفواتير"],
+  B10: ["청구 반영 추적", "Billing coverage trace", "تتبّع تغطية الفوترة"],
+  B11: ["크레딧·문의", "Credits and inquiries", "الأرصدة الدائنة والاستفسارات"],
+  I02: ["인계·전달", "Handoff and delivery", "التسليم والإرسال"],
+  I03: ["파일 인계", "File handoff", "تسليم الملفات"],
+  I04: ["전달 패키지", "Delivery packages", "حزم الإرسال"],
+  O04: ["고객", "Customers", "العملاء"],
+  O03: ["계약", "Contracts", "العقود"],
+  O01: ["조직 구조", "Organization structure", "الهيكل التنظيمي"],
+  O02: ["조직 변경", "Organization changes", "تغييرات المؤسسة"],
+  B04: ["요금 규칙", "Pricing rules", "قواعد التسعير"],
+  B05: ["환율·반올림", "Exchange rates and rounding", "أسعار الصرف والتقريب"],
+  S04: ["비용 탐색기", "Cost explorer", "مستكشف التكاليف"],
+  B01: [
+    "인프라 원가 구성",
+    "Infrastructure cost composition",
+    "مكوّنات تكلفة البنية التحتية",
+  ],
+  B02: ["계측·자산 이력", "Metering and asset history", "سجل القياس والأصول"],
+  B03: ["배분", "Allocation", "التوزيع"],
+  B06: ["약정", "Commitments", "الالتزامات"],
+  B07: ["마켓플레이스", "Marketplace", "سوق Marketplace"],
+  S01: ["연결", "Connections", "الاتصالات"],
+  S02: ["온보딩", "Onboarding", "التهيئة"],
+  S03: ["수집 내역", "Received inputs", "المدخلات المستلمة"],
+  S05: ["증빙", "Evidence", "الأدلة"],
+  R01: ["리포트", "Reports", "التقارير"],
+  R02: ["이력·감사", "History and audit", "السجل والتدقيق"],
+  M01: ["사용자·접근", "Users and access", "المستخدمون والوصول"],
+  M02: ["로그인 방식", "Sign-in methods", "طرق تسجيل الدخول"],
+  M03: ["역할·권한 부여", "Roles and grants", "الأدوار والصلاحيات الممنوحة"],
+  M04: ["서비스 계정", "Service accounts", "حسابات الخدمة"],
+  P02: ["연동", "Integrations", "التكاملات"],
+  P01: ["설치·운영", "Installation and operations", "التثبيت والتشغيل"],
+  P03: ["복구", "Recovery", "الاسترداد"],
+  P04: ["데이터 보존", "Data retention", "الاحتفاظ بالبيانات"],
+  P05: ["릴리스 증빙", "Release evidence", "أدلة الإصدار"],
+  P06: ["데모 데이터", "Demo data", "البيانات التجريبية"],
+  P07: ["라이선스", "Licenses", "التراخيص"],
+};
+export function screenLabel(id: string): Tr {
+  return screenLabels[id] ?? titles[id] ?? [id, id, id];
+}
 export function parentFor(screen: string): string {
   return (
     contextualGroups.find((g) =>
@@ -81,73 +122,14 @@ export function parentFor(screen: string): string {
 }
 export function sectionFor(screen: string) {
   const parent = parentFor(screen);
-  return [...businessSections, dataSection, administrationSection].find((s) =>
-    s.screens.includes(parent),
-  );
+  return serviceSections.find((s) => s.screens.includes(parent));
 }
 export function relatedScreens(screen: string): readonly string[] {
   const group = contextualGroups.find((g) => g.parent === parentFor(screen));
   return group
-    ? [
-        group.parent,
-        ...group.screens,
-        ...(screen === "I01" ? ["I03"] : []),
-      ].filter((id) => id !== screen && id !== "S05")
+    ? [group.parent, ...group.screens].filter((id) => id !== screen)
     : [];
 }
-export const navigationLabels: Record<string, Tr> = {
-  B08: ["정산 실행", "Billing runs", "عمليات التسوية"],
-  R01: ["리포트", "Reports", "التقارير"],
-  O01: ["조직", "Organizations", "المؤسسات"],
-  O03: ["계약", "Contracts", "العقود"],
-  U01: ["현황", "Overview", "النظرة العامة"],
-  U03: ["내 작업·알림", "My work and notifications", "أعمالي والإشعارات"],
-  U04: [
-    "확인 필요 사항",
-    "Items requiring attention",
-    "عناصر تحتاج إلى مراجعة",
-  ],
-  B01: [
-    "인프라 원가 구성",
-    "Infrastructure cost composition",
-    "مكوّنات تكلفة البنية التحتية",
-  ],
-  B02: ["계측·자산 이력", "Metering and asset history", "سجل القياس والأصول"],
-  B03: ["배분 정책", "Allocation policies", "سياسات التوزيع"],
-  B04: ["판매 요금 정책", "Sales pricing policies", "سياسات تسعير المبيعات"],
-  B05: [
-    "환율·반올림 정책",
-    "Exchange rates and rounding",
-    "أسعار الصرف والتقريب",
-  ],
-  P01: ["설치·운영", "Installation and operations", "التثبيت والتشغيل"],
-  I01: [
-    "청구서·내부 명세",
-    "Invoices and internal statements",
-    "الفواتير والكشوف الداخلية",
-  ],
-  I02: [
-    "외부 제출·반영",
-    "External submissions and results",
-    "التقديم الخارجي ونتائج المعالجة",
-  ],
-  I03: [
-    "파일 인계·반영 확인",
-    "File handoff and confirmation",
-    "تسليم الملفات وتأكيد المعالجة",
-  ],
-  S02: [
-    "연결 개통·담당자 인계",
-    "Connection onboarding and handoff",
-    "تهيئة الاتصال وتسليم المسؤولية",
-  ],
-  S03: ["수집 내역", "Received inputs", "المدخلات المستلمة"],
-  S06: [
-    "대사·차이 확인",
-    "Reconciliation and differences",
-    "المطابقة والتحقق من الفروق",
-  ],
-};
 export function navigationScreenIds(
   section: ServiceSection,
   allowed: ReadonlySet<string>,
@@ -157,8 +139,6 @@ export function navigationScreenIds(
       ? [id]
       : contextualGroups
           .filter((g) => g.parent === id)
-          .flatMap((g) =>
-            g.screens.filter((child) => child !== "S05" && allowed.has(child)),
-          ),
+          .flatMap((g) => g.screens.filter((child) => allowed.has(child))),
   );
 }

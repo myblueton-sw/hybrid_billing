@@ -159,5 +159,33 @@
     "purposeKo": "당사자·지급 책임·문서 수신자·법인·통화·시간대·시작/종료·주기·일할·선후청구·발행 모드·ERP",
     "commandReferences": [],
     "actionEvidence": "변경 초안 저장; 청구 영향 검토; 승인 요청 (server approval); 종료 계획; 납부 조건 변경 승인 요청 (approval; never edits issued snapshots)."
+  },
+  {
+    "id": "O04",
+    "path": "/customers",
+    "menu": "org",
+    "audience": "admin",
+    "module": "organizations",
+    "archetype": "list+detail-tabs",
+    "spec": "docs/features/HYB-492/design.md",
+    "exampleRoles": [
+      "AM",
+      "PR",
+      "BL",
+      "AP"
+    ],
+    "reactBodies": [],
+    "tabs": [],
+    "scopeKeys": [
+      "scope",
+      "customer",
+      "period",
+      "ccy"
+    ],
+    "titleKo": "고객",
+    "scopeLabelKo": "고객·기간·통화",
+    "purposeKo": "고객별 계정·계약·요금·청구·승인·청구서·문의를 한곳에서 확인",
+    "commandReferences": [],
+    "actionEvidence": "고객 추가는 O01 고객 설정 흐름으로 이동."
   }
 ]

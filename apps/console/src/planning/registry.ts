@@ -24,6 +24,7 @@ const planningOrder = [
   "O01",
   "O02",
   "O03",
+  "O04",
   "S01",
   "S02",
   "S03",

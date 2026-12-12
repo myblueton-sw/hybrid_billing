@@ -248,7 +248,7 @@ func TestDemoUsersWalkTheFocusPathWithFourEyes(t *testing.T) {
 		}
 	}
 	decision := map[string]string{"digest": field(request, "digest")}
-	f.code(t, "7 the author approving", f.run(admin2, "financial_charge.approve", "focus-charge", decision), http.StatusForbidden, string(commands.PermissionDenied))
+	f.code(t, "7 the author approving", f.run(admin2, "financial_charge.approve", "focus-charge", decision), http.StatusForbidden, string(commands.SelfApprovalDenied))
 	f.code(t, "7 the requester approving", f.run(admin3, "financial_charge.approve", "focus-charge", decision), http.StatusForbidden, string(commands.PermissionDenied))
 	if approved := f.run(admin, "financial_charge.approve", "focus-charge", decision); approved.status == http.StatusForbidden || approved.status == http.StatusUnauthorized {
 		t.Fatalf("7 the approver is not admitted: %s", approved.raw)

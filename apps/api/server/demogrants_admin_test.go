@@ -111,4 +111,5 @@ func TestDemoAdministratorSetsUpPricingAndCapturesWithFourEyes(t *testing.T) {
 	decision := map[string]string{"digest": field(request, "digest")}
 	f.code(t, "the capturing administrator approving its own charge", f.run(admin, "financial_charge.approve", "admin-charge", decision), http.StatusForbidden, string(commands.SelfApprovalDenied))
 	f.code(t, "the requester approving", f.run(admin3, "financial_charge.approve", "admin-charge", decision), http.StatusForbidden, string(commands.PermissionDenied))
+	f.ok(t, "the second approver approving the administrator's charge", f.run(admin2, "financial_charge.approve", "admin-charge", decision), approvals.StateApproved, "")
 }

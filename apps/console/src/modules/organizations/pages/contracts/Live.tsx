@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { diagnosticCopy } from "../../../../service/diagnostic-copy";
 import type { Locale } from "../../../../shared/types";
-import { AdminError, type OrgParty } from "../../../../service/admin";
+import { AdminError, type OrgParty, type OrgProfile } from "../../../../service/admin";
 import { useAdminClient } from "../../../../service/context";
 import type { ContractDetail, ContractRow, ContractsPage } from "../../../../service/contracts";
 import type { Session } from "../../../../service/api";
@@ -11,6 +11,8 @@ import { k } from "./live-copy";
 import { activeFilters, countText, filtersOf, forget, legalEntities, merged, paths, periodOf, queryOf, setScope, settlements, states, validDay, type Filters } from "./live-model";
 import { ScanRange } from "../../../../shared/list/ListParts";
 import { Detail, Settlement } from "./LiveDetail";
+import { NotStarted } from "./LiveStart";
+import { forgetTerms } from "./start-model";
 import { day, ltr, nameOf } from "./live-format";
 import { anchorOffset, armRestore, pageScroller, placeContext, savePlace, takePlace } from "../../../../shared/list-place";
 import { closeObject, consumeReturn, openObject } from "../../../../shared/object-history";
@@ -51,6 +53,7 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
   const [detailError, setDetailError] = useState<unknown>(null);
   const [detailPending, setDetailPending] = useState(false);
   const [parties, setParties] = useState<OrgParty[]>([]);
+  const [profiles, setProfiles] = useState<OrgProfile[]>([]);
   const [denied, setDenied] = useState(false);
   const denials = useRef({ list: false, detail: false, action: false });
   const [signedOut, setSignedOut] = useState(false);
@@ -152,7 +155,7 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
   useEffect(() => { void loadDetail(); }, [loadDetail]);
   useEffect(() => {
     let live = true;
-    api.organizations({ limit: 1 }).then((p) => { if (live) setParties(p.parties); }, () => undefined);
+    api.organizations({ limit: 1 }).then((p) => { if (live) { setParties(p.parties); setProfiles(p.profiles); } }, () => undefined);
     return () => { live = false; };
   }, [api]);
 
@@ -195,7 +198,7 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
       <div className="o03-live" data-layout="containers">
         <div className="live-error" role="alert">
           <h2>{k.sessionEnded(l)}</h2>
-          <Button type="button" onClick={() => { forget(); onSignOut(); }}>{k.signInAgain(l)}</Button>
+          <Button type="button" onClick={() => { forget(); forgetTerms(); onSignOut(); }}>{k.signInAgain(l)}</Button>
         </div>
       </div>
     );
@@ -298,6 +301,8 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
           </aside>
         )}
       </div>
+      <NotStarted l={l} api={api} session={session} today={page?.today ?? ""} parties={parties} profiles={profiles} pending={params.get("pending") ?? ""}
+        onParams={onParams} onOpen={(id) => openObject("O03", { contract: id, from: null, until: null, pending: null })} onSignedOut={() => setSignedOut(true)} />
     </div>
   );
 }

@@ -1,0 +1,68 @@
+.o03-start > h3 {
+  margin: 0 0 var(--space-8);
+}
+.o03-start .live-note {
+  max-inline-size: 72ch;
+}
+.o03-start-open {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-16) var(--space-24);
+  align-items: flex-end;
+  margin-block: var(--space-16);
+}
+.o03-start-open .service-field {
+  margin: 0;
+  flex: 1 1 320px;
+  max-inline-size: 440px;
+}
+.o03-start-actions {
+  margin-block-start: var(--space-16);
+}
+.o03-start-form {
+  padding-block-start: var(--space-16);
+  border-block-start: 1px solid var(--border-divider);
+}
+.o03-start-form h4,
+.o03-start-check h5 {
+  margin: 0;
+}
+.o03-start-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-16) var(--space-24);
+}
+.o03-start-pair .service-field {
+  margin: 0;
+  flex: 1 1 240px;
+}
+.o03-start-check {
+  display: grid;
+  gap: var(--space-8);
+  max-inline-size: 72ch;
+}
+.o03-start-check p {
+  margin: 0;
+}
+.o03-components {
+  inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: var(--space-8);
+}
+.o03-components legend {
+  padding: 0;
+  font-weight: var(--weight-strong);
+}
+.o03-components .o03-id,
+.o03-components .live-select {
+  inline-size: 100%;
+}
+.o03-check {
+  display: inline-flex;
+  gap: var(--space-8);
+  align-items: center;
+  min-block-size: var(--control-h);
+}

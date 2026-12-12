@@ -13,7 +13,6 @@ const { RunList } = await import("./RunList");
 const { CustomerDetail } = await import("./CustomerDetail");
 const { CloseActions } = await import("./CloseActions");
 const { Summary } = await import("./MonthPage");
-const { objectFromHash } = await import("./Screen");
 
 const api = {} as AdminClient;
 const visible = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
@@ -21,13 +20,6 @@ const locales = ["en", "ko", "ar"] as const;
 const detail = (over: Record<string, unknown> = {}) => runDetailOf(envelope({ run: run(over), rows: rows() }), "2027-01");
 const ctx = (l: (typeof locales)[number], r = detail().run) => ({ l, api, run: r, lang: l, exact: false, onChanged: () => undefined });
 const pendingClose = { state: "pending", proposer: "sample-admin", proposed_at: "2027-02-02T09:00:00Z", digest: "a".repeat(64), customers: 3 };
-
-test("the month route object is read from the address, so the month page does not depend on a shell change", () => {
-  assert.equal(objectFromHash("#/billing-runs/2027-01?lang=en&row=x"), "2027-01");
-  assert.equal(objectFromHash("#/billing-runs/RUN-0001/comparison?period=2026-10"), "RUN-0001");
-  assert.equal(objectFromHash("#/billing-runs?view=inputs"), undefined);
-  assert.equal(objectFromHash("#/claims/2027-01"), undefined);
-});
 
 test("the list shows one row per month, newest first, with readiness, money at currency precision and the invoiced count after close", () => {
   const page = runPageOf(envelope({ runs: [run(), closedRun()] }));

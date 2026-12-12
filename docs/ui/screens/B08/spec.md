@@ -97,7 +97,6 @@ AWS Billing and Cost Management bills page (month list with status, then per-ser
 
 ## Residuals and read-contract gaps
 
-- Shell: the route object is read from the address because the screen body does not pass it; the tab strip is hidden by a stylesheet rule because the shell still shows it for this screen; the closing command IDs are cast because the shared command ID union lacks them. Each needs a shell change outside this step's files.
 - Not built here: "Open next month's run" (Closing opens runs today), "Calculate missing charges", "Request approval for calculated customers", the full-page `#/billing-runs/<YYYY-MM>/<customer>` route (S4.7) and a resizable pane.
 - The read has no viewer rights (the rights line is generic), no revision for `expected_revision` (borrowed from the normalization read), no accounts-charged count and no previous-month change (those columns are omitted), no customer display name and no as-of time (the client read time is shown).
 - KO and AR copy are drafts pending native review.

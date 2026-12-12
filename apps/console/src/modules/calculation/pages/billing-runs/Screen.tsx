@@ -22,17 +22,6 @@ export const items = [
   "B08:month:details", "B08:state:loading", "B08:state:empty", "B08:state:missing", "B08:state:failed", "B08:state:denied", ...evidenceItems,
 ];
 
-export function objectFromHash(hash: string): string | undefined {
-  const path = hash.replace(/^#/, "").split("?")[0];
-  const m = /^\/billing-runs\/([^/]+)/.exec(path);
-  if (!m) return undefined;
-  try {
-    return decodeURIComponent(m[1]);
-  } catch {
-    return m[1];
-  }
-}
-
 function readerOf(api: AdminClient): Reader {
   return { read: (path) => api.read(path) };
 }
@@ -120,7 +109,7 @@ export default function Screen({ locale: l, params, view, objectId, onState, onD
   const service = useService();
   const viewer = service?.session.user ?? "";
   const reader = useMemo(() => readerOf(api), [api]);
-  const target = objectId ?? (typeof location === "undefined" ? undefined : objectFromHash(location.hash));
+  const target = objectId;
   const landing = landingOf(target, view);
   const query = carriedQuery(params);
   const [exact, setExact] = useState(false);

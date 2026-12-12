@@ -966,6 +966,7 @@ export default function App() {
                   tabs.length === 0 ||
                   chromeHidden ||
                   interimScreen(screen.id) ||
+                  liveBilling ||
                   (liveService &&
                   !(
                     liveOverview ||
@@ -974,7 +975,6 @@ export default function App() {
                     liveReconcile ||
                     liveRoles ||
                     livePricing ||
-                    liveBilling ||
                     liveInbox ||
                     liveClaims ||
                     liveCredits ||

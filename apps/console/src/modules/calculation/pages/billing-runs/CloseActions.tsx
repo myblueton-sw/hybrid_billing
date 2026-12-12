@@ -11,8 +11,6 @@ import { refusalCode } from "./runs-read";
 import { c, refusalText } from "./runs-copy";
 import { Fill, Id, Ltr, when } from "./RunParts";
 
-export type ClosingCommand = "bill_run.close_propose" | "bill_run.close_approve" | "bill_run.close_withdraw" | "closing.item_complete";
-export const commandId = (id: ClosingCommand) => id as string as CommandId;
 
 export const revisionOf = (api: AdminClient) => async () => String((await api.read("/normalization/runs?limit=1")).revision ?? "");
 
@@ -22,7 +20,7 @@ export const describeRefusal = (l: Locale) => (err: unknown) => {
 };
 
 type Kind = "propose" | "approve" | "withdraw";
-const commandOf: Record<Kind, ClosingCommand> = { propose: "bill_run.close_propose", approve: "bill_run.close_approve", withdraw: "bill_run.close_withdraw" };
+const commandOf: Record<Kind, CommandId> = { propose: "bill_run.close_propose", approve: "bill_run.close_approve", withdraw: "bill_run.close_withdraw" };
 
 function Gated({ id, label, gate, l, onOpen, variant }: { id: string; label: string; gate: Gate; l: Locale; onOpen: () => void; variant: "primary" | "secondary" }) {
   const reason = gate.allowed ? "" : refusalText(l, gate.reason);
@@ -68,7 +66,7 @@ export function CloseActions({ l, api, run, viewer, lang, onChanged }: { l: Loca
         </p>
       )}
       {open ? (
-        <CommandPanel l={l} api={api} command={commandId(commandOf[open])} target={run.cycle} expected={revisionOf(api)} proposal={false} action={action(open)} refusalTitle={c.refused(l)}
+        <CommandPanel l={l} api={api} command={commandOf[open]} target={run.cycle} expected={revisionOf(api)} proposal={false} action={action(open)} refusalTitle={c.refused(l)}
           approving={open === "approve"} fixed={open === "approve" && close ? { digest: close.digest } : undefined} note={<p>{note(open)}</p>}
           facts={factsOf(l, run, open)}
           describe={describeRefusal(l)} final={(err) => ["evidence_stale", "run_closed"].includes(refusalCode(err))}
@@ -92,7 +90,7 @@ export function RecordApproval({ l, api, cycle, contract, approval, onDone }: { 
   const [open, setOpen] = useState(false);
   if (!open) return <Button variant="primary" onClick={() => setOpen(true)}>{c.actRecord(l)}</Button>;
   return (
-    <CommandPanel l={l} api={api} command={commandId("closing.item_complete")} target={cycle} expected={revisionOf(api)} proposal={false} action={c.actRecord(l)} refusalTitle={c.refused(l)}
+    <CommandPanel l={l} api={api} command="closing.item_complete" target={cycle} expected={revisionOf(api)} proposal={false} action={c.actRecord(l)} refusalTitle={c.refused(l)}
       fixed={{ contract, stage: "approve", approval }} note={<p>{c.actRecordNote(l)}</p>}
       facts={[[c.contract(l), <Id v={contract} />], [c.calcCols(l)[3], <Id v={approval} />]]}
       describe={describeRefusal(l)} onClose={() => setOpen(false)} onDone={() => { setOpen(false); onDone(c.recorded(l)); }} />

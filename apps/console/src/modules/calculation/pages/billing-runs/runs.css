@@ -1,6 +1,3 @@
-body:has(.b08r-screen) .planning-tabs {
-  display: none;
-}
 .planning-main .b08r-screen {
   inline-size: 100%;
   min-inline-size: 0;
@@ -219,9 +216,6 @@ body:has(.b08r-screen) .planning-tabs {
   grid-template-columns: minmax(0, 3fr) minmax(22rem, 2fr);
   gap: var(--container-gap);
   align-items: start;
-}
-#content .b08r-wide-table .dt-table {
-  table-layout: fixed;
 }
 .b08r-wide-table .dt-table :is(td, th) {
   overflow-wrap: anywhere;

@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale, Mode } from "../shared/types";
 import { serviceQuery } from "./service-navigation";
 import ServiceNavigation from "./ServiceNavigation";
-import { sectionFor, relatedScreens, screenLabel } from "./service-ia";
+import { parentFor, sectionFor, relatedScreens, screenLabel } from "./service-ia";
 import { interimScreen, interimTab } from "./interim-panels";
 import { NotYetAvailable } from "./InterimPanel";
 import ScopeBar from "./ScopeBar";
@@ -880,6 +880,7 @@ export default function App() {
                 l={l}
                 crumbs={[
                   { label: local(l, sectionFor(screen.id)?.label ?? menuNames[screen.menu]) },
+                  ...relatedLinks.filter((r) => r.id === parentFor(screen.id)).map((r) => ({ label: r.label, href: r.href })),
                   { label: pageTitle },
                 ]}
                 devId={developer ? screen.id : undefined}

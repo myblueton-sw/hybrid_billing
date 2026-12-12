@@ -15,7 +15,7 @@ type Phase = { kind: "loading" } | { kind: "loaded"; policy: Policy; cycles: Cyc
 
 export function Failed({ l, code, onRetry }: { l: Locale; code: string; onRetry: () => void }) {
   return (
-    <section className="u02-failed" role="alert" aria-labelledby="u02-failed-title">
+    <section className="u02-failed u02-card" role="alert" aria-labelledby="u02-failed-title">
       <h2 id="u02-failed-title">{c.failedTitle(l)}</h2>
       <p>{c.failedText(l)}</p>
       <Button onClick={onRetry}>{c.retry(l)}</Button>
@@ -29,7 +29,7 @@ export function CycleTable({ l, cycles, next, query, more, moreFailed, onMore }:
 }) {
   if (cycles.length === 0) {
     return (
-      <section className="u02-empty" aria-labelledby="u02-empty-title">
+      <section className="u02-empty u02-card" aria-labelledby="u02-empty-title">
         <h2 id="u02-empty-title">{c.emptyTitle(l)}</h2>
         <p>{c.emptyText(l)}</p>
       </section>
@@ -44,9 +44,9 @@ export function CycleTable({ l, cycles, next, query, more, moreFailed, onMore }:
     { key: "run", header: c.colBillRun(l), label: c.colBillRun(l), cell: (r) => <a href={monthHref(r.period, query)}><Fill text={c.openMonth(l)} values={{ period: <Ltr v={r.period} /> }} /></a> },
   ];
   return (
-    <section className="u02-list" aria-labelledby="u02-list-title">
+    <section className="u02-list u02-card" aria-labelledby="u02-list-title">
       <h2 id="u02-list-title">{c.listTitle(l)}</h2>
-      <DataTable id="u02-cycles" l={l} label={c.listTitle(l)} columns={columns} rows={cycles} rowKey={(r) => r.id} />
+      <DataTable id="u02-cycles" l={l} label={c.listTitle(l)} columns={columns} rows={cycles} rowKey={(r) => r.id} className="u02-cards" />
       <p className="u02-count" role="status">{next ? c.shownMore(l, cycles.length) : c.shownEnd(l, cycles.length)}</p>
       {moreFailed && <p className="u02-error-line" role="alert">{c.moreFailed(l)}</p>}
       {next && <Button busy={more} onClick={onMore}>{c.moreMonths(l)}</Button>}

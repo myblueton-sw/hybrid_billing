@@ -61,12 +61,25 @@
   inline-size: 6rem;
   block-size: var(--space-8);
 }
-.u02-policy {
-  padding-block-start: var(--space-12);
-  border-block-start: 1px solid var(--border-divider);
+.u02-card {
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
 }
-.u02-count,
-.u02-notice {
+.u02-items .dt-table th[scope="row"] {
+  min-inline-size: 18rem;
+}
+.u02-sub {
+  font-weight: var(--weight-regular);
+  font-size: var(--font-size-meta);
+  line-height: var(--line-height-meta);
+}
+.u02-cards .dt-table {
+  inline-size: 100%;
+}
+.u02-count {
   color: var(--text-muted);
 }
 .u02-error-line {
@@ -74,4 +87,62 @@
 }
 .u02-ltr {
   white-space: nowrap;
+}
+@media (max-width: 767px) {
+  .u02-card {
+    padding: var(--space-12);
+  }
+}
+@container dt (max-width: 479px) {
+  .u02-cards .dt-table,
+  .u02-cards .dt-table > tbody {
+    display: block;
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .u02-cards .dt-table > colgroup {
+    display: none;
+  }
+  .u02-cards .dt-table > thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .u02-cards .dt-table > tbody > tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-8) var(--space-12);
+    padding: var(--space-12);
+    border-block-end: 1px solid var(--border-divider);
+  }
+  .u02-cards .dt-table > tbody > tr > :is(td, th) {
+    display: block;
+    position: static;
+    min-inline-size: 0;
+    block-size: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  .u02-cards .dt-table > tbody > tr > th {
+    grid-column: 1 / -1;
+    font-weight: var(--weight-strong);
+  }
+  .u02-cards .dt-table > tbody > tr > td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--text-muted);
+    font-size: var(--font-size-meta);
+    line-height: var(--line-height-meta);
+    font-weight: var(--weight-regular);
+  }
+  .u02-cards .u02-ltr {
+    white-space: normal;
+  }
 }

@@ -1,4 +1,4 @@
-import type { Cycle, Item, Progress, Stage } from "./api";
+import type { ContractParty, Cycle, Item, Progress, Stage } from "./api";
 import { closingStages, validCycleID } from "./api";
 
 export type CloseStanding = "not_proposed" | "proposed" | "closed";
@@ -22,20 +22,42 @@ export function listHref(query: URLSearchParams): string {
   return withQuery("#/closing", [carried(query)]);
 }
 
-export function cycleHref(id: string, query: URLSearchParams): string {
-  return withQuery("#/closing", ["cycle=" + encodeURIComponent(id), carried(query)]);
+export function cycleHref(id: string, query: URLSearchParams, past = ""): string {
+  return withQuery("#/closing", ["cycle=" + encodeURIComponent(id), past ? "past=" + encodeURIComponent(past) : "", carried(query)]);
 }
 
 export function monthHref(period: string, query: URLSearchParams): string {
   return withQuery("#/billing-runs/" + encodeURIComponent(period), [carried(query)]);
 }
 
-export type Selection = { kind: "list" } | { kind: "cycle"; id: string } | { kind: "unknown" };
+export type Selection = { kind: "list" } | { kind: "cycle"; id: string; past: string } | { kind: "unknown" };
 
 export function selectionOf(query: URLSearchParams): Selection {
   const id = query.get("cycle");
   if (id === null || id === "") return { kind: "list" };
-  return validCycleID(id) ? { kind: "cycle", id } : { kind: "unknown" };
+  const past = query.get("past") ?? "";
+  return validCycleID(id) ? { kind: "cycle", id, past: validCycleID(past) ? past : "" } : { kind: "unknown" };
+}
+
+export function pastDueSince(stage: Stage | undefined, item: Item): string {
+  if (!stage) return "";
+  if (item.state === "open" && stage.progress.openPastDue > 0) return stage.progress.currentDue;
+  if (item.state === "held" && stage.progress.heldPastDue > 0) return stage.progress.currentDue;
+  return "";
+}
+
+export function pastDueRows(rows: readonly ItemRow[], stage: Stage | undefined): ItemRow[] {
+  if (!stage) return [];
+  return rows.filter((r) => {
+    const item = r.byStage.get(stage.stage);
+    return !!item && pastDueSince(stage, item) !== "";
+  });
+}
+
+export function customerTitle(contract: string, party: ContractParty | undefined, names: ReadonlyMap<string, string>): { title: string; sub: string } {
+  const title = (party?.customer && names.get(party.customer)) || party?.name || contract;
+  const sub = party?.name && party.name !== title ? `${party.name} · ${contract}` : contract === title ? "" : contract;
+  return { title, sub };
 }
 
 export function orderedStages(stages: readonly Stage[]): Stage[] {

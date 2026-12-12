@@ -160,11 +160,16 @@ export async function loadCycle(reader: Reader, id: string, after = ""): Promise
   return cycleDetailOf(await reader.read("/closing/cycles/" + encodeURIComponent(id) + (after ? "?after=" + encodeURIComponent(after) : "")), id);
 }
 
-export async function loadContractNames(reader: Reader, period: string): Promise<ReadonlyMap<string, string>> {
+export type ContractParty = { customer: string; name: string };
+
+export async function loadContractParties(reader: Reader, period: string): Promise<ReadonlyMap<string, ContractParty>> {
   const body = await reader.read("/bill-runs/" + encodeURIComponent(period));
-  const names = new Map<string, string>();
+  const out = new Map<string, ContractParty>();
   for (const row of Array.isArray(body.rows) ? body.rows : []) {
-    if (row && typeof row === "object" && typeof row.contract === "string" && typeof row.contract_name === "string" && row.contract_name) names.set(row.contract, row.contract_name);
+    if (!row || typeof row !== "object" || typeof row.contract !== "string") continue;
+    const customer = typeof row.customer === "string" ? row.customer : "";
+    const name = typeof row.contract_name === "string" ? row.contract_name : "";
+    if (customer || name) out.set(row.contract, { customer, name });
   }
-  return names;
+  return out;
 }

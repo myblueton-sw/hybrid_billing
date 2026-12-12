@@ -93,7 +93,10 @@ func TestBillRunReadFollowsTheStatusRuleThroughCloseAndLateData(t *testing.T) {
 	if billRunRat(t, margin["cost"].(string)).Cmp(cost) != 0 || billRunRat(t, margin["margin"].(string)).Cmp(new(big.Rat).Sub(big.NewRat(15, 1), cost)) != 0 || margin["cost_basis"] != string(v.Envelope.Result.CostBasis) || margin["absent_reason"] != nil {
 		t.Fatalf("margin %v, cost %s", margin, cost.RatString())
 	}
-	if fmt.Sprint(run["charge"]) != fmt.Sprint(rows[contract]["charge"]) || fmt.Sprint(run["margin"]) != fmt.Sprint(rows[contract]["margin"]) || fmt.Sprint(rows[other]["charge"]) != "[]" {
+	if billRunBlockers(rows[contract]) != "["+blockerApprovalNotRecord+"]" || margin["margin_percent"] == nil && billRunRat(t, margin["margin"].(string)).Sign() != 0 {
+		t.Fatalf("the approve item is open %v", rows[contract])
+	}
+	if fmt.Sprint(run["charge"]) != fmt.Sprint(rows[contract]["charge"]) || fmt.Sprint(run["margin"]) != fmt.Sprint(rows[contract]["margin"]) || fmt.Sprint(rows[other]["charge"]) != "[]" || fmt.Sprint(run["waived"]) != "[]" {
 		t.Fatalf("run totals %v %v", run["charge"], run["margin"])
 	}
 
@@ -105,8 +108,8 @@ func TestBillRunReadFollowsTheStatusRuleThroughCloseAndLateData(t *testing.T) {
 	complete := item(contract, closing.StageApprove)
 	complete["approval"] = "charge-one"
 	f.ok(t, "complete", closingRun(f, f.as(AdminLogin), closingOpItemComplete, id, complete), closing.ItemDone, "")
-	if run, _ = billRunWant(t, "ready", f, period, billRunApproved, nil); run["close_ready"] != true || run["close_refusal"] != nil {
-		t.Fatalf("ready %v", run)
+	if run, rows = billRunWant(t, "ready", f, period, billRunApproved, nil); run["close_ready"] != true || run["close_refusal"] != nil || billRunBlockers(rows[contract]) != "[]" {
+		t.Fatalf("ready %v %v", run, rows[contract])
 	}
 
 	hold := item(other, closing.StageIssue)
@@ -201,6 +204,52 @@ func TestBillRunReadShowsReviewRejectionAndStaleCandidates(t *testing.T) {
 		t.Fatalf("stale %v %v", rows[contract], run)
 	}
 	f.code(t, "the stale request cannot be approved", f.run(f.as(AdminLogin), "financial_charge.approve", "charge-two", map[string]string{"digest": field(q, "digest")}), 409, string(commands.EvidenceStale))
+}
+
+func TestBillRunReadMarksAnApprovalThatIsNoLongerCurrent(t *testing.T) {
+	f, contract, period := approvedChargeWorld(t)
+	closingCalendar(t, f)
+	closingCycle(t, f, period, contract)
+	billRunWant(t, "approved", f, period, billRunApproved, map[string]string{contract: billRunApproved})
+	f.s.pricing.failed = true
+	_, rows := billRunWant(t, "an approval whose evidence check fails", f, period, billRunCalculated, map[string]string{contract: billRunCalculated})
+	f.s.pricing.failed = false
+	if billRunBlockers(rows[contract]) != "["+blockerApprovalStale+"]" {
+		t.Fatalf("failed evidence check %v", rows[contract])
+	}
+	subjectPolicy(t, f, "subject-policy-3", "3", "attribution,input,mapping,result,rule")
+	_, rows = billRunWant(t, "a new financial policy revision", f, period, billRunCalculated, map[string]string{contract: billRunCalculated})
+	candidate := readObject(t, rows[contract]["candidates"].([]any)[0])
+	if billRunBlockers(rows[contract]) != "["+blockerApprovalStale+"]" || candidate["approval_state"] != billRunApprovalNone || candidate["approval"] != nil {
+		t.Fatalf("stale approval %v", rows[contract])
+	}
+}
+
+func TestBillRunTotalsKeepHeldRowsAndSeparateWaivedRows(t *testing.T) {
+	f, id := closeFlowWorld(t)
+	run, rows := billRunWant(t, "before", f, closingPeriod, billRunOpen, nil)
+	charged := ""
+	for contract, row := range rows {
+		if fmt.Sprint(row["charge"]) != "[]" {
+			charged = contract
+		}
+	}
+	if charged == "" || fmt.Sprint(run["charge"]) != fmt.Sprint(rows[charged]["charge"]) {
+		t.Fatalf("a charged row %v", run)
+	}
+	hold := item(charged, closing.StageIssue)
+	hold["reason"] = "dispute"
+	f.ok(t, "hold", closingRun(f, f.as(AdminLogin), closingOpItemHold, id, hold), closing.ItemHeld, "")
+	held, _ := billRunWant(t, "held stays billed", f, closingPeriod, billRunOpen, map[string]string{charged: billRunHeld})
+	if fmt.Sprint(held["charge"], held["margin"]) != fmt.Sprint(run["charge"], run["margin"]) || fmt.Sprint(held["waived"]) != "[]" {
+		t.Fatalf("held totals %v", held)
+	}
+	f.ok(t, "release", closingRun(f, f.as(AdminLogin), closingOpItemRelease, id, item(charged, closing.StageIssue)), closing.ItemOpen, "")
+	closingWaive(t, f, id, charged)
+	waived, rows := billRunWant(t, "waived leaves the totals", f, closingPeriod, billRunOpen, map[string]string{charged: billRunWaived})
+	if fmt.Sprint(waived["charge"], waived["margin"]) != "[] []" || fmt.Sprint(waived["waived"]) != fmt.Sprint(run["charge"]) || fmt.Sprint(rows[charged]["charge"]) != fmt.Sprint(run["charge"]) {
+		t.Fatalf("waived totals %v", waived)
+	}
 }
 
 func TestBillRunReadsAreSessionBoundAndRefuseOthers(t *testing.T) {
@@ -317,7 +366,7 @@ func TestBillRunReadsArePinnedInTheDocument(t *testing.T) {
 		get := entry["get"].(map[string]any)
 		if get["operationId"] != operation || fmt.Sprint(get["x-admission"]) != fmt.Sprint([]any{string(gate.OperateClosing), string(gate.ApproveClosing), string(gate.AdministerInstallation)}) ||
 			get["x-session"] != true || get["x-csrf"] != true || !strings.Contains(get["x-scope"].(string), "same 404 body") || !strings.Contains(get["x-row-status"].(string), "first match wins") ||
-			!strings.Contains(get["x-money"].(string), billRunMarginAbsent) || len(get["responses"].(map[string]any)) != 6 {
+			!strings.Contains(get["x-money"].(string), billRunMarginAbsent) || !strings.Contains(get["x-cost-rule"].(string), "did not sell") || len(get["responses"].(map[string]any)) != 6 {
 			t.Errorf("%s: %v", path, get)
 		}
 	}

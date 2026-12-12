@@ -76,6 +76,24 @@ func (a billRunAmount) String() string {
 	return text
 }
 
+func (a billRunAmount) percentOf(base billRunAmount) (string, bool) {
+	if base.unscaled.Sign() == 0 {
+		return "", false
+	}
+	numerator := new(big.Int).Mul(a.unscaled, new(big.Int).Exp(billRunTen, big.NewInt(int64(base.scale+4)), nil))
+	denominator := new(big.Int).Mul(base.unscaled, new(big.Int).Exp(billRunTen, big.NewInt(int64(a.scale)), nil))
+	quotient, remainder := new(big.Int).QuoRem(numerator, denominator, new(big.Int))
+	twice := new(big.Int).Mul(new(big.Int).Abs(remainder), big.NewInt(2))
+	if c := twice.Cmp(new(big.Int).Abs(denominator)); c > 0 || c == 0 && quotient.Bit(0) == 1 {
+		if numerator.Sign()*denominator.Sign() < 0 {
+			quotient.Sub(quotient, big.NewInt(1))
+		} else {
+			quotient.Add(quotient, big.NewInt(1))
+		}
+	}
+	return billRunAmount{unscaled: quotient, scale: 2}.String(), true
+}
+
 func billRunZero() billRunAmount { return billRunAmount{unscaled: new(big.Int)} }
 
 type billRunMoney struct {
@@ -89,6 +107,7 @@ type billRunMargin struct {
 	Charge    string `json:"charge"`
 	Cost      string `json:"cost,omitzero"`
 	Margin    string `json:"margin,omitzero"`
+	Percent   string `json:"margin_percent,omitzero"`
 	Absent    string `json:"absent_reason,omitzero"`
 }
 
@@ -161,7 +180,9 @@ func billRunFigures(figures []billRunFigure) ([]billRunMoney, []billRunMargin, e
 	for key, sum := range sums {
 		row := billRunMargin{Currency: key[0], CostBasis: key[1], Charge: sum.charge.String()}
 		if sum.costable {
-			row.Cost, row.Margin = sum.cost.String(), sum.charge.plus(sum.cost, -1).String()
+			margin := sum.charge.plus(sum.cost, -1)
+			row.Cost, row.Margin = sum.cost.String(), margin.String()
+			row.Percent, _ = margin.percentOf(sum.charge)
 		} else {
 			row.Absent = billRunMarginAbsent
 		}
@@ -174,4 +195,24 @@ func billRunFigures(figures []billRunFigure) ([]billRunMoney, []billRunMargin, e
 		return margins[a].CostBasis < margins[b].CostBasis
 	})
 	return money, margins, nil
+}
+
+func billRunTotals(statuses []string, rows [][]billRunFigure) ([]billRunMoney, []billRunMargin, []billRunMoney, error) {
+	billed, waived := []billRunFigure{}, []billRunFigure{}
+	for index, row := range rows {
+		if statuses[index] == billRunWaived {
+			waived = append(waived, row...)
+		} else {
+			billed = append(billed, row...)
+		}
+	}
+	charge, margin, err := billRunFigures(billed)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	excluded, _, err := billRunFigures(waived)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return charge, margin, excluded, nil
 }

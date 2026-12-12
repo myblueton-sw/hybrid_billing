@@ -73,6 +73,7 @@ type billRunSummaryRead struct {
 	Counts           map[string]int       `json:"counts"`
 	Charge           []billRunMoney       `json:"charge"`
 	Margin           []billRunMargin      `json:"margin"`
+	Waived           []billRunMoney       `json:"waived"`
 	ApprovalsPending int                  `json:"approvals_pending"`
 	Blockers         []billRunBlockerRead `json:"blockers"`
 	CloseReady       bool                 `json:"close_ready"`
@@ -129,6 +130,10 @@ func (s *Server) candidateApproval(workspace string, ref closingCandidateRef) (b
 			}
 		case approvals.StateRejected:
 			fact.rejected = true
+		case approvals.StateApproved:
+			fact.stale = true
+		case approvals.StateSuperseded:
+			fact.stale = fact.stale || !v.ApprovedAt.IsZero()
 		}
 	}
 	if pending != "" {
@@ -229,6 +234,8 @@ func (s *Server) billRunRow(workspace string, cycle closing.CycleView, target st
 			facts.held = billRunHeldOf(v)
 		case v.Stage == closing.StageApprove && v.State == closing.ItemWaived:
 			facts.waived = true
+		case v.Stage == closing.StageApprove && v.State == closing.ItemOpen:
+			facts.approveOpen = true
 		case v.Stage == closing.StageIssue && v.State == closing.ItemDone:
 			facts.invoiced = true
 		}
@@ -296,13 +303,13 @@ func (s *Server) billRunOf(workspace string, cycle closing.CycleView, now time.T
 	for _, st := range cycle.Stages {
 		out.Dues = append(out.Dues, billRunDueRead{Stage: st.Spec.Stage, OriginalDue: st.OriginalDue, CurrentDue: st.CurrentDue})
 	}
-	rows, statuses, figures := []billRunRowRead{}, []string{}, []billRunFigure{}
+	rows, statuses, figures := []billRunRowRead{}, []string{}, [][]billRunFigure{}
 	for _, target := range targets {
 		row, own, pending, err := s.billRunRow(workspace, cycle, target, now)
 		if err != nil {
 			return billRunSummaryRead{}, nil, err
 		}
-		rows, statuses, figures = append(rows, row), append(statuses, row.Status), append(figures, own...)
+		rows, statuses, figures = append(rows, row), append(statuses, row.Status), append(figures, own)
 		out.Counts[row.Status]++
 		out.ApprovalsPending += pending
 	}
@@ -320,7 +327,7 @@ func (s *Server) billRunOf(workspace string, cycle closing.CycleView, now time.T
 	if out.CloseReady, out.CloseRefusal, err = s.billRunReadiness(workspace, cycle); err != nil {
 		return billRunSummaryRead{}, nil, err
 	}
-	if out.Charge, out.Margin, err = billRunFigures(figures); err != nil {
+	if out.Charge, out.Margin, out.Waived, err = billRunTotals(statuses, figures); err != nil {
 		return billRunSummaryRead{}, nil, err
 	}
 	return out, rows, nil

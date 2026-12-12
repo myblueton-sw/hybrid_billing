@@ -57,6 +57,11 @@ func TestBillRunRowStatusFirstMatchWins(t *testing.T) {
 		"not calculated":                          {billRunFacts{}, billRunNotCalculated, nil},
 		"stale candidate with a pending request":  {billRunFacts{stale: true}, billRunNotCalculated, []string{blockerChangedAfterCalc}},
 		"stale beside a newer current candidate":  {billRunFacts{stale: true, current: []billRunApprovalFact{none}}, billRunCalculated, nil},
+		"approved with the approve item open":     {billRunFacts{approveOpen: true, current: []billRunApprovalFact{approved}}, billRunApproved, []string{blockerApprovalNotRecord}},
+		"in review with the approve item open":    {billRunFacts{approveOpen: true, current: []billRunApprovalFact{pending}}, billRunInReview, nil},
+		"an approval no longer current":           {billRunFacts{current: []billRunApprovalFact{{state: billRunApprovalNone, stale: true}}}, billRunCalculated, []string{blockerApprovalStale}},
+		"a stale approval and a rejection":        {billRunFacts{current: []billRunApprovalFact{{state: billRunApprovalNone, stale: true, rejected: true}}}, billRunCalculated, []string{blockerApprovalRejected, blockerApprovalStale}},
+		"a stale approval beside a pending one":   {billRunFacts{current: []billRunApprovalFact{{state: billRunApprovalPending, stale: true}}}, billRunInReview, nil},
 		"held keeps the rejected blocker visible": {billRunFacts{held: held, current: []billRunApprovalFact{{state: billRunApprovalNone, rejected: true}}}, billRunHeld, []string{blockerApprovalRejected}},
 	} {
 		status, blockers := billRunRowStatus(c.facts)
@@ -175,6 +180,25 @@ func TestBillRunFiguresMarginIsChargeMinusCostPerCurrencyAndBasisProperty(t *tes
 				all = append(all, f)
 			}
 		}
+		statuses, billed, waived := []string{}, []billRunFigure{}, []billRunFigure{}
+		for _, row := range rows {
+			status := billRunRowStatuses[r.Intn(len(billRunRowStatuses))]
+			statuses = append(statuses, status)
+			if status == billRunWaived {
+				waived = append(waived, row...)
+			} else {
+				billed = append(billed, row...)
+			}
+		}
+		totalCharge, totalMargin, totalWaived, err := billRunTotals(statuses, rows)
+		if err != nil {
+			t.Fatal(seed, err)
+		}
+		billRunSameMoney(t, seed, "run total is the non-waived rows", totalCharge, billed)
+		billRunSameMoney(t, seed, "waived component is the waived rows", totalWaived, waived)
+		if onlyBilled, onlyMargin, _ := billRunFigures(billed); fmt.Sprint(onlyBilled, onlyMargin) != fmt.Sprint(totalCharge, totalMargin) {
+			t.Fatalf("seed %d: run margin %v, billed rows %v", seed, totalMargin, onlyMargin)
+		}
 		runCharge, runMargin, err := billRunFigures(all)
 		if err != nil {
 			t.Fatal(seed, err)
@@ -220,6 +244,17 @@ func TestBillRunFiguresMarginIsChargeMinusCostPerCurrencyAndBasisProperty(t *tes
 			if m.Absent != "" || billRunRat(t, m.Cost).Cmp(wantCost[key]) != 0 || billRunRat(t, m.Margin).Cmp(want) != 0 {
 				t.Fatalf("seed %d: margin %v, want %s", seed, m, want.RatString())
 			}
+			if groupCharge[key].Sign() == 0 {
+				if m.Percent != "" {
+					t.Fatalf("seed %d: a percentage of a zero charge %v", seed, m)
+				}
+				continue
+			}
+			exact := new(big.Rat).Mul(new(big.Rat).Quo(want, groupCharge[key]), big.NewRat(100, 1))
+			gap := new(big.Rat).Sub(billRunRat(t, m.Percent), exact)
+			if gap.Abs(gap).Cmp(big.NewRat(1, 200)) > 0 || strings.Contains(m.Percent, ".") && len(strings.SplitN(m.Percent, ".", 2)[1]) > 2 {
+				t.Fatalf("seed %d: margin percent %s, exact %s", seed, m.Percent, exact.FloatString(6))
+			}
 		}
 		summed := map[string]*big.Rat{}
 		for _, row := range rows {
@@ -264,5 +299,46 @@ func TestBillRunAmountsAreExactDecimalText(t *testing.T) {
 	}
 	if _, _, err := billRunFigures([]billRunFigure{{currency: "USD", basis: "billed", charge: "x", costable: true, cost: "1"}}); err == nil {
 		t.Fatal("a malformed charge summed")
+	}
+}
+
+func billRunSameMoney(t *testing.T, seed int64, label string, got []billRunMoney, rows []billRunFigure) {
+	t.Helper()
+	want := map[string]*big.Rat{}
+	for _, f := range rows {
+		if want[f.currency] == nil {
+			want[f.currency] = new(big.Rat)
+		}
+		want[f.currency].Add(want[f.currency], billRunRat(t, f.charge))
+	}
+	if len(got) != len(want) {
+		t.Fatalf("seed %d: %s: %v", seed, label, got)
+	}
+	for _, m := range got {
+		if want[m.Currency] == nil || billRunRat(t, m.Amount).Cmp(want[m.Currency]) != 0 {
+			t.Fatalf("seed %d: %s: %v", seed, label, m)
+		}
+	}
+}
+
+func TestBillRunMarginPercentRoundsHalfEvenToTwoDecimals(t *testing.T) {
+	for _, c := range []struct{ margin, charge, want string }{
+		{"1", "3", "33.33"}, {"2", "3", "66.67"}, {"-1", "3", "-33.33"}, {"-2", "3", "-66.67"},
+		{"0.00125", "1", "0.12"}, {"0.00135", "1", "0.14"}, {"-0.00125", "1", "-0.12"}, {"-0.00135", "1", "-0.14"},
+		{"5", "-10", "-50"}, {"0", "7", "0"}, {"15", "15", "100"}, {"1", "8", "12.5"},
+	} {
+		m, _ := parseBillRunAmount(c.margin)
+		base, _ := parseBillRunAmount(c.charge)
+		if got, ok := m.percentOf(base); !ok || got != c.want {
+			t.Errorf("%s / %s: %s, want %s", c.margin, c.charge, got, c.want)
+		}
+	}
+	m, _ := parseBillRunAmount("1")
+	if got, ok := m.percentOf(billRunZero()); ok || got != "" {
+		t.Fatal("a percentage of zero", got)
+	}
+	_, margins, err := billRunFigures([]billRunFigure{{currency: "USD", basis: "billed", charge: "0", cost: "1", costable: true}, {currency: "EUR", basis: "billed", charge: "10"}})
+	if err != nil || margins[0].Percent != "" || margins[0].Absent == "" || margins[1].Percent != "" || margins[1].Margin != "-1" {
+		t.Fatalf("absent percentages %+v %v", margins, err)
 	}
 }

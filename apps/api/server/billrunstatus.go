@@ -22,6 +22,8 @@ const (
 	blockerNoCustomers       = "no_customers_in_scope"
 	blockerChangedAfterClose = "changed_after_close"
 	blockerLateAfterClose    = "late_usage_after_close"
+	blockerApprovalStale     = "approval_stale"
+	blockerApprovalNotRecord = "closing_approval_not_recorded"
 )
 
 var billRunRowStatuses = []string{billRunNotCalculated, billRunHeld, billRunCalculated, billRunInReview, billRunApproved, billRunWaived, billRunInvoiced}
@@ -38,19 +40,21 @@ type billRunHeldRead struct {
 type billRunApprovalFact struct {
 	state    string
 	rejected bool
+	stale    bool
 }
 
 type billRunFacts struct {
-	held     *billRunHeldRead
-	waived   bool
-	invoiced bool
-	current  []billRunApprovalFact
-	stale    bool
+	held        *billRunHeldRead
+	waived      bool
+	approveOpen bool
+	invoiced    bool
+	current     []billRunApprovalFact
+	stale       bool
 }
 
 func billRunRowStatus(f billRunFacts) (string, []string) {
 	blockers := []string{}
-	approved, review, rejected := len(f.current) > 0, len(f.current) > 0, false
+	approved, review, rejected, stale := len(f.current) > 0, len(f.current) > 0, false, false
 	for _, c := range f.current {
 		if c.state != billRunApprovalApproved {
 			approved = false
@@ -58,10 +62,14 @@ func billRunRowStatus(f billRunFacts) (string, []string) {
 		if c.state == billRunApprovalNone {
 			review = false
 			rejected = rejected || c.rejected
+			stale = stale || c.stale
 		}
 	}
 	if rejected {
 		blockers = append(blockers, blockerApprovalRejected)
+	}
+	if stale {
+		blockers = append(blockers, blockerApprovalStale)
 	}
 	if len(f.current) == 0 && f.stale {
 		blockers = append(blockers, blockerChangedAfterCalc)
@@ -74,6 +82,9 @@ func billRunRowStatus(f billRunFacts) (string, []string) {
 	case f.invoiced:
 		return billRunInvoiced, blockers
 	case approved:
+		if f.approveOpen {
+			blockers = append(blockers, blockerApprovalNotRecord)
+		}
 		return billRunApproved, blockers
 	case review:
 		return billRunInReview, blockers

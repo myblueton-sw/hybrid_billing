@@ -10,8 +10,8 @@ export const payers = ["customer", "seller", "none"] as const;
 export const continuations = ["until_ended", "fixed_term"] as const;
 export const startCycles = ["monthly", "quarterly"] as const;
 export const maxComponents = 32;
-export const maxNameBytes = 120;
-export const chargeablePaths = ["external_invoice", "internal_chargeback"];
+const maxNameBytes = 120;
+const chargeablePaths = ["external_invoice"];
 
 export type Payer = (typeof payers)[number];
 export type ComponentRow = { id: string; kind: string; payer: Payer; billable: boolean };
@@ -105,7 +105,7 @@ export function termsBody(contract: string, v: TermsValues): Record<string, stri
   return { contract, provider_ref: v.provider_ref, customer: v.customer, seller: v.seller, path: v.path, components: componentsText(v) };
 }
 
-export function controlFree(text: string): boolean {
+function controlFree(text: string): boolean {
   return !/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(text);
 }
 
@@ -158,7 +158,7 @@ export function termsRationaleProblem(v: TermsValues): string {
   return reasonTooLong(v.rationale) ? "long" : "";
 }
 
-export type Unstarted = { state: "missing"; revision: string } | { state: "started"; revision: string } | { state: "open"; revision: string; rights: Record<string, boolean>; proposals: ContractProposal[] };
+export type Unstarted = { state: "missing"; revision: string } | { state: "started"; revision: string } | { state: "open"; revision: string; rights: Record<string, boolean>; proposals: ContractProposal[]; next: string };
 
 export function unstartedOf(body: Record<string, unknown>): Unstarted {
   const revision = typeof body.revision === "string" ? body.revision : "";
@@ -167,7 +167,16 @@ export function unstartedOf(body: Record<string, unknown>): Unstarted {
     ? Object.fromEntries(Object.entries(body.viewer_rights as Record<string, unknown>).filter(([, held]) => held === true).map(([right]) => [right, true]))
     : {};
   const proposals = Array.isArray(body.proposals) ? body.proposals.filter((p) => p && typeof p === "object" && !Array.isArray(p)).map((p) => proposalOf(p as Record<string, unknown>)) : [];
-  return { state: "open", revision, rights, proposals };
+  return { state: "open", revision, rights, proposals, next: typeof body.next === "string" ? body.next : "" };
+}
+
+export function withNextPage(first: Unstarted, page: Unstarted): Unstarted {
+  if (first.state !== "open" || page.state !== "open") return page;
+  return { ...first, proposals: [...first.proposals, ...page.proposals], next: page.next };
+}
+
+export function proposalsPath(contract: string, after: string): string {
+  return "/contracts/" + encodeURIComponent(contract) + "/proposals" + (after ? "?after=" + encodeURIComponent(after) : "");
 }
 
 export function unstartedDetail(contract: string, today: string, u: Unstarted): ContractDetail {
@@ -178,7 +187,7 @@ export function unstartedDetail(contract: string, today: string, u: Unstarted): 
   });
 }
 
-export function pendingKind(u: Unstarted | null, kind: "terms" | "start"): ContractProposal | undefined {
+function pendingKind(u: Unstarted | null, kind: "terms" | "start"): ContractProposal | undefined {
   if (!u || u.state !== "open") return undefined;
   return u.proposals.find((p) => p.kind === kind && p.state === "proposed");
 }
@@ -211,12 +220,12 @@ export function startOffer(u: Unstarted | null): Offer {
   return "offered";
 }
 
-export type Refusal = "self" | "terms_first" | "terms_pending" | "already" | "changed" | "denied" | "signin" | "limited" | "field" | "reason" | "retry" | "failed";
+export type Refusal = "self" | "terms_first" | "terms_limit" | "terms_pending" | "already" | "changed" | "denied" | "signin" | "limited" | "field" | "reason" | "retry" | "failed";
 
 export function refusalOf(command: string, failure: string, fields: string[]): Refusal {
   switch (failure) {
     case "self": return "self";
-    case "refused": return command === startCommand ? "terms_first" : "failed";
+    case "refused": return command === startCommand ? "terms_first" : command === termsCommand ? "terms_limit" : "failed";
     case "stage": return command === termsCommand ? "terms_pending" : "already";
     case "conflict": return "changed";
     case "approval_stale": return "changed";

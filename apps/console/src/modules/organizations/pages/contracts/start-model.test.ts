@@ -4,13 +4,15 @@ import type { OrgProfile } from "../../../../service/admin";
 import { ks, startTables } from "./start-copy";
 import {
   chargeableProfiles, componentProblem, componentsText, defaultComponents, knownTerms, partiesCheck, recalled, refusalOf, rememberTerms, startBody, startCommand, startDefaults,
-  startOffer, startProblems, termsBody, termsCommand, termsDefaults, termsOffer, termsProblems, unstartedDetail, unstartedOf, withProfile, forgetTerms, type StartValues,
+  startOffer, startProblems, termsBody, termsCommand, termsDefaults, termsOffer, termsProblems, unstartedDetail, unstartedOf, withProfile, forgetTerms, proposalsPath, withNextPage, type StartValues,
 } from "./start-model";
+import { startFacts } from "./start-facts";
+import { contractDetailOf } from "../../../../service/contracts";
 
 const profile = (over: Partial<OrgProfile> = {}): OrgProfile => ({
   id: "p-retail", name: "Retail invoices", issuer: "le-seller", buyer: "le-retail", payer: "le-retail", recipient: "", path: "external_invoice", currency: "USD", state: "active", ...over,
 });
-const profiles = [profile(), profile({ id: "p-off", state: "retired" }), profile({ id: "p-none", path: "none" }), profile({ id: "p-noissuer", issuer: "" })];
+const profiles = [profile(), profile({ id: "p-off", state: "retired" }), profile({ id: "p-none", path: "none" }), profile({ id: "p-noissuer", issuer: "" }), profile({ id: "p-chargeback", path: "internal_chargeback" })];
 const today = "2026-12-12";
 
 test("the parties check compares the contract customer and seller with the profile's buyer and issuer", () => {
@@ -22,7 +24,7 @@ test("the parties check compares the contract customer and seller with the profi
   assert.equal(partiesCheck(profile({ state: "retired" }), "le-retail", "le-seller"), "inactive");
   assert.equal(partiesCheck(profile({ path: "none" }), "le-retail", "le-seller"), "path");
   assert.equal(partiesCheck(profile({ issuer: "" }), "le-retail", ""), "no_issuer");
-  assert.equal(partiesCheck(profile({ path: "internal_chargeback" }), "le-retail", "le-seller"), "match");
+  assert.equal(partiesCheck(profile({ path: "internal_chargeback" }), "le-retail", "le-seller"), "path", "internal chargeback is not supported by this flow yet");
   assert.equal(partiesCheck(profile(), "", "le-seller"), "no_customer");
   assert.deepEqual(chargeableProfiles(profiles).map((p) => p.id), ["p-retail"]);
 });
@@ -159,12 +161,14 @@ test("refusals map to plain words, including self-approval", () => {
   assert.equal(refusalOf("contract.start_approve", "self", []), "self");
   assert.equal(refusalOf(startCommand, "refused", []), "terms_first");
   assert.equal(refusalOf(termsCommand, "stage", []), "terms_pending");
+  assert.equal(refusalOf(termsCommand, "refused", []), "terms_limit");
+  assert.match(ks.refusal("en", "terms_limit"), /limit/);
+  assert.match(ks.refusal("en", "terms_first"), /limit/);
   assert.equal(refusalOf(startCommand, "conflict", []), "changed");
   assert.equal(refusalOf(startCommand, "invalid", ["from"]), "field");
   assert.equal(refusalOf(startCommand, "invalid", []), "reason");
   assert.equal(refusalOf(startCommand, "partial", []), "retry");
   assert.match(ks.refusal("en", "self"), /cannot approve/);
-  assert.match(ks.refusal("en", "terms_first"), /buyer and issuer/);
 });
 
 test("every copy table has English, Korean and Arabic", () => {
@@ -180,4 +184,32 @@ test("every copy table has English, Korean and Arabic", () => {
     assert.ok(ks.proposeStart(l).length > 0);
   }
   assert.equal(ks.proposeStart("en"), "Propose contract start");
+});
+
+test("the start approval card shows everything the approval applies", () => {
+  const [p] = contractDetailOf({ proposals: [{ kind: "start", state: "proposed", digest: "d", terms: { revision: 1 },
+    start: { name: "Retail managed cloud", profile: "p-retail", revision: 1, from: "2027-01-01", continuation: "fixed_term", term_end: "2028-01-01",
+      policy: { from: "2027-01-01", day_basis: "actual_days", suspended: "bill_suspended", remainder: "no_refund", grace_days: 60, billing_cycle: "quarterly" } } }] }).proposals;
+  const facts = Object.fromEntries(startFacts("en", p));
+  assert.equal(facts["Contract name"], "Retail managed cloud");
+  assert.equal(facts["Runs"], "Fixed term");
+  assert.match(facts["Takes effect"], /2027/);
+  assert.match(facts["Term lapses from"], /2028/);
+  assert.equal(facts["Billing cycle"], "Quarterly");
+  assert.equal(facts["Day basis"], "Actual days");
+  assert.ok(facts["Suspended days"] && !facts["Suspended days"].startsWith("Unknown"));
+  assert.ok(facts["Unused remainder"] && !facts["Unused remainder"].startsWith("Unknown"));
+  assert.equal(facts["Final grace period"], "60 days after the end");
+  assert.deepEqual(startFacts("en", { ...p, kind: "terms" }), []);
+  for (const l of ["ko", "ar"] as const) assert.equal(startFacts(l, p).length, 9);
+});
+
+test("the proposals read follows next pages", () => {
+  const first = unstartedOf({ revision: "1", viewer_rights: {}, proposals: [termsRow()], next: "abcdabcdabcdabcd.1" });
+  assert.equal(first.state === "open" && first.next, "abcdabcdabcdabcd.1");
+  const all = withNextPage(first, unstartedOf({ revision: "1", viewer_rights: {}, proposals: [termsRow({ kind: "start", digest: "d2" })], next: "" }));
+  assert.equal(all.state === "open" && all.proposals.length, 2);
+  assert.equal(all.state === "open" && all.next, "");
+  assert.equal(proposalsPath("c 1", ""), "/contracts/c%201/proposals");
+  assert.equal(proposalsPath("c1", "abcdabcdabcdabcd.1"), "/contracts/c1/proposals?after=abcdabcdabcdabcd.1");
 });

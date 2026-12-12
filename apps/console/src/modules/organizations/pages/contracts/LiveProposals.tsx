@@ -15,6 +15,7 @@ import {
 import { Button } from "../../../../shared/controls/Button";
 import { ks } from "./start-copy";
 import { partiesCheck, profileOf } from "./start-model";
+import { startFacts } from "./start-facts";
 
 export function Proposals(shared: Shared & { parties: OrgParty[]; profiles?: OrgProfile[]; target?: string }) {
   const { l, detail } = shared;
@@ -68,10 +69,7 @@ function Facts({ l, p, parties }: { l: Locale; p: ContractProposal; parties: Org
     facts.push([k.seller(l), t.seller ? <Party id={t.seller} parties={parties} /> : k.noSeller(l)]);
     facts.push([k.transactionPath(l), k.path(l, t.path)]);
   }
-  if (p.kind === "start" && p.start) {
-    facts.push([kp.from(l), kp.fromDay(l, day(l, p.start.from))]);
-    facts.push([kp.termEnd(l), p.start.term_end ? day(l, p.start.term_end) : kp.openEnded(l)]);
-  }
+  facts.push(...startFacts(l, p));
   return (
     <>
       <dl className="live-facts live-facts-grid o03-facts">

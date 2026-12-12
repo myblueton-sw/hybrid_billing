@@ -209,7 +209,7 @@ function Components({ l, v, errors, kit, onRow, onAdd, onRemove }: {
               const service = r.kind === "seller_service";
               return (
                 <tr key={i}>
-                  <td>
+                  <td data-label={ks.componentId(l)}>
                     {errors[f] && <p className="service-field-error" id={kit.id(f) + "-error"}><span className="visually-hidden">{sc.errorPrefix(l)} </span>{errors[f]}</p>}
                     <input id={kit.id(f + "-id")} className="o03-id" dir="ltr" autoComplete="off" aria-label={ks.componentId(l) + " " + (i + 1)} value={r.id}
                       aria-invalid={errors[f] ? true : undefined} aria-describedby={errors[f] ? kit.id(f) + "-error" : undefined} onChange={(e) => onRow(i, { id: e.target.value })} />

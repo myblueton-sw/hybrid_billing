@@ -62,7 +62,8 @@ const offerWords: Words = {
 
 const refusalWords: Words = {
   self: ["You proposed this, so you cannot approve it. Another administrator with approval rights must approve it.", "내가 제안한 것이라 승인할 수 없습니다. 승인 권한이 있는 다른 관리자가 승인해야 합니다.", "أنت من اقترح هذا، لذا لا يمكنك اعتماده. يجب أن يعتمده مسؤول آخر يملك صلاحية الاعتماد."],
-  terms_first: ["The start was refused. The contract needs approved terms, the billing profile must be active, and the terms' customer and seller must be the profile's buyer and issuer.", "시작이 거부되었습니다. 계약 조건이 승인되어 있어야 하고, 청구 프로파일이 활성 상태여야 하며, 계약 조건의 고객과 판매사가 프로파일의 구매 주체와 발행 주체여야 합니다.", "رُفض البدء. يحتاج العقد إلى شروط معتمدة، ويجب أن يكون ملف الفوترة نشطًا، وأن يكون العميل والبائع في الشروط هما المشتري والمُصدِر في الملف."],
+  terms_first: ["The start was refused. Either the contract has no approved terms yet, the billing profile is not active or does not match the terms' customer and seller, or the workspace has reached its limit on contracts or contract proposals.", "시작이 거부되었습니다. 계약 조건이 아직 승인되지 않았거나, 청구 프로필이 활성 상태가 아니거나 계약 조건의 고객·판매사와 맞지 않거나, 작업 공간의 계약 수 또는 계약 제안 수 한도에 도달했습니다.", "رُفض البدء. إما أن العقد ليست له شروط معتمدة بعد، أو أن ملف الفوترة غير نشط أو لا يطابق العميل والبائع في الشروط، أو أن مساحة العمل بلغت حدّها من العقود أو اقتراحات العقود."],
+  terms_limit: ["The terms were refused because the workspace has reached its limit on contracts, contract proposals or terms revisions. Ask an administrator to raise the limit or withdraw unused proposals.", "작업 공간의 계약 수, 계약 제안 수 또는 계약 조건 개정 수 한도에 도달해 계약 조건이 거부되었습니다. 관리자에게 한도 상향을 요청하거나 쓰지 않는 제안을 철회하세요.", "رُفضت الشروط لأن مساحة العمل بلغت حدّها من العقود أو اقتراحات العقود أو مراجعات الشروط. اطلب من مسؤول رفع الحد أو اسحب الاقتراحات غير المستخدمة."],
   terms_pending: ["Terms for this contract are already waiting for approval.", "이 계약의 계약 조건이 이미 승인을 기다리고 있습니다.", "شروط هذا العقد بانتظار الاعتماد بالفعل."],
   already: ["This contract has already started, or its start is already waiting for approval.", "이 계약은 이미 시작되었거나 시작이 이미 승인을 기다리고 있습니다.", "بدأ هذا العقد بالفعل، أو أن بدءه بانتظار الاعتماد."],
   changed: ["Something changed while you were working. The contract was read again; check the values and send again.", "작업하는 동안 변경이 있었습니다. 계약을 다시 읽었으니 값을 확인하고 다시 보내세요.", "تغيّر شيء أثناء عملك. أُعيدت قراءة العقد؛ تحقّق من القيم وأرسل مرة أخرى."],
@@ -100,11 +101,11 @@ export const ks = {
   proposeTerms: (l: Locale) => t(l, "Propose contract terms", "계약 조건 제안", "اقتراح شروط العقد"),
   proposeStart: (l: Locale) => t(l, "Propose contract start", "계약 시작 제안", "اقتراح بدء العقد"),
   offer: (l: Locale, key: string) => pick(l, offerWords, key),
-  fourEyes: (l: Locale) => t(l, "A second administrator with approval rights approves this, because contract terms carry prices. You cannot approve your own proposal.", "계약 조건에는 가격이 담기므로 승인 권한이 있는 두 번째 관리자가 승인합니다. 자신의 제안은 승인할 수 없습니다.", "يعتمد هذا مسؤول ثانٍ يملك صلاحية الاعتماد، لأن شروط العقد تتضمن الأسعار. لا يمكنك اعتماد اقتراحك."),
-  profile: (l: Locale) => t(l, "Billing profile", "청구 프로파일", "ملف الفوترة"),
-  profileHint: (l: Locale) => t(l, "Charges are captured for this profile's buyer, issued by its issuer.", "이 프로파일의 발행 주체가 구매 주체에게 청구하는 요금으로 집계됩니다.", "تُحتسب الرسوم لمشتري هذا الملف ويصدرها مُصدِره."),
-  chooseProfile: (l: Locale) => t(l, "Choose a billing profile", "청구 프로파일 선택", "اختر ملف فوترة"),
-  noProfiles: (l: Locale) => t(l, "No active billing profile with a buyer and issuer. Add one in Customer setup first.", "구매 주체와 발행 주체가 있는 활성 청구 프로파일이 없습니다. 먼저 고객 설정에서 추가하세요.", "لا يوجد ملف فوترة نشط له مشترٍ ومُصدِر. أضف واحدًا في إعداد العملاء أولًا."),
+  fourEyes: (l: Locale) => t(l, "A second administrator with approval rights approves this, because contract terms decide what is billed. You cannot approve your own proposal.", "계약 조건이 무엇을 청구할지 정하므로 승인 권한이 있는 두 번째 관리자가 승인합니다. 자신의 제안은 승인할 수 없습니다.", "يعتمد هذا مسؤول ثانٍ يملك صلاحية الاعتماد، لأن شروط العقد تحدد ما يُفوتر. لا يمكنك اعتماد اقتراحك."),
+  profile: (l: Locale) => t(l, "Billing profile", "청구 프로필", "ملف الفوترة"),
+  profileHint: (l: Locale) => t(l, "Charges are captured for this profile's buyer, issued by its issuer.", "이 프로필의 발행 주체가 구매 주체에게 청구하는 요금으로 집계됩니다.", "تُحتسب الرسوم لمشتري هذا الملف ويصدرها مُصدِره."),
+  chooseProfile: (l: Locale) => t(l, "Choose a billing profile", "청구 프로필 선택", "اختر ملف فوترة"),
+  noProfiles: (l: Locale) => t(l, "No active external invoice billing profile with a buyer and issuer. Add one in Customer setup first.", "구매 주체와 발행 주체가 있는 활성 외부 청구서 청구 프로필이 없습니다. 먼저 고객 설정에서 추가하세요.", "لا يوجد ملف فوترة نشط للفواتير الخارجية له مشترٍ ومُصدِر. أضف واحدًا في إعداد العملاء أولًا."),
   customer: (l: Locale) => t(l, "Customer", "고객", "العميل"),
   seller: (l: Locale) => t(l, "Seller", "판매사", "البائع"),
   choose: (l: Locale) => t(l, "Choose", "선택", "اختر"),
@@ -123,7 +124,7 @@ export const ks = {
   remove: (l: Locale) => t(l, "Remove", "삭제", "إزالة"),
   removeComponent: (l: Locale, id: string) => t(l, `Remove ${id || "this component"}`, `${id || "이 구성요소"} 삭제`, `إزالة ${id || "هذا المكوّن"}`),
   name: (l: Locale) => t(l, "Contract name", "계약 이름", "اسم العقد"),
-  nameHint: (l: Locale) => t(l, "Up to 120 bytes, one line.", "한 줄, 120바이트 이내.", "سطر واحد، حتى 120 بايت."),
+  nameHint: (l: Locale) => t(l, "Up to 120 characters (fewer for non-Latin text), one line.", "한 줄, 최대 120자(한글 등 라틴 문자가 아닌 글자는 더 적게).", "سطر واحد، حتى 120 حرفًا (أقل للنص غير اللاتيني)."),
   from: (l: Locale) => t(l, "Starts on", "시작일", "يبدأ في"),
   fromHint: (l: Locale) => t(l, "Today or later, in UTC.", "오늘 또는 이후, UTC 기준.", "اليوم أو لاحقًا، بتوقيت UTC."),
   continuation: (l: Locale) => t(l, "Runs", "계약 기간", "المدة"),
@@ -137,29 +138,29 @@ export const ks = {
   cancel: (l: Locale) => t(l, "Cancel", "취소", "إلغاء"),
   sending: (l: Locale) => t(l, "Sending…", "보내는 중…", "جارٍ الإرسال…"),
   problem: (l: Locale, key: string) => pick(l, problemWords, key),
-  errorPrefix: (l: Locale) => t(l, "Error:", "오류:", "خطأ:"),
-  summary: (l: Locale, n: number) => t(l, `Fix ${n} ${n === 1 ? "problem" : "problems"} before sending.`, `보내기 전에 문제 ${n}개를 고치세요.`, `أصلح ${n} من المشكلات قبل الإرسال.`),
-  match: (l: Locale, customer: string, seller: string) => t(l, `Matches the billing profile: customer ${customer} is its buyer and seller ${seller} is its issuer, so charges for this contract can be captured.`, `청구 프로파일과 일치합니다. 고객 ${customer}이(가) 구매 주체이고 판매사 ${seller}이(가) 발행 주체이므로 이 계약의 요금을 집계할 수 있습니다.`, `مطابق لملف الفوترة: العميل ${customer} هو المشتري والبائع ${seller} هو المُصدِر، لذا يمكن احتساب رسوم هذا العقد.`),
+  match: (l: Locale, customer: string, seller: string) => t(l, `Matches the billing profile: customer ${customer} is its buyer and seller ${seller} is its issuer, so charges for this contract can be captured.`, `청구 프로필과 일치합니다. 고객 ${customer}이(가) 구매 주체이고 판매사 ${seller}이(가) 발행 주체이므로 이 계약의 요금을 집계할 수 있습니다.`, `مطابق لملف الفوترة: العميل ${customer} هو المشتري والبائع ${seller} هو المُصدِر، لذا يمكن احتساب رسوم هذا العقد.`),
   mismatch: (l: Locale, check: string, buyer: string, issuer: string) => {
     switch (check) {
-      case "customer": return t(l, `Does not match: the customer must be the billing profile's buyer, ${buyer}. Otherwise charges cannot be captured.`, `일치하지 않습니다. 고객은 청구 프로파일의 구매 주체(${buyer})여야 합니다. 그렇지 않으면 요금을 집계할 수 없습니다.`, `غير مطابق: يجب أن يكون العميل هو مشتري ملف الفوترة، ${buyer}. وإلا فلا يمكن احتساب الرسوم.`);
-      case "seller": return t(l, `Does not match: the seller must be the billing profile's issuer, ${issuer}. Otherwise charges cannot be captured.`, `일치하지 않습니다. 판매사는 청구 프로파일의 발행 주체(${issuer})여야 합니다. 그렇지 않으면 요금을 집계할 수 없습니다.`, `غير مطابق: يجب أن يكون البائع هو مُصدِر ملف الفوترة، ${issuer}. وإلا فلا يمكن احتساب الرسوم.`);
-      case "both": return t(l, `Does not match: the customer must be the billing profile's buyer, ${buyer}, and the seller its issuer, ${issuer}. Otherwise charges cannot be captured.`, `일치하지 않습니다. 고객은 청구 프로파일의 구매 주체(${buyer}), 판매사는 발행 주체(${issuer})여야 합니다. 그렇지 않으면 요금을 집계할 수 없습니다.`, `غير مطابق: يجب أن يكون العميل هو مشتري ملف الفوترة، ${buyer}، والبائع هو مُصدِره، ${issuer}. وإلا فلا يمكن احتساب الرسوم.`);
-      case "inactive": return t(l, "This billing profile is not active. Choose an active one.", "이 청구 프로파일은 활성 상태가 아닙니다. 활성 프로파일을 선택하세요.", "ملف الفوترة هذا غير نشط. اختر ملفًا نشطًا.");
-      case "path": return t(l, "This billing profile issues neither external invoices nor internal chargebacks, so it cannot carry charges.", "이 청구 프로파일은 외부 청구서도 내부 비용 배부도 발행하지 않아 요금을 담을 수 없습니다.", "لا يصدر ملف الفوترة هذا فواتير خارجية ولا تحميلًا داخليًا، لذا لا يمكنه حمل الرسوم.");
-      case "no_issuer": return t(l, "This billing profile has no issuer. Choose one that has.", "이 청구 프로파일에는 발행 주체가 없습니다. 발행 주체가 있는 프로파일을 선택하세요.", "ملف الفوترة هذا بلا مُصدِر. اختر ملفًا له مُصدِر.");
+      case "customer": return t(l, `Does not match: the customer must be the billing profile's buyer, ${buyer}. Otherwise charges cannot be captured.`, `일치하지 않습니다. 고객은 청구 프로필의 구매 주체(${buyer})여야 합니다. 그렇지 않으면 요금을 집계할 수 없습니다.`, `غير مطابق: يجب أن يكون العميل هو مشتري ملف الفوترة، ${buyer}. وإلا فلا يمكن احتساب الرسوم.`);
+      case "seller": return t(l, `Does not match: the seller must be the billing profile's issuer, ${issuer}. Otherwise charges cannot be captured.`, `일치하지 않습니다. 판매사는 청구 프로필의 발행 주체(${issuer})여야 합니다. 그렇지 않으면 요금을 집계할 수 없습니다.`, `غير مطابق: يجب أن يكون البائع هو مُصدِر ملف الفوترة، ${issuer}. وإلا فلا يمكن احتساب الرسوم.`);
+      case "both": return t(l, `Does not match: the customer must be the billing profile's buyer, ${buyer}, and the seller its issuer, ${issuer}. Otherwise charges cannot be captured.`, `일치하지 않습니다. 고객은 청구 프로필의 구매 주체(${buyer}), 판매사는 발행 주체(${issuer})여야 합니다. 그렇지 않으면 요금을 집계할 수 없습니다.`, `غير مطابق: يجب أن يكون العميل هو مشتري ملف الفوترة، ${buyer}، والبائع هو مُصدِره، ${issuer}. وإلا فلا يمكن احتساب الرسوم.`);
+      case "inactive": return t(l, "This billing profile is not active. Choose an active one.", "이 청구 프로필은 활성 상태가 아닙니다. 활성 프로필을 선택하세요.", "ملف الفوترة هذا غير نشط. اختر ملفًا نشطًا.");
+      case "path": return t(l, "Only external invoice billing profiles can start a contract here. Internal chargeback profiles are not supported yet.", "여기서는 외부 청구서 청구 프로필로만 계약을 시작할 수 있습니다. 내부 비용 배부 프로필은 아직 지원하지 않습니다.", "لا يمكن بدء عقد هنا إلا بملفات فوترة الفواتير الخارجية. ملفات التحميل الداخلي غير مدعومة بعد.");
+      case "no_issuer": return t(l, "This billing profile has no issuer. Choose one that has.", "이 청구 프로필에는 발행 주체가 없습니다. 발행 주체가 있는 프로필을 선택하세요.", "ملف الفوترة هذا بلا مُصدِر. اختر ملفًا له مُصدِر.");
       case "no_customer": return t(l, "Choose the customer.", "고객을 선택하세요.", "اختر العميل.");
     }
-    return t(l, "Choose a billing profile to check the customer and seller.", "고객과 판매사를 확인하려면 청구 프로파일을 선택하세요.", "اختر ملف فوترة للتحقق من العميل والبائع.");
+    return t(l, "Choose a billing profile to check the customer and seller.", "고객과 판매사를 확인하려면 청구 프로필을 선택하세요.", "اختر ملف فوترة للتحقق من العميل والبائع.");
   },
   checkTitle: (l: Locale) => t(l, "Customer and seller check", "고객·판매사 확인", "التحقق من العميل والبائع"),
   known: (l: Locale, customer: string, seller: string, source: string) => t(l, `The terms name customer ${customer} and seller ${seller} (${pick("en", sourceWords, source)}).`, `계약 조건의 고객은 ${customer}, 판매사는 ${seller}입니다(${pick("ko", sourceWords, source)}).`, `تسمّي الشروط العميل ${customer} والبائع ${seller} (${pick("ar", sourceWords, source)}).`),
   unknownTerms: (l: Locale) => t(l, "The approved terms of a contract that has not started cannot be read on this screen. The server checks them again when the start is proposed and approved.", "시작 전 계약의 승인된 계약 조건은 이 화면에서 읽을 수 없습니다. 시작을 제안하고 승인할 때 서버가 다시 확인합니다.", "لا يمكن قراءة الشروط المعتمدة لعقد لم يبدأ على هذه الشاشة. يتحقق منها الخادم مرة أخرى عند اقتراح البدء واعتماده."),
-  confirmParties: (l: Locale, buyer: string, issuer: string) => t(l, `The approved terms name ${buyer} as customer and ${issuer} as seller.`, `승인된 계약 조건의 고객은 ${buyer}, 판매사는 ${issuer}입니다.`, `تسمّي الشروط المعتمدة ${buyer} عميلًا و${issuer} بائعًا.`),
+  confirmParties: (l: Locale, buyer: string, issuer: string) => t(l, `I checked that the approved terms name ${buyer} as customer and ${issuer} as seller.`, `승인된 계약 조건의 고객이 ${buyer}, 판매사가 ${issuer}인 것을 확인했습니다.`, `تحقّقتُ من أن الشروط المعتمدة تسمّي ${buyer} عميلًا و${issuer} بائعًا.`),
   refusal: (l: Locale, key: string) => pick(l, refusalWords, key),
   termsProposed: (l: Locale) => t(l, "Contract terms proposed. They wait for another administrator's approval; then propose the start.", "계약 조건을 제안했습니다. 다른 관리자의 승인을 기다립니다. 승인되면 시작을 제안하세요.", "تم اقتراح شروط العقد. بانتظار اعتماد مسؤول آخر؛ ثم اقترح البدء."),
   startProposed: (l: Locale) => t(l, "Contract start proposed. It waits for another administrator's approval.", "계약 시작을 제안했습니다. 다른 관리자의 승인을 기다립니다.", "تم اقتراح بدء العقد. بانتظار اعتماد مسؤول آخر."),
-  profileFact: (l: Locale) => t(l, "Billing profile", "청구 프로파일", "ملف الفوترة"),
+  rightsMissing: (l: Locale) => t(l, "You cannot view this contract's proposals because you do not hold a contract right.", "계약 권한이 없어 이 계약의 제안을 볼 수 없습니다.", "لا يمكنك عرض اقتراحات هذا العقد لأنك لا تملك صلاحية على العقود."),
+  dayBasis: (l: Locale) => t(l, "Day basis", "일수 기준", "أساس احتساب الأيام"),
+  profileFact: (l: Locale) => t(l, "Billing profile", "청구 프로필", "ملف الفوترة"),
   buyerIssuer: (l: Locale, buyer: string, issuer: string) => t(l, `Buyer ${buyer} · issuer ${issuer}`, `구매 주체 ${buyer} · 발행 주체 ${issuer}`, `المشتري ${buyer} · المُصدِر ${issuer}`),
 };
 

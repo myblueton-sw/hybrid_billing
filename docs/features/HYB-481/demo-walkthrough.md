@@ -4,7 +4,7 @@ title: HYB-481 step 9, demo walkthrough for owner acceptance
 description: Guides the owner through the first goal on a local sample start, from FOCUS ingestion to the pre-issuance preview, playing the three demo administrators, and lists the known limitations and the rendered checks owed for owner screen acceptance.
 status: draft
 ticket: HYB-481
-updated: 2026-12-10
+updated: 2026-12-12
 tags: [HYB-481, demo, runbook, owner-acceptance]
 sources:
   - resource: step8-design.md
@@ -134,10 +134,13 @@ The values below are the ones the server tests use, moved from December 2026 to 
 | 2a | O01 Organizations, Customer setup: `#/organizations?view=customer-setup` | admin | Add a legal entity, for example `demo-customer`. Add a billing profile (external invoice; issuer your own legal entity, such as `sample-le-seller`; buyer the new customer; a currency). Propose an attribution of a new source account ID to the new customer, starting today (UTC) or later. | Created. The attribution status shows the plan and a link to `#/organization-changes?view=approval&plan=<plan>`. A start date in the past is refused (`invalid_request` `from`). |
 | 2b | O02 Organization changes, Approval: `#/organization-changes?view=approval&plan=<plan>` | admin2 | Activate the plan. | Active. **Four eyes:** admin, the proposer, is refused (`prerequisite_failed`). |
 
-**Which customer is charged.** The charge in section 4.3 goes to the seeded customer `sample-le-north` (buyer of `sample-profile-north`) under `sample-contract-01`, not to the customer created here.
-- Capture requires the contract's customer to be the billing profile's buyer and the contract seller to be its issuer (`apps/api/server/approvalnormalized.go:210-211`). The new customer has no contract, and the console cannot start one: `contract.start_propose` is held (`apps/api/server/trusthold.go:253`). Charging the onboarded customer therefore needs server work; no console-only change can do it.
+**Which customer is charged.** The charge in section 4.3 goes to the seeded customer `sample-le-north` (buyer of `sample-profile-north`) under `sample-contract-01`. To charge the customer created in 2a instead, give it a contract in the console first (HYB-496):
+- In O03 Contracts (`#/contracts`), under **Contracts not started yet**, enter a new contract ID and choose **Propose contract terms** as admin. Choose the new billing profile; the customer and seller are filled in from its buyer and issuer, and the form says whether they match. Capture requires that match (`apps/api/server/approvalnormalized.go:210-211`).
+- admin2 opens the same contract ID (`#/contracts?pending=<contract>`) and approves the terms. The proposer cannot approve their own proposal.
+- admin chooses **Propose contract start** (`contract.start_propose`) with a name, the billing profile and a start day. admin2 approves the start; the contract then appears in the contract list.
+- Sections 4.3 to 4.5 then work for the new customer with its contract and billing profile. Only external invoice billing profiles are offered for this flow.
 - In 2a, attribute a new account such as `demo-account`, as the step 8 walk test does. Do not attribute `synthetic-account-a`; the charge reads it for `sample-le-north`.
-- Section 4.2 shows onboarding and four-eyes activation on their own; it does not feed the charge.
+- Activating the attribution (2b) does not feed the charge.
 
 ## 4.3 Pricing and calculation
 
@@ -272,7 +275,7 @@ Section 4 comes from the console source and from the server tests `TestDemoUsers
 | December fixture, extra row, total; the January demo file | `apps/api/server/candidatefocus_test.go:19-22`, `:37-49`; `tests/fixtures/focus/synthetic-1.2.csv`; `tests/fixtures/focus/demo-1.2-2027-01.csv`; `step5b-design.md` section 5 (5b-6) |
 | Start after today; test clock | `modules/pricingpolicy/version.go:149-151`; `step5a-design.md` section 1 ("Fixture period") |
 | FOCUS examples in B04 | `apps/console/src/modules/pricing/pages/billing-setup/examples.ts`; `target-fields.ts` (`defaultPicks`) |
-| Charged customer | `apps/api/server/approvalnormalized.go:190-223`; `apps/api/server/trusthold.go:253` |
+| Charged customer | `apps/api/server/approvalnormalized.go:190-223`; contract start in the console: `apps/console/src/modules/organizations/pages/contracts/LiveStart.tsx`, `apps/api/server/contractstart.go` |
 | Binding values | `apps/api/server/candidatefocus_test.go:57-65`; `apps/api/server/chargebinding_http_test.go:18-24` |
 | Policy values and FOCUS profile | `apps/api/server/candidatebilling_http_test.go:52-58`; `apps/api/server/candidatefocus_test.go:67-76`; `apps/api/server/pricingpolicy_http_test.go:16-21` |
 | Template optional | `apps/console/src/modules/pricing/pages/billing-setup/model.ts:75`; `apps/api/server/demogrants_test.go:229` |

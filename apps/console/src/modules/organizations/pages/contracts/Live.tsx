@@ -12,6 +12,7 @@ import { activeFilters, countText, filtersOf, forget, legalEntities, merged, pat
 import { ScanRange } from "../../../../shared/list/ListParts";
 import { Detail, Settlement } from "./LiveDetail";
 import { NotStarted } from "./LiveStart";
+import { forgetTerms } from "./start-model";
 import { day, ltr, nameOf } from "./live-format";
 import { anchorOffset, armRestore, pageScroller, placeContext, savePlace, takePlace } from "../../../../shared/list-place";
 import { closeObject, consumeReturn, openObject } from "../../../../shared/object-history";
@@ -197,7 +198,7 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
       <div className="o03-live" data-layout="containers">
         <div className="live-error" role="alert">
           <h2>{k.sessionEnded(l)}</h2>
-          <Button type="button" onClick={() => { forget(); onSignOut(); }}>{k.signInAgain(l)}</Button>
+          <Button type="button" onClick={() => { forget(); forgetTerms(); onSignOut(); }}>{k.signInAgain(l)}</Button>
         </div>
       </div>
     );

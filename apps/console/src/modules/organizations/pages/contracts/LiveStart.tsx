@@ -8,7 +8,7 @@ import { Button } from "../../../../shared/controls/Button";
 import { idProblem } from "./live-model";
 import { Proposals } from "./LiveProposals";
 import { ks } from "./start-copy";
-import { knownTerms, recalled, startOffer, termsOffer, unstartedDetail, unstartedOf, type Unstarted } from "./start-model";
+import { knownTerms, proposalsPath, recalled, startOffer, termsOffer, unstartedDetail, unstartedOf, withNextPage, type Unstarted } from "./start-model";
 import { StartForm, TermsForm, type FormShared } from "./StartForms";
 import "./start.css";
 
@@ -25,7 +25,7 @@ type Props = {
   onSignedOut: () => void;
 };
 
-type Read = { state: "idle" | "loading" | "ready" | "failed"; u: Unstarted | null };
+type Read = { state: "idle" | "loading" | "ready" | "failed" | "denied"; u: Unstarted | null };
 
 export function NotStarted({ l, api, session, today, parties, profiles, pending, onParams, onOpen, onSignedOut }: Props) {
   const [draft, setDraft] = useState(pending);
@@ -44,11 +44,16 @@ export function NotStarted({ l, api, session, today, parties, profiles, pending,
     if (!pending) { setRead({ state: "idle", u: null }); return; }
     setRead((r) => ({ state: "loading", u: r.u }));
     try {
-      const body = await api.read("/contracts/" + encodeURIComponent(pending) + "/proposals");
-      if (n === seq.current) setRead({ state: "ready", u: unstartedOf(body) });
+      let u = unstartedOf(await api.read(proposalsPath(pending, "")));
+      for (let page = 0; u.state === "open" && u.next && page < 50; page++) {
+        u = withNextPage(u, unstartedOf(await api.read(proposalsPath(pending, u.next))));
+        if (n !== seq.current) return;
+      }
+      if (n === seq.current) setRead({ state: "ready", u });
     } catch (err) {
       if (n !== seq.current) return;
       if (err instanceof AdminError && err.failure === "unauthenticated") { onSignedOut(); return; }
+      if (err instanceof AdminError && err.failure === "denied") { setRead({ state: "denied", u: null }); return; }
       if (err instanceof AdminError && err.code === "unsupported_command") {
         try {
           const page = await api.contracts({ limit: 1 });
@@ -113,6 +118,7 @@ export function NotStarted({ l, api, session, today, parties, profiles, pending,
       {pending && read.state === "failed" && (
         <div className="live-error" role="alert"><p>{ks.readFailed(l)}</p><Button type="button" onClick={() => void load()}>{ks.tryAgain(l)}</Button></div>
       )}
+      {pending && read.state === "denied" && <p className="live-note-rule" role="status"><StatusWord l={l} kind="blocked" />{ks.rightsMissing(l)}</p>}
       {pending && u?.state === "missing" && <p className="live-note">{ks.missing(l)}</p>}
       {pending && u?.state === "started" && (
         <p className="live-note">{ks.started(l)} <Button type="button" size="compact" onClick={() => onOpen(pending)}>{ks.openInList(l)}</Button></p>
@@ -122,7 +128,7 @@ export function NotStarted({ l, api, session, today, parties, profiles, pending,
         <Proposals l={l} detail={detail} api={api} session={session} parties={parties} profiles={profiles} target="contracts"
           onDone={(text) => setNotice(text)} onReload={load} onDenied={() => setNotice(ks.refusal(l, "denied"))} onSignedOut={onSignedOut} />
       )}
-      {pending && u && u.state !== "started" && read.state !== "failed" && (
+      {pending && u && u.state !== "started" && read.state === "ready" && (
         <div className="o03-start-actions">
           <div className="live-buttons">
             {termsAt === "offered" && (

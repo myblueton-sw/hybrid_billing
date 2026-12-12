@@ -74,7 +74,7 @@ const policyWords: Words = {
 };
 
 const bindingRules: Words = {
-  profile: ["The billing profile is not active or not on a supported issuance path.", "청구 프로파일이 활성 상태가 아니거나 지원하는 발행 경로가 아닙니다.", "ملف الفوترة غير نشط أو ليس على مسار إصدار مدعوم."],
+  profile: ["The billing profile is not active or not on a supported issuance path.", "청구 프로필이 활성 상태가 아니거나 지원하는 발행 경로가 아닙니다.", "ملف الفوترة غير نشط أو ليس على مسار إصدار مدعوم."],
   revision: ["A terms revision named by the lifecycle is no longer held.", "수명주기가 가리키는 계약 조건 개정이 더 이상 없습니다.", "لم تعد إحدى مراجعات الشروط المذكورة في دورة الحياة محفوظة."],
   invoice_parties: ["The invoice buyer or issuer no longer matches the customer or seller of the terms.", "청구서의 구매 주체나 발행 주체가 계약 조건의 고객이나 판매사와 맞지 않습니다.", "لم يعد المشتري أو المُصدِر في الفاتورة مطابقًا لعميل الشروط أو بائعها."],
   chargeback_parties: ["The chargeback issuer or buyer no longer matches the customer and its internal unit.", "비용 배부의 발행 주체나 구매 주체가 고객과 그 내부 조직과 맞지 않습니다.", "لم يعد مُصدِر التحميل أو المشتري مطابقًا للعميل ووحدته الداخلية."],

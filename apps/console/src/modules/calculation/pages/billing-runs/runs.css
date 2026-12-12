@@ -170,8 +170,8 @@
 }
 .b08r-figure-group {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-8);
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-8) var(--space-16);
 }
 .b08r-figures dt,
 .b08r-facts dt {

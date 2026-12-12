@@ -56,7 +56,7 @@ export function Word({ text, raw }: { text: string; raw: string }) {
 
 export function Empty({ id, title, text, why, action }: { id: string; title: string; text: string; why?: string; action?: ReactNode }) {
   return (
-    <section className="b10-empty" aria-labelledby={id} data-b10-empty={id}>
+    <section className="b10-blank" aria-labelledby={id} data-b10-empty={id}>
       <h3 id={id}>{title}</h3>
       <p>{text}</p>
       {why && <p className="b10-muted">{why}</p>}

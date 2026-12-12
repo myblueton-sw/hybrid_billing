@@ -7,9 +7,10 @@ test("gated proxy sends every path to the Go API only", () => {
   for (const [path, entry] of Object.entries(gated)) {
     assert.equal(entry.target, "http://127.0.0.1:8820", path);
   }
-  for (const path of [...readerPaths, "/api/v1", "/api/credit-case-review", "/api/claim-history", "/api/approval-review"]) {
+  for (const path of [...readerPaths, "/api/v1", "/api/credit-case-review", "/api/approval-review"]) {
     assert.ok(path in gated, path);
   }
+  assert.equal("/api/claim-history" in gated, false);
 });
 
 test("gated proxy has no Python port", () => {

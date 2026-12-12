@@ -18,8 +18,11 @@
 }
 .b10-rights,
 .b10-lead,
-.b10-empty p {
+.b10-blank p {
   max-inline-size: 72ch;
+}
+.b10-blank p {
+  align-self: stretch;
 }
 .b10-muted {
   color: var(--text-muted);
@@ -105,11 +108,20 @@
   cursor: pointer;
 }
 .b10-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.b10-empty,
+.b10-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+.b10-blank,
 .b10-failed {
   display: flex;
   flex-direction: column;

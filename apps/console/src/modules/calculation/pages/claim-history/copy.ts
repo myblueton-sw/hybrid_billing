@@ -8,14 +8,14 @@ const known = (table: Record<string, Tr3>) => (l: Locale, key: string) => (table
 
 const tabs: Record<string, Tr3> = {
   ledger: ["Coverage by contract", "계약별 반영 범위", "التغطية حسب العقد"],
-  partial: ["Source capacity", "원천 한도", "سعة المصدر"],
+  partial: ["Prepaid and committed balances", "선불·약정 잔액", "الأرصدة المدفوعة مسبقًا والملتزم بها"],
   reversals: ["Reversals", "반영 취소", "عمليات العكس"],
   references: ["External orders and holds", "외부 주문·보류", "الطلبات الخارجية والإيقافات"],
 };
 export const tabLabel = (l: Locale, k: string) => pick(l, tabs[k] ?? tabs.ledger);
 
 export const billingLabel = known({
-  platform: ["Billed here", "이 플랫폼에서 청구", "تُفوتَر هنا"],
+  platform: ["Billed in Hybrid Billing", "이 서비스에서 청구", "تُفوتَر في هذه الخدمة"],
   external_order: ["Billed by external order", "외부 주문으로 청구", "تُفوتَر بطلب خارجي"],
   route_unknown: ["Billing route unknown", "청구 경로 미확인", "مسار الفوترة غير معروف"],
   not_billable: ["Not billed", "청구 대상 아님", "غير مفوتَر"],
@@ -62,7 +62,7 @@ export const holdState = known({
 
 export const contractState = known({
   active: ["Active", "활성", "نشط"],
-  suspended: ["Suspended", "일시 중지", "معلّق"],
+  suspended: ["Suspended", "일시 중지", "موقوف"],
   ended: ["Ended", "종료", "منتهٍ"],
   not_started: ["Not started", "시작 전", "لم يبدأ"],
 });
@@ -136,6 +136,10 @@ export const c = {
   openEnded: (l: Locale) => t(l, "open-ended", "종료일 없음", "دون تاريخ انتهاء"),
   instance: (l: Locale) => t(l, "Instance", "인스턴스", "المثيل"),
   revision: (l: Locale, n: number) => t(l, `Revision ${n}`, `개정 ${n}`, `المراجعة ${n}`),
+  scopeShown: (l: Locale, contracts: number, rows: number, more: boolean) =>
+    more
+      ? t(l, `${contracts} contracts, ${rows} components shown; more may exist`, `계약 ${contracts}개, 구성 요소 ${rows}개 표시, 더 있을 수 있음`, `عُرض ${contracts} عقود و${rows} مكوّنات؛ قد يوجد المزيد`)
+      : t(l, `${contracts} contracts, ${rows} components shown; end of list`, `계약 ${contracts}개, 구성 요소 ${rows}개 표시, 목록 끝`, `عُرض ${contracts} عقود و${rows} مكوّنات؛ نهاية القائمة`),
   shown: (l: Locale, n: number, more: boolean) =>
     more
       ? t(l, `${n} shown; more may exist`, `${n}건 표시, 더 있을 수 있음`, `عُرض ${n}؛ قد يوجد المزيد`)
@@ -164,26 +168,26 @@ export const c = {
   calculation: (l: Locale) => t(l, "Charge calculation", "청구 계산", "حساب الرسم"),
   how: (l: Locale) => t(l, "How", "방식", "الطريقة"),
   reversedPart: (l: Locale) => t(l, "reversed", "취소", "معكوس"),
-  sourcesTitle: (l: Locale) => t(l, "Prepaid and committed sources", "선불·약정 원천", "المصادر المدفوعة مسبقًا والملتزم بها"),
+  sourcesTitle: (l: Locale) => t(l, "Prepaid and committed balances", "선불·약정 잔액", "الأرصدة المدفوعة مسبقًا والملتزم بها"),
   sourcesLead: (l: Locale) =>
     t(
       l,
-      "A source is a prepaid or committed amount that charges draw down in parts. Each row shows its capacity, what was used and what each charge still holds.",
-      "원천은 청구가 나누어 차감하는 선불 또는 약정 금액입니다. 각 행은 한도, 사용한 금액, 각 청구가 아직 잡고 있는 금액을 보여 줍니다.",
-      "المصدر مبلغ مدفوع مسبقًا أو ملتزم به تسحب منه الرسوم على أجزاء. يعرض كل صف سعته وما استُخدم منه وما يحجزه كل رسم.",
+      "A prepaid or committed balance is an amount that charges draw down in parts. Each row shows its limit, what was used and what each charge still holds.",
+      "선불·약정 잔액은 청구가 나누어 차감하는 금액입니다. 각 행은 한도, 사용한 금액, 각 청구가 아직 잡고 있는 금액을 보여 줍니다.",
+      "الرصيد المدفوع مسبقًا أو الملتزم به مبلغ تسحب منه الرسوم على أجزاء. يعرض كل صف حدّه وما استُخدم منه وما يحجزه كل رسم.",
     ),
-  source: (l: Locale) => t(l, "Source", "원천", "المصدر"),
-  capacity: (l: Locale) => t(l, "Capacity", "한도", "السعة"),
+  source: (l: Locale) => t(l, "Balance", "잔액", "الرصيد"),
+  capacity: (l: Locale) => t(l, "Limit", "한도", "الحد"),
   used: (l: Locale) => t(l, "Used", "사용", "المستخدَم"),
   held: (l: Locale) => t(l, "Held by charges", "청구별 잔여", "المحجوز للرسوم"),
   notStated: (l: Locale) => t(l, "Not stated", "미기재", "غير مذكور"),
-  emptySources: (l: Locale) => t(l, "No charge draws on a prepaid or committed source yet", "아직 선불·약정 원천을 차감한 청구가 없습니다", "لا يسحب أي رسم من مصدر مدفوع مسبقًا أو ملتزم به بعد"),
+  emptySources: (l: Locale) => t(l, "No charge draws on a prepaid or committed balance yet", "아직 선불·약정 잔액을 차감한 청구가 없습니다", "لا يسحب أي رسم من رصيد مدفوع مسبقًا أو ملتزم به بعد"),
   emptySourcesText: (l: Locale) =>
     t(
       l,
-      "When a charge applies coverage from a prepayment or commitment, the source's capacity, the amount used and what remains appear here.",
-      "청구가 선불금이나 약정에서 반영 범위를 사용하면 원천의 한도, 사용 금액, 남은 금액이 여기에 표시됩니다.",
-      "عندما يطبّق رسمٌ تغطية من دفعة مقدّمة أو التزام، تظهر هنا سعة المصدر والمبلغ المستخدَم والمتبقّي.",
+      "When a charge applies coverage from a prepayment or commitment, the balance's limit, the amount used and what remains appear here.",
+      "청구가 선불금이나 약정에서 반영 범위를 사용하면 잔액의 한도, 사용 금액, 남은 금액이 여기에 표시됩니다.",
+      "عندما يطبّق رسمٌ تغطية من دفعة مقدّمة أو التزام، يظهر هنا حدّ الرصيد والمبلغ المستخدَم والمتبقّي.",
     ),
   reversalsTitle: (l: Locale) => t(l, "Reversed coverage", "취소된 반영 범위", "التغطية المعكوسة"),
   reversalsLead: (l: Locale) =>
@@ -211,9 +215,9 @@ export const c = {
   externalsLead: (l: Locale) =>
     t(
       l,
-      "Components routed to an external order, such as an ERP order or prepayment, are billed outside this platform. Their recorded coverage keeps them from being billed here as well.",
-      "ERP 주문이나 선불금처럼 외부 주문으로 지정된 구성 요소는 이 플랫폼 밖에서 청구됩니다. 기록된 반영 범위가 여기서 다시 청구되는 것을 막습니다.",
-      "المكوّنات الموجَّهة إلى طلب خارجي، مثل طلب ERP أو دفعة مقدّمة، تُفوتَر خارج هذه المنصة. وتمنع تغطيتها المسجّلة فوترتها هنا أيضًا.",
+      "Components routed to an external order, such as an ERP order or prepayment, are billed outside Hybrid Billing. Their recorded coverage keeps them from being billed here as well.",
+      "ERP 주문이나 선불금처럼 외부 주문으로 지정된 구성 요소는 이 서비스 밖에서 청구됩니다. 기록된 반영 범위가 여기서 다시 청구되는 것을 막습니다.",
+      "المكوّنات الموجَّهة إلى طلب خارجي، مثل طلب ERP أو دفعة مقدّمة، تُفوتَر خارج هذه الخدمة. وتمنع تغطيتها المسجّلة فوترتها هنا أيضًا.",
     ),
   reference: (l: Locale) => t(l, "External reference", "외부 참조", "المرجع الخارجي"),
   emptyExternals: (l: Locale) => t(l, "No coverage is billed by external order", "외부 주문으로 청구된 반영 범위가 없습니다", "لا توجد تغطية مفوترة بطلب خارجي"),
@@ -244,7 +248,7 @@ export const c = {
       "عندما يصادف رسمٌ مسار فوترة غير معروف أو تغطية متداخلة، يُوقَف ويُدرَج هنا مع السبب.",
     ),
   readFailed: (l: Locale, what: string, name: string) => t(l, `${what} for ${name} could not be read.`, `${name}의 ${what}을(를) 읽지 못했습니다.`, `تعذّرت قراءة ${what} لـ ${name}.`),
-  notApplicableWhy: (l: Locale) => t(l, "This component is not billed here.", "이 구성 요소는 이 플랫폼에서 청구하지 않습니다.", "لا يُفوتَر هذا المكوّن هنا."),
+  notApplicableWhy: (l: Locale) => t(l, "This component is not billed in Hybrid Billing.", "이 구성 요소는 이 서비스에서 청구하지 않습니다.", "لا يُفوتَر هذا المكوّن في هذه الخدمة."),
   showExact: (l: Locale) => t(l, "Exact", "정확한 값", "القيمة الدقيقة"),
   contractsCapped: (l: Locale) => t(l, "Only the first 500 contracts are shown.", "처음 500개 계약만 표시합니다.", "تُعرض أول 500 عقد فقط."),
 };

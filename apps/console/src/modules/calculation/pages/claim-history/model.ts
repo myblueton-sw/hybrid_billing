@@ -125,13 +125,23 @@ export function appliedRows(trace: Trace, contracts: ContractTrace[]): AppliedRo
   return [...seen.values()].sort((a, b) => (a.application.start < b.application.start ? -1 : a.application.start > b.application.start ? 1 : a.application.id < b.application.id ? -1 : 1));
 }
 
-export type SourceRow = { id: string; source: ClaimSource | null; failed: string; contracts: ContractRef[] };
+export type Holder = { application: string; amount: string; customer: string; start: string; end: string };
+export type SourceRow = { id: string; source: ClaimSource | null; failed: string; contracts: ContractRef[]; holders: Holder[] };
 
 export function sourceRows(trace: Trace, contracts: ContractTrace[]): SourceRow[] {
   const visible = new Set(contracts.map((c) => c.contract.id));
   const index = contractIndex(trace);
   const owners = new Map<string, Set<string>>();
-  for (const c of contracts) for (const cov of c.coverage) if (cov.read.kind === "ok") for (const a of cov.read.value) if (a.source) owners.set(a.source, (owners.get(a.source) ?? new Set()).add(a.scope.contract));
+  const apps = new Map<string, ClaimApplication>();
+  for (const c of contracts) for (const cov of c.coverage) if (cov.read.kind === "ok") for (const a of cov.read.value) {
+    apps.set(a.id, a);
+    if (a.source) owners.set(a.source, (owners.get(a.source) ?? new Set()).add(a.scope.contract));
+  }
+  const holder = (application: string, amount: string, contract: string): Holder => {
+    const a = apps.get(application);
+    const ref = index.get(a?.scope.contract ?? contract);
+    return { application, amount, customer: ref ? ref.buyerName || ref.buyer : "", start: a?.start ?? "", end: a?.end ?? "" };
+  };
   return trace.sources
     .filter((s) => owners.has(s.id))
     .map((s) => ({
@@ -139,6 +149,7 @@ export function sourceRows(trace: Trace, contracts: ContractTrace[]): SourceRow[
       source: s.read.kind === "ok" ? s.read.value : null,
       failed: s.read.kind === "failed" ? s.read.code : "",
       contracts: [...(owners.get(s.id) ?? [])].filter((id) => visible.has(id)).map((id) => index.get(id)).filter((x): x is ContractRef => !!x),
+      holders: s.read.kind === "ok" ? s.read.value.remaining.map((x) => holder(x.application, x.amount, x.scope.contract)) : [],
     }));
 }
 

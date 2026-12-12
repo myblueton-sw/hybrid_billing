@@ -39,7 +39,7 @@ function scopeColumns(l: Locale): Column<ScopeRow>[] {
     },
     { key: "billing", header: c.billing(l), cell: (r) => (r.component ? <Word text={billingLabel(l, r.component.billing)} raw={r.component.billing} /> : <span className="b10-muted">{c.notRecorded(l)}</span>) },
     {
-      key: "period", header: c.scopePeriod(l), show: "wide",
+      key: "period", header: c.scopePeriod(l),
       cell: (r) => r.revision ? <span className="b10-named"><Period l={l} from={r.revision.from} to={r.revision.effective_to || r.revision.to} /><span className="b10-sub">{c.revision(l, r.revision.number)} · <Word text={revisionState(l, r.revision.state)} raw={r.revision.state} /></span></span> : <span className="b10-muted">{c.notApplicable(l)}</span>,
     },
     { key: "applied", header: c.applied(l), cell: (r) => <CoverageCell l={l} row={r} /> },
@@ -77,7 +77,7 @@ export function LedgerPanel({ l, trace, contracts, lang }: Props) {
   const summary = summaryOf(rows, contracts);
   return (
     <>
-      <Section id="b10-scope" title={c.scopeTitle(l)} lead={c.scopeLead(l)} count={c.shown(l, contracts.length, trace.contractsMore)}>
+      <Section id="b10-scope" title={c.scopeTitle(l)} lead={c.scopeLead(l)} count={c.scopeShown(l, contracts.length, rows.filter((r) => r.component).length, trace.contractsMore)}>
         <DataTable id="b10-scope-table" l={l} label={c.scopeTitle(l)} columns={labelled(scopeColumns(l))} rows={rows} rowKey={(r) => r.key} className="b10-table" />
       </Section>
       <Section id="b10-applied" title={c.appliedTitle(l)} count={applied.length ? c.shown(l, applied.length, rows.some((r) => r.more)) : undefined}>
@@ -99,21 +99,26 @@ function sourceColumns(l: Locale): Column<SourceRow>[] {
     { key: "used", header: c.used(l), kind: "amount", cell: (r) => (r.source ? <MoneyText l={l} amount={r.source.used_amount} currency={r.source.currency} /> : <span className="b10-muted">—</span>) },
     {
       key: "held", header: c.held(l),
-      cell: (r) => r.source?.remaining.length
-        ? <ul className="b10-list">{r.source.remaining.map((x) => <li key={x.application}>{ltr(x.application)} <MoneyText l={l} amount={x.amount} currency={r.source!.currency} /></li>)}</ul>
+      cell: (r) => r.holders.length
+        ? <ul className="b10-list">{r.holders.map((x) => (
+            <li key={x.application}>
+              <Named name={x.customer} id={x.application} sub={x.start ? <Period l={l} from={x.start} to={x.end} /> : undefined} />
+              <MoneyText l={l} amount={x.amount} currency={r.source?.currency ?? ""} />
+            </li>
+          ))}</ul>
         : <span className="b10-muted">—</span>,
     },
   ];
 }
 
-export function SourcePanel({ l, trace, contracts }: Props) {
+export function SourcePanel({ l, trace, contracts, lang }: Props) {
   const rows = sourceRows(trace, contracts);
   return (
     <Section id="b10-sources" title={c.sourcesTitle(l)} lead={c.sourcesLead(l)} count={rows.length ? c.shown(l, rows.length, false) : undefined}>
       {rows.length ? (
         <DataTable id="b10-sources-table" l={l} label={c.sourcesTitle(l)} columns={labelled(sourceColumns(l))} rows={rows} rowKey={(r) => r.id} className="b10-table" />
       ) : (
-        <Empty id="b10-sources-empty" title={c.emptySources(l)} text={c.emptySourcesText(l)} />
+        <Empty id="b10-sources-empty" title={c.emptySources(l)} text={c.emptySourcesText(l)} action={<a href={href("billing-runs", lang)}>{c.openBillRuns(l)}</a>} />
       )}
     </Section>
   );
@@ -131,7 +136,7 @@ function reversalColumns(l: Locale): Column<ReversalRow>[] {
   ];
 }
 
-export function ReversalPanel({ l, trace, contracts }: Props) {
+export function ReversalPanel({ l, trace, contracts, lang }: Props) {
   const { rows, failed } = reversalRows(trace, contracts);
   const notes = [...(failed.length ? [c.detailsFailed(l, failed.length)] : []), ...(trace.detailsCapped ? [c.detailsCapped(l)] : [])];
   return (
@@ -140,7 +145,7 @@ export function ReversalPanel({ l, trace, contracts }: Props) {
       {rows.length ? (
         <DataTable id="b10-reversals-table" l={l} label={c.reversalsTitle(l)} columns={labelled(reversalColumns(l))} rows={rows} rowKey={(r) => r.reversal.id} className="b10-table" />
       ) : (
-        <Empty id="b10-reversals-empty" title={c.emptyReversals(l)} text={c.emptyReversalsText(l)} />
+        <Empty id="b10-reversals-empty" title={c.emptyReversals(l)} text={c.emptyReversalsText(l)} action={<a href={href("billing-runs", lang)}>{c.openBillRuns(l)}</a>} />
       )}
     </Section>
   );
@@ -169,7 +174,7 @@ function holdColumns(l: Locale): Column<HoldRow>[] {
   ];
 }
 
-export function ReferencePanel({ l, contracts }: Props) {
+export function ReferencePanel({ l, contracts, lang }: Props) {
   const { externals, holds, failed, more } = referenceRows(contracts);
   const notes = failed.map((f) => c.readFailed(l, f.what === "externals" ? c.externalsTitle(l) : c.holdsTitle(l), f.contract.name || f.contract.id));
   return (
@@ -179,7 +184,7 @@ export function ReferencePanel({ l, contracts }: Props) {
         {externals.length ? (
           <DataTable id="b10-externals-table" l={l} label={c.externalsTitle(l)} columns={labelled(externalColumns(l))} rows={externals} rowKey={(r) => r.application.id} className="b10-table" />
         ) : (
-          <Empty id="b10-externals-empty" title={c.emptyExternals(l)} text={c.emptyExternalsText(l)} />
+          <Empty id="b10-externals-empty" title={c.emptyExternals(l)} text={c.emptyExternalsText(l)} action={<a href={href("contracts", lang)}>{c.openContracts(l)}</a>} />
         )}
       </Section>
       <Section id="b10-holds" title={c.holdsTitle(l)} lead={c.holdsLead(l)} count={holds.length ? c.shown(l, holds.length, more) : undefined}>

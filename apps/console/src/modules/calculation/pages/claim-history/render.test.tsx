@@ -75,20 +75,23 @@ test("with the demo data every tab reads real scopes and explains its empty stat
   }
   const ledger = visible(render(trace, "ledger"));
   assert.match(ledger, /North managed cloud \(sample\) sample-contract-01/);
-  assert.match(ledger, /Cloud usage cloud-usage Billed here/);
+  assert.match(ledger, /Cloud usage cloud-usage Billed in Hybrid Billing/);
   assert.match(ledger, /Managed service managed-service Not billed/);
   assert.match(ledger, /No billing scope recorded/);
   assert.match(ledger, /None applied yet/);
   assert.match(ledger, /No charge has applied coverage yet/);
   assert.match(ledger, /charges in the bill runs have not applied any yet/);
-  assert.match(ledger, /2 shown; end of list/);
-  assert.match(visible(render(trace, "partial")), /No charge draws on a prepaid or committed source yet/);
+  assert.match(ledger, /2 contracts, 3 components shown; end of list/);
+  assert.match(visible(render(trace, "partial")), /Open Bill runs/);
+  assert.match(visible(render(trace, "reversals")), /Open Bill runs/);
+  assert.match(visible(render(trace, "references")), /Open Contracts/);
+  assert.match(visible(render(trace, "partial")), /No charge draws on a prepaid or committed balance yet/);
   assert.match(visible(render(trace, "reversals")), /Nothing has been reversed/);
   const refs = visible(render(trace, "references"));
   assert.match(refs, /No coverage is billed by external order/);
   assert.match(refs, /No charge is on hold/);
-  assert.match(visible(render(trace, "ledger", "ko")), /이 플랫폼에서 청구/);
-  assert.match(visible(render(trace, "ledger", "ar")), /تُفوتَر هنا/);
+  assert.match(visible(render(trace, "ledger", "ko")), /이 서비스에서 청구/);
+  assert.match(visible(render(trace, "ledger", "ar")), /تُفوتَر في هذه الخدمة/);
 });
 
 test("applied coverage, sources, reversals, external orders and holds render with names first and money at currency precision", async () => {
@@ -101,6 +104,8 @@ test("applied coverage, sources, reversals, external orders and holds render wit
   assert.match(visible(ledger), /reversed USD 10.01/);
   const partial = visible(render(trace, "partial"));
   assert.match(partial, /prepay-1 North managed cloud \(sample\)/);
+  assert.match(partial, /North Trading \(sample\) app-1 2026-11-01 to 2026-12-01 USD 0.00/);
+  assert.match(partial, /Limit/);
   assert.match(partial, /USD 500.00/);
   assert.match(partial, /USD 123.46/);
   const reversals = visible(render(trace, "reversals"));
@@ -117,7 +122,7 @@ test("applied coverage, sources, reversals, external orders and holds render wit
 });
 
 test("tab labels name what each tab shows, and the screen keeps to shared controls and tokens", () => {
-  assert.deepEqual(views.map((v) => tabLabel("en", v)), ["Coverage by contract", "Source capacity", "Reversals", "External orders and holds"]);
+  assert.deepEqual(views.map((v) => tabLabel("en", v)), ["Coverage by contract", "Prepaid and committed balances", "Reversals", "External orders and holds"]);
   for (const l of ["ko", "ar"] as const) for (const v of views) assert.ok(tabLabel(l, v) && tabLabel(l, v) !== tabLabel("en", v));
   const dir = new URL("./", import.meta.url);
   const css = readFileSync(new URL("screen.css", dir), "utf8");
